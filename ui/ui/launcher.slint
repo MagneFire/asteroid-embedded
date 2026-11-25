@@ -703,16 +703,21 @@ component Wheel {
     in property <float> pos;
     in property <int> selected;
     in property <int> held: -1;
+    in property <angle> from: -180deg;
+    in property <angle> to: 180deg;
     property <int> n: Apps.list.length;
     property <int> slots: Math.min(self.n, 8);
+    property <angle> step: 360deg / self.slots;
     property <length> orbit: self.size * 0.355;
     property <length> disc: self.size / 3.5 * 0.8;
 
-    for j in root.slots: Rectangle {
-        property <int> first: Math.ceil(root.pos - 4);
-        property <int> i: Math.mod(Math.mod(self.first + j, root.n) + root.n, root.n);
-        property <float> d: self.first + j - root.pos;
-        property <angle> a: self.d * 360deg / root.slots;
+    for j in Math.min(root.slots, Math.floor((root.to - root.from) / root.step) + 1): Rectangle {
+        property <int> k: Math.ceil(root.pos + root.from / root.step) + j;
+        // Past 9 o'clock it is the slot a turn back, with its app.
+        property <int> back: self.k - root.pos >= root.slots / 2 ? root.slots : 0;
+        property <float> d: self.k - self.back - root.pos;
+        property <int> i: Math.mod(Math.mod(self.k - self.back, root.n) + root.n, root.n);
+        property <angle> a: self.d * root.step;
         x: root.size / 2 + root.orbit * Math.cos(self.a) - root.disc / 2;
         y: root.size / 2 + root.orbit * Math.sin(self.a) - root.disc / 2;
         width: root.disc;
@@ -869,10 +874,19 @@ component SpeedDial {
         return Math.round(y / 1phx) * 1phx;
     }
 
+    // The angles from which a disc reaches each part: the right half, the left quarters beyond the
+    // fade, and the strips above and below the bar.
+    property <float> r: (root.disc / 2 + 1px) / root.orbit;
+    property <angle> right: Math.acos(-root.r);
+    property <angle> left: Math.acos(root.r);
+    property <angle> beyond: Math.asin(root.r - root.fade / root.orbit);
+    property <angle> near: Math.asin(root.r - root.mask / root.orbit);
+    property <angle> far: Math.asin(-root.r - root.fade / root.orbit);
+
     for part in [
-        { x: 0.5, top: 0px, bottom: root.size },
-        { x: 0, top: 0px, bottom: root.whole(root.size / 2 - root.fade) },
-        { x: 0, top: root.whole(root.size / 2 + root.fade), bottom: root.size },
+        { x: 0.5, top: 0px, bottom: root.size, from: -root.right, to: root.right },
+        { x: 0, top: 0px, bottom: root.whole(root.size / 2 - root.fade), from: -180deg - root.beyond, to: -root.left },
+        { x: 0, top: root.whole(root.size / 2 + root.fade), bottom: root.size, from: root.left, to: 180deg + root.beyond },
     ]: Rectangle {
         x: part.x * root.size;
         y: part.top;
@@ -887,6 +901,8 @@ component SpeedDial {
             pos: root.pos;
             selected: root.selected;
             held: root.pressing && !root.turning ? root.touched : -1;
+            from: part.from;
+            to: part.to;
         }
     }
 
@@ -909,6 +925,8 @@ component SpeedDial {
             pos: root.pos;
             selected: root.selected;
             held: root.pressing && !root.turning ? root.touched : -1;
+            from: parent.above ? 180deg - root.near : 180deg + root.far;
+            to: parent.above ? 180deg - root.far : 180deg + root.near;
         }
     }
 
