@@ -864,15 +864,20 @@ component SpeedDial {
     property <length> fade: root.mask * 1.6;
     property <int> strips: Math.ceil((root.fade - root.mask) / (1 * Theme.unit));
 
+    // Whole-pixel edges, so rounding never leaves a row to neither neighbour or to both.
+    function whole(y: length) -> length {
+        return Math.round(y / 1phx) * 1phx;
+    }
+
     for part in [
-        { x: 0.5, y: 0, w: 0.5, h: 1 },
-        { x: 0, y: 0, w: 0.5, h: 0.5 - root.fade / root.size },
-        { x: 0, y: 0.5 + root.fade / root.size, w: 0.5, h: 0.5 - root.fade / root.size },
+        { x: 0.5, top: 0px, bottom: root.size },
+        { x: 0, top: 0px, bottom: root.whole(root.size / 2 - root.fade) },
+        { x: 0, top: root.whole(root.size / 2 + root.fade), bottom: root.size },
     ]: Rectangle {
         x: part.x * root.size;
-        y: part.y * root.size;
-        width: part.w * root.size;
-        height: part.h * root.size;
+        y: part.top;
+        width: root.size / 2;
+        height: part.bottom - part.top;
         clip: true;
 
         Wheel {
@@ -886,13 +891,16 @@ component SpeedDial {
     }
 
     for j in root.strips * 2: Rectangle {
-        property <length> d: root.mask + Math.mod(j, root.strips) * (root.fade - root.mask) / root.strips;
+        property <bool> above: j < root.strips;
+        property <length> d0: root.mask + Math.mod(j, root.strips) * (root.fade - root.mask) / root.strips;
+        property <length> d1: self.d0 + (root.fade - root.mask) / root.strips;
+        property <length> top: root.whole(self.above ? root.size / 2 - self.d1 : root.size / 2 + self.d0);
         x: 0;
-        y: j < root.strips ? root.size / 2 - self.d - self.height : root.size / 2 + self.d;
+        y: self.top;
         width: root.size / 2;
-        height: (root.fade - root.mask) / root.strips;
+        height: root.whole(self.above ? root.size / 2 - self.d0 : root.size / 2 + self.d1) - self.top;
         clip: true;
-        opacity: (self.d + self.height / 2) / root.fade;
+        opacity: (self.d0 + self.d1) / 2 / root.fade;
 
         Wheel {
             x: -parent.x;
