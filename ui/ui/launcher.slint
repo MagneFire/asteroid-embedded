@@ -902,14 +902,10 @@ component SpeedDial {
         return Math.round(y / 1phx) * 1phx;
     }
 
-    // The angles from which a disc reaches each part: the right half, the left quarters beyond the
-    // fade, and the strips above and below the bar.
     property <float> r: (root.disc / 2 + 1px) / root.orbit;
     property <angle> right: Math.acos(-root.r);
     property <angle> left: Math.acos(root.r);
     property <angle> beyond: Math.asin(root.r - root.fade / root.orbit);
-    property <angle> near: Math.asin(root.r - root.mask / root.orbit);
-    property <angle> far: Math.asin(-root.r - root.fade / root.orbit);
 
     for part in [
         { x: 0.5, top: 0px, bottom: root.size, from: -root.right, to: root.right },
@@ -945,6 +941,8 @@ component SpeedDial {
         height: root.whole(self.above ? root.size / 2 - self.d0 : root.size / 2 + self.d1) - self.top;
         clip: true;
         opacity: (self.d0 + self.d1) / 2 / root.fade;
+        property <angle> near: Math.asin(root.r - self.d0 / root.orbit);
+        property <angle> far: Math.asin(-root.r - self.d1 / root.orbit);
 
         Wheel {
             x: -parent.x;
@@ -953,8 +951,8 @@ component SpeedDial {
             pos: root.pos;
             selected: root.selected;
             held: root.pressing && !root.turning ? root.touched : -1;
-            from: parent.above ? 180deg - root.near : 180deg + root.far;
-            to: parent.above ? 180deg - root.far : 180deg + root.near;
+            from: parent.above ? 180deg - parent.near : 180deg + parent.far;
+            to: parent.above ? 180deg - parent.far : 180deg + parent.near;
         }
     }
 
