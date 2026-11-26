@@ -377,7 +377,7 @@ static uint32_t checksum(const uint8_t *data, uint32_t stride, uint32_t bytes, u
 		for (; c + 16 <= bytes; c += 16)
 			for (unsigned i = 0; i < 4; i++) {
 				uint32_t w;
-				memcpy(&w, p + c + i * 4, 4);
+				__builtin_memcpy(&w, p + c + i * 4, 4);
 				sum[i] = (sum[i] ^ w) * 16777619u;
 			}
 		for (; c < bytes; c++)
