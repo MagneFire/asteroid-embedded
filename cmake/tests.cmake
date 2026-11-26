@@ -153,6 +153,7 @@ host_test(swd BUILTINS NO_HOST_H SOURCES src/lib/swd.c)
 host_test(swd_box BUILTINS NO_HOST_H SOURCES src/lib/swd_box.c src/lib/swd.c)
 host_test(swd_dp BUILTINS NO_HOST_H SOURCES src/lib/swd_dp.c src/lib/swd.c)
 host_test(mcu_blackbox BUILTINS SOURCES src/sensors/mcu_blackbox.c src/lib/swd_box.c src/lib/swd.c)
+host_test(libc)
 
 add_test(NAME boot COMMAND ${PYTHON} tests/boot_test.py ${B}/qcdt.img WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 
