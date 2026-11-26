@@ -711,10 +711,33 @@ component Wheel {
     property <length> orbit: self.size * 0.355;
     property <length> disc: self.size / 3.5 * 0.8;
 
+    function is-back(k: int, p: float) -> bool {
+        return k - p >= root.slots / 2;
+    }
+    // Set from change handlers so the discs' apps, colours and icons aren't redone every frame.
+    property <int> k0-now: Math.ceil(root.pos + root.from / root.step);
+    property <int> back-now: root.back-from(self.k0-now, root.pos);
+    property <int> k0;
+    property <int> first-back;
+    function back-from(k0: int, p: float) -> int {
+        return root.is-back(k0, p) ? 0 : root.is-back(k0 + 1, p) ? 1 : root.is-back(k0 + 2, p) ? 2 :
+            root.is-back(k0 + 3, p) ? 3 : root.is-back(k0 + 4, p) ? 4 : root.is-back(k0 + 5, p) ? 5 :
+            root.is-back(k0 + 6, p) ? 6 : root.is-back(k0 + 7, p) ? 7 : 8;
+    }
+    init => {
+        self.k0 = self.k0-now;
+        self.first-back = self.back-now;
+    }
+    changed k0-now => {
+        self.k0 = self.k0-now;
+    }
+    changed back-now => {
+        self.first-back = self.back-now;
+    }
+
     for j in Math.min(root.slots, Math.floor((root.to - root.from) / root.step) + 1): Rectangle {
-        property <int> k: Math.ceil(root.pos + root.from / root.step) + j;
-        // Past 9 o'clock it is the slot a turn back, with its app.
-        property <int> back: self.k - root.pos >= root.slots / 2 ? root.slots : 0;
+        property <int> k: root.k0 + j;
+        property <int> back: j >= root.first-back ? root.slots : 0;
         property <float> d: self.k - self.back - root.pos;
         property <int> i: Math.mod(Math.mod(self.k - self.back, root.n) + root.n, root.n);
         property <angle> a: self.d * root.step;
@@ -786,7 +809,8 @@ component SpeedDial {
         easing: cubic-bezier(0.333, 0.667, 0.667, 1);
     }
     property <int> current: Math.mod(Math.mod(Math.round(self.pos), self.n) + self.n, self.n);
-    property <int> selected: self.touched >= 0 ? self.touched : self.current;
+    property <int> selected-now: self.touched >= 0 ? self.touched : self.current;
+    property <int> selected;
 
     width: self.size;
     height: self.size;
@@ -812,7 +836,11 @@ component SpeedDial {
         self.index = self.last ? self.n - 1 : 0;
     }
     init => {
+        self.selected = self.selected-now;
         self.report();
+    }
+    changed selected-now => {
+        self.selected = self.selected-now;
     }
     changed pos => {
         self.report();
@@ -1013,8 +1041,8 @@ component SpeedDial {
             }
             if (e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel) && self.pressed-name {
                 // A tap on the name opens the app selected then, the wheel coasting on.
-                if e.kind == PointerEventKind.up && self.mouse-x >= 0 && self.on-name && root.selected < Apps.list.length {
-                    Face.app-opened(Apps.list[root.selected].id);
+                if e.kind == PointerEventKind.up && self.mouse-x >= 0 && self.on-name && root.selected-now < Apps.list.length {
+                    Face.app-opened(Apps.list[root.selected-now].id);
                 }
             } else if e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel {
                 let from = root.pos;
