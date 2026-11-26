@@ -68,19 +68,24 @@ uint32_t timer_ticks(void)
 	return ticks;
 }
 
+static uint32_t count_to(uint64_t count, uint32_t per_s)
+{
+	return (uint32_t)(count / hz * per_s + count % hz * per_s / hz);
+}
+
 uint32_t time_ms(void)
 {
-	return (uint32_t)(cnt_now() / (hz / 1000));
+	return count_to(cnt_now(), 1000);
 }
 
 uint32_t time_us(void)
 {
-	return (uint32_t)(cnt_now() / (hz / 1000000));
+	return count_to(cnt_now(), 1000000);
 }
 
 void delay_us(uint32_t us)
 {
-	uint64_t end = cnt_now() + (uint64_t)us * (hz / 1000000) + 1;
+	uint64_t end = cnt_now() + (uint64_t)us * hz / 1000000 + 1;
 	while (cnt_now() < end)
 		;
 }
