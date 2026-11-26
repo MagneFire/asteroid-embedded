@@ -185,6 +185,7 @@ static bool shared_pad(unsigned pad)
  * later if the AP has it now. */
 void soc_board_init(void)
 {
+	fault_kept_load();
 	bool lent = companion_boot();
 	for (const struct board_mcu_pad *p = board->mcu_pads; p && p->func != 0xff; p++)
 		if (!lent || !shared_pad(p->pad))

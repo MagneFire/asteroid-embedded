@@ -13,6 +13,10 @@
 typedef int (*page_erase_fn)(uint32_t key, uint32_t inst, uint32_t page);
 typedef int (*program_fn)(uint32_t key, const uint32_t *src, uint32_t *dst, uint32_t words);
 
+/* Set through a call of the ROM: a fault inside one does not call it
+ * again for its record. */
+static volatile bool busy;
+
 static bool in_store(uint32_t addr, uint32_t len)
 {
 	return addr >= STORE_FLASH_BASE && len <= STORE_FLASH_SIZE &&
@@ -21,11 +25,13 @@ static bool in_store(uint32_t addr, uint32_t len)
 
 int flash_erase_page(uint32_t addr)
 {
-	if ((addr & (FLASH_PAGE - 1)) || !in_store(addr, FLASH_PAGE))
+	if ((addr & (FLASH_PAGE - 1)) || !in_store(addr, FLASH_PAGE) || busy)
 		return -1;
 	uint32_t flags = irq_save();
+	busy = true;
 	int r = ((page_erase_fn)ROM_PAGE_ERASE)(PROGRAM_KEY, addr / INSTANCE_SIZE,
 						addr % INSTANCE_SIZE / FLASH_PAGE);
+	busy = false;
 	irq_restore(flags);
 	return r ? -2 : 0;
 }
@@ -35,10 +41,12 @@ int flash_erase_page(uint32_t addr)
  * reach there. */
 int flash_program(uint32_t addr, const uint32_t *words, uint32_t n)
 {
-	if ((addr & 3) || n > STORE_FLASH_SIZE / 4 || !in_store(addr, n * 4))
+	if ((addr & 3) || n > STORE_FLASH_SIZE / 4 || !in_store(addr, n * 4) || busy)
 		return -1;
 	uint32_t flags = irq_save();
+	busy = true;
 	int r = ((program_fn)ROM_PROGRAM_MAIN)(PROGRAM_KEY, words, (uint32_t *)(uintptr_t)addr, n);
+	busy = false;
 	irq_restore(flags);
 	return r ? -2 : 0;
 }

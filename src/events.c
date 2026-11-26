@@ -44,9 +44,19 @@ void events_append(char *buf, unsigned cap, const char *line)
 	buf[at + n] = 0;
 }
 
+static bool store(void)
+{
+	if (kv_set(KV_EVENTS, history, (unsigned)strlen(history)))
+		return false;
+#ifdef SOC_FAULT_KEPT
+	fault_kept_done();
+#endif
+	return true;
+}
+
 static void save(uint32_t now)
 {
-	unsaved = failed = kv_set(KV_EVENTS, history, (unsigned)strlen(history)) != 0;
+	unsaved = failed = !store();
 	failed_t = now;
 }
 
@@ -74,7 +84,7 @@ void events_note(const char *what)
 void events_flush(void)
 {
 	if (loaded && unsaved)
-		unsaved = kv_set(KV_EVENTS, history, (unsigned)strlen(history)) != 0;
+		unsaved = !store();
 }
 
 uint32_t events_next_ms(uint32_t now)
@@ -102,6 +112,13 @@ static bool load(uint32_t now)
 		log_puts("events before this boot:\n");
 		log_puts(history);
 	}
+#ifdef SOC_FAULT_KEPT
+	char line[200];
+	while (fault_kept_line(line, sizeof line)) {
+		log_printf("events: %s\n", line);
+		events_append(history, EVENTS_MAX, line);
+	}
+#endif
 	return true;
 }
 

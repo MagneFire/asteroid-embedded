@@ -123,6 +123,12 @@
 /* Smaller records than the eMMC store's: a slot is one flash page. */
 #define KV_SLOT_SIZE 0x2000u
 
+/* A fault's record is kept in flash for the next boot's event history
+ * (faultkeep.c), in the end of each slot's page, which the records
+ * stay out of. */
+#define SOC_FAULT_KEPT 1
+#define KV_SLOT_TAIL   0x200u
+
 #ifndef __ASSEMBLER__
 #include <stdbool.h>
 #include <stdint.h>
@@ -228,4 +234,12 @@ void burst_leave(void);
 void burst_command(const char *args, say_fn say);
 void cache_command(const char *args, say_fn say);
 #endif
+
+void fault_keep(const char *kind, uint32_t pc, uint32_t lr, uint32_t sp);
+void fault_keep_again(void);
+void fault_kept_load(void);
+bool fault_kept_any(void);
+bool fault_kept_line(char *buf, size_t n);
+void fault_kept_done(void);
+void fault_command(const char *args, void (*say)(const char *fmt, ...));
 #endif

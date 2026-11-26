@@ -159,7 +159,7 @@ bool companion_boot(void)
 	if (kv_get(KV_ZONE, &z, sizeof z) == (int)sizeof z)
 		zone_min = z;
 	uint32_t st = reset_status();
-	reboot_reason = proto_reboot_reason(st, log_previous_record() != NULL);
+	reboot_reason = proto_reboot_reason(st, log_previous_record() != NULL || fault_kept_any());
 	pin_reset = proto_pin_reset(st);
 	if (pin_reset) {
 		save_mode = mode != PROTO_MODE_NORMAL || off;

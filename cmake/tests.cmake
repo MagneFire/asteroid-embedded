@@ -107,6 +107,7 @@ host_test(companion SOC apollo3
           src/companion/sensors.c src/sensors/compass.c src/sensors/fusion.c src/input/haptics.c
           src/input/haptics_aw8624.c)
 host_test(apollo3_timer SOC apollo3 MMIO SOURCES src/soc/apollo3/timer.c)
+host_test(apollo3_fault SOC apollo3 MMIO SOURCES src/storage/kv.c src/lib/crc32.c)
 host_test(swdwake SOC apollo3 MMIO SOURCES src/soc/apollo3/swdwake.c src/sched.c)
 host_test(rm69090 SOURCES src/display/rm69090_id.c)
 host_test(tma525 SOURCES src/input/tma525_proto.c)

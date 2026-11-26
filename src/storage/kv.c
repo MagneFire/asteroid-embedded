@@ -206,7 +206,7 @@ int kv_set(const char *key, const void *val, unsigned vlen)
 		memmove(img + KV_HDR + at, img + KV_HDR + at + rec, len - at - rec);
 		len -= rec;
 	}
-	if (KV_HDR + len + 4 + kl + vlen > KV_SLOT_SIZE)
+	if (KV_HDR + len + 4 + kl + vlen > KV_SLOT_SIZE - KV_SLOT_TAIL)
 		return done(reload_after_failure(-5));
 	uint8_t *p = img + KV_HDR + len;
 	p[0] = (uint8_t)kl;

@@ -7,6 +7,9 @@
 
 _Static_assert(KV_SLOT_SIZE == FLASH_PAGE && 2 * KV_SLOT_SIZE <= STORE_FLASH_SIZE,
 	       "a slot is a flash page");
+/* A slot is written in whole blocks with zeroes after its records; the
+ * tail has to stay erased. */
+_Static_assert(KV_SLOT_TAIL % EMMC_BLOCK == 0, "the tail is whole blocks");
 
 static struct store_info store;
 static const struct emmc_info card = { .ready = true };

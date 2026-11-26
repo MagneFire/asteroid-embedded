@@ -41,6 +41,10 @@ uint32_t store_quiet_wait_ms(void);
 #ifndef KV_SLOT_SIZE
 #define KV_SLOT_SIZE (16u * 1024)
 #endif
+/* Bytes at the end of a slot that the records stay out of. */
+#ifndef KV_SLOT_TAIL
+#define KV_SLOT_TAIL 0u
+#endif
 #define KV_KEY_MAX   32u
 #define KV_VALUE_MAX 1024u
 int kv_load(void);

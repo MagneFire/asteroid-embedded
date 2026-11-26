@@ -80,6 +80,7 @@ static void __attribute__((noreturn)) reset_now(void)
 		sleep_off();
 	irq_disable();
 	rtc_read();
+	fault_keep_again();
 	writel(SWPOI_KEY, RSTGEN_SWPOI);
 	for (;;)
 		;

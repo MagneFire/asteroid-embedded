@@ -2060,6 +2060,13 @@ static void cmd_cache(const char *args)
 }
 #endif
 
+#ifdef SOC_FAULT_KEPT
+static void cmd_fault(const char *args)
+{
+	fault_command(skip_spaces(args), say);
+}
+#endif
+
 #ifdef SOC_AP_LINK
 static void cmd_link(const char *args)
 {
@@ -2158,6 +2165,9 @@ static const struct command commands[] = {
 #ifdef SOC_BURST
 	{ "burst", "[on|off]", cmd_burst },
 	{ "cache", "[wait 1-3]", cmd_cache },
+#endif
+#ifdef SOC_FAULT_KEPT
+	{ "fault", "[test | hang]", cmd_fault },
 #endif
 	{ "echo", "<text>", cmd_echo },
 };

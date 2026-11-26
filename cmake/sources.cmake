@@ -81,7 +81,7 @@ set(SRCS_bcm23550 ${SRCS_ap}
 set(SRCS_apollo3
   src/soc/apollo3/start.S src/soc/apollo3/nvic.c src/soc/apollo3/fault.c src/soc/apollo3/init.c
   src/soc/apollo3/timer.c src/soc/apollo3/wdt.c src/soc/apollo3/gpio.c src/soc/apollo3/iom.c
-  src/soc/apollo3/sleep.c src/soc/apollo3/reboot.c src/soc/apollo3/flash.c src/soc/apollo3/adc.c
+  src/soc/apollo3/sleep.c src/soc/apollo3/reboot.c src/soc/apollo3/flash.c src/soc/apollo3/faultkeep.c src/soc/apollo3/adc.c
   src/soc/apollo3/detect.c src/soc/apollo3/swdbox.c src/soc/apollo3/swdwake.c src/soc/apollo3/burst.c
   src/soc/apollo3/power_mcu.c src/soc/apollo3/absent.c src/soc/apollo3/ios.c
   src/frame_mcu.c src/display/flatmesh_mcu.c src/board/beluga.c src/display/display_rm69090.c

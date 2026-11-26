@@ -1,6 +1,7 @@
 /* Any fault is fatal: the registers, the fault status and the top of the
  * stack go into the persistent log as a record for the next boot, then
- * the chip is reset. */
+ * the chip is reset. The short record in flash goes first, as it is the
+ * one the boot loader leaves. */
 #include "asteroid.h"
 
 static void stack_words(char *buf, size_t n, uint32_t sp)
@@ -18,6 +19,7 @@ void fault_record(const char *kind, uint32_t pc, uint32_t lr, uint32_t sp, const
 {
 	static char rec[1024];
 	size_t len = 0;
+	fault_keep(kind, pc, lr, sp);
 	len += (size_t)snprintf(
 		rec + len, sizeof rec - len,
 		"%s pc=%08lx lr=%08lx sp=%08lx cfsr=%08lx hfsr=%08lx mmfar=%08lx bfar=%08lx t=%lu build=%s\n",

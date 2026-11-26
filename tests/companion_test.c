@@ -349,6 +349,11 @@ const char *log_previous_record(void)
 	return NULL;
 }
 
+bool fault_kept_any(void)
+{
+	return false;
+}
+
 uint32_t reset_status(void)
 {
 	return reset_bits;
