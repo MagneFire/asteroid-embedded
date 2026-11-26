@@ -287,7 +287,10 @@ static void gpu_flatmesh(uint32_t *buf, uint32_t t_ms, bool with_layer)
 #endif
 	struct gpu_target t = { (uint32_t)(uintptr_t)buf, fb.width, fb.height, fb.stride * 4,
 				false };
-	gpu_draw_cpu_sync(buf, fb.stride * fb.height * 4);
+	/* Every frame the CPU drew leaves its lines clean, so only the CPU
+	 * drawing over this one needs them dropped. */
+	if (!with_layer)
+		gpu_draw_cpu_sync(buf, fb.stride * fb.height * 4);
 	uint32_t t1 = time_us();
 	gpu_draw_begin(&t);
 #ifndef SGX_BASE
@@ -312,7 +315,8 @@ static void gpu_flatmesh(uint32_t *buf, uint32_t t_ms, bool with_layer)
 			log_printf("gpu: draw did not complete\n");
 		have_gpu = false;
 	}
-	gpu_draw_cpu_sync(buf, fb.stride * fb.height * 4);
+	if (!with_layer)
+		gpu_draw_cpu_sync(buf, fb.stride * fb.height * 4);
 	end_us += time_us() - t3;
 	gpu_us += time_us() - t1;
 	gpu_vert_us += t1 - t0;

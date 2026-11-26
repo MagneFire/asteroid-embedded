@@ -578,18 +578,14 @@ uint32_t display_vsync_bits(void)
 	return s;
 }
 
-void display_flip_untouched(void)
-{
-	display_flip();
-}
-
-void display_flip(void)
+static void flip(bool clean)
 {
 	if (released)
 		return;
 	display_active();
 	uint32_t *buf = fb.buf[fb.back];
-	dcache_clean_range(buf, fb.stride * fb.height * 4);
+	if (clean)
+		dcache_clean_range(buf, fb.stride * fb.height * 4);
 	pp_wait();
 	if (te_misses >= TE_MISSES_MAX)
 		restart_panel();
@@ -602,6 +598,16 @@ void display_flip(void)
 		kick();
 	}
 	fb.back ^= 1;
+}
+
+void display_flip(void)
+{
+	flip(true);
+}
+
+void display_flip_untouched(void)
+{
+	flip(false);
 }
 
 void display_wait_idle(void)

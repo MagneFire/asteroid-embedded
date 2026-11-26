@@ -9,7 +9,7 @@
 #include "gpu/adreno.h"
 #include "gpu/soft.h"
 
-static bool cpu;
+static bool cpu, untouched;
 
 static void use_cpu(void)
 {
@@ -47,7 +47,7 @@ bool gpu_ready(void)
 
 bool gpu_draw_untouched(void)
 {
-	return false;
+	return untouched;
 }
 
 void *gpu_alloc(uint32_t size, uint32_t align)
@@ -57,6 +57,7 @@ void *gpu_alloc(uint32_t size, uint32_t align)
 
 void gpu_draw_begin(const struct gpu_target *t)
 {
+	untouched = false;
 	if (cpu)
 		soft_draw_begin(t);
 	else
@@ -188,7 +189,9 @@ bool gpu_draw_wait(void)
 
 bool gpu_draw_end(void)
 {
-	return cpu ? soft_draw_end() : adreno_draw_end();
+	if (cpu)
+		return soft_draw_end();
+	return untouched = adreno_draw_end();
 }
 
 void paint_rounded_clip(const float *clip)

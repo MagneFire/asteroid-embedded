@@ -158,6 +158,7 @@ static void on_adreno(void)
 	check(!nlogs && !suspends, "a GPU that works is not told about");
 	draw();
 	check(calls == 10 && !layer[0], "the calls of a GPU that works go to it");
+	check(gpu_draw_untouched(), "a frame of the GPU leaves the CPU no lines to clean");
 	check(gpu_alloc(16, 16) == marker, "memory is the GPU's");
 	gpu_suspend();
 	check(suspends == 1, "sleep");
@@ -171,6 +172,7 @@ static void on_cpu(const char *why)
 	unsigned c = calls;
 	draw();
 	check(calls == c, "the calls of a failed GPU go to the CPU");
+	check(!gpu_draw_untouched(), "a frame of the CPU has its lines cleaned");
 	check(layer[0] == 0xff0000ffu && !layer[W * 4], "the CPU paints the layer");
 	uint32_t size;
 	uint8_t *pool = soft_pool(&size), *p = gpu_alloc(16, 16);
