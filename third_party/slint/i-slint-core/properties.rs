@@ -28,6 +28,74 @@ mod single_linked_list_pin {
     }
 
     pub struct SingleLinkedListPinHead<T>(NodePtr<T>);
+
+    // Nodes are dropped and reallocated on every evaluation; pool freed ones (fewer with
+    // slint_small_heap).
+    const POOLED: core::alloc::Layout = core::alloc::Layout::new::<[usize; 4]>();
+    const POOL_MAX: usize = if cfg!(slint_small_heap) { 256 } else { 2048 };
+
+    struct Pool {
+        free: core::cell::Cell<*mut *mut u8>,
+        len: core::cell::Cell<usize>,
+    }
+
+    impl Drop for Pool {
+        fn drop(&mut self) {
+            let mut cur = self.free.get();
+            while !cur.is_null() {
+                // Safety: every block in the list was allocated with POOLED and is unused.
+                unsafe {
+                    let next = *cur as *mut *mut u8;
+                    alloc::alloc::dealloc(cur.cast(), POOLED);
+                    cur = next;
+                }
+            }
+        }
+    }
+
+    crate::thread_local! {
+        static POOL: Pool = Pool { free: core::cell::Cell::new(core::ptr::null_mut()), len: core::cell::Cell::new(0) };
+    }
+
+    unsafe fn alloc_node(layout: core::alloc::Layout) -> *mut u8 {
+        if layout == POOLED {
+            let p = POOL
+                .try_with(|pool| {
+                    let p = pool.free.get();
+                    if !p.is_null() {
+                        // Safety: a block in the list holds the address of the next one.
+                        pool.free.set(unsafe { *p } as *mut *mut u8);
+                        pool.len.set(pool.len.get() - 1);
+                    }
+                    p
+                })
+                .unwrap_or(core::ptr::null_mut());
+            if !p.is_null() {
+                return p.cast();
+            }
+        }
+        unsafe { alloc::alloc::alloc(layout) }
+    }
+
+    unsafe fn free_node(p: *mut u8, layout: core::alloc::Layout) {
+        if layout == POOLED
+            && POOL
+                .try_with(|pool| {
+                    if pool.len.get() >= POOL_MAX {
+                        return false;
+                    }
+                    // Safety: the block is unused and large enough for a pointer.
+                    unsafe { *(p as *mut *mut u8) = pool.free.get().cast() };
+                    pool.free.set(p.cast());
+                    pool.len.set(pool.len.get() + 1);
+                    true
+                })
+                .unwrap_or(false)
+        {
+            return;
+        }
+        unsafe { alloc::alloc::dealloc(p, layout) }
+    }
     impl<T> Default for SingleLinkedListPinHead<T> {
         fn default() -> Self {
             Self(None)
@@ -44,10 +112,7 @@ mod single_linked_list_pin {
                 unsafe {
                     cur = (*node.as_ptr()).next;
                     core::ptr::drop_in_place(&raw mut (*node.as_ptr()).value);
-                    alloc::alloc::dealloc(
-                        node.as_ptr().cast(),
-                        core::alloc::Layout::new::<SingleLinkedListPinNode<T>>(),
-                    );
+                    free_node(node.as_ptr().cast(), core::alloc::Layout::new::<SingleLinkedListPinNode<T>>());
                 }
             }
         }
@@ -59,7 +124,7 @@ mod single_linked_list_pin {
             // Safety: raw allocation, written once and never moved
             let ptr = unsafe {
                 let layout = core::alloc::Layout::new::<SingleLinkedListPinNode<T>>();
-                let mem = alloc::alloc::alloc(layout) as *mut SingleLinkedListPinNode<T>;
+                let mem = alloc_node(layout) as *mut SingleLinkedListPinNode<T>;
                 assert!(!mem.is_null(), "allocation failed");
                 core::ptr::write(mem, node);
                 NonNull::new_unchecked(mem)

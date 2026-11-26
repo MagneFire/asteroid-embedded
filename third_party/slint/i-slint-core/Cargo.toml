@@ -526,4 +526,5 @@ check-cfg = [
     "cfg(cbindgen)",
     "cfg(slint_int_coord)",
     "cfg(slint_nightly_test)",
+    "cfg(slint_small_heap)",
 ]

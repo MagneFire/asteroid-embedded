@@ -46,6 +46,7 @@ elseif(SOC STREQUAL apollo3)
   set(RUST_TARGET thumbv7em-none-eabihf)
   set(UI_FEATURES mcu)
   set(UI_PROFILE mcu)
+  set(UI_CFG --check-cfg cfg\(glyph_bins\) --cfg slint_small_heap)
   # Panic locations name their files: keep the paths short.
   set(UI_RUSTFLAGS --remap-path-prefix=${CMAKE_SOURCE_DIR}/= --remap-path-prefix=$ENV{HOME}/.cargo/registry/src/=)
 else()
