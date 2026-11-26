@@ -484,6 +484,42 @@ bool sensors_wanted_by(enum sensor s, enum sensor_user u)
 	       (s == SENSOR_ACCEL ? accel_shared : s == SENSOR_TILT && tilt_shared);
 }
 
+static bool key2_down, key2_watched, key2_edge, awake = true;
+static int hold_ui;
+static unsigned activity;
+
+bool power_key2(void)
+{
+	return key2_down;
+}
+
+void power_key2_watch(bool on)
+{
+	key2_watched = on;
+}
+
+bool power_key2_irq(void)
+{
+	bool pressed = key2_edge;
+	key2_edge = false;
+	return pressed;
+}
+
+void ui_set_restart_hold(int stage)
+{
+	hold_ui = stage;
+}
+
+bool power_awake(void)
+{
+	return awake;
+}
+
+void power_activity(uint32_t now)
+{
+	activity++;
+}
+
 static int16_t accel_mg[3] = { 0, -1000, 500 };
 
 bool hub_accel(int16_t v[3])
@@ -910,7 +946,8 @@ static void mode_message(uint16_t id, const uint8_t *body, unsigned len, struct 
 }
 
 static bool status_has(const char *s);
-#define STORED_OFF 3
+#define STORED_OFF        3
+#define HOLD_POLL_TEST_MS 50
 
 static void lk_ask(void);
 static void lk_done(void);
@@ -2334,6 +2371,123 @@ static void reboot_scenario(void)
 	CHECK(display_lent && status_has("the AP has the panel"));
 }
 
+static void key2_press(void)
+{
+	key2_down = true;
+	key2_edge = key2_watched;
+	companion_pass();
+}
+
+static void key2_release(void)
+{
+	key2_down = false;
+	wait_ms(HOLD_POLL_TEST_MS);
+}
+
+/* The boot loader's ask on a power key boot, its notice low: the
+ * answer, which is gone after LINK_LK_ANSWER_MS. */
+static unsigned key_ask(void)
+{
+	levels[DN_INT] = 1;
+	fire(DN_INT);
+	unsigned answer = levels[UP_INT] | levels[DN_ACK] << 1;
+	wait_ms(LINK_LK_ANSWER_MS);
+	CHECK(!levels[UP_INT] && !levels[DN_ACK]);
+	levels[DN_INT] = 0;
+	wait_ms(1);
+	return answer;
+}
+
+/* The lower key held in wristband mode, with the vendor's times. */
+static void hold_scenario(void)
+{
+	reboot_in_wristband();
+	CHECK(key2_watched && ap_off_ui && !hold_ui);
+
+	/* A key boot whose key was not seen is not answered. */
+	CHECK(key_ask() == 0);
+
+	/* Held to the end: awake at the press, the hint after 2 s, 3 2 1
+	 * from 3 s, black and the answer to boot at 6 s. */
+	unsigned woken = wakes;
+	awake = false;
+	key2_press();
+	CHECK(wakes == woken + 1 && !hold_ui && companion_next_ms() <= HOLD_POLL_TEST_MS);
+	awake = true;
+	activity = 0;
+	run_ms(1999);
+	CHECK(!hold_ui && activity && wakes == woken + 1);
+	wait_ms(1);
+	CHECK(hold_ui == 4);
+	run_ms(999);
+	CHECK(hold_ui == 4);
+	for (int count = 3; count >= 1; count--) {
+		wait_ms(1);
+		CHECK(hold_ui == count);
+		run_ms(999);
+		CHECK(hold_ui == count);
+	}
+	wait_ms(1);
+	CHECK(hold_ui == 5);
+	CHECK(key_ask() == 2 && key_ask() == 2);
+	activity = 0;
+	run_ms(2000);
+	CHECK(!activity);
+	CHECK(hold_ui == 5 && !display_lent && status_has("wristband mode"));
+	key2_release();
+	CHECK(!hold_ui && key_ask() == 2);
+	run_ms(5000);
+	CHECK(key_ask() == 0 && companion_next_ms() > HOLD_POLL_TEST_MS);
+
+	/* A release cancels: the hint again for 3 s, and a boot loader
+	 * that was told to wait is told once to power the AP down. */
+	key2_press();
+	run_ms(1000);
+	CHECK(key_ask() == 1 && key_ask() == 1);
+	run_ms(2500);
+	CHECK(hold_ui == 3);
+	key2_release();
+	CHECK(hold_ui == 4 && key_ask() == 3 && key_ask() == 1);
+	run_ms(2500);
+	CHECK(hold_ui == 4);
+	run_ms(500);
+	CHECK(!hold_ui && key_ask() == 1);
+	run_ms(5000);
+	CHECK(key_ask() == 0);
+
+	/* A short press shows nothing, and a boot loader that had not
+	 * asked yet is told to wait: it sees the key released. */
+	key2_press();
+	run_ms(500);
+	key2_release();
+	CHECK(!hold_ui && key_ask() == 1);
+	run_ms(5000);
+	CHECK(!hold_ui && key_ask() == 0);
+
+	/* The AP takes the panel during a hold: the overlay goes and the
+	 * key is no longer watched. */
+	key2_press();
+	run_ms(2500);
+	CHECK(hold_ui == 4);
+	lk_answered();
+	CHECK(!hold_ui && !key2_watched);
+	wait_ms(1000);
+	CHECK(status_has("normal mode"));
+
+	/* Under the AP the key wakes nothing and answers nothing. */
+	woken = wakes;
+	activity = 0;
+	run_ms(7000);
+	CHECK(!hold_ui && wakes == woken && !activity && !key2_watched);
+	levels[DN_INT] = 1;
+	fire(DN_INT);
+	CHECK(!levels[UP_INT] && !levels[DN_ACK]);
+	levels[DN_INT] = 0;
+	run_ms(LINK_DN_SETTLE_MS);
+	key2_down = false;
+	wait_ms(1);
+}
+
 int main(void)
 {
 	sensor_tests();
@@ -2542,6 +2696,7 @@ int main(void)
 	sensor_scenario();
 	boot_decisions();
 	reboot_scenario();
+	hold_scenario();
 
 	if (failures)
 		printf("companion_test: %d failures\n", failures);

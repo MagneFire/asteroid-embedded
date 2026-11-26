@@ -51,6 +51,19 @@
 #define ESCAPE_MS 5000
 /* The boot loader resets the MCU about 0.2 s after its ask. */
 #define LK_RESET_MS 1000
+/* The vendor's times for holding the lower key with the AP off. */
+#define HOLD_HINT_MS  2000
+#define HOLD_COUNT_MS 3000
+#define HOLD_BOOT_MS  6000
+#define HOLD_POLL_MS  50
+/* The boot loader still asks for a while after the key is released. */
+#define HOLD_TELL_MS  3000
+#define HOLD_AFTER_MS 5000
+
+enum {
+	HOLD_HINT = 4,
+	HOLD_BLACK
+};
 
 static bool ready, boot_lent, pin_reset, chips_on, ap_has_panel, want_ap, switching, save_mode,
 	save_zone;
@@ -64,6 +77,10 @@ static unsigned mode = PROTO_MODE_POWER_OFF, last_mode = PROTO_MODE_POWER_OFF, r
 static int reply_to = -1, sending_to = -1;
 static int32_t zone_min;
 static uint32_t take_t, burst_t, key_t, lk_t;
+/* hold_t is the press while the key is held, the release after that. */
+static bool hold_watched, holding, hold_boot, hold_told, hold_after;
+static uint32_t hold_t;
+static int hold_shown;
 static uint32_t take_ms = TAKE_DELAY_MS;
 /* From a take until its first picture, for the event that times it. */
 static bool face_wait;
@@ -466,6 +483,64 @@ static void device_key_poll(uint32_t now)
 		escape(now);
 }
 
+static int hold_stage(uint32_t now)
+{
+	uint32_t held_ms = now - hold_t;
+	if (!holding)
+		return hold_told && held_ms < HOLD_TELL_MS ? HOLD_HINT : 0;
+	if (held_ms < HOLD_HINT_MS)
+		return 0;
+	if (held_ms < HOLD_COUNT_MS)
+		return HOLD_HINT;
+	return held_ms < HOLD_BOOT_MS ? 3 - (int)((held_ms - HOLD_COUNT_MS) / 1000) : HOLD_BLACK;
+}
+
+static void hold_end(void)
+{
+	holding = hold_boot = hold_told = hold_after = false;
+	link_lk_key(LINK_LK_NONE);
+}
+
+/* The lower key is also the AP's power key: its interrupt is only on
+ * with the AP off, or every press would wake the MCU. */
+static void hold_poll(uint32_t now, bool ap_off)
+{
+	if (ap_off != hold_watched) {
+		power_key2_watch(hold_watched = ap_off);
+		hold_end();
+	}
+	bool pressed = power_key2_irq(), down = ap_off && power_key2();
+	if (down && !holding) {
+		hold_end();
+		holding = true;
+		hold_t = now;
+		link_lk_key(LINK_LK_WAIT);
+	} else if (!down && holding) {
+		holding = false;
+		hold_after = true;
+		hold_told = hold_shown && !hold_boot;
+		hold_t = now;
+		if (!hold_boot)
+			link_lk_key(LINK_LK_CANCEL);
+	}
+	if (holding && !hold_boot && now - hold_t >= HOLD_BOOT_MS) {
+		hold_boot = true;
+		link_lk_key(LINK_LK_BOOT);
+		log_printf("companion: lower key held, the boot loader may start the AP\n");
+	}
+	if (hold_after && now - hold_t >= HOLD_AFTER_MS)
+		hold_end();
+	if (ap_off && ((holding && !hold_boot) || pressed)) {
+		if (power_awake())
+			power_activity(now);
+		else
+			power_wake("lower key");
+	}
+	int stage = ap_off ? hold_stage(now) : 0;
+	if (stage != hold_shown)
+		ui_set_restart_hold(hold_shown = stage);
+}
+
 static bool link_idle(void)
 {
 	return !reply_len && !replying && !reporting && link_sent() != LINK_PENDING;
@@ -597,6 +672,7 @@ void companion_pass(void)
 	bool ap_off = mode == PROTO_MODE_WRISTBAND && !ap_has_panel;
 	if (ap_off != ap_off_shown)
 		ui_set_ap_off(ap_off_shown = ap_off);
+	hold_poll(now, ap_off);
 	sns_pass();
 	if (report_ok() && sns_due() && (n = sns_report(report_buf, sizeof report_buf)) &&
 	    link_send(report_buf, n)) {
@@ -627,6 +703,12 @@ uint32_t companion_next_ms(void)
 		next = sooner(next, ms_left(key_t, ESCAPE_MS, now));
 	if (lk_wait)
 		next = sooner(next, ms_left(lk_t, LK_RESET_MS, now));
+	if (holding)
+		next = sooner(next, HOLD_POLL_MS);
+	else if (hold_after) {
+		next = sooner(next,
+			      ms_left(hold_t, hold_shown ? HOLD_TELL_MS : HOLD_AFTER_MS, now));
+	}
 	return sooner(next, sns_next_ms(report_ok()));
 }
 
