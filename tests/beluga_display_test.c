@@ -27,7 +27,7 @@ static const struct dcs_step on_41[] = { { 0xfe, 1, 0, { 0x05 } },
 					 { 0x29, 0, 0, { 0 } } };
 #define PANEL                                                                      \
 	.te_gpio = 11, .reset_gpio = 10, .spi_bus = 5, .spi_cs = 3, .spi_mode = 3, \
-	.spi_hz = 48000000, .dc_gpio = 46, .spi_pads = { 45, 47, 48, 49 }
+	.spi_hz = 48000000, .dc_gpio = 46, .spi_pads = { 45, 47, 48, 49 }, .hz = 60
 const struct board board_beluga = { .name = "beluga",
 				    .panel = { .width = 402,
 					       .height = 476,
@@ -80,9 +80,12 @@ void gpio_set(unsigned n, unsigned v)
 		in_sleep = true;
 }
 
+/* The tearing line changes at every read. */
+static unsigned te;
+
 unsigned gpio_get(unsigned n)
 {
-	return 0;
+	return n == 11 ? te ^= 1 : 0;
 }
 
 void gpio_config(unsigned n, unsigned func, unsigned dir, unsigned pull, unsigned drive_ma)
@@ -222,6 +225,22 @@ int main(void)
 	CHECK(rebooted && board == &board_beluga_41 && table_41 == 1);
 	boot(id_41, true, true);
 	CHECK(board == &board_beluga_41 && fb.width == 320);
+
+	/* 48 MHz carries 50,000 pixels in one 60 Hz scan: a box up to four
+	 * fifths of that waits for the tearing line, a larger one starts at
+	 * once. */
+	boot(id_46, true, false);
+	CHECK(te_wanted(1, 1) && te_wanted(402, 99) && te_wanted(200, 200) &&
+	      !te_wanted(200, 201) && !te_wanted(402, 100));
+	CHECK(!te_wanted(402, 476) && !te_wanted(320, 360));
+	uint32_t before = waits;
+	ui_draw_begin(0, 0, 402, 99);
+	CHECK(waits == before + 1);
+	ui_draw_begin(0, 0, 402, 476);
+	ui_draw_begin(100, 100, 201, 200);
+	CHECK(waits == before + 1 && !timeouts);
+	ui_draw_begin(100, 100, 200, 200);
+	CHECK(waits == before + 2);
 
 	if (failures)
 		printf("beluga_display_test: %d failures\n", failures);

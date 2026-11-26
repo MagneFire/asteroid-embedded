@@ -330,6 +330,16 @@ bool display_init(void)
 	return true;
 }
 
+/* A box that takes longer on the wire than one scan tears wherever it
+ * starts, so only a smaller one is worth the wait. A fifth is left for
+ * the gaps between chunks. */
+static bool te_wanted(uint32_t w, uint32_t h)
+{
+	uint32_t scan_px = board->panel.hz ? board->panel.spi_hz / 16 / board->panel.hz :
+					     UINT32_MAX;
+	return w * h <= scan_px / 5 * 4;
+}
+
 /* The tearing line goes high as the panel starts its blanking. */
 static void wait_te(void)
 {
@@ -389,7 +399,8 @@ void ui_draw_begin(uint32_t x, uint32_t y, uint32_t w, uint32_t h)
 		return;
 	}
 	iom_spi_wait(BUS);
-	wait_te();
+	if (te_wanted(w, h))
+		wait_te();
 	open_window = false;
 	filled = 0;
 	fill = 0;
