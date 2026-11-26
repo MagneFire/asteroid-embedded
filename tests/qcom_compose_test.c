@@ -97,7 +97,6 @@ VOID_STUB(adreno_draw_turn_vertices, (float *v, unsigned n, unsigned stride))
 VOID_STUB(adreno_draw_cpu_sync, (void *buf, uint32_t bytes))
 VOID_STUB(adreno_draw_submit, (void))
 BOOL_STUB(adreno_draw_wait, (void))
-BOOL_STUB(adreno_draw_end, (void))
 VOID_STUB(adreno_paint_rounded_clip, (const float *clip))
 BOOL_STUB(adreno_paint_begin,
 	  (uint32_t *layer, uint32_t width, uint32_t height, uint32_t stride_px))
@@ -159,6 +158,9 @@ static void on_adreno(void)
 	draw();
 	check(calls == 10 && !layer[0], "the calls of a GPU that works go to it");
 	check(gpu_draw_untouched(), "a frame of the GPU leaves the CPU no lines to clean");
+	unsigned c = calls;
+	check(qcom_compose_settle() && calls == c + 1, "the frame of the GPU is waited for");
+	check(qcom_compose_settle() && calls == c + 1, "and only once");
 	check(gpu_alloc(16, 16) == marker, "memory is the GPU's");
 	gpu_suspend();
 	check(suspends == 1, "sleep");

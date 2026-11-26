@@ -818,9 +818,3 @@ bool adreno_draw_wait(void)
 	irq_enable();
 	return true;
 }
-
-bool adreno_draw_end(void)
-{
-	adreno_draw_submit();
-	return adreno_draw_wait();
-}

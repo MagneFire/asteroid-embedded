@@ -10,6 +10,26 @@
 #include "gpu/shaders.h"
 #ifdef SGX_BASE
 #include "gpu/sgx_compose.h"
+#define compose_overlap_on sgx_compose_overlap_on
+#define compose_settle     sgx_compose_settle
+#elif defined(V3D_BASE)
+static inline bool compose_overlap_on(void)
+{
+	return false;
+}
+
+static inline bool compose_settle(void)
+{
+	return true;
+}
+#else
+#include "gpu/qcom_compose.h"
+#define compose_settle qcom_compose_settle
+
+static inline bool compose_overlap_on(void)
+{
+	return true;
+}
 #endif
 #include "ui/ui.h"
 #include "ui/stack.h"
@@ -248,6 +268,13 @@ static uint32_t rgb(struct ui_rgb c)
 	return (uint32_t)c.r << 16 | (uint32_t)c.g << 8 | c.b;
 }
 
+static void gpu_failed(void)
+{
+	if (gpu_fail++ == 0)
+		log_printf("gpu: draw did not complete\n");
+	have_gpu = false;
+}
+
 static void gpu_flatmesh(uint32_t *buf, uint32_t t_ms, bool with_layer)
 {
 	static float *vbo;
@@ -301,11 +328,8 @@ static void gpu_flatmesh(uint32_t *buf, uint32_t t_ms, bool with_layer)
 	uint32_t t3 = time_us();
 	mesh_us += t2 - t1;
 	layer_us += t3 - t2;
-	if (!gpu_draw_end()) {
-		if (gpu_fail++ == 0)
-			log_printf("gpu: draw did not complete\n");
-		have_gpu = false;
-	}
+	if (!gpu_draw_end() || (!with_layer && !compose_settle()))
+		gpu_failed();
 	if (!with_layer)
 		gpu_draw_cpu_sync(buf, fb.stride * fb.height * 4);
 	end_us += time_us() - t3;
@@ -501,23 +525,19 @@ void frame_draw(uint32_t now)
 	if (frame) {
 		shown_step = step;
 		bool untouched = false;
+		uint32_t w0 = display_waits();
 		if (have_gpu) {
 			gpu_flatmesh(buf, step * MESH_STEP_MS, have_ui);
-#ifdef SGX_BASE
 			/* The render runs on while the display sends the frame before. */
-			if (sgx_compose_overlap_on()) {
-				uint32_t w0 = time_us();
+			if (compose_overlap_on()) {
+				uint32_t d0 = time_us();
 				display_wait_idle();
-				uint32_t w1 = time_us();
-				if (!sgx_compose_settle()) {
-					if (gpu_fail++ == 0)
-						log_printf("gpu: draw did not complete\n");
-					have_gpu = false;
-				}
-				flip_us += w1 - w0;
-				end_us += time_us() - w1;
+				uint32_t d1 = time_us();
+				if (!compose_settle())
+					gpu_failed();
+				flip_us += d1 - d0;
+				end_us += time_us() - d1;
 			}
-#endif
 			untouched = gpu_draw_untouched();
 		} else {
 			flatmesh_render(buf, step * MESH_STEP_MS);
@@ -533,7 +553,7 @@ void frame_draw(uint32_t now)
 			fbcon_draw(buf);
 			untouched = false;
 		}
-		uint32_t f0 = time_us(), w0 = display_waits();
+		uint32_t f0 = time_us();
 		uint16_t tr_compose = since(tr_start);
 		if (untouched)
 			display_flip_untouched();
@@ -574,9 +594,7 @@ void frame_draw(uint32_t now)
 		waited_us = time_us() - w0;
 		power_count_idle(waited_us);
 	}
-#ifdef SGX_BASE
-	sgx_compose_settle();
-#endif
+	compose_settle();
 	damage_later();
 	paint_wait();
 }

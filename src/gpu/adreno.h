@@ -37,7 +37,6 @@ void adreno_draw_turn_vertices(float *v, unsigned n, unsigned stride);
 void adreno_draw_cpu_sync(void *buf, uint32_t bytes);
 void adreno_draw_submit(void);
 bool adreno_draw_wait(void);
-bool adreno_draw_end(void);
 
 void adreno_paint_rounded_clip(const float *clip);
 bool adreno_paint_begin(uint32_t *layer, uint32_t width, uint32_t height, uint32_t stride_px);

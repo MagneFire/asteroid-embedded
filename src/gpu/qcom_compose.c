@@ -8,8 +8,9 @@
 #include "gpu/a3xx.h"
 #include "gpu/adreno.h"
 #include "gpu/soft.h"
+#include "gpu/qcom_compose.h"
 
-static bool cpu, untouched;
+static bool cpu, untouched, pending;
 
 static void use_cpu(void)
 {
@@ -55,8 +56,20 @@ void *gpu_alloc(uint32_t size, uint32_t align)
 	return cpu ? soft_alloc(size, align) : adreno_alloc(size, align);
 }
 
+bool qcom_compose_settle(void)
+{
+	if (!pending)
+		return true;
+	pending = false;
+	if (adreno_draw_wait())
+		return true;
+	untouched = false;
+	return false;
+}
+
 void gpu_draw_begin(const struct gpu_target *t)
 {
+	qcom_compose_settle();
 	untouched = false;
 	if (cpu)
 		soft_draw_begin(t);
@@ -191,7 +204,9 @@ bool gpu_draw_end(void)
 {
 	if (cpu)
 		return soft_draw_end();
-	return untouched = adreno_draw_end();
+	adreno_draw_submit();
+	pending = true;
+	return untouched = true;
 }
 
 void paint_rounded_clip(const float *clip)
