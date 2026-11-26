@@ -4,6 +4,8 @@
 #include <stdint.h>
 #include "asteroid.h"
 
+struct hub_climb;
+
 bool hub_init(void);
 void hub_poll(void);
 int hub_send(const uint8_t *p, unsigned n);
@@ -87,10 +89,13 @@ bool hub_has_compass(void);
 void hub_compass_on(bool on);
 int hub_heading(float *degrees);
 /* A barometer: a conversion started, false while it cannot be, and
- * the one started last in 1/4096 hPa once done. */
+ * the one started last in 1/4096 hPa once done; or the readings the
+ * hub took on its own. */
 bool hub_has_pressure(void);
+bool hub_has_climbs(void);
 bool hub_pressure_start(void);
 bool hub_pressure(int32_t *p);
+unsigned hub_climbs(struct hub_climb *c, unsigned max);
 bool hub_can_sleep(void);
 void hub_sleep(bool asleep);
 void hub_asleep(bool asleep);

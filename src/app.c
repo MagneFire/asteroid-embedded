@@ -179,7 +179,8 @@ static bool start_run(uint32_t now)
  * wakeups: asleep it runs when something else wakes the watch. The
  * charger keeps its own 1 s, so it is asked more often than that. */
 static struct sched_task start_task, charger_task, notify_task, cable_task, settings_task,
-	weather_task, steps_task, steps_asleep_task, steps_flush_task, floors_task;
+	weather_task, steps_task, steps_asleep_task, steps_flush_task, floors_task,
+	floors_keep_task;
 
 static bool charger_run(uint32_t now)
 {
@@ -249,6 +250,14 @@ static bool floors_run(uint32_t now)
 	return false;
 }
 
+/* Not lazy: asleep nothing else may wake the watch in time. */
+static bool floors_keep_run(uint32_t now)
+{
+	floors_run(now);
+	sched_after(&floors_keep_task, now, FLOORS_KEEP_MS);
+	return false;
+}
+
 /* A minute before midnight, so the steps a hub holds back go into the
  * day that ends. */
 static uint32_t steps_flush_next_ms(void)
@@ -305,6 +314,12 @@ static void tasks_init(uint32_t now)
 		floors_task.lazy = true;
 		sched_add(&floors_task);
 		sched_after(&floors_task, now, FLOORS_MS);
+	}
+	if (have_hub && hub_has_climbs()) {
+		floors_keep_task.name = "floors keep";
+		floors_keep_task.run = floors_keep_run;
+		sched_add(&floors_keep_task);
+		sched_after(&floors_keep_task, now, FLOORS_KEEP_MS);
 	}
 }
 

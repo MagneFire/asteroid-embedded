@@ -5,10 +5,10 @@
  * for the ride. The weather moves the pressure without steps. A reading
  * faster than JUMP_CM_S from the one before is a lift or a gust, and one
  * after more than GAP_MS starts over. Heights are the median of three
- * readings, as one can be off by a metre; the first after a start fills
- * the median, so a flight from rest counts. The height comes from the
- * change of pressure, 8434 m times its fraction at 15 °C, so the
- * barometer's offset does not matter. */
+ * readings, as one is ±1 m on sturgeon's barometer; elsewhere the first
+ * after a start fills the median, so a flight from rest counts. The
+ * height comes from the change of pressure, 8434 m times its fraction
+ * at 15 °C, so the barometer's offset does not matter. */
 #include <string.h>
 #include "asteroid.h"
 #include "sensors/floors.h"
@@ -21,10 +21,11 @@
 #define WINDOW_MS  180000
 #define GAP_MS     60000
 /* Faster than stairs are climbed. */
-#define JUMP_CM_S       70
-#define FOOT_CM         80
-#define CM_PER_STEP     30
-#define SCALE_HEIGHT_CM 843400
+#define JUMP_CM_S          70
+#define FOOT_CM            80
+#define CM_PER_STEP        30
+#define COARSE_CM_PER_STEP 60
+#define SCALE_HEIGHT_CM    843400
 
 static int32_t median3(const int32_t *v)
 {
@@ -51,8 +52,10 @@ unsigned floors_feed(struct floors *f, uint32_t t, int32_t pressure, uint32_t st
 	} else {
 		f->raw_n = f->n = 0;
 		f->counted = false;
-		f->raw[0] = f->raw[1] = f->cm;
-		f->raw_n = 2;
+		if (!f->coarse) {
+			f->raw[0] = f->raw[1] = f->cm;
+			f->raw_n = 2;
+		}
 	}
 	if (f->raw_n == 3)
 		memmove(&f->raw[0], &f->raw[1], sizeof f->raw[0] * --f->raw_n);
@@ -80,7 +83,8 @@ unsigned floors_feed(struct floors *f, uint32_t t, int32_t pressure, uint32_t st
 		for (unsigned i = 0; i < f->n; i++)
 			if (f->window[i].cm <= h - trigger + FOOT_CM)
 				foot = i;
-		bool walked = (int64_t)(before - f->window[foot].steps) * CM_PER_STEP >=
+		uint32_t per = f->coarse ? COARSE_CM_PER_STEP : CM_PER_STEP;
+		bool walked = (int64_t)(before - f->window[foot].steps) * per >=
 			      h - f->window[foot].cm;
 		unsigned n = (unsigned)((h - low + FLOOR_CM - trigger) / FLOOR_CM);
 		f->window[0].t = t;
@@ -105,18 +109,29 @@ static bool asked, trailing;
 static uint32_t asked_t, asked_steps, last_steps = HUB_NONE;
 static uint32_t readings, counted;
 
+static unsigned take(uint32_t t, int32_t pressure, uint32_t steps)
+{
+	readings++;
+	floors.coarse = hub_has_climbs();
+	unsigned n = floors_feed(&floors, t, pressure, steps);
+	if (n) {
+		counted += n;
+		steps_floors(n);
+	}
+	return n;
+}
+
 bool floors_poll(uint32_t now)
 {
 	int32_t p;
 	unsigned n = 0;
+	struct hub_climb c[8];
+	for (unsigned k; (k = hub_climbs(c, ARRAY_SIZE(c)));)
+		for (unsigned i = 0; i < k; i++)
+			n += take(c[i].t, c[i].pressure, c[i].steps);
 	if (asked && hub_pressure(&p)) {
 		asked = false;
-		readings++;
-		n = floors_feed(&floors, asked_t, p, asked_steps);
-		if (n) {
-			counted += n;
-			steps_floors(n);
-		}
+		n += take(asked_t, p, asked_steps);
 	}
 	uint32_t s = hub_steps();
 	if (s == HUB_NONE)

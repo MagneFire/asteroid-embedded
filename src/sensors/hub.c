@@ -13,12 +13,15 @@
  * sensors only start with their calibration set, which comes from the
  * nvdata partition: the accelerometer offsets as three int16 and the
  * pressure offset as text. The MCU is then given the time in UTC
- * milliseconds and its step counter started; the count is lost while the
- * AP sleeps, so it is flushed on every wake. Heart rate runs on request:
- * the MCU sends the rate in bpm with an accuracy status. */
+ * milliseconds and its step counter started. While the AP sleeps the
+ * count is held back until 4000 steps; a flush of the motion health
+ * sensor, not of the counter, sends it when the screen turns on. Heart
+ * rate runs on request: the MCU sends the rate in bpm with an accuracy
+ * status. */
 #include <string.h>
 #include "asteroid.h"
 #include "hub.h"
+#include "sensors/floors.h"
 #include "storage/storage.h"
 
 #define UART            (board->hub_pins.uart)
@@ -57,6 +60,8 @@ enum {
 #define TAG_STEPS           0x30
 #define TAG_HEART_RATE      0x32
 #define TAG_WRIST_TILT      0x33
+#define TAG_PRESSURE        0x16
+#define TAG_HEALTH          0x40
 #define CMD_ACTIVATE        0x00
 #define CMD_DEACTIVATE      0x01
 #define CMD_SET_TIME        0x01
@@ -257,6 +262,241 @@ static void dump(const char *what, const uint8_t *p, unsigned n)
 	log_printf("hub: %s %u bytes:%s%s\n", what, n, hex, n > 16 ? " ..." : "");
 }
 
+/* The barometer for floors, read by the MCU every PRESSURE_S and kept in
+ * its FIFO without a time, which a flush empties; with a batch count over
+ * the FIFO's 50 it never sends on its own. Past 50 it overwrites the
+ * oldest and its ring goes wrong, so it is started again after every
+ * flush, which also gives the time of each reading. The steps come from
+ * motion health: a record a minute while the AP sleeps, with the time
+ * and the steps that minute, every 5 s while awake for the minute so
+ * far. Reading the clock once when started, it is started again with the
+ * time. Each request waits for its reply, as the MCU takes the next only
+ * then. */
+#define PRESSURE_S     15
+#define PRESSURE_FIFO  50
+#define PRESSURE_ASK_S 60
+/* The replies wake the watch: asleep, a flush only once the FIFO is old
+ * enough that the floors task's next wake, FLOORS_KEEP_MS on, could find
+ * its 50 readings run over. */
+#define PRESSURE_ASLEEP_S (PRESSURE_FIFO * PRESSURE_S - FLOORS_KEEP_MS / 1000 - 30)
+#define PRESSURE_BATCH    255
+#define HEALTH_MS         5000
+#define HEALTH_WAIT_S     300
+#define KEPT              64
+#define MINUTES           32
+
+struct request {
+	uint8_t m[36], n;
+};
+static struct request requests[32];
+static unsigned req_head, req_tail;
+static bool req_sent;
+/* A flush's answer is followed by its data: the next request waits for
+ * that many event frames too. */
+static unsigned req_events;
+static uint32_t req_t, req_drops;
+
+/* Every request goes through here, as the MCU takes one only after its
+ * answer to the one before. A flush already waiting does for another. */
+static bool ask_raw(const uint8_t *m, unsigned n)
+{
+	for (unsigned i = req_tail + req_sent; n >= 4 && m[3] == CMD_FLUSH && i != req_head; i++)
+		if (!memcmp(requests[i % ARRAY_SIZE(requests)].m, m, 4))
+			return true;
+	if (req_head - req_tail == ARRAY_SIZE(requests) || n > sizeof requests[0].m) {
+		req_drops++;
+		return false;
+	}
+	struct request *r = &requests[req_head++ % ARRAY_SIZE(requests)];
+	memset(r->m, 0, sizeof r->m);
+	memcpy(r->m, m, n);
+	r->n = (uint8_t)n;
+	return true;
+}
+
+static bool asked(uint8_t tag, uint8_t cmd)
+{
+	for (unsigned i = req_tail; i != req_head; i++) {
+		const uint8_t *m = requests[i % ARRAY_SIZE(requests)].m;
+		if (m[2] == tag && m[3] == cmd)
+			return true;
+	}
+	return false;
+}
+
+static void ask(uint8_t tag, uint8_t cmd, uint32_t period, uint32_t count)
+{
+	uint8_t m[16] = { CH_SERVICE, T_REQUEST, tag, cmd };
+	memcpy(m + 4, &period, 4);
+	memcpy(m + 8, &count, 4);
+	ask_raw(m, cmd == CMD_BATCH ? 16 : 4);
+}
+
+static void health_reset(void);
+
+static void request_done(void)
+{
+	const uint8_t *m = requests[req_tail % ARRAY_SIZE(requests)].m;
+	if (m[2] == TAG_TIME && m[3] == CMD_SET_TIME)
+		health_reset();
+	req_tail++;
+	req_sent = false;
+	req_events = 0;
+}
+
+static void requests_run(uint32_t now)
+{
+	if (req_sent && now - req_t >= REPLY_MS) {
+		const struct request *r = &requests[req_tail % ARRAY_SIZE(requests)];
+		log_printf("hub: no %s to tag %02x command %02x\n", req_events ? "data" : "reply",
+			   r->m[2], r->m[3]);
+		req_drops++;
+		request_done();
+	}
+	if (!req_sent && req_tail != req_head && state == S_READY) {
+		const struct request *r = &requests[req_tail % ARRAY_SIZE(requests)];
+		send(r->m, r->n);
+		req_sent = true;
+		req_t = now;
+	}
+}
+
+static bool baro_on, baro_cycle, baro_flushed;
+static uint32_t baro_act, baro_act_ms, baro_flush_ms, baro_tried, baro_last, baro_reads, baro_lost;
+
+/* fixed: steps taken from the clock before a set time. */
+static struct {
+	uint32_t t, steps;
+	int32_t p;
+	bool fixed;
+} kept[KEPT];
+
+static unsigned kept_head, kept_tail;
+
+static struct {
+	uint32_t minute;
+	int32_t steps;
+	uint8_t upto; /* the second of the minute its steps go to */
+} minutes[MINUTES];
+
+static unsigned minutes_n;
+static uint32_t health_base, health_until, health_records, health_flushes, climb_steps;
+static int16_t health_count = -1;
+static uint8_t health_status, health_kind;
+static bool ap_awake = true, watch_asleep;
+static uint32_t ap_awake_t;
+
+static void baro_start(void)
+{
+	ask(TAG_PRESSURE, CMD_BATCH, PRESSURE_S * 1000, PRESSURE_BATCH);
+	ask(TAG_PRESSURE, CMD_ACTIVATE, 0, 0);
+	baro_cycle = true;
+	baro_tried = rtc_read();
+}
+
+static uint32_t steps_at(uint32_t t);
+
+/* Once the old clock's records are in: the readings kept take their
+ * steps from them. */
+static void health_reset(void)
+{
+	for (unsigned i = kept_tail; i != kept_head; i++)
+		if (!kept[i % KEPT].fixed) {
+			kept[i % KEPT].steps = steps_at(kept[i % KEPT].t);
+			kept[i % KEPT].fixed = true;
+		}
+	health_base = steps_at(UINT32_MAX);
+	minutes_n = 0;
+	health_until = 0;
+}
+
+/* Activated with a batch of 0 it would not open again after a
+ * deactivate. After a set time the reset waits for the time's reply. */
+static void health_start(bool reset)
+{
+	ask(TAG_HEALTH, CMD_BATCH, HEALTH_MS, 1);
+	ask(TAG_HEALTH, CMD_ACTIVATE, 0, 0);
+	if (reset)
+		health_reset();
+}
+
+static void health_record(uint32_t ts, int32_t count)
+{
+	uint32_t m = ts / 60;
+	health_records++;
+	if ((int32_t)(ts - health_until) > 0)
+		health_until = ts;
+	for (unsigned i = 0; i < minutes_n; i++)
+		if (minutes[i].minute == m) {
+			minutes[i].steps = count;
+			minutes[i].upto = (uint8_t)(ts % 60);
+			return;
+		}
+	if (minutes_n == MINUTES) {
+		health_base += (uint32_t)minutes[0].steps;
+		memmove(&minutes[0], &minutes[1], sizeof minutes[0] * --minutes_n);
+	}
+	minutes[minutes_n].minute = m;
+	minutes[minutes_n].upto = (uint8_t)(ts % 60);
+	minutes[minutes_n++].steps = count;
+}
+
+/* The steps up to t. Awake a record has the minute so far, so they are
+ * taken as walked evenly up to its time, asleep over the whole minute. */
+static uint32_t steps_at(uint32_t t)
+{
+	uint32_t m = t / 60, n = health_base;
+	for (unsigned i = 0; i < minutes_n; i++)
+		if (minutes[i].minute < m || (minutes[i].minute == m && t % 60 >= minutes[i].upto))
+			n += (uint32_t)minutes[i].steps;
+		else if (minutes[i].minute == m)
+			n += (uint32_t)minutes[i].steps * (t % 60 + 1) / (minutes[i].upto + 1u);
+	return n;
+}
+
+/* The newest reading was taken at the last tick before the flush. Past
+ * the FIFO's 50 the oldest kept comes last, out of order. */
+static void baro_samples(const uint8_t *d, unsigned n)
+{
+	if (!baro_flushed)
+		return;
+	baro_flushed = false;
+	uint32_t ticks = (baro_flush_ms - baro_act_ms) / 1000 / PRESSURE_S;
+	if (n >= PRESSURE_FIFO && ticks > PRESSURE_FIFO) {
+		baro_lost += ticks - (PRESSURE_FIFO - 1);
+		n = PRESSURE_FIFO - 1;
+	}
+	uint32_t first = ticks >= n ? ticks - n : 0;
+	for (unsigned i = 0; i < n; i++) {
+		uint32_t v;
+		memcpy(&v, d + 4 * i, 4);
+		if (kept_head - kept_tail == KEPT) {
+			kept_tail++;
+			baro_lost++;
+		}
+		kept[kept_head % KEPT].t = baro_act + (first + i + 1) * PRESSURE_S;
+		kept[kept_head % KEPT].fixed = false;
+		kept[kept_head++ % KEPT].p = (int32_t)v;
+		baro_last = v;
+		baro_reads++;
+	}
+}
+
+/* The answer to the request sent last, timed from when it was sent, as
+ * a late answer would move the readings to the next tick. */
+static void baro_reply(const uint8_t *p, unsigned n)
+{
+	if (p[2] == TAG_PRESSURE && p[3] == CMD_FLUSH && n >= 7) {
+		baro_flush_ms = req_t;
+		baro_flushed = p[6] == 0;
+	} else if (p[2] == TAG_PRESSURE && p[3] == CMD_ACTIVATE && n >= 5) {
+		baro_on = !p[4];
+		baro_act = rtc_read();
+		baro_act_ms = req_t;
+		baro_cycle = false;
+	}
+}
+
 static void frame(const uint8_t *p, unsigned n)
 {
 	if (n < 3 || crc16(p, n) != 0xf0b8) {
@@ -267,12 +507,72 @@ static void frame(const uint8_t *p, unsigned n)
 	}
 	n -= 2;
 	frames++;
+	if (n >= 7 && p[0] == CH_SERVICE && p[1] == T_RESPONSE && p[2] == TAG_HEALTH &&
+	    p[3] == CMD_FLUSH) {
+		health_flushes++;
+		memcpy(&health_count, p + 4, 2);
+		health_status = p[6];
+		/* With the AP awake on gpio 108 the MCU sends a record only when
+		 * the minute changed, so nothing left means none up to its last
+		 * 5 s look, once it has been awake that long. */
+		uint32_t t = rtc_read() - HEALTH_MS / 1000;
+		if (health_status && ap_awake && (int32_t)(t - ap_awake_t) >= 0 &&
+		    (int32_t)(t - health_until) > 0)
+			health_until = t;
+	}
 	if (p[0] == CH_LOG) {
 		char text[96];
 		unsigned len = n - 1 < sizeof text - 1 ? n - 1 : sizeof text - 1;
 		memcpy(text, p + 1, len);
 		text[len] = 0;
 		log_printf("hub: mcu: %s\n", text);
+		return;
+	}
+	if (req_sent && n >= 4 && p[0] == CH_SERVICE && p[1] == T_RESPONSE &&
+	    p[2] == requests[req_tail % ARRAY_SIZE(requests)].m[2] &&
+	    p[3] == requests[req_tail % ARRAY_SIZE(requests)].m[3]) {
+		baro_reply(p, n);
+		if (p[3] == CMD_FLUSH && n >= 7 && !p[6]) {
+			/* 0x40 in frames of 32 records, the last sent twice when full. */
+			int16_t count;
+			memcpy(&count, p + 4, 2);
+			req_events = p[2] != TAG_HEALTH ? 1 :
+				     count <= 0 ? 0 :
+						  (unsigned)(count + 31) / 32 + (count % 32 == 0);
+		}
+		req_t = time_ms();
+		if (!req_events)
+			request_done();
+		if (n >= 5 && p[3] != CMD_FLUSH && p[4])
+			log_printf("hub: tag %02x command %02x failed (%u)\n", p[2], p[3], p[4]);
+		return;
+	}
+	if (req_events && n >= 4 && p[0] == CH_SERVICE && p[1] == T_EVENT && p[3] == CMD_EVENT &&
+	    p[2] == requests[req_tail % ARRAY_SIZE(requests)].m[2]) {
+		req_t = time_ms();
+		if (!--req_events)
+			request_done();
+	}
+	if (n >= 4 && p[0] == CH_SERVICE && p[1] == T_EVENT && p[2] == TAG_PRESSURE &&
+	    p[3] == CMD_EVENT) {
+		baro_samples(p + 4, (n - 4) / 4);
+		return;
+	}
+	if (n >= 4 && p[0] == CH_SERVICE && p[1] == T_EVENT && p[2] == TAG_HEALTH &&
+	    p[3] == CMD_EVENT) {
+		for (unsigned i = 0; 4 + 16 * (i + 1) <= n; i++) {
+			uint32_t ts;
+			int16_t st;
+			memcpy(&ts, p + 4 + 16 * i, 4);
+			memcpy(&st, p + 4 + 16 * i + 4, 2);
+			/* Unknown, maybe the kind of activity: logged to find out. */
+			if (p[4 + 16 * i + 10] != health_kind) {
+				health_kind = p[4 + 16 * i + 10];
+				log_printf("hub: motion health kind %u at %lu, %d steps\n",
+					   health_kind, ts, st);
+			}
+			health_record(ts, st > 0 ? st : 0);
+		}
 		return;
 	}
 	if (state == S_VERSION && n >= 4 && p[0] == CH_SERVICE && p[1] == T_RESPONSE &&
@@ -333,6 +633,8 @@ static void frame(const uint8_t *p, unsigned n)
 	    p[2] == TAG_STEPS && p[3] == CMD_ACTIVATE) {
 		log_printf("hub: step counter %s (%u)\n", p[4] ? "failed" : "on", p[4]);
 		enter(S_READY);
+		health_start(true);
+		baro_start();
 		return;
 	}
 	if (n >= 8 && p[0] == CH_SERVICE && p[1] == T_EVENT && p[2] == TAG_STEPS &&
@@ -428,6 +730,7 @@ static void stm32_poll(void)
 		return;
 	receive();
 	uint32_t now = time_ms();
+	requests_run(now);
 	if (gpio_get(GPIO_MCU_WAKE))
 		wake_t = now;
 	if (state == S_BOOT && now - state_t >= BOOT_MS) {
@@ -454,14 +757,27 @@ static void stm32_poll(void)
 
 static int stm32_send(const uint8_t *p, unsigned n)
 {
-	return state == S_READY ? send(p, n) : -1;
+	return state == S_READY && ask_raw(p, n) ? 0 : -1;
 }
 
+/* What the MCU holds is taken first, with the times of the clock it was
+ * kept by; motion health reads the clock once, so it starts again. */
 static void stm32_set_time(void)
 {
 	uint8_t m[12];
+	if (state != S_READY)
+		return;
+	ask(TAG_HEALTH, CMD_FLUSH, 0, 0);
+	ask(TAG_HEALTH, CMD_DEACTIVATE, 0, 0);
+	if (baro_on) {
+		ask(TAG_PRESSURE, CMD_FLUSH, 0, 0);
+		ask(TAG_PRESSURE, CMD_DEACTIVATE, 0, 0);
+	}
 	time_request(m);
-	stm32_send(m, sizeof m);
+	ask_raw(m, sizeof m);
+	health_start(false);
+	baro_start();
+	ap_awake_t = rtc_read();
 }
 
 static uint32_t stm32_steps(void)
@@ -534,21 +850,74 @@ static bool stm32_tilted(void)
 
 static bool stm32_can_sleep(void)
 {
-	return state != S_READY || (!gpio_get(GPIO_MCU_WAKE) && time_ms() - wake_t >= WAKE_HOLD_MS);
+	return state != S_READY || (!gpio_get(GPIO_MCU_WAKE) &&
+				    time_ms() - wake_t >= WAKE_HOLD_MS && req_tail == req_head);
+}
+
+static void stm32_flush_steps(void)
+{
+	if (state == S_READY)
+		ask(TAG_HEALTH, CMD_FLUSH, 0, 0);
 }
 
 static void stm32_sleep(bool asleep)
 {
-	if (state >= S_TILT && state <= S_READY)
+	if (state >= S_TILT && state <= S_READY) {
 		gpio_set(GPIO_AP_STATUS, !asleep);
+		if (!ap_awake && !asleep)
+			ap_awake_t = rtc_read();
+		ap_awake = !asleep;
+	}
 	if (!asleep && gpio_get(GPIO_MCU_WAKE)) {
 		wake_t = time_ms();
 		mcu_wakes++;
 	}
-	if (!asleep && state == S_READY) {
-		static const uint8_t flush[] = { CH_SERVICE, T_REQUEST, TAG_STEPS, CMD_FLUSH };
-		send(flush, sizeof flush);
+}
+
+/* Not on every wake from a power collapse: the answer keeps the watch
+ * up until it is in. */
+static void stm32_asleep(bool asleep)
+{
+	watch_asleep = asleep;
+	if (!asleep)
+		stm32_flush_steps();
+}
+
+/* A flush once the FIFO has a minute of readings, two asleep; each reading goes out
+ * once motion health has said up to its time, or after HEALTH_WAIT_S. */
+static unsigned stm32_climbs(struct hub_climb *c, unsigned max)
+{
+	uint32_t now = rtc_read();
+	if (baro_cycle && (int32_t)(now - baro_tried) >= 2 * PRESSURE_ASK_S)
+		baro_cycle = baro_on = false;
+	if (state == S_READY && !baro_cycle) {
+		if (baro_on && (int32_t)(now - baro_act) >=
+				       (watch_asleep ? PRESSURE_ASLEEP_S : PRESSURE_ASK_S)) {
+			ask(TAG_HEALTH, CMD_FLUSH, 0, 0);
+			ask(TAG_PRESSURE, CMD_FLUSH, 0, 0);
+			ask(TAG_PRESSURE, CMD_DEACTIVATE, 0, 0);
+			baro_start();
+		} else if (!baro_on && (int32_t)(now - baro_tried) >= PRESSURE_ASK_S) {
+			baro_start();
+		}
 	}
+	unsigned k = 0;
+	/* Past HEALTH_WAIT_S a reading goes without its minute, unless a
+	 * flush asked for is bringing it. A minute's record taken as walked
+	 * evenly can give fewer steps than were sent already. */
+	bool flushing = asked(TAG_HEALTH, CMD_FLUSH);
+	for (; k < max && kept_tail != kept_head; k++, kept_tail++) {
+		uint32_t t = kept[kept_tail % KEPT].t;
+		bool fixed = kept[kept_tail % KEPT].fixed;
+		if (!fixed && (int32_t)(t - health_until) > 0 &&
+		    (flushing || (int32_t)(now - t) < HEALTH_WAIT_S))
+			break;
+		uint32_t s = fixed ? kept[kept_tail % KEPT].steps : steps_at(t);
+		if ((int32_t)(s - climb_steps) > 0)
+			climb_steps = s;
+		c[k] = (struct hub_climb){ t * 1000, climb_steps, kept[kept_tail % KEPT].p };
+	}
+	return k;
 }
 
 static void stm32_status(say_fn say)
@@ -566,6 +935,11 @@ static void stm32_status(say_fn say)
 	    heart_on ? "on" : "off", heart_rate == HUB_NONE ? -1L : (long)heart_rate, heart_status);
 	say("hub: accelerometer %s %d %d %d\n", accel_on ? "on" : "off", accel[0], accel[1],
 	    accel[2]);
+	say("hub: motion health: %lu flushes, last %d records status %u\n", health_flushes,
+	    health_count, health_status);
+	say("hub: barometer %s, %lu reads, last %lu.%02lu hPa, %lu lost, %u waiting; %lu health records, %lu requests dropped\n",
+	    baro_on ? "on" : "off", baro_reads, baro_last / 2048, baro_last % 2048 * 100 / 2048,
+	    baro_lost, kept_head - kept_tail, health_records, req_drops);
 }
 
 const struct hub_driver hub_stm32 = {
@@ -574,12 +948,15 @@ const struct hub_driver hub_stm32 = {
 	.send = stm32_send,
 	.set_time = stm32_set_time,
 	.steps = stm32_steps,
+	.flush_steps = stm32_flush_steps,
 	.heart_rate_on = stm32_heart_rate_on,
 	.heart_rate = stm32_heart_rate,
 	.tilted = stm32_tilted,
 	.accel_on = stm32_accel_on,
 	.accel = stm32_accel,
+	.climbs = stm32_climbs,
 	.can_sleep = stm32_can_sleep,
 	.sleep = stm32_sleep,
+	.asleep = stm32_asleep,
 	.status = stm32_status,
 };

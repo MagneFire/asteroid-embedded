@@ -72,6 +72,13 @@ struct hub_gauge {
 	uint32_t t_ms; /* time_ms of the reading */
 };
 
+/* A barometer reading a hub took on its own, in its own unit, at t ms
+ * of a clock only these readings use, with the step count then. */
+struct hub_climb {
+	uint32_t t, steps;
+	int32_t pressure;
+};
+
 struct hub_driver {
 	bool (*init)(void);
 	void (*poll)(void);
@@ -142,6 +149,9 @@ struct hub_driver {
 	/* A barometer for counting floors: see hub_pressure_start. */
 	bool (*pressure_start)(void);
 	bool (*pressure)(int32_t *p);
+	/* Or the readings it took on its own since asked last, oldest first:
+	 * at most max of them, the rest at the next call. */
+	unsigned (*climbs)(struct hub_climb *c, unsigned max);
 };
 
 /* A fuel gauge read by the AP, for a charger that does not measure the

@@ -467,7 +467,12 @@ int hub_heading(float *degrees)
 
 bool hub_has_pressure(void)
 {
-	return HUB(pressure);
+	return HUB(pressure) || HUB(climbs);
+}
+
+bool hub_has_climbs(void)
+{
+	return HUB(climbs);
 }
 
 bool hub_pressure_start(void)
@@ -478,6 +483,11 @@ bool hub_pressure_start(void)
 bool hub_pressure(int32_t *p)
 {
 	return HUB(pressure) && board->hub->pressure(p);
+}
+
+unsigned hub_climbs(struct hub_climb *c, unsigned max)
+{
+	return HUB(climbs) ? board->hub->climbs(c, max) : 0;
 }
 
 bool hub_can_sleep(void)
@@ -562,7 +572,7 @@ void hub_status(say_fn say)
 		board->hub->status(say);
 	else
 		say("hub: no driver on this watch\n");
-	if (HUB(pressure))
+	if (hub_has_pressure())
 		floors_status(say);
 }
 

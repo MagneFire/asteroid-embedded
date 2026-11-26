@@ -7,12 +7,17 @@
 
 /* How often a reading is taken while the steps go up, on passes the
  * watch makes anyway. */
-#define FLOORS_MS     15000
-#define FLOORS_WINDOW 16
+#define FLOORS_MS 15000
+/* A hub that keeps the readings itself is asked this often, asleep
+ * too, before its own store runs over. */
+#define FLOORS_KEEP_MS 600000
+#define FLOORS_WINDOW  16
 
-/* counted: the window's first height is the top of the floors counted. */
+/* coarse: steps a minute at a time and a noisy barometer, as a hub that
+ * keeps the readings gives; counted: the window's first height is the
+ * top of the floors counted. */
 struct floors {
-	bool have, counted;
+	bool have, counted, coarse;
 	uint32_t t, steps;
 	int32_t pressure, cm, raw[3];
 	unsigned raw_n, n;
