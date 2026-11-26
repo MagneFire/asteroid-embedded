@@ -327,6 +327,26 @@ int main(void)
 	CHECK(fitness_kcal(3256, 70) == 113);
 	CHECK(fitness_kcal(100000000, 200) == 10000000);
 
+	/* What the second version saved, without the floors: none today.
+	 * Floors then count today, start over with the next day and stay
+	 * across a reboot. */
+	memset(kvs, 0, sizeof kvs);
+	uint32_t v2[7] = { 5000, d + 10, 4000, 0, 0, 0, 0 };
+	kv_set("steps", v2, sizeof v2);
+	fake_rtc = DAY(d + 10) + 100;
+	fake_steps = HUB_NONE;
+	steps_init();
+	CHECK(steps_today() == 1000 && steps_floors_today() == 0);
+	steps_floors(2);
+	steps_floors(1);
+	CHECK(steps_floors_today() == 3);
+	steps_save();
+	steps_init();
+	CHECK(steps_floors_today() == 3 && steps_today() == 1000);
+	at(d + 11, 10, 0);
+	steps_floors(1);
+	CHECK(steps_floors_today() == 1 && steps_day(1) == 1000);
+
 	printf(failures ? "steps_test: %d failures\n" : "steps_test: ok\n", failures);
 	return failures != 0;
 }

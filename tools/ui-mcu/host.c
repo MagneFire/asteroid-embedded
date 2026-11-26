@@ -659,7 +659,7 @@ static void tour(void)
 		ui_set_app(UI_APP_STEPS);
 		for (unsigned i = 0; i < sizeof(steps) / sizeof(steps[0]); i++) {
 			days[6] = steps[i];
-			ui_set_activity(steps[i], 8000, 0, 0, days, 7);
+			ui_set_activity(steps[i], 8000, 0, 0, 0, days, 7);
 			run(UI_PANEL_APP, 100);
 			step("steps", n++);
 		}
@@ -797,6 +797,7 @@ int main(int argc, char **argv)
 	static const char board[] = "beluga";
 	ui_set_board(board, sizeof(board) - 1, true, false, false, true, true, false);
 	ui_set_magnetometer(true);
+	ui_set_barometer(true);
 	ui_set_clock(10, 8, 30, 3, 12, 11, 2026, 1000000);
 	ui_set_battery(76, false);
 	ui_set_connected(true, true);
@@ -832,7 +833,7 @@ int main(int argc, char **argv)
 	ui_set_weather("Amsterdam", 9, 5, ids, lo, hi);
 	ui_set_media("Clair de lune", 13, "Debussy", 7, "Suite bergamasque", 17, true, 60);
 	static const uint32_t week[7] = { 5200, 9100, 3000, 8000, 12000, 7600, 6420 };
-	ui_set_activity(6420, 8000, 4800, 260, week, 7);
+	ui_set_activity(6420, 8000, 4800, 260, 4, week, 7);
 	static const struct ui_alarm alarms[] = { { 7, 30, 0x3e, true }, { 9, 0, 0x41, false } };
 	ui_set_alarms(alarms, 2);
 

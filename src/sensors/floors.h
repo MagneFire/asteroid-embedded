@@ -1,0 +1,33 @@
+/* Floors climbed, from the barometer and the steps: a rise of a floor's
+ * height within a few minutes of walking. */
+#ifndef FLOORS_H
+#define FLOORS_H
+#include <stdbool.h>
+#include <stdint.h>
+
+/* How often a reading is taken while the steps go up, on passes the
+ * watch makes anyway. */
+#define FLOORS_MS     15000
+#define FLOORS_WINDOW 16
+
+/* counted: the window's first height is the top of the floors counted. */
+struct floors {
+	bool have, counted;
+	uint32_t t, steps;
+	int32_t pressure, cm, raw[3];
+	unsigned raw_n, n;
+
+	struct {
+		uint32_t t, steps;
+		int32_t cm;
+	} window[FLOORS_WINDOW];
+};
+
+/* A reading in any pressure unit taken at t ms with the step count
+ * then: the floors it completes. */
+unsigned floors_feed(struct floors *f, uint32_t t, int32_t pressure, uint32_t steps);
+/* Takes the last reading in and asks for the next one; the floors go
+ * to the day's steps. True when there were any. */
+bool floors_poll(uint32_t now);
+void floors_status(say_fn say);
+#endif

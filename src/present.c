@@ -86,7 +86,7 @@ void present_activity(void)
 		days[i] = have_hub ? steps_day(ARRAY_SIZE(days) - 1 - i) : 0;
 	struct activity today = have_hub ? steps_activity_today() : (struct activity){ 0 };
 	ui_set_activity(days[6], setting_get(SETTING_STEP_GOAL) * STEP_GOAL_UNIT, today.distance_m,
-			today.kcal, days, ARRAY_SIZE(days));
+			today.kcal, have_hub ? steps_floors_today() : 0, days, ARRAY_SIZE(days));
 }
 
 void present_workout(void)

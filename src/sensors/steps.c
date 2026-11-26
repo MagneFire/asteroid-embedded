@@ -11,7 +11,8 @@
  * calories from the wearer's profile has them kept the same way, today's
  * alone; otherwise the distance is worked out from the steps. The
  * calories always come from the distance: the hub counts arm movement at
- * a desk as activity. */
+ * a desk as activity. Floors climbed are kept as the steps, today's
+ * alone. */
 #include <string.h>
 #include "asteroid.h"
 #include "fitness.h"
@@ -22,12 +23,15 @@
 #define KV_STEPS "steps"
 #define KV_DAYS  "steps.days"
 
-/* As the steps were first saved, then the hub's distance and calories. */
+/* As the steps were first saved, then with the hub's distance and
+ * calories, then with the floors. */
 #define SAVED_V1 12
+#define SAVED_V2 28
 
 static struct saved {
 	uint32_t total, day, day_start;
 	uint32_t measured[2], measured_start[2];
+	uint32_t floors, floors_start;
 } saved, now_state;
 
 /* steps[d % STEPS_DAYS] is day d, for the STEPS_DAYS days up to last. */
@@ -65,8 +69,8 @@ static void take_hub_today(uint32_t day)
 void steps_init(void)
 {
 	int n = kv_get(KV_STEPS, &saved, sizeof saved);
-	if (n == SAVED_V1)
-		memset(saved.measured, 0, sizeof saved - SAVED_V1);
+	if (n == SAVED_V1 || n == SAVED_V2)
+		memset((uint8_t *)&saved + n, 0, sizeof saved - n);
 	else if (n != (int)sizeof saved)
 		saved = (struct saved){ .day = rtc_read() / 86400 };
 	now_state = saved;
@@ -100,6 +104,7 @@ static void end_day(uint32_t day)
 	now_state.day_start = now_state.total;
 	for (unsigned i = 0; i < 2; i++)
 		now_state.measured_start[i] = now_state.measured[i];
+	now_state.floors_start = now_state.floors;
 	steps_save();
 }
 
@@ -153,6 +158,19 @@ void steps_save(void)
 		saved = now_state;
 		changed = false;
 	}
+}
+
+void steps_floors(uint32_t n)
+{
+	if (!ready)
+		return;
+	now_state.floors += n;
+	changed = true;
+}
+
+uint32_t steps_floors_today(void)
+{
+	return now_state.floors - now_state.floors_start;
 }
 
 uint32_t steps_today(void)

@@ -4,6 +4,7 @@
  * charger, and the percentage is the gauge's own "not known yet". */
 #include "asteroid.h"
 #include "input/touch.h"
+#include "sensors/floors.h"
 #include "sensors/hub.h"
 
 #define BATT(fn) (board->battery_driver && board->battery_driver->fn)
@@ -561,6 +562,8 @@ void hub_status(say_fn say)
 		board->hub->status(say);
 	else
 		say("hub: no driver on this watch\n");
+	if (HUB(pressure))
+		floors_status(say);
 }
 
 #define HANDS(fn) (board->hands && board->hands->fn)

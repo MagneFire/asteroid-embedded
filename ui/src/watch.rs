@@ -688,6 +688,11 @@ pub extern "C" fn ui_set_magnetometer(on: bool) {
 }
 
 #[unsafe(no_mangle)]
+pub extern "C" fn ui_set_barometer(on: bool) {
+    each(|face| face.set_has_barometer(on));
+}
+
+#[unsafe(no_mangle)]
 pub extern "C" fn ui_set_chin(px: u32) {
     with_ui(|ui| {
         for screen in &ui.screens {
@@ -725,6 +730,7 @@ pub unsafe extern "C" fn ui_set_activity(
     goal: u32,
     distance_m: u32,
     kcal: u32,
+    floors: u32,
     days: *const u32,
     n: u32,
 ) {
@@ -740,6 +746,7 @@ pub unsafe extern "C" fn ui_set_activity(
         face.set_activity_goal(goal as i32);
         face.set_activity_distance(distance_m as i32);
         face.set_activity_kcal(kcal as i32);
+        face.set_activity_floors(floors as i32);
         face.set_activity_days(Rc::new(VecModel::from(days)).into());
     });
 }

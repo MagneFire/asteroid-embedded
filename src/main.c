@@ -170,6 +170,7 @@ void main(uint32_t machtype, const void *fdt)
 	if (have_ui) {
 		ui_set_timepiece(hub_has_timepiece());
 		ui_set_tilt_light(power_has_tilt_light());
+		ui_set_barometer(hub_has_pressure());
 #ifdef HAVE_COMPASS
 		ui_set_magnetometer(hub_has_compass());
 #endif

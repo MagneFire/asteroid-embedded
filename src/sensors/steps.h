@@ -20,6 +20,9 @@ struct activity {
 struct activity steps_activity(void);
 struct activity steps_since(const struct activity *from);
 struct activity steps_activity_today(void);
+/* Floors climbed, added as they are counted, and today's. */
+void steps_floors(uint32_t n);
+uint32_t steps_floors_today(void);
 /* The steps `ago` days before today, 0 for today. */
 uint32_t steps_day(unsigned ago);
 /* Until just after the next midnight, at most an hour, so a clock set

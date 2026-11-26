@@ -1,7 +1,8 @@
 // The Activity app: pages swiped sideways. Today's steps in the middle of a ring that fills
-// towards the daily goal, the steps of the last seven days as bars with the goal as a line, a day
-// of logged heart rates where the watch has the sensor, a workout to start and stop with the last
-// one below it, and the daily goal to set; the height and weight it works with are in Settings.
+// towards the daily goal, with the floors climbed where the watch has a barometer, the steps of
+// the last seven days as bars with the goal as a line, a day of logged heart rates where the watch
+// has the sensor, a workout to start and stop with the last one below it, and the daily goal to
+// set; the height and weight it works with are in Settings.
 import { Face, HeartPoint } from "face.slint";
 import { Codes } from "codes.slint";
 import { PageDot, IntSelector, RowLabel, Pill, LabeledSwitch, Scroller } from "controls.slint";
@@ -87,7 +88,7 @@ component TodayPage {
 
     Caption {
         y: 55 * Theme.unit;
-        text: "steps";
+        text: Face.has-barometer ? "steps  ·  " + Face.activity-floors + (Face.activity-floors == 1 ? " floor" : " floors") : "steps";
         font-size: 6 * Theme.unit;
     }
 

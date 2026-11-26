@@ -197,6 +197,8 @@ void ui_set_hands(bool on);
 void ui_set_ap_off(bool off);
 /* The watch has a magnetometer: the Compass app is there. */
 void ui_set_magnetometer(bool on);
+/* The watch has a barometer: the Steps page shows the floors. */
+void ui_set_barometer(bool on);
 void ui_set_board(const char *name, uint32_t len, bool heart_rate, bool round, bool light_sensor,
 		  bool burn_in, bool profile, bool passive);
 /* The lines at the bottom of the picture the panel does not show. */
@@ -219,7 +221,7 @@ void ui_set_workout(bool running, uint32_t start, uint32_t seconds, uint32_t ste
  * from now, and the rate. */
 void ui_set_heart_log(const uint16_t *x, const uint8_t *bpm, uint32_t n);
 void ui_set_activity(uint32_t today, uint32_t goal, uint32_t distance_m, uint32_t kcal,
-		     const uint32_t *days, uint32_t n);
+		     uint32_t floors, const uint32_t *days, uint32_t n);
 int ui_app_open(void);
 bool ui_flashlight_on(void);
 void ui_set_calc(const char *shown, uint32_t shown_len, uint32_t length);

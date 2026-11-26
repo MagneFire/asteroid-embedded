@@ -32,7 +32,7 @@ impl Chars {
             Chars::Text => (' '..='~')
                 .chain('À'..='ÿ')
                 .filter(|&c| c != '×' && c != '÷')
-                .chain("°‘’“”–—…•€●\u{fffd}".chars())
+                .chain("·°‘’“”–—…•€●\u{fffd}".chars())
                 .collect(),
             Chars::Only(s) => s.chars().chain([' ']).collect(),
         };

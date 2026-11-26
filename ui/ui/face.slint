@@ -110,6 +110,7 @@ export global Face {
     // In metres and kcal, from the height and weight in cm and kg.
     in-out property <int> activity-distance;
     in-out property <int> activity-kcal;
+    in-out property <int> activity-floors;
     // The running workout, or the last one when not running, its start as RTC seconds.
     in-out property <bool> workout-running;
     in-out property <int> workout-start;
@@ -176,13 +177,14 @@ export global Face {
     in-out property <bool> notification-shown;
     in-out property <int> notification-id;
     in-out property <string> notification-icon;
-    // The watch's codename, whether it has a heart rate sensor and a magnetometer, whether its
-    // screen is round, whether it has a light sensor, whether its panel can burn in, whether its
-    // hub works out the distance and calories from the wearer's age and sex as well, and whether
-    // it logs the heart rate by itself every five minutes, from the firmware.
+    // The watch's codename, whether it has a heart rate sensor, a magnetometer and a barometer,
+    // whether its screen is round, whether it has a light sensor, whether its panel can burn in,
+    // whether its hub works out the distance and calories from the wearer's age and sex as well,
+    // and whether it logs the heart rate by itself every five minutes, from the firmware.
     in property <string> board;
     in property <bool> has-heart-rate: true;
     in property <bool> has-compass;
+    in property <bool> has-barometer;
     in property <bool> round-screen: true;
     in property <bool> has-light-sensor;
     in property <bool> has-burn-in: true;
