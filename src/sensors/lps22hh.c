@@ -1,0 +1,108 @@
+/* The LPS22HH stays in power-down and takes one conversion per start,
+ * in its low-current mode. The bus and the address are those of the
+ * chips put to sleep at boot, which also clears its one-shot. */
+#include "asteroid.h"
+#include "sensors/lps22hh.h"
+
+#define BUS  (board->chips_off.i2c.bus)
+#define ADDR 0x5c
+
+#define WHO_AM_I     0x0f
+#define CTRL_REG1    0x10
+#define CTRL_REG2    0x11
+#define STATUS       0x27
+#define PRESS_OUT_XL 0x28
+#define ID           0xb3
+#define BDU          0x02
+#define IF_ADD_INC   0x10
+#define ONE_SHOT     0x01
+#define P_DA         0x01
+
+static bool checked, present, started;
+static uint32_t reads, errors, misses;
+static int32_t last;
+
+static int wr(uint8_t reg, uint8_t v)
+{
+	uint8_t w[2] = { reg, v };
+	int r = i2c_xfer(BUS, ADDR, w, 2, NULL, 0);
+	errors += r != 0;
+	return r;
+}
+
+static bool probe(void)
+{
+	const struct board_i2c *b = &board->chips_off.i2c;
+	uint8_t reg = WHO_AM_I, id = 0;
+	int r = i2c_init(b->bus, b->sda, b->scl, b->func, 400000);
+	if (!r)
+		r = i2c_xfer(BUS, ADDR, &reg, 1, &id, 1);
+	if (!r && id == ID)
+		r = wr(CTRL_REG1, BDU);
+	if (!r && id == ID)
+		r = wr(CTRL_REG2, IF_ADD_INC);
+	/* A reading left from before the reset reads as done at once. */
+	if (!r && id == ID) {
+		uint8_t old[3];
+		reg = PRESS_OUT_XL;
+		r = i2c_xfer(BUS, ADDR, &reg, 1, old, sizeof old);
+	}
+	if (r) {
+		if (!misses++)
+			log_printf("barometer: no answer (%d)\n", r);
+		return false;
+	}
+	checked = true;
+	present = id == ID;
+	log_printf("barometer: %s (id %02x)\n", present ? "LPS22HH" : "no LPS22HH", id);
+	return present;
+}
+
+bool lps22hh_start(void)
+{
+	if (!checked && !probe())
+		return false;
+	if (!present || wr(CTRL_REG2, IF_ADD_INC | ONE_SHOT))
+		return false;
+	started = true;
+	return true;
+}
+
+bool lps22hh_read(int32_t *pressure)
+{
+	uint8_t reg = STATUS, st = 0, b[3];
+	if (!started)
+		return false;
+	if (i2c_xfer(BUS, ADDR, &reg, 1, &st, 1)) {
+		errors++;
+		return false;
+	}
+	if (!(st & P_DA))
+		return false;
+	reg = PRESS_OUT_XL;
+	if (i2c_xfer(BUS, ADDR, &reg, 1, b, sizeof b)) {
+		errors++;
+		return false;
+	}
+	started = false;
+	reads++;
+	last = (int32_t)((uint32_t)b[0] << 8 | (uint32_t)b[1] << 16 | (uint32_t)b[2] << 24) >> 8;
+	*pressure = last;
+	return true;
+}
+
+void lps22hh_lost(void)
+{
+	checked = started = false;
+}
+
+void lps22hh_status(say_fn say)
+{
+	if (checked || misses)
+		say("barometer: %s, %lu reads, last %ld.%02ld hPa, %lu errors, %lu unanswered\n",
+		    !checked ? "not answering" :
+		    present  ? "LPS22HH" :
+			       "absent",
+		    reads, (long)(last / LPS22HH_PER_HPA),
+		    (long)(last % LPS22HH_PER_HPA * 100 / LPS22HH_PER_HPA), errors, misses);
+}

@@ -416,4 +416,6 @@ const struct hub_driver hub_lsm6dso = {
 	.heart_rate = afe4900_rate,
 	.compass_on = sns_compass,
 	.heading = sns_heading,
+	.pressure_start = sns_pressure_start,
+	.pressure = sns_pressure,
 };

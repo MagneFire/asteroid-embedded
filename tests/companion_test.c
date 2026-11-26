@@ -14,6 +14,7 @@
 #include "companion/sensors.h"
 #include "board/board.h"
 #include "sensors/ak09918.h"
+#include "sensors/lps22hh.h"
 #include "sensors/compass.h"
 #include "sensors/hub.h"
 #include "sensors/lsm6dso.h"
@@ -562,6 +563,29 @@ void ak09918_status(say_fn say)
 {
 }
 
+static uint32_t baro_starts, baro_losts;
+
+bool lps22hh_start(void)
+{
+	baro_starts++;
+	return true;
+}
+
+bool lps22hh_read(int32_t *pressure)
+{
+	*pressure = 1013 * LPS22HH_PER_HPA;
+	return true;
+}
+
+void lps22hh_lost(void)
+{
+	baro_losts++;
+}
+
+void lps22hh_status(say_fn say)
+{
+}
+
 void tsl258x_share(bool on)
 {
 	light_tries++;
@@ -1101,7 +1125,7 @@ static void companion_scenario(void)
 	CHECK(outputs[MOTOR_EN] && levels[MOTOR_EN]);
 	/* The chips on the AP's bus are put to sleep once it is the watch's,
 	 * and their drivers start over. */
-	CHECK(chips_offs == 1 && mag_losts == 1 && light_losts == 1);
+	CHECK(chips_offs == 1 && mag_losts == 1 && light_losts == 1 && baro_losts == 1);
 	ap_write(1, PROTO_OOBE, NULL, 0);
 	companion_pass();
 	wait_ms(2999);
@@ -1879,6 +1903,18 @@ static void sensor_scenario(void)
 	mag_result = AK09918_OK;
 	sns_compass(false);
 	CHECK(!accel_shared && mag_period == 0 && gyro_period == 0 && sns_heading(&heading) == -1);
+
+	/* The barometer is read while the AP has the panel too, like the
+	 * magnetometer. */
+	int32_t pressure = 0;
+	uint32_t starts = baro_starts;
+	CHECK(sns_pressure_start() && sns_pressure(&pressure) &&
+	      pressure == 1013 * LPS22HH_PER_HPA);
+	sns_lend(true);
+	pressure = 0;
+	CHECK(sns_pressure_start() && sns_pressure(&pressure) &&
+	      pressure == 1013 * LPS22HH_PER_HPA && baro_starts == starts + 2);
+	sns_lend(false);
 
 	/* A sample the watch's compass left is not sent to an AP that
 	 * subscribes to the field later. */

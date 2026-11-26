@@ -464,6 +464,21 @@ int hub_heading(float *degrees)
 	return HUB(heading) ? board->hub->heading(degrees) : -1;
 }
 
+bool hub_has_pressure(void)
+{
+	return HUB(pressure);
+}
+
+bool hub_pressure_start(void)
+{
+	return HUB(pressure_start) && board->hub->pressure_start();
+}
+
+bool hub_pressure(int32_t *p)
+{
+	return HUB(pressure) && board->hub->pressure(p);
+}
+
 bool hub_can_sleep(void)
 {
 	return !HUB(can_sleep) || board->hub->can_sleep();

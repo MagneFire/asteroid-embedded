@@ -124,6 +124,16 @@ int sns_heading(float *degrees)
 	return -1;
 }
 
+bool sns_pressure_start(void)
+{
+	return false;
+}
+
+bool sns_pressure(int32_t *p)
+{
+	return false;
+}
+
 static void magnetometer(void)
 {
 	regs[0][0x00] = 0x48, regs[0][0x01] = 0x0c;

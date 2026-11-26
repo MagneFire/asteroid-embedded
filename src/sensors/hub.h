@@ -86,6 +86,11 @@ int hub_heart_contact(void);
 bool hub_has_compass(void);
 void hub_compass_on(bool on);
 int hub_heading(float *degrees);
+/* A barometer: a conversion started, false while it cannot be, and
+ * the one started last in 1/4096 hPa once done. */
+bool hub_has_pressure(void);
+bool hub_pressure_start(void);
+bool hub_pressure(int32_t *p);
 bool hub_can_sleep(void);
 void hub_sleep(bool asleep);
 void hub_asleep(bool asleep);

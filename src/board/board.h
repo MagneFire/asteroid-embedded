@@ -139,6 +139,9 @@ struct hub_driver {
 	/* A magnetometer for the Compass app: see hub_compass_on. */
 	void (*compass_on)(bool on);
 	int (*heading)(float *degrees);
+	/* A barometer for counting floors: see hub_pressure_start. */
+	bool (*pressure_start)(void);
+	bool (*pressure)(int32_t *p);
 };
 
 /* A fuel gauge read by the AP, for a charger that does not measure the

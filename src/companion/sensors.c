@@ -14,6 +14,7 @@
 #include "sensors/compass.h"
 #include "sensors/fusion.h"
 #include "sensors/hub.h"
+#include "sensors/lps22hh.h"
 #include "sensors/lsm6dso.h"
 #include "sensors/tsl258x.h"
 #include "companion/companion.h"
@@ -54,10 +55,10 @@
  * a second later and then half as often each time. */
 #define RETRY_MS     1000
 #define RETRY_MAX_MS 60000
-/* The magnetometer and the light sensor share the touch controller's
- * bus, which the AP may use while it has the panel. Stock reads the
- * light sensor then, so they serve the AP's subscriptions while it
- * has the panel; at 0 they wait for the panel to come back. */
+/* The magnetometer, the light sensor and the barometer share the touch
+ * controller's bus, which the AP may use while it has the panel. Stock
+ * reads the light sensor then, so they are read while it has the panel;
+ * at 0 they wait for the panel to come back. */
 #define BUS_WHILE_LENT 1
 #define MG_TO_MS2      0.00980665f
 #define GYRO_TO_RADS   (LSM6DSO_MDPS_PER_COUNT * 0.001f * 3.14159265f / 180)
@@ -287,6 +288,7 @@ void sns_chips_off(void)
 {
 	tsl258x_lost();
 	ak09918_lost();
+	lps22hh_lost();
 }
 
 bool sns_active(void)
@@ -357,6 +359,16 @@ int sns_heading(float *degrees)
 		return -1;
 	*degrees = out[0];
 	return field_accuracy;
+}
+
+bool sns_pressure_start(void)
+{
+	return (BUS_WHILE_LENT || !lent) && lps22hh_start();
+}
+
+bool sns_pressure(int32_t *p)
+{
+	return (BUS_WHILE_LENT || !lent) && lps22hh_read(p);
 }
 
 static uint32_t ms_of(uint64_t ns)
@@ -767,6 +779,7 @@ void sns_status(say_fn say)
 	    count.commands, count.bad, count.flushes, count.events, count.reports, per_report,
 	    count.dropped, queued, kept.synced ? "known" : "not known");
 	ak09918_status(say);
+	lps22hh_status(say);
 	if (compass_ready)
 		say("compass: accuracy %d, %u of %u directions, offset %ld %ld %ld uT at level %ld, radius %ld uT, "
 		    "%lu jumps, %lu samples, turns %ld mrad since %lu resets\n",

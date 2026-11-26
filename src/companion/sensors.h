@@ -25,6 +25,9 @@ void sns_chips_off(void);
  * field's accuracy (0-3), -1 while off or with none yet. */
 void sns_compass(bool on);
 int sns_heading(float *degrees);
+/* The barometer, for the watch's floors. */
+bool sns_pressure_start(void);
+bool sns_pressure(int32_t *p);
 /* Whether the AP has any sensor on. */
 bool sns_active(void);
 /* A RequestBody; false if it is malformed. */
