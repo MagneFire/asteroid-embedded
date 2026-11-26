@@ -84,11 +84,21 @@ int store_read(uint32_t off, void *buf, uint32_t len)
 static bool flash;
 static int cut_at = -1;
 static uint32_t cut;
+/* With nested set, a handler stops the write and tries three of its
+ * own. */
+static bool nested;
+static int nested_set, nested_del, nested_wipe;
 
 int store_write(uint32_t off, const void *buf, uint32_t len)
 {
 	if (off > sizeof store || len > sizeof store - off)
 		return -1;
+	if (nested) {
+		nested = false;
+		nested_set = kv_set("handler", "1", 1);
+		nested_del = kv_del("weather");
+		nested_wipe = kv_wipe(NULL, 0);
+	}
 	if (flash)
 		memset(store + off, 0xff, KV_SLOT_SIZE);
 	if (cut_at >= 0 && !cut_at--) {
@@ -242,6 +252,12 @@ static void test_kv(void)
 	char v[16] = { 0 };
 	CHECK(kv_get("weather", v, sizeof v) == 5 && !memcmp(v, "sunny", 5));
 	CHECK(kv_del("a") == 0 && kv_get("a", v, sizeof v) < 0);
+	nested = true;
+	CHECK(kv_set("b", "2", 1) == 0);
+	CHECK(nested_set == -6 && nested_del == -6 && nested_wipe == -6);
+	CHECK(kv_get("handler", v, sizeof v) < 0 && kv_get("weather", v, sizeof v) == 5 &&
+	      kv_get("b", v, sizeof v) == 1);
+	CHECK(kv_set("handler", "1", 1) == 0 && kv_del("handler") == 0 && kv_del("b") == 0);
 	uint8_t val[KV_VALUE_MAX];
 	memset(val, 7, sizeof val);
 	for (int i = 0; i < 40; i++) {

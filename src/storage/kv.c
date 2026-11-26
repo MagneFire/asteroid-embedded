@@ -178,6 +178,17 @@ static int reload_after_failure(int r)
 	return r;
 }
 
+/* A fault or watchdog handler flushes what waits before its reset. If
+ * it stopped a change halfway, the records in RAM are not whole, so
+ * its writes are refused. */
+static bool changing;
+
+static int done(int r)
+{
+	changing = false;
+	return r;
+}
+
 int kv_set(const char *key, const void *val, unsigned vlen)
 {
 	size_t kl = strlen(key);
@@ -187,13 +198,16 @@ int kv_set(const char *key, const void *val, unsigned vlen)
 		return -1;
 	if (!store_info()->writable)
 		return -4;
+	if (changing)
+		return -6;
+	changing = true;
 	uint32_t at, rec;
 	if (!find(key, &at, &rec)) {
 		memmove(img + KV_HDR + at, img + KV_HDR + at + rec, len - at - rec);
 		len -= rec;
 	}
 	if (KV_HDR + len + 4 + kl + vlen > KV_SLOT_SIZE)
-		return reload_after_failure(-5);
+		return done(reload_after_failure(-5));
 	uint8_t *p = img + KV_HDR + len;
 	p[0] = (uint8_t)kl;
 	p[1] = 0;
@@ -203,7 +217,7 @@ int kv_set(const char *key, const void *val, unsigned vlen)
 	memcpy(p + 4 + kl, val, vlen);
 	len += 4 + (uint32_t)kl + vlen;
 	int r = commit();
-	return r ? reload_after_failure(r) : 0;
+	return done(r ? reload_after_failure(r) : 0);
 }
 
 int kv_del(const char *key)
@@ -212,13 +226,16 @@ int kv_del(const char *key)
 		return -1;
 	if (!store_info()->writable)
 		return -4;
+	if (changing)
+		return -6;
 	uint32_t at, rec;
 	if (find(key, &at, &rec))
 		return -2;
+	changing = true;
 	memmove(img + KV_HDR + at, img + KV_HDR + at + rec, len - at - rec);
 	len -= rec;
 	int r = commit();
-	return r ? reload_after_failure(r) : 0;
+	return done(r ? reload_after_failure(r) : 0);
 }
 
 /* Every record but the keys in keep goes, written to both slots. The
@@ -233,6 +250,9 @@ int kv_wipe(const char *const *keep, unsigned n)
 		return -1;
 	if (!store_info()->writable)
 		return -4;
+	if (changing)
+		return -6;
+	changing = true;
 	for (uint32_t o = 0; o < len;) {
 		uint8_t *p = img + KV_HDR + o;
 		uint32_t rec = 4u + p[0] + (p[2] | p[3] << 8);
@@ -248,6 +268,6 @@ int kv_wipe(const char *const *keep, unsigned n)
 	}
 	int r = commit();
 	if (r)
-		return reload_after_failure(r);
-	return commit() ? reload_after_failure(1) : 0;
+		return done(reload_after_failure(r));
+	return done(commit() ? reload_after_failure(1) : 0);
 }
