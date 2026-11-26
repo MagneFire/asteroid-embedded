@@ -870,3 +870,11 @@ void wdt_feed(void)
 void frame_busy(uint32_t now)
 {
 }
+
+void frame_trace_start(unsigned frames)
+{
+}
+
+void frame_trace_report(say_fn say)
+{
+}

@@ -8,6 +8,7 @@ bool mdp3_init(void);
 /* Waits for the last kick; false if it timed out. */
 bool mdp3_wait(void (*idle)(void), uint32_t *waited_us);
 void mdp3_kick(const uint32_t *buf);
+uint32_t mdp3_vsync_bits(void);
 /* Clocks, DSI PLL and PHY off with the panel left as it is; true once
  * resting. mdp3_active brings them back. */
 bool mdp3_rest(void);

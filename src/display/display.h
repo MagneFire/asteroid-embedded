@@ -24,6 +24,9 @@ void display_set_idle_hook(void (*fn)(void));
 uint32_t display_frames(void);
 uint32_t display_waits(void);
 uint32_t display_timeouts(void);
+/* The panel's TE status bits since the last call, 0 while the display
+ * rests; safe from an interrupt. */
+uint32_t display_vsync_bits(void);
 void display_set_brightness(uint8_t level);
 void display_set_backlight_code(uint8_t code);
 /* The brightness last set, as the panel's own code (the RM69090's). */

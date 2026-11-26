@@ -24,6 +24,9 @@ uint32_t frame_rest_ms(void);
 /* How long the last frame_draw slept with nothing to draw. */
 uint32_t frame_waited_us(void);
 void frame_log(void);
+/* Traces the next frames, for frame_trace_report. */
+void frame_trace_start(unsigned frames);
+void frame_trace_report(void (*say)(const char *fmt, ...));
 #ifdef SGX_BASE
 /* Where the content of damaged layer bands comes from: a scan of their
  * pixels, what was painted, or both, counting where they disagree. */

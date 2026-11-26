@@ -9,6 +9,12 @@
 static uint32_t hz = 19200000;
 static volatile uint32_t ticks;
 static uint32_t period_ms = 1;
+static void (*volatile tick_hook)(void);
+
+void timer_set_hook(void (*fn)(void))
+{
+	tick_hook = fn;
+}
 
 static inline uint64_t cnt_now(void)
 {
@@ -89,6 +95,9 @@ static void tick_irq(void)
 	arm_in(period_ms);
 	ticks++;
 	prof_sample();
+	void (*fn)(void) = tick_hook;
+	if (fn)
+		fn();
 }
 
 /* After a power collapse: the core's timer starts out disabled. */

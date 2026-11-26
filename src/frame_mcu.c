@@ -125,3 +125,13 @@ uint32_t frame_waited_us(void)
 {
 	return 0;
 }
+
+void frame_trace_start(unsigned n)
+{
+	(void)n;
+}
+
+void frame_trace_report(void (*say)(const char *fmt, ...))
+{
+	say("frames: no trace here\n");
+}

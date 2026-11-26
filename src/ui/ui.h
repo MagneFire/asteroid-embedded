@@ -254,6 +254,7 @@ bool ui_has_layout(int layout);
 bool ui_launcher_colors(struct ui_colors *out);
 void ui_set_launcher(int layout);
 unsigned ui_launcher_edges(void);
+float ui_launcher_position(void);
 unsigned ui_notes_edges(void);
 /* In ui_notes_edges: the notification on screen is at its top, where a
  * pull down brings its actions, and, in bit 5, at its bottom. */

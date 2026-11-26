@@ -1374,6 +1374,16 @@ static void cmd_prof(const char *args)
 		prof_report(say);
 }
 
+static void cmd_frames(const char *args)
+{
+	uint32_t n;
+	if (*args && parse_num(&args, 10, &n)) {
+		frame_trace_start(n);
+		say("frames: tracing %lu\n", n);
+	} else
+		frame_trace_report(say);
+}
+
 static void cmd_shot(const char *args)
 {
 	uint32_t n = 0;
@@ -2310,6 +2320,7 @@ static const struct command commands[] = {
 	{ "m4", "rd <bank> <offset> <n> | wr <bank> <offset> <bytes> | pm 0|1", cmd_m4 },
 	{ "touch", "tap <x> <y> | swipe <x0> <y0> <x1> <y1> [ms]", cmd_touch },
 	{ "prof", "[samples]", cmd_prof },
+	{ "frames", "[count]", cmd_frames },
 	{ "shot", "[layer [n]]", cmd_shot },
 	{ "notify", "[text] | remove <n>", cmd_notify },
 	{ "agenda", AGENDA_USAGE, cmd_agenda },

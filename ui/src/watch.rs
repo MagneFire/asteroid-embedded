@@ -1040,6 +1040,12 @@ pub extern "C" fn ui_launcher_edges() -> u32 {
     with_ui(|ui| ui.screen(LAUNCHER).global::<Face>().get_launcher_edges() as u32).unwrap_or(4)
 }
 
+/// Where the launcher is, in apps.
+#[unsafe(no_mangle)]
+pub extern "C" fn ui_launcher_position() -> f32 {
+    with_ui(|ui| ui.screen(LAUNCHER).global::<Face>().get_launcher_position()).unwrap_or(0.0)
+}
+
 mod parts {
     #![allow(dead_code)]
     include!(concat!(env!("OUT_DIR"), "/parts.rs"));

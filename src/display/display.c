@@ -21,6 +21,9 @@
 struct fb fb;
 static bool cmd_mode, kicked, dsi_pending, released;
 static uint32_t frames, waits, timeouts;
+/* Whether an interrupt may read the controller's registers: from a flip
+ * until the display starts to rest. */
+static volatile bool regs_on;
 static void (*idle_hook)(void);
 static unsigned te_misses;
 static uint32_t restart_t, restart_gap;
@@ -473,6 +476,8 @@ static void pll_power_up(void)
 
 bool display_rest(void)
 {
+	regs_on = false;
+	dsb();
 	if (chip->mdp3) {
 		pp_wait();
 		return mdp3_rest();
@@ -513,7 +518,7 @@ bool display_rest(void)
 	return true;
 }
 
-void display_active(void)
+static void active(void)
 {
 	if (chip->mdp3) {
 		mdp3_active();
@@ -553,6 +558,24 @@ void display_active(void)
 	writel(0, DSI_LANE_CTRL);
 	delay_us(100);
 	resting = false;
+}
+
+void display_active(void)
+{
+	active();
+	regs_on = true;
+}
+
+uint32_t display_vsync_bits(void)
+{
+	if (!regs_on)
+		return 0;
+	if (chip->mdp3)
+		return mdp3_vsync_bits();
+	uint32_t s = readl(MDP_INTR_STATUS) & MDP_INTR_PP0_RD_PTR;
+	if (s)
+		writel(s, MDP_INTR_CLEAR);
+	return s;
 }
 
 void display_flip_untouched(void)

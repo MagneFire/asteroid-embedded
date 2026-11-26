@@ -72,6 +72,14 @@ static int dirty_y0, dirty_y1;
  * item for the rest of it, so its texels are only checked once a pass;
  * a glyph can be freed and its address reused within one. */
 static uint32_t pass;
+/* For the frame trace: textures looked up, bytes checksummed, bytes
+ * copied in, atlas resets. */
+static uint32_t counts[4];
+
+void adreno_paint_counts(uint32_t out[4])
+{
+	memcpy(out, counts, sizeof counts);
+}
 
 static struct {
 	uint32_t *layer;
@@ -396,6 +404,7 @@ static struct slot *lookup(const uint8_t *key, const uint8_t *data, uint32_t str
 	struct atlas *a = &atlases[n];
 	bool found = false;
 	struct slot *s = find(key, width, height, n, &found);
+	counts[0]++;
 	if (found && n && s->checked == pass)
 		return s;
 	uint32_t sum = make ? 0 :
@@ -404,6 +413,8 @@ static struct slot *lookup(const uint8_t *key, const uint8_t *data, uint32_t str
 						format == PAINT_RGB   ? 3 :
 									4),
 				       height);
+	if (!make)
+		counts[1] += width * height * (n ? 4 : 1);
 	if (found && s->sum == sum) {
 		s->checked = pass;
 		return s;
@@ -412,6 +423,7 @@ static struct slot *lookup(const uint8_t *key, const uint8_t *data, uint32_t str
 	if (!s || !place(a, width, height, &x, &y)) {
 		adreno_paint_sync();
 		reset();
+		counts[3]++;
 		s = find(key, width, height, n, &found);
 		if (!s || !place(a, width, height, &x, &y))
 			return NULL;
@@ -423,6 +435,7 @@ static struct slot *lookup(const uint8_t *key, const uint8_t *data, uint32_t str
 		stride = width;
 	}
 	copy_in(a, x, y, data, stride, width, height, format);
+	counts[2] += width * height * a->bpp;
 	*s = (struct slot){
 		key,       sum, pass, (uint16_t)x, (uint16_t)y, (uint16_t)width, (uint16_t)height,
 		(uint8_t)n

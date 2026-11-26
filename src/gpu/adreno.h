@@ -52,4 +52,5 @@ void adreno_paint_cpu(uint32_t y0, uint32_t y1);
 void adreno_paint_sync(void);
 void adreno_paint_end(void);
 void adreno_paint_finish(void);
+void adreno_paint_counts(uint32_t out[4]);
 #endif

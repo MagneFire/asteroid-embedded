@@ -249,6 +249,8 @@ uint32_t timer_hz(void);
 uint32_t timer_ticks(void);
 void timer_set_period(uint32_t ms);
 void timer_next(uint32_t ms);
+/* Called from each tick's interrupt, NULL for none. */
+void timer_set_hook(void (*fn)(void));
 void delay_us(uint32_t us);
 
 /* What is left of `ms` from `since`, at least 1: a deadline due now

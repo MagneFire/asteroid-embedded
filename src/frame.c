@@ -4,6 +4,7 @@
 #include "asteroid.h"
 #include "display/display.h"
 #include "gpu/a3xx.h"
+#include "gpu/adreno.h"
 #include "gpu/draw.h"
 #include "gpu/paint.h"
 #include "gpu/shaders.h"
@@ -18,6 +19,82 @@
 #include "sched.h"
 
 #define MESH_STEP_MS 90
+
+/* The console's frame trace, with the panel's TEs as seen by the 1 ms
+ * tick. */
+#define TRACE_FRAMES 256
+#define TRACE_TES    512
+
+static struct {
+	uint32_t start, anim_ms;
+	uint16_t tick, update, finish, ui, compose, flip, wait;
+	float pos;
+	uint32_t paint[4];
+} trace[TRACE_FRAMES];
+
+static uint32_t trace_te[TRACE_TES], trace_bits[TRACE_TES];
+static unsigned trace_n, trace_want;
+static volatile unsigned trace_te_n;
+
+#if !defined(SGX_BASE) && !defined(V3D_BASE)
+static void trace_tick(void)
+{
+	uint32_t bits = display_vsync_bits();
+	unsigned n = trace_te_n;
+	if (bits && n < TRACE_TES) {
+		trace_te[n] = time_us();
+		trace_bits[n] = bits;
+		trace_te_n = n + 1;
+	}
+}
+#endif
+
+void frame_trace_start(unsigned frames)
+{
+#if !defined(SGX_BASE) && !defined(V3D_BASE)
+	timer_set_hook(NULL);
+#endif
+	trace_n = 0;
+	trace_te_n = 0;
+	trace_want = frames < TRACE_FRAMES ? frames : TRACE_FRAMES;
+#if !defined(SGX_BASE) && !defined(V3D_BASE)
+	display_vsync_bits();
+	timer_set_hook(trace_tick);
+#endif
+}
+
+static void trace_stop(void)
+{
+	trace_want = 0;
+#if !defined(SGX_BASE) && !defined(V3D_BASE)
+	timer_set_hook(NULL);
+#endif
+}
+
+void frame_trace_report(void (*say)(const char *fmt, ...))
+{
+	if (trace_want) {
+		say("frames: %u of %u traced, %u TEs\n", trace_n, trace_want, trace_te_n);
+		return;
+	}
+	uint32_t t0 = trace_n ? trace[0].start : 0;
+	say("frames: %u, %u TEs; f start anim_ms tick update finish ui compose flip wait pos lookups summed copied "
+	    "resets, te time bits\n",
+	    trace_n, trace_te_n);
+	for (unsigned i = 0; i < trace_n; i++)
+		say("f %lu %lu %u %u %u %u %u %u %u %ld %lu %lu %lu %lu\n", trace[i].start - t0,
+		    trace[i].anim_ms, trace[i].tick, trace[i].update, trace[i].finish, trace[i].ui,
+		    trace[i].compose, trace[i].flip, trace[i].wait, (long)(trace[i].pos * 10000.0f),
+		    trace[i].paint[0], trace[i].paint[1], trace[i].paint[2], trace[i].paint[3]);
+	for (unsigned i = 0; i < trace_te_n; i++)
+		say("te %ld %lx\n", (long)(trace_te[i] - t0), trace_bits[i]);
+}
+
+static uint16_t since(uint32_t t0)
+{
+	uint32_t d = time_us() - t0;
+	return d > 0xffff ? 0xffff : (uint16_t)d;
+}
 
 static int dot_x = -1, dot_y = -1;
 static bool have_ui, have_gpu, gpu_off, woke;
@@ -342,6 +419,14 @@ void frame_hold(uint32_t ms)
 void frame_draw(uint32_t now)
 {
 	waited_us = 0;
+	uint32_t tr_start = time_us(), tr_anim = 0, tr_paint[4] = { 0 };
+#if !defined(SGX_BASE) && !defined(V3D_BASE)
+	if (trace_want)
+		adreno_paint_counts(tr_paint);
+#else
+	(void)tr_paint;
+#endif
+	uint16_t tr_tick = 0, tr_update = 0, tr_finish = 0, tr_ui = 0;
 	if (hold_t) {
 		if ((int32_t)(hold_t - now) > 0)
 			return;
@@ -361,7 +446,9 @@ void frame_draw(uint32_t now)
 		stack_update(now);
 		if (stack_moving())
 			power_activity(now);
+		tr_anim = time_ms();
 		ui_tick();
+		tr_tick = since(tr_start);
 		uint32_t damage[UI_PANELS][4];
 		bool damaged[UI_PANELS] = { false };
 		for (unsigned p = 0; p < UI_PANELS; p++)
@@ -369,8 +456,10 @@ void frame_draw(uint32_t now)
 			    ui_update(p, &damage[p][0], &damage[p][1], &damage[p][2],
 				      &damage[p][3]))
 				damaged[p] = repainted = true;
+		tr_update = since(tr_start);
 		if (repainted)
 			paint_finish();
+		tr_finish = since(tr_start);
 #ifdef SGX_BASE
 		if (repainted && paint_overlap_on()) {
 			later.any = true;
@@ -417,6 +506,7 @@ void frame_draw(uint32_t now)
 		}
 		ui_us += time_us() - u0;
 		ui_frames++;
+		tr_ui = since(tr_start);
 		stack_offset(&sx, &sy);
 #ifdef SGX_BASE
 		/* Set once, so the look only changes when the picture does. */
@@ -470,12 +560,33 @@ void frame_draw(uint32_t now)
 			fbcon_draw(buf);
 			untouched = false;
 		}
-		uint32_t f0 = time_us();
+		uint32_t f0 = time_us(), w0 = display_waits();
+		uint16_t tr_compose = since(tr_start);
 		if (untouched)
 			display_flip_untouched();
 		else
 			display_flip();
 		flip_us += time_us() - f0;
+		if (trace_want && trace_n < trace_want) {
+			trace[trace_n].start = tr_start;
+			trace[trace_n].anim_ms = tr_anim;
+			trace[trace_n].tick = tr_tick;
+			trace[trace_n].update = tr_update;
+			trace[trace_n].finish = tr_finish;
+			trace[trace_n].ui = tr_ui;
+			trace[trace_n].compose = tr_compose;
+			trace[trace_n].flip = since(tr_start);
+			uint32_t w = display_waits() - w0;
+			trace[trace_n].wait = w > 0xffff ? 0xffff : (uint16_t)w;
+			trace[trace_n].pos = have_ui ? ui_launcher_position() : 0.0f;
+#if !defined(SGX_BASE) && !defined(V3D_BASE)
+			adreno_paint_counts(trace[trace_n].paint);
+			for (unsigned i = 0; i < 4; i++)
+				trace[trace_n].paint[i] -= tr_paint[i];
+#endif
+			if (++trace_n == trace_want)
+				trace_stop();
+		}
 		/* The indicators pop out once the first frame is on the panel. */
 		if (woke && have_ui)
 			stack_indicators();

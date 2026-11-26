@@ -13,6 +13,8 @@
 #define INTR_STATUS            MDP3(0x0024)
 #define INTR_CLEAR             MDP3(0x0028)
 #define INTR_DMA_P_DONE        BIT(14)
+#define INTR_SYNC_PRIMARY_LINE BIT(8)
+#define INTR_PRIMARY_RD_PTR    BIT(25)
 #define DMA_P_START            MDP3(0x0044)
 #define HW_VERSION             MDP3(0x0070)
 #define SYNC_THRESH_0          MDP3(0x0200)
@@ -141,6 +143,14 @@ bool mdp3_wait(void (*idle)(void), uint32_t *waited_us)
 	writel(INTR_DMA_P_DONE, INTR_CLEAR);
 	kicked = false;
 	return done;
+}
+
+uint32_t mdp3_vsync_bits(void)
+{
+	uint32_t s = readl(INTR_STATUS) & (INTR_SYNC_PRIMARY_LINE | INTR_PRIMARY_RD_PTR);
+	if (s)
+		writel(s, INTR_CLEAR);
+	return s;
 }
 
 void mdp3_kick(const uint32_t *buf)
