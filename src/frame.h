@@ -38,9 +38,7 @@ enum {
 
 void frame_bands(int mode);
 int frame_bands_now(void);
-#ifdef SGX_BASE
 /* Keeps the FlatMesh's vertices while the picture stays. */
 void frame_mesh_reuse(bool on);
 bool frame_mesh_reuse_on(void);
-#endif
 #endif

@@ -84,10 +84,8 @@ void flatmesh_render(uint32_t *buf, uint32_t t_ms);
 unsigned flatmesh_vertices_gpu(float *out, uint32_t t_ms);
 void flatmesh_view(float scale, float dx, float dy, float shade);
 void flatmesh_colors(uint32_t center, uint32_t outer);
-#ifdef SGX_BASE
 /* Changes whenever the view or the colours do. */
 uint32_t flatmesh_look(void);
-#endif
 unsigned flatmesh_vertices_gpu_look(float *out, uint32_t t_ms, uint32_t c0, uint32_t c1, float dx,
 				    float dy, float alpha);
 /* The round window's outline around its centre, for a window 1 across. */
