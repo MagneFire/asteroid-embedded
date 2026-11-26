@@ -51,7 +51,8 @@ bool adreno_paint_rounded(float x0, float y0, float x1, float y1, const float ra
 void adreno_paint_cpu(uint32_t y0, uint32_t y1);
 void adreno_paint_sync(void);
 void adreno_paint_end(void);
-void adreno_paint_finish(void);
+void adreno_paint_wait(void);
+void adreno_paint_log(void);
 void adreno_paint_counts(uint32_t out[4]);
 bool adreno_paint_bounds(const uint32_t *layer, struct paint_bounds *b);
 #endif

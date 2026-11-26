@@ -526,6 +526,19 @@ void paint_finish(void)
 	soft_paint_finish();
 }
 
+void paint_log(void)
+{
+}
+
+bool paint_overlap_on(void)
+{
+	return false;
+}
+
+void paint_wait(void)
+{
+}
+
 bool paint_bounds(const uint32_t *layer, struct paint_bounds *b)
 {
 	(void)layer;

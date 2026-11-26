@@ -11,10 +11,10 @@
  * for the rest. The layer is cached memory: rows the CPU wrote are
  * cleaned before the GPU blends over them, and the rows the GPU drew are
  * invalidated once it is done. adreno_paint_end does not wait for that: the
- * rows are noted and invalidated by adreno_paint_finish, or by the next wait,
- * and the vertices of submissions in flight are kept until then. While a
- * rounded clip is set, draws use shader g, which multiplies each pixel by
- * its coverage of the rounded rectangle. */
+ * rows are noted and invalidated by adreno_paint_wait, and the vertices of
+ * submissions in flight are kept until then. While a rounded clip is set,
+ * draws use shader g, which multiplies each pixel by its coverage of the
+ * rounded rectangle. */
 #include <string.h>
 #include "asteroid.h"
 #include "adreno.h"
@@ -88,6 +88,7 @@ static struct {
 } pending[8];
 
 static unsigned npending;
+static uint32_t waits, wait_us;
 
 /* What each layer's repaints drew since paint_bounds last asked, as
  * sgx_paint.c keeps it. A layer the GPU could not paint is left out, as
@@ -313,12 +314,15 @@ void adreno_paint_rounded_clip(const float *clip)
 		memcpy(rounded_clip, clip, sizeof rounded_clip);
 }
 
-void adreno_paint_finish(void)
+void adreno_paint_wait(void)
 {
 	if (!npending && nverts == 0)
 		return;
+	uint32_t t0 = time_us();
 	if (!adreno_draw_wait())
 		log_printf("paint: draw did not complete\n");
+	waits++;
+	wait_us += time_us() - t0;
 	for (unsigned i = 0; i < npending; i++)
 		dcache_invalidate_range(pending[i].layer + pending[i].y0 * (pending[i].pitch / 4),
 					(uint32_t)(pending[i].y1 - pending[i].y0) *
@@ -330,7 +334,14 @@ void adreno_paint_finish(void)
 void adreno_paint_sync(void)
 {
 	submit();
-	adreno_paint_finish();
+	adreno_paint_wait();
+}
+
+void adreno_paint_log(void)
+{
+	if (waits)
+		log_printf("paint: %lu waits, %lu us waiting\n", waits, wait_us);
+	waits = wait_us = 0;
 }
 
 bool adreno_paint_begin(uint32_t *buf, uint32_t width, uint32_t height, uint32_t stride_px)
@@ -340,8 +351,12 @@ bool adreno_paint_begin(uint32_t *buf, uint32_t width, uint32_t height, uint32_t
 		return false;
 	}
 	rounded = false;
-	if (npending == ARRAY_SIZE(pending))
-		adreno_paint_finish();
+	bool busy = npending == ARRAY_SIZE(pending);
+	for (unsigned i = 0; i < npending; i++)
+		busy |= pending[i].layer == buf;
+	/* The CPU may write the layer without asking first. */
+	if (busy)
+		adreno_paint_wait();
 	if (!atlases[0].row_h)
 		reset();
 	pass++;

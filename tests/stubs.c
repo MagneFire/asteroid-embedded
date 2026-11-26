@@ -887,3 +887,12 @@ int frame_bands_now(void)
 {
 	return 0;
 }
+
+bool paint_overlap_on(void)
+{
+	return false;
+}
+
+__attribute__((weak)) void paint_wait(void)
+{
+}

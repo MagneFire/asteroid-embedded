@@ -178,7 +178,7 @@ static void begin(void)
 static void end(void)
 {
 	adreno_paint_end();
-	adreno_paint_finish();
+	adreno_paint_wait();
 }
 
 static uint8_t glyph[24 * 30], image[40 * 40 * 4];

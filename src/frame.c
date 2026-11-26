@@ -206,10 +206,8 @@ static void known_of(unsigned p, struct known *k)
 	k->ok = paint_bounds(layers + p * (UI_LAYER_STRIDE / 4), &k->b);
 }
 
-#ifdef SGX_BASE
-/* With paint overlap the GPU may still paint the damaged layers when
- * the repaint is done, so the scan of their pixels waits until the
- * compositor needs it, and no wait is needed without such bands. */
+/* With paint overlap the GPU may still be painting after the repaint, so
+ * scanning damaged pixels waits until the compositor needs them. */
 static struct {
 	bool any, damaged[UI_PANELS];
 	uint32_t rect[UI_PANELS][4];
@@ -245,7 +243,6 @@ static void damage_later(void)
 		if (later.damaged[p])
 			damage_panel(p, later.rect[p], &k[p]);
 }
-#endif
 
 static uint32_t rgb(struct ui_rgb c)
 {
@@ -304,9 +301,7 @@ static void gpu_flatmesh(uint32_t *buf, uint32_t t_ms, bool with_layer)
 	gpu_draw_program(&shader_c_vs, &shader_c_fs);
 	gpu_draw_triangles((uint32_t)(uintptr_t)vbo, 32, 2, (const uint8_t[]){ 4, 4 }, n);
 	uint32_t t2 = time_us();
-#ifdef SGX_BASE
 	damage_later();
-#endif
 	if (with_layer)
 		stack_compose(app_background);
 	uint32_t t3 = time_us();
@@ -459,7 +454,6 @@ void frame_draw(uint32_t now)
 		if (repainted)
 			paint_finish();
 		tr_finish = since(tr_start);
-#ifdef SGX_BASE
 		if (repainted && paint_overlap_on()) {
 			later.any = true;
 			memcpy(later.damaged, damaged, sizeof damaged);
@@ -473,15 +467,6 @@ void frame_draw(uint32_t now)
 				damage_panel(p, damage[p], &k);
 			}
 		}
-#else
-		for (unsigned p = 0; p < UI_PANELS; p++) {
-			if (!damaged[p])
-				continue;
-			struct known k;
-			known_of(p, &k);
-			damage_panel(p, damage[p], &k);
-		}
-#endif
 		static int drawn_angle;
 		int angle = rotation_angle();
 		bool turned = angle != drawn_angle;
@@ -547,6 +532,8 @@ void frame_draw(uint32_t now)
 		} else {
 			flatmesh_render(buf, step * MESH_STEP_MS);
 			if (have_ui) {
+				damage_later();
+				paint_wait();
 				ui_render(buf, fb.stride, 0, 0);
 				rotation_buffer(buf, fb.stride);
 			}
@@ -599,9 +586,9 @@ void frame_draw(uint32_t now)
 	}
 #ifdef SGX_BASE
 	sgx_compose_settle();
+#endif
 	damage_later();
 	paint_wait();
-#endif
 }
 
 uint32_t frame_waited_us(void)
@@ -646,7 +633,5 @@ void frame_log(void)
 			ui_repaints ? ui_repaint_us / ui_repaints : 0,
 			idle_passes * 100 / ui_frames);
 	ui_frames = ui_us = ui_repaints = ui_repaint_us = idle_passes = 0;
-#ifdef SGX_BASE
 	paint_log();
-#endif
 }

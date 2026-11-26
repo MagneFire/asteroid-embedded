@@ -111,7 +111,8 @@ BOOL_STUB(adreno_paint_rounded, (float x0, float y0, float x1, float y1, const f
 VOID_STUB(adreno_paint_cpu, (uint32_t y0, uint32_t y1))
 VOID_STUB(adreno_paint_sync, (void))
 VOID_STUB(adreno_paint_end, (void))
-VOID_STUB(adreno_paint_finish, (void))
+VOID_STUB(adreno_paint_wait, (void))
+VOID_STUB(adreno_paint_log, (void))
 BOOL_STUB(adreno_paint_bounds, (const uint32_t *layer, struct paint_bounds *b))
 
 static void check(bool ok, const char *what)
@@ -147,6 +148,7 @@ static void draw(void)
 	paint_texture(texel, 4, 1, 1, PAINT_RGBA, 0, 0, 1, 1, clip, 0xffffffffu, false);
 	paint_end();
 	paint_finish();
+	paint_wait();
 }
 
 static void on_adreno(void)

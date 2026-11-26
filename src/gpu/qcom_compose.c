@@ -259,8 +259,25 @@ void paint_finish(void)
 {
 	if (cpu)
 		soft_paint_finish();
+}
+
+void paint_wait(void)
+{
+	if (!cpu)
+		adreno_paint_wait();
+}
+
+bool paint_overlap_on(void)
+{
+	return !cpu;
+}
+
+void paint_log(void)
+{
+	if (cpu)
+		soft_paint_log();
 	else
-		adreno_paint_finish();
+		adreno_paint_log();
 }
 
 bool paint_bounds(const uint32_t *layer, struct paint_bounds *b)

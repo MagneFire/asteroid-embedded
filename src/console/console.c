@@ -1707,6 +1707,7 @@ static void cmd_uibench(const char *args)
 		ui_repaint(p, gpu);
 		wdt_feed();
 	}
+	paint_wait();
 	say("panel %lu: %lu us per repaint\n", p, (time_us() - t0) / n);
 }
 

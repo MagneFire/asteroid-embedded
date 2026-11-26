@@ -49,7 +49,7 @@ void paint_finish(void);
  * repaint costs only the UI's walk of its items; paint_gpu_lost says the
  * GPU failed a scene and the CPU paints until paint_mode(PAINT_MODE_GPU).
  * paint_refused counts an item the UI kept for itself before asking, of
- * a PAINT_REFUSED_* kind, and paint_log logs the last second's counts. */
+ * a PAINT_REFUSED_* kind. */
 enum {
 	PAINT_MODE_SOFT,
 	PAINT_MODE_GPU,
@@ -72,9 +72,11 @@ void paint_null(bool on);
 bool paint_null_on(void);
 void paint_refused(uint32_t kind);
 void paint_log(void);
-/* With overlap on (the default), a repaint's last scene is not waited
- * for by paint_finish but by paint_wait, or by the next CPU write to
- * its layer. */
+/* Unlike the above, paint_log (the last second's counts), paint_overlap_on
+ * and paint_wait are on every GPU, paint_overlap only on minnow. With
+ * overlap on (minnow's default, the Adreno whenever it paints, never the
+ * VC4), a repaint's last scene is not waited for by paint_finish but by
+ * paint_wait, or by the next CPU write to its layer. */
 void paint_overlap(bool on);
 bool paint_overlap_on(void);
 void paint_wait(void);
