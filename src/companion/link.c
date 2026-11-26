@@ -33,7 +33,9 @@ enum tx_end {
 };
 
 static volatile enum state state;
-static volatile bool rx_ready, dn_waiting, tx_queued, deaf, answer_lk, lk_asked;
+static volatile bool rx_ready, dn_waiting, tx_queued, deaf, answer_lk, lk_asked, lk_notice,
+	key_asked;
+static volatile uint8_t key_answer;
 static volatile uint32_t state_t, ack_us, retry_t, active_t, dn_t, deaf_t, deaf_ms;
 static volatile unsigned unfinished_run;
 static volatile enum link_result tx_result = LINK_SENT;
@@ -47,7 +49,7 @@ static bool resync_out = true, ready, task_added;
 
 static volatile struct {
 	uint32_t rx, rx_errors[WIRE_BAD_SEQ + 1], rx_timeouts, tx, tx_check, tx_timeouts, tx_stuck,
-		writes, reads, deaf, strobes, lk_asks, lk_dropped;
+		writes, reads, deaf, strobes, lk_asks, lk_dropped, lk_key_asks;
 } count;
 
 static const char *const rx_why[] = { "", "header", "length", "checksum", "sequence" };
@@ -189,23 +191,35 @@ static void dn_rose(void)
 	dn_t = time_ms();
 }
 
-/* Answer 2, at once: the boot loader takes the AP out of charger mode
- * and resets the MCU for it. */
-static void lk_answer(void)
+/* With its notice high the boot loader asks to take the AP out of
+ * charger mode and resets the MCU for it, with the notice low it is a
+ * power key boot. */
+static void lk_answer(bool notice)
 {
-	count.lk_asks++;
+	unsigned answer = notice ? LINK_LK_BOOT : key_answer;
+	if (notice)
+		count.lk_asks++;
+	else {
+		count.lk_key_asks++;
+		key_asked = answer == LINK_LK_WAIT;
+		if (answer == LINK_LK_CANCEL)
+			key_answer = LINK_LK_WAIT;
+	}
+	lk_notice = notice;
 	dn_waiting = false;
 	wire_rx_start(&rx);
 	state = LK_ANSWER;
 	state_t = time_ms();
-	gpio_set(DN_ACK, 1);
+	gpio_set(UP_INT, answer & 1);
+	gpio_set(DN_ACK, answer >> 1);
 	wake();
 }
 
 static void dn_int_irq(unsigned pin)
 {
-	if (answer_lk && state == IDLE && !rx_ready && gpio_get(UP_ACK)) {
-		lk_answer();
+	bool notice = gpio_get(UP_ACK);
+	if (answer_lk && state == IDLE && !rx_ready && (notice || key_answer)) {
+		lk_answer(notice);
 		return;
 	}
 	if (deaf)
@@ -333,13 +347,14 @@ void link_poll(void)
 	else if (state == TX_ACK && gone >= LINK_ACK_STUCK_MS)
 		tx_end(gpio_get(UP_ACK) ? TX_STUCK : TX_CHECK);
 	else if (state == LK_ANSWER && gone >= LINK_LK_ANSWER_MS) {
+		gpio_set(UP_INT, 0);
 		gpio_set(DN_ACK, 0);
 		state = IDLE;
 		active_t = now;
 		/* The boot loader keeps both up until the answer drops. */
-		if (gpio_get(DN_INT) && gpio_get(UP_ACK))
+		if (lk_notice && gpio_get(DN_INT) && gpio_get(UP_ACK))
 			lk_asked = true;
-		else
+		else if (lk_notice)
 			count.lk_dropped++;
 	}
 	if (state == IDLE && dn_waiting && !rx_ready) {
@@ -447,6 +462,16 @@ void link_answer_lk(bool on)
 	irq_restore(flags);
 }
 
+void link_lk_key(enum link_lk_answer answer)
+{
+	uint32_t flags = irq_save();
+	if (answer == LINK_LK_CANCEL && !key_asked)
+		answer = LINK_LK_WAIT;
+	key_answer = (uint8_t)answer;
+	key_asked = false;
+	irq_restore(flags);
+}
+
 bool link_lk_asked(void)
 {
 	uint32_t flags = irq_save();
@@ -475,6 +500,7 @@ void link_status(say_fn say)
 	    ios_interrupts());
 	say("link: dn_int ignored %lu times%s, %lu requests dropped before %u ms\n", count.deaf,
 	    deaf ? ", now" : "", count.strobes, LINK_DN_SETTLE_MS);
-	say("link: boot loader answered %lu times%s, %lu let go early\n", count.lk_asks,
-	    answer_lk ? " (on)" : "", count.lk_dropped);
+	say("link: boot loader answered %lu times%s, %lu let go early, %lu times for the key (now %u)\n",
+	    count.lk_asks, answer_lk ? " (on)" : "", count.lk_dropped, count.lk_key_asks,
+	    key_answer);
 }

@@ -63,7 +63,19 @@ uint32_t link_next_ms(void);
 /* Whether the boot loader's ask is answered: while the watch has the
  * panel, with the AP off. */
 void link_answer_lk(bool on);
-/* Once for each ask answered that the boot loader held to the end. */
+
+/* The answers for a power key boot. Without one the boot loader goes on
+ * after 75 ms. LINK_LK_CANCEL powers the AP off, and is only given once
+ * after LINK_LK_WAIT. */
+enum link_lk_answer {
+	LINK_LK_NONE,
+	LINK_LK_WAIT,
+	LINK_LK_BOOT,
+	LINK_LK_CANCEL
+};
+
+void link_lk_key(enum link_lk_answer answer);
+/* Once for each charger boot ask that the boot loader held to the end. */
 bool link_lk_asked(void);
 void link_status(say_fn say);
 #endif
