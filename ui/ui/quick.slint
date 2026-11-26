@@ -131,7 +131,7 @@ export component QuickSettings {
             remorse.start("Power Off", Codes.ui-power-off);
         } else if i == 6 {
             if Face.ap-off {
-                remorse.tell("Hold the lower button to restart");
+                remorse.tell(Face.restart-hint);
             } else {
                 remorse.start("Reboot", Codes.ui-reboot);
             }

@@ -34,7 +34,7 @@ export component Screen inherits Window {
     // Under the notification pop-up the Cortex-M build shows only the mesh, shaded by the
     // display: blending the screen black at 80 % costs it as much as drawing the screen.
     Rectangle {
-        visible: !Build.mcu || !root.overlay || !Face.notification-shown;
+        visible: !Build.mcu || !root.overlay || !(Face.notification-shown || Face.restart-hold > 0);
 
         if root.kind == 0 && (Face.watchface == 0 || !Build.classic): DigitalFace { }
         if Build.classic && root.kind == 0 && Face.watchface == 1: Watchface { }

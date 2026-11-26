@@ -248,4 +248,44 @@ export component Overlay {
             }
         }
     }
+
+    // The countdown while the lower key is held. The digit is drawn on the empty lines.
+    Rectangle {
+        background: Build.mcu && Face.restart-hold > 0 ? black : transparent;
+    }
+
+    Text {
+        x: 15 * Theme.unit;
+        y: 0;
+        width: root.width - 30 * Theme.unit;
+        height: root.height;
+        text: Face.restart-hold == 4 ? Face.restart-hint : Face.restart-hold > 0 && Face.restart-hold < 4 ? "Watch will restart…\n\n\n\nRelease to cancel" : "";
+        color: white;
+        font-size: 6 * Theme.unit;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        wrap: word-wrap;
+    }
+
+    Text {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+        text: Face.restart-hold > 0 && Face.restart-hold < 4 ? Face.restart-hold : "";
+        color: white;
+        font-family: "Noto Sans SemiCondensed SemiBold";
+        font-size: 18 * Theme.unit;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    TouchArea {
+        enabled: Build.mcu && Face.restart-hold > 0;
+        clicked => {
+            if Face.restart-hold == 4 {
+                Face.restart-hold = 0;
+            }
+        }
+    }
 }

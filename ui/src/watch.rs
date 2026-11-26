@@ -685,6 +685,11 @@ pub extern "C" fn ui_set_hands(on: bool) {
 }
 
 #[unsafe(no_mangle)]
+pub extern "C" fn ui_set_restart_hold(stage: i32) {
+    each(|face| face.set_restart_hold(stage));
+}
+
+#[unsafe(no_mangle)]
 pub extern "C" fn ui_set_tilt_light(on: bool) {
     each(|face| face.set_has_tilt_light(on));
 }
@@ -1487,6 +1492,7 @@ pub extern "C" fn ui_modal() -> bool {
             || face.get_low_battery()
             || face.get_passkey() >= 0
             || face.get_alarm_ringing()
+            || face.get_restart_hold() > 0
     })
     .unwrap_or(false)
 }

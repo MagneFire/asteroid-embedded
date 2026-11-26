@@ -922,6 +922,11 @@ int main(int argc, char **argv)
 	ui_set_passkey(123456);
 	shot(UI_PANEL_FACE, "passkey");
 	ui_set_passkey(-1);
+	ui_set_restart_hold(4);
+	shot(UI_PANEL_FACE, "restart-hint");
+	ui_set_restart_hold(3);
+	shot(UI_PANEL_FACE, "restart-count");
+	ui_set_restart_hold(0);
 	shot(UI_PANEL_FACE, "face-again");
 	tour();
 	walk();

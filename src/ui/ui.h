@@ -201,6 +201,8 @@ void ui_set_hands(bool on);
 /* The application processor is off and the watch runs without it: only
  * its own power key starts it, so Reboot says so instead. */
 void ui_set_ap_off(bool off);
+/* 0 nothing, 3 to 1 the countdown, 4 the hint, 5 black. */
+void ui_set_restart_hold(int stage);
 /* The watch has a magnetometer: the Compass app is there. */
 void ui_set_magnetometer(bool on);
 /* The watch has a barometer: the Steps page shows the floors. */
