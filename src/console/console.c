@@ -1359,6 +1359,19 @@ static void cmd_hub(const char *args)
 		action_setting_toggled(UI_TIMEPIECE);
 		return;
 	}
+	if (!strcmp(args, "pressure")) {
+		int32_t p = 0;
+		bool got = false;
+		if (hub_pressure_start())
+			for (int i = 0; i < 20 && !(got = hub_pressure(&p)); i++)
+				delay_ms(10);
+		if (got)
+			say("hub: pressure %ld.%02ld hPa\n", (long)(p / 4096),
+			    (long)(p % 4096 * 100 / 4096));
+		else
+			say("hub: no pressure reading\n");
+		return;
+	}
 	if (!strncmp(args, "mode ", 5)) {
 		const char *p = args + 5;
 		uint32_t code = 0;
@@ -2200,7 +2213,7 @@ static const struct command commands[] = {
 	{ "amp", "", cmd_amp },
 	{ "buzz", "[ms]", cmd_buzz },
 	{ "hub",
-	  "[send <hex bytes> | mode 1|2|3 | timepiece | mask on|off | turnaround <us> | steps lp|normal|threshold <mg>]",
+	  "[send <hex bytes> | mode 1|2|3 | timepiece | pressure | mask on|off | turnaround <us> | steps lp|normal|threshold <mg>]",
 	  cmd_hub },
 	{ "m4", "rd <bank> <offset> <n> | wr <bank> <offset> <bytes> | pm 0|1", cmd_m4 },
 	{ "touch", "tap <x> <y> | swipe <x0> <y0> <x1> <y1> [ms]", cmd_touch },

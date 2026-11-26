@@ -35,6 +35,11 @@ uint32_t time_ms(void)
 	return stub_ms;
 }
 
+void delay_ms(uint32_t ms)
+{
+	stub_ms += ms;
+}
+
 uint32_t time_us(void)
 {
 	return stub_ms * 1000;
@@ -400,6 +405,16 @@ void hub_compass_on(bool on)
 int hub_heading(float *degrees)
 {
 	return -1;
+}
+
+bool hub_pressure_start(void)
+{
+	return false;
+}
+
+bool hub_pressure(int32_t *p)
+{
+	return false;
 }
 
 void action_setting_toggled(int s)
