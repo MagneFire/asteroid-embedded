@@ -287,6 +287,10 @@ bool power_key(void);
 const char *power_key_name(void);
 void power_key_irq_init(void);
 bool power_key_irq(void);
+/* The second key. Its interrupt is only on while watched. */
+bool power_key2(void);
+void power_key2_watch(bool on);
+bool power_key2_irq(void);
 uint32_t rtc_read(void);
 void rtc_write(uint32_t secs);
 /* False while a clock that does not keep the time itself has not been

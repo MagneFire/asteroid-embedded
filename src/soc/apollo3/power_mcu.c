@@ -7,20 +7,31 @@
 #include "asteroid.h"
 
 #define KEY         (board->key_gpio[0])
+#define KEY2        (board->key_gpio[1])
 #define READ_MS     60000u
 #define AVERAGE     4
 #define AP_FRESH_MS (30u * 60 * 1000)
 
-static volatile bool key_edge;
+static volatile bool key_edge, key2_edge;
 
 static void key_irq(unsigned pin)
 {
 	key_edge = true;
 }
 
+static void key2_irq(unsigned pin)
+{
+	key2_edge = true;
+}
+
 bool power_key(void)
 {
 	return KEY && !gpio_get(KEY);
+}
+
+bool power_key2(void)
+{
+	return KEY2 && !gpio_get(KEY2);
 }
 
 const char *power_key_name(void)
@@ -35,11 +46,28 @@ void power_key_irq_init(void)
 		if (!pin)
 			continue;
 		gpio_config(pin, 0, GPIO_INPUT, GPIO_PULL_UP, 2);
-		if (i == 0) {
-			gpio_irq_config(pin, GPIO_IRQ_EDGE_FALLING, key_irq);
+		gpio_irq_config(pin, GPIO_IRQ_EDGE_FALLING, i ? key2_irq : key_irq);
+		if (i == 0)
 			gpio_irq_enable(pin, true);
-		}
 	}
+}
+
+void power_key2_watch(bool on)
+{
+	if (!KEY2)
+		return;
+	if (on)
+		gpio_irq_ack(KEY2);
+	gpio_irq_enable(KEY2, on);
+	if (!on)
+		key2_edge = false;
+}
+
+bool power_key2_irq(void)
+{
+	bool pressed = key2_edge;
+	key2_edge = false;
+	return pressed;
 }
 
 bool power_key_irq(void)
