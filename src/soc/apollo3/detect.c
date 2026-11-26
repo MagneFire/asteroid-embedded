@@ -2,23 +2,15 @@
  * by the boot loader: the board is beluga, and the panel tells its two
  * sizes apart once the display driver has read its ID. Until then, and
  * when it cannot be read, it is the 46 mm watch. The size found is kept
- * across a warm reset for a boot where the AP has the panel. */
+ * in the store for a boot where the AP has the panel, as no SRAM comes
+ * through the boot loader. */
 #include "asteroid.h"
 #include "detect.h"
+#include "storage/storage.h"
 
-#ifdef HOST_TEST
-#define KEPT
-#else
-#define KEPT __attribute__((section(".kept")))
-#endif
-#define KEPT_MAGIC 0x53495a31u /* "SIZ1" */
+#define KV_SIZE "panel.size"
 
 static const struct board *const sizes[] = { &board_beluga, &board_beluga_41 };
-
-static struct {
-	uint32_t magic;
-	uint16_t size, check;
-} kept KEPT;
 
 const struct board *board = &board_beluga;
 const char *board_detected_by = "nothing yet";
@@ -36,9 +28,9 @@ void board_detect(uint32_t machtype, const void *fdt)
 
 bool board_detect_kept(void)
 {
-	bool known = kept.magic == KEPT_MAGIC && kept.size < ARRAY_SIZE(sizes) &&
-		     kept.check == (uint16_t)~kept.size;
-	board = known ? sizes[kept.size] : &board_beluga;
+	uint8_t size;
+	bool known = kv_get(KV_SIZE, &size, 1) == 1 && size < ARRAY_SIZE(sizes);
+	board = known ? sizes[size] : &board_beluga;
 	board_detected_by = known ? "the last boot that read the panel" : "nothing, panel not read";
 	log_printf("board: %s by %s\n", board->name, board_detected_by);
 	return known;
@@ -64,9 +56,9 @@ enum rm69090_framing board_detect_panel(const uint8_t raw[3][2])
 			    raw ? "nothing, unknown panel ID" :
 				  "nothing, panel not read";
 	if (raw) {
-		kept.size = board == &board_beluga_41;
-		kept.check = (uint16_t)~kept.size;
-		kept.magic = KEPT_MAGIC;
+		uint8_t size = board == &board_beluga_41, was;
+		if (kv_get(KV_SIZE, &was, 1) != 1 || was != size)
+			kv_set(KV_SIZE, &size, 1);
 		const uint8_t *id = b ? b->panel.id :
 					(const uint8_t[]){ raw[0][0], raw[1][0], raw[2][0] };
 		log_printf("board: %s by %s, id %02x %02x %02x %s\n", board->name,

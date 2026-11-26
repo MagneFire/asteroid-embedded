@@ -26,6 +26,16 @@ const struct board board_beluga_41 = {
 
 static char last[256];
 
+int kv_get(const char *key, void *buf, unsigned size)
+{
+	return -2;
+}
+
+int kv_set(const char *key, const void *val, unsigned len)
+{
+	return 0;
+}
+
 void log_printf(const char *fmt, ...)
 {
 	va_list ap;

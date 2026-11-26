@@ -53,6 +53,25 @@ static unsigned dc = 1, last_cmd, commands, id_reads, table_46, table_41;
 static bool driven[64];
 static jmp_buf reboot_jmp;
 
+/* The store: the size's one byte, and how often it was written. */
+static int size_len = -2, size_sets;
+static uint8_t size_kept;
+
+int kv_get(const char *key, void *buf, unsigned size)
+{
+	if (size_len > 0)
+		*(uint8_t *)buf = size_kept;
+	return size_len;
+}
+
+int kv_set(const char *key, const void *val, unsigned len)
+{
+	size_kept = *(const uint8_t *)val;
+	size_len = (int)len;
+	size_sets++;
+	return 0;
+}
+
 void log_printf(const char *fmt, ...)
 {
 }
@@ -155,8 +174,7 @@ void tsl258x_crop_line(uint32_t y, uint32_t x, uint32_t w, const uint16_t *rgb56
 static const uint8_t id_46[3] = { 0x09, 0x80, 0x01 }, id_41[3] = { 0x01, 0x80, 0x01 },
 		     id_other[3] = { 0x07, 0x80, 0x01 };
 
-/* A warm reset: the driver and the board start over, the .kept record
- * stays. */
+/* A reset: the driver and the board start over, the store stays. */
 static void boot(const uint8_t *id, bool sleep_reads, bool ap_has_it)
 {
 	started = panel_on = panel_asleep = idle = lost = lent = unread = reads_work = false;
@@ -213,18 +231,26 @@ int main(void)
 
 	/* Nothing kept: the 46 mm watch until the panel is back, and then
 	 * its ID. A 46 mm panel goes on; a 41 mm one boots again. */
-	kept.magic = 0;
+	size_len = -2;
 	boot(id_46, true, true);
 	CHECK(board == &board_beluga && fb.width == 402 && !commands);
 	take_back();
 	CHECK(!rebooted && board == &board_beluga && id_reads == 3 && table_46 == 1 && panel_on);
-	kept.check ^= 1;
+	size_kept = 7;
 	boot(id_41, false, true);
 	CHECK(board == &board_beluga && fb.width == 402);
 	take_back();
 	CHECK(rebooted && board == &board_beluga_41 && table_41 == 1);
 	boot(id_41, true, true);
 	CHECK(board == &board_beluga_41 && fb.width == 320);
+	/* The store is written when the size changes, not at every boot. */
+	int sets = size_sets;
+	boot(id_41, true, false);
+	boot(id_41, true, false);
+	CHECK(size_sets == sets);
+	boot(id_46, true, false);
+	CHECK(size_sets == sets + 1 && size_kept == 0);
+	boot(id_41, true, false);
 
 	/* 48 MHz carries 50,000 pixels in one 60 Hz scan: a box up to four
 	 * fifths of that waits for the tearing line, a larger one starts at
