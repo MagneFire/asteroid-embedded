@@ -262,3 +262,8 @@ void paint_finish(void)
 	else
 		adreno_paint_finish();
 }
+
+bool paint_bounds(const uint32_t *layer, struct paint_bounds *b)
+{
+	return !cpu && adreno_paint_bounds(layer, b);
+}

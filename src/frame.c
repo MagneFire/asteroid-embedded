@@ -162,17 +162,7 @@ static void app_background(int x, int y, float alpha)
 	gpu_draw_blend(false);
 }
 
-#ifdef SGX_BASE
-/* With paint overlap the GPU may still paint the damaged layers when
- * the repaint is done, so the scan of their pixels waits until the
- * compositor needs it. With bands from what was painted (paint_bounds)
- * only the bands the UI wrote itself are scanned, and no wait is needed
- * without them. */
-static struct {
-	bool any, damaged[UI_PANELS];
-	uint32_t rect[UI_PANELS][4];
-} later;
-
+/* With paint_bounds bands only the bands the UI wrote itself are scanned. */
 static int bands_mode = FRAME_BANDS_PAINTED;
 static uint32_t bands_checked, bands_outside, bands_waits;
 
@@ -191,17 +181,6 @@ struct known {
 	struct paint_bounds b;
 };
 
-/* Whether the damage of a panel needs its pixels read. */
-static bool needs_pixels(const struct known *k, const uint32_t *r)
-{
-	if (!bands_mode || !k->ok || bands_mode == FRAME_BANDS_VERIFY)
-		return true;
-	for (uint32_t b = r[1] / PAINT_BAND; b < PAINT_BANDS && b * PAINT_BAND < r[1] + r[3]; b++)
-		if (k->b.scan >> b & 1)
-			return true;
-	return false;
-}
-
 static void damage_panel(unsigned p, const uint32_t *r, const struct known *k)
 {
 	uint32_t *layer = layers + p * (UI_LAYER_STRIDE / 4);
@@ -212,6 +191,11 @@ static void damage_panel(unsigned p, const uint32_t *r, const struct known *k)
 		bands_checked += checked;
 	} else
 		stack_damage(p, r[0], r[1], r[2], r[3]);
+#if !defined(SGX_BASE) && !defined(V3D_BASE)
+	/* The Adreno's painting cleaned the rows the CPU wrote itself. */
+	if (k->ok)
+		return;
+#endif
 	if (have_gpu)
 		for (uint32_t y = r[1]; y < r[1] + r[3]; y++)
 			dcache_clean_range(layer + y * fb.stride + r[0], r[2] * 4);
@@ -220,6 +204,25 @@ static void damage_panel(unsigned p, const uint32_t *r, const struct known *k)
 static void known_of(unsigned p, struct known *k)
 {
 	k->ok = paint_bounds(layers + p * (UI_LAYER_STRIDE / 4), &k->b);
+}
+
+#ifdef SGX_BASE
+/* With paint overlap the GPU may still paint the damaged layers when
+ * the repaint is done, so the scan of their pixels waits until the
+ * compositor needs it, and no wait is needed without such bands. */
+static struct {
+	bool any, damaged[UI_PANELS];
+	uint32_t rect[UI_PANELS][4];
+} later;
+
+static bool needs_pixels(const struct known *k, const uint32_t *r)
+{
+	if (!bands_mode || !k->ok || bands_mode == FRAME_BANDS_VERIFY)
+		return true;
+	for (uint32_t b = r[1] / PAINT_BAND; b < PAINT_BANDS && b * PAINT_BAND < r[1] + r[3]; b++)
+		if (k->b.scan >> b & 1)
+			return true;
+	return false;
 }
 
 static void damage_later(void)
@@ -436,11 +439,7 @@ void frame_draw(uint32_t now)
 	uint32_t *buf = display_backbuffer(), step = (now - start_ms) / MESH_STEP_MS;
 	bool frame = !have_ui || woke || step != shown_step;
 	if (have_ui) {
-#ifdef SGX_BASE
 		uint32_t u0 = time_us();
-#else
-		uint32_t u0 = time_us(), x, y, w, h;
-#endif
 		bool repainted = false;
 		int sx, sy;
 		stack_update(now);
@@ -478,12 +477,9 @@ void frame_draw(uint32_t now)
 		for (unsigned p = 0; p < UI_PANELS; p++) {
 			if (!damaged[p])
 				continue;
-			uint32_t *layer = layers + p * (UI_LAYER_STRIDE / 4);
-			x = damage[p][0], y = damage[p][1], w = damage[p][2], h = damage[p][3];
-			stack_damage(p, x, y, w, h);
-			if (have_gpu)
-				for (uint32_t r = y; r < y + h; r++)
-					dcache_clean_range(layer + r * fb.stride + x, w * 4);
+			struct known k;
+			known_of(p, &k);
+			damage_panel(p, damage[p], &k);
 		}
 #endif
 		static int drawn_angle;
@@ -625,18 +621,19 @@ void frame_log(void)
 	if (gpu_frames)
 		log_printf("gpu: %lu frames, %lu us submit to idle, %lu us vertices, %lu kept\n",
 			   gpu_frames, gpu_us / gpu_frames, gpu_vert_us / gpu_frames, mesh_kept);
+	mesh_kept = 0;
+#else
+	if (gpu_frames)
+		log_printf("gpu: %lu frames, %lu us submit to idle, %lu us vertices\n", gpu_frames,
+			   gpu_us / gpu_frames, gpu_vert_us / gpu_frames);
+#endif
 	if (bands_checked || bands_waits)
 		log_printf("bands: %s, %lu waits, %lu checked, %lu outside\n",
 			   bands_mode == FRAME_BANDS_VERIFY ? "verify" :
 			   bands_mode                       ? "painted" :
 							      "scan",
 			   bands_waits, bands_checked, bands_outside);
-	mesh_kept = bands_checked = bands_outside = bands_waits = 0;
-#else
-	if (gpu_frames)
-		log_printf("gpu: %lu frames, %lu us submit to idle, %lu us vertices\n", gpu_frames,
-			   gpu_us / gpu_frames, gpu_vert_us / gpu_frames);
-#endif
+	bands_checked = bands_outside = bands_waits = 0;
 	if (gpu_frames)
 		log_printf("frame: mesh %lu, layers %lu, end %lu, flip %lu us\n",
 			   mesh_us / gpu_frames, layer_us / gpu_frames, end_us / gpu_frames,

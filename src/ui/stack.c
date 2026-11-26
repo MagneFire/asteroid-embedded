@@ -33,9 +33,7 @@
 #include "gpu/draw.h"
 #include "ui/ui.h"
 #include "ui/stack.h"
-#ifdef SGX_BASE
 #include "gpu/paint.h"
-#endif
 
 #define SWIPE_PX    40
 #define LOCK_PX     8
@@ -51,9 +49,7 @@ static int edge_px = 40, chin;
 static bool round_panel;
 #define BAND  16
 #define BANDS 32
-#ifdef SGX_BASE
 _Static_assert(BAND == PAINT_BAND && BANDS == PAINT_BANDS, "paint.h's bands are not the stack's");
-#endif
 
 enum {
 	IDLE,
@@ -666,7 +662,6 @@ void stack_damage(unsigned panel, uint32_t x, uint32_t y, uint32_t w, uint32_t h
 	}
 }
 
-#ifdef SGX_BASE
 static void scan_band(const uint32_t *px, uint32_t r0, uint32_t r1, uint32_t x, uint32_t y,
 		      uint32_t w, uint32_t h, int *x0, int *x1)
 {
@@ -688,8 +683,9 @@ static void scan_band(const uint32_t *px, uint32_t r0, uint32_t r1, uint32_t x, 
 /* As stack_damage, but each band's content is known from what was
  * painted: its painted columns, and the old ones unless a background
  * replaced all of them; the bands in the scan mask are scanned. With
- * verify every band is scanned and that kept, and the bands with
- * content outside what was known are counted. */
+ * verify every band is scanned and that kept, and the bands whose
+ * scanned pixels lie outside what was known are counted; the old
+ * columns kept by the scan may be wider than what is there. */
 unsigned stack_damage_known(unsigned panel, uint32_t x, uint32_t y, uint32_t w, uint32_t h,
 			    const struct paint_bounds *k, bool verify, unsigned *checked)
 {
@@ -697,10 +693,13 @@ unsigned stack_damage_known(unsigned panel, uint32_t x, uint32_t y, uint32_t w, 
 	unsigned outside = 0;
 	for (uint32_t b = y / BAND; b < BANDS && b * BAND < y + h && b * BAND < (uint32_t)H; b++) {
 		uint32_t r0 = b * BAND, r1 = r0 + BAND < (uint32_t)H ? r0 + BAND : (uint32_t)H;
-		int o0 = bands[panel][b].x0, o1 = bands[panel][b].x1, x0 = W, x1 = 0;
+		int o0 = bands[panel][b].x0, o1 = bands[panel][b].x1, x0 = W, x1 = 0, s0 = W,
+		    s1 = 0;
 		if (verify || k->scan >> b & 1) {
 			bool whole = x == 0 && w >= (uint32_t)W && y <= r0 && y + h >= r1;
 			scan_band(px, r0, r1, x, y, w, h, &x0, &x1);
+			s0 = x0;
+			s1 = x1;
 			if (!whole && o0 < o1) {
 				x0 = o0 < x0 ? o0 : x0;
 				x1 = o1 > x1 ? o1 : x1;
@@ -714,11 +713,11 @@ unsigned stack_damage_known(unsigned panel, uint32_t x, uint32_t y, uint32_t w, 
 			}
 			if (verify) {
 				static unsigned told;
-				bool out = x0 < x1 && (k0 >= k1 || x0 < k0 || x1 > k1);
+				bool out = s0 < s1 && (k0 >= k1 || s0 < k0 || s1 > k1);
 				if (out && told++ < 8)
 					log_printf(
 						"bands: panel %u band %lu has %d..%d, known %d..%d (painted %d..%d, cleared %d..%d)\n",
-						panel, b, x0, x1, k0, k1, k->x0[b], k->x1[b],
+						panel, b, s0, s1, k0, k1, k->x0[b], k->x1[b],
 						k->c0[b], k->c1[b]);
 				(*checked)++;
 				outside += out;
@@ -732,7 +731,6 @@ unsigned stack_damage_known(unsigned panel, uint32_t x, uint32_t y, uint32_t w, 
 	}
 	return outside;
 }
-#endif
 
 bool stack_overlay_frozen(void)
 {

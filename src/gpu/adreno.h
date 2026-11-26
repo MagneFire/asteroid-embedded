@@ -53,4 +53,5 @@ void adreno_paint_sync(void);
 void adreno_paint_end(void);
 void adreno_paint_finish(void);
 void adreno_paint_counts(uint32_t out[4]);
+bool adreno_paint_bounds(const uint32_t *layer, struct paint_bounds *b);
 #endif

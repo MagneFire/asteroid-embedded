@@ -89,6 +89,128 @@ static struct {
 
 static unsigned npending;
 
+/* What each layer's repaints drew since paint_bounds last asked, as
+ * sgx_paint.c keeps it. A layer the GPU could not paint is left out, as
+ * the CPU then draws all of it unseen. */
+#define BOUNDS 8
+
+static struct bounds {
+	const uint32_t *layer;
+	int16_t x0[PAINT_BANDS], x1[PAINT_BANDS], c0[PAINT_BANDS], c1[PAINT_BANDS];
+	uint32_t scan;
+} bounds[BOUNDS], *bnd;
+
+static int floor_px(float v)
+{
+	int i = (int)v;
+	return (float)i > v ? i - 1 : i;
+}
+
+static int ceil_px(float v)
+{
+	int i = (int)v;
+	return (float)i < v ? i + 1 : i;
+}
+
+static void note(float fx0, float fy0, float fx1, float fy1)
+{
+	if (!bnd)
+		return;
+	int x0 = floor_px(fx0), y0 = floor_px(fy0), x1 = ceil_px(fx1), y1 = ceil_px(fy1);
+	x0 = x0 < 0 ? 0 : x0;
+	y0 = y0 < 0 ? 0 : y0;
+	x1 = x1 > (int)target.width ? (int)target.width : x1;
+	y1 = y1 > (int)target.height ? (int)target.height : y1;
+	if (x0 >= x1 || y0 >= y1)
+		return;
+	for (int b = y0 / PAINT_BAND; b <= (y1 - 1) / PAINT_BAND && b < PAINT_BANDS; b++) {
+		if (x0 < bnd->x0[b])
+			bnd->x0[b] = (int16_t)x0;
+		if (x1 > bnd->x1[b])
+			bnd->x1[b] = (int16_t)x1;
+	}
+}
+
+/* A copy over the pixels it covers whole replaces them in whole bands. */
+static void note_clear(float fx0, float fy0, float fx1, float fy1, const int32_t clip[4])
+{
+	if (!bnd || rounded)
+		return;
+	int x0 = ceil_px(fx0), y0 = ceil_px(fy0), x1 = floor_px(fx1), y1 = floor_px(fy1);
+	x0 = x0 > clip[0] ? x0 : clip[0];
+	y0 = y0 > clip[1] ? y0 : clip[1];
+	x1 = x1 < clip[2] ? x1 : clip[2];
+	y1 = y1 < clip[3] ? y1 : clip[3];
+	x0 = x0 < 0 ? 0 : x0;
+	x1 = x1 > (int)target.width ? (int)target.width : x1;
+	if (x0 >= x1 || y0 >= y1)
+		return;
+	for (int b = (y0 + PAINT_BAND - 1) / PAINT_BAND;
+	     (b + 1) * PAINT_BAND <= y1 && b < PAINT_BANDS; b++) {
+		bool joins = bnd->c0[b] < bnd->c1[b] && x0 <= bnd->c1[b] && x1 >= bnd->c0[b];
+		if (joins || x1 - x0 > bnd->c1[b] - bnd->c0[b]) {
+			bnd->c0[b] = (int16_t)(joins && bnd->c0[b] < x0 ? bnd->c0[b] : x0);
+			bnd->c1[b] = (int16_t)(joins && bnd->c1[b] > x1 ? bnd->c1[b] : x1);
+		}
+	}
+}
+
+static void note_rows(uint32_t y0, uint32_t y1)
+{
+	if (!bnd)
+		return;
+	for (uint32_t b = y0 / PAINT_BAND; b < PAINT_BANDS && b * PAINT_BAND < y1; b++)
+		bnd->scan |= 1u << b;
+}
+
+static struct bounds *bounds_of(const uint32_t *buf)
+{
+	for (struct bounds *b = bounds; b < bounds + BOUNDS; b++)
+		if (b->layer == buf)
+			return b;
+	return NULL;
+}
+
+static void bounds_begin(const uint32_t *buf)
+{
+	bnd = bounds_of(buf);
+	if (bnd)
+		return;
+	bnd = bounds_of(NULL);
+	if (!bnd)
+		return;
+	bnd->layer = buf;
+	bnd->scan = 0;
+	for (int b = 0; b < PAINT_BANDS; b++) {
+		bnd->x0[b] = bnd->c0[b] = (int16_t)target.width;
+		bnd->x1[b] = bnd->c1[b] = 0;
+	}
+}
+
+static void bounds_drop(const uint32_t *buf)
+{
+	struct bounds *b = bounds_of(buf);
+	if (b)
+		b->layer = NULL;
+	bnd = NULL;
+}
+
+bool adreno_paint_bounds(const uint32_t *buf, struct paint_bounds *out)
+{
+	struct bounds *b = bounds_of(buf);
+	if (!b || !buf)
+		return false;
+	memcpy(out->x0, b->x0, sizeof b->x0);
+	memcpy(out->x1, b->x1, sizeof b->x1);
+	memcpy(out->c0, b->c0, sizeof b->c0);
+	memcpy(out->c1, b->c1, sizeof b->c1);
+	out->scan = b->scan;
+	b->layer = NULL;
+	if (bnd == b)
+		bnd = NULL;
+	return true;
+}
+
 static bool setup(void)
 {
 	if (ready)
@@ -213,8 +335,10 @@ void adreno_paint_sync(void)
 
 bool adreno_paint_begin(uint32_t *buf, uint32_t width, uint32_t height, uint32_t stride_px)
 {
-	if (!adreno_ready() || !setup())
+	if (!adreno_ready() || !setup()) {
+		bounds_drop(buf);
 		return false;
+	}
 	rounded = false;
 	if (npending == ARRAY_SIZE(pending))
 		adreno_paint_finish();
@@ -224,6 +348,7 @@ bool adreno_paint_begin(uint32_t *buf, uint32_t width, uint32_t height, uint32_t
 	layer = buf;
 	target =
 		(struct gpu_target){ (uint32_t)(uintptr_t)buf, width, height, stride_px * 4, true };
+	bounds_begin(buf);
 	kind = NONE;
 	dirty_y0 = (int)height;
 	dirty_y1 = 0;
@@ -234,10 +359,13 @@ void adreno_paint_end(void)
 {
 	submit();
 	layer = NULL;
+	bnd = NULL;
 }
 
 void adreno_paint_cpu(uint32_t y0, uint32_t y1)
 {
+	if (layer)
+		note_rows(y0, y1);
 	if (layer && y0 < y1)
 		dcache_clean_invalidate_range(layer + y0 * (target.pitch_bytes / 4),
 					      (y1 - y0) * target.pitch_bytes);
@@ -292,6 +420,8 @@ static void quad(float x0, float y0, float x1, float y1, float u0, float v0, flo
 		o[9] = a;
 	}
 	nverts += 6;
+	if (color)
+		note(nx0, ny0, nx1, ny1);
 	if ((int)ny0 < dirty_y0)
 		dirty_y0 = (int)ny0;
 	if ((int)(ny1 + 0.999f) > dirty_y1)
@@ -311,6 +441,8 @@ void adreno_paint_rect(float x0, float y0, float x1, float y1, const int32_t cli
 		return;
 	use(TEX_ALPHA, copy, 1);
 	solid(x0, y0, x1, y1, clip, color);
+	if (copy)
+		note_clear(x0, y0, x1, y1, clip);
 }
 
 static struct slot *find(const uint8_t *key, uint32_t w, uint32_t h, unsigned atlas, bool *found)
@@ -464,9 +596,13 @@ bool adreno_paint_texture(const uint8_t *data, uint32_t stride, uint32_t width, 
 
 static float root(float x)
 {
+#if defined(__arm__) && !defined(HOST_TEST)
 	float r;
 	__asm__("vsqrt.f32 %0, %1" : "=t"(r) : "t"(x));
 	return r;
+#else
+	return __builtin_sqrtf(x);
+#endif
 }
 
 /* Coverage of a top-left corner of radius r (bits 8-15 of the key) with

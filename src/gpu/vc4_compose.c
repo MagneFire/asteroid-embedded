@@ -525,3 +525,10 @@ void paint_finish(void)
 {
 	soft_paint_finish();
 }
+
+bool paint_bounds(const uint32_t *layer, struct paint_bounds *b)
+{
+	(void)layer;
+	(void)b;
+	return false;
+}

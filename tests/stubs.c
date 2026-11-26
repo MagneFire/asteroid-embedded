@@ -878,3 +878,12 @@ void frame_trace_start(unsigned frames)
 void frame_trace_report(say_fn say)
 {
 }
+
+void frame_bands(int mode)
+{
+}
+
+int frame_bands_now(void)
+{
+	return 0;
+}

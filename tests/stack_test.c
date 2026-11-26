@@ -9,6 +9,7 @@
 #include "gpu/draw.h"
 #include "ui/ui.h"
 #include "ui/stack.h"
+#include "gpu/paint.h"
 #include "stubs.h"
 
 #define W 400
@@ -550,6 +551,34 @@ static void test_damage(void)
 	      face_parts[0].width == 1 && face_parts[0].height == 64);
 }
 
+static void test_damage_known(void)
+{
+	uint32_t *face = layers[UI_PANEL_FACE];
+	memset(face, 0, sizeof layers[0]);
+	for (int r = 0; r < 16; r++)
+		face[r * W + 54] = face[r * W + 345] = 0xff0000ff;
+	stack_damage(UI_PANEL_FACE, 0, 0, W, H);
+	memset(face, 0, 16 * W * 4);
+	for (int r = 0; r < 16; r++)
+		face[r * W + 86] = face[r * W + 284] = 0xff0000ff;
+	struct paint_bounds k;
+	for (int b = 0; b < PAINT_BANDS; b++)
+		k.x0[b] = k.c0[b] = W, k.x1[b] = k.c1[b] = 0;
+	k.x0[0] = 86, k.x1[0] = 285, k.c0[0] = 17, k.c1[0] = 388, k.scan = 0;
+	unsigned checked = 0;
+	CHECK(stack_damage_known(UI_PANEL_FACE, 17, 0, 371, 16, &k, true, &checked) == 0 &&
+	      checked == 1);
+	CHECK(stack_damage_known(UI_PANEL_FACE, 17, 0, 371, 16, &k, false, &checked) == 0);
+	stack_update(stub_ms);
+	stack_compose(background);
+	CHECK(face_n == 1 && face_parts[0].x == 86 && face_parts[0].width == 199);
+	face[3 * W + 50] = 0xff0000ff;
+	CHECK(stack_damage_known(UI_PANEL_FACE, 17, 0, 371, 16, &k, true, &checked) == 1 &&
+	      checked == 2);
+	memset(face, 0, sizeof layers[0]);
+	stack_damage(UI_PANEL_FACE, 0, 0, W, H);
+}
+
 /* Dragged from the top and shown, then let go; it closes. */
 static void drag_app_shown(void)
 {
@@ -606,6 +635,7 @@ int main(void)
 	test_app_round();
 	test_crown();
 	test_damage();
+	test_damage_known();
 	test_chin();
 	printf("stack_test: %s\n", stub_failures ? "FAILED" : "ok");
 	return stub_failures != 0;
