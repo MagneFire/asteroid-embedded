@@ -26,7 +26,7 @@ static int failures;
 #define PER_M 492
 
 static uint32_t fake_steps = HUB_NONE, added, starts;
-static bool climbs_hub;
+static bool climbs_hub, walking;
 static int32_t fake_p = SEA;
 static bool done;
 
@@ -38,6 +38,11 @@ bool hub_has_climbs(void)
 uint32_t hub_steps(void)
 {
 	return fake_steps;
+}
+
+bool hub_walking(void)
+{
+	return walking;
 }
 
 bool hub_pressure_start(void)
@@ -395,6 +400,24 @@ int main(void)
 	now += FLOORS_MS;
 	floors_poll(now);
 	CHECK(starts == 6 && added == 2);
+
+	/* A walk from rest: a reading as it starts, before its steps count,
+	 * then the flight once they do. */
+	walking = true;
+	now += 10 * 60000;
+	floors_poll(now);
+	CHECK(starts == 7);
+	now += FLOORS_MS;
+	fake_steps += 15;
+	floors_poll(now);
+	walking = false;
+	h += 330;
+	fake_p = SEA - h * PER_M / 100;
+	now += FLOORS_MS;
+	floors_poll(now);
+	now += FLOORS_MS;
+	floors_poll(now);
+	CHECK(starts == 9 && added == 3);
 
 	/* Three floors the hub kept while the watch slept, its steps a minute
 	 * at a time, more readings than one call gives, all taken in on one

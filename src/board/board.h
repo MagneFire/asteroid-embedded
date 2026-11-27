@@ -152,6 +152,8 @@ struct hub_driver {
 	/* Or the readings it took on its own since asked last, oldest first:
 	 * at most max of them, the rest at the next call. */
 	unsigned (*climbs)(struct hub_climb *c, unsigned max);
+	/* See hub_walking. */
+	bool (*walking)(void);
 };
 
 /* A fuel gauge read by the AP, for a charger that does not measure the

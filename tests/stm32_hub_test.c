@@ -114,6 +114,11 @@ uint32_t hub_steps(void)
 	return HUB_NONE;
 }
 
+bool hub_walking(void)
+{
+	return false;
+}
+
 bool hub_pressure_start(void)
 {
 	return false;

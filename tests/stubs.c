@@ -407,6 +407,11 @@ int hub_heading(float *degrees)
 	return -1;
 }
 
+bool hub_walking(void)
+{
+	return false;
+}
+
 bool hub_pressure_start(void)
 {
 	return false;

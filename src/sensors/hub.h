@@ -96,6 +96,8 @@ bool hub_has_climbs(void);
 bool hub_pressure_start(void);
 bool hub_pressure(int32_t *p);
 unsigned hub_climbs(struct hub_climb *c, unsigned max);
+/* A walk going on whose steps may not be counted yet. */
+bool hub_walking(void);
 bool hub_can_sleep(void);
 void hub_sleep(bool asleep);
 void hub_asleep(bool asleep);

@@ -15,6 +15,8 @@
  * does, until STILL_MS without a step. Wake on motion stays on for the
  * tilt; with the tilt off it is only on between walks.
  *
+ * The barometer on the compass's bus is the BMP280's driver.
+ *
  * The Compass app gets the AK09918 magnetometer on I2C1 with the
  * accelerometer, through the compass calibration and the orientation,
  * without the gyroscope.
@@ -29,6 +31,7 @@
 #include "sensors/compass.h"
 #include "sensors/fusion.h"
 #include "sensors/pedometer.h"
+#include "sensors/bmp280.h"
 #include "sched.h"
 
 #define PINS   (board->hub_pins)
@@ -607,6 +610,11 @@ static uint32_t icm40604_steps(void)
 	return ready ? pedo.steps : HUB_NONE;
 }
 
+static bool icm40604_walking(void)
+{
+	return stepping;
+}
+
 static void icm40604_power_down(bool down)
 {
 	if (!ready)
@@ -662,6 +670,7 @@ static void icm40604_status(say_fn say)
 	    overflows, bad_packets, fifo_samples, pedo.steps, pedo.rejected, pedo.threshold_mg);
 	say("motion: fifo watermark %u bytes, most seen %u\n", steps_wm, max_bytes);
 	ak09918_status(say);
+	bmp280_status(say);
 	float a[3] = { -1, 0, 0 };
 	if (compass_wanted) {
 		fusion_angles(&fusion, a);
@@ -684,6 +693,9 @@ const struct hub_driver hub_icm40604 = {
 	.compass_on = icm40604_compass_on,
 	.heading = icm40604_heading,
 	.steps = icm40604_steps,
+	.walking = icm40604_walking,
 	.power_down = icm40604_power_down,
 	.option = icm40604_option,
+	.pressure_start = bmp280_start,
+	.pressure = bmp280_read,
 };

@@ -10,6 +10,7 @@
 #include "sched.h"
 #include "sensors/hub.h"
 #include "sensors/ak09918.h"
+#include "sensors/bmp280.h"
 #include "sensors/compass.h"
 #include "sensors/fusion.h"
 
@@ -112,6 +113,20 @@ int ak09918_read(int16_t v[3])
 }
 
 void ak09918_status(say_fn say)
+{
+}
+
+bool bmp280_start(void)
+{
+	return false;
+}
+
+bool bmp280_read(int32_t *p)
+{
+	return false;
+}
+
+void bmp280_status(say_fn say)
 {
 }
 

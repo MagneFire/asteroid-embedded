@@ -490,6 +490,11 @@ unsigned hub_climbs(struct hub_climb *c, unsigned max)
 	return HUB(climbs) ? board->hub->climbs(c, max) : 0;
 }
 
+bool hub_walking(void)
+{
+	return HUB(walking) && board->hub->walking();
+}
+
 bool hub_can_sleep(void)
 {
 	return !HUB(can_sleep) || board->hub->can_sleep();
