@@ -1409,7 +1409,16 @@ static void cmd_hub(const char *args)
 				return;
 			}
 		}
-		say("usage: hub steps lp|normal|threshold <10-1000 mg>\n");
+		if (!strncmp(p, "wm ", 3)) {
+			p += 3;
+			uint32_t bytes = 0;
+			if (parse_num(&p, 10, &bytes)) {
+				say("hub: steps watermark %lu bytes: %s\n", bytes,
+				    hub_option("steps_wm", bytes) ? "not taken" : "set");
+				return;
+			}
+		}
+		say("usage: hub steps lp|normal|threshold <10-1000 mg>|wm <bytes>\n");
 		return;
 	}
 	if (!strncmp(args, "mask ", 5)) {
@@ -2213,7 +2222,7 @@ static const struct command commands[] = {
 	{ "amp", "", cmd_amp },
 	{ "buzz", "[ms]", cmd_buzz },
 	{ "hub",
-	  "[send <hex bytes> | mode 1|2|3 | timepiece | pressure | mask on|off | turnaround <us> | steps lp|normal|threshold <mg>]",
+	  "[send <hex bytes> | mode 1|2|3 | timepiece | pressure | mask on|off | turnaround <us> | steps lp|normal|threshold <mg>|wm <bytes>]",
 	  cmd_hub },
 	{ "m4", "rd <bank> <offset> <n> | wr <bank> <offset> <bytes> | pm 0|1", cmd_m4 },
 	{ "touch", "tap <x> <y> | swipe <x0> <y0> <x1> <y1> [ms]", cmd_touch },

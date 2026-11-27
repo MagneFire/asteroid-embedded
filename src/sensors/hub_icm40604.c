@@ -6,8 +6,14 @@
  * INT_STATUS2 is read; the line is an MPM wake pin, so it wakes the watch
  * from power collapse. The tilt is then dory's: the screen's top edge more
  * than 0.49 g up for 300 ms within the next TILT_WINDOW_MS, with the
- * screen facing up. Screen on, the interrupt is off and the output
- * registers give the accelerometer for the nightstand turn.
+ * screen facing up. Screen on, the interrupt is only on for steps, and
+ * the output registers give the accelerometer for the nightstand turn.
+ *
+ * Steps are counted here, as on lenok: a motion starts a walk, the
+ * accelerometer then fills the FIFO, drained into the pedometer when it
+ * holds steps_wm bytes, on its watermark interrupt on INT1 as stock
+ * does, until STILL_MS without a step. Wake on motion stays on for the
+ * tilt; with the tilt off it is only on between walks.
  *
  * The Compass app gets the AK09918 magnetometer on I2C1 with the
  * accelerometer, through the compass calibration and the orientation,
@@ -22,27 +28,37 @@
 #include "sensors/ak09918.h"
 #include "sensors/compass.h"
 #include "sensors/fusion.h"
+#include "sensors/pedometer.h"
+#include "sched.h"
 
 #define PINS   (board->hub_pins)
 #define SPI_HZ 4000000
 #define READ   0x80
 
-#define DEVICE_CONFIG   0x11
-#define INT_CONFIG      0x14
-#define ACCEL_DATA_X1   0x1f
-#define INT_STATUS      0x2d
-#define INTF_CONFIG0    0x4c
-#define PWR_MGMT0       0x4e
-#define ACCEL_CONFIG0   0x50
-#define ACCEL_WOM_X_THR 0x54
-#define ACCEL_WOM_Y_THR 0x55
-#define ACCEL_WOM_Z_THR 0x56
-#define SMD_CONFIG      0x57
-#define INT_STATUS2     0x59
-#define INT_CONFIG1     0x64
-#define INT_SOURCE1     0x66
-#define WHO_AM_I        0x75
-#define WHO_AM_I_ID     0x32
+#define DEVICE_CONFIG     0x11
+#define INT_CONFIG        0x14
+#define FIFO_CONFIG       0x16
+#define ACCEL_DATA_X1     0x1f
+#define INT_STATUS        0x2d
+#define FIFO_COUNTH       0x2e
+#define FIFO_DATA         0x30
+#define SIGNAL_PATH_RESET 0x4b
+#define INTF_CONFIG0      0x4c
+#define PWR_MGMT0         0x4e
+#define ACCEL_CONFIG0     0x50
+#define ACCEL_WOM_X_THR   0x54
+#define ACCEL_WOM_Y_THR   0x55
+#define ACCEL_WOM_Z_THR   0x56
+#define SMD_CONFIG        0x57
+#define INT_STATUS2       0x59
+#define FIFO_CONFIG1      0x5f
+#define FIFO_CONFIG2      0x60
+#define FIFO_CONFIG3      0x61
+#define INT_CONFIG1       0x64
+#define INT_SOURCE0       0x65
+#define INT_SOURCE1       0x66
+#define WHO_AM_I          0x75
+#define WHO_AM_I_ID       0x32
 
 #define SOFT_RESET 0x01
 #define RESET_DONE 0x10
@@ -52,7 +68,21 @@
 #define INT1_LATCHED        0x07
 #define INT_ASY_RST_DISABLE 0x10
 #define ACCEL_LP            0x02
-#define ACCEL_2G_25HZ       (3 << 5 | 10)
+#define ACCEL_LN            0x03
+#define FIFO_BYPASS         0x00
+/* Stops when full, so what is in it stays whole packets. */
+#define FIFO_STOP_FULL 0x80
+/* Accelerometer and temperature: 8-byte packets, the watermark
+ * interrupt again at each sample while the FIFO is past it. */
+#define FIFO_ACCEL_TEMP 0x25
+#define INT_FIFO_THS    0x04
+#define INT_FIFO_FULL   0x02
+#define FIFO_FLUSH      0x02
+#define HEAD_EMPTY      0x80
+#define HEAD_ACCEL      0x40
+#define HEAD_GYRO       0x20
+#define NO_SAMPLE       (-32768)
+#define ACCEL_2G_25HZ   (3 << 5 | 10)
 /* OR of the axes, each against the previous sample, wake on motion. */
 #define WOM_ON  0x05
 #define WOM_XYZ 0x07
@@ -73,6 +103,18 @@
 
 #define COMPASS_MS 20
 
+/* 120 packets, 4.8 s at 25 Hz: the FIFO stops full at 1032 bytes, and
+ * the rest is for a slow wake. */
+#define STEPS_WM     960
+#define STEPS_WM_MAX 1024
+/* Only for an interrupt that did not come. */
+#define FALLBACK_MS 10000
+#define STILL_MS    10000
+/* A second of samples past the watermark. */
+#define LATE_BYTES 200
+#define CHUNK      128
+#define PER_G      16384
+
 /* Device axes from the AK09918's, as measured on the watch with each
  * hour pointing north: x is minus chip Y, y minus chip X, z minus chip
  * Z. The vendor's registry has x and y inverted, after its own driver. */
@@ -81,7 +123,7 @@ static const struct {
 	int8_t sign;
 } mag_axes[3] = { { 1, -1 }, { 0, -1 }, { 2, -1 } };
 
-static bool ready, tilt_enabled, tilted, accel_wanted, watching;
+static bool ready, tilt_enabled, wom_on, wom_retry, pin_on, tilted, accel_wanted, watching;
 static bool compass_wanted, mag_set, compass_ready;
 static struct compass compass;
 static struct fusion fusion;
@@ -92,6 +134,12 @@ static int16_t mag_raw[3];
 static volatile bool pending;
 static unsigned up_samples;
 static uint32_t watch_t, sample_t, up_t, tilts, dropped, wakes, irqs, errors, accel_t;
+static bool steps_wanted = true, steps_lp = true, stepping, pedo_fresh;
+static struct pedometer pedo;
+static struct sched_task drain_task;
+static uint16_t steps_wm = STEPS_WM, max_bytes;
+static uint32_t drain_t, still_t, pedo_t, walks, batches, overflows, bad_packets, fifo_samples;
+static uint32_t fifo_irqs, timer_drains, late;
 
 static int xfer(const uint8_t *tx, uint8_t *rx, unsigned n)
 {
@@ -124,16 +172,21 @@ static int wr(uint8_t reg, uint8_t v)
 /* Device axes from the chip's, as measured on the watch: x is chip Y, y is
  * chip X, z is minus chip Z. The vendor's registry has them as is, after
  * its own driver, which we do not have. */
-static bool sample(int16_t v[3])
+static void axes(const uint8_t b[6], int16_t v[3])
 {
-	uint8_t b[6];
-	if (rd(ACCEL_DATA_X1, b, 6))
-		return false;
 	int16_t cx = (int16_t)(b[0] << 8 | b[1]), cy = (int16_t)(b[2] << 8 | b[3]),
 		cz = (int16_t)(b[4] << 8 | b[5]);
 	v[0] = cy;
 	v[1] = cx;
 	v[2] = (int16_t)(cz == INT16_MIN ? INT16_MAX : -cz);
+}
+
+static bool sample(int16_t v[3])
+{
+	uint8_t b[6];
+	if (rd(ACCEL_DATA_X1, b, 6))
+		return false;
+	axes(b, v);
 	return true;
 }
 
@@ -142,6 +195,12 @@ static void pin_irq(unsigned pin)
 	irqs++;
 	gpio_irq_enable(PINS.irq, false);
 	pending = true;
+}
+
+/* Only for the wake: the drain is in the poll after it. */
+static bool drain_run(uint32_t now)
+{
+	return false;
 }
 
 static const uint8_t setup[][2] = {
@@ -185,7 +244,11 @@ static bool icm40604_init(void)
 	gpio_irq_config(PINS.irq, GPIO_IRQ_LEVEL_HIGH, pin_irq);
 	wake_pin(PINS.mpm, true, true);
 	gpio_irq_enable(PINS.irq, true);
-	tilt_enabled = ready = true;
+	pedometer_init(&pedo);
+	drain_task.name = "motion steps";
+	drain_task.run = drain_run;
+	sched_add(&drain_task);
+	tilt_enabled = wom_on = pin_on = ready = true;
 	log_printf("motion: icm40604 tilt on, int1 %u\n", gpio_get(PINS.irq));
 	return true;
 }
@@ -196,10 +259,166 @@ static void rearm(void)
 {
 	uint8_t junk;
 	rd(INT_STATUS2, &junk, 1);
-	if (!tilt_enabled)
+	if (!pin_on)
 		return;
 	gpio_irq_ack(PINS.irq);
 	gpio_irq_enable(PINS.irq, true);
+}
+
+/* INT1 for wake on motion and for the FIFO's watermark during a walk. */
+static void pin_apply(void)
+{
+	bool on = wom_on || stepping;
+	if (on == pin_on)
+		return;
+	pin_on = on;
+	if (on) {
+		gpio_irq_ack(PINS.irq);
+		wake_pin(PINS.mpm, true, true);
+		gpio_irq_enable(PINS.irq, true);
+	} else {
+		gpio_irq_enable(PINS.irq, false);
+		wake_pin(PINS.mpm, false, true);
+		pending = false;
+	}
+}
+
+/* Wake on motion for the tilt, and for steps between walks. */
+static bool wom_apply(void)
+{
+	bool on = ready && (tilt_enabled || (steps_wanted && !stepping));
+	uint8_t junk;
+	wom_retry = false;
+	if (on != wom_on) {
+		if (!on && wr(INT_SOURCE1, 0)) {
+			wom_retry = true;
+			return false;
+		}
+		rd(INT_STATUS2, &junk, 1);
+		if (on && wr(INT_SOURCE1, WOM_XYZ)) {
+			wom_retry = true;
+			return false;
+		}
+		wom_on = on;
+		if (!on)
+			watching = false;
+	}
+	pin_apply();
+	return true;
+}
+
+/* A packet that is not the accelerometer's alone means the FIFO is not
+ * as set up: it is emptied and counted. */
+static void drain(uint32_t now)
+{
+	static uint8_t tx[CHUNK + 1], rx[CHUNK + 1];
+	uint8_t c[2];
+	if (rd(FIFO_COUNTH, c, 2))
+		return;
+	unsigned bytes = (unsigned)(c[0] << 8 | c[1]);
+	if (bytes > max_bytes)
+		max_bytes = (uint16_t)bytes;
+	late += bytes > (unsigned)steps_wm + LATE_BYTES;
+	if (pedo_fresh) {
+		pedometer_gap(&pedo, now - pedo_t);
+		pedo_fresh = false;
+	}
+	pedo_t = now;
+	tx[0] = FIFO_DATA | READ;
+	for (unsigned done = 0; bytes - done >= 8;) {
+		unsigned n = bytes - done < CHUNK ? bytes - done : CHUNK;
+		n -= n % 8;
+		if (xfer(tx, rx, n + 1))
+			return;
+		done += n;
+		for (unsigned k = 0; k < n; k += 8) {
+			const uint8_t *b = rx + 1 + k;
+			if ((b[0] & (HEAD_EMPTY | HEAD_ACCEL | HEAD_GYRO)) != HEAD_ACCEL) {
+				bad_packets++;
+				wr(SIGNAL_PATH_RESET, FIFO_FLUSH);
+				pedo_fresh = true;
+				return;
+			}
+			if ((int16_t)(b[1] << 8 | b[2]) == NO_SAMPLE)
+				continue;
+			int16_t v[3], mg[3];
+			axes(b + 1, v);
+			for (int i = 0; i < 3; i++)
+				mg[i] = (int16_t)(v[i] * 1000 / PER_G);
+			fifo_samples++;
+			/* 25 Hz is the pedometer's own rate. */
+			pedometer_feed(&pedo, mg);
+		}
+	}
+}
+
+/* With a watermark or full status let go, which the next walk would
+ * take as its own. */
+static void fifo_off(void)
+{
+	uint8_t junk;
+	wr(INT_SOURCE0, 0);
+	wr(FIFO_CONFIG1, 0);
+	wr(FIFO_CONFIG, FIFO_BYPASS);
+	rd(INT_STATUS, &junk, 1);
+}
+
+/* A motion during a walk does not keep it going: only steps do. */
+static void walk_start(uint32_t now)
+{
+	if (stepping)
+		return;
+	still_t = now;
+	if (wr(FIFO_CONFIG2, (uint8_t)steps_wm) || wr(FIFO_CONFIG3, (uint8_t)(steps_wm >> 8)) ||
+	    wr(FIFO_CONFIG, FIFO_STOP_FULL) || wr(FIFO_CONFIG1, FIFO_ACCEL_TEMP) ||
+	    wr(INT_SOURCE0, INT_FIFO_THS | INT_FIFO_FULL) ||
+	    (!steps_lp && wr(PWR_MGMT0, ACCEL_LN))) {
+		fifo_off();
+		return;
+	}
+	if (!steps_lp)
+		delay_us(POWER_US);
+	walks++;
+	stepping = pedo_fresh = true;
+	drain_t = now;
+	sched_after(&drain_task, now, FALLBACK_MS);
+	wom_apply();
+}
+
+static void walk_end(uint32_t now, bool drain_first)
+{
+	if (drain_first)
+		drain(now);
+	fifo_off();
+	if (!steps_lp && !wr(PWR_MGMT0, ACCEL_LP))
+		delay_us(POWER_US);
+	stepping = false;
+	sched_cancel(&drain_task);
+	wom_apply();
+}
+
+static void steps_drain(uint32_t now)
+{
+	uint32_t steps = pedo.steps;
+	drain_t = now;
+	sched_after(&drain_task, now, FALLBACK_MS);
+	drain(now);
+	batches++;
+	if (pedo.steps != steps || pedo.counting)
+		still_t = now;
+	else if (now - still_t >= STILL_MS)
+		walk_end(now, false);
+}
+
+/* Stopped full: samples were lost after these. */
+static void fifo_irq(uint32_t now, uint8_t st)
+{
+	fifo_irqs++;
+	steps_drain(now);
+	if (st & INT_FIFO_FULL) {
+		overflows++;
+		pedo_fresh = true;
+	}
 }
 
 /* The field into the calibration every COMPASS_MS, and with the
@@ -245,14 +464,34 @@ static void icm40604_poll(void)
 		return;
 	uint32_t now = time_ms();
 	compass_poll(now);
+	if (wom_retry)
+		wom_apply();
+	if (stepping && (int32_t)(now - drain_t) >= FALLBACK_MS) {
+		timer_drains++;
+		steps_drain(now);
+	}
 	if (pending) {
-		uint8_t st;
-		if (rd(INT_STATUS2, &st, 1))
+		uint8_t st, st2;
+		if (rd(INT_STATUS, &st, 1))
+			return;
+		/* Drained first, so a motion during the drain is in st2. */
+		bool wom = wom_on;
+		if (stepping && (st & (INT_FIFO_THS | INT_FIFO_FULL)))
+			fifo_irq(now, st);
+		if (rd(INT_STATUS2, &st2, 1))
 			return;
 		pending = false;
-		if (!tilt_enabled)
+		if (!wom || !(st2 & WOM_XYZ)) {
+			rearm();
 			return;
+		}
 		wakes++;
+		if (steps_wanted)
+			walk_start(now);
+		if (!tilt_enabled) {
+			rearm();
+			return;
+		}
 		watching = true;
 		watch_t = now;
 		sample_t = now - SAMPLE_MS;
@@ -261,6 +500,10 @@ static void icm40604_poll(void)
 	if (!watching || now - sample_t < SAMPLE_MS)
 		return;
 	sample_t = now;
+	/* The pin is masked for the look, longer than the FIFO has room. */
+	uint8_t st;
+	if (stepping && !rd(INT_STATUS, &st, 1) && (st & (INT_FIFO_THS | INT_FIFO_FULL)))
+		fifo_irq(now, st);
 	int16_t v[3];
 	if (sample(v)) {
 		bool up = v[1] >= TILT_UP;
@@ -333,25 +576,16 @@ static bool icm40604_tilt_on(bool on)
 		return false;
 	if (on == tilt_enabled)
 		return true;
-	uint8_t junk;
-	if (!on) {
-		gpio_irq_enable(PINS.irq, false);
-		wake_pin(PINS.mpm, false, true);
-		if (wr(INT_SOURCE1, 0))
-			return false;
-		rd(INT_STATUS2, &junk, 1);
-		pending = watching = false;
-		tilt_enabled = false;
-		return true;
-	}
-	rd(INT_STATUS2, &junk, 1);
-	if (wr(INT_SOURCE1, WOM_XYZ))
-		return false;
-	tilt_enabled = true;
-	gpio_irq_ack(PINS.irq);
-	wake_pin(PINS.mpm, true, true);
-	gpio_irq_enable(PINS.irq, true);
-	return true;
+	/* A look cut short leaves the pin masked, also when the FIFO keeps
+	 * it in use. */
+	bool looking = watching && !on;
+	tilt_enabled = on;
+	if (!on)
+		watching = false;
+	bool ok = wom_apply();
+	if (looking)
+		rearm();
+	return ok;
 }
 
 static void icm40604_accel_on(bool on)
@@ -368,6 +602,48 @@ static bool icm40604_accel(int16_t v[3])
 	return sample(v);
 }
 
+static uint32_t icm40604_steps(void)
+{
+	return ready ? pedo.steps : HUB_NONE;
+}
+
+static void icm40604_power_down(bool down)
+{
+	if (!ready)
+		return;
+	steps_wanted = !down;
+	if (down && stepping)
+		walk_end(time_ms(), true);
+	wom_apply();
+}
+
+/* steps_lp 0 runs the accelerometer in low noise mode while walking, for
+ * a FIFO that does not fill in low power; steps_threshold is the
+ * pedometer's, in mg; steps_wm the FIFO's watermark in bytes, from the
+ * next walk. */
+static int icm40604_option(const char *name, uint32_t v)
+{
+	if (!strcmp(name, "steps_lp")) {
+		if (ready && stepping)
+			walk_end(time_ms(), true);
+		steps_lp = v;
+		return 0;
+	}
+	if (!strcmp(name, "steps_threshold")) {
+		pedo.threshold_mg = (uint16_t)v;
+		return 0;
+	}
+	if (!strcmp(name, "steps_wm")) {
+		if (v < 64 || v > STEPS_WM_MAX)
+			return -1;
+		if (ready && stepping)
+			walk_end(time_ms(), true);
+		steps_wm = (uint16_t)(v - v % 8);
+		return 0;
+	}
+	return -1;
+}
+
 static void icm40604_status(say_fn say)
 {
 	int16_t v[3] = { 0, 0, 0 };
@@ -379,6 +655,12 @@ static void icm40604_status(say_fn say)
 	if (got)
 		say("motion: accel %d %d %d (16384 per g), pwr_mgmt0 %02x, int1 %u\n", v[0], v[1],
 		    v[2], pwr, gpio_get(PINS.irq));
+	say("motion: steps %s, %s, %s; %lu walks, %lu batches (%lu on the watermark, %lu on the timer, %lu late, "
+	    "%lu overflows, %lu bad packets), %lu samples, %lu steps, %lu rejected, threshold %u mg\n",
+	    steps_wanted ? "on" : "off", stepping ? "walking" : "still",
+	    steps_lp ? "low power" : "low noise", walks, batches, fifo_irqs, timer_drains, late,
+	    overflows, bad_packets, fifo_samples, pedo.steps, pedo.rejected, pedo.threshold_mg);
+	say("motion: fifo watermark %u bytes, most seen %u\n", steps_wm, max_bytes);
 	ak09918_status(say);
 	float a[3] = { -1, 0, 0 };
 	if (compass_wanted) {
@@ -401,4 +683,7 @@ const struct hub_driver hub_icm40604 = {
 	.status = icm40604_status,
 	.compass_on = icm40604_compass_on,
 	.heading = icm40604_heading,
+	.steps = icm40604_steps,
+	.power_down = icm40604_power_down,
+	.option = icm40604_option,
 };
