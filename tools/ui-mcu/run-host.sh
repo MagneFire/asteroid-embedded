@@ -9,7 +9,7 @@ cd "$(dirname "$0")/../.."
 heap=${1:-262144}
 out=${2:-build/ui-mcu/screens}
 cargo=${CARGO:-$(command -v cargo || echo /opt/homebrew/opt/rustup/bin/cargo)}
-host=$(rustc -vV 2>/dev/null | sed -n 's/^host: //p')
+host=$(PATH="$(dirname "$cargo"):$PATH" rustc -vV 2>/dev/null | sed -n 's/^host: //p')
 host=${host:-aarch64-apple-darwin}
 (cd ui && PATH="$(dirname "$cargo"):$PATH" "$cargo" build --profile mcu --target "$host" --no-default-features --features mcu \
 	--target-dir "$PWD/target-mcu-host")
