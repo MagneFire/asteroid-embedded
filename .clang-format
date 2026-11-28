@@ -1,5 +1,5 @@
 # Linux kernel style at 100 columns, with macro values and trailing comments
-# aligned by spaces. Run with the clang-format pinned in the Makefile.
+# aligned by spaces. Run with the clang-format pinned in the justfile.
 BasedOnStyle: LLVM
 IndentWidth: 8
 TabWidth: 8

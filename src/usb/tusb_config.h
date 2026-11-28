@@ -1,6 +1,6 @@
 /* TinyUSB configuration: device only, one high-speed port, no operating
  * system, cached buffers cleaned and invalidated by the port. The
- * Makefile names the SoC's controller and how many endpoints it has. */
+ * build names the SoC's controller and how many endpoints it has. */
 #ifndef TUSB_CONFIG_H
 #define TUSB_CONFIG_H
 

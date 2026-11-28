@@ -44,7 +44,7 @@ def shell(serial, line, check=True, tty=False):
 
 def push_tool(serial):
     if not os.path.exists(TOOL):
-        sys.exit("no build/swdtool: make swdtool SWD_CC=<beluga sysroot gcc>")
+        sys.exit("no build/swdtool: just swdtool <beluga sysroot gcc>")
     adb(serial, "push", TOOL, REMOTE, stdout=subprocess.DEVNULL)
     shell(serial, f"chmod 755 {REMOTE}")
 

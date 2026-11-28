@@ -1,6 +1,6 @@
 //! Times full repaints of Agenda-like text with the firmware's Slint configuration.
 //!
-//! `make textbench`, or `textbench [case] [frames]` to run one case for longer under a profiler,
+//! `just textbench`, or `textbench [case] [frames]` to run one case for longer under a profiler,
 //! or `textbench pixels` for a hash of every frame painted, to compare two builds by.
 //! Four cases: nothing changed, the strip scrolling (its bindings go dirty each frame, a few
 //! values really change), the event list scrolling, and the event titles changing. Each is

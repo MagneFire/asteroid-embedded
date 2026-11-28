@@ -444,8 +444,8 @@ int main(int argc, char **argv)
 	test_weather_media();
 	test_kv();
 	test_kv_wipe();
-	test_ext4(argc > 1 ? argv[1] : "build/test/small.ext4");
-	test_ext2(argc > 2 ? argv[2] : "build/test/small.ext2");
+	test_ext4(argc > 1 ? argv[1] : "build/host/small.ext4");
+	test_ext2(argc > 2 ? argv[2] : "build/host/small.ext2");
 	if (failures)
 		return 1;
 	printf("parser_test: ok\n");

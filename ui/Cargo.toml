@@ -42,7 +42,7 @@ panic = "abort"
 debug = "line-tables-only"
 incremental = false
 
-# make UI_FAST=1: a quicker build for trying out UI changes.
+# -DUI_FAST=ON: a quicker build for trying out UI changes.
 [profile.fast]
 inherits = "release"
 lto = "thin"

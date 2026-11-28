@@ -3,7 +3,7 @@
 # requires-python = ">=3.11"
 # dependencies = []
 # ///
-"""Boot build/asteroid.img over fastboot (after an adb reboot if the previous
+"""Boot build/qcom/asteroid.img over fastboot (after an adb reboot if the previous
 image is running) and show its log over adb. If the image dies and the watch
 returns to fastboot, fetch the persistent log region instead and print the
 console tail, the fault record and the symbolized addresses in it. A bootloader
@@ -14,10 +14,11 @@ reads it from that Linux over adb."""
 
 import argparse, os, re, struct, subprocess, sys, time
 
-BUILD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "build")
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "build")
+BUILD = os.path.join(ROOT, "qcom")
 IMG = os.path.join(BUILD, "asteroid.img")
 ELF = os.path.join(BUILD, "asteroid.elf")
-RAW = os.path.join(BUILD, "ramoops.bin")
+RAW = os.path.join(ROOT, "ramoops.bin")
 # --serial / --adb-serial: a watch in fastboot and the firmware's adb can
 # have different serials (smelt: M987BW25ZV and asteroid-smelt).
 SERIAL = None
@@ -261,12 +262,13 @@ def main():
     p.add_argument("--timeout", type=float, default=20)
     p.add_argument("--tail", type=int, help="log lines to show (40, or 300 with --attach)")
     a = p.parse_args()
-    global SERIAL, ADB_SERIAL, IMG, ELF
+    global SERIAL, ADB_SERIAL, BUILD, IMG, ELF
     SERIAL = a.serial
     ADB_SERIAL = a.adb_serial or a.serial
     if a.soc:
-        IMG = os.path.join(BUILD, a.soc, "asteroid.img")
-        ELF = os.path.join(BUILD, a.soc, "asteroid.elf")
+        BUILD = os.path.join(ROOT, a.soc)
+        IMG = os.path.join(BUILD, "asteroid.img")
+        ELF = os.path.join(BUILD, "asteroid.elf")
     if a.tail is None:
         a.tail = 300 if a.attach or a.pstore else 40
     if a.pstore:

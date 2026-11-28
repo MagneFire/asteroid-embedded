@@ -1,7 +1,7 @@
 /* A Cortex-M image: code and constants in flash from IMG_BASE, where the
  * boot loader jumps through the vector table, data copied to SRAM by
  * start.S. SRAM from the bss up holds the UI heap and the stack; the
- * .kept section and the log region above DRAM0_END are never cleared. The Makefile runs this
+ * .kept section and the log region above DRAM0_END are never cleared. The build runs this
  * through the C preprocessor. */
 #include "memmap.h"
 MEMORY

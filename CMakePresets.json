@@ -1,0 +1,47 @@
+{
+  "version": 11,
+  "cmakeMinimumRequired": { "major": 4, "minor": 3, "patch": 0 },
+  "configurePresets": [
+    {
+      "name": "base",
+      "hidden": true,
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "cacheVariables": { "SOC": "${presetName}" }
+    },
+    {
+      "name": "cross",
+      "hidden": true,
+      "inherits": "base",
+      "toolchainFile": "${sourceDir}/cmake/arm-none-eabi.cmake"
+    },
+    { "name": "qcom", "inherits": "cross", "displayName": "APQ8026 watches" },
+    { "name": "omap3", "inherits": "cross", "displayName": "OMAP3630 (minnow)" },
+    { "name": "apollo3", "inherits": "cross", "displayName": "Apollo3 Blue (beluga's MCU)" },
+    { "name": "host", "inherits": "base", "displayName": "Host unit tests" }
+  ],
+  "buildPresets": [
+    { "name": "qcom", "configurePreset": "qcom" },
+    { "name": "omap3", "configurePreset": "omap3" },
+    { "name": "apollo3", "configurePreset": "apollo3" },
+    { "name": "host", "configurePreset": "host" }
+  ],
+  "testPresets": [
+    {
+      "name": "host",
+      "configurePreset": "host",
+      "output": { "outputOnFailure": true },
+      "execution": { "jobs": "" }
+    }
+  ],
+  "workflowPresets": [
+    {
+      "name": "test",
+      "steps": [
+        { "type": "configure", "name": "host" },
+        { "type": "build", "name": "host" },
+        { "type": "test", "name": "host" }
+      ]
+    }
+  ]
+}

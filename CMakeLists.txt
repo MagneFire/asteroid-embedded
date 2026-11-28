@@ -1,0 +1,26 @@
+cmake_minimum_required(VERSION 4.3)
+project(asteroid LANGUAGES C)
+
+set(SOC qcom CACHE STRING "The SoC to build for: qcom (APQ8026), omap3 (OMAP3630), apollo3 (Apollo3 Blue), or host for the tests")
+set_property(CACHE SOC PROPERTY STRINGS qcom omap3 apollo3 host)
+option(UI_FAST "A UI built in half the time (thin LTO), larger and slower: not for measuring speed or power")
+set(TEST "" CACHE STRING "A fault test build: hang (stalls the main loop) or abort (takes a data abort)")
+option(ASLEEP_STATS "Count what wakes the watch while it is asleep")
+
+# The tools carry their Python version and packages for uv (PEP 723).
+find_program(UV uv)
+if(UV)
+  set(PYTHON ${UV} run --script)
+else()
+  find_program(PYTHON3 python3 REQUIRED)
+  set(PYTHON ${PYTHON3})
+endif()
+find_program(DTC dtc REQUIRED)
+
+include(cmake/sources.cmake)
+include(cmake/trees.cmake)
+if(SOC STREQUAL host)
+  include(cmake/tests.cmake)
+else()
+  include(cmake/firmware.cmake)
+endif()

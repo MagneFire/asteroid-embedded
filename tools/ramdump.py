@@ -163,7 +163,9 @@ def main():
     )
     p.add_argument("--tail", type=int, default=60, help="log lines to show")
     p.add_argument(
-        "--image", action="store_true", help="check the loaded image against build/asteroid.bin"
+        "--image",
+        action="store_true",
+        help="check the loaded image against build/qcom/asteroid.bin",
     )
     p.add_argument(
         "--save", metavar="DIR", help="save the regions named after it (all if none) into DIR"

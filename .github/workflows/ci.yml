@@ -14,30 +14,28 @@ concurrency:
 permissions:
   contents: read
 
-env:
-  PYTHON: python3
-
 jobs:
   lint:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.0
-      - run: make lint-src
+      - run: uv tool install rust-just==1.59.0
+      - run: just lint-src
 
   test:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.0
+      - run: uv tool install cmake==4.4.5 && uv tool install ninja==1.13.2 && uv tool install rust-just==1.59.0
       - run: sudo apt-get update && sudo apt-get install -y device-tree-compiler
-      - run: make test
+      - run: just test
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
           name: test-logs
-          path: |
-            build/test/*.log
-            build/boot_test.log
+          path: build/host/Testing/Temporary/LastTest.log
           retention-days: 14
 
   build:
@@ -48,23 +46,19 @@ jobs:
         include:
           - soc: qcom
             rust-target: armv7a-none-eabihf
-            ui-target: target
-            out: build
             image: asteroid.img
           - soc: omap3
             rust-target: armv7a-none-eabihf
-            ui-target: target-omap3
-            out: build/omap3
             image: asteroid.img
           - soc: apollo3
             rust-target: thumbv7em-none-eabihf
-            ui-target: target-apollo3
-            out: build/apollo3
             image: asteroid.bin
     steps:
       - uses: actions/checkout@v7
         with:
           submodules: recursive
+      - uses: astral-sh/setup-uv@v10.4.0
+      - run: uv tool install cmake==4.4.5 && uv tool install ninja==1.13.2 && uv tool install rust-just==1.59.0
       - run: sudo apt-get update && sudo apt-get install -y device-tree-compiler
       # The same compiler as on the development machine: src/ builds with -Werror.
       - uses: carlosperate/arm-none-eabi-gcc-action@v1.14.1
@@ -75,21 +69,25 @@ jobs:
           toolchain: 1.99.1
           targets: ${{ matrix.rust-target }}
           components: clippy, rustfmt
+      # Corrosion picks the cargo target directory inside the build directory.
       - uses: Swatinem/rust-cache@v2.9.3
         with:
-          workspaces: ui -> ${{ matrix.ui-target }}
+          workspaces: ui
+          cache-directories: |
+            build/${{ matrix.soc }}/cargo
+            build/${{ matrix.soc }}/clippy
           key: ${{ matrix.soc }}
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo fetch --locked --manifest-path ui/Cargo.toml
-      - run: make SOC=${{ matrix.soc }}
-      - run: make SOC=${{ matrix.soc }} lint-ui
+      - run: just build ${{ matrix.soc }}
+      - run: just lint-ui ${{ matrix.soc }}
       - name: Size
         run: |
           {
             echo "### ${{ matrix.soc }}"
             echo '```'
-            arm-none-eabi-size -A ${{ matrix.out }}/asteroid.elf
-            echo "${{ matrix.image }}: $(stat -c %s ${{ matrix.out }}/${{ matrix.image }}) bytes"
+            arm-none-eabi-size -A build/${{ matrix.soc }}/asteroid.elf
+            echo "${{ matrix.image }}: $(stat -c %s build/${{ matrix.soc }}/${{ matrix.image }}) bytes"
             if [ ${{ matrix.soc }} = apollo3 ]; then python3 tools/ui-mcu/size.py build/apollo3/asteroid.map; fi
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
@@ -97,8 +95,8 @@ jobs:
         with:
           name: firmware-${{ matrix.soc }}
           path: |
-            ${{ matrix.out }}/${{ matrix.image }}
-            ${{ matrix.out }}/asteroid.elf
-            ${{ matrix.out }}/asteroid.map
+            build/${{ matrix.soc }}/${{ matrix.image }}
+            build/${{ matrix.soc }}/asteroid.elf
+            build/${{ matrix.soc }}/asteroid.map
           if-no-files-found: error
           retention-days: 14

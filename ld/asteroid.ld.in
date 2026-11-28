@@ -2,7 +2,7 @@
  * Everything the firmware owns sits in the first DRAM bank; the inherited
  * framebuffer and the persistent log are fixed addresses elsewhere. Code,
  * data, bss and stacks must end below IMG_END, where the bootloader puts the
- * device tree. The Makefile runs this through the C preprocessor. */
+ * device tree. The build runs this through the C preprocessor. */
 #include "memmap.h"
 MEMORY
 {

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds host.c for the Cortex-M4 with the firmware's UI library (make SOC=apollo3 builds it) and
+# Builds host.c for the Cortex-M4 with the firmware's UI library (just build apollo3 builds it) and
 # runs it under Unicorn: the heap's peak per screen on the watch's own 32-bit build, and its
 # screens as PNG files in OUT_DIR (build/ui-mcu/emu by default).
 # PYTHON is a python3 with unicorn and pyelftools, and capstone for PROFILE=SCREEN,... (see emu.py),
@@ -11,7 +11,7 @@ heap=${1:-131072}
 out=${2:-build/ui-mcu/emu}
 size=${3:-402x476}
 python=${PYTHON:-python3}
-lib=ui/target-apollo3/thumbv7em-none-eabihf/mcu/libasteroid_ui.a
+lib=build/apollo3/libasteroid_ui.a
 mkdir -p build/ui-mcu
 cflags="-mcpu=cortex-m4 -mthumb -mfloat-abi=hard -mfpu=fpv4-sp-d16 -Os -g -ffreestanding -nostdlib -Isrc/soc/apollo3 -Isrc \
 	-Wall -Wextra -Wno-unused-parameter -ffunction-sections -fdata-sections"

@@ -10,17 +10,21 @@ trim_trailing_whitespace = true
 indent_style = tab
 indent_size = 8
 
-[Makefile]
-indent_style = tab
-indent_size = 8
-
 [*.{S,ld,in,rs,py,slint,toml}]
 indent_style = space
 indent_size = 4
 
-[*.{yml,yaml,json}]
+[*.{yml,yaml,json,cmake}]
 indent_style = space
 indent_size = 2
+
+[CMakeLists.txt]
+indent_style = space
+indent_size = 2
+
+[justfile]
+indent_style = space
+indent_size = 4
 
 [third_party/**]
 charset = unset

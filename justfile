@@ -1,0 +1,93 @@
+# The tools carry their Python version and packages for uv (PEP 723).
+uv := `command -v uv || true`
+python := if uv != "" { "uv run --script" } else { "python3" }
+ruff := if uv != "" { "uvx ruff@0.17.6" } else { "ruff" }
+shellcheck := if uv != "" { "uvx --from shellcheck-py==0.11.0.1 shellcheck" } else { "shellcheck" }
+clang_format := if uv != "" { "uvx clang-format@23.1.5" } else { "clang-format" }
+# Homebrew's rustup is keg-only, and slint-viewer is a cargo install.
+export PATH := env("PATH") + ":/opt/homebrew/opt/rustup/bin:" + home_directory() + "/.cargo/bin"
+
+# Per call, as `just TEST=hang run`: hang stalls the main loop, abort takes a data abort.
+TEST := ""
+# A UI built in half the time (thin LTO), larger and slower: not for measuring speed or power.
+UI_FAST := "OFF"
+# Count what wakes the watch while it is asleep.
+ASLEEP_STATS := "OFF"
+settings := "-DTEST=" + TEST + " -DUI_FAST=" + UI_FAST + " -DASLEEP_STATS=" + ASLEEP_STATS
+
+# The image for the APQ8026 watches and the one for the OMAP3630 one, side by side
+[parallel]
+default: (build "qcom") (build "omap3")
+
+# One SoC's image (qcom, omap3 or apollo3); other -D flags, such as -DUI_LEAVE_OUT=, stay set
+build soc *flags:
+    cmake --preset {{soc}} {{settings}} {{flags}}
+    cmake --build --preset {{soc}}
+
+# Host unit tests of the console, adb, the parsers and the drivers
+test:
+    cmake --workflow test
+
+# Boot a SoC's image over fastboot, wait for the reboot, show the log
+run soc="qcom" *flags: (build soc)
+    {{python}} tools/run.py --soc {{soc}} {{flags}}
+
+# The SRAM test image for `swdtool ramrun`
+ramtest:
+    cmake --preset apollo3 {{settings}}
+    cmake --build --preset apollo3 --target ramtest-bin
+
+# Disassemble a SoC's firmware into build/<soc>/asteroid.dis
+disasm soc="qcom": (build soc)
+    arm-none-eabi-objdump -d build/{{soc}}/asteroid.elf > build/{{soc}}/asteroid.dis
+
+# The UI on Theme's default screen with live reload; icons are drawn by the firmware, so it shows none
+preview:
+    cmake --preset qcom {{settings}}
+    cmake --build --preset qcom --target cargo-build_asteroid_ui
+    slint-viewer -I "$(dirname "$(ls -t build/qcom/cargo/*/armv7a-none-eabihf/*/build/asteroid-ui-*/out/codes.slint | head -1)")" \
+        --auto-reload --load-data tools/preview/watchface.json ui/ui/preview.slint
+
+# Time Agenda-like text repaints on the host, with the UI's Slint
+textbench:
+    cd ui/textbench && cargo run --release --target "$(rustc --print host-tuple)" --target-dir ../../build/textbench
+
+# Time the CPU's texture drawing; -DSOFT_BENCH_SRC=<file> on the host preset names another soft.c
+bench-soft *flags:
+    cmake --preset host {{flags}}
+    cmake --build --preset host --target bench-soft
+
+# The tool for the OPPO Watch's coprocessor, with a compiler for the watch's Linux (a beluga sysroot's)
+swdtool cc="arm-linux-gnueabihf-gcc":
+    mkdir -p build
+    {{cc}} -static -O2 -Wall -Wextra -Wno-unused-parameter tools/beluga/swdtool.c tools/beluga/swd.c -o build/swdtool
+
+# Check Python, shell scripts, format strings, C formatting and the Rust UI
+lint: lint-src (lint-ui "qcom") (lint-ui "omap3") (lint-ui "apollo3") lint-textbench
+
+lint-src:
+    {{ruff}} check tools tests
+    {{ruff}} format --check tools tests
+    {{shellcheck}} tools/ui-mcu/*.sh
+    {{python}} tools/fmtcheck.py
+    find src tests tools -name '*.[ch]' -print0 | xargs -0 {{clang_format}} --dry-run -Werror
+
+lint-ui soc:
+    cd ui && cargo fmt --check
+    cmake --preset {{soc}} {{settings}}
+    cmake --build --preset {{soc}} --target clippy
+
+lint-textbench:
+    cd ui/textbench && cargo fmt --check
+    cd ui/textbench && cargo clippy --no-deps --release --target "$(rustc --print host-tuple)" \
+        --target-dir ../../build/textbench -- -D warnings
+
+# Format C, Python and Rust in place
+format:
+    find src tests tools -name '*.[ch]' -print0 | xargs -0 {{clang_format}} -i
+    {{ruff}} format tools tests
+    cd ui && cargo fmt
+    cd ui/textbench && cargo fmt
+
+clean:
+    rm -rf build

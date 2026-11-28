@@ -390,7 +390,7 @@ $PY tools/sgx/glrec.py --general-gap 0x100000 tri_read_tq
 $PY tools/sgx/glrec.py mesh mix mix_minus mix_plus mix_swap mix_alpha mix_tex mix_tex3 mix_back mix2 quad_tex320 quad_linear
 python3 tools/sgx/mkreplay.py
 python3 tools/sgx/flatten.py draw          # flat.txt per recording, for tests/sgx_draw_test.c
-SGX_LIBSRV_INIT=minnow/dump/extracted_data/system/lib/libsrv_init.so make test
+SGX_LIBSRV_INIT=minnow/dump/extracted_data/system/lib/libsrv_init.so just test
 ```
 
 Without the library or the recordings the SGX tests still pass but print a `SKIP:` line for what

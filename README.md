@@ -7,14 +7,17 @@ filesystem, one image per chip booted over fastboot.
 
 ## Build
 
-Needs `arm-none-eabi-gcc`, `dtc`, Python 3 and Rust (`cargo` on PATH or
-from Homebrew's rustup, with `rustup target add armv7a-none-eabihf`). The
-user interface in `ui/` is a Slint crate built into a static library and
-linked into the image.
+Needs CMake 4.3 or later, Ninja, `just`, `arm-none-eabi-gcc`, `dtc`,
+Python 3 and Rust (`cargo` on PATH or from Homebrew's rustup, with
+`rustup target add armv7a-none-eabihf`). The user interface in `ui/` is a
+Slint crate, built into a static library by Corrosion and linked into the
+image. Each SoC is a CMake preset with its own build directory; `just`
+holds the commands around the build (`just --list`).
 
-    make                # build/asteroid.img for the APQ8026 watches and
+    just                # build/qcom/asteroid.img for the APQ8026 watches and
                         # build/omap3/asteroid.img for minnow
-    make SOC=omap3      # only minnow's (SOC=qcom only the APQ8026 one)
+    just build omap3    # only minnow's (qcom only the APQ8026 one)
+    just UI_FAST=ON build qcom     # a UI built in half the time: larger, slower
 
 One image runs on every watch with the same chip. The APQ8026 image holds
 a device tree per watch, each bootloader passes the one with its board-id,
@@ -25,8 +28,8 @@ watches (pins, buses, panel timing, the battery curve, the Bluetooth
 patch, which drivers it has) is a table per watch in `src/board/<watch>.c`.
 The UI is laid out in fractions of the screen and draws its icons from
 outlines at the size it shows them, so it fits any screen size.
-    make TEST=hang      # a build that stalls its main loop (watchdog test)
-    make TEST=abort     # a build that takes a data abort
+    just TEST=hang build qcom      # a build that stalls its main loop (watchdog test)
+    just TEST=abort build qcom     # a build that takes a data abort
 
 The image carries no vendor firmware. The Adreno A3xx microcode
 (`a330_pm4.fw`, `a330_pfp.fw`), the Bluetooth patch or script and, on
@@ -45,9 +48,9 @@ so after a crash it reboots into the firmware by itself and `--attach` shows
 the record; `--serial` and `--adb-serial` pick the watch when several are
 attached (the fastboot and the firmware's adb serial differ).
 
-    make run            # adb reboot bootloader, fastboot boot, show the log
+    just run            # adb reboot bootloader, fastboot boot, show the log
     tools/run.py --attach --adb-serial asteroid-smelt   # log and record of a running watch
-    make test           # host tests for the adb and console code
+    just test           # host tests for the adb and console code
     tools/run.py --soc omap3 --adb-serial asteroid-minnow   # the same for minnow
     tools/run.py --pstore --soc omap3   # minnow's log, from its Linux after a reset
 

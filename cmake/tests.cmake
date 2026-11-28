@@ -1,0 +1,138 @@
+enable_testing()
+
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_C_EXTENSIONS ON)
+set(SANITIZE -fsanitize=address,undefined -fno-sanitize-recover=all)
+# glibc marks memcpy and memcmp nonnull even for a length of 0, which the firmware and its tests
+# pass.
+add_compile_options(-g -O1 -fno-omit-frame-pointer -Wall -Wextra -Wno-unused-parameter -Wno-format -U_FORTIFY_SOURCE
+                    ${SANITIZE} -fno-sanitize=nonnull-attribute)
+add_link_options(${SANITIZE})
+add_compile_definitions(HOST_TEST)
+
+# BUILTINS keeps the compiler's builtins, MMIO fakes registers with tests/host_mmio.h, NO_HOST_H
+# includes neither.
+function(host_test name)
+  cmake_parse_arguments(T "BUILTINS;MMIO;NO_HOST_H" "SOC" "SOURCES;OPTIONS;ARGS;LIBS" ${ARGN})
+  if(NOT T_SOC)
+    set(T_SOC qcom)
+  endif()
+  add_executable(${name}_test tests/${name}_test.c ${T_SOURCES})
+  target_include_directories(${name}_test PRIVATE src src/soc/${T_SOC} tests)
+  if(NOT T_BUILTINS)
+    target_compile_options(${name}_test PRIVATE -fno-builtin)
+  endif()
+  if(T_MMIO)
+    target_compile_options(${name}_test PRIVATE -include ${CMAKE_SOURCE_DIR}/tests/host_mmio.h)
+  elseif(NOT T_NO_HOST_H)
+    target_compile_options(${name}_test PRIVATE -include ${CMAKE_SOURCE_DIR}/tests/host.h)
+  endif()
+  target_compile_options(${name}_test PRIVATE ${T_OPTIONS})
+  target_link_libraries(${name}_test PRIVATE ${T_LIBS} m)
+  add_test(NAME ${name} COMMAND ${name}_test ${T_ARGS} WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+endfunction()
+
+add_library(host_common OBJECT
+  tests/stubs.c src/console/console.c src/usb/adb.c src/usb/ramfs.c src/lib/fmt.c src/clockapps.c src/alarm.c
+  src/ui/stack.c src/calc.c src/game.c src/agenda.c src/sensors/orient.c src/ui/rotation.c src/handpose.c
+  src/input/crown_steps.c)
+target_include_directories(host_common PRIVATE src src/soc/qcom tests)
+target_compile_options(host_common PRIVATE -fno-builtin -include ${CMAKE_SOURCE_DIR}/tests/host.h)
+foreach(t console fmt clockapps calc game agenda orient rotation stack adb handpose crown_steps)
+  host_test(${t} LIBS host_common)
+endforeach()
+
+host_test(parser BUILTINS
+  SOURCES src/notify/notify.c src/weather/weather.c src/media/media.c src/storage/kv.c src/storage/ext4.c
+  ARGS ${B}/small.ext4 ${B}/small.ext2)
+host_test(actions SOURCES src/actions.c src/civil.c OPTIONS -DSOC_RESET_WATCH)
+host_test(power SOURCES src/power_policy.c)
+host_test(sched SOURCES src/sched.c)
+host_test(events SOURCES src/events.c)
+host_test(steps SOURCES src/sensors/steps.c src/fitness.c)
+host_test(fitness SOURCES src/fitness.c)
+host_test(workout SOURCES src/workout.c)
+host_test(hr_accept SOURCES src/sensors/hr_accept.c)
+host_test(hrlog SOURCES src/hrlog.c)
+host_test(gauge SOURCES src/soc/max17050.c src/soc/charge_policy.c)
+host_test(backlight)
+host_test(mxt BUILTINS SOURCES src/input/mxt.c)
+host_test(fts BUILTINS SOURCES src/input/fts.c)
+host_test(stc3117 SOURCES src/soc/stc3117.c)
+host_test(bq27421 SOURCES src/soc/bq27421.c)
+host_test(smem BUILTINS SOURCES src/soc/qcom/smem_find.c)
+host_test(mdt BUILTINS SOURCES src/soc/qcom/mdt.c)
+host_test(smd BUILTINS SOURCES src/soc/qcom/smd.c)
+host_test(wcnss_msg BUILTINS SOURCES src/soc/qcom/wcnss_msg.c)
+host_test(hx852x BUILTINS SOURCES src/input/hx852x.c)
+host_test(m4 BUILTINS SOURCES src/sensors/m4_proto.c)
+host_test(nanohub BUILTINS SOURCES src/sensors/nanohub_proto.c)
+host_test(al3320 BUILTINS)
+host_test(tsl2584 BUILTINS SOURCES src/sensors/tsl2584.c)
+host_test(tsl258x SOURCES src/sensors/tsl258x.c)
+host_test(auto_brightness BUILTINS SOURCES src/sensors/auto_brightness.c)
+host_test(ramoops BUILTINS SOURCES src/lib/ramoops.c)
+host_test(emmc SOURCES src/storage/emmc.c src/lib/fmt.c src/lib/crc32.c)
+host_test(squashfs BUILTINS SOURCES src/storage/squashfs.c src/lib/inflate.c src/lib/lz4.c OPTIONS -D_GNU_SOURCE)
+host_test(soft SOURCES src/gpu/soft.c)
+host_test(sgx_compose SOURCES src/gpu/sgx_compose.c src/gpu/soft.c)
+host_test(qcom_compose SOURCES src/gpu/soft.c)
+host_test(sgx_image SOURCES src/gpu/sgx_image.c)
+host_test(sgx_draw SOURCES src/gpu/sgx_draw.c src/gpu/sgx_scene_data.c src/gpu/sgx_image.c)
+# sgx.c drives registers, which the test fakes, and needs the OMAP3 map.
+host_test(sgx SOC omap3 MMIO SOURCES src/gpu/sgx.c src/gpu/sgx_image.c)
+host_test(sgx_stack
+  SOURCES src/gpu/sgx_compose.c src/gpu/soft.c src/gpu/sgx_draw.c src/gpu/sgx_scene_data.c src/gpu/sgx_image.c)
+host_test(sgx_paint SOURCES src/gpu/sgx_paint.c src/gpu/soft.c)
+host_test(board SOURCES src/board/detect.c ${QCOM_BOARD_SRCS} src/sensors/m4_proto.c src/lib/fdt.c
+  ARGS ${B}/smelt.dtb ${B}/sturgeon.dtb ${B}/dory.dtb ${B}/catfish.dtb ${B}/swift.dtb ${B}/lenok.dtb
+       ${B}/narwhal.dtb ${B}/bootargs.dtb)
+host_test(bleif SOURCES src/bt/bleif_proto.c src/bt/apollo3_ble_patch.c)
+host_test(hr SOURCES src/sensors/hr.c)
+host_test(raise SOURCES src/sensors/raise.c)
+host_test(pedometer SOURCES src/sensors/pedometer.c)
+host_test(compass SOURCES src/sensors/compass.c)
+host_test(fusion SOURCES src/sensors/fusion.c)
+host_test(sensor_power SOC apollo3 SOURCES src/sensors/ak09918.c src/sensors/hub_lsm6dso.c)
+host_test(flatmesh_mcu SOURCES src/display/flatmesh_mcu.c OPTIONS -Wno-unknown-pragmas)
+host_test(compass_app SOURCES src/compass_app.c src/sensors/compass.c src/sensors/fusion.c)
+host_test(companion SOC apollo3
+  SOURCES src/companion/wire.c src/companion/proto.c src/companion/link.c src/companion/companion.c
+          src/companion/sensors.c src/sensors/compass.c src/sensors/fusion.c src/input/haptics.c
+          src/input/haptics_aw8624.c)
+host_test(apollo3_timer SOC apollo3 MMIO SOURCES src/soc/apollo3/timer.c)
+host_test(swdwake SOC apollo3 MMIO SOURCES src/soc/apollo3/swdwake.c src/sched.c)
+host_test(rm69090 SOURCES src/display/rm69090_id.c)
+host_test(tma525 SOURCES src/input/tma525_proto.c)
+host_test(beluga_detect SOC apollo3
+  SOURCES src/soc/apollo3/detect.c src/display/rm69090_id.c src/input/tma525_proto.c)
+# detect.c and display_rm69090.c are included by the test itself.
+host_test(beluga_display SOC apollo3 SOURCES src/display/rm69090_id.c src/input/tma525_proto.c)
+host_test(swd BUILTINS NO_HOST_H SOURCES tools/beluga/swd.c)
+
+add_test(NAME boot COMMAND ${PYTHON} tests/boot_test.py ${B}/qcdt.img WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+
+foreach(fs ext4 ext2)
+  add_custom_command(OUTPUT small.${fs}
+    COMMAND gunzip -c ${CMAKE_SOURCE_DIR}/tests/data/small.${fs}.gz > small.${fs}
+    DEPENDS tests/data/small.${fs}.gz)
+endforeach()
+add_custom_command(OUTPUT bootargs.dtb
+  COMMAND ${DTC} -q -a 8 -I dts -O dtb -o bootargs.dtb ${CMAKE_SOURCE_DIR}/tests/data/bootargs.dts
+  DEPENDS tests/data/bootargs.dts
+  VERBATIM)
+add_custom_target(test-data ALL
+  DEPENDS ${B}/small.ext4 ${B}/small.ext2 ${B}/qcdt.img ${B}/smelt.dtb ${B}/sturgeon.dtb ${B}/dory.dtb
+          ${B}/catfish.dtb ${B}/swift.dtb ${B}/lenok.dtb ${B}/narwhal.dtb ${B}/bootargs.dtb)
+add_dependencies(parser_test test-data)
+add_dependencies(board_test test-data)
+
+# Timing of the CPU's texture drawing: the soft test run with SOFT_BENCH=1 on an optimised build
+# without the sanitizers. SOFT_BENCH_SRC names another soft.c to time against.
+set(SOFT_BENCH_SRC src/gpu/soft.c CACHE FILEPATH "The soft.c that bench-soft times")
+add_executable(soft_bench EXCLUDE_FROM_ALL tests/soft_test.c ${SOFT_BENCH_SRC})
+target_include_directories(soft_bench PRIVATE src src/soc/qcom tests)
+set_target_properties(soft_bench PROPERTIES COMPILE_OPTIONS "" LINK_OPTIONS "")
+target_compile_options(soft_bench PRIVATE -O2 -fno-omit-frame-pointer -Wall -Wextra -Wno-unused-parameter -Wno-format
+                       -fno-builtin -U_FORTIFY_SOURCE -include ${CMAKE_SOURCE_DIR}/tests/host.h)
+add_custom_target(bench-soft COMMAND ${CMAKE_COMMAND} -E env SOFT_BENCH=1 $<TARGET_FILE:soft_bench> USES_TERMINAL)
