@@ -74,7 +74,7 @@ jobs:
         with:
           toolchain: 1.99.1
           targets: ${{ matrix.rust-target }}
-          components: clippy
+          components: clippy, rustfmt
       - uses: Swatinem/rust-cache@v2.9.3
         with:
           workspaces: ui -> ${{ matrix.ui-target }}
