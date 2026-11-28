@@ -97,7 +97,9 @@ fn hashes(bench: &Bench, window: &MinimalSoftwareWindow, step: &impl Fn(&Bench, 
     for frame in 0..240 {
         step(bench, frame);
         repaint(window, &mut buffer, true);
-        hash = buffer.iter().fold(hash, |hash, pixel| (hash ^ pixel.0 as u64).wrapping_mul(0x0100_0000_01b3));
+        hash = buffer.iter().fold(hash, |hash, pixel| {
+            (hash ^ pixel.0 as u64).wrapping_mul(0x0100_0000_01b3)
+        });
     }
     hash
 }
@@ -121,16 +123,27 @@ fn run(
 fn main() {
     let mut args = std::env::args().skip(1);
     let only = args.next();
-    let frames = args.next().and_then(|frames| frames.parse().ok()).unwrap_or(600);
+    let frames = args
+        .next()
+        .and_then(|frames| frames.parse().ok())
+        .unwrap_or(600);
     let pixels = only.as_deref() == Some("pixels");
     let wanted = |name: &str| pixels || only.as_deref().is_none_or(|only| only == name);
 
     let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
     window.set_size(slint::PhysicalSize::new(SIZE as u32, SIZE as u32));
-    slint::platform::set_platform(Box::new(Host { window: window.clone(), start: Instant::now() })).unwrap();
+    slint::platform::set_platform(Box::new(Host {
+        window: window.clone(),
+        start: Instant::now(),
+    }))
+    .unwrap();
     i_slint_core::context::with_global_context(
         || Err(PlatformError::NoPlatform),
-        |ctx| FONTS.iter().for_each(|font| ctx.font_context().borrow_mut().register_static_font(font)),
+        |ctx| {
+            FONTS
+                .iter()
+                .for_each(|font| ctx.font_context().borrow_mut().register_static_font(font))
+        },
     )
     .unwrap();
 

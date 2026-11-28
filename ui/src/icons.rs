@@ -24,7 +24,11 @@ fn paths(data: &[i16], w: f32, h: f32) -> alloc::vec::Vec<(alloc::vec::Vec<Comma
                 let p = pt(i);
                 i += 2;
                 if let Some(path) = out.last_mut() {
-                    path.0.push(if op == ICON_MOVE { Command::MoveTo(p) } else { Command::LineTo(p) });
+                    path.0.push(if op == ICON_MOVE {
+                        Command::MoveTo(p)
+                    } else {
+                        Command::LineTo(p)
+                    });
                 }
             }
             ICON_QUAD => {
@@ -54,20 +58,34 @@ fn paths(data: &[i16], w: f32, h: f32) -> alloc::vec::Vec<(alloc::vec::Vec<Comma
 
 /// The icon called name drawn at w x h pixels; an empty image if there is no such icon.
 fn draw(name: &str, w: u32, h: u32) -> Image {
-    let Ok(i) = ICONS.binary_search_by(|e| e.0.cmp(name)) else { return Image::default() };
+    let Ok(i) = ICONS.binary_search_by(|e| e.0.cmp(name)) else {
+        return Image::default();
+    };
     let (_, start, len) = ICONS[i];
     let data = &ICON_DATA[start as usize..(start + len) as usize];
     let mut alpha = alloc::vec![0u8; (w * h) as usize];
     for (cmds, evenodd) in paths(data, w as f32, h as f32) {
         let mut mask = alloc::vec![0u8; (w * h) as usize];
-        Mask::new(&cmds[..]).size(w, h).style(if evenodd { Fill::EvenOdd } else { Fill::NonZero }).render_into(&mut mask, None);
+        Mask::new(&cmds[..])
+            .size(w, h)
+            .style(if evenodd {
+                Fill::EvenOdd
+            } else {
+                Fill::NonZero
+            })
+            .render_into(&mut mask, None);
         for (a, m) in alpha.iter_mut().zip(mask) {
             *a = (*a).max(m);
         }
     }
     let mut buf = SharedPixelBuffer::<Rgba8Pixel>::new(w, h);
     for (px, a) in buf.make_mut_slice().iter_mut().zip(alpha) {
-        *px = Rgba8Pixel { r: a, g: a, b: a, a };
+        *px = Rgba8Pixel {
+            r: a,
+            g: a,
+            b: a,
+            a,
+        };
     }
     Image::from_rgba8_premultiplied(buf)
 }
@@ -84,7 +102,11 @@ struct Cache {
 struct Shared(RefCell<Cache>);
 // The UI runs on one thread.
 unsafe impl Sync for Shared {}
-static CACHE: Shared = Shared(RefCell::new(Cache { images: BTreeMap::new(), bytes: 0, uses: 0 }));
+static CACHE: Shared = Shared(RefCell::new(Cache {
+    images: BTreeMap::new(),
+    bytes: 0,
+    uses: 0,
+}));
 
 /// Whether there is an icon called name.
 pub fn exists(name: &str) -> bool {
@@ -94,7 +116,9 @@ pub fn exists(name: &str) -> bool {
 /// The icon at w x h logical pixels, which are the screen's (the UI is not scaled), cached.
 pub fn icon(name: &str, w: f32, h: f32) -> Image {
     let (w, h) = ((w.max(0.0) + 0.5) as u32, (h.max(0.0) + 0.5) as u32);
-    let Ok(i) = ICONS.binary_search_by(|e| e.0.cmp(name)) else { return Image::default() };
+    let Ok(i) = ICONS.binary_search_by(|e| e.0.cmp(name)) else {
+        return Image::default();
+    };
     if w == 0 || h == 0 {
         return Image::default();
     }
@@ -107,7 +131,9 @@ pub fn icon(name: &str, w: f32, h: f32) -> Image {
         return img.clone();
     }
     while cache.bytes + w * h * 4 > CACHE_BYTES {
-        let Some(old) = cache.images.iter().min_by_key(|e| e.1.1).map(|e| *e.0) else { break };
+        let Some(old) = cache.images.iter().min_by_key(|e| e.1.1).map(|e| *e.0) else {
+            break;
+        };
         cache.images.remove(&old);
         cache.bytes -= old.1 * old.2 * 4;
     }

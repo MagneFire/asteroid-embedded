@@ -5,7 +5,10 @@ use i_slint_core::graphics::{Image, ImageInner};
 include!(concat!(env!("OUT_DIR"), "/icons.rs"));
 
 fn find(name: &str) -> Option<&'static StaticTextures> {
-    ICONS.binary_search_by(|e| e.0.cmp(name)).ok().map(|i| ICONS[i].1)
+    ICONS
+        .binary_search_by(|e| e.0.cmp(name))
+        .ok()
+        .map(|i| ICONS[i].1)
 }
 
 /// Whether there is an icon called name.
@@ -15,5 +18,7 @@ pub fn exists(name: &str) -> bool {
 
 /// The icon called name; an empty image if there is no such icon.
 pub fn icon(name: &str, _w: f32, _h: f32) -> Image {
-    find(name).map_or_else(Image::default, |t| Image::from(ImageInner::StaticTextures(t)))
+    find(name).map_or_else(Image::default, |t| {
+        Image::from(ImageInner::StaticTextures(t))
+    })
 }

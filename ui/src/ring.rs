@@ -54,7 +54,18 @@ impl State {
                 }
             })
             .collect();
-        State { on: false, shown: 0, color: slint::Color::default(), dx: 0.0, dy: 0.0, cx: c, cy: c, inner, outer, segments }
+        State {
+            on: false,
+            shown: 0,
+            color: slint::Color::default(),
+            dx: 0.0,
+            dy: 0.0,
+            cx: c,
+            cy: c,
+            inner,
+            outer,
+            segments,
+        }
     }
 
     /// Half the side of the box around a segment's middle that holds all of it.
@@ -66,7 +77,10 @@ impl State {
     fn mark(&self, dirty: &mut impl FnMut(u32, u32, u32, u32)) {
         if self.on {
             let r = self.outer + 2.0;
-            let (x, y) = ((self.cx + self.dx - r).max(0.0) as u32, (self.cy + self.dy - r).max(0.0) as u32);
+            let (x, y) = (
+                (self.cx + self.dx - r).max(0.0) as u32,
+                (self.cy + self.dy - r).max(0.0) as u32,
+            );
             dirty(x, y, (2.0 * r) as u32 + 2, (2.0 * r) as u32 + 2);
         }
     }
@@ -74,7 +88,15 @@ impl State {
 
 /// Shows the first shown segments in color, for a face at (dx, dy) of a width x height screen,
 /// from the next draw, telling dirty the box to draw again.
-pub fn set(shown: i32, color: slint::Color, dx: f32, dy: f32, width: u32, height: u32, mut dirty: impl FnMut(u32, u32, u32, u32)) {
+pub fn set(
+    shown: i32,
+    color: slint::Color,
+    dx: f32,
+    dy: f32,
+    width: u32,
+    height: u32,
+    mut dirty: impl FnMut(u32, u32, u32, u32),
+) {
     let shown = shown.clamp(0, SEGMENTS as i32) as usize;
     if shown == 0 {
         if let Some(s) = state().take() {
@@ -103,13 +125,19 @@ pub fn show(on: bool, mut dirty: impl FnMut(u32, u32, u32, u32)) {
 
 /// Paints the ring's part of a line over buf, the pixels from x = start on.
 pub fn paint(line: usize, start: usize, buf: &mut [Rgb565Pixel]) {
-    let Some(s) = state().as_ref().filter(|s| s.on) else { return };
+    let Some(s) = state().as_ref().filter(|s| s.on) else {
+        return;
+    };
     let y = line as f32 - s.dy;
     let py = y + 0.5 - s.cy;
     if py.abs() > s.outer + 1.0 {
         return;
     }
-    let color = (s.color.red() as u32, s.color.green() as u32, s.color.blue() as u32);
+    let color = (
+        s.color.red() as u32,
+        s.color.green() as u32,
+        s.color.blue() as u32,
+    );
     let opacity = s.color.alpha() as f32 / 255.0;
     let (end, reach) = (start + buf.len(), s.reach());
     for segment in &s.segments[..s.shown] {
@@ -124,7 +152,8 @@ pub fn paint(line: usize, start: usize, buf: &mut [Rgb565Pixel]) {
             let r = sqrt(px * px + py * py);
             let band = (r - s.inner).min(s.outer - r);
             // How far past each side, towards the other.
-            let within = (segment.from.0 * py - segment.from.1 * px).min(segment.to.1 * px - segment.to.0 * py);
+            let within = (segment.from.0 * py - segment.from.1 * px)
+                .min(segment.to.1 * px - segment.to.0 * py);
             let cover = (band.min(within) + 0.5).clamp(0.0, 1.0);
             if cover > 0.0 {
                 blend(&mut buf[x - start], color, cover * opacity);

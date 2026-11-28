@@ -4,8 +4,8 @@
 // GPU is off. Before the CPU touches a row the GPU's work is finished, and rows the CPU wrote are
 // flushed before the GPU draws again.
 use slint::platform::software_renderer::{
-    DrawRectangleArgs, DrawTextureArgs, PhysicalRegion, PremultipliedRgbaColor, RenderingRotation, TargetPixelBuffer,
-    TexturePixelFormat,
+    DrawRectangleArgs, DrawTextureArgs, PhysicalRegion, PremultipliedRgbaColor, RenderingRotation,
+    TargetPixelBuffer, TexturePixelFormat,
 };
 use slint::{Brush, Color};
 
@@ -80,9 +80,28 @@ pub struct GpuLayer<'a> {
 }
 
 impl<'a> GpuLayer<'a> {
-    pub fn new(layer: &'a mut [PremultipliedRgbaColor], stride: usize, width: usize, height: usize) -> Self {
-        let on = unsafe { paint_begin(layer.as_mut_ptr() as *mut u32, width as u32, height as u32, stride as u32) };
-        Self { layer, stride, height, on, gpu_busy: false, cpu_rows: (height, 0) }
+    pub fn new(
+        layer: &'a mut [PremultipliedRgbaColor],
+        stride: usize,
+        width: usize,
+        height: usize,
+    ) -> Self {
+        let on = unsafe {
+            paint_begin(
+                layer.as_mut_ptr() as *mut u32,
+                width as u32,
+                height as u32,
+                stride as u32,
+            )
+        };
+        Self {
+            layer,
+            stride,
+            height,
+            on,
+            gpu_busy: false,
+            cpu_rows: (height, 0),
+        }
     }
 
     fn gpu(&mut self) {
@@ -95,7 +114,9 @@ impl<'a> GpuLayer<'a> {
     }
 
     fn clips(region: &PhysicalRegion) -> impl Iterator<Item = [i32; 4]> + '_ {
-        region.iter().map(|(p, s)| [p.x, p.y, p.x + s.width as i32, p.y + s.height as i32])
+        region
+            .iter()
+            .map(|(p, s)| [p.x, p.y, p.x + s.width as i32, p.y + s.height as i32])
     }
 }
 
@@ -119,7 +140,11 @@ pub fn finish() {
 
 fn premultiplied(c: Color, alpha: u8) -> u32 {
     let a = c.alpha() as u32 * alpha as u32 / 255;
-    let (r, g, b) = (c.red() as u32 * a / 255, c.green() as u32 * a / 255, c.blue() as u32 * a / 255);
+    let (r, g, b) = (
+        c.red() as u32 * a / 255,
+        c.green() as u32 * a / 255,
+        c.blue() as u32 * a / 255,
+    );
     r | g << 8 | b << 16 | a << 24
 }
 
@@ -161,7 +186,9 @@ impl TargetPixelBuffer for GpuLayer<'_> {
         if !self.on {
             return false;
         }
-        let Some(color) = solid(brush) else { return refused(REFUSED_BRUSH) };
+        let Some(color) = solid(brush) else {
+            return refused(REFUSED_BRUSH);
+        };
         self.gpu();
         let color = premultiplied(color, 255);
         for clip in Self::clips(region) {
@@ -175,19 +202,32 @@ impl TargetPixelBuffer for GpuLayer<'_> {
         if !self.on {
             return false;
         }
-        let radii = [args.top_left_radius, args.top_right_radius, args.bottom_right_radius, args.bottom_left_radius];
+        let radii = [
+            args.top_left_radius,
+            args.top_right_radius,
+            args.bottom_right_radius,
+            args.bottom_left_radius,
+        ];
         if args.rotation != RenderingRotation::NoRotation {
             return refused(REFUSED_ROTATED);
         }
-        let (Some(background), Some(border)) = (solid(&args.background), solid(&args.border)) else {
+        let (Some(background), Some(border)) = (solid(&args.background), solid(&args.border))
+        else {
             return refused(REFUSED_BRUSH);
         };
         let color = premultiplied(background, args.alpha);
         let mut border_color = premultiplied(border, args.alpha);
-        let b = if border_color >> 24 == 0 { 0.0 } else { args.border_width as i32 as f32 };
+        let b = if border_color >> 24 == 0 {
+            0.0
+        } else {
+            args.border_width as i32 as f32
+        };
         if border_color >> 24 != 0 && border_color >> 24 < 255 {
             let ba = border_color >> 24;
-            let mix = |shift: u32| ((color >> shift & 0xff) * (255 - ba) / 255 + (border_color >> shift & 0xff)) << shift;
+            let mix = |shift: u32| {
+                ((color >> shift & 0xff) * (255 - ba) / 255 + (border_color >> shift & 0xff))
+                    << shift
+            };
             let alpha = (color >> 24) + ba - (color >> 24) * ba / 255;
             border_color = mix(0) | mix(8) | mix(16) | alpha << 24;
         }

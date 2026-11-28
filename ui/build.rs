@@ -10,8 +10,8 @@
 // The generators work in px of a UI_PX screen, the size the .slint files were first drawn at,
 // and write their lengths in Theme units.
 use skrifa::instance::{LocationRef, Size};
-use skrifa::outline::pen::SvgPen;
 use skrifa::outline::DrawSettings;
+use skrifa::outline::pen::SvgPen;
 use skrifa::{FontRef, MetadataProvider};
 use std::fmt::Write as _;
 use std::path::PathBuf;
@@ -37,7 +37,10 @@ const ICON_CLOSE: i16 = -7;
 /// A length laid out in px of a UI_PX screen, as the UI writes it: in units of Theme.unit, a
 /// hundredth of the screen.
 fn units(px: f64) -> String {
-    format!("{} * Theme.unit", (px * 100.0 / UI_PX as f64 * 1e4).round() / 1e4)
+    format!(
+        "{} * Theme.unit",
+        (px * 100.0 / UI_PX as f64 * 1e4).round() / 1e4
+    )
 }
 
 /// A white polygon (points in px) as an SVG cut to its bounding box on whole px, written to path,
@@ -48,7 +51,10 @@ fn polygon_svg(path: &std::path::Path, pts: &[(f64, f64)]) -> (f64, f64, f64, f6
     let y0 = (pts.iter().map(|p| p.1).fold(f64::MAX, f64::min) / g).floor() * g;
     let x1 = (pts.iter().map(|p| p.0).fold(f64::MIN, f64::max) / g).ceil() * g;
     let y1 = (pts.iter().map(|p| p.1).fold(f64::MIN, f64::max) / g).ceil() * g;
-    let poly: Vec<String> = pts.iter().map(|p| format!("{:.2},{:.2}", p.0 - x0, p.1 - y0)).collect();
+    let poly: Vec<String> = pts
+        .iter()
+        .map(|p| format!("{:.2},{:.2}", p.0 - x0, p.1 - y0))
+        .collect();
     let svg = format!(
         "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{w}\" height=\"{h}\" viewBox=\"0 0 {w} {h}\"><polygon points=\"{}\" fill=\"white\"/></svg>",
         poly.join(" "),
@@ -95,19 +101,35 @@ fn icon_outlines(out: &std::path::Path) {
     let mut table = String::from("static ICONS: &[(&str, u32, u32)] = &[\n");
     for (name, path) in &files {
         let svg = std::fs::read_to_string(path).unwrap();
-        let tree = usvg::Tree::from_str(&svg, &usvg::Options::default()).unwrap_or_else(|e| panic!("{path}: {e}"));
+        let tree = usvg::Tree::from_str(&svg, &usvg::Options::default())
+            .unwrap_or_else(|e| panic!("{path}: {e}"));
         let (w, h) = (tree.size().width(), tree.size().height());
         let start = data.len();
         let mut paths = Vec::new();
         collect_paths(tree.root(), &mut paths);
         for (p, evenodd) in paths {
             data.push(if evenodd { ICON_EVENODD } else { ICON_NONZERO });
-            let pt = |x: f32, y: f32| [(x / w * ICON_UNIT as f32).round() as i16, (y / h * ICON_UNIT as f32).round() as i16];
+            let pt = |x: f32, y: f32| {
+                [
+                    (x / w * ICON_UNIT as f32).round() as i16,
+                    (y / h * ICON_UNIT as f32).round() as i16,
+                ]
+            };
             for seg in p.segments() {
                 match seg {
-                    PathSegment::MoveTo(a) => { data.push(ICON_MOVE); data.extend(pt(a.x, a.y)); }
-                    PathSegment::LineTo(a) => { data.push(ICON_LINE); data.extend(pt(a.x, a.y)); }
-                    PathSegment::QuadTo(a, b) => { data.push(ICON_QUAD); data.extend(pt(a.x, a.y)); data.extend(pt(b.x, b.y)); }
+                    PathSegment::MoveTo(a) => {
+                        data.push(ICON_MOVE);
+                        data.extend(pt(a.x, a.y));
+                    }
+                    PathSegment::LineTo(a) => {
+                        data.push(ICON_LINE);
+                        data.extend(pt(a.x, a.y));
+                    }
+                    PathSegment::QuadTo(a, b) => {
+                        data.push(ICON_QUAD);
+                        data.extend(pt(a.x, a.y));
+                        data.extend(pt(b.x, b.y));
+                    }
                     PathSegment::CubicTo(a, b, c) => {
                         data.push(ICON_CUBIC);
                         data.extend(pt(a.x, a.y));
@@ -128,7 +150,13 @@ fn icon_outlines(out: &std::path::Path) {
          pub const ICON_CUBIC: i16 = {ICON_CUBIC};\npub const ICON_CLOSE: i16 = {ICON_CLOSE};\n"
     );
     rust.push_str(&table);
-    writeln!(rust, "static ICON_DATA: [i16; {}] = {:?};", data.len(), data).unwrap();
+    writeln!(
+        rust,
+        "static ICON_DATA: [i16; {}] = {:?};",
+        data.len(),
+        data
+    )
+    .unwrap();
     std::fs::write(out.join("icons.rs"), rust).unwrap();
 }
 
@@ -146,7 +174,10 @@ fn collect_paths(group: &usvg::Group, out: &mut Vec<(usvg::tiny_skia_path::Path,
                     out.push((d, fill.rule() == usvg::FillRule::EvenOdd));
                 }
                 if let Some(stroke) = p.stroke()
-                    && let Some(d) = p.data().stroke(&stroke.to_tiny_skia(), 1.0).and_then(|d| d.transform(ts))
+                    && let Some(d) = p
+                        .data()
+                        .stroke(&stroke.to_tiny_skia(), 1.0)
+                        .and_then(|d| d.transform(ts))
                 {
                     out.push((d, false));
                 }
@@ -173,10 +204,18 @@ fn main() {
 
     let config = slint_build::CompilerConfiguration::new()
         .embed_resources(slint_build::EmbedResourcesKind::EmbedForSoftwareRendererNoFonts)
-        .with_include_paths(vec![out.clone(), std::env::current_dir().unwrap().join("ui")]);
+        .with_include_paths(vec![
+            out.clone(),
+            std::env::current_dir().unwrap().join("ui"),
+        ]);
     slint_build::compile_with_config("ui/watchface.slint", config).unwrap();
     if mcu {
-        icons::write(&out, &out.join("watchface.rs"), &leave_out, &icon_files(&out));
+        icons::write(
+            &out,
+            &out.join("watchface.rs"),
+            &leave_out,
+            &icon_files(&out),
+        );
         glyphs::write(&out, MCU_FACES);
     }
     println!("cargo:rerun-if-changed=fonts");
@@ -187,9 +226,31 @@ fn main() {
 
 /// The parts of the UI a build can leave out: screens, apps and launcher layouts.
 const PARTS: &[&str] = &[
-    "classic", "notes", "today", "launcher", "quick", "music", "settings", "alarm", "timer", "stopwatch", "weather",
-    "heart", "flashlight", "calculator", "diamonds", "agenda", "activity", "steps", "compass", "three-icons",
-    "two-columns", "turbo-list", "three-by-three", "speed-dial", "halo",
+    "classic",
+    "notes",
+    "today",
+    "launcher",
+    "quick",
+    "music",
+    "settings",
+    "alarm",
+    "timer",
+    "stopwatch",
+    "weather",
+    "heart",
+    "flashlight",
+    "calculator",
+    "diamonds",
+    "agenda",
+    "activity",
+    "steps",
+    "compass",
+    "three-icons",
+    "two-columns",
+    "turbo-list",
+    "three-by-three",
+    "speed-dial",
+    "halo",
 ];
 
 /// The parts the Cortex-A build leaves out: those for sensors none of its watches has.
@@ -201,8 +262,22 @@ const AP_LEAVE_OUT: &[&str] = &[];
 /// of the launcher, and the digital face's halo, which is not visible on black and takes four
 /// times as long to draw as the labels themselves.
 const MCU_LEAVE_OUT: &[&str] = &[
-    "classic", "launcher", "settings", "alarm", "stopwatch", "weather", "calculator", "diamonds", "agenda", "activity",
-    "three-icons", "two-columns", "turbo-list", "three-by-three", "speed-dial", "halo",
+    "classic",
+    "launcher",
+    "settings",
+    "alarm",
+    "stopwatch",
+    "weather",
+    "calculator",
+    "diamonds",
+    "agenda",
+    "activity",
+    "three-icons",
+    "two-columns",
+    "turbo-list",
+    "three-by-three",
+    "speed-dial",
+    "halo",
 ];
 
 /// The app pages swiped through below the watchface in a build without a launcher, in their
@@ -233,25 +308,43 @@ fn build_parts(out: &std::path::Path, mcu: bool) -> Vec<String> {
     println!("cargo:rerun-if-env-changed=UI_LEAVE_OUT");
     let leave_out: Vec<String> = match std::env::var("UI_LEAVE_OUT") {
         _ if !mcu => AP_LEAVE_OUT.iter().map(|p| p.to_string()).collect(),
-        Ok(list) => list.split(',').map(|p| p.trim().to_string()).filter(|p| !p.is_empty()).collect(),
+        Ok(list) => list
+            .split(',')
+            .map(|p| p.trim().to_string())
+            .filter(|p| !p.is_empty())
+            .collect(),
         Err(_) => MCU_LEAVE_OUT.iter().map(|p| p.to_string()).collect(),
     };
     for part in &leave_out {
-        assert!(PARTS.contains(&part.as_str()), "UI_LEAVE_OUT: no part {part}");
+        assert!(
+            PARTS.contains(&part.as_str()),
+            "UI_LEAVE_OUT: no part {part}"
+        );
     }
     let mut slint = String::from("export global Build {\n");
     let mut rust = String::new();
     for part in PARTS {
         let has = !leave_out.iter().any(|p| p == part);
         writeln!(slint, "    out property <bool> {part}: {has};").unwrap();
-        writeln!(rust, "pub const BUILD_{}: bool = {has};", part.to_uppercase().replace('-', "_")).unwrap();
+        writeln!(
+            rust,
+            "pub const BUILD_{}: bool = {has};",
+            part.to_uppercase().replace('-', "_")
+        )
+        .unwrap();
     }
     let pages: Vec<String> = PAGES
         .iter()
         .filter(|(part, ..)| !leave_out.iter().any(|p| p == part))
         .map(|(_, id, sideways)| format!("({id}, {sideways})"))
         .collect();
-    writeln!(rust, "pub const PAGES: [(i32, bool); {}] = [{}];", pages.len(), pages.join(", ")).unwrap();
+    writeln!(
+        rust,
+        "pub const PAGES: [(i32, bool); {}] = [{}];",
+        pages.len(),
+        pages.join(", ")
+    )
+    .unwrap();
     writeln!(slint, "    out property <bool> mcu: {mcu};").unwrap();
     slint.push_str("}\n");
     std::fs::write(out.join("build.slint"), slint).unwrap();
@@ -263,23 +356,108 @@ fn build_parts(out: &std::path::Path, mcu: bool) -> Vec<String> {
 /// icon, and the mesh's centre and outer colours.
 const APPS: &[(&str, u32, &str, &str, &str, &str)] = &[
     ("activity", 11, "Activity", "ios-walk", "#CC5200", "#0C0300"),
-    ("agenda", 10, "Agenda", "ios-calendar-outline", "#CC7700", "#0C0300"),
-    ("alarm", 2, "Alarm Clock", "ios-alarm-outline", "#CC9800", "#0C0500"),
-    ("calculator", 8, "Calculator", "ios-calculator-outline", "#7CA600", "#0C0B00"),
-    ("compass", 13, "Compass", "ios-compass-outline", "#29A600", "#070C00"),
+    (
+        "agenda",
+        10,
+        "Agenda",
+        "ios-calendar-outline",
+        "#CC7700",
+        "#0C0300",
+    ),
+    (
+        "alarm",
+        2,
+        "Alarm Clock",
+        "ios-alarm-outline",
+        "#CC9800",
+        "#0C0500",
+    ),
+    (
+        "calculator",
+        8,
+        "Calculator",
+        "ios-calculator-outline",
+        "#7CA600",
+        "#0C0B00",
+    ),
+    (
+        "compass",
+        13,
+        "Compass",
+        "ios-compass-outline",
+        "#29A600",
+        "#070C00",
+    ),
     ("diamonds", 9, "Diamonds", "2048", "#009933", "#000C00"),
-    ("flashlight", 7, "Flashlight", "ios-bulb-outline", "#00A698", "#000C07"),
-    ("heart", 6, "Heart Rate", "ios-heart-outline", "#0097A6", "#00060C"),
-    ("music", 0, "Music", "ios-musical-notes-outline", "#2577B3", "#000619"),
-    ("settings", 1, "Settings", "ios-settings-outline", "#0044A6", "#00010C"),
-    ("stopwatch", 4, "Stopwatch", "ios-stopwatch-outline", "#9800A6", "#0C0009"),
-    ("timer", 3, "Timer", "ios-timer-outline", "#A6005F", "#0C0003"),
-    ("weather", 5, "Weather", "launcher-cloudy-outline", "#990019", "#0C0200"),
+    (
+        "flashlight",
+        7,
+        "Flashlight",
+        "ios-bulb-outline",
+        "#00A698",
+        "#000C07",
+    ),
+    (
+        "heart",
+        6,
+        "Heart Rate",
+        "ios-heart-outline",
+        "#0097A6",
+        "#00060C",
+    ),
+    (
+        "music",
+        0,
+        "Music",
+        "ios-musical-notes-outline",
+        "#2577B3",
+        "#000619",
+    ),
+    (
+        "settings",
+        1,
+        "Settings",
+        "ios-settings-outline",
+        "#0044A6",
+        "#00010C",
+    ),
+    (
+        "stopwatch",
+        4,
+        "Stopwatch",
+        "ios-stopwatch-outline",
+        "#9800A6",
+        "#0C0009",
+    ),
+    (
+        "timer",
+        3,
+        "Timer",
+        "ios-timer-outline",
+        "#A6005F",
+        "#0C0003",
+    ),
+    (
+        "weather",
+        5,
+        "Weather",
+        "launcher-cloudy-outline",
+        "#990019",
+        "#0C0200",
+    ),
 ];
 
 /// The part each launcher layout is in, in the order of the Launcher setting: Horizontal and
 /// Vertical come with the launcher.
-const LAYOUTS: &[&str] = &["launcher", "launcher", "three-icons", "two-columns", "turbo-list", "three-by-three", "speed-dial"];
+const LAYOUTS: &[&str] = &[
+    "launcher",
+    "launcher",
+    "three-icons",
+    "two-columns",
+    "turbo-list",
+    "three-by-three",
+    "speed-dial",
+];
 
 /// Settings' list: the part a row needs, if any, its icon, title and page.
 const SETTINGS_ROWS: &[(&str, &str, &str, u32)] = &[
@@ -313,19 +491,35 @@ fn apps(out: &std::path::Path, leave_out: &[String]) {
     ] {
         writeln!(slint, "    out property <[App]> {list}: [").unwrap();
         for (part, id, name, icon, center, outer) in APPS {
-            if (heart || *part != "heart") && (compass || *part != "compass") && !leave_out.iter().any(|p| p == part) {
+            if (heart || *part != "heart")
+                && (compass || *part != "compass")
+                && !leave_out.iter().any(|p| p == part)
+            {
                 writeln!(slint, "        {{ id: {id}, name: \"{name}\", icon: \"{icon}\", center: {center}, outer: {outer} }},").unwrap();
             }
         }
         slint.push_str("    ];\n");
     }
-    let layouts: Vec<String> =
-        LAYOUTS.iter().enumerate().filter(|(_, part)| !leave_out.iter().any(|p| p == *part)).map(|(i, _)| i.to_string()).collect();
-    writeln!(slint, "    out property <[int]> layouts: [{}];", layouts.join(", ")).unwrap();
+    let layouts: Vec<String> = LAYOUTS
+        .iter()
+        .enumerate()
+        .filter(|(_, part)| !leave_out.iter().any(|p| p == *part))
+        .map(|(i, _)| i.to_string())
+        .collect();
+    writeln!(
+        slint,
+        "    out property <[int]> layouts: [{}];",
+        layouts.join(", ")
+    )
+    .unwrap();
     slint.push_str("    out property <[SettingsRow]> settings-rows: [\n");
     for (part, icon, title, page) in SETTINGS_ROWS {
         if part.is_empty() || !leave_out.iter().any(|p| p == part) {
-            writeln!(slint, "        {{ icon: \"{icon}\", title: \"{title}\", page: {page} }},").unwrap();
+            writeln!(
+                slint,
+                "        {{ icon: \"{icon}\", title: \"{title}\", page: {page} }},"
+            )
+            .unwrap();
         }
     }
     slint.push_str("    ];\n");
@@ -347,7 +541,11 @@ const MCU_FACES: &[glyphs::Face] = {
             weight: 300,
             px: 24.0,
             chars: Text,
-            also: &["Noto Sans SemiCondensed Light", "Noto Sans SemiCondensed ExtraLight", "Noto Sans ExtraCondensed ExtraLight"],
+            also: &[
+                "Noto Sans SemiCondensed Light",
+                "Noto Sans SemiCondensed ExtraLight",
+                "Noto Sans ExtraCondensed ExtraLight",
+            ],
         },
         Face {
             file: "NotoSans-Bold.ttf",
@@ -355,10 +553,28 @@ const MCU_FACES: &[glyphs::Face] = {
             weight: 700,
             px: 16.0,
             chars: Text,
-            also: &["Noto Sans SemiCondensed SemiBold", "Noto Sans SemiCondensed Bold", "Noto Sans Condensed Medium"],
+            also: &[
+                "Noto Sans SemiCondensed SemiBold",
+                "Noto Sans SemiCondensed Bold",
+                "Noto Sans Condensed Medium",
+            ],
         },
-        Face { file: "Roboto-Medium.ttf", family: "Roboto", weight: 500, px: 32.0, chars: Only(DIGITS), also: &[] },
-        Face { file: "Roboto-Light.ttf", family: "Roboto", weight: 300, px: 32.0, chars: Only(DIGITS), also: &[] },
+        Face {
+            file: "Roboto-Medium.ttf",
+            family: "Roboto",
+            weight: 500,
+            px: 32.0,
+            chars: Only(DIGITS),
+            also: &[],
+        },
+        Face {
+            file: "Roboto-Light.ttf",
+            family: "Roboto",
+            weight: 300,
+            px: 32.0,
+            chars: Only(DIGITS),
+            also: &[],
+        },
         Face {
             file: "Raleway-Light.ttf",
             family: "Raleway",
@@ -373,7 +589,9 @@ const MCU_FACES: &[glyphs::Face] = {
 /// The enumerators of `enum name { ... }` in a C header: only identifiers, with or without an
 /// integer value, as the firmware's headers write them.
 fn c_enum(header: &str, name: &str) -> Vec<(String, i64)> {
-    let start = header.find(&format!("enum {name} {{")).unwrap_or_else(|| panic!("no enum {name}"));
+    let start = header
+        .find(&format!("enum {name} {{"))
+        .unwrap_or_else(|| panic!("no enum {name}"));
     let body = &header[start..];
     let body = &body[body.find('{').unwrap() + 1..body.find('}').unwrap()];
     let mut next = 0;
@@ -384,7 +602,12 @@ fn c_enum(header: &str, name: &str) -> Vec<(String, i64)> {
             continue;
         }
         let (ident, value) = match entry.split_once('=') {
-            Some((i, v)) => (i.trim(), v.trim().parse::<i64>().unwrap_or_else(|_| panic!("{name}: {entry}"))),
+            Some((i, v)) => (
+                i.trim(),
+                v.trim()
+                    .parse::<i64>()
+                    .unwrap_or_else(|_| panic!("{name}: {entry}")),
+            ),
             None => (entry, next),
         };
         out.push((ident.to_string(), value));
@@ -411,7 +634,12 @@ fn codes(out: &std::path::Path) {
         ("ui_compass_state", "i32"),
     ] {
         for (ident, value) in c_enum(&h, name) {
-            writeln!(slint, "    out property <int> {}: {value};", ident.to_lowercase().replace('_', "-")).unwrap();
+            writeln!(
+                slint,
+                "    out property <int> {}: {value};",
+                ident.to_lowercase().replace('_', "-")
+            )
+            .unwrap();
             writeln!(rust, "pub const {ident}: {ty} = {value};").unwrap();
         }
     }
@@ -431,14 +659,22 @@ fn heart_arc(out: &std::path::Path) {
     let (r, half, c) = (size / 2.9, size * 0.034 / 2.0, size / 2.0);
     let dir = out.join("heart-arc");
     std::fs::create_dir_all(&dir).unwrap();
-    let mut slint = String::from("import { Theme } from \"theme.slint\";\nexport global HeartArc {\n");
+    let mut slint =
+        String::from("import { Theme } from \"theme.slint\";\nexport global HeartArc {\n");
     let mut list = |name: &str, polys: Vec<Vec<(f64, f64)>>| {
         writeln!(slint, "    out property <[{{img: string, x: length, y: length, w: length, h: length}}]> {name}: [").unwrap();
         for (i, pts) in polys.iter().enumerate() {
             let path = dir.join(format!("{name}-{i}.svg"));
             let (x0, y0, w, h) = polygon_svg(&path, pts);
-            writeln!(slint, "        {{ img: \"heart-arc/{name}-{i}\", x: {}, y: {}, w: {}, h: {} }},", units(x0), units(y0), units(w), units(h))
-                .unwrap();
+            writeln!(
+                slint,
+                "        {{ img: \"heart-arc/{name}-{i}\", x: {}, y: {}, w: {}, h: {} }},",
+                units(x0),
+                units(y0),
+                units(w),
+                units(h)
+            )
+            .unwrap();
         }
         slint.push_str("    ];\n");
     };
@@ -447,7 +683,12 @@ fn heart_arc(out: &std::path::Path) {
         .map(|i| {
             let a0 = (115.0 + i as f64).to_radians();
             let a1 = a0 + 1.0_f64.to_radians();
-            vec![at(r + half, a0), at(r + half, a1), at(r - half, a1), at(r - half, a0)]
+            vec![
+                at(r + half, a0),
+                at(r + half, a1),
+                at(r - half, a1),
+                at(r - half, a0),
+            ]
         })
         .collect();
     list("segments", segments);
@@ -460,18 +701,31 @@ fn heart_arc(out: &std::path::Path) {
                 let phi = (-90.0 + k as f64 * 11.25_f64).to_radians();
                 let radial = phi.sin() * half;
                 let along = phi.cos() * half * dir;
-                (cx + radial * a.cos() - along * a.sin(), cy + radial * a.sin() + along * a.cos())
+                (
+                    cx + radial * a.cos() - along * a.sin(),
+                    cy + radial * a.sin() + along * a.cos(),
+                )
             })
             .collect::<Vec<_>>()
     };
-    list("starts", (0..=310).map(|k| cap(115.0 + k as f64, -1.0)).collect());
-    list("ends", (0..=310).map(|k| cap(115.0 + k as f64, 1.0)).collect());
+    list(
+        "starts",
+        (0..=310).map(|k| cap(115.0 + k as f64, -1.0)).collect(),
+    );
+    list(
+        "ends",
+        (0..=310).map(|k| cap(115.0 + k as f64, 1.0)).collect(),
+    );
     let arrows = (140..=220)
         .map(|deg| {
             let a = (deg as f64).to_radians();
             let (tip, base, w) = (r - 58.0, r - 38.0, 11.0);
             let (bx, by) = at(base, a);
-            vec![at(tip, a), (bx - w * a.sin(), by + w * a.cos()), (bx + w * a.sin(), by - w * a.cos())]
+            vec![
+                at(tip, a),
+                (bx - w * a.sin(), by + w * a.cos()),
+                (bx + w * a.sin(), by - w * a.cos()),
+            ]
         })
         .collect();
     list("arrows", arrows);
@@ -495,11 +749,25 @@ fn activity_arc(out: &std::path::Path) {
     };
     let band = |from: f64, to: f64| {
         let large = if to - from > 180.0 { 1 } else { 0 };
-        let (o0, o1, i1, i0) = (at(r + half, from), at(r + half, to), at(r - half, to), at(r - half, from));
+        let (o0, o1, i1, i0) = (
+            at(r + half, from),
+            at(r + half, to),
+            at(r - half, to),
+            at(r - half, from),
+        );
         format!(
             "M{:.2},{:.2} A{ro:.2},{ro:.2} 0 {large} 1 {:.2},{:.2} A{half:.2},{half:.2} 0 0 1 {:.2},{:.2} \
              A{ri:.2},{ri:.2} 0 {large} 0 {:.2},{:.2} A{half:.2},{half:.2} 0 0 1 {:.2},{:.2} Z",
-            o0.0, o0.1, o1.0, o1.1, i1.0, i1.1, i0.0, i0.1, o0.0, o0.1,
+            o0.0,
+            o0.1,
+            o1.0,
+            o1.1,
+            i1.0,
+            i1.1,
+            i0.0,
+            i0.1,
+            o0.0,
+            o0.1,
             ro = r + half,
             ri = r - half,
         )
@@ -532,10 +800,24 @@ fn glyph_paths(font: &FontRef, text: &str, px: f32, fill: &str) -> (String, f32)
     let mut out = String::new();
     let mut x = 0.0f32;
     for ch in text.chars() {
-        let gid = charmap.map(ch).unwrap_or_else(|| panic!("no glyph for {ch}"));
+        let gid = charmap
+            .map(ch)
+            .unwrap_or_else(|| panic!("no glyph for {ch}"));
         let mut pen = SvgPen::with_precision(2);
-        outlines.get(gid).unwrap().draw(DrawSettings::unhinted(size, LocationRef::default()), &mut pen).unwrap();
-        write!(out, "<path d=\"{}\" fill=\"{fill}\" transform=\"translate({x:.2} 0) scale(1 -1)\"/>", &*pen).unwrap();
+        outlines
+            .get(gid)
+            .unwrap()
+            .draw(
+                DrawSettings::unhinted(size, LocationRef::default()),
+                &mut pen,
+            )
+            .unwrap();
+        write!(
+            out,
+            "<path d=\"{}\" fill=\"{fill}\" transform=\"translate({x:.2} 0) scale(1 -1)\"/>",
+            &*pen
+        )
+        .unwrap();
         x += metrics.advance_width(gid).unwrap();
     }
     (out, x)
@@ -554,8 +836,13 @@ fn game_shapes(out: &std::path::Path) {
     let tile = field / 4.0 - 5.0;
     let font_data = std::fs::read("fonts/NotoSans-Bold.ttf").unwrap();
     let font = FontRef::new(&font_data).unwrap();
-    let cap = |px: f32| font.metrics(Size::new(px), LocationRef::default()).cap_height.unwrap_or(px * 0.7);
-    let mut slint = String::from("import { Theme } from \"theme.slint\";\nexport global GameShapes {\n");
+    let cap = |px: f32| {
+        font.metrics(Size::new(px), LocationRef::default())
+            .cap_height
+            .unwrap_or(px * 0.7)
+    };
+    let mut slint =
+        String::from("import { Theme } from \"theme.slint\";\nexport global GameShapes {\n");
     let mut shape = |name: &str, w: f64, h: f64, angle: f64| {
         let bbox = ((w + h) / 2.0_f64.sqrt()).ceil();
         let (x, y, c) = ((bbox - w) / 2.0, (bbox - h) / 2.0, bbox / 2.0);
@@ -565,7 +852,12 @@ fn game_shapes(out: &std::path::Path) {
         let path = dir.join(format!("{name}.svg"));
         std::fs::write(&path, svg).unwrap();
         writeln!(slint, "    out property <string> {name}: \"game/{name}\";").unwrap();
-        writeln!(slint, "    out property <length> {name}-size: {};", units(bbox)).unwrap();
+        writeln!(
+            slint,
+            "    out property <length> {name}-size: {};",
+            units(bbox)
+        )
+        .unwrap();
     };
     shape("tile", tile, tile, 45.0);
     shape("box-left", size * 0.3, size * 0.12, 45.0);
@@ -574,7 +866,10 @@ fn game_shapes(out: &std::path::Path) {
     // in the upper (0.1 down, 20 px), both centred along it.
     let (w, h) = (size * 0.3, size * 0.12);
     let bbox = ((w + h) / 2.0_f64.sqrt()).ceil();
-    for (name, text, angle) in [("caption-left", "BEST", 45.0), ("caption-right", "SCORE", -45.0)] {
+    for (name, text, angle) in [
+        ("caption-left", "BEST", 45.0),
+        ("caption-right", "SCORE", -45.0),
+    ] {
         let (paths, width) = glyph_paths(&font, text, 12.0, "#eee4da");
         let svg = format!(
             "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{bbox}\" height=\"{bbox}\" viewBox=\"0 0 {bbox} {bbox}\"><g transform=\"translate({c} {c}) rotate({angle}) translate({x:.2} {y:.2})\">{paths}</g></svg>",
@@ -586,7 +881,10 @@ fn game_shapes(out: &std::path::Path) {
         writeln!(slint, "    out property <string> {name}: \"game/{name}\";").unwrap();
     }
     let digit_px = 28.0;
-    let advance = font.glyph_metrics(Size::new(20.0), LocationRef::default()).advance_width(font.charmap().map('0').unwrap()).unwrap();
+    let advance = font
+        .glyph_metrics(Size::new(20.0), LocationRef::default())
+        .advance_width(font.charmap().map('0').unwrap())
+        .unwrap();
     for (name, angle) in [("digits-left", 45.0), ("digits-right", -45.0)] {
         writeln!(slint, "    out property <[string]> {name}: [").unwrap();
         for d in 0..10 {
@@ -602,11 +900,31 @@ fn game_shapes(out: &std::path::Path) {
         }
         slint.push_str("    ];\n");
     }
-    writeln!(slint, "    out property <length> digit-size: {};", units(digit_px)).unwrap();
-    writeln!(slint, "    out property <length> digit-advance: {};", units(advance as f64)).unwrap();
+    writeln!(
+        slint,
+        "    out property <length> digit-size: {};",
+        units(digit_px)
+    )
+    .unwrap();
+    writeln!(
+        slint,
+        "    out property <length> digit-advance: {};",
+        units(advance as f64)
+    )
+    .unwrap();
     // The number's centre line, above the box's centre.
-    writeln!(slint, "    out property <length> number-offset: {};", units(h * 0.1 + 20.0 * 1.36 / 2.0 - h / 2.0)).unwrap();
-    writeln!(slint, "    out property <length> pitch: {};", units(field / 4.0)).unwrap();
+    writeln!(
+        slint,
+        "    out property <length> number-offset: {};",
+        units(h * 0.1 + 20.0 * 1.36 / 2.0 - h / 2.0)
+    )
+    .unwrap();
+    writeln!(
+        slint,
+        "    out property <length> pitch: {};",
+        units(field / 4.0)
+    )
+    .unwrap();
     slint.push_str("}\n");
     std::fs::write(out.join("game_shapes.slint"), slint).unwrap();
 }
@@ -625,11 +943,24 @@ fn ring(out: &std::path::Path) {
         let a1 = a0 + 1.2_f64.to_radians();
         let pts: Vec<(f64, f64)> = [(0.395, a0), (0.45, a0), (0.45, a1), (0.395, a1)]
             .iter()
-            .map(|&(r, a)| (size / 2.0 + r * size * a.cos(), size / 2.0 + r * size * a.sin()))
+            .map(|&(r, a)| {
+                (
+                    size / 2.0 + r * size * a.cos(),
+                    size / 2.0 + r * size * a.sin(),
+                )
+            })
             .collect();
         let path = dir.join(format!("{i}.svg"));
         let (x0, y0, w, h) = polygon_svg(&path, &pts);
-        writeln!(slint, "        {{ img: \"ring/{i}\", x: {}, y: {}, w: {}, h: {} }},", units(x0), units(y0), units(w), units(h)).unwrap();
+        writeln!(
+            slint,
+            "        {{ img: \"ring/{i}\", x: {}, y: {}, w: {}, h: {} }},",
+            units(x0),
+            units(y0),
+            units(w),
+            units(h)
+        )
+        .unwrap();
     }
     slint.push_str("    ];\n}\n");
     std::fs::write(out.join("ring.slint"), slint).unwrap();

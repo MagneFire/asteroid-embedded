@@ -35,14 +35,21 @@ struct Run {
 
 impl Run {
     fn new(from: i32, to: i32) -> Self {
-        Run { from: dir(from as f64), to: dir(to as f64), wide: to - from > 180 }
+        Run {
+            from: dir(from as f64),
+            to: dir(to as f64),
+            wide: to - from > 180,
+        }
     }
 
     /// How much of the pixel at (px, py) from the centre the run covers, round ends included, of
     /// the part band that the circle of radius r covers.
     fn cover(&self, px: f32, py: f32, r: f32, band: f32, round: f32) -> f32 {
         // How far past each end's radius, towards the other end.
-        let (a, b) = (self.from.0 * py - self.from.1 * px, self.to.1 * px - self.to.0 * py);
+        let (a, b) = (
+            self.from.0 * py - self.from.1 * px,
+            self.to.1 * px - self.to.0 * py,
+        );
         let within = if self.wide { a.max(b) } else { a.min(b) };
         let mut cover = band.min((within + 0.5).clamp(0.0, 1.0));
         for end in [self.from, self.to] {
@@ -134,7 +141,11 @@ impl State {
         let d = dir(deg as f64);
         let base = self.at(deg, self.r - 9.5 * self.unit);
         let w = 2.75 * self.unit;
-        [self.at(deg, self.r - 14.5 * self.unit), (base.0 - w * d.1, base.1 + w * d.0), (base.0 + w * d.1, base.1 - w * d.0)]
+        [
+            self.at(deg, self.r - 14.5 * self.unit),
+            (base.0 - w * d.1, base.1 + w * d.0),
+            (base.0 + w * d.1, base.1 - w * d.0),
+        ]
     }
 
     /// A box around the band from lo to hi degrees with its round ends: around its ends, or
@@ -146,7 +157,12 @@ impl State {
             return (self.cx - r, self.cy - r, self.cx + r, self.cy + r);
         }
         let (a, b) = (self.at(lo, self.r), self.at(hi, self.r));
-        (a.0.min(b.0) - pad, a.1.min(b.1) - pad, a.0.max(b.0) + pad, a.1.max(b.1) + pad)
+        (
+            a.0.min(b.0) - pad,
+            a.1.min(b.1) - pad,
+            a.0.max(b.0) + pad,
+            a.1.max(b.1) + pad,
+        )
     }
 
     fn set(&mut self, arc: Arc) {
@@ -209,7 +225,9 @@ pub fn set(arc: Arc, width: u32, height: u32, mut dirty: impl FnMut(u32, u32, u3
         return;
     }
     // The degrees one of the two covers and the other does not, in runs between their ends.
-    let mut ends = [was.start, was.e1, was.g2, was.end, arc.start, arc.e1, arc.g2, arc.end];
+    let mut ends = [
+        was.start, was.e1, was.g2, was.end, arc.start, arc.e1, arc.g2, arc.end,
+    ];
     ends.sort_unstable();
     for pair in ends.windows(2) {
         if pair[1] > pair[0] && covers(&was, pair[0]) != covers(&arc, pair[0]) {
@@ -256,10 +274,17 @@ pub fn blend(px: &mut Rgb565Pixel, color: (u32, u32, u32), opacity: f32) {
 
 /// Paints the arc's part of a line over buf, the pixels from x = start on.
 pub fn paint(line: usize, start: usize, buf: &mut [Rgb565Pixel]) {
-    let Some(s) = state().as_ref().filter(|s| s.on) else { return };
+    let Some(s) = state().as_ref().filter(|s| s.on) else {
+        return;
+    };
     let py = line as f32 + 0.5 - s.cy;
     let end = start + buf.len();
-    let clip = |from: f32, to: f32| ((from.max(0.0) as usize).max(start), (to.max(0.0) as usize + 1).min(end));
+    let clip = |from: f32, to: f32| {
+        (
+            (from.max(0.0) as usize).max(start),
+            (to.max(0.0) as usize + 1).min(end),
+        )
+    };
     if let Some(t) = &s.arrow {
         let b = triangle_box(t);
         let y = line as f32 + 0.5;
@@ -285,11 +310,22 @@ pub fn paint(line: usize, start: usize, buf: &mut [Rgb565Pixel]) {
     if (s.count == 0 && !s.arc.steps) || py.abs() >= outer {
         return;
     }
-    let (color, opacity) = if s.arc.steps { (STEPS_COLOR, 1.0) } else { (COLOR, OPACITY) };
+    let (color, opacity) = if s.arc.steps {
+        (STEPS_COLOR, 1.0)
+    } else {
+        (COLOR, OPACITY)
+    };
     let reach = sqrt(outer * outer - py * py);
     let inner = s.r - s.half - 1.0;
-    let hole = if py.abs() < inner { sqrt(inner * inner - py * py) } else { 0.0 };
-    let (left, right) = (clip(s.cx - reach, s.cx - hole), clip(s.cx + hole, s.cx + reach));
+    let hole = if py.abs() < inner {
+        sqrt(inner * inner - py * py)
+    } else {
+        0.0
+    };
+    let (left, right) = (
+        clip(s.cx - reach, s.cx - hole),
+        clip(s.cx + hole, s.cx + reach),
+    );
     let round = s.half + 0.5;
     for (from, to) in [left, (right.0.max(left.1), right.1)] {
         for x in from..to {

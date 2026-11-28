@@ -4,18 +4,20 @@
 extern crate alloc;
 
 #[cfg(all(feature = "mcu", feature = "outlines"))]
-compile_error!("the mcu build has its glyphs and icons made at build time: build it with --no-default-features");
+compile_error!(
+    "the mcu build has its glyphs and icons made at build time: build it with --no-default-features"
+);
 
 #[cfg(feature = "mcu")]
 mod arc;
 #[cfg(feature = "mcu")]
 mod fonts;
-#[cfg(feature = "mcu")]
-mod ring;
 #[cfg_attr(feature = "mcu", path = "icon_fields.rs")]
 mod icons;
 #[cfg(not(feature = "mcu"))]
 mod paint;
+#[cfg(feature = "mcu")]
+mod ring;
 mod watch;
 
 #[cfg(target_os = "none")]
@@ -80,7 +82,11 @@ unsafe impl core::alloc::GlobalAlloc for Counted {
 
 #[cfg(feature = "mcu")]
 #[global_allocator]
-static HEAP: Counted = Counted { heap: TlsfHeap::empty(), used: core::cell::Cell::new(0), peak: core::cell::Cell::new(0) };
+static HEAP: Counted = Counted {
+    heap: TlsfHeap::empty(),
+    used: core::cell::Cell::new(0),
+    peak: core::cell::Cell::new(0),
+};
 
 #[cfg(feature = "mcu")]
 pub(crate) unsafe fn heap_init(start: *mut u8, size: usize) {
@@ -163,10 +169,20 @@ impl Write for Message {
 #[cfg(target_os = "none")]
 #[panic_handler]
 fn panic(info: &PanicInfo) -> ! {
-    let mut msg = Message { buf: [0; 512], len: 0 };
+    let mut msg = Message {
+        buf: [0; 512],
+        len: 0,
+    };
     match info.location() {
         Some(l) => {
-            let _ = write!(msg, "{}:{}:{}: {}", l.file(), l.line(), l.column(), info.message());
+            let _ = write!(
+                msg,
+                "{}:{}:{}: {}",
+                l.file(),
+                l.line(),
+                l.column(),
+                info.message()
+            );
         }
         None => {
             let _ = write!(msg, "{}", info.message());

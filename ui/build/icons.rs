@@ -16,7 +16,10 @@ const PART_FILES: &[(&str, &[&str])] = &[
     ("quick", &["quick.slint"]),
     ("launcher", &["launcher.slint"]),
     ("music", &["music.slint"]),
-    ("settings", &["settings.slint", "profile.slint", "launcher.slint"]),
+    (
+        "settings",
+        &["settings.slint", "profile.slint", "launcher.slint"],
+    ),
     ("alarm", &["alarm.slint"]),
     ("timer", &["clock.slint"]),
     ("stopwatch", &["clock.slint"]),
@@ -38,11 +41,20 @@ fn literals(text: &str) -> impl Iterator<Item = String> + '_ {
 /// the Rust code generated for them, where what is not shown has folded away.
 fn names(out: &std::path::Path, code: &std::path::Path, leave_out: &[String]) -> BTreeSet<String> {
     let mut names = BTreeSet::new();
-    for e in std::fs::read_dir("ui").unwrap().chain(std::fs::read_dir(out).unwrap()) {
+    for e in std::fs::read_dir("ui")
+        .unwrap()
+        .chain(std::fs::read_dir(out).unwrap())
+    {
         let path = e.unwrap().path();
         let file = path.file_name().unwrap().to_str().unwrap().to_string();
-        let parts: Vec<&str> = PART_FILES.iter().filter(|p| p.1.contains(&file.as_str())).map(|p| p.0).collect();
-        if file.ends_with(".slint") && (parts.is_empty() || parts.iter().any(|p| !leave_out.iter().any(|l| l == p))) {
+        let parts: Vec<&str> = PART_FILES
+            .iter()
+            .filter(|p| p.1.contains(&file.as_str()))
+            .map(|p| p.0)
+            .collect();
+        if file.ends_with(".slint")
+            && (parts.is_empty() || parts.iter().any(|p| !leave_out.iter().any(|l| l == p)))
+        {
             names.extend(literals(&std::fs::read_to_string(&path).unwrap()));
         }
     }
@@ -52,7 +64,12 @@ fn names(out: &std::path::Path, code: &std::path::Path, leave_out: &[String]) ->
 }
 
 /// icons.rs: ICONS, the icons by name, sorted, each a static texture.
-pub fn write(out: &std::path::Path, code: &std::path::Path, leave_out: &[String], files: &BTreeMap<String, String>) {
+pub fn write(
+    out: &std::path::Path,
+    code: &std::path::Path,
+    leave_out: &[String],
+    files: &BTreeMap<String, String>,
+) {
     let used = names(out, code, leave_out);
     let mut rust = String::from(
         "use i_slint_core::graphics::{IntSize, StaticTexture, StaticTextures, TexturePixelFormat};\n\
@@ -61,12 +78,20 @@ pub fn write(out: &std::path::Path, code: &std::path::Path, leave_out: &[String]
     let mut table = String::new();
     for (n, (name, path)) in files.iter().filter(|f| used.contains(f.0)).enumerate() {
         let svg = std::fs::read_to_string(path).unwrap();
-        let tree = usvg::Tree::from_str(&svg, &usvg::Options::default()).unwrap_or_else(|e| panic!("{path}: {e}"));
+        let tree = usvg::Tree::from_str(&svg, &usvg::Options::default())
+            .unwrap_or_else(|e| panic!("{path}: {e}"));
         let (w, h) = (tree.size().width(), tree.size().height());
         // The generated shapes are drawn at the size a 400 px screen shows them, the others at
         // ICON_PX.
-        let s = if name.contains('/') { 1.0 } else { ICON_PX / w.max(h) };
-        let (tw, th) = (((w * s).round() as usize).max(1), ((h * s).round() as usize).max(1));
+        let s = if name.contains('/') {
+            1.0
+        } else {
+            ICON_PX / w.max(h)
+        };
+        let (tw, th) = (
+            ((w * s).round() as usize).max(1),
+            ((h * s).round() as usize).max(1),
+        );
         let mut paths = Vec::new();
         crate::collect_paths(tree.root(), &mut paths);
         let mut shapes = Vec::new();
@@ -84,7 +109,10 @@ pub fn write(out: &std::path::Path, code: &std::path::Path, leave_out: &[String]
                 }
             }
             f.close();
-            shapes.push(Outline { segs: f.segs, evenodd });
+            shapes.push(Outline {
+                segs: f.segs,
+                evenodd,
+            });
         }
         let full = sdf::field(&shapes, tw, th, |c, r| (c as f32 + 0.5, r as f32 + 0.5));
         // Keep the rows and columns within 3 px of the shape: the texture's rect in the image.
@@ -95,7 +123,9 @@ pub fn write(out: &std::path::Path, code: &std::path::Path, leave_out: &[String]
             (Some(&x0), Some(&x1), Some(&y0), Some(&y1)) => (x0, x1 + 1, y0, y1 + 1),
             _ => (0, 1, 0, 1),
         };
-        let mut data: Vec<u8> = (y0..y1).flat_map(|r| full[r * tw + x0..r * tw + x1].to_vec()).collect();
+        let mut data: Vec<u8> = (y0..y1)
+            .flat_map(|r| full[r * tw + x0..r * tw + x1].to_vec())
+            .collect();
         data.push(0);
         writeln!(
             rust,
@@ -110,6 +140,10 @@ pub fn write(out: &std::path::Path, code: &std::path::Path, leave_out: &[String]
         .unwrap();
         writeln!(table, "    ({name:?}, &ICON_{n}),").unwrap();
     }
-    writeln!(rust, "static ICONS: &[(&str, &StaticTextures)] = &[\n{table}];").unwrap();
+    writeln!(
+        rust,
+        "static ICONS: &[(&str, &StaticTextures)] = &[\n{table}];"
+    )
+    .unwrap();
     std::fs::write(out.join("icons.rs"), rust).unwrap();
 }

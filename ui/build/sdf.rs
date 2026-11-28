@@ -47,7 +47,10 @@ impl Flatten {
         for k in 1..=n {
             let t = k as f32 / n as f32;
             let u = 1.0 - t;
-            self.line_to((u * u * a.0 + 2.0 * u * t * c.0 + t * t * p.0, u * u * a.1 + 2.0 * u * t * c.1 + t * t * p.1));
+            self.line_to((
+                u * u * a.0 + 2.0 * u * t * c.0 + t * t * p.0,
+                u * u * a.1 + 2.0 * u * t * c.1 + t * t * p.1,
+            ));
         }
     }
 
@@ -128,7 +131,11 @@ pub fn field(shapes: &[Outline], w: usize, h: usize, at: impl Fn(usize, usize) -
             let mut d = 3.0f32;
             for &e in &edges {
                 let (a, b) = e;
-                if a.0.min(b.0) - d > p.0 || a.0.max(b.0) + d < p.0 || a.1.min(b.1) - d > p.1 || a.1.max(b.1) + d < p.1 {
+                if a.0.min(b.0) - d > p.0
+                    || a.0.max(b.0) + d < p.0
+                    || a.1.min(b.1) - d > p.1
+                    || a.1.max(b.1) + d < p.1
+                {
                     continue;
                 }
                 d = d.min(seg_dist(p, e));

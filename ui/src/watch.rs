@@ -4,14 +4,14 @@
 // the GPU. All screens get the same state through their Face global. On Cortex-M there is one
 // window, showing the screen on the display with the overlay over it, drawn line by line straight
 // to the panel where it changed; switching screens rebuilds it.
+#[cfg(not(feature = "mcu"))]
+use crate::paint::{self, GpuLayer};
 use alloc::boxed::Box;
-use alloc::rc::Rc;
 use alloc::collections::VecDeque;
+use alloc::rc::Rc;
 use alloc::vec::Vec;
 use core::cell::{Cell, RefCell, UnsafeCell};
 use core::time::Duration;
-#[cfg(not(feature = "mcu"))]
-use crate::paint::{self, GpuLayer};
 #[cfg(not(feature = "mcu"))]
 use slint::platform::software_renderer::PremultipliedRgbaColor;
 use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferType};
@@ -45,7 +45,8 @@ const COMPASS_APP: i32 = 13;
 struct Static<T>(UnsafeCell<T>);
 unsafe impl<T> Sync for Static<T> {}
 
-static WINDOWS: Static<RefCell<Vec<Rc<MinimalSoftwareWindow>>>> = Static(UnsafeCell::new(RefCell::new(Vec::new())));
+static WINDOWS: Static<RefCell<Vec<Rc<MinimalSoftwareWindow>>>> =
+    Static(UnsafeCell::new(RefCell::new(Vec::new())));
 static UI: Static<Option<Ui>> = Static(UnsafeCell::new(None));
 
 /// The fonts text is drawn with, scaled to whatever size it asks for, registered in the font
@@ -73,7 +74,9 @@ struct Firmware {
 impl Platform for Firmware {
     fn create_window_adapter(&self) -> Result<Rc<dyn WindowAdapter>, PlatformError> {
         let window = MinimalSoftwareWindow::new(RepaintBufferType::ReusedBuffer);
-        unsafe { &*WINDOWS.0.get() }.borrow_mut().push(window.clone());
+        unsafe { &*WINDOWS.0.get() }
+            .borrow_mut()
+            .push(window.clone());
         Ok(window)
     }
 
@@ -188,18 +191,30 @@ mod codes {
 }
 use codes::*;
 
-const _: () = assert!(core::mem::size_of::<UiAlarm>() == 4 && core::mem::size_of::<UiColors>() == 6);
-const _: () = assert!(core::mem::size_of::<UiTile>() == 6 && core::mem::size_of::<UiAgenda>() == 30);
-const _: () = assert!(core::mem::size_of::<UiEvent>() == 16 && core::mem::size_of::<UiSettings>() == 20);
+const _: () =
+    assert!(core::mem::size_of::<UiAlarm>() == 4 && core::mem::size_of::<UiColors>() == 6);
+const _: () =
+    assert!(core::mem::size_of::<UiTile>() == 6 && core::mem::size_of::<UiAgenda>() == 30);
+const _: () =
+    assert!(core::mem::size_of::<UiEvent>() == 16 && core::mem::size_of::<UiSettings>() == 20);
 
 type Events = Rc<RefCell<VecDeque<UiEvent>>>;
 
 fn event(events: &Events, kind: u32, value: i32) {
-    events.borrow_mut().push_back(UiEvent { kind, value, arg: 0, alarm: UiAlarm::default() });
+    events.borrow_mut().push_back(UiEvent {
+        kind,
+        value,
+        arg: 0,
+        alarm: UiAlarm::default(),
+    });
 }
 
 fn rgb(c: slint::Color) -> UiRgb {
-    UiRgb { r: c.red(), g: c.green(), b: c.blue() }
+    UiRgb {
+        r: c.red(),
+        g: c.green(),
+        b: c.blue(),
+    }
 }
 
 /// A turn of the crown not yet scrolled: its steps so far and the crown-turn they went out as.
@@ -274,15 +289,27 @@ fn each(f: impl Fn(Face)) {
 
 fn pop(queue: &Queue) -> Option<i32> {
     let mut queue = queue.borrow_mut();
-    if queue.is_empty() { None } else { Some(queue.remove(0)) }
+    if queue.is_empty() {
+        None
+    } else {
+        Some(queue.remove(0))
+    }
 }
 
 #[cfg(not(feature = "mcu"))]
-fn open(component: &impl ComponentHandle, layer: *mut u32, stride: usize, width: usize, height: usize) -> Option<Panel> {
+fn open(
+    component: &impl ComponentHandle,
+    layer: *mut u32,
+    stride: usize,
+    width: usize,
+    height: usize,
+) -> Option<Panel> {
     let window = unsafe { &*WINDOWS.0.get() }.borrow_mut().pop()?;
     window.set_size(PhysicalSize::new(width as u32, height as u32));
     component.show().ok()?;
-    let layer = unsafe { core::slice::from_raw_parts_mut(layer as *mut PremultipliedRgbaColor, stride * height) };
+    let layer = unsafe {
+        core::slice::from_raw_parts_mut(layer as *mut PremultipliedRgbaColor, stride * height)
+    };
     layer.fill(PremultipliedRgbaColor::default());
     unsafe { dcache_clean_invalidate_range(layer.as_ptr() as *const u8, (layer.len() * 4) as u32) };
     window.request_redraw();
@@ -310,7 +337,11 @@ pub unsafe extern "C" fn ui_init(
     height: u32,
 ) -> bool {
     #[cfg(not(feature = "mcu"))]
-    let bad = layers.is_null() || width == 0 || height == 0 || stride_px < width || panel_px < stride_px * height;
+    let bad = layers.is_null()
+        || width == 0
+        || height == 0
+        || stride_px < width
+        || panel_px < stride_px * height;
     #[cfg(feature = "mcu")]
     let bad = {
         let _ = (layers, panel_px);
@@ -320,7 +351,10 @@ pub unsafe extern "C" fn ui_init(
         return false;
     }
     unsafe { crate::heap_init(heap, heap_size as usize) };
-    let platform = Firmware { last_ms: Cell::new(unsafe { time_ms() }), elapsed_ms: Cell::new(0) };
+    let platform = Firmware {
+        last_ms: Cell::new(unsafe { time_ms() }),
+        elapsed_ms: Cell::new(0),
+    };
     if slint::platform::set_platform(Box::new(platform)).is_err() {
         return false;
     }
@@ -328,7 +362,11 @@ pub unsafe extern "C" fn ui_init(
     {
         let fonts = i_slint_core::context::with_global_context(
             || Err(PlatformError::NoPlatform),
-            |ctx| FONTS.iter().for_each(|font| ctx.font_context().borrow_mut().register_static_font(font)),
+            |ctx| {
+                FONTS
+                    .iter()
+                    .for_each(|font| ctx.font_context().borrow_mut().register_static_font(font))
+            },
         );
         if fonts.is_err() {
             return false;
@@ -339,7 +377,9 @@ pub unsafe extern "C" fn ui_init(
     let notes = Rc::new(VecModel::default());
     let forecast = Rc::new(VecModel::default());
     let alarms = Rc::new(VecModel::default());
-    let tiles = Rc::new(VecModel::from(alloc::vec![Tile { x: -1, y: -1, val: 0, pop: false, anim: false }; 16]));
+    let tiles = Rc::new(VecModel::from(
+        alloc::vec![Tile { x: -1, y: -1, val: 0, pop: false, anim: false }; 16],
+    ));
     let agenda = Rc::new(VecModel::default());
     let today = Rc::new(VecModel::default());
     let (opened, events): (Queue, Events) = Default::default();
@@ -350,7 +390,9 @@ pub unsafe extern "C" fn ui_init(
             return false;
         };
         screen.set_kind(kind as i32);
-        screen.global::<Icons>().on_get(|name, w, h| crate::icons::icon(&name, w, h));
+        screen
+            .global::<Icons>()
+            .on_get(|name, w, h| crate::icons::icon(&name, w, h));
         screen.global::<Theme>().set_width(width as f32);
         screen.global::<Theme>().set_height(height as f32);
         #[cfg(feature = "mcu")]
@@ -364,8 +406,18 @@ pub unsafe extern "C" fn ui_init(
         face.set_agenda_today(today.clone().into());
         let queue = events.clone();
         face.on_alarm_saved(move |index, hour, minute, days, on| {
-            let alarm = UiAlarm { hour: hour as u8, minute: minute as u8, days: days as u8, on };
-            queue.borrow_mut().push_back(UiEvent { kind: UI_EVENT_ALARM_EDIT, value: index, arg: 0, alarm });
+            let alarm = UiAlarm {
+                hour: hour as u8,
+                minute: minute as u8,
+                days: days as u8,
+                on,
+            };
+            queue.borrow_mut().push_back(UiEvent {
+                kind: UI_EVENT_ALARM_EDIT,
+                value: index,
+                arg: 0,
+                alarm,
+            });
         });
         let queue = events.clone();
         face.on_alarm_deleted(move |index| event(&queue, UI_EVENT_ALARM_DELETE, index));
@@ -381,8 +433,17 @@ pub unsafe extern "C" fn ui_init(
         face.on_notifications_cleared(move || event(&queue, UI_EVENT_DISMISS_ALL, 0));
         let queue = events.clone();
         face.on_notification_snoozed(move |id, minutes| {
-            let alarm = UiAlarm { hour: (minutes / 60) as u8, minute: (minutes % 60) as u8, ..Default::default() };
-            queue.borrow_mut().push_back(UiEvent { kind: UI_EVENT_SNOOZE, value: id, arg: 0, alarm });
+            let alarm = UiAlarm {
+                hour: (minutes / 60) as u8,
+                minute: (minutes % 60) as u8,
+                ..Default::default()
+            };
+            queue.borrow_mut().push_back(UiEvent {
+                kind: UI_EVENT_SNOOZE,
+                value: id,
+                arg: 0,
+                alarm,
+            });
         });
         let queue = events.clone();
         face.on_media_action(move |action| event(&queue, UI_EVENT_MEDIA, action));
@@ -396,7 +457,12 @@ pub unsafe extern "C" fn ui_init(
         face.on_brightness_set(move |percent| event(&queue, UI_EVENT_BRIGHTNESS, percent));
         let queue = events.clone();
         face.on_setting_set(move |setting, value| {
-            queue.borrow_mut().push_back(UiEvent { kind: UI_EVENT_SETTING_VALUE, value: setting, arg: value, alarm: UiAlarm::default() })
+            queue.borrow_mut().push_back(UiEvent {
+                kind: UI_EVENT_SETTING_VALUE,
+                value: setting,
+                arg: value,
+                alarm: UiAlarm::default(),
+            })
         });
         let queue = events.clone();
         face.on_time_set(move |minutes| event(&queue, UI_EVENT_TIME_SET, minutes));
@@ -405,21 +471,44 @@ pub unsafe extern "C" fn ui_init(
         let queue = events.clone();
         face.on_game_move(move |dir| event(&queue, UI_EVENT_GAME, dir));
         let queue = events.clone();
-        face.on_agenda_day(move |day, month, year| event(&queue, UI_EVENT_AGENDA_DAY, (year - 2000) << 9 | month << 5 | day));
+        face.on_agenda_day(move |day, month, year| {
+            event(
+                &queue,
+                UI_EVENT_AGENDA_DAY,
+                (year - 2000) << 9 | month << 5 | day,
+            )
+        });
         let queue = events.clone();
         face.on_agenda_saved(move |index, day, month, year, start, end| {
             let date = (year - 2000) << 9 | month << 5 | day;
             let value = date << 8 | (index & 0xff);
-            queue.borrow_mut().push_back(UiEvent { kind: UI_EVENT_AGENDA_EDIT, value, arg: start << 16 | end, alarm: UiAlarm::default() });
+            queue.borrow_mut().push_back(UiEvent {
+                kind: UI_EVENT_AGENDA_EDIT,
+                value,
+                arg: start << 16 | end,
+                alarm: UiAlarm::default(),
+            });
         });
         let queue = events.clone();
         face.on_agenda_deleted(move |index| event(&queue, UI_EVENT_AGENDA_DELETE, index));
         let queue = events.clone();
         face.on_workout(move |start| event(&queue, UI_EVENT_WORKOUT, start as i32));
         let queue = events.clone();
-        face.on_date_set(move |day, month, year| event(&queue, UI_EVENT_DATE_SET, (year - 2000) << 9 | month << 5 | day));
+        face.on_date_set(move |day, month, year| {
+            event(
+                &queue,
+                UI_EVENT_DATE_SET,
+                (year - 2000) << 9 | month << 5 | day,
+            )
+        });
         #[cfg(not(feature = "mcu"))]
-        let Some(panel) = open(&screen, unsafe { layers.add(kind * panel_px as usize) }, stride, width, height) else {
+        let Some(panel) = open(
+            &screen,
+            unsafe { layers.add(kind * panel_px as usize) },
+            stride,
+            width,
+            height,
+        ) else {
             return false;
         };
         #[cfg(feature = "mcu")]
@@ -431,7 +520,15 @@ pub unsafe extern "C" fn ui_init(
             let window = panel.window.clone();
             face.on_battery_ring(move |shown, color, dx, dy| {
                 let (size, k) = (window.size(), window.window().scale_factor());
-                crate::ring::set(shown, color, dx * k, dy * k, size.width, size.height, |x, y, w, h| mark_dirty(&window, x, y, w, h));
+                crate::ring::set(
+                    shown,
+                    color,
+                    dx * k,
+                    dy * k,
+                    size.width,
+                    size.height,
+                    |x, y, w, h| mark_dirty(&window, x, y, w, h),
+                );
             });
         }
         #[cfg(feature = "mcu")]
@@ -439,9 +536,19 @@ pub unsafe extern "C" fn ui_init(
             let window = panel.window.clone();
             face.on_heart_arc(move |start, e1, g2, end, arrow| {
                 let size = window.size();
-                crate::arc::set(crate::arc::Arc { start, e1, g2, end, arrow, steps: false }, size.width, size.height, |x, y, w, h| {
-                    mark_dirty(&window, x, y, w, h)
-                });
+                crate::arc::set(
+                    crate::arc::Arc {
+                        start,
+                        e1,
+                        g2,
+                        end,
+                        arrow,
+                        steps: false,
+                    },
+                    size.width,
+                    size.height,
+                    |x, y, w, h| mark_dirty(&window, x, y, w, h),
+                );
             });
         }
         #[cfg(feature = "mcu")]
@@ -449,15 +556,37 @@ pub unsafe extern "C" fn ui_init(
             let window = panel.window.clone();
             face.on_steps_ring(move |end| {
                 let size = window.size();
-                let ring = crate::arc::Arc { start: 115, e1: end, steps: true, ..Default::default() };
-                crate::arc::set(ring, size.width, size.height, |x, y, w, h| mark_dirty(&window, x, y, w, h));
+                let ring = crate::arc::Arc {
+                    start: 115,
+                    e1: end,
+                    steps: true,
+                    ..Default::default()
+                };
+                crate::arc::set(ring, size.width, size.height, |x, y, w, h| {
+                    mark_dirty(&window, x, y, w, h)
+                });
             });
         }
         screens.push(screen);
         panels.push(panel);
     }
     #[cfg(not(feature = "mcu"))]
-    let ui = Ui { screens, panels, notes, forecast, alarms, tiles, agenda, today, opened, events, turn: None, stride, width, height };
+    let ui = Ui {
+        screens,
+        panels,
+        notes,
+        forecast,
+        alarms,
+        tiles,
+        agenda,
+        today,
+        opened,
+        events,
+        turn: None,
+        stride,
+        width,
+        height,
+    };
     #[cfg(feature = "mcu")]
     let ui = Ui {
         screens,
@@ -479,7 +608,16 @@ pub unsafe extern "C" fn ui_init(
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn ui_set_clock(hour: u32, minute: u32, second: u32, weekday: u32, day: u32, month: u32, year: u32, rtc: u32) {
+pub extern "C" fn ui_set_clock(
+    hour: u32,
+    minute: u32,
+    second: u32,
+    weekday: u32,
+    day: u32,
+    month: u32,
+    year: u32,
+    rtc: u32,
+) {
     each(|face| {
         face.set_now(rtc as i32);
         face.set_hour(hour.min(23) as i32);
@@ -544,7 +682,9 @@ pub extern "C" fn ui_set_magnetometer(on: bool) {
 pub extern "C" fn ui_set_chin(px: u32) {
     with_ui(|ui| {
         for screen in &ui.screens {
-            screen.global::<Face>().set_chin(px as f32 / screen.window().scale_factor());
+            screen
+                .global::<Face>()
+                .set_chin(px as f32 / screen.window().scale_factor());
         }
     });
 }
@@ -571,8 +711,19 @@ pub extern "C" fn ui_set_heading(degrees: u32, state: u32) {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn ui_set_activity(today: u32, goal: u32, distance_m: u32, kcal: u32, days: *const u32, n: u32) {
-    let days = if days.is_null() { &[][..] } else { unsafe { core::slice::from_raw_parts(days, n as usize) } };
+pub unsafe extern "C" fn ui_set_activity(
+    today: u32,
+    goal: u32,
+    distance_m: u32,
+    kcal: u32,
+    days: *const u32,
+    n: u32,
+) {
+    let days = if days.is_null() {
+        &[][..]
+    } else {
+        unsafe { core::slice::from_raw_parts(days, n as usize) }
+    };
     let days: Vec<i32> = days.iter().map(|&d| d as i32).collect();
     with_ui(|ui| {
         let face = ui.screen(APP).global::<Face>();
@@ -585,7 +736,16 @@ pub unsafe extern "C" fn ui_set_activity(today: u32, goal: u32, distance_m: u32,
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn ui_set_workout(running: bool, start: u32, seconds: u32, steps: u32, distance_m: u32, kcal: u32, avg_bpm: u32, max_bpm: u32) {
+pub extern "C" fn ui_set_workout(
+    running: bool,
+    start: u32,
+    seconds: u32,
+    steps: u32,
+    distance_m: u32,
+    kcal: u32,
+    avg_bpm: u32,
+    max_bpm: u32,
+) {
     with_ui(|ui| {
         let face = ui.screen(APP).global::<Face>();
         face.set_workout_running(running);
@@ -604,10 +764,26 @@ pub unsafe extern "C" fn ui_set_heart_log(x: *const u16, bpm: *const u8, n: u32)
     let (x, bpm) = if x.is_null() || bpm.is_null() {
         (&[][..], &[][..])
     } else {
-        unsafe { (core::slice::from_raw_parts(x, n as usize), core::slice::from_raw_parts(bpm, n as usize)) }
+        unsafe {
+            (
+                core::slice::from_raw_parts(x, n as usize),
+                core::slice::from_raw_parts(bpm, n as usize),
+            )
+        }
     };
-    let points: Vec<HeartPoint> = x.iter().zip(bpm).map(|(&x, &b)| HeartPoint { x: x as i32, bpm: b as i32 }).collect();
-    with_ui(|ui| ui.screen(APP).global::<Face>().set_heart_log(Rc::new(VecModel::from(points)).into()));
+    let points: Vec<HeartPoint> = x
+        .iter()
+        .zip(bpm)
+        .map(|(&x, &b)| HeartPoint {
+            x: x as i32,
+            bpm: b as i32,
+        })
+        .collect();
+    with_ui(|ui| {
+        ui.screen(APP)
+            .global::<Face>()
+            .set_heart_log(Rc::new(VecModel::from(points)).into())
+    });
 }
 
 /// The app on the app panel, -1 for none.
@@ -635,7 +811,13 @@ pub unsafe extern "C" fn ui_set_game(tiles: *const UiTile, score: u32, best: u32
     let tiles = unsafe { core::slice::from_raw_parts(tiles, 16) };
     with_ui(|ui| {
         for (i, t) in tiles.iter().enumerate() {
-            let tile = Tile { x: t.x as i32, y: t.y as i32, val: t.val as i32, pop: t.pop, anim: t.anim };
+            let tile = Tile {
+                x: t.x as i32,
+                y: t.y as i32,
+                val: t.val as i32,
+                pop: t.pop,
+                anim: t.anim,
+            };
             if ui.tiles.row_data(i) != Some(tile.clone()) {
                 ui.tiles.set_row_data(i, tile);
             }
@@ -648,11 +830,19 @@ pub unsafe extern "C" fn ui_set_game(tiles: *const UiTile, score: u32, best: u32
 }
 
 fn agenda_items(events: *const UiAgenda, n: u32) -> Vec<AgendaItem> {
-    let events = if events.is_null() { &[][..] } else { unsafe { core::slice::from_raw_parts(events, n as usize) } };
+    let events = if events.is_null() {
+        &[][..]
+    } else {
+        unsafe { core::slice::from_raw_parts(events, n as usize) }
+    };
     events
         .iter()
         .map(|e| {
-            let len = e.title.iter().position(|&b| b == 0).unwrap_or(e.title.len());
+            let len = e
+                .title
+                .iter()
+                .position(|&b| b == 0)
+                .unwrap_or(e.title.len());
             AgendaItem {
                 index: e.index as i32,
                 start: e.start as i32,
@@ -713,13 +903,18 @@ unsafe fn text(p: *const u8, len: u32) -> slint::SharedString {
     let bytes = unsafe { core::slice::from_raw_parts(p, len as usize) };
     match core::str::from_utf8(bytes) {
         Ok(s) => s.into(),
-        Err(e) => core::str::from_utf8(&bytes[..e.valid_up_to()]).unwrap_or("").into(),
+        Err(e) => core::str::from_utf8(&bytes[..e.valid_up_to()])
+            .unwrap_or("")
+            .into(),
     }
 }
 
-
 fn note_icon(name: &str) -> slint::SharedString {
-    if crate::icons::exists(name) { name.into() } else { slint::SharedString::new() }
+    if crate::icons::exists(name) {
+        name.into()
+    } else {
+        slint::SharedString::new()
+    }
 }
 
 #[unsafe(no_mangle)]
@@ -753,7 +948,9 @@ pub unsafe extern "C" fn ui_add_notification(
 
 #[unsafe(no_mangle)]
 pub extern "C" fn ui_show_notification(id: i32) {
-    let Some(note) = with_ui(|ui| ui.notes.iter().find(|n| n.id == id)).flatten() else { return };
+    let Some(note) = with_ui(|ui| ui.notes.iter().find(|n| n.id == id)).flatten() else {
+        return;
+    };
     each(|face| {
         face.set_notification_id(note.id);
         face.set_notification_icon(note.icon.clone());
@@ -769,7 +966,6 @@ pub extern "C" fn ui_hide_notification() {
     each(|face| face.set_notification_shown(false));
 }
 
-
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn ui_set_media(
     title: *const u8,
@@ -781,7 +977,13 @@ pub unsafe extern "C" fn ui_set_media(
     playing: bool,
     volume: i32,
 ) {
-    let (title, artist, album) = unsafe { (text(title, title_len), text(artist, artist_len), text(album, album_len)) };
+    let (title, artist, album) = unsafe {
+        (
+            text(title, title_len),
+            text(artist, artist_len),
+            text(album, album_len),
+        )
+    };
     each(|face| {
         face.set_media_title(title.clone());
         face.set_media_artist(artist.clone());
@@ -828,10 +1030,26 @@ pub extern "C" fn ui_has_panel(panel: u32) -> bool {
 #[unsafe(no_mangle)]
 pub extern "C" fn ui_has_app(app: i32) -> bool {
     const APPS: [bool; 14] = [
-        BUILD_MUSIC, BUILD_SETTINGS, BUILD_ALARM, BUILD_TIMER, BUILD_STOPWATCH, BUILD_WEATHER, BUILD_HEART, BUILD_FLASHLIGHT,
-        BUILD_CALCULATOR, BUILD_DIAMONDS, BUILD_AGENDA, BUILD_ACTIVITY, BUILD_STEPS && !BUILD_LAUNCHER, BUILD_COMPASS,
+        BUILD_MUSIC,
+        BUILD_SETTINGS,
+        BUILD_ALARM,
+        BUILD_TIMER,
+        BUILD_STOPWATCH,
+        BUILD_WEATHER,
+        BUILD_HEART,
+        BUILD_FLASHLIGHT,
+        BUILD_CALCULATOR,
+        BUILD_DIAMONDS,
+        BUILD_AGENDA,
+        BUILD_ACTIVITY,
+        BUILD_STEPS && !BUILD_LAUNCHER,
+        BUILD_COMPASS,
     ];
-    usize::try_from(app).ok().and_then(|a| APPS.get(a)).copied().unwrap_or(false)
+    usize::try_from(app)
+        .ok()
+        .and_then(|a| APPS.get(a))
+        .copied()
+        .unwrap_or(false)
 }
 
 /// Whether the build has watchface: the digital one, or the classic one.
@@ -843,9 +1061,20 @@ pub extern "C" fn ui_has_face(watchface: i32) -> bool {
 /// Whether the build has the launcher layout, numbered as the Launcher setting numbers them.
 #[unsafe(no_mangle)]
 pub extern "C" fn ui_has_layout(layout: i32) -> bool {
-    const LAYOUTS: [bool; 7] =
-        [BUILD_LAUNCHER, BUILD_LAUNCHER, BUILD_THREE_ICONS, BUILD_TWO_COLUMNS, BUILD_TURBO_LIST, BUILD_THREE_BY_THREE, BUILD_SPEED_DIAL];
-    usize::try_from(layout).ok().and_then(|l| LAYOUTS.get(l)).copied().unwrap_or(false)
+    const LAYOUTS: [bool; 7] = [
+        BUILD_LAUNCHER,
+        BUILD_LAUNCHER,
+        BUILD_THREE_ICONS,
+        BUILD_TWO_COLUMNS,
+        BUILD_TURBO_LIST,
+        BUILD_THREE_BY_THREE,
+        BUILD_SPEED_DIAL,
+    ];
+    usize::try_from(layout)
+        .ok()
+        .and_then(|l| LAYOUTS.get(l))
+        .copied()
+        .unwrap_or(false)
 }
 
 /// Which panel the stack has on screen, under any app.
@@ -863,7 +1092,8 @@ fn show(ui: &mut Ui, panel: usize) {
     ui.shown = panel;
     // The screen on show goes before the next one is made: the heap may not have room for both.
     ui.screens[0].set_kind(-1);
-    i_slint_core::window::WindowInner::from_pub(ui.panels[0].window.window()).ensure_tree_instantiated();
+    i_slint_core::window::WindowInner::from_pub(ui.panels[0].window.window())
+        .ensure_tree_instantiated();
     ui.screens[0].set_kind(panel as i32);
     ui.panels[0].window.request_redraw();
 }
@@ -882,17 +1112,36 @@ pub unsafe extern "C" fn ui_launcher_colors(out: *mut UiColors) -> bool {
         }
         // The speed dial wraps, from the last app back to the first.
         let wrap = layout == 6;
-        let pos = screen.global::<Face>().get_launcher_position().clamp(0.0, if wrap { n } else { n - 1 } as f32);
+        let pos = screen
+            .global::<Face>()
+            .get_launcher_position()
+            .clamp(0.0, if wrap { n } else { n - 1 } as f32);
         let (i, t) = (pos as usize % n, pos - (pos as usize) as f32);
         let a = apps.row_data(i).unwrap();
-        let b = apps.row_data(if wrap { (i + 1) % n } else { (i + 1).min(n - 1) }).unwrap();
+        let b = apps
+            .row_data(if wrap {
+                (i + 1) % n
+            } else {
+                (i + 1).min(n - 1)
+            })
+            .unwrap();
         let mix = |x: slint::Color, y: slint::Color| {
             let c = |p: u8, q: u8| (p as f32 * (1.0 - t) + q as f32 * t) as u8;
-            UiRgb { r: c(x.red(), y.red()), g: c(x.green(), y.green()), b: c(x.blue(), y.blue()) }
+            UiRgb {
+                r: c(x.red(), y.red()),
+                g: c(x.green(), y.green()),
+                b: c(x.blue(), y.blue()),
+            }
         };
-        unsafe { *out = UiColors { center: mix(a.center, b.center), outer: mix(a.outer, b.outer) } };
+        unsafe {
+            *out = UiColors {
+                center: mix(a.center, b.center),
+                outer: mix(a.outer, b.outer),
+            }
+        };
         true
-    }).unwrap_or(false)
+    })
+    .unwrap_or(false)
 }
 
 /// The background colours of an app; false for an unknown app.
@@ -900,15 +1149,22 @@ pub unsafe extern "C" fn ui_launcher_colors(out: *mut UiColors) -> bool {
 pub unsafe extern "C" fn ui_app_colors(app: i32, out: *mut UiColors) -> bool {
     with_ui(|ui| {
         let apps = ui.screen(LAUNCHER).global::<Apps>().get_list();
-        let Some(a) = apps.iter().find(|a| a.id == app) else { return false };
+        let Some(a) = apps.iter().find(|a| a.id == app) else {
+            return false;
+        };
         if out.is_null() {
             return false;
         }
-        unsafe { *out = UiColors { center: rgb(a.center), outer: rgb(a.outer) } };
+        unsafe {
+            *out = UiColors {
+                center: rgb(a.center),
+                outer: rgb(a.outer),
+            }
+        };
         true
-    }).unwrap_or(false)
+    })
+    .unwrap_or(false)
 }
-
 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn ui_set_settings(settings: *const UiSettings) {
@@ -942,7 +1198,11 @@ pub unsafe extern "C" fn ui_set_settings(settings: *const UiSettings) {
 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn ui_set_build(build: *const u8) {
-    let len = if build.is_null() { 0 } else { unsafe { core::ffi::CStr::from_ptr(build as *const core::ffi::c_char) }.count_bytes() };
+    let len = if build.is_null() {
+        0
+    } else {
+        unsafe { core::ffi::CStr::from_ptr(build as *const core::ffi::c_char) }.count_bytes()
+    };
     let build = unsafe { text(build, len as u32) };
     each(|face| face.set_build(build.clone()));
 }
@@ -950,7 +1210,11 @@ pub unsafe extern "C" fn ui_set_build(build: *const u8) {
 /// The Bluetooth address as text and the seconds since boot, for About.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn ui_set_info(bt_address: *const u8, uptime: u32) {
-    let len = if bt_address.is_null() { 0 } else { unsafe { core::ffi::CStr::from_ptr(bt_address as *const core::ffi::c_char) }.count_bytes() };
+    let len = if bt_address.is_null() {
+        0
+    } else {
+        unsafe { core::ffi::CStr::from_ptr(bt_address as *const core::ffi::c_char) }.count_bytes()
+    };
     let address = unsafe { text(bt_address, len as u32) };
     each(|face| {
         face.set_bt_address(address.clone());
@@ -967,28 +1231,38 @@ pub extern "C" fn ui_set_face(watchface: i32, nightstand_setting: bool, nightsta
     });
 }
 
-
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn ui_set_alarms(alarms: *const UiAlarm, n: u32) {
-    let alarms = if alarms.is_null() { &[][..] } else { unsafe { core::slice::from_raw_parts(alarms, n as usize) } };
+    let alarms = if alarms.is_null() {
+        &[][..]
+    } else {
+        unsafe { core::slice::from_raw_parts(alarms, n as usize) }
+    };
     let items = alarms
         .iter()
-        .map(|a| AlarmItem { hour: a.hour as i32, minute: a.minute as i32, days: a.days as i32, on: a.on })
+        .map(|a| AlarmItem {
+            hour: a.hour as i32,
+            minute: a.minute as i32,
+            days: a.days as i32,
+            on: a.on,
+        })
         .collect::<Vec<_>>();
     with_ui(|ui| ui.alarms.set_vec(items));
 }
-
 
 /// The next thing the user did, oldest first; false when there is none.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn ui_next_event(out: *mut UiEvent) -> bool {
     with_ui(|ui| {
-        let Some(e) = ui.events.borrow_mut().pop_front() else { return false };
+        let Some(e) = ui.events.borrow_mut().pop_front() else {
+            return false;
+        };
         if !out.is_null() {
             unsafe { *out = e };
         }
         true
-    }).unwrap_or(false)
+    })
+    .unwrap_or(false)
 }
 
 #[unsafe(no_mangle)]
@@ -1010,7 +1284,11 @@ pub extern "C" fn ui_set_timer(ms: u32, set_ms: u32, running: bool) {
 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn ui_set_laps(ms: *const u32, n: u32) {
-    let laps = if ms.is_null() { &[][..] } else { unsafe { core::slice::from_raw_parts(ms, n as usize) } };
+    let laps = if ms.is_null() {
+        &[][..]
+    } else {
+        unsafe { core::slice::from_raw_parts(ms, n as usize) }
+    };
     let laps: Vec<i32> = laps.iter().map(|&m| m as i32).collect();
     each(|face| face.set_stopwatch_laps(Rc::new(VecModel::from(laps.clone())).into()));
 }
@@ -1023,8 +1301,6 @@ pub extern "C" fn ui_set_stopwatch(ms: u32, running: bool) {
     });
 }
 
-
-
 #[unsafe(no_mangle)]
 pub extern "C" fn ui_set_app(app: i32) {
     // As show(): the app on show goes before the next one is made.
@@ -1034,7 +1310,8 @@ pub extern "C" fn ui_set_app(app: i32) {
         let open = face.get_app();
         if app >= 0 && open >= 0 && open != app {
             face.set_app(-1);
-            i_slint_core::window::WindowInner::from_pub(ui.panels[0].window.window()).ensure_tree_instantiated();
+            i_slint_core::window::WindowInner::from_pub(ui.panels[0].window.window())
+                .ensure_tree_instantiated();
         }
     });
     each(|face| {
@@ -1055,7 +1332,9 @@ pub unsafe extern "C" fn ui_page(i: u32, sideways: *mut bool) -> i32 {
     .unwrap_or((false, false));
     let page = PAGES
         .iter()
-        .filter(|p| !BUILD_LAUNCHER && (heart || p.0 != HEART_APP) && (compass || p.0 != COMPASS_APP))
+        .filter(|p| {
+            !BUILD_LAUNCHER && (heart || p.0 != HEART_APP) && (compass || p.0 != COMPASS_APP)
+        })
         .nth(i as usize);
     if let (Some(p), false) = (page, sideways.is_null()) {
         unsafe { *sideways = p.1 };
@@ -1094,7 +1373,6 @@ pub extern "C" fn ui_app_peek_end(back: bool) {
     });
 }
 
-
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn ui_set_weather(
     city: *const u8,
@@ -1104,8 +1382,18 @@ pub unsafe extern "C" fn ui_set_weather(
     min_c: *const i32,
     max_c: *const i32,
 ) {
-    let n = if ids.is_null() || min_c.is_null() || max_c.is_null() { 0 } else { days as usize };
-    let day = |i: usize| unsafe { Day { id: *ids.add(i), min: *min_c.add(i), max: *max_c.add(i) } };
+    let n = if ids.is_null() || min_c.is_null() || max_c.is_null() {
+        0
+    } else {
+        days as usize
+    };
+    let day = |i: usize| unsafe {
+        Day {
+            id: *ids.add(i),
+            min: *min_c.add(i),
+            max: *max_c.add(i),
+        }
+    };
     let city = unsafe { text(city, city_len) };
     let today = if n > 0 { day(0) } else { Day::default() };
     each(|face| {
@@ -1128,7 +1416,8 @@ pub extern "C" fn ui_modal() -> bool {
     with_ui(|ui| {
         let face = ui.screen(OVERLAY).global::<Face>();
         face.get_notification_shown() || face.get_passkey() >= 0 || face.get_alarm_ringing()
-    }).unwrap_or(false)
+    })
+    .unwrap_or(false)
 }
 
 /// When the touch handed to ui_touch next was reported, so a velocity is not thrown off by
@@ -1145,7 +1434,9 @@ pub extern "C" fn ui_touch(panel: u32, kind: i32, x: i32, y: i32) {
         show(ui, panel as usize);
         #[cfg(feature = "mcu")]
         let panel = 0;
-        let Some(panel) = ui.panels.get(panel as usize) else { return };
+        let Some(panel) = ui.panels.get(panel as usize) else {
+            return;
+        };
         let window = panel.window.window();
         let position = PhysicalPosition::new(x, y).to_logical(window.scale_factor());
         let button = PointerEventButton::Left;
@@ -1177,20 +1468,40 @@ pub extern "C" fn ui_scroll(panel: u32, x: i32, y: i32, dy: i32, steps: i32) {
         let face = ui.screen(panel as usize).global::<Face>();
         let turn = face.get_crown_turn().wrapping_add(1);
         // Turns since the last ui_tick go out as one, unless a change handler has run since.
-        let (dy, steps) = match ui.turn.filter(|t| t.panel == panel && face.get_crown_taken() != t.turn) {
+        let (dy, steps) = match ui
+            .turn
+            .filter(|t| t.panel == panel && face.get_crown_taken() != t.turn)
+        {
             Some(t) => (dy + t.dy, steps + t.steps),
             None => (dy, steps),
         };
         face.set_crown_steps(steps);
         face.set_crown_turn(turn);
-        ui.turn = Some(Turn { panel, x, y, dy, steps, turn });
+        ui.turn = Some(Turn {
+            panel,
+            x,
+            y,
+            dy,
+            steps,
+            turn,
+        });
     });
 }
 
 /// The scroll of a turn no spinner or selector took.
 fn scroll_turn() {
     with_ui(|ui| {
-        let Some(Turn { panel, x, y, dy, turn, .. }) = ui.turn.take() else { return };
+        let Some(Turn {
+            panel,
+            x,
+            y,
+            dy,
+            turn,
+            ..
+        }) = ui.turn.take()
+        else {
+            return;
+        };
         if ui.screen(panel as usize).global::<Face>().get_crown_taken() == turn {
             return;
         }
@@ -1198,7 +1509,9 @@ fn scroll_turn() {
         show(ui, panel as usize);
         #[cfg(feature = "mcu")]
         let panel = 0;
-        let Some(panel) = ui.panels.get(panel as usize) else { return };
+        let Some(panel) = ui.panels.get(panel as usize) else {
+            return;
+        };
         let window = panel.window.window();
         let scale = window.scale_factor();
         let position = PhysicalPosition::new(x, y).to_logical(scale);
@@ -1236,7 +1549,11 @@ pub extern "C" fn ui_tick() {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn ui_next_ms() -> u32 {
-    let Some(animating) = with_ui(|ui| ui.panels.iter().any(|p| p.window.window().has_active_animations())) else {
+    let Some(animating) = with_ui(|ui| {
+        ui.panels
+            .iter()
+            .any(|p| p.window.window().has_active_animations())
+    }) else {
         return u32::MAX;
     };
     if animating {
@@ -1250,13 +1567,22 @@ pub extern "C" fn ui_next_ms() -> u32 {
 
 #[cfg(not(feature = "mcu"))]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn ui_update(panel: u32, x: *mut u32, y: *mut u32, w: *mut u32, h: *mut u32) -> bool {
+pub unsafe extern "C" fn ui_update(
+    panel: u32,
+    x: *mut u32,
+    y: *mut u32,
+    w: *mut u32,
+    h: *mut u32,
+) -> bool {
     with_ui(|ui| {
-        let Some(panel) = ui.panels.get_mut(panel as usize) else { return false };
+        let Some(panel) = ui.panels.get_mut(panel as usize) else {
+            return false;
+        };
         let mut region = None;
         let (layer, stride, width, height) = (&mut *panel.layer, ui.stride, ui.width, ui.height);
         panel.window.draw_if_needed(|renderer| {
-            region = Some(renderer.render_into_buffer(&mut GpuLayer::new(layer, stride, width, height)))
+            region =
+                Some(renderer.render_into_buffer(&mut GpuLayer::new(layer, stride, width, height)))
         });
         let Some(region) = region else { return false };
         let origin = region.bounding_box_origin();
@@ -1276,7 +1602,8 @@ pub unsafe extern "C" fn ui_update(panel: u32, x: *mut u32, y: *mut u32, w: *mut
             }
         }
         true
-    }).unwrap_or(false)
+    })
+    .unwrap_or(false)
 }
 
 #[cfg(not(feature = "mcu"))]
@@ -1297,7 +1624,10 @@ pub unsafe extern "C" fn ui_render(buf: *mut u32, stride_px: u32, dx: i32, dy: i
         }
         let fb = unsafe { core::slice::from_raw_parts_mut(buf, stride * ui.height) };
         let (w, h) = (ui.width as i32, ui.height as i32);
-        for (layer, (dx, dy)) in [(&ui.panels[0].layer, (dx.clamp(-w, w), dy.clamp(-h, h))), (&ui.panels[OVERLAY].layer, (0, 0))] {
+        for (layer, (dx, dy)) in [
+            (&ui.panels[0].layer, (dx.clamp(-w, w), dy.clamp(-h, h))),
+            (&ui.panels[OVERLAY].layer, (0, 0)),
+        ] {
             let (x0, x1) = (dx.max(0) as usize, (w + dx).min(w) as usize);
             for y in dy.max(0) as usize..(h + dy).min(h) as usize {
                 let sy = (y as i32 - dy) as usize;
@@ -1326,7 +1656,9 @@ pub unsafe extern "C" fn ui_render(buf: *mut u32, stride_px: u32, dx: i32, dy: i
 #[unsafe(no_mangle)]
 pub extern "C" fn ui_repaint(panel: u32, gpu: bool) {
     with_ui(|ui| {
-        let Some(panel) = ui.panels.get_mut(panel as usize) else { return };
+        let Some(panel) = ui.panels.get_mut(panel as usize) else {
+            return;
+        };
         let (layer, stride, width, height) = (&mut *panel.layer, ui.stride, ui.width, ui.height);
         panel.window.request_redraw();
         panel.window.draw_if_needed(|renderer| {
@@ -1382,17 +1714,39 @@ impl slint::platform::software_renderer::LineBufferProvider for &mut Display<'_>
         }
     }
 
-    fn process_line(&mut self, line: usize, range: core::ops::Range<usize>, render_fn: impl FnOnce(&mut [Self::TargetPixel])) {
+    fn process_line(
+        &mut self,
+        line: usize,
+        range: core::ops::Range<usize>,
+        render_fn: impl FnOnce(&mut [Self::TargetPixel]),
+    ) {
         let px = &mut self.line[..range.len()];
         render_fn(px);
         unsafe {
-            ui_line_over(line as u32, range.start as u32, px.len() as u32, px.as_mut_ptr() as *mut u16);
-            ui_draw_line(line as u32, range.start as u32, px.len() as u32, px.as_ptr() as *const u16);
+            ui_line_over(
+                line as u32,
+                range.start as u32,
+                px.len() as u32,
+                px.as_mut_ptr() as *mut u16,
+            );
+            ui_draw_line(
+                line as u32,
+                range.start as u32,
+                px.len() as u32,
+                px.as_ptr() as *const u16,
+            );
         }
     }
 
     fn fill_background(line: usize, start: usize, buffer: &mut [Self::TargetPixel]) -> bool {
-        unsafe { ui_line_under(line as u32, start as u32, buffer.len() as u32, buffer.as_mut_ptr() as *mut u16) };
+        unsafe {
+            ui_line_under(
+                line as u32,
+                start as u32,
+                buffer.len() as u32,
+                buffer.as_mut_ptr() as *mut u16,
+            )
+        };
         if BUILD_HEART || BUILD_STEPS {
             crate::arc::paint(line, start, buffer);
         }
@@ -1441,7 +1795,10 @@ pub extern "C" fn ui_mark_dirty(x: u32, y: u32, w: u32, h: u32) {
 pub extern "C" fn ui_draw(panel: u32, whole: bool) -> bool {
     with_ui(|ui| {
         show(ui, panel as usize);
-        let mut display = Display { line: &mut ui.line, started: false };
+        let mut display = Display {
+            line: &mut ui.line,
+            started: false,
+        };
         let window = &ui.panels[0].window;
         // Marked rather than drawn as a new buffer: going back to a reused one clears the
         // renderer's cache, which makes the draw after this one whole too.
@@ -1453,10 +1810,13 @@ pub extern "C" fn ui_draw(panel: u32, whole: bool) -> bool {
         // made first: shown before that, they would wait for the next draw.
         i_slint_core::window::WindowInner::from_pub(window.window()).ensure_tree_instantiated();
         let digital = !BUILD_CLASSIC || ui.screens[0].global::<Face>().get_watchface() == 0;
-        crate::ring::show(ui.shown == 0 && digital, |x, y, w, h| mark_dirty(window, x, y, w, h));
+        crate::ring::show(ui.shown == 0 && digital, |x, y, w, h| {
+            mark_dirty(window, x, y, w, h)
+        });
         if BUILD_HEART || BUILD_STEPS {
             let app = ui.screens[0].global::<Face>().get_app();
-            let arc = ui.shown == APP && ((BUILD_HEART && app == HEART_APP) || (BUILD_STEPS && app == STEPS_APP));
+            let arc = ui.shown == APP
+                && ((BUILD_HEART && app == HEART_APP) || (BUILD_STEPS && app == STEPS_APP));
             if let Some((x, y, w, h)) = crate::arc::show(arc) {
                 mark_dirty(window, x, y, w, h);
             }

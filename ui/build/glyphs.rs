@@ -29,7 +29,11 @@ pub struct Face {
 impl Chars {
     fn list(&self) -> Vec<char> {
         let mut v: Vec<char> = match self {
-            Chars::Text => (' '..='~').chain('À'..='ÿ').filter(|&c| c != '×' && c != '÷').chain("°‘’“”–—…•€●".chars()).collect(),
+            Chars::Text => (' '..='~')
+                .chain('À'..='ÿ')
+                .filter(|&c| c != '×' && c != '÷')
+                .chain("°‘’“”–—…•€●".chars())
+                .collect(),
             Chars::Only(s) => s.chars().chain([' ']).collect(),
         };
         v.sort();
@@ -70,13 +74,30 @@ pub fn write(out: &std::path::Path, faces: &[Face]) {
         let charmap = font.charmap();
         let advances = font.glyph_metrics(size, LocationRef::default());
         let outlines = font.outline_glyphs();
-        let chars: Vec<char> = face.chars.list().into_iter().filter(|&c| charmap.map(c).is_some()).collect();
-        writeln!(rust, "static GLYPHS_{n}: [BitmapGlyph; {}] = [", chars.len()).unwrap();
+        let chars: Vec<char> = face
+            .chars
+            .list()
+            .into_iter()
+            .filter(|&c| charmap.map(c).is_some())
+            .collect();
+        writeln!(
+            rust,
+            "static GLYPHS_{n}: [BitmapGlyph; {}] = [",
+            chars.len()
+        )
+        .unwrap();
         for &c in &chars {
             let gid = charmap.map(c).unwrap();
             let advance = (advances.advance_width(gid).unwrap_or(0.0) * 64.0).round() as i16;
             let mut pen = Flatten::default();
-            outlines.get(gid).unwrap().draw(DrawSettings::unhinted(size, LocationRef::default()), &mut pen).unwrap();
+            outlines
+                .get(gid)
+                .unwrap()
+                .draw(
+                    DrawSettings::unhinted(size, LocationRef::default()),
+                    &mut pen,
+                )
+                .unwrap();
             pen.close();
             if pen.segs.is_empty() {
                 writeln!(rust, "    BitmapGlyph {{ x: 0, y: 0, width: 0, height: 0, x_advance: {advance}, data: Slice::from_slice(&[]) }},").unwrap();
@@ -87,9 +108,20 @@ pub fn write(out: &std::path::Path, faces: &[Face]) {
                 (b.0.min(p.0), b.1.min(p.1), b.2.max(p.0), b.3.max(p.1))
             });
             // A pixel of margin all round, as the renderer expects; y is up from the baseline.
-            let (w, h) = ((x1 - x0 + 2.0).ceil() as usize, (y1 - y0 + 2.0).ceil() as usize);
-            let shape = [Outline { segs: pen.segs, evenodd: false }];
-            let field = sdf::field(&shape, w, h, |c, r| (x0 - 1.0 + c as f32 + 0.5, y0 - 1.0 + (h - 1 - r) as f32 + 0.5));
+            let (w, h) = (
+                (x1 - x0 + 2.0).ceil() as usize,
+                (y1 - y0 + 2.0).ceil() as usize,
+            );
+            let shape = [Outline {
+                segs: pen.segs,
+                evenodd: false,
+            }];
+            let field = sdf::field(&shape, w, h, |c, r| {
+                (
+                    x0 - 1.0 + c as f32 + 0.5,
+                    y0 - 1.0 + (h - 1 - r) as f32 + 0.5,
+                )
+            });
             writeln!(
                 rust,
                 "    BitmapGlyph {{ x: {}, y: {}, width: {w}, height: {h}, x_advance: {advance}, data: Slice::from_slice({} as &[u8]) }},",
@@ -118,6 +150,12 @@ pub fn write(out: &std::path::Path, faces: &[Face]) {
             ));
         }
     }
-    writeln!(rust, "pub static FONTS: [BitmapFont; {}] = [\n{}\n];", fonts.len(), fonts.join("\n")).unwrap();
+    writeln!(
+        rust,
+        "pub static FONTS: [BitmapFont; {}] = [\n{}\n];",
+        fonts.len(),
+        fonts.join("\n")
+    )
+    .unwrap();
     std::fs::write(out.join("fonts.rs"), rust).unwrap();
 }
