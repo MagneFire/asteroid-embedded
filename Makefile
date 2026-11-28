@@ -553,7 +553,7 @@ $(BUILD)/test/%: tests/%.c $(HOST_SRCS) $(wildcard tests/*.h src/*.h src/*/*.h)
 	$(HOSTCC) $(HOST_CFLAGS) $< $(HOST_SRCS) -lm -o $@
 
 # Run alongside each other; each test's output is shown whole once it is done.
-TESTS := console clockapps calc game agenda orient rotation actions power \
+TESTS := console fmt clockapps calc game agenda orient rotation actions power \
 	   sched events steps fitness workout hrlog hr_accept gauge stc3117 bq27421 backlight \
 	   mxt fts hx852x smem mdt smd wcnss_msg m4 nanohub tsl2584 al3320 tsl258x \
 	   auto_brightness ramoops soft sgx_compose qcom_compose emmc squashfs \

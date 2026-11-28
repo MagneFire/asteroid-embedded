@@ -1,5 +1,6 @@
 /* Minimal vsnprintf: %c %s %d %i %u %x %X %p %%, flags '-' '0', width,
- * .precision (for %s), 'l' and 'z' accepted and ignored (32-bit). */
+ * .precision and .* (for %s), 'h' 'l' 'z' accepted and ignored (32-bit).
+ */
 #include <stdarg.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -30,7 +31,7 @@ int vsnprintf(char *buf, size_t n, const char *fmt, va_list ap)
 	struct out o = { buf, n, 0 };
 	for (; *fmt; fmt++) {
 		if (*fmt != '%') { put(&o, *fmt); continue; }
-		fmt++;
+		const char *start = fmt++;
 		int left = 0, zero = 0, width = 0, prec = -1;
 		for (;; fmt++) {
 			if (*fmt == '-') left = 1;
@@ -38,8 +39,18 @@ int vsnprintf(char *buf, size_t n, const char *fmt, va_list ap)
 			else break;
 		}
 		while (*fmt >= '0' && *fmt <= '9') width = width * 10 + (*fmt++ - '0');
-		if (*fmt == '.') { fmt++; prec = 0; while (*fmt >= '0' && *fmt <= '9') prec = prec * 10 + (*fmt++ - '0'); }
-		while (*fmt == 'l' || *fmt == 'z') fmt++;
+		if (*fmt == '.') {
+			fmt++;
+			if (*fmt == '*') {
+				fmt++;
+				prec = va_arg(ap, int);
+				if (prec < 0) prec = -1;
+			} else {
+				prec = 0;
+				while (*fmt >= '0' && *fmt <= '9') prec = prec * 10 + (*fmt++ - '0');
+			}
+		}
+		while (*fmt == 'h' || *fmt == 'l' || *fmt == 'z') fmt++;
 		char num[24]; const char *s = num; int slen; int neg = 0;
 		switch (*fmt) {
 		case 'c': num[0] = (char)va_arg(ap, int); num[1] = 0; break;
@@ -54,16 +65,23 @@ int vsnprintf(char *buf, size_t n, const char *fmt, va_list ap)
 		case 'X': utoa_base(num, va_arg(ap, unsigned), 16, 1); break;
 		case 'p': utoa_base(num, (unsigned long)(uintptr_t)va_arg(ap, void *), 16, 0); break;
 		case '%': put(&o, '%'); continue;
-		default: put(&o, '%'); put(&o, *fmt); continue;
+		default:
+			for (fmt = start; *fmt; fmt++) put(&o, *fmt);
+			goto done;
 		}
-		slen = (int)strlen(s);
-		if (prec >= 0 && *fmt == 's' && slen > prec) slen = prec;
+		if (*fmt == 's' && prec >= 0) {
+			slen = 0;
+			while (slen < prec && s[slen]) slen++;
+		} else {
+			slen = (int)strlen(s);
+		}
 		int total = slen + neg;
 		if (!left) pad(&o, width - total, zero && *fmt != 's' ? '0' : ' ');
 		if (neg) put(&o, '-');
 		for (int i = 0; i < slen; i++) put(&o, s[i]);
 		if (left) pad(&o, width - total, ' ');
 	}
+done:
 	if (n) buf[o.len < n ? o.len : n - 1] = 0;
 	return (int)o.len;
 }
