@@ -77,15 +77,22 @@ def symbolize(text):
     if not addrs:
         return
     cross = os.environ.get("CROSS", "arm-none-eabi-")
-    r = subprocess.run([cross + "addr2line", "-e", ELF, "-f", "-C", "-i", *addrs],
+    r = subprocess.run([cross + "addr2line", "-e", ELF, "-a", "-f", "-C", "-i", *addrs],
                        capture_output=True, text=True)
     lines = r.stdout.splitlines()
     print("symbols:")
-    for i, a in enumerate(addrs):
-        fn = lines[2 * i] if 2 * i < len(lines) else "?"
-        loc = lines[2 * i + 1] if 2 * i + 1 < len(lines) else "?"
+    addr = "?"
+    i = 0
+    while i < len(lines):
+        if re.fullmatch(r"0x[0-9a-fA-F]+", lines[i]):
+            addr = lines[i][2:]
+            i += 1
+            continue
+        fn = lines[i]
+        loc = lines[i + 1] if i + 1 < len(lines) else "?"
+        i += 2
         if fn != "??":
-            print("  %s  %s  %s" % (a, fn, loc.replace(os.getcwd() + "/", "")))
+            print("  %s  %s  %s" % (addr, fn, loc.replace(os.getcwd() + "/", "")))
 
 def show(blob, tail):
     if len(blob) == REGION_SIZE_8009:
