@@ -290,20 +290,31 @@ textbench:
 	cd ui/textbench && PATH="$(dir $(CARGO)):$$PATH" $(CARGO) run --release \
 		--target $$(PATH="$(dir $(CARGO)):$$PATH" rustc -vV | sed -n 's/^host: //p') --target-dir $(abspath build/textbench)
 
-RUFF       ?= $(if $(shell command -v uv 2>/dev/null),uvx ruff@0.17.6,ruff)
-SHELLCHECK ?= $(if $(shell command -v uv 2>/dev/null),uvx --from shellcheck-py==0.11.0.1 shellcheck,shellcheck)
+RUFF         ?= $(if $(shell command -v uv 2>/dev/null),uvx ruff@0.17.6,ruff)
+SHELLCHECK   ?= $(if $(shell command -v uv 2>/dev/null),uvx --from shellcheck-py==0.11.0.1 shellcheck,shellcheck)
+CLANG_FORMAT ?= $(if $(shell command -v uv 2>/dev/null),uvx clang-format@23.1.5,clang-format)
 
 lint-src:
 	$(RUFF) check tools tests
+	$(RUFF) format --check tools tests
 	$(SHELLCHECK) tools/ui-mcu/*.sh
 	$(PYTHON) tools/fmtcheck.py
+	find src tests tools -name '*.[ch]' -print0 | xargs -0 $(CLANG_FORMAT) --dry-run -Werror
 
 lint-ui:
+	cd ui && $(UI_CARGO_ENV) $(CARGO) fmt --check
 	cd ui && $(UI_CARGO_ENV) $(CARGO) clippy --no-deps $(UI_CARGO_ARGS) -- -D warnings
 
 lint-textbench:
+	cd ui/textbench && PATH="$(dir $(CARGO)):$$PATH" $(CARGO) fmt --check
 	cd ui/textbench && PATH="$(dir $(CARGO)):$$PATH" $(CARGO) clippy --no-deps --release \
 		--target $$(PATH="$(dir $(CARGO)):$$PATH" rustc -vV | sed -n 's/^host: //p') --target-dir $(abspath build/textbench) -- -D warnings
+
+format:
+	find src tests tools -name '*.[ch]' -print0 | xargs -0 $(CLANG_FORMAT) -i
+	$(RUFF) format tools tests
+	cd ui && $(UI_CARGO_ENV) $(CARGO) fmt
+	cd ui/textbench && PATH="$(dir $(CARGO)):$$PATH" $(CARGO) fmt
 
 lint:
 	$(MAKE) lint-src
@@ -613,4 +624,4 @@ clean:
 
 -include $(OBJS:.o=.d)
 .PHONY: all run preview textbench disasm test clean swdtool ramtest FORCE bench-soft \
-        lint lint-src lint-ui lint-textbench
+        lint lint-src lint-ui lint-textbench format

@@ -1,0 +1,11 @@
+# One-time formatting commits. Configure locally with:
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# build: Format C sources with clang-format
+8023df143a505e4005783d91a5860dc46c132ec8
+
+# ui: Format Rust sources with rustfmt
+164e6fe54e7103831171d94abebb19e48957fce7
+
+# tools: Format Python scripts with Ruff
+c1eea635a9694e5a48649cd210db818351aabf08
