@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "asteroid.h"
+#include "lib/fdt.h"
 #include "soc/max17050.h"
 
 const struct touch_driver touch_rmi4, touch_it7260, touch_mxt, touch_fts, touch_hx852x;
@@ -257,6 +258,60 @@ int main(int argc, char **argv)
 	CHECK(!board_sturgeon.light && !board_sparrow.light);
 	for (unsigned i = 0; i < sizeof board_smelt.unused_ldos; i++)
 		CHECK(board_smelt.unused_ldos[i] != board_smelt.light_pins.ldo);
+
+	/* Malformed device trees must not read out of bounds. */
+	{
+		uint8_t buf[128];
+		uint32_t len = 0;
+		static const uint32_t hdr[10] = {
+			0xd00dfeed, 0, 40, 0, 40, 17, 16, 0, 0, 0
+		};
+#define PUT32(b, o, v) do { (b)[o] = (uint8_t)((v) >> 24); (b)[(o)+1] = (uint8_t)((v) >> 16); \
+	(b)[(o)+2] = (uint8_t)((v) >> 8); (b)[(o)+3] = (uint8_t)(v); } while (0)
+#define INIT_FDT(ssize, strsize) do { memset(buf, 0, sizeof buf); \
+	for (unsigned k = 0; k < 10; k++) PUT32(buf, k * 4, hdr[k]); \
+	PUT32(buf, 4, 40 + (ssize) + (strsize)); \
+	PUT32(buf, 12, 40 + (ssize)); \
+	PUT32(buf, 32, (strsize)); \
+	PUT32(buf, 36, (ssize)); } while (0)
+
+		/* Extra FDT_END_NODE followed by FDT_BEGIN_NODE. */
+		INIT_FDT(20, 4);
+		PUT32(buf, 40, 2); /* FDT_END_NODE */
+		PUT32(buf, 44, 1); /* FDT_BEGIN_NODE */
+		memcpy(buf + 48, "chosen", 7);
+		PUT32(buf, 56, 9); /* FDT_END */
+		CHECK(fdt_prop(buf, "/chosen", "x", &len) == NULL);
+
+		/* Unterminated node name reaching struct end. */
+		INIT_FDT(8, 4);
+		PUT32(buf, 40, 1); /* FDT_BEGIN_NODE */
+		memcpy(buf + 44, "abcd", 4);
+		CHECK(fdt_prop(buf, "/abcd", "x", &len) == NULL);
+
+		/* Property length past the end of the struct block. */
+		INIT_FDT(20, 4);
+		PUT32(buf, 40, 1); /* FDT_BEGIN_NODE "" */
+		PUT32(buf, 48, 3); /* FDT_PROP */
+		PUT32(buf, 52, 64); /* plen > rem */
+		PUT32(buf, 56, 0); /* nameoff */
+		CHECK(fdt_prop(buf, "/", "x", &len) == NULL);
+
+		/* Property nameoff past the strings block, and unterminated string. */
+		INIT_FDT(24, 4);
+		PUT32(buf, 40, 1); /* FDT_BEGIN_NODE "" */
+		PUT32(buf, 48, 3); /* FDT_PROP */
+		PUT32(buf, 52, 0); /* plen */
+		PUT32(buf, 56, 99); /* nameoff past strings_size */
+		PUT32(buf, 60, 9); /* FDT_END */
+		CHECK(fdt_prop(buf, "/", "x", &len) == NULL);
+
+		PUT32(buf, 56, 0);
+		memcpy(buf + 64, "xxxx", 4); /* no NUL in strings block */
+		CHECK(fdt_prop(buf, "/", "xxxx", &len) == NULL);
+#undef PUT32
+#undef INIT_FDT
+	}
 
 	puts(failures ? "board_test: FAILED" : "board_test: ok");
 	return failures != 0;
