@@ -8,6 +8,7 @@
 #                 a -j given on the command line)
 # make run        boot it over fastboot, wait for the reboot, show the log
 # make test       host unit tests of the console, adb and the parsers
+# make lint       check Python, shell scripts, format strings and Rust UI
 # make textbench  time Agenda-like text repaints on the host, with the UI's Slint
 CROSS   ?= arm-none-eabi-
 CC      := $(CROSS)gcc
@@ -200,10 +201,13 @@ $(BUILD)/%.c.o: %.c | $(BUILD)/config.h
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -MMD -MP -c $< -o $@
 
+RUST_TARGET_VAR = $(shell echo $(RUST_TARGET) | tr a-z- A-Z_)
+UI_CARGO_ENV  = PATH="$(dir $(CARGO)):$$PATH" CARGO_TARGET_$(RUST_TARGET_VAR)_RUSTFLAGS="-C target-cpu=$(CPU_$(SOC)) $(UI_CFG_$(SOC)) $(UI_RUSTFLAGS_$(SOC))"
+UI_CARGO_ARGS = --profile $(UI_PROFILE) --target $(RUST_TARGET) --target-dir $(abspath $(UI_TARGET)) \
+                $(if $(UI_FEATURES_$(SOC)),--no-default-features --features $(UI_FEATURES_$(SOC)))
+
 $(UI_LIB): $(UI_SRCS) $(BUILD)/ui-parts
-	cd ui && PATH="$(dir $(CARGO)):$$PATH" CARGO_TARGET_$(shell echo $(RUST_TARGET) | tr a-z- A-Z_)_RUSTFLAGS="-C target-cpu=$(CPU_$(SOC)) $(UI_CFG_$(SOC)) $(UI_RUSTFLAGS_$(SOC))" \
-		$(CARGO) build --profile $(UI_PROFILE) --target $(RUST_TARGET) --target-dir $(abspath $(UI_TARGET)) \
-		$(if $(UI_FEATURES_$(SOC)),--no-default-features --features $(UI_FEATURES_$(SOC)))
+	cd ui && $(UI_CARGO_ENV) $(CARGO) build $(UI_CARGO_ARGS)
 	@touch $@
 
 $(BUILD)/asteroid.ld: $(LDS) src/soc/$(SOC)/memmap.h
@@ -285,6 +289,28 @@ preview: $(UI_LIB)
 textbench:
 	cd ui/textbench && PATH="$(dir $(CARGO)):$$PATH" $(CARGO) run --release \
 		--target $$(PATH="$(dir $(CARGO)):$$PATH" rustc -vV | sed -n 's/^host: //p') --target-dir $(abspath build/textbench)
+
+RUFF       ?= $(if $(shell command -v uv 2>/dev/null),uvx ruff@0.17.6,ruff)
+SHELLCHECK ?= $(if $(shell command -v uv 2>/dev/null),uvx --from shellcheck-py==0.11.0.1 shellcheck,shellcheck)
+
+lint-src:
+	$(RUFF) check tools tests
+	$(SHELLCHECK) tools/ui-mcu/*.sh
+	$(PYTHON) tools/fmtcheck.py
+
+lint-ui:
+	cd ui && $(UI_CARGO_ENV) $(CARGO) clippy --no-deps $(UI_CARGO_ARGS) -- -D warnings
+
+lint-textbench:
+	cd ui/textbench && PATH="$(dir $(CARGO)):$$PATH" $(CARGO) clippy --no-deps --release \
+		--target $$(PATH="$(dir $(CARGO)):$$PATH" rustc -vV | sed -n 's/^host: //p') --target-dir $(abspath build/textbench) -- -D warnings
+
+lint:
+	$(MAKE) lint-src
+	$(MAKE) SOC=qcom lint-ui
+	$(MAKE) SOC=omap3 lint-ui
+	$(MAKE) SOC=apollo3 lint-ui
+	$(MAKE) lint-textbench
 
 disasm: $(BUILD)/asteroid.elf
 	$(OBJDUMP) -d $< > $(BUILD)/asteroid.dis
@@ -586,4 +612,5 @@ clean:
 	rm -rf $(BUILD)
 
 -include $(OBJS:.o=.d)
-.PHONY: all run preview textbench disasm test clean swdtool ramtest FORCE bench-soft
+.PHONY: all run preview textbench disasm test clean swdtool ramtest FORCE bench-soft \
+        lint lint-src lint-ui lint-textbench
