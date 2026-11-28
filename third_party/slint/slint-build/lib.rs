@@ -482,7 +482,8 @@ pub fn compile_with_config(
     let paths_dependencies =
         compile_resolved(input, input_files, &absolute_rust_output_file_path, config)?;
 
-    for path_dependency in paths_dependencies {
+    let out_dir = absolute_rust_output_file_path.parent().unwrap();
+    for path_dependency in paths_dependencies.iter().filter(|p| !p.starts_with(out_dir)) {
         println!("cargo:rerun-if-changed={}", path_dependency.display());
     }
 
