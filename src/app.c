@@ -744,7 +744,7 @@ static uint32_t batt_wake_ms(uint32_t now)
 uint32_t app_next_ms(const char **why)
 {
 	uint32_t next[] = {
-#if ASLEEP_STATS
+#ifdef ASLEEP_STATS
 		stats_next_ms(),
 #endif
 		clockapps_next_ms(time_ms()),
@@ -758,7 +758,7 @@ uint32_t app_next_ms(const char **why)
 		have_heart_rate && !hub_has_passive() ? hrlog_next_ms(rtc_read(), setting_get(SETTING_HR_INTERVAL)) : UINT32_MAX,
 	}, min = UINT32_MAX;
 	static const char *const names[] = {
-#if ASLEEP_STATS
+#ifdef ASLEEP_STATS
 		"stats",
 #endif
 		"clock apps", "touch", "usb", "emmc", "battery", "screen", NULL, "events", "heart rate",

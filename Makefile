@@ -126,13 +126,15 @@ ISA     := $(or $(ISA_$(SOC)),-marm)
 LDS     := $(or $(LDS_$(SOC)),ld/asteroid.ld.in)
 RUST_TARGET := $(or $(RUST_TARGET_$(SOC)),armv7a-none-eabihf)
 CFLAGS := -mcpu=$(CPU_$(SOC)) $(ISA) -mfloat-abi=hard -mfpu=$(FPU_$(SOC)) -ffreestanding -nostdlib \
-          -Os -g -std=gnu11 -Wall -Wextra -Wno-unused-parameter -Wmissing-prototypes -Wshadow \
+          -Os -g -std=gnu11 -Wall -Wextra -Wno-unused-parameter \
           -ffunction-sections -fdata-sections -fno-common \
           -Isrc -Isrc/soc/$(SOC) -I$(BUILD) -Isrc/usb -I$(TUSB) -I$(TUSB)/portable/$(TUSB_PORT_$(SOC)) -Isrc/bt/port \
           $(addprefix -isystem $(NIMBLE)/,nimble/include nimble/host/include nimble/host/services/gap/include \
             nimble/host/services/gatt/include nimble/transport/include porting/nimble/include) \
           -isystem $(MBEDTLS)/include -DMBEDTLS_CONFIG_FILE='"bt_mbedtls_config.h"' $(TUSB_DEFS_$(SOC)) $(DEFS_$(SOC))
-LDFLAGS := -nostdlib -Wl,--gc-sections -Wl,-T,$(BUILD)/asteroid.ld -Wl,--build-id=none -Wl,--no-warn-rwx-segments -Wl,-z,noexecstack
+WARN   := -Wmissing-prototypes -Wshadow -Wstrict-prototypes -Wold-style-definition \
+          -Wvla -Wdouble-promotion -Wwrite-strings -Wpointer-arith -Wstrict-aliasing=2 -Wundef
+LDFLAGS := -nostdlib -Wl,--gc-sections -Wl,-T,$(BUILD)/asteroid.ld -Wl,--build-id=none -Wl,--no-warn-rwx-segments -Wl,-z,noexecstack -Wl,--fatal-warnings
 LIBS    := -lgcc
 
 # The UI is built once per CPU: the A8 has neither the A7's divide nor
@@ -183,7 +185,7 @@ FORCE:
 
 $(BUILD)/%.S.o: %.S
 	@mkdir -p $(dir $@)
-	$(CC) $(CFLAGS) -MMD -MP -c $< -o $@
+	$(CC) $(CFLAGS) -Wundef -Werror -Wa,--fatal-warnings -MMD -MP -c $< -o $@
 
 
 THIRD_PARTY_CFLAGS ?= -w
@@ -192,7 +194,7 @@ $(BUILD)/$(NIMBLE)/%.c.o $(BUILD)/$(MBEDTLS)/%.c.o: CFLAGS += $(THIRD_PARTY_CFLA
 $(OBJS): $(wildcard src/bt/port/*.h src/bt/port/*/*.h)
 
 $(BUILD)/src/version.c.o $(BUILD)/src/soc/apollo3/ramtest.c.o: $(BUILD)/gitrev.h
-$(BUILD)/src/%.c.o: CFLAGS += -Werror
+$(BUILD)/src/%.c.o: CFLAGS += -Werror $(WARN)
 # Only the files that include config.h depend on it, through their .d files.
 $(BUILD)/%.c.o: %.c | $(BUILD)/config.h
 	@mkdir -p $(dir $@)
@@ -228,7 +230,7 @@ ramtest: $(BUILD)/ramtest.bin
 
 $(BUILD)/%.dtb: dts/%.dts
 	@mkdir -p $(BUILD)
-	$(DTC) -q -a 8 -I dts -O dtb -o $@ $<
+	$(DTC) -Wno-unit_address_vs_reg -a 8 -I dts -O dtb -o $@ $<
 
 ifeq ($(SOC),qcom)
 # One tree per watch: each bootloader picks the one whose board-id it has.
