@@ -4,6 +4,9 @@
 #ifndef PROF_SAMPLES
 #define PROF_SAMPLES	8192
 #endif
+#ifndef IRQ_FRAME_PC
+#define IRQ_FRAME_PC	5
+#endif
 #define SAMPLES	PROF_SAMPLES
 #define SHOWN	256
 
@@ -22,7 +25,7 @@ void prof_start(uint32_t samples)
 void prof_sample(void)
 {
 	if (taken < wanted && irq_frame)
-		pcs[taken++] = irq_frame[5] >> 6;
+		pcs[taken++] = irq_frame[IRQ_FRAME_PC] >> 6;
 }
 
 void prof_report(void (*say)(const char *fmt, ...))
