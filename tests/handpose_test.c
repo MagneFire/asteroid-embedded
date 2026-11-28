@@ -18,7 +18,7 @@ static bool at(unsigned owner, unsigned minute, unsigned hour)
 /* Each screen's pose, and the 9:15 line for an app the table lacks. */
 static void poses(void)
 {
-	const struct handpose none = { HANDS_TIME };
+	const struct handpose none = { .owner = HANDS_TIME };
 	struct handpose p;
 	v = (struct handpose_view){ .awake = true, .panel = UI_PANEL_FACE };
 	CHECK(handpose_want(&v, none).owner == HANDS_TIME);

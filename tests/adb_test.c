@@ -76,7 +76,7 @@ static bool fake_send(const void *buf, uint32_t len)
 	return true;
 }
 
-static const struct adb_transport transport = { fake_send };
+static const struct adb_transport transport = { .send = fake_send };
 
 static void host_send_split(uint32_t cmd, uint32_t a0, uint32_t a1, const void *data, uint32_t len, uint32_t split)
 {
