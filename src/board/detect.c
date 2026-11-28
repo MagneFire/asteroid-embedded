@@ -96,6 +96,43 @@ static bool smelt_gauge_answers(void)
 	       (id[0] | id[1] << 8) == MAX17050_DEVNAME_ID;
 }
 
+/* What the bootloader says about itself, this start and the panel it
+ * lit. Logged only: each vendor's bootloader names these differently or
+ * leaves them out. */
+static const struct {
+	const char *key, *label;
+} logged_args[] = {
+	{ "androidboot.bootloader=", "bootloader" },
+	{ "androidboot.bootreason=", "reason" },
+	{ "androidboot.rebootmode=", "rebootmode" },
+	{ "qpnp-power-on.warm_boot=", "warm" },
+	{ "androidboot.mode=", "mode" },
+	{ "HW_ID=", "hw" },
+	{ "lge.rev=", "rev" },
+	{ "androidboot.hwrev=", "hwrev" },
+	{ "mdss_mdp.panel=", "panel" },
+	{ "mdss_mdp3.panel=", "panel" },
+};
+
+static void log_bootargs(const void *fdt)
+{
+	uint32_t len;
+	const char *args = fdt_valid(fdt) ? fdt_prop(fdt, "/chosen", "bootargs", &len) : NULL;
+	if (!args)
+		return;
+	char line[200], v[72];
+	unsigned n = 0;
+	for (unsigned i = 0; i < N(logged_args) && n < sizeof line; i++) {
+		if (!fdt_bootarg(args, len, logged_args[i].key, v, sizeof v))
+			continue;
+		const char *s = strchr(v, ',');
+		s = s && !strncmp(s + 1, "mdss_dsi_", 9) ? s + 10 : v;
+		n += (unsigned)snprintf(line + n, sizeof line - n, " %s=%s", logged_args[i].label,
+					s);
+	}
+	log_printf("bootargs:%s\n", n ? line : " nothing known");
+}
+
 void board_detect(uint32_t machtype, const void *fdt)
 {
 	uint32_t w = 0, h = 0;
@@ -136,4 +173,5 @@ void board_detect(uint32_t machtype, const void *fdt)
 		"board: %s by %s (tree %08lx %s, machtype %lu, panel %lux%lu, platform %lu.%lu)\n",
 		board->name, board_detected_by, (uint32_t)(uintptr_t)fdt, model ? model : "none",
 		machtype, w, h, platform, subtype);
+	log_bootargs(fdt);
 }

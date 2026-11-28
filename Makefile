@@ -236,6 +236,10 @@ $(BUILD)/%.dtb: dts/%.dts
 	@mkdir -p $(BUILD)
 	$(DTC) -Wno-unit_address_vs_reg -a 8 -I dts -O dtb -o $@ $<
 
+$(BUILD)/test/%.dtb: tests/data/%.dts
+	@mkdir -p $(dir $@)
+	$(DTC) -q -a 8 -I dts -O dtb -o $@ $<
+
 ifeq ($(SOC),qcom)
 # One tree per watch: each bootloader picks the one whose board-id it has.
 # A new tree goes last, so the entries before it stay as they are.
@@ -603,7 +607,7 @@ test: $(addprefix test-,$(TESTS)) test-board test-boot test-parser
 $(addprefix test-,$(TESTS)): test-%: $(BUILD)/test/%_test
 	@$< > $<.log 2>&1; s=$$?; cat $<.log; exit $$s
 test-board: $(BUILD)/test/board_test $(BUILD)/smelt.dtb $(BUILD)/sturgeon.dtb $(BUILD)/dory.dtb $(BUILD)/catfish.dtb $(BUILD)/swift.dtb $(BUILD)/lenok.dtb \
-	$(BUILD)/narwhal.dtb
+	$(BUILD)/narwhal.dtb $(BUILD)/test/bootargs.dtb
 	@$^ > $<.log 2>&1; s=$$?; cat $<.log; exit $$s
 test-boot: $(BUILD)/qcdt.img
 	@$(PYTHON) tests/boot_test.py $< > $(BUILD)/boot_test.log 2>&1; s=$$?; cat $(BUILD)/boot_test.log; exit $$s

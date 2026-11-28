@@ -1,6 +1,8 @@
 /* Telling the watches apart, with the real board tables and device
  * trees: argv are smelt's, sturgeon's, dory's, catfish's, swift's, lenok's
- * and narwhal's compiled trees. */
+ * and narwhal's compiled trees, then a tree with swift's bootloader
+ * command line. */
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -63,8 +65,15 @@ void display_splash_size(uint32_t *w, uint32_t *h)
 	*h = splash_h;
 }
 
+static char logged[512];
+
 void log_printf(const char *fmt, ...)
 {
+	size_t n = strlen(logged);
+	va_list ap;
+	va_start(ap, fmt);
+	vsnprintf(logged + n, sizeof logged - n, fmt, ap);
+	va_end(ap);
 }
 
 int regulator_on(uint32_t id, uint32_t uv)
@@ -115,7 +124,7 @@ static void *load(const char *path)
 		printf("%s: not found\n", path);
 		exit(1);
 	}
-	static char bufs[7][4096];
+	static char bufs[8][4096];
 	static int n;
 	char *b = bufs[n++];
 	fread(b, 1, sizeof bufs[0], f);
@@ -127,7 +136,7 @@ int main(int argc, char **argv)
 {
 	void *smelt = load(argv[1]), *sturgeon = load(argv[2]), *dory = load(argv[3]);
 	void *catfish = load(argv[4]), *swift = load(argv[5]), *lenok = load(argv[6]);
-	void *narwhal = load(argv[7]);
+	void *narwhal = load(argv[7]), *args = load(argv[8]);
 	/* The tree names the watch. */
 	CHECK(detect(400, 400, sturgeon) == &board_sturgeon);
 	CHECK(detect(0, 0, sturgeon) == &board_sturgeon);
@@ -199,6 +208,30 @@ int main(int argc, char **argv)
 	CHECK(detect(0, 0, NULL) == &board_sturgeon && board_assumed);
 	CHECK(detect(400, 0, NULL) == &board_sturgeon && board_assumed);
 	CHECK(detect(123, 456, NULL) == &board_sturgeon && board_assumed);
+
+	/* The bootloader's command line is logged, the panel without its
+	 * driver prefix; swift's AsteroidOS image carries an older one that
+	 * its bootloader appends to. Our trees' own chosen node is empty. */
+	chip = &chip_8009;
+	logged[0] = 0;
+	CHECK(detect(400, 400, args) == &board_swift);
+	CHECK(strstr(
+		logged,
+		"bootargs: bootloader=swift1003307/swift-7.2.331.9 reason=reboot "
+		"rebootmode=0x77665501/0x77665500 hw=SWIFT_PR panel=h139bln01_400_cmd:1:none\n"));
+	logged[0] = 0;
+	detect(400, 400, swift);
+	CHECK(!strstr(logged, "bootargs:"));
+	chip = &chip_8026;
+	{
+		char v[16];
+		static const char line[] = "xa=1 a=2 b= a=2 a= a=33333333333333333333";
+		CHECK(fdt_bootarg(line, sizeof line, "a=", v, sizeof v) == 15 &&
+		      !strcmp(v, "2/3333333333333"));
+		CHECK(fdt_bootarg(line, sizeof line, "b=", v, sizeof v) == 0 && !v[0]);
+		CHECK(fdt_bootarg(line, sizeof line, "c=", v, sizeof v) == 0 && !v[0]);
+		CHECK(fdt_bootarg(line, 3, "xa=", v, sizeof v) == 0);
+	}
 
 	/* The PMIC charger stays off on smelt. */
 	CHECK(board_smelt.battery_driver == &battery_max17050);
