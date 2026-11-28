@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
 """Writes recordings as lines a C test can read.
 
-    flatten.py [INIT_DIR]           -> INIT_DIR/init.txt (build/sgx/init)
-        alloc <index> <heap> <size> <flags> <address> <file or ->
-        script <before|after|off> <register> <value>
+flatten.py [INIT_DIR]           -> INIT_DIR/init.txt (build/sgx/init)
+    alloc <index> <heap> <size> <flags> <address> <file or ->
+    script <before|after|off> <register> <value>
 
-    flatten.py draw [DRAW_DIR]      -> DRAW_DIR/<scenario>/flat.txt (build/sgx/draw)
-        alloc <index> <heap> <size> <address> <file> [tq: made by the transfer context]
-        kick <index> <shared header offset in the TA CCB> <first> <last> <the six command data words>
-        hostkick <microkernel address of the TA command, from the init recording>
+flatten.py draw [DRAW_DIR]      -> DRAW_DIR/<scenario>/flat.txt (build/sgx/draw)
+    alloc <index> <heap> <size> <address> <file> [tq: made by the transfer context]
+    kick <index> <shared header offset in the TA CCB> <first> <last> <the six command data words>
+    hostkick <microkernel address of the TA command, from the init recording>
 """
+
 import json
 import sys
 from pathlib import Path
@@ -20,9 +21,15 @@ def init(out):
     lines = []
     for a in m["allocations"]:
         name = "-" if a["no_cpu_mapping"] else a["file"]
-        lines.append(f"alloc {a['index']} {a['heap_id']} {a['size']:#x} {a['flags']:#x} {a['devva']:#x} {name}")
+        lines.append(
+            f"alloc {a['index']} {a['heap_id']} {a['size']:#x} {a['flags']:#x} {a['devva']:#x} {name}"
+        )
     scripts = m["devinitpart2"]["sScripts"]
-    for key, name in (("asInitCommandsPart1", "before"), ("asInitCommandsPart2", "after"), ("asDeinitCommands", "off")):
+    for key, name in (
+        ("asInitCommandsPart1", "before"),
+        ("asInitCommandsPart2", "after"),
+        ("asDeinitCommands", "off"),
+    ):
         for e in scripts[key]:
             if e["op"] == "HALT":
                 break
@@ -37,12 +44,17 @@ def draw(top):
     ta = m0["devinitpart2"]["aui32HostKickAddr"]["TA"]
     for path in sorted(top.glob("*/manifest.json")):
         m = json.loads(path.read_text())
-        lines = [f"alloc {a['index']} {a['heap_id']} {a['size']:#x} {a['devva']:#x} {a['file']}"
-                 + (" tq" if a.get("group") == "transfer-context" else "") for a in m["allocations"]]
+        lines = [
+            f"alloc {a['index']} {a['heap_id']} {a['size']:#x} {a['devva']:#x} {a['file']}"
+            + (" tq" if a.get("group") == "transfer-context" else "")
+            for a in m["allocations"]
+        ]
         for k in m["kicks"]:
             f = k["fields"]
             data = " ".join(f"{d:#x}" for d in f["sCommand"]["ui32Data"])
-            lines.append(f"kick {k['index']} {k['ccb_offset']:#x} {f['bFirstKickOrResume']} {f['bLastInScene']} {data}")
+            lines.append(
+                f"kick {k['index']} {k['ccb_offset']:#x} {f['bFirstKickOrResume']} {f['bLastInScene']} {data}"
+            )
         lines.append(f"hostkick {ta:#x}")
         (path.parent / "flat.txt").write_text("\n".join(lines) + "\n")
 

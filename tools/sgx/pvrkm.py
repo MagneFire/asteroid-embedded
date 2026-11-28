@@ -8,6 +8,7 @@ call and kick.  Nothing here executes the GPU: DOKICK snapshots memory, applies
 the completion writes the microkernel would make (see complete_kick) and
 snapshots again.
 """
+
 import json
 import os
 import struct
@@ -18,7 +19,7 @@ from armproc import ProcError
 PVRSRV_OK = 0
 PVRSRV_ERROR_OUT_OF_MEMORY = 1
 PVRSRV_ERROR_INVALID_PARAMS = 3
-PVRSRV_ERROR_BAD_MAPPING = 0x6C       # not used by the libraries here; reported if hit
+PVRSRV_ERROR_BAD_MAPPING = 0x6C  # not used by the libraries here; reported if hit
 
 MEM_NO_SYNCOBJ = 1 << 3
 MEM_CACHE_CONSISTENT = 1 << 2
@@ -28,17 +29,38 @@ MEM_NOUSERVIRTUAL = 1 << 27
 
 # ioctl number = 0xC01C6700 | bridge id; ids from the PVRSRV_BRIDGE_* ordering in pvr_bridge.h / sgx_bridge.h
 BRIDGE_NAMES = {
-    0: "COMPAT_CHECK", 1: "ENUM_DEVICES", 2: "ACQUIRE_DEVICEINFO", 3: "RELEASE_DEVICEINFO",
-    4: "CREATE_DEVMEMCONTEXT", 5: "DESTROY_DEVMEMCONTEXT", 6: "GET_DEVMEM_HEAPINFO",
-    7: "ALLOC_DEVICEMEM", 8: "FREE_DEVICEMEM", 9: "GETFREE_DEVICEMEM", 12: "MHANDLE_TO_MMAP_DATA",
-    13: "CONNECT_SERVICES", 14: "DISCONNECT_SERVICES", 16: "GET_DEVICEMEMINFO",
-    26: "RELEASE_MMAP_DATA", 37: "GET_MISC_INFO", 38: "RELEASE_MISC_INFO",
-    71: "EVENT_OBJECT_WAIT", 72: "EVENT_OBJECT_OPEN", 73: "EVENT_OBJECT_CLOSE",
-    85: "SGX_GETCLIENTINFO", 86: "SGX_RELEASECLIENTINFO", 87: "SGX_GETINTERNALDEVINFO", 88: "SGX_DOKICK",
+    0: "COMPAT_CHECK",
+    1: "ENUM_DEVICES",
+    2: "ACQUIRE_DEVICEINFO",
+    3: "RELEASE_DEVICEINFO",
+    4: "CREATE_DEVMEMCONTEXT",
+    5: "DESTROY_DEVMEMCONTEXT",
+    6: "GET_DEVMEM_HEAPINFO",
+    7: "ALLOC_DEVICEMEM",
+    8: "FREE_DEVICEMEM",
+    9: "GETFREE_DEVICEMEM",
+    12: "MHANDLE_TO_MMAP_DATA",
+    13: "CONNECT_SERVICES",
+    14: "DISCONNECT_SERVICES",
+    16: "GET_DEVICEMEMINFO",
+    26: "RELEASE_MMAP_DATA",
+    37: "GET_MISC_INFO",
+    38: "RELEASE_MISC_INFO",
+    71: "EVENT_OBJECT_WAIT",
+    72: "EVENT_OBJECT_OPEN",
+    73: "EVENT_OBJECT_CLOSE",
+    85: "SGX_GETCLIENTINFO",
+    86: "SGX_RELEASECLIENTINFO",
+    87: "SGX_GETINTERNALDEVINFO",
+    88: "SGX_DOKICK",
     98: "SGX_SUBMITTRANSFER",
-    99: "SGX_GETMISCINFO", 105: "SGX_REGISTER_HW_RENDER_CONTEXT", 106: "SGX_FLUSH_HW_RENDER_TARGET",
-    107: "SGX_UNREGISTER_HW_RENDER_CONTEXT", 111: "SGX_REGISTER_HW_TRANSFER_CONTEXT",
-    112: "SGX_UNREGISTER_HW_TRANSFER_CONTEXT", 113: "SGX_SCHEDULE_PROCESS_QUEUES",
+    99: "SGX_GETMISCINFO",
+    105: "SGX_REGISTER_HW_RENDER_CONTEXT",
+    106: "SGX_FLUSH_HW_RENDER_TARGET",
+    107: "SGX_UNREGISTER_HW_RENDER_CONTEXT",
+    111: "SGX_REGISTER_HW_TRANSFER_CONTEXT",
+    112: "SGX_UNREGISTER_HW_TRANSFER_CONTEXT",
+    113: "SGX_SCHEDULE_PROCESS_QUEUES",
 }
 SGX_BUILD_OPTIONS = 0x0016801C
 
@@ -49,8 +71,8 @@ class Alloc:
         self.flags, self.devva, self.site, self.call = flags, devva, site, call
         self.kernel = kernel
         self.data = bytearray([fill]) * round_up(size, PAGE)
-        self.guest = None          # CPU mapping in the process, once mmap'd
-        self.sync = None           # kernel Alloc holding the sync data, or None
+        self.guest = None  # CPU mapping in the process, once mmap'd
+        self.sync = None  # kernel Alloc holding the sync data, or None
         self.freed_at = None
         self.handle = 0
         self.map_handle = 0
@@ -58,12 +80,18 @@ class Alloc:
         self.client_meminfo_flags = 0
         self.tag = None
         self.owner = None
-        self.group = None          # "transfer-context" for what the gralloc side's SGXCreateTransferContext allocates
+        self.group = None  # "transfer-context" for what the gralloc side's SGXCreateTransferContext allocates
 
 
 class FakeKernel:
-    CLIENT_LIBS = ("libGLESv2_POWERVR_SGX530_125.so", "libIMGegl.so", "libEGL_POWERVR_SGX530_125.so",
-                   "libglslcompiler.so", "libusc.so", "libpvrANDROID_WSEGL.so")
+    CLIENT_LIBS = (
+        "libGLESv2_POWERVR_SGX530_125.so",
+        "libIMGegl.so",
+        "libEGL_POWERVR_SGX530_125.so",
+        "libglslcompiler.so",
+        "libusc.so",
+        "libpvrANDROID_WSEGL.so",
+    )
 
     def __init__(self, init_dir, proc, shift=0, fill=0, general_gap=0):
         self.fill = fill
@@ -118,7 +146,9 @@ class FakeKernel:
     def get(self, h, kind):
         e = self.handles.get(h)
         if e is None or e[0] != kind:
-            raise ProcError("bridge call used handle 0x%x as %s but it is %s" % (h, kind, e and e[0]))
+            raise ProcError(
+                "bridge call used handle 0x%x as %s but it is %s" % (h, kind, e and e[0])
+            )
         return e[1]
 
     # --- device node interface used by armproc ----------------------------------
@@ -135,16 +165,26 @@ class FakeKernel:
         pk = proc.read(arg, 28)
         pid_, size, pin, insz, pout, outsz, hsrv = struct.unpack("<7I", pk)
         if pid_ not in (bid, cmd) or size != 28:
-            raise ProcError("bridge package mismatch: id %d vs ioctl %d, size %d" % (pid_, bid, size))
+            raise ProcError(
+                "bridge package mismatch: id %d vs ioctl %d, size %d" % (pid_, bid, size)
+            )
         inb = proc.read(pin, insz) if insz else b""
         name = BRIDGE_NAMES.get(bid)
         fn = self.dispatch.get(bid)
-        entry = {"seq": len(self.bridge_log), "id": bid, "name": name or "UNKNOWN_%d" % bid,
-                 "in_size": insz, "out_size": outsz, "in_hex": inb.hex()}
+        entry = {
+            "seq": len(self.bridge_log),
+            "id": bid,
+            "name": name or "UNKNOWN_%d" % bid,
+            "in_size": insz,
+            "out_size": outsz,
+            "in_hex": inb.hex(),
+        }
         self.bridge_log.append(entry)
         if fn is None:
-            raise ProcError("unimplemented bridge call %d (%s): in=%s out_size=%d"
-                            % (bid, name, inb.hex(), outsz))
+            raise ProcError(
+                "unimplemented bridge call %d (%s): in=%s out_size=%d"
+                % (bid, name, inb.hex(), outsz)
+            )
         self.current_call = entry
         entry["site"] = "0x%x" % (proc.reg(14) & ~1)
         out = bytearray(outsz)
@@ -175,10 +215,26 @@ class FakeKernel:
         devva = self.place(hidx, size, align)
         if devva is None:
             return None
-        a = Alloc(len(self.allocs), hidx, size, align, flags, devva, site,
-                  self.current_call["name"] if self.current_call else "", kernel, self.fill)
-        a.owner = None if kernel else {"services_site": self.proc.symbolize(site),
-                                       "client_site_heuristic": self.proc.caller_in(self.CLIENT_LIBS)}
+        a = Alloc(
+            len(self.allocs),
+            hidx,
+            size,
+            align,
+            flags,
+            devva,
+            site,
+            self.current_call["name"] if self.current_call else "",
+            kernel,
+            self.fill,
+        )
+        a.owner = (
+            None
+            if kernel
+            else {
+                "services_site": self.proc.symbolize(site),
+                "client_site_heuristic": self.proc.caller_in(self.CLIENT_LIBS),
+            }
+        )
         a.handle = self.new_handle("meminfo", a)
         a.map_handle = self.new_handle("osmem", a)
         a.mmap_key = len(self.allocs) + 1 + (self.shift >> 20)
@@ -194,13 +250,13 @@ class FakeKernel:
     def read(self, a):
         if a.guest is not None:
             return self.proc.read(a.guest, a.size)
-        return bytes(a.data[:a.size])
+        return bytes(a.data[: a.size])
 
     def write(self, a, off, data):
         if a.guest is not None:
             self.proc.write(a.guest + off, data)
         else:
-            a.data[off:off + len(data)] = data
+            a.data[off : off + len(data)] = data
 
     def find(self, devva):
         for a in self.live:
@@ -214,15 +270,20 @@ class FakeKernel:
     def w32gpu(self, devva, v):
         a = self.find(devva)
         if a is None:
-            raise ProcError("completion write to GPU address 0x%08x which is not in a recorded allocation" % devva)
+            raise ProcError(
+                "completion write to GPU address 0x%08x which is not in a recorded allocation"
+                % devva
+            )
         self.write(a, devva - a.devva, struct.pack("<I", v & 0xFFFFFFFF))
 
     def r32gpu(self, devva):
         a = self.find(devva)
         if a is None:
-            raise ProcError("read of GPU address 0x%08x which is not in a recorded allocation" % devva)
+            raise ProcError(
+                "read of GPU address 0x%08x which is not in a recorded allocation" % devva
+            )
         o = devva - a.devva
-        return struct.unpack("<I", self.read(a)[o:o + 4])[0]
+        return struct.unpack("<I", self.read(a)[o : o + 4])[0]
 
     def mmap(self, proc, start, length, prot, flags, offset, fixed):
         a = self.mmap_keys.get(offset >> 12)
@@ -237,7 +298,10 @@ class FakeKernel:
         proc.map(start, length)
         proc.write(start, bytes(a.data))
         a.guest = start
-        proc.log("   mmap #%d (%s, %d bytes) at guest 0x%08x" % (a.index, a.tag or HEAPS[a.heap][1], a.size, start))
+        proc.log(
+            "   mmap #%d (%s, %d bytes) at guest 0x%08x"
+            % (a.index, a.tag or HEAPS[a.heap][1], a.size, start)
+        )
         return start
 
     # --- bridge calls ---------------------------------------------------------------
@@ -256,7 +320,7 @@ class FakeKernel:
 
     def br_enum_devices(self, inb, out):
         struct.pack_into("<II", out, 0, PVRSRV_OK, 1)
-        struct.pack_into("<5I", out, 8, 7, 0, 0, 0, 0)       # type SGX, class 3D, index 0
+        struct.pack_into("<5I", out, 8, 7, 0, 0, 0, 0)  # type SGX, class 3D, index 0
 
     def br_acquire_deviceinfo(self, inb, out):
         _, idx, typ = struct.unpack_from("<III", inb, 0)
@@ -280,12 +344,12 @@ class FakeKernel:
         blob = self.heap_info_blob()
         self.current_call["decoded"] = {"heaps": [h[1] for h in HEAPS]}
         struct.pack_into("<III", out, 0, PVRSRV_OK, self.memctx, len(HEAPS))
-        out[12:12 + len(blob)] = blob
+        out[12 : 12 + len(blob)] = blob
 
     def br_get_devmem_heapinfo(self, inb, out):
         blob = self.heap_info_blob()
         struct.pack_into("<II", out, 0, PVRSRV_OK, len(HEAPS))
-        out[8:8 + len(blob)] = blob
+        out[8 : 8 + len(blob)] = blob
 
     def br_alloc_devicemem(self, inb, out):
         # IN: flags, hDevCookie, hDevMemHeap, ui32Attribs, uSize, uAlignment, pvPrivData,
@@ -311,21 +375,41 @@ class FakeKernel:
         a.client_meminfo_flags = flags
         if not attribs & MEM_NO_SYNCOBJ:
             s = self.alloc(8, 40, 4, MEM_CACHE_CONSISTENT, True, caller, tag="sync")
-            s.data[:40] = bytes(40)             # PVRSRVAllocSyncInfoKM clears the sync data
+            s.data[:40] = bytes(40)  # PVRSRVAllocSyncInfoKM clears the sync data
             a.sync = s
         self.current_call["decoded"] = {
-            "heap_id": HEAPS[hidx][0], "heap": HEAPS[hidx][1], "size": size, "alignment": align,
-            "attribs": attribs, "returned_flags": flags, "devva": a.devva, "alloc_index": a.index,
-            "sync_alloc_index": a.sync.index if a.sync else None}
+            "heap_id": HEAPS[hidx][0],
+            "heap": HEAPS[hidx][1],
+            "size": size,
+            "alignment": align,
+            "attribs": attribs,
+            "returned_flags": flags,
+            "devva": a.devva,
+            "alloc_index": a.index,
+            "sync_alloc_index": a.sync.index if a.sync else None,
+        }
         struct.pack_into("<II", out, 0, PVRSRV_OK, a.handle)
         # PVRSRV_CLIENT_MEM_INFO (0x38)
-        mi = struct.pack("<IIIIIIIIIIQI", 0, 0, a.devva, flags, 0, size, 0, a.map_handle, a.handle, 0, 0, 0)
-        out[8:8 + 0x34] = mi[:0x34]
+        mi = struct.pack(
+            "<IIIIIIIIIIQI", 0, 0, a.devva, flags, 0, size, 0, a.map_handle, a.handle, 0, 0, 0
+        )
+        out[8 : 8 + 0x34] = mi[:0x34]
         if a.sync is not None:
             s = a.sync
-            struct.pack_into("<6I", out, 8 + 0x38, 0, s.devva + 4, s.devva + 12, s.devva + 20,
-                             s.map_handle, s.handle)
-            struct.pack_into("<I", out, 8 + 0x18, 0)  # psClientSyncInfo is set by the client library
+            struct.pack_into(
+                "<6I",
+                out,
+                8 + 0x38,
+                0,
+                s.devva + 4,
+                s.devva + 12,
+                s.devva + 20,
+                s.map_handle,
+                s.handle,
+            )
+            struct.pack_into(
+                "<I", out, 8 + 0x18, 0
+            )  # psClientSyncInfo is set by the client library
         return 0
 
     def br_free_devicemem(self, inb, out):
@@ -349,8 +433,11 @@ class FakeKernel:
         if e is None or e[0] not in ("osmem", "meminfo"):
             raise ProcError("MHANDLE_TO_MMAP_DATA with handle 0x%x (%s)" % (h, e and e[0]))
         a = e[1]
-        self.current_call["decoded"] = {"alloc_index": a.index if a.index >= 0 else "timer-page",
-                                        "mmap_offset_pages": a.mmap_key, "real_byte_size": round_up(a.size, PAGE)}
+        self.current_call["decoded"] = {
+            "alloc_index": a.index if a.index >= 0 else "timer-page",
+            "mmap_offset_pages": a.mmap_key,
+            "real_byte_size": round_up(a.size, PAGE),
+        }
         struct.pack_into("<5I", out, 0, PVRSRV_OK, a.mmap_key, 0, round_up(a.size, PAGE), 0)
 
     def br_release_mmap_data(self, inb, out):
@@ -360,7 +447,7 @@ class FakeKernel:
     GLOBAL_EVENT_NAME = b"PVRSRV_GLOBAL_EVENTOBJECT"
 
     def br_get_misc_info(self, inb, out):
-        mi = bytearray(inb[4:4 + self.MISC_SIZE])
+        mi = bytearray(inb[4 : 4 + self.MISC_SIZE])
         req = struct.unpack_from("<I", mi, 0)[0]
         if req & ~(1 | 8):
             raise ProcError("GET_MISC_INFO state request 0x%x not implemented" % req)
@@ -375,18 +462,22 @@ class FakeKernel:
                 self.mmap_keys[t.mmap_key] = t
                 self.timer_page = t
             present |= 1
-            struct.pack_into("<I", mi, 8, 0xC0000000)                     # pvSOCTimerRegisterKM (kernel pointer, not used)
-            struct.pack_into("<I", mi, 0x10, self.timer_page.map_handle)  # hSOCTimerRegisterOSMemHandle
+            struct.pack_into(
+                "<I", mi, 8, 0xC0000000
+            )  # pvSOCTimerRegisterKM (kernel pointer, not used)
+            struct.pack_into(
+                "<I", mi, 0x10, self.timer_page.map_handle
+            )  # hSOCTimerRegisterOSMemHandle
         if req & 8:
             present |= 8
             if self.event_handle is None:
                 self.event_handle = self.new_handle("event")
-            mi[0x28:0x28 + 50] = self.GLOBAL_EVENT_NAME.ljust(50, b"\0")
+            mi[0x28 : 0x28 + 50] = self.GLOBAL_EVENT_NAME.ljust(50, b"\0")
             struct.pack_into("<I", mi, 0x5C, self.event_handle)
         struct.pack_into("<I", mi, 4, present)
         self.current_call["decoded"] = {"state_request": req, "state_present": present}
         struct.pack_into("<I", out, 0, PVRSRV_OK)
-        out[4:4 + self.MISC_SIZE] = mi
+        out[4 : 4 + self.MISC_SIZE] = mi
 
     def br_event_object_open(self, inb, out):
         name = inb[:50].split(b"\0")[0]
@@ -400,8 +491,10 @@ class FakeKernel:
     def br_event_object_wait(self, inb, out):
         self.event_waits += 1
         if self.event_waits > 2000:
-            raise ProcError("more than 2000 event waits without a kick: user space is waiting for a state change "
-                            "the fake kernel does not make")
+            raise ProcError(
+                "more than 2000 event waits without a kick: user space is waiting for a state change "
+                "the fake kernel does not make"
+            )
         struct.pack_into("<I", out, 0, PVRSRV_OK)
 
     def br_release_misc_info(self, inb, out):
@@ -409,18 +502,23 @@ class FakeKernel:
 
     # --- SGX ------------------------------------------------------------------------
     DDK_VERSION = (1 << 16) | (12 << 8)
-    DDK_BUILD = (2917986 << 8) | 4          # PVRVERSION_MOTBUILD with MOT_BUILD=4 (kernel Makefile)
+    DDK_BUILD = (2917986 << 8) | 4  # PVRVERSION_MOTBUILD with MOT_BUILD=4 (kernel Makefile)
 
     def br_sgx_getmiscinfo(self, inb, out):
         _, hcookie, pmi = struct.unpack_from("<3I", inb, 0)
         mi = bytearray(self.proc.read(pmi, 0x40))
         req = struct.unpack_from("<I", mi, 0)[0]
-        if req == 3:       # DRIVER_SGXREV
-            mi[8:8 + 32] = struct.pack("<8I", 0, 0, self.DDK_VERSION, self.DDK_BUILD, 0, 0, SGX_BUILD_OPTIONS, 0)
+        if req == 3:  # DRIVER_SGXREV
+            mi[8 : 8 + 32] = struct.pack(
+                "<8I", 0, 0, self.DDK_VERSION, self.DDK_BUILD, 0, 0, SGX_BUILD_OPTIONS, 0
+            )
         else:
             raise ProcError("SGX_GETMISCINFO request %d" % req)
         self.proc.write(pmi, bytes(mi))
-        self.current_call["decoded"] = {"request": req, "result_words": list(struct.unpack_from("<8I", mi, 8))}
+        self.current_call["decoded"] = {
+            "request": req,
+            "result_words": list(struct.unpack_from("<8I", mi, 8)),
+        }
         struct.pack_into("<I", out, 0, PVRSRV_OK)
 
     def br_sgx_getclientinfo(self, inb, out):
@@ -444,7 +542,9 @@ class FakeKernel:
                 return h
         return self.new_handle("initmem", init_index)
 
-    APP_PD_DEV_PADDR = 0x8F100000       # page directory of the application's memory context (a physical address; fake)
+    APP_PD_DEV_PADDR = (
+        0x8F100000  # page directory of the application's memory context (a physical address; fake)
+    )
     PD_ALIGN_SHIFT = 12
 
     def br_sgx_register_hw_render_context(self, inb, out):
@@ -462,9 +562,14 @@ class FakeKernel:
         self.write(a, 0, bytes(img))
         self.hw_ctx_alloc = a
         h = self.new_handle("hwrendercontext", a)
-        self.current_call["decoded"] = {"alloc_index": a.index, "devva": a.devva, "image_size": size,
-                                        "pd_patch_offset": patch_off, "pd_dev_paddr_fake": self.APP_PD_DEV_PADDR,
-                                        "image_hex": img.hex()}
+        self.current_call["decoded"] = {
+            "alloc_index": a.index,
+            "devva": a.devva,
+            "image_size": size,
+            "pd_patch_offset": patch_off,
+            "pd_dev_paddr_fake": self.APP_PD_DEV_PADDR,
+            "image_hex": img.hex(),
+        }
         struct.pack_into("<III", out, 0, PVRSRV_OK, h, a.devva)
 
     def br_sgx_unregister_hw_render_context(self, inb, out):
@@ -492,24 +597,37 @@ class FakeKernel:
         self.write(a, 0, bytes(img))
         self.hw_transfer_ctx.append(a)
         h = self.new_handle("hwtransfercontext", a)
-        self.current_call["decoded"] = {"alloc_index": a.index, "devva": a.devva, "image_size": size,
-                                        "pd_patch_offset": patch_off, "pd_dev_paddr_fake": self.APP_PD_DEV_PADDR,
-                                        "image_hex": img.hex()}
+        self.current_call["decoded"] = {
+            "alloc_index": a.index,
+            "devva": a.devva,
+            "image_size": size,
+            "pd_patch_offset": patch_off,
+            "pd_dev_paddr_fake": self.APP_PD_DEV_PADDR,
+            "image_hex": img.hex(),
+        }
         struct.pack_into("<III", out, 0, PVRSRV_OK, h, a.devva)
 
     def br_sgx_unregister_hw_transfer_context(self, inb, out):
         struct.pack_into("<I", out, 0, PVRSRV_OK)
 
     # --- SUBMITTRANSFER --------------------------------------------------------------------
-    TQ_SHARED_SIZE = 0x10C            # sizeof(SGXMKIF_TRANSFERCMD_SHARED), init-facts: ui32Sizeof_TRANSFERCMD_SHARED
-    TQ_MAX_SYNC = 5                   # SGX_MAX_TRANSFER_SYNC_OPS: entries in the kick's handle arrays
+    TQ_SHARED_SIZE = (
+        0x10C  # sizeof(SGXMKIF_TRANSFERCMD_SHARED), init-facts: ui32Sizeof_TRANSFERCMD_SHARED
+    )
+    TQ_MAX_SYNC = 5  # SGX_MAX_TRANSFER_SYNC_OPS: entries in the kick's handle arrays
     TQFLAGS_NOSYNCUPDATE, TQFLAGS_KEEPPENDING = 1, 2
 
     def decode_transfer_kick(self, kb):
         u = lambda o: struct.unpack_from("<I", kb, o)[0]
         n = self.TQ_MAX_SYNC
-        k = {"hCCBMemInfo": u(0), "ui32SharedCmdCCBOffset": u(4), "sHWTransferContextDevVAddr": u(8),
-             "hTASyncInfo": u(0xC), "h3DSyncInfo": u(0x10), "ui32NumSrcSync": u(0x14)}
+        k = {
+            "hCCBMemInfo": u(0),
+            "ui32SharedCmdCCBOffset": u(4),
+            "sHWTransferContextDevVAddr": u(8),
+            "hTASyncInfo": u(0xC),
+            "h3DSyncInfo": u(0x10),
+            "ui32NumSrcSync": u(0x14),
+        }
         k["ahSrcSyncInfo"] = [u(0x18 + 4 * i) for i in range(n)]
         o = 0x18 + 4 * n
         k["ui32NumDstSync"] = u(o)
@@ -529,12 +647,20 @@ class FakeKernel:
         if off + self.TQ_SHARED_SIZE > ccb.size:
             raise ProcError("invalid transfer CCB offset 0x%x" % off)
         if k["ui32NumSrcSync"] > self.TQ_MAX_SYNC or k["ui32NumDstSync"] > self.TQ_MAX_SYNC:
-            raise ProcError("transfer kick with %d/%d sync objects" % (k["ui32NumSrcSync"], k["ui32NumDstSync"]))
+            raise ProcError(
+                "transfer kick with %d/%d sync objects" % (k["ui32NumSrcSync"], k["ui32NumDstSync"])
+            )
         entry = self.current_call
-        xfer = {"index": len(self.transfers), "bridge_call": entry["seq"], "fields": k, "ccb_alloc": ccb.index,
-                "ccb_offset": off, "raw_hex": kb.hex()}
+        xfer = {
+            "index": len(self.transfers),
+            "bridge_call": entry["seq"],
+            "fields": k,
+            "ccb_alloc": ccb.index,
+            "ccb_offset": off,
+            "raw_hex": kb.hex(),
+        }
         self.transfers.append(xfer)
-        shared = bytearray(self.read(ccb)[off:off + self.TQ_SHARED_SIZE])
+        shared = bytearray(self.read(ccb)[off : off + self.TQ_SHARED_SIZE])
         p32 = lambda o, v: struct.pack_into("<I", shared, o, v & 0xFFFFFFFF)
         sy = {}
         for key, base, nm in (("hTASyncInfo", 0xC8, "ta"), ("h3DSyncInfo", 0xD8, "3d")):
@@ -548,6 +674,7 @@ class FakeKernel:
             else:
                 p32(base + 4, 0)
                 p32(base + 12, 0)
+
         # the same sync object (same write-complete address) is used once per direction
         def unique(handles, n):
             seen, res = set(), []
@@ -557,6 +684,7 @@ class FakeKernel:
                     seen.add(s.devva)
                     res.append(s)
             return res
+
         srcs = unique(k["ahSrcSyncInfo"], k["ui32NumSrcSync"])
         dsts = unique(k["ahDstSyncInfo"], k["ui32NumDstSync"])
         if not k["ui32Flags"] & self.TQFLAGS_KEEPPENDING:
@@ -581,9 +709,15 @@ class FakeKernel:
         p32(0x00, len(srcs))
         p32(0x94, len(dsts))
         self.write(ccb, off, bytes(shared))
-        xfer["sync_objects"] = {"named": sy, "src": [s.index for s in srcs], "dst": [s.index for s in dsts]}
-        xfer["command"] = {"ui32ServiceAddress": self.init["devinitpart2"]["aui32HostKickAddr"]["TRANSFER"],
-                           "ui32Data": [0, k["sHWTransferContextDevVAddr"]]}
+        xfer["sync_objects"] = {
+            "named": sy,
+            "src": [s.index for s in srcs],
+            "dst": [s.index for s in dsts],
+        }
+        xfer["command"] = {
+            "ui32ServiceAddress": self.init["devinitpart2"]["aui32HostKickAddr"]["TRANSFER"],
+            "ui32Data": [0, k["sHWTransferContextDevVAddr"]],
+        }
         self.current_call["decoded"] = {"transfer": xfer["index"]}
         xfer["pre"] = self.snapshot("pre", "xfer%02d" % xfer["index"])
         self.complete_transfer(xfer, bytes(shared))
@@ -638,25 +772,55 @@ class FakeKernel:
 
     def decode_kick(self, kb):
         u = lambda o: struct.unpack_from("<I", kb, o)[0]
-        k = {"sCommand": {"ui32ServiceAddress": u(0), "ui32CacheControl": u(4),
-                          "ui32Data": [u(8 + 4 * i) for i in range(6)]}}
-        k.update({"hCCBKernelMemInfo": u(0x20), "ui32NumDstSyncObjects": u(0x24),
-                  "hKernelHWSyncListMemInfo": u(0x28), "pahDstSyncHandles": u(0x2C),
-                  "ui32NumTAStatusVals": u(0x30), "ui32Num3DStatusVals": u(0x34)})
-        k["TAStatus"] = [{"addr": u(0x38 + 12 * i), "value": u(0x3C + 12 * i), "hMemInfo": u(0x40 + 12 * i)}
-                         for i in range(u(0x30))]
-        k["3DStatus"] = [{"addr": u(0x1B8 + 12 * i), "value": u(0x1BC + 12 * i), "hMemInfo": u(0x1C0 + 12 * i)}
-                         for i in range(u(0x34))]
-        k.update({"bFirstKickOrResume": u(0x1E8), "bLastInScene": u(0x1EC), "ui32CCBOffset": u(0x1F0),
-                  "ui32NumSrcSyncs": u(0x1F4), "ahSrcKernelSyncInfo": [u(0x1F8 + 4 * i) for i in range(u(0x1F4))],
-                  "bTADependency": u(0x278), "hTA3DSyncInfo": u(0x27C), "hTASyncInfo": u(0x280),
-                  "h3DSyncInfo": u(0x284), "hDevMemContext": u(0x288), "sHWRTDataSetDevAddr": u(0x28C),
-                  "sHWRTDataDevAddr": u(0x290), "ui32FrameNum": u(0x294)})
+        k = {
+            "sCommand": {
+                "ui32ServiceAddress": u(0),
+                "ui32CacheControl": u(4),
+                "ui32Data": [u(8 + 4 * i) for i in range(6)],
+            }
+        }
+        k.update(
+            {
+                "hCCBKernelMemInfo": u(0x20),
+                "ui32NumDstSyncObjects": u(0x24),
+                "hKernelHWSyncListMemInfo": u(0x28),
+                "pahDstSyncHandles": u(0x2C),
+                "ui32NumTAStatusVals": u(0x30),
+                "ui32Num3DStatusVals": u(0x34),
+            }
+        )
+        k["TAStatus"] = [
+            {"addr": u(0x38 + 12 * i), "value": u(0x3C + 12 * i), "hMemInfo": u(0x40 + 12 * i)}
+            for i in range(u(0x30))
+        ]
+        k["3DStatus"] = [
+            {"addr": u(0x1B8 + 12 * i), "value": u(0x1BC + 12 * i), "hMemInfo": u(0x1C0 + 12 * i)}
+            for i in range(u(0x34))
+        ]
+        k.update(
+            {
+                "bFirstKickOrResume": u(0x1E8),
+                "bLastInScene": u(0x1EC),
+                "ui32CCBOffset": u(0x1F0),
+                "ui32NumSrcSyncs": u(0x1F4),
+                "ahSrcKernelSyncInfo": [u(0x1F8 + 4 * i) for i in range(u(0x1F4))],
+                "bTADependency": u(0x278),
+                "hTA3DSyncInfo": u(0x27C),
+                "hTASyncInfo": u(0x280),
+                "h3DSyncInfo": u(0x284),
+                "hDevMemContext": u(0x288),
+                "sHWRTDataSetDevAddr": u(0x28C),
+                "sHWRTDataDevAddr": u(0x290),
+                "ui32FrameNum": u(0x294),
+            }
+        )
         return k
 
     def br_sgx_dokick(self, inb, out):
         if len(inb) != 8 + self.KICK_SIZE:
-            raise ProcError("DOKICK input is %d bytes, expected %d" % (len(inb), 8 + self.KICK_SIZE))
+            raise ProcError(
+                "DOKICK input is %d bytes, expected %d" % (len(inb), 8 + self.KICK_SIZE)
+            )
         kb = inb[8:]
         k = self.decode_kick(kb)
         ccb = self.get(k["hCCBKernelMemInfo"], "meminfo")
@@ -664,14 +828,21 @@ class FakeKernel:
         if off + self.SHARED_SIZE > ccb.size:
             raise ProcError("invalid CCB offset 0x%x" % off)
         entry = self.current_call
-        kick = {"index": len(self.kicks), "bridge_call": entry["seq"], "fields": k,
-                "ccb_alloc": ccb.index, "ccb_offset": off,
-                "raw_hex": kb.hex()}
+        kick = {
+            "index": len(self.kicks),
+            "bridge_call": entry["seq"],
+            "fields": k,
+            "ccb_alloc": ccb.index,
+            "ccb_offset": off,
+            "raw_hex": kb.hex(),
+        }
         # the user-written part of the command, before the kernel touches it
         full = self.read(ccb)
-        kick["cmdta_command_hex"] = full[off - 100:off - 100 + 0x540].hex() if off >= 100 else None
+        kick["cmdta_command_hex"] = (
+            full[off - 100 : off - 100 + 0x540].hex() if off >= 100 else None
+        )
         self.kicks.append(kick)
-        shared = bytearray(self.read(ccb)[off:off + self.SHARED_SIZE])
+        shared = bytearray(self.read(ccb)[off : off + self.SHARED_SIZE])
         p32 = lambda o, v: struct.pack_into("<I", shared, o, v & 0xFFFFFFFF)
         g32 = lambda o: struct.unpack_from("<I", shared, o)[0]
         sy = {}
@@ -726,14 +897,21 @@ class FakeKernel:
                 if h:
                     s = self.sync_alloc(h)
                     dst_syncs.append(s.index)
-                    struct.pack_into("<6I", body, base,
-                                     self.sget(s, self.SYNC_READ_PENDING), s.devva + self.SYNC_READ_COMPLETE,
-                                     self.take_write(s), s.devva + self.SYNC_WRITE_COMPLETE,
-                                     self.sget(s, self.SYNC_READ2_PENDING), s.devva + self.SYNC_READ2_COMPLETE)
+                    struct.pack_into(
+                        "<6I",
+                        body,
+                        base,
+                        self.sget(s, self.SYNC_READ_PENDING),
+                        s.devva + self.SYNC_READ_COMPLETE,
+                        self.take_write(s),
+                        s.devva + self.SYNC_WRITE_COMPLETE,
+                        self.sget(s, self.SYNC_READ2_PENDING),
+                        s.devva + self.SYNC_READ2_COMPLETE,
+                    )
                 else:
                     struct.pack_into("<6I", body, base, 0, 0, 0, 0, 0, 0)
             self.write(lst, 0, bytes(body))
-        p32(0x00, g32(0x00) | 1)                    # READY, written last
+        p32(0x00, g32(0x00) | 1)  # READY, written last
         self.write(ccb, off, bytes(shared))
         kick["sync_objects"] = {"named": sy, "dst": dst_syncs}
         self.current_call["decoded"] = {"kick": kick["index"]}
@@ -746,7 +924,12 @@ class FakeKernel:
     def complete_kick(self, kick, shared):
         """What the microkernel and the 3D core do when the work finishes."""
         k = kick["fields"]
-        done = {"status_writes": [], "sync_completions": [], "resource_releases": [], "ccb_read": None}
+        done = {
+            "status_writes": [],
+            "sync_completions": [],
+            "resource_releases": [],
+            "ccb_read": None,
+        }
         for st in k["TAStatus"] + k["3DStatus"]:
             self.w32gpu(st["addr"], st["value"])
             done["status_writes"].append([st["addr"], st["value"]])
@@ -773,9 +956,11 @@ class FakeKernel:
     def complete_syncs(self, done):
         for a in self.live:
             if a.tag == "sync":
-                for p, c in ((self.SYNC_WRITE_PENDING, self.SYNC_WRITE_COMPLETE),
-                             (self.SYNC_READ_PENDING, self.SYNC_READ_COMPLETE),
-                             (self.SYNC_READ2_PENDING, self.SYNC_READ2_COMPLETE)):
+                for p, c in (
+                    (self.SYNC_WRITE_PENDING, self.SYNC_WRITE_COMPLETE),
+                    (self.SYNC_READ_PENDING, self.SYNC_READ_COMPLETE),
+                    (self.SYNC_READ2_PENDING, self.SYNC_READ2_COMPLETE),
+                ):
                     v = self.sget(a, p)
                     if self.sget(a, c) != v:
                         self.sput(a, c, v)
@@ -786,7 +971,7 @@ class FakeKernel:
         if a is None:
             raise ProcError("read of GPU address 0x%08x outside recorded allocations" % devva)
         o = devva - a.devva
-        return self.read(a)[o:o + n]
+        return self.read(a)[o : o + n]
 
     # --- snapshots ----------------------------------------------------------------------
     def snapshot(self, tag, name=None):

@@ -7,12 +7,15 @@
 into an Android boot image (header version 0) the way the Qualcomm bootloader
 expects it. Without a table the bootloader looks for trees after the kernel
 (see appenddtb.py)."""
+
 import argparse, hashlib, struct
 
 PAGE = 2048
 
+
 def pad(b):
     return b + b"\0" * (-len(b) % PAGE)
+
 
 def main():
     p = argparse.ArgumentParser()
@@ -22,7 +25,7 @@ def main():
     p.add_argument("--output", "-o", required=True)
     p.add_argument("--kernel-addr", type=lambda s: int(s, 0), default=0x00008000)
     p.add_argument("--ramdisk-addr", type=lambda s: int(s, 0), default=0x02000000)
-    p.add_argument("--tags-addr", type=lambda s: int(s, 0), default=0x01e00000)
+    p.add_argument("--tags-addr", type=lambda s: int(s, 0), default=0x01E00000)
     p.add_argument("--cmdline", default="")
     a = p.parse_args()
     kernel = open(a.kernel, "rb").read()
@@ -32,8 +35,19 @@ def main():
     for blob in (kernel, ramdisk, b"", dt):
         sha.update(blob)
         sha.update(struct.pack("<I", len(blob)))
-    hdr = struct.pack("<8sIIIIIIIII", b"ANDROID!", len(kernel), a.kernel_addr, len(ramdisk),
-                      a.ramdisk_addr, 0, 0, a.tags_addr, PAGE, len(dt))
+    hdr = struct.pack(
+        "<8sIIIIIIIII",
+        b"ANDROID!",
+        len(kernel),
+        a.kernel_addr,
+        len(ramdisk),
+        a.ramdisk_addr,
+        0,
+        0,
+        a.tags_addr,
+        PAGE,
+        len(dt),
+    )
     hdr += b"\0" * 4 + b"\0" * 16 + a.cmdline.encode().ljust(512, b"\0")
     hdr += sha.digest().ljust(32, b"\0") + b"\0" * 1024
     img = pad(hdr) + pad(kernel) + pad(ramdisk) + pad(dt)
@@ -43,6 +57,7 @@ def main():
     img += b"\0" * (-len(img) % 4096)
     with open(a.output, "wb") as f:
         f.write(img)
+
 
 if __name__ == "__main__":
     main()

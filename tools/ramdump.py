@@ -10,6 +10,7 @@ loaded against the build, or save whole regions. It answers the Sahara
 hello in memory debug mode and sends memory reads; only --reset restarts
 the watch. Otherwise it stays in that mode until a long press of the power
 key."""
+
 import argparse, os, struct, sys
 
 import libusb_package, usb.core, usb.util
@@ -17,15 +18,18 @@ import libusb_package, usb.core, usb.util
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import run
 
-VID, PID = 0x05c6, 0x900e
+VID, PID = 0x05C6, 0x900E
 CHUNK = 0x1000
 # Where the APQ8009W's DRAM starts and where the firmware's log is there.
 DRAM = 0x80000000
 LOG = run.REGION_8009
 
+
 class Sahara:
     def __init__(self):
-        dev = usb.core.find(idVendor=VID, idProduct=PID, backend=libusb_package.get_libusb1_backend())
+        dev = usb.core.find(
+            idVendor=VID, idProduct=PID, backend=libusb_package.get_libusb1_backend()
+        )
         if dev is None:
             sys.exit("no watch in crash dump mode (USB %04x:%04x)" % (VID, PID))
         intf = dev.get_active_configuration()[(0, 0)]
@@ -35,9 +39,13 @@ class Sahara:
         except (NotImplementedError, usb.core.USBError):
             pass
         usb.util.claim_interface(dev, 0)
+
         def ep(direction):
             return usb.util.find_descriptor(
-                intf, custom_match=lambda e: usb.util.endpoint_direction(e.bEndpointAddress) == direction)
+                intf,
+                custom_match=lambda e: usb.util.endpoint_direction(e.bEndpointAddress) == direction,
+            )
+
         self.inp, self.out = ep(usb.util.ENDPOINT_IN), ep(usb.util.ENDPOINT_OUT)
         # An earlier run that stopped mid-read leaves the endpoints halted.
         for e in (self.inp, self.out):
@@ -64,7 +72,9 @@ class Sahara:
                 continue
             if cmd == 1:
                 version, minimum = struct.unpack_from("<II", pkt, 8)
-                self.out.write(struct.pack("<12I", 2, 0x30, version, minimum, 0, 2, 0, 0, 0, 0, 0, 0))
+                self.out.write(
+                    struct.pack("<12I", 2, 0x30, version, minimum, 0, 2, 0, 0, 0, 0, 0, 0)
+                )
             elif cmd == 9:
                 table = struct.unpack_from("<II", pkt, 8)
                 self.save_table(table)
@@ -90,7 +100,7 @@ class Sahara:
         out = bytearray()
         while len(out) < length:
             n = min(CHUNK, length - len(out))
-            self.out.write(struct.pack("<4I", 0x0a, 16, addr + len(out), n))
+            self.out.write(struct.pack("<4I", 0x0A, 16, addr + len(out), n))
             got = bytearray()
             while len(got) < n:
                 b = self.read(n - len(got), 5000)
@@ -115,34 +125,53 @@ class Sahara:
         out = []
         for i in range(len(t) // 52):
             _, base, length, desc, name = struct.unpack_from("<III20s20s", t, i * 52)
-            out.append((base, length, desc.split(b"\0")[0].decode(errors="replace").strip(),
-                        name.split(b"\0")[0].decode(errors="replace")))
+            out.append(
+                (
+                    base,
+                    length,
+                    desc.split(b"\0")[0].decode(errors="replace").strip(),
+                    name.split(b"\0")[0].decode(errors="replace"),
+                )
+            )
         return out
+
 
 def check_image(s):
     """Lines of the loaded image that are not the build's: what the CPU
     found when it jumped there."""
     ref = open(os.path.join(run.BUILD, "asteroid.bin"), "rb").read()
     got = s.mem(DRAM + 0x8000, len(ref))
-    bad = [i for i in range(0, len(ref), 64) if got[i:i + 64] != ref[i:i + 64]]
+    bad = [i for i in range(0, len(ref), 64) if got[i : i + 64] != ref[i : i + 64]]
     if not bad:
         print("the image at %#x is the build's" % (DRAM + 0x8000))
         return
-    print("%d of %d cache lines of the image at %#x differ from the build:" % (len(bad), len(ref) // 64, DRAM + 0x8000))
+    print(
+        "%d of %d cache lines of the image at %#x differ from the build:"
+        % (len(bad), len(ref) // 64, DRAM + 0x8000)
+    )
     pages = {}
     for i in bad:
         pages[i // 0x1000] = pages.get(i // 0x1000, 0) + 1
     for p, n in sorted(pages.items()):
         print("  page %#x: %d lines" % (DRAM + 0x8000 + p * 0x1000, n))
 
+
 def main():
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    p.add_argument("--log", type=lambda v: int(v, 16), default=LOG, help="address of the log region (hex)")
+    p.add_argument(
+        "--log", type=lambda v: int(v, 16), default=LOG, help="address of the log region (hex)"
+    )
     p.add_argument("--tail", type=int, default=60, help="log lines to show")
-    p.add_argument("--image", action="store_true", help="check the loaded image against build/asteroid.bin")
-    p.add_argument("--save", metavar="DIR", help="save the regions named after it (all if none) into DIR")
+    p.add_argument(
+        "--image", action="store_true", help="check the loaded image against build/asteroid.bin"
+    )
+    p.add_argument(
+        "--save", metavar="DIR", help="save the regions named after it (all if none) into DIR"
+    )
     p.add_argument("--reset", action="store_true", help="restart the watch once the rest is done")
-    p.add_argument("names", nargs="*", help="regions to save, by file name (DDRCS0.BIN, OCIMEM.BIN, ...)")
+    p.add_argument(
+        "names", nargs="*", help="regions to save, by file name (DDRCS0.BIN, OCIMEM.BIN, ...)"
+    )
     a = p.parse_args()
     s = Sahara()
     regions = s.regions()
@@ -164,6 +193,7 @@ def main():
             print("saved %s (%d bytes)" % (path, length))
     if a.reset:
         print("restarting" if s.reset() else "no answer to the reset, the watch may not restart")
+
 
 if __name__ == "__main__":
     main()

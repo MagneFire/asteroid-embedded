@@ -8,11 +8,14 @@ fmt.c implements flags '-' and '0', digit width, precision (digits or '*') on %s
 length modifiers h/hh/l/z (32-bit, ignored), and conversions c s d i u x X p %%.
 GCC's -Wformat checks types against the full C standard, so this catches valid C
 specifiers like %o, %f, %lld, %#x, or numeric precision that fmt.c does not handle."""
+
 import pathlib, re, sys
 
 TOKEN = re.compile(r'//[^\n]*|/\*[\s\S]*?\*/|"(?:\\[\s\S]|[^"\\])*"|\'(?:\\[\s\S]|[^\'\\])*\'')
 SPEC = re.compile(r"%(?:%|(?P<body>[-+ #0'*0-9.$]*(?:hh|ll|[hljztL])*[a-zA-Z]))")
-VALID = re.compile(r"^(?:-*[0-9]*(?:\.(?:\*|[0-9]*))?s|-*[0-9]*[cp]|[-0]*[0-9]*(?:hh|[hlz])?[diuxX])$")
+VALID = re.compile(
+    r"^(?:-*[0-9]*(?:\.(?:\*|[0-9]*))?s|-*[0-9]*[cp]|[-0]*[0-9]*(?:hh|[hlz])?[diuxX])$"
+)
 
 
 def check_file(path):

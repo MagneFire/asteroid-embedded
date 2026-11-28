@@ -3,6 +3,7 @@
 symbol each input section is named after, and the rest of the image. Constants without a name
 (the glyph and icon fields, strings) count apart.
 usage: size.py build/apollo3/asteroid.map"""
+
 import re
 import subprocess
 import sys
@@ -13,12 +14,19 @@ def crate_of(symbol):
     symbol = re.sub(r"\[[0-9a-f]+\]", "", symbol)
     if "slint_generated" in symbol:
         return "generated Slint code"
-    for module, part in (("asteroid_ui::fonts", "glyph tables"), ("asteroid_ui::icons", "icon tables")):
+    for module, part in (
+        ("asteroid_ui::fonts", "glyph tables"),
+        ("asteroid_ui::icons", "icon tables"),
+    ):
         if module in symbol:
             return part
     m = re.match(r"[<&*\s]*(?:dyn )?([a-z_][a-z0-9_]*)::", symbol)
     crate = m.group(1) if m else ("asteroid_ui" if symbol.startswith("ui_") else "other")
-    return "core, alloc, libm, builtins" if crate in ("core", "alloc", "libm", "compiler_builtins") else crate
+    return (
+        "core, alloc, libm, builtins"
+        if crate in ("core", "alloc", "libm", "compiler_builtins")
+        else crate
+    )
 
 
 FLASH = (".text", ".rodata", ".ARM.exidx")
@@ -47,12 +55,21 @@ for line in text.splitlines():
     if not lib:
         size["rest of the image"][kind] += n
         continue
-    found.append((re.sub(r"^\.(text|rodata|data|bss)\.", "", name), kind, n, name.startswith(".rodata..L")))
+    found.append(
+        (re.sub(r"^\.(text|rodata|data|bss)\.", "", name), kind, n, name.startswith(".rodata..L"))
+    )
 
-names = subprocess.run(["arm-none-eabi-c++filt"], input="\n".join(f[0] for f in found), capture_output=True, text=True,
-                       check=True).stdout.splitlines()
+names = subprocess.run(
+    ["arm-none-eabi-c++filt"],
+    input="\n".join(f[0] for f in found),
+    capture_output=True,
+    text=True,
+    check=True,
+).stdout.splitlines()
 for (_, kind, n, anon), symbol in zip(found, names):
-    size["unnamed constants (glyph and icon fields, strings)" if anon else crate_of(symbol)][kind] += n
+    size["unnamed constants (glyph and icon fields, strings)" if anon else crate_of(symbol)][
+        kind
+    ] += n
 
 ui = {k: v for k, v in size.items() if k != "rest of the image"}
 flash = sum(v["flash"] for v in ui.values())

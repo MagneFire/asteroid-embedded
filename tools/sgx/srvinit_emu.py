@@ -8,6 +8,7 @@ Everything the library imports (PVRSRV*/SGX* from libsrv_um plus four libc
 hooks) is implemented here at the API level; the library itself runs
 unmodified.  See README.md for what is stubbed and why.
 """
+
 import argparse
 import json
 import os
@@ -15,29 +16,42 @@ import struct
 import sys
 
 from elftools.elf.elffile import ELFFile
-from unicorn import (Uc, UcError, UC_ARCH_ARM, UC_MODE_THUMB, UC_PROT_ALL,
-                     UC_HOOK_CODE, UC_HOOK_MEM_READ)
-from unicorn.arm_const import (UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2,
-                               UC_ARM_REG_R3, UC_ARM_REG_SP, UC_ARM_REG_LR,
-                               UC_ARM_REG_PC)
+from unicorn import (
+    Uc,
+    UcError,
+    UC_ARCH_ARM,
+    UC_MODE_THUMB,
+    UC_PROT_ALL,
+    UC_HOOK_CODE,
+    UC_HOOK_MEM_READ,
+)
+from unicorn.arm_const import (
+    UC_ARM_REG_R0,
+    UC_ARM_REG_R1,
+    UC_ARM_REG_R2,
+    UC_ARM_REG_R3,
+    UC_ARM_REG_SP,
+    UC_ARM_REG_LR,
+    UC_ARM_REG_PC,
+)
 
 PAGE = 4096
 LIB_BASE = 0x10000000
 STUB_BASE = 0x20000000
 SENTINEL = 0x20800000
-STRUCT_BASE = 0x2F000000   # small structures handed to the library
+STRUCT_BASE = 0x2F000000  # small structures handed to the library
 STRUCT_SIZE = 0x00100000
-HEAP_BASE = 0x30000000     # PVRSRVAllocUserModeMem
+HEAP_BASE = 0x30000000  # PVRSRVAllocUserModeMem
 HEAP_SIZE = 0x01000000
-DEVBUF_BASE = 0x40000000   # CPU side of device allocations
+DEVBUF_BASE = 0x40000000  # CPU side of device allocations
 DEVBUF_SIZE = 0x10000000
 STACK_TOP = 0x7F100000
 STACK_SIZE = 0x00100000
 
 # Fake kernel handles; the library only passes them around.
 H_DEVCOOKIE = 0xC0DE0001
-H_HEAP_BASE = 0xE0000000      # + 0x40 * heap index
-H_MEMINFO_BASE = 0xD0000000   # + 0x100 * allocation index
+H_HEAP_BASE = 0xE0000000  # + 0x40 * heap index
+H_MEMINFO_BASE = 0xD0000000  # + 0x100 * allocation index
 
 PVRSRV_OK = 0
 PVRSRV_ERROR_OUT_OF_MEMORY = 1
@@ -66,20 +80,41 @@ HEAPS = [
 PVRSRV_DEVICE_TYPE_SGX = 7
 HEAP_ID = lambda idx: (PVRSRV_DEVICE_TYPE_SGX << 24) | idx
 
-CMD_NAMES = ["TA", "TRANSFER", "2D", "POWER", "CONTEXTSUSPEND", "CLEANUP",
-             "GETMISCINFO", "PROCESS_QUEUES", "DATABREAKPOINT",
-             "SETHWPERFSTATUS", "FLUSHPDCACHE"]
-SIZE_NAMES = ["CMDTA", "CMDTA_SHARED", "TRANSFERCMD", "TRANSFERCMD_SHARED",
-              "3DREGISTERS", "HWPBDESC", "HWRENDERCONTEXT", "HWRENDERDETAILS",
-              "HWRTDATA", "HWRTDATASET", "HWTRANSFERCONTEXT", "HOST_CTL",
-              "COMMAND"]
+CMD_NAMES = [
+    "TA",
+    "TRANSFER",
+    "2D",
+    "POWER",
+    "CONTEXTSUSPEND",
+    "CLEANUP",
+    "GETMISCINFO",
+    "PROCESS_QUEUES",
+    "DATABREAKPOINT",
+    "SETHWPERFSTATUS",
+    "FLUSHPDCACHE",
+]
+SIZE_NAMES = [
+    "CMDTA",
+    "CMDTA_SHARED",
+    "TRANSFERCMD",
+    "TRANSFERCMD_SHARED",
+    "3DREGISTERS",
+    "HWPBDESC",
+    "HWRENDERCONTEXT",
+    "HWRENDERDETAILS",
+    "HWRTDATA",
+    "HWRTDATASET",
+    "HWTRANSFERCONTEXT",
+    "HOST_CTL",
+    "COMMAND",
+]
 OP_NAMES = {0: "ILLEGAL", 1: "WRITE", 2: "READ", 3: "PRINT", 4: "HALT"}
 
-MEMINFO_SIZE = 0x38   # PVRSRV_CLIENT_MEM_INFO as allocated by libsrv_um (with SUPPORT_MEMINFO_IDS)
+MEMINFO_SIZE = 0x38  # PVRSRV_CLIENT_MEM_INFO as allocated by libsrv_um (with SUPPORT_MEMINFO_IDS)
 MI_LINADDR, MI_LINADDRKM, MI_DEVVADDR, MI_FLAGS, MI_CLIENTFLAGS = 0, 4, 8, 0xC, 0x10
 MI_ALLOCSIZE, MI_SYNC, MI_MAPPING, MI_KERNELMEMINFO = 0x14, 0x18, 0x1C, 0x20
 
-CLIENT_INIT_READ = 0xAB0   # bytes of the client-side init struct that are decoded
+CLIENT_INIT_READ = 0xAB0  # bytes of the client-side init struct that are decoded
 
 
 def round_up(v, a):
@@ -135,14 +170,14 @@ class Emu:
         self.calls = []
         self.allocs = []
         self.heap_prev_end = {}
-        self.stub_names = {}      # address -> import name
-        self.struct_regs = []     # (start, size, label) for read tracing
+        self.stub_names = {}  # address -> import name
+        self.struct_regs = []  # (start, size, label) for read tracing
         self.struct_reads = set()
         self.struct_next = self.struct_base
         self.heap_next = self.heap_base
         self.dev_next = self.devbuf_base
         self.dbg_errors = []
-        self.part2 = None         # snapshot at SGXDevInitPart2
+        self.part2 = None  # snapshot at SGXDevInitPart2
         self.frees_after_part2 = False
         self.apphints = []
         self.error = None
@@ -155,6 +190,7 @@ class Emu:
         with open(self.lib_path, "rb") as f:
             data = f.read()
         import io
+
         elf = ELFFile(io.BytesIO(data))
         if elf.header["e_machine"] != "EM_ARM" or elf.elfclass != 32:
             raise EmuError("not an ARM ELF32")
@@ -190,12 +226,12 @@ class Emu:
                 typ = r["r_info_type"]
                 where = LIB_BASE + r["r_offset"]
                 sym = dynsym.get_symbol(r["r_info_sym"]) if r["r_info_sym"] else None
-                if typ == 23:    # R_ARM_RELATIVE
+                if typ == 23:  # R_ARM_RELATIVE
                     v = struct.unpack("<I", uc.mem_read(where, 4))[0]
                     uc.mem_write(where, struct.pack("<I", (v + LIB_BASE) & 0xFFFFFFFF))
-                elif typ in (21, 22):   # GLOB_DAT, JUMP_SLOT
+                elif typ in (21, 22):  # GLOB_DAT, JUMP_SLOT
                     uc.mem_write(where, struct.pack("<I", stub_for(sym.name) | 1))
-                elif typ == 2:   # ABS32
+                elif typ == 2:  # ABS32
                     v = struct.unpack("<I", uc.mem_read(where, 4))[0]
                     if sym.entry["st_shndx"] == "SHN_UNDEF":
                         s = stub_for(sym.name) | 1
@@ -234,12 +270,19 @@ class Emu:
         uc.mem_map(self.stack_top - STACK_SIZE, STACK_SIZE, UC_PROT_ALL)
         if self.fill:
             pat = bytes([self.fill]) * PAGE
-            for base, size in ((self.heap_base, HEAP_SIZE), (self.stack_top - STACK_SIZE, STACK_SIZE)):
+            for base, size in (
+                (self.heap_base, HEAP_SIZE),
+                (self.stack_top - STACK_SIZE, STACK_SIZE),
+            ):
                 for off in range(0, size, PAGE):
                     uc.mem_write(base + off, pat)
         uc.hook_add(UC_HOOK_CODE, self.on_stub, begin=STUB_BASE, end=STUB_BASE + stub_page)
-        uc.hook_add(UC_HOOK_MEM_READ, self.on_struct_read, begin=self.struct_base,
-                    end=self.struct_base + STRUCT_SIZE - 1)
+        uc.hook_add(
+            UC_HOOK_MEM_READ,
+            self.on_struct_read,
+            begin=self.struct_base,
+            end=self.struct_base + STRUCT_SIZE - 1,
+        )
 
     # --- helpers -----------------------------------------------------------
     def reg(self, r):
@@ -303,15 +346,23 @@ class Emu:
         try:
             fn = getattr(self, "imp_" + name, None)
             if fn is None:
-                raise EmuError("call to unimplemented import %s from 0x%x"
-                               % (name, self.site() - LIB_BASE))
+                raise EmuError(
+                    "call to unimplemented import %s from 0x%x" % (name, self.site() - LIB_BASE)
+                )
             site = self.site() - LIB_BASE
             ret, text = fn()
             uc.reg_write(UC_ARM_REG_R0, ret & 0xFFFFFFFF)
-            self.calls.append("%04d %s(%s) = %s  [caller 0x%x]"
-                              % (len(self.calls), name, text,
-                                 "0x%x" % (ret & 0xFFFFFFFF) if ret > 9 else str(ret), site))
-        except Exception as e:      # propagated after emu_start returns
+            self.calls.append(
+                "%04d %s(%s) = %s  [caller 0x%x]"
+                % (
+                    len(self.calls),
+                    name,
+                    text,
+                    "0x%x" % (ret & 0xFFFFFFFF) if ret > 9 else str(ret),
+                    site,
+                )
+            )
+        except Exception as e:  # propagated after emu_start returns
             self.error = e
             uc.emu_stop()
 
@@ -319,8 +370,8 @@ class Emu:
     def imp_PVRSRVInitSrvConnect(self):
         pp = self.arg(0)
         conn = self.new_struct(8 + 4 + 16 * 20 + 16 * 4 + 16 * 4 + 4, "connection")
-        self.w32(conn, 1)          # hServices
-        self.w32(conn + 4, 1000)   # ui32ProcessID
+        self.w32(conn, 1)  # hServices
+        self.w32(conn + 4, 1000)  # ui32ProcessID
         self.w32(pp, conn)
         self.conn = conn
         return PVRSRV_OK, "&psConnection=0x%x -> 0x%x" % (pp, conn)
@@ -334,7 +385,9 @@ class Emu:
         self.w32(pnum, 1)
         # PVRSRV_DEVICE_IDENTIFIER: type SGX, class 3D, index 0, two NULL pdump names
         self.uc.mem_write(ids, struct.pack("<5I", PVRSRV_DEVICE_TYPE_SGX, 0, 0, 0, 0))
-        return PVRSRV_OK, ("psConnection=0x%x -> 1 device {type=SGX(7), class=3D(0), index=0}" % conn)
+        return PVRSRV_OK, (
+            "psConnection=0x%x -> 1 device {type=SGX(7), class=3D(0), index=0}" % conn
+        )
 
     def imp_PVRSRVAcquireDeviceData(self):
         conn, idx, pdev, typ = self.arg(0), self.arg(1), self.arg(2), self.arg(3)
@@ -343,7 +396,12 @@ class Emu:
             raise EmuError("AcquireDeviceData: unexpected index %d type %d" % (idx, typ))
         self.w32(pdev, conn)
         self.w32(pdev + 4, H_DEVCOOKIE)
-        return PVRSRV_OK, "devindex=%d type=%d -> {conn=0x%x, cookie=0x%x}" % (idx, typ, conn, H_DEVCOOKIE)
+        return PVRSRV_OK, "devindex=%d type=%d -> {conn=0x%x, cookie=0x%x}" % (
+            idx,
+            typ,
+            conn,
+            H_DEVCOOKIE,
+        )
 
     def imp_SGXGetInfoForSrvInit(self):
         pdev, out = self.arg(0), self.arg(1)
@@ -352,7 +410,9 @@ class Emu:
         for i in range(32):
             if i < len(HEAPS):
                 hid, name, base, size, attr = HEAPS[i]
-                blob += struct.pack("<6I", HEAP_ID(hid), self.h_heap + 0x40 * i, base, size, attr, 0)
+                blob += struct.pack(
+                    "<6I", HEAP_ID(hid), self.h_heap + 0x40 * i, base, size, attr, 0
+                )
             else:
                 blob += struct.pack("<6I", 0xFFFFFFFF, 0, 0, 0, 0, 0)
         assert len(blob) == 772
@@ -411,7 +471,7 @@ class Emu:
             raise EmuError("AllocDeviceMem: unsupported flags 0x%x" % flags)
         hid, hname, hbase, hsize, _ = HEAPS[hidx]
         devva = place_allocation(hbase, self.heap_prev_end.get(hidx), size, align)
-        if devva + size > hbase + hsize + PAGE:   # heap size excludes the 4 KiB guard page
+        if devva + size > hbase + hsize + PAGE:  # heap size excludes the 4 KiB guard page
             return PVRSRV_ERROR_OUT_OF_MEMORY, "heap %s full" % hname
         self.heap_prev_end[hidx] = devva + size
         bufsz = round_up(size, PAGE)
@@ -421,21 +481,47 @@ class Emu:
             raise EmuError("emulator device buffer area exhausted")
         if self.fill:
             self.uc.mem_write(buf, bytes([self.fill]) * bufsz)
-        a = Alloc(len(self.allocs), hidx, size, align, flags, devva, buf, self.site() - LIB_BASE,
-                  self.h_meminfo + 0x100 * len(self.allocs))
+        a = Alloc(
+            len(self.allocs),
+            hidx,
+            size,
+            align,
+            flags,
+            devva,
+            buf,
+            self.site() - LIB_BASE,
+            self.h_meminfo + 0x100 * len(self.allocs),
+        )
         mi = self.new_struct(MEMINFO_SIZE, "meminfo")
         a.meminfo = mi
         lin = 0 if flags & MEM_NOUSERVIRTUAL else buf
         # pvLinAddr, pvLinAddrKM, sDevVAddr, ui32Flags, ui32ClientFlags, uAllocSize, psClientSyncInfo,
         # hMappingInfo, hKernelMemInfo, hResItem, ui64Stamp, psNext
-        self.uc.mem_write(mi, struct.pack(
-            "<IIIIIIIIIIQI", lin, self.km_base | (buf - self.devbuf_base), devva,
-            flags & ~MEM_NOUSERVIRTUAL, 0, size, 0, 0, a.handle, 0, 0, 0)[:MEMINFO_SIZE - 4]
-            + b"\0" * 4)
+        self.uc.mem_write(
+            mi,
+            struct.pack(
+                "<IIIIIIIIIIQI",
+                lin,
+                self.km_base | (buf - self.devbuf_base),
+                devva,
+                flags & ~MEM_NOUSERVIRTUAL,
+                0,
+                size,
+                0,
+                0,
+                a.handle,
+                0,
+                0,
+                0,
+            )[: MEMINFO_SIZE - 4]
+            + b"\0" * 4,
+        )
         self.w32(ppmi, mi)
         self.allocs.append(a)
-        return PVRSRV_OK, ("heap=%d(%s) flags=0x%x size=0x%x align=0x%x -> #%d devVA=0x%08x cpu=0x%x"
-                           % (hid, hname, flags, size, align, a.index, devva, lin))
+        return PVRSRV_OK, (
+            "heap=%d(%s) flags=0x%x size=0x%x align=0x%x -> #%d devVA=0x%08x cpu=0x%x"
+            % (hid, hname, flags, size, align, a.index, devva, lin)
+        )
 
     def alloc_of(self, mi):
         for a in self.allocs:
@@ -453,14 +539,20 @@ class Emu:
     def imp_SGXDevInitPart2(self):
         pdev, pinit = self.arg(0), self.arg(1)
         client = bytes(self.uc.mem_read(pinit, CLIENT_INIT_READ))
-        self.part2 = {"client": client,
-                      "contents": [self.read_alloc(a) for a in self.allocs]}
-        return PVRSRV_OK, ("psDevData=0x%x psInitInfo=0x%x (client init struct, build options 0x%08x)"
-                           % (pdev, pinit, struct.unpack_from("<I", client, 0x20)[0]))
+        self.part2 = {"client": client, "contents": [self.read_alloc(a) for a in self.allocs]}
+        return PVRSRV_OK, (
+            "psDevData=0x%x psInitInfo=0x%x (client init struct, build options 0x%08x)"
+            % (pdev, pinit, struct.unpack_from("<I", client, 0x20)[0])
+        )
 
     # --- libsrv_um debug / libc ------------------------------------------------
     def imp_PVRSRVDebugPrintf(self):
-        level, fname, line, fmt = self.arg(0), self.cstr(self.arg(1)), self.arg(2), self.cstr(self.arg(3))
+        level, fname, line, fmt = (
+            self.arg(0),
+            self.cstr(self.arg(1)),
+            self.arg(2),
+            self.cstr(self.arg(3)),
+        )
         text = self.format(fmt, 4)
         if level <= 2:
             self.dbg_errors.append((level, fname, line, text))
@@ -468,8 +560,10 @@ class Emu:
         return 0, "level=%d %s:%d %r" % (level, fname, line, text)
 
     def imp_PVRSRVDebugAssertFail(self):
-        raise EmuError("PVRSRVDebugAssertFail(%s, %d) from 0x%x"
-                       % (self.cstr(self.arg(0)), self.arg(1), self.site() - LIB_BASE))
+        raise EmuError(
+            "PVRSRVDebugAssertFail(%s, %d) from 0x%x"
+            % (self.cstr(self.arg(0)), self.arg(1), self.site() - LIB_BASE)
+        )
 
     def imp___cxa_atexit(self):
         return 0, ""
@@ -482,6 +576,7 @@ class Emu:
 
     def format(self, fmt, first):
         import re
+
         n = [first]
 
         def nxt():
@@ -509,6 +604,7 @@ class Emu:
             if conv == "p":
                 return "0x%x" % v
             raise EmuError("printf conversion %%%s not supported: %r" % (conv, fmt))
+
         return re.sub(r"%([-+ #0]*)(\d+)?(?:\.(\d+))?(hh|h|ll|l|z|t)?([diuxXocspf%])", sub, fmt)
 
     # --- running -----------------------------------------------------------------
@@ -524,8 +620,10 @@ class Emu:
         except UcError as e:
             pc = uc.reg_read(UC_ARM_REG_PC)
             if self.error is None:
-                self.error = EmuError("emulation fault: %s at pc=0x%x (lib+0x%x), lr=0x%x"
-                                      % (e, pc, pc - LIB_BASE, uc.reg_read(UC_ARM_REG_LR)))
+                self.error = EmuError(
+                    "emulation fault: %s at pc=0x%x (lib+0x%x), lr=0x%x"
+                    % (e, pc, pc - LIB_BASE, uc.reg_read(UC_ARM_REG_LR))
+                )
         if self.error:
             raise self.error
         if self.uc.reg_read(UC_ARM_REG_PC) & ~1 != SENTINEL:
@@ -550,33 +648,33 @@ MEM, WORD, DEVVA, COPY = "mem", "word", "devva", "copy"
 K_BUILD, K_SIZES, K_KICK, K_SCRIPTS = 0xA04, 0xA08, 0x18, 0x44
 K_DEVDATA, K_MEMH = 0xA68, 0xAC8
 CLIENT_MAP = [
-    (0x00, 0x00, 4, MEM),     # hKernelCCBMemInfo
-    (0x0C, 0x04, 4, MEM),     # hKernelCCBCtlMemInfo
-    (0x08, 0x08, 4, MEM),     # hKernelCCBEventKickerMemInfo
-    (0x18, 0x0C, 4, MEM),     # hKernelSGXHostCtlMemInfo
-    (0x14, 0x10, 4, MEM),     # hKernelSGXTA3DCtlMemInfo
-    (0x1C, 0x14, 4, MEM),     # hKernelSGXMiscMemInfo
-    (0x8C, K_KICK, 44, COPY),         # aui32HostKickAddr[11]
-    (0xE8, K_SCRIPTS, 2496, COPY),    # sScripts
-    (0x20, K_BUILD, 4, WORD),         # ui32ClientBuildOptions
-    (0x24, K_SIZES, 52, COPY),        # sSGXStructSizes (13 words)
-    (0x5C, 0xA3C, 4, MEM),    # hKernelHWPerfCBMemInfo
-    (0x60, 0xA40, 4, MEM),    # hKernelTASigBufferMemInfo
-    (0x64, 0xA44, 4, MEM),    # hKernel3DSigBufferMemInfo
-    (0x58, 0xA48, 4, MEM),    # hKernelEDMStatusBufferMemInfo
-    (0xD0, 0xA4C, 4, WORD),   # ui32EDMTaskReg0
-    (0xD4, 0xA50, 4, WORD),   # ui32EDMTaskReg1
-    (0xD8, 0xA54, 4, WORD),   # ui32ClkGateCtl
-    (0xDC, 0xA58, 4, WORD),   # ui32ClkGateCtl2
-    (0xE0, 0xA5C, 4, WORD),   # ui32ClkGateStatusReg
-    (0xE4, 0xA60, 4, WORD),   # ui32ClkGateStatusMask
-    (0xC8, 0xA64, 4, WORD),   # ui32CacheControl
-    (0xCC, K_DEVDATA + 4 * 4, 4, WORD),    # asInitDevData[4]
-    (0xC0, K_DEVDATA + 4 * 6, 4, WORD),    # [6]
-    (0xC4, K_DEVDATA + 4 * 7, 4, WORD),    # [7]
-    (0xB8, K_DEVDATA + 4 * 8, 4, WORD),    # [8]
-    (0xBC, K_DEVDATA + 4 * 9, 4, WORD),    # [9]
-    (0x68, K_MEMH + 4 * 0, 4, MEM),        # asInitMemHandles[0]
+    (0x00, 0x00, 4, MEM),  # hKernelCCBMemInfo
+    (0x0C, 0x04, 4, MEM),  # hKernelCCBCtlMemInfo
+    (0x08, 0x08, 4, MEM),  # hKernelCCBEventKickerMemInfo
+    (0x18, 0x0C, 4, MEM),  # hKernelSGXHostCtlMemInfo
+    (0x14, 0x10, 4, MEM),  # hKernelSGXTA3DCtlMemInfo
+    (0x1C, 0x14, 4, MEM),  # hKernelSGXMiscMemInfo
+    (0x8C, K_KICK, 44, COPY),  # aui32HostKickAddr[11]
+    (0xE8, K_SCRIPTS, 2496, COPY),  # sScripts
+    (0x20, K_BUILD, 4, WORD),  # ui32ClientBuildOptions
+    (0x24, K_SIZES, 52, COPY),  # sSGXStructSizes (13 words)
+    (0x5C, 0xA3C, 4, MEM),  # hKernelHWPerfCBMemInfo
+    (0x60, 0xA40, 4, MEM),  # hKernelTASigBufferMemInfo
+    (0x64, 0xA44, 4, MEM),  # hKernel3DSigBufferMemInfo
+    (0x58, 0xA48, 4, MEM),  # hKernelEDMStatusBufferMemInfo
+    (0xD0, 0xA4C, 4, WORD),  # ui32EDMTaskReg0
+    (0xD4, 0xA50, 4, WORD),  # ui32EDMTaskReg1
+    (0xD8, 0xA54, 4, WORD),  # ui32ClkGateCtl
+    (0xDC, 0xA58, 4, WORD),  # ui32ClkGateCtl2
+    (0xE0, 0xA5C, 4, WORD),  # ui32ClkGateStatusReg
+    (0xE4, 0xA60, 4, WORD),  # ui32ClkGateStatusMask
+    (0xC8, 0xA64, 4, WORD),  # ui32CacheControl
+    (0xCC, K_DEVDATA + 4 * 4, 4, WORD),  # asInitDevData[4]
+    (0xC0, K_DEVDATA + 4 * 6, 4, WORD),  # [6]
+    (0xC4, K_DEVDATA + 4 * 7, 4, WORD),  # [7]
+    (0xB8, K_DEVDATA + 4 * 8, 4, WORD),  # [8]
+    (0xBC, K_DEVDATA + 4 * 9, 4, WORD),  # [9]
+    (0x68, K_MEMH + 4 * 0, 4, MEM),  # asInitMemHandles[0]
     (0x6C, K_MEMH + 4 * 1, 4, MEM),
     (0x74, K_MEMH + 4 * 2, 4, MEM),
     (0x70, K_MEMH + 4 * 3, 4, MEM),
@@ -600,7 +698,7 @@ def build_kernel_init_info(emu, client):
     covered = [False] * len(client)
     for coff, koff, n, kind in CLIENT_MAP:
         if kind == COPY:
-            out[koff:koff + n] = client[coff:coff + n]
+            out[koff : koff + n] = client[coff : coff + n]
         else:
             v = struct.unpack_from("<I", client, coff)[0]
             if kind == WORD:
@@ -619,7 +717,7 @@ def build_kernel_init_info(emu, client):
             covered[i] = True
     unmapped = {}
     for off in range(0, len(client), 4):
-        if not any(covered[off:off + 4]):
+        if not any(covered[off : off + 4]):
             v = struct.unpack_from("<I", client, off)[0]
             if v:
                 unmapped["0x%x" % off] = v
@@ -627,8 +725,12 @@ def build_kernel_init_info(emu, client):
 
 
 def decode_scripts(raw):
-    names = [("asInitCommandsPart1", 64), ("asInitCommandsPart2", 64),
-             ("asDeinitCommands", 16), ("asSGXREGDebugCommandsSlave", 64)]
+    names = [
+        ("asInitCommandsPart1", 64),
+        ("asInitCommandsPart2", 64),
+        ("asDeinitCommands", 16),
+        ("asSGXREGDebugCommandsSlave", 64),
+    ]
     res, pos = {}, 0
     for name, n in names:
         entries, halted = [], False
@@ -638,7 +740,9 @@ def decode_scripts(raw):
                 entries.append({"op": OP_NAMES.get(op, str(op)), "offset": off, "value": val})
                 halted = op == 4
             elif (op, off, val) != (0, 0, 0):
-                entries.append({"op": "AFTER_HALT:%s" % OP_NAMES.get(op, op), "offset": off, "value": val})
+                entries.append(
+                    {"op": "AFTER_HALT:%s" % OP_NAMES.get(op, op), "offset": off, "value": val}
+                )
         res[name] = entries
         pos += 12 * n
     return res
@@ -651,21 +755,30 @@ def decode_kernel_info(emu, kinfo, unmapped_client):
     def mem(off):
         v = w(off)
         return None if v == 0 else by_handle[v]
+
     kicks = {CMD_NAMES[i]: w(K_KICK + 4 * i) for i in range(11)}
     return {
-        "hKernelCCBMemInfo": mem(0), "hKernelCCBCtlMemInfo": mem(4),
-        "hKernelCCBEventKickerMemInfo": mem(8), "hKernelSGXHostCtlMemInfo": mem(0xC),
-        "hKernelSGXTA3DCtlMemInfo": mem(0x10), "hKernelSGXMiscMemInfo": mem(0x14),
+        "hKernelCCBMemInfo": mem(0),
+        "hKernelCCBCtlMemInfo": mem(4),
+        "hKernelCCBEventKickerMemInfo": mem(8),
+        "hKernelSGXHostCtlMemInfo": mem(0xC),
+        "hKernelSGXTA3DCtlMemInfo": mem(0x10),
+        "hKernelSGXMiscMemInfo": mem(0x14),
         "aui32HostKickAddr": kicks,
         "aui32HostKickAddr_list": [w(K_KICK + 4 * i) for i in range(11)],
-        "sScripts": decode_scripts(kinfo[K_SCRIPTS:K_SCRIPTS + 2496]),
+        "sScripts": decode_scripts(kinfo[K_SCRIPTS : K_SCRIPTS + 2496]),
         "ui32ClientBuildOptions": w(K_BUILD),
         "sSGXStructSizes": {SIZE_NAMES[i]: w(K_SIZES + 4 * i) for i in range(13)},
-        "hKernelHWPerfCBMemInfo": mem(0xA3C), "hKernelTASigBufferMemInfo": mem(0xA40),
-        "hKernel3DSigBufferMemInfo": mem(0xA44), "hKernelEDMStatusBufferMemInfo": mem(0xA48),
-        "ui32EDMTaskReg0": w(0xA4C), "ui32EDMTaskReg1": w(0xA50),
-        "ui32ClkGateCtl": w(0xA54), "ui32ClkGateCtl2": w(0xA58),
-        "ui32ClkGateStatusReg": w(0xA5C), "ui32ClkGateStatusMask": w(0xA60),
+        "hKernelHWPerfCBMemInfo": mem(0xA3C),
+        "hKernelTASigBufferMemInfo": mem(0xA40),
+        "hKernel3DSigBufferMemInfo": mem(0xA44),
+        "hKernelEDMStatusBufferMemInfo": mem(0xA48),
+        "ui32EDMTaskReg0": w(0xA4C),
+        "ui32EDMTaskReg1": w(0xA50),
+        "ui32ClkGateCtl": w(0xA54),
+        "ui32ClkGateCtl2": w(0xA58),
+        "ui32ClkGateStatusReg": w(0xA5C),
+        "ui32ClkGateStatusMask": w(0xA60),
         "ui32CacheControl": w(0xA64),
         "asInitDevData": [w(K_DEVDATA + 4 * i) for i in range(24)],
         "asInitMemHandles": [mem(K_MEMH + 4 * i) for i in range(18)],
@@ -705,8 +818,12 @@ def kinfo_field(off):
         return "aui32HostKickAddr[%d]" % ((off - K_KICK) // 4)
     if off < K_SCRIPTS + 2496:
         n = (off - K_SCRIPTS) // 12
-        for name, cnt in (("asInitCommandsPart1", 64), ("asInitCommandsPart2", 64),
-                          ("asDeinitCommands", 16), ("asSGXREGDebugCommandsSlave", 64)):
+        for name, cnt in (
+            ("asInitCommandsPart1", 64),
+            ("asInitCommandsPart2", 64),
+            ("asDeinitCommands", 16),
+            ("asSGXREGDebugCommandsSlave", 64),
+        ):
             if n < cnt:
                 return "sScripts.%s[%d]" % (name, n)
             n -= cnt
@@ -716,12 +833,20 @@ def kinfo_field(off):
         return "asInitDevData[%d]" % ((off - K_DEVDATA) // 4)
     if off >= K_MEMH:
         return "asInitMemHandles[%d]" % ((off - K_MEMH) // 4)
-    names = {K_BUILD: "ui32ClientBuildOptions", 0xA3C: "hKernelHWPerfCBMemInfo",
-             0xA40: "hKernelTASigBufferMemInfo", 0xA44: "hKernel3DSigBufferMemInfo",
-             0xA48: "hKernelEDMStatusBufferMemInfo", 0xA4C: "ui32EDMTaskReg0",
-             0xA50: "ui32EDMTaskReg1", 0xA54: "ui32ClkGateCtl", 0xA58: "ui32ClkGateCtl2",
-             0xA5C: "ui32ClkGateStatusReg", 0xA60: "ui32ClkGateStatusMask",
-             0xA64: "ui32CacheControl"}
+    names = {
+        K_BUILD: "ui32ClientBuildOptions",
+        0xA3C: "hKernelHWPerfCBMemInfo",
+        0xA40: "hKernelTASigBufferMemInfo",
+        0xA44: "hKernel3DSigBufferMemInfo",
+        0xA48: "hKernelEDMStatusBufferMemInfo",
+        0xA4C: "ui32EDMTaskReg0",
+        0xA50: "ui32EDMTaskReg1",
+        0xA54: "ui32ClkGateCtl",
+        0xA58: "ui32ClkGateCtl2",
+        0xA5C: "ui32ClkGateStatusReg",
+        0xA60: "ui32ClkGateStatusMask",
+        0xA64: "ui32CacheControl",
+    }
     return names.get(off & ~3, "kernel_info+0x%x" % off)
 
 
@@ -749,10 +874,16 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("libsrv_init")
     here = os.path.dirname(os.path.abspath(__file__))
-    ap.add_argument("outdir", nargs="?",
-                    default=os.path.normpath(os.path.join(here, "..", "..", "build", "sgx", "init")))
-    ap.add_argument("--pd-addr", default="0x8F000000",
-                    help="kernel page-directory physical address returned by SGXGetInfoForSrvInit")
+    ap.add_argument(
+        "outdir",
+        nargs="?",
+        default=os.path.normpath(os.path.join(here, "..", "..", "build", "sgx", "init")),
+    )
+    ap.add_argument(
+        "--pd-addr",
+        default="0x8F000000",
+        help="kernel page-directory physical address returned by SGXGetInfoForSrvInit",
+    )
     args = ap.parse_args()
     pd = int(args.pd_addr, 0)
 
@@ -769,14 +900,20 @@ def main():
     if emu.part2 is None:
         raise SystemExit("SGXDevInitPart2 was never called")
     if emu.dbg_errors:
-        print("note: library logged error-level messages: %s" % [e[3] for e in emu.dbg_errors],
-              file=sys.stderr)
+        print(
+            "note: library logged error-level messages: %s" % [e[3] for e in emu.dbg_errors],
+            file=sys.stderr,
+        )
     for other in (fillrun, ptrrun):
         if [a.devva for a in emu.allocs] != [a.devva for a in other.allocs]:
-            raise SystemExit("allocation sequence depends on uninitialised memory or host addresses")
+            raise SystemExit(
+                "allocation sequence depends on uninitialised memory or host addresses"
+            )
 
     contents = final_contents(emu)
-    changed_after_part2 = [i for i, (a, b) in enumerate(zip(emu.part2["contents"], emu.final)) if a != b]
+    changed_after_part2 = [
+        i for i, (a, b) in enumerate(zip(emu.part2["contents"], emu.final)) if a != b
+    ]
 
     os.makedirs(args.outdir, exist_ok=True)
     for f in os.listdir(args.outdir):
@@ -789,29 +926,44 @@ def main():
     # dependence of the init struct on uninitialised memory / host addresses
     fill_kinfo, _ = build_kernel_init_info(fillrun, fillrun.part2["client"])
     slack = script_slack(kinfo)
-    fill_dep = sorted({kinfo_field(o) for o in range(len(kinfo))
-                       if kinfo[o] != fill_kinfo[o] and o not in slack},
-                      key=lambda n: (n.split("[")[0], n))
+    fill_dep = sorted(
+        {kinfo_field(o) for o in range(len(kinfo)) if kinfo[o] != fill_kinfo[o] and o not in slack},
+        key=lambda n: (n.split("[")[0], n),
+    )
     slack_diff = sum(1 for o in slack if kinfo[o] != fill_kinfo[o])
-    ptr_init = decode_kernel_info(ptrrun, build_kernel_init_info(ptrrun, ptrrun.part2["client"])[0], {})
+    ptr_init = decode_kernel_info(
+        ptrrun, build_kernel_init_info(ptrrun, ptrrun.part2["client"])[0], {}
+    )
     init_cmp = dict(init)
     init_cmp.pop("client_words_not_copied_to_kernel_struct")
     ptr_init.pop("client_words_not_copied_to_kernel_struct")
     ptr_dep = sorted(k for k in init_cmp if init_cmp[k] != ptr_init[k])
 
     allocs = []
-    for a, data, fdata, pdata in zip(emu.allocs, contents, final_contents(fillrun), final_contents(ptrrun)):
+    for a, data, fdata, pdata in zip(
+        emu.allocs, contents, final_contents(fillrun), final_contents(ptrrun)
+    ):
         fname = "alloc_%02d.bin" % a.index
         with open(os.path.join(args.outdir, fname), "wb") as f:
             f.write(data)
-        allocs.append({
-            "index": a.index, "heap_id": HEAPS[a.heap][0], "heap_name": HEAPS[a.heap][1],
-            "size": a.size, "alignment": a.align, "flags": a.flags, "devva": a.devva,
-            "name": None, "call_site": "libsrv_init+0x%x" % a.site, "file": fname,
-            "freed": a.freed, "no_cpu_mapping": bool(a.flags & MEM_NOUSERVIRTUAL),
-            "never_written_ranges": diff_ranges(data, fdata),
-            "host_pointer_dependent_ranges": diff_ranges(data, pdata),
-        })
+        allocs.append(
+            {
+                "index": a.index,
+                "heap_id": HEAPS[a.heap][0],
+                "heap_name": HEAPS[a.heap][1],
+                "size": a.size,
+                "alignment": a.align,
+                "flags": a.flags,
+                "devva": a.devva,
+                "name": None,
+                "call_site": "libsrv_init+0x%x" % a.site,
+                "file": fname,
+                "freed": a.freed,
+                "no_cpu_mapping": bool(a.flags & MEM_NOUSERVIRTUAL),
+                "never_written_ranges": diff_ranges(data, fdata),
+                "host_pointer_dependent_ranges": diff_ranges(data, pdata),
+            }
+        )
     with open(os.path.join(args.outdir, "kinit_info.bin"), "wb") as f:
         f.write(kinfo)
 
@@ -820,21 +972,27 @@ def main():
         "srvinit_return": emu.ret,
         "srvinit_arguments": "none (void SrvInit(void); returns PVRSRV_ERROR)",
         "page_directory_phys_addr": pd,
-        "heap_table": [{"id": h[0], "name": h[1], "base": h[2], "size": h[3], "attribs": h[4]} for h in HEAPS],
+        "heap_table": [
+            {"id": h[0], "name": h[1], "base": h[2], "size": h[3], "attribs": h[4]} for h in HEAPS
+        ],
         "allocation_policy": place_allocation.__doc__.strip(),
         "allocations": allocs,
-        "contents_taken_at": ("SGXDevInitPart2 call (library frees allocations afterwards)"
-                              if emu.frees_after_part2 else "SrvInit return"),
+        "contents_taken_at": (
+            "SGXDevInitPart2 call (library frees allocations afterwards)"
+            if emu.frees_after_part2
+            else "SrvInit return"
+        ),
         "allocations_changed_between_DevInitPart2_and_return": changed_after_part2,
         "init_info_file": "kinit_info.bin (2832-byte SGX_BRIDGE_INIT_INFO as libsrv_um builds it; "
-                          "handles are the emulator's fake hKernelMemInfo values 0xD0000000 + 0x100*index)",
+        "handles are the emulator's fake hKernelMemInfo values 0xD0000000 + 0x100*index)",
         "init_info_fields_depending_on_uninitialised_memory": fill_dep,
         "init_info_script_bytes_after_halt_that_are_uninitialised": slack_diff,
         "init_info_fields_depending_on_host_pointers": ptr_dep,
         "devinitpart2": init,
         "apphints_queried": [{"name": n, "type": t, "default": d} for n, t, d in emu.apphints],
         "meminfo_and_other_struct_fields_read_by_library": sorted(
-            "%s+0x%x" % (l, o) for l, o in emu.struct_reads),
+            "%s+0x%x" % (l, o) for l, o in emu.struct_reads
+        ),
         "library_error_level_messages": [e[3] for e in emu.dbg_errors],
         "notes": [
             "The library hands libsrv_um a client-side struct (SGXDevInitPart2 argument 2, 0xAB0 bytes, "
@@ -856,8 +1014,10 @@ def main():
         f.write("\n")
     with open(os.path.join(args.outdir, "calls.txt"), "w") as f:
         f.write("\n".join(emu.calls) + "\n")
-    print("SrvInit returned %d; %d allocations, %d import calls -> %s"
-          % (emu.ret, len(emu.allocs), len(emu.calls), args.outdir))
+    print(
+        "SrvInit returned %d; %d allocations, %d import calls -> %s"
+        % (emu.ret, len(emu.allocs), len(emu.calls), args.outdir)
+    )
 
 
 if __name__ == "__main__":

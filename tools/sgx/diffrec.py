@@ -11,22 +11,40 @@ RECx are directories such as build/sgx/draw/tri.  Allocations are matched by
 addresses.  Add --limit N to cap the words shown per allocation (default 48), --all for no cap,
 --summary for one line per allocation.
 """
+
 import argparse
 import json
 import os
 import struct
 
 ROLES = {
-    (3, 68): "HWPBDESC", (3, 16): "HWPBBlock", (10, 4050944): "PB parameter pages",
-    (10, 65536): "PB page-link table", (3, 67208): "TA client CCB", (3, 64): "HW render context",
-    (3, 1040): "HWRENDERDETAILS", (3, 56): "HW device sync list", (3, 4): "RT dataset pending counter", (3, 8): "TA CCB control",
-    (3, 128): "RT dataset + RTDATA[2]", (1, 4096): "tail pointers", (1, 64): "context control",
-    (1, 80): "context OTPM", (10, 512): "special objects", (1, 6912): "region headers",
-    (1, 136): "context state (3D registers shadow)", (4, 1024): "USSE_FRAG CBUF8 (surface tile-store code)",
-    (5, 16): "terminate vertex code", (5, 32768): "VertexUSSE code heap chunk",
-    (4, 32768): "PixelUSSE code heap chunk", (6, 32768): "PDSPixel code heap chunk",
-    (0, 409600): "pbuffer colour storage", (7, 51200): "PDS vertex ring (CBUF3 / MTE copy)",
-    (6, 102400): "PDS fragment ring", (0, 204800): "vertex / index data ring", (0, 20480): "VDM control ring (CBUF0)",
+    (3, 68): "HWPBDESC",
+    (3, 16): "HWPBBlock",
+    (10, 4050944): "PB parameter pages",
+    (10, 65536): "PB page-link table",
+    (3, 67208): "TA client CCB",
+    (3, 64): "HW render context",
+    (3, 1040): "HWRENDERDETAILS",
+    (3, 56): "HW device sync list",
+    (3, 4): "RT dataset pending counter",
+    (3, 8): "TA CCB control",
+    (3, 128): "RT dataset + RTDATA[2]",
+    (1, 4096): "tail pointers",
+    (1, 64): "context control",
+    (1, 80): "context OTPM",
+    (10, 512): "special objects",
+    (1, 6912): "region headers",
+    (1, 136): "context state (3D registers shadow)",
+    (4, 1024): "USSE_FRAG CBUF8 (surface tile-store code)",
+    (5, 16): "terminate vertex code",
+    (5, 32768): "VertexUSSE code heap chunk",
+    (4, 32768): "PixelUSSE code heap chunk",
+    (6, 32768): "PDSPixel code heap chunk",
+    (0, 409600): "pbuffer colour storage",
+    (7, 51200): "PDS vertex ring (CBUF3 / MTE copy)",
+    (6, 102400): "PDS fragment ring",
+    (0, 204800): "vertex / index data ring",
+    (0, 20480): "VDM control ring (CBUF0)",
     (0, 32768): "General heap code chunk",
 }
 
@@ -37,8 +55,10 @@ def load(rec):
     return m
 
 
-SITE_ROLES = {"libGLESv2_POWERVR_SGX530_125.so+0x3263a": "texture memory",
-              "libGLESv2_POWERVR_SGX530_125.so+0x39c62": "index table"}
+SITE_ROLES = {
+    "libGLESv2_POWERVR_SGX530_125.so+0x3263a": "texture memory",
+    "libGLESv2_POWERVR_SGX530_125.so+0x39c62": "index table",
+}
 
 
 def label(a, m):
@@ -70,9 +90,14 @@ def diff_words(x, y):
     y = y.ljust(n, b"\0")
     out = []
     for off in range(0, n, 4):
-        if x[off:off + 4] != y[off:off + 4]:
-            out.append((off, struct.unpack_from("<I", x, off)[0] if off + 4 <= len(x) else None,
-                        struct.unpack_from("<I", y, off)[0] if off + 4 <= len(y) else None))
+        if x[off : off + 4] != y[off : off + 4]:
+            out.append(
+                (
+                    off,
+                    struct.unpack_from("<I", x, off)[0] if off + 4 <= len(x) else None,
+                    struct.unpack_from("<I", y, off)[0] if off + 4 <= len(y) else None,
+                )
+            )
     return out
 
 
@@ -92,9 +117,11 @@ def key(a):
 
 def compare(recA, recB, kickA, phaseA, kickB, phaseB, hide_tq=False):
     ma, mb = load(recA), load(recB)
+
     def present(rec, kick, phase, a):
         name = kick if isinstance(kick, str) else "kick%02d" % kick
         return os.path.exists(os.path.join(rec, "%s_%s" % (name, phase), a["file"]))
+
     keep = lambda a: a["freed_at_bridge_call"] is None and not (hide_tq and a.get("group"))
     A = {key(a): a for a in ma["allocations"] if keep(a) and present(recA, kickA, phaseA, a)}
     B = {key(a): a for a in mb["allocations"] if keep(a) and present(recB, kickB, phaseB, a)}
@@ -111,11 +138,14 @@ def compare(recA, recB, kickA, phaseA, kickB, phaseB, hide_tq=False):
             pairs.append((v, w))
         else:
             result["only_a"].append(v)
-    result["only_b"] = [v for k, v in sorted(rb.items(), key=lambda kv: (kv[0][1], kv[0][0]))
-                        if (k[0], k[1]) in byaddr]
+    result["only_b"] = [
+        v
+        for k, v in sorted(rb.items(), key=lambda kv: (kv[0][1], kv[0][0]))
+        if (k[0], k[1]) in byaddr
+    ]
     for a, b in pairs:
-        x = read_alloc(recA, kickA, phaseA, a)[:a["size"]]
-        y = read_alloc(recB, kickB, phaseB, b)[:b["size"]]
+        x = read_alloc(recA, kickA, phaseA, a)[: a["size"]]
+        y = read_alloc(recB, kickB, phaseB, b)[: b["size"]]
         if x != y:
             result["changed"].append((a, b, diff_words(x, y)))
     return result, ma, mb
@@ -129,9 +159,15 @@ def report(result, ma, limit, summary, names):
     total = 0
     for a, b, words in result["changed"]:
         total += len(words)
-        sz = "size %d" % a["size"] if a["size"] == b["size"] else "size %d -> %d" % (a["size"], b["size"])
-        print("#%d / #%d  heap %s  GPU 0x%08x  %s  [%s]  %d words differ" %
-              (a["index"], b["index"], a["heap_name"], a["devva"], sz, label(a, ma), len(words)))
+        sz = (
+            "size %d" % a["size"]
+            if a["size"] == b["size"]
+            else "size %d -> %d" % (a["size"], b["size"])
+        )
+        print(
+            "#%d / #%d  heap %s  GPU 0x%08x  %s  [%s]  %d words differ"
+            % (a["index"], b["index"], a["heap_name"], a["devva"], sz, label(a, ma), len(words))
+        )
         if summary:
             continue
         shown = 0
@@ -139,27 +175,42 @@ def report(result, ma, limit, summary, names):
             for off, x, y in r:
                 if limit is not None and shown >= limit:
                     break
-                print("    0x%08x (+0x%04x)  %s -> %s" % (a["devva"] + off, off, fmt_word(x), fmt_word(y)))
+                print(
+                    "    0x%08x (+0x%04x)  %s -> %s"
+                    % (a["devva"] + off, off, fmt_word(x), fmt_word(y))
+                )
                 shown += 1
         if limit is not None and len(words) > limit:
             print("    ... %d more words" % (len(words) - limit))
     for a in result["only_a"]:
-        print("only in %s: #%d heap %s GPU 0x%08x size %d [%s]" % (names[0], a["index"], a["heap_name"], a["devva"], a["size"], label(a, ma)))
+        print(
+            "only in %s: #%d heap %s GPU 0x%08x size %d [%s]"
+            % (names[0], a["index"], a["heap_name"], a["devva"], a["size"], label(a, ma))
+        )
     for b in result["only_b"]:
-        print("only in %s: #%d heap %s GPU 0x%08x size %d [%s]" % (names[1], b["index"], b["heap_name"], b["devva"], b["size"], label(b, ma)))
+        print(
+            "only in %s: #%d heap %s GPU 0x%08x size %d [%s]"
+            % (names[1], b["index"], b["heap_name"], b["devva"], b["size"], label(b, ma))
+        )
     print("total: %d allocations changed, %d words" % (len(result["changed"]), total))
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     ap.add_argument("recs", nargs="+")
     ap.add_argument("--kick", type=int, default=0)
-    ap.add_argument("--kick-b", type=int, default=None, help="kick of the second recording (default: same)")
+    ap.add_argument(
+        "--kick-b", type=int, default=None, help="kick of the second recording (default: same)"
+    )
     ap.add_argument("--phase", choices=("pre", "post"), default="pre")
     ap.add_argument("--limit", type=int, default=48)
     ap.add_argument("--all", action="store_true")
     ap.add_argument("--summary", action="store_true")
-    ap.add_argument("--xfer", type=int, default=None, help="use transfer N (xferNN_pre/post) instead of kick N")
+    ap.add_argument(
+        "--xfer", type=int, default=None, help="use transfer N (xferNN_pre/post) instead of kick N"
+    )
     ap.add_argument("--xfer-b", type=int, default=None)
     ap.add_argument("--hide-tq", action="store_true")
     a = ap.parse_args()
@@ -177,7 +228,10 @@ def main():
     elif len(a.recs) == 2:
         res, ma, mb = compare(a.recs[0], a.recs[1], ka, a.phase, kb, a.phase, a.hide_tq)
         names = tuple(os.path.basename(r.rstrip("/")) for r in a.recs)
-        print("%s %s %s %s -> %s %s %s %s" % (names[0], what, ka, a.phase, names[1], what, kb, a.phase))
+        print(
+            "%s %s %s %s -> %s %s %s %s"
+            % (names[0], what, ka, a.phase, names[1], what, kb, a.phase)
+        )
     else:
         ap.error("one or two recordings")
     report(res, ma, limit, a.summary, names)

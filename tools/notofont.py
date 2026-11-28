@@ -10,21 +10,29 @@ to the family "Noto Sans <style>" and written to ui/fonts.
 
   tools/notofont.py NotoSans-SemiCondensedLight.ttf...
 """
+
 import os, sys
 from fontTools import subset
 from fontTools.ttLib import TTFont
 
-ROOT = os.path.join(os.path.dirname(__file__), '..')
-RANGES = [(0x20, 0x24f), (0x370, 0x3ff), (0x400, 0x4ff), (0x2000, 0x206f), (0x20ac, 0x20ac), (0x2122, 0x2122)]
+ROOT = os.path.join(os.path.dirname(__file__), "..")
+RANGES = [
+    (0x20, 0x24F),
+    (0x370, 0x3FF),
+    (0x400, 0x4FF),
+    (0x2000, 0x206F),
+    (0x20AC, 0x20AC),
+    (0x2122, 0x2122),
+]
 
 for path in sys.argv[1:]:
     font = TTFont(path)
-    names = font['name']
+    names = font["name"]
     style = names.getDebugName(17) or names.getDebugName(2)
-    family = 'Noto Sans ' + style
+    family = "Noto Sans " + style
     opts = subset.Options()
     opts.name_IDs = [0, 1, 2, 3, 4, 5, 6, 13, 14]
-    opts.layout_features = ['*']
+    opts.layout_features = ["*"]
     opts.hinting = False
     sub = subset.Subsetter(opts)
     sub.populate(unicodes=[c for a, b in RANGES for c in range(a, b + 1)])
@@ -33,7 +41,7 @@ for path in sys.argv[1:]:
         if rec.nameID == 1 or rec.nameID == 4:
             rec.string = family
         elif rec.nameID == 2:
-            rec.string = 'Regular'
-    out = os.path.join(ROOT, 'ui/fonts', os.path.basename(path))
+            rec.string = "Regular"
+    out = os.path.join(ROOT, "ui/fonts", os.path.basename(path))
     font.save(out)
-    print(f'{out}: {family}, {os.path.getsize(out)} bytes')
+    print(f"{out}: {family}, {os.path.getsize(out)} bytes")

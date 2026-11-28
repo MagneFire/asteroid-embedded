@@ -11,6 +11,7 @@ without that command gets a second boot, whose log has the previous record.
 --soc picks another SoC's image. A watch whose installed Linux keeps its own
 log in the same region shows the firmware's there after a reset: --pstore
 reads it from that Linux over adb."""
+
 import argparse, os, re, struct, subprocess, sys, time
 
 BUILD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "build")
@@ -22,20 +23,25 @@ RAW = os.path.join(BUILD, "ramoops.bin")
 SERIAL = None
 ADB_SERIAL = None
 
+
 def fb_cmd(*args):
     return ["fastboot", *(["-s", SERIAL] if SERIAL else []), *args]
 
+
 def adb_cmd(*args):
     return ["adb", *(["-s", ADB_SERIAL] if ADB_SERIAL else []), *args]
+
+
 SIG = 0x43474244
 RECORD_SIZE = 0x2000
 CONSOLE_SIZE = 0x40000
 REGION_SIZE = 0x80000
 # The APQ8009W's log is the whole ramoops section of its AsteroidOS kernel.
-REGION_8009 = 0x9ff00000
+REGION_8009 = 0x9FF00000
 REGION_SIZE_8009 = 0x100000
 RECORD_SIZE_8009 = 0x1000
-CONSOLE_8009 = 0xbe000
+CONSOLE_8009 = 0xBE000
+
 
 def fastboot(*args, check=True, quiet=False):
     r = subprocess.run(fb_cmd(*args), capture_output=True, text=True)
@@ -45,10 +51,12 @@ def fastboot(*args, check=True, quiet=False):
         print((r.stdout + r.stderr).rstrip())
     return r
 
+
 def devices():
     r = subprocess.run(["fastboot", "devices"], capture_output=True, text=True)
     found = [l.split()[0] for l in r.stdout.splitlines() if l.strip()]
     return [d for d in found if d == SERIAL] if SERIAL else found
+
 
 def wait_for(present, timeout, what):
     t0 = time.time()
@@ -58,14 +66,16 @@ def wait_for(present, timeout, what):
         time.sleep(0.3)
     sys.exit("timeout waiting for the watch to %s" % what)
 
+
 def zone(blob, off, size):
     sig, start, used = struct.unpack_from("<III", blob, off)
-    data = blob[off + 12:off + size]
+    data = blob[off + 12 : off + size]
     if sig != SIG or used > len(data) or start >= len(data):
         return None
     if used < len(data):
         return data[:used]
     return data[start:] + data[:start]
+
 
 def symbolize(text):
     if not os.path.exists(ELF):
@@ -73,12 +83,19 @@ def symbolize(text):
     addrs = set(re.findall(r"\b(?:pc|lr)=([0-9a-f]{8})", text))
     for m in re.finditer(r"stack: ((?:[0-9a-f]{8} ?)+)", text):
         addrs.update(m.group(1).split())
-    addrs = sorted(a for a in addrs if 0x8000 <= int(a, 16) < 0x01e00000 or 0x88000000 <= int(a, 16) < 0x8a000000)
+    addrs = sorted(
+        a
+        for a in addrs
+        if 0x8000 <= int(a, 16) < 0x01E00000 or 0x88000000 <= int(a, 16) < 0x8A000000
+    )
     if not addrs:
         return
     cross = os.environ.get("CROSS", "arm-none-eabi-")
-    r = subprocess.run([cross + "addr2line", "-e", ELF, "-a", "-f", "-C", "-i", *addrs],
-                       capture_output=True, text=True)
+    r = subprocess.run(
+        [cross + "addr2line", "-e", ELF, "-a", "-f", "-C", "-i", *addrs],
+        capture_output=True,
+        text=True,
+    )
     lines = r.stdout.splitlines()
     print("symbols:")
     addr = "?"
@@ -94,11 +111,15 @@ def symbolize(text):
         if fn != "??":
             print("  %s  %s  %s" % (addr, fn, loc.replace(os.getcwd() + "/", "")))
 
+
 def show(blob, tail):
     if len(blob) == REGION_SIZE_8009:
         record_size, console_at = RECORD_SIZE_8009, CONSOLE_8009
     else:
-        record_size, console_at = RECORD_SIZE, (REGION_SIZE - CONSOLE_SIZE) // RECORD_SIZE * RECORD_SIZE
+        record_size, console_at = (
+            RECORD_SIZE,
+            (REGION_SIZE - CONSOLE_SIZE) // RECORD_SIZE * RECORD_SIZE,
+        )
     console = zone(blob, console_at, CONSOLE_SIZE)
     record = zone(blob, 0, record_size)
     stage = zone(blob, console_at - record_size, record_size)
@@ -122,19 +143,26 @@ def show(blob, tail):
         print("no fault record")
         symbolize(console.decode("utf-8", "replace")[-4000:])
 
+
 def adb_online():
     r = subprocess.run(["adb", "devices"], capture_output=True, text=True)
-    return any(l.endswith("\tdevice") and (not ADB_SERIAL or l.split()[0] == ADB_SERIAL)
-               for l in r.stdout.splitlines()[1:])
+    return any(
+        l.endswith("\tdevice") and (not ADB_SERIAL or l.split()[0] == ADB_SERIAL)
+        for l in r.stdout.splitlines()[1:]
+    )
+
 
 def show_log(tail):
     """Print the firmware's log tail over adb and symbolize the previous
     boot's fault record in it, if any."""
-    r = subprocess.run(adb_cmd("shell", "log %d" % tail), capture_output=True, text=True, timeout=60)
+    r = subprocess.run(
+        adb_cmd("shell", "log %d" % tail), capture_output=True, text=True, timeout=60
+    )
     print(r.stdout.rstrip())
     prev = re.findall(r"previous boot ended with:\n(.*?)\n\n", r.stdout, re.S)
     if prev:
         symbolize(prev[-1])
+
 
 def fetch_ramoops(tail):
     """False if this bootloader has no such command: the stock one on sparrow."""
@@ -149,12 +177,15 @@ def fetch_ramoops(tail):
     show(blob, tail)
     return True
 
+
 def pstore(tail):
     """The log and fault record a Linux on the watch found in its ramoops
     region when it started."""
     sh = "mount | grep -q ' /sys/fs/pstore ' || mount -t pstore pstore /sys/fs/pstore; cat /sys/fs/pstore/%s 2>/dev/null"
+
     def read(name):
         return subprocess.run(adb_cmd("shell", sh % name), capture_output=True, timeout=60).stdout
+
     console = read("console-ramoops*")
     # The fault record is "annotate" on minnow's kernel and the first dump
     # record on catfish's, where the last one (of 190) holds the boot stage.
@@ -163,7 +194,9 @@ def pstore(tail):
     if stage and stage != "up":
         print("the boot stopped at stage %s" % stage)
     if not console and not record:
-        sys.exit("nothing in /sys/fs/pstore: the region did not survive, or this boot was not the first after the reset")
+        sys.exit(
+            "nothing in /sys/fs/pstore: the region did not survive, or this boot was not the first after the reset"
+        )
     lines = console.decode("utf-8", "replace").splitlines()
     print("console (%d bytes, last %d lines):" % (len(console), min(tail, len(lines))))
     for l in lines[-tail:]:
@@ -178,37 +211,53 @@ def pstore(tail):
         print("no fault record")
         symbolize(console.decode("utf-8", "replace")[-4000:])
 
+
 def boot():
     t0 = time.time()
     fastboot("boot", IMG, quiet=True)
     print("booted in %.1f s" % (time.time() - t0))
 
+
 def lk2nd():
     # A reboot to the bootloader can land in the stock one, which hangs on
     # fastboot boot: go on from there to lk2nd.
-    r = subprocess.run(fb_cmd("getvar", "version-bootloader"), capture_output=True, text=True, timeout=10)
+    r = subprocess.run(
+        fb_cmd("getvar", "version-bootloader"), capture_output=True, text=True, timeout=10
+    )
     if "STURGEON" in r.stdout + r.stderr:
         fastboot("continue", quiet=True)
         t0 = time.time()
         while time.time() - t0 < 30:
             time.sleep(0.5)
             if devices():
-                r = subprocess.run(fb_cmd("getvar", "version-bootloader"), capture_output=True, text=True, timeout=10)
+                r = subprocess.run(
+                    fb_cmd("getvar", "version-bootloader"),
+                    capture_output=True,
+                    text=True,
+                    timeout=10,
+                )
                 if "STURGEON" not in r.stdout + r.stderr:
                     return
         sys.exit("timeout waiting for lk2nd")
+
 
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--no-boot", action="store_true", help="only fetch the log region from fastboot")
     p.add_argument("--no-wait", action="store_true", help="boot and return")
-    p.add_argument("--attach", action="store_true",
-                   help="no fastboot: show the running firmware's log over adb and symbolize its record")
+    p.add_argument(
+        "--attach",
+        action="store_true",
+        help="no fastboot: show the running firmware's log over adb and symbolize its record",
+    )
     p.add_argument("--serial", "-s", help="fastboot serial (and adb serial unless --adb-serial)")
     p.add_argument("--adb-serial", help="the firmware's adb serial (asteroid-<board>)")
     p.add_argument("--soc", help="the image of this SoC's build directory (omap3)")
-    p.add_argument("--pstore", action="store_true",
-                   help="no fastboot: read the firmware's log from the Linux now running on the watch")
+    p.add_argument(
+        "--pstore",
+        action="store_true",
+        help="no fastboot: read the firmware's log from the Linux now running on the watch",
+    )
     p.add_argument("--timeout", type=float, default=20)
     p.add_argument("--tail", type=int, help="log lines to show (40, or 300 with --attach)")
     a = p.parse_args()
@@ -263,6 +312,7 @@ def main():
             continue
         time.sleep(0.3)
     sys.exit("running for %.0f s but no adb device: USB did not come up" % a.timeout)
+
 
 if __name__ == "__main__":
     main()

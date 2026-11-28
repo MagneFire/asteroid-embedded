@@ -18,6 +18,7 @@ sites, and what the kernel writes. Every value the C code uses is taken from a
 recording, and every site is found by comparing two recordings that differ in
 one input; the script stops if a comparison shows more or less than it expects.
 """
+
 import json
 import os
 import struct
@@ -29,7 +30,7 @@ DRAW = sys.argv[1] if len(sys.argv) > 1 else os.path.join(WORKTREE, "build", "sg
 OUT_C = os.path.join(WORKTREE, "src", "gpu", "sgx_scene_data.c")
 OUT_H = os.path.join(WORKTREE, "src", "gpu", "sgx_scene_data.h")
 
-INDICES = 2048          # the identity index table, one page: vertices a draw may have
+INDICES = 2048  # the identity index table, one page: vertices a draw may have
 CMD_SIZE = 0x540
 SHARED = 0x64
 PAGE = 4096
@@ -116,7 +117,7 @@ def diff(ra, ka, rb, kb, only=None):
         a, b = ia[x["index"]], ib[y["index"]]
         n = min(len(a), len(b))
         for o in range(0, n & ~3, 4):
-            if a[o:o + 4] != b[o:o + 4]:
+            if a[o : o + 4] != b[o : o + 4]:
                 out[x["devva"] + o] = (u32(a, o), u32(b, o))
     return out
 
@@ -124,7 +125,7 @@ def diff(ra, ka, rb, kb, only=None):
 def immediate(b, off):
     """The 32-bit constant in a USSE instruction (sgx_image.c sgx_set_constant)."""
     w0, w1 = u32(b, off), u32(b, off + 4)
-    return (w0 & 0x1fffff) | ((w1 >> 4) & 0x1f) << 21 | ((w1 >> 12) & 0x3f) << 26
+    return (w0 & 0x1FFFFF) | ((w1 >> 4) & 0x1F) << 21 | ((w1 >> 12) & 0x3F) << 26
 
 
 def decode(rec, kick, start):
@@ -143,7 +144,10 @@ def decode(rec, kick, start):
             a += 8
         else:
             end = rec.words(kick, a, 7)
-            check(end[-1] == END, "%s kick %d: unknown VDM packet %08x at %08x" % (rec.name, kick, w, a))
+            check(
+                end[-1] == END,
+                "%s kick %d: unknown VDM packet %08x at %08x" % (rec.name, kick, w, a),
+            )
             out.append(("end", a, end))
             return out
 
@@ -161,7 +165,10 @@ def draws_of(rec, kick, stream, prefix_launches=2):
     ps = decode(rec, kick, stream)
     i, bg = 0, 0
     while bg < prefix_launches:
-        check(ps[i][0] == "mte" and ps[i + 1][0] == "index", "%s: background object %d" % (rec.name, bg))
+        check(
+            ps[i][0] == "mte" and ps[i + 1][0] == "index",
+            "%s: background object %d" % (rec.name, bg),
+        )
         i += 2
         bg += 1
     prefix = ps[i][1] - stream
@@ -190,19 +197,29 @@ def draws_of(rec, kick, stream, prefix_launches=2):
 
 def main():
     mix, back, mesh, mix2 = Rec("mix"), Rec("mix_back"), Rec("mesh"), Rec("mix2")
-    tq, read, color, blend = Rec("tri_tq"), Rec("tri_read_tq"), Rec("tri_color_tq"), Rec("tri_blend_tq")
+    tq, read, color, blend = (
+        Rec("tri_tq"),
+        Rec("tri_read_tq"),
+        Rec("tri_color_tq"),
+        Rec("tri_blend_tq"),
+    )
     two, read2, gap = Rec("tri_two_tq"), Rec("tri_read2_tq"), Rec("tri_read_tq_gap")
     tex320, linear = Rec("quad_tex320"), Rec("quad_linear")
     with open(os.path.join(WORKTREE, "build", "sgx", "init", "manifest.json")) as f:
         init = json.load(f)
-    check(len(mix.kicks) == 2 and len(read2.kicks) == 4 and len(mix2.kicks) == 4 and len(read.kicks) == 2,
-          "unexpected kick counts")
+    check(
+        len(mix.kicks) == 2
+        and len(read2.kicks) == 4
+        and len(mix2.kicks) == 4
+        and len(read.kicks) == 2,
+        "unexpected kick counts",
+    )
 
     by_index = {a["index"]: a for a in mix.allocs}
     img = mix.image(0)
     k0, k1 = mix.fields(0), mix.fields(1)
     cmd0, cmd1 = mix.cmd(0), mix.cmd(1)
-    stream_a, stream_b = u32(cmd0, 0x4e4), u32(cmd1, 0x4e4)
+    stream_a, stream_b = u32(cmd0, 0x4E4), u32(cmd1, 0x4E4)
 
     # --- the draws of mix: the mesh, A (TA, 1.0), B (TB, 0.5), P (TA, 0.75)
     prefix_vdm, draws, endp = draws_of(mix, 0, stream_a)
@@ -214,14 +231,17 @@ def main():
     mt_ring = mix.at(m["entry"])
     check(m["entry"] == mt_ring["devva"] + 2 * 0x80, "MTE entries: two background objects first")
     flat_prog = m["vprog"]
-    check(mix.at(flat_prog)["size"] == 0x48 and mix.at(flat_prog)["heap_id"] == 7, "the cached flat vertex program")
+    check(
+        mix.at(flat_prog)["size"] == 0x48 and mix.at(flat_prog)["heap_id"] == 7,
+        "the cached flat vertex program",
+    )
 
     def block(d, rec=mix, kick=0):
         n = (d["copy"] & 0xFFFF) + 1
         return rec.words(kick, d["block_at"], n)
 
     def nwords(d):
-        return (d["mte"][2][1] & 0xFF) * 4      # an upper bound: the launch says (n + 3) >> 2
+        return (d["mte"][2][1] & 0xFF) * 4  # an upper bound: the launch says (n + 3) >> 2
 
     first_flat = block(m)
     check(len(first_flat) == 25, "the first state block copies 25 words")
@@ -236,23 +256,30 @@ def main():
     # pixel primary programs of the textures, in the pixel code chunk
     pc_chunk = mix.at(pix(ba[5]))
     qa, qb = pix(ba[5]), pix(bb[3])
-    check(pix(bp[3]) == qa and qb == qa + 0x40, "texture programs: one per texture, first use first")
+    check(
+        pix(bp[3]) == qa and qb == qa + 0x40, "texture programs: one per texture, first use first"
+    )
     pc_prefix = qa - pc_chunk["devva"]
     prim = mix.words(0, qa, 16)
     prim_b = mix.words(0, qb, 16)
     tex_a, tex_b = prim[10], prim_b[10]
-    check([w for i, w in enumerate(prim) if i != 10] == [w for i, w in enumerate(prim_b) if i != 10],
-          "texture programs differ in more than the address")
+    check(
+        [w for i, w in enumerate(prim) if i != 10] == [w for i, w in enumerate(prim_b) if i != 10],
+        "texture programs differ in more than the address",
+    )
     textures = {tex_a, tex_b}
     size_word, sampling = prim[3], prim[2]
-    check(size_word & 0x00FFFFFF == (319 << 12 | 319) and size_word >> 31, "size word of a 320x320 texture")
+    check(
+        size_word & 0x00FFFFFF == (319 << 12 | 319) and size_word >> 31,
+        "size word of a 320x320 texture",
+    )
     tex_format = size_word & 0xFF000000
     prim_t = list(prim)
     prim_t[2] = prim_t[3] = prim_t[10] = 0
     # the linear sampling word: quad_tex320 against quad_linear changes one word, at program +0x08
     dl = diff(tex320, 0, linear, 0)
     check(len(dl) == 1, "quad_linear changes %d words" % len(dl))
-    (la, (near, lin)), = dl.items()
+    ((la, (near, lin)),) = dl.items()
     check(near == sampling and tex320.word(0, la + 4) == size_word, "linear sampling word")
 
     # pixel secondary programs: constants (alpha) and descriptor, in the pixel ring
@@ -266,14 +293,20 @@ def main():
     psec_code = sd[12:15]
     check(not any(sd[3:12]) and not any(sd[15:]), "secondary descriptor layout")
     alphas = [mix.words(0, s - 0x40, 16) for s in secs]
-    check([c[9] for c in alphas] == [0xff, 0x80, 0xbf], "alpha bytes 1.0, 0.5, 0.75 at constants +0x24")
+    check(
+        [c[9] for c in alphas] == [0xFF, 0x80, 0xBF],
+        "alpha bytes 1.0, 0.5, 0.75 at constants +0x24",
+    )
     check(all(not any(c[:9] + c[10:]) for c in alphas), "constants are zero but the alpha")
 
     # vertex programs: in the ring for the textured draws, the cached block for the first flat one
     vt = mix.words(0, A["vprog"], 24)
     vf = mix.words(0, flat_prog, 18)
     vb = back.words(0, draws_of(back, 0, stream_a)[1][2]["vprog"], 24)
-    check(vt[18:] == [0] * 6 and vf[12:] == vt[12:18] and vb[12:18] == vt[12:18], "vertex program code")
+    check(
+        vt[18:] == [0] * 6 and vf[12:] == vt[12:18] and vb[12:18] == vt[12:18],
+        "vertex program code",
+    )
     vprog_code = vt[12:18]
     vprog_tex, vprog_flat = list(vt[:12]), list(vb[:12])
     check(vf[:12] == vb[:12], "flat vertex program in the ring and the cached block")
@@ -281,7 +314,10 @@ def main():
     check(vt[2] == qvbo + 8 and vf[2] == vf[0] + 8, "stream addresses")
     for v in (vprog_tex, vprog_flat):
         v[0] = v[2] = 0
-    check(B["vprog"] == A["vprog"] + 0x120 and mix.word(0, B["vprog"]) == qvbo + 6 * 16, "B's vertices")
+    check(
+        B["vprog"] == A["vprog"] + 0x120 and mix.word(0, B["vprog"]) == qvbo + 6 * 16,
+        "B's vertices",
+    )
 
     # vertex-secondary: constants and descriptor
     def vsec(d, rec=mix):
@@ -292,28 +328,47 @@ def main():
     da, ca = vsec(A)
     check(da[0] == A["desc"] - 0x40 and ca[0] == da[0] - 4, "vertex-secondary layout")
     vsec_desc, vsec_code = da[1:3], da[12:15]
-    check(not any(da[3:12]) and not any(da[15:]) and psec_code == vsec_code, "vertex-secondary descriptor")
+    check(
+        not any(da[3:12]) and not any(da[15:]) and psec_code == vsec_code,
+        "vertex-secondary descriptor",
+    )
     vsec_const = [0] + ca[1:]
     dm, cm = vsec(m)
     stale = [i for i in range(10) if i and cm[i] != vsec_const[i]]
-    check(stale == [1, 6, 7, 8, 9] and not any(vsec_const[6:]) and vsec_const[1] == 0,
-          "the flat draw's constants differ from the textured draws' in %s" % stale)
+    check(
+        stale == [1, 6, 7, 8, 9] and not any(vsec_const[6:]) and vsec_const[1] == 0,
+        "the flat draw's constants differ from the textured draws' in %s" % stale,
+    )
     check(dm[1:] == da[1:], "flat and textured descriptors")
-    _, cmesh = vsec(draws_of(mesh, 0, u32(mesh.cmd(0), 0x4e4))[1][0], mesh)
+    _, cmesh = vsec(draws_of(mesh, 0, u32(mesh.cmd(0), 0x4E4))[1][0], mesh)
     check(cmesh[1:] == vsec_const[1:], "mesh's flat constants are the textured ones")
-    check(P.get("vsec") is not None and B.get("vsec") is not None, "a launch at each texture change")
+    check(
+        P.get("vsec") is not None and B.get("vsec") is not None, "a launch at each texture change"
+    )
 
     # the ring layout of a draw
     pv_prefix = m["block_at"] - pv_ring["devva"]
-    check(m["desc"] == m["block_at"] + 0xa0 and A["vprog"] == m["desc"] + 0x40, "first draw's ring items")
-    check(A["block_at"] == A["vprog"] + 0x60 and A["desc"] == A["block_at"] + 0x80, "textured draw's ring items")
-    check(B["block_at"] == B["vprog"] + 0x60 and B["desc"] == B["block_at"] + 0x60, "4-word block's ring items")
+    check(
+        m["desc"] == m["block_at"] + 0xA0 and A["vprog"] == m["desc"] + 0x40,
+        "first draw's ring items",
+    )
+    check(
+        A["block_at"] == A["vprog"] + 0x60 and A["desc"] == A["block_at"] + 0x80,
+        "textured draw's ring items",
+    )
+    check(
+        B["block_at"] == B["vprog"] + 0x60 and B["desc"] == B["block_at"] + 0x60,
+        "4-word block's ring items",
+    )
 
     # MTE entries
     ent = {}
     for d, n in ((m, 18), (A, 9), (B, 4)):
         e = mix.words(0, d["entry"], 32)
-        check(e[0] == d["block_at"] and not any(e[2:4]) and not any(e[5:12]) and not any(e[20:]), "MTE entry layout")
+        check(
+            e[0] == d["block_at"] and not any(e[2:4]) and not any(e[5:12]) and not any(e[20:]),
+            "MTE entry layout",
+        )
         check(d["mte"][2][1] & 0xFF == (n + 3) >> 2, "MTE launch word for %d words" % n)
         ent[n] = (e[1], e[4])
         code = e[12:20]
@@ -325,46 +380,87 @@ def main():
     e9 = back.words(0, bk[2]["entry"], 32)
     check((e9[1], e9[4]) == ent[9], "MTE copy words of a 9-word block")
     tex9_t, tex4_t = list(ba), list(bb)
-    check(tex9[:3] == ba[:3] and tex9[4] == ba[4] and tex9[6:] == ba[6:], "textured block after a flat draw")
+    check(
+        tex9[:3] == ba[:3] and tex9[4] == ba[4] and tex9[6:] == ba[6:],
+        "textured block after a flat draw",
+    )
     tex9_t[3] = tex9_t[5] = 0
     tex4_t[1] = tex4_t[3] = 0
     check(bp[0] == bb[0] and bp[2] == bb[2], "4-word block")
-    check(flat9[1] == first_flat[1] and flat9[3:6] == first_flat[3:6], "flat block after a textured draw")
+    check(
+        flat9[1] == first_flat[1] and flat9[3:6] == first_flat[3:6],
+        "flat block after a textured draw",
+    )
 
     # VDM packets
     idx = m["index"]
     index_table = idx[1]
-    check(index_table == mix.at(index_table)["devva"] and mix.at(index_table)["size"] == 2048, "index table")
-    check(idx[0] == 0x81C00000 | 516 and A["index"][0] == 0x81C00006 and P["index"][0] == 0x81C00000 | 192, "counts")
+    check(
+        index_table == mix.at(index_table)["devva"] and mix.at(index_table)["size"] == 2048,
+        "index table",
+    )
+    check(
+        idx[0] == 0x81C00000 | 516
+        and A["index"][0] == 0x81C00006
+        and P["index"][0] == 0x81C00000 | 192,
+        "counts",
+    )
     index_words = [0x81C00000, 0, idx[2], idx[3], idx[4] & 0xFFFF0000, idx[5]]
-    check(all(d["index"][2:4] == idx[2:4] and d["index"][5] == idx[5] and d["index"][4] >> 16 == idx[4] >> 16
-              and d["index"][1] == index_table for d in draws), "index lists")
+    check(
+        all(
+            d["index"][2:4] == idx[2:4]
+            and d["index"][5] == idx[5]
+            and d["index"][4] >> 16 == idx[4] >> 16
+            and d["index"][1] == index_table
+            for d in draws
+        ),
+        "index lists",
+    )
     launches = [d["mte"][2][1] for d in draws]
     check([w & ~0xFF for w in launches] == [MTE_WORD] * 4, "MTE launches")
     # launch k of the frame has toggle k & 1, the two background objects being 0 and 1
-    check(launches == [MTE_WORD | (k & 1) | (n + 3) >> 2 for k, n in enumerate((18, 9, 4, 4))], "MTE launch words")
+    check(
+        launches == [MTE_WORD | (k & 1) | (n + 3) >> 2 for k, n in enumerate((18, 9, 4, 4))],
+        "MTE launch words",
+    )
     end_block = endp[2]
     check(len(end_block) == 7, "end block")
 
     # --- the TA and 3D status lists: which entries are ring ends
     def statuses(rec, k):
         f = rec.fields(k)
-        return [(s["addr"], s["value"]) for s in f["TAStatus"]], [(s["addr"], s["value"]) for s in f["3DStatus"]]
+        return [(s["addr"], s["value"]) for s in f["TAStatus"]], [
+            (s["addr"], s["value"]) for s in f["3DStatus"]
+        ]
 
     ta0, r3d0 = statuses(mix, 0)
     ta1, r3d1 = statuses(mix, 1)
     mta, m3d = statuses(mesh, 0)
     ta_ends = [i for i in range(len(ta0)) if ta0[i][1] != mta[i][1]]
     d3_ends = [i for i in range(len(r3d0)) if r3d0[i][1] != m3d[i][1]]
-    check([a for a, _ in ta0] == [a for a, _ in mta] and [a for a, _ in ta0] == [a for a, _ in ta1], "status addresses")
+    check(
+        [a for a, _ in ta0] == [a for a, _ in mta] and [a for a, _ in ta0] == [a for a, _ in ta1],
+        "status addresses",
+    )
     ta_vdm, ta_pv, ta_mt = ta_ends
-    pp_end_i, = d3_ends
-    check(ta0[ta_vdm][1] == endp[1] + 28 - stream_a and ta1[ta_vdm][1] == ta0[ta_vdm][1] + 28, "VDM ends")
-    check(ta0[ta_pv][1] == P["desc"] + 0x3c - pv_ring["devva"], "PDS vertex ring end")
+    (pp_end_i,) = d3_ends
+    check(
+        ta0[ta_vdm][1] == endp[1] + 28 - stream_a and ta1[ta_vdm][1] == ta0[ta_vdm][1] + 28,
+        "VDM ends",
+    )
+    check(ta0[ta_pv][1] == P["desc"] + 0x3C - pv_ring["devva"], "PDS vertex ring end")
     check(ta0[ta_mt][1] == P["entry"] + 0x80 - mt_ring["devva"], "MTE ring end")
-    check(r3d0[pp_end_i][1] == secs[2] + 0x3c - pp_ring["devva"], "pixel ring end")
-    seq_ta = [i for i in range(len(ta0)) if [read2.fields(k)["TAStatus"][i]["value"] for k in range(4)] == [1, 2, 3, 4]]
-    seq_3d = [i for i in range(len(r3d0)) if [read2.fields(k)["3DStatus"][i]["value"] for k in range(4)] == [1, 1, 2, 2]]
+    check(r3d0[pp_end_i][1] == secs[2] + 0x3C - pp_ring["devva"], "pixel ring end")
+    seq_ta = [
+        i
+        for i in range(len(ta0))
+        if [read2.fields(k)["TAStatus"][i]["value"] for k in range(4)] == [1, 2, 3, 4]
+    ]
+    seq_3d = [
+        i
+        for i in range(len(r3d0))
+        if [read2.fields(k)["3DStatus"][i]["value"] for k in range(4)] == [1, 1, 2, 2]
+    ]
     check(len(seq_ta) == 1 and len(seq_3d) == 1, "sequence status words")
     seq_ta, seq_3d = seq_ta[0], seq_3d[0]
 
@@ -375,8 +471,10 @@ def main():
         tex_allocs.add(a["index"])
         if a["sync_alloc"] is not None:
             tex_allocs.add(a["sync_alloc"])
-    check(sorted(tex_allocs) == list(range(len(mix.allocs) - len(tex_allocs), len(mix.allocs))),
-          "the textures are allocated last")
+    check(
+        sorted(tex_allocs) == list(range(len(mix.allocs) - len(tex_allocs), len(mix.allocs))),
+        "the textures are allocated last",
+    )
     table, open_hole = [], {}
 
     def kind(a):
@@ -396,19 +494,35 @@ def main():
             if h is not None:
                 h["size"] = a["devva"] + a["size"] - h["addr"]
                 continue
-            t = dict(index=a["index"], heap=a["heap_id"], size=a["size"], align=max(a["alignment"], 1), flags=0x0b,
-                     addr=a["devva"], kind="HOLE")
+            t = dict(
+                index=a["index"],
+                heap=a["heap_id"],
+                size=a["size"],
+                align=max(a["alignment"], 1),
+                flags=0x0B,
+                addr=a["devva"],
+                kind="HOLE",
+            )
             open_hole[a["heap_id"]] = t
             table.append(t)
             continue
         open_hole.pop(a["heap_id"], None)
         flags = a["request_attribs"] if kind(a) == "USER" else a["returned_flags"]
-        check(flags & ~0x4f == 0, "allocation %d: flags 0x%x" % (a["index"], flags))
+        check(flags & ~0x4F == 0, "allocation %d: flags 0x%x" % (a["index"], flags))
         size = a["size"]
         if a["devva"] == index_table:
             size = 2 * INDICES
-        table.append(dict(index=a["index"], heap=a["heap_id"], size=size, align=max(a["alignment"], 1), flags=flags,
-                          addr=a["devva"], kind=kind(a)))
+        table.append(
+            dict(
+                index=a["index"],
+                heap=a["heap_id"],
+                size=size,
+                align=max(a["alignment"], 1),
+                flags=flags,
+                addr=a["devva"],
+                kind=kind(a),
+            )
+        )
     verts = [t for t in table if t["kind"] == "HOLE" and t["heap"] == 0]
     check(len(verts) == 1, "one hole in General")
     verts = verts[0]
@@ -425,10 +539,16 @@ def main():
         else:
             al = max(t["align"], PAGE)
             addr = (((p + PAGE - 1) // PAGE * PAGE) + al - 1) // al * al
-        check(addr == t["addr"], "allocation %d: policy gives 0x%x, recorded 0x%x" % (t["index"], addr, t["addr"]))
+        check(
+            addr == t["addr"],
+            "allocation %d: policy gives 0x%x, recorded 0x%x" % (t["index"], addr, t["addr"]),
+        )
         prev[t["heap"]] = addr + t["size"]
-    check(min(t["addr"] for t in table if t["heap"] == 0 and t is not verts) >= verts["addr"] + verts["size"],
-          "the vertex buffer comes first in General")
+    check(
+        min(t["addr"] for t in table if t["heap"] == 0 and t is not verts)
+        >= verts["addr"] + verts["size"],
+        "the vertex buffer comes first in General",
+    )
 
     # --- roles, from the kicks (as tri_read: same command template)
     hwctx = k0["sCommand"]["ui32Data"][1]
@@ -438,7 +558,7 @@ def main():
     check(k0["ui32CCBOffset"] == SHARED and k1["ui32CCBOffset"] == CMD_SIZE + SHARED, "CCB offsets")
     hw = img[mix.at(hwctx)["index"]]
     ccb_ctl, pbdesc = u32(hw, 0x10), u32(hw, 0x18)
-    details, synclist, dataset = u32(cmd0, 0x4c), u32(cmd0, 0x50), u32(cmd0, 0x54)
+    details, synclist, dataset = u32(cmd0, 0x4C), u32(cmd0, 0x50), u32(cmd0, 0x54)
     details_access = u32(img[mix.at(details)["index"]], 0x88)
     synclist_access = u32(img[mix.at(synclist)["index"]], 0)
     rt_pending = u32(img[mix.at(dataset)["index"]], 0)
@@ -447,74 +567,125 @@ def main():
     dst = mix.kicks[0]["sync_objects"]["dst"]
     check(len(dst) == 1 and k0["ui32NumDstSyncObjects"] == 1, "one destination sync object")
     surface_sync = by_index[dst[0]]["devva"]
-    check(k0["ui32NumSrcSyncs"] == 0 and k1["ui32NumSrcSyncs"] == 0 and k1["bTADependency"] == 1, "sync use")
+    check(
+        k0["ui32NumSrcSyncs"] == 0 and k1["ui32NumSrcSyncs"] == 0 and k1["bTADependency"] == 1,
+        "sync use",
+    )
     for r in (read, mesh, tq):
         check(r.cmd(0) == cmd0, "%s's first command is mix's" % r.name)
-    check(read.cmd(1) == mesh.cmd(1) and u32(read.cmd(1), 0x4e4) == stream_a + 0x84, "last command")
+    check(read.cmd(1) == mesh.cmd(1) and u32(read.cmd(1), 0x4E4) == stream_a + 0x84, "last command")
 
     def cmd_diff(ca, cb):
-        return {o: (u32(ca, o), u32(cb, o)) for o in range(0, CMD_SIZE, 4) if ca[o:o + 4] != cb[o:o + 4]}
+        return {
+            o: (u32(ca, o), u32(cb, o))
+            for o in range(0, CMD_SIZE, 4)
+            if ca[o : o + 4] != cb[o : o + 4]
+        }
 
-    check(set(cmd_diff(cmd0, cmd1)) == {0x004, 0x01c, 0x4e0, 0x4e4}, "kick 0 to 1")
+    check(set(cmd_diff(cmd0, cmd1)) == {0x004, 0x01C, 0x4E0, 0x4E4}, "kick 0 to 1")
     c2, c3 = read2.cmd(2), read2.cmd(3)
-    check(set(cmd_diff(read2.cmd(0), c2)) == {0x004, 0x010, 0x058, 0x4e4, 0x4ec}, "frame 2 first kick")
-    check(set(cmd_diff(read2.cmd(1), c3)) == {0x010, 0x058, 0x4e4, 0x4ec}, "frame 2 last kick")
-    rt1 = (u32(cmd0, 0x58), u32(cmd0, 0x4ec))
-    rt0 = (u32(c2, 0x58), u32(c2, 0x4ec))
+    check(
+        set(cmd_diff(read2.cmd(0), c2)) == {0x004, 0x010, 0x058, 0x4E4, 0x4EC}, "frame 2 first kick"
+    )
+    check(set(cmd_diff(read2.cmd(1), c3)) == {0x010, 0x058, 0x4E4, 0x4EC}, "frame 2 last kick")
+    rt1 = (u32(cmd0, 0x58), u32(cmd0, 0x4EC))
+    rt0 = (u32(c2, 0x58), u32(c2, 0x4EC))
     check(rt0[0] == dataset + 0x18 and rt1[0] == dataset + 0x18 + 0x34, "RTDATA addresses")
-    cmd_words = [(o, u32(cmd0, o)) for o in range(0, CMD_SIZE, 4)
-                 if u32(cmd0, o) and o not in (0x004, 0x058, 0x4e4, 0x4ec) and not SHARED <= o < SHARED + 0x468]
+    cmd_words = [
+        (o, u32(cmd0, o))
+        for o in range(0, CMD_SIZE, 4)
+        if u32(cmd0, o)
+        and o not in (0x004, 0x058, 0x4E4, 0x4EC)
+        and not SHARED <= o < SHARED + 0x468
+    ]
     det = img[mix.at(details)["index"]]
-    check(u32(det, 0x18) == rt1[1] and u32(det, 0x90) == dataset and u32(det, 0x94) == rt1[0]
-          and u32(det, 0xc8) == 0, "details")
+    check(
+        u32(det, 0x18) == rt1[1]
+        and u32(det, 0x90) == dataset
+        and u32(det, 0x94) == rt1[0]
+        and u32(det, 0xC8) == 0,
+        "details",
+    )
     det_changes = {a - details for a in diff(read2, 0, read2, 2) if details <= a < details + 0x410}
-    check(det_changes == {0x18, 0x54, 0x94}, "details change in frame 2 at %s" % sorted(map(hex, det_changes)))
+    check(
+        det_changes == {0x18, 0x54, 0x94},
+        "details change in frame 2 at %s" % sorted(map(hex, det_changes)),
+    )
     regs3d = list(struct.unpack_from("<34I", det, 0))
     regs3d[0x18 // 4] = 0
 
     # --- per-frame sites
     def sites(d, n, what):
-        check(len(d) == n, "%s: %d words changed, expected %d: %s" % (
-            what, len(d), n, ", ".join("%08x" % a for a in sorted(d))))
+        check(
+            len(d) == n,
+            "%s: %d words changed, expected %d: %s"
+            % (what, len(d), n, ", ".join("%08x" % a for a in sorted(d))),
+        )
         return sorted(d)
 
     clear = sites(diff(tq, 0, color, 0), 6, "tri_color_tq")
-    check(all(mix.word(0, a) == 0xff4080bf for a in clear), "clear colour words")
+    check(all(mix.word(0, a) == 0xFF4080BF for a in clear), "clear colour words")
     check([b - a for a, b in zip(clear, clear[1:])] == [16] * 5, "clear colour stride")
 
     vbo_tri = read.at(read.word(0, flat_prog))
     d = diff(read, 0, two, 0)
-    d = {a: v for a, v in d.items() if not vbo_tri["devva"] <= a < vbo_tri["devva"] + vbo_tri["size"]}
+    d = {
+        a: v for a, v in d.items() if not vbo_tri["devva"] <= a < vbo_tri["devva"] + vbo_tri["size"]
+    }
     count = sites(d, 1, "tri_two_tq index count")[0]
-    check(d[count] == (0x81c00003, 0x81c00006) and count == stream_a + prefix_vdm + 16, "index count word")
+    check(
+        d[count] == (0x81C00003, 0x81C00006) and count == stream_a + prefix_vdm + 16,
+        "index count word",
+    )
 
     bl = diff(tq, 0, blend, 0)
     sites(bl, 4, "tri_blend_tq")
     bl_state = [a for a in bl if mix.at(a)["heap_id"] == 7]
     bl_code = sorted(a for a in bl if mix.at(a)["heap_id"] == 4)
-    check(bl_state == [m["block_at"] + 4] and len(bl_code) == 3 and bl_code == [bl_code[0] + 4 * i for i in range(3)],
-          "blend sites")
+    check(
+        bl_state == [m["block_at"] + 4]
+        and len(bl_code) == 3
+        and bl_code == [bl_code[0] + 4 * i for i in range(3)],
+        "blend sites",
+    )
     isp = [bl[bl_state[0]][0], bl[bl_state[0]][1]]
-    check(isp == [first_flat[1], ba[1]] and isp[0] == flat9[1], "the ISP word: blend off in flat blocks, on in textured")
+    check(
+        isp == [first_flat[1], ba[1]] and isp[0] == flat9[1],
+        "the ISP word: blend off in flat blocks, on in textured",
+    )
     blend_off = [bl[a][0] for a in bl_code]
     blend_on = [bl[a][1] for a in bl_code]
 
     dd = diff(read, 0, read, 1)
     term = sorted(a for a in dd if mix.at(a)["heap_id"] not in (3, 8))
-    check(len(term) == 7 and term == [stream_a + 0x84 + 4 * i for i in range(7)], "end-of-scene stream")
-    check([dd[a][1] for a in term] == end_block and read.words(0, stream_a + 0x68, 7) == end_block, "end block")
+    check(
+        len(term) == 7 and term == [stream_a + 0x84 + 4 * i for i in range(7)],
+        "end-of-scene stream",
+    )
+    check(
+        [dd[a][1] for a in term] == end_block and read.words(0, stream_a + 0x68, 7) == end_block,
+        "end block",
+    )
 
     launch = stream_a + 4
     w = mix.word(0, launch)
     check(mix.word(0, stream_a) >> 28 == 4 and w == MTE_WORD | 2, "first background launch")
-    check(read2.word(2, u32(c2, 0x4e4) + 4) == w | 1, "the MTE toggle in tri_read2_tq's frame 2")
-    check(mix2.word(2, u32(mix2.cmd(2), 0x4e4) + 4) == w, "no toggle in mix2's frame 2 (six launches a frame)")
+    check(read2.word(2, u32(c2, 0x4E4) + 4) == w | 1, "the MTE toggle in tri_read2_tq's frame 2")
+    check(
+        mix2.word(2, u32(mix2.cmd(2), 0x4E4) + 4) == w,
+        "no toggle in mix2's frame 2 (six launches a frame)",
+    )
     bg2 = mix.word(0, stream_a + 0x24)
-    check(bg2 & 1 and read2.word(2, u32(c2, 0x4e4) + 0x24) == bg2, "second background launch")
+    check(bg2 & 1 and read2.word(2, u32(c2, 0x4E4) + 0x24) == bg2, "second background launch")
 
     # render target
     pbuf = by_index[77]
-    check(pbuf["size"] == 320 * 320 * 4 and pbuf["heap_id"] == 0 and pbuf["devva"] == read.allocs[77]["devva"], "pbuffer")
+    check(
+        pbuf["size"] == 320 * 320 * 4
+        and pbuf["heap_id"] == 0
+        and pbuf["devva"] == read.allocs[77]["devva"],
+        "pbuffer",
+    )
     G = gap.allocs[77]["devva"] - pbuf["devva"]
     pbe, bgtex, rest = [], [], []
     rimg = read.image(0)
@@ -524,7 +695,7 @@ def main():
                 continue
             a, b = read.image(k)[x["index"]], gap.image(k)[y["index"]]
             for o in range(0, len(a) & ~3, 4):
-                if a[o:o + 4] == b[o:o + 4]:
+                if a[o : o + 4] == b[o : o + 4]:
                     continue
                 u, v = u32(a, o), u32(b, o)
                 if x["heap_id"] == 4:
@@ -544,21 +715,28 @@ def main():
     check(len(pbe) == 2 and len(bgtex) == 1, "target sites %s %s" % (pbe, bgtex))
     for p in pbe:
         check(immediate(img[mix.at(p)["index"]], p - mix.at(p)["devva"]) == pbuf["devva"], "PBE")
-        check(u32(img[mix.at(p)["index"]], p - mix.at(p)["devva"]) >> 21 == 3, "tile-store register")
+        check(
+            u32(img[mix.at(p)["index"]], p - mix.at(p)["devva"]) >> 21 == 3, "tile-store register"
+        )
     check(mix.word(0, bgtex[0]) == pbuf["devva"], "background texture word")
-    check(pp_ring["devva"] <= bgtex[0] < pp_ring["devva"] + pp_prefix, "the background texture is in the pixel prefix")
+    check(
+        pp_ring["devva"] <= bgtex[0] < pp_ring["devva"] + pp_prefix,
+        "the background texture is in the pixel prefix",
+    )
 
     # --- the generated tables
     links = by_index[3]
     lb = img[3]
     pages = by_index[2]["size"] // PAGE
-    first_page = (by_index[2]["devva"] - 0x0b800000) >> 12
+    first_page = (by_index[2]["devva"] - 0x0B800000) >> 12
     for i in range(pages):
-        prev_id = 0xffff if i == 0 else first_page + i - 1
-        next_id = 0xffff if i == pages - 1 else first_page + i + 1
+        prev_id = 0xFFFF if i == 0 else first_page + i - 1
+        next_id = 0xFFFF if i == pages - 1 else first_page + i + 1
         check(u32(lb, 4 * (first_page + i)) == next_id | prev_id << 16, "page link %d" % i)
     check(u32(img[0], 0x10) == links["devva"], "page link table address")
-    check(img[mix.at(index_table)["index"]] == struct.pack("<1024H", *range(1024)), "identity indices")
+    check(
+        img[mix.at(index_table)["index"]] == struct.pack("<1024H", *range(1024)), "identity indices"
+    )
 
     # --- the textured program's code: in every mix scene, absent where only the flat one was compiled
     code_d = diff(mesh, 0, mix, 0)
@@ -582,20 +760,37 @@ def main():
     vbos = {mix.at(qvbo)["devva"], mix.at(vf[0])["devva"]}
     for t in table:
         a = by_index[t["index"]]
-        if t["kind"] in ("SYNC", "HOLE") or t["addr"] in (ccb, ccb_ctl, rt_pending, details_access, synclist_access,
-                                                         index_table, links["devva"]) or t["addr"] in vbos:
+        if (
+            t["kind"] in ("SYNC", "HOLE")
+            or t["addr"]
+            in (
+                ccb,
+                ccb_ctl,
+                rt_pending,
+                details_access,
+                synclist_access,
+                index_table,
+                links["devva"],
+            )
+            or t["addr"] in vbos
+        ):
             own(t["addr"], (a["size"] + 3) // 4)
     own(hwctx + pd_off)
     own(details, 0x88 // 4)
     own(details + 0x90, 2)
-    own(details + 0xc8)
+    own(details + 0xC8)
     own(synclist + 4, 7)
-    for ring, pre in ((vdm, prefix_vdm), (pv_ring, pv_prefix), (pp_ring, pp_prefix), (pc_chunk, pc_prefix)):
+    for ring, pre in (
+        (vdm, prefix_vdm),
+        (pv_ring, pv_prefix),
+        (pp_ring, pp_prefix),
+        (pc_chunk, pc_prefix),
+    ):
         own(ring["devva"] + pre, (ring["size"] - pre) // 4)
     # every MTE-copy entry has its code from the start; the rest is per draw
     mt_code = mix.words(0, mt_ring["devva"], mt_ring["size"] // 4)
     for e in range(0x100, mt_ring["size"], 0x80):
-        check(mt_code[(e + 0x30) // 4:(e + 0x50) // 4] == mte_code, "MTE entry code at +0x%x" % e)
+        check(mt_code[(e + 0x30) // 4 : (e + 0x50) // 4] == mte_code, "MTE entry code at +0x%x" % e)
         own(mt_ring["devva"] + e, 12)
         own(mt_ring["devva"] + e + 0x50, 12)
     own(flat_prog)
@@ -611,9 +806,9 @@ def main():
         b = bytearray(img[idx_])
         for o in range(0, len(b), 4):
             if t["addr"] + o in native:
-                b[o:o + 4] = bytes(4)
+                b[o : o + 4] = bytes(4)
         n = len(b) // 4
-        ws = struct.unpack("<%dI" % n, bytes(b[:4 * n]))
+        ws = struct.unpack("<%dI" % n, bytes(b[: 4 * n]))
         i = 0
         alloc_runs = []
         while i < n:
@@ -621,7 +816,7 @@ def main():
                 i += 1
                 continue
             j = i
-            while j < n and (ws[j] or any(ws[j:j + 3])):
+            while j < n and (ws[j] or any(ws[j : j + 3])):
                 j += 1
             while not ws[j - 1]:
                 j -= 1
@@ -633,20 +828,27 @@ def main():
             times, step = 1, 0
             if k + 1 < len(alloc_runs) and alloc_runs[k + 1][1] == data:
                 step = alloc_runs[k + 1][0] - addr
-                while (k + times < len(alloc_runs) and alloc_runs[k + times][1] == data
-                       and alloc_runs[k + times][0] == addr + times * step):
+                while (
+                    k + times < len(alloc_runs)
+                    and alloc_runs[k + times][1] == data
+                    and alloc_runs[k + times][0] == addr + times * step
+                ):
                     times += 1
             check(len(data) < 65536 and times < 65536 and step < 65536, "run too long")
             runs.append((addr, len(data), times, step, len(words)))
             words.extend(data)
             k += times
     check(len(words) < 65536, "too many words")
-    back_img = {t["index"]: bytearray(len(img[t["index"]])) for t in table if t["index"] in img and t["kind"] != "HOLE"}
+    back_img = {
+        t["index"]: bytearray(len(img[t["index"]]))
+        for t in table
+        if t["index"] in img and t["kind"] != "HOLE"
+    }
     for addr, n, times, step, at in runs:
         a = mix.at(addr)
         for k in range(times):
             o = addr + k * step - a["devva"]
-            back_img[a["index"]][o:o + 4 * n] = struct.pack("<%dI" % n, *words[at:at + n])
+            back_img[a["index"]][o : o + 4 * n] = struct.pack("<%dI" % n, *words[at : at + n])
     for t in table:
         if t["index"] in back_img:
             for o in range(0, len(back_img[t["index"]]) & ~3, 4):
@@ -662,7 +864,10 @@ def main():
                 if x["heap_id"] == 0 and x["devva"] >= min(vbos):
                     own_r |= {x["devva"] + o for o in range(0, x["size"], 4)}
         bad = [a for a in diff(mix, 0, r, 0) if a not in own_r and a not in tex_words]
-        check(not bad, "%s differs from the image at %s" % (r.name, " ".join("%08x" % a for a in bad[:8])))
+        check(
+            not bad,
+            "%s differs from the image at %s" % (r.name, " ".join("%08x" % a for a in bad[:8])),
+        )
 
     colour = coloured(locals())
     data_bytes = 12 * len(runs) + 4 * len(words)
@@ -670,8 +875,10 @@ def main():
     v.update(colour)
     write_h(v)
     write_c(v)
-    print("mkreplay: %d allocations, %d runs, %d words: %d bytes of image data" % (
-        len(table), len(runs), len(words), data_bytes))
+    print(
+        "mkreplay: %d allocations, %d runs, %d words: %d bytes of image data"
+        % (len(table), len(runs), len(words), data_bytes)
+    )
 
 
 def coloured(v):
@@ -679,18 +886,30 @@ def coloured(v):
     scenes, which compile it after mix's two programs and use the textured one first: its code then
     sits after the textured one's, where the native scene puts it."""
     mix, block_of, prim, vprog_tex = v["mix"], v["block"], v["prim"], v["vprog_tex"]
-    none, mc, tex, two = Rec("mixc_none"), Rec("mixc"), Rec("mixc_tex"), Rec("mixq_mesh_A_C_C2_M2_B")
+    none, mc, tex, two = (
+        Rec("mixc_none"),
+        Rec("mixc"),
+        Rec("mixc_tex"),
+        Rec("mixq_mesh_A_C_C2_M2_B"),
+    )
     after_flat, last, end = Rec("mixq_mesh_A_M2_C"), Rec("mixq_mesh_A_C_C2"), Rec("mixc_end")
 
     def draws(r, k=0):
-        return draws_of(r, k, u32(r.cmd(k), 0x4e4))[1]
+        return draws_of(r, k, u32(r.cmd(k), 0x4E4))[1]
 
     # compiling it changes nothing at the first kick but the vertices (one buffer, longer) and the
     # flat draw's stale secondary constants
     vb = mix.at(v["qvbo"])
-    d = {a: w for a, w in diff(mix, 0, none, 0).items() if not vb["devva"] <= a < vb["devva"] + 0x1000}
+    d = {
+        a: w
+        for a, w in diff(mix, 0, none, 0).items()
+        if not vb["devva"] <= a < vb["devva"] + 0x1000
+    }
     stale = {v["draws"][0]["desc"] - 0x40 + 4 * i for i in (6, 7, 8, 9)}
-    check(set(d) <= stale, "compiling the colour program changes %s" % " ".join("%08x" % a for a in sorted(d)))
+    check(
+        set(d) <= stale,
+        "compiling the colour program changes %s" % " ".join("%08x" % a for a in sorted(d)),
+    )
     # its code, written at its first use: after the textured program's in both code heaps
     cd = diff(none, 0, mc, 0)
     usse = sorted(a for a in cd if mix.at(a)["heap_id"] in (4, 5))
@@ -701,9 +920,15 @@ def coloured(v):
             code[-1][1].append(cd[a][1])
         else:
             code.append([a, [cd[a][1]]])
-    check([len(c) for _, c in code] == [4, 12], "colour code: %s" % [(hex(a), len(c)) for a, c in code])
+    check(
+        [len(c) for _, c in code] == [4, 12],
+        "colour code: %s" % [(hex(a), len(c)) for a, c in code],
+    )
     tc = v["tex_code"]
-    check(code[0][0] == tc[0][0] + 4 * tc[0][1] and code[1][0] >= tc[1][0] + 4 * tc[1][1], "colour code after the textured")
+    check(
+        code[0][0] == tc[0][0] + 4 * tc[0][1] and code[1][0] >= tc[1][0] + 4 * tc[1][1],
+        "colour code after the textured",
+    )
     fs_code, vs_code = code
 
     m, A, C, B, P = draws(mc)
@@ -711,14 +936,22 @@ def coloured(v):
     check(len(cb) == 7 and len(bb) == 7, "blocks at a program change: %d %d" % (len(cb), len(bb)))
     ta, tb = draws(tex)[3:5]
     c4 = block_of(ta, tex)
-    check(len(c4) == 4 and len(block_of(tb, tex)) == 7, "a colour draw after one with another texture")
+    check(
+        len(c4) == 4 and len(block_of(tb, tex)) == 7, "a colour draw after one with another texture"
+    )
     t2 = draws(two)
-    check("mte" not in t2[3] and "vsec" not in t2[3], "a colour draw after one with the same texture: an index list only")
+    check(
+        "mte" not in t2[3] and "vsec" not in t2[3],
+        "a colour draw after one with the same texture: an index list only",
+    )
     flat_after = block_of(t2[4], two)
     check(flat_after == v["flat9"], "a flat block after a colour draw")
     b5 = block_of(t2[5], two)
-    check([w for i, w in enumerate(b5) if i not in (3, 5)] == [w for i, w in enumerate(v["tex9_t"]) if i not in (3, 5)],
-          "a textured block after a flat draw")
+    check(
+        [w for i, w in enumerate(b5) if i not in (3, 5)]
+        == [w for i, w in enumerate(v["tex9_t"]) if i not in (3, 5)],
+        "a textured block after a flat draw",
+    )
     c9 = block_of(draws(after_flat)[3], after_flat)
     check(len(c9) == 9, "a colour block after a flat draw")
 
@@ -727,58 +960,115 @@ def coloured(v):
     # program change the iteration words
     pw = paddr
     tex9, tex4 = v["tex9_t"], v["tex4_t"]
-    check(cb[1] == c9[3] == c4[1] and pw(cb[1]) == 0x0dc08000, "colour draws: no pixel secondary")
-    check(cb[2] == c9[4] == c4[2] and cb[4:] == c9[6:] and cb[0] == bb[0] and c9[:3] == tex9[:3]
-          and c4[0] == tex4[0], "colour blocks")
+    check(cb[1] == c9[3] == c4[1] and pw(cb[1]) == 0x0DC08000, "colour draws: no pixel secondary")
+    check(
+        cb[2] == c9[4] == c4[2]
+        and cb[4:] == c9[6:]
+        and cb[0] == bb[0]
+        and c9[:3] == tex9[:3]
+        and c4[0] == tex4[0],
+        "colour blocks",
+    )
     check(bb[2] == tex9[4] and bb[4:] == tex9[6:], "a textured block after a colour draw")
     t7 = list(bb)
     t7[1] = t7[3] = 0
     c9_t, c7_t, c4_t = list(c9), list(cb), list(c4)
     c9_t[5] = c7_t[3] = c4_t[3] = 0
     e7 = mc.words(0, C["entry"], 32)
-    check(C["copy"] == e7[1] and (B["copy"], B["dest"]) == (e7[1], e7[4]), "MTE copy words of a 7-word block")
-    check((ta["copy"], ta["dest"]) == v["ent"][4] and (draws(after_flat)[3]["copy"], draws(after_flat)[3]["dest"])
-          == v["ent"][9], "MTE copy words of the colour blocks")
-    check("vsec" in C and "vsec" in B and "vsec" in ta, "a vertex-secondary launch at each program or texture change")
+    check(
+        C["copy"] == e7[1] and (B["copy"], B["dest"]) == (e7[1], e7[4]),
+        "MTE copy words of a 7-word block",
+    )
+    check(
+        (ta["copy"], ta["dest"]) == v["ent"][4]
+        and (draws(after_flat)[3]["copy"], draws(after_flat)[3]["dest"]) == v["ent"][9],
+        "MTE copy words of the colour blocks",
+    )
+    check(
+        "vsec" in C and "vsec" in B and "vsec" in ta,
+        "a vertex-secondary launch at each program or texture change",
+    )
 
     # the vertex program: three streams, 0x20 apart
     vc = mc.words(0, C["vprog"], 24)
     q = vc[0]
-    check(vc[2] == q + 8 and vc[4] == q + 16 and vc[8:11] == [0x20] * 3 and not any(vc[20:]), "colour vertex program")
-    check(vc[6] & ~0xff == (vs_code[0] & 0xff0) << 4 and vc[6] & 0xff == vprog_tex[4] & 0xff, "the program word is its code's place")
+    check(
+        vc[2] == q + 8 and vc[4] == q + 16 and vc[8:11] == [0x20] * 3 and not any(vc[20:]),
+        "colour vertex program",
+    )
+    check(
+        vc[6] & ~0xFF == (vs_code[0] & 0xFF0) << 4 and vc[6] & 0xFF == vprog_tex[4] & 0xFF,
+        "the program word is its code's place",
+    )
     vprog_c = list(vc[:12])
     vprog_c[0] = vprog_c[2] = vprog_c[4] = 0
     vprog_c_code = vc[12:20]
     check(C["block_at"] == C["vprog"] + 0x60, "a colour vertex program takes 0x60 of the ring")
     # a textured or flat program after it keeps the colour one's program word in its stale word 6
     vbt = mc.words(0, B["vprog"], 12)
-    check(vbt[6] == vc[6] and [w for i, w in enumerate(vbt) if i not in (0, 2, 6)] ==
-          [w for i, w in enumerate(vprog_tex) if i not in (0, 2, 6)], "a textured program after a colour one")
+    check(
+        vbt[6] == vc[6]
+        and [w for i, w in enumerate(vbt) if i not in (0, 2, 6)]
+        == [w for i, w in enumerate(vprog_tex) if i not in (0, 2, 6)],
+        "a textured program after a colour one",
+    )
     ic = C["index"]
-    check(ic[2:4] == v["index_words"][2:4] and ic[4] & 0xFFFF0000 != v["index_words"][4], "colour index list")
+    check(
+        ic[2:4] == v["index_words"][2:4] and ic[4] & 0xFFFF0000 != v["index_words"][4],
+        "colour index list",
+    )
     index_c = [ic[4] & 0xFFFF0000, ic[5]]
 
     # the texture program: the textured one's, other iteration words, and 0x60 of the pixel code
     # chunk; shared by colour draws of the same texture only
     qc = paddr(cb[3])
     pc = mc.words(0, qc, 24)
-    check([w for i, w in enumerate(pc[:16]) if i not in (0, 9)] == [w for i, w in enumerate(prim) if i not in (0, 9)]
-          and not any(pc[16:]), "colour texture program")
+    check(
+        [w for i, w in enumerate(pc[:16]) if i not in (0, 9)]
+        == [w for i, w in enumerate(prim) if i not in (0, 9)]
+        and not any(pc[16:]),
+        "colour texture program",
+    )
     prog_c = list(pc[:16])
     prog_c[2] = prog_c[3] = prog_c[10] = 0
-    check(pw(bb[3]) == qc + 0x60 and pw(c4[3]) == pw(block_of(draws(tex)[2], tex)[3]) + 0x60,
-          "texture programs 0x60 after a colour one")
-    check(pw(cb[3]) != pw(block_of(A, mc)[5]), "a colour program of its own for a texture a textured draw has")
+    check(
+        pw(bb[3]) == qc + 0x60 and pw(c4[3]) == pw(block_of(draws(tex)[2], tex)[3]) + 0x60,
+        "texture programs 0x60 after a colour one",
+    )
+    check(
+        pw(cb[3]) != pw(block_of(A, mc)[5]),
+        "a colour program of its own for a texture a textured draw has",
+    )
 
     # ring ends: a colour program's vertex program can be the last item; a colour draw rounds the
     # pixel ring's end up to 32 bytes
     lt = last.fields(0)["TAStatus"][v["ta_pv"]]["value"]
     lc = draws(last)[3]
-    check(lt == lc["vprog"] + 0x50 - v["pv_ring"]["devva"], "PDS vertex ring end after a colour program")
-    e3, m3 = end.fields(0)["3DStatus"][v["pp_end_i"]]["value"], mix.fields(0)["3DStatus"][v["pp_end_i"]]["value"]
-    check(e3 == (m3 + 31) & ~31 and e3 != m3, "pixel ring end after a colour draw: 0x%x, 0x%x" % (e3, m3))
-    return dict(fs_code=fs_code, vs_code=vs_code, t7=t7, c9_t=c9_t, c7_t=c7_t, c4_t=c4_t, ent7=(e7[1], e7[4]),
-                vprog_c=vprog_c, vprog_c_code=vprog_c_code, index_c=index_c, prog_c=prog_c)
+    check(
+        lt == lc["vprog"] + 0x50 - v["pv_ring"]["devva"],
+        "PDS vertex ring end after a colour program",
+    )
+    e3, m3 = (
+        end.fields(0)["3DStatus"][v["pp_end_i"]]["value"],
+        mix.fields(0)["3DStatus"][v["pp_end_i"]]["value"],
+    )
+    check(
+        e3 == (m3 + 31) & ~31 and e3 != m3,
+        "pixel ring end after a colour draw: 0x%x, 0x%x" % (e3, m3),
+    )
+    return dict(
+        fs_code=fs_code,
+        vs_code=vs_code,
+        t7=t7,
+        c9_t=c9_t,
+        c7_t=c7_t,
+        c4_t=c4_t,
+        ent7=(e7[1], e7[4]),
+        vprog_c=vprog_c,
+        vprog_c_code=vprog_c_code,
+        index_c=index_c,
+        prog_c=prog_c,
+    )
 
 
 def write_h(v):
@@ -874,9 +1164,13 @@ def write_h(v):
     lines.append("")
     lines.append("/* The rings a frame is written into, from frame one's place: the")
     lines.append(" * part before the first draw (the clear) is in the image. */")
-    for name, ring, pre in (("VDM", v["vdm"], v["prefix_vdm"]), ("PV", v["pv_ring"], v["pv_prefix"]),
-                            ("MT", v["mt_ring"], 0x100), ("PP", v["pp_ring"], v["pp_prefix"]),
-                            ("PC", v["pc_chunk"], v["pc_prefix"])):
+    for name, ring, pre in (
+        ("VDM", v["vdm"], v["prefix_vdm"]),
+        ("PV", v["pv_ring"], v["pv_prefix"]),
+        ("MT", v["mt_ring"], 0x100),
+        ("PP", v["pp_ring"], v["pp_prefix"]),
+        ("PC", v["pc_chunk"], v["pc_prefix"]),
+    ):
         d(name, ring["devva"])
         d(name + "_SIZE", ring["size"])
         d(name + "_PREFIX", pre)
@@ -886,15 +1180,15 @@ def write_h(v):
     d("LAUNCH", LAUNCH)
     d("MTE_WORD", MTE_WORD)
     d("VSEC_WORD", VSEC_WORD)
-    d("PROGRAM_WORD", 0x0c000000)
+    d("PROGRAM_WORD", 0x0C000000)
     d("TEX_FORMAT", v["tex_format"])
     lines.append("")
     d("STREAM_FIRST", v["stream_a"])
     d("A_FIRST_EVER", u32(v["cmd0"], 0x004))
     d("A_FIRST", u32(v["c2"], 0x004))
     d("A_LAST", u32(v["cmd1"], 0x004))
-    d("B_LAST", u32(v["cmd1"], 0x01c))
-    d("END_LAST", u32(v["cmd1"], 0x4e0))
+    d("B_LAST", u32(v["cmd1"], 0x01C))
+    d("END_LAST", u32(v["cmd1"], 0x4E0))
     lines += [
         "",
         "extern const struct sgx_scene_alloc sgx_scene_allocs[SGX_SCENE_ALLOCS];",
@@ -957,21 +1251,28 @@ def write_h(v):
 
 
 def hexwords(ws, per=6):
-    return ["\t" + " ".join("0x%08x," % w for w in ws[i:i + per]) for i in range(0, len(ws), per)]
+    return ["\t" + " ".join("0x%08x," % w for w in ws[i : i + per]) for i in range(0, len(ws), per)]
 
 
 def write_c(v):
-    kinds = {"USER": "SGX_SCENE_USER", "SYNC": "SGX_SCENE_SYNC", "CONTEXT": "SGX_SCENE_CONTEXT", "HOLE": "SGX_SCENE_HOLE"}
+    kinds = {
+        "USER": "SGX_SCENE_USER",
+        "SYNC": "SGX_SCENE_SYNC",
+        "CONTEXT": "SGX_SCENE_CONTEXT",
+        "HOLE": "SGX_SCENE_HOLE",
+    }
     lines = [
         "/* Generated by tools/sgx/mkreplay.py from the GLES recordings in",
         " * build/sgx/draw; do not edit. */",
-        "#include \"sgx_scene_data.h\"",
+        '#include "sgx_scene_data.h"',
         "",
         "const struct sgx_scene_alloc sgx_scene_allocs[SGX_SCENE_ALLOCS] = {",
     ]
     for t in v["table"]:
-        lines.append("\t{ 0x%08x, 0x%06x, 0x%04x, %2d, 0x%02x, %s }," % (
-            t["addr"], t["size"], t["align"], t["heap"], t["flags"], kinds[t["kind"]]))
+        lines.append(
+            "\t{ 0x%08x, 0x%06x, 0x%04x, %2d, 0x%02x, %s },"
+            % (t["addr"], t["size"], t["align"], t["heap"], t["flags"], kinds[t["kind"]])
+        )
     lines += ["};", "", "const struct sgx_scene_run sgx_scene_runs[SGX_SCENE_RUNS] = {"]
     for r in v["runs"]:
         lines.append("\t{ 0x%08x, %4d, %3d, 0x%03x, %4d }," % r)
@@ -986,12 +1287,18 @@ def write_c(v):
 
     arr("sgx_scene_regs3d[34]", v["regs3d"])
     arr("sgx_scene_end[7]", v["end_block"], 7)
-    lines += ["const uint32_t sgx_scene_blend[2][3] = {",
-              "\t{ " + ", ".join("0x%08x" % w for w in v["blend_off"]) + " },",
-              "\t{ " + ", ".join("0x%08x" % w for w in v["blend_on"]) + " },", "};", ""]
+    lines += [
+        "const uint32_t sgx_scene_blend[2][3] = {",
+        "\t{ " + ", ".join("0x%08x" % w for w in v["blend_off"]) + " },",
+        "\t{ " + ", ".join("0x%08x" % w for w in v["blend_on"]) + " },",
+        "};",
+        "",
+    ]
     arr("sgx_scene_isp[2]", v["isp"])
-    for name, lists, n in (("ta", (v["ta0"], v["ta1"]), "SGX_SCENE_TA_STATUS"),
-                           ("3d", (v["r3d0"], v["r3d1"]), "SGX_SCENE_3D_STATUS")):
+    for name, lists, n in (
+        ("ta", (v["ta0"], v["ta1"]), "SGX_SCENE_TA_STATUS"),
+        ("3d", (v["r3d0"], v["r3d1"]), "SGX_SCENE_3D_STATUS"),
+    ):
         lines.append("const struct sgx_scene_status sgx_scene_%s_status[2][%s] = {" % (name, n))
         for lst in lists:
             lines.append("\t{ " + ", ".join("{ 0x%08x, %d }" % s for s in lst) + " },")

@@ -9,13 +9,14 @@ REC is a directory such as build/sgx/draw/mix.  Prints, for each launch and inde
 the ring (allocation, offset) it lands in and its words; ends with the bytes each ring holds per kick.
 Layout facts it relies on are in DIFFS.md ("Several draws in one scene").
 """
+
 import argparse
 import json
 import os
 import struct
 
-PDS_VERT_BASE = 0x0E800000     # vertex PDS execution base (offsets in launches are bytes>>4 from here)
-PDS_PIX_BASE = 0x0DC00000      # pixel PDS execution base
+PDS_VERT_BASE = 0x0E800000  # vertex PDS execution base (offsets in launches are bytes>>4 from here)
+PDS_PIX_BASE = 0x0DC00000  # pixel PDS execution base
 
 
 class Mem:
@@ -28,7 +29,9 @@ class Mem:
     def data(self, a):
         if a["index"] not in self.cache:
             p = os.path.join(self.rec, "kick%02d_pre" % self.kick, a["file"])
-            self.cache[a["index"]] = open(p, "rb").read()[:a["size"]] if os.path.exists(p) else None
+            self.cache[a["index"]] = (
+                open(p, "rb").read()[: a["size"]] if os.path.exists(p) else None
+            )
         return self.cache[a["index"]]
 
     def find(self, addr):
@@ -42,7 +45,7 @@ class Mem:
         if a is None:
             return None
         off = addr - a["devva"]
-        d = self.data(a)[off:off + 4 * n]
+        d = self.data(a)[off : off + 4 * n]
         return list(struct.unpack("<%dI" % (len(d) // 4), d))
 
     def where(self, addr):
@@ -65,46 +68,71 @@ def decode(mem, vdm_addr, out):
             out("  +0x%03x  c0000000  end of stream" % (4 * i))
             break
         if w >> 16 == 0x81C0 or (w & 0xFFC00000) == 0x81C00000:
-            blk = ws[i:i + 6]
+            blk = ws[i : i + 6]
             cnt = w & 0x1FFFFF
             pds = PDS_VERT_BASE + ((blk[4] & 0xFFFF) << 4)
             size = (blk[5] & 0xF) << 4
             prog = mem.words(pds, 24)
-            out("  +0x%03x  INDEX LIST count %d  index addr 0x%08x (%s)  vertex PDS 0x%08x (%s) data %d bytes" % (
-                4 * i, cnt, blk[1], mem.where(blk[1]), pds, mem.where(pds), size))
+            out(
+                "  +0x%03x  INDEX LIST count %d  index addr 0x%08x (%s)  vertex PDS 0x%08x (%s) data %d bytes"
+                % (4 * i, cnt, blk[1], mem.where(blk[1]), pds, mem.where(pds), size)
+            )
             out("          words %s" % hx(blk))
-            out("          vertex PDS data: %s" % hx(prog[:size // 4]))
-            draws.append({"count": cnt, "index": blk[1], "pds": pds, "vtx": prog, "size": size, "at": 4 * i, "blk": blk})
+            out("          vertex PDS data: %s" % hx(prog[: size // 4]))
+            draws.append(
+                {
+                    "count": cnt,
+                    "index": blk[1],
+                    "pds": pds,
+                    "vtx": prog,
+                    "size": size,
+                    "at": 4 * i,
+                    "blk": blk,
+                }
+            )
             i += 6
             continue
         if (w & 0xC0000000) == 0x40000000 or (w & 0xC0000000) == 0x60000000:
             w1 = ws[i + 1]
             addr = PDS_VERT_BASE + ((w & 0xFFFF) << 4)
             dbytes = (w1 >> 26) << 4
-            kind = {0x0C02A200: "MTE-copy", 0x0C016100: "vertex-secondary",
-                    0x0C02C200: "terminate A"}.get(w1 & 0xFFFFFF00, "?")
+            kind = {
+                0x0C02A200: "MTE-copy",
+                0x0C016100: "vertex-secondary",
+                0x0C02C200: "terminate A",
+            }.get(w1 & 0xFFFFFF00, "?")
             if (w & 0xE0000000) == 0x60000000:
                 kind = "terminate PDS"
             data = mem.words(addr, dbytes // 4)
-            out("  +0x%03x  LAUNCH %-16s %08x %08x  PDS 0x%08x (%s) data %d bytes" % (
-                4 * i, kind, w, w1, addr, mem.where(addr), dbytes))
+            out(
+                "  +0x%03x  LAUNCH %-16s %08x %08x  PDS 0x%08x (%s) data %d bytes"
+                % (4 * i, kind, w, w1, addr, mem.where(addr), dbytes)
+            )
             out("          data: %s" % hx(data))
             if kind == "MTE-copy" and data:
                 src, burst = data[0], data[1]
                 n = (burst & 0xFFFF) + 1
                 blk = mem.words(src, n)
-                out("          state block 0x%08x (%s), %d words: %s" % (src, mem.where(src), n, hx(blk)))
+                out(
+                    "          state block 0x%08x (%s), %d words: %s"
+                    % (src, mem.where(src), n, hx(blk))
+                )
                 if blk and blk[0] & 0x40:
-                    k = 1 + 2 * (blk[0] & 1)       # ISP words A and B come before the three pixel words
+                    k = 1 + 2 * (blk[0] & 1)  # ISP words A and B come before the three pixel words
                     for nm, pw in (("secondary", blk[k]), ("primary", blk[k + 2])):
                         pa = PDS_PIX_BASE + ((pw & 0xFFFFFF) << 4)
                         pb = (pw >> 26) << 4
-                        out("          pixel %-9s PDS 0x%08x (%s) data %d bytes: %s" % (
-                            nm, pa, mem.where(pa), pb, hx(mem.words(pa, 16))))
+                        out(
+                            "          pixel %-9s PDS 0x%08x (%s) data %d bytes: %s"
+                            % (nm, pa, mem.where(pa), pb, hx(mem.words(pa, 16)))
+                        )
             if kind == "vertex-secondary" and data:
                 src, burst = data[0], data[1]
                 n = (burst & 0xFFFF) + 1
-                out("          constant block 0x%08x (%s), %d words: %s" % (src, mem.where(src), n, hx(mem.words(src, n))))
+                out(
+                    "          constant block 0x%08x (%s), %d words: %s"
+                    % (src, mem.where(src), n, hx(mem.words(src, n)))
+                )
             i += 2
             continue
         out("  +0x%03x  %08x  ?" % (4 * i, w))
