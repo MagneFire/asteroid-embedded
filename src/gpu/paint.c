@@ -369,7 +369,7 @@ static struct slot *lookup(const uint8_t *key, const uint8_t *data, uint32_t str
 {
 	unsigned n = format == PAINT_ALPHA ? 0 : 1;
 	struct atlas *a = &atlases[n];
-	bool found;
+	bool found = false;
 	struct slot *s = find(key, width, height, n, &found);
 	if (found && n && s->checked == pass)
 		return s;
