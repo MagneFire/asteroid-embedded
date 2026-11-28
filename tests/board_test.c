@@ -219,9 +219,10 @@ int main(int argc, char **argv)
 		logged,
 		"bootargs: bootloader=swift1003307/swift-7.2.331.9 reason=reboot "
 		"rebootmode=0x77665501/0x77665500 hw=SWIFT_PR panel=h139bln01_400_cmd:1:none\n"));
+	CHECK(boot_args());
 	logged[0] = 0;
 	detect(400, 400, swift);
-	CHECK(!strstr(logged, "bootargs:"));
+	CHECK(!strstr(logged, "bootargs:") && !boot_args());
 	chip = &chip_8026;
 	{
 		char v[16];

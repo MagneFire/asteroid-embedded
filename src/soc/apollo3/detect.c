@@ -24,6 +24,11 @@ const struct board *board = &board_beluga;
 const char *board_detected_by = "nothing yet";
 bool board_assumed;
 
+const char *boot_args(void)
+{
+	return NULL;
+}
+
 void board_detect(uint32_t machtype, const void *fdt)
 {
 	log_printf("board: %s until the panel ID is read\n", board->name);

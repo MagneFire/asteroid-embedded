@@ -16,6 +16,11 @@ const char *boot_reason(void)
 	return reason;
 }
 
+const char *boot_args(void)
+{
+	return NULL;
+}
+
 /* The bootloader names the panel it found and the version of the
  * settings it gave it, which are the ones the display driver has. */
 #define PANEL_SETTINGS 0x081214u

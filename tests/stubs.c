@@ -16,6 +16,11 @@ const char build_id[] = "hosttest";
 static const struct board host_board = { .name = "host", .compatible = "host" };
 const struct board *board = &host_board;
 const char *board_detected_by = "test";
+
+const char *boot_args(void)
+{
+	return NULL;
+}
 #ifdef CHIP_H
 static const struct qcom_chip host_chip = { .name = "host", .gpios = 117 };
 const struct qcom_chip *chip = &host_chip;

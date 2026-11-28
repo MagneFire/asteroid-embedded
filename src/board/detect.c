@@ -114,23 +114,34 @@ static const struct {
 	{ "mdss_mdp3.panel=", "panel" },
 };
 
-static void log_bootargs(const void *fdt)
+static char args_line[200];
+
+const char *boot_args(void)
+{
+	return args_line[0] ? args_line : NULL;
+}
+
+/* Copied out at once: sturgeon's tree is in the UI heap. */
+static void read_bootargs(const void *fdt)
 {
 	uint32_t len;
 	const char *args = fdt_valid(fdt) ? fdt_prop(fdt, "/chosen", "bootargs", &len) : NULL;
+	args_line[0] = 0;
 	if (!args)
 		return;
-	char line[200], v[72];
+	char v[72];
 	unsigned n = 0;
-	for (unsigned i = 0; i < N(logged_args) && n < sizeof line; i++) {
+	for (unsigned i = 0; i < N(logged_args) && n < sizeof args_line; i++) {
 		if (!fdt_bootarg(args, len, logged_args[i].key, v, sizeof v))
 			continue;
 		const char *s = strchr(v, ',');
 		s = s && !strncmp(s + 1, "mdss_dsi_", 9) ? s + 10 : v;
-		n += (unsigned)snprintf(line + n, sizeof line - n, " %s=%s", logged_args[i].label,
-					s);
+		n += (unsigned)snprintf(args_line + n, sizeof args_line - n, " %s=%s",
+					logged_args[i].label, s);
 	}
-	log_printf("bootargs:%s\n", n ? line : " nothing known");
+	if (!n)
+		snprintf(args_line, sizeof args_line, " nothing known");
+	log_printf("bootargs:%s\n", args_line);
 }
 
 void board_detect(uint32_t machtype, const void *fdt)
@@ -173,5 +184,5 @@ void board_detect(uint32_t machtype, const void *fdt)
 		"board: %s by %s (tree %08lx %s, machtype %lu, panel %lux%lu, platform %lu.%lu)\n",
 		board->name, board_detected_by, (uint32_t)(uintptr_t)fdt, model ? model : "none",
 		machtype, w, h, platform, subtype);
-	log_bootargs(fdt);
+	read_bootargs(fdt);
 }

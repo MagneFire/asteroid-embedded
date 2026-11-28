@@ -670,4 +670,6 @@ extern const char *board_detected_by;
 extern bool board_assumed;
 /* Picks the watch from what the bootloader passed in r1 and r2. */
 void board_detect(uint32_t machtype, const void *fdt);
+/* What the bootloader's command line said, as logged; NULL without one. */
+const char *boot_args(void);
 #endif

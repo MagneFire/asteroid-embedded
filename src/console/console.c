@@ -151,6 +151,8 @@ static void cmd_status(const char *args)
 	say("uptime %lu.%03lu s\n", ms / 1000, ms % 1000);
 	say("build %s\n", build_id);
 	say("board %s (by %s)\n", board->name, board_detected_by);
+	if (boot_args())
+		say("bootargs%s\n", boot_args());
 	say("timer ticks %lu\n", timer_ticks());
 	say("display frames %lu\n", display_frames());
 	say("battery %lu mV\n", batt_mv());
