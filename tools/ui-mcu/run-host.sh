@@ -18,6 +18,7 @@ size=
 [ -z "$SIZE" ] || size="-DW=${SIZE%x*} -DH=${SIZE#*x}"
 mkdir -p build/ui-mcu
 # Only host.c: W and H are names of stack.c's own.
+# shellcheck disable=SC2086
 cc -O1 -g $size -Isrc/soc/qcom -Isrc -c -o build/ui-mcu/host.o tools/ui-mcu/host.c
 cc -O1 -g -Isrc/soc/qcom -Isrc -o build/ui-mcu/host build/ui-mcu/host.o src/ui/stack.c src/display/flatmesh_mcu.c "ui/target-mcu-host/$host/mcu/libasteroid_ui.a" -lz
 build/ui-mcu/host "$heap" "$out"
