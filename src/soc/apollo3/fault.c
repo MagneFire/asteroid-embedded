@@ -35,6 +35,7 @@ void fault_record(const char *kind, uint32_t pc, uint32_t lr, uint32_t sp, const
 static const char *const names[] = { "?", "reset", "nmi", "hardfault", "memmanage", "busfault", "usagefault" };
 
 /* frame: the core's {r0-r3, r12, lr, pc, xpsr}; high: r4-r11. */
+void fault_handler(uint32_t exc, const uint32_t *frame, const uint32_t *high);
 void fault_handler(uint32_t exc, const uint32_t *frame, const uint32_t *high)
 {
 	uint32_t regs[13];

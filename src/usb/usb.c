@@ -6,6 +6,7 @@
 #include <string.h>
 #include "asteroid.h"
 #include "tusb.h"
+#include "device/dcd.h"
 #include "device/usbd_pvt.h"
 #include "usb/adb.h"
 #include "usb/usb_port.h"

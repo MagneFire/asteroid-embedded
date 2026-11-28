@@ -56,6 +56,7 @@ bool in_irq(void)
 
 /* exc is the exception number, 16 and up for the chip's lines; frame
  * the {r0-r3, r12, lr, pc, xpsr} the core stacked. */
+void irq_handler(uint32_t exc, const uint32_t *frame);
 void irq_handler(uint32_t exc, const uint32_t *frame)
 {
 	irq_frame = frame;

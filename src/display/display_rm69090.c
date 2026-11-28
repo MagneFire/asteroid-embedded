@@ -12,6 +12,7 @@
 #include "display/display.h"
 #include "display/rm69090_id.h"
 #include "sensors/tsl258x.h"
+#include "ui/ui.h"
 #include "detect.h"
 
 #define DCS_POWER_MODE	0x0a

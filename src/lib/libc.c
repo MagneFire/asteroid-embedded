@@ -1,6 +1,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
+#include "asteroid.h"
 
 void *memcpy(void *d, const void *s, size_t n)
 {

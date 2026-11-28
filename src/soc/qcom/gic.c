@@ -103,6 +103,7 @@ static volatile unsigned depth;
 
 bool in_irq(void) { return depth != 0; }
 
+void irq_handler(const uint32_t *frame);
 void irq_handler(const uint32_t *frame)
 {
 	irq_frame = frame;

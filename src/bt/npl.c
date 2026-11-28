@@ -6,9 +6,12 @@
  * an interrupt handler, so critical sections do not mask anything. The
  * host's malloc/free (GATT tables at start) share Mbed TLS's buffer
  * allocator. */
+#include <assert.h>
+#include <stdlib.h>
 #include <string.h>
 #include "asteroid.h"
 #include "nimble/nimble_npl.h"
+#include "nimble/nimble_npl_os_log.h"
 #include "mbedtls/platform.h"
 #include "bt.h"
 
@@ -333,10 +336,6 @@ void ble_npl_time_delay(ble_npl_time_t ticks)
 {
 	for (uint32_t t0 = time_ms(); time_ms() - t0 < ticks;)
 		wdt_feed();
-}
-
-void ble_npl_hw_set_isr(int irqn, void (*addr)(void))
-{
 }
 
 uint32_t ble_npl_hw_enter_critical(void)

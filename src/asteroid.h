@@ -183,6 +183,7 @@ static inline uint32_t ms_left(uint32_t since, uint32_t ms, uint32_t now)
 }
 void delay_ms(uint32_t ms);
 void wdt_arm(uint32_t bark_ms, uint32_t bite_ms, void (*bark)(void));
+void wdt_bark_handler(void);
 void wdt_stop(void);
 void wdt_feed(void);
 uint8_t pmic_read(uint32_t addr);

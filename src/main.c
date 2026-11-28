@@ -90,7 +90,6 @@ static void lag_pass(uint32_t now, bool woke)
 		   now - lag_woke);
 }
 
-extern void wdt_bark_handler(void);
 static uint32_t *const layers = (uint32_t *)(uintptr_t)UI_LAYER_BASE;
 
 static void sink_fbcon(const char *s, size_t n)

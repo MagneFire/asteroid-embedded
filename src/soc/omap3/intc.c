@@ -66,6 +66,7 @@ bool in_irq(void) { return depth != 0; }
 
 /* frame: {r0-r3, r12, pc} of the interrupted code, for handlers that
  * report where the main loop was. */
+void irq_handler(const uint32_t *frame);
 void irq_handler(const uint32_t *frame)
 {
 	irq_frame = frame;
