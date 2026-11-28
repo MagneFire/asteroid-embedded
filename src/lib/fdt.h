@@ -10,4 +10,8 @@ bool fdt_valid(const void *fdt);
 const void *fdt_prop(const void *fdt, const char *path, const char *name, uint32_t *len);
 /* Whether a string-list property (compatible) holds s. */
 bool fdt_strlist_has(const char *list, uint32_t len, const char *s);
+/* The value of key= in a kernel command line (/chosen bootargs), up to
+ * the next space, in out; its length, 0 if absent. A key given more than
+ * once with different values gets them all, joined by '/'. */
+unsigned fdt_bootarg(const char *args, uint32_t len, const char *key, char *out, unsigned cap);
 #endif

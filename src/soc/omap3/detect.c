@@ -26,23 +26,6 @@ bool boot_panel_lit(void)
 	return panel_lit;
 }
 
-/* The value of key= in the kernel command line, up to the next space. */
-static unsigned arg(const char *args, uint32_t len, const char *key, char *out, unsigned cap)
-{
-	size_t klen = strlen(key);
-	for (uint32_t i = 0; i + klen < len && args[i]; i++) {
-		if ((i && args[i - 1] != ' ') || memcmp(args + i, key, klen))
-			continue;
-		unsigned n = 0;
-		for (i += klen; i < len && args[i] && args[i] != ' ' && n + 1 < cap; i++)
-			out[n++] = args[i];
-		out[n] = 0;
-		return n;
-	}
-	out[0] = 0;
-	return 0;
-}
-
 void board_detect(uint32_t machtype, const void *fdt)
 {
 	const char *model = NULL;
@@ -58,7 +41,8 @@ void board_detect(uint32_t machtype, const void *fdt)
 		const uint8_t *up = fdt_prop(fdt, "/chosen", "mmi,powerup_reason", NULL);
 		char why[20], hwrev[8], panel[24];
 		if (args) {
-			if (arg(args, len, "panel_minnow.panel_param=", panel, sizeof panel)) {
+			if (fdt_bootarg(args, len, "panel_minnow.panel_param=", panel,
+					sizeof panel)) {
 				uint32_t version = 0;
 				const char *v = strchr(panel, '#');
 				for (v = v ? v + 1 : ""; *v >= '0' && *v <= '9'; v++)
@@ -66,8 +50,8 @@ void board_detect(uint32_t machtype, const void *fdt)
 				panel_lit = panel[0] >= '2' && panel[0] <= '9' && panel[1] == '#' &&
 					    version == PANEL_SETTINGS;
 			}
-			arg(args, len, "androidboot.bootreason=", why, sizeof why);
-			arg(args, len, "androidboot.hwrev=", hwrev, sizeof hwrev);
+			fdt_bootarg(args, len, "androidboot.bootreason=", why, sizeof why);
+			fdt_bootarg(args, len, "androidboot.hwrev=", hwrev, sizeof hwrev);
 			snprintf(reason, sizeof reason, "%s, power-up %02x%02x%02x%02x, hwrev %s",
 				 why[0] ? why : "?", up ? up[0] : 0, up ? up[1] : 0, up ? up[2] : 0,
 				 up ? up[3] : 0, hwrev[0] ? hwrev : "?");

@@ -119,3 +119,41 @@ bool fdt_strlist_has(const char *list, uint32_t len, const char *s)
 	}
 	return false;
 }
+
+static bool holds(const char *out, unsigned n, const char *v, size_t vlen)
+{
+	for (unsigned p = 0; p < n;) {
+		unsigned q = p;
+		while (q < n && out[q] != '/')
+			q++;
+		if (q - p == vlen && !memcmp(out + p, v, vlen))
+			return true;
+		p = q + 1;
+	}
+	return false;
+}
+
+unsigned fdt_bootarg(const char *args, uint32_t len, const char *key, char *out, unsigned cap)
+{
+	size_t klen = strlen(key);
+	unsigned n = 0;
+	if (!cap)
+		return 0;
+	for (uint32_t i = 0; i + klen < len && args[i]; i++) {
+		if ((i && args[i - 1] != ' ') || memcmp(args + i, key, klen))
+			continue;
+		uint32_t s = i + (uint32_t)klen, e = s;
+		while (e < len && args[e] && args[e] != ' ')
+			e++;
+		size_t vlen = e - s;
+		if (vlen && !holds(out, n, args + s, vlen)) {
+			if (n && n + 1 < cap)
+				out[n++] = '/';
+			while (s < e && n + 1 < cap)
+				out[n++] = args[s++];
+		}
+		i = e;
+	}
+	out[n] = 0;
+	return n;
+}
