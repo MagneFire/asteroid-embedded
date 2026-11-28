@@ -1228,7 +1228,7 @@ static void cmd_hub(const char *args)
 		const char *p = args + 5;
 		uint32_t code = 0;
 		parse_num(&p, 10, &code);
-		say("hub: mode %u: %s\n", code, hub_mode(code) ? "refused (1 band, 2 ambient, 3 normal)" : "sent");
+		say("hub: mode %lu: %s\n", code, hub_mode(code) ? "refused (1 band, 2 ambient, 3 normal)" : "sent");
 		return;
 	}
 	if (!strncmp(args, "turnaround ", 11)) {

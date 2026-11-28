@@ -392,7 +392,7 @@ static const char *fan_status(void)
 	static char s[128];
 	struct hub_gauge g = { 0 };
 	bool have = gauge(&g);
-	snprintf(s, sizeof s, "usb %u charging %u %s%s%s, %s %lu%% %lu mV %d.%d C, %lu errors", cable_now, fan_charging(),
+	snprintf(s, sizeof s, "usb %u charging %u %s%s%s, %s %lu%% %lu mV %ld.%ld C, %lu errors", cable_now, fan_charging(),
 		 full ? "full" : eoc ? "ended" : cv ? "cv" : "cc", warm ? " warm" : "", stepped ? " stepped" : "",
 		 have ? "gauge" : "no gauge", fan_percent(), fan_mv(), g.decidegrees / 10,
 		 (g.decidegrees < 0 ? -g.decidegrees : g.decidegrees) % 10, errors);

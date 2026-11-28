@@ -371,7 +371,7 @@ static const char *smb231_status(void)
 	static char s[96];
 	struct hub_gauge g = { 0 };
 	bool have = gauge(&g);
-	snprintf(s, sizeof s, "usb %u charging %u done %u, %s %lu%% %lu mV %d.%d C, %lu errors", cable_now, smb231_charging(),
+	snprintf(s, sizeof s, "usb %u charging %u done %u, %s %lu%% %lu mV %ld.%ld C, %lu errors", cable_now, smb231_charging(),
 		 charge_done(), have ? "gauge" : "no gauge", have ? g.percent : smb231_percent(), have ? g.mv : smb231_mv(),
 		 g.decidegrees / 10,
 		 (g.decidegrees < 0 ? -g.decidegrees : g.decidegrees) % 10, errors);
