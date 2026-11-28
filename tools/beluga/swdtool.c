@@ -640,12 +640,18 @@ static int cmd_log(void)
 /* Raw bytes of RAM to stdout, for reading the firmware's state. */
 static int cmd_peek(const char *a, const char *n)
 {
-	uint32_t addr = strtoul(a, NULL, 0), len = strtoul(n, NULL, 0);
-	if (addr < 0x10000000u || len > 0x10000u || addr + len > 0x10060000u)
+	char *ea, *en;
+	unsigned long addr = strtoul(a, &ea, 0), len = strtoul(n, &en, 0);
+	if (!*a || *ea || !*n || *en || addr < 0x10000000ul || addr > 0x10060000ul ||
+	    len > 0x10000ul || len > 0x10060000ul - addr)
 		return refuse("only SRAM is read");
+	if (!len)
+		return 0;
 	uint8_t *buf = malloc(len);
-	if (!buf || debug_on() || swd.read_block(NULL, addr, buf, len))
+	if (!buf || debug_on() || swd.read_block(NULL, (uint32_t)addr, buf, (uint32_t)len)) {
+		free(buf);
 		return fail("read failed");
+	}
 	fwrite(buf, 1, len, stdout);
 	free(buf);
 	return 0;
