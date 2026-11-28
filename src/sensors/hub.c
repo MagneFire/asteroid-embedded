@@ -475,7 +475,7 @@ static void stm32_sleep(bool asleep)
 	}
 }
 
-static void stm32_status(void (*say)(const char *fmt, ...))
+static void stm32_status(say_fn say)
 {
 	static const char *const names[] = { "off", "booting", "version", "handshake", "parameter", "wrist tilt",
 					     "tilt batch", "time", "step counter", "ready", "failed" };

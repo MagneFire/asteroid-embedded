@@ -88,7 +88,7 @@ static int rd(uint8_t reg, uint8_t *v, unsigned n)
 	return i2c_xfer(BUS, ADDR, &cmd, 1, v, n);
 }
 
-static void say_cal(void (*say)(const char *fmt, ...))
+static void say_cal(say_fn say)
 {
 	say("light: calibration %u %u %u %u, gain %u%%%s\n", cal.rgbw[0], cal.rgbw[1], cal.rgbw[2], cal.rgbw[3],
 	    cal.gain_pct, cal_factory ? "" : ", the vendor's defaults");
@@ -130,7 +130,7 @@ static bool tsl258x_init(void)
 	return true;
 }
 
-static void say_reading(void (*say)(const char *fmt, ...), const struct tsl258x_reading *r)
+static void say_reading(say_fn say, const struct tsl258x_reading *r)
 {
 	say("light: c0 %u c1 %u at %s, rgb %u %u %u, level %u, screen %ld, %ld lux\n", r->c0, r->c1,
 	    r->gain == TSL258X_GAIN_1X ? "1x" : "111x", r->rgb[0], r->rgb[1], r->rgb[2], r->level, (long)r->screen,
@@ -288,7 +288,7 @@ static bool sweep_read(uint16_t *c0, uint16_t *c1)
 
 /* Holds the sensor for a sweep and has it converting, with the screen
  * on: false if it can not. */
-static bool sweep_begin(void (*say)(const char *fmt, ...))
+static bool sweep_begin(say_fn say)
 {
 	if (!power_awake()) {
 		say("light: the screen has to be on\n");
@@ -322,7 +322,7 @@ static void sweep_end(uint8_t was, bool painted)
 /* Channel 0 at each level with the screen as it is, black, white, or
  * black with a white crop, and the straight line through them: what the
  * screen adds per level step, and what is left at level 0. */
-static void sweep(const char *what, void (*say)(const char *fmt, ...))
+static void sweep(const char *what, say_fn say)
 {
 	bool black = !strcmp(what, "black"), white = !strcmp(what, "white"), crop = !strcmp(what, "crop");
 	if (*what && !black && !white && !crop) {
@@ -397,7 +397,7 @@ static void fill_box(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint16_t co
  * the screen or a box of it: what each adds to channel 0 over the black
  * screen, row by row, against the whole screen white, and the middle of
  * what the sensor sees. */
-static void sweep_grid(const char *args, void (*say)(const char *fmt, ...))
+static void sweep_grid(const char *args, say_fn say)
 {
 	uint32_t w = fb.width < ARRAY_SIZE(sweep_line) ? fb.width : ARRAY_SIZE(sweep_line);
 	uint32_t cols = 6, rows = 7, bx = 0, by = 0, bw = w, bh = fb.height;
@@ -455,7 +455,7 @@ static void sweep_grid(const char *args, void (*say)(const char *fmt, ...))
 	sweep_end(was, true);
 }
 
-static void tsl258x_command(const char *args, void (*say)(const char *fmt, ...))
+static void tsl258x_command(const char *args, say_fn say)
 {
 	if (!strncmp(args, "sweep", 5) && (!args[5] || args[5] == ' ')) {
 		const char *what = args + 5;

@@ -179,7 +179,7 @@ static void set_aside(bool on)
 		aside = on;
 }
 
-static void status(void (*say)(const char *fmt, ...))
+static void status(say_fn say)
 {
 	if (!present) {
 		say("hands: none\n");

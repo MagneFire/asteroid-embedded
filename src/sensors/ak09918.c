@@ -120,7 +120,7 @@ int ak09918_read(int16_t v[3])
 	return AK09918_OK;
 }
 
-void ak09918_status(void (*say)(const char *fmt, ...))
+void ak09918_status(say_fn say)
 {
 	if (checked || misses)
 		say("compass: %s, mode %02x, %lu reads, %lu overflows, %lu errors, %lu restarts, %lu unanswered\n",

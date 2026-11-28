@@ -687,7 +687,7 @@ static int m4_power_management(bool on)
 	return m4_raw(V->power, M4_POWER_ENABLE, &v, 1, NULL, 0);
 }
 
-static void m4_status(void (*say)(const char *fmt, ...))
+static void m4_status(say_fn say)
 {
 	uint8_t pm[2] = { 0, 0 };
 	uint32_t enable = 0;

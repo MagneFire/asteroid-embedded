@@ -7,5 +7,5 @@
 
 void prof_start(uint32_t samples);
 void prof_sample(void);
-void prof_report(void (*say)(const char *fmt, ...));
+void prof_report(say_fn say);
 #endif

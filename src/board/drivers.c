@@ -89,7 +89,7 @@ void light_keep(bool on)
 		board->light->keep(on);
 }
 int32_t light_finish(void) { return LIGHT(finish) ? board->light->finish() : -1; }
-void light_command(const char *args, void (*say)(const char *fmt, ...))
+void light_command(const char *args, say_fn say)
 {
 	if (LIGHT(command))
 		board->light->command(args, say);
@@ -290,7 +290,7 @@ void hub_timepiece(void)
 		board->hub->timepiece();
 }
 int hub_mode(unsigned code) { return HUB(mode) ? board->hub->mode(code) : -1; }
-void hub_status(void (*say)(const char *fmt, ...))
+void hub_status(say_fn say)
 {
 	if (HUB(status))
 		board->hub->status(say);
@@ -310,7 +310,7 @@ void hands_aside(bool on)
 	if (HANDS(aside))
 		board->hands->aside(on);
 }
-void hands_status(void (*say)(const char *fmt, ...))
+void hands_status(say_fn say)
 {
 	if (HANDS(status))
 		board->hands->status(say);

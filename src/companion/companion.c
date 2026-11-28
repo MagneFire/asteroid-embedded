@@ -587,7 +587,7 @@ uint32_t companion_next_ms(void)
 	return sooner(next, sns_next_ms(report_ok()));
 }
 
-void companion_status(void (*say)(const char *fmt, ...))
+void companion_status(say_fn say)
 {
 	if (!ready) {
 		say("companion: no link on this watch\n");

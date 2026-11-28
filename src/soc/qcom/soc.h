@@ -238,7 +238,7 @@ int scm_pas_shutdown(uint32_t pas_id);
 bool scm_pas_stuck(void);
 /* The WCNSS bring-up, one console command at a time. */
 #define SOC_WCNSS		1
-void wcnss_command(const char *args, void (*say)(const char *fmt, ...));
+void wcnss_command(const char *args, say_fn say);
 int wcnss_bt_start(void);
 void wcnss_bt_stop(void);
 bool wcnss_bt_running(void);

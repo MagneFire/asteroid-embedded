@@ -28,7 +28,7 @@ void prof_sample(void)
 		pcs[taken++] = irq_frame[IRQ_FRAME_PC] >> 6;
 }
 
-void prof_report(void (*say)(const char *fmt, ...))
+void prof_report(say_fn say)
 {
 	uint32_t n = taken, top[SHOWN], count[SHOWN], shown = 0;
 	if (n < wanted) {

@@ -98,7 +98,7 @@ struct hub_driver {
 	void (*sleep)(bool asleep);
 	/* The watch going to sleep or waking up, once per change. */
 	void (*asleep)(bool asleep);
-	void (*status)(void (*say)(const char *fmt, ...));
+	void (*status)(say_fn say);
 	/* A register of the hub, written then read, for the console. */
 	int (*raw)(uint8_t bank, uint8_t offset, const uint8_t *w, unsigned wn, uint8_t *r, unsigned rn);
 	int (*power_management)(bool on);
@@ -172,7 +172,7 @@ struct hands_driver {
 	bool (*init)(void);
 	void (*set_time)(void);
 	void (*aside)(bool on);
-	void (*status)(void (*say)(const char *fmt, ...));
+	void (*status)(say_fn say);
 	void (*move)(uint8_t minute, uint8_t hour);
 	void (*calibrate)(uint8_t hand, bool ccw, uint8_t steps);
 };
@@ -194,7 +194,7 @@ struct light_driver {
 	void (*start)(void);
 	int32_t (*finish)(void);
 	void (*keep)(bool on);
-	void (*command)(const char *args, void (*say)(const char *fmt, ...));
+	void (*command)(const char *args, say_fn say);
 };
 
 /* What feeds the battery and how full it is: the charger's setup and

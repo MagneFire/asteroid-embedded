@@ -38,7 +38,7 @@ void display_sleep(void) { stub_asleep = true; }
 void display_wake(void) { stub_asleep = false; }
 uint32_t batt_mv(void) { return 3900; }
 const char *batt_status(void) { return "discharging"; }
-void light_command(const char *args, void (*say)(const char *fmt, ...)) { say("light: nothing to tell\n"); }
+void light_command(const char *args, say_fn say) { say("light: nothing to tell\n"); }
 uint32_t rtc_read(void) { return stub_rtc; }
 uint8_t pmic_read(uint32_t addr) { return 0; }
 void pmic_write(uint32_t addr, uint8_t val) {}
@@ -50,7 +50,7 @@ int i2c_init(unsigned bus, unsigned sda, unsigned scl, unsigned func, uint32_t b
 int i2c_xfer(unsigned bus, uint8_t addr, const uint8_t *w, unsigned wn, uint8_t *r, unsigned rn) { return -1; }
 int spi_init(unsigned qup, const uint8_t pins[3], unsigned func, unsigned mode, uint32_t hz) { return -1; }
 int spi_xfer(unsigned qup, const uint8_t *tx, uint8_t *rx, unsigned n) { return -1; }
-void wcnss_command(const char *args, void (*say)(const char *fmt, ...)) {}
+void wcnss_command(const char *args, say_fn say) {}
 void rtc_write(uint32_t secs) { stub_rtc = secs; }
 bool stub_rtc_invalid;
 bool rtc_valid(void) { return !stub_rtc_invalid; }
@@ -102,7 +102,7 @@ void setting_set(enum setting s, int v) { stub_settings[s] = v; }
 const char *setting_name(enum setting s) { return "x"; }
 void settings_changed(void) {}
 void settings_flush(void) {}
-void hub_status(void (*say)(const char *fmt, ...)) {}
+void hub_status(say_fn say) {}
 int hub_mode(unsigned code) { return -1; }
 bool hub_has_timepiece(void) { return false; }
 bool hub_has_screen(void) { return false; }
@@ -116,7 +116,7 @@ void hands_set_time(void) {}
 void hands_aside(bool on) {}
 void hands_move(uint8_t minute, uint8_t hour) {}
 void hands_calibrate(uint8_t hand, bool ccw, uint8_t steps) {}
-void hands_status(void (*say)(const char *fmt, ...)) {}
+void hands_status(say_fn say) {}
 int hub_raw(uint8_t bank, uint8_t offset, const uint8_t *w, unsigned wn, uint8_t *r, unsigned rn) { return -1; }
 int hub_power_management(bool on) { return -1; }
 char stub_hub_option[32];
@@ -249,6 +249,6 @@ __attribute__((weak)) int kv_del(const char *key) { return -1; }
 int kv_each(kv_each_fn fn, void *ctx) { return -1; }
 uint32_t kv_seq(void) { return 0; }
 void prof_start(uint32_t samples) {}
-void prof_report(void (*say)(const char *fmt, ...)) {}
+void prof_report(say_fn say) {}
 void wdt_feed(void) {}
 void frame_busy(uint32_t now) {}

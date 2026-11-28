@@ -11,5 +11,5 @@ void afe4900_share(bool on);
 uint32_t afe4900_rate(uint8_t *status, unsigned *readings);
 void afe4900_poll(void);
 bool afe4900_can_sleep(void);
-void afe4900_status(void (*say)(const char *fmt, ...));
+void afe4900_status(say_fn say);
 #endif

@@ -235,7 +235,7 @@ static bool lsm6ds3_accel(int16_t v[3])
 	return sample(v);
 }
 
-static void lsm6ds3_status(void (*say)(const char *fmt, ...))
+static void lsm6ds3_status(say_fn say)
 {
 	int16_t v[3] = { 0, 0, 0 };
 	uint8_t st = 0;

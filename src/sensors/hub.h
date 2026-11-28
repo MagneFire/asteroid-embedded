@@ -2,6 +2,7 @@
 #define HUB_H
 #include <stdbool.h>
 #include <stdint.h>
+#include "asteroid.h"
 
 bool hub_init(void);
 void hub_poll(void);
@@ -64,7 +65,7 @@ void hub_sleep(bool asleep);
 void hub_asleep(bool asleep);
 void hub_power_down(bool down);
 void hub_screen(bool on);
-void hub_status(void (*say)(const char *fmt, ...));
+void hub_status(say_fn say);
 /* A register access for the console: wn bytes written after the bank
  * and offset, then rn bytes read; -1 without such a hub. */
 int hub_raw(uint8_t bank, uint8_t offset, const uint8_t *w, unsigned wn, uint8_t *r, unsigned rn);

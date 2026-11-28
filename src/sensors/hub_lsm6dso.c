@@ -318,7 +318,7 @@ static void lsm_power_down(bool down)
 static bool lsm_can_sleep(void) { return !irq_seen && !(fifo_on && gpio_get(IRQ)) && afe4900_can_sleep(); }
 static void lsm_sleep(bool asleep) {}
 
-static void lsm_status(void (*say)(const char *fmt, ...))
+static void lsm_status(say_fn say)
 {
 	static const char *const modes[] = { "off", "on", "the AP's" };
 	say("hub: LSM6DSO %s, %lu steps, raise %s (screen %s, taken as %s; %lu samples, %lu raises, %lu lowers, "

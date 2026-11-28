@@ -222,7 +222,7 @@ void burst_log(void);
 bool burst_draw_begin(void);
 void burst_draw_end(bool drawn, bool fast, uint32_t us);
 void burst_leave(void);
-void burst_command(const char *args, void (*say)(const char *fmt, ...));
-void cache_command(const char *args, void (*say)(const char *fmt, ...));
+void burst_command(const char *args, say_fn say);
+void cache_command(const char *args, say_fn say);
 #endif
 #endif

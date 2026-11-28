@@ -664,7 +664,7 @@ static int mpu_option(const char *name, uint32_t v)
 	return -1;
 }
 
-static void mpu_status(void (*say)(const char *fmt, ...))
+static void mpu_status(say_fn say)
 {
 	static const char *const names[] = { "off", "wake-on-motion", "streaming", "accelerometer", "compass", "walking",
 					     "unsure" };

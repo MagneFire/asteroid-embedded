@@ -43,5 +43,5 @@ void sns_unsent(void);
 /* The time to the next sample or report; link_free says whether a
  * report that is due can go out. */
 uint32_t sns_next_ms(bool link_free);
-void sns_status(void (*say)(const char *fmt, ...));
+void sns_status(say_fn say);
 #endif

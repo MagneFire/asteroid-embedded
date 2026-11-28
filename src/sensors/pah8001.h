@@ -11,5 +11,5 @@ void pah8001_on(bool on);
 uint32_t pah8001_rate(uint8_t *status, unsigned *readings);
 void pah8001_poll(void);
 bool pah8001_can_sleep(void);
-void pah8001_status(void (*say)(const char *fmt, ...));
+void pah8001_status(say_fn say);
 #endif

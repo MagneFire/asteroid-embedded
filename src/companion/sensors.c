@@ -694,7 +694,7 @@ uint32_t sns_next_ms(bool link_free)
 	return ms;
 }
 
-void sns_status(void (*say)(const char *fmt, ...))
+void sns_status(say_fn say)
 {
 	static const char *const names[SUBS] = { "accelerometer", "step counter", "step detector", "wrist tilt",
 						 "heart rate", "gyroscope", "magnetometer", "light", "orientation" };

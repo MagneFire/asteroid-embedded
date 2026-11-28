@@ -252,7 +252,7 @@ static bool lis3dsh_accel(int16_t v[3])
 	return sample(v);
 }
 
-static void lis3dsh_status(void (*say)(const char *fmt, ...))
+static void lis3dsh_status(say_fn say)
 {
 	int16_t v[3] = { 0, 0, 0 };
 	bool got = ready && sample(v);

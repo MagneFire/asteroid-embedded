@@ -283,7 +283,7 @@ uint32_t pah8001_rate(uint8_t *status, unsigned *n)
 	return rate;
 }
 
-void pah8001_status(void (*say)(const char *fmt, ...))
+void pah8001_status(say_fn say)
 {
 	if (!ADDR)
 		return;

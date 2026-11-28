@@ -149,7 +149,7 @@ void burst_draw_end(bool drawn, bool fast, uint32_t us)
 }
 
 /* burst [on|off]: 96 MHz around draws, and how many got it. */
-void burst_command(const char *args, void (*say)(const char *fmt, ...))
+void burst_command(const char *args, say_fn say)
 {
 	if (!strcmp(args, "on") || !strcmp(args, "off"))
 		use = !strcmp(args, "on");
@@ -165,7 +165,7 @@ void burst_command(const char *args, void (*say)(const char *fmt, ...))
 
 /* cache [wait 1-3]: the cache's counters around the next draw, which is
  * of the whole screen, in the log; or the flash's read wait states. */
-void cache_command(const char *args, void (*say)(const char *fmt, ...))
+void cache_command(const char *args, say_fn say)
 {
 	if (!strncmp(args, "wait ", 5)) {
 		uint32_t n = (uint32_t)strtoul(args + 5, NULL, 10);

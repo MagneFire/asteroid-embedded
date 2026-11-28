@@ -934,7 +934,7 @@ static int nanohub_mode(unsigned code)
 	return 0;
 }
 
-static void nanohub_status(void (*say)(const char *fmt, ...))
+static void nanohub_status(say_fn say)
 {
 	say("hub: nanohub hw %08lx fw %08lx, %s, mode %u, %lu events (%lu answers with more, %lu unknown sizes, %lu cut "
 	    "short), %lu errors\n",

@@ -822,7 +822,7 @@ static void em7184_sleep(bool asleep)
 		ap_suspended = true;
 }
 
-static void em7184_status(void (*say)(const char *fmt, ...))
+static void em7184_status(say_fn say)
 {
 	static const char *const names[] = { "off", "starting", "ready", "failed" };
 	say("hub: %s, product %02x rev %02x, rom %04x ram %04x, image crc %08lx, %u restarts\n", names[state], product[0],

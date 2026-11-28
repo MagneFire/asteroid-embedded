@@ -356,7 +356,7 @@ static bool icm40604_accel(int16_t v[3])
 	return sample(v);
 }
 
-static void icm40604_status(void (*say)(const char *fmt, ...))
+static void icm40604_status(say_fn say)
 {
 	int16_t v[3] = { 0, 0, 0 };
 	uint8_t pwr = 0;

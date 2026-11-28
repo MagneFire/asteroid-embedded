@@ -101,7 +101,7 @@
 #define CBC_MS			10000
 #define CAL_MAX			(64 * 1024)
 
-static void (*say)(const char *fmt, ...);
+static say_fn say;
 /* What the secure world was last told: nothing, an image accepted, the
  * core started, or a stop that failed, after which the core may still
  * run in its memory and nothing is loaded or switched off again. */
@@ -1127,7 +1127,7 @@ static void status(void)
 	reason();
 }
 
-void wcnss_command(const char *args, void (*out)(const char *fmt, ...))
+void wcnss_command(const char *args, say_fn out)
 {
 	say = out;
 	if (chip != &chip_8009 || !board->bt.wcnss) {

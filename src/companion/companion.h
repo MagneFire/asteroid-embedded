@@ -28,5 +28,5 @@ bool companion_resting(void);
 /* Before a reset: the mode and the zone go to the store without the
  * wait for a quiet link. */
 void companion_flush(void);
-void companion_status(void (*say)(const char *fmt, ...));
+void companion_status(say_fn say);
 #endif

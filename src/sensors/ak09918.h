@@ -22,5 +22,5 @@ enum { AK09918_NONE = -1, AK09918_OK, AK09918_OVERFLOW };
 /* The last measurement in counts, chip axes: AK09918_NONE while off or
  * without a new one, AK09918_OVERFLOW if the field was out of range. */
 int ak09918_read(int16_t v[3]);
-void ak09918_status(void (*say)(const char *fmt, ...));
+void ak09918_status(say_fn say);
 #endif

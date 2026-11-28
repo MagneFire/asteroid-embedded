@@ -331,7 +331,7 @@ uint32_t afe4900_rate(uint8_t *status, unsigned *n)
 	return rate;
 }
 
-void afe4900_status(void (*say)(const char *fmt, ...))
+void afe4900_status(say_fn say)
 {
 	if (!P.pads)
 		return;

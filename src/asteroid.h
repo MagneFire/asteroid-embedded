@@ -4,6 +4,8 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdbool.h>
+typedef void (*say_fn)(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+
 #include "soc.h"
 #include "board/board.h"
 #include "ui/codes.h"
@@ -27,8 +29,8 @@ static inline void barrier(void) { __asm__ volatile("" ::: "memory"); }
 extern char _start[];
 
 /* lib */
-int vsnprintf(char *buf, size_t n, const char *fmt, va_list ap);
-int snprintf(char *buf, size_t n, const char *fmt, ...);
+int vsnprintf(char *buf, size_t n, const char *fmt, va_list ap) __attribute__((format(printf, 3, 0)));
+int snprintf(char *buf, size_t n, const char *fmt, ...) __attribute__((format(printf, 3, 4)));
 unsigned long strtoul(const char *s, char **end, int base);
 
 /* soc */
@@ -239,12 +241,12 @@ void light_keep(bool on);
 int32_t light_finish(void);
 /* The console's light command, by default what went into the last
  * reading. */
-void light_command(const char *args, void (*say)(const char *fmt, ...));
+void light_command(const char *args, say_fn say);
 /* The watch's hands (board->hands), on a watch that has them. */
 bool hands_init(void);
 void hands_set_time(void);
 void hands_aside(bool on);
-void hands_status(void (*say)(const char *fmt, ...));
+void hands_status(say_fn say);
 void hands_move(uint8_t minute, uint8_t hour);
 void hands_calibrate(uint8_t hand, bool ccw, uint8_t steps);
 /* The watch's crown (board->crown): crown_poll gives the counts turned

@@ -421,7 +421,7 @@ bool link_lk_asked(void)
 	return asked;
 }
 
-void link_status(void (*say)(const char *fmt, ...))
+void link_status(say_fn say)
 {
 	static const char *const names[] = { "idle", "receiving", "holding dn_ack", "sending", "answered",
 					     "answering the boot loader" };

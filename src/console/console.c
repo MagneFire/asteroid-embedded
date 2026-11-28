@@ -109,7 +109,7 @@ static void term_emit(const char *s, size_t n)
 	emit_to(term_out, term_ctx, term_echo, s, n);
 }
 
-static void say(const char *fmt, ...)
+static void __attribute__((format(printf, 1, 2))) say(const char *fmt, ...)
 {
 	char buf[192];
 	va_list ap;

@@ -61,5 +61,5 @@ uint32_t link_next_ms(void);
 void link_answer_lk(bool on);
 /* Once for each ask answered that the boot loader held to the end. */
 bool link_lk_asked(void);
-void link_status(void (*say)(const char *fmt, ...));
+void link_status(say_fn say);
 #endif

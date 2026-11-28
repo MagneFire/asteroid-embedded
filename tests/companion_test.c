@@ -369,7 +369,7 @@ int ak09918_read(int16_t v[3])
 	memcpy(v, mag_counts, sizeof mag_counts);
 	return mag_period ? mag_result : AK09918_NONE;
 }
-void ak09918_status(void (*say)(const char *fmt, ...)) {}
+void ak09918_status(say_fn say) {}
 void tsl258x_share(bool on)
 {
 	light_tries++;

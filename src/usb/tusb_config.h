@@ -8,7 +8,7 @@
 #define CFG_TUSB_OS			OPT_OS_NONE
 #define CFG_TUSB_DEBUG			1
 #define CFG_TUSB_DEBUG_PRINTF		tusb_log
-int tusb_log(const char *fmt, ...);
+int tusb_log(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 
 
 #define CFG_TUD_ENABLED			1
