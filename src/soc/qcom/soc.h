@@ -191,6 +191,8 @@ void spmi_irq_enable(int apid, bool on);
 uint32_t spmi_irq_status(int apid);
 void spmi_irq_clear(int apid, uint32_t bits);
 void pmic_init(void);
+/* Adds what the bootloader says to the PMIC's boot reason. */
+void boot_reason_add(const char *s);
 uint32_t pmic_battery_mv(void);
 int pmic_vadc_raw(uint8_t chan, uint8_t settle);
 int pmic_iadc_gain(void);

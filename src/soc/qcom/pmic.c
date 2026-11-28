@@ -133,6 +133,12 @@ const char *boot_reason(void)
 	return reason;
 }
 
+void boot_reason_add(const char *s)
+{
+	size_t n = strlen(reason);
+	snprintf(reason + n, sizeof reason - n, "%s", s);
+}
+
 /* Makes the next PS_HOLD drop power the watch off instead of resetting
  * it; the power key, or a charger, turns it back on. */
 void power_off_arm(void)

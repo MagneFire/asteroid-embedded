@@ -99,6 +99,13 @@ void gpio_set(unsigned n, unsigned v)
 {
 }
 
+static char reason_added[64];
+
+void boot_reason_add(const char *s)
+{
+	snprintf(reason_added, sizeof reason_added, "%s", s);
+}
+
 static int failures;
 #define CHECK(x)                                                       \
 	do {                                                           \
@@ -219,10 +226,11 @@ int main(int argc, char **argv)
 		logged,
 		"bootargs: bootloader=swift1003307/swift-7.2.331.9 reason=reboot "
 		"rebootmode=0x77665501/0x77665500 hw=SWIFT_PR panel=h139bln01_400_cmd:1:none\n"));
-	CHECK(boot_args());
+	CHECK(boot_args() && !strcmp(reason_added, ", bootloader says reboot"));
 	logged[0] = 0;
+	reason_added[0] = 0;
 	detect(400, 400, swift);
-	CHECK(!strstr(logged, "bootargs:") && !boot_args());
+	CHECK(!strstr(logged, "bootargs:") && !boot_args() && !reason_added[0]);
 	chip = &chip_8026;
 	{
 		char v[16];

@@ -142,6 +142,15 @@ static void read_bootargs(const void *fdt)
 	if (!n)
 		snprintf(args_line, sizeof args_line, " nothing known");
 	log_printf("bootargs:%s\n", args_line);
+
+	char why[24], warm[4], line[40];
+	if (fdt_bootarg(args, len, "androidboot.bootreason=", why, sizeof why)) {
+		snprintf(line, sizeof line, ", bootloader says %s%s", why,
+			 fdt_bootarg(args, len, "qpnp-power-on.warm_boot=", warm, sizeof warm) ?
+				 " warm" :
+				 "");
+		boot_reason_add(line);
+	}
 }
 
 void board_detect(uint32_t machtype, const void *fdt)
