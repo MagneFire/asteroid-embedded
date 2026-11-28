@@ -151,6 +151,7 @@ int main(int argc, char **argv)
 	CHECK(detect(400, 400, swift) == &board_sturgeon && !board_assumed);
 	/* A guess stays a guess. */
 	CHECK(detect(0, 0, NULL) == &board_sturgeon && board_assumed);
+	CHECK(detect(400, 0, NULL) == &board_sturgeon && board_assumed);
 	CHECK(detect(123, 456, NULL) == &board_sturgeon && board_assumed);
 
 	/* The PMIC charger stays off on smelt. */

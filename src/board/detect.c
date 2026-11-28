@@ -73,6 +73,8 @@ static const struct board *bare_8009(void)
 
 static const struct board *by_panel(uint32_t w, uint32_t h)
 {
+	if (!w || !h)
+		return NULL;
 	for (unsigned i = 0; i < N(boards); i++)
 		if (w == boards[i]->panel.width && (h == boards[i]->panel.height || h == boards[i]->panel.height_alt))
 			return boards[i];
