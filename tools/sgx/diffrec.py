@@ -15,7 +15,6 @@ import argparse
 import json
 import os
 import struct
-import sys
 
 ROLES = {
     (3, 68): "HWPBDESC", (3, 16): "HWPBBlock", (10, 4050944): "PB parameter pages",

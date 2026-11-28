@@ -15,13 +15,11 @@ import struct
 
 from elftools.elf.elffile import ELFFile
 from unicorn import (Uc, UcError, UC_ARCH_ARM, UC_MODE_ARM, UC_PROT_ALL,
-                     UC_HOOK_CODE, UC_HOOK_INTR, UC_HOOK_MEM_UNMAPPED,
-                     UC_CTL_CPU_MODEL, UC_CTL_UC_USE_EXITS)
+                     UC_HOOK_CODE, UC_HOOK_INTR, UC_HOOK_MEM_UNMAPPED)
 from unicorn.arm_const import (UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2,
                                UC_ARM_REG_R3, UC_ARM_REG_R4, UC_ARM_REG_R5,
                                UC_ARM_REG_R7, UC_ARM_REG_SP, UC_ARM_REG_LR,
-                               UC_ARM_REG_PC, UC_ARM_REG_CPSR,
-                               UC_ARM_REG_C13_C0_3, UC_ARM_REG_C1_C0_2,
+                               UC_ARM_REG_PC, UC_ARM_REG_C13_C0_3, UC_ARM_REG_C1_C0_2,
                                UC_ARM_REG_FPEXC, UC_ARM_REG_FPSCR, UC_ARM_REG_D0,
                                UC_CPU_ARM_CORTEX_A8)
 
@@ -527,7 +525,7 @@ class Proc:
                 return -EINVAL, "unaligned fixed"
         else:
             start = self.mmap_alloc(length_r)
-        text = "addr=0x%x len=0x%x prot=%d flags=0x%x fd=%d off=0x%x" % (addr, length, prot, flags, fd if vf is None else fd, offset)
+        text = "addr=0x%x len=0x%x prot=%d flags=0x%x fd=%d off=0x%x" % (addr, length, prot, flags, fd, offset)
         if vf is not None and vf.device is not None:
             r = vf.device.mmap(self, start, length_r, prot, flags, offset, bool(flags & MAP_FIXED))
             return r, text + " (%s)" % vf.path
@@ -953,7 +951,6 @@ class Proc:
         stk = self.lay.stack_top
         self.map(stk - self.lay.stack_size, self.lay.stack_size + PAGE)
         sp = stk
-        strs = []
 
         def push_str(s):
             nonlocal sp

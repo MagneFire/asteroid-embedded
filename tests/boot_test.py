@@ -11,7 +11,7 @@ kernel where a bootloader looks for it."""
 import os, struct, sys
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "tools"))
-import appenddtb
+import appenddtb  # noqa: E402
 
 PAGE = 2048
 

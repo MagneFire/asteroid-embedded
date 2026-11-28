@@ -301,7 +301,7 @@ def main():
     check(dm[1:] == da[1:], "flat and textured descriptors")
     _, cmesh = vsec(draws_of(mesh, 0, u32(mesh.cmd(0), 0x4e4))[1][0], mesh)
     check(cmesh[1:] == vsec_const[1:], "mesh's flat constants are the textured ones")
-    check(not P.get("vsec") is None and B.get("vsec") is not None, "a launch at each texture change")
+    check(P.get("vsec") is not None and B.get("vsec") is not None, "a launch at each texture change")
 
     # the ring layout of a draw
     pv_prefix = m["block_at"] - pv_ring["devva"]
@@ -678,7 +678,7 @@ def coloured(v):
     """The program of texels times a colour per vertex (glrec.py's VS_TEXC, FS_TEXC), from the mixc
     scenes, which compile it after mix's two programs and use the textured one first: its code then
     sits after the textured one's, where the native scene puts it."""
-    mix, block_of, prim, prim_t, vprog_tex = v["mix"], v["block"], v["prim"], v["prim_t"], v["vprog_tex"]
+    mix, block_of, prim, vprog_tex = v["mix"], v["block"], v["prim"], v["vprog_tex"]
     none, mc, tex, two = Rec("mixc_none"), Rec("mixc"), Rec("mixc_tex"), Rec("mixq_mesh_A_C_C2_M2_B")
     after_flat, last, end = Rec("mixq_mesh_A_M2_C"), Rec("mixq_mesh_A_C_C2"), Rec("mixc_end")
 

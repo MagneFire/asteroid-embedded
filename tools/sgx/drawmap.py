@@ -13,7 +13,6 @@ import argparse
 import json
 import os
 import struct
-import sys
 
 PDS_VERT_BASE = 0x0E800000     # vertex PDS execution base (offsets in launches are bytes>>4 from here)
 PDS_PIX_BASE = 0x0DC00000      # pixel PDS execution base
@@ -80,10 +79,10 @@ def decode(mem, vdm_addr, out):
             continue
         if (w & 0xC0000000) == 0x40000000 or (w & 0xC0000000) == 0x60000000:
             w1 = ws[i + 1]
-            addr = (PDS_VERT_BASE if (w & 0xFFFF0000) == 0x400C0000 else PDS_VERT_BASE) + ((w & 0xFFFF) << 4)
+            addr = PDS_VERT_BASE + ((w & 0xFFFF) << 4)
             dbytes = (w1 >> 26) << 4
-            kind = {0x0C02A200: "MTE-copy", 0x0C016100: "vertex-secondary", 0x0C02C200: "terminate A",
-                    0x0C02A200 + 0: "MTE-copy"}.get(w1 & 0xFFFFFF00, "?")
+            kind = {0x0C02A200: "MTE-copy", 0x0C016100: "vertex-secondary",
+                    0x0C02C200: "terminate A"}.get(w1 & 0xFFFFFF00, "?")
             if (w & 0xE0000000) == 0x60000000:
                 kind = "terminate PDS"
             data = mem.words(addr, dbytes // 4)

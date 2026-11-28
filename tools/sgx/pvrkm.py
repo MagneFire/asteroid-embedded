@@ -12,8 +12,8 @@ import json
 import os
 import struct
 
-from srvinit_emu import HEAPS, HEAP_ID, place_allocation, PAGE, round_up, diff_ranges
-from armproc import ProcError, ENOENT, EINVAL
+from srvinit_emu import HEAPS, HEAP_ID, place_allocation, PAGE, round_up
+from armproc import ProcError
 
 PVRSRV_OK = 0
 PVRSRV_ERROR_OUT_OF_MEMORY = 1
@@ -439,7 +439,6 @@ class FakeKernel:
         struct.pack_into("<I", out, 12, PVRSRV_OK)
 
     def init_handle(self, init_index):
-        key = ("init", init_index)
         for h, (kind, obj) in self.handles.items():
             if kind == "initmem" and obj == init_index:
                 return h
@@ -660,7 +659,6 @@ class FakeKernel:
             raise ProcError("DOKICK input is %d bytes, expected %d" % (len(inb), 8 + self.KICK_SIZE))
         kb = inb[8:]
         k = self.decode_kick(kb)
-        u = lambda o: struct.unpack_from("<I", kb, o)[0]
         ccb = self.get(k["hCCBKernelMemInfo"], "meminfo")
         off = k["ui32CCBOffset"]
         if off + self.SHARED_SIZE > ccb.size:

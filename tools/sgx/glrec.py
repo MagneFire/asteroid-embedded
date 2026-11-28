@@ -763,8 +763,10 @@ def main():
             # mixq_<draw>_<draw>...: a mix scene with the colour program and these draws; "tb" makes C2 use
             # TB, "x2" draws two frames
             parts = name.split("_")[1:]
-            SCENARIOS[name] = lambda s, d=tuple(p for p in parts if p not in ("tb", "x2")), t="tb" in parts, \
-                f=2 if "x2" in parts else 1: mix_scene(s, draws=d, colour=True, tex_b2="TB" if t else None, frames=f)
+            draws = tuple(p for p in parts if p not in ("tb", "x2"))
+            tb = "TB" if "tb" in parts else None
+            frames = 2 if "x2" in parts else 1
+            SCENARIOS[name] = lambda s, d=draws, b=tb, f=frames: mix_scene(s, draws=d, colour=True, tex_b2=b, frames=f)
             TRANSFER_SCENARIOS.add(name)
         out = os.path.join(a.out, name + ("_gap" if a.general_gap else ""))
         s = run(name, out, a.shift, a.verbose, a.general_gap)
