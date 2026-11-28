@@ -18,6 +18,13 @@ env:
   PYTHON: python3
 
 jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.0
+      - run: make lint-src
+
   test:
     runs-on: ubuntu-24.04
     steps:
@@ -67,6 +74,7 @@ jobs:
         with:
           toolchain: 1.99.1
           targets: ${{ matrix.rust-target }}
+          components: clippy
       - uses: Swatinem/rust-cache@v2.9.3
         with:
           workspaces: ui -> ${{ matrix.ui-target }}
@@ -74,6 +82,7 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo fetch --locked --manifest-path ui/Cargo.toml
       - run: make SOC=${{ matrix.soc }}
+      - run: make SOC=${{ matrix.soc }} lint-ui
       - name: Size
         run: |
           {
