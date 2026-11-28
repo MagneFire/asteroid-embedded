@@ -601,8 +601,11 @@ pub extern "C" fn ui_set_workout(running: bool, start: u32, seconds: u32, steps:
 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn ui_set_heart_log(x: *const u16, bpm: *const u8, n: u32) {
-    let n = if x.is_null() || bpm.is_null() { 0 } else { n as usize };
-    let (x, bpm) = unsafe { (core::slice::from_raw_parts(x, n), core::slice::from_raw_parts(bpm, n)) };
+    let (x, bpm) = if x.is_null() || bpm.is_null() {
+        (&[][..], &[][..])
+    } else {
+        unsafe { (core::slice::from_raw_parts(x, n as usize), core::slice::from_raw_parts(bpm, n as usize)) }
+    };
     let points: Vec<HeartPoint> = x.iter().zip(bpm).map(|(&x, &b)| HeartPoint { x: x as i32, bpm: b as i32 }).collect();
     with_ui(|ui| ui.screen(APP).global::<Face>().set_heart_log(Rc::new(VecModel::from(points)).into()));
 }
