@@ -1571,8 +1571,13 @@ static void sgx_tex(const char *arg)
 	bool set = sgx_draw_setup();
 	if (tex_gen != sgx_generation())
 		tex_gpu = 0;
-	if (set && !tex_gpu && (tex_gpu = sgx_draw_alloc(bytes, (void **)&tex)))
-		tex_gen = sgx_generation();
+	if (set && !tex_gpu) {
+		void *cpu;
+		if ((tex_gpu = sgx_draw_alloc(bytes, &cpu))) {
+			tex = cpu;
+			tex_gen = sgx_generation();
+		}
+	}
 	if (!set || !tex_gpu || !(fb_gpu = sgx_draw_map(FB_BASE, FB_SIZE)) ||
 	    !(v = sgx_draw_vertices(3 * 24 + 6 * 16, &vgpu))) {
 		if (!was)
@@ -1672,8 +1677,13 @@ static void sgx_copy(const char *arg)
 	bool set = sgx_draw_setup();
 	if (buf_gen != sgx_generation())
 		buf_gpu = 0;
-	if (set && !buf_gpu && (buf_gpu = sgx_draw_alloc(bytes, (void **)&buf)))
-		buf_gen = sgx_generation();
+	if (set && !buf_gpu) {
+		void *cpu;
+		if ((buf_gpu = sgx_draw_alloc(bytes, &cpu))) {
+			buf = cpu;
+			buf_gen = sgx_generation();
+		}
+	}
 	if (!set || !buf_gpu || !(v = sgx_draw_vertices(3 * 24 + 24 * 16 + 6 * 24, &vgpu))) {
 		if (!was)
 			sgx_stop();

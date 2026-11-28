@@ -115,8 +115,12 @@ static bool start(void)
 		nmaps = 0;
 		gen = sgx_generation();
 	}
-	if (!aux && !(aux_gpu = sgx_draw_alloc(SIZE * PITCH, (void **)&aux)))
-		return false;
+	if (!aux) {
+		void *cpu;
+		if (!(aux_gpu = sgx_draw_alloc(SIZE * PITCH, &cpu)))
+			return false;
+		aux = cpu;
+	}
 	if (!nmaps)
 		for (unsigned i = 0; i < nregions; i++) {
 			const struct sgx_region *r = &regions[i];
