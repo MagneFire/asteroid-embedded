@@ -107,6 +107,7 @@ static const struct {
 	{ "androidboot.rebootmode=", "rebootmode" },
 	{ "qpnp-power-on.warm_boot=", "warm" },
 	{ "androidboot.mode=", "mode" },
+	{ "androidboot.alarmboot=", "alarm" },
 	{ "HW_ID=", "hw" },
 	{ "lge.rev=", "rev" },
 	{ "androidboot.hwrev=", "hwrev" },
