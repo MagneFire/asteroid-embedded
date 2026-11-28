@@ -4,8 +4,8 @@
 #define RAMOOPS_H
 #include <stdint.h>
 
-#define RAMOOPS_SIG		0x43474244u	/* "DBGC" */
-#define RAMOOPS_HEADER		12u
+#define RAMOOPS_SIG    0x43474244u /* "DBGC" */
+#define RAMOOPS_HEADER 12u
 
 /* A kernel's region as its platform data gives it. */
 struct ramoops_layout {
@@ -24,5 +24,6 @@ struct ramoops_piece {
 int32_t ramoops_console_offset(const struct ramoops_layout *l);
 /* Fill a zone with the pieces in order, keeping their end if they do not
  * all fit, as one the kernel reads in order. */
-void ramoops_zone_fill(volatile uint8_t *zone, uint32_t zone_size, const struct ramoops_piece *p, unsigned np);
+void ramoops_zone_fill(volatile uint8_t *zone, uint32_t zone_size, const struct ramoops_piece *p,
+		       unsigned np);
 #endif

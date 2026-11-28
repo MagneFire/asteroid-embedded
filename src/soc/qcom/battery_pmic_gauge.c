@@ -13,17 +13,17 @@
 #include "soc/max17050.h"
 #include "soc/charge_policy.h"
 
-#define POLL_MS		10000
-#define WARM		450
-#define HOT_STOP	550
-#define HOT_RESUME	430
-#define COLD_STOP	(-100)
-#define COLD_RESUME	(-50)
-#define WARM_MV		4100
-#define WARM_MA		200
-#define STEP_DOWN_MV	(board->chg.step_down_mv ? board->chg.step_down_mv : 4250)
-#define STEP_UP_MV	(STEP_DOWN_MV - 200u)
-#define STEP_DOWN_MA	200
+#define POLL_MS      10000
+#define WARM         450
+#define HOT_STOP     550
+#define HOT_RESUME   430
+#define COLD_STOP    (-100)
+#define COLD_RESUME  (-50)
+#define WARM_MV      4100
+#define WARM_MA      200
+#define STEP_DOWN_MV (board->chg.step_down_mv ? board->chg.step_down_mv : 4250)
+#define STEP_UP_MV   (STEP_DOWN_MV - 200u)
+#define STEP_DOWN_MA 200
 
 /* What the policy needs from a gauge. */
 struct cell_gauge {
@@ -34,7 +34,8 @@ struct cell_gauge {
 	void (*host_temp)(int decidegrees);
 };
 
-static const struct cell_gauge max17050 = { max17050_probe, max17050_update, max17050_soc, max17050_cell_mv, max17050_host_temp };
+static const struct cell_gauge max17050 = { max17050_probe, max17050_update, max17050_soc,
+					    max17050_cell_mv, max17050_host_temp };
 
 static struct hub_gauge reading;
 static bool have_reading;
@@ -54,10 +55,25 @@ static bool fg_probe(void)
 
 /* Without a reading the PMIC's voltage, at a level that neither stops
  * nor finishes charging. */
-static uint32_t fg_soc(void) { return have_reading ? reading.percent : 50; }
-static uint32_t fg_mv(void) { return have_reading ? reading.mv : pmic_battery_mv(); }
-static int32_t fg_ua(void) { return have_reading ? reading.ua : 0; }
-static uint32_t fg_ua_age_ms(void) { return have_reading ? time_ms() - reading.t_ms : UINT32_MAX; }
+static uint32_t fg_soc(void)
+{
+	return have_reading ? reading.percent : 50;
+}
+
+static uint32_t fg_mv(void)
+{
+	return have_reading ? reading.mv : pmic_battery_mv();
+}
+
+static int32_t fg_ua(void)
+{
+	return have_reading ? reading.ua : 0;
+}
+
+static uint32_t fg_ua_age_ms(void)
+{
+	return have_reading ? time_ms() - reading.t_ms : UINT32_MAX;
+}
 
 static const struct cell_gauge fuel_gauge = { fg_probe, fg_update, fg_soc, fg_mv, NULL };
 
@@ -95,7 +111,9 @@ static void temperature(void)
 	bool w = warm ? t >= HOT_RESUME : t >= WARM;
 	if (hot != too_hot || cold != too_cold || w != warm)
 		log_printf("battery: %d.%d C, charging %s\n", t / 10, (t < 0 ? -t : t) % 10,
-			   hot || cold ? "held off" : w ? "reduced" : "allowed");
+			   hot || cold ? "held off" :
+			   w           ? "reduced" :
+					 "allowed");
 	too_hot = hot;
 	too_cold = cold;
 	warm = w;
@@ -161,11 +179,12 @@ static const char *pg_status(void)
 	bool read = pmic_battery_temp(&t);
 	uint16_t st = max17050_last_status();
 	if (!read)
-		snprintf(s, sizeof s, "%s; gauge %lu%%, no temperature, status %04x, %u errors", pmic_charger_status(),
-			 max17050_soc(), st, max17050_errors());
+		snprintf(s, sizeof s, "%s; gauge %lu%%, no temperature, status %04x, %u errors",
+			 pmic_charger_status(), max17050_soc(), st, max17050_errors());
 	else
-		snprintf(s, sizeof s, "%s; gauge %lu%%, %d.%d C, status %04x, %u errors", pmic_charger_status(),
-			 max17050_soc(), t / 10, (t < 0 ? -t : t) % 10, st, max17050_errors());
+		snprintf(s, sizeof s, "%s; gauge %lu%%, %d.%d C, status %04x, %u errors",
+			 pmic_charger_status(), max17050_soc(), t / 10, (t < 0 ? -t : t) % 10, st,
+			 max17050_errors());
 	return s;
 }
 
@@ -196,7 +215,8 @@ static const char *fg_status(void)
 	if (!read)
 		snprintf(s, sizeof s, "%s; %s, no temperature", pmic_charger_status(), g);
 	else
-		snprintf(s, sizeof s, "%s; %s, %d.%d C", pmic_charger_status(), g, t / 10, (t < 0 ? -t : t) % 10);
+		snprintf(s, sizeof s, "%s; %s, %d.%d C", pmic_charger_status(), g, t / 10,
+			 (t < 0 ? -t : t) % 10);
 	return s;
 }
 

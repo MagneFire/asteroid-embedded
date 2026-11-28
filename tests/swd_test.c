@@ -8,21 +8,27 @@
 #include "../tools/beluga/swd.h"
 
 static int failures;
-#define CHECK(x) do { if (!(x)) { printf("%s:%d: %s\n", __FILE__, __LINE__, #x); failures++; } } while (0)
+#define CHECK(x)                                                       \
+	do {                                                           \
+		if (!(x)) {                                            \
+			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
+			failures++;                                    \
+		}                                                      \
+	} while (0)
 
-#define DHCSR 0xe000edf0u
-#define DCRSR 0xe000edf4u
-#define DCRDR 0xe000edf8u
-#define DEMCR 0xe000edfcu
-#define MPU_CTRL 0xe000ed94u
-#define TRCENA (1u << 24)
-#define VC_FAULTS 0x7f0u
-#define PARK 0x10000040u
+#define DHCSR      0xe000edf0u
+#define DCRSR      0xe000edf4u
+#define DCRDR      0xe000edf8u
+#define DEMCR      0xe000edfcu
+#define MPU_CTRL   0xe000ed94u
+#define TRCENA     (1u << 24)
+#define VC_FAULTS  0x7f0u
+#define PARK       0x10000040u
 #define PARK_TABLE 0x10000100u
 
 static uint8_t flash[SWD_FLASH_SIZE], sram[SWD_SRAM_END - SWD_SRAM_BASE];
-static uint32_t fpccr = 0xc0000001u, icsr_clears, regs[21], dcrdr, wdt_cfg = 0x03000106, vtor, writes_below_first, calls_other, aircr, stray_writes,
-	bad_mask_changes;
+static uint32_t fpccr = 0xc0000001u, icsr_clears, regs[21], dcrdr, wdt_cfg = 0x03000106, vtor,
+		writes_below_first, calls_other, aircr, stray_writes, bad_mask_changes;
 static bool halted, maskints, wdt_locked;
 static int fail_after = -1;
 static uint32_t demcr = TRCENA | 1, mpu_ctrl = 5, vendor_runs;
@@ -32,7 +38,12 @@ static unsigned rom_resumes;
 static uint32_t fail_program, corrupt_program, fault_program;
 
 #define LOG_MAX 64
-static struct { char op; uint32_t page; } ops[LOG_MAX];
+
+static struct {
+	char op;
+	uint32_t page;
+} ops[LOG_MAX];
+
 static unsigned nops;
 
 static void log_op(char op, uint32_t page)
@@ -135,7 +146,8 @@ static int wr(void *ctx, uint32_t a, uint32_t v)
 			halted = false;
 			if ((regs[15] | 1) >= 0x08000000u && (regs[15] | 1) < 0x08000100u)
 				exec();
-			else if (regs[15] >= SWD_ROM_BASE && regs[15] < SWD_ROM_END && rom_resumes && !--rom_resumes)
+			else if (regs[15] >= SWD_ROM_BASE && regs[15] < SWD_ROM_END &&
+				 rom_resumes && !--rom_resumes)
 				regs[15] = 0x0000c100u;
 		}
 	} else if (a == DCRSR) {
@@ -160,7 +172,7 @@ static int wr(void *ctx, uint32_t a, uint32_t v)
 	else if (a == MPU_CTRL)
 		mpu_ctrl = v;
 	else if (a < SWD_FLASH_SIZE)
-		writes_below_first++;	/* flash takes no plain writes */
+		writes_below_first++; /* flash takes no plain writes */
 	else if (a >= SWD_SRAM_BASE && a < SWD_SRAM_END)
 		memcpy(sram + (a - SWD_SRAM_BASE), &v, 4);
 	else if (a == 0xe000ef34u)
@@ -172,7 +184,9 @@ static int wr(void *ctx, uint32_t a, uint32_t v)
 	return 0;
 }
 
-static void nap(void *ctx, uint32_t us) {}
+static void nap(void *ctx, uint32_t us)
+{
+}
 
 static const struct swd_link link = { .read = rd, .write = wr, .sleep_us = nap };
 
@@ -205,12 +219,18 @@ static int wr_block(void *ctx, uint32_t a, const void *buf, uint32_t n)
 	return 0;
 }
 
-static const struct swd_link block_link = { .read = rd, .write = wr, .sleep_us = nap, .read_block = rd_block,
+static const struct swd_link block_link = { .read = rd,
+					    .write = wr,
+					    .sleep_us = nap,
+					    .read_block = rd_block,
 					    .write_block = wr_block };
 
 static unsigned stop_after;
 
-static bool stopper(uint32_t done, uint32_t total) { return --stop_after > 0; }
+static bool stopper(uint32_t done, uint32_t total)
+{
+	return --stop_after > 0;
+}
 
 static bool erased(uint32_t addr)
 {
@@ -253,11 +273,12 @@ int main(void)
 	CHECK(swd_flash(&link, SWD_FLASH_FIRST, img, sizeof img, NULL) == 0);
 	CHECK(ops_are("Ec000 Ee000 Pe000 E10000 P10000 Pc000"));
 	CHECK(!memcmp(flash + SWD_FLASH_FIRST, img, sizeof img));
-	CHECK(flash[SWD_FLASH_FIRST + sizeof img] == 0xff);	/* the rest of the last page */
+	CHECK(flash[SWD_FLASH_FIRST + sizeof img] == 0xff); /* the rest of the last page */
 	CHECK(flash[SWD_FLASH_FIRST - 1] == 0x5a && flash[0] == 0x5a);
 	CHECK(flash[SWD_FLASH_FIRST + 0x6000] == 0x5a);
 	CHECK(wdt_cfg == 0);
-	CHECK(writes_below_first == 0 && calls_other == 0 && stray_writes == 0 && bad_mask_changes == 0);
+	CHECK(writes_below_first == 0 && calls_other == 0 && stray_writes == 0 &&
+	      bad_mask_changes == 0);
 	/* Faults are caught and the MPU is off; the debugger's other bits stay. */
 	CHECK((demcr & VC_FAULTS) == VC_FAULTS && (demcr & TRCENA) && mpu_ctrl == 0);
 	/* Let go meanwhile, the core would fault from the breakpoint into a
@@ -271,13 +292,18 @@ int main(void)
 
 	/* A failure anywhere after the first erase leaves the vector page
 	 * erased and the core halted. */
-	static const struct { uint32_t *what, page; int r; const char *ops; } fails[] = {
+	static const struct {
+		uint32_t *what, page;
+		int r;
+		const char *ops;
+	} fails[] = {
 		{ &fail_program, 0x10000, -5, "Ec000 Ee000 Pe000 E10000" },
 		{ &corrupt_program, 0xe000, -6, "Ec000 Ee000 Pe000" },
 		{ &fail_program, 0xc000, -5, "Ec000 Ee000 Pe000 E10000 P10000 Ec000" },
 		{ &corrupt_program, 0xc000, -6, "Ec000 Ee000 Pe000 E10000 P10000 Pc000 Ec000" },
 		{ &fault_program, 0x10000, -5, "Ec000 Ee000 Pe000 E10000" },
 	};
+
 	for (unsigned i = 0; i < sizeof fails / sizeof fails[0]; i++) {
 		CHECK(swd_flash(&link, SWD_FLASH_FIRST, img, sizeof img, NULL) == 0);
 		*fails[i].what = fails[i].page;
@@ -302,7 +328,8 @@ int main(void)
 	nops = 0;
 	CHECK(swd_flash(&block_link, SWD_FLASH_FIRST, img, sizeof img, NULL) == 0);
 	CHECK(ops_are("Ec000 Ee000 Pe000 E10000 P10000 Pc000"));
-	CHECK(!memcmp(flash + SWD_FLASH_FIRST, img, sizeof img) && block_writes == 3 && block_reads == 3);
+	CHECK(!memcmp(flash + SWD_FLASH_FIRST, img, sizeof img) && block_writes == 3 &&
+	      block_reads == 3);
 	blocks_fail = true;
 	memset(flash + SWD_FLASH_FIRST, 0x5a, 0x6000);
 	CHECK(swd_flash(&block_link, SWD_FLASH_FIRST, img, sizeof img, NULL) == 0);
@@ -326,7 +353,8 @@ int main(void)
 	/* Parked, the core is set to run the loop with the interrupts off. */
 	vtor = 0;
 	CHECK(swd_park(&link) == 0);
-	CHECK(halted && regs[15] == PARK && regs[20] == 1 && vtor == PARK_TABLE && regs[17] == 0x10008000u);
+	CHECK(halted && regs[15] == PARK && regs[20] == 1 && vtor == PARK_TABLE &&
+	      regs[17] == 0x10008000u);
 	CHECK(!(demcr & (VC_FAULTS | 1)) && (demcr & TRCENA));
 	CHECK(writes_below_first == 0 && calls_other == 0 && stray_writes == 0);
 
@@ -341,15 +369,17 @@ int main(void)
 	CHECK(swd_ram_run(&link, ram, sizeof ram, 0x10020000u) == 0);
 	CHECK(!memcmp(sram + 0x20000, ram, sizeof ram));
 	CHECK(vtor == 0x10020000u && regs[17] == 0x10030000u && regs[15] == 0x10020100u && !halted);
-	CHECK(aircr == 0x05fa0002u && fpccr == 0xc0000000u && icsr_clears == 0x0a000000u && regs[20] == 1);
+	CHECK(aircr == 0x05fa0002u && fpccr == 0xc0000000u && icsr_clears == 0x0a000000u &&
+	      regs[20] == 1);
 	CHECK(stray_writes == 0);
 	CHECK(swd_ram_run(&link, ram, sizeof ram, 0x10020004u) != 0);
 	CHECK(swd_ram_run(&link, img, sizeof img, 0x10020000u) != 0);
 	CHECK(!maskints && bad_mask_changes == 0);
 
 	/* Anywhere but SRAM is refused before anything is written. */
-	static const uint32_t not_sram[] = { 0x40020000u, 0x50020000u, 0xffffff80u, 0x0000c000u, 0x10000000u,
-					     SWD_SRAM_END - 0x80u, SWD_SRAM_END };
+	static const uint32_t not_sram[] = { 0x40020000u, 0x50020000u, 0xffffff80u,
+					     0x0000c000u, 0x10000000u, SWD_SRAM_END - 0x80u,
+					     SWD_SRAM_END };
 	for (unsigned i = 0; i < sizeof not_sram / sizeof not_sram[0]; i++) {
 		static uint8_t evil[0x400];
 		image(evil, sizeof evil, not_sram[i], 0x10010000u);

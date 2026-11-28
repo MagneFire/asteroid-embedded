@@ -4,29 +4,32 @@
 
 /* In 1/s: how fast the estimate turns toward gravity and toward the
  * field's north, and both without a gyroscope. */
-#define LEVEL_GAIN	1.0f
-#define NORTH_GAIN	0.5f
-#define BLIND_GAIN	5.0f
+#define LEVEL_GAIN 1.0f
+#define NORTH_GAIN 0.5f
+#define BLIND_GAIN 5.0f
 /* Gravity within this part of its length, as learnt slowly. */
-#define LEVEL_SLACK	0.15f
-#define GRAVITY_GAIN	0.01f
+#define LEVEL_SLACK  0.15f
+#define GRAVITY_GAIN 0.01f
 /* Still enough for the gyroscope's zero rate: rad/s, then the part of
  * gravity off the estimate, for STILL_SAMPLES; learnt at BIAS_GAIN of
  * the difference a sample. */
-#define STILL_RATE	0.05f
-#define STILL_TILT	0.02f
-#define STILL_SAMPLES	25
-#define BIAS_GAIN	0.02f
+#define STILL_RATE    0.05f
+#define STILL_TILT    0.02f
+#define STILL_SAMPLES 25
+#define BIAS_GAIN     0.02f
 /* A field off the strength and the dip it had while trusted by more
  * than these is a magnet's; they follow it at FIELD_GAIN a sample. */
-#define STRENGTH_SLACK	0.15f
-#define DIP_SLACK	0.1f
-#define FIELD_GAIN	0.02f
+#define STRENGTH_SLACK 0.15f
+#define DIP_SLACK      0.1f
+#define FIELD_GAIN     0.02f
 /* Longer without an update starts over. */
-#define GAP_S		0.5f
-#define STEP_MAX_S	0.1f
+#define GAP_S      0.5f
+#define STEP_MAX_S 0.1f
 
-static float len3(const float v[3]) { return fm_sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]); }
+static float len3(const float v[3])
+{
+	return fm_sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+}
 
 static void cross(const float a[3], const float b[3], float out[3])
 {
@@ -38,9 +41,12 @@ static void cross(const float a[3], const float b[3], float out[3])
 static void matrix(const float q[4], float r[3][3])
 {
 	float w = q[0], x = q[1], y = q[2], z = q[3];
-	r[0][0] = 1 - 2 * (y * y + z * z), r[0][1] = 2 * (x * y - w * z), r[0][2] = 2 * (x * z + w * y);
-	r[1][0] = 2 * (x * y + w * z), r[1][1] = 1 - 2 * (x * x + z * z), r[1][2] = 2 * (y * z - w * x);
-	r[2][0] = 2 * (x * z - w * y), r[2][1] = 2 * (y * z + w * x), r[2][2] = 1 - 2 * (x * x + y * y);
+	r[0][0] = 1 - 2 * (y * y + z * z), r[0][1] = 2 * (x * y - w * z),
+	r[0][2] = 2 * (x * z + w * y);
+	r[1][0] = 2 * (x * y + w * z), r[1][1] = 1 - 2 * (x * x + z * z),
+	r[1][2] = 2 * (y * z - w * x);
+	r[2][0] = 2 * (x * z - w * y), r[2][1] = 2 * (y * z + w * x),
+	r[2][2] = 1 - 2 * (x * x + y * y);
 }
 
 static void normalise(float q[4])
@@ -65,27 +71,36 @@ static bool start(struct fusion *f, const float a[3], const float m[3])
 	for (int i = 0; i < 3; i++)
 		east[i] /= el;
 	cross(up, east, north);
-	float r[3][3] = { { east[0], east[1], east[2] }, { north[0], north[1], north[2] }, { up[0], up[1], up[2] } };
+	float r[3][3] = { { east[0], east[1], east[2] },
+			  { north[0], north[1], north[2] },
+			  { up[0], up[1], up[2] } };
 	float t = r[0][0] + r[1][1] + r[2][2], *q = f->q;
 	if (t > 0) {
 		float s = fm_sqrt(t + 1) * 2;
-		q[0] = s / 4, q[1] = (r[2][1] - r[1][2]) / s, q[2] = (r[0][2] - r[2][0]) / s, q[3] = (r[1][0] - r[0][1]) / s;
+		q[0] = s / 4, q[1] = (r[2][1] - r[1][2]) / s, q[2] = (r[0][2] - r[2][0]) / s,
+		q[3] = (r[1][0] - r[0][1]) / s;
 	} else if (r[0][0] > r[1][1] && r[0][0] > r[2][2]) {
 		float s = fm_sqrt(1 + r[0][0] - r[1][1] - r[2][2]) * 2;
-		q[0] = (r[2][1] - r[1][2]) / s, q[1] = s / 4, q[2] = (r[0][1] + r[1][0]) / s, q[3] = (r[0][2] + r[2][0]) / s;
+		q[0] = (r[2][1] - r[1][2]) / s, q[1] = s / 4, q[2] = (r[0][1] + r[1][0]) / s,
+		q[3] = (r[0][2] + r[2][0]) / s;
 	} else if (r[1][1] > r[2][2]) {
 		float s = fm_sqrt(1 + r[1][1] - r[0][0] - r[2][2]) * 2;
-		q[0] = (r[0][2] - r[2][0]) / s, q[1] = (r[0][1] + r[1][0]) / s, q[2] = s / 4, q[3] = (r[1][2] + r[2][1]) / s;
+		q[0] = (r[0][2] - r[2][0]) / s, q[1] = (r[0][1] + r[1][0]) / s, q[2] = s / 4,
+		q[3] = (r[1][2] + r[2][1]) / s;
 	} else {
 		float s = fm_sqrt(1 + r[2][2] - r[0][0] - r[1][1]) * 2;
-		q[0] = (r[1][0] - r[0][1]) / s, q[1] = (r[0][2] + r[2][0]) / s, q[2] = (r[1][2] + r[2][1]) / s, q[3] = s / 4;
+		q[0] = (r[1][0] - r[0][1]) / s, q[1] = (r[0][2] + r[2][0]) / s,
+		q[2] = (r[1][2] + r[2][1]) / s, q[3] = s / 4;
 	}
 	normalise(q);
 	f->started = true;
 	return true;
 }
 
-void fusion_init(struct fusion *f) { memset(f, 0, sizeof *f); }
+void fusion_init(struct fusion *f)
+{
+	memset(f, 0, sizeof *f);
+}
 
 /* The field's horizontal part, east and north, with the estimate. */
 static bool north_of(const float r[3][3], const float m[3], float *e, float *n)
@@ -112,7 +127,8 @@ static void turn_north(struct fusion *f, float e, float n)
 
 /* Whether the field is the one trusted before, and the north it says
  * can turn the estimate. */
-static bool trusted(struct fusion *f, const float m[3], const float up[3], int accuracy, bool raised)
+static bool trusted(struct fusion *f, const float m[3], const float up[3], int accuracy,
+		    bool raised)
 {
 	float ml = len3(m);
 	if (!accuracy || ml == 0)
@@ -123,14 +139,16 @@ static bool trusted(struct fusion *f, const float m[3], const float up[3], int a
 		f->dip = dip;
 		return true;
 	}
-	if (fm_abs(ml - f->strength) > STRENGTH_SLACK * f->strength || fm_abs(dip - f->dip) > DIP_SLACK)
+	if (fm_abs(ml - f->strength) > STRENGTH_SLACK * f->strength ||
+	    fm_abs(dip - f->dip) > DIP_SLACK)
 		return false;
 	f->strength += FIELD_GAIN * (ml - f->strength);
 	f->dip += FIELD_GAIN * (dip - f->dip);
 	return true;
 }
 
-void fusion_update(struct fusion *f, const float a[3], const float w[3], const float m[3], int accuracy, float dt)
+void fusion_update(struct fusion *f, const float a[3], const float w[3], const float m[3],
+		   int accuracy, float dt)
 {
 	if (dt > GAP_S)
 		f->started = false;
@@ -187,8 +205,10 @@ void fusion_update(struct fusion *f, const float a[3], const float w[3], const f
 				f->bias[i] += BIAS_GAIN * d[i];
 	}
 	float *q = f->q, h = dt / 2;
-	float dq[4] = { -q[1] * rate[0] - q[2] * rate[1] - q[3] * rate[2], q[0] * rate[0] + q[2] * rate[2] - q[3] * rate[1],
-			q[0] * rate[1] - q[1] * rate[2] + q[3] * rate[0], q[0] * rate[2] + q[1] * rate[1] - q[2] * rate[0] };
+	float dq[4] = { -q[1] * rate[0] - q[2] * rate[1] - q[3] * rate[2],
+			q[0] * rate[0] + q[2] * rate[2] - q[3] * rate[1],
+			q[0] * rate[1] - q[1] * rate[2] + q[3] * rate[0],
+			q[0] * rate[2] + q[1] * rate[1] - q[2] * rate[0] };
 	for (int i = 0; i < 4; i++)
 		q[i] += h * dq[i];
 	normalise(q);

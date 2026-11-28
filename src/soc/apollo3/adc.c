@@ -5,25 +5,25 @@
  * of it is the board's. */
 #include "asteroid.h"
 
-#define ADC_CFG		(ADC_BASE + 0x00)
-#define ADC_STAT	(ADC_BASE + 0x04)
-#define ADC_SWT		(ADC_BASE + 0x08)
-#define ADC_SL0CFG	(ADC_BASE + 0x0c)
-#define ADC_FIFO	(ADC_BASE + 0x38)
-#define ADC_INTSTAT	(ADC_BASE + 0x204)
-#define ADC_INTCLR	(ADC_BASE + 0x208)
-#define CFG_HFRC	(1u << 24)
-#define CFG_SWT		(7u << 16)
-#define CFG_REF_2V0	(0u << 8)
-#define CFG_ADCEN	BIT(0)
-#define SL_AVG16	(4u << 24)
-#define SAMPLES		16
-#define SL_14BIT	(0u << 16)
-#define SL_CHANNEL(n)	((n) << 8)
-#define SL_EN		BIT(0)
-#define SWT_KEY		0x37u
-#define INT_SCNCMP	BIT(1)
-#define FIFO_COUNT(v)	((v) >> 20 & 0xff)
+#define ADC_CFG       (ADC_BASE + 0x00)
+#define ADC_STAT      (ADC_BASE + 0x04)
+#define ADC_SWT       (ADC_BASE + 0x08)
+#define ADC_SL0CFG    (ADC_BASE + 0x0c)
+#define ADC_FIFO      (ADC_BASE + 0x38)
+#define ADC_INTSTAT   (ADC_BASE + 0x204)
+#define ADC_INTCLR    (ADC_BASE + 0x208)
+#define CFG_HFRC      (1u << 24)
+#define CFG_SWT       (7u << 16)
+#define CFG_REF_2V0   (0u << 8)
+#define CFG_ADCEN     BIT(0)
+#define SL_AVG16      (4u << 24)
+#define SAMPLES       16
+#define SL_14BIT      (0u << 16)
+#define SL_CHANNEL(n) ((n) << 8)
+#define SL_EN         BIT(0)
+#define SWT_KEY       0x37u
+#define INT_SCNCMP    BIT(1)
+#define FIFO_COUNT(v) ((v) >> 20 & 0xff)
 
 uint32_t adc_battery_mv(void)
 {

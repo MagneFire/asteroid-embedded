@@ -11,12 +11,12 @@
 #include "asteroid.h"
 #include "storage/storage.h"
 
-#define KV_EVENTS	"events"
-#define EVENTS_MAX	800u
-#define SAMPLE_MS	1000u
-#define RETRY_MS	5000u
+#define KV_EVENTS  "events"
+#define EVENTS_MAX 800u
+#define SAMPLE_MS  1000u
+#define RETRY_MS   5000u
 /* A page that does not take the write is not erased every second. */
-#define SAVE_RETRY_MS	60000u
+#define SAVE_RETRY_MS 60000u
 
 static char history[EVENTS_MAX + 1];
 static bool loaded, tried, unsaved, failed;
@@ -94,7 +94,7 @@ static bool load(uint32_t now)
 	retry_t = now;
 	int n = kv_get(KV_EVENTS, history, EVENTS_MAX);
 	if (n == -1)
-		return false;	/* no store yet */
+		return false; /* no store yet */
 	if (n < 0)
 		n = 0;
 	history[n < (int)EVENTS_MAX ? n : (int)EVENTS_MAX] = 0;

@@ -5,18 +5,28 @@
 #include "ui/ui.h"
 
 static int failures;
-#define CHECK(x) do { if (!(x)) { printf("%s:%d: %s\n", __FILE__, __LINE__, #x); failures++; } } while (0)
+#define CHECK(x)                                                       \
+	do {                                                           \
+		if (!(x)) {                                            \
+			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
+			failures++;                                    \
+		}                                                      \
+	} while (0)
 
-#define W	402
-#define H	476
+#define W 402
+#define H 476
 
 static bool drew_whole;
+
 bool ui_draw(uint32_t panel, bool whole)
 {
 	drew_whole = whole;
 	return true;
 }
-void ui_mark_dirty(uint32_t x, uint32_t y, uint32_t w, uint32_t h) {}
+
+void ui_mark_dirty(uint32_t x, uint32_t y, uint32_t w, uint32_t h)
+{
+}
 
 /* The sums of red, green and blue over the middle line, in RGB565's
  * 5 bits each. */

@@ -20,54 +20,55 @@
 #include "power.h"
 #include "soc/charge_policy.h"
 
-#define BUS		(board->charger.i2c.bus)
-#define ADDR		(board->charger.i2c.addr)
-#define STAT0		0x00
-#define STAT1		0x01
-#define INT0		0x04
-#define CON2		0x0e
-#define CON3		0x0f
-#define VFLOAT		0x11
-#define IBUS		0x14
-#define MNT0		0x20
-#define IC_INFO		0x2d
-#define STAT0_STAT	BIT(3)
-#define STAT0_VBUSPWR	BIT(5)
-#define STAT1_TOCHG	BIT(3)
-#define INT0_CHGEND	BIT(3)
-#define CON2_TOEN	BIT(2)
-#define CON2_TE		BIT(3)
-#define CON3_CE_OFF	BIT(0)
-#define MNT0_CV		BIT(0)
-#define IC_INFO_PN(v)	(((v) >> 3) & 7)
+#define BUS           (board->charger.i2c.bus)
+#define ADDR          (board->charger.i2c.addr)
+#define STAT0         0x00
+#define STAT1         0x01
+#define INT0          0x04
+#define CON2          0x0e
+#define CON3          0x0f
+#define VFLOAT        0x11
+#define IBUS          0x14
+#define MNT0          0x20
+#define IC_INFO       0x2d
+#define STAT0_STAT    BIT(3)
+#define STAT0_VBUSPWR BIT(5)
+#define STAT1_TOCHG   BIT(3)
+#define INT0_CHGEND   BIT(3)
+#define CON2_TOEN     BIT(2)
+#define CON2_TE       BIT(3)
+#define CON3_CE_OFF   BIT(0)
+#define MNT0_CV       BIT(0)
+#define IC_INFO_PN(v) (((v) >> 3) & 7)
 
-#define FLOAT_CODE(mv)	(((mv) - 3300) / 10)
-#define IBUS_CODE(ma)	(((ma) - 100) / 25)
-#define FLOAT_MV	4400
-#define WARM_FLOAT_MV	4100
-#define RECHARGE_MV	(FLOAT_MV - 100)
-#define IBUS_MA		400
-#define STEP_IBUS_MA	150
-#define STEP_MV		4100
-#define STEP_BACK_MV	(STEP_MV - 200)
-#define ITERM_MA	25
-#define EOC_COUNT	3
-#define TE_TOGGLE_MS	300
+#define FLOAT_CODE(mv) (((mv) - 3300) / 10)
+#define IBUS_CODE(ma)  (((ma) - 100) / 25)
+#define FLOAT_MV       4400
+#define WARM_FLOAT_MV  4100
+#define RECHARGE_MV    (FLOAT_MV - 100)
+#define IBUS_MA        400
+#define STEP_IBUS_MA   150
+#define STEP_MV        4100
+#define STEP_BACK_MV   (STEP_MV - 200)
+#define ITERM_MA       25
+#define EOC_COUNT      3
+#define TE_TOGGLE_MS   300
 
-#define WARM		450
-#define HOT_STOP	550
-#define HOT_RESUME	430
-#define COLD_STOP	(-100)
-#define COLD_RESUME	(-50)
+#define WARM        450
+#define HOT_STOP    550
+#define HOT_RESUME  430
+#define COLD_STOP   (-100)
+#define COLD_RESUME (-50)
 
-#define POLL_MS		60000
-#define CABLE_POLL_MS	10000
-#define CHARGER_TASK_MS	500
-#define EMPTY_POLLS	2
+#define POLL_MS         60000
+#define CABLE_POLL_MS   10000
+#define CHARGER_TASK_MS 500
+#define EMPTY_POLLS     2
 /* The PM8916 linear charger's USB input suspend. */
-#define LBC_USB_SUSP	0x1347
+#define LBC_USB_SUSP 0x1347
 
-static bool ready, configured, cable_now, cable_told, cv, eoc, full, warm, too_hot, too_cold, no_temp, stepped;
+static bool ready, configured, cable_now, cable_told, cv, eoc, full, warm, too_hot, too_cold,
+	no_temp, stepped;
 static volatile bool irq_seen;
 static unsigned eoc_count, empty_polls;
 static uint32_t poll_t, errors, eoc_percent;
@@ -98,7 +99,10 @@ static int update(uint8_t reg, uint8_t mask, uint8_t v)
 	return r ? r : wr(reg, (uint8_t)((old & ~mask) | v));
 }
 
-static bool gauge(struct hub_gauge *g) { return board->fuel_gauge && board->fuel_gauge->read(g); }
+static bool gauge(struct hub_gauge *g)
+{
+	return board->fuel_gauge && board->fuel_gauge->read(g);
+}
 
 /* Charging stays off until every fixed setting reads back. */
 static bool configure(void)
@@ -113,7 +117,8 @@ static bool configure(void)
 		uint8_t v;
 		r = rd(s->reg, &v);
 		if (!r && (v & (s->mask ? s->mask : 0xff)) != s->value) {
-			log_printf("charger: reg %02x reads %02x, wrote %02x\n", s->reg, v, s->value);
+			log_printf("charger: reg %02x reads %02x, wrote %02x\n", s->reg, v,
+				   s->value);
 			r = -5;
 		}
 	}
@@ -172,7 +177,9 @@ static void temperature(void)
 	bool w = warm ? t >= HOT_RESUME : t >= WARM;
 	if (hot != too_hot || cold != too_cold || w != warm)
 		log_printf("charger: %d.%d C, charging %s\n", t / 10, (t < 0 ? -t : t) % 10,
-			   hot || cold ? "held off" : w ? "at 4.1 V" : "allowed");
+			   hot || cold ? "held off" :
+			   w           ? "at 4.1 V" :
+					 "allowed");
 	too_hot = hot;
 	too_cold = cold;
 	warm = w;
@@ -324,13 +331,15 @@ static uint32_t fan_next_ms(void)
 		return UINT32_MAX;
 	if (irq_seen)
 		return 1;
-	uint32_t now = time_ms(), gone = now - poll_t, every = cable_now || !configured ? CABLE_POLL_MS : POLL_MS;
+	uint32_t now = time_ms(), gone = now - poll_t,
+		 every = cable_now || !configured ? CABLE_POLL_MS : POLL_MS;
 	struct hub_gauge g;
 	uint32_t next;
 	if (power_awake() || cable_now || !configured || empty_polls || !gauge(&g))
 		next = gone >= every ? 1 : every - gone;
 	else
-		next = ms_left(g.t_ms, charge_empty_wait_ms(g.percent, g.ua, board->charger.cell_mah), now);
+		next = ms_left(g.t_ms,
+			       charge_empty_wait_ms(g.percent, g.ua, board->charger.cell_mah), now);
 	return !power_awake() && next < CHARGER_TASK_MS ? CHARGER_TASK_MS : next;
 }
 
@@ -350,7 +359,10 @@ static bool fan_charging(void)
 	       ((s[0] & STAT0_STAT) || (s[1] & STAT1_TOCHG));
 }
 
-static bool fan_cable(void) { return cable_now; }
+static bool fan_cable(void)
+{
+	return cable_now;
+}
 
 static void fan_cable_irq_init(void)
 {
@@ -392,9 +404,14 @@ static const char *fan_status(void)
 	static char s[128];
 	struct hub_gauge g = { 0 };
 	bool have = gauge(&g);
-	snprintf(s, sizeof s, "usb %u charging %u %s%s%s, %s %lu%% %lu mV %ld.%ld C, %lu errors", cable_now, fan_charging(),
-		 full ? "full" : eoc ? "ended" : cv ? "cv" : "cc", warm ? " warm" : "", stepped ? " stepped" : "",
-		 have ? "gauge" : "no gauge", fan_percent(), fan_mv(), g.decidegrees / 10,
+	snprintf(s, sizeof s, "usb %u charging %u %s%s%s, %s %lu%% %lu mV %ld.%ld C, %lu errors",
+		 cable_now, fan_charging(),
+		 full ? "full" :
+		 eoc  ? "ended" :
+		 cv   ? "cv" :
+			"cc",
+		 warm ? " warm" : "", stepped ? " stepped" : "", have ? "gauge" : "no gauge",
+		 fan_percent(), fan_mv(), g.decidegrees / 10,
 		 (g.decidegrees < 0 ? -g.decidegrees : g.decidegrees) % 10, errors);
 	return s;
 }

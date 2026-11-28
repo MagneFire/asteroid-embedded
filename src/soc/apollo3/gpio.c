@@ -4,31 +4,31 @@
  * while unlocked by the pad key. All pads share one interrupt line. */
 #include "asteroid.h"
 
-#define PADREG(p)	(GPIO_BASE + 0x000 + ((p) & ~3u))
-#define CFG(p)		(GPIO_BASE + 0x040 + (((p) >> 1) & ~3u))
-#define PADKEY		(GPIO_BASE + 0x060)
-#define RD(p)		(GPIO_BASE + 0x080 + 4 * ((p) / 32))
-#define WTS(p)		(GPIO_BASE + 0x090 + 4 * ((p) / 32))
-#define WTC(p)		(GPIO_BASE + 0x098 + 4 * ((p) / 32))
-#define ENS(p)		(GPIO_BASE + 0x0a8 + 4 * ((p) / 32))
-#define ENC(p)		(GPIO_BASE + 0x0b4 + 4 * ((p) / 32))
-#define ALTPADCFG(p)	(GPIO_BASE + 0x0e0 + ((p) & ~3u))
-#define INTEN(p)	(GPIO_BASE + 0x200 + 0x10 * ((p) / 32))
-#define INTSTAT(p)	(GPIO_BASE + 0x204 + 0x10 * ((p) / 32))
-#define INTCLR(p)	(GPIO_BASE + 0x208 + 0x10 * ((p) / 32))
-#define KEY		0x73u
-#define PAD_PULL	BIT(0)
-#define PAD_INPEN	BIT(1)
-#define PAD_STRNG	BIT(2)
-#define PAD_FNC(f)	((f) << 3)
-#define PAD_RSEL_1K5	(0u << 6)
-#define OUT_DIS		0u
-#define OUT_PUSHPULL	1u
-#define OUT_OD		2u
+#define PADREG(p)    (GPIO_BASE + 0x000 + ((p) & ~3u))
+#define CFG(p)       (GPIO_BASE + 0x040 + (((p) >> 1) & ~3u))
+#define PADKEY       (GPIO_BASE + 0x060)
+#define RD(p)        (GPIO_BASE + 0x080 + 4 * ((p) / 32))
+#define WTS(p)       (GPIO_BASE + 0x090 + 4 * ((p) / 32))
+#define WTC(p)       (GPIO_BASE + 0x098 + 4 * ((p) / 32))
+#define ENS(p)       (GPIO_BASE + 0x0a8 + 4 * ((p) / 32))
+#define ENC(p)       (GPIO_BASE + 0x0b4 + 4 * ((p) / 32))
+#define ALTPADCFG(p) (GPIO_BASE + 0x0e0 + ((p) & ~3u))
+#define INTEN(p)     (GPIO_BASE + 0x200 + 0x10 * ((p) / 32))
+#define INTSTAT(p)   (GPIO_BASE + 0x204 + 0x10 * ((p) / 32))
+#define INTCLR(p)    (GPIO_BASE + 0x208 + 0x10 * ((p) / 32))
+#define KEY          0x73u
+#define PAD_PULL     BIT(0)
+#define PAD_INPEN    BIT(1)
+#define PAD_STRNG    BIT(2)
+#define PAD_FNC(f)   ((f) << 3)
+#define PAD_RSEL_1K5 (0u << 6)
+#define OUT_DIS      0u
+#define OUT_PUSHPULL 1u
+#define OUT_OD       2u
 /* INTD 0 latches a rising edge and 1 a falling one; INTEN decides
  * whether it interrupts. INCFG, left 0, would make the pad read 0. */
-#define CFG_OUT(m)	((m) << 1)
-#define CFG_INTD	BIT(3)
+#define CFG_OUT(m) ((m) << 1)
+#define CFG_INTD   BIT(3)
 
 static void (*handlers[GPIO_COUNT])(unsigned n);
 
@@ -45,7 +45,8 @@ static bool refused(unsigned p, uint32_t padreg, uint32_t cfg)
 		return true;
 	for (unsigned i = 0; i < ARRAY_SIZE(board->input_only); i++)
 		if (board->input_only[i] && board->input_only[i] == p)
-			return (padreg & PAD_FNC(7)) != PAD_FNC(PAD_FUNC_GPIO) || (cfg >> 1 & 3) != OUT_DIS;
+			return (padreg & PAD_FNC(7)) != PAD_FNC(PAD_FUNC_GPIO) ||
+			       (cfg >> 1 & 3) != OUT_DIS;
 	return false;
 }
 
@@ -66,7 +67,8 @@ void pad_config(unsigned p, unsigned func, unsigned flags)
 {
 	if (p >= GPIO_COUNT)
 		return;
-	uint32_t padreg = PAD_FNC(func & 7) | (flags & PAD_INPUT ? PAD_INPEN : 0) | (flags & PAD_STRONG ? PAD_STRNG : 0) |
+	uint32_t padreg = PAD_FNC(func & 7) | (flags & PAD_INPUT ? PAD_INPEN : 0) |
+			  (flags & PAD_STRONG ? PAD_STRNG : 0) |
 			  (flags & (PAD_PULL_UP | PAD_I2C_PULL) ? PAD_PULL : 0) | PAD_RSEL_1K5;
 	uint32_t cfg = flags & PAD_OPEN_DRAIN ? CFG_OUT(OUT_OD) : 0;
 	if (flags & BIT(5))
@@ -89,8 +91,11 @@ void gpio_config(unsigned n, unsigned func, unsigned dir, unsigned pull, unsigne
 {
 	if (n >= GPIO_COUNT)
 		return;
-	uint32_t padreg = PAD_FNC(PAD_FUNC_GPIO) | PAD_INPEN | (pull == GPIO_PULL_UP ? PAD_PULL : 0) |
-			  (drive_ma >= 4 && drive_ma < 8 ? PAD_STRNG : drive_ma >= 12 ? PAD_STRNG : 0);
+	uint32_t padreg = PAD_FNC(PAD_FUNC_GPIO) | PAD_INPEN |
+			  (pull == GPIO_PULL_UP ? PAD_PULL : 0) |
+			  (drive_ma >= 4 && drive_ma < 8 ? PAD_STRNG :
+			   drive_ma >= 12                ? PAD_STRNG :
+							   0);
 	uint32_t alt = drive_ma >= 8 ? 1 : 0;
 	uint32_t cfg = dir == GPIO_OUTPUT ? CFG_OUT(OUT_PUSHPULL) : CFG_OUT(OUT_DIS);
 	set_pad(n, padreg, cfg, alt);
@@ -111,7 +116,8 @@ uint32_t gpio_raw_config(unsigned n)
 {
 	if (n >= GPIO_COUNT)
 		return 0;
-	return (readl(PADREG(n)) >> ((n & 3) * 8) & 0xff) | (readl(CFG(n)) >> ((n & 7) * 4) & 0xf) << 8 |
+	return (readl(PADREG(n)) >> ((n & 3) * 8) & 0xff) |
+	       (readl(CFG(n)) >> ((n & 7) * 4) & 0xf) << 8 |
 	       (readl(ALTPADCFG(n)) >> ((n & 3) * 8) & 0xff) << 16;
 }
 
@@ -139,7 +145,10 @@ void gpio_init(void)
 	writel(~0u, INTCLR(32));
 }
 
-void gpio_irq_init(void) { irq_attach(IRQ_GPIO, gpio_irq); }
+void gpio_irq_init(void)
+{
+	irq_attach(IRQ_GPIO, gpio_irq);
+}
 
 static void set_irq(unsigned n, bool falling, void (*fn)(unsigned n))
 {

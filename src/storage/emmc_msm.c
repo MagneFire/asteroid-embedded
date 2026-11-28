@@ -10,94 +10,120 @@
 #include "asteroid.h"
 #include "emmc_host.h"
 
-#define GCC_GPLL0_STATUS	GCC(chip->gpll0_status)
-#define GCC_GPLL_ENA_VOTE	GCC(chip->gpll0_vote)
-#define GCC_SDCC1_APPS_CBCR	GCC(chip->sdcc1_apps_cbcr)
-#define GCC_SDCC1_AHB_CBCR	GCC(chip->sdcc1_ahb_cbcr)
-#define GCC_SDCC1_CMD_RCGR	GCC(chip->sdcc1_rcgr)
-#define GCC_SDCC1_CFG_RCGR	(GCC_SDCC1_CMD_RCGR + 4)
-#define TLMM_SDC1_HDRV_PULL	(chip->sdc1_pads)
+#define GCC_GPLL0_STATUS    GCC(chip->gpll0_status)
+#define GCC_GPLL_ENA_VOTE   GCC(chip->gpll0_vote)
+#define GCC_SDCC1_APPS_CBCR GCC(chip->sdcc1_apps_cbcr)
+#define GCC_SDCC1_AHB_CBCR  GCC(chip->sdcc1_ahb_cbcr)
+#define GCC_SDCC1_CMD_RCGR  GCC(chip->sdcc1_rcgr)
+#define GCC_SDCC1_CFG_RCGR  (GCC_SDCC1_CMD_RCGR + 4)
+#define TLMM_SDC1_HDRV_PULL (chip->sdc1_pads)
 
-#define CORE			(chip->sdcc1)
-#define CORE_MCI_VERSION	(CORE + 0x050)
-#define CORE_POWER		(CORE + 0x000)
-#define CORE_SW_RST		BIT(7)
-#define CORE_HC_MODE		(CORE + 0x078)
-#define CORE_PWRCTL_STATUS	(CORE + 0x0dc)
-#define CORE_PWRCTL_MASK	(CORE + 0x0e0)
-#define CORE_PWRCTL_CLEAR	(CORE + 0x0e4)
-#define CORE_PWRCTL_CTL		(CORE + 0x0e8)
-#define HC_MODE_EN		BIT(0)
-#define FF_CLK_SW_RST_DIS	BIT(13)
-#define PWRCTL_BUS		(BIT(0) | BIT(1))
-#define PWRCTL_IO		(BIT(2) | BIT(3))
-#define PWRCTL_BUS_SUCCESS	BIT(0)
-#define PWRCTL_IO_SUCCESS	BIT(2)
+#define CORE               (chip->sdcc1)
+#define CORE_MCI_VERSION   (CORE + 0x050)
+#define CORE_POWER         (CORE + 0x000)
+#define CORE_SW_RST        BIT(7)
+#define CORE_HC_MODE       (CORE + 0x078)
+#define CORE_PWRCTL_STATUS (CORE + 0x0dc)
+#define CORE_PWRCTL_MASK   (CORE + 0x0e0)
+#define CORE_PWRCTL_CLEAR  (CORE + 0x0e4)
+#define CORE_PWRCTL_CTL    (CORE + 0x0e8)
+#define HC_MODE_EN         BIT(0)
+#define FF_CLK_SW_RST_DIS  BIT(13)
+#define PWRCTL_BUS         (BIT(0) | BIT(1))
+#define PWRCTL_IO          (BIT(2) | BIT(3))
+#define PWRCTL_BUS_SUCCESS BIT(0)
+#define PWRCTL_IO_SUCCESS  BIT(2)
 
-#define HC			(chip->sdcc1 + 0x900)
-#define HC_BLKSZ		0x004
-#define HC_BLKCNT		0x006
-#define HC_ARG			0x008
-#define HC_XFER_MODE		0x00c
-#define HC_CMD			0x00e
-#define HC_RESP			0x010
-#define HC_PRESENT		0x024
-#define HC_CTRL1		0x028
-#define HC_PWR			0x029
-#define HC_CLK			0x02c
-#define HC_TIMEOUT		0x02e
-#define HC_RESET		0x02f
-#define HC_NINT			0x030
-#define HC_EINT			0x032
-#define HC_NINT_EN		0x034
-#define HC_EINT_EN		0x036
-#define HC_NINT_SIG		0x038
-#define HC_EINT_SIG		0x03a
-#define HC_CTRL2		0x03e
-#define HC_CAPS			0x040
-#define HC_ADMA_ERR		0x054
-#define HC_ADMA_ADDR		0x058
-#define HC_VENDOR_SPEC		0x10c
-#define HC_VENDOR_CAPS0		0x11c
+#define HC              (chip->sdcc1 + 0x900)
+#define HC_BLKSZ        0x004
+#define HC_BLKCNT       0x006
+#define HC_ARG          0x008
+#define HC_XFER_MODE    0x00c
+#define HC_CMD          0x00e
+#define HC_RESP         0x010
+#define HC_PRESENT      0x024
+#define HC_CTRL1        0x028
+#define HC_PWR          0x029
+#define HC_CLK          0x02c
+#define HC_TIMEOUT      0x02e
+#define HC_RESET        0x02f
+#define HC_NINT         0x030
+#define HC_EINT         0x032
+#define HC_NINT_EN      0x034
+#define HC_EINT_EN      0x036
+#define HC_NINT_SIG     0x038
+#define HC_EINT_SIG     0x03a
+#define HC_CTRL2        0x03e
+#define HC_CAPS         0x040
+#define HC_ADMA_ERR     0x054
+#define HC_ADMA_ADDR    0x058
+#define HC_VENDOR_SPEC  0x10c
+#define HC_VENDOR_CAPS0 0x11c
 
-#define RESET_ALL		BIT(0)
-#define RESET_CMD_DAT		(BIT(1) | BIT(2))
-#define CTRL1_8BIT		BIT(5)
-#define CTRL1_ADMA32		(2u << 3)
-#define CTRL2_UHS_MASK		7u
-#define CTRL2_SDR25		1u
-#define CLK_INT_EN		BIT(0)
-#define CLK_STABLE		BIT(1)
-#define CLK_SD_EN		BIT(2)
-#define PRESENT_INHIBIT		(BIT(0) | BIT(1))
-#define NINT_CMD_DONE		BIT(0)
-#define NINT_XFER_DONE		BIT(1)
-#define NINT_ERROR		BIT(15)
-#define EINT_DATA_TIMEOUT	BIT(4)
-#define CAPS_8BIT		BIT(18)
-#define CAPS_3V3		BIT(24)
-#define CAPS_3V0		BIT(25)
-#define CAPS_1V8		BIT(26)
-#define XFER_DMA		BIT(0)
-#define XFER_BLKCNT		BIT(1)
-#define XFER_AUTO_CMD12		BIT(2)
-#define XFER_READ		BIT(4)
-#define XFER_MULTI		BIT(5)
-#define ADMA_VALID		BIT(0)
-#define ADMA_END		BIT(1)
-#define ADMA_TRAN		(2u << 4)
+#define RESET_ALL         BIT(0)
+#define RESET_CMD_DAT     (BIT(1) | BIT(2))
+#define CTRL1_8BIT        BIT(5)
+#define CTRL1_ADMA32      (2u << 3)
+#define CTRL2_UHS_MASK    7u
+#define CTRL2_SDR25       1u
+#define CLK_INT_EN        BIT(0)
+#define CLK_STABLE        BIT(1)
+#define CLK_SD_EN         BIT(2)
+#define PRESENT_INHIBIT   (BIT(0) | BIT(1))
+#define NINT_CMD_DONE     BIT(0)
+#define NINT_XFER_DONE    BIT(1)
+#define NINT_ERROR        BIT(15)
+#define EINT_DATA_TIMEOUT BIT(4)
+#define CAPS_8BIT         BIT(18)
+#define CAPS_3V3          BIT(24)
+#define CAPS_3V0          BIT(25)
+#define CAPS_1V8          BIT(26)
+#define XFER_DMA          BIT(0)
+#define XFER_BLKCNT       BIT(1)
+#define XFER_AUTO_CMD12   BIT(2)
+#define XFER_READ         BIT(4)
+#define XFER_MULTI        BIT(5)
+#define ADMA_VALID        BIT(0)
+#define ADMA_END          BIT(1)
+#define ADMA_TRAN         (2u << 4)
 
+static struct {
+	uint16_t attr, len;
+	uint32_t addr;
+} adma[8] __attribute__((aligned(64)));
 
-static struct { uint16_t attr, len; uint32_t addr; } adma[8] __attribute__((aligned(64)));
 static uint32_t clock_hz;
 static bool caps8;
 
-static inline uint8_t hc_rb(uint32_t r) { return *(volatile uint8_t *)(uintptr_t)(HC + r); }
-static inline void hc_wb(uint8_t v, uint32_t r) { *(volatile uint8_t *)(uintptr_t)(HC + r) = v; }
-static inline uint16_t hc_rw(uint32_t r) { return *(volatile uint16_t *)(uintptr_t)(HC + r); }
-static inline void hc_ww(uint16_t v, uint32_t r) { *(volatile uint16_t *)(uintptr_t)(HC + r) = v; }
-static inline uint32_t hc_rl(uint32_t r) { return readl(HC + r); }
-static inline void hc_wl(uint32_t v, uint32_t r) { writel(v, HC + r); }
+static inline uint8_t hc_rb(uint32_t r)
+{
+	return *(volatile uint8_t *)(uintptr_t)(HC + r);
+}
+
+static inline void hc_wb(uint8_t v, uint32_t r)
+{
+	*(volatile uint8_t *)(uintptr_t)(HC + r) = v;
+}
+
+static inline uint16_t hc_rw(uint32_t r)
+{
+	return *(volatile uint16_t *)(uintptr_t)(HC + r);
+}
+
+static inline void hc_ww(uint16_t v, uint32_t r)
+{
+	*(volatile uint16_t *)(uintptr_t)(HC + r) = v;
+}
+
+static inline uint32_t hc_rl(uint32_t r)
+{
+	return readl(HC + r);
+}
+
+static inline void hc_wl(uint32_t v, uint32_t r)
+{
+	writel(v, HC + r);
+}
 
 static bool wait_clear(uint32_t addr, uint32_t mask, uint32_t us)
 {
@@ -210,8 +236,8 @@ int emmc_host_clock(uint32_t hz, uint32_t *actual)
 static int cmd_fail(struct emmc_cmd *c, const char *what, uint16_t nint)
 {
 	uint16_t eint = hc_rw(HC_EINT);
-	log_printf("emmc: cmd%lu arg %08lx %s: nint %04x eint %04x present %08lx adma %08lx\n", c->index, c->arg, what,
-		   nint, eint, hc_rl(HC_PRESENT), hc_rl(HC_ADMA_ERR));
+	log_printf("emmc: cmd%lu arg %08lx %s: nint %04x eint %04x present %08lx adma %08lx\n",
+		   c->index, c->arg, what, nint, eint, hc_rl(HC_PRESENT), hc_rl(HC_ADMA_ERR));
 	hc_ww(0xffff, HC_NINT);
 	hc_ww(0xffff, HC_EINT);
 	hc_reset(RESET_CMD_DAT);
@@ -337,7 +363,8 @@ int emmc_host_init(struct emmc_info *card)
 	hc_wb((uint8_t)(vol << 1), HC_PWR);
 	hc_wb((uint8_t)(vol << 1 | 1), HC_PWR);
 	int pw = pwrctl_handshake();
-	log_printf("emmc: mci %08lx caps %08lx, bus power %u, pwrctl %d\n", card->mci_version, caps, vol, pw);
+	log_printf("emmc: mci %08lx caps %08lx, bus power %u, pwrctl %d\n", card->mci_version, caps,
+		   vol, pw);
 	if (pw < 0)
 		return -1;
 	hc_wb(CTRL1_ADMA32, HC_CTRL1);
@@ -353,7 +380,9 @@ int emmc_host_init(struct emmc_info *card)
 	return 0;
 }
 
-void emmc_host_open_drain(bool on) {}
+void emmc_host_open_drain(bool on)
+{
+}
 
 void emmc_host_high_speed(void)
 {
@@ -367,7 +396,9 @@ unsigned emmc_host_max_width(void)
 
 void emmc_host_set_width(unsigned width)
 {
-	hc_wb((uint8_t)((hc_rb(HC_CTRL1) & ~(CTRL1_8BIT | BIT(1))) | (width == 8 ? CTRL1_8BIT : BIT(1))), HC_CTRL1);
+	hc_wb((uint8_t)((hc_rb(HC_CTRL1) & ~(CTRL1_8BIT | BIT(1))) |
+			(width == 8 ? CTRL1_8BIT : BIT(1))),
+	      HC_CTRL1);
 }
 
 static bool branch_on(uint32_t cbcr)

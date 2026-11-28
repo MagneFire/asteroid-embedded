@@ -12,23 +12,32 @@
 #include "display.h"
 #include "mdp3.h"
 
-#define DSI_MDP_DONE		BIT(8)
+#define DSI_MDP_DONE BIT(8)
 
 struct fb fb;
 static bool cmd_mode, kicked, dsi_pending;
 static uint32_t frames, waits, timeouts;
 static void (*idle_hook)(void);
-void display_set_idle_hook(void (*fn)(void)) { idle_hook = fn; }
-uint32_t display_timeouts(void) { return timeouts; }
 
-#define SRC_FORMAT_XRGB8888	(0x3 << 9 | 0x3 << 6 | 0x3 << 4 | 0x3 << 2 | 0x3 << 0 | 0x1 << 17 | 0x3 << 12)
-#define UNPACK_XRGB		(0x3 << 24 | 0x2 << 16 | 0x0 << 8 | 0x1 << 0)
-#define PIPE			MDP_PIPE_RGB0
+void display_set_idle_hook(void (*fn)(void))
+{
+	idle_hook = fn;
+}
+
+uint32_t display_timeouts(void)
+{
+	return timeouts;
+}
+
+#define SRC_FORMAT_XRGB8888 \
+	(0x3 << 9 | 0x3 << 6 | 0x3 << 4 | 0x3 << 2 | 0x3 << 0 | 0x1 << 17 | 0x3 << 12)
+#define UNPACK_XRGB (0x3 << 24 | 0x2 << 16 | 0x0 << 8 | 0x1 << 0)
+#define PIPE        MDP_PIPE_RGB0
 
 /* Clamps for the clock lane with its ULPS bit, and the bit that applies
  * them. Data lane 0's pair depends on the wire it is on. */
-#define DSI_CLAMPS_CLOCK	(BIT(9) | BIT(8))
-#define DSI_CLAMP_EN		BIT(15)
+#define DSI_CLAMPS_CLOCK (BIT(9) | BIT(8))
+#define DSI_CLAMP_EN     BIT(15)
 static uint32_t dsi_clamps;
 
 static void pp_wait(void)
@@ -137,7 +146,8 @@ void display_fb_clear(void)
 	uint32_t t_half = time_us() - t_clear;
 	memset(fb.buf[1], 0, fb.stride * fb.height * 4);
 	dcache_clean_range(fb.buf[0], fb.stride * fb.height * 8);
-	log_printf("display: framebuffers cleared in %lu + %lu us\n", t_half, time_us() - t_clear - t_half);
+	log_printf("display: framebuffers cleared in %lu + %lu us\n", t_half,
+		   time_us() - t_clear - t_half);
 }
 
 static bool mdp5_init(void)
@@ -157,14 +167,16 @@ static bool mdp5_init(void)
 	uint32_t ar = readl(MDP_PP0 + PP_AUTOREFRESH_CONFIG);
 	display_fb_setup(img & 0xffff, img >> 16);
 	cmd_mode = top & BIT(17);
-	log_printf("display: mdp rev %08lx fb %08lx %lux%lu format %08lx %s autorefresh %lu op_mode %08lx\n",
-		   readl(MDP_HW_REV), base, fb.width, fb.height, format,
-		   cmd_mode ? "cmd" : "video", (ar >> 31) & 1, readl(PIPE + PIPE_SRC_OP_MODE));
-	log_printf("display: pp tear %lu sync %08lx height %lu init %lu thresh %08lx start %lu rdptr %lu, te gpio cfg %08lx\n",
-		   readl(MDP_PP0 + PP_TEAR_CHECK_EN), readl(MDP_PP0 + PP_SYNC_CONFIG_VSYNC),
-		   readl(MDP_PP0 + PP_SYNC_CONFIG_HEIGHT), readl(MDP_PP0 + PP_VSYNC_INIT_VAL),
-		   readl(MDP_PP0 + PP_SYNC_THRESH), readl(MDP_PP0 + PP_START_POS),
-		   readl(MDP_PP0 + PP_RD_PTR_IRQ), readl(TLMM_GPIO_CFG(board->panel.te_gpio)));
+	log_printf(
+		"display: mdp rev %08lx fb %08lx %lux%lu format %08lx %s autorefresh %lu op_mode %08lx\n",
+		readl(MDP_HW_REV), base, fb.width, fb.height, format, cmd_mode ? "cmd" : "video",
+		(ar >> 31) & 1, readl(PIPE + PIPE_SRC_OP_MODE));
+	log_printf(
+		"display: pp tear %lu sync %08lx height %lu init %lu thresh %08lx start %lu rdptr %lu, te gpio cfg %08lx\n",
+		readl(MDP_PP0 + PP_TEAR_CHECK_EN), readl(MDP_PP0 + PP_SYNC_CONFIG_VSYNC),
+		readl(MDP_PP0 + PP_SYNC_CONFIG_HEIGHT), readl(MDP_PP0 + PP_VSYNC_INIT_VAL),
+		readl(MDP_PP0 + PP_SYNC_THRESH), readl(MDP_PP0 + PP_START_POS),
+		readl(MDP_PP0 + PP_RD_PTR_IRQ), readl(TLMM_GPIO_CFG(board->panel.te_gpio)));
 	/* Tear check: the TE gpio carries the panel's TE line into the MDP
 	 * (function 1, input, pull-down). The vsync counter runs at 19.2 MHz
 	 * over the panel's lines (height + porches) at its refresh rate and
@@ -192,11 +204,13 @@ static bool mdp5_init(void)
 	writel(SRC_FORMAT_XRGB8888, PIPE + PIPE_SRC_FORMAT);
 	writel(UNPACK_XRGB, PIPE + PIPE_SRC_UNPACK);
 	writel(fb.stride * 4, PIPE + PIPE_SRC_YSTRIDE);
-	writel((readl(PIPE + PIPE_SRC_OP_MODE) & ~(PIPE_FLIP_LR | PIPE_FLIP_UD)) | (board->panel.flip_ud ? PIPE_FLIP_UD : 0),
+	writel((readl(PIPE + PIPE_SRC_OP_MODE) & ~(PIPE_FLIP_LR | PIPE_FLIP_UD)) |
+		       (board->panel.flip_ud ? PIPE_FLIP_UD : 0),
 	       PIPE + PIPE_SRC_OP_MODE);
 	writel(dma_addr(fb.buf[1]), PIPE + PIPE_SRC0_ADDR);
 	uint32_t layer = readl(MDP_CTL0 + CTL_LAYER0);
-	log_printf("display: ctl top %08lx layer %08lx intf %08lx\n", top, layer, readl(MDP_INTF_SEL));
+	log_printf("display: ctl top %08lx layer %08lx intf %08lx\n", top, layer,
+		   readl(MDP_INTF_SEL));
 	if (!layer)
 		pipeline_setup();
 	writel(MDP_INTR_PP0_DONE, MDP_INTR_CLEAR);
@@ -225,7 +239,10 @@ bool display_init(void)
 	return true;
 }
 
-uint32_t *display_backbuffer(void) { return fb.buf[fb.back]; }
+uint32_t *display_backbuffer(void)
+{
+	return fb.buf[fb.back];
+}
 
 /* While the screen sleeps, between frames, the display rests as the
  * vendor's idle power collapse leaves it: the last frame done on the
@@ -245,13 +262,14 @@ uint32_t *display_backbuffer(void) { return fb.buf[fb.back]; }
  * display_rest says whether the cluster may power down: not while a
  * frame is still on its way to the panel; if only the lanes refuse
  * ULPS, the display stays clocked and the cluster may still go. */
-#define ULPS_LANES		(BIT(4) | BIT(0))
-#define CBCR_HW_CTL		BIT(1)
-#define CBCR_OFF		BIT(31)
-#define GDSC_SW_COLLAPSE	BIT(0)
-#define GDSC_PWR_ON		BIT(31)
+#define ULPS_LANES       (BIT(4) | BIT(0))
+#define CBCR_HW_CTL      BIT(1)
+#define CBCR_OFF         BIT(31)
+#define GDSC_SW_COLLAPSE BIT(0)
+#define GDSC_PWR_ON      BIT(31)
 
-static const uint32_t mdp_clocks[] = { MDSS_AXI_CBCR, MDSS_MDP_CBCR, MDSS_MDP_LUT_CBCR, MDSS_VSYNC_CBCR };
+static const uint32_t mdp_clocks[] = { MDSS_AXI_CBCR, MDSS_MDP_CBCR, MDSS_MDP_LUT_CBCR,
+				       MDSS_VSYNC_CBCR };
 static const uint32_t dsi_clocks[] = { MDSS_ESC0_CBCR, MDSS_BYTE0_CBCR, MDSS_PCLK0_CBCR };
 static bool resting, panel_asleep;
 static uint8_t backlight_level = 255, backlight_code, panel_level = 255;
@@ -264,32 +282,29 @@ static uint8_t backlight_level = 255, backlight_code, panel_level = 255;
  * controller, enabled last. Status, interrupt and trigger registers are
  * left out. */
 static const uint32_t kept_regs[] = {
-	0xfd924004, 0xfd9240d8,
-	0xfd900104, 0xfd900180, 0xfd900230, 0xfd9002e0, 0xfd9003ac, 0xfd9003b4, 0xfd9004a8, 0xfd9004b0,
-	0xfd900600, 0xfd900614,
-	0xfd901e00, 0xfd901e04, 0xfd901e08, 0xfd901e0c, 0xfd901e10, 0xfd901e14, 0xfd901e24, 0xfd901e30,
-	0xfd901e34, 0xfd901e38, 0xfd901e50, 0xfd901e54, 0xfd901e58, 0xfd901ed0, 0xfd901ee0,
-	0xfd903204, 0xfd903220, 0xfd903224, 0xfd903250, 0xfd903254, 0xfd903280, 0xfd903284, 0xfd9032b0, 0xfd9032b4,
-	0xfd921390,
-	0xfd921b04, 0xfd921b08, 0xfd921b0c, 0xfd921b10, 0xfd921b18, 0xfd921b1c, 0xfd921b20, 0xfd921b30, 0xfd921b00,
-	0xfd922a00, 0xfd922a04, 0xfd922a08, 0xfd922a0c, 0xfd922a10, 0xfd922a14, 0xfd922a18, 0xfd922a1c,
-	0xfd922a24, 0xfd922a28, 0xfd922a2c, 0xfd922a30, 0xfd922a34, 0xfd922a38, 0xfd922a3c, 0xfd922a40,
-	0xfd922a44, 0xfd922a48, 0xfd922a4c, 0xfd922a50, 0xfd922a54, 0xfd922a58, 0xfd922a5c, 0xfd922a60,
-	0xfd922a6c, 0xfd922a70, 0xfd922a74, 0xfd922a78, 0xfd922a7c, 0xfd922a80, 0xfd922a84, 0xfd922a88,
-	0xfd922a8c, 0xfd922a90, 0xfd922a94, 0xfd922a98, 0xfd922a9c,
-	0xfd922d80, 0xfd922d84, 0xfd922d88, 0xfd922d8c, 0xfd922d90, 0xfd922d94, 0xfd922d98,
-	0xfd922b04, 0xfd922b1c, 0xfd922b20, 0xfd922b30, 0xfd922b44, 0xfd922b50, 0xfd922b5c, 0xfd922b60,
-	0xfd922b70, 0xfd922b84, 0xfd922b90, 0xfd922b9c, 0xfd922ba0, 0xfd922bb0, 0xfd922bc4, 0xfd922bd0,
-	0xfd922bdc, 0xfd922be0, 0xfd922bf0, 0xfd922c04, 0xfd922c1c, 0xfd922c20, 0xfd922c30,
-	0xfd922c40, 0xfd922c44, 0xfd922c48, 0xfd922c50, 0xfd922c54, 0xfd922c58, 0xfd922c5c, 0xfd922c60,
-	0xfd922c64, 0xfd922c84, 0xfd922c88, 0xfd922ce0,
-	0xfd922db0, 0xfd922db4, 0xfd922db8, 0xfd922dc0, 0xfd922dc4, 0xfd922dc8, 0xfd922dd0, 0xfd922dd4,
-	0xfd922dd8, 0xfd922df0, 0xfd922df4, 0xfd922df8, 0xfd922d20,
-	0xfd922c70,
-	0xfd92283c, 0xfd922840, 0xfd922844, 0xfd922848, 0xfd92284c, 0xfd922858, 0xfd92285c, 0xfd922860,
-	0xfd922864, 0xfd92286c, 0xfd922884, 0xfd922890, 0xfd922894, 0xfd9228a0, 0xfd9228b0, 0xfd9228c4,
-	0xfd9228cc, 0xfd9228f0, 0xfd92290c, 0xfd92291c,
-	0xfd922804,
+	0xfd924004, 0xfd9240d8, 0xfd900104, 0xfd900180, 0xfd900230, 0xfd9002e0, 0xfd9003ac,
+	0xfd9003b4, 0xfd9004a8, 0xfd9004b0, 0xfd900600, 0xfd900614, 0xfd901e00, 0xfd901e04,
+	0xfd901e08, 0xfd901e0c, 0xfd901e10, 0xfd901e14, 0xfd901e24, 0xfd901e30, 0xfd901e34,
+	0xfd901e38, 0xfd901e50, 0xfd901e54, 0xfd901e58, 0xfd901ed0, 0xfd901ee0, 0xfd903204,
+	0xfd903220, 0xfd903224, 0xfd903250, 0xfd903254, 0xfd903280, 0xfd903284, 0xfd9032b0,
+	0xfd9032b4, 0xfd921390, 0xfd921b04, 0xfd921b08, 0xfd921b0c, 0xfd921b10, 0xfd921b18,
+	0xfd921b1c, 0xfd921b20, 0xfd921b30, 0xfd921b00, 0xfd922a00, 0xfd922a04, 0xfd922a08,
+	0xfd922a0c, 0xfd922a10, 0xfd922a14, 0xfd922a18, 0xfd922a1c, 0xfd922a24, 0xfd922a28,
+	0xfd922a2c, 0xfd922a30, 0xfd922a34, 0xfd922a38, 0xfd922a3c, 0xfd922a40, 0xfd922a44,
+	0xfd922a48, 0xfd922a4c, 0xfd922a50, 0xfd922a54, 0xfd922a58, 0xfd922a5c, 0xfd922a60,
+	0xfd922a6c, 0xfd922a70, 0xfd922a74, 0xfd922a78, 0xfd922a7c, 0xfd922a80, 0xfd922a84,
+	0xfd922a88, 0xfd922a8c, 0xfd922a90, 0xfd922a94, 0xfd922a98, 0xfd922a9c, 0xfd922d80,
+	0xfd922d84, 0xfd922d88, 0xfd922d8c, 0xfd922d90, 0xfd922d94, 0xfd922d98, 0xfd922b04,
+	0xfd922b1c, 0xfd922b20, 0xfd922b30, 0xfd922b44, 0xfd922b50, 0xfd922b5c, 0xfd922b60,
+	0xfd922b70, 0xfd922b84, 0xfd922b90, 0xfd922b9c, 0xfd922ba0, 0xfd922bb0, 0xfd922bc4,
+	0xfd922bd0, 0xfd922bdc, 0xfd922be0, 0xfd922bf0, 0xfd922c04, 0xfd922c1c, 0xfd922c20,
+	0xfd922c30, 0xfd922c40, 0xfd922c44, 0xfd922c48, 0xfd922c50, 0xfd922c54, 0xfd922c58,
+	0xfd922c5c, 0xfd922c60, 0xfd922c64, 0xfd922c84, 0xfd922c88, 0xfd922ce0, 0xfd922db0,
+	0xfd922db4, 0xfd922db8, 0xfd922dc0, 0xfd922dc4, 0xfd922dc8, 0xfd922dd0, 0xfd922dd4,
+	0xfd922dd8, 0xfd922df0, 0xfd922df4, 0xfd922df8, 0xfd922d20, 0xfd922c70, 0xfd92283c,
+	0xfd922840, 0xfd922844, 0xfd922848, 0xfd92284c, 0xfd922858, 0xfd92285c, 0xfd922860,
+	0xfd922864, 0xfd92286c, 0xfd922884, 0xfd922890, 0xfd922894, 0xfd9228a0, 0xfd9228b0,
+	0xfd9228c4, 0xfd9228cc, 0xfd9228f0, 0xfd92290c, 0xfd92291c, 0xfd922804,
 };
 static uint32_t kept[ARRAY_SIZE(kept_regs)];
 
@@ -301,7 +316,8 @@ void display_clock_set(uint32_t cbcr, bool on)
 	writel(on ? v | 1 : v & ~1u, cbcr);
 	for (int i = 0; !(readl(cbcr) & CBCR_OFF) != on; i++) {
 		if (i == 1000) {
-			log_printf("display: clock %08lx stuck %s, %08lx\n", cbcr, on ? "off" : "on", readl(cbcr));
+			log_printf("display: clock %08lx stuck %s, %08lx\n", cbcr,
+				   on ? "off" : "on", readl(cbcr));
 			return;
 		}
 		delay_us(1);
@@ -354,23 +370,46 @@ static bool pll_locked(void)
  * its order until one locks; each starts with a software reset, which
  * keeps the divider settings. The first one retries the last steps with
  * the power generator reset; the others reset it first. */
-struct pll_step { uint8_t reg, val; uint16_t us; };
-#define GLB	0x20
-#define PWRGEN	0x14
-#define CAL1	0x70
-static const struct pll_step seq_m[] = { { CAL1, 0x34, 0 }, { GLB, 0x01, 200 }, { GLB, 0x05, 200 }, { GLB, 0x0f, 600 } };
-static const struct pll_step seq_m_retry[] = { { PWRGEN, 0x00, 50 }, { GLB, 0x05, 100 }, { GLB, 0x0f, 600 } };
-static const struct pll_step seq_d[] = { { PWRGEN, 0x00, 50 }, { GLB, 0x01, 200 }, { GLB, 0x05, 200 }, { GLB, 0x07, 200 },
-					 { GLB, 0x05, 200 }, { GLB, 0x07, 200 }, { GLB, 0x0f, 600 } };
-static const struct pll_step seq_f1[] = { { PWRGEN, 0x00, 50 }, { GLB, 0x01, 200 }, { GLB, 0x05, 200 }, { GLB, 0x0f, 200 },
-					  { GLB, 0x0d, 200 }, { GLB, 0x0f, 600 } };
-static const struct pll_step seq_c[] = { { PWRGEN, 0x00, 50 }, { GLB, 0x01, 200 }, { GLB, 0x05, 200 }, { GLB, 0x0f, 600 } };
-static const struct pll_step seq_e[] = { { PWRGEN, 0x00, 50 }, { GLB, 0x01, 200 }, { GLB, 0x05, 200 }, { GLB, 0x0d, 1 },
+struct pll_step {
+	uint8_t reg, val;
+	uint16_t us;
+};
+
+#define GLB    0x20
+#define PWRGEN 0x14
+#define CAL1   0x70
+static const struct pll_step seq_m[] = { { CAL1, 0x34, 0 },
+					 { GLB, 0x01, 200 },
+					 { GLB, 0x05, 200 },
 					 { GLB, 0x0f, 600 } };
-static const struct { const struct pll_step *steps; uint8_t n, retries; } pll_seqs[] = {
-	{ seq_m, ARRAY_SIZE(seq_m), 7 }, { seq_m, ARRAY_SIZE(seq_m), 7 },
-	{ seq_d, ARRAY_SIZE(seq_d), 0 }, { seq_d, ARRAY_SIZE(seq_d), 0 },
-	{ seq_f1, ARRAY_SIZE(seq_f1), 0 }, { seq_c, ARRAY_SIZE(seq_c), 0 }, { seq_e, ARRAY_SIZE(seq_e), 0 },
+static const struct pll_step seq_m_retry[] = { { PWRGEN, 0x00, 50 },
+					       { GLB, 0x05, 100 },
+					       { GLB, 0x0f, 600 } };
+static const struct pll_step seq_d[] = { { PWRGEN, 0x00, 50 }, { GLB, 0x01, 200 },
+					 { GLB, 0x05, 200 },   { GLB, 0x07, 200 },
+					 { GLB, 0x05, 200 },   { GLB, 0x07, 200 },
+					 { GLB, 0x0f, 600 } };
+static const struct pll_step seq_f1[] = { { PWRGEN, 0x00, 50 }, { GLB, 0x01, 200 },
+					  { GLB, 0x05, 200 },   { GLB, 0x0f, 200 },
+					  { GLB, 0x0d, 200 },   { GLB, 0x0f, 600 } };
+static const struct pll_step seq_c[] = { { PWRGEN, 0x00, 50 },
+					 { GLB, 0x01, 200 },
+					 { GLB, 0x05, 200 },
+					 { GLB, 0x0f, 600 } };
+static const struct pll_step seq_e[] = { { PWRGEN, 0x00, 50 },
+					 { GLB, 0x01, 200 },
+					 { GLB, 0x05, 200 },
+					 { GLB, 0x0d, 1 },
+					 { GLB, 0x0f, 600 } };
+
+static const struct {
+	const struct pll_step *steps;
+	uint8_t n, retries;
+} pll_seqs[] = {
+	{ seq_m, ARRAY_SIZE(seq_m), 7 },   { seq_m, ARRAY_SIZE(seq_m), 7 },
+	{ seq_d, ARRAY_SIZE(seq_d), 0 },   { seq_d, ARRAY_SIZE(seq_d), 0 },
+	{ seq_f1, ARRAY_SIZE(seq_f1), 0 }, { seq_c, ARRAY_SIZE(seq_c), 0 },
+	{ seq_e, ARRAY_SIZE(seq_e), 0 },
 };
 
 static void pll_steps(const struct pll_step *steps, unsigned n)
@@ -398,7 +437,9 @@ static void pll_power_up(void)
 		}
 		if (locked) {
 			if (s || r)
-				log_printf("display: DSI PLL locked with sequence %u after %u retries\n", s, r);
+				log_printf(
+					"display: DSI PLL locked with sequence %u after %u retries\n",
+					s, r);
 			return;
 		}
 	}
@@ -425,7 +466,8 @@ bool display_rest(void)
 	writel(ULPS_LANES, DSI_LANE_CTRL);
 	delay_us(100);
 	if (readl(DSI_LANE_STATUS) & ULPS_LANES << 8) {
-		log_printf("display: lanes not in ULPS, status %08lx, not resting\n", readl(DSI_LANE_STATUS));
+		log_printf("display: lanes not in ULPS, status %08lx, not resting\n",
+			   readl(DSI_LANE_STATUS));
 		writel(0, DSI_LANE_CTRL);
 		return true;
 	}
@@ -488,7 +530,10 @@ void display_active(void)
 	resting = false;
 }
 
-void display_flip_untouched(void) { display_flip(); }
+void display_flip_untouched(void)
+{
+	display_flip();
+}
 
 void display_flip(void)
 {
@@ -506,9 +551,20 @@ void display_flip(void)
 	fb.back ^= 1;
 }
 
-void display_wait_idle(void) { pp_wait(); }
-uint32_t display_frames(void) { return frames; }
-uint32_t display_waits(void) { return waits; }
+void display_wait_idle(void)
+{
+	pp_wait();
+}
+
+uint32_t display_frames(void)
+{
+	return frames;
+}
+
+uint32_t display_waits(void)
+{
+	return waits;
+}
 
 /* A separate backlight has to go dark with the panel and come back with
  * it, so the level is kept for display_show. */
@@ -551,11 +607,11 @@ static void dcs_sequence(const struct dcs_step *steps, unsigned n)
 /* The vendor's order and waits: off is reset, bias, logic supply; on is
  * the reverse, a reset pulse and the panel's start-up commands, which it
  * sends in low power mode. */
-#define PANEL_SLEEP_MS	85
-#define PANEL_BIAS_MS	10
-#define PANEL_RESET_MS	10
+#define PANEL_SLEEP_MS 85
+#define PANEL_BIAS_MS  10
+#define PANEL_RESET_MS 10
 /* Sleep out has to wait this long after sleep in. */
-#define PANEL_SLEEP_IN_MS	120
+#define PANEL_SLEEP_IN_MS 120
 
 static uint32_t sleep_in_t;
 

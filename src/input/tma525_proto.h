@@ -12,7 +12,11 @@ struct tma525_sysinfo {
 	uint8_t electrodes_x, electrodes_y, panel_id;
 };
 
-enum tma525_grid_from { TMA525_GRID_BOARD, TMA525_GRID_SYSINFO, TMA525_GRID_PANEL };
+enum tma525_grid_from {
+	TMA525_GRID_BOARD,
+	TMA525_GRID_SYSINFO,
+	TMA525_GRID_PANEL
+};
 
 /* To the output register: its length, report 2F, command 02. */
 extern const uint8_t tma525_get_sysinfo[7];
@@ -23,6 +27,7 @@ bool tma525_fits_panel(const struct tma525_sysinfo *s, uint16_t w, uint16_t h);
 /* The grid to scale touches from to the panel: the board's when it has
  * one, else the controller's when it is not the panel's (s NULL for
  * none read), else 0 by 0 for the panel's. */
-enum tma525_grid_from tma525_grid(const struct tma525_sysinfo *s, uint16_t board_w, uint16_t board_h, uint16_t panel_w,
-				  uint16_t panel_h, uint16_t *w, uint16_t *h);
+enum tma525_grid_from tma525_grid(const struct tma525_sysinfo *s, uint16_t board_w,
+				  uint16_t board_h, uint16_t panel_w, uint16_t panel_h, uint16_t *w,
+				  uint16_t *h);
 #endif

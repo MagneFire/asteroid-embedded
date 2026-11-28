@@ -9,12 +9,24 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define RAISE_RING	76
-#define RAISE_WINDOW	25
-#define RAISE_PERIOD_MS	40
+#define RAISE_RING      76
+#define RAISE_WINDOW    25
+#define RAISE_PERIOD_MS 40
 
-enum { RAISE_NONE, RAISE_UP, RAISE_DOWN };
-enum { RAISE_X, RAISE_Y, RAISE_Z, RAISE_XY, RAISE_AZ, RAISE_CHANNELS };
+enum {
+	RAISE_NONE,
+	RAISE_UP,
+	RAISE_DOWN
+};
+
+enum {
+	RAISE_X,
+	RAISE_Y,
+	RAISE_Z,
+	RAISE_XY,
+	RAISE_AZ,
+	RAISE_CHANNELS
+};
 
 struct raise_trend {
 	bool valid;

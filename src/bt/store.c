@@ -9,11 +9,11 @@
 #include "bt.h"
 #include "storage/storage.h"
 
-#define MAX_BONDS	MYNEWT_VAL(BLE_STORE_MAX_BONDS)
-#define MAX_CCCDS	MYNEWT_VAL(BLE_STORE_MAX_CCCDS)
-#define KEY_BONDS	"bt.bonds"
-#define KEY_ADDR	"bt.addr"
-#define BONDS_MAGIC	0x42543031u
+#define MAX_BONDS   MYNEWT_VAL(BLE_STORE_MAX_BONDS)
+#define MAX_CCCDS   MYNEWT_VAL(BLE_STORE_MAX_CCCDS)
+#define KEY_BONDS   "bt.bonds"
+#define KEY_ADDR    "bt.addr"
+#define BONDS_MAGIC 0x42543031u
 
 static struct bonds {
 	uint32_t magic, size;
@@ -120,8 +120,10 @@ int bt_addr_get(uint8_t addr[6])
 		return 0;
 	if (factory_r > 0) {
 		char t[40];
-		int n = tree_n ? (int)tree_n
-			: board->bt.addr_part ? storage_read_file(board->bt.addr_part, board->bt.addr_path, t, sizeof t) : -1;
+		int n = tree_n              ? (int)tree_n :
+			board->bt.addr_part ? storage_read_file(board->bt.addr_part,
+								board->bt.addr_path, t, sizeof t) :
+					      -1;
 		if (tree_n)
 			memcpy(t, tree_addr, tree_n);
 		unsigned digits = 0, ors = 0, ands = 0xff;
@@ -132,11 +134,14 @@ int bt_addr_get(uint8_t addr[6])
 		}
 		for (int i = 0; i < n && digits < 12; i++) {
 			char c = t[i];
-			unsigned d = c >= '0' && c <= '9' ? (unsigned)(c - '0') : c >= 'a' && c <= 'f' ? (unsigned)(c - 'a' + 10)
-				   : c >= 'A' && c <= 'F' ? (unsigned)(c - 'A' + 10) : 16;
+			unsigned d = c >= '0' && c <= '9' ? (unsigned)(c - '0') :
+				     c >= 'a' && c <= 'f' ? (unsigned)(c - 'a' + 10) :
+				     c >= 'A' && c <= 'F' ? (unsigned)(c - 'A' + 10) :
+							    16;
 			if (d > 15)
 				continue;
-			factory[digits / 2] = (uint8_t)(digits % 2 ? factory[digits / 2] << 4 | d : d);
+			factory[digits / 2] =
+				(uint8_t)(digits % 2 ? factory[digits / 2] << 4 | d : d);
 			digits++;
 		}
 		for (unsigned i = 0; digits == 12 && i < 6; i++) {
@@ -147,7 +152,8 @@ int bt_addr_get(uint8_t addr[6])
 		if (factory_r && board->bt.addr_chosen)
 			log_printf("bt: no factory address in the bootloader's tree\n");
 		else if (factory_r && board->bt.addr_part)
-			log_printf("bt: no factory address in %s/%s (%d)\n", board->bt.addr_part, board->bt.addr_path, n);
+			log_printf("bt: no factory address in %s/%s (%d)\n", board->bt.addr_part,
+				   board->bt.addr_path, n);
 	}
 	if (!factory_r)
 		memcpy(addr, factory, 6);
@@ -174,7 +180,8 @@ static bool any_addr(const ble_addr_t *a)
 	return !ble_addr_cmp(a, BLE_ADDR_ANY);
 }
 
-static int find_sec(const struct ble_store_key_sec *key, const struct ble_store_value_sec *v, uint32_t n)
+static int find_sec(const struct ble_store_key_sec *key, const struct ble_store_value_sec *v,
+		    uint32_t n)
 {
 	if (any_addr(&key->peer_addr))
 		return key->idx < n ? key->idx : -1;
@@ -235,7 +242,8 @@ static int bond_read(int type, const union ble_store_key *key, union ble_store_v
 	}
 }
 
-static int write_sec(struct ble_store_value_sec *table, uint32_t *n, int type, const union ble_store_value *val)
+static int write_sec(struct ble_store_value_sec *table, uint32_t *n, int type,
+		     const union ble_store_value *val)
 {
 	struct ble_store_key_sec key;
 	ble_store_key_from_value_sec(&key, &val->sec);
@@ -307,8 +315,9 @@ void bt_store_init(void)
 {
 	struct bonds b;
 	memset(&bonds, 0, sizeof bonds);
-	if (backend()->load(KEY_BONDS, &b, sizeof b) == (int)sizeof b && b.magic == BONDS_MAGIC && b.size == sizeof b &&
-	    b.n_our <= MAX_BONDS && b.n_peer <= MAX_BONDS && b.n_cccd <= MAX_CCCDS)
+	if (backend()->load(KEY_BONDS, &b, sizeof b) == (int)sizeof b && b.magic == BONDS_MAGIC &&
+	    b.size == sizeof b && b.n_our <= MAX_BONDS && b.n_peer <= MAX_BONDS &&
+	    b.n_cccd <= MAX_CCCDS)
 		bonds = b;
 	ble_hs_cfg.store_read_cb = bond_read;
 	ble_hs_cfg.store_write_cb = bond_write;
@@ -317,8 +326,9 @@ void bt_store_init(void)
 	log_printf("bt: key store \"%s\", %lu bonds\n", backend()->name, bonds.n_peer);
 	for (uint32_t i = 0; i < bonds.n_peer; i++) {
 		const uint8_t *a = bonds.peer[i].peer_addr.val;
-		log_printf("bt: bond %02x:%02x:%02x:%02x:%02x:%02x (type %u)%s\n", a[5], a[4], a[3], a[2], a[1], a[0],
-			   bonds.peer[i].peer_addr.type, bonds.peer[i].irk_present ? ", irk" : "");
+		log_printf("bt: bond %02x:%02x:%02x:%02x:%02x:%02x (type %u)%s\n", a[5], a[4], a[3],
+			   a[2], a[1], a[0], bonds.peer[i].peer_addr.type,
+			   bonds.peer[i].irk_present ? ", irk" : "");
 	}
 }
 

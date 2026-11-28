@@ -9,9 +9,9 @@
 #include "asteroid.h"
 #include "storage.h"
 
-#define KV_MAGIC		0x564b4541u
-#define KV_VERSION		1u
-#define KV_HDR			32u
+#define KV_MAGIC   0x564b4541u
+#define KV_VERSION 1u
+#define KV_HDR     32u
 
 static uint8_t img[KV_SLOT_SIZE] __attribute__((aligned(64)));
 static uint8_t chk[KV_SLOT_SIZE] __attribute__((aligned(64)));
@@ -20,8 +20,18 @@ static uint32_t loaded_gen;
 static int cur = -1;
 static uint32_t seq, len;
 
-static uint32_t rd32(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
-static void wr32(uint8_t *p, uint32_t v) { p[0] = (uint8_t)v; p[1] = (uint8_t)(v >> 8); p[2] = (uint8_t)(v >> 16); p[3] = (uint8_t)(v >> 24); }
+static uint32_t rd32(const uint8_t *p)
+{
+	return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
+}
+
+static void wr32(uint8_t *p, uint32_t v)
+{
+	p[0] = (uint8_t)v;
+	p[1] = (uint8_t)(v >> 8);
+	p[2] = (uint8_t)(v >> 16);
+	p[3] = (uint8_t)(v >> 24);
+}
 
 static uint32_t slot_crc(const uint8_t *s, uint32_t n)
 {
@@ -33,7 +43,8 @@ static uint32_t slot_crc(const uint8_t *s, uint32_t n)
 
 static bool slot_valid(const uint8_t *s, uint32_t *sq, uint32_t *n)
 {
-	if (rd32(s) != KV_MAGIC || (rd32(s + 4) & 0xffff) != KV_VERSION || rd32(s + 4) >> 16 != KV_HDR)
+	if (rd32(s) != KV_MAGIC || (rd32(s + 4) & 0xffff) != KV_VERSION ||
+	    rd32(s + 4) >> 16 != KV_HDR)
 		return false;
 	uint32_t l = rd32(s + 12);
 	if (l > KV_SLOT_SIZE - KV_HDR || slot_crc(s, l) != rd32(s + 20))
@@ -79,8 +90,8 @@ int kv_load(void)
 	}
 	loaded = true;
 	loaded_gen = emmc_card()->generation;
-	log_printf("kv: slots %s/%s, using %d, seq %lu, %lu bytes\n", ok[0] ? "valid" : "empty", ok[1] ? "valid" : "empty", cur, seq,
-		   len);
+	log_printf("kv: slots %s/%s, using %d, seq %lu, %lu bytes\n", ok[0] ? "valid" : "empty",
+		   ok[1] ? "valid" : "empty", cur, seq, len);
 	return 0;
 }
 

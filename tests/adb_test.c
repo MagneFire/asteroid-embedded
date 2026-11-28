@@ -6,14 +6,16 @@
 #include "console/console.h"
 #include "stubs.h"
 
-#define A_CNXN	0x4e584e43u
-#define A_AUTH	0x48545541u
-#define A_OPEN	0x4e45504fu
-#define A_OKAY	0x59414b4fu
-#define A_CLSE	0x45534c43u
-#define A_WRTE	0x45545257u
-#define ID(s)	((uint32_t)(s)[0] | (uint32_t)(s)[1] << 8 | (uint32_t)(s)[2] << 16 | (uint32_t)(s)[3] << 24)
-#define PROPS	"ro.product.name=sturgeon;ro.product.model=asteroid-embedded;ro.product.device=sturgeon"
+#define A_CNXN 0x4e584e43u
+#define A_AUTH 0x48545541u
+#define A_OPEN 0x4e45504fu
+#define A_OKAY 0x59414b4fu
+#define A_CLSE 0x45534c43u
+#define A_WRTE 0x45545257u
+#define ID(s) \
+	((uint32_t)(s)[0] | (uint32_t)(s)[1] << 8 | (uint32_t)(s)[2] << 16 | (uint32_t)(s)[3] << 24)
+#define PROPS \
+	"ro.product.name=sturgeon;ro.product.model=asteroid-embedded;ro.product.device=sturgeon"
 
 struct msg {
 	uint32_t cmd, arg0, arg1, len;
@@ -78,7 +80,8 @@ static bool fake_send(const void *buf, uint32_t len)
 
 static const struct adb_transport transport = { .send = fake_send };
 
-static void host_send_split(uint32_t cmd, uint32_t a0, uint32_t a1, const void *data, uint32_t len, uint32_t split)
+static void host_send_split(uint32_t cmd, uint32_t a0, uint32_t a1, const void *data, uint32_t len,
+			    uint32_t split)
 {
 	uint8_t h[24];
 	put32(h, cmd);
@@ -231,7 +234,8 @@ static void test_shell_exec(void)
 	while (get(&m)) {
 		if (m.cmd == A_WRTE && m.arg0 == dev && m.len == 2 && !memcmp(m.data, "p\n", 2))
 			p = true;
-		else if (m.cmd == A_WRTE && m.arg0 == dev2 && m.len == 5 && !memcmp(m.data, "busy\n", 5))
+		else if (m.cmd == A_WRTE && m.arg0 == dev2 && m.len == 5 &&
+			 !memcmp(m.data, "busy\n", 5))
 			q = true;
 		else if (m.cmd == A_CLSE && m.arg0 == dev)
 			c13 = true;
@@ -291,7 +295,8 @@ static void test_long_output(void)
 	/* 256 lines of 46 bytes, far more than a stream's ring holds. */
 	CHECK(drained_len == 256 * 46);
 	CHECK(!memcmp(drained, "00000000: deadbeef deadbeeb deadbee7 deadbee3\n", 46));
-	CHECK(!memcmp(drained + drained_len - 46, "00000ff0: deadb11f deadb11b deadb117 deadb113\n", 46));
+	CHECK(!memcmp(drained + drained_len - 46, "00000ff0: deadb11f deadb11b deadb117 deadb113\n",
+		      46));
 	/* Without a pump the output is cut at the ring, as before. */
 	adb_init(&transport, PROPS);
 	connect(4096);
@@ -437,7 +442,8 @@ static void test_sync(void)
 	sync_request(20, dev, "LIST", "/tmp");
 	n = sync_reply(20, dev, back, sizeof back);
 	CHECK(n == 21 + 20);
-	CHECK(get32(back) == ID("DENT") && get32(back + 4) == 33188 && get32(back + 8) == sizeof file);
+	CHECK(get32(back) == ID("DENT") && get32(back + 4) == 33188 &&
+	      get32(back + 8) == sizeof file);
 	CHECK(get32(back + 12) == 1234 && get32(back + 16) == 1 && back[20] == 'f');
 	CHECK(get32(back + 21) == ID("DONE"));
 

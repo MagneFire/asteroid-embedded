@@ -8,19 +8,19 @@
  * the wait is short enough to spend in place. */
 #include "asteroid.h"
 
-#define GP_CMD_RCGR	(MMSS_CC_BASE + (board->motor_pins.pwm_gp0 ? 0x3420 : 0x3450))
-#define GP_CFG_RCGR	(GP_CMD_RCGR + 0x04)
-#define GP_M		(GP_CMD_RCGR + 0x08)
-#define GP_N		(GP_CMD_RCGR + 0x0c)
-#define GP_D		(GP_CMD_RCGR + 0x10)
-#define GP_CBCR		(GP_CMD_RCGR + 0x24)
-#define CFG_DUAL_EDGE_XO_DIV4	(2 << 12 | 0 << 8 | 7 << 0)
-#define CMD_UPDATE	BIT(0)
-#define D_HALF		64
-#define DRIVE_MS	20
+#define GP_CMD_RCGR           (MMSS_CC_BASE + (board->motor_pins.pwm_gp0 ? 0x3420 : 0x3450))
+#define GP_CFG_RCGR           (GP_CMD_RCGR + 0x04)
+#define GP_M                  (GP_CMD_RCGR + 0x08)
+#define GP_N                  (GP_CMD_RCGR + 0x0c)
+#define GP_D                  (GP_CMD_RCGR + 0x10)
+#define GP_CBCR               (GP_CMD_RCGR + 0x24)
+#define CFG_DUAL_EDGE_XO_DIV4 (2 << 12 | 0 << 8 | 7 << 0)
+#define CMD_UPDATE            BIT(0)
+#define D_HALF                64
+#define DRIVE_MS              20
 
-#define GPIO_PWM	(board->motor_pins.pwm_gpio)
-#define GPIO_ENABLE	(board->motor_pins.enable)
+#define GPIO_PWM    (board->motor_pins.pwm_gpio)
+#define GPIO_ENABLE (board->motor_pins.enable)
 
 static bool on;
 
@@ -51,7 +51,8 @@ static bool gp_init(void)
 	gpio_config(GPIO_ENABLE, 0, GPIO_OUTPUT, GPIO_PULL_NONE, 2);
 	gpio_config(GPIO_PWM, board->motor_pins.pwm_func, GPIO_OUTPUT, GPIO_PULL_NONE, 2);
 	writel(0, GP_CBCR);
-	log_printf("haptics: gp%u pwm on gpio %u, n %u, %u%%, cbcr %08lx\n", board->motor_pins.pwm_gp0 ? 0 : 1, GPIO_PWM, board->motor_pins.pwm_n,
+	log_printf("haptics: gp%u pwm on gpio %u, n %u, %u%%, cbcr %08lx\n",
+		   board->motor_pins.pwm_gp0 ? 0 : 1, GPIO_PWM, board->motor_pins.pwm_n,
 		   board->motor_pins.pwm_percent, readl(GP_CBCR));
 	return true;
 }

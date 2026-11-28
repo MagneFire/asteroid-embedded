@@ -7,7 +7,7 @@
 struct sgx_info {
 	uint32_t core_id, core_revision;
 	uint32_t ddk_version, ddk_build, software_core, software_revision, build_options;
-	bool structs_match;	/* the sizes of what is shared with the microkernel */
+	bool structs_match; /* the sizes of what is shared with the microkernel */
 	uint32_t start_us;
 };
 

@@ -27,32 +27,33 @@
 #include "companion/sensors.h"
 #include "companion/wire.h"
 
-#define KV_MODE		"ap.mode"
-#define KEPT_MAGIC	0x4d4f4431u	/* "MOD1" */
-#define KV_ZONE		"ap.zone"
-#define KV_TAKE		"ap.take"
-#define KV_FADE		"ap.fade"
+#define KV_MODE    "ap.mode"
+#define KEPT_MAGIC 0x4d4f4431u /* "MOD1" */
+#define KV_ZONE    "ap.zone"
+#define KV_TAKE    "ap.take"
+#define KV_FADE    "ap.fade"
 /* The power off mode as a 374 leaves it, stored apart from the one a
  * watch on its own runs in. */
-#define STORED_OFF	3
-#define REPLY_MAX	64
+#define STORED_OFF 3
+#define REPLY_MAX  64
 /* The AP lets go of the panel only after it sent the 375. */
-#define TAKE_DELAY_MS	300
+#define TAKE_DELAY_MS 300
 /* The AP's panel driver sleeps 96 ms in its own power down. */
-#define TAKE_MIN_MS	200
-#define TAKE_MAX_MS	10000
-#define FADE_IN_MS	400
-#define FADE_MAX_MS	2000
-#define STORE_QUIET_MS	3000
+#define TAKE_MIN_MS    200
+#define TAKE_MAX_MS    10000
+#define FADE_IN_MS     400
+#define FADE_MAX_MS    2000
+#define STORE_QUIET_MS 3000
 /* From a 373 until the AP's 384 at the latest. */
-#define BURST_MS	10000
+#define BURST_MS 10000
 /* The power key held this long while the AP has the panel takes it
  * back, for an AP that is not there to give it back. */
-#define ESCAPE_MS	5000
+#define ESCAPE_MS 5000
 /* The boot loader resets the MCU about 0.2 s after its ask. */
-#define LK_RESET_MS	1000
+#define LK_RESET_MS 1000
 
-static bool ready, boot_lent, pin_reset, chips_on, ap_has_panel, want_ap, switching, save_mode, save_zone;
+static bool ready, boot_lent, pin_reset, chips_on, ap_has_panel, want_ap, switching, save_mode,
+	save_zone;
 /* Powered off by the AP: nobody has the panel and the watch stays dark
  * until the AP comes back. */
 static bool off;
@@ -74,7 +75,7 @@ static int battery = -1;
 #ifdef HOST_TEST
 #define KEPT
 #else
-#define KEPT		__attribute__((section(".kept")))
+#define KEPT __attribute__((section(".kept")))
 #endif
 
 /* The mode before it is in the store, for a reset in between. */
@@ -84,9 +85,15 @@ static struct {
 	uint16_t check;
 } kept KEPT;
 
-static uint16_t kept_check(void) { return (uint16_t)~(kept.mode | kept.last << 8); }
+static uint16_t kept_check(void)
+{
+	return (uint16_t)~(kept.mode | kept.last << 8);
+}
 
-static uint8_t stored_mode(void) { return off ? STORED_OFF : (uint8_t)mode; }
+static uint8_t stored_mode(void)
+{
+	return off ? STORED_OFF : (uint8_t)mode;
+}
 
 static void take_stored(uint8_t m)
 {
@@ -101,9 +108,10 @@ static void keep_mode(void)
 	kept.check = kept_check();
 	kept.magic = KEPT_MAGIC;
 }
+
 static struct {
-	uint32_t messages, work_modes, battery, boot, other, sensors, batch, unknown, bad, replies_lost, replies_failed,
-		escapes, lk_lends;
+	uint32_t messages, work_modes, battery, boot, other, sensors, batch, unknown, bad,
+		replies_lost, replies_failed, escapes, lk_lends;
 } count;
 
 static const char *const mode_names[] = { "normal", "wristband", "power off" };
@@ -158,8 +166,9 @@ bool companion_boot(void)
 		last_mode = mode;
 		mode = PROTO_MODE_NORMAL;
 		off = false;
-	} else if (!proto_powered_up(st) && kept.magic == KEPT_MAGIC && kept.check == kept_check() &&
-		   kept.mode <= STORED_OFF && kept.last <= PROTO_MODE_POWER_OFF) {
+	} else if (!proto_powered_up(st) && kept.magic == KEPT_MAGIC &&
+		   kept.check == kept_check() && kept.mode <= STORED_OFF &&
+		   kept.last <= PROTO_MODE_POWER_OFF) {
 		save_mode = kept.mode != stored_mode();
 		take_stored(kept.mode);
 		last_mode = kept.last;
@@ -191,8 +200,10 @@ void companion_init(void)
 			hub_power_down(true);
 			log_printf("companion: powered off by the AP, the watch stays dark\n");
 		} else
-			log_printf(pin_reset ? "companion: reset by the AP, it keeps the panel\n"
-					     : "companion: normal mode before the reset, the AP keeps the panel\n");
+			log_printf(
+				pin_reset ?
+					"companion: reset by the AP, it keeps the panel\n" :
+					"companion: normal mode before the reset, the AP keeps the panel\n");
 	}
 }
 
@@ -205,13 +216,15 @@ static void set_time(const struct proto_time *t)
 		save_zone = true;
 	}
 	if (rtc_valid() && !rtc_from_ap()) {
-		log_printf("companion: time %ld from the AP left alone, zone %ld min\n", (long)t->time, (long)zone_min);
+		log_printf("companion: time %ld from the AP left alone, zone %ld min\n",
+			   (long)t->time, (long)zone_min);
 		return;
 	}
 	rtc_write_from_ap((uint32_t)(t->time + zone_min * 60));
 	hub_set_time();
 	hands_set_time();
-	log_printf("companion: time %ld from the AP, zone %ld min\n", (long)t->time, (long)zone_min);
+	log_printf("companion: time %ld from the AP, zone %ld min\n", (long)t->time,
+		   (long)zone_min);
 }
 
 static bool reply(uint16_t chan, unsigned now_mode, unsigned before)
@@ -224,7 +237,9 @@ static bool reply(uint16_t chan, unsigned now_mode, unsigned before)
 	if (reply_len)
 		count.replies_lost++;
 	reply_to = -1;
-	reply_len = n >= 0 ? wire_wrap(reply_buf, sizeof reply_buf, wire_reply_chan(chan), PROTO_REPLY, body, (unsigned)n) : 0;
+	reply_len = n >= 0 ? wire_wrap(reply_buf, sizeof reply_buf, wire_reply_chan(chan),
+				       PROTO_REPLY, body, (unsigned)n) :
+			     0;
 	return reply_len != 0;
 }
 
@@ -257,9 +272,11 @@ static void work_mode(const struct wire_msg *m, unsigned to, uint32_t now)
 		log_printf("companion: malformed %s mode message from the AP\n", mode_names[to]);
 		return;
 	}
-	log_printf("companion: %s mode from the AP (field %u), was %s\n", mode_names[to], field, mode_names[mode]);
+	log_printf("companion: %s mode from the AP (field %u), was %s\n", mode_names[to], field,
+		   mode_names[mode]);
 	char what[48];
-	snprintf(what, sizeof what, "%s mode from the AP, was %s", mode_names[to], mode_names[mode]);
+	snprintf(what, sizeof what, "%s mode from the AP, was %s", mode_names[to],
+		 mode_names[mode]);
 	events_note(what);
 	set_time(&t);
 	if (to == PROTO_MODE_NORMAL) {
@@ -356,7 +373,8 @@ static void message(const uint8_t *p, unsigned n, uint32_t now)
 			burst = false;
 	} else {
 		count.unknown++;
-		log_printf("companion: message %u on channel %u from the AP, %u bytes, not known\n", m.id, m.chan, m.len);
+		log_printf("companion: message %u on channel %u from the AP, %u bytes, not known\n",
+			   m.id, m.chan, m.len);
 	}
 }
 
@@ -392,7 +410,8 @@ static void switch_panel(uint32_t now)
 		taken_t = now;
 		face_frames = display_frames();
 	}
-	log_printf(off ? "companion: powered off, nobody has the panel\n" : "companion: the %s has the panel\n",
+	log_printf(off ? "companion: powered off, nobody has the panel\n" :
+			 "companion: the %s has the panel\n",
 		   want_ap ? "AP" : "watch");
 }
 
@@ -441,11 +460,17 @@ static void watch_key(uint32_t now)
 		escape(now);
 }
 
-static bool link_idle(void) { return !reply_len && !replying && !reporting && link_sent() != LINK_PENDING; }
+static bool link_idle(void)
+{
+	return !reply_len && !replying && !reporting && link_sent() != LINK_PENDING;
+}
 
 /* up_int stays low while the AP may be off, or the boot loader stops
  * before it asks. */
-static bool report_ok(void) { return link_idle() && mode == PROTO_MODE_NORMAL; }
+static bool report_ok(void)
+{
+	return link_idle() && mode == PROTO_MODE_NORMAL;
+}
 
 static uint32_t store_wait_ms(uint32_t now)
 {
@@ -470,9 +495,15 @@ void companion_flush(void)
 	}
 }
 
-uint32_t companion_store_wait_ms(void) { return ready ? store_wait_ms(time_ms()) : 0; }
+uint32_t companion_store_wait_ms(void)
+{
+	return ready ? store_wait_ms(time_ms()) : 0;
+}
 
-bool companion_resting(void) { return !link_busy(); }
+bool companion_resting(void)
+{
+	return !link_busy();
+}
 
 void companion_poll(void)
 {
@@ -500,7 +531,8 @@ static void replied(uint32_t now)
 		enter((unsigned)sending_to, now);
 	else {
 		count.replies_failed++;
-		log_printf("companion: the AP did not take the 377, staying in %s mode\n", mode_names[mode]);
+		log_printf("companion: the AP did not take the 377, staying in %s mode\n",
+			   mode_names[mode]);
 	}
 	sending_to = -1;
 }
@@ -515,7 +547,8 @@ static void settle(uint32_t now)
 		face_wait = false;
 		power_fade_shown(now);
 		char what[64];
-		snprintf(what, sizeof what, "face shown %lu ms after the take, asked %lu ms before it",
+		snprintf(what, sizeof what,
+			 "face shown %lu ms after the take, asked %lu ms before it",
 			 (unsigned long)(now - taken_t), (unsigned long)(taken_t - asked_t));
 		log_printf("companion: %s\n", what);
 		events_note(what);
@@ -559,13 +592,17 @@ void companion_pass(void)
 	if (ap_off != ap_off_shown)
 		ui_set_ap_off(ap_off_shown = ap_off);
 	sns_pass();
-	if (report_ok() && sns_due() && (n = sns_report(report_buf, sizeof report_buf)) && link_send(report_buf, n)) {
+	if (report_ok() && sns_due() && (n = sns_report(report_buf, sizeof report_buf)) &&
+	    link_send(report_buf, n)) {
 		reporting = true;
 		link_poll();
 	}
 }
 
-static uint32_t sooner(uint32_t a, uint32_t b) { return a < b ? a : b; }
+static uint32_t sooner(uint32_t a, uint32_t b)
+{
+	return a < b ? a : b;
+}
 
 uint32_t companion_next_ms(void)
 {
@@ -593,15 +630,18 @@ void companion_status(say_fn say)
 		say("companion: no link on this watch\n");
 		return;
 	}
-	say("companion: %s mode, %s before, %s has the panel%s, zone %ld min, reboot reason %u\n", mode_names[mode],
-	    mode_names[last_mode], off ? "nobody" : ap_has_panel ? "the AP" : "the watch",
+	say("companion: %s mode, %s before, %s has the panel%s, zone %ld min, reboot reason %u\n",
+	    mode_names[mode], mode_names[last_mode],
+	    off          ? "nobody" :
+	    ap_has_panel ? "the AP" :
+			   "the watch",
 	    boot_lent ? " (kept at the start)" : "", (long)zone_min, reboot_reason);
 	say("companion: %lu messages: %lu work mode, %lu battery (%d %%), %lu boot, %lu other, %lu sensor, %lu batch, "
 	    "%lu unknown, %lu bad; %lu replies replaced, %lu not taken; %lu taken back with the key; %lu lent after "
 	    "the boot loader without a reset\n",
-	    count.messages, count.work_modes, count.battery, battery, count.boot, count.other, count.sensors,
-	    count.batch, count.unknown, count.bad, count.replies_lost, count.replies_failed, count.escapes,
-	    count.lk_lends);
+	    count.messages, count.work_modes, count.battery, battery, count.boot, count.other,
+	    count.sensors, count.batch, count.unknown, count.bad, count.replies_lost,
+	    count.replies_failed, count.escapes, count.lk_lends);
 	sns_status(say);
 	link_status(say);
 }

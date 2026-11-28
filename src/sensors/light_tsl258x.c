@@ -31,43 +31,44 @@
 #include "power.h"
 #include "ui/ui.h"
 
-#define BUS		(board->light_pins.i2c.bus)
-#define ADDR		(board->light_pins.i2c.addr)
-#define BUS_HZ		400000
-#define PROFILE		(board->light_pins.profile)
+#define BUS     (board->light_pins.i2c.bus)
+#define ADDR    (board->light_pins.i2c.addr)
+#define BUS_HZ  400000
+#define PROFILE (board->light_pins.profile)
 
 #ifndef CAL_RECORD
-#define CAL_RECORD	((const uint8_t *)(uintptr_t)(VENDOR_FACTORY_BASE + 0x50))
+#define CAL_RECORD ((const uint8_t *)(uintptr_t)(VENDOR_FACTORY_BASE + 0x50))
 #endif
 
-#define CMD_SELECT	0x80
-#define CMD_AUTO_INC	0x20
-#define CMD_SPECIAL	0x60
+#define CMD_SELECT        0x80
+#define CMD_AUTO_INC      0x20
+#define CMD_SPECIAL       0x60
 #define SPECIAL_INT_CLEAR 0x01
 
-#define REG_CONTROL	0x00
-#define REG_ITIME	0x01
-#define REG_INTERRUPT	0x02
-#define REG_ANALOG	0x07
-#define REG_ID		0x12
-#define REG_DATA0LOW	0x14
+#define REG_CONTROL   0x00
+#define REG_ITIME     0x01
+#define REG_INTERRUPT 0x02
+#define REG_ANALOG    0x07
+#define REG_ID        0x12
+#define REG_DATA0LOW  0x14
 
-#define CONTROL_POWER	0x01
-#define CONTROL_ADC_EN	0x02
-#define CONTROL_VALID	0x10
-#define ITIME_100MS	(256 - TSL258X_CYCLES)
+#define CONTROL_POWER  0x01
+#define CONTROL_ADC_EN 0x02
+#define CONTROL_VALID  0x10
+#define ITIME_100MS    (256 - TSL258X_CYCLES)
 
 static const uint8_t gain_codes[] = { 0x00, 0x03 };
 
 /* The vendor's firmware waits 2 ms after the power bit. */
-#define POWER_MS	3
-#define INTEGRATION_MS	100
-#define SLACK_MS	10
-#define LOG_MS		5000
+#define POWER_MS       3
+#define INTEGRATION_MS 100
+#define SLACK_MS       10
+#define LOG_MS         5000
 
 /* probed: its ID needs no asking again; ready: a TSL258x that took
  * its setup; lingering: the write that powers it down failed. */
-static bool probed, ready, kept, lingering, settled = true, adc, own, shared, sweeping, have_reading, cal_factory;
+static bool probed, ready, kept, lingering, settled = true, adc, own, shared, sweeping,
+					    have_reading, cal_factory;
 static enum tsl258x_gain gain = TSL258X_GAIN_111X;
 static uint32_t powered, valid_at, logged_at, misses;
 static struct tsl258x_cal cal;
@@ -90,15 +91,16 @@ static int rd(uint8_t reg, uint8_t *v, unsigned n)
 
 static void say_cal(say_fn say)
 {
-	say("light: calibration %u %u %u %u, gain %u%%%s\n", cal.rgbw[0], cal.rgbw[1], cal.rgbw[2], cal.rgbw[3],
-	    cal.gain_pct, cal_factory ? "" : ", the vendor's defaults");
+	say("light: calibration %u %u %u %u, gain %u%%%s\n", cal.rgbw[0], cal.rgbw[1], cal.rgbw[2],
+	    cal.rgbw[3], cal.gain_pct, cal_factory ? "" : ", the vendor's defaults");
 }
 
 /* The interrupt line is not used: off, and nothing left pending. */
 static void probe(void)
 {
 	uint8_t id = 0, clear = CMD_SELECT | CMD_SPECIAL | SPECIAL_INT_CLEAR;
-	int r = i2c_init(BUS, board->light_pins.i2c.sda, board->light_pins.i2c.scl, board->light_pins.i2c.func, BUS_HZ);
+	int r = i2c_init(BUS, board->light_pins.i2c.sda, board->light_pins.i2c.scl,
+			 board->light_pins.i2c.func, BUS_HZ);
 	if (!r)
 		r = rd(REG_ID, &id, 1);
 	if (r) {
@@ -133,8 +135,8 @@ static bool tsl258x_init(void)
 static void say_reading(say_fn say, const struct tsl258x_reading *r)
 {
 	say("light: c0 %u c1 %u at %s, rgb %u %u %u, level %u, screen %ld, %ld lux\n", r->c0, r->c1,
-	    r->gain == TSL258X_GAIN_1X ? "1x" : "111x", r->rgb[0], r->rgb[1], r->rgb[2], r->level, (long)r->screen,
-	    (long)r->lux);
+	    r->gain == TSL258X_GAIN_1X ? "1x" : "111x", r->rgb[0], r->rgb[1], r->rgb[2], r->level,
+	    (long)r->screen, (long)r->lux);
 }
 
 /* At most every LOG_MS, and only for something new. */
@@ -142,8 +144,9 @@ static void log_reading(uint32_t now)
 {
 	if (now - logged_at < LOG_MS)
 		return;
-	if (last.c0 == last_logged.c0 && last.c1 == last_logged.c1 && last.gain == last_logged.gain &&
-	    last.level == last_logged.level && !memcmp(last.rgb, last_logged.rgb, sizeof last.rgb))
+	if (last.c0 == last_logged.c0 && last.c1 == last_logged.c1 &&
+	    last.gain == last_logged.gain && last.level == last_logged.level &&
+	    !memcmp(last.rgb, last_logged.rgb, sizeof last.rgb))
 		return;
 	say_reading(log_printf, &last);
 	last_logged = last;
@@ -164,7 +167,8 @@ static int32_t take(uint32_t now, uint16_t c0, uint16_t c1)
 	else
 		memset(r->rgb, 0, sizeof r->rgb);
 	r->level = lit ? display_brightness() : 0;
-	r->screen = tsl258x_screen_counts(PROFILE, &cal, r->rgb, r->level) * (float)screen_pct / 100;
+	r->screen =
+		tsl258x_screen_counts(PROFILE, &cal, r->rgb, r->level) * (float)screen_pct / 100;
 	r->lux = tsl258x_lux(PROFILE, &cal, gain, c0, c1, r->screen, r->level);
 	r->at_ms = now;
 	have_reading = true;
@@ -202,7 +206,8 @@ static int32_t tsl258x_finish(void)
 	uint8_t status = 0, b[4];
 	if (!kept || !adc_on(now) || (int32_t)(now - valid_at) < 0)
 		return -1;
-	if (rd(REG_CONTROL, &status, 1) || !(status & CONTROL_VALID) || rd(REG_DATA0LOW | CMD_AUTO_INC, b, sizeof b))
+	if (rd(REG_CONTROL, &status, 1) || !(status & CONTROL_VALID) ||
+	    rd(REG_DATA0LOW | CMD_AUTO_INC, b, sizeof b))
 		return -1;
 	uint16_t c0 = (uint16_t)(b[0] | b[1] << 8), c1 = (uint16_t)(b[2] | b[3] << 8);
 	enum tsl258x_gain next = tsl258x_next_gain(gain, c0);
@@ -230,7 +235,8 @@ static bool power_as_wanted(void)
 	adc = false;
 	if (on) {
 		powered = time_ms();
-		kept = !wr(REG_CONTROL, CONTROL_POWER) && !wr(REG_ITIME, ITIME_100MS) && !wr(REG_ANALOG, gain_codes[gain]);
+		kept = !wr(REG_CONTROL, CONTROL_POWER) && !wr(REG_ITIME, ITIME_100MS) &&
+		       !wr(REG_ANALOG, gain_codes[gain]);
 		if (kept) {
 			lingering = false;
 			return true;
@@ -241,9 +247,15 @@ static bool power_as_wanted(void)
 	return !on && !lingering;
 }
 
-static void apply(void) { settled = power_as_wanted(); }
+static void apply(void)
+{
+	settled = power_as_wanted();
+}
 
-bool tsl258x_settled(void) { return settled; }
+bool tsl258x_settled(void)
+{
+	return settled;
+}
 
 void tsl258x_lost(void)
 {
@@ -254,7 +266,7 @@ void tsl258x_lost(void)
 /* The levels a sweep steps through, and long enough at each for a whole
  * integration at that level. */
 static const uint8_t sweep_levels[] = { 0, 51, 102, 153, 204, 255 };
-#define SWEEP_MS	(2 * INTEGRATION_MS + 5 * SLACK_MS)
+#define SWEEP_MS (2 * INTEGRATION_MS + 5 * SLACK_MS)
 
 static uint16_t sweep_line[480];
 
@@ -279,7 +291,8 @@ static bool sweep_read(uint16_t *c0, uint16_t *c1)
 	uint8_t status = 0, b[4];
 	wdt_feed();
 	delay_ms(SWEEP_MS);
-	if (rd(REG_CONTROL, &status, 1) || !(status & CONTROL_VALID) || rd(REG_DATA0LOW | CMD_AUTO_INC, b, sizeof b))
+	if (rd(REG_CONTROL, &status, 1) || !(status & CONTROL_VALID) ||
+	    rd(REG_DATA0LOW | CMD_AUTO_INC, b, sizeof b))
 		return false;
 	*c0 = (uint16_t)(b[0] | b[1] << 8);
 	*c1 = (uint16_t)(b[2] | b[3] << 8);
@@ -324,7 +337,8 @@ static void sweep_end(uint8_t was, bool painted)
  * screen adds per level step, and what is left at level 0. */
 static void sweep(const char *what, say_fn say)
 {
-	bool black = !strcmp(what, "black"), white = !strcmp(what, "white"), crop = !strcmp(what, "crop");
+	bool black = !strcmp(what, "black"), white = !strcmp(what, "white"),
+	     crop = !strcmp(what, "crop");
 	if (*what && !black && !white && !crop) {
 		say("usage: light sweep [black|white|crop|grid [columns rows]]\n");
 		return;
@@ -346,21 +360,27 @@ static void sweep(const char *what, say_fn say)
 			continue;
 		}
 		tsl258x_crop_rgb(rgb);
-		say("light: level %u c0 %lu c1 %lu, rgb %u %u %u, model screen %ld\n", l, (unsigned long)c0 * scale,
-		    (unsigned long)c1 * scale, rgb[0], rgb[1], rgb[2], (long)tsl258x_screen_counts(PROFILE, &cal, rgb, l));
+		say("light: level %u c0 %lu c1 %lu, rgb %u %u %u, model screen %ld\n", l,
+		    (unsigned long)c0 * scale, (unsigned long)c1 * scale, rgb[0], rgb[1], rgb[2],
+		    (long)tsl258x_screen_counts(PROFILE, &cal, rgb, l));
 		level[n] = l;
 		counts[n++] = (float)c0 * scale;
 	}
 	float at0, per;
 	if (tsl258x_fit(level, counts, n, &at0, &per))
-		say("light: c0 = %ld + %ld per 100 levels, %ld at 255, %ld lux at level 0\n", (long)at0, (long)(per * 100),
-		    (long)(per * 255), (long)tsl258x_lux(PROFILE, &cal, TSL258X_GAIN_111X, at0 <= 0 ? 0 : at0 >= 65535 ? 65535 : (uint16_t)at0, 0, 0, 0));
+		say("light: c0 = %ld + %ld per 100 levels, %ld at 255, %ld lux at level 0\n",
+		    (long)at0, (long)(per * 100), (long)(per * 255),
+		    (long)tsl258x_lux(PROFILE, &cal, TSL258X_GAIN_111X,
+				      at0 <= 0     ? 0 :
+				      at0 >= 65535 ? 65535 :
+						     (uint16_t)at0,
+				      0, 0, 0));
 	sweep_end(was, black || white || crop);
 }
 
-#define GRID_MAX	16
+#define GRID_MAX 16
 /* About 16 s at a quarter of a second each. */
-#define GRID_TILES	64
+#define GRID_TILES 64
 
 /* A number and the spaces after it, false without digits. */
 static bool number(const char **p, uint32_t *v)
@@ -402,15 +422,17 @@ static void sweep_grid(const char *args, say_fn say)
 	uint32_t w = fb.width < ARRAY_SIZE(sweep_line) ? fb.width : ARRAY_SIZE(sweep_line);
 	uint32_t cols = 6, rows = 7, bx = 0, by = 0, bw = w, bh = fb.height;
 	bool ok = !*args || (number(&args, &cols) && number(&args, &rows) &&
-			     (!*args || (number(&args, &bx) && number(&args, &by) && number(&args, &bw) && number(&args, &bh))));
+			     (!*args || (number(&args, &bx) && number(&args, &by) &&
+					 number(&args, &bw) && number(&args, &bh))));
 	bx &= ~1u;
 	by &= ~1u;
 	bw &= ~1u;
 	bh &= ~1u;
-	if (!ok || *args || !cols || !rows || cols > GRID_MAX || rows > GRID_MAX || cols * rows > GRID_TILES ||
-	    bw < 2 * cols || bh < 2 * rows || bx + bw > w || by + bh > fb.height) {
-		say("usage: light sweep grid [columns rows [x y width height]], up to %u each and %u tiles\n", GRID_MAX,
-		    GRID_TILES);
+	if (!ok || *args || !cols || !rows || cols > GRID_MAX || rows > GRID_MAX ||
+	    cols * rows > GRID_TILES || bw < 2 * cols || bh < 2 * rows || bx + bw > w ||
+	    by + bh > fb.height) {
+		say("usage: light sweep grid [columns rows [x y width height]], up to %u each and %u tiles\n",
+		    GRID_MAX, GRID_TILES);
 		return;
 	}
 	uint8_t was = display_brightness();
@@ -427,7 +449,8 @@ static void sweep_grid(const char *args, say_fn say)
 	char head[GRID_MAX * 7 + 1];
 	unsigned hn = 0;
 	for (uint32_t c = 0; c < cols; c++)
-		hn += (unsigned)snprintf(head + hn, sizeof head - hn, " %6lu", grid_edge(bx, bw, c, cols));
+		hn += (unsigned)snprintf(head + hn, sizeof head - hn, " %6lu",
+					 grid_edge(bx, bw, c, cols));
 	say("light: x from   %s\n", head);
 	float sum = 0, sx = 0, sy = 0;
 	for (uint32_t r = 0; r < rows && dark >= 0; r++) {
@@ -436,7 +459,8 @@ static void sweep_grid(const char *args, say_fn say)
 		char line[GRID_MAX * 12 + 1];
 		unsigned n = 0;
 		for (uint32_t c = 0; c < cols; c++) {
-			uint32_t x0 = grid_edge(bx, bw, c, cols), x1 = grid_edge(bx, bw, c + 1, cols);
+			uint32_t x0 = grid_edge(bx, bw, c, cols),
+				 x1 = grid_edge(bx, bw, c + 1, cols);
 			fill_box(x0, y0, x1 - x0, y1 - y0, 0xffff);
 			int32_t d = sweep_read(&c0, &c1) ? c0 * scale - dark : -9999;
 			fill_box(x0, y0, x1 - x0, y1 - y0, 0x0000);
@@ -450,8 +474,8 @@ static void sweep_grid(const char *args, say_fn say)
 		say("light: y %3lu-%3lu%s\n", y0, y1 - 1, line);
 	}
 	if (sum > 0)
-		say("light: tiles add %ld of %ld, centre at x %ld y %ld\n", (long)sum, (long)(full - dark), (long)(sx / sum),
-		    (long)(sy / sum));
+		say("light: tiles add %ld of %ld, centre at x %ld y %ld\n", (long)sum,
+		    (long)(full - dark), (long)(sx / sum), (long)(sy / sum));
 	sweep_end(was, true);
 }
 

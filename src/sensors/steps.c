@@ -19,21 +19,23 @@
 #include "steps.h"
 #include "storage/storage.h"
 
-#define KV_STEPS	"steps"
-#define KV_DAYS		"steps.days"
+#define KV_STEPS "steps"
+#define KV_DAYS  "steps.days"
 
 /* As the steps were first saved, then the hub's distance and calories. */
-#define SAVED_V1	12
+#define SAVED_V1 12
 
 static struct saved {
 	uint32_t total, day, day_start;
 	uint32_t measured[2], measured_start[2];
 } saved, now_state;
+
 /* steps[d % STEPS_DAYS] is day d, for the STEPS_DAYS days up to last. */
 static struct days {
 	uint32_t last;
 	uint32_t steps[STEPS_DAYS];
 } days;
+
 static uint32_t last = HUB_NONE, measured_base[2];
 static bool measured_based;
 static bool ready, changed;
@@ -89,7 +91,8 @@ static void end_day(uint32_t day)
 		if (day - from > STEPS_DAYS)
 			from = day - STEPS_DAYS;
 		for (uint32_t d = from; d < day; d++)
-			days.steps[d % STEPS_DAYS] = d == ended ? now_state.total - now_state.day_start : 0;
+			days.steps[d % STEPS_DAYS] =
+				d == ended ? now_state.total - now_state.day_start : 0;
 		days.last = day - 1;
 		kv_set(KV_DAYS, &days, sizeof days);
 	}
@@ -106,8 +109,9 @@ bool steps_poll(void)
 		return false;
 	uint32_t count = hub_steps(), day = rtc_read() / 86400, today = steps_today(), m[2];
 	struct activity before = steps_activity_today();
-	hub_profile(&(struct hub_profile){ (uint8_t)setting_get(SETTING_AGE), (uint8_t)setting_get(SETTING_HEIGHT),
-					    (uint8_t)setting_get(SETTING_WEIGHT), setting_get(SETTING_MALE) });
+	hub_profile(&(struct hub_profile){
+		(uint8_t)setting_get(SETTING_AGE), (uint8_t)setting_get(SETTING_HEIGHT),
+		(uint8_t)setting_get(SETTING_WEIGHT), setting_get(SETTING_MALE) });
 	if (hub_activity(m)) {
 		if (!measured_based) {
 			for (unsigned i = 0; i < 2; i++)
@@ -137,7 +141,8 @@ bool steps_poll(void)
 	if (new_day)
 		return true;
 	struct activity after = steps_activity_today();
-	return steps_today() != today || after.distance_m != before.distance_m || after.kcal != before.kcal;
+	return steps_today() != today || after.distance_m != before.distance_m ||
+	       after.kcal != before.kcal;
 }
 
 void steps_save(void)
@@ -165,7 +170,8 @@ struct activity steps_since(const struct activity *from)
 	struct activity a = steps_activity();
 	a.steps = a.steps > from->steps ? a.steps - from->steps : 0;
 	if (hub_measures_activity())
-		a.distance_m = a.distance_m > from->distance_m ? a.distance_m - from->distance_m : 0;
+		a.distance_m = a.distance_m > from->distance_m ? a.distance_m - from->distance_m :
+								 0;
 	else
 		a.distance_m = fitness_distance_m(a.steps, setting_get(SETTING_HEIGHT));
 	a.kcal = fitness_kcal(a.distance_m, setting_get(SETTING_WEIGHT));
@@ -174,7 +180,8 @@ struct activity steps_since(const struct activity *from)
 
 struct activity steps_activity_today(void)
 {
-	return steps_since(&(struct activity){ now_state.day_start, now_state.measured_start[0], now_state.measured_start[1] });
+	return steps_since(&(struct activity){ now_state.day_start, now_state.measured_start[0],
+					       now_state.measured_start[1] });
 }
 
 uint32_t steps_day(unsigned ago)

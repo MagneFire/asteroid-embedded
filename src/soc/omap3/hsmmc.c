@@ -12,54 +12,54 @@
 #include "asteroid.h"
 #include "storage/emmc_host.h"
 
-#define MMC_SYSCONFIG	(MMC2_BASE + 0x010)
-#define MMC_SYSSTATUS	(MMC2_BASE + 0x014)
-#define MMC_CSRE	(MMC2_BASE + 0x024)
-#define MMC_CON		(MMC2_BASE + 0x02c)
-#define MMC_BLK		(MMC2_BASE + 0x104)
-#define MMC_ARG		(MMC2_BASE + 0x108)
-#define MMC_CMD		(MMC2_BASE + 0x10c)
-#define MMC_RSP		(MMC2_BASE + 0x110)
-#define MMC_DATA	(MMC2_BASE + 0x120)
-#define MMC_PSTATE	(MMC2_BASE + 0x124)
-#define MMC_HCTL	(MMC2_BASE + 0x128)
-#define MMC_SYSCTL	(MMC2_BASE + 0x12c)
-#define MMC_STAT	(MMC2_BASE + 0x130)
-#define MMC_IE		(MMC2_BASE + 0x134)
-#define MMC_ISE		(MMC2_BASE + 0x138)
-#define MMC_CAPA	(MMC2_BASE + 0x140)
+#define MMC_SYSCONFIG (MMC2_BASE + 0x010)
+#define MMC_SYSSTATUS (MMC2_BASE + 0x014)
+#define MMC_CSRE      (MMC2_BASE + 0x024)
+#define MMC_CON       (MMC2_BASE + 0x02c)
+#define MMC_BLK       (MMC2_BASE + 0x104)
+#define MMC_ARG       (MMC2_BASE + 0x108)
+#define MMC_CMD       (MMC2_BASE + 0x10c)
+#define MMC_RSP       (MMC2_BASE + 0x110)
+#define MMC_DATA      (MMC2_BASE + 0x120)
+#define MMC_PSTATE    (MMC2_BASE + 0x124)
+#define MMC_HCTL      (MMC2_BASE + 0x128)
+#define MMC_SYSCTL    (MMC2_BASE + 0x12c)
+#define MMC_STAT      (MMC2_BASE + 0x130)
+#define MMC_IE        (MMC2_BASE + 0x134)
+#define MMC_ISE       (MMC2_BASE + 0x138)
+#define MMC_CAPA      (MMC2_BASE + 0x140)
 
-#define SYSCONFIG_RESET	BIT(1)
-#define SYSCONFIG_RUN	(3u << 8 | 1u << 3)	/* both clocks kept, no idle */
-#define CON_OD		BIT(0)
-#define CON_INIT	BIT(1)
-#define CON_DW8		BIT(5)
-#define CMD_BCE		BIT(1)
-#define CMD_DDIR	BIT(4)
-#define CMD_MSBS	BIT(5)
-#define CMD_ABORT	(3u << 22)
-#define PSTATE_CMDI	BIT(0)
-#define PSTATE_DATI	BIT(1)
-#define HCTL_DTW	BIT(1)
-#define HCTL_SDBP	BIT(8)
-#define HCTL_1V8	(5u << 9)
-#define SYSCTL_ICE	BIT(0)
-#define SYSCTL_ICS	BIT(1)
-#define SYSCTL_CEN	BIT(2)
-#define SYSCTL_CLKD(n)	((n) << 6)
-#define SYSCTL_DTO_MAX	(0xeu << 16)
-#define SYSCTL_SRC	BIT(25)
-#define SYSCTL_SRD	BIT(26)
-#define STAT_CC		BIT(0)
-#define STAT_TC		BIT(1)
-#define STAT_BWR	BIT(4)
-#define STAT_BRR	BIT(5)
-#define STAT_ERRI	BIT(15)
-#define STAT_CMD_ERRORS	(0xfu << 16)
-#define STAT_SHOWN	0x317f0033u
-#define CAPA_1V8	BIT(26)
+#define SYSCONFIG_RESET BIT(1)
+#define SYSCONFIG_RUN   (3u << 8 | 1u << 3) /* both clocks kept, no idle */
+#define CON_OD          BIT(0)
+#define CON_INIT        BIT(1)
+#define CON_DW8         BIT(5)
+#define CMD_BCE         BIT(1)
+#define CMD_DDIR        BIT(4)
+#define CMD_MSBS        BIT(5)
+#define CMD_ABORT       (3u << 22)
+#define PSTATE_CMDI     BIT(0)
+#define PSTATE_DATI     BIT(1)
+#define HCTL_DTW        BIT(1)
+#define HCTL_SDBP       BIT(8)
+#define HCTL_1V8        (5u << 9)
+#define SYSCTL_ICE      BIT(0)
+#define SYSCTL_ICS      BIT(1)
+#define SYSCTL_CEN      BIT(2)
+#define SYSCTL_CLKD(n)  ((n) << 6)
+#define SYSCTL_DTO_MAX  (0xeu << 16)
+#define SYSCTL_SRC      BIT(25)
+#define SYSCTL_SRD      BIT(26)
+#define STAT_CC         BIT(0)
+#define STAT_TC         BIT(1)
+#define STAT_BWR        BIT(4)
+#define STAT_BRR        BIT(5)
+#define STAT_ERRI       BIT(15)
+#define STAT_CMD_ERRORS (0xfu << 16)
+#define STAT_SHOWN      0x317f0033u
+#define CAPA_1V8        BIT(26)
 
-#define FCLK_HZ		96000000u
+#define FCLK_HZ 96000000u
 
 static uint32_t clkd = 240;
 static unsigned bus_width = 1;
@@ -83,7 +83,8 @@ static void lines_reset(uint32_t bits)
 
 static int fail(const struct emmc_cmd *c, const char *what, uint32_t stat)
 {
-	log_printf("emmc: cmd%lu arg %08lx %s: stat %08lx pstate %08lx\n", c->index, c->arg, what, stat, readl(MMC_PSTATE));
+	log_printf("emmc: cmd%lu arg %08lx %s: stat %08lx pstate %08lx\n", c->index, c->arg, what,
+		   stat, readl(MMC_PSTATE));
 	writel(~0u, MMC_STAT);
 	lines_reset(SYSCTL_SRC | SYSCTL_SRD);
 	return -(int)(stat >> 16 ? stat >> 16 : 0x10000);
@@ -142,7 +143,8 @@ int emmc_host_init(struct emmc_info *card)
 	power_and_clock();
 	lines_set();
 	card->caps = readl(MMC_CAPA);
-	log_printf("emmc: host caps %08lx, bus power %s\n", card->caps, readl(MMC_HCTL) & HCTL_SDBP ? "on" : "refused");
+	log_printf("emmc: host caps %08lx, bus power %s\n", card->caps,
+		   readl(MMC_HCTL) & HCTL_SDBP ? "on" : "refused");
 	if (!(readl(MMC_HCTL) & HCTL_SDBP))
 		return -1;
 	if (emmc_host_clock(400000, &card->clock_hz))
@@ -159,7 +161,8 @@ int emmc_host_init(struct emmc_info *card)
 
 static int issue(struct emmc_cmd *c, uint32_t extra)
 {
-	uint32_t busy = PSTATE_CMDI | (c->blocks || (c->flags & 3) == CMD_RESP_48_BUSY ? PSTATE_DATI : 0);
+	uint32_t busy = PSTATE_CMDI |
+			(c->blocks || (c->flags & 3) == CMD_RESP_48_BUSY ? PSTATE_DATI : 0);
 	if (!wait_for(MMC_PSTATE, busy, 0, 100000)) {
 		log_printf("emmc: cmd%lu: lines busy %08lx\n", c->index, readl(MMC_PSTATE));
 		lines_reset(SYSCTL_SRC | SYSCTL_SRD);
@@ -234,9 +237,14 @@ void emmc_host_open_drain(bool on)
 }
 
 /* The card is clocked at 48 MHz with the timing it starts with. */
-void emmc_host_high_speed(void) {}
+void emmc_host_high_speed(void)
+{
+}
 
-unsigned emmc_host_max_width(void) { return 8; }
+unsigned emmc_host_max_width(void)
+{
+	return 8;
+}
 
 void emmc_host_set_width(unsigned bits)
 {

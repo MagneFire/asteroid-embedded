@@ -15,6 +15,7 @@ static struct {
 	unsigned len;
 	bool used;
 } kvs[4];
+
 static unsigned kv_writes;
 
 int kv_get(const char *key, void *buf, unsigned size)
@@ -52,7 +53,8 @@ static void load_board(char *out)
 	out[0] = 0;
 	for (int y = 0; y < 4; y++)
 		for (int x = 0; x < 4; x++)
-			sprintf(out + strlen(out), "%u%s", c[x][y], x == 3 ? (y == 3 ? "" : "/") : ",");
+			sprintf(out + strlen(out), "%u%s", c[x][y],
+				x == 3 ? (y == 3 ? "" : "/") : ",");
 }
 
 /* Loads a board through the store: rows top to bottom. */
@@ -62,6 +64,7 @@ static void load(const char *s, uint32_t score, uint32_t best)
 		uint16_t cells[16];
 		uint32_t score, best;
 	} v = { .score = score, .best = best };
+
 	int x = 0, y = 0;
 	for (const char *p = s; *p; p++) {
 		if (*p == ',') {
@@ -118,13 +121,13 @@ int main(void)
 		pops += game_tiles()[i].pop;
 	CHECK(pops == 2 && count() == 3);
 	CHECK(game_tick(1000));
-	game_move(UI_GAME_RIGHT, 1100);	/* ignored while settling */
+	game_move(UI_GAME_RIGHT, 1100); /* ignored while settling */
 	CHECK(board_is("4,4,0,0/0,0,0,0/0,0,0,0/0,0,0,0"));
 	CHECK(game_next_ms(1100) == 100);
 	CHECK(!game_tick(1199));
 	CHECK(game_tick(1200));
 	CHECK(game_next_ms(1200) == UINT32_MAX);
-	CHECK(count() == 3);	/* the duplicate dropped, a new tile placed */
+	CHECK(count() == 3); /* the duplicate dropped, a new tile placed */
 	load_board(b);
 	CHECK(b[0] == '4' && b[2] == '4');
 

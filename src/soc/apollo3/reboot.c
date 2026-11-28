@@ -9,29 +9,35 @@
 #include "companion/companion.h"
 #include "display/display.h"
 
-#define SWPOI_KEY	0x1bu
+#define SWPOI_KEY 0x1bu
 
 bool reboot_to_bootloader;
 static bool power_off;
 static char reason[64] = "unknown";
 static uint32_t status;
 
-void power_off_arm(void) { power_off = true; }
+void power_off_arm(void)
+{
+	power_off = true;
+}
 
 const char *boot_reason(void)
 {
 	static bool read;
 	if (!read) {
-		static const char *const bits[] = { "external pin", "power-on", "brown-out", "software POR",
-						    "software POI", "debugger", "watchdog" };
+		static const char *const bits[] = { "external pin", "power-on",     "brown-out",
+						    "software POR", "software POI", "debugger",
+						    "watchdog" };
 		uint32_t st = status = readl(RSTGEN_STAT);
 		writel(0, RSTGEN_STAT);
 		size_t len = 0;
 		for (unsigned i = 0; i < ARRAY_SIZE(bits) && len < sizeof reason - 1; i++)
 			if (st & BIT(i)) {
-				int n = snprintf(reason + len, sizeof reason - len, "%s%s", len ? ", " : "", bits[i]);
+				int n = snprintf(reason + len, sizeof reason - len, "%s%s",
+						 len ? ", " : "", bits[i]);
 				if (n > 0)
-					len = len + (size_t)n < sizeof reason ? len + (size_t)n : sizeof reason - 1;
+					len = len + (size_t)n < sizeof reason ? len + (size_t)n :
+										sizeof reason - 1;
 			}
 		if (!len)
 			snprintf(reason, sizeof reason, "reset status %08lx", st);

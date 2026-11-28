@@ -17,7 +17,8 @@ static void put32(volatile uint8_t *p, uint32_t v)
 		p[i] = (uint8_t)(v >> (8 * i));
 }
 
-void ramoops_zone_fill(volatile uint8_t *zone, uint32_t zone_size, const struct ramoops_piece *p, unsigned np)
+void ramoops_zone_fill(volatile uint8_t *zone, uint32_t zone_size, const struct ramoops_piece *p,
+		       unsigned np)
 {
 	if (zone_size <= RAMOOPS_HEADER)
 		return;

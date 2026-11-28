@@ -4,7 +4,13 @@
 #include "bt/bleif_proto.h"
 
 static int failures;
-#define CHECK(x) do { if (!(x)) { printf("%s:%d: %s\n", __FILE__, __LINE__, #x); failures++; } } while (0)
+#define CHECK(x)                                                       \
+	do {                                                           \
+		if (!(x)) {                                            \
+			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
+			failures++;                                    \
+		}                                                      \
+	} while (0)
 
 static uint32_t le32(const uint8_t *p)
 {
@@ -18,11 +24,15 @@ int main(void)
 	CHECK(a1 && !strcmp(a1->name, "A1") && a1->copy == &apollo3_ble_a1_copy && a1->count == 3);
 	CHECK(b0 && !strcmp(b0->name, "B0") && !b0->copy && b0->count == 3);
 	CHECK(!bleif_rev(0x11) && !bleif_rev(0x22) && !bleif_rev(0x31) && !bleif_rev(0));
-	CHECK(b0->patches[0]->type == 0xbb && b0->patches[1]->type == 0xcc && b0->patches[2]->type == 0xdd);
-	CHECK(b0->trimmed == b0->patches[0] && b0->nvds == b0->patches[2] && a1->trimmed == &apollo3_ble_a1_perf);
+	CHECK(b0->patches[0]->type == 0xbb && b0->patches[1]->type == 0xcc &&
+	      b0->patches[2]->type == 0xdd);
+	CHECK(b0->trimmed == b0->patches[0] && b0->nvds == b0->patches[2] &&
+	      a1->trimmed == &apollo3_ble_a1_perf);
 	CHECK(b0->clock_32k == 0x20006858 && a1->clock_32k == 0x20006054);
-	CHECK(apollo3_ble_b0_perf.len == 0x654 && apollo3_ble_b0_function.len == 0x230 && apollo3_ble_b0_nvds.len == 0xc2);
-	CHECK(apollo3_ble_a1_copy.len == 0x912 && apollo3_ble_a1_function.len == 0xd38 && apollo3_ble_a1_nvds.len == 0xbe);
+	CHECK(apollo3_ble_b0_perf.len == 0x654 && apollo3_ble_b0_function.len == 0x230 &&
+	      apollo3_ble_b0_nvds.len == 0xc2);
+	CHECK(apollo3_ble_a1_copy.len == 0x912 && apollo3_ble_a1_function.len == 0xd38 &&
+	      apollo3_ble_a1_nvds.len == 0xbe);
 
 	/* CRC-16/UMTS, and the CRCs the untouched patches are known by. */
 	CHECK(bleif_crc(0, (const uint8_t *)"123456789", 9) == 0xfee8);
@@ -51,7 +61,8 @@ int main(void)
 	bleif_patch_read(&apollo3_ble_b0_perf, &e2, 128, 4, c + 4);
 	CHECK(c[2] == 1 && c[3] == 2 && c[4] == 3 && c[5] == 4);
 	CHECK(c[0] == apollo3_ble_b0_perf.data[124] && c[6] == apollo3_ble_b0_perf.data[130]);
-	CHECK(bleif_patch_crc(&apollo3_ble_b0_perf, &e2) != bleif_patch_crc(&apollo3_ble_b0_perf, NULL));
+	CHECK(bleif_patch_crc(&apollo3_ble_b0_perf, &e2) !=
+	      bleif_patch_crc(&apollo3_ble_b0_perf, NULL));
 	bleif_edit(&e2, 127, v + 3, 1);
 	CHECK(e2.n == 4);
 
@@ -78,10 +89,12 @@ int main(void)
 	CHECK(!memcmp(a, "\x38\x8a\xbe\x57\x8f\xdd", 6));
 
 	CHECK(bleif_modex_trim(0x18240634) == 0x34);
-	CHECK(!bleif_modex_trim(0x18240610) && !bleif_modex_trim(0x18240641) && !bleif_modex_trim(0x18250634));
+	CHECK(!bleif_modex_trim(0x18240610) && !bleif_modex_trim(0x18240641) &&
+	      !bleif_modex_trim(0x18250634));
 
 	uint8_t pk[4 + BLEIF_PATCH_CHUNK];
-	unsigned n = bleif_patch_packet(pk, 0xdd, BLEIF_PATCH_START, (const uint8_t *)"\xc2\x00", 2);
+	unsigned n =
+		bleif_patch_packet(pk, 0xdd, BLEIF_PATCH_START, (const uint8_t *)"\xc2\x00", 2);
 	CHECK(n == 6 && !memcmp(pk, "\x01\xdd\xf1\x02\xc2\x00", 6));
 	n = bleif_patch_packet(pk, BLEIF_PATCH_END, BLEIF_PATCH_START, (const uint8_t *)"\0\0", 2);
 	CHECK(n == 6 && !memcmp(pk, "\x01\xee\xf1\x02\x00\x00", 6));
@@ -93,7 +106,8 @@ int main(void)
 	CHECK(!bleif_packet_ok((const uint8_t *)"\x04\x0e\x04\x01\x03\x0c", 6));
 	CHECK(bleif_packet_ok((const uint8_t *)"\x02\x01\x20\x02\x00\xaa\xbb", 7));
 	CHECK(!bleif_packet_ok((const uint8_t *)"\x02\x01\x20\x03\x00\xaa\xbb", 7));
-	CHECK(!bleif_packet_ok((const uint8_t *)"\x01\x03\x0c\x00", 4) && !bleif_packet_ok(NULL, 0));
+	CHECK(!bleif_packet_ok((const uint8_t *)"\x01\x03\x0c\x00", 4) &&
+	      !bleif_packet_ok(NULL, 0));
 
 	/* Read Local Supported Features gets LE and no BR/EDR; nothing else
 	 * changes. */

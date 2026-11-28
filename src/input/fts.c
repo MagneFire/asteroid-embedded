@@ -5,11 +5,11 @@
 #include <string.h>
 #include "fts.h"
 
-#define HEAD_LEN	3
-#define POINT_LEN	6
-#define EVENT_UP	1
-#define ID_END		0x0f
-#define PALM_AT		2000
+#define HEAD_LEN  3
+#define POINT_LEN 6
+#define EVENT_UP  1
+#define ID_END    0x0f
+#define PALM_AT   2000
 
 void fts_parse(const uint8_t *buf, struct fts_report *r)
 {
@@ -23,7 +23,8 @@ void fts_parse(const uint8_t *buf, struct fts_report *r)
 		if (id >= ID_END)
 			break;
 		r->p[r->n++] = (struct fts_point){ (uint8_t)id, event != EVENT_UP && event < 3,
-						   (uint16_t)((p[0] & 0x0f) << 8 | p[1]), (uint16_t)((p[2] & 0x0f) << 8 | p[3]) };
+						   (uint16_t)((p[0] & 0x0f) << 8 | p[1]),
+						   (uint16_t)((p[2] & 0x0f) << 8 | p[3]) };
 	}
 	r->palm = r->n && r->p[0].x == PALM_AT && r->p[0].y == PALM_AT;
 }

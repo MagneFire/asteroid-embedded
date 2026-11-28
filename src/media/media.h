@@ -3,13 +3,13 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-#define MEDIA_PREVIOUS		0
-#define MEDIA_NEXT		1
-#define MEDIA_PLAY		2
-#define MEDIA_PAUSE		3
-#define MEDIA_VOLUME		4
-#define MEDIA_VOLUME_UP		5
-#define MEDIA_VOLUME_DOWN	6
+#define MEDIA_PREVIOUS    0
+#define MEDIA_NEXT        1
+#define MEDIA_PLAY        2
+#define MEDIA_PAUSE       3
+#define MEDIA_VOLUME      4
+#define MEDIA_VOLUME_UP   5
+#define MEDIA_VOLUME_DOWN 6
 
 struct media {
 	char title[96], album[96], artist[96];

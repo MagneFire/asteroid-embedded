@@ -9,14 +9,14 @@
 #include "asteroid.h"
 #include "soc/stc3117.h"
 
-#define BUS		(board->gauge.i2c.bus)
-#define ADDR		(board->gauge.i2c.addr)
-#define BUS_HZ		100000
-#define FIRST_TASK_MS	200
+#define BUS           (board->gauge.i2c.bus)
+#define ADDR          (board->gauge.i2c.addr)
+#define BUS_HZ        100000
+#define FIRST_TASK_MS 200
 /* Asked again within this, the last reading stands. */
-#define MIN_TASK_MS	1000
-#define MAX_SOC		1000
-#define FAILS_STALE	3
+#define MIN_TASK_MS 1000
+#define MAX_SOC     1000
+#define FAILS_STALE 3
 
 static struct stc3117 gg;
 static struct hub_gauge last;
@@ -61,10 +61,11 @@ static void task(void)
 	int res = stc3117_task(&gg, &r);
 	task_t = time_ms();
 	if (res != last_res)
-		log_printf("gauge: task %d, %d.%d %% %d mV %d mA %d.%d C, mode %02x ctrl %02x, %lu errors\n", res,
-			   r.soc / 10, r.soc % 10, r.mv, r.ma, r.decidegrees / 10,
-			   (r.decidegrees < 0 ? -r.decidegrees : r.decidegrees) % 10, gg.status & 0xff,
-			   (gg.status >> 8) & 0xff, errors);
+		log_printf(
+			"gauge: task %d, %d.%d %% %d mV %d mA %d.%d C, mode %02x ctrl %02x, %lu errors\n",
+			res, r.soc / 10, r.soc % 10, r.mv, r.ma, r.decidegrees / 10,
+			(r.decidegrees < 0 ? -r.decidegrees : r.decidegrees) % 10, gg.status & 0xff,
+			(gg.status >> 8) & 0xff, errors);
 	last_res = res;
 	if (res < 0) {
 		fails++;
@@ -72,7 +73,8 @@ static void task(void)
 	}
 	fails = 0;
 	int soc = r.soc < 0 ? 0 : r.soc > MAX_SOC ? MAX_SOC : r.soc;
-	last = (struct hub_gauge){ (uint32_t)r.mv, (uint32_t)(soc + 5) / 10, -r.ma * 1000, r.decidegrees, task_t };
+	last = (struct hub_gauge){ (uint32_t)r.mv, (uint32_t)(soc + 5) / 10, -r.ma * 1000,
+				   r.decidegrees, task_t };
 	have = true;
 }
 
@@ -88,8 +90,8 @@ static bool start(void)
 	ready = true;
 	task();
 	mode_run();
-	log_printf("gauge: STC3117 started (%c), cc %u vm %u\n", gg.start, gg.ram[4] | gg.ram[5] << 8,
-		   gg.ram[6] | gg.ram[7] << 8);
+	log_printf("gauge: STC3117 started (%c), cc %u vm %u\n", gg.start,
+		   gg.ram[4] | gg.ram[5] << 8, gg.ram[6] | gg.ram[7] << 8);
 	return true;
 }
 
@@ -97,7 +99,8 @@ static bool stc3117_init(void)
 {
 	if (!board->gauge.cell)
 		return false;
-	if (i2c_init(BUS, board->gauge.i2c.sda, board->gauge.i2c.scl, board->gauge.i2c.func, BUS_HZ))
+	if (i2c_init(BUS, board->gauge.i2c.sda, board->gauge.i2c.scl, board->gauge.i2c.func,
+		     BUS_HZ))
 		return false;
 	return start();
 }

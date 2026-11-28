@@ -2,12 +2,12 @@
 #include "sensors/pedometer.h"
 
 /* In samples at 12.5 Hz: 1.5 s ends a walk, steps at most 3 a second. */
-#define END_SAMPLES	19
-#define MIN_INTERVAL	4
+#define END_SAMPLES  19
+#define MIN_INTERVAL 4
 /* The slow part follows the magnitude by 1/8 a sample, kept in 1/16 mg. */
-#define DC_SHIFT	3
-#define DC_FRAC		4
-#define PERIOD_US	(PEDOMETER_PERIOD_MS * 1000)
+#define DC_SHIFT  3
+#define DC_FRAC   4
+#define PERIOD_US (PEDOMETER_PERIOD_MS * 1000)
 
 static const int16_t taps[PEDOMETER_TAPS] = { 1, 4, 6, 4, 1 };
 
@@ -129,9 +129,13 @@ void pedometer_gap(struct pedometer *p, uint32_t ms)
 	tick(p, ms / (2 * PEDOMETER_PERIOD_MS));
 }
 
-void resample_reset(struct resample *r) { r->have = false; }
+void resample_reset(struct resample *r)
+{
+	r->have = false;
+}
 
-unsigned resample_feed(struct resample *r, const int16_t v[3], uint32_t period_us, int16_t out[RESAMPLE_MAX][3])
+unsigned resample_feed(struct resample *r, const int16_t v[3], uint32_t period_us,
+		       int16_t out[RESAMPLE_MAX][3])
 {
 	unsigned n = 0;
 	if (!r->have || !period_us) {
@@ -143,7 +147,8 @@ unsigned resample_feed(struct resample *r, const int16_t v[3], uint32_t period_u
 	}
 	for (; r->phase_us <= period_us && n < RESAMPLE_MAX; n++, r->phase_us += PERIOD_US)
 		for (int i = 0; i < 3; i++)
-			out[n][i] = (int16_t)(r->prev[i] + (int64_t)(v[i] - r->prev[i]) * r->phase_us / period_us);
+			out[n][i] = (int16_t)(r->prev[i] + (int64_t)(v[i] - r->prev[i]) *
+								   r->phase_us / period_us);
 	r->phase_us = r->phase_us > period_us ? r->phase_us - period_us : PERIOD_US;
 	memcpy(r->prev, v, sizeof r->prev);
 	return n;

@@ -7,10 +7,13 @@
 #include <stdint.h>
 
 /* 1x for bright light, 111x for the rest, the vendor's only gain. */
-enum tsl258x_gain { TSL258X_GAIN_1X, TSL258X_GAIN_111X };
+enum tsl258x_gain {
+	TSL258X_GAIN_1X,
+	TSL258X_GAIN_111X
+};
 
 /* 2.7 ms cycles in an integration, the vendor's ITIME of 0xdb. */
-#define TSL258X_CYCLES	37
+#define TSL258X_CYCLES 37
 
 /* What one size of watch sees of its own screen and how it turns
  * counts into lux, from the vendor's WearOS sensor service. */
@@ -51,12 +54,12 @@ bool tsl258x_id_ok(uint8_t id);
 bool tsl258x_cal_read(struct tsl258x_cal *cal, const uint8_t rec[TSL258X_CAL_SIZE]);
 /* The counts at 111x the screen adds to channel 0: rgb is what crop
  * shows, level the panel's brightness code. */
-float tsl258x_screen_counts(const struct tsl258x_profile *p, const struct tsl258x_cal *cal, const uint8_t rgb[3],
-			    uint8_t level);
+float tsl258x_screen_counts(const struct tsl258x_profile *p, const struct tsl258x_cal *cal,
+			    const uint8_t rgb[3], uint8_t level);
 /* The lux for counts c0 and c1 at gain with screen counts at 111x
  * taken off channel 0. */
-int32_t tsl258x_lux(const struct tsl258x_profile *p, const struct tsl258x_cal *cal, enum tsl258x_gain gain, uint16_t c0,
-		    uint16_t c1, float screen, uint8_t level);
+int32_t tsl258x_lux(const struct tsl258x_profile *p, const struct tsl258x_cal *cal,
+		    enum tsl258x_gain gain, uint16_t c0, uint16_t c1, float screen, uint8_t level);
 /* The straight line through n points by least squares, its value at 0
  * and its slope: false without two different x. */
 bool tsl258x_fit(const float *x, const float *y, unsigned n, float *at0, float *per);

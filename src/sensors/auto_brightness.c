@@ -4,7 +4,7 @@
 #include "auto_brightness.h"
 
 #define PROFILES 21
-#define STEPS AUTO_BRIGHTNESS_STEPS
+#define STEPS    AUTO_BRIGHTNESS_STEPS
 
 /* clang-format off */
 static const uint16_t limits[PROFILES][STEPS] = {
@@ -103,7 +103,8 @@ int auto_brightness_percent(struct auto_brightness *a, int setting)
 	int step = 0;
 	while (step < STEPS && a->lux >= limits[profile][step])
 		step++;
-	int32_t below2 = limit(profile, step - 2), below = limit(profile, step - 1), above = limit(profile, step);
+	int32_t below2 = limit(profile, step - 2), below = limit(profile, step - 1),
+		above = limit(profile, step);
 	a->have_level = true;
 	a->profile = profile;
 	const uint8_t (*curve)[STEPS] = a->levels ? a->levels : levels;

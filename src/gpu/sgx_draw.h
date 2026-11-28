@@ -30,35 +30,39 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-#define SGX_DRAW_SIZE		320
-#define SGX_DRAW_MAX_VERTS	2048
-#define SGX_DRAW_MAX_DRAWS	64
+#define SGX_DRAW_SIZE      320
+#define SGX_DRAW_MAX_VERTS 2048
+#define SGX_DRAW_MAX_DRAWS 64
 
 /* A coloured draw is a textured one whose texels are multiplied by a
  * colour per vertex, premultiplied, instead of by alpha. */
-enum { SGX_DRAW_FLAT, SGX_DRAW_TEXTURED, SGX_DRAW_COLOURED };
+enum {
+	SGX_DRAW_FLAT,
+	SGX_DRAW_TEXTURED,
+	SGX_DRAW_COLOURED
+};
 
 struct sgx_draw {
-	uint32_t verts;		/* GPU address of floats: flat x, y, r, g, b, a; textured x, y, u, v;
+	uint32_t verts; /* GPU address of floats: flat x, y, r, g, b, a; textured x, y, u, v;
 				 * coloured x, y, u, v, r, g, b, a */
-	uint16_t count;		/* vertices, three a triangle */
+	uint16_t count; /* vertices, three a triangle */
 	uint8_t kind;
 	bool blend;
-	uint32_t tex;		/* GPU address */
+	uint32_t tex; /* GPU address */
 	uint16_t width, height;
-	uint8_t alpha;		/* the texels times alpha / 255 */
+	uint8_t alpha; /* the texels times alpha / 255 */
 	bool linear;
 	bool tiled;
 };
 
 struct sgx_frame {
-	uint32_t clear;		/* 0xAARRGGBB */
+	uint32_t clear; /* 0xAARRGGBB */
 	const struct sgx_draw *draws;
 	unsigned n;
 };
 
 struct sgx_times {
-	uint32_t ta_us, render_us;	/* from each kick to its completion */
+	uint32_t ta_us, render_us; /* from each kick to its completion */
 };
 
 /* After sgx_start. The target is then the scene's own buffer. The scene

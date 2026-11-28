@@ -24,16 +24,18 @@
 #include "lib/fdt.h"
 #include "soc/max17050.h"
 
-static const struct board *const boards[] = { &board_sturgeon, &board_sparrow, &board_smelt, &board_dory, &board_lenok };
+static const struct board *const boards[] = { &board_sturgeon, &board_sparrow, &board_smelt,
+					      &board_dory, &board_lenok };
 static const struct board *const boards_8009[] = { &board_catfish, &board_swift, &board_narwhal };
 
-#define N(a) (sizeof (a) / sizeof (a)[0])
+#define N(a) (sizeof(a) / sizeof(a)[0])
 
 const struct board *board;
 const char *board_detected_by;
 bool board_assumed;
 
-static const struct board *by_compatible(const void *fdt, const struct board *const *list, unsigned n)
+static const struct board *by_compatible(const void *fdt, const struct board *const *list,
+					 unsigned n)
 {
 	uint32_t len;
 	const char *compat = fdt_prop(fdt, "/", "compatible", &len);
@@ -67,7 +69,8 @@ static const struct board *bare_8009(void)
 		.firmware_part = board_catfish.firmware_part,
 		.pmic_mpm = board_catfish.pmic_mpm,
 	};
-	memcpy(unknown_8009.usb_phy_init, board_catfish.usb_phy_init, sizeof unknown_8009.usb_phy_init);
+	memcpy(unknown_8009.usb_phy_init, board_catfish.usb_phy_init,
+	       sizeof unknown_8009.usb_phy_init);
 	return &unknown_8009;
 }
 
@@ -76,7 +79,8 @@ static const struct board *by_panel(uint32_t w, uint32_t h)
 	if (!w || !h)
 		return NULL;
 	for (unsigned i = 0; i < N(boards); i++)
-		if (w == boards[i]->panel.width && (h == boards[i]->panel.height || h == boards[i]->panel.height_alt))
+		if (w == boards[i]->panel.width &&
+		    (h == boards[i]->panel.height || h == boards[i]->panel.height_alt))
 			return boards[i];
 	return NULL;
 }
@@ -85,9 +89,11 @@ static bool smelt_gauge_answers(void)
 {
 	const struct board *s = &board_smelt;
 	uint8_t reg = MAX17050_DEVNAME, id[2];
-	if (i2c_init(s->gauge.i2c.bus, s->gauge.i2c.sda, s->gauge.i2c.scl, s->gauge.i2c.func, 200000))
+	if (i2c_init(s->gauge.i2c.bus, s->gauge.i2c.sda, s->gauge.i2c.scl, s->gauge.i2c.func,
+		     200000))
 		return false;
-	return !i2c_xfer(s->gauge.i2c.bus, s->gauge.i2c.addr, &reg, 1, id, 2) && (id[0] | id[1] << 8) == MAX17050_DEVNAME_ID;
+	return !i2c_xfer(s->gauge.i2c.bus, s->gauge.i2c.addr, &reg, 1, id, 2) &&
+	       (id[0] | id[1] << 8) == MAX17050_DEVNAME_ID;
 }
 
 void board_detect(uint32_t machtype, const void *fdt)
@@ -126,6 +132,8 @@ void board_detect(uint32_t machtype, const void *fdt)
 		board_detected_by = "nothing, assumed";
 		board_assumed = true;
 	}
-	log_printf("board: %s by %s (tree %08lx %s, machtype %lu, panel %lux%lu, platform %lu.%lu)\n", board->name,
-		   board_detected_by, (uint32_t)(uintptr_t)fdt, model ? model : "none", machtype, w, h, platform, subtype);
+	log_printf(
+		"board: %s by %s (tree %08lx %s, machtype %lu, panel %lux%lu, platform %lu.%lu)\n",
+		board->name, board_detected_by, (uint32_t)(uintptr_t)fdt, model ? model : "none",
+		machtype, w, h, platform, subtype);
 }

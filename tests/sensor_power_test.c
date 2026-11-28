@@ -10,12 +10,18 @@
 #include "sensors/raise.h"
 
 static int failures;
-#define CHECK(x) do { if (!(x)) { printf("%s:%d: %s\n", __FILE__, __LINE__, #x); failures++; } } while (0)
+#define CHECK(x)                                                       \
+	do {                                                           \
+		if (!(x)) {                                            \
+			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
+			failures++;                                    \
+		}                                                      \
+	} while (0)
 
-#define MAG	0x0c
-#define LSM	0x6a
-#define CNTL2	0x31
-#define CTRL2_G	0x11
+#define MAG     0x0c
+#define LSM     0x6a
+#define CNTL2   0x31
+#define CTRL2_G 0x11
 
 static const struct board test_board = {
 	.chips_off = { .i2c = { .bus = 0, .addr = MAG } },
@@ -37,7 +43,10 @@ static void fail(int reg, unsigned skip, bool lands)
 	fail_lands = lands;
 }
 
-static uint8_t *chip(uint8_t addr) { return addr == MAG ? regs[0] : addr == LSM ? regs[1] : NULL; }
+static uint8_t *chip(uint8_t addr)
+{
+	return addr == MAG ? regs[0] : addr == LSM ? regs[1] : NULL;
+}
 
 int i2c_xfer(unsigned bus, uint8_t addr, const uint8_t *w, unsigned wn, uint8_t *r, unsigned rn)
 {
@@ -56,26 +65,94 @@ int i2c_xfer(unsigned bus, uint8_t addr, const uint8_t *w, unsigned wn, uint8_t 
 		r[i] = c[(w[0] + i) & 0x7f];
 	return 0;
 }
-int i2c_init(unsigned bus, unsigned sda, unsigned scl, unsigned func, uint32_t bus_hz) { return 0; }
-uint32_t time_ms(void) { return 0; }
-void delay_us(uint32_t us) {}
-void delay_ms(uint32_t ms) {}
-void log_printf(const char *fmt, ...) {}
-void gpio_config(unsigned n, unsigned func, unsigned dir, unsigned pull, unsigned drive_ma) {}
-unsigned gpio_get(unsigned n) { return 0; }
-void gpio_irq_config(unsigned n, unsigned type, void (*fn)(unsigned n)) {}
-void gpio_irq_enable(unsigned n, bool on) {}
-void raise_init(struct raise *r) {}
-int raise_feed(struct raise *r, const float a[3], bool screen_on) { return 0; }
-void raise_screen(struct raise *r, bool on) {}
-unsigned raise_repeats(int32_t elapsed_ms) { return 0; }
-void afe4900_on(bool on) {}
-uint32_t afe4900_rate(uint8_t *status, unsigned *readings) { return 0; }
-void afe4900_poll(void) {}
-bool afe4900_can_sleep(void) { return true; }
-void afe4900_status(say_fn say) {}
-void sns_compass(bool on) {}
-int sns_heading(float *degrees) { return -1; }
+
+int i2c_init(unsigned bus, unsigned sda, unsigned scl, unsigned func, uint32_t bus_hz)
+{
+	return 0;
+}
+
+uint32_t time_ms(void)
+{
+	return 0;
+}
+
+void delay_us(uint32_t us)
+{
+}
+
+void delay_ms(uint32_t ms)
+{
+}
+
+void log_printf(const char *fmt, ...)
+{
+}
+
+void gpio_config(unsigned n, unsigned func, unsigned dir, unsigned pull, unsigned drive_ma)
+{
+}
+
+unsigned gpio_get(unsigned n)
+{
+	return 0;
+}
+
+void gpio_irq_config(unsigned n, unsigned type, void (*fn)(unsigned n))
+{
+}
+
+void gpio_irq_enable(unsigned n, bool on)
+{
+}
+
+void raise_init(struct raise *r)
+{
+}
+
+int raise_feed(struct raise *r, const float a[3], bool screen_on)
+{
+	return 0;
+}
+
+void raise_screen(struct raise *r, bool on)
+{
+}
+
+unsigned raise_repeats(int32_t elapsed_ms)
+{
+	return 0;
+}
+
+void afe4900_on(bool on)
+{
+}
+
+uint32_t afe4900_rate(uint8_t *status, unsigned *readings)
+{
+	return 0;
+}
+
+void afe4900_poll(void)
+{
+}
+
+bool afe4900_can_sleep(void)
+{
+	return true;
+}
+
+void afe4900_status(say_fn say)
+{
+}
+
+void sns_compass(bool on)
+{
+}
+
+int sns_heading(float *degrees)
+{
+	return -1;
+}
 
 static void magnetometer(void)
 {

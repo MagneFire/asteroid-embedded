@@ -23,17 +23,23 @@
 #include "ui/ui.h"
 #include "shaders.h"
 
-#define ALPHA_W		1024
-#define ALPHA_H		1024
-#define IMAGE_W		512
-#define IMAGE_H		512
-#define SLOTS		2048
-#define VERT_FLOATS	10
-#define VERTS		(6 * 4096)
-#define MAX_RADIUS	96
-#define CORNER_KEY	0xf0000000u
+#define ALPHA_W     1024
+#define ALPHA_H     1024
+#define IMAGE_W     512
+#define IMAGE_H     512
+#define SLOTS       2048
+#define VERT_FLOATS 10
+#define VERTS       (6 * 4096)
+#define MAX_RADIUS  96
+#define CORNER_KEY  0xf0000000u
 
-enum { NONE = -1, TEX_ALPHA, TEX_IMAGE, TEX_IMAGE_ALPHA, TEX_LINEAR = 4 };
+enum {
+	NONE = -1,
+	TEX_ALPHA,
+	TEX_IMAGE,
+	TEX_IMAGE_ALPHA,
+	TEX_LINEAR = 4
+};
 
 struct atlas {
 	uint8_t *texels;
@@ -66,7 +72,13 @@ static int dirty_y0, dirty_y1;
  * item for the rest of it, so its texels are only checked once a pass;
  * a glyph can be freed and its address reused within one. */
 static uint32_t pass;
-static struct { uint32_t *layer; uint32_t pitch; int y0, y1; } pending[8];
+
+static struct {
+	uint32_t *layer;
+	uint32_t pitch;
+	int y0, y1;
+} pending[8];
+
 static unsigned npending;
 
 static bool setup(void)
@@ -120,22 +132,28 @@ static void flush(void)
 	}
 	if (rounded) {
 		const float *c = rounded_clip;
-		float w = (float)target.width / 2, h = (float)target.height / 2, cx = (c[0] + c[2]) / 2, cy = (c[1] + c[3]) / 2;
+		float w = (float)target.width / 2, h = (float)target.height / 2,
+		      cx = (c[0] + c[2]) / 2, cy = (c[1] + c[3]) / 2;
 		float hx = (c[2] - c[0]) / 2 - c[4], hy = (c[3] - c[1]) / 2 - c[4];
-		adreno_draw_consts(GPU_STAGE_VS, 0, (const float[]){ w, -h, w, h, cx, cy, 0, 0 }, 2);
-		adreno_draw_consts(GPU_STAGE_FS, 0, (const float[]){ 0, 0, hx, hy, c[4], 0, 0, 0 }, 2);
+		adreno_draw_consts(GPU_STAGE_VS, 0, (const float[]){ w, -h, w, h, cx, cy, 0, 0 },
+				   2);
+		adreno_draw_consts(GPU_STAGE_FS, 0, (const float[]){ 0, 0, hx, hy, c[4], 0, 0, 0 },
+				   2);
 	}
 	int t = kind & ~TEX_LINEAR;
 	struct atlas *a = &atlases[t == TEX_ALPHA ? 0 : 1];
 	if (drawn && a->changed)
 		adreno_draw_invalidate_textures();
 	a->changed = false;
-	adreno_draw_texture_format(0, (uint32_t)(uintptr_t)a->texels, a->width, a->height, a->width * a->bpp,
-				(t == TEX_ALPHA ? GPU_TEX_ALPHA : t == TEX_IMAGE ? GPU_TEX_RGBA : GPU_TEX_RGBA_ALPHA) |
-				(kind & TEX_LINEAR ? GPU_TEX_LINEAR : 0));
+	adreno_draw_texture_format(0, (uint32_t)(uintptr_t)a->texels, a->width, a->height,
+				   a->width * a->bpp,
+				   (t == TEX_ALPHA ? GPU_TEX_ALPHA :
+				    t == TEX_IMAGE ? GPU_TEX_RGBA :
+						     GPU_TEX_RGBA_ALPHA) |
+					   (kind & TEX_LINEAR ? GPU_TEX_LINEAR : 0));
 	adreno_draw_blend(!copy_mode);
-	adreno_draw_triangles((uint32_t)(uintptr_t)(verts + first * VERT_FLOATS), VERT_FLOATS * 4, 3,
-			   (const uint8_t[]){ 4, 2, 4 }, nverts - first);
+	adreno_draw_triangles((uint32_t)(uintptr_t)(verts + first * VERT_FLOATS), VERT_FLOATS * 4,
+			      3, (const uint8_t[]){ 4, 2, 4 }, nverts - first);
 	drawn = true;
 	first = nverts;
 }
@@ -148,7 +166,8 @@ static void submit(void)
 		adreno_draw_submit();
 	begun = false;
 	if (dirty_y0 < dirty_y1)
-		pending[npending++] = (typeof(pending[0])){ layer, target.pitch_bytes, dirty_y0, dirty_y1 };
+		pending[npending++] =
+			(typeof(pending[0])){ layer, target.pitch_bytes, dirty_y0, dirty_y1 };
 	dirty_y0 = (int)target.height;
 	dirty_y1 = 0;
 }
@@ -172,7 +191,8 @@ void adreno_paint_finish(void)
 		log_printf("paint: draw did not complete\n");
 	for (unsigned i = 0; i < npending; i++)
 		dcache_invalidate_range(pending[i].layer + pending[i].y0 * (pending[i].pitch / 4),
-					(uint32_t)(pending[i].y1 - pending[i].y0) * pending[i].pitch);
+					(uint32_t)(pending[i].y1 - pending[i].y0) *
+						pending[i].pitch);
 	npending = 0;
 	nverts = first = 0;
 }
@@ -194,7 +214,8 @@ bool adreno_paint_begin(uint32_t *buf, uint32_t width, uint32_t height, uint32_t
 		reset();
 	pass++;
 	layer = buf;
-	target = (struct gpu_target){ (uint32_t)(uintptr_t)buf, width, height, stride_px * 4, true };
+	target =
+		(struct gpu_target){ (uint32_t)(uintptr_t)buf, width, height, stride_px * 4, true };
 	kind = NONE;
 	dirty_y0 = (int)height;
 	dirty_y1 = 0;
@@ -210,7 +231,8 @@ void adreno_paint_end(void)
 void adreno_paint_cpu(uint32_t y0, uint32_t y1)
 {
 	if (layer && y0 < y1)
-		dcache_clean_invalidate_range(layer + y0 * (target.pitch_bytes / 4), (y1 - y0) * target.pitch_bytes);
+		dcache_clean_invalidate_range(layer + y0 * (target.pitch_bytes / 4),
+					      (y1 - y0) * target.pitch_bytes);
 }
 
 /* Switches to texture k and the blend with room for n more quads. */
@@ -227,11 +249,13 @@ static void use(int k, bool copy, unsigned n)
 
 /* One quad: (x0, y0)-(x1, y1) in layer pixels cut to the clip, with the
  * texture coordinates following the cut. */
-static void quad(float x0, float y0, float x1, float y1, float u0, float v0, float u1, float v1, const int32_t clip[4],
-		 uint32_t color)
+static void quad(float x0, float y0, float x1, float y1, float u0, float v0, float u1, float v1,
+		 const int32_t clip[4], uint32_t color)
 {
-	float nx0 = x0 > (float)clip[0] ? x0 : (float)clip[0], ny0 = y0 > (float)clip[1] ? y0 : (float)clip[1];
-	float nx1 = x1 < (float)clip[2] ? x1 : (float)clip[2], ny1 = y1 < (float)clip[3] ? y1 : (float)clip[3];
+	float nx0 = x0 > (float)clip[0] ? x0 : (float)clip[0],
+	      ny0 = y0 > (float)clip[1] ? y0 : (float)clip[1];
+	float nx1 = x1 < (float)clip[2] ? x1 : (float)clip[2],
+	      ny1 = y1 < (float)clip[3] ? y1 : (float)clip[3];
 	if (nx0 >= nx1 || ny0 >= ny1)
 		return;
 	float du = (u1 - u0) / (x1 - x0), dv = (v1 - v0) / (y1 - y0);
@@ -272,7 +296,8 @@ static void solid(float x0, float y0, float x1, float y1, const int32_t clip[4],
 	quad(x0, y0, x1, y1, u, v, u, v, clip, color);
 }
 
-void adreno_paint_rect(float x0, float y0, float x1, float y1, const int32_t clip[4], uint32_t color, bool copy)
+void adreno_paint_rect(float x0, float y0, float x1, float y1, const int32_t clip[4],
+		       uint32_t color, bool copy)
 {
 	if (!layer)
 		return;
@@ -314,8 +339,8 @@ static bool place(struct atlas *a, uint32_t w, uint32_t h, uint32_t *x, uint32_t
 	return true;
 }
 
-static void copy_in(struct atlas *a, uint32_t x, uint32_t y, const uint8_t *data, uint32_t stride, uint32_t w,
-		    uint32_t h, int format)
+static void copy_in(struct atlas *a, uint32_t x, uint32_t y, const uint8_t *data, uint32_t stride,
+		    uint32_t w, uint32_t h, int format)
 {
 	for (uint32_t r = 0; r < h; r++) {
 		const uint8_t *s = data + r * stride;
@@ -364,8 +389,8 @@ static uint32_t checksum(const uint8_t *data, uint32_t stride, uint32_t bytes, u
 /* The atlas slot holding the texels for key, copied in from data (or
  * made by make) on first use; the atlases start over, once the GPU is
  * done with them, when there is no room. */
-static struct slot *lookup(const uint8_t *key, const uint8_t *data, uint32_t stride, uint32_t width, uint32_t height,
-			   int format, void (*make)(uint8_t *out, uint32_t key))
+static struct slot *lookup(const uint8_t *key, const uint8_t *data, uint32_t stride, uint32_t width,
+			   uint32_t height, int format, void (*make)(uint8_t *out, uint32_t key))
 {
 	unsigned n = format == PAINT_ALPHA ? 0 : 1;
 	struct atlas *a = &atlases[n];
@@ -373,7 +398,12 @@ static struct slot *lookup(const uint8_t *key, const uint8_t *data, uint32_t str
 	struct slot *s = find(key, width, height, n, &found);
 	if (found && n && s->checked == pass)
 		return s;
-	uint32_t sum = make ? 0 : checksum(data, stride, width * (format == PAINT_ALPHA ? 1 : format == PAINT_RGB ? 3 : 4), height);
+	uint32_t sum = make ? 0 :
+			      checksum(data, stride,
+				       width * (format == PAINT_ALPHA ? 1 :
+						format == PAINT_RGB   ? 3 :
+									4),
+				       height);
 	if (found && s->sum == sum) {
 		s->checked = pass;
 		return s;
@@ -393,14 +423,19 @@ static struct slot *lookup(const uint8_t *key, const uint8_t *data, uint32_t str
 		stride = width;
 	}
 	copy_in(a, x, y, data, stride, width, height, format);
-	*s = (struct slot){ key, sum, pass, (uint16_t)x, (uint16_t)y, (uint16_t)width, (uint16_t)height, (uint8_t)n };
+	*s = (struct slot){
+		key,       sum, pass, (uint16_t)x, (uint16_t)y, (uint16_t)width, (uint16_t)height,
+		(uint8_t)n
+	};
 	return s;
 }
 
-bool adreno_paint_texture(const uint8_t *data, uint32_t stride, uint32_t width, uint32_t height, int format, int dx, int dy,
-			  int dw, int dh, const int32_t clip[4], uint32_t tint, bool colorize)
+bool adreno_paint_texture(const uint8_t *data, uint32_t stride, uint32_t width, uint32_t height,
+			  int format, int dx, int dy, int dw, int dh, const int32_t clip[4],
+			  uint32_t tint, bool colorize)
 {
-	if (!layer || format < PAINT_RGB || format > PAINT_ALPHA || !width || !height || dw <= 0 || dh <= 0)
+	if (!layer || format < PAINT_RGB || format > PAINT_ALPHA || !width || !height || dw <= 0 ||
+	    dh <= 0)
 		return false;
 	struct slot *s = lookup(data, data, stride, width, height, format, NULL);
 	if (!s)
@@ -408,8 +443,9 @@ bool adreno_paint_texture(const uint8_t *data, uint32_t stride, uint32_t width, 
 	struct atlas *a = &atlases[s->atlas];
 	int k = s->atlas == 0 ? TEX_ALPHA : colorize ? TEX_IMAGE_ALPHA : TEX_IMAGE;
 	use(k | ((uint32_t)dw != width || (uint32_t)dh != height ? TEX_LINEAR : 0), false, 1);
-	quad((float)dx, (float)dy, (float)(dx + dw), (float)(dy + dh), (float)s->x / a->width, (float)s->y / a->height,
-	     (float)(s->x + s->w) / a->width, (float)(s->y + s->h) / a->height, clip, tint);
+	quad((float)dx, (float)dy, (float)(dx + dw), (float)(dy + dh), (float)s->x / a->width,
+	     (float)s->y / a->height, (float)(s->x + s->w) / a->width,
+	     (float)(s->y + s->h) / a->height, clip, tint);
 	return true;
 }
 
@@ -429,7 +465,8 @@ static void corner(uint8_t *out, uint32_t key)
 	bool ring = key & 0x10000;
 	for (int y = 0; y < r; y++)
 		for (int x = 0; x < r; x++) {
-			float dx = (float)r - (x + 0.5f), dy = (float)r - (y + 0.5f), d = root(dx * dx + dy * dy);
+			float dx = (float)r - (x + 0.5f), dy = (float)r - (y + 0.5f),
+			      d = root(dx * dx + dy * dy);
 			float outer = 0.5f - (d - (float)r), inner = 0.5f - (d - (float)(r - b));
 			outer = outer < 0.0f ? 0.0f : outer > 1.0f ? 1.0f : outer;
 			inner = inner < 0.0f ? 0.0f : inner > 1.0f ? 1.0f : inner;
@@ -442,8 +479,8 @@ static int max3(int a, int b, int c)
 	return a > b ? (a > c ? a : c) : (b > c ? b : c);
 }
 
-bool adreno_paint_rounded(float x0, float y0, float x1, float y1, const float radii[4], float border, const int32_t clip[4],
-			  uint32_t fill, uint32_t edge)
+bool adreno_paint_rounded(float x0, float y0, float x1, float y1, const float radii[4],
+			  float border, const int32_t clip[4], uint32_t fill, uint32_t edge)
 {
 	if (!layer)
 		return false;
@@ -459,21 +496,27 @@ bool adreno_paint_rounded(float x0, float y0, float x1, float y1, const float ra
 	/* Corners in the order of the radii, top left, top right, bottom
 	 * right and bottom left, each the top-left mask flipped into place. */
 	const float cx[4] = { x0, x1, x1, x0 }, cy[4] = { y0, y0, y1, y1 };
-	const bool flip_x[4] = { false, true, true, false }, flip_y[4] = { false, false, true, true };
+	const bool flip_x[4] = { false, true, true, false },
+		   flip_y[4] = { false, false, true, true };
 	for (int i = 0; i < 4; i++) {
 		if (!r[i])
 			continue;
 		for (int ring = 0; ring < (b ? 2 : 1); ring++) {
-			uint32_t key = CORNER_KEY | (uint32_t)ring << 16 | (uint32_t)r[i] << 8 | (uint32_t)b;
-			struct slot *s = lookup((const uint8_t *)(uintptr_t)key, NULL, 0, r[i], r[i], PAINT_ALPHA, corner);
+			uint32_t key = CORNER_KEY | (uint32_t)ring << 16 | (uint32_t)r[i] << 8 |
+				       (uint32_t)b;
+			struct slot *s = lookup((const uint8_t *)(uintptr_t)key, NULL, 0, r[i],
+						r[i], PAINT_ALPHA, corner);
 			if (!s)
 				return false;
 			use(TEX_ALPHA, false, 1);
 			float u0 = (float)s->x / ALPHA_W, v0 = (float)s->y / ALPHA_H;
-			float u1 = (float)(s->x + r[i]) / ALPHA_W, v1 = (float)(s->y + r[i]) / ALPHA_H;
-			float qx0 = flip_x[i] ? cx[i] - r[i] : cx[i], qy0 = flip_y[i] ? cy[i] - r[i] : cy[i];
-			quad(qx0, qy0, qx0 + r[i], qy0 + r[i], flip_x[i] ? u1 : u0, flip_y[i] ? v1 : v0, flip_x[i] ? u0 : u1,
-			     flip_y[i] ? v0 : v1, clip, ring ? edge : fill);
+			float u1 = (float)(s->x + r[i]) / ALPHA_W,
+			      v1 = (float)(s->y + r[i]) / ALPHA_H;
+			float qx0 = flip_x[i] ? cx[i] - r[i] : cx[i],
+			      qy0 = flip_y[i] ? cy[i] - r[i] : cy[i];
+			quad(qx0, qy0, qx0 + r[i], qy0 + r[i], flip_x[i] ? u1 : u0,
+			     flip_y[i] ? v1 : v0, flip_x[i] ? u0 : u1, flip_y[i] ? v0 : v1, clip,
+			     ring ? edge : fill);
 		}
 	}
 	/* The fill inside the border, in a band along the top, the middle and

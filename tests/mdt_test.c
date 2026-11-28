@@ -4,7 +4,13 @@
 #include "soc/qcom/mdt.h"
 
 static int failures;
-#define CHECK(x) do { if (!(x)) { printf("%s:%d: %s\n", __FILE__, __LINE__, #x); failures++; } } while (0)
+#define CHECK(x)                                                       \
+	do {                                                           \
+		if (!(x)) {                                            \
+			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
+			failures++;                                    \
+		}                                                      \
+	} while (0)
 
 /* type, offset, paddr, filesz, memsz, flags */
 static const uint32_t wcnss[13][6] = {
@@ -25,12 +31,21 @@ static const uint32_t wcnss[13][6] = {
 
 static uint8_t mdt[52 + 13 * 32];
 
-static void w32(uint8_t *p, uint32_t v) { p[0] = (uint8_t)v; p[1] = (uint8_t)(v >> 8); p[2] = (uint8_t)(v >> 16); p[3] = (uint8_t)(v >> 24); }
+static void w32(uint8_t *p, uint32_t v)
+{
+	p[0] = (uint8_t)v;
+	p[1] = (uint8_t)(v >> 8);
+	p[2] = (uint8_t)(v >> 16);
+	p[3] = (uint8_t)(v >> 24);
+}
 
 static void build(unsigned n)
 {
 	memset(mdt, 0, sizeof mdt);
-	memcpy(mdt, "\x7f" "ELF\x01\x01\x01", 7);
+	memcpy(mdt,
+	       "\x7f"
+	       "ELF\x01\x01\x01",
+	       7);
 	w32(mdt + 24, 0x8d5018f4);
 	w32(mdt + 28, 52);
 	mdt[42] = 32;
@@ -55,9 +70,12 @@ int main(void)
 	build(13);
 	CHECK(!mdt_parse(mdt, sizeof mdt, 0x500000, &img));
 	CHECK(img.base == 0x8d500000 && img.size == 0x4ec000 && img.entry == 0x8d5018f4);
-	CHECK(img.nsegs == 11 && img.seg[0].num == 2 && img.seg[0].offset == 0 && img.seg[0].filesz == 0x338c);
-	CHECK(img.seg[1].num == 3 && img.seg[1].filesz == 0 && img.seg[1].memsz == 0x8000 && img.seg[1].offset == 0x4000);
-	CHECK(img.seg[10].num == 12 && img.seg[10].offset == 0x4dd000 && img.seg[10].filesz == 0xeb8c);
+	CHECK(img.nsegs == 11 && img.seg[0].num == 2 && img.seg[0].offset == 0 &&
+	      img.seg[0].filesz == 0x338c);
+	CHECK(img.seg[1].num == 3 && img.seg[1].filesz == 0 && img.seg[1].memsz == 0x8000 &&
+	      img.seg[1].offset == 0x4000);
+	CHECK(img.seg[10].num == 12 && img.seg[10].offset == 0x4dd000 &&
+	      img.seg[10].filesz == 0xeb8c);
 
 	/* Too big for the region. */
 	CHECK(mdt_parse(mdt, sizeof mdt, 0x400000, &img) == -5);

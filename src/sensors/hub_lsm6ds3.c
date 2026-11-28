@@ -10,38 +10,38 @@
 #include "asteroid.h"
 #include "sensors/hub.h"
 
-#define PINS		(board->hub_pins)
-#define SPI_HZ		4000000
-#define READ		0x80
+#define PINS   (board->hub_pins)
+#define SPI_HZ 4000000
+#define READ   0x80
 
-#define WHO_AM_I	0x0f
-#define WHO_AM_I_ID	0x69
-#define CTRL1_XL	0x10
-#define CTRL2_G		0x11
-#define CTRL3_C		0x12
-#define CTRL4_C		0x13
-#define CTRL6_C		0x15
-#define CTRL10_C	0x19
-#define STATUS_REG	0x1e
-#define OUTX_L_XL	0x28
-#define STEP_COUNTER_L	0x4b
-#define FUNC_SRC	0x53
-#define TAP_CFG		0x58
-#define MD1_CFG		0x5e
+#define WHO_AM_I       0x0f
+#define WHO_AM_I_ID    0x69
+#define CTRL1_XL       0x10
+#define CTRL2_G        0x11
+#define CTRL3_C        0x12
+#define CTRL4_C        0x13
+#define CTRL6_C        0x15
+#define CTRL10_C       0x19
+#define STATUS_REG     0x1e
+#define OUTX_L_XL      0x28
+#define STEP_COUNTER_L 0x4b
+#define FUNC_SRC       0x53
+#define TAP_CFG        0x58
+#define MD1_CFG        0x5e
 
-#define XL_26HZ_2G	0x20
-#define SW_RESET	0x01
-#define BDU_IF_INC	0x44
-#define I2C_DISABLE	0x04
-#define XL_LOW_POWER	0x10
-#define FUNC_EN		0x04
-#define PEDO_RST_STEP	0x02
-#define PEDO_TILT_LIR	0x61
-#define INT1_TILT	0x02
-#define TILT_IA		0x20
+#define XL_26HZ_2G    0x20
+#define SW_RESET      0x01
+#define BDU_IF_INC    0x44
+#define I2C_DISABLE   0x04
+#define XL_LOW_POWER  0x10
+#define FUNC_EN       0x04
+#define PEDO_RST_STEP 0x02
+#define PEDO_TILT_LIR 0x61
+#define INT1_TILT     0x02
+#define TILT_IA       0x20
 
-#define RESET_MS	10
-#define ACCEL_MS	100
+#define RESET_MS 10
+#define ACCEL_MS 100
 
 static bool ready, tilt_enabled, tilted, accel_wanted;
 static volatile bool pending;
@@ -79,7 +79,10 @@ static int wr(uint8_t reg, uint8_t v)
 /* Device axes from the chip's, as measured on the watch: chip Y, minus
  * chip X, chip Z. The vendor's sensor registry says minus X, Y, minus Z,
  * which put the face down when it was up. */
-static int16_t neg(int16_t v) { return (int16_t)(v == INT16_MIN ? INT16_MAX : -v); }
+static int16_t neg(int16_t v)
+{
+	return (int16_t)(v == INT16_MIN ? INT16_MAX : -v);
+}
 
 static bool sample(int16_t v[3])
 {
@@ -103,9 +106,10 @@ static void pin_irq(unsigned pin)
  * is reset first, and its step counter too, which the reset may not
  * clear. */
 static const uint8_t setup[][2] = {
-	{ CTRL4_C, I2C_DISABLE }, { CTRL3_C, BDU_IF_INC }, { CTRL2_G, 0x00 }, { CTRL6_C, XL_LOW_POWER },
-	{ CTRL1_XL, XL_26HZ_2G }, { CTRL10_C, FUNC_EN }, { TAP_CFG, PEDO_TILT_LIR }, { MD1_CFG, INT1_TILT },
-	{ CTRL10_C, FUNC_EN | PEDO_RST_STEP }, { CTRL10_C, FUNC_EN },
+	{ CTRL4_C, I2C_DISABLE },   { CTRL3_C, BDU_IF_INC },  { CTRL2_G, 0x00 },
+	{ CTRL6_C, XL_LOW_POWER },  { CTRL1_XL, XL_26HZ_2G }, { CTRL10_C, FUNC_EN },
+	{ TAP_CFG, PEDO_TILT_LIR }, { MD1_CFG, INT1_TILT },   { CTRL10_C, FUNC_EN | PEDO_RST_STEP },
+	{ CTRL10_C, FUNC_EN },
 };
 
 static bool lsm6ds3_init(void)
@@ -175,7 +179,10 @@ static void lsm6ds3_poll(void)
 	rearm();
 }
 
-static bool lsm6ds3_can_sleep(void) { return !pending; }
+static bool lsm6ds3_can_sleep(void)
+{
+	return !pending;
+}
 
 static bool lsm6ds3_tilted(void)
 {
@@ -224,7 +231,10 @@ static uint32_t lsm6ds3_steps(void)
 	return steps_total;
 }
 
-static void lsm6ds3_accel_on(bool on) { accel_wanted = on && ready; }
+static void lsm6ds3_accel_on(bool on)
+{
+	accel_wanted = on && ready;
+}
 
 static bool lsm6ds3_accel(int16_t v[3])
 {
@@ -241,9 +251,11 @@ static void lsm6ds3_status(say_fn say)
 	uint8_t st = 0;
 	bool got = ready && !rd(STATUS_REG, &st, 1) && sample(v);
 	say("motion: lsm6ds3 %s, tilt %s, %lu tilts, %lu facing down, %lu irqs, %lu errors, %lu steps\n",
-	    ready ? "ready" : "absent", tilt_enabled ? "on" : "off", tilts, dropped, irqs, errors, steps_total);
+	    ready ? "ready" : "absent", tilt_enabled ? "on" : "off", tilts, dropped, irqs, errors,
+	    steps_total);
 	if (got)
-		say("motion: accel %d %d %d (16384 per g), status %02x, int1 %u\n", v[0], v[1], v[2], st, gpio_get(PINS.irq));
+		say("motion: accel %d %d %d (16384 per g), status %02x, int1 %u\n", v[0], v[1],
+		    v[2], st, gpio_get(PINS.irq));
 }
 
 const struct hub_driver hub_lsm6ds3 = {

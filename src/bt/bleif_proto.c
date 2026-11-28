@@ -1,22 +1,26 @@
 #include <string.h>
 #include "bleif_proto.h"
 
-#define CHIPREV_MASK	0xffu
-#define CHIPREV_A1	0x12u
-#define CHIPREV_B0	0x21u
+#define CHIPREV_MASK 0xffu
+#define CHIPREV_A1   0x12u
+#define CHIPREV_B0   0x21u
 
-#define EV_COMMAND_COMPLETE	0x0e
-#define READ_LOCAL_FEATURES	0x1003
+#define EV_COMMAND_COMPLETE 0x0e
+#define READ_LOCAL_FEATURES 0x1003
 /* LE supported, BR/EDR not supported: the controller reports neither,
  * and the host gives up on a controller without them. */
-#define FEATURES_LE_ONLY	0x60
+#define FEATURES_LE_ONLY 0x60
 
-static const struct bleif_patch *const a1[] = { &apollo3_ble_a1_perf, &apollo3_ble_a1_function, &apollo3_ble_a1_nvds };
-static const struct bleif_patch *const b0[] = { &apollo3_ble_b0_perf, &apollo3_ble_b0_function, &apollo3_ble_b0_nvds };
+static const struct bleif_patch *const a1[] = { &apollo3_ble_a1_perf, &apollo3_ble_a1_function,
+						&apollo3_ble_a1_nvds };
+static const struct bleif_patch *const b0[] = { &apollo3_ble_b0_perf, &apollo3_ble_b0_function,
+						&apollo3_ble_b0_nvds };
 
 static const struct bleif_rev revs[] = {
-	{ "A1", &apollo3_ble_a1_copy, a1, 3, &apollo3_ble_a1_perf, &apollo3_ble_a1_nvds, 0x20006054, 0x20006070, 0x20006038 },
-	{ "B0", NULL, b0, 3, &apollo3_ble_b0_perf, &apollo3_ble_b0_nvds, 0x20006858, 0x20006874, 0x20006838 },
+	{ "A1", &apollo3_ble_a1_copy, a1, 3, &apollo3_ble_a1_perf, &apollo3_ble_a1_nvds, 0x20006054,
+	  0x20006070, 0x20006038 },
+	{ "B0", NULL, b0, 3, &apollo3_ble_b0_perf, &apollo3_ble_b0_nvds, 0x20006858, 0x20006874,
+	  0x20006838 },
 };
 
 const struct bleif_rev *bleif_rev(uint32_t chiprev)
@@ -46,8 +50,8 @@ void bleif_edit(struct bleif_edits *ed, unsigned off, const uint8_t *v, unsigned
 	}
 }
 
-void bleif_patch_read(const struct bleif_patch *p, const struct bleif_edits *ed, unsigned off, unsigned n,
-		      uint8_t *out)
+void bleif_patch_read(const struct bleif_patch *p, const struct bleif_edits *ed, unsigned off,
+		      unsigned n, uint8_t *out)
 {
 	memcpy(out, p->data + off, n);
 	for (unsigned k = 0; ed && k < ed->n; k++)
@@ -96,7 +100,8 @@ static uint32_t swap32(uint32_t v)
 
 /* The RAM code's words 2 and 3 take them, byte-swapped; the retention
  * voltage one step up, past 0.75 V. */
-void bleif_trims(const struct bleif_patch *p, uint32_t bandgap, uint32_t retention, struct bleif_edits *ed)
+void bleif_trims(const struct bleif_patch *p, uint32_t bandgap, uint32_t retention,
+		 struct bleif_edits *ed)
 {
 	uint8_t w[4];
 	uint32_t v = swap32(bandgap);
@@ -114,7 +119,8 @@ void bleif_trims(const struct bleif_patch *p, uint32_t bandgap, uint32_t retenti
 }
 
 /* After a 4-byte magic, parameters as tag, 0x06, length, value. */
-int bleif_nvds_set(const struct bleif_patch *p, uint8_t tag, const uint8_t *v, unsigned n, struct bleif_edits *ed)
+int bleif_nvds_set(const struct bleif_patch *p, uint8_t tag, const uint8_t *v, unsigned n,
+		   struct bleif_edits *ed)
 {
 	for (unsigned off = 4; off + 3 <= p->len;) {
 		uint8_t t = p->data[off], len = p->data[off + 2];
@@ -141,8 +147,8 @@ uint8_t bleif_modex_trim(uint32_t word)
 /* CHIPID1 and bits 8-23 of CHIPID0, least significant byte first. */
 void bleif_chip_addr(uint32_t id0, uint32_t id1, uint8_t addr[6])
 {
-	uint8_t lsb[6] = { (uint8_t)id1, (uint8_t)(id1 >> 8), (uint8_t)(id1 >> 16), (uint8_t)(id1 >> 24),
-			   (uint8_t)(id0 >> 8), (uint8_t)(id0 >> 16) };
+	uint8_t lsb[6] = { (uint8_t)id1,         (uint8_t)(id1 >> 8), (uint8_t)(id1 >> 16),
+			   (uint8_t)(id1 >> 24), (uint8_t)(id0 >> 8), (uint8_t)(id0 >> 16) };
 	for (int i = 0; i < 6; i++)
 		addr[i] = lsb[5 - i];
 }
@@ -190,6 +196,7 @@ bool bleif_packet_ok(const uint8_t *p, unsigned n)
 
 void bleif_fix_event(uint8_t *p, unsigned n)
 {
-	if (n >= 14 && p[0] == EV_COMMAND_COMPLETE && (p[3] | p[4] << 8) == READ_LOCAL_FEATURES && !p[5])
+	if (n >= 14 && p[0] == EV_COMMAND_COMPLETE && (p[3] | p[4] << 8) == READ_LOCAL_FEATURES &&
+	    !p[5])
 		p[6 + 4] |= FEATURES_LE_ONLY;
 }

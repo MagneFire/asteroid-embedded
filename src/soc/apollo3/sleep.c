@@ -6,12 +6,12 @@
 #include "sched.h"
 #include "companion/link.h"
 
-#define SCR_SLEEPDEEP	BIT(2)
-#define MCUCTRL_SIMOBUCK1	(MCUCTRL_BASE + 0x350)
-#define CORE_ACT_TRIM		0x3ffu
-#define MEM_ACT_TRIM_SHIFT	16
-#define MEM_ACT_TRIM		0x3fu
-#define SIMOBUCKON		BIT(0)
+#define SCR_SLEEPDEEP      BIT(2)
+#define MCUCTRL_SIMOBUCK1  (MCUCTRL_BASE + 0x350)
+#define CORE_ACT_TRIM      0x3ffu
+#define MEM_ACT_TRIM_SHIFT 16
+#define MEM_ACT_TRIM       0x3fu
+#define SIMOBUCKON         BIT(0)
 
 static uint32_t deep_sleeps, kept_light;
 
@@ -30,12 +30,14 @@ static void buck_lift(void)
 	if (!(readl(PWRCTRL_SUPPLYSTATUS) & SIMOBUCKON))
 		return;
 	uint32_t v = readl(MCUCTRL_SIMOBUCK1);
-	uint32_t core = (v & CORE_ACT_TRIM) + 24, mem = (v >> MEM_ACT_TRIM_SHIFT & MEM_ACT_TRIM) + 9;
+	uint32_t core = (v & CORE_ACT_TRIM) + 24,
+		 mem = (v >> MEM_ACT_TRIM_SHIFT & MEM_ACT_TRIM) + 9;
 	if (core > CORE_ACT_TRIM)
 		core = CORE_ACT_TRIM;
 	if (mem > MEM_ACT_TRIM)
 		mem = MEM_ACT_TRIM;
-	writel((v & ~(CORE_ACT_TRIM | MEM_ACT_TRIM << MEM_ACT_TRIM_SHIFT)) | core | mem << MEM_ACT_TRIM_SHIFT,
+	writel((v & ~(CORE_ACT_TRIM | MEM_ACT_TRIM << MEM_ACT_TRIM_SHIFT)) | core |
+		       mem << MEM_ACT_TRIM_SHIFT,
 	       MCUCTRL_SIMOBUCK1);
 	delay_us(20);
 	writel(v, MCUCTRL_SIMOBUCK1);
@@ -76,8 +78,13 @@ void cpu_idle(bool deep)
 	__asm__ volatile("cpsie i" ::: "memory");
 }
 
-void cpu_idle_limit(enum idle_level level) {}
-void wake_pin(unsigned pin, bool on, bool high) {}
+void cpu_idle_limit(enum idle_level level)
+{
+}
+
+void wake_pin(unsigned pin, bool on, bool high)
+{
+}
 
 void cpu_idle_stats(uint32_t *collapses, uint32_t *cluster_collapses, uint32_t *bailouts)
 {

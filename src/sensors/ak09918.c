@@ -8,20 +8,20 @@
 #include "asteroid.h"
 #include "sensors/ak09918.h"
 
-#define MAG		(board->mag_i2c.addr ? &board->mag_i2c : &board->chips_off.i2c)
-#define BUS		(MAG->bus)
-#define ADDR		0x0c
+#define MAG  (board->mag_i2c.addr ? &board->mag_i2c : &board->chips_off.i2c)
+#define BUS  (MAG->bus)
+#define ADDR 0x0c
 /* narwhal's bus runs at 100 kHz in the vendor's tree. */
-#define BUS_HZ		(board->mag_i2c.addr ? 100000 : 400000)
+#define BUS_HZ (board->mag_i2c.addr ? 100000 : 400000)
 
-#define WIA1		0x00
-#define ST1		0x10
-#define CNTL2		0x31
-#define COMPANY		0x48
-#define DEVICE		0x0c
-#define ST1_DRDY	0x01
-#define ST2_HOFL	0x08
-#define LOST_PERIODS	4
+#define WIA1         0x00
+#define ST1          0x10
+#define CNTL2        0x31
+#define COMPANY      0x48
+#define DEVICE       0x0c
+#define ST1_DRDY     0x01
+#define ST2_HOFL     0x08
+#define LOST_PERIODS 4
 
 static bool checked, present, unsure;
 static uint8_t mode;
@@ -68,7 +68,8 @@ static bool probe(void)
 	}
 	checked = true;
 	present = id[0] == COMPANY && id[1] == DEVICE;
-	log_printf("compass: %s (id %02x %02x)\n", present ? "AK09918" : "no AK09918", id[0], id[1]);
+	log_printf("compass: %s (id %02x %02x)\n", present ? "AK09918" : "no AK09918", id[0],
+		   id[1]);
 	return present;
 }
 
@@ -124,6 +125,8 @@ void ak09918_status(say_fn say)
 {
 	if (checked || misses)
 		say("compass: %s, mode %02x, %lu reads, %lu overflows, %lu errors, %lu restarts, %lu unanswered\n",
-		    !checked ? "not answering" : present ? "AK09918" : "absent", mode, reads, overflows, errors, restarts,
-		    misses);
+		    !checked ? "not answering" :
+		    present  ? "AK09918" :
+			       "absent",
+		    mode, reads, overflows, errors, restarts, misses);
 }

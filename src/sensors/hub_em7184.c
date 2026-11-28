@@ -30,88 +30,93 @@
 #include "hub.h"
 #include "power.h"
 
-#define BUS		(board->hub_pins.i2c.bus)
-#define ADDR		(board->hub_pins.i2c.addr)
-#define GPIO_IRQ	(board->hub_pins.irq)
-#define MPM_PIN_IRQ	(board->hub_pins.mpm)
-#define FIRMWARE	"em7184.fw"
-#define BUS_HZ		384000
+#define BUS         (board->hub_pins.i2c.bus)
+#define ADDR        (board->hub_pins.i2c.addr)
+#define GPIO_IRQ    (board->hub_pins.irq)
+#define MPM_PIN_IRQ (board->hub_pins.mpm)
+#define FIRMWARE    "em7184.fw"
+#define BUS_HZ      384000
 
-#define REG_FIFO_FLUSH		0x32
-#define REG_CHIP_CONTROL	0x34
-#define REG_HOST_STATUS		0x35
-#define REG_CHIP_STATUS		0x37
-#define REG_FIFO_BYTES		0x38
-#define REG_PARAM_ACK		0x3a
-#define REG_PARAM_SAVE		0x3b
-#define REG_WAKE_SRC		0x4d
-#define REG_ERROR		0x50
-#define REG_PARAM_PAGE		0x54
-#define REG_HOST_CONTROL	0x55
-#define REG_PARAM_LOAD		0x5c
-#define REG_PARAM_REQ		0x64
-#define REG_VERSION		0x70
-#define REG_PRODUCT_ID		0x90
-#define REG_UPLOAD_DATA		0x96
-#define REG_CRC			0x97
-#define REG_RESET_REQ		0x9b
+#define REG_FIFO_FLUSH   0x32
+#define REG_CHIP_CONTROL 0x34
+#define REG_HOST_STATUS  0x35
+#define REG_CHIP_STATUS  0x37
+#define REG_FIFO_BYTES   0x38
+#define REG_PARAM_ACK    0x3a
+#define REG_PARAM_SAVE   0x3b
+#define REG_WAKE_SRC     0x4d
+#define REG_ERROR        0x50
+#define REG_PARAM_PAGE   0x54
+#define REG_HOST_CONTROL 0x55
+#define REG_PARAM_LOAD   0x5c
+#define REG_PARAM_REQ    0x64
+#define REG_VERSION      0x70
+#define REG_PRODUCT_ID   0x90
+#define REG_UPLOAD_DATA  0x96
+#define REG_CRC          0x97
+#define REG_RESET_REQ    0x9b
 
-#define FIFO_WINDOW		50
-#define CHIP_CPU_RUN		BIT(0)
-#define CHIP_UPLOAD		BIT(1)
-#define STATUS_UPLOAD_DONE	BIT(1)
-#define STATUS_UPLOAD_ERROR	BIT(2)
-#define STATUS_IDLE		BIT(3)
-#define STATUS_NO_EEPROM	BIT(4)
-#define HOST_AP_SUSPENDED	BIT(5)
-#define ERROR_STACK		0x27
-#define ERROR_MATH		0x30
-#define ERROR_MEMORY		0x40
+#define FIFO_WINDOW         50
+#define CHIP_CPU_RUN        BIT(0)
+#define CHIP_UPLOAD         BIT(1)
+#define STATUS_UPLOAD_DONE  BIT(1)
+#define STATUS_UPLOAD_ERROR BIT(2)
+#define STATUS_IDLE         BIT(3)
+#define STATUS_NO_EEPROM    BIT(4)
+#define HOST_AP_SUSPENDED   BIT(5)
+#define ERROR_STACK         0x27
+#define ERROR_MATH          0x30
+#define ERROR_MEMORY        0x40
 
-#define PAGE_SYSTEM		1
-#define PAGE_SENSORS		3
-#define PAGE_PRODUCT		14
-#define PARAM_META_CONTROL	1
-#define PARAM_FIFO_CONTROL	2
-#define PARAM_STEP_INIT		2
-#define PARAM_CONFIG		31	/* a sensor's config is its id + 31, its info its id */
-#define PARAM_READ_MAX		16
-#define PARAM_WRITE_MAX		8
-#define PARAM_WRITE		0x80
-#define PARAM_POLL_MS		2
-#define PARAM_TRIES		100
+#define PAGE_SYSTEM        1
+#define PAGE_SENSORS       3
+#define PAGE_PRODUCT       14
+#define PARAM_META_CONTROL 1
+#define PARAM_FIFO_CONTROL 2
+#define PARAM_STEP_INIT    2
+#define PARAM_CONFIG       31 /* a sensor's config is its id + 31, its info its id */
+#define PARAM_READ_MAX     16
+#define PARAM_WRITE_MAX    8
+#define PARAM_WRITE        0x80
+#define PARAM_POLL_MS      2
+#define PARAM_TRIES        100
 
-#define ID_ACCEL		1
-#define ID_STEP_COUNTER		19
-#define ID_WRIST_TILT		26
-#define ID_DEBUG		0xf5
-#define ID_TIME_LOW		0xfc
-#define ID_TIME_HIGH		0xfd
-#define ID_META			0xfe
-#define META_OVERFLOW		12
-#define META_WATERMARK		14
-#define META_INITIALIZED	16
+#define ID_ACCEL         1
+#define ID_STEP_COUNTER  19
+#define ID_WRIST_TILT    26
+#define ID_DEBUG         0xf5
+#define ID_TIME_LOW      0xfc
+#define ID_TIME_HIGH     0xfd
+#define ID_META          0xfe
+#define META_OVERFLOW    12
+#define META_WATERMARK   14
+#define META_INITIALIZED 16
 
-#define STEP_INTERVAL_MS	1000
-#define TILT_RATE_HZ		30
-#define ACCEL_RATE_HZ		10
-#define CONFIG_GAP_MS		20
-#define FIFO_SPARE		500
+#define STEP_INTERVAL_MS 1000
+#define TILT_RATE_HZ     30
+#define ACCEL_RATE_HZ    10
+#define CONFIG_GAP_MS    20
+#define FIFO_SPARE       500
 
-#define FW_SIGNATURE		0x652a
-#define FW_HEADER		16
-#define UPLOAD_CHUNK		32
-#define RESET_MS		1000
-#define RUN_MS			100
-#define START_POLL_MS		10
-#define INIT_MS			2000
-#define CHECK_MS		2000
-#define CHECK_MAX_MS		10000
-#define DRAIN_MS		60000
-#define PIN_STUCK_MS		100
-#define RESTARTS		3
+#define FW_SIGNATURE  0x652a
+#define FW_HEADER     16
+#define UPLOAD_CHUNK  32
+#define RESET_MS      1000
+#define RUN_MS        100
+#define START_POLL_MS 10
+#define INIT_MS       2000
+#define CHECK_MS      2000
+#define CHECK_MAX_MS  10000
+#define DRAIN_MS      60000
+#define PIN_STUCK_MS  100
+#define RESTARTS      3
 
-enum state { S_OFF, S_START, S_READY, S_FAILED };
+enum state {
+	S_OFF,
+	S_START,
+	S_READY,
+	S_FAILED
+};
 
 static enum state state;
 static uint32_t state_t, poll_t;
@@ -130,7 +135,11 @@ static volatile int16_t accel[3];
 static bool accel_on;
 static volatile uint32_t tilts, events, fifo_bytes, overflows, corrupt_reads, irqs, chains, errors;
 static uint8_t wake_prev;
-static struct { uint8_t id, a, b; } metas[8];
+
+static struct {
+	uint8_t id, a, b;
+} metas[8];
+
 static volatile unsigned meta_head, meta_tail;
 static char debug_text[13];
 static volatile bool debug_pending;
@@ -246,19 +255,47 @@ static int sensor_rate(uint8_t id, uint16_t rate)
 static int event_size(uint8_t id)
 {
 	switch (id) {
-	case 0: case 17: case 18: case 22: case 23: case 24: case 25: case 26: case 30:
+	case 0:
+	case 17:
+	case 18:
+	case 22:
+	case 23:
+	case 24:
+	case 25:
+	case 26:
+	case 30:
 		return 0;
-	case 21: case 28:
+	case 21:
+	case 28:
 		return 1;
-	case 5: case 7: case 8: case 12: case 13: case 19: case 31: case ID_TIME_LOW: case ID_TIME_HIGH:
+	case 5:
+	case 7:
+	case 8:
+	case 12:
+	case 13:
+	case 19:
+	case 31:
+	case ID_TIME_LOW:
+	case ID_TIME_HIGH:
 		return 2;
-	case 6: case 29: case ID_META:
+	case 6:
+	case 29:
+	case ID_META:
 		return 3;
-	case 1: case 2: case 3: case 4: case 9: case 10:
+	case 1:
+	case 2:
+	case 3:
+	case 4:
+	case 9:
+	case 10:
 		return 7;
-	case 11: case 15: case 20:
+	case 11:
+	case 15:
+	case 20:
 		return 10;
-	case 14: case 16: case ID_DEBUG:
+	case 14:
+	case 16:
+	case ID_DEBUG:
 		return 13;
 	default:
 		return -1;
@@ -497,14 +534,15 @@ static bool boot(void)
 	if (!fw)
 		return false;
 	uint32_t text = size >= FW_HEADER ? le16(fw + 12) : 0, crc;
-	if (size < FW_HEADER || le16(fw) != FW_SIGNATURE || FW_HEADER + text > size || (size - FW_HEADER) % 4 ||
-	    text % 4) {
+	if (size < FW_HEADER || le16(fw) != FW_SIGNATURE || FW_HEADER + text > size ||
+	    (size - FW_HEADER) % 4 || text % 4) {
 		log_printf("hub: %s: not a hub image (%lu bytes)\n", FIRMWARE, (unsigned long)size);
 		return false;
 	}
 	fw_crc = le32(fw + 4);
 	if ((crc = image_crc(fw + FW_HEADER, text)) != fw_crc) {
-		log_printf("hub: %s: crc %08lx, header says %08lx\n", FIRMWARE, (unsigned long)crc, (unsigned long)fw_crc);
+		log_printf("hub: %s: crc %08lx, header says %08lx\n", FIRMWARE, (unsigned long)crc,
+			   (unsigned long)fw_crc);
 		return false;
 	}
 
@@ -515,9 +553,11 @@ static bool boot(void)
 		delay_ms(10);
 		wdt_feed();
 		r = rd(REG_CHIP_STATUS, &st, 1);
-	} while ((r || !(st & STATUS_IDLE) || !(st & (STATUS_UPLOAD_DONE | STATUS_UPLOAD_ERROR | STATUS_NO_EEPROM))) &&
+	} while ((r || !(st & STATUS_IDLE) ||
+		  !(st & (STATUS_UPLOAD_DONE | STATUS_UPLOAD_ERROR | STATUS_NO_EEPROM))) &&
 		 time_ms() - t0 < RESET_MS);
-	log_printf("hub: reset, chip status %02x (%d) after %lu ms\n", st, r, (unsigned long)(time_ms() - t0));
+	log_printf("hub: reset, chip status %02x (%d) after %lu ms\n", st, r,
+		   (unsigned long)(time_ms() - t0));
 
 	uint8_t buf[1 + UPLOAD_CHUNK];
 	unsigned step = UPLOAD_CHUNK;
@@ -542,12 +582,13 @@ static bool boot(void)
 	if (!r)
 		r = rd(REG_CRC, c, 4);
 	if (r || le32(c) != fw_crc) {
-		log_printf("hub: upload failed (%d), crc %08lx, image %08lx\n", r, r ? 0ul : (unsigned long)le32(c),
-			   (unsigned long)fw_crc);
+		log_printf("hub: upload failed (%d), crc %08lx, image %08lx\n", r,
+			   r ? 0ul : (unsigned long)le32(c), (unsigned long)fw_crc);
 		return false;
 	}
-	log_printf("hub: %lu bytes uploaded in %lu ms, %u per write, crc %08lx\n", (unsigned long)(size - FW_HEADER),
-		   (unsigned long)(time_ms() - t0), step, (unsigned long)fw_crc);
+	log_printf("hub: %lu bytes uploaded in %lu ms, %u per write, crc %08lx\n",
+		   (unsigned long)(size - FW_HEADER), (unsigned long)(time_ms() - t0), step,
+		   (unsigned long)fw_crc);
 	delay_ms(RUN_MS);
 	if ((r = set_bits(REG_CHIP_CONTROL, CHIP_CPU_RUN, true))) {
 		log_printf("hub: cpu run failed (%d)\n", r);
@@ -565,7 +606,8 @@ static void configure(void)
 	uint8_t fifo[8], meta[8], info[16];
 	int r = param_read(PAGE_SYSTEM, PARAM_FIFO_CONTROL, fifo, sizeof fifo);
 	uint16_t fifo_size = le16(fifo + 2);
-	log_printf("hub: fifo %u bytes, watermark %u (%d)\n", r ? 0 : fifo_size, r ? 0 : le16(fifo), r);
+	log_printf("hub: fifo %u bytes, watermark %u (%d)\n", r ? 0 : fifo_size, r ? 0 : le16(fifo),
+		   r);
 	if (!r && fifo_size > FIFO_SPARE) {
 		fifo[0] = (uint8_t)(fifo_size - FIFO_SPARE);
 		fifo[1] = (uint8_t)((fifo_size - FIFO_SPARE) >> 8);
@@ -582,8 +624,10 @@ static void configure(void)
 	static const uint8_t ids[] = { ID_STEP_COUNTER, ID_WRIST_TILT };
 	for (unsigned i = 0; i < ARRAY_SIZE(ids); i++) {
 		r = param_read(PAGE_SENSORS, ids[i], info, sizeof info);
-		log_printf("hub: sensor %u: type %u driver %u.%u, max rate %u, fifo max %u, event %u bytes (%d)\n", ids[i],
-			   info[0], info[1], info[2], le16(info + 8), le16(info + 12), info[14], r);
+		log_printf(
+			"hub: sensor %u: type %u driver %u.%u, max rate %u, fifo max %u, event %u bytes (%d)\n",
+			ids[i], info[0], info[1], info[2], le16(info + 8), le16(info + 12),
+			info[14], r);
 	}
 	/* The count carries on across a restart of the hub. */
 	uint16_t start = steps == HUB_NONE ? 0 : (uint16_t)steps;
@@ -639,16 +683,31 @@ static void health(void)
 static void log_pending(void)
 {
 	static const char *const names[] = {
-		"?", "flush complete", "rate changed", "power mode changed", "error", "mag transient", "cal status",
-		"stillness", "algorithm slowdown", "cal stable", "?", "sensor error", "fifo overflow", "dynamic range",
-		"fifo watermark", "self test", "initialized",
+		"?",
+		"flush complete",
+		"rate changed",
+		"power mode changed",
+		"error",
+		"mag transient",
+		"cal status",
+		"stillness",
+		"algorithm slowdown",
+		"cal stable",
+		"?",
+		"sensor error",
+		"fifo overflow",
+		"dynamic range",
+		"fifo watermark",
+		"self test",
+		"initialized",
 	};
 	while (meta_tail != meta_head) {
 		barrier();
 		uint8_t id = metas[meta_tail].id, a = metas[meta_tail].a, b = metas[meta_tail].b;
 		barrier();
 		meta_tail = (meta_tail + 1) % ARRAY_SIZE(metas);
-		log_printf("hub: meta %s %02x %02x\n", id < ARRAY_SIZE(names) ? names[id] : "?", a, b);
+		log_printf("hub: meta %s %02x %02x\n", id < ARRAY_SIZE(names) ? names[id] : "?", a,
+			   b);
 	}
 	if (debug_pending) {
 		barrier();
@@ -660,7 +719,8 @@ static void log_pending(void)
 static bool em7184_init(void)
 {
 	gpio_config(GPIO_IRQ, 0, GPIO_INPUT, GPIO_PULL_DOWN, 2);
-	int r = i2c_init(BUS, board->hub_pins.i2c.sda, board->hub_pins.i2c.scl, board->hub_pins.i2c.func, BUS_HZ);
+	int r = i2c_init(BUS, board->hub_pins.i2c.sda, board->hub_pins.i2c.scl,
+			 board->hub_pins.i2c.func, BUS_HZ);
 	if (!r)
 		r = rd(REG_PRODUCT_ID, product, sizeof product);
 	if (r) {
@@ -669,7 +729,8 @@ static bool em7184_init(void)
 		return false;
 	}
 	bus_ok = true;
-	log_printf("hub: product %02x revision %02x, irq %u\n", product[0], product[1], gpio_get(GPIO_IRQ));
+	log_printf("hub: product %02x revision %02x, irq %u\n", product[0], product[1],
+		   gpio_get(GPIO_IRQ));
 	if (!boot()) {
 		enter(S_FAILED);
 		return false;
@@ -711,7 +772,8 @@ static void em7184_poll(void)
 		kick = true;
 	/* Checked after a quiet spell, or anyway after a while: a hub that
 	 * holds its pin high keeps the chains going and is never quiet. */
-	if (check_due && !busy && (now - chain_end_t >= CHECK_MS || now - check_t >= CHECK_MAX_MS)) {
+	if (check_due && !busy &&
+	    (now - chain_end_t >= CHECK_MS || now - check_t >= CHECK_MAX_MS)) {
 		check_due = false;
 		check_t = now;
 		health();
@@ -806,7 +868,8 @@ static bool em7184_can_sleep(void)
 		return false;
 	if (state != S_READY)
 		return true;
-	return !busy && !kick && !(gpio_get(GPIO_IRQ) && time_ms() - chain_end_t < 5 * PIN_STUCK_MS);
+	return !busy && !kick &&
+	       !(gpio_get(GPIO_IRQ) && time_ms() - chain_end_t < 5 * PIN_STUCK_MS);
 }
 
 /* Told once per sleep, not at every cluster collapse: the flag is
@@ -825,8 +888,9 @@ static void em7184_sleep(bool asleep)
 static void em7184_status(say_fn say)
 {
 	static const char *const names[] = { "off", "starting", "ready", "failed" };
-	say("hub: %s, product %02x rev %02x, rom %04x ram %04x, image crc %08lx, %u restarts\n", names[state], product[0],
-	    product[1], le16(version), le16(version + 2), (unsigned long)fw_crc, restarts);
+	say("hub: %s, product %02x rev %02x, rom %04x ram %04x, image crc %08lx, %u restarts\n",
+	    names[state], product[0], product[1], le16(version), le16(version + 2),
+	    (unsigned long)fw_crc, restarts);
 	if (bus_ok) {
 		uint8_t chip_ctrl = 0, host = 0, control = 0, err = 0, wake = 0, c[2] = { 0, 0 };
 		claim();
@@ -850,10 +914,12 @@ static void em7184_status(say_fn say)
 	}
 	say("hub: steps %ld, %lu tilts, %lu irqs, %lu reads, %lu bytes, %lu events, %lu overflows, %lu corrupt, %lu errors, "
 	    "piece %u, ap %s, irq pin %u\n",
-	    steps == HUB_NONE ? -1L : (long)steps, (unsigned long)tilts, (unsigned long)irqs, (unsigned long)chains,
-	    (unsigned long)fifo_bytes, (unsigned long)events, (unsigned long)overflows, (unsigned long)corrupt_reads,
-	    (unsigned long)errors, chunk, ap_suspended ? "suspended" : "awake", gpio_get(GPIO_IRQ));
-	say("hub: accelerometer %s %d %d %d\n", accel_on ? "on" : "off", accel[0], accel[1], accel[2]);
+	    steps == HUB_NONE ? -1L : (long)steps, (unsigned long)tilts, (unsigned long)irqs,
+	    (unsigned long)chains, (unsigned long)fifo_bytes, (unsigned long)events,
+	    (unsigned long)overflows, (unsigned long)corrupt_reads, (unsigned long)errors, chunk,
+	    ap_suspended ? "suspended" : "awake", gpio_get(GPIO_IRQ));
+	say("hub: accelerometer %s %d %d %d\n", accel_on ? "on" : "off", accel[0], accel[1],
+	    accel[2]);
 }
 
 const struct hub_driver hub_em7184 = {

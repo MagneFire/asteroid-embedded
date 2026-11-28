@@ -20,41 +20,55 @@
 #include "gpu/sgx_draw.h"
 #include "gpu/sgx_scene_data.h"
 
-#define SIZE		SGX_DRAW_SIZE
-#define PITCH		(SIZE * 4)
-#define ATLAS_GPU	0x10000000u
-#define ATLAS2_GPU	0x18000000u
-#define LAYER_GPU	0x20000000u
-#define VERT_GPU	0x30000000u
-#define ATLAS_BYTES	(480 * 1440 * 4)
+#define SIZE        SGX_DRAW_SIZE
+#define PITCH       (SIZE * 4)
+#define ATLAS_GPU   0x10000000u
+#define ATLAS2_GPU  0x18000000u
+#define LAYER_GPU   0x20000000u
+#define VERT_GPU    0x30000000u
+#define ATLAS_BYTES (480 * 1440 * 4)
 
 static struct {
 	uint32_t layer[SIZE * SIZE] __attribute__((aligned(4096)));
 	uint32_t ref[SIZE * SIZE] __attribute__((aligned(4096)));
 } mem __attribute__((aligned(4096)));
+
 uintptr_t gpu_host_base;
 
 static uint32_t dram[SIZE * SIZE], tile[SIZE * SIZE], snap[SIZE * SIZE];
-static uint8_t atlas_mem[ATLAS_BYTES] __attribute__((aligned(4096))), atlas2_mem[ATLAS_BYTES] __attribute__((aligned(4096)));
+static uint8_t atlas_mem[ATLAS_BYTES] __attribute__((aligned(4096))),
+	atlas2_mem[ATLAS_BYTES] __attribute__((aligned(4096)));
 static float vmem[SGX_SCENE_VERTICES_SIZE / 4];
 
 static int failures;
-#define CHECK(cond, ...) \
-	do { \
-		if (!(cond)) { \
+#define CHECK(cond, ...)                                            \
+	do {                                                        \
+		if (!(cond)) {                                      \
 			printf("FAIL %s:%d: ", __FILE__, __LINE__); \
-			printf(__VA_ARGS__); \
-			printf("\n"); \
-			failures++; \
-		} \
+			printf(__VA_ARGS__);                        \
+			printf("\n");                               \
+			failures++;                                 \
+		}                                                   \
 	} while (0)
 
 /* --- the firmware around it */
 
 static char logs[4096];
-void rotation_buffer(uint32_t *buf, uint32_t stride) {}
-uint32_t time_ms(void) { return 0; }
-uint32_t time_us(void) { return 0; }
+
+void rotation_buffer(uint32_t *buf, uint32_t stride)
+{
+}
+
+uint32_t time_ms(void)
+{
+	return 0;
+}
+
+uint32_t time_us(void)
+{
+	return 0;
+}
+
 void log_printf(const char *fmt, ...)
 {
 	size_t n = strlen(logs);
@@ -78,6 +92,7 @@ static int layer_row(const void *addr, uint32_t size, int *rows)
 }
 
 static unsigned cleans, invalidates;
+
 void dcache_clean_range(const void *addr, uint32_t size)
 {
 	int n, y = layer_row(addr, size, &n);
@@ -85,6 +100,7 @@ void dcache_clean_range(const void *addr, uint32_t size)
 		memcpy(&dram[y * SIZE], &mem.layer[y * SIZE], (size_t)n * PITCH);
 	cleans++;
 }
+
 void dcache_invalidate_range(const void *addr, uint32_t size)
 {
 	int n, y = layer_row(addr, size, &n);
@@ -92,7 +108,11 @@ void dcache_invalidate_range(const void *addr, uint32_t size)
 		memcpy(&mem.layer[y * SIZE], &dram[y * SIZE], (size_t)n * PITCH);
 	invalidates++;
 }
-void dcache_clean_invalidate_range(const void *addr, uint32_t size) { dcache_clean_range(addr, size); }
+
+void dcache_clean_invalidate_range(const void *addr, uint32_t size)
+{
+	dcache_clean_range(addr, size);
+}
 
 /* --- the GPU, faked */
 
@@ -102,17 +122,36 @@ static uint8_t rows_format = 0x0d;
 static unsigned frames, halts, max_draws;
 static unsigned atlases_given;
 
-bool gpu_ready(void) { return running; }
+bool gpu_ready(void)
+{
+	return running;
+}
+
 void sgx_halt(void)
 {
 	halts++;
 	running = false;
 	failed = true;
 }
-bool sgx_failed(void) { return failed; }
-uint32_t sgx_generation(void) { return generation; }
-void sgx_log_state(void) {}
-bool sgx_draw_setup(void) { return running; }
+
+bool sgx_failed(void)
+{
+	return failed;
+}
+
+uint32_t sgx_generation(void)
+{
+	return generation;
+}
+
+void sgx_log_state(void)
+{
+}
+
+bool sgx_draw_setup(void)
+{
+	return running;
+}
 
 uint32_t sgx_draw_map(uint32_t phys, uint32_t size)
 {
@@ -143,14 +182,40 @@ void *sgx_draw_vertices(uint32_t bytes, uint32_t *gpu)
 	return p;
 }
 
-void sgx_draw_discard(void) { vused = 0; }
-void sgx_draw_target(uint32_t gpu_addr) { target = gpu_addr; }
-uint32_t sgx_draw_get_target(void) { return target; }
-void sgx_draw_rows_format(uint8_t format) { rows_format = format; }
-const char *sgx_draw_failure(void) { return refused ? "fake refusal" : "fake failure"; }
-bool sgx_draw_refused(void) { return refused; }
+void sgx_draw_discard(void)
+{
+	vused = 0;
+}
 
-static bool power_of_two(uint32_t v) { return !(v & (v - 1)); }
+void sgx_draw_target(uint32_t gpu_addr)
+{
+	target = gpu_addr;
+}
+
+uint32_t sgx_draw_get_target(void)
+{
+	return target;
+}
+
+void sgx_draw_rows_format(uint8_t format)
+{
+	rows_format = format;
+}
+
+const char *sgx_draw_failure(void)
+{
+	return refused ? "fake refusal" : "fake failure";
+}
+
+bool sgx_draw_refused(void)
+{
+	return refused;
+}
+
+static bool power_of_two(uint32_t v)
+{
+	return !(v & (v - 1));
+}
 
 static const uint8_t *texels(uint32_t gpu)
 {
@@ -168,7 +233,8 @@ static const char *invalid(const struct sgx_frame *f)
 	static char why[96];
 	if (!running)
 		return "a frame while the GPU is off";
-	if (f->clear || rows_format != 0x0c || target != LAYER_GPU || !f->n || f->n > SGX_DRAW_MAX_DRAWS)
+	if (f->clear || rows_format != 0x0c || target != LAYER_GPU || !f->n ||
+	    f->n > SGX_DRAW_MAX_DRAWS)
 		return "a frame of another clear, format, target or size";
 	if (layer_phys != (uint32_t)((uintptr_t)mem.layer - gpu_host_base))
 		return "another layer mapped";
@@ -177,11 +243,13 @@ static const char *invalid(const struct sgx_frame *f)
 		bool flat = d->kind == SGX_DRAW_FLAT;
 		uint32_t bytes = d->count * (flat ? 24u : d->kind == SGX_DRAW_COLOURED ? 32u : 16u);
 		snprintf(why, sizeof why, "draw %u of %u", i, f->n);
-		if (!d->count || d->count % 3 || d->count > SGX_DRAW_MAX_VERTS || d->verts < VERT_GPU ||
-		    d->verts - VERT_GPU + bytes > vused || flat != !i || (flat && d->blend))
+		if (!d->count || d->count % 3 || d->count > SGX_DRAW_MAX_VERTS ||
+		    d->verts < VERT_GPU || d->verts - VERT_GPU + bytes > vused || flat != !i ||
+		    (flat && d->blend))
 			return why;
-		if (!flat && (!d->blend || d->linear || d->tiled || d->width % 32 || power_of_two(d->width) ||
-			      power_of_two(d->height) || d->width > 2048 || d->height > 2048 || !texels(d->tex)))
+		if (!flat && (!d->blend || d->linear || d->tiled || d->width % 32 ||
+			      power_of_two(d->width) || power_of_two(d->height) ||
+			      d->width > 2048 || d->height > 2048 || !texels(d->tex)))
 			return why;
 	}
 	return NULL;
@@ -208,7 +276,8 @@ static bool owns(const double *a, const double *b)
 
 static unsigned flat_pixels;
 
-static void triangle(const float *v0, const float *v1, const float *v2, unsigned floats, const struct sgx_draw *d)
+static void triangle(const float *v0, const float *v1, const float *v2, unsigned floats,
+		     const struct sgx_draw *d)
 {
 	const float *src[3] = { v0, v1, v2 };
 	double p[3][2];
@@ -240,9 +309,10 @@ static void triangle(const float *v0, const float *v1, const float *v2, unsigned
 	for (int y = lo[1]; y <= hi[1]; y++)
 		for (int x = lo[0]; x <= hi[0]; x++) {
 			double px = x + 0.5, py = y + 0.5;
-			double e0 = edge(b, c, px, py), e1 = edge(c, a, px, py), e2 = edge(a, b, px, py);
-			if (e0 < 0 || e1 < 0 || e2 < 0 || (e0 == 0 && !owns(b, c)) || (e1 == 0 && !owns(c, a)) ||
-			    (e2 == 0 && !owns(a, b)))
+			double e0 = edge(b, c, px, py), e1 = edge(c, a, px, py),
+			       e2 = edge(a, b, px, py);
+			if (e0 < 0 || e1 < 0 || e2 < 0 || (e0 == 0 && !owns(b, c)) ||
+			    (e1 == 0 && !owns(c, a)) || (e2 == 0 && !owns(a, b)))
 				continue;
 			double w[3];
 			w[o[0]] = e0 / area;
@@ -274,7 +344,8 @@ static void triangle(const float *v0, const float *v1, const float *v2, unsigned
 						double c = 0;
 						for (int j = 0; j < 3; j++)
 							c += w[j] * src[j][4 + ch[k]];
-						s[k] = (uint8_t)scale8(s[k], (uint32_t)(c * 255.0 + 0.5));
+						s[k] = (uint8_t)scale8(s[k],
+								       (uint32_t)(c * 255.0 + 0.5));
 					}
 				} else if (d->alpha != 255)
 					for (int k = 0; k < 4; k++)
@@ -300,6 +371,7 @@ static struct {
 	struct sgx_draw draws[SGX_DRAW_MAX_DRAWS];
 	uint32_t at_kick[SIZE * SIZE], layer[SIZE * SIZE];
 } kicked;
+
 static float kicked_v[SGX_SCENE_VERTICES_SIZE / 4];
 static uint32_t tickets;
 static bool finish_ok = true;
@@ -311,10 +383,13 @@ static void render(void)
 	memset(tile, 0, sizeof tile);
 	for (unsigned i = 0; i < kicked.n; i++) {
 		const struct sgx_draw *d = &kicked.draws[i];
-		unsigned floats = d->kind == SGX_DRAW_FLAT ? 6 : d->kind == SGX_DRAW_COLOURED ? 8 : 4;
+		unsigned floats = d->kind == SGX_DRAW_FLAT     ? 6 :
+				  d->kind == SGX_DRAW_COLOURED ? 8 :
+								 4;
 		const float *v = kicked_v + (d->verts - VERT_GPU) / 4;
 		for (unsigned k = 0; k + 2 < d->count; k += 3)
-			triangle(v + k * floats, v + (k + 1) * floats, v + (k + 2) * floats, floats, d);
+			triangle(v + k * floats, v + (k + 1) * floats, v + (k + 2) * floats, floats,
+				 d);
 	}
 }
 
@@ -325,7 +400,8 @@ uint32_t sgx_draw_kick(const struct sgx_frame *f, struct sgx_times *t)
 	const char *why = invalid(f);
 	CHECK(!why, "%s", why);
 	/* No line the CPU wrote may be left uncleaned while the GPU works. */
-	CHECK(!memcmp(dram, mem.layer, sizeof dram), "the layer has uncleaned lines when a frame starts");
+	CHECK(!memcmp(dram, mem.layer, sizeof dram),
+	      "the layer has uncleaned lines when a frame starts");
 	if (f->n > max_draws)
 		max_draws = f->n;
 	t->ta_us = t->render_us = 100;
@@ -353,16 +429,21 @@ bool sgx_draw_finish(uint32_t ticket, struct sgx_times *t)
 	kicked.busy = false;
 	finishes++;
 	t->render_us = 100;
-	CHECK(!memcmp(kicked.layer, mem.layer, sizeof mem.layer), "the CPU wrote a layer the GPU was painting");
+	CHECK(!memcmp(kicked.layer, mem.layer, sizeof mem.layer),
+	      "the CPU wrote a layer the GPU was painting");
 	if (!finish_ok)
 		return false;
 	render();
-	CHECK(!memcmp(kicked.at_kick, tile, sizeof tile), "what a rendering scene samples changed under it");
+	CHECK(!memcmp(kicked.at_kick, tile, sizeof tile),
+	      "what a rendering scene samples changed under it");
 	memcpy(dram, tile, sizeof dram);
 	return true;
 }
 
-bool sgx_draw_busy(void) { return kicked.busy; }
+bool sgx_draw_busy(void)
+{
+	return kicked.busy;
+}
 
 bool sgx_draw_frame(const struct sgx_frame *f, struct sgx_times *t)
 {
@@ -373,6 +454,7 @@ bool sgx_draw_frame(const struct sgx_frame *f, struct sgx_times *t)
 /* --- what the calls are given */
 
 static uint32_t seed = 1234;
+
 static uint32_t rnd(void)
 {
 	seed = seed * 1664525u + 1013904223u;
@@ -388,7 +470,8 @@ static uint8_t big[100 * 160 * 4];
 static uint32_t premul(uint32_t c)
 {
 	uint32_t a = c >> 24;
-	return scale8(c & 0xff, a) | scale8(c >> 8 & 0xff, a) << 8 | scale8(c >> 16 & 0xff, a) << 16 | a << 24;
+	return scale8(c & 0xff, a) | scale8(c >> 8 & 0xff, a) << 8 |
+	       scale8(c >> 16 & 0xff, a) << 16 | a << 24;
 }
 
 static void fill_inputs(void)
@@ -414,18 +497,20 @@ struct api {
 	bool (*begin)(uint32_t *, uint32_t, uint32_t, uint32_t);
 	void (*rclip)(const float *);
 	void (*rect)(float, float, float, float, const int32_t *, uint32_t, bool);
-	bool (*texture)(const uint8_t *, uint32_t, uint32_t, uint32_t, int, int, int, int, int, const int32_t *, uint32_t,
-			bool);
-	bool (*rounded)(float, float, float, float, const float *, float, const int32_t *, uint32_t, uint32_t);
+	bool (*texture)(const uint8_t *, uint32_t, uint32_t, uint32_t, int, int, int, int, int,
+			const int32_t *, uint32_t, bool);
+	bool (*rounded)(float, float, float, float, const float *, float, const int32_t *, uint32_t,
+			uint32_t);
 	void (*cpu)(uint32_t, uint32_t);
 	void (*sync)(void);
 	void (*end)(void);
 };
 
-static const struct api gpu_api = { paint_begin, paint_rounded_clip, paint_rect, paint_texture,
-				    paint_rounded, paint_cpu,		 paint_sync, paint_end };
-static const struct api soft_api = { soft_paint_begin,   soft_paint_rounded_clip, soft_paint_rect, soft_paint_texture,
-				     soft_paint_rounded, soft_paint_cpu,	  soft_paint_sync, soft_paint_end };
+static const struct api gpu_api = { paint_begin,   paint_rounded_clip, paint_rect, paint_texture,
+				    paint_rounded, paint_cpu,          paint_sync, paint_end };
+static const struct api soft_api = { soft_paint_begin,   soft_paint_rounded_clip, soft_paint_rect,
+				     soft_paint_texture, soft_paint_rounded,      soft_paint_cpu,
+				     soft_paint_sync,    soft_paint_end };
 
 static const int32_t all[4] = { 0, 0, SIZE, SIZE };
 static bool returned[64];
@@ -441,26 +526,30 @@ static void glyphs(const struct api *a, int x, int y, int n, const int32_t *clip
 {
 	static const uint32_t tints[] = { 0xffffffffu, 0xff2040c0u, 0x80402010u, 0xff00ff00u };
 	for (int i = 0; i < n; i++)
-		note(a->texture(glyph[i % 4], GW, GW, GH, PAINT_ALPHA, x + (i % 16) * (GW + 2), y + (i / 16) * (GH + 2), GW,
-				GH, clip, tints[i % 4], false));
+		note(a->texture(glyph[i % 4], GW, GW, GH, PAINT_ALPHA, x + (i % 16) * (GW + 2),
+				y + (i / 16) * (GH + 2), GW, GH, clip, tints[i % 4], false));
 }
 
 /* Everything the GPU paints, over an opaque background. */
 static void full(const struct api *a, uint32_t *buf)
 {
-	const float r10[4] = { 10, 10, 10, 10 }, mixed[4] = { 0, 6.5f, 20, 3 }, pill[4] = { 7.5f, 7.5f, 7.5f, 7.5f };
+	const float r10[4] = { 10, 10, 10, 10 }, mixed[4] = { 0, 6.5f, 20, 3 },
+		    pill[4] = { 7.5f, 7.5f, 7.5f, 7.5f };
 	const int32_t left[4] = { 0, 0, 180, SIZE }, top[4] = { 0, 0, SIZE, 128 };
 	a->begin(buf, SIZE, SIZE, SIZE);
 	a->rect(0, 0, SIZE, SIZE, all, 0xff402010u, true);
 	a->rect(10, 10, 100, 60, all, 0xffffffffu, false);
 	a->rect(50.4f, 40.6f, 150, 90, all, 0x80402000u, false);
 	glyphs(a, 20, 100, 24, top);
-	note(a->texture(img_pm, 160, 40, 30, PAINT_RGBA_PREMULTIPLIED, 200, 10, 40, 30, all, 0xffffffffu, false));
+	note(a->texture(img_pm, 160, 40, 30, PAINT_RGBA_PREMULTIPLIED, 200, 10, 40, 30, all,
+			0xffffffffu, false));
 	note(a->texture(img_st, 128, 32, 24, PAINT_RGBA, 250, 50, 32, 24, all, 0x80808080u, false));
 	note(a->texture(img_rgb, 63, 21, 20, PAINT_RGB, 10, 200, 21, 20, all, 0xffffffffu, false));
-	note(a->texture(img_pm, 160, 40, 30, PAINT_RGBA_PREMULTIPLIED, 40, 240, 80, 60, all, 0xffffffffu, false));
+	note(a->texture(img_pm, 160, 40, 30, PAINT_RGBA_PREMULTIPLIED, 40, 240, 80, 60, all,
+			0xffffffffu, false));
 	note(a->texture(img_st, 128, 32, 24, PAINT_RGBA, 150, 250, 32, 24, all, 0xff2080c0u, true));
-	note(a->texture(img_pm, 160, 40, 30, PAINT_RGBA_PREMULTIPLIED, 290, 300, 40, 30, all, 0x40404040u, false));
+	note(a->texture(img_pm, 160, 40, 30, PAINT_RGBA_PREMULTIPLIED, 290, 300, 40, 30, all,
+			0x40404040u, false));
 	note(a->rounded(120, 180, 220, 230, r10, 0, left, 0xff00a0ffu, 0xff00a0ffu));
 	note(a->rounded(130, 260, 300, 315, mixed, 0, all, 0xc0604020u, 0xc0604020u));
 	note(a->rounded(20, 290, 100, 305, pill, 0, all, 0xffc0c0c0u, 0xffc0c0c0u));
@@ -481,7 +570,8 @@ static void partial(const struct api *a, uint32_t *buf)
 		a->rect(30, 40, 260, 70, c, 0xc0808080u, false);
 		glyphs(a, 30, 45, 20, c);
 		note(a->rounded(180, 30, 240, 120, r6, 0, c, 0xff8000ffu, 0xff8000ffu));
-		note(a->texture(img_pm, 160, 40, 30, PAINT_RGBA_PREMULTIPLIED, 190, 150, 40, 30, c, 0xffffffffu, false));
+		note(a->texture(img_pm, 160, 40, 30, PAINT_RGBA_PREMULTIPLIED, 190, 150, 40, 30, c,
+				0xffffffffu, false));
 	}
 	a->end();
 }
@@ -511,7 +601,8 @@ static void left_out(const struct api *a, uint32_t *buf)
 	a->begin(buf, SIZE, SIZE, SIZE);
 	a->rect(0, 0, SIZE, SIZE, all, 0xff204060u, true);
 	glyphs(a, 10, 10, 8, all);
-	note(a->texture(glyph[0], GW, GW, GH, PAINT_ALPHA, 100, 100, GW * 2, GH * 2, all, 0xffffffffu, false));
+	note(a->texture(glyph[0], GW, GW, GH, PAINT_ALPHA, 100, 100, GW * 2, GH * 2, all,
+			0xffffffffu, false));
 	glyphs(a, 10, 60, 8, all);
 	note(a->rounded(150, 150, 250, 250, r8, 2, all, 0xff0000ffu, 0xffffffffu));
 	a->rect(160, 160, 240, 240, all, 0x80ffffffu, false);
@@ -526,7 +617,8 @@ static void many(const struct api *a, uint32_t *buf)
 	glyphs(a, 0, 0, 16 * 16, all);
 	glyphs(a, 3, 5, 16 * 16, all);
 	for (int i = 0; i < 150; i++)
-		note(a->texture(img_pm, 160, 40, 30, PAINT_RGBA_PREMULTIPLIED, (i * 37) % 300, (i * 53) % 300, 40, 30, all,
+		note(a->texture(img_pm, 160, 40, 30, PAINT_RGBA_PREMULTIPLIED, (i * 37) % 300,
+				(i * 53) % 300, 40, 30, all,
 				(uint32_t)(i % 2 ? 0x60 : 0xc0) * 0x01010101u, false));
 	a->end();
 }
@@ -537,8 +629,8 @@ static void crowded(const struct api *a, uint32_t *buf)
 	a->begin(buf, SIZE, SIZE, SIZE);
 	a->rect(0, 0, SIZE, SIZE, all, 0xff000000u, true);
 	for (int i = 0; i < 40; i++)
-		note(a->texture(big + i * 4 * 1, 640, 100, 100, PAINT_RGBA_PREMULTIPLIED, (i * 41) % 260, (i * 67) % 260, 100,
-				100, all, 0xffffffffu, false));
+		note(a->texture(big + i * 4 * 1, 640, 100, 100, PAINT_RGBA_PREMULTIPLIED,
+				(i * 41) % 260, (i * 67) % 260, 100, 100, all, 0xffffffffu, false));
 	a->end();
 }
 
@@ -598,14 +690,15 @@ static void same(const char *name, void (*paint)(const struct api *, uint32_t *)
 	left_rendering = sgx_draw_busy();
 	paint_wait();
 	CHECK(!sgx_draw_busy(), "%s: a scene still rendering after paint_wait", name);
-	CHECK(n == nreturned && !memcmp(soft_ret, returned, n), "%s: answers differ from the CPU's", name);
+	CHECK(n == nreturned && !memcmp(soft_ret, returned, n), "%s: answers differ from the CPU's",
+	      name);
 	CHECK(rows_format == 0x0d, "%s: rows format left at %02x", name, rows_format);
 	unsigned diff = 0, first = 0;
 	for (int i = 0; i < SIZE * SIZE; i++)
 		if (mem.layer[i] != mem.ref[i] && !diff++)
 			first = (unsigned)i;
-	CHECK(!diff, "%s: %u pixels differ, first %u,%u: %08x, the CPU %08x", name, diff, first % SIZE, first / SIZE,
-	      mem.layer[first], mem.ref[first]);
+	CHECK(!diff, "%s: %u pixels differ, first %u,%u: %08x, the CPU %08x", name, diff,
+	      first % SIZE, first / SIZE, mem.layer[first], mem.ref[first]);
 	/* What was painted holds every pixel with content, but in the bands
 	 * the UI wrote itself. */
 	struct paint_bounds k;
@@ -617,7 +710,8 @@ static void same(const char *name, void (*paint)(const struct api *, uint32_t *)
 			continue;
 		for (int x = 0; x < SIZE; x++)
 			if (mem.layer[y * SIZE + x] && (x < k.x0[b] || x >= k.x1[b])) {
-				CHECK(false, "%s: content at %d,%d outside band %d's %d..%d", name, x, y, b, k.x0[b], k.x1[b]);
+				CHECK(false, "%s: content at %d,%d outside band %d's %d..%d", name,
+				      x, y, b, k.x0[b], k.x1[b]);
 				y = SIZE;
 				break;
 			}
@@ -626,7 +720,8 @@ static void same(const char *name, void (*paint)(const struct api *, uint32_t *)
 	memcpy(dram, mem.layer, sizeof dram);
 }
 
-static unsigned frames_of(const char *name, void (*paint)(const struct api *, uint32_t *), bool noise)
+static unsigned frames_of(const char *name, void (*paint)(const struct api *, uint32_t *),
+			  bool noise)
 {
 	unsigned f0 = frames;
 	same(name, paint, noise);
@@ -653,8 +748,10 @@ int main(void)
 
 	CHECK(frames_of("full", full, false) == 1, "a full repaint in one frame");
 	CHECK(frames_of("partial", partial, true) >= 1, "a partial repaint on the GPU");
-	CHECK(frames_of("rounded clip", rounded_clip, true) >= 3, "the corners of a rounded clip on the CPU");
-	CHECK(frames_of("left out", left_out, false) == 3, "a frame on either side of each call left to the UI");
+	CHECK(frames_of("rounded clip", rounded_clip, true) >= 3,
+	      "the corners of a rounded clip on the CPU");
+	CHECK(frames_of("left out", left_out, false) == 3,
+	      "a frame on either side of each call left to the UI");
 	unsigned f = frames_of("many", many, true);
 	CHECK(f >= 2 && max_draws <= SGX_DRAW_MAX_DRAWS, "many quads in %u frames", f);
 	CHECK(frames_of("crowded", crowded, false) >= 3, "the atlas started over");
@@ -674,29 +771,37 @@ int main(void)
 	frame_ok = false;
 	logs[0] = 0;
 	same("failed", full, false);
-	CHECK(halts == 1 && strstr(logs, "the CPU paints until"), "a failure: %u halts, %s", halts, logs);
+	CHECK(halts == 1 && strstr(logs, "the CPU paints until"), "a failure: %u halts, %s", halts,
+	      logs);
 	running = true;
 	frame_ok = true;
-	CHECK(frames_of("after a failure", full, false) == 0 && paint_gpu_lost(), "the GPU after a failure");
+	CHECK(frames_of("after a failure", full, false) == 0 && paint_gpu_lost(),
+	      "the GPU after a failure");
 	reset_gpu();
 	generation++;
 	atlases_given = 0;
-	CHECK(frames_of("after a restart", full, false) == 1 && !paint_gpu_lost(), "the GPU asked for again");
+	CHECK(frames_of("after a restart", full, false) == 1 && !paint_gpu_lost(),
+	      "the GPU asked for again");
 
 	/* With overlap, the same pixels; the last scene of a repaint renders
 	 * on past paint_finish, and starting the atlas over takes the other
 	 * one instead of waiting. */
 	paint_overlap(true);
-	CHECK(frames_of("overlap full", full, false) == 1 && left_rendering, "a repaint left rendering");
+	CHECK(frames_of("overlap full", full, false) == 1 && left_rendering,
+	      "a repaint left rendering");
 	CHECK(frames_of("overlap partial", partial, true) >= 1, "a partial repaint with overlap");
-	CHECK(frames_of("overlap rounded clip", rounded_clip, true) >= 3, "a rounded clip with overlap");
-	CHECK(frames_of("overlap left out", left_out, false) == 3, "calls left to the UI with overlap");
+	CHECK(frames_of("overlap rounded clip", rounded_clip, true) >= 3,
+	      "a rounded clip with overlap");
+	CHECK(frames_of("overlap left out", left_out, false) == 3,
+	      "calls left to the UI with overlap");
 	f = frames_of("overlap many", many, true);
 	CHECK(f >= 2, "many quads with overlap in %u frames", f);
-	CHECK(frames_of("overlap crowded", crowded, false) >= 3 && atlases_given == 2, "the other atlas");
+	CHECK(frames_of("overlap crowded", crowded, false) >= 3 && atlases_given == 2,
+	      "the other atlas");
 	/* Bigger atlases, from the GPU's next start, take all of them in one
 	 * scene. */
-	CHECK(!paint_atlas(512, 480) && !paint_atlas(500, 480) && !paint_atlas(960, 928), "an atlas the GPU does not take");
+	CHECK(!paint_atlas(512, 480) && !paint_atlas(500, 480) && !paint_atlas(960, 928),
+	      "an atlas the GPU does not take");
 	CHECK(paint_atlas(480, 1440), "a big atlas");
 	generation++;
 	atlases_given = 0;
@@ -714,15 +819,17 @@ int main(void)
 	logs[0] = 0;
 	unsigned h0 = halts;
 	same("failed at the wait", full, false);
-	CHECK(halts == h0 + 1 && strstr(logs, "the CPU paints until") && paint_gpu_lost(), "a failure at the wait: %s",
-	      logs);
+	CHECK(halts == h0 + 1 && strstr(logs, "the CPU paints until") && paint_gpu_lost(),
+	      "a failure at the wait: %s", logs);
 	finish_ok = true;
 	reset_gpu();
 	generation++;
 	atlases_given = 0;
-	CHECK(frames_of("overlap after a restart", full, false) == 1, "the GPU asked for again with overlap");
+	CHECK(frames_of("overlap after a restart", full, false) == 1,
+	      "the GPU asked for again with overlap");
 	paint_overlap(false);
-	CHECK(frames_of("overlap off", full, false) == 1 && !left_rendering, "a repaint waited for without overlap");
+	CHECK(frames_of("overlap off", full, false) == 1 && !left_rendering,
+	      "a repaint waited for without overlap");
 
 	/* Off, soft or null: no frames. */
 	running = false;

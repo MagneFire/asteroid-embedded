@@ -1,18 +1,18 @@
 #include <string.h>
 #include "nanohub_proto.h"
 
-#define APP_ID_FUEL_GAUGE	((0x4d6f62766full << 24) | 4)
-#define APP_MSG_CUSTOM		0xfe
-#define EVT_LOG			0x3b474f4cu
-#define EVT_LOG_NO_HAL		0x474f4c41u
-#define CONFIG_SIZE		20
-#define SENSOR_HEADER		12
-#define APP_HEADER		13
-#define TIME_SIZE		16
-#define GAUGE_DATA_SIZE		43
-#define GAUGE_CACHE		3
-#define GAUGE_FLAG_DSG		(1u << 0)
-#define GAUGE_FLAG_FC		(1u << 9)
+#define APP_ID_FUEL_GAUGE ((0x4d6f62766full << 24) | 4)
+#define APP_MSG_CUSTOM    0xfe
+#define EVT_LOG           0x3b474f4cu
+#define EVT_LOG_NO_HAL    0x474f4c41u
+#define CONFIG_SIZE       20
+#define SENSOR_HEADER     12
+#define APP_HEADER        13
+#define TIME_SIZE         16
+#define GAUGE_DATA_SIZE   43
+#define GAUGE_CACHE       3
+#define GAUGE_FLAG_DSG    (1u << 0)
+#define GAUGE_FLAG_FC     (1u << 9)
 
 static uint16_t get16(const uint8_t *p)
 {
@@ -49,8 +49,9 @@ static void put64(uint8_t *p, uint64_t v)
 
 static uint32_t crc_word(uint32_t crc, uint32_t d)
 {
-	static const uint32_t t[16] = { 0x00000000, 0x04c11db7, 0x09823b6e, 0x0d4326d9, 0x130476dc, 0x17c56b6b,
-					0x1a864db2, 0x1e475005, 0x2608edb8, 0x22c9f00f, 0x2f8ad6d6, 0x2b4bcb61,
+	static const uint32_t t[16] = { 0x00000000, 0x04c11db7, 0x09823b6e, 0x0d4326d9,
+					0x130476dc, 0x17c56b6b, 0x1a864db2, 0x1e475005,
+					0x2608edb8, 0x22c9f00f, 0x2f8ad6d6, 0x2b4bcb61,
 					0x350c9b64, 0x31cd86d3, 0x3c8ea00a, 0x384fbdbd };
 	crc ^= d;
 	for (int i = 0; i < 8; i++)
@@ -73,7 +74,8 @@ uint32_t nanohub_crc32(const uint8_t *p, unsigned n)
 	return crc;
 }
 
-unsigned nanohub_encode(uint8_t *out, uint32_t seq, uint32_t reason, const uint8_t *payload, unsigned len)
+unsigned nanohub_encode(uint8_t *out, uint32_t seq, uint32_t reason, const uint8_t *payload,
+			unsigned len)
 {
 	if (len > NANOHUB_PAYLOAD_MAX)
 		return 0;
@@ -128,8 +130,8 @@ unsigned nanohub_read_payload(uint8_t *out, uint64_t boot_ns)
 	return 8;
 }
 
-unsigned nanohub_sensor_config(uint8_t *out, uint8_t type, uint8_t cmd, uint32_t rate, uint64_t latency_ns,
-			       const uint8_t *data, unsigned dlen)
+unsigned nanohub_sensor_config(uint8_t *out, uint8_t type, uint8_t cmd, uint32_t rate,
+			       uint64_t latency_ns, const uint8_t *data, unsigned dlen)
 {
 	if (dlen > NANOHUB_PAYLOAD_MAX - CONFIG_SIZE)
 		return 0;
@@ -150,7 +152,8 @@ unsigned nanohub_time_config(uint8_t *out, uint64_t utc, int32_t gmtoff, bool h2
 	put64(t, utc);
 	put32(t + 8, (uint32_t)gmtoff);
 	put32(t + 12, h24 ? 1 : 0);
-	return nanohub_sensor_config(out, NANOHUB_SENSOR_TIME, NANOHUB_CMD_CFG_DATA, 0, 0, t, sizeof(t));
+	return nanohub_sensor_config(out, NANOHUB_SENSOR_TIME, NANOHUB_CMD_CFG_DATA, 0, 0, t,
+				     sizeof(t));
 }
 
 static void gauge(const uint8_t *c, struct nanohub_fuel_gauge *g)
@@ -206,9 +209,9 @@ bool nanohub_event(const uint8_t *p, unsigned n, struct nanohub_event *ev)
 		ev->app.id = get64(p + 4);
 		ev->app.data = p + APP_HEADER;
 		ev->app.size = p[12];
-		if (n == NANOHUB_FUEL_GAUGE_SIZE && ev->app.id == APP_ID_FUEL_GAUGE && ev->app.size == GAUGE_DATA_SIZE &&
-		    ev->app.data[0] == APP_MSG_CUSTOM && ev->app.data[1] == NANOHUB_SENSOR_FUEL_GAUGE &&
-		    ev->app.data[2] == 0) {
+		if (n == NANOHUB_FUEL_GAUGE_SIZE && ev->app.id == APP_ID_FUEL_GAUGE &&
+		    ev->app.size == GAUGE_DATA_SIZE && ev->app.data[0] == APP_MSG_CUSTOM &&
+		    ev->app.data[1] == NANOHUB_SENSOR_FUEL_GAUGE && ev->app.data[2] == 0) {
 			ev->kind = NANOHUB_EV_FUEL_GAUGE;
 			gauge(ev->app.data + GAUGE_CACHE, &ev->gauge);
 		}
@@ -247,7 +250,8 @@ unsigned nanohub_sample_step(uint8_t type)
 	}
 }
 
-bool nanohub_next_event(const uint8_t *p, unsigned n, struct nanohub_walk *w, struct nanohub_event *ev)
+bool nanohub_next_event(const uint8_t *p, unsigned n, struct nanohub_walk *w,
+			struct nanohub_event *ev)
 {
 	if (w->off >= n)
 		return false;
@@ -269,7 +273,9 @@ bool nanohub_next_event(const uint8_t *p, unsigned n, struct nanohub_walk *w, st
 	if (ev->kind == NANOHUB_EV_SENSOR && ev->sensor.header) {
 		unsigned s = nanohub_sample_step(ev->sensor.type);
 		/* A flush alone still has its first-sample word. */
-		unsigned want = !s ? left : SENSOR_HEADER + (ev->sensor.samples ? ev->sensor.samples * s : 4);
+		unsigned want =
+			!s ? left :
+			     SENSOR_HEADER + (ev->sensor.samples ? ev->sensor.samples * s : 4);
 		if (!s)
 			w->unknown++;
 		if (want > size) {
@@ -284,7 +290,8 @@ bool nanohub_next_event(const uint8_t *p, unsigned n, struct nanohub_walk *w, st
 	return true;
 }
 
-bool nanohub_sample(const struct nanohub_event *ev, unsigned i, unsigned data_size, uint64_t *ns, const uint8_t **data)
+bool nanohub_sample(const struct nanohub_event *ev, unsigned i, unsigned data_size, uint64_t *ns,
+		    const uint8_t **data)
 {
 	if (ev->kind != NANOHUB_EV_SENSOR || !ev->sensor.header || i >= ev->sensor.samples)
 		return false;
@@ -301,13 +308,15 @@ bool nanohub_sample(const struct nanohub_event *ev, unsigned i, unsigned data_si
 
 static bool log_reply(const struct nanohub_event *ev)
 {
-	return ev->kind == NANOHUB_EV_APP && ev->app.id == NANOHUB_LOG_APP && ev->app.size >= 4 && ev->app.data[0] == 0xfe &&
-	       ev->app.data[1] == NANOHUB_SENSOR_CUSTOM_FLASH && ev->app.data[2] == 0;
+	return ev->kind == NANOHUB_EV_APP && ev->app.id == NANOHUB_LOG_APP && ev->app.size >= 4 &&
+	       ev->app.data[0] == 0xfe && ev->app.data[1] == NANOHUB_SENSOR_CUSTOM_FLASH &&
+	       ev->app.data[2] == 0;
 }
 
 int nanohub_log_chunk(const struct nanohub_event *ev, const uint8_t **records, bool *last)
 {
-	if (!log_reply(ev) || ev->app.size < 5 || ev->app.size != 5u + ev->app.data[3] || ev->app.data[3] % NANOHUB_LOG_RECORD)
+	if (!log_reply(ev) || ev->app.size < 5 || ev->app.size != 5u + ev->app.data[3] ||
+	    ev->app.data[3] % NANOHUB_LOG_RECORD)
 		return -1;
 	*records = ev->app.data + 5;
 	*last = ev->app.data[4] != 0;
@@ -325,6 +334,7 @@ bool nanohub_log_record(const uint8_t *p, struct nanohub_log_record *r)
 	/* "FLAS" and "ORE_", the halves of FLASH_STORE_TAG. */
 	if (!t || t == 0x53414c46u || t == 0x5f45524fu)
 		return false;
-	*r = (struct nanohub_log_record){ t, w & 0x7ffff, (uint8_t)((w >> 19) & 0x1f), (uint8_t)(w >> 24) };
+	*r = (struct nanohub_log_record){ t, w & 0x7ffff, (uint8_t)((w >> 19) & 0x1f),
+					  (uint8_t)(w >> 24) };
 	return true;
 }

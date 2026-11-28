@@ -32,8 +32,8 @@
 #include "companion/companion.h"
 #endif
 
-#define LINE_LEN	128
-#define PROMPT		"> "
+#define LINE_LEN 128
+#define PROMPT   "> "
 
 typedef void (*out_fn)(const char *s, size_t n, void *ctx);
 typedef size_t (*room_fn)(void *ctx);
@@ -72,6 +72,7 @@ static struct {
 	void *ctx;
 	void (*done)(void *ctx);
 } job;
+
 static bool running;
 
 static void emit_to(out_fn out, void *ctx, bool crlf, const char *s, size_t n)
@@ -174,7 +175,7 @@ static size_t sink_room(void)
 
 /* A sink that takes nothing for this long (a host that stopped reading)
  * ends the command, as a stream's own wait for room does. */
-#define STALL_MS	2000
+#define STALL_MS 2000
 
 static uint32_t log_pos, log_stop, log_t;
 
@@ -258,18 +259,21 @@ static void cmd_dcs(const char *args)
 		bool on = !strcmp(args + 3, "on");
 		display_active();
 		dsi_low_power(on);
-		say("dcs: commands in %s\n", on || board->panel.lp_all ? "low power mode" : "high speed mode");
+		say("dcs: commands in %s\n",
+		    on || board->panel.lp_all ? "low power mode" : "high speed mode");
 		return;
 	}
 	if (!strncmp(args, "keep ", 5) && (!strcmp(args + 5, "on") || !strcmp(args + 5, "off"))) {
 		display_panel_kept = !strcmp(args + 5, "on");
-		say("dcs: panel %s while the screen is off\n", display_panel_kept ? "kept on" : "switched off");
+		say("dcs: panel %s while the screen is off\n",
+		    display_panel_kept ? "kept on" : "switched off");
 		return;
 	}
 	while (*skip_spaces(args) && n < sizeof b && parse_num(&args, 16, &v) && v <= 0xff)
 		b[n++] = (uint8_t)v;
 	if (!n || *skip_spaces(args)) {
-		say("usage: dcs <cmd> [<byte>...], in hex, at most %u bytes\n", (unsigned)sizeof b - 1);
+		say("usage: dcs <cmd> [<byte>...], in hex, at most %u bytes\n",
+		    (unsigned)sizeof b - 1);
 		return;
 	}
 	display_active();
@@ -305,19 +309,24 @@ static void cmd_backlight(const char *args)
 		light_keep(false);
 		return;
 	} else if (*args) {
-		if (!parse_num(&args, 10, &dbv) || dbv > 255 || !parse_num(&args, 10, &pixel) || pixel > 255 ||
-		    (strcmp(args, " white") && strcmp(args, " red"))) {
+		if (!parse_num(&args, 10, &dbv) || dbv > 255 || !parse_num(&args, 10, &pixel) ||
+		    pixel > 255 || (strcmp(args, " white") && strcmp(args, " red"))) {
 			say("usage: backlight [peek | auto | <brightness> <pixel> white|red | lux [off]]\n");
 			return;
 		}
-		b = (struct backlight){ .dbv = (uint8_t)dbv, .pixel = (uint8_t)pixel, .red = !strcmp(args, " red") };
+		b = (struct backlight){ .dbv = (uint8_t)dbv,
+					.pixel = (uint8_t)pixel,
+					.red = !strcmp(args, " red") };
 		power_backlight_fix(&b);
 	}
 	int32_t lux = power_backlight_seen(&b);
 	say("last %ld lux: %u/%u %s\n", (long)lux, b.dbv, b.pixel, b.red ? "red" : "white");
 }
 
-static void cmd_light(const char *args) { light_command(args, say); }
+static void cmd_light(const char *args)
+{
+	light_command(args, say);
+}
 
 /* The compass without its app, and its heading. */
 static void cmd_compass(const char *args)
@@ -359,15 +368,24 @@ static void cmd_hands(const char *args)
 		hands_aside(true);
 	else if (!strncmp(args, "time", 4))
 		hands_aside(false);
-	else if (*args && (!parse_num(&args, 10, &minute) || !parse_num(&args, 10, &hour) || minute > 179 || hour > 179)) {
+	else if (*args && (!parse_num(&args, 10, &minute) || !parse_num(&args, 10, &hour) ||
+			   minute > 179 || hour > 179)) {
 		say("usage: hands [aside | time | <minute> <hour> | cal minute|hour cw|ccw [steps]]\n");
 		return;
 	} else if (*args)
 		hands_move((uint8_t)minute, (uint8_t)hour);
 	hands_status(say);
 }
-static void cmd_sleep(const char *args) { power_request(true); }
-static void cmd_wake(const char *args) { power_request(false); }
+
+static void cmd_sleep(const char *args)
+{
+	power_request(true);
+}
+
+static void cmd_wake(const char *args)
+{
+	power_request(false);
+}
 
 /* awake on|off: keeps the watch from sleeping on its own, for testing. */
 static void cmd_awake(const char *args)
@@ -572,7 +590,8 @@ static void cmd_vadc(const char *args)
 		say("usage: vadc <channel>\n");
 		return;
 	}
-	int c625 = pmic_vadc_raw(9, 0), c1250 = pmic_vadc_raw(10, 0), raw = pmic_vadc_raw((uint8_t)chan, 2);
+	int c625 = pmic_vadc_raw(9, 0), c1250 = pmic_vadc_raw(10, 0),
+	    raw = pmic_vadc_raw((uint8_t)chan, 2);
 	if (c625 < 0 || c1250 <= c625 || raw < 0) {
 		say("vadc: no reading (%d %d %d)\n", c625, c1250, raw);
 		return;
@@ -605,7 +624,9 @@ static void cmd_gauge(const char *args)
 	}
 	do {
 		uint8_t r = (uint8_t)reg, b[2];
-		int ret = reg > 255 ? -1 : i2c_xfer(board->gauge.i2c.bus, board->gauge.i2c.addr, &r, 1, b, 2);
+		int ret = reg > 255 ? -1 :
+				      i2c_xfer(board->gauge.i2c.bus, board->gauge.i2c.addr, &r, 1,
+					       b, 2);
 		if (ret)
 			say("%02lx: error %d\n", reg, ret);
 		else
@@ -646,7 +667,10 @@ static void cmd_i2c(const char *args)
 /* The same for an SPI chip, in mode 0 at 1 MHz with a chip select line
  * of its own: the register with bit 7 set, as motion sensors take a read. */
 #ifdef SOC_WCNSS
-static void cmd_wcnss(const char *args) { wcnss_command(skip_spaces(args), say); }
+static void cmd_wcnss(const char *args)
+{
+	wcnss_command(skip_spaces(args), say);
+}
 #endif
 
 static void cmd_spi(const char *args)
@@ -698,12 +722,14 @@ static bool parse_bdaddr(const char *s, uint8_t a[6])
 
 static void say_addr(const char *what, const uint8_t *a, unsigned type)
 {
-	say("%s%02x:%02x:%02x:%02x:%02x:%02x (type %u)\n", what, a[5], a[4], a[3], a[2], a[1], a[0], type);
+	say("%s%02x:%02x:%02x:%02x:%02x:%02x (type %u)\n", what, a[5], a[4], a[3], a[2], a[1], a[0],
+	    type);
 }
 
 static void bt_status_say(void)
 {
-	static const char *const states[] = { "off", "starting", "advertising", "connected", "failed to sync" };
+	static const char *const states[] = { "off", "starting", "advertising", "connected",
+					      "failed to sync" };
 	struct bt_status s;
 	bt_host_status(&s);
 	say("bt: chip %s, host %s%s, %lu resets\n", bt_running() ? "up" : "off", states[s.state],
@@ -712,13 +738,15 @@ static void bt_status_say(void)
 		say_addr("peer ", s.peer, s.peer_type);
 		say("encrypted %u, authenticated %u, bonded %u, interval %u x 1.25 ms, latency %u, timeout %u x 10 ms, "
 		    "mtu %u\n",
-		    s.encrypted, s.authenticated, s.bonded, s.interval, s.latency, s.timeout, s.mtu);
+		    s.encrypted, s.authenticated, s.bonded, s.interval, s.latency, s.timeout,
+		    s.mtu);
 	}
 	say("bonded peers %u, key store \"%s\"\n", s.bonds, s.kv);
 	for (unsigned i = 0; i < s.bonds && i < ARRAY_SIZE(s.bond_addr); i++)
 		say_addr("  ", s.bond_addr[i], s.bond_type[i]);
-	say("hci %lu commands, %lu events, acl %lu out, %lu in, %lu dropped, %lu tx errors\n", s.transport.commands,
-	    s.transport.events, s.transport.acl_out, s.transport.acl_in, s.transport.dropped, s.transport.tx_errors);
+	say("hci %lu commands, %lu events, acl %lu out, %lu in, %lu dropped, %lu tx errors\n",
+	    s.transport.commands, s.transport.events, s.transport.acl_out, s.transport.acl_in,
+	    s.transport.dropped, s.transport.tx_errors);
 	if (s.next_ms != UINT32_MAX)
 		say("next host timer in %lu ms\n", s.next_ms);
 }
@@ -745,20 +773,21 @@ static void cmd_bt(const char *args)
 				ok = parse_num(&a, 10, &v[i]) && v[i] <= 0xffff;
 			/* The ranges of the Bluetooth spec, and a timeout longer than
 			 * two of the longest gaps latency allows. */
-			if (!ok || v[0] < 6 || v[0] > v[1] || v[1] > 3200 || v[2] > 499 || v[3] < 10 || v[3] > 3200 ||
-			    v[3] * 4 <= (1 + v[2]) * v[1]) {
+			if (!ok || v[0] < 6 || v[0] > v[1] || v[1] > 3200 || v[2] > 499 ||
+			    v[3] < 10 || v[3] > 3200 || v[3] * 4 <= (1 + v[2]) * v[1]) {
 				say("usage: bt params [<itvl_min> <itvl_max> <latency> <timeout> | off]\n"
 				    "  intervals 6-3200 x 1.25 ms, latency 0-499, timeout 10-3200 x 10 ms and over\n"
 				    "  2 x (1 + latency) x itvl_max\n");
 				return;
 			}
-			p = (struct bt_params){ (uint16_t)v[0], (uint16_t)v[1], (uint16_t)v[2], (uint16_t)v[3] };
+			p = (struct bt_params){ (uint16_t)v[0], (uint16_t)v[1], (uint16_t)v[2],
+						(uint16_t)v[3] };
 			bt_host_params(&p);
 		}
 		bt_host_get_params(&p);
 		if (p.itvl_max)
-			say("bt: asks for interval %u-%u x 1.25 ms, latency %u, timeout %u x 10 ms\n", p.itvl_min, p.itvl_max,
-			    p.latency, p.timeout);
+			say("bt: asks for interval %u-%u x 1.25 ms, latency %u, timeout %u x 10 ms\n",
+			    p.itvl_min, p.itvl_max, p.latency, p.timeout);
 		else
 			say("bt: asks for no connection parameters\n");
 		return;
@@ -794,10 +823,11 @@ static void cmd_bt(const char *args)
 		return;
 	}
 	say("bt: up in %lu ms, patch %lu ms\n", info.total_ms, info.patch_ms);
-	say("hci %u rev %04x, lmp %u subversion %04x, manufacturer %u\n", info.hci_version, info.hci_revision,
-	    info.lmp_version, info.lmp_subversion, info.manufacturer);
-	say("bd_addr %02x:%02x:%02x:%02x:%02x:%02x, name \"%s\", host wake %u\n", info.bdaddr[0], info.bdaddr[1],
-	    info.bdaddr[2], info.bdaddr[3], info.bdaddr[4], info.bdaddr[5], info.name, bt_host_wake());
+	say("hci %u rev %04x, lmp %u subversion %04x, manufacturer %u\n", info.hci_version,
+	    info.hci_revision, info.lmp_version, info.lmp_subversion, info.manufacturer);
+	say("bd_addr %02x:%02x:%02x:%02x:%02x:%02x, name \"%s\", host wake %u\n", info.bdaddr[0],
+	    info.bdaddr[1], info.bdaddr[2], info.bdaddr[3], info.bdaddr[4], info.bdaddr[5],
+	    info.name, bt_host_wake());
 	int r = bt_host_start();
 	if (r)
 		say("bt: host failed (%d)\n", r);
@@ -840,8 +870,8 @@ static void cmd_emmc(const char *args)
 {
 	int r = emmc_init(strcmp(args, "safe") != 0);
 	const struct emmc_info *c = emmc_card();
-	say("host: mci %08lx caps %08lx, %u-bit, %lu Hz%s\n", c->mci_version, c->caps, c->bus_width, c->clock_hz,
-	    c->high_speed ? ", HS" : "");
+	say("host: mci %08lx caps %08lx, %u-bit, %lu Hz%s\n", c->mci_version, c->caps, c->bus_width,
+	    c->clock_hz, c->high_speed ? ", HS" : "");
 	if (r) {
 		say("init failed: %d (log has details)\n", r);
 		return;
@@ -851,15 +881,18 @@ static void cmd_emmc(const char *args)
 		pnm[i] = (char)bits(c->cid, 96 - i * 8, 8);
 	pnm[6] = 0;
 	const uint8_t *e = c->ext_csd;
-	say("cid: mid %02lx oid %02lx name %s rev %lu.%lu serial %08lx date %lu/%lu\n", bits(c->cid, 120, 8), bits(c->cid, 104, 8),
-	    pnm, bits(c->cid, 52, 4), bits(c->cid, 48, 4), bits(c->cid, 16, 32), bits(c->cid, 12, 4), bits(c->cid, 8, 4));
-	say("csd: structure %lu spec %lu tran_speed %02lx\n", bits(c->csd, 126, 2), bits(c->csd, 122, 4), bits(c->csd, 96, 8));
+	say("cid: mid %02lx oid %02lx name %s rev %lu.%lu serial %08lx date %lu/%lu\n",
+	    bits(c->cid, 120, 8), bits(c->cid, 104, 8), pnm, bits(c->cid, 52, 4),
+	    bits(c->cid, 48, 4), bits(c->cid, 16, 32), bits(c->cid, 12, 4), bits(c->cid, 8, 4));
+	say("csd: structure %lu spec %lu tran_speed %02lx\n", bits(c->csd, 126, 2),
+	    bits(c->csd, 122, 4), bits(c->csd, 96, 8));
 	say("ocr %08lx, %lu sectors = %lu MiB\n", c->ocr, c->sectors, c->sectors / 2048);
-	say("ext_csd: rev %u card_type %02x hs_timing %u bus_width %u part_config %02x\n", e[192], e[196], e[185], e[183], e[179]);
-	say("ext_csd: boot %u x 128 KiB, rpmb %u x 128 KiB, rst_n %u, wr_rel %02x/%02x, erase_grp_def %u\n", e[226], e[168], e[162],
-	    e[166], e[167], e[175]);
-	say("ext_csd: pre_eol %u life %u/%u, fw %02x%02x%02x%02x%02x%02x%02x%02x\n", e[267], e[268], e[269], e[254], e[255], e[256],
-	    e[257], e[258], e[259], e[260], e[261]);
+	say("ext_csd: rev %u card_type %02x hs_timing %u bus_width %u part_config %02x\n", e[192],
+	    e[196], e[185], e[183], e[179]);
+	say("ext_csd: boot %u x 128 KiB, rpmb %u x 128 KiB, rst_n %u, wr_rel %02x/%02x, erase_grp_def %u\n",
+	    e[226], e[168], e[162], e[166], e[167], e[175]);
+	say("ext_csd: pre_eol %u life %u/%u, fw %02x%02x%02x%02x%02x%02x%02x%02x\n", e[267], e[268],
+	    e[269], e[254], e[255], e[256], e[257], e[258], e[259], e[260], e[261]);
 }
 
 static bool storage_ready(void)
@@ -883,7 +916,8 @@ static void cmd_part(const char *args)
 		return;
 	for (unsigned i = 0; i < emmc_part_count(); i++) {
 		const struct emmc_part *p = emmc_part_get(i);
-		say("%2u %-12s %8lu %8lu %7lu KiB\n", i + 1, p->name, p->first, p->count, p->count / 2);
+		say("%2u %-12s %8lu %8lu %7lu KiB\n", i + 1, p->name, p->first, p->count,
+		    p->count / 2);
 	}
 }
 
@@ -896,7 +930,8 @@ static void cmd_emmcrd(const char *args)
 		name[n++] = *args++;
 	name[n] = 0;
 	uint32_t off, count = 1, first, size;
-	if (!n || !parse_num(&args, 0, &off) || (*skip_spaces(args) && !parse_num(&args, 0, &count)) || !count || count > 8) {
+	if (!n || !parse_num(&args, 0, &off) ||
+	    (*skip_spaces(args) && !parse_num(&args, 0, &count)) || !count || count > 8) {
 		say("usage: emmcrd <partition> <sector> [count 1-8]\n");
 		return;
 	}
@@ -950,7 +985,8 @@ static void cmd_ls(const char *args)
 	if (!fs)
 		return;
 	if ((in.mode & EXT4_S_IFMT) != EXT4_S_IFDIR) {
-		say("mode %04x, %lu bytes, flags %08lx, inode %lu\n", in.mode, (uint32_t)in.size, in.flags, in.ino);
+		say("mode %04x, %lu bytes, flags %08lx, inode %lu\n", in.mode, (uint32_t)in.size,
+		    in.flags, in.ino);
 		return;
 	}
 	int r = ext4_list(fs, &in, ls_fn, NULL);
@@ -993,10 +1029,12 @@ static void cmd_fs(const char *args)
 		if (i && v[1] == v[0])
 			break;
 		struct ext4 *fs = v[i];
-		say("%s: label '%s' bs %lu blocks %lu inodes %lu isize %lu desc %lu state %04x\n", fs->name, fs->label, fs->bs,
-		    (uint32_t)fs->blocks, fs->inodes, fs->inode_size, fs->desc_size, fs->state);
-		say("  compat %08lx incompat %08lx ro_compat %08lx mount_opts %08lx%s\n", fs->compat, fs->incompat, fs->ro_compat,
-		    fs->default_mount_opts, (fs->incompat & EXT4_INCOMPAT_RECOVER) ? " NEEDS RECOVERY" : "");
+		say("%s: label '%s' bs %lu blocks %lu inodes %lu isize %lu desc %lu state %04x\n",
+		    fs->name, fs->label, fs->bs, (uint32_t)fs->blocks, fs->inodes, fs->inode_size,
+		    fs->desc_size, fs->state);
+		say("  compat %08lx incompat %08lx ro_compat %08lx mount_opts %08lx%s\n",
+		    fs->compat, fs->incompat, fs->ro_compat, fs->default_mount_opts,
+		    (fs->incompat & EXT4_INCOMPAT_RECOVER) ? " NEEDS RECOVERY" : "");
 	}
 	say("AsteroidOS root: %s\n", storage_rootfs_where());
 }
@@ -1007,12 +1045,15 @@ static void cmd_store(const char *args)
 	int r = store_open();
 	const struct store_info *s = store_info();
 	if (r) {
-		say("no store (%s): %s\n", STORE_PARTITION, s->why ? s->why : "storage not mounted");
+		say("no store (%s): %s\n", STORE_PARTITION,
+		    s->why ? s->why : "storage not mounted");
 		return;
 	}
-	say("%lu bytes, %s%s\n", s->size, s->writable ? "writable" : "read-only: ", s->why ? s->why : "");
+	say("%lu bytes, %s%s\n", s->size,
+	    s->writable ? "writable" : "read-only: ", s->why ? s->why : "");
 	for (unsigned i = 0; i < s->nsegs; i++)
-		say("  offset %7lu: lba %8lu + %lu\n", s->segs[i].off, s->segs[i].lba, s->segs[i].count);
+		say("  offset %7lu: lba %8lu + %lu\n", s->segs[i].off, s->segs[i].lba,
+		    s->segs[i].count);
 }
 
 #ifndef SOC_NO_EMMC
@@ -1038,7 +1079,8 @@ static void cmd_emmctest(const char *args)
 	if (!r2)
 		r2 = store_read(off, back, sizeof back);
 	bool restored = !r2 && !memcmp(save, back, sizeof save);
-	say("write %d (%lu us), compare %s, restore %s\n", r, t1 - t0, same ? "ok" : "FAILED", restored ? "ok" : "FAILED");
+	say("write %d (%lu us), compare %s, restore %s\n", r, t1 - t0, same ? "ok" : "FAILED",
+	    restored ? "ok" : "FAILED");
 }
 #endif
 
@@ -1081,7 +1123,10 @@ static void cmd_kv(const char *args)
 		say("kv: %d\n", r);
 }
 
-struct btscan { struct ext4 *fs; char dir[96]; };
+struct btscan {
+	struct ext4 *fs;
+	char dir[96];
+};
 
 static void bt_peer_fn(const char *name, unsigned len, uint32_t ino, unsigned type, void *ctx)
 {
@@ -1100,8 +1145,13 @@ static void bt_peer_fn(const char *name, unsigned len, uint32_t ino, unsigned ty
 	if (r < 0)
 		return;
 	info[r] = 0;
-	static const char *groups[] = { "[LongTermKey]", "[PeripheralLongTermKey]", "[SlaveLongTermKey]", "[IdentityResolvingKey]",
-					"[LocalSignatureKey]", "[RemoteSignatureKey]", "[LinkKey]" };
+	static const char *groups[] = { "[LongTermKey]",
+					"[PeripheralLongTermKey]",
+					"[SlaveLongTermKey]",
+					"[IdentityResolvingKey]",
+					"[LocalSignatureKey]",
+					"[RemoteSignatureKey]",
+					"[LinkKey]" };
 	say("  %s:", name);
 	for (unsigned i = 0; i < ARRAY_SIZE(groups); i++) {
 		size_t gl = strlen(groups[i]);
@@ -1228,7 +1278,8 @@ static void cmd_hub(const char *args)
 		const char *p = args + 5;
 		uint32_t code = 0;
 		parse_num(&p, 10, &code);
-		say("hub: mode %lu: %s\n", code, hub_mode(code) ? "refused (1 band, 2 ambient, 3 normal)" : "sent");
+		say("hub: mode %lu: %s\n", code,
+		    hub_mode(code) ? "refused (1 band, 2 ambient, 3 normal)" : "sent");
 		return;
 	}
 	if (!strncmp(args, "turnaround ", 11)) {
@@ -1238,7 +1289,8 @@ static void cmd_hub(const char *args)
 			say("usage: hub turnaround <0-10000 us>\n");
 			return;
 		}
-		say("hub: turnaround %lu us: %s\n", us, hub_option("turnaround", us) ? "not on this watch" : "set");
+		say("hub: turnaround %lu us: %s\n", us,
+		    hub_option("turnaround", us) ? "not on this watch" : "set");
 		return;
 	}
 	if (!strncmp(args, "steps ", 6)) {
@@ -1254,7 +1306,8 @@ static void cmd_hub(const char *args)
 			p += 10;
 			if (parse_num(&p, 10, &mg) && mg >= 10 && mg <= 1000) {
 				say("hub: steps threshold %lu mg: %s\n", mg,
-				    hub_option("steps_threshold", mg) ? "not on this watch" : "set");
+				    hub_option("steps_threshold", mg) ? "not on this watch" :
+									"set");
 				return;
 			}
 		}
@@ -1267,7 +1320,8 @@ static void cmd_hub(const char *args)
 			say("usage: hub mask on|off\n");
 			return;
 		}
-		say("hub: masking %s: %s\n", on ? "on" : "off", hub_option("mask", on) ? "not on this watch" : "set");
+		say("hub: masking %s: %s\n", on ? "on" : "off",
+		    hub_option("mask", on) ? "not on this watch" : "set");
 		return;
 	}
 	if (strncmp(args, "send ", 5)) {
@@ -1297,8 +1351,8 @@ static void cmd_m4(const char *args)
 		return;
 	}
 	bool rd = !strncmp(args, "rd ", 3), wr = !strncmp(args, "wr ", 3);
-	if ((!rd && !wr) || (args += 3, !parse_num(&args, 16, &bank)) || bank > 255 || !parse_num(&args, 16, &offset) ||
-	    offset > 255) {
+	if ((!rd && !wr) || (args += 3, !parse_num(&args, 16, &bank)) || bank > 255 ||
+	    !parse_num(&args, 16, &offset) || offset > 255) {
 		say("usage: m4 rd <bank> <offset> <bytes> | wr <bank> <offset> <byte>... | pm 0|1 (hex)\n");
 		return;
 	}
@@ -1320,7 +1374,8 @@ static void cmd_m4(const char *args)
 		say("m4: 1 to %u bytes\n", (unsigned)sizeof w);
 		return;
 	}
-	say("m4: write %02lx %02lx, %u bytes: %d\n", bank, offset, n, hub_raw((uint8_t)bank, (uint8_t)offset, w, n, NULL, 0));
+	say("m4: write %02lx %02lx, %u bytes: %d\n", bank, offset, n,
+	    hub_raw((uint8_t)bank, (uint8_t)offset, w, n, NULL, 0));
 }
 
 static void cmd_amp(const char *args)
@@ -1349,7 +1404,10 @@ static void cmd_buzz(const char *args)
 static void xml_text(char *out, size_t size, size_t *len, const char *s)
 {
 	for (; *s && *len + 7 < size; s++) {
-		const char *e = *s == '&' ? "&amp;" : *s == '<' ? "&lt;" : *s == '>' ? "&gt;" : NULL;
+		const char *e = *s == '&' ? "&amp;" :
+				*s == '<' ? "&lt;" :
+				*s == '>' ? "&gt;" :
+					    NULL;
 		if (!e) {
 			out[(*len)++] = *s;
 			continue;
@@ -1373,7 +1431,8 @@ static void cmd_media(const char *args)
 	unsigned tn = bar ? (unsigned)(bar - args) : (unsigned)strlen(args);
 	uint8_t v = (uint8_t)(vol > 100 ? 100 : vol), p = playing != 0;
 	media_write(0x7001, (const uint8_t *)args, tn);
-	media_write(0x7003, (const uint8_t *)(bar ? bar + 1 : ""), bar ? (unsigned)strlen(bar + 1) : 0);
+	media_write(0x7003, (const uint8_t *)(bar ? bar + 1 : ""),
+		    bar ? (unsigned)strlen(bar + 1) : 0);
 	media_write(0x7004, &p, 1);
 	media_write(0x7006, &v, 1);
 }
@@ -1390,19 +1449,23 @@ static void cmd_notify(const char *args)
 			say("usage: notify remove <n>\n");
 			return;
 		}
-		n = (size_t)snprintf(msg, sizeof msg, "<removed><id>-%lu</id></removed>", (unsigned long)i);
+		n = (size_t)snprintf(msg, sizeof msg, "<removed><id>-%lu</id></removed>",
+				     (unsigned long)i);
 		notify_feed((const uint8_t *)msg, (unsigned)n);
 		say("removed test %lu\n", (unsigned long)i);
 		return;
 	}
 	i = ++tests;
-	n = (size_t)snprintf(msg, sizeof msg,
-			     "<insert><id>-%lu</id><pn>console</pn><an>Console</an><ai>ios-mail</ai>"
-			     "<su>Test %lu</su><bo>", (unsigned long)i, (unsigned long)i);
+	n = (size_t)snprintf(
+		msg, sizeof msg,
+		"<insert><id>-%lu</id><pn>console</pn><an>Console</an><ai>ios-mail</ai>"
+		"<su>Test %lu</su><bo>",
+		(unsigned long)i, (unsigned long)i);
 	if (*args)
 		xml_text(msg, sizeof msg - 32, &n, args);
 	else
-		n += (size_t)snprintf(msg + n, sizeof msg - n, "Test notification %lu", (unsigned long)i);
+		n += (size_t)snprintf(msg + n, sizeof msg - n, "Test notification %lu",
+				      (unsigned long)i);
 	n += (size_t)snprintf(msg + n, sizeof msg - n, "</bo><vb>normal</vb></insert>");
 	notify_feed((const uint8_t *)msg, (unsigned)n);
 	say("test %lu\n", (unsigned long)i);
@@ -1444,8 +1507,8 @@ static void cmd_agenda(const char *args)
 	}
 	for (unsigned i = 0; i < agenda_count(); i++) {
 		const struct agenda_event *a = agenda_get(i);
-		say("%u %04u-%02u-%02u %02u:%02u-%02u:%02u %s\n", i + 1, a->year, a->month, a->day, a->start / 60, a->start % 60,
-		    a->end / 60, a->end % 60, a->title);
+		say("%u %04u-%02u-%02u %02u:%02u-%02u:%02u %s\n", i + 1, a->year, a->month, a->day,
+		    a->start / 60, a->start % 60, a->end / 60, a->end % 60, a->title);
 	}
 	if (!agenda_count())
 		say("no events\n");
@@ -1503,7 +1566,8 @@ static void sgx_tri(const char *arg)
 		say("failed, see the log\n");
 		return;
 	}
-	if (!sgx_draw_setup() || !(fb_gpu = sgx_draw_map(FB_BASE, FB_SIZE)) || !(v = sgx_draw_vertices(sizeof verts, &vgpu))) {
+	if (!sgx_draw_setup() || !(fb_gpu = sgx_draw_map(FB_BASE, FB_SIZE)) ||
+	    !(v = sgx_draw_vertices(sizeof verts, &vgpu))) {
 		if (!was)
 			sgx_stop();
 		say("failed, see the log\n");
@@ -1534,12 +1598,14 @@ static void sgx_tri(const char *arg)
 	}
 	display_flip();
 	frame_hold(10000);
-	log_printf("sgx: frame into %08lx: geometry %lu us, render %lu us\n", gpu, t.ta_us, t.render_us);
+	log_printf("sgx: frame into %08lx: geometry %lu us, render %lu us\n", gpu, t.ta_us,
+		   t.render_us);
 	for (unsigned i = 0; i < 2; i++) {
 		const uint32_t *b = fb.buf[i];
 		dcache_clean_invalidate_range(b, bytes);
-		log_printf("sgx: buffer %u%s: ground %08lx, triangle %08lx\n", i, b == buf ? " (this frame)" : "",
-			   b[160 * fb.stride + 4], b[200 * fb.stride + 160]);
+		log_printf("sgx: buffer %u%s: ground %08lx, triangle %08lx\n", i,
+			   b == buf ? " (this frame)" : "", b[160 * fb.stride + 4],
+			   b[200 * fb.stride + 160]);
 	}
 	say("geometry %lu us, render %lu us\n", t.ta_us, t.render_us);
 }
@@ -1553,8 +1619,8 @@ static void sgx_tex(const char *arg)
 {
 	static uint32_t tex_gpu, tex_gen;
 	static uint8_t *tex;
-	static const uint16_t at[][2] = { { 0, 0 }, { 1, 0 }, { 0, 1 }, { 37, 5 }, { 300, 17 }, { 160, 160 }, { 7, 290 },
-					  { 319, 319 } };
+	static const uint16_t at[][2] = { { 0, 0 },    { 1, 0 },     { 0, 1 },   { 37, 5 },
+					  { 300, 17 }, { 160, 160 }, { 7, 290 }, { 319, 319 } };
 	const uint32_t bytes = SGX_DRAW_SIZE * SGX_DRAW_SIZE * 4;
 	char *end;
 	unsigned long format = *arg ? strtoul(arg, &end, 16) : 0x0d;
@@ -1597,7 +1663,9 @@ static void sgx_tex(const char *arg)
 		}
 	/* A flat triangle of no area first, as a frame starts with one. */
 	memset(v, 0, 3 * 24);
-	static const float quad[6][2] = { { 0, 0 }, { 1, 0 }, { 0, 1 }, { 1, 0 }, { 1, 1 }, { 0, 1 } };
+	static const float quad[6][2] = {
+		{ 0, 0 }, { 1, 0 }, { 0, 1 }, { 1, 0 }, { 1, 1 }, { 0, 1 }
+	};
 	float *q = v + 18;
 	for (unsigned i = 0; i < 6; i++, q += 4) {
 		q[0] = quad[i][0] * 2.0f - 1.0f;
@@ -1607,8 +1675,14 @@ static void sgx_tex(const char *arg)
 	}
 	const struct sgx_draw d[2] = {
 		{ .verts = vgpu, .count = 3, .kind = SGX_DRAW_FLAT },
-		{ .verts = vgpu + 72, .count = 6, .kind = SGX_DRAW_TEXTURED, .blend = true, .tex = tex_gpu,
-		  .width = SGX_DRAW_SIZE, .height = SGX_DRAW_SIZE, .alpha = 255 },
+		{ .verts = vgpu + 72,
+		  .count = 6,
+		  .kind = SGX_DRAW_TEXTURED,
+		  .blend = true,
+		  .tex = tex_gpu,
+		  .width = SGX_DRAW_SIZE,
+		  .height = SGX_DRAW_SIZE,
+		  .alpha = 255 },
 	};
 	const struct sgx_frame f = { 0xff000000, d, 2 };
 	uint32_t gpu = fb_gpu + ((uint32_t)(uintptr_t)buf - FB_BASE);
@@ -1635,8 +1709,8 @@ static void sgx_tex(const char *arg)
 	display_flip();
 	frame_hold(10000);
 	for (unsigned i = 0; i < ARRAY_SIZE(at); i++)
-		log_printf("sgx: format %02lx: pixel %u,%u holds %08lx\n", format, at[i][0], at[i][1],
-			   buf[at[i][1] * fb.stride + at[i][0]]);
+		log_printf("sgx: format %02lx: pixel %u,%u holds %08lx\n", format, at[i][0],
+			   at[i][1], buf[at[i][1] * fb.stride + at[i][0]]);
 	say("geometry %lu us, render %lu us\n", t.ta_us, t.render_us);
 }
 
@@ -1650,18 +1724,30 @@ static void sgx_tex(const char *arg)
  * outside come back the same, with red and blue swapped, or wrong. */
 static uint32_t copy_pixel(uint32_t x, uint32_t y)
 {
-	return 0xff000000 | (x & 0xff) << 16 | (y & 0xff) << 8 | ((x ^ y) & 0xfc) | x >> 8 | (y >> 8) << 1;
+	return 0xff000000 | (x & 0xff) << 16 | (y & 0xff) << 8 | ((x ^ y) & 0xfc) | x >> 8 |
+	       (y >> 8) << 1;
 }
 
 static void sgx_copy(const char *arg)
 {
 	static uint32_t buf_gpu, buf_gen;
 	static uint32_t *buf;
-	enum { N = SGX_DRAW_SIZE, LO = 96, HI = 224, SHOWN = 4 };
+
+	enum {
+		N = SGX_DRAW_SIZE,
+		LO = 96,
+		HI = 224,
+		SHOWN = 4
+	};
+
 	const uint32_t bytes = N * N * 4, flat = 0xffff0000;
 	/* The four bands round the square: x0, y0, x1, y1. */
-	static const uint16_t bands[4][4] = { { 0, 0, N, LO }, { 0, HI, N, N }, { 0, LO, LO, HI }, { HI, LO, N, HI } };
-	static const float quad[6][2] = { { 0, 0 }, { 1, 0 }, { 0, 1 }, { 1, 0 }, { 1, 1 }, { 0, 1 } };
+	static const uint16_t bands[4][4] = {
+		{ 0, 0, N, LO }, { 0, HI, N, N }, { 0, LO, LO, HI }, { HI, LO, N, HI }
+	};
+	static const float quad[6][2] = {
+		{ 0, 0 }, { 1, 0 }, { 0, 1 }, { 1, 0 }, { 1, 1 }, { 0, 1 }
+	};
 	char *end;
 	unsigned long format = *arg ? strtoul(arg, &end, 16) : 0x0d;
 	if (*arg && (*end || format > 0xff)) {
@@ -1701,7 +1787,8 @@ static void sgx_copy(const char *arg)
 	float *q = v + 18;
 	for (unsigned b = 0; b < 4; b++)
 		for (unsigned i = 0; i < 6; i++, q += 4) {
-			float x = quad[i][0] ? bands[b][2] : bands[b][0], y = quad[i][1] ? bands[b][3] : bands[b][1];
+			float x = quad[i][0] ? bands[b][2] : bands[b][0],
+			      y = quad[i][1] ? bands[b][3] : bands[b][1];
 			q[0] = x / (N / 2) - 1.0f;
 			q[1] = y / (N / 2) - 1.0f;
 			q[2] = x / N;
@@ -1717,8 +1804,14 @@ static void sgx_copy(const char *arg)
 	}
 	const struct sgx_draw d[3] = {
 		{ .verts = vgpu, .count = 3, .kind = SGX_DRAW_FLAT },
-		{ .verts = vgpu + 72, .count = 24, .kind = SGX_DRAW_TEXTURED, .blend = true, .tex = buf_gpu, .width = N,
-		  .height = N, .alpha = 255 },
+		{ .verts = vgpu + 72,
+		  .count = 24,
+		  .kind = SGX_DRAW_TEXTURED,
+		  .blend = true,
+		  .tex = buf_gpu,
+		  .width = N,
+		  .height = N,
+		  .alpha = 255 },
 		{ .verts = vgpu + 72 + 24 * 16, .count = 6, .kind = SGX_DRAW_FLAT },
 	};
 	const struct sgx_frame f = { 0, d, 3 };
@@ -1747,7 +1840,8 @@ static void sgx_copy(const char *arg)
 		for (uint32_t x = 0; x < N; x++) {
 			bool in = x >= LO && x < HI && y >= LO && y < HI;
 			uint32_t want = in ? flat : copy_pixel(x, y), got = buf[y * N + x];
-			uint32_t rb = (want & 0xff00ff00) | (want & 0xff) << 16 | (want >> 16 & 0xff);
+			uint32_t rb = (want & 0xff00ff00) | (want & 0xff) << 16 |
+				      (want >> 16 & 0xff);
 			if (got == want) {
 				same += !in;
 				filled += in;
@@ -1761,10 +1855,11 @@ static void sgx_copy(const char *arg)
 			wrong += !in;
 			wrong_in += in;
 			if (shown[in]++ < SHOWN)
-				say("  %lu,%lu %s: want %08lx got %08lx\n", x, y, in ? "inside" : "outside", want, got);
+				say("  %lu,%lu %s: want %08lx got %08lx\n", x, y,
+				    in ? "inside" : "outside", want, got);
 		}
-	say("outside: %lu same, %lu red and blue swapped, %lu wrong; inside: %lu red, %lu blue, %lu wrong\n", same,
-	    swapped, wrong, filled, swapped_in, wrong_in);
+	say("outside: %lu same, %lu red and blue swapped, %lu wrong; inside: %lu red, %lu blue, %lu wrong\n",
+	    same, swapped, wrong, filled, swapped_in, wrong_in);
 }
 
 static void cmd_sgx(const char *args)
@@ -1787,7 +1882,8 @@ static void cmd_sgx(const char *args)
 			sgx_compose_overlap(!strcmp(o, "on"));
 		say("compose overlap %s\n", sgx_compose_overlap_on() ? "on" : "off");
 	} else if (!strncmp(args, "bands", 5) && (!args[5] || args[5] == ' ')) {
-		static const char *const kinds[] = { [FRAME_BANDS_SCAN] = "scan", [FRAME_BANDS_PAINTED] = "painted",
+		static const char *const kinds[] = { [FRAME_BANDS_SCAN] = "scan",
+						     [FRAME_BANDS_PAINTED] = "painted",
 						     [FRAME_BANDS_VERIFY] = "verify" };
 		const char *o = skip_spaces(args + 5);
 		unsigned i = 0;
@@ -1808,10 +1904,12 @@ static void cmd_sgx(const char *args)
 		}
 		if (*o)
 			frame_mesh_reuse(!strcmp(o, "keep"));
-		say("mesh %s\n", frame_mesh_reuse_on() ? "kept while it stays" : "built every frame");
+		say("mesh %s\n",
+		    frame_mesh_reuse_on() ? "kept while it stays" : "built every frame");
 	} else if (!strncmp(args, "bins", 4) && (!args[4] || args[4] == ' ')) {
 		char *end;
-		unsigned long bins = strtoul(skip_spaces(args + 4), &end, 10), min = *end ? strtoul(end, &end, 10) : 0;
+		unsigned long bins = strtoul(skip_spaces(args + 4), &end, 10),
+			      min = *end ? strtoul(end, &end, 10) : 0;
 		if ((bins != 1 && bins != 2 && bins != 4) || *skip_spaces(end)) {
 			say("usage: sgx bins <1 | 2 | 4> [from px]\n");
 			return;
@@ -1823,7 +1921,8 @@ static void cmd_sgx(const char *args)
 		const char *o = skip_spaces(args + 11);
 		if (*o) {
 			char *end;
-			unsigned long aw = strtoul(o, &end, 10), ah = *end == 'x' ? strtoul(end + 1, &end, 10) : 0;
+			unsigned long aw = strtoul(o, &end, 10),
+				      ah = *end == 'x' ? strtoul(end + 1, &end, 10) : 0;
 			if (*end || !paint_atlas(aw, ah)) {
 				say("usage: sgx paint atlas [<width>x<height>]: a width of a multiple of 32 below 512, "
 				    "neither a power of two\n");
@@ -1833,7 +1932,8 @@ static void cmd_sgx(const char *args)
 		paint_atlas_size(&w, &h, &mw, &mh);
 		say("atlas %lux%lu, in use %lux%lu\n", w, h, mw, mh);
 	} else if (!strncmp(args, "paint", 5) && (!args[5] || args[5] == ' ')) {
-		static const char *const modes[] = { [PAINT_MODE_SOFT] = "soft", [PAINT_MODE_GPU] = "gpu",
+		static const char *const modes[] = { [PAINT_MODE_SOFT] = "soft",
+						     [PAINT_MODE_GPU] = "gpu",
 						     [PAINT_MODE_NULL] = "null" };
 		const char *m = skip_spaces(args + 5);
 		unsigned i = 0;
@@ -1856,21 +1956,25 @@ static void cmd_sgx(const char *args)
 		}
 		if (*m)
 			paint_mode((int)i);
-		say("paint %s%s%s\n", modes[paint_mode_now()], paint_overlap_on() ? ", overlap" : "",
+		say("paint %s%s%s\n", modes[paint_mode_now()],
+		    paint_overlap_on() ? ", overlap" : "",
 		    paint_gpu_lost() ? ", the CPU since a failed scene" : "");
 	} else if (!strcmp(args, "off")) {
 		sgx_compose(false);
 		say("off\n");
 	} else if (!strcmp(args, "ui on") || !strcmp(args, "ui off")) {
 		bool on = args[4] == 'n';
-		say("%s\n", sgx_compose(on) == on ? (on ? "frames on the GPU" : "frames on the CPU") : "failed, see the log");
+		say("%s\n", sgx_compose(on) == on ?
+				    (on ? "frames on the GPU" : "frames on the CPU") :
+				    "failed, see the log");
 	} else if (!strcmp(args, "ui")) {
 		say("frames on the %s\n", sgx_compose_on() ? "GPU" : "CPU");
 	} else if (!strcmp(args, "inval on") || !strcmp(args, "inval off")) {
 		sgx_draw_inval_data(args[7] == 'n');
 		say("data caches %sinvalidated every frame\n", args[7] == 'n' ? "" : "not ");
 	} else if (!strcmp(args, "inval")) {
-		say("data caches %sinvalidated every frame\n", sgx_draw_inval_data_on() ? "" : "not ");
+		say("data caches %sinvalidated every frame\n",
+		    sgx_draw_inval_data_on() ? "" : "not ");
 	} else if (!strcmp(args, "state")) {
 		sgx_log_state();
 		say("in the log\n");
@@ -1883,14 +1987,22 @@ static void cmd_sgx(const char *args)
 	else
 		say("core %08lx revision %08lx, software %08lx build %lu for core %lu revision %lu, options %08lx, structs %s, "
 		    "up in %lu us\n",
-		    info.core_id, info.core_revision, info.ddk_version, info.ddk_build, info.software_core,
-		    info.software_revision, info.build_options, info.structs_match ? "match" : "differ", info.start_us);
+		    info.core_id, info.core_revision, info.ddk_version, info.ddk_build,
+		    info.software_core, info.software_revision, info.build_options,
+		    info.structs_match ? "match" : "differ", info.start_us);
 }
 #endif
 
 #ifdef SOC_BURST
-static void cmd_burst(const char *args) { burst_command(args, say); }
-static void cmd_cache(const char *args) { cache_command(args, say); }
+static void cmd_burst(const char *args)
+{
+	burst_command(args, say);
+}
+
+static void cmd_cache(const char *args)
+{
+	cache_command(args, say);
+}
 #endif
 
 #ifdef SOC_AP_LINK
@@ -1913,10 +2025,13 @@ static const struct command commands[] = {
 	{ "dload", "on | off", cmd_dload },
 	{ "bright", "<0-255>", cmd_bright },
 	{ "dcs", "<cmd> [<byte>...] | lp on|off | keep on|off", cmd_dcs },
-	{ "backlight", "[peek | auto | <brightness> <pixel> white|red | lux [off]]", cmd_backlight },
-	{ "hands", "[aside | time | <minute 0-179> <hour 0-179> | cal minute|hour cw|ccw [steps]]", cmd_hands },
+	{ "backlight", "[peek | auto | <brightness> <pixel> white|red | lux [off]]",
+	  cmd_backlight },
+	{ "hands", "[aside | time | <minute 0-179> <hour 0-179> | cal minute|hour cw|ccw [steps]]",
+	  cmd_hands },
 	{ "compass", "[on | off]", cmd_compass },
-	{ "light", "[sweep [black|white|crop|grid [columns rows [x y w h]]] | screen <percent>]", cmd_light },
+	{ "light", "[sweep [black|white|crop|grid [columns rows [x y w h]]] | screen <percent>]",
+	  cmd_light },
 	{ "sleep", "", cmd_sleep },
 	{ "wake", "", cmd_wake },
 	{ "awake", "on|off", cmd_awake },
@@ -1960,7 +2075,9 @@ static const struct command commands[] = {
 	{ "btinfo", "", cmd_btinfo },
 	{ "amp", "", cmd_amp },
 	{ "buzz", "[ms]", cmd_buzz },
-	{ "hub", "[send <hex bytes> | mode 1|2|3 | timepiece | mask on|off | turnaround <us> | steps lp|normal|threshold <mg>]", cmd_hub },
+	{ "hub",
+	  "[send <hex bytes> | mode 1|2|3 | timepiece | mask on|off | turnaround <us> | steps lp|normal|threshold <mg>]",
+	  cmd_hub },
 	{ "m4", "rd <bank> <offset> <n> | wr <bank> <offset> <bytes> | pm 0|1", cmd_m4 },
 	{ "touch", "tap <x> <y> | swipe <x0> <y0> <x1> <y1> [ms]", cmd_touch },
 	{ "prof", "[samples]", cmd_prof },
@@ -2003,7 +2120,8 @@ static void run(const char *text)
 	while (n < sizeof buf - 1 && text[n])
 		n++;
 	memcpy(buf, text, n);
-	while (n && (buf[n - 1] == ' ' || buf[n - 1] == '\t' || buf[n - 1] == '\r' || buf[n - 1] == '\n'))
+	while (n && (buf[n - 1] == ' ' || buf[n - 1] == '\t' || buf[n - 1] == '\r' ||
+		     buf[n - 1] == '\n'))
 		n--;
 	buf[n] = 0;
 	if (!n)

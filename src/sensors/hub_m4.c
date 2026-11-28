@@ -29,36 +29,41 @@
 #include "sensors/hub.h"
 #include "sensors/m4_proto.h"
 
-#define BUS		(board->hub_pins.i2c.bus)
-#define ADDR		(board->hub_pins.i2c.addr)
-#define GPIO_WAKE	(board->hub_pins.irq)
-#define GPIO_RESET	(board->hub_pins.reset)
-#define GPIO_BOOT0	(board->hub_pins.boot0)
-#define MPM_PIN_WAKE	(board->hub_pins.mpm)
-#define V		(board->hub_variant)
-#define BUS_HZ		384000
+#define BUS          (board->hub_pins.i2c.bus)
+#define ADDR         (board->hub_pins.i2c.addr)
+#define GPIO_WAKE    (board->hub_pins.irq)
+#define GPIO_RESET   (board->hub_pins.reset)
+#define GPIO_BOOT0   (board->hub_pins.boot0)
+#define MPM_PIN_WAKE (board->hub_pins.mpm)
+#define V            (board->hub_variant)
+#define BUS_HZ       384000
 /* How long the hub may hold the clock: the vendor kernel's second. */
-#define STRETCH_MS	1000
+#define STRETCH_MS 1000
 
-#define BOOT_MS		2500
-#define BL_READY_MS	600
-#define BL_ATTEMPTS	60
+#define BOOT_MS     2500
+#define BL_READY_MS 600
+#define BL_ATTEMPTS 60
 /* Reset pulses before the bootloader is given up, as the vendor retries. */
-#define BL_ROUNDS	3
-#define VERSION_TRIES	3
+#define BL_ROUNDS     3
+#define VERSION_TRIES 3
 /* Reads of the step count: the hub crashes after ten in a row that give
  * the same count while it believes the watch is moving, which the block
  * read avoids; keeping them rare is the second line. */
-#define STEPS_MS	30000
-#define FAIL_LIMIT	5
-#define RESTART_MS	30000
+#define STEPS_MS   30000
+#define FAIL_LIMIT 5
+#define RESTART_MS 30000
 /* A failed read or write is tried again after this long. */
-#define RETRY_MS	1000
+#define RETRY_MS 1000
 /* Tries of one transfer, a moment apart, before it counts as failed. */
-#define XFER_TRIES	3
-#define XFER_RETRY_US	50
+#define XFER_TRIES    3
+#define XFER_RETRY_US 50
 
-static enum { HUB_OFF, HUB_BOOTING, HUB_READY } state;
+static enum {
+	HUB_OFF,
+	HUB_BOOTING,
+	HUB_READY
+} state;
+
 static uint32_t go_t, steps_t, steps, steps_base, restart_t, wake_retry_t;
 static uint32_t activity[2], activity_base[2];
 static bool activity_read, profile_set;
@@ -209,7 +214,8 @@ static bool m4_init(void)
 		gpio_set(board->hub_pins.hold_low, 0);
 		gpio_config(board->hub_pins.hold_low, 0, GPIO_OUTPUT, GPIO_PULL_NONE, 2);
 	}
-	if (i2c_init(BUS, board->hub_pins.i2c.sda, board->hub_pins.i2c.scl, board->hub_pins.i2c.func, BUS_HZ))
+	if (i2c_init(BUS, board->hub_pins.i2c.sda, board->hub_pins.i2c.scl,
+		     board->hub_pins.i2c.func, BUS_HZ))
 		return false;
 	i2c_set_timeout(BUS, STRETCH_MS);
 	for (round = 0; round < BL_ROUNDS; round++) {
@@ -218,9 +224,11 @@ static bool m4_init(void)
 			break;
 	}
 	if (round == BL_ROUNDS) {
-		log_printf("hub: m4 bootloader not answering; wake %u sda %u scl %u reset %u boot0 %u\n",
-			   gpio_get(GPIO_WAKE), gpio_get(board->hub_pins.i2c.sda), gpio_get(board->hub_pins.i2c.scl),
-			   gpio_get(GPIO_RESET), gpio_get(GPIO_BOOT0));
+		log_printf(
+			"hub: m4 bootloader not answering; wake %u sda %u scl %u reset %u boot0 %u\n",
+			gpio_get(GPIO_WAKE), gpio_get(board->hub_pins.i2c.sda),
+			gpio_get(board->hub_pins.i2c.scl), gpio_get(GPIO_RESET),
+			gpio_get(GPIO_BOOT0));
 		return false;
 	}
 	if (!m4_barker_ok(V, barker)) {
@@ -294,7 +302,7 @@ static bool write_tilt(uint32_t now)
 /* The time goes to the hub, except at the start with a hub that keeps
  * the time itself: then the clock is set from it, unless the hub has
  * lost it and the clock has been set since. */
-#define EPOCH_PLAUSIBLE	1400000000u
+#define EPOCH_PLAUSIBLE 1400000000u
 
 static void time_start(void)
 {
@@ -370,7 +378,7 @@ static void write_profile(uint32_t now)
 /* The sample rate, at most once a second after a failure; while it runs
  * the rate is read once a second, and counts as a reading when the hub
  * has one. */
-#define HEART_MS	1000
+#define HEART_MS 1000
 
 static void write_heart(uint32_t now)
 {
@@ -394,7 +402,8 @@ static void read_heart(uint32_t now)
 	if (state != HUB_READY || !heart_wanted || !heart_set || now - heart_t < HEART_MS)
 		return;
 	heart_t = now;
-	if (reg_read(V->heart, V->heart_bpm, b, 2) || reg_read(V->heart, V->heart_confidence, &c, 1))
+	if (reg_read(V->heart, V->heart_bpm, b, 2) ||
+	    reg_read(V->heart, V->heart_confidence, &c, 1))
 		return;
 	uint32_t bpm = (uint32_t)(b[0] | b[1] << 8);
 	heart_confidence = c;
@@ -577,7 +586,7 @@ static bool m4_tilt_on(bool on)
 
 /* The rate is the time between samples in ms, -1 off; the hub runs it at
  * 20 ms whatever is asked. It is never switched off, see the top. */
-#define ACCEL_MS	200
+#define ACCEL_MS 200
 
 static uint32_t accel_t;
 
@@ -671,7 +680,8 @@ static void m4_sleep(bool asleep)
 		wake_pin(MPM_PIN_WAKE, asleep, true);
 }
 
-static int m4_raw(uint8_t bank, uint8_t offset, const uint8_t *w, unsigned wn, uint8_t *r, unsigned rn)
+static int m4_raw(uint8_t bank, uint8_t offset, const uint8_t *w, unsigned wn, uint8_t *r,
+		  unsigned rn)
 {
 	uint8_t b[6] = { bank, offset };
 	if (state != HUB_READY || wn > 4 || rn > 32)
@@ -691,21 +701,22 @@ static void m4_status(say_fn say)
 {
 	uint8_t pm[2] = { 0, 0 };
 	uint32_t enable = 0;
-	say("hub: m4 firmware %04x, %s, %lu steps, %lu m, %lu kcal\n", version, state == HUB_READY ? "up" : "not up",
-	    steps, activity[0], activity[1]);
-	say("hub: %lu wakes, last status %08lx, %lu crashes, %lu restarts, %u fails\n", wakes, last_wake, crashes,
-	    restarts, fails);
+	say("hub: m4 firmware %04x, %s, %lu steps, %lu m, %lu kcal\n", version,
+	    state == HUB_READY ? "up" : "not up", steps, activity[0], activity[1]);
+	say("hub: %lu wakes, last status %08lx, %lu crashes, %lu restarts, %u fails\n", wakes,
+	    last_wake, crashes, restarts, fails);
 	if (state == HUB_READY && !m4_raw(V->power, M4_POWER_ENABLE, NULL, 0, pm, 1) &&
 	    !m4_raw(V->power, M4_POWER_STATE, NULL, 0, pm + 1, 1) &&
 	    !irq_read(V->byte_irqs ? M4_GENERAL_INT_ENABLE : M4_GENERAL_WAKE_ENABLE, &enable))
-		say("hub: power management %u, %s, wake interrupts %08lx\n", pm[0], pm[1] ? "moving" : "still", enable);
+		say("hub: power management %u, %s, wake interrupts %08lx\n", pm[0],
+		    pm[1] ? "moving" : "still", enable);
 }
 
 /* The hub's light sensor, where it has one: sampled by the hub at a
  * rate in ms, -1 for off, the last value read when asked. The value is
  * the hub's own measure, which the vendor's backlight code takes as it
  * is. */
-#define LIGHT_MS	500
+#define LIGHT_MS 500
 
 static void light_rate(bool on)
 {
@@ -717,8 +728,15 @@ static void light_rate(bool on)
 		light_on = on;
 }
 
-static bool m4_light_init(void) { return true; }
-static void m4_light_start(void) { light_rate(true); }
+static bool m4_light_init(void)
+{
+	return true;
+}
+
+static void m4_light_start(void)
+{
+	light_rate(true);
+}
 
 static int32_t m4_light_finish(void)
 {
@@ -735,7 +753,10 @@ static void m4_light_keep(bool on)
 }
 
 const struct light_driver light_m4 = {
-	.init = m4_light_init, .start = m4_light_start, .finish = m4_light_finish, .keep = m4_light_keep,
+	.init = m4_light_init,
+	.start = m4_light_start,
+	.finish = m4_light_finish,
+	.keep = m4_light_keep,
 };
 
 const struct hub_driver hub_m4 = {

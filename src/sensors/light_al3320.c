@@ -11,29 +11,29 @@
  * otherwise it is read again at once. */
 #include "asteroid.h"
 
-#define BUS		(board->light_pins.i2c.bus)
-#define ADDR		(board->light_pins.i2c.addr)
-#define BUS_HZ		100000
+#define BUS    (board->light_pins.i2c.bus)
+#define ADDR   (board->light_pins.i2c.addr)
+#define BUS_HZ 100000
 
-#define REG_CONFIG	0x00
-#define REG_WAIT	0x06
-#define REG_RANGE	0x07
-#define REG_MEAN_TIME	0x09
-#define REG_DATA	0x22
+#define REG_CONFIG    0x00
+#define REG_WAIT      0x06
+#define REG_RANGE     0x07
+#define REG_MEAN_TIME 0x09
+#define REG_DATA      0x22
 
-#define CONFIG_ENABLE	0x01
-#define MEAN_TIME	4
-#define RANGE_COARSE	0
-#define RANGE_FINE	2
-#define RANGE_SHIFT	1
+#define CONFIG_ENABLE 0x01
+#define MEAN_TIME     4
+#define RANGE_COARSE  0
+#define RANGE_FINE    2
+#define RANGE_SHIFT   1
 
 /* Lux per count, in thousandths. */
-#define COARSE_MLUX	512
-#define FINE_MLUX	32
-#define FINE_TOP	60000
-#define COARSE_BOTTOM	3000
+#define COARSE_MLUX   512
+#define FINE_MLUX     32
+#define FINE_TOP      60000
+#define COARSE_BOTTOM 3000
 
-#define CONVERSION_MS	100
+#define CONVERSION_MS 100
 
 static bool ready, running, kept, fresh, fine = true;
 static uint32_t enabled_t;
@@ -44,7 +44,10 @@ static int wr(uint8_t reg, uint8_t val)
 	return i2c_xfer(BUS, ADDR, b, 2, NULL, 0);
 }
 
-static int rd(uint8_t reg, uint8_t *v, unsigned n) { return i2c_xfer(BUS, ADDR, &reg, 1, v, n); }
+static int rd(uint8_t reg, uint8_t *v, unsigned n)
+{
+	return i2c_xfer(BUS, ADDR, &reg, 1, v, n);
+}
 
 static int enable(void)
 {
@@ -56,7 +59,10 @@ static int enable(void)
 	return r;
 }
 
-static void disable(void) { wr(REG_CONFIG, 0); }
+static void disable(void)
+{
+	wr(REG_CONFIG, 0);
+}
 
 /* -1 with no reading, after switching the range if the count asks for it. */
 static int32_t measure(void)
@@ -91,7 +97,8 @@ static int32_t measure(void)
 
 static bool al3320_init(void)
 {
-	int r = i2c_init(BUS, board->light_pins.i2c.sda, board->light_pins.i2c.scl, board->light_pins.i2c.func, BUS_HZ);
+	int r = i2c_init(BUS, board->light_pins.i2c.sda, board->light_pins.i2c.scl,
+			 board->light_pins.i2c.func, BUS_HZ);
 	uint8_t config = 0xff;
 	if (!r)
 		r = rd(REG_CONFIG, &config, 1);

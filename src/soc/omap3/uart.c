@@ -6,48 +6,48 @@
  * is what the writes of 0xbf and 0x80 to it are for. */
 #include "asteroid.h"
 
-#define RHR	0x00
-#define THR	0x00
-#define DLL	0x00
-#define IER	0x04
-#define DLH	0x04
-#define FCR	0x08
-#define EFR	0x08
-#define LCR	0x0c
-#define MCR	0x10
-#define LSR	0x14
-#define MSR	0x18
-#define TCR	0x18
-#define TLR	0x1c
-#define MDR1	0x20
-#define SCR	0x40
-#define SSR	0x44
-#define SYSC	0x54
-#define SYSS	0x58
+#define RHR  0x00
+#define THR  0x00
+#define DLL  0x00
+#define IER  0x04
+#define DLH  0x04
+#define FCR  0x08
+#define EFR  0x08
+#define LCR  0x0c
+#define MCR  0x10
+#define LSR  0x14
+#define MSR  0x18
+#define TCR  0x18
+#define TLR  0x1c
+#define MDR1 0x20
+#define SCR  0x40
+#define SSR  0x44
+#define SYSC 0x54
+#define SYSS 0x58
 
-#define IER_RX		(BIT(0) | BIT(2))
-#define FCR_ENABLE	0x07		/* on, both emptied */
-#define EFR_ENHANCED	BIT(4)
-#define EFR_AUTO_RTS	BIT(6)
-#define EFR_AUTO_CTS	BIT(7)
-#define LCR_8N1		0x03
-#define LCR_CONFIG_A	0x80
-#define LCR_CONFIG_B	0xbf
-#define MCR_RTS		BIT(1)
-#define MCR_TCR_TLR	BIT(6)
-#define LSR_RX		BIT(0)
-#define LSR_OVERRUN	BIT(1)
-#define LSR_TX_ROOM	BIT(5)
-#define LSR_TX_EMPTY	BIT(6)
-#define MSR_CTS		BIT(4)
-#define SSR_TX_FULL	BIT(0)
-#define MDR1_16X	0
-#define MDR1_DISABLE	7
+#define IER_RX       (BIT(0) | BIT(2))
+#define FCR_ENABLE   0x07 /* on, both emptied */
+#define EFR_ENHANCED BIT(4)
+#define EFR_AUTO_RTS BIT(6)
+#define EFR_AUTO_CTS BIT(7)
+#define LCR_8N1      0x03
+#define LCR_CONFIG_A 0x80
+#define LCR_CONFIG_B 0xbf
+#define MCR_RTS      BIT(1)
+#define MCR_TCR_TLR  BIT(6)
+#define LSR_RX       BIT(0)
+#define LSR_OVERRUN  BIT(1)
+#define LSR_TX_ROOM  BIT(5)
+#define LSR_TX_EMPTY BIT(6)
+#define MSR_CTS      BIT(4)
+#define SSR_TX_FULL  BIT(0)
+#define MDR1_16X     0
+#define MDR1_DISABLE 7
 /* RTS goes up with 60 bytes waiting. */
-#define TCR_HALT_60	0x0f
+#define TCR_HALT_60 0x0f
 
-#define FCLK_HZ		48000000u
-#define RING		4096u
+#define FCLK_HZ 48000000u
+#define RING    4096u
 
 struct uart {
 	uint32_t base;
@@ -64,8 +64,15 @@ static struct uart *get(unsigned n)
 	return n >= 1 && n <= 2 && uarts[n - 1].up ? &uarts[n - 1] : NULL;
 }
 
-static uint32_t rd(const struct uart *u, uint32_t reg) { return *(volatile uint16_t *)(uintptr_t)(u->base + reg); }
-static void wr(const struct uart *u, uint32_t reg, uint32_t v) { *(volatile uint16_t *)(uintptr_t)(u->base + reg) = (uint16_t)v; }
+static uint32_t rd(const struct uart *u, uint32_t reg)
+{
+	return *(volatile uint16_t *)(uintptr_t)(u->base + reg);
+}
+
+static void wr(const struct uart *u, uint32_t reg, uint32_t v)
+{
+	*(volatile uint16_t *)(uintptr_t)(u->base + reg) = (uint16_t)v;
+}
 
 static void rx_irq(struct uart *u)
 {
@@ -86,8 +93,15 @@ static void rx_irq(struct uart *u)
 	}
 }
 
-static void uart1_irq(void) { rx_irq(&uarts[0]); }
-static void uart2_irq(void) { rx_irq(&uarts[1]); }
+static void uart1_irq(void)
+{
+	rx_irq(&uarts[0]);
+}
+
+static void uart2_irq(void)
+{
+	rx_irq(&uarts[1]);
+}
 
 /* Flow control as set, or RTS held up by hand while the watch sleeps. */
 static void lines(const struct uart *u)

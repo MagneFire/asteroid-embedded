@@ -15,8 +15,11 @@
 #define H 8
 
 uintptr_t gpu_host_base;
-#define ADDR_OF(p)	((uint32_t)((uintptr_t)(p) - gpu_host_base))
-void rotation_buffer(uint32_t *buf, uint32_t stride) {}
+#define ADDR_OF(p) ((uint32_t)((uintptr_t)(p) - gpu_host_base))
+
+void rotation_buffer(uint32_t *buf, uint32_t stride)
+{
+}
 
 static uint32_t frame[H * W], layer[H * W];
 static char lastlog[128];
@@ -46,28 +49,53 @@ bool adreno_selftest(void)
 	return selftest_ok;
 }
 
-void adreno_suspend(void) { suspends++; }
-bool adreno_ready(void) { return init_ok && selftest_ok; }
+void adreno_suspend(void)
+{
+	suspends++;
+}
+
+bool adreno_ready(void)
+{
+	return init_ok && selftest_ok;
+}
+
 void *adreno_alloc(uint32_t size, uint32_t align)
 {
 	calls++;
 	return marker;
 }
 
-#define VOID_STUB(name, args) void name args { calls++; }
-#define BOOL_STUB(name, args) bool name args { calls++; return true; }
+#define VOID_STUB(name, args) \
+	void name args        \
+	{                     \
+		calls++;      \
+	}
+#define BOOL_STUB(name, args) \
+	bool name args        \
+	{                     \
+		calls++;      \
+		return true;  \
+	}
 VOID_STUB(adreno_draw_begin, (const struct gpu_target *t))
-BOOL_STUB(adreno_draw_program, (struct gpu_shader *vs, struct gpu_shader *fs))
+BOOL_STUB(adreno_draw_program, (struct gpu_shader * vs, struct gpu_shader *fs))
 VOID_STUB(adreno_draw_consts, (int stage, unsigned first_vec4, const float *v, unsigned nvec4))
-VOID_STUB(adreno_draw_texture, (int unit, uint32_t addr, uint32_t width, uint32_t height, uint32_t pitch_bytes))
-VOID_STUB(adreno_draw_texture_format, (int unit, uint32_t addr, uint32_t width, uint32_t height, uint32_t pitch_bytes, enum gpu_tex format))
+VOID_STUB(adreno_draw_texture,
+	  (int unit, uint32_t addr, uint32_t width, uint32_t height, uint32_t pitch_bytes))
+VOID_STUB(adreno_draw_texture_format, (int unit, uint32_t addr, uint32_t width, uint32_t height,
+				       uint32_t pitch_bytes, enum gpu_tex format))
 VOID_STUB(adreno_draw_invalidate_textures, (void))
 VOID_STUB(adreno_draw_blend, (bool premultiplied_over))
-VOID_STUB(adreno_draw_triangles, (uint32_t vbo_addr, unsigned stride, unsigned nattrs, const uint8_t *attr_ncomp, unsigned nverts))
-VOID_STUB(adreno_draw_layer, (uint32_t tex_addr, uint32_t width, uint32_t height, uint32_t pitch_bytes))
-VOID_STUB(adreno_draw_layer_at, (uint32_t tex_addr, uint32_t width, uint32_t height, uint32_t pitch_bytes, int x, int y, float alpha))
-VOID_STUB(adreno_draw_layer_parts, (uint32_t tex_addr, uint32_t width, uint32_t height, uint32_t pitch_bytes, int x, int y, float alpha, const struct gpu_rect *parts, unsigned n))
-VOID_STUB(adreno_draw_layer_round, (uint32_t tex_addr, uint32_t width, uint32_t height, uint32_t pitch_bytes, int x, int y, float alpha))
+VOID_STUB(adreno_draw_triangles, (uint32_t vbo_addr, unsigned stride, unsigned nattrs,
+				  const uint8_t *attr_ncomp, unsigned nverts))
+VOID_STUB(adreno_draw_layer,
+	  (uint32_t tex_addr, uint32_t width, uint32_t height, uint32_t pitch_bytes))
+VOID_STUB(adreno_draw_layer_at, (uint32_t tex_addr, uint32_t width, uint32_t height,
+				 uint32_t pitch_bytes, int x, int y, float alpha))
+VOID_STUB(adreno_draw_layer_parts,
+	  (uint32_t tex_addr, uint32_t width, uint32_t height, uint32_t pitch_bytes, int x, int y,
+	   float alpha, const struct gpu_rect *parts, unsigned n))
+VOID_STUB(adreno_draw_layer_round, (uint32_t tex_addr, uint32_t width, uint32_t height,
+				    uint32_t pitch_bytes, int x, int y, float alpha))
 VOID_STUB(adreno_draw_turn, (float c, float s))
 VOID_STUB(adreno_draw_turn_vertices, (float *v, unsigned n, unsigned stride))
 VOID_STUB(adreno_draw_cpu_sync, (void *buf, uint32_t bytes))
@@ -75,10 +103,15 @@ VOID_STUB(adreno_draw_submit, (void))
 BOOL_STUB(adreno_draw_wait, (void))
 BOOL_STUB(adreno_draw_end, (void))
 VOID_STUB(adreno_paint_rounded_clip, (const float *clip))
-BOOL_STUB(adreno_paint_begin, (uint32_t *layer, uint32_t width, uint32_t height, uint32_t stride_px))
-VOID_STUB(adreno_paint_rect, (float x0, float y0, float x1, float y1, const int32_t clip[4], uint32_t color, bool copy))
-BOOL_STUB(adreno_paint_texture, (const uint8_t *data, uint32_t stride, uint32_t width, uint32_t height, int format, int dx, int dy, int dw, int dh, const int32_t clip[4], uint32_t tint, bool colorize))
-BOOL_STUB(adreno_paint_rounded, (float x0, float y0, float x1, float y1, const float radii[4], float border, const int32_t clip[4], uint32_t fill, uint32_t edge))
+BOOL_STUB(adreno_paint_begin,
+	  (uint32_t *layer, uint32_t width, uint32_t height, uint32_t stride_px))
+VOID_STUB(adreno_paint_rect, (float x0, float y0, float x1, float y1, const int32_t clip[4],
+			      uint32_t color, bool copy))
+BOOL_STUB(adreno_paint_texture,
+	  (const uint8_t *data, uint32_t stride, uint32_t width, uint32_t height, int format,
+	   int dx, int dy, int dw, int dh, const int32_t clip[4], uint32_t tint, bool colorize))
+BOOL_STUB(adreno_paint_rounded, (float x0, float y0, float x1, float y1, const float radii[4],
+				 float border, const int32_t clip[4], uint32_t fill, uint32_t edge))
 VOID_STUB(adreno_paint_cpu, (uint32_t y0, uint32_t y1))
 VOID_STUB(adreno_paint_sync, (void))
 VOID_STUB(adreno_paint_end, (void))
@@ -151,7 +184,8 @@ static void on_cpu(const char *why)
 
 int main(void)
 {
-	gpu_host_base = (uintptr_t)&frame < (uintptr_t)&layer ? (uintptr_t)&frame : (uintptr_t)&layer;
+	gpu_host_base = (uintptr_t)&frame < (uintptr_t)&layer ? (uintptr_t)&frame :
+								(uintptr_t)&layer;
 	on_adreno();
 
 	reset(false, false);

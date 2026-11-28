@@ -3,7 +3,11 @@
 
 /* The 9:15 line stock AsteroidOS uses, both hands on 12 and both on 6:
  * stacked hands cover one radius, where a round screen is narrow. */
-enum { LINE, UP, DOWN };
+enum {
+	LINE,
+	UP,
+	DOWN
+};
 static const struct handpose poses[] = {
 	[LINE] = { HANDS_POSE, 45, 135 },
 	[UP] = { HANDS_POSE, 0, 0 },
@@ -50,7 +54,8 @@ struct handpose handpose_want(const struct handpose_view *v, struct handpose cur
 	if (v->panel == UI_PANEL_FACE)
 		return (struct handpose){ .owner = HANDS_TIME };
 	if (v->panel == UI_PANEL_APP)
-		return poses[v->app >= 0 && (unsigned)v->app < sizeof app_pose ? app_pose[v->app] : LINE];
+		return poses[v->app >= 0 && (unsigned)v->app < sizeof app_pose ? app_pose[v->app] :
+										 LINE];
 	return poses[v->panel < UI_PANELS ? panel_pose[v->panel] : LINE];
 }
 
@@ -69,7 +74,8 @@ bool handpose_step(struct handpose_state *s, struct handpose want, uint32_t now)
 		s->waiting = true;
 		s->since = now;
 	}
-	if (want.owner == HANDS_POSE && s->cur.owner != HANDS_CALIBRATE && now - s->since < HANDPOSE_SETTLE_MS)
+	if (want.owner == HANDS_POSE && s->cur.owner != HANDS_CALIBRATE &&
+	    now - s->since < HANDPOSE_SETTLE_MS)
 		return false;
 	s->cur = want;
 	s->waiting = false;

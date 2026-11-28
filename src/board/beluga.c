@@ -101,18 +101,32 @@ static const struct dcs_step panel_on_41[] = {
  * on pads 0-3 with request and acknowledge lines: up to the AP on 29 and
  * 33, down from it on 30 and 32. Brightness starts at mce's default of
  * 60 per cent: at 100 the automatic brightness is too bright indoors. */
-#define BELUGA_COMMON                                                                                                  \
-	.mcu_pads = pads, .heart_rate = true,                                                                         \
-	.chips_off = { { .bus = 0, .sda = 6, .scl = 5, .func = 0 }, chips_off },                                       \
-	.battery_driver = &battery_adc, .battery_adc = { .pad = 35, .func = 0, .channel = 7, .mv_full = 7200 },        \
-	.key_gpio = { 15, 38 }, .input_only = { 15, 38 },                                                              \
-	.touch = &touch_tma525,                                                                                        \
-	.hub = &hub_lsm6dso, .hub_pins = { .i2c = { .bus = 3, .sda = 43, .scl = 42, .func = 4, .addr = 0x6a }, .irq = 13 }, \
-	.hr_pins = { .pads = hr_pads, .spi_bus = 2, .spi_cs = 3, .spi_hz = 4000000, .power = 31, .reset = 19, .irq = 18 }, \
-	.motor = &motor_aw8624, .motor_pins = { .i2c = { .bus = 0, .sda = 6, .scl = 5, .func = 0, .addr = 0x5a }, .enable = 26 }, \
-	.light = &light_tsl258x,                                                                                       \
-	.brightness_init = 60,                                                                                         \
-	.ap_link = { .up_int = 29, .up_ack = 33, .dn_int = 30, .dn_ack = 32, .own_gpio = 36, .release_gpio = 14 }, \
+#define BELUGA_COMMON                                                                     \
+	.mcu_pads = pads, .heart_rate = true,                                             \
+	.chips_off = { { .bus = 0, .sda = 6, .scl = 5, .func = 0 }, chips_off },          \
+	.battery_driver = &battery_adc,                                                   \
+	.battery_adc = { .pad = 35, .func = 0, .channel = 7, .mv_full = 7200 },           \
+	.key_gpio = { 15, 38 }, .input_only = { 15, 38 }, .touch = &touch_tma525,         \
+	.hub = &hub_lsm6dso,                                                              \
+	.hub_pins = { .i2c = { .bus = 3, .sda = 43, .scl = 42, .func = 4, .addr = 0x6a }, \
+		      .irq = 13 },                                                        \
+	.hr_pins = { .pads = hr_pads,                                                     \
+		     .spi_bus = 2,                                                        \
+		     .spi_cs = 3,                                                         \
+		     .spi_hz = 4000000,                                                   \
+		     .power = 31,                                                         \
+		     .reset = 19,                                                         \
+		     .irq = 18 },                                                         \
+	.motor = &motor_aw8624,                                                           \
+	.motor_pins = { .i2c = { .bus = 0, .sda = 6, .scl = 5, .func = 0, .addr = 0x5a }, \
+			.enable = 26 },                                                   \
+	.light = &light_tsl258x, .brightness_init = 60,                                   \
+	.ap_link = { .up_int = 29,                                                        \
+		     .up_ack = 33,                                                        \
+		     .dn_int = 30,                                                        \
+		     .dn_ack = 32,                                                        \
+		     .own_gpio = 36,                                                      \
+		     .release_gpio = 14 },                                                \
 	.ble_gpio = 4
 
 const struct board board_beluga = {

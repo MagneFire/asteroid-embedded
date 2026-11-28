@@ -12,36 +12,54 @@
 #include "console/console.h"
 #include "adb.h"
 
-#define A_CNXN	0x4e584e43u
-#define A_AUTH	0x48545541u
-#define A_OPEN	0x4e45504fu
-#define A_OKAY	0x59414b4fu
-#define A_CLSE	0x45534c43u
-#define A_WRTE	0x45545257u
-#define VERSION	0x01000000u
-#define HDR	24
+#define A_CNXN  0x4e584e43u
+#define A_AUTH  0x48545541u
+#define A_OPEN  0x4e45504fu
+#define A_OKAY  0x59414b4fu
+#define A_CLSE  0x45534c43u
+#define A_WRTE  0x45545257u
+#define VERSION 0x01000000u
+#define HDR     24
 
-#define ID(a, b, c, d)	((uint32_t)(a) | (uint32_t)(b) << 8 | (uint32_t)(c) << 16 | (uint32_t)(d) << 24)
-#define ID_SEND	ID('S', 'E', 'N', 'D')
-#define ID_RECV	ID('R', 'E', 'C', 'V')
-#define ID_STAT	ID('S', 'T', 'A', 'T')
-#define ID_LIST	ID('L', 'I', 'S', 'T')
-#define ID_DENT	ID('D', 'E', 'N', 'T')
-#define ID_DATA	ID('D', 'A', 'T', 'A')
-#define ID_DONE	ID('D', 'O', 'N', 'E')
-#define ID_OKAY	ID('O', 'K', 'A', 'Y')
-#define ID_FAIL	ID('F', 'A', 'I', 'L')
-#define ID_QUIT	ID('Q', 'U', 'I', 'T')
+#define ID(a, b, c, d) \
+	((uint32_t)(a) | (uint32_t)(b) << 8 | (uint32_t)(c) << 16 | (uint32_t)(d) << 24)
+#define ID_SEND ID('S', 'E', 'N', 'D')
+#define ID_RECV ID('R', 'E', 'C', 'V')
+#define ID_STAT ID('S', 'T', 'A', 'T')
+#define ID_LIST ID('L', 'I', 'S', 'T')
+#define ID_DENT ID('D', 'E', 'N', 'T')
+#define ID_DATA ID('D', 'A', 'T', 'A')
+#define ID_DONE ID('D', 'O', 'N', 'E')
+#define ID_OKAY ID('O', 'K', 'A', 'Y')
+#define ID_FAIL ID('F', 'A', 'I', 'L')
+#define ID_QUIT ID('Q', 'U', 'I', 'T')
 
-#define STREAMS		4
-#define RING		4096
-#define CTRL_QUEUE	16
-#define BANNER_MAX	256
-#define S_IFREG		0100000u
+#define STREAMS    4
+#define RING       4096
+#define CTRL_QUEUE 16
+#define BANNER_MAX 256
+#define S_IFREG    0100000u
 
-enum { FREE, SHELL, EXEC, REBOOT, SYNC };
-enum { SY_HDR, SY_PATH, SY_DATA, SY_DEAD };
-enum { RP_NONE, RP_RECV, RP_LIST };
+enum {
+	FREE,
+	SHELL,
+	EXEC,
+	REBOOT,
+	SYNC
+};
+
+enum {
+	SY_HDR,
+	SY_PATH,
+	SY_DATA,
+	SY_DEAD
+};
+
+enum {
+	RP_NONE,
+	RP_RECV,
+	RP_LIST
+};
 
 struct stream {
 	uint8_t kind;
@@ -97,7 +115,10 @@ static void put32(uint8_t *p, uint32_t v)
 	p[3] = (uint8_t)(v >> 24);
 }
 
-static uint32_t ring_free(const struct stream *s) { return RING - s->count; }
+static uint32_t ring_free(const struct stream *s)
+{
+	return RING - s->count;
+}
 
 static uint32_t ring_put(struct stream *s, const void *buf, uint32_t n)
 {
@@ -594,7 +615,8 @@ static bool step(void)
 void adb_init(const struct adb_transport *t, const char *banner_props)
 {
 	transport = t;
-	int n = snprintf(banner, sizeof banner, "device::%s;features=", banner_props ? banner_props : "");
+	int n = snprintf(banner, sizeof banner,
+			 "device::%s;features=", banner_props ? banner_props : "");
 	banner_len = n < (int)sizeof banner ? (uint32_t)n : sizeof banner - 1;
 	adb_reset();
 }
@@ -610,7 +632,10 @@ void adb_reset(void)
 	rx_payload = false;
 }
 
-bool adb_online(void) { return online; }
+bool adb_online(void)
+{
+	return online;
+}
 
 uint32_t adb_rx_expected(void)
 {

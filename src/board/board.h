@@ -67,7 +67,7 @@ struct hub_profile;
 struct hub_gauge {
 	uint32_t mv, percent;
 	int32_t ua, decidegrees;
-	uint32_t t_ms;		/* time_ms of the reading */
+	uint32_t t_ms; /* time_ms of the reading */
 };
 
 struct hub_driver {
@@ -100,7 +100,8 @@ struct hub_driver {
 	void (*asleep)(bool asleep);
 	void (*status)(say_fn say);
 	/* A register of the hub, written then read, for the console. */
-	int (*raw)(uint8_t bank, uint8_t offset, const uint8_t *w, unsigned wn, uint8_t *r, unsigned rn);
+	int (*raw)(uint8_t bank, uint8_t offset, const uint8_t *w, unsigned wn, uint8_t *r,
+		   unsigned rn);
 	int (*power_management)(bool on);
 	/* A runtime setting of the driver, for the console; < 0 if it has
 	 * no such setting. */
@@ -176,6 +177,7 @@ struct hands_driver {
 	void (*move)(uint8_t minute, uint8_t hour);
 	void (*calibrate)(uint8_t hand, bool ccw, uint8_t steps);
 };
+
 /* A crown that turns: its start, the counts turned since the last poll,
  * low power with the screen off, and its interrupts and errors. */
 struct crown_driver {
@@ -184,6 +186,7 @@ struct crown_driver {
 	void (*sleep)(bool on);
 	void (*stats)(uint32_t *irqs, uint32_t *errors);
 };
+
 /* A light sensor read in two steps, so the integration can run while
  * something else does: start, then finish, which gives the lux or -1
  * without a reading. keep holds it powered between readings, so that a
@@ -221,12 +224,16 @@ struct battery_driver {
 	const char *(*status)(void);
 };
 
-extern const struct battery_driver battery_pmic, battery_pmic_gauge, battery_max17050, battery_pmic_max17050, battery_smb231, battery_fan54511, battery_adc;
-extern const struct touch_driver touch_rmi4, touch_it7260, touch_mxt, touch_fts, touch_hx852x, touch_tma525;
-extern const struct hub_driver hub_stm32, hub_em7184, hub_m4, hub_nanohub, hub_lis3dsh, hub_lsm6ds3, hub_lsm6dso, hub_mpu6515, hub_icm40604;
+extern const struct battery_driver battery_pmic, battery_pmic_gauge, battery_max17050,
+	battery_pmic_max17050, battery_smb231, battery_fan54511, battery_adc;
+extern const struct touch_driver touch_rmi4, touch_it7260, touch_mxt, touch_fts, touch_hx852x,
+	touch_tma525;
+extern const struct hub_driver hub_stm32, hub_em7184, hub_m4, hub_nanohub, hub_lis3dsh, hub_lsm6ds3,
+	hub_lsm6dso, hub_mpu6515, hub_icm40604;
 extern const struct motor_driver motor_drv2605, motor_pm8226, motor_ldo, motor_gp_pwm, motor_aw8624;
 extern const struct backlight_driver backlight_lm3535, backlight_lm3530, backlight_lm36272;
-extern const struct light_driver light_tsl2584, light_tsl258x, light_m4, light_nanohub, light_al3320;
+extern const struct light_driver light_tsl2584, light_tsl258x, light_m4, light_nanohub,
+	light_al3320;
 extern const struct gauge_driver gauge_stc3117, gauge_bq27421, gauge_max17050;
 extern const struct hands_driver hands_sop716;
 extern const struct crown_driver crown_paj9124;
@@ -263,12 +270,14 @@ struct board {
 	 * has the pins muxed apart from their use. */
 	const struct board_pad *pads;
 	const struct board_mcu_pad *mcu_pads;
+
 	/* Chips that keep running across a reset of this SoC, put to
 	 * sleep at boot; the list ends with addr 0. */
 	struct {
 		struct board_i2c i2c;
 		const struct board_chip_off *regs;
 	} chips_off;
+
 	/* The pads that can wake such a SoC, which a driver names by its
 	 * place here where another watch has an MPM pin. */
 	const uint16_t *wake_pads;
@@ -280,8 +289,8 @@ struct board {
 
 	struct {
 		uint16_t width, height;
-		uint16_t height_alt;	/* a second size of the same panel, or 0 */
-		uint16_t lines;		/* with the porches */
+		uint16_t height_alt; /* a second size of the same panel, or 0 */
+		uint16_t lines;      /* with the porches */
 		uint8_t hz, te_gpio;
 		bool flip_ud, round;
 		/* An LCD needs no burn-in protection. */
@@ -335,6 +344,7 @@ struct board {
 		uint16_t col_offset;
 		uint8_t id[3];
 	} panel;
+
 	/* The line that switches a clock the panel's bridge and the USB
 	 * PHY share, 0 for none. */
 	uint8_t periph_clock_gpio;
@@ -345,7 +355,7 @@ struct board {
 	uint8_t part_count;
 	/* Where firmware files are on the system partition, NULL-ended. */
 	const char *const *firmware_dirs;
-	const char *firmware_part;	/* where they are, "system" if not set */
+	const char *firmware_part; /* where they are, "system" if not set */
 
 	struct {
 		uint8_t uart, gpio, func, dev_wake, host_wake, reg_on, mpm;
@@ -366,7 +376,7 @@ struct board {
 		 * under /chosen. */
 		bool addr_chosen;
 		const char *patch;
-		uint8_t sleep_mode[12];	/* the 0xfc27 parameters */
+		uint8_t sleep_mode[12]; /* the 0xfc27 parameters */
 		/* The SoC's own WCNSS core instead of a chip. */
 		bool wcnss;
 	} bt;
@@ -395,15 +405,18 @@ struct board {
 		 * the policy does so; 0 for its default. */
 		uint16_t step_down_mv;
 	} chg;
+
 	/* The battery current sense resistor. */
 	uint32_t rsense_uohm;
 	/* USB PHY override registers 0x80-0x83, written after a PHY reset. */
-	uint8_t usb_phy_init[4];	/* up to the first 0 */
+	uint8_t usb_phy_init[4]; /* up to the first 0 */
+
 	/* A USB PHY run by lines alone: high while VBUS is there, its
 	 * reset (low holds it), and its two selects of opposite sense. */
 	struct {
 		uint8_t vbus, resetn, cs, csn;
 	} usb_phy;
+
 	/* The PHY's L10 and L20 go off with USB down. */
 	bool usb_rails_off;
 	/* LDOs the bootloader leaves on that nothing here uses, 0 ends. */
@@ -416,18 +429,21 @@ struct board {
 	 * against mV and with mV falling, where it is not sturgeon's. */
 	const struct board_therm *therm;
 	uint8_t therm_n;
+
 	/* The battery on an ADC channel: its pad and function, and the
 	 * mV a full-scale reading stands for through the divider. */
 	struct {
 		uint8_t pad, func, channel;
 		uint16_t mv_full;
 	} battery_adc;
+
 	/* Keys on GPIOs, pressed low: the power key and a second one, 0
 	 * for none. */
 	uint8_t key_gpio[2];
 	/* Pads another chip drives too, kept inputs whatever asks: 0 for
 	 * none. */
 	uint8_t input_only[4];
+
 	/* A MAX17050 gauge (or the fuel gauge's bus), the wireless pad line (low on the pad), the
 	 * receiver's charge output and its termination (high stops charging)
 	 * and reduced rate inputs. */
@@ -459,6 +475,7 @@ struct board {
 	struct {
 		uint8_t gpio, mpm;
 	} keys[2];
+
 	bool resin_key;
 
 	/* A charger of its own, with the cell's numbers from fuel_gauge or
@@ -483,6 +500,7 @@ struct board {
 
 	/* Some units of a watch have this controller instead, at alt_addr. */
 	const struct touch_driver *touch, *touch_alt;
+
 	struct {
 		struct board_i2c i2c;
 		uint8_t alt_addr;
@@ -509,12 +527,14 @@ struct board {
 	} touch_pins;
 
 	const struct hub_driver *hub;
+
 	struct {
 		/* An I2C hub (EM7184, M4): the bus and its interrupt. */
 		struct board_i2c i2c;
 		uint8_t irq;
 		/* A UART hub (STM32): the port and its control lines. */
-		uint8_t uart, gpio, func, wake_mcu, mcu_wake, reset, boot0, boot1, ap_status, mcu_status;
+		uint8_t uart, gpio, func, wake_mcu, mcu_wake, reset, boot0, boot1, ap_status,
+			mcu_status;
 		uint8_t mpm;
 		/* A line of the hub's that is kept low. */
 		uint8_t hold_low;
@@ -529,6 +549,7 @@ struct board {
 	struct board_i2c mag_i2c;
 	/* Which of the M4 hub's firmwares the watch has. */
 	const struct m4_variant *hub_variant;
+
 	/* A heart rate front end on SPI beside the hub: the bus, chip
 	 * select and rate, the pads set while it is on (ended by a
 	 * function of 0xff), its supply, reset and data ready lines. */
@@ -542,6 +563,7 @@ struct board {
 	} hr_pins;
 
 	const struct backlight_driver *backlight;
+
 	struct {
 		struct board_i2c i2c;
 		uint8_t enable;
@@ -551,6 +573,7 @@ struct board {
 		/* The lines that switch its positive and negative bias. */
 		uint8_t bias_p, bias_n;
 	} backlight_pins;
+
 	/* The backlight code for the always-on face, 0 for the usual
 	 * percentage. */
 	uint8_t backlight_aod_code;
@@ -560,6 +583,7 @@ struct board {
 	bool aod_off;
 
 	const struct light_driver *light;
+
 	struct {
 		struct board_i2c i2c;
 		/* The LDO that feeds it and its voltage. */
@@ -573,11 +597,12 @@ struct board {
 	} light_pins;
 
 	const struct motor_driver *motor;
+
 	struct {
-		struct board_i2c i2c;	/* DRV2605 */
+		struct board_i2c i2c; /* DRV2605 */
 		uint8_t trigger, enable;
-		uint8_t rated, clamp;	/* DRV2605, 0 for sturgeon's */
-		uint16_t vib_mv;	/* PMIC vibrator drive */
+		uint8_t rated, clamp; /* DRV2605, 0 for sturgeon's */
+		uint16_t vib_mv;      /* PMIC vibrator drive */
 		/* A motor fed by an LDO of its own, and that LDO's voltage. */
 		uint8_t ldo;
 		uint32_t ldo_uv;
@@ -601,9 +626,11 @@ struct board {
 		 * none. */
 		uint8_t own_gpio, release_gpio;
 	} ap_link;
+
 	/* Low while the BLE radio is on, high otherwise: 0 for none. */
 	uint8_t ble_gpio;
 	const struct hands_driver *hands;
+
 	/* The hands' controller: its bus, its reset (high holds it), the
 	 * line that starts its bootloader and another it keeps low. */
 	struct {
@@ -611,6 +638,7 @@ struct board {
 		uint8_t reset, bslen, temp;
 	} hands_pins;
 	const struct crown_driver *crown;
+
 	/* An SPI crown sensor: its QUP, pins and their function, chip
 	 * select, motion line, and its logic and LED supplies. */
 	struct {
@@ -622,16 +650,19 @@ struct board {
 /* The charger limits have to land on a register step: 10 mV from 3.24 V
  * for the voltages, 50 mV from 4.0 V for the input minimum and 50 mA for
  * the currents. Each board table checks its own. */
-#define BOARD_CHG_CHECK(vdd_max, vdd_safe, vin_min, ibat_max, ibat_safe)                                         \
-	_Static_assert((vdd_max) >= 3240 && (vdd_max) % 10 == 0 && (vdd_safe) >= (vdd_max) && (vdd_safe) % 10 == 0, \
-		       "charger voltage off the 10 mV steps");                                                    \
-	_Static_assert((vin_min) >= 4000 && (vin_min) % 50 == 0 && 0x0c + ((vin_min) - 4000) / 50 <= 0x3f,      \
-		       "charger input minimum off the 50 mV steps");                                              \
-	_Static_assert((ibat_max) % 50 == 0 && (ibat_max) / 50 <= 0x3f && (ibat_safe) % 50 == 0 &&              \
-			       (ibat_safe) / 50 <= 0x3f && (ibat_max) <= (ibat_safe),                             \
+#define BOARD_CHG_CHECK(vdd_max, vdd_safe, vin_min, ibat_max, ibat_safe)                           \
+	_Static_assert((vdd_max) >= 3240 && (vdd_max) % 10 == 0 && (vdd_safe) >= (vdd_max) &&      \
+			       (vdd_safe) % 10 == 0,                                               \
+		       "charger voltage off the 10 mV steps");                                     \
+	_Static_assert((vin_min) >= 4000 && (vin_min) % 50 == 0 &&                                 \
+			       0x0c + ((vin_min) - 4000) / 50 <= 0x3f,                             \
+		       "charger input minimum off the 50 mV steps");                               \
+	_Static_assert((ibat_max) % 50 == 0 && (ibat_max) / 50 <= 0x3f && (ibat_safe) % 50 == 0 && \
+			       (ibat_safe) / 50 <= 0x3f && (ibat_max) <= (ibat_safe),              \
 		       "charger current off the 50 mA steps")
 
-extern const struct board board_sturgeon, board_sparrow, board_smelt, board_catfish, board_minnow, board_dory, board_lenok, board_swift, board_narwhal, board_beluga, board_beluga_41;
+extern const struct board board_sturgeon, board_sparrow, board_smelt, board_catfish, board_minnow,
+	board_dory, board_lenok, board_swift, board_narwhal, board_beluga, board_beluga_41;
 /* The watch this is, set by board_detect before anything uses it. */
 extern const struct board *board;
 extern const char *board_detected_by;

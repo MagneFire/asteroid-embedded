@@ -8,7 +8,13 @@
 #include "asteroid.h"
 
 static int failures;
-#define CHECK(c) do { if (!(c)) { fprintf(stderr, "%s:%d: %s\n", __FILE__, __LINE__, #c); failures++; } } while (0)
+#define CHECK(c)                                                                \
+	do {                                                                    \
+		if (!(c)) {                                                     \
+			fprintf(stderr, "%s:%d: %s\n", __FILE__, __LINE__, #c); \
+			failures++;                                             \
+		}                                                               \
+	} while (0)
 
 int main(void)
 {
@@ -16,7 +22,8 @@ int main(void)
 	int r;
 
 	/* Basic conversions, flags and width. */
-	r = snprintf(buf, sizeof buf, "%c %s %d %i %u %04x %X %%", 'A', "hi", -42, 7, 9u, 0x2au, 0xbeafu);
+	r = snprintf(buf, sizeof buf, "%c %s %d %i %u %04x %X %%", 'A', "hi", -42, 7, 9u, 0x2au,
+		     0xbeafu);
 	CHECK(r == (int)strlen(buf) && !strcmp(buf, "A hi -42 7 9 002a BEAF %"));
 
 	r = snprintf(buf, sizeof buf, "%-5s|%5s|%04d", "ab", "ab", 12);

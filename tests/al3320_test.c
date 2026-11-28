@@ -4,7 +4,13 @@
 #include "sensors/light_al3320.c"
 
 static int failures;
-#define CHECK(x) do { if (!(x)) { printf("%s:%d: %s\n", __FILE__, __LINE__, #x); failures++; } } while (0)
+#define CHECK(x)                                                       \
+	do {                                                           \
+		if (!(x)) {                                            \
+			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
+			failures++;                                    \
+		}                                                      \
+	} while (0)
 
 static const struct board test_board = {
 	.light_pins = { .i2c = { .bus = 1, .sda = 6, .scl = 7, .func = 3, .addr = 0x1c } },
@@ -17,10 +23,25 @@ static uint16_t counts[4];
 static bool absent;
 static uint32_t now, enabled_at;
 
-uint32_t time_ms(void) { return now; }
-void delay_ms(uint32_t ms) { now += ms; }
-void log_printf(const char *fmt, ...) {}
-int i2c_init(unsigned bus, unsigned sda, unsigned scl, unsigned func, uint32_t bus_hz) { return 0; }
+uint32_t time_ms(void)
+{
+	return now;
+}
+
+void delay_ms(uint32_t ms)
+{
+	now += ms;
+}
+
+void log_printf(const char *fmt, ...)
+{
+}
+
+int i2c_init(unsigned bus, unsigned sda, unsigned scl, unsigned func, uint32_t bus_hz)
+{
+	return 0;
+}
+
 int i2c_xfer(unsigned bus, uint8_t addr, const uint8_t *w, unsigned wn, uint8_t *r, unsigned rn)
 {
 	CHECK(bus == 1 && addr == 0x1c && wn);
@@ -28,7 +49,8 @@ int i2c_xfer(unsigned bus, uint8_t addr, const uint8_t *w, unsigned wn, uint8_t 
 		return -2;
 	uint8_t reg = w[0];
 	if (wn == 2) {
-		if (reg == REG_CONFIG && (w[1] & CONFIG_ENABLE) && !(regs[REG_CONFIG] & CONFIG_ENABLE))
+		if (reg == REG_CONFIG && (w[1] & CONFIG_ENABLE) &&
+		    !(regs[REG_CONFIG] & CONFIG_ENABLE))
 			enabled_at = now;
 		regs[reg] = w[1];
 		return 0;
@@ -36,7 +58,9 @@ int i2c_xfer(unsigned bus, uint8_t addr, const uint8_t *w, unsigned wn, uint8_t 
 	if (reg == REG_DATA) {
 		/* A conversion takes 100 ms; before the first the data is 0. */
 		CHECK(regs[REG_CONFIG] & CONFIG_ENABLE);
-		uint16_t c = now - enabled_at >= CONVERSION_MS ? counts[regs[REG_RANGE] >> RANGE_SHIFT & 3] : 0;
+		uint16_t c = now - enabled_at >= CONVERSION_MS ?
+				     counts[regs[REG_RANGE] >> RANGE_SHIFT & 3] :
+				     0;
 		regs[REG_DATA] = (uint8_t)c;
 		regs[REG_DATA + 1] = (uint8_t)(c >> 8);
 	}

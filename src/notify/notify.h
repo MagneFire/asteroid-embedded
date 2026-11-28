@@ -2,7 +2,7 @@
 #define NOTIFY_H
 #include <stdint.h>
 
-#define NOTIFY_MAX	20
+#define NOTIFY_MAX 20
 
 struct notification {
 	int32_t id;

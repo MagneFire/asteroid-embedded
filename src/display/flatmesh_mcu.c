@@ -11,39 +11,41 @@
 #include "ui/ui.h"
 #include "flatmesh_mcu_data.h"
 
-#define CENTER		0x888888u
-#define OUTER		0x000000u
+#define CENTER 0x888888u
+#define OUTER  0x000000u
 /* The view as the stack has it at rest beside the watchface: 5 % of the
  * screen over and 40 % darker, in 1/256. */
-#define MOVE_PCT	5
-#define DIMMED		154
+#define MOVE_PCT 5
+#define DIMMED   154
 /* Under the notification pop-up, as its #000000cc leaves it. */
-#define POPUP_SHADE	51
-#define IND_LOW_W	7.2f
-#define IND_HIGH_W	12.0f
-#define IND_LOW_A	0.6f
-#define IND_HIGH_A	0.8f
-#define IND_FAR		12
+#define POPUP_SHADE 51
+#define IND_LOW_W   7.2f
+#define IND_HIGH_W  12.0f
+#define IND_LOW_A   0.6f
+#define IND_HIGH_A  0.8f
+#define IND_FAR     12
 /* The strip's dots, as qml-asteroid's PageDot in asteroid-weather: discs
  * 3 % of the screen wide, 3.75 % up, a quarter of a disc apart, the
  * page on show at full opacity and the others at half. */
-#define DOTS		16
-#define DOT_W		3.0f
-#define DOT_UP		3.75f
-#define DOT_A		0.5f
-#define DOT_ON_A	1.0f
+#define DOTS     16
+#define DOT_W    3.0f
+#define DOT_UP   3.75f
+#define DOT_A    0.5f
+#define DOT_ON_A 1.0f
 
 typedef uint32_t __attribute__((may_alias)) word;
 
 static int screen_w, screen_h;
 /* Corners in 1/16 px. */
 static int16_t at[FLATMESH_MCU_POINTS][2];
+
 /* Each triangle's corners and the slopes of its edges a-c, a-b and b-c in
  * 1/65536, so a line takes a multiply per edge and no divide. */
 static struct tri {
 	int16_t ax, ay, bx, by, cy;
 	int32_t ac, ab, bc;
 } tris[FLATMESH_MCU_TRIANGLES];
+
 static uint16_t colors[FLATMESH_MCU_TRIANGLES], outer;
 static struct view mixed;
 static uint8_t crossing[FLATMESH_MCU_CROSSING + 4];
@@ -79,19 +81,25 @@ void flatmesh_mcu_init(uint32_t width, uint32_t height)
 		at[i][1] = (int16_t)(flatmesh_mcu_points[i][1] * screen_h * 16 / 8192);
 	}
 	for (int t = 0; t < FLATMESH_MCU_TRIANGLES; t++) {
-		const int16_t *a = at[flatmesh_mcu_triangles[t][0]], *b = at[flatmesh_mcu_triangles[t][1]],
+		const int16_t *a = at[flatmesh_mcu_triangles[t][0]],
+			      *b = at[flatmesh_mcu_triangles[t][1]],
 			      *c = at[flatmesh_mcu_triangles[t][2]];
-		tris[t] = (struct tri){ a[0], a[1], b[0], b[1], c[1], slope(a, c), slope(a, b), slope(b, c) };
+		tris[t] = (struct tri){ a[0], a[1],        b[0],        b[1],
+					c[1], slope(a, c), slope(a, b), slope(b, c) };
 	}
 }
 
-static uint32_t rgb(struct ui_rgb c) { return (uint32_t)c.r << 16 | (uint32_t)c.g << 8 | c.b; }
+static uint32_t rgb(struct ui_rgb c)
+{
+	return (uint32_t)c.r << 16 | (uint32_t)c.g << 8 | c.b;
+}
 
 /* RGB565 of 0xRRGGBB times shade/256; a grey keeps green at red's and
  * blue's depth, or neighbouring shades of it would differ in hue. */
 static uint16_t rgb565(uint32_t c, unsigned shade)
 {
-	unsigned r = (c >> 16 & 0xff) * shade >> 8, g = (c >> 8 & 0xff) * shade >> 8, b = (c & 0xff) * shade >> 8;
+	unsigned r = (c >> 16 & 0xff) * shade >> 8, g = (c >> 8 & 0xff) * shade >> 8,
+		 b = (c & 0xff) * shade >> 8;
 	unsigned g6 = r == g && g == b ? (r >> 3) << 1 | r >> 7 : g >> 2;
 	return (uint16_t)((r >> 3) << 11 | g6 << 5 | b >> 3);
 }
@@ -101,7 +109,9 @@ static void mix(const struct view *v)
 	for (int t = 0; t < FLATMESH_MCU_TRIANGLES; t++) {
 		unsigned s = flatmesh_mcu_triangles[t][3], c = 0;
 		for (int k = 0; k < 24; k += 8)
-			c |= ((v->center >> k & 0xff) * s + (v->outer >> k & 0xff) * (255 - s) + 127) / 255 << k;
+			c |= ((v->center >> k & 0xff) * s + (v->outer >> k & 0xff) * (255 - s) +
+			      127) / 255
+			     << k;
 		colors[t] = rgb565(c, v->shade);
 	}
 	outer = rgb565(v->outer, v->shade);
@@ -152,7 +162,8 @@ static void mesh_line(uint16_t *px, int y, int x0, int w)
 		if (t->cy <= fy || n + n_rest == sizeof(crossing))
 			continue;
 		int l = along(t->ax, t->ac, fy - t->ay);
-		int r = fy < t->by ? along(t->ax, t->ab, fy - t->ay) : along(t->bx, t->bc, fy - t->by);
+		int r = fy < t->by ? along(t->ax, t->ab, fy - t->ay) :
+				     along(t->bx, t->bc, fy - t->by);
 		if (l > r) {
 			int s = l;
 			l = r;
@@ -218,7 +229,9 @@ static void ind_line(uint16_t *px, int y, int x0, int w, const struct ind *d)
 		to = x0 + w;
 	for (int x = from; x < to; x++) {
 		float dx = (float)x + 0.5f - d->x;
-		float c = h + 0.5f - (d->round ? __builtin_sqrtf(dx * dx + dy * dy) : (dx < 0 ? -dx : dx) + dy);
+		float c =
+			h + 0.5f -
+			(d->round ? __builtin_sqrtf(dx * dx + dy * dy) : (dx < 0 ? -dx : dx) + dy);
 		if (c <= 0)
 			continue;
 		unsigned a = (unsigned)((c > 1 ? 1 : c) * d->a * 255.0f + 0.5f), p = px[x - x0];
@@ -253,7 +266,9 @@ static unsigned indicators(const struct backdrop *b, struct ind *out)
 	unsigned n = 0;
 	if (b->ambient) {
 		if (b->pending)
-			out[n++] = (struct ind){ (float)(IND_FAR + b->dx), (float)(screen_h / 2 + b->dy), IND_HIGH_W, IND_HIGH_A, false };
+			out[n++] = (struct ind){ (float)(IND_FAR + b->dx),
+						 (float)(screen_h / 2 + b->dy), IND_HIGH_W,
+						 IND_HIGH_A, false };
 		return n;
 	}
 	if (b->modal)
@@ -263,17 +278,25 @@ static unsigned indicators(const struct backdrop *b, struct ind *out)
 			continue;
 		bool kept = e == 0 && b->pending && b->screen == UI_PANEL_FACE;
 		float in = kept ? IND_FAR : 0.0f;
-		out[n++] = (struct ind){ e == 0 ? in : e == 1 ? (float)screen_w - in : (float)(screen_w / 2),
-					 e == 2 ? in : e == 3 ? (float)screen_h - in : (float)(screen_h / 2),
-					 kept ? IND_HIGH_W : IND_LOW_W, kept ? IND_HIGH_A : IND_LOW_A, false };
+		out[n++] = (struct ind){ e == 0 ? in :
+					 e == 1 ? (float)screen_w - in :
+						  (float)(screen_w / 2),
+					 e == 2 ? in :
+					 e == 3 ? (float)screen_h - in :
+						  (float)(screen_h / 2),
+					 kept ? IND_HIGH_W : IND_LOW_W,
+					 kept ? IND_HIGH_A : IND_LOW_A, false };
 	}
 	/* A drag that would turn the page lights its dot, as a ListView's
 	 * current item follows the drag. */
 	float unit = (float)(screen_w < screen_h ? screen_w : screen_h) / 100, size = DOT_W * unit;
 	unsigned lit = b->next >= 0 ? (unsigned)b->next : b->page;
 	for (unsigned i = 0; i < b->pages && i < DOTS; i++)
-		out[n++] = (struct ind){ (float)screen_w / 2 + ((float)i - (float)(b->pages - 1) / 2) * size * 1.25f,
-					 (float)screen_h - (DOT_UP * unit + size / 2), size, i == lit ? DOT_ON_A : DOT_A, true };
+		out[n++] =
+			(struct ind){ (float)screen_w / 2 +
+					      ((float)i - (float)(b->pages - 1) / 2) * size * 1.25f,
+				      (float)screen_h - (DOT_UP * unit + size / 2), size,
+				      i == lit ? DOT_ON_A : DOT_A, true };
 	return n;
 }
 
@@ -282,18 +305,27 @@ bool flatmesh_mcu_draw(unsigned panel, const struct backdrop *b, bool whole)
 	int mx = screen_w * MOVE_PCT / 100, my = screen_h * MOVE_PCT / 100;
 	unsigned s = b->screen;
 	const struct ui_colors *c = b->colors;
-	struct view v = { !b->ambient, s == UI_PANEL_LEFT ? mx : s == UI_PANEL_RIGHT ? -mx : 0,
-			  s == UI_PANEL_TOP ? my : s == UI_PANEL_BOTTOM ? -my : 0,
-			  s == UI_PANEL_LEFT || s == UI_PANEL_RIGHT || s == UI_PANEL_TOP ? DIMMED : 256,
-			  c ? rgb(c->center) : CENTER, c ? rgb(c->outer) : OUTER };
+	struct view v = { !b->ambient,
+			  s == UI_PANEL_LEFT  ? mx :
+			  s == UI_PANEL_RIGHT ? -mx :
+						0,
+			  s == UI_PANEL_TOP    ? my :
+			  s == UI_PANEL_BOTTOM ? -my :
+						 0,
+			  s == UI_PANEL_LEFT || s == UI_PANEL_RIGHT || s == UI_PANEL_TOP ? DIMMED :
+											   256,
+			  c ? rgb(c->center) : CENTER,
+			  c ? rgb(c->outer) : OUTER };
 	if (b->popup)
 		v.shade = v.shade * POPUP_SHADE / 255;
 	bool recolored = v.center != view.center || v.outer != view.outer;
-	if (v.mesh && (v.shade != mixed.shade || v.center != mixed.center || v.outer != mixed.outer || !mixed.mesh)) {
+	if (v.mesh && (v.shade != mixed.shade || v.center != mixed.center ||
+		       v.outer != mixed.outer || !mixed.mesh)) {
 		mix(&v);
 		mixed = v;
 	}
-	if (v.mesh != view.mesh || v.dx != view.dx || v.dy != view.dy || v.shade != view.shade || recolored) {
+	if (v.mesh != view.mesh || v.dx != view.dx || v.dy != view.dy || v.shade != view.shade ||
+	    recolored) {
 		view = v;
 		n_crossing = next = 0;
 		whole = true;
@@ -302,8 +334,8 @@ bool flatmesh_mcu_draw(unsigned panel, const struct backdrop *b, bool whole)
 	unsigned n = indicators(b, now);
 	bool same = n == n_inds;
 	for (unsigned i = 0; i < n && same; i++)
-		same = now[i].x == inds[i].x && now[i].y == inds[i].y && now[i].w == inds[i].w && now[i].a == inds[i].a &&
-		       now[i].round == inds[i].round;
+		same = now[i].x == inds[i].x && now[i].y == inds[i].y && now[i].w == inds[i].w &&
+		       now[i].a == inds[i].a && now[i].round == inds[i].round;
 	if (!same && !whole) {
 		for (unsigned i = 0; i < n_inds; i++)
 			ind_dirty(&inds[i]);

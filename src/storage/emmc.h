@@ -3,8 +3,8 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-#define EMMC_BLOCK		512u
-#define EMMC_WRITE_PARTITION	"cache"
+#define EMMC_BLOCK           512u
+#define EMMC_WRITE_PARTITION "cache"
 
 struct emmc_info {
 	bool ready, sector_mode, high_speed;
@@ -32,7 +32,10 @@ unsigned emmc_part_count(void);
 const struct emmc_part *emmc_part_get(unsigned i);
 int emmc_part_find(const char *name, uint32_t *first, uint32_t *count);
 
-struct emmc_range { uint32_t first, count; };
+struct emmc_range {
+	uint32_t first, count;
+};
+
 int emmc_guard_set(const struct emmc_range *r, unsigned n);
 void emmc_guard_clear(void);
 

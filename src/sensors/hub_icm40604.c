@@ -23,55 +23,56 @@
 #include "sensors/compass.h"
 #include "sensors/fusion.h"
 
-#define PINS		(board->hub_pins)
-#define SPI_HZ		4000000
-#define READ		0x80
+#define PINS   (board->hub_pins)
+#define SPI_HZ 4000000
+#define READ   0x80
 
-#define DEVICE_CONFIG	0x11
-#define INT_CONFIG	0x14
-#define ACCEL_DATA_X1	0x1f
-#define INT_STATUS	0x2d
-#define INTF_CONFIG0	0x4c
-#define PWR_MGMT0	0x4e
-#define ACCEL_CONFIG0	0x50
-#define ACCEL_WOM_X_THR	0x54
-#define ACCEL_WOM_Y_THR	0x55
-#define ACCEL_WOM_Z_THR	0x56
-#define SMD_CONFIG	0x57
-#define INT_STATUS2	0x59
-#define INT_CONFIG1	0x64
-#define INT_SOURCE1	0x66
-#define WHO_AM_I	0x75
-#define WHO_AM_I_ID	0x32
+#define DEVICE_CONFIG   0x11
+#define INT_CONFIG      0x14
+#define ACCEL_DATA_X1   0x1f
+#define INT_STATUS      0x2d
+#define INTF_CONFIG0    0x4c
+#define PWR_MGMT0       0x4e
+#define ACCEL_CONFIG0   0x50
+#define ACCEL_WOM_X_THR 0x54
+#define ACCEL_WOM_Y_THR 0x55
+#define ACCEL_WOM_Z_THR 0x56
+#define SMD_CONFIG      0x57
+#define INT_STATUS2     0x59
+#define INT_CONFIG1     0x64
+#define INT_SOURCE1     0x66
+#define WHO_AM_I        0x75
+#define WHO_AM_I_ID     0x32
 
-#define SOFT_RESET	0x01
-#define RESET_DONE	0x10
+#define SOFT_RESET 0x01
+#define RESET_DONE 0x10
 /* Sensor data big-endian as after reset, I2C off. */
-#define INTF_SPI_ONLY	0x33
+#define INTF_SPI_ONLY 0x33
 /* INT1 latched, push-pull, active high. */
-#define INT1_LATCHED	0x07
-#define INT_ASY_RST_DISABLE	0x10
-#define ACCEL_LP	0x02
-#define ACCEL_2G_25HZ	(3 << 5 | 10)
+#define INT1_LATCHED        0x07
+#define INT_ASY_RST_DISABLE 0x10
+#define ACCEL_LP            0x02
+#define ACCEL_2G_25HZ       (3 << 5 | 10)
 /* OR of the axes, each against the previous sample, wake on motion. */
-#define WOM_ON		0x05
-#define WOM_XYZ		0x07
-#define WOM_MG		160
-#define WOM_THR		(256 * WOM_MG / 1000)
+#define WOM_ON  0x05
+#define WOM_XYZ 0x07
+#define WOM_MG  160
+#define WOM_THR (256 * WOM_MG / 1000)
 
-#define RESET_MS	100
-#define POWER_US	200
-#define ACCEL_MS	100
+#define RESET_MS 100
+#define POWER_US 200
+#define ACCEL_MS 100
 /* The power loop wakes for a busy hub every 50 ms, but a pass on the slow
  * clock asleep can take longer, so the 300 ms are timed, over at least
  * three samples. */
-#define SAMPLE_MS	50
-#define TILT_WINDOW_MS	1500
-#define TILT_HOLD_MS	300
-#define TILT_SAMPLES	3
-#define TILT_UP		8028	/* 0.49 g at 16384 per g */
+#define SAMPLE_MS      50
+#define TILT_WINDOW_MS 1500
+#define TILT_HOLD_MS   300
+#define TILT_SAMPLES   3
+#define TILT_UP        8028 /* 0.49 g at 16384 per g */
 
-#define COMPASS_MS	20
+#define COMPASS_MS 20
+
 /* Device axes from the AK09918's, as measured on the watch with each
  * hour pointing north: x is minus chip Y, y minus chip X, z minus chip
  * Z. The vendor's registry has x and y inverted, after its own driver. */
@@ -128,7 +129,8 @@ static bool sample(int16_t v[3])
 	uint8_t b[6];
 	if (rd(ACCEL_DATA_X1, b, 6))
 		return false;
-	int16_t cx = (int16_t)(b[0] << 8 | b[1]), cy = (int16_t)(b[2] << 8 | b[3]), cz = (int16_t)(b[4] << 8 | b[5]);
+	int16_t cx = (int16_t)(b[0] << 8 | b[1]), cy = (int16_t)(b[2] << 8 | b[3]),
+		cz = (int16_t)(b[4] << 8 | b[5]);
 	v[0] = cy;
 	v[1] = cx;
 	v[2] = (int16_t)(cz == INT16_MIN ? INT16_MAX : -cz);
@@ -143,9 +145,10 @@ static void pin_irq(unsigned pin)
 }
 
 static const uint8_t setup[][2] = {
-	{ INTF_CONFIG0, INTF_SPI_ONLY }, { INT_CONFIG, INT1_LATCHED }, { INT_CONFIG1, INT_ASY_RST_DISABLE },
-	{ ACCEL_CONFIG0, ACCEL_2G_25HZ }, { ACCEL_WOM_X_THR, WOM_THR }, { ACCEL_WOM_Y_THR, WOM_THR },
-	{ ACCEL_WOM_Z_THR, WOM_THR }, { PWR_MGMT0, ACCEL_LP },
+	{ INTF_CONFIG0, INTF_SPI_ONLY },      { INT_CONFIG, INT1_LATCHED },
+	{ INT_CONFIG1, INT_ASY_RST_DISABLE }, { ACCEL_CONFIG0, ACCEL_2G_25HZ },
+	{ ACCEL_WOM_X_THR, WOM_THR },         { ACCEL_WOM_Y_THR, WOM_THR },
+	{ ACCEL_WOM_Z_THR, WOM_THR },         { PWR_MGMT0, ACCEL_LP },
 };
 
 static bool icm40604_init(void)
@@ -218,8 +221,10 @@ static void compass_poll(uint32_t now)
 		memcpy(mag_raw, c, sizeof c);
 		float raw[3];
 		for (int i = 0; i < 3; i++)
-			raw[i] = (float)(mag_axes[i].sign * c[mag_axes[i].from]) * AK09918_UT_PER_COUNT;
-		field_accuracy = compass_feed(&compass, raw, NULL, (float)(now - field_t) / 1000, field);
+			raw[i] = (float)(mag_axes[i].sign * c[mag_axes[i].from]) *
+				 AK09918_UT_PER_COUNT;
+		field_accuracy =
+			compass_feed(&compass, raw, NULL, (float)(now - field_t) / 1000, field);
 		field_t = now;
 	} else if (got == AK09918_OVERFLOW) {
 		field_accuracy = compass_overflow(&compass);
@@ -227,7 +232,8 @@ static void compass_poll(uint32_t now)
 	if (sample(v)) {
 		float a[3] = { v[0], v[1], v[2] };
 		bool fresh = got == AK09918_OK;
-		fusion_update(&fusion, a, NULL, fresh ? field : NULL, fresh ? field_accuracy : 0, dt);
+		fusion_update(&fusion, a, NULL, fresh ? field : NULL, fresh ? field_accuracy : 0,
+			      dt);
 	}
 }
 
@@ -308,7 +314,10 @@ static int icm40604_heading(float *degrees)
 	return field_accuracy;
 }
 
-static bool icm40604_can_sleep(void) { return !pending && !watching; }
+static bool icm40604_can_sleep(void)
+{
+	return !pending && !watching;
+}
 
 static bool icm40604_tilted(void)
 {
@@ -345,7 +354,10 @@ static bool icm40604_tilt_on(bool on)
 	return true;
 }
 
-static void icm40604_accel_on(bool on) { accel_wanted = on && ready; }
+static void icm40604_accel_on(bool on)
+{
+	accel_wanted = on && ready;
+}
 
 static bool icm40604_accel(int16_t v[3])
 {
@@ -362,17 +374,19 @@ static void icm40604_status(say_fn say)
 	uint8_t pwr = 0;
 	bool got = ready && !rd(PWR_MGMT0, &pwr, 1) && sample(v);
 	say("motion: icm40604 %s, tilt %s, %lu motion wakes, %lu tilts, %lu up facing down, %lu irqs, %lu errors\n",
-	    ready ? "ready" : "absent", tilt_enabled ? "on" : "off", wakes, tilts, dropped, irqs, errors);
+	    ready ? "ready" : "absent", tilt_enabled ? "on" : "off", wakes, tilts, dropped, irqs,
+	    errors);
 	if (got)
-		say("motion: accel %d %d %d (16384 per g), pwr_mgmt0 %02x, int1 %u\n", v[0], v[1], v[2], pwr,
-		    gpio_get(PINS.irq));
+		say("motion: accel %d %d %d (16384 per g), pwr_mgmt0 %02x, int1 %u\n", v[0], v[1],
+		    v[2], pwr, gpio_get(PINS.irq));
 	ak09918_status(say);
 	float a[3] = { -1, 0, 0 };
 	if (compass_wanted) {
 		fusion_angles(&fusion, a);
 		say("compass: heading %d, pitch %d, roll %d, accuracy %d, %u bins, chip %d %d %d, field %d %d %d uT\n",
-		    (int)a[0], (int)a[1], (int)a[2], field_accuracy, compass_bins(&compass), mag_raw[0], mag_raw[1], mag_raw[2],
-		    (int)field[0], (int)field[1], (int)field[2]);
+		    (int)a[0], (int)a[1], (int)a[2], field_accuracy, compass_bins(&compass),
+		    mag_raw[0], mag_raw[1], mag_raw[2], (int)field[0], (int)field[1],
+		    (int)field[2]);
 	}
 }
 

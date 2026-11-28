@@ -25,9 +25,9 @@ void dload_clear(void)
 /* The restart reason in IMEM tells the bootloader what to do after the
  * reset: this value makes it stay in fastboot. The APQ8009W's bootloader
  * also reads the PMIC's spare PON bits 7:2, so both are written. */
-#define RESTART_FASTBOOT	0x77665500u
-#define PON_SOFT_RB_SPARE	0x088f
-#define PON_RESTART_FASTBOOT	(2u << 2)
+#define RESTART_FASTBOOT     0x77665500u
+#define PON_SOFT_RB_SPARE    0x088f
+#define PON_RESTART_FASTBOOT (2u << 2)
 
 bool reboot_to_bootloader;
 
@@ -49,7 +49,9 @@ static void __attribute__((noreturn)) reset_now(void)
 	if (reboot_to_bootloader)
 		writel(RESTART_FASTBOOT, IMEM_RESTART_REASON);
 	if (chip->pon_restart_reason)
-		pmic_write(PON_SOFT_RB_SPARE, (pmic_read(PON_SOFT_RB_SPARE) & 3) | (reboot_to_bootloader ? PON_RESTART_FASTBOOT : 0));
+		pmic_write(PON_SOFT_RB_SPARE,
+			   (pmic_read(PON_SOFT_RB_SPARE) & 3) |
+				   (reboot_to_bootloader ? PON_RESTART_FASTBOOT : 0));
 	scm_wdog_debug_disable();
 	/* Only where the firmware keeps nothing: above its own log on the
 	 * APQ8026, between the hole and its log on the APQ8009W. */

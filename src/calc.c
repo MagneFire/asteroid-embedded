@@ -15,7 +15,7 @@ static char text[CALC_MAX + 16] = "0", previous[CALC_MAX + 16], shown[64];
 static int op = -1, last_key = -1;
 
 static const double pow10_tab[] = {
-	1e0, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11,
+	1e0,  1e1,  1e2,  1e3,  1e4,  1e5,  1e6,  1e7,  1e8,  1e9,  1e10, 1e11,
 	1e12, 1e13, 1e14, 1e15, 1e16, 1e17, 1e18, 1e19, 1e20, 1e21, 1e22,
 };
 
@@ -33,8 +33,15 @@ static double pow10d(int e)
 	return neg ? 1.0 / r : r;
 }
 
-static bool is_nan(double x) { return x != x; }
-static bool is_inf(double x) { return x == __builtin_inf() || x == -__builtin_inf(); }
+static bool is_nan(double x)
+{
+	return x != x;
+}
+
+static bool is_inf(double x)
+{
+	return x == __builtin_inf() || x == -__builtin_inf();
+}
 
 /* The 13 significant digits of |x| (not 0, finite) and the decimal
  * exponent of the first: |x| = d.dddddddddddd x 10^e. */
@@ -92,7 +99,8 @@ size_t calc_format(double x, char *out, size_t size)
 				memcpy(buf + n, d + 1, len - 1);
 				n += len - 1;
 			}
-			n += snprintf(buf + n, sizeof buf - n, "e%c%d", e < 0 ? '-' : '+', e < 0 ? -e : e);
+			n += snprintf(buf + n, sizeof buf - n, "e%c%d", e < 0 ? '-' : '+',
+				      e < 0 ? -e : e);
 		} else if (e < 0) {
 			buf[n++] = '0';
 			buf[n++] = '.';
@@ -307,7 +315,22 @@ void calc_key(int key)
 	update_shown();
 }
 
-const char *calc_text(void) { return text; }
-const char *calc_previous(void) { return previous; }
-const char *calc_shown(void) { return shown; }
-unsigned calc_length(void) { return (unsigned)strlen(text[0] ? text : previous); }
+const char *calc_text(void)
+{
+	return text;
+}
+
+const char *calc_previous(void)
+{
+	return previous;
+}
+
+const char *calc_shown(void)
+{
+	return shown;
+}
+
+unsigned calc_length(void)
+{
+	return (unsigned)strlen(text[0] ? text : previous);
+}

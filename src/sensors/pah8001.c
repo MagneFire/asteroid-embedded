@@ -13,53 +13,53 @@
 #include "sensors/hr.h"
 #include "sensors/pah8001.h"
 
-#define BUS		(board->hub_pins.i2c.bus)
-#define ADDR		(board->hr_pins.addr)
-#define GPIO_ON		(board->hr_pins.power)
-#define GPIO_PD		(board->hr_pins.pd)
+#define BUS     (board->hub_pins.i2c.bus)
+#define ADDR    (board->hr_pins.addr)
+#define GPIO_ON (board->hr_pins.power)
+#define GPIO_PD (board->hr_pins.pd)
 
-#define BANK		0x7f
-#define ID		0x00
-#define OP_MODE		0x05
-#define CONFIG		0x06
-#define TOUCH		0x59
-#define EXPOSURE_LO	0x32
-#define EXPOSURE_HI	0x33
+#define BANK        0x7f
+#define ID          0x00
+#define OP_MODE     0x05
+#define CONFIG      0x06
+#define TOUCH       0x59
+#define EXPOSURE_LO 0x32
+#define EXPOSURE_HI 0x33
 /* In bank 1. */
-#define SLEEP_CTRL	0x42
-#define LED_STEP	0x38
-#define READY		0x68
-#define SAMPLE		0x64
+#define SLEEP_CTRL 0x42
+#define LED_STEP   0x38
+#define READY      0x68
+#define SAMPLE     0x64
 
-#define PRODUCT_ID	0x30
-#define RESET		0x82
-#define POWER_DOWN	0x08
-#define TOUCHED		0x80
-#define LED_BASE	0xe0
-#define STEP_IDLE	5
-#define STEP_TOUCH	25
-#define STEP_MAX	31
-#define EXPOSURE_UP	496
-#define EXPOSURE_DOWN	32
-#define EXPOSURE_OK_LO	64
-#define EXPOSURE_OK_HI	420
-#define LED_EVERY	5
+#define PRODUCT_ID     0x30
+#define RESET          0x82
+#define POWER_DOWN     0x08
+#define TOUCHED        0x80
+#define LED_BASE       0xe0
+#define STEP_IDLE      5
+#define STEP_TOUCH     25
+#define STEP_MAX       31
+#define EXPOSURE_UP    496
+#define EXPOSURE_DOWN  32
+#define EXPOSURE_OK_LO 64
+#define EXPOSURE_OK_HI 420
+#define LED_EVERY      5
 
-#define POLL_MS		40
-#define FRAME_MS	50
-#define OUT_MS		(1000 / HR_HZ)
+#define POLL_MS  40
+#define FRAME_MS 50
+#define OUT_MS   (1000 / HR_HZ)
 
 /* PixArt's table, register and value with the bank switches in it. For
  * bank 0's 0x17 only bit 7 is set. */
-#define SET_BIT7	0x100
+#define SET_BIT7 0x100
 static const uint16_t table[][2] = {
-	{ BANK, 0x00 }, { 0x09, 0x5a }, { OP_MODE, 0x99 }, { 0x17, SET_BIT7 }, { 0x27, 0xff }, { 0x28, 0xfa },
-	{ 0x29, 0x0a }, { 0x2a, 0xc8 }, { 0x2b, 0xa0 }, { 0x2c, 0x8c }, { 0x2d, 0x64 }, { 0x42, 0x20 },
-	{ 0x48, 0x00 }, { 0x4d, 0x1a }, { 0x7a, 0xb5 },
-	{ BANK, 0x01 }, { 0x07, 0x48 }, { 0x23, 0x28 }, { 0x26, 0x0f }, { 0x2e, 0x48 }, { 0x38, 0xea },
-	{ 0x42, 0xa4 }, { 0x43, 0x41 }, { 0x44, 0x41 }, { 0x45, 0x24 }, { 0x46, 0xc0 }, { 0x52, 0x32 },
-	{ 0x53, 0x28 }, { 0x56, 0x60 }, { 0x57, 0x28 }, { 0x6d, 0x02 }, { 0x0f, 0xc8 },
-	{ BANK, 0x00 }, { 0x5d, 0x81 },
+	{ BANK, 0x00 }, { 0x09, 0x5a }, { OP_MODE, 0x99 }, { 0x17, SET_BIT7 }, { 0x27, 0xff },
+	{ 0x28, 0xfa }, { 0x29, 0x0a }, { 0x2a, 0xc8 },    { 0x2b, 0xa0 },     { 0x2c, 0x8c },
+	{ 0x2d, 0x64 }, { 0x42, 0x20 }, { 0x48, 0x00 },    { 0x4d, 0x1a },     { 0x7a, 0xb5 },
+	{ BANK, 0x01 }, { 0x07, 0x48 }, { 0x23, 0x28 },    { 0x26, 0x0f },     { 0x2e, 0x48 },
+	{ 0x38, 0xea }, { 0x42, 0xa4 }, { 0x43, 0x41 },    { 0x44, 0x41 },     { 0x45, 0x24 },
+	{ 0x46, 0xc0 }, { 0x52, 0x32 }, { 0x53, 0x28 },    { 0x56, 0x60 },     { 0x57, 0x28 },
+	{ 0x6d, 0x02 }, { 0x0f, 0xc8 }, { BANK, 0x00 },    { 0x5d, 0x81 },
 };
 
 static bool present, on, touch, asleep, based;
@@ -92,7 +92,10 @@ static int rd(uint8_t reg, uint8_t *v, unsigned n)
 	return r;
 }
 
-static int to_bank(uint8_t b) { return bank == b ? 0 : wr(BANK, b); }
+static int to_bank(uint8_t b)
+{
+	return bank == b ? 0 : wr(BANK, b);
+}
 
 static int set_bits(uint8_t reg, uint8_t set, uint8_t clear)
 {
@@ -143,7 +146,8 @@ static void led(uint8_t s)
 static void led_ctrl(void)
 {
 	if (!touch) {
-		if (!asleep && !to_bank(0) && !wr(OP_MODE, 0xb8) && !to_bank(1) && !wr(SLEEP_CTRL, 0xa0)) {
+		if (!asleep && !to_bank(0) && !wr(OP_MODE, 0xb8) && !to_bank(1) &&
+		    !wr(SLEEP_CTRL, 0xa0)) {
 			led(STEP_IDLE);
 			asleep = true;
 		}
@@ -272,7 +276,10 @@ void pah8001_poll(void)
 		frame(x);
 }
 
-bool pah8001_can_sleep(void) { return !on; }
+bool pah8001_can_sleep(void)
+{
+	return !on;
+}
 
 uint32_t pah8001_rate(uint8_t *status, unsigned *n)
 {
@@ -291,5 +298,8 @@ void pah8001_status(say_fn say)
 	if (rate != HUB_NONE)
 		snprintf(bpm, sizeof bpm, "%lu bpm", rate);
 	say("hr: PAH8001 %s, %s, led step %u exposure %u, sample %08lx, %lu frames %lu lost %lu errors, %s\n",
-	    !present ? "absent" : on ? "on" : "off", touch ? "skin" : "no skin", step, exposure, raw, frames, lost, errors, bpm);
+	    !present ? "absent" :
+	    on       ? "on" :
+		       "off",
+	    touch ? "skin" : "no skin", step, exposure, raw, frames, lost, errors, bpm);
 }

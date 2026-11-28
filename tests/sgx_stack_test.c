@@ -21,46 +21,70 @@
 pid_t fork(void);
 void _exit(int status) __attribute__((noreturn));
 
-#define SIZE		SGX_DRAW_SIZE
-#define PITCH		(SIZE * 4)
-#define NMESH		516
-#define POOL		(16u << 20)
-#define CMD_SIZE	0x540u
+#define SIZE     SGX_DRAW_SIZE
+#define PITCH    (SIZE * 4)
+#define NMESH    516
+#define POOL     (16u << 20)
+#define CMD_SIZE 0x540u
 
 static struct {
 	uint32_t frame[SIZE * SIZE] __attribute__((aligned(4096)));
 	uint32_t layer[SIZE * SIZE] __attribute__((aligned(4096)));
 	float mesh[NMESH * 8];
 } mem __attribute__((aligned(4096)));
+
 uintptr_t gpu_host_base;
-#define ADDR(p)	((uint32_t)((uintptr_t)(p) - gpu_host_base))
+#define ADDR(p) ((uint32_t)((uintptr_t)(p) - gpu_host_base))
 
 static int failures;
-#define CHECK(cond, ...) \
-	do { \
-		if (!(cond)) { \
+#define CHECK(cond, ...)                                            \
+	do {                                                        \
+		if (!(cond)) {                                      \
 			printf("FAIL %s:%d: ", __FILE__, __LINE__); \
-			printf(__VA_ARGS__); \
-			printf("\n"); \
-			failures++; \
-		} \
+			printf(__VA_ARGS__);                        \
+			printf("\n");                               \
+			failures++;                                 \
+		}                                                   \
 	} while (0)
 
 /* --- the firmware around it */
 
 static unsigned nlogs;
-void rotation_buffer(uint32_t *buf, uint32_t stride) {}
+
+void rotation_buffer(uint32_t *buf, uint32_t stride)
+{
+}
+
 static unsigned paint_waits;
-void paint_wait(void) { paint_waits++; }
-uint32_t time_ms(void) { return 0; }
+
+void paint_wait(void)
+{
+	paint_waits++;
+}
+
+uint32_t time_ms(void)
+{
+	return 0;
+}
+
 uint32_t time_us(void)
 {
 	static uint32_t t;
 	return t += 7;
 }
-void wdt_feed(void) {}
-void sgx_wait_irq(void) {}
-void dcache_clean_invalidate_range(const void *addr, uint32_t size) {}
+
+void wdt_feed(void)
+{
+}
+
+void sgx_wait_irq(void)
+{
+}
+
+void dcache_clean_invalidate_range(const void *addr, uint32_t size)
+{
+}
+
 void log_printf(const char *fmt, ...)
 {
 	va_list ap;
@@ -107,24 +131,48 @@ bool sgx_start(void)
 	failed = false;
 	return running = true;
 }
+
 bool sgx_stop(void)
 {
 	running = false;
 	return true;
 }
+
 void sgx_halt(void)
 {
 	halts++;
 	running = false;
 	failed = true;
 }
-bool sgx_running(void) { return running; }
-bool sgx_failed(void) { return failed; }
-uint32_t sgx_generation(void) { return generation; }
-struct sgx_mem *sgx_memory(void) { return generation ? &gmem : NULL; }
-void sgx_log_state(void) {}
 
-static uint32_t *P(uint32_t addr) { return sgx_ptr(&gmem, addr); }
+bool sgx_running(void)
+{
+	return running;
+}
+
+bool sgx_failed(void)
+{
+	return failed;
+}
+
+uint32_t sgx_generation(void)
+{
+	return generation;
+}
+
+struct sgx_mem *sgx_memory(void)
+{
+	return generation ? &gmem : NULL;
+}
+
+void sgx_log_state(void)
+{
+}
+
+static uint32_t *P(uint32_t addr)
+{
+	return sgx_ptr(&gmem, addr);
+}
 
 /* Where a GPU address lands, through the GPU's page tables. */
 static uint32_t phys_of(uint32_t addr)
@@ -132,7 +180,8 @@ static uint32_t phys_of(uint32_t addr)
 	uint32_t pde = ((uint32_t *)(void *)gmem.base)[addr >> 22];
 	if (!(pde & 1))
 		return 0;
-	uint32_t pte = ((uint32_t *)(void *)(gmem.base + (pde & ~0xfffu) - gmem.phys))[addr >> 12 & 0x3ff];
+	uint32_t pte =
+		((uint32_t *)(void *)(gmem.base + (pde & ~0xfffu) - gmem.phys))[addr >> 12 & 0x3ff];
 	return pte & 1 ? (pte & ~0xfffu) + (addr & 0xfff) : 0;
 }
 
@@ -140,7 +189,8 @@ static uint32_t phys_of(uint32_t addr)
 static void complete(void)
 {
 	uint32_t *ctl = P(SGX_SCENE_CCB_CTL);
-	uint32_t *cmd = P(SGX_SCENE_CCB + (ctl[0] + 0x10000 - CMD_SIZE) % 0x10000), *sh = cmd + 0x64 / 4;
+	uint32_t *cmd = P(SGX_SCENE_CCB + (ctl[0] + 0x10000 - CMD_SIZE) % 0x10000),
+		 *sh = cmd + 0x64 / 4;
 	for (uint32_t i = 0; i < sh[1]; i++)
 		*P(sh[0x348 / 4 + 2 * i]) = sh[0x348 / 4 + 2 * i + 1];
 	for (uint32_t i = 0; i < sh[2]; i++)
@@ -184,7 +234,10 @@ static void fill(void)
 	}
 }
 
-static struct gpu_target target(void) { return (struct gpu_target){ ADDR(mem.frame), SIZE, SIZE, PITCH, false }; }
+static struct gpu_target target(void)
+{
+	return (struct gpu_target){ ADDR(mem.frame), SIZE, SIZE, PITCH, false };
+}
 
 /* The mesh and a layer over it, as frame.c draws. */
 static bool supported(void)
@@ -212,7 +265,8 @@ static void setup(void)
 {
 	uint32_t size;
 	void *spool = soft_pool(&size);
-	const struct sgx_region r[] = { { ADDR(mem.frame), sizeof mem.frame }, { ADDR(mem.layer), sizeof mem.layer },
+	const struct sgx_region r[] = { { ADDR(mem.frame), sizeof mem.frame },
+					{ ADDR(mem.layer), sizeof mem.layer },
 					{ ADDR(spool), size } };
 	sgx_compose_regions(r, 3);
 	fill();
@@ -226,8 +280,10 @@ static void refusals(void)
 	CHECK(phys_of(sgx_draw_get_target()) == ADDR(mem.frame), "the target mapped");
 	for (int i = 0; i < 300; i++)
 		CHECK(refused(), "refused frame %d", i);
-	CHECK(kicks == 2 && !halts && gpu_ready() && nlogs == 1, "after the refused frames: %u kicks, %u logs", kicks, nlogs);
-	CHECK(supported() && kicks == 4 && !halts, "a GPU frame after them: %u kicks, %u halts", kicks, halts);
+	CHECK(kicks == 2 && !halts && gpu_ready() && nlogs == 1,
+	      "after the refused frames: %u kicks, %u logs", kicks, nlogs);
+	CHECK(supported() && kicks == 4 && !halts, "a GPU frame after them: %u kicks, %u halts",
+	      kicks, halts);
 	/* Refused by the driver itself, without a kick, once the frame left
 	 * rendering is done. */
 	CHECK(sgx_compose_settle(), "the last frame");
@@ -235,7 +291,8 @@ static void refusals(void)
 	for (int i = 0; i < 300; i++)
 		CHECK(supported(), "frame %d the driver refuses", i);
 	*P(SGX_SCENE_DETAILS_ACCESS) = 0;
-	CHECK(kicks == 4 && !halts && gpu_ready() && nlogs == 2, "after the driver's refusals: %u kicks, %u logs", kicks, nlogs);
+	CHECK(kicks == 4 && !halts && gpu_ready() && nlogs == 2,
+	      "after the driver's refusals: %u kicks, %u logs", kicks, nlogs);
 	CHECK(supported() && kicks == 6 && !halts, "a GPU frame after them: %u kicks", kicks);
 }
 
@@ -251,11 +308,14 @@ static void failure(void)
 	CHECK(supported() && kicks == k, "a CPU frame after it");
 	CHECK(gpu_init() && kicks == k && !running, "no retry on wake");
 	CHECK(sgx_compose(true) && gpu_ready() && generation == 2, "on again by hand");
-	CHECK(supported() && kicks == k + 2 && halts == 1, "a GPU frame after the retry: %u kicks", kicks - k);
-	CHECK(*P(SGX_SCENE_CCB_CTL) == 2 * CMD_SIZE && P(SGX_SCENE_CCB)[1] == SGX_SCENE_A_FIRST_EVER,
+	CHECK(supported() && kicks == k + 2 && halts == 1, "a GPU frame after the retry: %u kicks",
+	      kicks - k);
+	CHECK(*P(SGX_SCENE_CCB_CTL) == 2 * CMD_SIZE &&
+		      P(SGX_SCENE_CCB)[1] == SGX_SCENE_A_FIRST_EVER,
 	      "the scene from scratch: queue %x", *P(SGX_SCENE_CCB_CTL));
-	CHECK(phys_of(sgx_draw_get_target()) == ADDR(mem.frame), "the target mapped again: %08x at %08x",
-	      sgx_draw_get_target(), phys_of(sgx_draw_get_target()));
+	CHECK(phys_of(sgx_draw_get_target()) == ADDR(mem.frame),
+	      "the target mapped again: %08x at %08x", sgx_draw_get_target(),
+	      phys_of(sgx_draw_get_target()));
 	for (int i = 0; i < 40; i++)
 		CHECK(supported(), "frame %d after the retry", i);
 	CHECK(kicks == k + 82 && halts == 1, "%u kicks", kicks - k);
@@ -283,8 +343,10 @@ static void run(const char *name, void (*fn)(void))
 int main(void)
 {
 	uint32_t psize;
-	uintptr_t spool = (uintptr_t)soft_pool(&psize), lo = spool < (uintptr_t)&mem ? spool : (uintptr_t)&mem;
-	uintptr_t hi = spool + psize > (uintptr_t)&mem + sizeof mem ? spool + psize : (uintptr_t)&mem + sizeof mem;
+	uintptr_t spool = (uintptr_t)soft_pool(&psize),
+		  lo = spool < (uintptr_t)&mem ? spool : (uintptr_t)&mem;
+	uintptr_t hi = spool + psize > (uintptr_t)&mem + sizeof mem ? spool + psize :
+								      (uintptr_t)&mem + sizeof mem;
 	gpu_host_base = (lo & ~(uintptr_t)4095) - 4096;
 	if (hi - gpu_host_base > 0xf0000000u) {
 		printf("sgx_stack_test: memory too far apart for 32-bit addresses\n");

@@ -14,32 +14,36 @@
 #include "asteroid.h"
 #include "bt.h"
 
-#define GPIO_ENABLE		(board->bt.reg_on)
-#define WAKE_PAD		(board->bt.mpm)
-#define SCRIPT_NAME		(board->bt.patch)
-#define BAUD_BOOT		115200
-#define BAUD_FAST		3000000
+#define GPIO_ENABLE (board->bt.reg_on)
+#define WAKE_PAD    (board->bt.mpm)
+#define SCRIPT_NAME (board->bt.patch)
+#define BAUD_BOOT   115200
+#define BAUD_FAST   3000000
 
-#define HCI_READ_LOCAL_NAME	0x0c14
-#define HCI_READ_LOCAL_VERSION	0x1001
-#define HCI_READ_BD_ADDR	0x1009
-#define TI_WRITE_BD_ADDR	0xfc06
-#define TI_LE_ENABLE		0xfd5b
-#define TI_UPDATE_BAUD_RATE	0xff36
+#define HCI_READ_LOCAL_NAME    0x0c14
+#define HCI_READ_LOCAL_VERSION 0x1001
+#define HCI_READ_BD_ADDR       0x1009
+#define TI_WRITE_BD_ADDR       0xfc06
+#define TI_LE_ENABLE           0xfd5b
+#define TI_UPDATE_BAUD_RATE    0xff36
 
-#define SCRIPT_MAGIC		0x42535442u	/* "BTSB" */
-#define SCRIPT_HEADER		32
-#define ACTION_SEND		1
-#define ACTION_DELAY		4
+#define SCRIPT_MAGIC  0x42535442u /* "BTSB" */
+#define SCRIPT_HEADER 32
+#define ACTION_SEND   1
+#define ACTION_DELAY  4
 
-#define LL_SLEEP_IND		0x30
-#define LL_SLEEP_ACK		0x31
-#define LL_WAKE_IND		0x32
-#define LL_WAKE_ACK		0x33
-#define WAKE_WAIT_MS		50
-#define WAKE_TRIES		5
+#define LL_SLEEP_IND 0x30
+#define LL_SLEEP_ACK 0x31
+#define LL_WAKE_IND  0x32
+#define LL_WAKE_ACK  0x33
+#define WAKE_WAIT_MS 50
+#define WAKE_TRIES   5
 
-static enum { AWAKE, ASLEEP } chip = AWAKE;
+static enum {
+	AWAKE,
+	ASLEEP
+} chip = AWAKE;
+
 static bool running;
 static uint32_t wake_failures;
 
@@ -117,22 +121,30 @@ static int fail(struct bt_info *info, const char *what, int r)
 	hci_stats(&pkts, &herr);
 	info->failed = what;
 	info->status = r;
-	log_printf("bt: %s failed: %d, cts %u, uart %lu/%lu/%lu, hci %lu/%lu\n", what, r, uart_cts(BT_UART), rx, tx, uerr, pkts,
-		   herr);
+	log_printf("bt: %s failed: %d, cts %u, uart %lu/%lu/%lu, hci %lu/%lu\n", what, r,
+		   uart_cts(BT_UART), rx, tx, uerr, pkts, herr);
 	return r ? r : -1;
 }
 
 static int set_baud(uint32_t baud)
 {
-	uint8_t p[4] = { (uint8_t)baud, (uint8_t)(baud >> 8), (uint8_t)(baud >> 16), (uint8_t)(baud >> 24) };
+	uint8_t p[4] = { (uint8_t)baud, (uint8_t)(baud >> 8), (uint8_t)(baud >> 16),
+			 (uint8_t)(baud >> 24) };
 	int r = hci_cmd(TI_UPDATE_BAUD_RATE, p, sizeof p, NULL, NULL, 1000);
 	if (r)
 		return r;
 	return uart_set_baud(BT_UART, baud);
 }
 
-static uint32_t le16(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8; }
-static uint32_t le32(const uint8_t *p) { return le16(p) | le16(p + 2) << 16; }
+static uint32_t le16(const uint8_t *p)
+{
+	return (uint32_t)p[0] | (uint32_t)p[1] << 8;
+}
+
+static uint32_t le32(const uint8_t *p)
+{
+	return le16(p) | le16(p + 2) << 16;
+}
 
 /* The script's commands, each sent once the one before is answered. A
  * change of baud rate in a script is skipped: the rate is set already. */
@@ -197,7 +209,10 @@ static int write_bdaddr(const uint8_t *bdaddr)
 	return -4;
 }
 
-bool bt_present(void) { return true; }
+bool bt_present(void)
+{
+	return true;
+}
 
 int bt_start(const uint8_t *bdaddr, struct bt_info *info)
 {
@@ -228,8 +243,8 @@ int bt_start(const uint8_t *bdaddr, struct bt_info *info)
 	info->manufacturer = (uint16_t)(rsp[5] | rsp[6] << 8);
 	/* The script's name is made of this: chip, major and minor. */
 	uint16_t sub = (uint16_t)(rsp[7] | rsp[8] << 8);
-	log_printf("bt: chip %u.%u.%u, script %s\n", sub >> 10 & 0x1f, (sub >> 7 & 7) + (sub & 0x8000 ? 8 : 0), sub & 0x7f,
-		   SCRIPT_NAME);
+	log_printf("bt: chip %u.%u.%u, script %s\n", sub >> 10 & 0x1f,
+		   (sub >> 7 & 7) + (sub & 0x8000 ? 8 : 0), sub & 0x7f, SCRIPT_NAME);
 	if ((r = set_baud(BAUD_FAST)))
 		return fail(info, "baud rate", r);
 	uint32_t t1 = time_ms();
@@ -256,8 +271,9 @@ int bt_start(const uint8_t *bdaddr, struct bt_info *info)
 	uint32_t rx, tx, uerr, pkts, herr;
 	uart_stats(BT_UART, &rx, &tx, &uerr);
 	hci_stats(&pkts, &herr);
-	log_printf("bt: up in %lu ms (script %lu ms), lmp subversion %04x, uart %lu/%lu/%lu, hci %lu/%lu\n", info->total_ms,
-		   info->patch_ms, info->lmp_subversion, rx, tx, uerr, pkts, herr);
+	log_printf(
+		"bt: up in %lu ms (script %lu ms), lmp subversion %04x, uart %lu/%lu/%lu, hci %lu/%lu\n",
+		info->total_ms, info->patch_ms, info->lmp_subversion, rx, tx, uerr, pkts, herr);
 	wake_pin(WAKE_PAD, true, false);
 	return 0;
 }
@@ -271,14 +287,26 @@ void bt_stop(void)
 	chip = AWAKE;
 }
 
-bool bt_running(void) { return running; }
+bool bt_running(void)
+{
+	return running;
+}
 
 /* There is no line for it: whether the chip is awake. */
-bool bt_host_wake(void) { return running && chip == AWAKE; }
+bool bt_host_wake(void)
+{
+	return running && chip == AWAKE;
+}
 
 /* The chip goes to sleep by itself and says so. */
-void bt_lpm_poll(void) {}
-uint32_t bt_lpm_next_ms(void) { return UINT32_MAX; }
+void bt_lpm_poll(void)
+{
+}
+
+uint32_t bt_lpm_next_ms(void)
+{
+	return UINT32_MAX;
+}
 
 bool bt_can_sleep(void)
 {
@@ -287,4 +315,6 @@ bool bt_can_sleep(void)
 
 /* The UART keeps its clock while the watch sleeps, so a byte from the
  * chip is what wakes it. */
-void bt_sleep(bool asleep) {}
+void bt_sleep(bool asleep)
+{
+}

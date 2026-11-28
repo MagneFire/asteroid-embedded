@@ -38,38 +38,69 @@
 
 #ifdef HOST_TEST
 extern uintptr_t gpu_host_base;
-#define PHYS(p)		((uint32_t)((uintptr_t)(p) - gpu_host_base))
+#define PHYS(p) ((uint32_t)((uintptr_t)(p) - gpu_host_base))
 #else
-#define PHYS(p)		((uint32_t)(uintptr_t)(p))
+#define PHYS(p) ((uint32_t)(uintptr_t)(p))
 #endif
 
-#define SIZE		SGX_DRAW_SIZE
-#define PITCH		(SIZE * 4)
+#define SIZE  SGX_DRAW_SIZE
+#define PITCH (SIZE * 4)
 /* The atlases are allocated atlas_w x atlas_h, or the small size if
  * that does not fit. They grow in height: the GPU sampled the rows of
  * a 960 wide one wrong, 480 wide ones of 928 rows right. */
-#define SMALL_W		480
-#define SMALL_H		480
-#define WIDE_MAX	511
-#define SLOTS		2048
-#define MAX_COPY	8
-#define MAX_OPS		256
-#define MAX_QUADS	9
-#define QUAD_BYTES	(6 * 16)
-#define CQUAD_BYTES	(6 * 32)
-#define WHITE		0xffffffffu
-#define DRAW_QUADS	(SGX_DRAW_MAX_VERTS / 6)
-#define FLAT_BYTES	80
+#define SMALL_W     480
+#define SMALL_H     480
+#define WIDE_MAX    511
+#define SLOTS       2048
+#define MAX_COPY    8
+#define MAX_OPS     256
+#define MAX_QUADS   9
+#define QUAD_BYTES  (6 * 16)
+#define CQUAD_BYTES (6 * 32)
+#define WHITE       0xffffffffu
+#define DRAW_QUADS  (SGX_DRAW_MAX_VERTS / 6)
+#define FLAT_BYTES  80
 /* Below this many pixels of background a repaint costs the CPU less
  * than a scene, whose self-copy alone renders the whole layer. */
-#define SMALL_PX	(64 * 64)
-#define ROWS_PAINT	0x0c
-#define ROWS_COMPOSE	0x0d
+#define SMALL_PX     (64 * 64)
+#define ROWS_PAINT   0x0c
+#define ROWS_COMPOSE 0x0d
 
-enum { K_COLOR, K_IMAGE, K_ALPHA, K_CORNER };
-enum { FLUSH_END, FLUSH_SYNC, FLUSH_ROOM, FLUSH_COPY, FLUSH_ATLAS, FLUSH_CPU, FLUSHES };
-enum { CPU_CLIP, CPU_SCALED_ALPHA, CPU_BORDER, CPU_BIG, CPU_FORMAT, CPU_COPY_CLIP, CPU_REFUSED, CPU_FAILED, CPUS };
-enum { OP_RECT, OP_TEXTURE, OP_ROUNDED, OP_CLIP };
+enum {
+	K_COLOR,
+	K_IMAGE,
+	K_ALPHA,
+	K_CORNER
+};
+
+enum {
+	FLUSH_END,
+	FLUSH_SYNC,
+	FLUSH_ROOM,
+	FLUSH_COPY,
+	FLUSH_ATLAS,
+	FLUSH_CPU,
+	FLUSHES
+};
+
+enum {
+	CPU_CLIP,
+	CPU_SCALED_ALPHA,
+	CPU_BORDER,
+	CPU_BIG,
+	CPU_FORMAT,
+	CPU_COPY_CLIP,
+	CPU_REFUSED,
+	CPU_FAILED,
+	CPUS
+};
+
+enum {
+	OP_RECT,
+	OP_TEXTURE,
+	OP_ROUNDED,
+	OP_CLIP
+};
 
 /* Texels to find or put in the atlas-> */
 struct src {
@@ -118,6 +149,7 @@ static struct atlas {
 	struct slot slots[SLOTS];
 	unsigned nslots;
 } atlases[2], *atlas = &atlases[0];
+
 static uint32_t atlas_epoch, atlas_w = 480, atlas_h = 928;
 
 /* What each layer's repaints drew since paint_bounds last asked, by
@@ -125,6 +157,7 @@ static uint32_t atlas_epoch, atlas_w = 480, atlas_h = 928;
  * columns a background replaced in all of the band's rows, and the
  * bands with rows the UI wrote itself, which only a scan knows. */
 #define BOUNDS 8
+
 static struct bounds {
 	const uint32_t *layer;
 	int16_t x0[PAINT_BANDS], x1[PAINT_BANDS], c0[PAINT_BANDS], c1[PAINT_BANDS];
@@ -146,7 +179,11 @@ static struct {
 struct scene {
 	bool open, head, broken, atlas_used, rclip;
 	unsigned ncopy, nd, nops;
-	struct { int x0, y0, x1, y1; uint32_t color; } copy[MAX_COPY];
+
+	struct {
+		int x0, y0, x1, y1;
+		uint32_t color;
+	} copy[MAX_COPY];
 	struct sgx_draw draws[SGX_DRAW_MAX_DRAWS];
 	uint32_t vbytes;
 	int y0, y1;
@@ -157,16 +194,19 @@ struct scene {
  * built in the other record; it is kept to be painted again should the
  * GPU fail it. */
 static struct scene scenes[2], *sc = &scenes[0];
+
 static struct {
 	bool busy;
 	uint32_t *layer, ticket;
 	struct scene *s;
 	struct atlas *atlas;
 } fl;
+
 static bool overlap = true;
 
 static struct {
-	uint32_t repaints, small, off, scenes, ta_us, render_us, wait_us, quads, uploads, upload_px, restarts, switches;
+	uint32_t repaints, small, off, scenes, ta_us, render_us, wait_us, quads, uploads, upload_px,
+		restarts, switches;
 	uint32_t rects, textures, rounded, flush[FLUSHES], cpu[CPUS];
 } st;
 
@@ -182,9 +222,15 @@ void paint_mode(int m)
 		dead = told = false;
 }
 
-int paint_mode_now(void) { return mode; }
+int paint_mode_now(void)
+{
+	return mode;
+}
 
-bool paint_gpu_lost(void) { return dead; }
+bool paint_gpu_lost(void)
+{
+	return dead;
+}
 
 static inline uint32_t scale8(uint32_t v, uint32_t by)
 {
@@ -192,7 +238,10 @@ static inline uint32_t scale8(uint32_t v, uint32_t by)
 	return (t + (t >> 8)) >> 8;
 }
 
-static int round_px(float v) { return (int)(v < 0.0f ? v - 0.5f : v + 0.5f); }
+static int round_px(float v)
+{
+	return (int)(v < 0.0f ? v - 0.5f : v + 0.5f);
+}
 
 static int ceil_px(float v)
 {
@@ -206,8 +255,15 @@ static int floor_px(float v)
 	return (float)i > v ? i - 1 : i;
 }
 
-static int min_i(int a, int b) { return a < b ? a : b; }
-static int max_i(int a, int b) { return a > b ? a : b; }
+static int min_i(int a, int b)
+{
+	return a < b ? a : b;
+}
+
+static int max_i(int a, int b)
+{
+	return a > b ? a : b;
+}
 
 static void add_rows(int *lo, int *hi, int y0, int y1)
 {
@@ -249,7 +305,8 @@ static void note_clear(const int r[4])
 {
 	if (!bnd || r[0] >= r[2] || r[1] >= r[3])
 		return;
-	for (int b = (r[1] + PAINT_BAND - 1) / PAINT_BAND; (b + 1) * PAINT_BAND <= r[3] && b < PAINT_BANDS; b++) {
+	for (int b = (r[1] + PAINT_BAND - 1) / PAINT_BAND;
+	     (b + 1) * PAINT_BAND <= r[3] && b < PAINT_BANDS; b++) {
 		bool joins = bnd->c0[b] < bnd->c1[b] && r[0] <= bnd->c1[b] && r[2] >= bnd->c0[b];
 		if (joins || r[2] - r[0] > bnd->c1[b] - bnd->c0[b]) {
 			bnd->c0[b] = (int16_t)(joins && bnd->c0[b] < r[0] ? bnd->c0[b] : r[0]);
@@ -327,15 +384,18 @@ static bool clear_of_corners(const int r[4])
 	if (!rep.rclip || rep.radius <= 0.0f)
 		return true;
 	int rows = ceil_px(rep.radius - 0.5f), cols = ceil_px(rep.radius);
-	return (r[1] >= rep.ry0 + rows && r[3] <= rep.ry1 - rows) || (r[0] >= rep.rx0 + cols && r[2] <= rep.rx1 - cols);
+	return (r[1] >= rep.ry0 + rows && r[3] <= rep.ry1 - rows) ||
+	       (r[0] >= rep.rx0 + cols && r[2] <= rep.rx1 - cols);
 }
 
 static bool clip_quad(struct quad *q, const int c[4])
 {
-	int x0 = max_i(q->x0, c[0]), y0 = max_i(q->y0, c[1]), x1 = min_i(q->x1, c[2]), y1 = min_i(q->y1, c[3]);
+	int x0 = max_i(q->x0, c[0]), y0 = max_i(q->y0, c[1]), x1 = min_i(q->x1, c[2]),
+	    y1 = min_i(q->y1, c[3]);
 	if (x0 >= x1 || y0 >= y1)
 		return false;
-	float du = (q->u1 - q->u0) / (float)(q->x1 - q->x0), dv = (q->v1 - q->v0) / (float)(q->y1 - q->y0);
+	float du = (q->u1 - q->u0) / (float)(q->x1 - q->x0),
+	      dv = (q->v1 - q->v0) / (float)(q->y1 - q->y0);
 	float u0 = q->u0 + (float)(x0 - q->x0) * du, u1 = q->u0 + (float)(x1 - q->x0) * du;
 	float v0 = q->v0 + (float)(y0 - q->y0) * dv, v1 = q->v0 + (float)(y1 - q->y0) * dv;
 	*q = (struct quad){ x0, y0, x1, y1, u0, v0, u1, v1, q->src };
@@ -359,7 +419,8 @@ static bool switch_atlas(void)
 	if (sc->open && sc->atlas_used)
 		flush_scene(FLUSH_ATLAS);
 	struct atlas *other = &atlases[atlas == &atlases[0]];
-	if (!overlap || !other->texels || other->gen != sgx_generation() || (fl.busy && fl.atlas == other))
+	if (!overlap || !other->texels || other->gen != sgx_generation() ||
+	    (fl.busy && fl.atlas == other))
 		return false;
 	atlas = other;
 	atlas_epoch++;
@@ -395,14 +456,15 @@ static bool place(uint32_t w, uint32_t h, uint32_t *x, uint32_t *y)
 	return true;
 }
 
-static void texel(const struct src *s, const uint8_t *q, uint32_t c, uint32_t r, const uint8_t t[4], uint8_t p[4])
+static void texel(const struct src *s, const uint8_t *q, uint32_t c, uint32_t r, const uint8_t t[4],
+		  uint8_t p[4])
 {
 	if (s->kind == K_COLOR) {
 		__builtin_memcpy(p, t, 4);
 		return;
 	}
 	if (s->kind == K_CORNER || s->kind == K_ALPHA) {
-		uint32_t a = s->kind == K_CORNER	      ? soft_paint_corner(s->r, (int)c, (int)r) :
+		uint32_t a = s->kind == K_CORNER      ? soft_paint_corner(s->r, (int)c, (int)r) :
 			     s->format == PAINT_ALPHA ? q[c] :
 			     s->format == PAINT_RGB   ? 255 :
 							q[c * 4 + 3];
@@ -436,10 +498,12 @@ static void upload(const struct src *s, uint32_t x, uint32_t y)
 	 * firmware is built freestanding, so memcpy is a call unless asked
 	 * for as the builtin. */
 	bool coverage = s->kind == K_ALPHA && s->format == PAINT_ALPHA && s->tint == WHITE;
-	bool premul = s->kind == K_IMAGE && s->format == PAINT_RGBA_PREMULTIPLIED && s->tint == WHITE;
+	bool premul = s->kind == K_IMAGE && s->format == PAINT_RGBA_PREMULTIPLIED &&
+		      s->tint == WHITE;
 	bool straight = s->kind == K_IMAGE && s->format == PAINT_RGBA && s->tint == WHITE;
 	for (uint32_t r = 0; r < s->h; r++) {
-		volatile uint32_t *d = (volatile uint32_t *)(void *)(atlas->texels + ((y + r) * atlas->w + x) * 4);
+		volatile uint32_t *d =
+			(volatile uint32_t *)(void *)(atlas->texels + ((y + r) * atlas->w + x) * 4);
 		const uint8_t *q = s->data ? s->data + r * s->stride : NULL;
 		if (coverage) {
 			for (uint32_t c = 0; c < s->w; c++)
@@ -460,8 +524,8 @@ static void upload(const struct src *s, uint32_t x, uint32_t y)
 				__builtin_memcpy(&w, q + c * 4, 4);
 				a = w >> 24;
 				if (a && a != 255)
-					w = scale8(w & 0xff, a) | scale8(w >> 8 & 0xff, a) << 8 | scale8(w >> 16 & 0xff, a) << 16 |
-					    a << 24;
+					w = scale8(w & 0xff, a) | scale8(w >> 8 & 0xff, a) << 8 |
+					    scale8(w >> 16 & 0xff, a) << 16 | a << 24;
 				d[c] = a ? w : 0;
 			}
 			continue;
@@ -489,7 +553,8 @@ static const void *key_of(const struct src *s)
 
 static struct slot *find(const struct src *s, const void *key, bool *hit)
 {
-	uint32_t h = (uint32_t)(uintptr_t)key * 2654435761u ^ s->tint * 40503u ^ s->w << 16 ^ s->h ^ (uint32_t)s->kind << 28;
+	uint32_t h = (uint32_t)(uintptr_t)key * 2654435761u ^ s->tint * 40503u ^ s->w << 16 ^ s->h ^
+		     (uint32_t)s->kind << 28;
 	unsigned i = h % SLOTS;
 	for (unsigned n = 0; n < SLOTS; n++, i = (i + 1) % SLOTS) {
 		struct slot *t = &atlas->slots[i];
@@ -497,8 +562,8 @@ static struct slot *find(const struct src *s, const void *key, bool *hit)
 			*hit = false;
 			return t;
 		}
-		if (t->key == key && t->sum == s->sum && t->tint == s->tint && t->w == s->w && t->h == s->h &&
-		    t->kind == s->kind && t->format == s->format) {
+		if (t->key == key && t->sum == s->sum && t->tint == s->tint && t->w == s->w &&
+		    t->h == s->h && t->kind == s->kind && t->format == s->format) {
 			*hit = true;
 			return t;
 		}
@@ -519,8 +584,16 @@ static const struct slot *lookup(const struct src *s)
 		if (t && hit)
 			return t;
 		if (t && place(s->w, s->h, &x, &y)) {
-			*t = (struct slot){ key,	   s->sum,	   s->tint, (uint16_t)x, (uint16_t)y, (uint16_t)s->w,
-					    (uint16_t)s->h, s->kind, s->format, true };
+			*t = (struct slot){ key,
+					    s->sum,
+					    s->tint,
+					    (uint16_t)x,
+					    (uint16_t)y,
+					    (uint16_t)s->w,
+					    (uint16_t)s->h,
+					    s->kind,
+					    s->format,
+					    true };
 			atlas->nslots++;
 			upload(s, x, y);
 			return t;
@@ -617,7 +690,12 @@ static void emit(const struct quad *q, uint32_t tex, uint16_t tw, uint16_t th, u
 			return;
 		}
 		d = &sc->draws[sc->nd++];
-		*d = (struct sgx_draw){ .kind = kind, .blend = true, .tex = tex, .width = tw, .height = th, .alpha = 255 };
+		*d = (struct sgx_draw){ .kind = kind,
+					.blend = true,
+					.tex = tex,
+					.width = tw,
+					.height = th,
+					.alpha = 255 };
 	}
 	uint32_t g;
 	float *v = sgx_draw_vertices(bytes, &g);
@@ -700,7 +778,8 @@ static void self_copy(void)
 		for (unsigned i = 0; i <= n; i++) {
 			int x0 = i < n ? xs[i][0] : SIZE;
 			if (x0 > x) {
-				struct quad q = { x, a, x0, z, (float)x, (float)a, (float)x0, (float)z, 0 };
+				struct quad q = { x,        a,         x0,       z, (float)x,
+						  (float)a, (float)x0, (float)z, 0 };
 				emit(&q, rep.layer_gpu, SIZE, SIZE, WHITE);
 			}
 			if (i < n && xs[i][1] > x)
@@ -715,7 +794,8 @@ static void self_copy(void)
 static void close_head(void)
 {
 	sc->head = false;
-	const struct slot *white = lookup(&(struct src){ .kind = K_COLOR, .w = 1, .h = 1, .tint = WHITE });
+	const struct slot *white =
+		lookup(&(struct src){ .kind = K_COLOR, .w = 1, .h = 1, .tint = WHITE });
 	sgx_draw_discard();
 	uint32_t g;
 	float *v = sgx_draw_vertices(3 * 24, &g);
@@ -737,7 +817,15 @@ static void close_head(void)
 			return;
 		}
 		float u = (float)white->x + 0.5f, t = (float)white->y + 0.5f;
-		struct quad q = { sc->copy[i].x0, sc->copy[i].y0, sc->copy[i].x1, sc->copy[i].y1, u, t, u, t, 0 };
+		struct quad q = { sc->copy[i].x0,
+				  sc->copy[i].y0,
+				  sc->copy[i].x1,
+				  sc->copy[i].y1,
+				  u,
+				  t,
+				  u,
+				  t,
+				  0 };
 		emit(&q, atlas->gpu, atlas->w, atlas->h, sc->copy[i].color);
 	}
 }
@@ -757,12 +845,14 @@ static void replay(const struct scene *s)
 	for (unsigned i = 0; i < s->nops; i++) {
 		const struct op *o = &s->ops[i];
 		if (o->op == OP_RECT)
-			soft_paint_rect(o->f[0], o->f[1], o->f[2], o->f[3], o->clip, o->c0, o->flag);
+			soft_paint_rect(o->f[0], o->f[1], o->f[2], o->f[3], o->clip, o->c0,
+					o->flag);
 		else if (o->op == OP_TEXTURE)
-			soft_paint_texture(o->data, o->stride, o->width, o->height, o->format, o->dx, o->dy, o->dw, o->dh,
-					   o->clip, o->c0, o->flag);
+			soft_paint_texture(o->data, o->stride, o->width, o->height, o->format,
+					   o->dx, o->dy, o->dw, o->dh, o->clip, o->c0, o->flag);
 		else if (o->op == OP_ROUNDED)
-			soft_paint_rounded(o->f[0], o->f[1], o->f[2], o->f[3], o->radii, o->border, o->clip, o->c0, o->c1);
+			soft_paint_rounded(o->f[0], o->f[1], o->f[2], o->f[3], o->radii, o->border,
+					   o->clip, o->c0, o->c1);
 		else
 			soft_paint_rounded_clip(o->flag ? o->f : NULL);
 	}
@@ -829,7 +919,8 @@ static void submit(void)
 	if (sc->broken) {
 		st.cpu[CPU_REFUSED]++;
 		if (!told)
-			log_printf("paint: a scene with no room for its draws, painted by the CPU\n");
+			log_printf(
+				"paint: a scene with no room for its draws, painted by the CPU\n");
 		told = true;
 		replay_open();
 		return;
@@ -859,7 +950,8 @@ static void submit(void)
 	if (sgx_draw_refused()) {
 		st.cpu[CPU_REFUSED]++;
 		if (!told)
-			log_printf("paint: a scene the GPU does not take, painted by the CPU: %s\n", sgx_draw_failure());
+			log_printf("paint: a scene the GPU does not take, painted by the CPU: %s\n",
+				   sgx_draw_failure());
 		told = true;
 	} else {
 		st.cpu[CPU_FAILED]++;
@@ -898,7 +990,8 @@ static void decide(void)
 		return;
 	uint32_t area = 0;
 	for (unsigned i = 0; i < sc->ncopy; i++)
-		area += (uint32_t)((sc->copy[i].x1 - sc->copy[i].x0) * (sc->copy[i].y1 - sc->copy[i].y0));
+		area += (uint32_t)((sc->copy[i].x1 - sc->copy[i].x0) *
+				   (sc->copy[i].y1 - sc->copy[i].y0));
 	if (area >= SMALL_PX)
 		return;
 	sc->open = false;
@@ -919,8 +1012,8 @@ static void to_cpu(int why, const int32_t clip[4])
 
 /* A call's quads drawn from the texels of ns srcs, or false if they do
  * not fit in the atlas-> */
-static bool paint_quads(const struct quad *q, unsigned nq, const struct src *s, unsigned ns, uint32_t colour,
-			const struct op *o)
+static bool paint_quads(const struct quad *q, unsigned nq, const struct src *s, unsigned ns,
+			uint32_t colour, const struct op *o)
 {
 	const struct slot *slot[5];
 	ensure_scene();
@@ -1001,7 +1094,8 @@ bool paint_begin(uint32_t *layer, uint32_t width, uint32_t height, uint32_t stri
 	if (mode != PAINT_MODE_GPU)
 		return true;
 	st.repaints++;
-	rep.gpu = !dead && width == SIZE && height == SIZE && stride_px == SIZE && gpu_ready() && setup(layer);
+	rep.gpu = !dead && width == SIZE && height == SIZE && stride_px == SIZE && gpu_ready() &&
+		  setup(layer);
 	st.off += !rep.gpu;
 	return true;
 }
@@ -1018,7 +1112,8 @@ void paint_rounded_clip(const float *clip)
 		rep.ry0 = round_px(clip[1]);
 		rep.rx1 = round_px(clip[2]);
 		rep.ry1 = round_px(clip[3]);
-		float w = (float)(rep.rx1 - rep.rx0), h = (float)(rep.ry1 - rep.ry0), most = (w < h ? w : h) * 0.5f;
+		float w = (float)(rep.rx1 - rep.rx0), h = (float)(rep.ry1 - rep.ry0),
+		      most = (w < h ? w : h) * 0.5f;
 		rep.radius = clip[4] < 0.0f ? 0.0f : clip[4] > most ? most : clip[4];
 	}
 	if (!sc->open)
@@ -1034,7 +1129,8 @@ void paint_rounded_clip(const float *clip)
 
 /* A rectangle of the repaint's background: one of the head's, left out
  * of the self-copy, so a copy of it blends over the clear's 0. */
-static void copy_rect(float fx0, float fy0, float fx1, float fy1, const int32_t clip[4], uint32_t color)
+static void copy_rect(float fx0, float fy0, float fx1, float fy1, const int32_t clip[4],
+		      uint32_t color)
 {
 	if (rep.rclip) {
 		decide();
@@ -1069,7 +1165,8 @@ static void copy_rect(float fx0, float fy0, float fx1, float fy1, const int32_t 
 	st.rects++;
 }
 
-void paint_rect(float fx0, float fy0, float fx1, float fy1, const int32_t clip[4], uint32_t color, bool copy)
+void paint_rect(float fx0, float fy0, float fx1, float fy1, const int32_t clip[4], uint32_t color,
+		bool copy)
 {
 	int n[4] = { floor_px(fx0), floor_px(fy0), ceil_px(fx1), ceil_px(fy1) };
 	if (cut(n, clip)) {
@@ -1110,20 +1207,40 @@ void paint_rect(float fx0, float fy0, float fx1, float fy1, const int32_t clip[4
 }
 
 /* A texture on the GPU, cut to r: -1, or why the CPU paints it. */
-static int gpu_texture(const uint8_t *data, uint32_t stride, uint32_t width, uint32_t height, int format, int dx, int dy,
-		       int dw, int dh, const int32_t clip[4], uint32_t tint, bool colorize, const int r[4])
+static int gpu_texture(const uint8_t *data, uint32_t stride, uint32_t width, uint32_t height,
+		       int format, int dx, int dy, int dw, int dh, const int32_t clip[4],
+		       uint32_t tint, bool colorize, const int r[4])
 {
 	/* The texels go in the atlas as they are, glyphs and alpha maps as
 	 * white of their coverage, and the tint is the vertices' colour. */
-	struct src s = { .data = data, .stride = stride, .w = width, .h = height, .format = (uint8_t)format, .tint = WHITE,
+	struct src s = { .data = data,
+			 .stride = stride,
+			 .w = width,
+			 .h = height,
+			 .format = (uint8_t)format,
+			 .tint = WHITE,
 			 .kind = format == PAINT_ALPHA || colorize ? K_ALPHA : K_IMAGE };
 	if (!tint)
 		return -1;
-	s.sum = checksum(data, stride, width * (format == PAINT_ALPHA ? 1 : format == PAINT_RGB ? 3 : 4), height);
+	s.sum = checksum(data, stride,
+			 width * (format == PAINT_ALPHA ? 1 :
+				  format == PAINT_RGB   ? 3 :
+							  4),
+			 height);
 	struct quad q = { dx, dy, dx + dw, dy + dh, 0.0f, 0.0f, (float)width, (float)height, 0 };
 	clip_quad(&q, r);
-	struct op o = { .op = OP_TEXTURE, .format = (int8_t)format, .flag = colorize, .data = data, .stride = stride,
-			.width = width, .height = height, .c0 = tint, .dx = dx, .dy = dy, .dw = dw, .dh = dh };
+	struct op o = { .op = OP_TEXTURE,
+			.format = (int8_t)format,
+			.flag = colorize,
+			.data = data,
+			.stride = stride,
+			.width = width,
+			.height = height,
+			.c0 = tint,
+			.dx = dx,
+			.dy = dy,
+			.dw = dw,
+			.dh = dh };
 	memcpy(o.clip, clip, sizeof o.clip);
 	if (!paint_quads(&q, 1, &s, 1, tint, &o))
 		return CPU_BIG;
@@ -1131,8 +1248,9 @@ static int gpu_texture(const uint8_t *data, uint32_t stride, uint32_t width, uin
 	return -1;
 }
 
-bool paint_texture(const uint8_t *data, uint32_t stride, uint32_t width, uint32_t height, int format, int dx, int dy,
-		   int dw, int dh, const int32_t clip[4], uint32_t tint, bool colorize)
+bool paint_texture(const uint8_t *data, uint32_t stride, uint32_t width, uint32_t height,
+		   int format, int dx, int dy, int dw, int dh, const int32_t clip[4], uint32_t tint,
+		   bool colorize)
 {
 	if (tint) {
 		int n[4] = { dx, dy, dx + dw, dy + dh };
@@ -1143,33 +1261,37 @@ bool paint_texture(const uint8_t *data, uint32_t stride, uint32_t width, uint32_
 		decide();
 	if (!rep.gpu) {
 		cpu_touch();
-		return soft_paint_texture(data, stride, width, height, format, dx, dy, dw, dh, clip, tint, colorize);
+		return soft_paint_texture(data, stride, width, height, format, dx, dy, dw, dh, clip,
+					  tint, colorize);
 	}
 	bool scaled = dw != (int)width || dh != (int)height;
-	int why = format < PAINT_RGB || format > PAINT_ALPHA || !width || !height || dw <= 0 || dh <= 0 ? CPU_FORMAT :
-		  scaled && format == PAINT_ALPHA				     ? CPU_SCALED_ALPHA :
-		  width > atlas->w || height > atlas->h				     ? CPU_BIG :
-										       -1;
+	int why = format < PAINT_RGB || format > PAINT_ALPHA || !width || !height || dw <= 0 ||
+				  dh <= 0 ?
+			  CPU_FORMAT :
+		  scaled && format == PAINT_ALPHA       ? CPU_SCALED_ALPHA :
+		  width > atlas->w || height > atlas->h ? CPU_BIG :
+							  -1;
 	if (why < 0) {
 		int r[4] = { dx, dy, dx + dw, dy + dh };
 		if (!cut(r, clip))
 			return true;
-		why = clear_of_corners(r) ?
-			      gpu_texture(data, stride, width, height, format, dx, dy, dw, dh, clip, tint, colorize, r) :
-			      CPU_CLIP;
+		why = clear_of_corners(r) ? gpu_texture(data, stride, width, height, format, dx, dy,
+							dw, dh, clip, tint, colorize, r) :
+					    CPU_CLIP;
 		if (why < 0)
 			return true;
 	}
 	to_cpu(why, clip);
-	return soft_paint_texture(data, stride, width, height, format, dx, dy, dw, dh, clip, tint, colorize);
+	return soft_paint_texture(data, stride, width, height, format, dx, dy, dw, dh, clip, tint,
+				  colorize);
 }
 
 /* A filled rounded rectangle as soft.c paints it: each corner a mask of
  * its coverage times the colour, as wide as the radius rounded up and as
  * tall as the rows its arc crosses, and bands of plain colour for the
  * rest. */
-bool paint_rounded(float fx0, float fy0, float fx1, float fy1, const float radii[4], float border, const int32_t clip[4],
-		   uint32_t fill, uint32_t edge)
+bool paint_rounded(float fx0, float fy0, float fx1, float fy1, const float radii[4], float border,
+		   const int32_t clip[4], uint32_t fill, uint32_t edge)
 {
 	if (fill || (edge && border > 0.0f)) {
 		int n[4] = { floor_px(fx0), floor_px(fy0), ceil_px(fx1), ceil_px(fy1) };
@@ -1207,7 +1329,10 @@ bool paint_rounded(float fx0, float fy0, float fx1, float fy1, const float radii
 		while (j < ns && s[j].r != r[k])
 			j++;
 		if (j == ns)
-			s[ns++] = (struct src){ .kind = K_CORNER, .w = (uint32_t)cols[k], .h = (uint32_t)rows[k], .tint = WHITE,
+			s[ns++] = (struct src){ .kind = K_CORNER,
+						.w = (uint32_t)cols[k],
+						.h = (uint32_t)rows[k],
+						.tint = WHITE,
 						.r = r[k] };
 		which[k] = (uint8_t)j;
 	}
@@ -1220,8 +1345,15 @@ bool paint_rounded(float fx0, float fy0, float fx1, float fy1, const float radii
 		bool right = k == 1 || k == 2, bottom = k >= 2;
 		float cw = (float)cols[k], ch = (float)rows[k];
 		int qx = right ? x1 - cols[k] : x0, qy = bottom ? y1 - rows[k] : y0;
-		q[nq++] = (struct quad){ qx,	qy,	qx + cols[k], qy + rows[k], right ? cw : 0.0f, bottom ? ch : 0.0f,
-					 right ? 0.0f : cw, bottom ? 0.0f : ch, which[k] };
+		q[nq++] = (struct quad){ qx,
+					 qy,
+					 qx + cols[k],
+					 qy + rows[k],
+					 right ? cw : 0.0f,
+					 bottom ? ch : 0.0f,
+					 right ? 0.0f : cw,
+					 bottom ? 0.0f : ch,
+					 which[k] };
 	}
 	int ys[6] = { y0, y0 + rows[0], y0 + rows[1], y1 - rows[2], y1 - rows[3], y1 };
 	for (int i = 1; i < 6; i++)
@@ -1237,7 +1369,8 @@ bool paint_rounded(float fx0, float fy0, float fx1, float fy1, const float radii
 		int left = a < y0 + rows[0] ? cols[0] : a >= y1 - rows[3] ? cols[3] : 0;
 		int right = a < y0 + rows[1] ? cols[1] : a >= y1 - rows[2] ? cols[2] : 0;
 		if (x0 + left < x1 - right)
-			q[nq++] = (struct quad){ x0 + left, a, x1 - right, b, 0.5f, 0.5f, 0.5f, 0.5f, 0 };
+			q[nq++] = (struct quad){ x0 + left, a,    x1 - right, b, 0.5f,
+						 0.5f,      0.5f, 0.5f,       0 };
 	}
 	unsigned n = 0;
 	for (unsigned i = 0; i < nq; i++) {
@@ -1245,11 +1378,16 @@ bool paint_rounded(float fx0, float fy0, float fx1, float fy1, const float radii
 			continue;
 		if (!clear_of_corners((int[4]){ q[i].x0, q[i].y0, q[i].x1, q[i].y1 })) {
 			to_cpu(CPU_CLIP, clip);
-			return soft_paint_rounded(fx0, fy0, fx1, fy1, radii, border, clip, fill, edge);
+			return soft_paint_rounded(fx0, fy0, fx1, fy1, radii, border, clip, fill,
+						  edge);
 		}
 		q[n++] = q[i];
 	}
-	struct op o = { .op = OP_ROUNDED, .c0 = fill, .c1 = edge, .f = { fx0, fy0, fx1, fy1 }, .border = border };
+	struct op o = { .op = OP_ROUNDED,
+			.c0 = fill,
+			.c1 = edge,
+			.f = { fx0, fy0, fx1, fy1 },
+			.border = border };
 	memcpy(o.radii, radii, sizeof o.radii);
 	memcpy(o.clip, clip, sizeof o.clip);
 	if (n && !paint_quads(q, n, s, ns, fill, &o)) {
@@ -1300,7 +1438,10 @@ void paint_finish(void)
 		settle();
 }
 
-void paint_wait(void) { settle(); }
+void paint_wait(void)
+{
+	settle();
+}
 
 void paint_overlap(bool on)
 {
@@ -1308,7 +1449,10 @@ void paint_overlap(bool on)
 	overlap = on;
 }
 
-bool paint_overlap_on(void) { return overlap; }
+bool paint_overlap_on(void)
+{
+	return overlap;
+}
 
 /* New atlases of w x h from the next repaint on the GPU. The GPU's
  * memory is not given back, so the old ones stay allocated. */
@@ -1338,14 +1482,19 @@ void paint_log(void)
 	if (!st.repaints)
 		return;
 	uint32_t n = st.scenes ? st.scenes : 1;
-	log_printf("paint gpu: %lu scenes, %lu repaints (small %lu, off %lu), rect %lu, texture %lu, rounded %lu, quads %lu, "
-		   "uploads %lu (px %lu), restarts %lu, switches %lu, geometry %lu us, render %lu us\n",
-		   st.scenes, st.repaints, st.small, st.off, st.rects, st.textures, st.rounded, st.quads, st.uploads,
-		   st.upload_px, st.restarts, st.switches, st.ta_us / n, st.render_us / n);
-	log_printf("paint gpu: wait %lu us%s; flush sync %lu room %lu copy %lu atlas %lu cpu %lu; cpu clip %lu scaled alpha "
-		   "%lu border %lu big %lu format %lu copy clip %lu refused %lu failed %lu\n",
-		   st.wait_us / n, overlap ? " (overlap)" : "", st.flush[FLUSH_SYNC], st.flush[FLUSH_ROOM], st.flush[FLUSH_COPY], st.flush[FLUSH_ATLAS],
-		   st.flush[FLUSH_CPU], st.cpu[CPU_CLIP], st.cpu[CPU_SCALED_ALPHA], st.cpu[CPU_BORDER], st.cpu[CPU_BIG],
-		   st.cpu[CPU_FORMAT], st.cpu[CPU_COPY_CLIP], st.cpu[CPU_REFUSED], st.cpu[CPU_FAILED]);
+	log_printf(
+		"paint gpu: %lu scenes, %lu repaints (small %lu, off %lu), rect %lu, texture %lu, rounded %lu, quads %lu, "
+		"uploads %lu (px %lu), restarts %lu, switches %lu, geometry %lu us, render %lu us\n",
+		st.scenes, st.repaints, st.small, st.off, st.rects, st.textures, st.rounded,
+		st.quads, st.uploads, st.upload_px, st.restarts, st.switches, st.ta_us / n,
+		st.render_us / n);
+	log_printf(
+		"paint gpu: wait %lu us%s; flush sync %lu room %lu copy %lu atlas %lu cpu %lu; cpu clip %lu scaled alpha "
+		"%lu border %lu big %lu format %lu copy clip %lu refused %lu failed %lu\n",
+		st.wait_us / n, overlap ? " (overlap)" : "", st.flush[FLUSH_SYNC],
+		st.flush[FLUSH_ROOM], st.flush[FLUSH_COPY], st.flush[FLUSH_ATLAS],
+		st.flush[FLUSH_CPU], st.cpu[CPU_CLIP], st.cpu[CPU_SCALED_ALPHA], st.cpu[CPU_BORDER],
+		st.cpu[CPU_BIG], st.cpu[CPU_FORMAT], st.cpu[CPU_COPY_CLIP], st.cpu[CPU_REFUSED],
+		st.cpu[CPU_FAILED]);
 	memset(&st, 0, sizeof st);
 }

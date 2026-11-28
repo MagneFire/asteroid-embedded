@@ -7,38 +7,38 @@
 #include "asteroid.h"
 #include "storage/storage.h"
 
-#define BUS			(board->motor_pins.i2c.bus)
-#define ADDR			(board->motor_pins.i2c.addr)
-#define RATED			(board->motor_pins.rated ? board->motor_pins.rated : 0x7e)
-#define CLAMP_CAL		(board->motor_pins.clamp ? board->motor_pins.clamp : 0xa0)
-#define CLAMP_RUN		(board->motor_pins.clamp ? board->motor_pins.clamp : 0x96)
-#define GPIO_TRIGGER		(board->motor_pins.trigger)
-#define GPIO_ENABLE		(board->motor_pins.enable)
-#define KV_CALIBRATION		"haptics.cal"
+#define BUS            (board->motor_pins.i2c.bus)
+#define ADDR           (board->motor_pins.i2c.addr)
+#define RATED          (board->motor_pins.rated ? board->motor_pins.rated : 0x7e)
+#define CLAMP_CAL      (board->motor_pins.clamp ? board->motor_pins.clamp : 0xa0)
+#define CLAMP_RUN      (board->motor_pins.clamp ? board->motor_pins.clamp : 0x96)
+#define GPIO_TRIGGER   (board->motor_pins.trigger)
+#define GPIO_ENABLE    (board->motor_pins.enable)
+#define KV_CALIBRATION "haptics.cal"
 
-#define REG_STATUS		0x00
-#define REG_MODE		0x01
-#define REG_RTP			0x02
-#define REG_LIBRARY		0x03
-#define REG_GO			0x0c
-#define REG_RATED		0x16
-#define REG_CLAMP		0x17
-#define REG_CAL_COMP		0x18
-#define REG_CAL_BEMF		0x19
-#define REG_FEEDBACK		0x1a
-#define REG_CONTROL2		0x1c
-#define REG_CONTROL3		0x1d
+#define REG_STATUS   0x00
+#define REG_MODE     0x01
+#define REG_RTP      0x02
+#define REG_LIBRARY  0x03
+#define REG_GO       0x0c
+#define REG_RATED    0x16
+#define REG_CLAMP    0x17
+#define REG_CAL_COMP 0x18
+#define REG_CAL_BEMF 0x19
+#define REG_FEEDBACK 0x1a
+#define REG_CONTROL2 0x1c
+#define REG_CONTROL3 0x1d
 
-#define MODE_INTERNAL		0x00
-#define MODE_RTP		0x05
-#define MODE_CALIBRATE		0x07
-#define MODE_STANDBY		0x40
-#define FEEDBACK_LRA		0x80
-#define CONTROL2_BIDIR		0x80
-#define CONTROL3_ERM_OPEN	0x20
-#define CONTROL3_LRA_OPEN	0x01
-#define CONTROL3_UNSIGNED	0x08
-#define STATUS_DIAG		0x08
+#define MODE_INTERNAL     0x00
+#define MODE_RTP          0x05
+#define MODE_CALIBRATE    0x07
+#define MODE_STANDBY      0x40
+#define FEEDBACK_LRA      0x80
+#define CONTROL2_BIDIR    0x80
+#define CONTROL3_ERM_OPEN 0x20
+#define CONTROL3_LRA_OPEN 0x01
+#define CONTROL3_UNSIGNED 0x08
+#define STATUS_DIAG       0x08
 
 static int write_reg(uint8_t reg, uint8_t val)
 {
@@ -85,7 +85,8 @@ static bool drv2605_init(void)
 	gpio_config(GPIO_ENABLE, 0, GPIO_OUTPUT, GPIO_PULL_DOWN, 2);
 	gpio_set(GPIO_ENABLE, 1);
 	delay_ms(10);
-	if (i2c_init(BUS, board->motor_pins.i2c.sda, board->motor_pins.i2c.scl, board->motor_pins.i2c.func, 384000))
+	if (i2c_init(BUS, board->motor_pins.i2c.sda, board->motor_pins.i2c.scl,
+		     board->motor_pins.i2c.func, 384000))
 		return false;
 	uint8_t status, feedback, bemf;
 	int r;
@@ -100,9 +101,12 @@ static bool drv2605_init(void)
 		write_reg(REG_FEEDBACK, 0x36);
 		write_reg(REG_CAL_BEMF, 0x6d);
 	}
-	if ((r = write_reg(REG_LIBRARY, 0x04)) || (r = write_reg(REG_RATED, RATED)) || (r = write_reg(REG_CLAMP, CLAMP_CAL)) ||
-	    (r = update_reg(REG_FEEDBACK, FEEDBACK_LRA, 0)) || (r = update_reg(REG_CONTROL2, CONTROL2_BIDIR, CONTROL2_BIDIR)) ||
-	    (r = update_reg(REG_CONTROL3, CONTROL3_ERM_OPEN | CONTROL3_LRA_OPEN | CONTROL3_UNSIGNED, 0)) ||
+	if ((r = write_reg(REG_LIBRARY, 0x04)) || (r = write_reg(REG_RATED, RATED)) ||
+	    (r = write_reg(REG_CLAMP, CLAMP_CAL)) ||
+	    (r = update_reg(REG_FEEDBACK, FEEDBACK_LRA, 0)) ||
+	    (r = update_reg(REG_CONTROL2, CONTROL2_BIDIR, CONTROL2_BIDIR)) ||
+	    (r = update_reg(REG_CONTROL3, CONTROL3_ERM_OPEN | CONTROL3_LRA_OPEN | CONTROL3_UNSIGNED,
+			    0)) ||
 	    (r = write_reg(REG_RTP, 0x7f))) {
 		log_printf("haptics: setup failed (%d)\n", r);
 		return false;
@@ -117,14 +121,16 @@ static bool drv2605_init(void)
 			r = write_reg(REG_FEEDBACK, saved[2]);
 	} else {
 		r = calibrate(&cal);
-		if (!r && !(cal & STATUS_DIAG) && !read_reg(REG_CAL_COMP, &saved[0]) && !read_reg(REG_CAL_BEMF, &saved[1]) &&
-		    !read_reg(REG_FEEDBACK, &saved[2]))
+		if (!r && !(cal & STATUS_DIAG) && !read_reg(REG_CAL_COMP, &saved[0]) &&
+		    !read_reg(REG_CAL_BEMF, &saved[1]) && !read_reg(REG_FEEDBACK, &saved[2]))
 			kv_set(KV_CALIBRATION, saved, sizeof saved);
 	}
 	write_reg(REG_MODE, MODE_STANDBY);
 	write_reg(REG_CLAMP, CLAMP_RUN);
-	log_printf("haptics: drv2605 status %02x, %s %d, status %02x comp %02x bemf %02x feedback %02x\n", status,
-		   restored ? "restored calibration" : "calibration", r, cal, saved[0], saved[1], saved[2]);
+	log_printf(
+		"haptics: drv2605 status %02x, %s %d, status %02x comp %02x bemf %02x feedback %02x\n",
+		status, restored ? "restored calibration" : "calibration", r, cal, saved[0],
+		saved[1], saved[2]);
 	return !r && !(cal & STATUS_DIAG);
 }
 

@@ -35,18 +35,18 @@
  * screen without it; catfish's hub sends its first reading after about
  * 330 ms. */
 #define LUX_WAIT_MS 600
-#define FIN_PX 6
+#define FIN_PX      6
 /* Awake, the light sensor is read this often, a reading is ready after
  * the integration time, and a change of brightness takes the fade time,
  * as mce fades it. */
-#define LIGHT_READ_MS 250
+#define LIGHT_READ_MS      250
 #define LIGHT_INTEGRATE_MS 60
-#define LIGHT_FADE_MS 1000
-#define DCS_FADE_STEP_MS 100
-#define FADE_IN_STEP_MS 16
+#define LIGHT_FADE_MS      1000
+#define DCS_FADE_STEP_MS   100
+#define FADE_IN_STEP_MS    16
 /* A fade in waits this long after the picture for the first light
  * reading, and this long after the wake for the picture. */
-#define FADE_LIGHT_WAIT_MS 400
+#define FADE_LIGHT_WAIT_MS   400
 #define FADE_PICTURE_WAIT_MS 1500
 /* Within the day and a half before the 32 kHz counter of minnow wraps. */
 #define MAX_SLEEP_MS (24 * 3600 * 1000u)
@@ -61,7 +61,14 @@ static uint32_t *const layers = (uint32_t *)(uintptr_t)UI_LAYER_BASE;
 #endif
 static const char *wake_cause;
 static bool lit_pending, lent;
-static enum { LUX_IDLE, LUX_READING, LUX_WATCHING, LUX_DONE } lux_state;
+
+static enum {
+	LUX_IDLE,
+	LUX_READING,
+	LUX_WATCHING,
+	LUX_DONE
+} lux_state;
+
 static uint32_t lux_t;
 static int32_t lux_seen = -1;
 static struct backlight lit, lit_fixed;
@@ -120,7 +127,10 @@ void power_lend_display(bool on)
 	lent = on;
 }
 
-bool power_display_lent(void) { return lent; }
+bool power_display_lent(void)
+{
+	return lent;
+}
 
 void power_keep_awake(bool on)
 {
@@ -153,7 +163,8 @@ static enum screen_state screen_wanted(uint32_t now)
 {
 	if (!have_ui || lent)
 		return SCREEN_OFF;
-	bool aod = power_policy_aod(power_nightstand(), setting_get(SETTING_NIGHTSTAND_AOD), setting_get(SETTING_AOD));
+	bool aod = power_policy_aod(power_nightstand(), setting_get(SETTING_NIGHTSTAND_AOD),
+				    setting_get(SETTING_AOD));
 	return power_policy_screen(aod, power_policy_peeking(&policy, now), policy.peek_light);
 }
 
@@ -165,8 +176,15 @@ static uint32_t fade_ms = LIGHT_FADE_MS, fade_in_ms;
 static bool fading_in, fade_held, fade_shown, light_seen;
 static uint32_t held_t, shown_t;
 
-void power_fade_in(uint32_t ms) { fade_in_ms = ms; }
-void power_ambient_redraw(void) { ambient_minute = UINT32_MAX; }
+void power_fade_in(uint32_t ms)
+{
+	fade_in_ms = ms;
+}
+
+void power_ambient_redraw(void)
+{
+	ambient_minute = UINT32_MAX;
+}
 
 void power_fade_shown(uint32_t now)
 {
@@ -180,8 +198,8 @@ void power_fade_shown(uint32_t now)
  * level is known, so the fade goes to the right brightness at once. */
 static bool fade_release(uint32_t now)
 {
-	if (fade_shown ? light_on && !light_seen && now - shown_t < FADE_LIGHT_WAIT_MS
-		       : now - held_t < FADE_PICTURE_WAIT_MS)
+	if (fade_shown ? light_on && !light_seen && now - shown_t < FADE_LIGHT_WAIT_MS :
+			 now - held_t < FADE_PICTURE_WAIT_MS)
 		return false;
 	fade_held = false;
 	fade_from = fade_now = 0;
@@ -189,7 +207,10 @@ static bool fade_release(uint32_t now)
 	return true;
 }
 
-static uint32_t fade_step_ms(void) { return fading_in ? FADE_IN_STEP_MS : DCS_FADE_STEP_MS; }
+static uint32_t fade_step_ms(void)
+{
+	return fading_in ? FADE_IN_STEP_MS : DCS_FADE_STEP_MS;
+}
 
 static void fade_in_end(void)
 {
@@ -206,7 +227,8 @@ static bool auto_brightness(void)
  * automatic brightness that is the setting's curve at the light seen. */
 static int brightness_wanted(void)
 {
-	int b = setting_get(power_nightstand() ? SETTING_NIGHTSTAND_BRIGHTNESS : SETTING_BRIGHTNESS);
+	int b = setting_get(power_nightstand() ? SETTING_NIGHTSTAND_BRIGHTNESS :
+						 SETTING_BRIGHTNESS);
 	return auto_brightness() ? auto_brightness_percent(&autob, b) : b;
 }
 
@@ -264,7 +286,9 @@ void power_light(uint32_t now, bool hold)
 	 * for the frame being sent, so those panels take fewer steps. */
 	if (fade_now != fade_to && (board->backlight || now - step_t >= fade_step_ms())) {
 		uint32_t gone = now - fade_t;
-		int b = gone >= fade_ms ? fade_to : fade_from + (fade_to - fade_from) * (int)gone / (int)fade_ms;
+		int b = gone >= fade_ms ?
+				fade_to :
+				fade_from + (fade_to - fade_from) * (int)gone / (int)fade_ms;
 		if (b != fade_now) {
 			fade_now = b;
 			step_t = now;
@@ -281,12 +305,14 @@ static uint32_t awake_next_ms(uint32_t now)
 {
 	uint32_t next = power_policy_awake_next_ms(&policy, have_display, now);
 	if (light_on) {
-		uint32_t light = ms_left(light_t, light_reading ? LIGHT_INTEGRATE_MS : LIGHT_READ_MS, now);
+		uint32_t light =
+			ms_left(light_t, light_reading ? LIGHT_INTEGRATE_MS : LIGHT_READ_MS, now);
 		if (light < next)
 			next = light;
 	}
 	if (fade_held) {
-		uint32_t held = fade_shown ? ms_left(shown_t, FADE_LIGHT_WAIT_MS, now) : ms_left(held_t, FADE_PICTURE_WAIT_MS, now);
+		uint32_t held = fade_shown ? ms_left(shown_t, FADE_LIGHT_WAIT_MS, now) :
+					     ms_left(held_t, FADE_PICTURE_WAIT_MS, now);
 		if (held < next)
 			next = held;
 	} else if (fade_now != fade_to) {
@@ -357,7 +383,8 @@ static void ambient_draw(void)
 	int b = board->panel.lcd ? 0 : setting_get(SETTING_BURN_IN), m = level[b < 4 ? b : 0];
 	int range = (setting_get(SETTING_WATCHFACE) ? (ns ? 24 : 14) : (ns ? 20 : 54)) * m / 4;
 	int dx = burn_in_shift(&seed, range), dy = burn_in_shift(&seed, range);
-	int ix = m ? burn_in_shift(&seed, FIN_PX) + FIN_PX : 0, iy = m ? burn_in_shift(&seed, 2 * FIN_PX) : 0;
+	int ix = m ? burn_in_shift(&seed, FIN_PX) + FIN_PX : 0,
+	    iy = m ? burn_in_shift(&seed, 2 * FIN_PX) : 0;
 #if UI_LAYER_SIZE
 	uint32_t x, y, w, h, *buf = display_backbuffer();
 	static const unsigned panels[] = { UI_PANEL_FACE, UI_PANEL_OVERLAY };
@@ -422,7 +449,8 @@ static void ambient_enter(void)
 
 static void light_fill(void)
 {
-	uint32_t px = lit.red ? (uint32_t)lit.pixel << 16 : lit.pixel * 0x010101u, *buf = display_backbuffer();
+	uint32_t px = lit.red ? (uint32_t)lit.pixel << 16 : lit.pixel * 0x010101u,
+		 *buf = display_backbuffer();
 	for (uint32_t i = 0, n = fb.stride * fb.height; i < n; i++)
 		buf[i] = px;
 	display_flip();
@@ -431,9 +459,10 @@ static void light_fill(void)
 static void backlight_pick(int32_t lux, uint32_t now)
 {
 	lux_seen = lux;
-	lit = lit_is_fixed ? lit_fixed : power_policy_backlight(lux, setting_get(SETTING_BACKLIGHT_COLOR));
-	log_printf("backlight: %ld lux after %lu ms, %u/%u %s\n", (long)lux, (unsigned long)(now - lux_t), lit.dbv, lit.pixel,
-		   lit.red ? "red" : "white");
+	lit = lit_is_fixed ? lit_fixed :
+			     power_policy_backlight(lux, setting_get(SETTING_BACKLIGHT_COLOR));
+	log_printf("backlight: %ld lux after %lu ms, %u/%u %s\n", (long)lux,
+		   (unsigned long)(now - lux_t), lit.dbv, lit.pixel, lit.red ? "red" : "white");
 }
 
 /* The room's light is read once per peek, before the screen lights, as
@@ -524,7 +553,8 @@ static void backlight_done(void)
 /* Asleep, from what the panel shows to what it should show. */
 static void screen_set(enum screen_state to)
 {
-	static const char *const names[] = { [SCREEN_AMBIENT] = "always-on", [SCREEN_LIT] = "backlight" };
+	static const char *const names[] = { [SCREEN_AMBIENT] = "always-on",
+					     [SCREEN_LIT] = "backlight" };
 	enum screen_state from = screen;
 	if (to == from)
 		return;
@@ -570,7 +600,8 @@ uint32_t power_next_ms(void)
 {
 	if (policy.awake)
 		return UINT32_MAX;
-	uint32_t now = time_ms(), next = power_policy_peek_next_ms(&policy, now), lux = lux_next_ms(now);
+	uint32_t now = time_ms(), next = power_policy_peek_next_ms(&policy, now),
+		 lux = lux_next_ms(now);
 	if (lux < next)
 		next = lux;
 	if ((screen == SCREEN_AMBIENT) != (have_ui && setting_get(SETTING_AOD)) && !batt_cable()) {
@@ -658,7 +689,9 @@ enum power_change power_update(uint32_t *now_p)
 			held_t = now;
 		}
 		fade_in_ms = 0;
-		const char *cause = policy.charger_wake ? "charger" : wake_cause ? wake_cause : "other";
+		const char *cause = policy.charger_wake ? "charger" :
+				    wake_cause          ? wake_cause :
+							  "other";
 		power_policy_woke(&policy, now);
 		if (have_ui)
 			stack_wake(now);
@@ -704,6 +737,7 @@ enum power_change power_update(uint32_t *now_p)
  * interrupt that came before it. A pass that did not wait at all counts
  * as "busy". */
 #define WOKE_KINDS 8
+
 static struct woke {
 	const char *name;
 	unsigned irq;
@@ -741,11 +775,18 @@ const char *power_woke_by(void)
 			break;
 		int w;
 		if (!top->name) {
-			unsigned base = top->irq >= IRQ_LAST_MPM ? IRQ_LAST_MPM : top->irq >= IRQ_LAST_GPIO ? IRQ_LAST_GPIO : 0;
-			w = snprintf(s + len, sizeof s - len, "%s%lu %s %u", len ? ", " : "", top->n,
-				     base == IRQ_LAST_MPM ? "mpm" : base ? "gpio" : "irq", top->irq - base);
+			unsigned base = top->irq >= IRQ_LAST_MPM  ? IRQ_LAST_MPM :
+					top->irq >= IRQ_LAST_GPIO ? IRQ_LAST_GPIO :
+								    0;
+			w = snprintf(s + len, sizeof s - len, "%s%lu %s %u", len ? ", " : "",
+				     top->n,
+				     base == IRQ_LAST_MPM ? "mpm" :
+				     base                 ? "gpio" :
+							    "irq",
+				     top->irq - base);
 		} else
-			w = snprintf(s + len, sizeof s - len, "%s%lu %s", len ? ", " : "", top->n, top->name);
+			w = snprintf(s + len, sizeof s - len, "%s%lu %s", len ? ", " : "", top->n,
+				     top->name);
 		if (w > 0)
 			len += (unsigned)w;
 		top->n = 0;
@@ -767,13 +808,15 @@ void power_idle(uint32_t app_next_ms, const char *why)
 			woke_count("busy", 0);
 		return;
 	}
-	if ((have_display && policy.awake) || haptics_busy() || screenshot_busy() || !timer_ticks() || sched_pending()) {
+	if ((have_display && policy.awake) || haptics_busy() || screenshot_busy() ||
+	    !timer_ticks() || sched_pending()) {
 		if (!policy.awake)
 			woke_count("busy", 0);
 		return;
 	}
 	bool quiet = !have_display || policy.awake || display_rest();
-	bool cluster = quiet && !policy.awake && usb_resting() && bt_can_sleep() && (!have_hub || hub_can_sleep());
+	bool cluster = quiet && !policy.awake && usb_resting() && bt_can_sleep() &&
+		       (!have_hub || hub_can_sleep());
 	if (!policy.awake)
 		cpu_clock_slow(true);
 	if (cluster) {
@@ -825,7 +868,8 @@ void power_idle(uint32_t app_next_ms, const char *why)
 	 * and a wake later than planned is logged instead. A busy hub's short
 	 * wake sets the timer too, or the next is the second's tick. */
 	bool hub_busy = have_hub && !hub_can_sleep();
-	bool long_sleep = !policy.awake && (next > 1000 || cluster || lux != UINT32_MAX || hub != UINT32_MAX || hub_busy);
+	bool long_sleep = !policy.awake && (next > 1000 || cluster || lux != UINT32_MAX ||
+					    hub != UINT32_MAX || hub_busy);
 	if (long_sleep) {
 		timer_set_period(next);
 		timer_next(next);
@@ -858,7 +902,10 @@ void power_idle(uint32_t app_next_ms, const char *why)
 	}
 }
 
-bool power_has_tilt_light(void) { return hub_has_screen() || board->hands; }
+bool power_has_tilt_light(void)
+{
+	return hub_has_screen() || board->hands;
+}
 
 int32_t power_backlight_seen(struct backlight *b)
 {
@@ -880,7 +927,8 @@ void power_rest(uint32_t next)
 {
 	if (!policy.awake || usb_busy() || sched_pending())
 		return;
-	uint32_t now = time_ms(), mine = awake_next_ms(now), bt = bt_idle_ms(), lpm = bt_lpm_next_ms();
+	uint32_t now = time_ms(), mine = awake_next_ms(now), bt = bt_idle_ms(),
+		 lpm = bt_lpm_next_ms();
 	if (mine < next)
 		next = mine;
 	if (bt < next)

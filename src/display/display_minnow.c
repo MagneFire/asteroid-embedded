@@ -18,35 +18,41 @@
 #include "display.h"
 #include "soc/omap3/dss.h"
 
-#define WIDTH			320
-#define PANEL_HEIGHT		290
-#define BRIDGE_HEIGHT		320
+#define WIDTH         320
+#define PANEL_HEIGHT  290
+#define BRIDGE_HEIGHT 320
 
-#define DCS_SLEEP_IN		0x10
-#define DCS_SLEEP_OUT		0x11
-#define DCS_DISPLAY_OFF		0x28
-#define DCS_DISPLAY_ON		0x29
-#define DCS_COLUMNS		0x2a
-#define DCS_ROWS		0x2b
-#define DCS_MEMORY_START	0x2c
-#define DCS_MEMORY_CONTINUE	0x3c
-#define DCS_TEAR_OFF		0x34
-#define DCS_TEAR_ON		0x35
-#define DCS_POWER_MODE		0x0a
-#define POWER_MODE_NORMAL	0x1c
-#define BRIDGE_RETRANSMIT	0xff
-#define PANEL_REVISION		0xb0
+#define DCS_SLEEP_IN        0x10
+#define DCS_SLEEP_OUT       0x11
+#define DCS_DISPLAY_OFF     0x28
+#define DCS_DISPLAY_ON      0x29
+#define DCS_COLUMNS         0x2a
+#define DCS_ROWS            0x2b
+#define DCS_MEMORY_START    0x2c
+#define DCS_MEMORY_CONTINUE 0x3c
+#define DCS_TEAR_OFF        0x34
+#define DCS_TEAR_ON         0x35
+#define DCS_POWER_MODE      0x0a
+#define POWER_MODE_NORMAL   0x1c
+#define BRIDGE_RETRANSMIT   0xff
+#define PANEL_REVISION      0xb0
 
-#define BRIDGE_RESET_MS		20
-#define RESET_RELEASE_MS	10
-#define CLOCK_SETTLE_MS		6
-#define FRAME_TIMEOUT_US	250000
-#define INIT_TRIES		3
+#define BRIDGE_RESET_MS  20
+#define RESET_RELEASE_MS 10
+#define CLOCK_SETTLE_MS  6
+#define FRAME_TIMEOUT_US 250000
+#define INIT_TRIES       3
 
 /* What a command of the tables is: for the bridge (B, a register and
  * its value), a DCS command for the bridge (D), one for the panel
  * through the bridge (P), a wait in ms (W). */
-enum { END, B, D, P, W };
+enum {
+	END,
+	B,
+	D,
+	P,
+	W
+};
 
 /* The bridge: its PLL at 26 MHz * 50 / 6 = 216.7 MHz, the panel's
  * pixel clock and timing (392 x 334 in all around 320 x 320, 45 Hz),
@@ -85,7 +91,9 @@ static const uint8_t init_bridge[] = {
 };
 /* clang-format on */
 
-#define GAMMA	0x00, 0x06, 0x17, 0x11, 0x16, 0x25, 0x0e, 0x0c, 0x0c, 0x0e, 0x0c, 0x2f, 0x07, 0x0a, 0x3f, 0x3f, 0x3f
+#define GAMMA                                                                                     \
+	0x00, 0x06, 0x17, 0x11, 0x16, 0x25, 0x0e, 0x0c, 0x0c, 0x0e, 0x0c, 0x2f, 0x07, 0x0a, 0x3f, \
+		0x3f, 0x3f
 /* clang-format off */
 static const uint8_t init_panel[] = {
 	P, 3, 0xf0, 0x54, 0x47,
@@ -120,6 +128,7 @@ static const uint8_t *rate_awake(void)
 {
 	return board->panel.hz >= 60 ? rate_60 : rate_45;
 }
+
 /* The bridge cuts its own power. */
 static const uint8_t power_cut[] = { 0x10, 0x28, 0x00, 0x00, 0x00, 0x01 };
 
@@ -130,12 +139,35 @@ static uint32_t frames, waits, timeouts;
 static uint8_t backlight_level = 255, backlight_code;
 static void (*idle_hook)(void);
 
-void display_set_idle_hook(void (*fn)(void)) { idle_hook = fn; }
-uint32_t display_timeouts(void) { return timeouts; }
-uint32_t display_frames(void) { return frames; }
-uint32_t display_waits(void) { return waits; }
-uint32_t *display_backbuffer(void) { return fb.buf[fb.back]; }
-void display_splash_size(uint32_t *w, uint32_t *h) { *w = *h = 0; }
+void display_set_idle_hook(void (*fn)(void))
+{
+	idle_hook = fn;
+}
+
+uint32_t display_timeouts(void)
+{
+	return timeouts;
+}
+
+uint32_t display_frames(void)
+{
+	return frames;
+}
+
+uint32_t display_waits(void)
+{
+	return waits;
+}
+
+uint32_t *display_backbuffer(void)
+{
+	return fb.buf[fb.back];
+}
+
+void display_splash_size(uint32_t *w, uint32_t *h)
+{
+	*w = *h = 0;
+}
 
 static int retransmit(bool on)
 {
@@ -157,13 +189,22 @@ static int run(const uint8_t *t)
 	for (; t[0] != END; t += 2 + t[1]) {
 		int r = 0;
 		switch (t[0]) {
-		case B: r = dsi_write(true, t + 2, t[1], true); break;
-		case D: r = dsi_write(false, t + 2, t[1], true); break;
-		case P: r = panel_write(t + 2, t[1], true); break;
-		case W: delay_ms(t[2]); break;
+		case B:
+			r = dsi_write(true, t + 2, t[1], true);
+			break;
+		case D:
+			r = dsi_write(false, t + 2, t[1], true);
+			break;
+		case P:
+			r = panel_write(t + 2, t[1], true);
+			break;
+		case W:
+			delay_ms(t[2]);
+			break;
 		}
 		if (r) {
-			log_printf("display: command %02x %02x failed (%d)\n", t[2], t[1] > 1 ? t[3] : 0, r);
+			log_printf("display: command %02x %02x failed (%d)\n", t[2],
+				   t[1] > 1 ? t[3] : 0, r);
 			return r;
 		}
 	}
@@ -181,22 +222,27 @@ static bool bridge_verified(void)
 			continue;
 		int n = dsi_read(true, t + 2, got, 4);
 		if (n != 4) {
-			log_printf("display: bridge register %02x%02x not read (%d)\n", t[2], t[3], n);
+			log_printf("display: bridge register %02x%02x not read (%d)\n", t[2], t[3],
+				   n);
 			return false;
 		}
 		if (memcmp(got, t + 4, 4))
-			log_printf("display: bridge register %02x%02x reads %02x%02x%02x%02x\n", t[2], t[3], got[0], got[1], got[2],
-				   got[3]);
+			log_printf("display: bridge register %02x%02x reads %02x%02x%02x%02x\n",
+				   t[2], t[3], got[0], got[1], got[2], got[3]);
 	}
 	return true;
 }
 
 static int window(unsigned y0, unsigned y1)
 {
-	int r = dsi_write(false, (const uint8_t[]){ DCS_COLUMNS, 0, 0, (WIDTH - 1) >> 8, (WIDTH - 1) & 0xff }, 5, false);
+	int r = dsi_write(
+		false, (const uint8_t[]){ DCS_COLUMNS, 0, 0, (WIDTH - 1) >> 8, (WIDTH - 1) & 0xff },
+		5, false);
 	if (!r)
-		r = dsi_write(false, (const uint8_t[]){ DCS_ROWS, (uint8_t)(y0 >> 8), (uint8_t)y0, (uint8_t)(y1 >> 8), (uint8_t)y1 }, 5,
-			      true);
+		r = dsi_write(false,
+			      (const uint8_t[]){ DCS_ROWS, (uint8_t)(y0 >> 8), (uint8_t)y0,
+						 (uint8_t)(y1 >> 8), (uint8_t)y1 },
+			      5, true);
 	return r;
 }
 
@@ -210,7 +256,8 @@ static void clear_memory(unsigned first_line)
 	packet[0] = DCS_MEMORY_START;
 	dsi_high_speed(true);
 	if (!window(first_line, BRIDGE_HEIGHT - 1))
-		for (unsigned left = WIDTH * (BRIDGE_HEIGHT - first_line) * 3; left; packet[0] = DCS_MEMORY_CONTINUE) {
+		for (unsigned left = WIDTH * (BRIDGE_HEIGHT - first_line) * 3; left;
+		     packet[0] = DCS_MEMORY_CONTINUE) {
 			unsigned n = left < 120 ? left : 120;
 			if (dsi_write(false, packet, n + 1, false))
 				break;
@@ -261,8 +308,10 @@ static void supplies(bool on)
 static void supplies_keep(void)
 {
 	const struct board *b = board;
-	static const uint8_t high[] = { offsetof(struct board, panel.reset_gpio), offsetof(struct board, panel.bridge_reset),
-					offsetof(struct board, panel.bridge_supply), offsetof(struct board, panel.mem_gpio) };
+	static const uint8_t high[] = { offsetof(struct board, panel.reset_gpio),
+					offsetof(struct board, panel.bridge_reset),
+					offsetof(struct board, panel.bridge_supply),
+					offsetof(struct board, panel.mem_gpio) };
 	for (unsigned i = 0; i < ARRAY_SIZE(high); i++) {
 		unsigned pin = *((const uint8_t *)b + high[i]);
 		gpio_set(pin, 1);
@@ -381,7 +430,8 @@ static void frame_wait(void)
 	dss_frame_abort();
 	/* Without the panel's tearing signal frames go out as they come. */
 	if (use_te && ++te_misses == 3) {
-		log_printf("display: no tearing signal from the panel, sending frames without it\n");
+		log_printf(
+			"display: no tearing signal from the panel, sending frames without it\n");
 		use_te = false;
 	}
 }
@@ -421,7 +471,8 @@ bool display_init(void)
 		return false;
 	}
 	panel_asleep = false;
-	log_printf("display: %lux%lu of %lu lines, up in %lu ms\n", fb.width, fb.panel_height, fb.height, time_ms() - t0);
+	log_printf("display: %lux%lu of %lu lines, up in %lu ms\n", fb.width, fb.panel_height,
+		   fb.height, time_ms() - t0);
 	return true;
 }
 
@@ -470,10 +521,20 @@ static void flip(bool clean)
 	fb.back ^= 1;
 }
 
-void display_flip(void) { flip(true); }
-void display_flip_untouched(void) { flip(false); }
+void display_flip(void)
+{
+	flip(true);
+}
 
-void display_wait_idle(void) { frame_wait(); }
+void display_flip_untouched(void)
+{
+	flip(false);
+}
+
+void display_wait_idle(void)
+{
+	frame_wait();
+}
 
 /* The backlight goes dark with the panel and comes back with it, so
  * the level is kept for display_show. */
@@ -552,5 +613,9 @@ int dsi_dcs_write(uint8_t cmd, const uint8_t *params, unsigned n)
 	return dsi_write(false, d, n + 1, true);
 }
 
-void dsi_low_power(bool on) { dsi_high_speed(!on); }
+void dsi_low_power(bool on)
+{
+	dsi_high_speed(!on);
+}
+
 bool display_panel_kept;

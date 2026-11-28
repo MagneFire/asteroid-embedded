@@ -3,8 +3,8 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-#define HRLOG_SAMPLES	144
-#define HRLOG_TIMEOUT_S	120
+#define HRLOG_SAMPLES   144
+#define HRLOG_TIMEOUT_S 120
 
 void hrlog_init(void);
 /* Every interval_min minutes, 0 for never: whether the sensor has to be

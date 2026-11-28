@@ -5,7 +5,11 @@
 #define RM69090_ID_H
 #include <stdint.h>
 
-enum rm69090_framing { RM69090_UNKNOWN, RM69090_ON_TIME, RM69090_LATE };
+enum rm69090_framing {
+	RM69090_UNKNOWN,
+	RM69090_ON_TIME,
+	RM69090_LATE
+};
 
 /* A reply's byte; an unknown framing is taken as on time. */
 uint8_t rm69090_byte(const uint8_t raw[2], enum rm69090_framing f);

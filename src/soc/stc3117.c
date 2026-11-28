@@ -8,61 +8,64 @@
 #include <string.h>
 #include "stc3117.h"
 
-#define CTRL_SOFTPOR		0x11
-#define REG_TEMPERATURE_N	15
-#define REG_ALARM_SOC		0x13
-#define REG_ALARM_VOLTAGE	0x14
-#define REG_CURRENT_THRES	0x15
-#define REG_CMONIT_COUNT	0x16
-#define REG_CC_ADJ		0x1b
-#define MODE_FORCE_CC		0x20
+#define CTRL_SOFTPOR      0x11
+#define REG_TEMPERATURE_N 15
+#define REG_ALARM_SOC     0x13
+#define REG_ALARM_VOLTAGE 0x14
+#define REG_CURRENT_THRES 0x15
+#define REG_CMONIT_COUNT  0x16
+#define REG_CC_ADJ        0x1b
+#define MODE_FORCE_CC     0x20
 
-#define M_RST			0x1800
-#define M_RUN			0x0010
-#define M_GGVM			0x0400
-#define M_BATFAIL		0x0800
-#define M_UVLOD			0x8000
+#define M_RST     0x1800
+#define M_RUN     0x0010
+#define M_GGVM    0x0400
+#define M_BATFAIL 0x0800
+#define M_UVLOD   0x8000
 
-#define BATT_CHARGING		3
-#define BATT_ENDCHARG		2
-#define BATT_FULCHARG		1
-#define BATT_IDLE		0
-#define BATT_DISCHARG		(-1)
-#define BATT_LOWBATT		(-2)
+#define BATT_CHARGING 3
+#define BATT_ENDCHARG 2
+#define BATT_FULCHARG 1
+#define BATT_IDLE     0
+#define BATT_DISCHARG (-1)
+#define BATT_LOWBATT  (-2)
 
-#define RAM_TSTWORD		0x53a9
-#define GG_INIT			'I'
-#define GG_RUNNING		'R'
-#define GG_POWERDN		'D'
-#define VM_MODE			1
-#define CC_MODE			0
-#define VCOUNT			0
+#define RAM_TSTWORD 0x53a9
+#define GG_INIT     'I'
+#define GG_RUNNING  'R'
+#define GG_POWERDN  'D'
+#define VM_MODE     1
+#define CC_MODE     0
+#define VCOUNT      0
 
-#define VOLTAGE_FACTOR		9011
-#define BATT_CHG_VOLTAGE	4350
-#define BATT_MIN_VOLTAGE	3300
-#define MAX_HRSOC		51200
-#define MAX_SOC			1000
-#define CHG_MIN_CURRENT		200
-#define CHG_END_CURRENT		20
-#define APP_MIN_CURRENT		(-5)
-#define APP_MIN_VOLTAGE		3400
-#define AVGFILTER		4
-#define DELTA_TEMP		30
+#define VOLTAGE_FACTOR   9011
+#define BATT_CHG_VOLTAGE 4350
+#define BATT_MIN_VOLTAGE 3300
+#define MAX_HRSOC        51200
+#define MAX_SOC          1000
+#define CHG_MIN_CURRENT  200
+#define CHG_END_CURRENT  20
+#define APP_MIN_CURRENT  (-5)
+#define APP_MIN_VOLTAGE  3400
+#define AVGFILTER        4
+#define DELTA_TEMP       30
 
 /* The RAM: test word, state of charge in 1/512 %, CC and VM gains, the
  * percentage for a trace and the algorithm's state, CRC in the last byte. */
-#define RAM_TST			0
-#define RAM_HRSOC		2
-#define RAM_CC_CNF		4
-#define RAM_VM_CNF		6
-#define RAM_SOC			8
-#define RAM_STATUS		9
+#define RAM_TST    0
+#define RAM_HRSOC  2
+#define RAM_CC_CNF 4
+#define RAM_VM_CNF 6
+#define RAM_SOC    8
+#define RAM_STATUS 9
 
 static const int temp_table[STC3117_NTEMP] = { 60, 40, 25, 10, 0, -10, -20 };
 static const int vm_temp_table[STC3117_NTEMP] = { 85, 90, 100, 160, 320, 440, 840 };
 
-static uint16_t ram16(const struct stc3117 *g, unsigned at) { return (uint16_t)(g->ram[at] | g->ram[at + 1] << 8); }
+static uint16_t ram16(const struct stc3117 *g, unsigned at)
+{
+	return (uint16_t)(g->ram[at] | g->ram[at + 1] << 8);
+}
 
 static void set_ram16(struct stc3117 *g, unsigned at, int v)
 {
@@ -120,7 +123,8 @@ int stc3117_interpolate(int x, int n, const int *tabx, const int *taby)
 			break;
 	if (tabx[index - 1] == tabx[index])
 		return taby[index];
-	int y = (taby[index - 1] - taby[index]) * (x - tabx[index]) * 2 / (tabx[index - 1] - tabx[index]);
+	int y = (taby[index - 1] - taby[index]) * (x - tabx[index]) * 2 /
+		(tabx[index - 1] - tabx[index]);
 	return (y + 1) / 2 + taby[index];
 }
 
@@ -143,7 +147,8 @@ static void set_param(struct stc3117 *g)
 	write_byte(g, STC3117_REG_MODE, 0x01);
 	for (int i = 0; i < STC3117_OCV_N; i++)
 		if (c->ocv_mv[i])
-			write_word(g, (uint8_t)(STC3117_REG_OCVTAB + i * 2), c->ocv_mv[i] * 100 / 55);
+			write_word(g, (uint8_t)(STC3117_REG_OCVTAB + i * 2),
+				   c->ocv_mv[i] * 100 / 55);
 	/* A word to each byte, as the vendor does: the last one also clears
 	 * the byte after the table. */
 	for (int i = 0; i < STC3117_OCV_N; i++)
@@ -191,7 +196,10 @@ static int restore(struct stc3117 *g)
 	return 0;
 }
 
-static void set_soc(struct stc3117 *g, int soc) { write_word(g, STC3117_REG_SOC, soc); }
+static void set_soc(struct stc3117 *g, int soc)
+{
+	write_word(g, STC3117_REG_SOC, soc);
+}
 
 static void save_vm_cnf(struct stc3117 *g)
 {
@@ -249,7 +257,10 @@ static int read_battery_data(struct stc3117 *g)
 	return 0;
 }
 
-static void update_ram_crc(struct stc3117 *g) { g->ram[STC3117_RAM_SIZE - 1] = stc3117_crc8(g->ram, STC3117_RAM_SIZE - 1); }
+static void update_ram_crc(struct stc3117 *g)
+{
+	g->ram[STC3117_RAM_SIZE - 1] = stc3117_crc8(g->ram, STC3117_RAM_SIZE - 1);
+}
 
 static void init_ram(struct stc3117 *g)
 {
@@ -265,8 +276,15 @@ static bool ram_valid(const struct stc3117 *g)
 	return ram16(g, RAM_TST) == RAM_TSTWORD && stc3117_crc8(g->ram, STC3117_RAM_SIZE) == 0;
 }
 
-static int read_ram(struct stc3117 *g) { return g->io->read(STC3117_REG_RAM, g->ram, STC3117_RAM_SIZE); }
-static int write_ram(struct stc3117 *g) { return g->io->write(STC3117_REG_RAM, g->ram, STC3117_RAM_SIZE); }
+static int read_ram(struct stc3117 *g)
+{
+	return g->io->read(STC3117_REG_RAM, g->ram, STC3117_RAM_SIZE);
+}
+
+static int write_ram(struct stc3117 *g)
+{
+	return g->io->write(STC3117_REG_RAM, g->ram, STC3117_RAM_SIZE);
+}
 
 static int compensate_soc(struct stc3117 *g, int value, int temp)
 {
@@ -337,8 +355,13 @@ static void compensate_vm(struct stc3117 *g, int temp)
  * back once they drift apart. */
 static void soc_correction(struct stc3117 *g)
 {
-	const int current_th = g->cell->cnom_mah / 10, gain = 10, a_var3 = 500, var1max = 64, var2max = 128, var4max = 128;
-	int var3 = g->soc > 800 ? 600 : g->soc > 500 ? 400 : g->soc > 250 ? 200 : g->soc > 100 ? 300 : 400;
+	const int current_th = g->cell->cnom_mah / 10, gain = 10, a_var3 = 500, var1max = 64,
+		  var2max = 128, var4max = 128;
+	int var3 = g->soc > 800 ? 600 :
+		   g->soc > 500 ? 400 :
+		   g->soc > 250 ? 200 :
+		   g->soc > 100 ? 300 :
+				  400;
 	int64_t v1 = (int64_t)256 * g->avg_current * a_var3 / var3 / current_th;
 	int var1 = (int)(32768 * gain / (256 + v1 * v1 / 256) / 10);
 	var1 = (var1 + 1) / 2;
@@ -358,7 +381,8 @@ static void soc_correction(struct stc3117 *g)
 		if (var2 < var2max)
 			var2++;
 		if (g->avg_current && var2)
-			g->ropt = g->ropt + (1000 * (g->voltage - g->ocv) / g->avg_current - g->ropt / var2);
+			g->ropt = g->ropt +
+				  (1000 * (g->voltage - g->ocv) / g->avg_current - g->ropt / var2);
 		g->nropt = var2;
 	}
 
@@ -460,7 +484,9 @@ int stc3117_task(struct stc3117 *g, struct stc3117_result *r)
 
 	int ret;
 	if (g->ram[RAM_STATUS] != GG_RUNNING) {
-		*r = (struct stc3117_result){ .soc = compensate_soc(g, g->soc, 250), .mv = g->voltage, .ocv_mv = g->ocv,
+		*r = (struct stc3117_result){ .soc = compensate_soc(g, g->soc, 250),
+					      .mv = g->voltage,
+					      .ocv_mv = g->ocv,
 					      .decidegrees = 250 };
 		ret = 0;
 	} else {
@@ -491,15 +517,23 @@ int stc3117_task(struct stc3117 *g, struct stc3117_result *r)
 			g->soc = 990;
 			set_soc(g, 99 * 512);
 		}
-		if (g->avg_current < 0 && g->soc >= 15 && g->soc < 20 && g->voltage > APP_MIN_VOLTAGE + 50) {
+		if (g->avg_current < 0 && g->soc >= 15 && g->soc < 20 &&
+		    g->voltage > APP_MIN_VOLTAGE + 50) {
 			g->soc = 20;
 			set_soc(g, 2 * 512);
 		}
 
-		*r = (struct stc3117_result){ .mv = g->voltage, .ma = g->current, .decidegrees = g->temperature, .soc = g->soc,
-					      .ocv_mv = g->ocv, .avg_mv = g->avg_voltage, .avg_ma = g->avg_current,
-					      .avg_decidegrees = g->avg_temperature, .avg_soc = g->avg_soc,
-					      .charge_mah = g->cell->cnom_mah * g->avg_soc / MAX_SOC };
+		*r = (struct stc3117_result){ .mv = g->voltage,
+					      .ma = g->current,
+					      .decidegrees = g->temperature,
+					      .soc = g->soc,
+					      .ocv_mv = g->ocv,
+					      .avg_mv = g->avg_voltage,
+					      .avg_ma = g->avg_current,
+					      .avg_decidegrees = g->avg_temperature,
+					      .avg_soc = g->avg_soc,
+					      .charge_mah =
+						      g->cell->cnom_mah * g->avg_soc / MAX_SOC };
 		ret = 1;
 	}
 

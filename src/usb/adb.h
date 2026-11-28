@@ -4,11 +4,11 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-#define ADB_MAX_PAYLOAD	4096
-#define ADB_RX_MAX	16384
-#define ADB_FILES	8
-#define ADB_FILE_MAX	65536
-#define ADB_NAME_MAX	128
+#define ADB_MAX_PAYLOAD 4096
+#define ADB_RX_MAX      16384
+#define ADB_FILES       8
+#define ADB_FILE_MAX    65536
+#define ADB_NAME_MAX    128
 
 /* send() hands one bulk-IN transfer to the USB side, which is done with
  * buf when it returns. It returns false while the previous transfer is

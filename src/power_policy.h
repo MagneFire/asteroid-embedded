@@ -5,9 +5,9 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-#define SLEEP_AFTER_MS 10000
+#define SLEEP_AFTER_MS  10000
 #define CHARGER_WAKE_MS 3000
-#define PEEK_MS 5000
+#define PEEK_MS         5000
 
 struct nightstand {
 	bool was_usb, lost;
@@ -24,7 +24,11 @@ struct power_policy {
 	uint32_t last_activity, peek_t;
 };
 
-enum power_step { POWER_STEP_NONE, POWER_STEP_SLEEP, POWER_STEP_WAKE };
+enum power_step {
+	POWER_STEP_NONE,
+	POWER_STEP_SLEEP,
+	POWER_STEP_WAKE
+};
 
 /* A cable plugged in shows the screen for CHARGER_WAKE_MS. */
 void power_policy_charger(struct power_policy *p, uint32_t now);
@@ -38,12 +42,20 @@ void power_policy_peek(struct power_policy *p, uint32_t now, bool light);
 bool power_policy_peeking(struct power_policy *p, uint32_t now);
 uint32_t power_policy_peek_next_ms(const struct power_policy *p, uint32_t now);
 
-enum screen_state { SCREEN_OFF, SCREEN_AMBIENT, SCREEN_LIT };
+enum screen_state {
+	SCREEN_OFF,
+	SCREEN_AMBIENT,
+	SCREEN_LIT
+};
 
 /* Asleep, what the panel shows. */
 enum screen_state power_policy_screen(bool aod, bool peeking, bool peek_light);
 
-enum backlight_color { BACKLIGHT_AUTO, BACKLIGHT_WHITE, BACKLIGHT_RED };
+enum backlight_color {
+	BACKLIGHT_AUTO,
+	BACKLIGHT_WHITE,
+	BACKLIGHT_RED
+};
 
 /* The catfish hub reports anything darker as this. */
 #define BACKLIGHT_DARK_LUX 20
@@ -60,7 +72,11 @@ struct backlight {
  * reading, and the colour setting. */
 struct backlight power_policy_backlight(int32_t lux, int color);
 
-enum touch_use { TOUCH_USE, TOUCH_DROP, TOUCH_WAKE };
+enum touch_use {
+	TOUCH_USE,
+	TOUCH_DROP,
+	TOUCH_WAKE
+};
 
 /* What a touch does: asleep it may wake the watch, and that finger is
  * then kept from the UI until it lifts. */

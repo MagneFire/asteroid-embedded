@@ -8,18 +8,28 @@
 #include "hrlog.h"
 
 static int failures;
-#define CHECK(x) do { if (!(x)) { printf("%s:%d: %s\n", __FILE__, __LINE__, #x); failures++; } } while (0)
+#define CHECK(x)                                                       \
+	do {                                                           \
+		if (!(x)) {                                            \
+			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
+			failures++;                                    \
+		}                                                      \
+	} while (0)
 
 static uint8_t stored[1024];
 static int stored_len = -2, writes;
 
-void log_printf(const char *fmt, ...) {}
+void log_printf(const char *fmt, ...)
+{
+}
+
 int kv_get(const char *key, void *buf, unsigned size)
 {
 	if (stored_len > 0)
 		memcpy(buf, stored, (unsigned)stored_len < size ? (unsigned)stored_len : size);
 	return stored_len;
 }
+
 int kv_set(const char *key, const void *val, unsigned len)
 {
 	memcpy(stored, val, len);

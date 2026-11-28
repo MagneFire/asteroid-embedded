@@ -3,7 +3,13 @@
 #include "display/backlight_lm3535.c"
 
 static int failures;
-#define CHECK(x) do { if (!(x)) { printf("%s:%d: %s\n", __FILE__, __LINE__, #x); failures++; } } while (0)
+#define CHECK(x)                                                       \
+	do {                                                           \
+		if (!(x)) {                                            \
+			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
+			failures++;                                    \
+		}                                                      \
+	} while (0)
 
 static const struct board test_board;
 const struct board *board = &test_board;
@@ -11,11 +17,29 @@ const struct board *board = &test_board;
 /* The last value written to each register and the enable line. */
 static uint8_t regs[256];
 static unsigned enable_line;
-void gpio_set(unsigned n, unsigned v) { enable_line = v; }
-void gpio_config(unsigned n, unsigned func, unsigned dir, unsigned pull, unsigned drive_ma) {}
-void delay_ms(uint32_t ms) {}
-void log_printf(const char *fmt, ...) {}
-int i2c_init(unsigned bus, unsigned sda, unsigned scl, unsigned func, uint32_t bus_hz) { return 0; }
+
+void gpio_set(unsigned n, unsigned v)
+{
+	enable_line = v;
+}
+
+void gpio_config(unsigned n, unsigned func, unsigned dir, unsigned pull, unsigned drive_ma)
+{
+}
+
+void delay_ms(uint32_t ms)
+{
+}
+
+void log_printf(const char *fmt, ...)
+{
+}
+
+int i2c_init(unsigned bus, unsigned sda, unsigned scl, unsigned func, uint32_t bus_hz)
+{
+	return 0;
+}
+
 int i2c_xfer(unsigned bus, uint8_t addr, const uint8_t *w, unsigned wn, uint8_t *r, unsigned rn)
 {
 	if (wn == 2)

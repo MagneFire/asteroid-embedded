@@ -11,54 +11,64 @@ static const float correction[3][3] = {
 };
 /* The library's change of the field on any axis that means a magnet
  * came or went. */
-#define JUMP_UT		150.0f
+#define JUMP_UT 150.0f
 /* Samples left out after one, the average's included. */
-#define QUIET		25
-#define MIN_BINS	8
-#define REFIT_UPDATES	8
+#define QUIET         25
+#define MIN_BINS      8
+#define REFIT_UPDATES 8
 /* Around the Earth's 22-67 µT. */
-#define RADIUS_MIN	15.0f
-#define RADIUS_MAX	120.0f
+#define RADIUS_MIN 15.0f
+#define RADIUS_MAX 120.0f
 /* The spread's determinant over the cube of its mean variance: 1 for
  * samples all round, 0 for samples in one plane, which any sphere
  * through their circle fits. */
-#define FLAT_MIN	0.2f
+#define FLAT_MIN 0.2f
 /* A sample further than this from the sphere than the median one is
  * not on it. */
-#define OUTLIER		4.0f
-#define OUTLIER_MIN	3.0f
+#define OUTLIER     4.0f
+#define OUTLIER_MIN 3.0f
 /* The turns' sums tell the offset on their own once the watch turned
  * about more than one axis: their spread's determinant over the cube
  * of its mean, as for the samples. */
-#define TURNS_FLAT	0.05f
-#define OFF_FIELD	0.3f
-#define OFF_FIELD_MAX	16
+#define TURNS_FLAT    0.05f
+#define OFF_FIELD     0.3f
+#define OFF_FIELD_MAX 16
 /* Of the turns' sums at each sample, 2 s at 50 Hz. */
-#define TURNS_KEEP	0.99f
+#define TURNS_KEEP 0.99f
 /* A sample this long after the last starts the average over: one rate
  * does not tell how far the watch turned in between. */
-#define GAP_S		0.1f
-#define TURN_SLACK_UT	1.0f
+#define GAP_S         0.1f
+#define TURN_SLACK_UT 1.0f
 /* The AK09918's noise on beluga, measured still and turning; a change
  * of the average carries two samples' of it over COMPASS_AVG on each
  * axis. */
-#define NOISE_UT	0.85f
-#define CHANGE_NOISE	(6 * NOISE_UT * NOISE_UT / (COMPASS_AVG * COMPASS_AVG))
+#define NOISE_UT     0.85f
+#define CHANGE_NOISE (6 * NOISE_UT * NOISE_UT / (COMPASS_AVG * COMPASS_AVG))
 
-enum { UNRELIABLE, LOW, MEDIUM, HIGH };
+enum {
+	UNRELIABLE,
+	LOW,
+	MEDIUM,
+	HIGH
+};
+
 /* For each accuracy: the directions covered, with an offset found
  * before, with a new one and with a new one the turns cannot vouch for;
  * the root mean square distance from the sphere as a part of its
  * radius; how much of the field's change the turns explain (µT²), and
  * the part of it left unexplained besides the chip's noise. */
-static const unsigned known_bins[4] = { 0, 1, 1, 2 }, new_bins[4] = { 0, 2, 2, 2 }, alone_bins[4] = { 0, 6, 10, 16 };
+static const unsigned known_bins[4] = { 0, 1, 1, 2 }, new_bins[4] = { 0, 2, 2, 2 },
+		      alone_bins[4] = { 0, 6, 10, 16 };
 static const float fit_part[4] = { 0, 0.12f, 0.07f, 0.04f };
 static const float turned[4] = { 0, 5, 15, 30 }, unexplained[4] = { 0, 0.35f, 0.25f, 0.2f };
 /* And the angle turned since the samples started over, in rad, for an
  * offset found before and a new one. */
 static const float known_angle[4] = { 0, 1.0f, 1.5f, 2.5f }, new_angle[4] = { 0, 2.5f, 3.5f, 5.0f };
 
-static float len3(const float v[3]) { return fm_sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]); }
+static float len3(const float v[3])
+{
+	return fm_sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+}
 
 static void cross(const float a[3], const float b[3], float out[3])
 {
@@ -67,15 +77,22 @@ static void cross(const float a[3], const float b[3], float out[3])
 	out[2] = a[0] * b[1] - a[1] * b[0];
 }
 
-static float dot(const float a[3], const float b[3]) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+static float dot(const float a[3], const float b[3])
+{
+	return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+}
 
 void compass_correct(const float raw[3], float out[3])
 {
 	for (int i = 0; i < 3; i++)
-		out[i] = correction[i][0] * raw[0] + correction[i][1] * raw[1] + correction[i][2] * raw[2];
+		out[i] = correction[i][0] * raw[0] + correction[i][1] * raw[1] +
+			 correction[i][2] * raw[2];
 }
 
-void compass_init(struct compass *c) { memset(c, 0, sizeof *c); }
+void compass_init(struct compass *c)
+{
+	memset(c, 0, sizeof *c);
+}
 
 void compass_restart(struct compass *c)
 {
@@ -83,7 +100,10 @@ void compass_restart(struct compass *c)
 	c->have_last = false;
 }
 
-unsigned compass_bins(const struct compass *c) { return (unsigned)__builtin_popcount(c->filled); }
+unsigned compass_bins(const struct compass *c)
+{
+	return (unsigned)__builtin_popcount(c->filled);
+}
 
 static int bin_of(const float d[3])
 {
@@ -102,7 +122,8 @@ static unsigned coverage(const struct compass *c, const float centre[3])
 	uint32_t seen = 0;
 	for (int b = 0; b < COMPASS_BINS; b++)
 		if (c->filled & 1u << b) {
-			float d[3] = { c->bin[b][0] - centre[0], c->bin[b][1] - centre[1], c->bin[b][2] - centre[2] };
+			float d[3] = { c->bin[b][0] - centre[0], c->bin[b][1] - centre[1],
+				       c->bin[b][2] - centre[2] };
 			int k = bin_of(d);
 			if (k >= 0)
 				seen |= 1u << k;
@@ -117,7 +138,8 @@ static float off_sphere(const struct compass *c, const float centre[3], float ra
 	float err = 0, n = 0;
 	for (int b = 0; b < COMPASS_BINS; b++)
 		if (c->filled & 1u << b) {
-			float d[3] = { c->bin[b][0] - centre[0], c->bin[b][1] - centre[1], c->bin[b][2] - centre[2] };
+			float d[3] = { c->bin[b][0] - centre[0], c->bin[b][1] - centre[1],
+				       c->bin[b][2] - centre[2] };
 			float e = len3(d) - radius;
 			err += e * e;
 			n++;
@@ -180,14 +202,16 @@ static bool sphere(const struct compass *c, struct compass_cal *out)
 	for (int b = 0; b < COMPASS_BINS; b++) {
 		if (!(c->filled & 1u << b))
 			continue;
-		float r[5] = { c->bin[b][0] - mean[0], c->bin[b][1] - mean[1], c->bin[b][2] - mean[2], 1, 0 };
+		float r[5] = { c->bin[b][0] - mean[0], c->bin[b][1] - mean[1],
+			       c->bin[b][2] - mean[2], 1, 0 };
 		r[4] = r[0] * r[0] + r[1] * r[1] + r[2] * r[2];
 		for (int i = 0; i < 4; i++)
 			for (int j = 0; j < 5; j++)
 				m[i][j] += r[i] * r[j];
 	}
 	float tr = (m[0][0] + m[1][1] + m[2][2]) / 3;
-	float det = m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) +
+	float det = m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) -
+		    m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) +
 		    m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
 	float x[4];
 	if (tr <= 0 || det < FLAT_MIN * tr * tr * tr || !solve(m, x))
@@ -237,7 +261,8 @@ static bool fit(struct compass *c, struct compass_cal *out)
  * field's change plus W·m, an offset b leaves u - W·b unexplained of the
  * change W·(m - b) the turn makes: both are kept as sums of squares in
  * b. */
-static void turns_add(struct compass_turns *t, const float m[3], const float dm[3], const float w[3])
+static void turns_add(struct compass_turns *t, const float m[3], const float dm[3],
+		      const float w[3])
 {
 	float wm[3], u[3], uw[3];
 	cross(w, m, wm);
@@ -245,8 +270,10 @@ static void turns_add(struct compass_turns *t, const float m[3], const float dm[
 		u[i] = dm[i] + wm[i];
 	cross(u, w, uw);
 	float w2 = dot(w, w);
-	float a[6] = { w2 - w[0] * w[0], w2 - w[1] * w[1], w2 - w[2] * w[2], -w[0] * w[1], -w[0] * w[2], -w[1] * w[2] };
-	float am[3] = { a[0] * m[0] + a[3] * m[1] + a[4] * m[2], a[3] * m[0] + a[1] * m[1] + a[5] * m[2],
+	float a[6] = { w2 - w[0] * w[0], w2 - w[1] * w[1], w2 - w[2] * w[2],
+		       -w[0] * w[1],     -w[0] * w[2],     -w[1] * w[2] };
+	float am[3] = { a[0] * m[0] + a[3] * m[1] + a[4] * m[2],
+			a[3] * m[0] + a[1] * m[1] + a[5] * m[2],
 			a[4] * m[0] + a[5] * m[1] + a[2] * m[2] };
 	t->uu = t->uu * TURNS_KEEP + dot(u, u);
 	t->mm = t->mm * TURNS_KEEP + dot(wm, wm);
@@ -266,7 +293,8 @@ static bool turns_offset(const struct compass *c, float b[3])
 {
 	const float *a = c->turns.ww;
 	float m[3][3] = { { a[0], a[3], a[4] }, { a[3], a[1], a[5] }, { a[4], a[5], a[2] } };
-	float det = m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) +
+	float det = m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) -
+		    m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) +
 		    m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
 	float tr = (a[0] + a[1] + a[2]) / 3;
 	if (!c->gyro_seen || tr <= 0 || det < TURNS_FLAT * tr * tr * tr)
@@ -276,7 +304,8 @@ static bool turns_offset(const struct compass *c, float b[3])
 		memcpy(t, m, sizeof t);
 		for (int r = 0; r < 3; r++)
 			t[r][i] = c->turns.wu[r];
-		b[i] = (t[0][0] * (t[1][1] * t[2][2] - t[1][2] * t[2][1]) - t[0][1] * (t[1][0] * t[2][2] - t[1][2] * t[2][0]) +
+		b[i] = (t[0][0] * (t[1][1] * t[2][2] - t[1][2] * t[2][1]) -
+			t[0][1] * (t[1][0] * t[2][2] - t[1][2] * t[2][0]) +
 			t[0][2] * (t[1][0] * t[2][1] - t[1][1] * t[2][0])) /
 		       det;
 	}
@@ -291,7 +320,8 @@ static int turns_level(const struct compass *c, const float b[3], const float *a
 		return HIGH;
 	const struct compass_turns *t = &c->turns;
 	const float *a = t->ww;
-	float bab = b[0] * (a[0] * b[0] + a[3] * b[1] + a[4] * b[2]) + b[1] * (a[3] * b[0] + a[1] * b[1] + a[5] * b[2]) +
+	float bab = b[0] * (a[0] * b[0] + a[3] * b[1] + a[4] * b[2]) +
+		    b[1] * (a[3] * b[0] + a[1] * b[1] + a[5] * b[2]) +
 		    b[2] * (a[4] * b[0] + a[5] * b[1] + a[2] * b[2]);
 	float left = t->uu - 2 * dot(b, t->wu) + bab, change = t->mm - 2 * dot(b, t->wm) + bab;
 	for (int l = HIGH; l > UNRELIABLE; l--)
@@ -309,7 +339,10 @@ static int geometry_level(unsigned bins, float part, const unsigned *need)
 	return UNRELIABLE;
 }
 
-static int min3(int a, int b, int c) { return a < b ? (a < c ? a : c) : (b < c ? b : c); }
+static int min3(int a, int b, int c)
+{
+	return a < b ? (a < c ? a : c) : (b < c ? b : c);
+}
 
 static int rate(const struct compass *c, struct compass_cal *f)
 {
@@ -324,7 +357,8 @@ static bool mean_radius(const struct compass *c, struct compass_cal *f)
 	float sum = 0, n = 0;
 	for (int b = 0; b < COMPASS_BINS; b++)
 		if (c->filled & 1u << b) {
-			float d[3] = { c->bin[b][0] - f->offset[0], c->bin[b][1] - f->offset[1], c->bin[b][2] - f->offset[2] };
+			float d[3] = { c->bin[b][0] - f->offset[0], c->bin[b][1] - f->offset[1],
+				       c->bin[b][2] - f->offset[2] };
 			sum += len3(d);
 			n++;
 		}
@@ -342,7 +376,8 @@ static void qualify(struct compass *c)
 	if (c->cal.level) {
 		float part = off_sphere(c, c->cal.offset, c->cal.radius);
 		int turns = turns_level(c, c->cal.offset, known_angle);
-		known = min3(geometry_level(coverage(c, c->cal.offset), part, known_bins), turns, c->cal.level);
+		known = min3(geometry_level(coverage(c, c->cal.offset), part, known_bins), turns,
+			     c->cal.level);
 		float g[3];
 		wrong = (compass_bins(c) >= MIN_BINS && part >= fit_part[LOW]) ||
 			(!turns && turns_offset(c, g) && turns_level(c, g, new_angle) >= MEDIUM);
@@ -398,7 +433,8 @@ static void learn(struct compass *c, const float a[3])
 			free = free < 0 ? k : free;
 			continue;
 		}
-		float e[3] = { c->bin[k][0] - seed[0], c->bin[k][1] - seed[1], c->bin[k][2] - seed[2] };
+		float e[3] = { c->bin[k][0] - seed[0], c->bin[k][1] - seed[1],
+			       c->bin[k][2] - seed[2] };
 		int kb = len3(e) < RADIUS_MIN / 2 ? -1 : bin_of(e);
 		if (kb == b)
 			slot = k;

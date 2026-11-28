@@ -1,16 +1,16 @@
 #include <string.h>
 #include "proto.h"
 
-#define VARINT		0
-#define FIXED64		1
-#define BYTES		2
-#define FIXED32		5
-#define BATTERY_CMD	17
-#define RESET_PIN	(1u << 0)
-#define RESET_POWER_ON	(1u << 1)
-#define RESET_BROWN_OUT	(1u << 2)
-#define RESET_DEBUGGER	(1u << 5)
-#define RESET_WATCHDOG	(1u << 6)
+#define VARINT          0
+#define FIXED64         1
+#define BYTES           2
+#define FIXED32         5
+#define BATTERY_CMD     17
+#define RESET_PIN       (1u << 0)
+#define RESET_POWER_ON  (1u << 1)
+#define RESET_BROWN_OUT (1u << 2)
+#define RESET_DEBUGGER  (1u << 5)
+#define RESET_WATCHDOG  (1u << 6)
 
 struct reader {
 	const uint8_t *p, *end;
@@ -30,8 +30,15 @@ struct writer {
 	bool full;
 };
 
-uint32_t proto_zigzag(int32_t v) { return (uint32_t)v << 1 ^ (uint32_t)(v >> 31); }
-int32_t proto_unzigzag(uint32_t v) { return (int32_t)(v >> 1 ^ (0u - (v & 1))); }
+uint32_t proto_zigzag(int32_t v)
+{
+	return (uint32_t)v << 1 ^ (uint32_t)(v >> 31);
+}
+
+int32_t proto_unzigzag(uint32_t v)
+{
+	return (int32_t)(v >> 1 ^ (0u - (v & 1)));
+}
 
 static bool varint(struct reader *r, uint64_t *v)
 {
@@ -94,7 +101,10 @@ static bool read_field(struct reader *r, struct field *f)
 	}
 }
 
-static struct reader reader(const uint8_t *p, unsigned n) { return (struct reader){ p, p + n, false }; }
+static struct reader reader(const uint8_t *p, unsigned n)
+{
+	return (struct reader){ p, p + n, false };
+}
 
 static bool time_get(const uint8_t *p, unsigned n, unsigned time_field, struct proto_time *t)
 {
@@ -110,8 +120,10 @@ static bool time_get(const uint8_t *p, unsigned n, unsigned time_field, struct p
 
 int proto_mode_of(unsigned id)
 {
-	return id == PROTO_NORMAL ? PROTO_MODE_NORMAL : id == PROTO_WRISTBAND ? PROTO_MODE_WRISTBAND :
-	       id == PROTO_POWER_OFF ? PROTO_MODE_POWER_OFF : -1;
+	return id == PROTO_NORMAL    ? PROTO_MODE_NORMAL :
+	       id == PROTO_WRISTBAND ? PROTO_MODE_WRISTBAND :
+	       id == PROTO_POWER_OFF ? PROTO_MODE_POWER_OFF :
+				       -1;
 }
 
 bool proto_work_mode(const uint8_t *p, unsigned n, unsigned *mode, struct proto_time *t)
@@ -218,9 +230,15 @@ int proto_reply_put(uint8_t *out, unsigned cap, const struct proto_reply *r)
 	return w.full ? -1 : (int)w.n;
 }
 
-bool proto_powered_up(uint32_t st) { return st & (RESET_POWER_ON | RESET_BROWN_OUT); }
+bool proto_powered_up(uint32_t st)
+{
+	return st & (RESET_POWER_ON | RESET_BROWN_OUT);
+}
 
-bool proto_pin_reset(uint32_t st) { return st & RESET_PIN; }
+bool proto_pin_reset(uint32_t st)
+{
+	return st & RESET_PIN;
+}
 
 unsigned proto_reboot_reason(uint32_t st, bool faulted)
 {
@@ -282,8 +300,8 @@ unsigned proto_sns_report(uint8_t *out, unsigned cap, const struct proto_sns_eve
 	put_varint(&w, 1);
 	for (unsigned i = 0; i < n; i++) {
 		uint8_t vec[20], raw[22], ev[PROTO_SNS_EVENT_LEN];
-		struct writer vw = { vec, 0, sizeof vec, false }, rw = { raw, 0, sizeof raw, false },
-			      ew = { ev, 0, sizeof ev, false };
+		struct writer vw = { vec, 0, sizeof vec, false },
+			      rw = { raw, 0, sizeof raw, false }, ew = { ev, 0, sizeof ev, false };
 		/* Required, so a status of 0 is written too. */
 		if (e[i].handle == PROTO_SNS_HEART_RATE) {
 			put_fixed(&vw, 1, e[i].word[0], 4);

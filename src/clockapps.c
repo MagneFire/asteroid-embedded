@@ -12,10 +12,10 @@
 #include "ui/ui.h"
 #include "clockapps.h"
 
-#define RING_MS		30000
-#define KV_TIMER	"timer"
-#define KV_STOPWATCH	"stopwatch"
-#define LAPS		99
+#define RING_MS          30000
+#define KV_TIMER         "timer"
+#define KV_STOPWATCH     "stopwatch"
+#define LAPS             99
 #define TIMER_DEFAULT_MS 300000
 
 struct saved_timer {
@@ -39,7 +39,8 @@ static bool restored;
 
 static void save_timer(uint32_t now)
 {
-	struct saved_timer v = { timer_set, timer_left, timer_end ? rtc_read() + (timer_end - now + 500) / 1000 : 0 };
+	struct saved_timer v = { timer_set, timer_left,
+				 timer_end ? rtc_read() + (timer_end - now + 500) / 1000 : 0 };
 	kv_set(KV_TIMER, &v, sizeof v);
 }
 
@@ -52,7 +53,8 @@ static void save_stopwatch(uint32_t now)
 		.laps = laps,
 	};
 	memcpy(v.lap_ms, lap_ms, laps * sizeof lap_ms[0]);
-	kv_set(KV_STOPWATCH, &v, offsetof(struct saved_stopwatch, lap_ms) + laps * sizeof lap_ms[0]);
+	kv_set(KV_STOPWATCH, &v,
+	       offsetof(struct saved_stopwatch, lap_ms) + laps * sizeof lap_ms[0]);
 }
 
 static void load_timer(void)
@@ -125,7 +127,8 @@ static void alarm_edited(const struct ui_event *e)
 		if (e->value >= 0)
 			alarm_delete((unsigned)e->value);
 	} else if (e->alarm.hour < 24 && e->alarm.minute < 60) {
-		struct alarm a = { e->alarm.hour, e->alarm.minute, (uint8_t)(e->alarm.days & 0x7f), e->alarm.on };
+		struct alarm a = { e->alarm.hour, e->alarm.minute, (uint8_t)(e->alarm.days & 0x7f),
+				   e->alarm.on };
 		if (!alarm_set(e->value >= 0 ? (unsigned)e->value : ALARMS, &a))
 			log_printf("alarm: no room\n");
 	}
@@ -250,7 +253,8 @@ void clockapps_refresh(uint32_t now)
 {
 	if (!have_ui)
 		return;
-	uint32_t t = timer_end ? timer_end - now : timer_left, sw = sw_acc + (sw_running ? now - sw_start : 0);
+	uint32_t t = timer_end ? timer_end - now : timer_left,
+		 sw = sw_acc + (sw_running ? now - sw_start : 0);
 	if (t / 100 != shown_timer) {
 		shown_timer = t / 100;
 		ui_set_timer(t, timer_set, timer_end);

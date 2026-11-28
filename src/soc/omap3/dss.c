@@ -12,144 +12,144 @@
 #include "asteroid.h"
 #include "dss.h"
 
-#define CM_DSS_FCLKEN		(CM_DSS + 0x00)
-#define CM_DSS_ICLKEN		(CM_DSS + 0x10)
-#define CM_DSS_IDLEST		(CM_DSS + 0x20)
-#define CM_DSS_CLKSEL		(CM_DSS + 0x40)
-#define CM_DSS_CLKSTCTRL	(CM_DSS + 0x48)
-#define CM_CLKEN_PLL_REG	(CM_CCR + 0x00)
-#define PWRDN_DSS1		BIT(29)
-#define PM_DSS_PWSTCTRL		(PRM_BASE + 0xe00 + 0xe0)
-#define PM_DSS_PWSTST		(PRM_BASE + 0xe00 + 0xe4)
-#define FCLK_DSS1		BIT(0)
-#define FCLK_DSS2		BIT(1)	/* the PLL's reference */
-#define FCLK_TV			BIT(2)
+#define CM_DSS_FCLKEN    (CM_DSS + 0x00)
+#define CM_DSS_ICLKEN    (CM_DSS + 0x10)
+#define CM_DSS_IDLEST    (CM_DSS + 0x20)
+#define CM_DSS_CLKSEL    (CM_DSS + 0x40)
+#define CM_DSS_CLKSTCTRL (CM_DSS + 0x48)
+#define CM_CLKEN_PLL_REG (CM_CCR + 0x00)
+#define PWRDN_DSS1       BIT(29)
+#define PM_DSS_PWSTCTRL  (PRM_BASE + 0xe00 + 0xe0)
+#define PM_DSS_PWSTST    (PRM_BASE + 0xe00 + 0xe4)
+#define FCLK_DSS1        BIT(0)
+#define FCLK_DSS2        BIT(1) /* the PLL's reference */
+#define FCLK_TV          BIT(2)
 /* 1728 MHz from DPLL4 down to 172.8 MHz. */
-#define DSS1_DIVIDER		10
+#define DSS1_DIVIDER 10
 
-#define DSS_SYSCONFIG		(DSS_BASE + 0x10)
-#define DSS_SYSSTATUS		(DSS_BASE + 0x14)
-#define DSS_CONTROL		(DSS_BASE + 0x40)
-#define DSS_SDI_CONTROL		(DSS_BASE + 0x44)
-#define DSS_PLL_CONTROL		(DSS_BASE + 0x48)
-#define DISPC_FROM_PLL		BIT(0)
-#define DSI_FROM_PLL		BIT(1)
+#define DSS_SYSCONFIG   (DSS_BASE + 0x10)
+#define DSS_SYSSTATUS   (DSS_BASE + 0x14)
+#define DSS_CONTROL     (DSS_BASE + 0x40)
+#define DSS_SDI_CONTROL (DSS_BASE + 0x44)
+#define DSS_PLL_CONTROL (DSS_BASE + 0x48)
+#define DISPC_FROM_PLL  BIT(0)
+#define DSI_FROM_PLL    BIT(1)
 
-#define DISPC_SYSCONFIG		(DISPC_BASE + 0x10)
-#define DISPC_IRQSTATUS		(DISPC_BASE + 0x18)
-#define DISPC_IRQENABLE		(DISPC_BASE + 0x1c)
-#define DISPC_CONTROL		(DISPC_BASE + 0x40)
-#define DISPC_CONFIG		(DISPC_BASE + 0x44)
-#define DISPC_DEFAULT_COLOR	(DISPC_BASE + 0x4c)
-#define DISPC_TRANS_COLOR	(DISPC_BASE + 0x54)
-#define DISPC_TIMING_H		(DISPC_BASE + 0x64)
-#define DISPC_TIMING_V		(DISPC_BASE + 0x68)
-#define DISPC_POL_FREQ		(DISPC_BASE + 0x6c)
-#define DISPC_DIVISOR		(DISPC_BASE + 0x70)
-#define DISPC_GLOBAL_ALPHA	(DISPC_BASE + 0x74)
-#define DISPC_SIZE_LCD		(DISPC_BASE + 0x7c)
-#define DISPC_GFX_BA0		(DISPC_BASE + 0x80)
-#define DISPC_GFX_BA1		(DISPC_BASE + 0x84)
-#define DISPC_GFX_POSITION	(DISPC_BASE + 0x88)
-#define DISPC_GFX_SIZE		(DISPC_BASE + 0x8c)
-#define DISPC_GFX_ATTRIBUTES	(DISPC_BASE + 0xa0)
-#define DISPC_GFX_FIFO		(DISPC_BASE + 0xa4)
-#define DISPC_GFX_ROW_INC	(DISPC_BASE + 0xac)
-#define DISPC_GFX_PIXEL_INC	(DISPC_BASE + 0xb0)
-#define DISPC_FRAMEDONE		BIT(0)
-#define DISPC_LCDENABLE		BIT(0)
-#define DISPC_PCKFREE		BIT(27)
+#define DISPC_SYSCONFIG      (DISPC_BASE + 0x10)
+#define DISPC_IRQSTATUS      (DISPC_BASE + 0x18)
+#define DISPC_IRQENABLE      (DISPC_BASE + 0x1c)
+#define DISPC_CONTROL        (DISPC_BASE + 0x40)
+#define DISPC_CONFIG         (DISPC_BASE + 0x44)
+#define DISPC_DEFAULT_COLOR  (DISPC_BASE + 0x4c)
+#define DISPC_TRANS_COLOR    (DISPC_BASE + 0x54)
+#define DISPC_TIMING_H       (DISPC_BASE + 0x64)
+#define DISPC_TIMING_V       (DISPC_BASE + 0x68)
+#define DISPC_POL_FREQ       (DISPC_BASE + 0x6c)
+#define DISPC_DIVISOR        (DISPC_BASE + 0x70)
+#define DISPC_GLOBAL_ALPHA   (DISPC_BASE + 0x74)
+#define DISPC_SIZE_LCD       (DISPC_BASE + 0x7c)
+#define DISPC_GFX_BA0        (DISPC_BASE + 0x80)
+#define DISPC_GFX_BA1        (DISPC_BASE + 0x84)
+#define DISPC_GFX_POSITION   (DISPC_BASE + 0x88)
+#define DISPC_GFX_SIZE       (DISPC_BASE + 0x8c)
+#define DISPC_GFX_ATTRIBUTES (DISPC_BASE + 0xa0)
+#define DISPC_GFX_FIFO       (DISPC_BASE + 0xa4)
+#define DISPC_GFX_ROW_INC    (DISPC_BASE + 0xac)
+#define DISPC_GFX_PIXEL_INC  (DISPC_BASE + 0xb0)
+#define DISPC_FRAMEDONE      BIT(0)
+#define DISPC_LCDENABLE      BIT(0)
+#define DISPC_PCKFREE        BIT(27)
 /* Smart idle and standby, wake-up, auto idle; no idle while a frame
  * is on its way. */
-#define DISPC_SYSCONFIG_IDLE	0x2015u
-#define DISPC_SYSCONFIG_BUSY	0x200du
+#define DISPC_SYSCONFIG_IDLE 0x2015u
+#define DISPC_SYSCONFIG_BUSY 0x200du
 /* TFT, 24 data lines, stall mode, the two bypass outputs. */
-#define DISPC_CONTROL_STALL	0x00018b08u
+#define DISPC_CONTROL_STALL 0x00018b08u
 /* FIFO handcheck, functional clock gated, frame data loaded per frame. */
-#define DISPC_CONFIG_STALL	0x00010204u
+#define DISPC_CONFIG_STALL 0x00010204u
 /* Logic clock 1:1, pixel clock a 15th. */
-#define DISPC_DIVISOR_VALUE	0x0001000fu
+#define DISPC_DIVISOR_VALUE 0x0001000fu
 /* XRGB8888 in 32 bits, bursts of 8, on. */
-#define GFX_ATTRIBUTES_XRGB	0x91u
-#define GFX_FIFO_THRESHOLDS	0x03c00380u
+#define GFX_ATTRIBUTES_XRGB 0x91u
+#define GFX_FIFO_THRESHOLDS 0x03c00380u
 
-#define DSI_SYSCONFIG		(DSI_BASE + 0x010)
-#define DSI_SYSSTATUS		(DSI_BASE + 0x014)
-#define DSI_IRQSTATUS		(DSI_BASE + 0x018)
-#define DSI_IRQENABLE		(DSI_BASE + 0x01c)
-#define DSI_CTRL		(DSI_BASE + 0x040)
-#define DSI_CIO_CFG1		(DSI_BASE + 0x048)
-#define DSI_CIO_IRQSTATUS	(DSI_BASE + 0x04c)
-#define DSI_CIO_IRQENABLE	(DSI_BASE + 0x050)
-#define DSI_CLK_CTRL		(DSI_BASE + 0x054)
-#define DSI_TIMING1		(DSI_BASE + 0x058)
-#define DSI_TIMING2		(DSI_BASE + 0x05c)
-#define DSI_CLK_TIMING		(DSI_BASE + 0x06c)
-#define DSI_TX_FIFO_SIZE	(DSI_BASE + 0x070)
-#define DSI_RX_FIFO_SIZE	(DSI_BASE + 0x074)
-#define DSI_CIO_CFG2		(DSI_BASE + 0x078)
-#define DSI_VM_TIMING7		(DSI_BASE + 0x090)
-#define DSI_VC_CTRL(n)		(DSI_BASE + 0x100 + 0x20 * (n))
-#define DSI_VC_TE		(DSI_BASE + 0x104)
-#define DSI_VC_LONG_HEADER	(DSI_BASE + 0x108)
-#define DSI_VC_LONG_PAYLOAD	(DSI_BASE + 0x10c)
-#define DSI_VC_SHORT_HEADER	(DSI_BASE + 0x110)
-#define DSI_VC_IRQSTATUS	(DSI_BASE + 0x118)
-#define DSI_VC_IRQENABLE(n)	(DSI_BASE + 0x11c + 0x20 * (n))
-#define DSI_PHY_CFG0		(DSI_BASE + 0x200)
-#define DSI_PHY_CFG1		(DSI_BASE + 0x204)
-#define DSI_PHY_CFG2		(DSI_BASE + 0x208)
-#define DSI_PHY_CFG5		(DSI_BASE + 0x214)
-#define DSI_PHY_CFG10		(DSI_BASE + 0x228)
-#define DSI_PLL_CONTROL		(DSI_BASE + 0x300)
-#define DSI_PLL_STATUS		(DSI_BASE + 0x304)
-#define DSI_PLL_GO		(DSI_BASE + 0x308)
-#define DSI_PLL_CONFIG1		(DSI_BASE + 0x30c)
-#define DSI_PLL_CONFIG2		(DSI_BASE + 0x310)
+#define DSI_SYSCONFIG       (DSI_BASE + 0x010)
+#define DSI_SYSSTATUS       (DSI_BASE + 0x014)
+#define DSI_IRQSTATUS       (DSI_BASE + 0x018)
+#define DSI_IRQENABLE       (DSI_BASE + 0x01c)
+#define DSI_CTRL            (DSI_BASE + 0x040)
+#define DSI_CIO_CFG1        (DSI_BASE + 0x048)
+#define DSI_CIO_IRQSTATUS   (DSI_BASE + 0x04c)
+#define DSI_CIO_IRQENABLE   (DSI_BASE + 0x050)
+#define DSI_CLK_CTRL        (DSI_BASE + 0x054)
+#define DSI_TIMING1         (DSI_BASE + 0x058)
+#define DSI_TIMING2         (DSI_BASE + 0x05c)
+#define DSI_CLK_TIMING      (DSI_BASE + 0x06c)
+#define DSI_TX_FIFO_SIZE    (DSI_BASE + 0x070)
+#define DSI_RX_FIFO_SIZE    (DSI_BASE + 0x074)
+#define DSI_CIO_CFG2        (DSI_BASE + 0x078)
+#define DSI_VM_TIMING7      (DSI_BASE + 0x090)
+#define DSI_VC_CTRL(n)      (DSI_BASE + 0x100 + 0x20 * (n))
+#define DSI_VC_TE           (DSI_BASE + 0x104)
+#define DSI_VC_LONG_HEADER  (DSI_BASE + 0x108)
+#define DSI_VC_LONG_PAYLOAD (DSI_BASE + 0x10c)
+#define DSI_VC_SHORT_HEADER (DSI_BASE + 0x110)
+#define DSI_VC_IRQSTATUS    (DSI_BASE + 0x118)
+#define DSI_VC_IRQENABLE(n) (DSI_BASE + 0x11c + 0x20 * (n))
+#define DSI_PHY_CFG0        (DSI_BASE + 0x200)
+#define DSI_PHY_CFG1        (DSI_BASE + 0x204)
+#define DSI_PHY_CFG2        (DSI_BASE + 0x208)
+#define DSI_PHY_CFG5        (DSI_BASE + 0x214)
+#define DSI_PHY_CFG10       (DSI_BASE + 0x228)
+#define DSI_PLL_CONTROL     (DSI_BASE + 0x300)
+#define DSI_PLL_STATUS      (DSI_BASE + 0x304)
+#define DSI_PLL_GO          (DSI_BASE + 0x308)
+#define DSI_PLL_CONFIG1     (DSI_BASE + 0x30c)
+#define DSI_PLL_CONFIG2     (DSI_BASE + 0x310)
 
-#define DSI_ERRORS		0x0014c000u
-#define CTRL_IF_EN		BIT(0)
-#define CIO_PWR_CMD(n)		((uint32_t)(n) << 27)
-#define CIO_PWR_STATE(v)	((v) >> 25 & 3)
-#define CIO_RESET_DONE		BIT(29)
-#define CIO_ULPS_ALL		BIT(30)
-#define CLK_CIO_GATE		BIT(14)
-#define CLK_LP_ENABLE		BIT(20)
-#define CLK_PLL_PWR(n)		((uint32_t)(n) << 30)
-#define CLK_PLL_STATE(v)	((v) >> 28 & 3)
-#define TIMING1_FORCE_STOP	BIT(15)
-#define VC_EN			BIT(0)
-#define VC_SOURCE_VP		BIT(1)
-#define VC_TX_NOT_EMPTY		BIT(5)
-#define VC_BTA_EN		BIT(6)
-#define VC_HIGH_SPEED		BIT(9)
-#define VC_BUSY			BIT(15)
-#define VC_TX_FULL		BIT(16)
-#define VC_RX_NOT_EMPTY		BIT(20)
-#define VC_IRQ_BTA		BIT(5)
-#define TE_START		BIT(31)
-#define TE_EN			BIT(30)
-#define PLL_RESET_DONE		BIT(0)
-#define PLL_LOCK		BIT(1)
-#define PLL_DISPC_ACTIVE	BIT(7)
-#define PLL_DSI_ACTIVE		BIT(8)
-#define PHY_SCP_RESET_DONE	BIT(30)
-#define PHY_ESC_RESET_DONE	(BIT(24) | BIT(25))
+#define DSI_ERRORS         0x0014c000u
+#define CTRL_IF_EN         BIT(0)
+#define CIO_PWR_CMD(n)     ((uint32_t)(n) << 27)
+#define CIO_PWR_STATE(v)   ((v) >> 25 & 3)
+#define CIO_RESET_DONE     BIT(29)
+#define CIO_ULPS_ALL       BIT(30)
+#define CLK_CIO_GATE       BIT(14)
+#define CLK_LP_ENABLE      BIT(20)
+#define CLK_PLL_PWR(n)     ((uint32_t)(n) << 30)
+#define CLK_PLL_STATE(v)   ((v) >> 28 & 3)
+#define TIMING1_FORCE_STOP BIT(15)
+#define VC_EN              BIT(0)
+#define VC_SOURCE_VP       BIT(1)
+#define VC_TX_NOT_EMPTY    BIT(5)
+#define VC_BTA_EN          BIT(6)
+#define VC_HIGH_SPEED      BIT(9)
+#define VC_BUSY            BIT(15)
+#define VC_TX_FULL         BIT(16)
+#define VC_RX_NOT_EMPTY    BIT(20)
+#define VC_IRQ_BTA         BIT(5)
+#define TE_START           BIT(31)
+#define TE_EN              BIT(30)
+#define PLL_RESET_DONE     BIT(0)
+#define PLL_LOCK           BIT(1)
+#define PLL_DISPC_ACTIVE   BIT(7)
+#define PLL_DSI_ACTIVE     BIT(8)
+#define PHY_SCP_RESET_DONE BIT(30)
+#define PHY_ESC_RESET_DONE (BIT(24) | BIT(25))
 /* The clock lane and data lane 1 held high by hand, to leave ULPS. */
-#define PHY_OVERRIDE_LANES	(0x0au << 17)
-#define PHY_OVERRIDE_EN		BIT(27)
+#define PHY_OVERRIDE_LANES (0x0au << 17)
+#define PHY_OVERRIDE_EN    BIT(27)
 
-#define DT_DCS_SHORT0		0x05
-#define DT_DCS_LONG		0x39
-#define DT_DCS_READ		0x06
-#define DT_GENERIC_SHORT0	0x03
-#define DT_GENERIC_LONG		0x29
-#define DT_GENERIC_READ2	0x24
-#define DT_SET_MAX_RETURN	0x37
-#define DT_ACK_ERROR		0x02
+#define DT_DCS_SHORT0     0x05
+#define DT_DCS_LONG       0x39
+#define DT_DCS_READ       0x06
+#define DT_GENERIC_SHORT0 0x03
+#define DT_GENERIC_LONG   0x29
+#define DT_GENERIC_READ2  0x24
+#define DT_SET_MAX_RETURN 0x37
+#define DT_ACK_ERROR      0x02
 
 /* The line buffer holds 1023 pixels, and a packet whole lines. */
-#define LINE_BUFFER_BYTES	(1023u * 3)
+#define LINE_BUFFER_BYTES (1023u * 3)
 
 static bool high_speed, source_vp, up;
 static uint32_t frame_w, frame_h;
@@ -171,8 +171,8 @@ static void set_bits(uint32_t addr, uint32_t mask, uint32_t value)
 static bool step(bool ok, const char *what)
 {
 	if (!ok)
-		log_printf("dss: %s, dsi irq %08lx cio %08lx pll %08lx\n", what, readl(DSI_IRQSTATUS), readl(DSI_CIO_IRQSTATUS),
-			   readl(DSI_PLL_STATUS));
+		log_printf("dss: %s, dsi irq %08lx cio %08lx pll %08lx\n", what,
+			   readl(DSI_IRQSTATUS), readl(DSI_CIO_IRQSTATUS), readl(DSI_PLL_STATUS));
 	return ok;
 }
 
@@ -239,7 +239,8 @@ static bool pll_on(void)
 	    !step(wait_bits(DSI_PLL_STATUS, PLL_LOCK, PLL_LOCK, 500000), "pll not locked"))
 		return false;
 	writel(0x0005600e, DSI_PLL_CONFIG2);
-	if (!step(wait_bits(DSI_PLL_STATUS, PLL_DSI_ACTIVE, PLL_DSI_ACTIVE, 500000), "no dsi clock from the pll"))
+	if (!step(wait_bits(DSI_PLL_STATUS, PLL_DSI_ACTIVE, PLL_DSI_ACTIVE, 500000),
+		  "no dsi clock from the pll"))
 		return false;
 	set_bits(DSS_CONTROL, DSI_FROM_PLL, DSI_FROM_PLL);
 	return true;
@@ -279,7 +280,8 @@ static bool force_stop(void)
 static bool cio_on(bool from_ulps)
 {
 	(void)readl(DSI_PHY_CFG5);
-	if (!step(wait_bits(DSI_PHY_CFG5, PHY_SCP_RESET_DONE, PHY_SCP_RESET_DONE, 500000), "phy registers stay in reset"))
+	if (!step(wait_bits(DSI_PHY_CFG5, PHY_SCP_RESET_DONE, PHY_SCP_RESET_DONE, 500000),
+		  "phy registers stay in reset"))
 		return false;
 	set_bits(DSI_CIO_CFG1, 0xfff, 0x021);
 	set_bits(DSI_TIMING1, 0xffff, 0xffff);
@@ -288,12 +290,14 @@ static bool cio_on(bool from_ulps)
 		set_bits(DSI_PHY_CFG10, PHY_OVERRIDE_EN, PHY_OVERRIDE_EN);
 	}
 	bool ok = step(cio_power(1), "lanes without power") &&
-		  step(wait_bits(DSI_CIO_CFG1, CIO_RESET_DONE, CIO_RESET_DONE, 500000), "lanes stay in reset");
+		  step(wait_bits(DSI_CIO_CFG1, CIO_RESET_DONE, CIO_RESET_DONE, 500000),
+		       "lanes stay in reset");
 	if (ok) {
 		if_enable(true);
 		if_enable(false);
 		set_bits(DSI_CLK_CTRL, CLK_LP_ENABLE, CLK_LP_ENABLE);
-		ok = step(wait_bits(DSI_PHY_CFG5, PHY_ESC_RESET_DONE, PHY_ESC_RESET_DONE, 100000), "no escape clock on the lanes");
+		ok = step(wait_bits(DSI_PHY_CFG5, PHY_ESC_RESET_DONE, PHY_ESC_RESET_DONE, 100000),
+			  "no escape clock on the lanes");
 	}
 	if (from_ulps) {
 		delay_ms(1);
@@ -329,7 +333,8 @@ static bool protocol_on(void)
 	for (unsigned n = 0; n < 4; n++)
 		if (!vc_enable(n, true))
 			return step(false, "channel not enabled");
-	return step(if_enable(true), "interface not enabled") && step(force_stop(), "lanes not stopped");
+	return step(if_enable(true), "interface not enabled") &&
+	       step(force_stop(), "lanes not stopped");
 }
 
 static void dispc_setup(void)
@@ -387,7 +392,8 @@ bool dss_on(uint32_t width, uint32_t height, bool from_ulps)
 	frame_h = height;
 	up = false;
 	if (!module_on()) {
-		log_printf("dss: no power or clock, pwstst %08lx idlest %08lx\n", readl(PM_DSS_PWSTST), readl(CM_DSS_IDLEST));
+		log_printf("dss: no power or clock, pwstst %08lx idlest %08lx\n",
+			   readl(PM_DSS_PWSTST), readl(CM_DSS_IDLEST));
 		return false;
 	}
 	set_bits(DISPC_CONFIG, 0x206, 0x204);
@@ -400,7 +406,8 @@ bool dss_on(uint32_t width, uint32_t height, bool from_ulps)
 	writel(0x3ff07fff | CIO_ULPS_ALL, DSI_CIO_IRQENABLE);
 	if (!pll_on() || !cio_on(from_ulps) || !protocol_on())
 		return false;
-	if (!step(wait_bits(DSI_PLL_STATUS, PLL_DISPC_ACTIVE, PLL_DISPC_ACTIVE, 500000), "no display clock from the pll"))
+	if (!step(wait_bits(DSI_PLL_STATUS, PLL_DISPC_ACTIVE, PLL_DISPC_ACTIVE, 500000),
+		  "no display clock from the pll"))
 		return false;
 	set_bits(DSS_CONTROL, DISPC_FROM_PLL, DISPC_FROM_PLL);
 	dispc_setup();
@@ -446,7 +453,10 @@ void dss_off(bool ulps)
 	up = false;
 }
 
-bool dss_up(void) { return up; }
+bool dss_up(void)
+{
+	return up;
+}
 
 /* Everything sent has left, on the way commands go or the way pixels
  * go. */
@@ -461,7 +471,8 @@ static bool source(bool vp)
 {
 	if (vp == source_vp)
 		return true;
-	if (!channel_idle() || !vc_enable(0, false) || !wait_bits(DSI_VC_CTRL(0), VC_BUSY, 0, 100000))
+	if (!channel_idle() || !vc_enable(0, false) ||
+	    !wait_bits(DSI_VC_CTRL(0), VC_BUSY, 0, 100000))
 		return false;
 	set_bits(DSI_VC_CTRL(0), VC_SOURCE_VP, vp ? VC_SOURCE_VP : 0);
 	source_vp = vp;
@@ -491,8 +502,10 @@ static int send(bool generic, const uint8_t *d, unsigned n)
 	if (n <= 2) {
 		if (readl(DSI_VC_CTRL(0)) & VC_TX_FULL)
 			return -2;
-		uint32_t type = generic ? DT_GENERIC_SHORT0 + 0x10 * n : DT_DCS_SHORT0 + 0x10 * (n - 1);
-		writel(type | (n ? (uint32_t)d[0] << 8 : 0) | (n > 1 ? (uint32_t)d[1] << 16 : 0), DSI_VC_SHORT_HEADER);
+		uint32_t type = generic ? DT_GENERIC_SHORT0 + 0x10 * n :
+					  DT_DCS_SHORT0 + 0x10 * (n - 1);
+		writel(type | (n ? (uint32_t)d[0] << 8 : 0) | (n > 1 ? (uint32_t)d[1] << 16 : 0),
+		       DSI_VC_SHORT_HEADER);
 		return 0;
 	}
 	if (n + 4 > 128)
@@ -567,7 +580,8 @@ int dsi_read(bool generic, const uint8_t *req, uint8_t *buf, unsigned n)
 	if (readl(DSI_VC_CTRL(0)) & VC_TX_FULL)
 		return -2;
 	writel(DT_SET_MAX_RETURN | n << 8, DSI_VC_SHORT_HEADER);
-	writel(generic ? DT_GENERIC_READ2 | (uint32_t)req[0] << 8 | (uint32_t)req[1] << 16 : DT_DCS_READ | (uint32_t)req[0] << 8,
+	writel(generic ? DT_GENERIC_READ2 | (uint32_t)req[0] << 8 | (uint32_t)req[1] << 16 :
+			 DT_DCS_READ | (uint32_t)req[0] << 8,
 	       DSI_VC_SHORT_HEADER);
 	int r = turnaround();
 	if (r)
@@ -604,7 +618,8 @@ bool dss_frame_start(const uint32_t *buf, bool te)
 {
 	if (!up || !source(true))
 		return false;
-	uint32_t line = frame_w * 3, packet = LINE_BUFFER_BYTES / line * line, total = line * frame_h;
+	uint32_t line = frame_w * 3, packet = LINE_BUFFER_BYTES / line * line,
+		 total = line * frame_h;
 	uint32_t size = total / packet * (packet + 1) + (total % packet ? total % packet + 1 : 0);
 	writel(size, DSI_VC_TE);
 	writel(DT_DCS_LONG | (packet + 1) << 8, DSI_VC_LONG_HEADER);
@@ -636,8 +651,9 @@ bool dss_frame_done(void)
 /* A frame that never finished: the transfer is taken back. */
 void dss_frame_abort(void)
 {
-	log_printf("dss: frame not done, dispc irq %08lx te %08lx dsi irq %08lx vc %08lx\n", readl(DISPC_IRQSTATUS), readl(DSI_VC_TE),
-		   readl(DSI_IRQSTATUS), readl(DSI_VC_IRQSTATUS));
+	log_printf("dss: frame not done, dispc irq %08lx te %08lx dsi irq %08lx vc %08lx\n",
+		   readl(DISPC_IRQSTATUS), readl(DSI_VC_TE), readl(DSI_IRQSTATUS),
+		   readl(DSI_VC_IRQSTATUS));
 	irq_mask(IRQ_DSS);
 	set_bits(DISPC_CONTROL, DISPC_LCDENABLE, 0);
 	vc_enable(0, false);

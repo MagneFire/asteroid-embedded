@@ -11,52 +11,52 @@
  * the output registers give the accelerometer for the nightstand turn. */
 #include "asteroid.h"
 
-#define BUS		(board->hub_pins.i2c.bus)
-#define ADDR		(board->hub_pins.i2c.addr)
-#define GPIO_IRQ	(board->hub_pins.irq)
-#define MPM_PIN_IRQ	(board->hub_pins.mpm)
-#define BUS_HZ		400000
+#define BUS         (board->hub_pins.i2c.bus)
+#define ADDR        (board->hub_pins.i2c.addr)
+#define GPIO_IRQ    (board->hub_pins.irq)
+#define MPM_PIN_IRQ (board->hub_pins.mpm)
+#define BUS_HZ      400000
 
-#define WHO_AM_I	0x0f
-#define WHO_AM_I_ID	0x3f
-#define STAT		0x18
-#define CTRL_REG4	0x20
-#define CTRL_REG1	0x21
-#define CTRL_REG2	0x22
-#define CTRL_REG3	0x23
-#define CTRL_REG5	0x24
-#define CTRL_REG6	0x25
-#define OUT_X_L		0x28
-#define TIM2_1		0x52
-#define TIM1_1		0x54
-#define OUTS1		0x5f
-#define OUTS2		0x7f
-#define INT_OFF		0x40	/* active high, latched, both pins off */
-#define INT_ON		0x58	/* the same with INT1 and INT2 on */
-#define ADD_INC		0x10
+#define WHO_AM_I    0x0f
+#define WHO_AM_I_ID 0x3f
+#define STAT        0x18
+#define CTRL_REG4   0x20
+#define CTRL_REG1   0x21
+#define CTRL_REG2   0x22
+#define CTRL_REG3   0x23
+#define CTRL_REG5   0x24
+#define CTRL_REG6   0x25
+#define OUT_X_L     0x28
+#define TIM2_1      0x52
+#define TIM1_1      0x54
+#define OUTS1       0x5f
+#define OUTS2       0x7f
+#define INT_OFF     0x40 /* active high, latched, both pins off */
+#define INT_ON      0x58 /* the same with INT1 and INT2 on */
+#define ADD_INC     0x10
 
-#define MPU_ADDR	0x68
-#define MPU_LDO		19
-#define MPU_UV		3000000
-#define MPU_WHO_AM_I	0x75
-#define MPU_PWR_MGMT_1	0x6b
-#define MPU_SLEEP	0x40
+#define MPU_ADDR       0x68
+#define MPU_LDO        19
+#define MPU_UV         3000000
+#define MPU_WHO_AM_I   0x75
+#define MPU_PWR_MGMT_1 0x6b
+#define MPU_SLEEP      0x40
 
-#define ACCEL_MS	100
+#define ACCEL_MS 100
 
 /* The vendor's setup, register and value, in its order, at 25 Hz in place
  * of its 100 Hz: the timers count samples, so its 300 ms and 2 s become
  * 8 and 50. The outputs update in whole samples, so a read never mixes
  * two. */
 static const uint8_t program[][2] = {
-	{ CTRL_REG1, 0x00 }, { CTRL_REG2, 0x00 }, { CTRL_REG3, INT_OFF },
-	{ 0x57, 0x20 }, { 0x5a, 0x80 }, { 0x5b, 0x20 },
-	{ 0x77, 0x20 }, { 0x7a, 0x80 }, { 0x7b, 0x20 },
-	{ TIM1_1, 0x08 }, { TIM2_1, 0x32 },
-	{ 0x40, 0x05 }, { 0x41, 0x71 }, { 0x42, 0x88 }, { 0x43, 0xff }, { 0x44, 0x11 },
-	{ 0x60, 0xff }, { 0x61, 0x33 }, { 0x62, 0x07 }, { 0x63, 0x51 }, { 0x64, 0x88 }, { 0x65, 0x44 }, { 0x66, 0x11 },
-	{ CTRL_REG4, 0x4f }, { CTRL_REG5, 0x00 }, { CTRL_REG6, ADD_INC }, { CTRL_REG3, INT_ON },
-	{ CTRL_REG1, 0x01 }, { CTRL_REG2, 0x09 },
+	{ CTRL_REG1, 0x00 }, { CTRL_REG2, 0x00 },    { CTRL_REG3, INT_OFF }, { 0x57, 0x20 },
+	{ 0x5a, 0x80 },      { 0x5b, 0x20 },         { 0x77, 0x20 },         { 0x7a, 0x80 },
+	{ 0x7b, 0x20 },      { TIM1_1, 0x08 },       { TIM2_1, 0x32 },       { 0x40, 0x05 },
+	{ 0x41, 0x71 },      { 0x42, 0x88 },         { 0x43, 0xff },         { 0x44, 0x11 },
+	{ 0x60, 0xff },      { 0x61, 0x33 },         { 0x62, 0x07 },         { 0x63, 0x51 },
+	{ 0x64, 0x88 },      { 0x65, 0x44 },         { 0x66, 0x11 },         { CTRL_REG4, 0x4f },
+	{ CTRL_REG5, 0x00 }, { CTRL_REG6, ADD_INC }, { CTRL_REG3, INT_ON },  { CTRL_REG1, 0x01 },
+	{ CTRL_REG2, 0x09 },
 };
 
 static bool ready, tilt_enabled, tilted, accel_wanted;
@@ -88,7 +88,8 @@ static bool sample(int16_t v[3])
 	uint8_t b[6];
 	if (rd(ADDR, OUT_X_L, b, 6))
 		return false;
-	int16_t cx = (int16_t)(b[0] | b[1] << 8), cy = (int16_t)(b[2] | b[3] << 8), cz = (int16_t)(b[4] | b[5] << 8);
+	int16_t cx = (int16_t)(b[0] | b[1] << 8), cy = (int16_t)(b[2] | b[3] << 8),
+		cz = (int16_t)(b[4] | b[5] << 8);
 	v[0] = cy;
 	v[1] = cx;
 	v[2] = (int16_t)(cz == INT16_MIN ? INT16_MAX : -cz);
@@ -111,7 +112,8 @@ static void mpu_sleep(void)
 		return;
 	}
 	int r = wr(MPU_ADDR, MPU_PWR_MGMT_1, MPU_SLEEP);
-	log_printf("motion: mpu9250 id %02x, pwr_mgmt_1 %02x, %s\n", id, mpu_was, r ? "not put to sleep" : "put to sleep");
+	log_printf("motion: mpu9250 id %02x, pwr_mgmt_1 %02x, %s\n", id, mpu_was,
+		   r ? "not put to sleep" : "put to sleep");
 }
 
 /* Both machines latch their pin until their output is read; SM2's pin
@@ -129,7 +131,8 @@ static bool lis3dsh_init(void)
 	if (board->hub_pins.ldo && regulator_on(board->hub_pins.ldo, board->hub_pins.ldo_uv))
 		log_printf("motion: l%u on not acknowledged\n", board->hub_pins.ldo);
 	gpio_config(GPIO_IRQ, 0, GPIO_INPUT, GPIO_PULL_DOWN, 2);
-	if (i2c_init(BUS, board->hub_pins.i2c.sda, board->hub_pins.i2c.scl, board->hub_pins.i2c.func, BUS_HZ)) {
+	if (i2c_init(BUS, board->hub_pins.i2c.sda, board->hub_pins.i2c.scl,
+		     board->hub_pins.i2c.func, BUS_HZ)) {
 		log_printf("motion: no i2c\n");
 		return false;
 	}
@@ -167,7 +170,7 @@ static void rearm(void)
 /* A latch that cannot be read stays high, so the pin is left masked and
  * tried again next pass; after a few tries, tilt wakes are off until the
  * screen next sleeps. A tilt without a sample is not taken. */
-#define CLEAR_TRIES	5
+#define CLEAR_TRIES 5
 
 static void lis3dsh_poll(void)
 {
@@ -201,11 +204,15 @@ static void lis3dsh_poll(void)
 		tilts++;
 		tilted = true;
 	}
-	log_printf("motion: tilt, stat %02x, %d %d %d%s\n", stat, v[0], v[1], v[2], v[2] < 0 ? ", facing down" : "");
+	log_printf("motion: tilt, stat %02x, %d %d %d%s\n", stat, v[0], v[1], v[2],
+		   v[2] < 0 ? ", facing down" : "");
 	rearm();
 }
 
-static bool lis3dsh_can_sleep(void) { return !pending; }
+static bool lis3dsh_can_sleep(void)
+{
+	return !pending;
+}
 
 static bool lis3dsh_tilted(void)
 {
@@ -241,7 +248,10 @@ static bool lis3dsh_tilt_on(bool on)
 	return true;
 }
 
-static void lis3dsh_accel_on(bool on) { accel_wanted = on && ready; }
+static void lis3dsh_accel_on(bool on)
+{
+	accel_wanted = on && ready;
+}
 
 static bool lis3dsh_accel(int16_t v[3])
 {
@@ -257,9 +267,11 @@ static void lis3dsh_status(say_fn say)
 	int16_t v[3] = { 0, 0, 0 };
 	bool got = ready && sample(v);
 	say("motion: lis3dsh %s, tilt %s, %lu tilts, %lu facing down, %lu irqs, %lu errors, mpu9250 pwr_mgmt_1 was %02x\n",
-	    ready ? "ready" : "absent", tilt_enabled ? "on" : "off", tilts, dropped, irqs, errors, mpu_was);
+	    ready ? "ready" : "absent", tilt_enabled ? "on" : "off", tilts, dropped, irqs, errors,
+	    mpu_was);
 	if (got)
-		say("motion: accel %d %d %d (16384 per g), int1 %u\n", v[0], v[1], v[2], gpio_get(GPIO_IRQ));
+		say("motion: accel %d %d %d (16384 per g), int1 %u\n", v[0], v[1], v[2],
+		    gpio_get(GPIO_IRQ));
 }
 
 const struct hub_driver hub_lis3dsh = {

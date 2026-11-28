@@ -61,8 +61,8 @@ void fbcon_set_overlay(bool on);
 
 void flatmesh_render(uint32_t *buf, uint32_t t_ms);
 /* The mesh, and a frame-filling quad in front of it on a square panel. */
-#define FLATMESH_GPU_MESH 516
-#define FLATMESH_GPU_VERTICES (FLATMESH_GPU_MESH + 6)
+#define FLATMESH_GPU_MESH           516
+#define FLATMESH_GPU_VERTICES       (FLATMESH_GPU_MESH + 6)
 #define FLATMESH_GPU_ROUND_VERTICES (FLATMESH_GPU_VERTICES * 4)
 unsigned flatmesh_vertices_gpu(float *out, uint32_t t_ms);
 void flatmesh_view(float scale, float dx, float dy, float shade);
@@ -71,11 +71,12 @@ void flatmesh_colors(uint32_t center, uint32_t outer);
 /* Changes whenever the view or the colours do. */
 uint32_t flatmesh_look(void);
 #endif
-unsigned flatmesh_vertices_gpu_look(float *out, uint32_t t_ms, uint32_t c0, uint32_t c1, float dx, float dy,
-				    float alpha);
+unsigned flatmesh_vertices_gpu_look(float *out, uint32_t t_ms, uint32_t c0, uint32_t c1, float dx,
+				    float dy, float alpha);
 /* The round window's outline around its centre, for a window 1 across. */
 #define FLATMESH_ROUND_SIDES 64
 const float (*flatmesh_round_edge(void))[2];
+
 /* One DCS write of a panel command sequence, then a pause. */
 struct dcs_step {
 	uint8_t cmd, n, delay_ms;

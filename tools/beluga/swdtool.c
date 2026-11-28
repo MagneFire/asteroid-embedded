@@ -34,33 +34,37 @@
 #include <unistd.h>
 #include "swd.h"
 
-#define SWD_DEV		"/dev/swd"
-#define CONNECT		0x4400u
-#define RESET_HALT	0x4402u
-#define RESET_RUN	0x4405u
-#define MEM_WRITE	0x40084408u
-#define MEM_READ	0xc0084409u
-#define RESET_NODE	"/sys/devices/platform/soc/soc:oppo,sensor-hub/reset"
+#define SWD_DEV    "/dev/swd"
+#define CONNECT    0x4400u
+#define RESET_HALT 0x4402u
+#define RESET_RUN  0x4405u
+#define MEM_WRITE  0x40084408u
+#define MEM_READ   0xc0084409u
+#define RESET_NODE "/sys/devices/platform/soc/soc:oppo,sensor-hub/reset"
 
-#define CPUID		0xe000ed00u
-#define CPUID_M4	0x410fc240u	/* without the revision */
-#define BOX_MAGIC	0x58425753u
-#define BOX_VERSION	1u
-#define BOX_IN_SIZE	256u
-#define BOX_OUT_SIZE	1728u
-#define BOX_HEAD	64u
-#define BOX_IN		64u
-#define BOX_OUT		(BOX_IN + BOX_IN_SIZE)
-#define LOG_RECORD	0x400u
-#define LOG_SIG		0x43474244u
+#define CPUID        0xe000ed00u
+#define CPUID_M4     0x410fc240u /* without the revision */
+#define BOX_MAGIC    0x58425753u
+#define BOX_VERSION  1u
+#define BOX_IN_SIZE  256u
+#define BOX_OUT_SIZE 1728u
+#define BOX_HEAD     64u
+#define BOX_IN       64u
+#define BOX_OUT      (BOX_IN + BOX_IN_SIZE)
+#define LOG_RECORD   0x400u
+#define LOG_SIG      0x43474244u
 /* Our settings and then the stock data pages: only a restore writes them. */
-#define IMAGE_END	0xe8000u
+#define IMAGE_END 0xe8000u
 
 struct mem_arg {
 	uint32_t addr, val;
 };
 
-enum { FREE, TAKEN, FLASHING };
+enum {
+	FREE,
+	TAKEN,
+	FLASHING
+};
 
 static int dev = -1;
 static volatile sig_atomic_t taken, stop;
@@ -71,8 +75,8 @@ static bool tty_raw, box_attached, debug_set;
  * the access is tried again until it wakes. A reconnect is never used
  * for this: the driver pin-resets the MCU when it finds the port
  * silent. */
-#define LINK_TRIES	500
-#define LINK_RETRY_US	20000
+#define LINK_TRIES    500
+#define LINK_RETRY_US 20000
 
 static int link_xfer(unsigned long cmd, struct mem_arg *a)
 {
@@ -101,11 +105,14 @@ static int link_write(void *ctx, uint32_t addr, uint32_t val)
 	return link_xfer(MEM_WRITE, &a);
 }
 
-static void link_sleep(void *ctx, uint32_t us) { usleep(us); }
+static void link_sleep(void *ctx, uint32_t us)
+{
+	usleep(us);
+}
 
 /* The driver takes the file offset as the address, which a 32-bit
  * off_t only holds below 2 GiB: flash and SRAM. */
-#define BLOCK_END	0x80000000u
+#define BLOCK_END 0x80000000u
 
 static int link_read_block(void *ctx, uint32_t addr, void *buf, uint32_t n)
 {
@@ -125,7 +132,8 @@ static int link_write_block(void *ctx, uint32_t addr, const void *buf, uint32_t 
 	if (addr >= BLOCK_END || n > BLOCK_END - addr)
 		return -1;
 	for (uint32_t done = 0; done < n;) {
-		ssize_t r = pwrite(dev, (const uint8_t *)buf + done, n - done, (off_t)(addr + done));
+		ssize_t r =
+			pwrite(dev, (const uint8_t *)buf + done, n - done, (off_t)(addr + done));
 		if (r <= 0)
 			return -1;
 		done += (uint32_t)r;
@@ -137,13 +145,14 @@ static int link_write_block(void *ctx, uint32_t addr, const void *buf, uint32_t 
  * the driver busy for minutes in the kernel, where no signal ends it, so
  * each short block follows a word read, which waits for the core to
  * wake and gives up after a bounded time. */
-#define LIVE_CHUNK	512u
+#define LIVE_CHUNK 512u
 
 static int link_read_live(void *ctx, uint32_t addr, void *buf, uint32_t n)
 {
 	for (uint32_t done = 0; done < n;) {
 		uint32_t w, step = n - done < LIVE_CHUNK ? n - done : LIVE_CHUNK;
-		if (link_read(ctx, addr + done, &w) || link_read_block(ctx, addr + done, (uint8_t *)buf + done, step))
+		if (link_read(ctx, addr + done, &w) ||
+		    link_read_block(ctx, addr + done, (uint8_t *)buf + done, step))
 			return -1;
 		done += step;
 	}
@@ -156,7 +165,8 @@ static struct swd_link swd = { .read = link_read, .write = link_write, .sleep_us
 static void blocks_probe(void)
 {
 	uint32_t a = 0, b = 1;
-	if (!link_read(NULL, SWD_FLASH_FIRST, &a) && !link_read_block(NULL, SWD_FLASH_FIRST, &b, 4) && a == b) {
+	if (!link_read(NULL, SWD_FLASH_FIRST, &a) &&
+	    !link_read_block(NULL, SWD_FLASH_FIRST, &b, 4) && a == b) {
 		swd.read_block = link_read_block;
 		swd.write_block = link_write_block;
 	} else
@@ -185,8 +195,10 @@ static void cleanup(void)
 	if (tty_raw)
 		tcsetattr(0, TCSANOW, &tty_saved);
 	if (taken == FLASHING)
-		fprintf(stderr, swd_park(&swd) ? "swdtool: could not park the core: do not reset the MCU, flash again or restore\n"
-					       : "swdtool: the core is parked in SRAM: flash again or restore before any reset\n");
+		fprintf(stderr,
+			swd_park(&swd) ?
+				"swdtool: could not park the core: do not reset the MCU, flash again or restore\n" :
+				"swdtool: the core is parked in SRAM: flash again or restore before any reset\n");
 	else if (taken && hard_reset())
 		fprintf(stderr, "swdtool: the MCU is left halted: reset it by hand\n");
 	taken = FREE;
@@ -228,7 +240,8 @@ static int take(void)
 	if (r == -3)
 		return refuse("the watchdog is locked on and would reset the chip midway");
 	if (r == -4)
-		return refuse("the core keeps halting inside the boot ROM, maybe in a flash write of its own");
+		return refuse(
+			"the core keeps halting inside the boot ROM, maybe in a flash write of its own");
 	return r ? fail("could not halt the core") : 0;
 }
 
@@ -300,27 +313,45 @@ static int check_chip(void)
 
 static int cmd_probe(void)
 {
-	static const struct { const char *name; uint32_t addr; } regs[] = {
-		{ "CPUID", CPUID }, { "DHCSR", 0xe000edf0u }, { "DEMCR", 0xe000edfcu },
-		{ "CHIPPN", 0x40020000u }, { "CHIPREV", 0x4002000cu }, { "DEBUGGER", 0x40020020u },
-		{ "BOOTLOADER", 0x400201a0u }, { "SHADOWVALID", 0x400201a4u },
-		{ "FLASHWPROT0", 0x400203a0u }, { "FLASHWPROT1", 0x400203a4u },
-		{ "FLASHRPROT0", 0x400203b0u }, { "FLASHRPROT1", 0x400203b4u },
-		{ "RSTGEN STAT", 0x4ffff000u }, { "WDT CFG", 0x40024000u },
-		{ "INFO0 SIG0", SWD_INFO0_BASE }, { "INFO0 SIG1", SWD_INFO0_BASE + 4 },
-		{ "INFO0 SIG2", SWD_INFO0_BASE + 8 }, { "INFO0 SIG3", SWD_INFO0_BASE + 12 },
+	static const struct {
+		const char *name;
+		uint32_t addr;
+	} regs[] = {
+		{ "CPUID", CPUID },
+		{ "DHCSR", 0xe000edf0u },
+		{ "DEMCR", 0xe000edfcu },
+		{ "CHIPPN", 0x40020000u },
+		{ "CHIPREV", 0x4002000cu },
+		{ "DEBUGGER", 0x40020020u },
+		{ "BOOTLOADER", 0x400201a0u },
+		{ "SHADOWVALID", 0x400201a4u },
+		{ "FLASHWPROT0", 0x400203a0u },
+		{ "FLASHWPROT1", 0x400203a4u },
+		{ "FLASHRPROT0", 0x400203b0u },
+		{ "FLASHRPROT1", 0x400203b4u },
+		{ "RSTGEN STAT", 0x4ffff000u },
+		{ "WDT CFG", 0x40024000u },
+		{ "INFO0 SIG0", SWD_INFO0_BASE },
+		{ "INFO0 SIG1", SWD_INFO0_BASE + 4 },
+		{ "INFO0 SIG2", SWD_INFO0_BASE + 8 },
+		{ "INFO0 SIG3", SWD_INFO0_BASE + 12 },
 		{ "INFO0 SECURITY", SWD_INFO0_BASE + 0x10 },
-		{ "INFO0 WPROT0", SWD_INFO0_BASE + 0x1f8 }, { "INFO0 WPROT1", SWD_INFO0_BASE + 0x1fc },
-		{ "INFO0 RPROT0", SWD_INFO0_BASE + 0x200 }, { "INFO0 RPROT1", SWD_INFO0_BASE + 0x204 },
+		{ "INFO0 WPROT0", SWD_INFO0_BASE + 0x1f8 },
+		{ "INFO0 WPROT1", SWD_INFO0_BASE + 0x1fc },
+		{ "INFO0 RPROT0", SWD_INFO0_BASE + 0x200 },
+		{ "INFO0 RPROT1", SWD_INFO0_BASE + 0x204 },
 		{ "INFO0 MAINPTR", SWD_INFO0_BASE + 0xc00 },
-		{ "flash 0xc000", 0xc000 }, { "flash 0xc004", 0xc004 },
+		{ "flash 0xc000", 0xc000 },
+		{ "flash 0xc004", 0xc004 },
 		{ "SWD box", SWD_BOX_BASE },
 	};
+
 	int bad = 0;
 	for (unsigned i = 0; i < sizeof regs / sizeof regs[0]; i++) {
 		uint32_t v;
 		if (swd_read(&swd, regs[i].addr, &v)) {
-			printf("%-15s %08x  read failed: %s\n", regs[i].name, regs[i].addr, strerror(errno));
+			printf("%-15s %08x  read failed: %s\n", regs[i].name, regs[i].addr,
+			       strerror(errno));
 			bad++;
 		} else
 			printf("%-15s %08x  %08x\n", regs[i].name, regs[i].addr, v);
@@ -348,7 +379,12 @@ static int cmd_probe_reset(void)
 	taken = TAKEN;
 	if (ioctl(dev, RESET_HALT, 0) < 0)
 		return fail("reset into a halt failed");
-	static const struct { const char *name; unsigned reg; } regs[] = { { "PC", 15 }, { "MSP", 17 }, { "xPSR", 16 } };
+
+	static const struct {
+		const char *name;
+		unsigned reg;
+	} regs[] = { { "PC", 15 }, { "MSP", 17 }, { "xPSR", 16 } };
+
 	for (unsigned i = 0; i < sizeof regs / sizeof regs[0]; i++) {
 		uint32_t v;
 		if (swd_reg_read(&swd, regs[i].reg, &v))
@@ -386,7 +422,8 @@ static void warn_daemon(void)
 		if (!f)
 			continue;
 		if (fgets(comm, sizeof comm, f) && !strncmp(comm, "deamonserver", 12))
-			fprintf(stderr, "swdtool: warning: deamonserver is running (pid %s); it can reset the MCU midway\n",
+			fprintf(stderr,
+				"swdtool: warning: deamonserver is running (pid %s); it can reset the MCU midway\n",
 				e->d_name);
 		fclose(f);
 	}
@@ -402,9 +439,15 @@ static int cmd_backup(const char *dir)
 {
 	/* The boot loader's pages are read-protected, and a read there
 	 * fails every access after it, so they are saved erased. */
-	struct { const char *name; uint32_t addr, size, skip; uint32_t *data; } parts[] = {
-		{ "mcu.flash", 0, SWD_FLASH_SIZE, SWD_FLASH_FIRST, NULL }, { "mcu.info0", SWD_INFO0_BASE, SWD_INFO0_SIZE, 0, NULL },
+	struct {
+		const char *name;
+		uint32_t addr, size, skip;
+		uint32_t *data;
+	} parts[] = {
+		{ "mcu.flash", 0, SWD_FLASH_SIZE, SWD_FLASH_FIRST, NULL },
+		{ "mcu.info0", SWD_INFO0_BASE, SWD_INFO0_SIZE, 0, NULL },
 	};
+
 	if (check_chip())
 		return 1;
 	if (mkdir(dir, 0755) && errno != EEXIST)
@@ -412,7 +455,8 @@ static int cmd_backup(const char *dir)
 	if (take())
 		return 1;
 	for (unsigned i = 0; i < 2; i++) {
-		uint32_t skip = parts[i].skip / 4, words = parts[i].size / 4 - skip, *b = malloc(parts[i].size);
+		uint32_t skip = parts[i].skip / 4, words = parts[i].size / 4 - skip,
+			 *b = malloc(parts[i].size);
 		parts[i].data = malloc(parts[i].size);
 		if (!parts[i].data || !b)
 			return fail("out of memory");
@@ -428,9 +472,12 @@ static int cmd_backup(const char *dir)
 		free(b);
 	}
 	const uint8_t *flash = (const uint8_t *)parts[0].data;
-	const char *why = swd_image_check(flash + SWD_FLASH_FIRST, SWD_FLASH_SIZE - SWD_FLASH_FIRST, SWD_FLASH_FIRST);
+	const char *why = swd_image_check(flash + SWD_FLASH_FIRST, SWD_FLASH_SIZE - SWD_FLASH_FIRST,
+					  SWD_FLASH_FIRST);
 	if (why) {
-		fprintf(stderr, "swdtool: refused: no plausible image at 0xc000 (%s): read-protected or not what it seems\n", why);
+		fprintf(stderr,
+			"swdtool: refused: no plausible image at 0xc000 (%s): read-protected or not what it seems\n",
+			why);
 		return 1;
 	}
 	char path[512], manifest[1024];
@@ -441,11 +488,14 @@ static int cmd_backup(const char *dir)
 		if (save_new(path, parts[i].data, parts[i].size))
 			return fail(path);
 		uint32_t crc = swd_crc32(0, parts[i].data, parts[i].size);
-		mlen += (size_t)snprintf(manifest + mlen, sizeof manifest - mlen, "%s %08x %u %08x\n", parts[i].name,
-					 parts[i].addr, parts[i].size, crc);
-		printf("%s: %u bytes from %08x, crc32 %08x\n", path, parts[i].size, parts[i].addr, crc);
+		mlen += (size_t)snprintf(manifest + mlen, sizeof manifest - mlen,
+					 "%s %08x %u %08x\n", parts[i].name, parts[i].addr,
+					 parts[i].size, crc);
+		printf("%s: %u bytes from %08x, crc32 %08x\n", path, parts[i].size, parts[i].addr,
+		       crc);
 	}
-	if ((size_t)snprintf(path, sizeof path, "%s/manifest", dir) >= sizeof path || save_new(path, manifest, mlen))
+	if ((size_t)snprintf(path, sizeof path, "%s/manifest", dir) >= sizeof path ||
+	    save_new(path, manifest, mlen))
 		return fail("manifest");
 	if (swd_reset(&swd))
 		return fail("reset failed");
@@ -475,11 +525,13 @@ static int flash_image(const uint8_t *img, uint32_t size)
 	if (r == -2)
 		taken = TAKEN;
 	if (r) {
-		fprintf(stderr, "swdtool: flash %s (%d); the boot loader is untouched\n", r == -7 ? "stopped" : "failed", r);
+		fprintf(stderr, "swdtool: flash %s (%d); the boot loader is untouched\n",
+			r == -7 ? "stopped" : "failed", r);
 		return 1;
 	}
 	taken = TAKEN;
-	printf("flashed %u bytes at %08x, crc32 %08x\n", size, SWD_FLASH_FIRST, swd_crc32(0, img, size));
+	printf("flashed %u bytes at %08x, crc32 %08x\n", size, SWD_FLASH_FIRST,
+	       swd_crc32(0, img, size));
 	if (swd_reset(&swd))
 		return fail("reset failed");
 	taken = FREE;
@@ -544,10 +596,13 @@ struct box {
 };
 
 /* The log regions firmwares have had, console then fault record. */
-static const struct { uint32_t base, console; } logs[] = {
+static const struct {
+	uint32_t base, console;
+} logs[] = {
 	{ 0x1005b000u, 0x4000u },
 	{ 0x1004f000u, 0x10000u },
 };
+
 static uint32_t log_base, log_console;
 
 static int box_read(struct box *b)
@@ -556,7 +611,9 @@ static int box_read(struct box *b)
 	if (swd_read_block(&swd, SWD_BOX_BASE, w, 12))
 		return fail("no link to the MCU");
 	if (w[0] != BOX_MAGIC) {
-		fprintf(stderr, "swdtool: no firmware console (magic %08x): the stock firmware, or not started\n", w[0]);
+		fprintf(stderr,
+			"swdtool: no firmware console (magic %08x): the stock firmware, or not started\n",
+			w[0]);
 		return 1;
 	}
 	log_base = log_console = 0;
@@ -567,7 +624,8 @@ static int box_read(struct box *b)
 		}
 	if (w[1] != BOX_VERSION || !log_base || w[8] != BOX_IN_SIZE || w[9] != BOX_OUT_SIZE)
 		return refuse("the firmware's console box is of another version");
-	if (w[4] >= BOX_IN_SIZE || w[5] >= BOX_IN_SIZE || w[6] >= BOX_OUT_SIZE || w[7] >= BOX_OUT_SIZE)
+	if (w[4] >= BOX_IN_SIZE || w[5] >= BOX_IN_SIZE || w[6] >= BOX_OUT_SIZE ||
+	    w[7] >= BOX_OUT_SIZE)
 		return refuse("the firmware's console box is corrupt");
 	*b = (struct box){ w[4], w[5], w[6], w[7] };
 	return 0;
@@ -586,14 +644,16 @@ static int read_zone(uint32_t addr, uint32_t bytes, bool ring, FILE *out)
 		return fail("out of memory");
 	for (int tries = 0; tries < 5; tries++) {
 		uint32_t a[3], b[3];
-		if (swd_read_block(&swd, addr, a, 3) || swd_read_block(&swd, addr + 12, w, cap / 4) ||
+		if (swd_read_block(&swd, addr, a, 3) ||
+		    swd_read_block(&swd, addr + 12, w, cap / 4) ||
 		    swd_read_block(&swd, addr, b, 3)) {
 			free(w);
 			return fail("read failed");
 		}
 		uint32_t skip = 0;
 		if (memcmp(a, b, sizeof a)) {
-			if (!ring || a[0] != LOG_SIG || b[0] != LOG_SIG || a[1] >= cap || b[1] >= cap || b[2] < a[2])
+			if (!ring || a[0] != LOG_SIG || b[0] != LOG_SIG || a[1] >= cap ||
+			    b[1] >= cap || b[2] < a[2])
 				continue;
 			uint32_t moved = (b[1] + cap - a[1]) % cap;
 			skip = a[2] + moved > cap ? a[2] + moved - cap : 0;
@@ -620,7 +680,8 @@ static int debug_on(void)
 	uint32_t v;
 	if (swd_unmask(&swd))
 		return fail("could not unmask the core's interrupts");
-	if (swd_write(&swd, 0xe000edf0u, 0xa05f0001u) || swd_read(&swd, 0xe000edf0u, &v) || !(v & 1))
+	if (swd_write(&swd, 0xe000edf0u, 0xa05f0001u) || swd_read(&swd, 0xe000edf0u, &v) ||
+	    !(v & 1))
 		return fail("could not turn debug on");
 	debug_set = true;
 	return 0;
@@ -735,15 +796,17 @@ static int cmd_shell(void)
 int main(int argc, char **argv)
 {
 	if (argc < 2) {
-		fprintf(stderr, "usage: swdtool probe | backup <dir> | flash <image> | restore <dir>/mcu.flash |\n"
-				"               ramrun <image> <addr> | log | shell | peek <addr> <bytes> |\n"
-				"               reset | probe-reset\n");
+		fprintf(stderr,
+			"usage: swdtool probe | backup <dir> | flash <image> | restore <dir>/mcu.flash |\n"
+			"               ramrun <image> <addr> | log | shell | peek <addr> <bytes> |\n"
+			"               reset | probe-reset\n");
 		return 2;
 	}
 	const char *c = argv[1];
 	dev = open(SWD_DEV, O_RDWR);
 	if (dev < 0)
-		return !strcmp(c, "reset") ? (hard_reset() ? fail("reset failed") : 0) : fail("open " SWD_DEV);
+		return !strcmp(c, "reset") ? (hard_reset() ? fail("reset failed") : 0) :
+					     fail("open " SWD_DEV);
 	if (ioctl(dev, CONNECT, 0) < 0) {
 		if (!strcmp(c, "reset"))
 			return hard_reset() ? fail("reset failed") : 0;

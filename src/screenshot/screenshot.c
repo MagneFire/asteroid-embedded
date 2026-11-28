@@ -40,16 +40,20 @@ void screenshot_poll(void)
 				bt_gatt_screenshot_send(NULL, 0);
 		} else {
 			uint32_t *copy = (uint32_t *)(uintptr_t)SCREENSHOT_BASE;
-			const uint32_t *layer = (const uint32_t *)(uintptr_t)(UI_LAYER_BASE + from_layer * UI_LAYER_STRIDE);
+			const uint32_t *layer =
+				(const uint32_t *)(uintptr_t)(UI_LAYER_BASE +
+							      from_layer * UI_LAYER_STRIDE);
 			if (file && from_layer >= 0)
 				for (uint32_t i = 0; i < bytes / 4; i++)
-					copy[i] = (layer[i] & 0xff) << 16 | (layer[i] & 0xff00) | (layer[i] >> 16 & 0xff);
+					copy[i] = (layer[i] & 0xff) << 16 | (layer[i] & 0xff00) |
+						  (layer[i] >> 16 & 0xff);
 			else {
 				/* The GPU may have drawn it behind the cache. */
 				dcache_invalidate_range(fb.buf[fb.back ^ 1], bytes);
 				memcpy(copy, fb.buf[fb.back ^ 1], bytes);
 			}
-			jpeg_begin(&enc, copy, fb.width, fb.height, fb.stride, (uint8_t *)(uintptr_t)(SCREENSHOT_BASE + bytes),
+			jpeg_begin(&enc, copy, fb.width, fb.height, fb.stride,
+				   (uint8_t *)(uintptr_t)(SCREENSHOT_BASE + bytes),
 				   SCREENSHOT_SIZE - bytes, QUALITY);
 			encoding = true;
 			started = time_ms();
@@ -69,7 +73,8 @@ void screenshot_poll(void)
 	if (!done)
 		return;
 	encoding = false;
-	log_printf("screenshot: %lux%lu jpeg, %lu bytes in %lu ms\n", fb.width, fb.height, enc.len, time_ms() - started);
+	log_printf("screenshot: %lux%lu jpeg, %lu bytes in %lu ms\n", fb.width, fb.height, enc.len,
+		   time_ms() - started);
 	if (to_file)
 		adb_fs_write("screen.jpg", 0100644, rtc_read(), enc.out, enc.len);
 	else

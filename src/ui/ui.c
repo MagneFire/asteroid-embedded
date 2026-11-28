@@ -7,7 +7,8 @@
 __attribute__((weak)) void ui_panic(const char *msg, size_t len)
 {
 	static char rec[640];
-	size_t n = (size_t)snprintf(rec, sizeof rec, "ui panic t=%lu build=%s: ", time_ms(), build_id);
+	size_t n =
+		(size_t)snprintf(rec, sizeof rec, "ui panic t=%lu build=%s: ", time_ms(), build_id);
 	if (n > sizeof rec - 2)
 		n = sizeof rec - 2;
 	if (len > sizeof rec - n - 2)

@@ -12,27 +12,27 @@
 #include "input/mxt.h"
 #include "input/touch.h"
 
-#define BUS		(board->touch_pins.i2c.bus)
-#define ADDR		(board->touch_pins.i2c.addr)
-#define GPIO_IRQ	(board->touch_pins.irq)
-#define GPIO_RESET	(board->touch_pins.reset)
-#define BUS_HZ		384000
+#define BUS        (board->touch_pins.i2c.bus)
+#define ADDR       (board->touch_pins.i2c.addr)
+#define GPIO_IRQ   (board->touch_pins.irq)
+#define GPIO_RESET (board->touch_pins.reset)
+#define BUS_HZ     384000
 
-#define INFO_ADDR	0
-#define INFO_SIZE	7
-#define TABLE_ADDR	7
-#define TABLE_CHUNK	24
-#define T9_RANGE	18
-#define MSG_MAX		16
-#define BOOT_WAIT_MS	500
-#define RETRY_MIN_MS	50
-#define RETRY_MAX_MS	2000
-#define START_MS	200
-#define CAL_DELAY_MS	200
+#define INFO_ADDR    0
+#define INFO_SIZE    7
+#define TABLE_ADDR   7
+#define TABLE_CHUNK  24
+#define T9_RANGE     18
+#define MSG_MAX      16
+#define BOOT_WAIT_MS 500
+#define RETRY_MIN_MS 50
+#define RETRY_MAX_MS 2000
+#define START_MS     200
+#define CAL_DELAY_MS 200
 /* L10's load awake, above its 10 mA high power threshold. */
-#define LOAD_MA		15
+#define LOAD_MA 15
 
-#define QUEUE_LEN	16
+#define QUEUE_LEN 16
 static struct touch queue[QUEUE_LEN];
 static volatile unsigned q_head, q_tail;
 static struct mxt_map map;
@@ -76,7 +76,9 @@ static void rearm(void)
 static void read_failed(void)
 {
 	errors++;
-	retry_ms = !retry_ms ? RETRY_MIN_MS : retry_ms * 2 > RETRY_MAX_MS ? RETRY_MAX_MS : retry_ms * 2;
+	retry_ms = !retry_ms                   ? RETRY_MIN_MS :
+		   retry_ms * 2 > RETRY_MAX_MS ? RETRY_MAX_MS :
+						 retry_ms * 2;
 	retry_t = time_ms();
 	retry = true;
 }
@@ -89,7 +91,8 @@ static void message_done(int err, void *ctx)
 		return;
 	}
 	retry_ms = 0;
-	if (cal_wanted && map.t6_id && msg[0] == map.t6_id && msg[1] & (MXT_T6_RESET | MXT_T6_CAL)) {
+	if (cal_wanted && map.t6_id && msg[0] == map.t6_id &&
+	    msg[1] & (MXT_T6_RESET | MXT_T6_CAL)) {
 		cal_wanted = false;
 		cal_t = time_ms();
 		cal_due = true;
@@ -99,7 +102,8 @@ static void message_done(int err, void *ctx)
 		was_down = false;
 		push(&t);
 	} else if (msg[0] != 0xff && mxt_decode(&map, msg, wide_x, wide_y, &m) && !m.finger) {
-		struct touch t = { m.down ? (was_down ? TOUCH_MOVE : TOUCH_DOWN) : TOUCH_UP, last_x, last_y, m.down, time_ms() };
+		struct touch t = { m.down ? (was_down ? TOUCH_MOVE : TOUCH_DOWN) : TOUCH_UP, last_x,
+				   last_y, m.down, time_ms() };
 		if (m.down || (m.tap && !was_down)) {
 			t.x = last_x = (int)((uint32_t)m.x * fb.width / (max_x + 1));
 			t.y = last_y = (int)((uint32_t)m.y * fb.panel_height / (max_y + 1));
@@ -149,11 +153,13 @@ static bool mxt_init(void)
 	bool up = power_on();
 	uint8_t info[INFO_SIZE], range[4];
 	static uint8_t table[MXT_MAX_OBJECTS * MXT_OBJECT_SIZE];
-	int ret = i2c_init(BUS, board->touch_pins.i2c.sda, board->touch_pins.i2c.scl, board->touch_pins.i2c.func, BUS_HZ);
+	int ret = i2c_init(BUS, board->touch_pins.i2c.sda, board->touch_pins.i2c.scl,
+			   board->touch_pins.i2c.func, BUS_HZ);
 	if (!ret)
 		ret = rd(INFO_ADDR, info, INFO_SIZE);
 	if (ret) {
-		log_printf("touch: no answer on i2c (%d), line %s\n", ret, up ? "low" : "stayed high");
+		log_printf("touch: no answer on i2c (%d), line %s\n", ret,
+			   up ? "low" : "stayed high");
 		return false;
 	}
 	unsigned objects = info[6];
@@ -163,7 +169,8 @@ static bool mxt_init(void)
 	}
 	for (unsigned off = 0; off < objects * MXT_OBJECT_SIZE; off += TABLE_CHUNK) {
 		unsigned n = objects * MXT_OBJECT_SIZE - off;
-		if ((ret = rd((uint16_t)(TABLE_ADDR + off), table + off, n < TABLE_CHUNK ? n : TABLE_CHUNK)))
+		if ((ret = rd((uint16_t)(TABLE_ADDR + off), table + off,
+			      n < TABLE_CHUNK ? n : TABLE_CHUNK)))
 			return false;
 	}
 	if (!mxt_parse(table, objects, &map) || map.msg_size > MSG_MAX) {
@@ -172,7 +179,8 @@ static bool mxt_init(void)
 	}
 	uint8_t cfg1 = 0;
 	if (map.t100_ids) {
-		if (map.t100_size > MXT_T100_YRANGE + 1 && !rd((uint16_t)(map.t100_addr + MXT_T100_XRANGE), range, 2) &&
+		if (map.t100_size > MXT_T100_YRANGE + 1 &&
+		    !rd((uint16_t)(map.t100_addr + MXT_T100_XRANGE), range, 2) &&
 		    !rd((uint16_t)(map.t100_addr + MXT_T100_YRANGE), range + 2, 2) &&
 		    !rd((uint16_t)(map.t100_addr + MXT_T100_CFG1), &cfg1, 1)) {
 			max_x = (unsigned)(range[0] | range[1] << 8);
@@ -185,8 +193,9 @@ static bool mxt_init(void)
 		}
 		if (!max_x || !max_y)
 			max_x = max_y = 1023;
-	/* Before the 21st byte of T9 there is no range and 10 bits. */
-	} else if (map.t9_size > T9_RANGE + 3 && !rd((uint16_t)(map.t9_addr + T9_RANGE), range, 4)) {
+		/* Before the 21st byte of T9 there is no range and 10 bits. */
+	} else if (map.t9_size > T9_RANGE + 3 &&
+		   !rd((uint16_t)(map.t9_addr + T9_RANGE), range, 4)) {
 		wide_x = mxt_wide(range[1]);
 		wide_y = mxt_wide(range[3]);
 		max_x = (unsigned)(range[0] | range[1] << 8);
@@ -194,16 +203,20 @@ static bool mxt_init(void)
 	}
 	msg_ptr[0] = (uint8_t)map.msg_addr;
 	msg_ptr[1] = (uint8_t)(map.msg_addr >> 8);
-	log_printf("touch: mxt family %02x variant %02x version %02x build %02x, %u objects, %s range %u x %u, ids %u+%u\n",
-		   info[0], info[1], info[2], info[3], objects, map.t100_ids ? "t100" : "t9", max_x, max_y,
-		   map.t100_ids ? map.t100_first_id : map.t9_first_id, map.t100_ids ? map.t100_ids : map.t9_ids);
+	log_printf(
+		"touch: mxt family %02x variant %02x version %02x build %02x, %u objects, %s range %u x %u, ids %u+%u\n",
+		info[0], info[1], info[2], info[3], objects, map.t100_ids ? "t100" : "t9", max_x,
+		max_y, map.t100_ids ? map.t100_first_id : map.t9_first_id,
+		map.t100_ids ? map.t100_ids : map.t9_ids);
 	if (board->touch_pins.own_settings) {
 		for (unsigned i = 0; i < MXT_POWER_WRITES; i++) {
 			uint16_t addr;
 			uint8_t val;
-			kept[i] = mxt_power_write(&map, i, false, &addr, &val) && !rd(addr, &awake[i], 1);
+			kept[i] = mxt_power_write(&map, i, false, &addr, &val) &&
+				  !rd(addr, &awake[i], 1);
 		}
-		log_printf("touch: awake settings %02x %02x %02x %02x, threshold %u\n", awake[0], awake[1], awake[2], awake[3], awake[4]);
+		log_printf("touch: awake settings %02x %02x %02x %02x, threshold %u\n", awake[0],
+			   awake[1], awake[2], awake[3], awake[4]);
 	}
 	gpio_irq_config(GPIO_IRQ, GPIO_IRQ_LEVEL_LOW, attention);
 	gpio_irq_enable(GPIO_IRQ, true);
@@ -280,7 +293,8 @@ static void t100_sleep(bool on, bool wakes)
 			idle = true;
 		} else {
 			if (board->touch_pins.ldo && regulator_off(board->touch_pins.ldo))
-				log_printf("touch: ldo %u off not acknowledged\n", board->touch_pins.ldo);
+				log_printf("touch: ldo %u off not acknowledged\n",
+					   board->touch_pins.ldo);
 			wake_pin_touch(false);
 			retry = false;
 			stopped = true;
@@ -296,7 +310,8 @@ static void t100_sleep(bool on, bool wakes)
 	} else if (stopped) {
 		gpio_set(GPIO_RESET, 0);
 		delay_ms(5);
-		if (board->touch_pins.ldo && regulator_on(board->touch_pins.ldo, board->touch_pins.ldo_uv))
+		if (board->touch_pins.ldo &&
+		    regulator_on(board->touch_pins.ldo, board->touch_pins.ldo_uv))
 			log_printf("touch: ldo %u on not acknowledged\n", board->touch_pins.ldo);
 		delay_ms(10);
 		gpio_set(GPIO_RESET, 1);
@@ -379,8 +394,8 @@ static void fake_poll(void)
 		fake.active = false;
 	} else if (now - fake.last >= 16) {
 		int32_t f = (int32_t)((now - fake.t0) * 1024 / fake.ms);
-		t = (struct touch){ TOUCH_MOVE, fake.x0 + (fake.x1 - fake.x0) * f / 1024, fake.y0 + (fake.y1 - fake.y0) * f / 1024,
-				    true, now };
+		t = (struct touch){ TOUCH_MOVE, fake.x0 + (fake.x1 - fake.x0) * f / 1024,
+				    fake.y0 + (fake.y1 - fake.y0) * f / 1024, true, now };
 		fake.last = now;
 	} else {
 		return;
@@ -425,5 +440,9 @@ static void mxt_stats(uint32_t *att, uint32_t *err)
 	*err = errors;
 }
 
-const struct touch_driver touch_mxt = { .init = mxt_init, .sleep = mxt_sleep, .poll = mxt_poll, .stats = mxt_stats,
-					.next_ms = mxt_next_ms, .inject = mxt_inject };
+const struct touch_driver touch_mxt = { .init = mxt_init,
+					.sleep = mxt_sleep,
+					.poll = mxt_poll,
+					.stats = mxt_stats,
+					.next_ms = mxt_next_ms,
+					.inject = mxt_inject };

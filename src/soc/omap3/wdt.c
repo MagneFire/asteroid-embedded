@@ -4,14 +4,14 @@
  * time: with interrupts off there is the reset alone. */
 #include "asteroid.h"
 
-#define WD_SYSCONFIG	(WDT2_BASE + 0x10)
-#define WD_SYSSTATUS	(WDT2_BASE + 0x14)
-#define WCLR		(WDT2_BASE + 0x24)
-#define WCRR		(WDT2_BASE + 0x28)
-#define WLDR		(WDT2_BASE + 0x2c)
-#define WTGR		(WDT2_BASE + 0x30)
-#define WWPS		(WDT2_BASE + 0x34)
-#define WSPR		(WDT2_BASE + 0x48)
+#define WD_SYSCONFIG (WDT2_BASE + 0x10)
+#define WD_SYSSTATUS (WDT2_BASE + 0x14)
+#define WCLR         (WDT2_BASE + 0x24)
+#define WCRR         (WDT2_BASE + 0x28)
+#define WLDR         (WDT2_BASE + 0x2c)
+#define WTGR         (WDT2_BASE + 0x30)
+#define WWPS         (WDT2_BASE + 0x34)
+#define WSPR         (WDT2_BASE + 0x48)
 
 static void (*bark_fn)(void);
 static uint32_t bark_ms, fed_at, trigger;

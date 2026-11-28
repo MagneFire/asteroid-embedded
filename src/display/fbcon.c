@@ -7,15 +7,15 @@
 #include "display.h"
 #include "font5x12.h"
 
-#define FONT_W 5
-#define FONT_H 12
-#define SCALE 2
-#define CELL_W (FONT_W * SCALE + 2)
-#define CELL_H (FONT_H * SCALE + 2)
+#define FONT_W   5
+#define FONT_H   12
+#define SCALE    2
+#define CELL_W   (FONT_W * SCALE + 2)
+#define CELL_H   (FONT_H * SCALE + 2)
 #define MAX_COLS 64
 #define MAX_ROWS 32
-#define FG 0x00ffffffu
-#define BG 0x00000000u
+#define FG       0x00ffffffu
+#define BG       0x00000000u
 
 static char grid[MAX_ROWS][MAX_COLS];
 static unsigned cols, rows, x0, y0, cx, cy;
@@ -24,7 +24,9 @@ static bool ready, overlay;
 static void draw_glyph(uint32_t *buf, unsigned col, unsigned row, char ch, bool bg)
 {
 	unsigned px = x0 + col * CELL_W, py = y0 + row * CELL_H;
-	const unsigned *g = font5x12 + 2 * ((unsigned char)ch < 32 || (unsigned char)ch > 127 ? 0 : (unsigned char)ch - 32);
+	const unsigned *g = font5x12 + 2 * ((unsigned char)ch < 32 || (unsigned char)ch > 127 ?
+						    0 :
+						    (unsigned char)ch - 32);
 	for (unsigned y = 0; y < FONT_H; y++) {
 		unsigned bits = g[y / 6] >> (FONT_W * (y % 6));
 		for (unsigned x = 0; x < FONT_W; x++) {
@@ -33,7 +35,8 @@ static void draw_glyph(uint32_t *buf, unsigned col, unsigned row, char ch, bool 
 				continue;
 			uint32_t c = on ? FG : BG;
 			for (unsigned sy = 0; sy < SCALE; sy++) {
-				uint32_t *p = buf + (py + y * SCALE + sy) * fb.stride + px + x * SCALE;
+				uint32_t *p =
+					buf + (py + y * SCALE + sy) * fb.stride + px + x * SCALE;
 				for (unsigned sx = 0; sx < SCALE; sx++)
 					p[sx] = c;
 			}
@@ -68,8 +71,10 @@ void fbcon_init(void)
 	unsigned box = side * 80 / 100;
 	cols = box / CELL_W;
 	rows = box / CELL_H;
-	if (cols > MAX_COLS) cols = MAX_COLS;
-	if (rows > MAX_ROWS) rows = MAX_ROWS;
+	if (cols > MAX_COLS)
+		cols = MAX_COLS;
+	if (rows > MAX_ROWS)
+		rows = MAX_ROWS;
 	x0 = (fb.width - cols * CELL_W) / 2;
 	y0 = (fb.height - rows * CELL_H) / 2;
 	memset(grid, 0, sizeof grid);
@@ -77,7 +82,10 @@ void fbcon_init(void)
 	ready = true;
 }
 
-void fbcon_set_overlay(bool on) { overlay = on; }
+void fbcon_set_overlay(bool on)
+{
+	overlay = on;
+}
 
 /* Only the text, on its own screen, whatever was shown. */
 void fbcon_fault(const char *s)

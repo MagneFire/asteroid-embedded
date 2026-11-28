@@ -17,7 +17,8 @@ static int length(const uint8_t **p, const uint8_t *end, size_t *len)
 	return 0;
 }
 
-int lz4_block_decode(const uint8_t *in, size_t in_len, uint8_t *out, size_t out_cap, size_t *out_len)
+int lz4_block_decode(const uint8_t *in, size_t in_len, uint8_t *out, size_t out_cap,
+		     size_t *out_len)
 {
 	const uint8_t *p = in, *end = in + in_len;
 	size_t o = 0;

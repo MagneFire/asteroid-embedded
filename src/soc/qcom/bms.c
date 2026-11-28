@@ -10,68 +10,72 @@
  * register, so it survives a reset. */
 #include "asteroid.h"
 
-#define BMS_CC_DATA_CTL		0x004042
-#define BMS_CC_CLEAR_CTL	0x004043
-#define BMS_CC_DATA0		0x00408a
-#define BMS_OCV_FOR_SOC		0x004090
-#define BMS_VSENSE_AVG		0x004098
-#define BMS_SOC_STORAGE		0x0040b0
-#define BMS_IAVG_STORAGE	0x0040b1
-#define HOLD_OREG_DATA		BIT(0)
-#define CLEAR_CC		BIT(7)
-#define CLEAR_SW_CC		BIT(6)
-#define BMS_IADC_CH_SEL		0x003848
-#define BMS_IADC_EXT_RSENSE	1
+#define BMS_CC_DATA_CTL     0x004042
+#define BMS_CC_CLEAR_CTL    0x004043
+#define BMS_CC_DATA0        0x00408a
+#define BMS_OCV_FOR_SOC     0x004090
+#define BMS_VSENSE_AVG      0x004098
+#define BMS_SOC_STORAGE     0x0040b0
+#define BMS_IAVG_STORAGE    0x0040b1
+#define HOLD_OREG_DATA      BIT(0)
+#define CLEAR_CC            BIT(7)
+#define CLEAR_SW_CC         BIT(6)
+#define BMS_IADC_CH_SEL     0x003848
+#define BMS_IADC_EXT_RSENSE 1
 
-#define CHAN_DIE_TEMP		8
-#define CHAN_REF_625MV		9
-#define CHAN_REF_1250MV		10
-#define CHAN_GND_REF		14
-#define CHAN_VDD_VADC		15
-#define CHAN_VBAT_SNS		6
-#define CHAN_BATT_THERM		0x30
-#define CHAN_BATT_ID		0x31
+#define CHAN_DIE_TEMP   8
+#define CHAN_REF_625MV  9
+#define CHAN_REF_1250MV 10
+#define CHAN_GND_REF    14
+#define CHAN_VDD_VADC   15
+#define CHAN_VBAT_SNS   6
+#define CHAN_BATT_THERM 0x30
+#define CHAN_BATT_ID    0x31
 
-#define RSENSE_UOHM		((int)board->rsense_uohm)
-#define V_CUTOFF_UV		(board->battery->cutoff_uv)
-#define V_MAX_UV		4350000
-#define CHG_TERM_UA		20000
-#define TRIM_SEC		300
-#define FLAT_OCV_UV		3800000
-#define LOW_VOLTAGE_UV		(board->battery->low_uv)
-#define ADJUST_SOC_LOW		15
-#define HOLD_SOC_EST		3
-#define LOW_OCV_CORR_UV		100
-#define HIGH_OCV_CORR_UV	250
-#define SHUTDOWN_SOC_LIMIT	50
-#define CALC_MS			20000
-#define LOW_SOC_CALC_MS		5000
-#define LOW_SOC			15
-#define LOW_VOLTAGE_CALC_MS	1000
-#define MIN_IAVG_MA		60
-#define IAVG_STEP_MA		10
-#define IAVG_SAMPLES		16
-#define CUTOFF_DELTA_UV		50000
-#define OCV_VBAT_MAX_DELTA_UV	200000
-#define CUTOFF_CONFIRM		4
-#define PROTECT_UV		3250000
-#define PROTECT_COUNT		10
-#define HOLD_DROP		6
-#define CHARGER_GONE_HOLD_S	10
-#define NONE			(-1000)
+#define RSENSE_UOHM           ((int)board->rsense_uohm)
+#define V_CUTOFF_UV           (board->battery->cutoff_uv)
+#define V_MAX_UV              4350000
+#define CHG_TERM_UA           20000
+#define TRIM_SEC              300
+#define FLAT_OCV_UV           3800000
+#define LOW_VOLTAGE_UV        (board->battery->low_uv)
+#define ADJUST_SOC_LOW        15
+#define HOLD_SOC_EST          3
+#define LOW_OCV_CORR_UV       100
+#define HIGH_OCV_CORR_UV      250
+#define SHUTDOWN_SOC_LIMIT    50
+#define CALC_MS               20000
+#define LOW_SOC_CALC_MS       5000
+#define LOW_SOC               15
+#define LOW_VOLTAGE_CALC_MS   1000
+#define MIN_IAVG_MA           60
+#define IAVG_STEP_MA          10
+#define IAVG_SAMPLES          16
+#define CUTOFF_DELTA_UV       50000
+#define OCV_VBAT_MAX_DELTA_UV 200000
+#define CUTOFF_CONFIRM        4
+#define PROTECT_UV            3250000
+#define PROTECT_COUNT         10
+#define HOLD_DROP             6
+#define CHARGER_GONE_HOLD_S   10
+#define NONE                  (-1000)
 
 /* The cell's tables, from the board. */
-#define lut_temp	(board->battery->lut_temp)
-#define lut_pc		(board->battery->lut_pc)
-#define fcc_mah		(board->battery->fcc_mah)
-#define ocv_mv		(board->battery->ocv_mv)
+#define lut_temp (board->battery->lut_temp)
+#define lut_pc   (board->battery->lut_pc)
+#define fcc_mah  (board->battery->fcc_mah)
+#define ocv_mv   (board->battery->ocv_mv)
 
 /* Battery thermistor: 0.1 C against mV at the ADC input, with a 68 kOhm
  * pull-up to 1.8 V. */
-static const struct { int16_t t; int16_t mv; } therm[] = {
-	{ -250, 1566 }, { -200, 1513 }, { -150, 1453 }, { -100, 1389 }, { -50, 1320 }, { 0, 1249 }, { 50, 1177 },
-	{ 100, 1107 }, { 150, 1039 }, { 200, 974 }, { 250, 914 }, { 300, 860 }, { 350, 811 }, { 400, 767 },
-	{ 450, 728 }, { 500, 694 }, { 550, 664 }, { 600, 638 }, { 650, 615 }, { 700, 595 },
+static const struct {
+	int16_t t;
+	int16_t mv;
+} therm[] = {
+	{ -250, 1566 }, { -200, 1513 }, { -150, 1453 }, { -100, 1389 }, { -50, 1320 },
+	{ 0, 1249 },    { 50, 1177 },   { 100, 1107 },  { 150, 1039 },  { 200, 974 },
+	{ 250, 914 },   { 300, 860 },   { 350, 811 },   { 400, 767 },   { 450, 728 },
+	{ 500, 694 },   { 550, 664 },   { 600, 638 },   { 650, 615 },   { 700, 595 },
 };
 
 static const struct battery_cell *cell;
@@ -80,14 +84,16 @@ static int last_ocv_uv, last_ocv_temp, ocv_reading_at_100 = -1, prev_ocv_raw = -
 static int64_t sw_cc_uah;
 static int last_cc_uah;
 static bool have_last_cc;
-static uint32_t tm_sec, last_recalc_sec, last_change_sec, charge_start_sec, charger_gone_sec, poll_sec, trim_sec;
+static uint32_t tm_sec, last_recalc_sec, last_change_sec, charge_start_sec, charger_gone_sec,
+	poll_sec, trim_sec;
 static int iavg_samples[IAVG_SAMPLES], iavg_index, iavg_num;
 static bool first_uuc = true, first_soc = true;
 static int prev_pc_unusable = NONE, prev_uuc_iavg_ma;
 static int shutdown_soc, shutdown_iavg_ma = MIN_IAVG_MA;
 static bool shutdown_soc_invalid;
 static int calculated_soc = NONE, last_soc = NONE, last_soc_est = NONE, held_soc = NONE;
-static int soc_at_cv = NONE, prev_chg_soc = NONE, ibat_at_cv_ua, prev_terminal_uv, system_load_count;
+static int soc_at_cv = NONE, prev_chg_soc = NONE, ibat_at_cv_ua, prev_terminal_uv,
+	   system_load_count;
 static int charging_adjusted_ocv = NONE, catch_up_sec;
 static bool done_charging, last_soc_invalid, last_soc_unbound, was_charging, low_voltage;
 static int cutoff_count, bad_voltage_count;
@@ -207,7 +213,10 @@ static int interpolate_pc(int t, int mv)
 			return lut_pc[30];
 		for (int i = 0; i < 31; i++)
 			if (mv >= ocv_mv[i][j])
-				return mv == ocv_mv[i][j] ? lut_pc[i] : lerp(lut_pc[i], ocv_mv[i][j], lut_pc[i - 1], ocv_mv[i - 1][j], mv);
+				return mv == ocv_mv[i][j] ?
+					       lut_pc[i] :
+					       lerp(lut_pc[i], ocv_mv[i][j], lut_pc[i - 1],
+						    ocv_mv[i - 1][j], mv);
 	}
 	if (mv >= ocv_mv[0][j])
 		return lut_pc[0];
@@ -254,7 +263,8 @@ static void vadc_calibrate(void)
 	v0625_uv = code_uv(c625);
 	v1250_uv = code_uv(c1250);
 	if (c1250 > c625 && code > 0)
-		die_mc = (int)(((int64_t)(code - c625) * 625000 / (c1250 - c625) + 625000) / 2 - 273160);
+		die_mc = (int)(((int64_t)(code - c625) * 625000 / (c1250 - c625) + 625000) / 2 -
+			       273160);
 }
 
 static int ratiometric_mv(uint8_t chan)
@@ -266,8 +276,15 @@ static int ratiometric_mv(uint8_t chan)
 	return (code - gnd) * 1800 / (vdd - gnd);
 }
 
-static int therm_t(unsigned i) { return board->therm ? board->therm[i].decidegrees : therm[i].t; }
-static int therm_mv(unsigned i) { return board->therm ? board->therm[i].mv : therm[i].mv; }
+static int therm_t(unsigned i)
+{
+	return board->therm ? board->therm[i].decidegrees : therm[i].t;
+}
+
+static int therm_mv(unsigned i)
+{
+	return board->therm ? board->therm[i].mv : therm[i].mv;
+}
 
 bool pmic_battery_temp(int *t)
 {
@@ -283,7 +300,9 @@ bool pmic_battery_temp(int *t)
 	else if (i == n)
 		*t = therm_t(i - 1);
 	else
-		*t = (therm_t(i) - therm_t(i - 1)) * (mv - therm_mv(i - 1)) / (therm_mv(i) - therm_mv(i - 1)) + therm_t(i - 1);
+		*t = (therm_t(i) - therm_t(i - 1)) * (mv - therm_mv(i - 1)) /
+			     (therm_mv(i) - therm_mv(i - 1)) +
+		     therm_t(i - 1);
 	return true;
 }
 
@@ -395,7 +414,8 @@ static void read_raw(int *ocv_raw, int64_t *cc)
 	spmi_read(BMS_CC_DATA0, c, 5);
 	pmic_write(BMS_CC_DATA_CTL, 0);
 	*ocv_raw = o[0] | o[1] << 8;
-	uint64_t v = c[0] | (uint64_t)c[1] << 8 | (uint64_t)c[2] << 16 | (uint64_t)c[3] << 24 | (uint64_t)(c[4] & 0xf) << 32;
+	uint64_t v = c[0] | (uint64_t)c[1] << 8 | (uint64_t)c[2] << 16 | (uint64_t)c[3] << 24 |
+		     (uint64_t)(c[4] & 0xf) << 32;
 	*cc = (int64_t)(v << 28) >> 28;
 }
 
@@ -488,7 +508,8 @@ static int unusable_charge(struct params *p)
 	prev_uuc_iavg_ma = ma;
 
 	int max_change = p->delta_s / 60 > 1 ? p->delta_s / 60 : 1;
-	if (first_uuc || prev_pc_unusable == NONE || iabs(prev_pc_unusable - pc_unusable) <= max_change) {
+	if (first_uuc || prev_pc_unusable == NONE ||
+	    iabs(prev_pc_unusable - pc_unusable) <= max_change) {
 		prev_pc_unusable = pc_unusable;
 		return uuc;
 	}
@@ -587,7 +608,8 @@ static int adjust_soc(struct params *p, int soc)
 	low_voltage = vbat <= LOW_VOLTAGE_UV;
 	int ocv_est = vbat + ibat * p->rbatt_mohm / 1000;
 	int pc_est = calculate_pc(ocv_est, temp);
-	int soc_est = bound_soc((int)(((int64_t)p->fcc_uah * pc_est - (int64_t)p->uuc_uah * 100) / (p->fcc_uah - p->uuc_uah)));
+	int soc_est = bound_soc((int)(((int64_t)p->fcc_uah * pc_est - (int64_t)p->uuc_uah * 100) /
+				      (p->fcc_uah - p->uuc_uah)));
 	int limit = (ibat + (ibat < 0 ? -500 : 500)) / 1000;
 
 	if (status == BAT_CHARGING) {
@@ -630,13 +652,16 @@ static int adjust_soc(struct params *p, int soc)
 	if (last_ocv_uv >= V_MAX_UV)
 		last_ocv_uv = V_MAX_UV;
 	pc_new = calculate_pc(last_ocv_uv, last_ocv_temp);
-	int soc_new = (p->fcc_uah * pc_new / 100 - p->cc_uah - p->uuc_uah) * 100 / (p->fcc_uah - p->uuc_uah);
+	int soc_new = (p->fcc_uah * pc_new / 100 - p->cc_uah - p->uuc_uah) * 100 /
+		      (p->fcc_uah - p->uuc_uah);
 	if (soc_new == 0 && soc_est >= HOLD_SOC_EST)
 		soc_new = 1;
 	soc = soc_new;
 
 check_cutoff:;
-	int est = ocv_est > vbat && ocv_est > vbat + OCV_VBAT_MAX_DELTA_UV ? vbat + OCV_VBAT_MAX_DELTA_UV : ocv_est;
+	int est = ocv_est > vbat && ocv_est > vbat + OCV_VBAT_MAX_DELTA_UV ?
+			  vbat + OCV_VBAT_MAX_DELTA_UV :
+			  ocv_est;
 	if (est > V_CUTOFF_UV + CUTOFF_DELTA_UV && soc <= 0 && !at_cutoff) {
 		soc = 1;
 		last_ocv_uv = find_ocv_for_pc(temp, find_pc_for_soc(p, soc));
@@ -663,7 +688,9 @@ out:
 			for (int i = 0; i < 5; i++)
 				sum += vbat_uv();
 			if (sum / 5 < PROTECT_UV)
-				bad_voltage_count = bad_voltage_count + 1 < PROTECT_COUNT ? bad_voltage_count + 1 : PROTECT_COUNT;
+				bad_voltage_count = bad_voltage_count + 1 < PROTECT_COUNT ?
+							    bad_voltage_count + 1 :
+							    PROTECT_COUNT;
 			else
 				bad_voltage_count = 0;
 			if (bad_voltage_count >= PROTECT_COUNT)
@@ -680,7 +707,8 @@ out:
 static void backup_soc(int soc)
 {
 	int ma = prev_uuc_iavg_ma;
-	pmic_write(BMS_IAVG_STORAGE, ma > MIN_IAVG_MA ? (uint8_t)((ma - MIN_IAVG_MA) / IAVG_STEP_MA) : 0);
+	pmic_write(BMS_IAVG_STORAGE,
+		   ma > MIN_IAVG_MA ? (uint8_t)((ma - MIN_IAVG_MA) / IAVG_STEP_MA) : 0);
 	uint8_t v = temp > 50 ? (uint8_t)((soc + 1) << 1) : 0xfe;
 	pmic_write(BMS_SOC_STORAGE, (pmic_read(BMS_SOC_STORAGE) & 1) | v);
 }
@@ -701,15 +729,19 @@ static void report_soc(void)
 				catch_up_sec = 0;
 			charge_start_sec = change;
 		}
-		charge_time = (int)(change - charge_start_sec) < 600 ? (int)(change - charge_start_sec) : 600;
+		charge_time = (int)(change - charge_start_sec) < 600 ?
+				      (int)(change - charge_start_sec) :
+				      600;
 		if (last_soc == soc)
 			catch_up_sec = 0;
 	}
 	if (last_soc != NONE) {
 		if (last_soc < soc && !(charging || (last_soc_unbound && was_charging)))
 			soc = last_soc;
-		else if (last_soc < soc && soc != 100 && catch_up_sec && charge_time <= catch_up_sec)
-			soc = ((catch_up_sec - charge_time) * last_soc + charge_time * soc) / catch_up_sec;
+		else if (last_soc < soc && soc != 100 && catch_up_sec &&
+			 charge_time <= catch_up_sec)
+			soc = ((catch_up_sec - charge_time) * last_soc + charge_time * soc) /
+			      catch_up_sec;
 		int step = iabs(last_soc - soc), max = low_voltage ? since : since / 5;
 		if (step > max)
 			step = max;
@@ -748,7 +780,8 @@ static int recalculate(bool first)
 		if (first_soc && soc != shutdown_soc && !shutdown_soc_invalid) {
 			last_ocv_uv = find_ocv_for_pc(temp, find_pc_for_soc(&p, shutdown_soc));
 			p.ocv_charge_uah = find_ocv_charge_for_soc(&p, shutdown_soc);
-			int ruc = p.ocv_charge_uah - p.cc_uah - p.uuc_uah, usable = p.fcc_uah - p.uuc_uah;
+			int ruc = p.ocv_charge_uah - p.cc_uah - p.uuc_uah,
+			    usable = p.fcc_uah - p.uuc_uah;
 			soc = (ruc * 100 + (ruc < 0 ? -usable : usable) / 2) / usable;
 		}
 		if (!(first_soc && !shutdown_soc_invalid))
@@ -770,13 +803,15 @@ static int recalculate(bool first)
 	/* Unchanged it is logged every 10 minutes, not each 20 s. */
 	static int logged_soc = NONE, logged_calculated = NONE;
 	static uint32_t logged_sec;
-	if (last_soc != logged_soc || calculated_soc != logged_calculated || now_sec() - logged_sec >= 600) {
+	if (last_soc != logged_soc || calculated_soc != logged_calculated ||
+	    now_sec() - logged_sec >= 600) {
 		logged_soc = last_soc;
 		logged_calculated = calculated_soc;
 		logged_sec = now_sec();
-		log_printf("bms: %d%% (calculated %d%%), ocv %d uV, cc %d uAh, fcc %d uAh, uuc %d uAh, iavg %d mA, rbatt %d mOhm, %d.%d C\n",
-			   last_soc, calculated_soc, last_ocv_uv, p.cc_uah, p.fcc_uah, p.uuc_uah, p.iavg_ua / 1000,
-			   p.rbatt_mohm, temp / 10, iabs(temp % 10));
+		log_printf(
+			"bms: %d%% (calculated %d%%), ocv %d uV, cc %d uAh, fcc %d uAh, uuc %d uAh, iavg %d mA, rbatt %d mOhm, %d.%d C\n",
+			last_soc, calculated_soc, last_ocv_uv, p.cc_uah, p.fcc_uah, p.uuc_uah,
+			p.iavg_ua / 1000, p.rbatt_mohm, temp / 10, iabs(temp % 10));
 	}
 	last_recalc_sec = now_sec();
 	first_soc = first_uuc = false;
@@ -823,7 +858,8 @@ static void select_rsense(void)
 	pmic_write(BMS_CC_CLEAR_CTL, CLEAR_CC | CLEAR_SW_CC);
 	delay_us(100);
 	pmic_write(BMS_CC_CLEAR_CTL, 0);
-	log_printf("bms: counters moved to the external sense resistor (was channel %u)\n", sel & 7);
+	log_printf("bms: counters moved to the external sense resistor (was channel %u)\n",
+		   sel & 7);
 }
 
 void bms_init(void)
@@ -831,7 +867,8 @@ void bms_init(void)
 	select_rsense();
 	pmic_iadc_trim();
 	trim_sec = now_sec();
-	int ohm = ratiometric_mv(CHAN_BATT_ID), kohm = ohm > 0 && ohm < 1800 ? 68 * ohm / (1800 - ohm) : 0;
+	int ohm = ratiometric_mv(CHAN_BATT_ID),
+	    kohm = ohm > 0 && ohm < 1800 ? 68 * ohm / (1800 - ohm) : 0;
 	const struct board_battery *b = board->battery;
 	cell = &b->cells[0];
 	for (unsigned i = 1; i < b->ncells; i++)
@@ -843,11 +880,14 @@ void bms_init(void)
 	usb_was = vbus_present();
 	shutdown_iavg_ma = MIN_IAVG_MA;
 	int raw = recalculate(true);
-	log_printf("bms: cell %s (id %d kOhm), stored %d%%, raw %d%%\n", cell->name, kohm, stored_soc, raw);
+	log_printf("bms: cell %s (id %d kOhm), stored %d%%, raw %d%%\n", cell->name, kohm,
+		   stored_soc, raw);
 	shutdown_soc = stored_soc;
-	shutdown_soc_invalid = stored_soc == NONE || stored_soc > 100 || iabs(stored_soc - raw) > SHUTDOWN_SOC_LIMIT;
+	shutdown_soc_invalid = stored_soc == NONE || stored_soc > 100 ||
+			       iabs(stored_soc - raw) > SHUTDOWN_SOC_LIMIT;
 	if (!shutdown_soc_invalid)
-		shutdown_iavg_ma = iavg == 0 || iavg == 0xff ? MIN_IAVG_MA : MIN_IAVG_MA + IAVG_STEP_MA * iavg;
+		shutdown_iavg_ma = iavg == 0 || iavg == 0xff ? MIN_IAVG_MA :
+							       MIN_IAVG_MA + IAVG_STEP_MA * iavg;
 	recalculate(false);
 	poll_sec = now_sec();
 }

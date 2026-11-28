@@ -21,11 +21,18 @@
 #include "sched.h"
 
 static int failures;
-#define CHECK(x) do { if (!(x)) { printf("%s:%d: %s\n", __FILE__, __LINE__, #x); failures++; } } while (0)
+#define CHECK(x)                                                       \
+	do {                                                           \
+		if (!(x)) {                                            \
+			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
+			failures++;                                    \
+		}                                                      \
+	} while (0)
 
 /* deamonserver's packet: the header, then 112 payload bytes in the first
  * 120-byte part and 120 in each after it; it writes 121 bytes a part. */
-static unsigned ap_write_parts(const uint8_t *payload, unsigned len, uint16_t seq, uint8_t parts[][121])
+static unsigned ap_write_parts(const uint8_t *payload, unsigned len, uint16_t seq,
+			       uint8_t parts[][121])
 {
 	uint8_t frame[WIRE_FRAME_MAX];
 	wire_header_put(frame, seq, 0, payload, len);
@@ -34,7 +41,8 @@ static unsigned ap_write_parts(const uint8_t *payload, unsigned len, uint16_t se
 	for (unsigned i = 0; i < n; i++) {
 		memset(parts[i], 0, 120);
 		parts[i][120] = 0xa5;
-		unsigned off = i * 120, k = WIRE_HEADER + len - off < 120 ? WIRE_HEADER + len - off : 120;
+		unsigned off = i * 120,
+			 k = WIRE_HEADER + len - off < 120 ? WIRE_HEADER + len - off : 120;
 		memcpy(parts[i], frame + off, k);
 	}
 	return n;
@@ -42,7 +50,8 @@ static unsigned ap_write_parts(const uint8_t *payload, unsigned len, uint16_t se
 
 /* What the AP's 256-byte read sees after the MCU staged a part: the
  * direct area first, its FIFO bytes from 126, and what it keeps of it. */
-static void ap_read(const uint8_t *direct, unsigned dn, const uint8_t *fifo, unsigned fn, uint8_t *kept)
+static void ap_read(const uint8_t *direct, unsigned dn, const uint8_t *fifo, unsigned fn,
+		    uint8_t *kept)
 {
 	uint8_t buf[256];
 	memset(buf, 0xee, sizeof buf);
@@ -63,7 +72,8 @@ static void roundtrip_write(unsigned len)
 	wire_rx_start(&rx);
 	enum wire_error err = WIRE_BAD_SUM;
 	for (unsigned i = 0; i < n; i++)
-		CHECK(wire_rx_part(&rx, parts[i], &err) == (i + 1 < n ? WIRE_RX_MORE : WIRE_RX_DONE));
+		CHECK(wire_rx_part(&rx, parts[i], &err) ==
+		      (i + 1 < n ? WIRE_RX_MORE : WIRE_RX_DONE));
 	CHECK(err == WIRE_OK && rx.h.len == len && rx.h.seq == 9);
 	CHECK(!memcmp(rx.buf + WIRE_HEADER, payload, len));
 }
@@ -86,13 +96,18 @@ static void roundtrip_read(unsigned len)
 	}
 	CHECK(!memcmp(got, frame, total));
 	struct wire_header h;
-	CHECK(wire_header_get(got, &h) == WIRE_OK && h.len == len && h.seq == 3 && h.flags == WIRE_FLAG_RESYNC);
+	CHECK(wire_header_get(got, &h) == WIRE_OK && h.len == len && h.seq == 3 &&
+	      h.flags == WIRE_FLAG_RESYNC);
 	CHECK(wire_sum(got + WIRE_HEADER, h.len) == h.sum);
 }
 
 /* The AsteroidOS backend's parse of 377: varints, one nested time with
  * the time in field 2 and the zone in field 3. */
-struct ap_reply { int mode, last_mode, reboot; int64_t time; int zone; };
+struct ap_reply {
+	int mode, last_mode, reboot;
+	int64_t time;
+	int zone;
+};
 
 static uint64_t ap_varint(const uint8_t *p, unsigned n, unsigned *i)
 {
@@ -114,11 +129,13 @@ static void ap_parse(const uint8_t *p, unsigned n, struct ap_reply *r)
 		if ((key & 7) == 2) {
 			if ((key >> 3) == 4)
 				for (unsigned j = i; j < i + v;) {
-					uint64_t k = ap_varint(p, i + v, &j), w = ap_varint(p, i + v, &j);
+					uint64_t k = ap_varint(p, i + v, &j),
+						 w = ap_varint(p, i + v, &j);
 					if ((k >> 3) == 2)
 						r->time = (int32_t)w;
 					else if ((k >> 3) == 3)
-						r->zone = (int32_t)((uint32_t)w >> 1 ^ -((uint32_t)w & 1));
+						r->zone = (int32_t)((uint32_t)w >> 1 ^
+								    -((uint32_t)w & 1));
 				}
 			i += v;
 		} else if ((key >> 3) == 1)
@@ -130,14 +147,23 @@ static void ap_parse(const uint8_t *p, unsigned n, struct ap_reply *r)
 	}
 }
 
-#define STORE_WAIT_MS 13000
+#define STORE_WAIT_MS  13000
 #define ESCAPE_TEST_MS 6000
-enum { UP_INT = 29, DN_INT = 30, DN_ACK = 31, UP_ACK = 33, PINS = 64 };
-#define OWN 36
+
+enum {
+	UP_INT = 29,
+	DN_INT = 30,
+	DN_ACK = 31,
+	UP_ACK = 33,
+	PINS = 64
+};
+
+#define OWN      36
 #define MOTOR_EN 26
 static const struct board test_board = {
 	.ap_link = { UP_INT, UP_ACK, DN_INT, DN_ACK, OWN, 14 },
-	.motor = &motor_aw8624, .motor_pins = { .i2c = { .bus = 0, .sda = 6, .scl = 5, .addr = 0x5a }, .enable = MOTOR_EN },
+	.motor = &motor_aw8624,
+	.motor_pins = { .i2c = { .bus = 0, .sda = 6, .scl = 5, .addr = 0x5a }, .enable = MOTOR_EN },
 };
 const struct board *board = &test_board;
 
@@ -164,14 +190,44 @@ static int mag_result = AK09918_OK;
 static bool light_shared, light_fails;
 static int32_t lux = -1;
 
-uint32_t time_ms(void) { return now_ms += ms_per_read; }
-uint32_t time_us(void) { return now_ms * 1000 + extra_us; }
-uint32_t irq_save(void) { return 0; }
-void irq_restore(uint32_t s) {}
-bool sched_add(struct sched_task *t) { return true; }
-void sched_post(const struct sched_task *t) {}
-void gpio_config(unsigned n, unsigned func, unsigned dir, unsigned pull, unsigned drive_ma) { outputs[n] = dir == GPIO_OUTPUT; }
-int i2c_init(unsigned bus, unsigned sda, unsigned scl, unsigned func, uint32_t bus_hz) { return 0; }
+uint32_t time_ms(void)
+{
+	return now_ms += ms_per_read;
+}
+
+uint32_t time_us(void)
+{
+	return now_ms * 1000 + extra_us;
+}
+
+uint32_t irq_save(void)
+{
+	return 0;
+}
+
+void irq_restore(uint32_t s)
+{
+}
+
+bool sched_add(struct sched_task *t)
+{
+	return true;
+}
+
+void sched_post(const struct sched_task *t)
+{
+}
+
+void gpio_config(unsigned n, unsigned func, unsigned dir, unsigned pull, unsigned drive_ma)
+{
+	outputs[n] = dir == GPIO_OUTPUT;
+}
+
+int i2c_init(unsigned bus, unsigned sda, unsigned scl, unsigned func, uint32_t bus_hz)
+{
+	return 0;
+}
+
 /* The AW8624 answers with its ID, but for the next i2c_fails transfers. */
 int i2c_xfer(unsigned bus, uint8_t addr, const uint8_t *w, unsigned wn, uint8_t *r, unsigned rn)
 {
@@ -183,25 +239,71 @@ int i2c_xfer(unsigned bus, uint8_t addr, const uint8_t *w, unsigned wn, uint8_t 
 		r[0] = 0x24;
 	return 0;
 }
-unsigned gpio_get(unsigned n) { return levels[n]; }
-void gpio_set(unsigned n, unsigned v) { levels[n] = v; }
-void delay_ms(uint32_t ms) {}
-void gpio_irq_config(unsigned n, unsigned type, void (*fn)(unsigned n)) { irq_fn[n] = fn; }
-void gpio_irq_enable(unsigned n, bool on) { irq_on[n] = on; }
-void ios_init(void (*fn)(uint32_t status)) { ios_fn = fn; }
-uint32_t ios_interrupts(void) { return 0; }
-void ios_read(unsigned off, uint8_t *p, unsigned n) { memcpy(p, lram + off, n); }
+
+unsigned gpio_get(unsigned n)
+{
+	return levels[n];
+}
+
+void gpio_set(unsigned n, unsigned v)
+{
+	levels[n] = v;
+}
+
+void delay_ms(uint32_t ms)
+{
+}
+
+void gpio_irq_config(unsigned n, unsigned type, void (*fn)(unsigned n))
+{
+	irq_fn[n] = fn;
+}
+
+void gpio_irq_enable(unsigned n, bool on)
+{
+	irq_on[n] = on;
+}
+
+void ios_init(void (*fn)(uint32_t status))
+{
+	ios_fn = fn;
+}
+
+uint32_t ios_interrupts(void)
+{
+	return 0;
+}
+
+void ios_read(unsigned off, uint8_t *p, unsigned n)
+{
+	memcpy(p, lram + off, n);
+}
+
 void ios_stage(const uint8_t *direct, unsigned dn, const uint8_t *fifo, unsigned fn)
 {
 	memcpy(staged, direct, dn);
 	memcpy(staged + dn, fifo, fn);
 	staged_n = dn + fn;
 }
+
 static const char *kv_take, *kv_fade;
 static uint32_t frames_shown, fade_asked;
-uint32_t display_frames(void) { return frames_shown; }
-void power_fade_in(uint32_t ms) { fade_asked = ms; }
-void power_fade_shown(uint32_t now) { (void)now; }
+
+uint32_t display_frames(void)
+{
+	return frames_shown;
+}
+
+void power_fade_in(uint32_t ms)
+{
+	fade_asked = ms;
+}
+
+void power_fade_shown(uint32_t now)
+{
+	(void)now;
+}
+
 int kv_get(const char *key, void *buf, unsigned size)
 {
 	if (!strcmp(key, "ap.mode") && kv_mode >= 0) {
@@ -218,6 +320,7 @@ int kv_get(const char *key, void *buf, unsigned size)
 	}
 	return -2;
 }
+
 int kv_set(const char *key, const void *val, unsigned len)
 {
 	kv_sets++;
@@ -230,6 +333,7 @@ int kv_set(const char *key, const void *val, unsigned len)
 		memcpy(&kv_zone, val, sizeof kv_zone);
 	return 0;
 }
+
 void log_printf(const char *fmt, ...)
 {
 	if (!getenv("VERBOSE"))
@@ -239,64 +343,152 @@ void log_printf(const char *fmt, ...)
 	vprintf(fmt, ap);
 	va_end(ap);
 }
-const char *log_previous_record(void) { return NULL; }
-uint32_t reset_status(void) { return reset_bits; }
-uint32_t rtc_read(void) { return rtc_last; }
+
+const char *log_previous_record(void)
+{
+	return NULL;
+}
+
+uint32_t reset_status(void)
+{
+	return reset_bits;
+}
+
+uint32_t rtc_read(void)
+{
+	return rtc_last;
+}
+
 static char noted[64];
-void events_note(const char *what) { snprintf(noted, sizeof noted, "%s", what); }
-bool rtc_valid(void) { return rtc_writes != 0; }
+
+void events_note(const char *what)
+{
+	snprintf(noted, sizeof noted, "%s", what);
+}
+
+bool rtc_valid(void)
+{
+	return rtc_writes != 0;
+}
+
 static bool rtc_ap;
-bool rtc_from_ap(void) { return rtc_ap; }
+
+bool rtc_from_ap(void)
+{
+	return rtc_ap;
+}
+
 void rtc_write_from_ap(uint32_t secs)
 {
 	rtc_write(secs);
 	rtc_ap = true;
 }
+
 void rtc_write(uint32_t secs)
 {
 	rtc_ap = false;
 	rtc_writes++;
 	rtc_last = secs;
 }
-void battery_from_ap(unsigned percent) {}
-void hub_set_time(void) {}
-void hands_set_time(void) {}
-void display_lend(bool to_ap) { display_lent = to_ap; }
-void display_start_lent(void) { display_lent = true; }
-void touch_lend(bool to_ap) { touch_lent = to_ap; }
-void touch_start_lent(void) { touch_lent = true; }
-void power_lend_display(bool on) { power_lent = on; }
+
+void battery_from_ap(unsigned percent)
+{
+}
+
+void hub_set_time(void)
+{
+}
+
+void hands_set_time(void)
+{
+}
+
+void display_lend(bool to_ap)
+{
+	display_lent = to_ap;
+}
+
+void display_start_lent(void)
+{
+	display_lent = true;
+}
+
+void touch_lend(bool to_ap)
+{
+	touch_lent = to_ap;
+}
+
+void touch_start_lent(void)
+{
+	touch_lent = true;
+}
+
+void power_lend_display(bool on)
+{
+	power_lent = on;
+}
+
 static bool bt_lent;
 static unsigned bt_lends;
+
 void action_bluetooth_lend(bool to_ap, uint32_t now)
 {
 	bt_lent = to_ap;
 	bt_lends++;
 }
-void hub_power_down(bool down) { hub_down = down; }
+
+void hub_power_down(bool down)
+{
+	hub_down = down;
+}
+
 bool board_chips_off(void)
 {
 	chips_offs++;
 	return true;
 }
-void iom_stop(unsigned bus) {}
-void power_wake(const char *cause) { wakes++; }
-bool power_key(void) { return key_down; }
+
+void iom_stop(unsigned bus)
+{
+}
+
+void power_wake(const char *cause)
+{
+	wakes++;
+}
+
+bool power_key(void)
+{
+	return key_down;
+}
+
 static bool ap_off_ui;
-void ui_set_ap_off(bool off) { ap_off_ui = off; }
-void hub_accel_share(bool on) { accel_shared = on; }
+
+void ui_set_ap_off(bool off)
+{
+	ap_off_ui = off;
+}
+
+void hub_accel_share(bool on)
+{
+	accel_shared = on;
+}
+
 static int16_t accel_mg[3] = { 0, -1000, 500 };
+
 bool hub_accel(int16_t v[3])
 {
 	memcpy(v, accel_mg, sizeof accel_mg);
 	return accel_shared;
 }
+
 void afe4900_share(bool on)
 {
 	if (on != hr_shared)
 		hr_readings = 0, hr_bpm = HUB_NONE;
 	hr_shared = on;
 }
+
 uint32_t afe4900_rate(uint8_t *status, unsigned *readings)
 {
 	if (status)
@@ -304,6 +496,7 @@ uint32_t afe4900_rate(uint8_t *status, unsigned *readings)
 	*readings = hr_shared ? hr_readings : 0;
 	return hr_bpm;
 }
+
 /* The chips take what they are asked but for the next so many tries. */
 bool lsm6dso_gyro_on(uint32_t period_ms)
 {
@@ -315,13 +508,16 @@ bool lsm6dso_gyro_on(uint32_t period_ms)
 	gyro_period = period_ms;
 	return true;
 }
-#define GYRO_RADS	(LSM6DSO_MDPS_PER_COUNT * 0.001f * 3.14159265f / 180)
+
+#define GYRO_RADS (LSM6DSO_MDPS_PER_COUNT * 0.001f * 3.14159265f / 180)
 static int16_t gyro_counts[3] = { 1000, -500, 0 };
+
 bool lsm6dso_gyro(int16_t v[3])
 {
 	memcpy(v, gyro_counts, sizeof gyro_counts);
 	return gyro_period != 0;
 }
+
 bool ak09918_on(uint32_t period_ms)
 {
 	if (period_ms == mag_period)
@@ -332,11 +528,13 @@ bool ak09918_on(uint32_t period_ms)
 	mag_period = period_ms;
 	return true;
 }
+
 void ak09918_lost(void)
 {
 	mag_losts++;
 	mag_period = 0;
 }
+
 static int16_t mag_counts[3] = { 100, 200, -300 };
 
 /* The chip's counts for a field on Android's axes, distorted as the
@@ -350,7 +548,8 @@ static void set_field(const float f[3], const float iron[3])
 		for (int j = 0; j < 3; j++)
 			m[j][i] = col[j];
 	}
-	float det = m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) +
+	float det = m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) -
+		    m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) +
 		    m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
 	for (int i = 0; i < 3; i++)
 		for (int j = 0; j < 3; j++)
@@ -364,26 +563,63 @@ static void set_field(const float f[3], const float iron[3])
 	mag_counts[1] = (int16_t)lroundf(-raw[0] / 0.15f);
 	mag_counts[2] = (int16_t)lroundf(raw[2] / 0.15f);
 }
+
 int ak09918_read(int16_t v[3])
 {
 	memcpy(v, mag_counts, sizeof mag_counts);
 	return mag_period ? mag_result : AK09918_NONE;
 }
-void ak09918_status(say_fn say) {}
+
+void ak09918_status(say_fn say)
+{
+}
+
 void tsl258x_share(bool on)
 {
 	light_tries++;
 	light_shared = on;
 }
-bool tsl258x_settled(void) { return !light_fails; }
-void tsl258x_lost(void) { light_losts++; }
-int32_t light_finish(void) { return light_shared ? lux : -1; }
-uint32_t hub_steps(void) { return steps; }
-uint32_t hub_tilts(void) { return tilts; }
-void hub_tilt_share(bool on) { tilt_shared = on; }
+
+bool tsl258x_settled(void)
+{
+	return !light_fails;
+}
+
+void tsl258x_lost(void)
+{
+	light_losts++;
+}
+
+int32_t light_finish(void)
+{
+	return light_shared ? lux : -1;
+}
+
+uint32_t hub_steps(void)
+{
+	return steps;
+}
+
+uint32_t hub_tilts(void)
+{
+	return tilts;
+}
+
+void hub_tilt_share(bool on)
+{
+	tilt_shared = on;
+}
+
 /* The MCU's clock in µs, which starts over at a reset. */
-uint64_t timer_count(void) { return (uint64_t)(now_ms - clock_from_ms) * 1000; }
-uint32_t timer_hz(void) { return 1000000; }
+uint64_t timer_count(void)
+{
+	return (uint64_t)(now_ms - clock_from_ms) * 1000;
+}
+
+uint32_t timer_hz(void)
+{
+	return 1000000;
+}
 
 static void fire(unsigned pin)
 {
@@ -405,7 +641,15 @@ static uint64_t le(const uint8_t *p, unsigned n)
  * whose field 3 is heart_rate_android_t, a fixed32 rate and a sint32
  * status, both there). Every field is checked for its wire type; -1
  * for anything else. */
-struct ap_event { uint32_t id; uint64_t time; uint32_t w[4]; unsigned words; bool heart; float bpm; int32_t status; };
+struct ap_event {
+	uint32_t id;
+	uint64_t time;
+	uint32_t w[4];
+	unsigned words;
+	bool heart;
+	float bpm;
+	int32_t status;
+};
 
 static int ap_heart(const uint8_t *p, unsigned n, struct ap_event *e)
 {
@@ -434,7 +678,8 @@ static int ap_vec(const uint8_t *p, unsigned n, struct ap_event *e)
 	return 0;
 }
 
-static int ap_events(const uint8_t *p, unsigned n, struct ap_event *ev, unsigned max, unsigned *field1)
+static int ap_events(const uint8_t *p, unsigned n, struct ap_event *ev, unsigned max,
+		     unsigned *field1)
 {
 	unsigned count = 0;
 	*field1 = 0;
@@ -654,7 +899,8 @@ static void powered_off(unsigned lends, unsigned woken)
 	run_ms(ESCAPE_TEST_MS);
 	key_down = false;
 	wait_ms(1);
-	CHECK(display_lent && wakes == woken && status_has("power off mode") && status_has("nobody has the panel"));
+	CHECK(display_lent && wakes == woken && status_has("power off mode") &&
+	      status_has("nobody has the panel"));
 }
 
 /* The boot loader's ask: dn_int up with up_ack, its notice, held
@@ -683,7 +929,8 @@ static void lk_answered(void)
 	CHECK(levels[DN_ACK] && !display_lent);
 	wait_ms(1);
 	CHECK(!levels[DN_ACK]);
-	CHECK(display_lent && touch_lent && power_lent && !levels[OWN] && !outputs[MOTOR_EN] && bt_lent);
+	CHECK(display_lent && touch_lent && power_lent && !levels[OWN] && !outputs[MOTOR_EN] &&
+	      bt_lent);
 	CHECK(!ap_off_ui);
 	lk_done();
 }
@@ -698,7 +945,8 @@ static void lk_scenario(void)
 
 	/* An ordinary request from the AP waits as before. */
 	mode_message(PROTO_MODE_REQUEST, NULL, 0, &a);
-	CHECK(a.mode == PROTO_MODE_WRISTBAND && !display_lent && status_has("boot loader answered 0 times"));
+	CHECK(a.mode == PROTO_MODE_WRISTBAND && !display_lent &&
+	      status_has("boot loader answered 0 times"));
 
 	/* No reset after it: the AP keeps the panel and the mode is normal
 	 * a second later. */
@@ -707,7 +955,8 @@ static void lk_scenario(void)
 	wait_ms(999);
 	CHECK(status_has("wristband mode"));
 	wait_ms(1);
-	CHECK(status_has("normal mode, wristband before") && status_has("1 lent after the boot loader"));
+	CHECK(status_has("normal mode, wristband before") &&
+	      status_has("1 lent after the boot loader"));
 	run_ms(STORE_WAIT_MS);
 	CHECK(kv_mode == PROTO_MODE_NORMAL && display_lent);
 
@@ -747,7 +996,8 @@ static void lk_scenario(void)
 
 	/* A packet after the answer is the AP after all, and taken. */
 	uint8_t env[16], parts[5][121];
-	ap_write_parts(env, wire_wrap(env, sizeof env, 1, PROTO_MODE_REQUEST, NULL, 0), ap_seq++, parts);
+	ap_write_parts(env, wire_wrap(env, sizeof env, 1, PROTO_MODE_REQUEST, NULL, 0), ap_seq++,
+		       parts);
 	lk_ask();
 	CHECK(levels[DN_ACK]);
 	wait_ms(5);
@@ -780,12 +1030,14 @@ static void lk_scenario(void)
 	run_ms(LINK_DEAF_MS + STORE_WAIT_MS);
 	CHECK(kv_mode == PROTO_MODE_NORMAL && !status_has("times, now"));
 	mode_message(PROTO_MODE_REQUEST, NULL, 0, &a);
-	CHECK(a.mode == PROTO_MODE_NORMAL && a.last_mode == PROTO_MODE_WRISTBAND && a.reboot == PROTO_REBOOT_PIN);
+	CHECK(a.mode == PROTO_MODE_NORMAL && a.last_mode == PROTO_MODE_WRISTBAND &&
+	      a.reboot == PROTO_REBOOT_PIN);
 }
 
 static void companion_scenario(void)
 {
-	static const uint8_t m375[] = { 0x08, 0x01, 0x12, 0x09, 0x08, 0x80, 0xe2, 0xcf, 0xaa, 0x06, 0x18, 0xd7, 0x04 };
+	static const uint8_t m375[] = { 0x08, 0x01, 0x12, 0x09, 0x08, 0x80, 0xe2,
+					0xcf, 0xaa, 0x06, 0x18, 0xd7, 0x04 };
 	static const uint8_t m374[] = { 0x08, 0x02 };
 	struct ap_reply a;
 	struct wire_msg m;
@@ -871,14 +1123,15 @@ static void companion_scenario(void)
 
 	/* 376 asks for the mode and changes nothing. */
 	mode_message(PROTO_MODE_REQUEST, NULL, 0, &a);
-	CHECK(a.mode == PROTO_MODE_WRISTBAND && a.last_mode == PROTO_MODE_NORMAL && a.reboot == PROTO_REBOOT_DEBUG);
+	CHECK(a.mode == PROTO_MODE_WRISTBAND && a.last_mode == PROTO_MODE_NORMAL &&
+	      a.reboot == PROTO_REBOOT_DEBUG);
 	wait_ms(5000);
 	CHECK(!display_lent && kv_sets == 2);
 
 	/* The AP's time replaces the AP's, but not a time the phone set;
 	 * the AP's zone is used either way. */
-	static const uint8_t b386[] = { 0x08, 0x02, 0x12, 0x02, 0x08, 0x01, 0x1a, 0x09,
-					0x08, 0x80, 0xe2, 0xcf, 0xaa, 0x06, 0x18, 0xd7, 0x04 };
+	static const uint8_t b386[] = { 0x08, 0x02, 0x12, 0x02, 0x08, 0x01, 0x1a, 0x09, 0x08,
+					0x80, 0xe2, 0xcf, 0xaa, 0x06, 0x18, 0xd7, 0x04 };
 	CHECK(rtc_ap && rtc_last == 1700000000 - 300 * 60);
 	rtc_last += 3600;
 	ap_write(1, PROTO_BOOT, b386, sizeof b386);
@@ -911,7 +1164,8 @@ static void companion_scenario(void)
 	/* 373, then 374: nobody takes the panel back. */
 	mode_message(373, NULL, 0, &a);
 	CHECK(a.mode == PROTO_MODE_NORMAL && a.last_mode == PROTO_MODE_WRISTBAND);
-	CHECK(display_lent && touch_lent && !outputs[MOTOR_EN] && power_lent && !levels[OWN] && bt_lent);
+	CHECK(display_lent && touch_lent && !outputs[MOTOR_EN] && power_lent && !levels[OWN] &&
+	      bt_lent);
 	CHECK(!ap_off_ui);
 	/* A reset before the store has the normal mode keeps the AP's
 	 * panel. */
@@ -931,9 +1185,11 @@ static void companion_scenario(void)
 		reset_bits = not_pin[i];
 		hub_down = bt_lent = display_lent = touch_lent = power_lent = false;
 		levels[OWN] = 1;
-		CHECK(companion_boot() && display_lent && touch_lent && !levels[OWN] && !outputs[MOTOR_EN]);
+		CHECK(companion_boot() && display_lent && touch_lent && !levels[OWN] &&
+		      !outputs[MOTOR_EN]);
 		companion_init();
-		CHECK(power_lent && bt_lent && hub_down && status_has("power off mode") && status_has("nobody has the panel"));
+		CHECK(power_lent && bt_lent && hub_down && status_has("power off mode") &&
+		      status_has("nobody has the panel"));
 		powered_off(bt_lends, 1);
 	}
 
@@ -955,7 +1211,8 @@ static void companion_scenario(void)
 	wait_ms(4999);
 	CHECK(display_lent);
 	wait_ms(1);
-	CHECK(!display_lent && wakes == 2 && kv_sets == sets + 1 && kv_mode == PROTO_MODE_POWER_OFF && !bt_lent);
+	CHECK(!display_lent && wakes == 2 && kv_sets == sets + 1 &&
+	      kv_mode == PROTO_MODE_POWER_OFF && !bt_lent);
 	/* On its own the watch keeps its Reboot. */
 	CHECK(!ap_off_ui);
 	key_down = false;
@@ -1026,9 +1283,16 @@ static void companion_scenario(void)
 
 	/* The store's times for the take and the fade, and the shortest
 	 * take for one too short; text that is no number changes nothing. */
-	static const struct { const char *take, *fade; uint32_t wait, faded; } stored[] = {
-		{ "300", "0", 300, 0 }, { "5", "9999", 200, 2000 }, { "1s", "", 300, 400 }, { "123456789", "x", 300, 400 },
+	static const struct {
+		const char *take, *fade;
+		uint32_t wait, faded;
+	} stored[] = {
+		{ "300", "0", 300, 0 },
+		{ "5", "9999", 200, 2000 },
+		{ "1s", "", 300, 400 },
+		{ "123456789", "x", 300, 400 },
 	};
+
 	mode_message(373, NULL, 0, &a);
 	for (unsigned i = 0; i < sizeof stored / sizeof stored[0]; i++) {
 		CHECK(display_lent);
@@ -1111,15 +1375,17 @@ static float bits_float(uint32_t u)
 static void sensor_tests(void)
 {
 	/* The HAL's commands, from the spec's templates. */
-	static const uint8_t enable[] = { 0x08, 0x03, 0x2a, 0x10, 0x0d, 0x01, 0x00, 0x00, 0x00, 0x10, 0x01,
-					  0x19, 0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x00 };
+	static const uint8_t enable[] = { 0x08, 0x03, 0x2a, 0x10, 0x0d, 0x01, 0x00,
+					  0x00, 0x00, 0x10, 0x01, 0x19, 0x00, 0x11,
+					  0x22, 0x33, 0x44, 0x55, 0x66, 0x00 };
 	struct proto_sns_cmd c;
-	CHECK(proto_sns_cmd(enable, sizeof enable, &c) && c.op == PROTO_SNS_ACTIVATE && c.handle == 1 && c.enable &&
-	      c.time_ns == 0x0066554433221100ull);
-	static const uint8_t disable[] = { 0x08, 0x03, 0x2a, 0x10, 0x0d, 0x13, 0x00, 0x00, 0x00, 0x10, 0x00,
-					   0x19, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 };
-	CHECK(proto_sns_cmd(disable, sizeof disable, &c) && c.op == PROTO_SNS_ACTIVATE && c.handle == 19 &&
-	      !c.enable && c.time_ns == 1);
+	CHECK(proto_sns_cmd(enable, sizeof enable, &c) && c.op == PROTO_SNS_ACTIVATE &&
+	      c.handle == 1 && c.enable && c.time_ns == 0x0066554433221100ull);
+	static const uint8_t disable[] = { 0x08, 0x03, 0x2a, 0x10, 0x0d, 0x13, 0x00,
+					   0x00, 0x00, 0x10, 0x00, 0x19, 0x01, 0x00,
+					   0x00, 0x00, 0x00, 0x00, 0x00, 0x00 };
+	CHECK(proto_sns_cmd(disable, sizeof disable, &c) && c.op == PROTO_SNS_ACTIVATE &&
+	      c.handle == 19 && !c.enable && c.time_ns == 1);
 	/* 20 ms (0x1312d00 ns) a sample, 1 s (0x3b9aca00 ns) of latency. */
 	static const uint8_t batch[] = { 0x08, 0x07, 0x22, 0x17, 0x0d, 0x1a, 0x00, 0x00, 0x00,
 					 0x11, 0x00, 0x2d, 0x31, 0x01, 0x00, 0x00, 0x00, 0x00,
@@ -1127,32 +1393,36 @@ static void sensor_tests(void)
 	CHECK(proto_sns_cmd(batch, sizeof batch, &c) && c.op == PROTO_SNS_BATCH && c.handle == 26 &&
 	      c.period_ns == 20000000 && c.latency_ns == 1000000000 && !c.time_ns);
 	static const uint8_t flush[] = { 0x08, 0x02, 0x1a, 0x05, 0x0d, 0x24, 0x00, 0x01, 0x00 };
-	CHECK(proto_sns_cmd(flush, sizeof flush, &c) && c.op == PROTO_SNS_FLUSH && c.handle == 65572);
+	CHECK(proto_sns_cmd(flush, sizeof flush, &c) && c.op == PROTO_SNS_FLUSH &&
+	      c.handle == 65572);
 	CHECK(!proto_sns_cmd(flush, sizeof flush - 1, &c));
 	static const uint8_t no_payload[] = { 0x08, 0x02 };
 	CHECK(!proto_sns_cmd(no_payload, sizeof no_payload, &c));
 
 	/* A report of an accelerometer sample, a step count and a flush. */
 	struct proto_sns_event e[3] = {
-		{ PROTO_SNS_ACCEL, 0x0102030405060708ull,
-		  { proto_float_bits(0.5f), proto_float_bits(-9.80665f), proto_float_bits(1.25f), 3 } },
+		{ PROTO_SNS_ACCEL,
+		  0x0102030405060708ull,
+		  { proto_float_bits(0.5f), proto_float_bits(-9.80665f), proto_float_bits(1.25f),
+		    3 } },
 		{ PROTO_SNS_STEP_COUNTER, 5000000000ull, { proto_float_bits(1234.0f), 0, 0, 0 } },
 		{ PROTO_SNS_META, 7, { PROTO_SNS_ACCEL, 0, 0, 0 } },
 	};
 	uint8_t out[PROTO_SNS_REPORT_MAX];
 	unsigned n = proto_sns_report(out, sizeof out, e, 3);
 	CHECK(n == 2 + 3 * PROTO_SNS_EVENT_LEN);
-	static const uint8_t head[] = { 0x08, 0x01, 0x12, 0x26, 0x0d, 0x01, 0x00, 0x00, 0x00,
-					0x11, 0x08, 0x07, 0x06, 0x05, 0x04, 0x03, 0x02, 0x01,
-					0x1a, 0x16, 0x0a, 0x14, 0x0d, 0x00, 0x00, 0x00, 0x3f, 0x15 };
+	static const uint8_t head[] = { 0x08, 0x01, 0x12, 0x26, 0x0d, 0x01, 0x00, 0x00, 0x00, 0x11,
+					0x08, 0x07, 0x06, 0x05, 0x04, 0x03, 0x02, 0x01, 0x1a, 0x16,
+					0x0a, 0x14, 0x0d, 0x00, 0x00, 0x00, 0x3f, 0x15 };
 	CHECK(!memcmp(out, head, sizeof head));
 	struct ap_event a[PROTO_SNS_EVENTS];
 	unsigned field1;
 	CHECK(ap_events(out, n, a, PROTO_SNS_EVENTS, &field1) == 3 && field1 == 1);
 	CHECK(a[0].id == 1 && a[0].time == 0x0102030405060708ull && a[0].words == 4);
-	CHECK(bits_float(a[0].w[0]) == 0.5f && bits_float(a[0].w[1]) == -9.80665f && bits_float(a[0].w[2]) == 1.25f &&
-	      a[0].w[3] == 3);
-	CHECK(a[1].id == 19 && a[1].time == 5000000000ull && (uint64_t)bits_float(a[1].w[0]) == 1234);
+	CHECK(bits_float(a[0].w[0]) == 0.5f && bits_float(a[0].w[1]) == -9.80665f &&
+	      bits_float(a[0].w[2]) == 1.25f && a[0].w[3] == 3);
+	CHECK(a[1].id == 19 && a[1].time == 5000000000ull &&
+	      (uint64_t)bits_float(a[1].w[0]) == 1234);
 	CHECK(a[2].id == 0 && a[2].w[0] == 1 && a[2].words == 4);
 
 	/* A heart rate as the HAL's heart_rate_android_t, the status
@@ -1160,14 +1430,18 @@ static void sensor_tests(void)
 	struct proto_sns_event hr[3] = {
 		{ PROTO_SNS_HEART_RATE, 9, { proto_float_bits(72.0f), PROTO_SNS_HIGH, 0, 0 } },
 		{ PROTO_SNS_HEART_RATE, 10, { 0, (uint32_t)PROTO_SNS_NO_CONTACT, 0, 0 } },
-		{ PROTO_SNS_HEART_RATE, 11, { proto_float_bits(55.0f), PROTO_SNS_UNRELIABLE, 0, 0 } },
+		{ PROTO_SNS_HEART_RATE,
+		  11,
+		  { proto_float_bits(55.0f), PROTO_SNS_UNRELIABLE, 0, 0 } },
 	};
 	n = proto_sns_report(out, sizeof out, hr, 3);
-	static const uint8_t hr_event[] = { 0x12, 0x19, 0x0d, 0x15, 0x00, 0x00, 0x00, 0x11, 0x09, 0, 0, 0, 0, 0, 0, 0,
-					    0x22, 0x09, 0x1a, 0x07, 0x0d, 0x00, 0x00, 0x90, 0x42, 0x10, 0x06 };
+	static const uint8_t hr_event[] = { 0x12, 0x19, 0x0d, 0x15, 0x00, 0x00, 0x00, 0x11, 0x09,
+					    0,    0,    0,    0,    0,    0,    0,    0x22, 0x09,
+					    0x1a, 0x07, 0x0d, 0x00, 0x00, 0x90, 0x42, 0x10, 0x06 };
 	CHECK(n == 2 + 3 * 27 && !memcmp(out + 2, hr_event, sizeof hr_event));
 	CHECK(ap_events(out, n, a, PROTO_SNS_EVENTS, &field1) == 3);
-	CHECK(a[0].id == 21 && a[0].heart && a[0].bpm == 72.0f && a[0].status == 3 && a[0].time == 9);
+	CHECK(a[0].id == 21 && a[0].heart && a[0].bpm == 72.0f && a[0].status == 3 &&
+	      a[0].time == 9);
 	CHECK(a[1].heart && a[1].bpm == 0 && a[1].status == -1);
 	CHECK(a[2].heart && a[2].bpm == 55.0f && a[2].status == 0);
 
@@ -1185,7 +1459,8 @@ static void sensor_tests(void)
 	unsigned k = wire_wrap_raw(env, sizeof env, WIRE_CHAN_SENSORS, out, n);
 	struct wire_msg m;
 	CHECK(k == 4 + n && env[0] == 4 && env[1] == 0 && env[2] == (uint8_t)n && env[3] == n >> 8);
-	CHECK(wire_unwrap(env, k, &m) && !m.framework && m.chan == 4 && m.len == n && !memcmp(m.body, out, n));
+	CHECK(wire_unwrap(env, k, &m) && !m.framework && m.chan == 4 && m.len == n &&
+	      !memcmp(m.body, out, n));
 	CHECK(wire_wrap_raw(env, n + 3, WIRE_CHAN_SENSORS, out, n) == 0);
 }
 
@@ -1253,7 +1528,8 @@ static void sensor_scenario(void)
 	struct proto_sns_event e[PROTO_SNS_EVENTS] = { 0 };
 	uint8_t body[PROTO_SNS_REPORT_MAX];
 	unsigned fit = 0;
-	while (fit < PROTO_SNS_EVENTS && 4 + proto_sns_report(body, sizeof body, e, fit + 1) <= LINK_SEND_MAX)
+	while (fit < PROTO_SNS_EVENTS &&
+	       4 + proto_sns_report(body, sizeof body, e, fit + 1) <= LINK_SEND_MAX)
 		fit++;
 	CHECK(fit >= 1 && fit < PROTO_SNS_EVENTS);
 
@@ -1268,8 +1544,10 @@ static void sensor_scenario(void)
 	ap_sensors(20);
 	CHECK(got.events == PROTO_SNS_EVENTS && got.reports == (PROTO_SNS_EVENTS + fit - 1) / fit);
 	CHECK(got.most == fit && got.longest <= LINK_SEND_MAX);
-	CHECK(got.ev[0].id == PROTO_SNS_ACCEL && got.ev[0].time >= 5000000000ull && got.ev[0].words == 4);
-	CHECK(bits_float(got.ev[0].w[1]) == -1000 * 0.00980665f && bits_float(got.ev[0].w[2]) == 500 * 0.00980665f);
+	CHECK(got.ev[0].id == PROTO_SNS_ACCEL && got.ev[0].time >= 5000000000ull &&
+	      got.ev[0].words == 4);
+	CHECK(bits_float(got.ev[0].w[1]) == -1000 * 0.00980665f &&
+	      bits_float(got.ev[0].w[2]) == 500 * 0.00980665f);
 	CHECK(got.ev[1].time - got.ev[0].time == 39000000 && !got.backwards);
 
 	/* A flush is answered after the events queued before it. */
@@ -1279,7 +1557,8 @@ static void sensor_scenario(void)
 	ap_flush(PROTO_SNS_ACCEL);
 	ap_sensors(5);
 	CHECK(got.events >= 3 && got.longest <= LINK_SEND_MAX);
-	CHECK(got.ev[got.events - 1].id == PROTO_SNS_META && got.ev[got.events - 1].w[0] == PROTO_SNS_ACCEL);
+	CHECK(got.ev[got.events - 1].id == PROTO_SNS_META &&
+	      got.ev[got.events - 1].w[0] == PROTO_SNS_ACCEL);
 	for (unsigned i = 0; i + 1 < got.events; i++)
 		CHECK(got.ev[i].id == PROTO_SNS_ACCEL);
 
@@ -1318,7 +1597,8 @@ static void sensor_scenario(void)
 	ap_sensors(1500);
 	counted = 0;
 	for (unsigned i = 0; i < got.events; i++)
-		counted += got.ev[i].id == PROTO_SNS_STEP_COUNTER && bits_float(got.ev[i].w[0]) == 120.0f;
+		counted += got.ev[i].id == PROTO_SNS_STEP_COUNTER &&
+			   bits_float(got.ev[i].w[0]) == 120.0f;
 	CHECK(counted == 1);
 
 	/* A warm reset with the AP keeping the panel keeps the
@@ -1347,8 +1627,8 @@ static void sensor_scenario(void)
 	CHECK(got.reports == 0);
 	hr_bpm = 64, hr_quality = 2, hr_readings = 1;
 	ap_sensors(5);
-	CHECK(got.events == 1 && got.ev[0].id == PROTO_SNS_HEART_RATE && got.ev[0].heart && got.ev[0].bpm == 64.0f &&
-	      got.ev[0].status == PROTO_SNS_HIGH);
+	CHECK(got.events == 1 && got.ev[0].id == PROTO_SNS_HEART_RATE && got.ev[0].heart &&
+	      got.ev[0].bpm == 64.0f && got.ev[0].status == PROTO_SNS_HIGH);
 	CHECK(companion_next_ms() > 1000);
 	hr_bpm = 66, hr_quality = 1, hr_readings = 2;
 	CHECK(companion_next_ms() == 1);
@@ -1357,7 +1637,8 @@ static void sensor_scenario(void)
 	ap_sensors(14900);
 	CHECK(got.events == 2);
 	ap_sensors(200);
-	CHECK(got.events == 3 && got.ev[2].heart && got.ev[2].bpm == 0 && got.ev[2].status == PROTO_SNS_NO_CONTACT);
+	CHECK(got.events == 3 && got.ev[2].heart && got.ev[2].bpm == 0 &&
+	      got.ev[2].status == PROTO_SNS_NO_CONTACT);
 	ap_sensors(20000);
 	CHECK(got.events == 3);
 	hr_readings = 3;
@@ -1387,7 +1668,8 @@ static void sensor_scenario(void)
 	for (unsigned i = 0; i < got.events; i++)
 		if (got.ev[i].id == PROTO_SNS_GYRO) {
 			const float k = 70 * 0.001f * 3.14159265f / 180;
-			CHECK(bits_float(got.ev[i].w[0]) == 1000 * k && bits_float(got.ev[i].w[1]) == -500 * k &&
+			CHECK(bits_float(got.ev[i].w[0]) == 1000 * k &&
+			      bits_float(got.ev[i].w[1]) == -500 * k &&
 			      bits_float(got.ev[i].w[2]) == 0 && got.ev[i].w[3] == PROTO_SNS_LOW);
 			CHECK(!turns || got.ev[i].time - prev == 20000000);
 			prev = got.ev[i].time;
@@ -1466,7 +1748,8 @@ static void sensor_scenario(void)
 	for (int k = 0; k < 600; k++) {
 		float w[3] = { 0, 0, 0 }, wm[3];
 		w[k / 50 % 3] = 2;
-		wm[0] = w[1] * m[2] - w[2] * m[1], wm[1] = w[2] * m[0] - w[0] * m[2], wm[2] = w[0] * m[1] - w[1] * m[0];
+		wm[0] = w[1] * m[2] - w[2] * m[1], wm[1] = w[2] * m[0] - w[0] * m[2],
+		wm[2] = w[0] * m[1] - w[1] * m[0];
 		float n = 0;
 		for (int i = 0; i < 3; i++) {
 			m[i] -= wm[i] * 0.02f;
@@ -1484,8 +1767,8 @@ static void sensor_scenario(void)
 	ap_sensors(200);
 	struct ap_event *calm = &got.ev[got.events - 1];
 	CHECK(got.events >= 9 && calm->w[3] == PROTO_SNS_HIGH);
-	CHECK(fabsf(bits_float(calm->w[0]) - m[0]) < 1 && fabsf(bits_float(calm->w[1]) - m[1]) < 1 &&
-	      fabsf(bits_float(calm->w[2]) - m[2]) < 1);
+	CHECK(fabsf(bits_float(calm->w[0]) - m[0]) < 1 &&
+	      fabsf(bits_float(calm->w[1]) - m[1]) < 1 && fabsf(bits_float(calm->w[2]) - m[2]) < 1);
 	ap_activate(PROTO_SNS_MAG, false, 0);
 	CHECK(mag_period == 0 && gyro_period == 0);
 	run_ms(4000);
@@ -1509,7 +1792,8 @@ static void sensor_scenario(void)
 	CHECK(accel_shared && mag_period == 20 && gyro_period == 20);
 	for (int k = 0; k < 2; k++) {
 		for (int i = 1; k && i <= 50; i++) {
-			float t = (float)i / 50 * 3.14159265f / 2, f[3] = { -30 * sinf(t), 30 * cosf(t), -36 };
+			float t = (float)i / 50 * 3.14159265f / 2,
+			      f[3] = { -30 * sinf(t), 30 * cosf(t), -36 };
 			gyro_counts[2] = (int16_t)lroundf(-3.14159265f / 2 / GYRO_RADS);
 			set_field(f, iron);
 			ap_sensors(20);
@@ -1545,7 +1829,8 @@ static void sensor_scenario(void)
 	sns_reset();
 	CHECK(accel_shared && mag_period == 20 && gyro_period == 20);
 	for (int i = 1; i <= 50; i++) {
-		float t = (float)i / 50 * 3.14159265f / 2, f[3] = { -30 * sinf(t), 30 * cosf(t), -36 };
+		float t = (float)i / 50 * 3.14159265f / 2,
+		      f[3] = { -30 * sinf(t), 30 * cosf(t), -36 };
 		gyro_counts[2] = (int16_t)lroundf(-3.14159265f / 2 / GYRO_RADS);
 		set_field(f, iron);
 		ap_sensors(20);
@@ -1564,7 +1849,8 @@ static void sensor_scenario(void)
 	CHECK(!power_lent && mag_period == 20 && gyro_period == 20);
 	ap_activate(PROTO_SNS_ORIENTATION, true, 0);
 	mode_message(373, NULL, 0, &a);
-	CHECK(power_lent && accel_shared && mag_period == 20 && gyro_period == 20 && sns_heading(&heading) == -1);
+	CHECK(power_lent && accel_shared && mag_period == 20 && gyro_period == 20 &&
+	      sns_heading(&heading) == -1);
 	ap_activate(PROTO_SNS_ORIENTATION, false, 0);
 	CHECK(!accel_shared && mag_period == 0 && gyro_period == 0);
 	ap_write(1, 375, m375, sizeof m375);
@@ -1637,7 +1923,8 @@ static void sensor_scenario(void)
 	CHECK(got.events == 0);
 	lux = 0;
 	ap_sensors(150);
-	CHECK(got.events == 1 && got.ev[0].id == PROTO_SNS_LIGHT && bits_float(got.ev[0].w[0]) == 0);
+	CHECK(got.events == 1 && got.ev[0].id == PROTO_SNS_LIGHT &&
+	      bits_float(got.ev[0].w[0]) == 0);
 	ap_sensors(1000);
 	CHECK(got.events == 1);
 	lux = 328;
@@ -1727,7 +2014,8 @@ static void sensor_scenario(void)
 	memset(&got, 0, sizeof got);
 	tilts++;
 	ap_sensors(5);
-	CHECK(got.events == 1 && got.ev[0].id == PROTO_SNS_WRIST_TILT && bits_float(got.ev[0].w[0]) == 1.0f);
+	CHECK(got.events == 1 && got.ev[0].id == PROTO_SNS_WRIST_TILT &&
+	      bits_float(got.ev[0].w[0]) == 1.0f);
 	tilts++;
 	for (int i = 0; i < 5 && !levels[UP_INT]; i++)
 		wait_ms(1);
@@ -1797,7 +2085,10 @@ static bool status_has(const char *s)
  * A power-on before each one leaves the kept mode the stored one. */
 static void boot_decisions(void)
 {
-	enum { REL = 14 };
+	enum {
+		REL = 14
+	};
+
 	/* clang-format off */
 	static const struct { uint32_t bits; bool pin, powered; } resets[] = {
 		{ 1u << 0, true, false },	/* the AP's pin */
@@ -1822,17 +2113,21 @@ static void boot_decisions(void)
 			outputs[OWN] = true;
 			levels[REL] = 0;
 			outputs[REL] = true;
-			bool lent = companion_boot(), want_lent = resets[r].pin || m == STORED_OFF ||
-								    (m == PROTO_MODE_NORMAL && !resets[r].powered);
+			bool lent = companion_boot(),
+			     want_lent = resets[r].pin || m == STORED_OFF ||
+					 (m == PROTO_MODE_NORMAL && !resets[r].powered);
 			CHECK(lent == want_lent);
 			if (resets[r].pin)
 				snprintf(want, sizeof want, "normal mode, %s before", names[m]);
 			else
-				snprintf(want, sizeof want, "%s mode, %s before", names[m], names[m]);
+				snprintf(want, sizeof want, "%s mode, %s before", names[m],
+					 names[m]);
 			if (!status_has(want))
-				printf("reset %08x, stored %s: %s", resets[r].bits, names[m], status);
+				printf("reset %08x, stored %s: %s", resets[r].bits, names[m],
+				       status);
 			CHECK(status_has(want));
-			CHECK(status_has("nobody has the panel") == (m == STORED_OFF && !resets[r].pin));
+			CHECK(status_has("nobody has the panel") ==
+			      (m == STORED_OFF && !resets[r].pin));
 			if (resets[r].pin)
 				CHECK(!levels[OWN] && outputs[OWN] && levels[REL] && outputs[REL]);
 			else if (lent)
@@ -1850,7 +2145,8 @@ static void boot_decisions(void)
 	run_ms(STORE_WAIT_MS);
 	CHECK(kv_mode == PROTO_MODE_NORMAL);
 	mode_message(PROTO_MODE_REQUEST, NULL, 0, &a);
-	CHECK(a.mode == PROTO_MODE_NORMAL && a.last_mode == PROTO_MODE_WRISTBAND && a.reboot == PROTO_REBOOT_PIN);
+	CHECK(a.mode == PROTO_MODE_NORMAL && a.last_mode == PROTO_MODE_WRISTBAND &&
+	      a.reboot == PROTO_REBOOT_PIN);
 }
 
 /* Timepiece mode from the AP, then the watch's own reboot before the
@@ -1867,7 +2163,8 @@ static void reboot_in_wristband(void)
 	CHECK(!companion_boot());
 	companion_init();
 	wait_ms(1);
-	CHECK(!display_lent && !touch_lent && levels[OWN] && !levels[UP_INT] && !levels[DN_ACK] && irq_on[DN_INT]);
+	CHECK(!display_lent && !touch_lent && levels[OWN] && !levels[UP_INT] && !levels[DN_ACK] &&
+	      irq_on[DN_INT]);
 	CHECK(status_has("wristband mode") && status_has("the watch has the panel"));
 }
 
@@ -1931,7 +2228,8 @@ static void reboot_scenario(void)
 	lk_answered();
 	CHECK(!noted[0]);
 	wait_ms(1000);
-	CHECK(status_has("normal mode, wristband before") && strstr(noted, "no reset after the boot loader"));
+	CHECK(status_has("normal mode, wristband before") &&
+	      strstr(noted, "no reset after the boot loader"));
 	CHECK(display_lent && touch_lent && !levels[OWN]);
 }
 
@@ -1945,7 +2243,8 @@ int main(void)
 	CHECK(wire_sum(body372, sizeof body372) == 0x886d);
 	uint8_t env[32];
 	CHECK(wire_wrap(env, sizeof env, 1, 372, body372, sizeof body372) == 14);
-	static const uint8_t env372[] = { 1, 0, 10, 0, 0x74, 0x01, 6, 0, 0x08, 0x11, 0x7a, 0x02, 0x10, 0x64 };
+	static const uint8_t env372[] = { 1, 0,    10,   0,    0x74, 0x01, 6,
+					  0, 0x08, 0x11, 0x7a, 0x02, 0x10, 0x64 };
 	CHECK(!memcmp(env, env372, sizeof env372));
 	uint8_t h[8];
 	wire_header_put(h, 5, 1, env372, sizeof env372);
@@ -1956,7 +2255,8 @@ int main(void)
 		sum += h[i];
 	CHECK((sum & 0xff) == 0xff);
 	struct wire_header hd;
-	CHECK(wire_header_get(h, &hd) == WIRE_OK && hd.seq == 5 && hd.flags == 1 && hd.sum == 0x86e8 && hd.len == 14);
+	CHECK(wire_header_get(h, &hd) == WIRE_OK && hd.seq == 5 && hd.flags == 1 &&
+	      hd.sum == 0x86e8 && hd.len == 14);
 	h[1] ^= 0x10;
 	CHECK(wire_header_get(h, &hd) == WIRE_BAD_HEADER);
 	uint8_t big[8];
@@ -1970,11 +2270,12 @@ int main(void)
 	CHECK(wire_sum(ff, 0) == 0xffff);
 
 	struct wire_msg m;
-	CHECK(wire_unwrap(env372, sizeof env372, &m) && m.framework && m.chan == 1 && m.id == 372 && m.len == 6 &&
-	      m.body == env372 + 8);
+	CHECK(wire_unwrap(env372, sizeof env372, &m) && m.framework && m.chan == 1 && m.id == 372 &&
+	      m.len == 6 && m.body == env372 + 8);
 	CHECK(!wire_unwrap(env372, 13, &m));
 	static const uint8_t sns[] = { 4, 0, 3, 0, 0xaa, 0xbb, 0xcc };
-	CHECK(wire_unwrap(sns, sizeof sns, &m) && !m.framework && m.chan == 4 && m.len == 3 && m.body == sns + 4);
+	CHECK(wire_unwrap(sns, sizeof sns, &m) && !m.framework && m.chan == 4 && m.len == 3 &&
+	      m.body == sns + 4);
 	static const uint8_t short_body[] = { 0, 0, 4, 0, 0x74, 0x01, 1, 0 };
 	CHECK(!wire_unwrap(short_body, sizeof short_body, &m));
 
@@ -1983,8 +2284,9 @@ int main(void)
 	static const unsigned lens[] = { 0, 1, 14, 111, 112, 113, 232, 233, 352, 353, 512, 520 };
 	for (unsigned i = 0; i < sizeof lens / sizeof lens[0]; i++)
 		roundtrip_write(lens[i]);
-	CHECK(wire_write_parts(112) == 1 && wire_write_parts(113) == 2 && wire_write_parts(232) == 2 &&
-	      wire_write_parts(233) == 3 && wire_write_parts(520) == 5);
+	CHECK(wire_write_parts(112) == 1 && wire_write_parts(113) == 2 &&
+	      wire_write_parts(232) == 2 && wire_write_parts(233) == 3 &&
+	      wire_write_parts(520) == 5);
 	static const unsigned rlens[] = { 0, 14, 112, 113, 240, 241, 488, 489, 520 };
 	for (unsigned i = 0; i < sizeof rlens / sizeof rlens[0]; i++)
 		roundtrip_read(rlens[i]);
@@ -2022,22 +2324,26 @@ int main(void)
 	CHECK(wire_seq_take(&s, &q) && s.expect == 0);
 
 	/* The zone is a sint32 in minutes. */
-	CHECK(proto_zigzag(0) == 0 && proto_zigzag(-1) == 1 && proto_zigzag(1) == 2 && proto_zigzag(120) == 240);
+	CHECK(proto_zigzag(0) == 0 && proto_zigzag(-1) == 1 && proto_zigzag(1) == 2 &&
+	      proto_zigzag(120) == 240);
 	CHECK(proto_zigzag(-300) == 599 && proto_zigzag(INT32_MIN) == 0xffffffffu);
 	static const int32_t zones[] = { 0, 60, -60, 330, -570, 840, INT32_MAX, INT32_MIN };
 	for (unsigned i = 0; i < sizeof zones / sizeof zones[0]; i++)
 		CHECK(proto_unzigzag(proto_zigzag(zones[i])) == zones[i]);
 
 	/* 373 as the backend writes it: mode 0 left out, the time at UTC+2. */
-	static const uint8_t m373[] = { 0x12, 0x09, 0x08, 0x80, 0xe2, 0xcf, 0xaa, 0x06, 0x18, 0xf0, 0x01 };
+	static const uint8_t m373[] = { 0x12, 0x09, 0x08, 0x80, 0xe2, 0xcf,
+					0xaa, 0x06, 0x18, 0xf0, 0x01 };
 	unsigned mode = 9;
 	struct proto_time t;
 	CHECK(proto_work_mode(m373, sizeof m373, &mode, &t) && mode == PROTO_MODE_NORMAL);
 	CHECK(t.time == 1700000000 && t.zone_min == 120);
-	CHECK(proto_mode_of(373) == PROTO_MODE_NORMAL && proto_mode_of(375) == PROTO_MODE_WRISTBAND &&
+	CHECK(proto_mode_of(373) == PROTO_MODE_NORMAL &&
+	      proto_mode_of(375) == PROTO_MODE_WRISTBAND &&
 	      proto_mode_of(374) == PROTO_MODE_POWER_OFF && proto_mode_of(372) == -1);
 	/* 375 at UTC-5. */
-	static const uint8_t m375[] = { 0x08, 0x01, 0x12, 0x09, 0x08, 0x80, 0xe2, 0xcf, 0xaa, 0x06, 0x18, 0xd7, 0x04 };
+	static const uint8_t m375[] = { 0x08, 0x01, 0x12, 0x09, 0x08, 0x80, 0xe2,
+					0xcf, 0xaa, 0x06, 0x18, 0xd7, 0x04 };
 	CHECK(proto_work_mode(m375, sizeof m375, &mode, &t) && mode == PROTO_MODE_WRISTBAND);
 	CHECK(t.time == 1700000000 && t.zone_min == -300);
 	CHECK(!proto_work_mode(m375, sizeof m375 - 1, &mode, &t));
@@ -2047,7 +2353,8 @@ int main(void)
 	static const uint8_t cut386[] = { 0x1a, 0x02, 0x08, 0x80 };
 	CHECK(!proto_boot(cut386, sizeof cut386, &t));
 	static const uint8_t m374[] = { 0x08, 0x02, 0x12, 0x00 };
-	CHECK(proto_work_mode(m374, sizeof m374, &mode, &t) && mode == PROTO_MODE_POWER_OFF && !t.time && !t.zone_min);
+	CHECK(proto_work_mode(m374, sizeof m374, &mode, &t) && mode == PROTO_MODE_POWER_OFF &&
+	      !t.time && !t.zone_min);
 
 	/* 372: capacity 100 behind cmd 17; another cmd is not a battery. */
 	CHECK(proto_battery(body372, sizeof body372) == 100);
@@ -2060,27 +2367,35 @@ int main(void)
 	CHECK(proto_battery(cut372, sizeof cut372) == -1);
 
 	/* 386: type, OOBE, then the time. */
-	static const uint8_t m386[] = { 0x08, 0x02, 0x12, 0x02, 0x08, 0x01, 0x1a, 0x09,
-					0x08, 0x80, 0xe2, 0xcf, 0xaa, 0x06, 0x18, 0xf0, 0x01 };
+	static const uint8_t m386[] = { 0x08, 0x02, 0x12, 0x02, 0x08, 0x01, 0x1a, 0x09, 0x08,
+					0x80, 0xe2, 0xcf, 0xaa, 0x06, 0x18, 0xf0, 0x01 };
 	CHECK(proto_boot(m386, sizeof m386, &t) && t.time == 1700000000 && t.zone_min == 120);
 
 	/* 377 as the backend reads it. */
-	struct proto_reply r = { PROTO_MODE_WRISTBAND, PROTO_MODE_NORMAL, PROTO_REBOOT_FAULT, { 1700000000, -300 } };
+	struct proto_reply r = {
+		PROTO_MODE_WRISTBAND, PROTO_MODE_NORMAL, PROTO_REBOOT_FAULT, { 1700000000, -300 }
+	};
 	uint8_t out[64];
 	int n = proto_reply_put(out, sizeof out, &r);
-	static const uint8_t m377[] = { 0x08, 0x01, 0x22, 0x09, 0x10, 0x80, 0xe2, 0xcf, 0xaa, 0x06, 0x18, 0xd7, 0x04, 0x28, 0x02 };
+	static const uint8_t m377[] = { 0x08, 0x01, 0x22, 0x09, 0x10, 0x80, 0xe2, 0xcf,
+					0xaa, 0x06, 0x18, 0xd7, 0x04, 0x28, 0x02 };
 	CHECK(n == sizeof m377 && !memcmp(out, m377, sizeof m377));
 	struct ap_reply a;
 	ap_parse(out, n, &a);
-	CHECK(a.mode == 1 && a.last_mode == 0 && a.reboot == 2 && a.time == 1700000000 && a.zone == -300);
-	r = (struct proto_reply){ PROTO_MODE_NORMAL, PROTO_MODE_POWER_OFF, PROTO_REBOOT_DEBUG, { 0, 0 } };
+	CHECK(a.mode == 1 && a.last_mode == 0 && a.reboot == 2 && a.time == 1700000000 &&
+	      a.zone == -300);
+	r = (struct proto_reply){
+		PROTO_MODE_NORMAL, PROTO_MODE_POWER_OFF, PROTO_REBOOT_DEBUG, { 0, 0 }
+	};
 	n = proto_reply_put(out, sizeof out, &r);
 	CHECK(n == 2 && out[0] == 0x18 && out[1] == 0x02);
 	ap_parse(out, n, &a);
 	CHECK(a.mode == 0 && a.last_mode == 2 && a.reboot == 0 && a.time == 0);
 	CHECK(proto_reply_put(out, 1, &r) == -1);
 	/* Every field at 0 is an empty body, not a failure. */
-	r = (struct proto_reply){ PROTO_MODE_NORMAL, PROTO_MODE_NORMAL, PROTO_REBOOT_DEBUG, { 0, 0 } };
+	r = (struct proto_reply){
+		PROTO_MODE_NORMAL, PROTO_MODE_NORMAL, PROTO_REBOOT_DEBUG, { 0, 0 }
+	};
 	CHECK(proto_reply_put(out, sizeof out, &r) == 0);
 
 	/* The reboot reason from RSTGEN's status. */
@@ -2093,7 +2408,8 @@ int main(void)
 	CHECK(proto_reboot_reason(1u << 0 | 1u << 1, false) == PROTO_REBOOT_PIN);
 	CHECK(proto_reboot_reason(1u << 4, false) == PROTO_REBOOT_OTHER);
 	CHECK(proto_powered_up(1u << 1) && proto_powered_up(1u << 2 | 1u << 0));
-	CHECK(!proto_powered_up(1u << 0) && !proto_powered_up(1u << 3) && !proto_powered_up(1u << 5 | 1u << 6));
+	CHECK(!proto_powered_up(1u << 0) && !proto_powered_up(1u << 3) &&
+	      !proto_powered_up(1u << 5 | 1u << 6));
 
 	companion_scenario();
 	sensor_scenario();

@@ -8,18 +8,18 @@
 #include "asteroid.h"
 #include "lib/ramoops.h"
 
-#define SIG 0x43474244u		/* "DBGC" */
+#define SIG 0x43474244u /* "DBGC" */
 
 struct zone {
 	uint32_t sig, start, size;
 	uint8_t data[];
 };
 
-#define RECORD		((volatile struct zone *)(uintptr_t)RAMOOPS_RECORD_BASE)
-#define CONSOLE		((volatile struct zone *)(uintptr_t)RAMOOPS_CONSOLE_BASE)
-#define CONSOLE_CAP	(RAMOOPS_CONSOLE_SIZE - sizeof(struct zone))
-#define RECORD_CAP	(RAMOOPS_RECORD_SIZE - sizeof(struct zone))
-#define STAGE		((volatile struct zone *)(uintptr_t)RAMOOPS_STAGE_BASE)
+#define RECORD      ((volatile struct zone *)(uintptr_t)RAMOOPS_RECORD_BASE)
+#define CONSOLE     ((volatile struct zone *)(uintptr_t)RAMOOPS_CONSOLE_BASE)
+#define CONSOLE_CAP (RAMOOPS_CONSOLE_SIZE - sizeof(struct zone))
+#define RECORD_CAP  (RAMOOPS_RECORD_SIZE - sizeof(struct zone))
+#define STAGE       ((volatile struct zone *)(uintptr_t)RAMOOPS_STAGE_BASE)
 
 static char previous[RAMOOPS_RECORD_MAX - sizeof(struct zone) + 1];
 static bool have_previous, ring_lost;
@@ -64,9 +64,15 @@ void log_init(void)
 
 /* Whether the console ring did not survive to this boot: a cold power-on,
  * or another OS ran in between. */
-bool log_ring_lost(void) { return ring_lost; }
+bool log_ring_lost(void)
+{
+	return ring_lost;
+}
 
-void log_set_sink(void (*fn)(const char *s, size_t n)) { sink = fn; }
+void log_set_sink(void (*fn)(const char *s, size_t n))
+{
+	sink = fn;
+}
 
 /* Called from the main loop and from interrupt handlers: the ring
  * indices are updated with interrupts masked so a line from an interrupt
@@ -81,7 +87,10 @@ static void log_write(const char *s, size_t n)
 	irq_restore(flags);
 }
 
-void log_puts(const char *s) { log_write(s, strlen(s)); }
+void log_puts(const char *s)
+{
+	log_write(s, strlen(s));
+}
 
 void log_printf(const char *fmt, ...)
 {
@@ -128,7 +137,9 @@ void log_export(volatile uint8_t *region, const struct ramoops_layout *l)
 	uint32_t size = z->size, base = (z->start + CONSOLE_CAP - size) % CONSOLE_CAP;
 	uint32_t an = base + size > CONSOLE_CAP ? CONSOLE_CAP - base : size;
 	bool fault = r->sig == SIG && r->size && r->size <= RECORD_CAP;
-	struct ramoops_piece p[3] = { { z->data + base, an }, { z->data, size - an }, { r->data, fault ? r->size : 0 } };
+	struct ramoops_piece p[3] = { { z->data + base, an },
+				      { z->data, size - an },
+				      { r->data, fault ? r->size : 0 } };
 	ramoops_zone_fill(region + console, l->console_size, p, l->record_size ? 2 : 3);
 	if (fault && l->record_size)
 		ramoops_zone_fill(region, l->record_size, &p[2], 1);
@@ -144,7 +155,8 @@ uint32_t log_lines_from(unsigned lines)
 {
 	volatile struct zone *z = CONSOLE;
 	uint32_t flags = irq_save();
-	uint32_t size = z->size, base = (z->start + CONSOLE_CAP - size) % CONSOLE_CAP, end = written;
+	uint32_t size = z->size, base = (z->start + CONSOLE_CAP - size) % CONSOLE_CAP,
+		 end = written;
 	irq_restore(flags);
 	uint32_t from = 0;
 	unsigned seen = 0;
@@ -181,7 +193,8 @@ size_t log_read(uint32_t *pos, uint32_t end, char *buf, size_t max)
 	return n;
 }
 
-void log_grep(const char *pat, unsigned lines, void (*out)(const char *s, size_t n, void *ctx), void *ctx)
+void log_grep(const char *pat, unsigned lines, void (*out)(const char *s, size_t n, void *ctx),
+	      void *ctx)
 {
 	volatile struct zone *z = CONSOLE;
 	uint32_t size = z->size, base = (z->start + CONSOLE_CAP - size) % CONSOLE_CAP;
@@ -242,7 +255,10 @@ void boot_stage(uint32_t tag)
 	dsb();
 }
 
-const char *boot_previous_stage(void) { return previous_stage; }
+const char *boot_previous_stage(void)
+{
+	return previous_stage;
+}
 
 const char *log_previous_record(void)
 {

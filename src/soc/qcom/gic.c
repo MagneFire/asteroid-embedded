@@ -4,19 +4,19 @@
  * Android kernel used the same ones). */
 #include "asteroid.h"
 
-#define GICD_CTLR		(GICD_BASE + 0x000)
-#define GICD_TYPER		(GICD_BASE + 0x004)
-#define GICD_ISENABLER(n)	(GICD_BASE + 0x100 + 4 * (n))
-#define GICD_ICENABLER(n)	(GICD_BASE + 0x180 + 4 * (n))
-#define GICD_ICPENDR(n)		(GICD_BASE + 0x280 + 4 * (n))
-#define GICD_IPRIORITYR(n)	(GICD_BASE + 0x400 + 4 * (n))
-#define GICD_ITARGETSR(n)	(GICD_BASE + 0x800 + 4 * (n))
-#define GICD_ICFGR(n)		(GICD_BASE + 0xc00 + 4 * (n))
-#define GICC_CTLR		(GICC_BASE + 0x000)
-#define GICC_PMR		(GICC_BASE + 0x004)
-#define GICC_BPR		(GICC_BASE + 0x008)
-#define GICC_IAR		(GICC_BASE + 0x00c)
-#define GICC_EOIR		(GICC_BASE + 0x010)
+#define GICD_CTLR          (GICD_BASE + 0x000)
+#define GICD_TYPER         (GICD_BASE + 0x004)
+#define GICD_ISENABLER(n)  (GICD_BASE + 0x100 + 4 * (n))
+#define GICD_ICENABLER(n)  (GICD_BASE + 0x180 + 4 * (n))
+#define GICD_ICPENDR(n)    (GICD_BASE + 0x280 + 4 * (n))
+#define GICD_IPRIORITYR(n) (GICD_BASE + 0x400 + 4 * (n))
+#define GICD_ITARGETSR(n)  (GICD_BASE + 0x800 + 4 * (n))
+#define GICD_ICFGR(n)      (GICD_BASE + 0xc00 + 4 * (n))
+#define GICC_CTLR          (GICC_BASE + 0x000)
+#define GICC_PMR           (GICC_BASE + 0x004)
+#define GICC_BPR           (GICC_BASE + 0x008)
+#define GICC_IAR           (GICC_BASE + 0x00c)
+#define GICC_EOIR          (GICC_BASE + 0x010)
 
 #define MAX_IRQ 288
 static void (*handlers[MAX_IRQ])(void);
@@ -101,9 +101,13 @@ void irq_detach(unsigned id)
  * report where the main loop was. */
 static volatile unsigned depth;
 
-bool in_irq(void) { return depth != 0; }
+bool in_irq(void)
+{
+	return depth != 0;
+}
 
 void irq_handler(const uint32_t *frame);
+
 void irq_handler(const uint32_t *frame)
 {
 	irq_frame = frame;

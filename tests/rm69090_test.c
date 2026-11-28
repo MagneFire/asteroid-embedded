@@ -7,7 +7,13 @@
 #include "display/rm69090_id.h"
 
 static int failures;
-#define CHECK(x) do { if (!(x)) { printf("%s:%d: %s\n", __FILE__, __LINE__, #x); failures++; } } while (0)
+#define CHECK(x)                                                       \
+	do {                                                           \
+		if (!(x)) {                                            \
+			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
+			failures++;                                    \
+		}                                                      \
+	} while (0)
 
 static const uint8_t id_46[3] = { 0x09, 0x80, 0x01 }, id_41[3] = { 0x01, 0x80, 0x01 };
 
@@ -69,11 +75,14 @@ int main(void)
 
 	/* Reads that did not work, and a panel of neither watch. */
 	memset(raw, 0, sizeof raw);
-	CHECK(rm69090_match(raw, id_46) == RM69090_UNKNOWN && rm69090_match(raw, id_41) == RM69090_UNKNOWN);
+	CHECK(rm69090_match(raw, id_46) == RM69090_UNKNOWN &&
+	      rm69090_match(raw, id_41) == RM69090_UNKNOWN);
 	memset(raw, 0xff, sizeof raw);
-	CHECK(rm69090_match(raw, id_46) == RM69090_UNKNOWN && rm69090_match(raw, id_41) == RM69090_UNKNOWN);
+	CHECK(rm69090_match(raw, id_46) == RM69090_UNKNOWN &&
+	      rm69090_match(raw, id_41) == RM69090_UNKNOWN);
 	on_time((const uint8_t[]){ 0x00, 0x80, 0x00 }, raw);
-	CHECK(rm69090_match(raw, id_46) == RM69090_UNKNOWN && rm69090_match(raw, id_41) == RM69090_UNKNOWN);
+	CHECK(rm69090_match(raw, id_46) == RM69090_UNKNOWN &&
+	      rm69090_match(raw, id_41) == RM69090_UNKNOWN);
 	CHECK(rm69090_match(raw, (const uint8_t[]){ 0, 0, 0 }) == RM69090_UNKNOWN);
 
 	/* Power mode B4 (booster, partial, out of sleep, display on) after

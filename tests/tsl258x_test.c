@@ -6,15 +6,23 @@
 #include <string.h>
 
 /* The saved watch's factory record: 244 748 163 74 and 1.0953. */
-static uint8_t cal_record[20] = { 244, 0, 0, 0, 0xec, 2, 0, 0, 163, 0, 0, 0, 74, 0, 0, 0, 0x95, 0x32, 0x8c, 0x3f };
+static uint8_t cal_record[20] = { 244, 0, 0,  0, 0xec, 2, 0,    0,    163,  0,
+				  0,   0, 74, 0, 0,    0, 0x95, 0x32, 0x8c, 0x3f };
 #define CAL_RECORD cal_record
 #include "sensors/light_tsl258x.c"
 
 static int failures;
-#define CHECK(x) do { if (!(x)) { printf("%s:%d: %s\n", __FILE__, __LINE__, #x); failures++; } } while (0)
+#define CHECK(x)                                                       \
+	do {                                                           \
+		if (!(x)) {                                            \
+			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
+			failures++;                                    \
+		}                                                      \
+	} while (0)
 
 static const struct board test_board = {
-	.light_pins = { .i2c = { .bus = 0, .sda = 6, .scl = 5, .addr = 0x29 }, .profile = &tsl258x_46mm },
+	.light_pins = { .i2c = { .bus = 0, .sda = 6, .scl = 5, .addr = 0x29 },
+			.profile = &tsl258x_46mm },
 };
 const struct board *board = &test_board;
 
@@ -30,14 +38,41 @@ static int fail_after = -1;
 
 static uint8_t brightness;
 
-uint32_t time_ms(void) { return now; }
-void log_printf(const char *fmt, ...) {}
+uint32_t time_ms(void)
+{
+	return now;
+}
+
+void log_printf(const char *fmt, ...)
+{
+}
+
 static bool showing = true, phone, ap_sensors;
-bool display_showing(void) { return showing; }
-bool bt_host_connected(void) { return phone; }
-bool sns_active(void) { return ap_sensors; }
-uint8_t display_brightness(void) { return brightness; }
-void display_set_brightness(uint8_t level) { brightness = level; }
+
+bool display_showing(void)
+{
+	return showing;
+}
+
+bool bt_host_connected(void)
+{
+	return phone;
+}
+
+bool sns_active(void)
+{
+	return ap_sensors;
+}
+
+uint8_t display_brightness(void)
+{
+	return brightness;
+}
+
+void display_set_brightness(uint8_t level)
+{
+	brightness = level;
+}
 
 /* The display and the rest a sweep uses: lines go to the crop as on
  * the watch, and each wait integrates at the brightness set, channel 0
@@ -59,9 +94,20 @@ static uint16_t spot_counts(void)
 			n += white_px[y][x];
 	return (uint16_t)((30 + n / 8) * spot_k);
 }
-bool power_awake(void) { return awake; }
-void wdt_feed(void) {}
-void ui_draw_begin(uint32_t x, uint32_t y, uint32_t w, uint32_t h) {}
+
+bool power_awake(void)
+{
+	return awake;
+}
+
+void wdt_feed(void)
+{
+}
+
+void ui_draw_begin(uint32_t x, uint32_t y, uint32_t w, uint32_t h)
+{
+}
+
 void ui_draw_line(uint32_t y, uint32_t x, uint32_t w, const uint16_t *rgb565)
 {
 	lines++;
@@ -70,9 +116,18 @@ void ui_draw_line(uint32_t y, uint32_t x, uint32_t w, const uint16_t *rgb565)
 	for (uint32_t i = 0; i < w; i++)
 		white_px[y][x + i] = rgb565[i] == 0xffff;
 }
-void ui_draw_end(void) {}
-void ui_mark_dirty(uint32_t x, uint32_t y, uint32_t w, uint32_t h) { redrawn = x == 0 && y == 0 && w == 402 && h == 476; }
+
+void ui_draw_end(void)
+{
+}
+
+void ui_mark_dirty(uint32_t x, uint32_t y, uint32_t w, uint32_t h)
+{
+	redrawn = x == 0 && y == 0 && w == 402 && h == 476;
+}
+
 static void integrate(void);
+
 void delay_ms(uint32_t ms)
 {
 	now += ms;
@@ -88,6 +143,7 @@ void delay_ms(uint32_t ms)
 
 /* What the console is told, all of it. */
 static char said[2048];
+
 static void say(const char *fmt, ...)
 {
 	va_list ap;
@@ -96,6 +152,7 @@ static void say(const char *fmt, ...)
 	vsnprintf(said + n, sizeof said - n, fmt, ap);
 	va_end(ap);
 }
+
 int i2c_init(unsigned bus, unsigned sda, unsigned scl, unsigned func, uint32_t bus_hz)
 {
 	CHECK(bus == 0 && sda == 6 && scl == 5);
@@ -104,7 +161,8 @@ int i2c_init(unsigned bus, unsigned sda, unsigned scl, unsigned func, uint32_t b
 
 static void integrate(void)
 {
-	if ((regs[REG_CONTROL] & (CONTROL_POWER | CONTROL_ADC_EN)) != (CONTROL_POWER | CONTROL_ADC_EN))
+	if ((regs[REG_CONTROL] & (CONTROL_POWER | CONTROL_ADC_EN)) !=
+	    (CONTROL_POWER | CONTROL_ADC_EN))
 		return;
 	unsigned g = regs[REG_ANALOG] == 0x03;
 	CHECK(regs[REG_ANALOG] == 0x00 || g);
@@ -132,7 +190,9 @@ int i2c_xfer(unsigned bus, uint8_t addr, const uint8_t *w, unsigned wn, uint8_t 
 	uint8_t reg = w[0] & 0x1f;
 	if (wn == 2) {
 		/* The valid bit lasts while the ADC stays on. */
-		uint8_t valid = reg == REG_CONTROL && regs[reg] & w[1] & CONTROL_ADC_EN ? regs[reg] & CONTROL_VALID : 0;
+		uint8_t valid = reg == REG_CONTROL && regs[reg] & w[1] & CONTROL_ADC_EN ?
+					regs[reg] & CONTROL_VALID :
+					0;
 		regs[reg] = w[1] | valid;
 		return 0;
 	}
@@ -207,13 +267,15 @@ static void driver_test(void)
 	now = 1000;
 	d->keep(true);
 	CHECK(!regs[REG_INTERRUPT] && cleared);
-	CHECK(regs[REG_CONTROL] == CONTROL_POWER && regs[REG_ITIME] == 0xdb && regs[REG_ANALOG] == 0x03);
+	CHECK(regs[REG_CONTROL] == CONTROL_POWER && regs[REG_ITIME] == 0xdb &&
+	      regs[REG_ANALOG] == 0x03);
 	d->start();
 	CHECK(!(regs[REG_CONTROL] & CONTROL_ADC_EN));
 	CHECK(reading() == -1);
 	CHECK(regs[REG_CONTROL] & CONTROL_ADC_EN);
 	CHECK(reading() == 1509);
-	CHECK(light_tsl258x_reading(&r) && r.lux == 1509 && r.c0 == 4500 && r.c1 == 450 && r.c0_111x == 4500);
+	CHECK(light_tsl258x_reading(&r) && r.lux == 1509 && r.c0 == 4500 && r.c1 == 450 &&
+	      r.c0_111x == 4500);
 
 	/* Each later reading is two transfers and no waiting. */
 	transfers = 0;
@@ -231,10 +293,12 @@ static void driver_test(void)
 		tsl258x_crop_line(y, 0, 402, white);
 	brightness = 255;
 	CHECK(reading() == 843);
-	CHECK(light_tsl258x_reading(&r) && r.rgb[0] == 255 && r.level == 255 && (int32_t)r.screen == 1047);
+	CHECK(light_tsl258x_reading(&r) && r.rgb[0] == 255 && r.level == 255 &&
+	      (int32_t)r.screen == 1047);
 	/* Dark, asleep or the AP's picture: nothing taken off. */
 	showing = false;
-	CHECK(reading() == 1509 && light_tsl258x_reading(&r) && r.screen == 0 && !r.level && !r.rgb[0]);
+	CHECK(reading() == 1509 && light_tsl258x_reading(&r) && r.screen == 0 && !r.level &&
+	      !r.rgb[0]);
 	showing = true;
 	awake = false;
 	CHECK(reading() == 1509);
@@ -254,7 +318,8 @@ static void driver_test(void)
 	CHECK(d->finish() == -1 && transfers == 0);
 	now += 250;
 	CHECK(reading() == 14897);
-	CHECK(light_tsl258x_reading(&r) && r.gain == TSL258X_GAIN_1X && r.c0_111x == 44400 && r.c1_111x == 4440);
+	CHECK(light_tsl258x_reading(&r) && r.gain == TSL258X_GAIN_1X && r.c0_111x == 44400 &&
+	      r.c1_111x == 4440);
 
 	/* Dim at 1x goes back to 111x. */
 	counts[0] = 199;
@@ -338,8 +403,8 @@ static void driver_test(void)
 }
 
 static const struct tsl258x_profile *const p46 = &tsl258x_46mm, *const p41 = &tsl258x_41mm;
-static const uint8_t black[3], white_rgb[3] = { 255, 255, 255 }, red[3] = { 255 }, green[3] = { 0, 255 },
-			    blue[3] = { 0, 0, 255 };
+static const uint8_t black[3], white_rgb[3] = { 255, 255, 255 }, red[3] = { 255 },
+			       green[3] = { 0, 255 }, blue[3] = { 0, 0, 255 };
 
 static bool near(float a, float b)
 {
@@ -347,10 +412,11 @@ static bool near(float a, float b)
 }
 
 /* The lux for counts at 111x with the screen showing rgb at level. */
-static int32_t lux_at(const struct tsl258x_profile *p, const struct tsl258x_cal *c, uint16_t c0, uint16_t c1,
-		      const uint8_t rgb[3], uint8_t level)
+static int32_t lux_at(const struct tsl258x_profile *p, const struct tsl258x_cal *c, uint16_t c0,
+		      uint16_t c1, const uint8_t rgb[3], uint8_t level)
 {
-	return tsl258x_lux(p, c, TSL258X_GAIN_111X, c0, c1, tsl258x_screen_counts(p, c, rgb, level), level);
+	return tsl258x_lux(p, c, TSL258X_GAIN_111X, c0, c1, tsl258x_screen_counts(p, c, rgb, level),
+			   level);
 }
 
 static void formula_test(void)
@@ -360,13 +426,15 @@ static void formula_test(void)
 
 	/* The record as saved from the watch; its gain in whole per cent. */
 	CHECK(tsl258x_cal_read(&c, cal_record));
-	CHECK(c.rgbw[0] == 244 && c.rgbw[1] == 748 && c.rgbw[2] == 163 && c.rgbw[3] == 74 && c.gain_pct == 109);
+	CHECK(c.rgbw[0] == 244 && c.rgbw[1] == 748 && c.rgbw[2] == 163 && c.rgbw[3] == 74 &&
+	      c.gain_pct == 109);
 
 	/* Erased, out of range or a gain that is no number: the vendor's
 	 * defaults. */
 	memset(rec, 0xff, sizeof rec);
 	CHECK(!tsl258x_cal_read(&def, rec));
-	CHECK(def.rgbw[0] == 216 && def.rgbw[1] == 611 && def.rgbw[2] == 128 && def.rgbw[3] == 257 && def.gain_pct == 100);
+	CHECK(def.rgbw[0] == 216 && def.rgbw[1] == 611 && def.rgbw[2] == 128 &&
+	      def.rgbw[3] == 257 && def.gain_pct == 100);
 	memcpy(rec, cal_record, sizeof rec);
 	rec[12] = 1;
 	rec[13] = 0;
@@ -396,7 +464,8 @@ static void formula_test(void)
 
 	/* A black screen adds nothing at any level; up to 1000 counts the
 	 * first lux per count, 0.3355 and 0.2559. */
-	CHECK(tsl258x_screen_counts(p46, &c, black, 255) == 0 && tsl258x_screen_counts(p41, &c, black, 255) == 0);
+	CHECK(tsl258x_screen_counts(p46, &c, black, 255) == 0 &&
+	      tsl258x_screen_counts(p41, &c, black, 255) == 0);
 	CHECK(lux_at(p46, &c, 0, 0, black, 0) == 0);
 	CHECK(lux_at(p46, &c, 90, 9, black, 0) == 30);
 	CHECK(lux_at(p46, &c, 1000, 0, black, 0) == 335);
@@ -540,8 +609,10 @@ static void command_test(void)
 	d->command("sweep crop", say);
 	CHECK(lines == 476 && redrawn && brightness == 120 && !kept);
 	CHECK(strstr(said, "light: level 0 c0 300 c1 30, rgb 255 255 255, model screen 0\n"));
-	CHECK(strstr(said, "light: level 255 c0 1065 c1 106, rgb 255 255 255, model screen 1047\n"));
-	CHECK(strstr(said, "light: c0 = 300 + 300 per 100 levels, 765 at 255, 100 lux at level 0\n"));
+	CHECK(strstr(said,
+		     "light: level 255 c0 1065 c1 106, rgb 255 255 255, model screen 1047\n"));
+	CHECK(strstr(said,
+		     "light: c0 = 300 + 300 per 100 levels, 765 at 255, 100 lux at level 0\n"));
 
 	/* Kept by the watch, it stays kept; the screen as it is stays. */
 	d->keep(true);
@@ -586,7 +657,9 @@ static void command_test(void)
 	CHECK(brightness == 90 && redrawn);
 	said[0] = 0;
 	d->command("sweep grid 17 2", say);
-	CHECK(!strcmp(said, "usage: light sweep grid [columns rows [x y width height]], up to 16 each and 64 tiles\n"));
+	CHECK(!strcmp(
+		said,
+		"usage: light sweep grid [columns rows [x y width height]], up to 16 each and 64 tiles\n"));
 	said[0] = 0;
 	d->command("sweep grid 9 8", say);
 	CHECK(strstr(said, "usage: "));
@@ -613,8 +686,10 @@ static void command_test(void)
 	said[0] = 0;
 	d->command("sweep grid 16 4", say);
 	CHECK(strstr(said, "light: grid 16x4 at level 255, black 259740, white 7186140\n"));
-	CHECK(strstr(said, "light: y 238-355      0      0 1212120 2251080 2077920 1385280      0      0      0      0      0"
-			   "      0      0      0      0      0\n"));
+	CHECK(strstr(
+		said,
+		"light: y 238-355      0      0 1212120 2251080 2077920 1385280      0      0      0      0      0"
+		"      0      0      0      0      0\n"));
 	spot_x = 340;
 	said[0] = 0;
 	d->command("sweep grid 1 1 290 0 112 476", say);
@@ -641,7 +716,8 @@ static void command_test(void)
 	d->command("screen 100", say);
 	said[0] = 0;
 	d->command("", say);
-	CHECK(strstr(said, "light: calibration 244 748 163 74, gain 109%\n") && strstr(said, "at 100%"));
+	CHECK(strstr(said, "light: calibration 244 748 163 74, gain 109%\n") &&
+	      strstr(said, "at 100%"));
 	brightness = 0;
 }
 
@@ -649,7 +725,8 @@ int main(void)
 {
 	/* A TSL258x is 0x9n. */
 	CHECK(tsl258x_id_ok(0x90) && tsl258x_id_ok(0x94) && tsl258x_id_ok(0x9f));
-	CHECK(!tsl258x_id_ok(0x80) && !tsl258x_id_ok(0xa0) && !tsl258x_id_ok(0x00) && !tsl258x_id_ok(0xff));
+	CHECK(!tsl258x_id_ok(0x80) && !tsl258x_id_ok(0xa0) && !tsl258x_id_ok(0x00) &&
+	      !tsl258x_id_ok(0xff));
 
 	formula_test();
 	crop_test();

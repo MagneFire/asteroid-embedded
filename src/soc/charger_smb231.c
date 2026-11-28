@@ -10,48 +10,52 @@
 #include "sensors/hub.h"
 #include "soc/charge_policy.h"
 
-#define BUS		(board->charger.i2c.bus)
-#define ADDR		(board->charger.i2c.addr)
-#define CFG3		0x03
-#define FLOAT_MASK	0x1f
-#define FLOAT_CODE(mv)	(((mv) - 3480) / 40)
-#define IRQ_CFG		0x09
-#define I2C_COMM_CFG	0x0a
-#define NV_CFG		0x14
-#define CMD0		0x30
-#define CMD1		0x31
-#define IRQ_A		0x38
-#define IRQ_C		0x3a
-#define STATUS_A	0x3c
-#define STATUS_B	0x3d
-#define NV_UNPLUG_KEEP	BIT(2)
-#define CMD0_VOLATILE	BIT(7)
-#define CMD0_SUSPEND	BIT(2)
-#define CMD0_CHARGE	BIT(1)
-#define CMD0_STAT_OFF	BIT(0)
-#define IRQ_C_DONE	BIT(0)
-#define STATUS_A_OV	BIT(6)
-#define STATUS_A_UV	BIT(4)
-#define IRQS_AWAKE	(board->charger.irqs_awake)
-#define IRQS_ASLEEP	(board->charger.irqs_asleep)
-#define POLL_MS		60000
-#define CABLE_POLL_MS	1000
-#define GAUGE_ASK_MS	60000
+#define BUS            (board->charger.i2c.bus)
+#define ADDR           (board->charger.i2c.addr)
+#define CFG3           0x03
+#define FLOAT_MASK     0x1f
+#define FLOAT_CODE(mv) (((mv) - 3480) / 40)
+#define IRQ_CFG        0x09
+#define I2C_COMM_CFG   0x0a
+#define NV_CFG         0x14
+#define CMD0           0x30
+#define CMD1           0x31
+#define IRQ_A          0x38
+#define IRQ_C          0x3a
+#define STATUS_A       0x3c
+#define STATUS_B       0x3d
+#define NV_UNPLUG_KEEP BIT(2)
+#define CMD0_VOLATILE  BIT(7)
+#define CMD0_SUSPEND   BIT(2)
+#define CMD0_CHARGE    BIT(1)
+#define CMD0_STAT_OFF  BIT(0)
+#define IRQ_C_DONE     BIT(0)
+#define STATUS_A_OV    BIT(6)
+#define STATUS_A_UV    BIT(4)
+#define IRQS_AWAKE     (board->charger.irqs_awake)
+#define IRQS_ASLEEP    (board->charger.irqs_asleep)
+#define POLL_MS        60000
+#define CABLE_POLL_MS  1000
+#define GAUGE_ASK_MS   60000
 
-#define EMPTY_POLLS	2
-#define CELL_MAH	(board->charger.cell_mah)
+#define EMPTY_POLLS 2
+#define CELL_MAH    (board->charger.cell_mah)
 /* The PM8916 linear charger's USB input suspend. */
-#define LBC_USB_SUSP	0x1347
-#define CHARGER_TASK_MS	500
+#define LBC_USB_SUSP    0x1347
+#define CHARGER_TASK_MS 500
 
-static bool ready, configured, cable_now, cable_told, irq_seen, have_seen, fresh, stale, keeps_settings, asleep;
+static bool ready, configured, cable_now, cable_told, irq_seen, have_seen, fresh, stale,
+	keeps_settings, asleep;
 static uint32_t poll_t, gauge_ask_t, errors, empty_polls, quiet_polls;
 static bool gauge_asked, trimmed;
 static bool empty_from_pmic;
 /* The last gauge reading taken in. */
 static struct hub_gauge seen;
 
-static int rd(uint8_t reg, uint8_t *v) { return i2c_xfer(BUS, ADDR, &reg, 1, v, 1); }
+static int rd(uint8_t reg, uint8_t *v)
+{
+	return i2c_xfer(BUS, ADDR, &reg, 1, v, 1);
+}
 
 static int wr(uint8_t reg, uint8_t v)
 {
@@ -161,7 +165,8 @@ static void smb231_init(void)
 	if (!rd(NV_CFG, &nv)) {
 		keeps_settings = nv & NV_UNPLUG_KEEP;
 		log_printf("charger: nv cfg %02x, %s\n", nv,
-			   nv & NV_UNPLUG_KEEP ? "settings kept on unplug, irq only" : "defaults on unplug, needs polling");
+			   nv & NV_UNPLUG_KEEP ? "settings kept on unplug, irq only" :
+						 "defaults on unplug, needs polling");
 	}
 	configured = configure();
 	cable_now = cable_told = vbus() == 1;
@@ -177,7 +182,7 @@ static uint32_t smb231_mv(void);
  * Timepiece where the hub has one like the vendor's at shutdown: at 0 %,
  * or like swift's vendor after five readings at or below empty_mv. Each
  * reading counts once. */
-#define EMPTY_MV_POLLS	5
+#define EMPTY_MV_POLLS 5
 
 static void check_empty(uint32_t percent, uint32_t mv, bool pmic)
 {
@@ -208,10 +213,14 @@ static void overvoltage(uint32_t mv)
 	int r = update(CFG3, FLOAT_MASK, FLOAT_CODE(board->charger.ov_float_mv));
 	if (r)
 		configured = false;
-	log_printf("charger: %lu mV, float voltage %u mV (%d)\n", mv, board->charger.ov_float_mv, r);
+	log_printf("charger: %lu mV, float voltage %u mV (%d)\n", mv, board->charger.ov_float_mv,
+		   r);
 }
 
-static uint32_t poll_ms(void) { return (cable_now && !keeps_settings) || !configured ? CABLE_POLL_MS : POLL_MS; }
+static uint32_t poll_ms(void)
+{
+	return (cable_now && !keeps_settings) || !configured ? CABLE_POLL_MS : POLL_MS;
+}
 
 static bool gauge(struct hub_gauge *g);
 static bool reading_new(void);
@@ -280,7 +289,8 @@ static uint32_t smb231_next_ms(void)
 	if (power_awake() || cable_now || !configured || empty_polls || stale || !gauge(&g)) {
 		next = gone >= poll_ms() ? 1 : poll_ms() - gone;
 	} else {
-		uint32_t wait = charge_empty_wait_ms(g.percent, g.ua, CELL_MAH), left = ms_left(g.t_ms, wait, now);
+		uint32_t wait = charge_empty_wait_ms(g.percent, g.ua, CELL_MAH),
+			 left = ms_left(g.t_ms, wait, now);
 		next = gone < POLL_MS && left < POLL_MS - gone ? POLL_MS - gone : left;
 	}
 	/* Asleep the poll comes from the charger task, run at most every
@@ -319,7 +329,10 @@ static bool smb231_charging(void)
 	return ready && !rd(STATUS_B, &b) && (b & 6);
 }
 
-static bool smb231_cable(void) { return cable_now; }
+static bool smb231_cable(void)
+{
+	return cable_now;
+}
 
 static void smb231_cable_irq_init(void)
 {
@@ -371,9 +384,9 @@ static const char *smb231_status(void)
 	static char s[96];
 	struct hub_gauge g = { 0 };
 	bool have = gauge(&g);
-	snprintf(s, sizeof s, "usb %u charging %u done %u, %s %lu%% %lu mV %ld.%ld C, %lu errors", cable_now, smb231_charging(),
-		 charge_done(), have ? "gauge" : "no gauge", have ? g.percent : smb231_percent(), have ? g.mv : smb231_mv(),
-		 g.decidegrees / 10,
+	snprintf(s, sizeof s, "usb %u charging %u done %u, %s %lu%% %lu mV %ld.%ld C, %lu errors",
+		 cable_now, smb231_charging(), charge_done(), have ? "gauge" : "no gauge",
+		 have ? g.percent : smb231_percent(), have ? g.mv : smb231_mv(), g.decidegrees / 10,
 		 (g.decidegrees < 0 ? -g.decidegrees : g.decidegrees) % 10, errors);
 	return s;
 }

@@ -2,23 +2,23 @@
 #include "sensors/fmath.h"
 #include "sensors/raise.h"
 
-#define NEW		0.2f
-#define OLD		0.8f
+#define NEW 0.2f
+#define OLD 0.8f
 /* The vendor's own, for the same angles. */
-#define VENDOR_PI	3.14159f
+#define VENDOR_PI 3.14159f
 /* In samples: a raise after a lower and another raise, a lower after
  * either. */
-#define RAISE_AFTER_LOWER	15
-#define RAISE_AFTER_RAISE	20
-#define LOWER_AFTER		15
+#define RAISE_AFTER_LOWER 15
+#define RAISE_AFTER_RAISE 20
+#define LOWER_AFTER       15
 /* A lower less than this before the window shortens it. */
-#define PAD_FROM		30
-#define TREND_MIN		3
-#define RUN_PART		0.7f
-#define HISTORY_FROM		25
-#define HISTORY_MAX		75
-#define COUNTER_MIN		(-32000)
-#define COUNTER_RESET		(-150)
+#define PAD_FROM      30
+#define TREND_MIN     3
+#define RUN_PART      0.7f
+#define HISTORY_FROM  25
+#define HISTORY_MAX   75
+#define COUNTER_MIN   (-32000)
+#define COUNTER_RESET (-150)
 
 static float at(const struct raise *r, int c, int k)
 {
@@ -74,8 +74,8 @@ static float round_half_up(float v)
  * flat ends, mostly rising, kept up after its top, by more than least
  * and faster than slope a sample. A pad shortens the window to the
  * samples since a lower. */
-static void rise(const struct raise *r, int c, float sign, int pad, float floor, float least, float slope,
-		 struct raise_trend *t)
+static void rise(const struct raise *r, int c, float sign, int pad, float floor, float least,
+		 float slope, struct raise_trend *t)
 {
 	float b[RAISE_WINDOW];
 	*t = (struct raise_trend){ 0 };
@@ -118,7 +118,8 @@ static void rise(const struct raise *r, int c, float sign, int pad, float floor,
 
 /* Not just more of what the arm did since the last lower: the rise is
  * at least factor times that span. */
-static bool beyond_history(const struct raise *r, int c, const struct raise_trend *t, float sign, float factor)
+static bool beyond_history(const struct raise *r, int c, const struct raise_trend *t, float sign,
+			   float factor)
 {
 	int d = r->down;
 	if (d >= -HISTORY_FROM)
@@ -211,7 +212,8 @@ static int raised(struct raise *r)
 	const struct raise_trend *won[3] = { &r->y, &r->xy, &r->z };
 	for (int i = 0; i < 3; i++)
 		if (won[i]->valid)
-			r->rose[i] = at(r, channel[i], won[i]->end) - at(r, channel[i], won[i]->start);
+			r->rose[i] =
+				at(r, channel[i], won[i]->end) - at(r, channel[i], won[i]->start);
 	r->up = 0;
 	r->by_raise = true;
 	return RAISE_UP;
@@ -225,9 +227,11 @@ static int lowered(struct raise *r)
 	bool down;
 	if (r->by_raise) {
 		if (r->xy.valid)
-			fall(r, RAISE_XY, r->rose[1] * 0.7f >= 42.0f ? 42.0f : r->rose[1] * 0.7f, 2.0f, &r->fall_xy);
+			fall(r, RAISE_XY, r->rose[1] * 0.7f >= 42.0f ? 42.0f : r->rose[1] * 0.7f,
+			     2.0f, &r->fall_xy);
 		if (r->y.valid)
-			fall(r, RAISE_Y, r->rose[0] * 0.7f >= 5.7f ? 5.7f : r->rose[0] * 0.7f, 0.2f, &r->fall_y);
+			fall(r, RAISE_Y, r->rose[0] * 0.7f >= 5.7f ? 5.7f : r->rose[0] * 0.7f, 0.2f,
+			     &r->fall_y);
 		down = r->xy.valid == r->fall_xy.valid && r->y.valid == r->fall_y.valid;
 	} else {
 		fall(r, RAISE_XY, 70.0f, 2.0f, &r->fall_xy);
@@ -260,8 +264,10 @@ int raise_feed(struct raise *r, const float a[3], bool screen_on)
 		r->fed++;
 	r->at = (int16_t)((r->at + 1) % RAISE_RING);
 	int n = r->at, prev = (n + RAISE_RING - 1) % RAISE_RING;
-	float xy = fm_sqrt(a[0] * a[0] + a[1] * a[1]), all = fm_sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]);
-	float v[RAISE_CHANNELS] = { a[0], a[1], a[2], xy > 0 ? fm_asin(a[1] / xy) * 180 / VENDOR_PI : 0,
+	float xy = fm_sqrt(a[0] * a[0] + a[1] * a[1]),
+	      all = fm_sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]);
+	float v[RAISE_CHANNELS] = { a[0], a[1], a[2],
+				    xy > 0 ? fm_asin(a[1] / xy) * 180 / VENDOR_PI : 0,
 				    all > 0 ? fm_asin(a[2] / all) * 180 / VENDOR_PI : 0 };
 	for (int c = 0; c < RAISE_CHANNELS; c++)
 		r->ring[c][n] = r->fed > 0 ? v[c] * NEW + r->ring[c][prev] * OLD : v[c];

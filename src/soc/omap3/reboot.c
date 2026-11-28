@@ -5,15 +5,18 @@
  * on its watchdog input, a pin that is otherwise left unconnected. */
 #include "asteroid.h"
 
-#define BOOT_MODE(cmd)		((uint32_t)'B' << 24 | (uint32_t)'M' << 16 | (cmd))
-#define RST_DPLL3		BIT(2)
-#define PAD_WDI			0x142
-#define GPIO_WDI		143
+#define BOOT_MODE(cmd) ((uint32_t)'B' << 24 | (uint32_t)'M' << 16 | (cmd))
+#define RST_DPLL3      BIT(2)
+#define PAD_WDI        0x142
+#define GPIO_WDI       143
 
 bool reboot_to_bootloader;
 static bool power_off;
 
-void power_off_arm(void) { power_off = true; }
+void power_off_arm(void)
+{
+	power_off = true;
+}
 
 static void __attribute__((noreturn)) reset_now(void)
 {
@@ -54,4 +57,7 @@ void reboot_fatal(const char *what)
 	reset_now();
 }
 
-int soc_dload_mode(bool on) { return -1; }
+int soc_dload_mode(bool on)
+{
+	return -1;
+}

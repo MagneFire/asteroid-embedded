@@ -8,8 +8,8 @@
 #include "alarm.h"
 #include "storage/storage.h"
 
-#define KV_ALARMS	"alarms"
-#define SNOOZE_S	600
+#define KV_ALARMS "alarms"
+#define SNOOZE_S  600
 
 static struct alarm alarms[ALARMS];
 static unsigned count;
@@ -121,7 +121,8 @@ uint32_t alarm_next_s(uint32_t rtc)
 		best = snooze_at > rtc ? snooze_at - rtc : 0;
 	for (unsigned i = 0; i < count; i++)
 		for (uint32_t d = 0; d < 8 && alarms[i].on; d++) {
-			uint32_t m = (now / 1440 + d) * 1440 + alarms[i].hour * 60u + alarms[i].minute;
+			uint32_t m =
+				(now / 1440 + d) * 1440 + alarms[i].hour * 60u + alarms[i].minute;
 			if (m > now && due(&alarms[i], m)) {
 				if (m * 60 - rtc < best)
 					best = m * 60 - rtc;

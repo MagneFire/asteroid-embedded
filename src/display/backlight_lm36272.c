@@ -8,26 +8,26 @@
  * goes in before the LEDs are switched on. */
 #include "asteroid.h"
 
-#define BUS		(board->backlight_pins.i2c.bus)
-#define ADDR		(board->backlight_pins.i2c.addr)
-#define BUS_HZ		100000
+#define BUS    (board->backlight_pins.i2c.bus)
+#define ADDR   (board->backlight_pins.i2c.addr)
+#define BUS_HZ 100000
 
-#define REG_BL_CONFIG	0x02
-#define REG_BRT_LSB	0x04
-#define REG_BRT_MSB	0x05
-#define REG_ENABLE	0x08
-#define BL_OVP_29V	0x60
-#define ENABLE_BL	0x13
-#define CODE_MAX	0x7ff
-#define REG_BIAS_CONFIG	0x09
-#define REG_BIAS_LCM	0x0c
-#define REG_BIAS_VPOS	0x0d
-#define REG_BIAS_VNEG	0x0e
-#define BIAS_PRE_US	1000
-#define BIAS_P_US	2000
-#define BIAS_N_US	1000
-#define BIAS_N_OFF_US	500
-#define BIAS_P_OFF_US	2000
+#define REG_BL_CONFIG   0x02
+#define REG_BRT_LSB     0x04
+#define REG_BRT_MSB     0x05
+#define REG_ENABLE      0x08
+#define BL_OVP_29V      0x60
+#define ENABLE_BL       0x13
+#define CODE_MAX        0x7ff
+#define REG_BIAS_CONFIG 0x09
+#define REG_BIAS_LCM    0x0c
+#define REG_BIAS_VPOS   0x0d
+#define REG_BIAS_VNEG   0x0e
+#define BIAS_PRE_US     1000
+#define BIAS_P_US       2000
+#define BIAS_N_US       1000
+#define BIAS_N_OFF_US   500
+#define BIAS_P_OFF_US   2000
 
 static bool lit;
 
@@ -37,7 +37,10 @@ static int wr(uint8_t reg, uint8_t val)
 	return i2c_xfer(BUS, ADDR, b, 2, NULL, 0);
 }
 
-static int rd(uint8_t reg, uint8_t *val) { return i2c_xfer(BUS, ADDR, &reg, 1, val, 1); }
+static int rd(uint8_t reg, uint8_t *val)
+{
+	return i2c_xfer(BUS, ADDR, &reg, 1, val, 1);
+}
 
 static int write_code(uint16_t code)
 {
@@ -82,7 +85,8 @@ static bool lm36272_init(void)
 			gpio_config(g, 0, GPIO_OUTPUT, GPIO_PULL_NONE, 2);
 		}
 	}
-	log_printf("backlight: lm36272, code %u, enable %02x from the bootloader\n", msb << 3 | (lsb & 7), en);
+	log_printf("backlight: lm36272, code %u, enable %02x from the bootloader\n",
+		   msb << 3 | (lsb & 7), en);
 	return true;
 }
 
@@ -101,7 +105,8 @@ static void lm36272_bias(bool on)
 		delay_us(BIAS_P_OFF_US);
 		return;
 	}
-	if (wr(REG_BIAS_CONFIG, 0x99) | wr(REG_BIAS_LCM, 0x28) | wr(REG_BIAS_VPOS, 0x1e) | wr(REG_BIAS_VNEG, 0x1e))
+	if (wr(REG_BIAS_CONFIG, 0x99) | wr(REG_BIAS_LCM, 0x28) | wr(REG_BIAS_VPOS, 0x1e) |
+	    wr(REG_BIAS_VNEG, 0x1e))
 		log_printf("backlight: lm36272 bias not set\n");
 	delay_us(BIAS_PRE_US);
 	gpio_set(p, 1);
@@ -110,4 +115,6 @@ static void lm36272_bias(bool on)
 	delay_us(BIAS_N_US);
 }
 
-const struct backlight_driver backlight_lm36272 = { .init = lm36272_init, .set = lm36272_set, .bias = lm36272_bias };
+const struct backlight_driver backlight_lm36272 = { .init = lm36272_init,
+						    .set = lm36272_set,
+						    .bias = lm36272_bias };

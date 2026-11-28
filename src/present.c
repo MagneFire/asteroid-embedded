@@ -20,7 +20,8 @@
 
 static bool have_ui, have_haptics, have_hub;
 static int32_t passkey = -1;
-static uint32_t agenda_seen, agenda_date, agenda_today, notify_seen, shown_seq, newest_seq, media_seen, weather_seen, weather_day, last_clock;
+static uint32_t agenda_seen, agenda_date, agenda_today, notify_seen, shown_seq, newest_seq,
+	media_seen, weather_seen, weather_day, last_clock;
 
 void present_init(bool ui, bool haptics, bool hub)
 {
@@ -83,8 +84,8 @@ void present_activity(void)
 	for (unsigned i = 0; i < ARRAY_SIZE(days); i++)
 		days[i] = have_hub ? steps_day(ARRAY_SIZE(days) - 1 - i) : 0;
 	struct activity today = have_hub ? steps_activity_today() : (struct activity){ 0 };
-	ui_set_activity(days[6], setting_get(SETTING_STEP_GOAL) * STEP_GOAL_UNIT, today.distance_m, today.kcal, days,
-			ARRAY_SIZE(days));
+	ui_set_activity(days[6], setting_get(SETTING_STEP_GOAL) * STEP_GOAL_UNIT, today.distance_m,
+			today.kcal, days, ARRAY_SIZE(days));
 }
 
 void present_workout(void)
@@ -94,7 +95,8 @@ void present_workout(void)
 	if (running)
 		now = workout_now(rtc_read());
 	const struct workout *w = running ? &now : workout_past(0) ? workout_past(0) : &none;
-	ui_set_workout(running, w->start, w->seconds, w->steps, w->distance_m, w->kcal, w->avg_bpm, w->max_bpm);
+	ui_set_workout(running, w->start, w->seconds, w->steps, w->distance_m, w->kcal, w->avg_bpm,
+		       w->max_bpm);
 	hub_workout(running, w->seconds, w->distance_m, w->kcal);
 }
 
@@ -142,7 +144,8 @@ void present_settings(void)
 		layout = 0;
 	ui_set_launcher(layout);
 	stack_set_launcher(layout);
-	ui_set_face(setting_get(SETTING_WATCHFACE), setting_get(SETTING_NIGHTSTAND), power_nightstand());
+	ui_set_face(setting_get(SETTING_WATCHFACE), setting_get(SETTING_NIGHTSTAND),
+		    power_nightstand());
 }
 
 static void vibrate(const char *how)
@@ -196,8 +199,9 @@ void present_events(uint32_t now)
 			ui_clear_notifications();
 			for (unsigned i = n; i--;) {
 				const struct notification *e = notify_get(i);
-				ui_add_notification(e->id, e->app, strlen(e->app), e->summary, strlen(e->summary), e->body,
-						    strlen(e->body), e->icon, strlen(e->icon), e->time);
+				ui_add_notification(e->id, e->app, strlen(e->app), e->summary,
+						    strlen(e->summary), e->body, strlen(e->body),
+						    e->icon, strlen(e->icon), e->time);
 			}
 		}
 		if (top && top->seq > newest_seq) {
@@ -217,8 +221,8 @@ void present_events(uint32_t now)
 	if (have_ui && media_serial() != media_seen) {
 		media_seen = media_serial();
 		const struct media *m = media_get();
-		ui_set_media(m->title, strlen(m->title), m->artist, strlen(m->artist), m->album, strlen(m->album),
-			     m->playing, m->volume);
+		ui_set_media(m->title, strlen(m->title), m->artist, strlen(m->artist), m->album,
+			     strlen(m->album), m->playing, m->volume);
 	}
 }
 
@@ -252,8 +256,8 @@ void present_clock(uint32_t now)
 		static char addr_text[18];
 		uint8_t addr[6];
 		if (!addr_text[0] && !bt_addr_get(addr))
-			snprintf(addr_text, sizeof addr_text, "%02X:%02X:%02X:%02X:%02X:%02X", addr[5], addr[4], addr[3],
-				 addr[2], addr[1], addr[0]);
+			snprintf(addr_text, sizeof addr_text, "%02X:%02X:%02X:%02X:%02X:%02X",
+				 addr[5], addr[4], addr[3], addr[2], addr[1], addr[0]);
 		ui_set_info(addr_text, now / 1000);
 		if (have_hub && steps_poll()) {
 			present_activity();
@@ -261,11 +265,15 @@ void present_clock(uint32_t now)
 				present_workout();
 		}
 		power_tick();
-		ui_set_face(setting_get(SETTING_WATCHFACE), setting_get(SETTING_NIGHTSTAND), power_nightstand());
+		ui_set_face(setting_get(SETTING_WATCHFACE), setting_get(SETTING_NIGHTSTAND),
+			    power_nightstand());
 	}
 }
 
-void present_clock_soon(void) { last_clock = 0; }
+void present_clock_soon(void)
+{
+	last_clock = 0;
+}
 
 uint32_t present_clock_next_ms(uint32_t now)
 {

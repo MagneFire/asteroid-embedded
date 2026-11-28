@@ -17,27 +17,88 @@
 #include "actions.h"
 
 static int values[SETTINGS];
-static int brightness_set, shown, requested_sleep, opened = -1, pairing = -1, bt_started, bt_stopped;
+static int brightness_set, shown, requested_sleep, opened = -1, pairing = -1, bt_started,
+						   bt_stopped;
 static uint32_t rtc;
 static int failures;
 
-int setting_get(enum setting s) { return values[s]; }
-void setting_set(enum setting s, int v) { values[s] = v; }
-void power_set_brightness(void) { brightness_set++; }
-void power_request(bool sleep) { requested_sleep += sleep; }
-void present_settings(void) { shown++; }
-void app_open(int app) { opened = app; }
-void bt_pairing_reply(bool accept) { pairing = accept; }
-int bt_store_clear(void) { return 0; }
-void bt_host_disconnect(void) {}
-bool bt_host_connected(void) { return false; }
-bool bt_store_bonded(void) { return false; }
-void ui_set_connected(bool c, bool b) {}
-int bt_addr_load(uint8_t *a) { return 0; }
-int bt_addr_get(uint8_t *a) { return 0; }
+int setting_get(enum setting s)
+{
+	return values[s];
+}
+
+void setting_set(enum setting s, int v)
+{
+	values[s] = v;
+}
+
+void power_set_brightness(void)
+{
+	brightness_set++;
+}
+
+void power_request(bool sleep)
+{
+	requested_sleep += sleep;
+}
+
+void present_settings(void)
+{
+	shown++;
+}
+
+void app_open(int app)
+{
+	opened = app;
+}
+
+void bt_pairing_reply(bool accept)
+{
+	pairing = accept;
+}
+
+int bt_store_clear(void)
+{
+	return 0;
+}
+
+void bt_host_disconnect(void)
+{
+}
+
+bool bt_host_connected(void)
+{
+	return false;
+}
+
+bool bt_store_bonded(void)
+{
+	return false;
+}
+
+void ui_set_connected(bool c, bool b)
+{
+}
+
+int bt_addr_load(uint8_t *a)
+{
+	return 0;
+}
+
+int bt_addr_get(uint8_t *a)
+{
+	return 0;
+}
+
 static bool bt_chip = true;
-bool bt_present(void) { return bt_chip; }
+
+bool bt_present(void)
+{
+	return bt_chip;
+}
+
 static bool bt_on;
+
 int bt_start(const uint8_t *a, struct bt_info *i)
 {
 	memset(i, 0, sizeof *i);
@@ -45,25 +106,50 @@ int bt_start(const uint8_t *a, struct bt_info *i)
 	bt_on = true;
 	return 0;
 }
+
 void bt_stop(void)
 {
 	bt_stopped++;
 	bt_on = false;
 }
-bool bt_running(void) { return bt_on; }
+
+bool bt_running(void)
+{
+	return bt_on;
+}
 /* The one task the actions add, and when it is due, or 0. */
 static struct sched_task *task;
 static uint32_t task_at;
+
 bool sched_add(struct sched_task *t)
 {
 	task = t;
 	return true;
 }
-void sched_after(struct sched_task *t, uint32_t now, uint32_t ms) { task_at = now + ms; }
-void sched_cancel(struct sched_task *t) { task_at = 0; }
-int bt_host_start(void) { return 0; }
-void bt_host_stop(void) {}
-void power_off_arm(void) {}
+
+void sched_after(struct sched_task *t, uint32_t now, uint32_t ms)
+{
+	task_at = now + ms;
+}
+
+void sched_cancel(struct sched_task *t)
+{
+	task_at = 0;
+}
+
+int bt_host_start(void)
+{
+	return 0;
+}
+
+void bt_host_stop(void)
+{
+}
+
+void power_off_arm(void)
+{
+}
+
 /* Reset watch: what the wipe returns, and a reboot that comes back
  * here. */
 static int wipe_result, wipes, flushes;
@@ -71,6 +157,7 @@ static bool reboot_ok;
 static jmp_buf rebooted;
 static const char *const *wipe_keep;
 static unsigned wipe_keeps;
+
 int kv_wipe(const char *const *keep, unsigned n)
 {
 	wipes++;
@@ -78,30 +165,71 @@ int kv_wipe(const char *const *keep, unsigned n)
 	wipe_keeps = n;
 	return wipe_result;
 }
-void settings_flush(void) { flushes++; }
+
+void settings_flush(void)
+{
+	flushes++;
+}
+
 void reboot(void)
 {
 	if (!reboot_ok)
 		abort();
 	longjmp(rebooted, 1);
 }
-uint32_t rtc_read(void) { return rtc; }
-void rtc_write(uint32_t t) { rtc = t; }
-void hub_set_time(void) {}
-void hands_set_time(void) {}
+
+uint32_t rtc_read(void)
+{
+	return rtc;
+}
+
+void rtc_write(uint32_t t)
+{
+	rtc = t;
+}
+
+void hub_set_time(void)
+{
+}
+
+void hands_set_time(void)
+{
+}
+
 static int cal_on = -1, cal_hand = -1, cal_ccw = -1, cal_steps;
-void app_hands_calibrate(bool on) { cal_on = on; }
+
+void app_hands_calibrate(bool on)
+{
+	cal_on = on;
+}
+
 void hands_calibrate(uint8_t hand, bool ccw, uint8_t steps)
 {
 	cal_hand = hand;
 	cal_ccw = ccw;
 	cal_steps += steps;
 }
-void hub_screen(bool on) {}
-void power_timepiece(void) { abort(); }
-void log_printf(const char *fmt, ...) {}
 
-#define CHECK(x) do { if (!(x)) { printf("%s:%d: %s\n", __FILE__, __LINE__, #x); failures++; } } while (0)
+void hub_screen(bool on)
+{
+}
+
+void power_timepiece(void)
+{
+	abort();
+}
+
+void log_printf(const char *fmt, ...)
+{
+}
+
+#define CHECK(x)                                                       \
+	do {                                                           \
+		if (!(x)) {                                            \
+			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
+			failures++;                                    \
+		}                                                      \
+	} while (0)
 
 static void brightness(void)
 {
@@ -198,11 +326,16 @@ static void steps(void)
 	CHECK(values[SETTING_BURN_IN] == 3);
 }
 
-static uint32_t date(uint32_t y, uint32_t m, uint32_t d) { return (y - 2000) << 9 | m << 5 | d; }
+static uint32_t date(uint32_t y, uint32_t m, uint32_t d)
+{
+	return (y - 2000) << 9 | m << 5 | d;
+}
 
 static void clock_set(void)
 {
-	struct civil c = { .year = 2024, .month = 1, .day = 31, .hour = 12, .minute = 30, .second = 15 };
+	struct civil c = {
+		.year = 2024, .month = 1, .day = 31, .hour = 12, .minute = 30, .second = 15
+	};
 	rtc = epoch_from_civil(&c);
 	action_set_clock(UI_EVENT_DATE_SET, (int)date(2024, 2, 31));
 	civil_from_epoch(rtc, &c);
@@ -229,7 +362,8 @@ static void civil_days(void)
 		struct civil c;
 		civil_from_epoch((uint32_t)s, &c);
 		if (c.year != (uint32_t)tm.tm_year + 1900 || c.month != (uint32_t)tm.tm_mon + 1 ||
-		    c.day != (uint32_t)tm.tm_mday || c.weekday != (uint32_t)tm.tm_wday || epoch_from_civil(&c) != s) {
+		    c.day != (uint32_t)tm.tm_mday || c.weekday != (uint32_t)tm.tm_wday ||
+		    epoch_from_civil(&c) != s) {
 			printf("civil: wrong at %llu s\n", (unsigned long long)s);
 			failures++;
 			return;
@@ -264,10 +398,12 @@ static void reset_watch(void)
 	reboot_ok = false;
 	/* What is not the wearer's stays: the watch's own values, the
 	 * history, and the mode and the rest of what the AP set. */
-	static const char *const stay[] = { "bt.addr", "haptics.cal", "events", "ap.mode", "ap.zone", "ap.take", "ap.fade" };
+	static const char *const stay[] = { "bt.addr", "haptics.cal", "events", "ap.mode",
+					    "ap.zone", "ap.take",     "ap.fade" };
 	for (unsigned i = 0; i < sizeof stay / sizeof stay[0]; i++)
 		CHECK(wipe_keeps_key(stay[i]));
-	CHECK(!wipe_keeps_key("bt.bonds") && !wipe_keeps_key("steps") && !wipe_keeps_key("settings"));
+	CHECK(!wipe_keeps_key("bt.bonds") && !wipe_keeps_key("steps") &&
+	      !wipe_keeps_key("settings"));
 }
 
 /* The radio is off while the AP has the panel and back a while after
@@ -313,13 +449,20 @@ static void hands_calibration(void)
 {
 	action_setting_toggled(UI_HANDS_OPEN);
 	CHECK(cal_on == 1);
-	const struct { int code, hand, ccw; } turns[] = {
-		{ UI_HANDS_MINUTE_CW, 0, 0 }, { UI_HANDS_MINUTE_CCW, 0, 1 },
-		{ UI_HANDS_HOUR_CW, 1, 0 }, { UI_HANDS_HOUR_CCW, 1, 1 },
+
+	const struct {
+		int code, hand, ccw;
+	} turns[] = {
+		{ UI_HANDS_MINUTE_CW, 0, 0 },
+		{ UI_HANDS_MINUTE_CCW, 0, 1 },
+		{ UI_HANDS_HOUR_CW, 1, 0 },
+		{ UI_HANDS_HOUR_CCW, 1, 1 },
 	};
+
 	for (unsigned i = 0; i < 4; i++) {
 		action_setting_toggled(turns[i].code);
-		CHECK(cal_hand == turns[i].hand && cal_ccw == turns[i].ccw && cal_steps == (int)i + 1);
+		CHECK(cal_hand == turns[i].hand && cal_ccw == turns[i].ccw &&
+		      cal_steps == (int)i + 1);
 	}
 	action_setting_toggled(UI_HANDS_CLOSE);
 	CHECK(cal_on == 0);

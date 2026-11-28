@@ -6,22 +6,22 @@
 #include "asteroid.h"
 #include "display/lm3535.h"
 
-#define BUS		(board->backlight_pins.i2c.bus)
-#define ADDR		(board->backlight_pins.i2c.addr)
-#define GPIO_ENABLE	(board->backlight_pins.enable)
-#define BUS_HZ		200000
+#define BUS         (board->backlight_pins.i2c.bus)
+#define ADDR        (board->backlight_pins.i2c.addr)
+#define GPIO_ENABLE (board->backlight_pins.enable)
+#define BUS_HZ      200000
 
-#define REG_ENABLE	0x10
-#define REG_CONFIG	0x20
-#define REG_OPTIONS	0x30
-#define REG_ALS_CTRL	0x50
-#define REG_ALS_RES	0x51
-#define REG_BRIGHT_A	0xa0
-#define REG_TRIM	0xd0
-#define BANKS_ON	0x07
-#define TRIM_VALUE	0x68
-#define REVISION_2	0x02
-#define REVISION_3	0x00
+#define REG_ENABLE   0x10
+#define REG_CONFIG   0x20
+#define REG_OPTIONS  0x30
+#define REG_ALS_CTRL 0x50
+#define REG_ALS_RES  0x51
+#define REG_BRIGHT_A 0xa0
+#define REG_TRIM     0xd0
+#define BANKS_ON     0x07
+#define TRIM_VALUE   0x68
+#define REVISION_2   0x02
+#define REVISION_3   0x00
 
 static uint8_t revision;
 static bool lit;
@@ -49,7 +49,7 @@ static bool lm3535_init(void)
 	delay_ms(1);
 	uint8_t reg = REG_ALS_CTRL;
 	int r = i2c_init(BUS, board->backlight_pins.i2c.sda, board->backlight_pins.i2c.scl,
-			     board->backlight_pins.i2c.func, BUS_HZ);
+			 board->backlight_pins.i2c.func, BUS_HZ);
 	if (!r)
 		r = i2c_xfer(BUS, ADDR, &reg, 1, NULL, 0);
 	delay_ms(1);
@@ -84,4 +84,6 @@ static void lm3535_set(uint8_t level)
 	lm3535_set_code(lm3535_code(level));
 }
 
-const struct backlight_driver backlight_lm3535 = { .init = lm3535_init, .set = lm3535_set, .set_code = lm3535_set_code };
+const struct backlight_driver backlight_lm3535 = { .init = lm3535_init,
+						   .set = lm3535_set,
+						   .set_code = lm3535_set_code };

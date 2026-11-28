@@ -9,7 +9,7 @@
 #include "storage/storage.h"
 #include "workout.h"
 
-#define KV_WORKOUTS	"workouts"
+#define KV_WORKOUTS "workouts"
 
 static struct saved {
 	uint32_t start;
@@ -19,6 +19,7 @@ static struct saved {
 	uint16_t reserved;
 	struct workout past[WORKOUTS];
 } saved;
+
 static uint32_t bpm_sum, bpm_n, bpm_max;
 
 void workout_init(void)

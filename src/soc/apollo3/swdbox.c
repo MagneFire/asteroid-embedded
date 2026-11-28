@@ -9,20 +9,21 @@
 #include "asteroid.h"
 #include "console/console.h"
 
-#define MAGIC		0x58425753u	/* "SWBX" */
-#define VERSION		1u
-#define IN_SIZE		256u
-#define OUT_SIZE	(SWD_BOX_SIZE - IN_SIZE - 64u)
+#define MAGIC    0x58425753u /* "SWBX" */
+#define VERSION  1u
+#define IN_SIZE  256u
+#define OUT_SIZE (SWD_BOX_SIZE - IN_SIZE - 64u)
 
 struct box {
 	uint32_t magic, version, log_base, log_size;
-	uint32_t in_head, in_tail;	/* head written over SWD */
-	uint32_t out_head, out_tail;	/* tail written over SWD */
+	uint32_t in_head, in_tail;   /* head written over SWD */
+	uint32_t out_head, out_tail; /* tail written over SWD */
 	uint32_t in_size, out_size, attached, dropped;
 	uint32_t reserved[4];
 	uint8_t in[IN_SIZE];
 	uint8_t out[OUT_SIZE];
 };
+
 _Static_assert(sizeof(struct box) <= SWD_BOX_SIZE, "SWD box too big");
 
 #define BOX ((volatile struct box *)(uintptr_t)SWD_BOX_BASE)

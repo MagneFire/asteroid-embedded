@@ -10,16 +10,16 @@
 #include "storage/storage.h"
 #include "game.h"
 
-#define KV_GAME		"2048"
-#define SETTLE_MS	200
-#define N		4
+#define KV_GAME   "2048"
+#define SETTLE_MS 200
+#define N         4
 
 struct saved {
 	uint16_t cells[N * N];
 	uint32_t score, best;
 };
 
-static uint16_t cells[N][N];	/* [column][row] */
+static uint16_t cells[N][N]; /* [column][row] */
 static struct ui_tile tiles[UI_TILES];
 static uint32_t score, best, settle_t, seed;
 static bool over, changed, dirty, settling;
@@ -46,7 +46,8 @@ static bool move_possible(void)
 {
 	for (int x = 0; x < N; x++)
 		for (int y = 0; y < N; y++)
-			if ((y < N - 1 && cells[x][y] == cells[x][y + 1]) || (x < N - 1 && cells[x][y] == cells[x + 1][y]))
+			if ((y < N - 1 && cells[x][y] == cells[x][y + 1]) ||
+			    (x < N - 1 && cells[x][y] == cells[x + 1][y]))
 				return true;
 	return false;
 }
@@ -138,7 +139,8 @@ static bool restore(void)
 		for (int y = 0; y < N; y++) {
 			cells[x][y] = v.cells[x * N + y];
 			if (cells[x][y])
-				tiles[s++] = (struct ui_tile){ (int8_t)x, (int8_t)y, cells[x][y], false, false };
+				tiles[s++] = (struct ui_tile){ (int8_t)x, (int8_t)y, cells[x][y],
+							       false, false };
 			else
 				empty++;
 		}
@@ -171,7 +173,8 @@ void game_move(int dir, uint32_t now)
 		return;
 	for (int i = 0; i < UI_TILES; i++)
 		tiles[i].anim = false;
-	bool forward = dir == UI_GAME_LEFT || dir == UI_GAME_UP, along_x = dir == UI_GAME_LEFT || dir == UI_GAME_RIGHT;
+	bool forward = dir == UI_GAME_LEFT || dir == UI_GAME_UP,
+	     along_x = dir == UI_GAME_LEFT || dir == UI_GAME_RIGHT;
 	for (int x = 0; x < N; x++) {
 		for (int k = 0; k < N; k++) {
 			int y = forward ? k : N - 1 - k;
@@ -229,7 +232,22 @@ void game_save(void)
 		dirty = false;
 }
 
-const struct ui_tile *game_tiles(void) { return tiles; }
-uint32_t game_score(void) { return score; }
-uint32_t game_best(void) { return best; }
-bool game_over(void) { return over; }
+const struct ui_tile *game_tiles(void)
+{
+	return tiles;
+}
+
+uint32_t game_score(void)
+{
+	return score;
+}
+
+uint32_t game_best(void)
+{
+	return best;
+}
+
+bool game_over(void)
+{
+	return over;
+}

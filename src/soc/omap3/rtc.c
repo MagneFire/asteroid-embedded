@@ -9,7 +9,10 @@
 static uint32_t base, last, rounds;
 static bool set;
 
-bool rtc_valid(void) { return set; }
+bool rtc_valid(void)
+{
+	return set;
+}
 
 static uint32_t uptime_s(void)
 {

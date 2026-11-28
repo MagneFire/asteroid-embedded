@@ -8,7 +8,13 @@
 #include "workout.h"
 
 static int failures;
-#define CHECK(x) do { if (!(x)) { printf("%s:%d: %s\n", __FILE__, __LINE__, #x); failures++; } } while (0)
+#define CHECK(x)                                                       \
+	do {                                                           \
+		if (!(x)) {                                            \
+			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
+			failures++;                                    \
+		}                                                      \
+	} while (0)
 
 static uint8_t stored[512];
 static int stored_len = -2, writes;
@@ -19,6 +25,7 @@ int kv_get(const char *key, void *buf, unsigned size)
 		memcpy(buf, stored, (unsigned)stored_len < size ? (unsigned)stored_len : size);
 	return stored_len;
 }
+
 int kv_set(const char *key, const void *val, unsigned len)
 {
 	memcpy(stored, val, len);
@@ -29,7 +36,12 @@ int kv_set(const char *key, const void *val, unsigned len)
 
 /* The totals so far: the distance a metre a step and a kcal every 20. */
 static uint32_t total;
-struct activity steps_activity(void) { return (struct activity){ total, total, total / 20 }; }
+
+struct activity steps_activity(void)
+{
+	return (struct activity){ total, total, total / 20 };
+}
+
 struct activity steps_since(const struct activity *from)
 {
 	struct activity a = steps_activity();
@@ -39,9 +51,23 @@ struct activity steps_since(const struct activity *from)
 	return a;
 }
 
-static void start(uint32_t rtc, uint32_t steps) { total = steps; workout_start(rtc); }
-static void stop(uint32_t rtc, uint32_t steps) { total = steps; workout_stop(rtc); }
-static struct workout now(uint32_t rtc, uint32_t steps) { total = steps; return workout_now(rtc); }
+static void start(uint32_t rtc, uint32_t steps)
+{
+	total = steps;
+	workout_start(rtc);
+}
+
+static void stop(uint32_t rtc, uint32_t steps)
+{
+	total = steps;
+	workout_stop(rtc);
+}
+
+static struct workout now(uint32_t rtc, uint32_t steps)
+{
+	total = steps;
+	return workout_now(rtc);
+}
 
 int main(void)
 {
@@ -72,7 +98,8 @@ int main(void)
 	workout_init();
 	CHECK(workout_running());
 	stop(5060, 70);
-	CHECK(workout_past(0)->steps == 60 && workout_past(0)->max_bpm == 0 && workout_past(1)->start == 1000);
+	CHECK(workout_past(0)->steps == 60 && workout_past(0)->max_bpm == 0 &&
+	      workout_past(1)->start == 1000);
 
 	/* The hub count starting over below the start: no steps, not a wrap. */
 	start(6000, 900);

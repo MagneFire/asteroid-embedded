@@ -7,57 +7,58 @@
 #include "display.h"
 #include "mdp3.h"
 
-#define MDP3(off)		(chip->mdp3 + (off))
-#define INTR_ENABLE		MDP3(0x0020)
-#define INTR_STATUS		MDP3(0x0024)
-#define INTR_CLEAR		MDP3(0x0028)
-#define INTR_DMA_P_DONE		BIT(14)
-#define DMA_P_START		MDP3(0x0044)
-#define HW_VERSION		MDP3(0x0070)
-#define SYNC_THRESH_0		MDP3(0x0200)
-#define TEAR_CHECK_EN		MDP3(0x020c)
-#define PRIMARY_START_POS	MDP3(0x0210)
-#define PRIMARY_RD_PTR_IRQ	MDP3(0x021c)
-#define SYNC_CONFIG_0		MDP3(0x0300)
-#define SYNC_VSYNC_COUNTER_EN	BIT(19)
-#define SYNC_VSYNC_IN_EN	BIT(20)
-#define VSYNC_SEL		MDP3(0x0324)
-#define PRIMARY_VSYNC_INIT_VAL	MDP3(0x0328)
-#define AUTOREFRESH_CONFIG_P	MDP3(0x034c)
-#define DMA_P_CONFIG		MDP3(0x90000)
-#define DMA_P_OUT_DSI_CMD	(1u << 19)
-#define DMA_P_OUT_MASK		(3u << 19)
-#define DMA_P_XRGB8888		(0x0408213fu)
-#define DMA_P_SIZE		MDP3(0x90004)
-#define DMA_P_IBUF_ADDR		MDP3(0x90008)
-#define DMA_P_IBUF_Y_STRIDE	MDP3(0x9000c)
-#define DMA_P_OUT_XY		MDP3(0x90010)
-#define DMA_P_FETCH_CFG		MDP3(0x90074)
-#define MDSS_GDSCR		GCC(0x4d078)
-#define DSI(off)		(chip->dsi + (off))
-#define DSI_CTRL		DSI(0x004)
-#define DSI_INT_CTRL8		DSI(0x110)
-#define DSI_INT_MASKS		0xaaaaaaaau
-#define DSI_MDP_DONE		BIT(8)
-#define PLL(off)		DSI(0x300 + (off))
-#define PLL_GLB_CFG		PLL(0x20)
-#define PLL_LKDET_CFG2		PLL(0x64)
-#define PLL_TEST_CFG		PLL(0x68)
-#define PLL_CAL_CFG1		PLL(0x70)
-#define PLL_STATUS		PLL(0xc0)
-#define PHY_CTRL_0		0x670
-#define PHY_LANES_ON		BIT(2)
-#define DSI_CLAMP		(chip->io_offset + 0x0193e020)
-#define DSI_PHY_RESET		(chip->io_offset + 0x0193e024)
-#define DSI_CLAMPS		(BIT(9) | BIT(7))
-#define DSI_CLAMP_EN		BIT(15)
+#define MDP3(off)              (chip->mdp3 + (off))
+#define INTR_ENABLE            MDP3(0x0020)
+#define INTR_STATUS            MDP3(0x0024)
+#define INTR_CLEAR             MDP3(0x0028)
+#define INTR_DMA_P_DONE        BIT(14)
+#define DMA_P_START            MDP3(0x0044)
+#define HW_VERSION             MDP3(0x0070)
+#define SYNC_THRESH_0          MDP3(0x0200)
+#define TEAR_CHECK_EN          MDP3(0x020c)
+#define PRIMARY_START_POS      MDP3(0x0210)
+#define PRIMARY_RD_PTR_IRQ     MDP3(0x021c)
+#define SYNC_CONFIG_0          MDP3(0x0300)
+#define SYNC_VSYNC_COUNTER_EN  BIT(19)
+#define SYNC_VSYNC_IN_EN       BIT(20)
+#define VSYNC_SEL              MDP3(0x0324)
+#define PRIMARY_VSYNC_INIT_VAL MDP3(0x0328)
+#define AUTOREFRESH_CONFIG_P   MDP3(0x034c)
+#define DMA_P_CONFIG           MDP3(0x90000)
+#define DMA_P_OUT_DSI_CMD      (1u << 19)
+#define DMA_P_OUT_MASK         (3u << 19)
+#define DMA_P_XRGB8888         (0x0408213fu)
+#define DMA_P_SIZE             MDP3(0x90004)
+#define DMA_P_IBUF_ADDR        MDP3(0x90008)
+#define DMA_P_IBUF_Y_STRIDE    MDP3(0x9000c)
+#define DMA_P_OUT_XY           MDP3(0x90010)
+#define DMA_P_FETCH_CFG        MDP3(0x90074)
+#define MDSS_GDSCR             GCC(0x4d078)
+#define DSI(off)               (chip->dsi + (off))
+#define DSI_CTRL               DSI(0x004)
+#define DSI_INT_CTRL8          DSI(0x110)
+#define DSI_INT_MASKS          0xaaaaaaaau
+#define DSI_MDP_DONE           BIT(8)
+#define PLL(off)               DSI(0x300 + (off))
+#define PLL_GLB_CFG            PLL(0x20)
+#define PLL_LKDET_CFG2         PLL(0x64)
+#define PLL_TEST_CFG           PLL(0x68)
+#define PLL_CAL_CFG1           PLL(0x70)
+#define PLL_STATUS             PLL(0xc0)
+#define PHY_CTRL_0             0x670
+#define PHY_LANES_ON           BIT(2)
+#define DSI_CLAMP              (chip->io_offset + 0x0193e020)
+#define DSI_PHY_RESET          (chip->io_offset + 0x0193e024)
+#define DSI_CLAMPS             (BIT(9) | BIT(7))
+#define DSI_CLAMP_EN           BIT(15)
 
 static bool kicked, dsi_pending, resting;
 static uint32_t intr_enable;
 
 static bool on(void)
 {
-	return (readl(MDSS_GDSCR) & BIT(31)) && (readl(DMA_P_CONFIG) & DMA_P_OUT_MASK) == DMA_P_OUT_DSI_CMD &&
+	return (readl(MDSS_GDSCR) & BIT(31)) &&
+	       (readl(DMA_P_CONFIG) & DMA_P_OUT_MASK) == DMA_P_OUT_DSI_CMD &&
 	       readl(DMA_P_IBUF_ADDR);
 }
 
@@ -78,9 +79,10 @@ bool mdp3_init(void)
 		return false;
 	}
 	uint32_t cfg = readl(DMA_P_CONFIG), base = readl(DMA_P_IBUF_ADDR), size = readl(DMA_P_SIZE);
-	log_printf("display: mdp3 rev %08lx dma_p cfg %08lx fb %08lx %lux%lu stride %lu sync %08lx sel %08lx autorefresh %08lx\n",
-		   readl(HW_VERSION), cfg, base, size & 0xffff, size >> 16, readl(DMA_P_IBUF_Y_STRIDE), readl(SYNC_CONFIG_0),
-		   readl(VSYNC_SEL), readl(AUTOREFRESH_CONFIG_P));
+	log_printf(
+		"display: mdp3 rev %08lx dma_p cfg %08lx fb %08lx %lux%lu stride %lu sync %08lx sel %08lx autorefresh %08lx\n",
+		readl(HW_VERSION), cfg, base, size & 0xffff, size >> 16, readl(DMA_P_IBUF_Y_STRIDE),
+		readl(SYNC_CONFIG_0), readl(VSYNC_SEL), readl(AUTOREFRESH_CONFIG_P));
 	if ((cfg & DMA_P_OUT_MASK) != DMA_P_OUT_DSI_CMD || !base) {
 		log_printf("display: DMA_P is not sending to a command-mode panel\n");
 		return false;
@@ -167,8 +169,9 @@ static void keep(uint32_t off)
 
 static void ctrl_regs(void)
 {
-	static const uint16_t regs[] = { 0x1b8, 0x060, 0x058, 0x064, 0x05c, 0x040, 0x044, 0x084, 0x0b0,
-					 0x0c4, 0x0cc, 0x0bc, 0x10c, 0x11c, 0x688, 0x050, 0x03c };
+	static const uint16_t regs[] = { 0x1b8, 0x060, 0x058, 0x064, 0x05c, 0x040,
+					 0x044, 0x084, 0x0b0, 0x0c4, 0x0cc, 0x0bc,
+					 0x10c, 0x11c, 0x688, 0x050, 0x03c };
 	for (unsigned i = 0; i < ARRAY_SIZE(regs); i++)
 		keep(regs[i]);
 }
@@ -177,9 +180,13 @@ static void ctrl_regs(void)
  * rather than what was kept. */
 static void phy_regulator(void)
 {
-	static const struct { uint16_t off; uint8_t val; } ldo[] = {
+	static const struct {
+		uint16_t off;
+		uint8_t val;
+	} ldo[] = {
 		{ 0x794, 0x07 }, { 0x78c, 0x00 }, { 0x788, 0x01 }, { 0x784, 0x01 }, { 0x790, 0x20 },
 	};
+
 	writel(0, DSI(0x780));
 	writel(0, DSI(0x798));
 	delay_us(1000);
@@ -212,7 +219,8 @@ static void pll_regs(void)
 {
 	static const uint8_t first[] = { 0x2c, 0x30, 0x34, 0x08, 0x78, 0x7c };
 	static const uint8_t sdm[] = { 0x3c, 0x40, 0x44, 0x48 };
-	static const uint8_t then[] = { 0x00, 0x14, 0x0c, 0x38, 0x6c, 0x84, 0x88, 0x8c, 0x90, 0x94, 0x98, 0x9c };
+	static const uint8_t then[] = { 0x00, 0x14, 0x0c, 0x38, 0x6c, 0x84,
+					0x88, 0x8c, 0x90, 0x94, 0x98, 0x9c };
 	for (unsigned i = 0; i < ARRAY_SIZE(first); i++)
 		keep(0x300 + first[i]);
 	if (replaying)
@@ -243,7 +251,8 @@ static bool save_regs(void)
 	pll_regs();
 	pll_dividers();
 	if (kept_n > ARRAY_SIZE(kept)) {
-		log_printf("display: %u registers to keep, room for %u\n", kept_n, (unsigned)ARRAY_SIZE(kept));
+		log_printf("display: %u registers to keep, room for %u\n", kept_n,
+			   (unsigned)ARRAY_SIZE(kept));
 		return false;
 	}
 	return true;

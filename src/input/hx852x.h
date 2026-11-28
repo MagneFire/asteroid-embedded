@@ -5,11 +5,11 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define HX852X_REPORT_LEN	16
-#define HX852X_MAX_POINTS	2
-#define HX852X_WAKE_LEN		4
+#define HX852X_REPORT_LEN 16
+#define HX852X_MAX_POINTS 2
+#define HX852X_WAKE_LEN   4
 /* The controller reports in the panel's 400 x 400. */
-#define HX852X_RANGE		400
+#define HX852X_RANGE 400
 
 struct hx852x_point {
 	uint8_t id;

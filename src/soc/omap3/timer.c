@@ -6,23 +6,23 @@
 #include "asteroid.h"
 #include "prof.h"
 
-#define TIOCP_CFG	0x10
-#define TISTAT		0x14
-#define TISR		0x18
-#define TIER		0x1c
-#define TWER		0x20
-#define TCLR		0x24
-#define TCRR		0x28
-#define TLDR		0x2c
-#define TWPS		0x34
-#define TSICR		0x40
-#define TCLR_ST		BIT(0)
-#define TCLR_AR		BIT(1)
-#define OVF		BIT(1)
-#define TSICR_POSTED	BIT(2)
-#define W_PEND_TCLR	BIT(0)
-#define W_PEND_TCRR	BIT(1)
-#define W_PEND_TLDR	BIT(2)
+#define TIOCP_CFG    0x10
+#define TISTAT       0x14
+#define TISR         0x18
+#define TIER         0x1c
+#define TWER         0x20
+#define TCLR         0x24
+#define TCRR         0x28
+#define TLDR         0x2c
+#define TWPS         0x34
+#define TSICR        0x40
+#define TCLR_ST      BIT(0)
+#define TCLR_AR      BIT(1)
+#define OVF          BIT(1)
+#define TSICR_POSTED BIT(2)
+#define W_PEND_TCLR  BIT(0)
+#define W_PEND_TCRR  BIT(1)
+#define W_PEND_TLDR  BIT(2)
 
 static uint32_t hz = 26000000;
 static volatile uint32_t ticks;
@@ -53,11 +53,30 @@ static void wrap_irq(void)
 	wraps++;
 }
 
-uint64_t timer_count(void) { return cnt_now(); }
-uint32_t timer_hz(void) { return hz; }
-uint32_t timer_ticks(void) { return ticks; }
-uint32_t time_ms(void) { return (uint32_t)(cnt_now() / (hz / 1000)); }
-uint32_t time_us(void) { return (uint32_t)(cnt_now() / (hz / 1000000)); }
+uint64_t timer_count(void)
+{
+	return cnt_now();
+}
+
+uint32_t timer_hz(void)
+{
+	return hz;
+}
+
+uint32_t timer_ticks(void)
+{
+	return ticks;
+}
+
+uint32_t time_ms(void)
+{
+	return (uint32_t)(cnt_now() / (hz / 1000));
+}
+
+uint32_t time_us(void)
+{
+	return (uint32_t)(cnt_now() / (hz / 1000000));
+}
 
 void delay_us(uint32_t us)
 {
@@ -66,7 +85,10 @@ void delay_us(uint32_t us)
 		;
 }
 
-void delay_ms(uint32_t ms) { delay_us(ms * 1000); }
+void delay_ms(uint32_t ms)
+{
+	delay_us(ms * 1000);
+}
 
 /* With interrupts masked. The two crystals drift apart by far less than
  * half an overflow (82 s) over the longest sleep, so the count comes out
@@ -126,7 +148,9 @@ static void tick_irq(void)
 	wdt_tick();
 }
 
-void timer_resume(void) {}
+void timer_resume(void)
+{
+}
 
 void timer_init(void)
 {

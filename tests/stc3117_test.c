@@ -4,7 +4,13 @@
 #include "soc/stc3117.h"
 
 static int failures;
-#define CHECK(x) do { if (!(x)) { printf("%s:%d: %s\n", __FILE__, __LINE__, #x); failures++; } } while (0)
+#define CHECK(x)                                                       \
+	do {                                                           \
+		if (!(x)) {                                            \
+			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
+			failures++;                                    \
+		}                                                      \
+	} while (0)
 
 static uint8_t regs[0x80];
 static unsigned writes_to[0x80];
@@ -32,14 +38,25 @@ static const struct stc3117_io io = { rd, wr };
 
 /* swift's cell, as in its board file. */
 static const struct stc3117_cell cell = {
-	.cnom_mah = 340, .rsense_mohm = 10, .rint_mohm = 501, .cc_cnf = 66, .vm_cnf = 184,
-	.alm_soc = 10, .alm_mv = 3600, .relax_ma = 17,
+	.cnom_mah = 340,
+	.rsense_mohm = 10,
+	.rint_mohm = 501,
+	.cc_cnf = 66,
+	.vm_cnf = 184,
+	.alm_soc = 10,
+	.alm_mv = 3600,
+	.relax_ma = 17,
 	.derating = { 0, 0, 0, 10, 37, 37, 37 },
-	.ocv_mv = { 3400, 3605, 3672, 3687, 3704, 3734, 3755, 3779, 3818, 3866, 3947, 3999, 4053, 4160, 4226, 4390 },
-	.soc = { 0x00, 0x06, 0x0c, 0x14, 0x1e, 0x28, 0x32, 0x3c, 0x50, 0x64, 0x78, 0x82, 0x8c, 0xa0, 0xb4, 0xc8 },
+	.ocv_mv = { 3400, 3605, 3672, 3687, 3704, 3734, 3755, 3779, 3818, 3866, 3947, 3999, 4053,
+		    4160, 4226, 4390 },
+	.soc = { 0x00, 0x06, 0x0c, 0x14, 0x1e, 0x28, 0x32, 0x3c, 0x50, 0x64, 0x78, 0x82, 0x8c, 0xa0,
+		 0xb4, 0xc8 },
 };
 
-static unsigned word(unsigned reg) { return regs[reg] | regs[reg + 1] << 8; }
+static unsigned word(unsigned reg)
+{
+	return regs[reg] | regs[reg + 1] << 8;
+}
 
 static void set_word(unsigned reg, unsigned v)
 {
@@ -56,7 +73,7 @@ static void power_on(void)
 	regs[0x18] = 0x16;
 	regs[0x01] = 0x10;
 	set_word(0x02, 80 * 512);
-	set_word(0x08, 1745);	/* 1745 counts of 2.2 mV, rounded down */
+	set_word(0x08, 1745); /* 1745 counts of 2.2 mV, rounded down */
 	regs[0x0a] = 23;
 	set_word(0x0d, 0x1b40);
 }
@@ -70,7 +87,8 @@ int main(void)
 	uint8_t z[16] = { 0 };
 	CHECK(stc3117_crc8(z, 16) == 0);
 	/* Between 25 C (100) and 10 C (160) the VM gain is interpolated. */
-	static const int tx[] = { 60, 40, 25, 10, 0, -10, -20 }, ty[] = { 85, 90, 100, 160, 320, 440, 840 };
+	static const int tx[] = { 60, 40, 25, 10, 0, -10, -20 },
+			 ty[] = { 85, 90, 100, 160, 320, 440, 840 };
 	CHECK(stc3117_interpolate(23, 7, tx, ty) == 109);
 	CHECK(stc3117_interpolate(70, 7, tx, ty) == 85);
 	CHECK(stc3117_interpolate(-30, 7, tx, ty) == 840);
@@ -99,7 +117,7 @@ int main(void)
 	/* Then it runs: the VM gain follows the temperature, charging is
 	 * positive. */
 	set_word(0x04, 3);
-	set_word(0x06, 255);	/* 255 * 5.88 uV / 10 mOhm = 150 mA */
+	set_word(0x06, 255); /* 255 * 5.88 uV / 10 mOhm = 150 mA */
 	set_word(0x0b, 255 * 4);
 	regs[0x00] = 0x18;
 	CHECK(stc3117_task(&g, &r) == 1);
@@ -131,7 +149,7 @@ int main(void)
 	regs[0x00] = 0x18;
 	regs[0x01] = 0;
 	set_word(0x04, 3);
-	set_word(0x08, 1500);	/* 3300 mV */
+	set_word(0x08, 1500); /* 3300 mV */
 	set_word(0x06, (uint16_t)-100 & 0x3fff);
 	set_word(0x0b, (uint16_t)-400);
 	CHECK(stc3117_task(&g, &r) == 1 && r.soc == 0);

@@ -10,12 +10,22 @@
 #include "sensors/raise.h"
 
 static int failures;
-#define CHECK(x) do { if (!(x)) { printf("%s:%d: %s\n", __FILE__, __LINE__, #x); failures++; } } while (0)
+#define CHECK(x)                                                       \
+	do {                                                           \
+		if (!(x)) {                                            \
+			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
+			failures++;                                    \
+		}                                                      \
+	} while (0)
 
-#define MAX_SAMPLES	1200
-#define COUNT		(0.244f * 9.8f / 1000)
+#define MAX_SAMPLES 1200
+#define COUNT       (0.244f * 9.8f / 1000)
 
-enum { NONE, KEY_ON, SCREEN_OFF };
+enum {
+	NONE,
+	KEY_ON,
+	SCREEN_OFF
+};
 
 struct scene {
 	const char *name;
@@ -74,11 +84,13 @@ static void turn(double yaw, double el, unsigned n, double noise)
 }
 
 /* An arm swinging at the side while walking. */
-static void swing(double yaw, double yaw_amp, double el, double el_amp, double hz, unsigned n, double gait)
+static void swing(double yaw, double yaw_amp, double el, double el_amp, double hz, unsigned n,
+		  double gait)
 {
 	for (unsigned i = 0; i < n; i++) {
 		double p = 2 * M_PI * hz * i * 0.04;
-		double x[3] = { gait * sin(2 * p), 0.6 * gait * sin(2 * p + 1), 0.4 * gait * cos(2 * p) };
+		double x[3] = { gait * sin(2 * p), 0.6 * gait * sin(2 * p + 1),
+				0.4 * gait * cos(2 * p) };
 		put(yaw + yaw_amp * sin(p), el + el_amp * sin(p + 0.7), x);
 	}
 }
@@ -158,7 +170,9 @@ int main(void)
 	CHECK(108 - 95 == 520 / RAISE_PERIOD_MS && 156 - 144 == 480 / RAISE_PERIOD_MS);
 
 	/* Turns of the same length that are not raises. */
-	static const double not_raises[][4] = { { 0, 0, 45, 48 }, { -60, 5, 20, 55 }, { 0, -30, 40, 40 }, { 0, 60, 30, 50 } };
+	static const double not_raises[][4] = {
+		{ 0, 0, 45, 48 }, { -60, 5, 20, 55 }, { 0, -30, 40, 40 }, { 0, 60, 30, 50 }
+	};
 	for (unsigned i = 0; i < 4; i++) {
 		start("not a raise", 2);
 		hold(not_raises[i][0], not_raises[i][1], 95, 0);
@@ -238,8 +252,9 @@ int main(void)
 	}
 
 	/* The elapsed time since the last sample, in samples. */
-	CHECK(raise_repeats(38) == 1 && raise_repeats(34) == 1 && raise_repeats(46) == 1 && raise_repeats(33) == 0 &&
-	      raise_repeats(47) == 1 && raise_repeats(74) == 2 && raise_repeats(1000) == 10 && raise_repeats(-5) == 0);
+	CHECK(raise_repeats(38) == 1 && raise_repeats(34) == 1 && raise_repeats(46) == 1 &&
+	      raise_repeats(33) == 0 && raise_repeats(47) == 1 && raise_repeats(74) == 2 &&
+	      raise_repeats(1000) == 10 && raise_repeats(-5) == 0);
 
 	if (dump)
 		fclose(dump);

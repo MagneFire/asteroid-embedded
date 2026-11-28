@@ -11,29 +11,29 @@
 #include "asteroid.h"
 #include "prof.h"
 
-#define STCFG		(CTIMER_BASE + 0x140)
-#define STTMR		(CTIMER_BASE + 0x144)
-#define SCMPR(n)	(CTIMER_BASE + 0x150 + 4 * (n))
-#define STMINTEN	(CTIMER_BASE + 0x300)
-#define STMINTSTAT	(CTIMER_BASE + 0x304)
-#define STMINTCLR	(CTIMER_BASE + 0x308)
-#define STCFG_XTAL	3u
-#define STCFG_COMPARE_A	BIT(8)
-#define STCFG_CLEAR	BIT(30)
-#define STCFG_FREEZE	BIT(31)
-#define INT_COMPAREA	BIT(0)
-#define INT_OVERFLOW	BIT(8)
-#define STCFG_MODE	(STCFG_FREEZE | STCFG_CLEAR | 0xfu)
-#define RESET_COLD	(BIT(1) | BIT(2))
-#define SNVR(n)		(CTIMER_BASE + 0x1f0 + 4 * (n))
-#define NV_BASE		SNVR(0)
-#define NV_WALL		SNVR(1)
-#define NV_WRAPS	SNVR(2)
-#define NV_SUM		SNVR(3)
-#define NV_MAGIC	0x52544331u	/* "RTC1" */
-#define AP_TAG		0x41503031u	/* "AP01" */
+#define STCFG           (CTIMER_BASE + 0x140)
+#define STTMR           (CTIMER_BASE + 0x144)
+#define SCMPR(n)        (CTIMER_BASE + 0x150 + 4 * (n))
+#define STMINTEN        (CTIMER_BASE + 0x300)
+#define STMINTSTAT      (CTIMER_BASE + 0x304)
+#define STMINTCLR       (CTIMER_BASE + 0x308)
+#define STCFG_XTAL      3u
+#define STCFG_COMPARE_A BIT(8)
+#define STCFG_CLEAR     BIT(30)
+#define STCFG_FREEZE    BIT(31)
+#define INT_COMPAREA    BIT(0)
+#define INT_OVERFLOW    BIT(8)
+#define STCFG_MODE      (STCFG_FREEZE | STCFG_CLEAR | 0xfu)
+#define RESET_COLD      (BIT(1) | BIT(2))
+#define SNVR(n)         (CTIMER_BASE + 0x1f0 + 4 * (n))
+#define NV_BASE         SNVR(0)
+#define NV_WALL         SNVR(1)
+#define NV_WRAPS        SNVR(2)
+#define NV_SUM          SNVR(3)
+#define NV_MAGIC        0x52544331u /* "RTC1" */
+#define AP_TAG          0x41503031u /* "AP01" */
 /* Longer than any sleep, shorter than the counter's wrap. */
-#define KEPT_GAP_S	(30u * 3600u)
+#define KEPT_GAP_S (30u * 3600u)
 
 static volatile uint32_t ticks, wraps;
 static uint32_t period = 1;
@@ -51,11 +51,30 @@ static uint64_t cnt_now(void)
 	return (uint64_t)hi << 32 | lo;
 }
 
-uint64_t timer_count(void) { return cnt_now(); }
-uint32_t timer_hz(void) { return SLEEP_CLK_HZ; }
-uint32_t timer_ticks(void) { return ticks; }
-uint32_t time_ms(void) { return (uint32_t)(cnt_now() * 1000 / SLEEP_CLK_HZ); }
-uint32_t time_us(void) { return (uint32_t)(cnt_now() * 1000000 / SLEEP_CLK_HZ); }
+uint64_t timer_count(void)
+{
+	return cnt_now();
+}
+
+uint32_t timer_hz(void)
+{
+	return SLEEP_CLK_HZ;
+}
+
+uint32_t timer_ticks(void)
+{
+	return ticks;
+}
+
+uint32_t time_ms(void)
+{
+	return (uint32_t)(cnt_now() * 1000 / SLEEP_CLK_HZ);
+}
+
+uint32_t time_us(void)
+{
+	return (uint32_t)(cnt_now() * 1000000 / SLEEP_CLK_HZ);
+}
 
 uint32_t cpu_hz = CORE_HZ;
 
@@ -107,9 +126,15 @@ static void compare_in(uint32_t n)
 	irq_restore(flags);
 }
 
-void timer_set_period(uint32_t ms) { period = ms ? ms : 1; }
+void timer_set_period(uint32_t ms)
+{
+	period = ms ? ms : 1;
+}
 
-void timer_next(uint32_t ms) { compare_in(tick_count(ms)); }
+void timer_next(uint32_t ms)
+{
+	compare_in(tick_count(ms));
+}
 
 void timer_wake_within(uint32_t ms)
 {
@@ -139,13 +164,18 @@ static void tick_irq(void)
 	prof_sample();
 }
 
-void timer_resume(void) {}
+void timer_resume(void)
+{
+}
 
 static uint32_t base;
 static bool set, from_ap;
 
 /* Not 0 for a base of 0, which is how a power-on leaves the registers. */
-static uint32_t nv_sum(uint32_t b) { return b * 2654435761u + NV_MAGIC; }
+static uint32_t nv_sum(uint32_t b)
+{
+	return b * 2654435761u + NV_MAGIC;
+}
 
 /* The wall time and the wraps change all the time, so the sum leaves
  * them out; AP_TAG is in it while the time is the AP's. */
@@ -208,9 +238,15 @@ void timer_init(void)
 	timer_next(1);
 }
 
-const char *rtc_origin(void) { return origin; }
+const char *rtc_origin(void)
+{
+	return origin;
+}
 
-bool rtc_valid(void) { return set; }
+bool rtc_valid(void)
+{
+	return set;
+}
 
 uint32_t rtc_read(void)
 {
@@ -238,4 +274,7 @@ void rtc_write_from_ap(uint32_t secs)
 	keep_base();
 }
 
-bool rtc_from_ap(void) { return from_ap; }
+bool rtc_from_ap(void)
+{
+	return from_ap;
+}

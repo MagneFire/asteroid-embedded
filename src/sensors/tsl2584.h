@@ -5,9 +5,12 @@
 #include <stdint.h>
 
 /* 8x gain for dim light, 1x for bright. */
-enum tsl2584_mode { TSL2584_LOW_LUX, TSL2584_HIGH_LUX };
+enum tsl2584_mode {
+	TSL2584_LOW_LUX,
+	TSL2584_HIGH_LUX
+};
 
-#define TSL2584_OVERRANGE	(-1)
+#define TSL2584_OVERRANGE (-1)
 
 /* The lux for two channel counts, at least 2. coeff is lux1's channel 0
  * and 1 and lux2's channel 0 and 1. TSL2584_OVERRANGE at low lux means

@@ -23,31 +23,31 @@
 #include "display/display.h"
 #include "sensors/tsl2584.h"
 
-#define BUS		(board->light_pins.i2c.bus)
-#define ADDR		(board->light_pins.i2c.addr)
-#define LDO		(board->light_pins.ldo)
-#define BUS_HZ		200000
+#define BUS    (board->light_pins.i2c.bus)
+#define ADDR   (board->light_pins.i2c.addr)
+#define LDO    (board->light_pins.ldo)
+#define BUS_HZ 200000
 
-#define CMD_SELECT	0x80
-#define CMD_AUTO_INC	0x20
+#define CMD_SELECT   0x80
+#define CMD_AUTO_INC 0x20
 
-#define REG_CONTROL	0x00
-#define REG_ITIME	0x01
-#define REG_ANALOG	0x07
-#define REG_ID		0x12
-#define REG_DATA0LOW	0x14
+#define REG_CONTROL  0x00
+#define REG_ITIME    0x01
+#define REG_ANALOG   0x07
+#define REG_ID       0x12
+#define REG_DATA0LOW 0x14
 
-#define CONTROL_POWER	0x01
-#define CONTROL_ADC_EN	0x02
-#define CONTROL_VALID	0x10
-#define ITIME_49MS	0xee
-#define GAIN_1X		0x00
-#define GAIN_8X		0x01
+#define CONTROL_POWER  0x01
+#define CONTROL_ADC_EN 0x02
+#define CONTROL_VALID  0x10
+#define ITIME_49MS     0xee
+#define GAIN_1X        0x00
+#define GAIN_8X        0x01
 
-#define RAIL_MS		5
-#define POWER_MS	3
-#define INTEGRATION_MS	49
-#define TIMEOUT_MS	75
+#define RAIL_MS        5
+#define POWER_MS       3
+#define INTEGRATION_MS 49
+#define TIMEOUT_MS     75
 
 static bool ready, running, kept;
 static enum tsl2584_mode mode = TSL2584_HIGH_LUX;
@@ -123,7 +123,8 @@ static int measure(int32_t *lux)
 static bool tsl2584_init(void)
 {
 	uint8_t id = 0;
-	int r = i2c_init(BUS, board->light_pins.i2c.sda, board->light_pins.i2c.scl, board->light_pins.i2c.func, BUS_HZ);
+	int r = i2c_init(BUS, board->light_pins.i2c.sda, board->light_pins.i2c.scl,
+			 board->light_pins.i2c.func, BUS_HZ);
 	if (!r)
 		r = rpm_regulator_voltage(RPM_LDOA, LDO, board->light_pins.ldo_uv);
 	if (!r)

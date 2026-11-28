@@ -10,10 +10,16 @@
 #include "sensors/fusion.h"
 
 static int failures;
-#define CHECK(x) do { if (!(x)) { printf("%s:%d: %s\n", __FILE__, __LINE__, #x); failures++; } } while (0)
+#define CHECK(x)                                                       \
+	do {                                                           \
+		if (!(x)) {                                            \
+			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
+			failures++;                                    \
+		}                                                      \
+	} while (0)
 
-#define DT	0.02f
-#define PI	3.14159265f
+#define DT 0.02f
+#define PI 3.14159265f
 
 static struct fusion f;
 static float out[3];
@@ -51,14 +57,16 @@ int main(void)
 		fusion_init(&f);
 		flat(headings[i], a, m);
 		run(a, w, m, 3, 10);
-		CHECK(off(out[0], headings[i]) < 0.5f && fabsf(out[1]) < 0.5f && fabsf(out[2]) < 0.5f);
+		CHECK(off(out[0], headings[i]) < 0.5f && fabsf(out[1]) < 0.5f &&
+		      fabsf(out[2]) < 0.5f);
 		CHECK(out[0] >= 0 && out[0] < 360);
 	}
 
 	/* The top edge raised 30° is pitch -30; the right edge, roll 30. */
 	static const float field[3] = { 0, 30, -36 };
 	float top[3] = { 0, 9.8f * sinf(PI / 6), 9.8f * cosf(PI / 6) };
-	float tm[3] = { 0, field[1] * cosf(PI / 6) + field[2] * sinf(PI / 6), -field[1] * sinf(PI / 6) + field[2] * cosf(PI / 6) };
+	float tm[3] = { 0, field[1] * cosf(PI / 6) + field[2] * sinf(PI / 6),
+			-field[1] * sinf(PI / 6) + field[2] * cosf(PI / 6) };
 	fusion_init(&f);
 	run(top, w, tm, 3, 10);
 	CHECK(fabsf(out[1] + 30) < 0.5f && fabsf(out[2]) < 0.5f && off(out[0], 0) < 0.5f);

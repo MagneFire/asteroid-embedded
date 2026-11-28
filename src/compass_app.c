@@ -5,11 +5,16 @@
 static struct compass_view view;
 static bool sensing;
 
-void compass_view_reset(struct compass_view *v) { *v = (struct compass_view){ 0, UI_COMPASS_NO_DATA, 0 }; }
+void compass_view_reset(struct compass_view *v)
+{
+	*v = (struct compass_view){ 0, UI_COMPASS_NO_DATA, 0 };
+}
 
 bool compass_view_update(struct compass_view *v, float degrees, int accuracy, uint32_t now)
 {
-	int32_t state = accuracy <= 0 ? UI_COMPASS_NO_DATA : accuracy < 3 ? UI_COMPASS_CALIBRATE : UI_COMPASS_READY;
+	int32_t state = accuracy <= 0 ? UI_COMPASS_NO_DATA :
+			accuracy < 3  ? UI_COMPASS_CALIBRATE :
+					UI_COMPASS_READY;
 	bool shown = v->state != UI_COMPASS_NO_DATA, changed = state != v->state;
 	v->state = state;
 	if (state == UI_COMPASS_NO_DATA)
@@ -21,7 +26,8 @@ bool compass_view_update(struct compass_view *v, float degrees, int accuracy, ui
 		off -= 360;
 	else if (off < -180)
 		off += 360;
-	if (shown && ((off < COMPASS_HOLD && off > -COMPASS_HOLD) || now - v->shown_t < COMPASS_SHOW_MS))
+	if (shown &&
+	    ((off < COMPASS_HOLD && off > -COMPASS_HOLD) || now - v->shown_t < COMPASS_SHOW_MS))
 		return changed;
 	int32_t d = (int32_t)(degrees + 0.5f) % 360;
 	changed |= d != v->degrees;
@@ -30,7 +36,10 @@ bool compass_view_update(struct compass_view *v, float degrees, int accuracy, ui
 	return changed;
 }
 
-static void show(void) { ui_set_heading((uint32_t)view.degrees, (uint32_t)view.state); }
+static void show(void)
+{
+	ui_set_heading((uint32_t)view.degrees, (uint32_t)view.state);
+}
 
 static void no_data(void)
 {

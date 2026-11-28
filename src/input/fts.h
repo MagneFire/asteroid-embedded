@@ -5,10 +5,10 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define FTS_REPORT_LEN	21
-#define FTS_MAX_POINTS	2
+#define FTS_REPORT_LEN 21
+#define FTS_MAX_POINTS 2
 /* The controller reports in the panel's 400 x 400. */
-#define FTS_RANGE	400
+#define FTS_RANGE 400
 
 struct fts_point {
 	uint8_t id;

@@ -6,7 +6,7 @@
 #define ORIENT_H
 #include <stdint.h>
 
-#define ORIENT_HOLD_MS	400
+#define ORIENT_HOLD_MS 400
 
 struct orient {
 	int angle, candidate;

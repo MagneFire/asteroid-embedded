@@ -17,7 +17,7 @@ struct jpeg {
 	float fy[64], fc[64];
 };
 
-void jpeg_begin(struct jpeg *j, const uint32_t *xrgb, uint32_t width, uint32_t height, uint32_t stride, uint8_t *out,
-		uint32_t size, unsigned quality);
+void jpeg_begin(struct jpeg *j, const uint32_t *xrgb, uint32_t width, uint32_t height,
+		uint32_t stride, uint8_t *out, uint32_t size, unsigned quality);
 bool jpeg_step(struct jpeg *j);
 #endif

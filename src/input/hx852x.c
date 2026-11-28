@@ -7,10 +7,10 @@
 #include <string.h>
 #include "hx852x.h"
 
-#define AREA		(HX852X_MAX_POINTS * 4)
-#define COUNT		(AREA + 4)
-#define MASK		(COUNT + 1)
-#define PALM_AT		0xfa5a
+#define AREA    (HX852X_MAX_POINTS * 4)
+#define COUNT   (AREA + 4)
+#define MASK    (COUNT + 1)
+#define PALM_AT 0xfa5a
 
 void hx852x_parse(const uint8_t *buf, struct hx852x_report *r)
 {
@@ -33,7 +33,8 @@ void hx852x_parse(const uint8_t *buf, struct hx852x_report *r)
 		if (!(mask & 1u << i))
 			continue;
 		const uint8_t *p = buf + 4 * i;
-		r->p[r->n++] = (struct hx852x_point){ (uint8_t)i, (uint16_t)(p[0] << 8 | p[1]), (uint16_t)(p[2] << 8 | p[3]) };
+		r->p[r->n++] = (struct hx852x_point){ (uint8_t)i, (uint16_t)(p[0] << 8 | p[1]),
+						      (uint16_t)(p[2] << 8 | p[3]) };
 	}
 }
 

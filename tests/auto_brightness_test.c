@@ -3,7 +3,13 @@
 #include "sensors/auto_brightness.h"
 
 static int failures;
-#define CHECK(x) do { if (!(x)) { printf("%s:%d: %s\n", __FILE__, __LINE__, #x); failures++; } } while (0)
+#define CHECK(x)                                                       \
+	do {                                                           \
+		if (!(x)) {                                            \
+			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
+			failures++;                                    \
+		}                                                      \
+	} while (0)
 
 static int at(int setting, int32_t lux)
 {
@@ -75,7 +81,11 @@ int main(void)
 	 * rising it holds up to the top of its step. Setting 100 %: 75 %
 	 * is 109 to 195 lux. */
 	struct auto_brightness h = { 0 };
-#define FEED(l) do { auto_brightness_reset(&h); auto_brightness_add(&h, (l)); } while (0)
+#define FEED(l)                               \
+	do {                                  \
+		auto_brightness_reset(&h);    \
+		auto_brightness_add(&h, (l)); \
+	} while (0)
 	FEED(150);
 	CHECK(auto_brightness_percent(&h, 100) == 75);
 	FEED(105);

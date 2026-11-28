@@ -10,7 +10,9 @@
 #include "gpu/soft.h"
 #include "gpu/paint.h"
 
-void rotation_buffer(uint32_t *buf, uint32_t stride) {}
+void rotation_buffer(uint32_t *buf, uint32_t stride)
+{
+}
 
 static char lastlog[512];
 
@@ -22,8 +24,8 @@ void log_printf(const char *fmt, ...)
 	va_end(ap);
 }
 
-#define W 96
-#define H 80
+#define W    96
+#define H    80
 #define GRID 9
 
 /* One block for everything the drawing calls are given, so that it can
@@ -32,11 +34,12 @@ static struct {
 	uint32_t frame[H * W], layer[H * W];
 	float vbo[(GRID - 1) * (GRID - 1) * 6 * 8];
 } mem;
-#define frame	mem.frame
-#define layer	mem.layer
-#define vbo	mem.vbo
+
+#define frame mem.frame
+#define layer mem.layer
+#define vbo   mem.vbo
 uintptr_t gpu_host_base;
-#define ADDR(p)	((uint32_t)((uintptr_t)(p) - gpu_host_base))
+#define ADDR(p) ((uint32_t)((uintptr_t)(p) - gpu_host_base))
 
 static uint32_t rnd(void)
 {
@@ -68,13 +71,16 @@ static void triangles(void)
 	for (int j = 0; j < GRID; j++)
 		for (int i = 0; i < GRID; i++) {
 			bool edge = !i || !j || i == GRID - 1 || j == GRID - 1;
-			px[j][i] = (float)i / (GRID - 1) * 2 - 1 + (edge ? 0 : ((float)(rnd() % 100) - 50) / 600);
-			py[j][i] = (float)j / (GRID - 1) * 2 - 1 + (edge ? 0 : ((float)(rnd() % 100) - 50) / 600);
+			px[j][i] = (float)i / (GRID - 1) * 2 - 1 +
+				   (edge ? 0 : ((float)(rnd() % 100) - 50) / 600);
+			py[j][i] = (float)j / (GRID - 1) * 2 - 1 +
+				   (edge ? 0 : ((float)(rnd() % 100) - 50) / 600);
 		}
 	unsigned n = 0;
 	for (int j = 0; j + 1 < GRID; j++)
 		for (int i = 0; i + 1 < GRID; i++) {
-			const int c[6][2] = { { i, j }, { i + 1, j }, { i + 1, j + 1 }, { i, j }, { i + 1, j + 1 }, { i, j + 1 } };
+			const int c[6][2] = { { i, j }, { i + 1, j },     { i + 1, j + 1 },
+					      { i, j }, { i + 1, j + 1 }, { i, j + 1 } };
 			for (int k = 0; k < 6; k++) {
 				float *o = vbo + n++ * 8;
 				o[0] = px[c[k][1]][c[k][0]];
@@ -93,7 +99,8 @@ static void triangles(void)
 	soft_draw_triangles(ADDR(vbo), 32, 2, (const uint8_t[]){ 4, 4 }, n);
 	uint32_t once = 64 + div255(0x80 * 127);
 	for (int i = 0; i < H * W; i++)
-		check((frame[i] & 0xff) == once && (frame[i] >> 8 & 0xff) == once && (frame[i] >> 16 & 0xff) == once,
+		check((frame[i] & 0xff) == once && (frame[i] >> 8 & 0xff) == once &&
+			      (frame[i] >> 16 & 0xff) == once,
 		      "a pixel of the mesh was not drawn exactly once");
 	soft_draw_blend(false);
 	soft_draw_triangles(ADDR(vbo), 32, 2, (const uint8_t[]){ 4, 4 }, n);
@@ -128,23 +135,28 @@ static void layers(void)
 			uint32_t a = rnd() % 4 == 0 ? 0 : rnd() % 4 == 0 ? 255 : rnd() & 0xff;
 			if ((i / 16) % 5 == 0)
 				a = 0;
-			layer[i] = a << 24 | div255((rnd() & 0xff) * a) << 16 | div255((rnd() & 0xff) * a) << 8 |
-				   div255((rnd() & 0xff) * a);
+			layer[i] = a << 24 | div255((rnd() & 0xff) * a) << 16 |
+				   div255((rnd() & 0xff) * a) << 8 | div255((rnd() & 0xff) * a);
 			before[i] = frame[i] = rnd() & 0xffffff;
 		}
 		int x = (int)(rnd() % 61) - 30, y = (int)(rnd() % 41) - 20;
 		float alpha = round % 3 == 0 ? 1.0f : (float)(rnd() % 256) / 255.0f;
 		uint32_t fade = alpha >= 1.0f ? 256 : (uint32_t)(alpha * 255.0f + 0.5f);
-		struct gpu_rect part = { (int)(rnd() % 20), (int)(rnd() % 20), 30 + rnd() % 40, 20 + rnd() % 30 };
+		struct gpu_rect part = { (int)(rnd() % 20), (int)(rnd() % 20), 30 + rnd() % 40,
+					 20 + rnd() % 30 };
 		soft_draw_begin(&t);
 		soft_draw_layer_parts(ADDR(layer), W, H, W * 4, x, y, alpha, &part, 1);
 		for (int ty = 0; ty < H; ty++)
 			for (int tx = 0; tx < W; tx++) {
 				int lx = tx - x, ly = ty - y;
-				bool in = lx >= part.x && lx < part.x + (int)part.width && lx < W && ly >= part.y &&
-					  ly < part.y + (int)part.height && ly < H && fade;
-				uint32_t want = in ? over_ref(before[ty * W + tx], layer[ly * W + lx], fade) : before[ty * W + tx];
-				check((frame[ty * W + tx] & 0xffffff) == want, "a blended pixel differs");
+				bool in = lx >= part.x && lx < part.x + (int)part.width && lx < W &&
+					  ly >= part.y && ly < part.y + (int)part.height &&
+					  ly < H && fade;
+				uint32_t want = in ? over_ref(before[ty * W + tx],
+							      layer[ly * W + lx], fade) :
+						     before[ty * W + tx];
+				check((frame[ty * W + tx] & 0xffffff) == want,
+				      "a blended pixel differs");
 			}
 	}
 }
@@ -165,7 +177,8 @@ static void round_window(void)
 		for (int x = 0; x < H; x++) {
 			n += (frame[y * W + x] & 0xffffff) == 0xffffff;
 			m += (frame[(H - 1 - y) * W + x] & 0xffffff) == 0xffffff;
-			check(frame[y * W + x] == frame[y * W + (H - 1 - x)], "the round window is not symmetric");
+			check(frame[y * W + x] == frame[y * W + (H - 1 - x)],
+			      "the round window is not symmetric");
 		}
 		check(n == m, "the round window differs top to bottom");
 		check(y != H / 2 || n == H, "the round window is not full across the middle");
@@ -177,14 +190,21 @@ static void round_window(void)
  * a time, in every format, tinted and not, and stays inside its clip. */
 static void textures(void)
 {
-	enum { TW = 37, TH = 5 };
+	enum {
+		TW = 37,
+		TH = 5
+	};
+
 	static uint8_t tex[TH * TW * 4];
-	static const int formats[] = { PAINT_ALPHA, PAINT_RGBA_PREMULTIPLIED, PAINT_RGBA, PAINT_RGB };
+	static const int formats[] = { PAINT_ALPHA, PAINT_RGBA_PREMULTIPLIED, PAINT_RGBA,
+				       PAINT_RGB };
 	static const uint8_t sizes[] = { 1, 4, 4, 3 };
 	for (unsigned f = 0; f < 4; f++)
 		for (unsigned round = 0; round < 3; round++) {
 			bool colorize = round == 2 && f != 0;
-			uint32_t tint = f == 0 || colorize ? 0x80402010u + (round << 4) : round ? 0x99999999u : 0xffffffffu;
+			uint32_t tint = f == 0 || colorize ? 0x80402010u + (round << 4) :
+					round              ? 0x99999999u :
+							     0xffffffffu;
 			unsigned bytes = sizes[f];
 			for (unsigned i = 0; i < sizeof tex; i++)
 				tex[i] = (uint8_t)(rnd() % 5 == 0 ? 0 : rnd());
@@ -197,7 +217,8 @@ static void textures(void)
 			uint32_t want[H * W];
 			for (int i = 0; i < H * W; i++) {
 				uint32_t a = rnd() & 0xff;
-				layer[i] = a << 24 | div255((rnd() & 0xff) * a) << 16 | div255((rnd() & 0xff) * a) << 8 |
+				layer[i] = a << 24 | div255((rnd() & 0xff) * a) << 16 |
+					   div255((rnd() & 0xff) * a) << 8 |
 					   div255((rnd() & 0xff) * a);
 				want[i] = layer[i];
 			}
@@ -206,15 +227,20 @@ static void textures(void)
 			for (int y = clip[1]; y < clip[3] && y < dy + TH; y++)
 				for (int x = clip[0]; x < clip[2] && x < dx + TW; x++) {
 					const uint8_t *q = tex + ((y - dy) * TW + (x - dx)) * bytes;
-					uint32_t p[4], t[4] = { tint & 0xff, tint >> 8 & 0xff, tint >> 16 & 0xff, tint >> 24 };
+					uint32_t p[4], t[4] = { tint & 0xff, tint >> 8 & 0xff,
+								tint >> 16 & 0xff, tint >> 24 };
 					if (f == 0 || colorize) {
-						uint32_t a = bytes == 1 ? q[0] : bytes == 3 ? 255 : q[3];
+						uint32_t a = bytes == 1 ? q[0] :
+							     bytes == 3 ? 255 :
+									  q[3];
 						for (int c = 0; c < 4; c++)
 							p[c] = div255(a * t[c]);
 					} else {
 						p[3] = bytes == 3 ? 255 : q[3];
 						for (int c = 0; c < 3; c++)
-							p[c] = formats[f] == PAINT_RGBA ? div255(q[c] * p[3]) : q[c];
+							p[c] = formats[f] == PAINT_RGBA ?
+								       div255(q[c] * p[3]) :
+								       q[c];
 						if (tint != 0xffffffffu)
 							for (int c = 0; c < 4; c++)
 								p[c] = div255(p[c] * t[c]);
@@ -226,15 +252,21 @@ static void textures(void)
 					}
 				}
 			check(soft_paint_begin(layer, W, H, W), "the layer is refused");
-			check(soft_paint_texture(tex, TW * bytes, TW, TH, formats[f], dx, dy, TW, TH, clip, tint, colorize),
+			check(soft_paint_texture(tex, TW * bytes, TW, TH, formats[f], dx, dy, TW,
+						 TH, clip, tint, colorize),
 			      "a texture at its own size is refused");
-			check(!memcmp(layer, want, sizeof want), "a texture is not drawn as a pixel at a time would");
-			check(f != 0 || !soft_paint_texture(tex, TW, TW, TH, PAINT_ALPHA, dx, dy, TW * 2, TH, clip, tint, false),
+			check(!memcmp(layer, want, sizeof want),
+			      "a texture is not drawn as a pixel at a time would");
+			check(f != 0 || !soft_paint_texture(tex, TW, TW, TH, PAINT_ALPHA, dx, dy,
+							    TW * 2, TH, clip, tint, false),
 			      "scaled coverage is taken");
 		}
 	/* Rectangles: copied, opaque and blended, inside the clip only. */
 	for (unsigned round = 0; round < 3; round++) {
-		uint32_t color = round == 0 ? 0x40201008u : round == 1 ? 0xff102030u : 0x80402010u, want[H * W];
+		uint32_t color = round == 0 ? 0x40201008u :
+				 round == 1 ? 0xff102030u :
+					      0x80402010u,
+			 want[H * W];
 		for (int i = 0; i < H * W; i++)
 			want[i] = layer[i] = 0xff000000u | (rnd() & 0xffffff);
 		const int32_t clip[4] = { 4, 3, 50, 9 };
@@ -242,12 +274,15 @@ static void textures(void)
 			for (int x = 7; x < 50; x++) {
 				uint8_t *d = (uint8_t *)&want[y * W + x], *c = (uint8_t *)&color;
 				for (int k = 0; k < 4; k++) {
-					uint32_t v = round == 0 ? c[k] : c[k] + div255(d[k] * (255 - c[3]));
+					uint32_t v = round == 0 ?
+							     c[k] :
+							     c[k] + div255(d[k] * (255 - c[3]));
 					d[k] = (uint8_t)(v > 255 ? 255 : v);
 				}
 			}
 		soft_paint_rect(7.2f, 0.0f, 60.4f, 20.0f, clip, color, round == 0);
-		check(!memcmp(layer, want, sizeof want), "a rectangle is not filled as a pixel at a time would");
+		check(!memcmp(layer, want, sizeof want),
+		      "a rectangle is not filled as a pixel at a time would");
 	}
 }
 
@@ -307,15 +342,18 @@ static void texels_fill(uint8_t *tex, unsigned n, unsigned bytes, int format, in
  * tails of every length and clips that cut them. */
 static void texture_matrix(void)
 {
-	static const int formats[] = { PAINT_ALPHA, PAINT_RGBA_PREMULTIPLIED, PAINT_RGBA, PAINT_RGB };
+	static const int formats[] = { PAINT_ALPHA, PAINT_RGBA_PREMULTIPLIED, PAINT_RGBA,
+				       PAINT_RGB };
 	static const uint8_t sizes[] = { 1, 4, 4, 3 };
-	static const uint32_t tints[] = { 0xffffffffu, 0x99999999u, 0xffa0b0c0u, 0x00000000u, 0x80402010u };
+	static const uint32_t tints[] = { 0xffffffffu, 0x99999999u, 0xffa0b0c0u, 0x00000000u,
+					  0x80402010u };
 	/* Texture size, then the size it is drawn at. */
 	static const int shapes[][4] = {
-		{ 1, 3, 1, 3 },   { 5, 2, 5, 2 },   { 7, 3, 7, 3 },    { 8, 3, 8, 3 },    { 9, 3, 9, 3 },    { 15, 2, 15, 2 },
-		{ 16, 3, 16, 3 }, { 17, 2, 17, 2 }, { 24, 3, 24, 3 },  { 37, 5, 37, 5 },  { 41, 4, 41, 4 },
-		{ 40, 20, 39, 19 }, { 40, 20, 41, 21 }, { 40, 20, 80, 40 }, { 40, 20, 20, 10 }, { 17, 5, 9, 5 },
-		{ 5, 5, 23, 11 },   { 33, 9, 33, 18 }, { 64, 3, 63, 3 },
+		{ 1, 3, 1, 3 },     { 5, 2, 5, 2 },     { 7, 3, 7, 3 },     { 8, 3, 8, 3 },
+		{ 9, 3, 9, 3 },     { 15, 2, 15, 2 },   { 16, 3, 16, 3 },   { 17, 2, 17, 2 },
+		{ 24, 3, 24, 3 },   { 37, 5, 37, 5 },   { 41, 4, 41, 4 },   { 40, 20, 39, 19 },
+		{ 40, 20, 41, 21 }, { 40, 20, 80, 40 }, { 40, 20, 20, 10 }, { 17, 5, 9, 5 },
+		{ 5, 5, 23, 11 },   { 33, 9, 33, 18 },  { 64, 3, 63, 3 },
 	};
 	static uint8_t tex[41 * 21 * 4];
 	static uint32_t want[H * W];
@@ -324,15 +362,21 @@ static void texture_matrix(void)
 		for (unsigned ti = 0; ti < 5; ti++)
 			for (unsigned col = 0; col < (f ? 2u : 1u); col++)
 				for (int mode = 0; mode < 3; mode++)
-					for (unsigned sh = 0; sh < sizeof shapes / sizeof *shapes; sh++)
+					for (unsigned sh = 0; sh < sizeof shapes / sizeof *shapes;
+					     sh++)
 						for (unsigned cl = 0; cl < 3; cl++) {
-							int tw = shapes[sh][0], th = shapes[sh][1], dw = shapes[sh][2], dh = shapes[sh][3];
+							int tw = shapes[sh][0], th = shapes[sh][1],
+							    dw = shapes[sh][2], dh = shapes[sh][3];
 							bool colorize = col;
 							unsigned bytes = sizes[f];
 							if (f == 0 && (dw != tw || dh != th))
 								continue;
-							texels_fill(tex, (unsigned)(tw * th), bytes, formats[f], mode);
-							int dx = cl == 1 ? -3 : cl == 2 ? W - dw / 2 : 4, dy = cl == 1 ? -1 : 2;
+							texels_fill(tex, (unsigned)(tw * th), bytes,
+								    formats[f], mode);
+							int dx = cl == 1 ? -3 :
+								 cl == 2 ? W - dw / 2 :
+									   4,
+							    dy = cl == 1 ? -1 : 2;
 							int32_t clip[4] = { 0, 0, W, H };
 							if (cl == 0) {
 								clip[0] = dx + 3;
@@ -341,38 +385,82 @@ static void texture_matrix(void)
 							}
 							for (int i = 0; i < H * W; i++) {
 								uint32_t a = rnd() & 0xff;
-								layer[i] = want[i] = a << 24 | div255((rnd() & 0xff) * a) << 16 |
-										     div255((rnd() & 0xff) * a) << 8 | div255((rnd() & 0xff) * a);
+								layer[i] = want[i] =
+									a << 24 |
+									div255((rnd() & 0xff) * a)
+										<< 16 |
+									div255((rnd() & 0xff) * a)
+										<< 8 |
+									div255((rnd() & 0xff) * a);
 							}
-							uint32_t sx_step = (((uint32_t)tw << 16) + (uint32_t)dw - 1) / (uint32_t)dw;
-							uint32_t sy_step = (((uint32_t)th << 16) + (uint32_t)dh - 1) / (uint32_t)dh;
+							uint32_t sx_step = (((uint32_t)tw << 16) +
+									    (uint32_t)dw - 1) /
+									   (uint32_t)dw;
+							uint32_t sy_step = (((uint32_t)th << 16) +
+									    (uint32_t)dh - 1) /
+									   (uint32_t)dh;
 							for (int y = 0; y < H; y++)
 								for (int x = 0; x < W; x++) {
-									if (x < clip[0] || x >= clip[2] || y < clip[1] || y >= clip[3] || x < dx ||
-									    x >= dx + dw || y < dy || y >= dy + dh)
+									if (x < clip[0] ||
+									    x >= clip[2] ||
+									    y < clip[1] ||
+									    y >= clip[3] ||
+									    x < dx ||
+									    x >= dx + dw ||
+									    y < dy || y >= dy + dh)
 										continue;
-									uint32_t sx = ((uint32_t)(x - dx) * sx_step) >> 16;
-									uint32_t sy = ((uint32_t)(y - dy) * sy_step) >> 16;
+									uint32_t sx =
+										((uint32_t)(x -
+											    dx) *
+										 sx_step) >>
+										16;
+									uint32_t sy =
+										((uint32_t)(y -
+											    dy) *
+										 sy_step) >>
+										16;
 									if (sx >= (uint32_t)tw)
-										sx = (uint32_t)tw - 1;
+										sx = (uint32_t)tw -
+										     1;
 									if (sy >= (uint32_t)th)
-										sy = (uint32_t)th - 1;
+										sy = (uint32_t)th -
+										     1;
 									uint32_t p[4];
-									texel_want(formats[f], colorize, tints[ti], tex + (sy * (uint32_t)tw + sx) * bytes, p);
-									uint8_t *d = (uint8_t *)&want[y * W + x];
-									for (int c = 0; c < 4; c++) {
-										uint32_t v = p[c] + div255(d[c] * (255 - p[3]));
-										d[c] = (uint8_t)(v > 255 ? 255 : v);
+									texel_want(
+										formats[f],
+										colorize, tints[ti],
+										tex + (sy * (uint32_t)tw +
+										       sx) * bytes,
+										p);
+									uint8_t *d =
+										(uint8_t *)&want
+											[y * W + x];
+									for (int c = 0; c < 4;
+									     c++) {
+										uint32_t v =
+											p[c] +
+											div255(d[c] *
+											       (255 -
+												p[3]));
+										d[c] = (uint8_t)(v > 255 ?
+													 255 :
+													 v);
 									}
 								}
-							check(soft_paint_begin(layer, W, H, W), "the layer is refused");
-							check(soft_paint_texture(tex, (uint32_t)tw * bytes, (uint32_t)tw, (uint32_t)th, formats[f], dx, dy, dw,
-									    dh, clip, tints[ti], colorize),
+							check(soft_paint_begin(layer, W, H, W),
+							      "the layer is refused");
+							check(soft_paint_texture(
+								      tex, (uint32_t)tw * bytes,
+								      (uint32_t)tw, (uint32_t)th,
+								      formats[f], dx, dy, dw, dh,
+								      clip, tints[ti], colorize),
 							      "a texture is refused");
 							if (memcmp(layer, want, sizeof want))
 								printf("soft_test: format %u tint %#x colorize %d mode %d %dx%d to %dx%d clip %u\n",
-								       f, tints[ti], colorize, mode, tw, th, dw, dh, cl);
-							check(!memcmp(layer, want, sizeof want), "a texture differs from a pixel at a time");
+								       f, tints[ti], colorize, mode,
+								       tw, th, dw, dh, cl);
+							check(!memcmp(layer, want, sizeof want),
+							      "a texture differs from a pixel at a time");
 							drawn++;
 						}
 	check(drawn > 1000, "the texture matrix is short");
@@ -391,22 +479,30 @@ static void scaled_and_rounded(void)
 	memset(layer, 0, sizeof(uint32_t) * H * W);
 	const int32_t all[4] = { 0, 0, W, H };
 	soft_paint_begin(layer, W, H, W);
-	check(soft_paint_texture(tex, 16, 4, 4, PAINT_RGBA_PREMULTIPLIED, 10, 20, 40, 12, all, 0xffffffffu, false),
+	check(soft_paint_texture(tex, 16, 4, 4, PAINT_RGBA_PREMULTIPLIED, 10, 20, 40, 12, all,
+				 0xffffffffu, false),
 	      "a scaled picture is refused");
 	for (int y = 0; y < 12; y++)
 		for (int x = 0; x < 40; x++) {
 			uint32_t want;
 			memcpy(&want, tex + ((y / 3) * 4 + x / 10) * 4, 4);
-			check(layer[(20 + y) * W + 10 + x] == want, "a scaled picture takes the wrong texel");
+			check(layer[(20 + y) * W + 10 + x] == want,
+			      "a scaled picture takes the wrong texel");
 		}
-	check(!layer[19 * W + 10] && !layer[32 * W + 10] && !layer[20 * W + 9] && !layer[20 * W + 50],
+	check(!layer[19 * W + 10] && !layer[32 * W + 10] && !layer[20 * W + 9] &&
+		      !layer[20 * W + 50],
 	      "a scaled picture goes past its place");
 
-	enum { D = 60 };
+	enum {
+		D = 60
+	};
+
 	memset(layer, 0, sizeof(uint32_t) * H * W);
 	const float radii[4] = { D / 2, D / 2, D / 2, D / 2 };
-	check(soft_paint_rounded(8, 6, 8 + D, 6 + D, radii, 0, all, 0xffffffffu, 0xffffffffu), "a rounded rectangle is refused");
-	check(!soft_paint_rounded(8, 6, 8 + D, 6 + D, radii, 2, all, 0xffffffffu, 0xff0000ffu), "a border is taken");
+	check(soft_paint_rounded(8, 6, 8 + D, 6 + D, radii, 0, all, 0xffffffffu, 0xffffffffu),
+	      "a rounded rectangle is refused");
+	check(!soft_paint_rounded(8, 6, 8 + D, 6 + D, radii, 2, all, 0xffffffffu, 0xff0000ffu),
+	      "a border is taken");
 	uint32_t area = 0, soft = 0;
 	for (int y = 0; y < H; y++)
 		for (int x = 0; x < W; x++) {
@@ -417,20 +513,26 @@ static void scaled_and_rounded(void)
 				continue;
 			area += a;
 			soft += a > 0 && a < 255;
-			check(a == layer[y * W + (8 + 8 + D - 1 - x)] >> 24, "a disc differs left to right");
-			check(a == layer[(6 + 6 + D - 1 - y) * W + x] >> 24, "a disc differs top to bottom");
+			check(a == layer[y * W + (8 + 8 + D - 1 - x)] >> 24,
+			      "a disc differs left to right");
+			check(a == layer[(6 + 6 + D - 1 - y) * W + x] >> 24,
+			      "a disc differs top to bottom");
 		}
 	/* pi * 30 * 30 = 2827 pixels. */
 	check(area > 2800 * 255 && area < 2855 * 255, "a disc has the wrong area");
 	check(soft > 100 && soft < 400, "a disc's edge is not soft");
-	check(layer[(6 + D / 2) * W + 8] >> 24 >= 250 && layer[6 * W + 8 + D / 2] >> 24 >= 250, "a disc does not reach its sides");
+	check(layer[(6 + D / 2) * W + 8] >> 24 >= 250 && layer[6 * W + 8 + D / 2] >> 24 >= 250,
+	      "a disc does not reach its sides");
 }
 
 /* What is drawn under a rounded clip stays inside it and is drawn once:
  * a half-transparent rectangle over nothing is its own colour inside. */
 static void rounded_clip(void)
 {
-	enum { D = 40 };
+	enum {
+		D = 40
+	};
+
 	memset(layer, 0, sizeof(uint32_t) * H * W);
 	const int32_t all[4] = { 0, 0, W, H };
 	const float clip[5] = { 10, 8, 10 + D, 8 + D, D / 2 };
@@ -449,14 +551,18 @@ static void rounded_clip(void)
 		}
 	/* pi * 20 * 20 = 1257 pixels at 128. */
 	check(area > 1240 * 128 && area < 1275 * 128, "a rounded clip has the wrong area");
-	check(layer[(8 + D / 2) * W + 10 + D / 2] == 0x80808080u, "the middle of a rounded clip is not drawn");
+	check(layer[(8 + D / 2) * W + 10 + D / 2] == 0x80808080u,
+	      "the middle of a rounded clip is not drawn");
 }
 
 /* A picture half way through a quarter turn: its centre stays, and a
  * mark at the top is found an eighth of a turn clockwise. */
 static void turned(void)
 {
-	enum { S = 64 };
+	enum {
+		S = 64
+	};
+
 	memset(frame, 0, sizeof(uint32_t) * H * W);
 	for (int y = 4; y < 8; y++)
 		for (int x = S / 2 - 2; x < S / 2 + 2; x++)
@@ -479,7 +585,8 @@ static void turned(void)
 	fx /= found;
 	fy /= found;
 	/* 26 from the centre, up and to the right: 26 / sqrt 2 = 18. */
-	check(fx >= S / 2 + 16 && fx <= S / 2 + 20 && fy >= S / 2 - 21 && fy <= S / 2 - 16, "the mark is turned to the wrong place");
+	check(fx >= S / 2 + 16 && fx <= S / 2 + 20 && fy >= S / 2 - 21 && fy <= S / 2 - 16,
+	      "the mark is turned to the wrong place");
 	bool centre = false;
 	for (int y = S / 2 - 1; y <= S / 2 + 1; y++)
 		for (int x = S / 2 - 1; x <= S / 2 + 1; x++)
@@ -502,17 +609,22 @@ static void null_paint(void)
 	paint_null(true);
 	soft_paint_begin(layer, W, H, W);
 	soft_paint_rect(0, 0, 10, 10, all, 0xffffffffu, true);
-	check(soft_paint_rounded(0, 0, 20, 20, radii, 2, all, 0xffffffffu, 0xffffffffu), "a border is refused");
-	check(soft_paint_texture(tex, 16, 4, 4, PAINT_ALPHA, 0, 0, 8, 8, all, 0xffffffffu, false), "a scaled glyph is refused");
-	check(soft_paint_texture(tex, 16, 4, 4, PAINT_RGBA, 2, 2, 4, 4, all, 0xffffffffu, false), "a texture is refused");
+	check(soft_paint_rounded(0, 0, 20, 20, radii, 2, all, 0xffffffffu, 0xffffffffu),
+	      "a border is refused");
+	check(soft_paint_texture(tex, 16, 4, 4, PAINT_ALPHA, 0, 0, 8, 8, all, 0xffffffffu, false),
+	      "a scaled glyph is refused");
+	check(soft_paint_texture(tex, 16, 4, 4, PAINT_RGBA, 2, 2, 4, 4, all, 0xffffffffu, false),
+	      "a texture is refused");
 	soft_paint_sync();
 	paint_refused(PAINT_REFUSED_BRUSH);
 	soft_paint_log();
 	paint_null(false);
 	for (int i = 0; i < W * H; i++)
 		check(!layer[i], "null painting draws");
-	check(strstr(lastlog, "null 1 repaints, rect 1 (px 100), rounded 1, texture 2 (px 16, scaled 1, alpha 1), "
-			      "clip 0, sync 1, refused 3 (border 1, scaled alpha 1, wide 0, gradient 1,") != NULL,
+	check(strstr(lastlog,
+		     "null 1 repaints, rect 1 (px 100), rounded 1, texture 2 (px 16, scaled 1, alpha 1), "
+		     "clip 0, sync 1, refused 3 (border 1, scaled alpha 1, wide 0, gradient 1,") !=
+		      NULL,
 	      "null painting is counted wrong");
 }
 
@@ -529,8 +641,9 @@ static double now_ns(void)
 static uint32_t bench_layer[BENCH_SIDE * BENCH_SIDE];
 static uint8_t bench_tex[BENCH_SIDE * BENCH_SIDE * 4];
 
-static void bench_run(const char *name, const uint8_t *data, unsigned bytes, int tw, int th, int format, int dx, int dy,
-		      int dw, int dh, uint32_t tint, bool colorize, int count)
+static void bench_run(const char *name, const uint8_t *data, unsigned bytes, int tw, int th,
+		      int format, int dx, int dy, int dw, int dh, uint32_t tint, bool colorize,
+		      int count)
 {
 	const int32_t all[4] = { 0, 0, BENCH_SIDE, BENCH_SIDE };
 	soft_paint_begin(bench_layer, BENCH_SIDE, BENCH_SIDE, BENCH_SIDE);
@@ -540,8 +653,9 @@ static void bench_run(const char *name, const uint8_t *data, unsigned bytes, int
 		double t0 = now_ns(), t1;
 		do {
 			for (int i = 0; i < count; i++)
-				soft_paint_texture(data, (uint32_t)tw * bytes, (uint32_t)tw, (uint32_t)th, format, dx + (i % 7) * 3,
-					      dy + (i % 5) * 20, dw, dh, all, tint, colorize);
+				soft_paint_texture(data, (uint32_t)tw * bytes, (uint32_t)tw,
+						   (uint32_t)th, format, dx + (i % 7) * 3,
+						   dy + (i % 5) * 20, dw, dh, all, tint, colorize);
 			reps++;
 			t1 = now_ns();
 		} while (t1 - t0 < 30e6);
@@ -555,34 +669,45 @@ static void bench(void)
 {
 	/* A colorized icon: the alpha of RGBA texels, drawn in one colour. */
 	for (unsigned i = 0; i < 138 * 138; i++) {
-		uint8_t a = (uint8_t)((i % 138 > 20 && i % 138 < 117 && i / 138 > 20 && i / 138 < 117) ? 255 : rnd() % 4 ? 0 : rnd());
+		uint8_t a =
+			(uint8_t)((i % 138 > 20 && i % 138 < 117 && i / 138 > 20 && i / 138 < 117) ?
+					  255 :
+				  rnd() % 4 ? 0 :
+					      rnd());
 		bench_tex[i * 4] = bench_tex[i * 4 + 1] = bench_tex[i * 4 + 2] = a;
 		bench_tex[i * 4 + 3] = a;
 	}
-	bench_run("icon 138x138 colorized, own size", bench_tex, 4, 138, 138, PAINT_RGBA_PREMULTIPLIED, 20, 20, 138, 138,
-		  0xff80c0e0u, true, 1);
-	bench_run("icon 138x138 colorized, to 137x137", bench_tex, 4, 138, 138, PAINT_RGBA_PREMULTIPLIED, 20, 20, 137, 137,
-		  0xff80c0e0u, true, 1);
+	bench_run("icon 138x138 colorized, own size", bench_tex, 4, 138, 138,
+		  PAINT_RGBA_PREMULTIPLIED, 20, 20, 138, 138, 0xff80c0e0u, true, 1);
+	bench_run("icon 138x138 colorized, to 137x137", bench_tex, 4, 138, 138,
+		  PAINT_RGBA_PREMULTIPLIED, 20, 20, 137, 137, 0xff80c0e0u, true, 1);
 	/* 75 glyphs, 20x24 alpha maps, tinted. */
 	for (unsigned i = 0; i < 20 * 24; i++) {
 		unsigned x = i % 20, y = i / 20;
-		bench_tex[i] = (uint8_t)(x < 4 || x > 15 ? (rnd() % 3 ? 0 : rnd()) : y % 6 < 2 ? 255 : rnd() % 2 ? 255 : 0);
+		bench_tex[i] = (uint8_t)(x < 4 || x > 15 ? (rnd() % 3 ? 0 : rnd()) :
+					 y % 6 < 2       ? 255 :
+					 rnd() % 2       ? 255 :
+							   0);
 	}
-	bench_run("75 glyphs 20x24 alpha maps, tinted", bench_tex, 1, 20, 24, PAINT_ALPHA, 10, 10, 20, 24, 0xffe0e0e0u, false, 75);
+	bench_run("75 glyphs 20x24 alpha maps, tinted", bench_tex, 1, 20, 24, PAINT_ALPHA, 10, 10,
+		  20, 24, 0xffe0e0e0u, false, 75);
 	/* A whole layer's image with opaque areas. */
 	for (unsigned i = 0; i < BENCH_SIDE * BENCH_SIDE; i++) {
 		unsigned x = i % BENCH_SIDE, y = i / BENCH_SIDE;
-		uint8_t a = (x / 40 + y / 40) % 3 == 0 ? 0 : (x / 40 + y / 40) % 3 == 1 ? 255 : (uint8_t)rnd();
+		uint8_t a = (x / 40 + y / 40) % 3 == 0 ? 0 :
+			    (x / 40 + y / 40) % 3 == 1 ? 255 :
+							 (uint8_t)rnd();
 		bench_tex[i * 4] = (uint8_t)(rnd() % (a + 1u));
 		bench_tex[i * 4 + 1] = (uint8_t)(rnd() % (a + 1u));
 		bench_tex[i * 4 + 2] = (uint8_t)(rnd() % (a + 1u));
 		bench_tex[i * 4 + 3] = a;
 	}
-	bench_run("image 320x320 premultiplied, own size", bench_tex, 4, 320, 320, PAINT_RGBA_PREMULTIPLIED, 0, 0, 320, 320,
-		  0xffffffffu, false, 1);
-	bench_run("image 320x320 premultiplied, to 319x319", bench_tex, 4, 320, 320, PAINT_RGBA_PREMULTIPLIED, 0, 0, 319, 319,
-		  0xffffffffu, false, 1);
-	bench_run("image 320x320 straight, own size", bench_tex, 4, 320, 320, PAINT_RGBA, 0, 0, 320, 320, 0xffffffffu, false, 1);
+	bench_run("image 320x320 premultiplied, own size", bench_tex, 4, 320, 320,
+		  PAINT_RGBA_PREMULTIPLIED, 0, 0, 320, 320, 0xffffffffu, false, 1);
+	bench_run("image 320x320 premultiplied, to 319x319", bench_tex, 4, 320, 320,
+		  PAINT_RGBA_PREMULTIPLIED, 0, 0, 319, 319, 0xffffffffu, false, 1);
+	bench_run("image 320x320 straight, own size", bench_tex, 4, 320, 320, PAINT_RGBA, 0, 0, 320,
+		  320, 0xffffffffu, false, 1);
 }
 
 int main(void)

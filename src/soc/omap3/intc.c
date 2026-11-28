@@ -2,15 +2,15 @@
  * priority and all routed to IRQ. */
 #include "asteroid.h"
 
-#define INTC_SYSCONFIG		(INTC_BASE + 0x10)
-#define INTC_SYSSTATUS		(INTC_BASE + 0x14)
-#define INTC_SIR_IRQ		(INTC_BASE + 0x40)
-#define INTC_CONTROL		(INTC_BASE + 0x48)
-#define INTC_MIR_CLEAR(n)	(INTC_BASE + 0x88 + 0x20 * (n))
-#define INTC_MIR_SET(n)		(INTC_BASE + 0x8c + 0x20 * (n))
-#define INTC_ILR(m)		(INTC_BASE + 0x100 + 4 * (m))
-#define NEWIRQAGR		BIT(0)
-#define SPURIOUS		0xffffff80u
+#define INTC_SYSCONFIG    (INTC_BASE + 0x10)
+#define INTC_SYSSTATUS    (INTC_BASE + 0x14)
+#define INTC_SIR_IRQ      (INTC_BASE + 0x40)
+#define INTC_CONTROL      (INTC_BASE + 0x48)
+#define INTC_MIR_CLEAR(n) (INTC_BASE + 0x88 + 0x20 * (n))
+#define INTC_MIR_SET(n)   (INTC_BASE + 0x8c + 0x20 * (n))
+#define INTC_ILR(m)       (INTC_BASE + 0x100 + 4 * (m))
+#define NEWIRQAGR         BIT(0)
+#define SPURIOUS          0xffffff80u
 
 static void (*handlers[IRQ_COUNT])(void);
 static uint32_t spurious;
@@ -38,7 +38,9 @@ void irq_attach(unsigned id, void (*fn)(void))
 }
 
 /* Every line is level-sensitive here. */
-void irq_set_edge(unsigned id) {}
+void irq_set_edge(unsigned id)
+{
+}
 
 void irq_mask(unsigned id)
 {
@@ -62,11 +64,15 @@ void irq_detach(unsigned id)
 
 static volatile unsigned depth;
 
-bool in_irq(void) { return depth != 0; }
+bool in_irq(void)
+{
+	return depth != 0;
+}
 
 /* frame: {r0-r3, r12, pc} of the interrupted code, for handlers that
  * report where the main loop was. */
 void irq_handler(const uint32_t *frame);
+
 void irq_handler(const uint32_t *frame)
 {
 	irq_frame = frame;

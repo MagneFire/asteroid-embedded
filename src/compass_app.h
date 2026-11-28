@@ -8,8 +8,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define COMPASS_HOLD	0.75f
-#define COMPASS_SHOW_MS	100
+#define COMPASS_HOLD    0.75f
+#define COMPASS_SHOW_MS 100
 
 struct compass_view {
 	int32_t degrees, state;

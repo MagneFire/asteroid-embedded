@@ -24,7 +24,7 @@
 struct sched_task {
 	const char *name;
 	bool (*run)(uint32_t now);
-	uint32_t budget_us;	/* 0: no limit */
+	uint32_t budget_us; /* 0: no limit */
 	/* A deadline that never wakes the watch: it runs on the first pass
 	 * after it, so periodic work costs no wakeups asleep. */
 	bool lazy;

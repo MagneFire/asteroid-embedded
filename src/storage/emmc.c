@@ -9,27 +9,27 @@
 #include "emmc.h"
 #include "emmc_host.h"
 
-#define EMMC_IDLE_MS	3000
+#define EMMC_IDLE_MS 3000
 
-#define OCR_REQUEST		0x40ff8000u
-#define OCR_READY		BIT(31)
-#define OCR_SECTOR		BIT(30)
-#define RCA			2u
-#define STATUS_READY		BIT(8)
-#define STATUS_STATE(s)		(((s) >> 9) & 0xf)
-#define STATE_TRAN		4u
-#define STATUS_ERRORS		0xfdf90000u
-#define STATUS_SWITCH_ERROR	BIT(7)
-#define SWITCH_WRITE_BYTE	3u
-#define SWITCH_CLEAR_BITS	2u
-#define EXT_CSD_BUS_WIDTH	183
-#define EXT_CSD_HS_TIMING	185
-#define EXT_CSD_PART_CONFIG	179
-#define EXT_CSD_CARD_TYPE	196
-#define EXT_CSD_SEC_COUNT	212
+#define OCR_REQUEST         0x40ff8000u
+#define OCR_READY           BIT(31)
+#define OCR_SECTOR          BIT(30)
+#define RCA                 2u
+#define STATUS_READY        BIT(8)
+#define STATUS_STATE(s)     (((s) >> 9) & 0xf)
+#define STATE_TRAN          4u
+#define STATUS_ERRORS       0xfdf90000u
+#define STATUS_SWITCH_ERROR BIT(7)
+#define SWITCH_WRITE_BYTE   3u
+#define SWITCH_CLEAR_BITS   2u
+#define EXT_CSD_BUS_WIDTH   183
+#define EXT_CSD_HS_TIMING   185
+#define EXT_CSD_PART_CONFIG 179
+#define EXT_CSD_CARD_TYPE   196
+#define EXT_CSD_SEC_COUNT   212
 
-#define MAX_PARTS		64u
-#define MAX_GUARD		32u
+#define MAX_PARTS 64u
+#define MAX_GUARD 32u
 
 static struct emmc_info card;
 static struct emmc_part parts[MAX_PARTS];
@@ -192,7 +192,8 @@ int emmc_init(bool fast)
 	if (!r)
 		r = read_ext_csd();
 	if (!r && (card.ext_csd[EXT_CSD_PART_CONFIG] & 7)) {
-		log_printf("emmc: partition access %u, switching to the user area\n", card.ext_csd[EXT_CSD_PART_CONFIG] & 7);
+		log_printf("emmc: partition access %u, switching to the user area\n",
+			   card.ext_csd[EXT_CSD_PART_CONFIG] & 7);
 		r = ext_csd_switch(SWITCH_CLEAR_BITS, EXT_CSD_PART_CONFIG, 7);
 	}
 	if (!r && fast)
@@ -201,13 +202,16 @@ int emmc_init(bool fast)
 		r = read_ext_csd();
 	if (!r) {
 		const uint8_t *e = card.ext_csd;
-		card.sectors = card.sector_mode ? (uint32_t)e[EXT_CSD_SEC_COUNT] | (uint32_t)e[EXT_CSD_SEC_COUNT + 1] << 8 |
-							  (uint32_t)e[EXT_CSD_SEC_COUNT + 2] << 16 | (uint32_t)e[EXT_CSD_SEC_COUNT + 3] << 24
-						: 0;
+		card.sectors = card.sector_mode ? (uint32_t)e[EXT_CSD_SEC_COUNT] |
+							  (uint32_t)e[EXT_CSD_SEC_COUNT + 1] << 8 |
+							  (uint32_t)e[EXT_CSD_SEC_COUNT + 2] << 16 |
+							  (uint32_t)e[EXT_CSD_SEC_COUNT + 3] << 24 :
+						  0;
 		/* The bus width is not looked at: an older card reads it back
 		 * as 0, and this read came over the bus as it is set. */
 		if ((e[EXT_CSD_PART_CONFIG] & 7) || (fast && e[EXT_CSD_HS_TIMING] != 1)) {
-			log_printf("emmc: ext_csd disagrees: part %02x hs %02x\n", e[EXT_CSD_PART_CONFIG], e[EXT_CSD_HS_TIMING]);
+			log_printf("emmc: ext_csd disagrees: part %02x hs %02x\n",
+				   e[EXT_CSD_PART_CONFIG], e[EXT_CSD_HS_TIMING]);
 			r = -6;
 		}
 		if (!card.sector_mode) {
@@ -216,8 +220,8 @@ int emmc_init(bool fast)
 		}
 	}
 	card.ready = !r;
-	log_printf("emmc: init %s in %lu ms: %lu sectors, %u-bit, %lu Hz\n", r ? "failed" : "done", time_ms() - t0, card.sectors,
-		   card.bus_width, card.clock_hz);
+	log_printf("emmc: init %s in %lu ms: %lu sectors, %u-bit, %lu Hz\n", r ? "failed" : "done",
+		   time_ms() - t0, card.sectors, card.bus_width, card.clock_hz);
 	return r;
 }
 
@@ -254,7 +258,8 @@ int emmc_sleep(bool on)
 			goto fail;
 		}
 		card_asleep = false;
-		if ((r = cmd(5, RCA << 16, R1B, NULL)) || (r = cmd(7, RCA << 16, R1B, NULL)) || (r = wait_tran(1000))) {
+		if ((r = cmd(5, RCA << 16, R1B, NULL)) || (r = cmd(7, RCA << 16, R1B, NULL)) ||
+		    (r = wait_tran(1000))) {
 			card.ready = false;
 			goto fail;
 		}
@@ -262,14 +267,16 @@ int emmc_sleep(bool on)
 	log_printf("emmc: %s\n", on ? "asleep" : "awake");
 	return 0;
 fail:
-	log_printf("emmc: %s failed (%d)%s\n", on ? "sleep" : "wake", r, card.ready ? "" : ", card disabled");
+	log_printf("emmc: %s failed (%d)%s\n", on ? "sleep" : "wake", r,
+		   card.ready ? "" : ", card disabled");
 	return r;
 }
 
 /* While the watch sleeps, once nothing has used the card for a while. */
 void emmc_idle(void)
 {
-	if (card.ready && !card_asleep && time_ms() - last_io_ms >= EMMC_IDLE_MS && emmc_sleep(true))
+	if (card.ready && !card_asleep && time_ms() - last_io_ms >= EMMC_IDLE_MS &&
+	    emmc_sleep(true))
 		last_io_ms = time_ms();
 }
 
@@ -295,8 +302,13 @@ static int xfer(uint32_t lba, uint32_t n, void *buf, bool read)
 		uint32_t k = n < EMMC_XFER_BLOCKS ? n : EMMC_XFER_BLOCKS;
 		if (!read)
 			memcpy(emmc_bounce, p, k * EMMC_BLOCK);
-		struct emmc_cmd c = { .index = read ? (k > 1 ? 18 : 17) : (k > 1 ? 25 : 24), .arg = lba, .flags = R1,
-				 .blocks = k, .blksz = EMMC_BLOCK, .read = read, .timeout_us = 2000000 };
+		struct emmc_cmd c = { .index = read ? (k > 1 ? 18 : 17) : (k > 1 ? 25 : 24),
+				      .arg = lba,
+				      .flags = R1,
+				      .blocks = k,
+				      .blksz = EMMC_BLOCK,
+				      .read = read,
+				      .timeout_us = 2000000 };
 		int r = emmc_host_send(&c);
 		if (!r && (c.resp[0] & STATUS_ERRORS)) {
 			log_printf("emmc: cmd%lu lba %lu: status %08lx\n", c.index, lba, c.resp[0]);
@@ -326,7 +338,8 @@ int emmc_read(uint32_t lba, uint32_t n, void *buf)
 static bool guarded(uint32_t lba, uint32_t n)
 {
 	for (unsigned i = 0; i < nguard; i++)
-		if (lba >= guard[i].first && n <= guard[i].count && lba - guard[i].first <= guard[i].count - n)
+		if (lba >= guard[i].first && n <= guard[i].count &&
+		    lba - guard[i].first <= guard[i].count - n)
 			return true;
 	return false;
 }
@@ -351,12 +364,14 @@ void emmc_guard_clear(void)
 int emmc_guard_set(const struct emmc_range *r, unsigned n)
 {
 	emmc_guard_clear();
-	if (!card.ready || n > MAX_GUARD || emmc_part_find(EMMC_WRITE_PARTITION, &guard_first, &guard_count))
+	if (!card.ready || n > MAX_GUARD ||
+	    emmc_part_find(EMMC_WRITE_PARTITION, &guard_first, &guard_count))
 		return -1;
 	for (unsigned i = 0; i < n; i++) {
 		if (!r[i].count || r[i].first < guard_first || r[i].count > guard_count ||
 		    r[i].first - guard_first > guard_count - r[i].count) {
-			log_printf("emmc: guard range %lu+%lu outside %s\n", r[i].first, r[i].count, EMMC_WRITE_PARTITION);
+			log_printf("emmc: guard range %lu+%lu outside %s\n", r[i].first, r[i].count,
+				   EMMC_WRITE_PARTITION);
 			return -2;
 		}
 	}
@@ -377,7 +392,10 @@ static void utf16_name(char *dst, const uint8_t *src)
 	dst[i] = 0;
 }
 
-static uint32_t le32(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
+static uint32_t le32(const uint8_t *p)
+{
+	return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
+}
 
 static int gpt_load(uint32_t header_lba)
 {
@@ -397,7 +415,8 @@ static int gpt_load(uint32_t header_lba)
 		return -22;
 	if (le32(hdr + 76) || le32(hdr + 24 + 4))
 		return -23;
-	uint32_t entries_lba = le32(hdr + 72), count = le32(hdr + 80), esize = le32(hdr + 84), ecrc = le32(hdr + 88);
+	uint32_t entries_lba = le32(hdr + 72), count = le32(hdr + 80), esize = le32(hdr + 84),
+		 ecrc = le32(hdr + 88);
 	if (esize < 128 || esize > 512 || (esize & 7) || !count || count * esize > sizeof gpt_buf)
 		return -24;
 	uint32_t blocks = (count * esize + EMMC_BLOCK - 1) / EMMC_BLOCK;
@@ -429,11 +448,14 @@ static int gpt_load(uint32_t header_lba)
  * length at 12; in the chain the first entry is the partition, counted
  * from the sector the entry is in, and the second the next link,
  * counted from the start of the extended partition. */
-#define MBR_ENTRIES	446
-#define MBR_SIGNATURE	510
-#define MBR_PROTECTIVE	0xee
+#define MBR_ENTRIES    446
+#define MBR_SIGNATURE  510
+#define MBR_PROTECTIVE 0xee
 
-static bool mbr_extended(uint8_t type) { return type == 0x05 || type == 0x0f || type == 0x85; }
+static bool mbr_extended(uint8_t type)
+{
+	return type == 0x05 || type == 0x0f || type == 0x85;
+}
 
 static bool mbr_add(unsigned number, uint32_t first, uint32_t count)
 {
@@ -484,7 +506,8 @@ static int mbr_load(void)
 			return -33;
 		const uint8_t *e = sec + MBR_ENTRIES, *next = e + 16;
 		uint32_t room = ext + ext_count - cur, start = le32(e + 8);
-		if (e[4] && (start >= room || le32(e + 12) > room - start || !mbr_add(number, cur + start, le32(e + 12))))
+		if (e[4] && (start >= room || le32(e + 12) > room - start ||
+			     !mbr_add(number, cur + start, le32(e + 12))))
 			return -34;
 		uint32_t rel = le32(next + 8);
 		if (!next[4] || !rel)
@@ -515,7 +538,10 @@ int emmc_part_scan(void)
 	return r;
 }
 
-unsigned emmc_part_count(void) { return nparts; }
+unsigned emmc_part_count(void)
+{
+	return nparts;
+}
 
 const struct emmc_part *emmc_part_get(unsigned i)
 {

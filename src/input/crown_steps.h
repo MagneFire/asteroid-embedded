@@ -8,9 +8,9 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-#define CROWN_STEP_COUNTS	8
-#define CROWN_START_COUNTS	12
-#define CROWN_IDLE_MS		300
+#define CROWN_STEP_COUNTS  8
+#define CROWN_START_COUNTS 12
+#define CROWN_IDLE_MS      300
 
 struct crown_steps {
 	int32_t acc;
@@ -26,8 +26,8 @@ int crown_steps(struct crown_steps *s, int32_t counts, uint32_t now);
  * of them past the end, turn one page, and for CROWN_PAGE_LOCK_MS after
  * it the crown does nothing, so the rest of a spin neither turns another
  * nor scrolls the page it landed on. */
-#define CROWN_PAGE_COUNTS	24
-#define CROWN_PAGE_LOCK_MS	400
+#define CROWN_PAGE_COUNTS  24
+#define CROWN_PAGE_LOCK_MS 400
 
 struct crown_page {
 	int32_t acc;

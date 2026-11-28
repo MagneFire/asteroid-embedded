@@ -3,7 +3,13 @@
 #include "input/crown_steps.h"
 
 static int failures;
-#define CHECK(c) do { if (!(c)) { fprintf(stderr, "%s:%d: %s\n", __FILE__, __LINE__, #c); failures++; } } while (0)
+#define CHECK(c)                                                                \
+	do {                                                                    \
+		if (!(c)) {                                                     \
+			fprintf(stderr, "%s:%d: %s\n", __FILE__, __LINE__, #c); \
+			failures++;                                             \
+		}                                                               \
+	} while (0)
 
 int main(void)
 {
@@ -17,7 +23,8 @@ int main(void)
 
 	/* A back and forth nets nothing. */
 	t += 1000;
-	CHECK(crown_steps(&s, 8, t) == 0 && crown_steps(&s, -8, t + 10) == 0 && crown_steps(&s, 8, t + 20) == 0);
+	CHECK(crown_steps(&s, 8, t) == 0 && crown_steps(&s, -8, t + 10) == 0 &&
+	      crown_steps(&s, 8, t + 20) == 0);
 
 	/* A slow turn, a count every 100 ms: the first step at the start
 	 * threshold, then one every CROWN_STEP_COUNTS. */

@@ -7,22 +7,30 @@
 #include <string.h>
 #include "sgx_image.h"
 
-#define PDE_VALID	1u
-#define PTE_VALID	1u
-#define PTE_READONLY	4u
+#define PDE_VALID            1u
+#define PTE_VALID            1u
+#define PTE_READONLY         4u
 #define PTE_CACHE_CONSISTENT 8u
-#define PTE_EDM_PROTECT	0x10u
+#define PTE_EDM_PROTECT      0x10u
 
 static const uint32_t heap_bases[SGX_HEAPS] = {
-	[SGX_HEAP_GENERAL] = 0x00001000,      [SGX_HEAP_TA_DATA] = 0x0c800000,	  [SGX_HEAP_KERNEL_CODE] = 0x0e400000,
-	[SGX_HEAP_KERNEL_DATA] = 0x0f000000,  [SGX_HEAP_PIXEL_USSE] = 0x0f400000, [SGX_HEAP_VERTEX_USSE] = 0x0fc00000,
-	[SGX_HEAP_PDS_PIXEL] = 0x0dc00000,    [SGX_HEAP_PDS_VERTEX] = 0x0e800000, [SGX_HEAP_SYNC] = 0x0d800000,
-	[SGX_HEAP_SHARED_3D] = 0x0b800000,    [SGX_HEAP_3D_PARAMETERS] = 0x0b800000,
+	[SGX_HEAP_GENERAL] = 0x00001000,       [SGX_HEAP_TA_DATA] = 0x0c800000,
+	[SGX_HEAP_KERNEL_CODE] = 0x0e400000,   [SGX_HEAP_KERNEL_DATA] = 0x0f000000,
+	[SGX_HEAP_PIXEL_USSE] = 0x0f400000,    [SGX_HEAP_VERTEX_USSE] = 0x0fc00000,
+	[SGX_HEAP_PDS_PIXEL] = 0x0dc00000,     [SGX_HEAP_PDS_VERTEX] = 0x0e800000,
+	[SGX_HEAP_SYNC] = 0x0d800000,          [SGX_HEAP_SHARED_3D] = 0x0b800000,
+	[SGX_HEAP_3D_PARAMETERS] = 0x0b800000,
 };
 
-uint32_t sgx_heap_base(unsigned heap) { return heap_bases[heap]; }
+uint32_t sgx_heap_base(unsigned heap)
+{
+	return heap_bases[heap];
+}
 
-static uint32_t round_up(uint32_t v, uint32_t to) { return (v + to - 1) & ~(to - 1); }
+static uint32_t round_up(uint32_t v, uint32_t to)
+{
+	return (v + to - 1) & ~(to - 1);
+}
 
 uint32_t sgx_pages(struct sgx_mem *m, uint32_t pages)
 {
@@ -79,7 +87,8 @@ static uint32_t pte_flags(uint32_t flags)
  * the image's addresses only match its own if this does too. */
 static uint32_t place(struct sgx_mem *m, unsigned heap, uint32_t size, uint32_t align)
 {
-	uint32_t addr = round_up(round_up(m->next[heap], SGX_PAGE), align > SGX_PAGE ? align : SGX_PAGE);
+	uint32_t addr =
+		round_up(round_up(m->next[heap], SGX_PAGE), align > SGX_PAGE ? align : SGX_PAGE);
 	m->next[heap] = addr + size;
 	return addr;
 }
@@ -140,14 +149,28 @@ uint32_t sgx_crc32(uint32_t crc, const void *data, uint32_t len)
 
 /* Where the programs are in the file. Each copy runs 8 bytes into what
  * follows, as the vendor's does. */
-static const struct { uint32_t off, size; } programs[4] = {
-	{ 0x2898, 0x6890 }, { 0x9120, 0x6790 }, { 0xf8a8, 0x5990 }, { 0x15230, 0x7130 },
-};
-static const struct { uint32_t off, size; } pds_programs[5] = {
-	{ 0x1c358, 0x38 }, { 0x1c390, 0x48 }, { 0x1c3d8, 0x38 }, { 0x1c410, 0x110 }, { 0x1c520, 0x78 },
+static const struct {
+	uint32_t off, size;
+} programs[4] = {
+	{ 0x2898, 0x6890 },
+	{ 0x9120, 0x6790 },
+	{ 0xf8a8, 0x5990 },
+	{ 0x15230, 0x7130 },
 };
 
-enum { UKERNEL, TA, SPM, R3D };
+static const struct {
+	uint32_t off, size;
+} pds_programs[5] = {
+	{ 0x1c358, 0x38 },  { 0x1c390, 0x48 }, { 0x1c3d8, 0x38 },
+	{ 0x1c410, 0x110 }, { 0x1c520, 0x78 },
+};
+
+enum {
+	UKERNEL,
+	TA,
+	SPM,
+	R3D
+};
 
 void sgx_set_constant(uint32_t *program, uint32_t off, uint32_t v)
 {
@@ -167,31 +190,41 @@ static uint32_t pds_run(uint32_t addr)
 
 bool sgx_image_build(struct sgx_mem *m, struct sgx_image *img, sgx_read_fn read, void *ctx)
 {
-	const uint32_t rw = SGX_MEM_READ | SGX_MEM_WRITE | SGX_MEM_CACHE_CONSISTENT | SGX_MEM_NO_SYNC | SGX_MEM_EDM_PROTECT;
+	const uint32_t rw = SGX_MEM_READ | SGX_MEM_WRITE | SGX_MEM_CACHE_CONSISTENT |
+			    SGX_MEM_NO_SYNC | SGX_MEM_EDM_PROTECT;
 	const uint32_t ro = SGX_MEM_READ | SGX_MEM_NO_SYNC;
-	const uint32_t kdata = heap_bases[SGX_HEAP_KERNEL_DATA], pds_base = heap_bases[SGX_HEAP_PDS_PIXEL];
-	static const struct { uint32_t size, align; } data[10] = {
-		{ 0x2000, 4096 }, { 8, 4096 }, { 4, 16 }, { 0x120, 32 }, { 0x4c, 32 },
-		{ 0x54, 32 },	  { 0x2008, 16 }, { 0x640c, 32 }, { 0x314, 32 }, { 0x724, 32 },
+	const uint32_t kdata = heap_bases[SGX_HEAP_KERNEL_DATA],
+		       pds_base = heap_bases[SGX_HEAP_PDS_PIXEL];
+
+	static const struct {
+		uint32_t size, align;
+	} data[10] = {
+		{ 0x2000, 4096 }, { 8, 4096 },    { 4, 16 },      { 0x120, 32 }, { 0x4c, 32 },
+		{ 0x54, 32 },     { 0x2008, 16 }, { 0x640c, 32 }, { 0x314, 32 }, { 0x724, 32 },
 	};
+
 	uint32_t *first = &img->ccb;
 	for (unsigned i = 0; i < 10; i++)
-		if (!(first[i] = sgx_alloc(m, SGX_HEAP_KERNEL_DATA, data[i].size, data[i].align, rw)))
+		if (!(first[i] =
+			      sgx_alloc(m, SGX_HEAP_KERNEL_DATA, data[i].size, data[i].align, rw)))
 			return false;
 	uint32_t *code[4], *pds[5];
 	for (unsigned i = 0; i < 4; i++) {
 		img->code[i] = sgx_alloc(m, SGX_HEAP_KERNEL_CODE, programs[i].size, 0x8000, ro);
-		if (!img->code[i] || !read(ctx, programs[i].off, code[i] = sgx_ptr(m, img->code[i]), programs[i].size))
+		if (!img->code[i] || !read(ctx, programs[i].off, code[i] = sgx_ptr(m, img->code[i]),
+					   programs[i].size))
 			return false;
 	}
 	for (unsigned i = 0; i < 5; i++) {
 		img->pds[i] = sgx_alloc(m, SGX_HEAP_KERNEL_CODE, pds_programs[i].size, 16, ro);
-		if (!img->pds[i] || !read(ctx, pds_programs[i].off, pds[i] = sgx_ptr(m, img->pds[i]), pds_programs[i].size))
+		if (!img->pds[i] || !read(ctx, pds_programs[i].off,
+					  pds[i] = sgx_ptr(m, img->pds[i]), pds_programs[i].size))
 			return false;
 	}
 	for (unsigned i = 0; i < 2; i++) {
-		img->stencil[i] = sgx_alloc(m, SGX_HEAP_KERNEL_DATA, 0x40000, 4096,
-					    SGX_MEM_READ | SGX_MEM_WRITE | SGX_MEM_NO_SYNC | SGX_MEM_DUMMY);
+		img->stencil[i] =
+			sgx_alloc(m, SGX_HEAP_KERNEL_DATA, 0x40000, 4096,
+				  SGX_MEM_READ | SGX_MEM_WRITE | SGX_MEM_NO_SYNC | SGX_MEM_DUMMY);
 		if (!img->stencil[i])
 			return false;
 	}
@@ -298,7 +331,8 @@ unsigned sgx_script(const struct sgx_image *img, unsigned which, struct sgx_reg 
 		W(0x804, 0xffff);
 		W(0xa00, 0x7c000);
 		for (uint32_t i = 0; i < 10; i++)
-			W(0xa0c + 4 * i, (heap_bases[SGX_HEAP_PIXEL_USSE] + (i << 19)) >> 8 | 0x01000000);
+			W(0xa0c + 4 * i,
+			  (heap_bases[SGX_HEAP_PIXEL_USSE] + (i << 19)) >> 8 | 0x01000000);
 		for (uint32_t i = 0; i < 4; i++)
 			W(0xa34 + 4 * i, (heap_bases[SGX_HEAP_VERTEX_USSE] + (i << 19)) >> 8);
 		W(0xa48, heap_bases[SGX_HEAP_KERNEL_CODE] >> 8 | 0x03000000);
@@ -310,7 +344,8 @@ unsigned sgx_script(const struct sgx_image *img, unsigned which, struct sgx_reg 
 		W(0xa70, 0x00013d01);
 		W(0xa58, 0x2204f00f);
 	} else {
-		static const uint16_t off[] = { 0xa58, 0xa68, 0xa6c, 0xa70, 0xa48, 0x130, 0x110, 0x000 };
+		static const uint16_t off[] = { 0xa58, 0xa68, 0xa6c, 0xa70,
+						0xa48, 0x130, 0x110, 0x000 };
 		for (unsigned i = 0; i < 8; i++)
 			W(off[i], 0);
 	}

@@ -19,8 +19,16 @@ static void collect(const char *s, size_t n, void *ctx)
 
 static void *done_ctx;
 static size_t room_left = 5;
-static size_t small_room(void *ctx) { return room_left; }
-static void exec_done(void *ctx) { done_ctx = ctx; }
+
+static size_t small_room(void *ctx)
+{
+	return room_left;
+}
+
+static void exec_done(void *ctx)
+{
+	done_ctx = ctx;
+}
 
 static const char *run(const char *line)
 {
@@ -44,7 +52,8 @@ int main(void)
 	CHECK(!strcmp(run("frobnicate now"), "unknown command: frobnicate\n"));
 
 	CHECK(!strcmp(run("notify"), "test 1\n"));
-	CHECK(strstr(stub_notify, "<id>-1</id>") && strstr(stub_notify, "<bo>Test notification 1</bo>"));
+	CHECK(strstr(stub_notify, "<id>-1</id>") &&
+	      strstr(stub_notify, "<bo>Test notification 1</bo>"));
 	CHECK(!strcmp(run("notify Fish & <chips>"), "test 2\n"));
 	CHECK(strstr(stub_notify, "<bo>Fish &amp; &lt;chips&gt;</bo><vb>normal</vb></insert>"));
 	CHECK(!strcmp(run("notify remove 2"), "removed test 2\n"));
@@ -54,7 +63,9 @@ int main(void)
 	CHECK(!strcmp(run("agenda"), "no events\n"));
 	CHECK(!strcmp(run("agenda add 2026-11-12 09:30 10:15 Dentist at noon"), "added 1\n"));
 	CHECK(!strcmp(run("agenda add 2026-11-12 08:00 08:30"), "added 1\n"));
-	CHECK(!strcmp(run("agenda"), "1 2026-11-12 08:00-08:30 Untitled event\n2 2026-11-12 09:30-10:15 Dentist at noon\n"));
+	CHECK(!strcmp(
+		run("agenda"),
+		"1 2026-11-12 08:00-08:30 Untitled event\n2 2026-11-12 09:30-10:15 Dentist at noon\n"));
 	CHECK(!strncmp(run("agenda add 2026-02-30 09:30 10:15 x"), "usage: agenda [add", 18));
 	CHECK(!strncmp(run("agenda del 3"), "usage: agenda [add", 18));
 	CHECK(!strcmp(run("agenda del 1"), "deleted 1\n"));
@@ -201,10 +212,11 @@ int main(void)
 	console_poll();
 	CHECK(!strcmp(out, "kept\n") && done_ctx == &out_len);
 
-	CHECK(strstr(run("hub steps normal"), "normal mode: set") && !strcmp(stub_hub_option, "steps_lp") && !stub_hub_option_v);
+	CHECK(strstr(run("hub steps normal"), "normal mode: set") &&
+	      !strcmp(stub_hub_option, "steps_lp") && !stub_hub_option_v);
 	CHECK(strstr(run("hub steps lp"), "low power mode: set") && stub_hub_option_v == 1);
-	CHECK(strstr(run("hub steps threshold 80"), "80 mg: set") && !strcmp(stub_hub_option, "steps_threshold") &&
-	      stub_hub_option_v == 80);
+	CHECK(strstr(run("hub steps threshold 80"), "80 mg: set") &&
+	      !strcmp(stub_hub_option, "steps_threshold") && stub_hub_option_v == 80);
 	CHECK(strstr(run("hub steps threshold 5"), "usage: hub steps") && stub_hub_option_v == 80);
 	CHECK(strstr(run("hub steps fast"), "usage: hub steps"));
 

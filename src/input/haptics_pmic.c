@@ -4,15 +4,15 @@
  * the watch's sleep and a warm reset, so init switches it off first. */
 #include "asteroid.h"
 
-#define VIB_TYPE		0x01c004
-#define VIB_SUBTYPE		0x01c005
-#define VIB_VTG_CTL		0x01c041
-#define VIB_EN_CTL		0x01c046
-#define VTG_LEVEL		0x1f
-#define EN_MOTOR		BIT(7)
+#define VIB_TYPE    0x01c004
+#define VIB_SUBTYPE 0x01c005
+#define VIB_VTG_CTL 0x01c041
+#define VIB_EN_CTL  0x01c046
+#define VTG_LEVEL   0x1f
+#define EN_MOTOR    BIT(7)
 
-#define LEVEL_MIN		12	/* 1.2 V */
-#define LEVEL_MAX		31	/* 3.1 V */
+#define LEVEL_MIN 12 /* 1.2 V */
+#define LEVEL_MAX 31 /* 3.1 V */
 
 static bool pm8226_init(void)
 {
@@ -24,8 +24,8 @@ static bool pm8226_init(void)
 	pmic_write(VIB_VTG_CTL, (uint8_t)((vtg & ~VTG_LEVEL) | level));
 	vtg = pmic_read(VIB_VTG_CTL);
 	uint8_t en = pmic_read(VIB_EN_CTL);
-	log_printf("haptics: pm8226 vibrator type %02x.%02x vtg %02x en %02x, %u mV\n", pmic_read(VIB_TYPE),
-		   pmic_read(VIB_SUBTYPE), vtg, en, level * 100);
+	log_printf("haptics: pm8226 vibrator type %02x.%02x vtg %02x en %02x, %u mV\n",
+		   pmic_read(VIB_TYPE), pmic_read(VIB_SUBTYPE), vtg, en, level * 100);
 	return (vtg & VTG_LEVEL) == level && !(en & EN_MOTOR);
 }
 
@@ -37,8 +37,8 @@ static void pm8226_set(bool on)
 	uint8_t en = pmic_read(VIB_EN_CTL);
 	if ((r || (en & EN_MOTOR) != v) && !told) {
 		told = true;
-		log_printf("haptics: motor %s not taken, write %d, en %02x vtg %02x\n", on ? "on" : "off", r, en,
-			   pmic_read(VIB_VTG_CTL));
+		log_printf("haptics: motor %s not taken, write %d, en %02x vtg %02x\n",
+			   on ? "on" : "off", r, en, pmic_read(VIB_VTG_CTL));
 	}
 }
 

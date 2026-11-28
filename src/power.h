@@ -11,7 +11,11 @@
 #include <stdbool.h>
 #include "power_policy.h"
 
-enum power_change { POWER_NONE, POWER_SLEPT, POWER_WOKE };
+enum power_change {
+	POWER_NONE,
+	POWER_SLEPT,
+	POWER_WOKE
+};
 
 void power_init(bool have_display, bool have_ui, bool have_hub);
 void power_activity(uint32_t now);

@@ -4,7 +4,8 @@
 
 void gpio_config(unsigned n, unsigned func, unsigned dir, unsigned pull, unsigned drive_ma)
 {
-	uint32_t v = (pull & 3) | (func & 0xf) << 2 | ((drive_ma / 2 - 1) & 7) << 6 | (dir ? BIT(9) : 0);
+	uint32_t v = (pull & 3) | (func & 0xf) << 2 | ((drive_ma / 2 - 1) & 7) << 6 |
+		     (dir ? BIT(9) : 0);
 	writel(v, TLMM_GPIO_CFG(n));
 }
 
@@ -27,17 +28,21 @@ void gpio_set(unsigned n, unsigned v)
 /* Pin interrupts: each pin has an interrupt configuration word (enable,
  * polarity, detection, raw status, target processor) and a status word;
  * all pins share one summary interrupt, SPI 208. */
-#define TLMM_INTR_CFG(n)	(TLMM_GPIO_CFG(n) + 8)
-#define TLMM_INTR_STATUS(n)	(TLMM_GPIO_CFG(n) + 0xc)
-#define INTR_ENABLE		BIT(0)
-#define INTR_POLARITY_HIGH	BIT(1)
-#define INTR_DETECT_SHIFT	2
-#define INTR_RAW_STATUS		BIT(4)
-#define INTR_TARGET_APPS	(4u << 5)
-#define IRQ_TLMM_SUMMARY	(32 + 208)
-#define MAX_PIN_IRQS		8
+#define TLMM_INTR_CFG(n)    (TLMM_GPIO_CFG(n) + 8)
+#define TLMM_INTR_STATUS(n) (TLMM_GPIO_CFG(n) + 0xc)
+#define INTR_ENABLE         BIT(0)
+#define INTR_POLARITY_HIGH  BIT(1)
+#define INTR_DETECT_SHIFT   2
+#define INTR_RAW_STATUS     BIT(4)
+#define INTR_TARGET_APPS    (4u << 5)
+#define IRQ_TLMM_SUMMARY    (32 + 208)
+#define MAX_PIN_IRQS        8
 
-static struct { unsigned pin; void (*fn)(unsigned n); } pin_irqs[MAX_PIN_IRQS];
+static struct {
+	unsigned pin;
+	void (*fn)(unsigned n);
+} pin_irqs[MAX_PIN_IRQS];
+
 static unsigned npin_irqs;
 
 static void summary_irq(void)
@@ -60,11 +65,20 @@ void gpio_irq_config(unsigned n, unsigned type, void (*fn)(unsigned n))
 {
 	uint32_t v = INTR_TARGET_APPS | INTR_RAW_STATUS;
 	switch (type) {
-	case GPIO_IRQ_LEVEL_HIGH: v |= INTR_POLARITY_HIGH; break;
-	case GPIO_IRQ_EDGE_RISING: v |= INTR_POLARITY_HIGH | 1u << INTR_DETECT_SHIFT; break;
-	case GPIO_IRQ_EDGE_FALLING: v |= INTR_POLARITY_HIGH | 2u << INTR_DETECT_SHIFT; break;
-	case GPIO_IRQ_EDGE_BOTH: v |= INTR_POLARITY_HIGH | 3u << INTR_DETECT_SHIFT; break;
-	default: break;
+	case GPIO_IRQ_LEVEL_HIGH:
+		v |= INTR_POLARITY_HIGH;
+		break;
+	case GPIO_IRQ_EDGE_RISING:
+		v |= INTR_POLARITY_HIGH | 1u << INTR_DETECT_SHIFT;
+		break;
+	case GPIO_IRQ_EDGE_FALLING:
+		v |= INTR_POLARITY_HIGH | 2u << INTR_DETECT_SHIFT;
+		break;
+	case GPIO_IRQ_EDGE_BOTH:
+		v |= INTR_POLARITY_HIGH | 3u << INTR_DETECT_SHIFT;
+		break;
+	default:
+		break;
 	}
 	unsigned i = 0;
 	while (i < npin_irqs && pin_irqs[i].pin != n)

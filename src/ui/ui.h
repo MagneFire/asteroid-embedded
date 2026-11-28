@@ -78,10 +78,24 @@
 #include "codes.h"
 
 #define UI_PANELS 7
-_Static_assert(UI_PANELS * UI_LAYER_STRIDE <= UI_LAYER_SIZE, "more panels than layers");
+_Static_assert(UI_PANELS *UI_LAYER_STRIDE <= UI_LAYER_SIZE, "more panels than layers");
 
-enum ui_touch_kind { UI_TOUCH_DOWN, UI_TOUCH_MOVE, UI_TOUCH_UP };
-enum ui_panel { UI_PANEL_FACE, UI_PANEL_LEFT, UI_PANEL_RIGHT, UI_PANEL_BOTTOM, UI_PANEL_OVERLAY, UI_PANEL_TOP, UI_PANEL_APP };
+enum ui_touch_kind {
+	UI_TOUCH_DOWN,
+	UI_TOUCH_MOVE,
+	UI_TOUCH_UP
+};
+
+enum ui_panel {
+	UI_PANEL_FACE,
+	UI_PANEL_LEFT,
+	UI_PANEL_RIGHT,
+	UI_PANEL_BOTTOM,
+	UI_PANEL_OVERLAY,
+	UI_PANEL_TOP,
+	UI_PANEL_APP
+};
+
 enum ui_app {
 	UI_APP_MUSIC,
 	UI_APP_SETTINGS,
@@ -98,6 +112,7 @@ enum ui_app {
 	UI_APP_STEPS,
 	UI_APP_COMPASS,
 };
+
 /* The Compass app: asteroid-compass's "No data" page while the field's
  * accuracy is unreliable or unknown, the dial with a line asking to
  * calibrate while it is low or medium, the dial alone at high. */
@@ -125,11 +140,13 @@ struct ui_tile {
 	uint16_t val;
 	bool pop, anim;
 };
+
 #define UI_TILES 16
 
 /* An event of the Agenda app: its index in the agenda, its start and end
  * in minutes of the day and its title, NUL-terminated. */
 #define UI_AGENDA_TITLE 24
+
 struct ui_agenda {
 	int16_t index;
 	uint16_t start, end;
@@ -151,18 +168,20 @@ struct ui_settings {
 
 struct ui_event {
 	uint32_t kind;
-	int32_t value, arg;	/* arg: the value of a UI_EVENT_SETTING_VALUE, value its setting */
+	int32_t value, arg; /* arg: the value of a UI_EVENT_SETTING_VALUE, value its setting */
 	struct ui_alarm alarm;
 };
 
-_Static_assert(sizeof(struct ui_alarm) == 4 && sizeof(struct ui_colors) == 6 && sizeof(struct ui_settings) == 20 &&
-	       sizeof(struct ui_tile) == 6 && sizeof(struct ui_agenda) == 30, "ui types");
+_Static_assert(sizeof(struct ui_alarm) == 4 && sizeof(struct ui_colors) == 6 &&
+		       sizeof(struct ui_settings) == 20 && sizeof(struct ui_tile) == 6 &&
+		       sizeof(struct ui_agenda) == 30,
+	       "ui types");
 _Static_assert(sizeof(struct ui_event) == 16, "ui_event");
 
-bool ui_init(void *heap, uint32_t heap_size, uint32_t *layers, uint32_t panel_px, uint32_t stride_px, uint32_t width,
-	     uint32_t height);
-void ui_set_clock(uint32_t hour, uint32_t minute, uint32_t second, uint32_t weekday, uint32_t day, uint32_t month,
-		  uint32_t year, uint32_t rtc);
+bool ui_init(void *heap, uint32_t heap_size, uint32_t *layers, uint32_t panel_px,
+	     uint32_t stride_px, uint32_t width, uint32_t height);
+void ui_set_clock(uint32_t hour, uint32_t minute, uint32_t second, uint32_t weekday, uint32_t day,
+		  uint32_t month, uint32_t year, uint32_t rtc);
 /* The watch's codename and whether it has a heart rate sensor, a hub that works out the distance
  * and calories from the wearer's age and sex as well, and one that logs the heart rate by itself. */
 /* The power page offers Timepiece, where the hub shows the time with the
@@ -176,8 +195,8 @@ void ui_set_hands(bool on);
 void ui_set_ap_off(bool off);
 /* The watch has a magnetometer: the Compass app is there. */
 void ui_set_magnetometer(bool on);
-void ui_set_board(const char *name, uint32_t len, bool heart_rate, bool round, bool light_sensor, bool burn_in,
-		  bool profile, bool passive);
+void ui_set_board(const char *name, uint32_t len, bool heart_rate, bool round, bool light_sensor,
+		  bool burn_in, bool profile, bool passive);
 /* The lines at the bottom of the picture the panel does not show. */
 void ui_set_chin(uint32_t px);
 #ifdef SGX_BASE
@@ -192,12 +211,13 @@ void ui_set_heading(uint32_t degrees, uint32_t state);
  * first and today last. */
 /* The running workout, or with running false the last one, all 0 for none: its start (RTC) and
  * length, its steps and what they come to, and its average and highest heart rate. */
-void ui_set_workout(bool running, uint32_t start, uint32_t seconds, uint32_t steps, uint32_t distance_m, uint32_t kcal,
-		    uint32_t avg_bpm, uint32_t max_bpm);
+void ui_set_workout(bool running, uint32_t start, uint32_t seconds, uint32_t steps,
+		    uint32_t distance_m, uint32_t kcal, uint32_t avg_bpm, uint32_t max_bpm);
 /* The logged heart rates of the last day, oldest first: when, in thousandths of the day back
  * from now, and the rate. */
 void ui_set_heart_log(const uint16_t *x, const uint8_t *bpm, uint32_t n);
-void ui_set_activity(uint32_t today, uint32_t goal, uint32_t distance_m, uint32_t kcal, const uint32_t *days, uint32_t n);
+void ui_set_activity(uint32_t today, uint32_t goal, uint32_t distance_m, uint32_t kcal,
+		     const uint32_t *days, uint32_t n);
 int ui_app_open(void);
 bool ui_flashlight_on(void);
 void ui_set_calc(const char *shown, uint32_t shown_len, uint32_t length);
@@ -209,12 +229,13 @@ void ui_set_ambient(bool ambient);
 void ui_slept(void);
 void ui_set_passkey(int32_t passkey);
 void ui_clear_notifications(void);
-void ui_add_notification(int32_t id, const char *app, uint32_t app_len, const char *summary, uint32_t summary_len,
-			 const char *body, uint32_t body_len, const char *icon, uint32_t icon_len, uint32_t time);
+void ui_add_notification(int32_t id, const char *app, uint32_t app_len, const char *summary,
+			 uint32_t summary_len, const char *body, uint32_t body_len,
+			 const char *icon, uint32_t icon_len, uint32_t time);
 void ui_show_notification(int32_t id);
 void ui_hide_notification(void);
-void ui_set_media(const char *title, uint32_t title_len, const char *artist, uint32_t artist_len, const char *album,
-		  uint32_t album_len, bool playing, int32_t volume);
+void ui_set_media(const char *title, uint32_t title_len, const char *artist, uint32_t artist_len,
+		  const char *album, uint32_t album_len, bool playing, int32_t volume);
 void ui_app_peek(int px);
 void ui_app_peek_end(bool back);
 int ui_app_depth(void);
@@ -231,8 +252,8 @@ unsigned ui_launcher_edges(void);
 unsigned ui_notes_edges(void);
 /* In ui_notes_edges: the notification on screen is at its top, where a
  * pull down brings its actions, and, in bit 5, at its bottom. */
-#define UI_NOTES_TOP	4
-#define UI_NOTES_BOTTOM	32
+#define UI_NOTES_TOP    4
+#define UI_NOTES_BOTTOM 32
 bool ui_app_colors(int app, struct ui_colors *out);
 void ui_set_settings(const struct ui_settings *s);
 void ui_set_build(const char *build);
@@ -248,8 +269,8 @@ void ui_set_app(int app);
 /* The app on page i of the strip a build without a launcher has below
  * the watchface, -1 past its end, and whether it takes sideways drags. */
 int ui_page(unsigned i, bool *sideways);
-void ui_set_weather(const char *city, uint32_t city_len, uint32_t days, const int32_t *ids, const int32_t *min_c,
-		    const int32_t *max_c);
+void ui_set_weather(const char *city, uint32_t city_len, uint32_t days, const int32_t *ids,
+		    const int32_t *min_c, const int32_t *max_c);
 bool ui_modal(void);
 /* The notification pop-up is up: the Cortex-M build draws it without
  * the screen under it, for the display to shade the mesh by 80 %. */

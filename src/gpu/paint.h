@@ -23,15 +23,22 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-enum { PAINT_RGB, PAINT_RGBA, PAINT_RGBA_PREMULTIPLIED, PAINT_ALPHA };
+enum {
+	PAINT_RGB,
+	PAINT_RGBA,
+	PAINT_RGBA_PREMULTIPLIED,
+	PAINT_ALPHA
+};
 
 void paint_rounded_clip(const float *clip);
 bool paint_begin(uint32_t *layer, uint32_t width, uint32_t height, uint32_t stride_px);
-void paint_rect(float x0, float y0, float x1, float y1, const int32_t clip[4], uint32_t color, bool copy);
-bool paint_texture(const uint8_t *data, uint32_t stride, uint32_t width, uint32_t height, int format, int dx, int dy,
-		   int dw, int dh, const int32_t clip[4], uint32_t tint, bool colorize);
-bool paint_rounded(float x0, float y0, float x1, float y1, const float radii[4], float border, const int32_t clip[4],
-		   uint32_t fill, uint32_t edge);
+void paint_rect(float x0, float y0, float x1, float y1, const int32_t clip[4], uint32_t color,
+		bool copy);
+bool paint_texture(const uint8_t *data, uint32_t stride, uint32_t width, uint32_t height,
+		   int format, int dx, int dy, int dw, int dh, const int32_t clip[4], uint32_t tint,
+		   bool colorize);
+bool paint_rounded(float x0, float y0, float x1, float y1, const float radii[4], float border,
+		   const int32_t clip[4], uint32_t fill, uint32_t edge);
 void paint_cpu(uint32_t y0, uint32_t y1);
 void paint_sync(void);
 void paint_end(void);
@@ -43,9 +50,20 @@ void paint_finish(void);
  * GPU failed a scene and the CPU paints until paint_mode(PAINT_MODE_GPU).
  * paint_refused counts an item the UI kept for itself before asking, of
  * a PAINT_REFUSED_* kind, and paint_log logs the last second's counts. */
-enum { PAINT_MODE_SOFT, PAINT_MODE_GPU, PAINT_MODE_NULL };
-enum { PAINT_REFUSED_BRUSH, PAINT_REFUSED_ROTATED, PAINT_REFUSED_TILED, PAINT_REFUSED_ALPHA_MAP, PAINT_REFUSED_FORMAT,
-       PAINT_REFUSED_KINDS };
+enum {
+	PAINT_MODE_SOFT,
+	PAINT_MODE_GPU,
+	PAINT_MODE_NULL
+};
+
+enum {
+	PAINT_REFUSED_BRUSH,
+	PAINT_REFUSED_ROTATED,
+	PAINT_REFUSED_TILED,
+	PAINT_REFUSED_ALPHA_MAP,
+	PAINT_REFUSED_FORMAT,
+	PAINT_REFUSED_KINDS
+};
 
 void paint_mode(int mode);
 int paint_mode_now(void);
@@ -70,11 +88,13 @@ void paint_atlas_size(uint32_t *w, uint32_t *h, uint32_t *now_w, uint32_t *now_h
  * for none), the columns c0..c1 whose pixels a copy replaced in all of
  * the band's rows, and in scan the bands whose rows the UI wrote
  * itself; false if not known. */
-#define PAINT_BAND 16
+#define PAINT_BAND  16
 #define PAINT_BANDS 32
+
 struct paint_bounds {
 	int16_t x0[PAINT_BANDS], x1[PAINT_BANDS], c0[PAINT_BANDS], c1[PAINT_BANDS];
 	uint32_t scan;
 };
+
 bool paint_bounds(const uint32_t *layer, struct paint_bounds *b);
 #endif

@@ -27,8 +27,15 @@ static int resolve_partition(void)
 	return 0;
 }
 
-bool store_quiet(void) { return true; }
-uint32_t store_quiet_wait_ms(void) { return 0; }
+bool store_quiet(void)
+{
+	return true;
+}
+
+uint32_t store_quiet_wait_ms(void)
+{
+	return 0;
+}
 
 int store_open(void)
 {
@@ -56,8 +63,8 @@ int store_open(void)
 			store.why = "store outside the " EMMC_WRITE_PARTITION " partition";
 	}
 	store.writable = !store.why;
-	log_printf("storage: store %lu bytes in %u runs, %s%s\n", store.size, store.nsegs, store.writable ? "writable" : "read-only: ",
-		   store.why ? store.why : "");
+	log_printf("storage: store %lu bytes in %u runs, %s%s\n", store.size, store.nsegs,
+		   store.writable ? "writable" : "read-only: ", store.why ? store.why : "");
 	return 0;
 }
 
@@ -82,7 +89,8 @@ static int store_io(uint32_t off, void *buf, uint32_t len, bool write)
 			continue;
 		uint32_t k = end - off < len ? end - off : len;
 		uint32_t lba = s->lba + (off - s->off) / EMMC_BLOCK;
-		int r = write ? emmc_write(lba, k / EMMC_BLOCK, p) : emmc_read(lba, k / EMMC_BLOCK, p);
+		int r = write ? emmc_write(lba, k / EMMC_BLOCK, p) :
+				emmc_read(lba, k / EMMC_BLOCK, p);
 		if (r)
 			return r;
 		p += k;

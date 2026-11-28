@@ -8,7 +8,7 @@
 #include "asteroid.h"
 #include "sched.h"
 
-#define HOLD_MS		500
+#define HOLD_MS 500
 
 static volatile bool held;
 static bool timing;

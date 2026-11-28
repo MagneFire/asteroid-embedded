@@ -6,24 +6,73 @@
 #include "sched.h"
 
 static int failures;
-#define CHECK(x) do { if (!(x)) { printf("%s:%d: %s\n", __FILE__, __LINE__, #x); failures++; } } while (0)
+#define CHECK(x)                                                       \
+	do {                                                           \
+		if (!(x)) {                                            \
+			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
+			failures++;                                    \
+		}                                                      \
+	} while (0)
 
 static uint32_t now_ms, dhcsr, logs, leaves;
 static bool irq_on, latched;
 static void (*irq_fn)(unsigned n);
 static unsigned irq_pad = ~0u;
 
-uint32_t time_us(void) { return now_ms * 1000; }
-uint32_t readl(uint32_t a) { return a == 0xe000edf0u ? dhcsr : 0; }
-void writel(uint32_t v, uint32_t a) {}
-void dsb(void) {}
-void dmb(void) {}
-void log_printf(const char *fmt, ...) { logs++; }
-void gpio_swdck_irq(void (*fn)(unsigned n)) { irq_fn = fn; irq_pad = PAD_SWDCK; }
-void burst_leave(void) { leaves++; }
-void gpio_irq_enable(unsigned n, bool on) { if (n == PAD_SWDCK) irq_on = on; }
-void gpio_irq_ack(unsigned n) { if (n == PAD_SWDCK) latched = false; }
-bool gpio_irq_latched(unsigned n) { return n == PAD_SWDCK && latched; }
+uint32_t time_us(void)
+{
+	return now_ms * 1000;
+}
+
+uint32_t readl(uint32_t a)
+{
+	return a == 0xe000edf0u ? dhcsr : 0;
+}
+
+void writel(uint32_t v, uint32_t a)
+{
+}
+
+void dsb(void)
+{
+}
+
+void dmb(void)
+{
+}
+
+void log_printf(const char *fmt, ...)
+{
+	logs++;
+}
+
+void gpio_swdck_irq(void (*fn)(unsigned n))
+{
+	irq_fn = fn;
+	irq_pad = PAD_SWDCK;
+}
+
+void burst_leave(void)
+{
+	leaves++;
+}
+
+void gpio_irq_enable(unsigned n, bool on)
+{
+	if (n == PAD_SWDCK)
+		irq_on = on;
+}
+
+void gpio_irq_ack(unsigned n)
+{
+	if (n == PAD_SWDCK)
+		latched = false;
+}
+
+bool gpio_irq_latched(unsigned n)
+{
+	return n == PAD_SWDCK && latched;
+}
 
 /* A clock edge: latched always, an interrupt only while enabled. */
 static void clock_edge(void)

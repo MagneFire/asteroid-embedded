@@ -7,9 +7,15 @@
 #include "storage/storage.h"
 
 static int failures;
-#define CHECK(x) do { if (!(x)) { printf("%s:%d: %s\n", __FILE__, __LINE__, #x); failures++; } } while (0)
+#define CHECK(x)                                                       \
+	do {                                                           \
+		if (!(x)) {                                            \
+			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
+			failures++;                                    \
+		}                                                      \
+	} while (0)
 
-static int store_state;		/* -1: no store, 0: empty, 1: has value */
+static int store_state; /* -1: no store, 0: empty, 1: has value */
 static char stored[2048];
 static unsigned stored_len;
 static int sets, reads, set_result;
@@ -29,6 +35,7 @@ int kv_get(const char *key, void *buf, unsigned size)
 	memcpy(buf, stored, stored_len < size ? stored_len : size);
 	return (int)stored_len;
 }
+
 int kv_set(const char *key, const void *val, unsigned len)
 {
 	sets++;
@@ -39,15 +46,50 @@ int kv_set(const char *key, const void *val, unsigned len)
 	store_state = 1;
 	return 0;
 }
-bool batt_cable(void) { return fake_cable; }
-bool batt_usb(void) { return fake_usb; }
-uint32_t rtc_read(void) { return fake_rtc; }
-const char *boot_reason(void) { return "pon 02 smpl"; }
-bool log_ring_lost(void) { return fake_lost; }
-bool store_quiet(void) { return quiet; }
-uint32_t store_quiet_wait_ms(void) { return quiet ? 0 : quiet_wait; }
-void log_puts(const char *s) { strncat(logged, s, sizeof logged - strlen(logged) - 1); }
-void log_printf(const char *fmt, ...) {}
+
+bool batt_cable(void)
+{
+	return fake_cable;
+}
+
+bool batt_usb(void)
+{
+	return fake_usb;
+}
+
+uint32_t rtc_read(void)
+{
+	return fake_rtc;
+}
+
+const char *boot_reason(void)
+{
+	return "pon 02 smpl";
+}
+
+bool log_ring_lost(void)
+{
+	return fake_lost;
+}
+
+bool store_quiet(void)
+{
+	return quiet;
+}
+
+uint32_t store_quiet_wait_ms(void)
+{
+	return quiet ? 0 : quiet_wait;
+}
+
+void log_puts(const char *s)
+{
+	strncat(logged, s, sizeof logged - strlen(logged) - 1);
+}
+
+void log_printf(const char *fmt, ...)
+{
+}
 
 int main(void)
 {
@@ -80,7 +122,10 @@ int main(void)
 	events_poll(6000);
 	CHECK(sets == 1);
 	CHECK(strstr(logged, "900 cable 1 usb 1\n"));
-	CHECK(!strncmp(stored, "900 cable 1 usb 1\n1000 boot cable 1 usb 1, pon 02 smpl, no log from the previous boot\n", stored_len));
+	CHECK(!strncmp(
+		stored,
+		"900 cable 1 usb 1\n1000 boot cable 1 usb 1, pon 02 smpl, no log from the previous boot\n",
+		stored_len));
 	/* Nothing changes: nothing written. */
 	events_poll(7000);
 	events_poll(8000);
@@ -110,7 +155,8 @@ int main(void)
 	quiet = true;
 	CHECK(events_next_ms(11100) == 900 && events_next_ms(12000) == 1);
 	events_poll(12000);
-	CHECK(sets == 3 && strstr(stored, "\n1300 wristband mode\n") && events_next_ms(12000) == UINT32_MAX);
+	CHECK(sets == 3 && strstr(stored, "\n1300 wristband mode\n") &&
+	      events_next_ms(12000) == UINT32_MAX);
 
 	/* Before a reset it is written whether the store is quiet or not,
 	 * and only if something waits. */
@@ -136,7 +182,8 @@ int main(void)
 	CHECK(sets == 5 && events_next_ms(74000) == 1000);
 	set_result = 0;
 	events_poll(75000);
-	CHECK(sets == 6 && strstr(stored, "\n1300 bt connected\n") && events_next_ms(75000) == UINT32_MAX);
+	CHECK(sets == 6 && strstr(stored, "\n1300 bt connected\n") &&
+	      events_next_ms(75000) == UINT32_MAX);
 
 	printf(failures ? "events_test: %d failures\n" : "events_test: ok\n", failures);
 	return failures != 0;

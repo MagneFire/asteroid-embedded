@@ -3,7 +3,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-#define WORKOUTS	8
+#define WORKOUTS 8
 
 /* A workout that ended: when it started (RTC), how long it took, its
  * steps and what they came to, and the average and highest heart rate,

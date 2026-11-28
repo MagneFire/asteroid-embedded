@@ -30,8 +30,8 @@ static void turns_and_touches(int degrees)
 			int px = x, py = y;
 			rotation_touch(&px, &py);
 			if (buf[y * (N + 2) + x] != (uint32_t)(py * N + px)) {
-				fprintf(stderr, "%d degrees: (%d,%d) shows %u, touches (%d,%d)\n", degrees, x, y,
-					buf[y * (N + 2) + x], px, py);
+				fprintf(stderr, "%d degrees: (%d,%d) shows %u, touches (%d,%d)\n",
+					degrees, x, y, buf[y * (N + 2) + x], px, py);
 				failures++;
 				return;
 			}

@@ -9,10 +9,16 @@
 #include "sensors/pedometer.h"
 
 static int failures;
-#define CHECK(x) do { if (!(x)) { printf("%s:%d: %s\n", __FILE__, __LINE__, #x); failures++; } } while (0)
+#define CHECK(x)                                                       \
+	do {                                                           \
+		if (!(x)) {                                            \
+			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
+			failures++;                                    \
+		}                                                      \
+	} while (0)
 
-#define G	9.8
-#define ARM_M	0.6
+#define G     9.8
+#define ARM_M 0.6
 
 static uint32_t seed;
 
@@ -67,7 +73,8 @@ static void sample(const struct motion *m, double t, int16_t out[3])
 }
 
 /* Seconds of motion sampled every period_us, through the resampler. */
-static unsigned run(struct pedometer *p, const struct motion *m, double seconds, uint32_t period_us, double *t)
+static unsigned run(struct pedometer *p, const struct motion *m, double seconds, uint32_t period_us,
+		    double *t)
 {
 	struct resample r;
 	resample_reset(&r);
@@ -82,7 +89,8 @@ static unsigned run(struct pedometer *p, const struct motion *m, double seconds,
 	return steps;
 }
 
-static unsigned scene(const char *name, const struct motion *m, double seconds, uint32_t period_us, uint32_t s)
+static unsigned scene(const char *name, const struct motion *m, double seconds, uint32_t period_us,
+		      uint32_t s)
 {
 	struct pedometer p;
 	pedometer_init(&p);
@@ -101,12 +109,31 @@ static bool near(unsigned got, double want, double part)
 }
 
 static const struct motion still = { .noise_mg = 8 };
-static const struct motion walk = { .step_hz = 1.8, .swing_rad = 0.35, .bounce_g = 0.25, .noise_mg = 10 };
-static const struct motion pace = { .step_hz = 1.8, .swing_rad = 0.3, .bounce_g = 0.2, .noise_mg = 15, .pace_part = 0.2 };
-static const struct motion slow = { .step_hz = 1.3, .swing_rad = 0.2, .bounce_g = 0.12, .noise_mg = 10 };
-static const struct motion fast = { .step_hz = 2.6, .swing_rad = 0.6, .bounce_g = 0.5, .noise_mg = 10 };
-static const struct motion desk = { .noise_mg = 6, .bump_mg = 60, .bump_min_s = 0.15, .bump_max_s = 1.5 };
-static const struct motion drive = { .noise_mg = 20, .bump_mg = 200, .bump_min_s = 0.4, .bump_max_s = 3 };
+static const struct motion walk = { .step_hz = 1.8,
+				    .swing_rad = 0.35,
+				    .bounce_g = 0.25,
+				    .noise_mg = 10 };
+static const struct motion pace = { .step_hz = 1.8,
+				    .swing_rad = 0.3,
+				    .bounce_g = 0.2,
+				    .noise_mg = 15,
+				    .pace_part = 0.2 };
+static const struct motion slow = { .step_hz = 1.3,
+				    .swing_rad = 0.2,
+				    .bounce_g = 0.12,
+				    .noise_mg = 10 };
+static const struct motion fast = { .step_hz = 2.6,
+				    .swing_rad = 0.6,
+				    .bounce_g = 0.5,
+				    .noise_mg = 10 };
+static const struct motion desk = { .noise_mg = 6,
+				    .bump_mg = 60,
+				    .bump_min_s = 0.15,
+				    .bump_max_s = 1.5 };
+static const struct motion drive = { .noise_mg = 20,
+				     .bump_mg = 200,
+				     .bump_min_s = 0.4,
+				     .bump_max_s = 3 };
 static const struct motion scrub = { .noise_mg = 10, .shake_hz = 5, .shake_mg = 300 };
 static const struct motion sway = { .step_hz = 1.8, .swing_rad = 0.15, .noise_mg = 8 };
 static const struct motion look = { .noise_mg = 10, .raise_s = 1.5 };
@@ -184,7 +211,8 @@ static void test_resample(void)
 	CHECK(resample_feed(&r, b, 40000, out) == 1 && out[0][0] == 80 && out[0][1] == 0);
 	resample_reset(&r);
 	CHECK(resample_feed(&r, a, 80000, out) == 1);
-	CHECK(resample_feed(&r, b, 80000, out) == 2 && out[0][0] == 40 && out[0][1] == 50 && out[1][0] == 80);
+	CHECK(resample_feed(&r, b, 80000, out) == 2 && out[0][0] == 40 && out[0][1] == 50 &&
+	      out[1][0] == 80);
 	resample_reset(&r);
 	unsigned total = 0;
 	for (int i = 0; i < 1000; i++)

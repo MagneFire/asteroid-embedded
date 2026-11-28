@@ -24,6 +24,7 @@ static int face_x, face_y;
 
 static unsigned scrolls_n;
 static int scroll_panel = -1, scroll_dy, scroll_steps;
+
 void ui_scroll(uint32_t panel, int x, int y, int dy, int steps)
 {
 	scrolls_n++;
@@ -39,18 +40,46 @@ void ui_touch(uint32_t panel, int kind, int x, int y)
 	last_panel = (int)panel;
 	last_x = x;
 }
-void ui_set_screen(unsigned panel) { screen_set = panel; }
+
+void ui_set_screen(unsigned panel)
+{
+	screen_set = panel;
+}
+
 static bool modal;
-bool ui_modal(void) { return modal; }
-void ui_set_app(int app) { app_set = app; }
+
+bool ui_modal(void)
+{
+	return modal;
+}
+
+void ui_set_app(int app)
+{
+	app_set = app;
+}
+
 static bool no_launcher;
-bool ui_has_panel(unsigned panel) { return !(no_launcher && panel == UI_PANEL_BOTTOM); }
+
+bool ui_has_panel(unsigned panel)
+{
+	return !(no_launcher && panel == UI_PANEL_BOTTOM);
+}
+
 /* Both lists at their start: a swipe back is a swipe, not a scroll. */
-unsigned ui_notes_edges(void) { return 16 | 0xf; }
+unsigned ui_notes_edges(void)
+{
+	return 16 | 0xf;
+}
+
 static unsigned launcher_edges = 16 | 0xf;
-unsigned ui_launcher_edges(void) { return launcher_edges; }
-void gpu_draw_layer_parts(uint32_t tex_addr, uint32_t width, uint32_t height, uint32_t pitch_bytes, int x, int y, float alpha,
-			  const struct gpu_rect *parts, unsigned n)
+
+unsigned ui_launcher_edges(void)
+{
+	return launcher_edges;
+}
+
+void gpu_draw_layer_parts(uint32_t tex_addr, uint32_t width, uint32_t height, uint32_t pitch_bytes,
+			  int x, int y, float alpha, const struct gpu_rect *parts, unsigned n)
 {
 	if (tex_addr != (uint32_t)(uintptr_t)layers[UI_PANEL_FACE])
 		return;
@@ -59,25 +88,38 @@ void gpu_draw_layer_parts(uint32_t tex_addr, uint32_t width, uint32_t height, ui
 	face_x = x;
 	face_y = y;
 }
+
 static int round_draws, round_x, round_y;
-void gpu_draw_layer_round(uint32_t tex_addr, uint32_t width, uint32_t height, uint32_t pitch_bytes, int x, int y, float alpha)
+
+void gpu_draw_layer_round(uint32_t tex_addr, uint32_t width, uint32_t height, uint32_t pitch_bytes,
+			  int x, int y, float alpha)
 {
 	round_draws++;
 	round_x = x;
 	round_y = y;
 }
+
 static uint32_t pool[4][32 * 32];
 static unsigned pool_n;
-void *gpu_alloc(uint32_t size, uint32_t align) { return pool_n < 4 ? pool[pool_n++] : NULL; }
+
+void *gpu_alloc(uint32_t size, uint32_t align)
+{
+	return pool_n < 4 ? pool[pool_n++] : NULL;
+}
+
 static int bottom_y;
-void gpu_draw_layer_at(uint32_t tex_addr, uint32_t width, uint32_t height, uint32_t pitch_bytes, int x, int y, float alpha)
+
+void gpu_draw_layer_at(uint32_t tex_addr, uint32_t width, uint32_t height, uint32_t pitch_bytes,
+		       int x, int y, float alpha)
 {
 	if (x == W / 2 - (int)width / 2 && y > H / 2)
 		bottom_y = y + (int)height / 2;
 }
+
 /* The strip: Timer, Music and the Stopwatch, which takes sideways drags. */
 static const int page_apps[] = { 3, 0, 4 };
 static unsigned page_count;
+
 int ui_page(unsigned i, bool *sideways)
 {
 	if (i >= page_count)
@@ -86,22 +128,42 @@ int ui_page(unsigned i, bool *sideways)
 		*sideways = page_apps[i] == 4;
 	return page_apps[i];
 }
-int ui_app_open(void) { return app_set; }
+
+int ui_app_open(void)
+{
+	return app_set;
+}
+
 static void open_page(int app)
 {
 	ui_set_app(app);
 	stack_open_app();
 }
+
 static int depth, peek_px = -1, peek_ended = -1;
-int ui_app_depth(void) { return depth; }
-void ui_app_peek(int px) { peek_px = px; }
+
+int ui_app_depth(void)
+{
+	return depth;
+}
+
+void ui_app_peek(int px)
+{
+	peek_px = px;
+}
+
 void ui_app_peek_end(bool back)
 {
 	peek_ended = back;
 	peek_px = 0;
 }
+
 static int app_x = -1;
-static void background(int x, int y, float alpha) { app_x = x; }
+
+static void background(int x, int y, float alpha)
+{
+	app_x = x;
+}
 
 static void touch(int kind, int x, int y)
 {
@@ -157,7 +219,8 @@ static void test_swipes(void)
 	settle();
 	touches[UI_PANEL_LEFT] = 0;
 	drag(200, 100, 200, 300, 4);
-	CHECK(stack_screen() == UI_PANEL_LEFT && touches[UI_PANEL_LEFT] == 6 && last_kind == UI_TOUCH_UP);
+	CHECK(stack_screen() == UI_PANEL_LEFT && touches[UI_PANEL_LEFT] == 6 &&
+	      last_kind == UI_TOUCH_UP);
 	settle();
 	drag(350, 200, 150, 200, 4);
 	settle();
@@ -204,7 +267,8 @@ static void test_swipes(void)
 	/* A vertical drag on Today scrolls its events. */
 	touches[UI_PANEL_RIGHT] = 0;
 	drag(200, 300, 200, 100, 4);
-	CHECK(stack_screen() == UI_PANEL_RIGHT && touches[UI_PANEL_RIGHT] == 6 && last_kind == UI_TOUCH_UP);
+	CHECK(stack_screen() == UI_PANEL_RIGHT && touches[UI_PANEL_RIGHT] == 6 &&
+	      last_kind == UI_TOUCH_UP);
 	settle();
 	drag(50, 200, 250, 200, 4);
 	settle();
@@ -441,7 +505,8 @@ static void test_crown(void)
 	CHECK(scrolls_n == 0);
 	settle();
 	stack_scroll(-8, 1);
-	CHECK(scrolls_n == 1 && scroll_panel == UI_PANEL_LEFT && scroll_dy == -8 && scroll_steps == 1);
+	CHECK(scrolls_n == 1 && scroll_panel == UI_PANEL_LEFT && scroll_dy == -8 &&
+	      scroll_steps == 1);
 	modal = true;
 	stack_scroll(8, 0);
 	CHECK(scrolls_n == 1);
@@ -461,8 +526,10 @@ static void test_damage(void)
 	stack_update(stub_ms);
 	stack_compose(background);
 	CHECK(face_x == 0 && face_y == 0 && face_n == 2);
-	CHECK(face_parts[0].x == 100 && face_parts[0].y == 0 && face_parts[0].width == 201 && face_parts[0].height == 16);
-	CHECK(face_parts[1].x == 150 && face_parts[1].y == 16 && face_parts[1].width == 1 && face_parts[1].height == 16);
+	CHECK(face_parts[0].x == 100 && face_parts[0].y == 0 && face_parts[0].width == 201 &&
+	      face_parts[0].height == 16);
+	CHECK(face_parts[1].x == 150 && face_parts[1].y == 16 && face_parts[1].width == 1 &&
+	      face_parts[1].height == 16);
 	/* A partial repaint widens a band, a whole one replaces it. */
 	face[5 * W + 20] = 0xff0000ff;
 	stack_damage(UI_PANEL_FACE, 0, 0, 64, 16);
@@ -479,7 +546,8 @@ static void test_damage(void)
 		face[r * W + 10] = 0xff0000ff;
 	stack_damage(UI_PANEL_FACE, 0, 0, W, H);
 	stack_compose(background);
-	CHECK(face_n == 1 && face_parts[0].x == 10 && face_parts[0].y == 0 && face_parts[0].width == 1 && face_parts[0].height == 64);
+	CHECK(face_n == 1 && face_parts[0].x == 10 && face_parts[0].y == 0 &&
+	      face_parts[0].width == 1 && face_parts[0].height == 64);
 }
 
 /* Dragged from the top and shown, then let go; it closes. */

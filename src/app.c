@@ -51,21 +51,23 @@ static struct crown_steps crown;
 static struct crown_page crown_notes;
 
 static struct app_caps caps;
-#define have_display caps.display
-#define have_ui caps.ui
-#define have_touch caps.touch
-#define have_haptics caps.haptics
-#define have_hub caps.hub
+#define have_display    caps.display
+#define have_ui         caps.ui
+#define have_touch      caps.touch
+#define have_haptics    caps.haptics
+#define have_hub        caps.hub
 #define have_heart_rate caps.heart_rate
 
-static bool was_logging, steps_awake, was_lit, was_diamonds, key_was, wake_touch, down_seen, turning, was_measuring;
+static bool was_logging, steps_awake, was_lit, was_diamonds, key_was, wake_touch, down_seen,
+	turning, was_measuring;
 static uint32_t shown_bpm, key_down_t, down_t, measure_t;
 static unsigned seen_readings;
 static int down_x, down_y, last_x, last_y;
 /* For the gesture line: how the reports and the passes kept up while the
  * finger was down, to tell a stall in the touch reports from one in the
  * main loop. */
-static uint32_t drag_errors, drag_reports, drag_down_ms, drag_last_ms, drag_gap_ms, drag_gap_at, drag_burst, drag_pass_us, drag_woke_ms;
+static uint32_t drag_errors, drag_reports, drag_down_ms, drag_last_ms, drag_gap_ms, drag_gap_at,
+	drag_burst, drag_pass_us, drag_woke_ms;
 static const char *drag_pass_part;
 static bool drag_silent;
 static struct orient orient;
@@ -123,9 +125,14 @@ static void agenda_edited(const struct ui_event *e)
 		if (e->value >= 0)
 			agenda_delete((unsigned)e->value);
 	} else {
-		uint32_t i = (uint32_t)e->value & 0xff, date = (uint32_t)e->value >> 8, t = (uint32_t)e->arg;
-		struct agenda_event v = { (uint16_t)(2000 + (date >> 9)), (uint8_t)(date >> 5 & 15), (uint8_t)(date & 31),
-					  (uint16_t)(t >> 16), (uint16_t)t, "" };
+		uint32_t i = (uint32_t)e->value & 0xff, date = (uint32_t)e->value >> 8,
+			 t = (uint32_t)e->arg;
+		struct agenda_event v = { (uint16_t)(2000 + (date >> 9)),
+					  (uint8_t)(date >> 5 & 15),
+					  (uint8_t)(date & 31),
+					  (uint16_t)(t >> 16),
+					  (uint16_t)t,
+					  "" };
 		const struct agenda_event *old = agenda_get(i);
 		if (old)
 			memcpy(v.title, old->title, AGENDA_TITLE);
@@ -166,8 +173,8 @@ static bool start_run(uint32_t now)
 /* Work that only has to happen now and then, lazily so it adds no
  * wakeups: asleep it runs when something else wakes the watch. The
  * charger keeps its own 1 s, so it is asked more often than that. */
-static struct sched_task start_task, charger_task, notify_task, cable_task, settings_task, weather_task, steps_task,
-	steps_asleep_task, steps_flush_task;
+static struct sched_task start_task, charger_task, notify_task, cable_task, settings_task,
+	weather_task, steps_task, steps_asleep_task, steps_flush_task;
 
 static bool charger_run(uint32_t now)
 {
@@ -247,11 +254,19 @@ static bool steps_flush_run(uint32_t now)
 
 static void tasks_init(uint32_t now)
 {
-	static const struct { struct sched_task *t; const char *name; bool (*run)(uint32_t); } list[] = {
-		{ &charger_task, "charger", charger_run }, { &notify_task, "notify", notify_run },
-		{ &cable_task, "cable", cable_run }, { &settings_task, "settings", settings_run },
-		{ &weather_task, "weather", weather_run }, { &steps_asleep_task, "steps asleep", steps_asleep_run },
+	static const struct {
+		struct sched_task *t;
+		const char *name;
+		bool (*run)(uint32_t);
+	} list[] = {
+		{ &charger_task, "charger", charger_run },
+		{ &notify_task, "notify", notify_run },
+		{ &cable_task, "cable", cable_run },
+		{ &settings_task, "settings", settings_run },
+		{ &weather_task, "weather", weather_run },
+		{ &steps_asleep_task, "steps asleep", steps_asleep_run },
 	};
+
 	for (unsigned i = 0; i < ARRAY_SIZE(list); i++) {
 		list[i].t->name = list[i].name;
 		list[i].t->run = list[i].run;
@@ -280,7 +295,8 @@ static void app_tilt(void)
 {
 	static int tilt_on = -1;
 	bool lent = power_display_lent();
-	bool want_tilt = (!power_awake() || hub_has_tilt_screen()) && !lent && setting_get(SETTING_TILT) != TILT_OFF;
+	bool want_tilt = (!power_awake() || hub_has_tilt_screen()) && !lent &&
+			 setting_get(SETTING_TILT) != TILT_OFF;
 	if (want_tilt != tilt_on) {
 		hub_tilt_on(want_tilt);
 		tilt_on = want_tilt;
@@ -336,7 +352,8 @@ void app_sensors(uint32_t now)
 			while ((n = hub_heart_log(t, b, ARRAY_SIZE(t)))) {
 				unsigned k = 0;
 				for (unsigned i = 0; i < n; i++)
-					if (gap && t[i] >= hrlog_last() + gap && (!k || t[i] >= keep_t[k - 1] + gap)) {
+					if (gap && t[i] >= hrlog_last() + gap &&
+					    (!k || t[i] >= keep_t[k - 1] + gap)) {
 						keep_t[k] = t[i];
 						keep_b[k++] = b[i];
 					}
@@ -346,7 +363,8 @@ void app_sensors(uint32_t now)
 			}
 		}
 		bool logging = have_heart_rate && !passive &&
-			       hrlog_poll(rtc_read(), setting_get(SETTING_HR_INTERVAL), readings >= 2 ? bpm : 0);
+			       hrlog_poll(rtc_read(), setting_get(SETTING_HR_INTERVAL),
+					  readings >= 2 ? bpm : 0);
 		if (was_logging && !logging && have_ui)
 			present_heart_log();
 		was_logging = logging;
@@ -365,7 +383,9 @@ void app_sensors(uint32_t now)
 		if (measure && readings < 2 && now - measure_t < HR_HOLD_MS)
 			power_activity(now);
 #ifdef HAVE_COMPASS
-		compass_app_pass(have_ui && power_awake() && !power_display_lent() && ui_app_open() == UI_APP_COMPASS, now);
+		compass_app_pass(have_ui && power_awake() && !power_display_lent() &&
+					 ui_app_open() == UI_APP_COMPASS,
+				 now);
 #endif
 		/* In nightstand mode the screen turns with the watch, as
 		 * the launcher's OrientationSensor turns it, the sensor on
@@ -421,8 +441,9 @@ void app_touch(uint32_t now)
 			}
 			continue;
 		}
-		enum touch_use use = power_policy_touch(&wake_touch, power_awake(), setting_get(SETTING_TAP), t.event == TOUCH_DOWN,
-							t.event == TOUCH_UP);
+		enum touch_use use = power_policy_touch(&wake_touch, power_awake(),
+							setting_get(SETTING_TAP),
+							t.event == TOUCH_DOWN, t.event == TOUCH_UP);
 		if (use == TOUCH_WAKE) {
 			if (palm)
 				wake_touch = false;
@@ -443,8 +464,10 @@ void app_touch(uint32_t now)
 		if (have_ui)
 			ui_set_touch_ms(t.ms);
 		if (have_ui)
-			stack_touch(t.event == TOUCH_DOWN ? UI_TOUCH_DOWN : t.event == TOUCH_UP ? UI_TOUCH_UP : UI_TOUCH_MOVE, t.x,
-				    t.y, now);
+			stack_touch(t.event == TOUCH_DOWN ? UI_TOUCH_DOWN :
+				    t.event == TOUCH_UP   ? UI_TOUCH_UP :
+							    UI_TOUCH_MOVE,
+				    t.x, t.y, now);
 		if (t.event == TOUCH_DOWN) {
 			down_x = t.x;
 			down_y = t.y;
@@ -466,13 +489,17 @@ void app_touch(uint32_t now)
 			int dx = t.x - down_x, dy = t.y - down_y;
 			const char *g = "tap";
 			if (dx * dx + dy * dy > 40 * 40)
-				g = (dx * dx > dy * dy) ? (dx > 0 ? "swipe right" : "swipe left") : (dy > 0 ? "swipe down" : "swipe up");
+				g = (dx * dx > dy * dy) ? (dx > 0 ? "swipe right" : "swipe left") :
+							  (dy > 0 ? "swipe down" : "swipe up");
 			uint32_t att, err;
 			touch_stats(&att, &err);
-			log_printf("gesture: %s (%d,%d -> %d,%d in %lu ms), %lu ms after wake, %lu reports, %lu touch errors, "
-				   "longest gap %lu ms at %lu ms, up to %lu in a pass, slowest pass %lu us (%s)\n",
-				   g, down_x, down_y, t.x, t.y, t.ms - drag_down_ms, down_t - drag_woke_ms, drag_reports, err - drag_errors,
-				   drag_gap_ms, drag_gap_at, drag_burst, drag_pass_us, drag_pass_part ? drag_pass_part : "-");
+			log_printf(
+				"gesture: %s (%d,%d -> %d,%d in %lu ms), %lu ms after wake, %lu reports, %lu touch errors, "
+				"longest gap %lu ms at %lu ms, up to %lu in a pass, slowest pass %lu us (%s)\n",
+				g, down_x, down_y, t.x, t.y, t.ms - drag_down_ms,
+				down_t - drag_woke_ms, drag_reports, err - drag_errors, drag_gap_ms,
+				drag_gap_at, drag_burst, drag_pass_us,
+				drag_pass_part ? drag_pass_part : "-");
 		}
 		frame_touch_dot(t.down ? t.x : -1, t.y);
 	}
@@ -491,8 +518,9 @@ void app_pass(uint32_t now, uint32_t us, const char *part, uint32_t woke_ms)
 	 * pass began. */
 	if (!drag_silent && (int32_t)(now - drag_last_ms) >= 1000) {
 		drag_silent = true;
-		log_printf("gesture: no touch report for 1 s while down, %lu reports, slowest pass %lu us (%s)\n", drag_reports,
-			   drag_pass_us, drag_pass_part ? drag_pass_part : "-");
+		log_printf(
+			"gesture: no touch report for 1 s while down, %lu reports, slowest pass %lu us (%s)\n",
+			drag_reports, drag_pass_us, drag_pass_part ? drag_pass_part : "-");
 	}
 }
 
@@ -508,7 +536,7 @@ void app_cable(uint32_t now)
 /* A pass on the sleep clock can take longer than a short press, so a
  * press may only show as its interrupt. The interrupt of a release that
  * was already seen comes just after it. */
-#define KEY_RELEASE_IRQ_MS	200
+#define KEY_RELEASE_IRQ_MS 200
 
 static void key_pressed(void)
 {
@@ -705,7 +733,10 @@ void app_crown(uint32_t now)
 
 /* Settings' hands page: both hands at 12 while it is on show awake, to
  * be turned there. */
-void app_hands_calibrate(bool on) { hands_cal_wanted = on; }
+void app_hands_calibrate(bool on)
+{
+	hands_cal_wanted = on;
+}
 
 /* Hands over the screen show the time on the watchface and asleep, and
  * take a pose off what is on show for everything else. */
@@ -761,7 +792,8 @@ uint32_t app_next_ms(const char **why)
 #ifdef ASLEEP_STATS
 		"stats",
 #endif
-		"clock apps", "touch", "usb", "emmc", "battery", "screen", NULL, "events", "heart rate",
+		"clock apps", "touch", "usb",    "emmc",       "battery",
+		"screen",     NULL,    "events", "heart rate",
 	};
 	_Static_assert(ARRAY_SIZE(names) == ARRAY_SIZE(next), "a name for each deadline");
 	*why = "nothing";

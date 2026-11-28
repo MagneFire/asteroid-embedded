@@ -14,29 +14,33 @@
 #include "input/hx852x.h"
 #include "input/touch.h"
 
-#define BUS		(board->touch_pins.i2c.bus)
-#define ADDR		(board->touch_pins.i2c.addr)
-#define GPIO_IRQ	(board->touch_pins.irq)
-#define GPIO_RESET	(board->touch_pins.reset)
-#define BUS_HZ		100000
+#define BUS        (board->touch_pins.i2c.bus)
+#define ADDR       (board->touch_pins.i2c.addr)
+#define GPIO_IRQ   (board->touch_pins.irq)
+#define GPIO_RESET (board->touch_pins.reset)
+#define BUS_HZ     100000
 
-#define CMD_SLEEP_IN	0x80
-#define CMD_SLEEP_OUT	0x81
-#define CMD_SENSE_OFF	0x82
-#define CMD_SENSE_ON	0x83
-#define CMD_EVENTS	0x86
-#define CMD_IDLE	0x8f
-#define CMD_ID		0xd1
-#define CMD_FW_MAJ	0x33
-#define CMD_FW_MIN	0x32
-#define CMD_CONFIG	0x39
+#define CMD_SLEEP_IN  0x80
+#define CMD_SLEEP_OUT 0x81
+#define CMD_SENSE_OFF 0x82
+#define CMD_SENSE_ON  0x83
+#define CMD_EVENTS    0x86
+#define CMD_IDLE      0x8f
+#define CMD_ID        0xd1
+#define CMD_FW_MAJ    0x33
+#define CMD_FW_MIN    0x32
+#define CMD_CONFIG    0x39
 
-#define RESET_MS	20
+#define RESET_MS 20
 /* A finger the chip stopped reporting is let go after this long. */
-#define LIFT_MS		200
-#define STALL_MS	50
+#define LIFT_MS  200
+#define STALL_MS 50
 
-enum mode { ACTIVE, IDLE, SLEEP };
+enum mode {
+	ACTIVE,
+	IDLE,
+	SLEEP
+};
 
 /* One command and the wait after it. */
 struct step {
@@ -45,20 +49,27 @@ struct step {
 };
 
 static const struct step active_to_idle[] = { { 2, { CMD_IDLE, 0x20 }, 0 } };
-static const struct step active_to_sleep[] = { { 1, { CMD_SENSE_OFF }, 40 }, { 1, { CMD_SLEEP_IN }, 0 } };
+static const struct step active_to_sleep[] = { { 1, { CMD_SENSE_OFF }, 40 },
+					       { 1, { CMD_SLEEP_IN }, 0 } };
 static const struct step idle_to_active[] = {
-	{ 1, { CMD_SENSE_OFF }, 40 }, { 1, { CMD_SLEEP_IN }, 0 }, { 2, { CMD_IDLE, 0x00 }, 50 },
+	{ 1, { CMD_SENSE_OFF }, 40 }, { 1, { CMD_SLEEP_IN }, 0 },  { 2, { CMD_IDLE, 0x00 }, 50 },
 	{ 1, { CMD_SENSE_ON }, 30 },  { 1, { CMD_SLEEP_OUT }, 0 },
 };
 static const struct step idle_to_sleep[] = {
-	{ 1, { CMD_SENSE_OFF }, 40 }, { 1, { CMD_SLEEP_IN }, 0 }, { 2, { CMD_IDLE, 0x00 }, 0 },
+	{ 1, { CMD_SENSE_OFF }, 40 },
+	{ 1, { CMD_SLEEP_IN }, 0 },
+	{ 2, { CMD_IDLE, 0x00 }, 0 },
 };
-static const struct step sleep_to_active[] = { { 1, { CMD_SENSE_ON }, 30 }, { 1, { CMD_SLEEP_OUT }, 0 } };
+static const struct step sleep_to_active[] = { { 1, { CMD_SENSE_ON }, 30 },
+					       { 1, { CMD_SLEEP_OUT }, 0 } };
 static const struct step sleep_to_idle[] = {
-	{ 1, { CMD_SENSE_ON }, 30 }, { 1, { CMD_SLEEP_OUT }, 50 }, { 2, { CMD_IDLE, 0x20 }, 0 },
+	{ 1, { CMD_SENSE_ON }, 30 },
+	{ 1, { CMD_SLEEP_OUT }, 50 },
+	{ 2, { CMD_IDLE, 0x20 }, 0 },
 };
 
 #define SEQ(s) { s, sizeof s / sizeof s[0] }
+
 static const struct {
 	const struct step *s;
 	unsigned n;
@@ -68,7 +79,7 @@ static const struct {
 	[SLEEP] = { [ACTIVE] = SEQ(sleep_to_active), [IDLE] = SEQ(sleep_to_idle) },
 };
 
-#define QUEUE_LEN	16
+#define QUEUE_LEN 16
 static struct touch queue[QUEUE_LEN];
 static volatile unsigned q_head, q_tail;
 static volatile bool round_busy, was_down, palm_down, holding;
@@ -215,7 +226,8 @@ static void attention(unsigned pin)
  * starts one from here. */
 static void stall_poll(void)
 {
-	if (!present || round_busy || holding || mode == SLEEP || gpio_get(GPIO_IRQ) || time_ms() - round_t < STALL_MS)
+	if (!present || round_busy || holding || mode == SLEEP || gpio_get(GPIO_IRQ) ||
+	    time_ms() - round_t < STALL_MS)
 		return;
 	uint32_t flags = irq_save();
 	if (!round_busy) {
@@ -333,8 +345,8 @@ static void fake_poll(void)
 		fake.active = false;
 	} else if (now - fake.last >= 16) {
 		int32_t f = (int32_t)((now - fake.t0) * 1024 / fake.ms);
-		t = (struct touch){ TOUCH_MOVE, fake.x0 + (fake.x1 - fake.x0) * f / 1024, fake.y0 + (fake.y1 - fake.y0) * f / 1024,
-				    true, 0 };
+		t = (struct touch){ TOUCH_MOVE, fake.x0 + (fake.x1 - fake.x0) * f / 1024,
+				    fake.y0 + (fake.y1 - fake.y0) * f / 1024, true, 0 };
 		fake.last = now;
 	} else {
 		return;
@@ -349,7 +361,8 @@ static bool hx852x_poll(struct touch *t)
 	i2c_poll(BUS);
 	change_poll();
 	stall_poll();
-	if (present && mode == ACTIVE && (was_down || palm_down) && !round_busy && time_ms() - report_t >= LIFT_MS)
+	if (present && mode == ACTIVE && (was_down || palm_down) && !round_busy &&
+	    time_ms() - report_t >= LIFT_MS)
 		release();
 	if (fake.active)
 		fake_poll();
@@ -393,12 +406,13 @@ static bool hx852x_init(void)
 	gpio_config(GPIO_IRQ, 0, GPIO_INPUT, GPIO_PULL_UP, 2);
 	power_on();
 	uint8_t id[3] = { 0 };
-	int ret = i2c_init(BUS, board->touch_pins.i2c.sda, board->touch_pins.i2c.scl, board->touch_pins.i2c.func, BUS_HZ);
+	int ret = i2c_init(BUS, board->touch_pins.i2c.sda, board->touch_pins.i2c.scl,
+			   board->touch_pins.i2c.func, BUS_HZ);
 	if (!ret)
 		ret = rd(CMD_ID, id, sizeof id);
 	if (ret || id[0] != 0x05 || id[1] != 0x85 || id[2] < 0x25 || id[2] > 0x28) {
-		log_printf("touch: no HX852xES (%d, id %02x %02x %02x), irq gpio %u\n", ret, id[0], id[1], id[2],
-			   gpio_get(GPIO_IRQ));
+		log_printf("touch: no HX852xES (%d, id %02x %02x %02x), irq gpio %u\n", ret, id[0],
+			   id[1], id[2], gpio_get(GPIO_IRQ));
 		return false;
 	}
 	uint8_t maj = 0, min = 0, cfg = 0;
@@ -413,8 +427,8 @@ static bool hx852x_init(void)
 	command(CMD_SLEEP_IN, 50);
 	command(CMD_SENSE_ON, 30);
 	command(CMD_SLEEP_OUT, 50);
-	log_printf("touch: HX852%02xES firmware %02x.%02x, config %02x, irq gpio %u\n", id[2], maj, min, cfg,
-		   gpio_get(GPIO_IRQ));
+	log_printf("touch: HX852%02xES firmware %02x.%02x, config %02x, irq gpio %u\n", id[2], maj,
+		   min, cfg, gpio_get(GPIO_IRQ));
 
 	gpio_irq_config(GPIO_IRQ, GPIO_IRQ_EDGE_FALLING, attention);
 	round_t = report_t = time_ms();

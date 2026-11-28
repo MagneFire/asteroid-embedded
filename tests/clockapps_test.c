@@ -49,11 +49,38 @@ int kv_set(const char *key, const void *val, unsigned len)
 static uint32_t t_ms, t_set, sw_ms, laps_n, laps_first;
 static bool t_running, sw_running, ring_on, ring_is_timer, haptic_on;
 static int ring_calls, haptic_calls;
-void ui_set_timer(uint32_t ms, uint32_t set_ms, bool running) { t_ms = ms; t_set = set_ms; t_running = running; }
-void ui_set_stopwatch(uint32_t ms, bool running) { sw_ms = ms; sw_running = running; }
-void ui_set_ringing(bool ringing, bool timer) { ring_calls++; ring_on = ringing; ring_is_timer = timer; }
-void ui_set_laps(const uint32_t *ms, uint32_t n) { laps_n = n; laps_first = n ? ms[0] : 0; }
-void haptics_play(const uint16_t *on_off_ms, unsigned n) { haptic_calls++; haptic_on = on_off_ms != NULL; }
+
+void ui_set_timer(uint32_t ms, uint32_t set_ms, bool running)
+{
+	t_ms = ms;
+	t_set = set_ms;
+	t_running = running;
+}
+
+void ui_set_stopwatch(uint32_t ms, bool running)
+{
+	sw_ms = ms;
+	sw_running = running;
+}
+
+void ui_set_ringing(bool ringing, bool timer)
+{
+	ring_calls++;
+	ring_on = ringing;
+	ring_is_timer = timer;
+}
+
+void ui_set_laps(const uint32_t *ms, uint32_t n)
+{
+	laps_n = n;
+	laps_first = n ? ms[0] : 0;
+}
+
+void haptics_play(const uint16_t *on_off_ms, unsigned n)
+{
+	haptic_calls++;
+	haptic_on = on_off_ms != NULL;
+}
 
 static void event(uint32_t kind, int value)
 {

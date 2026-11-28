@@ -52,7 +52,7 @@ const struct qcom_chip chip_8026 = {
 	.imem_dload = true,
 };
 
-#define IO(pa)	(IO_8009_BASE + (pa))
+#define IO(pa) (IO_8009_BASE + (pa))
 
 const struct qcom_chip chip_8009 = {
 	.name = "apq8009w",

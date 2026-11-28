@@ -10,7 +10,13 @@
 #include "sensors/steps.h"
 
 static int failures;
-#define CHECK(x) do { if (!(x)) { printf("%s:%d: %s\n", __FILE__, __LINE__, #x); failures++; } } while (0)
+#define CHECK(x)                                                       \
+	do {                                                           \
+		if (!(x)) {                                            \
+			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
+			failures++;                                    \
+		}                                                      \
+	} while (0)
 
 static struct {
 	char key[32];
@@ -18,6 +24,7 @@ static struct {
 	unsigned len;
 	bool used;
 } kvs[4];
+
 static unsigned kv_writes;
 static uint32_t fake_rtc, fake_steps = HUB_NONE, fake_measured[2];
 static bool measures, measured_now;
@@ -32,6 +39,7 @@ int kv_get(const char *key, void *buf, unsigned size)
 		}
 	return -2;
 }
+
 int kv_set(const char *key, const void *val, unsigned len)
 {
 	kv_writes++;
@@ -45,17 +53,36 @@ int kv_set(const char *key, const void *val, unsigned len)
 		}
 	return -1;
 }
-uint32_t rtc_read(void) { return fake_rtc; }
-uint32_t hub_steps(void) { return fake_steps; }
+
+uint32_t rtc_read(void)
+{
+	return fake_rtc;
+}
+
+uint32_t hub_steps(void)
+{
+	return fake_steps;
+}
+
 static uint32_t fake_today = HUB_NONE, synced = HUB_NONE;
 static unsigned syncs;
-uint32_t hub_steps_today(void) { return fake_today; }
+
+uint32_t hub_steps_today(void)
+{
+	return fake_today;
+}
+
 void hub_sync_steps_today(uint32_t steps)
 {
 	synced = fake_today = steps;
 	syncs++;
 }
-bool hub_measures_activity(void) { return measures; }
+
+bool hub_measures_activity(void)
+{
+	return measures;
+}
+
 bool hub_activity(uint32_t v[2])
 {
 	if (!measured_now)
@@ -64,14 +91,26 @@ bool hub_activity(uint32_t v[2])
 	v[1] = fake_measured[1];
 	return true;
 }
-void hub_profile(const struct hub_profile *p) { profile = *p; }
+
+void hub_profile(const struct hub_profile *p)
+{
+	profile = *p;
+}
+
 int setting_get(enum setting s)
 {
-	return s == SETTING_HEIGHT ? 180 : s == SETTING_WEIGHT ? 80 : s == SETTING_AGE ? 41 : s == SETTING_MALE ? 1 : 0;
+	return s == SETTING_HEIGHT ? 180 :
+	       s == SETTING_WEIGHT ? 80 :
+	       s == SETTING_AGE    ? 41 :
+	       s == SETTING_MALE   ? 1 :
+				     0;
 }
-void log_printf(const char *fmt, ...) {}
 
-#define DAY(d)	((uint32_t)(d) * 86400)
+void log_printf(const char *fmt, ...)
+{
+}
+
+#define DAY(d) ((uint32_t)(d) * 86400)
 
 static void at(uint32_t day, uint32_t secs, uint32_t count)
 {
@@ -168,7 +207,8 @@ int main(void)
 	at(today + 1, 400, count + 1095);
 	struct activity a = steps_activity_today();
 	CHECK(a.steps == 1000 && a.distance_m == 747 && a.kcal == 29);
-	CHECK(profile.age == 41 && profile.male && profile.height_cm == 180 && profile.weight_kg == 80);
+	CHECK(profile.age == 41 && profile.male && profile.height_cm == 180 &&
+	      profile.weight_kg == 80);
 
 	/* The distance measured by the hub: from its first reading on,
 	 * across a reboot and into the next day. The calories still come

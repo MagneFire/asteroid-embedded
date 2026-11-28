@@ -7,19 +7,19 @@
  * of reset at full scale. */
 #include "asteroid.h"
 
-#define BUS		(board->backlight_pins.i2c.bus)
-#define ADDR		(board->backlight_pins.i2c.addr)
-#define GPIO_ENABLE	(board->backlight_pins.enable)
-#define BUS_HZ		200000
+#define BUS         (board->backlight_pins.i2c.bus)
+#define ADDR        (board->backlight_pins.i2c.addr)
+#define GPIO_ENABLE (board->backlight_pins.enable)
+#define BUS_HZ      200000
 
-#define REG_GEN_CONFIG	0x10
-#define REG_RAMP	0x30
-#define REG_BRIGHT	0xa0
-#define GEN_I2C		BIT(0)
-#define GEN_LINEAR	BIT(1)
-#define GEN_MAX_CURRENT(n)	((n) << 2)
-#define MAX_CURRENT	2
-#define CODE_MAX	0x60
+#define REG_GEN_CONFIG     0x10
+#define REG_RAMP           0x30
+#define REG_BRIGHT         0xa0
+#define GEN_I2C            BIT(0)
+#define GEN_LINEAR         BIT(1)
+#define GEN_MAX_CURRENT(n) ((n) << 2)
+#define MAX_CURRENT        2
+#define CODE_MAX           0x60
 
 static bool lit;
 
@@ -86,4 +86,6 @@ static void lm3530_set(uint8_t level)
 	lm3530_set_code(level && !code ? 1 : code);
 }
 
-const struct backlight_driver backlight_lm3530 = { .init = lm3530_init, .set = lm3530_set, .set_code = lm3530_set_code };
+const struct backlight_driver backlight_lm3530 = { .init = lm3530_init,
+						   .set = lm3530_set,
+						   .set_code = lm3530_set_code };

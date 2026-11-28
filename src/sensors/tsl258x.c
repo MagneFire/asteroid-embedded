@@ -12,17 +12,17 @@
 #include <string.h>
 #include "tsl258x.h"
 
-#define ID_MASK		0xf0
-#define ID_TSL258X	0x90
+#define ID_MASK    0xf0
+#define ID_TSL258X 0x90
 
-#define HIGH_FULL	30000
-#define LOW_EMPTY	200
+#define HIGH_FULL 30000
+#define LOW_EMPTY 200
 
 /* Channel 0 above which the vendor skips the ratio, just under full. */
-#define SATURATED	37885
+#define SATURATED 37885
 /* Corrected counts up to which the vendor keeps the first lux per
  * count. */
-#define DIM_COUNTS	1000
+#define DIM_COUNTS 1000
 
 static const int32_t gains[] = { 1, 111 };
 
@@ -34,7 +34,9 @@ static const int32_t gains[] = { 1, 111 };
  * offset of 20, not measured. */
 const struct tsl258x_profile tsl258x_46mm = {
 	.crop = { 72, 252, 104, 284 },
-	.poly = { { 0.1012f, 0.0018f, 0.000002f }, { -0.0528f, 0.0062f, 0.000010f }, { -0.0198f, 0.0018f, 0.000002f },
+	.poly = { { 0.1012f, 0.0018f, 0.000002f },
+		  { -0.0528f, 0.0062f, 0.000010f },
+		  { -0.0198f, 0.0018f, 0.000002f },
 		  { -0.1586f, 0.0006f, 0.000003f } },
 	.ref = { 180, 573, 150, 48 },
 	.grey = { 0.233f, 0.606f, 0.161f },
@@ -43,7 +45,9 @@ const struct tsl258x_profile tsl258x_46mm = {
 
 const struct tsl258x_profile tsl258x_41mm = {
 	.crop = { 170, 5, 205, 35 },
-	.poly = { { 1.0972f, -0.0010f, 0.000010f }, { 2.0635f, 0.0066f, 0.000010f }, { 0.2163f, 0.0001f, 0.000004f },
+	.poly = { { 1.0972f, -0.0010f, 0.000010f },
+		  { 2.0635f, 0.0066f, 0.000010f },
+		  { 0.2163f, 0.0001f, 0.000004f },
 		  { -0.5701f, 0.0036f, -0.000003f } },
 	.ref = { 377, 1139, 133, 39 },
 	.grey = { 0.246f, 0.683f, 0.071f },
@@ -97,21 +101,23 @@ static float cubic(const float c[3], float x)
 /* x^0.4696 and x^0.5636 for the 41 mm watch's red and green below
  * level 60, times 0.0556 and 0.0348, in 65535ths. */
 static const uint16_t red_low[60] = {
-	0, 3644, 5046, 6104, 6987, 7759, 8452, 9087, 9675, 10225, 10744, 11235, 11704, 12152, 12583,
-	12997, 13397, 13784, 14159, 14523, 14877, 15222, 15558, 15886, 16207, 16520, 16827, 17128, 17423, 17713,
-	17997, 18276, 18551, 18821, 19087, 19348, 19606, 19860, 20110, 20357, 20600, 20841, 21078, 21312, 21543,
-	21772, 21998, 22221, 22442, 22660, 22876, 23090, 23301, 23511, 23718, 23923, 24127, 24328, 24528, 24725,
+	0,     3644,  5046,  6104,  6987,  7759,  8452,  9087,  9675,  10225, 10744, 11235,
+	11704, 12152, 12583, 12997, 13397, 13784, 14159, 14523, 14877, 15222, 15558, 15886,
+	16207, 16520, 16827, 17128, 17423, 17713, 17997, 18276, 18551, 18821, 19087, 19348,
+	19606, 19860, 20110, 20357, 20600, 20841, 21078, 21312, 21543, 21772, 21998, 22221,
+	22442, 22660, 22876, 23090, 23301, 23511, 23718, 23923, 24127, 24328, 24528, 24725,
 };
 static const uint16_t green_low[60] = {
-	0, 2281, 3371, 4236, 4982, 5649, 6261, 6829, 7363, 7868, 8349, 8810, 9253, 9680, 10093,
-	10493, 10882, 11260, 11629, 11988, 12340, 12684, 13021, 13351, 13675, 13994, 14306, 14614, 14917, 15215,
-	15508, 15797, 16083, 16364, 16642, 16916, 17186, 17454, 17718, 17979, 18238, 18493, 18746, 18997, 19244,
-	19490, 19733, 19973, 20212, 20448, 20682, 20914, 21144, 21372, 21599, 21823, 22046, 22267, 22486, 22704,
+	0,     2281,  3371,  4236,  4982,  5649,  6261,  6829,  7363,  7868,  8349,  8810,
+	9253,  9680,  10093, 10493, 10882, 11260, 11629, 11988, 12340, 12684, 13021, 13351,
+	13675, 13994, 14306, 14614, 14917, 15215, 15508, 15797, 16083, 16364, 16642, 16916,
+	17186, 17454, 17718, 17979, 18238, 18493, 18746, 18997, 19244, 19490, 19733, 19973,
+	20212, 20448, 20682, 20914, 21144, 21372, 21599, 21823, 22046, 22267, 22486, 22704,
 };
 
 /* Each colour's part is never below zero; the grey's can be. */
-float tsl258x_screen_counts(const struct tsl258x_profile *p, const struct tsl258x_cal *cal, const uint8_t rgb[3],
-			    uint8_t level)
+float tsl258x_screen_counts(const struct tsl258x_profile *p, const struct tsl258x_cal *cal,
+			    const uint8_t rgb[3], uint8_t level)
 {
 	float part[3], s = (float)level / 255;
 	for (unsigned i = 0; i < 3; i++) {
@@ -135,8 +141,8 @@ float tsl258x_screen_counts(const struct tsl258x_profile *p, const struct tsl258
 
 /* Dim light near the brightest screen gives a tenth of channel 0, as
  * the vendor's does. */
-int32_t tsl258x_lux(const struct tsl258x_profile *p, const struct tsl258x_cal *cal, enum tsl258x_gain gain, uint16_t c0,
-		    uint16_t c1, float screen, uint8_t level)
+int32_t tsl258x_lux(const struct tsl258x_profile *p, const struct tsl258x_cal *cal,
+		    enum tsl258x_gain gain, uint16_t c0, uint16_t c1, float screen, uint8_t level)
 {
 	int32_t scale = gains[TSL258X_GAIN_111X] / gains[gain];
 	float ch0 = (float)c0 * scale, ch1 = (float)c1 * scale, left = ch0 - screen;
@@ -178,8 +184,8 @@ enum tsl258x_gain tsl258x_next_gain(enum tsl258x_gain gain, uint16_t c0)
 /* The vendor's SurfaceFlinger samples every third row and column of the
  * crop, averages each colour as light (its table, in hundredths) and
  * takes the 0-255 value nearest that average. */
-#define STEP		3
-#define GRID		17
+#define STEP 3
+#define GRID 17
 
 /* clang-format off */
 static const uint16_t light[256] = {

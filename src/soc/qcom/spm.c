@@ -6,30 +6,30 @@
 #include "asteroid.h"
 #include "sched.h"
 
-#define QTMR_CNTP_CVAL_LO	(QTMR_FRAME0 + 0x20)
-#define QTMR_CNTP_CVAL_HI	(QTMR_FRAME0 + 0x24)
-#define QTMR_CNTP_CTL		(QTMR_FRAME0 + 0x2c)
-#define IRQ_QTMR_FRAME0		(32 + 8)
-#define IRQ_MPM_WAKE		(32 + 171)
-#define APCS_IPC_MPM		BIT(1)
-#define VMPM			(chip->rpm_msg_ram + 0x1d0)
-#define MPM_PIN_TOUCH		(board->touch_pins.mpm)
-#define MPM_PIN_PMIC		(board->pmic_mpm)
+#define QTMR_CNTP_CVAL_LO (QTMR_FRAME0 + 0x20)
+#define QTMR_CNTP_CVAL_HI (QTMR_FRAME0 + 0x24)
+#define QTMR_CNTP_CTL     (QTMR_FRAME0 + 0x2c)
+#define IRQ_QTMR_FRAME0   (32 + 8)
+#define IRQ_MPM_WAKE      (32 + 171)
+#define APCS_IPC_MPM      BIT(1)
+#define VMPM              (chip->rpm_msg_ram + 0x1d0)
+#define MPM_PIN_TOUCH     (board->touch_pins.mpm)
+#define MPM_PIN_PMIC      (board->pmic_mpm)
 
-#define SAW_ID			0x04
-#define SAW_CFG			0x08
-#define SAW_PMIC_STS		0x14
-#define SAW_RST			0x18
-#define SAW_VCTL		0x1c
-#define SAW_SPM_CTL		0x30
-#define SAW_SPM_DLY		0x34
-#define SAW_PMIC_DATA(n)	(0x40 + 4 * (n))
-#define SAW_VERSION		0xfd0
+#define SAW_ID           0x04
+#define SAW_CFG          0x08
+#define SAW_PMIC_STS     0x14
+#define SAW_RST          0x18
+#define SAW_VCTL         0x1c
+#define SAW_SPM_CTL      0x30
+#define SAW_SPM_DLY      0x34
+#define SAW_PMIC_DATA(n) (0x40 + 4 * (n))
+#define SAW_VERSION      0xfd0
 
-#define SPM_CTL_EN		BIT(0)
-#define SPM_CTL_ISAR		BIT(3)
-#define SPM_CTL_START(off)	((uint32_t)(off) << 4)
-#define SPM_CTL_PC_MODE		BIT(16)
+#define SPM_CTL_EN         BIT(0)
+#define SPM_CTL_ISAR       BIT(3)
+#define SPM_CTL_START(off) ((uint32_t)(off) << 4)
+#define SPM_CTL_PC_MODE    BIT(16)
 
 /* clang-format off */
 static const uint8_t cpu_seq[] = {
@@ -41,8 +41,8 @@ static const uint8_t cpu_seq[] = {
 };
 /* clang-format on */
 
-#define CPU_SEQ_CLOCK_GATING	0
-#define CPU_SEQ_POWER_COLLAPSE	5
+#define CPU_SEQ_CLOCK_GATING   0
+#define CPU_SEQ_POWER_COLLAPSE 5
 
 /* clang-format off */
 static const uint8_t l2_seq_8026[] = {
@@ -68,13 +68,13 @@ static const uint8_t l2_seq_8009[] = {
 };
 /* clang-format on */
 
-#define L2_SEQ_GDHS		4
-#define L2_SEQ_POWER_COLLAPSE	26
+#define L2_SEQ_GDHS           4
+#define L2_SEQ_POWER_COLLAPSE 26
 
 /* What the secure world is told the L2 does in a collapse. */
-#define SCM_L2_ON		0
-#define SCM_L2_OFF		1
-#define SCM_L2_GDHS		3
+#define SCM_L2_ON   0
+#define SCM_L2_OFF  1
+#define SCM_L2_GDHS 3
 
 /* The vendor's SAW settings. The APQ8026's kernel sets only the start
  * of a mode in SPM_CTL. The APQ8009W's writes the whole register, and
@@ -119,9 +119,9 @@ static bool ready, can_collapse, cluster_parked;
 static enum idle_level idle_limit = IDLE_CLUSTER;
 static uint32_t collapses, cluster_collapses, bailouts;
 
-#define ACC_PWR_STATUS		0x08
-#define ACC_COLLAPSED		BIT(19)
-#define CPUS_123		(BIT(1) | BIT(2) | BIT(3))
+#define ACC_PWR_STATUS 0x08
+#define ACC_COLLAPSED  BIT(19)
+#define CPUS_123       (BIT(1) | BIT(2) | BIT(3))
 
 int cpu_suspend(uint32_t flag);
 void secondary_park(void);
@@ -180,6 +180,7 @@ static void mpm_wake_irq(void)
 		}
 	}
 }
+
 static bool touch_wakes = true;
 
 void wake_pin_touch(bool on)
@@ -212,7 +213,8 @@ void wake_pin_falling(unsigned pin, bool on)
 static void mpm_arm(uint64_t wake)
 {
 	volatile uint32_t *v = (volatile uint32_t *)(uintptr_t)VMPM;
-	uint32_t enable[2] = { (touch_wakes ? BIT(MPM_PIN_TOUCH) : 0) | extra_pins[0], BIT(MPM_PIN_PMIC - 32) | extra_pins[1] };
+	uint32_t enable[2] = { (touch_wakes ? BIT(MPM_PIN_TOUCH) : 0) | extra_pins[0],
+			       BIT(MPM_PIN_PMIC - 32) | extra_pins[1] };
 	uint32_t polarity[2] = { extra_high[0], BIT(MPM_PIN_PMIC - 32) | extra_high[1] };
 	for (unsigned i = 0; i < 2; i++) {
 		armed[i] = enable[i];
@@ -382,7 +384,8 @@ bool cpu_idle_init(void)
 	spm = chip == &chip_8009 ? &spm_8009 : &spm_8026;
 	/* The sequence memory moved in versions 2.3 and 3.0, which read
 	 * as 3.0 and 1.0. */
-	uint32_t ver = readl(SAW_CPU0 + SAW_VERSION), major = ver >> 28, minor = (ver >> 16) & 0xfff;
+	uint32_t ver = readl(SAW_CPU0 + SAW_VERSION), major = ver >> 28,
+		 minor = (ver >> 16) & 0xfff;
 	if (major == 2 && minor == 1) {
 		seq_base = 0x80;
 	} else if ((major == 3 || major == 1) && minor == 0) {

@@ -16,71 +16,72 @@
  * the slave sees the transaction end. */
 #include "asteroid.h"
 
-#define GCC_BLSP1_AHB_VOTE		GCC(chip->blsp_vote)
-#define GCC_QUP_I2C_CMD_RCGR(n)		GCC(chip->qup_i2c_rcgr[(n) - 1])
-#define GCC_QUP_I2C_CBCR(n)		GCC(chip->qup_i2c_cbcr[(n) - 1])
-#define GCC_QUP_BCR(n)			GCC(chip->qup_bcr[(n) - 1])
-#define IRQ_QUP(n)			(32 + 95 + (n) - 1)
+#define GCC_BLSP1_AHB_VOTE      GCC(chip->blsp_vote)
+#define GCC_QUP_I2C_CMD_RCGR(n) GCC(chip->qup_i2c_rcgr[(n) - 1])
+#define GCC_QUP_I2C_CBCR(n)     GCC(chip->qup_i2c_cbcr[(n) - 1])
+#define GCC_QUP_BCR(n)          GCC(chip->qup_bcr[(n) - 1])
+#define IRQ_QUP(n)              (32 + 95 + (n) - 1)
 
-#define QUP_CONFIG		0x000
-#define QUP_STATE		0x004
-#define QUP_IO_MODE		0x008
-#define QUP_SW_RESET		0x00c
-#define QUP_OPERATIONAL		0x018
-#define QUP_ERROR_FLAGS		0x01c
-#define QUP_ERROR_FLAGS_EN	0x020
-#define QUP_MX_WR_CNT		0x100
-#define QUP_OUT_FIFO		0x110
-#define QUP_MX_READ_CNT		0x208
-#define QUP_IN_FIFO		0x218
-#define QUP_I2C_CLK_CTL		0x400
-#define QUP_I2C_STATUS		0x404
+#define QUP_CONFIG         0x000
+#define QUP_STATE          0x004
+#define QUP_IO_MODE        0x008
+#define QUP_SW_RESET       0x00c
+#define QUP_OPERATIONAL    0x018
+#define QUP_ERROR_FLAGS    0x01c
+#define QUP_ERROR_FLAGS_EN 0x020
+#define QUP_MX_WR_CNT      0x100
+#define QUP_OUT_FIFO       0x110
+#define QUP_MX_READ_CNT    0x208
+#define QUP_IN_FIFO        0x218
+#define QUP_I2C_CLK_CTL    0x400
+#define QUP_I2C_STATUS     0x404
 
-#define STATE_RESET		0
-#define STATE_RUN		1
-#define STATE_PAUSE		3
-#define STATE_MASK		3
-#define STATE_VALID		BIT(2)
-#define STATE_MAST_GEN		BIT(4)
-#define OP_RESET		0xff0
-#define OP_OUT_NOT_EMPTY	BIT(4)
-#define OP_IN_NOT_EMPTY		BIT(5)
-#define OP_OUT_SVC		BIT(8)
-#define OP_IN_SVC		BIT(9)
-#define OP_MX_INPUT_DONE	BIT(11)
-#define QUP_OPERATIONAL_MASK	0x028
-#define ERROR_FLAGS		0x7c
-#define I2C_MINI_CORE		(2u << 8)
-#define I2C_N_VAL		0xf
-#define IO_PACK_UNPACK		(BIT(14) | BIT(15))
-#define I2C_STATUS_RESET	0xfffffc
-#define I2C_WR_BUFFER_FULL	BIT(0)
-#define I2C_BUS_ACTIVE		BIT(8)
-#define I2C_BUS_MASTER		BIT(9)
-#define I2C_ERROR_MASK		0x38000fc
-#define I2C_NACK		BIT(3)
-#define I2C_SDA			BIT(26)
-#define I2C_SCL			BIT(27)
+#define STATE_RESET          0
+#define STATE_RUN            1
+#define STATE_PAUSE          3
+#define STATE_MASK           3
+#define STATE_VALID          BIT(2)
+#define STATE_MAST_GEN       BIT(4)
+#define OP_RESET             0xff0
+#define OP_OUT_NOT_EMPTY     BIT(4)
+#define OP_IN_NOT_EMPTY      BIT(5)
+#define OP_OUT_SVC           BIT(8)
+#define OP_IN_SVC            BIT(9)
+#define OP_MX_INPUT_DONE     BIT(11)
+#define QUP_OPERATIONAL_MASK 0x028
+#define ERROR_FLAGS          0x7c
+#define I2C_MINI_CORE        (2u << 8)
+#define I2C_N_VAL            0xf
+#define IO_PACK_UNPACK       (BIT(14) | BIT(15))
+#define I2C_STATUS_RESET     0xfffffc
+#define I2C_WR_BUFFER_FULL   BIT(0)
+#define I2C_BUS_ACTIVE       BIT(8)
+#define I2C_BUS_MASTER       BIT(9)
+#define I2C_ERROR_MASK       0x38000fc
+#define I2C_NACK             BIT(3)
+#define I2C_SDA              BIT(26)
+#define I2C_SCL              BIT(27)
 
-#define TAG_START		(1u << 8)
-#define TAG_DATA		(2u << 8)
-#define TAG_STOP		(3u << 8)
-#define TAG_REC			(4u << 8)
+#define TAG_START (1u << 8)
+#define TAG_DATA  (2u << 8)
+#define TAG_STOP  (3u << 8)
+#define TAG_REC   (4u << 8)
 
-#define TIMEOUT_MS		20
-#define RECOVER_MS		1000
-#define LOG_MS			1000
-#define BUS_CLEAR_CLOCKS	9
-#define BUS_CLEAR_HALF_US	5
+#define TIMEOUT_MS        20
+#define RECOVER_MS        1000
+#define LOG_MS            1000
+#define BUS_CLEAR_CLOCKS  9
+#define BUS_CLEAR_HALF_US 5
 
 struct bus {
 	uint32_t base, clk_ctl;
 	unsigned fifo_entries;
 	unsigned sda, scl, func;
-	uint32_t stretch_ms;		/* allowed while the slave holds the clock, 0 for none */
+	uint32_t stretch_ms; /* allowed while the slave holds the clock, 0 for none */
 	uint32_t logged_t, recover_t;
-	volatile bool recover;		/* wanted by a failure in interrupt context */
+	volatile bool recover; /* wanted by a failure in interrupt context */
 	uint32_t recover_status;
+
 	struct {
 		volatile bool busy;
 		uint8_t *r;
@@ -89,15 +90,20 @@ struct bus {
 		i2c_done_fn done;
 		void *ctx;
 	} xfer;
+
 	struct {
-		const char *what;	/* a failure seen in interrupt context, logged by i2c_poll */
+		const char *what; /* a failure seen in interrupt context, logged by i2c_poll */
 		uint32_t state, status, err, op;
 	} pending;
 };
 
 static struct bus buses[6];
 
-enum { WAIT_STATE, WAIT_VALID, WAIT_MAST_GEN };
+enum {
+	WAIT_STATE,
+	WAIT_VALID,
+	WAIT_MAST_GEN
+};
 
 static int poll_state(struct bus *b, uint32_t want, int mode)
 {
@@ -144,7 +150,8 @@ static void finish(struct bus *b, int err)
 		done(err, ctx);
 }
 
-static void note(struct bus *b, const char *what, uint32_t state, uint32_t status, uint32_t err, uint32_t op)
+static void note(struct bus *b, const char *what, uint32_t state, uint32_t status, uint32_t err,
+		 uint32_t op)
 {
 	b->pending.what = what;
 	b->pending.state = state;
@@ -185,14 +192,18 @@ static void qup_irq(struct bus *b)
 		return;
 	}
 	uint32_t t0 = time_us();
-	while ((readl(b->base + QUP_I2C_STATUS) & (I2C_WR_BUFFER_FULL | I2C_BUS_ACTIVE)) && time_us() - t0 < 500)
+	while ((readl(b->base + QUP_I2C_STATUS) & (I2C_WR_BUFFER_FULL | I2C_BUS_ACTIVE)) &&
+	       time_us() - t0 < 500)
 		;
 	writel(STATE_RESET, b->base + QUP_STATE);
 	finish(b, 0);
 }
 
-#define QUP_IRQ(n) \
-	static void qup##n##_irq(void) { qup_irq(&buses[(n) - 1]); }
+#define QUP_IRQ(n)                        \
+	static void qup##n##_irq(void)    \
+	{                                 \
+		qup_irq(&buses[(n) - 1]); \
+	}
 QUP_IRQ(1)
 QUP_IRQ(2)
 QUP_IRQ(3)
@@ -246,8 +257,8 @@ int i2c_init(unsigned qup, unsigned sda, unsigned scl, unsigned func, uint32_t b
 	b->fifo_entries = out_blk / 2 * (2u << ((io >> 2) & 7));
 	int r = reset(b);
 	irq_attach(IRQ_QUP(qup), irqs[qup - 1]);
-	log_printf("i2c: qup%u io_mode %08lx fifo %u entries, state %08lx, reset %d\n", qup, io, b->fifo_entries,
-		   readl(b->base + QUP_STATE), r);
+	log_printf("i2c: qup%u io_mode %08lx fifo %u entries, state %08lx, reset %d\n", qup, io,
+		   b->fifo_entries, readl(b->base + QUP_STATE), r);
 	return r;
 }
 
@@ -256,17 +267,18 @@ static unsigned qup_of(const struct bus *b)
 	return (unsigned)(b - buses) + 1;
 }
 
-static void report(struct bus *b, const char *what, const char *where, uint32_t state, uint32_t status, uint32_t err,
-		   uint32_t op)
+static void report(struct bus *b, const char *what, const char *where, uint32_t state,
+		   uint32_t status, uint32_t err, uint32_t op)
 {
 	uint32_t now = time_ms();
 	unsigned q = qup_of(b);
 	if (now - b->logged_t < LOG_MS)
 		return;
 	b->logged_t = now;
-	log_printf("i2c: qup%u %s%s: state %08lx i2c %08lx err %08lx op %08lx, cbcr %08lx rcgr %08lx ahb %08lx\n", q, what, where,
-		   state, status, err, op, readl(GCC_QUP_I2C_CBCR(q)), readl(GCC_QUP_I2C_CMD_RCGR(q)),
-		   readl(GCC_BLSP1_AHB_VOTE));
+	log_printf(
+		"i2c: qup%u %s%s: state %08lx i2c %08lx err %08lx op %08lx, cbcr %08lx rcgr %08lx ahb %08lx\n",
+		q, what, where, state, status, err, op, readl(GCC_QUP_I2C_CBCR(q)),
+		readl(GCC_QUP_I2C_CMD_RCGR(q)), readl(GCC_BLSP1_AHB_VOTE));
 }
 
 /* Nine clocks free a slave stuck in a byte, then a stop. The lines are
@@ -339,8 +351,8 @@ static int fail(struct bus *b, const char *what, bool clear)
 	return -1;
 }
 
-int i2c_start(unsigned qup, uint8_t addr, const uint8_t *w, unsigned wn, uint8_t *r, unsigned rn, i2c_done_fn done,
-		  void *ctx)
+int i2c_start(unsigned qup, uint8_t addr, const uint8_t *w, unsigned wn, uint8_t *r, unsigned rn,
+	      i2c_done_fn done, void *ctx)
 {
 	struct bus *b = bus(qup);
 	if (!b)
@@ -427,7 +439,8 @@ void i2c_poll(unsigned qup)
 	if (b->pending.what) {
 		uint32_t flags = irq_save();
 		const char *what = b->pending.what;
-		uint32_t state = b->pending.state, status = b->pending.status, err = b->pending.err, op = b->pending.op;
+		uint32_t state = b->pending.state, status = b->pending.status, err = b->pending.err,
+			 op = b->pending.op;
 		b->pending.what = NULL;
 		irq_restore(flags);
 		report(b, what, " (in irq)", state, status, err, op);
@@ -458,18 +471,22 @@ void i2c_poll(unsigned qup)
 	}
 }
 
-static void sync_done(int err, void *ctx) { *(volatile int *)ctx = err; }
+static void sync_done(int err, void *ctx)
+{
+	*(volatile int *)ctx = err;
+}
 
 /* A transfer started from an interrupt, on a bus another device shares,
  * is waited for first. */
-#define BUSY_WAIT_MS	50
+#define BUSY_WAIT_MS 50
 
 int i2c_xfer(unsigned qup, uint8_t addr, const uint8_t *w, unsigned wn, uint8_t *r, unsigned rn)
 {
 	volatile int result = 1;
 	uint32_t t0 = time_ms();
 	int ret;
-	while ((ret = i2c_start(qup, addr, w, wn, r, rn, sync_done, (void *)&result)) == -4 && time_ms() - t0 < BUSY_WAIT_MS)
+	while ((ret = i2c_start(qup, addr, w, wn, r, rn, sync_done, (void *)&result)) == -4 &&
+	       time_ms() - t0 < BUSY_WAIT_MS)
 		i2c_poll(qup);
 	if (ret)
 		return ret;

@@ -7,50 +7,50 @@
  * The power key pulls the chip's GPIO3 low. */
 #include "asteroid.h"
 
-#define SPI_SYSCONFIG	(MCSPI1_BASE + 0x10)
-#define SPI_SYSSTATUS	(MCSPI1_BASE + 0x14)
-#define SPI_MODULCTRL	(MCSPI1_BASE + 0x28)
-#define SPI_CHCONF	(MCSPI1_BASE + 0x2c)
-#define SPI_CHSTAT	(MCSPI1_BASE + 0x30)
-#define SPI_CHCTRL	(MCSPI1_BASE + 0x34)
-#define SPI_TX		(MCSPI1_BASE + 0x38)
-#define SPI_RX		(MCSPI1_BASE + 0x3c)
-#define CHCONF_CLKD(n)	((n) << 2)		/* 48 MHz / 2^n */
-#define CHCONF_WL(bits)	(((bits) - 1) << 7)
-#define CHCONF_DPE0	BIT(16)			/* no transmission on the receive line */
-#define CHCONF_FORCE	BIT(20)
-#define CHSTAT_RXS	BIT(0)
-#define CHSTAT_TXS	BIT(1)
+#define SPI_SYSCONFIG   (MCSPI1_BASE + 0x10)
+#define SPI_SYSSTATUS   (MCSPI1_BASE + 0x14)
+#define SPI_MODULCTRL   (MCSPI1_BASE + 0x28)
+#define SPI_CHCONF      (MCSPI1_BASE + 0x2c)
+#define SPI_CHSTAT      (MCSPI1_BASE + 0x30)
+#define SPI_CHCTRL      (MCSPI1_BASE + 0x34)
+#define SPI_TX          (MCSPI1_BASE + 0x38)
+#define SPI_RX          (MCSPI1_BASE + 0x3c)
+#define CHCONF_CLKD(n)  ((n) << 2) /* 48 MHz / 2^n */
+#define CHCONF_WL(bits) (((bits) - 1) << 7)
+#define CHCONF_DPE0     BIT(16) /* no transmission on the receive line */
+#define CHCONF_FORCE    BIT(20)
+#define CHSTAT_RXS      BIT(0)
+#define CHSTAT_TXS      BIT(1)
 /* 12 MHz, 24 bits, mode 0, chip select active high. */
-#define CHCONF		(CHCONF_CLKD(2) | CHCONF_WL(24) | CHCONF_DPE0)
+#define CHCONF (CHCONF_CLKD(2) | CHCONF_WL(24) | CHCONF_DPE0)
 
-#define DCDC1_OP	0x04
-#define DCDC1_AVS	0x05
-#define DCDC1_LIMIT	0x06
-#define I2C_SPI_CFG	0x26
+#define DCDC1_OP    0x04
+#define DCDC1_AVS   0x05
+#define DCDC1_LIMIT 0x06
+#define I2C_SPI_CFG 0x26
 /* 0.5 V and 12.5 mV a step in the lowest range: 0.975 V, the vendor's
  * for 300 MHz. */
-#define DCDC1_SEL_LOW	38
+#define DCDC1_SEL_LOW 38
 /* The supply moves 6.25 mV in a microsecond; twice the time for the
  * way up from the low voltage to the bootloader's. */
-#define DCDC1_RAMP_US	100
-#define LDO1_OP		0x10
-#define LDO5		0x1c
-#define INT_STS		0x39
-#define INT_MSK		0x3a
-#define INT_STS2	0x3b
-#define INT_MSK2	0x3c
-#define INT_MSK3	0x3e
-#define INT_MSK4	0x40
-#define GPIO3		0x43
-#define VERNUM		0x64
-#define REG_ENABLED	BIT(7)
-#define OP_SELREG	BIT(6)			/* the voltage is in the AVS register */
-#define VSEL_MASK	0x3f
-#define GPIO_STS	BIT(1)
-#define INT2_GPIO3	(BIT(2) | BIT(3))	/* rising and falling */
+#define DCDC1_RAMP_US 100
+#define LDO1_OP       0x10
+#define LDO5          0x1c
+#define INT_STS       0x39
+#define INT_MSK       0x3a
+#define INT_STS2      0x3b
+#define INT_MSK2      0x3c
+#define INT_MSK3      0x3e
+#define INT_MSK4      0x40
+#define GPIO3         0x43
+#define VERNUM        0x64
+#define REG_ENABLED   BIT(7)
+#define OP_SELREG     BIT(6) /* the voltage is in the AVS register */
+#define VSEL_MASK     0x3f
+#define GPIO_STS      BIT(1)
+#define INT2_GPIO3    (BIT(2) | BIT(3)) /* rising and falling */
 
-#define GPIO_PMIC_IRQ	0
+#define GPIO_PMIC_IRQ 0
 
 static bool ready, supply_scales;
 static uint8_t supply_fast, bus_cfg;
@@ -139,7 +139,10 @@ int regulator_off(uint32_t id)
 	return 0;
 }
 
-const char *power_key_name(void) { return NULL; }
+const char *power_key_name(void)
+{
+	return NULL;
+}
 
 bool power_key(void)
 {
@@ -213,7 +216,8 @@ void cpu_supply_low(bool low)
 	static unsigned shown;
 	if (shown < 4) {
 		shown++;
-		log_printf("pmic: dcdc1 set to %02x, reads %02x\n", low ? DCDC1_SEL_LOW : supply_fast, pmic_read(DCDC1_OP));
+		log_printf("pmic: dcdc1 set to %02x, reads %02x\n",
+			   low ? DCDC1_SEL_LOW : supply_fast, pmic_read(DCDC1_OP));
 	}
 }
 
@@ -239,7 +243,8 @@ bool tps65912_init(void)
 	writel(1, SPI_MODULCTRL);
 	writel(CHCONF, SPI_CHCONF);
 	ready = true;
-	uint8_t ver = pmic_read(VERNUM), dcdc1 = pmic_read(DCDC1_AVS), limit = pmic_read(DCDC1_LIMIT);
+	uint8_t ver = pmic_read(VERNUM), dcdc1 = pmic_read(DCDC1_AVS),
+		limit = pmic_read(DCDC1_LIMIT);
 	if (ver == 0xff && dcdc1 == 0xff) {
 		log_printf("pmic: no answer (%02x)\n", ver);
 		ready = false;
@@ -252,8 +257,10 @@ bool tps65912_init(void)
 	/* Only a setting that is understood is touched: the lowest range,
 	 * the voltage in this register, and higher than the low one. */
 	supply_fast = op & 0x3f;
-	supply_scales = !(limit >> 6) && !(op & 0xc0) && supply_fast > DCDC1_SEL_LOW && pmic_read(DCDC1_OP) == op;
-	log_printf("pmic: tps65912 version %02x, dcdc1 %02x/%02x in range %u%s, key %s\n", ver, op, dcdc1, limit >> 6,
-		   supply_scales ? "" : ", left alone", power_key() ? "down" : "up");
+	supply_scales = !(limit >> 6) && !(op & 0xc0) && supply_fast > DCDC1_SEL_LOW &&
+			pmic_read(DCDC1_OP) == op;
+	log_printf("pmic: tps65912 version %02x, dcdc1 %02x/%02x in range %u%s, key %s\n", ver, op,
+		   dcdc1, limit >> 6, supply_scales ? "" : ", left alone",
+		   power_key() ? "down" : "up");
 	return true;
 }

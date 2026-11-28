@@ -7,19 +7,19 @@
  * enough of them do. A clipped sample starts it all over. */
 #include "sensors/hr.h"
 
-#define IVS		12
-#define MIN_IV		(HR_HZ * 60.0f / 200)
-#define MAX_IV		(HR_HZ * 60.0f / 40)
-#define LOST		(3 * HR_HZ)
-#define MIN_AMP		20.0f
+#define IVS     12
+#define MIN_IV  (HR_HZ * 60.0f / 200)
+#define MAX_IV  (HR_HZ * 60.0f / 40)
+#define LOST    (3 * HR_HZ)
+#define MIN_AMP 20.0f
 
 /* 0.6 Hz high-pass and 3.5 Hz low-pass at 25 Hz; b1 and b2 follow from b0. */
-#define HP_B0		0.89884553f
-#define HP_A1		-1.78743252f
-#define HP_A2		0.80794959f
-#define LP_B0		0.11735104f
-#define LP_A1		-0.82523238f
-#define LP_A2		0.29463653f
+#define HP_B0 0.89884553f
+#define HP_A1 -1.78743252f
+#define HP_A2 0.80794959f
+#define LP_B0 0.11735104f
+#define LP_A1 -0.82523238f
+#define LP_A2 0.29463653f
 
 static struct {
 	uint32_t n;
@@ -37,7 +37,10 @@ void hr_reset(void)
 	s = (typeof(s)){ 0 };
 }
 
-static float fabsf_(float v) { return v < 0 ? -v : v; }
+static float fabsf_(float v)
+{
+	return v < 0 ? -v : v;
+}
 
 static bool estimate(void)
 {

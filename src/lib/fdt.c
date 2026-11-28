@@ -3,13 +3,13 @@
 #include <string.h>
 #include "fdt.h"
 
-#define FDT_MAGIC	0xd00dfeed
-#define FDT_BEGIN_NODE	1
-#define FDT_END_NODE	2
-#define FDT_PROP	3
-#define FDT_NOP		4
-#define FDT_END		9
-#define FDT_MAX_SIZE	0x100000
+#define FDT_MAGIC      0xd00dfeed
+#define FDT_BEGIN_NODE 1
+#define FDT_END_NODE   2
+#define FDT_PROP       3
+#define FDT_NOP        4
+#define FDT_END        9
+#define FDT_MAX_SIZE   0x100000
 
 static uint32_t be32(const void *p)
 {
@@ -96,7 +96,8 @@ const void *fdt_prop(const void *fdt, const char *path, const char *name, uint32
 			p = val + step;
 			if (matched == depth && depth == ncomp && nameoff < strings_size) {
 				size_t srem = strings_size - nameoff;
-				if (strnlen(strings + nameoff, srem) < srem && !strcmp(strings + nameoff, name)) {
+				if (strnlen(strings + nameoff, srem) < srem &&
+				    !strcmp(strings + nameoff, name)) {
 					if (len)
 						*len = plen;
 					return val;

@@ -16,12 +16,19 @@
 #include "sensors/compass.h"
 
 static int failures;
-#define CHECK(x) do { if (!(x)) { printf("%s:%d: %s\n", __FILE__, __LINE__, #x); failures++; } } while (0)
+#define CHECK(x)                                                       \
+	do {                                                           \
+		if (!(x)) {                                            \
+			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
+			failures++;                                    \
+		}                                                      \
+	} while (0)
 
-#define DT	0.02
-#define PI	3.14159265358979
+#define DT 0.02
+#define PI 3.14159265358979
 
 static uint32_t seed = 7;
+
 static double rnd(void)
 {
 	seed = seed * 1664525u + 1013904223u;
@@ -29,7 +36,10 @@ static double rnd(void)
 }
 
 /* Of 0.85 µT, as the watch's. */
-static double noise(void) { return 1.7 * (rnd() + rnd() + rnd() - 1.5); }
+static double noise(void)
+{
+	return 1.7 * (rnd() + rnd() + rnd() - 1.5);
+}
 
 /* World x east, y north, z up; the field points north and down. */
 static const double earth[3] = { 0, 30, -36 };
@@ -39,7 +49,8 @@ static FILE *dump;
 
 /* A record: kind (0 a sample, 1 a fresh start, 2 a name), the time in
  * µs, gravity in m/s², the rate in rad/s and the field in µT. */
-static void record(int kind, double t, const double g[3], const float w[3], const float m[3], const char *name)
+static void record(int kind, double t, const double g[3], const float w[3], const float m[3],
+		   const char *name)
 {
 	if (!dump)
 		return;
@@ -93,7 +104,8 @@ static void invert_correction(void)
 		for (int j = 0; j < 3; j++)
 			m[j][i] = col[j];
 	}
-	double det = m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) +
+	double det = m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) -
+		     m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) +
 		     m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
 	for (int i = 0; i < 3; i++)
 		for (int j = 0; j < 3; j++) {
@@ -123,7 +135,10 @@ static void eight(double t, double a[3])
 	a[2] = k_roll * sin(p + 0.5);
 }
 
-static void still(double t, double a[3]) { a[0] = 0.3, a[1] = 0.1, a[2] = 0; }
+static void still(double t, double a[3])
+{
+	a[0] = 0.3, a[1] = 0.1, a[2] = 0;
+}
 
 /* The magnets' field on top of the Earth's, in the watch's axes: from
  * one to another over `ramp` s, as a magnet's falls with the cube of
@@ -152,7 +167,8 @@ static double now;
 /* The field seen by the watch at t_mag, the Earth's turned with it and
  * the offset in the chip's axes or a magnet's in place of it, and the
  * gyroscope's rate at t_gyro. */
-static void sample_at(path_fn path, const double offset[3], double t_mag, double t_gyro, float raw[3], float gyro[3])
+static void sample_at(path_fn path, const double offset[3], double t_mag, double t_gyro,
+		      float raw[3], float gyro[3])
 {
 	double a0[3], a1[3], a2[3], r0[3][3], r1[3][3], r2[3][3];
 	path(t_mag, a1);
@@ -213,8 +229,8 @@ static void reached(struct run *r, double t0)
 static void report(const char *name, const struct run *r)
 {
 	if (verbose)
-		printf("%-28s accuracy %d, first at 1: %d ms, 2: %d ms, 3: %d ms, %u directions\n", name, r->status,
-		       r->first[1], r->first[2], r->first[3], compass_bins(&c));
+		printf("%-28s accuracy %d, first at 1: %d ms, 2: %d ms, 3: %d ms, %u directions\n",
+		       name, r->status, r->first[1], r->first[2], r->first[3], compass_bins(&c));
 }
 
 static struct run go(const char *name, path_fn path, const double offset[3], double seconds)
@@ -262,7 +278,8 @@ static struct run go_late(const char *name, path_fn path, const double offset[3]
 	}
 	report(name, &r);
 	if (verbose)
-		printf("%-28s %.1f samples a second of %.1f passes\n", "", feeds / seconds, passes / seconds);
+		printf("%-28s %.1f samples a second of %.1f passes\n", "", feeds / seconds,
+		       passes / seconds);
 	return r;
 }
 
@@ -312,8 +329,8 @@ static bool offset_near(const double raw_offset[3], float within)
 	for (int i = 0; i < 3; i++)
 		ok &= fabsf(c.cal.offset[i] - want[i]) < within;
 	if (!ok && verbose)
-		printf("offset %.2f %.2f %.2f, want %.2f %.2f %.2f\n", c.cal.offset[0], c.cal.offset[1], c.cal.offset[2],
-		       want[0], want[1], want[2]);
+		printf("offset %.2f %.2f %.2f, want %.2f %.2f %.2f\n", c.cal.offset[0],
+		       c.cal.offset[1], c.cal.offset[2], want[0], want[1], want[2]);
 	return ok;
 }
 
@@ -339,11 +356,14 @@ int main(int argc, char **argv)
 	 * steady fields of 40 µT on each axis. */
 	float x[3] = { 40, 0, 0 }, y[3] = { 0, 40, 0 }, z[3] = { 0, 0, 40 }, o[3];
 	compass_correct(x, o);
-	CHECK(fabsf(o[0] - 36.66f) < 0.2f && fabsf(o[1] + 4.32f) < 0.2f && fabsf(o[2] - 4.08f) < 0.2f);
+	CHECK(fabsf(o[0] - 36.66f) < 0.2f && fabsf(o[1] + 4.32f) < 0.2f &&
+	      fabsf(o[2] - 4.08f) < 0.2f);
 	compass_correct(y, o);
-	CHECK(fabsf(o[0] + 6.24f) < 0.2f && fabsf(o[1] - 39.78f) < 0.2f && fabsf(o[2] - 3.06f) < 0.2f);
+	CHECK(fabsf(o[0] + 6.24f) < 0.2f && fabsf(o[1] - 39.78f) < 0.2f &&
+	      fabsf(o[2] - 3.06f) < 0.2f);
 	compass_correct(z, o);
-	CHECK(fabsf(o[0] - 1.26f) < 0.2f && fabsf(o[1] + 0.12f) < 0.2f && fabsf(o[2] - 41.28f) < 0.2f);
+	CHECK(fabsf(o[0] - 1.26f) < 0.2f && fabsf(o[1] + 0.12f) < 0.2f &&
+	      fabsf(o[2] - 41.28f) < 0.2f);
 
 	/* Held still it learns nothing. */
 	reset();
@@ -356,10 +376,11 @@ int main(int argc, char **argv)
 	 * from the origin too. */
 	reset();
 	r = go("every way", sweep, iron, 15);
-	CHECK(r.status == 3 && r.first[1] >= 800 && r.first[1] <= 1600 && r.first[3] >= 1600 && r.first[3] <= 2600 &&
-	      offset_near(iron, 1));
+	CHECK(r.status == 3 && r.first[1] >= 800 && r.first[1] <= 1600 && r.first[3] >= 1600 &&
+	      r.first[3] <= 2600 && offset_near(iron, 1));
 	float field[3] = { r.out[0], r.out[1], r.out[2] };
-	CHECK(fabsf(sqrtf(field[0] * field[0] + field[1] * field[1] + field[2] * field[2]) - 46.86f) < 1.5f);
+	CHECK(fabsf(sqrtf(field[0] * field[0] + field[1] * field[1] + field[2] * field[2]) -
+		    46.86f) < 1.5f);
 	reset();
 	r = go("every way, large offset", sweep, big, 15);
 	CHECK(r.status == 3 && offset_near(big, 1.5f));
@@ -439,7 +460,8 @@ int main(int argc, char **argv)
 			drop_ms = (int)lround((now - t0) * 1000);
 	}
 	if (verbose)
-		printf("%-28s unreliable after %d ms of 3000\n", "put back on the charger", drop_ms);
+		printf("%-28s unreliable after %d ms of 3000\n", "put back on the charger",
+		       drop_ms);
 	CHECK(drop_ms >= 0 && drop_ms < 1500);
 	extra_on = false;
 	r = go("taken off again", sweep, iron, 10);
@@ -519,11 +541,13 @@ int main(int argc, char **argv)
 		int n = replay(data, first, off);
 		CHECK(n > 1000);
 		CHECK(c.status == 3 && first[1] > 25 && first[3] < 320 + 150);
-		CHECK(fabsf(off[0] - want[0]) < 3 && fabsf(off[1] - want[1]) < 3 && fabsf(off[2] - want[2]) < 3);
+		CHECK(fabsf(off[0] - want[0]) < 3 && fabsf(off[1] - want[1]) < 3 &&
+		      fabsf(off[2] - want[2]) < 3);
 		if (verbose)
 			printf("%-28s accuracy %d, first at 1: %d ms, 2: %d ms, 3: %d ms, offset %.1f %.1f %.1f\n",
-			       seeded ? "the watch, offset from before" : "the watch, fresh", c.status, (first[1] - 320) * 20,
-			       (first[2] - 320) * 20, (first[3] - 320) * 20, off[0], off[1], off[2]);
+			       seeded ? "the watch, offset from before" : "the watch, fresh",
+			       c.status, (first[1] - 320) * 20, (first[2] - 320) * 20,
+			       (first[3] - 320) * 20, off[0], off[1], off[2]);
 	}
 
 	if (dump)

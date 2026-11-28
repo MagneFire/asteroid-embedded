@@ -11,7 +11,11 @@
 
 #define HANDPOSE_SETTLE_MS 500
 
-enum handpose_owner { HANDS_TIME, HANDS_POSE, HANDS_CALIBRATE };
+enum handpose_owner {
+	HANDS_TIME,
+	HANDS_POSE,
+	HANDS_CALIBRATE
+};
 
 struct handpose {
 	uint8_t owner, minute, hour;

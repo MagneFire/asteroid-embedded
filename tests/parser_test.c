@@ -15,9 +15,16 @@
 
 static int failures;
 
-#define CHECK(c) do { if (!(c)) { fprintf(stderr, "%s:%d: %s\n", __FILE__, __LINE__, #c); failures++; } } while (0)
+#define CHECK(c)                                                                \
+	do {                                                                    \
+		if (!(c)) {                                                     \
+			fprintf(stderr, "%s:%d: %s\n", __FILE__, __LINE__, #c); \
+			failures++;                                             \
+		}                                                               \
+	} while (0)
 
 static uint32_t rng = 1;
+
 static uint32_t rnd(void)
 {
 	rng ^= rng << 13;
@@ -26,17 +33,43 @@ static uint32_t rnd(void)
 	return rng;
 }
 
-uint32_t time_ms(void) { return 0; }
-uint32_t rtc_read(void) { return 1000; }
-void log_printf(const char *fmt, ...) {}
-void wdt_feed(void) {}
-int bt_gatt_media_command(const uint8_t *v, unsigned n) { return 0; }
+uint32_t time_ms(void)
+{
+	return 0;
+}
+
+uint32_t rtc_read(void)
+{
+	return 1000;
+}
+
+void log_printf(const char *fmt, ...)
+{
+}
+
+void wdt_feed(void)
+{
+}
+
+int bt_gatt_media_command(const uint8_t *v, unsigned n)
+{
+	return 0;
+}
 
 static uint8_t store[2 * KV_SLOT_SIZE];
 static struct store_info info = { .open = true, .writable = true, .size = sizeof store };
 static struct emmc_info card;
-int store_open(void) { return 0; }
-const struct store_info *store_info(void) { return &info; }
+
+int store_open(void)
+{
+	return 0;
+}
+
+const struct store_info *store_info(void)
+{
+	return &info;
+}
+
 int store_read(uint32_t off, void *buf, uint32_t len)
 {
 	if (off > sizeof store || len > sizeof store - off)
@@ -44,12 +77,14 @@ int store_read(uint32_t off, void *buf, uint32_t len)
 	memcpy(buf, store + off, len);
 	return 0;
 }
+
 /* With flash set, a write erases its slot first, as the flash store does,
  * and with cut_at set the write that many writes on is cut short after
  * cut bytes. */
 static bool flash;
 static int cut_at = -1;
 static uint32_t cut;
+
 int store_write(uint32_t off, const void *buf, uint32_t len)
 {
 	if (off > sizeof store || len > sizeof store - off)
@@ -63,10 +98,15 @@ int store_write(uint32_t off, const void *buf, uint32_t len)
 	memcpy(store + off, buf, len);
 	return 0;
 }
-const struct emmc_info *emmc_card(void) { return &card; }
+
+const struct emmc_info *emmc_card(void)
+{
+	return &card;
+}
 
 static uint8_t *disk;
 static uint32_t disk_sectors;
+
 int emmc_read(uint32_t lba, uint32_t n, void *buf)
 {
 	if (lba > disk_sectors || n > disk_sectors - lba)
@@ -137,9 +177,11 @@ static void test_notify(void)
 	}
 	CHECK(notify_count() == NOTIFY_MAX);
 
-	static const char *const parts[] = { "<insert>", "</insert>", "<removed>", "</removed>", "<id>", "</id>",
-					     "<su>", "</su>", "<bo>", "</bo>", "&amp;", "&", "<", ">", "1", "\xe2\x82",
-					     "\xac", "&quot" };
+	static const char *const parts[] = { "<insert>", "</insert>", "<removed>", "</removed>",
+					     "<id>",     "</id>",     "<su>",      "</su>",
+					     "<bo>",     "</bo>",     "&amp;",     "&",
+					     "<",        ">",         "1",         "\xe2\x82",
+					     "\xac",     "&quot" };
 	for (int round = 0; round < 20000; round++) {
 		uint8_t p[300];
 		unsigned n = rnd() % sizeof p;
@@ -159,7 +201,8 @@ static void test_notify(void)
 	}
 	for (unsigned i = 0; i < notify_count(); i++) {
 		const struct notification *n = notify_get(i);
-		CHECK(memchr(n->summary, 0, sizeof n->summary) && memchr(n->body, 0, sizeof n->body));
+		CHECK(memchr(n->summary, 0, sizeof n->summary) &&
+		      memchr(n->body, 0, sizeof n->body));
 	}
 }
 
@@ -169,7 +212,8 @@ static void test_weather_media(void)
 	CHECK(!strcmp(weather_get()->city, "Usselo"));
 	uint8_t ids[] = { 3, 32, 3, 33, 2, 0 };
 	weather_write(0x8002, ids, sizeof ids);
-	CHECK(weather_get()->days == 3 && weather_get()->id[0] == 800 && weather_get()->id[2] == 512);
+	CHECK(weather_get()->days == 3 && weather_get()->id[0] == 800 &&
+	      weather_get()->id[2] == 512);
 	media_write(0x7001, (const uint8_t *)"Title", 5);
 	media_write(0x7006, (const uint8_t *)"\xff", 1);
 	CHECK(!strcmp(media_get()->title, "Title") && media_get()->volume == 100);
@@ -187,7 +231,8 @@ static void test_weather_media(void)
 		weather_write((uint16_t)(0x8000 + rnd() % 6), p, n);
 		media_write((uint16_t)(0x7000 + rnd() % 8), p, n);
 	}
-	CHECK(weather_get()->days <= WEATHER_DAYS && memchr(weather_get()->city, 0, sizeof weather_get()->city));
+	CHECK(weather_get()->days <= WEATHER_DAYS &&
+	      memchr(weather_get()->city, 0, sizeof weather_get()->city));
 }
 
 static void test_kv(void)
@@ -245,12 +290,14 @@ static void test_kv_wipe(void)
 	CHECK(kv_wipe(keep, 3) == 0);
 	CHECK(kv_get("bt.addr", v, sizeof v) == 6 && !memcmp(v, "123456", 6));
 	CHECK(kv_get("events", v, sizeof v) == 4);
-	CHECK(kv_get("bt.bonds", v, sizeof v) < 0 && kv_get("steps", v, sizeof v) < 0 && kv_get("brightness", v, sizeof v) < 0);
+	CHECK(kv_get("bt.bonds", v, sizeof v) < 0 && kv_get("steps", v, sizeof v) < 0 &&
+	      kv_get("brightness", v, sizeof v) < 0);
 	CHECK(!in_store("secret-keys") && !in_store("many-steps") && in_store("123456"));
 	card.generation++;
 	CHECK(kv_get("bt.addr", v, sizeof v) == 6 && kv_get("steps", v, sizeof v) < 0);
 	CHECK(kv_set("steps", "1", 1) == 0 && kv_get("steps", v, sizeof v) == 1);
-	CHECK(kv_wipe(NULL, 0) == 0 && kv_get("bt.addr", v, sizeof v) < 0 && kv_get("steps", v, sizeof v) < 0);
+	CHECK(kv_wipe(NULL, 0) == 0 && kv_get("bt.addr", v, sizeof v) < 0 &&
+	      kv_get("steps", v, sizeof v) < 0);
 
 	/* A power cut anywhere in either write leaves a store that loads,
 	 * with the kept keys; the old records can only come back from a cut
@@ -261,10 +308,12 @@ static void test_kv_wipe(void)
 		for (cut = 0; cut <= 1024; cut += 32) {
 			kv_fill();
 			cut_at = at;
-			CHECK(at ? kv_wipe(keep, 3) == 1 && kv_get("bt.bonds", v, sizeof v) < 0 : kv_wipe(keep, 3) < 0);
+			CHECK(at ? kv_wipe(keep, 3) == 1 && kv_get("bt.bonds", v, sizeof v) < 0 :
+				   kv_wipe(keep, 3) < 0);
 			cut_at = -1;
 			card.generation++;
-			CHECK(kv_get("bt.addr", v, sizeof v) == 6 && kv_get("events", v, sizeof v) == 4);
+			CHECK(kv_get("bt.addr", v, sizeof v) == 6 &&
+			      kv_get("events", v, sizeof v) == 4);
 			int bonds = kv_get("bt.bonds", v, sizeof v);
 			CHECK(at || cut >= 64 ? bonds < 0 : bonds == 11);
 			CHECK(kv_set("x", "y", 1) == 0);
@@ -344,7 +393,8 @@ static void test_ext4(const char *image)
 		memcpy(disk, good, n);
 		for (int k = 1 + rnd() % 16; k; k--) {
 			uint32_t at = rnd() % 64 < 48 ? rnd() % 16384 : rnd() % (uint32_t)n;
-			disk[at] = rnd() % 4 ? (uint8_t)rnd() : (uint8_t)(disk[at] ^ (1u << (rnd() % 8)));
+			disk[at] = rnd() % 4 ? (uint8_t)rnd() :
+					       (uint8_t)(disk[at] ^ (1u << (rnd() % 8)));
 		}
 		walk_fs(false);
 	}
@@ -353,7 +403,10 @@ static void test_ext4(const char *image)
 
 /* An ext2 volume (1 KiB blocks, block maps): a small file, and a 300 KiB
  * one whose blocks reach the double indirect block. */
-static uint8_t big_byte(uint32_t i) { return (uint8_t)((i * 7 + i / 1024) & 0xff); }
+static uint8_t big_byte(uint32_t i)
+{
+	return (uint8_t)((i * 7 + i / 1024) & 0xff);
+}
 
 static void test_ext2(const char *image)
 {
@@ -373,7 +426,9 @@ static void test_ext2(const char *image)
 	CHECK(ext4_lookup(&fs, "bluetooth/bdaddr.txt", &in) == 0 && in.size == 18);
 	CHECK(ext4_read(&fs, &in, 0, text, 18) == 18 && !memcmp(text, "5c:31:3e:eb:d5:24\n", 18));
 	CHECK(ext4_lookup(&fs, "big.bin", &in) == 0 && in.size == 300 * 1024);
-	static const uint32_t at[] = { 0, 11 * 1024 + 1000, 12 * 1024, 200 * 1024 + 3, 268 * 1024 + 5, 300 * 1024 - 16 };
+	static const uint32_t at[] = {
+		0, 11 * 1024 + 1000, 12 * 1024, 200 * 1024 + 3, 268 * 1024 + 5, 300 * 1024 - 16
+	};
 	for (unsigned i = 0; i < sizeof at / sizeof at[0]; i++) {
 		uint8_t b[16];
 		CHECK(ext4_read(&fs, &in, at[i], b, sizeof b) == (int)sizeof b);

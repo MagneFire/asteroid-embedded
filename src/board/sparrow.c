@@ -74,7 +74,8 @@ static const struct board_battery battery = {
 
 /* The GPU microcode under vendor, the Bluetooth patch and the sensor hub
  * firmware under etc. */
-static const char *const firmware_dirs[] = { "/vendor/firmware/", "/etc/firmware/bt/", "/etc/firmware/", NULL };
+static const char *const firmware_dirs[] = { "/vendor/firmware/", "/etc/firmware/bt/",
+					     "/etc/firmware/", NULL };
 
 /* C11N1540: 4.35 V, 300 mA fast charge (below 1 C), 20 mA termination. */
 BOARD_CHG_CHECK(4350, 4380, 4350, 300, 600);

@@ -9,11 +9,12 @@
 #ifdef HOST_TEST
 #define KEPT
 #else
-#define KEPT		__attribute__((section(".kept")))
+#define KEPT __attribute__((section(".kept")))
 #endif
-#define KEPT_MAGIC	0x53495a31u	/* "SIZ1" */
+#define KEPT_MAGIC 0x53495a31u /* "SIZ1" */
 
 static const struct board *const sizes[] = { &board_beluga, &board_beluga_41 };
+
 static struct {
 	uint32_t magic;
 	uint16_t size, check;
@@ -30,7 +31,8 @@ void board_detect(uint32_t machtype, const void *fdt)
 
 bool board_detect_kept(void)
 {
-	bool known = kept.magic == KEPT_MAGIC && kept.size < ARRAY_SIZE(sizes) && kept.check == (uint16_t)~kept.size;
+	bool known = kept.magic == KEPT_MAGIC && kept.size < ARRAY_SIZE(sizes) &&
+		     kept.check == (uint16_t)~kept.size;
 	board = known ? sizes[kept.size] : &board_beluga;
 	board_detected_by = known ? "the last boot that read the panel" : "nothing, panel not read";
 	log_printf("board: %s by %s\n", board->name, board_detected_by);
@@ -53,14 +55,17 @@ enum rm69090_framing board_detect_panel(const uint8_t raw[3][2])
 	enum rm69090_framing f;
 	const struct board *b = board_by_panel_id(raw, &f);
 	board = b ? b : &board_beluga;
-	board_detected_by = b ? "panel ID" : raw ? "nothing, unknown panel ID" : "nothing, panel not read";
+	board_detected_by = b   ? "panel ID" :
+			    raw ? "nothing, unknown panel ID" :
+				  "nothing, panel not read";
 	if (raw) {
 		kept.size = board == &board_beluga_41;
 		kept.check = (uint16_t)~kept.size;
 		kept.magic = KEPT_MAGIC;
-		const uint8_t *id = b ? b->panel.id : (const uint8_t[]){ raw[0][0], raw[1][0], raw[2][0] };
-		log_printf("board: %s by %s, id %02x %02x %02x %s\n", board->name, board_detected_by, id[0], id[1], id[2],
-			   rm69090_framing_name(f));
+		const uint8_t *id = b ? b->panel.id :
+					(const uint8_t[]){ raw[0][0], raw[1][0], raw[2][0] };
+		log_printf("board: %s by %s, id %02x %02x %02x %s\n", board->name,
+			   board_detected_by, id[0], id[1], id[2], rm69090_framing_name(f));
 	} else
 		log_printf("board: %s by %s\n", board->name, board_detected_by);
 	return f;
@@ -80,8 +85,9 @@ void board_check_touch(const struct tma525_sysinfo *s)
 	if (b == board)
 		log_printf("board: touch %ux%u agrees with %s\n", s->res_x, s->res_y, board->name);
 	else if (b)
-		log_printf("board: warning: touch %ux%u is %s's, keeping %s by %s\n", s->res_x, s->res_y, b->name, board->name,
-			   board_detected_by);
+		log_printf("board: warning: touch %ux%u is %s's, keeping %s by %s\n", s->res_x,
+			   s->res_y, b->name, board->name, board_detected_by);
 	else
-		log_printf("board: touch %ux%u fits neither size, keeping %s\n", s->res_x, s->res_y, board->name);
+		log_printf("board: touch %ux%u fits neither size, keeping %s\n", s->res_x, s->res_y,
+			   board->name);
 }

@@ -32,7 +32,11 @@ enum setting {
 	SETTINGS
 };
 
-enum ui_compass_state { UI_COMPASS_NO_DATA, UI_COMPASS_CALIBRATE, UI_COMPASS_READY };
+enum ui_compass_state {
+	UI_COMPASS_NO_DATA,
+	UI_COMPASS_CALIBRATE,
+	UI_COMPASS_READY
+};
 
 enum ui_clock_action {
 	UI_TIMER_START = 20,
@@ -46,7 +50,10 @@ enum ui_clock_action {
 	UI_STOPWATCH_LAP,
 };
 
-enum ui_alarm_action { UI_ALARM_SNOOZE, UI_ALARM_DISMISS };
+enum ui_alarm_action {
+	UI_ALARM_SNOOZE,
+	UI_ALARM_DISMISS
+};
 
 enum ui_action {
 	UI_BRIGHTNESS_DOWN = 32,
@@ -94,7 +101,13 @@ enum ui_calc_key {
 	UI_CALC_NEGATE,
 };
 
-enum ui_game_move { UI_GAME_LEFT, UI_GAME_RIGHT, UI_GAME_UP, UI_GAME_DOWN, UI_GAME_RESET };
+enum ui_game_move {
+	UI_GAME_LEFT,
+	UI_GAME_RIGHT,
+	UI_GAME_UP,
+	UI_GAME_DOWN,
+	UI_GAME_RESET
+};
 
 enum ui_event_kind {
 	UI_EVENT_SETTING,

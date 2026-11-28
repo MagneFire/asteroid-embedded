@@ -7,9 +7,16 @@
 #include "sensors/hr.h"
 
 static int failures;
-#define CHECK(x) do { if (!(x)) { printf("%s:%d: %s\n", __FILE__, __LINE__, #x); failures++; } } while (0)
+#define CHECK(x)                                                       \
+	do {                                                           \
+		if (!(x)) {                                            \
+			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
+			failures++;                                    \
+		}                                                      \
+	} while (0)
 
 static uint32_t seed = 1;
+
 static double noise(void)
 {
 	double v = 0;
@@ -26,7 +33,10 @@ static int32_t clip(double v)
 }
 
 /* Height of the pulse at second t: 2000, then 6000, then 800. */
-static double height(double t) { return t < 20 ? 2000 : t < 40 ? 6000 : 800; }
+static double height(double t)
+{
+	return t < 20 ? 2000 : t < 40 ? 6000 : 800;
+}
 
 static void rate(unsigned bpm)
 {
@@ -36,8 +46,10 @@ static void rate(unsigned bpm)
 	for (unsigned n = 0; n < 60 * HR_HZ; n++) {
 		double t = (double)n / HR_HZ;
 		phase += 2 * M_PI * f / HR_HZ;
-		double v = 300000 + (t >= 30 ? 40000 : 0) + height(t) * (sin(phase) + 0.25 * sin(2 * phase + 1)) +
-			   4000 * sin(2 * M_PI * 0.2 * t) + 1500 * sin(2 * M_PI * 0.07 * t + 2) + 150 * noise();
+		double v = 300000 + (t >= 30 ? 40000 : 0) +
+			   height(t) * (sin(phase) + 0.25 * sin(2 * phase + 1)) +
+			   4000 * sin(2 * M_PI * 0.2 * t) + 1500 * sin(2 * M_PI * 0.07 * t + 2) +
+			   150 * noise();
 		if (!hr_add(clip(v)))
 			continue;
 		uint8_t q;
@@ -67,10 +79,25 @@ static unsigned feed(double (*f)(unsigned n))
 	return readings + hr_bpm(NULL);
 }
 
-static double flat(unsigned n) { return 300000; }
-static double flat_noisy(unsigned n) { return 300000 + 3 * noise(); }
-static double clipped(unsigned n) { return 2000000 + 200000 * sin(2 * M_PI * 1.2 * n / HR_HZ); }
-static double tops_clipped(unsigned n) { return 1500000 + 700000 * sin(2 * M_PI * 1.2 * n / HR_HZ); }
+static double flat(unsigned n)
+{
+	return 300000;
+}
+
+static double flat_noisy(unsigned n)
+{
+	return 300000 + 3 * noise();
+}
+
+static double clipped(unsigned n)
+{
+	return 2000000 + 200000 * sin(2 * M_PI * 1.2 * n / HR_HZ);
+}
+
+static double tops_clipped(unsigned n)
+{
+	return 1500000 + 700000 * sin(2 * M_PI * 1.2 * n / HR_HZ);
+}
 
 int main(void)
 {

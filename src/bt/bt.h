@@ -3,15 +3,15 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-#define BT_UART		(board->bt.uart)
+#define BT_UART (board->bt.uart)
 
-#define HCI_COMMAND	1
-#define HCI_ACL		2
-#define HCI_SCO		3
-#define HCI_EVENT	4
+#define HCI_COMMAND 1
+#define HCI_ACL     2
+#define HCI_SCO     3
+#define HCI_EVENT   4
 
-#define HCI_EV_COMMAND_COMPLETE	0x0e
-#define HCI_EV_COMMAND_STATUS	0x0f
+#define HCI_EV_COMMAND_COMPLETE 0x0e
+#define HCI_EV_COMMAND_STATUS   0x0f
 
 typedef void (*hci_packet_fn)(uint8_t type, const uint8_t *p, unsigned n);
 
@@ -20,7 +20,8 @@ void hci_set_handler(hci_packet_fn fn);
 void hci_poll(void);
 void hci_rx_byte(uint8_t c);
 int hci_send(uint8_t type, const uint8_t *p, unsigned n);
-int hci_cmd(uint16_t opcode, const void *param, uint8_t plen, uint8_t *rsp, unsigned *rsp_len, uint32_t timeout_ms);
+int hci_cmd(uint16_t opcode, const void *param, uint8_t plen, uint8_t *rsp, unsigned *rsp_len,
+	    uint32_t timeout_ms);
 void hci_stats(uint32_t *packets, uint32_t *errors);
 
 /* Packets without the H4 type byte, each whole: the link's poll hands
@@ -33,6 +34,7 @@ struct hci_link {
 	/* Its interrupts so far, and those that brought nothing to read. */
 	void (*wakes)(uint32_t *irqs, uint32_t *empty);
 };
+
 void hci_set_link(const struct hci_link *l);
 bool hci_link_attached(void);
 bool hci_link_idle(void);
@@ -67,7 +69,13 @@ uint32_t bt_lpm_next_ms(void);
 bool bt_can_sleep(void);
 void bt_sleep(bool asleep);
 
-enum bt_host_state { BT_HOST_OFF, BT_HOST_STARTING, BT_HOST_ADVERTISING, BT_HOST_CONNECTED, BT_HOST_FAILED };
+enum bt_host_state {
+	BT_HOST_OFF,
+	BT_HOST_STARTING,
+	BT_HOST_ADVERTISING,
+	BT_HOST_CONNECTED,
+	BT_HOST_FAILED
+};
 
 struct bt_transport_stats {
 	uint32_t commands, events, acl_out, acl_in, dropped, tx_errors;
@@ -96,6 +104,7 @@ void bt_transport_log(void);
 struct bt_params {
 	uint16_t itvl_min, itvl_max, latency, timeout;
 };
+
 void bt_host_params(const struct bt_params *p);
 void bt_host_get_params(struct bt_params *p);
 bool bt_host_connected(void);

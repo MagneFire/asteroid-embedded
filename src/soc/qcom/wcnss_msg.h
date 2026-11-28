@@ -7,33 +7,33 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define WCNSS_VERSION_REQ	0x01000000u
-#define WCNSS_VERSION_RSP	0x01000001u
-#define WCNSS_NV_REQ		0x01000002u
-#define WCNSS_NV_RSP		0x01000003u
-#define WCNSS_CAL_UPLOAD_REQ	0x01000004u
-#define WCNSS_CAL_UPLOAD_RSP	0x01000005u
-#define WCNSS_CAL_DOWNLOAD_REQ	0x01000006u
-#define WCNSS_CAL_DOWNLOAD_RSP	0x01000007u
-#define WCNSS_BUILD_VER_REQ	0x01000009u
-#define WCNSS_BUILD_VER_RSP	0x0100000au
-#define WCNSS_CBC_COMPLETE_IND	0x0100000cu
+#define WCNSS_VERSION_REQ      0x01000000u
+#define WCNSS_VERSION_RSP      0x01000001u
+#define WCNSS_NV_REQ           0x01000002u
+#define WCNSS_NV_RSP           0x01000003u
+#define WCNSS_CAL_UPLOAD_REQ   0x01000004u
+#define WCNSS_CAL_UPLOAD_RSP   0x01000005u
+#define WCNSS_CAL_DOWNLOAD_REQ 0x01000006u
+#define WCNSS_CAL_DOWNLOAD_RSP 0x01000007u
+#define WCNSS_BUILD_VER_REQ    0x01000009u
+#define WCNSS_BUILD_VER_RSP    0x0100000au
+#define WCNSS_CBC_COMPLETE_IND 0x0100000cu
 
-#define WCNSS_HEADER		8
-#define WCNSS_NV_HEADER		(WCNSS_HEADER + 8)
-#define WCNSS_CAL_HEADER	(WCNSS_HEADER + 12)
-#define WCNSS_FRAGMENT		3072
-#define WCNSS_MAX_MSG		4096
+#define WCNSS_HEADER     8
+#define WCNSS_NV_HEADER  (WCNSS_HEADER + 8)
+#define WCNSS_CAL_HEADER (WCNSS_HEADER + 12)
+#define WCNSS_FRAGMENT   3072
+#define WCNSS_MAX_MSG    4096
 /* The NV file starts with a validity bitmap the core does not take. */
-#define WCNSS_NV_SKIP		4
+#define WCNSS_NV_SKIP 4
 
-#define WCNSS_FRAG_LAST		0x0001u
-#define WCNSS_FRAG_MORE		0x0002u	/* another download follows */
-#define WCNSS_FRAG_CAL_OK	0x8000u	/* we take calibration data back */
+#define WCNSS_FRAG_LAST   0x0001u
+#define WCNSS_FRAG_MORE   0x0002u /* another download follows */
+#define WCNSS_FRAG_CAL_OK 0x8000u /* we take calibration data back */
 
 /* The status byte of the NV and calibration download replies. */
-#define WCNSS_NV_DONE		1
-#define WCNSS_NV_WAIT_CBC	2
+#define WCNSS_NV_DONE     1
+#define WCNSS_NV_WAIT_CBC 2
 
 /* The header of a message; the length is the whole message's. */
 void wcnss_msg_header(uint8_t *msg, uint32_t type, uint32_t len);

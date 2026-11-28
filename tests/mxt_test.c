@@ -4,7 +4,13 @@
 #include "input/mxt.h"
 
 static int failures;
-#define CHECK(x) do { if (!(x)) { printf("%s:%d: %s\n", __FILE__, __LINE__, #x); failures++; } } while (0)
+#define CHECK(x)                                                       \
+	do {                                                           \
+		if (!(x)) {                                            \
+			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
+			failures++;                                    \
+		}                                                      \
+	} while (0)
 
 int main(void)
 {
@@ -105,9 +111,11 @@ int main(void)
 	};
 	/* clang-format on */
 	CHECK(mxt_parse(t100_table, 5, &m));
-	CHECK(!m.t9_ids && m.t100_addr == 0x120 && m.t100_size == 60 && m.t100_first_id == 4 && m.t100_ids == 2);
+	CHECK(!m.t9_ids && m.t100_addr == 0x120 && m.t100_size == 60 && m.t100_first_id == 4 &&
+	      m.t100_ids == 2);
 	uint8_t t100_down[] = { 4, 0x94, 0x67, 0x01, 0x2c, 0x00, 0, 0 };
-	CHECK(mxt_decode(&m, t100_down, false, false, &t) && t.finger == 0 && t.down && !t.tap && t.x == 359 && t.y == 44);
+	CHECK(mxt_decode(&m, t100_down, false, false, &t) && t.finger == 0 && t.down && !t.tap &&
+	      t.x == 359 && t.y == 44);
 	uint8_t t100_move[] = { 5, 0x91, 0, 0, 0, 0, 0, 0 };
 	CHECK(mxt_decode(&m, t100_move, false, false, &t) && t.finger == 1 && t.down);
 	uint8_t t100_up[] = { 4, 0x15, 0, 0, 0, 0, 0, 0 };

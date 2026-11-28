@@ -6,15 +6,16 @@
 #include "asteroid.h"
 #include "config.h"
 
-#define SCM_CLASS_REGISTER	(0x2 << 8)
-#define SCM_MASK_IRQS		BIT(5)
-#define SCM_ATOMIC(svc, cmd, n)	((((((svc) & 0x3f) << 10) | ((cmd) & 0x3ff)) << 12) | \
-				 SCM_CLASS_REGISTER | SCM_MASK_IRQS | ((n) & 0xf))
-#define SCM_SVC_BOOT		0x01
+#define SCM_CLASS_REGISTER (0x2 << 8)
+#define SCM_MASK_IRQS      BIT(5)
+#define SCM_ATOMIC(svc, cmd, n)                                                                    \
+	((((((svc) & 0x3f) << 10) | ((cmd) & 0x3ff)) << 12) | SCM_CLASS_REGISTER | SCM_MASK_IRQS | \
+	 ((n) & 0xf))
+#define SCM_SVC_BOOT             0x01
 #define SCM_WDOG_DEBUG_BOOT_PART 0x09
-#define SCM_DLOAD_CMD		0x10
-#define SCM_SVC_IO		0x05
-#define SCM_IO_WRITE		0x02
+#define SCM_DLOAD_CMD            0x10
+#define SCM_SVC_IO               0x05
+#define SCM_IO_WRITE             0x02
 
 int scm_call2(uint32_t svc, uint32_t cmd, uint32_t arg1, uint32_t arg2)
 {
@@ -33,7 +34,8 @@ int soc_dload_mode(bool on)
 {
 	int r = scm_call2(SCM_SVC_BOOT, SCM_DLOAD_CMD, on ? SCM_DLOAD_CMD : 0, 0);
 	if (r && chip->tcsr_boot_misc)
-		r = scm_call2(SCM_SVC_IO, SCM_IO_WRITE, chip->tcsr_boot_misc, on ? SCM_DLOAD_CMD : 0);
+		r = scm_call2(SCM_SVC_IO, SCM_IO_WRITE, chip->tcsr_boot_misc,
+			      on ? SCM_DLOAD_CMD : 0);
 	return r;
 }
 
@@ -50,22 +52,22 @@ int scm_wdog_debug_disable(void)
 /* The buffer-based convention: a command block in memory holds the
  * request and room for the response, r2 carries its address, and the
  * call is repeated while the secure world reports it interrupted. */
-#define SCM_SVC_INFO		0x06
-#define SCM_IS_CALL_AVAIL	0x01
-#define SCM_SVC_MP		0x0c
-#define SCM_RESTORE_SEC_CFG	0x02
-#define SCM_BOOT_ADDR		0x01
-#define SCM_BOOT_ADDR_MC	0x11
-#define SCM_INTERRUPTED		1
-#define SCM_WAIT_MS		100
-#define SCM_CMD_HDR		16
-#define SCM_RESP_HDR		12
-#define SCM_REQ_MAX		6
+#define SCM_SVC_INFO        0x06
+#define SCM_IS_CALL_AVAIL   0x01
+#define SCM_SVC_MP          0x0c
+#define SCM_RESTORE_SEC_CFG 0x02
+#define SCM_BOOT_ADDR       0x01
+#define SCM_BOOT_ADDR_MC    0x11
+#define SCM_INTERRUPTED     1
+#define SCM_WAIT_MS         100
+#define SCM_CMD_HDR         16
+#define SCM_RESP_HDR        12
+#define SCM_REQ_MAX         6
 
 static uint32_t scm_cmd_buf[16] __attribute__((aligned(64)));
 
-static int scm_call_in(uint32_t *scm_cmd, uint32_t svc, uint32_t cmd, const uint32_t *req, unsigned n, uint32_t *resp,
-		       uint32_t wait_ms)
+static int scm_call_in(uint32_t *scm_cmd, uint32_t svc, uint32_t cmd, const uint32_t *req,
+		       unsigned n, uint32_t *resp, uint32_t wait_ms)
 {
 	if (n > SCM_REQ_MAX)
 		return -5;
@@ -157,7 +159,8 @@ static bool scm_call_available(uint32_t svc, uint32_t cmd)
  * multi-cluster one where it exists. */
 int scm_set_boot_addr(uint32_t phys, uint32_t cpus, bool warm)
 {
-	static const uint8_t cold_flag[4] = { 0, 0x01, 0x08, 0x20 }, warm_flag[4] = { 0x04, 0x02, 0x10, 0x40 };
+	static const uint8_t cold_flag[4] = { 0, 0x01, 0x08, 0x20 },
+			     warm_flag[4] = { 0x04, 0x02, 0x10, 0x40 };
 	uint32_t flags = 0;
 	for (unsigned cpu = 0; cpu < 4; cpu++)
 		if (cpus & BIT(cpu))
@@ -167,7 +170,8 @@ int scm_set_boot_addr(uint32_t phys, uint32_t cpus, bool warm)
 	static int mc = -1;
 	if (mc < 0) {
 		mc = scm_call_available(SCM_SVC_BOOT, SCM_BOOT_ADDR_MC);
-		log_printf("scm: multi-cluster boot address %s\n", mc ? "available" : "not available");
+		log_printf("scm: multi-cluster boot address %s\n",
+			   mc ? "available" : "not available");
 	}
 	if (mc) {
 		const uint32_t req[6] = { phys, cpus, BIT(0), BIT(0), ~0u, warm ? 0x04 : 0x02 };
@@ -182,13 +186,13 @@ int scm_set_boot_addr(uint32_t phys, uint32_t cpus, bool warm)
  * the loaded segments and starts the processor. Checking several MB of
  * firmware takes much longer than the other calls. Each returns the call's
  * error or else the secure world's answer, 0 for success. */
-#define SCM_SVC_PIL		0x02
-#define PAS_INIT_IMAGE		1
-#define PAS_MEM_SETUP		2
-#define PAS_AUTH_AND_RESET	5
-#define PAS_SHUTDOWN		6
-#define PAS_WAIT_MS		10000
-#define PAS_STUCK		-7
+#define SCM_SVC_PIL        0x02
+#define PAS_INIT_IMAGE     1
+#define PAS_MEM_SETUP      2
+#define PAS_AUTH_AND_RESET 5
+#define PAS_SHUTDOWN       6
+#define PAS_WAIT_MS        10000
+#define PAS_STUCK          -7
 
 /* A call given up on may still be running in the secure world with its
  * buffer, so the loader gets a buffer of its own and no further call
@@ -207,7 +211,10 @@ static int pas_call(uint32_t cmd, const uint32_t *req, unsigned n)
 	return r ? r : (int)resp;
 }
 
-bool scm_pas_stuck(void) { return pas_stuck; }
+bool scm_pas_stuck(void)
+{
+	return pas_stuck;
+}
 
 int scm_pas_init_image(uint32_t pas_id, uint32_t metadata_phys)
 {
@@ -221,6 +228,12 @@ int scm_pas_mem_setup(uint32_t pas_id, uint32_t start_phys, uint32_t size)
 	return pas_call(PAS_MEM_SETUP, req, 3);
 }
 
-int scm_pas_auth_and_reset(uint32_t pas_id) { return pas_call(PAS_AUTH_AND_RESET, &pas_id, 1); }
+int scm_pas_auth_and_reset(uint32_t pas_id)
+{
+	return pas_call(PAS_AUTH_AND_RESET, &pas_id, 1);
+}
 
-int scm_pas_shutdown(uint32_t pas_id) { return pas_call(PAS_SHUTDOWN, &pas_id, 1); }
+int scm_pas_shutdown(uint32_t pas_id)
+{
+	return pas_call(PAS_SHUTDOWN, &pas_id, 1);
+}

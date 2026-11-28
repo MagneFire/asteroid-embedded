@@ -20,17 +20,17 @@ struct swd_link {
 	int (*write_block)(void *ctx, uint32_t addr, const void *buf, uint32_t n);
 };
 
-#define SWD_FLASH_SIZE		0x100000u
-#define SWD_FLASH_PAGE		0x2000u
+#define SWD_FLASH_SIZE 0x100000u
+#define SWD_FLASH_PAGE 0x2000u
 /* Nothing below this is ever erased or written: the boot loader. */
-#define SWD_FLASH_FIRST		0x0000c000u
-#define SWD_SRAM_BASE		0x10000000u
-#define SWD_SRAM_END		0x10060000u
-#define SWD_INFO0_BASE		0x50020000u
-#define SWD_INFO0_SIZE		0x2000u
-#define SWD_BOX_BASE		0x1005f800u
-#define SWD_ROM_BASE		0x08000000u
-#define SWD_ROM_END		0x08010000u
+#define SWD_FLASH_FIRST 0x0000c000u
+#define SWD_SRAM_BASE   0x10000000u
+#define SWD_SRAM_END    0x10060000u
+#define SWD_INFO0_BASE  0x50020000u
+#define SWD_INFO0_SIZE  0x2000u
+#define SWD_BOX_BASE    0x1005f800u
+#define SWD_ROM_BASE    0x08000000u
+#define SWD_ROM_END     0x08010000u
 
 int swd_read(const struct swd_link *l, uint32_t addr, uint32_t *val);
 int swd_write(const struct swd_link *l, uint32_t addr, uint32_t val);

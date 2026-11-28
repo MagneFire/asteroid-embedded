@@ -16,26 +16,34 @@
 #include "hr_accept.h"
 #include "nanohub_proto.h"
 
-#define PINS		(board->hub_pins)
-#define WRITE_PAD	269
-#define REPLY_BYTES	544
-#define MORE_BYTES	512
-#define ACK_MS		10
-#define REPLY_MS	70
-#define WAKE_MS		200
-#define RETRIES		10
-#define SPI_HZ		10000000
-#define GAUGE_MS	60000
-#define LIGHT_RETRY_MS	5000
-#define ACCEL_RETRY_MS	5000
-#define GAUGE_FORCE_MS	20000
-#define READS_PER_POLL	8
-#define EXTRA_PASSES	2
-#define LEVEL_MS	100
-#define DOWN_AFTER	3
-#define RETRY_DOWN_MS	60000
+#define PINS           (board->hub_pins)
+#define WRITE_PAD      269
+#define REPLY_BYTES    544
+#define MORE_BYTES     512
+#define ACK_MS         10
+#define REPLY_MS       70
+#define WAKE_MS        200
+#define RETRIES        10
+#define SPI_HZ         10000000
+#define GAUGE_MS       60000
+#define LIGHT_RETRY_MS 5000
+#define ACCEL_RETRY_MS 5000
+#define GAUGE_FORCE_MS 20000
+#define READS_PER_POLL 8
+#define EXTRA_PASSES   2
+#define LEVEL_MS       100
+#define DOWN_AFTER     3
+#define RETRY_DOWN_MS  60000
 
-enum { MODE_BAND = 1, MODE_AMBIENT = 2, MODE_NORMAL = 3, MODE_GAUGE = 5, MODE_SUSPEND = 6, MODE_RESUME = 7, MODE_GAUGE_FORCE = 8 };
+enum {
+	MODE_BAND = 1,
+	MODE_AMBIENT = 2,
+	MODE_NORMAL = 3,
+	MODE_GAUGE = 5,
+	MODE_SUSPEND = 6,
+	MODE_RESUME = 7,
+	MODE_GAUGE_FORCE = 8
+};
 
 static uint8_t tx[WRITE_PAD + REPLY_BYTES], rx[WRITE_PAD + REPLY_BYTES + MORE_BYTES];
 static uint8_t payload[NANOHUB_PAYLOAD_MAX];
@@ -86,7 +94,10 @@ static void set_mode(uint8_t code)
 	send_mode(code);
 }
 
-static bool hub_irq_low(void) { return !gpio_get(PINS.irq); }
+static bool hub_irq_low(void)
+{
+	return !gpio_get(PINS.irq);
+}
 
 /* Finds the next packet in rx[from..to), clocking more 0xff for up to
  * ms when it has not come yet. Only a started packet is kept between
@@ -96,7 +107,8 @@ static int receive(unsigned *from, unsigned *to, uint32_t ms, struct nanohub_pac
 	uint32_t t0 = time_ms();
 	for (;;) {
 		unsigned used = 0;
-		int r = *to > *from ? nanohub_decode(rx + *from, *to - *from, p, &used) : NANOHUB_NEED_MORE;
+		int r = *to > *from ? nanohub_decode(rx + *from, *to - *from, p, &used) :
+				      NANOHUB_NEED_MORE;
 		*from += used;
 		if (r == NANOHUB_OK)
 			return 0;
@@ -174,7 +186,8 @@ static int exchange(uint32_t cmd, const uint8_t *data, unsigned len)
 		if (!hub_irq_low()) {
 			wake_release();
 			failed_tries++;
-			log_printf("hub: %04lx try %d no wake, irq %s before\n", cmd, attempt + 1, was_low ? "low" : "high");
+			log_printf("hub: %04lx try %d no wake, irq %s before\n", cmd, attempt + 1,
+				   was_low ? "low" : "high");
 			break;
 		}
 		delay_us(40);
@@ -209,8 +222,9 @@ static int exchange(uint32_t cmd, const uint8_t *data, unsigned len)
 		else if (p.reason == NANOHUB_NAK || p.reason == NANOHUB_BUSY)
 			why = p.reason == NANOHUB_NAK ? "NAK" : "busy";
 		failed_tries++;
-		log_printf("hub: %04lx try %d %s, irq %s before wake, clock %lu us after the last\n", cmd, attempt + 1, why,
-			   was_low ? "low" : "high", gap);
+		log_printf(
+			"hub: %04lx try %d %s, irq %s before wake, clock %lu us after the last\n",
+			cmd, attempt + 1, why, was_low ? "low" : "high", gap);
 		if (!r && p.reason == NANOHUB_BUSY) {
 			delay_ms(100);
 			wdt_feed();
@@ -269,7 +283,8 @@ static void sensor_event(const struct nanohub_event *ev)
 			memcpy(&y, d + 4, 4);
 			memcpy(&z, d + 8, 4);
 			if (y != hr_y || z != hr_z)
-				log_printf("hub: heart rate %ld, y %ld, z %ld\n", (long)(bpm + 0.5f), (long)y, (long)z);
+				log_printf("hub: heart rate %ld, y %ld, z %ld\n",
+					   (long)(bpm + 0.5f), (long)y, (long)z);
 			hr_y = y;
 			hr_z = z;
 			heart_rate = bpm > 0 ? (uint32_t)(bpm + 0.5f) : HUB_NONE;
@@ -312,7 +327,8 @@ static void handle_event(const struct nanohub_event *ev)
 		sensor_event(ev);
 	else if (ev->kind == NANOHUB_EV_FUEL_GAUGE) {
 		gauge_t = time_ms();
-		gauge = (struct hub_gauge){ ev->gauge.mv, ev->gauge.percent, -ev->gauge.current_ma * 1000, ev->gauge.temp_dc,
+		gauge = (struct hub_gauge){ ev->gauge.mv, ev->gauge.percent,
+					    -ev->gauge.current_ma * 1000, ev->gauge.temp_dc,
 					    gauge_t };
 		have_gauge = true;
 		gauge_asked_t = 0;
@@ -340,7 +356,8 @@ static bool read_events(void)
 		unsigned n = nanohub_read_payload(b, (uint64_t)time_us() * 1000);
 		int len = exchange(NANOHUB_READ, b, n);
 		struct nanohub_event ev;
-		if (len <= 0 || !nanohub_event(payload, (unsigned)len, &ev) || ev.kind == NANOHUB_EV_EMPTY) {
+		if (len <= 0 || !nanohub_event(payload, (unsigned)len, &ev) ||
+		    ev.kind == NANOHUB_EV_EMPTY) {
 			uint8_t clear[NANOHUB_ACK_INTR_SIZE] = { 6 };
 			return exchange(NANOHUB_CLR_GET_INTR, clear, sizeof clear) >= 0 && len >= 0;
 		}
@@ -361,12 +378,20 @@ static bool read_events(void)
 /* The log the hub keeps in band mode (Timepiece): read once per boot, a
  * chunk per pass, its heart rate readings kept for the app to take; it
  * is erased only at the next Timepiece, and only once read. */
-#define LOG_SAMPLES		64
-#define LOG_REPLY_MS		300
-#define LOG_TRIES		3
-#define ERASE_STALL_MS		1500
-#define ERASE_WAIT_MS		3500
-enum { LOG_START, LOG_WAIT, LOG_PAUSED, LOG_DONE, LOG_FAILED };
+#define LOG_SAMPLES    64
+#define LOG_REPLY_MS   300
+#define LOG_TRIES      3
+#define ERASE_STALL_MS 1500
+#define ERASE_WAIT_MS  3500
+
+enum {
+	LOG_START,
+	LOG_WAIT,
+	LOG_PAUSED,
+	LOG_DONE,
+	LOG_FAILED
+};
+
 static uint8_t log_state = LOG_FAILED, log_tries;
 static uint32_t log_t, log_records;
 static uint32_t log_time[LOG_SAMPLES];
@@ -377,7 +402,8 @@ static bool erased;
 static bool flash_cmd(uint8_t sub, uint8_t arg)
 {
 	uint8_t c[2] = { sub, arg }, b[NANOHUB_PAYLOAD_MAX];
-	unsigned n = nanohub_sensor_config(b, NANOHUB_SENSOR_CUSTOM_FLASH, NANOHUB_CMD_CFG_DATA, 0, 0, c, sizeof c);
+	unsigned n = nanohub_sensor_config(b, NANOHUB_SENSOR_CUSTOM_FLASH, NANOHUB_CMD_CFG_DATA, 0,
+					   0, c, sizeof c);
 	return present && exchange(NANOHUB_WRITE, b, n) >= 0;
 }
 
@@ -427,7 +453,8 @@ static void log_event(const struct nanohub_event *ev)
 
 static void log_poll(void)
 {
-	if (log_state == LOG_START || (log_state == LOG_PAUSED && LOG_SAMPLES - (log_head - log_tail) >= 10)) {
+	if (log_state == LOG_START ||
+	    (log_state == LOG_PAUSED && LOG_SAMPLES - (log_head - log_tail) >= 10)) {
 		log_request();
 	} else if (log_state == LOG_WAIT && time_ms() - log_t >= LOG_REPLY_MS) {
 		/* A request the hub got while busy is dropped without a reply. */
@@ -499,16 +526,17 @@ static bool want_tilt, want_hr, want_accel, want_light;
  * the fuel gauge, the band log, or Timepiece. The tilt, touch and app messages still
  * come, and a read takes in whatever else is waiting. The hub starts
  * unmasked. */
-#define FLUSH_MS	2000
-#define MASK_TRIES	3
-#define MASK_RETRY_MS	1000
+#define FLUSH_MS      2000
+#define MASK_TRIES    3
+#define MASK_RETRY_MS 1000
 static bool asleep, ending, mask_on = true, masked, mask_known, mask_failed;
 static uint32_t flush_t, mask_t, mask_errors;
 
 static bool mask_wanted(void)
 {
 	uint32_t now = time_ms();
-	if (!mask_on || !asleep || ending || want_hr || hr_on || want_light || light_on || want_accel || accel_on)
+	if (!mask_on || !asleep || ending || want_hr || hr_on || want_light || light_on ||
+	    want_accel || accel_on)
 		return false;
 	if (log_state == LOG_START || log_state == LOG_WAIT)
 		return false;
@@ -522,7 +550,8 @@ static bool mask_wanted(void)
 static void mask_update(void)
 {
 	bool want = mask_wanted();
-	if (!present || (mask_known && want == masked) || (mask_failed && time_ms() - mask_t < MASK_RETRY_MS))
+	if (!present || (mask_known && want == masked) ||
+	    (mask_failed && time_ms() - mask_t < MASK_RETRY_MS))
 		return;
 	uint8_t b[1] = { NANOHUB_INT_NONWAKEUP };
 	for (int i = 0; i < MASK_TRIES; i++) {
@@ -571,9 +600,11 @@ static void nanohub_flush_steps(void)
  * read once after boot for the steps taken while the watch was off. */
 static void enable_steps(void)
 {
-	if (!configure(NANOHUB_SENSOR_STEPS, NANOHUB_CMD_ENABLE, NANOHUB_RATE_ON_CHANGE, steps_latency_ns()))
+	if (!configure(NANOHUB_SENSOR_STEPS, NANOHUB_CMD_ENABLE, NANOHUB_RATE_ON_CHANGE,
+		       steps_latency_ns()))
 		log_printf("hub: step counter not enabled\n");
-	if (!configure(NANOHUB_SENSOR_STEPS_TODAY, NANOHUB_CMD_ENABLE, NANOHUB_RATE_ON_CHANGE, steps_latency_ns()))
+	if (!configure(NANOHUB_SENSOR_STEPS_TODAY, NANOHUB_CMD_ENABLE, NANOHUB_RATE_ON_CHANGE,
+		       steps_latency_ns()))
 		log_printf("hub: steps today not enabled\n");
 }
 
@@ -590,13 +621,18 @@ static void apply_state(void)
 	/* The steps row on the hub's display. */
 	static const uint8_t steps_row[26] = { 0, 1, 1, 1 };
 	uint8_t b[NANOHUB_PAYLOAD_MAX];
-	unsigned n = nanohub_sensor_config(b, NANOHUB_SENSOR_LCD_A, NANOHUB_CMD_CFG_DATA, 0, 0, steps_row, sizeof steps_row);
+	unsigned n = nanohub_sensor_config(b, NANOHUB_SENSOR_LCD_A, NANOHUB_CMD_CFG_DATA, 0, 0,
+					   steps_row, sizeof steps_row);
 	if (present && exchange(NANOHUB_WRITE, b, n) < 0)
 		log_printf("hub: steps row not set\n");
-	tilt_on = want_tilt && configure(NANOHUB_SENSOR_HAND_UP, NANOHUB_CMD_ENABLE, NANOHUB_RATE_ON_CHANGE, 0);
-	hr_on = want_hr && configure(NANOHUB_SENSOR_HEART_RATE, NANOHUB_CMD_ENABLE, NANOHUB_RATE_ON_CHANGE, hr_latency_ns());
-	accel_on = want_accel && configure(NANOHUB_SENSOR_ACCEL, NANOHUB_CMD_ENABLE, NANOHUB_HZ(10), 0);
-	light_on = want_light && configure(NANOHUB_SENSOR_LIGHT, NANOHUB_CMD_ENABLE, NANOHUB_RATE_ON_CHANGE, 0);
+	tilt_on = want_tilt &&
+		  configure(NANOHUB_SENSOR_HAND_UP, NANOHUB_CMD_ENABLE, NANOHUB_RATE_ON_CHANGE, 0);
+	hr_on = want_hr && configure(NANOHUB_SENSOR_HEART_RATE, NANOHUB_CMD_ENABLE,
+				     NANOHUB_RATE_ON_CHANGE, hr_latency_ns());
+	accel_on = want_accel &&
+		   configure(NANOHUB_SENSOR_ACCEL, NANOHUB_CMD_ENABLE, NANOHUB_HZ(10), 0);
+	light_on = want_light &&
+		   configure(NANOHUB_SENSOR_LIGHT, NANOHUB_CMD_ENABLE, NANOHUB_RATE_ON_CHANGE, 0);
 	if (asleep)
 		send_mode(MODE_SUSPEND);
 	mask_update();
@@ -727,14 +763,22 @@ static bool get_gauge(struct hub_gauge *g)
 	return have_gauge;
 }
 
-static uint32_t nanohub_steps(void) { return steps; }
-static uint32_t nanohub_steps_today(void) { return steps_today; }
+static uint32_t nanohub_steps(void)
+{
+	return steps;
+}
+
+static uint32_t nanohub_steps_today(void)
+{
+	return steps_today;
+}
 
 /* What the hub's LCD shows as steps today. */
 static void nanohub_sync_steps_today(uint32_t v)
 {
 	uint8_t b[NANOHUB_PAYLOAD_MAX];
-	unsigned n = nanohub_sensor_config(b, NANOHUB_SENSOR_STEPS_TODAY, NANOHUB_CMD_CFG_DATA, 0, 0, (const uint8_t *)&v, 4);
+	unsigned n = nanohub_sensor_config(b, NANOHUB_SENSOR_STEPS_TODAY, NANOHUB_CMD_CFG_DATA, 0,
+					   0, (const uint8_t *)&v, 4);
 	if (present && exchange(NANOHUB_WRITE, b, n) >= 0)
 		steps_today = v;
 }
@@ -749,7 +793,8 @@ static void nanohub_heart_rate_on(bool on)
 	heart_readings = 0;
 	heart_kept = HUB_NONE;
 	hr_accept_reset(&heart_accept);
-	if (configure(NANOHUB_SENSOR_HEART_RATE, on ? NANOHUB_CMD_ENABLE : NANOHUB_CMD_DISABLE, NANOHUB_RATE_ON_CHANGE, hr_latency_ns()))
+	if (configure(NANOHUB_SENSOR_HEART_RATE, on ? NANOHUB_CMD_ENABLE : NANOHUB_CMD_DISABLE,
+		      NANOHUB_RATE_ON_CHANGE, hr_latency_ns()))
 		hr_on = on;
 	else
 		log_printf("hub: heart rate %s not taken\n", on ? "on" : "off");
@@ -779,7 +824,8 @@ static bool nanohub_tilt_on(bool on)
 	want_tilt = on;
 	if (on == tilt_on)
 		return true;
-	if (!configure(NANOHUB_SENSOR_HAND_UP, on ? NANOHUB_CMD_ENABLE : NANOHUB_CMD_DISABLE, NANOHUB_RATE_ON_CHANGE, 0))
+	if (!configure(NANOHUB_SENSOR_HAND_UP, on ? NANOHUB_CMD_ENABLE : NANOHUB_CMD_DISABLE,
+		       NANOHUB_RATE_ON_CHANGE, 0))
 		return false;
 	tilt_on = on;
 	return true;
@@ -799,7 +845,8 @@ static void nanohub_accel_on(bool on)
 		return;
 	have_accel = false;
 	mask_update();
-	refused = !configure(NANOHUB_SENSOR_ACCEL, on ? NANOHUB_CMD_ENABLE : NANOHUB_CMD_DISABLE, NANOHUB_HZ(10), 0);
+	refused = !configure(NANOHUB_SENSOR_ACCEL, on ? NANOHUB_CMD_ENABLE : NANOHUB_CMD_DISABLE,
+			     NANOHUB_HZ(10), 0);
 	refused_t = now;
 	if (!refused)
 		accel_on = on;
@@ -851,7 +898,8 @@ static void nanohub_screen(bool on)
 	set_mode(on ? MODE_NORMAL : MODE_AMBIENT);
 	enable_steps();
 	if (hr_on)
-		configure(NANOHUB_SENSOR_HEART_RATE, NANOHUB_CMD_ENABLE, NANOHUB_RATE_ON_CHANGE, hr_latency_ns());
+		configure(NANOHUB_SENSOR_HEART_RATE, NANOHUB_CMD_ENABLE, NANOHUB_RATE_ON_CHANGE,
+			  hr_latency_ns());
 	if (on) {
 		nanohub_flush_steps();
 		if (hr_on)
@@ -878,7 +926,8 @@ static void nanohub_timepiece(void)
 		uint8_t frame[26] = { 1, 5 };
 		frame[25] = 1;
 		uint8_t b[NANOHUB_PAYLOAD_MAX];
-		unsigned n = nanohub_sensor_config(b, NANOHUB_SENSOR_LCD_A, NANOHUB_CMD_CFG_DATA, 0, 0, frame, sizeof frame);
+		unsigned n = nanohub_sensor_config(b, NANOHUB_SENSOR_LCD_A, NANOHUB_CMD_CFG_DATA, 0,
+						   0, frame, sizeof frame);
 		if (exchange(NANOHUB_WRITE, b, n) < 0)
 			log_printf("hub: idle frame not set\n");
 	}
@@ -892,11 +941,11 @@ static void nanohub_timepiece(void)
  * calories, distance and pace), shown in ambient mode; the hub runs the
  * clock itself, so changes go at most every WORKOUT_MS. The end puts the
  * idle frame back. */
-#define WORKOUT_MS		10000
-#define FRAME_IDLE		5
-#define FRAME_WORKOUT		6
-#define STATE_RUNNING		2
-#define STATE_STOPPED		4
+#define WORKOUT_MS    10000
+#define FRAME_IDLE    5
+#define FRAME_WORKOUT 6
+#define STATE_RUNNING 2
+#define STATE_STOPPED 4
 
 static bool workout_shown;
 static uint32_t workout_t;
@@ -907,7 +956,8 @@ static void nanohub_workout(bool running, uint32_t seconds, uint32_t distance_m,
 	if (!present || (!running && !workout_shown) ||
 	    (running && workout_shown && now - workout_t < WORKOUT_MS))
 		return;
-	uint8_t f[26] = { 1, running ? FRAME_WORKOUT : FRAME_IDLE, running ? STATE_RUNNING : STATE_STOPPED };
+	uint8_t f[26] = { 1, running ? FRAME_WORKOUT : FRAME_IDLE,
+			  running ? STATE_RUNNING : STATE_STOPPED };
 	if (running) {
 		uint32_t ms = seconds * 1000, pace = distance_m ? seconds * 1000 / distance_m : 0;
 		float km = (float)distance_m / 1000.0f;
@@ -919,7 +969,8 @@ static void nanohub_workout(bool running, uint32_t seconds, uint32_t distance_m,
 	}
 	f[25] = 1;
 	uint8_t b[NANOHUB_PAYLOAD_MAX];
-	unsigned n = nanohub_sensor_config(b, NANOHUB_SENSOR_LCD_A, NANOHUB_CMD_CFG_DATA, 0, 0, f, sizeof f);
+	unsigned n = nanohub_sensor_config(b, NANOHUB_SENSOR_LCD_A, NANOHUB_CMD_CFG_DATA, 0, 0, f,
+					   sizeof f);
 	if (exchange(NANOHUB_WRITE, b, n) < 0)
 		return;
 	workout_shown = running;
@@ -938,12 +989,16 @@ static void nanohub_status(say_fn say)
 {
 	say("hub: nanohub hw %08lx fw %08lx, %s, mode %u, %lu events (%lu answers with more, %lu unknown sizes, %lu cut "
 	    "short), %lu errors\n",
-	    versions[0], versions[1], present ? "up" : "not up", mode, events, batched, unknown, bad, errors);
-	say("hub: its own log %lu warnings and %lu errors, steps %ld today %ld, gauge %s %lu mV %lu%%\n", hub_warnings, hub_errors,
-	    (long)steps, (long)steps_today, have_gauge ? "" : "none", gauge.mv, gauge.percent);
+	    versions[0], versions[1], present ? "up" : "not up", mode, events, batched, unknown,
+	    bad, errors);
+	say("hub: its own log %lu warnings and %lu errors, steps %ld today %ld, gauge %s %lu mV %lu%%\n",
+	    hub_warnings, hub_errors, (long)steps, (long)steps_today, have_gauge ? "" : "none",
+	    gauge.mv, gauge.percent);
 	say("hub: non-wakeup interrupt %s%s, %lu mask errors, %lu failed tries, turnaround %lu us\n",
-	    !mask_known ? "unknown" : masked ? "masked" : "unmasked", mask_on ? "" : " (masking off)", mask_errors,
-	    failed_tries, turnaround_us);
+	    !mask_known ? "unknown" :
+	    masked      ? "masked" :
+			  "unmasked",
+	    mask_on ? "" : " (masking off)", mask_errors, failed_tries, turnaround_us);
 }
 
 /* mask 0 keeps the non-wakeup interrupt unmasked asleep, and
@@ -983,17 +1038,33 @@ static void light_set(bool on)
 	if (on && refused && now - refused_t < LIGHT_RETRY_MS)
 		return;
 	mask_update();
-	if (configure(NANOHUB_SENSOR_LIGHT, on ? NANOHUB_CMD_ENABLE : NANOHUB_CMD_DISABLE, NANOHUB_RATE_ON_CHANGE, 0))
+	if (configure(NANOHUB_SENSOR_LIGHT, on ? NANOHUB_CMD_ENABLE : NANOHUB_CMD_DISABLE,
+		      NANOHUB_RATE_ON_CHANGE, 0))
 		light_on = on;
 	refused = on && !light_on;
 	refused_t = now;
 	mask_update();
 }
 
-static bool nanohub_light_init(void) { return true; }
-static void nanohub_light_start(void) { light_set(true); }
-static int32_t nanohub_light_finish(void) { return light_on ? lux : -1; }
-static void nanohub_light_keep(bool on) { light_set(on); }
+static bool nanohub_light_init(void)
+{
+	return true;
+}
+
+static void nanohub_light_start(void)
+{
+	light_set(true);
+}
+
+static int32_t nanohub_light_finish(void)
+{
+	return light_on ? lux : -1;
+}
+
+static void nanohub_light_keep(bool on)
+{
+	light_set(on);
+}
 
 const struct light_driver light_nanohub = {
 	.init = nanohub_light_init,

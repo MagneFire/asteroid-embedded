@@ -4,7 +4,13 @@
 #include "soc/bq27421.h"
 
 static int failures;
-#define CHECK(x) do { if (!(x)) { printf("%s:%d: %s\n", __FILE__, __LINE__, #x); failures++; } } while (0)
+#define CHECK(x)                                                       \
+	do {                                                           \
+		if (!(x)) {                                            \
+			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
+			failures++;                                    \
+		}                                                      \
+	} while (0)
 
 static uint8_t regs[0x62];
 static uint16_t type = BQ27421_TYPE, status = 0x2080, last_sub;
@@ -13,7 +19,10 @@ static unsigned unseal_keys, waited;
 /* Data memory blocks 0 of the Registers and State classes. */
 static uint8_t mem_regs[32], mem_state[32];
 
-static uint8_t *block(void) { return regs[BQ27421_DATA_CLASS] == BQ27421_CLASS_REGISTERS ? mem_regs : mem_state; }
+static uint8_t *block(void)
+{
+	return regs[BQ27421_DATA_CLASS] == BQ27421_CLASS_REGISTERS ? mem_regs : mem_state;
+}
 
 static uint8_t sum(const uint8_t *b)
 {
@@ -35,7 +44,9 @@ static int rd(uint8_t reg, uint8_t *buf, unsigned n)
 	if (fail)
 		return -1;
 	if (reg == BQ27421_CONTROL)
-		put(BQ27421_CONTROL, last_sub == BQ27421_DEVICE_TYPE ? type : last_sub == 0 ? status : 0xffff);
+		put(BQ27421_CONTROL, last_sub == BQ27421_DEVICE_TYPE ? type :
+				     last_sub == 0                   ? status :
+								       0xffff);
 	if (reg >= BQ27421_BLOCK_DATA && reg < BQ27421_BLOCK_SUM)
 		memcpy(regs + BQ27421_BLOCK_DATA, block(), 32);
 	if (reg == BQ27421_BLOCK_SUM)
@@ -72,7 +83,10 @@ static int wr(uint8_t reg, const uint8_t *buf, unsigned n)
 	return 0;
 }
 
-static void wait(unsigned ms) { waited += ms; }
+static void wait(unsigned ms)
+{
+	waited += ms;
+}
 
 static const struct bq27421_io io = { rd, wr, wait };
 
@@ -95,7 +109,8 @@ int main(void)
 	put(BQ27421_SOC, 87);
 	struct bq27421_reading r;
 	CHECK(bq27421_read(&io, &r) == 0);
-	CHECK(r.mv == 4123 && r.soc == 87 && r.avg_ma == 150 && r.decidegrees == 250 && r.flags == BQ27421_FLAG_BAT_DET);
+	CHECK(r.mv == 4123 && r.soc == 87 && r.avg_ma == 150 && r.decidegrees == 250 &&
+	      r.flags == BQ27421_FLAG_BAT_DET);
 	/* Discharging is negative, below 0 C too. */
 	put(BQ27421_AVG_CURRENT, (uint16_t)-42);
 	put(BQ27421_TEMP, 2682);
@@ -117,7 +132,8 @@ int main(void)
 	mem_state[3] = 0x11;
 	unseal_keys = 0;
 	CHECK(bq27421_power_off_data(&io) == 0);
-	CHECK(mem_regs[0] == 0x20 && mem_regs[1] == 0xf8 && mem_state[2] == 0x03 && mem_state[3] == 0x11);
+	CHECK(mem_regs[0] == 0x20 && mem_regs[1] == 0xf8 && mem_state[2] == 0x03 &&
+	      mem_state[3] == 0x11);
 	CHECK(!(regs[BQ27421_FLAGS] & BQ27421_FLAG_CFGUPMODE) && !(status & BQ27421_STATUS_SS));
 	/* Still sealed after the keys: nothing written. */
 	status |= BQ27421_STATUS_SS;

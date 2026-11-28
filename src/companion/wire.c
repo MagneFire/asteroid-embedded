@@ -1,7 +1,10 @@
 #include <string.h>
 #include "wire.h"
 
-static uint16_t le16(const uint8_t *p) { return (uint16_t)(p[0] | p[1] << 8); }
+static uint16_t le16(const uint8_t *p)
+{
+	return (uint16_t)(p[0] | p[1] << 8);
+}
 
 static void put16(uint8_t *p, unsigned v)
 {
@@ -49,8 +52,15 @@ enum wire_error wire_header_get(const uint8_t *h, struct wire_header *out)
 	return out->len > WIRE_PAYLOAD_MAX ? WIRE_TOO_LONG : WIRE_OK;
 }
 
-unsigned wire_write_parts(unsigned len) { return (len + WIRE_HEADER + WIRE_WRITE_PART - 1) / WIRE_WRITE_PART; }
-unsigned wire_read_parts(unsigned len) { return (len + WIRE_HEADER + WIRE_READ_PART - 1) / WIRE_READ_PART; }
+unsigned wire_write_parts(unsigned len)
+{
+	return (len + WIRE_HEADER + WIRE_WRITE_PART - 1) / WIRE_WRITE_PART;
+}
+
+unsigned wire_read_parts(unsigned len)
+{
+	return (len + WIRE_HEADER + WIRE_READ_PART - 1) / WIRE_READ_PART;
+}
 
 void wire_rx_start(struct wire_rx *r)
 {
@@ -102,8 +112,8 @@ bool wire_seq_take(struct wire_seq *s, const struct wire_header *h)
 
 static bool raw_channel(uint16_t chan)
 {
-	return (chan >= WIRE_CHAN_FACTORY && chan <= WIRE_CHAN_BATCH) || chan == WIRE_CHAN_IGNORED ||
-	       chan == WIRE_CHAN_MARK;
+	return (chan >= WIRE_CHAN_FACTORY && chan <= WIRE_CHAN_BATCH) ||
+	       chan == WIRE_CHAN_IGNORED || chan == WIRE_CHAN_MARK;
 }
 
 bool wire_unwrap(const uint8_t *p, unsigned n, struct wire_msg *m)
@@ -124,9 +134,13 @@ bool wire_unwrap(const uint8_t *p, unsigned n, struct wire_msg *m)
 	return true;
 }
 
-uint16_t wire_reply_chan(uint16_t chan) { return chan <= WIRE_CHAN_DATA ? chan : WIRE_CHAN_DATA; }
+uint16_t wire_reply_chan(uint16_t chan)
+{
+	return chan <= WIRE_CHAN_DATA ? chan : WIRE_CHAN_DATA;
+}
 
-unsigned wire_wrap(uint8_t *out, unsigned cap, uint16_t chan, uint16_t id, const uint8_t *body, unsigned len)
+unsigned wire_wrap(uint8_t *out, unsigned cap, uint16_t chan, uint16_t id, const uint8_t *body,
+		   unsigned len)
 {
 	if (len > WIRE_PAYLOAD_MAX - 8 || cap < 8 + len)
 		return 0;

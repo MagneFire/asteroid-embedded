@@ -3,8 +3,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define BLE_NPL_OS_ALIGNMENT	4
-#define BLE_NPL_TIME_FOREVER	UINT32_MAX
+#define BLE_NPL_OS_ALIGNMENT 4
+#define BLE_NPL_TIME_FOREVER UINT32_MAX
 
 typedef uint32_t ble_npl_time_t;
 typedef int32_t ble_npl_stime_t;

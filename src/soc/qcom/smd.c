@@ -4,7 +4,7 @@
 #include "asteroid.h"
 #include "smd.h"
 
-#define FULL_RESERVE	4
+#define FULL_RESERVE 4
 
 uint32_t smd_read_avail(const struct smd_chan *c)
 {
@@ -86,7 +86,10 @@ int smd_packet_read(struct smd_chan *c, void *buf, uint32_t max)
 	return len <= max ? (int)len : -1;
 }
 
-bool smd_read_kick_wanted(const struct smd_chan *c) { return !c->recv->block_read_intr; }
+bool smd_read_kick_wanted(const struct smd_chan *c)
+{
+	return !c->recv->block_read_intr;
+}
 
 void smd_flags_seen(struct smd_chan *c)
 {

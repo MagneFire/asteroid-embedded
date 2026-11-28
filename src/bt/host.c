@@ -15,10 +15,10 @@
 #include "mbedtls/memory_buffer_alloc.h"
 #include "bt.h"
 
-#define ADV_ITVL_MIN	BLE_GAP_ADV_ITVL_MS(100)
-#define ADV_ITVL_MAX	BLE_GAP_ADV_ITVL_MS(150)
+#define ADV_ITVL_MIN     BLE_GAP_ADV_ITVL_MS(100)
+#define ADV_ITVL_MAX     BLE_GAP_ADV_ITVL_MS(150)
 #define BATTERY_CHECK_MS 60000
-#define SYNC_TIMEOUT_MS	10000
+#define SYNC_TIMEOUT_MS  10000
 
 static bool initialised, host_on;
 static enum bt_host_state state;
@@ -39,12 +39,12 @@ static struct bt_params params = { 24, 40, 4, 500 };
 
 /* Asking again costs a wakeup, staying at latency 0 costs radio listens
  * for the rest of the connection, so the watch never stops asking. */
-#define PARAMS_RETRY_MS	5000
-#define PARAMS_RETRY_MAX_MS	640000
-#define PARAMS_HELD_MS	60000
+#define PARAMS_RETRY_MS     5000
+#define PARAMS_RETRY_MAX_MS 640000
+#define PARAMS_HELD_MS      60000
 /* A phone can accept the request without ever applying it, and NimBLE
  * reports nothing then. */
-#define PARAMS_PENDING_MS	40000
+#define PARAMS_PENDING_MS 40000
 static uint32_t params_at;
 static uint32_t params_wait = PARAMS_RETRY_MS;
 static uint32_t params_held_at;
@@ -112,8 +112,8 @@ void bt_host_get_params(struct bt_params *p)
 
 static void log_addr(const char *what, const ble_addr_t *a)
 {
-	log_printf("bt: %s %02x:%02x:%02x:%02x:%02x:%02x (type %u)\n", what, a->val[5], a->val[4], a->val[3], a->val[2],
-		   a->val[1], a->val[0], a->type);
+	log_printf("bt: %s %02x:%02x:%02x:%02x:%02x:%02x (type %u)\n", what, a->val[5], a->val[4],
+		   a->val[3], a->val[2], a->val[1], a->val[0], a->type);
 }
 
 /* The number shown while pairing, and whether it waits for the user to
@@ -137,7 +137,8 @@ void bt_pairing_reply(bool accept)
 	if (comparing) {
 		struct ble_sm_io io = { .action = BLE_SM_IOACT_NUMCMP, .numcmp_accept = accept };
 		int rc = ble_sm_inject_io(pairing_conn, &io);
-		log_printf("bt: pairing, compare %s%s\n", accept ? "accepted" : "rejected", rc ? " (failed)" : "");
+		log_printf("bt: pairing, compare %s%s\n", accept ? "accepted" : "rejected",
+			   rc ? " (failed)" : "");
 		comparing = false;
 	} else if (!accept) {
 		ble_gap_terminate(pairing_conn, BLE_ERR_REM_USER_CONN_TERM);
@@ -188,9 +189,10 @@ static int gap_event(struct ble_gap_event *ev, void *arg)
 			struct ble_store_key_sec k = { .peer_addr = d.peer_id_addr };
 			struct ble_store_value_sec v;
 			log_addr("connected to", &d.peer_ota_addr);
-			log_addr(ble_store_read_peer_sec(&k, &v) ? "no keys for" : "keys kept for", &d.peer_id_addr);
-			log_printf("bt: interval %u x 1.25 ms, latency %u, timeout %u x 10 ms\n", d.conn_itvl, d.conn_latency,
-				   d.supervision_timeout);
+			log_addr(ble_store_read_peer_sec(&k, &v) ? "no keys for" : "keys kept for",
+				 &d.peer_id_addr);
+			log_printf("bt: interval %u x 1.25 ms, latency %u, timeout %u x 10 ms\n",
+				   d.conn_itvl, d.conn_latency, d.supervision_timeout);
 		}
 		/* The phone may not ask for more than the default 23 bytes, which
 		 * splits every longer write and notification into many packets. */
@@ -212,8 +214,10 @@ static int gap_event(struct ble_gap_event *ev, void *arg)
 		break;
 	case BLE_GAP_EVENT_CONN_UPDATE:
 		if (!ble_gap_conn_find(ev->conn_update.conn_handle, &d)) {
-			log_printf("bt: connection update %d, interval %u, latency %u, timeout %u\n", ev->conn_update.status,
-				   d.conn_itvl, d.conn_latency, d.supervision_timeout);
+			log_printf(
+				"bt: connection update %d, interval %u, latency %u, timeout %u\n",
+				ev->conn_update.status, d.conn_itvl, d.conn_latency,
+				d.supervision_timeout);
 			if (d.conn_latency >= params.latency) {
 				if (!params_held) {
 					params_held = true;
@@ -223,7 +227,8 @@ static int gap_event(struct ble_gap_event *ev, void *arg)
 			} else {
 				/* Going back after the latency held a while is the
 				 * phone's own update, not a fight over parameters. */
-				bool held = params_held && time_ms() - params_held_at >= PARAMS_HELD_MS;
+				bool held = params_held &&
+					    time_ms() - params_held_at >= PARAMS_HELD_MS;
 				params_held = false;
 				if (d.sec_state.encrypted) {
 					if (held)
@@ -241,9 +246,11 @@ static int gap_event(struct ble_gap_event *ev, void *arg)
 		passkey = -1;
 		comparing = false;
 		if (!ble_gap_conn_find(ev->enc_change.conn_handle, &d)) {
-			log_printf("bt: encryption %d: encrypted %u, authenticated %u, bonded %u, key size %u\n",
-				   ev->enc_change.status, d.sec_state.encrypted, d.sec_state.authenticated,
-				   d.sec_state.bonded, d.sec_state.key_size);
+			log_printf(
+				"bt: encryption %d: encrypted %u, authenticated %u, bonded %u, key size %u\n",
+				ev->enc_change.status, d.sec_state.encrypted,
+				d.sec_state.authenticated, d.sec_state.bonded,
+				d.sec_state.key_size);
 			log_addr("peer identity", &d.peer_id_addr);
 		}
 		if (!ev->enc_change.status) {
@@ -261,9 +268,11 @@ static int gap_event(struct ble_gap_event *ev, void *arg)
 		}
 		return BLE_GAP_REPEAT_PAIRING_RETRY;
 	case BLE_GAP_EVENT_SUBSCRIBE:
-		log_printf("bt: subscribe handle %u, notify %u, indicate %u\n", ev->subscribe.attr_handle,
-			   ev->subscribe.cur_notify, ev->subscribe.cur_indicate);
-		bt_gatt_subscribe(ev->subscribe.conn_handle, ev->subscribe.attr_handle, ev->subscribe.cur_notify);
+		log_printf("bt: subscribe handle %u, notify %u, indicate %u\n",
+			   ev->subscribe.attr_handle, ev->subscribe.cur_notify,
+			   ev->subscribe.cur_indicate);
+		bt_gatt_subscribe(ev->subscribe.conn_handle, ev->subscribe.attr_handle,
+				  ev->subscribe.cur_notify);
 		break;
 	case BLE_GAP_EVENT_MTU:
 		mtu = ev->mtu.value;

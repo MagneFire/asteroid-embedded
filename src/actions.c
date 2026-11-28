@@ -12,7 +12,7 @@
 
 /* Starting the radio holds up the main loop for a while, and the face
  * comes first. */
-#define BT_TAKE_MS	2000
+#define BT_TAKE_MS 2000
 
 static bool bt_lent;
 static struct sched_task bt_task;
@@ -69,7 +69,7 @@ void action_bluetooth_lend(bool to_ap, uint32_t now)
 /* The watch's own values, its boot history, and what the AP set: with
  * the AP off nothing sets the mode again. */
 static const char *const reset_keeps[] = { "bt.addr", "haptics.cal", "rtc_offset", "events",
-					   "ap.mode", "ap.zone", "ap.take", "ap.fade" };
+					   "ap.mode", "ap.zone",     "ap.take",    "ap.fade" };
 
 /* Everything else in the store goes, and the reboot starts every service
  * from what a first boot finds. Returns only if the store could not be
@@ -96,7 +96,8 @@ void action_setting_toggled(int s)
 		if (s == SETTING_BRIGHTNESS)
 			b = b >= 100 ? 25 : (b / 25 + 1) * 25;
 		else
-			b = s == UI_BRIGHTNESS_UP ? (b + 10 > 100 ? 100 : b + 10) : (b - 10 < 10 ? 10 : b - 10);
+			b = s == UI_BRIGHTNESS_UP ? (b + 10 > 100 ? 100 : b + 10) :
+						    (b - 10 < 10 ? 10 : b - 10);
 		setting_set(SETTING_BRIGHTNESS, b);
 		power_set_brightness();
 	} else if (s >= UI_WATCHFACE_FIRST && s < UI_WATCHFACE_FIRST + 2) {
@@ -133,7 +134,8 @@ void action_setting_toggled(int s)
 	} else if (s == UI_PAIR_REJECT || s == UI_PAIR_ACCEPT) {
 		bt_pairing_reply(s == UI_PAIR_ACCEPT);
 	} else if (s == UI_FORGET_PHONE) {
-		log_printf("bt: %s\n", bt_store_clear() ? "could not forget the phone" : "phone forgotten");
+		log_printf("bt: %s\n",
+			   bt_store_clear() ? "could not forget the phone" : "phone forgotten");
 		bt_host_disconnect();
 		ui_set_connected(bt_host_connected(), bt_store_bonded());
 #ifdef SOC_RESET_WATCH
@@ -183,7 +185,8 @@ void action_set_clock(int kind, int v)
 	rtc_write(epoch_from_civil(&c));
 	hub_set_time();
 	hands_set_time();
-	log_printf("clock set to %04lu-%02lu-%02lu %02lu:%02lu\n", c.year, c.month, c.day, c.hour, c.minute);
+	log_printf("clock set to %04lu-%02lu-%02lu %02lu:%02lu\n", c.year, c.month, c.day, c.hour,
+		   c.minute);
 }
 
 /* A setting set to a value from the UI, kept to the steps it offers. */
@@ -206,7 +209,8 @@ void action_setting_value(int s, int v)
 		setting_set(SETTING_HEIGHT, v);
 	} else if (s == SETTING_WEIGHT && v >= 30 && v <= 200) {
 		setting_set(SETTING_WEIGHT, v);
-	} else if (s == SETTING_HR_INTERVAL && (v == 0 || v == 5 || v == 10 || v == 30 || v == 60)) {
+	} else if (s == SETTING_HR_INTERVAL &&
+		   (v == 0 || v == 5 || v == 10 || v == 30 || v == 60)) {
 		setting_set(SETTING_HR_INTERVAL, v);
 	} else if (s == SETTING_AGE && v >= 10 && v <= 99) {
 		setting_set(SETTING_AGE, v);

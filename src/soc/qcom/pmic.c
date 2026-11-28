@@ -8,40 +8,42 @@
 #include "storage/storage.h"
 
 /* VADC channels (the block itself is below). */
-#define CHAN_USBIN		0
-#define CHAN_VBAT_SNS		6
-#define CHAN_VPH_PWR		7
-#define CHAN_REF_625MV		9
-#define CHAN_REF_1250MV		10
+#define CHAN_USBIN      0
+#define CHAN_VBAT_SNS   6
+#define CHAN_VPH_PWR    7
+#define CHAN_REF_625MV  9
+#define CHAN_REF_1250MV 10
 
-#define REVID_TYPE		0x000104
-#define REVID_SUBTYPE		0x000105
-#define PON_REASON1		0x000808
-#define PON_WARM_RESET_REASON1	0x00080a
-#define PON_WARM_RESET_REASON2	0x00080b
-#define PON_POFF_REASON1	0x00080c
-#define PON_POFF_REASON2	0x00080d
-#define PON_PS_HOLD_RESET_CTL	0x00085a
-#define PON_PS_HOLD_RESET_CTL2	0x00085b
-#define PON_PULL_CTL		0x000870
-#define PULL_RESIN_KPDPWR	0x03
-#define PON_KPDPWR_S1_TIMER	0x000840
-#define PON_KPDPWR_S2_TIMER	0x000841
-#define PON_KPDPWR_S2_CNTL	0x000842
-#define PON_KPDPWR_S2_CNTL2	0x000843
-#define RESET_TYPE_HARD		0x7
-#define RESET_TYPE_WARM		0x1
-#define RESET_TYPE_SHUTDOWN	0x4
-#define S2_RESET_EN		BIT(7)
-#define SMPS2_MODE		0x011745
-#define SMPS_MODE_AUTO		0x40
+#define REVID_TYPE             0x000104
+#define REVID_SUBTYPE          0x000105
+#define PON_REASON1            0x000808
+#define PON_WARM_RESET_REASON1 0x00080a
+#define PON_WARM_RESET_REASON2 0x00080b
+#define PON_POFF_REASON1       0x00080c
+#define PON_POFF_REASON2       0x00080d
+#define PON_PS_HOLD_RESET_CTL  0x00085a
+#define PON_PS_HOLD_RESET_CTL2 0x00085b
+#define PON_PULL_CTL           0x000870
+#define PULL_RESIN_KPDPWR      0x03
+#define PON_KPDPWR_S1_TIMER    0x000840
+#define PON_KPDPWR_S2_TIMER    0x000841
+#define PON_KPDPWR_S2_CNTL     0x000842
+#define PON_KPDPWR_S2_CNTL2    0x000843
+#define RESET_TYPE_HARD        0x7
+#define RESET_TYPE_WARM        0x1
+#define RESET_TYPE_SHUTDOWN    0x4
+#define S2_RESET_EN            BIT(7)
+#define SMPS2_MODE             0x011745
+#define SMPS_MODE_AUTO         0x40
 
 static char reason[256];
 
 /* PON_REASON1 bits, then the bits shared by the warm reset and power-off
  * reason registers (first byte, second byte), as qpnp-power-on names them. */
-static const char *const pon_names[8] = { "hard-reset", "smpl", "rtc", "dc", "usb", "pon1", "cbl", "kpd" };
-static const char *const off_names1[8] = { "soft", "ps-hold", "pmic-wd", "gp1", "gp2", "kpd+resin", "resin", "kpd" };
+static const char *const pon_names[8] = { "hard-reset", "smpl", "rtc", "dc",
+					  "usb",        "pon1", "cbl", "kpd" };
+static const char *const off_names1[8] = { "soft", "ps-hold",   "pmic-wd", "gp1",
+					   "gp2",  "kpd+resin", "resin",   "kpd" };
 static const char *const off_names2[8] = { 0, 0, 0, "charger", "tft", "uvlo", "otst3", "stage3" };
 
 static void names(char *s, size_t cap, uint8_t bits, const char *const *table)
@@ -56,7 +58,8 @@ static void names(char *s, size_t cap, uint8_t bits, const char *const *table)
  * 10 ms more on the S2 timer, as the vendor trees set it. */
 static void key_reset(uint16_t ms)
 {
-	static const uint16_t s1_ms[16] = { 0, 32, 56, 80, 138, 184, 272, 408, 608, 904, 1352, 2048, 3072, 4480, 6720, 10256 };
+	static const uint16_t s1_ms[16] = { 0,   32,  56,   80,   138,  184,  272,  408,
+					    608, 904, 1352, 2048, 3072, 4480, 6720, 10256 };
 	unsigned i = 15;
 	while (i && s1_ms[i] > ms)
 		i--;
@@ -66,21 +69,25 @@ static void key_reset(uint16_t ms)
 	pmic_write(PON_KPDPWR_S2_TIMER, 1);
 	pmic_write(PON_KPDPWR_S2_CNTL, RESET_TYPE_HARD);
 	pmic_write(PON_KPDPWR_S2_CNTL2, S2_RESET_EN);
-	snprintf(reason + strlen(reason), sizeof reason - strlen(reason), ", key reset %u ms", s1_ms[i]);
+	snprintf(reason + strlen(reason), sizeof reason - strlen(reason), ", key reset %u ms",
+		 s1_ms[i]);
 }
 
 void pmic_init(void)
 {
 	uint8_t type = pmic_read(REVID_TYPE), sub = pmic_read(REVID_SUBTYPE);
 	uint8_t pon = pmic_read(PON_REASON1);
-	uint8_t warm1 = pmic_read(PON_WARM_RESET_REASON1), warm2 = pmic_read(PON_WARM_RESET_REASON2);
+	uint8_t warm1 = pmic_read(PON_WARM_RESET_REASON1),
+		warm2 = pmic_read(PON_WARM_RESET_REASON2);
 	uint8_t poff1 = pmic_read(PON_POFF_REASON1), poff2 = pmic_read(PON_POFF_REASON2);
 	snprintf(reason, sizeof reason, "pmic type %02x.%02x pon %02x", type, sub, pon);
 	names(reason, sizeof reason, pon, pon_names);
-	snprintf(reason + strlen(reason), sizeof reason - strlen(reason), " warm %02x%02x", warm1, warm2);
+	snprintf(reason + strlen(reason), sizeof reason - strlen(reason), " warm %02x%02x", warm1,
+		 warm2);
 	names(reason, sizeof reason, warm1, off_names1);
 	names(reason, sizeof reason, warm2, off_names2);
-	snprintf(reason + strlen(reason), sizeof reason - strlen(reason), " poff %02x%02x", poff1, poff2);
+	snprintf(reason + strlen(reason), sizeof reason - strlen(reason), " poff %02x%02x", poff1,
+		 poff2);
 	names(reason, sizeof reason, poff1, off_names1);
 	names(reason, sizeof reason, poff2, off_names2);
 
@@ -110,16 +117,21 @@ void pmic_init(void)
 	 * the rail is below it. */
 	int c625 = pmic_vadc_raw(CHAN_REF_625MV, 0), c1250 = pmic_vadc_raw(CHAN_REF_1250MV, 0);
 	if (c625 >= 0 && c1250 > c625) {
-		int32_t vph = pmic_vadc_raw(CHAN_VPH_PWR, 2), vbat = pmic_vadc_raw(CHAN_VBAT_SNS, 2), usb = pmic_vadc_raw(CHAN_USBIN, 2);
+		int32_t vph = pmic_vadc_raw(CHAN_VPH_PWR, 2),
+			vbat = pmic_vadc_raw(CHAN_VBAT_SNS, 2), usb = pmic_vadc_raw(CHAN_USBIN, 2);
 #define MV(raw, div) (((625 + (int32_t)((raw) - c625) * 625 / (c1250 - c625))) * (div))
 		if (vph >= 0 && vbat >= 0 && usb >= 0)
-			snprintf(reason + strlen(reason), sizeof reason - strlen(reason), ", vph %ld mV, vbat_sns %ld mV, usb %ld mV",
-				 (long)MV(vph, 3), (long)MV(vbat, 3), (long)MV(usb, 20));
+			snprintf(reason + strlen(reason), sizeof reason - strlen(reason),
+				 ", vph %ld mV, vbat_sns %ld mV, usb %ld mV", (long)MV(vph, 3),
+				 (long)MV(vbat, 3), (long)MV(usb, 20));
 #undef MV
 	}
 }
 
-const char *boot_reason(void) { return reason; }
+const char *boot_reason(void)
+{
+	return reason;
+}
 
 /* Makes the next PS_HOLD drop power the watch off instead of resetting
  * it; the power key, or a charger, turns it back on. */
@@ -133,10 +145,10 @@ void power_off_arm(void)
 
 /* Power key: the PON block's real-time status, bit 0 = KPDPWR_N low,
  * bit 1 = RESIN_N low. */
-#define PON_INT_RT_STS		0x000810
-#define PON_KPDPWR		BIT(0)
-#define PON_RESIN		BIT(1)
-#define PON_KEYS		(PON_KPDPWR | (board->resin_key ? PON_RESIN : 0))
+#define PON_INT_RT_STS 0x000810
+#define PON_KPDPWR     BIT(0)
+#define PON_RESIN      BIT(1)
+#define PON_KEYS       (PON_KPDPWR | (board->resin_key ? PON_RESIN : 0))
 
 bool power_key(void)
 {
@@ -152,11 +164,11 @@ bool power_key(void)
  * MPM and so wakes the watch from its deepest sleep. The interrupt
  * handler only masks it at the arbiter: SPMI transfers belong to the main
  * loop, which acknowledges the press and unmasks it again. */
-#define PON_INT_SET_TYPE	0x000811
-#define PON_INT_POLARITY_HIGH	0x000812
-#define PON_INT_POLARITY_LOW	0x000813
-#define PON_INT_LATCHED_CLR	0x000814
-#define PON_INT_EN_SET		0x000815
+#define PON_INT_SET_TYPE      0x000811
+#define PON_INT_POLARITY_HIGH 0x000812
+#define PON_INT_POLARITY_LOW  0x000813
+#define PON_INT_LATCHED_CLR   0x000814
+#define PON_INT_EN_SET        0x000815
 
 static int pon_apid = -1, usb_apid = -1;
 static volatile bool key_irq, usb_irq;
@@ -168,7 +180,8 @@ static volatile unsigned key_gpio;
  * neither status bit set masks both. */
 static void spmi_periph_irq(void)
 {
-	bool key = pon_apid >= 0 && spmi_irq_status(pon_apid), usb = usb_apid >= 0 && spmi_irq_status(usb_apid);
+	bool key = pon_apid >= 0 && spmi_irq_status(pon_apid),
+	     usb = usb_apid >= 0 && spmi_irq_status(usb_apid);
 	if (key || !usb) {
 		if (pon_apid >= 0)
 			spmi_irq_enable(pon_apid, false);
@@ -255,16 +268,16 @@ bool power_key_irq(void)
 /* RTC: seconds since the epoch in four little-endian bytes; the counter
  * runs as long as the PMIC has power. Writes go through a stop/start of
  * the counter as the block requires. */
-#define RTC_CTRL		0x006046
-#define RTC_WRITE		0x006040
-#define RTC_READ		0x006048
-#define RTC_ENABLE		BIT(7)
+#define RTC_CTRL   0x006046
+#define RTC_WRITE  0x006040
+#define RTC_READ   0x006048
+#define RTC_ENABLE BIT(7)
 
 /* Where the RTC is the secure world's, a write of it hangs the chip, so
  * the time is kept as an offset to the counter in the store, as the
  * vendor's systems do. It is read once the eMMC is up; until then the
  * counter is given as it is. */
-#define KEY_RTC_OFFSET		"rtc_offset"
+#define KEY_RTC_OFFSET "rtc_offset"
 
 static int32_t rtc_offset;
 static bool rtc_offset_read;
@@ -299,7 +312,10 @@ uint32_t rtc_read(void)
 	return rtc_counter() + (uint32_t)rtc_offset;
 }
 
-bool rtc_valid(void) { return true; }
+bool rtc_valid(void)
+{
+	return true;
+}
 
 void rtc_write(uint32_t secs)
 {
@@ -311,7 +327,8 @@ void rtc_write(uint32_t secs)
 		return;
 	}
 	uint8_t ctrl = pmic_read(RTC_CTRL);
-	uint8_t b[4] = { (uint8_t)secs, (uint8_t)(secs >> 8), (uint8_t)(secs >> 16), (uint8_t)(secs >> 24) };
+	uint8_t b[4] = { (uint8_t)secs, (uint8_t)(secs >> 8), (uint8_t)(secs >> 16),
+			 (uint8_t)(secs >> 24) };
 	pmic_write(RTC_CTRL, ctrl & ~RTC_ENABLE);
 	spmi_write(RTC_WRITE, b, 4);
 	pmic_write(RTC_CTRL, ctrl | RTC_ENABLE);
@@ -320,19 +337,19 @@ void rtc_write(uint32_t secs)
 /* Voltage ADC: VBAT_SNS is the pack voltage divided by three; the
  * 0.625 V and 1.25 V references give the absolute calibration. settle is
  * the hardware settling time code, in steps of 100 us. */
-#define VADC			0x003100
-#define VADC_STATUS		(VADC + 0x08)
-#define VADC_MODE_CTRL		(VADC + 0x40)
-#define VADC_EN_CTL		(VADC + 0x46)
-#define VADC_CHAN_SEL		(VADC + 0x48)
-#define VADC_DIG_PARAM		(VADC + 0x50)
-#define VADC_HW_SETTLE		(VADC + 0x51)
-#define VADC_CONV_REQ		(VADC + 0x52)
-#define VADC_FAST_AVG_CTL	(VADC + 0x5a)
-#define VADC_DATA		(VADC + 0x60)
-#define CHAN_VBAT_SNS		6
-#define CHAN_REF_625MV		9
-#define CHAN_REF_1250MV		10
+#define VADC              0x003100
+#define VADC_STATUS       (VADC + 0x08)
+#define VADC_MODE_CTRL    (VADC + 0x40)
+#define VADC_EN_CTL       (VADC + 0x46)
+#define VADC_CHAN_SEL     (VADC + 0x48)
+#define VADC_DIG_PARAM    (VADC + 0x50)
+#define VADC_HW_SETTLE    (VADC + 0x51)
+#define VADC_CONV_REQ     (VADC + 0x52)
+#define VADC_FAST_AVG_CTL (VADC + 0x5a)
+#define VADC_DATA         (VADC + 0x60)
+#define CHAN_VBAT_SNS     6
+#define CHAN_REF_625MV    9
+#define CHAN_REF_1250MV   10
 
 int pmic_vadc_raw(uint8_t chan, uint8_t settle)
 {
@@ -372,73 +389,73 @@ uint32_t pmic_battery_mv(void)
  * limits for its cell and charging resumed 100 mV below full. Writes to the 0xd0-0xff test registers need SEC_ACCESS first.
  * The hardware end-of-charge logic is overridden, so the poll ends the
  * charge itself, trims the regulation voltage and restarts charging. */
-#define SMBB_CHGR		0x001000
-#define SMBB_BUCK		0x001100
-#define SMBB_BAT_IF		0x001200
-#define SMBB_USB		0x001300
-#define SMBB_MISC		0x001600
-#define SMBB_RT_STS		0x10
-#define SMBB_SEC_ACCESS		0xd0
-#define SMBB_SEC_UNLOCK		0xa5
-#define CHGR_VDD_MAX		(SMBB_CHGR + 0x40)
-#define CHGR_VDD_SAFE		(SMBB_CHGR + 0x41)
-#define CHGR_IBAT_MAX		(SMBB_CHGR + 0x44)
-#define CHGR_IBAT_SAFE		(SMBB_CHGR + 0x45)
-#define CHGR_VIN_MIN		(SMBB_CHGR + 0x47)
-#define CHGR_CHG_CTRL		(SMBB_CHGR + 0x49)
-#define CHGR_CHG_FAILED		(SMBB_CHGR + 0x4a)
-#define CHGR_IBAT_TERM		(SMBB_CHGR + 0x5b)
-#define CHGR_VBAT_DET		(SMBB_CHGR + 0x5d)
-#define CHGR_TCHG_MAX_EN	(SMBB_CHGR + 0x60)
-#define CHGR_TCHG_MAX		(SMBB_CHGR + 0x61)
-#define CHGR_WDOG_TIME		(SMBB_CHGR + 0x62)
-#define CHGR_TRICKLE_CLAMP	(SMBB_CHGR + 0xe3)
-#define CHGR_CHG_OVR0		(SMBB_CHGR + 0xed)
-#define CHGR_COMP_OVR1		(SMBB_CHGR + 0xee)
-#define BUCK_VBAT_REG_MODE	(SMBB_BUCK + 0x74)
-#define BUCK_VCHG_OV		(SMBB_BUCK + 0x77)
-#define BUCK_COMP_OVRIDE1	(SMBB_BUCK + 0xeb)
-#define BUCK_CTRL_TRIM1		(SMBB_BUCK + 0xf1)
-#define BAT_IF_PRES_STATUS	(SMBB_BAT_IF + 0x08)
-#define BAT_IF_BPD_CTRL		(SMBB_BAT_IF + 0x48)
-#define BAT_IF_VREF_THM_CTRL	(SMBB_BAT_IF + 0x4a)
-#define BAT_IF_BTC_CTRL		(SMBB_BAT_IF + 0x49)
-#define BTC_ENABLED		BIT(7)
-#define BAT_IF_BATFET_CTRL4	(SMBB_BAT_IF + 0x93)
-#define USB_OVP_CTL		(SMBB_USB + 0x42)
-#define USB_IMAX		(SMBB_USB + 0x44)
-#define USB_SUSP		(SMBB_USB + 0x47)
-#define USB_ENUM_T_STOP		(SMBB_USB + 0x4e)
-#define USB_OCP_THR		(SMBB_USB + 0x52)
-#define USB_CHG_GONE_REV_BST	(SMBB_USB + 0xed)
-#define MISC_REVISION2		(SMBB_MISC + 0x01)
-#define MISC_BOOT_DONE		(SMBB_MISC + 0x42)
-#define CHGR_RT_FAILED		BIT(6)
-#define CHGR_RT_FAST		BIT(5)
-#define CHGR_RT_TRICKLE		BIT(4)
-#define CHGR_RT_VBAT_DET_LOW	BIT(0)
-#define BUCK_RT_VDD_LOOP	BIT(6)
-#define BAT_IF_RT_FET_ON	BIT(2)
-#define BAT_IF_RT_TEMP_OK	BIT(1)
-#define BAT_IF_RT_PRESENT	BIT(0)
-#define USB_RT_CHG_GONE		BIT(2)
-#define USB_RT_VALID		BIT(1)
-#define CHG_EN			BIT(7)
-#define CHG_ON_BAT_FORCE	BIT(0)
-#define VDDMAX_MV		(vddmax_mv ? vddmax_mv : board->chg.vdd_max_mv)
-#define VDDSAFE_MV		(board->chg.vdd_safe_mv)
-#define VINMIN_MV		(board->chg.vin_min_mv)
-#define IBATMAX_MA		(ibatmax_ma ? ibatmax_ma : board->chg.ibat_max_ma)
-#define IBATSAFE_MA		(board->chg.ibat_safe_ma)
-#define ITERM_MA		(board->chg.iterm_ma)
-#define RESUME_DELTA_MV		100
-#define VBATDET_ERR_MV		50
-#define TCHG_MINS		150
-#define USB_WALL_MA		500
-#define RESUME_PERCENT		99
-#define EOC_PERIOD_MS		10000
-#define EOC_COUNT		10
-#define TRIM_MAX_DELTA_MV	80
+#define SMBB_CHGR            0x001000
+#define SMBB_BUCK            0x001100
+#define SMBB_BAT_IF          0x001200
+#define SMBB_USB             0x001300
+#define SMBB_MISC            0x001600
+#define SMBB_RT_STS          0x10
+#define SMBB_SEC_ACCESS      0xd0
+#define SMBB_SEC_UNLOCK      0xa5
+#define CHGR_VDD_MAX         (SMBB_CHGR + 0x40)
+#define CHGR_VDD_SAFE        (SMBB_CHGR + 0x41)
+#define CHGR_IBAT_MAX        (SMBB_CHGR + 0x44)
+#define CHGR_IBAT_SAFE       (SMBB_CHGR + 0x45)
+#define CHGR_VIN_MIN         (SMBB_CHGR + 0x47)
+#define CHGR_CHG_CTRL        (SMBB_CHGR + 0x49)
+#define CHGR_CHG_FAILED      (SMBB_CHGR + 0x4a)
+#define CHGR_IBAT_TERM       (SMBB_CHGR + 0x5b)
+#define CHGR_VBAT_DET        (SMBB_CHGR + 0x5d)
+#define CHGR_TCHG_MAX_EN     (SMBB_CHGR + 0x60)
+#define CHGR_TCHG_MAX        (SMBB_CHGR + 0x61)
+#define CHGR_WDOG_TIME       (SMBB_CHGR + 0x62)
+#define CHGR_TRICKLE_CLAMP   (SMBB_CHGR + 0xe3)
+#define CHGR_CHG_OVR0        (SMBB_CHGR + 0xed)
+#define CHGR_COMP_OVR1       (SMBB_CHGR + 0xee)
+#define BUCK_VBAT_REG_MODE   (SMBB_BUCK + 0x74)
+#define BUCK_VCHG_OV         (SMBB_BUCK + 0x77)
+#define BUCK_COMP_OVRIDE1    (SMBB_BUCK + 0xeb)
+#define BUCK_CTRL_TRIM1      (SMBB_BUCK + 0xf1)
+#define BAT_IF_PRES_STATUS   (SMBB_BAT_IF + 0x08)
+#define BAT_IF_BPD_CTRL      (SMBB_BAT_IF + 0x48)
+#define BAT_IF_VREF_THM_CTRL (SMBB_BAT_IF + 0x4a)
+#define BAT_IF_BTC_CTRL      (SMBB_BAT_IF + 0x49)
+#define BTC_ENABLED          BIT(7)
+#define BAT_IF_BATFET_CTRL4  (SMBB_BAT_IF + 0x93)
+#define USB_OVP_CTL          (SMBB_USB + 0x42)
+#define USB_IMAX             (SMBB_USB + 0x44)
+#define USB_SUSP             (SMBB_USB + 0x47)
+#define USB_ENUM_T_STOP      (SMBB_USB + 0x4e)
+#define USB_OCP_THR          (SMBB_USB + 0x52)
+#define USB_CHG_GONE_REV_BST (SMBB_USB + 0xed)
+#define MISC_REVISION2       (SMBB_MISC + 0x01)
+#define MISC_BOOT_DONE       (SMBB_MISC + 0x42)
+#define CHGR_RT_FAILED       BIT(6)
+#define CHGR_RT_FAST         BIT(5)
+#define CHGR_RT_TRICKLE      BIT(4)
+#define CHGR_RT_VBAT_DET_LOW BIT(0)
+#define BUCK_RT_VDD_LOOP     BIT(6)
+#define BAT_IF_RT_FET_ON     BIT(2)
+#define BAT_IF_RT_TEMP_OK    BIT(1)
+#define BAT_IF_RT_PRESENT    BIT(0)
+#define USB_RT_CHG_GONE      BIT(2)
+#define USB_RT_VALID         BIT(1)
+#define CHG_EN               BIT(7)
+#define CHG_ON_BAT_FORCE     BIT(0)
+#define VDDMAX_MV            (vddmax_mv ? vddmax_mv : board->chg.vdd_max_mv)
+#define VDDSAFE_MV           (board->chg.vdd_safe_mv)
+#define VINMIN_MV            (board->chg.vin_min_mv)
+#define IBATMAX_MA           (ibatmax_ma ? ibatmax_ma : board->chg.ibat_max_ma)
+#define IBATSAFE_MA          (board->chg.ibat_safe_ma)
+#define ITERM_MA             (board->chg.iterm_ma)
+#define RESUME_DELTA_MV      100
+#define VBATDET_ERR_MV       50
+#define TCHG_MINS            150
+#define USB_WALL_MA          500
+#define RESUME_PERCENT       99
+#define EOC_PERIOD_MS        10000
+#define EOC_COUNT            10
+#define TRIM_MAX_DELTA_MV    80
 
 /* The board's limits land on a register step; board.h's BOARD_CHG_CHECK
  * checks each table. */
@@ -497,7 +514,11 @@ static void vddmax_set(void)
 {
 	int32_t trim = trim_center + vddmax_delta_mv / 10;
 	pmic_write(CHGR_VDD_MAX, (VDDMAX_MV - 3240) / 10);
-	smbb_update_secure(BUCK_CTRL_TRIM1, 0xf0, (uint8_t)((trim < 0 ? 0 : trim > 15 ? 15 : trim) << 4));
+	smbb_update_secure(BUCK_CTRL_TRIM1, 0xf0,
+			   (uint8_t)((trim < 0  ? 0 :
+				      trim > 15 ? 15 :
+						  trim)
+				     << 4));
 }
 
 static void vddmax_adjust(int32_t vbat_mv)
@@ -549,7 +570,8 @@ static bool charging_now(uint8_t chg, uint8_t bat)
 const char *pmic_charger_status(void)
 {
 	static char s[96];
-	uint8_t chg = pmic_read(SMBB_CHGR + SMBB_RT_STS), bat = pmic_read(SMBB_BAT_IF + SMBB_RT_STS);
+	uint8_t chg = pmic_read(SMBB_CHGR + SMBB_RT_STS),
+		bat = pmic_read(SMBB_BAT_IF + SMBB_RT_STS);
 	uint8_t usb = pmic_read(SMBB_USB + SMBB_RT_STS);
 	const char *state = "not charging";
 	if (!(bat & BAT_IF_RT_TEMP_OK))
@@ -560,15 +582,16 @@ const char *pmic_charger_status(void)
 		state = "charge failed";
 	else if ((usb & USB_RT_VALID) && chg_done)
 		state = "charged";
-	snprintf(s, sizeof s, "usb %s%s, battery %s, %s",
-		 usb & USB_RT_VALID ? "valid" : "absent", usb & USB_RT_CHG_GONE ? " (charger gone)" : "",
+	snprintf(s, sizeof s, "usb %s%s, battery %s, %s", usb & USB_RT_VALID ? "valid" : "absent",
+		 usb & USB_RT_CHG_GONE ? " (charger gone)" : "",
 		 bat & BAT_IF_RT_PRESENT ? "present" : "absent", state);
 	return s;
 }
 
 bool pmic_charging(void)
 {
-	return charging_now(pmic_read(SMBB_CHGR + SMBB_RT_STS), pmic_read(SMBB_BAT_IF + SMBB_RT_STS));
+	return charging_now(pmic_read(SMBB_CHGR + SMBB_RT_STS),
+			    pmic_read(SMBB_BAT_IF + SMBB_RT_STS));
 }
 
 bool vbus_present(void)
@@ -578,11 +601,11 @@ bool vbus_present(void)
 
 /* The USB path's valid interrupt on its rising edge only, so a cable
  * plugged in wakes the watch from its deepest sleep too. */
-#define USB_INT_SET_TYPE	(SMBB_USB + 0x11)
-#define USB_INT_POLARITY_HIGH	(SMBB_USB + 0x12)
-#define USB_INT_POLARITY_LOW	(SMBB_USB + 0x13)
-#define USB_INT_LATCHED_CLR	(SMBB_USB + 0x14)
-#define USB_INT_EN_SET		(SMBB_USB + 0x15)
+#define USB_INT_SET_TYPE      (SMBB_USB + 0x11)
+#define USB_INT_POLARITY_HIGH (SMBB_USB + 0x12)
+#define USB_INT_POLARITY_LOW  (SMBB_USB + 0x13)
+#define USB_INT_LATCHED_CLR   (SMBB_USB + 0x14)
+#define USB_INT_EN_SET        (SMBB_USB + 0x15)
 
 void vbus_irq_init(void)
 {
@@ -659,10 +682,12 @@ void pmic_charger_configure(void)
 	usb_changed(pmic_read(SMBB_USB + SMBB_RT_STS) & USB_RT_VALID);
 	poll_ms = time_ms();
 
-	log_printf("charger: rev %02x boot %02x ctrl %02x vmax %u vsafe %u vbatdet %u imax %u isafe %u vinmin %u usb imax %u trim %u\n",
-		   pmic_read(MISC_REVISION2), pmic_read(MISC_BOOT_DONE), pmic_read(CHGR_CHG_CTRL), pmic_read(CHGR_VDD_MAX),
-		   pmic_read(CHGR_VDD_SAFE), pmic_read(CHGR_VBAT_DET), pmic_read(CHGR_IBAT_MAX), pmic_read(CHGR_IBAT_SAFE),
-		   pmic_read(CHGR_VIN_MIN), pmic_read(USB_IMAX), trim_center);
+	log_printf(
+		"charger: rev %02x boot %02x ctrl %02x vmax %u vsafe %u vbatdet %u imax %u isafe %u vinmin %u usb imax %u trim %u\n",
+		pmic_read(MISC_REVISION2), pmic_read(MISC_BOOT_DONE), pmic_read(CHGR_CHG_CTRL),
+		pmic_read(CHGR_VDD_MAX), pmic_read(CHGR_VDD_SAFE), pmic_read(CHGR_VBAT_DET),
+		pmic_read(CHGR_IBAT_MAX), pmic_read(CHGR_IBAT_SAFE), pmic_read(CHGR_VIN_MIN),
+		pmic_read(USB_IMAX), trim_center);
 }
 
 /* Charger upkeep, at most once a second: follows USB plug and unplug,
@@ -721,7 +746,8 @@ void pmic_charger_poll(uint32_t soc)
 	if (now - poll_ms < 1000)
 		return;
 	poll_ms = now;
-	uint8_t chg = pmic_read(SMBB_CHGR + SMBB_RT_STS), bat = pmic_read(SMBB_BAT_IF + SMBB_RT_STS);
+	uint8_t chg = pmic_read(SMBB_CHGR + SMBB_RT_STS),
+		bat = pmic_read(SMBB_BAT_IF + SMBB_RT_STS);
 	uint8_t usb = pmic_read(SMBB_USB + SMBB_RT_STS);
 
 	if (!!(usb & USB_RT_VALID) != usb_present)
@@ -780,7 +806,8 @@ void pmic_charger_poll(uint32_t soc)
 	}
 	if (resuming && !(chg & (CHGR_RT_FAST | CHGR_RT_TRICKLE)))
 		resuming = false;
-	if (inhibited || charging_now(chg, bat) || resuming || done_wait || arb_wait || !(bat & BAT_IF_RT_PRESENT))
+	if (inhibited || charging_now(chg, bat) || resuming || done_wait || arb_wait ||
+	    !(bat & BAT_IF_RT_PRESENT))
 		return;
 	if (soc <= RESUME_PERCENT) {
 		log_printf("charger: resuming at %lu%%\n", soc);
@@ -794,21 +821,21 @@ void pmic_charger_poll(uint32_t soc)
  * resistor (the board's rsense_uohm): each reading is calibrated with a
  * gain conversion (17.857 mV reference) and an offset conversion of the
  * same input with its terminals shorted. */
-#define IADC			0x003600
-#define IADC_STATUS1		(IADC + 0x08)
-#define IADC_MODE_CTL		(IADC + 0x40)
-#define IADC_EN_CTL1		(IADC + 0x46)
-#define IADC_CH_SEL		(IADC + 0x48)
-#define IADC_DIG_PARAM		(IADC + 0x50)
-#define IADC_HW_SETTLE		(IADC + 0x51)
-#define IADC_CONV_REQ		(IADC + 0x52)
-#define IADC_FAST_AVG_CTL	(IADC + 0x5a)
-#define IADC_DATA		(IADC + 0x60)
-#define IADC_CH_EXT_RSENSE	1
-#define IADC_CH_GAIN		3
-#define IADC_CH_EXT_OFFSET	5
-#define IADC_GAIN_UV		17857
-#define RSENSE_UOHM		((int)board->rsense_uohm)
+#define IADC               0x003600
+#define IADC_STATUS1       (IADC + 0x08)
+#define IADC_MODE_CTL      (IADC + 0x40)
+#define IADC_EN_CTL1       (IADC + 0x46)
+#define IADC_CH_SEL        (IADC + 0x48)
+#define IADC_DIG_PARAM     (IADC + 0x50)
+#define IADC_HW_SETTLE     (IADC + 0x51)
+#define IADC_CONV_REQ      (IADC + 0x52)
+#define IADC_FAST_AVG_CTL  (IADC + 0x5a)
+#define IADC_DATA          (IADC + 0x60)
+#define IADC_CH_EXT_RSENSE 1
+#define IADC_CH_GAIN       3
+#define IADC_CH_EXT_OFFSET 5
+#define IADC_GAIN_UV       17857
+#define RSENSE_UOHM        ((int)board->rsense_uohm)
 
 static int iadc_raw(uint8_t chan)
 {
@@ -838,10 +865,10 @@ static int iadc_raw(uint8_t chan)
  * five minutes. One conversion wanders by several codes, and each code
  * moves the counter by about half a milliampere, so the trim is the mean
  * of 64 conversions; it is written only when it changes and read back. */
-#define IADC_SEC_ACCESS		(IADC + 0xd0)
-#define IADC_OFFSET_MSB		(IADC + 0xf2)
-#define IADC_OFFSET_LSB		(IADC + 0xf3)
-#define TRIM_SAMPLES		64
+#define IADC_SEC_ACCESS (IADC + 0xd0)
+#define IADC_OFFSET_MSB (IADC + 0xf2)
+#define IADC_OFFSET_LSB (IADC + 0xf3)
+#define TRIM_SAMPLES    64
 
 void pmic_iadc_trim(void)
 {
@@ -862,7 +889,8 @@ void pmic_iadc_trim(void)
 	pmic_write(IADC_OFFSET_LSB, off & 0xff);
 	stored = pmic_read(IADC_OFFSET_MSB) << 8 | pmic_read(IADC_OFFSET_LSB);
 	if (stored != (off & 0xffff))
-		log_printf("pmic: iadc trim %04x did not stick, reads %04x\n", off & 0xffff, stored);
+		log_printf("pmic: iadc trim %04x did not stick, reads %04x\n", off & 0xffff,
+			   stored);
 }
 
 /* Gain conversion minus offset conversion, or 0. */
@@ -875,7 +903,8 @@ int pmic_iadc_gain(void)
 /* Positive while the battery discharges. */
 int32_t pmic_battery_ua(void)
 {
-	int gain = iadc_raw(IADC_CH_GAIN), off = iadc_raw(IADC_CH_EXT_OFFSET), raw = iadc_raw(IADC_CH_EXT_RSENSE);
+	int gain = iadc_raw(IADC_CH_GAIN), off = iadc_raw(IADC_CH_EXT_OFFSET),
+	    raw = iadc_raw(IADC_CH_EXT_RSENSE);
 	if (gain < 0 || off < 0 || raw < 0 || gain == off)
 		return 0;
 	int64_t uv = (int64_t)(int16_t)(raw - off) * IADC_GAIN_UV / (int16_t)(gain - off);
@@ -888,9 +917,9 @@ int32_t pmic_battery_ua(void)
  * cycles. Unlike the main counter, which the fuel gauge restarts, only
  * software clears it. The output registers are held while they are
  * read. */
-#define BMS_CC_DATA_CTL		0x004042
-#define BMS_SW_CC_DATA0		0x0040a8
-#define BMS_HOLD_OREG_DATA	BIT(0)
+#define BMS_CC_DATA_CTL    0x004042
+#define BMS_SW_CC_DATA0    0x0040a8
+#define BMS_HOLD_OREG_DATA BIT(0)
 
 static int64_t cc_raw(void)
 {
@@ -899,7 +928,8 @@ static int64_t cc_raw(void)
 	delay_us(100);
 	spmi_read(BMS_SW_CC_DATA0, d, 5);
 	pmic_write(BMS_CC_DATA_CTL, 0);
-	uint64_t v = d[0] | (uint64_t)d[1] << 8 | (uint64_t)d[2] << 16 | (uint64_t)d[3] << 24 | (uint64_t)(d[4] & 0xf) << 32;
+	uint64_t v = d[0] | (uint64_t)d[1] << 8 | (uint64_t)d[2] << 16 | (uint64_t)d[3] << 24 |
+		     (uint64_t)(d[4] & 0xf) << 32;
 	return (int64_t)(v << 28) >> 28;
 }
 

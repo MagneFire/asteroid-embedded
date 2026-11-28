@@ -3,13 +3,14 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-#define STEPS_DAYS	30
+#define STEPS_DAYS 30
 
 void steps_init(void);
 /* True when the steps today or the day changed. */
 bool steps_poll(void);
 void steps_save(void);
 uint32_t steps_today(void);
+
 /* Steps with the distance in m and the kcal they come to. */
 struct activity {
 	uint32_t steps, distance_m, kcal;

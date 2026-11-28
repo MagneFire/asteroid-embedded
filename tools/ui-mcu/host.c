@@ -50,7 +50,8 @@ static struct ui_colors app_colors;
 /* The open app's mesh colours, as frame_mcu.c takes them. */
 static const struct ui_colors *colors_of(uint32_t panel)
 {
-	return panel == UI_PANEL_APP && ui_app_colors(ui_app_open(), &app_colors) ? &app_colors : NULL;
+	return panel == UI_PANEL_APP && ui_app_colors(ui_app_open(), &app_colors) ? &app_colors :
+										    NULL;
 }
 
 #ifdef EMU
@@ -114,11 +115,24 @@ uint32_t time_ms(void)
 
 /* The stack draws no layers here: frame_mcu.c's way, ui_draw. */
 struct fb fb;
-void *gpu_alloc(uint32_t size, uint32_t align) { return NULL; }
-void gpu_draw_layer_at(uint32_t tex_addr, uint32_t width, uint32_t height, uint32_t pitch_bytes, int x, int y, float alpha) {}
-void gpu_draw_layer_round(uint32_t tex_addr, uint32_t width, uint32_t height, uint32_t pitch_bytes, int x, int y, float alpha) {}
-void gpu_draw_layer_parts(uint32_t tex_addr, uint32_t width, uint32_t height, uint32_t pitch_bytes, int x, int y, float alpha,
-			  const struct gpu_rect *parts, unsigned n)
+
+void *gpu_alloc(uint32_t size, uint32_t align)
+{
+	return NULL;
+}
+
+void gpu_draw_layer_at(uint32_t tex_addr, uint32_t width, uint32_t height, uint32_t pitch_bytes,
+		       int x, int y, float alpha)
+{
+}
+
+void gpu_draw_layer_round(uint32_t tex_addr, uint32_t width, uint32_t height, uint32_t pitch_bytes,
+			  int x, int y, float alpha)
+{
+}
+
+void gpu_draw_layer_parts(uint32_t tex_addr, uint32_t width, uint32_t height, uint32_t pitch_bytes,
+			  int x, int y, float alpha, const struct gpu_rect *parts, unsigned n)
 {
 }
 
@@ -274,8 +288,12 @@ static void shot(uint32_t panel, const char *name)
 	ui_set_screen(panel == UI_PANEL_APP ? UI_PANEL_FACE : panel);
 	/* The edges stack.c gives each screen. */
 	backdrop.screen = panel;
-	backdrop.edges = panel == UI_PANEL_FACE ? 0xf : panel == UI_PANEL_LEFT ? ui_notes_edges() & 0xf
-		: panel == UI_PANEL_RIGHT ? 1 : panel == UI_PANEL_TOP ? 8 : panel == UI_PANEL_BOTTOM ? ui_launcher_edges() & 0xf : 1 | 4;
+	backdrop.edges = panel == UI_PANEL_FACE   ? 0xf :
+			 panel == UI_PANEL_LEFT   ? ui_notes_edges() & 0xf :
+			 panel == UI_PANEL_RIGHT  ? 1 :
+			 panel == UI_PANEL_TOP    ? 8 :
+			 panel == UI_PANEL_BOTTOM ? ui_launcher_edges() & 0xf :
+						    1 | 4;
 	run(panel, 1500);
 	if (!drawn(panel))
 		fail_on("blank", name);
@@ -288,8 +306,12 @@ static bool framed;
 
 static struct backdrop stack_backdrop(void)
 {
-	struct backdrop b = { .screen = stack_screen(), .modal = ui_modal(), .popup = ui_popup(), .edges = stack_edges(),
-			      .pending = true, .colors = colors_of(stack_panel()) };
+	struct backdrop b = { .screen = stack_screen(),
+			      .modal = ui_modal(),
+			      .popup = ui_popup(),
+			      .edges = stack_edges(),
+			      .pending = true,
+			      .colors = colors_of(stack_panel()) };
 	b.page = stack_page(&b.pages, &b.next);
 	return b;
 }
@@ -314,7 +336,8 @@ static void pass(uint32_t ms)
 		draw_stack(false);
 		for (struct ui_event e; ui_next_event(&e);)
 			if ((e.kind == UI_EVENT_APP && !ui_has_app(e.value)) ||
-			    (e.kind == UI_EVENT_SETTING && e.value == UI_OPEN_SETTINGS && !ui_has_app(UI_APP_SETTINGS)))
+			    (e.kind == UI_EVENT_SETTING && e.value == UI_OPEN_SETTINGS &&
+			     !ui_has_app(UI_APP_SETTINGS)))
 				fail("walk: opens an app the build left out");
 	}
 }
@@ -446,7 +469,8 @@ static void strip(void)
 			int dir = back ? 1 : -1, from = W / 2 - dir * W / 4;
 			if (sideways) {
 				swipe(from, H / 2, W / 2 + dir * W / 4, H / 2);
-				on_page(page, "strip: a drag in the middle of an app with its own turns the page");
+				on_page(page,
+					"strip: a drag in the middle of an app with its own turns the page");
 				from = back ? 8 : W - 8;
 			}
 			swipe(from, H / 2, from + dir * W / 2, H / 2);
@@ -499,7 +523,11 @@ static void walk(void)
 	static const struct {
 		const char *name;
 		int dx, dy;
-	} ways[] = { { "walk-right", 1, 0 }, { "walk-left", -1, 0 }, { "walk-down", 0, 1 }, { "walk-up", 0, -1 } };
+	} ways[] = { { "walk-right", 1, 0 },
+		     { "walk-left", -1, 0 },
+		     { "walk-down", 0, 1 },
+		     { "walk-up", 0, -1 } };
+
 	stack_init(W, H, NULL, 0);
 	stack_set_pages(open_page);
 	pass(100);
@@ -513,7 +541,8 @@ static void walk(void)
 		}
 	check("walk-face-taps");
 	for (unsigned i = 0; i < sizeof(ways) / sizeof(ways[0]); i++) {
-		int cx = W / 2, cy = H / 2, ax = W * 3 / 10 * ways[i].dx, ay = H * 3 / 10 * ways[i].dy;
+		int cx = W / 2, cy = H / 2, ax = W * 3 / 10 * ways[i].dx,
+		    ay = H * 3 / 10 * ways[i].dy;
 		swipe(cx - ax, cy - ay, cx + ax, cy + ay);
 		check(ways[i].name);
 		if (stack_panel() == UI_PANEL_APP) {
@@ -604,12 +633,23 @@ static void drag(int x0, int y0, int x1, int y1)
  * and with rates above and below the one before. */
 static void tour(void)
 {
-	static const char *const pages[] = { "display", "nightstand", "watchface", "launcher", "time", "date",
-					     "units",	"profile",    "bluetooth", "power",    "about" };
-	static const struct ui_settings other = { .brightness = 10, .nightstand_brightness = 100, .nightstand_delay = 30, .burn_in = 2,
-						  .clock12 = true, .tilt = 2, .fahrenheit = true, .nightstand_aod = true,
-						  .nightstand_rotate = true, .auto_brightness = true, .height_cm = 180, .weight_kg = 75,
-						  .age = 40, .male = true };
+	static const char *const pages[] = { "display",   "nightstand", "watchface", "launcher",
+					     "time",      "date",       "units",     "profile",
+					     "bluetooth", "power",      "about" };
+	static const struct ui_settings other = { .brightness = 10,
+						  .nightstand_brightness = 100,
+						  .nightstand_delay = 30,
+						  .burn_in = 2,
+						  .clock12 = true,
+						  .tilt = 2,
+						  .fahrenheit = true,
+						  .nightstand_aod = true,
+						  .nightstand_rotate = true,
+						  .auto_brightness = true,
+						  .height_cm = 180,
+						  .weight_kg = 75,
+						  .age = 40,
+						  .male = true };
 	int unit = (W < H ? W : H);
 	/* Settings has no Watchface row without a second one. */
 	int rows = ui_has_face(1) ? 11 : 10;
@@ -638,9 +678,11 @@ static void tour(void)
 				drag(W / 2, H * 3 / 4, W / 2, H * 3 / 4 - scroll * unit / 100);
 			if (row == 0 || scroll)
 				step(pass ? "list-b" : "list", row);
-			touch(UI_PANEL_APP, UI_TOUCH_DOWN, W / 2, (33 + 42 * row - 2 * scroll) * unit / 200);
+			touch(UI_PANEL_APP, UI_TOUCH_DOWN, W / 2,
+			      (33 + 42 * row - 2 * scroll) * unit / 200);
 			run(UI_PANEL_APP, 50);
-			touch(UI_PANEL_APP, UI_TOUCH_UP, W / 2, (33 + 42 * row - 2 * scroll) * unit / 200);
+			touch(UI_PANEL_APP, UI_TOUCH_UP, W / 2,
+			      (33 + 42 * row - 2 * scroll) * unit / 200);
 			run(UI_PANEL_APP, 96);
 			step(pages[page], n++);
 			run(UI_PANEL_APP, 500);
@@ -664,7 +706,8 @@ static void tour(void)
 			step(pages[page], n++);
 			/* Flicked up and down, as it coasts and after. */
 			for (int up = 1; up >= 0; up--) {
-				drag_held(W / 2, unit * (up ? 3 : 1) / 4, W / 2, unit * (up ? 1 : 3) / 4, 0);
+				drag_held(W / 2, unit * (up ? 3 : 1) / 4, W / 2,
+					  unit * (up ? 1 : 3) / 4, 0);
 				for (int i = 0; i < 4; i++) {
 					run(UI_PANEL_APP, i < 3 ? 64 : 800);
 					step(pages[page], n++);
@@ -680,7 +723,9 @@ static void tour(void)
 	if (ui_has_app(UI_APP_HEART_RATE)) {
 		static const struct {
 			uint32_t bpm, ms, steps;
-		} rates[] = { { 0, 240, 12 }, { 0, 30000, 1 }, { 72, 64, 16 }, { 95, 96, 16 }, { 64, 96, 16 }, { 120, 48, 12 }, { 0, 240, 6 } };
+		} rates[] = { { 0, 240, 12 }, { 0, 30000, 1 }, { 72, 64, 16 }, { 95, 96, 16 },
+			      { 64, 96, 16 }, { 120, 48, 12 }, { 0, 240, 6 } };
+
 		unsigned n = 0;
 		ui_set_app(-1);
 		run(UI_PANEL_APP, 100);
@@ -720,9 +765,12 @@ static void tour(void)
 	if (ui_has_app(UI_APP_COMPASS)) {
 		static const struct {
 			uint32_t degrees, state;
-		} headings[] = { { 0, UI_COMPASS_NO_DATA },  { 37, UI_COMPASS_CALIBRATE }, { 90, UI_COMPASS_CALIBRATE },
-				 { 225, UI_COMPASS_READY },  { 359, UI_COMPASS_READY },     { 0, UI_COMPASS_READY },
-				 { 1, UI_COMPASS_READY },    { 180, UI_COMPASS_NO_DATA },   { 180, UI_COMPASS_READY } };
+		} headings[] = { { 0, UI_COMPASS_NO_DATA },    { 37, UI_COMPASS_CALIBRATE },
+				 { 90, UI_COMPASS_CALIBRATE }, { 225, UI_COMPASS_READY },
+				 { 359, UI_COMPASS_READY },    { 0, UI_COMPASS_READY },
+				 { 1, UI_COMPASS_READY },      { 180, UI_COMPASS_NO_DATA },
+				 { 180, UI_COMPASS_READY } };
+
 		ui_set_app(UI_APP_COMPASS);
 		for (unsigned i = 0; i < sizeof(headings) / sizeof(headings[0]); i++) {
 			ui_set_heading(headings[i].degrees, headings[i].state);
@@ -855,8 +903,15 @@ int main(int argc, char **argv)
 	ui_set_battery(76, false);
 	ui_set_connected(true, true);
 	ui_set_passkey(-1);
-	struct ui_settings s = { .brightness = 80, .nightstand_brightness = 20, .nightstand_delay = 5, .burn_in = 0,
-				 .bluetooth = true, .vibration = true, .aod = true, .tilt = 1, .tap = true };
+	struct ui_settings s = { .brightness = 80,
+				 .nightstand_brightness = 20,
+				 .nightstand_delay = 5,
+				 .burn_in = 0,
+				 .bluetooth = true,
+				 .vibration = true,
+				 .aod = true,
+				 .tilt = 1,
+				 .tap = true };
 	ui_set_settings(&s);
 	ui_set_build("asteroid-embedded mcu");
 	ui_set_info("12:34:56:78:9A:BC", 3600);
@@ -865,13 +920,17 @@ int main(int argc, char **argv)
 	ui_set_app(-1);
 	static const char *const apps[] = { "Messages", "Mail", "Calendar" };
 	static const char *const summaries[] = { "Alice", "Weekly report", "Stand-up" };
-	static const char *const bodies[] = { "Lunch at noon? There's a new place near the station.",
-					      "Numbers for week 45 are in, 12% above plan.", "In 10 minutes, room 3" };
+	static const char *const bodies[] = {
+		"Lunch at noon? There's a new place near the station.",
+		"Numbers for week 45 are in, 12% above plan.", "In 10 minutes, room 3"
+	};
 	static const char *const icons[] = { "ios-chatbubbles", "ios-mail", "ios-calendar" };
 	for (int i = 0; i < 3; i++)
-		ui_add_notification(i + 1, apps[i], strlen(apps[i]), summaries[i], strlen(summaries[i]), bodies[i],
-				    strlen(bodies[i]), icons[i], strlen(icons[i]), 1000000 - 600 * (i + 1));
-	int32_t ids[] = { 800, 500, 801, 600, 211 }, lo[] = { 4, 3, 1, -2, 0 }, hi[] = { 11, 9, 7, 3, 5 };
+		ui_add_notification(i + 1, apps[i], strlen(apps[i]), summaries[i],
+				    strlen(summaries[i]), bodies[i], strlen(bodies[i]), icons[i],
+				    strlen(icons[i]), 1000000 - 600 * (i + 1));
+	int32_t ids[] = { 800, 500, 801, 600, 211 }, lo[] = { 4, 3, 1, -2, 0 },
+		hi[] = { 11, 9, 7, 3, 5 };
 	ui_set_weather("Amsterdam", 9, 5, ids, lo, hi);
 	ui_set_media("Clair de lune", 13, "Debussy", 7, "Suite bergamasque", 17, true, 60);
 	static const uint32_t week[7] = { 5200, 9100, 3000, 8000, 12000, 7600, 6420 };
@@ -912,9 +971,10 @@ int main(int argc, char **argv)
 		shot(UI_PANEL_BOTTOM, name);
 	}
 	ui_set_launcher(0);
-	static const char *const app_names[] = { "music",	  "settings", "alarm",	  "timer",    "stopwatch",
-						 "weather",	  "heart",    "flashlight", "calculator", "diamonds",
-						 "agenda",	  "activity", "steps",	    "compass" };
+	static const char *const app_names[] = { "music",      "settings", "alarm",  "timer",
+						 "stopwatch",  "weather",  "heart",  "flashlight",
+						 "calculator", "diamonds", "agenda", "activity",
+						 "steps",      "compass" };
 	for (int a = 0; a < (int)(sizeof(app_names) / sizeof(app_names[0])); a++) {
 		if (!ui_has_app(a))
 			continue;
@@ -939,8 +999,9 @@ int main(int argc, char **argv)
 	for (size_t i = 0; i < sizeof(body); i++)
 		body[i] = "Numbers for week 45 are in, 12% above plan. "[i % 44];
 	for (int i = 3; i < 20; i++)
-		ui_add_notification(i + 1, apps[1], strlen(apps[1]), summary, sizeof(summary), body, sizeof(body), icons[1],
-				    strlen(icons[1]), 1000000 - 600 * (i + 1));
+		ui_add_notification(i + 1, apps[1], strlen(apps[1]), summary, sizeof(summary), body,
+				    sizeof(body), icons[1], strlen(icons[1]),
+				    1000000 - 600 * (i + 1));
 	if (ui_has_panel(UI_PANEL_LEFT)) {
 		shot(UI_PANEL_LEFT, "notes-full");
 		/* Its actions pulled down from the top, Snooze's times, and back. */

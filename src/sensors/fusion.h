@@ -20,7 +20,8 @@ void fusion_init(struct fusion *f);
 /* The accelerometer (any unit), the gyroscope in rad/s or NULL, the
  * calibrated field in µT or NULL with its accuracy (0-3), and the time
  * since the last update in s. */
-void fusion_update(struct fusion *f, const float a[3], const float w[3], const float m[3], int accuracy, float dt);
+void fusion_update(struct fusion *f, const float a[3], const float w[3], const float m[3],
+		   int accuracy, float dt);
 /* Azimuth of y (0-360), pitch (±180) and roll (±90) in degrees; false
  * until the first update with a field. */
 bool fusion_angles(const struct fusion *f, float out[3]);

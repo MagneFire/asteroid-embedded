@@ -14,16 +14,16 @@
 #include "display/display.h"
 #include "touch.h"
 
-#define BUS		(board->touch_pins.i2c.bus)
-#define F11_CTRL58	0x64
-#define PALM_SIZE	40
-#define F12_PALM	0x03
-#define F12_OBJECTS	2
-#define ADDR		(board->touch_pins.i2c.addr)
-#define PDT_START	0xe9
-#define PAGE_SELECT	0xff
-#define GPIO_ATTN	(board->touch_pins.irq)
-#define GPIO_RESET	(board->touch_pins.reset)
+#define BUS         (board->touch_pins.i2c.bus)
+#define F11_CTRL58  0x64
+#define PALM_SIZE   40
+#define F12_PALM    0x03
+#define F12_OBJECTS 2
+#define ADDR        (board->touch_pins.i2c.addr)
+#define PDT_START   0xe9
+#define PAGE_SELECT 0xff
+#define GPIO_ATTN   (board->touch_pins.irq)
+#define GPIO_RESET  (board->touch_pins.reset)
 
 struct fn {
 	uint8_t query, cmd, ctrl, data, intr, number;
@@ -47,12 +47,12 @@ static int wr(uint8_t reg, uint8_t val)
 /* Power: analog supply from PM8226 LDO19 or the board's LDO, the I2C
  * pull-ups from LVS1 or the board's I/O LDO, both enabled through the
  * RPM, then a reset pulse on gpio 16. */
-#define REG_L19		0x015200
-#define REG_LVS1	0x018000
-#define REG_STATUS1	0x08
-#define REG_VOLTAGE1	0x40
-#define REG_VOLTAGE2	0x41
-#define REG_EN_CTL	0x46
+#define REG_L19      0x015200
+#define REG_LVS1     0x018000
+#define REG_STATUS1  0x08
+#define REG_VOLTAGE1 0x40
+#define REG_VOLTAGE2 0x41
+#define REG_EN_CTL   0x46
 
 static void power_on(void)
 {
@@ -75,9 +75,11 @@ static void power_on(void)
 		delay_ms(10);
 		wdt_feed();
 	}
-	log_printf("touch: sid1 rev %02x, l19 status %02x volt %02x.%02x, lvs1 status %02x, reset gpio %u\n",
-		   pmic_read(0x010104), pmic_read(REG_L19 + REG_STATUS1), pmic_read(REG_L19 + REG_VOLTAGE1),
-		   pmic_read(REG_L19 + REG_VOLTAGE2), pmic_read(REG_LVS1 + REG_STATUS1), gpio_get(GPIO_RESET));
+	log_printf(
+		"touch: sid1 rev %02x, l19 status %02x volt %02x.%02x, lvs1 status %02x, reset gpio %u\n",
+		pmic_read(0x010104), pmic_read(REG_L19 + REG_STATUS1),
+		pmic_read(REG_L19 + REG_VOLTAGE1), pmic_read(REG_L19 + REG_VOLTAGE2),
+		pmic_read(REG_LVS1 + REG_STATUS1), gpio_get(GPIO_RESET));
 }
 
 /* Attention handling, all in interrupt context: the level-low pin
@@ -198,7 +200,8 @@ static unsigned f11_data28(void)
 		rd(f11.query + off, &q9, 1);
 	if (!(q[5] & 0x60))
 		return 0;
-	unsigned fingers = (q[1] & 7) <= 4 ? (q[1] & 7) + 1 : 10, d = (fingers + 3) / 4 + 5 * fingers;
+	unsigned fingers = (q[1] & 7) <= 4 ? (q[1] & 7) + 1 : 10,
+		 d = (fingers + 3) / 4 + 5 * fingers;
 	if (rel)
 		d += 2 * fingers;
 	if (gestures) {
@@ -269,8 +272,8 @@ static void fake_poll(void)
 		fake.active = false;
 	} else if (now - fake.last >= 16) {
 		int32_t f = (int32_t)((now - fake.t0) * 1024 / fake.ms);
-		t = (struct touch){ TOUCH_MOVE, fake.x0 + (fake.x1 - fake.x0) * f / 1024, fake.y0 + (fake.y1 - fake.y0) * f / 1024,
-				    true, 0 };
+		t = (struct touch){ TOUCH_MOVE, fake.x0 + (fake.x1 - fake.x0) * f / 1024,
+				    fake.y0 + (fake.y1 - fake.y0) * f / 1024, true, 0 };
 		fake.last = now;
 	} else {
 		return;
@@ -305,7 +308,8 @@ static bool rmi4_init(void)
 	gpio_config(GPIO_ATTN, 0, GPIO_INPUT, GPIO_PULL_UP, 2);
 	power_on();
 	uint8_t e[6];
-	int ret = i2c_init(BUS, board->touch_pins.i2c.sda, board->touch_pins.i2c.scl, board->touch_pins.i2c.func, 384000);
+	int ret = i2c_init(BUS, board->touch_pins.i2c.sda, board->touch_pins.i2c.scl,
+			   board->touch_pins.i2c.func, 384000);
 	if (!ret)
 		ret = rd(PAGE_SELECT, e, 1);
 	if (ret) {
@@ -345,15 +349,18 @@ static bool rmi4_init(void)
 		rd(f11.ctrl + 6, c, 4);
 		max_x = c[0] | (c[1] & 0xf) << 8;
 		max_y = c[2] | (c[3] & 0xf) << 8;
-		log_printf("touch: F11 %u fingers, %u status bytes, max %u x %u\n", fingers, status_bytes, max_x, max_y);
+		log_printf("touch: F11 %u fingers, %u status bytes, max %u x %u\n", fingers,
+			   status_bytes, max_x, max_y);
 	}
 	if (f11.number) {
 		unsigned d = f11_data28();
 		if (d && !wr(F11_CTRL58, PALM_SIZE | 0x80))
 			palm_reg = (uint8_t)(f11.data + d);
-		log_printf("touch: palm detection %s, data 28 at +%u\n", palm_reg ? "on" : "off", d);
+		log_printf("touch: palm detection %s, data 28 at +%u\n", palm_reg ? "on" : "off",
+			   d);
 	}
-	log_printf("touch: product %s, status %02x irq %02x, attn %u\n", (char *)id, st[0], st[1], gpio_get(GPIO_ATTN));
+	log_printf("touch: product %s, status %02x irq %02x, attn %u\n", (char *)id, st[0], st[1],
+		   gpio_get(GPIO_ATTN));
 	status_reg = f01.data;
 	data_reg = f11.number ? f11.data : f12.data;
 	data_len = f11.number ? (uint8_t)(status_bytes + 5) : 8 * F12_OBJECTS;

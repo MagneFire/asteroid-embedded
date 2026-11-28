@@ -10,14 +10,14 @@
 #include "asteroid.h"
 #include "soc/bq27421.h"
 
-#define BUS		(board->gauge.i2c.bus)
-#define ADDR		(board->gauge.i2c.addr)
-#define BUS_HZ		100000
-#define GAP_US		100
-#define MIN_READ_MS	1000
-#define FAILS_STALE	3
-#define FAULT_MV	3700
-#define FAULT_SOC	50
+#define BUS         (board->gauge.i2c.bus)
+#define ADDR        (board->gauge.i2c.addr)
+#define BUS_HZ      100000
+#define GAP_US      100
+#define MIN_READ_MS 1000
+#define FAILS_STALE 3
+#define FAULT_MV    3700
+#define FAULT_SOC   50
 
 static struct hub_gauge last;
 static bool ready, have, faulty, checked;
@@ -68,8 +68,9 @@ static void take(void)
 	fails = 0;
 	if (r.flags != last_flags)
 		log_printf("gauge: flags %04x%s, %u %% %u mV %d mA %d.%d C, %lu errors\n", r.flags,
-			   r.flags & BQ27421_FLAG_ITPOR ? " (lost its cell data)" : "", r.soc, r.mv, r.avg_ma,
-			   r.decidegrees / 10, (r.decidegrees < 0 ? -r.decidegrees : r.decidegrees) % 10, errors);
+			   r.flags & BQ27421_FLAG_ITPOR ? " (lost its cell data)" : "", r.soc, r.mv,
+			   r.avg_ma, r.decidegrees / 10,
+			   (r.decidegrees < 0 ? -r.decidegrees : r.decidegrees) % 10, errors);
 	last_flags = r.flags;
 	if (!checked) {
 		checked = true;
@@ -81,7 +82,8 @@ static void take(void)
 		faulty = false;
 		log_printf("gauge: %u %%, no longer a fault\n", r.soc);
 	}
-	last = (struct hub_gauge){ r.mv, faulty ? FAULT_SOC : r.soc, -r.avg_ma * 1000, r.decidegrees, read_t };
+	last = (struct hub_gauge){ r.mv, faulty ? FAULT_SOC : r.soc, -r.avg_ma * 1000,
+				   r.decidegrees, read_t };
 	have = true;
 }
 
@@ -94,7 +96,8 @@ static bool start(void)
 		return false;
 	}
 	ready = true;
-	log_printf("gauge: bq27421, control status %04x%s%s\n", status, status & BQ27421_STATUS_SS ? ", sealed" : "",
+	log_printf("gauge: bq27421, control status %04x%s%s\n", status,
+		   status & BQ27421_STATUS_SS ? ", sealed" : "",
 		   status & BQ27421_STATUS_INITCOMP ? "" : ", not initialised");
 	if (!(status & BQ27421_STATUS_SS) && bq27421_seal(&io))
 		log_printf("gauge: could not seal\n");
@@ -104,7 +107,8 @@ static bool start(void)
 
 static bool bq27421_init(void)
 {
-	if (i2c_init(BUS, board->gauge.i2c.sda, board->gauge.i2c.scl, board->gauge.i2c.func, BUS_HZ))
+	if (i2c_init(BUS, board->gauge.i2c.sda, board->gauge.i2c.scl, board->gauge.i2c.func,
+		     BUS_HZ))
 		return false;
 	return start();
 }

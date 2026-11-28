@@ -5,10 +5,20 @@
 #include "sched.h"
 
 static int failures;
-#define CHECK(x) do { if (!(x)) { printf("%s:%d: %s\n", __FILE__, __LINE__, #x); failures++; } } while (0)
+#define CHECK(x)                                                       \
+	do {                                                           \
+		if (!(x)) {                                            \
+			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
+			failures++;                                    \
+		}                                                      \
+	} while (0)
 
 static uint32_t fake_us;
-uint32_t time_us(void) { return fake_us; }
+
+uint32_t time_us(void)
+{
+	return fake_us;
+}
 
 static struct sched_task a;
 static int runs[4], order[8], ordered;
@@ -25,8 +35,16 @@ static bool count_run(int i)
 	return false;
 }
 
-static bool run0(uint32_t now) { return count_run(0); }
-static bool run1(uint32_t now) { return count_run(1); }
+static bool run0(uint32_t now)
+{
+	return count_run(0);
+}
+
+static bool run1(uint32_t now)
+{
+	return count_run(1);
+}
+
 static bool run2(uint32_t now)
 {
 	count_run(2);
@@ -36,6 +54,7 @@ static bool run2(uint32_t now)
 		sched_post(post_other);
 	return false;
 }
+
 static bool nested;
 static unsigned nested_ran;
 
@@ -49,8 +68,9 @@ static bool run_busy(uint32_t now)
 	return drain;
 }
 
-static struct sched_task a = { .name = "a", .run = run0 }, b = { .name = "b", .run = run1 }, c = { .name = "c", .run = run2 },
-			  busy = { .name = "busy", .run = run_busy };
+static struct sched_task a = { .name = "a", .run = run0 }, b = { .name = "b", .run = run1 },
+			 c = { .name = "c", .run = run2 },
+			 busy = { .name = "busy", .run = run_busy };
 
 static void setup(void)
 {

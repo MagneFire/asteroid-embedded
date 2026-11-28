@@ -6,17 +6,29 @@
 #include <string.h>
 #include "mdt.h"
 
-#define PT_LOAD		1
-#define EHDR_SIZE	52
-#define PHDR_SIZE	32
+#define PT_LOAD   1
+#define EHDR_SIZE 52
+#define PHDR_SIZE 32
 
-static uint32_t rd32(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
-static uint16_t rd16(const uint8_t *p) { return (uint16_t)(p[0] | p[1] << 8); }
+static uint32_t rd32(const uint8_t *p)
+{
+	return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
+}
+
+static uint16_t rd16(const uint8_t *p)
+{
+	return (uint16_t)(p[0] | p[1] << 8);
+}
 
 int mdt_parse(const uint8_t *mdt, uint32_t len, uint32_t region_size, struct mdt_image *img)
 {
 	memset(img, 0, sizeof *img);
-	if (len < EHDR_SIZE || memcmp(mdt, "\x7f" "ELF", 4) || mdt[4] != 1 || mdt[5] != 1)
+	if (len < EHDR_SIZE ||
+	    memcmp(mdt,
+		   "\x7f"
+		   "ELF",
+		   4) ||
+	    mdt[4] != 1 || mdt[5] != 1)
 		return -1;
 	uint32_t phoff = rd32(mdt + 28);
 	uint16_t phentsize = rd16(mdt + 42), phnum = rd16(mdt + 44);
@@ -25,10 +37,12 @@ int mdt_parse(const uint8_t *mdt, uint32_t len, uint32_t region_size, struct mdt
 	uint32_t lo = UINT32_MAX, hi = 0;
 	for (unsigned i = 0; i < phnum; i++) {
 		const uint8_t *p = mdt + phoff + i * PHDR_SIZE;
-		uint32_t type = rd32(p), paddr = rd32(p + 12), filesz = rd32(p + 16), memsz = rd32(p + 20), flags = rd32(p + 24);
+		uint32_t type = rd32(p), paddr = rd32(p + 12), filesz = rd32(p + 16),
+			 memsz = rd32(p + 20), flags = rd32(p + 24);
 		if (type != PT_LOAD || !memsz || ((flags >> 24) & 7) == 2)
 			continue;
-		if (!(flags & (1u << 27)) || filesz > memsz || paddr > UINT32_MAX - memsz || img->nsegs == MDT_MAX_SEGS)
+		if (!(flags & (1u << 27)) || filesz > memsz || paddr > UINT32_MAX - memsz ||
+		    img->nsegs == MDT_MAX_SEGS)
 			return -3;
 		img->seg[img->nsegs++] = (struct mdt_seg){ (uint8_t)i, paddr, filesz, memsz };
 		if (paddr < lo)

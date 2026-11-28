@@ -4,7 +4,13 @@
 #include "power_policy.h"
 
 static int failures;
-#define CHECK(x) do { if (!(x)) { printf("%s:%d: %s\n", __FILE__, __LINE__, #x); failures++; } } while (0)
+#define CHECK(x)                                                       \
+	do {                                                           \
+		if (!(x)) {                                            \
+			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
+			failures++;                                    \
+		}                                                      \
+	} while (0)
 
 static void nightstand(void)
 {
@@ -36,7 +42,8 @@ static void nightstand(void)
  * colour is automatic, and stays dark in bright light. */
 static void backlight(void)
 {
-	struct backlight dark = power_policy_backlight(0, BACKLIGHT_AUTO), dim = power_policy_backlight(30, BACKLIGHT_AUTO);
+	struct backlight dark = power_policy_backlight(0, BACKLIGHT_AUTO),
+			 dim = power_policy_backlight(30, BACKLIGHT_AUTO);
 	CHECK(dark.dbv && dark.red);
 	CHECK(dim.dbv > dark.dbv && !dim.red);
 	struct backlight floor = power_policy_backlight(BACKLIGHT_DARK_LUX, BACKLIGHT_AUTO);
@@ -147,7 +154,8 @@ static void charger(void)
 	struct power_policy r = { .awake = true };
 	power_policy_charger(&r, SLEEP_AFTER_MS - 1);
 	CHECK(power_policy_step(&r, true, SLEEP_AFTER_MS + CHARGER_WAKE_MS - 2) == POWER_STEP_NONE);
-	CHECK(power_policy_step(&r, true, SLEEP_AFTER_MS + CHARGER_WAKE_MS - 1) == POWER_STEP_SLEEP);
+	CHECK(power_policy_step(&r, true, SLEEP_AFTER_MS + CHARGER_WAKE_MS - 1) ==
+	      POWER_STEP_SLEEP);
 }
 
 static void aod(void)
@@ -167,13 +175,16 @@ static void unplug(void)
 		enum screen_state ambient = ns_aod ? SCREEN_AMBIENT : SCREEN_OFF;
 		struct nightstand n = { 0 };
 		nightstand_step(&n, true, 0, 5000);
-		CHECK(power_policy_screen(power_policy_aod(true, ns_aod, normal), false, false) == ambient);
+		CHECK(power_policy_screen(power_policy_aod(true, ns_aod, normal), false, false) ==
+		      ambient);
 		bool attached = nightstand_step(&n, false, 1000, 5000);
-		CHECK(power_policy_screen(power_policy_aod(attached, ns_aod, normal), false, false) == ambient);
+		CHECK(power_policy_screen(power_policy_aod(attached, ns_aod, normal), false,
+					  false) == ambient);
 		CHECK(nightstand_next_ms(&n, 1000, 5000) == 5000);
 		attached = nightstand_step(&n, false, 6000, 5000);
 		CHECK(!attached);
-		CHECK(power_policy_screen(power_policy_aod(attached, ns_aod, normal), false, false) == (normal ? SCREEN_AMBIENT : SCREEN_OFF));
+		CHECK(power_policy_screen(power_policy_aod(attached, ns_aod, normal), false,
+					  false) == (normal ? SCREEN_AMBIENT : SCREEN_OFF));
 	}
 }
 
@@ -186,21 +197,27 @@ static void light(void)
 		enum screen_state rest = aod ? SCREEN_AMBIENT : SCREEN_OFF;
 		CHECK(power_policy_screen(aod, power_policy_peeking(&p, 0), p.peek_light) == rest);
 		power_policy_peek(&p, 1000, true);
-		CHECK(power_policy_screen(aod, power_policy_peeking(&p, 1000), p.peek_light) == SCREEN_LIT);
-		CHECK(power_policy_screen(aod, power_policy_peeking(&p, 1000 + PEEK_MS - 1), p.peek_light) == SCREEN_LIT);
-		CHECK(power_policy_screen(aod, power_policy_peeking(&p, 1000 + PEEK_MS), p.peek_light) == rest);
+		CHECK(power_policy_screen(aod, power_policy_peeking(&p, 1000), p.peek_light) ==
+		      SCREEN_LIT);
+		CHECK(power_policy_screen(aod, power_policy_peeking(&p, 1000 + PEEK_MS - 1),
+					  p.peek_light) == SCREEN_LIT);
+		CHECK(power_policy_screen(aod, power_policy_peeking(&p, 1000 + PEEK_MS),
+					  p.peek_light) == rest);
 	}
 	/* The newest peek decides what shows, and starts the time over. */
 	power_policy_peek(&p, 20000, true);
 	power_policy_peek(&p, 21000, false);
-	CHECK(power_policy_screen(false, power_policy_peeking(&p, 21000), p.peek_light) == SCREEN_AMBIENT);
+	CHECK(power_policy_screen(false, power_policy_peeking(&p, 21000), p.peek_light) ==
+	      SCREEN_AMBIENT);
 	power_policy_peek(&p, 22000, true);
-	CHECK(power_policy_screen(false, power_policy_peeking(&p, 22000 + PEEK_MS - 1), p.peek_light) == SCREEN_LIT);
+	CHECK(power_policy_screen(false, power_policy_peeking(&p, 22000 + PEEK_MS - 1),
+				  p.peek_light) == SCREEN_LIT);
 	/* Waking ends it. */
 	p.awake = true;
 	power_policy_woke(&p, 23000);
 	p.awake = false;
-	CHECK(power_policy_screen(false, power_policy_peeking(&p, 23001), p.peek_light) == SCREEN_OFF);
+	CHECK(power_policy_screen(false, power_policy_peeking(&p, 23001), p.peek_light) ==
+	      SCREEN_OFF);
 	/* Awake it is ignored. */
 	p.awake = true;
 	power_policy_peek(&p, 24000, true);

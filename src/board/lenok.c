@@ -53,15 +53,15 @@ static const struct dcs_step panel_on[] = {
 };
 /* clang-format on */
 
-#define PANEL_RESET	25
-#define PANEL_ENABLE	108
-#define PANEL_VDD	18
-#define PANEL_VDD_UV	3000000
-#define SLEEP_IN_MS	112
-#define OFF_RESET_MS	20
-#define VDD_OFF_MS	200
-#define VDD_ON_MS	20
-#define RESET_MS	50
+#define PANEL_RESET  25
+#define PANEL_ENABLE 108
+#define PANEL_VDD    18
+#define PANEL_VDD_UV 3000000
+#define SLEEP_IN_MS  112
+#define OFF_RESET_MS 20
+#define VDD_OFF_MS   200
+#define VDD_ON_MS    20
+#define RESET_MS     50
 
 static uint32_t vdd_off_t;
 
@@ -98,8 +98,9 @@ static const struct board_chip_off chips_off[] = {
 
 /* The vendor's battery thermistor table. */
 static const struct board_therm therm[] = {
-	{ -300, 1627 }, { -200, 1507 }, { -100, 1345 }, { 0, 1159 }, { 100, 972 }, { 200, 807 }, { 250, 737 },
-	{ 300, 675 }, { 400, 578 }, { 500, 509 }, { 600, 461 }, { 700, 427 }, { 790, 407 },
+	{ -300, 1627 }, { -200, 1507 }, { -100, 1345 }, { 0, 1159 },  { 100, 972 },
+	{ 200, 807 },   { 250, 737 },   { 300, 675 },   { 400, 578 }, { 500, 509 },
+	{ 600, 461 },   { 700, 427 },   { 790, 407 },
 };
 
 /* 410 mAh: 4.35 V, 400 mA (the vendor's 410 is off the charger's steps),

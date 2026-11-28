@@ -20,14 +20,14 @@
 pid_t fork(void);
 void _exit(int status) __attribute__((noreturn));
 
-#define SIZE		SGX_DRAW_SIZE
-#define PITCH		(SIZE * 4)
-#define NMESH		300
-#define NBG		12
-#define NOPQ		6
-#define AUX_GPU		0x80000000u
-#define VERT_GPU	0x90000000u
-#define MAP_GPU(i)	(0x40000000u + 0x10000000u * (i))
+#define SIZE       SGX_DRAW_SIZE
+#define PITCH      (SIZE * 4)
+#define NMESH      300
+#define NBG        12
+#define NOPQ       6
+#define AUX_GPU    0x80000000u
+#define VERT_GPU   0x90000000u
+#define MAP_GPU(i) (0x40000000u + 0x10000000u * (i))
 
 /* One block for everything the calls are given, named by 32-bit offsets
  * from gpu_host_base; the frame buffer and the layer are the regions. */
@@ -37,23 +37,27 @@ static struct {
 	uint32_t ref[SIZE * SIZE] __attribute__((aligned(4096)));
 	float mesh[NMESH * 8], bg[NBG * 8], opq[NOPQ * 8];
 } mem __attribute__((aligned(4096)));
+
 uintptr_t gpu_host_base;
-#define ADDR(p)	((uint32_t)((uintptr_t)(p) - gpu_host_base))
+#define ADDR(p) ((uint32_t)((uintptr_t)(p) - gpu_host_base))
 
 static int failures;
-#define CHECK(cond, ...) \
-	do { \
-		if (!(cond)) { \
+#define CHECK(cond, ...)                                            \
+	do {                                                        \
+		if (!(cond)) {                                      \
 			printf("FAIL %s:%d: ", __FILE__, __LINE__); \
-			printf(__VA_ARGS__); \
-			printf("\n"); \
-			failures++; \
-		} \
+			printf(__VA_ARGS__);                        \
+			printf("\n");                               \
+			failures++;                                 \
+		}                                                   \
 	} while (0)
 
 /* --- the fake GPU */
 
-static struct { uint32_t phys, size; } maps[4];
+static struct {
+	uint32_t phys, size;
+} maps[4];
+
 static unsigned nmaps, map_fail, starts, stops, halts, frame_calls, nlogs, cleans;
 static bool running, failed, start_ok = true, stop_ok = true, frame_ok = true, refuse, refused;
 static uint32_t generation = 1, setup_gen = 1;
@@ -73,10 +77,22 @@ static struct {
 	char bad[160];
 } cap;
 
-void rotation_buffer(uint32_t *buf, uint32_t stride) {}
+void rotation_buffer(uint32_t *buf, uint32_t stride)
+{
+}
+
 static unsigned paint_waits;
-void paint_wait(void) { paint_waits++; }
-uint32_t time_ms(void) { return now_ms; }
+
+void paint_wait(void)
+{
+	paint_waits++;
+}
+
+uint32_t time_ms(void)
+{
+	return now_ms;
+}
+
 uint32_t time_us(void)
 {
 	static uint32_t t;
@@ -124,6 +140,7 @@ bool sgx_start(void)
 	failed = !start_ok;
 	return start_ok;
 }
+
 bool sgx_stop(void)
 {
 	stops++;
@@ -132,15 +149,29 @@ bool sgx_stop(void)
 	running = false;
 	return !failed;
 }
+
 void sgx_halt(void)
 {
 	halts++;
 	running = false;
 	failed = true;
 }
-bool sgx_running(void) { return running; }
-bool sgx_failed(void) { return failed; }
-uint32_t sgx_generation(void) { return generation; }
+
+bool sgx_running(void)
+{
+	return running;
+}
+
+bool sgx_failed(void)
+{
+	return failed;
+}
+
+uint32_t sgx_generation(void)
+{
+	return generation;
+}
+
 bool sgx_draw_setup(void)
 {
 	if (setup_gen != generation) {
@@ -179,10 +210,25 @@ void *sgx_draw_vertices(uint32_t bytes, uint32_t *gpu)
 	return p;
 }
 
-void sgx_draw_discard(void) { vused = 0; }
-void sgx_draw_target(uint32_t gpu_addr) { target_gpu = gpu_addr; }
-const char *sgx_draw_failure(void) { return refused ? "fake refusal" : "fake failure"; }
-bool sgx_draw_refused(void) { return refused; }
+void sgx_draw_discard(void)
+{
+	vused = 0;
+}
+
+void sgx_draw_target(uint32_t gpu_addr)
+{
+	target_gpu = gpu_addr;
+}
+
+const char *sgx_draw_failure(void)
+{
+	return refused ? "fake refusal" : "fake failure";
+}
+
+bool sgx_draw_refused(void)
+{
+	return refused;
+}
 
 /* The rules of sgx_draw.h, noted for the test to look at. */
 static void validate(const struct sgx_frame *f)
@@ -196,13 +242,15 @@ static void validate(const struct sgx_frame *f)
 		uint32_t bytes = d->count * (flat ? 24 : 16);
 		if (!d->count || d->count % 3 || d->count > SGX_DRAW_MAX_VERTS)
 			snprintf(cap.bad, sizeof cap.bad, "draw %u: %u vertices", i, d->count);
-		else if (d->verts < VERT_GPU || d->verts - VERT_GPU + bytes > vused || (d->verts & 3))
+		else if (d->verts < VERT_GPU || d->verts - VERT_GPU + bytes > vused ||
+			 (d->verts & 3))
 			snprintf(cap.bad, sizeof cap.bad, "draw %u: vertices at %08x", i, d->verts);
 		else if (flat && (i || d->blend))
 			snprintf(cap.bad, sizeof cap.bad, "draw %u: flat (blend %d)", i, d->blend);
 		else if (!flat && (!d->blend || d->linear || d->width != SIZE || d->height != SIZE))
-			snprintf(cap.bad, sizeof cap.bad, "draw %u: textured blend %d linear %d %ux%u", i, d->blend, d->linear,
-				 d->width, d->height);
+			snprintf(cap.bad, sizeof cap.bad,
+				 "draw %u: textured blend %d linear %d %ux%u", i, d->blend,
+				 d->linear, d->width, d->height);
 		else if (!flat && (d->tex & 4095 || (d->tex != AUX_GPU && d->tex != MAP_GPU(1))))
 			snprintf(cap.bad, sizeof cap.bad, "draw %u: texture at %08x", i, d->tex);
 	}
@@ -247,7 +295,8 @@ bool sgx_draw_finish(uint32_t ticket, struct sgx_times *t)
 {
 	finishes++;
 	if (ticket != 7 || !kicked)
-		snprintf(cap.bad, sizeof cap.bad, "a finish of ticket %u, kicked %d", ticket, kicked);
+		snprintf(cap.bad, sizeof cap.bad, "a finish of ticket %u, kicked %d", ticket,
+			 kicked);
 	kicked = false;
 	t->ta_us = 0;
 	t->render_us = 100;
@@ -269,11 +318,15 @@ static uint32_t div255(uint32_t v)
 	return (v + (v >> 8)) >> 8;
 }
 
-static uint8_t byte_of(float v) { return (uint8_t)(int)((double)v * 255.0 + 0.5); }
+static uint8_t byte_of(float v)
+{
+	return (uint8_t)(int)((double)v * 255.0 + 0.5);
+}
 
 static uint32_t texel(const float *c)
 {
-	return byte_of(c[0]) | byte_of(c[1]) << 8 | byte_of(c[2]) << 16 | (uint32_t)byte_of(c[3]) << 24;
+	return byte_of(c[0]) | byte_of(c[1]) << 8 | byte_of(c[2]) << 16 |
+	       (uint32_t)byte_of(c[3]) << 24;
 }
 
 static uint32_t *ind[2];
@@ -282,7 +335,8 @@ static void triangles(float *v, unsigned n, float alpha)
 {
 	for (unsigned t = 0; t < n / 3; t++) {
 		float cx = (float)(rnd() % 200) / 100 - 1, cy = (float)(rnd() % 200) / 100 - 1;
-		float col[4] = { (float)(rnd() % 256) / 255, (float)(rnd() % 256) / 255, (float)(rnd() % 256) / 255, alpha };
+		float col[4] = { (float)(rnd() % 256) / 255, (float)(rnd() % 256) / 255,
+				 (float)(rnd() % 256) / 255, alpha };
 		for (unsigned k = 0; k < 3; k++) {
 			float *o = v + (t * 3 + k) * 8;
 			o[0] = cx + (float)(rnd() % 80) / 100 - 0.4f;
@@ -302,7 +356,8 @@ static void fill_mem(void)
 	triangles(mem.opq, NOPQ, 0.3f);
 	for (int i = 0; i < SIZE * SIZE; i++) {
 		uint32_t a = rnd() % 4 == 0 ? 0 : rnd() & 0xff;
-		mem.layer[i] = a << 24 | div255((rnd() & 0xff) * a) << 16 | div255((rnd() & 0xff) * a) << 8 | div255((rnd() & 0xff) * a);
+		mem.layer[i] = a << 24 | div255((rnd() & 0xff) * a) << 16 |
+			       div255((rnd() & 0xff) * a) << 8 | div255((rnd() & 0xff) * a);
 	}
 }
 
@@ -312,9 +367,11 @@ static void fill_frame(uint32_t *f)
 		f[i] = 0xff000000u | (uint32_t)(i * 2654435761u) >> 8;
 }
 
-static const struct gpu_rect rects[3] = { { 0, 0, 320, 160 }, { 20, 170, 100, 50 }, { 200, 10, 60, 300 } };
-#define LX	4
-#define LY	8
+static const struct gpu_rect rects[3] = { { 0, 0, 320, 160 },
+					  { 20, 170, 100, 50 },
+					  { 200, 10, 60, 300 } };
+#define LX 4
+#define LY 8
 static const uint8_t nc[2] = { 4, 4 };
 
 struct api {
@@ -323,16 +380,21 @@ struct api {
 	void (*turn)(float, float);
 	void (*turn_vertices)(float *, unsigned, unsigned);
 	void (*tris)(uint32_t, unsigned, unsigned, const uint8_t *, unsigned);
-	void (*parts)(uint32_t, uint32_t, uint32_t, uint32_t, int, int, float, const struct gpu_rect *, unsigned);
+	void (*parts)(uint32_t, uint32_t, uint32_t, uint32_t, int, int, float,
+		      const struct gpu_rect *, unsigned);
 	void (*at)(uint32_t, uint32_t, uint32_t, uint32_t, int, int, float);
 	void (*round)(uint32_t, uint32_t, uint32_t, uint32_t, int, int, float);
 	bool (*end)(void);
 };
-static const struct api gpu_api = { gpu_draw_begin, gpu_draw_blend, gpu_draw_turn, gpu_draw_turn_vertices,
-				    gpu_draw_triangles, gpu_draw_layer_parts, gpu_draw_layer_at, gpu_draw_layer_round,
+static const struct api gpu_api = { gpu_draw_begin,     gpu_draw_blend,
+				    gpu_draw_turn,      gpu_draw_turn_vertices,
+				    gpu_draw_triangles, gpu_draw_layer_parts,
+				    gpu_draw_layer_at,  gpu_draw_layer_round,
 				    gpu_draw_end };
-static const struct api soft_api = { soft_draw_begin, soft_draw_blend, soft_draw_turn, soft_draw_turn_vertices,
-				     soft_draw_triangles, soft_draw_layer_parts, soft_draw_layer_at, soft_draw_layer_round,
+static const struct api soft_api = { soft_draw_begin,     soft_draw_blend,
+				     soft_draw_turn,      soft_draw_turn_vertices,
+				     soft_draw_triangles, soft_draw_layer_parts,
+				     soft_draw_layer_at,  soft_draw_layer_round,
 				     soft_draw_end };
 
 /* The turn a frame asks for, and how much of its triangles are turned. */
@@ -342,7 +404,10 @@ static struct scene {
 	unsigned mesh_turned;
 } sc = { 1, 0, true, true, NMESH };
 
-static struct gpu_target frame_target(void) { return (struct gpu_target){ ADDR(mem.frame), SIZE, SIZE, PITCH, false }; }
+static struct gpu_target frame_target(void)
+{
+	return (struct gpu_target){ ADDR(mem.frame), SIZE, SIZE, PITCH, false };
+}
 
 /* A frame shaped like frame.c's. */
 static bool full(const struct api *a, const struct gpu_target *t)
@@ -393,7 +458,8 @@ static bool empty(const struct api *a, const struct gpu_target *t)
 }
 
 /* The same calls on the CPU alone, into the second buffer. */
-static bool same_as_soft(bool (*frame)(const struct api *, const struct gpu_target *), const struct gpu_target *t, bool *ret)
+static bool same_as_soft(bool (*frame)(const struct api *, const struct gpu_target *),
+			 const struct gpu_target *t, bool *ret)
 {
 	struct gpu_target r = *t;
 	r.base = ADDR(mem.ref);
@@ -410,7 +476,8 @@ static void setup(void)
 	sgx_compose_overlap(false);
 	uint32_t size;
 	void *pool = soft_pool(&size);
-	const struct sgx_region r[] = { { ADDR(mem.frame), sizeof mem.frame }, { ADDR(mem.layer), sizeof mem.layer },
+	const struct sgx_region r[] = { { ADDR(mem.frame), sizeof mem.frame },
+					{ ADDR(mem.layer), sizeof mem.layer },
 					{ ADDR(pool), size } };
 	sgx_compose_regions(r, 3);
 	for (int k = 0; k < 2; k++) {
@@ -422,7 +489,10 @@ static void setup(void)
 
 /* --- the captured frame */
 
-static bool near(float a, float b) { return a - b < 2e-6f && b - a < 2e-6f; }
+static bool near(float a, float b)
+{
+	return a - b < 2e-6f && b - a < 2e-6f;
+}
 
 /* A clip-space point as the GPU takes it: turned if asked, then flipped. */
 static void clip(float *o, double x, double y, bool turn)
@@ -436,11 +506,15 @@ static void clip(float *o, double x, double y, bool turn)
 	o[1] = (float)-y;
 }
 
-static const float *verts(const struct sgx_draw *d) { return cap.v + (d->verts - VERT_GPU) / 4; }
+static const float *verts(const struct sgx_draw *d)
+{
+	return cap.v + (d->verts - VERT_GPU) / 4;
+}
 
 /* The six vertices of the quad of a pixel rectangle sampling a texture
  * rectangle. */
-static unsigned quad(const float *v, double x0, double y0, double x1, double y1, double u0, double t0, double u1, double t1)
+static unsigned quad(const float *v, double x0, double y0, double x1, double y1, double u0,
+		     double t0, double u1, double t1)
 {
 	const double p[6][4] = { { x0, y0, u0, t0 }, { x1, y0, u1, t0 }, { x0, y1, u0, t1 },
 				 { x1, y0, u1, t0 }, { x1, y1, u1, t1 }, { x0, y1, u0, t1 } };
@@ -448,15 +522,16 @@ static unsigned quad(const float *v, double x0, double y0, double x1, double y1,
 	for (int i = 0; i < 6; i++) {
 		float w[2];
 		clip(w, 2 * p[i][0] / SIZE - 1, 1 - 2 * p[i][1] / SIZE, true);
-		bad += !near(v[4 * i], w[0]) || !near(v[4 * i + 1], w[1]) || !near(v[4 * i + 2], (float)p[i][2]) ||
-		       !near(v[4 * i + 3], (float)p[i][3]);
+		bad += !near(v[4 * i], w[0]) || !near(v[4 * i + 1], w[1]) ||
+		       !near(v[4 * i + 2], (float)p[i][2]) || !near(v[4 * i + 3], (float)p[i][3]);
 	}
 	return bad;
 }
 
 /* Triangles drawn from the palette: three equal coordinates pointing at
  * a texel with the first vertex's colour. */
-static unsigned palette(const struct sgx_draw *d, const float *src, unsigned first, bool opaque, bool turned)
+static unsigned palette(const struct sgx_draw *d, const float *src, unsigned first, bool opaque,
+			bool turned)
 {
 	const float *v = verts(d);
 	unsigned bad = 0;
@@ -465,7 +540,8 @@ static unsigned palette(const struct sgx_draw *d, const float *src, unsigned fir
 		float w[2], k[4] = { c[0], c[1], c[2], opaque ? 1.0f : c[3] };
 		clip(w, f[0], f[1], turned);
 		unsigned tx = (unsigned)(v[4 * i + 2] * SIZE), ty = (unsigned)(v[4 * i + 3] * SIZE);
-		bad += !near(v[4 * i], w[0]) || !near(v[4 * i + 1], w[1]) || v[4 * i + 2] != v[4 * (i - i % 3) + 2] ||
+		bad += !near(v[4 * i], w[0]) || !near(v[4 * i + 1], w[1]) ||
+		       v[4 * i + 2] != v[4 * (i - i % 3) + 2] ||
 		       v[4 * i + 3] != v[4 * (i - i % 3) + 3] || tx != (first + i / 3) % SIZE ||
 		       ty != 32 + (first + i / 3) / SIZE || cap.aux[ty * SIZE + tx] != texel(k);
 	}
@@ -475,35 +551,44 @@ static unsigned palette(const struct sgx_draw *d, const float *src, unsigned fir
 static void check_gpu(const char *what)
 {
 	CHECK(!cap.bad[0], "%s: %s", what, cap.bad);
-	CHECK(cap.n == 7 && cap.clear == 0xff000000u && cap.target == MAP_GPU(0), "%s: %u draws, clear %08x, target %08x", what, cap.n,
-	      cap.clear, cap.target);
+	CHECK(cap.n == 7 && cap.clear == 0xff000000u && cap.target == MAP_GPU(0),
+	      "%s: %u draws, clear %08x, target %08x", what, cap.n, cap.clear, cap.target);
 	if (cap.n != 7 || cap.bad[0])
 		return;
 	const struct sgx_draw *d = cap.d;
 	const float *v = verts(&d[0]);
 	unsigned bad = 0;
-	CHECK(d[0].kind == SGX_DRAW_FLAT && d[0].count == NMESH && !d[0].blend, "%s: mesh draw", what);
+	CHECK(d[0].kind == SGX_DRAW_FLAT && d[0].count == NMESH && !d[0].blend, "%s: mesh draw",
+	      what);
 	for (unsigned i = 0; i < NMESH; i++) {
 		const float *f = mem.mesh + i * 8;
 		float w[2];
 		clip(w, f[0], f[1], i < sc.mesh_turned);
-		bad += !near(v[6 * i], w[0]) || !near(v[6 * i + 1], w[1]) || memcmp(&v[6 * i + 2], f + 4, 16);
+		bad += !near(v[6 * i], w[0]) || !near(v[6 * i + 1], w[1]) ||
+		       memcmp(&v[6 * i + 2], f + 4, 16);
 	}
 	CHECK(!bad, "%s: %u mesh vertices differ", what, bad);
 
-	CHECK(d[1].kind == SGX_DRAW_TEXTURED && d[1].tex == MAP_GPU(1) && d[1].alpha == 128 && d[1].count == 18, "%s: layer draw", what);
+	CHECK(d[1].kind == SGX_DRAW_TEXTURED && d[1].tex == MAP_GPU(1) && d[1].alpha == 128 &&
+		      d[1].count == 18,
+	      "%s: layer draw", what);
 	bad = 0;
 	for (int i = 0; i < 3; i++)
-		bad += quad(verts(&d[1]) + 24 * i, LX + rects[i].x, LY + rects[i].y, LX + rects[i].x + rects[i].width,
-			    LY + rects[i].y + rects[i].height, (double)rects[i].x / SIZE, (double)rects[i].y / SIZE,
-			    (double)(rects[i].x + rects[i].width) / SIZE, (double)(rects[i].y + rects[i].height) / SIZE);
+		bad += quad(verts(&d[1]) + 24 * i, LX + rects[i].x, LY + rects[i].y,
+			    LX + rects[i].x + rects[i].width, LY + rects[i].y + rects[i].height,
+			    (double)rects[i].x / SIZE, (double)rects[i].y / SIZE,
+			    (double)(rects[i].x + rects[i].width) / SIZE,
+			    (double)(rects[i].y + rects[i].height) / SIZE);
 	CHECK(!bad, "%s: %u layer vertices differ", what, bad);
 
 	const int ix[2][2] = { { 144, 12 }, { 100, 280 } };
 	for (int k = 0; k < 2; k++) {
 		const struct sgx_draw *e = &d[2 + k];
-		CHECK(e->kind == SGX_DRAW_TEXTURED && e->tex == AUX_GPU && e->alpha == 255 && e->count == 6, "%s: indicator %d draw", what, k);
-		bad = quad(verts(e), ix[k][0], ix[k][1], ix[k][0] + 32, ix[k][1] + 32, k * 32.0 / SIZE, 0, (k + 1) * 32.0 / SIZE, 32.0 / SIZE);
+		CHECK(e->kind == SGX_DRAW_TEXTURED && e->tex == AUX_GPU && e->alpha == 255 &&
+			      e->count == 6,
+		      "%s: indicator %d draw", what, k);
+		bad = quad(verts(e), ix[k][0], ix[k][1], ix[k][0] + 32, ix[k][1] + 32,
+			   k * 32.0 / SIZE, 0, (k + 1) * 32.0 / SIZE, 32.0 / SIZE);
 		CHECK(!bad, "%s: %u vertices of indicator %d differ", what, bad, k);
 		bad = 0;
 		for (int y = 0; y < 32; y++)
@@ -512,24 +597,33 @@ static void check_gpu(const char *what)
 		CHECK(!bad, "%s: %u texels of indicator %d differ", what, bad, k);
 	}
 
-	CHECK(d[4].kind == SGX_DRAW_TEXTURED && d[4].tex == AUX_GPU && d[4].alpha == 255 && d[4].count == NBG, "%s: background draw", what);
+	CHECK(d[4].kind == SGX_DRAW_TEXTURED && d[4].tex == AUX_GPU && d[4].alpha == 255 &&
+		      d[4].count == NBG,
+	      "%s: background draw", what);
 	bad = palette(&d[4], mem.bg, 0, false, sc.bg_turned);
 	CHECK(!bad, "%s: %u background vertices differ", what, bad);
-	CHECK(d[5].kind == SGX_DRAW_TEXTURED && d[5].tex == AUX_GPU && d[5].alpha == 255 && d[5].count == NOPQ, "%s: opaque draw", what);
+	CHECK(d[5].kind == SGX_DRAW_TEXTURED && d[5].tex == AUX_GPU && d[5].alpha == 255 &&
+		      d[5].count == NOPQ,
+	      "%s: opaque draw", what);
 	bad = palette(&d[5], mem.opq, NBG / 3, true, false);
 	CHECK(!bad, "%s: %u opaque vertices differ", what, bad);
 
-	CHECK(d[6].kind == SGX_DRAW_TEXTURED && d[6].tex == MAP_GPU(1) && d[6].alpha == 191 && d[6].count == 192, "%s: round draw", what);
+	CHECK(d[6].kind == SGX_DRAW_TEXTURED && d[6].tex == MAP_GPU(1) && d[6].alpha == 191 &&
+		      d[6].count == 192,
+	      "%s: round draw", what);
 	const float (*edge)[2] = flatmesh_round_edge();
 	bad = 0;
 	for (int k = 0; k < FLATMESH_ROUND_SIDES; k++) {
 		const float *a = edge[k], *b = edge[(k + 1) % FLATMESH_ROUND_SIDES];
-		const double p[3][2] = { { 0.5, 0.5 }, { 0.5 + a[0], 0.5 + a[1] }, { 0.5 + b[0], 0.5 + b[1] } };
+		const double p[3][2] = { { 0.5, 0.5 },
+					 { 0.5 + a[0], 0.5 + a[1] },
+					 { 0.5 + b[0], 0.5 + b[1] } };
 		for (int j = 0; j < 3; j++) {
 			const float *w = verts(&d[6]) + 12 * k + 4 * j;
 			float q[2];
 			clip(q, 2 * p[j][0] - 1, 1 - 2 * p[j][1], true);
-			bad += !near(w[0], q[0]) || !near(w[1], q[1]) || !near(w[2], (float)p[j][0]) || !near(w[3], (float)p[j][1]);
+			bad += !near(w[0], q[0]) || !near(w[1], q[1]) ||
+			       !near(w[2], (float)p[j][0]) || !near(w[3], (float)p[j][1]);
 		}
 	}
 	CHECK(!bad, "%s: %u round vertices differ", what, bad);
@@ -566,9 +660,11 @@ static void turned(void)
 	check_gpu("quarter turn");
 	/* The first draw is where turned and unturned vertices meet. */
 	const float *v = verts(&cap.d[0]), *m = mem.mesh;
-	CHECK(near(v[0], m[1]) && near(v[1], m[0]) && near(v[6 * 200], m[200 * 8]) && near(v[6 * 200 + 1], -m[200 * 8 + 1]),
+	CHECK(near(v[0], m[1]) && near(v[1], m[0]) && near(v[6 * 200], m[200 * 8]) &&
+		      near(v[6 * 200 + 1], -m[200 * 8 + 1]),
 	      "turned and flipped vertices");
-	CHECK(!memcmp(before, mem.mesh, sizeof mem.mesh) && !memcmp(before + NMESH * 8, mem.bg, sizeof mem.bg),
+	CHECK(!memcmp(before, mem.mesh, sizeof mem.mesh) &&
+		      !memcmp(before + NMESH * 8, mem.bg, sizeof mem.bg),
 	      "the caller's vertices were changed");
 	/* Which vertices are turned, and the turn, last one frame. */
 	sc = (struct scene){ 0, 1, true, false, 0 };
@@ -593,20 +689,24 @@ static void failing(void)
 	bool same = same_as_soft(full, &t, &ret);
 	CHECK(ret, "gpu_draw_end after a failed frame");
 	CHECK(same, "the CPU's frame differs from soft's");
-	CHECK(frame_calls == 1 && nlogs == 1 && halts == 1, "%u frames, %u log lines, %u halts", frame_calls, nlogs, halts);
+	CHECK(frame_calls == 1 && nlogs == 1 && halts == 1, "%u frames, %u log lines, %u halts",
+	      frame_calls, nlogs, halts);
 	CHECK(strstr(lastlog, "fake failure"), "log line: %s", lastlog);
 	CHECK(!gpu_ready() && !sgx_compose_on(), "still on after the failure");
 	frame_ok = true;
 	sc = (struct scene){ 0.6f, 0.8f, true, true, 100 };
 	same = same_as_soft(full, &t, &ret);
-	CHECK(ret && same && frame_calls == 1 && nlogs == 1, "next frame: %u GPU frames, %u log lines, equal %d", frame_calls, nlogs, same);
+	CHECK(ret && same && frame_calls == 1 && nlogs == 1,
+	      "next frame: %u GPU frames, %u log lines, equal %d", frame_calls, nlogs, same);
 	unsigned s = starts;
 	CHECK(gpu_init() && starts == s && !gpu_ready(), "gpu_init started the GPU again");
 	gpu_suspend();
-	CHECK(gpu_init() && starts == s && !gpu_ready(), "gpu_init after sleep started the GPU again");
+	CHECK(gpu_init() && starts == s && !gpu_ready(),
+	      "gpu_init after sleep started the GPU again");
 	CHECK(nlogs == 1, "%u log lines", nlogs);
 	/* By hand it is tried again, from scratch. */
-	CHECK(sgx_compose(true) && gpu_ready() && generation == 2 && nmaps == 3 && aux_given, "sgx_compose(true) after a failure");
+	CHECK(sgx_compose(true) && gpu_ready() && generation == 2 && nmaps == 3 && aux_given,
+	      "sgx_compose(true) after a failure");
 	CHECK(full(&gpu_api, &t) && frame_calls == 2, "a GPU frame after the retry");
 	check_gpu("after the retry");
 }
@@ -617,8 +717,10 @@ static void start_failing(void)
 	struct gpu_target t = frame_target();
 	bool ret;
 	start_ok = false;
-	CHECK(gpu_init() && !gpu_ready() && halts == 1, "a start at boot that fails: %u halts", halts);
-	CHECK(!sgx_compose(true) && !gpu_ready() && halts == 2, "a start by hand that fails: %u halts", halts);
+	CHECK(gpu_init() && !gpu_ready() && halts == 1, "a start at boot that fails: %u halts",
+	      halts);
+	CHECK(!sgx_compose(true) && !gpu_ready() && halts == 2,
+	      "a start by hand that fails: %u halts", halts);
 	CHECK(same_as_soft(full, &t, &ret) && ret && !frame_calls, "a frame after it");
 	start_ok = true;
 	gpu_suspend();
@@ -636,7 +738,8 @@ static void start_failing(void)
 	gpu_suspend();
 	stop_ok = true;
 	s = starts;
-	CHECK(gpu_init() && starts == s && !gpu_ready() && !sgx_compose_on(), "wake after a failed stop");
+	CHECK(gpu_init() && starts == s && !gpu_ready() && !sgx_compose_on(),
+	      "wake after a failed stop");
 	CHECK(same_as_soft(full, &t, &ret) && ret && frame_calls == 1, "a frame after it");
 }
 
@@ -645,8 +748,10 @@ static void switching(void)
 	setup();
 	struct gpu_target t = frame_target();
 	bool ret;
-	CHECK(boot() && !sgx_compose(false) && !sgx_compose_on() && !gpu_ready() && stops == 1, "off: stops %u", stops);
-	CHECK(same_as_soft(full, &t, &ret) && ret && !frame_calls, "a frame with the GPU off: %u on the GPU", frame_calls);
+	CHECK(boot() && !sgx_compose(false) && !sgx_compose_on() && !gpu_ready() && stops == 1,
+	      "off: stops %u", stops);
+	CHECK(same_as_soft(full, &t, &ret) && ret && !frame_calls,
+	      "a frame with the GPU off: %u on the GPU", frame_calls);
 	CHECK(sgx_compose(true) && sgx_compose_on() && gpu_ready(), "back on");
 	CHECK(full(&gpu_api, &t) && frame_calls == 1, "a frame back on the GPU");
 	check_gpu("back on");
@@ -659,8 +764,10 @@ static void switching(void)
 	CHECK(!sgx_compose(false), "off again");
 	gpu_suspend();
 	unsigned s = starts;
-	CHECK(gpu_init() && starts == s && !gpu_ready() && !sgx_compose_on(), "wake with the GPU off by hand started it");
-	CHECK(same_as_soft(full, &t, &ret) && ret && frame_calls == 2 && !nlogs && !halts, "frame on the CPU: %u on the GPU", frame_calls);
+	CHECK(gpu_init() && starts == s && !gpu_ready() && !sgx_compose_on(),
+	      "wake with the GPU off by hand started it");
+	CHECK(same_as_soft(full, &t, &ret) && ret && frame_calls == 2 && !nlogs && !halts,
+	      "frame on the CPU: %u on the GPU", frame_calls);
 }
 
 static void odd(void)
@@ -670,16 +777,20 @@ static void odd(void)
 	bool ret;
 	struct gpu_target t = frame_target(), small = { ADDR(mem.frame), 96, 80, 384, false };
 	CHECK(same_as_soft(full, &small, &ret) && ret, "a 96x80 target");
-	CHECK(!frame_calls && nlogs == 1, "%u GPU frames, %u log lines after a small target", frame_calls, nlogs);
+	CHECK(!frame_calls && nlogs == 1, "%u GPU frames, %u log lines after a small target",
+	      frame_calls, nlogs);
 	CHECK(same_as_soft(big_layer, &t, &ret) && ret, "a layer of 64x64");
-	CHECK(!frame_calls && nlogs == 2 && !halts, "%u GPU frames, %u log lines after a big layer", frame_calls, nlogs);
+	CHECK(!frame_calls && nlogs == 2 && !halts, "%u GPU frames, %u log lines after a big layer",
+	      frame_calls, nlogs);
 	CHECK(same_as_soft(no_mesh, &t, &ret) && ret, "a frame without a mesh");
 	CHECK(same_as_soft(empty, &t, &ret) && ret, "an empty frame");
-	CHECK(!frame_calls && nlogs == 3 && !halts && gpu_ready(), "%u GPU frames, %u log lines, %u halts", frame_calls, nlogs, halts);
+	CHECK(!frame_calls && nlogs == 3 && !halts && gpu_ready(),
+	      "%u GPU frames, %u log lines, %u halts", frame_calls, nlogs, halts);
 	/* Each refused frame gives its vertices back. */
 	for (int i = 0; i < 200; i++)
 		CHECK(big_layer(&gpu_api, &t), "a layer of 64x64, %d", i);
-	CHECK(!frame_calls && nlogs == 3 && !halts, "%u GPU frames, %u log lines after the big layers", frame_calls, nlogs);
+	CHECK(!frame_calls && nlogs == 3 && !halts,
+	      "%u GPU frames, %u log lines after the big layers", frame_calls, nlogs);
 	CHECK(full(&gpu_api, &t) && frame_calls == 1 && gpu_ready(), "a normal frame afterwards");
 	check_gpu("after the CPU's frames");
 	/* A frame the driver refuses before the GPU sees it: the CPU draws
@@ -688,7 +799,8 @@ static void odd(void)
 	for (int i = 0; i < 50; i++)
 		CHECK(same_as_soft(full, &t, &ret) && ret, "a refused frame, %d", i);
 	refuse = false;
-	CHECK(frame_calls == 51 && nlogs == 4 && !halts && gpu_ready() && strstr(lastlog, "fake refusal"),
+	CHECK(frame_calls == 51 && nlogs == 4 && !halts && gpu_ready() &&
+		      strstr(lastlog, "fake refusal"),
 	      "%u GPU frames, %u log lines, %u halts", frame_calls, nlogs, halts);
 	CHECK(full(&gpu_api, &t) && frame_calls == 52, "a GPU frame after the refusals");
 	check_gpu("after the refusals");
@@ -715,7 +827,8 @@ static void unkept(void)
 	setup();
 	CHECK(boot(), "boot, then on");
 	struct gpu_target t = frame_target();
-	CHECK(many(&gpu_api, &t) && frame_calls == 1 && !cap.bad[0], "a frame of 63 calls: %s", cap.bad);
+	CHECK(many(&gpu_api, &t) && frame_calls == 1 && !cap.bad[0], "a frame of 63 calls: %s",
+	      cap.bad);
 	CHECK(cap.n == 2 && cap.d[0].kind == SGX_DRAW_FLAT && cap.d[1].kind == SGX_DRAW_TEXTURED,
 	      "%u draws", cap.n);
 	frame_ok = false;
@@ -728,7 +841,8 @@ static void unkept(void)
 	CHECK(same_as_soft(full, &t, &ret) && ret && frame_calls == 2, "the next frame");
 	/* frame.c no longer uses the compositor, so it is not turned on. */
 	unsigned s = starts;
-	CHECK(!sgx_compose(true) && starts == s && gpu_init() && starts == s, "on after a lost frame");
+	CHECK(!sgx_compose(true) && starts == s && gpu_init() && starts == s,
+	      "on after a lost frame");
 }
 
 static void sync(void)
@@ -745,7 +859,8 @@ static void sync(void)
 	CHECK(same_as_soft(full, &t, &ret) && ret && !gpu_draw_untouched(), "a refused frame");
 	refuse = false;
 	sgx_compose(false);
-	CHECK(same_as_soft(full, &t, &ret) && ret && !gpu_draw_untouched(), "a frame with the GPU off");
+	CHECK(same_as_soft(full, &t, &ret) && ret && !gpu_draw_untouched(),
+	      "a frame with the GPU off");
 }
 
 /* With overlap the render is waited for by sgx_compose_settle; a failure
@@ -756,14 +871,16 @@ static void overlapping(void)
 	CHECK(boot(), "boot, then on");
 	struct gpu_target t = frame_target();
 	sgx_compose_overlap(true);
-	CHECK(full(&gpu_api, &t) && kicks == 1 && !finishes && gpu_draw_untouched(), "a kicked frame: %u kicks, %u finishes",
-	      kicks, finishes);
-	CHECK(sgx_compose_settle() && finishes == 1 && gpu_draw_untouched() && !cap.bad[0], "settled: %s", cap.bad);
+	CHECK(full(&gpu_api, &t) && kicks == 1 && !finishes && gpu_draw_untouched(),
+	      "a kicked frame: %u kicks, %u finishes", kicks, finishes);
+	CHECK(sgx_compose_settle() && finishes == 1 && gpu_draw_untouched() && !cap.bad[0],
+	      "settled: %s", cap.bad);
 	check_gpu("with overlap");
 	CHECK(sgx_compose_settle() && finishes == 1, "a second settle waited again");
 	/* The next frame waits for one left running. */
 	CHECK(full(&gpu_api, &t) && kicks == 2, "a frame left running");
-	CHECK(full(&gpu_api, &t) && kicks == 3 && finishes == 2 && !cap.bad[0], "the next one: %s", cap.bad);
+	CHECK(full(&gpu_api, &t) && kicks == 3 && finishes == 2 && !cap.bad[0], "the next one: %s",
+	      cap.bad);
 	gpu_suspend();
 	CHECK(finishes == 3 && !cap.bad[0], "sleep waited for the frame: %u finishes", finishes);
 	CHECK(gpu_init() && gpu_ready(), "wake");
@@ -777,12 +894,13 @@ static void overlapping(void)
 	full(&soft_api, &r);
 	ret = full(&gpu_api, &t);
 	CHECK(ret && gpu_draw_untouched(), "a frame that fails later");
-	CHECK(sgx_compose_settle() && halts == 1 && !gpu_draw_untouched() && !gpu_ready(), "settle after a failure: %u halts",
-	      halts);
+	CHECK(sgx_compose_settle() && halts == 1 && !gpu_draw_untouched() && !gpu_ready(),
+	      "settle after a failure: %u halts", halts);
 	CHECK(!memcmp(mem.frame, mem.ref, sizeof mem.frame), "the CPU's frame differs from soft's");
 	CHECK(strstr(lastlog, "fake failure"), "log line: %s", lastlog);
 	frame_ok = true;
-	CHECK(same_as_soft(full, &t, &ret) && ret && kicks == 4, "the next frame on the CPU: %u kicks", kicks);
+	CHECK(same_as_soft(full, &t, &ret) && ret && kicks == 4,
+	      "the next frame on the CPU: %u kicks", kicks);
 }
 
 /* Each in a process of its own: the compositor's state is static. */
@@ -808,8 +926,10 @@ static void run(const char *name, void (*fn)(void))
 int main(void)
 {
 	uint32_t psize;
-	uintptr_t pool = (uintptr_t)soft_pool(&psize), lo = pool < (uintptr_t)&mem ? pool : (uintptr_t)&mem;
-	uintptr_t hi = pool + psize > (uintptr_t)&mem + sizeof mem ? pool + psize : (uintptr_t)&mem + sizeof mem;
+	uintptr_t pool = (uintptr_t)soft_pool(&psize),
+		  lo = pool < (uintptr_t)&mem ? pool : (uintptr_t)&mem;
+	uintptr_t hi = pool + psize > (uintptr_t)&mem + sizeof mem ? pool + psize :
+								     (uintptr_t)&mem + sizeof mem;
 	gpu_host_base = (lo & ~(uintptr_t)4095) - 4096;
 	if (hi - gpu_host_base > 0xf0000000u) {
 		printf("sgx_compose_test: memory too far apart for 32-bit addresses\n");

@@ -10,26 +10,54 @@ typedef void (*say_fn)(const char *fmt, ...) __attribute__((format(printf, 1, 2)
 #include "board/board.h"
 #include "ui/codes.h"
 
-#define BIT(n) (1u << (n))
+#define BIT(n)        (1u << (n))
 #define ARRAY_SIZE(a) (sizeof(a) / sizeof((a)[0]))
 
-static inline uint32_t readl(uint32_t a) { return *(volatile uint32_t *)(uintptr_t)a; }
-static inline void writel(uint32_t v, uint32_t a) { *(volatile uint32_t *)(uintptr_t)a = v; }
-static inline void dsb(void) { __asm__ volatile("dsb" ::: "memory"); }
-static inline void dmb(void) { __asm__ volatile("dmb" ::: "memory"); }
-static inline void isb(void) { __asm__ volatile("isb" ::: "memory"); }
-static inline void wfi(void) { __asm__ volatile("wfi" ::: "memory"); }
+static inline uint32_t readl(uint32_t a)
+{
+	return *(volatile uint32_t *)(uintptr_t)a;
+}
+
+static inline void writel(uint32_t v, uint32_t a)
+{
+	*(volatile uint32_t *)(uintptr_t)a = v;
+}
+
+static inline void dsb(void)
+{
+	__asm__ volatile("dsb" ::: "memory");
+}
+
+static inline void dmb(void)
+{
+	__asm__ volatile("dmb" ::: "memory");
+}
+
+static inline void isb(void)
+{
+	__asm__ volatile("isb" ::: "memory");
+}
+
+static inline void wfi(void)
+{
+	__asm__ volatile("wfi" ::: "memory");
+}
+
 /* Keeps the compiler from moving memory accesses across it. Interrupts
  * all run on this one core, so this is enough to order a ring buffer's
  * data against the index that hands it between a handler and the main
  * loop: write the data, then the index; read the index, then the data,
  * then give the slot back. */
-static inline void barrier(void) { __asm__ volatile("" ::: "memory"); }
+static inline void barrier(void)
+{
+	__asm__ volatile("" ::: "memory");
+}
 
 extern char _start[];
 
 /* lib */
-int vsnprintf(char *buf, size_t n, const char *fmt, va_list ap) __attribute__((format(printf, 3, 0)));
+int vsnprintf(char *buf, size_t n, const char *fmt, va_list ap)
+	__attribute__((format(printf, 3, 0)));
 int snprintf(char *buf, size_t n, const char *fmt, ...) __attribute__((format(printf, 3, 4)));
 unsigned long strtoul(const char *s, char **end, int base);
 
@@ -42,12 +70,21 @@ void mmu_map_to(uint32_t from, uint32_t to, uint32_t phys, uint32_t attr);
 /* How far above the firmware's addresses DRAM really is. Whatever hands
  * a buffer to hardware gives it dma_addr. */
 extern uint32_t phys_offset;
-static inline uint32_t dma_addr(const volatile void *p) { return (uint32_t)(uintptr_t)p + phys_offset; }
-static inline void *dma_ptr(uint32_t a) { return (void *)(uintptr_t)(a - phys_offset); }
+
+static inline uint32_t dma_addr(const volatile void *p)
+{
+	return (uint32_t)(uintptr_t)p + phys_offset;
+}
+
+static inline void *dma_ptr(uint32_t a)
+{
+	return (void *)(uintptr_t)(a - phys_offset);
+}
+
 void soc_memory_map(void);
-#define MMU_RAM		0x1c0eu	/* cached */
-#define MMU_RAM_UNCACHED	0x1c02u
-#define MMU_DEVICE	0x0c16u
+#define MMU_RAM          0x1c0eu /* cached */
+#define MMU_RAM_UNCACHED 0x1c02u
+#define MMU_DEVICE       0x0c16u
 void cpu_clock_init(void);
 void cpu_clock_log(void);
 void cpu_clock_slow(bool slow);
@@ -64,14 +101,21 @@ void power_wake(const char *cause);
 void power_wake_cancel(const char *cause);
 /* Asleep with the screen dark, shows the always-on face for a while. */
 void power_peek(const char *cause, bool light);
-enum tilt_mode { TILT_OFF, TILT_WAKE, TILT_FACE, TILT_LIGHT };
+
+enum tilt_mode {
+	TILT_OFF,
+	TILT_WAKE,
+	TILT_FACE,
+	TILT_LIGHT
+};
+
 /* The daily step goal is set in units of STEP_GOAL_UNIT steps. */
-#define STEP_GOAL_UNIT	500
-#define STEP_GOAL_MAX	40
+#define STEP_GOAL_UNIT 500
+#define STEP_GOAL_MAX  40
 int setting_get(enum setting s);
 void setting_set(enum setting s, int v);
-void settings_flush(void);	/* write changed settings to the store now */
-void settings_poll(uint32_t now);	/* write them once they have been quiet for a while */
+void settings_flush(void);        /* write changed settings to the store now */
+void settings_poll(uint32_t now); /* write them once they have been quiet for a while */
 const char *setting_name(enum setting s);
 void settings_changed(void);
 
@@ -80,8 +124,15 @@ void settings_changed(void);
  * line that has to end a deep state. */
 bool cpu_idle_init(void);
 void cpu_idle(bool cluster);
+
 /* The deepest idle state cpu_idle may use, for testing. */
-enum idle_level { IDLE_WFI, IDLE_CORE, IDLE_GDHS, IDLE_CLUSTER };
+enum idle_level {
+	IDLE_WFI,
+	IDLE_CORE,
+	IDLE_GDHS,
+	IDLE_CLUSTER
+};
+
 void cpu_idle_limit(enum idle_level level);
 void wake_pin(unsigned pin, bool on, bool high);
 void wake_pin_falling(unsigned pin, bool on);
@@ -98,11 +149,11 @@ void irq_set_edge(unsigned id);
 void irq_detach(unsigned id);
 void irq_mask(unsigned id);
 void irq_unmask(unsigned id);
-#define GPIO_INPUT 0
-#define GPIO_OUTPUT 1
+#define GPIO_INPUT     0
+#define GPIO_OUTPUT    1
 #define GPIO_PULL_NONE 0
 #define GPIO_PULL_DOWN 1
-#define GPIO_PULL_UP 3
+#define GPIO_PULL_UP   3
 void gpio_config(unsigned n, unsigned func, unsigned dir, unsigned pull, unsigned drive_ma);
 unsigned gpio_get(unsigned n);
 void gpio_set(unsigned n, unsigned v);
@@ -113,8 +164,9 @@ int i2c_xfer(unsigned bus, uint8_t addr, const uint8_t *w, unsigned wn, uint8_t 
 typedef void (*i2c_done_fn)(int err, void *ctx);
 /* What i2c_start and i2c_xfer return for a transfer the controller
  * cannot do, such as one longer than it takes, before using the bus. */
-#define I2C_REFUSED	(-3)
-int i2c_start(unsigned bus, uint8_t addr, const uint8_t *w, unsigned wn, uint8_t *r, unsigned rn, i2c_done_fn done, void *ctx);
+#define I2C_REFUSED (-3)
+int i2c_start(unsigned bus, uint8_t addr, const uint8_t *w, unsigned wn, uint8_t *r, unsigned rn,
+	      i2c_done_fn done, void *ctx);
 bool i2c_busy(unsigned bus);
 /* How long a slave may hold the clock on a transfer this master has on
  * the bus before it is given up, beyond the usual 20 ms; 0 for none. */
@@ -145,24 +197,24 @@ void uart_stop(unsigned uart);
 bool uart_idle(unsigned uart);
 void uart_hold_rx(unsigned uart, bool hold);
 void uart_stats(unsigned uart, uint32_t *rx, uint32_t *tx, uint32_t *errors);
-#define GPIO_IRQ_LEVEL_LOW 0
-#define GPIO_IRQ_LEVEL_HIGH 1
+#define GPIO_IRQ_LEVEL_LOW    0
+#define GPIO_IRQ_LEVEL_HIGH   1
 #define GPIO_IRQ_EDGE_FALLING 2
-#define GPIO_IRQ_EDGE_RISING 3
-#define GPIO_IRQ_EDGE_BOTH 4
+#define GPIO_IRQ_EDGE_RISING  3
+#define GPIO_IRQ_EDGE_BOTH    4
 void gpio_irq_init(void);
 void gpio_irq_config(unsigned n, unsigned type, void (*fn)(unsigned n));
 void gpio_irq_enable(unsigned n, bool on);
 void gpio_irq_ack(unsigned n);
 void irq_enable(void);
 void irq_disable(void);
-uint32_t irq_save(void);	/* mask IRQs, returning the state for irq_restore */
+uint32_t irq_save(void); /* mask IRQs, returning the state for irq_restore */
 void irq_restore(uint32_t cpsr);
-bool in_irq(void);	/* true inside an interrupt handler */
+bool in_irq(void); /* true inside an interrupt handler */
 /* The last interrupt taken, a GPIO one as IRQ_LAST_GPIO + its pin, a
  * wake by the MPM as IRQ_LAST_MPM + the lowest pin it saw. */
 #define IRQ_LAST_GPIO 0x1000u
-#define IRQ_LAST_MPM 0x2000u
+#define IRQ_LAST_MPM  0x2000u
 extern volatile unsigned irq_last;
 void timer_init(void);
 void timer_resume(void);
@@ -174,6 +226,7 @@ uint32_t timer_ticks(void);
 void timer_set_period(uint32_t ms);
 void timer_next(uint32_t ms);
 void delay_us(uint32_t us);
+
 /* What is left of `ms` from `since`, at least 1: a deadline due now
  * still needs a pass. */
 static inline uint32_t ms_left(uint32_t since, uint32_t ms, uint32_t now)
@@ -181,6 +234,7 @@ static inline uint32_t ms_left(uint32_t since, uint32_t ms, uint32_t now)
 	uint32_t gone = now - since;
 	return gone >= ms ? 1 : ms - gone;
 }
+
 void delay_ms(uint32_t ms);
 void wdt_arm(uint32_t bark_ms, uint32_t bite_ms, void (*bark)(void));
 void wdt_bark_handler(void);
@@ -283,7 +337,8 @@ void log_puts(const char *s);
 void log_record(const char *text);
 void log_export(volatile uint8_t *region, const struct ramoops_layout *l);
 const char *log_previous_record(void);
-#define BOOT_STAGE(s)	((uint32_t)(s)[0] | (uint32_t)(s)[1] << 8 | (uint32_t)(s)[2] << 16 | (uint32_t)(s)[3] << 24)
+#define BOOT_STAGE(s) \
+	((uint32_t)(s)[0] | (uint32_t)(s)[1] << 8 | (uint32_t)(s)[2] << 16 | (uint32_t)(s)[3] << 24)
 void boot_stage(uint32_t tag);
 const char *boot_previous_stage(void);
 bool log_ring_lost(void);
@@ -295,7 +350,8 @@ void events_note(const char *what);
 void events_flush(void);
 uint32_t events_next_ms(uint32_t now);
 void log_set_sink(void (*fn)(const char *s, size_t n));
-void log_grep(const char *pat, unsigned lines, void (*out)(const char *s, size_t n, void *ctx), void *ctx);
+void log_grep(const char *pat, unsigned lines, void (*out)(const char *s, size_t n, void *ctx),
+	      void *ctx);
 uint32_t log_end(void);
 uint32_t log_lines_from(unsigned lines);
 size_t log_read(uint32_t *pos, uint32_t end, char *buf, size_t max);
@@ -317,7 +373,10 @@ bool usb_resting(void);
 bool usb_busy(void);
 void usb_stats(uint32_t *rx, uint32_t *tx);
 
-struct civil { uint32_t year, month, day, weekday, hour, minute, second; };
+struct civil {
+	uint32_t year, month, day, weekday, hour, minute, second;
+};
+
 void civil_from_epoch(uint32_t secs, struct civil *c);
 uint32_t epoch_from_civil(const struct civil *c);
 

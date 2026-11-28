@@ -16,83 +16,83 @@
 #include "bleif.h"
 #include "bleif_proto.h"
 
-#define BLEIF(off)		(BLEIF_BASE + (off))
-#define FIFOPTR			BLEIF(0x100)
-#define  FIFO0REM(v)		(((v) >> 8) & 0xffu)
-#define  FIFO1SIZ(v)		(((v) >> 16) & 0xffu)
-#define FIFOTHR			BLEIF(0x104)
-#define FIFOPOP			BLEIF(0x108)
-#define FIFOPUSH		BLEIF(0x10c)
-#define FIFOCTRL		BLEIF(0x110)
-#define  FIFOCTRL_POPWR		BIT(0)
-#define CLKCFG			BLEIF(0x200)
-#define  CLKCFG_IOCLKEN		BIT(0)
-#define  CLKCFG_HFRC_DIV8	(4u << 8)
-#define  CLKCFG_CLK32KEN	BIT(11)
-#define CMD			BLEIF(0x20c)
-#define  CMD_WRITE		1u
-#define  CMD_READ		2u
-#define  CMD_TSIZE(n)		((uint32_t)(n) << 8)
-#define  CMD_TSIZE_MAX		0xfffu
-#define OFFSETHI		BLEIF(0x214)
-#define INTEN			BLEIF(0x220)
-#define INTSTAT			BLEIF(0x224)
-#define INTCLR			BLEIF(0x228)
-#define  INT_CMDCMP		BIT(0)
-#define  INT_THR		BIT(1)
-#define  INT_BLECIRQ		BIT(7)
-#define  INT_BLECSSTAT		BIT(8)
-#define MSPICFG			BLEIF(0x300)
-#define  MSPICFG_SPOL		BIT(0)
-#define  MSPICFG_SPHA		BIT(1)
-#define  MSPICFG_WTFCPOL	BIT(21)
-#define BLECFG			BLEIF(0x304)
-#define  BLECFG_PWRSMEN		BIT(0)
-#define  BLECFG_WAKE		(3u << 2)
-#define  BLECFG_WAKE_ON		(3u << 2)
-#define  BLECFG_WAKE_OFF	(2u << 2)
-#define BSTATUS			BLEIF(0x30c)
-#define  BSTATUS_SPISTATUS	BIT(3)
-#define  BSTATUS_BLEIRQ		BIT(7)
-#define  BSTATUS_PWRST		(7u << 8)
-#define  BSTATUS_PWRST_ON	(3u << 8)
-#define BLEDBG			BLEIF(0x410)
-#define  BLEDBG_IOCLKON		BIT(1)
-#define  BLEDBG_FLAGS		7u
-#define  BLEDBG_DATA(v)		((uint32_t)(v) << 3)
+#define BLEIF(off)        (BLEIF_BASE + (off))
+#define FIFOPTR           BLEIF(0x100)
+#define FIFO0REM(v)       (((v) >> 8) & 0xffu)
+#define FIFO1SIZ(v)       (((v) >> 16) & 0xffu)
+#define FIFOTHR           BLEIF(0x104)
+#define FIFOPOP           BLEIF(0x108)
+#define FIFOPUSH          BLEIF(0x10c)
+#define FIFOCTRL          BLEIF(0x110)
+#define FIFOCTRL_POPWR    BIT(0)
+#define CLKCFG            BLEIF(0x200)
+#define CLKCFG_IOCLKEN    BIT(0)
+#define CLKCFG_HFRC_DIV8  (4u << 8)
+#define CLKCFG_CLK32KEN   BIT(11)
+#define CMD               BLEIF(0x20c)
+#define CMD_WRITE         1u
+#define CMD_READ          2u
+#define CMD_TSIZE(n)      ((uint32_t)(n) << 8)
+#define CMD_TSIZE_MAX     0xfffu
+#define OFFSETHI          BLEIF(0x214)
+#define INTEN             BLEIF(0x220)
+#define INTSTAT           BLEIF(0x224)
+#define INTCLR            BLEIF(0x228)
+#define INT_CMDCMP        BIT(0)
+#define INT_THR           BIT(1)
+#define INT_BLECIRQ       BIT(7)
+#define INT_BLECSSTAT     BIT(8)
+#define MSPICFG           BLEIF(0x300)
+#define MSPICFG_SPOL      BIT(0)
+#define MSPICFG_SPHA      BIT(1)
+#define MSPICFG_WTFCPOL   BIT(21)
+#define BLECFG            BLEIF(0x304)
+#define BLECFG_PWRSMEN    BIT(0)
+#define BLECFG_WAKE       (3u << 2)
+#define BLECFG_WAKE_ON    (3u << 2)
+#define BLECFG_WAKE_OFF   (2u << 2)
+#define BSTATUS           BLEIF(0x30c)
+#define BSTATUS_SPISTATUS BIT(3)
+#define BSTATUS_BLEIRQ    BIT(7)
+#define BSTATUS_PWRST     (7u << 8)
+#define BSTATUS_PWRST_ON  (3u << 8)
+#define BLEDBG            BLEIF(0x410)
+#define BLEDBG_IOCLKON    BIT(1)
+#define BLEDBG_FLAGS      7u
+#define BLEDBG_DATA(v)    ((uint32_t)(v) << 3)
 
-#define MCUCTRL_CHIPID0		(MCUCTRL_BASE + 0x004)
-#define MCUCTRL_CHIPID1		(MCUCTRL_BASE + 0x008)
-#define MCUCTRL_MISCCTRL	(MCUCTRL_BASE + 0x198)
-#define  MISCCTRL_BLE_RESETN	BIT(5)
-#define MCUCTRL_BLEBUCK2	(MCUCTRL_BASE + 0x368)
-#define  BLEBUCK2_TON		0xfffu
-#define  BLEBUCK2_TON_TRIM	(0x19u << 6 | 0x0cu)
-#define CLKGEN_BLEBUCKTONADJ	(CLKGEN_BASE + 0x3c)
-#define  TONADJUSTEN		BIT(22)
+#define MCUCTRL_CHIPID0      (MCUCTRL_BASE + 0x004)
+#define MCUCTRL_CHIPID1      (MCUCTRL_BASE + 0x008)
+#define MCUCTRL_MISCCTRL     (MCUCTRL_BASE + 0x198)
+#define MISCCTRL_BLE_RESETN  BIT(5)
+#define MCUCTRL_BLEBUCK2     (MCUCTRL_BASE + 0x368)
+#define BLEBUCK2_TON         0xfffu
+#define BLEBUCK2_TON_TRIM    (0x19u << 6 | 0x0cu)
+#define CLKGEN_BLEBUCKTONADJ (CLKGEN_BASE + 0x3c)
+#define TONADJUSTEN          BIT(22)
 
-#define FLASH_BDADDR		0x000f2000u
-#define INFO1_BANDGAP		0x50023800u
-#define INFO1_RETENTION		0x50023804u
-#define INFO1_MODEX		0x50023808u
+#define FLASH_BDADDR    0x000f2000u
+#define INFO1_BANDGAP   0x50023800u
+#define INFO1_RETENTION 0x50023804u
+#define INFO1_MODEX     0x50023808u
 
 /* In the controller's own address space. */
-#define CORE_LOCK		0x43000004u
-#define CORE_TX_POWER		0x52400018u
+#define CORE_LOCK     0x43000004u
+#define CORE_TX_POWER 0x52400018u
 
-#define HCI_RESET		0x0c03
-#define HCI_READ_LOCAL_NAME	0x0c14
-#define HCI_READ_LOCAL_VERSION	0x1001
-#define HCI_READ_BD_ADDR	0x1009
-#define VS_REG_READ		0xfd02
-#define VS_REG_WRITE		0xfd03
+#define HCI_RESET              0x0c03
+#define HCI_READ_LOCAL_NAME    0x0c14
+#define HCI_READ_LOCAL_VERSION 0x1001
+#define HCI_READ_BD_ADDR       0x1009
+#define VS_REG_READ            0xfd02
+#define VS_REG_WRITE           0xfd03
 
-#define STATUS_POLLS		300	/* of 10 us */
-#define XFER_US			10000
-#define START_RETRY_MS		3000
-#define TX_POWER_MAX		0x0f
-#define BOOT_TRIES		3
-#define CLOCK_BAD		1
+#define STATUS_POLLS   300 /* of 10 us */
+#define XFER_US        10000
+#define START_RETRY_MS 3000
+#define TX_POWER_MAX   0x0f
+#define BOOT_TRIES     3
+#define CLOCK_BAD      1
 
 static bool running, patched, last_tx, task_added;
 static const struct bleif_rev *rev;
@@ -100,7 +100,10 @@ static volatile uint32_t irq_count;
 
 /* Handing packets on from here, true runs it, and with it bt_poll's
  * host work, once more before the watch may idle. */
-static bool rx_run(uint32_t now) { return bleif_hci_service(); }
+static bool rx_run(uint32_t now)
+{
+	return bleif_hci_service();
+}
 static struct sched_task rx_task = { .name = "bleif", .run = rx_run };
 
 static void sleep_ms(uint32_t ms)
@@ -306,7 +309,8 @@ static int send_patch(const struct bleif_patch *p, const struct bleif_edits *ed)
 		r = patch_step(p->type, BLEIF_PATCH_CRC, v, 2, 0);
 	}
 	if (r)
-		log_printf("bt: patch %02x of %u bytes failed at %u: %d\n", p->type, p->len, off, r);
+		log_printf("bt: patch %02x of %u bytes failed at %u: %d\n", p->type, p->len, off,
+			   r);
 	return r;
 }
 
@@ -351,7 +355,9 @@ static int patch_complete(void)
 
 static int reg_read(uint32_t addr, uint32_t *v)
 {
-	uint8_t p[4] = { (uint8_t)addr, (uint8_t)(addr >> 8), (uint8_t)(addr >> 16), (uint8_t)(addr >> 24) }, rsp[5];
+	uint8_t p[4] = { (uint8_t)addr, (uint8_t)(addr >> 8), (uint8_t)(addr >> 16),
+			 (uint8_t)(addr >> 24) },
+		rsp[5];
 	unsigned n = sizeof rsp;
 	int r = hci_cmd(VS_REG_READ, p, sizeof p, rsp, &n, 500);
 	if (r || n < sizeof rsp)
@@ -377,9 +383,10 @@ static int modex(uint8_t trim)
 	uint32_t lock, v0, v8, v70;
 	trim &= 0x7f;
 	if (reg_read(CORE_LOCK, &lock) || reg_write(CORE_LOCK, ~0u) || reg_read(0x52000008, &v8) ||
-	    reg_read(0x52000000, &v0) || reg_write(0x52000000, v0 | BIT(10)) || reg_read(0x45800070, &v70) ||
-	    reg_write(0x45800070, v70 | 8) || reg_write(0x52000014, (uint32_t)trim << 1 | 1) ||
-	    reg_write(0x52000008, v8 | 8) || reg_write(rev->modex_trim, trim) || reg_write(CORE_LOCK, lock))
+	    reg_read(0x52000000, &v0) || reg_write(0x52000000, v0 | BIT(10)) ||
+	    reg_read(0x45800070, &v70) || reg_write(0x45800070, v70 | 8) ||
+	    reg_write(0x52000014, (uint32_t)trim << 1 | 1) || reg_write(0x52000008, v8 | 8) ||
+	    reg_write(rev->modex_trim, trim) || reg_write(CORE_LOCK, lock))
 		return -1;
 	return 0;
 }
@@ -387,7 +394,8 @@ static int modex(uint8_t trim)
 static int tx_power(uint8_t level)
 {
 	uint32_t lock, v;
-	if (reg_read(CORE_LOCK, &lock) || reg_write(CORE_LOCK, ~0u) || reg_read(rev->power_level, &v) ||
+	if (reg_read(CORE_LOCK, &lock) || reg_write(CORE_LOCK, ~0u) ||
+	    reg_read(rev->power_level, &v) ||
 	    reg_write(CORE_TX_POWER, 0x8 | (uint32_t)(level & 0xf) << 16) ||
 	    reg_write(rev->power_level, (v & ~0xffu) | level) || reg_write(CORE_LOCK, lock))
 		return -1;
@@ -459,7 +467,8 @@ static int power_on(void)
 	return 0;
 }
 
-static int boot(const struct bleif_edits *trims, const struct bleif_edits *nvds, const char **what, uint32_t *patch_ms)
+static int boot(const struct bleif_edits *trims, const struct bleif_edits *nvds, const char **what,
+		uint32_t *patch_ms)
 {
 	int r;
 	patched = last_tx = false;
@@ -469,7 +478,8 @@ static int boot(const struct bleif_edits *trims, const struct bleif_edits *nvds,
 	uint32_t t0 = time_ms();
 	*what = "patch download";
 	if (rev->copy && ((r = send_patch(rev->copy, NULL)) ||
-			  (r = patch_step(BLEIF_PATCH_END, BLEIF_PATCH_START, (const uint8_t[2]){ 0 }, 2, START_RETRY_MS))))
+			  (r = patch_step(BLEIF_PATCH_END, BLEIF_PATCH_START,
+					  (const uint8_t[2]){ 0 }, 2, START_RETRY_MS))))
 		return r;
 	for (unsigned i = 0; i < rev->count; i++) {
 		const struct bleif_patch *p = rev->patches[i];
@@ -590,8 +600,8 @@ int bt_start(const uint8_t *bdaddr, struct bt_info *info)
 	info->total_ms = time_ms() - t0;
 	uint32_t pkts, errs;
 	hci_stats(&pkts, &errs);
-	log_printf("bt: up in %lu ms (patch %lu ms), %s, lmp subversion %04x, hci %lu/%lu\n", info->total_ms,
-		   info->patch_ms, rev->name, info->lmp_subversion, pkts, errs);
+	log_printf("bt: up in %lu ms (patch %lu ms), %s, lmp subversion %04x, hci %lu/%lu\n",
+		   info->total_ms, info->patch_ms, rev->name, info->lmp_subversion, pkts, errs);
 	return 0;
 }
 
@@ -602,7 +612,10 @@ void bt_stop(void)
 	hci_reset_parser();
 }
 
-bool bt_present(void) { return true; }
+bool bt_present(void)
+{
+	return true;
+}
 
 bool bt_running(void)
 {
@@ -615,10 +628,23 @@ bool bt_host_wake(void)
 	return running && (readl(BSTATUS) & BSTATUS_BLEIRQ);
 }
 
-bool bt_link_byte(uint8_t c) { return false; }
-void bt_tx_activity(void) {}
-void bt_lpm_poll(void) {}
-uint32_t bt_lpm_next_ms(void) { return UINT32_MAX; }
+bool bt_link_byte(uint8_t c)
+{
+	return false;
+}
+
+void bt_tx_activity(void)
+{
+}
+
+void bt_lpm_poll(void)
+{
+}
+
+uint32_t bt_lpm_next_ms(void)
+{
+	return UINT32_MAX;
+}
 
 bool bt_can_sleep(void)
 {
@@ -626,4 +652,6 @@ bool bt_can_sleep(void)
 }
 
 /* The core sleeps on its own, and its IRQ wakes the MCU from deep sleep. */
-void bt_sleep(bool asleep) {}
+void bt_sleep(bool asleep)
+{
+}

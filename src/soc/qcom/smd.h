@@ -8,14 +8,14 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define SMD_CLOSED	0
-#define SMD_OPENING	1
-#define SMD_OPENED	2
-#define SMD_FLUSHING	3
-#define SMD_CLOSING	4
-#define SMD_RESET	5
+#define SMD_CLOSED   0
+#define SMD_OPENING  1
+#define SMD_OPENED   2
+#define SMD_FLUSHING 3
+#define SMD_CLOSING  4
+#define SMD_RESET    5
 
-#define SMD_HEADER	20
+#define SMD_HEADER 20
 
 struct smd_half {
 	uint32_t state;

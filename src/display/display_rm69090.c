@@ -15,32 +15,32 @@
 #include "ui/ui.h"
 #include "detect.h"
 
-#define DCS_POWER_MODE	0x0a
-#define DCS_SLEEP_IN	0x10
-#define DCS_SLEEP_OUT	0x11
-#define DCS_DISPLAY_OFF	0x28
-#define DCS_DISPLAY_ON	0x29
-#define DCS_COLUMNS	0x2a
-#define DCS_ROWS	0x2b
-#define DCS_WRITE	0x2c
-#define DCS_TEAR_ON	0x35
-#define DCS_IDLE_OFF	0x38
-#define DCS_IDLE_ON	0x39
-#define DCS_PIXELS	0x3a
-#define DCS_BRIGHTNESS	0x51
-#define PIXELS_RGB565	0x75
-#define MODE_SLEEP_OUT	BIT(4)
-#define MODE_DISPLAY_ON	BIT(2)
-#define CHUNK		4092u
-#define TE_WAIT_MS	25
+#define DCS_POWER_MODE  0x0a
+#define DCS_SLEEP_IN    0x10
+#define DCS_SLEEP_OUT   0x11
+#define DCS_DISPLAY_OFF 0x28
+#define DCS_DISPLAY_ON  0x29
+#define DCS_COLUMNS     0x2a
+#define DCS_ROWS        0x2b
+#define DCS_WRITE       0x2c
+#define DCS_TEAR_ON     0x35
+#define DCS_IDLE_OFF    0x38
+#define DCS_IDLE_ON     0x39
+#define DCS_PIXELS      0x3a
+#define DCS_BRIGHTNESS  0x51
+#define PIXELS_RGB565   0x75
+#define MODE_SLEEP_OUT  BIT(4)
+#define MODE_DISPLAY_ON BIT(2)
+#define CHUNK           4092u
+#define TE_WAIT_MS      25
 /* Reads take a clock of at least 300 ns with its data up to 120 ns after
  * the falling edge; at 48 MHz the rising edge samples the bit before.
  * 0 reads at the write rate. */
-#define READ_HZ		1500000u
+#define READ_HZ 1500000u
 
-#define BUS		(board->panel.spi_bus)
-#define CS		(board->panel.spi_cs)
-#define DC		(board->panel.dc_gpio)
+#define BUS (board->panel.spi_bus)
+#define CS  (board->panel.spi_cs)
+#define DC  (board->panel.dc_gpio)
 
 struct fb fb;
 
@@ -53,13 +53,39 @@ static uint16_t win_x, win_y, win_w, win_h, next_y;
 static enum rm69090_framing framing;
 static void (*idle_hook)(void);
 
-void display_set_idle_hook(void (*fn)(void)) { idle_hook = fn; }
-uint32_t display_timeouts(void) { return timeouts; }
-uint32_t display_frames(void) { return frames; }
-uint32_t display_waits(void) { return waits; }
-uint32_t *display_backbuffer(void) { return NULL; }
-void display_splash_size(uint32_t *w, uint32_t *h) { *w = *h = 0; }
-void display_flip(void) {}
+void display_set_idle_hook(void (*fn)(void))
+{
+	idle_hook = fn;
+}
+
+uint32_t display_timeouts(void)
+{
+	return timeouts;
+}
+
+uint32_t display_frames(void)
+{
+	return frames;
+}
+
+uint32_t display_waits(void)
+{
+	return waits;
+}
+
+uint32_t *display_backbuffer(void)
+{
+	return NULL;
+}
+
+void display_splash_size(uint32_t *w, uint32_t *h)
+{
+	*w = *h = 0;
+}
+
+void display_flip(void)
+{
+}
 
 static int command(uint8_t cmd, const uint8_t *p, unsigned n)
 {
@@ -104,7 +130,10 @@ int dsi_dcs_write(uint8_t cmd, const uint8_t *params, unsigned n)
 	return command(cmd, params, n);
 }
 
-void dsi_low_power(bool on) {}
+void dsi_low_power(bool on)
+{
+}
+
 bool display_panel_kept;
 
 static void run(const struct dcs_step *s, unsigned n)
@@ -211,7 +240,10 @@ static void let_go_all(void)
 		let_go(board->panel.enable_gpio[i]);
 }
 
-void display_start_lent(void) { lent = true; }
+void display_start_lent(void)
+{
+	lent = true;
+}
 
 static void window(uint16_t x, uint16_t y, uint16_t w, uint16_t h);
 
@@ -256,14 +288,16 @@ static void start_unread(void)
 	unread = false;
 	start_detect(raw);
 	if (board != was) {
-		log_printf("display: the panel is %s's, starting again for its size\n", board->name);
+		log_printf("display: the panel is %s's, starting again for its size\n",
+			   board->name);
 		reboot();
 	}
 }
 
 bool display_init(void)
 {
-	if (!board->panel.spi_hz || (!lent && iom_spi_init(BUS, board->panel.spi_hz, board->panel.spi_mode))) {
+	if (!board->panel.spi_hz ||
+	    (!lent && iom_spi_init(BUS, board->panel.spi_hz, board->panel.spi_mode))) {
 		log_printf("display: no SPI panel\n");
 		return false;
 	}
@@ -286,11 +320,13 @@ bool display_init(void)
 	reads_work = mode_has(MODE_SLEEP_OUT);
 	started = true;
 	panel_asleep = false;
-	log_printf("display: %lux%lu on spi%u at %lu Hz, id read %02x%02x %02x%02x %02x%02x at %lu Hz %s, reads %s, "
-		   "up in %lu ms\n",
-		   fb.width, fb.height, BUS, board->panel.spi_hz, raw[0][0], raw[0][1], raw[1][0], raw[1][1], raw[2][0],
-		   raw[2][1], READ_HZ ? READ_HZ : board->panel.spi_hz, asleep_read ? "in sleep" : "after the 46 mm table",
-		   reads_work ? "work" : "fail", time_ms() - t0);
+	log_printf(
+		"display: %lux%lu on spi%u at %lu Hz, id read %02x%02x %02x%02x %02x%02x at %lu Hz %s, reads %s, "
+		"up in %lu ms\n",
+		fb.width, fb.height, BUS, board->panel.spi_hz, raw[0][0], raw[0][1], raw[1][0],
+		raw[1][1], raw[2][0], raw[2][1], READ_HZ ? READ_HZ : board->panel.spi_hz,
+		asleep_read ? "in sleep" : "after the 46 mm table", reads_work ? "work" : "fail",
+		time_ms() - t0);
 	return true;
 }
 
@@ -444,7 +480,10 @@ void ui_draw_end(void)
 	frames++;
 }
 
-void display_wait_idle(void) { iom_spi_wait(BUS); }
+void display_wait_idle(void)
+{
+	iom_spi_wait(BUS);
+}
 
 bool display_lost(void)
 {
@@ -463,9 +502,15 @@ void display_set_brightness(uint8_t value)
 	}
 }
 
-uint8_t display_brightness(void) { return level; }
+uint8_t display_brightness(void)
+{
+	return level;
+}
 
-bool display_showing(void) { return panel_on && !panel_asleep && !lent; }
+bool display_showing(void)
+{
+	return panel_on && !panel_asleep && !lent;
+}
 
 void display_set_backlight_code(uint8_t code)
 {
@@ -533,7 +578,9 @@ bool display_rest(void)
 	return true;
 }
 
-void display_active(void) {}
+void display_active(void)
+{
+}
 
 /* As the vendor's firmware hands the panel back: the AP's pixel format,
  * and C4 00 against the C4 80 of the start. */
@@ -572,8 +619,22 @@ void display_lend(bool to_ap)
 }
 
 /* No frame buffer to draw the console into. */
-void fbcon_init(void) {}
-void fbcon_draw(uint32_t *buf) {}
-void fbcon_set_overlay(bool on) {}
-void fbcon_puts(const char *s) {}
-void fbcon_printf(const char *fmt, ...) {}
+void fbcon_init(void)
+{
+}
+
+void fbcon_draw(uint32_t *buf)
+{
+}
+
+void fbcon_set_overlay(bool on)
+{
+}
+
+void fbcon_puts(const char *s)
+{
+}
+
+void fbcon_printf(const char *fmt, ...)
+{
+}

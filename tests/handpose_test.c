@@ -4,12 +4,22 @@
 #include "ui/ui.h"
 
 static int failures;
-#define CHECK(c) do { if (!(c)) { fprintf(stderr, "%s:%d: %s\n", __FILE__, __LINE__, #c); failures++; } } while (0)
+#define CHECK(c)                                                                \
+	do {                                                                    \
+		if (!(c)) {                                                     \
+			fprintf(stderr, "%s:%d: %s\n", __FILE__, __LINE__, #c); \
+			failures++;                                             \
+		}                                                               \
+	} while (0)
 
 static struct handpose_state s;
 static struct handpose_view v;
 
-static bool step(uint32_t now) { return handpose_step(&s, handpose_want(&v, s.cur), now); }
+static bool step(uint32_t now)
+{
+	return handpose_step(&s, handpose_want(&v, s.cur), now);
+}
+
 static bool at(unsigned owner, unsigned minute, unsigned hour)
 {
 	return s.cur.owner == owner && s.cur.minute == minute && s.cur.hour == hour;
@@ -89,7 +99,9 @@ static void popup(void)
 	v.modal = false;
 	CHECK(step(600) && at(HANDS_TIME, 0, 0));
 	s.cur = (struct handpose){ HANDS_POSE, 90, 90 };
-	v = (struct handpose_view){ .awake = true, .modal = true, .panel = UI_PANEL_APP, .app = UI_APP_SETTINGS };
+	v = (struct handpose_view){
+		.awake = true, .modal = true, .panel = UI_PANEL_APP, .app = UI_APP_SETTINGS
+	};
 	CHECK(!step(1000) && !step(2000) && at(HANDS_POSE, 90, 90));
 }
 
@@ -98,7 +110,9 @@ static void popup(void)
 static void calibration(void)
 {
 	s = (struct handpose_state){ .cur = { HANDS_POSE, 90, 90 } };
-	v = (struct handpose_view){ .awake = true, .calibrate = true, .panel = UI_PANEL_APP, .app = UI_APP_SETTINGS };
+	v = (struct handpose_view){
+		.awake = true, .calibrate = true, .panel = UI_PANEL_APP, .app = UI_APP_SETTINGS
+	};
 	CHECK(step(1000) && at(HANDS_CALIBRATE, 0, 0));
 	CHECK(!step(1100));
 	v.calibrate = false;

@@ -10,11 +10,11 @@
  * of each other: after HR_TRUSTED_MS if one of those was trusted (y 2 or
  * 3), or after HR_STEADY_MS without. z, a jump in the sensor's gain, sets
  * the window back. */
-#define HR_WINDOW	10
-#define HR_SPREAD	4
-#define HR_TRUSTED_MS	20000
-#define HR_STEADY_MS	40000
-#define HR_AFTER_JUMP	2
+#define HR_WINDOW     10
+#define HR_SPREAD     4
+#define HR_TRUSTED_MS 20000
+#define HR_STEADY_MS  40000
+#define HR_AFTER_JUMP 2
 
 struct hr_accept {
 	uint8_t bpm[HR_WINDOW];

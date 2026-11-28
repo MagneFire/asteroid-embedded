@@ -15,30 +15,34 @@
 /* The vendor's waits, in its 1024 Hz ticks: 500 for a packet from the
  * AP, 1500 for the AP to read one, 45 for the error hold, and an
  * answer from the AP of 20 or more is an error. */
-#define LINK_RX_MS		488
-#define LINK_TX_MS		1465
-#define LINK_ERROR_MS		44
-#define LINK_ACK_ERROR_US	19531
-#define LINK_ACK_STUCK_MS	100
-#define LINK_TX_TRIES		2
+#define LINK_RX_MS        488
+#define LINK_TX_MS        1465
+#define LINK_ERROR_MS     44
+#define LINK_ACK_ERROR_US 19531
+#define LINK_ACK_STUCK_MS 100
+#define LINK_TX_TRIES     2
 /* The AP's boot loader raises dn_int for about 80 ms and reads any
  * answer as the MCU's boot state; the AP's writes hold it until
  * dn_ack. */
-#define LINK_DN_SETTLE_MS	150
+#define LINK_DN_SETTLE_MS 150
 /* The boot loader's ask comes with up_ack high, its boot notice. It
  * reads the answer within 75 ms and waits 195 ms for it to drop; the
  * vendor drops it after 80 of its ticks. */
-#define LINK_LK_ANSWER_MS	78
+#define LINK_LK_ANSWER_MS 78
 /* Unfinished packets in a row after which dn_int is ignored until the
  * AP writes, or for LINK_DEAF_MS, twice that after each further one up
  * to LINK_DEAF_MAX_MS. The boot loader's ask is still answered. */
-#define LINK_UNFINISHED_MAX	3
-#define LINK_DEAF_MS		5000
-#define LINK_DEAF_MAX_MS	80000
+#define LINK_UNFINISHED_MAX 3
+#define LINK_DEAF_MS        5000
+#define LINK_DEAF_MAX_MS    80000
 /* What fits in the direct bytes of one read with the header. */
-#define LINK_SEND_MAX		112
+#define LINK_SEND_MAX 112
 
-enum link_result { LINK_PENDING, LINK_SENT, LINK_FAILED };
+enum link_result {
+	LINK_PENDING,
+	LINK_SENT,
+	LINK_FAILED
+};
 
 void link_init(void);
 bool link_ready(void);

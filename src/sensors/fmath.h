@@ -3,7 +3,7 @@
 #define FMATH_H
 #include <stdbool.h>
 
-#define FM_PI	3.14159265f
+#define FM_PI 3.14159265f
 
 static inline float fm_sqrt(float v)
 {
@@ -16,7 +16,10 @@ static inline float fm_sqrt(float v)
 #endif
 }
 
-static inline float fm_abs(float v) { return v < 0 ? -v : v; }
+static inline float fm_abs(float v)
+{
+	return v < 0 ? -v : v;
+}
 
 /* Within 1e-5 rad. */
 static inline float fm_atan2(float y, float x)
@@ -26,7 +29,9 @@ static inline float fm_atan2(float y, float x)
 		return 0;
 	bool swap = ay > ax;
 	float t = swap ? ax / ay : ay / ax, t2 = t * t;
-	float a = t * (0.9998660f + t2 * (-0.3302995f + t2 * (0.1801410f + t2 * (-0.0851330f + t2 * 0.0208351f))));
+	float a =
+		t * (0.9998660f +
+		     t2 * (-0.3302995f + t2 * (0.1801410f + t2 * (-0.0851330f + t2 * 0.0208351f))));
 	if (swap)
 		a = FM_PI / 2 - a;
 	if (x < 0)

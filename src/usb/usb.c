@@ -13,18 +13,23 @@
 #include "console/console.h"
 #include "config.h"
 
+#define EP_ADB_OUT    0x01
+#define EP_ADB_IN     0x81
+#define EP_ACM_NOTIFY 0x83
+#define EP_ACM_OUT    0x04
+#define EP_ACM_IN     0x84
 
-#define EP_ADB_OUT	0x01
-#define EP_ADB_IN	0x81
-#define EP_ACM_NOTIFY	0x83
-#define EP_ACM_OUT	0x04
-#define EP_ACM_IN	0x84
-enum { ITF_ACM_COMM = 0, ITF_ACM_DATA, ITF_ADB, ITF_COUNT };
+enum {
+	ITF_ACM_COMM = 0,
+	ITF_ACM_DATA,
+	ITF_ADB,
+	ITF_COUNT
+};
+
 static bool cdc_attached;
 /* usb_down: the stack is stopped. rest_gave_up: unplugged, the PHY still
  * refused low power mode, so the clocks stay on until the next cable. */
 static bool usb_down, rest_gave_up;
-
 
 /* TinyUSB port hooks */
 int tusb_log(const char *fmt, ...)
@@ -38,12 +43,39 @@ int tusb_log(const char *fmt, ...)
 	log_puts(buf);
 	return n;
 }
-uint32_t tusb_time_millis_api(void) { return time_ms(); }
-void tusb_time_delay_ms_api(uint32_t ms) { delay_ms(ms); }
-bool dcd_dcache_clean(const void *addr, uint32_t n) { dcache_clean_range(addr, n); return true; }
-bool dcd_dcache_invalidate(const void *addr, uint32_t n) { dcache_invalidate_range(addr, n); return true; }
-bool dcd_dcache_clean_invalidate(const void *addr, uint32_t n) { dcache_clean_invalidate_range(addr, n); return true; }
-static void usb_irq(void) { dcd_int_handler(0); }
+
+uint32_t tusb_time_millis_api(void)
+{
+	return time_ms();
+}
+
+void tusb_time_delay_ms_api(uint32_t ms)
+{
+	delay_ms(ms);
+}
+
+bool dcd_dcache_clean(const void *addr, uint32_t n)
+{
+	dcache_clean_range(addr, n);
+	return true;
+}
+
+bool dcd_dcache_invalidate(const void *addr, uint32_t n)
+{
+	dcache_invalidate_range(addr, n);
+	return true;
+}
+
+bool dcd_dcache_clean_invalidate(const void *addr, uint32_t n)
+{
+	dcache_clean_invalidate_range(addr, n);
+	return true;
+}
+
+static void usb_irq(void)
+{
+	dcd_int_handler(0);
+}
 
 /* Descriptors */
 static const tusb_desc_device_t desc_device = {
@@ -64,10 +96,10 @@ static const tusb_desc_device_t desc_device = {
 };
 
 #define ADB_DESC_LEN 23
-#define ADB_DESCRIPTOR(itf, epin, epout, epsize) \
-	9, TUSB_DESC_INTERFACE, itf, 0, 2, 0xff, 0x42, 0x01, 0, \
-	7, TUSB_DESC_ENDPOINT, epin, TUSB_XFER_BULK, U16_TO_U8S_LE(epsize), 0, \
-	7, TUSB_DESC_ENDPOINT, epout, TUSB_XFER_BULK, U16_TO_U8S_LE(epsize), 0
+#define ADB_DESCRIPTOR(itf, epin, epout, epsize)                                             \
+	9, TUSB_DESC_INTERFACE, itf, 0, 2, 0xff, 0x42, 0x01, 0, 7, TUSB_DESC_ENDPOINT, epin, \
+		TUSB_XFER_BULK, U16_TO_U8S_LE(epsize), 0, 7, TUSB_DESC_ENDPOINT, epout,      \
+		TUSB_XFER_BULK, U16_TO_U8S_LE(epsize), 0
 #define CONFIG_TOTAL_LEN (TUD_CONFIG_DESC_LEN + TUD_CDC_DESC_LEN + ADB_DESC_LEN)
 
 static const uint8_t desc_config_hs[] = {
@@ -92,30 +124,51 @@ static const tusb_desc_device_qualifier_t desc_qualifier = {
 };
 static char serial[32] = "asteroid";
 
-uint8_t const *tud_descriptor_device_cb(void) { return (uint8_t const *)&desc_device; }
-uint8_t const *tud_descriptor_device_qualifier_cb(void) { return (uint8_t const *)&desc_qualifier; }
+uint8_t const *tud_descriptor_device_cb(void)
+{
+	return (uint8_t const *)&desc_device;
+}
+
+uint8_t const *tud_descriptor_device_qualifier_cb(void)
+{
+	return (uint8_t const *)&desc_qualifier;
+}
+
 uint8_t const *tud_descriptor_configuration_cb(uint8_t index)
 {
 	return tud_speed_get() == TUSB_SPEED_HIGH ? desc_config_hs : desc_config_fs;
 }
+
 uint8_t const *tud_descriptor_other_speed_configuration_cb(uint8_t index)
 {
 	return tud_speed_get() == TUSB_SPEED_HIGH ? desc_config_fs : desc_config_hs;
 }
 
 static uint16_t desc_str[48];
+
 uint16_t const *tud_descriptor_string_cb(uint8_t index, uint16_t langid)
 {
 	const char *s;
 	switch (index) {
-	case 0: desc_str[1] = 0x0409; desc_str[0] = 0x0300 | 4; return desc_str;
-	case 1: s = "AsteroidOS"; break;
-	case 2: s = "asteroid-embedded"; break;
-	case 3: s = serial; break;
-	default: return NULL;
+	case 0:
+		desc_str[1] = 0x0409;
+		desc_str[0] = 0x0300 | 4;
+		return desc_str;
+	case 1:
+		s = "AsteroidOS";
+		break;
+	case 2:
+		s = "asteroid-embedded";
+		break;
+	case 3:
+		s = serial;
+		break;
+	default:
+		return NULL;
 	}
 	unsigned n = strlen(s);
-	if (n > 31) n = 31;
+	if (n > 31)
+		n = 31;
 	for (unsigned i = 0; i < n; i++)
 		desc_str[1 + i] = (uint8_t)s[i];
 	desc_str[0] = (uint16_t)(0x0300 | (2 * n + 2));
@@ -157,11 +210,19 @@ static void adb_state_clear(void)
 	adb_reset();
 }
 
-static void adb_drv_init(void) {}
-static void adb_drv_reset(uint8_t rhport) { adb_state_clear(); }
+static void adb_drv_init(void)
+{
+}
+
+static void adb_drv_reset(uint8_t rhport)
+{
+	adb_state_clear();
+}
+
 static uint16_t adb_drv_open(uint8_t rhport, tusb_desc_interface_t const *itf, uint16_t max_len)
 {
-	if (itf->bInterfaceClass != 0xff || itf->bInterfaceSubClass != 0x42 || itf->bInterfaceProtocol != 0x01)
+	if (itf->bInterfaceClass != 0xff || itf->bInterfaceSubClass != 0x42 ||
+	    itf->bInterfaceProtocol != 0x01)
 		return 0;
 	const uint8_t *p = (const uint8_t *)itf + itf->bLength;
 	for (int i = 0; i < 2; i++) {
@@ -172,7 +233,12 @@ static uint16_t adb_drv_open(uint8_t rhport, tusb_desc_interface_t const *itf, u
 	adb_queue_rx();
 	return (uint16_t)(p - (const uint8_t *)itf);
 }
-static bool adb_drv_control(uint8_t rhport, uint8_t stage, tusb_control_request_t const *req) { return false; }
+
+static bool adb_drv_control(uint8_t rhport, uint8_t stage, tusb_control_request_t const *req)
+{
+	return false;
+}
+
 static bool adb_drv_xfer(uint8_t rhport, uint8_t ep, xfer_result_t result, uint32_t n)
 {
 	adb_xfers++;
@@ -198,6 +264,7 @@ static const usbd_class_driver_t adb_driver = {
 	.control_xfer_cb = adb_drv_control,
 	.xfer_cb = adb_drv_xfer,
 };
+
 usbd_class_driver_t const *usbd_app_driver_get_cb(uint8_t *count)
 {
 	*count = 1;
@@ -268,9 +335,15 @@ void tud_cdc_line_state_cb(uint8_t itf, bool dtr, bool rts)
 
 void tud_mount_cb(void)
 {
-	log_printf("usb: configured, %s speed\n", tud_speed_get() == TUSB_SPEED_HIGH ? "high" : "full");
+	log_printf("usb: configured, %s speed\n",
+		   tud_speed_get() == TUSB_SPEED_HIGH ? "high" : "full");
 }
-void tud_umount_cb(void) { log_printf("usb: unconfigured\n"); }
+
+void tud_umount_cb(void)
+{
+	log_printf("usb: unconfigured\n");
+}
+
 bool usb_connected(void)
 {
 	return !usb_down && usb_port_connected();
@@ -282,7 +355,6 @@ bool usb_resting(void)
 {
 	return usb_down && usb_port_resting();
 }
-
 
 /* Unplugged, or a controller that got stuck: the stack stops, then the
  * PHY goes to low power mode and the clocks off. */
@@ -297,7 +369,9 @@ static void usb_collapse(const char *why)
 	irq_mask(USB_IRQ);
 	usb_down = true;
 	rest_gave_up = !usb_port_rest();
-	log_printf("usb: %s, %s\n", why, rest_gave_up ? "phy did not enter low power mode, clocks left on" : "phy in low power mode");
+	log_printf("usb: %s, %s\n", why,
+		   rest_gave_up ? "phy did not enter low power mode, clocks left on" :
+				  "phy in low power mode");
 }
 
 /* The stack starts the controller as it initialises; the session wiring
@@ -364,8 +438,8 @@ out:
 /* The cable state from the PMIC: present keeps USB up (a wall charger
  * too, until it can be told apart from a host), absent for 2 s puts it
  * to rest. A failed bring-up is tried again after 5 s. */
-#define GONE_MS		2000
-#define RETRY_MS	5000
+#define GONE_MS  2000
+#define RETRY_MS 5000
 static uint32_t gone_t, retry_t;
 
 void usb_cable(bool present, bool edge)
@@ -427,8 +501,9 @@ void usb_init(const char *serialno)
 	irq_attach(USB_IRQ, usb_irq);
 	irq_mask(USB_IRQ);
 	static char banner[96];
-	snprintf(banner, sizeof banner, "ro.product.name=%s;ro.product.model=asteroid-embedded;ro.product.device=%s", board->name,
-		 board->name);
+	snprintf(banner, sizeof banner,
+		 "ro.product.name=%s;ro.product.model=asteroid-embedded;ro.product.device=%s",
+		 board->name, board->name);
 	adb_init(&transport, banner);
 	if (!fail)
 		fail = stack_up();
@@ -455,7 +530,11 @@ void usb_poll(void)
 	adb_queue_rx();
 }
 
-void usb_stats(uint32_t *rx, uint32_t *tx) { *rx = usb_rx_bytes; *tx = usb_tx_bytes; }
+void usb_stats(uint32_t *rx, uint32_t *tx)
+{
+	*rx = usb_rx_bytes;
+	*tx = usb_tx_bytes;
+}
 
 /* The stack has an event to handle, an adb transfer is in flight or
  * adb has more to send: the main loop should go round again before it
@@ -464,9 +543,9 @@ void usb_stats(uint32_t *rx, uint32_t *tx) { *rx = usb_rx_bytes; *tx = usb_tx_by
  * waited for like that any longer, or it would keep the watch from
  * sleeping for as long as it stays silent; the next transfer that
  * completes brings the waiting back. */
-#define STALL_MS	2000
+#define STALL_MS 2000
 /* Calls further apart than this are not one wait. */
-#define STALL_GAP_MS	500
+#define STALL_GAP_MS 500
 
 bool usb_busy(void)
 {
@@ -489,8 +568,9 @@ bool usb_busy(void)
 	if (stalled)
 		return tud_task_event_ready();
 	if (adb && now - since > STALL_MS) {
-		log_printf("usb: the host takes no adb data (tx %d, pending %d), not waiting for it\n", adb_tx_busy,
-			   adb_pending());
+		log_printf(
+			"usb: the host takes no adb data (tx %d, pending %d), not waiting for it\n",
+			adb_tx_busy, adb_pending());
 		stalled = true;
 		return tud_task_event_ready();
 	}

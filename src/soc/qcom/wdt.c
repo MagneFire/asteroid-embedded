@@ -3,11 +3,11 @@
  * a bite resets the SoC through the secure world. */
 #include "asteroid.h"
 
-#define WDT_RST		(APCS_WDT_BASE + 0x04)
-#define WDT_EN		(APCS_WDT_BASE + 0x08)
-#define WDT_STS		(APCS_WDT_BASE + 0x0c)
-#define WDT_BARK_TIME	(APCS_WDT_BASE + 0x10)
-#define WDT_BITE_TIME	(APCS_WDT_BASE + 0x14)
+#define WDT_RST       (APCS_WDT_BASE + 0x04)
+#define WDT_EN        (APCS_WDT_BASE + 0x08)
+#define WDT_STS       (APCS_WDT_BASE + 0x0c)
+#define WDT_BARK_TIME (APCS_WDT_BASE + 0x10)
+#define WDT_BITE_TIME (APCS_WDT_BASE + 0x14)
 
 /* The time registers hold 28 bits of sleep clock ticks. */
 static uint32_t ticks(uint32_t ms)

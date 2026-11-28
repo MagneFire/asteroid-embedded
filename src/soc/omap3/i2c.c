@@ -12,50 +12,51 @@
 #include <string.h>
 #include "asteroid.h"
 
-#define I2C_IE		0x04
-#define I2C_STAT	0x08
-#define I2C_SYSS	0x10
-#define I2C_BUF		0x14
-#define I2C_CNT		0x18
-#define I2C_DATA	0x1c
-#define I2C_SYSC	0x20
-#define I2C_CON		0x24
-#define I2C_SA		0x2c
-#define I2C_PSC		0x30
-#define I2C_SCLL	0x34
-#define I2C_SCLH	0x38
-#define I2C_SYSTEST	0x3c
+#define I2C_IE      0x04
+#define I2C_STAT    0x08
+#define I2C_SYSS    0x10
+#define I2C_BUF     0x14
+#define I2C_CNT     0x18
+#define I2C_DATA    0x1c
+#define I2C_SYSC    0x20
+#define I2C_CON     0x24
+#define I2C_SA      0x2c
+#define I2C_PSC     0x30
+#define I2C_SCLL    0x34
+#define I2C_SCLH    0x38
+#define I2C_SYSTEST 0x3c
 
-#define ST_AL		BIT(0)
-#define ST_NACK		BIT(1)
-#define ST_ARDY		BIT(2)
-#define ST_RRDY		BIT(3)
-#define ST_XRDY		BIT(4)
-#define ST_BB		BIT(12)
-#define CON_EN		BIT(15)
-#define CON_MST		BIT(10)
-#define CON_TRX		BIT(9)
-#define CON_STP		BIT(1)
-#define CON_STT		BIT(0)
-#define BUF_CLEAR	(BIT(14) | BIT(6))
-#define TEST_EN		BIT(15)
-#define TEST_IO		(3u << 12)
-#define TEST_SCL	BIT(2)
-#define TEST_SDA	BIT(0)
+#define ST_AL     BIT(0)
+#define ST_NACK   BIT(1)
+#define ST_ARDY   BIT(2)
+#define ST_RRDY   BIT(3)
+#define ST_XRDY   BIT(4)
+#define ST_BB     BIT(12)
+#define CON_EN    BIT(15)
+#define CON_MST   BIT(10)
+#define CON_TRX   BIT(9)
+#define CON_STP   BIT(1)
+#define CON_STT   BIT(0)
+#define BUF_CLEAR (BIT(14) | BIT(6))
+#define TEST_EN   BIT(15)
+#define TEST_IO   (3u << 12)
+#define TEST_SCL  BIT(2)
+#define TEST_SDA  BIT(0)
 
-#define FCLK_KHZ	96000
-#define TIMEOUT_MS	20
-#define MAX_WRITE	64
-#define MAX_READ	256
-#define BUS_CLEAR_CLOCKS 9
+#define FCLK_KHZ          96000
+#define TIMEOUT_MS        20
+#define MAX_WRITE         64
+#define MAX_READ          256
+#define BUS_CLEAR_CLOCKS  9
 #define BUS_CLEAR_HALF_US 5
 
 struct bus {
 	uint32_t base;
 	uint16_t psc, scll, sclh;
 	bool ready;
-	uint32_t stretch_ms;		/* allowed while the slave holds the clock, 0 for none */
+	uint32_t stretch_ms; /* allowed while the slave holds the clock, 0 for none */
 	uint32_t logged_t;
+
 	struct {
 		volatile bool busy;
 		uint8_t w[MAX_WRITE];
@@ -68,15 +69,25 @@ struct bus {
 		i2c_done_fn done;
 		void *ctx;
 	} xfer;
+
 	/* A failure seen in interrupt context, logged by i2c_poll. */
 	volatile uint16_t failed_stat;
 };
 
-static struct bus buses[3] = { { .base = 0x48070000u }, { .base = 0x48072000u }, { .base = 0x48060000u } };
+static struct bus buses[3] = { { .base = 0x48070000u },
+			       { .base = 0x48072000u },
+			       { .base = 0x48060000u } };
 static const uint8_t irqs[3] = { IRQ_I2C1, IRQ_I2C2, IRQ_I2C3 };
 
-static uint16_t rd(const struct bus *b, uint32_t reg) { return *(volatile uint16_t *)(uintptr_t)(b->base + reg); }
-static void wr(const struct bus *b, uint32_t reg, uint16_t v) { *(volatile uint16_t *)(uintptr_t)(b->base + reg) = v; }
+static uint16_t rd(const struct bus *b, uint32_t reg)
+{
+	return *(volatile uint16_t *)(uintptr_t)(b->base + reg);
+}
+
+static void wr(const struct bus *b, uint32_t reg, uint16_t v)
+{
+	*(volatile uint16_t *)(uintptr_t)(b->base + reg) = v;
+}
 
 static struct bus *bus(unsigned n)
 {
@@ -167,9 +178,20 @@ static void bus_irq(struct bus *b)
 	}
 }
 
-static void bus1_irq(void) { bus_irq(&buses[0]); }
-static void bus2_irq(void) { bus_irq(&buses[1]); }
-static void bus3_irq(void) { bus_irq(&buses[2]); }
+static void bus1_irq(void)
+{
+	bus_irq(&buses[0]);
+}
+
+static void bus2_irq(void)
+{
+	bus_irq(&buses[1]);
+}
+
+static void bus3_irq(void)
+{
+	bus_irq(&buses[2]);
+}
 
 /* The pins are the bootloader's and the board table's work: sda, scl
  * and func are not used here. */
@@ -203,7 +225,8 @@ int i2c_init(unsigned n, unsigned sda, unsigned scl, unsigned func, uint32_t bus
 	return 0;
 }
 
-int i2c_start(unsigned n, uint8_t addr, const uint8_t *w, unsigned wn, uint8_t *r, unsigned rn, i2c_done_fn done, void *ctx)
+int i2c_start(unsigned n, uint8_t addr, const uint8_t *w, unsigned wn, uint8_t *r, unsigned rn,
+	      i2c_done_fn done, void *ctx)
 {
 	struct bus *b = bus(n);
 	if (!b || wn > MAX_WRITE || rn > MAX_READ || (!wn && !rn))
@@ -318,7 +341,10 @@ void i2c_poll(unsigned n)
 	}
 }
 
-static void sync_done(int err, void *ctx) { *(volatile int *)ctx = err; }
+static void sync_done(int err, void *ctx)
+{
+	*(volatile int *)ctx = err;
+}
 
 int i2c_xfer(unsigned n, uint8_t addr, const uint8_t *w, unsigned wn, uint8_t *r, unsigned rn)
 {

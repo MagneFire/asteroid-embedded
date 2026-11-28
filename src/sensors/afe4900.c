@@ -10,44 +10,52 @@
 #include "sensors/hr.h"
 #include "sensors/hub.h"
 
-#define P		(board->hr_pins)
-#define SETS		20
-#define FULL		(1 << 21)
+#define P    (board->hr_pins)
+#define SETS 20
+#define FULL (1 << 21)
 
-#define CONTROL0	0x00
-#define PRPCT		0x1d
-#define TIMER		0x1e
-#define TIA_GAIN	0x21
-#define LED_CURRENT	0x22
-#define OFFDAC		0x3a
-#define OFFDAC_LSB	0x3e
-#define SLEEP_START	0x6a
-#define SLEEP_END	0x6b
-#define FIFO		0xff
-#define CTRL_RUN	0x60
-#define CTRL_READ	0x61
-#define TIMEREN		BIT(8)
-#define PRPCT_25HZ	0x13ff
-#define PRPCT_200HZ	0x27f
+#define CONTROL0    0x00
+#define PRPCT       0x1d
+#define TIMER       0x1e
+#define TIA_GAIN    0x21
+#define LED_CURRENT 0x22
+#define OFFDAC      0x3a
+#define OFFDAC_LSB  0x3e
+#define SLEEP_START 0x6a
+#define SLEEP_END   0x6b
+#define FIFO        0xff
+#define CTRL_RUN    0x60
+#define CTRL_READ   0x61
+#define TIMEREN     BIT(8)
+#define PRPCT_25HZ  0x13ff
+#define PRPCT_200HZ 0x27f
 
 /* The vendor's table, register << 24 | value, in its order. */
 static const uint32_t init_regs[] = {
-	0x00000060, 0x09000027, 0x0a00002f, 0x0100002b, 0x0200002f, 0x0d000031,
-	0x0e000041, 0x36000031, 0x37000039, 0x05000035, 0x06000039, 0x0f000043,
-	0x10000053, 0x0300003b, 0x04000043, 0x0700003f, 0x08000043, 0x11000055,
-	0x12000065, 0x45000027, 0x46000044, 0x4700ffff, 0x4800ffff, 0x4900ffff,
-	0x4a00ffff, 0x5700ffff, 0x5800ffff, 0x43000045, 0x4400004d, 0x0b000049,
-	0x0c00004d, 0x13000067, 0x14000077, 0x5200007d, 0x5300007d, 0x64000000,
-	0x65000079, 0x66000000, 0x67000079, 0x68000000, 0x69000079, 0x6a000084,
-	0x6b0013e1, 0x1d0013ff, 0x1e000001, 0x21003015, 0x23124218, 0x31000020,
-	0x420004e0, 0x4b000009, 0x50000018, 0x6c000800, 0x720000f0, 0x3a184210,
+	0x00000060, 0x09000027, 0x0a00002f, 0x0100002b, 0x0200002f, 0x0d000031, 0x0e000041,
+	0x36000031, 0x37000039, 0x05000035, 0x06000039, 0x0f000043, 0x10000053, 0x0300003b,
+	0x04000043, 0x0700003f, 0x08000043, 0x11000055, 0x12000065, 0x45000027, 0x46000044,
+	0x4700ffff, 0x4800ffff, 0x4900ffff, 0x4a00ffff, 0x5700ffff, 0x5800ffff, 0x43000045,
+	0x4400004d, 0x0b000049, 0x0c00004d, 0x13000067, 0x14000077, 0x5200007d, 0x5300007d,
+	0x64000000, 0x65000079, 0x66000000, 0x67000079, 0x68000000, 0x69000079, 0x6a000084,
+	0x6b0013e1, 0x1d0013ff, 0x1e000001, 0x21003015, 0x23124218, 0x31000020, 0x420004e0,
+	0x4b000009, 0x50000018, 0x6c000800, 0x720000f0, 0x3a184210,
 };
 
 /* Gain steps 1-9: the TIA's Rf and Cf codes, and Rf in kOhm. */
 static const uint8_t gain_bits[9] = { 0x35, 0x34, 0x33, 0x22, 0x11, 0x00, 0x0e, 0x48, 0x0f };
 static const uint16_t rf_k[9] = { 10, 25, 50, 100, 250, 500, 1000, 1500, 2000 };
 
-enum { OFF, AMBIENT, LED_START, LED_FIT, GAIN, SETTLE, RUN };
+enum {
+	OFF,
+	AMBIENT,
+	LED_START,
+	LED_FIT,
+	GAIN,
+	SETTLE,
+	RUN
+};
+
 static uint8_t state, gain, led, steps, quality;
 static int8_t off_led, off_rest;
 static bool offset_used, coarse_done;
@@ -68,7 +76,8 @@ static uint32_t rd(uint8_t reg)
 {
 	uint8_t b[3] = { 0 };
 	wr(CONTROL0, CTRL_READ);
-	if (iom_spi_write(P.spi_bus, P.spi_cs, &reg, 1, true) || iom_spi_read(P.spi_bus, P.spi_cs, b, 3, false))
+	if (iom_spi_write(P.spi_bus, P.spi_cs, &reg, 1, true) ||
+	    iom_spi_read(P.spi_bus, P.spi_cs, b, 3, false))
 		errors++;
 	wr(CONTROL0, CTRL_RUN);
 	return (uint32_t)b[0] << 16 | b[1] << 8 | b[2];
@@ -91,14 +100,20 @@ static void set_led_gain(void)
  * three, each a sign and 7 bits spread over both registers. */
 static void set_offsets(void)
 {
-	unsigned m3 = (unsigned)(off_led < 0 ? -off_led : off_led), mo = (unsigned)(off_rest < 0 ? -off_rest : off_rest);
-	uint32_t f3 = (m3 >> 2 & 15) | (off_led >= 0) << 4, fo = (mo >> 2 & 15) | (off_rest >= 0) << 4;
+	unsigned m3 = (unsigned)(off_led < 0 ? -off_led : off_led),
+		 mo = (unsigned)(off_rest < 0 ? -off_rest : off_rest);
+	uint32_t f3 = (m3 >> 2 & 15) | (off_led >= 0) << 4, fo = (mo >> 2 & 15) | (off_rest >= 0)
+											  << 4;
 	uint32_t l3 = (m3 >> 5 & 2) | (m3 >> 1 & 1), lo = (mo >> 5 & 2) | (mo >> 1 & 1);
 	wr(OFFDAC, BIT(20) | f3 | fo << 5 | fo << 10 | fo << 15);
-	wr(OFFDAC_LSB, l3 | lo << 2 | lo << 4 | lo << 6 | (m3 & 1) << 8 | (mo & 1) * (BIT(9) | BIT(10) | BIT(11)));
+	wr(OFFDAC_LSB, l3 | lo << 2 | lo << 4 | lo << 6 | (m3 & 1) << 8 |
+			       (mo & 1) * (BIT(9) | BIT(10) | BIT(11)));
 }
 
-static int8_t clamp127(int32_t v) { return (int8_t)(v > 127 ? 127 : v < -127 ? -127 : v); }
+static int8_t clamp127(int32_t v)
+{
+	return (int8_t)(v > 127 ? 127 : v < -127 ? -127 : v);
+}
 
 static void start(void)
 {
@@ -145,8 +160,8 @@ static void control(int32_t amb, int32_t lv)
 		return;
 	}
 	if (state < SETTLE)
-		log_printf("hr: cal %u amb %ld led %ld, code %u gain %u off %d/%d\n", state, amb, lv, led, gain,
-			   off_led, off_rest);
+		log_printf("hr: cal %u amb %ld led %ld, code %u gain %u off %d/%d\n", state, amb,
+			   lv, led, gain, off_led, off_rest);
 	switch (state) {
 	case AMBIENT: {
 		int32_t n = ((amb < 0 ? -amb : amb) + 21845) / 43690;
@@ -174,7 +189,8 @@ static void control(int32_t amb, int32_t lv)
 		break;
 	case GAIN:
 		if (diff < 0 && !coarse_done) {
-			int32_t n = 1 + (int32_t)((float)-diff / (87381.33f * (gain == 5 ? 2.5f : 1)));
+			int32_t n =
+				1 + (int32_t)((float)-diff / (87381.33f * (gain == 5 ? 2.5f : 1)));
 			off_led = clamp127(off_led - (n > 7 ? 7 : n));
 			set_offsets();
 		} else if (ad <= 20971 && al < FULL / 5 && gain < 9) {
@@ -210,7 +226,10 @@ static int32_t s24(const uint8_t *b)
 	return (int32_t)((uint32_t)b[0] << 24 | (uint32_t)b[1] << 16 | (uint32_t)b[2] << 8) >> 8;
 }
 
-static void line_up(unsigned pin) { irq_seen = true; }
+static void line_up(unsigned pin)
+{
+	irq_seen = true;
+}
 
 static void power_up(void)
 {
@@ -308,7 +327,10 @@ void afe4900_poll(void)
 			lv += l;
 		}
 		if (state == RUN)
-			fresh |= hr_add(l >= HR_CLIP || l <= -HR_CLIP || a >= HR_CLIP || a <= -HR_CLIP ? HR_CLIP : l - a);
+			fresh |= hr_add(l >= HR_CLIP || l <= -HR_CLIP || a >= HR_CLIP ||
+							a <= -HR_CLIP ?
+						HR_CLIP :
+						l - a);
 	}
 	control(amb / (SETS - 5), lv / (SETS - 5));
 	if (fresh) {
@@ -320,7 +342,10 @@ void afe4900_poll(void)
 	}
 }
 
-bool afe4900_can_sleep(void) { return state == OFF || (!irq_seen && !gpio_get(P.irq)); }
+bool afe4900_can_sleep(void)
+{
+	return state == OFF || (!irq_seen && !gpio_get(P.irq));
+}
 
 uint32_t afe4900_rate(uint8_t *status, unsigned *n)
 {
@@ -339,6 +364,8 @@ void afe4900_status(say_fn say)
 	if (rate != HUB_NONE)
 		snprintf(bpm, sizeof bpm, "%lu bpm", rate);
 	say("hr: AFE4900 %s%s, %lu batches %lu errors %lu restarts, code %u gain %u off %d/%d, %s\n",
-	    state == OFF ? "off" : state == RUN ? "running" : "calibrating", shared ? " (AP)" : "", batches,
-	    errors, restarts, led, gain, off_led, off_rest, bpm);
+	    state == OFF ? "off" :
+	    state == RUN ? "running" :
+			   "calibrating",
+	    shared ? " (AP)" : "", batches, errors, restarts, led, gain, off_led, off_rest, bpm);
 }

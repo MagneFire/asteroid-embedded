@@ -21,8 +21,18 @@ enum proto_id {
 
 /* Normal: the AP runs the watch. Wristband: the Apollo3 does, with the
  * AP on. Power off: the Apollo3 does, with the AP going down. */
-enum proto_mode { PROTO_MODE_NORMAL, PROTO_MODE_WRISTBAND, PROTO_MODE_POWER_OFF };
-enum proto_reboot { PROTO_REBOOT_DEBUG, PROTO_REBOOT_PIN, PROTO_REBOOT_FAULT, PROTO_REBOOT_OTHER };
+enum proto_mode {
+	PROTO_MODE_NORMAL,
+	PROTO_MODE_WRISTBAND,
+	PROTO_MODE_POWER_OFF
+};
+
+enum proto_reboot {
+	PROTO_REBOOT_DEBUG,
+	PROTO_REBOOT_PIN,
+	PROTO_REBOOT_FAULT,
+	PROTO_REBOOT_OTHER
+};
 
 struct proto_time {
 	int32_t time, zone_min;
@@ -72,12 +82,25 @@ enum proto_sns_handle {
 	PROTO_SNS_HEART_RATE = 21,
 	PROTO_SNS_WRIST_TILT = 26,
 };
+
 /* Android's SENSOR_STATUS_*. */
-enum { PROTO_SNS_NO_CONTACT = -1, PROTO_SNS_UNRELIABLE, PROTO_SNS_LOW, PROTO_SNS_MEDIUM, PROTO_SNS_HIGH };
-enum proto_sns_op { PROTO_SNS_FLUSH = 2, PROTO_SNS_ACTIVATE = 3, PROTO_SNS_BATCH = 7 };
-#define PROTO_SNS_EVENTS	9
-#define PROTO_SNS_EVENT_LEN	40u
-#define PROTO_SNS_REPORT_MAX	(2 + PROTO_SNS_EVENTS * PROTO_SNS_EVENT_LEN)
+enum {
+	PROTO_SNS_NO_CONTACT = -1,
+	PROTO_SNS_UNRELIABLE,
+	PROTO_SNS_LOW,
+	PROTO_SNS_MEDIUM,
+	PROTO_SNS_HIGH
+};
+
+enum proto_sns_op {
+	PROTO_SNS_FLUSH = 2,
+	PROTO_SNS_ACTIVATE = 3,
+	PROTO_SNS_BATCH = 7
+};
+
+#define PROTO_SNS_EVENTS     9
+#define PROTO_SNS_EVENT_LEN  40u
+#define PROTO_SNS_REPORT_MAX (2 + PROTO_SNS_EVENTS * PROTO_SNS_EVENT_LEN)
 
 /* time_ns is the AP's elapsedRealtimeNano at an activate. */
 struct proto_sns_cmd {
@@ -86,6 +109,7 @@ struct proto_sns_cmd {
 	bool enable;
 	uint64_t time_ns, period_ns, latency_ns;
 };
+
 /* False for something malformed or without a payload. */
 bool proto_sns_cmd(const uint8_t *p, unsigned n, struct proto_sns_cmd *c);
 
@@ -99,6 +123,7 @@ struct proto_sns_event {
 	uint64_t time_ns;
 	uint32_t word[4];
 };
+
 uint32_t proto_float_bits(float f);
 /* Its length, 0 if cap is too small. */
 unsigned proto_sns_report(uint8_t *out, unsigned cap, const struct proto_sns_event *e, unsigned n);

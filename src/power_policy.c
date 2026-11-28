@@ -35,7 +35,8 @@ enum power_step power_policy_step(struct power_policy *p, bool have_display, uin
 		p->charger_wake = false;
 	if (p->keep_awake && p->awake && !p->sleep_request)
 		p->last_activity = now;
-	if (have_display && p->awake && (p->sleep_request || now - p->last_activity >= SLEEP_AFTER_MS))
+	if (have_display && p->awake &&
+	    (p->sleep_request || now - p->last_activity >= SLEEP_AFTER_MS))
 		return POWER_STEP_SLEEP;
 	if (have_display && !p->awake && p->wake_request)
 		return POWER_STEP_WAKE;
@@ -106,14 +107,16 @@ struct backlight power_policy_backlight(int32_t lux, int color)
 		b.dbv = 10;
 		b.pixel = 255;
 	}
-	for (unsigned i = 0; lux >= 0 && i < sizeof(backlight_steps) / sizeof(backlight_steps[0]); i++) {
+	for (unsigned i = 0; lux >= 0 && i < sizeof(backlight_steps) / sizeof(backlight_steps[0]);
+	     i++) {
 		if (lux < backlight_steps[i].below_lux) {
 			b.dbv = backlight_steps[i].dbv;
 			b.pixel = backlight_steps[i].pixel;
 			break;
 		}
 	}
-	b.red = color == BACKLIGHT_RED || (color == BACKLIGHT_AUTO && lux >= 0 && lux <= BACKLIGHT_DARK_LUX);
+	b.red = color == BACKLIGHT_RED ||
+		(color == BACKLIGHT_AUTO && lux >= 0 && lux <= BACKLIGHT_DARK_LUX);
 	return b;
 }
 

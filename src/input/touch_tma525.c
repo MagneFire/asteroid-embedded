@@ -16,17 +16,17 @@
 #include "input/tma525_proto.h"
 #include "detect.h"
 
-#define BUS		(board->touch_pins.i2c.bus)
-#define ADDR		(board->touch_pins.i2c.addr)
-#define GPIO_IRQ	(board->touch_pins.irq)
-#define GPIO_RESET	(board->touch_pins.reset)
-#define REPORT_MAX	107
-#define REPORT_TOUCH	1
-#define PALM		0x20
-#define TIP		0x80
-#define EVENT(b)	((b) >> 5 & 3)
-#define BOOT_WAIT_MS	500
-#define SYSINFO_TRIES	50
+#define BUS           (board->touch_pins.i2c.bus)
+#define ADDR          (board->touch_pins.i2c.addr)
+#define GPIO_IRQ      (board->touch_pins.irq)
+#define GPIO_RESET    (board->touch_pins.reset)
+#define REPORT_MAX    107
+#define REPORT_TOUCH  1
+#define PALM          0x20
+#define TIP           0x80
+#define EVENT(b)      ((b) >> 5 & 3)
+#define BOOT_WAIT_MS  500
+#define SYSINFO_TRIES 50
 
 static volatile bool attention;
 static bool was_down, asleep, lent, up;
@@ -76,20 +76,22 @@ static bool read_sysinfo(struct tma525_sysinfo *s)
 
 static void check_size(void)
 {
-	static const char *const from[] = { [TMA525_GRID_BOARD] = "the board's", [TMA525_GRID_SYSINFO] = "the controller's",
+	static const char *const from[] = { [TMA525_GRID_BOARD] = "the board's",
+					    [TMA525_GRID_SYSINFO] = "the controller's",
 					    [TMA525_GRID_PANEL] = "the panel's" };
 	struct tma525_sysinfo s;
 	bool have = read_sysinfo(&s);
 	if (have) {
-		log_printf("touch: TMA525 %ux%u, %ux%u electrodes, panel id %02x, revision %08lx\n", s.res_x, s.res_y,
-			   s.electrodes_x, s.electrodes_y, s.panel_id, s.revctrl);
+		log_printf("touch: TMA525 %ux%u, %ux%u electrodes, panel id %02x, revision %08lx\n",
+			   s.res_x, s.res_y, s.electrodes_x, s.electrodes_y, s.panel_id, s.revctrl);
 		board_check_touch(&s);
 	} else
 		log_printf("touch: no system information from the TMA525\n");
-	enum tma525_grid_from f = tma525_grid(have ? &s : NULL, board->touch_pins.grid_w, board->touch_pins.grid_h,
-					      (uint16_t)fb.width, (uint16_t)fb.height, &grid_w, &grid_h);
-	log_printf("touch: grid %ux%u, %s\n", grid_w ? grid_w : (unsigned)fb.width, grid_h ? grid_h : (unsigned)fb.height,
-		   from[f]);
+	enum tma525_grid_from f = tma525_grid(have ? &s : NULL, board->touch_pins.grid_w,
+					      board->touch_pins.grid_h, (uint16_t)fb.width,
+					      (uint16_t)fb.height, &grid_w, &grid_h);
+	log_printf("touch: grid %ux%u, %s\n", grid_w ? grid_w : (unsigned)fb.width,
+		   grid_h ? grid_h : (unsigned)fb.height, from[f]);
 }
 
 static bool tma_init(void)
@@ -105,7 +107,8 @@ static bool tma_init(void)
 	gpio_set(GPIO_RESET, 0);
 	delay_ms(10);
 	gpio_set(GPIO_RESET, 1);
-	int r = i2c_init(BUS, board->touch_pins.i2c.sda, board->touch_pins.i2c.scl, board->touch_pins.i2c.func, 400000);
+	int r = i2c_init(BUS, board->touch_pins.i2c.sda, board->touch_pins.i2c.scl,
+			 board->touch_pins.i2c.func, 400000);
 	uint8_t len[2] = { 0 };
 	for (int i = 0; !r; i++) {
 		delay_ms(BOOT_WAIT_MS / 10);
@@ -155,7 +158,8 @@ static bool decode(const uint8_t *r, unsigned n, struct touch *t)
 	}
 	if (!down && !was_down)
 		return false;
-	*t = (struct touch){ down ? (was_down ? TOUCH_MOVE : TOUCH_DOWN) : TOUCH_UP, last_x, last_y, down, now };
+	*t = (struct touch){ down ? (was_down ? TOUCH_MOVE : TOUCH_DOWN) : TOUCH_UP, last_x, last_y,
+			     down, now };
 	was_down = down;
 	return true;
 }
@@ -229,5 +233,10 @@ static void tma_stats(uint32_t *att, uint32_t *err)
 }
 
 const struct touch_driver touch_tma525 = {
-	.init = tma_init, .poll = tma_poll, .sleep = tma_sleep, .stats = tma_stats, .lend = tma_lend, .next_ms = tma_next_ms,
+	.init = tma_init,
+	.poll = tma_poll,
+	.sleep = tma_sleep,
+	.stats = tma_stats,
+	.lend = tma_lend,
+	.next_ms = tma_next_ms,
 };

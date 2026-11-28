@@ -34,12 +34,28 @@
  * and of the slowest pass after it went, logged once the window ends.
  * Sleeping with nothing to draw is not counted. */
 #define LAG_WINDOW_MS 3000
-#define LAG_SLOW_US 50000
-enum { LAG_START, LAG_SCHED, LAG_SENSORS, LAG_EVENTS, LAG_UPDATE, LAG_CHANGED, LAG_CLOCK, LAG_FRAME, LAG_MARKS };
-static uint32_t lag_t[LAG_MARKS], lag_wake[LAG_MARKS], lag_worst[LAG_MARKS], lag_woke, lag_slow, lag_ticks, lag_waited;
+#define LAG_SLOW_US   50000
+
+enum {
+	LAG_START,
+	LAG_SCHED,
+	LAG_SENSORS,
+	LAG_EVENTS,
+	LAG_UPDATE,
+	LAG_CHANGED,
+	LAG_CLOCK,
+	LAG_FRAME,
+	LAG_MARKS
+};
+
+static uint32_t lag_t[LAG_MARKS], lag_wake[LAG_MARKS], lag_worst[LAG_MARKS], lag_woke, lag_slow,
+	lag_ticks, lag_waited;
 static bool lag_open;
 
-static void lag_mark(unsigned i) { lag_t[i] = time_us(); }
+static void lag_mark(unsigned i)
+{
+	lag_t[i] = time_us();
+}
 
 static void lag_take(uint32_t *to)
 {
@@ -51,12 +67,14 @@ static void lag_take(uint32_t *to)
 
 static void lag_say(const char *what, const uint32_t *p)
 {
-	log_printf("lag: %s %lu us (sched %lu, sensors %lu, events %lu, power %lu, woke %lu, clock %lu, frame %lu)\n", what,
-		   p[0], p[LAG_SCHED], p[LAG_SENSORS], p[LAG_EVENTS], p[LAG_UPDATE], p[LAG_CHANGED], p[LAG_CLOCK],
-		   p[LAG_FRAME]);
+	log_printf(
+		"lag: %s %lu us (sched %lu, sensors %lu, events %lu, power %lu, woke %lu, clock %lu, frame %lu)\n",
+		what, p[0], p[LAG_SCHED], p[LAG_SENSORS], p[LAG_EVENTS], p[LAG_UPDATE],
+		p[LAG_CHANGED], p[LAG_CLOCK], p[LAG_FRAME]);
 }
 
-static const char *const lag_parts[LAG_MARKS] = { "", "sched", "sensors", "events", "power", "woke", "clock", "frame" };
+static const char *const lag_parts[LAG_MARKS] = { "",      "sched", "sensors", "events",
+						  "power", "woke",  "clock",   "frame" };
 
 static void lag_pass(uint32_t now, bool woke)
 {
@@ -86,8 +104,8 @@ static void lag_pass(uint32_t now, bool woke)
 	lag_open = false;
 	lag_say("wake pass", lag_wake);
 	lag_say("slowest after", lag_worst);
-	log_printf("lag: %lu passes over %u ms, %lu ticks in %lu ms\n", lag_slow, LAG_SLOW_US / 1000, timer_ticks() - lag_ticks,
-		   now - lag_woke);
+	log_printf("lag: %lu passes over %u ms, %lu ticks in %lu ms\n", lag_slow,
+		   LAG_SLOW_US / 1000, timer_ticks() - lag_ticks, now - lag_woke);
 }
 
 static uint32_t *const layers = (uint32_t *)(uintptr_t)UI_LAYER_BASE;
@@ -122,7 +140,9 @@ void main(uint32_t machtype, const void *fdt)
 	board_detect(machtype, fdt);
 	if (board->bt.addr_chosen) {
 		uint32_t n = 0;
-		const char *a = fdt_valid(fdt) ? fdt_prop(fdt, "/chosen", "linux,bt-dev-address", &n) : NULL;
+		const char *a = fdt_valid(fdt) ?
+					fdt_prop(fdt, "/chosen", "linux,bt-dev-address", &n) :
+					NULL;
 		bt_addr_from_tree(a, n);
 		log_printf("bt: %s in the bootloader's tree\n", a ? "address" : "no address");
 	}
@@ -144,10 +164,12 @@ void main(uint32_t machtype, const void *fdt)
 	light_init();
 	cpu_idle_init();
 	bool have_gpu = gpu_init() && gpu_selftest();
-	bool have_ui = have_display && ui_init((void *)UI_HEAP_START, UI_HEAP_BASE + UI_HEAP_SIZE - UI_HEAP_START, layers, UI_LAYER_STRIDE / 4, fb.stride,
-					       fb.width, fb.height);
+	bool have_ui = have_display &&
+		       ui_init((void *)UI_HEAP_START, UI_HEAP_BASE + UI_HEAP_SIZE - UI_HEAP_START,
+			       layers, UI_LAYER_STRIDE / 4, fb.stride, fb.width, fb.height);
 	if (have_ui) {
-		ui_set_board(board->name, strlen(board->name), board->heart_rate, board->panel.round, board->light, !board->panel.lcd,
+		ui_set_board(board->name, strlen(board->name), board->heart_rate,
+			     board->panel.round, board->light, !board->panel.lcd,
 			     hub_measures_activity(), board->heart_rate && hub_has_passive());
 		ui_set_timepiece(hub_has_timepiece());
 		ui_set_tilt_light(power_has_tilt_light());
@@ -164,7 +186,8 @@ void main(uint32_t machtype, const void *fdt)
 		stack_set_chin((int)(fb.height - fb.panel_height));
 		ui_set_chin(fb.height - fb.panel_height);
 		for (unsigned p = 0; p < UI_PANELS; p++)
-			dcache_clean_range(layers + p * (UI_LAYER_STRIDE / 4), fb.stride * fb.height * 4);
+			dcache_clean_range(layers + p * (UI_LAYER_STRIDE / 4),
+					   fb.stride * fb.height * 4);
 	}
 	log_printf("ui: %s\n", have_ui ? "ready" : "not started");
 	if (have_display && !have_ui)
@@ -194,7 +217,8 @@ void main(uint32_t machtype, const void *fdt)
 	clockapps_init(have_ui, have_haptics);
 	game_init();
 	present_init(have_ui, have_haptics, have_hub);
-	app_init(&(struct app_caps){ have_display, have_ui, have_touch, have_haptics, have_hub, have_hub && board->heart_rate });
+	app_init(&(struct app_caps){ have_display, have_ui, have_touch, have_haptics, have_hub,
+				     have_hub && board->heart_rate });
 	if (have_display)
 		fbcon_set_overlay(true);
 	for (;;) {

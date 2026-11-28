@@ -9,7 +9,7 @@
 #include "asteroid.h"
 #include "bt.h"
 
-#define MAX_PACKET	(4 + 1024)
+#define MAX_PACKET (4 + 1024)
 
 static uint8_t pkt[MAX_PACKET], txbuf[1 + MAX_PACKET];
 static uint8_t type;
@@ -34,14 +34,17 @@ static unsigned header_len(uint8_t t)
 
 static unsigned payload_len(void)
 {
-	return type == HCI_EVENT ? pkt[1] : type == HCI_ACL ? (unsigned)(pkt[2] | pkt[3] << 8) : pkt[2];
+	return type == HCI_EVENT ? pkt[1] :
+	       type == HCI_ACL   ? (unsigned)(pkt[2] | pkt[3] << 8) :
+				   pkt[2];
 }
 
 static void deliver(void)
 {
 	packets++;
 	if (type == HCI_EVENT && waiting.opcode && !waiting.done) {
-		if (pkt[0] == HCI_EV_COMMAND_COMPLETE && pkt[1] >= 3 && (pkt[3] | pkt[4] << 8) == waiting.opcode) {
+		if (pkt[0] == HCI_EV_COMMAND_COMPLETE && pkt[1] >= 3 &&
+		    (pkt[3] | pkt[4] << 8) == waiting.opcode) {
 			unsigned n = pkt[1] - 3u;
 			waiting.status = n ? pkt[5] : 0;
 			waiting.len = n < waiting.max ? n : waiting.max;
@@ -50,7 +53,8 @@ static void deliver(void)
 			waiting.done = true;
 			return;
 		}
-		if (pkt[0] == HCI_EV_COMMAND_STATUS && pkt[1] >= 4 && (pkt[4] | pkt[5] << 8) == waiting.opcode) {
+		if (pkt[0] == HCI_EV_COMMAND_STATUS && pkt[1] >= 4 &&
+		    (pkt[4] | pkt[5] << 8) == waiting.opcode) {
 			waiting.status = pkt[2];
 			waiting.len = 0;
 			waiting.done = true;
@@ -101,7 +105,10 @@ static void feed(uint8_t c)
 }
 
 /* A byte the controller's driver took off the UART itself. */
-void hci_rx_byte(uint8_t c) { feed(c); }
+void hci_rx_byte(uint8_t c)
+{
+	feed(c);
+}
 
 void hci_reset_parser(void)
 {
@@ -121,9 +128,15 @@ void hci_set_link(const struct hci_link *l)
 	hci_reset_parser();
 }
 
-bool hci_link_attached(void) { return link != NULL; }
+bool hci_link_attached(void)
+{
+	return link != NULL;
+}
 
-bool hci_link_idle(void) { return link && link->idle && link->idle(); }
+bool hci_link_idle(void)
+{
+	return link && link->idle && link->idle();
+}
 
 void hci_link_wakes(uint32_t *irqs, uint32_t *empty)
 {
@@ -173,7 +186,8 @@ int hci_send(uint8_t t, const uint8_t *p, unsigned n)
 	return uart_write(BT_UART, txbuf, n + 1);
 }
 
-int hci_cmd(uint16_t opcode, const void *param, uint8_t plen, uint8_t *rsp, unsigned *rsp_len, uint32_t timeout_ms)
+int hci_cmd(uint16_t opcode, const void *param, uint8_t plen, uint8_t *rsp, unsigned *rsp_len,
+	    uint32_t timeout_ms)
 {
 	uint8_t c[3 + 255];
 	c[0] = (uint8_t)opcode;
@@ -217,6 +231,7 @@ unsigned hci_bad_bytes(char *out, unsigned size)
 	unsigned n = bad_n < sizeof bad ? bad_n : sizeof bad, len = 0;
 	out[0] = 0;
 	for (unsigned i = 0; i < n && len + 3 < size; i++)
-		len += (unsigned)snprintf(out + len, size - len, " %02x", bad[(bad_n - n + i) % sizeof bad]);
+		len += (unsigned)snprintf(out + len, size - len, " %02x",
+					  bad[(bad_n - n + i) % sizeof bad]);
 	return n;
 }

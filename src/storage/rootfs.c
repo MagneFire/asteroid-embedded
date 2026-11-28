@@ -35,12 +35,14 @@ int storage_mount(void)
 		return r;
 	}
 	struct ext4_inode in;
-	const char *media = exists(&userdata, "/media/0", EXT4_S_IFDIR, &in) ? "/media/0" : "/media";
+	const char *media = exists(&userdata, "/media/0", EXT4_S_IFDIR, &in) ? "/media/0" :
+									       "/media";
 	char path[48];
 	snprintf(path, sizeof path, "%s/asteroidos.ext4", media);
-	const char *p = exists(&userdata, "/asteroidos.ext4", EXT4_S_IFREG, &in) ? "/asteroidos.ext4"
-			: exists(&userdata, path, EXT4_S_IFREG, &in)		 ? path
-										 : NULL;
+	const char *p = exists(&userdata, "/asteroidos.ext4", EXT4_S_IFREG, &in) ?
+				"/asteroidos.ext4" :
+			exists(&userdata, path, EXT4_S_IFREG, &in) ? path :
+								     NULL;
 	if (p) {
 		if ((r = ext4_open_file(&loopfs, "rootfs", &userdata, &in))) {
 			log_printf("storage: %s: %s\n", p, ext4_strerror(r));
@@ -58,9 +60,20 @@ int storage_mount(void)
 	return 0;
 }
 
-struct ext4 *storage_userdata(void) { return mounted ? &userdata : NULL; }
-struct ext4 *storage_rootfs(void) { return mounted ? root : NULL; }
-const char *storage_rootfs_where(void) { return mounted ? where : "not mounted"; }
+struct ext4 *storage_userdata(void)
+{
+	return mounted ? &userdata : NULL;
+}
+
+struct ext4 *storage_rootfs(void)
+{
+	return mounted ? root : NULL;
+}
+
+const char *storage_rootfs_where(void)
+{
+	return mounted ? where : "not mounted";
+}
 
 struct ext4 *storage_resolve(const char *path, const char **rest)
 {

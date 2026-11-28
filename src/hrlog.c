@@ -7,20 +7,21 @@
 #include "storage/storage.h"
 #include "hrlog.h"
 
-#define KV_HRLOG	"hr.log"
+#define KV_HRLOG "hr.log"
 
 static struct saved {
 	uint16_t next, count;
 	uint32_t t[HRLOG_SAMPLES];
 	uint8_t bpm[HRLOG_SAMPLES];
 } saved;
+
 static uint32_t next_at, started, interval;
 static bool measuring;
 
 void hrlog_init(void)
 {
-	if (kv_get(KV_HRLOG, &saved, sizeof saved) != (int)sizeof saved || saved.next >= HRLOG_SAMPLES ||
-	    saved.count > HRLOG_SAMPLES)
+	if (kv_get(KV_HRLOG, &saved, sizeof saved) != (int)sizeof saved ||
+	    saved.next >= HRLOG_SAMPLES || saved.count > HRLOG_SAMPLES)
 		memset(&saved, 0, sizeof saved);
 	next_at = 0;
 	measuring = false;
@@ -87,7 +88,9 @@ uint32_t hrlog_next_ms(uint32_t rtc, unsigned interval_min)
 {
 	if (!interval_min)
 		return UINT32_MAX;
-	uint32_t at = measuring ? started + HRLOG_TIMEOUT_S : next_at ? next_at : (rtc / (interval_min * 60) + 1) * interval_min * 60;
+	uint32_t at = measuring ? started + HRLOG_TIMEOUT_S :
+		      next_at   ? next_at :
+				  (rtc / (interval_min * 60) + 1) * interval_min * 60;
 	return at > rtc ? (at - rtc) * 1000 : 0;
 }
 

@@ -13,8 +13,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define COMPASS_BINS	26
-#define COMPASS_AVG	8
+#define COMPASS_BINS 26
+#define COMPASS_AVG  8
 
 struct compass_cal {
 	float offset[3], radius;
@@ -53,7 +53,8 @@ void compass_restart(struct compass *c);
 void compass_correct(const float raw[3], float out[3]);
 /* A raw sample, with the gyroscope's rate in rad/s (or NULL) and the
  * time since the last one: out is the field, the result its accuracy. */
-int compass_feed(struct compass *c, const float raw[3], const float gyro[3], float dt, float out[3]);
+int compass_feed(struct compass *c, const float raw[3], const float gyro[3], float dt,
+		 float out[3]);
 /* A sample out of the magnetometer's range: a magnet, as for a jump.
  * The result is the accuracy. */
 int compass_overflow(struct compass *c);

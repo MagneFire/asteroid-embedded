@@ -5,10 +5,10 @@
  * the vendor's table of real temperatures. */
 #include "max17050.h"
 
-#define STATUS_POR	(1u << 1)
-#define STATUS_BST	(1u << 3)
+#define STATUS_POR (1u << 1)
+#define STATUS_BST (1u << 3)
 
-#define TEMP_START	(-20)
+#define TEMP_START (-20)
 /* clang-format off */
 static const int16_t temp_real[] = {
 	-302, -271, -246, -222, -202, -180, -162, -147, -129, -114,
@@ -22,7 +22,7 @@ static const int16_t temp_real[] = {
 	721, 747, 775, 800,
 };
 /* clang-format on */
-#define TEMP_N	((int)(sizeof temp_real / sizeof temp_real[0]))
+#define TEMP_N ((int)(sizeof temp_real / sizeof temp_real[0]))
 
 uint32_t max17050_percent(uint16_t repsoc)
 {

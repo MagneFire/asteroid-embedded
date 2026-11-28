@@ -4,7 +4,13 @@
 #include "sensors/nanohub_proto.h"
 
 static int failures;
-#define CHECK(x) do { if (!(x)) { printf("%s:%d: %s\n", __FILE__, __LINE__, #x); failures++; } } while (0)
+#define CHECK(x)                                                       \
+	do {                                                           \
+		if (!(x)) {                                            \
+			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
+			failures++;                                    \
+		}                                                      \
+	} while (0)
 
 static unsigned hex(const char *s, uint8_t *out)
 {
@@ -21,8 +27,8 @@ static unsigned hex(const char *s, uint8_t *out)
 }
 
 /* Builds the packet from its parts, and checks the bytes are the example's. */
-static void vector(const char *name, uint32_t seq, uint32_t reason, const uint8_t *payload, unsigned len,
-		   const char *bytes)
+static void vector(const char *name, uint32_t seq, uint32_t reason, const uint8_t *payload,
+		   unsigned len, const char *bytes)
 {
 	uint8_t want[NANOHUB_PACKET_MAX], got[NANOHUB_PACKET_MAX];
 	unsigned n = hex(bytes, want);
@@ -34,7 +40,8 @@ static void vector(const char *name, uint32_t seq, uint32_t reason, const uint8_
 	struct nanohub_packet p;
 	unsigned used;
 	CHECK(nanohub_decode(want, n, &p, &used) == NANOHUB_OK);
-	CHECK(used == n && p.seq == seq && p.reason == reason && p.len == len && !memcmp(p.payload, payload, len));
+	CHECK(used == n && p.seq == seq && p.reason == reason && p.len == len &&
+	      !memcmp(p.payload, payload, len));
 }
 
 static void put32(uint8_t *p, uint32_t v)
@@ -47,11 +54,13 @@ int main(void)
 {
 	uint8_t pl[NANOHUB_PAYLOAD_MAX], buf[NANOHUB_PACKET_MAX + 16];
 
-	vector("get versions", 1, NANOHUB_GET_VERSIONS, NULL, 0, "31 01 00 00 00 00 10 00 00 00 8b 85 b1 b5");
+	vector("get versions", 1, NANOHUB_GET_VERSIONS, NULL, 0,
+	       "31 01 00 00 00 00 10 00 00 00 8b 85 b1 b5");
 
 	unsigned n = nanohub_read_payload(pl, 0x123456789ull);
 	CHECK(n == 8);
-	vector("read", 2, NANOHUB_READ, pl, n, "31 02 00 00 00 90 10 00 00 08 89 67 45 23 01 00 00 00 29 df ef 7d");
+	vector("read", 2, NANOHUB_READ, pl, n,
+	       "31 02 00 00 00 90 10 00 00 08 89 67 45 23 01 00 00 00 29 df ef 7d");
 
 	memset(pl, 0, 32);
 	pl[0] = 6;
@@ -60,14 +69,17 @@ int main(void)
 	       "00 00 00 00 00 00 aa 9a 78 16");
 
 	pl[0] = 2;
-	vector("mask interrupt", 7, NANOHUB_MASK_INTR, pl, 1, "31 07 00 00 00 81 10 00 00 01 02 79 cd da d4");
+	vector("mask interrupt", 7, NANOHUB_MASK_INTR, pl, 1,
+	       "31 07 00 00 00 81 10 00 00 01 02 79 cd da d4");
 
-	n = nanohub_sensor_config(pl, NANOHUB_SENSOR_ACCEL, NANOHUB_CMD_ENABLE, NANOHUB_HZ(50), 0, NULL, 0);
+	n = nanohub_sensor_config(pl, NANOHUB_SENSOR_ACCEL, NANOHUB_CMD_ENABLE, NANOHUB_HZ(50), 0,
+				  NULL, 0);
 	CHECK(n == 20 && NANOHUB_HZ(50) == 0xc800);
 	vector("accelerometer", 4, NANOHUB_WRITE, pl, n,
 	       "31 04 00 00 00 91 10 00 00 14 00 03 00 00 00 00 00 00 00 00 00 00 00 c8 00 00 01 01 00 00 d3 39 6e a8");
 
-	n = nanohub_sensor_config(pl, NANOHUB_SENSOR_STEP_COUNTER, NANOHUB_CMD_ENABLE, NANOHUB_RATE_ON_CHANGE, 0, NULL, 0);
+	n = nanohub_sensor_config(pl, NANOHUB_SENSOR_STEP_COUNTER, NANOHUB_CMD_ENABLE,
+				  NANOHUB_RATE_ON_CHANGE, 0, NULL, 0);
 	vector("step counter", 5, NANOHUB_WRITE, pl, n,
 	       "31 05 00 00 00 91 10 00 00 14 00 03 00 00 00 00 00 00 00 00 00 00 01 ff ff ff 16 01 00 00 7b 71 a6 82");
 
@@ -87,7 +99,8 @@ int main(void)
 	memset(ack + alen, 0, 32);
 	alen += 32;
 	alen += hex("c4 ab 06 51", ack + alen);
-	vector("ack", 2, NANOHUB_ACK, pl, 32, "31 02 00 00 00 00 00 00 00 20 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 "
+	vector("ack", 2, NANOHUB_ACK, pl, 32,
+	       "31 02 00 00 00 00 00 00 00 20 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 "
 	       "00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 c4 ab 06 51");
 
 	/* Behind filler, as the hub clocks it: 0xff before, and after. */
@@ -96,16 +109,19 @@ int main(void)
 	memset(buf, 0xff, sizeof(buf));
 	memcpy(buf + 7, ack, alen);
 	CHECK(nanohub_decode(buf, 7 + alen + 5, &p, &used) == NANOHUB_OK);
-	CHECK(used == 7 + alen && p.reason == NANOHUB_ACK && p.seq == 2 && nanohub_ack_intr(&p) == 0);
+	CHECK(used == 7 + alen && p.reason == NANOHUB_ACK && p.seq == 2 &&
+	      nanohub_ack_intr(&p) == 0);
 	/* Zeros are filler too. */
 	buf[0] = 0;
 	CHECK(nanohub_decode(buf, 7 + alen, &p, &used) == NANOHUB_OK);
 	pl[0] = 0x0d;
 	nanohub_encode(buf, 9, NANOHUB_ACK, pl, 32);
-	CHECK(nanohub_decode(buf, NANOHUB_HEADER + 36, &p, &used) == NANOHUB_OK && nanohub_ack_intr(&p) == 0x0d);
+	CHECK(nanohub_decode(buf, NANOHUB_HEADER + 36, &p, &used) == NANOHUB_OK &&
+	      nanohub_ack_intr(&p) == 0x0d);
 	/* Only an ACK has an interrupt word; the answer to a READ of 32 bytes does not. */
 	nanohub_encode(buf, 9, NANOHUB_READ, pl, 32);
-	CHECK(nanohub_decode(buf, NANOHUB_HEADER + 36, &p, &used) == NANOHUB_OK && !nanohub_ack_intr(&p));
+	CHECK(nanohub_decode(buf, NANOHUB_HEADER + 36, &p, &used) == NANOHUB_OK &&
+	      !nanohub_ack_intr(&p));
 
 	/* Not all there yet: nothing is used. */
 	CHECK(nanohub_decode(ack, 0, &p, &used) == NANOHUB_NEED_MORE && used == 0);
@@ -136,17 +152,20 @@ int main(void)
 	CHECK(nanohub_encode(buf, 1, 1, pl, 256) == 0);
 	CHECK(nanohub_encode(buf, 1, 1, pl, 255) == NANOHUB_PACKET_MAX);
 	CHECK(nanohub_decode(buf, NANOHUB_PACKET_MAX, &p, &used) == NANOHUB_OK && p.len == 255);
-	CHECK(nanohub_sensor_config(pl, 1, 3, 0, 0, buf, 236) == 0 && nanohub_sensor_config(pl, 1, 3, 0, 0, buf, 235) == 255);
+	CHECK(nanohub_sensor_config(pl, 1, 3, 0, 0, buf, 236) == 0 &&
+	      nanohub_sensor_config(pl, 1, 3, 0, 0, buf, 235) == 255);
 	/* A payload of every length survives the padding of the last CRC word. */
 	for (unsigned len = 0; len < 12; len++) {
 		uint8_t src[12], out[NANOHUB_PACKET_MAX];
 		for (unsigned i = 0; i < 12; i++)
 			src[i] = (uint8_t)(0x40 + i);
 		unsigned m = nanohub_encode(out, len, 0x1234, src, len);
-		CHECK(m == 14 + len && nanohub_decode(out, m, &p, &used) == NANOHUB_OK && p.len == len);
+		CHECK(m == 14 + len && nanohub_decode(out, m, &p, &used) == NANOHUB_OK &&
+		      p.len == len);
 	}
 	/* Padding is part of the CRC: a short tail and the same bytes with zeros after it agree. */
-	CHECK(nanohub_crc32((const uint8_t *)"\x01\x02\x03", 3) == nanohub_crc32((const uint8_t *)"\x01\x02\x03\x00", 4));
+	CHECK(nanohub_crc32((const uint8_t *)"\x01\x02\x03", 3) ==
+	      nanohub_crc32((const uint8_t *)"\x01\x02\x03\x00", 4));
 
 	/* Events. Nothing pending, too short. */
 	struct nanohub_event ev;
@@ -163,10 +182,12 @@ int main(void)
 	put32(e + 16, 4242);
 	CHECK(nanohub_event(e, 20, &ev) && ev.kind == NANOHUB_EV_SENSOR && ev.type == 0x216);
 	CHECK(ev.sensor.type == NANOHUB_SENSOR_STEP_COUNTER && ev.sensor.header && !ev.sensor.wake);
-	CHECK(ev.sensor.ref_ns == (2ull << 32 | 1000) && ev.sensor.samples == 1 && ev.sensor.size == 8);
+	CHECK(ev.sensor.ref_ns == (2ull << 32 | 1000) && ev.sensor.samples == 1 &&
+	      ev.sensor.size == 8);
 	uint64_t ns;
 	const uint8_t *d;
-	CHECK(nanohub_sample(&ev, 0, 4, &ns, &d) && ns == ev.sensor.ref_ns && d[0] == 0x92 && d[1] == 0x10);
+	CHECK(nanohub_sample(&ev, 0, 4, &ns, &d) && ns == ev.sensor.ref_ns && d[0] == 0x92 &&
+	      d[1] == 0x10);
 	CHECK(!nanohub_sample(&ev, 1, 4, &ns, &d));
 
 	/* Three accelerometer samples, raw int16 under the raw type, 20 ms (39062 << 9 ns, the low bit is a flag) between. */
@@ -180,16 +201,20 @@ int main(void)
 	e[26] = 2;
 	put32(e + 32, 39062);
 	e[36] = 3;
-	CHECK(nanohub_event(e, 42, &ev) && ev.sensor.type == NANOHUB_SENSOR_ACCEL_RAW && ev.sensor.wake && ev.sensor.samples == 3);
+	CHECK(nanohub_event(e, 42, &ev) && ev.sensor.type == NANOHUB_SENSOR_ACCEL_RAW &&
+	      ev.sensor.wake && ev.sensor.samples == 3);
 	CHECK(nanohub_sample(&ev, 0, 6, &ns, &d) && ns == 5000 && d[0] == 1);
-	CHECK(nanohub_sample(&ev, 1, 6, &ns, &d) && ns == 5000 + ((39062ull & ~1ull) << 9) && d[0] == 2);
-	CHECK(nanohub_sample(&ev, 2, 6, &ns, &d) && ns == 5000 + 2 * ((39062ull & ~1ull) << 9) && d[0] == 3);
+	CHECK(nanohub_sample(&ev, 1, 6, &ns, &d) && ns == 5000 + ((39062ull & ~1ull) << 9) &&
+	      d[0] == 2);
+	CHECK(nanohub_sample(&ev, 2, 6, &ns, &d) && ns == 5000 + 2 * ((39062ull & ~1ull) << 9) &&
+	      d[0] == 3);
 	CHECK(!nanohub_sample(&ev, 3, 6, &ns, &d));
 	CHECK(!nanohub_sample(&ev, 2, 7, &ns, &d));
 
 	/* The hand-up gesture is only the event. */
 	put32(e, 0x24b);
-	CHECK(nanohub_event(e, 4, &ev) && ev.kind == NANOHUB_EV_SENSOR && ev.sensor.type == NANOHUB_SENSOR_HAND_UP && !ev.sensor.header);
+	CHECK(nanohub_event(e, 4, &ev) && ev.kind == NANOHUB_EV_SENSOR &&
+	      ev.sensor.type == NANOHUB_SENSOR_HAND_UP && !ev.sensor.header);
 	CHECK(!nanohub_sample(&ev, 0, 4, &ns, &d));
 
 	/* One answer with the steps of today, a flush of the light sensor and
@@ -209,13 +234,17 @@ int main(void)
 	put32(m + 56, 0x230);
 	m[68] = 5;
 	struct nanohub_walk w = { 0 };
-	CHECK(nanohub_next_event(m, 80, &w, &ev) && ev.sensor.type == NANOHUB_SENSOR_STEPS_TODAY && w.off == 20);
+	CHECK(nanohub_next_event(m, 80, &w, &ev) && ev.sensor.type == NANOHUB_SENSOR_STEPS_TODAY &&
+	      w.off == 20);
 	CHECK(nanohub_sample(&ev, 0, 4, &ns, &d) && d[0] == (2255 & 0xff) && ev.sensor.size == 8);
-	CHECK(nanohub_next_event(m, 80, &w, &ev) && ev.sensor.type == NANOHUB_SENSOR_LIGHT && w.off == 36);
+	CHECK(nanohub_next_event(m, 80, &w, &ev) && ev.sensor.type == NANOHUB_SENSOR_LIGHT &&
+	      w.off == 36);
 	CHECK(ev.sensor.samples == 0 && ev.sensor.flushes == 1);
-	CHECK(nanohub_next_event(m, 80, &w, &ev) && ev.sensor.type == NANOHUB_SENSOR_HAND_UP && ev.sensor.wake);
+	CHECK(nanohub_next_event(m, 80, &w, &ev) && ev.sensor.type == NANOHUB_SENSOR_HAND_UP &&
+	      ev.sensor.wake);
 	CHECK(w.off == 56 && ev.sensor.ref_ns == 7000);
-	CHECK(nanohub_next_event(m, 80, &w, &ev) && ev.sensor.type == 0x30 && w.off == 80 && w.unknown == 1);
+	CHECK(nanohub_next_event(m, 80, &w, &ev) && ev.sensor.type == 0x30 && w.off == 80 &&
+	      w.unknown == 1);
 	CHECK(!nanohub_next_event(m, 80, &w, &ev) && !w.bad);
 
 	/* Two raw accelerometer samples (10 bytes each), the accelerometer's
@@ -233,28 +262,36 @@ int main(void)
 	put32(m + 88, 0x24b);
 	m[100] = 1;
 	w = (struct nanohub_walk){ 0 };
-	CHECK(nanohub_next_event(m, 108, &w, &ev) && ev.sensor.type == NANOHUB_SENSOR_ACCEL_RAW && w.off == 32);
-	CHECK(nanohub_sample(&ev, 1, 6, &ns, &d) && d[0] == 9 && !nanohub_sample(&ev, 2, 6, &ns, &d));
-	CHECK(nanohub_next_event(m, 108, &w, &ev) && ev.sensor.type == NANOHUB_SENSOR_ACCEL && w.off == 60);
-	CHECK(nanohub_next_event(m, 108, &w, &ev) && ev.sensor.type == NANOHUB_SENSOR_HEART_RATE && w.off == 88);
+	CHECK(nanohub_next_event(m, 108, &w, &ev) && ev.sensor.type == NANOHUB_SENSOR_ACCEL_RAW &&
+	      w.off == 32);
+	CHECK(nanohub_sample(&ev, 1, 6, &ns, &d) && d[0] == 9 &&
+	      !nanohub_sample(&ev, 2, 6, &ns, &d));
+	CHECK(nanohub_next_event(m, 108, &w, &ev) && ev.sensor.type == NANOHUB_SENSOR_ACCEL &&
+	      w.off == 60);
+	CHECK(nanohub_next_event(m, 108, &w, &ev) && ev.sensor.type == NANOHUB_SENSOR_HEART_RATE &&
+	      w.off == 88);
 	CHECK(nanohub_sample(&ev, 0, 12, &ns, &d) && d[3] == 0x42);
-	CHECK(nanohub_next_event(m, 108, &w, &ev) && ev.sensor.type == NANOHUB_SENSOR_HAND_UP && w.off == 108);
+	CHECK(nanohub_next_event(m, 108, &w, &ev) && ev.sensor.type == NANOHUB_SENSOR_HAND_UP &&
+	      w.off == 108);
 	CHECK(!nanohub_next_event(m, 108, &w, &ev) && !w.bad && !w.unknown);
 
 	/* Bytes after an event that are no whole event are dropped, even when
 	 * they start like a hand-up. */
 	w = (struct nanohub_walk){ 0 };
-	CHECK(nanohub_next_event(m, 96, &w, &ev) && nanohub_next_event(m, 96, &w, &ev) && nanohub_next_event(m, 96, &w, &ev));
+	CHECK(nanohub_next_event(m, 96, &w, &ev) && nanohub_next_event(m, 96, &w, &ev) &&
+	      nanohub_next_event(m, 96, &w, &ev));
 	CHECK(w.off == 88 && !nanohub_next_event(m, 96, &w, &ev) && w.bad == 1);
 	/* A count of samples past the end stops at the end. */
 	w = (struct nanohub_walk){ 0 };
 	m[12] = 200;
-	CHECK(nanohub_next_event(m, 80, &w, &ev) && w.off == 80 && !nanohub_next_event(m, 80, &w, &ev));
+	CHECK(nanohub_next_event(m, 80, &w, &ev) && w.off == 80 &&
+	      !nanohub_next_event(m, 80, &w, &ev));
 	/* So does one in a later event, counted as cut short. */
 	w = (struct nanohub_walk){ 0 };
 	m[12] = 2;
 	m[44] = 9;
-	CHECK(nanohub_next_event(m, 80, &w, &ev) && nanohub_next_event(m, 80, &w, &ev) && w.off == 80 && w.bad == 1);
+	CHECK(nanohub_next_event(m, 80, &w, &ev) && nanohub_next_event(m, 80, &w, &ev) &&
+	      w.off == 80 && w.bad == 1);
 	/* An answer with one log line is that line. */
 	w = (struct nanohub_walk){ 0 };
 	put32(m, 0x3b474f4c);
@@ -265,7 +302,8 @@ int main(void)
 	put32(e, 0x3b474f4c);
 	e[4] = 'I';
 	memcpy(e + 5, "Started 20 internal apps", 24);
-	CHECK(nanohub_event(e, 29, &ev) && ev.kind == NANOHUB_EV_LOG && ev.log.level == 'I' && ev.log.size == 24);
+	CHECK(nanohub_event(e, 29, &ev) && ev.kind == NANOHUB_EV_LOG && ev.log.level == 'I' &&
+	      ev.log.size == 24);
 	CHECK(!memcmp(ev.log.text, "Started", 7));
 
 	/* The fuel gauge: the readings of the notes' journal of a full battery, 32.9 degC, 4429 mV, 15 mA. */
@@ -298,9 +336,12 @@ int main(void)
 	c[36] = 415 & 0xff;
 	c[37] = 415 >> 8;
 	CHECK(nanohub_event(g, sizeof(g), &ev) && ev.kind == NANOHUB_EV_FUEL_GAUGE);
-	CHECK(ev.gauge.temp_dc == 329 && ev.gauge.mv == 4429 && ev.gauge.percent == 100 && ev.gauge.current_ma == -15);
-	CHECK(ev.gauge.flags == 0x0208 && ev.gauge.discharging == false && ev.gauge.full_charge == true);
-	CHECK(ev.gauge.design_mah == 415 && ev.gauge.power_mw == 66 && ev.gauge.health == 1 && ev.gauge.control == 0x228a);
+	CHECK(ev.gauge.temp_dc == 329 && ev.gauge.mv == 4429 && ev.gauge.percent == 100 &&
+	      ev.gauge.current_ma == -15);
+	CHECK(ev.gauge.flags == 0x0208 && ev.gauge.discharging == false &&
+	      ev.gauge.full_charge == true);
+	CHECK(ev.gauge.design_mah == 415 && ev.gauge.power_mw == 66 && ev.gauge.health == 1 &&
+	      ev.gauge.control == 0x228a);
 	CHECK(ev.gauge.status == 4 && ev.gauge.present == 1);
 	/* Another app's message, and the gauge's with another size or status, are only app messages. */
 	g[4] = 5;
@@ -319,13 +360,16 @@ int main(void)
 	 * for sequence 10, a chunk with a record and the tag the hub writes
 	 * at each start of band mode, and the reply to an erase. */
 	uint8_t rq[2] = { 1, 1 };
-	n = nanohub_sensor_config(pl, NANOHUB_SENSOR_CUSTOM_FLASH, NANOHUB_CMD_CFG_DATA, 0, 0, rq, sizeof rq);
+	n = nanohub_sensor_config(pl, NANOHUB_SENSOR_CUSTOM_FLASH, NANOHUB_CMD_CFG_DATA, 0, 0, rq,
+				  sizeof rq);
 	vector("log read", 10, NANOHUB_WRITE, pl, n,
 	       "31 0a 00 00 00 91 10 00 00 16 00 03 00 00 00 00 00 00 00 00 00 00 00 00 00 00 59 03 00 00 01 01 a8 7f 2e e2");
 	static const uint8_t chunk[] = {
-		0x01, 0x04, 0x00, 0x00, 0x19, 0x00, 0x00, 0x6f, 0x76, 0x62, 0x6f, 0x4d, 5 + 24, 0xfe, 0x59, 0x00, 24, 1,
-		0x10, 0x32, 0x54, 0x76, 0x2a, 0x00, 0x18, 0x48, /* time 0x76543210, 42 steps, type 3, 72 bpm */
-		'F', 'L', 'A', 'S', 'H', '_', 'S', 'T', 'O', 'R', 'E', '_', 'T', 'A', 'G', 0,
+		0x01, 0x04, 0x00, 0x00,   0x19, 0x00, 0x00, 0x6f, 0x76,
+		0x62, 0x6f, 0x4d, 5 + 24, 0xfe, 0x59, 0x00, 24,   1,
+		0x10, 0x32, 0x54, 0x76,   0x2a, 0x00, 0x18, 0x48, /* time 0x76543210, 42 steps, type 3, 72 bpm */
+		'F',  'L',  'A',  'S',    'H',  '_',  'S',  'T',  'O',
+		'R',  'E',  '_',  'T',    'A',  'G',  0,
 	};
 	struct nanohub_event lev;
 	const uint8_t *rec;
@@ -333,10 +377,13 @@ int main(void)
 	CHECK(nanohub_event(chunk, sizeof chunk, &lev) && lev.kind == NANOHUB_EV_APP);
 	CHECK(nanohub_log_chunk(&lev, &rec, &last) == 24 && last && !nanohub_log_erased(&lev));
 	struct nanohub_log_record r;
-	CHECK(nanohub_log_record(rec, &r) && r.time == 0x76543210 && r.steps == 42 && r.type == 3 && r.bpm == 72);
+	CHECK(nanohub_log_record(rec, &r) && r.time == 0x76543210 && r.steps == 42 && r.type == 3 &&
+	      r.bpm == 72);
 	CHECK(!nanohub_log_record(rec + 8, &r) && !nanohub_log_record(rec + 16, &r));
-	static const uint8_t erased[] = { 0x01, 0x04, 0x00, 0x00, 0x19, 0x00, 0x00, 0x6f, 0x76, 0x62, 0x6f, 0x4d, 4, 0xfe, 0x59, 0x00, 0x01 };
-	CHECK(nanohub_event(erased, sizeof erased, &lev) && nanohub_log_erased(&lev) && nanohub_log_chunk(&lev, &rec, &last) < 0);
+	static const uint8_t erased[] = { 0x01, 0x04, 0x00, 0x00, 0x19, 0x00, 0x00, 0x6f, 0x76,
+					  0x62, 0x6f, 0x4d, 4,    0xfe, 0x59, 0x00, 0x01 };
+	CHECK(nanohub_event(erased, sizeof erased, &lev) && nanohub_log_erased(&lev) &&
+	      nanohub_log_chunk(&lev, &rec, &last) < 0);
 
 	puts(failures ? "nanohub_test: FAILED" : "nanohub_test: ok");
 	return failures != 0;

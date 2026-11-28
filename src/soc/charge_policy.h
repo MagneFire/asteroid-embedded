@@ -6,7 +6,7 @@
 #include <stdint.h>
 
 /* Tenths of a degree; above this the watch powers off. */
-#define CHARGE_POWER_OFF_TEMP	600
+#define CHARGE_POWER_OFF_TEMP 600
 
 struct charge_policy {
 	bool hot, warm, full, complete, stopped, reduced;
@@ -19,9 +19,9 @@ struct charge_input {
 	/* The gauge answered and has a good cell and temperature. */
 	bool valid;
 	bool current_valid;
-	int temp;		/* tenths of a degree */
+	int temp; /* tenths of a degree */
 	uint32_t percent, mv;
-	int32_t charge_ma;	/* into the cell */
+	int32_t charge_ma; /* into the cell */
 };
 
 /* Whether charging should stop now; p->reduced says the rate. */

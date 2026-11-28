@@ -6,10 +6,11 @@
 #include "agenda.h"
 #include "storage/storage.h"
 
-#define KV_AGENDA	"agenda"
-#define DAY_MINUTES	1440
+#define KV_AGENDA   "agenda"
+#define DAY_MINUTES 1440
 
-_Static_assert(sizeof(struct agenda_event) == 32 && AGENDA_EVENTS * sizeof(struct agenda_event) <= KV_VALUE_MAX,
+_Static_assert(sizeof(struct agenda_event) == 32 &&
+		       AGENDA_EVENTS * sizeof(struct agenda_event) <= KV_VALUE_MAX,
 	       "agenda record");
 
 static struct agenda_event events[AGENDA_EVENTS];
@@ -25,7 +26,9 @@ static void load(void)
 	/* Without a store yet, try again next time. */
 	if (n == -1)
 		return;
-	count = n > 0 && n <= (int)sizeof events && n % sizeof events[0] == 0 ? (unsigned)n / sizeof events[0] : 0;
+	count = n > 0 && n <= (int)sizeof events && n % sizeof events[0] == 0 ?
+			(unsigned)n / sizeof events[0] :
+			0;
 	for (unsigned i = 0; i < count; i++)
 		events[i].title[AGENDA_TITLE - 1] = 0;
 	loaded = true;
@@ -46,13 +49,15 @@ static unsigned month_days(uint32_t year, uint32_t month)
 
 static bool valid(const struct agenda_event *e)
 {
-	return e->year >= 2000 && e->year <= 2099 && e->month >= 1 && e->month <= 12 && e->day >= 1 &&
-	       e->day <= month_days(e->year, e->month) && e->start < DAY_MINUTES && e->end < DAY_MINUTES;
+	return e->year >= 2000 && e->year <= 2099 && e->month >= 1 && e->month <= 12 &&
+	       e->day >= 1 && e->day <= month_days(e->year, e->month) && e->start < DAY_MINUTES &&
+	       e->end < DAY_MINUTES;
 }
 
 static bool before(const struct agenda_event *a, const struct agenda_event *b)
 {
-	uint32_t ka = (uint32_t)a->year << 9 | a->month << 5 | a->day, kb = (uint32_t)b->year << 9 | b->month << 5 | b->day;
+	uint32_t ka = (uint32_t)a->year << 9 | a->month << 5 | a->day,
+		 kb = (uint32_t)b->year << 9 | b->month << 5 | b->day;
 	if (ka != kb)
 		return ka < kb;
 	return a->start != b->start ? a->start < b->start : a->end < b->end;
@@ -123,9 +128,11 @@ unsigned agenda_day(uint32_t year, uint32_t month, uint32_t day, unsigned *first
 {
 	load();
 	unsigned i = 0, n = 0;
-	while (i < count && (events[i].year != year || events[i].month != month || events[i].day != day))
+	while (i < count &&
+	       (events[i].year != year || events[i].month != month || events[i].day != day))
 		i++;
-	while (i + n < count && events[i + n].year == year && events[i + n].month == month && events[i + n].day == day)
+	while (i + n < count && events[i + n].year == year && events[i + n].month == month &&
+	       events[i + n].day == day)
 		n++;
 	if (first)
 		*first = i;
@@ -175,4 +182,7 @@ bool agenda_parse(const char *s, struct agenda_event *e)
 	return valid(e);
 }
 
-uint32_t agenda_serial(void) { return serial; }
+uint32_t agenda_serial(void)
+{
+	return serial;
+}

@@ -18,18 +18,21 @@ static struct bt_transport_stats stats;
  * subevent, a for an ATT opcode and handle, l for another L2CAP channel,
  * f for a continuation fragment. */
 #define KINDS 6
+
 static struct {
 	uint8_t kind, code;
 	uint16_t handle;
 	uint32_t n;
 } kinds[KINDS];
+
 static uint32_t kinds_other, kinds_total, rx_bytes0, irqs0, empty0;
 
 static void count(uint8_t kind, uint8_t code, uint16_t handle)
 {
 	kinds_total++;
 	for (unsigned i = 0; i < KINDS; i++) {
-		if (kinds[i].n && (kinds[i].kind != kind || kinds[i].code != code || kinds[i].handle != handle))
+		if (kinds[i].n &&
+		    (kinds[i].kind != kind || kinds[i].code != code || kinds[i].handle != handle))
 			continue;
 		kinds[i].kind = kind;
 		kinds[i].code = code;
@@ -48,16 +51,19 @@ void bt_transport_log(void)
 	uint32_t irqs, empty;
 	hci_link_wakes(&irqs, &empty);
 	if (irqs - irqs0 >= 20)
-		log_printf("bt: link rang %lu times, %lu with nothing to read\n", irqs - irqs0, empty - empty0);
+		log_printf("bt: link rang %lu times, %lu with nothing to read\n", irqs - irqs0,
+			   empty - empty0);
 	irqs0 = irqs;
 	empty0 = empty;
 	if (kinds_total >= 20) {
 		char s[160];
 		unsigned o = 0;
 		for (unsigned i = 0; i < KINDS && kinds[i].n && o < sizeof s; i++)
-			o += (unsigned)snprintf(s + o, sizeof s - o, ", %c %02x/%04x %lu", kinds[i].kind, kinds[i].code, kinds[i].handle,
+			o += (unsigned)snprintf(s + o, sizeof s - o, ", %c %02x/%04x %lu",
+						kinds[i].kind, kinds[i].code, kinds[i].handle,
 						kinds[i].n);
-		log_printf("bt: %lu packets in, %lu uart bytes%s, %lu other\n", kinds_total, rx - rx_bytes0, o ? s : "", kinds_other);
+		log_printf("bt: %lu packets in, %lu uart bytes%s, %lu other\n", kinds_total,
+			   rx - rx_bytes0, o ? s : "", kinds_other);
 	}
 	memset(kinds, 0, sizeof kinds);
 	kinds_other = kinds_total = 0;
@@ -69,8 +75,11 @@ static void rx(uint8_t type, const uint8_t *p, unsigned n)
 	if (!attached)
 		return;
 	if (type == HCI_EVENT) {
-		bool discardable = n > 2 && p[0] == BLE_HCI_EVCODE_LE_META && p[2] == BLE_HCI_LE_SUBEV_ADV_RPT;
-		uint8_t *buf = n <= MYNEWT_VAL(BLE_TRANSPORT_EVT_SIZE) ? ble_transport_alloc_evt(discardable) : NULL;
+		bool discardable = n > 2 && p[0] == BLE_HCI_EVCODE_LE_META &&
+				   p[2] == BLE_HCI_LE_SUBEV_ADV_RPT;
+		uint8_t *buf = n <= MYNEWT_VAL(BLE_TRANSPORT_EVT_SIZE) ?
+				       ble_transport_alloc_evt(discardable) :
+				       NULL;
 		if (!buf) {
 			stats.dropped++;
 			return;
@@ -78,7 +87,8 @@ static void rx(uint8_t type, const uint8_t *p, unsigned n)
 		memcpy(buf, p, n);
 		/* Both connection events have the peer's address at the same place. */
 		bool conn = n >= 14 && p[0] == BLE_HCI_EVCODE_LE_META &&
-			    (p[2] == BLE_HCI_LE_SUBEV_CONN_COMPLETE || p[2] == BLE_HCI_LE_SUBEV_ENH_CONN_COMPLETE);
+			    (p[2] == BLE_HCI_LE_SUBEV_CONN_COMPLETE ||
+			     p[2] == BLE_HCI_LE_SUBEV_ENH_CONN_COMPLETE);
 		if (conn && p[7] == BLE_ADDR_RANDOM) {
 			uint8_t *b = buf;
 			if (bt_store_resolve(p + 8, &b[7], b + 8))

@@ -9,15 +9,28 @@
 #include "companion/link.h"
 #include "companion/wire.h"
 
-#define UP_INT		(board->ap_link.up_int)
-#define UP_ACK		(board->ap_link.up_ack)
-#define DN_INT		(board->ap_link.dn_int)
-#define DN_ACK		(board->ap_link.dn_ack)
+#define UP_INT (board->ap_link.up_int)
+#define UP_ACK (board->ap_link.up_ack)
+#define DN_INT (board->ap_link.dn_int)
+#define DN_ACK (board->ap_link.dn_ack)
 /* The AP sleeps 100 ms after it reports an error. */
-#define RETRY_MS	150
+#define RETRY_MS 150
 
-enum state { IDLE, RX, RX_HOLD, TX, TX_ACK, LK_ANSWER };
-enum tx_end { TX_OK, TX_CHECK, TX_TIMEOUT, TX_STUCK };
+enum state {
+	IDLE,
+	RX,
+	RX_HOLD,
+	TX,
+	TX_ACK,
+	LK_ANSWER
+};
+
+enum tx_end {
+	TX_OK,
+	TX_CHECK,
+	TX_TIMEOUT,
+	TX_STUCK
+};
 
 static volatile enum state state;
 static volatile bool rx_ready, dn_waiting, tx_queued, deaf, answer_lk, lk_asked;
@@ -33,14 +46,21 @@ static uint16_t seq_out;
 static bool resync_out = true, ready, task_added;
 
 static volatile struct {
-	uint32_t rx, rx_errors[WIRE_BAD_SEQ + 1], rx_timeouts, tx, tx_check, tx_timeouts, tx_stuck, writes, reads, deaf, strobes,
-		lk_asks, lk_dropped;
+	uint32_t rx, rx_errors[WIRE_BAD_SEQ + 1], rx_timeouts, tx, tx_check, tx_timeouts, tx_stuck,
+		writes, reads, deaf, strobes, lk_asks, lk_dropped;
 } count;
 
 static const char *const rx_why[] = { "", "header", "length", "checksum", "sequence" };
 
-enum { PROBLEM_RX = 1, PROBLEM_RX_TIMEOUT = 1 << 5, PROBLEM_TX_CHECK = 1 << 6, PROBLEM_TX_TIMEOUT = 1 << 7,
-       PROBLEM_TX_STUCK = 1 << 8, PROBLEM_TX_FAILED = 1 << 9, PROBLEM_DEAF = 1 << 10 };
+enum {
+	PROBLEM_RX = 1,
+	PROBLEM_RX_TIMEOUT = 1 << 5,
+	PROBLEM_TX_CHECK = 1 << 6,
+	PROBLEM_TX_TIMEOUT = 1 << 7,
+	PROBLEM_TX_STUCK = 1 << 8,
+	PROBLEM_TX_FAILED = 1 << 9,
+	PROBLEM_DEAF = 1 << 10
+};
 
 /* Runs the main loop's pass again: an interrupt that leaves it work
  * would otherwise wait for a wake planned from the old state. */
@@ -137,7 +157,8 @@ static void tx_end(enum tx_end how)
 
 static void tx_begin(void)
 {
-	wire_header_put(tx_frame, seq_out, resync_out ? WIRE_FLAG_RESYNC : 0, tx_frame + WIRE_HEADER, tx_len);
+	wire_header_put(tx_frame, seq_out, resync_out ? WIRE_FLAG_RESYNC : 0,
+			tx_frame + WIRE_HEADER, tx_len);
 	tx_parts = wire_read_parts(tx_len);
 	tx_part = 0;
 	stage(0);
@@ -249,7 +270,10 @@ void link_init(void)
 	log_printf("link: waiting for the application processor\n");
 }
 
-bool link_ready(void) { return ready; }
+bool link_ready(void)
+{
+	return ready;
+}
 
 static void report(void)
 {
@@ -259,9 +283,11 @@ static void report(void)
 	irq_restore(flags);
 	for (unsigned e = WIRE_BAD_HEADER; e <= WIRE_BAD_SEQ; e++)
 		if (p & PROBLEM_RX << e)
-			log_printf("link: bad packet from the AP (%s), %lu so far\n", rx_why[e], count.rx_errors[e]);
+			log_printf("link: bad packet from the AP (%s), %lu so far\n", rx_why[e],
+				   count.rx_errors[e]);
 	if (p & PROBLEM_RX_TIMEOUT)
-		log_printf("link: the AP did not finish its packet, %lu so far\n", count.rx_timeouts);
+		log_printf("link: the AP did not finish its packet, %lu so far\n",
+			   count.rx_timeouts);
 	if (p & PROBLEM_TX_CHECK)
 		log_printf("link: the AP reports a bad packet, %lu so far\n", count.tx_check);
 	if (p & PROBLEM_TX_TIMEOUT)
@@ -271,8 +297,9 @@ static void report(void)
 	if (p & PROBLEM_TX_FAILED)
 		log_printf("link: gave up on a packet for the AP\n");
 	if (p & PROBLEM_DEAF)
-		log_printf("link: %u unfinished packets in a row, dn_int ignored for %lu s or until the AP writes\n",
-			   LINK_UNFINISHED_MAX, deaf_wait / 1000);
+		log_printf(
+			"link: %u unfinished packets in a row, dn_int ignored for %lu s or until the AP writes\n",
+			LINK_UNFINISHED_MAX, deaf_wait / 1000);
 }
 
 void link_poll(void)
@@ -292,7 +319,9 @@ void link_poll(void)
 			count.deaf++;
 			problems |= PROBLEM_DEAF;
 			deaf_ms = now;
-			deaf_wait = !deaf_wait ? LINK_DEAF_MS : deaf_wait < LINK_DEAF_MAX_MS ? deaf_wait * 2 : LINK_DEAF_MAX_MS;
+			deaf_wait = !deaf_wait                   ? LINK_DEAF_MS :
+				    deaf_wait < LINK_DEAF_MAX_MS ? deaf_wait * 2 :
+								   LINK_DEAF_MAX_MS;
 			hear(false);
 			dn_waiting = false;
 		}
@@ -351,9 +380,15 @@ bool link_send(const uint8_t *p, unsigned n)
 	return true;
 }
 
-enum link_result link_sent(void) { return tx_result; }
+enum link_result link_sent(void)
+{
+	return tx_result;
+}
 
-bool link_busy(void) { return ready && state != IDLE; }
+bool link_busy(void)
+{
+	return ready && state != IDLE;
+}
 
 uint32_t link_quiet_ms(void)
 {
@@ -423,22 +458,23 @@ bool link_lk_asked(void)
 
 void link_status(say_fn say)
 {
-	static const char *const names[] = { "idle", "receiving", "holding dn_ack", "sending", "answered",
-					     "answering the boot loader" };
+	static const char *const names[] = { "idle",    "receiving", "holding dn_ack",
+					     "sending", "answered",  "answering the boot loader" };
 	if (!ready) {
 		say("link: none\n");
 		return;
 	}
-	say("link: %s, lines up_int %u up_ack %u dn_int %u dn_ack %u, sequence in %u out %u%s\n", names[state],
-	    gpio_get(UP_INT), gpio_get(UP_ACK), gpio_get(DN_INT), gpio_get(DN_ACK), seq_in.expect, seq_out,
-	    seq_in.resync ? ", taking any" : "");
-	say("link: received %lu, bad header %lu length %lu checksum %lu sequence %lu, unfinished %lu\n", count.rx,
-	    count.rx_errors[WIRE_BAD_HEADER], count.rx_errors[WIRE_TOO_LONG], count.rx_errors[WIRE_BAD_SUM],
-	    count.rx_errors[WIRE_BAD_SEQ], count.rx_timeouts);
+	say("link: %s, lines up_int %u up_ack %u dn_int %u dn_ack %u, sequence in %u out %u%s\n",
+	    names[state], gpio_get(UP_INT), gpio_get(UP_ACK), gpio_get(DN_INT), gpio_get(DN_ACK),
+	    seq_in.expect, seq_out, seq_in.resync ? ", taking any" : "");
+	say("link: received %lu, bad header %lu length %lu checksum %lu sequence %lu, unfinished %lu\n",
+	    count.rx, count.rx_errors[WIRE_BAD_HEADER], count.rx_errors[WIRE_TOO_LONG],
+	    count.rx_errors[WIRE_BAD_SUM], count.rx_errors[WIRE_BAD_SEQ], count.rx_timeouts);
 	say("link: sent %lu, reported bad %lu, not read %lu, up_ack stuck %lu; %lu writes, %lu reads, %lu interrupts\n",
-	    count.tx, count.tx_check, count.tx_timeouts, count.tx_stuck, count.writes, count.reads, ios_interrupts());
-	say("link: dn_int ignored %lu times%s, %lu requests dropped before %u ms\n", count.deaf, deaf ? ", now" : "",
-	    count.strobes, LINK_DN_SETTLE_MS);
-	say("link: boot loader answered %lu times%s, %lu let go early\n", count.lk_asks, answer_lk ? " (on)" : "",
-	    count.lk_dropped);
+	    count.tx, count.tx_check, count.tx_timeouts, count.tx_stuck, count.writes, count.reads,
+	    ios_interrupts());
+	say("link: dn_int ignored %lu times%s, %lu requests dropped before %u ms\n", count.deaf,
+	    deaf ? ", now" : "", count.strobes, LINK_DN_SETTLE_MS);
+	say("link: boot loader answered %lu times%s, %lu let go early\n", count.lk_asks,
+	    answer_lk ? " (on)" : "", count.lk_dropped);
 }

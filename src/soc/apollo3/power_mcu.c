@@ -6,18 +6,27 @@
  * application processor's gauge is used instead while it is recent. */
 #include "asteroid.h"
 
-#define KEY		(board->key_gpio[0])
-#define READ_MS		60000u
-#define AVERAGE		4
-#define AP_FRESH_MS	(30u * 60 * 1000)
+#define KEY         (board->key_gpio[0])
+#define READ_MS     60000u
+#define AVERAGE     4
+#define AP_FRESH_MS (30u * 60 * 1000)
 
 static volatile bool key_edge;
 
-static void key_irq(unsigned pin) { key_edge = true; }
+static void key_irq(unsigned pin)
+{
+	key_edge = true;
+}
 
-bool power_key(void) { return KEY && !gpio_get(KEY); }
+bool power_key(void)
+{
+	return KEY && !gpio_get(KEY);
+}
 
-const char *power_key_name(void) { return NULL; }
+const char *power_key_name(void)
+{
+	return NULL;
+}
 
 void power_key_irq_init(void)
 {
@@ -40,8 +49,11 @@ bool power_key_irq(void)
 	return e;
 }
 
-static const struct { uint16_t mv; uint8_t pct; } curve[] = {
-	{ 3400, 0 }, { 3600, 5 }, { 3700, 15 }, { 3750, 25 }, { 3800, 40 }, { 3850, 50 },
+static const struct {
+	uint16_t mv;
+	uint8_t pct;
+} curve[] = {
+	{ 3400, 0 },  { 3600, 5 },  { 3700, 15 }, { 3750, 25 }, { 3800, 40 },  { 3850, 50 },
 	{ 3900, 60 }, { 3980, 70 }, { 4060, 80 }, { 4150, 90 }, { 4300, 100 },
 };
 
@@ -54,7 +66,8 @@ static uint32_t percent_of(uint32_t mv)
 		return 0;
 	for (unsigned i = 1; i < ARRAY_SIZE(curve); i++)
 		if (mv < curve[i].mv)
-			return curve[i - 1].pct + (mv - curve[i - 1].mv) * (curve[i].pct - curve[i - 1].pct) /
+			return curve[i - 1].pct + (mv - curve[i - 1].mv) *
+							  (curve[i].pct - curve[i - 1].pct) /
 							  (curve[i].mv - curve[i - 1].mv);
 	return 100;
 }
@@ -73,7 +86,10 @@ static void read_now(void)
 	mv_avg = sum / n;
 }
 
-static void adc_init(void) { read_now(); }
+static void adc_init(void)
+{
+	read_now();
+}
 
 static void adc_poll(void)
 {
@@ -81,8 +97,15 @@ static void adc_poll(void)
 		read_now();
 }
 
-static uint32_t adc_next_ms(void) { return last_read ? ms_left(last_read, READ_MS, time_ms()) : 1; }
-static bool ap_fresh(void) { return ap_t && time_ms() - ap_t < AP_FRESH_MS; }
+static uint32_t adc_next_ms(void)
+{
+	return last_read ? ms_left(last_read, READ_MS, time_ms()) : 1;
+}
+
+static bool ap_fresh(void)
+{
+	return ap_t && time_ms() - ap_t < AP_FRESH_MS;
+}
 
 void battery_from_ap(unsigned percent)
 {
@@ -90,15 +113,47 @@ void battery_from_ap(unsigned percent)
 	ap_t = time_ms() | 1;
 }
 
-static uint32_t adc_percent(void) { return ap_fresh() ? ap_percent : mv_avg ? percent_of(mv_avg) : 50; }
-static bool no(void) { return false; }
-static void nothing(void) {}
-static uint32_t adc_mv(void) { return mv_avg; }
-static int32_t no_current(void) { return 0; }
-static const char *adc_status(void) { return ap_fresh() ? "from the AP" : mv_avg ? "voltage only" : "no reading"; }
+static uint32_t adc_percent(void)
+{
+	return ap_fresh() ? ap_percent : mv_avg ? percent_of(mv_avg) : 50;
+}
+
+static bool no(void)
+{
+	return false;
+}
+
+static void nothing(void)
+{
+}
+
+static uint32_t adc_mv(void)
+{
+	return mv_avg;
+}
+
+static int32_t no_current(void)
+{
+	return 0;
+}
+
+static const char *adc_status(void)
+{
+	return ap_fresh() ? "from the AP" : mv_avg ? "voltage only" : "no reading";
+}
 
 const struct battery_driver battery_adc = {
-	.init = adc_init, .poll = adc_poll, .next_ms = adc_next_ms, .percent = adc_percent, .charging = no, .cable = no,
-	.usb = no, .cable_irq_init = nothing, .cable_irq = no, .mv = adc_mv, .ua = no_current, .avg_ua = no_current,
+	.init = adc_init,
+	.poll = adc_poll,
+	.next_ms = adc_next_ms,
+	.percent = adc_percent,
+	.charging = no,
+	.cable = no,
+	.usb = no,
+	.cable_irq_init = nothing,
+	.cable_irq = no,
+	.mv = adc_mv,
+	.ua = no_current,
+	.avg_ua = no_current,
 	.status = adc_status,
 };

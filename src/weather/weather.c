@@ -51,8 +51,8 @@ void weather_write(uint16_t chr, const uint8_t *p, unsigned n)
 	serial++;
 	dirty = true;
 	save_at = time_ms() + SAVE_DELAY_MS;
-	log_printf("weather: %s, %u days, day 0 id %u, %u-%u K\n", state.city, state.days, state.id[0], state.min[0],
-		   state.max[0]);
+	log_printf("weather: %s, %u days, day 0 id %u, %u-%u K\n", state.city, state.days,
+		   state.id[0], state.min[0], state.max[0]);
 }
 
 const struct weather *weather_get(void)

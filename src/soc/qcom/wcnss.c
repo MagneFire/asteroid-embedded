@@ -20,93 +20,100 @@
 #include "bt/bt.h"
 #include "sched.h"
 
-#define IO(pa)			(IO_8009_BASE + (pa))
-#define PAS_WCNSS		6
-#define FW			"/etc/firmware/wcnss"
-#define NV			"/etc/firmware/wlan/prima/WCNSS_qcom_wlan_nv.bin"
-#define REGION			((uint8_t *)WCNSS_8009_BASE)
-#define REGION_SIZE		(WCNSS_8009_END - WCNSS_8009_BASE)
-#define SMEM_SIZE		(SMEM_8009_END - SMEM_8009_BASE)
+#define IO(pa)      (IO_8009_BASE + (pa))
+#define PAS_WCNSS   6
+#define FW          "/etc/firmware/wcnss"
+#define NV          "/etc/firmware/wlan/prima/WCNSS_qcom_wlan_nv.bin"
+#define REGION      ((uint8_t *)WCNSS_8009_BASE)
+#define REGION_SIZE (WCNSS_8009_END - WCNSS_8009_BASE)
+#define SMEM_SIZE   (SMEM_8009_END - SMEM_8009_BASE)
 
 /* The core's power and clock unit, in its PHY block. */
-#define PRONTO			IO(0x0a21b000)
-#define PMU_CFG			(PRONTO + 0x1004)
-#define PMU_SPARE		(PRONTO + 0x1088)
-#define IRIS_READ		(PRONTO + 0x1134)
-#define SPARE_NV_DOWNLOAD	BIT(25)
-#define CFG_XO_MODE		(3u << 1)
-#define CFG_XO_CFG		BIT(3)
-#define CFG_XO_EN		BIT(4)
-#define CFG_BUS_MUX_TOP		BIT(5)
-#define CFG_XO_CFG_STS		BIT(6)
-#define CFG_IRIS_RESET		BIT(7)
-#define CFG_IRIS_RESET_STS	BIT(8)
-#define CFG_XO_READ		BIT(9)
-#define CFG_XO_READ_STS		BIT(10)
-#define IRIS_CHIP_ID		0x04
+#define PRONTO             IO(0x0a21b000)
+#define PMU_CFG            (PRONTO + 0x1004)
+#define PMU_SPARE          (PRONTO + 0x1088)
+#define IRIS_READ          (PRONTO + 0x1134)
+#define SPARE_NV_DOWNLOAD  BIT(25)
+#define CFG_XO_MODE        (3u << 1)
+#define CFG_XO_CFG         BIT(3)
+#define CFG_XO_EN          BIT(4)
+#define CFG_BUS_MUX_TOP    BIT(5)
+#define CFG_XO_CFG_STS     BIT(6)
+#define CFG_IRIS_RESET     BIT(7)
+#define CFG_IRIS_RESET_STS BIT(8)
+#define CFG_XO_READ        BIT(9)
+#define CFG_XO_READ_STS    BIT(10)
+#define IRIS_CHIP_ID       0x04
 
 /* The crypto engine the secure world checks the image with, at 80 MHz
  * from GPLL0, and its three branch votes. */
-#define CRYPTO_CMD_RCGR		GCC(0x16004)
-#define CRYPTO_CFG_RCGR		GCC(0x16008)
-#define CRYPTO_CBCR		GCC(0x1601c)
-#define BRANCH_ENA_VOTE		GCC(0x45004)
-#define CRYPTO_80MHZ		(1u << 8 | (2 * 10 - 1))
-#define CRYPTO_VOTES		7u
-#define CBCR_OFF		BIT(31)
+#define CRYPTO_CMD_RCGR GCC(0x16004)
+#define CRYPTO_CFG_RCGR GCC(0x16008)
+#define CRYPTO_CBCR     GCC(0x1601c)
+#define BRANCH_ENA_VOTE GCC(0x45004)
+#define CRYPTO_80MHZ    (1u << 8 | (2 * 10 - 1))
+#define CRYPTO_VOTES    7u
+#define CBCR_OFF        BIT(31)
 
 /* RPM: the supplies of the core and the RF chip, and the RF chip's
  * crystal buffer. */
-#define RPM_CLKA		0x616b6c63u
-#define RPM_KEY_SWEN		0x6e657773u
-#define RF_CLK2			5
-#define LDO_PX			7	/* also the crystal and the PLL, 1.8 V */
-#define LDO_DIG			5	/* the RF chip's logic, 1.8 V; the eMMC's I/O too */
-#define LDO_PA			9	/* the RF power amplifier, 3.3 V */
-#define SMPS_RFA		3	/* the RF chip, 1.3 V */
+#define RPM_CLKA     0x616b6c63u
+#define RPM_KEY_SWEN 0x6e657773u
+#define RF_CLK2      5
+#define LDO_PX       7 /* also the crystal and the PLL, 1.8 V */
+#define LDO_DIG      5 /* the RF chip's logic, 1.8 V; the eMMC's I/O too */
+#define LDO_PA       9 /* the RF power amplifier, 3.3 V */
+#define SMPS_RFA     3 /* the RF chip, 1.3 V */
 
-#define SMD_CHANNELS		64
-#define SMEM_PRONTO_REASON	422
-#define SMEM_SMP2P_WCNSS	451
-#define EDGE_APPS_WCNSS		6
-#define XFER_PACKET		2
-#define KICK_SMD		BIT(17)
+#define SMD_CHANNELS       64
+#define SMEM_PRONTO_REASON 422
+#define SMEM_SMP2P_WCNSS   451
+#define EDGE_APPS_WCNSS    6
+#define XFER_PACKET        2
+#define KICK_SMD           BIT(17)
 
-#define SMP2P_MAGIC		0x504d5324u
-#define SLAVE_ERR_FATAL		BIT(0)
-#define SLAVE_ERR_READY		BIT(1)
-#define SLAVE_PROXY_UNVOTE	BIT(2)
-#define SMP2P_VERSION		1
-#define SMP2P_PID_APPS		0
-#define SMP2P_PID_WCNSS		4
-#define SMP2P_ENTRIES_MAX	16
-#define SMEM_SMP2P_APPS		431
-#define SMP2P_ITEM_SIZE		(20 + SMP2P_ENTRIES_MAX * 20)
-#define SMP2P_SSR_ACK		1
-#define SMP2P_HEADER		(SMP2P_SSR_ACK << 8 | SMP2P_VERSION)
-#define RESTART_DONE		BIT(0)
-#define RESTART_ACK		BIT(1)
-#define KICK_SMP2P		BIT(18)
-#define SMEM_ALLOC_LOCK		IO(0x01905000 + 3 * 0x1000)
-#define LOCK_APPS		1
-#define LOCK_MS			100
+#define SMP2P_MAGIC        0x504d5324u
+#define SLAVE_ERR_FATAL    BIT(0)
+#define SLAVE_ERR_READY    BIT(1)
+#define SLAVE_PROXY_UNVOTE BIT(2)
+#define SMP2P_VERSION      1
+#define SMP2P_PID_APPS     0
+#define SMP2P_PID_WCNSS    4
+#define SMP2P_ENTRIES_MAX  16
+#define SMEM_SMP2P_APPS    431
+#define SMP2P_ITEM_SIZE    (20 + SMP2P_ENTRIES_MAX * 20)
+#define SMP2P_SSR_ACK      1
+#define SMP2P_HEADER       (SMP2P_SSR_ACK << 8 | SMP2P_VERSION)
+#define RESTART_DONE       BIT(0)
+#define RESTART_ACK        BIT(1)
+#define KICK_SMP2P         BIT(18)
+#define SMEM_ALLOC_LOCK    IO(0x01905000 + 3 * 0x1000)
+#define LOCK_APPS          1
+#define LOCK_MS            100
 
-#define READY_MS		10000
-#define UNVOTE_MS		20
-#define CHANNEL_MS		3000
-#define OPEN_MS			2000
-#define REPLY_MS		2000
-#define ROOM_MS			1000
-#define NV_MS			5000
-#define CBC_MS			10000
-#define CAL_MAX			(64 * 1024)
+#define READY_MS   10000
+#define UNVOTE_MS  20
+#define CHANNEL_MS 3000
+#define OPEN_MS    2000
+#define REPLY_MS   2000
+#define ROOM_MS    1000
+#define NV_MS      5000
+#define CBC_MS     10000
+#define CAL_MAX    (64 * 1024)
 
 static say_fn say;
+
 /* What the secure world was last told: nothing, an image accepted, the
  * core started, or a stop that failed, after which the core may still
  * run in its memory and nothing is loaded or switched off again. */
-enum core { CORE_OFF, CORE_LOADING, CORE_RUNNING, CORE_UNKNOWN };
+enum core {
+	CORE_OFF,
+	CORE_LOADING,
+	CORE_RUNNING,
+	CORE_UNKNOWN
+};
 static enum core core;
+
 /* What the probe itself switched on, to switch off again. */
 static struct {
 	bool pins, pa, rfa, rf_clock;
@@ -116,6 +123,7 @@ static struct smd_chan ctrl;
 static uint8_t mdt[8192] __attribute__((aligned(4096)));
 
 static void note(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+
 static void note(const char *fmt, ...)
 {
 	char buf[160];
@@ -131,7 +139,8 @@ static void note(const char *fmt, ...)
 static volatile void *smem_get(unsigned id, int host, uint32_t *size)
 {
 	struct smem_loc l;
-	if (smem_find((const volatile void *)(uintptr_t)chip->smem, SMEM_SIZE, id, host, &l) || l.base_ext)
+	if (smem_find((const volatile void *)(uintptr_t)chip->smem, SMEM_SIZE, id, host, &l) ||
+	    l.base_ext)
 		return NULL;
 	if (size)
 		*size = l.size;
@@ -200,8 +209,8 @@ static bool power_on(void)
 		gpio_config(g, 1, GPIO_INPUT, GPIO_PULL_UP, 6);
 	ours.pins = true;
 	bool crypto = crypto_clocks(true);
-	note("wcnss: supplies on, %d not acknowledged; crypto clock %s (votes %lx ours)\n", fails, crypto ? "on" : "not on",
-	     ours.crypto_votes);
+	note("wcnss: supplies on, %d not acknowledged; crypto clock %s (votes %lx ours)\n", fails,
+	     crypto ? "on" : "not on", ours.crypto_votes);
 	return !fails && crypto;
 }
 
@@ -216,7 +225,13 @@ static bool iris_reset(uint32_t reg)
 static bool iris_valid(uint32_t id)
 {
 	switch (id >> 16) {
-	case 0x0200: case 0x0300: case 0x0400: case 0x5111: case 0x5112: case 0x9101: case 0x9110:
+	case 0x0200:
+	case 0x0300:
+	case 0x0400:
+	case 0x5111:
+	case 0x5112:
+	case 0x9101:
+	case 0x9110:
 		return true;
 	}
 	return false;
@@ -258,9 +273,9 @@ static bool xo_setup(void)
 		ours.rf_clock = true;
 	}
 	wait_ms(20);
-	note("wcnss: RF chip id %08lx (%s), crystal %s MHz, setup %s, %u resets timed out, RF clock %s\n", iris,
-	     valid ? "known" : "unknown", iris >> 30 == 0 && valid ? "48" : "19.2", done ? "done" : "timed out", stuck,
-	     rf ? "not acknowledged" : "on");
+	note("wcnss: RF chip id %08lx (%s), crystal %s MHz, setup %s, %u resets timed out, RF clock %s\n",
+	     iris, valid ? "known" : "unknown", iris >> 30 == 0 && valid ? "48" : "19.2",
+	     done ? "done" : "timed out", stuck, rf ? "not acknowledged" : "on");
 	return valid && done && !stuck && !rf;
 }
 
@@ -295,7 +310,8 @@ static void shutdown(void)
 	note("wcnss: shutdown...\n");
 	int r = scm_pas_shutdown(PAS_WCNSS);
 	core = r ? CORE_UNKNOWN : CORE_OFF;
-	note("wcnss: shutdown %d%s\n", r, r ? ", core state unknown: supplies kept, no new load until a reboot" : "");
+	note("wcnss: shutdown %d%s\n", r,
+	     r ? ", core state unknown: supplies kept, no new load until a reboot" : "");
 }
 
 /* The votes the core takes over at its proxy unvote, as the vendor
@@ -318,14 +334,16 @@ static void unvote(void)
 	if (!(ours.pa || ours.rfa || ours.rf_clock || ours.crypto_votes))
 		return;
 	int fails = release_votes();
-	note("wcnss: proxy unvote, crypto and RF clocks, PA and RF supplies released, %d not acknowledged\n", fails);
+	note("wcnss: proxy unvote, crypto and RF clocks, PA and RF supplies released, %d not acknowledged\n",
+	     fails);
 }
 
 /* Only what the probe switched on, and the pins back to the vendor's
  * sleep setting; L5 and L7 have other users and stay. */
 static void power_off(void)
 {
-	if (core != CORE_OFF || !(ours.pins || ours.pa || ours.rfa || ours.rf_clock || ours.crypto_votes))
+	if (core != CORE_OFF ||
+	    !(ours.pins || ours.pa || ours.rfa || ours.rf_clock || ours.crypto_votes))
 		return;
 	int fails = release_votes();
 	if (ours.pins) {
@@ -347,8 +365,8 @@ static bool boot(void)
 		note("wcnss: " FW ".mdt: %d bytes, not usable (%d)\n", n, r);
 		return false;
 	}
-	note("wcnss: wcnss.mdt %d bytes, %u segments, %08lx + %06lx, entry %08lx\n", n, img.nsegs, img.base, img.size,
-	     img.entry);
+	note("wcnss: wcnss.mdt %d bytes, %u segments, %08lx + %06lx, entry %08lx\n", n, img.nsegs,
+	     img.base, img.size, img.entry);
 	dcache_clean_range(mdt, (uint32_t)n);
 	note("wcnss: init image...\n");
 	uint32_t t0 = time_ms();
@@ -416,14 +434,15 @@ static void smp2p_open(void)
 		note("wcnss: smem lock held by another processor\n");
 		return;
 	}
-	int r = smem_alloc((volatile void *)(uintptr_t)chip->smem, SMEM_SIZE, SMEM_SMP2P_APPS, SMEM_HOST_WCNSS,
-			   SMP2P_ITEM_SIZE, &l);
+	int r = smem_alloc((volatile void *)(uintptr_t)chip->smem, SMEM_SIZE, SMEM_SMP2P_APPS,
+			   SMEM_HOST_WCNSS, SMP2P_ITEM_SIZE, &l);
 	smem_unlock();
 	if (r || l.base_ext || l.size < SMP2P_ITEM_SIZE) {
 		note("wcnss: no smp2p item of ours (%d, %lu bytes)\n", r, l.size);
 		return;
 	}
-	volatile uint32_t *h = (volatile uint32_t *)((volatile uint8_t *)(uintptr_t)chip->smem + l.offset);
+	volatile uint32_t *h =
+		(volatile uint32_t *)((volatile uint8_t *)(uintptr_t)chip->smem + l.offset);
 	bool kept = h[0] == SMP2P_MAGIC && h[1] == SMP2P_HEADER &&
 		    h[2] == ((uint32_t)SMP2P_PID_WCNSS << 16 | SMP2P_PID_APPS);
 	if (!kept) {
@@ -532,8 +551,8 @@ static bool wait_ready(uint32_t before)
 		ack_restart();
 		uint32_t bits = slave_bits();
 		if (bits != last || smp2p_why != why) {
-			note("wcnss: smp2p %08lx after %lu ms%s%s\n", bits, time_ms() - t0, smp2p_why ? ", " : "",
-			     smp2p_why ? smp2p_why : "");
+			note("wcnss: smp2p %08lx after %lu ms%s%s\n", bits, time_ms() - t0,
+			     smp2p_why ? ", " : "", smp2p_why ? smp2p_why : "");
 			last = bits;
 			why = smp2p_why;
 		}
@@ -544,8 +563,8 @@ static bool wait_ready(uint32_t before)
 			return r > 0;
 		if (time_ms() - t0 > READY_MS) {
 			reason();
-			note("wcnss: no %s after %u ms, looking for the channel anyway\n", changed ? "ready bit" : "new ready bit",
-			     READY_MS);
+			note("wcnss: no %s after %u ms, looking for the channel anyway\n",
+			     changed ? "ready bit" : "new ready bit", READY_MS);
 			return true;
 		}
 		wait_ms(5);
@@ -567,12 +586,15 @@ static int find_channel(const char *name, const struct smd_table **in)
 		volatile uint8_t *t = smem_get(tables[k].alloc, SMEM_HOST_WCNSS, &size);
 		for (uint32_t i = 0; t && i < SMD_CHANNELS && (i + 1) * 32 <= size; i++) {
 			volatile uint8_t *e = t + i * 32;
-			uint32_t cid = *(volatile uint32_t *)(e + 20), type = *(volatile uint32_t *)(e + 24),
+			uint32_t cid = *(volatile uint32_t *)(e + 20),
+				 type = *(volatile uint32_t *)(e + 24),
 				 refs = *(volatile uint32_t *)(e + 28);
-			if ((type & 0xff) != EDGE_APPS_WCNSS || !refs || strncmp((const char *)(uintptr_t)e, name, 20))
+			if ((type & 0xff) != EDGE_APPS_WCNSS || !refs ||
+			    strncmp((const char *)(uintptr_t)e, name, 20))
 				continue;
 			if ((type >> 8 & 0xf) != XFER_PACKET || cid >= SMD_CHANNELS) {
-				note("wcnss: %s in the %s table, type %08lx cid %lu, not usable\n", name, tables[k].name, type, cid);
+				note("wcnss: %s in the %s table, type %08lx cid %lu, not usable\n",
+				     name, tables[k].name, type, cid);
 				return -1;
 			}
 			if (in)
@@ -605,8 +627,9 @@ static bool open_channel(const char *name, struct smd_chan *c)
 	volatile struct smd_half *h = smem_get(tbl->info + (unsigned)cid, SMEM_HOST_WCNSS, &info);
 	volatile uint8_t *f = smem_get(tbl->fifo + (unsigned)cid, SMEM_HOST_WCNSS, &fifo);
 	bool fits = h && f && info == 2 * sizeof *h && fifo >= 2 * 64 && fifo % 32 == 0;
-	note("wcnss: %s is channel %d of the %s table after %lu ms, info %lu fifo %lu bytes, states %lu/%lu\n", name, cid,
-	     tbl->name, time_ms() - t0, info, fifo, fits ? h[0].state : 0, fits ? h[1].state : 0);
+	note("wcnss: %s is channel %d of the %s table after %lu ms, info %lu fifo %lu bytes, states %lu/%lu\n",
+	     name, cid, tbl->name, time_ms() - t0, info, fifo, fits ? h[0].state : 0,
+	     fits ? h[1].state : 0);
 	if (!fits)
 		return false;
 	*c = (struct smd_chan){ &h[0], &h[1], f, f + fifo / 2, fifo / 2 };
@@ -645,8 +668,15 @@ static void close_channel(struct smd_chan *c)
 	*c = (struct smd_chan){ 0 };
 }
 
-static bool open_ctrl(void) { return open_channel("WCNSS_CTRL", &ctrl); }
-static void close_ctrl(void) { close_channel(&ctrl); }
+static bool open_ctrl(void)
+{
+	return open_channel("WCNSS_CTRL", &ctrl);
+}
+
+static void close_ctrl(void)
+{
+	close_channel(&ctrl);
+}
 
 static bool ctrl_open(void)
 {
@@ -661,6 +691,7 @@ static struct {
 	int nv;
 	uint32_t asked, sent;
 } got;
+
 static uint8_t rx[WCNSS_MAX_MSG + 1];
 static uint8_t frag[WCNSS_CAL_HEADER + WCNSS_FRAGMENT + 1];
 static uint8_t cal_buf[CAL_MAX];
@@ -695,7 +726,8 @@ static void message(uint8_t *buf, uint32_t n)
 		if (n != 12) {
 			note("wcnss: version reply of %lu bytes, not 12\n", n);
 		} else if (!got.version) {
-			note("wcnss: version %u.%u.%u.%u after %lu ms\n", buf[8], buf[9], buf[10], buf[11], time_ms() - got.asked);
+			note("wcnss: version %u.%u.%u.%u after %lu ms\n", buf[8], buf[9], buf[10],
+			     buf[11], time_ms() - got.asked);
 			got.version = true;
 			got.major = buf[8];
 			got.minor = buf[9];
@@ -710,8 +742,9 @@ static void message(uint8_t *buf, uint32_t n)
 		break;
 	case WCNSS_NV_RSP:
 	case WCNSS_CAL_DOWNLOAD_RSP:
-		note("wcnss: %s download reply %d after %lu ms\n", type == WCNSS_NV_RSP ? "NV" : "calibration",
-		     n > 8 ? buf[8] : -1, time_ms() - got.sent);
+		note("wcnss: %s download reply %d after %lu ms\n",
+		     type == WCNSS_NV_RSP ? "NV" : "calibration", n > 8 ? buf[8] : -1,
+		     time_ms() - got.sent);
 		if (type == WCNSS_NV_RSP) {
 			got.nv = n > 8 ? buf[8] : -1;
 			got.nv_reply = true;
@@ -816,7 +849,8 @@ static bool cal_download(void)
 		uint32_t size = cal.have - off < WCNSS_FRAGMENT ? cal.have - off : WCNSS_FRAGMENT;
 		bool last = off + size == cal.have;
 		memcpy(frag + WCNSS_CAL_HEADER, cal.buf + off, size);
-		uint32_t len = wcnss_cal_frag(frag, cal.have, (uint16_t)num, last ? WCNSS_FRAG_LAST | WCNSS_FRAG_MORE : 0, size);
+		uint32_t len = wcnss_cal_frag(frag, cal.have, (uint16_t)num,
+					      last ? WCNSS_FRAG_LAST | WCNSS_FRAG_MORE : 0, size);
 		if (!send_wait(frag, len))
 			return false;
 		off += size;
@@ -834,14 +868,16 @@ static bool nv_send(void)
 	uint32_t bytes = 0;
 	unsigned num = 0;
 	for (;; num++) {
-		int n = firmware_read(NV, WCNSS_NV_SKIP + num * WCNSS_FRAGMENT, frag + WCNSS_NV_HEADER, WCNSS_FRAGMENT + 1);
+		int n = firmware_read(NV, WCNSS_NV_SKIP + num * WCNSS_FRAGMENT,
+				      frag + WCNSS_NV_HEADER, WCNSS_FRAGMENT + 1);
 		if (n < 0 || (!num && !n)) {
 			note("wcnss: " NV ": %d\n", n);
 			return false;
 		}
 		bool last = n <= WCNSS_FRAGMENT;
 		uint32_t size = last ? (uint32_t)n : WCNSS_FRAGMENT;
-		uint32_t len = wcnss_nv_frag(frag, (uint16_t)num, last ? WCNSS_FRAG_LAST | WCNSS_FRAG_CAL_OK : 0, size);
+		uint32_t len = wcnss_nv_frag(frag, (uint16_t)num,
+					     last ? WCNSS_FRAG_LAST | WCNSS_FRAG_CAL_OK : 0, size);
 		if (!send_wait(frag, len)) {
 			note("wcnss: NV fragment %u not sent\n", num);
 			return false;
@@ -850,7 +886,8 @@ static bool nv_send(void)
 		if (last)
 			break;
 	}
-	note("wcnss: NV file, %lu bytes in %u fragments, sent in %lu ms\n", bytes, num + 1, time_ms() - got.sent);
+	note("wcnss: NV file, %lu bytes in %u fragments, sent in %lu ms\n", bytes, num + 1,
+	     time_ms() - got.sent);
 	got.sent = time_ms();
 	return true;
 }
@@ -883,19 +920,19 @@ static bool nv_download(void)
 
 /* Bluetooth: HCI commands and events on one channel, ACL data on the
  * other, each SMD packet one HCI packet without the H4 type byte. */
-#define HCI_RESET		0x0c03
-#define HCI_READ_LOCAL_VERSION	0x1001
-#define HCI_READ_BD_ADDR	0x1009
-#define HCI_LE_READ_BUFFER_SIZE	0x2002
+#define HCI_RESET               0x0c03
+#define HCI_READ_LOCAL_VERSION  0x1001
+#define HCI_READ_BD_ADDR        0x1009
+#define HCI_LE_READ_BUFFER_SIZE 0x2002
 /* Answered by a vendor event, not Command Complete, so sent without a
  * wait; the controller takes commands in order. */
-#define HCI_NVM_ACCESS		0xfc0b
-#define HCI_MS			2000
-#define SEND_MS			100
+#define HCI_NVM_ACCESS 0xfc0b
+#define HCI_MS         2000
+#define SEND_MS        100
 
 /* The core rings this for every write to any of its channels, and it
  * wakes the watch without an MPM pin, as the vendor kernel has it. */
-#define IRQ_SMD_WCNSS		(32 + 142)
+#define IRQ_SMD_WCNSS (32 + 142)
 
 static struct smd_chan bt_cmd, bt_acl;
 static uint8_t bt_rx[4 + 1024];
@@ -974,7 +1011,8 @@ static int link_send(uint8_t type, const uint8_t *p, unsigned n)
 /* Nothing left to read; what we write is in the FIFO at once. */
 static bool link_idle(void)
 {
-	return !(remote_open(&ctrl) && smd_read_avail(&ctrl)) && !(remote_open(&bt_cmd) && smd_read_avail(&bt_cmd)) &&
+	return !(remote_open(&ctrl) && smd_read_avail(&ctrl)) &&
+	       !(remote_open(&bt_cmd) && smd_read_avail(&bt_cmd)) &&
 	       !(remote_open(&bt_acl) && smd_read_avail(&bt_acl));
 }
 
@@ -994,7 +1032,8 @@ static bool bt_open(void)
 		note("wcnss: core not running, wcnss probe keep first\n");
 		return false;
 	}
-	if (!open_channel("APPS_RIVA_BT_CMD", &bt_cmd) || !open_channel("APPS_RIVA_BT_ACL", &bt_acl)) {
+	if (!open_channel("APPS_RIVA_BT_CMD", &bt_cmd) ||
+	    !open_channel("APPS_RIVA_BT_ACL", &bt_acl)) {
 		close_channel(&bt_cmd);
 		return false;
 	}
@@ -1032,7 +1071,8 @@ static bool hci(void)
 	note("wcnss: HCI reset %d after %lu ms\n", r, time_ms() - t0);
 	if (r)
 		return false;
-	uint8_t addr[6], nvm[3 + 3 + 6] = { (uint8_t)HCI_NVM_ACCESS, HCI_NVM_ACCESS >> 8, 9, 1, 2, 6 };
+	uint8_t addr[6],
+		nvm[3 + 3 + 6] = { (uint8_t)HCI_NVM_ACCESS, HCI_NVM_ACCESS >> 8, 9, 1, 2, 6 };
 	if (!bt_addr_get(addr)) {
 		for (unsigned i = 0; i < 6; i++)
 			nvm[6 + i] = addr[5 - i];
@@ -1042,14 +1082,15 @@ static bool hci(void)
 	n = sizeof rsp;
 	r = hci_cmd(HCI_READ_LOCAL_VERSION, NULL, 0, rsp, &n, HCI_MS);
 	if (!r && n >= 9)
-		note("wcnss: hci %u rev %04x, lmp %u subversion %04x, manufacturer %u\n", rsp[1], rsp[2] | rsp[3] << 8, rsp[4],
-		     rsp[7] | rsp[8] << 8, rsp[5] | rsp[6] << 8);
+		note("wcnss: hci %u rev %04x, lmp %u subversion %04x, manufacturer %u\n", rsp[1],
+		     rsp[2] | rsp[3] << 8, rsp[4], rsp[7] | rsp[8] << 8, rsp[5] | rsp[6] << 8);
 	else
 		note("wcnss: local version %d, %u bytes\n", r, n);
 	n = sizeof rsp;
 	r = hci_cmd(HCI_READ_BD_ADDR, NULL, 0, rsp, &n, HCI_MS);
 	if (!r && n >= 7)
-		note("wcnss: bd_addr %02x:%02x:%02x:%02x:%02x:%02x\n", rsp[6], rsp[5], rsp[4], rsp[3], rsp[2], rsp[1]);
+		note("wcnss: bd_addr %02x:%02x:%02x:%02x:%02x:%02x\n", rsp[6], rsp[5], rsp[4],
+		     rsp[3], rsp[2], rsp[1]);
 	else
 		note("wcnss: bd_addr %d, %u bytes\n", r, n);
 	n = sizeof rsp;
@@ -1067,7 +1108,9 @@ static void host(void)
 	if (!hci())
 		return;
 	int r = bt_host_start();
-	note(r ? "wcnss: Bluetooth host failed (%d)\n" : "wcnss: Bluetooth host starting, bt status for more\n", r);
+	note(r ? "wcnss: Bluetooth host failed (%d)\n" :
+		 "wcnss: Bluetooth host starting, bt status for more\n",
+	     r);
 }
 
 static bool probe(bool keep)
@@ -1083,8 +1126,8 @@ static bool probe(bool keep)
 	smp2p_open();
 	uint32_t size = 0, before = slave_bits();
 	note("wcnss: smem channel table %s, smp2p bits %08lx before start%s%s\n",
-	     smem_get(tables[0].alloc, SMEM_HOST_WCNSS, &size) ? "found" : "missing", before, smp2p_why ? ", " : "",
-	     smp2p_why ? smp2p_why : "");
+	     smem_get(tables[0].alloc, SMEM_HOST_WCNSS, &size) ? "found" : "missing", before,
+	     smp2p_why ? ", " : "", smp2p_why ? smp2p_why : "");
 	bool ok = power_on() && xo_setup() && boot() && wait_ready(before);
 	uint32_t bits = slave_bits();
 	if (ok && bits != ~0u && (bits & SLAVE_PROXY_UNVOTE)) {
@@ -1113,17 +1156,19 @@ static void stop(void)
 static void status(void)
 {
 	static const char *const names[] = { "off", "image accepted", "running", "state unknown" };
-	note("wcnss: %s, smp2p bits %08lx, channel %d, %lu SMD interrupts, %lu with nothing to read\n", names[core],
-	     slave_bits(), find_channel("WCNSS_CTRL", NULL), smd_irqs, smd_empty);
+	note("wcnss: %s, smp2p bits %08lx, channel %d, %lu SMD interrupts, %lu with nothing to read\n",
+	     names[core], slave_bits(), find_channel("WCNSS_CTRL", NULL), smd_irqs, smd_empty);
 	if (ctrl.send) {
-		note("wcnss: channel states %lu/%lu, %lu bytes waiting\n", ctrl.send->state, ctrl.recv->state, smd_read_avail(&ctrl));
+		note("wcnss: channel states %lu/%lu, %lu bytes waiting\n", ctrl.send->state,
+		     ctrl.recv->state, smd_read_avail(&ctrl));
 		ctrl_poll();
-		note("wcnss: NV reply %d, calibration %s, %lu bytes of calibration data kept\n", got.nv, got.cbc ? "done" : "not done",
-		     cal.done ? cal.have : 0);
+		note("wcnss: NV reply %d, calibration %s, %lu bytes of calibration data kept\n",
+		     got.nv, got.cbc ? "done" : "not done", cal.done ? cal.have : 0);
 	}
 	if (bt_cmd.send)
-		note("wcnss: Bluetooth channel states %lu/%lu and %lu/%lu, %lu packets dropped\n", bt_cmd.send->state,
-		     bt_cmd.recv->state, bt_acl.send->state, bt_acl.recv->state, bt_dropped);
+		note("wcnss: Bluetooth channel states %lu/%lu and %lu/%lu, %lu packets dropped\n",
+		     bt_cmd.send->state, bt_cmd.recv->state, bt_acl.send->state, bt_acl.recv->state,
+		     bt_dropped);
 	reason();
 }
 
@@ -1151,7 +1196,13 @@ void wcnss_command(const char *args, say_fn out)
 /* The Bluetooth setting: the same steps as "wcnss probe keep" and
  * "wcnss bt", with the waits for the ready bit, the NV reply and the
  * calibration done a pass at a time, so the screen keeps going. */
-static enum { START_OFF, START_READY, START_NV, START_CBC } start_step;
+static enum {
+	START_OFF,
+	START_READY,
+	START_NV,
+	START_CBC
+} start_step;
+
 static uint32_t start_t, start_before, unvote_t;
 static bool unvote_seen;
 static bool start_changed;
@@ -1287,4 +1338,7 @@ void wcnss_bt_stop(void)
 		stop();
 }
 
-bool wcnss_bt_running(void) { return start_step != START_OFF || bt_cmd.send != NULL; }
+bool wcnss_bt_running(void)
+{
+	return start_step != START_OFF || bt_cmd.send != NULL;
+}

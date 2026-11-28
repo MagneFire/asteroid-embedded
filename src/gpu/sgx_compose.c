@@ -24,26 +24,30 @@
 
 #ifdef HOST_TEST
 extern uintptr_t gpu_host_base;
-#define PTR(addr)	((void *)(gpu_host_base + (addr)))
+#define PTR(addr) ((void *)(gpu_host_base + (addr)))
 #else
-#define PTR(addr)	((void *)(uintptr_t)(addr))
+#define PTR(addr) ((void *)(uintptr_t)(addr))
 #endif
 
-#define SIZE		SGX_DRAW_SIZE
-#define PITCH		(SIZE * 4)
-#define SLOT		32
-#define SLOTS		(SIZE / SLOT)
+#define SIZE  SGX_DRAW_SIZE
+#define PITCH (SIZE * 4)
+#define SLOT  32
+#define SLOTS (SIZE / SLOT)
 /* The palette's first row, after the slots. */
-#define PALETTE_Y	SLOT
-#define MAX_OPS		48
-#define MAX_RECTS	128
-#define LOG_MS		1000
+#define PALETTE_Y SLOT
+#define MAX_OPS   48
+#define MAX_RECTS 128
+#define LOG_MS    1000
 /* Whether the GPU composites from boot, or only from sgx_compose(true). */
-#define AT_BOOT		true
+#define AT_BOOT true
 
 static struct sgx_region regions[3];
 static unsigned nregions;
-static struct { uint32_t addr, size, gpu; } maps[3];
+
+static struct {
+	uint32_t addr, size, gpu;
+} maps[3];
+
 static unsigned nmaps;
 static bool wanted, on_gpu, by_hand = !AT_BOOT, lost, untouched;
 /* With overlap a frame's render is not waited for by gpu_draw_end but
@@ -64,11 +68,22 @@ static bool blend;
 /* Why the GPU cannot take the frame, or NULL. */
 static const char *refusal;
 static float turn_c = 1.0f, turn_s;
-static struct { uintptr_t from, to; } turned[4];
+
+static struct {
+	uintptr_t from, to;
+} turned[4];
+
 static unsigned nturned;
 
 /* The frame's calls, for the CPU to draw it from. */
-enum { OP_BLEND, OP_TURN, OP_TRIANGLES, OP_PARTS, OP_ROUND };
+enum {
+	OP_BLEND,
+	OP_TURN,
+	OP_TRIANGLES,
+	OP_PARTS,
+	OP_ROUND
+};
+
 static struct op {
 	uint8_t op, ncomp[2];
 	bool on;
@@ -103,7 +118,8 @@ static bool start(void)
 	if (!nregions) {
 		uint32_t size;
 		void *pool = soft_pool(&size);
-		const struct sgx_region r[] = { { FB_BASE, FB_SIZE }, { UI_LAYER_BASE, UI_LAYER_SIZE },
+		const struct sgx_region r[] = { { FB_BASE, FB_SIZE },
+						{ UI_LAYER_BASE, UI_LAYER_SIZE },
 						{ (uint32_t)(uintptr_t)pool, size } };
 		sgx_compose_regions(r, ARRAY_SIZE(r));
 	}
@@ -124,7 +140,8 @@ static bool start(void)
 	if (!nmaps)
 		for (unsigned i = 0; i < nregions; i++) {
 			const struct sgx_region *r = &regions[i];
-			uint32_t at = r->addr & ~(4096u - 1), end = (r->addr + r->size + 4095) & ~(4096u - 1);
+			uint32_t at = r->addr & ~(4096u - 1),
+				 end = (r->addr + r->size + 4095) & ~(4096u - 1);
 			if (!(maps[nmaps].gpu = sgx_draw_map(at, end - at))) {
 				log_printf("sgx: %08lx not mapped\n", r->addr);
 				/* Tried again whole next time: what is mapped is found again. */
@@ -160,7 +177,10 @@ bool sgx_compose(bool on)
 	return wanted;
 }
 
-bool sgx_compose_on(void) { return wanted && !sgx_failed(); }
+bool sgx_compose_on(void)
+{
+	return wanted && !sgx_failed();
+}
 
 /* --- the frame on the GPU */
 
@@ -168,9 +188,10 @@ static void begin(const struct gpu_target *t)
 {
 	target = *t;
 	target_gpu = gpu_of(t->base, t->pitch_bytes * t->height);
-	refusal = target_gpu && !t->rgba && t->width == SIZE && t->height == SIZE && t->pitch_bytes == PITCH
-			  ? NULL
-			  : "a target it does not draw into";
+	refusal = target_gpu && !t->rgba && t->width == SIZE && t->height == SIZE &&
+				  t->pitch_bytes == PITCH ?
+			  NULL :
+			  "a target it does not draw into";
 	ndraws = slots = palette = nturned = nops = nrects = 0;
 	sgx_draw_discard();
 	kept = true;
@@ -229,13 +250,20 @@ static void textured(uint32_t verts, unsigned count, uint32_t tex, uint8_t alpha
 {
 	struct sgx_draw *d = next_draw();
 	if (d)
-		*d = (struct sgx_draw){ .verts = verts, .count = (uint16_t)count, .kind = SGX_DRAW_TEXTURED, .blend = true,
-					.tex = tex, .width = SIZE, .height = SIZE, .alpha = alpha };
+		*d = (struct sgx_draw){ .verts = verts,
+					.count = (uint16_t)count,
+					.kind = SGX_DRAW_TEXTURED,
+					.blend = true,
+					.tex = tex,
+					.width = SIZE,
+					.height = SIZE,
+					.alpha = alpha };
 }
 
 /* The mesh: the first triangles of the frame, flat coloured. Later ones
  * take their colour from the palette, a texel each. */
-static void triangles(uint32_t vbo_addr, unsigned stride, unsigned nattrs, const uint8_t *ncomp, unsigned nverts)
+static void triangles(uint32_t vbo_addr, unsigned stride, unsigned nattrs, const uint8_t *ncomp,
+		      unsigned nverts)
 {
 	if (nattrs != 2 || ncomp[0] != 4 || ncomp[1] != 4 || stride < 32) {
 		refuse("triangles of another vertex layout");
@@ -245,7 +273,9 @@ static void triangles(uint32_t vbo_addr, unsigned stride, unsigned nattrs, const
 	nverts -= nverts % 3;
 	bool flat = !ndraws && !blend;
 	for (unsigned at = 0; at < nverts && !refusal;) {
-		unsigned n = nverts - at > SGX_DRAW_MAX_VERTS ? SGX_DRAW_MAX_VERTS - SGX_DRAW_MAX_VERTS % 3 : nverts - at;
+		unsigned n = nverts - at > SGX_DRAW_MAX_VERTS ?
+				     SGX_DRAW_MAX_VERTS - SGX_DRAW_MAX_VERTS % 3 :
+				     nverts - at;
 		uint32_t gpu;
 		float *v = sgx_draw_vertices(n * (flat ? 24 : 16), &gpu);
 		if (!v || (!flat && palette + n / 3 > SIZE * (SIZE - PALETTE_Y))) {
@@ -262,7 +292,8 @@ static void triangles(uint32_t vbo_addr, unsigned stride, unsigned nattrs, const
 			}
 			unsigned p = palette + i / 3;
 			if (i % 3 == 0) {
-				const float *c = (const float *)(const void *)(src + (at + i) * stride) + 4;
+				const float *c =
+					(const float *)(const void *)(src + (at + i) * stride) + 4;
 				uint8_t a = blend ? channel(c[3]) : 255;
 				uint8_t t[4] = { channel(c[0]), channel(c[1]), channel(c[2]), a };
 				memcpy(&aux[(PALETTE_Y + p / SIZE) * SIZE + p % SIZE], t, 4);
@@ -275,7 +306,9 @@ static void triangles(uint32_t vbo_addr, unsigned stride, unsigned nattrs, const
 			struct sgx_draw *d = next_draw();
 			if (!d)
 				return;
-			*d = (struct sgx_draw){ .verts = gpu, .count = (uint16_t)n, .kind = SGX_DRAW_FLAT };
+			*d = (struct sgx_draw){ .verts = gpu,
+						.count = (uint16_t)n,
+						.kind = SGX_DRAW_FLAT };
 			flat = false;
 		} else {
 			textured(gpu, n, aux_gpu, 255);
@@ -286,7 +319,8 @@ static void triangles(uint32_t vbo_addr, unsigned stride, unsigned nattrs, const
 }
 
 /* The texture a layer call draws from, and where in it the layer is. */
-static uint32_t texture(uint32_t addr, uint32_t width, uint32_t height, uint32_t pitch, float *u0, float *v0)
+static uint32_t texture(uint32_t addr, uint32_t width, uint32_t height, uint32_t pitch, float *u0,
+			float *v0)
 {
 	*u0 = *v0 = 0.0f;
 	uint32_t gpu = gpu_of(addr, pitch * height);
@@ -310,8 +344,8 @@ static void vertex(float *v, float px, float py, float u, float t)
 	v[3] = t;
 }
 
-static void parts(uint32_t tex_addr, uint32_t width, uint32_t height, uint32_t pitch, int x, int y, float alpha,
-		  const struct gpu_rect *r, unsigned n)
+static void parts(uint32_t tex_addr, uint32_t width, uint32_t height, uint32_t pitch, int x, int y,
+		  float alpha, const struct gpu_rect *r, unsigned n)
 {
 	uint8_t fade = fade_of(alpha);
 	if (!fade || !n)
@@ -327,7 +361,8 @@ static void parts(uint32_t tex_addr, uint32_t width, uint32_t height, uint32_t p
 		float x0 = (float)(x + r[i].x), y0 = (float)(y + r[i].y);
 		float x1 = x0 + (float)r[i].width, y1 = y0 + (float)r[i].height;
 		float a0 = u0 + su * (float)r[i].x / width, b0 = v0 + sv * (float)r[i].y / height;
-		float a1 = a0 + su * (float)r[i].width / width, b1 = b0 + sv * (float)r[i].height / height;
+		float a1 = a0 + su * (float)r[i].width / width,
+		      b1 = b0 + sv * (float)r[i].height / height;
 		vertex(v, x0, y0, a0, b0);
 		vertex(v + 4, x1, y0, a1, b0);
 		vertex(v + 8, x0, y1, a0, b1);
@@ -338,7 +373,8 @@ static void parts(uint32_t tex_addr, uint32_t width, uint32_t height, uint32_t p
 	textured(gpu, n * 6, tex, fade);
 }
 
-static void round_layer(uint32_t tex_addr, uint32_t width, uint32_t height, uint32_t pitch, int x, int y, float alpha)
+static void round_layer(uint32_t tex_addr, uint32_t width, uint32_t height, uint32_t pitch, int x,
+			int y, float alpha)
 {
 	uint8_t fade = fade_of(alpha);
 	if (!fade)
@@ -353,10 +389,12 @@ static void round_layer(uint32_t tex_addr, uint32_t width, uint32_t height, uint
 	const float (*edge)[2] = flatmesh_round_edge();
 	for (unsigned k = 0; k < FLATMESH_ROUND_SIDES; k++, v += 12) {
 		const float *a = edge[k], *b = edge[(k + 1) % FLATMESH_ROUND_SIDES];
-		const float p[3][2] = { { 0.5f, 0.5f }, { 0.5f + a[0], 0.5f + a[1] }, { 0.5f + b[0], 0.5f + b[1] } };
+		const float p[3][2] = { { 0.5f, 0.5f },
+					{ 0.5f + a[0], 0.5f + a[1] },
+					{ 0.5f + b[0], 0.5f + b[1] } };
 		for (unsigned j = 0; j < 3; j++)
-			vertex(v + 4 * j, (float)x + p[j][0] * width, (float)y + p[j][1] * height, u0 + su * p[j][0],
-			       v0 + sv * p[j][1]);
+			vertex(v + 4 * j, (float)x + p[j][0] * width, (float)y + p[j][1] * height,
+			       u0 + su * p[j][0], v0 + sv * p[j][1]);
 	}
 	textured(gpu, FLATMESH_ROUND_SIDES * 3, tex, fade);
 }
@@ -408,8 +446,9 @@ static bool end(void)
 	stat_ta += t.ta_us;
 	stat_3d += t.render_us;
 	if (time_ms() - stat_t >= LOG_MS) {
-		log_printf("sgx: %lu frames, geometry %lu us, render %lu us, wait %lu us%s\n", stat_frames,
-			   stat_ta / stat_frames, stat_3d / stat_frames, stat_wait / stat_frames, overlap ? " (overlap)" : "");
+		log_printf("sgx: %lu frames, geometry %lu us, render %lu us, wait %lu us%s\n",
+			   stat_frames, stat_ta / stat_frames, stat_3d / stat_frames,
+			   stat_wait / stat_frames, overlap ? " (overlap)" : "");
 		stat_t = time_ms();
 		stat_frames = stat_ta = stat_3d = stat_wait = 0;
 	}
@@ -428,8 +467,8 @@ static struct op *keep(uint8_t what)
 	return &ops[nops++];
 }
 
-static void keep_layer(uint8_t what, uint32_t tex, uint32_t width, uint32_t height, uint32_t pitch, int x, int y, float alpha,
-		       const struct gpu_rect *r, unsigned n)
+static void keep_layer(uint8_t what, uint32_t tex, uint32_t width, uint32_t height, uint32_t pitch,
+		       int x, int y, float alpha, const struct gpu_rect *r, unsigned n)
 {
 	struct op *o = keep(what);
 	if (!o || nrects + n > MAX_RECTS) {
@@ -463,9 +502,11 @@ static bool replay(void)
 		else if (o->op == OP_TRIANGLES)
 			soft_draw_triangles(o->addr, o->stride, o->nattrs, o->ncomp, o->n);
 		else if (o->op == OP_PARTS)
-			soft_draw_layer_parts(o->addr, o->width, o->height, o->pitch, o->x, o->y, o->alpha, &rects[o->rect], o->n);
+			soft_draw_layer_parts(o->addr, o->width, o->height, o->pitch, o->x, o->y,
+					      o->alpha, &rects[o->rect], o->n);
 		else
-			soft_draw_layer_round(o->addr, o->width, o->height, o->pitch, o->x, o->y, o->alpha);
+			soft_draw_layer_round(o->addr, o->width, o->height, o->pitch, o->x, o->y,
+					      o->alpha);
 	}
 	return soft_draw_end();
 }
@@ -480,7 +521,10 @@ bool gpu_init(void)
 	return soft_init();
 }
 
-bool gpu_selftest(void) { return soft_selftest(); }
+bool gpu_selftest(void)
+{
+	return soft_selftest();
+}
 
 void gpu_suspend(void)
 {
@@ -490,9 +534,15 @@ void gpu_suspend(void)
 	soft_suspend();
 }
 
-bool gpu_ready(void) { return wanted && sgx_running(); }
+bool gpu_ready(void)
+{
+	return wanted && sgx_running();
+}
 
-void *gpu_alloc(uint32_t size, uint32_t align) { return soft_alloc(size, align); }
+void *gpu_alloc(uint32_t size, uint32_t align)
+{
+	return soft_alloc(size, align);
+}
 
 void gpu_draw_begin(const struct gpu_target *t)
 {
@@ -506,14 +556,28 @@ void gpu_draw_begin(const struct gpu_target *t)
 	}
 }
 
-bool gpu_draw_program(struct gpu_shader *vs, struct gpu_shader *fs) { return true; }
-void gpu_draw_consts(int stage, unsigned first_vec4, const float *v, unsigned nvec4) {}
-void gpu_draw_texture(int unit, uint32_t addr, uint32_t width, uint32_t height, uint32_t pitch_bytes) {}
-void gpu_draw_texture_format(int unit, uint32_t addr, uint32_t width, uint32_t height, uint32_t pitch_bytes,
-			     enum gpu_tex format)
+bool gpu_draw_program(struct gpu_shader *vs, struct gpu_shader *fs)
+{
+	return true;
+}
+
+void gpu_draw_consts(int stage, unsigned first_vec4, const float *v, unsigned nvec4)
 {
 }
-void gpu_draw_invalidate_textures(void) {}
+
+void gpu_draw_texture(int unit, uint32_t addr, uint32_t width, uint32_t height,
+		      uint32_t pitch_bytes)
+{
+}
+
+void gpu_draw_texture_format(int unit, uint32_t addr, uint32_t width, uint32_t height,
+			     uint32_t pitch_bytes, enum gpu_tex format)
+{
+}
+
+void gpu_draw_invalidate_textures(void)
+{
+}
 
 void gpu_draw_blend(bool premultiplied_over)
 {
@@ -556,7 +620,8 @@ void gpu_draw_turn_vertices(float *v, unsigned n, unsigned stride)
 	turned[nturned++].to = (uintptr_t)(v + n * stride);
 }
 
-void gpu_draw_triangles(uint32_t vbo_addr, unsigned stride, unsigned nattrs, const uint8_t *attr_ncomp, unsigned nverts)
+void gpu_draw_triangles(uint32_t vbo_addr, unsigned stride, unsigned nattrs,
+			const uint8_t *attr_ncomp, unsigned nverts)
 {
 	if (!on_gpu) {
 		soft_draw_triangles(vbo_addr, stride, nattrs, attr_ncomp, nverts);
@@ -574,8 +639,8 @@ void gpu_draw_triangles(uint32_t vbo_addr, unsigned stride, unsigned nattrs, con
 		triangles(vbo_addr, stride, nattrs, attr_ncomp, nverts);
 }
 
-void gpu_draw_layer_parts(uint32_t tex_addr, uint32_t width, uint32_t height, uint32_t pitch_bytes, int x, int y, float alpha,
-			  const struct gpu_rect *r, unsigned n)
+void gpu_draw_layer_parts(uint32_t tex_addr, uint32_t width, uint32_t height, uint32_t pitch_bytes,
+			  int x, int y, float alpha, const struct gpu_rect *r, unsigned n)
 {
 	if (!on_gpu) {
 		soft_draw_layer_parts(tex_addr, width, height, pitch_bytes, x, y, alpha, r, n);
@@ -586,7 +651,8 @@ void gpu_draw_layer_parts(uint32_t tex_addr, uint32_t width, uint32_t height, ui
 		parts(tex_addr, width, height, pitch_bytes, x, y, alpha, r, n);
 }
 
-void gpu_draw_layer_at(uint32_t tex_addr, uint32_t width, uint32_t height, uint32_t pitch_bytes, int x, int y, float alpha)
+void gpu_draw_layer_at(uint32_t tex_addr, uint32_t width, uint32_t height, uint32_t pitch_bytes,
+		       int x, int y, float alpha)
 {
 	struct gpu_rect whole = { 0, 0, width, height };
 	gpu_draw_layer_parts(tex_addr, width, height, pitch_bytes, x, y, alpha, &whole, 1);
@@ -597,7 +663,8 @@ void gpu_draw_layer(uint32_t tex_addr, uint32_t width, uint32_t height, uint32_t
 	gpu_draw_layer_at(tex_addr, width, height, pitch_bytes, 0, 0, 1.0f);
 }
 
-void gpu_draw_layer_round(uint32_t tex_addr, uint32_t width, uint32_t height, uint32_t pitch_bytes, int x, int y, float alpha)
+void gpu_draw_layer_round(uint32_t tex_addr, uint32_t width, uint32_t height, uint32_t pitch_bytes,
+			  int x, int y, float alpha)
 {
 	if (!on_gpu) {
 		soft_draw_layer_round(tex_addr, width, height, pitch_bytes, x, y, alpha);
@@ -610,12 +677,23 @@ void gpu_draw_layer_round(uint32_t tex_addr, uint32_t width, uint32_t height, ui
 
 /* Nothing to do: the display's flip drops the CPU's lines of every
  * frame the CPU drew, and screenshots drop theirs before reading. */
-void gpu_draw_cpu_sync(void *buf, uint32_t bytes) {}
+void gpu_draw_cpu_sync(void *buf, uint32_t bytes)
+{
+}
 
-bool gpu_draw_untouched(void) { return untouched; }
+bool gpu_draw_untouched(void)
+{
+	return untouched;
+}
 
-void gpu_draw_submit(void) {}
-bool gpu_draw_wait(void) { return true; }
+void gpu_draw_submit(void)
+{
+}
+
+bool gpu_draw_wait(void)
+{
+	return true;
+}
 
 /* The render gpu_draw_end left running waited for. When the GPU failed
  * it, the CPU draws the frame again: the layers it reads are as they
@@ -650,7 +728,10 @@ void sgx_compose_overlap(bool on)
 	overlap = on;
 }
 
-bool sgx_compose_overlap_on(void) { return overlap; }
+bool sgx_compose_overlap_on(void)
+{
+	return overlap;
+}
 
 bool gpu_draw_end(void)
 {

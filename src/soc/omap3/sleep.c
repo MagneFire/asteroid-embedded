@@ -7,19 +7,19 @@
 #include "asteroid.h"
 #include "sched.h"
 
-#define PM_PWSTCTRL_MPU		(PRM_MPU + 0xe0)
-#define PM_PREPWSTST_MPU	(PRM_MPU + 0xe8)
-#define CM_AUTOIDLE_PLL_MPU	(CM_MPU + 0x34)
+#define PM_PWSTCTRL_MPU     (PRM_MPU + 0xe0)
+#define PM_PREPWSTST_MPU    (PRM_MPU + 0xe8)
+#define CM_AUTOIDLE_PLL_MPU (CM_MPU + 0x34)
 /* Memory on while running, memory and logic kept in retention. */
-#define MPU_KEEP		(3u << 16 | BIT(8) | BIT(2))
-#define MPU_ON			3u
-#define MPU_RETENTION		1u
-#define CLKSTCTRL_AUTO		3u
-#define CLKSTCTRL_STAY		0u
-#define PM_PWSTCTRL_NEON	(PRM_BASE + 0x13e0)
-#define NEON_KEEP		BIT(2)
-#define CONTROL_MEM_RTA		(CONTROL_BASE + 0x40c)
-#define CLKSRC_AUTO_OFF		(3u << 3)	/* the crystal stopped by itself */
+#define MPU_KEEP         (3u << 16 | BIT(8) | BIT(2))
+#define MPU_ON           3u
+#define MPU_RETENTION    1u
+#define CLKSTCTRL_AUTO   3u
+#define CLKSTCTRL_STAY   0u
+#define PM_PWSTCTRL_NEON (PRM_BASE + 0x13e0)
+#define NEON_KEEP        BIT(2)
+#define CONTROL_MEM_RTA  (CONTROL_BASE + 0x40c)
+#define CLKSRC_AUTO_OFF  (3u << 3) /* the crystal stopped by itself */
 
 static uint32_t retentions;
 
@@ -72,9 +72,13 @@ void wake_pin(unsigned pin, bool on, bool high)
 	pad_config(board->wake_pads[pin], on ? pad | PAD_WAKEUP : pad & ~PAD_WAKEUP);
 }
 
-void cpu_idle_limit(enum idle_level level) {}
+void cpu_idle_limit(enum idle_level level)
+{
+}
 
-void wake_pin_touch(bool on) {}
+void wake_pin_touch(bool on)
+{
+}
 
 void wake_pin_falling(unsigned pin, bool on)
 {

@@ -10,10 +10,10 @@
 /* The calls that write to the charger, which a guessed watch might not
  * have wired the way its table says. */
 #define BATT_SETUP(fn) (!board_assumed && BATT(fn))
-#define TOUCH(fn) (touch && touch->fn)
-#define HUB(fn) (board->hub && board->hub->fn)
-#define TILT_RETRY_MS	1000
-#define LIGHT(fn) (board->light && board->light->fn)
+#define TOUCH(fn)      (touch && touch->fn)
+#define HUB(fn)        (board->hub && board->hub->fn)
+#define TILT_RETRY_MS  1000
+#define LIGHT(fn)      (board->light && board->light->fn)
 
 bool board_chips_off(void)
 {
@@ -31,7 +31,8 @@ bool board_chips_off(void)
 			log_printf("board: chip %02x does not answer (%d)\n", c->addr, r);
 			continue;
 		}
-		log_printf("board: chip %02x off, reg %02x %02x -> %02x\n", c->addr, c->reg, v, w[1]);
+		log_printf("board: chip %02x off, reg %02x %02x -> %02x\n", c->addr, c->reg, v,
+			   w[1]);
 		if (c->wait_ms)
 			delay_ms(c->wait_ms);
 		if (c->clear_irq != 0xff)
@@ -45,50 +46,108 @@ void batt_init(void)
 	if (BATT_SETUP(init))
 		board->battery_driver->init();
 }
+
 void batt_poll(void)
 {
 	if (BATT_SETUP(poll))
 		board->battery_driver->poll();
 }
-uint32_t batt_next_ms(void) { return BATT(next_ms) ? board->battery_driver->next_ms() : UINT32_MAX; }
-uint32_t batt_percent(void) { return BATT(percent) ? board->battery_driver->percent() : 50; }
-bool batt_charging(void) { return BATT(charging) && board->battery_driver->charging(); }
-bool batt_cable(void) { return BATT(cable) && board->battery_driver->cable(); }
-bool batt_usb(void) { return BATT(usb) ? board->battery_driver->usb() : batt_cable(); }
+
+uint32_t batt_next_ms(void)
+{
+	return BATT(next_ms) ? board->battery_driver->next_ms() : UINT32_MAX;
+}
+
+uint32_t batt_percent(void)
+{
+	return BATT(percent) ? board->battery_driver->percent() : 50;
+}
+
+bool batt_charging(void)
+{
+	return BATT(charging) && board->battery_driver->charging();
+}
+
+bool batt_cable(void)
+{
+	return BATT(cable) && board->battery_driver->cable();
+}
+
+bool batt_usb(void)
+{
+	return BATT(usb) ? board->battery_driver->usb() : batt_cable();
+}
+
 void batt_cable_irq_init(void)
 {
 	if (BATT_SETUP(cable_irq_init))
 		board->battery_driver->cable_irq_init();
 }
+
 void batt_asleep(bool asleep)
 {
 	if (BATT_SETUP(asleep))
 		board->battery_driver->asleep(asleep);
 }
-bool batt_cable_irq(void) { return BATT(cable_irq) && board->battery_driver->cable_irq(); }
-uint32_t batt_mv(void) { return BATT(mv) ? board->battery_driver->mv() : 0; }
-int32_t batt_ua(void) { return BATT(ua) ? board->battery_driver->ua() : 0; }
-int32_t batt_avg_ua(void) { return BATT(avg_ua) ? board->battery_driver->avg_ua() : 0; }
-bool batt_ua_aged(void) { return BATT(ua_age_ms); }
-uint32_t batt_ua_age_ms(void) { return BATT(ua_age_ms) ? board->battery_driver->ua_age_ms() : 0; }
-const char *batt_status(void) { return BATT(status) ? board->battery_driver->status() : "no battery driver"; }
+
+bool batt_cable_irq(void)
+{
+	return BATT(cable_irq) && board->battery_driver->cable_irq();
+}
+
+uint32_t batt_mv(void)
+{
+	return BATT(mv) ? board->battery_driver->mv() : 0;
+}
+
+int32_t batt_ua(void)
+{
+	return BATT(ua) ? board->battery_driver->ua() : 0;
+}
+
+int32_t batt_avg_ua(void)
+{
+	return BATT(avg_ua) ? board->battery_driver->avg_ua() : 0;
+}
+
+bool batt_ua_aged(void)
+{
+	return BATT(ua_age_ms);
+}
+
+uint32_t batt_ua_age_ms(void)
+{
+	return BATT(ua_age_ms) ? board->battery_driver->ua_age_ms() : 0;
+}
+
+const char *batt_status(void)
+{
+	return BATT(status) ? board->battery_driver->status() : "no battery driver";
+}
 
 void light_init(void)
 {
 	if (!board_assumed && LIGHT(init))
 		board->light->init();
 }
+
 void light_start(void)
 {
 	if (LIGHT(start))
 		board->light->start();
 }
+
 void light_keep(bool on)
 {
 	if (LIGHT(keep))
 		board->light->keep(on);
 }
-int32_t light_finish(void) { return LIGHT(finish) ? board->light->finish() : -1; }
+
+int32_t light_finish(void)
+{
+	return LIGHT(finish) ? board->light->finish() : -1;
+}
+
 void light_command(const char *args, say_fn say)
 {
 	if (LIGHT(command))
@@ -100,7 +159,10 @@ void light_command(const char *args, say_fn say)
 static const struct touch_driver *touch;
 static bool start_lent;
 
-void touch_start_lent(void) { start_lent = true; }
+void touch_start_lent(void)
+{
+	start_lent = true;
+}
 
 bool touch_init(void)
 {
@@ -114,23 +176,35 @@ bool touch_init(void)
 	touch = board->touch_alt;
 	return TOUCH(init) && touch->init();
 }
-bool touch_poll(struct touch *t) { return TOUCH(poll) && touch->poll(t); }
+
+bool touch_poll(struct touch *t)
+{
+	return TOUCH(poll) && touch->poll(t);
+}
+
 void touch_inject(int x0, int y0, int x1, int y1, uint32_t ms)
 {
 	if (TOUCH(inject))
 		touch->inject(x0, y0, x1, y1, ms);
 }
+
 void touch_sleep(bool on, bool wakes)
 {
 	if (TOUCH(sleep))
 		touch->sleep(on, wakes);
 }
+
 void touch_lend(bool to_ap)
 {
 	if (TOUCH(lend))
 		touch->lend(to_ap);
 }
-uint32_t touch_next_ms(void) { return TOUCH(next_ms) ? touch->next_ms() : UINT32_MAX; }
+
+uint32_t touch_next_ms(void)
+{
+	return TOUCH(next_ms) ? touch->next_ms() : UINT32_MAX;
+}
+
 void touch_stats(uint32_t *attentions, uint32_t *errors)
 {
 	if (TOUCH(stats))
@@ -139,15 +213,21 @@ void touch_stats(uint32_t *attentions, uint32_t *errors)
 		*attentions = *errors = 0;
 }
 
-bool hub_init(void) { return HUB(init) && board->hub->init(); }
+bool hub_init(void)
+{
+	return HUB(init) && board->hub->init();
+}
+
 static bool tilt_own, tilt_shared, tilt_taken = true;
 static uint32_t tilt_t;
+
 static bool tilt_apply(void)
 {
 	tilt_t = time_ms();
 	tilt_taken = !HUB(tilt_on) || board->hub->tilt_on(tilt_own || tilt_shared);
 	return tilt_taken;
 }
+
 void hub_poll(void)
 {
 	if (HUB(poll))
@@ -155,60 +235,103 @@ void hub_poll(void)
 	if (!tilt_taken && time_ms() - tilt_t >= TILT_RETRY_MS)
 		tilt_apply();
 }
-int hub_send(const uint8_t *p, unsigned n) { return HUB(send) ? board->hub->send(p, n) : -1; }
+
+int hub_send(const uint8_t *p, unsigned n)
+{
+	return HUB(send) ? board->hub->send(p, n) : -1;
+}
+
 void hub_set_time(void)
 {
 	if (HUB(set_time))
 		board->hub->set_time();
 }
-uint32_t hub_steps(void) { return HUB(steps) ? board->hub->steps() : HUB_NONE; }
-uint32_t hub_steps_today(void) { return HUB(steps_today) ? board->hub->steps_today() : HUB_NONE; }
+
+uint32_t hub_steps(void)
+{
+	return HUB(steps) ? board->hub->steps() : HUB_NONE;
+}
+
+uint32_t hub_steps_today(void)
+{
+	return HUB(steps_today) ? board->hub->steps_today() : HUB_NONE;
+}
+
 void hub_flush_steps(void)
 {
 	if (HUB(flush_steps))
 		board->hub->flush_steps();
 }
+
 void hub_sync_steps_today(uint32_t steps)
 {
 	if (HUB(sync_steps_today))
 		board->hub->sync_steps_today(steps);
 }
-bool hub_measures_activity(void) { return HUB(activity); }
-bool hub_activity(uint32_t v[2]) { return HUB(activity) && board->hub->activity(v); }
-bool hub_has_passive(void) { return HUB(passive); }
+
+bool hub_measures_activity(void)
+{
+	return HUB(activity);
+}
+
+bool hub_activity(uint32_t v[2])
+{
+	return HUB(activity) && board->hub->activity(v);
+}
+
+bool hub_has_passive(void)
+{
+	return HUB(passive);
+}
+
 void hub_passive_on(bool on)
 {
 	if (HUB(passive_on))
 		board->hub->passive_on(on);
 }
-unsigned hub_passive(uint32_t *t, uint8_t *bpm, unsigned max) { return HUB(passive) ? board->hub->passive(t, bpm, max) : 0; }
+
+unsigned hub_passive(uint32_t *t, uint8_t *bpm, unsigned max)
+{
+	return HUB(passive) ? board->hub->passive(t, bpm, max) : 0;
+}
+
 void hub_profile(const struct hub_profile *p)
 {
 	if (HUB(profile))
 		board->hub->profile(p);
 }
+
 void hub_heart_rate_on(bool on)
 {
 	if (HUB(heart_rate_on))
 		board->hub->heart_rate_on(on);
 }
+
 uint32_t hub_heart_rate(uint8_t *status, unsigned *readings)
 {
 	return HUB(heart_rate) ? board->hub->heart_rate(status, readings) : HUB_NONE;
 }
+
 static uint32_t tilts;
+
 bool hub_tilted(void)
 {
 	bool t = HUB(tilted) && board->hub->tilted();
 	tilts += t;
 	return t;
 }
-uint32_t hub_tilts(void) { return tilts; }
+
+uint32_t hub_tilts(void)
+{
+	return tilts;
+}
+
 bool hub_tilt_on(bool on)
 {
 	tilt_own = on;
 	return tilt_apply();
 }
+
 void hub_tilt_share(bool on)
 {
 	if (on != tilt_shared) {
@@ -223,73 +346,128 @@ void hub_tilt_screen(int state)
 		board->hub->tilt_screen(state);
 }
 
-bool hub_has_tilt_screen(void) { return HUB(tilt_screen); }
+bool hub_has_tilt_screen(void)
+{
+	return HUB(tilt_screen);
+}
 
 static bool accel_own, accel_shared;
+
 static void accel_apply(void)
 {
 	if (HUB(accel_on))
 		board->hub->accel_on(accel_own || accel_shared);
 }
+
 void hub_accel_on(bool on)
 {
 	accel_own = on;
 	accel_apply();
 }
+
 void hub_accel_share(bool on)
 {
 	accel_shared = on;
 	accel_apply();
 }
-bool hub_accel(int16_t v[3]) { return HUB(accel) && board->hub->accel(v); }
-bool hub_has_compass(void) { return HUB(heading); }
+
+bool hub_accel(int16_t v[3])
+{
+	return HUB(accel) && board->hub->accel(v);
+}
+
+bool hub_has_compass(void)
+{
+	return HUB(heading);
+}
+
 void hub_compass_on(bool on)
 {
 	if (HUB(compass_on))
 		board->hub->compass_on(on);
 }
-int hub_heading(float *degrees) { return HUB(heading) ? board->hub->heading(degrees) : -1; }
-bool hub_can_sleep(void) { return !HUB(can_sleep) || board->hub->can_sleep(); }
+
+int hub_heading(float *degrees)
+{
+	return HUB(heading) ? board->hub->heading(degrees) : -1;
+}
+
+bool hub_can_sleep(void)
+{
+	return !HUB(can_sleep) || board->hub->can_sleep();
+}
+
 int hub_raw(uint8_t bank, uint8_t offset, const uint8_t *w, unsigned wn, uint8_t *r, unsigned rn)
 {
 	return HUB(raw) ? board->hub->raw(bank, offset, w, wn, r, rn) : -1;
 }
-int hub_power_management(bool on) { return HUB(power_management) ? board->hub->power_management(on) : -1; }
+
+int hub_power_management(bool on)
+{
+	return HUB(power_management) ? board->hub->power_management(on) : -1;
+}
+
 void hub_power_down(bool down)
 {
 	if (HUB(power_down))
 		board->hub->power_down(down);
 }
+
 void hub_sleep(bool asleep)
 {
 	if (HUB(sleep))
 		board->hub->sleep(asleep);
 }
+
 void hub_asleep(bool asleep)
 {
 	if (HUB(asleep))
 		board->hub->asleep(asleep);
 }
-int hub_option(const char *name, uint32_t v) { return HUB(option) ? board->hub->option(name, v) : -1; }
+
+int hub_option(const char *name, uint32_t v)
+{
+	return HUB(option) ? board->hub->option(name, v) : -1;
+}
+
 void hub_screen(bool on)
 {
 	if (HUB(screen))
 		board->hub->screen(on);
 }
-bool hub_has_timepiece(void) { return HUB(timepiece); }
-bool hub_has_screen(void) { return HUB(screen); }
-unsigned hub_heart_log(uint32_t *t, uint8_t *bpm, unsigned max) { return HUB(heart_log) ? board->hub->heart_log(t, bpm, max) : 0; }
+
+bool hub_has_timepiece(void)
+{
+	return HUB(timepiece);
+}
+
+bool hub_has_screen(void)
+{
+	return HUB(screen);
+}
+
+unsigned hub_heart_log(uint32_t *t, uint8_t *bpm, unsigned max)
+{
+	return HUB(heart_log) ? board->hub->heart_log(t, bpm, max) : 0;
+}
+
 void hub_workout(bool running, uint32_t seconds, uint32_t distance_m, uint32_t kcal)
 {
 	if (HUB(workout))
 		board->hub->workout(running, seconds, distance_m, kcal);
 }
+
 void hub_timepiece(void)
 {
 	if (HUB(timepiece))
 		board->hub->timepiece();
 }
-int hub_mode(unsigned code) { return HUB(mode) ? board->hub->mode(code) : -1; }
+
+int hub_mode(unsigned code)
+{
+	return HUB(mode) ? board->hub->mode(code) : -1;
+}
+
 void hub_status(say_fn say)
 {
 	if (HUB(status))
@@ -299,27 +477,36 @@ void hub_status(say_fn say)
 }
 
 #define HANDS(fn) (board->hands && board->hands->fn)
-bool hands_init(void) { return HANDS(init) && board->hands->init(); }
+
+bool hands_init(void)
+{
+	return HANDS(init) && board->hands->init();
+}
+
 void hands_set_time(void)
 {
 	if (HANDS(set_time))
 		board->hands->set_time();
 }
+
 void hands_aside(bool on)
 {
 	if (HANDS(aside))
 		board->hands->aside(on);
 }
+
 void hands_status(say_fn say)
 {
 	if (HANDS(status))
 		board->hands->status(say);
 }
+
 void hands_move(uint8_t minute, uint8_t hour)
 {
 	if (HANDS(move))
 		board->hands->move(minute, hour);
 }
+
 void hands_calibrate(uint8_t hand, bool ccw, uint8_t steps)
 {
 	if (HANDS(calibrate))
@@ -327,13 +514,23 @@ void hands_calibrate(uint8_t hand, bool ccw, uint8_t steps)
 }
 
 #define CROWN(fn) (board->crown && board->crown->fn)
-bool crown_init(void) { return CROWN(init) && board->crown->init(); }
-int32_t crown_poll(void) { return CROWN(poll) ? board->crown->poll() : 0; }
+
+bool crown_init(void)
+{
+	return CROWN(init) && board->crown->init();
+}
+
+int32_t crown_poll(void)
+{
+	return CROWN(poll) ? board->crown->poll() : 0;
+}
+
 void crown_sleep(bool on)
 {
 	if (CROWN(sleep))
 		board->crown->sleep(on);
 }
+
 void crown_stats(uint32_t *irqs, uint32_t *errors)
 {
 	*irqs = *errors = 0;

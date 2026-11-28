@@ -4,14 +4,33 @@
 #include "soc/qcom/smem_find.h"
 
 static int failures;
-#define CHECK(x) do { if (!(x)) { printf("%s:%d: %s\n", __FILE__, __LINE__, #x); failures++; } } while (0)
+#define CHECK(x)                                                       \
+	do {                                                           \
+		if (!(x)) {                                            \
+			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
+			failures++;                                    \
+		}                                                      \
+	} while (0)
 
-#define SIZE	0x10000
+#define SIZE 0x10000
 static uint32_t smem[SIZE / 4];
 
-static void put32(uint32_t off, uint32_t v) { memcpy((uint8_t *)smem + off, &v, 4); }
-static void put16(uint32_t off, uint16_t v) { memcpy((uint8_t *)smem + off, &v, 2); }
-static uint32_t get32(uint32_t off) { uint32_t v; memcpy(&v, (uint8_t *)smem + off, 4); return v; }
+static void put32(uint32_t off, uint32_t v)
+{
+	memcpy((uint8_t *)smem + off, &v, 4);
+}
+
+static void put16(uint32_t off, uint16_t v)
+{
+	memcpy((uint8_t *)smem + off, &v, 2);
+}
+
+static uint32_t get32(uint32_t off)
+{
+	uint32_t v;
+	memcpy(&v, (uint8_t *)smem + off, 4);
+	return v;
+}
 
 static void alloc(unsigned id, uint32_t offset, uint32_t size, uint32_t base_ext)
 {
@@ -23,7 +42,7 @@ static void alloc(unsigned id, uint32_t offset, uint32_t size, uint32_t base_ext
 }
 
 /* A partition at 0x8000 for apps and host 4, its items one after the other. */
-#define PART	0x8000
+#define PART 0x8000
 static uint32_t part_end = PART + 32;
 
 static void part_item(uint16_t type, uint32_t size, uint16_t padding_data, uint16_t padding_hdr)
@@ -44,8 +63,10 @@ int main(void)
 	alloc(13, 0x1000, 0x200, 0);
 	alloc(137, 0x2000, 0x80, 0);
 	alloc(14, 0x40, 0x100, 0x60000);
-	CHECK(!smem_find(smem, SIZE, 13, SMEM_HOST_ANY, &l) && l.offset == 0x1000 && l.size == 0x200 && !l.base_ext);
-	CHECK(!smem_find(smem, SIZE, 14, SMEM_HOST_ANY, &l) && l.offset == 0x40 && l.base_ext == 0x60000);
+	CHECK(!smem_find(smem, SIZE, 13, SMEM_HOST_ANY, &l) && l.offset == 0x1000 &&
+	      l.size == 0x200 && !l.base_ext);
+	CHECK(!smem_find(smem, SIZE, 14, SMEM_HOST_ANY, &l) && l.offset == 0x40 &&
+	      l.base_ext == 0x60000);
 	/* The low two bits of the base are flags. */
 	alloc(15, 0x80, 0x10, 0x60003);
 	CHECK(!smem_find(smem, SIZE, 15, SMEM_HOST_ANY, &l) && l.base_ext == 0x60000);
@@ -56,7 +77,8 @@ int main(void)
 	alloc(21, SIZE - 0x10, 0x20, 0);
 	CHECK(smem_find(smem, SIZE, 21, SMEM_HOST_ANY, &l) == -2);
 	/* No table of contents: a host's items are the shared ones. */
-	CHECK(!smem_find(smem, SIZE, 13, SMEM_HOST_WCNSS, &l) && l.offset == 0x1000 && !l.partitioned);
+	CHECK(!smem_find(smem, SIZE, 13, SMEM_HOST_WCNSS, &l) && l.offset == 0x1000 &&
+	      !l.partitioned);
 
 	uint32_t toc = SIZE - 4096;
 	put32(toc, 0x434f5424);
@@ -79,8 +101,10 @@ int main(void)
 	put32(PART + 8, 0x2000);
 	part_item(451, 0x40, 4, 0);
 	part_item(14 + 3, 0x24, 0, 8);
-	CHECK(!smem_find(smem, SIZE, 451, SMEM_HOST_WCNSS, &l) && l.partitioned && l.offset == PART + 32 + 16 && l.size == 0x40);
-	CHECK(!smem_find(smem, SIZE, 17, SMEM_HOST_WCNSS, &l) && l.offset == PART + 32 + 16 + 0x40 + 16 + 8 && l.size == 0x28);
+	CHECK(!smem_find(smem, SIZE, 451, SMEM_HOST_WCNSS, &l) && l.partitioned &&
+	      l.offset == PART + 32 + 16 && l.size == 0x40);
+	CHECK(!smem_find(smem, SIZE, 17, SMEM_HOST_WCNSS, &l) &&
+	      l.offset == PART + 32 + 16 + 0x40 + 16 + 8 && l.size == 0x28);
 	/* In a partition, not in the table, and the other way round. */
 	CHECK(smem_find(smem, SIZE, 451, SMEM_HOST_ANY, &l) == -1);
 	CHECK(smem_find(smem, SIZE, 137, SMEM_HOST_WCNSS, &l) == -1);
@@ -90,10 +114,12 @@ int main(void)
 	/* Added after the last item, the space taken from the free part. */
 	put32(PART + 16, 0x2000);
 	uint32_t at = part_end;
-	CHECK(!smem_alloc(smem, SIZE, 431, SMEM_HOST_WCNSS, 340, &l) && l.partitioned && l.offset == at + 16 && l.size == 344);
+	CHECK(!smem_alloc(smem, SIZE, 431, SMEM_HOST_WCNSS, 340, &l) && l.partitioned &&
+	      l.offset == at + 16 && l.size == 344);
 	CHECK(get32(at) == (431u << 16 | 0xa5a5) && get32(at + 4) == 344 && get32(at + 8) == 4);
 	CHECK(get32(PART + 12) == at + 16 + 344 - PART);
-	CHECK(!smem_find(smem, SIZE, 431, SMEM_HOST_WCNSS, &l) && l.offset == at + 16 && l.size == 344);
+	CHECK(!smem_find(smem, SIZE, 431, SMEM_HOST_WCNSS, &l) && l.offset == at + 16 &&
+	      l.size == 344);
 	/* Found the second time, nothing more taken. */
 	CHECK(!smem_alloc(smem, SIZE, 431, SMEM_HOST_WCNSS, 340, &l) && l.offset == at + 16);
 	CHECK(get32(PART + 12) == at + 16 + 344 - PART);

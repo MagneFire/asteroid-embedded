@@ -11,75 +11,119 @@
 #include "emmc.h"
 #include "ext4.h"
 
-#define SB_OFFSET		1024u
-#define EXT4_MAGIC		0xef53u
-#define EXTENT_MAGIC		0xf30au
-#define ROOT_INO		2u
+#define SB_OFFSET    1024u
+#define EXT4_MAGIC   0xef53u
+#define EXTENT_MAGIC 0xf30au
+#define ROOT_INO     2u
 
-#define INCOMPAT_FILETYPE	0x0002u
-#define INCOMPAT_EXTENTS	0x0040u
-#define INCOMPAT_64BIT		0x0080u
-#define INCOMPAT_FLEX_BG	0x0200u
-#define INCOMPAT_EA_INODE	0x0400u
-#define INCOMPAT_CSUM_SEED	0x2000u
-#define INCOMPAT_LARGEDIR	0x4000u
-#define INCOMPAT_INLINE_DATA	0x8000u
-#define INCOMPAT_ENCRYPT	0x10000u
-#define INCOMPAT_CASEFOLD	0x20000u
-#define INCOMPAT_READABLE	(INCOMPAT_FILETYPE | EXT4_INCOMPAT_RECOVER | INCOMPAT_EXTENTS | INCOMPAT_64BIT | \
-				 INCOMPAT_FLEX_BG | INCOMPAT_EA_INODE | INCOMPAT_CSUM_SEED | INCOMPAT_LARGEDIR | \
-				 INCOMPAT_INLINE_DATA | INCOMPAT_ENCRYPT | INCOMPAT_CASEFOLD)
+#define INCOMPAT_FILETYPE    0x0002u
+#define INCOMPAT_EXTENTS     0x0040u
+#define INCOMPAT_64BIT       0x0080u
+#define INCOMPAT_FLEX_BG     0x0200u
+#define INCOMPAT_EA_INODE    0x0400u
+#define INCOMPAT_CSUM_SEED   0x2000u
+#define INCOMPAT_LARGEDIR    0x4000u
+#define INCOMPAT_INLINE_DATA 0x8000u
+#define INCOMPAT_ENCRYPT     0x10000u
+#define INCOMPAT_CASEFOLD    0x20000u
+#define INCOMPAT_READABLE                                                                \
+	(INCOMPAT_FILETYPE | EXT4_INCOMPAT_RECOVER | INCOMPAT_EXTENTS | INCOMPAT_64BIT | \
+	 INCOMPAT_FLEX_BG | INCOMPAT_EA_INODE | INCOMPAT_CSUM_SEED | INCOMPAT_LARGEDIR | \
+	 INCOMPAT_INLINE_DATA | INCOMPAT_ENCRYPT | INCOMPAT_CASEFOLD)
 
-#define FL_ENCRYPT		0x00000800u
-#define FL_EXTENTS		0x00080000u
-#define FL_INLINE_DATA		0x10000000u
+#define FL_ENCRYPT     0x00000800u
+#define FL_EXTENTS     0x00080000u
+#define FL_INLINE_DATA 0x10000000u
 
 enum {
-	E_IO = -100, E_RANGE, E_MAGIC, E_FEATURE, E_BLOCKSIZE, E_INODE, E_EXTENT, E_DEPTH,
-	E_INLINE, E_ENCRYPTED, E_NOTDIR, E_NOENT, E_DIRENT, E_LOOP, E_HOLE, E_ALIGN, E_SYMLINK,
+	E_IO = -100,
+	E_RANGE,
+	E_MAGIC,
+	E_FEATURE,
+	E_BLOCKSIZE,
+	E_INODE,
+	E_EXTENT,
+	E_DEPTH,
+	E_INLINE,
+	E_ENCRYPTED,
+	E_NOTDIR,
+	E_NOENT,
+	E_DIRENT,
+	E_LOOP,
+	E_HOLE,
+	E_ALIGN,
+	E_SYMLINK,
 };
 
 const char *ext4_strerror(int err)
 {
 	switch (err) {
-	case E_IO: return "eMMC read failed";
-	case E_RANGE: return "outside the volume";
-	case E_MAGIC: return "no ext4 superblock";
-	case E_FEATURE: return "unsupported filesystem feature";
-	case E_BLOCKSIZE: return "unsupported block size";
-	case E_INODE: return "bad inode number";
-	case E_EXTENT: return "corrupt extent tree";
-	case E_DEPTH: return "extent tree too deep";
-	case E_INLINE: return "inline data not supported";
-	case E_ENCRYPTED: return "encrypted inode";
-	case E_NOTDIR: return "not a directory";
-	case E_NOENT: return "no such file or directory";
-	case E_DIRENT: return "corrupt directory entry";
-	case E_LOOP: return "too many symlinks";
-	case E_HOLE: return "hole or unwritten extent";
-	case E_ALIGN: return "unaligned access";
-	case E_SYMLINK: return "unsupported symlink";
-	default: return err ? "error" : "ok";
+	case E_IO:
+		return "eMMC read failed";
+	case E_RANGE:
+		return "outside the volume";
+	case E_MAGIC:
+		return "no ext4 superblock";
+	case E_FEATURE:
+		return "unsupported filesystem feature";
+	case E_BLOCKSIZE:
+		return "unsupported block size";
+	case E_INODE:
+		return "bad inode number";
+	case E_EXTENT:
+		return "corrupt extent tree";
+	case E_DEPTH:
+		return "extent tree too deep";
+	case E_INLINE:
+		return "inline data not supported";
+	case E_ENCRYPTED:
+		return "encrypted inode";
+	case E_NOTDIR:
+		return "not a directory";
+	case E_NOENT:
+		return "no such file or directory";
+	case E_DIRENT:
+		return "corrupt directory entry";
+	case E_LOOP:
+		return "too many symlinks";
+	case E_HOLE:
+		return "hole or unwritten extent";
+	case E_ALIGN:
+		return "unaligned access";
+	case E_SYMLINK:
+		return "unsupported symlink";
+	default:
+		return err ? "error" : "ok";
 	}
 }
 
-static uint16_t le16(const uint8_t *p) { return (uint16_t)(p[0] | p[1] << 8); }
-static uint32_t le32(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
+static uint16_t le16(const uint8_t *p)
+{
+	return (uint16_t)(p[0] | p[1] << 8);
+}
 
-static int walk(struct ext4 *fs, uint64_t off, uint64_t len, bool strict, ext4_seg_fn fn, void *ctx, uint32_t buf_off, int level)
+static uint32_t le32(const uint8_t *p)
+{
+	return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
+}
+
+static int walk(struct ext4 *fs, uint64_t off, uint64_t len, bool strict, ext4_seg_fn fn, void *ctx,
+		uint32_t buf_off, int level)
 {
 	if ((off | len) & (EMMC_BLOCK - 1))
 		return E_ALIGN;
 	if (off > fs->bytes || len > fs->bytes - off)
 		return E_RANGE;
 	if (!fs->parent)
-		return fn(fs->first_lba + (uint32_t)(off / EMMC_BLOCK), (uint32_t)(len / EMMC_BLOCK), buf_off, ctx);
+		return fn(fs->first_lba + (uint32_t)(off / EMMC_BLOCK),
+			  (uint32_t)(len / EMMC_BLOCK), buf_off, ctx);
 	if (level > 4)
 		return E_DEPTH;
 	struct ext4 *p = fs->parent;
 	while (len) {
 		uint64_t lblk = off / p->bs, within = off % p->bs;
-		if (!fs->cache.valid || lblk < fs->cache.lblk || lblk >= fs->cache.lblk + fs->cache.count) {
+		if (!fs->cache.valid || lblk < fs->cache.lblk ||
+		    lblk >= fs->cache.lblk + fs->cache.count) {
 			uint64_t pblk, count;
 			uint32_t flags;
 			int r = ext4_map(p, &fs->backing, lblk, &pblk, &count, &flags);
@@ -100,7 +144,8 @@ static int walk(struct ext4 *fs, uint64_t off, uint64_t len, bool strict, ext4_s
 				return E_HOLE;
 			r = fn(UINT32_MAX, (uint32_t)(k / EMMC_BLOCK), buf_off, ctx);
 		} else {
-			r = walk(p, (fs->cache.pblk + skip) * p->bs + within, k, strict, fn, ctx, buf_off, level + 1);
+			r = walk(p, (fs->cache.pblk + skip) * p->bs + within, k, strict, fn, ctx,
+				 buf_off, level + 1);
 		}
 		if (r)
 			return r;
@@ -153,13 +198,15 @@ static int open_common(struct ext4 *fs)
 	fs->inodes_per_group = le32(sb + 0x28);
 	fs->inode_size = le32(sb + 0x4c) ? le16(sb + 0x58) : 128;
 	fs->desc_size = (fs->incompat & INCOMPAT_64BIT) ? le16(sb + 0xfe) : 32;
-	fs->blocks = le32(sb + 0x04) | ((fs->incompat & INCOMPAT_64BIT) ? (uint64_t)le32(sb + 0x150) << 32 : 0);
+	fs->blocks = le32(sb + 0x04) |
+		     ((fs->incompat & INCOMPAT_64BIT) ? (uint64_t)le32(sb + 0x150) << 32 : 0);
 	memcpy(fs->label, sb + 0x78, 16);
 	fs->label[16] = 0;
 	if (fs->incompat & ~INCOMPAT_READABLE)
 		return E_FEATURE;
-	if (!fs->inodes_per_group || fs->inode_size < 128 || fs->inode_size > EMMC_BLOCK || (fs->inode_size & (fs->inode_size - 1)) ||
-	    fs->desc_size < 32 || fs->desc_size > 64 || (fs->desc_size & (fs->desc_size - 1)))
+	if (!fs->inodes_per_group || fs->inode_size < 128 || fs->inode_size > EMMC_BLOCK ||
+	    (fs->inode_size & (fs->inode_size - 1)) || fs->desc_size < 32 || fs->desc_size > 64 ||
+	    (fs->desc_size & (fs->desc_size - 1)))
 		return E_FEATURE;
 	if (fs->blocks * fs->bs > fs->bytes)
 		return E_RANGE;
@@ -176,7 +223,8 @@ int ext4_open_lba(struct ext4 *fs, const char *name, uint32_t first_lba, uint32_
 	return open_common(fs);
 }
 
-int ext4_open_file(struct ext4 *fs, const char *name, struct ext4 *parent, const struct ext4_inode *file)
+int ext4_open_file(struct ext4 *fs, const char *name, struct ext4 *parent,
+		   const struct ext4_inode *file)
 {
 	memset(fs, 0, sizeof *fs);
 	fs->name = name;
@@ -192,7 +240,8 @@ int ext4_read_inode(struct ext4 *fs, uint32_t ino, struct ext4_inode *in)
 		return E_INODE;
 	uint32_t group = (ino - 1) / fs->inodes_per_group, index = (ino - 1) % fs->inodes_per_group;
 	uint8_t s[EMMC_BLOCK];
-	uint64_t d = (uint64_t)(fs->first_data_block + 1) * fs->bs + (uint64_t)group * fs->desc_size;
+	uint64_t d =
+		(uint64_t)(fs->first_data_block + 1) * fs->bs + (uint64_t)group * fs->desc_size;
 	int r = vol_read(fs, d & ~(uint64_t)(EMMC_BLOCK - 1), EMMC_BLOCK, s);
 	if (r)
 		return r;
@@ -224,8 +273,8 @@ static int check_readable(const struct ext4_inode *in)
 
 /* An ext2/ext3 file: twelve direct block numbers, then one single, one
  * double and one triple indirect block. A 0 is a hole. */
-static int map_blocks(struct ext4 *fs, const struct ext4_inode *in, uint64_t lblk, uint64_t *pblk, uint64_t *count,
-		      uint32_t *flags)
+static int map_blocks(struct ext4 *fs, const struct ext4_inode *in, uint64_t lblk, uint64_t *pblk,
+		      uint64_t *count, uint32_t *flags)
 {
 	uint64_t per = fs->bs / 4, span = 1;
 	uint32_t b;
@@ -261,7 +310,8 @@ static int map_blocks(struct ext4 *fs, const struct ext4_inode *in, uint64_t lbl
 	return 0;
 }
 
-int ext4_map(struct ext4 *fs, const struct ext4_inode *in, uint64_t lblk, uint64_t *pblk, uint64_t *count, uint32_t *flags)
+int ext4_map(struct ext4 *fs, const struct ext4_inode *in, uint64_t lblk, uint64_t *pblk,
+	     uint64_t *count, uint32_t *flags)
 {
 	int r = check_readable(in);
 	if (r)
@@ -359,7 +409,8 @@ int ext4_read(struct ext4 *fs, const struct ext4_inode *in, uint64_t off, void *
 	return (int)done;
 }
 
-typedef bool (*dirent_fn)(const uint8_t *name, unsigned len, uint32_t ino, unsigned type, void *ctx);
+typedef bool (*dirent_fn)(const uint8_t *name, unsigned len, uint32_t ino, unsigned type,
+			  void *ctx);
 
 static int scan_dir(struct ext4 *fs, const struct ext4_inode *dir, dirent_fn fn, void *ctx)
 {
@@ -387,7 +438,9 @@ static int scan_dir(struct ext4 *fs, const struct ext4_inode *dir, dirent_fn fn,
 			uint8_t nlen = d[6];
 			if (rec < 8 || (rec & 3) || o + rec > fs->bs || 8u + nlen > rec)
 				return E_DIRENT;
-			if (ino && nlen && fn(d + 8, nlen, ino, (fs->incompat & INCOMPAT_FILETYPE) ? d[7] : 0, ctx))
+			if (ino && nlen &&
+			    fn(d + 8, nlen, ino, (fs->incompat & INCOMPAT_FILETYPE) ? d[7] : 0,
+			       ctx))
 				return 0;
 			o += rec;
 		}
@@ -396,7 +449,11 @@ static int scan_dir(struct ext4 *fs, const struct ext4_inode *dir, dirent_fn fn,
 	return 0;
 }
 
-struct find { const char *name; unsigned len; uint32_t ino; };
+struct find {
+	const char *name;
+	unsigned len;
+	uint32_t ino;
+};
 
 static bool find_fn(const uint8_t *name, unsigned len, uint32_t ino, unsigned type, void *ctx)
 {
@@ -483,7 +540,10 @@ int ext4_lookup(struct ext4 *fs, const char *path, struct ext4_inode *in)
 	}
 }
 
-struct list { ext4_dir_fn fn; void *ctx; };
+struct list {
+	ext4_dir_fn fn;
+	void *ctx;
+};
 
 static bool list_fn(const uint8_t *name, unsigned len, uint32_t ino, unsigned type, void *ctx)
 {

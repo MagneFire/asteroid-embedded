@@ -6,27 +6,27 @@
  * with the status bits that ended it. */
 #include "asteroid.h"
 
-#define LRAM		IOS_BASE
-#define FIFOPTR		(IOS_BASE + 0x100)
-#define FIFOCFG		(IOS_BASE + 0x104)
-#define FIFOTHR		(IOS_BASE + 0x108)
-#define FUPD		(IOS_BASE + 0x10c)
-#define FIFOCTR		(IOS_BASE + 0x110)
-#define CFG		(IOS_BASE + 0x118)
-#define IOINTCTL	(IOS_BASE + 0x120)
-#define INTEN		(IOS_BASE + 0x200)
-#define INTSTAT		(IOS_BASE + 0x204)
-#define INTCLR		(IOS_BASE + 0x208)
+#define LRAM     IOS_BASE
+#define FIFOPTR  (IOS_BASE + 0x100)
+#define FIFOCFG  (IOS_BASE + 0x104)
+#define FIFOTHR  (IOS_BASE + 0x108)
+#define FUPD     (IOS_BASE + 0x10c)
+#define FIFOCTR  (IOS_BASE + 0x110)
+#define CFG      (IOS_BASE + 0x118)
+#define IOINTCTL (IOS_BASE + 0x120)
+#define INTEN    (IOS_BASE + 0x200)
+#define INTSTAT  (IOS_BASE + 0x204)
+#define INTCLR   (IOS_BASE + 0x208)
 
-#define CFG_SPI		BIT(0)
-#define CFG_IFCEN	BIT(31)
-#define FIFO_BASE	0x80u
-#define RO_BASE		0x78u
-#define FIFO_END	0x100u
-#define FIFOCFG_VALUE	((RO_BASE / 8) << 24 | (FIFO_END / 8) << 8 | FIFO_BASE / 8)
-#define FIFO_THRESHOLD	50u
-#define FUPD_UPDATE	BIT(0)
-#define IOINTCLR_ALL	BIT(16)
+#define CFG_SPI        BIT(0)
+#define CFG_IFCEN      BIT(31)
+#define FIFO_BASE      0x80u
+#define RO_BASE        0x78u
+#define FIFO_END       0x100u
+#define FIFOCFG_VALUE  ((RO_BASE / 8) << 24 | (FIFO_END / 8) << 8 | FIFO_BASE / 8)
+#define FIFO_THRESHOLD 50u
+#define FUPD_UPDATE    BIT(0)
+#define IOINTCLR_ALL   BIT(16)
 
 static void (*handler)(uint32_t status);
 static uint32_t interrupts;
@@ -89,4 +89,7 @@ void ios_stage(const uint8_t *direct, unsigned dn, const uint8_t *fifo, unsigned
 	writel(fn, FIFOCTR);
 }
 
-uint32_t ios_interrupts(void) { return interrupts; }
+uint32_t ios_interrupts(void)
+{
+	return interrupts;
+}

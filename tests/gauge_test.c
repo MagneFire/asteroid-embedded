@@ -4,7 +4,13 @@
 #include "soc/charge_policy.h"
 
 static int failures;
-#define CHECK(x) do { if (!(x)) { printf("%s:%d: %s\n", __FILE__, __LINE__, #x); failures++; } } while (0)
+#define CHECK(x)                                                       \
+	do {                                                           \
+		if (!(x)) {                                            \
+			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
+			failures++;                                    \
+		}                                                      \
+	} while (0)
 
 int main(void)
 {
@@ -58,7 +64,13 @@ int main(void)
 
 	/* Too hot stops, and needs a degree to start again. */
 	struct charge_policy p = { 0 };
-	struct charge_input in = { .now_ms = 100000, .valid = true, .current_valid = true, .temp = 300, .percent = 50, .mv = 3800, .charge_ma = 100 };
+	struct charge_input in = { .now_ms = 100000,
+				   .valid = true,
+				   .current_valid = true,
+				   .temp = 300,
+				   .percent = 50,
+				   .mv = 3800,
+				   .charge_ma = 100 };
 	CHECK(!charge_policy_step(&p, &in));
 	in.temp = 530;
 	CHECK(charge_policy_step(&p, &in));
@@ -89,11 +101,18 @@ int main(void)
 	/* Nothing known, no charging. */
 	in.valid = false;
 	CHECK(charge_policy_step(&p, &in));
-	CHECK(!charge_temp_plausible(-200) && !charge_temp_plausible(800) && charge_temp_plausible(250));
+	CHECK(!charge_temp_plausible(-200) && !charge_temp_plausible(800) &&
+	      charge_temp_plausible(250));
 
 	/* The rate: reduced over 4.1 V, back at 3.9 V. */
 	p = (struct charge_policy){ 0 };
-	in = (struct charge_input){ .now_ms = 100000, .valid = true, .current_valid = true, .temp = 300, .percent = 50, .mv = 4100, .charge_ma = 100 };
+	in = (struct charge_input){ .now_ms = 100000,
+				    .valid = true,
+				    .current_valid = true,
+				    .temp = 300,
+				    .percent = 50,
+				    .mv = 4100,
+				    .charge_ma = 100 };
 	charge_policy_step(&p, &in);
 	CHECK(!p.reduced);
 	in.mv = 4101;
@@ -108,7 +127,13 @@ int main(void)
 
 	/* Full by low charge current, only that direction, and again from 98 %. */
 	p = (struct charge_policy){ 0 };
-	in = (struct charge_input){ .now_ms = 100000, .valid = true, .current_valid = true, .temp = 300, .percent = 99, .mv = 4300, .charge_ma = 10 };
+	in = (struct charge_input){ .now_ms = 100000,
+				    .valid = true,
+				    .current_valid = true,
+				    .temp = 300,
+				    .percent = 99,
+				    .mv = 4300,
+				    .charge_ma = 10 };
 	CHECK(!charge_policy_step(&p, &in));
 	in.percent = 100;
 	in.charge_ma = -10;
@@ -128,12 +153,24 @@ int main(void)
 
 	/* Already full at the first reading, long after the timer started. */
 	p = (struct charge_policy){ 0 };
-	in = (struct charge_input){ .now_ms = 4000000, .valid = true, .current_valid = true, .temp = 300, .percent = 100, .mv = 4300, .charge_ma = 200 };
+	in = (struct charge_input){ .now_ms = 4000000,
+				    .valid = true,
+				    .current_valid = true,
+				    .temp = 300,
+				    .percent = 100,
+				    .mv = 4300,
+				    .charge_ma = 200 };
 	CHECK(!charge_policy_step(&p, &in));
 
 	/* Full by time, counted from reaching 100 %. */
 	p = (struct charge_policy){ 0 };
-	in = (struct charge_input){ .now_ms = 100000, .valid = true, .current_valid = true, .temp = 300, .percent = 90, .mv = 4300, .charge_ma = 200 };
+	in = (struct charge_input){ .now_ms = 100000,
+				    .valid = true,
+				    .current_valid = true,
+				    .temp = 300,
+				    .percent = 90,
+				    .mv = 4300,
+				    .charge_ma = 200 };
 	CHECK(!charge_policy_step(&p, &in));
 	in.now_ms += 3000000;
 	in.percent = 99;

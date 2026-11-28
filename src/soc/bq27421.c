@@ -35,7 +35,8 @@ int bq27421_read(const struct bq27421_io *io, struct bq27421_reading *r)
 	    (e = word(io, BQ27421_SOC, &soc)))
 		return e;
 	/* Temperature in 0.1 K. */
-	*r = (struct bq27421_reading){ mv, flags, (uint8_t)(soc > 100 ? 100 : soc), (int16_t)cur, (int16_t)(t - 2732) };
+	*r = (struct bq27421_reading){ mv, flags, (uint8_t)(soc > 100 ? 100 : soc), (int16_t)cur,
+				       (int16_t)(t - 2732) };
 	return 0;
 }
 
@@ -45,15 +46,21 @@ static int sub(const struct bq27421_io *io, uint16_t cmd)
 	return io->write(BQ27421_CONTROL, b, 2);
 }
 
-static int byte_wr(const struct bq27421_io *io, uint8_t reg, uint8_t v) { return io->write(reg, &v, 1); }
+static int byte_wr(const struct bq27421_io *io, uint8_t reg, uint8_t v)
+{
+	return io->write(reg, &v, 1);
+}
 
-int bq27421_seal(const struct bq27421_io *io) { return sub(io, BQ27421_SEALED); }
+int bq27421_seal(const struct bq27421_io *io)
+{
+	return sub(io, BQ27421_SEALED);
+}
 
-#define ENTER_TRIES	10
-#define EXIT_TRIES	100
-#define CFG_WAIT_MS	100
-#define UNSEAL_WAIT_MS	100
-#define BLOCK_WAIT_MS	10
+#define ENTER_TRIES    10
+#define EXIT_TRIES     100
+#define CFG_WAIT_MS    100
+#define UNSEAL_WAIT_MS 100
+#define BLOCK_WAIT_MS  10
 
 static int cfgupdate(const struct bq27421_io *io, bool on)
 {
@@ -81,7 +88,8 @@ static int mem_byte(const struct bq27421_io *io, uint8_t cls, uint8_t off, uint8
 	if ((r = byte_wr(io, BQ27421_DATA_CLASS, cls)) || (r = byte_wr(io, BQ27421_DATA_BLOCK, 0)))
 		return r;
 	io->wait_ms(BLOCK_WAIT_MS);
-	if ((r = io->read(BQ27421_BLOCK_SUM, &sum, 1)) || (r = io->read((uint8_t)(BQ27421_BLOCK_DATA + off), &old, 1)))
+	if ((r = io->read(BQ27421_BLOCK_SUM, &sum, 1)) ||
+	    (r = io->read((uint8_t)(BQ27421_BLOCK_DATA + off), &old, 1)))
 		return r;
 	uint8_t now = (uint8_t)((old & ~mask) | (v & mask));
 	if ((r = byte_wr(io, (uint8_t)(BQ27421_BLOCK_DATA + off), now)))
@@ -101,7 +109,8 @@ int bq27421_power_off_data(const struct bq27421_io *io)
 	if (status & BQ27421_STATUS_SS)
 		return -5;
 	if ((r = cfgupdate(io, true)) || (r = byte_wr(io, BQ27421_BLOCK_CTRL, 0)) ||
-	    (r = mem_byte(io, BQ27421_CLASS_REGISTERS, 0, 0x05, 0)) || (r = mem_byte(io, BQ27421_CLASS_STATE, 2, 0x80, 0)))
+	    (r = mem_byte(io, BQ27421_CLASS_REGISTERS, 0, 0x05, 0)) ||
+	    (r = mem_byte(io, BQ27421_CLASS_STATE, 2, 0x80, 0)))
 		return r;
 	return cfgupdate(io, false);
 }

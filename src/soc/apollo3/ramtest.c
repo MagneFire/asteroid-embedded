@@ -11,8 +11,15 @@
 #include "ui/ui.h"
 #include "input/touch.h"
 
-int flash_erase_page(uint32_t addr) { return -1; }
-int flash_program(uint32_t addr, const uint32_t *words, uint32_t n) { return -1; }
+int flash_erase_page(uint32_t addr)
+{
+	return -1;
+}
+
+int flash_program(uint32_t addr, const uint32_t *words, uint32_t n)
+{
+	return -1;
+}
 
 static const uint16_t colours[] = { 0xf800, 0x07e0, 0x001f, 0xffff, 0xffe0, 0x07ff, 0xf81f, 0x7bef };
 
@@ -60,14 +67,15 @@ int main(int argc, char **argv)
 	power_key_irq_init();
 	bool motor = board->motor && board->motor->init();
 	bool touch = board->touch && board->touch->init();
-	log_printf("ramtest: motor %s, touch %s\n", motor ? "up" : "missing", touch ? "up" : "missing");
+	log_printf("ramtest: motor %s, touch %s\n", motor ? "up" : "missing",
+		   touch ? "up" : "missing");
 	bool shown = display_init();
 	if (shown) {
 		display_set_brightness(60);
 		bars(0);
 		display_show();
-		log_printf("ramtest: bars drawn, frames %lu, te waits %lu, te timeouts %lu\n", display_frames(),
-			   display_waits(), display_timeouts());
+		log_printf("ramtest: bars drawn, frames %lu, te waits %lu, te timeouts %lu\n",
+			   display_frames(), display_waits(), display_timeouts());
 	}
 	unsigned keys = ~0u, shift = 0;
 	uint32_t next = time_ms() + 2000, buzz_end = 0;
@@ -92,7 +100,8 @@ int main(int argc, char **argv)
 			if (t.event == TOUCH_DOWN)
 				log_printf("ramtest: touch down at %d,%d\n", t.x, t.y);
 			else if (t.event == TOUCH_UP)
-				log_printf("ramtest: touch up at %d,%d, x %d..%d, y %d..%d\n", t.x, t.y, x0, x1, y0, y1);
+				log_printf("ramtest: touch up at %d,%d, x %d..%d, y %d..%d\n", t.x,
+					   t.y, x0, x1, y0, y1);
 		}
 		if (buzzing && (int32_t)(time_ms() - buzz_end) >= 0) {
 			board->motor->set(false);
@@ -100,7 +109,8 @@ int main(int argc, char **argv)
 		}
 		unsigned now = gpio_get(board->key_gpio[0]) | gpio_get(board->key_gpio[1]) << 1;
 		if (now != keys) {
-			log_printf("ramtest: %lu ms, upper key %u, lower key %u\n", time_ms(), now & 1, now >> 1);
+			log_printf("ramtest: %lu ms, upper key %u, lower key %u\n", time_ms(),
+				   now & 1, now >> 1);
 			if (motor && keys != ~0u && !(now & 1) && (keys & 1)) {
 				board->motor->set(true);
 				buzzing = true;
@@ -113,8 +123,10 @@ int main(int argc, char **argv)
 			if (shown && !touched)
 				bars(++shift);
 			if (shift % 5 == 0)
-				log_printf("ramtest: %lu ms, frame in %lu ms, frames %lu, te timeouts %lu\n", time_ms(),
-					   time_ms() - t0, display_frames(), display_timeouts());
+				log_printf(
+					"ramtest: %lu ms, frame in %lu ms, frames %lu, te timeouts %lu\n",
+					time_ms(), time_ms() - t0, display_frames(),
+					display_timeouts());
 			next += 2000;
 		}
 	}

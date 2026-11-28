@@ -9,43 +9,43 @@
 #include "sgx.h"
 #include "sgx_image.h"
 
-#define LIBRARY			"/lib/libsrv_init.so"
-#define SGX_HZ			192000000u
+#define LIBRARY "/lib/libsrv_init.so"
+#define SGX_HZ  192000000u
 
-#define REG(off)		(SGX_BASE + (off))
-#define CLKGATECTL		REG(0x000)
-#define CLKGATESTATUS		REG(0x004)
-#define CORE_ID			REG(0x010)
-#define CORE_REVISION		REG(0x014)
-#define SOFT_RESET		REG(0x080)
-#define SOFT_RESET_BIF		BIT(0)
-#define SOFT_RESET_ALL		0x7fu
-#define EVENT_HOST_CLEAR2	REG(0x114)
-#define EVENT_STATUS2		REG(0x118)
-#define EVENT_STATUS		REG(0x12c)
-#define EVENT_HOST_ENABLE	REG(0x130)
-#define EVENT_HOST_CLEAR	REG(0x134)
-#define EVENT_SW		BIT(14)
-#define EVENT_MASTER		BIT(31)
-#define EVENT_KICK		REG(0xac8)
-#define BIF_CTRL		REG(0xc00)
-#define BIF_CTRL_INVALDC	BIT(3)
-#define BIF_INT_STAT		REG(0xc04)
-#define BIF_FAULT_MASK		0x3fffu
-#define BIF_FAULT		REG(0xc08)
-#define BIF_DIR_LIST_BASE0	REG(0xc84)
-#define BIF_MEM_REQ_STAT	REG(0xca8)
-#define OCP_REVISION		REG(0xfe00)
-#define OCP_SYSCONFIG		REG(0xfe10)
-#define OCP_SMART_IDLE_STANDBY	0x28u
-#define OCP_IRQSTATUS_2		REG(0xfe38)
-#define OCP_IRQENABLE_SET_2	REG(0xfe44)
-#define OCP_IRQENABLE_CLR_2	REG(0xfe50)
+#define REG(off)               (SGX_BASE + (off))
+#define CLKGATECTL             REG(0x000)
+#define CLKGATESTATUS          REG(0x004)
+#define CORE_ID                REG(0x010)
+#define CORE_REVISION          REG(0x014)
+#define SOFT_RESET             REG(0x080)
+#define SOFT_RESET_BIF         BIT(0)
+#define SOFT_RESET_ALL         0x7fu
+#define EVENT_HOST_CLEAR2      REG(0x114)
+#define EVENT_STATUS2          REG(0x118)
+#define EVENT_STATUS           REG(0x12c)
+#define EVENT_HOST_ENABLE      REG(0x130)
+#define EVENT_HOST_CLEAR       REG(0x134)
+#define EVENT_SW               BIT(14)
+#define EVENT_MASTER           BIT(31)
+#define EVENT_KICK             REG(0xac8)
+#define BIF_CTRL               REG(0xc00)
+#define BIF_CTRL_INVALDC       BIT(3)
+#define BIF_INT_STAT           REG(0xc04)
+#define BIF_FAULT_MASK         0x3fffu
+#define BIF_FAULT              REG(0xc08)
+#define BIF_DIR_LIST_BASE0     REG(0xc84)
+#define BIF_MEM_REQ_STAT       REG(0xca8)
+#define OCP_REVISION           REG(0xfe00)
+#define OCP_SYSCONFIG          REG(0xfe10)
+#define OCP_SMART_IDLE_STANDBY 0x28u
+#define OCP_IRQSTATUS_2        REG(0xfe38)
+#define OCP_IRQENABLE_SET_2    REG(0xfe44)
+#define OCP_IRQENABLE_CLR_2    REG(0xfe50)
 
-#define SGX_FCLK		BIT(1)
-#define SGX_ICLK		BIT(0)
-#define CLKSEL_192M		4u
-#define CLKGATE_AUTO		0x00222220u
+#define SGX_FCLK     BIT(1)
+#define SGX_ICLK     BIT(0)
+#define CLKSEL_192M  4u
+#define CLKGATE_AUTO 0x00222220u
 
 /* The words of the block the host and the microkernel share. */
 enum {
@@ -67,25 +67,26 @@ enum {
 	HOST_ASSERT_FAIL,
 	HOST_WORDS = 19
 };
-#define INIT_COMPLETE		BIT(0)
-#define POWER_OFF_COMPLETE	BIT(3)
-#define INTERRUPT_ACTIVE_POWER	BIT(1)
-#define INTERRUPT_IDLE		BIT(2)
 
-#define POWER_OFF		1u
-#define MISC_READY		1u
-#define MISC_STRUCT_SIZES	2u
-#define BUILD_OPTIONS		0x0016801cu
+#define INIT_COMPLETE          BIT(0)
+#define POWER_OFF_COMPLETE     BIT(3)
+#define INTERRUPT_ACTIVE_POWER BIT(1)
+#define INTERRUPT_IDLE         BIT(2)
 
-#define HW_WAIT_US		1000000u
-#define RESET_US		200000u
-#define DRAIN_US		10000u
+#define POWER_OFF         1u
+#define MISC_READY        1u
+#define MISC_STRUCT_SIZES 2u
+#define BUILD_OPTIONS     0x0016801cu
+
+#define HW_WAIT_US 1000000u
+#define RESET_US   200000u
+#define DRAIN_US   10000u
 
 #ifdef HOST_TEST
 extern uint8_t *sgx_host_pool;
-#define POOL			sgx_host_pool
+#define POOL sgx_host_pool
 #else
-#define POOL			((uint8_t *)SGX_MEM_BASE)
+#define POOL ((uint8_t *)SGX_MEM_BASE)
 #endif
 
 static struct sgx_mem mem;
@@ -197,9 +198,15 @@ static void run_script(unsigned which)
 }
 
 /* A hundred of the GPU's clocks, which each reset step is given. */
-static void settle(void) { delay_us(2); }
+static void settle(void)
+{
+	delay_us(2);
+}
 
-static uint32_t *pool_word(uint32_t phys) { return (uint32_t *)(void *)(mem.base + (phys - mem.phys)); }
+static uint32_t *pool_word(uint32_t phys)
+{
+	return (uint32_t *)(void *)(mem.base + (phys - mem.phys));
+}
 
 static uint32_t left(uint32_t t0)
 {
@@ -255,8 +262,8 @@ static bool reset(void)
 			dsb();
 		}
 		if (!ok || readl(BIF_INT_STAT) & BIF_FAULT_MASK) {
-			log_printf("sgx: reset not done after %u requests, bif %08lx, in %lu us\n", n, readl(BIF_INT_STAT),
-				   time_us() - t0);
+			log_printf("sgx: reset not done after %u requests, bif %08lx, in %lu us\n",
+				   n, readl(BIF_INT_STAT), time_us() - t0);
 			return false;
 		}
 		reset_once = true;
@@ -284,7 +291,8 @@ static void quiesce(void)
 		/* A reset or a cut clock in the middle of a bus transfer can
 		 * hang the interconnect, so what is out is let finish first. */
 		if (!wait_reg(BIF_MEM_REQ_STAT, 0xff, 0, DRAIN_US))
-			log_printf("sgx: memory requests still out at the halt, %08lx\n", readl(BIF_MEM_REQ_STAT));
+			log_printf("sgx: memory requests still out at the halt, %08lx\n",
+				   readl(BIF_MEM_REQ_STAT));
 		writel(SOFT_RESET_ALL, SOFT_RESET);
 		settle();
 		if (built)
@@ -354,10 +362,11 @@ static bool command(unsigned type, uint32_t arg, uint32_t cache)
 
 void sgx_log_state(void)
 {
-	static const uint16_t regs[] = { 0x000, 0x004, 0x118, 0x12c, 0x4e0, 0x4e4, 0x658, 0xa74, 0xc04, 0xc08, 0x624, 0x628,
-					 0x630, 0x734, 0xaa4, 0xaa8, 0xb08, 0xb14, 0xb0c, 0xb18, 0xb10, 0xb1c };
-	if (!powered || (readl(PRM_SGX + PM_PWSTST) & 3) != 3 || !(readl(CM_SGX + CM_FCLKEN) & SGX_FCLK) ||
-	    !(readl(CM_SGX + CM_ICLKEN) & SGX_ICLK)) {
+	static const uint16_t regs[] = { 0x000, 0x004, 0x118, 0x12c, 0x4e0, 0x4e4, 0x658, 0xa74,
+					 0xc04, 0xc08, 0x624, 0x628, 0x630, 0x734, 0xaa4, 0xaa8,
+					 0xb08, 0xb14, 0xb0c, 0xb18, 0xb10, 0xb1c };
+	if (!powered || (readl(PRM_SGX + PM_PWSTST) & 3) != 3 ||
+	    !(readl(CM_SGX + CM_FCLKEN) & SGX_FCLK) || !(readl(CM_SGX + CM_ICLKEN) & SGX_ICLK)) {
 		log_printf("sgx: off\n");
 		return;
 	}
@@ -367,8 +376,8 @@ void sgx_log_state(void)
 		return;
 	for (unsigned i = 0; i < HOST_WORDS; i++)
 		log_printf("sgx: host %u = %08lx\n", i, host[i]);
-	log_printf("sgx: queue write %lu read %lu, kicker %lu, events %lu, stray %lu\n", ccb_ctl[0], ccb_ctl[1], *kicker,
-		   events, stray);
+	log_printf("sgx: queue write %lu read %lu, kicker %lu, events %lu, stray %lu\n", ccb_ctl[0],
+		   ccb_ctl[1], *kicker, events, stray);
 	/* The trace is a ring of four words a step behind two words that
 	 * say where it is. */
 	const uint32_t *trace = sgx_ptr(&mem, img.trace);
@@ -376,18 +385,31 @@ void sgx_log_state(void)
 	for (unsigned i = 0; i < 512; i++) {
 		const uint32_t *e = trace + 2 + i * 4;
 		if (e[0] | e[1] | e[2] | e[3])
-			log_printf("sgx: trace %u: %08lx %08lx %08lx %08lx\n", i, e[0], e[1], e[2], e[3]);
+			log_printf("sgx: trace %u: %08lx %08lx %08lx %08lx\n", i, e[0], e[1], e[2],
+				   e[3]);
 		wdt_feed();
 	}
 }
 
-bool sgx_running(void) { return running; }
+bool sgx_running(void)
+{
+	return running;
+}
 
-bool sgx_failed(void) { return failed; }
+bool sgx_failed(void)
+{
+	return failed;
+}
 
-uint32_t sgx_generation(void) { return generation; }
+uint32_t sgx_generation(void)
+{
+	return generation;
+}
 
-struct sgx_mem *sgx_memory(void) { return built ? &mem : NULL; }
+struct sgx_mem *sgx_memory(void)
+{
+	return built ? &mem : NULL;
+}
 
 void sgx_wait_irq(void)
 {
@@ -441,7 +463,8 @@ bool sgx_start(void)
 	held = 0;
 	kick();
 	if (!wait_word(&host[HOST_INIT_STATUS], INIT_COMPLETE, HW_WAIT_US)) {
-		log_printf("sgx: microkernel did not start, core %08lx revision %08lx\n", core_id, core_revision);
+		log_printf("sgx: microkernel did not start, core %08lx revision %08lx\n", core_id,
+			   core_revision);
 		sgx_log_state();
 		quiesce();
 		return false;
@@ -452,7 +475,8 @@ bool sgx_start(void)
 	failed = false;
 	running = true;
 	start_us = time_us() - t0;
-	log_printf("sgx: core %08lx revision %08lx, microkernel up in %lu us\n", core_id, core_revision, start_us);
+	log_printf("sgx: core %08lx revision %08lx, microkernel up in %lu us\n", core_id,
+		   core_revision, start_us);
 	return true;
 }
 
@@ -462,7 +486,8 @@ bool sgx_stop(void)
 		return true;
 	running = false;
 	host[HOST_POWER_STATUS] = 0;
-	if (!command(SGX_CMD_POWER, POWER_OFF, 0) || !wait_word(&host[HOST_POWER_STATUS], POWER_OFF_COMPLETE, HW_WAIT_US) ||
+	if (!command(SGX_CMD_POWER, POWER_OFF, 0) ||
+	    !wait_word(&host[HOST_POWER_STATUS], POWER_OFF_COMPLETE, HW_WAIT_US) ||
 	    !wait_reg(CLKGATESTATUS, 0xffffffff, 0, HW_WAIT_US)) {
 		log_printf("sgx: microkernel did not stop\n");
 		sgx_log_state();
@@ -476,18 +501,23 @@ bool sgx_stop(void)
 	return true;
 }
 
-void sgx_halt(void) { quiesce(); }
+void sgx_halt(void)
+{
+	quiesce();
+}
 
 bool sgx_query(struct sgx_info *info)
 {
-	static const uint32_t sizes[13] = { 1304, 1128, 1204, 268, 136, 68, 64, 1040, 52, 76, 228, 76, 32 };
+	static const uint32_t sizes[13] = { 1304, 1128, 1204, 268, 136, 68, 64,
+					    1040, 52,   76,   228, 76,  32 };
 	if (!running)
 		return false;
 	volatile uint32_t *misc = sgx_ptr(&mem, img.misc);
 	for (unsigned i = 1; i < 21; i++)
 		misc[i] = 0;
 	misc[0] = MISC_STRUCT_SIZES;
-	if (!command(SGX_CMD_GETMISCINFO, img.misc, 0) || !wait_word(&misc[0], MISC_READY, HW_WAIT_US)) {
+	if (!command(SGX_CMD_GETMISCINFO, img.misc, 0) ||
+	    !wait_word(&misc[0], MISC_READY, HW_WAIT_US)) {
 		log_printf("sgx: no answer to the query\n");
 		sgx_log_state();
 		quiesce();
@@ -504,7 +534,8 @@ bool sgx_query(struct sgx_info *info)
 	info->structs_match = misc[7] == BUILD_OPTIONS;
 	for (unsigned i = 0; i < 13; i++)
 		if (misc[8 + i] != sizes[i]) {
-			log_printf("sgx: struct %u is %lu bytes to the microkernel, %lu here\n", i, misc[8 + i], sizes[i]);
+			log_printf("sgx: struct %u is %lu bytes to the microkernel, %lu here\n", i,
+				   misc[8 + i], sizes[i]);
 			info->structs_match = false;
 		}
 	return true;

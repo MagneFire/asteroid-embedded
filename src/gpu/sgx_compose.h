@@ -23,5 +23,6 @@ bool sgx_compose_settle(void);
 struct sgx_region {
 	uint32_t addr, size;
 };
+
 void sgx_compose_regions(const struct sgx_region *r, unsigned n);
 #endif

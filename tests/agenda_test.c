@@ -29,9 +29,11 @@ int kv_set(const char *key, const void *val, unsigned len)
 	return 0;
 }
 
-static struct agenda_event ev(unsigned y, unsigned m, unsigned d, unsigned start, unsigned end, const char *title)
+static struct agenda_event ev(unsigned y, unsigned m, unsigned d, unsigned start, unsigned end,
+			      const char *title)
 {
-	struct agenda_event e = { (uint16_t)y, (uint8_t)m, (uint8_t)d, (uint16_t)start, (uint16_t)end, "" };
+	struct agenda_event e = { (uint16_t)y,     (uint8_t)m,    (uint8_t)d,
+				  (uint16_t)start, (uint16_t)end, "" };
 	strncpy(e.title, title, AGENDA_TITLE);
 	return e;
 }
@@ -50,7 +52,8 @@ int main(void)
 	v[1] = ev(2026, 1, 2, 0, 0, "");
 	memset(v[1].title, 'x', AGENDA_TITLE);
 	stored_len = (int)(2 * sizeof e);
-	CHECK(agenda_count() == 2 && !strcmp(title(0), "Stored") && strlen(title(1)) == AGENDA_TITLE - 1);
+	CHECK(agenda_count() == 2 && !strcmp(title(0), "Stored") &&
+	      strlen(title(1)) == AGENDA_TITLE - 1);
 	agenda_delete(1);
 	agenda_delete(0);
 	CHECK(agenda_count() == 0 && !agenda_get(0) && stored_len == 0);
@@ -67,7 +70,8 @@ int main(void)
 	e = ev(2026, 10, 31, 1200, 1260, "Before");
 	CHECK(agenda_set(AGENDA_EVENTS, &e) == 0);
 	CHECK(agenda_count() == 4 && kv_writes == 4 && agenda_serial() != s0);
-	CHECK(!strcmp(title(0), "Before") && !strcmp(title(1), "Run") && !strcmp(title(2), "Standup") && !strcmp(title(3), "Tomorrow"));
+	CHECK(!strcmp(title(0), "Before") && !strcmp(title(1), "Run") &&
+	      !strcmp(title(2), "Standup") && !strcmp(title(3), "Tomorrow"));
 
 	/* A day's events and the first of them. */
 	unsigned first = 99;
@@ -78,7 +82,8 @@ int main(void)
 	/* An edit takes the event out and puts it back in its place. */
 	e = ev(2026, 11, 13, 720, 780, "Run");
 	CHECK(agenda_set(1, &e) == 3);
-	CHECK(!strcmp(title(1), "Standup") && !strcmp(title(2), "Tomorrow") && !strcmp(title(3), "Run"));
+	CHECK(!strcmp(title(1), "Standup") && !strcmp(title(2), "Tomorrow") &&
+	      !strcmp(title(3), "Run"));
 	CHECK(agenda_count() == 4);
 	/* The same start goes by its end, then after the ones alike. */
 	e = ev(2026, 11, 13, 0, 10, "Short");
@@ -92,8 +97,9 @@ int main(void)
 	/* What is not a date or a time of day is refused and stores nothing. */
 	unsigned w = kv_writes;
 	struct agenda_event bad[] = {
-		ev(2026, 2, 29, 0, 0, "x"), ev(2026, 13, 1, 0, 0, "x"), ev(2026, 4, 31, 0, 0, "x"),
-		ev(1999, 1, 1, 0, 0, "x"), ev(2100, 1, 1, 0, 0, "x"), ev(2026, 1, 0, 0, 0, "x"),
+		ev(2026, 2, 29, 0, 0, "x"),   ev(2026, 13, 1, 0, 0, "x"),
+		ev(2026, 4, 31, 0, 0, "x"),   ev(1999, 1, 1, 0, 0, "x"),
+		ev(2100, 1, 1, 0, 0, "x"),    ev(2026, 1, 0, 0, 0, "x"),
 		ev(2026, 1, 1, 1440, 0, "x"), ev(2026, 1, 1, 0, 1440, "x"),
 	};
 	for (unsigned i = 0; i < ARRAY_SIZE(bad); i++)
@@ -123,13 +129,16 @@ int main(void)
 	CHECK(stored_len == (int)(AGENDA_EVENTS * sizeof e));
 	e = ev(2032, 1, 1, 0, 0, "One more");
 	CHECK(agenda_set(AGENDA_EVENTS, &e) < 0 && agenda_count() == AGENDA_EVENTS);
-	CHECK(agenda_set(0, &e) == AGENDA_EVENTS - 1 && !strcmp(title(AGENDA_EVENTS - 1), "One more"));
+	CHECK(agenda_set(0, &e) == AGENDA_EVENTS - 1 &&
+	      !strcmp(title(AGENDA_EVENTS - 1), "One more"));
 
 	/* The console's form. */
 	CHECK(agenda_parse("2026-11-12 09:30 10:15 Dentist at noon", &e));
-	CHECK(e.year == 2026 && e.month == 11 && e.day == 12 && e.start == 570 && e.end == 615 && !strcmp(e.title, "Dentist at noon"));
+	CHECK(e.year == 2026 && e.month == 11 && e.day == 12 && e.start == 570 && e.end == 615 &&
+	      !strcmp(e.title, "Dentist at noon"));
 	CHECK(agenda_parse("2026-11-12 09:30 10:15", &e) && !strcmp(e.title, AGENDA_UNTITLED));
-	CHECK(agenda_parse("2026-11-12  23:00   01:00  Late", &e) && e.start == 1380 && e.end == 60 && !strcmp(e.title, "Late"));
+	CHECK(agenda_parse("2026-11-12  23:00   01:00  Late", &e) && e.start == 1380 &&
+	      e.end == 60 && !strcmp(e.title, "Late"));
 	CHECK(!agenda_parse("2026-11-31 09:30 10:15 x", &e));
 	CHECK(!agenda_parse("2026-11-12 24:00 10:15 x", &e));
 	CHECK(!agenda_parse("2026-11-12 09:60 10:15 x", &e));
@@ -138,5 +147,7 @@ int main(void)
 	CHECK(!agenda_parse("26-11-12 09:30 10:15", &e));
 	CHECK(!agenda_parse("", &e));
 
-	return stub_failures != 0 ? (fprintf(stderr, "agenda_test: %d failures\n", stub_failures), 1) : (printf("agenda_test: ok\n"), 0);
+	return stub_failures != 0 ?
+		       (fprintf(stderr, "agenda_test: %d failures\n", stub_failures), 1) :
+		       (printf("agenda_test: ok\n"), 0);
 }

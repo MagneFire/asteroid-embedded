@@ -6,21 +6,21 @@
 #include "usb/usb_port.h"
 #include "config.h"
 
-#define ULPI_RUN		BIT(30)
-#define ULPI_WRITE		BIT(29)
-#define ULPI_MISC_A_SET		0x97
-#define ULPI_MISC_A_CLR		0x98
-#define ULPI_PHY_OVERRIDE	0x80
+#define ULPI_RUN                  BIT(30)
+#define ULPI_WRITE                BIT(29)
+#define ULPI_MISC_A_SET           0x97
+#define ULPI_MISC_A_CLR           0x98
+#define ULPI_PHY_OVERRIDE         0x80
 #define ULPI_MISC_A_VBUSVLDEXTSEL BIT(1)
-#define ULPI_MISC_A_VBUSVLDEXT	BIT(0)
-#define GEN2_SESS_VLD_CTRL_EN	BIT(7)
-#define USBCMD_SESS_VLD_CTRL	BIT(25)
-#define USBCMD_ASYNC_INTR	BIT(29)
-#define USBCMD_STP		BIT(30)
-#define PORTSC_PTS_ULPI		BIT(31)
-#define PORTSC_CCS		BIT(0)
-#define PORTSC_SUSP		BIT(7)
-#define PORTSC_PHCD		BIT(23)
+#define ULPI_MISC_A_VBUSVLDEXT    BIT(0)
+#define GEN2_SESS_VLD_CTRL_EN     BIT(7)
+#define USBCMD_SESS_VLD_CTRL      BIT(25)
+#define USBCMD_ASYNC_INTR         BIT(29)
+#define USBCMD_STP                BIT(30)
+#define PORTSC_PTS_ULPI           BIT(31)
+#define PORTSC_CCS                BIT(0)
+#define PORTSC_SUSP               BIT(7)
+#define PORTSC_PHCD               BIT(23)
 
 /* Both controller clocks are off, so no USB register may be touched. */
 static bool usb_clocks_off;
@@ -74,9 +74,15 @@ static bool controller_init(bool select)
 	return ok;
 }
 
-bool usb_port_init(void) { return controller_init(true); }
+bool usb_port_init(void)
+{
+	return controller_init(true);
+}
 
-const char *usb_port_attach(void) { return phy_select() ? "phy select" : NULL; }
+const char *usb_port_attach(void)
+{
+	return phy_select() ? "phy select" : NULL;
+}
 
 /* This comes from the port itself, as the controller only raises its
  * interrupts while the crystal runs: after an unplug the bus goes idle
@@ -94,7 +100,7 @@ bool usb_port_connected(void)
  * it up from scratch, as the vendor's reset does: block reset, controller
  * reset, PHY power-on reset around the board's PHY overrides, then the
  * stack. */
-#define PHY_POR			BIT(0)
+#define PHY_POR BIT(0)
 
 static bool clock_on(uint32_t cbcr)
 {
@@ -123,14 +129,19 @@ static void phy_reset(void)
 	dsb();
 }
 
-#define AHB2AHB_BYPASS		BIT(31)
+#define AHB2AHB_BYPASS BIT(31)
 
 /* The PHY's supplies, off as the vendor's unplugged collapse has them
  * and on before anything touches the PHY again. */
 static bool phy_rail_off[2];
+
 static bool phy_rails(bool on)
 {
-	static const struct { uint8_t id; uint32_t uv; } rail[2] = { { 10, 1800000 }, { 20, 3075000 } };
+	static const struct {
+		uint8_t id;
+		uint32_t uv;
+	} rail[2] = { { 10, 1800000 }, { 20, 3075000 } };
+
 	bool ok = true;
 	if (!board->usb_rails_off)
 		return true;
@@ -157,7 +168,8 @@ static void usb_clocks_gate(void)
 
 bool usb_port_rest(void)
 {
-	bool phcd = !ulpi_write(ULPI_MISC_A_CLR, ULPI_MISC_A_VBUSVLDEXTSEL | ULPI_MISC_A_VBUSVLDEXT);
+	bool phcd =
+		!ulpi_write(ULPI_MISC_A_CLR, ULPI_MISC_A_VBUSVLDEXTSEL | ULPI_MISC_A_VBUSVLDEXT);
 	if (phcd) {
 		writel(readl(USB_PORTSC) | PORTSC_PHCD, USB_PORTSC);
 		phcd = bits_wait(USB_PORTSC, PORTSC_PHCD, PORTSC_PHCD);
@@ -180,7 +192,10 @@ bool usb_port_rest(void)
 	return phcd;
 }
 
-bool usb_port_resting(void) { return usb_clocks_off; }
+bool usb_port_resting(void)
+{
+	return usb_clocks_off;
+}
 
 const char *usb_port_restore(void)
 {

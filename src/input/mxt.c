@@ -8,17 +8,17 @@
 #include <string.h>
 #include "mxt.h"
 
-#define T9_DETECT	0x80
-#define T9_PRESS	0x40
-#define T9_RELEASE	0x20
-#define T9_SUPPRESS	0x02
-#define T9_WIDE_MIN	0x04
-#define T100_DETECT	0x80
-#define T100_TYPE	0x70
-#define T100_PALM	0x60
-#define T100_EVENT	0x0f
-#define T100_SUPPRESS	3
-#define T100_RELEASE	5
+#define T9_DETECT     0x80
+#define T9_PRESS      0x40
+#define T9_RELEASE    0x20
+#define T9_SUPPRESS   0x02
+#define T9_WIDE_MIN   0x04
+#define T100_DETECT   0x80
+#define T100_TYPE     0x70
+#define T100_PALM     0x60
+#define T100_EVENT    0x0f
+#define T100_SUPPRESS 3
+#define T100_RELEASE  5
 
 static unsigned address(const uint8_t *o)
 {
@@ -31,8 +31,11 @@ bool mxt_parse(uint8_t *table, unsigned n, struct mxt_map *m)
 	if (n > MXT_MAX_OBJECTS)
 		return false;
 	for (unsigned i = 1; i < n; i++)
-		for (unsigned j = i; j && address(table + (j - 1) * MXT_OBJECT_SIZE) > address(table + j * MXT_OBJECT_SIZE); j--) {
-			uint8_t t[MXT_OBJECT_SIZE], *a = table + (j - 1) * MXT_OBJECT_SIZE, *b = table + j * MXT_OBJECT_SIZE;
+		for (unsigned j = i; j && address(table + (j - 1) * MXT_OBJECT_SIZE) >
+						  address(table + j * MXT_OBJECT_SIZE);
+		     j--) {
+			uint8_t t[MXT_OBJECT_SIZE], *a = table + (j - 1) * MXT_OBJECT_SIZE,
+						    *b = table + j * MXT_OBJECT_SIZE;
 			memcpy(t, a, sizeof t);
 			memcpy(a, b, sizeof t);
 			memcpy(b, t, sizeof t);
@@ -104,11 +107,21 @@ bool mxt_power_write(const struct mxt_map *m, unsigned i, bool asleep, uint16_t 
 {
 	uint16_t base = 0;
 	switch (power_writes[i].object) {
-	case MXT_T7_POWER: base = m->t7_addr; break;
-	case MXT_T9_TOUCH: base = m->t9_addr; break;
-	case MXT_T42_SUPPRESS: base = m->t42_addr; break;
-	case MXT_T46_CTE: base = m->t46_addr; break;
-	case MXT_T62_NOISE: base = m->t62_addr; break;
+	case MXT_T7_POWER:
+		base = m->t7_addr;
+		break;
+	case MXT_T9_TOUCH:
+		base = m->t9_addr;
+		break;
+	case MXT_T42_SUPPRESS:
+		base = m->t42_addr;
+		break;
+	case MXT_T46_CTE:
+		base = m->t46_addr;
+		break;
+	case MXT_T62_NOISE:
+		base = m->t62_addr;
+		break;
 	}
 	if (!base || (m->t100_ids && power_writes[i].object != MXT_T7_POWER))
 		return false;
@@ -140,13 +153,27 @@ bool mxt_idle_write(const struct mxt_map *m, unsigned i, bool idle, uint16_t *ad
 {
 	uint16_t base = 0;
 	switch (idle_writes[i].object) {
-	case MXT_T7_POWER: base = m->t7_addr; break;
-	case MXT_T8_ACQUIRE: base = m->t8_addr; break;
-	case MXT_T42_SUPPRESS: base = m->t42_addr; break;
-	case MXT_T72_NOISE: base = m->t72_addr; break;
-	case MXT_T100_TOUCH: base = m->t100_addr; break;
-	case MXT_T104_AUXTOUCH: base = m->t104_addr; break;
-	case MXT_T111_SELFCAP: base = m->t111_addr; break;
+	case MXT_T7_POWER:
+		base = m->t7_addr;
+		break;
+	case MXT_T8_ACQUIRE:
+		base = m->t8_addr;
+		break;
+	case MXT_T42_SUPPRESS:
+		base = m->t42_addr;
+		break;
+	case MXT_T72_NOISE:
+		base = m->t72_addr;
+		break;
+	case MXT_T100_TOUCH:
+		base = m->t100_addr;
+		break;
+	case MXT_T104_AUXTOUCH:
+		base = m->t104_addr;
+		break;
+	case MXT_T111_SELFCAP:
+		base = m->t111_addr;
+		break;
 	}
 	if (!base)
 		return false;
@@ -172,7 +199,8 @@ bool mxt_wide(uint8_t range_hi)
 	return range_hi >= T9_WIDE_MIN;
 }
 
-bool mxt_decode(const struct mxt_map *m, const uint8_t *msg, bool wide_x, bool wide_y, struct mxt_touch *t)
+bool mxt_decode(const struct mxt_map *m, const uint8_t *msg, bool wide_x, bool wide_y,
+		struct mxt_touch *t)
 {
 	if (t100_finger(m, msg[0])) {
 		unsigned event = msg[1] & T100_EVENT;

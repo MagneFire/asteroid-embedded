@@ -6,15 +6,21 @@
 #include "prof.h"
 
 static int failures;
-#define CHECK(x) do { if (!(x)) { printf("%s:%d: %s\n", __FILE__, __LINE__, #x); failures++; } } while (0)
+#define CHECK(x)                                                       \
+	do {                                                           \
+		if (!(x)) {                                            \
+			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
+			failures++;                                    \
+		}                                                      \
+	} while (0)
 
-#define STCFG		(CTIMER_BASE + 0x140)
-#define STTMR		(CTIMER_BASE + 0x144)
-#define SCMPR0		(CTIMER_BASE + 0x150)
-#define STMINTSTAT	(CTIMER_BASE + 0x304)
-#define STMINTCLR	(CTIMER_BASE + 0x308)
-#define SNVR0		(CTIMER_BASE + 0x1f0)
-#define HZ		SLEEP_CLK_HZ
+#define STCFG      (CTIMER_BASE + 0x140)
+#define STTMR      (CTIMER_BASE + 0x144)
+#define SCMPR0     (CTIMER_BASE + 0x150)
+#define STMINTSTAT (CTIMER_BASE + 0x304)
+#define STMINTCLR  (CTIMER_BASE + 0x308)
+#define SNVR0      (CTIMER_BASE + 0x1f0)
+#define HZ         SLEEP_CLK_HZ
 
 static uint32_t stcfg, count, cmp, intstat, rst, snvr[4];
 static void (*overflow_irq)(void);
@@ -22,12 +28,21 @@ static void (*overflow_irq)(void);
 uint32_t readl(uint32_t a)
 {
 	switch (a) {
-	case STCFG: return stcfg;
-	case STTMR: return count;
-	case SCMPR0: return cmp;
-	case STMINTSTAT: return intstat;
-	case SNVR0: case SNVR0 + 4: case SNVR0 + 8: case SNVR0 + 12: return snvr[(a - SNVR0) / 4];
-	default: return 0;
+	case STCFG:
+		return stcfg;
+	case STTMR:
+		return count;
+	case SCMPR0:
+		return cmp;
+	case STMINTSTAT:
+		return intstat;
+	case SNVR0:
+	case SNVR0 + 4:
+	case SNVR0 + 8:
+	case SNVR0 + 12:
+		return snvr[(a - SNVR0) / 4];
+	default:
+		return 0;
 	}
 }
 
@@ -45,17 +60,37 @@ void writel(uint32_t v, uint32_t a)
 		snvr[(a - SNVR0) / 4] = v;
 }
 
-void dsb(void) {}
-void dmb(void) {}
-uint32_t irq_save(void) { return 0; }
-void irq_restore(uint32_t flags) {}
+void dsb(void)
+{
+}
+
+void dmb(void)
+{
+}
+
+uint32_t irq_save(void)
+{
+	return 0;
+}
+
+void irq_restore(uint32_t flags)
+{
+}
+
 void irq_attach(unsigned id, void (*fn)(void))
 {
 	if (id == IRQ_STIMER)
 		overflow_irq = fn;
 }
-void prof_sample(void) {}
-uint32_t reset_status(void) { return rst; }
+
+void prof_sample(void)
+{
+}
+
+uint32_t reset_status(void)
+{
+	return rst;
+}
 
 /* What a reset does to the timer: kept running, or back to its reset
  * state. */

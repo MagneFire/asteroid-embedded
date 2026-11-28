@@ -5,17 +5,18 @@
  * them is the image or the boot loader. */
 #include "asteroid.h"
 
-#define PROGRAM_KEY		0x12344321u
-#define ROM_PAGE_ERASE		0x08000051u
-#define ROM_PROGRAM_MAIN	0x08000055u
-#define INSTANCE_SIZE		0x80000u
+#define PROGRAM_KEY      0x12344321u
+#define ROM_PAGE_ERASE   0x08000051u
+#define ROM_PROGRAM_MAIN 0x08000055u
+#define INSTANCE_SIZE    0x80000u
 
 typedef int (*page_erase_fn)(uint32_t key, uint32_t inst, uint32_t page);
 typedef int (*program_fn)(uint32_t key, const uint32_t *src, uint32_t *dst, uint32_t words);
 
 static bool in_store(uint32_t addr, uint32_t len)
 {
-	return addr >= STORE_FLASH_BASE && len <= STORE_FLASH_SIZE && addr - STORE_FLASH_BASE <= STORE_FLASH_SIZE - len;
+	return addr >= STORE_FLASH_BASE && len <= STORE_FLASH_SIZE &&
+	       addr - STORE_FLASH_BASE <= STORE_FLASH_SIZE - len;
 }
 
 int flash_erase_page(uint32_t addr)
@@ -23,7 +24,8 @@ int flash_erase_page(uint32_t addr)
 	if ((addr & (FLASH_PAGE - 1)) || !in_store(addr, FLASH_PAGE))
 		return -1;
 	uint32_t flags = irq_save();
-	int r = ((page_erase_fn)ROM_PAGE_ERASE)(PROGRAM_KEY, addr / INSTANCE_SIZE, addr % INSTANCE_SIZE / FLASH_PAGE);
+	int r = ((page_erase_fn)ROM_PAGE_ERASE)(PROGRAM_KEY, addr / INSTANCE_SIZE,
+						addr % INSTANCE_SIZE / FLASH_PAGE);
 	irq_restore(flags);
 	return r ? -2 : 0;
 }

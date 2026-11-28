@@ -17,11 +17,30 @@ static inline uint64_t cnt_now(void)
 	return ((uint64_t)hi << 32) | lo;
 }
 
-uint64_t timer_count(void) { return cnt_now(); }
-uint32_t timer_hz(void) { return hz; }
-uint32_t timer_ticks(void) { return ticks; }
-uint32_t time_ms(void) { return (uint32_t)(cnt_now() / (hz / 1000)); }
-uint32_t time_us(void) { return (uint32_t)(cnt_now() / (hz / 1000000)); }
+uint64_t timer_count(void)
+{
+	return cnt_now();
+}
+
+uint32_t timer_hz(void)
+{
+	return hz;
+}
+
+uint32_t timer_ticks(void)
+{
+	return ticks;
+}
+
+uint32_t time_ms(void)
+{
+	return (uint32_t)(cnt_now() / (hz / 1000));
+}
+
+uint32_t time_us(void)
+{
+	return (uint32_t)(cnt_now() / (hz / 1000000));
+}
 
 void delay_us(uint32_t us)
 {
@@ -30,7 +49,10 @@ void delay_us(uint32_t us)
 		;
 }
 
-void delay_ms(uint32_t ms) { delay_us(ms * 1000); }
+void delay_ms(uint32_t ms)
+{
+	delay_us(ms * 1000);
+}
 
 void timer_set_period(uint32_t ms)
 {
@@ -41,7 +63,8 @@ void timer_set_period(uint32_t ms)
 static void arm_in(uint32_t ms)
 {
 	uint64_t cval = cnt_now() + (uint64_t)(ms ? ms : 1) * hz / 1000;
-	__asm__ volatile("mcrr p15, 2, %0, %1, c14" :: "r"((uint32_t)cval), "r"((uint32_t)(cval >> 32)));
+	__asm__ volatile("mcrr p15, 2, %0, %1, c14" ::"r"((uint32_t)cval),
+			 "r"((uint32_t)(cval >> 32)));
 }
 
 uint64_t timer_deadline(void)
@@ -51,7 +74,10 @@ uint64_t timer_deadline(void)
 	return ((uint64_t)hi << 32) | lo;
 }
 
-void timer_next(uint32_t ms) { arm_in(ms); }
+void timer_next(uint32_t ms)
+{
+	arm_in(ms);
+}
 
 static void tick_irq(void)
 {
@@ -64,19 +90,19 @@ static void tick_irq(void)
 void timer_resume(void)
 {
 	uint32_t tval = 1, ctl = 1;
-	__asm__ volatile("mcr p15, 0, %0, c14, c2, 0" :: "r"(tval));
-	__asm__ volatile("mcr p15, 0, %0, c14, c2, 1" :: "r"(ctl));
+	__asm__ volatile("mcr p15, 0, %0, c14, c2, 0" ::"r"(tval));
+	__asm__ volatile("mcr p15, 0, %0, c14, c2, 1" ::"r"(ctl));
 }
 
 void timer_init(void)
 {
 	uint32_t frq;
-	__asm__ volatile("mrc p15, 0, %0, c14, c0, 0" : "=r"(frq));	/* CNTFRQ */
+	__asm__ volatile("mrc p15, 0, %0, c14, c0, 0" : "=r"(frq)); /* CNTFRQ */
 	if (frq)
 		hz = frq;
 	uint32_t tval = hz / 1000, ctl = 1;
-	__asm__ volatile("mcr p15, 0, %0, c14, c2, 0" :: "r"(tval));
-	__asm__ volatile("mcr p15, 0, %0, c14, c2, 1" :: "r"(ctl));	/* CNTP_CTL: enable */
+	__asm__ volatile("mcr p15, 0, %0, c14, c2, 0" ::"r"(tval));
+	__asm__ volatile("mcr p15, 0, %0, c14, c2, 1" ::"r"(ctl)); /* CNTP_CTL: enable */
 	irq_attach(IRQ_PPI_TIMER, tick_irq);
 	irq_attach(IRQ_PPI_TIMER_S, tick_irq);
 }

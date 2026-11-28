@@ -5,10 +5,10 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define HR_HZ		25
+#define HR_HZ 25
 /* A sample this far out is clipped: about 0.95 of the AFE4900's
  * +/-2^21. */
-#define HR_CLIP		1990000
+#define HR_CLIP 1990000
 
 void hr_reset(void);
 /* True when the sample gave a new reading. */

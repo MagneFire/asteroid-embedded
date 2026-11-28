@@ -8,7 +8,7 @@
 #include "asteroid.h"
 #include "display.h"
 
-#define DMA_CTRL_LP	BIT(26)
+#define DMA_CTRL_LP BIT(26)
 
 static uint8_t packet[64] __attribute__((aligned(8)));
 
@@ -25,15 +25,24 @@ int dsi_dcs_write(uint8_t cmd, const uint8_t *params, unsigned n)
 	if (board->panel.lp_all)
 		dsi_low_power(true);
 	if (n == 0) {
-		packet[0] = cmd; packet[1] = 0; packet[2] = 0x05; packet[3] = 0x80;
+		packet[0] = cmd;
+		packet[1] = 0;
+		packet[2] = 0x05;
+		packet[3] = 0x80;
 		len = 4;
 	} else if (n == 1) {
-		packet[0] = cmd; packet[1] = params[0]; packet[2] = 0x15; packet[3] = 0x80;
+		packet[0] = cmd;
+		packet[1] = params[0];
+		packet[2] = 0x15;
+		packet[3] = 0x80;
 		len = 4;
 	} else {
 		if (n + 1 > sizeof packet - 4)
 			return -1;
-		packet[0] = (uint8_t)(n + 1); packet[1] = 0; packet[2] = 0x39; packet[3] = 0xc0;
+		packet[0] = (uint8_t)(n + 1);
+		packet[1] = 0;
+		packet[2] = 0x39;
+		packet[3] = 0xc0;
 		packet[4] = cmd;
 		memcpy(packet + 5, params, n);
 		len = (4 + n + 1 + 3) & ~3u;
@@ -47,7 +56,8 @@ int dsi_dcs_write(uint8_t cmd, const uint8_t *params, unsigned n)
 	uint32_t t0 = time_us();
 	while (!(readl(DSI_INT_CTRL) & 1)) {
 		if (time_us() - t0 > 20000) {
-			log_printf("dsi: command %02x timed out, int_ctrl %08lx\n", cmd, readl(DSI_INT_CTRL));
+			log_printf("dsi: command %02x timed out, int_ctrl %08lx\n", cmd,
+				   readl(DSI_INT_CTRL));
 			return -2;
 		}
 	}

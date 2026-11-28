@@ -11,9 +11,9 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-#define AGENDA_EVENTS	32
-#define AGENDA_TITLE	24
-#define AGENDA_UNTITLED	"Untitled event"
+#define AGENDA_EVENTS   32
+#define AGENDA_TITLE    24
+#define AGENDA_UNTITLED "Untitled event"
 
 struct agenda_event {
 	uint16_t year;

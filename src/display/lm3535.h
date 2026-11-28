@@ -6,8 +6,8 @@
 #define LM3535_H
 #include <stdint.h>
 
-#define LM3535_DIM	0x26
-#define LM3535_MAX	0x7f
+#define LM3535_DIM 0x26
+#define LM3535_MAX 0x7f
 
 static inline uint8_t lm3535_code(uint8_t level)
 {

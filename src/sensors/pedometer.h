@@ -11,10 +11,10 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define PEDOMETER_PERIOD_MS	40
-#define PEDOMETER_START		5
-#define PEDOMETER_THRESHOLD_MG	50
-#define PEDOMETER_TAPS		5
+#define PEDOMETER_PERIOD_MS    40
+#define PEDOMETER_START        5
+#define PEDOMETER_THRESHOLD_MG 50
+#define PEDOMETER_TAPS         5
 
 struct pedometer {
 	int32_t dc;
@@ -41,9 +41,10 @@ struct resample {
 	bool have;
 };
 
-#define RESAMPLE_MAX	3
+#define RESAMPLE_MAX 3
 
 void resample_reset(struct resample *r);
 /* The samples out, at most RESAMPLE_MAX for a period up to 80 ms. */
-unsigned resample_feed(struct resample *r, const int16_t v[3], uint32_t period_us, int16_t out[RESAMPLE_MAX][3]);
+unsigned resample_feed(struct resample *r, const int16_t v[3], uint32_t period_us,
+		       int16_t out[RESAMPLE_MAX][3]);
 #endif

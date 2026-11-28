@@ -4,32 +4,52 @@
 #include "asteroid.h"
 #include "companion/companion.h"
 
-#define CACHECFG		(CACHECTRL_BASE + 0x00)
-#define CACHE_ENABLE		BIT(0)
-#define CACHE_1WAY_1024		(8u << 4)
-#define CACHE_ICACHE		BIT(8)
-#define CACHE_DCACHE		BIT(9)
-#define CACHE_CLKGATE		BIT(10)
-#define CACHE_DATA_CLKGATE	BIT(20)
-#define FLASHCFG		(CACHECTRL_BASE + 0x04)
-#define FLASHCFG_RD_WAIT	0xfu
+#define CACHECFG           (CACHECTRL_BASE + 0x00)
+#define CACHE_ENABLE       BIT(0)
+#define CACHE_1WAY_1024    (8u << 4)
+#define CACHE_ICACHE       BIT(8)
+#define CACHE_DCACHE       BIT(9)
+#define CACHE_CLKGATE      BIT(10)
+#define CACHE_DATA_CLKGATE BIT(20)
+#define FLASHCFG           (CACHECTRL_BASE + 0x04)
+#define FLASHCFG_RD_WAIT   0xfu
 /* The read wait states Ambiq recommends, which its HAL keeps through
  * bursts too; 3 out of reset. */
-#define FLASH_WAIT		1
-#define FPCCR_ASPEN_LSPEN	(3u << 30)
-#define MCUCTRL_SIMOBUCK2	(MCUCTRL_BASE + 0x354)
-#define MCUCTRL_SIMOBUCK3	(MCUCTRL_BASE + 0x358)
-#define MCUCTRL_SIMOBUCK4	(MCUCTRL_BASE + 0x35c)
-#define CHIPREV_A1		0x12u
-#define CHIPREV_B0		0x21u
+#define FLASH_WAIT        1
+#define FPCCR_ASPEN_LSPEN (3u << 30)
+#define MCUCTRL_SIMOBUCK2 (MCUCTRL_BASE + 0x354)
+#define MCUCTRL_SIMOBUCK3 (MCUCTRL_BASE + 0x358)
+#define MCUCTRL_SIMOBUCK4 (MCUCTRL_BASE + 0x35c)
+#define CHIPREV_A1        0x12u
+#define CHIPREV_B0        0x21u
 
-void mmu_init(void) {}
-void mmu_map(uint32_t from, uint32_t to, uint32_t attr) {}
-void soc_memory_map(void) {}
-void dcache_clean_range(const void *addr, uint32_t size) {}
-void dcache_invalidate_range(const void *addr, uint32_t size) {}
-void dcache_clean_invalidate_range(const void *addr, uint32_t size) {}
-void dcache_clean_invalidate_all(void) {}
+void mmu_init(void)
+{
+}
+
+void mmu_map(uint32_t from, uint32_t to, uint32_t attr)
+{
+}
+
+void soc_memory_map(void)
+{
+}
+
+void dcache_clean_range(const void *addr, uint32_t size)
+{
+}
+
+void dcache_invalidate_range(const void *addr, uint32_t size)
+{
+}
+
+void dcache_clean_invalidate_range(const void *addr, uint32_t size)
+{
+}
+
+void dcache_clean_invalidate_all(void)
+{
+}
 
 static uint32_t boot_wait;
 
@@ -49,7 +69,10 @@ void flash_wait(uint32_t n)
 	irq_restore(flags);
 }
 
-uint32_t flash_wait_now(void) { return readl(FLASHCFG) & FLASHCFG_RD_WAIT; }
+uint32_t flash_wait_now(void)
+{
+	return readl(FLASHCFG) & FLASHCFG_RD_WAIT;
+}
 
 void cpu_clock_init(void)
 {
@@ -57,7 +80,8 @@ void cpu_clock_init(void)
 	writel(0, CLKGEN_CCTRL);
 	writel(0, CLKGEN_CLKKEY);
 	writel(readl(CACHECFG) & ~(CACHE_ICACHE | CACHE_DCACHE), CACHECFG);
-	writel(CACHE_CLKGATE | CACHE_DATA_CLKGATE | CACHE_1WAY_1024 | CACHE_ICACHE | CACHE_DCACHE, CACHECFG);
+	writel(CACHE_CLKGATE | CACHE_DATA_CLKGATE | CACHE_1WAY_1024 | CACHE_ICACHE | CACHE_DCACHE,
+	       CACHECFG);
 	writel(readl(CACHECFG) | CACHE_ENABLE, CACHECFG);
 	boot_wait = flash_wait_now();
 	flash_wait(FLASH_WAIT);
@@ -90,7 +114,8 @@ static void low_power_init(void)
 	if (readl(PWRCTRL_DEVPWRSTATUS) & DEVPWRSTATUS_BLEL)
 		return;
 	writel(readl(MCUCTRL_FEATUREENABLE) | FEATURE_BLEREQ, MCUCTRL_FEATUREENABLE);
-	for (unsigned us = 0; (readl(MCUCTRL_FEATUREENABLE) & FEATURE_BLE) != FEATURE_BLE; us += 10) {
+	for (unsigned us = 0; (readl(MCUCTRL_FEATUREENABLE) & FEATURE_BLE) != FEATURE_BLE;
+	     us += 10) {
 		if (us >= 10000)
 			return;
 		delay_us(10);
@@ -101,20 +126,39 @@ static void low_power_init(void)
 
 void cpu_clock_log(void)
 {
-	log_printf("clock: core %u Hz, flash wait %lu (%lu at boot), chip %08lx rev %08lx, supply %08lx, power %08lx, "
-		   "boot loader %08lx\n",
-		   CORE_HZ, flash_wait_now(), boot_wait, readl(MCUCTRL_CHIPPN), readl(MCUCTRL_CHIPREV),
-		   readl(PWRCTRL_SUPPLYSTATUS), readl(PWRCTRL_DEVPWRSTATUS), readl(MCUCTRL_BOOTLOADER));
+	log_printf(
+		"clock: core %u Hz, flash wait %lu (%lu at boot), chip %08lx rev %08lx, supply %08lx, power %08lx, "
+		"boot loader %08lx\n",
+		CORE_HZ, flash_wait_now(), boot_wait, readl(MCUCTRL_CHIPPN), readl(MCUCTRL_CHIPREV),
+		readl(PWRCTRL_SUPPLYSTATUS), readl(PWRCTRL_DEVPWRSTATUS),
+		readl(MCUCTRL_BOOTLOADER));
 	burst_log();
 }
 
 /* One speed besides the burst around draws (burst.c). */
 static bool slow;
-void cpu_clock_slow(bool on) { slow = on; }
-void cpu_clock_idle(bool on) {}
-bool cpu_clock_is_slow(void) { return slow; }
-void cpu_clock_park(void) {}
-void cpu_clock_unpark(void) {}
+
+void cpu_clock_slow(bool on)
+{
+	slow = on;
+}
+
+void cpu_clock_idle(bool on)
+{
+}
+
+bool cpu_clock_is_slow(void)
+{
+	return slow;
+}
+
+void cpu_clock_park(void)
+{
+}
+
+void cpu_clock_unpark(void)
+{
+}
 
 void soc_init(void)
 {
@@ -154,10 +198,35 @@ void soc_board_init(void)
 
 /* No PMIC of its own: the application processor's has the charger and
  * the supplies. */
-uint8_t pmic_read(uint32_t addr) { return 0; }
-void pmic_write(uint32_t addr, uint8_t val) {}
-int regulator_on(uint32_t id, uint32_t uv) { return -1; }
-int regulator_off(uint32_t id) { return -1; }
-bool vbus_present(void) { return false; }
-void vbus_irq_init(void) {}
-bool vbus_irq(void) { return false; }
+uint8_t pmic_read(uint32_t addr)
+{
+	return 0;
+}
+
+void pmic_write(uint32_t addr, uint8_t val)
+{
+}
+
+int regulator_on(uint32_t id, uint32_t uv)
+{
+	return -1;
+}
+
+int regulator_off(uint32_t id)
+{
+	return -1;
+}
+
+bool vbus_present(void)
+{
+	return false;
+}
+
+void vbus_irq_init(void)
+{
+}
+
+bool vbus_irq(void)
+{
+	return false;
+}

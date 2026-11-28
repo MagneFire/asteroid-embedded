@@ -5,26 +5,27 @@
  * so gpio_config only sets the direction. */
 #include "asteroid.h"
 
-#define GPIO_SYSCONFIG		0x10
-#define GPIO_IRQSTATUS1		0x18
-#define GPIO_IRQENABLE1		0x1c
-#define GPIO_OE			0x34
-#define GPIO_DATAIN		0x38
-#define GPIO_DATAOUT		0x3c
-#define GPIO_LEVELDETECT0	0x40
-#define GPIO_LEVELDETECT1	0x44
-#define GPIO_RISINGDETECT	0x48
-#define GPIO_FALLINGDETECT	0x4c
-#define GPIO_CLEARIRQENABLE1	0x60
-#define GPIO_SETIRQENABLE1	0x64
-#define GPIO_CLEARWKUENA	0x80
-#define GPIO_SETWKUENA		0x84
-#define GPIO_CLEARDATAOUT	0x90
-#define GPIO_SETDATAOUT		0x94
+#define GPIO_SYSCONFIG       0x10
+#define GPIO_IRQSTATUS1      0x18
+#define GPIO_IRQENABLE1      0x1c
+#define GPIO_OE              0x34
+#define GPIO_DATAIN          0x38
+#define GPIO_DATAOUT         0x3c
+#define GPIO_LEVELDETECT0    0x40
+#define GPIO_LEVELDETECT1    0x44
+#define GPIO_RISINGDETECT    0x48
+#define GPIO_FALLINGDETECT   0x4c
+#define GPIO_CLEARIRQENABLE1 0x60
+#define GPIO_SETIRQENABLE1   0x64
+#define GPIO_CLEARWKUENA     0x80
+#define GPIO_SETWKUENA       0x84
+#define GPIO_CLEARDATAOUT    0x90
+#define GPIO_SETDATAOUT      0x94
 
-static const uint32_t banks[] = { 0x48310000u, 0x49050000u, 0x49052000u, 0x49054000u, 0x49056000u, 0x49058000u };
-#define BANK(n)	(banks[(n) / 32])
-#define PIN(n)	BIT((n) % 32)
+static const uint32_t banks[] = { 0x48310000u, 0x49050000u, 0x49052000u,
+				  0x49054000u, 0x49056000u, 0x49058000u };
+#define BANK(n) (banks[(n) / 32])
+#define PIN(n)  BIT((n) % 32)
 
 void pad_config(uint32_t off, uint32_t value)
 {
@@ -66,14 +67,20 @@ uint32_t gpio_raw_config(unsigned n)
 {
 	if (n >= GPIO_COUNT)
 		return 0;
-	uint32_t out = !(readl(BANK(n) + GPIO_OE) & PIN(n)), latch = !!(readl(BANK(n) + GPIO_DATAOUT) & PIN(n));
+	uint32_t out = !(readl(BANK(n) + GPIO_OE) & PIN(n)),
+		 latch = !!(readl(BANK(n) + GPIO_DATAOUT) & PIN(n));
 	uint32_t level = !!(readl(BANK(n) + GPIO_DATAIN) & PIN(n));
 	return out | latch << 1 | level << 2;
 }
 
-#define MAX_PIN_IRQS	8
+#define MAX_PIN_IRQS 8
 
-static struct { unsigned pin; bool edge; void (*fn)(unsigned n); } pin_irqs[MAX_PIN_IRQS];
+static struct {
+	unsigned pin;
+	bool edge;
+	void (*fn)(unsigned n);
+} pin_irqs[MAX_PIN_IRQS];
+
 static unsigned npin_irqs;
 
 /* An edge is acknowledged before its handler, so that one arriving
@@ -81,7 +88,8 @@ static unsigned npin_irqs;
  * silenced or masked the source. */
 static void bank_irq(unsigned bank)
 {
-	uint32_t base = banks[bank], pending = readl(base + GPIO_IRQSTATUS1) & readl(base + GPIO_IRQENABLE1);
+	uint32_t base = banks[bank],
+		 pending = readl(base + GPIO_IRQSTATUS1) & readl(base + GPIO_IRQENABLE1);
 	for (unsigned i = 0; i < npin_irqs; i++) {
 		unsigned n = pin_irqs[i].pin;
 		if (n / 32 != bank || !(pending & PIN(n)))
@@ -100,17 +108,41 @@ static void bank_irq(unsigned bank)
 	}
 }
 
-static void bank1_irq(void) { bank_irq(0); }
-static void bank2_irq(void) { bank_irq(1); }
-static void bank3_irq(void) { bank_irq(2); }
-static void bank4_irq(void) { bank_irq(3); }
-static void bank5_irq(void) { bank_irq(4); }
-static void bank6_irq(void) { bank_irq(5); }
+static void bank1_irq(void)
+{
+	bank_irq(0);
+}
+
+static void bank2_irq(void)
+{
+	bank_irq(1);
+}
+
+static void bank3_irq(void)
+{
+	bank_irq(2);
+}
+
+static void bank4_irq(void)
+{
+	bank_irq(3);
+}
+
+static void bank5_irq(void)
+{
+	bank_irq(4);
+}
+
+static void bank6_irq(void)
+{
+	bank_irq(5);
+}
 
 void gpio_init(void)
 {
 	clock_enable(CM_WKUP, WKUP_GPIO1, true);
-	clock_enable(CM_PER, PER_GPIO(2) | PER_GPIO(3) | PER_GPIO(4) | PER_GPIO(5) | PER_GPIO(6), true);
+	clock_enable(CM_PER, PER_GPIO(2) | PER_GPIO(3) | PER_GPIO(4) | PER_GPIO(5) | PER_GPIO(6),
+		     true);
 	for (unsigned b = 0; b < ARRAY_SIZE(banks); b++) {
 		writel(0, banks[b] + GPIO_IRQENABLE1);
 		writel(~0u, banks[b] + GPIO_CLEARWKUENA);
@@ -126,7 +158,8 @@ void gpio_init(void)
 
 void gpio_irq_init(void)
 {
-	static void (*const fns[])(void) = { bank1_irq, bank2_irq, bank3_irq, bank4_irq, bank5_irq, bank6_irq };
+	static void (*const fns[])(void) = { bank1_irq, bank2_irq, bank3_irq,
+					     bank4_irq, bank5_irq, bank6_irq };
 	for (unsigned b = 0; b < ARRAY_SIZE(banks); b++)
 		irq_attach(IRQ_GPIO(b + 1), fns[b]);
 }
@@ -134,8 +167,10 @@ void gpio_irq_init(void)
 void gpio_irq_config(unsigned n, unsigned type, void (*fn)(unsigned n))
 {
 	static const uint16_t detect[] = {
-		[GPIO_IRQ_LEVEL_LOW] = GPIO_LEVELDETECT0, [GPIO_IRQ_LEVEL_HIGH] = GPIO_LEVELDETECT1,
-		[GPIO_IRQ_EDGE_FALLING] = GPIO_FALLINGDETECT, [GPIO_IRQ_EDGE_RISING] = GPIO_RISINGDETECT,
+		[GPIO_IRQ_LEVEL_LOW] = GPIO_LEVELDETECT0,
+		[GPIO_IRQ_LEVEL_HIGH] = GPIO_LEVELDETECT1,
+		[GPIO_IRQ_EDGE_FALLING] = GPIO_FALLINGDETECT,
+		[GPIO_IRQ_EDGE_RISING] = GPIO_RISINGDETECT,
 	};
 	if (n >= GPIO_COUNT || type >= ARRAY_SIZE(detect))
 		return;

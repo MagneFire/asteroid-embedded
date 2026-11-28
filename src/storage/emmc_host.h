@@ -6,22 +6,21 @@
 #define EMMC_HOST_H
 #include "emmc.h"
 
-#define CMD_RESP_NONE		0u
-#define CMD_RESP_136		1u
-#define CMD_RESP_48		2u
-#define CMD_RESP_48_BUSY	3u
-#define CMD_CRC			BIT(3)
-#define CMD_INDEX		BIT(4)
-#define CMD_DATA		BIT(5)
+#define CMD_RESP_NONE    0u
+#define CMD_RESP_136     1u
+#define CMD_RESP_48      2u
+#define CMD_RESP_48_BUSY 3u
+#define CMD_CRC          BIT(3)
+#define CMD_INDEX        BIT(4)
+#define CMD_DATA         BIT(5)
 
-#define R_NONE			CMD_RESP_NONE
-#define R1			(CMD_RESP_48 | CMD_CRC | CMD_INDEX)
-#define R1B			(CMD_RESP_48_BUSY | CMD_CRC | CMD_INDEX)
-#define R2			(CMD_RESP_136 | CMD_CRC)
-#define R3			CMD_RESP_48
+#define R_NONE CMD_RESP_NONE
+#define R1     (CMD_RESP_48 | CMD_CRC | CMD_INDEX)
+#define R1B    (CMD_RESP_48_BUSY | CMD_CRC | CMD_INDEX)
+#define R2     (CMD_RESP_136 | CMD_CRC)
+#define R3     CMD_RESP_48
 
-
-#define EMMC_XFER_BLOCKS	64u
+#define EMMC_XFER_BLOCKS 64u
 
 struct emmc_cmd {
 	uint32_t index, arg, flags;

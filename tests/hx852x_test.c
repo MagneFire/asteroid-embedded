@@ -4,7 +4,13 @@
 #include "input/hx852x.h"
 
 static int failures;
-#define CHECK(x) do { if (!(x)) { printf("%s:%d: %s\n", __FILE__, __LINE__, #x); failures++; } } while (0)
+#define CHECK(x)                                                       \
+	do {                                                           \
+		if (!(x)) {                                            \
+			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
+			failures++;                                    \
+		}                                                      \
+	} while (0)
 
 static void point(uint8_t *buf, unsigned i, unsigned x, unsigned y)
 {
@@ -48,7 +54,8 @@ int main(void)
 	seal(buf);
 	hx852x_parse(buf, &r);
 	CHECK(!r.bad && r.n == 1 && r.p[0].id == 0 && r.p[0].x == 0x123 && r.p[0].y == 0x18f);
-	CHECK(hx852x_follow(&r, -1) == &r.p[0] && hx852x_follow(&r, 0) == &r.p[0] && !hx852x_follow(&r, 1));
+	CHECK(hx852x_follow(&r, -1) == &r.p[0] && hx852x_follow(&r, 0) == &r.p[0] &&
+	      !hx852x_follow(&r, 1));
 
 	/* A bad sum drops the report. */
 	buf[1] ^= 1;

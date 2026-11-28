@@ -27,11 +27,18 @@ static uint32_t mesh_us, layer_us, end_us, flip_us;
 static bool mesh_reuse = true;
 static uint32_t mesh_kept;
 
-void frame_mesh_reuse(bool on) { mesh_reuse = on; }
-bool frame_mesh_reuse_on(void) { return mesh_reuse; }
+void frame_mesh_reuse(bool on)
+{
+	mesh_reuse = on;
+}
+
+bool frame_mesh_reuse_on(void)
+{
+	return mesh_reuse;
+}
 #endif
 /* How long after the last thing moved the processor may slow down. */
-#define BUSY_MS	300
+#define BUSY_MS 300
 static uint32_t waited_us;
 static uint32_t busy_t, idle_passes;
 static uint32_t *const layers = (uint32_t *)(uintptr_t)UI_LAYER_BASE;
@@ -50,7 +57,13 @@ static void app_background(int x, int y, float alpha)
 		return;
 	static float *vbo;
 	static unsigned n;
-	static struct { uint32_t t, center, outer; int x, y; float alpha; } last;
+
+	static struct {
+		uint32_t t, center, outer;
+		int x, y;
+		float alpha;
+	} last;
+
 	if (!vbo)
 		vbo = gpu_alloc(FLATMESH_GPU_ROUND_VERTICES * 32, 64);
 	/* The mesh only moves every MESH_STEP_MS. The Adreno turns the
@@ -60,15 +73,15 @@ static void app_background(int x, int y, float alpha)
 	bool same = n && c == 1.0f && s == 0.0f && last.t == mesh_t && last.center == app_center &&
 		    last.outer == app_outer && last.x == x && last.y == y && last.alpha == alpha;
 	if (!same) {
-		n = flatmesh_vertices_gpu_look(vbo, mesh_t, app_center, app_outer, (float)x / fb.width,
-					       (float)y / fb.height, alpha);
+		n = flatmesh_vertices_gpu_look(vbo, mesh_t, app_center, app_outer,
+					       (float)x / fb.width, (float)y / fb.height, alpha);
 		last.t = mesh_t, last.center = app_center, last.outer = app_outer;
 		last.x = x, last.y = y, last.alpha = c == 1.0f && s == 0.0f ? alpha : -1.0f;
 	}
 	gpu_draw_turn_vertices(vbo, n, 8);
 	gpu_draw_program(&shader_c_vs, &shader_c_fs);
 	gpu_draw_blend(alpha < 1.0f);
-	gpu_draw_triangles((uint32_t)(uintptr_t)vbo, 32, 2, (const uint8_t[]){4, 4}, n);
+	gpu_draw_triangles((uint32_t)(uintptr_t)vbo, 32, 2, (const uint8_t[]){ 4, 4 }, n);
 	gpu_draw_blend(false);
 }
 
@@ -82,11 +95,19 @@ static struct {
 	bool any, damaged[UI_PANELS];
 	uint32_t rect[UI_PANELS][4];
 } later;
+
 static int bands_mode = FRAME_BANDS_PAINTED;
 static uint32_t bands_checked, bands_outside, bands_waits;
 
-void frame_bands(int mode) { bands_mode = mode; }
-int frame_bands_now(void) { return bands_mode; }
+void frame_bands(int mode)
+{
+	bands_mode = mode;
+}
+
+int frame_bands_now(void)
+{
+	return bands_mode;
+}
 
 struct known {
 	bool ok;
@@ -109,8 +130,8 @@ static void damage_panel(unsigned p, const uint32_t *r, const struct known *k)
 	uint32_t *layer = layers + p * (UI_LAYER_STRIDE / 4);
 	if (bands_mode && k->ok) {
 		unsigned checked = 0;
-		bands_outside += stack_damage_known(p, r[0], r[1], r[2], r[3], &k->b, bands_mode == FRAME_BANDS_VERIFY,
-						    &checked);
+		bands_outside += stack_damage_known(p, r[0], r[1], r[2], r[3], &k->b,
+						    bands_mode == FRAME_BANDS_VERIFY, &checked);
 		bands_checked += checked;
 	} else
 		stack_damage(p, r[0], r[1], r[2], r[3]);
@@ -161,13 +182,20 @@ static void gpu_flatmesh(uint32_t *buf, uint32_t t_ms, bool with_layer)
 #ifdef SGX_BASE
 	float c, s;
 	rotation_turn(time_ms(), &c, &s);
+
 	/* The mesh only moves every MESH_STEP_MS, so its vertices are kept
 	 * while it, the view and the colours stay; not when turned, as the
 	 * turn may be applied to them in place. */
-	static struct { uint32_t t, look; unsigned n; bool valid; } kept;
+	static struct {
+		uint32_t t, look;
+		unsigned n;
+		bool valid;
+	} kept;
+
 	bool straight = c == 1.0f && s == 0.0f;
 	unsigned n;
-	if (mesh_reuse && kept.valid && straight && kept.t == t_ms && kept.look == flatmesh_look()) {
+	if (mesh_reuse && kept.valid && straight && kept.t == t_ms &&
+	    kept.look == flatmesh_look()) {
 		n = kept.n;
 		mesh_kept++;
 	} else {
@@ -180,7 +208,8 @@ static void gpu_flatmesh(uint32_t *buf, uint32_t t_ms, bool with_layer)
 #else
 	unsigned n = flatmesh_vertices_gpu(vbo, t_ms);
 #endif
-	struct gpu_target t = { (uint32_t)(uintptr_t)buf, fb.width, fb.height, fb.stride * 4, false };
+	struct gpu_target t = { (uint32_t)(uintptr_t)buf, fb.width, fb.height, fb.stride * 4,
+				false };
 	gpu_draw_cpu_sync(buf, fb.stride * fb.height * 4);
 	uint32_t t1 = time_us();
 	gpu_draw_begin(&t);
@@ -193,7 +222,7 @@ static void gpu_flatmesh(uint32_t *buf, uint32_t t_ms, bool with_layer)
 	unsigned fill = n - FLATMESH_GPU_MESH;
 	gpu_draw_turn_vertices(vbo + fill * 8, n - fill, 8);
 	gpu_draw_program(&shader_c_vs, &shader_c_fs);
-	gpu_draw_triangles((uint32_t)(uintptr_t)vbo, 32, 2, (const uint8_t[]){4, 4}, n);
+	gpu_draw_triangles((uint32_t)(uintptr_t)vbo, 32, 2, (const uint8_t[]){ 4, 4 }, n);
 	uint32_t t2 = time_us();
 #ifdef SGX_BASE
 	damage_later();
@@ -215,7 +244,6 @@ static void gpu_flatmesh(uint32_t *buf, uint32_t t_ms, bool with_layer)
 	gpu_frames++;
 }
 
-
 static void draw_dot(uint32_t *buf)
 {
 	if (dot_x < 0)
@@ -223,7 +251,8 @@ static void draw_dot(uint32_t *buf)
 	for (int dy = -6; dy <= 6; dy++)
 		for (int dx = -6; dx <= 6; dx++) {
 			int x = dot_x + dx, y = dot_y + dy;
-			if (x >= 0 && y >= 0 && x < (int)fb.width && y < (int)fb.height && dx * dx + dy * dy <= 36)
+			if (x >= 0 && y >= 0 && x < (int)fb.width && y < (int)fb.height &&
+			    dx * dx + dy * dy <= 36)
 				buf[y * fb.stride + x] = 0x00ffffff;
 		}
 }
@@ -337,7 +366,8 @@ void frame_draw(uint32_t now)
 		bool damaged[UI_PANELS] = { false };
 		for (unsigned p = 0; p < UI_PANELS; p++)
 			if ((p != UI_PANEL_OVERLAY || !stack_overlay_frozen()) &&
-			    ui_update(p, &damage[p][0], &damage[p][1], &damage[p][2], &damage[p][3]))
+			    ui_update(p, &damage[p][0], &damage[p][1], &damage[p][2],
+				      &damage[p][3]))
 				damaged[p] = repainted = true;
 		if (repainted)
 			paint_finish();
@@ -367,7 +397,8 @@ void frame_draw(uint32_t now)
 					dcache_clean_range(layer + r * fb.stride + x, w * 4);
 		}
 #endif
-		bool moving = repainted || stack_animating(now) || rotation_animating(now) || stack_moving();
+		bool moving = repainted || stack_animating(now) || rotation_animating(now) ||
+			      stack_moving();
 		frame |= repainted || stack_animating(now) || rotation_animating(now);
 		if (moving || woke)
 			busy_t = now | 1;
@@ -385,11 +416,13 @@ void frame_draw(uint32_t now)
 #ifdef SGX_BASE
 		/* Set once, so the look only changes when the picture does. */
 		if (!have_gpu || !stack_app_still()) {
-			flatmesh_view(1.1f, (float)sx / fb.width * 0.05f, (float)sy / fb.height * 0.05f, 1.0f - stack_dim());
+			flatmesh_view(1.1f, (float)sx / fb.width * 0.05f,
+				      (float)sy / fb.height * 0.05f, 1.0f - stack_dim());
 			mesh_colors(stack_launcher());
 		}
 #else
-		flatmesh_view(1.1f, (float)sx / fb.width * 0.05f, (float)sy / fb.height * 0.05f, 1.0f - stack_dim());
+		flatmesh_view(1.1f, (float)sx / fb.width * 0.05f, (float)sy / fb.height * 0.05f,
+			      1.0f - stack_dim());
 		mesh_colors(stack_launcher());
 #endif
 		one_mesh = have_gpu && stack_app_still();
@@ -459,20 +492,29 @@ void frame_draw(uint32_t now)
 #endif
 }
 
-uint32_t frame_waited_us(void) { return waited_us; }
-uint32_t frame_rest_ms(void) { return 0; }
+uint32_t frame_waited_us(void)
+{
+	return waited_us;
+}
+
+uint32_t frame_rest_ms(void)
+{
+	return 0;
+}
 
 /* The last second's numbers, for the log. */
 void frame_log(void)
 {
 #ifdef SGX_BASE
 	if (gpu_frames)
-		log_printf("gpu: %lu frames, %lu us submit to idle, %lu us vertices, %lu kept\n", gpu_frames,
-			   gpu_us / gpu_frames, gpu_vert_us / gpu_frames, mesh_kept);
+		log_printf("gpu: %lu frames, %lu us submit to idle, %lu us vertices, %lu kept\n",
+			   gpu_frames, gpu_us / gpu_frames, gpu_vert_us / gpu_frames, mesh_kept);
 	if (bands_checked || bands_waits)
 		log_printf("bands: %s, %lu waits, %lu checked, %lu outside\n",
-			   bands_mode == FRAME_BANDS_VERIFY ? "verify" : bands_mode ? "painted" : "scan", bands_waits,
-			   bands_checked, bands_outside);
+			   bands_mode == FRAME_BANDS_VERIFY ? "verify" :
+			   bands_mode                       ? "painted" :
+							      "scan",
+			   bands_waits, bands_checked, bands_outside);
 	mesh_kept = bands_checked = bands_outside = bands_waits = 0;
 #else
 	if (gpu_frames)
@@ -480,13 +522,16 @@ void frame_log(void)
 			   gpu_us / gpu_frames, gpu_vert_us / gpu_frames);
 #endif
 	if (gpu_frames)
-		log_printf("frame: mesh %lu, layers %lu, end %lu, flip %lu us\n", mesh_us / gpu_frames, layer_us / gpu_frames,
-			   end_us / gpu_frames, flip_us / gpu_frames);
+		log_printf("frame: mesh %lu, layers %lu, end %lu, flip %lu us\n",
+			   mesh_us / gpu_frames, layer_us / gpu_frames, end_us / gpu_frames,
+			   flip_us / gpu_frames);
 	gpu_frames = gpu_us = gpu_vert_us = mesh_us = layer_us = end_us = flip_us = 0;
 	if (ui_frames)
-		log_printf("ui: %lu of %lu frames repainted, update %lu us avg, %lu us per repaint, idle %lu%%\n", ui_repaints,
-			   ui_frames, ui_us / ui_frames, ui_repaints ? ui_repaint_us / ui_repaints : 0,
-			   idle_passes * 100 / ui_frames);
+		log_printf(
+			"ui: %lu of %lu frames repainted, update %lu us avg, %lu us per repaint, idle %lu%%\n",
+			ui_repaints, ui_frames, ui_us / ui_frames,
+			ui_repaints ? ui_repaint_us / ui_repaints : 0,
+			idle_passes * 100 / ui_frames);
 	ui_frames = ui_us = ui_repaints = ui_repaint_us = idle_passes = 0;
 #ifdef SGX_BASE
 	paint_log();

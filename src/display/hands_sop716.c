@@ -12,9 +12,9 @@
  * keeps its time. */
 #include "asteroid.h"
 
-#define BUS		(board->hands_pins.i2c.bus)
-#define ADDR		(board->hands_pins.i2c.addr)
-#define BUS_HZ		100000
+#define BUS    (board->hands_pins.i2c.bus)
+#define ADDR   (board->hands_pins.i2c.addr)
+#define BUS_HZ 100000
 
 enum {
 	CMD_SET_TIME = 0,
@@ -28,27 +28,28 @@ enum {
 	CMD_READ_POSITION = 14,
 	CMD_READ_MODE = 15,
 };
+
 /* Each command's size, and the firmware revision it needs. */
 static const uint8_t size[] = { 8, 4, 4, 4, 6, 2, 0, 3, 2, 2, 3, 2, 5, 4, 2, 1 };
 static const uint8_t needs_rev[] = { [CMD_READ_POSITION] = 16, [CMD_READ_MODE] = 16 };
 
-#define OPT_NO_HANDS_MOVE	0x08
-#define MODE_WATCH		5
-#define READ_GAP_MS		100
-#define CMD_GAP_MS		5
-#define RESET_MS		10
+#define OPT_NO_HANDS_MOVE 0x08
+#define MODE_WATCH        5
+#define READ_GAP_MS       100
+#define CMD_GAP_MS        5
+#define RESET_MS          10
 /* The vendor waits this long for each step of a hand turned. */
-#define STEP_MS			17
+#define STEP_MS 17
 /* The vendor's tree: time after a reset, its battery check every 30 s
  * and the cell levels below which the hands stop. */
-#define BOOT_MS			1000
-#define CHECK_INTERVAL_S	30
-#define EOL_LIMIT_MV		2640
-#define EOL_THRESHOLD_MV	3060
+#define BOOT_MS          1000
+#define CHECK_INTERVAL_S 30
+#define EOL_LIMIT_MV     2640
+#define EOL_THRESHOLD_MV 3060
 /* Minute hand at 3 and hour hand at 9, where stock AsteroidOS puts them
  * first. */
-#define ASIDE_MINUTE		45
-#define ASIDE_HOUR		135
+#define ASIDE_MINUTE 45
+#define ASIDE_HOUR   135
 
 static bool present, aside;
 static void set_aside(bool on);
@@ -111,7 +112,8 @@ static int read_cmd(uint8_t cmd, uint8_t *out)
 static bool configure(void)
 {
 	uint8_t interval[] = { CHECK_INTERVAL_S >> 8, CHECK_INTERVAL_S & 0xff };
-	uint8_t eol[] = { EOL_LIMIT_MV >> 8, EOL_LIMIT_MV & 0xff, EOL_THRESHOLD_MV >> 8, EOL_THRESHOLD_MV & 0xff };
+	uint8_t eol[] = { EOL_LIMIT_MV >> 8, EOL_LIMIT_MV & 0xff, EOL_THRESHOLD_MV >> 8,
+			  EOL_THRESHOLD_MV & 0xff };
 	return !write_cmd(CMD_CHECK_INTERVAL, interval) && !write_cmd(CMD_SET_EOL, eol);
 }
 
@@ -124,7 +126,8 @@ static bool sop716_init(void)
 	gpio_set(board->hands_pins.temp, 0);
 	gpio_config(board->hands_pins.temp, 0, GPIO_OUTPUT, GPIO_PULL_NONE, 2);
 	uint8_t v[6] = { 0 };
-	int r = i2c_init(BUS, board->hands_pins.i2c.sda, board->hands_pins.i2c.scl, board->hands_pins.i2c.func, BUS_HZ);
+	int r = i2c_init(BUS, board->hands_pins.i2c.sda, board->hands_pins.i2c.scl,
+			 board->hands_pins.i2c.func, BUS_HZ);
 	if (!r)
 		r = read_cmd(CMD_READ_VERSION, v);
 	if (r) {
@@ -139,8 +142,9 @@ static bool sop716_init(void)
 	read_cmd(CMD_READ_TIME, t);
 	struct civil c;
 	civil_from_epoch(rtc_read(), &c);
-	log_printf("hands: sop716 firmware %u.%u, mode %u, its time %02u:%02u:%02u, ours %02lu:%02lu:%02lu\n", fw_ver,
-		   fw_rev, mode, t[0], t[1], t[2], c.hour, c.minute, c.second);
+	log_printf(
+		"hands: sop716 firmware %u.%u, mode %u, its time %02u:%02u:%02u, ours %02lu:%02lu:%02lu\n",
+		fw_ver, fw_rev, mode, t[0], t[1], t[2], c.hour, c.minute, c.second);
 	if (!configure())
 		log_printf("hands: battery levels not set\n");
 	if (mode != MODE_WATCH)
@@ -154,8 +158,13 @@ static void set_time(void)
 		return;
 	struct civil c;
 	civil_from_epoch(rtc_read(), &c);
-	uint8_t p[] = { (uint8_t)c.hour, (uint8_t)c.minute, (uint8_t)c.second, (uint8_t)(c.year - 2000),
-			(uint8_t)c.month, (uint8_t)c.day, aside ? OPT_NO_HANDS_MOVE : 0 };
+	uint8_t p[] = { (uint8_t)c.hour,
+			(uint8_t)c.minute,
+			(uint8_t)c.second,
+			(uint8_t)(c.year - 2000),
+			(uint8_t)c.month,
+			(uint8_t)c.day,
+			aside ? OPT_NO_HANDS_MOVE : 0 };
 	if (write_cmd(CMD_SET_TIME, p))
 		log_printf("hands: time not set\n");
 }
@@ -190,8 +199,8 @@ static void status(say_fn say)
 	int rp = read_cmd(CMD_READ_POSITION, pos), rb = read_cmd(CMD_READ_BATTERY, batt);
 	say("hands: sop716 %u.%u, %s, mode %u (%d), time 20%02u-%02u-%02u %02u:%02u:%02u (%d), minute %u hour %u (%d), "
 	    "battery %u mV (%d)\n",
-	    fw_ver, fw_rev, aside ? "aside" : "telling the time", mode, rm, t[3], t[4], t[5], t[0], t[1], t[2], rt, pos[0],
-	    pos[1], rp, batt[0] << 8 | batt[1], rb);
+	    fw_ver, fw_rev, aside ? "aside" : "telling the time", mode, rm, t[3], t[4], t[5], t[0],
+	    t[1], t[2], rt, pos[0], pos[1], rp, batt[0] << 8 | batt[1], rb);
 }
 
 static void move(uint8_t minute, uint8_t hour)
@@ -215,6 +224,10 @@ static void calibrate(uint8_t hand, bool ccw, uint8_t steps)
 }
 
 const struct hands_driver hands_sop716 = {
-	.init = sop716_init, .set_time = set_time, .aside = set_aside, .status = status, .move = move,
+	.init = sop716_init,
+	.set_time = set_time,
+	.aside = set_aside,
+	.status = status,
+	.move = move,
 	.calibrate = calibrate,
 };

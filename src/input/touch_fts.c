@@ -12,30 +12,30 @@
 #include "input/fts.h"
 #include "input/touch.h"
 
-#define BUS		(board->touch_pins.i2c.bus)
-#define ADDR		(board->touch_pins.i2c.addr)
-#define GPIO_IRQ	(board->touch_pins.irq)
-#define GPIO_RESET	(board->touch_pins.reset)
-#define GPIO_POWER	(board->touch_pins.power)
-#define BUS_HZ		384000
+#define BUS        (board->touch_pins.i2c.bus)
+#define ADDR       (board->touch_pins.i2c.addr)
+#define GPIO_IRQ   (board->touch_pins.irq)
+#define GPIO_RESET (board->touch_pins.reset)
+#define GPIO_POWER (board->touch_pins.power)
+#define BUS_HZ     384000
 
-#define REG_REPORT	0x00
-#define REG_CHIP_ID	0xa3
-#define REG_FIRMWARE	0xa6
-#define REG_VENDOR	0xa8
-#define CHIP_ID		0x33
+#define REG_REPORT   0x00
+#define REG_CHIP_ID  0xa3
+#define REG_FIRMWARE 0xa6
+#define REG_VENDOR   0xa8
+#define CHIP_ID      0x33
 
-#define SUPPLY_MS	170
-#define RESET_LOW_MS	6
-#define BOOT_MS		200
-#define ID_POLL_MS	20
-#define ID_WAIT_MS	300
+#define SUPPLY_MS    170
+#define RESET_LOW_MS 6
+#define BOOT_MS      200
+#define ID_POLL_MS   20
+#define ID_WAIT_MS   300
 /* A finger the chip stopped reporting is let go after this long. */
-#define LIFT_MS		200
-#define STALL_MS	50
-#define MUTE_MS		30000
+#define LIFT_MS  200
+#define STALL_MS 50
+#define MUTE_MS  30000
 
-#define QUEUE_LEN	16
+#define QUEUE_LEN 16
 static struct touch queue[QUEUE_LEN];
 static volatile unsigned q_head, q_tail;
 static volatile bool round_busy, was_down, palm_down;
@@ -219,7 +219,8 @@ static uint32_t fts_next_ms(void)
 {
 	if (muted && !mute_all)
 		return ms_left(muted_t, MUTE_MS, time_ms());
-	return present && (was_down || palm_down) ? ms_left(report_t, LIFT_MS, time_ms()) : UINT32_MAX;
+	return present && (was_down || palm_down) ? ms_left(report_t, LIFT_MS, time_ms()) :
+						    UINT32_MAX;
 }
 
 static struct {
@@ -251,8 +252,8 @@ static void fake_poll(void)
 		fake.active = false;
 	} else if (now - fake.last >= 16) {
 		int32_t f = (int32_t)((now - fake.t0) * 1024 / fake.ms);
-		t = (struct touch){ TOUCH_MOVE, fake.x0 + (fake.x1 - fake.x0) * f / 1024, fake.y0 + (fake.y1 - fake.y0) * f / 1024,
-				    true, 0 };
+		t = (struct touch){ TOUCH_MOVE, fake.x0 + (fake.x1 - fake.x0) * f / 1024,
+				    fake.y0 + (fake.y1 - fake.y0) * f / 1024, true, 0 };
 		fake.last = now;
 	} else {
 		return;
@@ -297,7 +298,8 @@ static void power_on(void)
 {
 	if (board->touch_pins.ldo && regulator_on(board->touch_pins.ldo, board->touch_pins.ldo_uv))
 		log_printf("touch: ldo %u on not acknowledged\n", board->touch_pins.ldo);
-	if (board->touch_pins.ldo_io && regulator_on(board->touch_pins.ldo_io, board->touch_pins.ldo_io_uv))
+	if (board->touch_pins.ldo_io &&
+	    regulator_on(board->touch_pins.ldo_io, board->touch_pins.ldo_io_uv))
 		log_printf("touch: ldo %u on not acknowledged\n", board->touch_pins.ldo_io);
 	if (GPIO_POWER) {
 		gpio_set(GPIO_POWER, 1);
@@ -331,17 +333,20 @@ static bool fts_init(void)
 	gpio_config(GPIO_IRQ, 0, GPIO_INPUT, GPIO_PULL_UP, 2);
 	power_on();
 	uint8_t id = 0;
-	int ret = i2c_init(BUS, board->touch_pins.i2c.sda, board->touch_pins.i2c.scl, board->touch_pins.i2c.func, BUS_HZ);
+	int ret = i2c_init(BUS, board->touch_pins.i2c.sda, board->touch_pins.i2c.scl,
+			   board->touch_pins.i2c.func, BUS_HZ);
 	if (!ret)
 		ret = wait_chip(&id);
 	if (ret) {
-		log_printf("touch: no FT3267 (%d, id %02x), irq gpio %u\n", ret, id, gpio_get(GPIO_IRQ));
+		log_printf("touch: no FT3267 (%d, id %02x), irq gpio %u\n", ret, id,
+			   gpio_get(GPIO_IRQ));
 		return false;
 	}
 	uint8_t fw = 0, vendor = 0;
 	rd(REG_FIRMWARE, &fw, 1);
 	rd(REG_VENDOR, &vendor, 1);
-	log_printf("touch: FT3267 firmware %02x, vendor %02x, irq gpio %u\n", fw, vendor, gpio_get(GPIO_IRQ));
+	log_printf("touch: FT3267 firmware %02x, vendor %02x, irq gpio %u\n", fw, vendor,
+		   gpio_get(GPIO_IRQ));
 
 	gpio_irq_config(GPIO_IRQ, GPIO_IRQ_EDGE_FALLING, attention);
 	round_t = report_t = time_ms();

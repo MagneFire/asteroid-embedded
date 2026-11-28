@@ -80,7 +80,8 @@ void rotation_turn(uint32_t now, float *c, float *s)
 	int q = (int)(a / 90.0f);
 	float r = (a - 90.0f * q) * (HALF_PI / 90.0f), r2 = r * r;
 	float sr = r * (1.0f - r2 / 6.0f * (1.0f - r2 / 20.0f * (1.0f - r2 / 42.0f)));
-	float cr = 1.0f - r2 / 2.0f * (1.0f - r2 / 12.0f * (1.0f - r2 / 30.0f * (1.0f - r2 / 56.0f)));
+	float cr =
+		1.0f - r2 / 2.0f * (1.0f - r2 / 12.0f * (1.0f - r2 / 30.0f * (1.0f - r2 / 56.0f)));
 	static const int qc[4] = { 1, 0, -1, 0 }, qs[4] = { 0, 1, 0, -1 };
 	*c = cr * qc[q & 3] - sr * qs[q & 3];
 	*s = sr * qc[q & 3] + cr * qs[q & 3];
@@ -113,7 +114,8 @@ void rotation_buffer(uint32_t *buf, uint32_t stride)
 	if (angle == 180) {
 		for (int y = 0; y < (size + 1) / 2; y++)
 			for (int x = 0; x < (y == m - y ? (size + 1) / 2 : size); x++) {
-				uint32_t *a = &buf[y * stride + x], *b = &buf[(m - y) * stride + (m - x)], t = *a;
+				uint32_t *a = &buf[y * stride + x],
+					 *b = &buf[(m - y) * stride + (m - x)], t = *a;
 				*a = *b;
 				*b = t;
 			}
@@ -124,7 +126,8 @@ void rotation_buffer(uint32_t *buf, uint32_t stride)
 	for (int y = 0; y < size / 2; y++)
 		for (int x = 0; x < (size + 1) / 2; x++) {
 			uint32_t *p0 = &buf[y * stride + x], *p1 = &buf[x * stride + (m - y)];
-			uint32_t *p2 = &buf[(m - y) * stride + (m - x)], *p3 = &buf[(m - x) * stride + y];
+			uint32_t *p2 = &buf[(m - y) * stride + (m - x)],
+				 *p3 = &buf[(m - x) * stride + y];
 			uint32_t t = *p3;
 			if (angle == 90) {
 				*p3 = *p2;

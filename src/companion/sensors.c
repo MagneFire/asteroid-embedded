@@ -24,49 +24,49 @@
 
 /* The hub's 26 Hz; the fastest rates used of the gyroscope, 52 Hz,
  * and of the magnetometer, 50 Hz. */
-#define ACCEL_MIN_MS	39
-#define GYRO_MIN_MS	20
-#define MAG_MIN_MS	20
+#define ACCEL_MIN_MS 39
+#define GYRO_MIN_MS  20
+#define MAG_MIN_MS   20
 /* The compass takes a sample of the magnetometer and the gyroscope
  * this often while either compass sensor is on, as the vendor's
  * library does, whatever the AP asked for. */
-#define COMPASS_MS	20
+#define COMPASS_MS 20
 /* The watch's heading with no field for this long: the gyroscope's
  * drift is no longer corrected. */
-#define FIELD_STALE_MS	500
-#define ORIENT_MIN_MS	ACCEL_MIN_MS
+#define FIELD_STALE_MS 500
+#define ORIENT_MIN_MS  ACCEL_MIN_MS
 /* The light sensor's integration. */
-#define LIGHT_MIN_MS	100
-#define DEFAULT_MS	200
-#define STEPS_MS	1000
-#define DETECTOR_MAX	4
-#define FLUSH_MAX	8
+#define LIGHT_MIN_MS 100
+#define DEFAULT_MS   200
+#define STEPS_MS     1000
+#define DETECTOR_MAX 4
+#define FLUSH_MAX    8
 /* Longer than a start takes: the AFE4900's calibration (up to 4 s) and
  * the five intervals of a first reading. */
-#define NO_CONTACT_MS	15000
+#define NO_CONTACT_MS 15000
 /* Keeps the deadlines' differences in an int32_t. */
-#define LONGEST_MS	3600000
+#define LONGEST_MS 3600000
 /* A lux change smaller than this, and than 1/LUX_PART of the last lux
  * sent, is the sensor's jitter. */
-#define LUX_STEP	2
-#define LUX_PART	20
+#define LUX_STEP 2
+#define LUX_PART 20
 /* A chip that did not take what it was asked is asked again, at first
  * a second later and then half as often each time. */
-#define RETRY_MS	1000
-#define RETRY_MAX_MS	60000
+#define RETRY_MS     1000
+#define RETRY_MAX_MS 60000
 /* The magnetometer and the light sensor share the touch controller's
  * bus, which the AP may use while it has the panel. Stock reads the
  * light sensor then, so they serve the AP's subscriptions while it
  * has the panel; at 0 they wait for the panel to come back. */
-#define BUS_WHILE_LENT	1
-#define MG_TO_MS2	0.00980665f
-#define GYRO_TO_RADS	(LSM6DSO_MDPS_PER_COUNT * 0.001f * 3.14159265f / 180)
-#define KEPT_MAGIC	0x534e5332u	/* "SNS2" */
+#define BUS_WHILE_LENT 1
+#define MG_TO_MS2      0.00980665f
+#define GYRO_TO_RADS   (LSM6DSO_MDPS_PER_COUNT * 0.001f * 3.14159265f / 180)
+#define KEPT_MAGIC     0x534e5332u /* "SNS2" */
 
 #ifdef HOST_TEST
 #define KEPT
 #else
-#define KEPT		__attribute__((section(".kept")))
+#define KEPT __attribute__((section(".kept")))
 #endif
 
 struct sub {
@@ -74,12 +74,30 @@ struct sub {
 	uint32_t period_ms, latency_ms;
 };
 
-enum { ACCEL, COUNTER, DETECTOR, TILT, HEART, GYRO, MAG, LIGHT, ORIENT, SUBS };
-static const uint32_t handles[SUBS] = { PROTO_SNS_ACCEL, PROTO_SNS_STEP_COUNTER, PROTO_SNS_STEP_DETECTOR,
-					PROTO_SNS_WRIST_TILT, PROTO_SNS_HEART_RATE, PROTO_SNS_GYRO, PROTO_SNS_MAG,
-					PROTO_SNS_LIGHT, PROTO_SNS_ORIENTATION };
-static const uint32_t min_ms[SUBS] = { [ACCEL] = ACCEL_MIN_MS, [GYRO] = GYRO_MIN_MS, [MAG] = MAG_MIN_MS,
-				       [LIGHT] = LIGHT_MIN_MS, [ORIENT] = ORIENT_MIN_MS };
+enum {
+	ACCEL,
+	COUNTER,
+	DETECTOR,
+	TILT,
+	HEART,
+	GYRO,
+	MAG,
+	LIGHT,
+	ORIENT,
+	SUBS
+};
+
+static const uint32_t handles[SUBS] = { PROTO_SNS_ACCEL,         PROTO_SNS_STEP_COUNTER,
+					PROTO_SNS_STEP_DETECTOR, PROTO_SNS_WRIST_TILT,
+					PROTO_SNS_HEART_RATE,    PROTO_SNS_GYRO,
+					PROTO_SNS_MAG,           PROTO_SNS_LIGHT,
+					PROTO_SNS_ORIENTATION };
+static const uint32_t min_ms[SUBS] = { [ACCEL] = ACCEL_MIN_MS,
+				       [GYRO] = GYRO_MIN_MS,
+				       [MAG] = MAG_MIN_MS,
+				       [LIGHT] = LIGHT_MIN_MS,
+				       [ORIENT] = ORIENT_MIN_MS };
+
 /* Android's axis for each of the AK09918's, from the remap the
  * vendor's firmware applies before its compass library: Android x is
  * the chip's -y and y its x. */
@@ -87,6 +105,7 @@ static const struct {
 	uint8_t from;
 	int8_t sign;
 } mag_axes[3] = { { 1, -1 }, { 0, 1 }, { 2, 1 } };
+
 static struct kept {
 	uint32_t magic;
 	struct sub subs[SUBS];
@@ -106,6 +125,7 @@ static bool urgent, no_contact, lent, settled = true, tilt_owed;
 static uint32_t retry_ms, retry_wait = RETRY_MS;
 static uint32_t flushes[FLUSH_MAX];
 static unsigned flush_n;
+
 static struct {
 	uint32_t commands, bad, flushes, events, reports, dropped;
 } count;
@@ -147,7 +167,10 @@ static uint64_t mcu_ns(void)
 	return c / hz * 1000000000ull + c % hz * 1000000000ull / hz;
 }
 
-static uint64_t ap_ns(uint64_t ns) { return (uint64_t)((int64_t)ns + kept.offset_ns); }
+static uint64_t ap_ns(uint64_t ns)
+{
+	return (uint64_t)((int64_t)ns + kept.offset_ns);
+}
 
 static bool push(uint32_t handle, uint64_t ns, const uint32_t w[4], bool now)
 {
@@ -158,7 +181,8 @@ static bool push(uint32_t handle, uint64_t ns, const uint32_t w[4], bool now)
 	if (!queued)
 		first_ms = time_ms();
 	kept.last_ns = ap_ns(ns);
-	queue[queued++] = (struct proto_sns_event){ handle, kept.last_ns, { w[0], w[1], w[2], w[3] } };
+	queue[queued++] =
+		(struct proto_sns_event){ handle, kept.last_ns, { w[0], w[1], w[2], w[3] } };
 	count.events++;
 	urgent |= now;
 	return true;
@@ -178,10 +202,25 @@ static uint32_t period(int i)
 
 /* The watch's vote counts only while it has the panel: the AP may be
  * using the bus, and a power off takes the hub down. */
-static bool watch_on(void) { return watch_compass && !lent; }
-static unsigned compass_users(void) { return kept.subs[MAG].on + kept.subs[ORIENT].on + watch_on(); }
-static bool compass_on(void) { return compass_users() != 0; }
-static bool orient_on(void) { return kept.subs[ORIENT].on || watch_on(); }
+static bool watch_on(void)
+{
+	return watch_compass && !lent;
+}
+
+static unsigned compass_users(void)
+{
+	return kept.subs[MAG].on + kept.subs[ORIENT].on + watch_on();
+}
+
+static bool compass_on(void)
+{
+	return compass_users() != 0;
+}
+
+static bool orient_on(void)
+{
+	return kept.subs[ORIENT].on || watch_on();
+}
 
 static uint32_t gyro_period(void)
 {
@@ -205,7 +244,10 @@ static void share(void)
 
 /* The light sensor is the watch's too, so its state is asked for each
  * time. */
-static bool unsettled(void) { return !settled || !tsl258x_settled(); }
+static bool unsettled(void)
+{
+	return !settled || !tsl258x_settled();
+}
 
 static void settle(uint32_t now)
 {
@@ -310,13 +352,17 @@ void sns_compass(bool on)
 int sns_heading(float *degrees)
 {
 	float out[3];
-	if (!watch_on() || field_accuracy < 0 || time_ms() - field_t > FIELD_STALE_MS || !fusion_angles(&fusion, out))
+	if (!watch_on() || field_accuracy < 0 || time_ms() - field_t > FIELD_STALE_MS ||
+	    !fusion_angles(&fusion, out))
 		return -1;
 	*degrees = out[0];
 	return field_accuracy;
 }
 
-static uint32_t ms_of(uint64_t ns) { return ns / 1000000 < LONGEST_MS ? (uint32_t)(ns / 1000000) : LONGEST_MS; }
+static uint32_t ms_of(uint64_t ns)
+{
+	return ns / 1000000 < LONGEST_MS ? (uint32_t)(ns / 1000000) : LONGEST_MS;
+}
 
 bool sns_command(const uint8_t *p, unsigned n)
 {
@@ -371,7 +417,8 @@ static unsigned fit(void)
 	uint8_t body[PROTO_SNS_REPORT_MAX], env[LINK_SEND_MAX];
 	unsigned n = PROTO_SNS_EVENTS;
 	for (; n > 1; n--)
-		if (wire_wrap_raw(env, sizeof env, WIRE_CHAN_SENSORS, body, proto_sns_report(body, sizeof body, none, n)))
+		if (wire_wrap_raw(env, sizeof env, WIRE_CHAN_SENSORS, body,
+				  proto_sns_report(body, sizeof body, none, n)))
 			break;
 	return n;
 }
@@ -420,7 +467,8 @@ static void push_vector(uint32_t handle, const int16_t v[3], float scale, uint32
 
 static void push_floats(uint32_t handle, const float v[3], int accuracy)
 {
-	uint32_t w[4] = { proto_float_bits(v[0]), proto_float_bits(v[1]), proto_float_bits(v[2]), (uint32_t)accuracy };
+	uint32_t w[4] = { proto_float_bits(v[0]), proto_float_bits(v[1]), proto_float_bits(v[2]),
+			  (uint32_t)accuracy };
 	push(handle, mcu_ns(), w, false);
 }
 
@@ -450,7 +498,8 @@ static void sample_compass(uint32_t now)
 	if (got == AK09918_OK) {
 		/* The field turned for as long as since the last sample, not
 		 * since the last pass that found none. */
-		field_accuracy = compass_feed(&compass, raw, turned ? rate : NULL, (float)(now - field_t) / 1000, field);
+		field_accuracy = compass_feed(&compass, raw, turned ? rate : NULL,
+					      (float)(now - field_t) / 1000, field);
 		field_t = now;
 		field_new = true;
 	} else if (got == AK09918_OVERFLOW) {
@@ -460,7 +509,8 @@ static void sample_compass(uint32_t now)
 	if (orient_on() && hub_accel(v)) {
 		float a[3] = { v[0], v[1], v[2] };
 		bool fresh = got == AK09918_OK;
-		fusion_update(&fusion, a, turned ? rate : NULL, fresh ? field : NULL, fresh ? field_accuracy : 0, dt);
+		fusion_update(&fusion, a, turned ? rate : NULL, fresh ? field : NULL,
+			      fresh ? field_accuracy : 0, dt);
 	}
 }
 
@@ -516,7 +566,8 @@ static void sample_steps(uint32_t now)
 	} else if (s > last_steps) {
 		if (kept.subs[COUNTER].on)
 			lost = !push_value(PROTO_SNS_STEP_COUNTER, (float)s);
-		for (uint32_t k = 0; kept.subs[DETECTOR].on && k < s - last_steps && k < DETECTOR_MAX; k++)
+		for (uint32_t k = 0;
+		     kept.subs[DETECTOR].on && k < s - last_steps && k < DETECTOR_MAX; k++)
 			push_value(PROTO_SNS_STEP_DETECTOR, 1.0f);
 	}
 	/* A count that did not go out goes again at the next sample. */
@@ -596,7 +647,10 @@ static uint32_t report_in(uint32_t now)
 	return ms - gone;
 }
 
-bool sns_due(void) { return report_in(time_ms()) == 0; }
+bool sns_due(void)
+{
+	return report_in(time_ms()) == 0;
+}
 
 /* The state an on-change event that did not go out leaves is sent
  * again. */
@@ -674,14 +728,17 @@ uint32_t sns_next_ms(bool link_free)
 			ms = until(due[i], now);
 	if (compass_on() && until(compass_due, now) < ms)
 		ms = until(compass_due, now);
-	uint32_t s = kept.subs[COUNTER].on || kept.subs[DETECTOR].on ? until(steps_ms, now) : UINT32_MAX;
+	uint32_t s = kept.subs[COUNTER].on || kept.subs[DETECTOR].on ? until(steps_ms, now) :
+								       UINT32_MAX;
 	uint32_t r = report_in(now);
 	if (s < ms)
 		ms = s;
 	if (kept.subs[HEART].on) {
 		unsigned readings;
 		afe4900_rate(NULL, &readings);
-		uint32_t h = readings != seen_readings ? 1 : no_contact ? UINT32_MAX : until(heart_ms + NO_CONTACT_MS, now);
+		uint32_t h = readings != seen_readings ? 1 :
+			     no_contact                ? UINT32_MAX :
+							 until(heart_ms + NO_CONTACT_MS, now);
 		if (h < ms)
 			ms = h;
 	}
@@ -696,23 +753,26 @@ uint32_t sns_next_ms(bool link_free)
 
 void sns_status(say_fn say)
 {
-	static const char *const names[SUBS] = { "accelerometer", "step counter", "step detector", "wrist tilt",
-						 "heart rate", "gyroscope", "magnetometer", "light", "orientation" };
+	static const char *const names[SUBS] = { "accelerometer", "step counter", "step detector",
+						 "wrist tilt",    "heart rate",   "gyroscope",
+						 "magnetometer",  "light",        "orientation" };
 	for (int i = 0; i < SUBS; i++)
 		if (kept.subs[i].on)
-			say("sensors: %s every %lu ms, latency %lu ms\n", names[i], period(i), kept.subs[i].latency_ms);
+			say("sensors: %s every %lu ms, latency %lu ms\n", names[i], period(i),
+			    kept.subs[i].latency_ms);
 	if (watch_compass)
 		say("sensors: compass on for the watch%s\n", lent ? ", held while lent" : "");
 	say("sensors: %lu commands (%lu bad), %lu flushes, %lu events in %lu reports of up to %u, %lu dropped, "
 	    "%u waiting; AP clock %s\n",
-	    count.commands, count.bad, count.flushes, count.events, count.reports, per_report, count.dropped, queued,
-	    kept.synced ? "known" : "not known");
+	    count.commands, count.bad, count.flushes, count.events, count.reports, per_report,
+	    count.dropped, queued, kept.synced ? "known" : "not known");
 	ak09918_status(say);
 	if (compass_ready)
 		say("compass: accuracy %d, %u of %u directions, offset %ld %ld %ld uT at level %ld, radius %ld uT, "
 		    "%lu jumps, %lu samples, turns %ld mrad since %lu resets\n",
-		    compass.status, compass_bins(&compass), COMPASS_BINS, (long)compass.cal.offset[0],
-		    (long)compass.cal.offset[1], (long)compass.cal.offset[2], (long)compass.cal.level,
-		    (long)compass.cal.radius, compass.jumps, compass.fed, (long)(compass.turns.angle * 1000),
+		    compass.status, compass_bins(&compass), COMPASS_BINS,
+		    (long)compass.cal.offset[0], (long)compass.cal.offset[1],
+		    (long)compass.cal.offset[2], (long)compass.cal.level, (long)compass.cal.radius,
+		    compass.jumps, compass.fed, (long)(compass.turns.angle * 1000),
 		    compass.turn_resets);
 }

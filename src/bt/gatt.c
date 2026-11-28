@@ -14,25 +14,26 @@
 #include "media/media.h"
 #include "weather/weather.h"
 
-#define ASTEROID_UUID(n) \
-	BLE_UUID128_INIT(0x05, 0x1d, 0x40, 0x7e, 0xa5, 0, 0, 0, 0, 0, 0, 0, (n) & 0xff, (n) >> 8, 0, 0)
+#define ASTEROID_UUID(n)                                                                          \
+	BLE_UUID128_INIT(0x05, 0x1d, 0x40, 0x7e, 0xa5, 0, 0, 0, 0, 0, 0, 0, (n) & 0xff, (n) >> 8, \
+			 0, 0)
 #define UUID128(n) (&((const ble_uuid128_t)ASTEROID_UUID(n)).u)
-#define UUID16(n) (&((const ble_uuid16_t)BLE_UUID16_INIT(n)).u)
+#define UUID16(n)  (&((const ble_uuid16_t)BLE_UUID16_INIT(n)).u)
 
 #define AUTH_WRITE (BLE_GATT_CHR_F_WRITE | BLE_GATT_CHR_F_WRITE_ENC | BLE_GATT_CHR_F_WRITE_AUTHEN)
-#define AUTH_READ (BLE_GATT_CHR_F_READ | BLE_GATT_CHR_F_READ_ENC | BLE_GATT_CHR_F_READ_AUTHEN)
+#define AUTH_READ  (BLE_GATT_CHR_F_READ | BLE_GATT_CHR_F_READ_ENC | BLE_GATT_CHR_F_READ_AUTHEN)
 
-#define CHR_TIME_SET		0x5001
-#define CHR_SCREENSHOT_REQ	0x6001
-#define CHR_SCREENSHOT_DATA	0x6002
-#define CHR_MEDIA_COMMANDS	0x7005
-#define CHR_NOTIF_UPDATE	0x9001
-#define CHR_NOTIF_FEEDBACK	0x9002
-#define CHR_BATTERY_LEVEL	0x2a19
+#define CHR_TIME_SET        0x5001
+#define CHR_SCREENSHOT_REQ  0x6001
+#define CHR_SCREENSHOT_DATA 0x6002
+#define CHR_MEDIA_COMMANDS  0x7005
+#define CHR_NOTIF_UPDATE    0x9001
+#define CHR_NOTIF_FEEDBACK  0x9002
+#define CHR_BATTERY_LEVEL   0x2a19
 
-#define SHOT_CHUNK		20
-#define SHOT_MSYS_RESERVE	12
-#define SHOT_PER_POLL		16
+#define SHOT_CHUNK        20
+#define SHOT_MSYS_RESERVE 12
+#define SHOT_PER_POLL     16
 
 const ble_uuid128_t bt_asteroid_adv_uuid = ASTEROID_UUID(0x0000);
 
@@ -76,8 +77,8 @@ static int set_time(const uint8_t *p, unsigned n)
 	rtc_write(secs);
 	hub_set_time();
 	hands_set_time();
-	log_printf("bt: time set to %04lu-%02lu-%02lu %02lu:%02lu:%02lu (rtc %lu)\n", c.year, c.month, c.day, c.hour,
-		   c.minute, c.second, secs);
+	log_printf("bt: time set to %04lu-%02lu-%02lu %02lu:%02lu:%02lu (rtc %lu)\n", c.year,
+		   c.month, c.day, c.hour, c.minute, c.second, secs);
 	return 0;
 }
 
@@ -91,7 +92,9 @@ static int access(uint16_t conn, uint16_t attr, struct ble_gatt_access_ctxt *ctx
 			return os_mbuf_append(ctxt->om, &v, 1) ? BLE_ATT_ERR_INSUFFICIENT_RES : 0;
 		}
 		if (id == CHR_SCREENSHOT_DATA)
-			return os_mbuf_append(ctxt->om, shot_value, shot_value_len) ? BLE_ATT_ERR_INSUFFICIENT_RES : 0;
+			return os_mbuf_append(ctxt->om, shot_value, shot_value_len) ?
+				       BLE_ATT_ERR_INSUFFICIENT_RES :
+				       0;
 		return BLE_ATT_ERR_READ_NOT_PERMITTED;
 	}
 	if (ctxt->op != BLE_GATT_ACCESS_OP_WRITE_CHR)
@@ -116,72 +119,84 @@ static int access(uint16_t conn, uint16_t attr, struct ble_gatt_access_ctxt *ctx
 	return 0;
 }
 
-#define CHR(n, f, h) { .uuid = UUID128(n), .access_cb = access, .arg = (void *)(n), .flags = (f), .val_handle = (h) }
+#define CHR(n, f, h)           \
+	{ .uuid = UUID128(n),  \
+	  .access_cb = access, \
+	  .arg = (void *)(n),  \
+	  .flags = (f),        \
+	  .val_handle = (h) }
 
 static const struct ble_gatt_svc_def services[] = {
 	{
 		.type = BLE_GATT_SVC_TYPE_PRIMARY,
 		.uuid = UUID128(0x5071),
-		.characteristics = (const struct ble_gatt_chr_def[]){
-			CHR(CHR_TIME_SET, AUTH_WRITE | BLE_GATT_CHR_F_NOTIFY, &h_time),
-			{ 0 },
-		},
+		.characteristics =
+			(const struct ble_gatt_chr_def[]){
+				CHR(CHR_TIME_SET, AUTH_WRITE | BLE_GATT_CHR_F_NOTIFY, &h_time),
+				{ 0 },
+			},
 	},
 	{
 		.type = BLE_GATT_SVC_TYPE_PRIMARY,
 		.uuid = UUID128(0x6071),
-		.characteristics = (const struct ble_gatt_chr_def[]){
-			CHR(CHR_SCREENSHOT_REQ, AUTH_WRITE, NULL),
-			CHR(CHR_SCREENSHOT_DATA, AUTH_READ | BLE_GATT_CHR_F_NOTIFY, &h_screenshot),
-			{ 0 },
-		},
+		.characteristics =
+			(const struct ble_gatt_chr_def[]){
+				CHR(CHR_SCREENSHOT_REQ, AUTH_WRITE, NULL),
+				CHR(CHR_SCREENSHOT_DATA, AUTH_READ | BLE_GATT_CHR_F_NOTIFY,
+				    &h_screenshot),
+				{ 0 },
+			},
 	},
 	{
 		.type = BLE_GATT_SVC_TYPE_PRIMARY,
 		.uuid = UUID128(0x7071),
-		.characteristics = (const struct ble_gatt_chr_def[]){
-			CHR(0x7001, AUTH_WRITE, NULL),
-			CHR(0x7002, AUTH_WRITE, NULL),
-			CHR(0x7003, AUTH_WRITE, NULL),
-			CHR(0x7004, AUTH_WRITE, NULL),
-			CHR(CHR_MEDIA_COMMANDS, BLE_GATT_CHR_F_NOTIFY, &h_media),
-			CHR(0x7006, AUTH_WRITE, NULL),
-			{ 0 },
-		},
+		.characteristics =
+			(const struct ble_gatt_chr_def[]){
+				CHR(0x7001, AUTH_WRITE, NULL),
+				CHR(0x7002, AUTH_WRITE, NULL),
+				CHR(0x7003, AUTH_WRITE, NULL),
+				CHR(0x7004, AUTH_WRITE, NULL),
+				CHR(CHR_MEDIA_COMMANDS, BLE_GATT_CHR_F_NOTIFY, &h_media),
+				CHR(0x7006, AUTH_WRITE, NULL),
+				{ 0 },
+			},
 	},
 	{
 		.type = BLE_GATT_SVC_TYPE_PRIMARY,
 		.uuid = UUID128(0x8071),
-		.characteristics = (const struct ble_gatt_chr_def[]){
-			CHR(0x8001, AUTH_WRITE | BLE_GATT_CHR_F_NOTIFY, &h_weather_city),
-			CHR(0x8002, AUTH_WRITE, NULL),
-			CHR(0x8004, AUTH_WRITE, NULL),
-			CHR(0x8003, AUTH_WRITE, NULL),
-			{ 0 },
-		},
+		.characteristics =
+			(const struct ble_gatt_chr_def[]){
+				CHR(0x8001, AUTH_WRITE | BLE_GATT_CHR_F_NOTIFY, &h_weather_city),
+				CHR(0x8002, AUTH_WRITE, NULL),
+				CHR(0x8004, AUTH_WRITE, NULL),
+				CHR(0x8003, AUTH_WRITE, NULL),
+				{ 0 },
+			},
 	},
 	{
 		.type = BLE_GATT_SVC_TYPE_PRIMARY,
 		.uuid = UUID128(0x9071),
-		.characteristics = (const struct ble_gatt_chr_def[]){
-			CHR(CHR_NOTIF_UPDATE, AUTH_WRITE, NULL),
-			CHR(CHR_NOTIF_FEEDBACK, BLE_GATT_CHR_F_NOTIFY, &h_notif_feedback),
-			{ 0 },
-		},
+		.characteristics =
+			(const struct ble_gatt_chr_def[]){
+				CHR(CHR_NOTIF_UPDATE, AUTH_WRITE, NULL),
+				CHR(CHR_NOTIF_FEEDBACK, BLE_GATT_CHR_F_NOTIFY, &h_notif_feedback),
+				{ 0 },
+			},
 	},
 	{
 		.type = BLE_GATT_SVC_TYPE_PRIMARY,
 		.uuid = UUID16(0x180f),
-		.characteristics = (const struct ble_gatt_chr_def[]){
-			{
-				.uuid = UUID16(CHR_BATTERY_LEVEL),
-				.access_cb = access,
-				.arg = (void *)CHR_BATTERY_LEVEL,
-				.flags = AUTH_READ | BLE_GATT_CHR_F_NOTIFY,
-				.val_handle = &h_battery,
+		.characteristics =
+			(const struct ble_gatt_chr_def[]){
+				{
+					.uuid = UUID16(CHR_BATTERY_LEVEL),
+					.access_cb = access,
+					.arg = (void *)CHR_BATTERY_LEVEL,
+					.flags = AUTH_READ | BLE_GATT_CHR_F_NOTIFY,
+					.val_handle = &h_battery,
+				},
+				{ 0 },
 			},
-			{ 0 },
-		},
 	},
 	{ 0 },
 };
@@ -215,7 +230,8 @@ void bt_gatt_subscribe(uint16_t conn, uint16_t attr, bool on)
 	if (attr == h_screenshot) {
 		sub_screenshot = on;
 		if (!on && shot) {
-			log_printf("bt: screenshot aborted at %lu of %lu bytes\n", shot_off, shot_len);
+			log_printf("bt: screenshot aborted at %lu of %lu bytes\n", shot_off,
+				   shot_len);
 			shot = NULL;
 		}
 	}
@@ -258,7 +274,8 @@ bool bt_gatt_screenshot_busy(void)
 
 void bt_gatt_poll(void)
 {
-	for (unsigned i = 0; shot && i < SHOT_PER_POLL && os_msys_num_free() > SHOT_MSYS_RESERVE; i++) {
+	for (unsigned i = 0; shot && i < SHOT_PER_POLL && os_msys_num_free() > SHOT_MSYS_RESERVE;
+	     i++) {
 		uint8_t v[SHOT_CHUNK];
 		unsigned k = SHOT_CHUNK;
 		if (shot_header) {

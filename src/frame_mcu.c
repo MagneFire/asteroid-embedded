@@ -18,16 +18,30 @@ void frame_init(bool ui, bool gpu, uint32_t start)
 	have_ui = ui;
 	flatmesh_mcu_init(board->panel.width, board->panel.height);
 }
-void frame_busy(uint32_t now) {}
-void frame_touch_dot(int x, int y) {}
+
+void frame_busy(uint32_t now)
+{
+}
+
+void frame_touch_dot(int x, int y)
+{
+}
+
 void frame_app_colors(const struct ui_colors *c)
 {
 	have_colors = c != NULL;
 	if (c)
 		app_colors = *c;
 }
-void frame_sleep(void) {}
-void frame_wake(void) { woke = true; }
+
+void frame_sleep(void)
+{
+}
+
+void frame_wake(void)
+{
+	woke = true;
+}
 
 void frame_hold(uint32_t ms)
 {
@@ -49,12 +63,18 @@ void frame_draw(uint32_t now)
 		ui_tick();
 		uint32_t t0 = time_us();
 		bool modal = ui_modal();
-		struct backdrop b = { .screen = stack_screen(), .modal = modal, .popup = modal && ui_popup(),
-				      .edges = stack_edges(), .pending = stack_waiting(),
-				      .colors = have_colors && stack_panel() == UI_PANEL_APP ? &app_colors : NULL };
+		struct backdrop b = { .screen = stack_screen(),
+				      .modal = modal,
+				      .popup = modal && ui_popup(),
+				      .edges = stack_edges(),
+				      .pending = stack_waiting(),
+				      .colors = have_colors && stack_panel() == UI_PANEL_APP ?
+							&app_colors :
+							NULL };
 		b.page = stack_page(&b.pages, &b.next);
 		bool fast = burst_draw_begin();
-		drawn = flatmesh_mcu_draw(modal ? UI_PANEL_OVERLAY : stack_panel(), &b, display_lost());
+		drawn = flatmesh_mcu_draw(modal ? UI_PANEL_OVERLAY : stack_panel(), &b,
+					  display_lost());
 		uint32_t us = time_us() - t0;
 		burst_draw_end(drawn, fast, us);
 		if (drawn) {
@@ -85,15 +105,23 @@ uint32_t frame_rest_ms(void)
 
 void frame_ambient(int dx, int dy)
 {
-	struct backdrop b = { .screen = UI_PANEL_FACE, .ambient = true, .pending = stack_waiting(), .dx = dx, .dy = dy };
+	struct backdrop b = { .screen = UI_PANEL_FACE,
+			      .ambient = true,
+			      .pending = stack_waiting(),
+			      .dx = dx,
+			      .dy = dy };
 	flatmesh_mcu_draw(UI_PANEL_FACE, &b, display_lost());
 }
 
 void frame_log(void)
 {
 	if (frames)
-		log_printf("ui: %lu of %lu passes drew, %lu us per draw, %lu at 96 MHz\n", draws, frames,
-			   draws ? draw_us / draws : 0, fast_draws);
+		log_printf("ui: %lu of %lu passes drew, %lu us per draw, %lu at 96 MHz\n", draws,
+			   frames, draws ? draw_us / draws : 0, fast_draws);
 	frames = draws = draw_us = fast_draws = 0;
 }
-uint32_t frame_waited_us(void) { return 0; }
+
+uint32_t frame_waited_us(void)
+{
+	return 0;
+}

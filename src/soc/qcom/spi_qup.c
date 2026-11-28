@@ -8,64 +8,64 @@
  * stays low across the chunks of one transfer. */
 #include "asteroid.h"
 
-#define GCC_BLSP1_AHB_VOTE		GCC(chip->blsp_vote)
-#define GCC_APCS_GPLL_ENA_VOTE		GCC(chip->gpll0_vote)
-#define GCC_GPLL0_STATUS		GCC(chip->gpll0_status)
-#define GCC_QUP_SPI_CMD_RCGR(n)		GCC(chip->qup_spi_rcgr[(n) - 1])
-#define GCC_QUP_SPI_CBCR(n)		GCC(chip->qup_spi_cbcr[(n) - 1])
+#define GCC_BLSP1_AHB_VOTE      GCC(chip->blsp_vote)
+#define GCC_APCS_GPLL_ENA_VOTE  GCC(chip->gpll0_vote)
+#define GCC_GPLL0_STATUS        GCC(chip->gpll0_status)
+#define GCC_QUP_SPI_CMD_RCGR(n) GCC(chip->qup_spi_rcgr[(n) - 1])
+#define GCC_QUP_SPI_CBCR(n)     GCC(chip->qup_spi_cbcr[(n) - 1])
 
-#define RCG_CFG			0x04
-#define RCG_M			0x08
-#define RCG_N			0x0c
-#define RCG_D			0x10
-#define RCG_UPDATE		BIT(0)
-#define RCG_SRC_GPLL0		(1u << 8)
-#define RCG_MODE_DUAL_EDGE	(2u << 12)
-#define CBCR_ENABLE		BIT(0)
-#define CBCR_OFF		BIT(31)
+#define RCG_CFG            0x04
+#define RCG_M              0x08
+#define RCG_N              0x0c
+#define RCG_D              0x10
+#define RCG_UPDATE         BIT(0)
+#define RCG_SRC_GPLL0      (1u << 8)
+#define RCG_MODE_DUAL_EDGE (2u << 12)
+#define CBCR_ENABLE        BIT(0)
+#define CBCR_OFF           BIT(31)
 
-#define QUP_CONFIG		0x000
-#define QUP_STATE		0x004
-#define QUP_IO_MODE		0x008
-#define QUP_SW_RESET		0x00c
-#define QUP_OPERATIONAL		0x018
-#define QUP_ERROR_FLAGS		0x01c
-#define QUP_ERROR_FLAGS_EN	0x020
-#define QUP_OPERATIONAL_MASK	0x028
-#define QUP_MX_OUTPUT_CNT	0x100
-#define QUP_OUT_FIFO		0x110
-#define QUP_MX_WRITE_CNT	0x150
-#define QUP_MX_INPUT_CNT	0x200
-#define QUP_MX_READ_CNT		0x208
-#define QUP_IN_FIFO		0x218
-#define SPI_CONFIG		0x300
-#define SPI_IO_CONTROL		0x304
-#define SPI_ERROR_FLAGS		0x308
-#define SPI_ERROR_FLAGS_EN	0x30c
+#define QUP_CONFIG           0x000
+#define QUP_STATE            0x004
+#define QUP_IO_MODE          0x008
+#define QUP_SW_RESET         0x00c
+#define QUP_OPERATIONAL      0x018
+#define QUP_ERROR_FLAGS      0x01c
+#define QUP_ERROR_FLAGS_EN   0x020
+#define QUP_OPERATIONAL_MASK 0x028
+#define QUP_MX_OUTPUT_CNT    0x100
+#define QUP_OUT_FIFO         0x110
+#define QUP_MX_WRITE_CNT     0x150
+#define QUP_MX_INPUT_CNT     0x200
+#define QUP_MX_READ_CNT      0x208
+#define QUP_IN_FIFO          0x218
+#define SPI_CONFIG           0x300
+#define SPI_IO_CONTROL       0x304
+#define SPI_ERROR_FLAGS      0x308
+#define SPI_ERROR_FLAGS_EN   0x30c
 
-#define STATE_RESET		0
-#define STATE_RUN		1
-#define STATE_PAUSE		3
-#define STATE_MASK		3
-#define STATE_VALID		BIT(2)
-#define OP_RESET		0xff0
-#define OP_IN_NOT_EMPTY		BIT(5)
-#define QUP_ERRORS		0x3c
-#define SPI_ERRORS		0x3
-#define SPI_MINI_CORE		(1u << 8)
-#define SPI_N_VAL		7
-#define SPI_INPUT_FIRST		BIT(9)
-#define SPI_IO_NO_TRI_STATE	BIT(0)
-#define SPI_IO_CLK_IDLE_HIGH	BIT(10)
+#define STATE_RESET          0
+#define STATE_RUN            1
+#define STATE_PAUSE          3
+#define STATE_MASK           3
+#define STATE_VALID          BIT(2)
+#define OP_RESET             0xff0
+#define OP_IN_NOT_EMPTY      BIT(5)
+#define QUP_ERRORS           0x3c
+#define SPI_ERRORS           0x3
+#define SPI_MINI_CORE        (1u << 8)
+#define SPI_N_VAL            7
+#define SPI_INPUT_FIRST      BIT(9)
+#define SPI_IO_NO_TRI_STATE  BIT(0)
+#define SPI_IO_CLK_IDLE_HIGH BIT(10)
 
-#define MIN_CHUNK		4
-#define STATE_TIMEOUT_US	5000
-#define CHUNK_SLACK_US		5000
+#define MIN_CHUNK        4
+#define STATE_TIMEOUT_US 5000
+#define CHUNK_SLACK_US   5000
 
 struct spi {
 	uint32_t base, config, control;
 	uint32_t hz;
-	unsigned chunk;			/* bytes that fit the FIFOs */
+	unsigned chunk; /* bytes that fit the FIFOs */
 };
 
 static struct spi spis[6];
@@ -157,8 +157,8 @@ int spi_init(unsigned qup, const uint8_t pins[3], unsigned func, unsigned mode, 
 	struct spi *s = &spis[qup - 1];
 	s->base = chip->qup1 + (qup - 1) * 0x1000;
 	if (!set_clock(qup, hz, &s->hz)) {
-		log_printf("spi: qup%u clock failed (cbcr %08lx rcgr %08lx)\n", qup, readl(GCC_QUP_SPI_CBCR(qup)),
-			   readl(GCC_QUP_SPI_CMD_RCGR(qup)));
+		log_printf("spi: qup%u clock failed (cbcr %08lx rcgr %08lx)\n", qup,
+			   readl(GCC_QUP_SPI_CBCR(qup)), readl(GCC_QUP_SPI_CMD_RCGR(qup)));
 		s->base = 0;
 		return -1;
 	}
@@ -176,7 +176,8 @@ int spi_init(unsigned qup, const uint8_t pins[3], unsigned func, unsigned mode, 
 	if (s->chunk < MIN_CHUNK)
 		s->chunk = MIN_CHUNK;
 	int r = reset(s, true);
-	log_printf("spi: qup%u io_mode %08lx chunk %u bytes, %lu Hz, reset %d\n", qup, io, s->chunk, s->hz, r);
+	log_printf("spi: qup%u io_mode %08lx chunk %u bytes, %lu Hz, reset %d\n", qup, io, s->chunk,
+		   s->hz, r);
 	if (r)
 		s->base = 0;
 	return r;
@@ -184,9 +185,9 @@ int spi_init(unsigned qup, const uint8_t pins[3], unsigned func, unsigned mode, 
 
 static int fail(struct spi *s, const char *what)
 {
-	log_printf("spi: %s: state %08lx op %08lx err %08lx spi_err %08lx\n", what, readl(s->base + QUP_STATE),
-		   readl(s->base + QUP_OPERATIONAL), readl(s->base + QUP_ERROR_FLAGS),
-		   readl(s->base + SPI_ERROR_FLAGS));
+	log_printf("spi: %s: state %08lx op %08lx err %08lx spi_err %08lx\n", what,
+		   readl(s->base + QUP_STATE), readl(s->base + QUP_OPERATIONAL),
+		   readl(s->base + QUP_ERROR_FLAGS), readl(s->base + SPI_ERROR_FLAGS));
 	reset(s, true);
 	return -1;
 }
@@ -211,7 +212,8 @@ static int chunk(struct spi *s, const uint8_t *tx, uint8_t *rx, unsigned n)
 	unsigned got = 0;
 	while (got < n) {
 		uint32_t op = readl(s->base + QUP_OPERATIONAL);
-		if (readl(s->base + QUP_ERROR_FLAGS) & QUP_ERRORS || readl(s->base + SPI_ERROR_FLAGS) & SPI_ERRORS)
+		if (readl(s->base + QUP_ERROR_FLAGS) & QUP_ERRORS ||
+		    readl(s->base + SPI_ERROR_FLAGS) & SPI_ERRORS)
 			return fail(s, "error");
 		if (op & OP_IN_NOT_EMPTY) {
 			uint8_t v = (uint8_t)readl(s->base + QUP_IN_FIFO);

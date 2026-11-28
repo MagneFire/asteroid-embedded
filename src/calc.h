@@ -8,7 +8,7 @@
 #define CALC_H
 #include <stddef.h>
 
-#define CALC_MAX	14
+#define CALC_MAX 14
 
 void calc_reset(void);
 void calc_key(int key);

@@ -21,45 +21,67 @@
 #include "hub.h"
 #include "storage/storage.h"
 
-#define UART		(board->hub_pins.uart)
-#define GPIO_UART	(board->hub_pins.gpio)
-#define FUNC_UART	(board->hub_pins.func)
-#define GPIO_WAKE_MCU	(board->hub_pins.wake_mcu)
-#define GPIO_MCU_WAKE	(board->hub_pins.mcu_wake)
-#define GPIO_RESET	(board->hub_pins.reset)
-#define GPIO_BOOT1	(board->hub_pins.boot1)
-#define GPIO_AP_STATUS	(board->hub_pins.ap_status)
-#define GPIO_BOOT0	(board->hub_pins.boot0)
-#define GPIO_MCU_STATUS	(board->hub_pins.mcu_status)
+#define UART            (board->hub_pins.uart)
+#define GPIO_UART       (board->hub_pins.gpio)
+#define FUNC_UART       (board->hub_pins.func)
+#define GPIO_WAKE_MCU   (board->hub_pins.wake_mcu)
+#define GPIO_MCU_WAKE   (board->hub_pins.mcu_wake)
+#define GPIO_RESET      (board->hub_pins.reset)
+#define GPIO_BOOT1      (board->hub_pins.boot1)
+#define GPIO_AP_STATUS  (board->hub_pins.ap_status)
+#define GPIO_BOOT0      (board->hub_pins.boot0)
+#define GPIO_MCU_STATUS (board->hub_pins.mcu_status)
 
-#define RESET_MS	20
-#define BOOT_MS		500
-#define REPLY_MS	1000
-#define TRIES		5
-#define MPM_PIN_MCU_WAKE	(board->hub_pins.mpm)
-#define WAKE_HOLD_MS	300
+#define RESET_MS         20
+#define BOOT_MS          500
+#define REPLY_MS         1000
+#define TRIES            5
+#define MPM_PIN_MCU_WAKE (board->hub_pins.mpm)
+#define WAKE_HOLD_MS     300
 
-enum { CH_CONTROL, CH_SERVICE, CH_LOG = 4 };
-enum { T_REQUEST, T_RESPONSE, T_EVENT };
-#define TAG_TIME	0x0c
-#define TAG_ACCEL	0x10
-#define TAG_VERSION	0x0f
-#define TAG_STEPS	0x30
-#define TAG_HEART_RATE	0x32
-#define TAG_WRIST_TILT	0x33
-#define CMD_ACTIVATE	0x00
-#define CMD_DEACTIVATE	0x01
-#define CMD_SET_TIME	0x01
-#define CMD_SET_DELAY	0x02
-#define CMD_BATCH	0x03
-#define CMD_FLUSH	0x04
-#define CMD_PARAMETER	0x13
-#define TILT_PERIOD_MS	10
-#define HEART_RATE_DELAY_MS	200
-#define ACCEL_DELAY_MS	100
-#define CMD_EVENT	0x10
+enum {
+	CH_CONTROL,
+	CH_SERVICE,
+	CH_LOG = 4
+};
 
-enum state { S_OFF, S_BOOT, S_VERSION, S_HANDSHAKE, S_PARAMETER, S_TILT, S_TILT_BATCH, S_TIME, S_STEPS, S_READY, S_FAILED };
+enum {
+	T_REQUEST,
+	T_RESPONSE,
+	T_EVENT
+};
+
+#define TAG_TIME            0x0c
+#define TAG_ACCEL           0x10
+#define TAG_VERSION         0x0f
+#define TAG_STEPS           0x30
+#define TAG_HEART_RATE      0x32
+#define TAG_WRIST_TILT      0x33
+#define CMD_ACTIVATE        0x00
+#define CMD_DEACTIVATE      0x01
+#define CMD_SET_TIME        0x01
+#define CMD_SET_DELAY       0x02
+#define CMD_BATCH           0x03
+#define CMD_FLUSH           0x04
+#define CMD_PARAMETER       0x13
+#define TILT_PERIOD_MS      10
+#define HEART_RATE_DELAY_MS 200
+#define ACCEL_DELAY_MS      100
+#define CMD_EVENT           0x10
+
+enum state {
+	S_OFF,
+	S_BOOT,
+	S_VERSION,
+	S_HANDSHAKE,
+	S_PARAMETER,
+	S_TILT,
+	S_TILT_BATCH,
+	S_TIME,
+	S_STEPS,
+	S_READY,
+	S_FAILED
+};
 
 static enum state state;
 static uint32_t state_t;
@@ -76,7 +98,10 @@ static uint32_t wake_t, mcu_wakes;
 /* Tag, then up to 6 bytes of value: accelerometer, pressure, a fixed 5
  * for tag 0x17, gyro. */
 static uint8_t parameters[][8] = {
-	{ 0x10, 6 }, { 0x16, 4 }, { 0x17, 4, 5 }, { 0x11, 4 },
+	{ 0x10, 6 },
+	{ 0x16, 4 },
+	{ 0x17, 4, 5 },
+	{ 0x11, 4 },
 };
 static uint32_t tilts;
 static uint32_t steps = HUB_NONE, heart_rate = HUB_NONE;
@@ -152,13 +177,15 @@ static void load_calibration(void)
 		log_printf("hub: no nvdata, sensors uncalibrated\n");
 		return;
 	}
-	if (!ext4_lookup(&fs, "/accclibration", &in) && ext4_read(&fs, &in, 0, acc, sizeof acc) == sizeof acc &&
-	    acc[0] >= -312 && acc[0] <= 312 && acc[1] >= -312 && acc[1] <= 312 && acc[2] >= -312 && acc[2] <= 312)
+	if (!ext4_lookup(&fs, "/accclibration", &in) &&
+	    ext4_read(&fs, &in, 0, acc, sizeof acc) == sizeof acc && acc[0] >= -312 &&
+	    acc[0] <= 312 && acc[1] >= -312 && acc[1] <= 312 && acc[2] >= -312 && acc[2] <= 312)
 		memcpy(&parameters[0][2], acc, sizeof acc);
 	else
 		acc[0] = acc[1] = acc[2] = 0;
 	if (!ext4_lookup(&fs, "/BARO", &in) && ext4_read(&fs, &in, 0, text, sizeof text - 1) > 0) {
-		int32_t baro = text[0] == '-' ? -(int32_t)strtoul(text + 1, NULL, 10) : (int32_t)strtoul(text, NULL, 10);
+		int32_t baro = text[0] == '-' ? -(int32_t)strtoul(text + 1, NULL, 10) :
+						(int32_t)strtoul(text, NULL, 10);
 		if (baro > -499 && baro < 500)
 			memcpy(&parameters[1][2], &baro, sizeof baro);
 	}
@@ -170,18 +197,32 @@ static void request(void)
 	static const uint8_t version_req[] = { CH_SERVICE, T_REQUEST, TAG_VERSION, 0 };
 	static const uint8_t handshake[] = { CH_CONTROL, T_REQUEST, 0 };
 	static const uint8_t tilt_on[] = { CH_SERVICE, T_REQUEST, TAG_WRIST_TILT, CMD_ACTIVATE };
-	static const uint8_t tilt_batch[] = { CH_SERVICE, T_REQUEST, TAG_WRIST_TILT, CMD_BATCH, TILT_PERIOD_MS, 0, 0, 0,
-					      0, 0, 0, 0, 0, 0, 0, 0 };
+	static const uint8_t tilt_batch[] = { CH_SERVICE,
+					      T_REQUEST,
+					      TAG_WRIST_TILT,
+					      CMD_BATCH,
+					      TILT_PERIOD_MS,
+					      0,
+					      0,
+					      0,
+					      0,
+					      0,
+					      0,
+					      0,
+					      0,
+					      0,
+					      0,
+					      0 };
 	if (state == S_VERSION)
 		send(version_req, sizeof version_req);
 	else if (state == S_HANDSHAKE)
 		send(handshake, sizeof handshake);
 	else if (state == S_PARAMETER) {
-		uint8_t m[4 + 6] = { CH_SERVICE, T_REQUEST, parameters[parameter][0], CMD_PARAMETER };
+		uint8_t m[4 + 6] = { CH_SERVICE, T_REQUEST, parameters[parameter][0],
+				     CMD_PARAMETER };
 		memcpy(m + 4, &parameters[parameter][2], parameters[parameter][1]);
 		send(m, 4 + parameters[parameter][1]);
-	}
-	else if (state == S_TILT)
+	} else if (state == S_TILT)
 		send(tilt_on, sizeof tilt_on);
 	else if (state == S_TILT_BATCH)
 		send(tilt_batch, sizeof tilt_batch);
@@ -190,7 +231,8 @@ static void request(void)
 		time_request(m);
 		send(m, sizeof m);
 	} else {
-		static const uint8_t steps_on[] = { CH_SERVICE, T_REQUEST, TAG_STEPS, CMD_ACTIVATE };
+		static const uint8_t steps_on[] = { CH_SERVICE, T_REQUEST, TAG_STEPS,
+						    CMD_ACTIVATE };
 		send(steps_on, sizeof steps_on);
 	}
 	tries++;
@@ -225,7 +267,8 @@ static void frame(const uint8_t *p, unsigned n)
 		log_printf("hub: mcu: %s\n", text);
 		return;
 	}
-	if (state == S_VERSION && n >= 4 && p[0] == CH_SERVICE && p[1] == T_RESPONSE && p[2] == TAG_VERSION) {
+	if (state == S_VERSION && n >= 4 && p[0] == CH_SERVICE && p[1] == T_RESPONSE &&
+	    p[2] == TAG_VERSION) {
 		unsigned len = n - 4 < sizeof version - 1 ? n - 4 : sizeof version - 1;
 		memcpy(version, p + 4, len);
 		version[len] = 0;
@@ -234,7 +277,8 @@ static void frame(const uint8_t *p, unsigned n)
 		request();
 		return;
 	}
-	if (state == S_HANDSHAKE && n >= 3 && p[0] == CH_CONTROL && p[1] == T_RESPONSE && p[2] == 0) {
+	if (state == S_HANDSHAKE && n >= 3 && p[0] == CH_CONTROL && p[1] == T_RESPONSE &&
+	    p[2] == 0) {
 		log_printf("hub: handshake done\n");
 		wake_pin(MPM_PIN_MCU_WAKE, true, true);
 		load_calibration();
@@ -256,47 +300,51 @@ static void frame(const uint8_t *p, unsigned n)
 		}
 		return;
 	}
-	if (state == S_TILT && n >= 5 && p[0] == CH_SERVICE && p[1] == T_RESPONSE && p[2] == TAG_WRIST_TILT &&
-	    p[3] == CMD_ACTIVATE) {
+	if (state == S_TILT && n >= 5 && p[0] == CH_SERVICE && p[1] == T_RESPONSE &&
+	    p[2] == TAG_WRIST_TILT && p[3] == CMD_ACTIVATE) {
 		log_printf("hub: wrist tilt %s (%u)\n", p[4] ? "failed" : "on", p[4]);
 		enter(S_TILT_BATCH);
 		request();
 		return;
 	}
-	if (state == S_TILT_BATCH && n >= 5 && p[0] == CH_SERVICE && p[1] == T_RESPONSE && p[2] == TAG_WRIST_TILT &&
-	    p[3] == CMD_BATCH) {
+	if (state == S_TILT_BATCH && n >= 5 && p[0] == CH_SERVICE && p[1] == T_RESPONSE &&
+	    p[2] == TAG_WRIST_TILT && p[3] == CMD_BATCH) {
 		log_printf("hub: wrist tilt every %u ms (%u)\n", TILT_PERIOD_MS, p[4]);
 		enter(S_TIME);
 		request();
 		return;
 	}
-	if (state == S_TIME && n >= 5 && p[0] == CH_SERVICE && p[1] == T_RESPONSE && p[2] == TAG_TIME &&
-	    p[3] == CMD_SET_TIME) {
+	if (state == S_TIME && n >= 5 && p[0] == CH_SERVICE && p[1] == T_RESPONSE &&
+	    p[2] == TAG_TIME && p[3] == CMD_SET_TIME) {
 		log_printf("hub: time set (%u)\n", p[4]);
 		enter(S_STEPS);
 		request();
 		return;
 	}
-	if (state == S_STEPS && n >= 5 && p[0] == CH_SERVICE && p[1] == T_RESPONSE && p[2] == TAG_STEPS &&
-	    p[3] == CMD_ACTIVATE) {
+	if (state == S_STEPS && n >= 5 && p[0] == CH_SERVICE && p[1] == T_RESPONSE &&
+	    p[2] == TAG_STEPS && p[3] == CMD_ACTIVATE) {
 		log_printf("hub: step counter %s (%u)\n", p[4] ? "failed" : "on", p[4]);
 		enter(S_READY);
 		return;
 	}
-	if (n >= 8 && p[0] == CH_SERVICE && p[1] == T_EVENT && p[2] == TAG_STEPS && p[3] == CMD_EVENT) {
+	if (n >= 8 && p[0] == CH_SERVICE && p[1] == T_EVENT && p[2] == TAG_STEPS &&
+	    p[3] == CMD_EVENT) {
 		memcpy(&steps, p + n - 4 - (n - 4) % 4, 4);
 		return;
 	}
-	if (n >= 9 && p[0] == CH_SERVICE && p[1] == T_EVENT && p[2] == TAG_HEART_RATE && p[3] == CMD_EVENT) {
+	if (n >= 9 && p[0] == CH_SERVICE && p[1] == T_EVENT && p[2] == TAG_HEART_RATE &&
+	    p[3] == CMD_EVENT) {
 		memcpy(&heart_rate, p + 4, 4);
 		heart_status = p[8];
 		heart_readings++;
 		return;
 	}
 	/* Samples of 3 x int16 in the sensor's axes; the last one counts. */
-	if (n >= 10 && p[0] == CH_SERVICE && p[1] == T_EVENT && p[2] == TAG_ACCEL && p[3] == CMD_EVENT) {
+	if (n >= 10 && p[0] == CH_SERVICE && p[1] == T_EVENT && p[2] == TAG_ACCEL &&
+	    p[3] == CMD_EVENT) {
 		const uint8_t *q = p + 4 + (n - 10) / 6 * 6;
-		int16_t a = (int16_t)(q[0] | q[1] << 8), b = (int16_t)(q[2] | q[3] << 8), c = (int16_t)(q[4] | q[5] << 8);
+		int16_t a = (int16_t)(q[0] | q[1] << 8), b = (int16_t)(q[2] | q[3] << 8),
+			c = (int16_t)(q[4] | q[5] << 8);
 		accel[0] = b;
 		accel[1] = (int16_t)-a;
 		accel[2] = c;
@@ -308,7 +356,8 @@ static void frame(const uint8_t *p, unsigned n)
 			log_printf("hub: tag %02x command %02x failed (%u)\n", p[2], p[3], p[4]);
 		return;
 	}
-	if (n >= 4 && p[0] == CH_SERVICE && p[1] == T_EVENT && p[2] == TAG_WRIST_TILT && p[3] == CMD_EVENT) {
+	if (n >= 4 && p[0] == CH_SERVICE && p[1] == T_EVENT && p[2] == TAG_WRIST_TILT &&
+	    p[3] == CMD_EVENT) {
 		log_printf("hub: wrist tilt\n");
 		tilted = true;
 		tilts++;
@@ -375,9 +424,12 @@ static void stm32_poll(void)
 	} else if (state >= S_VERSION && state <= S_STEPS && now - state_t >= REPLY_MS) {
 		if (tries == TRIES) {
 			log_printf("hub: no %s reply, mcu status %u\n",
-				   state == S_VERSION ? "version" : state == S_HANDSHAKE ? "handshake" :
-				   state == S_PARAMETER ? "parameter" : state == S_TIME ? "time" :
-				   state == S_STEPS ? "step counter" : "wrist tilt",
+				   state == S_VERSION   ? "version" :
+				   state == S_HANDSHAKE ? "handshake" :
+				   state == S_PARAMETER ? "parameter" :
+				   state == S_TIME      ? "time" :
+				   state == S_STEPS     ? "step counter" :
+							  "wrist tilt",
 				   gpio_get(GPIO_MCU_STATUS));
 			enter(S_FAILED);
 		} else {
@@ -408,7 +460,9 @@ static uint32_t stm32_steps(void)
  * the MCU sent no rate a second time. */
 static void stm32_heart_rate_on(bool on)
 {
-	static const uint8_t delay[] = { CH_SERVICE, T_REQUEST, TAG_HEART_RATE, CMD_SET_DELAY, HEART_RATE_DELAY_MS, 0, 0, 0 };
+	static const uint8_t delay[] = {
+		CH_SERVICE, T_REQUEST, TAG_HEART_RATE, CMD_SET_DELAY, HEART_RATE_DELAY_MS, 0, 0, 0
+	};
 	uint8_t m[] = { CH_SERVICE, T_REQUEST, TAG_HEART_RATE, on ? CMD_ACTIVATE : CMD_DEACTIVATE };
 	if (on == heart_on || (on && stm32_send(delay, sizeof delay)) || stm32_send(m, sizeof m))
 		return;
@@ -429,7 +483,8 @@ static uint32_t stm32_heart_rate(uint8_t *status, unsigned *readings)
 
 static void stm32_accel_on(bool on)
 {
-	static const uint8_t delay[] = { CH_SERVICE, T_REQUEST, TAG_ACCEL, CMD_SET_DELAY, ACCEL_DELAY_MS, 0, 0, 0 };
+	static const uint8_t delay[] = { CH_SERVICE,     T_REQUEST, TAG_ACCEL, CMD_SET_DELAY,
+					 ACCEL_DELAY_MS, 0,         0,         0 };
 	uint8_t m[] = { CH_SERVICE, T_REQUEST, TAG_ACCEL, on ? CMD_ACTIVATE : CMD_DEACTIVATE };
 	if (on == accel_on || (on && stm32_send(delay, sizeof delay)) || stm32_send(m, sizeof m))
 		return;
@@ -477,16 +532,19 @@ static void stm32_sleep(bool asleep)
 
 static void stm32_status(say_fn say)
 {
-	static const char *const names[] = { "off", "booting", "version", "handshake", "parameter", "wrist tilt",
-					     "tilt batch", "time", "step counter", "ready", "failed" };
+	static const char *const names[] = { "off",        "booting",   "version",
+					     "handshake",  "parameter", "wrist tilt",
+					     "tilt batch", "time",      "step counter",
+					     "ready",      "failed" };
 	uint32_t rxb, txb, err;
 	uart_stats(UART, &rxb, &txb, &err);
 	say("hub: %s, version %s, %lu tilts, %lu mcu wakes, %lu frames, %lu bad, uart %lu/%lu/%lu, mcu status %u wake %u\n",
-	    names[state], version[0] ? version : "?", tilts, mcu_wakes, frames, bad_frames, rxb, txb, err, gpio_get(GPIO_MCU_STATUS),
-	    gpio_get(GPIO_MCU_WAKE));
-	say("hub: steps %ld, heart rate %s %ld status %u\n", steps == HUB_NONE ? -1L : (long)steps, heart_on ? "on" : "off",
-	    heart_rate == HUB_NONE ? -1L : (long)heart_rate, heart_status);
-	say("hub: accelerometer %s %d %d %d\n", accel_on ? "on" : "off", accel[0], accel[1], accel[2]);
+	    names[state], version[0] ? version : "?", tilts, mcu_wakes, frames, bad_frames, rxb,
+	    txb, err, gpio_get(GPIO_MCU_STATUS), gpio_get(GPIO_MCU_WAKE));
+	say("hub: steps %ld, heart rate %s %ld status %u\n", steps == HUB_NONE ? -1L : (long)steps,
+	    heart_on ? "on" : "off", heart_rate == HUB_NONE ? -1L : (long)heart_rate, heart_status);
+	say("hub: accelerometer %s %d %d %d\n", accel_on ? "on" : "off", accel[0], accel[1],
+	    accel[2]);
 }
 
 const struct hub_driver hub_stm32 = {

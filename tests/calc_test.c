@@ -11,9 +11,16 @@ static void keys(const char *s)
 {
 	for (; *s; s++) {
 		int k = *s >= '0' && *s <= '9' ? *s - '0' :
-			*s == '.' ? UI_CALC_POINT : *s == '+' ? UI_CALC_ADD : *s == '-' ? UI_CALC_SUBTRACT :
-			*s == '*' ? UI_CALC_MULTIPLY : *s == '/' ? UI_CALC_DIVIDE : *s == '=' ? UI_CALC_EQUALS :
-			*s == 'C' ? UI_CALC_CLEAR : *s == '<' ? UI_CALC_BACK : *s == '~' ? UI_CALC_NEGATE : -1;
+			*s == '.'              ? UI_CALC_POINT :
+			*s == '+'              ? UI_CALC_ADD :
+			*s == '-'              ? UI_CALC_SUBTRACT :
+			*s == '*'              ? UI_CALC_MULTIPLY :
+			*s == '/'              ? UI_CALC_DIVIDE :
+			*s == '='              ? UI_CALC_EQUALS :
+			*s == 'C'              ? UI_CALC_CLEAR :
+			*s == '<'              ? UI_CALC_BACK :
+			*s == '~'              ? UI_CALC_NEGATE :
+						 -1;
 		calc_key(k);
 	}
 }
@@ -33,7 +40,8 @@ static bool text_is(const char *typed, const char *text, const char *shown)
 	keys(typed);
 	bool ok = !strcmp(calc_text(), text) && !strcmp(calc_shown(), shown);
 	if (!ok)
-		fprintf(stderr, "%s: got \"%s\" shown \"%s\", want \"%s\" shown \"%s\"\n", typed, calc_text(), calc_shown(), text, shown);
+		fprintf(stderr, "%s: got \"%s\" shown \"%s\", want \"%s\" shown \"%s\"\n", typed,
+			calc_text(), calc_shown(), text, shown);
 	return ok;
 }
 
@@ -103,8 +111,10 @@ int main(void)
 	CHECK(text_is("1/0=", "Infinity", "Infinity"));
 	CHECK(text_is("0/0=", "NaN", "NaN"));
 	/* Rounded to 13 digits and shown with the locale's 0 decimals. */
-	CHECK(text_is("9999999*9999999*9999999=", "999999700000000000000", "999,999,700,000,000,000,000"));
-	CHECK(text_is("99999999999999*99999999999999=", "1e+28", "10,000,000,000,000,000,000,000,000,000"));
+	CHECK(text_is("9999999*9999999*9999999=", "999999700000000000000",
+		      "999,999,700,000,000,000,000"));
+	CHECK(text_is("99999999999999*99999999999999=", "1e+28",
+		      "10,000,000,000,000,000,000,000,000,000"));
 	CHECK(text_is("1/9999999999=", "1.0000000001e-10", "0"));
 	CHECK(text_is("1/99999999999999=", "1e-14", "0"));
 	CHECK(text_is("1/999999=", "0.000001000001000001", "0.000001000001000001"));

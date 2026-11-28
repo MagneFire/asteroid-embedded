@@ -50,12 +50,13 @@ void media_write(uint16_t chr, const uint8_t *p, unsigned n)
 	default:
 		return;
 	}
-	if (!strcmp(was.title, state.title) && !strcmp(was.album, state.album) && !strcmp(was.artist, state.artist) &&
-	    was.playing == state.playing && was.volume == state.volume)
+	if (!strcmp(was.title, state.title) && !strcmp(was.album, state.album) &&
+	    !strcmp(was.artist, state.artist) && was.playing == state.playing &&
+	    was.volume == state.volume)
 		return;
 	serial++;
-	log_printf("media: \"%s\" by \"%s\", %s, volume %d\n", state.title, state.artist, state.playing ? "playing" : "paused",
-		   state.volume);
+	log_printf("media: \"%s\" by \"%s\", %s, volume %d\n", state.title, state.artist,
+		   state.playing ? "playing" : "paused", state.volume);
 }
 
 const struct media *media_get(void)

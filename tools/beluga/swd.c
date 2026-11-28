@@ -11,63 +11,70 @@
 #include <string.h>
 #include "swd.h"
 
-#define DHCSR		0xe000edf0u
-#define DCRSR		0xe000edf4u
-#define DCRDR		0xe000edf8u
-#define DEMCR		0xe000edfcu
-#define AIRCR		0xe000ed0cu
-#define VTOR		0xe000ed08u
-#define MPU_CTRL	0xe000ed94u
-#define ICSR		0xe000ed04u
-#define ICSR_PENDCLR	((1u << 27) | (1u << 25))	/* PendSV, SysTick */
-#define SYST_CSR	0xe000e010u
-#define FPCCR		0xe000ef34u
-#define FPCCR_LSPACT	(1u << 0)
-#define AIRCR_CLRACTIVE	0x05fa0002u
-#define DBGKEY		0xa05f0000u
-#define C_DEBUGEN	(1u << 0)
-#define C_HALT		(1u << 1)
-#define C_MASKINTS	(1u << 3)
-#define S_REGRDY	(1u << 16)
-#define S_HALT		(1u << 17)
-#define REGWNR		(1u << 16)
-#define AIRCR_RESET	0x05fa0004u
-#define VC_CORERESET	(1u << 0)
-#define VC_FAULTS	0x7f0u	/* MMERR, NOCPERR, CHKERR, STATERR, BUSERR, INTERR, HARDERR */
-#define WDT_CFG		0x40024000u
-#define WDT_ENABLED	1u
-#define NVIC_ICER0	0xe000e180u
-#define NVIC_ICPR0	0xe000e280u
+#define DHCSR           0xe000edf0u
+#define DCRSR           0xe000edf4u
+#define DCRDR           0xe000edf8u
+#define DEMCR           0xe000edfcu
+#define AIRCR           0xe000ed0cu
+#define VTOR            0xe000ed08u
+#define MPU_CTRL        0xe000ed94u
+#define ICSR            0xe000ed04u
+#define ICSR_PENDCLR    ((1u << 27) | (1u << 25)) /* PendSV, SysTick */
+#define SYST_CSR        0xe000e010u
+#define FPCCR           0xe000ef34u
+#define FPCCR_LSPACT    (1u << 0)
+#define AIRCR_CLRACTIVE 0x05fa0002u
+#define DBGKEY          0xa05f0000u
+#define C_DEBUGEN       (1u << 0)
+#define C_HALT          (1u << 1)
+#define C_MASKINTS      (1u << 3)
+#define S_REGRDY        (1u << 16)
+#define S_HALT          (1u << 17)
+#define REGWNR          (1u << 16)
+#define AIRCR_RESET     0x05fa0004u
+#define VC_CORERESET    (1u << 0)
+#define VC_FAULTS       0x7f0u /* MMERR, NOCPERR, CHKERR, STATERR, BUSERR, INTERR, HARDERR */
+#define WDT_CFG         0x40024000u
+#define WDT_ENABLED     1u
+#define NVIC_ICER0      0xe000e180u
+#define NVIC_ICPR0      0xe000e280u
 
-#define REG_SP		13
-#define REG_LR		14
-#define REG_PC		15
-#define REG_XPSR	16
-#define REG_MSP		17
-#define REG_SPECIAL	20	/* CONTROL, FAULTMASK, BASEPRI, PRIMASK */
-#define XPSR_THUMB	0x01000000u
+#define REG_SP      13
+#define REG_LR      14
+#define REG_PC      15
+#define REG_XPSR    16
+#define REG_MSP     17
+#define REG_SPECIAL 20 /* CONTROL, FAULTMASK, BASEPRI, PRIMASK */
+#define XPSR_THUMB  0x01000000u
 
-#define ROM_PAGE_ERASE		0x08000051u
-#define ROM_PROGRAM_MAIN	0x08000055u
-#define PROGRAM_KEY		0x12344321u
-#define FLASH_INSTANCE		0x80000u
+#define ROM_PAGE_ERASE   0x08000051u
+#define ROM_PROGRAM_MAIN 0x08000055u
+#define PROGRAM_KEY      0x12344321u
+#define FLASH_INSTANCE   0x80000u
 
 /* SRAM the helpers' calls use: the breakpoint they return to, the page
  * being written and a stack; and a loop with a vector table of its own
  * for a core left parked. */
-#define BKPT_ADDR	SWD_SRAM_BASE
-#define BKPT_WORD	0xbe00be00u
-#define PARK_ADDR	(SWD_SRAM_BASE + 0x40u)
-#define PARK_WORD	0xe7fee7feu
-#define PARK_TABLE	(SWD_SRAM_BASE + 0x100u)
-#define PARK_VECTORS	48u
-#define PAGE_BUF	(SWD_SRAM_BASE + 0x1000u)
-#define CALL_STACK	(SWD_SRAM_BASE + 0x8000u)
-#define CALL_TIMEOUT_US	2000000u
-#define ROM_TRIES	5
+#define BKPT_ADDR       SWD_SRAM_BASE
+#define BKPT_WORD       0xbe00be00u
+#define PARK_ADDR       (SWD_SRAM_BASE + 0x40u)
+#define PARK_WORD       0xe7fee7feu
+#define PARK_TABLE      (SWD_SRAM_BASE + 0x100u)
+#define PARK_VECTORS    48u
+#define PAGE_BUF        (SWD_SRAM_BASE + 0x1000u)
+#define CALL_STACK      (SWD_SRAM_BASE + 0x8000u)
+#define CALL_TIMEOUT_US 2000000u
+#define ROM_TRIES       5
 
-int swd_read(const struct swd_link *l, uint32_t addr, uint32_t *val) { return l->read(l->ctx, addr, val); }
-int swd_write(const struct swd_link *l, uint32_t addr, uint32_t val) { return l->write(l->ctx, addr, val); }
+int swd_read(const struct swd_link *l, uint32_t addr, uint32_t *val)
+{
+	return l->read(l->ctx, addr, val);
+}
+
+int swd_write(const struct swd_link *l, uint32_t addr, uint32_t val)
+{
+	return l->write(l->ctx, addr, val);
+}
 
 int swd_read_block(const struct swd_link *l, uint32_t addr, uint32_t *buf, uint32_t words)
 {
@@ -122,7 +129,10 @@ static int release(const struct swd_link *l, bool mask)
 	return swd_write(l, DHCSR, DBGKEY | C_DEBUGEN | m);
 }
 
-int swd_run(const struct swd_link *l) { return release(l, false); }
+int swd_run(const struct swd_link *l)
+{
+	return release(l, false);
+}
 
 /* The driver's own recovery after a reset can leave the mask on; the
  * core then sleeps through every interrupt until the watchdog, and the
@@ -220,7 +230,8 @@ int swd_reset(const struct swd_link *l)
 {
 	/* C_MASKINTS outlives the reset: left on from the ROM calls, the
 	 * image would sleep with every interrupt masked until the watchdog. */
-	if (swd_write(l, DHCSR, DBGKEY | C_DEBUGEN | C_HALT) || vector_catch(l, 0, VC_CORERESET | VC_FAULTS))
+	if (swd_write(l, DHCSR, DBGKEY | C_DEBUGEN | C_HALT) ||
+	    vector_catch(l, 0, VC_CORERESET | VC_FAULTS))
 		return -1;
 	return swd_write(l, AIRCR, AIRCR_RESET) ? -1 : 0;
 }
@@ -342,12 +353,15 @@ int swd_ram_run(const struct swd_link *l, const uint8_t *img, uint32_t size, uin
 	 * active and pending exceptions, its tick and its lazy FPU frame are
 	 * dropped, and the image starts with interrupts masked. */
 	uint32_t fpccr;
-	if (swd_write(l, AIRCR, AIRCR_CLRACTIVE) || swd_write(l, SYST_CSR, 0) || swd_write(l, ICSR, ICSR_PENDCLR) ||
-	    swd_write(l, NVIC_ICPR0, ~0u) || swd_read(l, FPCCR, &fpccr) || swd_write(l, FPCCR, fpccr & ~FPCCR_LSPACT))
+	if (swd_write(l, AIRCR, AIRCR_CLRACTIVE) || swd_write(l, SYST_CSR, 0) ||
+	    swd_write(l, ICSR, ICSR_PENDCLR) || swd_write(l, NVIC_ICPR0, ~0u) ||
+	    swd_read(l, FPCCR, &fpccr) || swd_write(l, FPCCR, fpccr & ~FPCCR_LSPACT))
 		return -5;
 	uint32_t sp = word_at(img), pc = word_at(img + 4);
-	if (vector_catch(l, 0, VC_FAULTS) || swd_write(l, VTOR, base) || swd_reg_write(l, REG_MSP, sp) || swd_reg_write(l, REG_SP, sp) ||
-	    swd_reg_write(l, REG_XPSR, XPSR_THUMB) || swd_reg_write(l, REG_PC, pc & ~1u) || swd_reg_write(l, REG_SPECIAL, 1))
+	if (vector_catch(l, 0, VC_FAULTS) || swd_write(l, VTOR, base) ||
+	    swd_reg_write(l, REG_MSP, sp) || swd_reg_write(l, REG_SP, sp) ||
+	    swd_reg_write(l, REG_XPSR, XPSR_THUMB) || swd_reg_write(l, REG_PC, pc & ~1u) ||
+	    swd_reg_write(l, REG_SPECIAL, 1))
 		return -5;
 	return release(l, false) ? -6 : 0;
 }
@@ -356,7 +370,9 @@ static int erase(const struct swd_link *l, uint32_t dst)
 {
 	if (swd_flash_check(dst, SWD_FLASH_PAGE))
 		return -4;
-	uint32_t args[4] = { PROGRAM_KEY, dst / FLASH_INSTANCE, dst % FLASH_INSTANCE / SWD_FLASH_PAGE, 0 }, ret = 1;
+	uint32_t args[4] = { PROGRAM_KEY, dst / FLASH_INSTANCE,
+			     dst % FLASH_INSTANCE / SWD_FLASH_PAGE, 0 },
+		 ret = 1;
 	return rom_call(l, ROM_PAGE_ERASE, args, &ret) || ret ? -4 : 0;
 }
 

@@ -11,29 +11,28 @@
 #include "asteroid.h"
 #include "bt.h"
 
-#define GPIO_BT_UART		(board->bt.gpio)
-#define FUNC_BT_UART		(board->bt.func)
-#define GPIO_BT_DEV_WAKE	(board->bt.dev_wake)
-#define GPIO_BT_HOST_WAKE	(board->bt.host_wake)
-#define GPIO_BT_REG_ON		(board->bt.reg_on)
-#define MPM_PIN_HOST_WAKE	(board->bt.mpm)
-#define DEV_WAKE_ACTIVE		(board->bt.dev_wake_active)
-#define HOST_WAKE_ACTIVE	(board->bt.host_wake_active)
-#define DEV_WAKE_IDLE_MS	1000
-#define BAUD_BOOT		115200
-#define BAUD_FAST		3000000
-#define PATCH_NAME		(board->bt.patch)
+#define GPIO_BT_UART      (board->bt.gpio)
+#define FUNC_BT_UART      (board->bt.func)
+#define GPIO_BT_DEV_WAKE  (board->bt.dev_wake)
+#define GPIO_BT_HOST_WAKE (board->bt.host_wake)
+#define GPIO_BT_REG_ON    (board->bt.reg_on)
+#define MPM_PIN_HOST_WAKE (board->bt.mpm)
+#define DEV_WAKE_ACTIVE   (board->bt.dev_wake_active)
+#define HOST_WAKE_ACTIVE  (board->bt.host_wake_active)
+#define DEV_WAKE_IDLE_MS  1000
+#define BAUD_BOOT         115200
+#define BAUD_FAST         3000000
+#define PATCH_NAME        (board->bt.patch)
 
-#define HCI_RESET		0x0c03
-#define HCI_READ_LOCAL_NAME	0x0c14
-#define HCI_READ_LOCAL_VERSION	0x1001
-#define HCI_READ_BD_ADDR	0x1009
-#define BCM_WRITE_BD_ADDR	0xfc01
-#define BCM_UPDATE_BAUD_RATE	0xfc18
-#define BCM_WRITE_SLEEP_MODE	0xfc27
-#define BCM_DOWNLOAD_MINIDRIVER	0xfc2e
-#define BCM_LAUNCH_RAM		0xfc4e
-
+#define HCI_RESET               0x0c03
+#define HCI_READ_LOCAL_NAME     0x0c14
+#define HCI_READ_LOCAL_VERSION  0x1001
+#define HCI_READ_BD_ADDR        0x1009
+#define BCM_WRITE_BD_ADDR       0xfc01
+#define BCM_UPDATE_BAUD_RATE    0xfc18
+#define BCM_WRITE_SLEEP_MODE    0xfc27
+#define BCM_DOWNLOAD_MINIDRIVER 0xfc2e
+#define BCM_LAUNCH_RAM          0xfc4e
 
 static bool dev_awake = true;
 static uint32_t tx_t;
@@ -50,9 +49,11 @@ static void power(bool on)
 	gpio_set(GPIO_BT_REG_ON, 0);
 	gpio_config(GPIO_BT_REG_ON, 0, GPIO_OUTPUT, GPIO_PULL_DOWN, 2);
 	if (board->bt.ldo) {
-		int r = on ? regulator_on(board->bt.ldo, board->bt.ldo_uv) : regulator_off(board->bt.ldo);
+		int r = on ? regulator_on(board->bt.ldo, board->bt.ldo_uv) :
+			     regulator_off(board->bt.ldo);
 		if (r)
-			log_printf("bt: l%u %s not acknowledged\n", board->bt.ldo, on ? "on" : "off");
+			log_printf("bt: l%u %s not acknowledged\n", board->bt.ldo,
+				   on ? "on" : "off");
 	}
 	if (board->bt.reset) {
 		gpio_set(board->bt.reset, 0);
@@ -91,7 +92,12 @@ static int reset(void)
 /* The rate asked of the controller and the one the host's UART then uses. */
 static int set_baud(uint32_t baud, uint32_t host)
 {
-	uint8_t p[6] = { 0, 0, (uint8_t)baud, (uint8_t)(baud >> 8), (uint8_t)(baud >> 16), (uint8_t)(baud >> 24) };
+	uint8_t p[6] = { 0,
+			 0,
+			 (uint8_t)baud,
+			 (uint8_t)(baud >> 8),
+			 (uint8_t)(baud >> 16),
+			 (uint8_t)(baud >> 24) };
 	int r = hci_cmd(BCM_UPDATE_BAUD_RATE, p, sizeof p, NULL, NULL, 1000);
 	if (r)
 		return r;
@@ -113,7 +119,8 @@ static int patchram(const uint8_t *hcd, uint32_t len)
 			return -3;
 		r = hci_cmd(op, hcd + off + 3, plen, NULL, NULL, 1000);
 		if (r) {
-			log_printf("bt: patch record %u (%04x at %lu) failed: %d\n", records, op, off, r);
+			log_printf("bt: patch record %u (%04x at %lu) failed: %d\n", records, op,
+				   off, r);
 			return r;
 		}
 		records++;
@@ -134,8 +141,9 @@ static int fail(struct bt_info *info, const char *what, int r)
 	info->status = r;
 	char bad[32];
 	hci_bad_bytes(bad, sizeof bad);
-	log_printf("bt: %s failed: %d, cts %u, host wake %u, uart %lu/%lu/%lu, hci %lu/%lu%s%s\n", what, r, uart_cts(BT_UART),
-		   gpio_get(GPIO_BT_HOST_WAKE), rx, tx, uerr, pkts, herr, bad[0] ? ", stray" : "", bad);
+	log_printf("bt: %s failed: %d, cts %u, host wake %u, uart %lu/%lu/%lu, hci %lu/%lu%s%s\n",
+		   what, r, uart_cts(BT_UART), gpio_get(GPIO_BT_HOST_WAKE), rx, tx, uerr, pkts,
+		   herr, bad[0] ? ", stray" : "", bad);
 	return r ? r : -1;
 }
 
@@ -146,15 +154,18 @@ static void host_wake_irq(unsigned n)
 }
 
 #ifdef SOC_WCNSS
-#define WCNSS		(board->bt.wcnss)
+#define WCNSS (board->bt.wcnss)
 #else
-#define WCNSS		false
-#define wcnss_bt_start()	(-1)
+#define WCNSS            false
+#define wcnss_bt_start() (-1)
 #define wcnss_bt_stop()
-#define wcnss_bt_running()	false
+#define wcnss_bt_running() false
 #endif
 
-bool bt_present(void) { return PATCH_NAME != NULL || WCNSS; }
+bool bt_present(void)
+{
+	return PATCH_NAME != NULL || WCNSS;
+}
 
 int bt_start(const uint8_t *bdaddr, struct bt_info *info)
 {
@@ -198,7 +209,8 @@ int bt_start(const uint8_t *bdaddr, struct bt_info *info)
 			return fail(info, "uart", -1);
 	}
 	running = true;
-	log_printf("bt: powered, cts %u, host wake %u\n", uart_cts(BT_UART), gpio_get(GPIO_BT_HOST_WAKE));
+	log_printf("bt: powered, cts %u, host wake %u\n", uart_cts(BT_UART),
+		   gpio_get(GPIO_BT_HOST_WAKE));
 	int r;
 	if ((r = reset()))
 		return fail(info, "reset", r);
@@ -225,7 +237,8 @@ int bt_start(const uint8_t *bdaddr, struct bt_info *info)
 		if ((r = hci_cmd(BCM_WRITE_BD_ADDR, a, 6, NULL, NULL, 1000)))
 			return fail(info, "write bd_addr", r);
 	}
-	if ((r = hci_cmd(BCM_WRITE_SLEEP_MODE, board->bt.sleep_mode, sizeof board->bt.sleep_mode, NULL, NULL, 1000)))
+	if ((r = hci_cmd(BCM_WRITE_SLEEP_MODE, board->bt.sleep_mode, sizeof board->bt.sleep_mode,
+			 NULL, NULL, 1000)))
 		return fail(info, "sleep mode", r);
 	uint8_t rsp[249];
 	unsigned n = 9;
@@ -251,12 +264,15 @@ int bt_start(const uint8_t *bdaddr, struct bt_info *info)
 	uint32_t rx, tx, uerr, pkts, herr;
 	uart_stats(BT_UART, &rx, &tx, &uerr);
 	hci_stats(&pkts, &herr);
-	log_printf("bt: up in %lu ms (patch %lu ms), lmp subversion %04x, host wake %u, uart %lu/%lu/%lu, hci %lu/%lu\n",
-		   info->total_ms, info->patch_ms, info->lmp_subversion, gpio_get(GPIO_BT_HOST_WAKE), rx, tx, uerr, pkts,
-		   herr);
+	log_printf(
+		"bt: up in %lu ms (patch %lu ms), lmp subversion %04x, host wake %u, uart %lu/%lu/%lu, hci %lu/%lu\n",
+		info->total_ms, info->patch_ms, info->lmp_subversion, gpio_get(GPIO_BT_HOST_WAKE),
+		rx, tx, uerr, pkts, herr);
 	dev_awake = true;
 	tx_t = time_ms();
-	gpio_irq_config(GPIO_BT_HOST_WAKE, HOST_WAKE_ACTIVE ? GPIO_IRQ_EDGE_RISING : GPIO_IRQ_EDGE_FALLING, host_wake_irq);
+	gpio_irq_config(GPIO_BT_HOST_WAKE,
+			HOST_WAKE_ACTIVE ? GPIO_IRQ_EDGE_RISING : GPIO_IRQ_EDGE_FALLING,
+			host_wake_irq);
 	gpio_irq_enable(GPIO_BT_HOST_WAKE, true);
 	wake_pin(MPM_PIN_HOST_WAKE, true, HOST_WAKE_ACTIVE);
 	return 0;
@@ -292,8 +308,10 @@ static bool host_wake_asserted(void)
 	return bt_host_wake() == HOST_WAKE_ACTIVE;
 }
 
-
-bool bt_link_byte(uint8_t c) { return false; }
+bool bt_link_byte(uint8_t c)
+{
+	return false;
+}
 
 void bt_tx_activity(void)
 {

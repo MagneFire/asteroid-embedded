@@ -11,35 +11,35 @@
 #include "asteroid.h"
 #include "ui/ui.h"
 
-#define MCUCTRL_SKU		(MCUCTRL_BASE + 0x14)
-#define  SKU_ALLOWBURST		BIT(0)
-#define  FEATURE_BURSTREQ	BIT(4)
-#define  FEATURE_BURSTACK	BIT(5)
-#define  FEATURE_BURSTAVAIL	BIT(6)
-#define MCUCTRL_BLEBUCK2	(MCUCTRL_BASE + 0x368)
-#define  BLEBUCK2_TON		0xfffu
-#define  BLEBUCK2_TON_TRIM	(0x19u << 6 | 0x0cu)
-#define CLKGEN_BLEBUCKTONADJ	(CLKGEN_BASE + 0x3c)
-#define  TONADJUSTEN		BIT(22)
-#define  FREQ_BURSTREQ		BIT(0)
-#define  FREQ_BURSTACK		BIT(1)
-#define  FREQ_BURSTSTATUS	BIT(2)
-#define PWRCTRL_DEVPWREVENTEN	(PWRCTRL_BASE + 0x28)
-#define  BURSTEVEN		BIT(31)
-#define CACHECTRL_CACHECFG	(CACHECTRL_BASE + 0x00)
-#define  CACHE_MONITOR		BIT(24)
-#define CACHECTRL_CTRL		(CACHECTRL_BASE + 0x08)
-#define  CTRL_RESET_STAT	BIT(1)
-#define CACHECTRL_DMON(n)	(CACHECTRL_BASE + 0x40 + 4 * (n))
-#define CACHECTRL_IMON(n)	(CACHECTRL_BASE + 0x50 + 4 * (n))
-#define CHIPREV_A1		0x12u
-#define FEATURE_WAIT_US		10000
+#define MCUCTRL_SKU           (MCUCTRL_BASE + 0x14)
+#define SKU_ALLOWBURST        BIT(0)
+#define FEATURE_BURSTREQ      BIT(4)
+#define FEATURE_BURSTACK      BIT(5)
+#define FEATURE_BURSTAVAIL    BIT(6)
+#define MCUCTRL_BLEBUCK2      (MCUCTRL_BASE + 0x368)
+#define BLEBUCK2_TON          0xfffu
+#define BLEBUCK2_TON_TRIM     (0x19u << 6 | 0x0cu)
+#define CLKGEN_BLEBUCKTONADJ  (CLKGEN_BASE + 0x3c)
+#define TONADJUSTEN           BIT(22)
+#define FREQ_BURSTREQ         BIT(0)
+#define FREQ_BURSTACK         BIT(1)
+#define FREQ_BURSTSTATUS      BIT(2)
+#define PWRCTRL_DEVPWREVENTEN (PWRCTRL_BASE + 0x28)
+#define BURSTEVEN             BIT(31)
+#define CACHECTRL_CACHECFG    (CACHECTRL_BASE + 0x00)
+#define CACHE_MONITOR         BIT(24)
+#define CACHECTRL_CTRL        (CACHECTRL_BASE + 0x08)
+#define CTRL_RESET_STAT       BIT(1)
+#define CACHECTRL_DMON(n)     (CACHECTRL_BASE + 0x40 + 4 * (n))
+#define CACHECTRL_IMON(n)     (CACHECTRL_BASE + 0x50 + 4 * (n))
+#define CHIPREV_A1            0x12u
+#define FEATURE_WAIT_US       10000
 /* Polls of FREQCTRL from SRAM, where time_us is out of reach: some
  * milliseconds, as the HAL's 10 ms wait. */
-#define FREQ_POLLS		50000u
+#define FREQ_POLLS 50000u
 /* Ambiq's recommended wait states, and those out of reset. */
-#define FLASH_WAIT_MIN		1
-#define FLASH_WAIT_MAX		3
+#define FLASH_WAIT_MIN 1
+#define FLASH_WAIT_MAX 3
 
 static bool avail, use = true, on, watch;
 static uint32_t enters, enter_us, bursts, slow, for_swd, fails;
@@ -59,9 +59,11 @@ void burst_init(void)
 {
 	if (!(readl(MCUCTRL_SKU) & SKU_ALLOWBURST))
 		return;
-	if ((readl(PWRCTRL_SUPPLYSRC) & SUPPLYSRC_BLEBUCKEN) && (readl(MCUCTRL_CHIPREV) & 0xff) >= CHIPREV_A1) {
+	if ((readl(PWRCTRL_SUPPLYSRC) & SUPPLYSRC_BLEBUCKEN) &&
+	    (readl(MCUCTRL_CHIPREV) & 0xff) >= CHIPREV_A1) {
 		uint32_t flags = irq_save();
-		writel((readl(MCUCTRL_BLEBUCK2) & ~BLEBUCK2_TON) | BLEBUCK2_TON_TRIM, MCUCTRL_BLEBUCK2);
+		writel((readl(MCUCTRL_BLEBUCK2) & ~BLEBUCK2_TON) | BLEBUCK2_TON_TRIM,
+		       MCUCTRL_BLEBUCK2);
 		writel(readl(CLKGEN_BLEBUCKTONADJ) & ~TONADJUSTEN, CLKGEN_BLEBUCKTONADJ);
 		irq_restore(flags);
 	}
@@ -142,10 +144,11 @@ void burst_draw_end(bool drawn, bool fast, uint32_t us)
 		d[k] = readl(CACHECTRL_DMON(k));
 	}
 	writel(readl(CACHECTRL_CACHECFG) & ~CACHE_MONITOR, CACHECTRL_CACHECFG);
-	log_printf("cache: draw %lu us at %u MHz, flash wait %lu, cache %08lx: instructions %lu %lu %lu %lu, "
-		   "data %lu %lu %lu %lu\n",
-		   us, fast ? 96 : 48, flash_wait_now(), readl(CACHECTRL_CACHECFG), i[0], i[1], i[2],
-		   i[3], d[0], d[1], d[2], d[3]);
+	log_printf(
+		"cache: draw %lu us at %u MHz, flash wait %lu, cache %08lx: instructions %lu %lu %lu %lu, "
+		"data %lu %lu %lu %lu\n",
+		us, fast ? 96 : 48, flash_wait_now(), readl(CACHECTRL_CACHECFG), i[0], i[1], i[2],
+		i[3], d[0], d[1], d[2], d[3]);
 }
 
 /* burst [on|off]: 96 MHz around draws, and how many got it. */
@@ -159,8 +162,8 @@ void burst_command(const char *args, say_fn say)
 	}
 	say("burst: %s, %lu draws at 96 MHz, %lu at 48; %lu passes kept at 48 for the debugger, %lu entered in %lu us, "
 	    "%lu failed; freqctrl %08lx\n",
-	    avail ? (use ? "on" : "off") : "not available", bursts, slow, for_swd, enters, enter_us, fails,
-	    readl(CLKGEN_FREQCTRL));
+	    avail ? (use ? "on" : "off") : "not available", bursts, slow, for_swd, enters, enter_us,
+	    fails, readl(CLKGEN_FREQCTRL));
 }
 
 /* cache [wait 1-3]: the cache's counters around the next draw, which is
@@ -183,6 +186,6 @@ void cache_command(const char *args, say_fn say)
 	}
 	watch = true;
 	ui_mark_dirty(0, 0, board->panel.width, board->panel.height);
-	say("cache: flash wait %lu, cache %08lx; counting the next draw, see the log\n", flash_wait_now(),
-	    readl(CACHECTRL_CACHECFG));
+	say("cache: flash wait %lu, cache %08lx; counting the next draw, see the log\n",
+	    flash_wait_now(), readl(CACHECTRL_CACHECFG));
 }

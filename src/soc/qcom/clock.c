@@ -7,22 +7,22 @@
  * goes through its enable sequence again. */
 #include "asteroid.h"
 
-#define RCG_UPDATE		BIT(0)
-#define SRC_XO			(0u << 8)
-#define SRC_GPLL0		(4u << 8)
-#define SRC_A7_PLL		(5u << 8)
-#define SRC_MASK		(7u << 8)
-#define DIV_2			3u
-#define DIV_1			1u
-#define A7_PLL_MODE		(A7_PLL_BASE + 0x00)
-#define A7_PLL_L_VAL		(A7_PLL_BASE + 0x04)
-#define A7_PLL_STATUS		(A7_PLL_BASE + 0x1c)
-#define PLL_OUTCTRL		BIT(0)
-#define PLL_BYPASSNL		BIT(1)
-#define PLL_RESET_N		BIT(2)
-#define GCC_GPLL_ENA_VOTE	GCC(chip->gpll0_vote)
-#define GCC_GPLL0_STATUS	GCC(chip->gpll0_status)
-#define A7_PLL_LOCKED		BIT(16)
+#define RCG_UPDATE        BIT(0)
+#define SRC_XO            (0u << 8)
+#define SRC_GPLL0         (4u << 8)
+#define SRC_A7_PLL        (5u << 8)
+#define SRC_MASK          (7u << 8)
+#define DIV_2             3u
+#define DIV_1             1u
+#define A7_PLL_MODE       (A7_PLL_BASE + 0x00)
+#define A7_PLL_L_VAL      (A7_PLL_BASE + 0x04)
+#define A7_PLL_STATUS     (A7_PLL_BASE + 0x1c)
+#define PLL_OUTCTRL       BIT(0)
+#define PLL_BYPASSNL      BIT(1)
+#define PLL_RESET_N       BIT(2)
+#define GCC_GPLL_ENA_VOTE GCC(chip->gpll0_vote)
+#define GCC_GPLL0_STATUS  GCC(chip->gpll0_status)
+#define A7_PLL_LOCKED     BIT(16)
 
 /* GPLL0 stops with the crystal, and the mux cannot change to a source
  * that is not running. */
@@ -70,13 +70,17 @@ void cpu_clock_init(void)
 
 void cpu_clock_log(void)
 {
-	log_printf("cpu: clock at boot cfg %08lx, a7 pll mode %08lx l %lu status %08lx; now cfg %08lx status %08lx\n", boot_cfg,
-		   boot_mode, boot_l, boot_status, readl(APCS_A7_CFG_RCGR), readl(A7_PLL_STATUS));
+	log_printf(
+		"cpu: clock at boot cfg %08lx, a7 pll mode %08lx l %lu status %08lx; now cfg %08lx status %08lx\n",
+		boot_cfg, boot_mode, boot_l, boot_status, readl(APCS_A7_CFG_RCGR),
+		readl(A7_PLL_STATUS));
 }
 
 static bool slow_now;
 
-void cpu_clock_idle(bool idle) {}
+void cpu_clock_idle(bool idle)
+{
+}
 
 void cpu_clock_slow(bool slow)
 {

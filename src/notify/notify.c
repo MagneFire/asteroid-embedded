@@ -63,7 +63,12 @@ static void field(const char *s, const char *end, const char *tag, char *out, un
 	static const struct {
 		const char *name;
 		char c;
-	} entities[] = { { "&amp;", '&' }, { "&lt;", '<' }, { "&gt;", '>' }, { "&quot;", '"' }, { "&apos;", '\'' } };
+	} entities[] = { { "&amp;", '&' },
+			 { "&lt;", '<' },
+			 { "&gt;", '>' },
+			 { "&quot;", '"' },
+			 { "&apos;", '\'' } };
+
 	const char *e, *b = find_tag(s, end, tag, &e);
 	unsigned n = 0;
 	for (; b && b < e && n < size - 1; b++) {
@@ -124,15 +129,18 @@ static void handle(const char *s, const char *end)
 {
 	char id_text[16];
 	field(s, end, "id", id_text, sizeof id_text);
-	int32_t id = id_text[0] == '-' ? -(int32_t)strtoul(id_text + 1, NULL, 10) : (int32_t)strtoul(id_text, NULL, 10);
+	int32_t id = id_text[0] == '-' ? -(int32_t)strtoul(id_text + 1, NULL, 10) :
+					 (int32_t)strtoul(id_text, NULL, 10);
 	const char *e;
 	if (find_tag(s, end, "insert", &e)) {
-		char app[sizeof list[0].app], summary[sizeof list[0].summary], body[sizeof list[0].body];
+		char app[sizeof list[0].app], summary[sizeof list[0].summary],
+			body[sizeof list[0].body];
 		field(s, end, "an", app, sizeof app);
 		field(s, end, "su", summary, sizeof summary);
 		field(s, end, "bo", body, sizeof body);
 		if (!app[0] && !summary[0] && !body[0]) {
-			log_printf("notify: nothing to show in %.*s\n", (int)(end - s < 120 ? end - s : 120), s);
+			log_printf("notify: nothing to show in %.*s\n",
+				   (int)(end - s < 120 ? end - s : 120), s);
 			return;
 		}
 		int i = find_id(id);

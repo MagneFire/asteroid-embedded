@@ -10,47 +10,47 @@
 #ifndef MEMMAP_H
 #define MEMMAP_H
 
-#define DRAM0_BASE		0x00000000
-#define DRAM0_END		0x02f00000	/* first bank: image, stacks, MMU table */
-#define IMG_BASE		0x00008000
-#define IMG_END			0x01e00000	/* the bootloader's device tree */
-#define SMEM_BASE		0x03000000	/* shared memory with the RPM */
-#define DRAM1_BASE		0x04700000	/* second bank */
-#define DRAM_END		0x20000000	/* 512 MiB */
+#define DRAM0_BASE 0x00000000
+#define DRAM0_END  0x02f00000 /* first bank: image, stacks, MMU table */
+#define IMG_BASE   0x00008000
+#define IMG_END    0x01e00000 /* the bootloader's device tree */
+#define SMEM_BASE  0x03000000 /* shared memory with the RPM */
+#define DRAM1_BASE 0x04700000 /* second bank */
+#define DRAM_END   0x20000000 /* 512 MiB */
 
-#define FB_BASE			0x05000000	/* two inherited frame buffers */
-#define FB_SIZE			0x01000000
-#define UI_LAYER_BASE		0x06000000	/* one RGBA layer per panel */
-#define UI_LAYER_STRIDE		0x00100000
-#define UI_LAYER_SIZE		0x00700000
-#define SCREENSHOT_BASE		0x06800000	/* layer copy plus JPEG */
-#define SCREENSHOT_SIZE		0x00200000
-#define UI_HEAP_BASE		0x0a000000	/* the Slint heap */
-#define UI_HEAP_SIZE		0x04000000
+#define FB_BASE         0x05000000 /* two inherited frame buffers */
+#define FB_SIZE         0x01000000
+#define UI_LAYER_BASE   0x06000000 /* one RGBA layer per panel */
+#define UI_LAYER_STRIDE 0x00100000
+#define UI_LAYER_SIZE   0x00700000
+#define SCREENSHOT_BASE 0x06800000 /* layer copy plus JPEG */
+#define SCREENSHOT_SIZE 0x00200000
+#define UI_HEAP_BASE    0x0a000000 /* the Slint heap */
+#define UI_HEAP_SIZE    0x04000000
 
 /* The APQ8009W: DRAM is mapped from here, the splash screen the
  * bootloader draws sits in the APQ8026's SMEM gap, and its secure
  * world, shared memory and firmware carve-outs fill the hole below,
  * which only gets SMEM mapped, uncached. */
-#define PHYS_OFFSET_8009	0x80000000
-#define HOLE_8009_BASE		0x07a00000
-#define SMEM_8009_BASE		0x07d00000
-#define SMEM_8009_END		0x07e00000
-#define HOLE_8009_END		0x09700000
-#define IO_8009_BASE		0x40000000	/* its peripherals, from address 0 up */
-#define IO_8009_SIZE		0x0c000000
+#define PHYS_OFFSET_8009 0x80000000
+#define HOLE_8009_BASE   0x07a00000
+#define SMEM_8009_BASE   0x07d00000
+#define SMEM_8009_END    0x07e00000
+#define HOLE_8009_END    0x09700000
+#define IO_8009_BASE     0x40000000 /* its peripherals, from address 0 up */
+#define IO_8009_SIZE     0x0c000000
 /* The section its Linux reserves for ramoops, at the top of DRAM: the
  * persistent log is mapped there, so that Linux can read it after a reset. */
-#define RAMOOPS_8009_PHYS	0x9ff00000
+#define RAMOOPS_8009_PHYS 0x9ff00000
 /* The region the secure world loads the WCNSS firmware into, inside the
  * UI heap: a watch that starts it has the heap begin after it. */
-#define WCNSS_8009_BASE		0x0a600000
-#define WCNSS_8009_END		0x0ab00000
+#define WCNSS_8009_BASE 0x0a600000
+#define WCNSS_8009_END  0x0ab00000
 
-#define GPU_MEM_BASE		0x1e000000	/* ring buffer, command and vertex memory */
-#define GPU_MEM_SIZE		0x00f00000
-#define RAMOOPS_BASE		0x1ef80000	/* log and fault records across a warm reset */
-#define RAMOOPS_SIZE		0x00080000
+#define GPU_MEM_BASE 0x1e000000 /* ring buffer, command and vertex memory */
+#define GPU_MEM_SIZE 0x00f00000
+#define RAMOOPS_BASE 0x1ef80000 /* log and fault records across a warm reset */
+#define RAMOOPS_SIZE 0x00080000
 
 #if !defined(LINKER_SCRIPT) && !defined(__ASSEMBLER__)
 _Static_assert(IMG_BASE < IMG_END && IMG_END <= DRAM0_END, "image outside bank 0");
@@ -58,15 +58,21 @@ _Static_assert(DRAM0_END <= SMEM_BASE && SMEM_BASE < DRAM1_BASE, "SMEM outside t
 _Static_assert(DRAM1_BASE <= FB_BASE, "framebuffer outside bank 1");
 _Static_assert(FB_BASE + FB_SIZE <= UI_LAYER_BASE, "framebuffer overlaps the layers");
 _Static_assert(UI_LAYER_BASE + UI_LAYER_SIZE <= SCREENSHOT_BASE, "layers overlap the screenshot");
-_Static_assert(SCREENSHOT_BASE + SCREENSHOT_SIZE <= HOLE_8009_BASE, "screenshot overlaps the APQ8009W's hole");
+_Static_assert(SCREENSHOT_BASE + SCREENSHOT_SIZE <= HOLE_8009_BASE,
+	       "screenshot overlaps the APQ8009W's hole");
 _Static_assert(HOLE_8009_END <= UI_HEAP_BASE, "UI heap overlaps the APQ8009W's hole");
-_Static_assert(HOLE_8009_BASE <= SMEM_8009_BASE && SMEM_8009_END <= HOLE_8009_END, "APQ8009W SMEM outside its hole");
-_Static_assert(UI_HEAP_BASE <= WCNSS_8009_BASE && WCNSS_8009_END < UI_HEAP_BASE + UI_HEAP_SIZE, "WCNSS region outside the UI heap");
+_Static_assert(HOLE_8009_BASE <= SMEM_8009_BASE && SMEM_8009_END <= HOLE_8009_END,
+	       "APQ8009W SMEM outside its hole");
+_Static_assert(UI_HEAP_BASE <= WCNSS_8009_BASE && WCNSS_8009_END < UI_HEAP_BASE + UI_HEAP_SIZE,
+	       "WCNSS region outside the UI heap");
 _Static_assert(UI_HEAP_BASE + UI_HEAP_SIZE <= GPU_MEM_BASE, "UI heap overlaps GPU memory");
 _Static_assert(GPU_MEM_BASE + GPU_MEM_SIZE <= RAMOOPS_BASE, "GPU memory overlaps ramoops");
 _Static_assert(RAMOOPS_BASE + RAMOOPS_SIZE <= DRAM_END, "ramoops outside DRAM");
-_Static_assert((RAMOOPS_BASE & ~0xfffff) == ((RAMOOPS_BASE + RAMOOPS_SIZE - 1) & ~0xfffff), "ramoops not in one section");
-_Static_assert(RAMOOPS_8009_PHYS - PHYS_OFFSET_8009 + 0x100000 == DRAM_END, "APQ8009W ramoops not at the top of DRAM");
-_Static_assert((GPU_MEM_BASE & 0xfffff) == 0 && (GPU_MEM_SIZE & 0xfffff) == 0, "GPU memory not section aligned");
+_Static_assert((RAMOOPS_BASE & ~0xfffff) == ((RAMOOPS_BASE + RAMOOPS_SIZE - 1) & ~0xfffff),
+	       "ramoops not in one section");
+_Static_assert(RAMOOPS_8009_PHYS - PHYS_OFFSET_8009 + 0x100000 == DRAM_END,
+	       "APQ8009W ramoops not at the top of DRAM");
+_Static_assert((GPU_MEM_BASE & 0xfffff) == 0 && (GPU_MEM_SIZE & 0xfffff) == 0,
+	       "GPU memory not section aligned");
 #endif
 #endif

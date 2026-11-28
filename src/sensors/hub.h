@@ -7,15 +7,17 @@
 bool hub_init(void);
 void hub_poll(void);
 int hub_send(const uint8_t *p, unsigned n);
-#define HUB_NONE	0xffffffffu
+#define HUB_NONE 0xffffffffu
 void hub_set_time(void);
 uint32_t hub_steps(void);
+
 /* What the hub makes of the steps, where it measures that itself from
  * the wearer's profile: distance in m and kcal since boot. */
 struct hub_profile {
 	uint8_t age, height_cm, weight_kg;
 	bool male;
 };
+
 bool hub_measures_activity(void);
 bool hub_activity(uint32_t v[2]);
 /* The heart rate the hub logs by itself, where it does: on or off, and
@@ -44,9 +46,15 @@ uint32_t hub_tilts(void);
 bool hub_tilt_on(bool on);
 /* A second user of the tilts: detection is on while either wants it. */
 void hub_tilt_share(bool on);
+
 /* The screen a raise detector that tells lowers too takes into account:
  * unknown while the AP has it. */
-enum { HUB_SCREEN_OFF, HUB_SCREEN_ON, HUB_SCREEN_UNKNOWN };
+enum {
+	HUB_SCREEN_OFF,
+	HUB_SCREEN_ON,
+	HUB_SCREEN_UNKNOWN
+};
+
 void hub_tilt_screen(int state);
 bool hub_has_tilt_screen(void);
 void hub_accel_on(bool on);

@@ -6,18 +6,18 @@
  * gives. */
 #include "tsl2584.h"
 
-#define LOW_TO_HIGH_LUX		200
-#define HIGH_TO_LOW_LUX		100
-#define HIGH_LUX_DEN		128
-#define LOW_LUX_DEN		(HIGH_LUX_DEN * 8)
-#define MIN_LUX			2
-#define RECOVER_C0		200
+#define LOW_TO_HIGH_LUX 200
+#define HIGH_TO_LOW_LUX 100
+#define HIGH_LUX_DEN    128
+#define LOW_LUX_DEN     (HIGH_LUX_DEN * 8)
+#define MIN_LUX         2
+#define RECOVER_C0      200
 
-#define CURVE_DEN		10000000
-#define CURVE_LOW_MAX		86
-#define CURVE_MID_MAX		999
-#define CURVE_MAX		2330
-#define AMBIENT_MAX_CODE	36
+#define CURVE_DEN        10000000
+#define CURVE_LOW_MAX    86
+#define CURVE_MID_MAX    999
+#define CURVE_MAX        2330
+#define AMBIENT_MAX_CODE 36
 
 static const int32_t curve_low[] = { -44773, 6893285, 23168221 };
 static const int32_t curve_mid[] = { -141, 358959, 274671182 };
@@ -44,7 +44,9 @@ enum tsl2584_mode tsl2584_next_mode(enum tsl2584_mode mode, int32_t lux)
 uint8_t tsl2584_backlight_code(uint32_t lux)
 {
 	int32_t x = lux > CURVE_MAX ? CURVE_MAX : (int32_t)lux;
-	const int32_t *z = x <= CURVE_LOW_MAX ? curve_low : x <= CURVE_MID_MAX ? curve_mid : curve_high;
+	const int32_t *z = x <= CURVE_LOW_MAX ? curve_low :
+			   x <= CURVE_MID_MAX ? curve_mid :
+						curve_high;
 	int32_t code = (z[0] * x * x + z[1] * x + z[2]) / CURVE_DEN;
 	return code > AMBIENT_MAX_CODE ? AMBIENT_MAX_CODE : (uint8_t)code;
 }

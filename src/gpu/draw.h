@@ -43,12 +43,12 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-#define GPU_REG(n, c)		((n) * 4 + (c))
-#define GPU_REG_NONE		GPU_REG(63, 0)
-#define GPU_MAX_ATTRS		8
-#define GPU_MAX_VARYINGS	8
-#define GPU_STAGE_VS		0
-#define GPU_STAGE_FS		1
+#define GPU_REG(n, c)    ((n) * 4 + (c))
+#define GPU_REG_NONE     GPU_REG(63, 0)
+#define GPU_MAX_ATTRS    8
+#define GPU_MAX_VARYINGS 8
+#define GPU_STAGE_VS     0
+#define GPU_STAGE_FS     1
 
 struct gpu_shader {
 	const uint32_t *code;
@@ -59,9 +59,18 @@ struct gpu_shader {
 	const uint32_t *imm;
 	uint8_t imm_base, imm_nvec4;
 	uint8_t nattr;
-	struct { uint8_t regid, compmask; } attr[GPU_MAX_ATTRS];
+
+	struct {
+		uint8_t regid, compmask;
+	} attr[GPU_MAX_ATTRS];
+
 	uint8_t nvar;
-	struct { uint8_t regid, compmask, inloc; bool flat; } var[GPU_MAX_VARYINGS];
+
+	struct {
+		uint8_t regid, compmask, inloc;
+		bool flat;
+	} var[GPU_MAX_VARYINGS];
+
 	uint8_t pos_regid;
 	uint8_t ij_regid;
 	uint8_t color_regid;
@@ -70,7 +79,12 @@ struct gpu_shader {
 	uint32_t addr;
 };
 
-enum gpu_tex { GPU_TEX_RGBA, GPU_TEX_ALPHA, GPU_TEX_RGBA_ALPHA, GPU_TEX_LINEAR = 0x100 };
+enum gpu_tex {
+	GPU_TEX_RGBA,
+	GPU_TEX_ALPHA,
+	GPU_TEX_RGBA_ALPHA,
+	GPU_TEX_LINEAR = 0x100
+};
 
 struct gpu_target {
 	uint32_t base;
@@ -87,17 +101,21 @@ void *gpu_alloc(uint32_t size, uint32_t align);
 void gpu_draw_begin(const struct gpu_target *t);
 bool gpu_draw_program(struct gpu_shader *vs, struct gpu_shader *fs);
 void gpu_draw_consts(int stage, unsigned first_vec4, const float *v, unsigned nvec4);
-void gpu_draw_texture(int unit, uint32_t addr, uint32_t width, uint32_t height, uint32_t pitch_bytes);
-void gpu_draw_texture_format(int unit, uint32_t addr, uint32_t width, uint32_t height, uint32_t pitch_bytes,
-			     enum gpu_tex format);
+void gpu_draw_texture(int unit, uint32_t addr, uint32_t width, uint32_t height,
+		      uint32_t pitch_bytes);
+void gpu_draw_texture_format(int unit, uint32_t addr, uint32_t width, uint32_t height,
+			     uint32_t pitch_bytes, enum gpu_tex format);
 void gpu_draw_invalidate_textures(void);
 void gpu_draw_blend(bool premultiplied_over);
-void gpu_draw_triangles(uint32_t vbo_addr, unsigned stride, unsigned nattrs, const uint8_t *attr_ncomp, unsigned nverts);
+void gpu_draw_triangles(uint32_t vbo_addr, unsigned stride, unsigned nattrs,
+			const uint8_t *attr_ncomp, unsigned nverts);
 void gpu_draw_layer(uint32_t tex_addr, uint32_t width, uint32_t height, uint32_t pitch_bytes);
-void gpu_draw_layer_at(uint32_t tex_addr, uint32_t width, uint32_t height, uint32_t pitch_bytes, int x, int y, float alpha);
-void gpu_draw_layer_parts(uint32_t tex_addr, uint32_t width, uint32_t height, uint32_t pitch_bytes, int x, int y, float alpha,
-			  const struct gpu_rect *parts, unsigned n);
-void gpu_draw_layer_round(uint32_t tex_addr, uint32_t width, uint32_t height, uint32_t pitch_bytes, int x, int y, float alpha);
+void gpu_draw_layer_at(uint32_t tex_addr, uint32_t width, uint32_t height, uint32_t pitch_bytes,
+		       int x, int y, float alpha);
+void gpu_draw_layer_parts(uint32_t tex_addr, uint32_t width, uint32_t height, uint32_t pitch_bytes,
+			  int x, int y, float alpha, const struct gpu_rect *parts, unsigned n);
+void gpu_draw_layer_round(uint32_t tex_addr, uint32_t width, uint32_t height, uint32_t pitch_bytes,
+			  int x, int y, float alpha);
 void gpu_draw_turn(float c, float s);
 void gpu_draw_turn_vertices(float *v, unsigned n, unsigned stride);
 /* The CPU's cached copy of memory the GPU draws into is dropped, before

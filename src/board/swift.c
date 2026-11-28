@@ -21,11 +21,19 @@ static const struct board_reg charger_setup[] = {
 
 /* The STC3117's cell: the tree's numbers and the vendor's tables. */
 static const struct stc3117_cell cell = {
-	.cnom_mah = 340, .rsense_mohm = 10, .rint_mohm = 501, .cc_cnf = 66, .vm_cnf = 184,
-	.alm_soc = 10, .alm_mv = 3600, .relax_ma = 17,
+	.cnom_mah = 340,
+	.rsense_mohm = 10,
+	.rint_mohm = 501,
+	.cc_cnf = 66,
+	.vm_cnf = 184,
+	.alm_soc = 10,
+	.alm_mv = 3600,
+	.relax_ma = 17,
 	.derating = { 0, 0, 0, 10, 37, 37, 37 },
-	.ocv_mv = { 3400, 3605, 3672, 3687, 3704, 3734, 3755, 3779, 3818, 3866, 3947, 3999, 4053, 4160, 4226, 4390 },
-	.soc = { 0x00, 0x06, 0x0c, 0x14, 0x1e, 0x28, 0x32, 0x3c, 0x50, 0x64, 0x78, 0x82, 0x8c, 0xa0, 0xb4, 0xc8 },
+	.ocv_mv = { 3400, 3605, 3672, 3687, 3704, 3734, 3755, 3779, 3818, 3866, 3947, 3999, 4053,
+		    4160, 4226, 4390 },
+	.soc = { 0x00, 0x06, 0x0c, 0x14, 0x1e, 0x28, 0x32, 0x3c, 0x50, 0x64, 0x78, 0x82, 0x8c, 0xa0,
+		 0xb4, 0xc8 },
 };
 
 /* The vendor's on-commands up to sleep out, sent again before each wake

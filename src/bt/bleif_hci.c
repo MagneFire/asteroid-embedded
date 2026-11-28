@@ -12,10 +12,10 @@
 #include "bleif.h"
 #include "bleif_proto.h"
 
-#define SLOTS		4
-#define SEND_MS		100
-#define ADDR_MS		500
-#define HCI_RESET	0x0c03
+#define SLOTS     4
+#define SEND_MS   100
+#define ADDR_MS   500
+#define HCI_RESET 0x0c03
 
 static uint32_t slot[SLOTS][BLEIF_PACKET_WORDS], txbuf[BLEIF_PACKET_WORDS];
 static uint16_t slot_len[SLOTS];
@@ -99,7 +99,8 @@ static void deliver(uint8_t *p, unsigned n)
 	if (type == HCI_EVENT) {
 		bleif_fix_event(p, n);
 		if (waiting.opcode && !waiting.done) {
-			if (p[0] == HCI_EV_COMMAND_COMPLETE && p[1] >= 3 && (p[3] | p[4] << 8) == waiting.opcode) {
+			if (p[0] == HCI_EV_COMMAND_COMPLETE && p[1] >= 3 &&
+			    (p[3] | p[4] << 8) == waiting.opcode) {
 				unsigned k = p[1] - 3u;
 				waiting.status = k ? p[5] : 0;
 				waiting.len = k < waiting.max ? k : waiting.max;
@@ -108,7 +109,8 @@ static void deliver(uint8_t *p, unsigned n)
 				waiting.done = true;
 				return;
 			}
-			if (p[0] == HCI_EV_COMMAND_STATUS && p[1] >= 4 && (p[4] | p[5] << 8) == waiting.opcode) {
+			if (p[0] == HCI_EV_COMMAND_STATUS && p[1] >= 4 &&
+			    (p[4] | p[5] << 8) == waiting.opcode) {
 				waiting.status = p[2];
 				waiting.len = 0;
 				waiting.done = true;
@@ -151,7 +153,10 @@ bool bleif_hci_service(void)
 	return any;
 }
 
-void hci_link_wakes(uint32_t *irqs, uint32_t *empty) { *irqs = *empty = 0; }
+void hci_link_wakes(uint32_t *irqs, uint32_t *empty)
+{
+	*irqs = *empty = 0;
+}
 
 bool bleif_hci_idle(void)
 {
@@ -194,7 +199,8 @@ int hci_send(uint8_t type, const uint8_t *p, unsigned n)
 	return 0;
 }
 
-int hci_cmd(uint16_t opcode, const void *param, uint8_t plen, uint8_t *rsp, unsigned *rsp_len, uint32_t timeout_ms)
+int hci_cmd(uint16_t opcode, const void *param, uint8_t plen, uint8_t *rsp, unsigned *rsp_len,
+	    uint32_t timeout_ms)
 {
 	uint8_t c[3 + 255];
 	c[0] = (uint8_t)opcode;

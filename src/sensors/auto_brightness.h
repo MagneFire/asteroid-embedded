@@ -7,7 +7,7 @@
 #include <stdint.h>
 
 #define AUTO_BRIGHTNESS_WINDOW 5
-#define AUTO_BRIGHTNESS_STEPS 21
+#define AUTO_BRIGHTNESS_STEPS  21
 
 /* All zeros is the starting state: no reading yet. */
 struct auto_brightness {

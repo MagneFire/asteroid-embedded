@@ -16,15 +16,15 @@
 #include "gpu/paint.h"
 #include "ui/rotation.h"
 
-#define POOL_SIZE	(192u * 1024)
+#define POOL_SIZE (192u * 1024)
 
 /* Addresses are 32 bits in the drawing calls, which on a host with wider
  * pointers a test counts from a base of its own. */
 #ifdef HOST_TEST
 extern uintptr_t gpu_host_base;
-#define PTR(addr)	((void *)(gpu_host_base + (addr)))
+#define PTR(addr) ((void *)(gpu_host_base + (addr)))
 #else
-#define PTR(addr)	((void *)(uintptr_t)(addr))
+#define PTR(addr) ((void *)(uintptr_t)(addr))
 #endif
 
 /* Page aligned, so that the GPU can map it. */
@@ -33,10 +33,24 @@ static uint32_t pool_used;
 static struct gpu_target target;
 static bool blend;
 
-bool soft_init(void) { return true; }
-bool soft_selftest(void) { return true; }
-void soft_suspend(void) {}
-bool soft_ready(void) { return false; }
+bool soft_init(void)
+{
+	return true;
+}
+
+bool soft_selftest(void)
+{
+	return true;
+}
+
+void soft_suspend(void)
+{
+}
+
+bool soft_ready(void)
+{
+	return false;
+}
 
 void *soft_alloc(uint32_t size, uint32_t align)
 {
@@ -59,8 +73,16 @@ void soft_draw_begin(const struct gpu_target *t)
 	blend = false;
 }
 
-bool soft_draw_program(struct gpu_shader *vs, struct gpu_shader *fs) { return true; }
-void soft_draw_blend(bool premultiplied_over) { blend = premultiplied_over; }
+bool soft_draw_program(struct gpu_shader *vs, struct gpu_shader *fs)
+{
+	return true;
+}
+
+void soft_draw_blend(bool premultiplied_over)
+{
+	blend = premultiplied_over;
+}
+
 /* How far the picture is turned, as the 65536ths of its cosine and
  * sine. */
 static int32_t turn_c = 65536, turn_s;
@@ -70,13 +92,29 @@ void soft_draw_turn(float c, float s)
 	turn_c = (int32_t)(c * 65536.0f + (c < 0.0f ? -0.5f : 0.5f));
 	turn_s = (int32_t)(s * 65536.0f + (s < 0.0f ? -0.5f : 0.5f));
 }
-void soft_draw_turn_vertices(float *v, unsigned n, unsigned stride) {}
-void soft_draw_submit(void) {}
-bool soft_draw_wait(void) { return true; }
-void soft_draw_invalidate_textures(void) {}
-void soft_draw_cpu_sync(void *buf, uint32_t bytes) {}
 
-#define TURN_MAX	320
+void soft_draw_turn_vertices(float *v, unsigned n, unsigned stride)
+{
+}
+
+void soft_draw_submit(void)
+{
+}
+
+bool soft_draw_wait(void)
+{
+	return true;
+}
+
+void soft_draw_invalidate_textures(void)
+{
+}
+
+void soft_draw_cpu_sync(void *buf, uint32_t bytes)
+{
+}
+
+#define TURN_MAX 320
 
 /* The whole picture turned clockwise about its centre while it is on its
  * way from one quarter turn to another: each pixel takes the one that
@@ -98,7 +136,9 @@ static void turn_frame(void)
 		uint32_t *d = frame + (uint32_t)y * pitch;
 		for (int x = 0; x < size; x++, u += turn_c, v -= turn_s) {
 			int sx = u >> 16, sy = v >> 16;
-			d[x] = sx >= 0 && sx < size && sy >= 0 && sy < size ? upright[sy * size + sx] : 0;
+			d[x] = sx >= 0 && sx < size && sy >= 0 && sy < size ?
+				       upright[sy * size + sx] :
+				       0;
 		}
 	}
 }
@@ -107,7 +147,8 @@ bool soft_draw_end(void)
 {
 	if (target.width != target.height)
 		return true;
-	bool quarter = (turn_c == 0 || turn_s == 0) && (turn_c == 65536 || turn_c == -65536 || turn_s == 65536 || turn_s == -65536);
+	bool quarter = (turn_c == 0 || turn_s == 0) &&
+		       (turn_c == 65536 || turn_c == -65536 || turn_s == 65536 || turn_s == -65536);
 	if (quarter || target.width > TURN_MAX)
 		rotation_buffer(PTR(target.base), target.pitch_bytes / 4);
 	else
@@ -157,21 +198,23 @@ static void fill(uint32_t *d, int n, uint32_t color)
 	uint8x16_t add = vreinterpretq_u8_u32(vdupq_n_u32(color & 0xffffff));
 	for (; i + 4 <= n; i += 4) {
 		uint8x16_t p = vreinterpretq_u8_u32(vld1q_u32(d + i));
-		uint8x16_t kept = vcombine_u8(div255(vmull_u8(vget_low_u8(p), k)), div255(vmull_u8(vget_high_u8(p), k)));
+		uint8x16_t kept = vcombine_u8(div255(vmull_u8(vget_low_u8(p), k)),
+					      div255(vmull_u8(vget_high_u8(p), k)));
 		vst1q_u32(d + i, vreinterpretq_u32_u8(vaddq_u8(kept, add)));
 	}
 #endif
 	for (; i < n; i++) {
 		uint32_t p = d[i];
-		d[i] = (color & 0xffffff) + (scale8(p >> 16 & 0xff, keep) << 16 | scale8(p >> 8 & 0xff, keep) << 8 |
-						scale8(p & 0xff, keep));
+		d[i] = (color & 0xffffff) + (scale8(p >> 16 & 0xff, keep) << 16 |
+					     scale8(p >> 8 & 0xff, keep) << 8 |
+					     scale8(p & 0xff, keep));
 	}
 }
 
 /* Positions are in 65536ths of a pixel: the processor's own arithmetic
  * on fractions is far slower than on whole numbers. */
-#define ONE	65536
-#define HALF	32768
+#define ONE  65536
+#define HALF 32768
 
 /* The first pixel, or row, whose centre is at or past v. */
 static inline int first_px(int64_t v)
@@ -212,9 +255,21 @@ static inline int64_t edge_at(const struct edge *e, int y)
 static void triangle(int32_t p[3][2], uint32_t color)
 {
 	const int32_t *v0 = p[0], *v1 = p[1], *v2 = p[2], *t;
-	if (v0[1] > v1[1]) { t = v0; v0 = v1; v1 = t; }
-	if (v1[1] > v2[1]) { t = v1; v1 = v2; v2 = t; }
-	if (v0[1] > v1[1]) { t = v0; v0 = v1; v1 = t; }
+	if (v0[1] > v1[1]) {
+		t = v0;
+		v0 = v1;
+		v1 = t;
+	}
+	if (v1[1] > v2[1]) {
+		t = v1;
+		v1 = v2;
+		v2 = t;
+	}
+	if (v0[1] > v1[1]) {
+		t = v0;
+		v0 = v1;
+		v1 = t;
+	}
 	struct edge whole, upper, lower;
 	edge_set(&whole, v0, v2);
 	edge_set(&upper, v0, v1);
@@ -253,7 +308,8 @@ static uint32_t channel(float v)
 
 /* Vertices are position (x, y, z, w) in clip space, row 0 at the top,
  * then colour (r, g, b, a). */
-void soft_draw_triangles(uint32_t vbo_addr, unsigned stride, unsigned nattrs, const uint8_t *attr_ncomp, unsigned nverts)
+void soft_draw_triangles(uint32_t vbo_addr, unsigned stride, unsigned nattrs,
+			 const uint8_t *attr_ncomp, unsigned nverts)
 {
 	if (nattrs != 2 || stride < 32)
 		return;
@@ -262,12 +318,14 @@ void soft_draw_triangles(uint32_t vbo_addr, unsigned stride, unsigned nattrs, co
 	for (unsigned i = 0; i + 3 <= nverts; i += 3) {
 		int32_t p[3][2];
 		for (int k = 0; k < 3; k++) {
-			const float *f = (const float *)(const void *)(v + (i + (unsigned)k) * stride);
+			const float *f =
+				(const float *)(const void *)(v + (i + (unsigned)k) * stride);
 			p[k][0] = to_fixed((f[0] + 1.0f) * w);
 			p[k][1] = to_fixed((1.0f - f[1]) * h);
 		}
 		const float *c = (const float *)(const void *)(v + i * stride) + 4;
-		triangle(p, channel(c[3]) << 24 | channel(c[0]) << 16 | channel(c[1]) << 8 | channel(c[2]));
+		triangle(p, channel(c[3]) << 24 | channel(c[0]) << 16 | channel(c[1]) << 8 |
+				    channel(c[2]));
 	}
 }
 
@@ -321,7 +379,8 @@ static uint32_t fade_of(float alpha)
 
 /* Columns x0 to x1 of one row of the layer, drawn with the layer's
  * corner at (x, y) of the frame. */
-static void layer_span(const uint32_t *tex, uint32_t pitch_bytes, int x, int y, int ly, int x0, int x1, uint32_t fade)
+static void layer_span(const uint32_t *tex, uint32_t pitch_bytes, int x, int y, int ly, int x0,
+		       int x1, uint32_t fade)
 {
 	int ty = y + ly;
 	if (ty < 0 || ty >= (int)target.height)
@@ -331,12 +390,15 @@ static void layer_span(const uint32_t *tex, uint32_t pitch_bytes, int x, int y, 
 	if (x1 + x > (int)target.width)
 		x1 = (int)target.width - x;
 	if (x0 < x1)
-		over(row(ty) + x + x0, (const uint32_t *)(const void *)((const uint8_t *)tex + (uint32_t)ly * pitch_bytes) + x0,
+		over(row(ty) + x + x0,
+		     (const uint32_t *)(const void *)((const uint8_t *)tex +
+						      (uint32_t)ly * pitch_bytes) +
+			     x0,
 		     x1 - x0, fade);
 }
 
-void soft_draw_layer_parts(uint32_t tex_addr, uint32_t width, uint32_t height, uint32_t pitch_bytes, int x, int y, float alpha,
-			  const struct gpu_rect *parts, unsigned n)
+void soft_draw_layer_parts(uint32_t tex_addr, uint32_t width, uint32_t height, uint32_t pitch_bytes,
+			   int x, int y, float alpha, const struct gpu_rect *parts, unsigned n)
 {
 	const uint32_t *tex = PTR(tex_addr);
 	uint32_t fade = fade_of(alpha);
@@ -354,7 +416,8 @@ void soft_draw_layer_parts(uint32_t tex_addr, uint32_t width, uint32_t height, u
 	}
 }
 
-void soft_draw_layer_at(uint32_t tex_addr, uint32_t width, uint32_t height, uint32_t pitch_bytes, int x, int y, float alpha)
+void soft_draw_layer_at(uint32_t tex_addr, uint32_t width, uint32_t height, uint32_t pitch_bytes,
+			int x, int y, float alpha)
 {
 	struct gpu_rect whole = { 0, 0, width, height };
 	soft_draw_layer_parts(tex_addr, width, height, pitch_bytes, x, y, alpha, &whole, 1);
@@ -377,7 +440,8 @@ static int isqrt(int v)
 
 /* What is inside the circle the layer's width across, around the
  * layer's centre. */
-void soft_draw_layer_round(uint32_t tex_addr, uint32_t width, uint32_t height, uint32_t pitch_bytes, int x, int y, float alpha)
+void soft_draw_layer_round(uint32_t tex_addr, uint32_t width, uint32_t height, uint32_t pitch_bytes,
+			   int x, int y, float alpha)
 {
 	const uint32_t *tex = PTR(tex_addr);
 	uint32_t fade = fade_of(alpha);
@@ -410,14 +474,22 @@ static struct {
 } paint;
 
 static bool null;
+
 static struct {
-	uint32_t repaints, rects, rect_px, rounded, textures, texture_px, scaled, alpha, clips, syncs;
+	uint32_t repaints, rects, rect_px, rounded, textures, texture_px, scaled, alpha, clips,
+		syncs;
 	uint32_t border, scaled_alpha, wide, ui[PAINT_REFUSED_KINDS];
 } counts;
 
-void paint_null(bool on) { null = on; }
+void paint_null(bool on)
+{
+	null = on;
+}
 
-bool paint_null_on(void) { return null; }
+bool paint_null_on(void)
+{
+	return null;
+}
 
 void paint_refused(uint32_t kind)
 {
@@ -432,13 +504,16 @@ void soft_paint_log(void)
 	uint32_t c = counts.border + counts.scaled_alpha + counts.wide, ui = 0;
 	for (unsigned i = 0; i < PAINT_REFUSED_KINDS; i++)
 		ui += counts.ui[i];
-	log_printf("paint: %s %lu repaints, rect %lu (px %lu), rounded %lu, texture %lu (px %lu, scaled %lu, alpha %lu), "
-		   "clip %lu, sync %lu, refused %lu (border %lu, scaled alpha %lu, wide %lu, gradient %lu, rotated %lu, "
-		   "tiled %lu, alpha map %lu, format %lu)\n",
-		   null ? "null" : "soft", counts.repaints, counts.rects, counts.rect_px, counts.rounded, counts.textures,
-		   counts.texture_px, counts.scaled, counts.alpha, counts.clips, counts.syncs, c + ui, counts.border,
-		   counts.scaled_alpha, counts.wide, counts.ui[PAINT_REFUSED_BRUSH], counts.ui[PAINT_REFUSED_ROTATED],
-		   counts.ui[PAINT_REFUSED_TILED], counts.ui[PAINT_REFUSED_ALPHA_MAP], counts.ui[PAINT_REFUSED_FORMAT]);
+	log_printf(
+		"paint: %s %lu repaints, rect %lu (px %lu), rounded %lu, texture %lu (px %lu, scaled %lu, alpha %lu), "
+		"clip %lu, sync %lu, refused %lu (border %lu, scaled alpha %lu, wide %lu, gradient %lu, rotated %lu, "
+		"tiled %lu, alpha map %lu, format %lu)\n",
+		null ? "null" : "soft", counts.repaints, counts.rects, counts.rect_px,
+		counts.rounded, counts.textures, counts.texture_px, counts.scaled, counts.alpha,
+		counts.clips, counts.syncs, c + ui, counts.border, counts.scaled_alpha, counts.wide,
+		counts.ui[PAINT_REFUSED_BRUSH], counts.ui[PAINT_REFUSED_ROTATED],
+		counts.ui[PAINT_REFUSED_TILED], counts.ui[PAINT_REFUSED_ALPHA_MAP],
+		counts.ui[PAINT_REFUSED_FORMAT]);
 	memset(&counts, 0, sizeof counts);
 }
 
@@ -468,7 +543,8 @@ void soft_paint_rounded_clip(const float *clip)
 	paint.ry0 = round_px(clip[1]);
 	paint.rx1 = round_px(clip[2]);
 	paint.ry1 = round_px(clip[3]);
-	float w = (float)(paint.rx1 - paint.rx0), h = (float)(paint.ry1 - paint.ry0), most = (w < h ? w : h) * 0.5f;
+	float w = (float)(paint.rx1 - paint.rx0), h = (float)(paint.ry1 - paint.ry0),
+	      most = (w < h ? w : h) * 0.5f;
 	paint.radius = clip[4] < 0.0f ? 0.0f : clip[4] > most ? most : clip[4];
 }
 
@@ -570,7 +646,8 @@ static bool clip_arc(int y, struct arc *a, int *whole0, int *whole1)
 		return false;
 	*whole0 = paint.rx0;
 	*whole1 = paint.rx1;
-	float yc = (float)(y - paint.ry0) + 0.5f, h = (float)(paint.ry1 - paint.ry0), r = paint.radius;
+	float yc = (float)(y - paint.ry0) + 0.5f, h = (float)(paint.ry1 - paint.ry0),
+	      r = paint.radius;
 	if (r <= 0.0f || (yc >= r && yc <= h - r))
 		return false;
 	arc_set(a, r, yc < r ? r - yc : yc - (h - r));
@@ -605,8 +682,8 @@ static void px_cover(uint8_t *d, const uint8_t s[4], uint32_t cover)
 		px_over(d, s);
 		return;
 	}
-	uint8_t part[4] = { (uint8_t)scale8(s[0], cover), (uint8_t)scale8(s[1], cover), (uint8_t)scale8(s[2], cover),
-			    (uint8_t)scale8(s[3], cover) };
+	uint8_t part[4] = { (uint8_t)scale8(s[0], cover), (uint8_t)scale8(s[1], cover),
+			    (uint8_t)scale8(s[2], cover), (uint8_t)scale8(s[3], cover) };
 	px_over(d, part);
 }
 
@@ -624,7 +701,8 @@ static inline void px8_over(uint8_t *d, uint8x8x4_t s)
 /* n pixels of one colour, put there or blended over what is there. */
 static void rect_row(uint8_t *d, int n, uint32_t color, bool put)
 {
-	uint8_t s[4] = { (uint8_t)color, (uint8_t)(color >> 8), (uint8_t)(color >> 16), (uint8_t)(color >> 24) };
+	uint8_t s[4] = { (uint8_t)color, (uint8_t)(color >> 8), (uint8_t)(color >> 16),
+			 (uint8_t)(color >> 24) };
 	int i = 0;
 #ifdef __ARM_NEON
 	if (put) {
@@ -632,7 +710,8 @@ static void rect_row(uint8_t *d, int n, uint32_t color, bool put)
 		for (; i + 4 <= n; i += 4)
 			vst1q_u8(d + i * 4, vreinterpretq_u8_u32(c));
 	} else {
-		uint8x8x4_t src = { { vdup_n_u8(s[0]), vdup_n_u8(s[1]), vdup_n_u8(s[2]), vdup_n_u8(s[3]) } };
+		uint8x8x4_t src = { { vdup_n_u8(s[0]), vdup_n_u8(s[1]), vdup_n_u8(s[2]),
+				      vdup_n_u8(s[3]) } };
 		for (; i + 8 <= n; i += 8)
 			px8_over(d + i * 4, src);
 	}
@@ -651,7 +730,8 @@ static void rect_row(uint8_t *d, int n, uint32_t color, bool put)
 static void rect_span(int y, int x0, int x1, uint32_t color, bool copy)
 {
 	uint8_t *row = paint.px + (uint32_t)y * paint.pitch;
-	uint8_t s[4] = { (uint8_t)color, (uint8_t)(color >> 8), (uint8_t)(color >> 16), (uint8_t)(color >> 24) };
+	uint8_t s[4] = { (uint8_t)color, (uint8_t)(color >> 8), (uint8_t)(color >> 16),
+			 (uint8_t)(color >> 24) };
 	struct arc a;
 	int w0, w1;
 	bool cut = clip_arc(y, &a, &w0, &w1);
@@ -676,7 +756,8 @@ static void rect_span(int y, int x0, int x1, uint32_t color, bool copy)
 	}
 }
 
-void soft_paint_rect(float fx0, float fy0, float fx1, float fy1, const int32_t clip[4], uint32_t color, bool copy)
+void soft_paint_rect(float fx0, float fy0, float fx1, float fy1, const int32_t clip[4],
+		     uint32_t color, bool copy)
 {
 	int x0 = round_px(fx0), y0 = round_px(fy0), x1 = round_px(fx1), y1 = round_px(fy1);
 	counts.rects++;
@@ -691,7 +772,12 @@ void soft_paint_rect(float fx0, float fy0, float fx1, float fy1, const int32_t c
 
 /* How a texel becomes a premultiplied pixel: its alpha alone times the
  * tint, or its colour, premultiplied if it is not yet, times the tint. */
-enum { TEXEL_ALPHA, TEXEL_PREMULTIPLIED, TEXEL_STRAIGHT, TEXEL_RGB };
+enum {
+	TEXEL_ALPHA,
+	TEXEL_PREMULTIPLIED,
+	TEXEL_STRAIGHT,
+	TEXEL_RGB
+};
 
 struct texels {
 	unsigned bytes;
@@ -731,11 +817,14 @@ static void texture_row(uint8_t *d, const uint8_t *src, int n, const struct texe
 	/* Without alpha of their own the texels of a colour are all opaque,
 	 * and so the tint is the pixel. */
 	if (k->kind == TEXEL_ALPHA && bytes == 3) {
-		rect_row(d, n, t[0] | (uint32_t)t[1] << 8 | (uint32_t)t[2] << 16 | (uint32_t)t[3] << 24, t[3] == 255);
+		rect_row(d, n,
+			 t[0] | (uint32_t)t[1] << 8 | (uint32_t)t[2] << 16 | (uint32_t)t[3] << 24,
+			 t[3] == 255);
 		return;
 	}
 #ifdef __ARM_NEON
-	uint8x8_t t0 = vdup_n_u8(t[0]), t1 = vdup_n_u8(t[1]), t2 = vdup_n_u8(t[2]), t3 = vdup_n_u8(t[3]);
+	uint8x8_t t0 = vdup_n_u8(t[0]), t1 = vdup_n_u8(t[1]), t2 = vdup_n_u8(t[2]),
+		  t3 = vdup_n_u8(t[3]);
 	if (k->kind == TEXEL_ALPHA) {
 		uint8x8x4_t solid = { { t0, t1, t2, t3 } };
 		for (; i + 8 <= n; i += 8) {
@@ -745,8 +834,10 @@ static void texture_row(uint8_t *d, const uint8_t *src, int n, const struct texe
 				a = vld1_u8(q);
 			} else {
 				/* The top byte of eight words, without taking them apart. */
-				uint32x4_t w0 = vreinterpretq_u32_u8(vld1q_u8(q)), w1 = vreinterpretq_u32_u8(vld1q_u8(q + 16));
-				a = vshrn_n_u16(vcombine_u16(vshrn_n_u32(w0, 16), vshrn_n_u32(w1, 16)), 8);
+				uint32x4_t w0 = vreinterpretq_u32_u8(vld1q_u8(q)),
+					   w1 = vreinterpretq_u32_u8(vld1q_u8(q + 16));
+				a = vshrn_n_u16(
+					vcombine_u16(vshrn_n_u32(w0, 16), vshrn_n_u32(w1, 16)), 8);
 			}
 			uint64_t all = vget_lane_u64(vreinterpret_u64_u8(a), 0);
 			if (!all)
@@ -823,7 +914,8 @@ static void texture_span(int y, int x0, int x1, const uint8_t *src, const struct
 	if (w1 > x1)
 		w1 = x1;
 	if (w0 < w1)
-		texture_row(row + (uint32_t)w0 * 4, src + (unsigned)(w0 - x0) * k->bytes, w1 - w0, k);
+		texture_row(row + (uint32_t)w0 * 4, src + (unsigned)(w0 - x0) * k->bytes, w1 - w0,
+			    k);
 	else
 		w0 = w1 = x1;
 	if (!cut)
@@ -836,19 +928,21 @@ static void texture_span(int y, int x0, int x1, const uint8_t *src, const struct
 }
 
 /* The widest run of texels a scaled row is gathered into. */
-#define ROW_MAX	512
+#define ROW_MAX 512
 
 /* A texture at another size takes the nearest texel for each pixel, as
  * the UI does itself; a glyph's coverage would want better, and is left
  * to the UI. */
-bool soft_paint_texture(const uint8_t *data, uint32_t stride, uint32_t width, uint32_t height, int format, int dx, int dy,
-			int dw, int dh, const int32_t clip[4], uint32_t tint, bool colorize)
+bool soft_paint_texture(const uint8_t *data, uint32_t stride, uint32_t width, uint32_t height,
+			int format, int dx, int dy, int dw, int dh, const int32_t clip[4],
+			uint32_t tint, bool colorize)
 {
 	bool scaled = dw != (int)width || dh != (int)height;
 	counts.textures++;
 	counts.scaled += scaled;
 	counts.alpha += format == PAINT_ALPHA;
-	if (scaled && (format == PAINT_ALPHA || dw <= 0 || dh <= 0 || !width || !height || width > 32767 || height > 32767)) {
+	if (scaled && (format == PAINT_ALPHA || dw <= 0 || dh <= 0 || !width || !height ||
+		       width > 32767 || height > 32767)) {
 		counts.scaled_alpha++;
 		return null;
 	}
@@ -863,11 +957,15 @@ bool soft_paint_texture(const uint8_t *data, uint32_t stride, uint32_t width, ui
 	if (null)
 		return true;
 	struct texels k = {
-		.bytes = format == PAINT_ALPHA ? 1 : format == PAINT_RGB ? 3 : 4,
-		.kind = format == PAINT_ALPHA || colorize ? TEXEL_ALPHA :
+		.bytes = format == PAINT_ALPHA ? 1 :
+			 format == PAINT_RGB   ? 3 :
+						 4,
+		.kind = format == PAINT_ALPHA || colorize  ? TEXEL_ALPHA :
 			format == PAINT_RGBA_PREMULTIPLIED ? TEXEL_PREMULTIPLIED :
-			format == PAINT_RGBA ? TEXEL_STRAIGHT : TEXEL_RGB,
-		.tint = { (uint8_t)tint, (uint8_t)(tint >> 8), (uint8_t)(tint >> 16), (uint8_t)(tint >> 24) },
+			format == PAINT_RGBA               ? TEXEL_STRAIGHT :
+							     TEXEL_RGB,
+		.tint = { (uint8_t)tint, (uint8_t)(tint >> 8), (uint8_t)(tint >> 16),
+			  (uint8_t)(tint >> 24) },
 		.tinted = tint != 0xffffffffu,
 	};
 	/* Rounded up, so that a whole number of pixels to a texel comes out
@@ -878,7 +976,10 @@ bool soft_paint_texture(const uint8_t *data, uint32_t stride, uint32_t width, ui
 	uint32_t shown = ~0u;
 	for (int y = y0; y < y1; y++) {
 		if (!scaled) {
-			texture_span(y, x0, x1, data + (uint32_t)(y - dy) * stride + (uint32_t)(x0 - dx) * k.bytes, &k);
+			texture_span(y, x0, x1,
+				     data + (uint32_t)(y - dy) * stride +
+					     (uint32_t)(x0 - dx) * k.bytes,
+				     &k);
 			continue;
 		}
 		uint32_t sy = ((uint32_t)(y - dy) * step_y) >> 16;
@@ -894,7 +995,8 @@ bool soft_paint_texture(const uint8_t *data, uint32_t stride, uint32_t width, ui
 			if (k.bytes == 4) {
 				for (int i = 0; i < n; i++, pos += step_x) {
 					uint32_t sx = pos >> 16;
-					__builtin_memcpy(gathered + i * 4, line + (sx < width ? sx : last) * 4, 4);
+					__builtin_memcpy(gathered + i * 4,
+							 line + (sx < width ? sx : last) * 4, 4);
 				}
 			} else if (k.bytes == 3) {
 				for (int i = 0; i < n; i++, pos += step_x) {
@@ -919,8 +1021,8 @@ bool soft_paint_texture(const uint8_t *data, uint32_t stride, uint32_t width, ui
 /* A filled rectangle with rounded corners and no border: each row is a
  * run of whole pixels with, where a corner's arc passes, the pixels it
  * cuts on either side. One with a border is left to the UI. */
-bool soft_paint_rounded(float fx0, float fy0, float fx1, float fy1, const float radii[4], float border, const int32_t clip[4],
-			uint32_t fill_color, uint32_t edge)
+bool soft_paint_rounded(float fx0, float fy0, float fx1, float fy1, const float radii[4],
+			float border, const int32_t clip[4], uint32_t fill_color, uint32_t edge)
 {
 	counts.rounded++;
 	if (border > 0.0f) {
@@ -936,14 +1038,20 @@ bool soft_paint_rounded(float fx0, float fy0, float fx1, float fy1, const float 
 	float w = (float)(x1 - x0), h = (float)(y1 - y0), most = (w < h ? w : h) * 0.5f, r[4];
 	for (int k = 0; k < 4; k++)
 		r[k] = radii[k] < 0.0f ? 0.0f : radii[k] > most ? most : radii[k];
-	uint8_t s[4] = { (uint8_t)fill_color, (uint8_t)(fill_color >> 8), (uint8_t)(fill_color >> 16),
-			 (uint8_t)(fill_color >> 24) };
+	uint8_t s[4] = { (uint8_t)fill_color, (uint8_t)(fill_color >> 8),
+			 (uint8_t)(fill_color >> 16), (uint8_t)(fill_color >> 24) };
 	for (int y = cy0; y < cy1; y++) {
 		uint8_t *row = paint.px + (uint32_t)y * paint.pitch;
 		float yc = (float)(y - y0) + 0.5f;
 		/* The corner this row is in on each side, if any. */
-		float rl = yc < r[0] ? r[0] : yc > h - r[3] ? r[3] : 0.0f, dl = yc < r[0] ? r[0] - yc : yc - (h - r[3]);
-		float rr = yc < r[1] ? r[1] : yc > h - r[2] ? r[2] : 0.0f, dr = yc < r[1] ? r[1] - yc : yc - (h - r[2]);
+		float rl = yc < r[0]     ? r[0] :
+			   yc > h - r[3] ? r[3] :
+					   0.0f,
+		      dl = yc < r[0] ? r[0] - yc : yc - (h - r[3]);
+		float rr = yc < r[1]     ? r[1] :
+			   yc > h - r[2] ? r[2] :
+					   0.0f,
+		      dr = yc < r[1] ? r[1] - yc : yc - (h - r[2]);
 		struct arc left = { 0 }, right = { 0 }, cut;
 		int w0, w1;
 		bool clipped = clip_arc(y, &cut, &w0, &w1);
@@ -973,7 +1081,20 @@ bool soft_paint_rounded(float fx0, float fy0, float fx1, float fy1, const float 
 	}
 	return true;
 }
-void soft_paint_cpu(uint32_t y0, uint32_t y1) {}
-void soft_paint_sync(void) { counts.syncs++; }
-void soft_paint_end(void) {}
-void soft_paint_finish(void) {}
+
+void soft_paint_cpu(uint32_t y0, uint32_t y1)
+{
+}
+
+void soft_paint_sync(void)
+{
+	counts.syncs++;
+}
+
+void soft_paint_end(void)
+{
+}
+
+void soft_paint_finish(void)
+{
+}

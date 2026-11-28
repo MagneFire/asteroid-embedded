@@ -218,7 +218,8 @@ static void unlink_callout(struct ble_npl_callout *co)
 	co->linked = false;
 }
 
-void ble_npl_callout_init(struct ble_npl_callout *co, struct ble_npl_eventq *evq, ble_npl_event_fn *ev_cb, void *ev_arg)
+void ble_npl_callout_init(struct ble_npl_callout *co, struct ble_npl_eventq *evq,
+			  ble_npl_event_fn *ev_cb, void *ev_arg)
 {
 	if (co->linked)
 		unlink_callout(co);

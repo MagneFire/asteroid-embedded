@@ -6,28 +6,28 @@
  * the pad line, so the pad line plays no part here. */
 #include "charge_policy.h"
 
-#define WARM_TEMP	450
-#define WARM_HYST	30
-#define HOT_TEMP	530
-#define HOT_HYST	10
-#define CYCLE_ON_MS	600000u
-#define CYCLE_OFF_MS	300000u
-#define FULL_TIMEOUT_MS	1800000u
-#define FULL_MA		16
-#define FULL_READINGS	5
-#define RESTART_PERCENT	98
-#define REDUCE_MV	4100
-#define RESTORE_MV	3900
-#define TEMP_MIN	(-200)
-#define TEMP_MAX	800
+#define WARM_TEMP       450
+#define WARM_HYST       30
+#define HOT_TEMP        530
+#define HOT_HYST        10
+#define CYCLE_ON_MS     600000u
+#define CYCLE_OFF_MS    300000u
+#define FULL_TIMEOUT_MS 1800000u
+#define FULL_MA         16
+#define FULL_READINGS   5
+#define RESTART_PERCENT 98
+#define REDUCE_MV       4100
+#define RESTORE_MV      3900
+#define TEMP_MIN        (-200)
+#define TEMP_MAX        800
 
 /* No sleep current measured yet: well above what it draws asleep. */
-#define EMPTY_MIN_MA	12
+#define EMPTY_MIN_MA 12
 /* What healthd waits between readings in suspend. */
-#define EMPTY_WAIT_MIN_MS	600000u
+#define EMPTY_WAIT_MIN_MS 600000u
 /* A percent can last only minutes, and an empty reading needs another. */
-#define EMPTY_CLOSE_PERCENT	2
-#define EMPTY_CLOSE_MS		60000u
+#define EMPTY_CLOSE_PERCENT 2
+#define EMPTY_CLOSE_MS      60000u
 
 uint32_t charge_empty_wait_ms(uint32_t percent, int32_t ua, uint32_t cell_mah)
 {
@@ -37,7 +37,9 @@ uint32_t charge_empty_wait_ms(uint32_t percent, int32_t ua, uint32_t cell_mah)
 	if (percent <= EMPTY_CLOSE_PERCENT)
 		return EMPTY_CLOSE_MS;
 	uint64_t ms = (uint64_t)(percent - 1) * cell_mah * 36000 / ma;
-	return ms < EMPTY_WAIT_MIN_MS ? EMPTY_WAIT_MIN_MS : ms > UINT32_MAX ? UINT32_MAX : (uint32_t)ms;
+	return ms < EMPTY_WAIT_MIN_MS ? EMPTY_WAIT_MIN_MS :
+	       ms > UINT32_MAX        ? UINT32_MAX :
+					(uint32_t)ms;
 }
 
 bool charge_temp_plausible(int temp)
@@ -65,7 +67,8 @@ bool charge_policy_step(struct charge_policy *p, const struct charge_input *in)
 		p->reduced = true;
 	else if (in->mv <= RESTORE_MV)
 		p->reduced = false;
-	bool off_cycle = p->warm && (now - p->cycle_ms) % (CYCLE_ON_MS + CYCLE_OFF_MS) >= CYCLE_ON_MS;
+	bool off_cycle = p->warm &&
+			 (now - p->cycle_ms) % (CYCLE_ON_MS + CYCLE_OFF_MS) >= CYCLE_ON_MS;
 	bool held = p->hot || off_cycle;
 	if (in->percent <= RESTART_PERCENT)
 		p->complete = false;
@@ -78,7 +81,9 @@ bool charge_policy_step(struct charge_policy *p, const struct charge_input *in)
 	}
 	if (p->full && !p->complete && !held) {
 		if (in->current_valid)
-			p->low_current = in->charge_ma >= 0 && in->charge_ma <= FULL_MA ? p->low_current + 1 : 0;
+			p->low_current = in->charge_ma >= 0 && in->charge_ma <= FULL_MA ?
+						 p->low_current + 1 :
+						 0;
 		if (p->low_current >= FULL_READINGS || now - p->full_ms >= FULL_TIMEOUT_MS)
 			p->complete = true;
 	}
@@ -91,7 +96,7 @@ static const struct {
 	uint16_t mv;
 	uint8_t percent;
 } curve[] = {
-	{ 3400, 0 }, { 3600, 5 }, { 3700, 12 }, { 3780, 25 }, { 3850, 40 },
+	{ 3400, 0 },  { 3600, 5 },  { 3700, 12 }, { 3780, 25 },  { 3850, 40 },
 	{ 3950, 55 }, { 4100, 75 }, { 4250, 90 }, { 4380, 100 },
 };
 
@@ -101,7 +106,9 @@ uint32_t charge_percent_from_mv(uint32_t mv)
 		return 0;
 	for (unsigned i = 1; i < sizeof curve / sizeof curve[0]; i++)
 		if (mv < curve[i].mv)
-			return curve[i - 1].percent + (mv - curve[i - 1].mv) * (uint32_t)(curve[i].percent - curve[i - 1].percent) /
-							      (uint32_t)(curve[i].mv - curve[i - 1].mv);
+			return curve[i - 1].percent +
+			       (mv - curve[i - 1].mv) *
+				       (uint32_t)(curve[i].percent - curve[i - 1].percent) /
+				       (uint32_t)(curve[i].mv - curve[i - 1].mv);
 	return 100;
 }

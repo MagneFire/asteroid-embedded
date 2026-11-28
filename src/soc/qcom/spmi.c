@@ -9,17 +9,20 @@
 #include <string.h>
 #include "asteroid.h"
 
-#define CH SPMI_ARB_CHNL(0)
-#define OP_WRITE_LONG	0x00
-#define OP_READ_LONG	0x01
-#define STATUS_DONE	BIT(0)
-#define V2_CHANNELS	128
-#define V2_NONE		0xff
+#define CH            SPMI_ARB_CHNL(0)
+#define OP_WRITE_LONG 0x00
+#define OP_READ_LONG  0x01
+#define STATUS_DONE   BIT(0)
+#define V2_CHANNELS   128
+#define V2_NONE       0xff
 
 static uint32_t version;
 static uint8_t v2_channel[16 * 256];
 
-static bool v2(void) { return chip->spmi_chnls; }
+static bool v2(void)
+{
+	return chip->spmi_chnls;
+}
 
 void spmi_init(void)
 {
@@ -34,7 +37,10 @@ void spmi_init(void)
 	}
 }
 
-uint32_t spmi_version(void) { return version; }
+uint32_t spmi_version(void)
+{
+	return version;
+}
 
 static int v2_lookup(uint32_t addr)
 {
@@ -115,10 +121,10 @@ int spmi_read(uint32_t addr, uint8_t *buf, unsigned n)
  * enabled APID has one pending. Version 1 finds the APID through a
  * binary decision tree in its config block; on version 2 it is the
  * peripheral's channel, and each APID has its own page of registers. */
-#define SPMI_MAPPING(n)		(SPMI_CNFG + 0xb00 + 4 * (n))
-#define SPMI_ACC_ENABLE(apid)	(SPMI_INTR + (v2() ? 0x1000 * (apid) : 0x200 + 4 * (apid)))
-#define SPMI_IRQ_STATUS(apid)	(SPMI_INTR + (v2() ? 0x1000 * (apid) + 4 : 0x600 + 4 * (apid)))
-#define SPMI_IRQ_CLEAR(apid)	(SPMI_INTR + (v2() ? 0x1000 * (apid) + 8 : 0xa00 + 4 * (apid)))
+#define SPMI_MAPPING(n)       (SPMI_CNFG + 0xb00 + 4 * (n))
+#define SPMI_ACC_ENABLE(apid) (SPMI_INTR + (v2() ? 0x1000 * (apid) : 0x200 + 4 * (apid)))
+#define SPMI_IRQ_STATUS(apid) (SPMI_INTR + (v2() ? 0x1000 * (apid) + 4 : 0x600 + 4 * (apid)))
+#define SPMI_IRQ_CLEAR(apid)  (SPMI_INTR + (v2() ? 0x1000 * (apid) + 8 : 0xa00 + 4 * (apid)))
 
 int spmi_apid(uint32_t sid, uint32_t periph)
 {
