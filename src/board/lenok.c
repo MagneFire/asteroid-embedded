@@ -7,6 +7,7 @@
 /* LG4237: the vendor's ambient mode of its Nougat build at 30 Hz. The DB
  * step sets the luminance, dimmed from the vendor's 40 nit to match the
  * other watches. */
+/* clang-format off */
 static const struct dcs_step idle_on[] = {
 	{ 0x51, 2, 0, { 0x00, 0x00 } },
 	{ 0xb0, 1, 0, { 0xac } },
@@ -15,6 +16,7 @@ static const struct dcs_step idle_on[] = {
 	{ 0x39, 0, 128, { 0 } },
 	{ 0x29, 0, 64, { 0 } },
 };
+/* clang-format on */
 static const struct dcs_step idle_off[] = {
 	{ 0x38, 0, 0, { 0 } },
 	{ 0x51, 2, 0, { 0x00, 0x00 } },
@@ -31,6 +33,7 @@ static const struct dcs_step wake[] = {
 
 /* The vendor's start-up commands after reset, up to the tearing signal:
  * display on is left for when there is a picture. */
+/* clang-format off */
 static const struct dcs_step panel_on[] = {
 	{ 0x11, 0, 128, { 0 } },
 	{ 0x36, 1, 0, { 0x40 } },
@@ -48,6 +51,7 @@ static const struct dcs_step panel_on[] = {
 	{ 0xe3, 16, 0, { 0x32, 0x3c, 0x46, 0x48, 0x4e, 0x46, 0x40, 0x30, 0x00, 0xfb, 0xf1, 0xee, 0xe2, 0xf6, 0x08, 0x40 } },
 	{ 0x35, 0, 0, { 0 } },
 };
+/* clang-format on */
 
 #define PANEL_RESET	25
 #define PANEL_ENABLE	108

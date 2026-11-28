@@ -1,0 +1,10 @@
+# Generated or vendored C data tables and upstream-derived drivers.
+src/bt/apollo3_ble_patch.c
+src/display/flatmesh_geometry.h
+src/display/flatmesh_mcu_data.h
+src/display/font5x12.h
+src/gpu/sgx_scene_data.c
+src/gpu/sgx_scene_data.h
+src/gpu/shaders.h
+src/usb/dcd_ci_hs_msm.c
+third_party/

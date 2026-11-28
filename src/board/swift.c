@@ -69,6 +69,7 @@ static const struct dcs_step idle_on[] = {
 	{ 0xfe, 1, 0, { 0x00 } },
 	{ 0x39, 0, 100, { 0 } },
 };
+/* clang-format off */
 static const struct dcs_step idle_off[] = {
 	{ 0xfe, 1, 0, { 0x00 } },
 	{ 0x51, 1, 0, { 0x00 } },
@@ -78,6 +79,7 @@ static const struct dcs_step idle_off[] = {
 	{ 0x38, 0, 25, { 0 } },
 	{ 0x51, 1, 0, { 0x1a } },
 };
+/* clang-format on */
 
 const struct board board_swift = {
 	.name = "swift",

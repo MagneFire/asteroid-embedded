@@ -83,6 +83,7 @@ bool mxt_parse(uint8_t *table, unsigned n, struct mxt_map *m)
 }
 
 /* From the vendor's atmxt-r3_large.tdat, its enter and exit records. */
+/* clang-format off */
 static const struct { uint8_t object, offset, asleep, awake; } power_writes[MXT_POWER_WRITES] = {
 	{ MXT_T7_POWER, 0, 100, 16 },
 	{ MXT_T7_POWER, 1, 100, 10 },
@@ -97,6 +98,7 @@ static const struct { uint8_t object, offset, asleep, awake; } power_writes[MXT_
 	{ MXT_T42_SUPPRESS, 3, 20, 45 },
 	{ MXT_T42_SUPPRESS, 4, 64, 0 },
 };
+/* clang-format on */
 
 bool mxt_power_write(const struct mxt_map *m, unsigned i, bool asleep, uint16_t *addr, uint8_t *val)
 {
@@ -118,6 +120,7 @@ bool mxt_power_write(const struct mxt_map *m, unsigned i, bool asleep, uint16_t 
 /* Events 5 (idle, unplugged) and 6 (active, unplugged) of the patch in
  * the vendor's atmel_touch.fw (at 0x24832 and 0x2486a). Offsets past an
  * object's first instance reach into the next one, as the vendor's do. */
+/* clang-format off */
 static const struct { uint8_t object, offset, idle, awake; } idle_writes[MXT_IDLE_WRITES] = {
 	{ MXT_T7_POWER, 0, 64, 16 },
 	{ MXT_T7_POWER, 2, 3, 30 },
@@ -131,6 +134,7 @@ static const struct { uint8_t object, offset, idle, awake; } idle_writes[MXT_IDL
 	{ MXT_T104_AUXTOUCH, 2, 32, 32 },
 	{ MXT_T104_AUXTOUCH, 7, 32, 32 },
 };
+/* clang-format on */
 
 bool mxt_idle_write(const struct mxt_map *m, unsigned i, bool idle, uint16_t *addr, uint8_t *val)
 {

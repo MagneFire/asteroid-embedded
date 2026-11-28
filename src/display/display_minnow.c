@@ -53,6 +53,7 @@ enum { END, B, D, P, W };
  * tearing signal from its own scan, then its DSI output to the panel
  * in burst video mode. The panel: unlocked, its timing, inversion and
  * gamma, then locked again. */
+/* clang-format off */
 static const uint8_t init_bridge[] = {
 	B, 6, 0x00, 0x08, 0x01, 0xf4, 0x05, 0x32,
 	B, 6, 0x00, 0x0c, 0x00, 0x00, 0x00, 0x0b,
@@ -82,8 +83,10 @@ static const uint8_t init_bridge[] = {
 	B, 6, 0x60, 0x84, 0x00, 0x00, 0x01, 0x40,
 	END,
 };
+/* clang-format on */
 
 #define GAMMA	0x00, 0x06, 0x17, 0x11, 0x16, 0x25, 0x0e, 0x0c, 0x0c, 0x0e, 0x0c, 0x2f, 0x07, 0x0a, 0x3f, 0x3f, 0x3f
+/* clang-format off */
 static const uint8_t init_panel[] = {
 	P, 3, 0xf0, 0x54, 0x47,
 	P, 2, 0xa0, 0x00,
@@ -105,6 +108,7 @@ static const uint8_t init_panel[] = {
 	P, 1, DCS_SLEEP_OUT,
 	END,
 };
+/* clang-format on */
 
 /* The pixel clock as a fraction of the bridge's 9 MHz: for 60 or 45
  * scans a second, as the board asks, and 30 for the always-on face. */

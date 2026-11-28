@@ -17,6 +17,7 @@ static const struct dcs_step idle_off[] = {
 /* The HB442528EBC cell, from either of two makers told apart by the ID
  * resistor; they share the voltage table but not the internal
  * resistance. */
+/* clang-format off */
 static const struct battery_cell cells[] = {
 	{ "SCUD", 10, 496, {
 		{ 1926, 401, 100, 65, 47 }, { 1916, 401, 100, 65, 47 }, { 1767, 405, 102, 67, 48 },
@@ -45,6 +46,7 @@ static const struct battery_cell cells[] = {
 		{ 45877, 5703, 688, 411, 255 },
 	} },
 };
+/* clang-format on */
 
 static const struct board_battery battery = {
 	.lut_temp = { -20, 0, 25, 40, 60 },

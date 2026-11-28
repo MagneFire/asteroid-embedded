@@ -183,6 +183,7 @@ bool power_key_irq(void)
  * SoC's voltage bus and sets a voltage for both right after; here it
  * stays in the bootloader's range and on this bus, where
  * cpu_supply_low sets it. */
+/* clang-format off */
 static const uint8_t setup[][2] = {
 	{ 0x25, 0xd1 },	/* sleep allowed, interrupt line push-pull and active high */
 	{ 0x26, 0x48 },	/* DCDC4 takes its voltage over the SoC's own bus; DCDC1 is set here */
@@ -196,6 +197,7 @@ static const uint8_t setup[][2] = {
 	{ 0x21, 0xf2 },	/* LDO10 in its low power mode */
 	{ 0x62, 0x00 },	/* load switch off */
 };
+/* clang-format on */
 
 /* The processor's supply at its low voltage, for the slow clock, or
  * back at the bootloader's, which it has reached on return. The clock

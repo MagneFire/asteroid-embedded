@@ -8,6 +8,7 @@
 static const char *const firmware_dirs[] = { "/firmware/", NULL };
 
 /* The vendor's LM36272 current code for each brightness level. */
+/* clang-format off */
 static const uint16_t backlight_map[256] = {
 	0, 553, 553, 553, 553, 553, 553, 553, 553, 553, 553, 553, 558, 564, 569, 574,
 	580, 585, 590, 596, 601, 606, 612, 617, 622, 628, 633, 638, 644, 649, 654, 660,
@@ -26,6 +27,7 @@ static const uint16_t backlight_map[256] = {
 	1689, 1694, 1700, 1705, 1710, 1716, 1721, 1726, 1732, 1737, 1742, 1748, 1753, 1758, 1764, 1769,
 	1774, 1780, 1785, 1790, 1796, 1801, 1806, 1812, 1817, 1822, 1828, 1833, 1838, 1844, 1849, 1885,
 };
+/* clang-format on */
 
 /* FAN54511 as the vendor's tree sets it, apart from the float voltage,
  * USB input current and charge enable, which the driver keeps: charging

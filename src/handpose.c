@@ -19,6 +19,7 @@ static const uint8_t panel_pose[UI_PANELS] = {
 	[UI_PANEL_BOTTOM] = UP,
 	[UI_PANEL_TOP] = UP,
 };
+/* clang-format off */
 static const uint8_t app_pose[] = {
 	[UI_APP_MUSIC] = DOWN,
 	[UI_APP_SETTINGS] = DOWN,
@@ -35,6 +36,7 @@ static const uint8_t app_pose[] = {
 	[UI_APP_STEPS] = UP,
 	[UI_APP_COMPASS] = DOWN,
 };
+/* clang-format on */
 
 struct handpose handpose_want(const struct handpose_view *v, struct handpose cur)
 {

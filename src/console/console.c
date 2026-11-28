@@ -1478,11 +1478,13 @@ static void cmd_uibench(const char *args)
  * whether each buffer holds its own frame. */
 static void sgx_tri(const char *arg)
 {
+	/* clang-format off */
 	static const float verts[] = {
 		-0.8f, -0.8f, 1.0f, 0.0f, 0.0f, 1.0f,
 		0.8f, -0.8f, 1.0f, 0.0f, 0.0f, 1.0f,
 		0.0f, 0.8f, 1.0f, 0.0f, 0.0f, 1.0f,
 	};
+	/* clang-format on */
 	const uint32_t bytes = SGX_DRAW_SIZE * SGX_DRAW_SIZE * 4;
 	uint32_t clear = 0xff4080bf;
 	if (*arg) {

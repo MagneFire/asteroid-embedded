@@ -181,6 +181,7 @@ enum tsl258x_gain tsl258x_next_gain(enum tsl258x_gain gain, uint16_t c0)
 #define STEP		3
 #define GRID		17
 
+/* clang-format off */
 static const uint16_t light[256] = {
 	0, 0, 0, 0, 0, 2, 4, 4, 26, 49, 71, 94, 117, 140, 164, 187,
 	212, 236, 261, 286, 312, 337, 363, 390, 417, 444, 471, 499, 527, 556, 585, 614,
@@ -199,6 +200,7 @@ static const uint16_t light[256] = {
 	18969, 19159, 19351, 19544, 19739, 19934, 20131, 20329, 20529, 20730, 20932, 21135, 21340, 21546, 21754, 21963,
 	22173, 22385, 22598, 22812, 23028, 23245, 23463, 23683, 23904, 24127, 24351, 24576, 24803, 25031, 25261, 25500,
 };
+/* clang-format on */
 
 static uint16_t grid[GRID][GRID];
 static uint32_t crop_x, crop_y, crop_h, cols, rows;

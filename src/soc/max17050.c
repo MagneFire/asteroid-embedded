@@ -9,6 +9,7 @@
 #define STATUS_BST	(1u << 3)
 
 #define TEMP_START	(-20)
+/* clang-format off */
 static const int16_t temp_real[] = {
 	-302, -271, -246, -222, -202, -180, -162, -147, -129, -114,
 	-101, -86, -72, -59, -48, -35, -23, -12, -2, 10,
@@ -20,6 +21,7 @@ static const int16_t temp_real[] = {
 	534, 548, 565, 581, 597, 616, 635, 654, 676, 697,
 	721, 747, 775, 800,
 };
+/* clang-format on */
 #define TEMP_N	((int)(sizeof temp_real / sizeof temp_real[0]))
 
 uint32_t max17050_percent(uint16_t repsoc)

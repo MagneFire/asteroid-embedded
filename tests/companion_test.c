@@ -1798,6 +1798,7 @@ static bool status_has(const char *s)
 static void boot_decisions(void)
 {
 	enum { REL = 14 };
+	/* clang-format off */
 	static const struct { uint32_t bits; bool pin, powered; } resets[] = {
 		{ 1u << 0, true, false },	/* the AP's pin */
 		{ 1u << 0 | 1u << 1, true, true },
@@ -1808,6 +1809,7 @@ static void boot_decisions(void)
 		{ 1u << 5, false, false },	/* debugger, as swdtool flash */
 		{ 1u << 6, false, false },	/* watchdog */
 	};
+	/* clang-format on */
 	static const char *const names[] = { "normal", "wristband", "power off", "power off" };
 	char want[64];
 	for (unsigned r = 0; r < sizeof resets / sizeof resets[0]; r++)

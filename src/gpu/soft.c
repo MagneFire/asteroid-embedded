@@ -219,7 +219,8 @@ static void triangle(int32_t p[3][2], uint32_t color)
 	edge_set(&whole, v0, v2);
 	edge_set(&upper, v0, v1);
 	edge_set(&lower, v1, v2);
-	int y0 = whole.y0 < 0 ? 0 : whole.y0, y1 = whole.y1 > (int)target.height ? (int)target.height : whole.y1;
+	int y0 = whole.y0 < 0 ? 0 : whole.y0;
+	int y1 = whole.y1 > (int)target.height ? (int)target.height : whole.y1;
 	if (y0 >= y1)
 		return;
 	int64_t a = edge_at(&whole, y0);

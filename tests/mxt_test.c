@@ -10,12 +10,14 @@ int main(void)
 {
 	/* type, addr lo, hi, size - 1, instances - 1, ids: out of address
 	 * order, so T6's id comes before T9's. */
+	/* clang-format off */
 	uint8_t table[] = {
 		9, 0x20, 0x01, 34, 0, 10,
 		6, 0x10, 0x01, 5, 0, 1,
 		5, 0x00, 0x01, 8, 0, 0,
 		42, 0x60, 0x01, 9, 0, 1,
 	};
+	/* clang-format on */
 	struct mxt_map m;
 	CHECK(mxt_parse(table, 4, &m));
 	CHECK(m.msg_addr == 0x100 && m.msg_size == 8);
@@ -93,6 +95,7 @@ int main(void)
 
 	/* A T100 chip: T6 has id 1, T100's screen status ids 2 and 3, its
 	 * fingers 4 and 5. */
+	/* clang-format off */
 	uint8_t t100_table[] = {
 		5, 0x00, 0x01, 8, 0, 0,
 		6, 0x10, 0x01, 5, 0, 1,
@@ -100,6 +103,7 @@ int main(void)
 		100, 0x20, 0x01, 59, 0, 4,
 		46, 0x60, 0x01, 9, 0, 1,
 	};
+	/* clang-format on */
 	CHECK(mxt_parse(t100_table, 5, &m));
 	CHECK(!m.t9_ids && m.t100_addr == 0x120 && m.t100_size == 60 && m.t100_first_id == 4 && m.t100_ids == 2);
 	uint8_t t100_down[] = { 4, 0x94, 0x67, 0x01, 0x2c, 0x00, 0, 0 };

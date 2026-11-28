@@ -30,6 +30,7 @@ static const struct dcs_step idle_off[] = {
  * PR3's) and C11N1502 (400 mAh, 4.40 V); both packs carry the same 75
  * kOhm ID resistor, so only the PR3's is here. The vendor table stops at
  * 1 %; the 0 % row is twice that, as in sturgeon's. */
+/* clang-format off */
 static const struct battery_cell cells[] = {
 	{ "C11N1540", 75, 401, {
 		{ 941, 342, 100, 67, 52 }, { 941, 342, 100, 67, 52 }, { 984, 340, 102, 69, 53 },
@@ -45,6 +46,7 @@ static const struct battery_cell cells[] = {
 		{ 34058, 3062, 346, 256, 142 },
 	} },
 };
+/* clang-format on */
 
 static const struct board_battery battery = {
 	.lut_temp = { -20, 0, 25, 40, 60 },

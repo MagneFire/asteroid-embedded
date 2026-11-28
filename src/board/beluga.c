@@ -31,6 +31,7 @@ static const struct board_mcu_pad pads[] = {
 
 /* The AFE4900's SPI on IOM2, set only while it is on: MISO, SCK, MOSI
  * and its chip select 3 on pad 34. */
+/* clang-format off */
 static const struct board_mcu_pad hr_pads[] = {
 	{ 25, 5, PAD_INPUT },
 	{ 27, 5, PAD_INPUT | PAD_STRONG },
@@ -38,11 +39,13 @@ static const struct board_mcu_pad hr_pads[] = {
 	{ 34, 1, PAD_NCE(2) },
 	{ 0, 0xff, 0 },
 };
+/* clang-format on */
 
 /* On IOM0 with the touch controller, left running by the vendor's
  * firmware: the SX932x is reset, the TSL258x light sensor's power bit
  * and the LPS22HH barometer's data rate and one-shot are cleared, and
  * the AK09918 magnetometer is powered down. */
+/* clang-format off */
 static const struct board_chip_off chips_off[] = {
 	{ 0x28, 0x9f, 0xff, 0xde, 10, 0x00 },
 	{ 0x0c, 0x31, 0xff, 0x00, 0, 0xff },
@@ -51,6 +54,7 @@ static const struct board_chip_off chips_off[] = {
 	{ 0x5c, 0x11, 0x03, 0, 0, 0xff },
 	{ 0 },
 };
+/* clang-format on */
 
 /* From reset to the picture on: the user command page, the partial area
  * over the visible part of the panel's memory, tearing on, brightness

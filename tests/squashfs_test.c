@@ -476,6 +476,7 @@ static int count_fn(const char *path, const struct stat *sb, int flag, struct FT
 	return 0;
 }
 
+/* clang-format off */
 static const struct { const char *path; uint32_t size, adler; } small_files[] = {
 	{ "/big.bin", 10000, 0xa58b25f3u },
 	{ "/dir/nested.txt", 12, 0x1e7b044eu },
@@ -485,6 +486,7 @@ static const struct { const char *path; uint32_t size, adler; } small_files[] = 
 	{ "/sparse.bin", 12302, 0x460ec2ceu },
 	{ "/tail2.txt", 3000, 0x0e9b27c3u },
 };
+/* clang-format on */
 
 static unsigned count;
 static void count_entries(const char *name, unsigned len, uint32_t ino, unsigned type, void *ctx)

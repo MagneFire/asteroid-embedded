@@ -606,6 +606,7 @@ static void quad(float *q, int x, int y, uint32_t width, uint32_t height, float 
 {
 	float x0 = 2.0f * x / target_w - 1.0f, x1 = 2.0f * (x + (int)width) / target_w - 1.0f;
 	float y0 = 1.0f - 2.0f * y / target_h, y1 = 1.0f - 2.0f * (y + (int)height) / target_h;
+	/* clang-format off */
 	float v[QUAD_FLOATS] = {
 		x0, y0, 0, 1, u0, v0,
 		x1, y0, 0, 1, u1, v0,
@@ -614,6 +615,7 @@ static void quad(float *q, int x, int y, uint32_t width, uint32_t height, float 
 		x1, y1, 0, 1, u1, v1,
 		x0, y1, 0, 1, u0, v1,
 	};
+	/* clang-format on */
 	adreno_draw_turn_vertices(v, 6, 6);
 	memcpy(q, v, sizeof v);
 }
