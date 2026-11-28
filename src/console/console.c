@@ -950,7 +950,7 @@ static void cmd_ls(const char *args)
 	if (!fs)
 		return;
 	if ((in.mode & EXT4_S_IFMT) != EXT4_S_IFDIR) {
-		say("%06o %lu bytes, flags %08lx, inode %lu\n", in.mode, (uint32_t)in.size, in.flags, in.ino);
+		say("mode %04x, %lu bytes, flags %08lx, inode %lu\n", in.mode, (uint32_t)in.size, in.flags, in.ino);
 		return;
 	}
 	int r = ext4_list(fs, &in, ls_fn, NULL);
