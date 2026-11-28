@@ -126,7 +126,7 @@ ISA     := $(or $(ISA_$(SOC)),-marm)
 LDS     := $(or $(LDS_$(SOC)),ld/asteroid.ld.in)
 RUST_TARGET := $(or $(RUST_TARGET_$(SOC)),armv7a-none-eabihf)
 CFLAGS := -mcpu=$(CPU_$(SOC)) $(ISA) -mfloat-abi=hard -mfpu=$(FPU_$(SOC)) -ffreestanding -nostdlib \
-          -Os -g -std=gnu11 -Wall -Wextra -Wno-unused-parameter -Wmissing-prototypes \
+          -Os -g -std=gnu11 -Wall -Wextra -Wno-unused-parameter -Wmissing-prototypes -Wshadow \
           -ffunction-sections -fdata-sections -fno-common \
           -Isrc -Isrc/soc/$(SOC) -I$(BUILD) -Isrc/usb -I$(TUSB) -I$(TUSB)/portable/$(TUSB_PORT_$(SOC)) -Isrc/bt/port \
           $(addprefix -isystem $(NIMBLE)/,nimble/include nimble/host/include nimble/host/services/gap/include \

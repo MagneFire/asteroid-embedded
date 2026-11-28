@@ -823,10 +823,10 @@ static bool nanohub_can_sleep(void)
 
 /* With the cluster down only the MPM sees the hub's lines. The data line
  * stays low until it is read, the mode ask is a pulse. */
-static void nanohub_sleep(bool asleep)
+static void nanohub_sleep(bool a)
 {
-	wake_pin(PINS.mpm, asleep, false);
-	wake_pin_falling(PINS.mode_mpm, asleep);
+	wake_pin(PINS.mpm, a, false);
+	wake_pin_falling(PINS.mode_mpm, a);
 }
 
 /* As the vendor kernel does at suspend and resume: masked, then

@@ -164,7 +164,7 @@ static void log_out(const char *s, size_t n, void *ctx)
 
 /* How much the sink takes now: at most a few KiB per pass, half of it
  * where newlines turn into CRLF. */
-static size_t room(void)
+static size_t sink_room(void)
 {
 	size_t r = cur_room ? cur_room(cur_ctx) : SIZE_MAX;
 	if (r > 4096)
@@ -183,7 +183,7 @@ static bool log_more(void)
 	char buf[512];
 	if (!cur_out)
 		return false;
-	size_t r = room();
+	size_t r = sink_room();
 	if (!r)
 		return time_ms() - log_t < STALL_MS;
 	log_t = time_ms();
@@ -1767,7 +1767,7 @@ static void sgx_copy(const char *arg)
 
 static void cmd_sgx(const char *args)
 {
-	struct sgx_info i;
+	struct sgx_info info;
 	args = skip_spaces(args);
 	if (!strncmp(args, "tri", 3) && (!args[3] || args[3] == ' ')) {
 		sgx_tri(skip_spaces(args + 3));
@@ -1876,13 +1876,13 @@ static void cmd_sgx(const char *args)
 		say("usage: sgx [off | state | tri [rrggbb] | tex [format] | copy [format] | paint [gpu | soft | null | "
 		    "overlap [on | off] | atlas [WxH]] | compose overlap [on | off] | bands [scan | painted | verify] | "
 		    "mesh [keep | build] | bins <1 | 2 | 4> [from px] | ui [on | off] | inval [on | off]]\n");
-	else if (!sgx_start() || !sgx_query(&i))
+	else if (!sgx_start() || !sgx_query(&info))
 		say("failed, see the log\n");
 	else
 		say("core %08lx revision %08lx, software %08lx build %lu for core %lu revision %lu, options %08lx, structs %s, "
 		    "up in %lu us\n",
-		    i.core_id, i.core_revision, i.ddk_version, i.ddk_build, i.software_core, i.software_revision,
-		    i.build_options, i.structs_match ? "match" : "differ", i.start_us);
+		    info.core_id, info.core_revision, info.ddk_version, info.ddk_build, info.software_core,
+		    info.software_revision, info.build_options, info.structs_match ? "match" : "differ", info.start_us);
 }
 #endif
 

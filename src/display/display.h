@@ -71,7 +71,7 @@ void flatmesh_colors(uint32_t center, uint32_t outer);
 /* Changes whenever the view or the colours do. */
 uint32_t flatmesh_look(void);
 #endif
-unsigned flatmesh_vertices_gpu_look(float *out, uint32_t t_ms, uint32_t center, uint32_t outer, float dx, float dy,
+unsigned flatmesh_vertices_gpu_look(float *out, uint32_t t_ms, uint32_t c0, uint32_t c1, float dx, float dy,
 				    float alpha);
 /* The round window's outline around its centre, for a window 1 across. */
 #define FLATMESH_ROUND_SIDES 64

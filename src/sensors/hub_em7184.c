@@ -828,9 +828,9 @@ static void em7184_status(say_fn say)
 	say("hub: %s, product %02x rev %02x, rom %04x ram %04x, image crc %08lx, %u restarts\n", names[state], product[0],
 	    product[1], le16(version), le16(version + 2), (unsigned long)fw_crc, restarts);
 	if (bus_ok) {
-		uint8_t chip = 0, host = 0, control = 0, err = 0, wake = 0, c[2] = { 0, 0 };
+		uint8_t chip_ctrl = 0, host = 0, control = 0, err = 0, wake = 0, c[2] = { 0, 0 };
 		claim();
-		int r = rd(REG_CHIP_CONTROL, &chip, 1);
+		int r = rd(REG_CHIP_CONTROL, &chip_ctrl, 1);
 		if (!r)
 			r = rd(REG_HOST_STATUS, &host, 1);
 		if (!r)
@@ -846,7 +846,7 @@ static void em7184_status(say_fn say)
 			r = rd(REG_CHIP_STATUS, &status, 1);
 		release();
 		say("hub: chip control %02x status %02x, host status %02x control %02x, error %02x, wake %02x, fifo %u (%d)\n",
-		    chip, status, host, control, err, wake, le16(c), r);
+		    chip_ctrl, status, host, control, err, wake, le16(c), r);
 	}
 	say("hub: steps %ld, %lu tilts, %lu irqs, %lu reads, %lu bytes, %lu events, %lu overflows, %lu corrupt, %lu errors, "
 	    "piece %u, ap %s, irq pin %u\n",

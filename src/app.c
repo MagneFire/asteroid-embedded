@@ -95,9 +95,9 @@ void app_open(int app)
 	}
 	/* It opens on today, as the app does. */
 	if (app == UI_APP_AGENDA) {
-		struct civil c;
-		civil_from_epoch(rtc_read(), &c);
-		present_agenda_day((c.year - 2000) << 9 | c.month << 5 | c.day);
+		struct civil d;
+		civil_from_epoch(rtc_read(), &d);
+		present_agenda_day((d.year - 2000) << 9 | d.month << 5 | d.day);
 	}
 	if (app == UI_APP_ACTIVITY || app == UI_APP_STEPS) {
 		if (have_hub)

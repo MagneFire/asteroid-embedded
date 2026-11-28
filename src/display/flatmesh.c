@@ -263,7 +263,7 @@ static float *emit(float *o, float x, float y, const float rgb[3], float alpha)
 	return o + 8;
 }
 
-unsigned flatmesh_vertices_gpu_look(float *out, uint32_t t_ms, uint32_t center, uint32_t outer, float dx, float dy,
+unsigned flatmesh_vertices_gpu_look(float *out, uint32_t t_ms, uint32_t c0, uint32_t c1, float dx, float dy,
 				    float alpha)
 {
 	static struct look l;
@@ -279,7 +279,7 @@ unsigned flatmesh_vertices_gpu_look(float *out, uint32_t t_ms, uint32_t center, 
 		float m = flatmesh_vertices[flatmesh_indices[3 * t]][2], rgb[3];
 		for (int c = 0; c < 3; c++) {
 			int s = 16 - 8 * c;
-			rgb[c] = ((float)(center >> s & 0xff) * (1 - m) + (float)(outer >> s & 0xff) * m) / 255.0f * alpha;
+			rgb[c] = ((float)(c0 >> s & 0xff) * (1 - m) + (float)(c1 >> s & 0xff) * m) / 255.0f * alpha;
 		}
 		float p[FLATMESH_ROUND_SIDES + 3][2];
 		bool inside = true;

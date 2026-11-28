@@ -182,9 +182,9 @@ int i2c_init(unsigned n, unsigned sda, unsigned scl, unsigned func, uint32_t bus
 	uint32_t khz = bus_hz / 1000, internal = khz > 100 ? 9600 : 4000;
 	uint16_t psc = (uint16_t)(FCLK_KHZ / internal - 1), scll, sclh;
 	if (khz > 100) {
-		uint32_t scl = internal / khz;
-		scll = (uint16_t)(scl - scl / 3 - 7);
-		sclh = (uint16_t)(scl / 3 - 5);
+		uint32_t div = internal / khz;
+		scll = (uint16_t)(div - div / 3 - 7);
+		sclh = (uint16_t)(div / 3 - 5);
 	} else {
 		scll = (uint16_t)(internal / (khz * 2) - 7);
 		sclh = (uint16_t)(internal / (khz * 2) - 5);
