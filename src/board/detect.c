@@ -140,8 +140,11 @@ static void read_bootargs(const void *fdt)
 		n += (unsigned)snprintf(args_line + n, sizeof args_line - n, " %s=%s",
 					logged_args[i].label, s);
 	}
-	if (!n)
-		snprintf(args_line, sizeof args_line, " nothing known");
+	if (!n && (!len || !args[0]))
+		snprintf(args_line, sizeof args_line, " empty");
+	else if (!n)
+		snprintf(args_line, sizeof args_line, " none known in %.*s",
+			 (int)(len < 150 ? len : 150), args);
 	log_printf("bootargs:%s\n", args_line);
 
 	char why[24], warm[4], line[40];
