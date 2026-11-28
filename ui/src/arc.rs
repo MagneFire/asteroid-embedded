@@ -153,8 +153,8 @@ impl State {
         self.arc = arc;
         let (runs, n) = Self::runs(&arc);
         self.count = n;
-        for i in 0..n {
-            self.runs[i] = Run::new(runs[i].0, runs[i].1);
+        for (dst, &(a, b)) in self.runs.iter_mut().zip(&runs[..n]) {
+            *dst = Run::new(a, b);
         }
         self.arrow = (arc.arrow != 0).then(|| self.arrow(arc.arrow));
         self.track = arc.steps.then(|| Run::new(TRACK.0, TRACK.1));

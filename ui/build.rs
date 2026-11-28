@@ -140,15 +140,15 @@ fn collect_paths(group: &usvg::Group, out: &mut Vec<(usvg::tiny_skia_path::Path,
             usvg::Node::Group(g) => collect_paths(g, out),
             usvg::Node::Path(p) if p.is_visible() => {
                 let ts = p.abs_transform();
-                if let Some(fill) = p.fill() {
-                    if let Some(d) = p.data().clone().transform(ts) {
-                        out.push((d, fill.rule() == usvg::FillRule::EvenOdd));
-                    }
+                if let Some(fill) = p.fill()
+                    && let Some(d) = p.data().clone().transform(ts)
+                {
+                    out.push((d, fill.rule() == usvg::FillRule::EvenOdd));
                 }
-                if let Some(stroke) = p.stroke() {
-                    if let Some(d) = p.data().stroke(&stroke.to_tiny_skia(), 1.0).and_then(|d| d.transform(ts)) {
-                        out.push((d, false));
-                    }
+                if let Some(stroke) = p.stroke()
+                    && let Some(d) = p.data().stroke(&stroke.to_tiny_skia(), 1.0).and_then(|d| d.transform(ts))
+                {
+                    out.push((d, false));
                 }
             }
             _ => {}
