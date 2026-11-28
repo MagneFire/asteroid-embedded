@@ -1,6 +1,6 @@
 /* Minimal vsnprintf: %c %s %d %i %u %x %X %p %%, flags '-' '0', width,
  * .precision and .* (for %s), 'h' 'l' 'z' accepted and ignored (32-bit).
- */
+ * Checked by tools/fmtcheck.py. */
 #include <stdarg.h>
 #include <stddef.h>
 #include <stdint.h>
