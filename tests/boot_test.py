@@ -9,10 +9,11 @@ after them, dory's and lenok's in LG's own layout last, and the
 tree behind the
 kernel where a bootloader looks for it."""
 
-import os, struct, sys
+import os, struct, subprocess, sys, tempfile
 
 sys.dont_write_bytecode = True
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "tools"))
+TOOLS = os.path.join(os.path.dirname(__file__), "..", "tools")
+sys.path.insert(0, TOOLS)
 import appenddtb  # noqa: E402
 
 PAGE = 2048
@@ -35,6 +36,20 @@ def compatible(blob):
         b"lge,lenok" in blob,
         b"lge,narwhal" in blob,
     )
+
+
+def second_addr(*args):
+    """The second stage address in the header of a boot image built with args."""
+    with tempfile.TemporaryDirectory() as d:
+        kernel, out = os.path.join(d, "kernel"), os.path.join(d, "boot.img")
+        with open(kernel, "wb") as f:
+            f.write(b"code")
+        mkbootimg = os.path.join(TOOLS, "mkbootimg.py")
+        subprocess.run(
+            [sys.executable, mkbootimg, "--kernel", kernel, "-o", out, *args], check=True
+        )
+        with open(out, "rb") as f:
+            return struct.unpack_from("<I", f.read(), 0x1C)[0]
 
 
 def main():
@@ -159,6 +174,8 @@ def main():
     assert struct.unpack("<I", out[0x24:0x28])[0] == 0x016F2818
     assert end % 8 == 0 and end >= len(kernel) and out[end:] == b"\xd0\x0d\xfe\xedtree"
     assert out[0x30 : len(kernel)] == kernel[0x30:]
+    assert second_addr() == 0
+    assert second_addr("--second-addr", "0x85f00000") == 0x85F00000
     print("boot_test: ok")
 
 

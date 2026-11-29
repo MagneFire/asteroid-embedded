@@ -25,6 +25,7 @@ def main():
     p.add_argument("--output", "-o", required=True)
     p.add_argument("--kernel-addr", type=lambda s: int(s, 0), default=0x00008000)
     p.add_argument("--ramdisk-addr", type=lambda s: int(s, 0), default=0x02000000)
+    p.add_argument("--second-addr", type=lambda s: int(s, 0), default=0)
     p.add_argument("--tags-addr", type=lambda s: int(s, 0), default=0x01E00000)
     p.add_argument("--cmdline", default="")
     a = p.parse_args()
@@ -43,7 +44,7 @@ def main():
         len(ramdisk),
         a.ramdisk_addr,
         0,
-        0,
+        a.second_addr,
         a.tags_addr,
         PAGE,
         len(dt),
