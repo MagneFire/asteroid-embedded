@@ -6,9 +6,10 @@
  * 2D sensor, F11 (finger state byte then 5 bytes per finger: x and y high
  * bytes, low nibbles, width, pressure) or F12 (8 bytes per object: type,
  * x, y, z, wx, wy). The attention line is low while a report is
- * pending and raises a pin interrupt. An F12 sensor reports a palm as its
- * own object type, or as an object wider than the board's threshold; the
- * first two objects are looked at. */
+ * pending and raises a pin interrupt, on its level or on its falling
+ * edge. An F12 sensor reports a palm as its own object type, or as an
+ * object wider than the board's threshold; the first two objects are
+ * looked at. */
 #include <string.h>
 #include "asteroid.h"
 #include "display/display.h"
@@ -98,11 +99,12 @@ static void power_on(void)
 #endif
 }
 
-/* Attention handling, all in interrupt context: the level-low pin
- * interrupt is masked, the interrupt status of F01 is read (which
- * releases the line), then the finger data; the decoded event is queued
+/* Attention handling, all in interrupt context: the pin interrupt is
+ * masked, the interrupt status of F01 is read (which releases the line),
+ * then the finger data; the decoded event is queued
  * and the pin interrupt unmasked again, so a line still held low starts
- * the next round at once. */
+ * the next round at once. With an edge interrupt such a line raises none
+ * and the poll starts the round. */
 #define QUEUE_LEN 16
 static struct touch queue[QUEUE_LEN];
 static volatile unsigned q_head, q_tail;
@@ -311,9 +313,19 @@ static void fake_poll(void)
 	irq_enable();
 }
 
+/* An edge interrupt is waiting for a line that is low already. */
+static bool stalled(void)
+{
+	return board->touch_pins.irq_edge && present && !i2c_busy(BUS) && !gpio_get(GPIO_ATTN);
+}
+
 static bool rmi4_poll(struct touch *t)
 {
 	i2c_poll(BUS);
+	uint32_t flags = irq_save();
+	if (stalled())
+		attention(GPIO_ATTN);
+	irq_restore(flags);
 	if (fake.active)
 		fake_poll();
 	if (q_tail == q_head)
@@ -323,6 +335,11 @@ static bool rmi4_poll(struct touch *t)
 	barrier();
 	q_tail = (q_tail + 1) % QUEUE_LEN;
 	return true;
+}
+
+static uint32_t rmi4_next_ms(void)
+{
+	return stalled() ? 1 : UINT32_MAX;
 }
 
 static void rmi4_stats(uint32_t *att, uint32_t *err)
@@ -392,7 +409,9 @@ static bool rmi4_init(void)
 	status_reg = f01.data;
 	data_reg = f11.number ? f11.data : f12.data;
 	data_len = f11.number ? (uint8_t)(status_bytes + 5) : 8 * F12_OBJECTS;
-	gpio_irq_config(GPIO_ATTN, GPIO_IRQ_LEVEL_LOW, attention);
+	gpio_irq_config(GPIO_ATTN,
+			board->touch_pins.irq_edge ? GPIO_IRQ_EDGE_FALLING : GPIO_IRQ_LEVEL_LOW,
+			attention);
 	gpio_irq_enable(GPIO_ATTN, true);
 	present = true;
 	return true;
@@ -403,4 +422,5 @@ const struct touch_driver touch_rmi4 = {
 	.poll = rmi4_poll,
 	.stats = rmi4_stats,
 	.inject = rmi4_inject,
+	.next_ms = rmi4_next_ms,
 };

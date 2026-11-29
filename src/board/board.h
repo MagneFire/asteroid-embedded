@@ -527,6 +527,9 @@ struct board {
 		/* An RMI4 sensor's waits after its supply is on, with reset
 		 * low and after reset: 0 for the driver's. */
 		uint16_t power_delay_ms, reset_active_ms, reset_delay_ms;
+		/* The GPIO controller has no level interrupts: the RMI4
+		 * attention line raises one on its falling edge. */
+		bool irq_edge;
 		/* The controller's grid when it is not the panel's, scaled
 		 * to the panel: 0 for the panel's. */
 		uint16_t grid_w, grid_h;
