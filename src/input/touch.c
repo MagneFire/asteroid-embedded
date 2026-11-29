@@ -14,16 +14,18 @@
 #include "display/display.h"
 #include "touch.h"
 
-#define BUS         (board->touch_pins.i2c.bus)
-#define F11_CTRL58  0x64
-#define PALM_SIZE   40
-#define F12_PALM    0x03
-#define F12_OBJECTS 2
-#define ADDR        (board->touch_pins.i2c.addr)
-#define PDT_START   0xe9
-#define PAGE_SELECT 0xff
-#define GPIO_ATTN   (board->touch_pins.irq)
-#define GPIO_RESET  (board->touch_pins.reset)
+#define BUS           (board->touch_pins.i2c.bus)
+#define F11_CTRL58    0x64
+#define PALM_SIZE     40
+#define F12_PALM      0x03
+#define F12_OBJECTS   2
+#define RESET_LOW_MS  160
+#define RESET_DONE_MS 150
+#define ADDR          (board->touch_pins.i2c.addr)
+#define PDT_START     0xe9
+#define PAGE_SELECT   0xff
+#define GPIO_ATTN     (board->touch_pins.irq)
+#define GPIO_RESET    (board->touch_pins.reset)
 
 struct fn {
 	uint8_t query, cmd, ctrl, data, intr, number;
@@ -54,6 +56,16 @@ static int wr(uint8_t reg, uint8_t val)
 #define REG_VOLTAGE2 0x41
 #define REG_EN_CTL   0x46
 
+static void wait_ms(unsigned ms)
+{
+	while (ms) {
+		unsigned step = ms < 10 ? ms : 10;
+		delay_ms(step);
+		wdt_feed();
+		ms -= step;
+	}
+}
+
 static void power_on(void)
 {
 	if (board->touch_pins.ldo)
@@ -68,17 +80,13 @@ static void power_on(void)
 	else
 		rpm_regulator_enable(RPM_VSA, 1, true);
 #endif
+	wait_ms(board->touch_pins.power_delay_ms);
+	unsigned low = board->touch_pins.reset_active_ms, after = board->touch_pins.reset_delay_ms;
 	gpio_set(GPIO_RESET, 0);
 	gpio_config(GPIO_RESET, 0, GPIO_OUTPUT, GPIO_PULL_NONE, 2);
-	for (int i = 0; i < 16; i++) {
-		delay_ms(10);
-		wdt_feed();
-	}
+	wait_ms(low ? low : RESET_LOW_MS);
 	gpio_set(GPIO_RESET, 1);
-	for (int i = 0; i < 15; i++) {
-		delay_ms(10);
-		wdt_feed();
-	}
+	wait_ms(after ? after : RESET_DONE_MS);
 #ifdef RPM_LDOA
 	log_printf(
 		"touch: sid1 rev %02x, l19 status %02x volt %02x.%02x, lvs1 status %02x, reset gpio %u\n",
@@ -233,6 +241,18 @@ static unsigned f11_data28(void)
 	return d;
 }
 
+/* The size above which an object counts as a palm, in control 58. */
+static int set_palm_size(void)
+{
+	uint8_t reg = board->touch_pins.f11_ctrl58, size = board->touch_pins.f11_palm_size, v;
+	if (!size)
+		size = PALM_SIZE;
+	if (!reg)
+		return wr(F11_CTRL58, size | 0x80);
+	int ret = rd(reg, &v, 1);
+	return ret ? ret : wr(reg, (uint8_t)((v & ~0x7f) | size));
+}
+
 static void status_done(int err, void *ctx)
 {
 	if (err || i2c_start(BUS, ADDR, &data_reg, 1, report, data_len, report_done, NULL)) {
@@ -362,7 +382,7 @@ static bool rmi4_init(void)
 	}
 	if (f11.number) {
 		unsigned d = f11_data28();
-		if (d && !wr(F11_CTRL58, PALM_SIZE | 0x80))
+		if (d && !set_palm_size())
 			palm_reg = (uint8_t)(f11.data + d);
 		log_printf("touch: palm detection %s, data 28 at +%u\n", palm_reg ? "on" : "off",
 			   d);

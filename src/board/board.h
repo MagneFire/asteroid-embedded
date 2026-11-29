@@ -521,6 +521,12 @@ struct board {
 		uint8_t palm_width;
 		/* A line that switches its supply, 0 for none. */
 		uint8_t power_gpio;
+		/* An RMI4 sensor's large object size register, whose top bit
+		 * is then kept, and the size: 0 for the driver's. */
+		uint8_t f11_ctrl58, f11_palm_size;
+		/* An RMI4 sensor's waits after its supply is on, with reset
+		 * low and after reset: 0 for the driver's. */
+		uint16_t power_delay_ms, reset_active_ms, reset_delay_ms;
 		/* The controller's grid when it is not the panel's, scaled
 		 * to the panel: 0 for the panel's. */
 		uint16_t grid_w, grid_h;
