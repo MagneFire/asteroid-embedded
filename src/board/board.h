@@ -225,15 +225,17 @@ struct battery_driver {
 };
 
 extern const struct battery_driver battery_pmic, battery_pmic_gauge, battery_max17050,
-	battery_pmic_max17050, battery_smb231, battery_fan54511, battery_adc;
+	battery_pmic_max17050, battery_smb231, battery_fan54511, battery_adc, battery_bcmpmu;
 extern const struct touch_driver touch_rmi4, touch_it7260, touch_mxt, touch_fts, touch_hx852x,
 	touch_tma525;
 extern const struct hub_driver hub_stm32, hub_em7184, hub_m4, hub_nanohub, hub_lis3dsh, hub_lsm6ds3,
-	hub_lsm6dso, hub_mpu6515, hub_icm40604;
-extern const struct motor_driver motor_drv2605, motor_pm8226, motor_ldo, motor_gp_pwm, motor_aw8624;
-extern const struct backlight_driver backlight_lm3535, backlight_lm3530, backlight_lm36272;
+	hub_lsm6dso, hub_mpu6515, hub_icm40604, hub_em7180;
+extern const struct motor_driver motor_drv2605, motor_pm8226, motor_ldo, motor_gp_pwm, motor_aw8624,
+	motor_audioh;
+extern const struct backlight_driver backlight_lm3535, backlight_lm3530, backlight_lm36272,
+	backlight_lm3630a;
 extern const struct light_driver light_tsl2584, light_tsl258x, light_m4, light_nanohub,
-	light_al3320;
+	light_al3320, light_bh1721;
 extern const struct gauge_driver gauge_stc3117, gauge_bq27421, gauge_max17050;
 extern const struct hands_driver hands_sop716;
 extern const struct crown_driver crown_paj9124;
@@ -375,6 +377,9 @@ struct board {
 		/* Or in the tree the bootloader passes, as linux,bt-dev-address
 		 * under /chosen. */
 		bool addr_chosen;
+		/* Or read by the board from where the factory put it, most
+		 * significant byte first; false if it is not there. */
+		bool (*addr_read)(uint8_t addr[6]);
 		const char *patch;
 		uint8_t sleep_mode[12]; /* the 0xfc27 parameters */
 		/* The SoC's own WCNSS core instead of a chip. */
@@ -606,6 +611,8 @@ struct board {
 		uint16_t coeff[2][4];
 		/* The TSL258x's size of watch. */
 		const struct tsl258x_profile *profile;
+		/* A line that holds the sensor in reset while low, 0 for none. */
+		uint8_t reset_gpio;
 	} light_pins;
 
 	const struct motor_driver *motor;
@@ -674,7 +681,8 @@ struct board {
 		       "charger current off the 50 mA steps")
 
 extern const struct board board_sturgeon, board_sparrow, board_smelt, board_catfish, board_minnow,
-	board_dory, board_lenok, board_swift, board_narwhal, board_beluga, board_beluga_41;
+	board_dory, board_lenok, board_swift, board_narwhal, board_beluga, board_beluga_41,
+	board_tetra;
 /* The watch this is, set by board_detect before anything uses it. */
 extern const struct board *board;
 extern const char *board_detected_by;

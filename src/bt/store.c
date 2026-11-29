@@ -106,19 +106,33 @@ void bt_addr_from_tree(const char *s, unsigned n)
 		memcpy(tree_addr, s, tree_n);
 }
 
+static bool addr_valid(const uint8_t a[6])
+{
+	unsigned ors = 0, ands = 0xff;
+	for (unsigned i = 0; i < 6; i++) {
+		ors |= a[i];
+		ands &= a[i];
+	}
+	return ors && ands != 0xff;
+}
+
 /* The one set on the console, else the one from the factory: the first
  * twelve hex digits of the board's file, whatever separates them, as the
  * watches write it with colons, spaces or nothing in between, or swift's
  * binary NV item (tag 1, length 6, the address least significant byte
- * first). The file is read once, as the clock asks every second until
- * there is an address. */
+ * first), or what the board reads itself. The factory's is read once, as
+ * the clock asks every second until there is an address. */
 int bt_addr_get(uint8_t addr[6])
 {
 	static int factory_r = 1;
 	static uint8_t factory[6];
 	if (!bt_addr_load(addr))
 		return 0;
-	if (factory_r > 0) {
+	if (factory_r > 0 && !tree_n && !board->bt.addr_part && board->bt.addr_read) {
+		factory_r = board->bt.addr_read(factory) && addr_valid(factory) ? 0 : -1;
+		if (factory_r)
+			log_printf("bt: no factory address from the board\n");
+	} else if (factory_r > 0) {
 		char t[40];
 		int n = tree_n              ? (int)tree_n :
 			board->bt.addr_part ? storage_read_file(board->bt.addr_part,
@@ -126,7 +140,7 @@ int bt_addr_get(uint8_t addr[6])
 					      -1;
 		if (tree_n)
 			memcpy(t, tree_addr, tree_n);
-		unsigned digits = 0, ors = 0, ands = 0xff;
+		unsigned digits = 0;
 		if (n == 9 && t[0] == 1 && t[1] == 1 && t[2] == 6) {
 			for (unsigned i = 0; i < 6; i++)
 				factory[i] = (uint8_t)t[8 - i];
@@ -144,11 +158,7 @@ int bt_addr_get(uint8_t addr[6])
 				(uint8_t)(digits % 2 ? factory[digits / 2] << 4 | d : d);
 			digits++;
 		}
-		for (unsigned i = 0; digits == 12 && i < 6; i++) {
-			ors |= factory[i];
-			ands &= factory[i];
-		}
-		factory_r = digits == 12 && ors && ands != 0xff ? 0 : -1;
+		factory_r = digits == 12 && addr_valid(factory) ? 0 : -1;
 		if (factory_r && board->bt.addr_chosen)
 			log_printf("bt: no factory address in the bootloader's tree\n");
 		else if (factory_r && board->bt.addr_part)
