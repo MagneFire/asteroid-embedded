@@ -18,8 +18,10 @@
 #define GICC_IAR           (GICC_BASE + 0x00c)
 #define GICC_EOIR          (GICC_BASE + 0x010)
 
-#define MAX_IRQ 288
-static void (*handlers[MAX_IRQ])(void);
+#ifndef GIC_MAX_IRQ
+#define GIC_MAX_IRQ 288
+#endif
+static void (*handlers[GIC_MAX_IRQ])(void);
 static unsigned nirq;
 static uint32_t spurious;
 const uint32_t *irq_frame;
@@ -29,8 +31,8 @@ void irq_ctrl_init(void)
 {
 	writel(0, GICD_CTLR);
 	nirq = ((readl(GICD_TYPER) & 0x1f) + 1) * 32;
-	if (nirq > MAX_IRQ)
-		nirq = MAX_IRQ;
+	if (nirq > GIC_MAX_IRQ)
+		nirq = GIC_MAX_IRQ;
 	for (unsigned i = 0; i < nirq / 32; i++) {
 		writel(~0u, GICD_ICENABLER(i));
 		writel(~0u, GICD_ICPENDR(i));

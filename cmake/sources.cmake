@@ -32,7 +32,7 @@ list(TRANSFORM QCOM_BOARD_SRCS PREPEND src/board/)
 list(TRANSFORM QCOM_BOARD_SRCS APPEND .c)
 
 set(SRCS_qcom ${SRCS_ap}
-  src/soc/qcom/init.c src/soc/qcom/chip.c src/soc/qcom/mmu.c src/soc/qcom/gic.c src/soc/qcom/timer.c
+  src/soc/qcom/init.c src/soc/qcom/chip.c src/soc/qcom/mmu.c src/soc/gic.c src/soc/qcom/timer.c
   src/soc/qcom/wdt.c src/soc/qcom/spmi.c src/soc/qcom/pmic.c src/soc/qcom/bms.c src/soc/qcom/reboot.c
   src/soc/qcom/scm.c src/soc/qcom/tlmm.c src/soc/qcom/clock.c src/soc/qcom/spm.c src/soc/qcom/suspend.S
   src/soc/qcom/i2c_qup.c src/soc/qcom/spi_qup.c src/soc/qcom/uart_dm.c src/soc/qcom/rpm.c
