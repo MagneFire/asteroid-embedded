@@ -1,11 +1,11 @@
-/* Synaptics RMI4 touch controller at 0x20 on BLSP1 QUP5 (gpio 18/19).
+/* Synaptics RMI4 touch controller on the board's I2C bus.
  * The function table on
  * page 0 starts at 0xE9 and grows downwards, six bytes per entry (query,
  * command, control and data base, interrupt count, function number); it
  * is scanned for F01 (device control: status, interrupt status) and the
  * 2D sensor, F11 (finger state byte then 5 bytes per finger: x and y high
  * bytes, low nibbles, width, pressure) or F12 (8 bytes per object: type,
- * x, y, z, wx, wy). The attention line, gpio 17, is low while a report is
+ * x, y, z, wx, wy). The attention line is low while a report is
  * pending and raises a pin interrupt. An F12 sensor reports a palm as its
  * own object type, or as an object wider than the board's threshold; the
  * first two objects are looked at. */
@@ -44,9 +44,9 @@ static int wr(uint8_t reg, uint8_t val)
 	return i2c_xfer(BUS, ADDR, buf, 2, NULL, 0);
 }
 
-/* Power: analog supply from PM8226 LDO19 or the board's LDO, the I2C
- * pull-ups from LVS1 or the board's I/O LDO, both enabled through the
- * RPM, then a reset pulse on gpio 16. */
+/* Power: the board's LDO and I/O LDO, then a reset pulse. Where a
+ * Qualcomm board names none, the analog supply is PM8226 LDO19 and the
+ * I2C pull-ups are on LVS1, both enabled through the RPM. */
 #define REG_L19      0x015200
 #define REG_LVS1     0x018000
 #define REG_STATUS1  0x08
@@ -58,12 +58,16 @@ static void power_on(void)
 {
 	if (board->touch_pins.ldo)
 		regulator_on(board->touch_pins.ldo, board->touch_pins.ldo_uv);
+#ifdef RPM_LDOA
 	else
 		rpm_regulator_enable(RPM_LDOA, 19, true);
+#endif
 	if (board->touch_pins.ldo_io)
 		regulator_on(board->touch_pins.ldo_io, board->touch_pins.ldo_io_uv);
+#ifdef RPM_LDOA
 	else
 		rpm_regulator_enable(RPM_VSA, 1, true);
+#endif
 	gpio_set(GPIO_RESET, 0);
 	gpio_config(GPIO_RESET, 0, GPIO_OUTPUT, GPIO_PULL_NONE, 2);
 	for (int i = 0; i < 16; i++) {
@@ -75,11 +79,15 @@ static void power_on(void)
 		delay_ms(10);
 		wdt_feed();
 	}
+#ifdef RPM_LDOA
 	log_printf(
 		"touch: sid1 rev %02x, l19 status %02x volt %02x.%02x, lvs1 status %02x, reset gpio %u\n",
 		pmic_read(0x010104), pmic_read(REG_L19 + REG_STATUS1),
 		pmic_read(REG_L19 + REG_VOLTAGE1), pmic_read(REG_L19 + REG_VOLTAGE2),
 		pmic_read(REG_LVS1 + REG_STATUS1), gpio_get(GPIO_RESET));
+#else
+	log_printf("touch: reset gpio %u\n", gpio_get(GPIO_RESET));
+#endif
 }
 
 /* Attention handling, all in interrupt context: the level-low pin
