@@ -530,6 +530,9 @@ struct board {
 		/* The GPIO controller has no level interrupts: the RMI4
 		 * attention line raises one on its falling edge. */
 		bool irq_edge;
+		/* An RMI4 F11 sensor that reports only a wake gesture
+		 * while the screen is off, or sleeps without tap to wake. */
+		bool f11_wake_gesture;
 		/* The controller's grid when it is not the panel's, scaled
 		 * to the panel: 0 for the panel's. */
 		uint16_t grid_w, grid_h;

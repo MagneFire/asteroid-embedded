@@ -9,7 +9,8 @@
  * pending and raises a pin interrupt, on its level or on its falling
  * edge. An F12 sensor reports a palm as its own object type, or as an
  * object wider than the board's threshold; the first two objects are
- * looked at. */
+ * looked at. An F11 sensor with the wake gesture reports only that while
+ * the screen is off, which counts as a tap where the finger last was. */
 #include <string.h>
 #include "asteroid.h"
 #include "display/display.h"
@@ -27,6 +28,14 @@
 #define PAGE_SELECT   0xff
 #define GPIO_ATTN     (board->touch_pins.irq)
 #define GPIO_RESET    (board->touch_pins.reset)
+
+/* F01 control 0 and F11 control 0. */
+#define SLEEP_MODE   0x07
+#define SENSOR_SLEEP 0x01
+#define NO_SLEEP     0x04
+#define CONFIGURED   0x80
+#define REPORT_MODE  0x07
+#define WAKE_GESTURE 0x04
 
 struct fn {
 	uint8_t query, cmd, ctrl, data, intr, number;
@@ -85,6 +94,7 @@ static void power_on(void)
 	unsigned low = board->touch_pins.reset_active_ms, after = board->touch_pins.reset_delay_ms;
 	gpio_set(GPIO_RESET, 0);
 	gpio_config(GPIO_RESET, 0, GPIO_OUTPUT, GPIO_PULL_NONE, 2);
+	gpio_set(GPIO_RESET, 0);
 	wait_ms(low ? low : RESET_LOW_MS);
 	gpio_set(GPIO_RESET, 1);
 	wait_ms(after ? after : RESET_DONE_MS);
@@ -105,12 +115,21 @@ static void power_on(void)
  * and the pin interrupt unmasked again, so a line still held low starts
  * the next round at once. With an edge interrupt such a line raises none
  * and the poll starts the round. */
-#define QUEUE_LEN 16
+#define QUEUE_LEN          16
+#define WAKE_PALM_BLOCK_MS 200u
 static struct touch queue[QUEUE_LEN];
 static volatile unsigned q_head, q_tail;
 static uint8_t irq_status[2], report[16], data_reg, data_len;
 static uint32_t attentions, errors;
-static uint8_t status_reg, palm_reg, palm_data;
+static uint8_t status_reg, palm_reg, palm_data, wake_reg, f11_irq_mask;
+/* Asleep: the wake gesture is on, or the attention line stays masked. A
+ * round is under way from the attention to its rearm. */
+static volatile bool gesture, muted, round_busy;
+static bool wake_sent, block_until_lift;
+static uint32_t wake_palm_until;
+static uint8_t no_sleep;
+
+static void attention(unsigned pin);
 
 static void push(const struct touch *t)
 {
@@ -123,34 +142,68 @@ static void push(const struct touch *t)
 	q_head = next;
 }
 
-static void rearm(void)
+static void rearm(bool retry_edge)
 {
-	gpio_irq_ack(GPIO_ATTN);
-	gpio_irq_enable(GPIO_ATTN, true);
+	round_busy = false;
+	/* On edge-only GPIO controllers, clearing ISR here erases any falling
+	 * edge that arrived while the I2C read was in flight. */
+	if (!board->touch_pins.irq_edge)
+		gpio_irq_ack(GPIO_ATTN);
+	if (!muted) {
+		gpio_irq_enable(GPIO_ATTN, true);
+		if (retry_edge && board->touch_pins.irq_edge && !gpio_get(GPIO_ATTN))
+			attention(GPIO_ATTN);
+	}
 }
 
 static void palm_done(int err, void *ctx)
 {
-	bool palm = !err && (palm_data & 2);
+	bool blocked = wake_palm_until && (int32_t)(wake_palm_until - time_ms()) > 0;
+	if (!blocked)
+		wake_palm_until = 0;
+	bool palm = !err && !blocked && (palm_data & 2);
 	if (palm && !palm_down) {
 		struct touch t = { TOUCH_PALM, last_x, last_y, false, 0 };
 		push(&t);
 	}
 	palm_down = palm;
-	rearm();
+	rearm(true);
 }
 
 static void report_done(int err, void *ctx)
 {
 	if (err) {
 		errors++;
-		rearm();
+		rearm(false);
 		return;
 	}
 	struct touch t = { TOUCH_NONE, 0, 0, false, 0 };
 	int x, y;
 	bool down;
+	if (gesture) {
+		if (report[0] && !wake_sent) {
+			struct touch d = { TOUCH_DOWN, last_x, last_y, true, 0 };
+			struct touch u = { TOUCH_UP, last_x, last_y, false, 0 };
+			push(&d);
+			push(&u);
+			wake_sent = true;
+			block_until_lift = true;
+			wake_palm_until = (time_ms() + WAKE_PALM_BLOCK_MS) | 1u;
+		}
+		rearm(true);
+		return;
+	}
 	if (f11.number) {
+		if (block_until_lift) {
+			bool any = false;
+			for (unsigned i = 0; i < status_bytes; i++)
+				any |= report[i] != 0;
+			if (any) {
+				rearm(true);
+				return;
+			}
+			block_until_lift = false;
+		}
 		const uint8_t *f = report + status_bytes;
 		down = (report[0] & 3) != 0;
 		x = (f[0] << 4 | (f[2] & 0xf)) * (int)fb.width / (int)(max_x + 1);
@@ -174,7 +227,7 @@ static void report_done(int err, void *ctx)
 				was_down = false;
 			}
 			palm_down = palm || any;
-			rearm();
+			rearm(true);
 			return;
 		}
 		down = report[0] != 0;
@@ -197,14 +250,16 @@ static void report_done(int err, void *ctx)
 	if (t.event != TOUCH_NONE)
 		push(&t);
 	if (!palm_reg || i2c_start(BUS, ADDR, &palm_reg, 1, &palm_data, 1, palm_done, NULL))
-		rearm();
+		rearm(true);
 }
 
-/* Large object suppression flags a palm in F11 data 28; its offset follows
- * from which F11 queries and data registers the sensor has. */
-static unsigned f11_data28(void)
+/* Parse F11 queries to locate large object suppression (data 28) and the
+ * wake gesture register (data 38). */
+static void f11_parse_offsets(unsigned *data28, unsigned *data38)
 {
-	uint8_t q[6], q78[2] = { 0, 0 }, q9 = 0;
+	*data28 = 0;
+	*data38 = 0;
+	uint8_t q[6], q78[2] = { 0, 0 }, q9 = 0, q12 = 0, q27 = 0;
 	rd(f11.query, q, 6);
 	unsigned off = 6;
 	bool rel = q[1] & 0x08, gestures = q[1] & 0x20;
@@ -214,10 +269,27 @@ static unsigned f11_data28(void)
 		rd(f11.query + off, q78, 2);
 		off += 2;
 	}
-	if (q[0] & 0x08)
+	if (q[0] & 0x08) {
 		rd(f11.query + off, &q9, 1);
-	if (!(q[5] & 0x60))
-		return 0;
+		off += 1;
+	}
+	if (gestures && (q78[1] & 0x04))
+		off += 1;
+	if (q[0] & 0x10)
+		off += 1;
+	if (q[0] & 0x20) {
+		rd(f11.query + off, &q12, 1);
+		off += 1;
+	}
+	if (q[5] & 0x80)
+		off += 1;
+	if ((q[0] & 0x20) && (q12 & 0x10))
+		off += 1;
+	if ((q[0] & 0x20) && (q12 & 0x20))
+		off += 12;
+	if (q[0] & 0x40)
+		rd(f11.query + off, &q27, 1);
+
 	unsigned fingers = (q[1] & 7) <= 4 ? (q[1] & 7) + 1 : 10,
 		 d = (fingers + 3) / 4 + 5 * fingers;
 	if (rel)
@@ -240,7 +312,24 @@ static unsigned f11_data28(void)
 	}
 	if ((q[0] & 0x08) && (q9 & 0x20))
 		d += 10 * fingers;
-	return d;
+	if (q[5] & 0x60) {
+		*data28 = d;
+		d += 1;
+	}
+	if ((q[0] & 0x08) && (q9 & 0x40))
+		d += 3;
+	if ((q[0] & 0x20) && (q12 & 0x02))
+		d += 1;
+	if ((q[0] & 0x40) && (q27 & 0x01))
+		d += 2;
+	if ((q[0] & 0x20) && (q12 & 0x04))
+		d += fingers;
+	if (q[5] & 0x20)
+		d += 1;
+	if ((q[0] & 0x40) && (q27 & 0x40))
+		d += 1;
+	if ((q[0] & 0x40) && (q27 & 0x10))
+		*data38 = d;
 }
 
 /* The size above which an object counts as a palm, in control 58. */
@@ -257,19 +346,38 @@ static int set_palm_size(void)
 
 static void status_done(int err, void *ctx)
 {
-	if (err || i2c_start(BUS, ADDR, &data_reg, 1, report, data_len, report_done, NULL)) {
+	if (err) {
 		errors++;
-		rearm();
+		rearm(false);
+		return;
+	}
+	if (gesture) {
+		if (!wake_reg || !(irq_status[1] & f11_irq_mask)) {
+			rearm(true);
+			return;
+		}
+		if (i2c_start(BUS, ADDR, &wake_reg, 1, report, 1, report_done, NULL)) {
+			errors++;
+			rearm(false);
+		}
+		return;
+	}
+	if (i2c_start(BUS, ADDR, &data_reg, 1, report, data_len, report_done, NULL)) {
+		errors++;
+		rearm(false);
 	}
 }
 
 static void attention(unsigned pin)
 {
 	gpio_irq_enable(GPIO_ATTN, false);
+	if (round_busy)
+		return;
+	round_busy = true;
 	attentions++;
 	if (i2c_start(BUS, ADDR, &status_reg, 1, irq_status, 2, status_done, NULL)) {
 		errors++;
-		rearm();
+		rearm(false);
 	}
 }
 
@@ -316,7 +424,8 @@ static void fake_poll(void)
 /* An edge interrupt is waiting for a line that is low already. */
 static bool stalled(void)
 {
-	return board->touch_pins.irq_edge && present && !i2c_busy(BUS) && !gpio_get(GPIO_ATTN);
+	return board->touch_pins.irq_edge && present && !muted && !round_busy && !i2c_busy(BUS) &&
+	       !gpio_get(GPIO_ATTN);
 }
 
 static bool rmi4_poll(struct touch *t)
@@ -342,6 +451,62 @@ static uint32_t rmi4_next_ms(void)
 	return stalled() ? 1 : UINT32_MAX;
 }
 
+static int update(uint8_t reg, uint8_t mask, uint8_t val)
+{
+	uint8_t v;
+	int ret = rd(reg, &v, 1);
+	return ret ? ret : wr(reg, (uint8_t)((v & ~mask) | val));
+}
+
+static void rmi4_sleep(bool on, bool wakes)
+{
+	if (!board->touch_pins.f11_wake_gesture || !present || !f11.number)
+		return;
+	bool off = on && !wakes;
+	bool next_gesture = on && wakes;
+	uint32_t flags = irq_save();
+	muted = true;
+	gpio_irq_enable(GPIO_ATTN, false);
+	irq_restore(flags);
+
+	/* Drain any in-flight continuous-mode round before changing F11 mode. */
+	uint32_t t0 = time_ms();
+	while (round_busy && time_ms() - t0 < 50)
+		i2c_poll(BUS);
+
+	int mode = update(f11.ctrl, REPORT_MODE, next_gesture ? WAKE_GESTURE : 0);
+	int power = update(f01.ctrl, SLEEP_MODE, off ? SENSOR_SLEEP : no_sleep);
+	if (mode || power)
+		log_printf("touch: sleep mode not set (%d, %d)\n", mode, power);
+
+	bool clear_block = on;
+	if (!on && block_until_lift) {
+		uint8_t st[4] = { 0 };
+		if (status_bytes <= sizeof st && !rd(data_reg, st, status_bytes)) {
+			bool any = false;
+			for (unsigned i = 0; i < status_bytes; i++)
+				any |= st[i] != 0;
+			if (!any)
+				clear_block = true;
+		} else {
+			clear_block = true;
+		}
+	}
+
+	flags = irq_save();
+	gesture = next_gesture;
+	muted = off;
+	wake_sent = false;
+	was_down = palm_down = false;
+	if (clear_block)
+		block_until_lift = false;
+	if (on)
+		wake_palm_until = 0;
+	if (!muted && !round_busy)
+		rearm(true);
+	irq_restore(flags);
+}
+
 static void rmi4_stats(uint32_t *att, uint32_t *err)
 {
 	*att = attentions;
@@ -363,6 +528,7 @@ static bool rmi4_init(void)
 	}
 
 	wr(PAGE_SELECT, 0);
+	unsigned intr_count = 0;
 	for (uint8_t a = PDT_START; a > 0x20; a -= 6) {
 		if (rd(a, e, 6))
 			return false;
@@ -373,10 +539,12 @@ static bool rmi4_init(void)
 			   f.number, f.query, f.cmd, f.ctrl, f.data, f.intr);
 		if (f.number == 0x01)
 			f01 = f;
-		else if (f.number == 0x11)
+		else if (f.number == 0x11) {
 			f11 = f;
-		else if (f.number == 0x12)
+			f11_irq_mask = (uint8_t)(((1u << f.intr) - 1u) << intr_count);
+		} else if (f.number == 0x12)
 			f12 = f;
+		intr_count += f.intr;
 	}
 	if (!f01.number || (!f11.number && !f12.number)) {
 		log_printf("touch: F01 or 2D sensor not found\n");
@@ -398,14 +566,24 @@ static bool rmi4_init(void)
 			   status_bytes, max_x, max_y);
 	}
 	if (f11.number) {
-		unsigned d = f11_data28();
-		if (d && !set_palm_size())
-			palm_reg = (uint8_t)(f11.data + d);
-		log_printf("touch: palm detection %s, data 28 at +%u\n", palm_reg ? "on" : "off",
-			   d);
+		unsigned d28 = 0, d38 = 0;
+		f11_parse_offsets(&d28, &d38);
+		if (d28 && !set_palm_size())
+			palm_reg = (uint8_t)(f11.data + d28);
+		if (d38)
+			wake_reg = (uint8_t)(f11.data + d38);
+		log_printf("touch: palm detection %s (+%u), wake gesture %s (+%u)\n",
+			   palm_reg ? "on" : "off", d28, wake_reg ? "on" : "off", d38);
 	}
 	log_printf("touch: product %s, status %02x irq %02x, attn %u\n", (char *)id, st[0], st[1],
 		   gpio_get(GPIO_ATTN));
+	if (board->touch_pins.f11_wake_gesture) {
+		uint8_t ctrl;
+		if (!rd(f01.ctrl, &ctrl, 1)) {
+			no_sleep = ctrl & NO_SLEEP;
+			wr(f01.ctrl, ctrl | CONFIGURED);
+		}
+	}
 	status_reg = f01.data;
 	data_reg = f11.number ? f11.data : f12.data;
 	data_len = f11.number ? (uint8_t)(status_bytes + 5) : 8 * F12_OBJECTS;
@@ -422,5 +600,6 @@ const struct touch_driver touch_rmi4 = {
 	.poll = rmi4_poll,
 	.stats = rmi4_stats,
 	.inject = rmi4_inject,
+	.sleep = rmi4_sleep,
 	.next_ms = rmi4_next_ms,
 };
