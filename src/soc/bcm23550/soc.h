@@ -1,0 +1,170 @@
+/* BCM23550 register map used by the firmware. */
+#ifndef SOC_H
+#define SOC_H
+#include "memmap.h"
+
+#define UI_HEAP_START UI_HEAP_BASE
+
+#define GICD_BASE 0x3fe21000u
+#define GICC_BASE 0x3fe22000u
+
+/* Clock managers, each with its reset manager. Both take the key in
+ * their first register before any other write. */
+#define ROOT_CCU_BASE      0x35001000u
+#define ROOT_RST_BASE      0x35001f00u
+#define KHUBAON_CCU_BASE   0x35002000u
+#define KHUBAON_RST_BASE   0x35002f00u
+#define KHUB_CCU_BASE      0x34000000u
+#define KHUB_RST_BASE      0x34000f00u
+#define KPM_CCU_BASE       0x3f001000u
+#define KPM_RST_BASE       0x3f001f00u
+#define KPS_CCU_BASE       0x3e011000u
+#define KPS_RST_BASE       0x3e011f00u
+#define KPROC_CCU_BASE     0x3fe00000u
+#define KPROC_RST_BASE     0x3fe00f00u
+#define MM_CCU_BASE        0x3c000000u
+#define MM_RST_BASE        0x3c000f00u
+#define CCU_WR_ACCESS_KEY  0x00a5a501u
+#define CCU_WR_ACCESS_LOCK 0x00a5a500u
+
+#define GPIO_BASE      0x35003000u
+#define GPIO_COUNT     128u
+#define CHIPREG_BASE   0x35004000u
+#define PADCTRL_BASE   0x35004800u
+#define HUB_TIMER_BASE 0x35006000u
+#define SECWD_BASE     0x3500c000u
+#define PMU_BSC_BASE   0x3500d000u
+#define PWRMGR_BASE    0x35010000u
+#define AUDIOH_BASE    0x35020000u
+#define MM_TECTL_BASE  0x3c002000u
+#define MM_CFG_BASE    0x3c004000u
+#define AXIPV_BASE     0x3c006000u
+#define DSI0_BASE      0x3c200000u
+#define UARTB_BASE     0x3e000000u
+#define UARTB2_BASE    0x3e001000u
+#define UARTB3_BASE    0x3e002000u
+#define BSC1_BASE      0x3e016000u
+#define BSC2_BASE      0x3e017000u
+#define BSC3_BASE      0x3e018000u
+#define BSC4_BASE      0x3e01c000u
+#define PWMC_BASE      0x3e01a000u
+#define DWC2_BASE      0x3f120000u
+#define HSOTGCTRL_BASE 0x3f130000u
+#define SDIO2_BASE     0x3f190000u /* the eMMC */
+#define SDIO3_BASE     0x3f1a0000u /* the Wi-Fi chip, kept off */
+
+/* What u-boot does after a reset: SRAM that survives it holds the magic
+ * and a reason. Without a new reason it takes the ramdump path. */
+#define S1_RESTART_BASE    0x34051fe0u
+#define S1_RESTART_MAGIC   0xdeadbeefu
+#define S1_REASON_FASTBOOT 0x77665500u
+#define S1_REASON_NORMAL   0x77665501u
+
+#define IRQ_HUB_TIMER0   39u
+#define IRQ_HUB_TIMER1   38u
+#define IRQ_PMU_BSC      46u
+#define IRQ_PWR_MGR      47u
+#define IRQ_USB_OTG      79u
+#define USB_IRQ          IRQ_USB_OTG
+#define IRQ_UARTB3       97u
+#define IRQ_UARTB2       98u
+#define IRQ_UARTB        99u
+#define IRQ_SDIO3        106u
+#define IRQ_SDIO2        108u
+#define IRQ_BSC2         134u
+#define IRQ_BSC1         135u
+#define IRQ_GPIO0        138u
+#define IRQ_GPIO1        147u
+#define IRQ_GPIO2        146u
+#define IRQ_GPIO3        145u
+#define IRQ_HSOTG_WAKEUP 160u
+#define IRQ_DSI0         186u
+#define IRQ_BSC3         201u
+#define IRQ_BSC4         202u
+#define IRQ_AXIPV        211u
+#define IRQ_TMON         215u
+
+#define SLEEP_CLK_HZ 32768u
+
+/* The log region: the console ring, then the fault record and the boot
+ * stage. */
+#define RAMOOPS_CONSOLE_BASE RAMOOPS_BASE
+#define RAMOOPS_CONSOLE_SIZE 0x10000u
+#define RAMOOPS_RECORD_BASE  (RAMOOPS_BASE + RAMOOPS_CONSOLE_SIZE)
+#define RAMOOPS_RECORD_SIZE  0x1000u
+#define RAMOOPS_RECORD_MAX   RAMOOPS_RECORD_SIZE
+#define RAMOOPS_STAGE_BASE   (RAMOOPS_RECORD_BASE + RAMOOPS_RECORD_SIZE)
+
+/* The BCM59054's two register maps: bit 8 picks map 1. */
+#define PMIC_ADDR_MAX 0x1ffu
+/* The watchdog counts 32 bits of the 32 kHz clock. */
+#define WDT_MAX_MS (0xffffffffu / SLEEP_CLK_HZ * 1000u)
+
+#ifndef __ASSEMBLER__
+void ccu_unlock(uint32_t ccu);
+void ccu_lock(uint32_t ccu);
+/* A gate on or off and its status awaited: false if it did not follow. */
+bool ccu_gate(uint32_t ccu, uint32_t reg_off, uint32_t en_bit, uint32_t stpr_bit, bool on);
+/* A peripheral's bit in a policy mask: false if the policy change did
+ * not finish. */
+bool ccu_policy_mask(uint32_t ccu, uint32_t mask_off, uint32_t bit, bool on);
+void ccu_div_trigger(uint32_t ccu, uint32_t trig_off, uint32_t bit);
+void rst_pulse(uint32_t rst_base, uint32_t reg_off, uint32_t bit, uint32_t hold_us);
+void rst_assert(uint32_t rst_base, uint32_t reg_off, uint32_t bit, bool hold_in_reset);
+
+/* A pad by its offset from PADCTRL_BASE. */
+void pad_write(uint32_t off, uint32_t val);
+uint32_t pad_read(uint32_t off);
+
+void gpio_init(void);
+/* From the tick: the watchdog's bark is a check there. */
+void wdt_tick(void);
+uint32_t gic_cpu_save(void);
+void gic_cpu_restore(uint32_t ppis);
+
+/* The ids regulator_on takes. */
+enum bcmpmu_reg_id {
+	PMU_REG_CAM1 = 1,
+	PMU_REG_CAM2,
+	PMU_REG_USB,
+	PMU_REG_VIB,
+	PMU_REG_GP1,
+	PMU_REG_GP2,
+	PMU_REG_GP3,
+	PMU_REG_RF,
+	PMU_REG_SIM1,
+	PMU_REG_SIM2,
+	PMU_REG_SD,
+	PMU_REG_SDX,
+	PMU_REG_MMC1,
+	PMU_REG_MMC2,
+	PMU_REG_AUD,
+	PMU_REG_MIC,
+	PMU_REG_LV1,
+	PMU_REG_LV2,
+	PMU_REG_IOSR2
+};
+
+bool bcmpmu_init(void);
+/* map is 0 or 1; 0 on success. */
+int bcmpmu_read(uint8_t map, uint8_t reg, uint8_t *val);
+int bcmpmu_write(uint8_t map, uint8_t reg, uint8_t val);
+int bcmpmu_update(uint8_t map, uint8_t reg, uint8_t mask, uint8_t val);
+int bcmpmu_adc_read(uint8_t channel, uint16_t *raw);
+void bcmpmu_shutdown(void);
+void bcmpmu_power_off(void);
+/* Reads and clears the interrupt status, passing the charger's to the
+ * callback. */
+void bcmpmu_poll_irqs(void);
+bool bcmpmu_vbus_present(void);
+void bcmpmu_vbus_irq_init(void);
+bool bcmpmu_vbus_irq(void);
+void bcmpmu_set_charger_cb(void (*fn)(uint8_t int1, uint8_t int2, uint8_t int3, uint8_t int4));
+
+/* u-boot left the panel showing its picture, set up as the display
+ * driver would. */
+bool bcm_boot_panel_lit(void);
+/* What u-boot does after the next reset, an S1_REASON. */
+void reboot_set_reason(uint32_t reason);
+#endif
+#endif
