@@ -253,7 +253,7 @@ def main():
     )
     p.add_argument("--serial", "-s", help="fastboot serial (and adb serial unless --adb-serial)")
     p.add_argument("--adb-serial", help="the firmware's adb serial (asteroid-<board>)")
-    p.add_argument("--soc", help="the image of this SoC's build directory (omap3)")
+    p.add_argument("--soc", help="the image of this SoC's build directory (omap3, bcm23550)")
     p.add_argument(
         "--pstore",
         action="store_true",

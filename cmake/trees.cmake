@@ -1,6 +1,6 @@
 set(B ${CMAKE_BINARY_DIR})
 
-foreach(board ${QCOM_BOARDS} minnow)
+foreach(board ${QCOM_BOARDS} minnow tetra)
   add_custom_command(OUTPUT ${board}.dtb
     COMMAND ${DTC} -Wno-unit_address_vs_reg -a 8 -I dts -O dtb -o ${board}.dtb ${CMAKE_SOURCE_DIR}/dts/${board}.dts
     DEPENDS dts/${board}.dts

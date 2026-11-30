@@ -33,6 +33,12 @@ elseif(SOC STREQUAL omap3)
   # Counts what the UI paints, for the paint line in the log, and lets the console set the glyph
   # positions per pixel.
   set(UI_CFG --cfg paint_counts --cfg glyph_bins --check-cfg cfg\(glyph_bins\))
+elseif(SOC STREQUAL bcm23550)
+  set(CPU cortex-a7)
+  set(FPU neon-vfpv4)
+  set(SOC_SRCS ${SRCS_bcm23550})
+  set(TUSB_PORT synopsys/dwc2)
+  set(SOC_DEFS TUP_USBIP_DWC2 TUP_DCD_ENDPOINT_MAX=8 HAVE_COMPASS)
 elseif(SOC STREQUAL apollo3)
   set(CPU cortex-m4)
   set(FPU fpv4-sp-d16)
@@ -47,7 +53,7 @@ elseif(SOC STREQUAL apollo3)
   # Panic locations name their files: keep the paths short.
   set(UI_RUSTFLAGS --remap-path-prefix=${CMAKE_SOURCE_DIR}/= --remap-path-prefix=$ENV{HOME}/.cargo/registry/src/=)
 else()
-  message(FATAL_ERROR "SOC=${SOC}: qcom, omap3, apollo3 or host")
+  message(FATAL_ERROR "SOC=${SOC}: qcom, omap3, bcm23550, apollo3 or host")
 endif()
 
 set(ARCH_FLAGS -mcpu=${CPU} ${ISA} -mfloat-abi=hard -mfpu=${FPU})
@@ -213,6 +219,23 @@ elseif(SOC STREQUAL omap3)
   add_custom_command(OUTPUT asteroid.img
     COMMAND ${PYTHON} ${CMAKE_SOURCE_DIR}/tools/mkbootimg.py --kernel asteroid-tree.bin --ramdisk ramdisk.bin
             --cmdline androidboot.hardware=minnow -o asteroid.img
+    DEPENDS ${B}/asteroid-tree.bin ${B}/ramdisk.bin tools/mkbootimg.py
+    VERBATIM)
+  add_custom_target(image ALL DEPENDS ${B}/asteroid.img)
+elseif(SOC STREQUAL bcm23550)
+  # u-boot's fastboot boot requires the appended tree at kernel + *(u32 *)(kernel + 0x2c) and
+  # loads boot's tree to second_addr before polling USB; 0x85f00000 matches stock.
+  add_custom_command(OUTPUT asteroid-tree.bin
+    COMMAND ${PYTHON} ${CMAKE_SOURCE_DIR}/tools/appenddtb.py -o asteroid-tree.bin asteroid.bin tetra.dtb
+    DEPENDS ${B}/asteroid.bin ${B}/tetra.dtb tools/appenddtb.py
+    VERBATIM)
+  add_custom_command(OUTPUT ramdisk.bin
+    COMMAND dd if=/dev/zero of=ramdisk.bin bs=512 count=1 status=none
+    VERBATIM)
+  add_custom_command(OUTPUT asteroid.img
+    COMMAND ${PYTHON} ${CMAKE_SOURCE_DIR}/tools/mkbootimg.py --kernel asteroid-tree.bin --ramdisk ramdisk.bin
+            --kernel-addr 0x82008000 --ramdisk-addr 0x83000000 --second-addr 0x85f00000
+            --tags-addr 0x82000100 --cmdline androidboot.hardware=tetra -o asteroid.img
     DEPENDS ${B}/asteroid-tree.bin ${B}/ramdisk.bin tools/mkbootimg.py
     VERBATIM)
   add_custom_target(image ALL DEPENDS ${B}/asteroid.img)

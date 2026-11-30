@@ -60,6 +60,19 @@ set(SRCS_omap3 ${SRCS_ap}
   src/gpu/sgx_compose.c src/gpu/sgx_paint.c src/display/display_minnow.c src/usb/dcd_musb_omap3.c
   src/usb/port_musb_omap3.c src/bt/ti.c)
 
+set(SRCS_bcm23550 ${SRCS_ap}
+  src/soc/gic.c
+  src/soc/bcm23550/init.c src/soc/bcm23550/detect.c src/soc/bcm23550/clock.c src/soc/bcm23550/pinmux.c
+  src/soc/bcm23550/gpio.c src/soc/bcm23550/timer.c src/soc/bcm23550/wdt.c src/soc/bcm23550/reboot.c
+  src/soc/bcm23550/sleep.c src/soc/bcm23550/i2c_bsc.c src/soc/bcm23550/uart_dw.c
+  src/soc/bcm23550/pmu.c src/soc/bcm23550/battery_bcmpmu.c
+  src/board/tetra.c src/gpu/soft.c src/gpu/soft_compose.c
+  src/display/display_tetra.c src/display/backlight_lm3630a.c
+  src/input/touch.c src/input/haptics_audioh.c
+  src/sensors/hub_em7180.c src/sensors/light_bh1721.c src/compass_app.c
+  src/storage/emmc_bcm.c src/storage/sony_ta.c
+  src/bt/bcm.c src/usb/dcd_dwc2_kona.c src/usb/port_dwc2_bcm.c)
+
 # The OPPO Watch's Apollo3 Blue microcontroller: no USB, eMMC or frame buffer; the store is in its
 # flash and the console goes over SWD.
 set(SRCS_apollo3

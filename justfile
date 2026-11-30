@@ -15,11 +15,11 @@ UI_FAST := "OFF"
 ASLEEP_STATS := "OFF"
 settings := "-DTEST=" + TEST + " -DUI_FAST=" + UI_FAST + " -DASLEEP_STATS=" + ASLEEP_STATS
 
-# The image for the APQ8026 watches and the one for the OMAP3630 one, side by side
+# The images for the application-processor watches, side by side
 [parallel]
-default: (build "qcom") (build "omap3")
+default: (build "qcom") (build "omap3") (build "bcm23550")
 
-# One SoC's image (qcom, omap3 or apollo3); other -D flags, such as -DUI_LEAVE_OUT=, stay set
+# One SoC's image (qcom, omap3, bcm23550 or apollo3); other -D flags, such as -DUI_LEAVE_OUT=, stay set
 build soc *flags:
     cmake --preset {{soc}} {{settings}} {{flags}}
     cmake --build --preset {{soc}}
@@ -63,7 +63,7 @@ swdtool cc="arm-linux-gnueabihf-gcc":
     {{cc}} -static -O2 -Wall -Wextra -Wno-unused-parameter tools/beluga/swdtool.c tools/beluga/swd.c -o build/swdtool
 
 # Check Python, shell scripts, format strings, C formatting and the Rust UI
-lint: lint-src (lint-ui "qcom") (lint-ui "omap3") (lint-ui "apollo3") lint-textbench
+lint: lint-src (lint-ui "qcom") (lint-ui "omap3") (lint-ui "bcm23550") (lint-ui "apollo3") lint-textbench
 
 lint-src:
     {{ruff}} check tools tests
