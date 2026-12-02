@@ -153,3 +153,31 @@ void power_policy_woke(struct power_policy *p, uint32_t now)
 		p->last_activity -= SLEEP_AFTER_MS - CHARGER_WAKE_MS;
 	p->charger_wake = false;
 }
+
+enum key_action power_policy_key(struct key_state *k, bool key, bool irq, uint32_t now)
+{
+	if (key != k->down) {
+		k->down = key;
+		if (key) {
+			k->down_t = now;
+			k->seen_t = now;
+			return KEY_NONE;
+		}
+		k->up_t = now;
+		return k->seen_t - k->down_t >= KEY_REBOOT_MS ? KEY_REBOOT : KEY_PRESS;
+	}
+	if (key) {
+		k->seen_t = now;
+		return KEY_NONE;
+	}
+	if (irq && now - k->up_t >= KEY_RELEASE_IRQ_MS) {
+		k->up_t = now;
+		return KEY_PRESS;
+	}
+	return KEY_NONE;
+}
+
+uint32_t power_policy_key_next_ms(const struct key_state *k)
+{
+	return k->down ? KEY_POLL_MS : UINT32_MAX;
+}

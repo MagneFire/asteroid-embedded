@@ -281,7 +281,8 @@ void main(uint32_t machtype, const void *fdt)
 			power_rest(rest < next ? rest : next);
 		} else {
 			const char *why = "awake";
-			power_idle(awake ? 1000 : app_next_ms(&why), why, !awake && app_probing());
+			power_idle(awake ? 1000 : app_next_ms(&why), why,
+				   !awake && (app_probing() || app_key_down()));
 		}
 	}
 }

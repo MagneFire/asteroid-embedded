@@ -63,9 +63,10 @@ static struct app_caps caps;
 #define have_hub        caps.hub
 #define have_heart_rate caps.heart_rate
 
-static bool was_logging, steps_awake, was_lit, was_diamonds, key_was, wake_touch, down_seen,
-	turning, was_measuring;
-static uint32_t shown_bpm, key_down_t, down_t, measure_t;
+static bool was_logging, steps_awake, was_lit, was_diamonds, wake_touch, down_seen, turning,
+	was_measuring;
+static struct key_state key_state;
+static uint32_t shown_bpm, down_t, measure_t;
 static unsigned seen_readings;
 static int down_x, down_y, last_x, last_y;
 /* For the gesture line: how the reports and the passes kept up while the
@@ -637,11 +638,6 @@ void app_cable(uint32_t now)
 	}
 }
 
-/* A pass on the sleep clock can take longer than a short press, so a
- * press may only show as its interrupt. The interrupt of a release that
- * was already seen comes just after it. */
-#define KEY_RELEASE_IRQ_MS 200
-
 static void key_pressed(uint32_t now)
 {
 	const char *name = power_key_name();
@@ -656,23 +652,16 @@ static void key_pressed(uint32_t now)
 
 void app_key(uint32_t now, bool irq)
 {
-	static uint32_t key_up_t;
-	bool key = power_key();
-	if (key != key_was) {
-		key_was = key;
-		if (key) {
-			key_down_t = now;
-		} else {
-			key_up_t = now;
-			if (now - key_down_t >= 3000) {
-				log_printf("rebooting on power key\n");
-				reboot();
-			}
-			key_pressed(now);
-		}
-	} else if (irq && !key && now - key_up_t >= KEY_RELEASE_IRQ_MS) {
-		key_up_t = now;
+	switch (power_policy_key(&key_state, power_key(), irq, now)) {
+	case KEY_NONE:
+		break;
+	case KEY_PRESS:
 		key_pressed(now);
+		break;
+	case KEY_REBOOT:
+		log_printf("rebooting on power key\n");
+		reboot();
+		break;
 	}
 }
 
@@ -881,6 +870,11 @@ bool app_probing(void)
 	return probing;
 }
 
+bool app_key_down(void)
+{
+	return key_state.down;
+}
+
 static uint32_t probe_next_ms(uint32_t now)
 {
 	if (probing)
@@ -912,13 +906,14 @@ uint32_t app_next_ms(const char **why)
 		have_heart_rate && !hub_has_passive() ? hrlog_next_ms(now, rtc_read(), hr_interval()) : UINT32_MAX,
 		power_off_wrist_next_ms(now),
 		probe_next_ms(now),
+		power_policy_key_next_ms(&key_state),
 	}, min = UINT32_MAX;
 	static const char *const names[] = {
 #ifdef ASLEEP_STATS
 		"stats",
 #endif
 		"clock apps", "touch",  "usb",        "emmc",      "battery",     "screen",
-		NULL,         "events", "heart rate", "off-wrist", "accel probe",
+		NULL,         "events", "heart rate", "off-wrist", "accel probe", "key",
 	};
 	_Static_assert(ARRAY_SIZE(names) == ARRAY_SIZE(next), "a name for each deadline");
 	*why = "nothing";

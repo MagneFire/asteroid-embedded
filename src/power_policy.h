@@ -86,4 +86,29 @@ enum touch_use power_policy_touch(bool *wake_touch, bool awake, bool tap_wakes, 
 uint32_t power_policy_awake_next_ms(const struct power_policy *p, bool have_display, uint32_t now);
 /* After waking: when the screen goes off again counts from `now`. */
 void power_policy_woke(struct power_policy *p, uint32_t now);
+
+/* A pass on the sleep clock can take longer than a short press, so a
+ * press may only show as its interrupt. The interrupt of a release that
+ * was already seen comes just after it. */
+#define KEY_RELEASE_IRQ_MS 200
+#define KEY_POLL_MS        50
+#define KEY_REBOOT_MS      3000
+
+struct key_state {
+	bool down;
+	uint32_t down_t, seen_t, up_t;
+};
+
+enum key_action {
+	KEY_NONE,
+	KEY_PRESS,
+	KEY_REBOOT
+};
+
+/* One sample of the power key: returns KEY_REBOOT on release only if
+ * the key was still seen held down at or past KEY_REBOOT_MS, not across
+ * a sleep in which its release went unseen. */
+enum key_action power_policy_key(struct key_state *k, bool key, bool irq, uint32_t now);
+/* Time until the next sample while the key is tracked down. */
+uint32_t power_policy_key_next_ms(const struct key_state *k);
 #endif

@@ -240,11 +240,37 @@ static void touches(void)
 	CHECK(power_policy_touch(&held, false, false, true, false) == TOUCH_DROP && !held);
 }
 
+static void keys(void)
+{
+	struct key_state k = { 0 };
+	CHECK(power_policy_key_next_ms(&k) == UINT32_MAX);
+	/* A press followed by a 60 s gap before release is not a long hold. */
+	CHECK(power_policy_key(&k, true, true, 1000) == KEY_NONE);
+	CHECK(power_policy_key_next_ms(&k) == KEY_POLL_MS);
+	CHECK(power_policy_key(&k, false, false, 61000) == KEY_PRESS);
+	CHECK(power_policy_key_next_ms(&k) == UINT32_MAX);
+	/* A release interrupt just after the release does not double-fire. */
+	CHECK(power_policy_key(&k, false, true, 61050) == KEY_NONE);
+	/* An interrupt-only tap (too brief to sample down) still presses. */
+	CHECK(power_policy_key(&k, false, true, 61000 + KEY_RELEASE_IRQ_MS) == KEY_PRESS);
+	/* A genuine 3 s hold seen down past KEY_REBOOT_MS reboots on release. */
+	CHECK(power_policy_key(&k, true, true, 70000) == KEY_NONE);
+	CHECK(power_policy_key(&k, true, false, 70000 + KEY_REBOOT_MS - 1) == KEY_NONE);
+	CHECK(power_policy_key(&k, true, false, 70000 + KEY_REBOOT_MS) == KEY_NONE);
+	CHECK(power_policy_key(&k, false, true, 70000 + KEY_REBOOT_MS + 50) == KEY_REBOOT);
+	CHECK(power_policy_key_next_ms(&k) == UINT32_MAX);
+	/* Held almost 3 s, then released after a long gap: still a short press. */
+	CHECK(power_policy_key(&k, true, true, 80000) == KEY_NONE);
+	CHECK(power_policy_key(&k, true, false, 80000 + KEY_REBOOT_MS - 1) == KEY_NONE);
+	CHECK(power_policy_key(&k, false, false, 140000) == KEY_PRESS);
+}
+
 int main(void)
 {
 	aod();
 	unplug();
 	touches();
+	keys();
 	nightstand();
 	peek();
 	light();
