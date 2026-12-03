@@ -7,6 +7,10 @@
  * nothing and charging stays off. The PMIC's charger is not touched; of its registers only the USB path's
  * status is read, which is how the vendor sees USB too.
  *
+ * A MAX17055 found instead is told by its name register and loads its
+ * own kind of model, also when the vendor's version is missing from its
+ * spare register.
+ *
  * On the charger: the dock line is low while on the pad, and as for the
  * vendor, that counts as charging. USB through the pogo pins counts as a
  * cable too, but the pad does not bring up USB. The line glitches, so it
@@ -37,6 +41,11 @@ static bool usb_was;
 #define USB_GONE_MS 1000
 static uint16_t last_status;
 static unsigned errors;
+static bool is_17055;
+/* Whether a MAX17055 takes its temperature from the host now, and
+ * which QRTable00 and 10 it has. */
+static bool tex_on;
+static const uint16_t *qrtbl_now;
 static struct charge_policy policy;
 
 static int rd(uint8_t reg, uint16_t *v)
@@ -151,6 +160,127 @@ static bool model_load(void)
 	return !r;
 }
 
+static int wr_volatile(uint8_t reg, uint16_t v)
+{
+	uint16_t back = ~v;
+	for (int i = 0; i < 8; i++) {
+		wr(reg, v);
+		delay_ms(5);
+		if (!rd(reg, &back) && back == v)
+			return 0;
+	}
+	return -1;
+}
+
+static bool wait_clear(uint8_t reg, uint16_t bits)
+{
+	uint16_t v = bits;
+	for (int i = 0; i < 100; i++) {
+		wait_ms(10);
+		if (!rd(reg, &v) && !(v & bits))
+			return true;
+	}
+	return false;
+}
+
+static int update_bits(uint8_t reg, uint16_t mask, uint16_t v)
+{
+	uint16_t old;
+	int r = rd(reg, &old);
+	return r ? r : wr(reg, (uint16_t)((old & ~mask) | v));
+}
+
+/* The MAX17055 vendor driver's full model load: the registers it
+ * overrides out of hibernation, the table under the model lock once the
+ * gauge is ready, the cell's numbers, then the gauge's own load command,
+ * hibernation back on and the version stamped. */
+static bool model_load_17055(void)
+{
+	const struct max17055_model *m = board->gauge.model_17055;
+	static const uint8_t por_regs[] = {
+		MAX17050_TGAIN,    MAX17050_TOFF,      MAX17055_CGAIN,      MAX17055_COFF,
+		MAX17055_TCURVE,   MAX17055_IALRT_TH,  MAX17055_VALRT_TH,   MAX17055_TALRT_TH,
+		MAX17055_SALRT_TH, MAX17050_CONFIG,    MAX17055_CONFIG2,    MAX17055_SHDN_TIMER,
+		MAX17055_AT_RATE,  MAX17050_FILTERCFG, MAX17050_RELAXCFG,   MAX17050_MISCCFG,
+		MAX17055_HIBCFG,   MAX17055_CONVGCFG,  MAX17050_FULLSOCTHR, MAX17050_IAVG_EMPTY,
+	};
+	const uint16_t por_vals[] = {
+		m->tgain,    m->toff,       m->cgain,           m->coff,
+		m->tcurve,   m->ialrt_th,   m->valrt_th,        m->talrt_th,
+		m->salrt_th, m->config,     m->config2,         m->shdn_timer,
+		m->at_rate,  m->filter_cfg, m->relax_cfg,       m->misc_cfg,
+		m->hib_cfg,  m->convg_cfg,  m->full_soc_thresh, m->iavg_empty,
+	};
+	uint16_t v, vfsoc;
+	int r = 0;
+	for (unsigned i = 0; i < sizeof por_regs; i++)
+		if (por_vals[i])
+			r |= wr(por_regs[i], por_vals[i]);
+	r |= wr(MAX17055_COMMAND, MAX17055_SOFT_WAKEUP) |
+	     update_bits(MAX17055_HIBCFG, MAX17055_HIBCFG_ENHIB, 0) | wr(MAX17055_COMMAND, 0);
+	if (!wait_clear(MAX17055_FSTAT, MAX17055_FSTAT_DNR))
+		log_printf("gauge: still not ready after its reset\n");
+	r |= wr(MAX17050_MLOCK1, MAX17050_MLOCK1_UNLOCK) |
+	     wr(MAX17050_MLOCK2, MAX17050_MLOCK2_UNLOCK);
+	for (unsigned i = 0; i < MAX17050_MODEL_WORDS; i++)
+		r |= wr((uint8_t)(MAX17050_MODEL + i), m->cell[i]);
+	for (unsigned i = 0; i < MAX17050_MODEL_WORDS; i++)
+		if (rd((uint8_t)(MAX17050_MODEL + i), &v) || v != m->cell[i])
+			r = -1;
+	r |= wr(MAX17050_MLOCK1, 0) | wr(MAX17050_MLOCK2, 0);
+	for (unsigned i = 0; i < MAX17050_MODEL_WORDS; i++)
+		if (rd((uint8_t)(MAX17050_MODEL + i), &v) || v)
+			r = -1;
+	if (r) {
+		log_printf("gauge: cell model not taken\n");
+		return false;
+	}
+	r = wr_verify(MAX17050_DESIGNCAP, m->design_cap) |
+	    wr_verify(MAX17050_DQACC, max17050_dqacc(m->design_cap)) |
+	    wr_verify(MAX17050_DPACC, MAX17050_DPACC_200) |
+	    wr_verify(MAX17050_ICHGTERM, m->ichgt_term) | wr_verify(MAX17050_VEMPTY, m->v_empty) |
+	    wr_verify(MAX17050_RCOMP0, m->rcomp0) | wr_verify(MAX17050_TEMPCO, m->tempco) |
+	    wr_verify(MAX17050_QRTBL00, m->qrtbl[0]) | wr_verify(MAX17050_QRTBL10, m->qrtbl[1]);
+	r |= wr_volatile(MAX17050_REPCAP, 0);
+	if (rd(MAX17050_VFSOC, &vfsoc)) {
+		log_printf("gauge: no charge by voltage, cell model not loaded\n");
+		return false;
+	}
+	r |= wr(MAX17055_COMMAND, MAX17050_VFSOC0_UNLOCK) | wr_verify(MAX17050_VFSOC0, vfsoc) |
+	     wr(MAX17055_COMMAND, 0);
+	r |= wr_verify(MAX17050_FULLCAP, m->design_cap) |
+	     wr_verify(MAX17050_FULLCAPNOM, m->design_cap);
+	if (m->learn_cfg)
+		r |= wr_verify(MAX17050_LEARNCFG, m->learn_cfg);
+	r |= update_bits(MAX17055_CONFIG2, MAX17055_CONFIG2_LDMDL, MAX17055_CONFIG2_LDMDL);
+	if (!wait_clear(MAX17055_CONFIG2, MAX17055_CONFIG2_LDMDL))
+		r = -1;
+	if (m->qrtbl[2])
+		r |= wr(MAX17050_QRTBL20, m->qrtbl[2]);
+	if (m->qrtbl[3])
+		r |= wr(MAX17050_QRTBL30, m->qrtbl[3]);
+	r |= update_bits(MAX17055_HIBCFG, MAX17055_HIBCFG_ENHIB, MAX17055_HIBCFG_ENHIB);
+	if (!r)
+		r = wr(MAX17055_USERMEM1, MAX17055_VERSION) |
+		    update_bits(MAX17050_STATUS, 0x0002, 0);
+	log_printf("gauge: cell model %s, %u%% by voltage\n", r ? "not fully loaded" : "loaded",
+		   vfsoc >> 8);
+	return !r;
+}
+
+static bool has_model(void)
+{
+	return is_17055 ? board->gauge.model_17055 != NULL : board->gauge.model != NULL;
+}
+
+/* A reload resets the gauge's temperature source and QRTables too. */
+static bool load(void)
+{
+	tex_on = false;
+	qrtbl_now = NULL;
+	return is_17055 ? model_load_17055() : model_load();
+}
+
 /* The gauge started over, as the vendor's driver does it: the model
  * locked and the flag cleared, then the reset command until the flag
  * is back. */
@@ -188,7 +318,7 @@ static void usb_check(uint32_t now)
 	if (!usb_gone_t || now - usb_gone_t < USB_GONE_MS)
 		return;
 	usb_gone_t = 0;
-	if (!ready || !board->gauge.model)
+	if (!ready || !board->gauge.model || is_17055)
 		return;
 	bool ok = soft_reset();
 	log_printf("gauge: usb out, %s\n", ok ? "started over" : "would not start over");
@@ -201,18 +331,23 @@ static void usb_check(uint32_t now)
 /* For the console: the model written again, whatever the status. */
 bool gauge_model_load(void)
 {
-	return ready && board->gauge.model && model_load();
+	return ready && has_model() && load();
 }
 
 /* Loads the model when the status says it is gone. */
 static void model_check(void)
 {
-	uint16_t status;
-	if (!ready || !board->gauge.model || rd(MAX17050_STATUS, &status) ||
-	    !max17050_lost_model(status))
+	uint16_t status, version = MAX17055_VERSION;
+	if (!ready || !has_model() || rd(MAX17050_STATUS, &status) ||
+	    (is_17055 && rd(MAX17055_USERMEM1, &version)))
 		return;
-	log_printf("gauge: lost its cell model, loading it\n");
-	model_load();
+	if (max17050_lost_model(status))
+		log_printf("gauge: lost its cell model, loading it\n");
+	else if (version != MAX17055_VERSION)
+		log_printf("gauge: model version %04x, loading the cell model\n", version);
+	else
+		return;
+	load();
 }
 
 /* On the pad the receiver holds its line low. An older one has a line
@@ -232,13 +367,20 @@ static bool docked(void)
 	return dock_state;
 }
 
+static uint32_t percent(uint16_t repsoc)
+{
+	if (board->gauge.soc_full > board->gauge.soc_empty)
+		return max17050_scaled(repsoc, board->gauge.soc_full, board->gauge.soc_empty);
+	return is_17055 ? max17055_percent(repsoc) : max17050_percent(repsoc);
+}
+
 static void refresh(void)
 {
 	uint16_t v;
 	if (!ready)
 		return;
 	if (!rd(MAX17050_REPSOC, &v))
-		soc = max17050_percent(v);
+		soc = is_17055 ? percent(v) : max17050_percent(v);
 	if (!rd(MAX17050_STATUS, &v))
 		last_status = v;
 }
@@ -298,11 +440,18 @@ static bool probe_at(uint32_t hz)
 			 hz);
 	if (!r)
 		r = rd(MAX17050_DEVNAME, &id);
-	if (r || id != MAX17050_DEVNAME_ID) {
+	if (r || (id != MAX17050_DEVNAME_ID && !max17055_devname(id))) {
 		log_printf("gauge: not found (%d, id %04x)\n", r, id);
 		return false;
 	}
 	ready = true;
+	is_17055 = id != MAX17050_DEVNAME_ID;
+	/* What the vendor sets at every start: RepSOC held at 99 % until
+	 * full, and its alerts from RepSOC. */
+	if (is_17055) {
+		wr(MAX17055_SOCHOLD, MAX17055_SOCHOLD_ON);
+		update_bits(MAX17050_MISCCFG, MAX17055_MISCCFG_SACFG, 0);
+	}
 	model_check();
 	refresh();
 	poll_t = time_ms();
@@ -534,11 +683,37 @@ void max17050_update(void)
 	refresh();
 }
 
+/* A MAX17055 only reads the host's temperature with TEX set, and the
+ * vendor switches it back to its own while asleep. */
+static void tex(bool on)
+{
+	if (is_17055 && ready && on != tex_on &&
+	    !update_bits(MAX17050_CONFIG, MAX17055_CONFIG_TEX, on ? MAX17055_CONFIG_TEX : 0))
+		tex_on = on;
+}
+
+/* A MAX17055's cold QRTables, as its vendor swaps them by temperature. */
+static void cold_qrtbl(int decidegrees)
+{
+	const struct max17055_model *m = board->gauge.model_17055;
+	if (!is_17055 || !m)
+		return;
+	const uint16_t *q = max17055_cold_qrtbl(m, decidegrees);
+	if (q == qrtbl_now)
+		return;
+	const uint16_t *w = q ? q : m->qrtbl;
+	if (!wr(MAX17050_QRTBL00, w[0]) && !wr(MAX17050_QRTBL10, w[1]))
+		qrtbl_now = q;
+}
+
 /* A gauge set to take the temperature from the host. */
 void max17050_host_temp(int decidegrees)
 {
-	if (ready)
-		wr(MAX17050_TEMP, (uint16_t)(int16_t)(decidegrees * 256 / 10));
+	if (!ready)
+		return;
+	tex(true);
+	wr(MAX17050_TEMP, (uint16_t)(int16_t)(decidegrees * 256 / 10));
+	cold_qrtbl(decidegrees);
 }
 
 uint32_t max17050_soc(void)
@@ -611,10 +786,8 @@ static void take(void)
 	uint16_t t = 0;
 	int temp = board->gauge.host_temp || rd(MAX17050_TEMP, &t) ? host_decidegrees :
 								     max17050_decidegrees(t);
-	reading = (struct hub_gauge){
-		max17050_mv(v), max17050_scaled(rep, board->gauge.soc_full, board->gauge.soc_empty),
-		max17050_ua(c, board->rsense_uohm), temp, time_ms()
-	};
+	reading = (struct hub_gauge){ max17050_mv(v), percent(rep),
+				      max17050_ua(c, board->rsense_uohm), temp, time_ms() };
 	have_reading = true;
 }
 
@@ -623,7 +796,8 @@ static bool fuel_init(void)
 	if (!probe_at(FUEL_BUS_HZ))
 		return false;
 	take();
-	log_printf("gauge: max17050, %lu%%, status %04x%s\n", reading.percent, last_status,
+	log_printf("gauge: %s, %lu%%, status %04x%s\n", is_17055 ? "max17055" : "max17050",
+		   reading.percent, last_status,
 		   max17050_lost_model(last_status) ? ", lost its cell model" : "");
 	return true;
 }
@@ -652,10 +826,36 @@ static void fuel_host_temp(int decidegrees)
 	max17050_host_temp(decidegrees);
 }
 
+static void fuel_asleep(bool asleep)
+{
+	if (asleep)
+		tex(false);
+	max17050_charge_log(asleep);
+}
+
+static void fuel_power_off(void)
+{
+	tex(false);
+}
+
+/* Full shown as full: the reported capacity set to what is left and the
+ * percentage to 100, as the vendor does when a full cell is unplugged. */
+static void fuel_set_full(void)
+{
+	uint16_t rep;
+	if (!ready || rd(MAX17050_REPCAP, &rep))
+		return;
+	wr_verify(MAX17050_FULLCAP, rep);
+	wr_verify(MAX17050_REPSOC, 100 << 8);
+	take();
+}
+
 const struct gauge_driver gauge_max17050 = {
 	.init = fuel_init,
 	.poll = fuel_poll,
 	.read = fuel_read,
-	.asleep = max17050_charge_log,
+	.asleep = fuel_asleep,
+	.power_off = fuel_power_off,
 	.host_temp = fuel_host_temp,
+	.set_full = fuel_set_full,
 };

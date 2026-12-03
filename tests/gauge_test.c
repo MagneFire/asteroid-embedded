@@ -57,6 +57,33 @@ int main(void)
 	CHECK(max17050_remcap(0x6400, 776) == 776);
 	CHECK(max17050_dqacc(776) == 48);
 
+	/* The MAX17055 by its name, its level rounded from 1 % up, a half
+	 * down as its vendor does. */
+	CHECK(max17055_devname(0x4000) && max17055_devname(0x4010));
+	CHECK(!max17055_devname(MAX17050_DEVNAME_ID));
+	CHECK(max17055_percent(0x0000) == 0);
+	CHECK(max17055_percent(0x00ff) == 0);
+	CHECK(max17055_percent(0x0181) == 2);
+	CHECK(max17055_percent(0x0180) == 1);
+	CHECK(max17055_percent(0x6380) == 99 && max17055_percent(0x6381) == 100);
+	CHECK(max17055_percent(0x64ff) == 100);
+
+	/* Its cold QRTables: normal above -5 C, the -10 C pair to -15 C,
+	 * the -20 C pair below, each only where the model has it. */
+	struct max17055_model m = { .qrtbl = { 0x1b80, 0x0d80, 0x0680, 0x0580 },
+				    .qrtbl_n10 = { 0x1880, 0x0000 },
+				    .qrtbl_n20 = { 0x2d80, 0x0000 } };
+	CHECK(max17055_cold_qrtbl(&m, 250) == NULL);
+	CHECK(max17055_cold_qrtbl(&m, -49) == NULL);
+	CHECK(max17055_cold_qrtbl(&m, -50) == m.qrtbl_n10);
+	CHECK(max17055_cold_qrtbl(&m, -149) == m.qrtbl_n10);
+	CHECK(max17055_cold_qrtbl(&m, -150) == m.qrtbl_n20);
+	m.qrtbl_n20[0] = 0;
+	CHECK(max17055_cold_qrtbl(&m, -200) == NULL);
+	/* The same units: 10 mOhm, 5 uVh and 78.125 uV a count. */
+	CHECK(max17050_uah(0x034e, 10000) == 423000);
+	CHECK(max17050_mv(0xd780) == 4310);
+
 	CHECK(max17050_lost_model(0x0002));
 	CHECK(!max17050_lost_model(0x0008));
 	CHECK(max17050_no_battery(0x0008));

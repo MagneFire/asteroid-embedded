@@ -3,6 +3,7 @@
  * sense resistor (charging is positive) and temperature in 1/256 degree.
  * The thermistor reads off by a few degrees, so its reading goes through
  * the vendor's table of real temperatures. */
+#include <stddef.h>
 #include "max17050.h"
 
 #define STATUS_POR (1u << 1)
@@ -28,6 +29,26 @@ uint32_t max17050_percent(uint16_t repsoc)
 {
 	uint32_t p = repsoc >> 8;
 	return p > 100 ? 100 : p;
+}
+
+uint32_t max17055_percent(uint16_t repsoc)
+{
+	uint32_t p = repsoc >> 8 ? (repsoc + 127u) >> 8 : 0;
+	return p > 100 ? 100 : p;
+}
+
+bool max17055_devname(uint16_t id)
+{
+	return id == MAX17055_DEVNAME_A || id == MAX17055_DEVNAME_B;
+}
+
+const uint16_t *max17055_cold_qrtbl(const struct max17055_model *m, int decidegrees)
+{
+	if (decidegrees > -50)
+		return NULL;
+	if (decidegrees > -150)
+		return m->qrtbl_n10[0] || m->qrtbl_n10[1] ? m->qrtbl_n10 : NULL;
+	return m->qrtbl_n20[0] || m->qrtbl_n20[1] ? m->qrtbl_n20 : NULL;
 }
 
 uint32_t max17050_scaled(uint16_t repsoc, uint8_t full, uint8_t empty)

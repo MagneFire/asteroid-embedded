@@ -11,6 +11,7 @@
 struct dcs_step;
 struct touch;
 struct max17050_model;
+struct max17055_model;
 struct stc3117_cell;
 struct m4_variant;
 struct tsl258x_profile;
@@ -142,6 +143,9 @@ struct gauge_driver {
 	void (*power_off)(void);
 	/* The cell's temperature, for a gauge that takes it from the host. */
 	void (*host_temp)(int decidegrees);
+	/* A full cell's charge shown as 100 %, for a charger that ends the
+	 * charge on its own. */
+	void (*set_full)(void);
 };
 
 struct motor_driver {
@@ -469,8 +473,10 @@ struct board {
 		/* Motorola's factory kill: high keeps the battery connected while
 		 * USB is in, 0 for a board without it. */
 		uint8_t kill_disable;
-		/* The cell model to load when the gauge has lost it. */
+		/* The cell model to load when the gauge has lost it, and a
+		 * MAX17055's. */
 		const struct max17050_model *model;
+		const struct max17055_model *model_17055;
 		/* An STC3117's cell. */
 		const struct stc3117_cell *cell;
 		/* USB power reaches the gauge's side of the cell, so what

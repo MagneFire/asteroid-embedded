@@ -1,4 +1,7 @@
-/* Decoding the MAX17050 fuel gauge's registers, no hardware involved. */
+/* Decoding the MAX17050 and MAX17055 fuel gauges' registers, no hardware
+ * involved. Both read in the same units; the MAX17055 loads its cell
+ * model differently and moves FullCap to 0x35, keeping the reported one
+ * at 0x10. */
 #ifndef MAX17050_H
 #define MAX17050_H
 #include <stdbool.h>
@@ -46,6 +49,36 @@
 #define MAX17050_MODEL         0x80
 #define MAX17050_VFSOC         0xff
 
+/* The MAX17055's own. */
+#define MAX17055_DEVNAME_A     0x4000
+#define MAX17055_DEVNAME_B     0x4010
+#define MAX17055_TCURVE        0xb9
+#define MAX17055_CGAIN         0x2e
+#define MAX17055_COFF          0x2f
+#define MAX17055_IALRT_TH      0xb4
+#define MAX17055_VALRT_TH      0x01
+#define MAX17055_TALRT_TH      0x02
+#define MAX17055_SALRT_TH      0x03
+#define MAX17055_CONFIG2       0xbb
+#define MAX17055_SHDN_TIMER    0x3f
+#define MAX17055_AT_RATE       0x04
+#define MAX17055_HIBCFG        0xba
+#define MAX17055_CONVGCFG      0x49
+#define MAX17055_FSTAT         0x3d
+#define MAX17055_USERMEM1      0x40
+#define MAX17055_SOCHOLD       0xd3
+#define MAX17055_COMMAND       0x60
+#define MAX17055_CONFIG_TEX    (1u << 8)
+#define MAX17055_CONFIG2_LDMDL (1u << 5)
+#define MAX17055_HIBCFG_ENHIB  (1u << 15)
+#define MAX17055_FSTAT_DNR     (1u << 0)
+#define MAX17055_MISCCFG_SACFG 0x0003
+#define MAX17055_SOFT_WAKEUP   0x0090
+/* What the vendor's driver stamps into UserMem1 once it has loaded the
+ * model, and its 99 % hold. */
+#define MAX17055_VERSION    0x1022
+#define MAX17055_SOCHOLD_ON 0x1002
+
 #define MAX17050_MODEL_WORDS   48
 #define MAX17050_VFSOC0_UNLOCK 0x0080
 #define MAX17050_MLOCK1_UNLOCK 0x0059
@@ -69,12 +102,33 @@ struct max17050_model {
 	uint16_t cell[MAX17050_MODEL_WORDS];
 };
 
+/* A MAX17055's full cell model as the vendor's driver loads it, in the
+ * order of its device tree's words. The first group is written before the
+ * load where not 0, the cell's numbers after it; the QRTable00 and 10
+ * pairs replace the normal ones below -5 C and at -15 C and colder, where
+ * not 0. Capacities in 5 uVh across the sense resistor. */
+struct max17055_model {
+	uint16_t tgain, toff, tcurve, cgain, coff;
+	uint16_t ialrt_th, valrt_th, talrt_th, salrt_th, config, config2, shdn_timer;
+	uint16_t full_soc_thresh, rep_cap, design_cap, ichgt_term, iavg_empty, v_empty, model_cfg;
+	uint16_t at_rate, learn_cfg, filter_cfg, relax_cfg, misc_cfg, hib_cfg, convg_cfg;
+	uint16_t rcomp0, tempco, qrtbl[4];
+	uint16_t qrtbl_n10[2], qrtbl_n20[2];
+	uint16_t cell[MAX17050_MODEL_WORDS];
+};
+
 /* The capacity left for a fresh model from the voltage-only state of
  * charge, and the charge accumulator seed, as the vendor's driver sets them. */
 uint16_t max17050_remcap(uint16_t vfsoc, uint16_t fullcapnom);
 uint16_t max17050_dqacc(uint16_t fullcap);
 
 uint32_t max17050_percent(uint16_t repsoc);
+/* Rounded from 1 % up, as the MAX17055's vendor shows it. */
+uint32_t max17055_percent(uint16_t repsoc);
+bool max17055_devname(uint16_t id);
+/* The QRTable00 and 10 for the cell's temperature, NULL for the model's
+ * normal ones. */
+const uint16_t *max17055_cold_qrtbl(const struct max17055_model *m, int decidegrees);
 /* The percentage stretched so that empty reads 0 and full 100, as a
  * vendor that never shows the ends of the gauge's range does; with full
  * not above empty, the gauge's own. */
