@@ -1,20 +1,23 @@
-/* Cypress TMA525B on beluga, in its packet protocol over I2C: a report
- * starts with its length, little-endian, and a read from the start gives
- * the whole of it. Report 1 is the touches: their count in byte 5, the
- * records from byte 7, 10 bytes each, the first finger's tip in bit 7 of
- * its byte 1, its event in bits 5-6 (none: nothing to take), and the
- * controller's y then x in bytes 2-5, on a grid over the whole glass
- * that the board can give as smaller than the panel. Stock switches it
- * to its easy wake mode after reset; that reports touches on a coarse
- * grid, so only its switch back before letting go of the controller is
- * done here. The line going low says a report is waiting; the interrupt
- * only marks it, and the read is done from the main loop, where the
- * bus's other users are. */
+/* Cypress TMA525B on beluga and CS445A on sawfish, in their packet
+ * protocol over I2C: a report starts with its length, little-endian, and
+ * a read from the start gives the whole of it. Report 1 is the touches:
+ * their count in byte 5, the records from byte 7, 10 bytes each, the
+ * first finger's tip in bit 7 of its byte 1, its event in bits 5-6
+ * (none: nothing to take), and the controller's y then x in bytes 2-5,
+ * or x then y where the board says so, on a grid over the whole glass
+ * that the board can give as smaller than the panel. Beluga's stock
+ * switches it to its easy wake mode after reset; that reports touches on
+ * a coarse grid, so only its switch back before letting go of the
+ * controller is done here. The line going low says a report is waiting;
+ * the interrupt only marks it, and the read is done from the main loop,
+ * where the bus's other users are. */
 #include "asteroid.h"
 #include "display/display.h"
 #include "input/touch.h"
 #include "input/tma525_proto.h"
+#ifdef SOC_BOARD_BY_TOUCH
 #include "detect.h"
+#endif
 
 #define BUS           (board->touch_pins.i2c.bus)
 #define ADDR          (board->touch_pins.i2c.addr)
@@ -38,6 +41,7 @@ static uint16_t grid_w, grid_h;
 
 static void line_low(unsigned pin)
 {
+	gpio_irq_ack(pin);
 	attentions++;
 	attention = true;
 }
@@ -74,6 +78,28 @@ static bool read_sysinfo(struct tma525_sysinfo *s)
 	return false;
 }
 
+/* CS445A boots into its bootloader after reset; BL_LAUNCH_APP (0x3b)
+ * starts the touch application. */
+static void launch_app(void)
+{
+	static const uint8_t cmd[] = { 0x04, 0x00, 0x0b, 0x00, 0x40, 0x00, 0x01,
+				       0x3b, 0x00, 0x00, 0x20, 0xc7, 0x17 };
+	if (i2c_xfer(BUS, ADDR, cmd, sizeof cmd, NULL, 0))
+		return;
+	delay_ms(150);
+	uint8_t r[REPORT_MAX];
+	for (int i = 0; i < 4 && !gpio_get(GPIO_IRQ); i++) {
+		if (i2c_xfer(BUS, ADDR, NULL, 0, r, 2))
+			break;
+		unsigned n = r[0] | r[1] << 8;
+		if (n <= 2)
+			continue;
+		if (n > REPORT_MAX)
+			n = REPORT_MAX;
+		i2c_xfer(BUS, ADDR, NULL, 0, r, n);
+	}
+}
+
 static void check_size(void)
 {
 	static const char *const from[] = { [TMA525_GRID_BOARD] = "the board's",
@@ -81,10 +107,16 @@ static void check_size(void)
 					    [TMA525_GRID_PANEL] = "the panel's" };
 	struct tma525_sysinfo s;
 	bool have = read_sysinfo(&s);
+	if (!have) {
+		launch_app();
+		have = read_sysinfo(&s);
+	}
 	if (have) {
 		log_printf("touch: TMA525 %ux%u, %ux%u electrodes, panel id %02x, revision %08lx\n",
 			   s.res_x, s.res_y, s.electrodes_x, s.electrodes_y, s.panel_id, s.revctrl);
+#ifdef SOC_BOARD_BY_TOUCH
 		board_check_touch(&s);
+#endif
 	} else
 		log_printf("touch: no system information from the TMA525\n");
 	enum tma525_grid_from f = tma525_grid(have ? &s : NULL, board->touch_pins.grid_w,
@@ -96,6 +128,11 @@ static void check_size(void)
 
 static bool tma_init(void)
 {
+	if (board->touch_pins.ldo && regulator_on(board->touch_pins.ldo, board->touch_pins.ldo_uv))
+		log_printf("touch: ldo %u on not acknowledged\n", board->touch_pins.ldo);
+	if (board->touch_pins.ldo_io &&
+	    regulator_on(board->touch_pins.ldo_io, board->touch_pins.ldo_io_uv))
+		log_printf("touch: ldo %u on not acknowledged\n", board->touch_pins.ldo_io);
 	if (board->touch_pins.power_gpio) {
 		gpio_set(board->touch_pins.power_gpio, 1);
 		gpio_config(board->touch_pins.power_gpio, 0, GPIO_OUTPUT, GPIO_PULL_NONE, 2);
@@ -148,7 +185,9 @@ static bool decode(const uint8_t *r, unsigned n, struct touch *t)
 		return false;
 	bool down = count && n >= 17 && (r[8] & TIP);
 	if (down) {
-		int x = r[11] | r[12] << 8, y = r[9] | r[10] << 8;
+		int first = r[9] | r[10] << 8, second = r[11] | r[12] << 8;
+		bool xy = board->touch_pins.x_first;
+		int x = xy ? first : second, y = xy ? second : first;
 		if (grid_w)
 			x = x * (int)fb.width / grid_w;
 		if (grid_h)

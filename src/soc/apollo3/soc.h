@@ -108,6 +108,9 @@
 /* Cortex-M exception frame is {r0-r3, r12, lr, pc, xpsr}. */
 #define IRQ_FRAME_PC 6
 
+/* The board's size checked against the touch controller's (detect.c). */
+#define SOC_BOARD_BY_TOUCH 1
+
 /* A link to the application processor (src/companion). */
 #define SOC_AP_LINK 1
 

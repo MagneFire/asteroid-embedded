@@ -548,6 +548,9 @@ struct board {
 		/* The controller's grid when it is not the panel's, scaled
 		 * to the panel: 0 for the panel's. */
 		uint16_t grid_w, grid_h;
+		/* A TMA525 whose records give x before y, as Cypress's driver
+		 * reads them. */
+		bool x_first;
 	} touch_pins;
 
 	const struct hub_driver *hub;
