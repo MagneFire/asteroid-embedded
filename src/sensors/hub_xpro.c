@@ -13,27 +13,30 @@
  * sensor on request. */
 #include <string.h>
 #include "asteroid.h"
+#include "fusion.h"
 #include "hub.h"
 #include "storage/storage.h"
 #include "xpro_proto.h"
 
 #define PINS (board->hub_pins)
 
-#define SPI_HZ          8000000
-#define SPI_MODE        0
-#define RESET_MS        20
-#define POWER_MS        50
-#define BOOT_MS         1000
-#define REPLY_MS        2000
-#define TRIES           6
-#define STEP_US         100
-#define WRITE_STEPS     5000
-#define READ_STEPS      50
-#define FRAMES_PER_POLL 16
-#define LEVEL_MS        100
-#define HEART_RATE_MS   200
-#define ACCEL_MS        100
-#define LIGHT_MS        200
+#define SPI_HZ           8000000
+#define SPI_MODE         0
+#define RESET_MS         20
+#define POWER_MS         50
+#define BOOT_MS          1000
+#define REPLY_MS         2000
+#define TRIES            6
+#define STEP_US          100
+#define WRITE_STEPS      5000
+#define READ_STEPS       50
+#define FRAMES_PER_POLL  16
+#define LEVEL_MS         100
+#define HEART_RATE_MS    200
+#define ACCEL_MS         100
+#define LIGHT_MS         200
+#define COMPASS_MS       50
+#define GYRO_RAD_PER_LSB 0.0012211112f
 
 enum state {
 	S_OFF,
@@ -50,7 +53,9 @@ enum {
 	W_STEPS = 1 << 1,
 	W_HEART_RATE = 1 << 2,
 	W_ACCEL = 1 << 3,
-	W_LIGHT = 1 << 4
+	W_LIGHT = 1 << 4,
+	W_GYRO = 1 << 5,
+	W_MAG = 1 << 6
 };
 
 static const struct {
@@ -58,7 +63,8 @@ static const struct {
 	uint32_t period_ms;
 } sensors[] = {
 	{ XPRO_WRIST_TILT, 0 },   { XPRO_STEP_COUNTER, 0 }, { XPRO_HEART_RATE, HEART_RATE_MS },
-	{ XPRO_ACCEL, ACCEL_MS }, { XPRO_LIGHT, LIGHT_MS },
+	{ XPRO_ACCEL, ACCEL_MS }, { XPRO_LIGHT, LIGHT_MS }, { XPRO_GYRO, COMPASS_MS },
+	{ XPRO_MAG, COMPASS_MS },
 };
 
 /* The calibration the hub gets for each sensor, in the order the
@@ -93,8 +99,13 @@ static uint32_t steps = HUB_NONE, heart_rate = HUB_NONE;
 static uint8_t heart_status;
 static unsigned heart_readings;
 static int16_t accel[3];
-static bool accel_new;
+static bool accel_new, accel_wanted, have_accel;
 static int32_t lux = -1;
+static bool compass_wanted, have_gyro;
+static float gyro[3], mag[3];
+static int mag_status = -1;
+static struct fusion fusion;
+static uint32_t compass_t;
 
 static uint32_t le32(const uint8_t *p)
 {
@@ -352,7 +363,35 @@ static void report(void)
 			const uint8_t *s = r.data + (r.len / 6 - 1) * 6;
 			for (int i = 0; i < 3; i++)
 				accel[i] = (int16_t)(s[2 * i] | s[2 * i + 1] << 8);
-			accel_new = true;
+			accel_new = have_accel = true;
+		}
+		break;
+	case XPRO_GYRO:
+		if (r.len >= 6) {
+			const uint8_t *s = r.data + (r.len / 6 - 1) * 6;
+			for (int i = 0; i < 3; i++) {
+				int16_t v = (int16_t)(s[2 * i] | s[2 * i + 1] << 8);
+				gyro[i] = (float)v * GYRO_RAD_PER_LSB;
+			}
+			have_gyro = true;
+		}
+		break;
+	case XPRO_MAG:
+		if (r.len >= 13) {
+			const uint8_t *s = r.data + (r.len / 13 - 1) * 13;
+			memcpy(mag, s, sizeof mag);
+			int st = (int)(int8_t)s[12];
+			mag_status = st < 0 ? 0 : st > 3 ? 3 : st;
+			if (compass_wanted && have_accel) {
+				uint32_t now = time_ms();
+				float dt = (float)(now - compass_t) / 1000;
+				compass_t = now;
+				if (dt > 0.5f)
+					dt = 0.5f;
+				float a[3] = { accel[0], accel[1], accel[2] };
+				fusion_update(&fusion, a, have_gyro ? gyro : NULL, mag, mag_status,
+					      dt);
+			}
 		}
 		break;
 	case XPRO_LIGHT:
@@ -547,9 +586,10 @@ static bool xpro_tilt_on(bool w)
 
 static void xpro_accel_on(bool w)
 {
-	if (w != !!(wanted & W_ACCEL))
+	if (w != accel_wanted)
 		accel_new = false;
-	want(W_ACCEL, w);
+	accel_wanted = w;
+	want(W_ACCEL, accel_wanted || compass_wanted);
 }
 
 static bool xpro_accel(int16_t v[3])
@@ -559,6 +599,31 @@ static bool xpro_accel(int16_t v[3])
 	memcpy(v, accel, sizeof accel);
 	accel_new = false;
 	return true;
+}
+
+static void xpro_compass_on(bool w)
+{
+	if (w == compass_wanted)
+		return;
+	compass_wanted = w;
+	if (w) {
+		fusion_init(&fusion);
+		mag_status = -1;
+		have_gyro = false;
+		compass_t = time_ms();
+	}
+	want(W_ACCEL, accel_wanted || compass_wanted);
+	want(W_GYRO, compass_wanted);
+	want(W_MAG, compass_wanted);
+}
+
+static int xpro_heading(float *degrees)
+{
+	float out[3];
+	if (!compass_wanted || mag_status < 0 || !fusion_angles(&fusion, out))
+		return -1;
+	*degrees = out[0];
+	return mag_status;
 }
 
 static bool xpro_can_sleep(void)
@@ -600,6 +665,13 @@ static void xpro_status(say_fn say)
 	say("hub: steps %ld, heart rate %ld status %u, accelerometer %d %d %d, light %ld lux\n",
 	    steps == HUB_NONE ? -1L : (long)steps, heart_rate == HUB_NONE ? -1L : (long)heart_rate,
 	    heart_status, accel[0], accel[1], accel[2], (long)lux);
+	if (compass_wanted || mag_status >= 0) {
+		float out[3];
+		bool have = fusion_angles(&fusion, out);
+		say("hub: compass %s, mag %d %d %d uT status %d, heading %d\n",
+		    compass_wanted ? "on" : "off", (int)mag[0], (int)mag[1], (int)mag[2],
+		    mag_status, have ? (int)out[0] : -1);
+	}
 }
 
 static bool xpro_light_init(void)
@@ -646,6 +718,8 @@ const struct hub_driver hub_xpro = {
 	.tilt_on = xpro_tilt_on,
 	.accel_on = xpro_accel_on,
 	.accel = xpro_accel,
+	.compass_on = xpro_compass_on,
+	.heading = xpro_heading,
 	.can_sleep = xpro_can_sleep,
 	.sleep = xpro_sleep,
 	.asleep = xpro_asleep,
