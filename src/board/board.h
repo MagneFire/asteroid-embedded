@@ -703,8 +703,8 @@ struct board {
 		       "charger current off the 50 mA steps")
 
 extern const struct board board_sturgeon, board_sparrow, board_smelt, board_catfish, board_minnow,
-	board_dory, board_lenok, board_swift, board_narwhal, board_beluga, board_beluga_41,
-	board_tetra;
+	board_dory, board_lenok, board_swift, board_narwhal, board_sawfish, board_beluga,
+	board_beluga_41, board_tetra;
 /* The watch this is, set by board_detect before anything uses it. */
 extern const struct board *board;
 extern const char *board_detected_by;

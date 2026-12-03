@@ -89,7 +89,7 @@ host_test(sgx_stack
 host_test(sgx_paint SOURCES src/gpu/sgx_paint.c src/gpu/soft.c)
 host_test(board SOURCES src/board/detect.c ${QCOM_BOARD_SRCS} src/sensors/m4_proto.c src/lib/fdt.c
   ARGS ${B}/smelt.dtb ${B}/sturgeon.dtb ${B}/dory.dtb ${B}/catfish.dtb ${B}/swift.dtb ${B}/lenok.dtb
-       ${B}/narwhal.dtb ${B}/bootargs.dtb)
+       ${B}/narwhal.dtb ${B}/sawfish.dtb ${B}/bootargs.dtb)
 host_test(bleif SOURCES src/bt/bleif_proto.c src/bt/apollo3_ble_patch.c)
 host_test(hr SOURCES src/sensors/hr.c)
 host_test(raise SOURCES src/sensors/raise.c)
@@ -129,7 +129,8 @@ add_custom_command(OUTPUT bootargs.dtb
   VERBATIM)
 add_custom_target(test-data ALL
   DEPENDS ${B}/small.ext4 ${B}/small.ext2 ${B}/qcdt.img ${B}/smelt.dtb ${B}/sturgeon.dtb ${B}/dory.dtb
-          ${B}/catfish.dtb ${B}/swift.dtb ${B}/lenok.dtb ${B}/narwhal.dtb ${B}/bootargs.dtb)
+          ${B}/catfish.dtb ${B}/swift.dtb ${B}/lenok.dtb ${B}/narwhal.dtb ${B}/sawfish.dtb
+          ${B}/bootargs.dtb)
 add_dependencies(parser_test test-data)
 add_dependencies(board_test test-data)
 

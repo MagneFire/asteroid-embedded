@@ -26,7 +26,8 @@
 
 static const struct board *const boards[] = { &board_sturgeon, &board_sparrow, &board_smelt,
 					      &board_dory, &board_lenok };
-static const struct board *const boards_8009[] = { &board_catfish, &board_swift, &board_narwhal };
+static const struct board *const boards_8009[] = { &board_catfish, &board_swift, &board_narwhal,
+						   &board_sawfish };
 
 #define N(a) (sizeof(a) / sizeof(a)[0])
 
@@ -157,15 +158,62 @@ static void read_bootargs(const void *fdt)
 	}
 }
 
+static const struct board *by_hardware_8009(const void *fdt)
+{
+	uint32_t len;
+	const char *args = fdt_prop(fdt, "/chosen", "bootargs", &len);
+	char hw[24];
+	if (!args || !fdt_bootarg(args, len, "androidboot.hardware=", hw, sizeof hw))
+		return NULL;
+	if (!strcmp(hw, "sawfish") || !strcmp(hw, "sawshark"))
+		return &board_sawfish;
+	if (!strcmp(hw, "catfish"))
+		return &board_catfish;
+	return NULL;
+}
+
+/* sawfish shares msm-id 301 and board-id 8:5 with catfish, so a
+ * bootloader may hand over the other's tree. Bootargs or their panel
+ * sizes (390x390 vs 400x400) tell them apart. */
+static const struct board *catfish_or_sawfish(const void *fdt, const struct board *tree,
+					      uint32_t *w, uint32_t *h)
+{
+	const struct board *hw = by_hardware_8009(fdt);
+	if (hw) {
+		board_detected_by = "bootargs";
+		return hw;
+	}
+	display_splash_size(w, h);
+	if (*w == board_sawfish.panel.width && *h == board_sawfish.panel.height) {
+		board_detected_by = "panel size";
+		return &board_sawfish;
+	}
+	if (*w == board_catfish.panel.width && *h == board_catfish.panel.height) {
+		board_detected_by = "panel size";
+		return &board_catfish;
+	}
+	board_detected_by = "device tree";
+	return tree;
+}
+
 void board_detect(uint32_t machtype, const void *fdt)
 {
 	uint32_t w = 0, h = 0;
 	const char *model = fdt_valid(fdt) ? fdt_prop(fdt, "/", "model", NULL) : NULL;
 	uint32_t platform = smem_hw_platform(), subtype = smem_hw_subtype();
 	if (chip == &chip_8009) {
-		if (fdt_valid(fdt) && (board = by_compatible(fdt, boards_8009, N(boards_8009))))
-			board_detected_by = "device tree";
-		else if ((board = by_subtype(subtype)))
+		if (fdt_valid(fdt) && (board = by_compatible(fdt, boards_8009, N(boards_8009)))) {
+			if (board == &board_catfish || board == &board_sawfish)
+				board = catfish_or_sawfish(fdt, board, &w, &h);
+			else
+				board_detected_by = "device tree";
+		} else if (fdt_valid(fdt) && (board = by_hardware_8009(fdt)))
+			board_detected_by = "bootargs";
+		else if (display_splash_size(&w, &h),
+			 w == board_sawfish.panel.width && h == board_sawfish.panel.height) {
+			board = &board_sawfish;
+			board_detected_by = "panel size";
+		} else if ((board = by_subtype(subtype)))
 			board_detected_by = "SMEM";
 		else {
 			board = bare_8009();

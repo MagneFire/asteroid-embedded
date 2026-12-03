@@ -35,6 +35,7 @@ def compatible(blob):
         b"asus,swift" in blob,
         b"lge,lenok" in blob,
         b"lge,narwhal" in blob,
+        b"huawei,sawfish" in blob,
     )
 
 
@@ -75,10 +76,12 @@ def main():
         False,
         False,
         False,
+        False,
     )
     assert compatible(img[e[0][4] : e[0][4] + e[0][5]]) == (
         False,
         True,
+        False,
         False,
         False,
         False,
@@ -90,6 +93,7 @@ def main():
         False,
         False,
         True,
+        False,
         False,
         False,
         False,
@@ -113,6 +117,7 @@ def main():
         False,
         False,
         False,
+        False,
     )
     swift = e[22:24]
     assert [x[:4] for x in swift] == [(265, 8, 0x133, 0), (301, 8, 0x133, 0)], swift
@@ -126,6 +131,7 @@ def main():
         True,
         False,
         False,
+        False,
     )
     narwhal = e[24:27]
     assert [x[:4] for x in narwhal] == [
@@ -134,16 +140,23 @@ def main():
         (301, 0x499, 0, 0),
     ], narwhal
     assert len({x[4] for x in narwhal}) == 1 and narwhal[0][4] >= swift[0][4] + swift[0][5]
-    assert compatible(img[narwhal[0][4] : narwhal[0][4] + narwhal[0][5]]) == (False,) * 7 + (True,)
+    assert compatible(img[narwhal[0][4] : narwhal[0][4] + narwhal[0][5]]) == (False,) * 7 + (
+        True,
+        False,
+    )
+    sawfish = e[27:29]
+    assert [x[:4] for x in sawfish] == [(300, 8, 5, 0), (301, 8, 5, 0)], sawfish
+    assert len({x[4] for x in sawfish}) == 1 and sawfish[0][4] >= narwhal[0][4] + narwhal[0][5]
+    assert compatible(img[sawfish[0][4] : sawfish[0][4] + sawfish[0][5]]) == (False,) * 8 + (True,)
     # LG's layout: platform, board, soc rev, offset, size, board revision.
-    dory = e[27:39]
+    dory = e[29:41]
     assert len(dory) == 12 and all(x[1] == 131 and x[5] in (10, 11) for x in dory), dory
     assert dory[:2] == [dory[0][:5] + (10,), dory[0][:5] + (11,)] and dory[0][:3] == (
         199,
         131,
         0x20000,
     ), dory
-    assert len({x[3:5] for x in dory}) == 1 and dory[0][3] >= narwhal[0][4] + narwhal[0][5]
+    assert len({x[3:5] for x in dory}) == 1 and dory[0][3] >= sawfish[0][4] + sawfish[0][5]
     assert compatible(img[dory[0][3] : dory[0][3] + dory[0][4]]) == (
         False,
         False,
@@ -153,8 +166,9 @@ def main():
         False,
         False,
         False,
+        False,
     )
-    lenok = e[39:]
+    lenok = e[41:]
     assert lenok == [(199, 132, 0x20000) + lenok[0][3:5] + (10,)], lenok
     assert lenok[0][3] >= dory[0][3] + dory[0][4]
     assert compatible(img[lenok[0][3] : lenok[0][3] + lenok[0][4]]) == (
@@ -165,6 +179,7 @@ def main():
         False,
         False,
         True,
+        False,
         False,
     )
 

@@ -10,17 +10,18 @@
 #include "lib/fdt.h"
 #include "soc/max17050.h"
 
-const struct touch_driver touch_rmi4, touch_it7260, touch_mxt, touch_fts, touch_hx852x;
+const struct touch_driver touch_rmi4, touch_it7260, touch_mxt, touch_fts, touch_hx852x,
+	touch_tma525;
 const struct hub_driver hub_stm32, hub_em7184, hub_m4, hub_nanohub, hub_lis3dsh, hub_lsm6ds3,
-	hub_mpu6515, hub_icm40604;
+	hub_mpu6515, hub_icm40604, hub_xpro;
 const struct motor_driver motor_drv2605, motor_pm8226, motor_gp_pwm;
 const struct backlight_driver backlight_lm3535, backlight_lm3530, backlight_lm36272;
 const struct battery_driver battery_pmic, battery_pmic_gauge, battery_max17050,
-	battery_pmic_max17050, battery_smb231, battery_fan54511;
+	battery_pmic_max17050, battery_smb231, battery_fan54511, battery_mp2661;
 const struct gauge_driver gauge_stc3117, gauge_bq27421, gauge_max17050;
 const struct hands_driver hands_sop716;
 const struct crown_driver crown_paj9124;
-const struct light_driver light_tsl2584, light_nanohub, light_al3320;
+const struct light_driver light_tsl2584, light_nanohub, light_al3320, light_xpro;
 
 const struct qcom_chip chip_8026, chip_8009;
 const struct qcom_chip *chip = &chip_8026;
@@ -131,7 +132,7 @@ static void *load(const char *path)
 		printf("%s: not found\n", path);
 		exit(1);
 	}
-	static char bufs[8][4096];
+	static char bufs[9][4096];
 	static int n;
 	char *b = bufs[n++];
 	fread(b, 1, sizeof bufs[0], f);
@@ -139,11 +140,62 @@ static void *load(const char *path)
 	return b;
 }
 
+static void put32(uint8_t *p, uint32_t v)
+{
+	p[0] = (uint8_t)(v >> 24);
+	p[1] = (uint8_t)(v >> 16);
+	p[2] = (uint8_t)(v >> 8);
+	p[3] = (uint8_t)v;
+}
+
+/* Minimal flattened device tree with root compatible and /chosen bootargs. */
+static const void *make_fdt(uint32_t *buf, const char *compat, const char *bootargs)
+{
+	static const char strings[] = "compatible\0bootargs";
+	uint8_t *b = (uint8_t *)buf;
+	size_t clen = strlen(compat) + 1, blen = strlen(bootargs) + 1;
+	size_t cpad = (clen + 3) & ~3u, bpad = (blen + 3) & ~3u;
+	size_t off = 40;
+	put32(b + off, 1); /* FDT_BEGIN_NODE "" */
+	put32(b + off + 4, 0);
+	off += 8;
+	put32(b + off, 3); /* FDT_PROP compatible */
+	put32(b + off + 4, (uint32_t)clen);
+	put32(b + off + 8, 0);
+	memset(b + off + 12, 0, cpad);
+	memcpy(b + off + 12, compat, clen);
+	off += 12 + cpad;
+	put32(b + off, 1); /* FDT_BEGIN_NODE "chosen" */
+	memcpy(b + off + 4, "chosen\0", 8);
+	off += 12;
+	put32(b + off, 3); /* FDT_PROP bootargs */
+	put32(b + off + 4, (uint32_t)blen);
+	put32(b + off + 8, 11);
+	memset(b + off + 12, 0, bpad);
+	memcpy(b + off + 12, bootargs, blen);
+	off += 12 + bpad;
+	put32(b + off, 2);     /* FDT_END_NODE chosen */
+	put32(b + off + 4, 2); /* FDT_END_NODE "" */
+	put32(b + off + 8, 9); /* FDT_END */
+	off += 12;
+	size_t off_strings = off;
+	memcpy(b + off, strings, sizeof strings);
+	off += sizeof strings;
+	memset(b, 0, 40);
+	put32(b, 0xd00dfeed);
+	put32(b + 4, (uint32_t)off);
+	put32(b + 8, 40);
+	put32(b + 12, (uint32_t)off_strings);
+	put32(b + 32, sizeof strings);
+	put32(b + 36, (uint32_t)(off_strings - 40));
+	return b;
+}
+
 int main(int argc, char **argv)
 {
 	void *smelt = load(argv[1]), *sturgeon = load(argv[2]), *dory = load(argv[3]);
 	void *catfish = load(argv[4]), *swift = load(argv[5]), *lenok = load(argv[6]);
-	void *narwhal = load(argv[7]), *args = load(argv[8]);
+	void *narwhal = load(argv[7]), *sawfish = load(argv[8]), *args = load(argv[9]);
 	/* The tree names the watch. */
 	CHECK(detect(400, 400, sturgeon) == &board_sturgeon);
 	CHECK(detect(0, 0, sturgeon) == &board_sturgeon);
@@ -191,15 +243,38 @@ int main(int argc, char **argv)
 	 * and USB. */
 	chip = &chip_8009;
 	splash_reads = 0;
-	CHECK(detect(400, 400, catfish) == &board_catfish && !board_assumed && splash_reads == 0);
 	CHECK(detect(400, 400, swift) == &board_swift && !board_assumed && splash_reads == 0);
 	CHECK(detect(360, 360, narwhal) == &board_narwhal && !board_assumed && splash_reads == 0);
+	CHECK(detect(390, 390, sawfish) == &board_sawfish && !board_assumed);
+	CHECK(detect(400, 400, catfish) == &board_catfish && !board_assumed);
+	/* sawfish shares msm-id 301 and board-id 8:5 with catfish; bootargs or
+	 * their panel sizes tell them apart even when the other's tree is
+	 * passed, and bootargs avoids reading the splash. */
+	{
+		uint32_t fdt_buf[128];
+		splash_reads = 0;
+		CHECK(detect(400, 400,
+			     make_fdt(fdt_buf, "mobvoi,catfish", "androidboot.hardware=catfish")) ==
+			      &board_catfish &&
+		      !board_assumed && splash_reads == 0);
+		CHECK(detect(400, 400,
+			     make_fdt(fdt_buf, "mobvoi,catfish", "androidboot.hardware=sawfish")) ==
+			      &board_sawfish &&
+		      !board_assumed && splash_reads == 0);
+		CHECK(detect(400, 400,
+			     make_fdt(fdt_buf, "mobvoi,catfish",
+				      "androidboot.hardware=sawshark")) == &board_sawfish &&
+		      !board_assumed && splash_reads == 0);
+	}
+	CHECK(detect(390, 390, catfish) == &board_sawfish && !board_assumed);
+	CHECK(detect(400, 400, sawfish) == &board_catfish && !board_assumed);
+	CHECK(detect(390, 390, NULL) == &board_sawfish && !board_assumed);
 	subtype = 5;
 	CHECK(detect(400, 400, swift) == &board_swift && !board_assumed);
 	CHECK(detect(0, 0, catfish) == &board_catfish && !board_assumed);
 	const struct board *bare = detect(400, 400, NULL);
 	CHECK(bare != &board_catfish && bare != &board_swift && bare != &board_narwhal &&
-	      board_assumed);
+	      bare != &board_sawfish && board_assumed);
 	CHECK(detect(400, 400, sturgeon) == bare && board_assumed);
 	CHECK(bare->panel.width == 400 &&
 	      bare->panel.reset_gpio == board_catfish.panel.reset_gpio &&
@@ -319,6 +394,26 @@ int main(int argc, char **argv)
 	      board_narwhal.gauge.host_temp && board_narwhal.therm_n &&
 	      board_narwhal.gauge.i2c.bus == board_narwhal.charger.i2c.bus &&
 	      board_narwhal.charger.mpm == 33);
+	/* sawfish: TMA525 touch on QUP3, MP2661 and MAX17055 on QUP5 with
+	 * MPP2 thermistor, XPRO sensor hub on QUP4 SPI, and BCM43430A1 on
+	 * UART2. */
+	CHECK(board_sawfish.touch == &touch_tma525 && board_sawfish.touch_pins.i2c.bus == 3 &&
+	      board_sawfish.touch_pins.mpm == 34 && board_sawfish.touch_pins.x_first);
+	CHECK(board_sawfish.battery_driver == &battery_mp2661 &&
+	      board_sawfish.fuel_gauge == &gauge_max17050 && board_sawfish.gauge.model_17055 &&
+	      board_sawfish.gauge.host_temp && board_sawfish.therm_n &&
+	      board_sawfish.therm_adc.chan == 0x11 && board_sawfish.therm_adc.mpp == 2 &&
+	      board_sawfish.gauge.i2c.bus == board_sawfish.charger.i2c.bus &&
+	      board_sawfish.charger.mpm == 8);
+	for (unsigned i = 1; i < board_sawfish.therm_n; i++)
+		CHECK(board_sawfish.therm[i].decidegrees > board_sawfish.therm[i - 1].decidegrees &&
+		      board_sawfish.therm[i].mv < board_sawfish.therm[i - 1].mv);
+	CHECK(board_sawfish.hub == &hub_xpro && board_sawfish.light == &light_xpro &&
+	      board_sawfish.hub_pins.spi == 4 && board_sawfish.hub_pins.mpm == 9 &&
+	      board_sawfish.hub_pins.gesture_mpm == 19);
+	CHECK(board_sawfish.bt.uart == 2 && board_sawfish.bt.ldo == 9 &&
+	      board_sawfish.bt.mpm == 50 && board_sawfish.bt.patch &&
+	      !strcmp(board_sawfish.bt.addr_part, "nvdata"));
 	static const uint8_t live[] = { 0xc4, 0x30, 0x01, 0x17, 0x12, 0x0d, 0x23, 0x08, 0x61 };
 	uint8_t chip[9];
 	memcpy(chip, live, sizeof chip);

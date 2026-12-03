@@ -10,7 +10,7 @@ endforeach()
 # One tree per watch: each bootloader picks the one whose board-id it has. A new tree goes last, so
 # the entries before it stay as they are. The bootloader of dory and lenok reads entries of its own
 # layout, after the others.
-set(QCDT_TREES sparrow.dtb sturgeon.dtb smelt.dtb catfish.dtb swift.dtb narwhal.dtb)
+set(QCDT_TREES sparrow.dtb sturgeon.dtb smelt.dtb catfish.dtb swift.dtb narwhal.dtb sawfish.dtb)
 list(TRANSFORM QCDT_TREES PREPEND ${B}/ OUTPUT_VARIABLE qcdt_deps)
 add_custom_command(OUTPUT qcdt.img
   COMMAND ${PYTHON} ${CMAKE_SOURCE_DIR}/tools/qcdt.py -o qcdt.img ${QCDT_TREES} --lge dory.dtb --lge lenok.dtb

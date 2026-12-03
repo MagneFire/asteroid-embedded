@@ -26,7 +26,7 @@ set(SRCS_ap
   third_party/tinyusb/src/class/cdc/cdc_device.c)
 
 # The APQ8026 watches, all in one image. board_test checks each of them against its tree.
-set(QCOM_BOARDS sturgeon sparrow smelt catfish dory lenok swift narwhal)
+set(QCOM_BOARDS sturgeon sparrow smelt catfish dory lenok swift narwhal sawfish)
 set(QCOM_BOARD_SRCS ${QCOM_BOARDS})
 list(TRANSFORM QCOM_BOARD_SRCS PREPEND src/board/)
 list(TRANSFORM QCOM_BOARD_SRCS APPEND .c)

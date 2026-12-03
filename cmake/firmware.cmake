@@ -192,9 +192,9 @@ if(SOC STREQUAL qcom)
   # One image for every watch. Bootloaders that read the table use it, and ignore what follows the
   # firmware. smelt's own images have no table and the tree behind the kernel, so that is there
   # too, in case its bootloader only looks there. catfish's bootloader takes the tree from there
-  # and dies on smelt's, so catfish's goes first, and swift's and narwhal's, whose bootloaders are
-  # of the same kind, before smelt's too.
-  set(APPENDED_TREES catfish.dtb swift.dtb narwhal.dtb smelt.dtb)
+  # and dies on smelt's, so catfish's goes first, and swift's, narwhal's and sawfish's, whose
+  # bootloaders are of the same kind, before smelt's too.
+  set(APPENDED_TREES catfish.dtb swift.dtb narwhal.dtb sawfish.dtb smelt.dtb)
   list(TRANSFORM APPENDED_TREES PREPEND ${B}/ OUTPUT_VARIABLE appended_deps)
   add_custom_command(OUTPUT asteroid-tree.bin
     COMMAND ${PYTHON} ${CMAKE_SOURCE_DIR}/tools/appenddtb.py -o asteroid-tree.bin asteroid.bin ${APPENDED_TREES}
