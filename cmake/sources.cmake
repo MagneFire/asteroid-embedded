@@ -42,6 +42,7 @@ set(SRCS_qcom ${SRCS_ap}
   src/sensors/hub_icm40604.c src/sensors/hub_mpu6515.c src/sensors/pedometer.c src/sensors/pah8001.c
   src/sensors/hr.c src/sensors/raise.c src/sensors/ak09918.c src/sensors/compass.c src/sensors/fusion.c
   src/compass_app.c src/sensors/hub_nanohub.c src/sensors/hr_accept.c src/sensors/nanohub_proto.c
+  src/sensors/hub_xpro.c src/sensors/xpro_proto.c
   src/sensors/light_tsl2584.c src/sensors/light_al3320.c
   src/input/touch.c src/input/touch_it7260.c src/input/fts.c src/input/touch_fts.c src/input/hx852x.c
   src/input/touch_hx852x.c src/input/touch_tma525.c src/input/tma525_proto.c
