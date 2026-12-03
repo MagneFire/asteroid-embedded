@@ -367,7 +367,7 @@ static void copy_in(struct atlas *a, uint32_t x, uint32_t y, const uint8_t *data
 static uint32_t checksum(const uint8_t *data, uint32_t stride, uint32_t bytes, uint32_t height)
 {
 	uint32_t sum[4] = { 2166136261u, 1, 2, 3 };
-	if ((uintptr_t)data < UI_HEAP_BASE || (uintptr_t)data >= UI_HEAP_BASE + UI_HEAP_SIZE)
+	if ((uintptr_t)data < UI_HEAP_START || (uintptr_t)data >= UI_HEAP_END)
 		return 0;
 	/* Four words at a time, each into its own sum, as one sum waits for
 	 * every multiply. */

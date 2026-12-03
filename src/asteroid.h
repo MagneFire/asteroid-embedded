@@ -87,6 +87,7 @@ void mmu_init(void);
  * SoC's ranges with it. */
 void mmu_map(uint32_t from, uint32_t to, uint32_t attr);
 void mmu_map_to(uint32_t from, uint32_t to, uint32_t phys, uint32_t attr);
+void mmu_unmap(uint32_t from, uint32_t to);
 /* How far above the firmware's addresses DRAM really is. Whatever hands
  * a buffer to hardware gives it dma_addr. */
 extern uint32_t phys_offset;

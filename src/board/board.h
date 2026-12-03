@@ -458,6 +458,10 @@ struct board {
 	 * where this log lives: each reset copies the log and any fault
 	 * record there, so that pstore under AsteroidOS shows them. */
 	struct ramoops_layout aos_ramoops;
+	/* Where the APQ8009W's carve-outs end, when past HOLE_8009_END: the
+	 * RAM up to here is left unmapped, and past the UI heap's start the
+	 * heap moves to UI_HEAP_HIGH_BASE. */
+	uint32_t hole_end;
 
 	struct {
 		uint16_t vdd_max_mv, vdd_safe_mv, vin_min_mv, ibat_max_ma, ibat_safe_ma, iterm_ma;

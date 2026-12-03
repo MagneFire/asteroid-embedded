@@ -4,6 +4,7 @@
 #include "memmap.h"
 
 #define UI_HEAP_START UI_HEAP_BASE
+#define UI_HEAP_END   (UI_HEAP_BASE + UI_HEAP_SIZE)
 
 #define GICD_BASE 0x3fe21000u
 #define CDC_BASE  0x3fe0e000u

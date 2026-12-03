@@ -5,6 +5,7 @@
 #define SOC_SIM 1
 
 #define UI_HEAP_START UI_HEAP_BASE
+#define UI_HEAP_END   (UI_HEAP_BASE + UI_HEAP_SIZE)
 
 #define CORE_HZ       1000000u
 #define GPIO_COUNT    64

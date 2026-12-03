@@ -165,8 +165,8 @@ void main(uint32_t machtype, const void *fdt)
 	cpu_idle_init();
 	bool have_gpu = gpu_init() && gpu_selftest();
 	bool have_ui = have_display &&
-		       ui_init((void *)UI_HEAP_START, UI_HEAP_BASE + UI_HEAP_SIZE - UI_HEAP_START,
-			       layers, UI_LAYER_STRIDE / 4, fb.stride, fb.width, fb.height);
+		       ui_init((void *)UI_HEAP_START, UI_HEAP_END - UI_HEAP_START, layers,
+			       UI_LAYER_STRIDE / 4, fb.stride, fb.width, fb.height);
 	if (have_ui) {
 		ui_set_timepiece(hub_has_timepiece());
 		ui_set_tilt_light(power_has_tilt_light());

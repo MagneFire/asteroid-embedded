@@ -46,6 +46,13 @@
  * UI heap: a watch that starts it has the heap begin after it. */
 #define WCNSS_8009_BASE 0x0a600000
 #define WCNSS_8009_END  0x0ab00000
+/* beluga's carve-outs reach further, over the UI heap: its modem and
+ * peripheral regions, which the secure world may lock. They stay unmapped
+ * until the board is known, and beluga's heap sits higher instead, clear
+ * of its stock ramoops (0x93100000) and the one in its bootloader's
+ * layout (0x9fa80000). */
+#define HOLE_BELUGA_END   0x0d800000
+#define UI_HEAP_HIGH_BASE 0x14000000
 
 #define GPU_MEM_BASE 0x1e000000 /* ring buffer, command and vertex memory */
 #define GPU_MEM_SIZE 0x00f00000
@@ -66,6 +73,13 @@ _Static_assert(HOLE_8009_BASE <= SMEM_8009_BASE && SMEM_8009_END <= HOLE_8009_EN
 _Static_assert(UI_HEAP_BASE <= WCNSS_8009_BASE && WCNSS_8009_END < UI_HEAP_BASE + UI_HEAP_SIZE,
 	       "WCNSS region outside the UI heap");
 _Static_assert(UI_HEAP_BASE + UI_HEAP_SIZE <= GPU_MEM_BASE, "UI heap overlaps GPU memory");
+_Static_assert(HOLE_8009_END <= HOLE_BELUGA_END && (HOLE_BELUGA_END & 0xfffff) == 0,
+	       "beluga's hole not a section past the APQ8009W's");
+_Static_assert(HOLE_BELUGA_END <= UI_HEAP_HIGH_BASE &&
+		       0x93200000 - PHYS_OFFSET_8009 <= UI_HEAP_HIGH_BASE,
+	       "high UI heap overlaps beluga's hole or stock ramoops");
+_Static_assert(UI_HEAP_HIGH_BASE + UI_HEAP_SIZE <= GPU_MEM_BASE,
+	       "high UI heap overlaps GPU memory");
 _Static_assert(GPU_MEM_BASE + GPU_MEM_SIZE <= RAMOOPS_BASE, "GPU memory overlaps ramoops");
 _Static_assert(RAMOOPS_BASE + RAMOOPS_SIZE <= DRAM_END, "ramoops outside DRAM");
 _Static_assert((RAMOOPS_BASE & ~0xfffff) == ((RAMOOPS_BASE + RAMOOPS_SIZE - 1) & ~0xfffff),

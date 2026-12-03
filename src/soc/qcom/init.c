@@ -23,6 +23,8 @@ void soc_init(void)
 
 void soc_board_init(void)
 {
+	if (phys_offset && board->hole_end > HOLE_8009_END)
+		mmu_unmap(HOLE_8009_END, board->hole_end);
 	spmi_init();
 	pmic_init();
 	if (rpm_init()) {

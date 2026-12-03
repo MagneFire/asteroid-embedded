@@ -170,8 +170,11 @@
 #define GPIO_COUNT    (chip->gpios)
 #define PMIC_ADDR_MAX 0xfffffu
 #define PMIC_VADC     1
-#define UI_HEAP_START (board->bt.wcnss ? WCNSS_8009_END : UI_HEAP_BASE)
-#define WDT_MAX_MS    (0x0fffffffu / SLEEP_CLK_HZ * 1000u) /* about 2.3 hours */
+#define UI_HEAP_HIGH  (board->hole_end > UI_HEAP_BASE)
+#define UI_HEAP_START \
+	(UI_HEAP_HIGH ? UI_HEAP_HIGH_BASE : board->bt.wcnss ? WCNSS_8009_END : UI_HEAP_BASE)
+#define UI_HEAP_END ((UI_HEAP_HIGH ? UI_HEAP_HIGH_BASE : UI_HEAP_BASE) + UI_HEAP_SIZE)
+#define WDT_MAX_MS  (0x0fffffffu / SLEEP_CLK_HZ * 1000u) /* about 2.3 hours */
 
 #ifndef __ASSEMBLER__
 enum spm_mode {

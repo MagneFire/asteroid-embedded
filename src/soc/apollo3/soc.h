@@ -4,6 +4,7 @@
 #include "memmap.h"
 
 #define UI_HEAP_START UI_HEAP_BASE
+#define UI_HEAP_END   (UI_HEAP_BASE + UI_HEAP_SIZE)
 
 #define RSTGEN_BASE    0x40000000u
 #define CLKGEN_BASE    0x40004000u

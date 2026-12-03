@@ -41,6 +41,19 @@ void mmu_init(void)
 	isb();
 }
 
+/* With the MMU on: table walks do not look in the cache, and the TLB may
+ * hold the old entries. */
+void mmu_unmap(uint32_t from, uint32_t to)
+{
+	for (uint32_t a = from >> 20; a < (to >> 20); a++)
+		__mmu_l1[a] = 0;
+	dcache_clean_range(&__mmu_l1[from >> 20], ((to - from) >> 20) * 4);
+	__asm__ volatile("mcr p15, 0, %0, c8, c7, 0" ::"r"(0)); /* TLBIALL */
+	__asm__ volatile("mcr p15, 0, %0, c7, c5, 6" ::"r"(0)); /* BPIALL */
+	dsb();
+	isb();
+}
+
 #define CACHE_LINE 64u
 
 void dcache_clean_range(const void *addr, uint32_t size)

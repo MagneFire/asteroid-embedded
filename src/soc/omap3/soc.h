@@ -4,6 +4,7 @@
 #include "memmap.h"
 
 #define UI_HEAP_START UI_HEAP_BASE
+#define UI_HEAP_END   (UI_HEAP_BASE + UI_HEAP_SIZE)
 
 /* System control module: the pads and the scratchpad the bootloader
  * reads after a reset. */
