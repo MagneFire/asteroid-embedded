@@ -192,7 +192,7 @@ static uint32_t rx_avail(void)
 
 static int request(uint32_t set, uint32_t type, uint32_t id, const uint32_t *kvp, unsigned nkvp)
 {
-	if (!ready)
+	if (!ready || ((type == RPM_LDOA || type == RPM_SMPA || type == RPM_VSA) && !pmic_known()))
 		return -1;
 	uint32_t pkt[5 + 7 + 3 * 4];
 	unsigned n = 0;

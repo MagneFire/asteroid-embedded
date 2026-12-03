@@ -1,7 +1,8 @@
-/* PM8226 or PM8916 on SPMI slave 0. The PON block (peripheral 0x08) records why the
- * chip powered on and decides what a PS_HOLD drop does: configured here as
- * a warm reset so DRAM, and with it the persistent log, survives every
- * reboot the firmware or the watchdog causes. */
+/* PM8226, PM8916 or PM660 on SPMI slave 0. The PON block (peripheral
+ * 0x08) records why the chip powered on and decides what a PS_HOLD drop
+ * does: configured here as a warm reset so DRAM, and with it the
+ * persistent log, survives every reboot the firmware or the watchdog
+ * causes. */
 #include <string.h>
 #include "asteroid.h"
 #include "storage/emmc.h"
@@ -16,6 +17,12 @@
 
 #define REVID_TYPE             0x000104
 #define REVID_SUBTYPE          0x000105
+#define REVID_TYPE_PMIC        0x51
+#define REVID_SUBTYPE_PM8226   0x04
+#define REVID_SUBTYPE_PM8916   0x0b
+#define REVID_SUBTYPE_PM660    0x1b
+#define PON_PERPH_SUBTYPE      0x000805
+#define PON_GEN2_PRIMARY       0x04
 #define PON_REASON1            0x000808
 #define PON_WARM_RESET_REASON1 0x00080a
 #define PON_WARM_RESET_REASON2 0x00080b
@@ -33,8 +40,11 @@
 #define RESET_TYPE_WARM        0x1
 #define RESET_TYPE_SHUTDOWN    0x4
 #define S2_RESET_EN            BIT(7)
-#define SMPS2_MODE             0x011745
-#define SMPS_MODE_AUTO         0x40
+/* 10 sleep clock cycles with the reset off before its type changes, with
+ * qpnp-power-on's 50% margin for the internal clock. */
+#define PS_HOLD_WAIT_US 500
+#define SMPS2_MODE      0x011745
+#define SMPS_MODE_AUTO  0x40
 
 static char reason[256];
 
@@ -45,6 +55,34 @@ static const char *const pon_names[8] = { "hard-reset", "smpl", "rtc", "dc",
 static const char *const off_names1[8] = { "soft", "ps-hold",   "pmic-wd", "gp1",
 					   "gp2",  "kpd+resin", "resin",   "kpd" };
 static const char *const off_names2[8] = { 0, 0, 0, "charger", "tft", "uvlo", "otst3", "stage3" };
+
+/* The PM660's second generation PON block keeps them elsewhere, with the
+ * faults and the stage 3 reset apart from the power-off reasons. */
+#define PON_GEN2_REASON1            0x0008c0
+#define PON_GEN2_WARM_RESET_REASON1 0x0008c2
+#define PON_GEN2_POFF_REASON1       0x0008c5
+#define PON_GEN2_OFF_REASON         0x0008c7
+#define PON_GEN2_FAULT_REASON1      0x0008c8
+#define PON_GEN2_FAULT_REASON2      0x0008c9
+#define PON_GEN2_S3_RESET_REASON    0x0008ca
+static const char *const fault_names1[8] = { "gp-fault0", "gp-fault1", "gp-fault2", "gp-fault3",
+					     "mbg",       "ovlo",      "uvlo",      "avdd-rb" };
+static const char *const fault_names2[8] = {
+	0, 0, 0, "fault-n", "pbs-wd", "pbs-nack", "restart-pon", "otst3"
+};
+static const char *const s3_names[8] = { 0, 0, 0, 0, "fault-n", "pbs-wd", "pbs-nack", "kpd/resin" };
+
+static enum pmic_model model;
+
+bool pmic_pm660(void)
+{
+	return model == PMIC_PM660;
+}
+
+bool pmic_known(void)
+{
+	return model != PMIC_UNKNOWN;
+}
 
 static void names(char *s, size_t cap, uint8_t bits, const char *const *table)
 {
@@ -73,14 +111,13 @@ static void key_reset(uint16_t ms)
 		 s1_ms[i]);
 }
 
-void pmic_init(void)
+static void reasons_gen1(void)
 {
-	uint8_t type = pmic_read(REVID_TYPE), sub = pmic_read(REVID_SUBTYPE);
 	uint8_t pon = pmic_read(PON_REASON1);
 	uint8_t warm1 = pmic_read(PON_WARM_RESET_REASON1),
 		warm2 = pmic_read(PON_WARM_RESET_REASON2);
 	uint8_t poff1 = pmic_read(PON_POFF_REASON1), poff2 = pmic_read(PON_POFF_REASON2);
-	snprintf(reason, sizeof reason, "pmic type %02x.%02x pon %02x", type, sub, pon);
+	snprintf(reason + strlen(reason), sizeof reason - strlen(reason), " pon %02x", pon);
 	names(reason, sizeof reason, pon, pon_names);
 	snprintf(reason + strlen(reason), sizeof reason - strlen(reason), " warm %02x%02x", warm1,
 		 warm2);
@@ -90,15 +127,61 @@ void pmic_init(void)
 		 poff2);
 	names(reason, sizeof reason, poff1, off_names1);
 	names(reason, sizeof reason, poff2, off_names2);
+}
+
+static void reasons_gen2(void)
+{
+	uint8_t pon = pmic_read(PON_GEN2_REASON1), warm = pmic_read(PON_GEN2_WARM_RESET_REASON1);
+	uint8_t off = pmic_read(PON_GEN2_OFF_REASON), poff = pmic_read(PON_GEN2_POFF_REASON1);
+	uint8_t fault1 = pmic_read(PON_GEN2_FAULT_REASON1),
+		fault2 = pmic_read(PON_GEN2_FAULT_REASON2),
+		s3 = pmic_read(PON_GEN2_S3_RESET_REASON);
+	snprintf(reason + strlen(reason), sizeof reason - strlen(reason), " pon %02x", pon);
+	names(reason, sizeof reason, pon, pon_names);
+	snprintf(reason + strlen(reason), sizeof reason - strlen(reason), " warm %02x", warm);
+	names(reason, sizeof reason, warm, off_names1);
+	snprintf(reason + strlen(reason), sizeof reason - strlen(reason), " off %02x poff %02x",
+		 off, poff);
+	names(reason, sizeof reason, poff, off_names1);
+	snprintf(reason + strlen(reason), sizeof reason - strlen(reason), " fault %02x%02x", fault1,
+		 fault2);
+	names(reason, sizeof reason, fault1, fault_names1);
+	names(reason, sizeof reason, fault2, fault_names2);
+	snprintf(reason + strlen(reason), sizeof reason - strlen(reason), " s3 %02x", s3);
+	names(reason, sizeof reason, s3, s3_names);
+}
+
+void pmic_init(void)
+{
+	uint8_t type = 0, sub = 0;
+	int err = spmi_read(REVID_TYPE, &type, 1);
+	if (!err)
+		err = spmi_read(REVID_SUBTYPE, &sub, 1);
+	if (!err && type == REVID_TYPE_PMIC)
+		model = sub == REVID_SUBTYPE_PM8226 ? PMIC_PM8226 :
+			sub == REVID_SUBTYPE_PM8916 ? PMIC_PM8916 :
+			sub == REVID_SUBTYPE_PM660  ? PMIC_PM660 :
+						      PMIC_UNKNOWN;
+	/* Its regulators are numbered and sized per model: L8 is 2.9 V on
+	 * a PM8916 and 1.8 V on a PM660. */
+	if (!model)
+		log_printf("pmic: type %02x.%02x not known (error %d), no rail votes, ADC or "
+			   "cluster collapse\n",
+			   type, sub, err);
+	snprintf(reason, sizeof reason, "pmic type %02x.%02x", type, sub);
+	if (pmic_read(PON_PERPH_SUBTYPE) == PON_GEN2_PRIMARY)
+		reasons_gen2();
+	else
+		reasons_gen1();
 
 	pmic_write(PON_PS_HOLD_RESET_CTL2, 0);
-	delay_us(300);
+	delay_us(PS_HOLD_WAIT_US);
 	pmic_write(PON_PS_HOLD_RESET_CTL, RESET_TYPE_WARM);
 	pmic_write(PON_PS_HOLD_RESET_CTL2, S2_RESET_EN);
 	snprintf(reason + strlen(reason), sizeof reason - strlen(reason), " ps_hold %02x/%02x",
 		 pmic_read(PON_PS_HOLD_RESET_CTL), pmic_read(PON_PS_HOLD_RESET_CTL2));
 
-	if (chip == &chip_8026)
+	if (chip == &chip_8026 && model == PMIC_PM8226)
 		pmic_write(SMPS2_MODE, SMPS_MODE_AUTO);
 	if (board->key_reset_ms)
 		key_reset(board->key_reset_ms);
@@ -144,7 +227,7 @@ void boot_reason_add(const char *s)
 void power_off_arm(void)
 {
 	pmic_write(PON_PS_HOLD_RESET_CTL2, 0);
-	delay_us(300);
+	delay_us(PS_HOLD_WAIT_US);
 	pmic_write(PON_PS_HOLD_RESET_CTL, RESET_TYPE_SHUTDOWN);
 	pmic_write(PON_PS_HOLD_RESET_CTL2, S2_RESET_EN);
 }
@@ -359,6 +442,9 @@ void rtc_write(uint32_t secs)
 
 int pmic_vadc_raw(uint8_t chan, uint8_t settle)
 {
+	/* The PM660's ADC at 0x3100 is a VADC_HC, with other registers. */
+	if (model != PMIC_PM8226 && model != PMIC_PM8916)
+		return -1;
 	pmic_write(VADC_MODE_CTRL, 0);
 	pmic_write(VADC_CHAN_SEL, chan);
 	pmic_write(VADC_DIG_PARAM, 1 << 2);
@@ -600,9 +686,12 @@ bool pmic_charging(void)
 			    pmic_read(SMBB_BAT_IF + SMBB_RT_STS));
 }
 
+/* The PM660's USB input reports a cable in with its plug-in bit. */
+#define USB_IN (model == PMIC_PM660 ? BIT(4) : USB_RT_VALID)
+
 bool vbus_present(void)
 {
-	return pmic_read(SMBB_USB + SMBB_RT_STS) & USB_RT_VALID;
+	return pmic_read(SMBB_USB + SMBB_RT_STS) & USB_IN;
 }
 
 /* The USB path's valid interrupt on its rising edge only, so a cable
@@ -620,11 +709,11 @@ void vbus_irq_init(void)
 		log_printf("pmic: no interrupt mapping for USB\n");
 		return;
 	}
-	pmic_write(USB_INT_SET_TYPE, pmic_read(USB_INT_SET_TYPE) | USB_RT_VALID);
-	pmic_write(USB_INT_POLARITY_HIGH, pmic_read(USB_INT_POLARITY_HIGH) | USB_RT_VALID);
-	pmic_write(USB_INT_POLARITY_LOW, pmic_read(USB_INT_POLARITY_LOW) & ~USB_RT_VALID);
-	pmic_write(USB_INT_LATCHED_CLR, USB_RT_VALID);
-	pmic_write(USB_INT_EN_SET, USB_RT_VALID);
+	pmic_write(USB_INT_SET_TYPE, pmic_read(USB_INT_SET_TYPE) | USB_IN);
+	pmic_write(USB_INT_POLARITY_HIGH, pmic_read(USB_INT_POLARITY_HIGH) | USB_IN);
+	pmic_write(USB_INT_POLARITY_LOW, pmic_read(USB_INT_POLARITY_LOW) & ~USB_IN);
+	pmic_write(USB_INT_LATCHED_CLR, USB_IN);
+	pmic_write(USB_INT_EN_SET, USB_IN);
 	spmi_irq_clear(usb_apid, spmi_irq_status(usb_apid));
 	spmi_irq_enable(usb_apid, true);
 }
@@ -635,7 +724,7 @@ bool vbus_irq(void)
 	if (!usb_irq)
 		return false;
 	usb_irq = false;
-	pmic_write(USB_INT_LATCHED_CLR, USB_RT_VALID);
+	pmic_write(USB_INT_LATCHED_CLR, USB_IN);
 	spmi_irq_clear(usb_apid, spmi_irq_status(usb_apid));
 	spmi_irq_enable(usb_apid, true);
 	return true;

@@ -191,6 +191,18 @@ void spmi_irq_enable(int apid, bool on);
 uint32_t spmi_irq_status(int apid);
 void spmi_irq_clear(int apid, uint32_t bits);
 void pmic_init(void);
+
+enum pmic_model {
+	PMIC_UNKNOWN,
+	PMIC_PM8226,
+	PMIC_PM8916,
+	PMIC_PM660
+};
+
+/* The PMIC is a PM660 rather than a PM8226 or PM8916, once pmic_init ran. */
+bool pmic_pm660(void);
+/* Its ID was read and is one of those: rail votes need it. */
+bool pmic_known(void);
 /* Adds what the bootloader says to the PMIC's boot reason. */
 void boot_reason_add(const char *s);
 uint32_t pmic_battery_mv(void);
