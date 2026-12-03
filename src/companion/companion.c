@@ -229,7 +229,9 @@ static void set_time(const struct proto_time *t)
 
 static bool reply(uint16_t chan, unsigned now_mode, unsigned before)
 {
-	struct proto_reply r = { now_mode, before, reboot_reason, { 0, zone_min } };
+	struct proto_reply r = {
+		now_mode, before, reboot_reason, { 0, zone_min }, PROTO_AE_VERSION
+	};
 	if (rtc_valid())
 		r.time.time = (int32_t)(rtc_read() - (uint32_t)(zone_min * 60));
 	uint8_t body[REPLY_MAX - 8];

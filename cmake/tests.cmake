@@ -124,6 +124,7 @@ host_test(companion SOC apollo3
   SOURCES src/companion/wire.c src/companion/proto.c src/companion/link.c src/companion/companion.c
           src/companion/sensors.c src/sensors/compass.c src/sensors/fusion.c src/input/haptics.c
           src/input/haptics_aw8624.c)
+host_test(snshub_proto BUILTINS SOURCES src/companion/wire.c src/companion/proto.c)
 host_test(apollo3_timer SOC apollo3 MMIO SOURCES src/soc/apollo3/timer.c)
 host_test(apollo3_fault SOC apollo3 MMIO SOURCES src/storage/kv.c src/lib/crc32.c)
 host_test(swdwake SOC apollo3 MMIO SOURCES src/soc/apollo3/swdwake.c src/sched.c)

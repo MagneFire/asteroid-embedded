@@ -6,6 +6,8 @@
 #define BYTES           2
 #define FIXED32         5
 #define BATTERY_CMD     17
+#define OOBE_DONE       1
+#define BOOT_COMPLETED  2
 #define RESET_PIN       (1u << 0)
 #define RESET_POWER_ON  (1u << 1)
 #define RESET_BROWN_OUT (1u << 2)
@@ -227,6 +229,7 @@ int proto_reply_put(uint8_t *out, unsigned cap, const struct proto_reply *r)
 		put_bytes(&w, 4, t, tw.n);
 	}
 	put_int(&w, 5, r->reboot);
+	put_int(&w, 15, r->ae_proto);
 	return w.full ? -1 : (int)w.n;
 }
 
@@ -319,4 +322,160 @@ unsigned proto_sns_report(uint8_t *out, unsigned cap, const struct proto_sns_eve
 		put_bytes(&w, 2, ev, ew.n);
 	}
 	return w.full ? 0 : w.n;
+}
+
+static void put_time(struct writer *w, unsigned num, unsigned time_field,
+		     const struct proto_time *t)
+{
+	uint8_t b[16];
+	struct writer tw = { b, 0, sizeof b, false };
+	put_int(&tw, time_field, t->time);
+	put_int(&tw, 3, proto_zigzag(t->zone_min));
+	put_bytes(w, num, b, tw.n);
+}
+
+int proto_work_mode_put(uint8_t *out, unsigned cap, unsigned mode, const struct proto_time *t)
+{
+	struct writer w = { out, 0, cap, false };
+	put_int(&w, 1, mode);
+	put_time(&w, 2, 1, t);
+	return w.full ? -1 : (int)w.n;
+}
+
+int proto_battery_put(uint8_t *out, unsigned cap, unsigned percent)
+{
+	struct writer w = { out, 0, cap, false };
+	uint8_t b[8];
+	struct writer bw = { b, 0, sizeof b, false };
+	put_int(&bw, 2, percent > 100 ? 100 : percent);
+	put_int(&w, 1, BATTERY_CMD);
+	put_bytes(&w, 15, b, bw.n);
+	return w.full ? -1 : (int)w.n;
+}
+
+int proto_oobe_put(uint8_t *out, unsigned cap)
+{
+	struct writer w = { out, 0, cap, false };
+	put_int(&w, 1, OOBE_DONE);
+	return w.full ? -1 : (int)w.n;
+}
+
+int proto_boot_put(uint8_t *out, unsigned cap, const struct proto_time *t)
+{
+	struct writer w = { out, 0, cap, false };
+	uint8_t oobe[4];
+	int n = proto_oobe_put(oobe, sizeof oobe);
+	put_int(&w, 1, BOOT_COMPLETED);
+	put_bytes(&w, 2, oobe, (unsigned)n);
+	put_time(&w, 3, 1, t);
+	return w.full ? -1 : (int)w.n;
+}
+
+bool proto_reply_get(const uint8_t *p, unsigned n, struct proto_reply *r)
+{
+	struct reader rd = reader(p, n);
+	struct field f;
+	bool ok = true;
+	*r = (struct proto_reply){ 0 };
+	while (ok && next(&rd, &f))
+		if (f.num == 1 && f.type == VARINT)
+			r->mode = (unsigned)f.v;
+		else if (f.num == 3 && f.type == VARINT)
+			r->last_mode = (unsigned)f.v;
+		else if (f.num == 4 && f.bytes)
+			ok = time_get(f.bytes, f.len, 2, &r->time);
+		else if (f.num == 5 && f.type == VARINT)
+			r->reboot = (unsigned)f.v;
+		else if (f.num == 15 && f.type == VARINT)
+			r->ae_proto = (unsigned)f.v;
+	return ok && !rd.bad;
+}
+
+int proto_sns_cmd_put(uint8_t *out, unsigned cap, const struct proto_sns_cmd *c)
+{
+	uint8_t b[32];
+	struct writer w = { out, 0, cap, false }, bw = { b, 0, sizeof b, false };
+	unsigned field;
+	put_fixed(&bw, 1, c->handle, 4);
+	if (c->op == PROTO_SNS_ACTIVATE) {
+		field = 5;
+		put_varint(&bw, 2 << 3 | VARINT);
+		put_varint(&bw, c->enable);
+		put_fixed(&bw, 3, c->time_ns, 8);
+	} else if (c->op == PROTO_SNS_BATCH) {
+		field = 4;
+		put_fixed(&bw, 2, c->period_ns, 8);
+		put_fixed(&bw, 3, c->latency_ns, 8);
+	} else if (c->op == PROTO_SNS_FLUSH)
+		field = 3;
+	else
+		return -1;
+	put_int(&w, 1, c->op);
+	put_bytes(&w, field, b, bw.n);
+	return w.full ? -1 : (int)w.n;
+}
+
+/* SensorsRawData's vector (four words) or scalar, or SensorsCustData's
+ * heart rate. */
+static bool event_data(const uint8_t *p, unsigned n, bool custom, struct proto_sns_event *e)
+{
+	struct reader r = reader(p, n);
+	struct field f;
+	bool ok = true;
+	while (ok && next(&r, &f)) {
+		if (!custom && f.num == 1 && f.bytes) {
+			struct reader v = reader(f.bytes, f.len);
+			struct field g;
+			while (next(&v, &g))
+				if (g.num >= 1 && g.num <= 4 && g.type == FIXED32)
+					e->word[g.num - 1] = (uint32_t)g.v;
+			ok = !v.bad;
+		} else if (!custom && f.num == 2 && f.type == FIXED32)
+			e->word[0] = (uint32_t)f.v;
+		else if (custom && f.num == 3 && f.bytes) {
+			struct reader v = reader(f.bytes, f.len);
+			struct field g;
+			while (next(&v, &g))
+				if (g.num == 1 && g.type == FIXED32)
+					e->word[0] = (uint32_t)g.v;
+				else if (g.num == 2 && g.type == VARINT)
+					e->word[1] = (uint32_t)proto_unzigzag((uint32_t)g.v);
+			ok = !v.bad;
+		}
+	}
+	return ok && !r.bad;
+}
+
+static bool event_get(const uint8_t *p, unsigned n, struct proto_sns_event *e)
+{
+	struct reader r = reader(p, n);
+	struct field f;
+	bool ok = true;
+	*e = (struct proto_sns_event){ 0 };
+	while (ok && next(&r, &f))
+		if (f.num == 1 && f.type == FIXED32)
+			e->handle = (uint32_t)f.v;
+		else if (f.num == 2 && f.type == FIXED64)
+			e->time_ns = f.v;
+		else if ((f.num == 3 || f.num == 4) && f.bytes)
+			ok = event_data(f.bytes, f.len, f.num == 4, e);
+	return ok && !r.bad;
+}
+
+int proto_sns_report_get(const uint8_t *p, unsigned n, struct proto_sns_event *e, unsigned max)
+{
+	struct reader r = reader(p, n);
+	struct field f;
+	unsigned count = 0;
+	while (next(&r, &f)) {
+		if (f.num != 2 || !f.bytes)
+			continue;
+		struct proto_sns_event ev;
+		if (!event_get(f.bytes, f.len, &ev))
+			return -1;
+		if (count < max)
+			e[count] = ev;
+		count++;
+	}
+	return r.bad ? -1 : (int)(count < max ? count : max);
 }

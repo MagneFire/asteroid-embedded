@@ -1088,11 +1088,12 @@ static void companion_scenario(void)
 	wait_ms(5000);
 	CHECK(!levels[UP_INT] && !kv_sets && display_lent);
 
-	/* A 373 without a time, on a channel past the framework's: an empty
-	 * 377 on channel 1. */
+	/* A 373 without a time, on a channel past the framework's: a 377
+	 * with only ae_proto on channel 1. */
 	ap_write(7, 373, NULL, 0);
 	companion_pass();
-	CHECK(ap_take(&m, copy) && m.id == PROTO_REPLY && m.chan == 1 && m.len == 0);
+	CHECK(ap_take(&m, copy) && m.id == PROTO_REPLY && m.chan == 1 && m.len == 2 &&
+	      m.body[0] == 0x78 && m.body[1] == PROTO_AE_VERSION);
 	companion_pass();
 	CHECK(display_lent && !kv_sets);
 
@@ -2426,6 +2427,12 @@ int main(void)
 	ap_parse(out, n, &a);
 	CHECK(a.mode == 0 && a.last_mode == 2 && a.reboot == 0 && a.time == 0);
 	CHECK(proto_reply_put(out, 1, &r) == -1);
+	/* The backend skips ae_proto. */
+	r.ae_proto = PROTO_AE_VERSION;
+	n = proto_reply_put(out, sizeof out, &r);
+	CHECK(n == 4 && out[2] == 0x78 && out[3] == PROTO_AE_VERSION);
+	ap_parse(out, n, &a);
+	CHECK(a.mode == 0 && a.last_mode == 2 && a.reboot == 0 && a.time == 0);
 	/* Every field at 0 is an empty body, not a failure. */
 	r = (struct proto_reply){
 		PROTO_MODE_NORMAL, PROTO_MODE_NORMAL, PROTO_REBOOT_DEBUG, { 0, 0 }

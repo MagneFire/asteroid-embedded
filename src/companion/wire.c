@@ -99,6 +99,42 @@ void wire_read_slice(unsigned total, unsigned n, unsigned *off, unsigned *direct
 	*fifo = left < WIRE_READ_FIFO ? left : WIRE_READ_FIFO;
 }
 
+void wire_write_part(const uint8_t *frame, unsigned total, unsigned n,
+		     uint8_t part[WIRE_WRITE_PART])
+{
+	unsigned off = n * WIRE_WRITE_PART, k = off < total ? total - off : 0;
+	if (k > WIRE_WRITE_PART)
+		k = WIRE_WRITE_PART;
+	memcpy(part, frame + off, k);
+	memset(part + k, 0, WIRE_WRITE_PART - k);
+}
+
+enum wire_rx_state wire_read_part(struct wire_rx *r, const uint8_t read[WIRE_READ_SPAN],
+				  enum wire_error *err)
+{
+	if (!r->got) {
+		enum wire_error e = wire_header_get(read, &r->h);
+		if (e != WIRE_OK) {
+			*err = e;
+			return WIRE_RX_BAD;
+		}
+		r->want = WIRE_HEADER + r->h.len;
+	}
+	unsigned off, direct, fifo;
+	wire_read_slice(r->want, r->got / WIRE_READ_PART, &off, &direct, &fifo);
+	memcpy(r->buf + off, read, direct);
+	memcpy(r->buf + off + direct, read + WIRE_READ_FIFO_AT, fifo);
+	r->got = off + direct + fifo;
+	if (r->got < r->want)
+		return WIRE_RX_MORE;
+	if (wire_sum(r->buf + WIRE_HEADER, r->h.len) != r->h.sum) {
+		*err = WIRE_BAD_SUM;
+		return WIRE_RX_BAD;
+	}
+	*err = WIRE_OK;
+	return WIRE_RX_DONE;
+}
+
 bool wire_seq_take(struct wire_seq *s, const struct wire_header *h)
 {
 	if (h->seq != s->expect && !(h->flags & WIRE_FLAG_RESYNC) && !s->resync) {

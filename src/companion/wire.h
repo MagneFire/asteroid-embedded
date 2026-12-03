@@ -76,6 +76,18 @@ enum wire_rx_state wire_rx_part(struct wire_rx *r, const uint8_t *part, enum wir
  * bytes, which follow them in the frame. */
 void wire_read_slice(unsigned total, unsigned n, unsigned *off, unsigned *direct, unsigned *fifo);
 
+/* The AP's side: one read of WIRE_READ_SPAN bytes holds the direct
+ * bytes from its start and the FIFO's from WIRE_READ_FIFO_AT. */
+#define WIRE_READ_SPAN    256u
+#define WIRE_READ_FIFO_AT 126u
+
+/* Write part n of a frame of total bytes, the rest of it 0. */
+void wire_write_part(const uint8_t *frame, unsigned total, unsigned n,
+		     uint8_t part[WIRE_WRITE_PART]);
+/* One read of a packet from the MCU, its header in the first. */
+enum wire_rx_state wire_read_part(struct wire_rx *r, const uint8_t read[WIRE_READ_SPAN],
+				  enum wire_error *err);
+
 /* The receiver's sequence: one it does not expect is refused and
  * expected next, unless the header or a fresh start lets it through. */
 struct wire_seq {

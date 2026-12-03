@@ -38,9 +38,14 @@ struct proto_time {
 	int32_t time, zone_min;
 };
 
+/* ae_proto, field 15 of the 377, is this firmware's own: which version
+ * of these messages the MCU speaks, 0 for the vendor's firmware. */
+#define PROTO_AE_VERSION 1
+
 struct proto_reply {
 	unsigned mode, last_mode, reboot;
 	struct proto_time time;
+	unsigned ae_proto;
 };
 
 uint32_t proto_zigzag(int32_t v);
@@ -127,4 +132,22 @@ struct proto_sns_event {
 uint32_t proto_float_bits(float f);
 /* Its length, 0 if cap is too small. */
 unsigned proto_sns_report(uint8_t *out, unsigned cap, const struct proto_sns_event *e, unsigned n);
+
+/* The AP's side of the same messages, as AsteroidOS's coprocessor
+ * service and the sensor HAL write them. Each put gives its length, or
+ * -1 if cap is too small. */
+int proto_work_mode_put(uint8_t *out, unsigned cap, unsigned mode, const struct proto_time *t);
+int proto_battery_put(uint8_t *out, unsigned cap, unsigned percent);
+/* 386, boot completed with the setup done. */
+int proto_boot_put(uint8_t *out, unsigned cap, const struct proto_time *t);
+/* 384, the setup done. */
+int proto_oobe_put(uint8_t *out, unsigned cap);
+/* 377; false if malformed. */
+bool proto_reply_get(const uint8_t *p, unsigned n, struct proto_reply *r);
+/* The command for c's op, from its handle, enable and time, or its
+ * period and latency. */
+int proto_sns_cmd_put(uint8_t *out, unsigned cap, const struct proto_sns_cmd *c);
+/* A ResponseBody's events, up to max of them: how many it has, or -1 if
+ * malformed. A heart rate's status is back in word[1] as an int32. */
+int proto_sns_report_get(const uint8_t *p, unsigned n, struct proto_sns_event *e, unsigned max);
 #endif
