@@ -213,8 +213,9 @@ void wake_pin_falling(unsigned pin, bool on)
 static void mpm_arm(uint64_t wake)
 {
 	volatile uint32_t *v = (volatile uint32_t *)(uintptr_t)VMPM;
-	uint32_t enable[2] = { (touch_wakes ? BIT(MPM_PIN_TOUCH) : 0) | extra_pins[0],
-			       BIT(MPM_PIN_PMIC - 32) | extra_pins[1] };
+	uint32_t enable[2] = { extra_pins[0], BIT(MPM_PIN_PMIC - 32) | extra_pins[1] };
+	if (touch_wakes)
+		enable[MPM_PIN_TOUCH / 32] |= BIT(MPM_PIN_TOUCH % 32);
 	uint32_t polarity[2] = { extra_high[0], BIT(MPM_PIN_PMIC - 32) | extra_high[1] };
 	for (unsigned i = 0; i < 2; i++) {
 		armed[i] = enable[i];
