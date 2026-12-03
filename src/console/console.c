@@ -1391,6 +1391,22 @@ static void cmd_hub(const char *args)
 		    hub_option("turnaround", us) ? "not on this watch" : "set");
 		return;
 	}
+	if (!strncmp(args, "smd ", 4)) {
+		const char *m = args + 4;
+		uint32_t v = !strcmp(m, "off")   ? 0 :
+			     !strcmp(m, "short") ? 2 :
+			     !strcmp(m, "long")  ? 3 :
+						   1;
+		int r = v == 1 ? 0 : hub_option("smd", v);
+		if (v == 1)
+			say("usage: hub smd off|short|long\n");
+		else
+			say("hub: significant motion %s: %s\n", m,
+			    r == -2 ? "not taken by the chip, trying again" :
+			    r       ? "not on this watch" :
+				      "set");
+		return;
+	}
 	if (!strncmp(args, "steps ", 6)) {
 		const char *p = args + 6;
 		uint32_t mg = 0;
@@ -2222,7 +2238,7 @@ static const struct command commands[] = {
 	{ "amp", "", cmd_amp },
 	{ "buzz", "[ms]", cmd_buzz },
 	{ "hub",
-	  "[send <hex bytes> | mode 1|2|3 | timepiece | pressure | mask on|off | turnaround <us> | steps lp|normal|threshold <mg>|wm <bytes>]",
+	  "[send <hex bytes> | mode 1|2|3 | timepiece | pressure | mask on|off | turnaround <us> | steps lp|normal|threshold <mg>|wm <bytes> | smd off|short|long]",
 	  cmd_hub },
 	{ "m4", "rd <bank> <offset> <n> | wr <bank> <offset> <bytes> | pm 0|1", cmd_m4 },
 	{ "touch", "tap <x> <y> | swipe <x0> <y0> <x1> <y1> [ms]", cmd_touch },

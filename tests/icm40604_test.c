@@ -1,6 +1,7 @@
 /* narwhal's steps against a fake ICM-40604 on the host: a motion starts a
  * walk, the FIFO's samples are counted at its watermark, a still watch
- * ends it and wake on motion comes back, with the tilt on or off; a
+ * ends it and wake on motion comes back, with the tilt on or off, or
+ * significant motion instead with the tilt off; a
  * packet the FIFO was not set up for empties it, and a watermark that
  * never comes still gets the steps. */
 #include <math.h>
@@ -174,6 +175,8 @@ static unsigned fifo_n, fifo_at, flushes, count_reads;
 static int16_t now_v[3], wom_v[3];
 static bool walking, bad_next, no_watermark, jolt_next, jolt_in_drain;
 static int fail_reg = -1;
+static uint32_t smd_from;
+static bool smd_armed;
 
 static void raise_int1(void)
 {
@@ -197,7 +200,7 @@ static void motion(double t, double mg[3])
 {
 	mg[0] = walking ? 250 * sin(2 * M_PI * 1.0 * t) : 0;
 	mg[1] = walking ? 150 * sin(2 * M_PI * 1.0 * t + 1) : 0;
-	mg[2] = 1000 + (walking ? 300 * sin(2 * M_PI * 2.0 * t) : 0);
+	mg[2] = 1000 + (walking ? 400 * sin(2 * M_PI * 2.0 * t) : 0);
 }
 
 static void tick(void)
@@ -232,13 +235,26 @@ static void tick(void)
 		regs[0x2d] |= 2;
 		raise_int1();
 	}
+	/* Wake on motion against the sample before, its threshold in 1/256 g;
+	 * significant motion when a second comes 1 s (short) or 3 s (long)
+	 * after a first. Both latch whatever INT1 is routed to. */
 	bool moved = false;
+	int thr = regs[0x54] * 64;
 	for (int i = 0; i < 3; i++)
-		moved |= now_v[i] - wom_v[i] > 40 * 16 || wom_v[i] - now_v[i] > 40 * 16;
+		moved |= now_v[i] - wom_v[i] > thr || wom_v[i] - now_v[i] > thr;
 	memcpy(wom_v, now_v, sizeof wom_v);
-	if (regs[0x66] == 7 && moved) {
+	if (regs[0x57] && moved) {
 		regs[0x59] |= 1;
-		raise_int1();
+		unsigned mode = regs[0x57] & 3, gap = mode == 3 ? 3000 : 1000;
+		if (mode >= 2 && (!smd_armed || now_ms - smd_from > gap + 2000)) {
+			smd_from = now_ms;
+			smd_armed = true;
+		} else if (mode >= 2 && now_ms - smd_from >= gap) {
+			regs[0x59] |= 8;
+			smd_armed = false;
+		}
+		if (regs[0x59] & regs[0x66])
+			raise_int1();
 	}
 }
 
@@ -368,6 +384,31 @@ int main(void)
 	steps = hub_icm40604.steps();
 	run(30000);
 	CHECK(hub_icm40604.steps() - steps >= 50);
+	CHECK(hub_icm40604.tilt_on(true));
+
+	/* Significant motion with the tilt off: a jolt starts no walk, walking
+	 * does, and plain wake on motion is back once it is off. */
+	walking = false;
+	run(25000);
+	CHECK(regs[0x16] == 0);
+	CHECK(hub_icm40604.tilt_on(false));
+	CHECK(hub_icm40604.option("smd", 2) == 0);
+	CHECK(regs[0x57] == 6 && regs[0x66] == 8 && irq_on);
+	jolt_next = true;
+	run(5000);
+	CHECK(regs[0x16] == 0);
+	walking = true;
+	run(5000);
+	CHECK(regs[0x16] == 0x80);
+	walking = false;
+	run(25000);
+	CHECK(regs[0x16] == 0 && regs[0x66] == 8);
+	CHECK(hub_icm40604.option("smd", 0) == 0);
+	CHECK(regs[0x57] == 5 && regs[0x66] == 7);
+	jolt_next = true;
+	run(1000);
+	CHECK(regs[0x16] == 0x80);
+	run(25000);
 	CHECK(hub_icm40604.tilt_on(true));
 
 	/* A motion while the FIFO is read, the walk's last seconds standing

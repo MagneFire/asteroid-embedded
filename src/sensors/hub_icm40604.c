@@ -89,8 +89,11 @@
 /* OR of the axes, each against the previous sample, wake on motion. */
 #define WOM_ON  0x05
 #define WOM_XYZ 0x07
-#define WOM_MG  160
-#define WOM_THR (256 * WOM_MG / 1000)
+/* Significant motion: two motions a short or a long time apart. */
+#define WOM_PREV 0x04
+#define SMD_INT  0x08
+#define WOM_MG   160
+#define WOM_THR  (256 * WOM_MG / 1000)
 
 #define RESET_MS 100
 #define POWER_US 200
@@ -126,6 +129,8 @@ static const struct {
 	int8_t sign;
 } mag_axes[3] = { { 1, -1 }, { 0, -1 }, { 2, -1 } };
 
+static uint8_t smd_mode, wom_src, wom_cfg;
+static uint32_t smd_events;
 static bool ready, tilt_enabled, wom_on, wom_retry, pin_on, tilted, accel_wanted, watching;
 static bool compass_wanted, mag_set, compass_ready;
 static struct compass compass;
@@ -239,6 +244,8 @@ static bool icm40604_init(void)
 			return false;
 		}
 	delay_us(POWER_US);
+	wom_src = WOM_XYZ;
+	wom_cfg = WOM_ON;
 	if (wr(SMD_CONFIG, WOM_ON) || wr(INT_SOURCE1, WOM_XYZ)) {
 		log_printf("motion: icm40604 wake on motion not set\n");
 		return false;
@@ -286,25 +293,34 @@ static void pin_apply(void)
 	}
 }
 
-/* Wake on motion for the tilt, and for steps between walks. */
+/* Wake on motion for the tilt, and for steps between walks: with the
+ * tilt off and smd_mode set, only significant motion starts a walk. */
 static bool wom_apply(void)
 {
 	bool on = ready && (tilt_enabled || (steps_wanted && !stepping));
+	uint8_t src = smd_mode && !tilt_enabled ? SMD_INT : WOM_XYZ;
+	uint8_t cfg = !on ? 0 : src == SMD_INT ? WOM_PREV | smd_mode : WOM_ON;
 	uint8_t junk;
+	/* Off in SMD_CONFIG too, as the vendor does, before another mode. */
 	wom_retry = false;
-	if (on != wom_on) {
-		if (!on && wr(INT_SOURCE1, 0)) {
+	if (on != wom_on || cfg != wom_cfg) {
+		if (wom_on && (wr(INT_SOURCE1, 0) || wr(SMD_CONFIG, 0))) {
 			wom_retry = true;
 			return false;
 		}
+		wom_on = false;
+		wom_cfg = 0;
+		wom_src = 0;
+		watching = false;
 		rd(INT_STATUS2, &junk, 1);
-		if (on && wr(INT_SOURCE1, WOM_XYZ)) {
+		if (on && (wr(SMD_CONFIG, cfg) || wr(INT_SOURCE1, src))) {
 			wom_retry = true;
+			pin_apply();
 			return false;
 		}
 		wom_on = on;
-		if (!on)
-			watching = false;
+		wom_cfg = cfg;
+		wom_src = on ? src : 0;
 	}
 	pin_apply();
 	return true;
@@ -477,14 +493,16 @@ static void icm40604_poll(void)
 		uint8_t st, st2;
 		if (rd(INT_STATUS, &st, 1))
 			return;
+		/* SMD latches the WOM bits too; the route set when they latched counts. */
+		uint8_t src = wom_on ? wom_src : 0;
 		/* Drained first, so a motion during the drain is in st2. */
-		bool wom = wom_on;
 		if (stepping && (st & (INT_FIFO_THS | INT_FIFO_FULL)))
 			fifo_irq(now, st);
 		if (rd(INT_STATUS2, &st2, 1))
 			return;
 		pending = false;
-		if (!wom || !(st2 & WOM_XYZ)) {
+		smd_events += (st2 & SMD_INT) != 0;
+		if (!(st2 & src)) {
 			rearm();
 			return;
 		}
@@ -641,6 +659,13 @@ static int icm40604_option(const char *name, uint32_t v)
 		pedo.threshold_mg = (uint16_t)v;
 		return 0;
 	}
+	/* 0 plain wake on motion, 2 short, 3 long significant motion. */
+	if (!strcmp(name, "smd")) {
+		if (v == 1 || v > 3)
+			return -1;
+		smd_mode = (uint8_t)v;
+		return !ready || wom_apply() ? 0 : -2;
+	}
 	if (!strcmp(name, "steps_wm")) {
 		if (v < 64 || v > STEPS_WM_MAX)
 			return -1;
@@ -669,6 +694,10 @@ static void icm40604_status(say_fn say)
 	    steps_lp ? "low power" : "low noise", walks, batches, fifo_irqs, timer_drains, late,
 	    overflows, bad_packets, fifo_samples, pedo.steps, pedo.rejected, pedo.threshold_mg);
 	say("motion: fifo watermark %u bytes, most seen %u\n", steps_wm, max_bytes);
+	uint8_t smd = 0, src = 0;
+	if (ready && !rd(SMD_CONFIG, &smd, 1) && !rd(INT_SOURCE1, &src, 1))
+		say("motion: smd mode %u, smd_config %02x, int_source1 %02x, %lu smd events\n",
+		    smd_mode, smd, src, smd_events);
 	ak09918_status(say);
 	bmp280_status(say);
 	float a[3] = { -1, 0, 0 };
