@@ -275,13 +275,13 @@ extern const struct battery_driver battery_pmic, battery_pmic_gauge, battery_max
 extern const struct touch_driver touch_rmi4, touch_it7260, touch_mxt, touch_fts, touch_hx852x,
 	touch_tma525, touch_raydium;
 extern const struct hub_driver hub_stm32, hub_em7184, hub_m4, hub_nanohub, hub_lis3dsh, hub_lsm6ds3,
-	hub_lsm6dso, hub_mpu6515, hub_icm40604, hub_em7180, hub_xpro;
+	hub_lsm6dso, hub_mpu6515, hub_icm40604, hub_em7180, hub_xpro, hub_snshub;
 extern const struct motor_driver motor_drv2605, motor_pm8226, motor_ldo, motor_gp_pwm, motor_aw8624,
 	motor_audioh;
 extern const struct backlight_driver backlight_lm3535, backlight_lm3530, backlight_lm36272,
 	backlight_lm3630a;
 extern const struct light_driver light_tsl2584, light_tsl258x, light_m4, light_nanohub,
-	light_al3320, light_bh1721, light_xpro, light_ltr308;
+	light_al3320, light_bh1721, light_xpro, light_ltr308, light_snshub;
 extern const struct wear_driver wear_sx932x, wear_pah8011;
 extern const struct gauge_driver gauge_stc3117, gauge_bq27421, gauge_max17050;
 extern const struct hands_driver hands_sop716;
@@ -639,6 +639,10 @@ struct board {
 		 * that line's MPM pin. */
 		uint8_t read_sync, write_sync, sensor_power, gesture, gesture_mpm;
 		int8_t axes[3];
+		/* An SPI hub that asks to send on up_int and is answered on
+		 * up_ack, and is asked on dn_int to take a packet, which it
+		 * answers on dn_ack. */
+		uint8_t up_int, up_ack, dn_int, dn_ack;
 	} hub_pins;
 	/* The AK09918 magnetometer's bus where it is not on chips_off's. */
 	struct board_i2c mag_i2c;
