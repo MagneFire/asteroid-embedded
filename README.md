@@ -1,75 +1,124 @@
 # asteroid-embedded
 
-Bare-metal firmware for smartwatches: the Qualcomm APQ8026 ones (Huawei
-Watch "sturgeon", ASUS ZenWatch 2 "sparrow", Moto 360 2015 "smelt") and the
-TI OMAP3630 one (Moto 360 2014 "minnow"). No Linux kernel, no root
-filesystem, one image per chip booted over fastboot.
+Bare-metal firmware for smartwatches without a Linux kernel or root
+filesystem.
+Each SoC family uses a single firmware image.
+Application-processor targets boot as an Android boot image using fastboot,
+while the OPPO Watch runs on the Apollo3 Blue Cortex-M4 coprocessor.
+
+## Supported watches
+
+| Preset | SoC | Watches | Output |
+|---|---|---|---|
+| `qcom` | APQ8026 / APQ8009(W) | Huawei Watch (`sturgeon`), ASUS ZenWatch 2 (`sparrow`), Moto 360 2015 (`smelt`), LG G Watch (`dory`), LG G Watch R (`lenok`), TicWatch Pro (`catfish`), ASUS ZenWatch 3 (`swift`), LG Watch W7 (`narwhal`), Huawei Watch 2 (`sawfish`) | `build/qcom/asteroid.img` |
+| `omap3` | TI OMAP3630 | Moto 360 2014 (`minnow`) | `build/omap3/asteroid.img` |
+| `bcm23550` | Broadcom BCM23550 | Sony SmartWatch 3 (`tetra`) | `build/bcm23550/asteroid.img` |
+| `apollo3` | Ambiq Apollo3 Blue | OPPO Watch 41 mm & 46 mm (`beluga`) | `build/apollo3/asteroid.bin` |
 
 ## Build
 
-Needs CMake 4.3 or later, Ninja, `just`, `arm-none-eabi-gcc`, `dtc`,
-Python 3 and Rust (`cargo` on PATH or from Homebrew's rustup, with
-`rustup target add armv7a-none-eabihf`). The user interface in `ui/` is a
-Slint crate, built into a static library by Corrosion and linked into the
-image. Each SoC is a CMake preset with its own build directory; `just`
-holds the commands around the build (`just --list`).
+Clone with submodules (`git submodule update --init --recursive`) to fetch
+`third_party/`.
 
-    just                # build/qcom/asteroid.img for the APQ8026 watches and
-                        # build/omap3/asteroid.img for minnow
-    just build omap3    # only minnow's (qcom only the APQ8026 one)
-    just UI_FAST=ON build qcom     # a UI built in half the time: larger, slower
+Prerequisites: CMake 4.3 or later, Ninja, `just`, `arm-none-eabi-gcc`, `dtc`,
+Python 3 (or `uv`, used automatically when available), and Rust (with
+`rustup target add armv7a-none-eabihf`, and `rustup target add
+thumbv7em-none-eabihf` for `apollo3`).
 
-One image runs on every watch with the same chip. The APQ8026 image holds
-a device tree per watch, each bootloader passes the one with its board-id,
-and the firmware picks the watch from that tree's `compatible`. What
-differs between the chips is in `src/soc/<chip>`; minnow, with no driver for
-its GPU, puts its frames together on the CPU. What differs between the
-watches (pins, buses, panel timing, the battery curve, the Bluetooth
-patch, which drivers it has) is a table per watch in `src/board/<watch>.c`.
-The UI is laid out in fractions of the screen and draws its icons from
-outlines at the size it shows them, so it fits any screen size.
-    just TEST=hang build qcom      # a build that stalls its main loop (watchdog test)
-    just TEST=abort build qcom     # a build that takes a data abort
+Each SoC has a CMake preset and separate build directory.
+Run `just --list` to see all available recipes.
 
-The image carries no vendor firmware. The Adreno A3xx microcode
-(`a330_pm4.fw`, `a330_pfp.fw`), the Bluetooth patch or script and, on
-sparrow, the sensor hub firmware are read at boot from the watch's own
-Android system partition, ext4 or squashfs (the directories are listed in
-each watch's table).
+```sh
+just                           # build qcom, omap3, and bcm23550 in parallel
+just build omap3               # build a single SoC (qcom, omap3, bcm23550, or apollo3)
+just UI_FAST=ON build qcom     # faster UI build (thin LTO, larger binary)
+just TEST=hang build qcom      # hang the main loop (watchdog test)
+just TEST=abort build qcom     # trigger a data abort (fault-record test)
+```
+
+## Architecture
+
+A single image is used for all devices sharing a SoC family.
+The `qcom` image includes a device tree for each model (in a QCDT table and
+appended to the kernel).
+The bootloader passes the matching device tree and the firmware detects the
+board from the `compatible` property.
+SoC-specific code is located in `src/soc/<soc>`, and per-device configuration
+(pins, buses, panel timing, battery curve, Bluetooth patch, and drivers) is
+defined in `src/board/<watch>.c`.
+
+The UI in `ui/` is a `no_std` Slint crate built as a static library using
+Corrosion and linked into the firmware.
+Layout sizes are relative to the screen dimensions so the same build works on
+different display sizes.
+`qcom` uses the Adreno A3xx driver, `omap3` (`minnow`) uses the PowerVR SGX
+driver, and `bcm23550` (`tetra`) and `apollo3` (`beluga`) use CPU rendering.
+
+No vendor firmware is included in the images.
+On application-processor targets, GPU microcode (`a330_pm4.fw`, `a330_pfp.fw`),
+Bluetooth patches or scripts, and sensor-hub firmware are loaded at boot from
+the device partitions (ext4 or squashfs, using the paths in each board table).
 
 ## Run
 
-The watch must sit in fastboot. Sturgeon has lk2nd (built with
-`LK2ND_FORCE_FASTBOOT=1` and `SCRATCH_SIZE=0x0F000000`) flashed to `boot`,
-which also serves the log region after a crash; sparrow's stock bootloader
-boots the image as it is, and `adb reboot bootloader` brings it back.
-Smelt has the image flashed to `boot` (AsteroidOS backup in the notes repo),
-so after a crash it reboots into the firmware by itself and `--attach` shows
-the record; `--serial` and `--adb-serial` pick the watch when several are
-attached (the fastboot and the firmware's adb serial differ).
+### Application-processor targets (`qcom`, `omap3`, `bcm23550`)
 
-    just run            # adb reboot bootloader, fastboot boot, show the log
-    tools/run.py --attach --adb-serial asteroid-smelt   # log and record of a running watch
-    just test           # host tests for the adb and console code
-    tools/run.py --soc omap3 --adb-serial asteroid-minnow   # the same for minnow
-    tools/run.py --pstore --soc omap3   # minnow's log, from its Linux after a reset
+Boot into fastboot, or let `tools/run.py` reboot a running firmware using
+`adb`:
 
-The running firmware is an adb device: `adb shell` gives the command
-console (`help` lists the commands), `adb push`/`adb pull` move files to
-and from a RAM file table, `adb reboot bootloader` returns to fastboot. The firmware
-keeps its log and a fault record in DRAM across a warm reset; when an image
-dies, `tools/run.py` fetches them through `fastboot oem ramoops raw` and
-symbolizes the addresses in the fault record with `addr2line`. Minnow's
-bootloader has no such command, but its Linux kernels keep their own log in
-the region the firmware uses, and show what they find there after a reset
-as files in `/sys/fs/pstore`: a firmware that died resets into whatever is
-installed, and `--pstore` reads its log and record from there.
+```sh
+just run                                                # build qcom, fastboot boot, show log
+just run omap3 --adb-serial asteroid-minnow             # build and run minnow
+tools/run.py --attach --adb-serial asteroid-smelt       # attach to an already running device
+tools/run.py --pstore --soc omap3                       # read minnow log from Linux pstore
+```
+
+Use `--serial` and `--adb-serial` when multiple devices are connected, since
+the fastboot serial and the firmware `asteroid-<board>` adb serial differ.
+
+When running, the firmware provides an `adb` interface: `adb shell` for the
+command console (`help` to list commands), `adb push`/`adb pull` for a RAM
+file table, and `adb reboot bootloader` to return to fastboot.
+Logs and fault records are stored in DRAM across a warm reset.
+After a crash, `tools/run.py` can fetch them using `fastboot oem ramoops raw`
+(supported by `lk2nd`, for example built with `LK2ND_FORCE_FASTBOOT=1` and
+`SCRATCH_SIZE=0x0F000000` on `sturgeon`) and symbolize addresses with
+`addr2line`.
+On targets without that fastboot command (such as `minnow`), `--pstore` can be
+used to read the same region from `/sys/fs/pstore` in Linux after a reset.
+
+### OPPO Watch coprocessor (`apollo3` / `beluga`)
+
+`beluga` has no USB or eMMC on the MCU.
+Flashing and console access use SWD from Linux on the application processor
+via `swdtool`:
+
+```sh
+just build apollo3
+just swdtool                   # cross-compile tools/beluga/swdtool for Linux on beluga
+tools/beluga/run.py flash      # push swdtool and flash build/apollo3/asteroid.bin
+tools/beluga/run.py shell      # interactive console via SWD
+```
+
+## Testing & development
+
+```sh
+just test       # host unit tests (drivers, parsers, GPU, adb, console, apps)
+just lint       # ruff, shellcheck, fmtcheck, clang-format, cargo fmt, clippy
+just format     # format C, Python, and Rust in place
+just preview    # live-reload UI preview in slint-viewer
+```
 
 ## License
 
-GPL-3.0-or-later (see LICENSE). Files taken from other projects keep their
-own license: TinyUSB and its ChipIdea port (MIT), the 5x12 console font
-(BSD, from the Android Open Source Project), the FlatMesh geometry
-(BSD-3-Clause, from qml-asteroid), the Noto Sans font in `ui/fonts/`
-(OFL-1.1) and the Ionicons in `ui/icons/` (MIT, from asteroid-icons-ion,
-resized). Slint is used under its GPL-3.0-only option.
+GPL-3.0-or-later (see [LICENSE](LICENSE)).
+Third-party code and assets keep their respective licenses:
+
+- **TinyUSB** (`third_party/tinyusb`, ChipIdea, Mentor MUSB, and Synopsys DWC2 ports): MIT
+- **Apache Mynewt NimBLE** (`third_party/nimble`): Apache-2.0
+- **Mbed TLS** (`third_party/mbedtls`): Apache-2.0 OR GPL-2.0-or-later
+- **Slint** (`third_party/slint`): GPL-3.0-only
+- **5x12 console font** (`src/display/font5x12.h`, from AOSP): BSD
+- **FlatMesh geometry** (`src/display/flatmesh_geometry.h`, from `qml-asteroid`): BSD-3-Clause
+- **Fonts** (`ui/fonts/`): Noto Sans (OFL-1.1), Raleway (OFL-1.1), Roboto (Apache-2.0)
+- **Icons** (`ui/icons/`, from `asteroid-icons-ion`): MIT
