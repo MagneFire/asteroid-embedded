@@ -331,12 +331,17 @@ int emmc_host_send(struct emmc_cmd *c)
 	return 0;
 }
 
+/* A PM660 feeds the card from L19 and its I/O from L13. */
+static const struct qcom_ldo pm660_vcc = { 19, 2900000 }, pm660_vccq = { 13, 1800000 };
+
 static void rails_on(void)
 {
-	uint32_t vcc[6] = { 0x6e657773, 4, 1, 0x7675, 4, chip->emmc_vcc.uv };
-	uint32_t vccq[6] = { 0x6e657773, 4, 1, 0x7675, 4, chip->emmc_vccq.uv };
-	rpm_request(RPM_LDOA, chip->emmc_vcc.ldo, vcc, 2);
-	rpm_request(RPM_LDOA, chip->emmc_vccq.ldo, vccq, 2);
+	const struct qcom_ldo *c = pmic_pm660() ? &pm660_vcc : &chip->emmc_vcc,
+			      *q = pmic_pm660() ? &pm660_vccq : &chip->emmc_vccq;
+	uint32_t vcc[6] = { 0x6e657773, 4, 1, 0x7675, 4, c->uv };
+	uint32_t vccq[6] = { 0x6e657773, 4, 1, 0x7675, 4, q->uv };
+	rpm_request(RPM_LDOA, c->ldo, vcc, 2);
+	rpm_request(RPM_LDOA, q->ldo, vccq, 2);
 }
 
 int emmc_host_init(struct emmc_info *card)

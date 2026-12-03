@@ -406,7 +406,12 @@ bool cpu_idle_init(void)
 	for (unsigned i = 0; i < ARRAY_SIZE(spm->l2_pmic_data); i++)
 		if (spm->l2_pmic_data[i])
 			writel(spm->l2_pmic_data[i], SAW_L2 + SAW_PMIC_DATA(i));
-	bool apc = apc_level_init();
+	/* The PM660's APC rail is not the PM8916's, and an unknown PMIC's
+	 * is not known at all: the L2 SAW is not given it, and the cluster
+	 * does not collapse. */
+	bool apc = pmic_known() && !pmic_pm660() && apc_level_init();
+	if (!pmic_known() || pmic_pm660())
+		log_printf("spm: no APC rail level for this PMIC, no cluster collapse\n");
 	ready = true;
 	spm_cpu_mode(SPM_CLOCK_GATING);
 	int ret = scm_set_boot_addr(entry_pa(cpu_resume), BIT(0), true);

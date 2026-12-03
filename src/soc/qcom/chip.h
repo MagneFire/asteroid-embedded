@@ -7,6 +7,11 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+struct qcom_ldo {
+	uint8_t ldo;
+	uint32_t uv;
+};
+
 struct qcom_chip {
 	const char *name;
 	uint32_t io_offset; /* add to a physical peripheral address */
@@ -26,10 +31,7 @@ struct qcom_chip {
 	uint32_t sdcc1;
 	uint32_t sdcc1_apps_cbcr, sdcc1_ahb_cbcr, sdcc1_rcgr;
 
-	struct {
-		uint8_t ldo;
-		uint32_t uv;
-	} emmc_vcc, emmc_vccq;
+	struct qcom_ldo emmc_vcc, emmc_vccq; /* on the PM8226 or PM8916 */
 
 	uint32_t usb, usb_bcr, usb_system_cbcr, usb_ahb_cbcr, usb_system_rcgr, usb_phy_bcr,
 		usb_bridge_bcr;

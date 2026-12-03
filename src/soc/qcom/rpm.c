@@ -340,10 +340,10 @@ void rpm_unused_rails_off(void)
 
 #define APCS_CLOCK_SLEEP_ENA_VOTE GCC(chip->sleep_vote)
 
-/* The APQ8009W's logic (CX, PM8916 S1) and memory (MX, L3) rails while
- * awake at the vendor kernel's corners, normal and super turbo: after
- * the RPM has lowered them to retention it raises them only to the
- * active votes. The RPM takes the corner less one. */
+/* The APQ8009W's logic (CX: PM8916 S1, PM660 S2) and memory (MX: PM8916
+ * L3, PM660 S3) rails while awake at the vendor kernel's corners, normal
+ * and super turbo: after the RPM has lowered them to retention it raises
+ * them only to the active votes. The RPM takes the corner less one. */
 #define RPM_KEY_CORNER     0x6e726f63u
 #define CORNER_NONE        1
 #define CORNER_NORMAL      5
@@ -351,8 +351,11 @@ void rpm_unused_rails_off(void)
 
 static void rail_votes(void)
 {
-	static const uint32_t rails[][3] = { { RPM_SMPA, 1, CORNER_NORMAL },
-					     { RPM_LDOA, 3, CORNER_SUPER_TURBO } };
+	static const uint32_t pm8916[2][3] = { { RPM_SMPA, 1, CORNER_NORMAL },
+					       { RPM_LDOA, 3, CORNER_SUPER_TURBO } },
+			      pm660[2][3] = { { RPM_SMPA, 2, CORNER_NORMAL },
+					      { RPM_SMPA, 3, CORNER_SUPER_TURBO } };
+	const uint32_t (*rails)[3] = pmic_pm660() ? pm660 : pm8916;
 	for (unsigned i = 0; i < 2; i++) {
 		uint32_t on[3] = { RPM_KEY_CORNER, 4, rails[i][2] - CORNER_NONE },
 			 off[3] = { RPM_KEY_CORNER, 4, 0 };
