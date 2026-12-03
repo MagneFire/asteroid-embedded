@@ -566,6 +566,12 @@ void hub_timepiece(void)
 		board->hub->timepiece();
 }
 
+void hub_power_off(void)
+{
+	if (HUB(power_off))
+		board->hub->power_off();
+}
+
 int hub_mode(unsigned code)
 {
 	return HUB(mode) ? board->hub->mode(code) : -1;

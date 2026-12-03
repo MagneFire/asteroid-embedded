@@ -5,6 +5,7 @@
  * clears. If PS_HOLD does not take the chip down, the watchdog bite is
  * the second attempt. */
 #include "asteroid.h"
+#include "sensors/hub.h"
 
 void dload_clear(void)
 {
@@ -74,6 +75,8 @@ void reboot(void)
 	events_flush();
 	if (board->fuel_gauge && board->fuel_gauge->power_off)
 		board->fuel_gauge->power_off();
+	if (!reboot_for_fault)
+		hub_power_off();
 	reset_now();
 }
 
