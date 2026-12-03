@@ -22,8 +22,8 @@
 
 #define IO(pa)      (IO_8009_BASE + (pa))
 #define PAS_WCNSS   6
-#define REGION      ((uint8_t *)WCNSS_8009_BASE)
-#define REGION_SIZE (WCNSS_8009_END - WCNSS_8009_BASE)
+#define REGION      ((uint8_t *)region_base())
+#define REGION_SIZE (region_end() - region_base())
 #define SMEM_SIZE   (SMEM_8009_END - SMEM_8009_BASE)
 
 /* The core's power and clock unit, in its PHY block. */
@@ -53,15 +53,10 @@
 #define CRYPTO_VOTES    7u
 #define CBCR_OFF        BIT(31)
 
-/* RPM: the supplies of the core and the RF chip, and the RF chip's
- * crystal buffer. */
+/* RPM: the RF chip's crystal buffer. */
 #define RPM_CLKA     0x616b6c63u
 #define RPM_KEY_SWEN 0x6e657773u
 #define RF_CLK2      5
-#define LDO_PX       7 /* also the crystal and the PLL, 1.8 V */
-#define LDO_DIG      5 /* the RF chip's logic, 1.8 V; the eMMC's I/O too */
-#define LDO_PA       9 /* the RF power amplifier, 3.3 V */
-#define SMPS_RFA     3 /* the RF chip, 1.3 V */
 
 #define SMD_CHANNELS       64
 #define SMEM_PRONTO_REASON 422
@@ -104,6 +99,44 @@
 
 static say_fn say;
 
+/* The supplies of the core and the RF chip in the vendor's order. The
+ * core takes over the RF ones at its proxy unvote; the others have other
+ * users and stay on. */
+struct supply {
+	uint32_t type;
+	uint8_t id;
+	bool rf;
+	uint32_t uv;
+};
+
+static const struct supply pm8916_supplies[] = {
+	{ RPM_LDOA, 7, false, 1800000 }, /* the core's I/O, the crystal and the PLL */
+	{ RPM_LDOA, 5, false, 1800000 }, /* the RF chip's logic; the eMMC's I/O too */
+	{ RPM_LDOA, 9, true, 3300000 },  /* the RF power amplifier */
+	{ RPM_SMPA, 3, true, 1300000 },  /* the RF chip */
+};
+
+static const struct supply pm660_supplies[] = {
+	{ RPM_LDOA, 13, false, 1800000 }, /* the core's I/O, the RF chip's logic; eMMC I/O too */
+	{ RPM_LDOA, 12, false, 1800000 }, /* the crystal and the PLL; DSI and USB too */
+	{ RPM_LDOA, 6, true, 1300000 },   /* the RF chip */
+};
+
+#define SUPPLIES_MAX 4
+_Static_assert(ARRAY_SIZE(pm8916_supplies) <= SUPPLIES_MAX &&
+		       ARRAY_SIZE(pm660_supplies) <= SUPPLIES_MAX,
+	       "more WCNSS supplies than tracked");
+
+static const struct supply *supplies(unsigned *n)
+{
+	if (pmic_pm660()) {
+		*n = ARRAY_SIZE(pm660_supplies);
+		return pm660_supplies;
+	}
+	*n = ARRAY_SIZE(pm8916_supplies);
+	return pm8916_supplies;
+}
+
 /* What the secure world was last told: nothing, an image accepted, the
  * core started, or a stop that failed, after which the core may still
  * run in its memory and nothing is loaded or switched off again. */
@@ -117,13 +150,43 @@ static enum core core;
 
 /* What the probe itself switched on, to switch off again. */
 static struct {
-	bool pins, pa, rfa, rf_clock;
+	bool pins, rf_clock;
+	bool supply[SUPPLIES_MAX];
 	uint32_t crypto_votes;
 } ours;
 static struct smd_chan ctrl;
 static uint8_t mdt[8192] __attribute__((aligned(4096)));
 
 static void note(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+
+static uint32_t region_base(void)
+{
+	return board->bt.wcnss_base ? board->bt.wcnss_base : WCNSS_8009_BASE;
+}
+
+static uint32_t region_end(void)
+{
+	return board->bt.wcnss_base ? board->bt.wcnss_end : WCNSS_8009_END;
+}
+
+/* A region in the board's hole stays unmapped but while it is loaded:
+ * the secure world locks it once the core runs. */
+static bool region_in_hole(void)
+{
+	return region_base() >= HOLE_8009_END && region_end() <= board->hole_end;
+}
+
+static void region_map(bool on)
+{
+	if (!region_in_hole())
+		return;
+	if (on)
+		mmu_map_now(region_base(), region_end(), region_base() + phys_offset, MMU_RAM);
+	else {
+		dcache_clean_invalidate_range(REGION, REGION_SIZE);
+		mmu_unmap(region_base(), region_end());
+	}
+}
 
 static const char *fw_part(void)
 {
@@ -186,10 +249,26 @@ static void wait_ms(uint32_t ms)
 	}
 }
 
-static int smps_on(uint32_t id, uint32_t uv)
+static int supply_on(const struct supply *s)
 {
-	int r = rpm_regulator_voltage(RPM_SMPA, id, uv);
-	return r ? r : rpm_regulator_enable(RPM_SMPA, id, true);
+	if (s->type == RPM_LDOA)
+		return regulator_on(s->id, s->uv);
+	int r = rpm_regulator_voltage(s->type, s->id, s->uv);
+	return r ? r : rpm_regulator_enable(s->type, s->id, true);
+}
+
+static int supply_off(const struct supply *s)
+{
+	return s->type == RPM_LDOA ? regulator_off(s->id) :
+				     rpm_regulator_enable(s->type, s->id, false);
+}
+
+static bool any_supply(void)
+{
+	for (unsigned i = 0; i < SUPPLIES_MAX; i++)
+		if (ours.supply[i])
+			return true;
+	return false;
 }
 
 static int rf_clock(bool on)
@@ -219,14 +298,13 @@ static bool crypto_clocks(bool on)
  * the pins to the RF chip. */
 static bool power_on(void)
 {
-	int fails = !!regulator_on(LDO_PX, 1800000);
-	fails += !!regulator_on(LDO_DIG, 1800000);
-	int r = regulator_on(LDO_PA, 3300000);
-	ours.pa = true;
-	fails += !!r;
-	r = smps_on(SMPS_RFA, 1300000);
-	ours.rfa = true;
-	fails += !!r;
+	unsigned n;
+	const struct supply *s = supplies(&n);
+	int fails = 0;
+	for (unsigned i = 0; i < n; i++) {
+		fails += !!supply_on(&s[i]);
+		ours.supply[i] |= s[i].rf;
+	}
 	for (unsigned g = 40; g <= 44; g++)
 		gpio_config(g, 1, GPIO_INPUT, GPIO_PULL_UP, 6);
 	ours.pins = true;
@@ -333,31 +411,34 @@ static bool load(const struct mdt_image *img)
  * marked, for the next release to try again. */
 static int release_votes(void)
 {
+	unsigned n;
+	const struct supply *s = supplies(&n);
 	crypto_clocks(false);
 	if (ours.rf_clock && !rf_clock(false))
 		ours.rf_clock = false;
-	if (ours.pa && !regulator_off(LDO_PA))
-		ours.pa = false;
-	if (ours.rfa && !rpm_regulator_enable(RPM_SMPA, SMPS_RFA, false))
-		ours.rfa = false;
-	return ours.rf_clock + ours.pa + ours.rfa;
+	int left = ours.rf_clock;
+	for (unsigned i = 0; i < n; i++) {
+		if (ours.supply[i] && !supply_off(&s[i]))
+			ours.supply[i] = false;
+		left += ours.supply[i];
+	}
+	return left;
 }
 
 static void unvote(void)
 {
-	if (!(ours.pa || ours.rfa || ours.rf_clock || ours.crypto_votes))
+	if (!(any_supply() || ours.rf_clock || ours.crypto_votes))
 		return;
 	int fails = release_votes();
-	note("wcnss: proxy unvote, crypto and RF clocks, PA and RF supplies released, %d not acknowledged\n",
+	note("wcnss: proxy unvote, crypto and RF clocks, RF supplies released, %d not acknowledged\n",
 	     fails);
 }
 
 /* Only what the probe switched on, and the pins back to the vendor's
- * sleep setting; L5 and L7 have other users and stay. */
+ * sleep setting; the other supplies have other users and stay. */
 static void power_off(void)
 {
-	if (core != CORE_OFF ||
-	    !(ours.pins || ours.pa || ours.rfa || ours.rf_clock || ours.crypto_votes))
+	if (core != CORE_OFF || !(ours.pins || any_supply() || ours.rf_clock || ours.crypto_votes))
 		return;
 	int fails = release_votes();
 	if (ours.pins) {
@@ -365,7 +446,7 @@ static void power_off(void)
 			gpio_config(g, 1, GPIO_INPUT, GPIO_PULL_DOWN, 2);
 		ours.pins = false;
 	}
-	note("wcnss: crypto and RF clocks, PA and RF supplies off, %d not acknowledged\n", fails);
+	note("wcnss: crypto and RF clocks, RF supplies off, %d not acknowledged\n", fails);
 }
 
 /* The secure world's part: the headers and hash table, the region, the
@@ -398,7 +479,12 @@ static bool boot(void)
 	note("wcnss: memory setup...\n");
 	r = scm_pas_mem_setup(PAS_WCNSS, phys, img.size);
 	note("wcnss: memory setup %08lx + %06lx: %d\n", phys, img.size, r);
-	if (r || !load(&img))
+	if (r)
+		return false;
+	region_map(true);
+	bool loaded = load(&img);
+	region_map(false);
+	if (!loaded)
 		return false;
 	note("wcnss: auth and reset...\n");
 	t0 = time_ms();

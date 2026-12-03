@@ -440,6 +440,9 @@ struct board {
 		uint8_t sleep_mode[12]; /* the 0xfc27 parameters */
 		/* The SoC's own WCNSS core instead of a chip. */
 		bool wcnss;
+		/* Where it is loaded, WCNSS_8009_BASE to WCNSS_8009_END if not
+		 * set. */
+		uint32_t wcnss_base, wcnss_end;
 		const char *wcnss_fw_part, *wcnss_fw_path;
 		const char *wcnss_nv_part, *wcnss_nv_path;
 	} bt;

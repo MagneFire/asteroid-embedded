@@ -53,6 +53,10 @@
  * layout (0x9fa80000). */
 #define HOLE_BELUGA_END   0x0d800000
 #define UI_HEAP_HIGH_BASE 0x14000000
+/* beluga's WCNSS region, its peripheral carve-out at the end of that
+ * hole: mapped only while the firmware is loaded into it. */
+#define WCNSS_BELUGA_BASE 0x0d200000
+#define WCNSS_BELUGA_END  0x0d800000
 
 #define GPU_MEM_BASE 0x1e000000 /* ring buffer, command and vertex memory */
 #define GPU_MEM_SIZE 0x00f00000
@@ -75,6 +79,9 @@ _Static_assert(UI_HEAP_BASE <= WCNSS_8009_BASE && WCNSS_8009_END < UI_HEAP_BASE 
 _Static_assert(UI_HEAP_BASE + UI_HEAP_SIZE <= GPU_MEM_BASE, "UI heap overlaps GPU memory");
 _Static_assert(HOLE_8009_END <= HOLE_BELUGA_END && (HOLE_BELUGA_END & 0xfffff) == 0,
 	       "beluga's hole not a section past the APQ8009W's");
+_Static_assert(HOLE_8009_END <= WCNSS_BELUGA_BASE && WCNSS_BELUGA_END <= HOLE_BELUGA_END &&
+		       (WCNSS_BELUGA_BASE & 0xfffff) == 0 && (WCNSS_BELUGA_END & 0xfffff) == 0,
+	       "beluga's WCNSS region not sections in its hole");
 _Static_assert(HOLE_BELUGA_END <= UI_HEAP_HIGH_BASE &&
 		       0x93200000 - PHYS_OFFSET_8009 <= UI_HEAP_HIGH_BASE,
 	       "high UI heap overlaps beluga's hole or stock ramoops");
