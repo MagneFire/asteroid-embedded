@@ -15,7 +15,7 @@
 #define DSI_MDP_DONE BIT(8)
 
 struct fb fb;
-static bool cmd_mode, kicked, dsi_pending;
+static bool cmd_mode, kicked, dsi_pending, released;
 static uint32_t frames, waits, timeouts;
 static void (*idle_hook)(void);
 
@@ -226,6 +226,11 @@ bool display_init(void)
 {
 	if (!(chip->mdp3 ? mdp3_init() : mdp5_init()))
 		return false;
+	for (unsigned i = 0; i < sizeof board->panel.enable_gpio; i++)
+		if (board->panel.enable_gpio[i]) {
+			gpio_set(board->panel.enable_gpio[i], 1);
+			gpio_config(board->panel.enable_gpio[i], 0, GPIO_OUTPUT, GPIO_PULL_NONE, 2);
+		}
 	if (board->panel.io_ldo && main_panel() &&
 	    regulator_on(board->panel.io_ldo, board->panel.io_uv))
 		log_printf("display: l%u on not acknowledged\n", board->panel.io_ldo);
@@ -538,6 +543,8 @@ void display_flip_untouched(void)
 
 void display_flip(void)
 {
+	if (released)
+		return;
 	display_active();
 	uint32_t *buf = fb.buf[fb.back];
 	dcache_clean_range(buf, fb.stride * fb.height * 4);
@@ -721,6 +728,26 @@ void display_wake(void)
 {
 	display_wake_hidden();
 	display_show();
+}
+
+bool display_showing(void)
+{
+	return !panel_asleep;
+}
+
+void display_release(void)
+{
+	if (!board->panel.lend_gpio || released)
+		return;
+	display_active();
+	pp_wait();
+	gpio_set(board->panel.lend_gpio, 0);
+	released = true;
+}
+
+bool display_released(void)
+{
+	return released;
 }
 
 /* Idle mode keeps the panel showing its memory with fewer colours and

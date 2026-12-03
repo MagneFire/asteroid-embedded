@@ -386,8 +386,13 @@ struct board {
 		uint16_t vio_pad;
 		/* A panel on SPI: the bus, its chip select and rate, the
 		 * data/command line, the lines that switch it on, the
-		 * column its picture starts at and the bytes its ID reads. */
+		 * column its picture starts at and the bytes its ID reads.
+		 * On DSI the lines are held high from the start. */
 		uint8_t spi_bus, spi_cs, spi_mode, dc_gpio, enable_gpio[2];
+		/* The line that hands the panel to a microcontroller while
+		 * low, for it to show the time with the watch off; 0 for
+		 * none. */
+		uint8_t lend_gpio;
 		uint32_t spi_hz;
 		/* The bus's pads, let go of while the application processor
 		 * has the panel. */

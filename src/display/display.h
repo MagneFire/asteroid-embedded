@@ -47,6 +47,17 @@ void display_lend(bool to_ap);
 void display_start_lent(void);
 /* Whether the panel is on and out of sleep with the watch's picture. */
 bool display_showing(void);
+#ifdef SOC_DISPLAY_RELEASE
+/* The panel goes to the microcontroller on the board's lend_gpio for
+ * good: once the last frame is out, nothing here drives it any more. */
+void display_release(void);
+bool display_released(void);
+#else
+static inline bool display_released(void)
+{
+	return false;
+}
+#endif
 
 int dsi_dcs_write(uint8_t cmd, const uint8_t *params, unsigned n);
 /* Commands go out in low power mode while on, as a panel fresh from reset

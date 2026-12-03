@@ -4,6 +4,8 @@
 #ifndef SOC_H
 #define SOC_H
 #include "memmap.h"
+
+#define SOC_DISPLAY_RELEASE 1
 #ifndef __ASSEMBLER__
 #include "chip.h"
 #endif

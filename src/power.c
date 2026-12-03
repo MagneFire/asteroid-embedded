@@ -1148,7 +1148,7 @@ void power_timepiece(void)
 		power_off_arm();
 		reboot();
 	}
-	if (have_display)
+	if (have_display && !display_released())
 		display_sleep();
 	log_printf("timepiece: on the charger, waiting for the power key\n");
 	for (;;) {
