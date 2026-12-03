@@ -435,6 +435,13 @@ struct board {
 	const struct board_therm *therm;
 	uint8_t therm_n;
 
+	/* The thermistor on a PMIC MPP instead of BATT_THERM: its VADC
+	 * channel, the MPP (from 1) and its analog route, and the settling
+	 * time code; a channel of 0 for BATT_THERM. */
+	struct {
+		uint8_t chan, mpp, route, settle;
+	} therm_adc;
+
 	/* The battery on an ADC channel: its pad and function, and the
 	 * mV a full-scale reading stands for through the divider. */
 	struct {

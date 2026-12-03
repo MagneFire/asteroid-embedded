@@ -267,10 +267,10 @@ static void vadc_calibrate(void)
 			       273160);
 }
 
-static int ratiometric_mv(uint8_t chan)
+static int ratiometric_mv(uint8_t chan, uint8_t settle)
 {
 	int gnd = pmic_vadc_raw(CHAN_GND_REF, 0), vdd = pmic_vadc_raw(CHAN_VDD_VADC, 0);
-	int code = pmic_vadc_raw(chan, 2);
+	int code = pmic_vadc_raw(chan, settle);
 	if (gnd < 0 || vdd <= gnd || code < 0)
 		return -1;
 	return (code - gnd) * 1800 / (vdd - gnd);
@@ -286,9 +286,34 @@ static int therm_mv(unsigned i)
 	return board->therm ? board->therm[i].mv : therm[i].mv;
 }
 
+/* An MPP as an analog input onto the VADC's mux, as the vendor's tree
+ * sets it. */
+#define MPP_BASE(n)   (0xa000 + (n) * 0x100)
+#define MPP_MODE_CTL  0x40
+#define MPP_EN_CTL    0x46
+#define MPP_AIN_CTL   0x4a
+#define MPP_MODE_AIN  (4 << 4)
+#define MPP_MASTER_EN BIT(7)
+
+static int therm_mv_read(void)
+{
+	static bool mpp_set;
+	if (!board->therm_adc.chan)
+		return ratiometric_mv(CHAN_BATT_THERM, 2);
+	if (board->therm_adc.mpp && !mpp_set) {
+		uint32_t mpp = MPP_BASE(board->therm_adc.mpp - 1);
+		pmic_write(mpp + MPP_MODE_CTL, MPP_MODE_AIN);
+		pmic_write(mpp + MPP_AIN_CTL, board->therm_adc.route);
+		pmic_write(mpp + MPP_EN_CTL, MPP_MASTER_EN);
+		if (pmic_read(mpp + MPP_EN_CTL) & MPP_MASTER_EN)
+			mpp_set = true;
+	}
+	return ratiometric_mv(board->therm_adc.chan, board->therm_adc.settle);
+}
+
 bool pmic_battery_temp(int *t)
 {
-	int mv = ratiometric_mv(CHAN_BATT_THERM);
+	int mv = therm_mv_read();
 	unsigned n = board->therm ? board->therm_n : ARRAY_SIZE(therm);
 	if (mv < 0)
 		return false;
@@ -867,7 +892,7 @@ void bms_init(void)
 	select_rsense();
 	pmic_iadc_trim();
 	trim_sec = now_sec();
-	int ohm = ratiometric_mv(CHAN_BATT_ID),
+	int ohm = ratiometric_mv(CHAN_BATT_ID, 2),
 	    kohm = ohm > 0 && ohm < 1800 ? 68 * ohm / (1800 - ohm) : 0;
 	const struct board_battery *b = board->battery;
 	cell = &b->cells[0];
