@@ -31,6 +31,7 @@
 #define QUP_ERROR_FLAGS_EN 0x020
 #define QUP_MX_WR_CNT      0x100
 #define QUP_OUT_FIFO       0x110
+#define QUP_MX_INPUT_CNT   0x200
 #define QUP_MX_READ_CNT    0x208
 #define QUP_IN_FIFO        0x218
 #define QUP_I2C_CLK_CTL    0x400
@@ -52,6 +53,7 @@
 #define ERROR_FLAGS          0x7c
 #define I2C_MINI_CORE        (2u << 8)
 #define I2C_N_VAL            0xf
+#define IO_IN_BLOCK          (1u << 12)
 #define IO_PACK_UNPACK       (BIT(14) | BIT(15))
 #define I2C_STATUS_RESET     0xfffffc
 #define I2C_WR_BUFFER_FULL   BIT(0)
@@ -85,7 +87,7 @@ struct bus {
 	struct {
 		volatile bool busy;
 		uint8_t *r;
-		unsigned rn;
+		unsigned rn, ri;
 		uint32_t started;
 		i2c_done_fn done;
 		void *ctx;
@@ -180,13 +182,20 @@ static void qup_irq(struct bus *b)
 	}
 	writel(op & (OP_OUT_SVC | OP_IN_SVC), b->base + QUP_OPERATIONAL);
 	if (b->xfer.rn) {
-		if (!(op & OP_MX_INPUT_DONE))
+		while (b->xfer.ri < b->xfer.rn &&
+		       (readl(b->base + QUP_OPERATIONAL) & OP_IN_NOT_EMPTY)) {
+			uint32_t v = readl(b->base + QUP_IN_FIFO);
+			b->xfer.r[b->xfer.ri++] = (uint8_t)v;
+			if (b->xfer.ri < b->xfer.rn)
+				b->xfer.r[b->xfer.ri++] = (uint8_t)(v >> 16);
+		}
+		if (b->xfer.ri < b->xfer.rn) {
+			if (!(op & OP_MX_INPUT_DONE))
+				return;
+			note(b, "short read", state, st, err, op);
+			reset(b);
+			finish(b, -1);
 			return;
-		uint32_t v = 0;
-		for (unsigned i = 0; i < b->xfer.rn; i++) {
-			if (!(i & 1))
-				v = readl(b->base + QUP_IN_FIFO);
-			b->xfer.r[i] = (uint8_t)((i & 1) ? v >> 16 : v);
 		}
 	} else if (!(op & OP_OUT_SVC) || (op & OP_OUT_NOT_EMPTY)) {
 		return;
@@ -359,8 +368,7 @@ int i2c_start(unsigned qup, uint8_t addr, const uint8_t *w, unsigned wn, uint8_t
 		return I2C_REFUSED;
 	uint16_t e[40];
 	unsigned n = 0;
-	if (wn > ARRAY_SIZE(e) - 4 || rn > 256 || b->fifo_entries < 4 || wn > b->fifo_entries - 4 ||
-	    rn > b->fifo_entries)
+	if (wn > ARRAY_SIZE(e) - 4 || rn > 255 || b->fifo_entries < 4 || wn > b->fifo_entries - 4)
 		return I2C_REFUSED;
 	if (wn) {
 		e[n++] = TAG_START | (uint16_t)(addr << 1);
@@ -379,6 +387,7 @@ int i2c_start(unsigned qup, uint8_t addr, const uint8_t *w, unsigned wn, uint8_t
 	}
 	b->xfer.r = r;
 	b->xfer.rn = rn;
+	b->xfer.ri = 0;
 	b->xfer.done = done;
 	b->xfer.ctx = ctx;
 	b->xfer.started = time_ms();
@@ -388,10 +397,11 @@ int i2c_start(unsigned qup, uint8_t addr, const uint8_t *w, unsigned wn, uint8_t
 	irq_restore(flags);
 	if (reset(b) || poll_state(b, 0, WAIT_MAST_GEN))
 		return fail(b, "not ready", false);
-	writel(IO_PACK_UNPACK, b->base + QUP_IO_MODE);
+	bool in_block = rn >= b->fifo_entries;
+	writel(IO_PACK_UNPACK | (in_block ? IO_IN_BLOCK : 0), b->base + QUP_IO_MODE);
 	writel(rn ? OP_OUT_SVC : 0, b->base + QUP_OPERATIONAL_MASK);
 	if (rn)
-		writel(rn, b->base + QUP_MX_READ_CNT);
+		writel(rn, b->base + (in_block ? QUP_MX_INPUT_CNT : QUP_MX_READ_CNT));
 	if (set_state(b, STATE_RUN))
 		return fail(b, "run", false);
 	writel(b->clk_ctl, b->base + QUP_I2C_CLK_CTL);
