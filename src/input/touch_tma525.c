@@ -241,9 +241,46 @@ static uint32_t tma_next_ms(void)
 	return !asleep && (attention || have_pending) ? 1 : UINT32_MAX;
 }
 
+#ifndef SOC_AP_LINK
+static bool deep;
+
+/* HID SET_POWER to the command register, the state in its first byte. */
+static bool set_power(bool on)
+{
+	const uint8_t cmd[] = { 0x05, 0x00, on ? 0x00 : 0x01, 0x08 };
+	if (i2c_xfer(BUS, ADDR, cmd, sizeof cmd, NULL, 0)) {
+		errors++;
+		return false;
+	}
+	return true;
+}
+#endif
+
+/* Where the AP can take the controller it is left as it is. Elsewhere a
+ * controller that is not to wake the watch sleeps until it is awake; its
+ * reply waits behind the line. */
 static void tma_sleep(bool on, bool wakes)
 {
 	asleep = on;
+#ifndef SOC_AP_LINK
+	if (!up || lent)
+		return;
+	if (on && !wakes && !deep) {
+		if (!set_power(false))
+			return;
+		gpio_irq_enable(GPIO_IRQ, false);
+		wake_pin_touch(false);
+		deep = true;
+		was_down = have_pending = false;
+	} else if (!(on && !wakes) && deep) {
+		if (!set_power(true))
+			return;
+		wake_pin_touch(true);
+		deep = false;
+		gpio_irq_enable(GPIO_IRQ, true);
+		attention = !gpio_get(GPIO_IRQ);
+	}
+#endif
 }
 
 /* As the vendor's firmware lets go of it: reset and interrupt lines
