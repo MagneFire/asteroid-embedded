@@ -19,7 +19,15 @@ static int failures;
 		}                                                      \
 	} while (0)
 
-static const struct board fake_board = { .hub = &hub_stm32 };
+static const struct board fake_board = {
+	.hub = &hub_stm32,
+	.hub_pins = { .wake_mcu = 62, .mcu_wake = 65, .ap_status = 108, .mcu_status = 114 },
+};
+/* An MCU asleep says so on 114 and misses frames until 62 wakes it, 30 ms
+ * after 114 rises; a deaf one does not wake. */
+static bool mcu_stopped, mcu_deaf, wake_high;
+static uint32_t mcu_ready_ms;
+static unsigned frames_missed, health_asks;
 const struct board *board = &fake_board;
 
 static uint32_t now_ms;
@@ -58,11 +66,18 @@ void gpio_config(unsigned n, unsigned func, unsigned dir, unsigned pull, unsigne
 
 void gpio_set(unsigned n, unsigned v)
 {
+	if (n != 62)
+		return;
+	wake_high = v;
+	if (v && mcu_stopped && !mcu_deaf) {
+		mcu_stopped = false;
+		mcu_ready_ms = now_ms + 30;
+	}
 }
 
 unsigned gpio_get(unsigned n)
 {
-	return 0;
+	return n == 114 && !mcu_stopped;
 }
 
 void wake_pin(unsigned pin, bool on, bool high)
@@ -322,6 +337,7 @@ static void request(const uint8_t *m, unsigned n)
 		held_until = now_ms + flush_late_ms;
 		flush_pressure();
 	} else if (m[2] == 0x40 && m[3] == 4) {
+		health_asks++;
 		flush_health();
 	} else if (m[2] == 0x40 && m[3] <= 1) {
 		health_on = m[3] == 0;
@@ -342,6 +358,10 @@ int uart_write(unsigned uart, const uint8_t *p, unsigned n)
 	uint8_t m[64];
 	unsigned k = 0;
 	writes++;
+	if (mcu_stopped || now_ms < mcu_ready_ms) {
+		frames_missed++;
+		return 0;
+	}
 	for (unsigned i = 0; i < n && p[i] != 0x7e; i++)
 		m[k++] = p[i] == 0x7d ? p[++i] ^ 0x20 : p[i];
 	request(m, k - 2);
@@ -601,6 +621,23 @@ int main(void)
 	CHECK(overlaps == 0);
 
 	CHECK(time_with_health == 0);
+	/* The screen on with the MCU asleep: woken first, the flush is taken. */
+	hub_stm32.asleep(true);
+	run(1000);
+	mcu_stopped = true;
+	unsigned asks = health_asks;
+	hub_stm32.asleep(false);
+	run(1000);
+	CHECK(!mcu_stopped && frames_missed == 0 && health_asks == asks + 1 && !wake_high);
+	/* One that does not wake still gets the frame after 30 ms. */
+	hub_stm32.asleep(true);
+	run(1000);
+	mcu_stopped = mcu_deaf = true;
+	hub_stm32.asleep(false);
+	run(1000);
+	CHECK(frames_missed == 1 && !wake_high);
+	mcu_stopped = mcu_deaf = false;
+	run(2000);
 	/* Before midnight the app takes the steps, also asleep. */
 	CHECK(hub_stm32.flush_steps != NULL);
 

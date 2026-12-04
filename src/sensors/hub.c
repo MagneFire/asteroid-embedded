@@ -41,6 +41,7 @@
 #define TRIES            5
 #define MPM_PIN_MCU_WAKE (board->hub_pins.mpm)
 #define WAKE_HOLD_MS     300
+#define MCU_WAKE_MS      30
 
 enum {
 	CH_CONTROL,
@@ -290,11 +291,11 @@ struct request {
 };
 static struct request requests[32];
 static unsigned req_head, req_tail;
-static bool req_sent;
+static bool req_sent, mcu_waking;
 /* A flush's answer is followed by its data: the next request waits for
  * that many event frames too. */
 static unsigned req_events;
-static uint32_t req_t, req_drops;
+static uint32_t req_t, req_drops, mcu_waking_t;
 
 /* Every request goes through here, as the MCU takes one only after its
  * answer to the one before. A flush already waiting does for another. */
@@ -348,12 +349,27 @@ static void requests_run(uint32_t now)
 {
 	if (req_sent && now - req_t >= REPLY_MS) {
 		const struct request *r = &requests[req_tail % ARRAY_SIZE(requests)];
-		log_printf("hub: no %s to tag %02x command %02x\n", req_events ? "data" : "reply",
-			   r->m[2], r->m[3]);
+		log_printf("hub: no %s to tag %02x command %02x, mcu status %u\n",
+			   req_events ? "data" : "reply", r->m[2], r->m[3],
+			   gpio_get(GPIO_MCU_STATUS));
 		req_drops++;
 		request_done();
 	}
 	if (!req_sent && req_tail != req_head && state == S_READY) {
+		/* A sleeping MCU misses the frame: as the vendor does, gpio 62
+		 * wakes it for MCU_WAKE_MS, as 114 rising is not enough. */
+		if (mcu_waking ? now - mcu_waking_t < MCU_WAKE_MS : !gpio_get(GPIO_MCU_STATUS)) {
+			if (!mcu_waking) {
+				gpio_set(GPIO_WAKE_MCU, 1);
+				mcu_waking = true;
+				mcu_waking_t = now;
+			}
+			return;
+		}
+		if (mcu_waking) {
+			gpio_set(GPIO_WAKE_MCU, 0);
+			mcu_waking = false;
+		}
 		const struct request *r = &requests[req_tail % ARRAY_SIZE(requests)];
 		send(r->m, r->n);
 		req_sent = true;
