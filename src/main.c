@@ -198,6 +198,7 @@ void main(uint32_t machtype, const void *fdt)
 	bool have_touch = touch_init();
 	bool have_haptics = haptics_init();
 	bool have_hub = hub_init();
+	wear_init();
 	if (hands_init() && have_ui)
 		ui_set_hands(true);
 	if (crown_init() && have_ui)
@@ -280,7 +281,7 @@ void main(uint32_t machtype, const void *fdt)
 			power_rest(rest < next ? rest : next);
 		} else {
 			const char *why = "awake";
-			power_idle(awake ? 1000 : app_next_ms(&why), why);
+			power_idle(awake ? 1000 : app_next_ms(&why), why, !awake && app_probing());
 		}
 	}
 }

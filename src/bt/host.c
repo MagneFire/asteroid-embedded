@@ -17,7 +17,12 @@
 
 #define ADV_ITVL_MIN     BLE_GAP_ADV_ITVL_MS(100)
 #define ADV_ITVL_MAX     BLE_GAP_ADV_ITVL_MS(150)
+#define ADV_SLOW_MIN     BLE_GAP_ADV_ITVL_MS(1000)
+#define ADV_SLOW_MAX     BLE_GAP_ADV_ITVL_MS(2000)
 #define BATTERY_CHECK_MS 60000
+/* Advertising that failed to start is tried again, at longer waits. */
+#define ADV_RETRY_MS     1000
+#define ADV_RETRY_MAX_MS 60000
 #define SYNC_TIMEOUT_MS  10000
 
 static bool initialised, host_on;
@@ -36,6 +41,16 @@ static void advertise(void);
  * events while it has nothing to send. What the phone sends then waits up
  * to 250 ms; what the watch sends goes at the next event. */
 static struct bt_params params = { 24, 40, 4, 500 };
+/* Off the wrist: up to 1.4 s between the events the watch listens to,
+ * at the 15 ms steps Apple's guidelines ask for. */
+static const struct bt_params low_params = { 48, 72, 15, 600 };
+static bool low_power;
+
+/* What is asked of the phone now. */
+static const struct bt_params *asked(void)
+{
+	return low_power && params.itvl_max ? &low_params : &params;
+}
 
 /* Asking again costs a wakeup, staying at latency 0 costs radio listens
  * for the rest of the connection, so the watch never stops asking. */
@@ -52,7 +67,7 @@ static bool params_held;
 
 static void params_again(void)
 {
-	if (params.itvl_max)
+	if (asked()->itvl_max)
 		params_at = (time_ms() + params_wait) | 1;
 }
 
@@ -63,20 +78,24 @@ static void params_restart(void)
 	params_at = 0;
 }
 
-static bool params_short(uint16_t c)
+/* Both ways: back from off the wrist a latency of 15 is too long for
+ * the 4 asked. */
+static bool params_match(const struct ble_gap_conn_desc *d)
 {
-	struct ble_gap_conn_desc d;
-	return !ble_gap_conn_find(c, &d) && d.conn_latency < params.latency;
+	const struct bt_params *a = asked();
+	return d->conn_itvl >= a->itvl_min && d->conn_itvl <= a->itvl_max &&
+	       d->conn_latency == a->latency;
 }
 
 static void request_params(uint16_t c)
 {
-	if (!params.itvl_max)
+	const struct bt_params *a = asked();
+	if (!a->itvl_max)
 		return;
-	struct ble_gap_upd_params p = { .itvl_min = params.itvl_min,
-					.itvl_max = params.itvl_max,
-					.latency = params.latency,
-					.supervision_timeout = params.timeout };
+	struct ble_gap_upd_params p = { .itvl_min = a->itvl_min,
+					.itvl_max = a->itvl_max,
+					.latency = a->latency,
+					.supervision_timeout = a->timeout };
 	int rc = ble_gap_update_params(c, &p);
 	if (rc) {
 		log_printf("bt: connection update not asked: %d\n", rc);
@@ -218,7 +237,7 @@ static int gap_event(struct ble_gap_event *ev, void *arg)
 				"bt: connection update %d, interval %u, latency %u, timeout %u\n",
 				ev->conn_update.status, d.conn_itvl, d.conn_latency,
 				d.supervision_timeout);
-			if (d.conn_latency >= params.latency) {
+			if (params_match(&d)) {
 				if (!params_held) {
 					params_held = true;
 					params_held_at = time_ms();
@@ -284,6 +303,22 @@ static int gap_event(struct ble_gap_event *ev, void *arg)
 	return 0;
 }
 
+static uint32_t adv_at, adv_wait = ADV_RETRY_MS;
+
+static void adv_again(void)
+{
+	adv_at = (time_ms() + adv_wait) | 1;
+	if (adv_wait < ADV_RETRY_MAX_MS)
+		adv_wait *= 2;
+}
+
+/* Synced and not connected, where nothing else starts it. */
+static bool adv_due(void)
+{
+	return state != BT_HOST_STARTING && state != BT_HOST_FAILED &&
+	       conn == BLE_HS_CONN_HANDLE_NONE && (int32_t)(time_ms() - adv_at) >= 0;
+}
+
 static void advertise(void)
 {
 	static const uint8_t *name;
@@ -301,18 +336,22 @@ static void advertise(void)
 	int rc = ble_gap_adv_set_fields(&f);
 	if (rc) {
 		log_printf("bt: advertising data failed: %d\n", rc);
+		adv_again();
 		return;
 	}
 	memset(&p, 0, sizeof p);
 	p.conn_mode = BLE_GAP_CONN_MODE_UND;
 	p.disc_mode = BLE_GAP_DISC_MODE_GEN;
-	p.itvl_min = ADV_ITVL_MIN;
-	p.itvl_max = ADV_ITVL_MAX;
+	p.itvl_min = low_power ? ADV_SLOW_MIN : ADV_ITVL_MIN;
+	p.itvl_max = low_power ? ADV_SLOW_MAX : ADV_ITVL_MAX;
 	rc = ble_gap_adv_start(own_addr_type, NULL, BLE_HS_FOREVER, &p, gap_event, NULL);
 	if (rc) {
 		log_printf("bt: advertising failed: %d\n", rc);
+		adv_again();
 		return;
 	}
+	adv_at = 0;
+	adv_wait = ADV_RETRY_MS;
 	if (state != BT_HOST_ADVERTISING)
 		events_note("bt advertising");
 	state = BT_HOST_ADVERTISING;
@@ -391,6 +430,10 @@ void bt_host_stop(void)
 	host_on = false;
 	state = BT_HOST_OFF;
 	conn = BLE_HS_CONN_HANDLE_NONE;
+	passkey = -1;
+	comparing = false;
+	adv_at = 0;
+	adv_wait = ADV_RETRY_MS;
 	params_restart();
 	bt_transport_detach();
 }
@@ -415,16 +458,48 @@ void bt_poll(void)
 		return;
 	}
 	if (params_at && conn != BLE_HS_CONN_HANDLE_NONE && (int32_t)(time_ms() - params_at) >= 0) {
+		struct ble_gap_conn_desc d;
 		params_at = 0;
-		if (params_short(conn)) {
+		if (!ble_gap_conn_find(conn, &d) && !params_match(&d)) {
 			if (params_wait < PARAMS_RETRY_MAX_MS)
 				params_wait *= 2;
 			request_params(conn);
 		}
 	}
-	if (conn != BLE_HS_CONN_HANDLE_NONE && time_ms() - battery_t >= BATTERY_CHECK_MS) {
+	if (conn != BLE_HS_CONN_HANDLE_NONE && !low_power &&
+	    time_ms() - battery_t >= BATTERY_CHECK_MS) {
 		battery_t = time_ms();
 		bt_gatt_battery_check();
+	}
+	if (adv_at && adv_due()) {
+		adv_at = 0;
+		ble_gap_adv_stop();
+		advertise();
+	}
+}
+
+/* Advertising starts over at the new interval; a link asks for the
+ * matching parameters once it is encrypted, as it does after pairing. */
+void bt_host_set_low_power(bool on)
+{
+	struct ble_gap_conn_desc d;
+	if (on == low_power)
+		return;
+	low_power = on;
+	if (!host_on)
+		return;
+	if (state == BT_HOST_ADVERTISING && conn == BLE_HS_CONN_HANDLE_NONE) {
+		int rc = ble_gap_adv_stop();
+		if (rc && rc != BLE_HS_EALREADY) {
+			log_printf("bt: advertising not stopped: %d\n", rc);
+			adv_again();
+		} else {
+			advertise();
+		}
+	} else if (conn != BLE_HS_CONN_HANDLE_NONE && !ble_gap_conn_find(conn, &d) &&
+		   d.sec_state.encrypted) {
+		params_restart();
+		request_params(conn);
 	}
 }
 
@@ -437,6 +512,13 @@ uint32_t bt_idle_ms(void)
 	uint32_t next = bt_npl_next_ms();
 	if (params_at && conn != BLE_HS_CONN_HANDLE_NONE) {
 		int32_t left = (int32_t)(params_at - time_ms());
+		uint32_t at = left > 0 ? (uint32_t)left : 0;
+		if (at < next)
+			next = at;
+	}
+	if (adv_at && state != BT_HOST_STARTING && state != BT_HOST_FAILED &&
+	    conn == BLE_HS_CONN_HANDLE_NONE) {
+		int32_t left = (int32_t)(adv_at - time_ms());
 		uint32_t at = left > 0 ? (uint32_t)left : 0;
 		if (at < next)
 			next = at;

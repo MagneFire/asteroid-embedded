@@ -107,6 +107,9 @@ struct bt_params {
 
 void bt_host_params(const struct bt_params *p);
 void bt_host_get_params(struct bt_params *p);
+/* Off the wrist: advertising and the link at long intervals, and no
+ * battery checks. */
+void bt_host_set_low_power(bool on);
 bool bt_host_connected(void);
 void bt_host_disconnect(void);
 void bt_poll(void);

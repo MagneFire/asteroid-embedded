@@ -9,7 +9,9 @@
 #define POWER_H
 #include <stdint.h>
 #include <stdbool.h>
+#include "asteroid.h"
 #include "power_policy.h"
+#include "off_wrist.h"
 
 enum power_change {
 	POWER_NONE,
@@ -30,7 +32,9 @@ void power_set_brightness(void);
  * something else is holding the brightness. */
 void power_light(uint32_t now, bool hold);
 void power_tick(void);
-void power_idle(uint32_t app_next_ms, const char *why);
+/* precise: app_next_ms is a short wait that must not be rounded up to
+ * the second's tick. */
+void power_idle(uint32_t app_next_ms, const char *why, bool precise);
 void power_rest(uint32_t next_ms);
 void power_timepiece(void) __attribute__((noreturn));
 uint32_t power_wakeups(void);
@@ -59,4 +63,23 @@ bool power_display_lent(void);
 /* A tilt can light the screen behind something else that shows the
  * time: the hub's display or the hands. */
 bool power_has_tilt_light(void);
+/* Asleep with the always-on face up, which wakes the watch each minute. */
+bool power_ambient(void);
+/* Off the wrist or on a shelf: app.c feeds in what shows the watch is
+ * worn, a cause for the log with activity, and steps the state once a
+ * pass. Asleep off the wrist the always-on face is off. */
+enum off_wrist_state power_off_wrist(void);
+void power_on_wrist(const char *cause, uint32_t now);
+void power_off_wrist_steps(uint32_t steps, uint32_t now);
+void power_off_wrist_accel(const int16_t v[3], uint32_t now);
+void power_off_wrist_hw(int on_wrist, uint32_t now);
+/* The heart rate sensor found no skin: idle until the next activity. */
+void power_off_wrist_no_contact(uint32_t now);
+enum off_wrist_state power_off_wrist_step(uint32_t now);
+uint32_t power_off_wrist_next_ms(uint32_t now);
+/* For testing over the console: a state held in place of the one worked
+ * out, -1 for none, and the still times for idle and deep. */
+void power_off_wrist_status(say_fn say);
+void power_off_wrist_force(int state);
+void power_off_wrist_timeouts(uint32_t idle_ms, uint32_t deep_ms);
 #endif

@@ -292,6 +292,26 @@ void power_ambient_redraw(void)
 {
 }
 
+static int wrist_forced_stub = -1;
+static uint32_t wrist_idle_stub, wrist_deep_stub;
+
+void power_off_wrist_status(say_fn say)
+{
+	say("off-wrist: forced %d idle %lu deep %lu\n", wrist_forced_stub,
+	    (unsigned long)wrist_idle_stub, (unsigned long)wrist_deep_stub);
+}
+
+void power_off_wrist_force(int state)
+{
+	wrist_forced_stub = state;
+}
+
+void power_off_wrist_timeouts(uint32_t idle_ms, uint32_t deep_ms)
+{
+	wrist_idle_stub = idle_ms;
+	wrist_deep_stub = deep_ms;
+}
+
 int32_t power_backlight_seen(struct backlight *b)
 {
 	*b = (struct backlight){ 0 };

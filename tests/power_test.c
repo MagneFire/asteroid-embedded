@@ -158,11 +158,12 @@ static void charger(void)
 	      POWER_STEP_SLEEP);
 }
 
+/* Off the wrist the normal face is off, the nightstand one is not. */
 static void aod(void)
 {
-	for (int m = 0; m < 8; m++) {
-		bool ns = m & 1, ns_aod = m & 2, normal = m & 4;
-		CHECK(power_policy_aod(ns, ns_aod, normal) == (ns ? ns_aod : normal));
+	for (int m = 0; m < 16; m++) {
+		bool ns = m & 1, ns_aod = m & 2, normal = m & 4, off = m & 8;
+		CHECK(power_policy_aod(ns, ns_aod, normal, off) == (ns ? ns_aod : normal && !off));
 	}
 }
 
@@ -175,15 +176,15 @@ static void unplug(void)
 		enum screen_state ambient = ns_aod ? SCREEN_AMBIENT : SCREEN_OFF;
 		struct nightstand n = { 0 };
 		nightstand_step(&n, true, 0, 5000);
-		CHECK(power_policy_screen(power_policy_aod(true, ns_aod, normal), false, false) ==
-		      ambient);
+		CHECK(power_policy_screen(power_policy_aod(true, ns_aod, normal, false), false,
+					  false) == ambient);
 		bool attached = nightstand_step(&n, false, 1000, 5000);
-		CHECK(power_policy_screen(power_policy_aod(attached, ns_aod, normal), false,
+		CHECK(power_policy_screen(power_policy_aod(attached, ns_aod, normal, false), false,
 					  false) == ambient);
 		CHECK(nightstand_next_ms(&n, 1000, 5000) == 5000);
 		attached = nightstand_step(&n, false, 6000, 5000);
 		CHECK(!attached);
-		CHECK(power_policy_screen(power_policy_aod(attached, ns_aod, normal), false,
+		CHECK(power_policy_screen(power_policy_aod(attached, ns_aod, normal, false), false,
 					  false) == (normal ? SCREEN_AMBIENT : SCREEN_OFF));
 	}
 }

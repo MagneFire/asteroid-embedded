@@ -737,4 +737,5 @@ const struct hub_driver hub_mpu6515 = {
 	.power_down = mpu_power_down,
 	.heart_rate_on = pah8001_on,
 	.heart_rate = pah8001_rate,
+	.heart_contact = pah8001_contact,
 };

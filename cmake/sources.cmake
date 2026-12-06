@@ -3,7 +3,7 @@
 set(SRCS
   src/main.c src/version.c src/prof.c src/settings.c src/alarm.c src/clockapps.c src/calc.c src/game.c
   src/agenda.c src/fitness.c src/workout.c src/hrlog.c
-  src/power.c src/power_policy.c src/sched.c src/stats.c src/app.c src/actions.c src/events.c src/present.c
+  src/power.c src/power_policy.c src/off_wrist.c src/sched.c src/stats.c src/app.c src/actions.c src/events.c src/present.c
   src/handpose.c src/input/crown_steps.c
   src/civil.c src/log.c src/lib/ramoops.c src/board/drivers.c
   src/sensors/steps.c src/sensors/auto_brightness.c src/sensors/orient.c src/sensors/tsl2584.c src/input/haptics.c

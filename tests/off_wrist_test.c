@@ -1,0 +1,485 @@
+/* Off the wrist and on a shelf, with fake time. */
+#include <stdio.h>
+#include "asteroid.h"
+#include "off_wrist.h"
+
+static int failures;
+#define CHECK(x)                                                       \
+	do {                                                           \
+		if (!(x)) {                                            \
+			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
+			failures++;                                    \
+		}                                                      \
+	} while (0)
+
+#define IDLE OFF_WRIST_STILL_MS
+#define DEEP OFF_WRIST_DEEP_MS
+
+static enum off_wrist_state asleep(struct off_wrist *s, uint32_t now)
+{
+	return off_wrist_step(s, true, false, false, now, IDLE, DEEP);
+}
+
+static uint32_t next(const struct off_wrist *s, uint32_t now)
+{
+	return off_wrist_next_ms(s, true, false, false, now, IDLE, DEEP);
+}
+
+/* Still, idle after the first timeout and deep after the second; only
+ * activity brings it back. */
+static void tiers(void)
+{
+	struct off_wrist s;
+	off_wrist_init(&s, 1000);
+	CHECK(asleep(&s, 1000) == OFF_WRIST_ACTIVE);
+	CHECK(next(&s, 1000) == IDLE);
+	CHECK(asleep(&s, 1000 + IDLE - 1) == OFF_WRIST_ACTIVE);
+	CHECK(next(&s, 1000 + IDLE - 1) == 1);
+	CHECK(asleep(&s, 1000 + IDLE) == OFF_WRIST_IDLE);
+	CHECK(next(&s, 1000 + IDLE) == DEEP - IDLE);
+	CHECK(asleep(&s, 1000 + DEEP - 1) == OFF_WRIST_IDLE);
+	CHECK(asleep(&s, 1000 + DEEP) == OFF_WRIST_DEEP);
+	CHECK(next(&s, 1000 + DEEP) == UINT32_MAX);
+	/* Days later it is still on the shelf. */
+	CHECK(asleep(&s, 1000 + 40 * DEEP) == OFF_WRIST_DEEP);
+	off_wrist_activity(&s, 2 * DEEP);
+	CHECK(s.state == OFF_WRIST_ACTIVE);
+	CHECK(asleep(&s, 2 * DEEP + IDLE - 1) == OFF_WRIST_ACTIVE);
+	CHECK(asleep(&s, 2 * DEEP + IDLE) == OFF_WRIST_IDLE);
+	/* Overdue deadlines come at once. */
+	off_wrist_init(&s, 0);
+	CHECK(next(&s, 2 * IDLE) == 1);
+}
+
+/* The still time counts across the wrap of the clock. */
+static void wrap(void)
+{
+	struct off_wrist s;
+	uint32_t t0 = UINT32_MAX - 1000;
+	off_wrist_init(&s, t0);
+	CHECK(asleep(&s, t0 + 500) == OFF_WRIST_ACTIVE);
+	CHECK(next(&s, t0 + 2000) == IDLE - 2000);
+	CHECK(asleep(&s, t0 + IDLE - 1) == OFF_WRIST_ACTIVE);
+	CHECK(asleep(&s, t0 + IDLE) == OFF_WRIST_IDLE);
+	CHECK(asleep(&s, t0 + DEEP) == OFF_WRIST_DEEP);
+	/* A deep state outlives a still time that wrapped all the way. */
+	CHECK(asleep(&s, t0 + 5) == OFF_WRIST_DEEP);
+}
+
+/* Awake, on the charger or turned off it stays active, and the still
+ * time starts over from then. */
+static void held(void)
+{
+	struct off_wrist s;
+	off_wrist_init(&s, 0);
+	CHECK(asleep(&s, IDLE) == OFF_WRIST_IDLE);
+	CHECK(off_wrist_step(&s, true, true, false, IDLE + 10, IDLE, DEEP) == OFF_WRIST_ACTIVE);
+	CHECK(off_wrist_next_ms(&s, true, true, false, IDLE + 10, IDLE, DEEP) == UINT32_MAX);
+	CHECK(asleep(&s, 2 * IDLE) == OFF_WRIST_ACTIVE);
+	CHECK(asleep(&s, 2 * IDLE + 10) == OFF_WRIST_IDLE);
+
+	off_wrist_init(&s, 0);
+	CHECK(off_wrist_step(&s, true, false, true, DEEP, IDLE, DEEP) == OFF_WRIST_ACTIVE);
+	CHECK(off_wrist_next_ms(&s, true, false, true, DEEP, IDLE, DEEP) == UINT32_MAX);
+	CHECK(asleep(&s, DEEP + IDLE - 1) == OFF_WRIST_ACTIVE);
+	CHECK(asleep(&s, DEEP + IDLE) == OFF_WRIST_IDLE);
+
+	off_wrist_init(&s, 0);
+	CHECK(off_wrist_step(&s, false, false, false, DEEP, IDLE, DEEP) == OFF_WRIST_ACTIVE);
+	CHECK(off_wrist_next_ms(&s, false, false, false, DEEP, IDLE, DEEP) == UINT32_MAX);
+	/* Turned on, it starts from when it was last off. */
+	CHECK(asleep(&s, DEEP + 1) == OFF_WRIST_ACTIVE);
+	CHECK(next(&s, DEEP + 1) == IDLE - 1);
+
+	/* Shorter timeouts, as the console sets them. */
+	off_wrist_init(&s, 0);
+	CHECK(off_wrist_step(&s, true, false, false, 1000, 1000, 3000) == OFF_WRIST_IDLE);
+	CHECK(off_wrist_next_ms(&s, true, false, false, 1000, 1000, 3000) == 2000);
+	CHECK(off_wrist_step(&s, true, false, false, 3000, 1000, 3000) == OFF_WRIST_DEEP);
+}
+
+/* A changed step count is activity, the same one or none is not. */
+static void steps(void)
+{
+	struct off_wrist s;
+	off_wrist_init(&s, 0);
+	off_wrist_steps(&s, UINT32_MAX, 100);
+	CHECK(!s.have_steps);
+	off_wrist_steps(&s, 500, IDLE - 10);
+	CHECK(s.still_since == 0);
+	off_wrist_steps(&s, 500, IDLE - 5);
+	off_wrist_steps(&s, UINT32_MAX, IDLE - 4);
+	CHECK(asleep(&s, IDLE) == OFF_WRIST_IDLE);
+	off_wrist_steps(&s, 501, IDLE + 100);
+	CHECK(s.state == OFF_WRIST_ACTIVE && s.still_since == IDLE + 100);
+	CHECK(asleep(&s, IDLE + 200) == OFF_WRIST_ACTIVE);
+	CHECK(s.steps == 501);
+}
+
+/* Noise around the same reading is still, a tilt or a turn is a
+ * movement, at whatever scale the sensor reads. */
+static void accel(void)
+{
+	static const int scales[] = { 1, 2, 16 };
+	for (unsigned k = 0; k < ARRAY_SIZE(scales); k++) {
+		int m = scales[k];
+		struct off_wrist s;
+		off_wrist_init(&s, 0);
+		/* Flat on a table at 1000 mg, the first sample is the
+		 * reference. */
+		int16_t flat[3] = { (int16_t)(10 * m), (int16_t)(-5 * m), (int16_t)(1000 * m) };
+		CHECK(!off_wrist_accel(&s, flat, 10));
+		CHECK(s.have_ref && s.still_since == 0);
+		static const int16_t noise[][3] = {
+			{ 20, -5, 1000 },
+			{ 5, 10, 995 },
+			{ -10, -20, 1010 },
+			{ 30, 25, 985 },
+		};
+		for (unsigned i = 0; i < ARRAY_SIZE(noise); i++) {
+			int16_t v[3] = { (int16_t)(noise[i][0] * m), (int16_t)(noise[i][1] * m),
+					 (int16_t)(noise[i][2] * m) };
+			CHECK(!off_wrist_accel(&s, v, 100 + i));
+			CHECK(s.moved_pm <= OFF_WRIST_MOVED_PM);
+		}
+		CHECK(s.ref[2] == 1000 * m);
+		CHECK(asleep(&s, IDLE) == OFF_WRIST_IDLE);
+		/* Tilted by about 10 degrees: picked up. */
+		int16_t tilted[3] = { (int16_t)(180 * m), (int16_t)(-5 * m), (int16_t)(985 * m) };
+		CHECK(off_wrist_accel(&s, tilted, IDLE + 50));
+		CHECK(s.state == OFF_WRIST_ACTIVE && s.still_since == IDLE + 50);
+		CHECK(s.ref[0] == 180 * m && s.moved_pm > OFF_WRIST_MOVED_PM);
+		/* The new reference holds from then. */
+		CHECK(!off_wrist_accel(&s, tilted, IDLE + 60));
+		CHECK(s.moved_pm == 0);
+		/* Turned over. */
+		int16_t over[3] = { (int16_t)(10 * m), (int16_t)(-5 * m), (int16_t)(-1000 * m) };
+		CHECK(off_wrist_accel(&s, over, IDLE + 70));
+	}
+	/* A slow drift adds up against the reference. */
+	struct off_wrist s;
+	off_wrist_init(&s, 0);
+	int16_t v[3] = { 0, 0, 1000 };
+	off_wrist_accel(&s, v, 0);
+	bool moved = false;
+	for (int i = 1; i <= 10 && !moved; i++) {
+		v[0] = (int16_t)(15 * i);
+		moved = off_wrist_accel(&s, v, (uint32_t)i);
+	}
+	CHECK(moved && v[0] > 15);
+	/* A zero reference is measured against the floor, not divided by. */
+	off_wrist_init(&s, 0);
+	int16_t zero[3] = { 0, 0, 0 }, tiny[3] = { 1, 0, 2 }, g[3] = { 0, 0, 1000 };
+	CHECK(!off_wrist_accel(&s, zero, 1));
+	CHECK(!off_wrist_accel(&s, tiny, 2));
+	CHECK(off_wrist_accel(&s, g, 3));
+	/* The extremes do not overflow. */
+	off_wrist_init(&s, 0);
+	int16_t lo[3] = { -32768, -32768, -32768 }, hi[3] = { 32767, 32767, 32767 };
+	off_wrist_accel(&s, lo, 1);
+	CHECK(off_wrist_accel(&s, hi, 2));
+	CHECK(s.moved_pm >= 1999 && s.moved_pm <= 2000);
+}
+
+/* The wear sensor: off the wrist for OFF_WRIST_HW_MS is idle at once,
+ * on it is active at once, unknown changes nothing. Worn and still for
+ * the deep time it is idle all the same. */
+static void wear(void)
+{
+	struct off_wrist s;
+	off_wrist_init(&s, 0);
+	CHECK(s.hw == -1);
+	off_wrist_hw(&s, -1, 100);
+	CHECK(asleep(&s, 200) == OFF_WRIST_ACTIVE);
+	off_wrist_hw(&s, 0, 1000);
+	CHECK(next(&s, 1000) == OFF_WRIST_HW_MS);
+	off_wrist_hw(&s, 0, 3000);
+	CHECK(asleep(&s, 1000 + OFF_WRIST_HW_MS - 1) == OFF_WRIST_ACTIVE);
+	CHECK(next(&s, 1000 + OFF_WRIST_HW_MS - 1) == 1);
+	CHECK(asleep(&s, 1000 + OFF_WRIST_HW_MS) == OFF_WRIST_IDLE);
+	/* Then deep after the still time, from the last activity. */
+	CHECK(next(&s, 1000 + OFF_WRIST_HW_MS) == DEEP - 1000 - OFF_WRIST_HW_MS);
+	CHECK(asleep(&s, DEEP) == OFF_WRIST_DEEP);
+	off_wrist_hw(&s, 1, DEEP + 10);
+	CHECK(s.state == OFF_WRIST_ACTIVE && s.still_since == DEEP + 10);
+	/* Worn, it stays active past the idle time: asleep in bed. */
+	CHECK(asleep(&s, DEEP + IDLE + 10) == OFF_WRIST_ACTIVE);
+	CHECK(next(&s, DEEP + IDLE + 10) == DEEP - IDLE);
+	CHECK(asleep(&s, 2 * DEEP + 9) == OFF_WRIST_ACTIVE);
+	/* Not a move for the deep time: a damp desk, idle but no deeper. */
+	CHECK(asleep(&s, 2 * DEEP + 10) == OFF_WRIST_IDLE);
+	CHECK(next(&s, 2 * DEEP + 10) == UINT32_MAX);
+	CHECK(asleep(&s, 5 * DEEP) == OFF_WRIST_IDLE);
+	/* A step is still activity. */
+	off_wrist_steps(&s, 10, 5 * DEEP);
+	off_wrist_steps(&s, 11, 5 * DEEP + 1);
+	CHECK(asleep(&s, 5 * DEEP + 2) == OFF_WRIST_ACTIVE);
+	/* Off again, deep once the still time is up. */
+	off_wrist_hw(&s, 0, 5 * DEEP + 1000);
+	CHECK(asleep(&s, 5 * DEEP + 1000 + OFF_WRIST_HW_MS) == OFF_WRIST_IDLE);
+	CHECK(asleep(&s, 6 * DEEP + 1) == OFF_WRIST_DEEP);
+	/* A blip off shorter than the debounce does nothing. */
+	off_wrist_init(&s, 0);
+	off_wrist_hw(&s, 1, 0);
+	off_wrist_hw(&s, 0, 1000);
+	off_wrist_hw(&s, 1, 2000);
+	CHECK(asleep(&s, 1000 + OFF_WRIST_HW_MS) == OFF_WRIST_ACTIVE);
+	/* Off the wrist while awake: idle once asleep past the debounce. */
+	off_wrist_init(&s, 0);
+	off_wrist_hw(&s, 0, 0);
+	CHECK(off_wrist_step(&s, true, true, false, OFF_WRIST_HW_MS, IDLE, DEEP) ==
+	      OFF_WRIST_ACTIVE);
+	CHECK(asleep(&s, OFF_WRIST_HW_MS + 1) == OFF_WRIST_IDLE);
+	/* Not enabled: the sensor is ignored. */
+	off_wrist_init(&s, 0);
+	off_wrist_hw(&s, 0, 0);
+	CHECK(off_wrist_step(&s, false, false, false, OFF_WRIST_HW_MS, IDLE, DEEP) ==
+	      OFF_WRIST_ACTIVE);
+	CHECK(off_wrist_next_ms(&s, false, false, false, OFF_WRIST_HW_MS, IDLE, DEEP) ==
+	      UINT32_MAX);
+}
+
+/* A cause fed in with a clock a little ahead of the pass's is no
+ * still time at all, not nearly 50 days of it. */
+static void behind(void)
+{
+	struct off_wrist s;
+	off_wrist_init(&s, 0);
+	off_wrist_activity(&s, 10005);
+	CHECK(asleep(&s, 10000) == OFF_WRIST_ACTIVE);
+	CHECK(next(&s, 10000) == IDLE);
+	CHECK(asleep(&s, 10005 + IDLE) == OFF_WRIST_IDLE);
+	/* The same for the wear sensor's debounce. */
+	off_wrist_init(&s, 0);
+	off_wrist_hw(&s, 0, 20005);
+	CHECK(asleep(&s, 20000) == OFF_WRIST_ACTIVE);
+	CHECK(next(&s, 20000) == OFF_WRIST_HW_MS);
+	CHECK(asleep(&s, 20005 + OFF_WRIST_HW_MS) == OFF_WRIST_IDLE);
+}
+
+/* Once the sensor finds the watch off, a nudge on the table does not
+ * bring it back; use, a step or the sensor does. */
+static void hw_off_noise(void)
+{
+	struct off_wrist s;
+	off_wrist_init(&s, 0);
+	int16_t flat[3] = { 0, 0, 1000 }, tilted[3] = { 300, 0, 950 };
+	off_wrist_steps(&s, 100, 0);
+	off_wrist_accel(&s, flat, 0);
+	off_wrist_hw(&s, 0, 1000);
+	/* While it debounces, a movement still counts. */
+	CHECK(off_wrist_accel(&s, tilted, 2000));
+	CHECK(s.still_since == 2000);
+	CHECK(asleep(&s, 1000 + OFF_WRIST_HW_MS) == OFF_WRIST_IDLE);
+	CHECK(off_wrist_accel(&s, flat, OFF_WRIST_HW_MS + 7100));
+	CHECK(s.state == OFF_WRIST_IDLE && s.still_since == 2000);
+	CHECK(asleep(&s, OFF_WRIST_HW_MS + 7200) == OFF_WRIST_IDLE);
+	/* Deep from the last movement before the sensor's word. */
+	CHECK(asleep(&s, 2000 + DEEP) == OFF_WRIST_DEEP);
+	/* A key press is use. */
+	off_wrist_activity(&s, 2000 + DEEP + 10);
+	CHECK(s.state == OFF_WRIST_ACTIVE);
+	/* Put back on, the sensor says so. */
+	off_wrist_init(&s, 0);
+	off_wrist_hw(&s, 0, 0);
+	CHECK(asleep(&s, OFF_WRIST_HW_MS) == OFF_WRIST_IDLE);
+	off_wrist_hw(&s, 1, OFF_WRIST_HW_MS + 10000);
+	CHECK(s.state == OFF_WRIST_ACTIVE);
+	CHECK(asleep(&s, OFF_WRIST_HW_MS + 10000 + IDLE) == OFF_WRIST_ACTIVE);
+}
+
+/* Walking with the sensor wrongly reading off: each step puts it back
+ * and starts the sensor's time over, so it never stays idle. */
+static void hw_off_walking(void)
+{
+	struct off_wrist s;
+	off_wrist_init(&s, 0);
+	off_wrist_steps(&s, 100, 0);
+	off_wrist_hw(&s, 0, 0);
+	uint32_t t = 0, n = 100;
+	for (unsigned i = 0; i < 20; i++) {
+		t += OFF_WRIST_HW_MS - 1000;
+		off_wrist_steps(&s, ++n, t);
+		CHECK(asleep(&s, t + OFF_WRIST_HW_MS - 1) == OFF_WRIST_ACTIVE);
+	}
+	CHECK(next(&s, t) == OFF_WRIST_HW_MS);
+	/* Idle once the steps stop and the sensor holds for its time. */
+	CHECK(asleep(&s, t + OFF_WRIST_HW_MS) == OFF_WRIST_IDLE);
+	off_wrist_steps(&s, ++n, t + OFF_WRIST_HW_MS + 10);
+	CHECK(s.state == OFF_WRIST_ACTIVE);
+	CHECK(asleep(&s, t + OFF_WRIST_HW_MS + 20) == OFF_WRIST_ACTIVE);
+}
+
+/* Unknown in between starts the debounce over. */
+static void hw_unknown(void)
+{
+	struct off_wrist s;
+	off_wrist_init(&s, 0);
+	off_wrist_hw(&s, 0, 1000);
+	off_wrist_hw(&s, -1, 3000);
+	CHECK(asleep(&s, 1000 + OFF_WRIST_HW_MS) == OFF_WRIST_ACTIVE);
+	off_wrist_hw(&s, 0, 4000);
+	CHECK(asleep(&s, 4000 + OFF_WRIST_HW_MS - 1) == OFF_WRIST_ACTIVE);
+	CHECK(next(&s, 4000 + OFF_WRIST_HW_MS - 1) == 1);
+	CHECK(asleep(&s, 4000 + OFF_WRIST_HW_MS) == OFF_WRIST_IDLE);
+}
+
+/* No skin under the heart rate sensor: idle once still for
+ * OFF_WRIST_NO_CONTACT_MS, not the whole idle time; a watch that moves
+ * stays active. */
+static void no_contact(void)
+{
+	struct off_wrist s;
+	off_wrist_init(&s, 0);
+	/* Still long enough already: idle at once. */
+	off_wrist_no_contact(&s, OFF_WRIST_NO_CONTACT_MS);
+	CHECK(next(&s, OFF_WRIST_NO_CONTACT_MS) == 1);
+	CHECK(asleep(&s, OFF_WRIST_NO_CONTACT_MS) == OFF_WRIST_IDLE);
+	CHECK(next(&s, OFF_WRIST_NO_CONTACT_MS) == DEEP - OFF_WRIST_NO_CONTACT_MS);
+	off_wrist_steps(&s, 5, 2 * OFF_WRIST_NO_CONTACT_MS);
+	off_wrist_steps(&s, 6, 2 * OFF_WRIST_NO_CONTACT_MS + 1);
+	CHECK(s.state == OFF_WRIST_ACTIVE && !s.no_contact);
+	CHECK(asleep(&s, 3 * OFF_WRIST_NO_CONTACT_MS) == OFF_WRIST_ACTIVE);
+	/* Moved just before: idle only once it has been still that long. */
+	off_wrist_init(&s, 0);
+	off_wrist_activity(&s, 1000);
+	off_wrist_no_contact(&s, 2000);
+	CHECK(asleep(&s, 2000) == OFF_WRIST_ACTIVE);
+	CHECK(next(&s, 2000) == OFF_WRIST_NO_CONTACT_MS - 1000);
+	CHECK(asleep(&s, 1000 + OFF_WRIST_NO_CONTACT_MS - 1) == OFF_WRIST_ACTIVE);
+	CHECK(asleep(&s, 1000 + OFF_WRIST_NO_CONTACT_MS) == OFF_WRIST_IDLE);
+	/* Worn and moving with a loose strap: a movement ends the hint. */
+	off_wrist_init(&s, 0);
+	int16_t a[3] = { 0, 0, 1000 }, b[3] = { 300, 0, 950 };
+	off_wrist_accel(&s, a, 0);
+	off_wrist_no_contact(&s, 10000);
+	CHECK(off_wrist_accel(&s, b, 60000));
+	CHECK(!s.no_contact);
+	CHECK(asleep(&s, 60000 + OFF_WRIST_NO_CONTACT_MS) == OFF_WRIST_ACTIVE);
+	CHECK(next(&s, 60000 + OFF_WRIST_NO_CONTACT_MS) == IDLE - OFF_WRIST_NO_CONTACT_MS);
+	/* A shorter idle time than the hint's is kept. */
+	off_wrist_init(&s, 0);
+	off_wrist_no_contact(&s, 0);
+	CHECK(off_wrist_step(&s, true, false, false, 1000, 1000, 3000) == OFF_WRIST_IDLE);
+	/* Awake, the hint is dropped. */
+	off_wrist_no_contact(&s, 5000);
+	CHECK(off_wrist_step(&s, true, true, false, 5000, IDLE, DEEP) == OFF_WRIST_ACTIVE);
+	CHECK(asleep(&s, 6000) == OFF_WRIST_ACTIVE);
+	/* Worn by the wear sensor, it is overruled. */
+	off_wrist_hw(&s, 1, 7000);
+	off_wrist_no_contact(&s, 8000);
+	CHECK(asleep(&s, 8000) == OFF_WRIST_ACTIVE);
+}
+
+/* Turned off while deep it is active at once, and on again it starts
+ * over. */
+static void disabled_deep(void)
+{
+	struct off_wrist s;
+	off_wrist_init(&s, 0);
+	CHECK(asleep(&s, DEEP) == OFF_WRIST_DEEP);
+	CHECK(off_wrist_step(&s, false, false, false, DEEP + 10, IDLE, DEEP) == OFF_WRIST_ACTIVE);
+	CHECK(asleep(&s, DEEP + 20) == OFF_WRIST_ACTIVE);
+	CHECK(next(&s, DEEP + 20) == IDLE - 10);
+}
+
+/* A deep time before the idle one: deep at the idle time, not before. */
+static void inverted(void)
+{
+	struct off_wrist s;
+	off_wrist_init(&s, 0);
+	CHECK(off_wrist_next_ms(&s, true, false, false, 0, 600000, 60000) == 600000);
+	CHECK(off_wrist_step(&s, true, false, false, 60000, 600000, 60000) == OFF_WRIST_ACTIVE);
+	CHECK(off_wrist_step(&s, true, false, false, 600000, 600000, 60000) == OFF_WRIST_DEEP);
+	CHECK(off_wrist_next_ms(&s, true, false, false, 600000, 600000, 60000) == UINT32_MAX);
+	/* Idle already, deep comes at once. */
+	off_wrist_init(&s, 0);
+	CHECK(off_wrist_step(&s, true, false, false, 1000, 1000, 3000) == OFF_WRIST_IDLE);
+	CHECK(off_wrist_next_ms(&s, true, false, false, 1000, 2000, 500) == 1000);
+}
+
+/* When the probe takes a sample. */
+static void probe(void)
+{
+	struct off_wrist_probe p = {
+		.state = OFF_WRIST_ACTIVE, .allowed = true, .next_state_ms = IDLE, .last = 0
+	};
+	/* Nothing to keep up: no sample. */
+	CHECK(!off_wrist_probe_due(&p, OFF_WRIST_PROBE_MS));
+	CHECK(off_wrist_probe_next_ms(&p, 0) == UINT32_MAX);
+	/* The radio on: one every OFF_WRIST_PROBE_MS. */
+	p.timed = true;
+	CHECK(!off_wrist_probe_due(&p, OFF_WRIST_PROBE_MS - 1));
+	CHECK(off_wrist_probe_next_ms(&p, 1000) == OFF_WRIST_PROBE_MS - 1000);
+	CHECK(off_wrist_probe_due(&p, OFF_WRIST_PROBE_MS));
+	CHECK(off_wrist_probe_next_ms(&p, OFF_WRIST_PROBE_MS) == 1);
+	/* Awake, charging or lent: none. */
+	p.allowed = false;
+	CHECK(!off_wrist_probe_due(&p, OFF_WRIST_PROBE_MS));
+	CHECK(off_wrist_probe_next_ms(&p, OFF_WRIST_PROBE_MS) == UINT32_MAX);
+	p.allowed = true;
+	/* The always-on face: once a minute, on its own wake. */
+	p.ambient = true;
+	p.minute = p.last_minute = 7;
+	CHECK(!off_wrist_probe_due(&p, OFF_WRIST_PROBE_MS));
+	CHECK(off_wrist_probe_next_ms(&p, OFF_WRIST_PROBE_MS) == UINT32_MAX);
+	p.minute = 8;
+	CHECK(off_wrist_probe_due(&p, 10));
+	p.ambient = false;
+	/* Idle: one sample a minute before deep, and only one. */
+	p.state = OFF_WRIST_IDLE;
+	p.timed = false;
+	p.last = 0;
+	p.next_state_ms = 2 * OFF_WRIST_CONFIRM_MS;
+	CHECK(!off_wrist_probe_due(&p, IDLE));
+	CHECK(off_wrist_probe_next_ms(&p, IDLE) == OFF_WRIST_CONFIRM_MS);
+	p.next_state_ms = OFF_WRIST_CONFIRM_MS;
+	CHECK(off_wrist_probe_due(&p, IDLE));
+	p.last = IDLE;
+	p.next_state_ms = OFF_WRIST_CONFIRM_MS - 300;
+	CHECK(!off_wrist_probe_due(&p, IDLE + 300));
+	CHECK(off_wrist_probe_next_ms(&p, IDLE + 300) == UINT32_MAX);
+	/* Idle with nothing else to notice a pick-up: every few minutes. */
+	p.next_state_ms = DEEP;
+	p.sparse = true;
+	CHECK(!off_wrist_probe_due(&p, IDLE + 1000));
+	CHECK(off_wrist_probe_next_ms(&p, IDLE + 1000) == OFF_WRIST_PROBE_MS - 1000);
+	CHECK(off_wrist_probe_due(&p, IDLE + OFF_WRIST_PROBE_MS));
+	/* Deep: none. */
+	p.state = OFF_WRIST_DEEP;
+	CHECK(!off_wrist_probe_due(&p, IDLE + OFF_WRIST_PROBE_MS));
+	CHECK(off_wrist_probe_next_ms(&p, IDLE + OFF_WRIST_PROBE_MS) == UINT32_MAX);
+}
+
+/* The first sample is the reference, not a movement from zero. */
+static void first_sample(void)
+{
+	struct off_wrist s;
+	off_wrist_init(&s, 0);
+	int16_t g[3] = { 0, 0, 1000 };
+	CHECK(!off_wrist_accel(&s, g, 5));
+	CHECK(s.moved_pm == 0);
+}
+
+int main(void)
+{
+	tiers();
+	wrap();
+	held();
+	steps();
+	accel();
+	wear();
+	behind();
+	hw_off_noise();
+	hw_unknown();
+	hw_off_walking();
+	no_contact();
+	disabled_deep();
+	inverted();
+	probe();
+	first_sample();
+	if (failures)
+		return 1;
+	puts("off_wrist_test: ok");
+	return 0;
+}

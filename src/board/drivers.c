@@ -14,6 +14,7 @@
 #define HUB(fn)        (board->hub && board->hub->fn)
 #define TILT_RETRY_MS  1000
 #define LIGHT(fn)      (board->light && board->light->fn)
+#define WEAR(fn)       (board->wear && board->wear->fn)
 
 bool board_chips_off(void)
 {
@@ -351,29 +352,82 @@ bool hub_has_tilt_screen(void)
 	return HUB(tilt_screen);
 }
 
-static bool accel_own, accel_shared;
+static unsigned accel_users;
 
-static void accel_apply(void)
+void hub_accel_hold(enum hub_accel_user user, bool on)
 {
+	accel_users = on ? accel_users | user : accel_users & ~(unsigned)user;
 	if (HUB(accel_on))
-		board->hub->accel_on(accel_own || accel_shared);
+		board->hub->accel_on(accel_users != 0);
 }
 
 void hub_accel_on(bool on)
 {
-	accel_own = on;
-	accel_apply();
+	hub_accel_hold(HUB_ACCEL_OWN, on);
 }
 
 void hub_accel_share(bool on)
 {
-	accel_shared = on;
-	accel_apply();
+	hub_accel_hold(HUB_ACCEL_SHARE, on);
+}
+
+bool hub_has_accel(void)
+{
+	return HUB(accel);
 }
 
 bool hub_accel(int16_t v[3])
 {
 	return HUB(accel) && board->hub->accel(v);
+}
+
+int hub_on_wrist(void)
+{
+	return HUB(on_wrist) ? board->hub->on_wrist() : -1;
+}
+
+int hub_heart_contact(void)
+{
+	return HUB(heart_contact) ? board->hub->heart_contact() : -1;
+}
+
+static bool wear_started;
+
+bool wear_init(void)
+{
+	wear_started = !board_assumed && WEAR(init) && board->wear->init();
+	return wear_started;
+}
+
+void wear_poll(void)
+{
+	if (wear_started && WEAR(poll))
+		board->wear->poll();
+}
+
+void wear_enable(bool on)
+{
+	if (wear_started && WEAR(enable))
+		board->wear->enable(on);
+}
+
+bool wear_present(void)
+{
+	return wear_started;
+}
+
+int wear_on_wrist(void)
+{
+	int v = wear_started && WEAR(on_wrist) ? board->wear->on_wrist() : -1;
+	return v >= 0 ? v : hub_on_wrist();
+}
+
+void wear_status(say_fn say)
+{
+	if (wear_started && WEAR(status))
+		board->wear->status(say);
+	else
+		say("wear: no sensor, hub says %d\n", hub_on_wrist());
 }
 
 bool hub_has_compass(void)

@@ -26,5 +26,7 @@ void app_hands(uint32_t now);
 void app_hands_calibrate(bool on);
 void app_crown(uint32_t now);
 uint32_t app_next_ms(const char **why);
+/* Asleep, waiting on the accelerometer for a sample. */
+bool app_probing(void);
 uint32_t app_awake_next_ms(void);
 #endif

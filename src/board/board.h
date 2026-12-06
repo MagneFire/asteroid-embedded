@@ -94,6 +94,10 @@ struct hub_driver {
 	void (*tilt_screen)(int state);
 	void (*accel_on)(bool on);
 	bool (*accel)(int16_t v[3]);
+	/* See hub_on_wrist. */
+	int (*on_wrist)(void);
+	/* See hub_heart_contact. */
+	int (*heart_contact)(void);
 	bool (*can_sleep)(void);
 	/* Around each cluster power-down. */
 	void (*sleep)(bool asleep);
@@ -146,6 +150,18 @@ struct gauge_driver {
 	/* A full cell's charge shown as 100 %, for a charger that ends the
 	 * charge on its own. */
 	void (*set_full)(void);
+};
+
+/* A sensor of whether the watch is worn, apart from the hub: its start,
+ * which need not reach the chip yet, a reading when one is due, turned
+ * on or off (off, the chip stops sensing), the last reading (-1
+ * unknown, 0 off the wrist, 1 on it) and lines for the console. */
+struct wear_driver {
+	bool (*init)(void);
+	void (*poll)(void);
+	void (*enable)(bool on);
+	int (*on_wrist)(void);
+	void (*status)(say_fn say);
 };
 
 struct motor_driver {
@@ -241,6 +257,7 @@ extern const struct backlight_driver backlight_lm3535, backlight_lm3530, backlig
 	backlight_lm3630a;
 extern const struct light_driver light_tsl2584, light_tsl258x, light_m4, light_nanohub,
 	light_al3320, light_bh1721, light_xpro;
+extern const struct wear_driver wear_sx932x;
 extern const struct gauge_driver gauge_stc3117, gauge_bq27421, gauge_max17050;
 extern const struct hands_driver hands_sop716;
 extern const struct crown_driver crown_paj9124;
@@ -586,6 +603,8 @@ struct board {
 	} hub_pins;
 	/* The AK09918 magnetometer's bus where it is not on chips_off's. */
 	struct board_i2c mag_i2c;
+	const struct wear_driver *wear;
+	struct board_i2c wear_i2c;
 	/* Which of the M4 hub's firmwares the watch has. */
 	const struct m4_variant *hub_variant;
 

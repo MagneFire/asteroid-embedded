@@ -1,0 +1,204 @@
+#include "asteroid.h"
+#include "off_wrist.h"
+
+/* A reference shorter than this, in the sensor's counts, is measured
+ * against this length instead, so a zero one does not divide by 0. */
+#define REF_FLOOR 64
+
+void off_wrist_init(struct off_wrist *s, uint32_t now)
+{
+	*s = (struct off_wrist){ .still_since = now, .hw = -1 };
+}
+
+void off_wrist_activity(struct off_wrist *s, uint32_t now)
+{
+	s->still_since = now;
+	s->state = OFF_WRIST_ACTIVE;
+	s->no_contact = false;
+}
+
+/* The time since, 0 for one a little ahead of now: a cause can be fed
+ * in with a later clock than the pass's. */
+static uint32_t since(uint32_t t, uint32_t now)
+{
+	return (int32_t)(now - t) < 0 ? 0 : now - t;
+}
+
+static bool hw_off(const struct off_wrist *s, uint32_t now)
+{
+	return s->hw == 0 && since(s->hw_since, now) >= OFF_WRIST_HW_MS;
+}
+
+static uint32_t left(uint32_t t, uint32_t ms, uint32_t now)
+{
+	uint32_t gone = since(t, now);
+	return gone >= ms ? 1 : ms - gone;
+}
+
+/* A movement, which the wear sensor overrules once it finds the watch
+ * off. */
+static void motion(struct off_wrist *s, uint32_t now)
+{
+	if (!hw_off(s, now))
+		off_wrist_activity(s, now);
+}
+
+/* A step overrules the wear sensor: nothing off the wrist walks. */
+void off_wrist_steps(struct off_wrist *s, uint32_t steps, uint32_t now)
+{
+	if (steps == UINT32_MAX)
+		return;
+	if (s->have_steps && steps != s->steps) {
+		if (s->hw == 0)
+			s->hw_since = now;
+		off_wrist_activity(s, now);
+	}
+	s->steps = steps;
+	s->have_steps = true;
+}
+
+static uint32_t isqrt(uint64_t v)
+{
+	uint64_t r = 0, bit = 1ull << 62;
+	while (bit > v)
+		bit >>= 2;
+	while (bit) {
+		if (v >= r + bit) {
+			v -= r + bit;
+			r = (r >> 1) + bit;
+		} else {
+			r >>= 1;
+		}
+		bit >>= 2;
+	}
+	return (uint32_t)r;
+}
+
+/* Measured from the last sample that moved, not the one before, so a
+ * slow drift adds up to a movement too. */
+bool off_wrist_accel(struct off_wrist *s, const int16_t v[3], uint32_t now)
+{
+	uint64_t len2 = 0, d2 = 0;
+	for (unsigned i = 0; i < 3; i++) {
+		int64_t r = s->ref[i], d = (int64_t)v[i] - r;
+		len2 += (uint64_t)(r * r);
+		d2 += (uint64_t)(d * d);
+		s->last[i] = v[i];
+	}
+	if (len2 < REF_FLOOR * REF_FLOOR)
+		len2 = REF_FLOOR * REF_FLOOR;
+	s->moved_pm = s->have_ref ? isqrt(d2 * 1000000 / len2) : 0;
+	bool moved = s->have_ref && s->moved_pm > OFF_WRIST_MOVED_PM;
+	if (moved || !s->have_ref) {
+		for (unsigned i = 0; i < 3; i++)
+			s->ref[i] = v[i];
+		s->have_ref = true;
+	}
+	if (moved)
+		motion(s, now);
+	return moved;
+}
+
+void off_wrist_hw(struct off_wrist *s, int on_wrist, uint32_t now)
+{
+	if (on_wrist == 1 && s->hw != 1)
+		off_wrist_activity(s, now);
+	if (on_wrist == 0 && s->hw != 0)
+		s->hw_since = now;
+	s->hw = on_wrist < 0 ? -1 : on_wrist > 0;
+}
+
+void off_wrist_no_contact(struct off_wrist *s, uint32_t now)
+{
+	s->no_contact = true;
+}
+
+static uint32_t idle_after(const struct off_wrist *s, uint32_t idle_ms)
+{
+	return s->no_contact && idle_ms > OFF_WRIST_NO_CONTACT_MS ? OFF_WRIST_NO_CONTACT_MS :
+								    idle_ms;
+}
+
+/* Only activity brings the state down, so a still time past the clock's
+ * wrap does not end a deep one. A deep time before the idle one is the
+ * idle one. */
+enum off_wrist_state off_wrist_step(struct off_wrist *s, bool enabled, bool awake, bool charging,
+				    uint32_t now, uint32_t idle_ms, uint32_t deep_ms)
+{
+	if (!enabled || awake || charging) {
+		off_wrist_activity(s, now);
+		return s->state;
+	}
+	if (deep_ms < idle_ms)
+		deep_ms = idle_ms;
+	uint32_t still = since(s->still_since, now);
+	enum off_wrist_state want;
+	if (s->hw == 1) {
+		want = still >= deep_ms ? OFF_WRIST_IDLE : OFF_WRIST_ACTIVE;
+	} else {
+		want = still >= deep_ms                ? OFF_WRIST_DEEP :
+		       still >= idle_after(s, idle_ms) ? OFF_WRIST_IDLE :
+							 OFF_WRIST_ACTIVE;
+		if (want < OFF_WRIST_IDLE && hw_off(s, now))
+			want = OFF_WRIST_IDLE;
+	}
+	if (want > s->state)
+		s->state = want;
+	return s->state;
+}
+
+uint32_t off_wrist_next_ms(const struct off_wrist *s, bool enabled, bool awake, bool charging,
+			   uint32_t now, uint32_t idle_ms, uint32_t deep_ms)
+{
+	if (!enabled || awake || charging || s->state == OFF_WRIST_DEEP)
+		return UINT32_MAX;
+	if (deep_ms < idle_ms)
+		deep_ms = idle_ms;
+	if (s->hw == 1)
+		return s->state == OFF_WRIST_ACTIVE ? left(s->still_since, deep_ms, now) :
+						      UINT32_MAX;
+	uint32_t next = left(s->still_since,
+			     s->state == OFF_WRIST_IDLE ? deep_ms : idle_after(s, idle_ms), now);
+	if (s->state == OFF_WRIST_ACTIVE && s->hw == 0) {
+		uint32_t hw = left(s->hw_since, OFF_WRIST_HW_MS, now);
+		if (hw < next)
+			next = hw;
+	}
+	return next;
+}
+
+bool off_wrist_probe_due(const struct off_wrist_probe *p, uint32_t now)
+{
+	if (!p->allowed)
+		return false;
+	if (p->state == OFF_WRIST_ACTIVE) {
+		if (p->ambient)
+			return p->minute != p->last_minute;
+		return p->timed && now - p->last >= OFF_WRIST_PROBE_MS;
+	}
+	if (p->state != OFF_WRIST_IDLE)
+		return false;
+	return (p->next_state_ms <= OFF_WRIST_CONFIRM_MS &&
+		now - p->last >= OFF_WRIST_CONFIRM_MS) ||
+	       (p->sparse && now - p->last >= OFF_WRIST_PROBE_MS);
+}
+
+uint32_t off_wrist_probe_next_ms(const struct off_wrist_probe *p, uint32_t now)
+{
+	if (!p->allowed || off_wrist_probe_due(p, now))
+		return p->allowed ? 1 : UINT32_MAX;
+	uint32_t next = UINT32_MAX;
+	if (p->state == OFF_WRIST_ACTIVE) {
+		if (!p->ambient && p->timed)
+			next = ms_left(p->last, OFF_WRIST_PROBE_MS, now);
+	} else if (p->state == OFF_WRIST_IDLE) {
+		if (p->next_state_ms != UINT32_MAX && p->next_state_ms > OFF_WRIST_CONFIRM_MS)
+			next = p->next_state_ms - OFF_WRIST_CONFIRM_MS;
+		if (p->sparse) {
+			uint32_t sparse = ms_left(p->last, OFF_WRIST_PROBE_MS, now);
+			if (sparse < next)
+				next = sparse;
+		}
+	}
+	return next;
+}

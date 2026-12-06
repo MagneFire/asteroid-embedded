@@ -43,6 +43,11 @@
 #define HR_HOLD_MS 60000
 /* How far one count of the crown scrolls. */
 #define CROWN_PX 4
+/* Asleep, one accelerometer sample tells a watch that was put down from
+ * one that moved (see off_wrist_probe_due). A hub that is slow to give
+ * one is let go after the wait, polled meanwhile. */
+#define PROBE_WAIT_MS 300
+#define PROBE_POLL_MS 50
 
 static const char wake_by_touch[] = "touch";
 static bool hands_cal_wanted;
@@ -71,6 +76,8 @@ static uint32_t drag_errors, drag_reports, drag_down_ms, drag_last_ms, drag_gap_
 static const char *drag_pass_part;
 static bool drag_silent;
 static struct orient orient;
+static bool probing, bt_low, bt_deep;
+static uint32_t probe_t, probe_minute;
 
 static void tasks_init(uint32_t now);
 
@@ -304,12 +311,102 @@ static void app_tilt(void)
 	hub_tilt_screen(lent ? HUB_SCREEN_UNKNOWN : power_awake() ? HUB_SCREEN_ON : HUB_SCREEN_OFF);
 }
 
+/* The heart rate measured in the background, which off the wrist or on
+ * the charger would find nothing. */
+static bool hr_background(void)
+{
+	return have_heart_rate && power_off_wrist() == OFF_WRIST_ACTIVE && !batt_cable();
+}
+
+static unsigned hr_interval(void)
+{
+	return hr_background() ? setting_get(SETTING_HR_INTERVAL) : 0;
+}
+
+/* Background heart rate counts only with an interval set; without the
+ * face, a wake of its own is only for what off the wrist would stop. */
+static struct off_wrist_probe probe_state(uint32_t now)
+{
+	return (struct off_wrist_probe){
+		.state = power_off_wrist(),
+		.allowed = !power_awake() && !power_display_lent() && !batt_cable() &&
+			   setting_get(SETTING_OFF_WRIST) && hub_has_accel(),
+		.ambient = power_ambient(),
+		.timed = bt_running() || hr_interval() > 0,
+		/* A wear sensor apart from the hub is read only on a pass,
+		 * so it notices nothing by itself. */
+		.sparse = setting_get(SETTING_TILT) == TILT_OFF && hub_on_wrist() < 0,
+		.next_state_ms = power_off_wrist_next_ms(now),
+		.minute = rtc_read() / 60,
+		.last_minute = probe_minute,
+		.last = probe_t,
+	};
+}
+
+static void probe_end(void)
+{
+	probing = false;
+	hub_accel_hold(HUB_ACCEL_STILL, false);
+}
+
+/* A hub that answers at once gives the sample in the same pass. */
+static void probe(uint32_t now)
+{
+	struct off_wrist_probe p = probe_state(now);
+	if (probing && !p.allowed) {
+		probe_end();
+		return;
+	}
+	if (!probing) {
+		if (!off_wrist_probe_due(&p, now))
+			return;
+		probing = true;
+		probe_t = now;
+		probe_minute = p.minute;
+		hub_accel_hold(HUB_ACCEL_STILL, true);
+	}
+	int16_t v[3];
+	bool got = hub_accel(v);
+	if (got)
+		power_off_wrist_accel(v, now);
+	if (got || now - probe_t >= PROBE_WAIT_MS)
+		probe_end();
+}
+
+/* Off the wrist the radio advertises and keeps the link slowly, and on
+ * a shelf it is off. */
+static void off_wrist_pass(uint32_t now)
+{
+	power_off_wrist_steps(steps_activity().steps, now);
+	bool on = setting_get(SETTING_OFF_WRIST);
+	wear_enable(on);
+	if (on)
+		wear_poll();
+	power_off_wrist_hw(wear_on_wrist(), now);
+	probe(now);
+	enum off_wrist_state st = power_off_wrist_step(now);
+	if ((st >= OFF_WRIST_IDLE) != bt_low) {
+		bt_low = !bt_low;
+		bt_host_set_low_power(bt_low);
+	}
+	/* Not in the middle of pairing, or the code on the screen would
+	 * lead nowhere. */
+	if ((st == OFF_WRIST_DEEP) != bt_deep && !(st == OFF_WRIST_DEEP && bt_passkey() >= 0)) {
+		bt_deep = !bt_deep;
+		action_bluetooth_off_wrist(bt_deep, now);
+	}
+}
+
 void app_sensors(uint32_t now)
 {
 	if (have_hub) {
 		hub_poll();
 		app_tilt();
-		if (hub_tilted() && !power_awake()) {
+		bool tilted = hub_tilted();
+		if (tilted)
+			power_on_wrist("tilt", now);
+		off_wrist_pass(now);
+		if (tilted && !power_awake()) {
 			int tilt = setting_get(SETTING_TILT);
 			if (tilt == TILT_WAKE)
 				power_wake("tilt");
@@ -332,11 +429,12 @@ void app_sensors(uint32_t now)
 		 * keeps the second reading, as the app above waits for it
 		 * too. */
 		bool passive = have_heart_rate && hub_has_passive();
+		unsigned interval = hr_interval();
 		if (passive) {
 			uint32_t t[8];
 			uint8_t b[8];
 			unsigned n;
-			hub_passive_on(setting_get(SETTING_HR_INTERVAL) > 0);
+			hub_passive_on(interval > 0);
 			while ((n = hub_passive(t, b, ARRAY_SIZE(t)))) {
 				hrlog_add(t, b, n);
 				if (have_ui)
@@ -362,9 +460,12 @@ void app_sensors(uint32_t now)
 					present_heart_log();
 			}
 		}
+		bool bare = false;
 		bool logging = have_heart_rate && !passive &&
-			       hrlog_poll(rtc_read(), setting_get(SETTING_HR_INTERVAL),
-					  readings >= 2 ? bpm : 0);
+			       hrlog_poll(now, rtc_read(), interval, readings >= 2 ? bpm : 0,
+					  hub_heart_contact(), &bare);
+		if (bare)
+			power_off_wrist_no_contact(now);
 		if (was_logging && !logging && have_ui)
 			present_heart_log();
 		was_logging = logging;
@@ -441,6 +542,8 @@ void app_touch(uint32_t now)
 			}
 			continue;
 		}
+		if (t.event == TOUCH_DOWN)
+			power_on_wrist("touch", now);
 		enum touch_use use = power_policy_touch(&wake_touch, power_awake(),
 							setting_get(SETTING_TAP),
 							t.event == TOUCH_DOWN, t.event == TOUCH_UP);
@@ -528,6 +631,7 @@ void app_cable(uint32_t now)
 {
 	if (batt_cable_irq() && batt_cable()) {
 		log_printf("usb: cable plugged in\n");
+		power_on_wrist("cable", now);
 		usb_cable(batt_usb(), true);
 		power_charger_plugged(now);
 	}
@@ -538,11 +642,12 @@ void app_cable(uint32_t now)
  * was already seen comes just after it. */
 #define KEY_RELEASE_IRQ_MS 200
 
-static void key_pressed(void)
+static void key_pressed(uint32_t now)
 {
 	const char *name = power_key_name();
 	if (name)
 		log_printf("key: %s\n", name);
+	power_on_wrist("key", now);
 	if (power_awake())
 		power_request(true);
 	else
@@ -563,11 +668,11 @@ void app_key(uint32_t now, bool irq)
 				log_printf("rebooting on power key\n");
 				reboot();
 			}
-			key_pressed();
+			key_pressed(now);
 		}
 	} else if (irq && !key && now - key_up_t >= KEY_RELEASE_IRQ_MS) {
 		key_up_t = now;
-		key_pressed();
+		key_pressed(now);
 	}
 }
 
@@ -716,6 +821,8 @@ void app_power_changed(enum power_change change)
 void app_crown(uint32_t now)
 {
 	int32_t counts = crown_poll();
+	if (counts)
+		power_on_wrist("crown", now);
 	if (!counts || !have_ui || !power_awake())
 		return;
 	power_activity(now);
@@ -769,31 +876,49 @@ static uint32_t batt_wake_ms(uint32_t now)
 	return next < task ? task : next;
 }
 
+bool app_probing(void)
+{
+	return probing;
+}
+
+static uint32_t probe_next_ms(uint32_t now)
+{
+	if (probing)
+		return PROBE_POLL_MS;
+	if (!have_hub)
+		return UINT32_MAX;
+	struct off_wrist_probe p = probe_state(now);
+	return off_wrist_probe_next_ms(&p, now);
+}
+
 /* The time asleep until something here has work to do. The battery
  * driver's deadline is for safety: the charge limits on the dock, an
  * empty battery off it. */
 uint32_t app_next_ms(const char **why)
 {
+	uint32_t now = time_ms();
 	uint32_t next[] = {
 #ifdef ASLEEP_STATS
 		stats_next_ms(),
 #endif
-		clockapps_next_ms(time_ms()),
+		clockapps_next_ms(now),
 		have_touch ? touch_next_ms() : UINT32_MAX,
 		usb_next_ms(),
 		emmc_next_ms(),
-		batt_wake_ms(time_ms()),
+		batt_wake_ms(now),
 		power_next_ms(),
-		sched_next_ms(time_ms()),
-		events_next_ms(time_ms()),
-		have_heart_rate && !hub_has_passive() ? hrlog_next_ms(rtc_read(), setting_get(SETTING_HR_INTERVAL)) : UINT32_MAX,
+		sched_next_ms(now),
+		events_next_ms(now),
+		have_heart_rate && !hub_has_passive() ? hrlog_next_ms(now, rtc_read(), hr_interval()) : UINT32_MAX,
+		power_off_wrist_next_ms(now),
+		probe_next_ms(now),
 	}, min = UINT32_MAX;
 	static const char *const names[] = {
 #ifdef ASLEEP_STATS
 		"stats",
 #endif
-		"clock apps", "touch", "usb",    "emmc",       "battery",
-		"screen",     NULL,    "events", "heart rate",
+		"clock apps", "touch",  "usb",        "emmc",      "battery",     "screen",
+		NULL,         "events", "heart rate", "off-wrist", "accel probe",
 	};
 	_Static_assert(ARRAY_SIZE(names) == ARRAY_SIZE(next), "a name for each deadline");
 	*why = "nothing";

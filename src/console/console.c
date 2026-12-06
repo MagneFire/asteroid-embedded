@@ -472,6 +472,59 @@ static void cmd_aod(const char *args)
 	say("aod %s\n", setting_get(SETTING_AOD) ? "on" : "off");
 }
 
+/* Whole seconds, in ms, up to what the off-wrist still time can count. */
+static bool parse_secs(const char **p, uint32_t *ms)
+{
+	const char *s = skip_spaces(*p);
+	uint32_t v = 0;
+	if (*s < '0' || *s > '9')
+		return false;
+	for (; *s >= '0' && *s <= '9'; s++) {
+		v = v * 10 + (uint32_t)(*s - '0');
+		if (v > INT32_MAX / 1000)
+			return false;
+	}
+	if (*s && *s != ' ' && *s != '\t')
+		return false;
+	*ms = v * 1000;
+	*p = s;
+	return true;
+}
+
+/* offwrist [auto | active | idle | deep | force <state> | timeout <idle s> [deep s]]:
+ * the off-wrist state, forced to one, or its stillness timeouts. */
+static void cmd_offwrist(const char *args)
+{
+	static const char *const states[] = { "auto", "active", "idle", "deep" };
+	if (!strncmp(args, "force ", 6))
+		args = skip_spaces(args + 6);
+	if (!strncmp(args, "timeout", 7) && (!args[7] || args[7] == ' ')) {
+		const char *p = args + 7;
+		uint32_t idle, deep;
+		bool ok = parse_secs(&p, &idle) && idle >= 1000;
+		/* Without a deep time it stays at its default, or the idle time if later. */
+		if (ok && !*skip_spaces(p))
+			deep = idle > OFF_WRIST_DEEP_MS ? idle : OFF_WRIST_DEEP_MS;
+		else
+			ok = ok && parse_secs(&p, &deep) && deep >= idle && !*skip_spaces(p);
+		if (!ok) {
+			say("usage: offwrist timeout <idle s, 1 or more> [deep s, idle s or more]\n");
+			return;
+		}
+		power_off_wrist_timeouts(idle, deep);
+	} else if (*args) {
+		size_t i;
+		for (i = 0; i < 4 && strcmp(args, states[i]); i++)
+			;
+		if (i == 4) {
+			say("usage: offwrist [auto|active|idle|deep | force <state> | timeout <idle s> [deep s]]\n");
+			return;
+		}
+		power_off_wrist_force((int)i - 1);
+	}
+	power_off_wrist_status(say);
+}
+
 static void cmd_rtc(const char *args)
 {
 	uint32_t v;
@@ -2040,6 +2093,8 @@ static const struct command commands[] = {
 	{ "idle", "wfi|core|gdhs|cluster", cmd_idle },
 	{ "rotate", "[0|90|180|270|auto]", cmd_rotate },
 	{ "aod", "[on|off|draw]", cmd_aod },
+	{ "offwrist", "[auto|active|idle|deep | force <state> | timeout <idle s> [deep s]]",
+	  cmd_offwrist },
 	{ "set", "[name [value]]", cmd_set },
 	{ "rtc", "[seconds]", cmd_rtc },
 	{ "mem", "<hex addr> [words]", cmd_mem },

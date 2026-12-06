@@ -74,12 +74,18 @@ static int32_t lux_seen = -1;
 static struct backlight lit, lit_fixed;
 static bool lit_is_fixed, lit_shown;
 
+static struct off_wrist wrist;
+static enum off_wrist_state wrist_logged;
+static int wrist_forced = -1;
+static uint32_t wrist_idle_ms = OFF_WRIST_STILL_MS, wrist_deep_ms = OFF_WRIST_DEEP_MS;
+
 void power_init(bool display, bool ui, bool hub)
 {
 	have_display = display;
 	have_ui = ui;
 	have_hub = hub;
 	policy.last_activity = time_ms();
+	off_wrist_init(&wrist, policy.last_activity);
 }
 
 void power_request(bool sleep)
@@ -159,13 +165,139 @@ bool power_nightstand(void)
 	return setting_get(SETTING_NIGHTSTAND) && attached;
 }
 
+enum off_wrist_state power_off_wrist(void)
+{
+	return wrist_forced >= 0 ? (enum off_wrist_state)wrist_forced : wrist.state;
+}
+
+/* off_cause: what took it off the wrist, for the log, when not still
+ * time or the wear sensor. */
+static const char *off_cause;
+
+static void wrist_log(const char *cause)
+{
+	enum off_wrist_state now = power_off_wrist();
+	if (now == wrist_logged)
+		return;
+	if (now == OFF_WRIST_ACTIVE)
+		log_printf("power: on-wrist (%s)\n", cause);
+	else
+		log_printf("power: off-wrist%s%s%s%s\n", now == OFF_WRIST_DEEP ? " deep" : "",
+			   off_cause ? " (" : "", off_cause ? off_cause : "", off_cause ? ")" : "");
+	wrist_logged = now;
+	off_cause = NULL;
+}
+
+/* Without an accelerometer or a wear sensor nothing would tell a still
+ * watch from one that is worn. */
+static bool wrist_enabled(void)
+{
+	return have_hub && setting_get(SETTING_OFF_WRIST) &&
+	       (hub_has_accel() || wear_present() || wrist.hw >= 0);
+}
+
+void power_on_wrist(const char *cause, uint32_t now)
+{
+	off_wrist_activity(&wrist, now);
+	wrist_log(cause);
+}
+
+void power_off_wrist_steps(uint32_t steps, uint32_t now)
+{
+	off_wrist_steps(&wrist, steps, now);
+	wrist_log("steps");
+}
+
+void power_off_wrist_accel(const int16_t v[3], uint32_t now)
+{
+	off_wrist_accel(&wrist, v, now);
+	wrist_log("motion");
+}
+
+void power_off_wrist_hw(int on_wrist, uint32_t now)
+{
+	off_wrist_hw(&wrist, on_wrist, now);
+	wrist_log("worn");
+}
+
+void power_off_wrist_no_contact(uint32_t now)
+{
+	off_wrist_no_contact(&wrist, now);
+	off_cause = "no contact";
+	power_off_wrist_step(now);
+	off_cause = NULL;
+}
+
+/* What holds it active, NULL if nothing does. */
+static const char *wrist_held(bool enabled)
+{
+	return wrist_forced == OFF_WRIST_ACTIVE ? "forced" :
+	       !setting_get(SETTING_OFF_WRIST)  ? "disabled" :
+	       !enabled                         ? "no sensor" :
+	       policy.awake                     ? "awake" :
+	       batt_cable()                     ? "charging" :
+						  NULL;
+}
+
+enum off_wrist_state power_off_wrist_step(uint32_t now)
+{
+	bool enabled = wrist_enabled();
+	off_wrist_step(&wrist, enabled, policy.awake, batt_cable(), now, wrist_idle_ms,
+		       wrist_deep_ms);
+	const char *held = wrist_held(enabled);
+	wrist_log(held ? held : "worn");
+	return power_off_wrist();
+}
+
+uint32_t power_off_wrist_next_ms(uint32_t now)
+{
+	if (wrist_forced >= 0)
+		return UINT32_MAX;
+	return off_wrist_next_ms(&wrist, wrist_enabled(), policy.awake, batt_cable(), now,
+				 wrist_idle_ms, wrist_deep_ms);
+}
+
+void power_off_wrist_status(say_fn say)
+{
+	static const char *const names[] = { "active", "idle", "deep" };
+	uint32_t now = time_ms();
+	enum off_wrist_state st = power_off_wrist();
+	const char *held = st == OFF_WRIST_ACTIVE ? wrist_held(wrist_enabled()) : NULL;
+	say("off-wrist: %s%s%s%s, still %lu s (idle after %lu s, deep after %lu s)\n", names[st],
+	    wrist_forced > OFF_WRIST_ACTIVE ? " (forced)" : "", held ? ", held: " : "",
+	    held ? held : "",
+	    (int32_t)(now - wrist.still_since) < 0 ? 0 : (now - wrist.still_since) / 1000,
+	    wrist_idle_ms / 1000, wrist_deep_ms / 1000);
+	say("off-wrist: wear sensor %d, steps %lu, accel %d %d %d moved %lu/1000\n", wrist.hw,
+	    wrist.have_steps ? wrist.steps : 0, wrist.last[0], wrist.last[1], wrist.last[2],
+	    wrist.moved_pm);
+	wear_status(say);
+}
+
+void power_off_wrist_force(int state)
+{
+	wrist_forced = state >= OFF_WRIST_ACTIVE && state <= OFF_WRIST_DEEP ? state : -1;
+	wrist_log("console");
+}
+
+void power_off_wrist_timeouts(uint32_t idle_ms, uint32_t deep_ms)
+{
+	wrist_idle_ms = idle_ms;
+	wrist_deep_ms = deep_ms;
+}
+
+static bool aod_wanted(bool nightstand)
+{
+	return power_policy_aod(nightstand, setting_get(SETTING_NIGHTSTAND_AOD),
+				setting_get(SETTING_AOD), power_off_wrist() >= OFF_WRIST_IDLE);
+}
+
 static enum screen_state screen_wanted(uint32_t now)
 {
 	if (!have_ui || lent)
 		return SCREEN_OFF;
-	bool aod = power_policy_aod(power_nightstand(), setting_get(SETTING_NIGHTSTAND_AOD),
-				    setting_get(SETTING_AOD));
-	return power_policy_screen(aod, power_policy_peeking(&policy, now), policy.peek_light);
+	return power_policy_screen(aod_wanted(power_nightstand()),
+				   power_policy_peeking(&policy, now), policy.peek_light);
 }
 
 static struct auto_brightness autob;
@@ -604,7 +736,7 @@ uint32_t power_next_ms(void)
 		 lux = lux_next_ms(now);
 	if (lux < next)
 		next = lux;
-	if ((screen == SCREEN_AMBIENT) != (have_ui && setting_get(SETTING_AOD)) && !batt_cable()) {
+	if ((screen == SCREEN_AMBIENT) != (have_ui && aod_wanted(false)) && !batt_cable()) {
 		uint32_t stand_next = nightstand_next_ms(&stand, now, nightstand_delay_ms());
 		if (stand_next < next)
 			next = stand_next;
@@ -795,7 +927,7 @@ const char *power_woke_by(void)
 	return len ? s : "nothing";
 }
 
-void power_idle(uint32_t app_next_ms, const char *why)
+void power_idle(uint32_t app_next_ms, const char *why, bool precise)
 {
 	/* A USB completion that landed after this pass's poll would wait
 	 * for the next tick, a second asleep, and adb needs several per
@@ -865,11 +997,12 @@ void power_idle(uint32_t app_next_ms, const char *why)
 	 * collapse, where its bark cannot wake the core, so a wake that
 	 * comes late would end in a bite with no record. As the vendor
 	 * kernel does for suspend, it is off across a long or cluster sleep,
-	 * and a wake later than planned is logged instead. A busy hub's short
-	 * wake sets the timer too, or the next is the second's tick. */
+	 * and a wake later than planned is logged instead. A short wake, a
+	 * busy hub's or a precise one's, sets the timer too, or the next is
+	 * the second's tick. */
 	bool hub_busy = have_hub && !hub_can_sleep();
 	bool long_sleep = !policy.awake && (next > 1000 || cluster || lux != UINT32_MAX ||
-					    hub != UINT32_MAX || hub_busy);
+					    hub != UINT32_MAX || hub_busy || precise);
 	if (long_sleep) {
 		timer_set_period(next);
 		timer_next(next);
@@ -905,6 +1038,11 @@ void power_idle(uint32_t app_next_ms, const char *why)
 bool power_has_tilt_light(void)
 {
 	return hub_has_screen() || board->hands;
+}
+
+bool power_ambient(void)
+{
+	return !policy.awake && screen == SCREEN_AMBIENT;
 }
 
 int32_t power_backlight_seen(struct backlight *b)

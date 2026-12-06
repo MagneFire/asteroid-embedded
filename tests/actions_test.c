@@ -444,6 +444,65 @@ static void lend(void)
 	CHECK(task_at == 13000);
 }
 
+/* On a shelf the radio is off, and back a while after it is picked
+ * up; lent to the AP as well, it waits for both. */
+static void off_wrist(void)
+{
+	values[SETTING_BLUETOOTH] = 1;
+	bt_started = bt_stopped = 0;
+	bt_on = true;
+	action_bluetooth_off_wrist(true, 1000);
+	CHECK(!bt_on && bt_stopped == 1 && !task_at);
+	action_bluetooth_start();
+	CHECK(!bt_on && !bt_started);
+	action_bluetooth_off_wrist(false, 2000);
+	CHECK(task_at == 4000);
+	task->run(4000);
+	CHECK(bt_on && bt_started == 1);
+	/* Lent while on the shelf: neither end alone starts it. */
+	action_bluetooth_off_wrist(true, 5000);
+	action_bluetooth_lend(true, 5100);
+	action_bluetooth_lend(false, 6000);
+	CHECK(!bt_on && !task_at);
+	action_bluetooth_off_wrist(true, 6500);
+	action_bluetooth_lend(true, 6600);
+	action_bluetooth_off_wrist(false, 7000);
+	CHECK(!bt_on && !task_at);
+	action_bluetooth_lend(false, 8000);
+	CHECK(task_at == 10000);
+	task->run(10000);
+	CHECK(bt_on && bt_started == 2 && bt_stopped == 2);
+	/* The setting off: picked up, it stays off. */
+	action_bluetooth_off_wrist(true, 11000);
+	values[SETTING_BLUETOOTH] = 0;
+	action_bluetooth_off_wrist(false, 12000);
+	CHECK(!bt_on && !task_at);
+}
+
+/* Turned off while a start waits: the start is dropped, and one that
+ * still comes round finds the setting off. */
+static void off_while_pending(void)
+{
+	values[SETTING_BLUETOOTH] = 1;
+	bt_started = bt_stopped = 0;
+	bt_on = false;
+	action_bluetooth_off_wrist(true, 1000);
+	action_bluetooth_off_wrist(false, 2000);
+	CHECK(task_at == 4000);
+	action_setting_toggled(SETTING_BLUETOOTH);
+	CHECK(values[SETTING_BLUETOOTH] == 0 && !task_at);
+	task->run(4000);
+	CHECK(!bt_on && !bt_started);
+	/* On again: the start it does itself replaces the waiting one. */
+	action_bluetooth_off_wrist(true, 5000);
+	action_bluetooth_off_wrist(false, 6000);
+	values[SETTING_BLUETOOTH] = 0;
+	action_setting_toggled(SETTING_BLUETOOTH);
+	CHECK(values[SETTING_BLUETOOTH] == 1 && bt_on && bt_started == 1 && !task_at);
+	task->run(8000);
+	CHECK(bt_started == 1);
+}
+
 /* Each arrow turns its own hand one step its own way. */
 static void hands_calibration(void)
 {
@@ -478,6 +537,8 @@ int main(void)
 	clock_set();
 	civil_days();
 	lend();
+	off_wrist();
+	off_while_pending();
 	hands_calibration();
 	if (failures)
 		return 1;

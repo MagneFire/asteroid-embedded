@@ -69,6 +69,9 @@ enum {
 #define ACCEL_DELAY_MS      100
 #define CMD_EVENT           0x10
 
+/* A refused or unsent accelerometer change is sent again this often. */
+#define ACCEL_RETRY_MS 1000
+
 enum state {
 	S_OFF,
 	S_BOOT,
@@ -108,7 +111,12 @@ static uint32_t steps = HUB_NONE, heart_rate = HUB_NONE;
 static uint8_t heart_status;
 static unsigned heart_readings;
 static bool heart_on;
-static bool accel_on, accel_new;
+/* accel_on is what the MCU was last told and took, accel_want what the
+ * firmware asks for; they differ until a change goes through. */
+static bool accel_on, accel_want, accel_new;
+static uint32_t accel_t;
+
+static void accel_apply(void);
 static int16_t accel[3];
 
 static void time_request(uint8_t *m)
@@ -352,8 +360,12 @@ static void frame(const uint8_t *p, unsigned n)
 		return;
 	}
 	if (state == S_READY && n >= 4 && p[0] == CH_SERVICE && p[1] == T_RESPONSE) {
-		if (n >= 5 && p[3] != CMD_FLUSH && p[4])
+		if (n >= 5 && p[3] != CMD_FLUSH && p[4]) {
 			log_printf("hub: tag %02x command %02x failed (%u)\n", p[2], p[3], p[4]);
+			/* Still on, as it goes on streaming: tried again. */
+			if (p[2] == TAG_ACCEL && p[3] == CMD_DEACTIVATE)
+				accel_on = true;
+		}
 		return;
 	}
 	if (n >= 4 && p[0] == CH_SERVICE && p[1] == T_EVENT && p[2] == TAG_WRIST_TILT &&
@@ -435,6 +447,8 @@ static void stm32_poll(void)
 		} else {
 			request();
 		}
+	} else if (state == S_READY && accel_on != accel_want && now - accel_t >= ACCEL_RETRY_MS) {
+		accel_apply();
 	}
 }
 
@@ -481,23 +495,30 @@ static uint32_t stm32_heart_rate(uint8_t *status, unsigned *readings)
 	return heart_on ? heart_rate : HUB_NONE;
 }
 
-static void stm32_accel_on(bool on)
+static void accel_apply(void)
 {
 	static const uint8_t delay[] = { CH_SERVICE,     T_REQUEST, TAG_ACCEL, CMD_SET_DELAY,
 					 ACCEL_DELAY_MS, 0,         0,         0 };
+	bool on = accel_want;
 	uint8_t m[] = { CH_SERVICE, T_REQUEST, TAG_ACCEL, on ? CMD_ACTIVATE : CMD_DEACTIVATE };
+	accel_t = time_ms();
 	if (on == accel_on || (on && stm32_send(delay, sizeof delay)) || stm32_send(m, sizeof m))
 		return;
 	accel_on = on;
 	accel_new = false;
-	log_printf("hub: accelerometer %s\n", on ? "on" : "off");
+}
+
+static void stm32_accel_on(bool on)
+{
+	accel_want = on;
+	accel_apply();
 }
 
 /* The newest sample since the last call: x to the right of the screen,
  * y to its top, z out of it, as Android has them. */
 static bool stm32_accel(int16_t v[3])
 {
-	if (!accel_on || !accel_new)
+	if (!accel_want || !accel_on || !accel_new)
 		return false;
 	memcpy(v, accel, sizeof accel);
 	accel_new = false;

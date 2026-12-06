@@ -14,18 +14,21 @@
  * comes first. */
 #define BT_TAKE_MS 2000
 
-static bool bt_lent;
+static bool bt_lent, bt_off_wrist;
 static struct sched_task bt_task;
 
+/* The setting may have turned it off, or something taken it, since the
+ * restart was put off. */
 static bool bt_run(uint32_t now)
 {
-	action_bluetooth_start();
+	if (setting_get(SETTING_BLUETOOTH) && !bt_lent && !bt_off_wrist && !bt_running())
+		action_bluetooth_start();
 	return false;
 }
 
 void action_bluetooth_start(void)
 {
-	if (bt_lent)
+	if (bt_lent || bt_off_wrist)
 		return;
 	uint8_t addr[6];
 	struct bt_info info;
@@ -43,19 +46,19 @@ void action_bluetooth_start(void)
 		log_printf("bt: host failed (%d)\n", r);
 }
 
-void action_bluetooth_lend(bool to_ap, uint32_t now)
+/* The radio off for one reason, or on again once no reason is left. */
+static void bt_hold(bool down, const char *why, uint32_t now)
 {
-	bt_lent = to_ap;
-	if (to_ap) {
+	if (down) {
 		sched_cancel(&bt_task);
 		if (bt_running()) {
 			bt_host_stop();
 			bt_stop();
-			log_printf("bt: off while the AP has the panel\n");
+			log_printf("bt: off while %s\n", why);
 		}
 		return;
 	}
-	if (!setting_get(SETTING_BLUETOOTH) || bt_running())
+	if (bt_lent || bt_off_wrist || !setting_get(SETTING_BLUETOOTH) || bt_running())
 		return;
 	if (!bt_task.run) {
 		bt_task.name = "bt";
@@ -63,6 +66,18 @@ void action_bluetooth_lend(bool to_ap, uint32_t now)
 		sched_add(&bt_task);
 	}
 	sched_after(&bt_task, now, BT_TAKE_MS);
+}
+
+void action_bluetooth_lend(bool to_ap, uint32_t now)
+{
+	bt_lent = to_ap;
+	bt_hold(to_ap, "the AP has the panel", now);
+}
+
+void action_bluetooth_off_wrist(bool down, uint32_t now)
+{
+	bt_off_wrist = down;
+	bt_hold(down, "off-wrist", now);
 }
 
 #ifdef SOC_RESET_WATCH
@@ -145,6 +160,7 @@ void action_setting_toggled(int s)
 	} else if (s == SETTING_BLUETOOTH) {
 		bool on = !setting_get(SETTING_BLUETOOTH);
 		setting_set(SETTING_BLUETOOTH, on);
+		sched_cancel(&bt_task);
 		if (on) {
 			action_bluetooth_start();
 		} else {

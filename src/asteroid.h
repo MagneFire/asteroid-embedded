@@ -297,6 +297,16 @@ int32_t light_finish(void);
 /* The console's light command, by default what went into the last
  * reading. */
 void light_command(const char *args, say_fn say);
+/* The watch's wear sensor (board->wear), apart from the hub. Without
+ * one, or before its first reading, wear_on_wrist is the hub's
+ * hub_on_wrist: 1 on the wrist, 0 off it, -1 unknown. */
+bool wear_init(void);
+void wear_poll(void);
+/* Called on each pass: off, the sensor stops and wear_poll is not. */
+void wear_enable(bool on);
+bool wear_present(void);
+int wear_on_wrist(void);
+void wear_status(say_fn say);
 /* The watch's hands (board->hands), on a watch that has them. */
 bool hands_init(void);
 void hands_set_time(void);

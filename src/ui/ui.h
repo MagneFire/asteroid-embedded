@@ -164,6 +164,7 @@ struct ui_settings {
 	uint8_t height_cm, weight_kg, hr_interval, age;
 	bool male;
 	uint8_t backlight_color;
+	bool off_wrist;
 };
 
 struct ui_event {
@@ -173,7 +174,7 @@ struct ui_event {
 };
 
 _Static_assert(sizeof(struct ui_alarm) == 4 && sizeof(struct ui_colors) == 6 &&
-		       sizeof(struct ui_settings) == 20 && sizeof(struct ui_tile) == 6 &&
+		       sizeof(struct ui_settings) == 21 && sizeof(struct ui_tile) == 6 &&
 		       sizeof(struct ui_agenda) == 30,
 	       "ui types");
 _Static_assert(sizeof(struct ui_event) == 16, "ui_event");

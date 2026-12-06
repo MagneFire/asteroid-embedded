@@ -168,6 +168,16 @@ export component SettingsApp {
                     }
                 }
 
+                RowSeparator { }
+
+                LabeledSwitch {
+                    text: "Off-wrist power save";
+                    checked: Face.off-wrist-on;
+                    clicked => {
+                        Face.setting-toggled(Codes.setting-off-wrist);
+                    }
+                }
+
                 if Face.has-burn-in: VerticalLayout {
                     RowSeparator { }
 

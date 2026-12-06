@@ -9,6 +9,8 @@
 void pah8001_init(void);
 void pah8001_on(bool on);
 uint32_t pah8001_rate(uint8_t *status, unsigned *readings);
+/* Its own skin detection while on: 1 skin, 0 none, -1 off or not read yet. */
+int pah8001_contact(void);
 void pah8001_poll(void);
 bool pah8001_can_sleep(void);
 void pah8001_status(say_fn say);

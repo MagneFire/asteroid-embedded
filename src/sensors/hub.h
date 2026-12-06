@@ -57,11 +57,25 @@ enum {
 
 void hub_tilt_screen(int state);
 bool hub_has_tilt_screen(void);
+
+/* The accelerometer's users: it is on while any of them wants it. */
+enum hub_accel_user {
+	HUB_ACCEL_OWN = 1,
+	HUB_ACCEL_SHARE = 2,
+	HUB_ACCEL_STILL = 4
+};
+
+void hub_accel_hold(enum hub_accel_user user, bool on);
 void hub_accel_on(bool on);
-/* A second user of the readings: the accelerometer is on while either
- * wants it. */
 void hub_accel_share(bool on);
+bool hub_has_accel(void);
 bool hub_accel(int16_t v[3]);
+/* Whether the hub's own sensor finds the watch worn: 1 on the wrist, 0
+ * off it, -1 without such a sensor or a reading yet. */
+int hub_on_wrist(void);
+/* Whether the heart rate sensor, while on, finds skin under it: 1 it
+ * does, 0 it does not, -1 when it cannot tell. */
+int hub_heart_contact(void);
 /* The Compass app's sensors, on a hub with a magnetometer: on, the
  * heading in degrees clockwise from north (0-360) and, as the result,
  * the field's accuracy (0-3), -1 while there is none. */

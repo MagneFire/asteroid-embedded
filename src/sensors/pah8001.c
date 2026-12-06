@@ -62,7 +62,7 @@ static const uint16_t table[][2] = {
 	{ 0x6d, 0x02 }, { 0x0f, 0xc8 }, { BANK, 0x00 },    { 0x5d, 0x81 },
 };
 
-static bool present, on, touch, asleep, based;
+static bool present, on, touch, touch_read, asleep, based;
 static int dir;
 static uint8_t step, bank = 0xff, polls;
 static uint16_t exposure;
@@ -215,7 +215,7 @@ static void start(void)
 	}
 	step = 10;
 	asleep = true;
-	touch = based = false;
+	touch = touch_read = based = false;
 	rate = HUB_NONE;
 	quality = 0;
 	readings = 0;
@@ -245,10 +245,13 @@ void pah8001_poll(void)
 		return;
 	poll_t = now;
 	uint8_t t, n, s[4];
-	if (to_bank(0) || rd(TOUCH, &t, 1))
+	if (to_bank(0) || rd(TOUCH, &t, 1)) {
+		touch_read = false;
 		return;
+	}
 	bool was = touch;
 	touch = t & TOUCHED;
+	touch_read = true;
 	led_ctrl();
 	if (!touch) {
 		if (was) {
@@ -288,6 +291,11 @@ uint32_t pah8001_rate(uint8_t *status, unsigned *n)
 	if (n)
 		*n = on ? readings : 0;
 	return rate;
+}
+
+int pah8001_contact(void)
+{
+	return on && touch_read ? touch : -1;
 }
 
 void pah8001_status(say_fn say)

@@ -51,6 +51,30 @@ int main(void)
 	CHECK(!strcmp(run(""), ""));
 	CHECK(!strcmp(run("frobnicate now"), "unknown command: frobnicate\n"));
 
+	CHECK(!strcmp(run("offwrist deep"), "off-wrist: forced 2 idle 0 deep 0\n"));
+	CHECK(!strcmp(run("offwrist force auto"), "off-wrist: forced -1 idle 0 deep 0\n"));
+	CHECK(!strcmp(run("offwrist timeout 60"),
+		      "off-wrist: forced -1 idle 60000 deep 14400000\n"));
+	CHECK(!strcmp(run("offwrist timeout 30 90"),
+		      "off-wrist: forced -1 idle 30000 deep 90000\n"));
+	CHECK(strstr(run("offwrist bogus"), "usage: offwrist"));
+	CHECK(strstr(run("offwrist timeout x"), "usage: offwrist timeout"));
+	CHECK(strstr(run("offwrist timeout"), "usage: offwrist timeout"));
+	CHECK(strstr(run("offwrist timeout 0"), "usage: offwrist timeout"));
+	CHECK(strstr(run("offwrist timeout 600 60"), "usage: offwrist timeout"));
+	CHECK(strstr(run("offwrist timeout 4294968"), "usage: offwrist timeout"));
+	CHECK(strstr(run("offwrist timeout 99999999999"), "usage: offwrist timeout"));
+	CHECK(strstr(run("offwrist timeout 60 99999999999"), "usage: offwrist timeout"));
+	CHECK(strstr(run("offwrist timeout -5"), "usage: offwrist timeout"));
+	CHECK(strstr(run("offwrist timeout 30 90 5"), "usage: offwrist timeout"));
+	CHECK(strstr(run("offwrist timeout 30 90x"), "usage: offwrist timeout"));
+	/* None of those changed it. */
+	CHECK(!strcmp(run("offwrist"), "off-wrist: forced -1 idle 30000 deep 90000\n"));
+	CHECK(!strcmp(run("offwrist timeout 60 60"),
+		      "off-wrist: forced -1 idle 60000 deep 60000\n"));
+	CHECK(!strcmp(run("offwrist timeout 20000"),
+		      "off-wrist: forced -1 idle 20000000 deep 20000000\n"));
+
 	CHECK(!strcmp(run("notify"), "test 1\n"));
 	CHECK(strstr(stub_notify, "<id>-1</id>") &&
 	      strstr(stub_notify, "<bo>Test notification 1</bo>"));

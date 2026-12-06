@@ -171,6 +171,7 @@ pub struct UiSettings {
     age: u8,
     male: bool,
     backlight_color: u8,
+    off_wrist: bool,
 }
 
 /// Something the user did, for the firmware to act on: kind is one of the EVENT_* values, value
@@ -196,7 +197,7 @@ const _: () =
 const _: () =
     assert!(core::mem::size_of::<UiTile>() == 6 && core::mem::size_of::<UiAgenda>() == 30);
 const _: () =
-    assert!(core::mem::size_of::<UiEvent>() == 16 && core::mem::size_of::<UiSettings>() == 20);
+    assert!(core::mem::size_of::<UiEvent>() == 16 && core::mem::size_of::<UiSettings>() == 21);
 
 type Events = Rc<RefCell<VecDeque<UiEvent>>>;
 
@@ -1193,6 +1194,7 @@ pub unsafe extern "C" fn ui_set_settings(settings: *const UiSettings) {
         face.set_age(s.age as i32);
         face.set_male(s.male);
         face.set_backlight_color(s.backlight_color as i32);
+        face.set_off_wrist_on(s.off_wrist);
     });
 }
 

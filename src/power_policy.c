@@ -43,9 +43,9 @@ enum power_step power_policy_step(struct power_policy *p, bool have_display, uin
 	return POWER_STEP_NONE;
 }
 
-bool power_policy_aod(bool nightstand, bool nightstand_aod, bool aod)
+bool power_policy_aod(bool nightstand, bool nightstand_aod, bool aod, bool off_wrist)
 {
-	return nightstand ? nightstand_aod : aod;
+	return nightstand ? nightstand_aod : aod && !off_wrist;
 }
 
 void power_policy_peek(struct power_policy *p, uint32_t now, bool light)
