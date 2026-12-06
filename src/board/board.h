@@ -94,6 +94,8 @@ struct hub_driver {
 	void (*tilt_screen)(int state);
 	void (*accel_on)(bool on);
 	bool (*accel)(int16_t v[3]);
+	/* The hub's own wear sensor, for wear_enable. */
+	void (*wear_on)(bool on);
 	/* See hub_on_wrist. */
 	int (*on_wrist)(void);
 	/* See hub_heart_contact. */

@@ -9,8 +9,8 @@
  * while it is. The reset line holds the hub in reset while high; BOOT0
  * low starts its firmware rather than its ROM. On the way up it gets its
  * sensors' calibration from nvdata, then the time. The step counter and
- * wrist tilt run throughout, heart rate, the accelerometer and the light
- * sensor on request. */
+ * wrist tilt run throughout, heart rate, the accelerometer, the light
+ * sensor and the wear sensor on request. */
 #include <string.h>
 #include "asteroid.h"
 #include "fusion.h"
@@ -55,7 +55,8 @@ enum {
 	W_ACCEL = 1 << 3,
 	W_LIGHT = 1 << 4,
 	W_GYRO = 1 << 5,
-	W_MAG = 1 << 6
+	W_MAG = 1 << 6,
+	W_WEAR = 1 << 7
 };
 
 static const struct {
@@ -64,7 +65,7 @@ static const struct {
 } sensors[] = {
 	{ XPRO_WRIST_TILT, 0 },   { XPRO_STEP_COUNTER, 0 }, { XPRO_HEART_RATE, HEART_RATE_MS },
 	{ XPRO_ACCEL, ACCEL_MS }, { XPRO_LIGHT, LIGHT_MS }, { XPRO_GYRO, COMPASS_MS },
-	{ XPRO_MAG, COMPASS_MS },
+	{ XPRO_MAG, COMPASS_MS }, { XPRO_WEAR, 0 },
 };
 
 /* The calibration the hub gets for each sensor, in the order the
@@ -106,6 +107,7 @@ static float gyro[3], mag[3];
 static int mag_status = -1;
 static struct fusion fusion;
 static uint32_t compass_t;
+static int wear_state = -1, wear_raw = -1;
 
 static uint32_t le32(const uint8_t *p)
 {
@@ -400,6 +402,18 @@ static void report(void)
 			lux = v > INT32_MAX ? INT32_MAX : (int32_t)v;
 		}
 		break;
+	case XPRO_WEAR: {
+		if (!(wanted & W_WEAR))
+			break;
+		int w = xpro_wear(&r);
+		if (w >= 0 && (w != wear_state || r.data[0] != wear_raw)) {
+			log_printf("hub: %s the wrist (%02x, %u bytes, status %u)\n",
+				   w ? "on" : "off", r.data[0], r.len, r.status);
+			wear_state = w;
+			wear_raw = r.data[0];
+		}
+		break;
+	}
 	default:
 		break;
 	}
@@ -474,6 +488,7 @@ static void start(void)
 	delay_ms(POWER_MS);
 	gpio_set(PINS.reset, 0);
 	on = 0;
+	wear_state = wear_raw = -1;
 	rx.started = false;
 	enter(S_BOOT);
 }
@@ -626,6 +641,18 @@ static int xpro_heading(float *degrees)
 	return mag_status;
 }
 
+static void xpro_wear_on(bool w)
+{
+	if (!w)
+		wear_state = wear_raw = -1;
+	want(W_WEAR, w);
+}
+
+static int xpro_on_wrist(void)
+{
+	return on & W_WEAR ? wear_state : -1;
+}
+
 static bool xpro_can_sleep(void)
 {
 	if (state == S_OFF || state == S_FAILED)
@@ -662,9 +689,9 @@ static void xpro_status(say_fn say)
 	say("hub: lines wake %u write %u gesture %u, sensors on %02x wanted %02x, %lu tilts, %lu gestures\n",
 	    gpio_get(PINS.mcu_wake), gpio_get(PINS.write_sync), gpio_get(PINS.gesture), on, wanted,
 	    tilts, gestures);
-	say("hub: steps %ld, heart rate %ld status %u, accelerometer %d %d %d, light %ld lux\n",
+	say("hub: steps %ld, heart rate %ld status %u, accelerometer %d %d %d, light %ld lux, on wrist %d\n",
 	    steps == HUB_NONE ? -1L : (long)steps, heart_rate == HUB_NONE ? -1L : (long)heart_rate,
-	    heart_status, accel[0], accel[1], accel[2], (long)lux);
+	    heart_status, accel[0], accel[1], accel[2], (long)lux, xpro_on_wrist());
 	if (compass_wanted || mag_status >= 0) {
 		float out[3];
 		bool have = fusion_angles(&fusion, out);
@@ -720,6 +747,8 @@ const struct hub_driver hub_xpro = {
 	.accel = xpro_accel,
 	.compass_on = xpro_compass_on,
 	.heading = xpro_heading,
+	.wear_on = xpro_wear_on,
+	.on_wrist = xpro_on_wrist,
 	.can_sleep = xpro_can_sleep,
 	.sleep = xpro_sleep,
 	.asleep = xpro_asleep,

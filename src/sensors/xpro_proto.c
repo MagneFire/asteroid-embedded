@@ -258,3 +258,10 @@ bool xpro_report(const uint8_t *p, unsigned n, struct xpro_report *r)
 	r->len = len;
 	return true;
 }
+
+/* The vendor's daemon reads the first byte only, and reports the watch
+ * on the body when it is 0. */
+int xpro_wear(const struct xpro_report *r)
+{
+	return r->len ? !r->data[0] : -1;
+}

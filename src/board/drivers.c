@@ -409,6 +409,8 @@ void wear_enable(bool on)
 {
 	if (wear_started && WEAR(enable))
 		board->wear->enable(on);
+	if (HUB(wear_on))
+		board->hub->wear_on(on);
 }
 
 bool wear_present(void)

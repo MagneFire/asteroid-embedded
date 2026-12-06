@@ -302,7 +302,8 @@ void light_command(const char *args, say_fn say);
  * hub_on_wrist: 1 on the wrist, 0 off it, -1 unknown. */
 bool wear_init(void);
 void wear_poll(void);
-/* Called on each pass: off, the sensor stops and wear_poll is not. */
+/* Called on each pass: off, the sensor stops, the hub's too, and
+ * wear_poll is not. */
 void wear_enable(bool on);
 bool wear_present(void);
 int wear_on_wrist(void);

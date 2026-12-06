@@ -291,6 +291,20 @@ static void test_reports(void)
 	CHECK(!xpro_report(hr, 7, &r));
 }
 
+/* The wear sensor's byte is 0 on the body, as the vendor's daemon reads
+ * it. */
+static void test_wear(void)
+{
+	const uint8_t on[] = { 1, 1, XPRO_WEAR, 2, 1, 0, 3, 1, 0 };
+	const uint8_t off[] = { 1, 1, XPRO_WEAR, 2, 1, 0, 3, 1, 1 };
+	const uint8_t empty[] = { 1, 1, XPRO_WEAR, 2, 1, 0, 3, 0 };
+	struct xpro_report r;
+	CHECK(xpro_report(on, sizeof on, &r) && r.sensor == XPRO_WEAR && xpro_wear(&r) == 1);
+	CHECK(xpro_report(off, sizeof off, &r) && xpro_wear(&r) == 0);
+	CHECK(xpro_report(empty, sizeof empty, &r) && xpro_wear(&r) == -1);
+	CHECK(!xpro_report(off, sizeof off - 1, &r));
+}
+
 int main(void)
 {
 	test_crc();
@@ -300,6 +314,7 @@ int main(void)
 	test_multi_frame();
 	test_replies();
 	test_reports();
+	test_wear();
 	if (failures)
 		printf("%d failures\n", failures);
 	return failures != 0;

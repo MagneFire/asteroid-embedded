@@ -55,6 +55,7 @@
 #define XPRO_HEART_RATE   0x40
 #define XPRO_STEP_COUNTER 0x42
 #define XPRO_WRIST_TILT   0x44
+#define XPRO_WEAR         0x62
 
 #define XPRO_TAG_CONTAINER 0x81
 #define XPRO_TAG_VERSION   0x07
@@ -127,4 +128,6 @@ struct xpro_report {
 };
 
 bool xpro_report(const uint8_t *p, unsigned n, struct xpro_report *r);
+/* A wear report: 1 on the wrist, 0 off it, -1 with no sample. */
+int xpro_wear(const struct xpro_report *r);
 #endif
