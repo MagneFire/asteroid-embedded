@@ -42,12 +42,11 @@ static const struct board_mcu_pad hr_pads[] = {
 /* clang-format on */
 
 /* On IOM0 with the touch controller, left running by the vendor's
- * firmware: the SX932x is reset, the TSL258x light sensor's power bit
- * and the LPS22HH barometer's data rate and one-shot are cleared, and
- * the AK09918 magnetometer is powered down. */
+ * firmware: the TSL258x light sensor's power bit and the LPS22HH
+ * barometer's data rate and one-shot are cleared, and the AK09918
+ * magnetometer is powered down. The SX932x is the wear sensor's. */
 /* clang-format off */
 static const struct board_chip_off chips_off[] = {
-	{ 0x28, 0x9f, 0xff, 0xde, 10, 0x00 },
 	{ 0x0c, 0x31, 0xff, 0x00, 0, 0xff },
 	{ 0x29, 0x80, 0x01, 0, 0, 0xff },
 	{ 0x5c, 0x10, 0x70, 0, 0, 0xff },
@@ -90,8 +89,8 @@ static const struct dcs_step panel_on_41[] = {
 
 /* RM69090 AMOLED on IOM5 at 48 MHz, mode 3: data/command on pad 46,
  * reset on pad 10, tearing on pad 11. The touch controller, the
- * haptics driver and the light sensor share IOM0's I2C (SCL pad 5, SDA
- * pad 6). The battery is
+ * haptics driver, the light sensor and the SX932x wear sensor share
+ * IOM0's I2C (SCL pad 5, SDA pad 6). The battery is
  * on ADC channel 7 (pad 35) behind a divider that makes the 2.0 V
  * reference 7.2 V. Keys on pads 15 (upper, power) and 38; 38 is also
  * the PMIC's power key and 15 the AP's fastboot key, so neither is ever
@@ -120,7 +119,8 @@ static const struct dcs_step panel_on_41[] = {
 	.motor = &motor_aw8624,                                                           \
 	.motor_pins = { .i2c = { .bus = 0, .sda = 6, .scl = 5, .func = 0, .addr = 0x5a }, \
 			.enable = 26 },                                                   \
-	.light = &light_tsl258x, .brightness_init = 60,                                   \
+	.light = &light_tsl258x, .brightness_init = 60, .wear = &wear_sx932x,             \
+	.wear_i2c = { .bus = 0, .sda = 6, .scl = 5, .func = 0, .addr = 0x28 },            \
 	.ap_link = { .up_int = 29,                                                        \
 		     .up_ack = 33,                                                        \
 		     .dn_int = 30,                                                        \

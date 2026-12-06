@@ -88,7 +88,7 @@ set(SRCS_apollo3
   src/display/rm69090_id.c src/input/touch_tma525.c src/input/tma525_proto.c
   src/input/haptics_aw8624.c src/sensors/hub_lsm6dso.c src/sensors/afe4900.c src/sensors/hr.c src/sensors/raise.c
   src/sensors/compass.c src/sensors/fusion.c src/sensors/ak09918.c
-  src/sensors/light_tsl258x.c src/sensors/tsl258x.c src/storage/store_flash.c src/storage/none.c
+  src/sensors/light_tsl258x.c src/sensors/tsl258x.c src/sensors/sx932x.c src/storage/store_flash.c src/storage/none.c
   src/bt/bleif.c src/bt/bleif_hci.c src/bt/bleif_proto.c src/bt/apollo3_ble_patch.c
   src/companion/wire.c src/companion/link.c src/companion/proto.c src/companion/companion.c
   src/companion/sensors.c
