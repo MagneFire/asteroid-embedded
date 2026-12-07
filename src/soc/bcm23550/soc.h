@@ -56,7 +56,10 @@
 /* The power manager's event slots, its hold on the power islands and
  * the voltages they get. */
 #define PWRMGR_EVENT(id)         (PWRMGR_BASE + 4u * (id))
+#define EV_MODEM_VREQ            109u
 #define PWRMGR_PI_DEFAULT_STATE  (PWRMGR_BASE + 0x4024u)
+#define PI_OVR_MODEM             BIT(6)
+#define PWRMGR_PI_VOLTAGE_ACTUAL (PWRMGR_BASE + 0x41bcu)
 
 /* What u-boot does after a reset: SRAM that survives it holds the magic
  * and a reason. Without a new reason it takes the ramdump path. */
@@ -126,6 +129,14 @@ bool pwrmgr_mm_active(bool on);
 #define PLL1_8PH_EMMC BIT(1)
 /* A user of PLL1's 8-phase output; it stops when the last one goes. */
 void pll1_8phase(uint32_t user, bool on);
+
+enum modem_state {
+	MODEM_OFF,
+	MODEM_LEFT,
+	MODEM_PARKED
+};
+/* Parks the modem u-boot left waiting. */
+enum modem_state modem_boot(void);
 
 /* A pad by its offset from PADCTRL_BASE. */
 void pad_write(uint32_t off, uint32_t val);

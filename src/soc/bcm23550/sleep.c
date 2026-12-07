@@ -33,8 +33,12 @@
 #define PI_COUNTER_MASK        0x3fffffffu
 #define MEMC_BASE              0x35008000u
 #define MEMC_APPS_MIN_PWR      (MEMC_BASE + 0x150u)
+#define MEMC_MODEM_MIN_PWR     (MEMC_BASE + 0x154u)
 #define MEMC_PWR_PENDING       (MEMC_BASE + 0x158u)
+#define MEMC_DSP_MIN_PWR       (MEMC_BASE + 0x17cu)
 #define MEMC_APPS_MIN_PENDING  BIT(1)
+#define MEMC_MODEM_MIN_PENDING BIT(2)
+#define MEMC_DSP_MIN_PENDING   BIT(3)
 
 #define CHIPREG_PERIPH_SPARE_CTRL1 (CHIPREG_BASE + 0x34u)
 #define TIMER_WU_EVENT_SEL         (3u << 16)
@@ -120,6 +124,7 @@ static const uint16_t mm_save_offs[] = {
 	0xc04, 0xc08, 0xc0c, 0xc10, 0xc14, 0xc18, 0xc20, 0xc24, 0xc2c, 0xe54,
 };
 
+static bool memc_ap_low;
 static bool pwrmgr_ready, mm_on = true, mm_saved, mm_good = true, mm_volt, touch_wakes = true;
 static uint8_t gpio_trig[ARRAY_SIZE(gpio_a_map)];
 static uint32_t mm_regs[ARRAY_SIZE(mm_save_offs)];
@@ -311,7 +316,9 @@ bool pwrmgr_mm_active(bool on)
 	return true;
 }
 
-/* Each core's floor is 1 at boot. The vendor kernel lowers the AP's. */
+/* Each core's floor is 1 at boot. The vendor kernel lowers only the
+ * AP's; the modem's and DSP's read 0 on AsteroidOS but were only
+ * measured with the modem parked. */
 static bool memc_min_pwr(uint32_t reg, uint32_t pending)
 {
 	writel(readl(reg) & ~3u, reg);
@@ -394,18 +401,30 @@ bool cpu_idle_init(void)
 	ccu_lock(ROOT_CCU_BASE);
 
 	pwrmgr_events_init();
-	memc_min_pwr(MEMC_APPS_MIN_PWR, MEMC_APPS_MIN_PENDING);
+	memc_ap_low = memc_min_pwr(MEMC_APPS_MIN_PWR, MEMC_APPS_MIN_PENDING);
+	enum modem_state modem = modem_boot();
+	bool modem_parked = modem == MODEM_PARKED;
+	if (memc_ap_low && (modem_parked || modem == MODEM_OFF) &&
+	    memc_min_pwr(MEMC_MODEM_MIN_PWR, MEMC_MODEM_MIN_PENDING))
+		memc_min_pwr(MEMC_DSP_MIN_PWR, MEMC_DSP_MIN_PENDING);
+	/* The modem never runs, so its voltage request never drops: left
+	 * armed, this event would hold both hubs at policy 6. */
+	writel(0, PWRMGR_EVENT(EV_MODEM_VREQ));
 	writel(readl(PWRMGR_MM_ON_COUNTER) | PI_COUNTER_EN, PWRMGR_MM_ON_COUNTER);
 
-	/* Release u-boot's wakeup overrides, but the modem's, so islands
-	 * follow event policies, keep ARM dormant disabled, ignore JTAG DAP
-	 * wake requests, and clear POWER_OK_MASK for the MM shutdown
-	 * erratum. */
+	/* Release u-boot's wakeup overrides, the modem's only once it is
+	 * parked, so islands follow event policies, keep ARM dormant
+	 * disabled, ignore JTAG DAP wake requests, and clear POWER_OK_MASK
+	 * for the MM shutdown erratum. */
 	uint32_t st = readl(PWRMGR_PI_DEFAULT_STATE);
-	st &= ~(PI_OVR_ALL | POWER_OK_MASK);
+	st &= ~(PI_OVR_ALL | POWER_OK_MASK | (modem_parked ? PI_OVR_MODEM : 0));
 	st |= ARM_CORE_DORMANT_DISABLE | IGNORE_DAP_POWERUPREQ;
 	writel(st, PWRMGR_PI_DEFAULT_STATE);
 	dsb();
+	if (modem_parked) {
+		delay_us(100);
+		log_printf("sleep: modem parked, voltage %08lx\n", readl(PWRMGR_PI_VOLTAGE_ACTUAL));
+	}
 
 	pwrmgr_ready = true;
 	cpu_clock_freq_volt();

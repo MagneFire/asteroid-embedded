@@ -43,6 +43,8 @@ void soc_memory_map(void)
 	 * blocks, multimedia, the slave and master peripherals and the
 	 * processor's own. */
 	mmu_map(0x34000000, 0x34100000, MMU_DEVICE);
+	mmu_map(0x3a000000, 0x3a100000, MMU_DEVICE);
+	mmu_map(0x3ac00000, 0x3ae00000, MMU_DEVICE);
 	mmu_map(0x35000000, 0x35400000, MMU_DEVICE);
 	mmu_map(0x3c000000, 0x3c300000, MMU_DEVICE);
 	mmu_map(0x3e000000, 0x3e100000, MMU_DEVICE);
