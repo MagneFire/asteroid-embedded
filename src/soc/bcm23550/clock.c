@@ -31,27 +31,30 @@
  * software, each keeps the crystal on in deep sleep. */
 #define GATE_SW_SEL BIT(1)
 static const uint16_t root_autogated[] = { 0x200, 0x204, 0x214, 0x21c, 0x220 };
+#define VLT_PERI   0x030
+#define VLT0_3     0x040
+#define VLT4_7     0x044
+#define POLICY_DBG 0xec0
 /* The processor's manager only. */
 #define KPROC_ALL_CLK_IDLE 0x404
 #define ALL_CLK_IDLE_EN    BIT(0)
-#define VLT0_3      0x040
-#define VLT4_7      0x044
-#define PLLARMA     0xc00
-#define PLLARMB     0xc04
-#define PLLARMC     0xc08 /* channel 0's divider */
-#define PLLARMCTRL5 0xc20 /* channel 1's */
-#define POLICY_DBG  0xec0
-/* The power manager's hold on the power islands and its use of the PMU's
- * bus, for the log. */
-#define PWRMGR_PI_DEFAULT_POWER_STATE (PWRMGR_BASE + 0x4024)
-#define PWRMGR_I2C_ENABLE             (PWRMGR_BASE + 0x4100)
+#define PLLARMA            0xc00
+#define PLLARMB            0xc04
+#define PLLARMC            0xc08 /* channel 0's divider */
+#define PLLARMCTRL5        0xc20 /* channel 1's */
+/* The power manager's use of the PMU's bus, for the log. */
+#define PWRMGR_I2C_ENABLE (PWRMGR_BASE + 0x4100)
 
 #define FREQ_ID_312M 4
 #define FREQ_ID_PLL0 6
 #define FREQ_ID_PLL1 7
-#define CRYSTAL_HZ   26000000u
-#define SLOW_HZ      312000000u
-#define POLL_READS   100000
+/* The power manager's voltage table entries for the processor. */
+#define VLT_A9_ECO         0x8
+#define VLT_A9_TURBO       0xc
+#define VLT_A9_SUPER_TURBO 0xe
+#define CRYSTAL_HZ         26000000u
+#define SLOW_HZ            312000000u
+#define POLL_READS         100000
 
 static const uint32_t ccus[] = { ROOT_CCU_BASE, KHUBAON_CCU_BASE, KHUB_CCU_BASE, KPM_CCU_BASE,
 				 KPS_CCU_BASE,  KPROC_CCU_BASE,   MM_CCU_BASE };
@@ -63,8 +66,8 @@ static struct {
 	uint32_t before;
 } opened[ARRAY_SIZE(ccus)];
 
-static uint32_t policy, fast_id = FREQ_ID_312M;
-static bool can_slow, slow, asleep, idle, parked;
+static uint32_t policy, fast_id = FREQ_ID_312M, cur_id = FREQ_ID_312M;
+static bool can_slow, asleep, idle, parked, volt_set;
 
 static uint32_t access_open(uint32_t base)
 {
@@ -204,6 +207,87 @@ static uint32_t freq_hz(uint32_t id)
 	return (uint32_t)(vco / pll_div(id == FREQ_ID_PLL0 ? PLLARMC : PLLARMCTRL5));
 }
 
+/* Which voltage the power manager asks the PMU for after each frequency,
+ * as entries in its voltage table. u-boot leaves the economy entry on
+ * all of them, which would drop the CPU rail under the slow clock.
+ * u-boot's own frequency keeps the top entry it runs on now, whatever
+ * its PLL divider. Loaded once the sequencer runs: a request without it
+ * stalls the processor. */
+void cpu_clock_freq_volt(void)
+{
+	uint8_t volt[8] = { VLT_A9_ECO,   VLT_A9_ECO, VLT_A9_ECO,   VLT_A9_ECO,
+			    VLT_A9_TURBO, VLT_A9_ECO, VLT_A9_TURBO, VLT_A9_SUPER_TURBO };
+	if (fast_id >= FREQ_ID_PLL0)
+		volt[fast_id] = VLT_A9_SUPER_TURBO;
+	uint32_t lo = 0, hi = 0;
+	for (unsigned i = 0; i < 4; i++) {
+		lo |= (uint32_t)volt[i] << 8 * i;
+		hi |= (uint32_t)volt[i + 4] << 8 * i;
+	}
+	ccu_unlock(KPROC_CCU_BASE);
+	uint32_t flags = irq_save();
+	bool ok = policy_stop(KPROC_CCU_BASE);
+	if (ok) {
+		writel(lo, KPROC_CCU_BASE + VLT0_3);
+		writel(hi, KPROC_CCU_BASE + VLT4_7);
+		ok = policy_go(KPROC_CCU_BASE);
+	}
+	irq_restore(flags);
+	ccu_lock(KPROC_CCU_BASE);
+	if (!ok) {
+		can_slow = false;
+		log_printf("clock: cpu voltage table did not load, dbg %08lx\n",
+			   readl(KPROC_CCU_BASE + POLICY_DBG));
+	}
+	volt_set = ok;
+}
+
+/* The vendor kernel's tables, written into the first entries only.
+ * MM's manager packs its fields four bits apart. */
+static const struct freq_volt {
+	uint32_t ccu;
+	const char *name;
+	uint8_t count, shift;
+	uint8_t peri[2];
+	uint8_t volt[8];
+} freq_volts[] = {
+	{ KHUB_CCU_BASE, "hub", 7, 8, { 0x9, 0xd }, { 0x9, 0x9, 0x9, 0x9, 0x9, 0x9, 0x9 } },
+	{ KHUBAON_CCU_BASE, "aon", 5, 8, { 0x9, 0xd }, { 0x9, 0x9, 0x9, 0x9, 0x9 } },
+	{ KPS_CCU_BASE, "slave", 6, 8, { 0x9, 0xd }, { 0x9, 0x9, 0x9, 0x9, 0x9, 0x9 } },
+	{ KPM_CCU_BASE, "master", 8, 8, { 0x9, 0xd }, { 0x9, 0x9, 0x9, 0x9, 0x9, 0x9, 0x9, 0x9 } },
+	{ MM_CCU_BASE, "mm", 7, 4, { 0x9, 0xd }, { 0x9, 0x9, 0x9, 0x9, 0xb, 0xd, 0xf } },
+};
+
+bool ccu_freq_volt(uint32_t ccu)
+{
+	const struct freq_volt *t = NULL;
+	for (unsigned i = 0; i < ARRAY_SIZE(freq_volts); i++)
+		if (freq_volts[i].ccu == ccu)
+			t = &freq_volts[i];
+	if (!t)
+		return false;
+	uint32_t flags = irq_save();
+	uint32_t before = access_open(ccu);
+	bool ok = policy_stop(ccu);
+	if (ok) {
+		for (unsigned i = 0; i < t->count; i++) {
+			uint32_t reg = ccu + (i < 4 ? VLT0_3 : VLT4_7), s = i % 4 * t->shift;
+			writel((readl(reg) & ~(0xfu << s)) | (uint32_t)t->volt[i] << s, reg);
+		}
+		if (t->peri[0]) {
+			uint32_t v = readl(ccu + VLT_PERI) & ~(0xfu | 0xfu << t->shift);
+			writel(v | t->peri[0] | (uint32_t)t->peri[1] << t->shift, ccu + VLT_PERI);
+		}
+		ok = policy_go(ccu);
+	}
+	access_restore(ccu, before);
+	irq_restore(flags);
+	if (!ok)
+		log_printf("clock: %s voltage table did not load, dbg %08lx\n", t->name,
+			   readl(ccu + POLICY_DBG));
+	return ok;
+}
+
 void cpu_clock_init(void)
 {
 	ccu_unlock(ROOT_CCU_BASE);
@@ -242,8 +326,7 @@ void cpu_clock_log(void)
 		   readl(KPROC_CCU_BASE + PLLARMB), readl(KPROC_CCU_BASE + PLLARMC),
 		   readl(KPROC_CCU_BASE + PLLARMCTRL5));
 	log_printf("clock: chip %08lx, power manager islands %08lx, i2c %08lx\n",
-		   readl(CHIPREG_BASE), readl(PWRMGR_PI_DEFAULT_POWER_STATE),
-		   readl(PWRMGR_I2C_ENABLE));
+		   readl(CHIPREG_BASE), readl(PWRMGR_PI_DEFAULT_STATE), readl(PWRMGR_I2C_ENABLE));
 }
 
 static bool set_freq(uint32_t id)
@@ -264,20 +347,36 @@ static bool set_freq(uint32_t id)
 
 static void apply(void)
 {
-	bool on = asleep || idle || parked;
-	if (on == slow || !can_slow)
+	uint32_t want = asleep || idle || parked ? FREQ_ID_312M : fast_id;
+	if (!can_slow || !volt_set)
 		return;
-	/* The power manager has moved the processor to another policy,
-	 * whose speed is not known to be u-boot's. */
-	if ((readl(KPROC_CCU_BASE + POLICY_DBG) >> 4 & 3) != policy)
+	/* The power manager moves the processor to another policy some time
+	 * after its events are set up. Follow it only to one running at
+	 * u-boot's speed, and put the one left back to that speed first. */
+	uint32_t now = readl(KPROC_CCU_BASE + POLICY_DBG) >> 4 & 3;
+	if (now != policy) {
+		if ((readl(KPROC_CCU_BASE + POLICY_FREQ) >> 8 * now & 7) != fast_id)
+			return;
+		if (cur_id != fast_id)
+			set_freq(fast_id);
+		log_printf("clock: cpu policy %lu -> %lu\n", policy, now);
+		policy = now;
+		cur_id = fast_id;
+	}
+	if (want == cur_id)
 		return;
-	if (!set_freq(on ? FREQ_ID_312M : fast_id)) {
+	if (!set_freq(want)) {
 		can_slow = false;
 		log_printf("clock: cpu policy change did not finish, dbg %08lx\n",
 			   readl(KPROC_CCU_BASE + POLICY_DBG));
 		return;
 	}
-	slow = on;
+	cur_id = want;
+}
+
+void cpu_clock_policy_sync(void)
+{
+	apply();
 }
 
 void cpu_clock_slow(bool on)

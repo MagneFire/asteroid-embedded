@@ -53,7 +53,7 @@ const struct board board_tetra = {
 	 * low. Sleep mode: UART, host idle threshold 2, controller 2, both
 	 * polarities 0, then the SCO/LPM/tristate flags. */
 	.bt = {
-		.uart = 1, .reg_on = 28, .dev_wake = 32, .host_wake = 72,
+		.uart = 1, .reg_on = 28, .dev_wake = 32, .host_wake = 72, .mpm = 72,
 		.dev_wake_active = false, .host_wake_active = false,
 		.patch = "BCM43341B0_002.001.014.0122.0181.hcd",
 		.addr_read = sony_ta_read_bt_addr,
@@ -69,14 +69,14 @@ const struct board board_tetra = {
 	 * gpio 70, with the vendor's waits. */
 	.touch = &touch_rmi4,
 	.touch_pins = {
-		.i2c = { .bus = 3, .addr = 0x20 }, .irq = 73, .reset = 70,
+		.i2c = { .bus = 3, .addr = 0x20 }, .irq = 73, .reset = 70, .mpm = 73,
 		.f11_ctrl58 = 0x62, .f11_palm_size = 60,
 		.power_delay_ms = 160, .reset_active_ms = 20, .reset_delay_ms = 100,
 		.irq_edge = true, .f11_wake_gesture = true,
 	},
 	/* PNI EM7180 on BSC3, interrupt on gpio 111, supply on GPLDO1. */
 	.hub = &hub_em7180,
-	.hub_pins = { .i2c = { .bus = 2, .addr = 0x28 }, .irq = 111, .ldo = PMU_REG_GP1 },
+	.hub_pins = { .i2c = { .bus = 2, .addr = 0x28 }, .irq = 111, .mpm = 111, .ldo = PMU_REG_GP1 },
 	/* TI LM3630A on BSC2, enable on gpio 24. */
 	.backlight = &backlight_lm3630a,
 	.backlight_pins = { .i2c = { .bus = 1, .addr = 0x36 }, .enable = 24 },

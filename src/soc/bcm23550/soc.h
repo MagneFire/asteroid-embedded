@@ -53,6 +53,11 @@
 #define SDIO2_BASE     0x3f190000u /* the eMMC */
 #define SDIO3_BASE     0x3f1a0000u /* the Wi-Fi chip, kept off */
 
+/* The power manager's event slots, its hold on the power islands and
+ * the voltages they get. */
+#define PWRMGR_EVENT(id)         (PWRMGR_BASE + 4u * (id))
+#define PWRMGR_PI_DEFAULT_STATE  (PWRMGR_BASE + 0x4024u)
+
 /* What u-boot does after a reset: SRAM that survives it holds the magic
  * and a reason. Without a new reason it takes the ramdump path. */
 #define S1_RESTART_BASE    0x34051fe0u
@@ -111,6 +116,16 @@ bool ccu_policy_mask(uint32_t ccu, uint32_t mask_off, uint32_t bit, bool on);
 void ccu_div_trigger(uint32_t ccu, uint32_t trig_off, uint32_t bit);
 void rst_pulse(uint32_t rst_base, uint32_t reg_off, uint32_t bit, uint32_t hold_us);
 void rst_assert(uint32_t rst_base, uint32_t reg_off, uint32_t bit, bool hold_in_reset);
+void cpu_clock_policy_sync(void);
+void cpu_clock_freq_volt(void);
+/* The vendor's voltage entries for another manager: false if they did
+ * not load. Its island has to be on. */
+bool ccu_freq_volt(uint32_t ccu);
+bool pwrmgr_mm_active(bool on);
+#define PLL1_8PH_MM   BIT(0)
+#define PLL1_8PH_EMMC BIT(1)
+/* A user of PLL1's 8-phase output; it stops when the last one goes. */
+void pll1_8phase(uint32_t user, bool on);
 
 /* A pad by its offset from PADCTRL_BASE. */
 void pad_write(uint32_t off, uint32_t val);

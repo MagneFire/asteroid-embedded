@@ -546,10 +546,13 @@ static void link_down(void)
 	writel(LDO_OFF, MM_DSI0_LDO);
 	delay_ms(LDO_MS);
 	link_clocks_off();
+	pwrmgr_mm_active(false);
 }
 
 static bool link_up(void)
 {
+	if (!pwrmgr_mm_active(true))
+		return false;
 	ccu_unlock(MM_CCU_BASE);
 	bool ok = gate(MM_DSI0_AXI_GATE, true);
 	if (ok) {
@@ -576,6 +579,7 @@ static bool link_up(void)
 	if (!ok || !dsi_start()) {
 		writel(LDO_OFF, MM_DSI0_LDO);
 		link_clocks_off();
+		pwrmgr_mm_active(false);
 		return false;
 	}
 	return true;

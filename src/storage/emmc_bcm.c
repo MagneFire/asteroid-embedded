@@ -342,8 +342,10 @@ int emmc_host_rest(bool on)
 	if (on) {
 		hc_wl(hc_rl(HC_CLK) & ~CLK_SD_EN, HC_CLK);
 		clocks_on(false);
+		pll1_8phase(PLL1_8PH_EMMC, false);
 		return 0;
 	}
+	pll1_8phase(PLL1_8PH_EMMC, true);
 	if (!clocks_on(true))
 		return -10;
 	if (!(hc_rl(HC_CTRL) & PWR_ON) && !core_setup())

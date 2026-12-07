@@ -505,6 +505,7 @@ static void rmi4_sleep(bool on, bool wakes)
 	if (!muted && !round_busy)
 		rearm(true);
 	irq_restore(flags);
+	wake_pin_touch(!off);
 }
 
 static void rmi4_stats(uint32_t *att, uint32_t *err)
