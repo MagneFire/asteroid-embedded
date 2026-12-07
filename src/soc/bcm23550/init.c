@@ -14,6 +14,26 @@
 #define KPM_AHB_MST_SOFTRST 0x08
 #define SDIO3_SOFT_RSTN     BIT(9)
 
+/* Unused debug UART0 left running by u-boot. */
+#define KPS_UARTB_CLKGATE 0x400
+#define UARTB_GATES_SW    (BIT(1) | BIT(3))
+#define KPS_APB1_SOFTRST  0x18
+#define UARTB_SOFT_RSTN   BIT(0)
+
+/* Clocks u-boot leaves running that the vendor kernel stops at boot.
+ * For each, bit 0 is the bus clock, bit 2 the peripheral clock, and the
+ * bit above each picks software over hardware gating. */
+#define KPM_SDIO1_CLKGATE     0x358
+#define SDIO1_SOFT_RSTN       BIT(6)
+#define KPS_SPUM_SEC_CLKGATE  0x300
+#define KPS_SPUM_OPEN_CLKGATE 0x304
+#define KPS_TIMERS_CLKGATE    0x434
+#define GATE_BUS_SW           BIT(1)
+#define GATE_SW               BIT(3)
+
+#define CHIPREG_RAM_STBY_RET_OVERRIDE (CHIPREG_BASE + 0x48)
+#define RAM_STBY_ENABLE               0x7fu
+
 void soc_memory_map(void)
 {
 	mmu_map(DRAM_BASE, DRAM_END, MMU_RAM);
@@ -72,13 +92,57 @@ static void wifi_off(void)
 			   readl(KPM_CCU_BASE + KPM_SDIO3_CLKGATE));
 }
 
+/* The unused debug UART0 is left clocked by u-boot. */
+static void debug_uart_off(void)
+{
+	rst_assert(KPS_RST_BASE, KPS_APB1_SOFTRST, UARTB_SOFT_RSTN, true);
+	ccu_unlock(KPS_CCU_BASE);
+	writel(readl(KPS_CCU_BASE + KPS_UARTB_CLKGATE) | UARTB_GATES_SW,
+	       KPS_CCU_BASE + KPS_UARTB_CLKGATE);
+	ccu_gate(KPS_CCU_BASE, KPS_UARTB_CLKGATE, BIT(2), BIT(18), false);
+	ccu_gate(KPS_CCU_BASE, KPS_UARTB_CLKGATE, BIT(0), BIT(16), false);
+	ccu_lock(KPS_CCU_BASE);
+}
+
+/* SDIO1 has nothing on it. The crypto engines and the slave timers are
+ * left with their bus clocks gated by hardware, as the vendor does. */
+static void unused_clocks_off(void)
+{
+	rst_assert(KPM_RST_BASE, KPM_AHB_MST_SOFTRST, SDIO1_SOFT_RSTN, true);
+	ccu_unlock(KPM_CCU_BASE);
+	writel(readl(KPM_CCU_BASE + KPM_SDIO1_CLKGATE) | GATE_BUS_SW | GATE_SW,
+	       KPM_CCU_BASE + KPM_SDIO1_CLKGATE);
+	bool off = true;
+	for (int bit = 4; bit >= 0; bit -= 2)
+		off &= ccu_gate(KPM_CCU_BASE, KPM_SDIO1_CLKGATE, BIT(bit), BIT(16 + bit), false);
+	ccu_lock(KPM_CCU_BASE);
+	if (!off)
+		log_printf("sdio1: clocks still run, gate %08lx\n",
+			   readl(KPM_CCU_BASE + KPM_SDIO1_CLKGATE));
+
+	static const uint16_t kps[] = { KPS_SPUM_SEC_CLKGATE, KPS_SPUM_OPEN_CLKGATE,
+					KPS_TIMERS_CLKGATE };
+	ccu_unlock(KPS_CCU_BASE);
+	for (unsigned i = 0; i < ARRAY_SIZE(kps); i++) {
+		uint32_t gate = KPS_CCU_BASE + kps[i];
+		writel((readl(gate) & ~GATE_BUS_SW) | GATE_SW, gate);
+		if (!ccu_gate(KPS_CCU_BASE, kps[i], BIT(2), BIT(18), false))
+			log_printf("boot: clock still runs, gate %08lx %08lx\n", gate, readl(gate));
+	}
+	ccu_lock(KPS_CCU_BASE);
+}
+
 void soc_board_init(void)
 {
 	for (const struct board_pad *p = board->pads; p && p->off; p++)
 		pad_write(p->off, p->value);
 	for (unsigned i = 0; i < sizeof board->gpios_low && board->gpios_low[i]; i++)
 		drive_low(board->gpios_low[i]);
+	writel(readl(CHIPREG_RAM_STBY_RET_OVERRIDE) | RAM_STBY_ENABLE,
+	       CHIPREG_RAM_STBY_RET_OVERRIDE);
 	wifi_off();
+	debug_uart_off();
+	unused_clocks_off();
 	bcmpmu_init();
 	log_printf("boot: %s\n", boot_reason());
 }

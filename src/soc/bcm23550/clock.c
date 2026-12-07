@@ -19,14 +19,28 @@
 #define POLICY_GO_ATL BIT(2) /* load the active policy */
 #define LVM_EN        0x034
 #define LVM_STOP      BIT(0)
+/* The root clock manager's idle power-down controls. */
+#define ROOT_DIG_CLKGATE     0x218
+#define DIG_CH0_1_EN         (BIT(0) | BIT(2))
+#define ROOT_PLL0A           0xc00
+#define ROOT_PLL1A           0xc30
+#define PLL_IDLE_PWRDWN_OVR  BIT(4)
+#define ROOT_CRYSTALCTL      0xc60
+#define XTAL_IDLE_PWRDWN_OVR BIT(27)
+/* REF_312M, VAR_312M, FRAC_1M, REF_48M and VAR_48M: left on by
+ * software, each keeps the crystal on in deep sleep. */
+#define GATE_SW_SEL BIT(1)
+static const uint16_t root_autogated[] = { 0x200, 0x204, 0x214, 0x21c, 0x220 };
 /* The processor's manager only. */
-#define VLT0_3      0x040
-#define VLT4_7      0x044
-#define PLLARMA     0xc00
-#define PLLARMB     0xc04
-#define PLLARMC     0xc08 /* channel 0's divider */
-#define PLLARMCTRL5 0xc20 /* channel 1's */
-#define POLICY_DBG  0xec0
+#define KPROC_ALL_CLK_IDLE 0x404
+#define ALL_CLK_IDLE_EN    BIT(0)
+#define VLT0_3             0x040
+#define VLT4_7             0x044
+#define PLLARMA            0xc00
+#define PLLARMB            0xc04
+#define PLLARMC            0xc08 /* channel 0's divider */
+#define PLLARMCTRL5        0xc20 /* channel 1's */
+#define POLICY_DBG         0xec0
 /* The power manager's hold on the power islands and its use of the PMU's
  * bus, for the log. */
 #define PWRMGR_PI_DEFAULT_POWER_STATE (PWRMGR_BASE + 0x4024)
@@ -192,6 +206,24 @@ static uint32_t freq_hz(uint32_t id)
 
 void cpu_clock_init(void)
 {
+	ccu_unlock(ROOT_CCU_BASE);
+	writel(readl(ROOT_CCU_BASE + ROOT_PLL0A) | PLL_IDLE_PWRDWN_OVR, ROOT_CCU_BASE + ROOT_PLL0A);
+	writel(readl(ROOT_CCU_BASE + ROOT_PLL1A) | PLL_IDLE_PWRDWN_OVR, ROOT_CCU_BASE + ROOT_PLL1A);
+	writel(readl(ROOT_CCU_BASE + ROOT_CRYSTALCTL) | XTAL_IDLE_PWRDWN_OVR,
+	       ROOT_CCU_BASE + ROOT_CRYSTALCTL);
+	writel(readl(ROOT_CCU_BASE + ROOT_DIG_CLKGATE) & ~DIG_CH0_1_EN,
+	       ROOT_CCU_BASE + ROOT_DIG_CLKGATE);
+	for (unsigned i = 0; i < ARRAY_SIZE(root_autogated); i++) {
+		uint32_t gate = ROOT_CCU_BASE + root_autogated[i];
+		writel(readl(gate) & ~GATE_SW_SEL, gate);
+	}
+	ccu_lock(ROOT_CCU_BASE);
+
+	ccu_unlock(KPROC_CCU_BASE);
+	writel(readl(KPROC_CCU_BASE + KPROC_ALL_CLK_IDLE) | ALL_CLK_IDLE_EN,
+	       KPROC_CCU_BASE + KPROC_ALL_CLK_IDLE);
+	ccu_lock(KPROC_CCU_BASE);
+
 	uint32_t dbg = readl(KPROC_CCU_BASE + POLICY_DBG);
 	policy = dbg >> 4 & 3;
 	fast_id = dbg >> 12 & 7;

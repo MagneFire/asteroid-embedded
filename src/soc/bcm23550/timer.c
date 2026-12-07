@@ -1,10 +1,8 @@
 /* Time comes from the hub timer, the one in the always-on domain: a
- * free-running counter with four compare channels and no reload. u-boot
- * leaves it on the 32 kHz clock; here it counts the 1 MHz clock made
- * from the crystal, so a count is a microsecond, or stays on 32 kHz if
- * it does not run on that. The 1 MHz clock stops with the crystal, which
- * is therefore kept on in idle. The counter is 32 bits wide and its
- * wraps, every 71 minutes, are counted as they are seen: by a tick at
+ * free-running counter with four compare channels and no reload. It
+ * counts the 32 kHz sleep clock so it keeps running when the 26 MHz
+ * crystal powers down in deep sleep. The counter is 32 bits wide and
+ * its wraps, every 36 hours, are counted as they are seen: by a tick at
  * the latest, which never waits for longer than a quarter of that.
  *
  * Channel 0 is the tick that wakes the main loop, channel 1 the
@@ -40,13 +38,10 @@ bool hub_timer_fired(unsigned ch);
 #define HUB_TIMER_DIV     (KHUBAON_CCU_BASE + 0xa10)
 #define DIV_SOURCE        3u
 #define SOURCE_32K        0u
-#define SOURCE_1M         1u
 #define PERIPH_SEG_TRG    0xa40
 #define HUB_TIMER_TRIGGER BIT(4)
 #define SOFT_RSTN0        0x04
 #define HUB_TIMER_RSTN    BIT(8)
-#define CRYSTALCTL        (ROOT_CCU_BASE + 0xc60)
-#define CRYSTAL_KEEP_IDLE BIT(27)
 
 #define SYNC_READS  20000
 #define START_READS 200000
@@ -263,18 +258,8 @@ void timer_init(void)
 	writel(readl(KHUBAON_CCU_BASE + HUB_TIMER_CLKGATE) | CLKGATE_SW,
 	       KHUBAON_CCU_BASE + HUB_TIMER_CLKGATE);
 	bool gated = ccu_gate(KHUBAON_CCU_BASE, HUB_TIMER_CLKGATE, CLKGATE_EN, CLKGATE_RUNS, true);
-	ccu_unlock(ROOT_CCU_BASE);
-	writel(readl(CRYSTALCTL) | CRYSTAL_KEEP_IDLE, CRYSTALCTL);
-	bool xtal_kept = (readl(CRYSTALCTL) & CRYSTAL_KEEP_IDLE) != 0;
-	ccu_lock(ROOT_CCU_BASE);
-	bool running = false;
-	if (gated && xtal_kept && source(SOURCE_1M)) {
-		hz = 1000000;
-		running = true;
-	} else if (gated && source(SOURCE_32K)) {
-		hz = SLEEP_CLK_HZ;
-		running = true;
-	}
+	bool running = gated && source(SOURCE_32K);
+	hz = SLEEP_CLK_HZ;
 	ccu_lock(KHUBAON_CCU_BASE);
 	if (!running) {
 		reboot_to_bootloader = true;
