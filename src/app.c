@@ -330,7 +330,7 @@ static struct off_wrist_probe probe_state(uint32_t now)
 	return (struct off_wrist_probe){
 		.state = power_off_wrist(),
 		.allowed = !power_awake() && !power_display_lent() && !batt_cable() &&
-			   setting_get(SETTING_OFF_WRIST) && hub_has_accel(),
+			   setting_get(SETTING_OFF_WRIST) && hub_has_accel() && hub_on_wrist() < 0,
 		.ambient = power_ambient(),
 		.timed = bt_running() || hr_interval() > 0,
 		/* A wear sensor apart from the hub is read only on a pass,
