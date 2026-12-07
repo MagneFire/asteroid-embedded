@@ -380,10 +380,13 @@ static bool rx_run(uint32_t now)
 	if (phase != IPC_UP)
 		return false;
 	if (sm->crash_code) {
-		if (!crash_logged)
+		if (!crash_logged) {
+			crash_logged = true;
 			log_printf("modem: CP crashed, code %lu dump %lx\n", sm->crash_code,
 				   sm->crash_dump);
-		crash_logged = true;
+			ipc_crash_print(0, log_printf);
+			modem_crash_park();
+		}
 		return false;
 	}
 	if (irq_masked && modem_island_on()) {
@@ -408,6 +411,15 @@ void ipc_start(void)
 	phase = IPC_WAITING;
 	t_start = time_ms();
 	sched_after(&wait_task, t_start, 50);
+}
+
+void ipc_stop(void)
+{
+	irq_mask(IRQ_IPC_C2A);
+	irq_masked = true;
+	sched_cancel(&wait_task);
+	sched_cancel(&rx_task);
+	phase = IPC_OFF;
 }
 
 void ipc_set_receiver(ipc_receiver fn)
@@ -445,6 +457,20 @@ bool ipc_send(const uint8_t header[4], const void *data, uint32_t len)
 bool ipc_ready(void)
 {
 	return phase == IPC_UP && !sm->crash_code;
+}
+
+void ipc_crash_print(uint32_t at, say_fn say)
+{
+	if (!at)
+		at = sm->crash_dump;
+	if (!at) {
+		say("modem: no crash summary, crash code %lu\n", sm->crash_code);
+		return;
+	}
+	cp_crash_print(at, say);
+	say("modem: crash pi state %08lx, event 109 %08lx, voltage %08lx\n",
+	    readl(PWRMGR_PI_DEFAULT_STATE), readl(PWRMGR_EVENT(EV_MODEM_VREQ)),
+	    readl(PWRMGR_PI_VOLTAGE_ACTUAL));
 }
 
 void ipc_status(say_fn say)

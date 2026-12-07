@@ -84,6 +84,7 @@ static inline void *dma_ptr(uint32_t a)
 void soc_memory_map(void);
 #define MMU_RAM          0x1c0eu /* cached */
 #define MMU_RAM_UNCACHED 0x1c02u
+#define MMU_READONLY     0x8416u /* device: never read ahead, written or run */
 #define MMU_DEVICE       0x0c16u
 void cpu_clock_init(void);
 void cpu_clock_log(void);

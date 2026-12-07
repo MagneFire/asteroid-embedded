@@ -144,10 +144,17 @@ enum modem_state {
 enum modem_state modem_boot(void);
 /* Started, and its island still powered: modem space can be read. */
 bool modem_island_on(void);
+/* Parks the running CP where it is, as a boot that parks it would
+ * leave it; crashed counts it towards parking from the next boot. */
+void modem_crash_park(void);
+/* The AP's side of a parked modem, as cpu_idle_init sets it at boot. */
+void cpu_idle_modem_parked(void);
 void modem_command(const char *args, say_fn say);
 /* The AP's half of the modem's shared memory (ipc.c), brought up once
  * the started CP has published its own. */
 void ipc_start(void);
+/* Stops talking to the CP: its interrupt masked, nothing polled. */
+void ipc_stop(void);
 bool ipc_ready(void);
 void ipc_status(say_fn say);
 /* The IPC endpoints the AP hears: CAPI2 and the CP's log. */
@@ -166,6 +173,10 @@ bool cprpc_norf(void);
 void cplog_rx(const volatile uint8_t *data, uint32_t len);
 void cplog_set(bool on);
 void cprpc_status(say_fn say);
+/* The crash summary at that physical address in the CP's RAM. */
+void cp_crash_print(uint32_t at, say_fn say);
+/* The one the CP left in the IPC block, or that address if not 0. */
+void ipc_crash_print(uint32_t at, say_fn say);
 
 /* A pad by its offset from PADCTRL_BASE. */
 void pad_write(uint32_t off, uint32_t val);

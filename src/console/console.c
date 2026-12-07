@@ -2192,7 +2192,7 @@ static const struct command commands[] = {
 	  cmd_sgx },
 #endif
 #ifdef SOC_MODEM
-	{ "modem", "[park | cp norf | cplog on|off | status]", cmd_modem },
+	{ "modem", "[park | cp norf | cplog on|off | crash [addr] | status]", cmd_modem },
 #endif
 #ifdef SOC_AP_LINK
 	{ "link", "", cmd_link },

@@ -2,7 +2,7 @@
  * in cp_boot, which spins until the init address is written. By default
  * the R4 is let run the way the vendor kernel's cpStart does it, then
  * asked for airplane mode; parked with the island off instead if the
- * key store says so.
+ * key store says so, or after repeated CP crashes.
  *
  * Once the island is off, any access to modem space stalls the bus for
  * good, so nothing there is touched unless the island is known to be on. */
@@ -25,6 +25,13 @@
 #define CP_BOOT_SPIN   0x20400u
 #define CP_BOOT_MAIN   0x20438u
 
+#define ROOT_PD_SOFT_RSTN 0x08u
+#define MDM_SOFT_RSTN     BIT(6)
+#define BMDM_RST_BASE     0x3a055f00u
+#define BMDM_CP_RSTN      (BMDM_RST_BASE + 0x18u)
+#define CP_RSTN_HOLD      2u
+#define CP_RSTN_RUN       3u
+
 #define BMDM_PWRMGR           0x3a057000u
 #define BMDM_SW0_EVENT        (BMDM_PWRMGR + 0x1cu)
 #define BMDM_SW0_POLICY       (BMDM_PWRMGR + 0x21cu)
@@ -40,7 +47,9 @@
 
 #define NORF_DELAY_MS 24000u
 
-#define KEY_MODEM "modem.boot"
+#define KEY_MODEM    "modem.boot"
+#define KEY_CRASHES  "modem.crashes"
+#define CRASHES_PARK 3u
 
 enum {
 	BOOT_PARK,
@@ -53,6 +62,8 @@ static const char *const state_names[] = { "off", "left on", "parked", "running"
 
 static enum modem_state state;
 static uint8_t booted;
+static uint32_t crashes;
+static bool crash_parked;
 
 static bool norf_run(uint32_t now);
 static struct sched_task norf_task = { .name = "modem norf", .run = norf_run };
@@ -95,6 +106,93 @@ static enum modem_state park(void)
 	delay_us(10);
 	sleep_island();
 	return MODEM_PARKED;
+}
+
+/* The loop at the R4's reset vector, read back. */
+static bool reset_vector_loop(void)
+{
+	for (unsigned i = 0; i < ARRAY_SIZE(wfi_loop); i++)
+		writel(wfi_loop[i], CP_ITCM + 4 * i);
+	dsb();
+	for (unsigned i = 0; i < ARRAY_SIZE(wfi_loop); i++)
+		if (readl(CP_ITCM + 4 * i) != wfi_loop[i])
+			return false;
+	return true;
+}
+
+static bool island_up(void)
+{
+	for (unsigned i = 0; i < 1000; i++) {
+		if (MODEM_VI(readl(PWRMGR_PI_VOLTAGE_ACTUAL)))
+			return true;
+		delay_us(10);
+	}
+	return false;
+}
+
+/* The modem domain and the R4 reset as the vendor's ResetCP does, with
+ * the loop at the R4's reset vector in between, and the R4 started if
+ * the reset stopped it. The modem override holds the island on until
+ * cpu_idle_modem_parked. */
+static const char *reset_into_loop(void)
+{
+	uint32_t pi = readl(PWRMGR_PI_DEFAULT_STATE);
+	if (!(pi & PI_OVR_MODEM)) {
+		writel(pi | PI_OVR_MODEM, PWRMGR_PI_DEFAULT_STATE);
+		dsb();
+	}
+	if (!island_up())
+		return "island off, modem not touched";
+	uint32_t flags = irq_save();
+	rst_pulse(ROOT_RST_BASE, ROOT_PD_SOFT_RSTN, MDM_SOFT_RSTN, 1);
+	bool loop = reset_vector_loop();
+	writel(CCU_WR_ACCESS_KEY, BMDM_RST_BASE);
+	delay_us(1);
+	writel(CP_RSTN_HOLD, BMDM_CP_RSTN);
+	delay_us(1);
+	uint32_t r4 = 0;
+	if (loop) {
+		writel(CP_RSTN_RUN, BMDM_CP_RSTN);
+		delay_us(1);
+		r4 = readl(BMODEM_R4_CFG0);
+		if ((r4 & R4_STARTED) != R4_STARTED)
+			writel(R4_STARTED, BMODEM_R4_CFG0);
+		delay_us(10);
+	}
+	sleep_island();
+	irq_restore(flags);
+	if (!loop)
+		return "reset vector not written, r4 held in reset";
+	return r4 == R4_STARTED ? "r4 left started" : "r4 started again";
+}
+
+static void count_crash(void)
+{
+	uint8_t n = 0;
+	kv_get(KEY_CRASHES, &n, 1);
+	if (n < UINT8_MAX)
+		n++;
+	if (kv_set(KEY_CRASHES, &n, 1))
+		log_printf("modem: crash count not kept\n");
+	uint8_t mode = BOOT_PARK;
+	if (n >= CRASHES_PARK && boot_setting() != BOOT_PARK && !kv_set(KEY_MODEM, &mode, 1))
+		log_printf("modem: %u CP crashes, park from the next boot\n", n);
+}
+
+void modem_crash_park(void)
+{
+	if (state != MODEM_RUNNING)
+		return;
+	ipc_stop();
+	sched_cancel(&norf_task);
+	const char *how = reset_into_loop();
+	cpu_idle_modem_parked();
+	state = MODEM_PARKED;
+	crash_parked = true;
+	log_printf("modem: crashed CP parked, %s, pi state %08lx, event 109 %08lx\n", how,
+		   readl(PWRMGR_PI_DEFAULT_STATE), readl(PWRMGR_EVENT(EV_MODEM_VREQ)));
+	crashes++;
+	count_crash();
 }
 
 static bool norf_run(uint32_t now)
@@ -159,12 +257,13 @@ enum modem_state modem_boot(void)
 
 /* modem park|cp norf: how the next boot leaves the modem, cp norf
  * asking it for airplane mode after 24 s as the vendor's modem_shutdown
- * does. modem cplog on|off shows or hides the CP's own log; with no
- * argument, what this boot did. */
+ * does. modem cplog on|off shows or hides the CP's own log, modem crash
+ * [addr] the CP's crash summary; with no argument, what this boot did. */
 void modem_command(const char *args, say_fn say)
 {
 	for (uint8_t i = 0; i < BOOT_MODES; i++)
 		if (!strcmp(args, boot_names[i])) {
+			kv_del(KEY_CRASHES);
 			if (kv_set(KEY_MODEM, &i, 1))
 				say("not kept\n");
 			else
@@ -176,13 +275,27 @@ void modem_command(const char *args, say_fn say)
 		say("cp log %s\n", args + 6);
 		return;
 	}
+	if (!strncmp(args, "crash", 5) && (!args[5] || args[5] == ' ')) {
+		char *end;
+		uint32_t at = (uint32_t)strtoul(args + 5, &end, 16);
+		if (*end)
+			say("usage: modem crash [hex address]\n");
+		else
+			ipc_crash_print(at, say);
+		return;
+	}
 	if (*args && strcmp(args, "status")) {
-		say("usage: modem [park | cp norf | cplog on|off | status]\n");
+		say("usage: modem [park | cp norf | cplog on|off | crash [addr] | status]\n");
 		return;
 	}
 	say("modem %s, booted to %s, next boot %s, voltage %08lx, mmsr %02x, pi state %08lx\n",
 	    state_names[state], boot_names[booted], boot_names[boot_setting()],
 	    readl(PWRMGR_PI_VOLTAGE_ACTUAL), pmic_read(PMU_MMSR), readl(PWRMGR_PI_DEFAULT_STATE));
+	uint8_t kept = 0;
+	kv_get(KEY_CRASHES, &kept, 1);
+	say("cp crashes %lu this boot, %u of %u since the last modem park|cp norf%s%s\n", crashes,
+	    kept, CRASHES_PARK, kept >= CRASHES_PARK ? ", boot setting set to park" : "",
+	    crash_parked ? ", parked after a crash" : "");
 	if (state != MODEM_RUNNING)
 		return;
 	ipc_status(say);

@@ -8,6 +8,7 @@
 #ifndef MEMMAP_H
 #define MEMMAP_H
 
+#define CP_RAM_BASE  0x80000000 /* the modem's own, up to IPC_BASE */
 #define IPC_BASE     0x81b00000 /* shared with the modem, up to DRAM_BASE */
 #define IPC_SIZE     0x00300000
 #define DRAM_BASE    0x81e00000
@@ -31,6 +32,7 @@
 #define HUB_SCRATCH_SIZE 0x02000000
 
 #if !defined(LINKER_SCRIPT) && !defined(__ASSEMBLER__)
+_Static_assert(CP_RAM_BASE < IPC_BASE, "modem RAM not below the IPC window");
 _Static_assert(IPC_BASE + IPC_SIZE == DRAM_BASE, "IPC window not below DRAM");
 _Static_assert(DRAM_BASE <= RAMOOPS_BASE, "ramoops below DRAM");
 _Static_assert(RAMOOPS_BASE + RAMOOPS_SIZE <= IMG_BASE, "ramoops overlaps the image");

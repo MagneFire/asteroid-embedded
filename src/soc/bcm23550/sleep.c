@@ -439,6 +439,16 @@ bool cpu_idle_init(void)
 	return true;
 }
 
+void cpu_idle_modem_parked(void)
+{
+	if (memc_ap_low && memc_min_pwr(MEMC_MODEM_MIN_PWR, MEMC_MODEM_MIN_PENDING))
+		memc_min_pwr(MEMC_DSP_MIN_PWR, MEMC_DSP_MIN_PENDING);
+	writel(0, PWRMGR_EVENT(EV_MODEM_VREQ));
+	writel(readl(PWRMGR_PI_DEFAULT_STATE) & ~(PI_OVR_ALL | PI_OVR_MODEM),
+	       PWRMGR_PI_DEFAULT_STATE);
+	dsb();
+}
+
 /* With interrupts masked, an event posted before this point is seen
  * here and one posted after it ends the wait: wfi returns for a masked
  * interrupt, and it is taken on unmasking. */
