@@ -6,6 +6,7 @@
 #define UI_HEAP_START UI_HEAP_BASE
 
 #define GICD_BASE 0x3fe21000u
+#define CDC_BASE  0x3fe0e000u
 #define GICC_BASE 0x3fe22000u
 
 /* Clock managers, each with its reset manager. Both take the key in
@@ -105,6 +106,16 @@
 #define RAMOOPS_RECORD_MAX   RAMOOPS_RECORD_SIZE
 #define RAMOOPS_STAGE_BASE   (RAMOOPS_RECORD_BASE + RAMOOPS_RECORD_SIZE)
 
+/* Memory the boot ROM leaves to the platform. Its secure side takes the
+ * arguments of a call from the first block and those of full dormant
+ * from the second, and logs to a page of DRAM. */
+#define SEC_BOUNCE_BASE  0x3404e000u
+#define SEC_BUFFER_BASE  0x3404e400u
+#define SEC_API_PARAMS   0x280u
+#define SEC_LOG_BASE     (RAMOOPS_BASE + RAMOOPS_SIZE - SEC_LOG_SIZE)
+#define SEC_LOG_SIZE     0x1000u
+#define DORMANT_CTX_SIZE 64
+
 /* The BCM59054's two register maps: bit 8 picks map 1. */
 #define PMIC_ADDR_MAX 0x1ffu
 /* The watchdog counts 32 bits of the 32 kHz clock. */
@@ -131,6 +142,11 @@ bool pwrmgr_mm_active(bool on);
 #define PLL1_8PH_EMMC BIT(1)
 /* A user of PLL1's 8-phase output; it stops when the last one goes. */
 void pll1_8phase(uint32_t user, bool on);
+/* Before any reset: the ROM is not to take it for a wake from dormant. */
+void cpu_idle_reset(void);
+#define SOC_IDLE_STATUS 1
+/* `idle` with no level: the level, the cores and how dormant went. */
+void cpu_idle_status(say_fn say);
 
 #define SOC_MODEM 1
 
@@ -187,6 +203,15 @@ void gpio_init(void);
 void wdt_tick(void);
 uint32_t gic_cpu_save(void);
 void gic_cpu_restore(uint32_t ppis);
+/* The distributor kept across full dormant. */
+#define SOC_GIC_SAVE 1
+void gic_save(void);
+void gic_restore(void);
+/* dormant.S: see there. */
+uint32_t dormant_suspend(void);
+void dormant_entry(void);
+void secondary_park(void);
+uint32_t sec_call(uint32_t service, uint32_t *exit_code);
 
 /* The ids regulator_on takes. */
 enum bcmpmu_reg_id {

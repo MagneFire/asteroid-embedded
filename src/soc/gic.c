@@ -65,6 +65,48 @@ void gic_cpu_restore(uint32_t ppis)
 	writel(1, GICC_CTLR);
 }
 
+#ifdef SOC_GIC_SAVE
+/* All of it is lost when the cluster is powered down. Interrupts
+ * pending then are not kept: the ones used are levels their sources
+ * hold. */
+static struct {
+	uint32_t enable[GIC_MAX_IRQ / 32], cfg[GIC_MAX_IRQ / 16];
+	uint32_t prio[GIC_MAX_IRQ / 4], target[GIC_MAX_IRQ / 4];
+} kept;
+
+void gic_save(void)
+{
+	for (unsigned i = 0; i < nirq / 32; i++)
+		kept.enable[i] = readl(GICD_ISENABLER(i));
+	for (unsigned i = 0; i < nirq / 16; i++)
+		kept.cfg[i] = readl(GICD_ICFGR(i));
+	for (unsigned i = 0; i < nirq / 4; i++) {
+		kept.prio[i] = readl(GICD_IPRIORITYR(i));
+		kept.target[i] = readl(GICD_ITARGETSR(i));
+	}
+}
+
+void gic_restore(void)
+{
+	writel(0, GICD_CTLR);
+	for (unsigned i = 1; i < nirq / 16; i++)
+		writel(kept.cfg[i], GICD_ICFGR(i));
+	for (unsigned i = 0; i < nirq / 4; i++) {
+		writel(kept.prio[i], GICD_IPRIORITYR(i));
+		if (i >= 8)
+			writel(kept.target[i], GICD_ITARGETSR(i));
+	}
+	for (unsigned i = 0; i < nirq / 32; i++) {
+		writel(~0u, GICD_ICENABLER(i));
+		writel(kept.enable[i], GICD_ISENABLER(i));
+	}
+	writel(1, GICD_CTLR);
+	writel(0xff, GICC_PMR);
+	writel(0, GICC_BPR);
+	writel(1, GICC_CTLR);
+}
+#endif
+
 void irq_attach(unsigned id, void (*fn)(void))
 {
 	if (id >= nirq)

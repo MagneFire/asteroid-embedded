@@ -54,6 +54,7 @@ static void __attribute__((noreturn)) reset_now(void)
 	irq_disable();
 	bool fastboot = reboot_to_bootloader || (reboot_for_fault && board->crash_to_fastboot);
 	reboot_set_reason(fastboot ? S1_REASON_FASTBOOT : S1_REASON_NORMAL);
+	cpu_idle_reset();
 	dcache_clean_invalidate_all();
 	if (power_off) {
 		bcmpmu_power_off();

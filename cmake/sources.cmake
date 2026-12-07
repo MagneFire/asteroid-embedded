@@ -67,7 +67,7 @@ set(SRCS_bcm23550 ${SRCS_ap}
   src/soc/gic.c
   src/soc/bcm23550/init.c src/soc/bcm23550/detect.c src/soc/bcm23550/clock.c src/soc/bcm23550/pinmux.c
   src/soc/bcm23550/gpio.c src/soc/bcm23550/timer.c src/soc/bcm23550/wdt.c src/soc/bcm23550/reboot.c
-  src/soc/bcm23550/sleep.c src/soc/bcm23550/modem.c src/soc/bcm23550/ipc.c src/soc/bcm23550/cprpc.c src/soc/bcm23550/cpcrash.c src/soc/bcm23550/i2c_bsc.c src/soc/bcm23550/uart_dw.c
+  src/soc/bcm23550/sleep.c src/soc/bcm23550/modem.c src/soc/bcm23550/ipc.c src/soc/bcm23550/cprpc.c src/soc/bcm23550/cpcrash.c src/soc/bcm23550/dormant.S src/soc/bcm23550/i2c_bsc.c src/soc/bcm23550/uart_dw.c
   src/soc/bcm23550/pmu.c src/soc/bcm23550/battery_bcmpmu.c
   src/board/tetra.c src/gpu/soft.c src/gpu/soft_compose.c
   src/display/display_tetra.c src/display/backlight_lm3630a.c

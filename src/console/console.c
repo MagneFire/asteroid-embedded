@@ -404,10 +404,17 @@ static void cmd_awake(const char *args)
 }
 
 /* idle wfi|core|gdhs|cluster: the deepest idle state, for comparing them;
- * gdhs keeps the cluster from going through the RPM. */
+ * gdhs keeps the cluster from going through the RPM. With no level, the
+ * SoC's idle status where it has one. */
 static void cmd_idle(const char *args)
 {
 	static const char *const names[] = { "wfi", "core", "gdhs", "cluster" };
+#ifdef SOC_IDLE_STATUS
+	if (!*args) {
+		cpu_idle_status(say);
+		return;
+	}
+#endif
 	for (unsigned i = 0; i < ARRAY_SIZE(names); i++)
 		if (!strcmp(args, names[i])) {
 			cpu_idle_limit((enum idle_level)i);
