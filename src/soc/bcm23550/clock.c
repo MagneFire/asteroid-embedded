@@ -5,11 +5,12 @@
  * clock is set up with these.
  *
  * u-boot leaves the processor on a PLL channel, in the policy the power
- * manager picked. The slow CPU clock is the fixed 312 MHz in that same
- * policy, the vendor's lowest operating point, which needs no change to
- * the PLL: asleep, and awake while nothing is drawn. Nothing here goes
- * faster than u-boot left it, as the supply's voltage is not this
- * code's. */
+ * manager picked. Awake while nothing is drawn, the processor runs at
+ * the fixed 312 MHz in that same policy, the vendor's lowest operating
+ * point; asleep, from the crystal on the economy voltage. Neither needs
+ * a change to the PLL. Nothing here goes
+ * faster than u-boot left it, as the supply's voltage for it is not
+ * known. */
 #include "asteroid.h"
 
 #define WR_ACCESS     0x000
@@ -45,6 +46,7 @@ static const uint16_t root_autogated[] = { 0x200, 0x204, 0x214, 0x21c, 0x220 };
 /* The power manager's use of the PMU's bus, for the log. */
 #define PWRMGR_I2C_ENABLE (PWRMGR_BASE + 0x4100)
 
+#define FREQ_ID_XTAL 0
 #define FREQ_ID_312M 4
 #define FREQ_ID_PLL0 6
 #define FREQ_ID_PLL1 7
@@ -347,7 +349,7 @@ static bool set_freq(uint32_t id)
 
 static void apply(void)
 {
-	uint32_t want = asleep || idle || parked ? FREQ_ID_312M : fast_id;
+	uint32_t want = asleep ? FREQ_ID_XTAL : idle || parked ? FREQ_ID_312M : fast_id;
 	if (!can_slow || !volt_set)
 		return;
 	/* The power manager moves the processor to another policy some time
