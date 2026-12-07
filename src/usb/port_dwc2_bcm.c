@@ -192,6 +192,7 @@ static bool core_reset(void)
 
 const char *usb_port_restore(void)
 {
+	bcmpmu_otg_rest(false);
 	if (!otg_clock(true)) {
 		otg_clock(false);
 		resting = true;
@@ -305,6 +306,7 @@ bool usb_port_rest(void)
 		return false;
 	regulator_off(PMU_REG_USB);
 	resting = true;
+	bcmpmu_otg_rest(true);
 	return true;
 }
 

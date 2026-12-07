@@ -2095,6 +2095,13 @@ static void cmd_fault(const char *args)
 }
 #endif
 
+#ifdef SOC_PMU_OTG
+static void cmd_usb(const char *args)
+{
+	bcmpmu_otg_command(args, say);
+}
+#endif
+
 #ifdef SOC_MODEM
 static void cmd_modem(const char *args)
 {
@@ -2197,6 +2204,9 @@ static const struct command commands[] = {
 	  "atlas [WxH]] | compose overlap [on | off] | bands [scan | painted | verify] | mesh [keep | build] | bins <1 | "
 	  "2 | 4> [from px] | ui [on | off] | inval [on | off]]",
 	  cmd_sgx },
+#endif
+#ifdef SOC_PMU_OTG
+	{ "usb", "otg [auto|on]", cmd_usb },
 #endif
 #ifdef SOC_MODEM
 	{ "modem", "[park | cp norf | cplog on|off | crash [addr] | status]", cmd_modem },

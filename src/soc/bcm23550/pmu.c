@@ -1,4 +1,5 @@
 /* BCM59054 on the power manager's shared PMU I2C sequencer. */
+#include <string.h>
 #include "asteroid.h"
 
 #define PWR_PC           (PWRMGR_BASE + 0x4028)
@@ -64,6 +65,9 @@
 #define PONKEY_EDGES     (BIT(0) | BIT(1))
 #define VBUS_CABLE_EDGES (BIT(0) | BIT(1))
 #define VBUS_VALID_EDGES (BIT(0) | BIT(4))
+#define OTGCTRL1         0x40
+#define OTG_ON           0xd8
+#define OTG_REST         0x18
 
 enum seq_slot {
 	READ_START = 2,
@@ -188,6 +192,7 @@ static volatile bool irq_pending;
 static void (*charger_cb)(uint8_t, uint8_t, uint8_t, uint8_t);
 static uint8_t charger_trims[3];
 static bool trims_saved, trims_pending;
+static bool otg_auto, otg_resting;
 
 static uint32_t command_reg(unsigned slot)
 {
@@ -913,10 +918,44 @@ void rtc_write(uint32_t secs)
 		log_printf("pmu: RTC write failed\n");
 }
 
+/* Off, the OTG block keeps its session valid and ID detection only, as
+ * stock leaves it unless it is a host. Its VBUS comparator is off then,
+ * which refresh_vbus allows for. */
+void bcmpmu_otg_rest(bool rest)
+{
+	if (!pmu_found || rest == otg_resting || (rest && !otg_auto))
+		return;
+	uint8_t v = rest ? OTG_REST : OTG_ON;
+	if (bcmpmu_write(1, OTGCTRL1, v)) {
+		log_printf("pmu: otgctrl1 %02x not written\n", v);
+		return;
+	}
+	otg_resting = rest;
+	log_printf("pmu: otgctrl1 %02x\n", v);
+}
+
+void bcmpmu_otg_command(const char *args, say_fn say)
+{
+	if (!strcmp(args, "otg auto") || !strcmp(args, "otg on")) {
+		otg_auto = !strcmp(args, "otg auto");
+		if (!otg_auto)
+			bcmpmu_otg_rest(false);
+	} else if (strcmp(args, "otg")) {
+		say("usage: usb otg [auto|on]\n");
+		return;
+	}
+	uint8_t v = 0;
+	int r = bcmpmu_read(1, OTGCTRL1, &v);
+	say("usb: otg %s, otgctrl1 %02x (%d)\n", otg_auto ? "off while unplugged" : "always on", v,
+	    r);
+}
+
 void bcmpmu_shutdown(void)
 {
 	if (!pmu_found)
 		return;
+	/* u-boot's fastboot waits for VBUS on the OTG comparator. */
+	bcmpmu_otg_rest(false);
 	/* Match Sony's exitdata: restore STAT1/STAT2 VBUS routing, disable
 	 * thermal shutdown, and clear ACLD before a warm reset. */
 	bcmpmu_update(0, 0x14, 0x70, 0x00);
