@@ -1,5 +1,6 @@
 /* The two tetra cells share the BCM59054 charger, thermistor and gauge. */
 #include "asteroid.h"
+#include "display/display.h"
 
 #define CELL_ID_GPIO      22
 #define EMPTY_MV          3400
@@ -60,6 +61,8 @@
 #define FG_CTRL1          0xa0
 #define FG_CTRL2          0xa1
 #define FG_OPMODE         0xa2
+#define FG_OPMODE_STATES  0x0f
+#define FG_STOP_IN_STATE0 BIT(0)
 #define FG_RATE           0xa3
 #define FG_ACCUMULATOR    0xa6
 #define FG_CURRENT_SAMPLE 0xb0
@@ -72,7 +75,10 @@
 #define FG_VALID          BIT(7)
 #define FG_SCALE          679
 #define FG_MILLIHZ        4083
-#define FG_SLEEP_HZ       32000
+#define FG_SLEEP_MILLIHZ  32000 /* the sleep counter runs at 32 Hz */
+/* The vendor's guess for the time the gauge stops, by screen. */
+#define SLEEP_UA_BLANK 1450
+#define SLEEP_UA_LIT   4500
 
 /* From Sony's brooks cell data. Temperatures are in tenths of a degree. */
 static const struct {
@@ -144,14 +150,14 @@ enum env_index {
 };
 
 static const struct cell *cell;
-static bool pmu_ready, limits_ready, gauge_ready, asleep, force_poll, polled;
+static bool pmu_ready, limits_ready, gauge_ready, force_poll, polled;
 static bool charging, must_stop, full, present, emergency, started, timed_out;
 static bool have_current, have_charge;
 static unsigned eoc_count;
 static enum zone zone;
 static uint8_t active_current, active_float;
 static uint32_t poll_at, charge_at, current_at, battery_mv;
-static int32_t battery_ua, average_ua;
+static int32_t battery_ua, average_ua, sleep_ua = SLEEP_UA_LIT, sleep_ua_next = SLEEP_UA_LIT;
 static int64_t charge_uas;
 static const char *status = "starting";
 
@@ -237,7 +243,7 @@ static int fg_strobe(uint8_t bits)
 
 static bool gauge_init(void)
 {
-	return !bcmpmu_update(1, FG_OPMODE, 0x0f, 1) &&
+	return !bcmpmu_update(1, FG_OPMODE, FG_OPMODE_STATES, FG_STOP_IN_STATE0) &&
 	       !bcmpmu_update(1, FG_RATE, 3, 1) && /* 4 Hz */
 	       !bcmpmu_update(1, FG_CTRL1, FG_SYNC | FG_HOST_ENABLE, FG_SYNC | FG_HOST_ENABLE) &&
 	       !fg_strobe(FG_FAST_CAL) && !fg_strobe(FG_RESET);
@@ -273,11 +279,37 @@ static int64_t ocv_charge(uint32_t mv)
 	return capacity;
 }
 
+/* Takes the coulomb counter's charge since its last latch. */
+static bool gauge_latch(void)
+{
+	uint8_t counter[8];
+	if (fg_strobe(FG_FREEZE_READ) ||
+	    !gauge_read(FG_ACCUMULATOR, counter, ARRAY_SIZE(counter)) || !(counter[0] & FG_VALID))
+		return false;
+	uint32_t raw = ((counter[0] & 3u) << 24) | ((uint32_t)counter[1] << 16) |
+		       ((uint32_t)counter[2] << 8) | counter[3];
+	int32_t accum = (int32_t)(raw ^ BIT(25)) - (int32_t)BIT(25);
+	unsigned active = ((counter[4] & 0x0fu) << 8) | counter[5];
+	unsigned sleep = ((unsigned)counter[6] << 8) | counter[7];
+	/* The latch gives the charge since the preceding snapshot. */
+	int64_t delta = (int64_t)accum * FG_SCALE * 1000 / FG_MILLIHZ -
+			(int64_t)sleep * sleep_ua * 1000 / FG_SLEEP_MILLIHZ;
+	uint32_t sleep_ms = (uint32_t)((uint64_t)sleep * 1000000u / FG_SLEEP_MILLIHZ);
+	uint32_t elapsed = active * 1000000u / FG_MILLIHZ + sleep_ms;
+	sleep_ua = sleep_ua_next;
+	if (!elapsed)
+		return false;
+	average_ua = (int32_t)(delta * 1000 / elapsed);
+	if (have_charge)
+		charge_uas += delta;
+	return true;
+}
+
 static bool measure_charge(bool voltage_valid, uint32_t now)
 {
 	bool counted = false, sample_valid = false;
 	if (gauge_ready) {
-		uint8_t sample[2], counter[8];
+		uint8_t sample[2];
 		if (!fg_strobe(FG_FREEZE_SAMPLE) &&
 		    gauge_read(FG_CURRENT_SAMPLE, sample, ARRAY_SIZE(sample))) {
 			int32_t raw = (int16_t)((sample[0] << 8) | sample[1]);
@@ -287,26 +319,7 @@ static bool measure_charge(bool voltage_valid, uint32_t now)
 			average_ua = battery_ua;
 			sample_valid = true;
 		}
-		if (!fg_strobe(FG_FREEZE_READ) &&
-		    gauge_read(FG_ACCUMULATOR, counter, ARRAY_SIZE(counter)) &&
-		    (counter[0] & FG_VALID)) {
-			uint32_t raw = ((counter[0] & 3u) << 24) | ((uint32_t)counter[1] << 16) |
-				       ((uint32_t)counter[2] << 8) | counter[3];
-			int32_t accum = (int32_t)(raw ^ BIT(25)) - (int32_t)BIT(25);
-			unsigned active = ((counter[4] & 0x0fu) << 8) | counter[5];
-			unsigned sleep = ((unsigned)counter[6] << 8) | counter[7];
-			/* The latch gives the charge since the preceding snapshot. */
-			int64_t delta = (int64_t)accum * FG_SCALE * 1000 / FG_MILLIHZ -
-					(int64_t)sleep * (asleep ? 4500 : 1450) / FG_SLEEP_HZ;
-			uint32_t elapsed =
-				active * 1000000u / FG_MILLIHZ + sleep * 1000u / FG_SLEEP_HZ;
-			if (elapsed) {
-				average_ua = (int32_t)(delta * 1000 / elapsed);
-				if (have_charge)
-					charge_uas += delta;
-				counted = true;
-			}
-		}
+		counted = gauge_latch();
 	}
 	if (voltage_valid && (!have_charge || !counted)) {
 		charge_uas = ocv_charge(battery_mv);
@@ -591,9 +604,17 @@ static void cable_irq_init(void)
 		log_printf("battery: charge IRQ setup failed\n");
 }
 
+/* Waking, the switch waits for the next latch, to keep the PMU traffic
+ * out of the wake. */
 static void battery_sleep(bool on)
 {
-	asleep = on;
+	if (on) {
+		if (pmu_ready && gauge_ready)
+			gauge_latch();
+		sleep_ua = sleep_ua_next = display_showing() ? SLEEP_UA_LIT : SLEEP_UA_BLANK;
+	} else {
+		sleep_ua_next = SLEEP_UA_LIT;
+	}
 }
 
 static uint32_t battery_next_ms(void)

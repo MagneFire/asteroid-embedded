@@ -17,7 +17,7 @@ static uint8_t regs[2][256];
 static uint16_t adc_raw[16];
 static uint32_t now;
 static unsigned cell_gpio, power_off_arm_calls, reboot_calls;
-static bool vbus_on;
+static bool vbus_on, showing;
 static jmp_buf reboot_env;
 
 uint32_t time_ms(void)
@@ -110,6 +110,11 @@ void bcmpmu_vbus_irq_init(void)
 bool bcmpmu_vbus_irq(void)
 {
 	return false;
+}
+
+bool display_showing(void)
+{
+	return showing;
 }
 
 void bcmpmu_set_charger_cb(void (*fn)(uint8_t int1, uint8_t int2, uint8_t int3, uint8_t int4))
@@ -312,6 +317,27 @@ int main(void)
 	if (!setjmp(reboot_env))
 		step_poll(1000);
 	CHECK(!battery_charging() && emergency && power_off_arm_calls == 2 && reboot_calls == 2);
+
+	/* A minute the gauge stopped for, with the screen off asleep: the vendor's 1.45 mA. */
+	CHECK(gauge_ready && (regs[1][FG_OPMODE] & FG_OPMODE_STATES) == FG_STOP_IN_STATE0);
+	battery_sleep(true);
+	CHECK(sleep_ua == SLEEP_UA_BLANK);
+	memset(&regs[1][FG_ACCUMULATOR], 0, 8);
+	regs[1][FG_ACCUMULATOR] = FG_VALID;
+	regs[1][FG_ACCUMULATOR + 6] = 1920 >> 8;
+	regs[1][FG_ACCUMULATOR + 7] = 1920 & 0xff;
+	have_charge = true;
+	charge_uas = 100000000;
+	CHECK(gauge_latch() && average_ua == -SLEEP_UA_BLANK &&
+	      charge_uas == 100000000 - SLEEP_UA_BLANK * 60);
+	/* Waking, the sleep since the last latch still counts as screen off. */
+	battery_sleep(false);
+	CHECK(sleep_ua == SLEEP_UA_BLANK);
+	CHECK(gauge_latch() && sleep_ua == SLEEP_UA_LIT);
+	showing = true;
+	battery_sleep(true);
+	CHECK(sleep_ua == SLEEP_UA_LIT);
+	showing = false;
 
 	if (!failures)
 		printf("battery_bcmpmu: ok\n");
