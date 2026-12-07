@@ -1,6 +1,7 @@
-/* The OPPO Watch size from the panel's ID replies: both sizes read on
- * time and a clock late, and the 46 mm watch for an unknown panel and
- * for one not read; then the touch controller agreeing or not. */
+/* RM69090 ID and power mode decoding and OPPO Watch size detection:
+ * both sizes read on time and a clock late, the 46 mm watch for an
+ * unknown panel or one not read, and the touch controller agreeing or
+ * not. */
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
@@ -43,8 +44,84 @@ static void reply(uint8_t raw[3][2], uint8_t a0, uint8_t a1, uint8_t b0, uint8_t
 	raw[2][1] = c1;
 }
 
+static void on_time(const uint8_t id[3], uint8_t raw[3][2])
+{
+	for (unsigned i = 0; i < 3; i++) {
+		raw[i][0] = id[i];
+		raw[i][1] = id[i];
+	}
+}
+
+static void late(const uint8_t id[3], uint8_t raw[3][2])
+{
+	unsigned line = 0;
+	for (unsigned i = 0; i < 3; i++) {
+		raw[i][0] = (uint8_t)(line << 7 | id[i] >> 1);
+		line = id[i] & 1;
+		raw[i][1] = (uint8_t)(line ? 0xff : 0x00);
+	}
+}
+
+static void late_one_byte(const uint8_t id[3], uint8_t raw[3][2])
+{
+	late(id, raw);
+	for (unsigned i = 0; i < 3; i++)
+		raw[i][1] = 0;
+}
+
+static void rm69090_id_tests(void)
+{
+	const uint8_t *id_46 = board_beluga.panel.id, *id_41 = board_beluga_41.panel.id;
+	uint8_t raw[3][2];
+
+	on_time(id_46, raw);
+	CHECK(rm69090_match(raw, id_46) == RM69090_ON_TIME);
+	CHECK(rm69090_match(raw, id_41) == RM69090_UNKNOWN);
+	on_time(id_41, raw);
+	CHECK(rm69090_match(raw, id_41) == RM69090_ON_TIME);
+	CHECK(rm69090_match(raw, id_46) == RM69090_UNKNOWN);
+
+	late(id_46, raw);
+	CHECK(raw[0][0] == 0x04 && raw[1][0] == 0xc0 && raw[2][0] == 0x00);
+	CHECK(rm69090_match(raw, id_46) == RM69090_LATE);
+	CHECK(rm69090_match(raw, id_41) == RM69090_UNKNOWN);
+	for (unsigned i = 0; i < 3; i++)
+		CHECK(rm69090_byte(raw[i], RM69090_LATE) == id_46[i]);
+	late(id_41, raw);
+	CHECK(raw[0][0] == 0x00 && raw[1][0] == 0xc0 && raw[2][0] == 0x00);
+	CHECK(rm69090_match(raw, id_41) == RM69090_LATE);
+	CHECK(rm69090_match(raw, id_46) == RM69090_UNKNOWN);
+	late_one_byte(id_46, raw);
+	CHECK(rm69090_match(raw, id_46) == RM69090_LATE);
+	CHECK(rm69090_match(raw, id_41) == RM69090_UNKNOWN);
+	late_one_byte(id_41, raw);
+	CHECK(rm69090_match(raw, id_41) == RM69090_LATE);
+	CHECK(rm69090_match(raw, id_46) == RM69090_UNKNOWN);
+
+	memset(raw, 0, sizeof raw);
+	CHECK(rm69090_match(raw, id_46) == RM69090_UNKNOWN &&
+	      rm69090_match(raw, id_41) == RM69090_UNKNOWN);
+	memset(raw, 0xff, sizeof raw);
+	CHECK(rm69090_match(raw, id_46) == RM69090_UNKNOWN &&
+	      rm69090_match(raw, id_41) == RM69090_UNKNOWN);
+	on_time((const uint8_t[]){ 0x00, 0x80, 0x00 }, raw);
+	CHECK(rm69090_match(raw, id_46) == RM69090_UNKNOWN &&
+	      rm69090_match(raw, id_41) == RM69090_UNKNOWN);
+	CHECK(rm69090_match(raw, (const uint8_t[]){ 0, 0, 0 }) == RM69090_UNKNOWN);
+
+	/* Power mode B4 read a clock late after DC's 01. */
+	uint8_t mode[2] = { 0x80 | 0xb4 >> 1, 0x00 };
+	CHECK((mode[0] & 0x14) != 0x14);
+	CHECK(rm69090_byte(mode, RM69090_LATE) == 0xb4);
+	mode[0] = mode[1] = 0xb4;
+	CHECK(rm69090_byte(mode, RM69090_ON_TIME) == 0xb4);
+	CHECK(rm69090_byte(mode, RM69090_UNKNOWN) == 0xb4);
+}
+
 int main(void)
 {
+	rm69090_id_tests();
+
 	uint8_t raw[3][2];
 	enum rm69090_framing f;
 

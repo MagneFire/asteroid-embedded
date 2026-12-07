@@ -8,6 +8,7 @@
 #include "storage/storage.h"
 #include "sensors/hub.h"
 #include "sensors/steps.h"
+#include "fitness.h"
 #include "check.h"
 
 static struct {
@@ -319,6 +320,12 @@ int main(void)
 		at(d + 2 + n, 3700, c);
 		CHECK(steps_today() == 3 && synced == 3);
 	}
+
+	CHECK(fitness_distance_m(0, 170) == 0);
+	CHECK(fitness_distance_m(10000, 170) == 7055);
+	CHECK(fitness_distance_m(100000000, 230) == 95450000);
+	CHECK(fitness_kcal(3256, 70) == 113);
+	CHECK(fitness_kcal(100000000, 200) == 10000000);
 
 	printf(failures ? "steps_test: %d failures\n" : "steps_test: ok\n", failures);
 	return failures != 0;
