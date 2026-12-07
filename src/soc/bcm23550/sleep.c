@@ -9,7 +9,7 @@
  * CDC, the last one tells the boot ROM's secure side, and an interrupt
  * brings them all back through the ROM to dormant_entry, with the
  * island's clock manager and interrupt controller to set up again. It
- * runs under the secure side's watchdog. */
+ * is the default 30 s after boot, under the secure side's watchdog. */
 #include "asteroid.h"
 #include "sched.h"
 
@@ -168,6 +168,9 @@ enum {
  * poll, and at the latest after 30 s; it bites after about 80 s. */
 #define GUARD_EARLY_MS 10000u
 #define GUARD_PAT_MS   30000u
+/* Full dormant by default from then on, as late as a level typed at the
+ * console after boot would come. */
+#define SETTLE_MS 30000u
 /* Which interrupts raise COMMON_INT_TO_AC, write-only set and clear. */
 #define CHIPREG_INT_ENABLE_SET(n) (CHIPREG_BASE + 0x84u + 4u * (n))
 #define CHIPREG_INT_ENABLE_CLR(n) (CHIPREG_BASE + 0xa0u + 4u * (n))
@@ -278,12 +281,14 @@ static uint32_t kproc_regs[ARRAY_SIZE(kproc_save_offs)], cdc_config, cdc_debug_b
  * on being the last one, per wait. */
 #define KICKS 16u
 static unsigned kicks_left;
-static bool dormant_set_up, dormant_logged;
+static bool dormant_set_up, dormant_logged, idle_chosen;
 static bool guard_armed;
 static uint32_t guard_exit;
 static bool guard_run(uint32_t now);
 static struct sched_task guard_task = { .name = "idle guard", .run = guard_run };
 static struct sched_task guard_early = { .name = "guard early", .run = guard_run, .lazy = true };
+static bool settle_run(uint32_t now);
+static struct sched_task settle_task = { .name = "idle settle", .run = settle_run, .lazy = true };
 
 /* Padded like the vendor's, which does not say what for. */
 #define PAD ".rept 32\n mov r0, r0\n .endr\n"
@@ -1060,7 +1065,10 @@ bool cpu_idle_init(void)
 		mm_volt = ccu_freq_volt(MM_CCU_BASE);
 	cpu_clock_policy_sync();
 	log_printf("sleep: pwrmgr ready, state %08lx\n", readl(PWRMGR_PI_DEFAULT_STATE));
-	park_secondaries();
+	if (!park_secondaries())
+		log_printf("sleep: no dormant by default, cores not parked\n");
+	else if (sched_add(&settle_task))
+		sched_at(&settle_task, SETTLE_MS);
 	return true;
 }
 
@@ -1148,8 +1156,7 @@ void cpu_idle(bool deep)
 	irq_unmask_all();
 }
 
-/* Below cluster, a plain wait. */
-void cpu_idle_limit(enum idle_level level)
+static void idle_set(enum idle_level level)
 {
 	if (level > IDLE_WFI && !park_secondaries())
 		return;
@@ -1159,6 +1166,43 @@ void cpu_idle_limit(enum idle_level level)
 	idle_limit = level;
 	if (was && !now)
 		dormant_stop();
+}
+
+/* Below cluster, a plain wait. */
+void cpu_idle_limit(enum idle_level level)
+{
+	idle_chosen = true;
+	idle_set(level);
+}
+
+/* Unlike `idle cluster`, this stays at a plain wait when the watchdog
+ * does not arm: nobody is at the console to see a hang. */
+static bool settle_run(uint32_t now)
+{
+	char core[24];
+	const char *why = NULL;
+	unsigned cpu;
+	if (idle_chosen) {
+		why = "idle chosen at the console";
+	} else if ((cpu = core_not_listening())) {
+		snprintf(core, sizeof core, "core %u not listening", cpu);
+		why = core;
+	} else if (!(readl(CDC_STATUS(0)) & ST_RUN)) {
+		why = "core 0 not running for the cdc";
+	} else if (readl(PWRMGR_PI_DEFAULT_STATE) & PI_OVR_ARM_CORE) {
+		why = "wake override set";
+	} else if (!guard_arm()) {
+		why = "watchdog not armed";
+	} else {
+		idle_set(IDLE_CLUSTER);
+		if (idle_limit != IDLE_CLUSTER)
+			why = "dormant not set up";
+	}
+	if (why)
+		log_printf("sleep: no dormant by default, %s\n", why);
+	else
+		log_printf("sleep: dormant by default\n");
+	return false;
 }
 
 void cpu_idle_status(say_fn say)
