@@ -906,14 +906,15 @@ uint32_t app_next_ms(const char **why)
 		have_heart_rate && !hub_has_passive() ? hrlog_next_ms(now, rtc_read(), hr_interval()) : UINT32_MAX,
 		power_off_wrist_next_ms(now),
 		probe_next_ms(now),
+		setting_get(SETTING_OFF_WRIST) ? wear_next_ms() : UINT32_MAX,
 		power_policy_key_next_ms(&key_state),
 	}, min = UINT32_MAX;
 	static const char *const names[] = {
 #ifdef ASLEEP_STATS
 		"stats",
 #endif
-		"clock apps", "touch",  "usb",        "emmc",      "battery",     "screen",
-		NULL,         "events", "heart rate", "off-wrist", "accel probe", "key",
+		"clock apps", "touch",      "usb",       "emmc",        "battery", "screen", NULL,
+		"events",     "heart rate", "off-wrist", "accel probe", "wear",    "key",
 	};
 	_Static_assert(ARRAY_SIZE(names) == ARRAY_SIZE(next), "a name for each deadline");
 	*why = "nothing";

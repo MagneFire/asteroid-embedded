@@ -24,9 +24,15 @@ static uint8_t regs[0x100];
 /* fail: every transfer; fail_status: reads of the status; fail_write:
  * the write of that number. comp: STAT2 once the phases are on. */
 static bool fail, fail_status, lent;
+static enum off_wrist_state wrist_state;
 static unsigned transfers, writes, resets, fail_write;
 static uint8_t comp;
 static uint32_t now;
+
+enum off_wrist_state power_off_wrist(void)
+{
+	return wrist_state;
+}
 
 uint32_t time_ms(void)
 {
@@ -277,15 +283,41 @@ int main(void)
 	CHECK(stopped);
 	/* On again: set up on the next pass. */
 	wear_sx932x.enable(true);
+	CHECK(wear_sx932x.next_ms() == UINT32_MAX);
 	CHECK(poll(0) == -1);
 	CHECK(resets == 10 && ready);
+	/* Unconfirmed first reading: wake within POLL_MS to confirm. */
+	CHECK(wear_sx932x.next_ms() <= POLL_MS);
 	CHECK(poll(1000) == 1);
+	/* Settled and confirmed: ASLEEP_MS, or DEEP_MS on a shelf. */
+	CHECK(wear_sx932x.next_ms() == ASLEEP_MS);
+	wrist_state = OFF_WRIST_DEEP;
+	CHECK(wear_sx932x.next_ms() == DEEP_MS);
+	wrist_state = OFF_WRIST_ACTIVE;
+	/* Changed reading: POLL_MS until the second reading agrees. */
+	regs[SX932X_STAT0] = 0x00;
+	CHECK(poll(1000) == 1);
+	CHECK(wear_sx932x.next_ms() == POLL_MS);
+	CHECK(poll(1000) == 0);
+	CHECK(wear_sx932x.next_ms() == ASLEEP_MS);
+	/* Lent or off: no wake deadline. */
+	lent = true;
+	CHECK(wear_sx932x.next_ms() == UINT32_MAX);
+	lent = false;
+	/* Failed read: schedules the retry backoff. */
+	fail = true;
+	CHECK(poll(1000) == -1);
+	CHECK(!ready && wear_sx932x.next_ms() == RETRY_MS);
+	fail = false;
+	CHECK(poll(RETRY_MS) == -1);
+	CHECK(resets == 11 && ready);
+	CHECK(poll(1000) == -1);
 
 	/* A chip of another ID is left alone for good. */
 	ready = tried = false;
 	regs[SX932X_WHOAMI] = 0x00;
 	CHECK(poll(1000) == -1);
-	CHECK(absent && resets == 10);
+	CHECK(absent && resets == 11);
 	before = transfers;
 	CHECK(poll(100000) == -1);
 	wear_sx932x.enable(false);

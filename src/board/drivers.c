@@ -424,6 +424,11 @@ int wear_on_wrist(void)
 	return v >= 0 ? v : hub_on_wrist();
 }
 
+uint32_t wear_next_ms(void)
+{
+	return wear_started && WEAR(next_ms) ? board->wear->next_ms() : UINT32_MAX;
+}
+
 void wear_status(say_fn say)
 {
 	if (wear_started && WEAR(status))

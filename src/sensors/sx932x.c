@@ -20,6 +20,8 @@
 #define RESET_MS     60
 #define SETUP_MS     20
 #define POLL_MS      1000
+#define ASLEEP_MS    5000
+#define DEEP_MS      15000
 #define RETRY_MS     1000
 #define RETRY_MAX_MS 64000
 #define IRQ_SRC      0x00
@@ -270,6 +272,20 @@ static int sx_on_wrist(void)
 	return !ready ? -1 : worn == 1 ? 1 : worn == 0 && seen_worn ? 0 : -1;
 }
 
+/* Asleep, wake every ASLEEP_MS for a status read (DEEP_MS on a shelf),
+ * or POLL_MS while compensating or confirming a changed reading. */
+static uint32_t sx_next_ms(void)
+{
+	if (power_display_lent() || absent || off)
+		return UINT32_MAX;
+	if (!ready)
+		return tried ? ms_left(retry_t, retry_ms, time_ms()) : UINT32_MAX;
+	uint32_t period = !settled || worn != next            ? POLL_MS :
+			  power_off_wrist() == OFF_WRIST_DEEP ? DEEP_MS :
+								ASLEEP_MS;
+	return ms_left(read_t, period, time_ms());
+}
+
 /* Each scanned phase's useful and diff counts, read for the console. */
 static void sx_status(say_fn say)
 {
@@ -301,5 +317,6 @@ const struct wear_driver wear_sx932x = {
 	.poll = sx_poll,
 	.enable = sx_enable,
 	.on_wrist = sx_on_wrist,
+	.next_ms = sx_next_ms,
 	.status = sx_status,
 };

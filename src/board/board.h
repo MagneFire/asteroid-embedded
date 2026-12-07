@@ -163,6 +163,7 @@ struct wear_driver {
 	void (*poll)(void);
 	void (*enable)(bool on);
 	int (*on_wrist)(void);
+	uint32_t (*next_ms)(void);
 	void (*status)(say_fn say);
 };
 

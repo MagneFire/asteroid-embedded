@@ -307,6 +307,7 @@ void wear_poll(void);
 void wear_enable(bool on);
 bool wear_present(void);
 int wear_on_wrist(void);
+uint32_t wear_next_ms(void);
 void wear_status(say_fn say);
 /* The watch's hands (board->hands), on a watch that has them. */
 bool hands_init(void);
