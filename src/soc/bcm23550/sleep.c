@@ -407,9 +407,9 @@ bool cpu_idle_init(void)
 	if (memc_ap_low && (modem_parked || modem == MODEM_OFF) &&
 	    memc_min_pwr(MEMC_MODEM_MIN_PWR, MEMC_MODEM_MIN_PENDING))
 		memc_min_pwr(MEMC_DSP_MIN_PWR, MEMC_DSP_MIN_PENDING);
-	/* The modem never runs, so its voltage request never drops: left
+	/* Unless the modem runs, its voltage request never drops: left
 	 * armed, this event would hold both hubs at policy 6. */
-	writel(0, PWRMGR_EVENT(EV_MODEM_VREQ));
+	writel(modem == MODEM_RUNNING ? EV_POS : 0, PWRMGR_EVENT(EV_MODEM_VREQ));
 	writel(readl(PWRMGR_MM_ON_COUNTER) | PI_COUNTER_EN, PWRMGR_MM_ON_COUNTER);
 
 	/* Release u-boot's wakeup overrides, the modem's only once it is

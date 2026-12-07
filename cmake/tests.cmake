@@ -118,6 +118,7 @@ host_test(beluga_display SOC apollo3 SOURCES src/display/rm69090_id.c src/input/
 host_test(sony_ta SOC bcm23550 BUILTINS SOURCES src/storage/sony_ta.c src/lib/inflate.c)
 host_test(bh1721 SOC bcm23550 BUILTINS)
 host_test(battery_bcmpmu SOC bcm23550 BUILTINS)
+host_test(cprpc SOC bcm23550 BUILTINS)
 host_test(swd BUILTINS NO_HOST_H SOURCES tools/beluga/swd.c)
 
 add_test(NAME boot COMMAND ${PYTHON} tests/boot_test.py ${B}/qcdt.img WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})

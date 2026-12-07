@@ -24,6 +24,8 @@
 #define KPROC_RST_BASE     0x3fe00f00u
 #define MM_CCU_BASE        0x3c000000u
 #define MM_RST_BASE        0x3c000f00u
+#define BMDM_CCU_BASE      0x3a055000u
+#define DSP_CCU_BASE       0x3a056000u
 #define CCU_WR_ACCESS_KEY  0x00a5a501u
 #define CCU_WR_ACCESS_LOCK 0x00a5a500u
 
@@ -130,13 +132,40 @@ bool pwrmgr_mm_active(bool on);
 /* A user of PLL1's 8-phase output; it stops when the last one goes. */
 void pll1_8phase(uint32_t user, bool on);
 
+#define SOC_MODEM 1
+
 enum modem_state {
 	MODEM_OFF,
 	MODEM_LEFT,
-	MODEM_PARKED
+	MODEM_PARKED,
+	MODEM_RUNNING
 };
-/* Parks the modem u-boot left waiting. */
+/* Parks or starts the modem u-boot left waiting, as the key store says. */
 enum modem_state modem_boot(void);
+/* Started, and its island still powered: modem space can be read. */
+bool modem_island_on(void);
+void modem_command(const char *args, say_fn say);
+/* The AP's half of the modem's shared memory (ipc.c), brought up once
+ * the started CP has published its own. */
+void ipc_start(void);
+bool ipc_ready(void);
+void ipc_status(say_fn say);
+/* The IPC endpoints the AP hears: CAPI2 and the CP's log. */
+#define EP_CAPI2_AP 1u
+#define EP_CP_LOG   5u
+/* A message for the CP's CAPI2 endpoint behind its four-byte header. */
+bool ipc_send(const uint8_t header[4], const void *data, uint32_t len);
+/* Called for each message the CP sends, before its buffer goes back. */
+typedef void (*ipc_receiver)(uint32_t ep, const volatile uint8_t *data, uint32_t len);
+void ipc_set_receiver(ipc_receiver fn);
+/* The CP's requests on CAPI2 answered where the vendor's kernel answers
+ * them (cprpc.c), and the text of its log endpoint logged as lines. */
+void cprpc_rx(const volatile uint8_t *data, uint32_t len);
+/* Asks the CP for airplane mode on both SIMs: false if not sent. */
+bool cprpc_norf(void);
+void cplog_rx(const volatile uint8_t *data, uint32_t len);
+void cplog_set(bool on);
+void cprpc_status(say_fn say);
 
 /* A pad by its offset from PADCTRL_BASE. */
 void pad_write(uint32_t off, uint32_t val);

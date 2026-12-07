@@ -2088,6 +2088,13 @@ static void cmd_fault(const char *args)
 }
 #endif
 
+#ifdef SOC_MODEM
+static void cmd_modem(const char *args)
+{
+	modem_command(args, say);
+}
+#endif
+
 #ifdef SOC_AP_LINK
 static void cmd_link(const char *args)
 {
@@ -2183,6 +2190,9 @@ static const struct command commands[] = {
 	  "atlas [WxH]] | compose overlap [on | off] | bands [scan | painted | verify] | mesh [keep | build] | bins <1 | "
 	  "2 | 4> [from px] | ui [on | off] | inval [on | off]]",
 	  cmd_sgx },
+#endif
+#ifdef SOC_MODEM
+	{ "modem", "[park | cp norf | cplog on|off | status]", cmd_modem },
 #endif
 #ifdef SOC_AP_LINK
 	{ "link", "", cmd_link },
