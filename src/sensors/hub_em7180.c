@@ -20,7 +20,8 @@
  * releases the interrupt, gpio 111 on a rising edge, which only flags
  * the main loop. Asleep, the hub is told the AP is suspended and only a
  * tilt interrupts; the steps are read again on waking and once a minute
- * meanwhile. There is no heart rate sensor. */
+ * meanwhile, and an accelerometer sample is read when asked for. There
+ * is no heart rate sensor. */
 #include <string.h>
 #include "asteroid.h"
 #include "hub.h"
@@ -155,8 +156,8 @@ static volatile bool pending;
 static volatile uint32_t irqs;
 static uint32_t read_t, steps_t, errors, tilts;
 static uint32_t steps = HUB_NONE, step_base, step_raw;
-static uint16_t tilt_prev;
-static bool tilted, accel_new, quat_new;
+static uint16_t tilt_prev, accel_t;
+static bool tilted, accel_new, quat_new, have_accel_t;
 static int16_t accel[3];
 static float quat[4];
 static uint8_t cal_status;
@@ -591,13 +592,19 @@ static void features_read(void)
 		errors++;
 }
 
-static void accel_read(void)
+/* Asleep the sample is read without its event, so one whose timestamp
+ * has not moved on was read before. */
+static void accel_read(bool new_only)
 {
 	uint8_t a[8];
 	if (rd(REG_ACCEL, a, sizeof a)) {
 		errors++;
 		return;
 	}
+	if (new_only && have_accel_t && le16(a + 6) == accel_t)
+		return;
+	accel_t = le16(a + 6);
+	have_accel_t = true;
 	/* The hub's z points into the screen. */
 	for (int i = 0; i < 3; i++) {
 		int32_t v = (int16_t)le16(a + 2 * i) * 1000 / LSB_PER_G;
@@ -652,7 +659,7 @@ static void em7180_poll(void)
 	if (st[0] & EV_FEATURE)
 		features_read();
 	if (accel_on && !ap_suspended)
-		accel_read();
+		accel_read(false);
 	if (compass_on && !ap_suspended)
 		quat_read();
 }
@@ -739,7 +746,11 @@ static void em7180_accel_on(bool on)
  * screen, y to its top, z out of it. */
 static bool em7180_accel(int16_t v[3])
 {
-	if (!accel_on || !accel_new)
+	if (!accel_on)
+		return false;
+	if (ap_suspended && !accel_new && state == S_READY)
+		accel_read(true);
+	if (!accel_new)
 		return false;
 	memcpy(v, accel, sizeof accel);
 	accel_new = false;
