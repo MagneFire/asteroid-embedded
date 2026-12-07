@@ -50,6 +50,7 @@ const char *boot_reason(void)
  * WFI. */
 static void sleep_off(void)
 {
+	display_panel_kept = false;
 	display_sleep();
 	bt_stop();
 	irq_disable();

@@ -49,7 +49,7 @@ const struct board board_beluga_41 = { .name = "beluga-41",
  * since the last check. */
 static const uint8_t *panel_id;
 static bool answers_in_sleep, in_sleep = true, rebooted;
-static unsigned dc = 1, last_cmd, commands, id_reads, table_46, table_41;
+static unsigned dc = 1, last_cmd, commands, id_reads, table_46, table_41, resets;
 static bool driven[64];
 static jmp_buf reboot_jmp;
 
@@ -95,8 +95,10 @@ void gpio_set(unsigned n, unsigned v)
 {
 	if (n == 46)
 		dc = v;
-	if (n == 10 && !v)
+	if (n == 10 && !v) {
 		in_sleep = true;
+		resets++;
+	}
 }
 
 /* The tearing line changes at every read. */
@@ -177,13 +179,15 @@ static const uint8_t id_46[3] = { 0x09, 0x80, 0x01 }, id_41[3] = { 0x01, 0x80, 0
 /* A reset: the driver and the board start over, the store stays. */
 static void boot(const uint8_t *id, bool sleep_reads, bool ap_has_it)
 {
-	started = panel_on = panel_asleep = idle = lost = lent = unread = reads_work = false;
+	started = panel_on = panel_asleep = idle = lost = lent = unread = reads_work = powered =
+		false;
 	level = 0xff;
 	board = &board_beluga;
 	panel_id = id;
 	answers_in_sleep = sleep_reads;
 	in_sleep = true;
-	commands = id_reads = table_46 = table_41 = 0;
+	commands = id_reads = table_46 = table_41 = resets = 0;
+	display_panel_kept = true;
 	rebooted = false;
 	memset(driven, 0, sizeof driven);
 	if (ap_has_it)
@@ -267,6 +271,28 @@ int main(void)
 	CHECK(waits == before + 1 && !timeouts);
 	ui_draw_begin(100, 100, 200, 200);
 	CHECK(waits == before + 2);
+
+	/* Sleep with display_panel_kept leaves power and reset alone; wake
+	 * runs the init table without a reset pulse. With it off, sleep
+	 * drops power and wake runs power_on again. */
+	boot(id_46, true, false);
+	unsigned r0 = resets, t0 = table_46;
+	display_sleep();
+	CHECK(!panel_on && powered && resets == r0);
+	display_wake();
+	CHECK(panel_on && powered && resets == r0 && table_46 == t0 + 1);
+	display_panel_kept = false;
+	display_sleep();
+	CHECK(!panel_on && !powered && resets == r0 + 1);
+	display_wake();
+	CHECK(panel_on && powered && resets == r0 + 2 && table_46 == t0 + 2);
+	/* Lend drops power even with display_panel_kept, so taking it back
+	 * runs a full power_on. */
+	display_panel_kept = true;
+	display_lend(true);
+	CHECK(!panel_on && !powered);
+	take_back();
+	CHECK(panel_on && powered && resets == r0 + 3 && table_46 == t0 + 3);
 
 	if (failures)
 		printf("beluga_display_test: %d failures\n", failures);

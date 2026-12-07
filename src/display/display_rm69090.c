@@ -46,7 +46,7 @@ struct fb fb;
 
 static uint8_t chunk[2][CHUNK] __attribute__((aligned(4)));
 static unsigned fill, filled;
-static bool started, panel_on, panel_asleep, idle, lost, lent;
+static bool started, panel_on, panel_asleep, idle, lost, lent, powered;
 static uint8_t level = 0xff;
 static uint32_t frames, waits, timeouts, errors;
 static uint16_t win_x, win_y, win_w, win_h, next_y;
@@ -134,7 +134,7 @@ void dsi_low_power(bool on)
 {
 }
 
-bool display_panel_kept;
+bool display_panel_kept = true;
 
 static void run(const struct dcs_step *s, unsigned n)
 {
@@ -147,6 +147,7 @@ static void run(const struct dcs_step *s, unsigned n)
 
 static void power(bool on)
 {
+	powered = on;
 	for (unsigned i = 0; i < ARRAY_SIZE(board->panel.enable_gpio); i++)
 		if (board->panel.enable_gpio[i]) {
 			gpio_set(board->panel.enable_gpio[i], on);
@@ -186,11 +187,21 @@ static void start(void)
 static void stop(void)
 {
 	iom_spi_wait(BUS);
+	if (idle) {
+		command(DCS_IDLE_OFF, NULL, 0);
+		idle = false;
+	}
+	if (display_panel_kept) {
+		uint8_t zero = 0;
+		command(DCS_BRIGHTNESS, &zero, 1);
+	}
 	command(DCS_DISPLAY_OFF, NULL, 0);
 	command(DCS_SLEEP_IN, NULL, 0);
 	delay_ms(125);
-	gpio_set(board->panel.reset_gpio, 0);
-	power(false);
+	if (!display_panel_kept) {
+		gpio_set(board->panel.reset_gpio, 0);
+		power(false);
+	}
 	panel_on = false;
 }
 
@@ -544,12 +555,17 @@ void display_wake_hidden(void)
 	if (panel_on && !lent && reads_work && !mode_has(MODE_SLEEP_OUT | MODE_DISPLAY_ON)) {
 		log_printf("display: panel was turned off, starting it again\n");
 		panel_on = false;
+		powered = false;
 	}
 	if (!panel_on && !lent) {
+		if (powered && reads_work && !mode_has(0))
+			powered = false;
 		uint8_t keep = level;
 		level = 0;
 		if (unread)
 			start_unread();
+		else if (powered)
+			init_table();
 		else
 			start();
 		level = keep;
