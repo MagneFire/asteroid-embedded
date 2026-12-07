@@ -50,12 +50,26 @@ static const char *current(bool now_too)
 	return s;
 }
 
+/* How long the root clock ran in the deep idle since the last line,
+ * where the SoC counts it. */
+static const char *root_on(void)
+{
+	static char s[24];
+	s[0] = 0;
+#ifdef SOC_ROOT_ON
+	uint32_t t = cpu_idle_root_on();
+	if (t != UINT32_MAX)
+		snprintf(s, sizeof s, ", root on %lu.%lu%%", t / 10, t % 10);
+#endif
+	return s;
+}
+
 static void asleep_line(uint32_t now)
 {
 	uint32_t pc, pcc, pcb;
 	cpu_idle_stats(&pc, &pcc, &pcb);
-	log_printf("power: asleep %lu s, %lu wakeups, %lu/%lu/%lu collapses, %s\n",
-		   (now - last) / 1000, power_wakeups(), pc, pcc, pcb, current(false));
+	log_printf("power: asleep %lu s, %lu wakeups, %lu/%lu/%lu collapses, %s%s\n",
+		   (now - last) / 1000, power_wakeups(), pc, pcc, pcb, current(false), root_on());
 	log_printf("power: woke for %s\n", power_woke_by());
 	bt_transport_log();
 	last = now;
@@ -74,6 +88,9 @@ void stats_poll(uint32_t now, bool awake)
 		asleep_line(now);
 	if (awake && now - last >= 1000) {
 		last = now;
+#ifdef SOC_ROOT_ON
+		cpu_idle_root_on(); /* the asleep line counts the asleep stretch only */
+#endif
 		uint32_t rx, tx, att, terr;
 		usb_stats(&rx, &tx);
 		touch_stats(&att, &terr);

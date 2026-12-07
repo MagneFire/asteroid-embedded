@@ -55,6 +55,17 @@
 #define PLL1_8PHASE_DEGLITCH BIT(22)
 #define ROOT_VARVDD_CLKEN    (ROOT_CCU_BASE + 0xe14u)
 #define VAR_500M_SW_EN       BIT(7)
+/* The root manager's profiler, set to count at 3.25 MHz while the root
+ * clock runs. */
+#define ROOT_PROF_CTRL  (ROOT_CCU_BASE + 0xe90u)
+#define ROOT_PROF_SEL3  (ROOT_CCU_BASE + 0xe9cu)
+#define ROOT_PROF_SEL4  (ROOT_CCU_BASE + 0xea0u)
+#define ROOT_PROF_COUNT (ROOT_CCU_BASE + 0xea4u)
+#define PROF_ROOT_ON    (5u << 4)
+#define PROF_START      BIT(0)
+#define PROF_SEL3_ALL   0x7ffffu
+#define PROF_COUNT_MASK 0x3fffffffu
+#define PROF_WRAP_US    330000000u
 
 #define MM_POLICY_CTL (MM_CCU_BASE + 0x00cu)
 #define MM_LVM_EN     (MM_CCU_BASE + 0x034u)
@@ -247,6 +258,10 @@ static bool pwrmgr_ready, mm_on = true, mm_saved, mm_good = true, mm_volt, touch
 static enum idle_level idle_limit = IDLE_WFI;
 static uint8_t gpio_trig[ARRAY_SIZE(gpio_a_map)];
 static uint32_t mm_regs[ARRAY_SIZE(mm_save_offs)];
+static uint32_t bailouts;
+/* Deep idle time and the root clock's on count in it, since the last
+ * cpu_idle_root_on. */
+static uint64_t deep_us, root_counts;
 
 /* Full dormant: how each try ended. A try that gets no further than
  * the CDC's answer waits in plain WFI instead. */
@@ -385,6 +400,14 @@ static void clear_hw_events(bool clear_triggers, bool include_sw)
 	clear_range(0, 36, clear_triggers);
 	clear_range(39, 108, clear_triggers);
 	clear_range(111, include_sw ? 119 : 116, clear_triggers);
+}
+
+static void root_prof_start(void)
+{
+	writel(PROF_SEL3_ALL, ROOT_PROF_SEL3);
+	writel(0, ROOT_PROF_SEL4);
+	writel(PROF_ROOT_ON, ROOT_PROF_CTRL);
+	writel(PROF_ROOT_ON | PROF_START, ROOT_PROF_CTRL);
 }
 
 static int gpio_slot(unsigned pin)
@@ -1027,6 +1050,7 @@ bool cpu_idle_init(void)
 	}
 
 	pwrmgr_ready = true;
+	root_prof_start();
 	cpu_clock_freq_volt();
 	ccu_freq_volt(KHUB_CCU_BASE);
 	ccu_freq_volt(KHUBAON_CCU_BASE);
@@ -1105,8 +1129,16 @@ void cpu_idle(bool deep)
 
 	deep_policies(PM_RET);
 	dsb();
+	uint32_t t0 = time_us(), prof0 = readl(ROOT_PROF_COUNT), full0 = dm.full;
 	if (core_override() || !dormant_enter())
 		enter_wfi();
+	uint32_t us = time_us() - t0;
+	if (us && us < PROF_WRAP_US) {
+		deep_us += us;
+		root_counts += (readl(ROOT_PROF_COUNT) - prof0) & PROF_COUNT_MASK;
+	}
+	if (dm.full == full0)
+		bailouts++;
 	if (!ev_active(EV_SW2))
 		record_gpio_wake();
 
@@ -1142,6 +1174,17 @@ void cpu_idle_status(say_fn say)
 	    readl(CDC_STATUS(2)), readl(CDC_STATUS(3)));
 }
 
+uint32_t cpu_idle_root_on(void)
+{
+	if (!deep_us) {
+		root_counts = 0;
+		return UINT32_MAX;
+	}
+	uint32_t tenths = (uint32_t)(root_counts * 4000u / (deep_us * 13u));
+	deep_us = root_counts = 0;
+	return tenths;
+}
+
 void wake_pin(unsigned pin, bool on, bool high)
 {
 	int idx = gpio_slot(pin);
@@ -1168,7 +1211,9 @@ void wake_pin_touch(bool on)
 		wake_pin_falling(board->touch_pins.mpm, on);
 }
 
-void cpu_idle_stats(uint32_t *collapses, uint32_t *cluster_collapses, uint32_t *bailouts)
+void cpu_idle_stats(uint32_t *c, uint32_t *cc, uint32_t *b)
 {
-	*collapses = *cluster_collapses = *bailouts = 0;
+	*c = 0;
+	*cc = dm.full;
+	*b = bailouts;
 }

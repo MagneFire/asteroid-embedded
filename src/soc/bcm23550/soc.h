@@ -147,6 +147,10 @@ void cpu_idle_reset(void);
 #define SOC_IDLE_STATUS 1
 /* `idle` with no level: the level, the cores and how dormant went. */
 void cpu_idle_status(say_fn say);
+/* The root clock's share of deep idle since the last call, in tenths of
+ * a percent, UINT32_MAX if none: a crystal left on shows here. */
+#define SOC_ROOT_ON 1
+uint32_t cpu_idle_root_on(void);
 
 #define SOC_MODEM 1
 
