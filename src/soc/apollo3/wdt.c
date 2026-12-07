@@ -40,11 +40,11 @@ void wdt_feed(void)
 void wdt_arm(uint32_t bark_ms, uint32_t bite_ms, void (*fn)(void))
 {
 	writel(0, WDT_CFG);
-	uint32_t bite = counts(bite_ms), bark = fn ? counts(bark_ms) : 0;
-	if (bark >= bite)
-		bark = bite > 1 ? bite - 1 : 0;
 	if (fn)
 		bark_fn = fn;
+	uint32_t bite = counts(bite_ms), bark = bark_fn ? counts(bark_ms) : 0;
+	if (bark >= bite)
+		bark = bite > 1 ? bite - 1 : 0;
 	writel(readl(RSTGEN_CFG) | RSTGEN_WDREN, RSTGEN_CFG);
 	writel(1, WDT_INTCLR);
 	writel(bark ? 1 : 0, WDT_INTEN);
