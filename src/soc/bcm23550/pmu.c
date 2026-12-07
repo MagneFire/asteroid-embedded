@@ -459,29 +459,30 @@ static const uint16_t rail_modes[] = {
 	[PMU_REG_IOSR2] = 0x07c,
 };
 
-static int regulator_mode(uint32_t id, uint8_t mode)
+static int regulator_mode(uint32_t id, uint8_t pmctrl1, uint8_t pmctrl2)
 {
 	if (!pmu_found || id == 0 || id >= ARRAY_SIZE(rail_modes))
 		return -1;
 	uint16_t addr = rail_modes[id];
-	int first = bcmpmu_write(addr >> 8, (uint8_t)addr, mode);
-	int second = bcmpmu_write(addr >> 8, (uint8_t)(addr + 1), mode);
+	int first = bcmpmu_write(addr >> 8, (uint8_t)addr, pmctrl1);
+	int second = bcmpmu_write(addr >> 8, (uint8_t)(addr + 1), pmctrl2);
 	/* Drain the last write before the consumer uses the supply. */
 	uint8_t first_mode, second_mode;
 	if (first || second || bcmpmu_read(addr >> 8, (uint8_t)addr, &first_mode) ||
 	    bcmpmu_read(addr >> 8, (uint8_t)(addr + 1), &second_mode))
 		return -1;
-	return first_mode == mode && second_mode == mode ? 0 : -1;
+	return first_mode == pmctrl1 && second_mode == pmctrl2 ? 0 : -1;
 }
 
 int regulator_on(uint32_t id, uint32_t uv)
 {
-	return regulator_mode(id, 0);
+	/* Low power in PMU states 0-1, on in 2-7. */
+	return regulator_mode(id, id == PMU_REG_CAM2 ? 0x05 : 0, 0);
 }
 
 int regulator_off(uint32_t id)
 {
-	return regulator_mode(id, 0xaa);
+	return regulator_mode(id, 0xaa, 0xaa);
 }
 
 static void log_rails(void)
@@ -507,6 +508,45 @@ static void log_rails(void)
 		log_printf("pmu: %s ctrl %02x mode %02x/%02x\n", rails[i].name, vout, first,
 			   second);
 	}
+}
+
+/* PMCTRL1-4 cover PMU states 0-1, 2-3, 4-5 and 6-7. Low power puts out
+ * the second voltage word. */
+static bool set_switcher_modes(void)
+{
+	static const struct {
+		const char *name;
+		uint8_t pmctrl, vout2, low_power;
+		uint8_t modes[4];
+	} switchers[] = {
+		{ "csr", 0x7e, 0, 0, { 0x12, 0x12, 0x00, 0x00 } },
+		{ "mmsr", 0x8a, 0xca, 0x0d, { 0x09, 0x00, 0x09, 0x00 } },
+		{ "sdsr2", 0x86, 0xd0, 0x24, { 0x09, 0x00, 0x00, 0x00 } },
+		{ "sdsr1", 0x82, 0, 0, { 0x01, 0x00, 0x00, 0x00 } },
+		{ "iosr1", 0x7a, 0, 0, { 0x01, 0x00, 0x00, 0x00 } },
+	};
+
+	bool ok = true;
+	for (unsigned i = 0; i < ARRAY_SIZE(switchers); i++) {
+		uint8_t pmctrl = switchers[i].pmctrl, vout2 = switchers[i].vout2;
+		if (vout2) {
+			uint8_t v = 0xff;
+			ok &= !bcmpmu_update(0, vout2, 0x3f, switchers[i].low_power);
+			if (bcmpmu_read(0, vout2, &v) || (v & 0x3f) != switchers[i].low_power) {
+				log_printf("pmu: %s low power voltage %02x, modes left alone\n",
+					   switchers[i].name, v);
+				continue;
+			}
+		}
+		uint8_t m[4] = { 0xff, 0xff, 0xff, 0xff };
+		for (unsigned j = 0; j < 4; j++)
+			ok &= !bcmpmu_write(0, (uint8_t)(pmctrl + j), switchers[i].modes[j]);
+		for (unsigned j = 0; j < 4; j++)
+			ok &= !bcmpmu_read(0, (uint8_t)(pmctrl + j), &m[j]);
+		log_printf("pmu: %s mode %02x %02x %02x %02x\n", switchers[i].name, m[0], m[1],
+			   m[2], m[3]);
+	}
+	return ok;
 }
 
 static bool restore_trims(void)
@@ -550,17 +590,20 @@ bool bcmpmu_init(void)
 	} initdata[] = {
 		/* Keep M0:0x14 bits 6:4 clear so STAT1/STAT2 stay routed to VBUS
 		 * detection for both DWC2 and U-Boot fastboot after a warm reset. */
-		{ 0, 0x14, 0xff, 0x85 }, { 0, 0x15, 0xff, 0x0e }, { 1, 0x0d, 0xf0, 0x00 },
-		{ 1, 0x0e, 0x3f, 0x00 }, { 1, 0x08, 0x01, 0x01 }, { 0, 0x16, 0x02, 0x02 },
-		{ 1, 0xef, 0xff, 0xff }, { 0, 0x08, 0xff, 0x24 }, { 0, 0x09, 0xff, 0xc2 },
-		{ 0, 0x0a, 0xff, 0xc2 }, { 0, 0x0b, 0x37, 0x03 }, { 0, 0x0d, 0xff, 0 },
-		{ 0, 0x0f, 0xff, 0x14 }, { 0, 0x44, 0x01, 0x01 }, { 1, 0x40, 0xff, 0xd8 },
-		{ 1, 0x4e, 0x10, 0 },
+		{ 0, 0x14, 0xff, 0x85 }, { 0, 0x15, 0xff, 0x0e }, { 0, 0x1a, 0xff, 0xfe },
+		{ 1, 0x00, 0xff, 0x23 }, { 1, 0x0d, 0xf0, 0x00 }, { 1, 0x0e, 0x3f, 0x00 },
+		{ 1, 0x08, 0x01, 0x01 }, { 0, 0x16, 0x02, 0x02 }, { 1, 0x7b, 0xff, 0x0c },
+		{ 1, 0x82, 0xff, 0x00 }, { 1, 0xef, 0xff, 0xff }, { 0, 0x08, 0xff, 0x24 },
+		{ 0, 0x09, 0xff, 0xc2 }, { 0, 0x0a, 0xff, 0xc2 }, { 0, 0x0b, 0x37, 0x03 },
+		{ 0, 0x0d, 0xff, 0 },    { 0, 0x0f, 0xff, 0x14 }, { 0, 0x44, 0x01, 0x01 },
+		{ 1, 0x40, 0xff, 0xd8 }, { 1, 0x4e, 0x10, 0 },    { 0, 0x96, 0x40, 0x40 },
+		{ 0, 0x9a, 0x40, 0x00 }, { 0, 0x9f, 0x40, 0x40 }, { 0, 0xc1, 0x3f, 0x00 },
+		{ 0, 0xc4, 0x3f, 0x3e },
 	};
 
 	static const uint8_t unused[] = {
-		PMU_REG_RF,  PMU_REG_SIM1, PMU_REG_SIM2, PMU_REG_MMC1,  PMU_REG_MMC2,
-		PMU_REG_LV1, PMU_REG_LV2,  PMU_REG_MIC,  PMU_REG_IOSR2,
+		PMU_REG_RF,   PMU_REG_SIM1, PMU_REG_SIM2, PMU_REG_SD,  PMU_REG_SDX, PMU_REG_MMC1,
+		PMU_REG_MMC2, PMU_REG_GP2,  PMU_REG_LV1,  PMU_REG_LV2, PMU_REG_MIC, PMU_REG_IOSR2,
 	};
 	uint8_t id, revision, status;
 	bus_ready = init_bus();
@@ -588,8 +631,10 @@ bool bcmpmu_init(void)
 	for (unsigned i = 0; i < ARRAY_SIZE(initdata); i++)
 		ok &= !bcmpmu_update(initdata[i].map, initdata[i].reg, initdata[i].mask,
 				     initdata[i].val);
+	ok &= set_switcher_modes();
 	for (unsigned i = 0; i < ARRAY_SIZE(unused); i++)
 		ok &= !regulator_off(unused[i]);
+	ok &= !regulator_on(PMU_REG_CAM2, 0);
 	log_rails();
 	refresh_key();
 	refresh_vbus();
