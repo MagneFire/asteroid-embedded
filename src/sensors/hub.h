@@ -38,6 +38,9 @@ void hub_profile(const struct hub_profile *p);
 void hub_heart_rate_on(bool on);
 uint32_t hub_heart_rate(uint8_t *status, unsigned *readings);
 bool hub_tilted(void);
+/* The off-wrist state (enum off_wrist_state) as it changes, for a hub
+ * that sleeps differently off the wrist. */
+void hub_off_wrist(int state);
 /* The tilts hub_tilted has returned so far, for another reader. */
 uint32_t hub_tilts(void);
 /* Tilt detection, off with the screen on as the vendor has it unless

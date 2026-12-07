@@ -322,6 +322,12 @@ bool hub_tilted(void)
 	return t;
 }
 
+void hub_off_wrist(int state)
+{
+	if (HUB(off_wrist))
+		board->hub->off_wrist(state);
+}
+
 uint32_t hub_tilts(void)
 {
 	return tilts;

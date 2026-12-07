@@ -90,6 +90,8 @@ struct hub_driver {
 	unsigned (*passive)(uint32_t *t, uint8_t *bpm, unsigned max);
 	uint32_t (*heart_rate)(uint8_t *status, unsigned *readings);
 	bool (*tilted)(void);
+	/* See hub_off_wrist. */
+	void (*off_wrist)(int state);
 	bool (*tilt_on)(bool on);
 	void (*tilt_screen)(int state);
 	void (*accel_on)(bool on);

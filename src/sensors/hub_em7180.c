@@ -20,11 +20,14 @@
  * releases the interrupt, gpio 111 on a rising edge, which only flags
  * the main loop. Asleep, the hub is told the AP is suspended and only a
  * tilt interrupts; the steps are read again on waking and once a minute
- * meanwhile, and an accelerometer sample is read when asked for. There
- * is no heart rate sensor. */
+ * meanwhile, and an accelerometer sample is read when asked for. Deep
+ * off the wrist it stands by as the vendor's driver holds it with no
+ * sensor enabled: every rate at zero and the algorithm in standby.
+ * There is no heart rate sensor. */
 #include <string.h>
 #include "asteroid.h"
 #include "hub.h"
+#include "off_wrist.h"
 #include "fmath.h"
 #include "lib/inflate.h"
 #include "storage/emmc.h"
@@ -142,6 +145,7 @@ static const uint8_t rate_regs[R_COUNT] = { REG_RATE_MAG, REG_RATE_ACCEL, REG_RA
 
 static enum state state;
 static bool bus_ok, ap_suspended, accel_on, compass_on, tilt_on = true;
+static enum off_wrist_state wrist = OFF_WRIST_ACTIVE;
 static uint8_t product[2], version[4], features, algo = ALGO_ENU | ALGO_STANDBY, events_on;
 static uint8_t rates[R_COUNT], step_rate = STEP_RATE_HZ, tilt_rate = TILT_RATE_HZ;
 static uint32_t rate_t[R_COUNT];
@@ -155,9 +159,9 @@ static const char *fw_from = "none";
 static volatile bool pending;
 static volatile uint32_t irqs;
 static uint32_t read_t, steps_t, errors, tilts;
-static uint32_t steps = HUB_NONE, step_base, step_raw;
+static uint32_t steps = HUB_NONE, step_base, step_raw, step_stop_raw;
 static uint16_t tilt_prev, accel_t;
-static bool tilted, accel_new, quat_new, have_accel_t;
+static bool tilted, accel_new, quat_new, step_paused, step_resumed, have_accel_t;
 static int16_t accel[3];
 static float quat[4];
 static uint8_t cal_status;
@@ -368,28 +372,66 @@ static int rate_set(enum rate s, uint8_t v)
 	return r;
 }
 
+static int steps_read(void);
+
+/* A counter whose rate goes to zero may start again from zero. */
+static int step_rate_set(uint8_t v)
+{
+	if (rates[R_STEP] && !v) {
+		steps_read();
+		step_stop_raw = step_raw;
+		step_paused = true;
+	}
+	int r = rate_set(R_STEP, v);
+	if (!r && v && step_paused) {
+		step_paused = false;
+		step_resumed = true;
+	}
+	return r;
+}
+
+static bool deep_off_wrist(void)
+{
+	return !compass_on && wrist == OFF_WRIST_DEEP;
+}
+
 /* The sensors as the users want them, and the interrupts for what is
- * wanted now: while asleep a tilt only. The accelerometer stays at
- * 10 Hz or higher so the step counter and wrist-tilt features keep
- * running, which also keeps the algorithm out of standby. */
+ * wanted now: while asleep a tilt only, and nothing deep off the wrist.
+ * Otherwise the accelerometer stays at 10 Hz or higher so the step
+ * counter and wrist-tilt features keep running, which also keeps the
+ * algorithm out of standby. */
 static int apply(void)
 {
 	bool step_report = !ap_suspended;
+	bool off = ap_suspended && deep_off_wrist(), standby = off && !accel_on;
+	bool tilt = tilt_on && !off;
 	int r = 0;
-	r |= rate_set(R_STEP, (uint8_t)(step_rate | (step_report ? RATE_REPORT : 0)));
-	r |= rate_set(R_TILT, tilt_on ? (uint8_t)(tilt_rate | RATE_REPORT) : 0);
-	r |= rate_set(R_ACCEL, compass_on ? COMPASS_ACCEL : ACCEL_RATE);
+	r |= step_rate_set(off ? 0 : (uint8_t)(step_rate | (step_report ? RATE_REPORT : 0)));
+	r |= rate_set(R_TILT, tilt ? (uint8_t)(tilt_rate | RATE_REPORT) : 0);
+	r |= rate_set(R_ACCEL, compass_on ? COMPASS_ACCEL : standby ? 0 : ACCEL_RATE);
 	r |= rate_set(R_GYRO, compass_on ? COMPASS_ACCEL : 0);
 	r |= rate_set(R_MAG, compass_on ? COMPASS_MAG_HZ : 0);
 	r |= rate_set(R_QUAT, compass_on ? COMPASS_QUAT : 0);
-	uint8_t a = (uint8_t)(algo & ~ALGO_STANDBY);
+	uint8_t a = standby ? (uint8_t)(algo | ALGO_STANDBY) : (uint8_t)(algo & ~ALGO_STANDBY);
 	if (a != algo && !wr8(REG_ALGO, a))
 		algo = a;
-	uint8_t ev = EV_RESET | EV_ERROR | (tilt_on || step_report ? EV_FEATURE : 0);
+	uint8_t ev = EV_RESET | EV_ERROR | (tilt || step_report ? EV_FEATURE : 0);
 	if (!ap_suspended)
 		ev |= compass_on ? EV_QUAT : accel_on ? EV_ACCEL : 0;
 	if (ev != events_on && !wr8(REG_EVENTS, ev))
 		events_on = ev;
+	return r;
+}
+
+/* Rates and events changed while the AP counts as suspended reach the
+ * hub's wake mask only once that is told again. */
+static int reapply(void)
+{
+	if (ap_suspended)
+		wr8(REG_AP_STATE, 0);
+	int r = apply();
+	if (ap_suspended)
+		r |= wr8(REG_AP_STATE, AP_SUSPENDED);
 	return r;
 }
 
@@ -408,6 +450,9 @@ static int steps_read(void)
 			return r;
 		if (le16(hi) == le16(again)) {
 			step_raw = (uint32_t)le16(hi) << 16 | le16(lo);
+			if (step_resumed && step_raw < step_stop_raw)
+				step_base += step_stop_raw;
+			step_resumed = false;
 			steps = step_base + step_raw;
 			steps_t = time_ms();
 			return 0;
@@ -512,6 +557,7 @@ static bool boot(void)
 		log_printf("hub: expected %u features\n", FEATURES);
 	memset(rates, 0, sizeof rates);
 	events_on = 0;
+	step_paused = step_resumed = false;
 	return true;
 }
 
@@ -593,7 +639,7 @@ static void features_read(void)
 }
 
 /* Asleep the sample is read without its event, so one whose timestamp
- * has not moved on was read before. */
+ * has not moved on is from before the hub stood by. */
 static void accel_read(bool new_only)
 {
 	uint8_t a[8];
@@ -632,7 +678,7 @@ static void em7180_poll(void)
 	if (state != S_READY)
 		return;
 	uint32_t now = time_ms();
-	if (ap_suspended && now - steps_t >= ASLEEP_STEPS_MS) {
+	if (ap_suspended && rates[R_STEP] && now - steps_t >= ASLEEP_STEPS_MS) {
 		steps_t = now;
 		if (steps_read())
 			errors++;
@@ -713,14 +759,7 @@ static bool em7180_tilt_on(bool on)
 	}
 	bool was = tilt_on;
 	tilt_on = on;
-	/* Re-assert AP_SUSPENDED after rate/event changes so the hub sees the
-	 * updated wake feature mask when tilt is turned on right after sleep. */
-	if (ap_suspended)
-		wr8(REG_AP_STATE, 0);
-	int r = apply();
-	if (ap_suspended)
-		r |= wr8(REG_AP_STATE, AP_SUSPENDED);
-	if (r) {
+	if (reapply()) {
 		tilt_on = was;
 		return false;
 	}
@@ -730,6 +769,14 @@ static bool em7180_tilt_on(bool on)
 	}
 	tilted = false;
 	return true;
+}
+
+static void em7180_off_wrist(int w)
+{
+	bool was = deep_off_wrist();
+	wrist = (enum off_wrist_state)w;
+	if (state == S_READY && ap_suspended && deep_off_wrist() != was && reapply())
+		log_printf("hub: standby off the wrist not set\n");
 }
 
 static void em7180_accel_on(bool on)
@@ -860,6 +907,7 @@ const struct hub_driver hub_em7180 = {
 	.heart_rate = em7180_heart_rate,
 	.tilted = em7180_tilted,
 	.tilt_on = em7180_tilt_on,
+	.off_wrist = em7180_off_wrist,
 	.accel_on = em7180_accel_on,
 	.accel = em7180_accel,
 	.can_sleep = em7180_can_sleep,
