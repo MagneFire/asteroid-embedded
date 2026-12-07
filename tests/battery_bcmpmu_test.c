@@ -58,8 +58,6 @@ int bcmpmu_write(uint8_t map, uint8_t reg, uint8_t val)
 {
 	if (map >= 2)
 		return -1;
-	if (map == 0 && reg == MBCCTRL2)
-		val &= (uint8_t)~WATCHDOG_CLEAR;
 	if (map == 1 && reg == FG_CTRL2)
 		val &= (uint8_t)~(FG_FREEZE_READ | FG_FREEZE_SAMPLE | FG_RESET);
 	regs[map][reg] = val;
@@ -204,12 +202,15 @@ int main(void)
 	CHECK((regs[0][0x47] & 0x1f) == 0x18);
 	CHECK((regs[0][0x4a] & 0x0f) == 0x0f);
 	CHECK(regs[1][0xcc] == 0x4f && regs[1][0xd0] == 0x05 && regs[1][0xd3] == 0x18);
+	CHECK((regs[0][MBCCTRL1] & MBCCTRL1_TCH_2_0_MASK) == MBCCTRL1_TCH_2_0_MASK);
+	CHECK(regs[0][MBCCTRL5] & MBCCTRL5_BC12_EN);
 
 	/* Normal temperature charging: 497 mA, float 0x14, board.h sign negative while charging. */
 	step_poll(1000);
 	CHECK(battery_charging());
 	CHECK((regs[0][MBCCTRL10] & 0x0f) == CURRENT_497_MA);
 	CHECK((regs[0][MBCCTRL7] & 0x1f) == FLOAT_NORMAL);
+	CHECK(!(regs[0][MBCCTRL2] & MBCCTRL2_SW_TMR_EN));
 	CHECK(battery_current() < 0);
 	/* Booted on the cable: no second calibration at the first poll. */
 	CHECK(!cal_pending && (regs[1][FG_CTRL2] & FG_FAST_CAL));
@@ -294,8 +295,8 @@ int main(void)
 	step_poll(1000);
 	CHECK(!battery_charging() && full && !hosten() && sw_eoc());
 
-	/* Sitting full past 4 hours does not expire the charge safety timer. */
-	step_poll(CHARGE_LIMIT_MS + 1000);
+	/* Sitting full for hours does not stop the charging for good. */
+	step_poll(5 * 60 * 60 * 1000);
 	CHECK(!battery_charging() && full && !timed_out);
 
 	/* Unplugging after full and replugging clears MBCCTRL9_SW_EOC and resumes charging. */
@@ -319,9 +320,28 @@ int main(void)
 	algo_steps(1);
 	CHECK(battery_charging() && !full && !timed_out && hosten() && !sw_eoc());
 
-	/* 4-hour software charge timer stops an active charge cycle. */
-	step_poll(CHARGE_LIMIT_MS + 1000);
+	/* No total charge time limit: a long charge keeps going. */
+	for (unsigned i = 0; i < 5 * 60; i++)
+		step_poll(60 * 1000);
+	CHECK(battery_charging() && !timed_out && !(regs[0][MBCCTRL2] & MBCCTRL2_SW_TMR_EN));
+
+	/* A PMU timer expiry still stops the charge until an unplug. */
+	regs[0][ENV_BASE + ENV6] = ENV6_TIMER_EXPIRED & BIT(7);
+	step_poll(1000);
 	CHECK(!battery_charging() && timed_out);
+	regs[0][ENV_BASE + ENV6] = 0;
+	step_poll(1000);
+	CHECK(!battery_charging() && timed_out);
+	setup_env(false);
+	step_poll(1000);
+	CHECK(!timed_out);
+	setup_env(true);
+	step_poll(1000);
+	CHECK(battery_charging());
+	charger_irq(0, 0, INT3_TIMERS & BIT(0), 0);
+	CHECK(!battery_charging() && timed_out);
+	step_poll(1000);
+	CHECK(!battery_charging());
 
 	/* 68 C thermal emergency triggers power_off_arm + reboot. */
 	adc_raw[5] = 47; /* 70.0 C */

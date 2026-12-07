@@ -14,7 +14,6 @@
 #define DIE_SHUTDOWN_TEMP 1300
 #define EOC_MV            4315
 #define RECHARGE_GAP_MV   100
-#define CHARGE_LIMIT_MS   (4u * 60 * 60 * 1000)
 #define CABLE_POLL_MS     1000
 #define LOW_POLL_MS       5000
 #define BATTERY_POLL_MS   20000
@@ -25,18 +24,19 @@
 #define MBCCTRL1              0x40
 #define MBCCTRL2              0x41
 #define MBCCTRL3              0x42
+#define MBCCTRL5              0x44
 #define MBCCTRL7              0x46
 #define MBCCTRL9              0x48
 #define MBCCTRL10             0x49
+#define MBCCTRL1_TCH_2_0_MASK 0x38
+#define MBCCTRL2_SW_TMR_EN    BIT(2)
 #define MBCCTRL3_USB_HOSTEN   BIT(0)
 #define MBCCTRL3_HW_MC_ST_EN  BIT(1)
 #define MBCCTRL3_SWUP         BIT(2)
 #define CHARGE_CONTROL_MASK   (MBCCTRL3_SWUP | MBCCTRL3_HW_MC_ST_EN | MBCCTRL3_USB_HOSTEN)
+#define MBCCTRL5_BC12_EN      BIT(0)
 #define MBCCTRL9_EOC_DET_MODE BIT(0)
 #define MBCCTRL9_SW_EOC       BIT(1)
-#define WATCHDOG_EN           BIT(2)
-#define WATCHDOG_CLEAR        BIT(3)
-#define WATCHDOG_MASK         0x07
 #define CURRENT_265_MA        1
 #define CURRENT_497_MA        3
 #define FLOAT_NORMAL          0x14
@@ -158,12 +158,12 @@ enum env_index {
 
 static const struct cell *cell;
 static bool pmu_ready, limits_ready, gauge_ready, force_poll, polled;
-static bool charging, must_stop, full, present, present_known, emergency, started, timed_out;
+static bool charging, must_stop, full, present, present_known, emergency, timed_out;
 static bool have_current, have_charge, algo_ran;
 static unsigned eoc_cnt;
 static enum zone zone;
 static uint8_t active_current, active_float;
-static uint32_t poll_at, charge_at, current_at, algo_at, battery_mv, vfloat_eoc;
+static uint32_t poll_at, current_at, algo_at, battery_mv, vfloat_eoc;
 static int32_t eoc_ua;
 static int32_t battery_ua, average_ua, sleep_ua = SLEEP_UA_LIT, sleep_ua_next = SLEEP_UA_LIT;
 static int64_t charge_uas;
@@ -192,9 +192,6 @@ static void stop_charge(void)
 {
 	charging = false;
 	must_stop = !charge_switch(false);
-	/* Keep the watchdog armed if we could not confirm the charger is off. */
-	if (!must_stop)
-		bcmpmu_update(0, MBCCTRL2, WATCHDOG_EN, 0);
 }
 
 static bool configure_charge(void)
@@ -219,7 +216,9 @@ static bool configure_charge(void)
 		{ 1, 0xbf, 0xff, 0x64 },
 		{ 1, 0x40, 0x04, 0x00 },
 		{ 1, 0x4e, 0x10, 0x00 },
-		{ 0, MBCCTRL1, 0x38, 0x08 }, /* Four-hour hardware safety timer. */
+		{ 0, MBCCTRL1, MBCCTRL1_TCH_2_0_MASK, MBCCTRL1_TCH_2_0_MASK },
+		{ 0, MBCCTRL2, MBCCTRL2_SW_TMR_EN, 0 },
+		{ 0, MBCCTRL5, MBCCTRL5_BC12_EN, MBCCTRL5_BC12_EN },
 		{ 0, MBCCTRL9, MBCCTRL9_EOC_DET_MODE | MBCCTRL9_SW_EOC, MBCCTRL9_EOC_DET_MODE },
 		{ 0, MBCCTRL7, 0x1f, FLOAT_NORMAL },
 		{ 0, MBCCTRL10, 0x0f, CURRENT_265_MA },
@@ -431,17 +430,6 @@ static enum zone temperature_zone(int temp, enum zone prev)
 	return ZONE_NORMAL;
 }
 
-/* Use the documented 4 s watchdog code (00). Pet it only after the
- * safety readings and settings have been checked. The scheduler wakes
- * for these checks with the screen off as well. */
-static bool pet_charger(void)
-{
-	uint8_t ctrl;
-	return !bcmpmu_read(0, MBCCTRL2, &ctrl) &&
-	       !bcmpmu_write(0, MBCCTRL2, (ctrl & ~WATCHDOG_MASK) | WATCHDOG_EN | WATCHDOG_CLEAR) &&
-	       verify(0, MBCCTRL2, WATCHDOG_MASK, WATCHDOG_EN);
-}
-
 static bool set_sw_eoc(bool eoc)
 {
 	return set_checked(0, MBCCTRL9, MBCCTRL9_EOC_DET_MODE | MBCCTRL9_SW_EOC,
@@ -453,8 +441,7 @@ static bool charge_at_limits(uint8_t current, uint8_t vfloat)
 	if (!charging || current != active_current || vfloat != active_float) {
 		stop_charge();
 		if (must_stop || !set_sw_eoc(false) || !set_checked(0, MBCCTRL7, 0x1f, vfloat) ||
-		    !set_checked(0, MBCCTRL10, 0x0f, current) || !pet_charger() ||
-		    !charge_switch(true)) {
+		    !set_checked(0, MBCCTRL10, 0x0f, current) || !charge_switch(true)) {
 			stop_charge();
 			return false;
 		}
@@ -463,8 +450,7 @@ static bool charge_at_limits(uint8_t current, uint8_t vfloat)
 		charging = true;
 		return true;
 	}
-	if (verify(0, MBCCTRL3, CHARGE_CONTROL_MASK, MBCCTRL3_SWUP | MBCCTRL3_USB_HOSTEN) &&
-	    pet_charger())
+	if (verify(0, MBCCTRL3, CHARGE_CONTROL_MASK, MBCCTRL3_SWUP | MBCCTRL3_USB_HOSTEN))
 		return true;
 	stop_charge();
 	return false;
@@ -492,7 +478,6 @@ static bool charger_fault(const uint8_t *env)
 
 static void reset_session(void)
 {
-	started = false;
 	timed_out = false;
 	full = false;
 	eoc_cnt = 0;
@@ -520,7 +505,6 @@ static const char *sw_maint_charging(void)
 		if (!set_sw_eoc(false))
 			return "recharge setup failed";
 		full = false;
-		started = false;
 		return NULL;
 	}
 
@@ -537,7 +521,6 @@ static const char *sw_maint_charging(void)
 		if (!set_sw_eoc(true))
 			return "end of charge setup failed";
 		full = true;
-		started = false;
 		log_printf("battery: full at %lu mV, recharge below %lu mV\n",
 			   (unsigned long)battery_mv,
 			   (unsigned long)(vfloat_eoc - RECHARGE_GAP_MV));
@@ -556,10 +539,8 @@ static const char *charge_policy(uint32_t now, bool valid, bool fault)
 		return "unplugged";
 	if (!limits_ready || must_stop)
 		return "charger setup failed";
-	if (timed_out || (started && now - charge_at >= CHARGE_LIMIT_MS)) {
-		timed_out = true;
+	if (timed_out)
 		return "charge timer expired";
-	}
 	if (!valid)
 		return "battery reading invalid";
 	if (fault)
@@ -580,10 +561,6 @@ static const char *charge_policy(uint32_t now, bool valid, bool fault)
 	uint8_t vfloat = zone == ZONE_WARM ? cell->warm_float : FLOAT_NORMAL;
 	if (!charge_at_limits(current, vfloat))
 		return "charge settings failed";
-	if (!started) {
-		started = true;
-		charge_at = now;
-	}
 	return NULL;
 }
 
@@ -691,7 +668,6 @@ static void battery_init(void)
 	if (!gauge_ready)
 		log_printf("battery: coulomb counter setup failed\n");
 	zone = ZONE_NORMAL;
-	/* Let the main loop start the charge watchdog once it can supervise it. */
 }
 
 static void cable_irq_init(void)
