@@ -2,15 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "input/hx852x.h"
-
-static int failures;
-#define CHECK(x)                                                       \
-	do {                                                           \
-		if (!(x)) {                                            \
-			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
-			failures++;                                    \
-		}                                                      \
-	} while (0)
+#include "check.h"
 
 static void point(uint8_t *buf, unsigned i, unsigned x, unsigned y)
 {

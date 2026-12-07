@@ -23,6 +23,8 @@
 #include "gpu/sgx_image.h"
 #include "gpu/sgx_draw.h"
 #include "gpu/sgx_scene_data.h"
+#include "check.h"
+#include "sgx_test_util.h"
 
 /* unistd.h would clash with the firmware's reboot(). */
 pid_t fork(void);
@@ -36,29 +38,14 @@ void _exit(int status) __attribute__((noreturn));
 static struct sgx_mem mem;
 static uint8_t *pool, *lib;
 static long lib_size;
-static int failures;
 static const char *recordings;
 static bool running = true, hang, hold;
 static uint32_t generation = 1, caches[8];
-
-#define CHECK(cond, ...)                                            \
-	do {                                                        \
-		if (!(cond)) {                                      \
-			printf("FAIL %s:%d: ", __FILE__, __LINE__); \
-			printf(__VA_ARGS__);                        \
-			printf("\n");                               \
-			failures++;                                 \
-		}                                                   \
-	} while (0)
 
 uint32_t time_us(void)
 {
 	static uint32_t t;
 	return t += 7;
-}
-
-void wdt_feed(void)
-{
 }
 
 void sgx_wait_irq(void)
@@ -97,23 +84,6 @@ void log_printf(const char *fmt, ...)
 static uint32_t *P(uint32_t addr)
 {
 	return sgx_ptr(&mem, addr);
-}
-
-static uint8_t *slurp(const char *path, long *size)
-{
-	FILE *f = fopen(path, "rb");
-	if (!f)
-		return NULL;
-	fseek(f, 0, SEEK_END);
-	long n = ftell(f);
-	rewind(f);
-	uint8_t *p = malloc((size_t)n + 1);
-	if (fread(p, 1, (size_t)n, f) != (size_t)n)
-		exit(2);
-	fclose(f);
-	if (size)
-		*size = n;
-	return p;
 }
 
 static bool read_lib(void *ctx, uint32_t off, void *buf, uint32_t len)
@@ -295,7 +265,7 @@ static const uint8_t *rec_bytes(const struct rec *r, unsigned kick, uint32_t add
 	char path[600];
 	snprintf(path, sizeof path, "%s/kick%02u_pre/%s", r->dir, kick, a->file);
 	long n;
-	uint8_t *d = slurp(path, &n);
+	uint8_t *d = sgx_slurp(path, &n);
 	if (!d || n != (long)a->size || ncache == 1024) {
 		printf("FAIL unreadable %s\n", path);
 		exit(1);
@@ -396,8 +366,8 @@ static void compare(const struct rec *r, unsigned kick, const char *what)
 				printf("  %s: #%u %08x: %02x, recorded %02x%s%s\n", what, a->index,
 				       addr, g, want, s ? " against " : "", s ? s->why : "");
 		}
-		CHECK(!bad, "%s: allocation #%u (%08x) differs in %u bytes", what, a->index,
-		      a->addr, bad);
+		CHECKF(!bad, "%s: allocation #%u (%08x) differs in %u bytes", what, a->index,
+		       a->addr, bad);
 	}
 }
 
@@ -419,21 +389,21 @@ static void check_kick(unsigned n, const uint32_t c[8])
 	char what[96];
 	snprintf(what, sizeof what, "%s kick %u", cur->name, n);
 	uint32_t *cmd = P(cmd_at(n)), *ctl = P(SGX_SCENE_CCB_CTL);
-	CHECK(ctl[0] == (cur->k[n].off - SHARED + CMD_SIZE) % 0x10000,
-	      "%s: command not at the recorded offset", what);
-	CHECK(((cmd[1] & 5) != 0) == cur->k[n].first && ((cmd[1] & 3) >> 1) == cur->k[n].last,
-	      "%s: first/last", what);
-	CHECK(c[0] == cur->hostkick, "%s: command handler %x, microkernel's TA entry %x", what,
-	      c[0], cur->hostkick);
-	CHECK(c[1] == (n ? 0 : (SGX_CACHE_INVAL_PT | SGX_CACHE_INVAL_PD)), "%s: cache control %x",
-	      what, c[1]);
-	CHECK(!memcmp(&c[2], cur->k[n].data, sizeof cur->k[n].data), "%s: command data", what);
+	CHECKF(ctl[0] == (cur->k[n].off - SHARED + CMD_SIZE) % 0x10000,
+	       "%s: command not at the recorded offset", what);
+	CHECKF(((cmd[1] & 5) != 0) == cur->k[n].first && ((cmd[1] & 3) >> 1) == cur->k[n].last,
+	       "%s: first/last", what);
+	CHECKF(c[0] == cur->hostkick, "%s: command handler %x, microkernel's TA entry %x", what,
+	       c[0], cur->hostkick);
+	CHECKF(c[1] == (n ? 0 : (SGX_CACHE_INVAL_PT | SGX_CACHE_INVAL_PD)), "%s: cache control %x",
+	       what, c[1]);
+	CHECKF(!memcmp(&c[2], cur->k[n].data, sizeof cur->k[n].data), "%s: command data", what);
 	nsubs = 0;
 	/* The lab's kernel puts 0x8f100000 >> 12 there; the real one puts
 	 * the page directory's address unshifted (sgxutils.c, no 36-bit MMU),
 	 * here the pool's. */
 	sub(SGX_SCENE_HW_CONTEXT + SGX_SCENE_PD_OFFSET, 4, NULL, 0, 0, "page directory");
-	CHECK(*P(SGX_SCENE_HW_CONTEXT + SGX_SCENE_PD_OFFSET) == PHYS, "%s: page directory", what);
+	CHECKF(*P(SGX_SCENE_HW_CONTEXT + SGX_SCENE_PD_OFFSET) == PHYS, "%s: page directory", what);
 	/* With the transfer context the last kick waits for its 3D work, the
 	 * texture uploads (h3DSyncInfo: read and write pending values,
 	 * complete addresses); the native path has no transfer context, so
@@ -499,7 +469,7 @@ static void scene(const char *name, const struct tdraw *td, unsigned n, uint32_t
 	cur = &r;
 	subs_for = subs_fn;
 	on_kick = check_kick;
-	CHECK(sgx_draw_setup(), "%s: setup", name);
+	CHECKF(sgx_draw_setup(), "%s: setup", name);
 	if (target)
 		sgx_draw_target(target);
 	vertices(&r, td, n);
@@ -508,9 +478,9 @@ static void scene(const char *name, const struct tdraw *td, unsigned n, uint32_t
 		struct sgx_times t;
 		if (between)
 			between(i);
-		CHECK(sgx_draw_frame(&f, &t), "%s: frame %u: %s", name, i, sgx_draw_failure());
+		CHECKF(sgx_draw_frame(&f, &t), "%s: frame %u: %s", name, i, sgx_draw_failure());
 	}
-	CHECK(kick_no >= r.nk, "%s: %u kicks recorded, %u made", name, r.nk, kick_no);
+	CHECKF(kick_no >= r.nk, "%s: %u kicks recorded, %u made", name, r.nk, kick_no);
 }
 
 #define CLEAR    0xff4080bf
@@ -559,7 +529,7 @@ static void tri_scene(const char *name, const struct tdraw *td, unsigned n, uint
 {
 	load(&mixref, "mix");
 	rec_table = table_of(name);
-	CHECK(rec_table, "%s: no index table", name);
+	CHECKF(rec_table, "%s: no index table", name);
 	scene(name, td, n, clear, frames, more, 0);
 }
 
@@ -688,11 +658,12 @@ static void retarget(void)
 	for (unsigned i = 0; i < gap.n; i++)
 		if (gap.a[i].index == 77)
 			moved_to = gap.a[i].addr;
-	CHECK(moved_to == SGX_SCENE_PBUFFER + 0x100000, "tri_read_tq_gap target at %08x", moved_to);
+	CHECKF(moved_to == SGX_SCENE_PBUFFER + 0x100000, "tri_read_tq_gap target at %08x",
+	       moved_to);
 	load(&mixref, "mix");
 	rec_table = table_of("tri_read_tq");
 	scene("tri_read_tq", tri_d, 1, CLEAR, 1, moved_target, moved_to);
-	CHECK(sgx_draw_get_target() == moved_to, "target");
+	CHECKF(sgx_draw_get_target() == moved_to, "target");
 }
 
 /* --- the mesh and the textured draws */
@@ -975,10 +946,10 @@ static void power_cycle(unsigned frame)
 		 details = *P(SGX_SCENE_DETAILS + 0x18);
 	struct sgx_frame f = frame_of(mix_d, 4, CLEAR);
 	struct sgx_times t;
-	CHECK(!sgx_draw_frame(&f, &t), "a frame while the GPU is off");
-	CHECK(*P(SGX_SCENE_CCB_CTL) == ctl && kick_no == kicks &&
-		      *P(SGX_SCENE_DETAILS + 0x18) == details,
-	      "the refused frame touched the scene");
+	CHECKF(!sgx_draw_frame(&f, &t), "a frame while the GPU is off");
+	CHECKF(*P(SGX_SCENE_CCB_CTL) == ctl && kick_no == kicks &&
+		       *P(SGX_SCENE_DETAILS + 0x18) == details,
+	       "the refused frame touched the scene");
 	running = true;
 }
 
@@ -1006,27 +977,27 @@ static void tables(void)
 		for (unsigned j = 0; j < SGX_SCENE_ALLOCS; j++)
 			if (r->addr - sgx_scene_allocs[j].addr < sgx_scene_allocs[j].size)
 				a = &sgx_scene_allocs[j];
-		CHECK(a && a->kind != SGX_SCENE_HOLE && r->times &&
-			      r->addr + (r->times - 1) * r->step + 4 * r->words <=
-				      a->addr + a->size,
-		      "run %u outside its allocation", i);
+		CHECKF(a && a->kind != SGX_SCENE_HOLE && r->times &&
+			       r->addr + (r->times - 1) * r->step + 4 * r->words <=
+				       a->addr + a->size,
+		       "run %u outside its allocation", i);
 	}
-	CHECK(words * 4 + SGX_SCENE_RUNS * sizeof(struct sgx_scene_run) < 8192,
-	      "scene data of %u words", words);
+	CHECKF(words * 4 + SGX_SCENE_RUNS * sizeof(struct sgx_scene_run) < 8192,
+	       "scene data of %u words", words);
 	for (unsigned i = 0; i < SGX_SCENE_ALLOCS; i++) {
 		const struct sgx_scene_alloc *a = &sgx_scene_allocs[i];
-		CHECK(a->heap < SGX_HEAPS && !(a->align & (a->align - 1)) && !(a->flags & ~0x4fu) &&
-			      a->size,
-		      "allocation %u", i);
+		CHECKF(a->heap < SGX_HEAPS && !(a->align & (a->align - 1)) &&
+			       !(a->flags & ~0x4fu) && a->size,
+		       "allocation %u", i);
 	}
-	CHECK(SGX_DRAW_MAX_VERTS <= SGX_SCENE_INDEX_TABLE, "vertices a draw may have");
+	CHECKF(SGX_DRAW_MAX_VERTS <= SGX_SCENE_INDEX_TABLE, "vertices a draw may have");
 	/* The most a frame can put into each ring. */
-	CHECK(SGX_SCENE_VDM_PREFIX + SGX_DRAW_MAX_DRAWS * 40 + 2 * 28 <= SGX_SCENE_VDM_SIZE &&
-		      SGX_SCENE_PV_PREFIX + SGX_DRAW_MAX_DRAWS * 0x140 <= SGX_SCENE_PV_SIZE &&
-		      SGX_SCENE_MT_PREFIX + SGX_DRAW_MAX_DRAWS * 0x80 <= SGX_SCENE_MT_SIZE &&
-		      SGX_SCENE_PP_PREFIX + SGX_DRAW_MAX_DRAWS * 0x80 <= SGX_SCENE_PP_SIZE &&
-		      SGX_SCENE_PC_PREFIX + SGX_DRAW_MAX_DRAWS * 0x40 <= SGX_SCENE_PC_SIZE,
-	      "ring sizes");
+	CHECKF(SGX_SCENE_VDM_PREFIX + SGX_DRAW_MAX_DRAWS * 40 + 2 * 28 <= SGX_SCENE_VDM_SIZE &&
+		       SGX_SCENE_PV_PREFIX + SGX_DRAW_MAX_DRAWS * 0x140 <= SGX_SCENE_PV_SIZE &&
+		       SGX_SCENE_MT_PREFIX + SGX_DRAW_MAX_DRAWS * 0x80 <= SGX_SCENE_MT_SIZE &&
+		       SGX_SCENE_PP_PREFIX + SGX_DRAW_MAX_DRAWS * 0x80 <= SGX_SCENE_PP_SIZE &&
+		       SGX_SCENE_PC_PREFIX + SGX_DRAW_MAX_DRAWS * 0x40 <= SGX_SCENE_PC_SIZE,
+	       "ring sizes");
 }
 
 static bool frame(const struct tdraw *td, unsigned n, uint32_t clear)
@@ -1038,11 +1009,11 @@ static bool frame(const struct tdraw *td, unsigned n, uint32_t clear)
 
 static void own_frames(void)
 {
-	CHECK(sgx_draw_setup(), "setup");
-	CHECK(sgx_draw_get_target() == SGX_SCENE_PBUFFER, "first target");
+	CHECKF(sgx_draw_setup(), "setup");
+	CHECKF(sgx_draw_get_target() == SGX_SCENE_PBUFFER, "first target");
 	uint32_t vgpu;
 	float *v = sgx_draw_vertices(2048 * 24, &vgpu);
-	CHECK(v && vgpu == SGX_SCENE_VERTICES, "vertex room");
+	CHECKF(v && vgpu == SGX_SCENE_VERTICES, "vertex room");
 	for (unsigned i = 0; i < 2048 * 6; i++)
 		v[i] = (float)(i % 7) * 0.1f;
 	const struct tdraw first_tex[] = { TEX(vgpu, 6, TA, 255) };
@@ -1051,10 +1022,10 @@ static void own_frames(void)
 					    FLAT(vgpu, 3) };
 	const struct tdraw odd[] = { FLAT(vgpu, 4) };
 	const struct tdraw many[] = { FLAT(vgpu, SGX_DRAW_MAX_VERTS + 3) };
-	CHECK(!frame(first_tex, 1, 0) && !frame(flat_flat, 2, 0) && !frame(two_blends, 3, 0) &&
-		      !frame(odd, 1, 0) && !frame(many, 1, 0) && !frame(tri_d, 0, 0) &&
-		      sgx_draw_refused() && !kick_no,
-	      "refusals");
+	CHECKF(!frame(first_tex, 1, 0) && !frame(flat_flat, 2, 0) && !frame(two_blends, 3, 0) &&
+		       !frame(odd, 1, 0) && !frame(many, 1, 0) && !frame(tri_d, 0, 0) &&
+		       sgx_draw_refused() && !kick_no,
+	       "refusals");
 	struct sgx_draw bad = { .verts = vgpu,
 				.count = 6,
 				.kind = SGX_DRAW_TEXTURED,
@@ -1069,28 +1040,29 @@ static void own_frames(void)
 	struct sgx_frame f = { 0, pair, 2 };
 	struct sgx_times t;
 	pair[1].blend = false;
-	CHECK(!sgx_draw_frame(&f, &t), "a textured draw without blending");
+	CHECKF(!sgx_draw_frame(&f, &t), "a textured draw without blending");
 	pair[1] = bad;
 	pair[1].width = 256;
-	CHECK(!sgx_draw_frame(&f, &t), "a power-of-two texture");
+	CHECKF(!sgx_draw_frame(&f, &t), "a power-of-two texture");
 	pair[1] = bad;
 	pair[1].tex += 64;
-	CHECK(!sgx_draw_frame(&f, &t), "a texture off a page");
+	CHECKF(!sgx_draw_frame(&f, &t), "a texture off a page");
 	pair[1] = bad;
 	pair[1].tiled = false;
 	pair[1].linear = true;
-	CHECK(!sgx_draw_frame(&f, &t), "a linear texture of rows");
+	CHECKF(!sgx_draw_frame(&f, &t), "a linear texture of rows");
 	pair[1] = bad;
 	pair[1].linear = true;
-	CHECK(sgx_draw_frame(&f, &t), "a linear texture");
-	CHECK(P(SGX_SCENE_PC + SGX_SCENE_PC_PREFIX)[2] == sgx_scene_sampling[1],
-	      "linear sampling word");
-	CHECK(kick_no == 2 && *P(SGX_SCENE_CCB_CTL) == 2 * CMD_SIZE &&
-		      *P(SGX_SCENE_RT_PENDING) == 2,
-	      "kicks of a frame");
-	CHECK(P(SGX_SCENE_CCB)[SHARED / 4] & 1 && P(SGX_SCENE_CCB + CMD_SIZE)[SHARED / 4] & 1,
-	      "ready");
-	CHECK(P(SGX_SCENE_SURFACE_SYNC)[0] == 1 && P(SGX_SCENE_TA3D_SYNC)[0] == 1, "sync counters");
+	CHECKF(sgx_draw_frame(&f, &t), "a linear texture");
+	CHECKF(P(SGX_SCENE_PC + SGX_SCENE_PC_PREFIX)[2] == sgx_scene_sampling[1],
+	       "linear sampling word");
+	CHECKF(kick_no == 2 && *P(SGX_SCENE_CCB_CTL) == 2 * CMD_SIZE &&
+		       *P(SGX_SCENE_RT_PENDING) == 2,
+	       "kicks of a frame");
+	CHECKF(P(SGX_SCENE_CCB)[SHARED / 4] & 1 && P(SGX_SCENE_CCB + CMD_SIZE)[SHARED / 4] & 1,
+	       "ready");
+	CHECKF(P(SGX_SCENE_SURFACE_SYNC)[0] == 1 && P(SGX_SCENE_TA3D_SYNC)[0] == 1,
+	       "sync counters");
 	uint32_t rt1 = P(SGX_SCENE_CCB)[0x58 / 4];
 	/* The most draws a frame may have, each the biggest kind. */
 	struct sgx_draw most[SGX_DRAW_MAX_DRAWS];
@@ -1101,59 +1073,59 @@ static void own_frames(void)
 		most[i].tex += 0x1000 * i;
 	}
 	f = (struct sgx_frame){ 0xff000000, most, SGX_DRAW_MAX_DRAWS };
-	CHECK(sgx_draw_frame(&f, &t), "frame of %u draws", SGX_DRAW_MAX_DRAWS);
-	CHECK(P(SGX_SCENE_CCB + 2 * CMD_SIZE)[0x58 / 4] != rt1, "render targets alternate");
+	CHECKF(sgx_draw_frame(&f, &t), "frame of %u draws", SGX_DRAW_MAX_DRAWS);
+	CHECKF(P(SGX_SCENE_CCB + 2 * CMD_SIZE)[0x58 / 4] != rt1, "render targets alternate");
 	/* Enough frames to wrap the TA command ring twice. */
 	for (unsigned i = 0; i < 60; i++)
-		CHECK(frame(i & 1 ? mix_d : tri_d, i & 1 ? 4 : 1, i), "frame %u", i + 3);
-	CHECK(*P(SGX_SCENE_CCB_CTL) == (124 * CMD_SIZE) % 0x10000, "ring offset");
-	CHECK(P(SGX_SCENE_SURFACE_SYNC)[0] == 62 && P(SGX_SCENE_SURFACE_SYNC)[1] == 62,
-	      "surface sync");
-	CHECK(!sgx_draw_vertices(SGX_SCENE_VERTICES_SIZE + 1, &vgpu) &&
-		      sgx_draw_vertices(16, &vgpu) && vgpu == SGX_SCENE_VERTICES,
-	      "vertex room starts again after a frame");
+		CHECKF(frame(i & 1 ? mix_d : tri_d, i & 1 ? 4 : 1, i), "frame %u", i + 3);
+	CHECKF(*P(SGX_SCENE_CCB_CTL) == (124 * CMD_SIZE) % 0x10000, "ring offset");
+	CHECKF(P(SGX_SCENE_SURFACE_SYNC)[0] == 62 && P(SGX_SCENE_SURFACE_SYNC)[1] == 62,
+	       "surface sync");
+	CHECKF(!sgx_draw_vertices(SGX_SCENE_VERTICES_SIZE + 1, &vgpu) &&
+		       sgx_draw_vertices(16, &vgpu) && vgpu == SGX_SCENE_VERTICES,
+	       "vertex room starts again after a frame");
 	void *cpu;
 	uint32_t aux = sgx_draw_alloc(409600, &cpu);
-	CHECK(aux && cpu == P(aux) && aux >= 0x00127000, "memory of the GPU's own");
+	CHECKF(aux && cpu == P(aux) && aux >= 0x00127000, "memory of the GPU's own");
 	uint32_t gpu = sgx_draw_map(0x8a000000u, 2 * 409600);
-	CHECK(gpu && sgx_draw_map(0x8a000000u + 409600, 409600) == gpu + 409600 &&
-		      !sgx_draw_map(0x8a000001u, 4096),
-	      "mapping");
+	CHECKF(gpu && sgx_draw_map(0x8a000000u + 409600, 409600) == gpu + 409600 &&
+		       !sgx_draw_map(0x8a000001u, 4096),
+	       "mapping");
 	uint32_t was = immediate(P(SGX_SCENE_TILE_STORE0));
 	sgx_draw_target(gpu + 409600);
-	CHECK(immediate(P(SGX_SCENE_TILE_STORE0)) == was && sgx_draw_get_target() == gpu + 409600,
-	      "target words left to the next frame");
-	CHECK(frame(tri_d, 1, 0), "frame into a mapped buffer");
-	CHECK(immediate(P(SGX_SCENE_TILE_STORE0)) == gpu + 409600 &&
-		      immediate(P(SGX_SCENE_TILE_STORE1)) == gpu + 409600 &&
-		      *P(SGX_SCENE_BG_TEXTURE) == gpu + 409600,
-	      "target words");
-	CHECK(P(SGX_SCENE_TILE_STORE0)[0] >> 21 == 3, "tile-store register kept");
-	CHECK(caches[(kick_no - 2) % 8] == (SGX_CACHE_INVAL_PT | SGX_CACHE_INVAL_PD) &&
-		      !caches[(kick_no - 1) % 8],
-	      "page tables invalidated after a mapping, once");
+	CHECKF(immediate(P(SGX_SCENE_TILE_STORE0)) == was && sgx_draw_get_target() == gpu + 409600,
+	       "target words left to the next frame");
+	CHECKF(frame(tri_d, 1, 0), "frame into a mapped buffer");
+	CHECKF(immediate(P(SGX_SCENE_TILE_STORE0)) == gpu + 409600 &&
+		       immediate(P(SGX_SCENE_TILE_STORE1)) == gpu + 409600 &&
+		       *P(SGX_SCENE_BG_TEXTURE) == gpu + 409600,
+	       "target words");
+	CHECKF(P(SGX_SCENE_TILE_STORE0)[0] >> 21 == 3, "tile-store register kept");
+	CHECKF(caches[(kick_no - 2) % 8] == (SGX_CACHE_INVAL_PT | SGX_CACHE_INVAL_PD) &&
+		       !caches[(kick_no - 1) % 8],
+	       "page tables invalidated after a mapping, once");
 	sgx_draw_inval_data(true);
-	CHECK(frame(tri_d, 1, 0) && caches[(kick_no - 2) % 8] == SGX_CACHE_INVAL_DATA &&
-		      !caches[(kick_no - 1) % 8],
-	      "data caches invalidated by the first kick: %x %x", caches[(kick_no - 2) % 8],
-	      caches[(kick_no - 1) % 8]);
+	CHECKF(frame(tri_d, 1, 0) && caches[(kick_no - 2) % 8] == SGX_CACHE_INVAL_DATA &&
+		       !caches[(kick_no - 1) % 8],
+	       "data caches invalidated by the first kick: %x %x", caches[(kick_no - 2) % 8],
+	       caches[(kick_no - 1) % 8]);
 	sgx_draw_inval_data(false);
-	CHECK(frame(tri_d, 1, 0) && !caches[(kick_no - 2) % 8],
-	      "data caches no longer invalidated");
+	CHECKF(frame(tri_d, 1, 0) && !caches[(kick_no - 2) % 8],
+	       "data caches no longer invalidated");
 	pair[1] = bad;
 	pair[1].tiled = false;
 	f = (struct sgx_frame){ 0, pair, 2 };
-	CHECK(sgx_draw_frame(&f, &t), "a texture of rows");
-	CHECK(P(SGX_SCENE_PC + SGX_SCENE_PC_PREFIX)[2] == 0x80020138 &&
-		      P(SGX_SCENE_PC + SGX_SCENE_PC_PREFIX)[3] == 0xed13f13f,
-	      "texture of rows state");
+	CHECKF(sgx_draw_frame(&f, &t), "a texture of rows");
+	CHECKF(P(SGX_SCENE_PC + SGX_SCENE_PC_PREFIX)[2] == 0x80020138 &&
+		       P(SGX_SCENE_PC + SGX_SCENE_PC_PREFIX)[3] == 0xed13f13f,
+	       "texture of rows state");
 }
 
 /* A frame left rendering: its target stays until the next frame, which
  * waits for it, and a render that never ends fails at the wait. */
 static void in_flight(void)
 {
-	CHECK(sgx_draw_setup(), "setup");
+	CHECKF(sgx_draw_setup(), "setup");
 	uint32_t vgpu, gpu = sgx_draw_map(0x8a000000u, 0x100000);
 	float *v = sgx_draw_vertices(3 * 24, &vgpu);
 	memset(v, 0, 3 * 24);
@@ -1163,72 +1135,72 @@ static void in_flight(void)
 	sgx_draw_target(gpu);
 	hold = true;
 	uint32_t ticket = sgx_draw_kick(&fr, &t);
-	CHECK(ticket && sgx_draw_busy(), "a frame left rendering");
+	CHECKF(ticket && sgx_draw_busy(), "a frame left rendering");
 	sgx_draw_target(gpu + 409600);
-	CHECK(immediate(P(SGX_SCENE_TILE_STORE0)) == gpu && *P(SGX_SCENE_BG_TEXTURE) == gpu,
-	      "its target kept while it renders");
+	CHECKF(immediate(P(SGX_SCENE_TILE_STORE0)) == gpu && *P(SGX_SCENE_BG_TEXTURE) == gpu,
+	       "its target kept while it renders");
 	complete();
-	CHECK(sgx_draw_finish(ticket, &t) && !sgx_draw_busy(), "its render waited for");
-	CHECK(sgx_draw_finish(ticket, &t), "and again");
+	CHECKF(sgx_draw_finish(ticket, &t) && !sgx_draw_busy(), "its render waited for");
+	CHECKF(sgx_draw_finish(ticket, &t), "and again");
 	uint32_t next = sgx_draw_kick(&fr, &t);
-	CHECK(next && immediate(P(SGX_SCENE_TILE_STORE0)) == gpu + 409600,
-	      "the next frame with the new target");
+	CHECKF(next && immediate(P(SGX_SCENE_TILE_STORE0)) == gpu + 409600,
+	       "the next frame with the new target");
 	complete();
 	uint32_t third = sgx_draw_kick(&fr, &t);
-	CHECK(third && sgx_draw_finish(next, &t), "a frame waits for the one before");
+	CHECKF(third && sgx_draw_finish(next, &t), "a frame waits for the one before");
 	printf("  (a timeout is expected here)\n");
-	CHECK(!sgx_draw_finish(third, &t), "a render that never ends");
+	CHECKF(!sgx_draw_finish(third, &t), "a render that never ends");
 	hold = false;
 	unsigned k = kick_no;
-	CHECK(!sgx_draw_kick(&fr, &t) && sgx_draw_refused() && kick_no == k, "a frame after it");
+	CHECKF(!sgx_draw_kick(&fr, &t) && sgx_draw_refused() && kick_no == k, "a frame after it");
 	if (!fresh())
-		CHECK(0, "image");
+		CHECKF(0, "image");
 	generation++;
-	CHECK(sgx_draw_setup(), "setup after the rebuild");
+	CHECKF(sgx_draw_setup(), "setup after the rebuild");
 }
 
 /* A frame that times out leaves the scene stuck, and every frame after
  * it is refused; once the GPU was built again the scene starts over. */
 static void rebuilt(void)
 {
-	CHECK(sgx_draw_setup(), "setup");
+	CHECKF(sgx_draw_setup(), "setup");
 	uint32_t vgpu, gpu = sgx_draw_map(0x8a000000u, 0x100000);
 	float *v = sgx_draw_vertices(3 * 24, &vgpu);
 	memset(v, 0, 3 * 24);
 	const struct tdraw tri[] = { FLAT(vgpu, 3) };
-	CHECK(gpu && frame(tri, 1, 0) && frame(tri, 1, 0), "two frames");
+	CHECKF(gpu && frame(tri, 1, 0) && frame(tri, 1, 0), "two frames");
 	hang = true;
 	printf("  (a timeout is expected here)\n");
-	CHECK(!frame(tri, 1, 0) && !sgx_draw_refused(), "a frame that does not complete");
+	CHECKF(!frame(tri, 1, 0) && !sgx_draw_refused(), "a frame that does not complete");
 	hang = false;
 	unsigned k = kick_no;
-	CHECK(!frame(tri, 1, 0) && sgx_draw_refused() && kick_no == k, "a frame after it");
-	CHECK(!sgx_draw_setup() || !frame(tri, 1, 0), "setup again before the rebuild");
+	CHECKF(!frame(tri, 1, 0) && sgx_draw_refused() && kick_no == k, "a frame after it");
+	CHECKF(!sgx_draw_setup() || !frame(tri, 1, 0), "setup again before the rebuild");
 	if (!fresh())
-		CHECK(0, "image");
+		CHECKF(0, "image");
 	generation++;
-	CHECK(sgx_draw_setup() && sgx_draw_get_target() == SGX_SCENE_PBUFFER,
-	      "setup after the rebuild");
-	CHECK(sgx_draw_map(0x8a000000u, 0x100000) == gpu, "the same mapping again");
+	CHECKF(sgx_draw_setup() && sgx_draw_get_target() == SGX_SCENE_PBUFFER,
+	       "setup after the rebuild");
+	CHECKF(sgx_draw_map(0x8a000000u, 0x100000) == gpu, "the same mapping again");
 	v = sgx_draw_vertices(3 * 24, &vgpu);
 	memset(v, 0, 3 * 24);
 	const struct tdraw tri2[] = { FLAT(vgpu, 3) };
 	k = kick_no;
-	CHECK(frame(tri2, 1, 0) && kick_no == k + 2, "a frame after the rebuild");
-	CHECK(*P(SGX_SCENE_CCB_CTL) == 2 * CMD_SIZE &&
-		      P(SGX_SCENE_CCB)[1] == SGX_SCENE_A_FIRST_EVER &&
-		      P(SGX_SCENE_SURFACE_SYNC)[0] == 1 && P(SGX_SCENE_TA3D_SYNC)[0] == 1 &&
-		      *P(SGX_SCENE_RT_PENDING) == 2,
-	      "the scene from scratch: queue %x, flags %x", *P(SGX_SCENE_CCB_CTL),
-	      P(SGX_SCENE_CCB)[1]);
+	CHECKF(frame(tri2, 1, 0) && kick_no == k + 2, "a frame after the rebuild");
+	CHECKF(*P(SGX_SCENE_CCB_CTL) == 2 * CMD_SIZE &&
+		       P(SGX_SCENE_CCB)[1] == SGX_SCENE_A_FIRST_EVER &&
+		       P(SGX_SCENE_SURFACE_SYNC)[0] == 1 && P(SGX_SCENE_TA3D_SYNC)[0] == 1 &&
+		       *P(SGX_SCENE_RT_PENDING) == 2,
+	       "the scene from scratch: queue %x, flags %x", *P(SGX_SCENE_CCB_CTL),
+	       P(SGX_SCENE_CCB)[1]);
 }
 
 static void wrong_place(void)
 {
 	sgx_alloc(&mem, SGX_HEAP_KERNEL_DATA, 4, 4, SGX_MEM_READ | SGX_MEM_WRITE | SGX_MEM_NO_SYNC);
 	printf("  (a refusal is expected here)\n");
-	CHECK(!sgx_draw_setup(), "setup on a moved heap");
-	CHECK(!sgx_draw_setup(), "setup again");
+	CHECKF(!sgx_draw_setup(), "setup on a moved heap");
+	CHECKF(!sgx_draw_setup(), "setup again");
 }
 
 int main(void)
@@ -1236,7 +1208,7 @@ int main(void)
 	const char *path = getenv("SGX_LIBSRV_INIT");
 	recordings = getenv("SGX_RECORDINGS") ? getenv("SGX_RECORDINGS") : "build/sgx/draw";
 	if (path)
-		lib = slurp(path, &lib_size);
+		lib = sgx_slurp(path, &lib_size);
 	tables();
 	run("own frames", own_frames);
 	run("refusal", wrong_place);
@@ -1254,9 +1226,9 @@ int main(void)
 		if (getenv("SGX_REQUIRE_REFERENCE"))
 			failures++;
 	} else {
-		CHECK(sgx_crc32(0, lib + SGX_FILE_FIRST, SGX_FILE_END - SGX_FILE_FIRST) ==
-			      SGX_FILE_CRC,
-		      "library");
+		CHECKF(sgx_crc32(0, lib + SGX_FILE_FIRST, SGX_FILE_END - SGX_FILE_FIRST) ==
+			       SGX_FILE_CRC,
+		       "library");
 		run("tri_tq", tri_tq);
 		run("tri_read_tq", tri_read);
 		run("tri_moved_tq", tri_moved);

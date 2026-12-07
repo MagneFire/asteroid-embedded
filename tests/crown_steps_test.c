@@ -1,15 +1,7 @@
 /* The crown's counts as steps of a value. */
 #include <stdio.h>
 #include "input/crown_steps.h"
-
-static int failures;
-#define CHECK(c)                                                                \
-	do {                                                                    \
-		if (!(c)) {                                                     \
-			fprintf(stderr, "%s:%d: %s\n", __FILE__, __LINE__, #c); \
-			failures++;                                             \
-		}                                                               \
-	} while (0)
+#include "check.h"
 
 int main(void)
 {

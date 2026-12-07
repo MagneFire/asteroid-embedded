@@ -2,15 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "sensors/light_al3320.c"
-
-static int failures;
-#define CHECK(x)                                                       \
-	do {                                                           \
-		if (!(x)) {                                            \
-			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
-			failures++;                                    \
-		}                                                      \
-	} while (0)
+#include "check.h"
 
 static const struct board test_board = {
 	.light_pins = { .i2c = { .bus = 1, .sda = 6, .scl = 7, .func = 3, .addr = 0x1c } },
@@ -31,15 +23,6 @@ uint32_t time_ms(void)
 void delay_ms(uint32_t ms)
 {
 	now += ms;
-}
-
-void log_printf(const char *fmt, ...)
-{
-}
-
-int i2c_init(unsigned bus, unsigned sda, unsigned scl, unsigned func, uint32_t bus_hz)
-{
-	return 0;
 }
 
 int i2c_xfer(unsigned bus, uint8_t addr, const uint8_t *w, unsigned wn, uint8_t *r, unsigned rn)

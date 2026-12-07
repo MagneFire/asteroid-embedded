@@ -17,6 +17,7 @@
 #include "gpu/sgx_compose.h"
 #include "gpu/sgx_scene_data.h"
 #include "display/display.h"
+#include "check.h"
 
 pid_t fork(void);
 void _exit(int status) __attribute__((noreturn));
@@ -36,24 +37,9 @@ static struct {
 uintptr_t gpu_host_base;
 #define ADDR(p) ((uint32_t)((uintptr_t)(p) - gpu_host_base))
 
-static int failures;
-#define CHECK(cond, ...)                                            \
-	do {                                                        \
-		if (!(cond)) {                                      \
-			printf("FAIL %s:%d: ", __FILE__, __LINE__); \
-			printf(__VA_ARGS__);                        \
-			printf("\n");                               \
-			failures++;                                 \
-		}                                                   \
-	} while (0)
-
 /* --- the firmware around it */
 
 static unsigned nlogs;
-
-void rotation_buffer(uint32_t *buf, uint32_t stride)
-{
-}
 
 static unsigned paint_waits;
 
@@ -62,19 +48,10 @@ void paint_wait(void)
 	paint_waits++;
 }
 
-uint32_t time_ms(void)
-{
-	return 0;
-}
-
 uint32_t time_us(void)
 {
 	static uint32_t t;
 	return t += 7;
-}
-
-void wdt_feed(void)
-{
 }
 
 void sgx_wait_irq(void)
@@ -270,55 +247,56 @@ static void setup(void)
 					{ ADDR(spool), size } };
 	sgx_compose_regions(r, 3);
 	fill();
-	CHECK(gpu_init() && running && gpu_ready(), "on at boot");
+	CHECKF(gpu_init() && running && gpu_ready(), "on at boot");
 }
 
 static void refusals(void)
 {
 	setup();
-	CHECK(supported() && kicks == 2, "a GPU frame: %u kicks", kicks);
-	CHECK(phys_of(sgx_draw_get_target()) == ADDR(mem.frame), "the target mapped");
+	CHECKF(supported() && kicks == 2, "a GPU frame: %u kicks", kicks);
+	CHECKF(phys_of(sgx_draw_get_target()) == ADDR(mem.frame), "the target mapped");
 	for (int i = 0; i < 300; i++)
-		CHECK(refused(), "refused frame %d", i);
-	CHECK(kicks == 2 && !halts && gpu_ready() && nlogs == 1,
-	      "after the refused frames: %u kicks, %u logs", kicks, nlogs);
-	CHECK(supported() && kicks == 4 && !halts, "a GPU frame after them: %u kicks, %u halts",
-	      kicks, halts);
+		CHECKF(refused(), "refused frame %d", i);
+	CHECKF(kicks == 2 && !halts && gpu_ready() && nlogs == 1,
+	       "after the refused frames: %u kicks, %u logs", kicks, nlogs);
+	CHECKF(supported() && kicks == 4 && !halts, "a GPU frame after them: %u kicks, %u halts",
+	       kicks, halts);
 	/* Refused by the driver itself, without a kick, once the frame left
 	 * rendering is done. */
-	CHECK(sgx_compose_settle(), "the last frame");
+	CHECKF(sgx_compose_settle(), "the last frame");
 	*P(SGX_SCENE_DETAILS_ACCESS) = 1;
 	for (int i = 0; i < 300; i++)
-		CHECK(supported(), "frame %d the driver refuses", i);
+		CHECKF(supported(), "frame %d the driver refuses", i);
 	*P(SGX_SCENE_DETAILS_ACCESS) = 0;
-	CHECK(kicks == 4 && !halts && gpu_ready() && nlogs == 2,
-	      "after the driver's refusals: %u kicks, %u logs", kicks, nlogs);
-	CHECK(supported() && kicks == 6 && !halts, "a GPU frame after them: %u kicks", kicks);
+	CHECKF(kicks == 4 && !halts && gpu_ready() && nlogs == 2,
+	       "after the driver's refusals: %u kicks, %u logs", kicks, nlogs);
+	CHECKF(supported() && kicks == 6 && !halts, "a GPU frame after them: %u kicks", kicks);
 }
 
 static void failure(void)
 {
 	setup();
-	CHECK(supported() && supported() && kicks == 4, "two GPU frames");
+	CHECKF(supported() && supported() && kicks == 4, "two GPU frames");
 	hang = true;
 	printf("  (a timeout is expected here)\n");
-	CHECK(supported() && halts == 1 && !gpu_ready(), "a frame that times out: %u halts", halts);
+	CHECKF(supported() && halts == 1 && !gpu_ready(), "a frame that times out: %u halts",
+	       halts);
 	hang = false;
 	unsigned k = kicks;
-	CHECK(supported() && kicks == k, "a CPU frame after it");
-	CHECK(gpu_init() && kicks == k && !running, "no retry on wake");
-	CHECK(sgx_compose(true) && gpu_ready() && generation == 2, "on again by hand");
-	CHECK(supported() && kicks == k + 2 && halts == 1, "a GPU frame after the retry: %u kicks",
-	      kicks - k);
-	CHECK(*P(SGX_SCENE_CCB_CTL) == 2 * CMD_SIZE &&
-		      P(SGX_SCENE_CCB)[1] == SGX_SCENE_A_FIRST_EVER,
-	      "the scene from scratch: queue %x", *P(SGX_SCENE_CCB_CTL));
-	CHECK(phys_of(sgx_draw_get_target()) == ADDR(mem.frame),
-	      "the target mapped again: %08x at %08x", sgx_draw_get_target(),
-	      phys_of(sgx_draw_get_target()));
+	CHECKF(supported() && kicks == k, "a CPU frame after it");
+	CHECKF(gpu_init() && kicks == k && !running, "no retry on wake");
+	CHECKF(sgx_compose(true) && gpu_ready() && generation == 2, "on again by hand");
+	CHECKF(supported() && kicks == k + 2 && halts == 1, "a GPU frame after the retry: %u kicks",
+	       kicks - k);
+	CHECKF(*P(SGX_SCENE_CCB_CTL) == 2 * CMD_SIZE &&
+		       P(SGX_SCENE_CCB)[1] == SGX_SCENE_A_FIRST_EVER,
+	       "the scene from scratch: queue %x", *P(SGX_SCENE_CCB_CTL));
+	CHECKF(phys_of(sgx_draw_get_target()) == ADDR(mem.frame),
+	       "the target mapped again: %08x at %08x", sgx_draw_get_target(),
+	       phys_of(sgx_draw_get_target()));
 	for (int i = 0; i < 40; i++)
-		CHECK(supported(), "frame %d after the retry", i);
-	CHECK(kicks == k + 82 && halts == 1, "%u kicks", kicks - k);
+		CHECKF(supported(), "frame %d after the retry", i);
+	CHECKF(kicks == k + 82 && halts == 1, "%u kicks", kicks - k);
 }
 
 static void run(const char *name, void (*fn)(void))

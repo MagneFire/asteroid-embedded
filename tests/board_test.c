@@ -9,6 +9,7 @@
 #include "asteroid.h"
 #include "lib/fdt.h"
 #include "soc/max17050.h"
+#include "check.h"
 
 const struct touch_driver touch_rmi4, touch_it7260, touch_mxt, touch_fts, touch_hx852x,
 	touch_tma525;
@@ -41,11 +42,6 @@ uint32_t smem_hw_subtype(void)
 /* smelt's fuel gauge, for the boots with no splash. */
 static bool gauge_present;
 static unsigned gauge_reads;
-
-int i2c_init(unsigned bus, unsigned sda, unsigned scl, unsigned func, uint32_t bus_hz)
-{
-	return 0;
-}
 
 int i2c_xfer(unsigned bus, uint8_t addr, const uint8_t *w, unsigned wn, uint8_t *r, unsigned rn)
 {
@@ -87,15 +83,6 @@ int regulator_off(uint32_t id)
 	return 0;
 }
 
-uint32_t time_ms(void)
-{
-	return 0;
-}
-
-void delay_ms(uint32_t ms)
-{
-}
-
 void gpio_set(unsigned n, unsigned v)
 {
 }
@@ -106,15 +93,6 @@ void boot_reason_add(const char *s)
 {
 	snprintf(reason_added, sizeof reason_added, "%s", s);
 }
-
-static int failures;
-#define CHECK(x)                                                       \
-	do {                                                           \
-		if (!(x)) {                                            \
-			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
-			failures++;                                    \
-		}                                                      \
-	} while (0)
 
 static const struct board *detect(uint32_t w, uint32_t h, const void *fdt)
 {

@@ -2,15 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "soc/qcom/smd.h"
-
-static int failures;
-#define CHECK(x)                                                       \
-	do {                                                           \
-		if (!(x)) {                                            \
-			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
-			failures++;                                    \
-		}                                                      \
-	} while (0)
+#include "check.h"
 
 #define FIFO 64
 static struct smd_half half[2];

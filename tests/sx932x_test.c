@@ -5,15 +5,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "sensors/sx932x.c"
-
-static int failures;
-#define CHECK(x)                                                       \
-	do {                                                           \
-		if (!(x)) {                                            \
-			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
-			failures++;                                    \
-		}                                                      \
-	} while (0)
+#include "check.h"
 
 static const struct board test_board = {
 	.wear_i2c = { .bus = 0, .sda = 6, .scl = 5, .func = 0, .addr = 0x28 },
@@ -42,10 +34,6 @@ uint32_t time_ms(void)
 void delay_ms(uint32_t ms)
 {
 	now += ms;
-}
-
-void log_printf(const char *fmt, ...)
-{
 }
 
 bool power_display_lent(void)

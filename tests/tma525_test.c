@@ -4,15 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "input/tma525_proto.h"
-
-static int failures;
-#define CHECK(x)                                                       \
-	do {                                                           \
-		if (!(x)) {                                            \
-			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
-			failures++;                                    \
-		}                                                      \
-	} while (0)
+#include "check.h"
 
 static unsigned reply(uint8_t *r, uint16_t res_x, uint16_t res_y, uint8_t ex, uint8_t ey)
 {

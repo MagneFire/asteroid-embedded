@@ -2,15 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "soc/bq27421.h"
-
-static int failures;
-#define CHECK(x)                                                       \
-	do {                                                           \
-		if (!(x)) {                                            \
-			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
-			failures++;                                    \
-		}                                                      \
-	} while (0)
+#include "check.h"
 
 static uint8_t regs[0x62];
 static uint16_t type = BQ27421_TYPE, status = 0x2080, last_sub;

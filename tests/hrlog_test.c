@@ -7,22 +7,10 @@
 #include "asteroid.h"
 #include "storage/storage.h"
 #include "hrlog.h"
-
-static int failures;
-#define CHECK(x)                                                       \
-	do {                                                           \
-		if (!(x)) {                                            \
-			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
-			failures++;                                    \
-		}                                                      \
-	} while (0)
+#include "check.h"
 
 static uint8_t stored[1024];
 static int stored_len = -2, writes;
-
-void log_printf(const char *fmt, ...)
-{
-}
 
 int kv_get(const char *key, void *buf, unsigned size)
 {

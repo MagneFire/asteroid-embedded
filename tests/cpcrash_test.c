@@ -7,15 +7,7 @@
 static uint8_t *fake;
 #define CP_MEM(pa) ((const volatile uint8_t *)(fake + ((pa) - CP_RAM_BASE)))
 #include "cpcrash.c"
-
-static int failures;
-#define CHECK(x)                                                       \
-	do {                                                           \
-		if (!(x)) {                                            \
-			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
-			failures++;                                    \
-		}                                                      \
-	} while (0)
+#include "check.h"
 
 static char said[8][200];
 static unsigned n_said;

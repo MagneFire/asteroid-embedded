@@ -2,15 +2,7 @@
 #include <stdio.h>
 #include "soc/max17050.h"
 #include "soc/charge_policy.h"
-
-static int failures;
-#define CHECK(x)                                                       \
-	do {                                                           \
-		if (!(x)) {                                            \
-			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
-			failures++;                                    \
-		}                                                      \
-	} while (0)
+#include "check.h"
 
 int main(void)
 {

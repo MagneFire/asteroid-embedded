@@ -8,15 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "sensors/raise.h"
-
-static int failures;
-#define CHECK(x)                                                       \
-	do {                                                           \
-		if (!(x)) {                                            \
-			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
-			failures++;                                    \
-		}                                                      \
-	} while (0)
+#include "check.h"
 
 #define MAX_SAMPLES 1200
 #define COUNT       (0.244f * 9.8f / 1000)

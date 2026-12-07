@@ -2,15 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "sensors/nanohub_proto.h"
-
-static int failures;
-#define CHECK(x)                                                       \
-	do {                                                           \
-		if (!(x)) {                                            \
-			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
-			failures++;                                    \
-		}                                                      \
-	} while (0)
+#include "check.h"
 
 static unsigned hex(const char *s, uint8_t *out)
 {

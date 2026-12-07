@@ -6,15 +6,7 @@
 #include "sensors/steps.h"
 #include "storage/storage.h"
 #include "workout.h"
-
-static int failures;
-#define CHECK(x)                                                       \
-	do {                                                           \
-		if (!(x)) {                                            \
-			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
-			failures++;                                    \
-		}                                                      \
-	} while (0)
+#include "check.h"
 
 static uint8_t stored[512];
 static int stored_len = -2, writes;

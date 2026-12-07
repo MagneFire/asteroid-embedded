@@ -10,15 +10,7 @@ static uint8_t cal_record[20] = { 244, 0, 0,  0, 0xec, 2, 0,    0,    163,  0,
 				  0,   0, 74, 0, 0,    0, 0x95, 0x32, 0x8c, 0x3f };
 #define CAL_RECORD cal_record
 #include "sensors/light_tsl258x.c"
-
-static int failures;
-#define CHECK(x)                                                       \
-	do {                                                           \
-		if (!(x)) {                                            \
-			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
-			failures++;                                    \
-		}                                                      \
-	} while (0)
+#include "check.h"
 
 static const struct board test_board = {
 	.light_pins = { .i2c = { .bus = 0, .sda = 6, .scl = 5, .addr = 0x29 },
@@ -41,10 +33,6 @@ static uint8_t brightness;
 uint32_t time_ms(void)
 {
 	return now;
-}
-
-void log_printf(const char *fmt, ...)
-{
 }
 
 static bool showing = true, phone, ap_sensors;
@@ -98,10 +86,6 @@ static uint16_t spot_counts(void)
 bool power_awake(void)
 {
 	return awake;
-}
-
-void wdt_feed(void)
-{
 }
 
 void ui_draw_begin(uint32_t x, uint32_t y, uint32_t w, uint32_t h)

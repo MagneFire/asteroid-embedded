@@ -4,15 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "cprpc.c"
-
-static int failures;
-#define CHECK(x)                                                       \
-	do {                                                           \
-		if (!(x)) {                                            \
-			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
-			failures++;                                    \
-		}                                                      \
-	} while (0)
+#include "check.h"
 
 static uint32_t now;
 static char logged[16][160];

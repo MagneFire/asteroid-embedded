@@ -1,15 +1,7 @@
 /* The MP2661 register codes and the vendor's charging rules. */
 #include <stdio.h>
 #include "soc/mp2661.h"
-
-static int failures;
-#define CHECK(x)                                                       \
-	do {                                                           \
-		if (!(x)) {                                            \
-			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
-			failures++;                                    \
-		}                                                      \
-	} while (0)
+#include "check.h"
 
 int main(void)
 {

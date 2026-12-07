@@ -8,15 +8,7 @@
 #include "storage/storage.h"
 #include "sensors/hub.h"
 #include "sensors/steps.h"
-
-static int failures;
-#define CHECK(x)                                                       \
-	do {                                                           \
-		if (!(x)) {                                            \
-			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
-			failures++;                                    \
-		}                                                      \
-	} while (0)
+#include "check.h"
 
 static struct {
 	char key[32];
@@ -104,10 +96,6 @@ int setting_get(enum setting s)
 	       s == SETTING_AGE    ? 41 :
 	       s == SETTING_MALE   ? 1 :
 				     0;
-}
-
-void log_printf(const char *fmt, ...)
-{
 }
 
 #define DAY(d) ((uint32_t)(d) * 86400)

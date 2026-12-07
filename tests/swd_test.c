@@ -6,15 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "../tools/beluga/swd.h"
-
-static int failures;
-#define CHECK(x)                                                       \
-	do {                                                           \
-		if (!(x)) {                                            \
-			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
-			failures++;                                    \
-		}                                                      \
-	} while (0)
+#include "check.h"
 
 #define DHCSR      0xe000edf0u
 #define DCRSR      0xe000edf4u

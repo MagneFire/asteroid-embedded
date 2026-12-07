@@ -2,15 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "sensors/light_bh1721.c"
-
-static int failures;
-#define CHECK(x)                                                       \
-	do {                                                           \
-		if (!(x)) {                                            \
-			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
-			failures++;                                    \
-		}                                                      \
-	} while (0)
+#include "check.h"
 
 static const struct board test_board = {
 	.light_pins = { .i2c = { .bus = 1, .addr = 0x23 }, .reset_gpio = 10 },
@@ -29,10 +21,6 @@ uint32_t time_ms(void)
 void delay_ms(uint32_t ms)
 {
 	now += ms;
-}
-
-void log_printf(const char *fmt, ...)
-{
 }
 
 void gpio_set(unsigned n, unsigned v)

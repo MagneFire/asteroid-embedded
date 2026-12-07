@@ -6,15 +6,7 @@
 #include "lib/inflate.h"
 #include "storage/emmc.h"
 #include "storage/sony_ta.h"
-
-static int failures;
-#define CHECK(x)                                                       \
-	do {                                                           \
-		if (!(x)) {                                            \
-			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
-			failures++;                                    \
-		}                                                      \
-	} while (0)
+#include "check.h"
 
 static struct emmc_info fake_card = { .ready = true };
 static uint8_t fake_ta[4][256 * EMMC_BLOCK];

@@ -4,15 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "gpu/vc4.c"
-
-static int failures;
-#define CHECK(x)                                                       \
-	do {                                                           \
-		if (!(x)) {                                            \
-			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
-			failures++;                                    \
-		}                                                      \
-	} while (0)
+#include "check.h"
 
 uint8_t *vc4_host_pool;
 
@@ -48,14 +40,6 @@ uint32_t time_us(void)
 void delay_us(uint32_t us)
 {
 	now += us;
-}
-
-void wdt_feed(void)
-{
-}
-
-void log_printf(const char *fmt, ...)
-{
 }
 
 void dsb(void)

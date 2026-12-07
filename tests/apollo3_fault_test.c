@@ -6,15 +6,7 @@
 #include "storage/storage.h"
 #include "soc/apollo3/faultkeep.c"
 #include "events.c"
-
-static int failures;
-#define CHECK(x)                                                       \
-	do {                                                           \
-		if (!(x)) {                                            \
-			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
-			failures++;                                    \
-		}                                                      \
-	} while (0)
+#include "check.h"
 
 /* The store's two pages. Programming only clears bits, as flash does. */
 uint32_t fault_test_flash[STORE_FLASH_SIZE / 4];

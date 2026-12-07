@@ -2,15 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "input/fts.h"
-
-static int failures;
-#define CHECK(x)                                                       \
-	do {                                                           \
-		if (!(x)) {                                            \
-			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
-			failures++;                                    \
-		}                                                      \
-	} while (0)
+#include "check.h"
 
 /* Event and id go in the top bits of the first and third byte of a point. */
 static void point(uint8_t *buf, unsigned i, unsigned event, unsigned id, unsigned x, unsigned y)

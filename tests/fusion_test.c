@@ -8,15 +8,7 @@
 #include <math.h>
 #include <stdio.h>
 #include "sensors/fusion.h"
-
-static int failures;
-#define CHECK(x)                                                       \
-	do {                                                           \
-		if (!(x)) {                                            \
-			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
-			failures++;                                    \
-		}                                                      \
-	} while (0)
+#include "check.h"
 
 #define DT 0.02f
 #define PI 3.14159265f

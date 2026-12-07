@@ -14,15 +14,7 @@
 #include "sensors/fusion.h"
 #include "sensors/hub.h"
 #include "compass_app.h"
-
-static int failures;
-#define CHECK(x)                                                       \
-	do {                                                           \
-		if (!(x)) {                                            \
-			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
-			failures++;                                    \
-		}                                                      \
-	} while (0)
+#include "check.h"
 
 /* The hub's compass and what the page was last given. */
 static bool hub_on;

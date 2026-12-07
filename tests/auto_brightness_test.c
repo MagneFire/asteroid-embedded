@@ -1,15 +1,7 @@
 /* The lux to brightness curves, their hysteresis and the median. */
 #include <stdio.h>
 #include "sensors/auto_brightness.h"
-
-static int failures;
-#define CHECK(x)                                                       \
-	do {                                                           \
-		if (!(x)) {                                            \
-			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
-			failures++;                                    \
-		}                                                      \
-	} while (0)
+#include "check.h"
 
 static int at(int setting, int32_t lux)
 {

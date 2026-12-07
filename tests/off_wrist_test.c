@@ -2,15 +2,7 @@
 #include <stdio.h>
 #include "asteroid.h"
 #include "off_wrist.h"
-
-static int failures;
-#define CHECK(x)                                                       \
-	do {                                                           \
-		if (!(x)) {                                            \
-			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
-			failures++;                                    \
-		}                                                      \
-	} while (0)
+#include "check.h"
 
 #define IDLE OFF_WRIST_STILL_MS
 #define DEEP OFF_WRIST_DEEP_MS

@@ -3,15 +3,7 @@
 #include <stdio.h>
 #include "asteroid.h"
 #include "sched.h"
-
-static int failures;
-#define CHECK(x)                                                       \
-	do {                                                           \
-		if (!(x)) {                                            \
-			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
-			failures++;                                    \
-		}                                                      \
-	} while (0)
+#include "check.h"
 
 static uint32_t fake_us;
 

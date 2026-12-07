@@ -19,6 +19,7 @@
 #include "gpu/sgx.h"
 #include "gpu/sgx_draw.h"
 #include "gpu/sgx_scene_data.h"
+#include "check.h"
 
 #define SIZE        SGX_DRAW_SIZE
 #define PITCH       (SIZE * 4)
@@ -40,34 +41,9 @@ static uint8_t atlas_mem[ATLAS_BYTES] __attribute__((aligned(4096))),
 	atlas2_mem[ATLAS_BYTES] __attribute__((aligned(4096)));
 static float vmem[SGX_SCENE_VERTICES_SIZE / 4];
 
-static int failures;
-#define CHECK(cond, ...)                                            \
-	do {                                                        \
-		if (!(cond)) {                                      \
-			printf("FAIL %s:%d: ", __FILE__, __LINE__); \
-			printf(__VA_ARGS__);                        \
-			printf("\n");                               \
-			failures++;                                 \
-		}                                                   \
-	} while (0)
-
 /* --- the firmware around it */
 
 static char logs[4096];
-
-void rotation_buffer(uint32_t *buf, uint32_t stride)
-{
-}
-
-uint32_t time_ms(void)
-{
-	return 0;
-}
-
-uint32_t time_us(void)
-{
-	return 0;
-}
 
 void log_printf(const char *fmt, ...)
 {
@@ -86,7 +62,7 @@ static int layer_row(const void *addr, uint32_t size, int *rows)
 	const uint8_t *p = addr, *base = (const uint8_t *)mem.layer;
 	if (p < base || p >= base + sizeof mem.layer)
 		return -1;
-	CHECK((p - base) % PITCH == 0 && size % PITCH == 0, "cache maintenance of part of a row");
+	CHECKF((p - base) % PITCH == 0 && size % PITCH == 0, "cache maintenance of part of a row");
 	*rows = (int)(size / PITCH);
 	return (int)((p - base) / PITCH);
 }
@@ -395,13 +371,13 @@ static void render(void)
 
 uint32_t sgx_draw_kick(const struct sgx_frame *f, struct sgx_times *t)
 {
-	CHECK(!kicked.busy, "a frame kicked while another renders");
+	CHECKF(!kicked.busy, "a frame kicked while another renders");
 	frames++;
 	const char *why = invalid(f);
-	CHECK(!why, "%s", why);
+	CHECKF(!why, "%s", why);
 	/* No line the CPU wrote may be left uncleaned while the GPU works. */
-	CHECK(!memcmp(dram, mem.layer, sizeof dram),
-	      "the layer has uncleaned lines when a frame starts");
+	CHECKF(!memcmp(dram, mem.layer, sizeof dram),
+	       "the layer has uncleaned lines when a frame starts");
 	if (f->n > max_draws)
 		max_draws = f->n;
 	t->ta_us = t->render_us = 100;
@@ -429,13 +405,13 @@ bool sgx_draw_finish(uint32_t ticket, struct sgx_times *t)
 	kicked.busy = false;
 	finishes++;
 	t->render_us = 100;
-	CHECK(!memcmp(kicked.layer, mem.layer, sizeof mem.layer),
-	      "the CPU wrote a layer the GPU was painting");
+	CHECKF(!memcmp(kicked.layer, mem.layer, sizeof mem.layer),
+	       "the CPU wrote a layer the GPU was painting");
 	if (!finish_ok)
 		return false;
 	render();
-	CHECK(!memcmp(kicked.at_kick, tile, sizeof tile),
-	      "what a rendering scene samples changed under it");
+	CHECKF(!memcmp(kicked.at_kick, tile, sizeof tile),
+	       "what a rendering scene samples changed under it");
 	memcpy(dram, tile, sizeof dram);
 	return true;
 }
@@ -689,29 +665,29 @@ static void same(const char *name, void (*paint)(const struct api *, uint32_t *)
 	paint_finish();
 	left_rendering = sgx_draw_busy();
 	paint_wait();
-	CHECK(!sgx_draw_busy(), "%s: a scene still rendering after paint_wait", name);
-	CHECK(n == nreturned && !memcmp(soft_ret, returned, n), "%s: answers differ from the CPU's",
-	      name);
-	CHECK(rows_format == 0x0d, "%s: rows format left at %02x", name, rows_format);
+	CHECKF(!sgx_draw_busy(), "%s: a scene still rendering after paint_wait", name);
+	CHECKF(n == nreturned && !memcmp(soft_ret, returned, n),
+	       "%s: answers differ from the CPU's", name);
+	CHECKF(rows_format == 0x0d, "%s: rows format left at %02x", name, rows_format);
 	unsigned diff = 0, first = 0;
 	for (int i = 0; i < SIZE * SIZE; i++)
 		if (mem.layer[i] != mem.ref[i] && !diff++)
 			first = (unsigned)i;
-	CHECK(!diff, "%s: %u pixels differ, first %u,%u: %08x, the CPU %08x", name, diff,
-	      first % SIZE, first / SIZE, mem.layer[first], mem.ref[first]);
+	CHECKF(!diff, "%s: %u pixels differ, first %u,%u: %08x, the CPU %08x", name, diff,
+	       first % SIZE, first / SIZE, mem.layer[first], mem.ref[first]);
 	/* What was painted holds every pixel with content, but in the bands
 	 * the UI wrote itself. */
 	struct paint_bounds k;
-	CHECK(paint_bounds(mem.layer, &k), "%s: no bounds", name);
-	CHECK(!paint_bounds(mem.layer, &k), "%s: the bounds were not taken", name);
+	CHECKF(paint_bounds(mem.layer, &k), "%s: no bounds", name);
+	CHECKF(!paint_bounds(mem.layer, &k), "%s: the bounds were not taken", name);
 	for (int y = 0; y < SIZE && !noise; y++) {
 		int b = y / PAINT_BAND;
 		if (k.scan >> b & 1)
 			continue;
 		for (int x = 0; x < SIZE; x++)
 			if (mem.layer[y * SIZE + x] && (x < k.x0[b] || x >= k.x1[b])) {
-				CHECK(false, "%s: content at %d,%d outside band %d's %d..%d", name,
-				      x, y, b, k.x0[b], k.x1[b]);
+				CHECKF(false, "%s: content at %d,%d outside band %d's %d..%d", name,
+				       x, y, b, k.x0[b], k.x1[b]);
 				y = SIZE;
 				break;
 			}
@@ -741,77 +717,78 @@ int main(void)
 	gpu_host_base = (uintptr_t)&mem;
 	fill_inputs();
 	paint_mode(PAINT_MODE_GPU);
-	CHECK(paint_overlap_on(), "overlap on by default");
+	CHECKF(paint_overlap_on(), "overlap on by default");
 	paint_overlap(false);
 	/* The small atlases, which the crowded repaints fill. */
-	CHECK(paint_atlas(480, 480), "the small atlases");
+	CHECKF(paint_atlas(480, 480), "the small atlases");
 
-	CHECK(frames_of("full", full, false) == 1, "a full repaint in one frame");
-	CHECK(frames_of("partial", partial, true) >= 1, "a partial repaint on the GPU");
-	CHECK(frames_of("rounded clip", rounded_clip, true) >= 3,
-	      "the corners of a rounded clip on the CPU");
-	CHECK(frames_of("left out", left_out, false) == 3,
-	      "a frame on either side of each call left to the UI");
+	CHECKF(frames_of("full", full, false) == 1, "a full repaint in one frame");
+	CHECKF(frames_of("partial", partial, true) >= 1, "a partial repaint on the GPU");
+	CHECKF(frames_of("rounded clip", rounded_clip, true) >= 3,
+	       "the corners of a rounded clip on the CPU");
+	CHECKF(frames_of("left out", left_out, false) == 3,
+	       "a frame on either side of each call left to the UI");
 	unsigned f = frames_of("many", many, true);
-	CHECK(f >= 2 && max_draws <= SGX_DRAW_MAX_DRAWS, "many quads in %u frames", f);
-	CHECK(frames_of("crowded", crowded, false) >= 3, "the atlas started over");
-	CHECK(frames_of("small", small, true) == 0, "a small repaint on the GPU");
-	CHECK(frames_of("cpu rows", cpu_rows, false) == 2, "a sync between two frames");
+	CHECKF(f >= 2 && max_draws <= SGX_DRAW_MAX_DRAWS, "many quads in %u frames", f);
+	CHECKF(frames_of("crowded", crowded, false) >= 3, "the atlas started over");
+	CHECKF(frames_of("small", small, true) == 0, "a small repaint on the GPU");
+	CHECKF(frames_of("cpu rows", cpu_rows, false) == 2, "a sync between two frames");
 
 	/* A frame the GPU refuses is painted by the CPU; the GPU stays on. */
 	refuse = true;
 	logs[0] = 0;
 	same("refused", full, false);
-	CHECK(strstr(logs, "does not take") && !halts && running, "a refusal: %s", logs);
+	CHECKF(strstr(logs, "does not take") && !halts && running, "a refusal: %s", logs);
 	refuse = false;
-	CHECK(frames_of("after a refusal", full, false) == 1, "the GPU after a refusal");
+	CHECKF(frames_of("after a refusal", full, false) == 1, "the GPU after a refusal");
 
 	/* A failure halts the GPU, and the CPU paints from then on, until the
 	 * GPU is asked for again. */
 	frame_ok = false;
 	logs[0] = 0;
 	same("failed", full, false);
-	CHECK(halts == 1 && strstr(logs, "the CPU paints until"), "a failure: %u halts, %s", halts,
-	      logs);
+	CHECKF(halts == 1 && strstr(logs, "the CPU paints until"), "a failure: %u halts, %s", halts,
+	       logs);
 	running = true;
 	frame_ok = true;
-	CHECK(frames_of("after a failure", full, false) == 0 && paint_gpu_lost(),
-	      "the GPU after a failure");
+	CHECKF(frames_of("after a failure", full, false) == 0 && paint_gpu_lost(),
+	       "the GPU after a failure");
 	reset_gpu();
 	generation++;
 	atlases_given = 0;
-	CHECK(frames_of("after a restart", full, false) == 1 && !paint_gpu_lost(),
-	      "the GPU asked for again");
+	CHECKF(frames_of("after a restart", full, false) == 1 && !paint_gpu_lost(),
+	       "the GPU asked for again");
 
 	/* With overlap, the same pixels; the last scene of a repaint renders
 	 * on past paint_finish, and starting the atlas over takes the other
 	 * one instead of waiting. */
 	paint_overlap(true);
-	CHECK(frames_of("overlap full", full, false) == 1 && left_rendering,
-	      "a repaint left rendering");
-	CHECK(frames_of("overlap partial", partial, true) >= 1, "a partial repaint with overlap");
-	CHECK(frames_of("overlap rounded clip", rounded_clip, true) >= 3,
-	      "a rounded clip with overlap");
-	CHECK(frames_of("overlap left out", left_out, false) == 3,
-	      "calls left to the UI with overlap");
+	CHECKF(frames_of("overlap full", full, false) == 1 && left_rendering,
+	       "a repaint left rendering");
+	CHECKF(frames_of("overlap partial", partial, true) >= 1, "a partial repaint with overlap");
+	CHECKF(frames_of("overlap rounded clip", rounded_clip, true) >= 3,
+	       "a rounded clip with overlap");
+	CHECKF(frames_of("overlap left out", left_out, false) == 3,
+	       "calls left to the UI with overlap");
 	f = frames_of("overlap many", many, true);
-	CHECK(f >= 2, "many quads with overlap in %u frames", f);
-	CHECK(frames_of("overlap crowded", crowded, false) >= 3 && atlases_given == 2,
-	      "the other atlas");
+	CHECKF(f >= 2, "many quads with overlap in %u frames", f);
+	CHECKF(frames_of("overlap crowded", crowded, false) >= 3 && atlases_given == 2,
+	       "the other atlas");
 	/* Bigger atlases, from the GPU's next start, take all of them in one
 	 * scene. */
-	CHECK(!paint_atlas(512, 480) && !paint_atlas(500, 480) && !paint_atlas(960, 928),
-	      "an atlas the GPU does not take");
-	CHECK(paint_atlas(480, 1440), "a big atlas");
+	CHECKF(!paint_atlas(512, 480) && !paint_atlas(500, 480) && !paint_atlas(960, 928),
+	       "an atlas the GPU does not take");
+	CHECKF(paint_atlas(480, 1440), "a big atlas");
 	generation++;
 	atlases_given = 0;
-	CHECK(frames_of("crowded in big atlases", crowded, false) == 1, "a big atlas started over");
-	CHECK(frames_of("full in big atlases", full, false) == 1, "a full repaint in big atlases");
+	CHECKF(frames_of("crowded in big atlases", crowded, false) == 1,
+	       "a big atlas started over");
+	CHECKF(frames_of("full in big atlases", full, false) == 1, "a full repaint in big atlases");
 	paint_atlas(480, 480);
 	generation++;
 	atlases_given = 0;
-	CHECK(frames_of("overlap small", small, true) == 0, "a small repaint with overlap");
-	CHECK(frames_of("overlap cpu rows", cpu_rows, false) == 2, "a sync with overlap");
+	CHECKF(frames_of("overlap small", small, true) == 0, "a small repaint with overlap");
+	CHECKF(frames_of("overlap cpu rows", cpu_rows, false) == 2, "a sync with overlap");
 
 	/* A failure found only when the scene is waited for: the CPU paints
 	 * it again and the GPU is halted. */
@@ -819,34 +796,34 @@ int main(void)
 	logs[0] = 0;
 	unsigned h0 = halts;
 	same("failed at the wait", full, false);
-	CHECK(halts == h0 + 1 && strstr(logs, "the CPU paints until") && paint_gpu_lost(),
-	      "a failure at the wait: %s", logs);
+	CHECKF(halts == h0 + 1 && strstr(logs, "the CPU paints until") && paint_gpu_lost(),
+	       "a failure at the wait: %s", logs);
 	finish_ok = true;
 	reset_gpu();
 	generation++;
 	atlases_given = 0;
-	CHECK(frames_of("overlap after a restart", full, false) == 1,
-	      "the GPU asked for again with overlap");
+	CHECKF(frames_of("overlap after a restart", full, false) == 1,
+	       "the GPU asked for again with overlap");
 	paint_overlap(false);
-	CHECK(frames_of("overlap off", full, false) == 1 && !left_rendering,
-	      "a repaint waited for without overlap");
+	CHECKF(frames_of("overlap off", full, false) == 1 && !left_rendering,
+	       "a repaint waited for without overlap");
 
 	/* Off, soft or null: no frames. */
 	running = false;
-	CHECK(frames_of("gpu off", full, false) == 0, "frames with the GPU off");
+	CHECKF(frames_of("gpu off", full, false) == 0, "frames with the GPU off");
 	reset_gpu();
 	paint_mode(PAINT_MODE_SOFT);
-	CHECK(frames_of("soft", full, false) == 0, "frames while the CPU paints");
+	CHECKF(frames_of("soft", full, false) == 0, "frames while the CPU paints");
 	paint_mode(PAINT_MODE_GPU);
 
 	logs[0] = 0;
 	paint_log();
-	CHECK(strstr(logs, "paint gpu: ") && strstr(logs, "flush sync"), "the log: %s", logs);
+	CHECKF(strstr(logs, "paint gpu: ") && strstr(logs, "flush sync"), "the log: %s", logs);
 	for (char *l = logs, *e; *l; l = e + 1) {
 		e = strchr(l, '\n');
 		if (!e)
 			break;
-		CHECK(e - l < 240, "a log line of %d characters", (int)(e - l));
+		CHECKF(e - l < 240, "a log line of %d characters", (int)(e - l));
 	}
 
 	if (failures) {

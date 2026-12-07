@@ -10,6 +10,8 @@ add_compile_options(-g -O1 -fno-omit-frame-pointer -Wall -Wextra -Wno-unused-par
 add_link_options(${SANITIZE})
 add_compile_definitions(HOST_TEST)
 
+add_library(host_stubs STATIC tests/host_stubs.c)
+
 # BUILTINS keeps the compiler's builtins, MMIO fakes registers with tests/host_mmio.h, NO_HOST_H
 # includes neither.
 function(host_test name)
@@ -28,7 +30,11 @@ function(host_test name)
     target_compile_options(${name}_test PRIVATE -include ${CMAKE_SOURCE_DIR}/tests/host.h)
   endif()
   target_compile_options(${name}_test PRIVATE ${T_OPTIONS})
-  target_link_libraries(${name}_test PRIVATE ${T_LIBS} m)
+  if(T_NO_HOST_H)
+    target_link_libraries(${name}_test PRIVATE ${T_LIBS} m)
+  else()
+    target_link_libraries(${name}_test PRIVATE ${T_LIBS} host_stubs m)
+  endif()
   add_test(NAME ${name} COMMAND ${name}_test ${T_ARGS} WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 endfunction()
 

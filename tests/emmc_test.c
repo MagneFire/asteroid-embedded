@@ -27,18 +27,6 @@ uint32_t time_ms(void)
 	return t++;
 }
 
-void delay_ms(uint32_t ms)
-{
-}
-
-void wdt_feed(void)
-{
-}
-
-void log_printf(const char *fmt, ...)
-{
-}
-
 static FILE *image;
 static uint8_t ext_csd[512];
 

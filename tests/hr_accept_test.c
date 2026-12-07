@@ -3,15 +3,7 @@
  * climb from 110 never, and a gain jump setting the window back. */
 #include <stdio.h>
 #include "sensors/hr_accept.h"
-
-static int failures;
-#define CHECK(x)                                                       \
-	do {                                                           \
-		if (!(x)) {                                            \
-			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
-			failures++;                                    \
-		}                                                      \
-	} while (0)
+#include "check.h"
 
 /* Feeds n rates a second apart from t, returning the last kept one. */
 static unsigned feed(struct hr_accept *a, const float *bpm, const float *y, unsigned n, uint32_t *t)

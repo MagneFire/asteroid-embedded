@@ -7,15 +7,7 @@
 #include <string.h>
 #include "soc/apollo3/detect.c"
 #include "display/display_rm69090.c"
-
-static int failures;
-#define CHECK(x)                                                       \
-	do {                                                           \
-		if (!(x)) {                                            \
-			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
-			failures++;                                    \
-		}                                                      \
-	} while (0)
+#include "check.h"
 
 static const struct dcs_step on_46[] = { { 0xfe, 1, 0, { 0x00 } },
 					 { 0x31, 4, 0, { 0x00, 0x28, 0x01, 0xb9 } },
@@ -70,19 +62,6 @@ int kv_set(const char *key, const void *val, unsigned len)
 	size_len = (int)len;
 	size_sets++;
 	return 0;
-}
-
-void log_printf(const char *fmt, ...)
-{
-}
-
-uint32_t time_ms(void)
-{
-	return 0;
-}
-
-void delay_ms(uint32_t ms)
-{
 }
 
 void reboot(void)

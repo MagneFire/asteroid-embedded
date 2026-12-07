@@ -2,15 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "sensors/m4_proto.h"
-
-static int failures;
-#define CHECK(x)                                                       \
-	do {                                                           \
-		if (!(x)) {                                            \
-			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
-			failures++;                                    \
-		}                                                      \
-	} while (0)
+#include "check.h"
 
 /* A hub's passive bank behind a controller that refuses reads longer
  * than its FIFO, as smelt's does, and fails at one offset when asked. */

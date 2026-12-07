@@ -15,12 +15,12 @@
 #include "storage/storage.h"
 #include "sched.h"
 #include "actions.h"
+#include "check.h"
 
 static int values[SETTINGS];
 static int brightness_set, shown, requested_sleep, opened = -1, pairing = -1, bt_started,
 						   bt_stopped;
 static uint32_t rtc;
-static int failures;
 
 int setting_get(enum setting s)
 {
@@ -218,18 +218,6 @@ void power_timepiece(void)
 {
 	abort();
 }
-
-void log_printf(const char *fmt, ...)
-{
-}
-
-#define CHECK(x)                                                       \
-	do {                                                           \
-		if (!(x)) {                                            \
-			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
-			failures++;                                    \
-		}                                                      \
-	} while (0)
 
 static void brightness(void)
 {

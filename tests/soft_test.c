@@ -10,10 +10,6 @@
 #include "gpu/soft.h"
 #include "gpu/paint.h"
 
-void rotation_buffer(uint32_t *buf, uint32_t stride)
-{
-}
-
 static char lastlog[512];
 
 void log_printf(const char *fmt, ...)

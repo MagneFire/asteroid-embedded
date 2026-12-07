@@ -2,15 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "sensors/light_tsl2584.c"
-
-static int failures;
-#define CHECK(x)                                                       \
-	do {                                                           \
-		if (!(x)) {                                            \
-			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
-			failures++;                                    \
-		}                                                      \
-	} while (0)
+#include "check.h"
 
 static const uint16_t large[4] = { 1627, 2485, 1536, 2259 };
 static const uint16_t small[4] = { 1932, 3054, 1726, 2539 };
@@ -41,15 +33,6 @@ uint32_t time_ms(void)
 void delay_ms(uint32_t ms)
 {
 	now += ms;
-}
-
-void log_printf(const char *fmt, ...)
-{
-}
-
-int i2c_init(unsigned bus, unsigned sda, unsigned scl, unsigned func, uint32_t bus_hz)
-{
-	return 0;
 }
 
 int rpm_regulator_voltage(uint32_t type, uint32_t id, uint32_t uv)

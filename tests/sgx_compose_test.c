@@ -15,6 +15,7 @@
 #include "gpu/sgx_draw.h"
 #include "gpu/sgx_compose.h"
 #include "display/display.h"
+#include "check.h"
 
 /* unistd.h would clash with the firmware's reboot(). */
 pid_t fork(void);
@@ -41,17 +42,6 @@ static struct {
 uintptr_t gpu_host_base;
 #define ADDR(p) ((uint32_t)((uintptr_t)(p) - gpu_host_base))
 
-static int failures;
-#define CHECK(cond, ...)                                            \
-	do {                                                        \
-		if (!(cond)) {                                      \
-			printf("FAIL %s:%d: ", __FILE__, __LINE__); \
-			printf(__VA_ARGS__);                        \
-			printf("\n");                               \
-			failures++;                                 \
-		}                                                   \
-	} while (0)
-
 /* --- the fake GPU */
 
 static struct {
@@ -76,10 +66,6 @@ static struct {
 	uint32_t aux[SIZE * SIZE];
 	char bad[160];
 } cap;
-
-void rotation_buffer(uint32_t *buf, uint32_t stride)
-{
-}
 
 static unsigned paint_waits;
 
@@ -472,7 +458,7 @@ static bool same_as_soft(bool (*frame)(const struct api *, const struct gpu_targ
 
 static void setup(void)
 {
-	CHECK(sgx_compose_overlap_on(), "overlap on by default");
+	CHECKF(sgx_compose_overlap_on(), "overlap on by default");
 	sgx_compose_overlap(false);
 	uint32_t size;
 	void *pool = soft_pool(&size);
@@ -550,16 +536,16 @@ static unsigned palette(const struct sgx_draw *d, const float *src, unsigned fir
 
 static void check_gpu(const char *what)
 {
-	CHECK(!cap.bad[0], "%s: %s", what, cap.bad);
-	CHECK(cap.n == 7 && cap.clear == 0xff000000u && cap.target == MAP_GPU(0),
-	      "%s: %u draws, clear %08x, target %08x", what, cap.n, cap.clear, cap.target);
+	CHECKF(!cap.bad[0], "%s: %s", what, cap.bad);
+	CHECKF(cap.n == 7 && cap.clear == 0xff000000u && cap.target == MAP_GPU(0),
+	       "%s: %u draws, clear %08x, target %08x", what, cap.n, cap.clear, cap.target);
 	if (cap.n != 7 || cap.bad[0])
 		return;
 	const struct sgx_draw *d = cap.d;
 	const float *v = verts(&d[0]);
 	unsigned bad = 0;
-	CHECK(d[0].kind == SGX_DRAW_FLAT && d[0].count == NMESH && !d[0].blend, "%s: mesh draw",
-	      what);
+	CHECKF(d[0].kind == SGX_DRAW_FLAT && d[0].count == NMESH && !d[0].blend, "%s: mesh draw",
+	       what);
 	for (unsigned i = 0; i < NMESH; i++) {
 		const float *f = mem.mesh + i * 8;
 		float w[2];
@@ -567,11 +553,11 @@ static void check_gpu(const char *what)
 		bad += !near(v[6 * i], w[0]) || !near(v[6 * i + 1], w[1]) ||
 		       memcmp(&v[6 * i + 2], f + 4, 16);
 	}
-	CHECK(!bad, "%s: %u mesh vertices differ", what, bad);
+	CHECKF(!bad, "%s: %u mesh vertices differ", what, bad);
 
-	CHECK(d[1].kind == SGX_DRAW_TEXTURED && d[1].tex == MAP_GPU(1) && d[1].alpha == 128 &&
-		      d[1].count == 18,
-	      "%s: layer draw", what);
+	CHECKF(d[1].kind == SGX_DRAW_TEXTURED && d[1].tex == MAP_GPU(1) && d[1].alpha == 128 &&
+		       d[1].count == 18,
+	       "%s: layer draw", what);
 	bad = 0;
 	for (int i = 0; i < 3; i++)
 		bad += quad(verts(&d[1]) + 24 * i, LX + rects[i].x, LY + rects[i].y,
@@ -579,38 +565,38 @@ static void check_gpu(const char *what)
 			    (double)rects[i].x / SIZE, (double)rects[i].y / SIZE,
 			    (double)(rects[i].x + rects[i].width) / SIZE,
 			    (double)(rects[i].y + rects[i].height) / SIZE);
-	CHECK(!bad, "%s: %u layer vertices differ", what, bad);
+	CHECKF(!bad, "%s: %u layer vertices differ", what, bad);
 
 	const int ix[2][2] = { { 144, 12 }, { 100, 280 } };
 	for (int k = 0; k < 2; k++) {
 		const struct sgx_draw *e = &d[2 + k];
-		CHECK(e->kind == SGX_DRAW_TEXTURED && e->tex == AUX_GPU && e->alpha == 255 &&
-			      e->count == 6,
-		      "%s: indicator %d draw", what, k);
+		CHECKF(e->kind == SGX_DRAW_TEXTURED && e->tex == AUX_GPU && e->alpha == 255 &&
+			       e->count == 6,
+		       "%s: indicator %d draw", what, k);
 		bad = quad(verts(e), ix[k][0], ix[k][1], ix[k][0] + 32, ix[k][1] + 32,
 			   k * 32.0 / SIZE, 0, (k + 1) * 32.0 / SIZE, 32.0 / SIZE);
-		CHECK(!bad, "%s: %u vertices of indicator %d differ", what, bad, k);
+		CHECKF(!bad, "%s: %u vertices of indicator %d differ", what, bad, k);
 		bad = 0;
 		for (int y = 0; y < 32; y++)
 			for (int x = 0; x < 32; x++)
 				bad += cap.aux[y * SIZE + k * 32 + x] != ind[k][y * 32 + x];
-		CHECK(!bad, "%s: %u texels of indicator %d differ", what, bad, k);
+		CHECKF(!bad, "%s: %u texels of indicator %d differ", what, bad, k);
 	}
 
-	CHECK(d[4].kind == SGX_DRAW_TEXTURED && d[4].tex == AUX_GPU && d[4].alpha == 255 &&
-		      d[4].count == NBG,
-	      "%s: background draw", what);
+	CHECKF(d[4].kind == SGX_DRAW_TEXTURED && d[4].tex == AUX_GPU && d[4].alpha == 255 &&
+		       d[4].count == NBG,
+	       "%s: background draw", what);
 	bad = palette(&d[4], mem.bg, 0, false, sc.bg_turned);
-	CHECK(!bad, "%s: %u background vertices differ", what, bad);
-	CHECK(d[5].kind == SGX_DRAW_TEXTURED && d[5].tex == AUX_GPU && d[5].alpha == 255 &&
-		      d[5].count == NOPQ,
-	      "%s: opaque draw", what);
+	CHECKF(!bad, "%s: %u background vertices differ", what, bad);
+	CHECKF(d[5].kind == SGX_DRAW_TEXTURED && d[5].tex == AUX_GPU && d[5].alpha == 255 &&
+		       d[5].count == NOPQ,
+	       "%s: opaque draw", what);
 	bad = palette(&d[5], mem.opq, NBG / 3, true, false);
-	CHECK(!bad, "%s: %u opaque vertices differ", what, bad);
+	CHECKF(!bad, "%s: %u opaque vertices differ", what, bad);
 
-	CHECK(d[6].kind == SGX_DRAW_TEXTURED && d[6].tex == MAP_GPU(1) && d[6].alpha == 191 &&
-		      d[6].count == 192,
-	      "%s: round draw", what);
+	CHECKF(d[6].kind == SGX_DRAW_TEXTURED && d[6].tex == MAP_GPU(1) && d[6].alpha == 191 &&
+		       d[6].count == 192,
+	       "%s: round draw", what);
 	const float (*edge)[2] = flatmesh_round_edge();
 	bad = 0;
 	for (int k = 0; k < FLATMESH_ROUND_SIDES; k++) {
@@ -626,7 +612,7 @@ static void check_gpu(const char *what)
 			       !near(w[2], (float)p[j][0]) || !near(w[3], (float)p[j][1]);
 		}
 	}
-	CHECK(!bad, "%s: %u round vertices differ", what, bad);
+	CHECKF(!bad, "%s: %u round vertices differ", what, bad);
 }
 
 /* --- cases */
@@ -640,74 +626,74 @@ static bool boot(void)
 static void gpu_frame(void)
 {
 	setup();
-	CHECK(boot(), "boot, then on");
+	CHECKF(boot(), "boot, then on");
 	struct gpu_target t = frame_target();
-	CHECK(full(&gpu_api, &t), "gpu_draw_end");
-	CHECK(frame_calls == 1 && !nlogs && !halts, "%u frames, %u log lines", frame_calls, nlogs);
+	CHECKF(full(&gpu_api, &t), "gpu_draw_end");
+	CHECKF(frame_calls == 1 && !nlogs && !halts, "%u frames, %u log lines", frame_calls, nlogs);
 	check_gpu("upright");
 }
 
 static void turned(void)
 {
 	setup();
-	CHECK(boot(), "boot, then on");
+	CHECKF(boot(), "boot, then on");
 	struct gpu_target t = frame_target();
 	static float before[sizeof mem.mesh / 4 + sizeof mem.bg / 4];
 	memcpy(before, mem.mesh, sizeof mem.mesh);
 	memcpy(before + NMESH * 8, mem.bg, sizeof mem.bg);
 	sc = (struct scene){ 0, 1, true, true, 120 };
-	CHECK(full(&gpu_api, &t), "gpu_draw_end");
+	CHECKF(full(&gpu_api, &t), "gpu_draw_end");
 	check_gpu("quarter turn");
 	/* The first draw is where turned and unturned vertices meet. */
 	const float *v = verts(&cap.d[0]), *m = mem.mesh;
-	CHECK(near(v[0], m[1]) && near(v[1], m[0]) && near(v[6 * 200], m[200 * 8]) &&
-		      near(v[6 * 200 + 1], -m[200 * 8 + 1]),
-	      "turned and flipped vertices");
-	CHECK(!memcmp(before, mem.mesh, sizeof mem.mesh) &&
-		      !memcmp(before + NMESH * 8, mem.bg, sizeof mem.bg),
-	      "the caller's vertices were changed");
+	CHECKF(near(v[0], m[1]) && near(v[1], m[0]) && near(v[6 * 200], m[200 * 8]) &&
+		       near(v[6 * 200 + 1], -m[200 * 8 + 1]),
+	       "turned and flipped vertices");
+	CHECKF(!memcmp(before, mem.mesh, sizeof mem.mesh) &&
+		       !memcmp(before + NMESH * 8, mem.bg, sizeof mem.bg),
+	       "the caller's vertices were changed");
 	/* Which vertices are turned, and the turn, last one frame. */
 	sc = (struct scene){ 0, 1, true, false, 0 };
-	CHECK(full(&gpu_api, &t), "gpu_draw_end");
+	CHECKF(full(&gpu_api, &t), "gpu_draw_end");
 	check_gpu("layers turned, vertices not");
 	sc = (struct scene){ 1, 0, false, false, 0 };
-	CHECK(full(&gpu_api, &t), "gpu_draw_end");
+	CHECKF(full(&gpu_api, &t), "gpu_draw_end");
 	check_gpu("next frame, no turn");
 	sc = (struct scene){ 0.6f, 0.8f, true, true, NMESH };
-	CHECK(full(&gpu_api, &t), "gpu_draw_end");
+	CHECKF(full(&gpu_api, &t), "gpu_draw_end");
 	check_gpu("0.6, 0.8");
-	CHECK(frame_calls == 4 && !nlogs, "%u frames, %u log lines", frame_calls, nlogs);
+	CHECKF(frame_calls == 4 && !nlogs, "%u frames, %u log lines", frame_calls, nlogs);
 }
 
 static void failing(void)
 {
 	setup();
-	CHECK(boot(), "boot, then on");
+	CHECKF(boot(), "boot, then on");
 	struct gpu_target t = frame_target();
 	frame_ok = false;
 	bool ret;
 	bool same = same_as_soft(full, &t, &ret);
-	CHECK(ret, "gpu_draw_end after a failed frame");
-	CHECK(same, "the CPU's frame differs from soft's");
-	CHECK(frame_calls == 1 && nlogs == 1 && halts == 1, "%u frames, %u log lines, %u halts",
-	      frame_calls, nlogs, halts);
-	CHECK(strstr(lastlog, "fake failure"), "log line: %s", lastlog);
-	CHECK(!gpu_ready() && !sgx_compose_on(), "still on after the failure");
+	CHECKF(ret, "gpu_draw_end after a failed frame");
+	CHECKF(same, "the CPU's frame differs from soft's");
+	CHECKF(frame_calls == 1 && nlogs == 1 && halts == 1, "%u frames, %u log lines, %u halts",
+	       frame_calls, nlogs, halts);
+	CHECKF(strstr(lastlog, "fake failure"), "log line: %s", lastlog);
+	CHECKF(!gpu_ready() && !sgx_compose_on(), "still on after the failure");
 	frame_ok = true;
 	sc = (struct scene){ 0.6f, 0.8f, true, true, 100 };
 	same = same_as_soft(full, &t, &ret);
-	CHECK(ret && same && frame_calls == 1 && nlogs == 1,
-	      "next frame: %u GPU frames, %u log lines, equal %d", frame_calls, nlogs, same);
+	CHECKF(ret && same && frame_calls == 1 && nlogs == 1,
+	       "next frame: %u GPU frames, %u log lines, equal %d", frame_calls, nlogs, same);
 	unsigned s = starts;
-	CHECK(gpu_init() && starts == s && !gpu_ready(), "gpu_init started the GPU again");
+	CHECKF(gpu_init() && starts == s && !gpu_ready(), "gpu_init started the GPU again");
 	gpu_suspend();
-	CHECK(gpu_init() && starts == s && !gpu_ready(),
-	      "gpu_init after sleep started the GPU again");
-	CHECK(nlogs == 1, "%u log lines", nlogs);
+	CHECKF(gpu_init() && starts == s && !gpu_ready(),
+	       "gpu_init after sleep started the GPU again");
+	CHECKF(nlogs == 1, "%u log lines", nlogs);
 	/* By hand it is tried again, from scratch. */
-	CHECK(sgx_compose(true) && gpu_ready() && generation == 2 && nmaps == 3 && aux_given,
-	      "sgx_compose(true) after a failure");
-	CHECK(full(&gpu_api, &t) && frame_calls == 2, "a GPU frame after the retry");
+	CHECKF(sgx_compose(true) && gpu_ready() && generation == 2 && nmaps == 3 && aux_given,
+	       "sgx_compose(true) after a failure");
+	CHECKF(full(&gpu_api, &t) && frame_calls == 2, "a GPU frame after the retry");
 	check_gpu("after the retry");
 }
 
@@ -717,30 +703,30 @@ static void start_failing(void)
 	struct gpu_target t = frame_target();
 	bool ret;
 	start_ok = false;
-	CHECK(gpu_init() && !gpu_ready() && halts == 1, "a start at boot that fails: %u halts",
-	      halts);
-	CHECK(!sgx_compose(true) && !gpu_ready() && halts == 2,
-	      "a start by hand that fails: %u halts", halts);
-	CHECK(same_as_soft(full, &t, &ret) && ret && !frame_calls, "a frame after it");
+	CHECKF(gpu_init() && !gpu_ready() && halts == 1, "a start at boot that fails: %u halts",
+	       halts);
+	CHECKF(!sgx_compose(true) && !gpu_ready() && halts == 2,
+	       "a start by hand that fails: %u halts", halts);
+	CHECKF(same_as_soft(full, &t, &ret) && ret && !frame_calls, "a frame after it");
 	start_ok = true;
 	gpu_suspend();
 	unsigned s = starts;
-	CHECK(gpu_init() && starts == s && !gpu_ready(), "wake tried again");
+	CHECKF(gpu_init() && starts == s && !gpu_ready(), "wake tried again");
 	/* A map that fails halts the GPU as well. */
 	map_fail = 2;
-	CHECK(!sgx_compose(true) && halts == 3 && !running, "a map that fails: %u halts", halts);
+	CHECKF(!sgx_compose(true) && halts == 3 && !running, "a map that fails: %u halts", halts);
 	map_fail = 0;
-	CHECK(sgx_compose(true) && gpu_ready() && nmaps == 3, "on again: %u maps", nmaps);
-	CHECK(full(&gpu_api, &t) && frame_calls == 1, "a GPU frame");
+	CHECKF(sgx_compose(true) && gpu_ready() && nmaps == 3, "on again: %u maps", nmaps);
+	CHECKF(full(&gpu_api, &t) && frame_calls == 1, "a GPU frame");
 	check_gpu("after the start failures");
 	/* A stop that fails at sleep keeps the GPU off after waking. */
 	stop_ok = false;
 	gpu_suspend();
 	stop_ok = true;
 	s = starts;
-	CHECK(gpu_init() && starts == s && !gpu_ready() && !sgx_compose_on(),
-	      "wake after a failed stop");
-	CHECK(same_as_soft(full, &t, &ret) && ret && frame_calls == 1, "a frame after it");
+	CHECKF(gpu_init() && starts == s && !gpu_ready() && !sgx_compose_on(),
+	       "wake after a failed stop");
+	CHECKF(same_as_soft(full, &t, &ret) && ret && frame_calls == 1, "a frame after it");
 }
 
 static void switching(void)
@@ -748,65 +734,65 @@ static void switching(void)
 	setup();
 	struct gpu_target t = frame_target();
 	bool ret;
-	CHECK(boot() && !sgx_compose(false) && !sgx_compose_on() && !gpu_ready() && stops == 1,
-	      "off: stops %u", stops);
-	CHECK(same_as_soft(full, &t, &ret) && ret && !frame_calls,
-	      "a frame with the GPU off: %u on the GPU", frame_calls);
-	CHECK(sgx_compose(true) && sgx_compose_on() && gpu_ready(), "back on");
-	CHECK(full(&gpu_api, &t) && frame_calls == 1, "a frame back on the GPU");
+	CHECKF(boot() && !sgx_compose(false) && !sgx_compose_on() && !gpu_ready() && stops == 1,
+	       "off: stops %u", stops);
+	CHECKF(same_as_soft(full, &t, &ret) && ret && !frame_calls,
+	       "a frame with the GPU off: %u on the GPU", frame_calls);
+	CHECKF(sgx_compose(true) && sgx_compose_on() && gpu_ready(), "back on");
+	CHECKF(full(&gpu_api, &t) && frame_calls == 1, "a frame back on the GPU");
 	check_gpu("back on");
 	gpu_suspend();
-	CHECK(stops == 2, "sleep did not stop the GPU");
-	CHECK(full(&gpu_api, &t) && frame_calls == 1, "a frame while asleep");
-	CHECK(gpu_init() && gpu_ready(), "wake");
-	CHECK(full(&gpu_api, &t) && frame_calls == 2, "a frame after waking");
+	CHECKF(stops == 2, "sleep did not stop the GPU");
+	CHECKF(full(&gpu_api, &t) && frame_calls == 1, "a frame while asleep");
+	CHECKF(gpu_init() && gpu_ready(), "wake");
+	CHECKF(full(&gpu_api, &t) && frame_calls == 2, "a frame after waking");
 	check_gpu("after waking");
-	CHECK(!sgx_compose(false), "off again");
+	CHECKF(!sgx_compose(false), "off again");
 	gpu_suspend();
 	unsigned s = starts;
-	CHECK(gpu_init() && starts == s && !gpu_ready() && !sgx_compose_on(),
-	      "wake with the GPU off by hand started it");
-	CHECK(same_as_soft(full, &t, &ret) && ret && frame_calls == 2 && !nlogs && !halts,
-	      "frame on the CPU: %u on the GPU", frame_calls);
+	CHECKF(gpu_init() && starts == s && !gpu_ready() && !sgx_compose_on(),
+	       "wake with the GPU off by hand started it");
+	CHECKF(same_as_soft(full, &t, &ret) && ret && frame_calls == 2 && !nlogs && !halts,
+	       "frame on the CPU: %u on the GPU", frame_calls);
 }
 
 static void odd(void)
 {
 	setup();
-	CHECK(boot(), "boot, then on");
+	CHECKF(boot(), "boot, then on");
 	bool ret;
 	struct gpu_target t = frame_target(), small = { ADDR(mem.frame), 96, 80, 384, false };
-	CHECK(same_as_soft(full, &small, &ret) && ret, "a 96x80 target");
-	CHECK(!frame_calls && nlogs == 1, "%u GPU frames, %u log lines after a small target",
-	      frame_calls, nlogs);
-	CHECK(same_as_soft(big_layer, &t, &ret) && ret, "a layer of 64x64");
-	CHECK(!frame_calls && nlogs == 2 && !halts, "%u GPU frames, %u log lines after a big layer",
-	      frame_calls, nlogs);
-	CHECK(same_as_soft(no_mesh, &t, &ret) && ret, "a frame without a mesh");
-	CHECK(same_as_soft(empty, &t, &ret) && ret, "an empty frame");
-	CHECK(!frame_calls && nlogs == 3 && !halts && gpu_ready(),
-	      "%u GPU frames, %u log lines, %u halts", frame_calls, nlogs, halts);
+	CHECKF(same_as_soft(full, &small, &ret) && ret, "a 96x80 target");
+	CHECKF(!frame_calls && nlogs == 1, "%u GPU frames, %u log lines after a small target",
+	       frame_calls, nlogs);
+	CHECKF(same_as_soft(big_layer, &t, &ret) && ret, "a layer of 64x64");
+	CHECKF(!frame_calls && nlogs == 2 && !halts,
+	       "%u GPU frames, %u log lines after a big layer", frame_calls, nlogs);
+	CHECKF(same_as_soft(no_mesh, &t, &ret) && ret, "a frame without a mesh");
+	CHECKF(same_as_soft(empty, &t, &ret) && ret, "an empty frame");
+	CHECKF(!frame_calls && nlogs == 3 && !halts && gpu_ready(),
+	       "%u GPU frames, %u log lines, %u halts", frame_calls, nlogs, halts);
 	/* Each refused frame gives its vertices back. */
 	for (int i = 0; i < 200; i++)
-		CHECK(big_layer(&gpu_api, &t), "a layer of 64x64, %d", i);
-	CHECK(!frame_calls && nlogs == 3 && !halts,
-	      "%u GPU frames, %u log lines after the big layers", frame_calls, nlogs);
-	CHECK(full(&gpu_api, &t) && frame_calls == 1 && gpu_ready(), "a normal frame afterwards");
+		CHECKF(big_layer(&gpu_api, &t), "a layer of 64x64, %d", i);
+	CHECKF(!frame_calls && nlogs == 3 && !halts,
+	       "%u GPU frames, %u log lines after the big layers", frame_calls, nlogs);
+	CHECKF(full(&gpu_api, &t) && frame_calls == 1 && gpu_ready(), "a normal frame afterwards");
 	check_gpu("after the CPU's frames");
 	/* A frame the driver refuses before the GPU sees it: the CPU draws
 	 * it, and the GPU stays. */
 	refuse = true;
 	for (int i = 0; i < 50; i++)
-		CHECK(same_as_soft(full, &t, &ret) && ret, "a refused frame, %d", i);
+		CHECKF(same_as_soft(full, &t, &ret) && ret, "a refused frame, %d", i);
 	refuse = false;
-	CHECK(frame_calls == 51 && nlogs == 4 && !halts && gpu_ready() &&
-		      strstr(lastlog, "fake refusal"),
-	      "%u GPU frames, %u log lines, %u halts", frame_calls, nlogs, halts);
-	CHECK(full(&gpu_api, &t) && frame_calls == 52, "a GPU frame after the refusals");
+	CHECKF(frame_calls == 51 && nlogs == 4 && !halts && gpu_ready() &&
+		       strstr(lastlog, "fake refusal"),
+	       "%u GPU frames, %u log lines, %u halts", frame_calls, nlogs, halts);
+	CHECKF(full(&gpu_api, &t) && frame_calls == 52, "a GPU frame after the refusals");
 	check_gpu("after the refusals");
 	/* Not a failure: sleep and wake keep the GPU. */
 	gpu_suspend();
-	CHECK(gpu_init() && gpu_ready(), "wake after frames the GPU did not take");
+	CHECKF(gpu_init() && gpu_ready(), "wake after frames the GPU did not take");
 }
 
 /* More calls than are kept: the GPU still draws the frame, but the CPU
@@ -825,42 +811,42 @@ static bool many(const struct api *a, const struct gpu_target *t)
 static void unkept(void)
 {
 	setup();
-	CHECK(boot(), "boot, then on");
+	CHECKF(boot(), "boot, then on");
 	struct gpu_target t = frame_target();
-	CHECK(many(&gpu_api, &t) && frame_calls == 1 && !cap.bad[0], "a frame of 63 calls: %s",
-	      cap.bad);
-	CHECK(cap.n == 2 && cap.d[0].kind == SGX_DRAW_FLAT && cap.d[1].kind == SGX_DRAW_TEXTURED,
-	      "%u draws", cap.n);
+	CHECKF(many(&gpu_api, &t) && frame_calls == 1 && !cap.bad[0], "a frame of 63 calls: %s",
+	       cap.bad);
+	CHECKF(cap.n == 2 && cap.d[0].kind == SGX_DRAW_FLAT && cap.d[1].kind == SGX_DRAW_TEXTURED,
+	       "%u draws", cap.n);
 	frame_ok = false;
 	fill_frame(mem.frame);
 	fill_frame(mem.ref);
-	CHECK(!many(&gpu_api, &t), "gpu_draw_end after a failure of a frame the CPU cannot draw");
-	CHECK(halts == 1 && nlogs == 2 && !gpu_ready(), "%u halts, %u log lines", halts, nlogs);
-	CHECK(!memcmp(mem.frame, mem.ref, sizeof mem.frame), "the frame buffer was changed");
+	CHECKF(!many(&gpu_api, &t), "gpu_draw_end after a failure of a frame the CPU cannot draw");
+	CHECKF(halts == 1 && nlogs == 2 && !gpu_ready(), "%u halts, %u log lines", halts, nlogs);
+	CHECKF(!memcmp(mem.frame, mem.ref, sizeof mem.frame), "the frame buffer was changed");
 	bool ret;
-	CHECK(same_as_soft(full, &t, &ret) && ret && frame_calls == 2, "the next frame");
+	CHECKF(same_as_soft(full, &t, &ret) && ret && frame_calls == 2, "the next frame");
 	/* frame.c no longer uses the compositor, so it is not turned on. */
 	unsigned s = starts;
-	CHECK(!sgx_compose(true) && starts == s && gpu_init() && starts == s,
-	      "on after a lost frame");
+	CHECKF(!sgx_compose(true) && starts == s && gpu_init() && starts == s,
+	       "on after a lost frame");
 }
 
 static void sync(void)
 {
 	setup();
 	char buf[64];
-	CHECK(boot(), "boot");
+	CHECKF(boot(), "boot");
 	gpu_draw_cpu_sync(buf, sizeof buf);
-	CHECK(!cleans, "a sync with the GPU on: %u cleans", cleans);
+	CHECKF(!cleans, "a sync with the GPU on: %u cleans", cleans);
 	struct gpu_target t = frame_target();
-	CHECK(full(&gpu_api, &t) && gpu_draw_untouched(), "a GPU frame leaves no lines");
+	CHECKF(full(&gpu_api, &t) && gpu_draw_untouched(), "a GPU frame leaves no lines");
 	refuse = true;
 	bool ret;
-	CHECK(same_as_soft(full, &t, &ret) && ret && !gpu_draw_untouched(), "a refused frame");
+	CHECKF(same_as_soft(full, &t, &ret) && ret && !gpu_draw_untouched(), "a refused frame");
 	refuse = false;
 	sgx_compose(false);
-	CHECK(same_as_soft(full, &t, &ret) && ret && !gpu_draw_untouched(),
-	      "a frame with the GPU off");
+	CHECKF(same_as_soft(full, &t, &ret) && ret && !gpu_draw_untouched(),
+	       "a frame with the GPU off");
 }
 
 /* With overlap the render is waited for by sgx_compose_settle; a failure
@@ -868,22 +854,22 @@ static void sync(void)
 static void overlapping(void)
 {
 	setup();
-	CHECK(boot(), "boot, then on");
+	CHECKF(boot(), "boot, then on");
 	struct gpu_target t = frame_target();
 	sgx_compose_overlap(true);
-	CHECK(full(&gpu_api, &t) && kicks == 1 && !finishes && gpu_draw_untouched(),
-	      "a kicked frame: %u kicks, %u finishes", kicks, finishes);
-	CHECK(sgx_compose_settle() && finishes == 1 && gpu_draw_untouched() && !cap.bad[0],
-	      "settled: %s", cap.bad);
+	CHECKF(full(&gpu_api, &t) && kicks == 1 && !finishes && gpu_draw_untouched(),
+	       "a kicked frame: %u kicks, %u finishes", kicks, finishes);
+	CHECKF(sgx_compose_settle() && finishes == 1 && gpu_draw_untouched() && !cap.bad[0],
+	       "settled: %s", cap.bad);
 	check_gpu("with overlap");
-	CHECK(sgx_compose_settle() && finishes == 1, "a second settle waited again");
+	CHECKF(sgx_compose_settle() && finishes == 1, "a second settle waited again");
 	/* The next frame waits for one left running. */
-	CHECK(full(&gpu_api, &t) && kicks == 2, "a frame left running");
-	CHECK(full(&gpu_api, &t) && kicks == 3 && finishes == 2 && !cap.bad[0], "the next one: %s",
-	      cap.bad);
+	CHECKF(full(&gpu_api, &t) && kicks == 2, "a frame left running");
+	CHECKF(full(&gpu_api, &t) && kicks == 3 && finishes == 2 && !cap.bad[0], "the next one: %s",
+	       cap.bad);
 	gpu_suspend();
-	CHECK(finishes == 3 && !cap.bad[0], "sleep waited for the frame: %u finishes", finishes);
-	CHECK(gpu_init() && gpu_ready(), "wake");
+	CHECKF(finishes == 3 && !cap.bad[0], "sleep waited for the frame: %u finishes", finishes);
+	CHECKF(gpu_init() && gpu_ready(), "wake");
 	/* A failure found at the wait: the CPU draws the frame. */
 	frame_ok = false;
 	bool ret;
@@ -893,14 +879,15 @@ static void overlapping(void)
 	fill_frame(mem.ref);
 	full(&soft_api, &r);
 	ret = full(&gpu_api, &t);
-	CHECK(ret && gpu_draw_untouched(), "a frame that fails later");
-	CHECK(sgx_compose_settle() && halts == 1 && !gpu_draw_untouched() && !gpu_ready(),
-	      "settle after a failure: %u halts", halts);
-	CHECK(!memcmp(mem.frame, mem.ref, sizeof mem.frame), "the CPU's frame differs from soft's");
-	CHECK(strstr(lastlog, "fake failure"), "log line: %s", lastlog);
+	CHECKF(ret && gpu_draw_untouched(), "a frame that fails later");
+	CHECKF(sgx_compose_settle() && halts == 1 && !gpu_draw_untouched() && !gpu_ready(),
+	       "settle after a failure: %u halts", halts);
+	CHECKF(!memcmp(mem.frame, mem.ref, sizeof mem.frame),
+	       "the CPU's frame differs from soft's");
+	CHECKF(strstr(lastlog, "fake failure"), "log line: %s", lastlog);
 	frame_ok = true;
-	CHECK(same_as_soft(full, &t, &ret) && ret && kicks == 4,
-	      "the next frame on the CPU: %u kicks", kicks);
+	CHECKF(same_as_soft(full, &t, &ret) && ret && kicks == 4,
+	       "the next frame on the CPU: %u kicks", kicks);
 }
 
 /* Each in a process of its own: the compositor's state is static. */

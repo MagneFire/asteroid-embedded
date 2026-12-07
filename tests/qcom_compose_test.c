@@ -17,10 +17,6 @@
 uintptr_t gpu_host_base;
 #define ADDR_OF(p) ((uint32_t)((uintptr_t)(p) - gpu_host_base))
 
-void rotation_buffer(uint32_t *buf, uint32_t stride)
-{
-}
-
 static uint32_t frame[H * W], layer[H * W];
 static char lastlog[128];
 static unsigned nlogs;

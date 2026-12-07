@@ -14,15 +14,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "sensors/compass.h"
-
-static int failures;
-#define CHECK(x)                                                       \
-	do {                                                           \
-		if (!(x)) {                                            \
-			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
-			failures++;                                    \
-		}                                                      \
-	} while (0)
+#include "check.h"
 
 #define DT 0.02
 #define PI 3.14159265358979

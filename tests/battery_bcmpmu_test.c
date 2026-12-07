@@ -4,15 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "soc/bcm23550/battery_bcmpmu.c"
-
-static int failures;
-#define CHECK(x)                                                       \
-	do {                                                           \
-		if (!(x)) {                                            \
-			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
-			failures++;                                    \
-		}                                                      \
-	} while (0)
+#include "check.h"
 
 static uint8_t regs[2][256];
 static uint16_t adc_raw[16];
@@ -29,10 +21,6 @@ uint32_t time_ms(void)
 void delay_ms(uint32_t ms)
 {
 	now += ms;
-}
-
-void log_printf(const char *fmt, ...)
-{
 }
 
 void gpio_config(unsigned n, unsigned func, unsigned dir, unsigned pull, unsigned drive_ma)

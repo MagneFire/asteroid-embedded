@@ -14,6 +14,8 @@
 #include <sys/wait.h>
 #include "gpu/sgx.h"
 #include "gpu/sgx_image.h"
+#include "check.h"
+#include "sgx_test_util.h"
 
 /* unistd.h would clash with the firmware's reboot(). */
 pid_t fork(void);
@@ -32,17 +34,6 @@ void _exit(int status) __attribute__((noreturn));
 #define INIT_COMPLETE 1u
 #define POWER_DONE    8u
 #define MISC_READY    1u
-
-static int failures;
-#define CHECK(cond, ...)                                            \
-	do {                                                        \
-		if (!(cond)) {                                      \
-			printf("FAIL %s:%d: ", __FILE__, __LINE__); \
-			printf(__VA_ARGS__);                        \
-			printf("\n");                               \
-			failures++;                                 \
-		}                                                   \
-	} while (0)
 
 uint8_t *sgx_host_pool;
 static uint8_t *lib, *scratch;
@@ -249,16 +240,16 @@ static bool off(void)
 /* After every failure: halted, with its clocks while held in reset. */
 static void check_halted(const char *what, uint32_t t0, uint32_t limit_us)
 {
-	CHECK(!sgx_running() && sgx_failed(), "%s: running %d, failed %d", what, sgx_running(),
-	      sgx_failed());
-	CHECK(off() && irq_masked && sgx_regs[(OCP_IRQ_CLR - SGX_BASE) / 4] == 1,
-	      "%s: not off: fclk %x iclk %x pwst %x irq %d", what, cm[CM_FCLKEN / 4],
-	      cm[CM_ICLKEN / 4], prm[PM_PWSTCTRL / 4], irq_masked);
-	CHECK(resets_on && !resets_off, "%s: resets with clocks %u, without %u", what, resets_on,
-	      resets_off);
-	CHECK(now - t0 < limit_us, "%s: %u us", what, now - t0);
-	CHECK(!off_access, "%s: %u register accesses without clocks", what, off_access);
-	CHECK(gap() < 300000, "%s: the watchdog went %u us unfed", what, gap());
+	CHECKF(!sgx_running() && sgx_failed(), "%s: running %d, failed %d", what, sgx_running(),
+	       sgx_failed());
+	CHECKF(off() && irq_masked && sgx_regs[(OCP_IRQ_CLR - SGX_BASE) / 4] == 1,
+	       "%s: not off: fclk %x iclk %x pwst %x irq %d", what, cm[CM_FCLKEN / 4],
+	       cm[CM_ICLKEN / 4], prm[PM_PWSTCTRL / 4], irq_masked);
+	CHECKF(resets_on && !resets_off, "%s: resets with clocks %u, without %u", what, resets_on,
+	       resets_off);
+	CHECKF(now - t0 < limit_us, "%s: %u us", what, now - t0);
+	CHECKF(!off_access, "%s: %u register accesses without clocks", what, off_access);
+	CHECKF(gap() < 300000, "%s: the watchdog went %u us unfed", what, gap());
 }
 
 /* --- cases */
@@ -266,20 +257,20 @@ static void check_halted(const char *what, uint32_t t0, uint32_t limit_us)
 static void normal(void)
 {
 	faults = 5;
-	CHECK(sgx_start() && sgx_running() && !sgx_failed() && sgx_generation() == 1 && irq_on,
-	      "start");
-	CHECK(!faults && drains == 6 && sgx_regs[(BIF_DIR_LIST - SGX_BASE) / 4] == SGX_MEM_BASE,
-	      "first reset: %u faults, %u drains", faults, drains);
+	CHECKF(sgx_start() && sgx_running() && !sgx_failed() && sgx_generation() == 1 && irq_on,
+	       "start");
+	CHECKF(!faults && drains == 6 && sgx_regs[(BIF_DIR_LIST - SGX_BASE) / 4] == SGX_MEM_BASE,
+	       "first reset: %u faults, %u drains", faults, drains);
 	struct sgx_info i;
-	CHECK(sgx_query(&i), "query");
+	CHECKF(sgx_query(&i), "query");
 	unsigned reads = fw_reads, d = drains;
-	CHECK(sgx_stop() && !sgx_running() && !sgx_failed() && off() && irq_masked, "stop");
-	CHECK(cmd_type[(ncmds - 1) % 64] == SGX_CMD_POWER, "the last command a power-off");
-	CHECK(sgx_start() && fw_reads == reads && sgx_generation() == 1 && drains == d + 1,
-	      "start again: %u reads, %u drains", fw_reads - reads, drains - d);
-	CHECK(sgx_stop() && sgx_stop(), "stop twice");
-	CHECK(!resets_off && !off_access && gap() < 300000,
-	      "%u resets without clocks, %u accesses, %u us unfed", resets_off, off_access, gap());
+	CHECKF(sgx_stop() && !sgx_running() && !sgx_failed() && off() && irq_masked, "stop");
+	CHECKF(cmd_type[(ncmds - 1) % 64] == SGX_CMD_POWER, "the last command a power-off");
+	CHECKF(sgx_start() && fw_reads == reads && sgx_generation() == 1 && drains == d + 1,
+	       "start again: %u reads, %u drains", fw_reads - reads, drains - d);
+	CHECKF(sgx_stop() && sgx_stop(), "stop twice");
+	CHECKF(!resets_off && !off_access && gap() < 300000,
+	       "%u resets without clocks, %u accesses, %u us unfed", resets_off, off_access, gap());
 }
 
 /* Then the start after a failure, from scratch: the image read again, the
@@ -292,40 +283,40 @@ static void retry(const char *what)
 		false;
 	faults = 2;
 	resets_on = 0;
-	CHECK(sgx_start() && !sgx_failed() && fw_reads > reads && sgx_generation() == g + 1 &&
-		      !faults,
-	      "%s: start after it: %u reads, generation %u, %u faults", what, fw_reads - reads,
-	      sgx_generation(), faults);
-	CHECK(sgx_stop() && off(), "%s: stop after it", what);
+	CHECKF(sgx_start() && !sgx_failed() && fw_reads > reads && sgx_generation() == g + 1 &&
+		       !faults,
+	       "%s: start after it: %u reads, generation %u, %u faults", what, fw_reads - reads,
+	       sgx_generation(), faults);
+	CHECKF(sgx_stop() && off(), "%s: stop after it", what);
 }
 
 static void init_timeout(void)
 {
 	init_hangs = true;
 	uint32_t t0 = now;
-	CHECK(!sgx_start(), "start");
+	CHECKF(!sgx_start(), "start");
 	check_halted("init timeout", t0, 1500000);
 	retry("init timeout");
 }
 
 static void power_timeout(void)
 {
-	CHECK(sgx_start(), "start");
+	CHECKF(sgx_start(), "start");
 	power_hangs = true;
 	resets_on = 0;
 	uint32_t t0 = now;
-	CHECK(!sgx_stop(), "stop");
+	CHECKF(!sgx_stop(), "stop");
 	check_halted("power timeout", t0, 1500000);
 	retry("power timeout");
 }
 
 static void gate_timeout(void)
 {
-	CHECK(sgx_start(), "start");
+	CHECKF(sgx_start(), "start");
 	gate_stuck = true;
 	resets_on = 0;
 	uint32_t t0 = now;
-	CHECK(!sgx_stop(), "stop");
+	CHECKF(!sgx_stop(), "stop");
 	check_halted("clock gating timeout", t0, 1500000);
 	retry("clock gating timeout");
 }
@@ -334,7 +325,7 @@ static void reset_timeout(void)
 {
 	req_stuck = true;
 	uint32_t t0 = now;
-	CHECK(!sgx_start(), "start");
+	CHECKF(!sgx_start(), "start");
 	check_halted("requests that stay out", t0, 400000);
 	retry("requests that stay out");
 }
@@ -344,44 +335,44 @@ static void faults_forever(void)
 	faults = 1;
 	faults_stick = true;
 	uint32_t t0 = now;
-	CHECK(!sgx_start(), "start");
+	CHECKF(!sgx_start(), "start");
 	check_halted("faults that come back", t0, 400000);
 	retry("faults that come back");
 }
 
 static void halted_running(void)
 {
-	CHECK(sgx_start(), "start");
+	CHECKF(sgx_start(), "start");
 	uint32_t t0 = now;
 	sgx_halt();
 	check_halted("halt", t0, 100000);
 	sgx_halt();
-	CHECK(!off_access, "a second halt");
+	CHECKF(!off_access, "a second halt");
 	retry("halt");
 }
 
 /* A data invalidate never goes with a page-table one. */
 static void inval_data(void)
 {
-	CHECK(sgx_start(), "start");
+	CHECKF(sgx_start(), "start");
 	unsigned n = ncmds;
-	CHECK(sgx_submit_ta(0x1000, SGX_CACHE_INVAL_DATA | SGX_CACHE_INVAL_PT), "TA");
-	CHECK(sgx_submit_ta(0x1000, 0), "TA");
-	CHECK(sgx_submit_ta(0x1000, SGX_CACHE_INVAL_DATA), "TA");
-	CHECK(ncmds == n + 3 && cmd_cache[n % 64] == (SGX_CACHE_INVAL_PT | SGX_CACHE_INVAL_PD) &&
-		      cmd_cache[(n + 1) % 64] == SGX_CACHE_INVAL_DATA &&
-		      cmd_cache[(n + 2) % 64] == SGX_CACHE_INVAL_DATA,
-	      "cache words %x %x %x", cmd_cache[n % 64], cmd_cache[(n + 1) % 64],
-	      cmd_cache[(n + 2) % 64]);
+	CHECKF(sgx_submit_ta(0x1000, SGX_CACHE_INVAL_DATA | SGX_CACHE_INVAL_PT), "TA");
+	CHECKF(sgx_submit_ta(0x1000, 0), "TA");
+	CHECKF(sgx_submit_ta(0x1000, SGX_CACHE_INVAL_DATA), "TA");
+	CHECKF(ncmds == n + 3 && cmd_cache[n % 64] == (SGX_CACHE_INVAL_PT | SGX_CACHE_INVAL_PD) &&
+		       cmd_cache[(n + 1) % 64] == SGX_CACHE_INVAL_DATA &&
+		       cmd_cache[(n + 2) % 64] == SGX_CACHE_INVAL_DATA,
+	       "cache words %x %x %x", cmd_cache[n % 64], cmd_cache[(n + 1) % 64],
+	       cmd_cache[(n + 2) % 64]);
 }
 
 static void no_library(void)
 {
 	hide_lib = true;
 	uint32_t t0 = now;
-	CHECK(!sgx_start() && !sgx_memory(), "start");
+	CHECKF(!sgx_start() && !sgx_memory(), "start");
 	check_halted("no library", t0, 300000);
-	CHECK(!kicks, "kicked without an image");
+	CHECKF(!kicks, "kicked without an image");
 	if (lib)
 		retry("no library");
 }
@@ -390,13 +381,13 @@ static void no_domain(void)
 {
 	no_power = true;
 	uint32_t t0 = now;
-	CHECK(!sgx_start(), "start");
-	CHECK(!sgx_running() && sgx_failed() && !cm[CM_FCLKEN / 4] && !(prm[PM_PWSTCTRL / 4] & 3),
-	      "off");
-	CHECK(!off_access && !resets_on && !resets_off && now - t0 < 200000,
-	      "%u accesses, %u resets, %u us", off_access, resets_on + resets_off, now - t0);
+	CHECKF(!sgx_start(), "start");
+	CHECKF(!sgx_running() && sgx_failed() && !cm[CM_FCLKEN / 4] && !(prm[PM_PWSTCTRL / 4] & 3),
+	       "off");
+	CHECKF(!off_access && !resets_on && !resets_off && now - t0 < 200000,
+	       "%u accesses, %u resets, %u us", off_access, resets_on + resets_off, now - t0);
 	sgx_halt();
-	CHECK(!off_access, "a halt without power");
+	CHECKF(!off_access, "a halt without power");
 	if (lib)
 		retry("no power");
 }
@@ -435,15 +426,7 @@ int main(void)
 		if (w[i] == 0x12345678)
 			arg_word = i;
 	const char *path = getenv("SGX_LIBSRV_INIT");
-	FILE *f = path ? fopen(path, "rb") : NULL;
-	if (f) {
-		fseek(f, 0, SEEK_END);
-		lib_size = ftell(f);
-		rewind(f);
-		lib = malloc((size_t)lib_size);
-		if (fread(lib, 1, (size_t)lib_size, f) != (size_t)lib_size)
-			return 2;
-		fclose(f);
+	if (path && (lib = sgx_slurp(path, &lib_size))) {
 		struct sgx_mem m;
 		sgx_mem_init(&m, scratch, SGX_MEM_BASE, SGX_MEM_SIZE);
 		if (!sgx_image_build(&m, &ref, read_lib, NULL)) {

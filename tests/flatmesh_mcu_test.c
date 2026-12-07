@@ -3,15 +3,7 @@
 #include <stdio.h>
 #include "display/flatmesh_mcu.h"
 #include "ui/ui.h"
-
-static int failures;
-#define CHECK(x)                                                       \
-	do {                                                           \
-		if (!(x)) {                                            \
-			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
-			failures++;                                    \
-		}                                                      \
-	} while (0)
+#include "check.h"
 
 #define W 402
 #define H 476

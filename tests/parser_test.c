@@ -12,16 +12,7 @@
 #include "weather/weather.h"
 #include "media/media.h"
 #include "storage/storage.h"
-
-static int failures;
-
-#define CHECK(c)                                                                \
-	do {                                                                    \
-		if (!(c)) {                                                     \
-			fprintf(stderr, "%s:%d: %s\n", __FILE__, __LINE__, #c); \
-			failures++;                                             \
-		}                                                               \
-	} while (0)
+#include "check.h"
 
 static uint32_t rng = 1;
 
@@ -33,22 +24,9 @@ static uint32_t rnd(void)
 	return rng;
 }
 
-uint32_t time_ms(void)
-{
-	return 0;
-}
-
 uint32_t rtc_read(void)
 {
 	return 1000;
-}
-
-void log_printf(const char *fmt, ...)
-{
-}
-
-void wdt_feed(void)
-{
 }
 
 int bt_gatt_media_command(const uint8_t *v, unsigned n)

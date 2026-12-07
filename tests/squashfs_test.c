@@ -19,16 +19,7 @@
 #include "storage/squashfs.h"
 #include "lib/inflate.h"
 #include "lib/lz4.h"
-
-static int failures;
-
-#define CHECK(c)                                                                \
-	do {                                                                    \
-		if (!(c)) {                                                     \
-			fprintf(stderr, "%s:%d: %s\n", __FILE__, __LINE__, #c); \
-			failures++;                                             \
-		}                                                               \
-	} while (0)
+#include "check.h"
 
 static uint32_t rng = 1;
 

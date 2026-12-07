@@ -2,15 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "soc/stc3117.h"
-
-static int failures;
-#define CHECK(x)                                                       \
-	do {                                                           \
-		if (!(x)) {                                            \
-			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
-			failures++;                                    \
-		}                                                      \
-	} while (0)
+#include "check.h"
 
 static uint8_t regs[0x80];
 static unsigned writes_to[0x80];

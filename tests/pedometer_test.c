@@ -7,15 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "sensors/pedometer.h"
-
-static int failures;
-#define CHECK(x)                                                       \
-	do {                                                           \
-		if (!(x)) {                                            \
-			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
-			failures++;                                    \
-		}                                                      \
-	} while (0)
+#include "check.h"
 
 #define G     9.8
 #define ARM_M 0.6

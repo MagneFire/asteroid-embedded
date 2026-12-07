@@ -19,15 +19,7 @@
 #include "sensors/lsm6dso.h"
 #include "sensors/tsl258x.h"
 #include "sched.h"
-
-static int failures;
-#define CHECK(x)                                                       \
-	do {                                                           \
-		if (!(x)) {                                            \
-			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
-			failures++;                                    \
-		}                                                      \
-	} while (0)
+#include "check.h"
 
 /* deamonserver's packet: the header, then 112 payload bytes in the first
  * 120-byte part and 120 in each after it; it writes 121 bytes a part. */
@@ -223,11 +215,6 @@ void gpio_config(unsigned n, unsigned func, unsigned dir, unsigned pull, unsigne
 	outputs[n] = dir == GPIO_OUTPUT;
 }
 
-int i2c_init(unsigned bus, unsigned sda, unsigned scl, unsigned func, uint32_t bus_hz)
-{
-	return 0;
-}
-
 /* The AW8624 answers with its ID, but for the next i2c_fails transfers. */
 int i2c_xfer(unsigned bus, uint8_t addr, const uint8_t *w, unsigned wn, uint8_t *r, unsigned rn)
 {
@@ -248,10 +235,6 @@ unsigned gpio_get(unsigned n)
 void gpio_set(unsigned n, unsigned v)
 {
 	levels[n] = v;
-}
-
-void delay_ms(uint32_t ms)
-{
 }
 
 void gpio_irq_config(unsigned n, unsigned type, void (*fn)(unsigned n))

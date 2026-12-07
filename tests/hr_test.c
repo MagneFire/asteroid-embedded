@@ -5,15 +5,7 @@
 #include <math.h>
 #include <stdio.h>
 #include "sensors/hr.h"
-
-static int failures;
-#define CHECK(x)                                                       \
-	do {                                                           \
-		if (!(x)) {                                            \
-			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
-			failures++;                                    \
-		}                                                      \
-	} while (0)
+#include "check.h"
 
 static uint32_t seed = 1;
 

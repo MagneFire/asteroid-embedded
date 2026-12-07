@@ -5,15 +5,7 @@
 #include <string.h>
 #include "asteroid.h"
 #include "storage/storage.h"
-
-static int failures;
-#define CHECK(x)                                                       \
-	do {                                                           \
-		if (!(x)) {                                            \
-			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
-			failures++;                                    \
-		}                                                      \
-	} while (0)
+#include "check.h"
 
 static int store_state; /* -1: no store, 0: empty, 1: has value */
 static char stored[2048];
@@ -85,10 +77,6 @@ uint32_t store_quiet_wait_ms(void)
 void log_puts(const char *s)
 {
 	strncat(logged, s, sizeof logged - strlen(logged) - 1);
-}
-
-void log_printf(const char *fmt, ...)
-{
 }
 
 int main(void)

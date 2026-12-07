@@ -3,15 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "sensors/pah8001.c"
-
-static int failures;
-#define CHECK(x)                                                       \
-	do {                                                           \
-		if (!(x)) {                                            \
-			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
-			failures++;                                    \
-		}                                                      \
-	} while (0)
+#include "check.h"
 
 static const struct board test_board = {
 	.hr_pins = { .addr = 0x33, .power = 64, .pd = 65 },
@@ -34,19 +26,7 @@ void delay_ms(uint32_t ms)
 	now += ms;
 }
 
-void log_printf(const char *fmt, ...)
-{
-}
-
-void wdt_feed(void)
-{
-}
-
 void gpio_set(unsigned n, unsigned v)
-{
-}
-
-void gpio_config(unsigned n, unsigned func, unsigned dir, unsigned pull, unsigned drive_ma)
 {
 }
 

@@ -8,15 +8,7 @@
 #include "sensors/hub.h"
 #include "sensors/lsm6dso.h"
 #include "sensors/raise.h"
-
-static int failures;
-#define CHECK(x)                                                       \
-	do {                                                           \
-		if (!(x)) {                                            \
-			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
-			failures++;                                    \
-		}                                                      \
-	} while (0)
+#include "check.h"
 
 #define MAG     0x0c
 #define LSM     0x6a
@@ -66,29 +58,7 @@ int i2c_xfer(unsigned bus, uint8_t addr, const uint8_t *w, unsigned wn, uint8_t 
 	return 0;
 }
 
-int i2c_init(unsigned bus, unsigned sda, unsigned scl, unsigned func, uint32_t bus_hz)
-{
-	return 0;
-}
-
-uint32_t time_ms(void)
-{
-	return 0;
-}
-
 void delay_us(uint32_t us)
-{
-}
-
-void delay_ms(uint32_t ms)
-{
-}
-
-void log_printf(const char *fmt, ...)
-{
-}
-
-void gpio_config(unsigned n, unsigned func, unsigned dir, unsigned pull, unsigned drive_ma)
 {
 }
 
