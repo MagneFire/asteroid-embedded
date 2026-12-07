@@ -542,12 +542,27 @@ static void cmd_rtc(const char *args)
 
 static void cmd_mem(const char *args)
 {
-	uint32_t addr, words = 1;
-	if (!parse_num(&args, 16, &addr) || (*skip_spaces(args) && !parse_num(&args, 0, &words))) {
-		say("usage: mem <hex addr> [words]\n");
+	uint32_t addr, words = 1, val;
+	if (!parse_num(&args, 16, &addr)) {
+		say("usage: mem <hex addr> [words | = <hex word>]\n");
 		return;
 	}
 	addr &= ~3u;
+	args = skip_spaces(args);
+	if (*args == '=') {
+		args++;
+		if (!parse_num(&args, 16, &val) || *skip_spaces(args)) {
+			say("usage: mem <hex addr> = <hex word>\n");
+			return;
+		}
+		writel(val, addr);
+		say("%08lx: %08lx\n", addr, readl(addr));
+		return;
+	}
+	if (*args && !parse_num(&args, 0, &words)) {
+		say("usage: mem <hex addr> [words | = <hex word>]\n");
+		return;
+	}
 	if (words > 1024)
 		words = 1024;
 	for (uint32_t i = 0; i < words; i++) {
@@ -2104,7 +2119,7 @@ static const struct command commands[] = {
 	  cmd_offwrist },
 	{ "set", "[name [value]]", cmd_set },
 	{ "rtc", "[seconds]", cmd_rtc },
-	{ "mem", "<hex addr> [words]", cmd_mem },
+	{ "mem", "<hex addr> [words | = <hex word>]", cmd_mem },
 	{ "pmic", "<hex addr> [bytes | = <hex byte>]", cmd_pmic },
 #ifdef PMIC_VADC
 	{ "vadc", "<channel>", cmd_vadc },

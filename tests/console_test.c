@@ -45,7 +45,7 @@ int main(void)
 
 	run("help");
 	CHECK(strstr(out, "status \n"));
-	CHECK(strstr(out, "mem <hex addr> [words]\n"));
+	CHECK(strstr(out, "mem <hex addr> [words | = <hex word>]\n"));
 	CHECK(!strcmp(run("echo hello  world"), "hello  world\n"));
 	CHECK(!strcmp(run("  echo   padded  "), "padded\n"));
 	CHECK(!strcmp(run(""), ""));
