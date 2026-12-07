@@ -364,6 +364,8 @@ static void usb_collapse(const char *why)
 		console_detach();
 		cdc_attached = false;
 	}
+	tud_disconnect();
+	delay_ms(5);
 	tud_deinit(0);
 	adb_state_clear();
 	irq_mask(USB_IRQ);
