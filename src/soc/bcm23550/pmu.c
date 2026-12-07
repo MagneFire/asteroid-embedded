@@ -42,6 +42,10 @@
 #define BSC_CS_START    0xc3
 #define BSC_CS_STOP     0xc5
 
+#define PMU_BSC_CLKGATE 0x418
+#define PMU_BSC_SW      (BIT(1) | BIT(3))
+#define PMU_BSC_HYST    0xf00u
+
 #define PMU_GPIO_IRQ     29
 #define PMUINT_PAD       0x174
 #define PMU_INT_BASE     0x20
@@ -277,11 +281,11 @@ failed:
 static bool init_bus(void)
 {
 	const uint32_t ccu = KHUBAON_CCU_BASE;
-	const uint32_t gate = 0x418;
+	const uint32_t gate = PMU_BSC_CLKGATE;
 	if (!ccu_policy_mask(ccu, 0x10, BIT(8), true))
 		return false;
 	ccu_unlock(ccu);
-	writel(readl(ccu + gate) | BIT(1) | BIT(3), ccu + gate);
+	writel(readl(ccu + gate) | PMU_BSC_SW, ccu + gate);
 	ccu_lock(ccu);
 	if (!ccu_gate(ccu, gate, BIT(0) | BIT(2), BIT(16) | BIT(18), true))
 		return false;
@@ -316,6 +320,9 @@ static bool init_bus(void)
 		}
 	}
 	load_commands();
+	ccu_unlock(ccu);
+	writel((readl(ccu + gate) & ~PMU_BSC_SW) | PMU_BSC_HYST, ccu + gate);
+	ccu_lock(ccu);
 	writel(readl(PWR_IRQ_MASK) & ~SEQ_DONE, PWR_IRQ_MASK);
 	writel(enable | SEQ_ENABLE, PWR_I2C_ENABLE);
 	return true;
