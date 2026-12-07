@@ -58,7 +58,7 @@ int bcmpmu_write(uint8_t map, uint8_t reg, uint8_t val)
 {
 	if (map >= 2)
 		return -1;
-	if (map == 0 && reg == MBC_WATCHDOG)
+	if (map == 0 && reg == MBCCTRL2)
 		val &= (uint8_t)~WATCHDOG_CLEAR;
 	if (map == 1 && reg == FG_CTRL2)
 		val &= (uint8_t)~(FG_FREEZE_READ | FG_FREEZE_SAMPLE | FG_RESET);
@@ -151,11 +151,30 @@ static void step_poll(uint32_t dt_ms)
 	battery_poll();
 }
 
+/* The vendor needs 7 readings in a row, one per charging algorithm step. */
+#define EOC_READINGS (FG_EOC_CNT_THRLD + 2)
+
+static void algo_steps(unsigned n)
+{
+	for (unsigned i = 0; i < n; i++)
+		step_poll(CHARG_ALGO_POLL_TIME_MS);
+}
+
+static bool hosten(void)
+{
+	return regs[0][MBCCTRL3] & MBCCTRL3_USB_HOSTEN;
+}
+
+static bool sw_eoc(void)
+{
+	return regs[0][MBCCTRL9] & MBCCTRL9_SW_EOC;
+}
+
 static void setup_env(bool plugged)
 {
 	vbus_on = plugged;
 	regs[0][ENV_BASE + ENV1] = 0;
-	/* Live BCM59054 reports 0x0f (no ENV2_USB_VALID) while USB_HOSTEN is clear. */
+	/* Live BCM59054 reports 0x0f (no ENV2_USB_VALID) while MBCCTRL3_USB_HOSTEN is clear. */
 	regs[0][ENV_BASE + ENV2] = plugged ? (ENV2_CHARGER_PRESENT | ENV2_UBPD_INT) : 0;
 	regs[0][ENV_BASE + ENV3] = 0;
 	regs[0][ENV_BASE + ENV4] = plugged ? ENV4_VBUS : 0;
@@ -189,8 +208,8 @@ int main(void)
 	/* Normal temperature charging: 497 mA, float 0x14, board.h sign negative while charging. */
 	step_poll(1000);
 	CHECK(battery_charging());
-	CHECK((regs[0][MBC_CURRENT] & 0x0f) == CURRENT_497_MA);
-	CHECK((regs[0][MBC_FLOAT] & 0x1f) == FLOAT_NORMAL);
+	CHECK((regs[0][MBCCTRL10] & 0x0f) == CURRENT_497_MA);
+	CHECK((regs[0][MBCCTRL7] & 0x1f) == FLOAT_NORMAL);
 	CHECK(battery_current() < 0);
 	/* Booted on the cable: no second calibration at the first poll. */
 	CHECK(!cal_pending && (regs[1][FG_CTRL2] & FG_FAST_CAL));
@@ -223,20 +242,19 @@ int main(void)
 	adc_raw[5] = 113;
 	step_poll(1000);
 	CHECK(battery_charging());
-	CHECK((regs[0][MBC_CURRENT] & 0x0f) == CURRENT_265_MA);
-	CHECK((regs[0][MBC_FLOAT] & 0x1f) == 0x0e);
+	CHECK((regs[0][MBCCTRL10] & 0x0f) == CURRENT_265_MA);
+	CHECK((regs[0][MBCCTRL7] & 0x1f) == 0x0e);
 
 	/* Warm-zone EOC terminates at Sony_0's 4165 mV threshold, not 4315 mV. */
 	adc_raw[0] = 890; /* ~4171 mV */
 	set_current_ma(15);
-	for (unsigned i = 0; i < EOC_READINGS; i++)
-		step_poll(1000);
+	algo_steps(EOC_READINGS);
 	CHECK(!battery_charging() && full);
 
 	/* Warm-zone recharge below 4165 - 100 = 4065 mV. */
 	adc_raw[0] = 860; /* ~4031 mV */
 	set_current_ma(200);
-	step_poll(1000);
+	algo_steps(1);
 	CHECK(battery_charging() && !full);
 
 	/* At 55 C (raw 79): stop charging. */
@@ -244,22 +262,43 @@ int main(void)
 	step_poll(1000);
 	CHECK(!battery_charging());
 
-	/* Back to 25 C, test EOC after 6 low-current readings (>= 4315 mV, <= 19 mA). */
+	/* Back to 25 C: EOC after 7 low-current readings (>= 4315 mV, 0 < I <= 19 mA). */
 	adc_raw[5] = 230;
 	step_poll(1000);
 	CHECK(battery_charging());
 	adc_raw[0] = 922; /* ~4321 mV */
 	set_current_ma(15);
-	for (unsigned i = 0; i < EOC_READINGS; i++)
+	algo_steps(EOC_READINGS - 1);
+	CHECK(battery_charging() && !full);
+	/* A reading above the EOC current starts the count again. */
+	set_current_ma(100);
+	algo_steps(1);
+	set_current_ma(15);
+	algo_steps(EOC_READINGS - 1);
+	CHECK(battery_charging() && !full && eoc_cnt == EOC_READINGS - 1);
+	/* The 1 s cable polls between steps do not count. */
+	for (unsigned i = 0; i < 29; i++)
 		step_poll(1000);
-	CHECK(!battery_charging() && full);
+	CHECK(battery_charging() && !full);
+	step_poll(1000);
+	CHECK(!battery_charging() && full && !hosten() && sw_eoc());
 	CHECK(battery_percent() == 100);
+
+	/* Below the recharge level just after stopping, it stays full until the next step. */
+	adc_raw[0] = 898; /* ~4209 mV */
+	set_current_ma(-5);
+	for (unsigned i = 0; i < 29; i++)
+		step_poll(1000);
+	CHECK(!battery_charging() && full && !hosten() && sw_eoc());
+	adc_raw[0] = 900; /* ~4218 mV */
+	step_poll(1000);
+	CHECK(!battery_charging() && full && !hosten() && sw_eoc());
 
 	/* Sitting full past 4 hours does not expire the charge safety timer. */
 	step_poll(CHARGE_LIMIT_MS + 1000);
 	CHECK(!battery_charging() && full && !timed_out);
 
-	/* Unplugging after full and replugging clears SW_EOC and resumes charging. */
+	/* Unplugging after full and replugging clears MBCCTRL9_SW_EOC and resumes charging. */
 	setup_env(false);
 	step_poll(1000);
 	CHECK(!battery_charging() && !present && !full);
@@ -268,18 +307,17 @@ int main(void)
 	setup_env(true);
 	step_poll(1000);
 	CHECK(battery_charging());
-	CHECK((regs[0][MBC_EOC] & (SW_EOC_MODE | SW_EOC)) == SW_EOC_MODE);
+	CHECK((regs[0][MBCCTRL9] & MBCCTRL9_EOC_DET_MODE) && !sw_eoc());
 
-	/* Reaching EOC again, then recharging below 4215 mV restarts the timer. */
+	/* Reaching EOC again, then recharging below 4215 mV turns the charger back on. */
 	adc_raw[0] = 922; /* ~4321 mV */
 	set_current_ma(15);
-	for (unsigned i = 0; i < EOC_READINGS; i++)
-		step_poll(1000);
-	CHECK(!battery_charging() && full);
+	algo_steps(EOC_READINGS);
+	CHECK(!battery_charging() && full && !hosten() && sw_eoc());
 	adc_raw[0] = 895; /* ~4195 mV */
-	set_current_ma(200);
-	step_poll(1000);
-	CHECK(battery_charging() && !full && !timed_out);
+	set_current_ma(-5);
+	algo_steps(1);
+	CHECK(battery_charging() && !full && !timed_out && hosten() && !sw_eoc());
 
 	/* 4-hour software charge timer stops an active charge cycle. */
 	step_poll(CHARGE_LIMIT_MS + 1000);
@@ -312,24 +350,24 @@ int main(void)
 	CHECK(pmu_ready && limits_ready && cell == &cells[1]);
 	step_poll(1000);
 	CHECK(battery_charging());
-	CHECK((regs[0][MBC_CURRENT] & 0x0f) == CURRENT_265_MA);
-	CHECK((regs[0][MBC_FLOAT] & 0x1f) == FLOAT_NORMAL);
+	CHECK((regs[0][MBCCTRL10] & 0x0f) == CURRENT_265_MA);
+	CHECK((regs[0][MBCCTRL7] & 0x1f) == FLOAT_NORMAL);
 
 	/* Above 17.1 + 3.0 = 20.1 C (raw 230 = 25.0 C) enters normal zone (497 mA). */
 	adc_raw[5] = 230;
 	step_poll(1000);
-	CHECK(battery_charging() && (regs[0][MBC_CURRENT] & 0x0f) == CURRENT_497_MA);
+	CHECK(battery_charging() && (regs[0][MBCCTRL10] & 0x0f) == CURRENT_497_MA);
 
 	/* Sony_1 warm zone: 265 mA, float 0x09, EOC at 4043 mV. */
 	adc_raw[5] = 113; /* 45.0 C */
 	step_poll(1000);
 	CHECK(battery_charging());
-	CHECK((regs[0][MBC_CURRENT] & 0x0f) == CURRENT_265_MA);
-	CHECK((regs[0][MBC_FLOAT] & 0x1f) == 0x09);
+	CHECK((regs[0][MBCCTRL10] & 0x0f) == CURRENT_265_MA);
+	CHECK((regs[0][MBCCTRL7] & 0x1f) == 0x09);
+	/* Sony_1's warm zone has no CV phase: any charging current counts. */
 	adc_raw[0] = 865; /* ~4054 mV (>= 4043 mV) */
-	set_current_ma(15);
-	for (unsigned i = 0; i < EOC_READINGS; i++)
-		step_poll(1000);
+	set_current_ma(200);
+	algo_steps(EOC_READINGS);
 	CHECK(!battery_charging() && full);
 
 	/* Thermistor hotter than table (< 34 raw, > 80 C) still triggers thermal emergency. */

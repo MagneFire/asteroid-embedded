@@ -34,13 +34,13 @@ static const uint16_t root_autogated[] = { 0x200, 0x204, 0x214, 0x21c, 0x220 };
 /* The processor's manager only. */
 #define KPROC_ALL_CLK_IDLE 0x404
 #define ALL_CLK_IDLE_EN    BIT(0)
-#define VLT0_3             0x040
-#define VLT4_7             0x044
-#define PLLARMA            0xc00
-#define PLLARMB            0xc04
-#define PLLARMC            0xc08 /* channel 0's divider */
-#define PLLARMCTRL5        0xc20 /* channel 1's */
-#define POLICY_DBG         0xec0
+#define VLT0_3      0x040
+#define VLT4_7      0x044
+#define PLLARMA     0xc00
+#define PLLARMB     0xc04
+#define PLLARMC     0xc08 /* channel 0's divider */
+#define PLLARMCTRL5 0xc20 /* channel 1's */
+#define POLICY_DBG  0xec0
 /* The power manager's hold on the power islands and its use of the PMU's
  * bus, for the log. */
 #define PWRMGR_PI_DEFAULT_POWER_STATE (PWRMGR_BASE + 0x4024)

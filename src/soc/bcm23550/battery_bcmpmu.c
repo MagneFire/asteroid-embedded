@@ -14,30 +14,32 @@
 #define DIE_SHUTDOWN_TEMP 1300
 #define EOC_MV            4315
 #define RECHARGE_GAP_MV   100
-#define EOC_READINGS      6
 #define CHARGE_LIMIT_MS   (4u * 60 * 60 * 1000)
 #define CABLE_POLL_MS     1000
 #define LOW_POLL_MS       5000
 #define BATTERY_POLL_MS   20000
 
-#define MBC_TIMER           0x40
-#define MBC_WATCHDOG        0x41
-#define MBC_CONTROL         0x42
-#define MBC_FLOAT           0x46
-#define MBC_EOC             0x48
-#define MBC_CURRENT         0x49
-#define USB_HOSTEN          BIT(0)
-#define HW_MAINTENANCE      BIT(1)
-#define SWUP                BIT(2)
-#define CHARGE_CONTROL_MASK (SWUP | HW_MAINTENANCE | USB_HOSTEN)
-#define SW_EOC_MODE         BIT(0)
-#define SW_EOC              BIT(1)
-#define WATCHDOG_EN         BIT(2)
-#define WATCHDOG_CLEAR      BIT(3)
-#define WATCHDOG_MASK       0x07
-#define CURRENT_265_MA      1
-#define CURRENT_497_MA      3
-#define FLOAT_NORMAL        0x14
+#define FG_EOC_CNT_THRLD        5
+#define CHARG_ALGO_POLL_TIME_MS 30000
+
+#define MBCCTRL1              0x40
+#define MBCCTRL2              0x41
+#define MBCCTRL3              0x42
+#define MBCCTRL7              0x46
+#define MBCCTRL9              0x48
+#define MBCCTRL10             0x49
+#define MBCCTRL3_USB_HOSTEN   BIT(0)
+#define MBCCTRL3_HW_MC_ST_EN  BIT(1)
+#define MBCCTRL3_SWUP         BIT(2)
+#define CHARGE_CONTROL_MASK   (MBCCTRL3_SWUP | MBCCTRL3_HW_MC_ST_EN | MBCCTRL3_USB_HOSTEN)
+#define MBCCTRL9_EOC_DET_MODE BIT(0)
+#define MBCCTRL9_SW_EOC       BIT(1)
+#define WATCHDOG_EN           BIT(2)
+#define WATCHDOG_CLEAR        BIT(3)
+#define WATCHDOG_MASK         0x07
+#define CURRENT_265_MA        1
+#define CURRENT_497_MA        3
+#define FLOAT_NORMAL          0x14
 
 #define INT1_UNPLUG       BIT(1)
 #define INT1_BAT_REMOVE   BIT(3)
@@ -105,7 +107,7 @@ static const uint8_t ocv_percent[] = {
 static const struct cell {
 	uint16_t capacity_mah;
 	uint16_t cutoff_1, cutoff_2;
-	uint16_t warm_eoc_mv;
+	uint16_t warm_eoc_mv, warm_eoc_ma;
 	int normal_temp;
 	uint8_t warm_float;
 	uint16_t ocv[ARRAY_SIZE(ocv_percent)];
@@ -115,6 +117,7 @@ static const struct cell {
 		.cutoff_1 = 3452,
 		.cutoff_2 = 3501,
 		.warm_eoc_mv = 4165,
+		.warm_eoc_ma = 390 / 20,
 		.normal_temp = 121,
 		.warm_float = 0x0e,
 		.ocv = { EMPTY_MV, 3595, 3627, 3650, 3664, 3678, 3681, 3683, 3686, 3688,
@@ -126,6 +129,7 @@ static const struct cell {
 		.cutoff_1 = 3413,
 		.cutoff_2 = 3478,
 		.warm_eoc_mv = 4043,
+		.warm_eoc_ma = UINT16_MAX, /* no CV phase */
 		.normal_temp = 171,
 		.warm_float = 0x09,
 		.ocv = { EMPTY_MV, 3498, 3548, 3598, 3635, 3659, 3683, 3687, 3690, 3692,
@@ -155,11 +159,12 @@ enum env_index {
 static const struct cell *cell;
 static bool pmu_ready, limits_ready, gauge_ready, force_poll, polled;
 static bool charging, must_stop, full, present, present_known, emergency, started, timed_out;
-static bool have_current, have_charge;
-static unsigned eoc_count;
+static bool have_current, have_charge, algo_ran;
+static unsigned eoc_cnt;
 static enum zone zone;
 static uint8_t active_current, active_float;
-static uint32_t poll_at, charge_at, current_at, battery_mv;
+static uint32_t poll_at, charge_at, current_at, algo_at, battery_mv, vfloat_eoc;
+static int32_t eoc_ua;
 static int32_t battery_ua, average_ua, sleep_ua = SLEEP_UA_LIT, sleep_ua_next = SLEEP_UA_LIT;
 static int64_t charge_uas;
 static const char *status = "starting";
@@ -179,17 +184,17 @@ static bool set_checked(uint8_t map, uint8_t reg, uint8_t mask, uint8_t val)
 
 static bool charge_switch(bool enable)
 {
-	return set_checked(0, MBC_CONTROL, CHARGE_CONTROL_MASK, SWUP | (enable ? USB_HOSTEN : 0));
+	return set_checked(0, MBCCTRL3, CHARGE_CONTROL_MASK,
+			   MBCCTRL3_SWUP | (enable ? MBCCTRL3_USB_HOSTEN : 0));
 }
 
 static void stop_charge(void)
 {
 	charging = false;
-	eoc_count = 0;
 	must_stop = !charge_switch(false);
 	/* Keep the watchdog armed if we could not confirm the charger is off. */
 	if (!must_stop)
-		bcmpmu_update(0, MBC_WATCHDOG, WATCHDOG_EN, 0);
+		bcmpmu_update(0, MBCCTRL2, WATCHDOG_EN, 0);
 }
 
 static bool configure_charge(void)
@@ -214,10 +219,10 @@ static bool configure_charge(void)
 		{ 1, 0xbf, 0xff, 0x64 },
 		{ 1, 0x40, 0x04, 0x00 },
 		{ 1, 0x4e, 0x10, 0x00 },
-		{ 0, MBC_TIMER, 0x38, 0x08 }, /* Four-hour hardware safety timer. */
-		{ 0, MBC_EOC, SW_EOC_MODE | SW_EOC, SW_EOC_MODE },
-		{ 0, MBC_FLOAT, 0x1f, FLOAT_NORMAL },
-		{ 0, MBC_CURRENT, 0x0f, CURRENT_265_MA },
+		{ 0, MBCCTRL1, 0x38, 0x08 }, /* Four-hour hardware safety timer. */
+		{ 0, MBCCTRL9, MBCCTRL9_EOC_DET_MODE | MBCCTRL9_SW_EOC, MBCCTRL9_EOC_DET_MODE },
+		{ 0, MBCCTRL7, 0x1f, FLOAT_NORMAL },
+		{ 0, MBCCTRL10, 0x0f, CURRENT_265_MA },
 	};
 
 	stop_charge();
@@ -432,19 +437,23 @@ static enum zone temperature_zone(int temp, enum zone prev)
 static bool pet_charger(void)
 {
 	uint8_t ctrl;
-	return !bcmpmu_read(0, MBC_WATCHDOG, &ctrl) &&
-	       !bcmpmu_write(0, MBC_WATCHDOG,
-			     (ctrl & ~WATCHDOG_MASK) | WATCHDOG_EN | WATCHDOG_CLEAR) &&
-	       verify(0, MBC_WATCHDOG, WATCHDOG_MASK, WATCHDOG_EN);
+	return !bcmpmu_read(0, MBCCTRL2, &ctrl) &&
+	       !bcmpmu_write(0, MBCCTRL2, (ctrl & ~WATCHDOG_MASK) | WATCHDOG_EN | WATCHDOG_CLEAR) &&
+	       verify(0, MBCCTRL2, WATCHDOG_MASK, WATCHDOG_EN);
+}
+
+static bool set_sw_eoc(bool eoc)
+{
+	return set_checked(0, MBCCTRL9, MBCCTRL9_EOC_DET_MODE | MBCCTRL9_SW_EOC,
+			   MBCCTRL9_EOC_DET_MODE | (eoc ? MBCCTRL9_SW_EOC : 0));
 }
 
 static bool charge_at_limits(uint8_t current, uint8_t vfloat)
 {
 	if (!charging || current != active_current || vfloat != active_float) {
 		stop_charge();
-		if (must_stop || !set_checked(0, MBC_EOC, SW_EOC_MODE | SW_EOC, SW_EOC_MODE) ||
-		    !set_checked(0, MBC_FLOAT, 0x1f, vfloat) ||
-		    !set_checked(0, MBC_CURRENT, 0x0f, current) || !pet_charger() ||
+		if (must_stop || !set_sw_eoc(false) || !set_checked(0, MBCCTRL7, 0x1f, vfloat) ||
+		    !set_checked(0, MBCCTRL10, 0x0f, current) || !pet_charger() ||
 		    !charge_switch(true)) {
 			stop_charge();
 			return false;
@@ -454,7 +463,8 @@ static bool charge_at_limits(uint8_t current, uint8_t vfloat)
 		charging = true;
 		return true;
 	}
-	if (verify(0, MBC_CONTROL, CHARGE_CONTROL_MASK, SWUP | USB_HOSTEN) && pet_charger())
+	if (verify(0, MBCCTRL3, CHARGE_CONTROL_MASK, MBCCTRL3_SWUP | MBCCTRL3_USB_HOSTEN) &&
+	    pet_charger())
 		return true;
 	stop_charge();
 	return false;
@@ -470,7 +480,7 @@ static bool charger_status(uint8_t *env)
 
 static bool charger_fault(const uint8_t *env)
 {
-	/* ENV2_USB_VALID only goes high after USB_HOSTEN turns the charger on. */
+	/* ENV2_USB_VALID only goes high after MBCCTRL3_USB_HOSTEN turns the charger on. */
 	return (env[ENV1] & ENV1_BAT_OV) ||
 	       (env[ENV2] & (ENV2_CHARGER_PRESENT | ENV2_UBPD_INT)) !=
 		       (ENV2_CHARGER_PRESENT | ENV2_UBPD_INT) ||
@@ -485,7 +495,8 @@ static void reset_session(void)
 	started = false;
 	timed_out = false;
 	full = false;
-	eoc_count = 0;
+	eoc_cnt = 0;
+	algo_ran = false;
 }
 
 static void charger_irq(uint8_t int1, uint8_t int2, uint8_t int3, uint8_t int4)
@@ -501,7 +512,45 @@ static void charger_irq(uint8_t int1, uint8_t int2, uint8_t int3, uint8_t int4)
 	force_poll = true;
 }
 
-static const char *charge_policy(uint32_t now, bool valid, bool fresh_current, bool fault)
+static const char *sw_maint_charging(void)
+{
+	if (full) {
+		if (battery_mv >= vfloat_eoc - RECHARGE_GAP_MV)
+			return "full";
+		if (!set_sw_eoc(false))
+			return "recharge setup failed";
+		full = false;
+		started = false;
+		return NULL;
+	}
+
+	uint32_t mv = zone == ZONE_WARM ? cell->warm_eoc_mv : EOC_MV;
+	int32_t ua = (zone == ZONE_WARM ? cell->warm_eoc_ma : cell->capacity_mah / 20) * 1000;
+	if (mv != vfloat_eoc || ua != eoc_ua) {
+		vfloat_eoc = mv;
+		eoc_ua = ua;
+		eoc_cnt = 0;
+	}
+	if (battery_mv >= vfloat_eoc && battery_ua > 0 && battery_ua <= eoc_ua &&
+	    eoc_cnt++ > FG_EOC_CNT_THRLD) {
+		eoc_cnt = 0;
+		if (!set_sw_eoc(true))
+			return "end of charge setup failed";
+		full = true;
+		started = false;
+		log_printf("battery: full at %lu mV, recharge below %lu mV\n",
+			   (unsigned long)battery_mv,
+			   (unsigned long)(vfloat_eoc - RECHARGE_GAP_MV));
+		charge_uas = full_charge_uas();
+		stop_charge();
+		return "full";
+	}
+	if (eoc_cnt && (battery_mv < vfloat_eoc || battery_ua > eoc_ua))
+		eoc_cnt = 0;
+	return NULL;
+}
+
+static const char *charge_policy(uint32_t now, bool valid, bool fault)
 {
 	if (!present)
 		return "unplugged";
@@ -517,30 +566,14 @@ static const char *charge_policy(uint32_t now, bool valid, bool fresh_current, b
 		return "PMU charge fault";
 	if (zone == ZONE_HOT || zone == ZONE_COLD)
 		return "battery outside charge temperature";
-	uint32_t eoc_mv = zone == ZONE_WARM ? cell->warm_eoc_mv : EOC_MV;
-	if (full) {
-		if (battery_mv >= eoc_mv - RECHARGE_GAP_MV)
-			return "full";
-		if (!set_checked(0, MBC_EOC, SW_EOC_MODE | SW_EOC, SW_EOC_MODE))
-			return "recharge setup failed";
-		full = false;
-		started = false;
-		eoc_count = 0;
-	}
-
-	int eoc_ua = (cell->capacity_mah / 20) * 1000;
-	if (fresh_current) {
-		bool taper = charging && battery_mv >= eoc_mv && battery_ua > 0 &&
-			     battery_ua <= eoc_ua;
-		eoc_count = taper ? eoc_count + 1 : 0;
-		if (eoc_count >= EOC_READINGS) {
-			full = set_checked(0, MBC_EOC, SW_EOC_MODE | SW_EOC, SW_EOC_MODE | SW_EOC);
-			if (full) {
-				charge_uas = full_charge_uas();
-				started = false;
-			}
-			return full ? "full" : "end of charge setup failed";
-		}
+	if (!algo_ran || now - algo_at >= CHARG_ALGO_POLL_TIME_MS) {
+		algo_ran = true;
+		algo_at = now;
+		const char *stop = sw_maint_charging();
+		if (stop)
+			return stop;
+	} else if (full) {
+		return "full";
 	}
 
 	uint8_t current = zone == ZONE_NORMAL ? CURRENT_497_MA : CURRENT_265_MA;
@@ -627,7 +660,7 @@ static void battery_poll(void)
 		zone = temperature_zone(temp, zone);
 	bool valid = live && voltage_valid && mv <= MAX_CELL_MV && die_valid && temp_valid &&
 		     (recent_current || fresh_current);
-	const char *blocked = charge_policy(now, valid, fresh_current, !live || charger_fault(env));
+	const char *blocked = charge_policy(now, valid, !live || charger_fault(env));
 	if (blocked && (charging || must_stop))
 		stop_charge();
 	const char *next_status = blocked ? blocked : "charging";
