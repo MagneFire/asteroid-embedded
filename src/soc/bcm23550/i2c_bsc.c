@@ -6,7 +6,9 @@
  * polled path leaves out. The completion callback runs in interrupt
  * context. A step that gets nowhere is given up from the main loop, with
  * a controller reset and clocks by hand for a slave left holding the
- * data line; a bus may allow longer for a slave that holds the clock. */
+ * data line; a bus may allow longer for a slave that holds the clock.
+ * As in the vendor's driver, the controller's clock and pad outputs are
+ * only on during a transfer, and its bus clock is gated by hardware. */
 #include <string.h>
 #include "asteroid.h"
 
@@ -59,6 +61,7 @@
 #define GATE_APB_SW      BIT(1)
 #define GATE_EN          BIT(2)
 #define GATE_SW          BIT(3)
+#define GATE_APB_HYST    (BIT(8) | BIT(9))
 #define GATE_APB_STATUS  BIT(16)
 #define GATE_STATUS      BIT(18)
 #define PAD_FUNC(f)      ((f) << 8)
@@ -125,7 +128,12 @@ struct bus {
 
 	/* A failure seen in interrupt context, logged by i2c_poll. */
 	volatile uint32_t failed;
+	/* Seen when the controller was put to rest, also logged there. */
+	volatile uint8_t rest_failed;
 };
+
+#define REST_CMDBUSY BIT(0)
+#define REST_CLOCK   BIT(1)
 
 static struct bus buses[BUSES];
 
@@ -150,11 +158,13 @@ static struct bus *bus(unsigned n)
 }
 
 /* CS and DAT cross into the bus clock: the next write waits for the last. */
-static void wait_cmd(const struct bus *b)
+static bool wait_cmd(const struct bus *b)
 {
 	uint32_t t0 = time_us();
-	while ((rd(b, BSC_ISR) & INT_CMDBUSY) && time_us() - t0 < CMDBUSY_US)
-		;
+	while (rd(b, BSC_ISR) & INT_CMDBUSY)
+		if (time_us() - t0 >= CMDBUSY_US)
+			return false;
+	return true;
 }
 
 static void write_cs(const struct bus *b, uint32_t v)
@@ -174,6 +184,7 @@ static void autosense(const struct bus *b, bool on)
 static void setup(const struct bus *b)
 {
 	wr(b, BSC_IER, 0);
+	wait_cmd(b);
 	wr(b, BSC_CS, CS_SDA | CS_SCL); /* without CS_EN: in reset */
 	wr(b, BSC_TIM, b->tim);
 	wr(b, BSC_CLKEN, CLKEN_M_N | CLKEN_NO_AUTOSENSE);
@@ -183,6 +194,7 @@ static void setup(const struct bus *b)
 	wr(b, BSC_ISR, INT_ALL);
 	autosense(b, false);
 	write_cs(b, CS_IDLE);
+	wait_cmd(b);
 	wr(b, BSC_PADCTL, rd(b, BSC_PADCTL) & ~PADCTL_OFF);
 }
 
@@ -230,12 +242,50 @@ static void recover(const struct bus *b)
 	setup(b);
 }
 
+/* The controller is set up again each time, as nothing says what it
+ * keeps while its clock is off. */
+static bool wake(const struct bus *b)
+{
+	const struct bsc *c = &hw[index_of(b)];
+	if (!ccu_gate(KPS_CCU_BASE, c->gate, GATE_EN, GATE_STATUS, true)) {
+		ccu_gate(KPS_CCU_BASE, c->gate, GATE_EN, GATE_STATUS, false);
+		return false;
+	}
+	setup(b);
+	return true;
+}
+
+/* A write to CS still crossing when the clock stops could stay latched
+ * into the next transfer. One that never crosses is left for the next
+ * wake's controller reset. */
+static void rest(struct bus *b)
+{
+	uint8_t failed = wait_cmd(b) ? 0 : REST_CMDBUSY;
+	wr(b, BSC_PADCTL, rd(b, BSC_PADCTL) | PADCTL_OFF);
+	if (!ccu_gate(KPS_CCU_BASE, hw[index_of(b)].gate, GATE_EN, GATE_STATUS, false))
+		failed |= REST_CLOCK;
+	b->rest_failed |= failed;
+}
+
+static void rest_report(struct bus *b)
+{
+	uint32_t flags = irq_save();
+	uint8_t failed = b->rest_failed;
+	b->rest_failed = 0;
+	irq_restore(flags);
+	if (failed)
+		log_printf("i2c%u: %s at rest, gate %08lx\n", index_of(b),
+			   failed & REST_CMDBUSY ? "command stuck" : "clock stays on",
+			   readl(KPS_CCU_BASE + hw[index_of(b)].gate));
+}
+
 static void finish(struct bus *b, int err)
 {
 	i2c_done_fn done = b->xfer.done;
 	void *ctx = b->xfer.ctx;
 	wr(b, BSC_IER, 0);
 	autosense(b, false);
+	rest(b);
 	b->xfer.busy = false;
 	if (done)
 		done(err, ctx);
@@ -397,9 +447,32 @@ int i2c_init(unsigned n, unsigned sda, unsigned scl, unsigned func, uint32_t bus
 	}
 	b->tim = tim;
 	setup(b);
+	rest(b);
+	rest_report(b);
+	uint32_t gate = KPS_CCU_BASE + hw[n].gate;
+	ccu_unlock(KPS_CCU_BASE);
+	writel((readl(gate) & ~GATE_APB_SW) | GATE_APB_HYST, gate);
+	ccu_lock(KPS_CCU_BASE);
 	irq_attach(hw[n].irq, irqs[n]);
 	b->ready = true;
 	return 0;
+}
+
+static bool log_due(struct bus *b)
+{
+	uint32_t now = time_ms();
+	if (b->logged_t && now - b->logged_t < LOG_MS)
+		return false;
+	b->logged_t = now ? now : 1;
+	return true;
+}
+
+static void report(struct bus *b, const char *what)
+{
+	if (!log_due(b))
+		return;
+	log_printf("i2c%u: %s, address %02x, step %u, cs %02lx, isr %02lx\n", index_of(b), what,
+		   b->xfer.addr, (unsigned)b->xfer.step, rd(b, BSC_CS), rd(b, BSC_ISR));
 }
 
 int i2c_start(unsigned n, uint8_t addr, const uint8_t *w, unsigned wn, uint8_t *r, unsigned rn,
@@ -424,6 +497,13 @@ int i2c_start(unsigned n, uint8_t addr, const uint8_t *w, unsigned wn, uint8_t *
 	b->xfer.result = 0;
 	b->xfer.done = done;
 	b->xfer.ctx = ctx;
+	if (!wake(b)) {
+		if (log_due(b))
+			log_printf("i2c%u: clock stays off, gate %08lx\n", n,
+				   readl(KPS_CCU_BASE + hw[n].gate));
+		irq_restore(flags);
+		return -5;
+	}
 	b->xfer.busy = true;
 	autosense(b, true);
 	wr(b, BSC_ISR, INT_ALL);
@@ -456,16 +536,6 @@ static bool timed_out(const struct bus *b)
 	return waited > TIMEOUT_MS;
 }
 
-static void report(struct bus *b, const char *what)
-{
-	uint32_t now = time_ms();
-	if (b->logged_t && now - b->logged_t < LOG_MS)
-		return;
-	b->logged_t = now ? now : 1;
-	log_printf("i2c%u: %s, address %02x, step %u, cs %02lx, isr %02lx\n", index_of(b), what,
-		   b->xfer.addr, (unsigned)b->xfer.step, rd(b, BSC_CS), rd(b, BSC_ISR));
-}
-
 void i2c_poll(unsigned n)
 {
 	struct bus *b = bus(n);
@@ -476,6 +546,7 @@ void i2c_poll(unsigned n)
 		b->failed = 0;
 		report(b, failed == INT_NOACK ? "no answer" : "bus timeout");
 	}
+	rest_report(b);
 	if (!b->xfer.busy || !timed_out(b))
 		return;
 	uint32_t flags = irq_save();
