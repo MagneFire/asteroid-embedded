@@ -163,6 +163,9 @@ int main(void)
 
 	battery_init();
 	CHECK(pmu_ready && limits_ready);
+	/* Reset first, then the boot calibration, not cleared by later strobes. */
+	CHECK(gauge_ready && cal_pending && (regs[1][FG_CTRL2] & FG_FAST_CAL));
+	CHECK(battery_next_ms() == 1);
 	CHECK((regs[0][0x45] & 0x3f) == 0x34);
 	CHECK((regs[0][0x47] & 0x1f) == 0x18);
 	CHECK((regs[0][0x4a] & 0x0f) == 0x0f);
@@ -174,6 +177,8 @@ int main(void)
 	CHECK((regs[0][MBC_CURRENT] & 0x0f) == CURRENT_497_MA);
 	CHECK((regs[0][MBC_FLOAT] & 0x1f) == FLOAT_NORMAL);
 	CHECK(battery_current() < 0);
+	/* Booted on the cable: no second calibration at the first poll. */
+	CHECK(!cal_pending && (regs[1][FG_CTRL2] & FG_FAST_CAL));
 
 	/* USB port disabled or USB overvoltage stops charging. */
 	regs[0][ENV_BASE + ENV2] |= ENV2_USB_PORT_DISABLED;
@@ -338,6 +343,25 @@ int main(void)
 	battery_sleep(true);
 	CHECK(sleep_ua == SLEEP_UA_LIT);
 	showing = false;
+
+	/* Every cable change calibrates, without waiting in the poll; strobes keep the bit. */
+	adc_raw[0] = 853;
+	adc_raw[5] = 230;
+	adc_raw[14] = 610;
+	emergency = false;
+	for (int plug = 0; plug < 2; plug++) {
+		regs[1][FG_CTRL2] = 0;
+		setup_env(plug);
+		uint32_t started = now;
+		step_poll(CABLE_POLL_MS);
+		CHECK(cal_pending && now == started + CABLE_POLL_MS &&
+		      (regs[1][FG_CTRL2] & FG_FAST_CAL));
+		CHECK(battery_next_ms() <= FG_CAL_MS);
+		gauge_latch();
+		CHECK(regs[1][FG_CTRL2] & FG_FAST_CAL);
+		step_poll(FG_CAL_MS);
+		CHECK(!cal_pending);
+	}
 
 	if (!failures)
 		printf("battery_bcmpmu: ok\n");

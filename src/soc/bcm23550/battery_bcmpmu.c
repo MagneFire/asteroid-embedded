@@ -66,6 +66,7 @@
 #define FG_RATE           0xa3
 #define FG_ACCUMULATOR    0xa6
 #define FG_CURRENT_SAMPLE 0xb0
+#define FG_OFFSET         0xb4
 #define FG_HOST_ENABLE    BIT(0)
 #define FG_SYNC           BIT(6)
 #define FG_FAST_CAL       BIT(1)
@@ -76,6 +77,7 @@
 #define FG_SCALE          679
 #define FG_MILLIHZ        4083
 #define FG_SLEEP_MILLIHZ  32000 /* the sleep counter runs at 32 Hz */
+#define FG_CAL_MS         500
 /* The vendor's guess for the time the gauge stops, by screen. */
 #define SLEEP_UA_BLANK 1450
 #define SLEEP_UA_LIT   4500
@@ -151,7 +153,7 @@ enum env_index {
 
 static const struct cell *cell;
 static bool pmu_ready, limits_ready, gauge_ready, force_poll, polled;
-static bool charging, must_stop, full, present, emergency, started, timed_out;
+static bool charging, must_stop, full, present, present_known, emergency, started, timed_out;
 static bool have_current, have_charge;
 static unsigned eoc_count;
 static enum zone zone;
@@ -231,22 +233,16 @@ static bool configure_charge(void)
 	return ok;
 }
 
+/* The calibration bit is written back as read, as the vendor does, so a
+ * strobe does not cut a running calibration short. */
 static int fg_strobe(uint8_t bits)
 {
 	uint8_t control;
 	int r = bcmpmu_read(1, FG_CTRL2, &control);
 	if (r)
 		return r;
-	control &= ~(FG_FAST_CAL | FG_RESET | FG_FREEZE_READ | FG_FREEZE_SAMPLE);
+	control &= ~(FG_RESET | FG_FREEZE_READ | FG_FREEZE_SAMPLE);
 	return bcmpmu_write(1, FG_CTRL2, control | bits);
-}
-
-static bool gauge_init(void)
-{
-	return !bcmpmu_update(1, FG_OPMODE, FG_OPMODE_STATES, FG_STOP_IN_STATE0) &&
-	       !bcmpmu_update(1, FG_RATE, 3, 1) && /* 4 Hz */
-	       !bcmpmu_update(1, FG_CTRL1, FG_SYNC | FG_HOST_ENABLE, FG_SYNC | FG_HOST_ENABLE) &&
-	       !fg_strobe(FG_FAST_CAL) && !fg_strobe(FG_RESET);
 }
 
 static bool gauge_read(uint8_t reg, uint8_t *data, unsigned count)
@@ -255,6 +251,61 @@ static bool gauge_read(uint8_t reg, uint8_t *data, unsigned count)
 		if (bcmpmu_read(1, reg + i, &data[i]))
 			return false;
 	return true;
+}
+
+static bool gauge_offset(int16_t *offset)
+{
+	uint8_t b[2];
+	if (!gauge_read(FG_OFFSET, b, ARRAY_SIZE(b)))
+		return false;
+	*offset = (int16_t)(b[0] << 8 | b[1]);
+	return true;
+}
+
+static bool cal_pending, cal_had_offset;
+static int16_t cal_before;
+static uint32_t cal_at;
+
+static bool gauge_start_cal(uint32_t now)
+{
+	if (cal_pending && now - cal_at < FG_CAL_MS)
+		return true;
+	uint8_t control;
+	if (bcmpmu_read(1, FG_CTRL2, &control))
+		return false;
+	control &= ~(FG_RESET | FG_FREEZE_READ | FG_FREEZE_SAMPLE);
+	/* Whether the bit clears by itself is not known; a bit left set gives no edge. */
+	if ((control & FG_FAST_CAL) && bcmpmu_write(1, FG_CTRL2, control & ~FG_FAST_CAL))
+		return false;
+	cal_had_offset = gauge_offset(&cal_before);
+	if (bcmpmu_write(1, FG_CTRL2, control | FG_FAST_CAL))
+		return false;
+	cal_pending = true;
+	cal_at = now;
+	return true;
+}
+
+static void gauge_finish_cal(void)
+{
+	cal_pending = false;
+	int16_t after;
+	uint8_t control;
+	if (!cal_had_offset || !gauge_offset(&after) || bcmpmu_read(1, FG_CTRL2, &control)) {
+		log_printf("battery: gauge calibrated, offset not read\n");
+		return;
+	}
+	log_printf("battery: gauge offset %d before calibration, %d after (a1 %02x)\n", cal_before,
+		   after, control);
+}
+
+/* The vendor resets after its calibration at boot, which has left the
+ * offset at 0 here. */
+static bool gauge_init(void)
+{
+	return !bcmpmu_update(1, FG_OPMODE, FG_OPMODE_STATES, FG_STOP_IN_STATE0) &&
+	       !bcmpmu_update(1, FG_RATE, 3, 1) && /* 4 Hz */
+	       !bcmpmu_update(1, FG_CTRL1, FG_SYNC | FG_HOST_ENABLE, FG_SYNC | FG_HOST_ENABLE) &&
+	       !fg_strobe(FG_RESET) && gauge_start_cal(time_ms());
 }
 
 static int64_t full_charge_uas(void)
@@ -502,6 +553,8 @@ static void battery_poll(void)
 	if (!pmu_ready)
 		return;
 	uint32_t now = time_ms();
+	if (cal_pending && now - cal_at >= FG_CAL_MS)
+		gauge_finish_cal();
 	if (polled && !force_poll && now - poll_at < poll_period())
 		return;
 	force_poll = false;
@@ -516,6 +569,9 @@ static void battery_poll(void)
 		present = (env[ENV4] & ENV4_VBUS) || (env[ENV2] & ENV2_CHARGER_PRESENT);
 		if (was_present && !present)
 			reset_session();
+		if (present_known && present != was_present && gauge_ready && !gauge_start_cal(now))
+			log_printf("battery: gauge calibration not started\n");
+		present_known = true;
 		if (present && (env[ENV6] & ENV6_TIMER_EXPIRED))
 			timed_out = true;
 	}
@@ -623,7 +679,13 @@ static uint32_t battery_next_ms(void)
 		return UINT32_MAX;
 	if (!polled || force_poll)
 		return 1;
-	return ms_left(poll_at, poll_period(), time_ms());
+	uint32_t now = time_ms(), left = ms_left(poll_at, poll_period(), now);
+	if (cal_pending) {
+		uint32_t cal_left = ms_left(cal_at, FG_CAL_MS, now);
+		if (cal_left < left)
+			left = cal_left;
+	}
+	return left;
 }
 
 static uint32_t battery_percent(void)
