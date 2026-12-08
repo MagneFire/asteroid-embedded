@@ -1,7 +1,6 @@
 /* The drawing calls of draw.h and a3xx.h and the UI's of paint.h on the
  * CPU (soft.c), under names of their own: they are what the GPU's calls
- * fall back to (sgx_compose.c, qcom_compose.c), and all there is without
- * a GPU (soft_compose.c). */
+ * fall back to (sgx_compose.c, qcom_compose.c, vc4_compose.c). */
 #ifndef GPU_SOFT_H
 #define GPU_SOFT_H
 #include "gpu/draw.h"
