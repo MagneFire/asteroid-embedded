@@ -193,6 +193,10 @@ int main(void)
 	CHECK((regs[0][MBCCTRL1] & MBCCTRL1_TCH_2_0_MASK) == MBCCTRL1_TCH_2_0_MASK);
 	CHECK(regs[0][MBCCTRL5] & MBCCTRL5_BC12_EN);
 
+	/* The first current sample comes once the boot calibration has settled. */
+	step_poll(FG_CAL_MS);
+	CHECK(battery_charging() && !have_current);
+
 	/* Normal temperature charging: 497 mA, float 0x14, board.h sign negative while charging. */
 	step_poll(1000);
 	CHECK(battery_charging());
@@ -297,6 +301,7 @@ int main(void)
 	step_poll(1000);
 	CHECK(battery_charging());
 	CHECK((regs[0][MBCCTRL9] & MBCCTRL9_EOC_DET_MODE) && !sw_eoc());
+	step_poll(FG_CAL_MS);
 
 	/* Reaching EOC again, then recharging below 4215 mV turns the charger back on. */
 	adc_raw[0] = 922; /* ~4321 mV */
@@ -436,6 +441,64 @@ int main(void)
 		step_poll(FG_CAL_MS);
 		CHECK(!cal_pending);
 	}
+
+	/* The coulomb counter's average is what board.h reports, not a sample's age. */
+	CHECK(battery_bcmpmu.avg_ua && !battery_bcmpmu.ua_age_ms);
+
+	/* Unplugged, the calibration's first sample stays out of the current. */
+	setup_env(false);
+	set_current_ma(-2809);
+	int32_t before = battery_ua;
+	step_poll(CABLE_POLL_MS);
+	CHECK(!present && cal_pending && battery_ua == before);
+	force_poll = true;
+	step_poll(FG_CAL_MS);
+	CHECK(!cal_pending && cal_settling && battery_ua == before);
+	force_poll = true;
+	step_poll(FG_SETTLE_MS - 1);
+	CHECK(battery_ua == before && average_ua != -2809000);
+	set_current_ma(-20);
+	force_poll = true;
+	step_poll(1);
+	CHECK(battery_ua < 0 && battery_ua > -21000);
+
+	/* Off the cable a minute between readings, above 3.6 V. */
+	CHECK(battery_next_ms() == BATTERY_POLL_MS);
+
+	/* Under load a reading sags; one alone does not empty the battery. */
+	adc_raw[0] = 789; /* ~3698 mV */
+	for (unsigned i = 0; i < VBAT_WINDOW; i++)
+		step_poll(BATTERY_POLL_MS);
+	charge_uas = full_charge_uas() / 2;
+	CHECK(battery_percent() == 50);
+	adc_raw[0] = 723; /* ~3389 mV, below EMPTY_MV */
+	step_poll(BATTERY_POLL_MS);
+	CHECK(battery_percent() == 50 && battery_next_ms() == BATTERY_POLL_MS);
+	adc_raw[0] = 789;
+	for (unsigned i = 0; i < 2 * VBAT_WINDOW; i++)
+		step_poll(BATTERY_POLL_MS);
+	CHECK(battery_percent() == 50);
+
+	/* Staying low (Sony_1 now), it steps down to a cutoff and then to empty. */
+	adc_raw[0] = 736; /* ~3450 mV, below cutoff_2 */
+	for (unsigned i = 0; i < VBAT_WINDOW + CUTOFF_READINGS; i++)
+		step_poll(battery_next_ms());
+	CHECK(battery_percent() == 2 && battery_next_ms() == LOW_POLL_MS);
+	adc_raw[0] = 723;
+	for (unsigned i = 0; i < CUTOFF_READINGS - 1; i++)
+		step_poll(battery_next_ms());
+	CHECK(battery_percent() == 2);
+	uint32_t prev = battery_percent();
+	for (unsigned i = 0; i < VBAT_WINDOW + 2 * CUTOFF_READINGS; i++) {
+		step_poll(battery_next_ms());
+		CHECK(battery_percent() <= prev);
+		prev = battery_percent();
+	}
+	CHECK(battery_percent() == 0);
+	/* Back on the cable, the cap goes. */
+	setup_env(true);
+	step_poll(LOW_POLL_MS);
+	CHECK(present && battery_percent() > 40);
 
 	if (!failures)
 		printf("battery_bcmpmu: ok\n");

@@ -16,7 +16,12 @@
 #define RECHARGE_GAP_MV   100
 #define CABLE_POLL_MS     1000
 #define LOW_POLL_MS       5000
-#define BATTERY_POLL_MS   20000
+#define LOW_POLL_BELOW_MV 3600
+#define BATTERY_POLL_MS   60000
+/* The vendor's five-reading window and its count of readings at a
+ * cutoff before the percentage follows. */
+#define VBAT_WINDOW     5
+#define CUTOFF_READINGS 4
 
 #define FG_EOC_CNT_THRLD        5
 #define CHARG_ALGO_POLL_TIME_MS 30000
@@ -81,6 +86,8 @@
 #define FG_MILLIHZ        4083
 #define FG_SLEEP_MILLIHZ  32000 /* the sleep counter runs at 32 Hz */
 #define FG_CAL_MS         500
+/* The first current sample after a calibration is far off. */
+#define FG_SETTLE_MS 300
 /* The vendor's guess for the time the gauge stops, by screen. */
 #define SLEEP_UA_BLANK 1450
 #define SLEEP_UA_LIT   4500
@@ -163,7 +170,12 @@ static bool have_current, have_charge, algo_ran;
 static unsigned eoc_cnt;
 static enum zone zone;
 static uint8_t active_current, active_float;
-static uint32_t poll_at, current_at, algo_at, battery_mv, vfloat_eoc;
+static uint32_t poll_at, current_at, algo_at, battery_mv, filtered_mv, vfloat_eoc;
+static uint16_t vbat[VBAT_WINDOW];
+static unsigned vbat_next;
+static bool vbat_primed;
+static uint32_t cutoff_cap = 100, cutoff_run_cap;
+static unsigned cutoff_run;
 static int32_t eoc_ua;
 static int32_t battery_ua, average_ua, sleep_ua = SLEEP_UA_LIT, sleep_ua_next = SLEEP_UA_LIT;
 static int64_t charge_uas;
@@ -267,9 +279,9 @@ static bool gauge_offset(int16_t *offset)
 	return true;
 }
 
-static bool cal_pending, cal_had_offset;
+static bool cal_pending, cal_had_offset, cal_settling;
 static int16_t cal_before;
-static uint32_t cal_at;
+static uint32_t cal_at, cal_done_at;
 
 static bool gauge_start_cal(uint32_t now)
 {
@@ -290,9 +302,11 @@ static bool gauge_start_cal(uint32_t now)
 	return true;
 }
 
-static void gauge_finish_cal(say_fn say)
+static void gauge_finish_cal(uint32_t now, say_fn say)
 {
 	cal_pending = false;
+	cal_settling = true;
+	cal_done_at = now;
 	int16_t after;
 	uint8_t control;
 	if (!cal_had_offset || !gauge_offset(&after) || bcmpmu_read(1, FG_CTRL2, &control)) {
@@ -316,6 +330,13 @@ static bool gauge_init(void)
 	       !bcmpmu_update(1, FG_RATE, 3, 1) && /* 4 Hz */
 	       !bcmpmu_update(1, FG_CTRL1, FG_SYNC | FG_HOST_ENABLE, FG_SYNC | FG_HOST_ENABLE) &&
 	       !fg_strobe(FG_RESET) && gauge_start_cal(time_ms());
+}
+
+static bool gauge_settling(uint32_t now)
+{
+	if (cal_settling && now - cal_done_at >= FG_SETTLE_MS)
+		cal_settling = false;
+	return cal_pending || cal_settling;
 }
 
 static int64_t full_charge_uas(void)
@@ -378,7 +399,7 @@ static bool measure_charge(bool voltage_valid, uint32_t now)
 	bool counted = false, sample_valid = false;
 	if (gauge_ready) {
 		uint8_t sample[2];
-		if (!fg_strobe(FG_FREEZE_SAMPLE) &&
+		if (!gauge_settling(now) && !fg_strobe(FG_FREEZE_SAMPLE) &&
 		    gauge_read(FG_CURRENT_SAMPLE, sample, ARRAY_SIZE(sample))) {
 			int32_t raw = (int16_t)((sample[0] << 8) | sample[1]);
 			battery_ua = (raw + (raw > 0 ? 2 : -2)) / 4 * FG_SCALE;
@@ -390,7 +411,7 @@ static bool measure_charge(bool voltage_valid, uint32_t now)
 		counted = gauge_latch();
 	}
 	if (voltage_valid && (!have_charge || !counted)) {
-		charge_uas = ocv_charge(battery_mv);
+		charge_uas = ocv_charge(filtered_mv);
 		have_charge = true;
 	}
 	int64_t capacity = full_charge_uas();
@@ -399,6 +420,58 @@ static bool measure_charge(bool voltage_valid, uint32_t now)
 	if (charge_uas < 0)
 		charge_uas = 0;
 	return sample_valid;
+}
+
+/* The middle three of the window, as the vendor's interquartile mean. */
+static uint32_t vbat_filter(uint32_t mv)
+{
+	if (!vbat_primed) {
+		for (unsigned i = 0; i < VBAT_WINDOW; i++)
+			vbat[i] = (uint16_t)mv;
+		vbat_primed = true;
+	}
+	vbat[vbat_next] = (uint16_t)mv;
+	vbat_next = (vbat_next + 1) % VBAT_WINDOW;
+	uint16_t v[VBAT_WINDOW];
+	memcpy(v, vbat, sizeof v);
+	for (unsigned i = 1; i < VBAT_WINDOW; i++)
+		for (unsigned j = i; j && v[j - 1] > v[j]; j--) {
+			uint16_t t = v[j];
+			v[j] = v[j - 1];
+			v[j - 1] = t;
+		}
+	uint32_t sum = 0;
+	for (unsigned i = VBAT_WINDOW / 4; i < VBAT_WINDOW - VBAT_WINDOW / 4; i++)
+		sum += v[i];
+	return sum / (VBAT_WINDOW - 2 * (VBAT_WINDOW / 4));
+}
+
+static uint32_t load_cap(uint32_t mv)
+{
+	return mv <= EMPTY_MV ? 0 : mv <= cell->cutoff_1 ? 1 : mv <= cell->cutoff_2 ? 2 : 100;
+}
+
+/* A cap takes CUTOFF_READINGS filtered readings below the one in force,
+ * and then the mildest of them; it holds until a cable comes. */
+static void cutoff_update(uint32_t mv)
+{
+	uint32_t cap = load_cap(mv);
+	if (cap >= cutoff_cap) {
+		cutoff_run = 0;
+		return;
+	}
+	if (!cutoff_run || cap > cutoff_run_cap)
+		cutoff_run_cap = cap;
+	if (++cutoff_run >= CUTOFF_READINGS) {
+		cutoff_cap = cutoff_run_cap;
+		cutoff_run = 0;
+	}
+}
+
+static void cutoff_reset(void)
+{
+	cutoff_cap = 100;
+	cutoff_run = 0;
 }
 
 static bool thermistor_temp(uint16_t raw, int *temp)
@@ -568,7 +641,7 @@ static uint32_t poll_period(void)
 {
 	if (bcmpmu_vbus_present() || present || must_stop || emergency)
 		return CABLE_POLL_MS;
-	return battery_mv && battery_mv < 3600 ? LOW_POLL_MS : BATTERY_POLL_MS;
+	return filtered_mv && filtered_mv < LOW_POLL_BELOW_MV ? LOW_POLL_MS : BATTERY_POLL_MS;
 }
 
 static void battery_poll(void)
@@ -577,7 +650,7 @@ static void battery_poll(void)
 		return;
 	uint32_t now = time_ms();
 	if (cal_pending && now - cal_at >= FG_CAL_MS)
-		gauge_finish_cal(NULL);
+		gauge_finish_cal(now, NULL);
 	if (polled && !force_poll && now - poll_at < poll_period())
 		return;
 	force_poll = false;
@@ -592,6 +665,10 @@ static void battery_poll(void)
 		present = (env[ENV4] & ENV4_VBUS) || (env[ENV2] & ENV2_CHARGER_PRESENT);
 		if (was_present && !present)
 			reset_session();
+		if (present != was_present)
+			vbat_primed = false;
+		if (present)
+			cutoff_reset();
 		if (present_known && present != was_present && gauge_ready && !gauge_start_cal(now))
 			log_printf("battery: gauge calibration not started\n");
 		present_known = true;
@@ -606,8 +683,12 @@ static void battery_poll(void)
 	if (voltage_valid) {
 		mv = (uint32_t)raw * 4800 / 1024;
 		voltage_valid = mv != 0;
-		if (voltage_valid)
+		if (voltage_valid) {
 			battery_mv = mv;
+			filtered_mv = vbat_filter(mv);
+			if (live && !present)
+				cutoff_update(filtered_mv);
+		}
 	}
 	bool die_valid = !bcmpmu_adc_read(14, &raw);
 	if (die_valid)
@@ -636,7 +717,7 @@ static void battery_poll(void)
 	if (temp_valid)
 		zone = temperature_zone(temp, zone);
 	bool valid = live && voltage_valid && mv <= MAX_CELL_MV && die_valid && temp_valid &&
-		     (recent_current || fresh_current);
+		     (recent_current || fresh_current || gauge_settling(now));
 	const char *blocked = charge_policy(now, valid, !live || charger_fault(env));
 	if (blocked && (charging || must_stop))
 		stop_charge();
@@ -703,7 +784,7 @@ static void gauge_calibrate(say_fn say)
 		return;
 	}
 	delay_ms(FG_CAL_MS);
-	gauge_finish_cal(say);
+	gauge_finish_cal(time_ms(), say);
 }
 
 void bcmpmu_gauge_command(const char *args, say_fn say)
@@ -760,21 +841,14 @@ static uint32_t battery_percent(void)
 {
 	if (!have_charge)
 		return 50;
-	if (battery_mv <= EMPTY_MV)
-		return 0;
 	if (full)
 		return 100;
 	int64_t capacity = full_charge_uas();
 	uint32_t percent = (uint32_t)((charge_uas * 100 + capacity / 2) / capacity);
 	if (!percent)
 		percent = 1;
-	if (!present) {
-		uint32_t cutoff = battery_mv <= cell->cutoff_1 ? 1 :
-				  battery_mv <= cell->cutoff_2 ? 2 :
-								 100;
-		if (percent > cutoff)
-			percent = cutoff;
-	}
+	if (!present && percent > cutoff_cap)
+		percent = cutoff_cap;
 	return percent;
 }
 
@@ -799,11 +873,6 @@ static int32_t battery_average(void)
 	return -average_ua;
 }
 
-static uint32_t battery_current_age(void)
-{
-	return have_current ? time_ms() - current_at : UINT32_MAX;
-}
-
 static const char *battery_status(void)
 {
 	return status;
@@ -823,6 +892,5 @@ const struct battery_driver battery_bcmpmu = {
 	.mv = battery_voltage,
 	.ua = battery_current,
 	.avg_ua = battery_average,
-	.ua_age_ms = battery_current_age,
 	.status = battery_status,
 };
