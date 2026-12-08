@@ -87,7 +87,7 @@
 #define FEATURE_TILT 2
 #define FEATURES     3
 
-#define STEP_RATE_HZ    5
+#define STEP_RATE_HZ    1
 #define TILT_RATE_HZ    1
 #define ACCEL_RATE      1  /* in 10 Hz */
 #define COMPASS_ACCEL   10 /* 100 Hz, as is the gyroscope */
@@ -158,7 +158,7 @@ static const char *fw_from = "none";
 
 static volatile bool pending;
 static volatile uint32_t irqs;
-static uint32_t read_t, steps_t, errors, tilts;
+static uint32_t read_t, steps_t, errors, tilts, step_drops;
 static uint32_t steps = HUB_NONE, step_base, step_raw, step_stop_raw;
 static uint16_t tilt_prev, accel_t;
 static bool tilted, accel_new, quat_new, step_paused, step_resumed, have_accel_t;
@@ -439,22 +439,33 @@ static int reapply(void)
  * one so that a carry between them is not missed. */
 static int steps_read(void)
 {
-	uint8_t hi[2], lo[2], again[2];
+	uint8_t hi[2], f[8], again[2];
 	for (unsigned i = 0; i < 3; i++) {
 		int r = rd(REG_STEPS_HIGH, hi, 2);
 		if (!r)
-			r = rd((uint8_t)(REG_FEATURES + 2 * step_idx), lo, 2);
+			r = rd(REG_FEATURES, f, sizeof f);
 		if (!r)
 			r = rd(REG_STEPS_HIGH, again, 2);
 		if (r)
 			return r;
 		if (le16(hi) == le16(again)) {
-			step_raw = (uint32_t)le16(hi) << 16 | le16(lo);
-			if (step_resumed && step_raw < step_stop_raw)
-				step_base += step_stop_raw;
-			step_resumed = false;
-			steps = step_base + step_raw;
+			uint32_t raw = (uint32_t)le16(hi) << 16 | le16(f + 2 * step_idx);
 			steps_t = time_ms();
+			if (step_resumed) {
+				if (raw < step_stop_raw) {
+					step_base += step_stop_raw;
+					step_resumed = false;
+				} else if (raw > step_stop_raw) {
+					step_resumed = false;
+				} else {
+					return 0;
+				}
+			} else if (steps != HUB_NONE && raw < step_raw) {
+				step_drops++;
+				return 0;
+			}
+			step_raw = raw;
+			steps = step_base + step_raw;
 			return 0;
 		}
 	}
@@ -886,11 +897,11 @@ static void em7180_status(say_fn say)
 		say("hub: events %02x status %02x sensors %02x central %02x algo %02x, error %02x, control %02x, ap %02x (%d)\n",
 		    ev, st[0], st[1], st[2], st[3], err, a, ap, r);
 	}
-	say("hub: features %02x, steps %ld (raw %lu), %lu tilts, %lu irqs, %lu errors, rates %u %u %u %u %u %u, ap %s, irq pin %u\n",
+	say("hub: features %02x, steps %ld (raw %lu, %lu drops), %lu tilts, %lu irqs, %lu errors, rates %u %u %u %u %u %u, ap %s, irq pin %u\n",
 	    features, steps == HUB_NONE ? -1L : (long)steps, (unsigned long)step_raw,
-	    (unsigned long)tilts, (unsigned long)irqs, (unsigned long)errors, rates[R_MAG],
-	    rates[R_ACCEL], rates[R_GYRO], rates[R_QUAT], rates[R_STEP], rates[R_TILT],
-	    ap_suspended ? "suspended" : "awake", gpio_get(GPIO_IRQ));
+	    (unsigned long)step_drops, (unsigned long)tilts, (unsigned long)irqs,
+	    (unsigned long)errors, rates[R_MAG], rates[R_ACCEL], rates[R_GYRO], rates[R_QUAT],
+	    rates[R_STEP], rates[R_TILT], ap_suspended ? "suspended" : "awake", gpio_get(GPIO_IRQ));
 	say("hub: accelerometer %s %d %d %d, compass %s, quaternion %d %d %d %d (x1000), cal %02x\n",
 	    accel_on ? "on" : "off", accel[0], accel[1], accel[2], compass_on ? "on" : "off",
 	    (int)(quat[0] * 1000), (int)(quat[1] * 1000), (int)(quat[2] * 1000),
