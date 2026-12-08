@@ -32,8 +32,16 @@
 #define FIFO_STATUS1    0x3a
 #define FIFO_DATA_OUT   0x78
 /* In the embedded functions' page. */
-#define EMB_FUNC_EN_A  0x04
-#define STEP_COUNTER_L 0x62
+#define PAGE_SEL        0x02
+#define EMB_FUNC_EN_A   0x04
+#define EMB_FUNC_EN_B   0x05
+#define PAGE_ADDRESS    0x08
+#define PAGE_VALUE      0x09
+#define PAGE_RW         0x17
+#define STEP_COUNTER_L  0x62
+#define EMB_FUNC_INIT_A 0x66
+/* In embedded advanced page 1. */
+#define PEDO_CMD_REG 0x83
 
 #define ID               0x6c
 #define EMB_PAGE         0x80
@@ -41,6 +49,12 @@
 #define BDU_INC          0x44
 #define SW_RESET         0x01
 #define PEDO_EN          0x08
+#define PEDO_ADV_EN      0x10
+#define STEP_DET_INIT    0x08
+#define PAGE_WRITE       0x40
+#define PAGE_SEL_0       0x01
+#define PAGE_SEL_1       0x11
+#define FP_REJECTION_EN  0x04
 #define FIFO_WTM_ONE     0x01
 #define BDR_XL_26HZ      0x02
 #define FIFO_CONTINUOUS  0x06
@@ -68,7 +82,7 @@ static bool screen_on;
 static uint32_t guess_t, fed_t;
 static int16_t latest[3];
 /* A reset of the MCU leaves the sensor on whichever page it was. */
-static bool emb_open = true;
+static bool emb_open = true, have_count;
 static uint16_t last_count;
 static uint32_t steps, errors, samples, raises, lowers, overruns;
 static uint8_t gyro_odr;
@@ -141,10 +155,30 @@ static bool lsm_init(void)
 	wr(CTRL3_C, SW_RESET);
 	delay_ms(5);
 	wr(CTRL3_C, BDU_INC);
+	have_count = false;
+	int e = emb(true);
+	if (!e) {
+		e |= wr(EMB_FUNC_EN_A, 0);
+		e |= wr(EMB_FUNC_EN_B, 0);
+		e |= wr(PAGE_RW, PAGE_WRITE);
+		e |= wr(PAGE_SEL, PAGE_SEL_1);
+		e |= wr(PAGE_ADDRESS, PEDO_CMD_REG);
+		e |= wr(PAGE_VALUE, FP_REJECTION_EN);
+		e |= wr(PAGE_SEL, PAGE_SEL_0);
+		e |= wr(PAGE_RW, 0);
+		e |= wr(EMB_FUNC_EN_B, PEDO_ADV_EN);
+		e |= wr(EMB_FUNC_EN_A, PEDO_EN);
+		e |= wr(EMB_FUNC_INIT_A, STEP_DET_INIT);
+		uint8_t c[2];
+		if (!rd(STEP_COUNTER_L, c, 2)) {
+			last_count = (uint16_t)(c[0] | c[1] << 8);
+			have_count = true;
+		}
+	}
+	e |= emb(false);
+	if (e)
+		log_printf("hub: LSM6DSO pedometer setup failed\n");
 	wr(CTRL1_XL, XL_26HZ_8G);
-	if (!emb(true))
-		wr(EMB_FUNC_EN_A, PEDO_EN);
-	emb(false);
 	raise_init(&raise);
 	apply();
 	gpio_config(IRQ, 0, GPIO_INPUT, GPIO_PULL_NONE, 2);
@@ -163,7 +197,10 @@ static void read_steps(void)
 	if (r)
 		return;
 	uint16_t count = (uint16_t)(c[0] | c[1] << 8);
-	steps += (uint16_t)(count - last_count);
+	if (have_count)
+		steps += (uint16_t)(count - last_count);
+	else
+		have_count = true;
 	last_count = count;
 }
 
