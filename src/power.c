@@ -77,6 +77,8 @@ static bool lit_is_fixed, lit_shown;
 static struct off_wrist wrist;
 static enum off_wrist_state wrist_logged;
 static int wrist_forced = -1;
+/* The wake came from the wearer, not from a notification or the like. */
+static bool wake_worn = true;
 static uint32_t wrist_idle_ms = OFF_WRIST_STILL_MS, wrist_deep_ms = OFF_WRIST_DEEP_MS;
 
 void power_init(bool display, bool ui, bool hub)
@@ -198,6 +200,8 @@ static bool wrist_enabled(void)
 
 void power_on_wrist(const char *cause, uint32_t now)
 {
+	if (policy.awake)
+		wake_worn = true;
 	off_wrist_activity(&wrist, now);
 	wrist_log(cause);
 }
@@ -228,13 +232,20 @@ void power_off_wrist_no_contact(uint32_t now)
 	off_cause = NULL;
 }
 
+/* Awake for a notification or the like, the watch may still lie on a
+ * desk. */
+static bool wrist_awake(void)
+{
+	return policy.awake && wake_worn;
+}
+
 /* What holds it active, NULL if nothing does. */
 static const char *wrist_held(bool enabled)
 {
 	return wrist_forced == OFF_WRIST_ACTIVE ? "forced" :
 	       !setting_get(SETTING_OFF_WRIST)  ? "disabled" :
 	       !enabled                         ? "no sensor" :
-	       policy.awake                     ? "awake" :
+	       wrist_awake()                    ? "awake" :
 	       batt_cable()                     ? "charging" :
 						  NULL;
 }
@@ -242,7 +253,7 @@ static const char *wrist_held(bool enabled)
 enum off_wrist_state power_off_wrist_step(uint32_t now)
 {
 	bool enabled = wrist_enabled();
-	off_wrist_step(&wrist, enabled, policy.awake, batt_cable(), now, wrist_idle_ms,
+	off_wrist_step(&wrist, enabled, wrist_awake(), batt_cable(), now, wrist_idle_ms,
 		       wrist_deep_ms);
 	const char *held = wrist_held(enabled);
 	wrist_log(held ? held : "worn");
@@ -253,7 +264,7 @@ uint32_t power_off_wrist_next_ms(uint32_t now)
 {
 	if (wrist_forced >= 0)
 		return UINT32_MAX;
-	return off_wrist_next_ms(&wrist, wrist_enabled(), policy.awake, batt_cable(), now,
+	return off_wrist_next_ms(&wrist, wrist_enabled(), wrist_awake(), batt_cable(), now,
 				 wrist_idle_ms, wrist_deep_ms);
 }
 
@@ -824,6 +835,7 @@ enum power_change power_update(uint32_t *now_p)
 		const char *cause = policy.charger_wake ? "charger" :
 				    wake_cause          ? wake_cause :
 							  "other";
+		wake_worn = off_wrist_wake_worn(cause);
 		power_policy_woke(&policy, now);
 		if (have_ui)
 			stack_wake(now);

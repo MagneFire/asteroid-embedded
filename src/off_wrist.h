@@ -67,6 +67,11 @@ enum off_wrist_state off_wrist_step(struct off_wrist *s, bool enabled, bool awak
 uint32_t off_wrist_next_ms(const struct off_wrist *s, bool enabled, bool awake, bool charging,
 			   uint32_t now, uint32_t idle_ms, uint32_t deep_ms);
 
+/* Whether a wake for this cause means the watch is worn: not one for a
+ * notification, an alarm or pairing, which come to a watch on a desk
+ * too. */
+bool off_wrist_wake_worn(const char *cause);
+
 /* When to take an accelerometer sample asleep, apart from the state. */
 struct off_wrist_probe {
 	enum off_wrist_state state;

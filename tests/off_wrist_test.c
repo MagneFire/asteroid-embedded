@@ -453,6 +453,18 @@ static void first_sample(void)
 	CHECK(s.moved_pm == 0);
 }
 
+static void wake_worn(void)
+{
+	CHECK(off_wrist_wake_worn("touch"));
+	CHECK(off_wrist_wake_worn("tilt"));
+	CHECK(off_wrist_wake_worn("key"));
+	CHECK(off_wrist_wake_worn("other"));
+	CHECK(!off_wrist_wake_worn("notification"));
+	CHECK(!off_wrist_wake_worn("alarm"));
+	CHECK(!off_wrist_wake_worn("pairing"));
+	CHECK(off_wrist_wake_worn("companion"));
+}
+
 int main(void)
 {
 	tiers();
@@ -470,6 +482,7 @@ int main(void)
 	inverted();
 	probe();
 	first_sample();
+	wake_worn();
 	if (failures)
 		return 1;
 	puts("off_wrist_test: ok");

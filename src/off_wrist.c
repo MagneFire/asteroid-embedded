@@ -1,4 +1,5 @@
 #include "asteroid.h"
+#include <string.h>
 #include "off_wrist.h"
 
 /* A reference shorter than this, in the sensor's counts, is measured
@@ -201,4 +202,13 @@ uint32_t off_wrist_probe_next_ms(const struct off_wrist_probe *p, uint32_t now)
 		}
 	}
 	return next;
+}
+
+bool off_wrist_wake_worn(const char *cause)
+{
+	static const char *const unworn[] = { "notification", "alarm", "pairing" };
+	for (unsigned i = 0; i < sizeof unworn / sizeof *unworn; i++)
+		if (!strcmp(cause, unworn[i]))
+			return false;
+	return true;
 }
