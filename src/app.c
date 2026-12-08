@@ -43,11 +43,6 @@
 #define HR_HOLD_MS 60000
 /* How far one count of the crown scrolls. */
 #define CROWN_PX 4
-/* Asleep, one accelerometer sample tells a watch that was put down from
- * one that moved (see off_wrist_probe_due). A hub that is slow to give
- * one is let go after the wait, polled meanwhile. */
-#define PROBE_WAIT_MS 300
-#define PROBE_POLL_MS 50
 
 static const char wake_by_touch[] = "touch";
 static bool hands_cal_wanted;
@@ -351,7 +346,10 @@ static void probe_end(void)
 	hub_accel_hold(HUB_ACCEL_STILL, false);
 }
 
-/* A hub that answers at once gives the sample in the same pass. */
+/* Asleep, one accelerometer sample tells a watch that was put down from
+ * one that moved (see off_wrist_probe_due). A hub that answers at once
+ * gives it in the same pass; a slower one is polled until
+ * off_wrist_probe_expired. */
 static void probe(uint32_t now)
 {
 	struct off_wrist_probe p = probe_state(now);
@@ -371,7 +369,7 @@ static void probe(uint32_t now)
 	bool got = hub_accel(v);
 	if (got)
 		power_off_wrist_accel(v, now);
-	if (got || now - probe_t >= PROBE_WAIT_MS)
+	if (got || off_wrist_probe_expired(probe_t, now))
 		probe_end();
 }
 
@@ -883,7 +881,7 @@ bool app_key_down(void)
 static uint32_t probe_next_ms(uint32_t now)
 {
 	if (probing)
-		return PROBE_POLL_MS;
+		return off_wrist_probe_wait_ms(probe_t, now);
 	if (!have_hub)
 		return UINT32_MAX;
 	struct off_wrist_probe p = probe_state(now);

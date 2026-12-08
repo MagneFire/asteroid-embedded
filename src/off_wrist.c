@@ -212,3 +212,19 @@ bool off_wrist_wake_worn(const char *cause)
 			return false;
 	return true;
 }
+
+bool off_wrist_probe_expired(uint32_t started, uint32_t now)
+{
+	return now - started >= OFF_WRIST_PROBE_WAIT_MS;
+}
+
+uint32_t off_wrist_probe_wait_ms(uint32_t started, uint32_t now)
+{
+	uint32_t gone = now - started;
+	if (gone < OFF_WRIST_PROBE_FIRST_MS)
+		return OFF_WRIST_PROBE_FIRST_MS - gone;
+	uint32_t next = OFF_WRIST_PROBE_RETRY_MS -
+			(gone - OFF_WRIST_PROBE_FIRST_MS) % OFF_WRIST_PROBE_RETRY_MS;
+	uint32_t end = ms_left(started, OFF_WRIST_PROBE_WAIT_MS, now);
+	return next < end ? next : end;
+}

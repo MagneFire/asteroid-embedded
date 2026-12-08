@@ -25,6 +25,12 @@
  * watch picked up; and one this long before it goes deep. */
 #define OFF_WRIST_PROBE_MS   (5 * 60 * 1000u)
 #define OFF_WRIST_CONFIRM_MS 60000
+/* A hub that starts its accelerometer for the sample has none for the
+ * first 150-200 ms (tetra's EM7180 at 10 Hz): the first look after that,
+ * then one each retry until the probe gives up. */
+#define OFF_WRIST_PROBE_FIRST_MS 200
+#define OFF_WRIST_PROBE_RETRY_MS 100
+#define OFF_WRIST_PROBE_WAIT_MS  400
 
 enum off_wrist_state {
 	OFF_WRIST_ACTIVE,
@@ -93,4 +99,8 @@ struct off_wrist_probe {
 bool off_wrist_probe_due(const struct off_wrist_probe *p, uint32_t now);
 /* The time until one is due, UINT32_MAX if none or on the minute wake. */
 uint32_t off_wrist_probe_next_ms(const struct off_wrist_probe *p, uint32_t now);
+/* While a probe started at started waits for its sample: whether it
+ * gives up now, and the time until it looks again. */
+bool off_wrist_probe_expired(uint32_t started, uint32_t now);
+uint32_t off_wrist_probe_wait_ms(uint32_t started, uint32_t now);
 #endif

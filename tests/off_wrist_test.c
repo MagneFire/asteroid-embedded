@@ -465,6 +465,21 @@ static void wake_worn(void)
 	CHECK(off_wrist_wake_worn("companion"));
 }
 
+/* Waiting for a probe's sample: one look at 200 ms, then each 100 ms to 400. */
+static void probe_wait(void)
+{
+	uint32_t t = 0xfffffff0u, wakes = 0;
+	for (uint32_t now = t; !off_wrist_probe_expired(t, now); wakes++)
+		now += off_wrist_probe_wait_ms(t, now);
+	CHECK(wakes == 3);
+	CHECK(off_wrist_probe_wait_ms(t, t) == OFF_WRIST_PROBE_FIRST_MS);
+	CHECK(off_wrist_probe_wait_ms(t, t + 50) == 150);
+	CHECK(off_wrist_probe_wait_ms(t, t + 200) == 100);
+	CHECK(off_wrist_probe_wait_ms(t, t + 350) == 50);
+	CHECK(!off_wrist_probe_expired(t, t + OFF_WRIST_PROBE_WAIT_MS - 1));
+	CHECK(off_wrist_probe_wait_ms(t, t + OFF_WRIST_PROBE_WAIT_MS) == 1);
+}
+
 int main(void)
 {
 	tiers();
@@ -481,6 +496,7 @@ int main(void)
 	disabled_deep();
 	inverted();
 	probe();
+	probe_wait();
 	first_sample();
 	wake_worn();
 	if (failures)
