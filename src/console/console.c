@@ -684,6 +684,12 @@ static bool has_max17050(void)
 static void cmd_gauge(const char *args)
 {
 	uint32_t reg;
+#ifdef SOC_PMU_GAUGE
+	if (!has_max17050()) {
+		bcmpmu_gauge_command(args, say);
+		return;
+	}
+#endif
 	if (has_max17050() && !strcmp(args, "load")) {
 		say("gauge: cell model %s\n", gauge_model_load() ? "loaded" : "not loaded");
 		return;
@@ -2126,7 +2132,11 @@ static const struct command commands[] = {
 #endif
 	{ "gpio", "<pin> [= 0|1]", cmd_gpio },
 	{ "ldo", "<n> <uV> | off", cmd_ldo },
+#ifdef SOC_PMU_GAUGE
+	{ "gauge", "[keep on|off | cal]", cmd_gauge },
+#else
 	{ "gauge", "<reg>...", cmd_gauge },
+#endif
 	{ "i2c", "<bus> <sda> <scl> <func> <addr> <reg> [bytes]", cmd_i2c },
 #ifdef PMIC_VADC
 	{ "spi", "<qup> <mosi> <miso> <clk> <cs> <func> <reg> [bytes]", cmd_spi },

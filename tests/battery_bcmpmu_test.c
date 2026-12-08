@@ -1,5 +1,6 @@
 /* Safety and policy checks for the BCM59054 battery and charger driver. */
 #include <setjmp.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
 #include "soc/bcm23550/battery_bcmpmu.c"
@@ -115,6 +116,20 @@ bool bcmpmu_vbus_irq(void)
 bool display_showing(void)
 {
 	return showing;
+}
+
+static void say_nothing(const char *fmt, ...)
+{
+}
+
+static char said[128];
+
+static void say_captured(const char *fmt, ...)
+{
+	va_list ap;
+	va_start(ap, fmt);
+	vsnprintf(said, sizeof said, fmt, ap);
+	va_end(ap);
 }
 
 void bcmpmu_set_charger_cb(void (*fn)(uint8_t int1, uint8_t int2, uint8_t int3, uint8_t int4))
@@ -344,6 +359,19 @@ int main(void)
 	CHECK(sleep_ua == SLEEP_UA_LIT);
 	showing = false;
 
+	bcmpmu_gauge_command("keep on", say_nothing);
+	CHECK((regs[1][FG_OPMODE] & FG_OPMODE_STATES) == 0);
+	bcmpmu_gauge_command("keep off", say_nothing);
+	CHECK((regs[1][FG_OPMODE] & FG_OPMODE_STATES) == FG_STOP_IN_STATE0);
+
+	regs[1][FG_CTRL2] = FG_FAST_CAL;
+	regs[1][FG_OFFSET] = 0xff;
+	regs[1][FG_OFFSET + 1] = 0xfd;
+	uint32_t started = now;
+	bcmpmu_gauge_command("cal", say_captured);
+	CHECK((regs[1][FG_CTRL2] & FG_FAST_CAL) && now - started == FG_CAL_MS && !cal_pending);
+	CHECK(!strcmp(said, "gauge: offset -3 before calibration, -3 after 500 ms (a1 02)\n"));
+
 	/* Every cable change calibrates, without waiting in the poll; strobes keep the bit. */
 	adc_raw[0] = 853;
 	adc_raw[5] = 230;
@@ -352,7 +380,7 @@ int main(void)
 	for (int plug = 0; plug < 2; plug++) {
 		regs[1][FG_CTRL2] = 0;
 		setup_env(plug);
-		uint32_t started = now;
+		started = now;
 		step_poll(CABLE_POLL_MS);
 		CHECK(cal_pending && now == started + CABLE_POLL_MS &&
 		      (regs[1][FG_CTRL2] & FG_FAST_CAL));

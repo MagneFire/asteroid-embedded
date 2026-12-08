@@ -157,6 +157,10 @@ void bcmpmu_power_off(void);
  * callback. */
 void bcmpmu_poll_irqs(void);
 bool bcmpmu_vbus_present(void);
+#define SOC_PMU_GAUGE 1
+/* `gauge [keep on|off | cal]`: whether the gauge counts in PMU state 0,
+ * or a fast offset calibration. */
+void bcmpmu_gauge_command(const char *args, say_fn say);
 void bcmpmu_vbus_irq_init(void);
 bool bcmpmu_vbus_irq(void);
 void bcmpmu_set_charger_cb(void (*fn)(uint8_t int1, uint8_t int2, uint8_t int3, uint8_t int4));

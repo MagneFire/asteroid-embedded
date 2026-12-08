@@ -1,4 +1,5 @@
 /* The two tetra cells share the BCM59054 charger, thermistor and gauge. */
+#include <string.h>
 #include "asteroid.h"
 #include "display/display.h"
 
@@ -285,17 +286,22 @@ static bool gauge_start_cal(uint32_t now)
 	return true;
 }
 
-static void gauge_finish_cal(void)
+static void gauge_finish_cal(say_fn say)
 {
 	cal_pending = false;
 	int16_t after;
 	uint8_t control;
 	if (!cal_had_offset || !gauge_offset(&after) || bcmpmu_read(1, FG_CTRL2, &control)) {
 		log_printf("battery: gauge calibrated, offset not read\n");
+		if (say)
+			say("gauge: calibrated, offset not read\n");
 		return;
 	}
 	log_printf("battery: gauge offset %d before calibration, %d after (a1 %02x)\n", cal_before,
 		   after, control);
+	if (say)
+		say("gauge: offset %d before calibration, %d after %d ms (a1 %02x)\n", cal_before,
+		    after, FG_CAL_MS, control);
 }
 
 /* The vendor resets after its calibration at boot, which has left the
@@ -330,7 +336,11 @@ static int64_t ocv_charge(uint32_t mv)
 	return capacity;
 }
 
-/* Takes the coulomb counter's charge since its last latch. */
+static int64_t gauge_uas;
+static uint32_t gauge_counted_ms, gauge_sleep_ms;
+
+/* Takes the coulomb counter's charge since its last latch into the
+ * totals. */
 static bool gauge_latch(void)
 {
 	uint8_t counter[8];
@@ -348,6 +358,9 @@ static bool gauge_latch(void)
 	uint32_t sleep_ms = (uint32_t)((uint64_t)sleep * 1000000u / FG_SLEEP_MILLIHZ);
 	uint32_t elapsed = active * 1000000u / FG_MILLIHZ + sleep_ms;
 	sleep_ua = sleep_ua_next;
+	gauge_uas += (int64_t)accum * FG_SCALE * 1000 / FG_MILLIHZ;
+	gauge_counted_ms += active * 1000000u / FG_MILLIHZ;
+	gauge_sleep_ms += sleep_ms;
 	if (!elapsed)
 		return false;
 	average_ua = (int32_t)(delta * 1000 / elapsed);
@@ -554,7 +567,7 @@ static void battery_poll(void)
 		return;
 	uint32_t now = time_ms();
 	if (cal_pending && now - cal_at >= FG_CAL_MS)
-		gauge_finish_cal();
+		gauge_finish_cal(NULL);
 	if (polled && !force_poll && now - poll_at < poll_period())
 		return;
 	force_poll = false;
@@ -671,6 +684,52 @@ static void battery_sleep(bool on)
 	} else {
 		sleep_ua_next = SLEEP_UA_LIT;
 	}
+}
+
+static void gauge_calibrate(say_fn say)
+{
+	cal_pending = false;
+	if (!gauge_start_cal(time_ms())) {
+		say("gauge: calibration not started\n");
+		return;
+	}
+	delay_ms(FG_CAL_MS);
+	gauge_finish_cal(say);
+}
+
+void bcmpmu_gauge_command(const char *args, say_fn say)
+{
+	if (!pmu_ready || !gauge_ready) {
+		say("gauge: not set up\n");
+		return;
+	}
+	if (!strcmp(args, "cal")) {
+		gauge_calibrate(say);
+		return;
+	}
+	if (!strcmp(args, "keep on") || !strcmp(args, "keep off")) {
+		bool keep = !strcmp(args, "keep on");
+		if (bcmpmu_update(1, FG_OPMODE, FG_OPMODE_STATES, keep ? 0 : FG_STOP_IN_STATE0))
+			say("gauge: write failed\n");
+	} else if (*args) {
+		say("usage: gauge [keep on|off | cal]\n");
+		return;
+	}
+	uint8_t mode;
+	if (bcmpmu_read(1, FG_OPMODE, &mode)) {
+		say("gauge: read failed\n");
+		return;
+	}
+	if ((mode & FG_OPMODE_STATES) == FG_STOP_IN_STATE0)
+		say("gauge: stops in PMU state 0, taken as %ld uA there (a2 %02x)\n",
+		    (long)sleep_ua, mode);
+	else if (!(mode & FG_OPMODE_STATES))
+		say("gauge: counts in PMU state 0 too (a2 %02x)\n", mode);
+	else
+		say("gauge: a2 %02x\n", mode);
+	say("gauge: %ld mAs over %lu s counted, %lu s uncounted since boot\n",
+	    (long)(gauge_uas / 1000), (unsigned long)(gauge_counted_ms / 1000),
+	    (unsigned long)(gauge_sleep_ms / 1000));
 }
 
 static uint32_t battery_next_ms(void)
