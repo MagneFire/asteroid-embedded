@@ -924,7 +924,8 @@ pub extern "C" fn ui_clear_notifications() {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn ui_add_notification(
+pub unsafe extern "C" fn ui_insert_notification(
+    row: u32,
     id: i32,
     app: *const u8,
     app_len: u32,
@@ -944,7 +945,19 @@ pub unsafe extern "C" fn ui_add_notification(
         body: unsafe { text(body, body_len) },
         time: time as i32,
     };
-    with_ui(|ui| ui.notes.push(note));
+    with_ui(|ui| {
+        let row = (row as usize).min(ui.notes.row_count());
+        ui.notes.insert(row, note);
+    });
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn ui_remove_notification(row: u32) {
+    with_ui(|ui| {
+        if (row as usize) < ui.notes.row_count() {
+            ui.notes.remove(row as usize);
+        }
+    });
 }
 
 #[unsafe(no_mangle)]

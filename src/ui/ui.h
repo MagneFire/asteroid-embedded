@@ -23,8 +23,9 @@
  * it is over; ui_set_agenda the events of the day the Agenda app shows,
  * each with its index in the agenda, and ui_set_today today's events for
  * Today.
- * Notifications are set as a list, newest first; ui_show_notification
- * pops one of them up by id. Weather days start today, temperatures in
+ * Notifications are a list, newest first, changed a row at a time
+ * (ui_insert_notification at a row, ui_remove_notification) or cleared;
+ * ui_show_notification pops one of them up by id. Weather days start today, temperatures in
  * degrees Celsius, a volume below 0 is unknown. ui_set_ambient switches
  * the watchface to its always-on form; ui_slept cancels a countdown to
  * power off, reboot or forget the phone. The app panel shows the app set
@@ -230,9 +231,10 @@ void ui_set_ambient(bool ambient);
 void ui_slept(void);
 void ui_set_passkey(int32_t passkey);
 void ui_clear_notifications(void);
-void ui_add_notification(int32_t id, const char *app, uint32_t app_len, const char *summary,
-			 uint32_t summary_len, const char *body, uint32_t body_len,
-			 const char *icon, uint32_t icon_len, uint32_t time);
+void ui_insert_notification(uint32_t row, int32_t id, const char *app, uint32_t app_len,
+			    const char *summary, uint32_t summary_len, const char *body,
+			    uint32_t body_len, const char *icon, uint32_t icon_len, uint32_t time);
+void ui_remove_notification(uint32_t row);
 void ui_show_notification(int32_t id);
 void ui_hide_notification(void);
 void ui_set_media(const char *title, uint32_t title_len, const char *artist, uint32_t artist_len,

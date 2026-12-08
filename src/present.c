@@ -4,6 +4,7 @@
 #include "asteroid.h"
 #include "ui/ui.h"
 #include "ui/stack.h"
+#include "ui/note_list.h"
 #include "bt/bt.h"
 #include "notify/notify.h"
 #include "media/media.h"
@@ -177,6 +178,27 @@ static void show_weather(void)
 	ui_set_weather(w->city, strlen(w->city), n, ids, lo, hi);
 }
 
+static void present_notes(unsigned n)
+{
+	static struct note_list shown;
+	uint32_t seq[NOTIFY_MAX];
+	for (unsigned i = 0; i < n; i++)
+		seq[i] = notify_get(i)->seq;
+	struct note_op op;
+	while (note_list_next(&shown, seq, n, &op)) {
+		if (op.change == NOTE_CLEAR) {
+			ui_clear_notifications();
+		} else if (op.change == NOTE_REMOVE) {
+			ui_remove_notification(op.row);
+		} else {
+			const struct notification *e = notify_get(op.index);
+			ui_insert_notification(op.row, e->id, e->app, strlen(e->app), e->summary,
+					       strlen(e->summary), e->body, strlen(e->body),
+					       e->icon, strlen(e->icon), e->time);
+		}
+	}
+}
+
 /* A pairing code, a new notification or new media details. */
 void present_events(uint32_t now)
 {
@@ -199,15 +221,8 @@ void present_events(uint32_t now)
 		if ((top ? top->seq : 0) != shown_seq && have_haptics &&
 		    power_off_wrist() < OFF_WRIST_IDLE)
 			haptics_play(NULL, 0);
-		if (have_ui) {
-			ui_clear_notifications();
-			for (unsigned i = n; i--;) {
-				const struct notification *e = notify_get(i);
-				ui_add_notification(e->id, e->app, strlen(e->app), e->summary,
-						    strlen(e->summary), e->body, strlen(e->body),
-						    e->icon, strlen(e->icon), e->time);
-			}
-		}
+		if (have_ui)
+			present_notes(n);
 		/* Off the wrist a notification waits in the list, unseen,
 		 * with no buzz or wake. */
 		if (top && top->seq > newest_seq && power_off_wrist() >= OFF_WRIST_IDLE) {

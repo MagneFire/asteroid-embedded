@@ -926,9 +926,9 @@ int main(int argc, char **argv)
 	};
 	static const char *const icons[] = { "ios-chatbubbles", "ios-mail", "ios-calendar" };
 	for (int i = 0; i < 3; i++)
-		ui_add_notification(i + 1, apps[i], strlen(apps[i]), summaries[i],
-				    strlen(summaries[i]), bodies[i], strlen(bodies[i]), icons[i],
-				    strlen(icons[i]), 1000000 - 600 * (i + 1));
+		ui_insert_notification(i, i + 1, apps[i], strlen(apps[i]), summaries[i],
+				       strlen(summaries[i]), bodies[i], strlen(bodies[i]), icons[i],
+				       strlen(icons[i]), 1000000 - 600 * (i + 1));
 	int32_t ids[] = { 800, 500, 801, 600, 211 }, lo[] = { 4, 3, 1, -2, 0 },
 		hi[] = { 11, 9, 7, 3, 5 };
 	ui_set_weather("Amsterdam", 9, 5, ids, lo, hi);
@@ -999,9 +999,9 @@ int main(int argc, char **argv)
 	for (size_t i = 0; i < sizeof(body); i++)
 		body[i] = "Numbers for week 45 are in, 12% above plan. "[i % 44];
 	for (int i = 3; i < 20; i++)
-		ui_add_notification(i + 1, apps[1], strlen(apps[1]), summary, sizeof(summary), body,
-				    sizeof(body), icons[1], strlen(icons[1]),
-				    1000000 - 600 * (i + 1));
+		ui_insert_notification(i, i + 1, apps[1], strlen(apps[1]), summary, sizeof(summary),
+				       body, sizeof(body), icons[1], strlen(icons[1]),
+				       1000000 - 600 * (i + 1));
 	if (ui_has_panel(UI_PANEL_LEFT)) {
 		shot(UI_PANEL_LEFT, "notes-full");
 		/* Its actions pulled down from the top, Snooze's times, and back. */
