@@ -256,6 +256,9 @@ static const uint16_t kproc_save_offs[] = {
 };
 
 static bool memc_ap_low;
+#define MM_USER_DISPLAY BIT(0)
+#define MM_USER_V3D     BIT(1)
+static uint32_t mm_users = MM_USER_DISPLAY;
 static bool pwrmgr_ready, mm_on = true, mm_saved, mm_good = true, mm_volt, touch_wakes = true;
 /* A plain wait until full dormant is chosen. */
 static enum idle_level idle_limit = IDLE_WFI;
@@ -528,7 +531,7 @@ static bool mm_island_up(void)
 
 /* A failed power-up keeps the island on and the last good snapshot, so a
  * later power-down does not save a half-restored manager over it. */
-bool pwrmgr_mm_active(bool on)
+static bool mm_set_active(bool on)
 {
 	if (on == mm_on && (mm_good || !on))
 		return mm_good;
@@ -558,6 +561,32 @@ bool pwrmgr_mm_active(bool on)
 	var500m_override(false);
 	pll1_8phase(PLL1_8PH_MM, false);
 	return true;
+}
+
+static bool mm_user(uint32_t user, bool on)
+{
+	if (on) {
+		mm_users |= user;
+		if (!mm_set_active(true)) {
+			mm_users &= ~user;
+			return false;
+		}
+		return true;
+	}
+	mm_users &= ~user;
+	if (!mm_users)
+		return mm_set_active(false);
+	return true;
+}
+
+bool pwrmgr_mm_active(bool on)
+{
+	return mm_user(MM_USER_DISPLAY, on);
+}
+
+bool pwrmgr_mm_v3d(bool on)
+{
+	return mm_user(MM_USER_V3D, on);
 }
 
 static void spare_power_status(uint32_t mode)

@@ -42,6 +42,7 @@
 #define MM_TECTL_BASE  0x3c002000u
 #define MM_CFG_BASE    0x3c004000u
 #define AXIPV_BASE     0x3c006000u
+#define V3D_BASE       0x3c00b000u
 #define DSI0_BASE      0x3c200000u
 #define UARTB_BASE     0x3e000000u
 #define UARTB2_BASE    0x3e001000u
@@ -89,6 +90,7 @@
 #define IRQ_GPIO2        146u
 #define IRQ_GPIO3        145u
 #define IRQ_HSOTG_WAKEUP 160u
+#define IRQ_V3D          180u
 #define IRQ_DSI0         186u
 #define IRQ_BSC3         201u
 #define IRQ_BSC4         202u
@@ -138,6 +140,7 @@ void cpu_clock_freq_volt(void);
  * not load. Its island has to be on. */
 bool ccu_freq_volt(uint32_t ccu);
 bool pwrmgr_mm_active(bool on);
+bool pwrmgr_mm_v3d(bool on);
 #define PLL1_8PH_MM   BIT(0)
 #define PLL1_8PH_EMMC BIT(1)
 /* A user of PLL1's 8-phase output; it stops when the last one goes. */

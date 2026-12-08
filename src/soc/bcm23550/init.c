@@ -39,6 +39,8 @@ void soc_memory_map(void)
 	mmu_map(DRAM_BASE, DRAM_END, MMU_RAM);
 	mmu_map(RAMOOPS_BASE & ~0xfffffu, (RAMOOPS_BASE + RAMOOPS_SIZE + 0xfffffu) & ~0xfffffu,
 		MMU_RAM_UNCACHED);
+	/* What the V3D reads and writes, which it does not see through the cache. */
+	mmu_map(GPU_BASE, GPU_BASE + GPU_SIZE, MMU_RAM_UNCACHED);
 	/* The hub with the memory the restart reason is in, the always-on
 	 * blocks, multimedia, the slave and master peripherals and the
 	 * processor's own. */
