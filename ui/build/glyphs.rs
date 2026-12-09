@@ -32,7 +32,7 @@ impl Chars {
             Chars::Text => (' '..='~')
                 .chain('À'..='ÿ')
                 .filter(|&c| c != '×' && c != '÷')
-                .chain("°‘’“”–—…•€●".chars())
+                .chain("°‘’“”–—…•€●\u{fffd}".chars())
                 .collect(),
             Chars::Only(s) => s.chars().chain([' ']).collect(),
         };
@@ -60,13 +60,15 @@ impl OutlinePen for Flatten {
     }
 }
 
-/// fonts.rs: FONTS, every face and its other families.
-pub fn write(out: &std::path::Path, faces: &[Face]) {
+/// fonts.rs: FONTS, every face and its other families, and TEXT_CHARS, the characters every
+/// text face has, which it returns.
+pub fn write(out: &std::path::Path, faces: &[Face]) -> std::collections::BTreeSet<char> {
     let mut rust = String::from(
         "use i_slint_core::graphics::{BitmapFont, BitmapGlyph, BitmapGlyphs};\n\
          use i_slint_core::slice::Slice;\n",
     );
     let mut fonts = Vec::new();
+    let mut text_chars: Option<Vec<char>> = None;
     for (n, face) in faces.iter().enumerate() {
         let data = std::fs::read(format!("fonts/{}", face.file)).unwrap();
         let font = FontRef::new(&data).unwrap();
@@ -135,6 +137,15 @@ pub fn write(out: &std::path::Path, faces: &[Face]) {
         writeln!(rust, "static SIZES_{n}: [BitmapGlyphs; 1] = [BitmapGlyphs {{ pixel_size: {}, glyph_data: Slice::from_slice(&GLYPHS_{n}) }}];", face.px as i16).unwrap();
         // Sorted, as the list is: a code point's position is its glyph's.
         writeln!(rust, "static MAP_{n}: [char; {}] = {chars:?};", chars.len()).unwrap();
+        if let Chars::Text = face.chars {
+            match &text_chars {
+                None => {
+                    writeln!(rust, "pub static TEXT_CHARS: &[char] = &MAP_{n};").unwrap();
+                    text_chars = Some(chars.clone());
+                }
+                Some(first) => assert_eq!(first, &chars, "{} lacks text characters", face.file),
+            }
+        }
         let m = font.metrics(Size::unscaled(), LocationRef::default());
         for family in std::iter::once(&face.family).chain(face.also) {
             fonts.push(format!(
@@ -158,4 +169,5 @@ pub fn write(out: &std::path::Path, faces: &[Face]) {
     )
     .unwrap();
     std::fs::write(out.join("fonts.rs"), rust).unwrap();
+    text_chars.unwrap().into_iter().collect()
 }

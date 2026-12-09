@@ -16,6 +16,8 @@ use skrifa::{FontRef, MetadataProvider};
 use std::fmt::Write as _;
 use std::path::PathBuf;
 
+#[path = "build/fold.rs"]
+mod fold;
 #[path = "build/glyphs.rs"]
 mod glyphs;
 #[path = "build/icons.rs"]
@@ -216,7 +218,8 @@ fn main() {
             &leave_out,
             &icon_files(&out),
         );
-        glyphs::write(&out, MCU_FACES);
+        let chars = glyphs::write(&out, MCU_FACES);
+        fold::write(&out, &chars);
     }
     println!("cargo:rerun-if-changed=fonts");
     println!("cargo:rerun-if-changed=icons");

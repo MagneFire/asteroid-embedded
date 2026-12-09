@@ -910,12 +910,15 @@ unsafe fn text(p: *const u8, len: u32) -> slint::SharedString {
         return slint::SharedString::new();
     }
     let bytes = unsafe { core::slice::from_raw_parts(p, len as usize) };
-    match core::str::from_utf8(bytes) {
-        Ok(s) => s.into(),
-        Err(e) => core::str::from_utf8(&bytes[..e.valid_up_to()])
-            .unwrap_or("")
-            .into(),
+    let s = match core::str::from_utf8(bytes) {
+        Ok(s) => s,
+        Err(e) => core::str::from_utf8(&bytes[..e.valid_up_to()]).unwrap_or(""),
+    };
+    #[cfg(feature = "mcu")]
+    if let Some(folded) = crate::fonts::fold(s) {
+        return folded.into();
     }
+    s.into()
 }
 
 fn note_icon(name: &str) -> slint::SharedString {
