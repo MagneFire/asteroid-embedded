@@ -52,7 +52,7 @@ static UI: Static<Option<Ui>> = Static(UnsafeCell::new(None));
 /// The fonts text is drawn with, scaled to whatever size it asks for, registered in the font
 /// context all windows share before any text is laid out.
 #[cfg(not(feature = "mcu"))]
-static FONTS: [&[u8]; 11] = [
+pub(crate) static FONTS: [&[u8]; 11] = [
     include_bytes!("../fonts/NotoSans-Light.ttf"),
     include_bytes!("../fonts/NotoSans-Bold.ttf"),
     include_bytes!("../fonts/NotoSans-SemiCondensedLight.ttf"),
@@ -364,9 +364,17 @@ pub unsafe extern "C" fn ui_init(
         let fonts = i_slint_core::context::with_global_context(
             || Err(PlatformError::NoPlatform),
             |ctx| {
+                let mut fonts = ctx.font_context().borrow_mut();
                 FONTS
                     .iter()
-                    .for_each(|font| ctx.font_context().borrow_mut().register_static_font(font))
+                    .for_each(|font| fonts.register_static_font(font));
+                #[cfg(feature = "fallback-fonts")]
+                {
+                    crate::fallback::FONTS
+                        .iter()
+                        .for_each(|(_, font)| fonts.register_static_font(font));
+                    crate::fallback::chain(&mut fonts.collection);
+                }
             },
         );
         if fonts.is_err() {

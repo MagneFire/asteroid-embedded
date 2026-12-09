@@ -13,6 +13,7 @@ path = "src/lib.rs"
 slint = { version = "1.19.0", default-features = false, features = ["compat-1-2", "unsafe-single-threaded", "libm", "renderer-software"] }
 i-slint-renderer-software = { version = "=1.19.0", default-features = false, features = ["experimental"] }
 i-slint-core = { version = "=1.19.0", default-features = false }
+i-slint-common = { version = "=1.19.0", default-features = false, features = ["shared-fontique"], optional = true }
 embedded-alloc = { version = "0.7.0", default-features = false, features = ["tlsf"] }
 zeno = { version = "0.3.3", default-features = false, features = ["eval", "libm"], optional = true }
 critical-section = { version = "1.2.0", features = ["restore-state-u32"] }
@@ -22,9 +23,12 @@ libm = { version = "0.2.16", default-features = false }
 unexpected_cfgs = { level = "warn", check-cfg = ["cfg(paint_counts)"] }
 
 [features]
-default = ["outlines"]
+default = ["outlines", "fallback-fonts"]
 # Text and icons drawn from their outlines at run time: the Cortex-A build.
 outlines = ["i-slint-renderer-software/systemfonts", "dep:zeno"]
+# Characters the UI's fonts lack drawn from fonts for CJK, Hangul, Arabic, Hebrew, Thai,
+# Devanagari, symbols and emoji.
+fallback-fonts = ["outlines", "dep:i-slint-common"]
 # The Cortex-M build: one window drawn line by line, text and icons from distance fields made at
 # build time.
 mcu = []

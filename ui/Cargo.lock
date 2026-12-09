@@ -118,6 +118,7 @@ version = "0.1.0"
 dependencies = [
  "critical-section",
  "embedded-alloc",
+ "i-slint-common",
  "i-slint-core",
  "i-slint-renderer-software",
  "libm",

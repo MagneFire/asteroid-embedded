@@ -72,18 +72,22 @@ jobs:
           toolchain: 1.99.1
           targets: ${{ matrix.rust-target }}
           components: clippy, rustfmt
-      # Corrosion picks the cargo target directory inside the build directory.
+      # Corrosion picks the cargo target directory inside the build directory; just test-ui
+      # builds in build/ui-test.
       - uses: Swatinem/rust-cache@v2.9.3
         with:
           workspaces: ui
           cache-directories: |
             build/${{ matrix.soc }}/cargo
             build/${{ matrix.soc }}/clippy
+            build/ui-test
           key: ${{ matrix.soc }}
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo fetch --locked --manifest-path ui/Cargo.toml
       - run: just build ${{ matrix.soc }}
       - run: just lint-ui ${{ matrix.soc }}
+      - if: matrix.soc == 'qcom'
+        run: just test-ui
       - name: Size
         run: |
           {

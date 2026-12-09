@@ -1,0 +1,190 @@
+// The fonts text falls back to for characters the UI's own fonts lack.
+use i_slint_common::sharedfontique::fontique::{Collection, GenericFamily};
+
+/// The family text falls back to first, for the characters of the languages written in Latin,
+/// Greek and Cyrillic.
+const FIRST: &str = "Noto Sans";
+
+/// Each family and its font, in the order text falls back to them.
+pub(crate) static FONTS: [(&str, &[u8]); 10] = [
+    (
+        "Noto Sans SC",
+        include_bytes!("../fonts/NotoSansSC-Regular.otf"),
+    ),
+    (
+        "Noto Sans KR",
+        include_bytes!("../fonts/NotoSansKR-Regular.otf"),
+    ),
+    (
+        "Noto Sans Arabic",
+        include_bytes!("../fonts/NotoSansArabic-Regular.ttf"),
+    ),
+    (
+        "Noto Sans Hebrew",
+        include_bytes!("../fonts/NotoSansHebrew-Regular.ttf"),
+    ),
+    (
+        "Noto Sans Thai",
+        include_bytes!("../fonts/NotoSansThai-Regular.ttf"),
+    ),
+    (
+        "Noto Sans Devanagari",
+        include_bytes!("../fonts/NotoSansDevanagari-Regular.ttf"),
+    ),
+    (
+        "Noto Sans Symbols 2",
+        include_bytes!("../fonts/NotoSansSymbols2-Regular.ttf"),
+    ),
+    (
+        "Noto Sans Symbols",
+        include_bytes!("../fonts/NotoSansSymbols-Regular.ttf"),
+    ),
+    (
+        "Noto Sans Math",
+        include_bytes!("../fonts/NotoSansMath-Regular.ttf"),
+    ),
+    (
+        "Noto Emoji",
+        include_bytes!("../fonts/NotoEmoji-Regular.ttf"),
+    ),
+];
+
+/// Points the generic families, which Slint appends to every text's own family, at the fonts
+/// above, once they are registered.
+pub(crate) fn chain(collection: &mut Collection) {
+    let families: alloc::vec::Vec<_> = core::iter::once(FIRST)
+        .chain(FONTS.iter().map(|(family, _)| *family))
+        .filter_map(|family| collection.family_id(family))
+        .collect();
+    for generic in [
+        GenericFamily::SansSerif,
+        GenericFamily::SystemUi,
+        GenericFamily::UiSansSerif,
+    ] {
+        collection.set_generic_families(generic, families.iter().copied());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    extern crate std;
+    use super::*;
+    use alloc::sync::Arc;
+    use alloc::vec::Vec;
+    use i_slint_common::sharedfontique::fontique::{Blob, CollectionOptions, FamilyId};
+    use i_slint_common::sharedfontique::skrifa::{FontRef, MetadataProvider, string::StringId};
+
+    /// The UI's fonts and the fallback fonts registered and chained as the firmware does it,
+    /// with each family's fonts.
+    fn collection() -> (Collection, Vec<(FamilyId, &'static [u8])>) {
+        let mut collection = Collection::new(CollectionOptions {
+            shared: false,
+            system_fonts: false,
+        });
+        let mut faces = Vec::new();
+        let all = crate::watch::FONTS
+            .iter()
+            .copied()
+            .chain(FONTS.iter().map(|(_, font)| *font));
+        for font in all {
+            for (family, _) in collection.register_fonts(Blob::new(Arc::new(font)), None) {
+                faces.push((family, font));
+            }
+        }
+        chain(&mut collection);
+        (collection, faces)
+    }
+
+    #[test]
+    fn every_family_is_chained() {
+        let (mut collection, _) = collection();
+        let chained: Vec<_> = collection
+            .generic_families(GenericFamily::SansSerif)
+            .collect();
+        let names: Vec<_> = chained
+            .iter()
+            .map(|id| alloc::string::String::from(collection.family_name(*id).unwrap_or_default()))
+            .collect();
+        let want: Vec<_> = core::iter::once(FIRST)
+            .chain(FONTS.iter().map(|(family, _)| *family))
+            .collect();
+        assert_eq!(names, want);
+        for generic in [GenericFamily::SystemUi, GenericFamily::UiSansSerif] {
+            assert!(
+                collection
+                    .generic_families(generic)
+                    .eq(chained.iter().copied())
+            );
+        }
+    }
+
+    #[test]
+    fn no_character_missing() {
+        let (mut collection, faces) = collection();
+        let chained: Vec<_> = collection
+            .generic_families(GenericFamily::SansSerif)
+            .collect();
+        let samples = [
+            "Zażółć gęślą jaźń. Árvíztűrő tükörfúrógép. Şoşea, ţară, Øresund, Straße, ĳ",
+            "Ελληνικά: Γειά σου κόσμε",
+            "Кириллица: Съешь же ещё этих мягких булок. Ґанок, Ўзбек, Ђорђе",
+            "Tiếng Việt: Người ta không thể đặt chân xuống cùng một dòng sông hai lần",
+            "° · × ÷ – — … − ∞ € £ ¥ ₹ ‘’ “” • → ← ↑ ↓ ≤ ≥ ≠ ± ™ © ®",
+            "中文：今天天气很好，我们去公园吧。",
+            "日本語：今日は良い天気ですね。カタカナとひらがな。",
+            "한국어: 안녕하세요, 오늘 날씨가 좋네요.",
+            "العربية: مرحبا بالعالم",
+            "עברית: שלום עולם",
+            "ภาษาไทย: สวัสดีชาวโลก",
+            "हिन्दी: नमस्ते दुनिया",
+            "★ ☆ ♥ ♪ ☀ ☁ ☂ ✓ ✗ ■ □ ▲ ◆ ⌚ ⏰ ⚡",
+            "😀 👍 ❤ 🎉 🔥 🙏 👨‍👩‍👧 🏳️‍🌈 🇳🇱",
+        ];
+        let mut missing = Vec::new();
+        for c in samples.iter().flat_map(|s| s.chars()) {
+            if c == ' ' || ('\u{fe00}'..='\u{fe0f}').contains(&c) || c == '\u{200d}' {
+                continue;
+            }
+            let found = chained.iter().any(|id| {
+                faces.iter().any(|(family, font)| {
+                    family == id && FontRef::new(font).unwrap().charmap().map(c).is_some()
+                })
+            });
+            if !found {
+                missing.push(c);
+            }
+        }
+        assert!(missing.is_empty(), "no font has {missing:?}");
+    }
+
+    /// The UI's own fonts are cut down to a few character sets: each keeps what the UI and the
+    /// languages written in Latin, Greek and Cyrillic draw with it.
+    #[test]
+    fn own_fonts_keep_their_characters() {
+        let noto = "AÿĀžƀɏ ǅ ș ț ΆΩω ЁЯёяЄҐѢ Ằẻ ỹ ° · × ÷ – — … ‘ ’ “ ” • € − ™ ◌ fi\r";
+        let roboto = "0123456789: hms AMP\r";
+        let has = |font: &[u8], c: char| FontRef::new(font).unwrap().charmap().map(c).is_some();
+        let mut checked = (0, 0);
+        for font in crate::watch::FONTS {
+            let family: std::string::String = FontRef::new(font)
+                .unwrap()
+                .localized_strings(StringId::FAMILY_NAME)
+                .english_or_first()
+                .unwrap()
+                .chars()
+                .collect();
+            let want = if family.starts_with("Noto Sans") {
+                checked.0 += 1;
+                noto
+            } else if family == "Roboto" {
+                checked.1 += 1;
+                roboto
+            } else {
+                continue;
+            };
+            let missing: Vec<_> = want.chars().filter(|&c| !has(font, c)).collect();
+            assert!(missing.is_empty(), "{family} lacks {missing:?}");
+        }
+        assert_eq!(checked, (8, 2));
+    }
+}

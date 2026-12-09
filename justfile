@@ -28,6 +28,10 @@ build soc *flags:
 test:
     cmake --workflow test
 
+# Host tests of the UI: the Cortex-A build's fonts
+test-ui:
+    cd ui && cargo test --lib --target "$(rustc --print host-tuple)" --target-dir ../build/ui-test
+
 # Boot a SoC's image over fastboot, wait for the reboot, show the log
 run soc="qcom" *flags: (build soc)
     {{python}} tools/run.py --soc {{soc}} {{flags}}

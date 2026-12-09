@@ -10,6 +10,8 @@ compile_error!(
 
 #[cfg(feature = "mcu")]
 mod arc;
+#[cfg(feature = "fallback-fonts")]
+mod fallback;
 #[cfg(feature = "mcu")]
 mod fonts;
 #[cfg_attr(feature = "mcu", path = "icon_fields.rs")]
@@ -27,7 +29,7 @@ use core::panic::PanicInfo;
 use embedded_alloc::TlsfHeap;
 
 #[cfg(not(feature = "mcu"))]
-#[global_allocator]
+#[cfg_attr(not(test), global_allocator)]
 static HEAP: TlsfHeap = TlsfHeap::empty();
 
 #[cfg(not(feature = "mcu"))]
@@ -81,7 +83,7 @@ unsafe impl core::alloc::GlobalAlloc for Counted {
 }
 
 #[cfg(feature = "mcu")]
-#[global_allocator]
+#[cfg_attr(not(test), global_allocator)]
 static HEAP: Counted = Counted {
     heap: TlsfHeap::empty(),
     used: core::cell::Cell::new(0),
