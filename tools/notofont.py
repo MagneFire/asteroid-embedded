@@ -3,45 +3,156 @@
 # requires-python = ">=3.11"
 # dependencies = ["fonttools==4.68.0"]
 # ///
-"""Make a Noto Sans width style selectable on its own: Slint picks fonts by family and weight but
-not by width, and Noto's condensed styles share the family "Noto Sans". Each static font given is
-cut down to Latin, Greek and Cyrillic without hinting, which the renderer does not use, renamed
-to the family "Noto Sans <style>" and written to ui/fonts.
+"""Make the fonts in ui/fonts from the upstream files ui/fonts/sources.toml names, checked by
+their sha256 and kept in build/fonts. Each font is cut down to the characters of its sets
+without hinting, which the renderer does not use. A variable font is first pinned to one
+instance. A font given a family is renamed to it: Slint picks fonts by family and weight but not
+by width, so each Noto Sans width style gets a family of its own, and an instance is named
+after its family alone rather than the default instance of its axes.
 
-  tools/notofont.py NotoSans-SemiCondensedLight.ttf...
+  tools/notofont.py [NotoSansThai-Regular.ttf...]
 """
 
-import os, sys
+import hashlib, io, os, sys, tomllib, urllib.request, zipfile
 from fontTools import subset
 from fontTools.ttLib import TTFont
+from fontTools.varLib import instancer
 
 ROOT = os.path.join(os.path.dirname(__file__), "..")
-RANGES = [
-    (0x20, 0x24F),
-    (0x370, 0x3FF),
-    (0x400, 0x4FF),
-    (0x2000, 0x206F),
-    (0x20AC, 0x20AC),
-    (0x2122, 0x2122),
-]
+FONTS = os.path.join(ROOT, "ui/fonts")
+CACHE = os.path.join(ROOT, "build/fonts")
 
-for path in sys.argv[1:]:
-    font = TTFont(path)
+
+def span(first, last):
+    return set(range(first, last + 1))
+
+
+def codec(encoding, first_row, last_row):
+    """The characters of rows first_row to last_row of a double-byte EUC character set."""
+    chars = set()
+    for row in range(first_row, last_row + 1):
+        for cell in range(0xA1, 0xFF):
+            try:
+                text = bytes([row, cell]).decode(encoding)
+            except UnicodeDecodeError:
+                continue
+            chars.update(map(ord, text))
+    return chars
+
+
+# Tab, line feed and carriage return, which upstream maps to empty glyphs.
+CONTROLS = {0x09, 0x0A, 0x0D}
+# Unicode blocks, by name as the Unicode standard has them.
+LATIN = CONTROLS | span(0x20, 0x7E) | span(0xA0, 0x24F) | span(0x2B0, 0x2FF)
+COMBINING = span(0x300, 0x36F)
+GREEK = span(0x370, 0x3FF)
+CYRILLIC = span(0x400, 0x52F)
+LATIN_ADDITIONAL = span(0x1E00, 0x1EFF)
+PUNCTUATION = span(0x2000, 0x206F) | span(0x2070, 0x209F) | span(0x20A0, 0x20CF)
+LETTERLIKE = span(0x2100, 0x214F) | span(0x2150, 0x218F)
+ARROWS = span(0x2190, 0x21FF) | span(0x27F0, 0x27FF) | span(0x2900, 0x297F)
+MATH = span(0x2200, 0x22FF)
+TECHNICAL = span(0x2300, 0x23FF)
+ENCLOSED = span(0x2460, 0x24FF)
+BOXES = span(0x2500, 0x257F) | span(0x2580, 0x259F)
+GEOMETRIC = span(0x25A0, 0x25FF)
+MISC_SYMBOLS = span(0x2600, 0x26FF) | span(0x2700, 0x27BF) | span(0x2B00, 0x2BFF)
+LIGATURES = span(0xFB00, 0xFB06)
+SPECIALS = span(0xFFF0, 0xFFFF)
+CJK_PUNCTUATION = span(0x3000, 0x303F) | span(0xFF00, 0xFFEF)
+KANA = span(0x3040, 0x309F) | span(0x30A0, 0x30FF) | span(0x31F0, 0x31FF)
+HANGUL_JAMO = span(0x3130, 0x318F)
+# What shaping a complex script asks of its font beyond the script's own block.
+JOINERS = {0x200C, 0x200D, 0x25CC}
+
+# Text in the languages written in Latin, Greek or Cyrillic today, Vietnamese included.
+TEXT = LATIN | COMBINING | GREEK | CYRILLIC | LATIN_ADDITIONAL | PUNCTUATION
+TEXT |= LETTERLIKE | ARROWS | MATH | GEOMETRIC | LIGATURES | SPECIALS
+ARABIC = span(0x600, 0x6FF) | span(0x750, 0x77F) | span(0xFB50, 0xFDFF) | span(0xFE70, 0xFEFF)
+SYMBOLS = ARROWS | MATH | TECHNICAL | ENCLOSED | BOXES | GEOMETRIC | MISC_SYMBOLS | LETTERLIKE
+
+SETS = {
+    "text": TEXT,
+    "latin-1": CONTROLS | span(0x20, 0x7E) | span(0xA0, 0xFF),
+    # The hanzi of GB 2312 level 1 and the kanji of JIS X 0208 level 1, with the kana.
+    "cjk": codec("gb2312", 0xB0, 0xD7) | codec("euc_jp", 0xB0, 0xCF) | KANA | CJK_PUNCTUATION,
+    # The 2350 syllables of KS X 1001.
+    "hangul": codec("euc_kr", 0xB0, 0xC8) | HANGUL_JAMO | CJK_PUNCTUATION,
+    "arabic": ARABIC | JOINERS,
+    "hebrew": span(0x590, 0x5FF) | span(0xFB1D, 0xFB4F) | JOINERS,
+    "thai": span(0xE00, 0xE7F) | JOINERS,
+    "devanagari": span(0x900, 0x97F) | span(0xA8E0, 0xA8FF) | JOINERS,
+    "math": MATH,
+    "symbols": SYMBOLS,
+}
+
+
+def fetch(source, member):
+    os.makedirs(CACHE, exist_ok=True)
+    path = os.path.join(CACHE, source["sha256"])
+    if os.path.exists(path):
+        with open(path, "rb") as f:
+            data = f.read()
+    else:
+        print(f"fetching {source['url']}")
+        with urllib.request.urlopen(source["url"]) as response:
+            data = response.read()
+    if hashlib.sha256(data).hexdigest() != source["sha256"]:
+        sys.exit(f"{source['url']}: sha256 differs from sources.toml")
+    if not os.path.exists(path):
+        with open(path, "wb") as f:
+            f.write(data)
+    if member:
+        with zipfile.ZipFile(path) as archive:
+            return TTFont(io.BytesIO(archive.read(member)), recalcTimestamp=False)
+    return TTFont(path, recalcTimestamp=False)
+
+
+def rename(font, family):
     names = font["name"]
-    style = names.getDebugName(17) or names.getDebugName(2)
-    family = "Noto Sans " + style
-    opts = subset.Options()
-    opts.name_IDs = [0, 1, 2, 3, 4, 5, 6, 13, 14]
-    opts.layout_features = ["*"]
-    opts.hinting = False
-    sub = subset.Subsetter(opts)
-    sub.populate(unicodes=[c for a, b in RANGES for c in range(a, b + 1)])
-    sub.subset(font)
+    ps = family.replace(" ", "") + "-Regular"
+    for nid in (16, 17, 21, 22, 25):
+        names.removeNames(nameID=nid)
     for rec in names.names:
-        if rec.nameID == 1 or rec.nameID == 4:
+        if rec.nameID in (1, 4):
             rec.string = family
         elif rec.nameID == 2:
             rec.string = "Regular"
-    out = os.path.join(ROOT, "ui/fonts", os.path.basename(path))
+        elif rec.nameID == 6:
+            rec.string = ps
+        elif rec.nameID == 3:
+            rec.string = f"{rec.toUnicode().split(';')[0]};{ps}"
+
+
+def make(entry, sources):
+    font = fetch(sources[entry["source"]], entry.get("member"))
+    if "fvar" in font:
+        font = instancer.instantiateVariableFont(font, entry["axes"])
+    opts = subset.Options()
+    opts.name_IDs = ["*"]
+    opts.name_languages = ["*"]
+    opts.hinting = False
+    opts.notdef_outline = True
+    sub = subset.Subsetter(opts)
+    wanted = set()
+    for name in entry["chars"]:
+        wanted |= set(font.getBestCmap()) if name == "all" else SETS[name]
+    sub.populate(unicodes=wanted)
+    sub.subset(font)
+    if "family" in entry:
+        rename(font, entry["family"])
+    out = os.path.join(FONTS, entry["file"])
     font.save(out)
-    print(f"{out}: {family}, {os.path.getsize(out)} bytes")
+    names = font["name"]
+    print(
+        f"{entry['file']}: {names.getDebugName(1)} {font['OS/2'].usWeightClass}, "
+        f"{len(font.getBestCmap())} characters, {os.path.getsize(out)} bytes"
+    )
+
+
+with open(os.path.join(FONTS, "sources.toml"), "rb") as f:
+    manifest = tomllib.load(f)
+only = set(sys.argv[1:])
+for entry in manifest["font"]:
+    if not only or entry["file"] in only:
+        make(entry, manifest["source"])

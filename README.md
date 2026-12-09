@@ -120,5 +120,7 @@ Third-party code and assets keep their respective licenses:
 - **Slint** (`third_party/slint`): GPL-3.0-only
 - **5x12 console font** (`src/display/font5x12.h`, from AOSP): BSD
 - **FlatMesh geometry** (`src/display/flatmesh_geometry.h`, from `qml-asteroid`): BSD-3-Clause
-- **Fonts** (`ui/fonts/`): Noto Sans (OFL-1.1), Raleway (OFL-1.1), Roboto (Apache-2.0)
+- **Fonts** (`ui/fonts/`): Noto Sans, Noto Sans SC/KR/Arabic/Hebrew/Thai/Devanagari/Symbols/Symbols 2/Math
+  and Noto Emoji (OFL-1.1), Raleway (OFL-1.1), Roboto (Apache-2.0); all but Raleway cut down by
+  `tools/notofont.py` from the upstream files `ui/fonts/sources.toml` names
 - **Icons** (`ui/icons/`, from `asteroid-icons-ion`): MIT
