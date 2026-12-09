@@ -624,6 +624,21 @@ uint32_t companion_next_ms(void)
 	return sooner(next, sns_next_ms(report_ok()));
 }
 
+bool companion_set_mode(const char *name)
+{
+	unsigned to;
+	if (!strcmp(name, "normal"))
+		to = PROTO_MODE_NORMAL;
+	else if (!strcmp(name, "wristband"))
+		to = PROTO_MODE_WRISTBAND;
+	else
+		return false;
+	log_printf("companion: %s mode from the console, was %s\n", mode_names[to],
+		   mode_names[mode]);
+	enter(to, time_ms());
+	return true;
+}
+
 void companion_status(say_fn say)
 {
 	if (!ready) {

@@ -29,4 +29,7 @@ bool companion_resting(void);
  * wait for a quiet link. */
 void companion_flush(void);
 void companion_status(say_fn say);
+/* The AP's normal or wristband mode entered from the console, for an AP
+ * that cannot send it (on USB it cannot let the watch go to wristband). */
+bool companion_set_mode(const char *name);
 #endif

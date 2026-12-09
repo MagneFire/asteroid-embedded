@@ -2219,6 +2219,16 @@ static void reboot_scenario(void)
 	CHECK(status_has("normal mode, wristband before") &&
 	      strstr(noted, "no reset after the boot loader"));
 	CHECK(display_lent && touch_lent && !levels[OWN]);
+
+	/* The console takes the panel and gives it back without the AP. */
+	CHECK(!companion_set_mode("off"));
+	CHECK(companion_set_mode("wristband"));
+	run_ms(2000);
+	CHECK(!display_lent && status_has("wristband mode") &&
+	      status_has("the watch has the panel"));
+	CHECK(companion_set_mode("normal"));
+	run_ms(2000);
+	CHECK(display_lent && status_has("the AP has the panel"));
 }
 
 int main(void)

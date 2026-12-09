@@ -2112,7 +2112,10 @@ static void cmd_modem(const char *args)
 #ifdef SOC_AP_LINK
 static void cmd_link(const char *args)
 {
-	companion_status(say);
+	if (!*args)
+		companion_status(say);
+	else if (!companion_set_mode(args))
+		say("usage: link [normal | wristband]\n");
 }
 #endif
 
@@ -2212,7 +2215,7 @@ static const struct command commands[] = {
 	{ "modem", "[park | cp norf | cplog on|off | crash [addr] | status]", cmd_modem },
 #endif
 #ifdef SOC_AP_LINK
-	{ "link", "", cmd_link },
+	{ "link", "[normal | wristband]", cmd_link },
 #endif
 #ifdef SOC_BURST
 	{ "burst", "[on|off]", cmd_burst },
