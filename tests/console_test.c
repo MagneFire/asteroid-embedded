@@ -215,6 +215,11 @@ int main(void)
 	console_input("echo raw\n", 9);
 	console_poll();
 	CHECK(!strcmp(out, "raw\n"));
+	/* UTF-8 is kept, and a backspace takes the whole character. */
+	out_len = 0;
+	console_input("echo zó中\x7f\x7f\xc5\x82\n", 16);
+	console_poll();
+	CHECK(!strcmp(out, "z\xc5\x82\n"));
 	console_detach();
 
 	/* An exec job waits for console_poll, is refused while one is

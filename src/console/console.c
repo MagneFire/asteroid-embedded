@@ -2335,7 +2335,8 @@ void console_input(const char *buf, size_t n)
 		last_cr = false;
 		if (c == 0x7f || c == 0x08) {
 			if (line_len) {
-				line_len--;
+				while (--line_len && (line[line_len] & 0xc0) == 0x80)
+					;
 				if (term_echo)
 					term_emit("\b \b", 3);
 			}
@@ -2344,7 +2345,7 @@ void console_input(const char *buf, size_t n)
 			if (term_echo)
 				term_emit("^C\n", 3);
 			prompt();
-		} else if (c >= 0x20 && c < 0x7f && line_len < LINE_LEN - 1) {
+		} else if ((unsigned char)c >= 0x20 && c != 0x7f && line_len < LINE_LEN - 1) {
 			line[line_len++] = c;
 			if (term_echo)
 				term_emit(&c, 1);
