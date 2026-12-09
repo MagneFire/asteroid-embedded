@@ -4,6 +4,7 @@
 #include <string.h>
 #include "asteroid.h"
 #include "agenda.h"
+#include "lib/utf8.h"
 #include "storage/storage.h"
 
 #define KV_AGENDA   "agenda"
@@ -67,11 +68,8 @@ static bool before(const struct agenda_event *a, const struct agenda_event *b)
 static void set_title(char *out, const char *s)
 {
 	size_t n = strnlen(s, AGENDA_TITLE);
-	if (n > AGENDA_TITLE - 1) {
-		n = AGENDA_TITLE - 1;
-		while (n && ((uint8_t)s[n] & 0xc0) == 0x80)
-			n--;
-	}
+	if (n > AGENDA_TITLE - 1)
+		n = utf8_cut(s, AGENDA_TITLE - 1);
 	if (!n) {
 		s = AGENDA_UNTITLED;
 		n = strlen(s);

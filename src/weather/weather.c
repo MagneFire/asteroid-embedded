@@ -6,6 +6,7 @@
  * a few seconds after the phone's last write. */
 #include <string.h>
 #include "asteroid.h"
+#include "lib/utf8.h"
 #include "storage/storage.h"
 #include "weather.h"
 
@@ -26,14 +27,9 @@ static unsigned values(uint16_t *out, const uint8_t *p, unsigned n)
 void weather_write(uint16_t chr, const uint8_t *p, unsigned n)
 {
 	switch (chr) {
-	case 0x8001: {
-		unsigned k = 0;
-		while (k < n && k < sizeof state.city - 1 && p[k])
-			k++;
-		memcpy(state.city, p, k);
-		state.city[k] = 0;
+	case 0x8001:
+		utf8_copy(state.city, sizeof state.city, p, n);
 		break;
-	}
 	case 0x8002:
 		memset(state.id, 0, sizeof state.id);
 		state.days = (uint16_t)values(state.id, p, n);

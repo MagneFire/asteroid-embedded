@@ -41,7 +41,7 @@ endfunction()
 add_library(host_common OBJECT
   tests/stubs.c src/console/console.c src/usb/adb.c src/usb/ramfs.c src/lib/fmt.c src/clockapps.c src/alarm.c
   src/ui/stack.c src/calc.c src/game.c src/agenda.c src/sensors/orient.c src/ui/rotation.c src/handpose.c
-  src/input/crown_steps.c)
+  src/input/crown_steps.c src/lib/utf8.c)
 target_include_directories(host_common PRIVATE src src/soc/qcom tests)
 target_compile_options(host_common PRIVATE -fno-builtin -include ${CMAKE_SOURCE_DIR}/tests/host.h)
 foreach(t console fmt clockapps calc game agenda rotation stack adb handpose crown_steps)
@@ -49,7 +49,8 @@ foreach(t console fmt clockapps calc game agenda rotation stack adb handpose cro
 endforeach()
 
 host_test(parser BUILTINS
-  SOURCES src/notify/notify.c src/weather/weather.c src/media/media.c src/storage/kv.c src/storage/ext4.c
+  SOURCES src/notify/notify.c src/weather/weather.c src/media/media.c src/lib/utf8.c src/storage/kv.c
+          src/storage/ext4.c
   ARGS ${B}/small.ext4 ${B}/small.ext2)
 host_test(actions SOURCES src/actions.c src/civil.c OPTIONS -DSOC_RESET_WATCH)
 host_test(power SOURCES src/power_policy.c)
@@ -83,6 +84,7 @@ host_test(sx932x)
 host_test(pah8001)
 host_test(auto_brightness BUILTINS SOURCES src/sensors/auto_brightness.c)
 host_test(ramoops BUILTINS SOURCES src/lib/ramoops.c)
+host_test(utf8 SOURCES src/lib/utf8.c)
 host_test(emmc SOURCES src/storage/emmc.c src/lib/fmt.c src/lib/crc32.c)
 host_test(squashfs BUILTINS SOURCES src/storage/squashfs.c src/lib/inflate.c src/lib/lz4.c OPTIONS -D_GNU_SOURCE)
 host_test(soft SOURCES src/gpu/soft.c)

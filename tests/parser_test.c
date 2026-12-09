@@ -144,6 +144,23 @@ static void test_notify(void)
 	CHECK(notify_get(0)->id == -3);
 	notify_dismiss(-3);
 
+	feed("<insert><id>4</id><su>&#20013;&#x1F600;&#X41;&#0;&#xD800;&#x110000;&#;&#65</su>"
+	     "</insert>");
+	CHECK(!strcmp(notify_get(0)->summary, "\xe4\xb8\xad\xf0\x9f\x98\x80"
+					      "A&#0;&#xD800;&#x110000;&#;&#65"));
+	memset(big, 'x', 92);
+	strcpy(big + 92, "&#x1F600;");
+	snprintf(msg, sizeof msg, "<insert><id>4</id><su>%s</su></insert>", big);
+	feed(msg);
+	CHECK(strlen(notify_get(0)->summary) == 92);
+	memset(big, 'x', 93);
+	strcpy(big + 93, "&#233;xxxx");
+	snprintf(msg, sizeof msg, "<insert><id>4</id><su>%s</su></insert>", big);
+	feed(msg);
+	CHECK(strlen(notify_get(0)->summary) == 95 &&
+	      !strcmp(notify_get(0)->summary + 93, "\xc3\xa9"));
+	notify_dismiss(4);
+
 	feed("<insert><id>8</id><su>Later</su></insert>");
 	feed("<insert><id>9</id><su>Gone</su></insert>");
 	uint32_t seq = notify_get(1)->seq;
@@ -211,6 +228,18 @@ static void test_weather_media(void)
 	CHECK(media_serial() == serial);
 	media_write(0x7001, (const uint8_t *)"Titl", 4);
 	CHECK(media_serial() != serial && !strcmp(media_get()->title, "Titl"));
+
+	uint8_t long_text[100];
+	memset(long_text, 'a', sizeof long_text);
+	memcpy(long_text + 93, "\xf0\x9f\x8e\xb5", 4);
+	media_write(0x7003, long_text, 97);
+	CHECK(strlen(media_get()->artist) == 93);
+	memcpy(long_text + 92, "\xe2\x99\xaa", 3);
+	media_write(0x7003, long_text, 95);
+	CHECK(strlen(media_get()->artist) == 95);
+	memcpy(long_text + 61, "\xe4\xba\xac", 3);
+	weather_write(0x8001, long_text, 64);
+	CHECK(strlen(weather_get()->city) == 61);
 	for (int round = 0; round < 20000; round++) {
 		uint8_t p[200];
 		unsigned n = rnd() % sizeof p;

@@ -7,6 +7,7 @@
  * meanwhile. */
 #include <string.h>
 #include "asteroid.h"
+#include "lib/utf8.h"
 #include "notify.h"
 
 static char msg[2048];
@@ -46,16 +47,36 @@ static const char *find_tag(const char *s, const char *end, const char *tag, con
 	return NULL;
 }
 
-static unsigned utf8_cut(const char *s, unsigned n)
+/* A numeric character reference, &#dec; or &#xhex;, at b before e: its
+ * length with the code point in *cp, or 0. */
+static unsigned char_ref(const char *b, const char *e, uint32_t *cp)
 {
-	unsigned start = n;
-	while (start && ((unsigned char)s[start - 1] & 0xc0) == 0x80)
-		start--;
-	if (!start || !((unsigned char)s[start - 1] & 0x80))
-		return n;
-	unsigned char lead = (unsigned char)s[start - 1];
-	unsigned need = lead >= 0xf0 ? 4 : lead >= 0xe0 ? 3 : 2;
-	return n - (start - 1) == need ? n : start - 1;
+	if (e - b < 4 || b[1] != '#')
+		return 0;
+	const char *p = b + 2;
+	unsigned base = 10;
+	if (*p == 'x' || *p == 'X') {
+		base = 16;
+		p++;
+	}
+	const char *digits = p;
+	uint32_t v = 0;
+	for (; p < e && *p != ';'; p++) {
+		unsigned d, lc = (unsigned)*p | 0x20;
+		if (*p >= '0' && *p <= '9')
+			d = (unsigned)(*p - '0');
+		else if (base == 16 && lc >= 'a' && lc <= 'f')
+			d = lc - 'a' + 10;
+		else
+			return 0;
+		v = v * base + d;
+		if (v > 0x10ffff)
+			return 0;
+	}
+	if (p == digits || p == e || !v || (v >= 0xd800 && v <= 0xdfff))
+		return 0;
+	*cp = v;
+	return (unsigned)(p + 1 - b);
 }
 
 static void field(const char *s, const char *end, const char *tag, char *out, unsigned size)
@@ -72,7 +93,18 @@ static void field(const char *s, const char *end, const char *tag, char *out, un
 	const char *e, *b = find_tag(s, end, tag, &e);
 	unsigned n = 0;
 	for (; b && b < e && n < size - 1; b++) {
-		char c = *b;
+		char c = *b, u[4];
+		uint32_t cp;
+		unsigned ref = c == '&' ? char_ref(b, e, &cp) : 0;
+		if (ref) {
+			unsigned k = utf8_put(u, cp);
+			if (n + k > size - 1)
+				break;
+			memcpy(out + n, u, k);
+			n += k;
+			b += ref - 1;
+			continue;
+		}
 		if (c == '&')
 			for (unsigned i = 0; i < ARRAY_SIZE(entities); i++) {
 				size_t l = strlen(entities[i].name);

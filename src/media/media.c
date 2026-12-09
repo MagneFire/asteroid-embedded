@@ -6,21 +6,13 @@
 #include <string.h>
 #include "asteroid.h"
 #include "bt/bt.h"
+#include "lib/utf8.h"
 #include "media.h"
 
 #define VOLUME_STEP 10
 
 static struct media state = { .volume = -1 };
 static uint32_t serial;
-
-static void text(char *out, unsigned size, const uint8_t *p, unsigned n)
-{
-	unsigned k = 0;
-	while (k < n && k < size - 1 && p[k])
-		k++;
-	memcpy(out, p, k);
-	out[k] = 0;
-}
 
 /* The phone can send the same state many times a second while a video
  * plays; only a change wakes the UI. */
@@ -29,13 +21,13 @@ void media_write(uint16_t chr, const uint8_t *p, unsigned n)
 	struct media was = state;
 	switch (chr) {
 	case 0x7001:
-		text(state.title, sizeof state.title, p, n);
+		utf8_copy(state.title, sizeof state.title, p, n);
 		break;
 	case 0x7002:
-		text(state.album, sizeof state.album, p, n);
+		utf8_copy(state.album, sizeof state.album, p, n);
 		break;
 	case 0x7003:
-		text(state.artist, sizeof state.artist, p, n);
+		utf8_copy(state.artist, sizeof state.artist, p, n);
 		break;
 	case 0x7004:
 		if (!n)

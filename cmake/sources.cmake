@@ -11,7 +11,7 @@ set(SRCS
   src/lib/libc.c src/lib/fmt.c src/lib/fdt.c src/lib/crc32.c src/ui/ui.c src/ui/stack.c src/ui/rotation.c
   src/ui/note_list.c
   src/bt/npl.c src/bt/transport.c src/bt/store.c src/bt/gatt.c src/bt/host.c src/console/console.c
-  src/notify/notify.c src/media/media.c src/weather/weather.c src/storage/kv.c)
+  src/notify/notify.c src/media/media.c src/weather/weather.c src/storage/kv.c src/lib/utf8.c)
 
 # The application processors: MMU, eMMC, USB, a frame buffer, and HCI over a UART.
 set(SRCS_ap
