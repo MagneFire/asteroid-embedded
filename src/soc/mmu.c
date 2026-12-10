@@ -1,8 +1,10 @@
-/* A map with 1 MiB sections, flat unless the SoC moves DRAM. The SoC
+/* A map with 1 MiB sections, flat unless the SoC moves DRAM; the
+ * sections with the stacks are split into pages for their guards. The SoC
  * lists its DRAM and its peripherals (soc_memory_map); everything else
  * is unmapped, so a wild pointer aborts instead of corrupting. */
 #include "asteroid.h"
 #include "soc/mmu.h"
+#include "soc/stacks.h"
 
 extern uint32_t __mmu_l1[];
 
@@ -20,11 +22,38 @@ void mmu_map(uint32_t start, uint32_t end, uint32_t attr)
 	mmu_map_to(start, end, start, attr);
 }
 
+/* The stacks are within two sections (asteroid.ld.in). */
+static uint32_t __attribute__((aligned(1024))) page_tables[2][256];
+static unsigned page_tables_used;
+
+/* Unmaps one 4 KiB page: its section becomes 256 pages with the same
+ * attributes the first time. */
+static void mmu_unmap_page(uint32_t addr)
+{
+	uint32_t *entry = &__mmu_l1[addr >> 20], section = *entry;
+	if ((section & 3) == 2 && page_tables_used < ARRAY_SIZE(page_tables)) {
+		uint32_t *pages = page_tables[page_tables_used++];
+		uint32_t attr = 2 | ((section >> 4) & 1) | (section & 0xc) |
+				((section >> 6) & 0xff0);
+		for (uint32_t i = 0; i < 256; i++)
+			pages[i] = ((section & 0xfff00000) + (i << 12)) | attr;
+		*entry = dma_addr(pages) | (section & 0x1e0) | 1;
+	}
+	if ((*entry & 3) == 1)
+		((uint32_t *)dma_ptr(*entry & ~0x3ffu))[(addr >> 12) & 0xff] = 0;
+}
+
 void mmu_init(void)
 {
 	for (int i = 0; i < 4096; i++)
 		__mmu_l1[i] = 0;
 	soc_memory_map();
+	for (unsigned i = 0; i < stack_area_count; i++) {
+		uint32_t bottom = (uint32_t)(uintptr_t)stack_areas[i].bottom;
+		for (uint32_t page = bottom - stack_areas[i].guard_bytes; page < bottom;
+		     page += 0x1000)
+			mmu_unmap_page(page);
+	}
 
 	dsb();
 	uint32_t ttbr = dma_addr(__mmu_l1);

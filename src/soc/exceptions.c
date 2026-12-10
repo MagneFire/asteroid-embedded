@@ -5,8 +5,10 @@
 #include "asteroid.h"
 #include "display/display.h"
 #include "log.h"
+#include "soc/stacks.h"
 
-#define SHOW_MS 15000
+#define SHOW_MS   15000
+#define TYPE_DABT 4
 
 static volatile bool faulting;
 
@@ -15,7 +17,7 @@ static const char *const names[] = { "?", "undef", "svc", "pabt", "dabt", "fiq" 
 static void stack_words(char *buf, size_t n, uint32_t sp)
 {
 	size_t len = 0;
-	if (sp < (uint32_t)(uintptr_t)_start || sp >= DRAM0_END)
+	if (sp < (uint32_t)(uintptr_t)_start || sp >= DRAM0_END || stack_area_find_guard(sp))
 		return;
 	const uint32_t *w = (const uint32_t *)(uintptr_t)sp;
 	for (int i = 0; i < 32 && len < n; i++)
@@ -87,8 +89,20 @@ void exception_handler(uint32_t type, uint32_t *frame)
 				 : "=&r"(lr_x), "=&r"(sp_x)
 				 : "r"(cpsr)
 				 : "memory");
-	fault_record(names[type], pc, lr_x, sp_x, frame);
-	show(names[type], pc, lr_x);
+	const char *kind = names[type];
+	char what[24];
+	const struct stack_area *overflowed = stack_area_find_guard(sp_x);
+	if (!overflowed && type == TYPE_DABT) {
+		uint32_t dfar;
+		__asm__ volatile("mrc p15, 0, %0, c6, c0, 0" : "=r"(dfar));
+		overflowed = stack_area_find_guard(dfar);
+	}
+	if (overflowed) {
+		snprintf(what, sizeof what, "%s stack overflow", overflowed->name);
+		kind = what;
+	}
+	fault_record(kind, pc, lr_x, sp_x, frame);
+	show(kind, pc, lr_x);
 	reboot();
 }
 

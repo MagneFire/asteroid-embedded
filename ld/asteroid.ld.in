@@ -29,14 +29,17 @@ SECTIONS
         . = ALIGN(4);
         __bss_end = .;
     } > IMG
+    /* Each stack has an unmapped guard below it (stack_areas), larger
+     * than the largest frame that runs on it. */
     .stacks (NOLOAD) : {
-        . = ALIGN(16);
-        __stack_fiq_bottom = .; . += 256;    __stack_fiq_top = .;
-        __stack_und_bottom = .; . += 1024;   __stack_und_top = .;
-        __stack_abt_bottom = .; . += 4096;   __stack_abt_top = .;
-        __stack_irq_bottom = .; . += 4096;   __stack_irq_top = .;
-        __stack_svc_bottom = .; . += 131072; __stack_svc_top = .;
+        . = ALIGN(4096);
+        . += 4096;  __stack_fiq_bottom = .; . += 4096;   __stack_fiq_top = .;
+        . += 4096;  __stack_und_bottom = .; . += 4096;   __stack_und_top = .;
+        . += 4096;  __stack_abt_bottom = .; . += 16384;  __stack_abt_top = .;
+        . += 4096;  __stack_irq_bottom = .; . += 4096;   __stack_irq_top = .;
+        . += 65536; __stack_svc_bottom = .; . += 131072; __stack_svc_top = .;
     } > IMG
+    ASSERT(SIZEOF(.stacks) <= 0x100000, "the stacks span more than two sections")
     .mmu_boot (NOLOAD) : {
         . = ALIGN(16384);
         __mmu_boot = .;
