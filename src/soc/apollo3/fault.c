@@ -5,6 +5,7 @@
 #include "asteroid.h"
 #include "ui/ui.h"
 #include "log.h"
+#include "soc/stacks.h"
 
 #define AP_WAIT_MS 2000
 
@@ -74,6 +75,8 @@ void ui_panic(const char *msg, size_t len)
 static const char *const names[] = { "?",         "reset",    "nmi",       "hardfault",
 				     "memmanage", "busfault", "usagefault" };
 
+extern uint32_t __stack_bottom[];
+
 /* frame: the core's {r0-r3, r12, lr, pc, xpsr}; high: r4-r11. */
 void fault_handler(uint32_t exc, const uint32_t *frame, const uint32_t *high);
 
@@ -88,6 +91,8 @@ void fault_handler(uint32_t exc, const uint32_t *frame, const uint32_t *high)
 		regs[4 + i] = high[i];
 	regs[12] = sane ? frame[4] : 0;
 	const char *kind = exc < ARRAY_SIZE(names) ? names[exc] : exc == 11 ? "svc" : "exception";
+	if (frame < __stack_bottom + STACK_FAULT_ROOM / 4)
+		kind = "stack overflow";
 	fault_record(kind, sane ? frame[6] : 0, sane ? frame[5] : 0,
 		     (uint32_t)(uintptr_t)frame + 32, regs);
 	swdbox_fault_wait(AP_WAIT_MS);

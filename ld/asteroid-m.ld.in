@@ -1,8 +1,9 @@
 /* A Cortex-M image: code and constants in flash from IMG_BASE, where the
  * boot loader jumps through the vector table, data copied to SRAM by
- * start.S. SRAM from the bss up holds the UI heap and the stack; the
- * .kept section and the log region above DRAM0_END are never cleared. The build runs this
- * through the C preprocessor. */
+ * start.S. The stack is at the start of SRAM, so that an overflow runs
+ * into the MPU's guard below it; above it the data, the bss and the UI
+ * heap. The .kept section and the log region above DRAM0_END are never
+ * cleared. The build runs this through the C preprocessor. */
 #include "memmap.h"
 MEMORY
 {
@@ -28,6 +29,13 @@ SECTIONS
         *(.rodata*)
         . = ALIGN(4);
     } > FLASH
+    .stack (NOLOAD) : {
+        __stack_bottom = .;
+        . += 16384;
+        __stack_top = .;
+        __stack_svc_top = .;
+    } > SRAM
+    ASSERT(__stack_bottom == SRAM_BASE, "the stack is not at the start of SRAM")
     .data : {
         . = ALIGN(4);
         __data_start = .;
@@ -46,13 +54,6 @@ SECTIONS
         . += UI_HEAP_SIZE;
         . = ALIGN(4);
         __bss_end = .;
-    } > SRAM
-    .stack (NOLOAD) : {
-        . = ALIGN(8);
-        __stack_bottom = .;
-        . += 16384;
-        __stack_top = .;
-        __stack_svc_top = .;
     } > SRAM
     __ram_end = .;
     .kept (NOLOAD) : { *(.kept*) } > KEPT

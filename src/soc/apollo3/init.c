@@ -164,8 +164,26 @@ void cpu_clock_unpark(void)
 {
 }
 
+/* No access to the megabyte below SRAM, where an overflow of the stack
+ * at the start of SRAM goes. */
+static void stack_guard_init(void)
+{
+	for (uint32_t region = 1; region < 8; region++) {
+		writel(region, MPU_RNR);
+		writel(0, MPU_RASR);
+	}
+	writel(0, MPU_RNR);
+	writel(SRAM_BASE - 0x100000, MPU_RBAR);
+	writel(BIT(28) | (19u << 1) | BIT(0), MPU_RASR); /* XN, no access, 1 MiB */
+	writel(BIT(2) | BIT(0), MPU_CTRL);               /* PRIVDEFENA, ENABLE */
+	writel(readl(SCB_SHCSR) | BIT(16), SCB_SHCSR);   /* MEMFAULTENA */
+	dsb();
+	isb();
+}
+
 void soc_init(void)
 {
+	stack_guard_init();
 	cpu_clock_init();
 	irq_ctrl_init();
 	timer_init();

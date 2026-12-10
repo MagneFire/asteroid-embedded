@@ -88,7 +88,9 @@ irq_entry:
         bl      irq_handler
         pop     {r4, pc}
 
-/* r4-r11 go below the core's frame, so the record has every register. */
+/* r4-r11 go below the core's frame, so the record has every register.
+ * A stack that ran into the guard below it starts over at the top
+ * before anything is pushed. */
         .thumb_func
 fault_entry:
         cpsid   i
@@ -96,6 +98,11 @@ fault_entry:
         ite     eq
         mrseq   r1, msp
         mrsne   r1, psp
+        ldr     r3, =__stack_bottom + STACK_FAULT_ROOM
+        cmp     sp, r3
+        itt     lo
+        ldrlo   r3, =__stack_top
+        movlo   sp, r3
         push    {r4-r11}
         mov     r2, sp
         mrs     r0, ipsr

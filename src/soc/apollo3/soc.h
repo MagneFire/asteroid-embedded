@@ -65,6 +65,10 @@
 #define SCB_MMFAR    0xe000ed34u
 #define SCB_BFAR     0xe000ed38u
 #define SCB_CPACR    0xe000ed88u
+#define MPU_CTRL     0xe000ed94u
+#define MPU_RNR      0xe000ed98u
+#define MPU_RBAR     0xe000ed9cu
+#define MPU_RASR     0xe000eda0u
 #define FPU_FPCCR    0xe000ef34u
 #define NVIC_ISER(n) (0xe000e100u + 4u * (n))
 #define NVIC_ICER(n) (0xe000e180u + 4u * (n))
