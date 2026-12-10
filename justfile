@@ -10,7 +10,8 @@ export PATH := env("PATH") + ":/opt/homebrew/opt/rustup/bin:" + home_directory()
 tidy_presets := "host sim qcom omap3 bcm23550 exynos3250 apollo3"
 fuzz_cc := if path_exists("/opt/homebrew/opt/llvm/bin/clang") == "true" { "/opt/homebrew/opt/llvm/bin/clang" } else { "clang" }
 fuzz_targets := "notify weather fdt inflate adb ext4 squashfs fat sony_ta"
-# Per call, as `just TEST=hang run`: hang stalls the main loop, abort takes a data abort.
+# Per call, as `just TEST=hang run`: hang stalls the main loop, abort takes a data abort, overflow
+# overflows the stack.
 TEST := ""
 # A UI built in half the time (thin LTO), larger and slower: not for measuring speed or power.
 UI_FAST := "OFF"

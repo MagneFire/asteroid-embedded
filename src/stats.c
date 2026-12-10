@@ -90,6 +90,15 @@ void stats_woke(uint32_t now)
 		asleep_line(now);
 }
 
+#if defined(TEST_OVERFLOW)
+static uint32_t __attribute__((noinline)) overflow(uint32_t depth)
+{
+	volatile uint32_t buf[64];
+	buf[0] = depth;
+	return depth ? overflow(depth + 1) + buf[0] : 0;
+}
+#endif
+
 void stats_poll(uint32_t now, bool awake)
 {
 	if (!awake && now - last_t >= ASLEEP_STATS_MS)
@@ -129,6 +138,11 @@ void stats_poll(uint32_t now, bool awake)
 		if (now - start_t >= 2000) {
 			log_printf("test: data abort\n");
 			*(volatile uint32_t *)0xe0000000u = 1;
+		}
+#elif defined(TEST_OVERFLOW)
+		if (now - start_t >= 2000) {
+			log_printf("test: stack overflow\n");
+			overflow(1);
 		}
 #endif
 	}

@@ -138,8 +138,9 @@ just preview    # live-reload UI preview in slint-viewer
 just sim        # the firmware in a window on this computer
 just sim-check  # compare the simulator's screens with tests/sim
 just fuzz       # libFuzzer on the parsers of untrusted input (needs Homebrew's llvm on macOS)
-just TEST=hang build qcom   # hang the main loop (watchdog test)
-just TEST=abort build qcom  # trigger a data abort (fault-record test)
+just TEST=hang build qcom      # hang the main loop (watchdog test)
+just TEST=abort build qcom     # trigger a data abort (fault-record test)
+just TEST=overflow build qcom  # overflow the stack (stack guard test)
 ```
 
 The host tests build their ext2 and ext4 images with e2fsprogs.
