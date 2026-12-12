@@ -255,6 +255,8 @@ void wcnss_command(const char *args, say_fn say);
 int wcnss_bt_start(void);
 void wcnss_bt_stop(void);
 bool wcnss_bt_running(void);
+/* Running, or a start without Bluetooth still finishing. */
+bool wcnss_bt_busy(void);
 #endif
 
 #endif

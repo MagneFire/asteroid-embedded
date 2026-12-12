@@ -160,6 +160,7 @@ static void host_wake_irq(unsigned n)
 #define wcnss_bt_start() (-1)
 #define wcnss_bt_stop()
 #define wcnss_bt_running() false
+#define wcnss_bt_busy()    false
 #endif
 
 bool bt_present(void)
@@ -345,7 +346,7 @@ bool bt_can_sleep(void)
 	if (hci_link_attached())
 		return hci_link_idle();
 	if (WCNSS)
-		return !wcnss_bt_running();
+		return !wcnss_bt_busy();
 	return !running || (!dev_awake && !host_wake_asserted() && uart_idle(BT_UART));
 }
 

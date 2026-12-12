@@ -74,6 +74,8 @@
 #define SLAVE_ERR_FATAL    BIT(0)
 #define SLAVE_ERR_READY    BIT(1)
 #define SLAVE_PROXY_UNVOTE BIT(2)
+#define SLAVE_STOP_ACK     BIT(3)
+#define MASTER_FORCE_STOP  BIT(0)
 #define SMP2P_VERSION      1
 #define SMP2P_PID_APPS     0
 #define SMP2P_PID_WCNSS    4
@@ -91,6 +93,7 @@
 
 #define READY_MS   10000
 #define UNVOTE_MS  20
+#define STOP_MS    1000
 #define CHANNEL_MS 3000
 #define OPEN_MS    2000
 #define REPLY_MS   2000
@@ -325,15 +328,6 @@ static bool load(const struct mdt_image *img)
 	return true;
 }
 
-static void shutdown(void)
-{
-	note("wcnss: shutdown...\n");
-	int r = scm_pas_shutdown(PAS_WCNSS);
-	core = r ? CORE_UNKNOWN : CORE_OFF;
-	note("wcnss: shutdown %d%s\n", r,
-	     r ? ", core state unknown: supplies kept, no new load until a reboot" : "");
-}
-
 /* The votes the core takes over at its proxy unvote, as the vendor
  * hands them over 20 ms after it. A vote the RPM did not take stays
  * marked, for the next release to try again. */
@@ -442,10 +436,32 @@ static void smem_unlock(void)
 
 /* Our smp2p item to the core, which the vendor kernel has in place long
  * before it starts the core: version 1 with the restart ack, as the core
- * offers, and no entries. The version goes in last, since the core takes
+ * offers, and the vendor's one entry. The version goes in last, since the core takes
  * an item without one as still being set up. An item already right is
  * kept, with the ack in it. */
-static volatile uint32_t *outbound;
+static volatile uint32_t *outbound, *master;
+
+static void master_entry(volatile uint32_t *h)
+{
+	static const char name[16] = "master-kernel";
+	unsigned total = h[3] & 0xffff, valid = h[3] >> 16;
+	for (unsigned i = 0; i < valid && i < total; i++)
+		if (!strncmp((const char *)(uintptr_t)(h + 5 + i * 5), name, sizeof name)) {
+			master = h + 5 + i * 5 + 4;
+			return;
+		}
+	if (valid >= total || total > SMP2P_ENTRIES_MAX)
+		return;
+	volatile uint32_t *e = h + 5 + valid * 5;
+	uint32_t w[4];
+	memcpy(w, name, sizeof w);
+	for (unsigned k = 0; k < 4; k++)
+		e[k] = w[k];
+	e[4] = 0;
+	dsb();
+	h[3] = (valid + 1) << 16 | total;
+	master = e + 4;
+}
 
 static void smp2p_open(void)
 {
@@ -480,7 +496,11 @@ static void smp2p_open(void)
 		h[1] = SMP2P_HEADER;
 	}
 	outbound = h;
-	note("wcnss: smp2p item of ours %s at %08lx\n", kept ? "kept" : "set up", l.offset);
+	master_entry(h);
+	if (master)
+		*master &= ~MASTER_FORCE_STOP;
+	note("wcnss: smp2p item of ours %s at %08lx%s\n", kept ? "kept" : "set up", l.offset,
+	     master ? "" : ", no room for the force-stop entry");
 	kick_smp2p();
 }
 
@@ -547,6 +567,39 @@ static void reason(void)
 		buf[n] = 0;
 		note("wcnss: failure reason: %s\n", buf);
 	}
+}
+
+static void force_stop(void)
+{
+	uint32_t before = slave_bits();
+	if (!master || core != CORE_RUNNING || before == ~0u ||
+	    (before & (SLAVE_ERR_FATAL | SLAVE_STOP_ACK)))
+		return;
+	*master |= MASTER_FORCE_STOP;
+	kick_smp2p();
+	uint32_t t0 = time_ms(), bits;
+	while (((bits = slave_bits()) == ~0u || !(bits & SLAVE_STOP_ACK)) &&
+	       time_ms() - t0 <= STOP_MS)
+		wait_ms(1);
+	bool ack = bits != ~0u && (bits & SLAVE_STOP_ACK);
+	*master &= ~MASTER_FORCE_STOP;
+	kick_smp2p();
+	if (ack)
+		note("wcnss: stop ack after %lu ms\n", time_ms() - t0);
+	else
+		note("wcnss: no stop ack in %u ms\n", STOP_MS);
+}
+
+static void shutdown(void)
+{
+	force_stop();
+	note("wcnss: shutdown...\n");
+	crypto_clocks(true);
+	int r = scm_pas_shutdown(PAS_WCNSS);
+	crypto_clocks(false);
+	core = r ? CORE_UNKNOWN : CORE_OFF;
+	note("wcnss: shutdown %d%s\n", r,
+	     r ? ", core state unknown: supplies kept, no new load until a reboot" : "");
 }
 
 /* SMEM outlives a reboot, so bits the core left there under the
@@ -654,6 +707,15 @@ static bool open_channel(const char *name, struct smd_chan *c)
 	     fits ? h[1].state : 0);
 	if (!fits)
 		return false;
+	/* Like the vendor, wait until the core has seen our last close of the channel. */
+	t0 = time_ms();
+	while (h[1].state == SMD_OPENED || h[1].state == SMD_FLUSHING) {
+		if (time_ms() - t0 > OPEN_MS) {
+			note("wcnss: %s still open on the core's side\n", name);
+			break;
+		}
+		wait_ms(1);
+	}
 	*c = (struct smd_chan){ &h[0], &h[1], f, f + fifo / 2, fifo / 2 };
 	c->recv->tail = 0;
 	c->send->head = 0;
@@ -952,6 +1014,7 @@ static bool nv_download(void)
 #define HCI_NVM_ACCESS 0xfc0b
 #define HCI_MS         2000
 #define SEND_MS        100
+#define RESET_OFF_MS   500
 
 /* The core rings this for every write to any of its channels, and it
  * wakes the watch without an MPM pin, as the vendor kernel has it. */
@@ -1167,8 +1230,11 @@ static bool probe(bool keep)
 	return ok;
 }
 
+static void start_cancel(void);
+
 static void stop(void)
 {
+	start_cancel();
 	bt_close();
 	close_ctrl();
 	if (core != CORE_OFF && !scm_pas_stuck())
@@ -1227,7 +1293,7 @@ static enum {
 } start_step;
 
 static uint32_t start_t, start_before, unvote_t;
-static bool unvote_seen;
+static bool unvote_seen, bt_wanted;
 static bool start_changed;
 static struct sched_task start_task;
 
@@ -1242,16 +1308,31 @@ static void start_abort(const char *why)
 	power_off();
 }
 
+static void start_cancel(void)
+{
+	if (start_step) {
+		sched_cancel(&start_task);
+		start_step = START_OFF;
+	}
+}
+
+static int bt_up(void)
+{
+	if (!hci())
+		return -1;
+	int r = bt_host_start();
+	note(r ? "wcnss: Bluetooth host failed (%d)\n" : "wcnss: Bluetooth host starting\n", r);
+	return 0;
+}
+
 static void start_done(void)
 {
 	start_step = START_OFF;
 	note("wcnss: probe done in %lu ms\n", time_ms() - start_t);
-	if (!hci()) {
+	if (!bt_wanted)
+		note("wcnss: Bluetooth turned off meanwhile, core kept running\n");
+	else if (bt_up())
 		start_abort("HCI");
-		return;
-	}
-	int r = bt_host_start();
-	note(r ? "wcnss: Bluetooth host failed (%d)\n" : "wcnss: Bluetooth host starting\n", r);
 }
 
 static bool start_run(uint32_t now)
@@ -1322,11 +1403,32 @@ static bool start_run(uint32_t now)
 	return false;
 }
 
+static bool core_usable(void)
+{
+	if (core != CORE_RUNNING || !ctrl.send)
+		return false;
+	uint32_t bits = slave_bits();
+	return bits != ~0u && !(bits & SLAVE_ERR_FATAL) && ctrl_poll();
+}
+
 int wcnss_bt_start(void)
 {
 	if (chip != &chip_8009 || !board->bt.wcnss)
 		return -1;
-	wcnss_bt_stop();
+	bt_wanted = true;
+	if (start_step)
+		return 0;
+	if (bt_cmd.send)
+		return bt_host_running() ? 0 : bt_host_start();
+	if (core_usable()) {
+		if (!bt_up())
+			return 0;
+		bt_close();
+		return -1;
+	}
+	if (core != CORE_OFF && core != CORE_UNKNOWN)
+		note("wcnss: core not usable, restarting it\n");
+	stop();
 	if (core != CORE_OFF || scm_pas_stuck()) {
 		note("wcnss: core state unknown after a failed call, reboot first\n");
 		return -1;
@@ -1351,17 +1453,29 @@ int wcnss_bt_start(void)
 	return 0;
 }
 
+/* Turned off while the core starts, the start finishes without Bluetooth. */
 void wcnss_bt_stop(void)
 {
-	if (start_step) {
-		sched_cancel(&start_task);
-		start_step = START_OFF;
+	bt_wanted = false;
+	if (start_step || !bt_cmd.send)
+		return;
+	if (bt_host_running())
+		bt_host_stop();
+	if (remote_open(&bt_cmd) && hci_link_attached()) {
+		uint32_t t0 = time_ms();
+		int r = hci_cmd(HCI_RESET, NULL, 0, NULL, NULL, RESET_OFF_MS);
+		note("wcnss: HCI reset %d after %lu ms, closing the Bluetooth channels\n", r,
+		     time_ms() - t0);
 	}
-	if (core != CORE_OFF)
-		stop();
+	bt_close();
 }
 
 bool wcnss_bt_running(void)
+{
+	return (start_step != START_OFF && bt_wanted) || bt_cmd.send != NULL;
+}
+
+bool wcnss_bt_busy(void)
 {
 	return start_step != START_OFF || bt_cmd.send != NULL;
 }
