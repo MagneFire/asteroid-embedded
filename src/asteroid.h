@@ -23,6 +23,25 @@ static inline void writel(uint32_t v, uint32_t a)
 	*(volatile uint32_t *)(uintptr_t)a = v;
 }
 
+#ifndef __arm__
+static inline void dsb(void)
+{
+	__sync_synchronize();
+}
+
+static inline void dmb(void)
+{
+	__sync_synchronize();
+}
+
+static inline void isb(void)
+{
+}
+
+static inline void wfi(void)
+{
+}
+#else
 static inline void dsb(void)
 {
 	__asm__ volatile("dsb" ::: "memory");
@@ -42,6 +61,7 @@ static inline void wfi(void)
 {
 	__asm__ volatile("wfi" ::: "memory");
 }
+#endif
 
 /* Keeps the compiler from moving memory accesses across it. Interrupts
  * all run on this one core, so this is enough to order a ring buffer's
