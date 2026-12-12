@@ -1,4 +1,4 @@
-/* swift's motion sensor without a hub: an ST LSM6DS3 on SPI, which the
+/* A motion sensor without a hub: an ST LSM6DS3 on SPI, which the
  * modem's sensor firmware drives under stock. Only the accelerometer
  * runs, at 26 Hz in low power, for the chip's own step counter and its
  * tilt detection; the gyro stays off. A tilt is a change of more than
@@ -76,12 +76,18 @@ static int wr(uint8_t reg, uint8_t v)
 	return xfer(tx, NULL, 2);
 }
 
-/* Device axes from the chip's, as measured on the watch: chip Y, minus
- * chip X, chip Z. The vendor's sensor registry says minus X, Y, minus Z,
- * which put the face down when it was up. */
 static int16_t neg(int16_t v)
 {
 	return (int16_t)(v == INT16_MIN ? INT16_MAX : -v);
+}
+
+/* Signed chip axes from 1 to 3, in the vendor's frame: x and y swapped, z pointing down. */
+static const int8_t swift_axes[3] = { -1, 2, -3 };
+
+static int16_t axis(const int16_t raw[3], int8_t a)
+{
+	int16_t v = raw[(a < 0 ? -a : a) - 1];
+	return a < 0 ? neg(v) : v;
 }
 
 static bool sample(int16_t v[3])
@@ -89,9 +95,12 @@ static bool sample(int16_t v[3])
 	uint8_t b[6];
 	if (rd(OUTX_L_XL, b, 6))
 		return false;
-	v[0] = (int16_t)(b[2] | b[3] << 8);
-	v[1] = neg((int16_t)(b[0] | b[1] << 8));
-	v[2] = (int16_t)(b[4] | b[5] << 8);
+	const int16_t raw[3] = { (int16_t)(b[0] | b[1] << 8), (int16_t)(b[2] | b[3] << 8),
+				 (int16_t)(b[4] | b[5] << 8) };
+	const int8_t *a = PINS.axes[0] ? PINS.axes : swift_axes;
+	v[0] = axis(raw, a[1]);
+	v[1] = axis(raw, a[0]);
+	v[2] = neg(axis(raw, a[2]));
 	return true;
 }
 

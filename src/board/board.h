@@ -607,6 +607,7 @@ struct board {
 		 * write, its sensors' supply, and its wrist tilt line with
 		 * that line's MPM pin. */
 		uint8_t read_sync, write_sync, sensor_power, gesture, gesture_mpm;
+		int8_t axes[3];
 	} hub_pins;
 	/* The AK09918 magnetometer's bus where it is not on chips_off's. */
 	struct board_i2c mag_i2c;
