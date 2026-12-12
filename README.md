@@ -57,7 +57,8 @@ driver, and `bcm23550` (`tetra`) and `apollo3` (`beluga`) use CPU rendering.
 No vendor firmware is included in the images.
 On application-processor targets, GPU microcode (`a330_pm4.fw`, `a330_pfp.fw`),
 Bluetooth patches or scripts, and sensor-hub firmware are loaded at boot from
-the device partitions (ext4 or squashfs, using the paths in each board table).
+the device partitions (ext4, squashfs or FAT, using the paths in each board
+table).
 
 ## Run
 
