@@ -140,7 +140,7 @@ unsafe impl critical_section::Impl for IrqMask {
     }
 }
 
-// A host build, for measuring the UI off the watch: one thread, no interrupts.
+// The simulator: one thread, no interrupts.
 #[cfg(not(target_arch = "arm"))]
 unsafe impl critical_section::Impl for IrqMask {
     unsafe fn acquire() -> u32 {

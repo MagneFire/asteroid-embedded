@@ -1,33 +1,23 @@
 /* The Cortex-M UI off the watch: draws each screen the way the Apollo3
  * firmware would, into a frame of RGB565 pixels, and reports the heap's
- * peak after each. A heap too small ends it: exit status 2 under emu.py,
- * an abort on the host. Then it walks the screens with the firmware's
- * screen stack, swiping each way from the watchface and tapping across
- * each screen it reaches; a blank screen, a screen or an app the build
- * left out, or a panic fails it. Where the build has the strip of app
- * pages instead of a launcher, it turns through the pages both ways. First it goes through the pages of
- * Settings, the Heart Rate app, the Steps page and the Compass app step by
- * step, where the build has them, and the nightstand's battery ring.
+ * peak after each. A heap too small ends it with exit status 2. Then it
+ * walks the screens with the firmware's screen stack, swiping each way
+ * from the watchface and tapping across each screen it reaches; a blank
+ * screen, a screen or an app the build left out, or a panic fails it.
+ * Where the build has the strip of app pages instead of a launcher, it
+ * turns through the pages both ways. First it goes through the pages of
+ * Settings, the Heart Rate app, the Steps page and the Compass app step
+ * by step, where the build has them, and the nightstand's battery ring.
  *
- * On the host, with a host build of the library (run-host.sh), the frames
- * are written out as PNG files.
- * usage: host HEAP_BYTES OUT_DIR
- *
- * Built with -DEMU for the Cortex-M4 with the firmware's build of the
- * library, it runs in emu.py, which sets heap_size, and is told of each
- * screen as it starts, each frame and the exit through emu_screen,
- * emu_shot and emu_exit.
+ * Built for the Cortex-M4 with the firmware's build of the library, it
+ * runs in emu.py, which sets heap_size, and is told of each screen as it
+ * starts, each frame and the exit through emu_screen, emu_shot and
+ * emu_exit.
  *
  * -DW=... -DH=... draw another screen size than the 46 mm watch's. */
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
-#ifndef EMU
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-#include <zlib.h>
-#endif
 
 #include "../../src/display/display.h"
 #include "../../src/gpu/draw.h"
@@ -54,7 +44,6 @@ static const struct ui_colors *colors_of(uint32_t panel)
 										    NULL;
 }
 
-#ifdef EMU
 volatile uint32_t heap_size;
 static uint8_t heap[256 * 1024] __attribute__((aligned(8)));
 
@@ -94,19 +83,6 @@ static void fail_on(const char *why, const char *name)
 	emu_shot(name, NULL, 0);
 	fail(why);
 }
-#else
-static void fail(const char *msg)
-{
-	fprintf(stderr, "%s\n", msg);
-	exit(3);
-}
-
-static void fail_on(const char *why, const char *name)
-{
-	fprintf(stderr, "%s: %s\n", name, why);
-	exit(3);
-}
-#endif
 
 uint32_t time_ms(void)
 {
@@ -138,12 +114,7 @@ void gpu_draw_layer_parts(uint32_t tex_addr, uint32_t width, uint32_t height, ui
 
 void ui_panic(const char *msg, size_t len)
 {
-#ifdef EMU
 	emu_exit(2, msg, len);
-#else
-	fprintf(stderr, "ui panic: %.*s\n", (int)len, msg);
-	exit(2);
-#endif
 }
 
 void ui_draw_begin(uint32_t x, uint32_t y, uint32_t w, uint32_t h)
@@ -164,53 +135,6 @@ void ui_draw_line(uint32_t y, uint32_t x, uint32_t w, const uint16_t *rgb565)
 void ui_draw_end(void)
 {
 }
-
-#ifndef EMU
-static void put32(FILE *f, uint32_t v)
-{
-	uint8_t b[4] = { v >> 24, v >> 16, v >> 8, v };
-	fwrite(b, 1, 4, f);
-}
-
-static void chunk(FILE *f, const char *type, const uint8_t *data, uint32_t len)
-{
-	put32(f, len);
-	fwrite(type, 1, 4, f);
-	fwrite(data, 1, len, f);
-	uint32_t crc = crc32(crc32(0, (const uint8_t *)type, 4), data, len);
-	put32(f, crc);
-}
-
-static void png(const char *dir, const char *name)
-{
-	static uint8_t raw[H * (1 + W * 3)], packed[H * (1 + W * 3) + 1024];
-	for (int y = 0; y < H; y++) {
-		uint8_t *row = &raw[y * (1 + W * 3)];
-		row[0] = 0;
-		for (int x = 0; x < W; x++) {
-			uint16_t p = frame[y][x];
-			row[1 + x * 3] = (p >> 11) * 255 / 31;
-			row[2 + x * 3] = (p >> 5 & 63) * 255 / 63;
-			row[3 + x * 3] = (p & 31) * 255 / 31;
-		}
-	}
-	uLongf n = sizeof(packed);
-	compress(packed, &n, raw, sizeof(raw));
-	char path[512];
-	snprintf(path, sizeof(path), "%s/%s.png", dir, name);
-	FILE *f = fopen(path, "wb");
-	if (!f) {
-		perror(path);
-		exit(1);
-	}
-	fwrite("\x89PNG\r\n\x1a\n", 1, 8, f);
-	uint8_t ihdr[13] = { 0, 0, W >> 8, W & 255, 0, 0, H >> 8, H & 255, 8, 2, 0, 0, 0 };
-	chunk(f, "IHDR", ihdr, 13);
-	chunk(f, "IDAT", packed, n);
-	chunk(f, "IEND", NULL, 0);
-	fclose(f);
-}
-#endif
 
 /* Lets animations and timers run for ms, drawing the panel every 16 ms as
  * the firmware would. */
@@ -251,10 +175,6 @@ static void pull(uint32_t panel, int x0, int y0, int x1, int y1)
 	run(panel, 600);
 }
 
-#ifndef EMU
-static const char *out_dir;
-#endif
-
 /* Draws all of panel afresh into the frame: false if it is all black. */
 static bool drawn(uint32_t panel)
 {
@@ -271,20 +191,12 @@ static bool drawn(uint32_t panel)
 
 static void save(const char *name)
 {
-#ifdef EMU
 	emu_shot(name, &frame[0][0], ui_heap_peak());
-#else
-	png(out_dir, name);
-	printf("%-16s heap peak %6u\n", name, ui_heap_peak());
-	fflush(stdout);
-#endif
 }
 
 static void shot(uint32_t panel, const char *name)
 {
-#ifdef EMU
 	emu_screen(name);
-#endif
 	ui_set_screen(panel == UI_PANEL_APP ? UI_PANEL_FACE : panel);
 	/* The edges stack.c gives each screen. */
 	backdrop.screen = panel;
@@ -876,26 +788,12 @@ static void tour(void)
 
 int main(int argc, char **argv)
 {
-#ifdef EMU
 	if (heap_size > sizeof(heap))
 		fail("heap_size too large");
-#else
-	if (argc < 3) {
-		fprintf(stderr, "usage: %s HEAP_BYTES OUT_DIR\n", argv[0]);
-		return 1;
-	}
-	uint32_t heap_size = strtoul(argv[1], NULL, 0);
-	out_dir = argv[2];
-	void *heap = malloc(heap_size);
-#endif
 	if (!ui_init(heap, heap_size, NULL, 0, 0, W, H))
 		fail("ui_init failed");
 	flatmesh_mcu_init(W, H);
-#ifdef EMU
 	emu_shot("init", NULL, ui_heap_peak());
-#else
-	printf("%-16s heap peak %6u\n", "init", ui_heap_peak());
-#endif
 	static const char board[] = "beluga";
 	ui_set_board(board, sizeof(board) - 1, true, false, false, true, true, false);
 	ui_set_magnetometer(true);
@@ -1028,9 +926,7 @@ int main(int argc, char **argv)
 	return 0;
 }
 
-#ifdef EMU
 void reset(void)
 {
 	emu_exit(main(0, NULL), "", 0);
 }
-#endif

@@ -2,7 +2,6 @@
 uv := `command -v uv || true`
 python := if uv != "" { "uv run --script" } else { "python3" }
 ruff := if uv != "" { "uvx ruff@0.17.6" } else { "ruff" }
-shellcheck := if uv != "" { "uvx --from shellcheck-py==0.11.0.1 shellcheck" } else { "shellcheck" }
 clang_format := if uv != "" { "uvx clang-format@23.1.5" } else { "clang-format" }
 # Homebrew's rustup is keg-only, and slint-viewer is a cargo install.
 export PATH := env("PATH") + ":/opt/homebrew/opt/rustup/bin:" + home_directory() + "/.cargo/bin"
@@ -125,13 +124,12 @@ _beluga-write cmd image: _beluga-swdtool
     {{adb}} push {{image}} /tmp/mcu-image
     {{adb}} shell '{{beluga_quiet}}; /tmp/swdtool {{cmd}} /tmp/mcu-image; status=$?; {{beluga_resume}}; exit $status'
 
-# Check Python, shell scripts, format strings, C formatting and the Rust UI
+# Check Python, format strings, C formatting and the Rust UI
 lint: lint-src (lint-ui "qcom") (lint-ui "omap3") (lint-ui "bcm23550") (lint-ui "apollo3") lint-textbench
 
 lint-src:
     {{ruff}} check tools tests
     {{ruff}} format --check tools tests
-    {{shellcheck}} tools/ui-mcu/*.sh
     {{python}} tools/fmtcheck.py
     find src tests tools -name '*.[ch]' -print0 | xargs -0 {{clang_format}} --dry-run -Werror
 

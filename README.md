@@ -104,7 +104,7 @@ just beluga-shell              # interactive console via SWD
 
 ```sh
 just test       # host unit tests (drivers, parsers, GPU, adb, console, apps)
-just lint       # ruff, shellcheck, fmtcheck, clang-format, cargo fmt, clippy
+just lint       # ruff, fmtcheck, clang-format, cargo fmt, clippy
 just format     # format C, Python, and Rust in place
 just preview    # live-reload UI preview in slint-viewer
 just sim        # the firmware in a window on this computer
