@@ -10,7 +10,7 @@ while the OPPO Watch runs on the Apollo3 Blue Cortex-M4 coprocessor.
 
 | Preset | SoC | Watches | Output |
 |---|---|---|---|
-| `qcom` | APQ8026 / APQ8009(W) | Huawei Watch (`sturgeon`), ASUS ZenWatch 2 (`sparrow`), Moto 360 2015 (`smelt`), LG G Watch (`dory`), LG G Watch R (`lenok`), TicWatch Pro (`catfish`), ASUS ZenWatch 3 (`swift`), LG Watch W7 (`narwhal`), Huawei Watch 2 (`sawfish`) | `build/qcom/asteroid.img` |
+| `qcom` | APQ8026 / APQ8009(W) | Huawei Watch (`sturgeon`), ASUS ZenWatch 2 (`sparrow`), Moto 360 2015 (`smelt`), LG G Watch (`dory`), LG G Watch R (`lenok`), TicWatch Pro (`catfish`), ASUS ZenWatch 3 (`swift`), LG Watch W7 (`narwhal`), Huawei Watch 2 (`sawfish`), Skagen Falster 2 (`ray`), Fossil Gen 4 (`firefish`) | `build/qcom/asteroid.img` |
 | `omap3` | TI OMAP3630 | Moto 360 2014 (`minnow`) | `build/omap3/asteroid.img` |
 | `bcm23550` | Broadcom BCM23550 | Sony SmartWatch 3 (`tetra`) | `build/bcm23550/asteroid.img` |
 | `apollo3` | Ambiq Apollo3 Blue | OPPO Watch 41 mm & 46 mm (`beluga`) | `build/apollo3/asteroid.bin` |
@@ -43,6 +43,8 @@ The `qcom` image includes a device tree for each model (in a QCDT table and
 appended to the kernel).
 The bootloader passes the matching device tree and the firmware detects the
 board from the `compatible` property.
+Where watches share a device tree, the bootloader's command line or the
+panel size decides.
 SoC-specific code is located in `src/soc/<soc>`, and per-device configuration
 (pins, buses, panel timing, battery curve, Bluetooth patch, and drivers) is
 defined in `src/board/<watch>.c`.

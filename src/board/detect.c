@@ -27,7 +27,9 @@
 static const struct board *const boards[] = { &board_sturgeon, &board_sparrow, &board_smelt,
 					      &board_dory, &board_lenok };
 static const struct board *const boards_8009[] = { &board_catfish, &board_swift, &board_narwhal,
-						   &board_sawfish };
+						   &board_sawfish, &board_ray,   &board_firefish };
+static const struct board *const shared_8009[] = { &board_catfish, &board_sawfish, &board_ray,
+						   &board_firefish };
 
 #define N(a) (sizeof(a) / sizeof(a)[0])
 
@@ -84,6 +86,61 @@ static const struct board *by_panel(uint32_t w, uint32_t h)
 		    (h == boards[i]->panel.height || h == boards[i]->panel.height_alt))
 			return boards[i];
 	return NULL;
+}
+
+/* fdt_bootarg joins a repeated key's values with a slash. */
+static bool first_is(const char *v, const char *name)
+{
+	size_t n = strlen(name);
+	return !strncmp(v, name, n) && (!v[n] || v[n] == '/');
+}
+
+static bool has(const char *s, const char *word)
+{
+	size_t n = strlen(word);
+	for (; *s; s++)
+		if (!strncmp(s, word, n))
+			return true;
+	return false;
+}
+
+static const struct board *by_bootargs_8009(const void *fdt)
+{
+	uint32_t len;
+	const char *args = fdt_prop(fdt, "/chosen", "bootargs", &len);
+	char v[72];
+	if (!args)
+		return NULL;
+	if (fdt_bootarg(args, len, "androidboot.hardware=", v, sizeof v)) {
+		if (first_is(v, "sawshark"))
+			return &board_sawfish;
+		for (unsigned i = 0; i < N(shared_8009); i++)
+			if (first_is(v, shared_8009[i]->name))
+				return shared_8009[i];
+	}
+	if (fdt_bootarg(args, len, "mdss_mdp3.panel=", v, sizeof v)) {
+		if (has(v, "auo_x120"))
+			return &board_ray;
+		if (has(v, "auo_h139"))
+			return &board_firefish;
+	}
+	return NULL;
+}
+
+static const struct board *by_panel_8009(uint32_t w, uint32_t h)
+{
+	for (unsigned i = 0; w && i < N(shared_8009); i++)
+		if (w == shared_8009[i]->panel.width && h == shared_8009[i]->panel.height)
+			return shared_8009[i];
+	return NULL;
+}
+
+static bool shared_tree(const struct board *b)
+{
+	for (unsigned i = 0; i < N(shared_8009); i++)
+		if (b == shared_8009[i])
+			return true;
+	return false;
 }
 
 static bool smelt_gauge_answers(void)
@@ -177,60 +234,28 @@ static void read_bootargs(const void *fdt)
 	}
 }
 
-static const struct board *by_hardware_8009(const void *fdt)
-{
-	uint32_t len;
-	const char *args = fdt_prop(fdt, "/chosen", "bootargs", &len);
-	char hw[24];
-	if (!args || !fdt_bootarg(args, len, "androidboot.hardware=", hw, sizeof hw))
-		return NULL;
-	if (!strcmp(hw, "sawfish") || !strcmp(hw, "sawshark"))
-		return &board_sawfish;
-	if (!strcmp(hw, "catfish"))
-		return &board_catfish;
-	return NULL;
-}
-
-/* sawfish shares msm-id 301 and board-id 8:5 with catfish, so a
- * bootloader may hand over the other's tree. Bootargs or their panel
- * sizes (390x390 vs 400x400) tell them apart. */
-static const struct board *catfish_or_sawfish(const void *fdt, const struct board *tree,
-					      uint32_t *w, uint32_t *h)
-{
-	const struct board *hw = by_hardware_8009(fdt);
-	if (hw) {
-		board_detected_by = "bootargs";
-		return hw;
-	}
-	display_splash_size(w, h);
-	if (*w == board_sawfish.panel.width && *h == board_sawfish.panel.height) {
-		board_detected_by = "panel size";
-		return &board_sawfish;
-	}
-	if (*w == board_catfish.panel.width && *h == board_catfish.panel.height) {
-		board_detected_by = "panel size";
-		return &board_catfish;
-	}
-	board_detected_by = "device tree";
-	return tree;
-}
-
 void board_detect(uint32_t machtype, const void *fdt)
 {
 	uint32_t w = 0, h = 0;
 	const char *model = fdt_valid(fdt) ? fdt_prop(fdt, "/", "model", NULL) : NULL;
 	uint32_t platform = smem_hw_platform(), subtype = smem_hw_subtype();
 	if (chip == &chip_8009) {
+		const struct board *b = NULL;
 		if (fdt_valid(fdt) && (board = by_compatible(fdt, boards_8009, N(boards_8009)))) {
-			if (board == &board_catfish || board == &board_sawfish)
-				board = catfish_or_sawfish(fdt, board, &w, &h);
-			else
-				board_detected_by = "device tree";
-		} else if (fdt_valid(fdt) && (board = by_hardware_8009(fdt)))
+			board_detected_by = "device tree";
+			if (shared_tree(board)) {
+				if ((b = by_bootargs_8009(fdt)))
+					board_detected_by = "bootargs";
+				else if (display_splash_size(&w, &h), (b = by_panel_8009(w, h)))
+					board_detected_by = "panel size";
+				if (b)
+					board = b;
+			}
+		} else if (fdt_valid(fdt) && (board = by_bootargs_8009(fdt)))
 			board_detected_by = "bootargs";
 		else if (display_splash_size(&w, &h),
-			 w == board_sawfish.panel.width && h == board_sawfish.panel.height) {
-			board = &board_sawfish;
+			 (b = by_panel_8009(w, h)) && b != &board_catfish) {
+			board = b;
 			board_detected_by = "panel size";
 		} else if ((board = by_subtype(subtype)))
 			board_detected_by = "SMEM";

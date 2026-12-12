@@ -1,0 +1,10 @@
+// catfish's tree as ray's bootloader would hand it over, chosen node only.
+/dts-v1/;
+
+/ {
+	compatible = "mobvoi,catfish", "qcom,apq8009w";
+
+	chosen {
+		bootargs = "androidboot.bootdevice=7824900.sdhci mdss_mdp3.panel=1:dsi:0:qcom,mdss_dsi_auo_x120_amoled_cmd:1:none androidboot.baseband=apq";
+	};
+};

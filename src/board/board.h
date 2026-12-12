@@ -274,6 +274,7 @@ extern const struct crown_driver crown_paj9124, crown_pat9126;
 struct board_reg {
 	uint8_t reg, mask, value;
 };
+extern const struct board_reg fossil_charger_setup[9];
 
 /* A pad whose mux or pull the bootloader's setup is changed in: its
  * offset in the SoC's pad registers and their value. */
@@ -740,7 +741,7 @@ struct board {
 
 extern const struct board board_sturgeon, board_sparrow, board_smelt, board_catfish, board_minnow,
 	board_dory, board_lenok, board_swift, board_narwhal, board_sawfish, board_beluga,
-	board_beluga_41, board_tetra;
+	board_beluga_41, board_tetra, board_ray, board_firefish;
 /* The watch this is, set by board_detect before anything uses it. */
 extern const struct board *board;
 extern const char *board_detected_by;

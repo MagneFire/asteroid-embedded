@@ -1,18 +1,21 @@
 /* Telling the watches apart, with the real board tables and device
- * trees: argv are smelt's, sturgeon's, dory's, catfish's, swift's, lenok's
- * and narwhal's compiled trees, then a tree with swift's bootloader
- * command line. */
+ * trees: argv are smelt's, sturgeon's, dory's, catfish's, swift's, lenok's,
+ * narwhal's and sawfish's compiled trees, a tree with swift's bootloader
+ * command line, ray's and firefish's trees and catfish's tree with ray's
+ * panel on the command line. */
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "asteroid.h"
+#include "display/display.h"
 #include "lib/fdt.h"
 #include "soc/max17050.h"
 #include "check.h"
+#include "soc/stc3117.h"
 
 const struct touch_driver touch_rmi4, touch_it7260, touch_mxt, touch_fts, touch_hx852x,
-	touch_tma525;
+	touch_tma525, touch_raydium;
 const struct hub_driver hub_stm32, hub_em7184, hub_m4, hub_nanohub, hub_lis3dsh, hub_lsm6ds3,
 	hub_mpu6515, hub_icm40604, hub_xpro;
 const struct motor_driver motor_drv2605, motor_pm8226, motor_gp_pwm;
@@ -21,8 +24,8 @@ const struct battery_driver battery_pmic, battery_pmic_gauge, battery_max17050,
 	battery_pmic_max17050, battery_smb231, battery_fan54511, battery_mp2661;
 const struct gauge_driver gauge_stc3117, gauge_bq27421, gauge_max17050;
 const struct hands_driver hands_sop716;
-const struct crown_driver crown_paj9124;
-const struct light_driver light_tsl2584, light_nanohub, light_al3320, light_xpro;
+const struct crown_driver crown_paj9124, crown_pat9126;
+const struct light_driver light_tsl2584, light_nanohub, light_al3320, light_xpro, light_ltr308;
 
 const struct qcom_chip chip_8026, chip_8009;
 const struct qcom_chip *chip = &chip_8026;
@@ -110,7 +113,7 @@ static void *load(const char *path)
 		printf("%s: not found\n", path);
 		exit(1);
 	}
-	static char bufs[9][4096];
+	static char bufs[12][4096];
 	static int n;
 	char *b = bufs[n++];
 	fread(b, 1, sizeof bufs[0], f);
@@ -174,6 +177,7 @@ int main(int argc, char **argv)
 	void *smelt = load(argv[1]), *sturgeon = load(argv[2]), *dory = load(argv[3]);
 	void *catfish = load(argv[4]), *swift = load(argv[5]), *lenok = load(argv[6]);
 	void *narwhal = load(argv[7]), *sawfish = load(argv[8]), *args = load(argv[9]);
+	void *ray = load(argv[10]), *firefish = load(argv[11]), *ray_args = load(argv[12]);
 	/* The tree names the watch. */
 	CHECK(detect(400, 400, sturgeon) == &board_sturgeon);
 	CHECK(detect(0, 0, sturgeon) == &board_sturgeon);
@@ -247,12 +251,42 @@ int main(int argc, char **argv)
 	CHECK(detect(390, 390, catfish) == &board_sawfish && !board_assumed);
 	CHECK(detect(400, 400, sawfish) == &board_catfish && !board_assumed);
 	CHECK(detect(390, 390, NULL) == &board_sawfish && !board_assumed);
+	CHECK(detect(0, 0, catfish) == &board_catfish && !board_assumed);
+	CHECK(detect(454, 454, catfish) == &board_firefish && !board_assumed);
+	CHECK(detect(0, 0, ray) == &board_ray && detect(0, 0, firefish) == &board_firefish);
+	CHECK(detect(454, 454, ray) == &board_firefish &&
+	      detect(400, 400, firefish) == &board_catfish);
+	CHECK(detect(390, 390, ray_args) == &board_ray && !strcmp(board_detected_by, "bootargs"));
+	CHECK(detect(454, 454, ray_args) == &board_ray && !strcmp(board_detected_by, "bootargs"));
+	{
+		uint32_t fdt_buf[128];
+		CHECK(detect(390, 390,
+			     make_fdt(fdt_buf, "mobvoi,catfish", "androidboot.hardware=ray")) ==
+			      &board_ray &&
+		      !board_assumed);
+		CHECK(detect(0, 0,
+			     make_fdt(fdt_buf, "qcom,apq8009w", "androidboot.hardware=firefish")) ==
+			      &board_firefish &&
+		      !strcmp(board_detected_by, "bootargs"));
+		CHECK(!boot_arg("androidboot.ots="));
+		detect(0, 0,
+		       make_fdt(fdt_buf, "mobvoi,catfish",
+				"androidboot.hardware=ray androidboot.ots=1x74"));
+		memset(fdt_buf, 0, sizeof fdt_buf);
+		CHECK(boot_arg("androidboot.ots=") &&
+		      !strcmp(boot_arg("androidboot.ots="), "1x74"));
+		CHECK(!boot_arg("androidboot.hardware="));
+	}
+	CHECK(detect(390, 390, swift) == &board_swift &&
+	      detect(454, 454, narwhal) == &board_narwhal);
+	CHECK(detect(454, 454, NULL) == &board_firefish && !board_assumed);
 	subtype = 5;
 	CHECK(detect(400, 400, swift) == &board_swift && !board_assumed);
 	CHECK(detect(0, 0, catfish) == &board_catfish && !board_assumed);
 	const struct board *bare = detect(400, 400, NULL);
 	CHECK(bare != &board_catfish && bare != &board_swift && bare != &board_narwhal &&
-	      bare != &board_sawfish && board_assumed);
+	      bare != &board_sawfish && bare != &board_ray && bare != &board_firefish &&
+	      board_assumed);
 	CHECK(detect(400, 400, sturgeon) == bare && board_assumed);
 	CHECK(bare->panel.width == 400 &&
 	      bare->panel.reset_gpio == board_catfish.panel.reset_gpio &&
@@ -403,6 +437,7 @@ int main(int argc, char **argv)
 	CHECK(board_swift.charger.irqs_awake == 0xbb && board_swift.charger.cmd1 == 1 &&
 	      board_swift.charger.cell_mah == 340 && board_swift.charger.hold_low == 17 &&
 	      board_swift.charger.pmic_charger_off && !board_catfish.charger.pmic_charger_off);
+	CHECK(!board_swift.charger.cable_from_pmic && !board_catfish.charger.cable_from_pmic);
 	/* Only swift has the WCNSS, so only its UI heap starts after it. */
 	CHECK(board_swift.bt.wcnss && !board_catfish.bt.wcnss && !board_smelt.bt.wcnss &&
 	      !board_dory.bt.wcnss);
@@ -438,6 +473,38 @@ int main(int argc, char **argv)
 	      !board_catfish.keys[1].gpio);
 	CHECK(!board_sturgeon.resin_key && !board_dory.resin_key && !board_smelt.resin_key &&
 	      !board_sparrow.resin_key);
+
+	static const struct board *const fossil[] = { &board_ray, &board_firefish };
+	for (unsigned i = 0; i < 2; i++) {
+		const struct board *b = fossil[i];
+		CHECK(b->hub == &hub_lsm6ds3 && b->hub_pins.spi == 6 && b->hub_pins.gpio == 8 &&
+		      b->hub_pins.cs == 10 && b->hub_pins.axes[0] == -2 &&
+		      b->hub_pins.axes[1] == -1 && b->hub_pins.axes[2] == -3);
+		CHECK(b->touch == &touch_raydium && b->touch_pins.range == b->panel.width &&
+		      b->crown == &crown_pat9126 &&
+		      b->crown_pins.i2c.bus == b->touch_pins.i2c.bus && !b->crown_pins.mpm &&
+		      b->light == &light_ltr308);
+		CHECK(!b->panel.on_n && b->panel.io_ldo == 6 && b->panel.io_uv == 1800000 &&
+		      b->light_pins.cal_off == 0x100 && b->light_pins.cal_default == 100);
+		CHECK(b->heart_rate && b->hr_pins.addr == 0x15 && b->hr_pins.irq == 110 &&
+		      b->light_pins.i2c.bus == 1);
+		CHECK(b->battery_driver == &battery_smb231 && b->fuel_gauge == &gauge_stc3117 &&
+		      b->gauge.cell && b->gauge.cell->cnom_mah == b->charger.cell_mah &&
+		      !b->charger.suspend && b->charger.pmic_charger_off);
+		CHECK(b->charger.cable_from_pmic);
+		r = b->charger.setup;
+		n = b->charger.setup_n;
+		CHECK(n == 9 && r[3].value == (0 << 5 | 22) && !r[n - 1].mask &&
+		      r[n - 1].value == 0x80);
+		CHECK(b->bt.wcnss && !strcmp(b->bt.wcnss_fw_part, "modem") &&
+		      !strcmp(b->bt.addr_part, "persist") && b->key_reset_ms == 10256 &&
+		      !b->aos_ramoops.size && b->panel.hz == 45 && b->panel.wake_n);
+	}
+	CHECK(board_ray.panel.width == 390 && board_ray.charger.cell_mah == 300 &&
+	      board_ray.panel.wake[5].data[1] == 2);
+	CHECK(board_firefish.panel.width == 454 && board_firefish.charger.cell_mah == 330 &&
+	      board_firefish.panel.wake[5].data[1] == 10);
+	CHECK(!board_swift.hub_pins.axes[0] && !board_narwhal.hub_pins.axes[0]);
 
 	/* Only smelt's always-on face has its own backlight code. */
 	CHECK(board_smelt.backlight_aod_code == 36);
