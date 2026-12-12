@@ -10,8 +10,8 @@ struct fb fb;
 bool display_panel_kept;
 
 static uint16_t *frame;
-static uint32_t frames;
-static bool panel_on, lost = true;
+static uint32_t frames, level = 153;
+static bool panel_on, idle, lost = true;
 
 bool display_init(void)
 {
@@ -21,7 +21,21 @@ bool display_init(void)
 	fb.panel_height = sim.height;
 	frame = calloc((size_t)sim.width * sim.height, 2);
 	panel_on = true;
+	if (!sim.headless && !sim_window_open())
+		sim.headless = true;
 	return true;
+}
+
+void sim_panel(bool *on, bool *dim, unsigned *brightness)
+{
+	*on = panel_on;
+	*dim = idle;
+	*brightness = level;
+}
+
+const uint16_t *sim_frame(void)
+{
+	return frame;
 }
 
 static uint32_t rgb888(uint32_t i)
@@ -103,6 +117,7 @@ void ui_draw_line(uint32_t y, uint32_t x, uint32_t w, const uint16_t *rgb565)
 void ui_draw_end(void)
 {
 	frames++;
+	sim_window_dirty();
 }
 
 uint32_t *display_backbuffer(void)
@@ -125,6 +140,8 @@ uint32_t display_frames(void)
 
 void display_set_brightness(uint8_t value)
 {
+	level = value;
+	sim_window_dirty();
 }
 
 void display_set_backlight_code(uint8_t code)
@@ -135,15 +152,18 @@ void display_sleep(void)
 {
 	panel_on = false;
 	lost = true;
+	sim_window_dirty();
 }
 
 void display_wake_hidden(void)
 {
 	panel_on = true;
+	sim_window_dirty();
 }
 
 void display_show(void)
 {
+	sim_window_dirty();
 }
 
 void display_wake(void)
@@ -154,6 +174,8 @@ void display_wake(void)
 
 void display_idle(bool on)
 {
+	idle = on;
+	sim_window_dirty();
 }
 
 bool display_rest(void)

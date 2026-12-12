@@ -1,5 +1,5 @@
 /* The main loop is the firmware's own; it waits in cpu_idle, where the
- * terminal is looked at. */
+ * window and the terminal are looked at. */
 #include "posix.h"
 #include <sys/mman.h>
 #include <sys/stat.h>
@@ -159,8 +159,14 @@ static void pump(int ms)
 	bool term = stdin_open && typed_len < sizeof typed;
 	if (term)
 		fds[n++] = (struct pollfd){ .fd = STDIN_FILENO, .events = POLLIN };
+	if (sim_window_pump()) {
+		ms = 0;
+		woken = true;
+	}
 	if (poll(fds, n, ms) > 0 && term && fds[0].revents)
 		read_stdin();
+	if (sim_window_pump())
+		woken = true;
 	sim_board_poll();
 	size_t waiting = typed_len;
 	feed_console();
@@ -168,7 +174,7 @@ static void pump(int ms)
 		woken = true;
 }
 
-/* Every 8 ms, for sim_board_poll to let go of a pressed key. */
+/* SDL has nothing to poll on, so the window is looked at every 8 ms. */
 void cpu_idle(bool deep)
 {
 	while (!woken && !sched_pending()) {
@@ -247,6 +253,7 @@ static __attribute__((noreturn)) void restart(const char *why)
 	alarm(0);
 	fflush(stdout);
 	setenv("ASTEROID_SIM_BOOT", why, 1);
+	sim_window_close();
 	execvp(args[0], args);
 	perror("execvp");
 	exit(1);
@@ -345,7 +352,9 @@ static void usage(const char *me)
 		"usage: %s [options]\n"
 		"  --size WxH      the screen (default 402x476)\n"
 		"  --round         a round screen\n"
-		"  --state DIR     where the store and the log are kept (default build/sim/state)\n",
+		"  --scale N       window pixels per screen pixel (default 1)\n"
+		"  --state DIR     where the store and the log are kept (default build/sim/state)\n"
+		"  --headless      no window\n",
 		me);
 	exit(2);
 }
@@ -354,6 +363,7 @@ static void parse(int argc, char **argv)
 {
 	sim.width = 402;
 	sim.height = 476;
+	sim.scale = 1;
 	sim.state = "build/sim/state";
 	for (int i = 1; i < argc; i++) {
 		const char *a = argv[i], *v = i + 1 < argc ? argv[i + 1] : NULL;
@@ -361,8 +371,12 @@ static void parse(int argc, char **argv)
 			i++;
 		else if (!strcmp(a, "--round"))
 			sim.round = true;
+		else if (!strcmp(a, "--scale") && v && (sim.scale = atoi(v)) > 0)
+			i++;
 		else if (!strcmp(a, "--state") && v)
 			sim.state = argv[++i];
+		else if (!strcmp(a, "--headless"))
+			sim.headless = true;
 		else
 			usage(argv[0]);
 	}

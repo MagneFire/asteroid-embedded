@@ -67,7 +67,7 @@ preview:
     slint-viewer -I "$(dirname "$(ls -t build/qcom/cargo/*/armv7a-none-eabihf/*/build/asteroid-ui-*/out/codes.slint | head -1)")" \
         --auto-reload --load-data tools/preview/watchface.json ui/ui/preview.slint
 
-# The firmware on this computer: --size WxH, --round (see --help)
+# The firmware in a window: --size WxH, --round, --scale N, --headless (see --help)
 sim *args: _sim-build
     build/sim/asteroid-sim {{args}}
 

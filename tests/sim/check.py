@@ -46,7 +46,7 @@ def pixel_hash(path):
 class Sim:
     def __init__(self, binary, state, args, log):
         self.p = subprocess.Popen(
-            [binary, "--state", state, *args],
+            [binary, "--headless", "--state", state, *args],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=log,

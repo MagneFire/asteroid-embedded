@@ -57,6 +57,7 @@ jobs:
           cache-directories: build/sim/cargo
           key: sim
           save-if: ${{ github.ref == 'refs/heads/main' }}
+      # Without SDL3 the simulator builds headless only, which is all the check needs.
       - run: just sim-check
       - if: failure()
         uses: actions/upload-artifact@v7

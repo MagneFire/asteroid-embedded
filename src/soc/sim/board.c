@@ -93,6 +93,11 @@ static void push(enum touch_event e, int x, int y)
 		*last = t;
 }
 
+void sim_touch(int kind, int x, int y)
+{
+	push(kind, x, y);
+}
+
 static bool st_init(void)
 {
 	return true;
@@ -149,6 +154,11 @@ static const struct touch_driver touch_sim = {
 
 static int32_t crown_counts;
 
+void sim_crown_turn(int counts)
+{
+	crown_counts += counts;
+}
+
 static bool sc_init(void)
 {
 	return true;
@@ -162,6 +172,21 @@ static int32_t sc_poll(void)
 }
 
 static const struct crown_driver crown_sim = { .init = sc_init, .poll = sc_poll };
+
+bool sim_motor_on;
+
+static bool sm_init(void)
+{
+	return true;
+}
+
+static void sm_set(bool on)
+{
+	sim_motor_on = on;
+	sim_wake();
+}
+
+static const struct motor_driver motor_sim = { .init = sm_init, .set = sm_set };
 
 static uint32_t percent = 80;
 static bool cable, cable_edge;
@@ -370,6 +395,7 @@ void sim_board_setup(void)
 	sim_board.touch = &touch_sim;
 	sim_board.hub = &hub_sim;
 	sim_board.crown = &crown_sim;
+	sim_board.motor = &motor_sim;
 	sim_board.light = &light_sim;
 	sim_board.battery_driver = &battery_sim;
 }

@@ -107,26 +107,30 @@ just test       # host unit tests (drivers, parsers, GPU, adb, console, apps)
 just lint       # ruff, shellcheck, fmtcheck, clang-format, cargo fmt, clippy
 just format     # format C, Python, and Rust in place
 just preview    # live-reload UI preview in slint-viewer
-just sim        # the firmware on this computer
+just sim        # the firmware in a window on this computer
 just sim-check  # compare the simulator's screens with tests/sim
 ```
 
 ### Simulator
 
-`just sim` builds the firmware for this computer (`SOC=sim`) and runs it in the terminal. It is
-the watch's own main loop, services and UI, drawn line by line as on the Cortex-M build, with
-`src/soc/sim` in place of the hardware:
+`just sim` builds the firmware for this computer (`SOC=sim`) and runs it in an SDL3 window
+(`brew install sdl3`). It is the watch's own main loop, services and UI, drawn line by line as on
+the Cortex-M build, with `src/soc/sim` in place of the hardware:
 
 | Watch | Simulator |
 |---|---|
-| power key, crown, charger, raise, wrist, steps, heart rate, battery, compass | the console's `sim` command |
+| touch panel | left mouse button |
+| power key | right mouse button or Escape, held as long as it is held |
+| crown | mouse wheel |
+| charger, raise, wrist, steps, heart rate, battery, compass | the console's `sim` command |
 | serial console | the terminal |
 | eMMC store, log across resets | `build/sim/state` (`--state DIR`) |
 
 `sim` takes commands like `sim hr 72`, `sim steps 500` or `sim key press` (`help` lists them all).
-`shot` saves the screen into the state directory as `screen.png`. `--size 320x320 --round` gives a
-round watch. Bluetooth, USB, the GPU paths and the vendor files of the application processors are
-not simulated.
+P saves the screen into the state directory, and `shot` saves it there as `screen.png`.
+`--size 320x320 --round` gives a round watch, `--scale 2` a bigger window, and `--headless` no
+window at all; without SDL3 the build is headless only. Bluetooth, the GPU paths and the vendor
+files of the application processors are not simulated.
 
 ## License
 
