@@ -1,0 +1,43 @@
+# 402x476, the 46 mm OPPO Watch
+# 2026-12-31 10:09:00
+rtc 1798711740
+sim steps 4200
+wait 1500
+shot face c9dd398243fde5f3
+touch swipe 201 30 201 420 300
+wait 1000
+shot quick 269d658f3e4b7010
+touch swipe 201 420 201 30 300
+wait 1000
+touch swipe 201 420 201 30 300
+wait 1000
+shot launcher 08a55210a75f1417
+touch tap 201 238
+wait 1500
+shot activity 6ef1e87dfc16b4de
+touch swipe 5 240 380 240 300
+wait 1500
+touch swipe 201 30 201 420 300
+wait 1500
+shot face-again c9dd398243fde5f3
+notify Hello from the simulator
+wait 1000
+shot popup 0bda46a615a0ce3d
+wait 6000
+touch swipe 20 240 380 240 300
+wait 1000
+shot notes 41fdeaffd3dc18c9
+touch swipe 380 240 20 240 300
+wait 1000
+agenda add 2026-12-31 12:00 13:00 Lunch
+touch swipe 380 240 20 240 300
+wait 1000
+shot today efa0ea9aa91937cd
+# The burn-in shift moves the always-on face at random.
+set burnin 0
+sleep
+wait 1000
+shot aod 3dc57a0cfbca0042
+sim charger on
+wait 1500
+shot charging 800ff815225b947a

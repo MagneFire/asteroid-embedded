@@ -38,6 +38,33 @@ jobs:
           path: build/host/Testing/Temporary/LastTest.log
           retention-days: 14
 
+  sim:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - uses: astral-sh/setup-uv@v10.4.0
+      - run: uv tool install cmake==4.4.5 && uv tool install ninja==1.13.2 && uv tool install rust-just==1.59.0
+      - run: sudo apt-get update && sudo apt-get install -y zlib1g-dev
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.99.1
+      - uses: Swatinem/rust-cache@v2.9.3
+        with:
+          workspaces: ui
+          cache-directories: build/sim/cargo
+          key: sim
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: just sim-check
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: sim-screens
+          path: build/sim/check
+          retention-days: 14
+
   build:
     runs-on: ubuntu-24.04
     strategy:

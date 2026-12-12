@@ -108,6 +108,7 @@ just lint       # ruff, shellcheck, fmtcheck, clang-format, cargo fmt, clippy
 just format     # format C, Python, and Rust in place
 just preview    # live-reload UI preview in slint-viewer
 just sim        # the firmware on this computer
+just sim-check  # compare the simulator's screens with tests/sim
 ```
 
 ### Simulator

@@ -68,10 +68,16 @@ preview:
         --auto-reload --load-data tools/preview/watchface.json ui/ui/preview.slint
 
 # The firmware on this computer: --size WxH, --round (see --help)
-sim *args:
+sim *args: _sim-build
+    build/sim/asteroid-sim {{args}}
+
+# Compare the simulator's screens with tests/sim/screens.txt; --update writes the new hashes
+sim-check *flags: _sim-build
+    {{python}} tests/sim/check.py {{flags}}
+
+_sim-build:
     cmake --preset sim {{settings}}
     cmake --build --preset sim
-    build/sim/asteroid-sim {{args}}
 
 # Time Agenda-like text repaints on the host, with the UI's Slint
 textbench:
