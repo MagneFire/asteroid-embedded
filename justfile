@@ -51,6 +51,11 @@ ramtest:
     cmake --preset apollo3 {{settings}}
     cmake --build --preset apollo3 --target ramtest-bin
 
+# The Cortex-M UI under Unicorn: heap peak and PNG per screen in build/apollo3/ui-emu; -D flags such as -DUI_EMU_HEAP=, -DUI_EMU_SIZE= or -DUI_EMU_PROFILE= stay set
+ui-emu *flags:
+    cmake --preset apollo3 {{settings}} {{flags}}
+    cmake --build --preset apollo3 --target ui-emu
+
 # Disassemble a SoC's firmware into build/<soc>/asteroid.dis
 disasm soc="qcom": (build soc)
     arm-none-eabi-objdump -d build/{{soc}}/asteroid.elf > build/{{soc}}/asteroid.dis

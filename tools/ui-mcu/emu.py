@@ -3,7 +3,7 @@
 # requires-python = ">=3.11"
 # dependencies = ["unicorn==2.1.4", "pyelftools==0.33", "capstone==5.0.9"]
 # ///
-"""Runs host.c built for the Cortex-M4 (see run-emu.sh) under Unicorn with a heap of HEAP_BYTES:
+"""Runs host.c built for the Cortex-M4 (just ui-emu) under Unicorn with a heap of HEAP_BYTES:
 prints the heap's peak after each screen and writes the screens as PNG files to OUT_DIR. Exit
 status 2 if the UI ran out of heap.
 

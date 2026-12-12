@@ -174,6 +174,34 @@ if(SOC STREQUAL apollo3)
     VERBATIM)
   add_custom_target(ramtest-bin DEPENDS ramtest.bin)
   add_custom_target(image ALL DEPENDS ${B}/asteroid.bin)
+
+  # The UI under Unicorn: the heap's peak per screen on the watch's own 32-bit build, and its screens
+  # as PNG files in ui-emu/. UI_EMU_PROFILE=SCREEN,... counts the flash cache at the firmware's
+  # addresses.
+  set(UI_EMU_HEAP 131072 CACHE STRING "The heap of ui-emu in bytes")
+  set(UI_EMU_SIZE 402x476 CACHE STRING "The screen of ui-emu, WIDTHxHEIGHT")
+  set(UI_EMU_PROFILE "" CACHE STRING "The screens ui-emu profiles, SCREEN,...")
+  string(REPLACE x ";" ui_emu_size ${UI_EMU_SIZE})
+  list(GET ui_emu_size 0 ui_emu_w)
+  list(GET ui_emu_size 1 ui_emu_h)
+  add_executable(ui-emu-elf EXCLUDE_FROM_ALL tools/ui-mcu/host.c src/ui/stack.c src/display/flatmesh_mcu.c)
+  # Only host.c: W and H are names of stack.c's own.
+  set_source_files_properties(tools/ui-mcu/host.c PROPERTIES
+    COMPILE_DEFINITIONS "EMU;W=${ui_emu_w};H=${ui_emu_h}")
+  set_target_properties(ui-emu-elf PROPERTIES OUTPUT_NAME ui-emu SUFFIX .elf
+                        LINK_DEPENDS ${CMAKE_SOURCE_DIR}/tools/ui-mcu/emu.ld)
+  target_link_options(ui-emu-elf PRIVATE -nostdlib -Wl,--gc-sections -Wl,--no-warn-rwx-segments
+                      -Wl,-z,noexecstack -Wl,-T,${CMAKE_SOURCE_DIR}/tools/ui-mcu/emu.ld)
+  target_link_libraries(ui-emu-elf PRIVATE asteroid_ui-static gcc)
+  if(UI_EMU_PROFILE)
+    set(ui_emu_profile --profile ${UI_EMU_PROFILE} --layout $<TARGET_FILE:asteroid>)
+  endif()
+  add_custom_target(ui-emu
+    COMMAND ${PYTHON} ${CMAKE_SOURCE_DIR}/tools/ui-mcu/emu.py $<TARGET_FILE:ui-emu-elf> ${UI_EMU_HEAP}
+            ui-emu ${UI_EMU_SIZE} ${ui_emu_profile}
+    USES_TERMINAL
+    VERBATIM)
+  add_dependencies(ui-emu ui-emu-elf)
 endif()
 
 if(UI_FEATURES)
