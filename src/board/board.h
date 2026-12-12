@@ -15,6 +15,7 @@ struct max17055_model;
 struct stc3117_cell;
 struct m4_variant;
 struct tsl258x_profile;
+struct lux_hysteresis;
 
 /* An I2C device: its bus and, where the SoC routes them by hand, the pins
  * and their function. */
@@ -335,9 +336,7 @@ struct board {
 		/* Automatic brightness levels of the panel's own, 21 curves of
 		 * 21 steps, or NULL for the default ones. */
 		const uint8_t (*brightness_levels)[21];
-		/* With automatic brightness, the always-on face at this per
-		 * cent of it, as the vendor dozes, up to the fixed level; 0
-		 * for the fixed level. */
+		const struct lux_hysteresis *brightness_hysteresis;
 		uint8_t aod_auto_pct;
 		/* How far from an edge a drag starts from it, 0 for the default. */
 		uint8_t edge_px;

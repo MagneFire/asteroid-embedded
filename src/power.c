@@ -388,6 +388,7 @@ static void light_follow(bool on, uint32_t now)
 	light_keep(on);
 	auto_brightness_reset(&autob);
 	autob.levels = board->panel.brightness_levels;
+	autob.hysteresis = board->panel.brightness_hysteresis;
 	light_seen = false;
 	/* The first reading right away. */
 	light_t = now - LIGHT_READ_MS;
@@ -402,7 +403,7 @@ void power_light(uint32_t now, bool hold)
 		light_reading = false;
 		int32_t lux = light_finish();
 		if (lux >= 0) {
-			auto_brightness_add(&autob, lux);
+			auto_brightness_add(&autob, lux, now);
 			light_seen = true;
 			int b = brightness_wanted();
 			if (b != fade_to) {

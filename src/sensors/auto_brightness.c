@@ -71,10 +71,12 @@ static int32_t min32(int32_t a, int32_t b)
 void auto_brightness_reset(struct auto_brightness *a)
 {
 	a->n = 0;
+	a->fresh = true;
 }
 
-void auto_brightness_add(struct auto_brightness *a, int32_t lux)
+void auto_brightness_add(struct auto_brightness *a, int32_t lux, uint32_t now)
 {
+	a->now = now;
 	int32_t sorted[AUTO_BRIGHTNESS_WINDOW];
 	if (a->n == AUTO_BRIGHTNESS_WINDOW) {
 		for (unsigned i = 1; i < a->n; i++)
@@ -98,8 +100,22 @@ int auto_brightness_percent(struct auto_brightness *a, int setting)
 		return setting;
 	int profile = ((setting - 1) * (PROFILES - 1) + 49) / 99;
 	profile = profile < 0 ? 0 : profile >= PROFILES ? PROFILES - 1 : profile;
-	if (a->have_level && a->profile == profile && a->lo <= a->lux && a->lux <= a->hi)
-		return a->level;
+	const struct lux_hysteresis *h = a->hysteresis;
+	if (a->have_level && a->profile == profile && !(h && a->fresh && a->n)) {
+		int out = a->lux > a->hi ? 1 : a->lux < a->lo ? -1 : 0;
+		if (!out) {
+			a->out = 0;
+			return a->level;
+		}
+		if (h) {
+			if (out != a->out) {
+				a->out = out;
+				a->out_t = a->now;
+			}
+			if (a->now - a->out_t < (out > 0 ? h->brighten_ms : h->darken_ms))
+				return a->level;
+		}
+	}
 	int step = 0;
 	while (step < STEPS && a->lux >= limits[profile][step])
 		step++;
@@ -109,6 +125,17 @@ int auto_brightness_percent(struct auto_brightness *a, int setting)
 	a->profile = profile;
 	const uint8_t (*curve)[STEPS] = a->levels ? a->levels : levels;
 	a->level = step < STEPS ? curve[profile][step] : 100;
+	if (h) {
+		int band = 0;
+		while (band < LUX_HYSTERESIS_BANDS - 1 && a->lux >= h->lux[band])
+			band++;
+		a->lo = a->lux - (int32_t)((int64_t)a->lux * h->darken[band] / 1000);
+		a->hi = a->lux + (int32_t)((int64_t)a->lux * h->brighten[band] / 1000);
+		a->out = 0;
+		if (a->n)
+			a->fresh = false;
+		return a->level;
+	}
 	a->lo = below - min32(below - below2, above - below) / 10;
 	a->hi = above;
 	return a->level;
