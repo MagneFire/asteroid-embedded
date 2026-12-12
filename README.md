@@ -96,8 +96,8 @@ via `swdtool`:
 ```sh
 just build apollo3
 just swdtool                   # cross-compile tools/beluga/swdtool for Linux on beluga
-tools/beluga/run.py flash      # push swdtool and flash build/apollo3/asteroid.bin
-tools/beluga/run.py shell      # interactive console via SWD
+just beluga-flash              # push swdtool and flash build/apollo3/asteroid.bin
+just beluga-shell              # interactive console via SWD
 ```
 
 ## Testing & development

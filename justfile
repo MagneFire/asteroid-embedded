@@ -14,6 +14,14 @@ UI_FAST := "OFF"
 # Count what wakes the watch while it is asleep.
 ASLEEP_STATS := "OFF"
 settings := "-DTEST=" + TEST + " -DUI_FAST=" + UI_FAST + " -DASLEEP_STATS=" + ASLEEP_STATS
+# The adb serial of the watch for the beluga recipes.
+SERIAL := ""
+adb := if SERIAL == "" { "adb" } else { "adb -s " + SERIAL }
+# What has to leave the MCU and the panel alone while swdtool writes, with the panel handed over
+# the way WearOS does for its power saver mode. All of it is started again afterwards, as
+# asteroid-coprocd only reaches the MCU through deamonserver.
+beluga_quiet := "setprop ctl.stop deamonserver; systemctl stop asteroid-seconddisplayd; su ceres -c \"export XDG_RUNTIME_DIR=/run/user/1000; systemctl --user stop asteroid-launcher\"; echo 0 > /sys/devices/virtual/graphics/fb0/mdss_fb_disp_en_gpio"
+beluga_resume := "echo 1 > /sys/devices/virtual/graphics/fb0/mdss_fb_disp_en_gpio; setprop ctl.start deamonserver; systemctl start asteroid-seconddisplayd 2>/dev/null; su ceres -c \"export XDG_RUNTIME_DIR=/run/user/1000; systemctl --user start asteroid-launcher\""
 
 # The images for the application-processor watches, side by side
 [parallel]
@@ -67,6 +75,38 @@ bench-soft *flags:
 swdtool cc="arm-linux-gnueabihf-gcc":
     mkdir -p build
     {{cc}} -static -O2 -Wall -Wextra -Wno-unused-parameter tools/beluga/swdtool.c tools/beluga/swd.c -o build/swdtool
+
+# Check that swdtool reaches the coprocessor, through AsteroidOS on the OPPO Watch over adb
+beluga-probe: _beluga-swdtool
+    {{adb}} shell /tmp/swdtool probe
+
+# Save the coprocessor's flash and info space into a new directory on the PC
+beluga-backup dir: _beluga-swdtool
+    mkdir {{dir}}
+    {{adb}} shell 'rm -rf /tmp/mcu-backup && /tmp/swdtool backup /tmp/mcu-backup'
+    {{adb}} pull /tmp/mcu-backup/mcu.flash /tmp/mcu-backup/mcu.info0 /tmp/mcu-backup/manifest {{dir}}
+
+# Flash the coprocessor
+beluga-flash image="build/apollo3/asteroid.bin": (_beluga-write "flash" image)
+
+# Write a backup's mcu.flash back to the coprocessor
+beluga-restore image: (_beluga-write "restore" image)
+
+# The coprocessor's log
+beluga-log: _beluga-swdtool
+    {{adb}} shell /tmp/swdtool log
+
+# The coprocessor's console
+beluga-shell: _beluga-swdtool
+    {{adb}} shell -t /tmp/swdtool shell
+
+_beluga-swdtool:
+    {{adb}} push build/swdtool /tmp/swdtool
+    {{adb}} shell chmod 755 /tmp/swdtool
+
+_beluga-write cmd image: _beluga-swdtool
+    {{adb}} push {{image}} /tmp/mcu-image
+    {{adb}} shell '{{beluga_quiet}}; /tmp/swdtool {{cmd}} /tmp/mcu-image; status=$?; {{beluga_resume}}; exit $status'
 
 # Check Python, shell scripts, format strings, C formatting and the Rust UI
 lint: lint-src (lint-ui "qcom") (lint-ui "omap3") (lint-ui "bcm23550") (lint-ui "apollo3") lint-textbench
