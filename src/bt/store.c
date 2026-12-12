@@ -119,7 +119,7 @@ static bool addr_valid(const uint8_t a[6])
 /* The one set on the console, else the one from the factory: the first
  * twelve hex digits of the board's file, whatever separates them, as the
  * watches write it with colons, spaces or nothing in between, or swift's
- * binary NV item (tag 1, length 6, the address least significant byte
+ * binary NV item (tag 0 or 1, length 6, the address least significant byte
  * first), or what the board reads itself. The factory's is read once, as
  * the clock asks every second until there is an address. */
 int bt_addr_get(uint8_t addr[6])
@@ -141,7 +141,7 @@ int bt_addr_get(uint8_t addr[6])
 		if (tree_n)
 			memcpy(t, tree_addr, tree_n);
 		unsigned digits = 0;
-		if (n == 9 && t[0] == 1 && t[1] == 1 && t[2] == 6) {
+		if (n == 9 && t[0] == 1 && (t[1] == 0 || t[1] == 1) && t[2] == 6) {
 			for (unsigned i = 0; i < 6; i++)
 				factory[i] = (uint8_t)t[8 - i];
 			digits = 12;
