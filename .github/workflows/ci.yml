@@ -95,7 +95,6 @@ jobs:
             echo '```'
             arm-none-eabi-size -A build/${{ matrix.soc }}/asteroid.elf
             echo "${{ matrix.image }}: $(stat -c %s build/${{ matrix.soc }}/${{ matrix.image }}) bytes"
-            if [ ${{ matrix.soc }} = apollo3 ]; then python3 tools/ui-mcu/size.py build/apollo3/asteroid.map; fi
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7

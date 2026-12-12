@@ -1,10 +1,11 @@
 /* The Cortex-M build's backdrop (flatmesh_mcu.h). The mesh is the one
- * flatmesh.c draws at time 0, baked by tools/ui-mcu/flatmesh.py. Each
- * line fills with the outer colour, then each triangle crossing the
- * line's pixel centres fills its run; shared edges are worked out from
- * the same two corners either side, so neighbours meet without gaps.
- * Triangles come top first: those a line crosses are kept in a list as
- * the lines go down, and it starts over when a line is above the last. */
+ * flatmesh.c draws at time 0, baked by
+ * asteroid-embedded-notes/tools/ui-mcu/flatmesh.py. Each line fills with
+ * the outer colour, then each triangle crossing the line's pixel centres
+ * fills its run; shared edges are worked out from the same two corners
+ * either side, so neighbours meet without gaps. Triangles come top
+ * first: those a line crosses are kept in a list as the lines go down,
+ * and it starts over when a line is above the last. */
 /* The mesh is a third of a whole draw: -O2 takes 5 % more off it. */
 #pragma GCC optimize("O2")
 #include "flatmesh_mcu.h"

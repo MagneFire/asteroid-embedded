@@ -142,7 +142,7 @@ add_executable(asteroid ${CMAKE_BINARY_DIR}/asteroid.ld)
 set_target_properties(asteroid PROPERTIES SUFFIX .elf LINK_DEPENDS ${CMAKE_BINARY_DIR}/asteroid.ld)
 target_link_options(asteroid PRIVATE ${LINK_FLAGS} -Wl,-T,${CMAKE_BINARY_DIR}/asteroid.ld)
 if(SOC STREQUAL apollo3)
-  # For tools/ui-mcu/size.py.
+  # For asteroid-embedded-notes/tools/ui-mcu/size.py.
   target_link_options(asteroid PRIVATE -Wl,-Map,${CMAKE_BINARY_DIR}/asteroid.map)
 endif()
 target_link_libraries(asteroid PRIVATE firmware gcc asteroid_ui-static gcc)
