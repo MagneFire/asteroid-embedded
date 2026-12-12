@@ -36,8 +36,8 @@ struct Run {
 impl Run {
     fn new(from: i32, to: i32) -> Self {
         Run {
-            from: dir(from as f64),
-            to: dir(to as f64),
+            from: dir(from * 10),
+            to: dir(to * 10),
             wide: to - from > 180,
         }
     }
@@ -88,9 +88,11 @@ fn state() -> &'static mut Option<State> {
     unsafe { &mut *STATE.0.get() }
 }
 
-pub fn dir(deg: f64) -> (f32, f32) {
-    let a = deg.to_radians();
-    (libm::cos(a) as f32, libm::sin(a) as f32)
+/// The screen direction of an angle in tenths of a degree clockwise from 3 o'clock.
+pub fn dir(tenths: i32) -> (f32, f32) {
+    let a = tenths.rem_euclid(3600) as f32 * (core::f32::consts::PI / 1800.0);
+    let (s, c) = libm::sincosf(a);
+    (c, s)
 }
 
 #[cfg(all(target_arch = "arm", target_abi = "eabihf"))]
@@ -132,13 +134,13 @@ impl State {
     }
 
     fn at(&self, deg: i32, r: f32) -> (f32, f32) {
-        let d = dir(deg as f64);
+        let d = dir(deg * 10);
         (self.cx + r * d.0, self.cy + r * d.1)
     }
 
     /// The arrow's corners: 20 px long and 22 wide on a 400 px screen, its tip 58 px inside the arc.
     fn arrow(&self, deg: i32) -> [(f32, f32); 3] {
-        let d = dir(deg as f64);
+        let d = dir(deg * 10);
         let base = self.at(deg, self.r - 9.5 * self.unit);
         let w = 2.75 * self.unit;
         [

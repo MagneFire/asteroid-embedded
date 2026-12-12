@@ -45,10 +45,10 @@ impl State {
         let (c, inner, outer) = (50.0 * unit, 39.5 * unit, 45.0 * unit);
         let segments = (0..SEGMENTS)
             .map(|i| {
-                let middle = dir(-90.0 + i as f64 * 7.2 + 0.6);
+                let middle = dir(-900 + i as i32 * 72 + 6);
                 Segment {
-                    from: dir(-90.0 + i as f64 * 7.2),
-                    to: dir(-90.0 + i as f64 * 7.2 + 1.2),
+                    from: dir(-900 + i as i32 * 72),
+                    to: dir(-900 + i as i32 * 72 + 12),
                     x: middle.0 * (inner + outer) / 2.0,
                     y: middle.1 * (inner + outer) / 2.0,
                 }
