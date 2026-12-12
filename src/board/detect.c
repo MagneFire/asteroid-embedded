@@ -118,9 +118,24 @@ static const struct {
 
 static char args_line[200];
 
+static struct {
+	const char *key;
+	char v[8];
+} kept_args[] = {
+	{ "androidboot.ots=", "" },
+};
+
 const char *boot_args(void)
 {
 	return args_line[0] ? args_line : NULL;
+}
+
+const char *boot_arg(const char *key)
+{
+	for (unsigned i = 0; i < N(kept_args); i++)
+		if (!strcmp(kept_args[i].key, key))
+			return kept_args[i].v[0] ? kept_args[i].v : NULL;
+	return NULL;
 }
 
 /* Copied out at once: sturgeon's tree is in the UI heap. */
@@ -129,8 +144,12 @@ static void read_bootargs(const void *fdt)
 	uint32_t len;
 	const char *args = fdt_valid(fdt) ? fdt_prop(fdt, "/chosen", "bootargs", &len) : NULL;
 	args_line[0] = 0;
+	for (unsigned i = 0; i < N(kept_args); i++)
+		kept_args[i].v[0] = 0;
 	if (!args)
 		return;
+	for (unsigned i = 0; i < N(kept_args); i++)
+		fdt_bootarg(args, len, kept_args[i].key, kept_args[i].v, sizeof kept_args[i].v);
 	char v[72];
 	unsigned n = 0;
 	for (unsigned i = 0; i < N(logged_args) && n < sizeof args_line; i++) {

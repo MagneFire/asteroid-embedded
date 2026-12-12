@@ -741,4 +741,6 @@ extern bool board_assumed;
 void board_detect(uint32_t machtype, const void *fdt);
 /* What the bootloader's command line said, as logged; NULL without one. */
 const char *boot_args(void);
+/* The value of a kept key, given with its '='; NULL without one. */
+const char *boot_arg(const char *key);
 #endif
