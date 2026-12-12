@@ -37,6 +37,8 @@
 #define POLL_MS        60000
 #define CABLE_POLL_MS  1000
 #define GAUGE_ASK_MS   60000
+#define PLUG_WAIT_MS   1000
+#define FROM_PMIC      (board->charger.cable_from_pmic)
 
 #define EMPTY_POLLS 2
 #define CELL_MAH    (board->charger.cell_mah)
@@ -45,8 +47,8 @@
 #define CHARGER_TASK_MS 500
 
 static bool ready, configured, cable_now, cable_told, irq_seen, have_seen, fresh, stale,
-	keeps_settings, asleep;
-static uint32_t poll_t, gauge_ask_t, errors, empty_polls, quiet_polls;
+	keeps_settings, asleep, nv_known;
+static uint32_t poll_t, gauge_ask_t, errors, empty_polls, quiet_polls, plug_t;
 static bool gauge_asked, trimmed;
 static bool empty_from_pmic;
 /* The last gauge reading taken in. */
@@ -77,6 +79,17 @@ static int vbus(void)
 	if (!ready || rd(STATUS_A, &a))
 		return -1;
 	return !(a & (STATUS_A_OV | STATUS_A_UV));
+}
+
+static bool unpowered(void)
+{
+	return FROM_PMIC && !cable_now;
+}
+
+static void failed(void)
+{
+	if (!FROM_PMIC || vbus_present())
+		errors++;
 }
 
 /* A setup register that does not read back as written. */
@@ -124,7 +137,7 @@ static bool configure(void)
 	if (!r)
 		r = update(CMD0, CMD0_CHARGE, CMD0_CHARGE);
 	if (r) {
-		errors++;
+		failed();
 		log_printf("charger: setup failed (%d), charging off\n", r);
 	}
 	return !r;
@@ -136,11 +149,29 @@ static void stat_edge(unsigned n)
 	irq_seen = true;
 }
 
+/* As the vendor driver reads it: without the bit the chip reloads its
+ * defaults when the cable goes, and its STAT interrupt cannot be counted
+ * on while plugged in. */
+static void nv_read(void)
+{
+	uint8_t nv;
+	if (rd(NV_CFG, &nv))
+		return;
+	nv_known = true;
+	keeps_settings = nv & NV_UNPLUG_KEEP;
+	log_printf("charger: nv cfg %02x, %s\n", nv,
+		   nv & NV_UNPLUG_KEEP ? "settings kept on unplug, irq only" :
+					 "defaults on unplug, needs polling");
+}
+
 static void smb231_init(void)
 {
-	gpio_set(board->charger.suspend, 1);
-	gpio_config(board->charger.suspend, 0, GPIO_OUTPUT, GPIO_PULL_NONE, 2);
-	gpio_config(board->charger.irq, 0, GPIO_INPUT, GPIO_PULL_UP, 2);
+	if (board->charger.suspend) {
+		gpio_set(board->charger.suspend, 1);
+		gpio_config(board->charger.suspend, 0, GPIO_OUTPUT, GPIO_PULL_NONE, 2);
+	}
+	gpio_config(board->charger.irq, 0, GPIO_INPUT, FROM_PMIC ? GPIO_PULL_NONE : GPIO_PULL_UP,
+		    2);
 	if (board->charger.hold_low) {
 		gpio_set(board->charger.hold_low, 0);
 		gpio_config(board->charger.hold_low, 0, GPIO_OUTPUT, GPIO_PULL_NONE, 2);
@@ -153,23 +184,21 @@ static void smb231_init(void)
 	if (board->fuel_gauge && !board->fuel_gauge->init())
 		log_printf("charger: no fuel gauge\n");
 	uint8_t a;
-	if (rd(STATUS_A, &a)) {
+	bool answers = !rd(STATUS_A, &a);
+	if (!answers && !FROM_PMIC) {
 		log_printf("charger: no answer\n");
 		return;
 	}
 	ready = true;
-	/* As the vendor driver reads it: without the bit the chip reloads
-	 * its defaults when the cable goes, and its STAT interrupt cannot be
-	 * counted on while plugged in. */
-	uint8_t nv;
-	if (!rd(NV_CFG, &nv)) {
-		keeps_settings = nv & NV_UNPLUG_KEEP;
-		log_printf("charger: nv cfg %02x, %s\n", nv,
-			   nv & NV_UNPLUG_KEEP ? "settings kept on unplug, irq only" :
-						 "defaults on unplug, needs polling");
+	if (answers)
+		nv_read();
+	if (FROM_PMIC) {
+		cable_now = cable_told = vbus_present();
+		configured = cable_now && configure();
+	} else {
+		configured = configure();
+		cable_now = cable_told = vbus() == 1;
 	}
-	configured = configure();
-	cable_now = cable_told = vbus() == 1;
 	log_printf("charger: smb231 %s, usb %u\n", configured ? "set up" : "not set up", cable_now);
 	irq_seen = true;
 }
@@ -219,11 +248,56 @@ static void overvoltage(uint32_t mv)
 
 static uint32_t poll_ms(void)
 {
-	return (cable_now && !keeps_settings) || !configured ? CABLE_POLL_MS : POLL_MS;
+	return (cable_now && (!keeps_settings || FROM_PMIC)) || (!configured && !unpowered()) ?
+		       CABLE_POLL_MS :
+		       POLL_MS;
 }
 
 static bool gauge(struct hub_gauge *g);
 static bool reading_new(void);
+
+/* Lets the STAT line go back up. */
+static void irqs_read(void)
+{
+	uint8_t irqs[4];
+	uint8_t reg = IRQ_A;
+	i2c_xfer(BUS, ADDR, &reg, 1, irqs, sizeof irqs);
+}
+
+static bool chip_cable(void)
+{
+	irqs_read();
+	int v = vbus();
+	if (v < 0)
+		errors++;
+	bool c = v < 0 ? cable_now : v, changed = c != cable_now;
+	if (changed && !c)
+		trimmed = false;
+	if (changed || !configured)
+		configured = configure();
+	cable_now = c;
+	return changed;
+}
+
+/* The chip comes back with its defaults; the vendor waits PLUG_WAIT_MS before setting it up. */
+static bool pmic_cable(uint32_t now)
+{
+	bool c = vbus_present(), changed = c != cable_now;
+	cable_now = c;
+	if (changed) {
+		configured = false;
+		plug_t = now;
+		if (!c)
+			trimmed = false;
+	}
+	if (c && !configured && now - plug_t >= PLUG_WAIT_MS) {
+		irqs_read();
+		if (!nv_known)
+			nv_read();
+		configured = configure();
+	}
+	return changed;
+}
 
 /* The gauge is asked at most every GAUGE_ASK_MS, and on a cable change.
  * A hub that sent nothing over two of those is not believed: the PMIC's
@@ -237,18 +311,7 @@ static void smb231_poll(void)
 	if (due) {
 		irq_seen = false;
 		poll_t = now;
-		uint8_t irqs[4];
-		uint8_t reg = IRQ_A;
-		i2c_xfer(BUS, ADDR, &reg, 1, irqs, sizeof irqs);
-		int v = vbus();
-		if (v < 0)
-			errors++;
-		bool c = v < 0 ? cable_now : v, changed = c != cable_now;
-		if (changed && !c)
-			trimmed = false;
-		if (changed || !configured)
-			configured = configure();
-		cable_now = c;
+		bool changed = FROM_PMIC ? pmic_cable(now) : chip_cable();
 		if (changed || !gauge_asked || now - gauge_ask_t >= GAUGE_ASK_MS) {
 			gauge_asked = true;
 			gauge_ask_t = now;
@@ -286,7 +349,8 @@ static uint32_t smb231_next_ms(void)
 	if (irq_seen)
 		return 1;
 	uint32_t next;
-	if (power_awake() || cable_now || !configured || empty_polls || stale || !gauge(&g)) {
+	if (power_awake() || cable_now || (!configured && !unpowered()) || empty_polls || stale ||
+	    !gauge(&g)) {
 		next = gone >= poll_ms() ? 1 : poll_ms() - gone;
 	} else {
 		uint32_t wait = charge_empty_wait_ms(g.percent, g.ua, CELL_MAH),
@@ -320,22 +384,27 @@ static uint32_t smb231_percent(void)
 static bool charge_done(void)
 {
 	uint8_t c;
-	return ready && !rd(IRQ_C, &c) && (c & IRQ_C_DONE);
+	return ready && !unpowered() && !rd(IRQ_C, &c) && (c & IRQ_C_DONE);
 }
 
 static bool smb231_charging(void)
 {
 	uint8_t b;
-	return ready && !rd(STATUS_B, &b) && (b & 6);
+	return ready && !unpowered() && !rd(STATUS_B, &b) && (b & 6);
 }
 
 static bool smb231_cable(void)
 {
-	return cable_now;
+	return FROM_PMIC ? vbus_present() : cable_now;
 }
 
+/* Unpowered, the STAT line floats. */
 static void smb231_cable_irq_init(void)
 {
+	if (FROM_PMIC) {
+		vbus_irq_init();
+		return;
+	}
 	gpio_irq_config(board->charger.irq, GPIO_IRQ_EDGE_FALLING, stat_edge);
 	gpio_irq_enable(board->charger.irq, true);
 	if (board->charger.mpm)
@@ -345,6 +414,8 @@ static void smb231_cable_irq_init(void)
 /* Also a change the charger task's poll saw first. */
 static bool smb231_cable_irq(void)
 {
+	if (FROM_PMIC && vbus_irq())
+		irq_seen = true;
 	if (irq_seen)
 		smb231_poll();
 	bool changed = cable_now != cable_told;
@@ -358,7 +429,7 @@ static void smb231_asleep(bool a)
 	if (board->fuel_gauge && board->fuel_gauge->asleep)
 		board->fuel_gauge->asleep(a);
 	if (ready && configured && wr(IRQ_CFG, a ? IRQS_ASLEEP : IRQS_AWAKE))
-		errors++;
+		failed();
 }
 
 static uint32_t smb231_mv(void)

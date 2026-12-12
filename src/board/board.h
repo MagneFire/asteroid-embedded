@@ -536,7 +536,7 @@ struct board {
 		uint8_t setup_n, irqs_awake, irqs_asleep, cmd1;
 		uint16_t cell_mah;
 		uint8_t hold_low;
-		bool pmic_charger_off;
+		bool pmic_charger_off, cable_from_pmic;
 		uint16_t ov_mv, ov_float_mv, empty_mv;
 	} charger;
 	const struct gauge_driver *fuel_gauge;
