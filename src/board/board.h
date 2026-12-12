@@ -261,7 +261,7 @@ extern const struct motor_driver motor_drv2605, motor_pm8226, motor_ldo, motor_g
 extern const struct backlight_driver backlight_lm3535, backlight_lm3530, backlight_lm36272,
 	backlight_lm3630a;
 extern const struct light_driver light_tsl2584, light_tsl258x, light_m4, light_nanohub,
-	light_al3320, light_bh1721, light_xpro;
+	light_al3320, light_bh1721, light_xpro, light_ltr308;
 extern const struct wear_driver wear_sx932x;
 extern const struct gauge_driver gauge_stc3117, gauge_bq27421, gauge_max17050;
 extern const struct hands_driver hands_sop716;
@@ -662,6 +662,9 @@ struct board {
 		const struct tsl258x_profile *profile;
 		/* A line that holds the sensor in reset while low, 0 for none. */
 		uint8_t reset_gpio;
+		const char *cal_part, *cal_path;
+		uint32_t cal_off;
+		uint16_t cal_default;
 	} light_pins;
 
 	const struct motor_driver *motor;
