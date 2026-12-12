@@ -226,9 +226,10 @@ bool display_init(void)
 {
 	if (!(chip->mdp3 ? mdp3_init() : mdp5_init()))
 		return false;
+	if (board->panel.io_ldo && main_panel() &&
+	    regulator_on(board->panel.io_ldo, board->panel.io_uv))
+		log_printf("display: l%u on not acknowledged\n", board->panel.io_ldo);
 	if (panel_switched()) {
-		if (board->panel.io_ldo && regulator_on(board->panel.io_ldo, board->panel.io_uv))
-			log_printf("display: l%u on not acknowledged\n", board->panel.io_ldo);
 		gpio_set(board->panel.reset_gpio, 1);
 		gpio_config(board->panel.reset_gpio, 0, GPIO_OUTPUT, GPIO_PULL_NONE, 2);
 		gpio_set(board->panel.bias_gpio, 1);
