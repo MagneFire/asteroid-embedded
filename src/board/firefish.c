@@ -1,6 +1,7 @@
 /* Fossil Gen 4 (firefish): ray's board with a larger panel and cell. */
 #include "asteroid.h"
 #include "display/display.h"
+#include "sensors/auto_brightness.h"
 #include "soc/stc3117.h"
 
 static const struct stc3117_cell cell = {
@@ -31,6 +32,13 @@ static const struct dcs_step panel_wake[] = {
 /* clang-format on */
 static const struct dcs_step idle_on[] = { { 0x39, 0, 31, { 0 } } };
 static const struct dcs_step idle_off[] = { { 0x38, 0, 31, { 0 } } };
+static const struct lux_hysteresis hysteresis = {
+	.lux = { 25, 50, 100, 200, 400, 500, 800, 1000, 1600, 5000, 10000 },
+	.brighten = { 4173, 2130, 979, 489, 251, 200, 125, 99, 60, 19, 9, 6 },
+	.darken = { 806, 680, 494, 328, 201, 167, 111, 90, 57, 18, 9, 6 },
+	.brighten_ms = 1500,
+	.darken_ms = 10000,
+};
 static const char *const firmware_dirs[] = { "/firmware/", NULL };
 
 const struct board board_firefish = {
@@ -44,7 +52,11 @@ const struct board board_firefish = {
 		.wake = panel_wake, .wake_n = sizeof panel_wake / sizeof panel_wake[0],
 		.idle_on = idle_on, .idle_on_n = 1, .idle_off = idle_off, .idle_off_n = 1,
 		.io_ldo = 6, .io_uv = 1800000,
+		.brightness_levels = fossil_brightness_levels,
+		.brightness_hysteresis = &hysteresis,
+		.aod_auto_pct = 60,
 	},
+	.brightness_init = 50,
 	.firmware_dirs = firmware_dirs,
 	.firmware_part = "vendor",
 	.bt = { .wcnss = true, .wcnss_fw_part = "modem", .wcnss_fw_path = "/image/wcnss",

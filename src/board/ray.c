@@ -1,6 +1,7 @@
 /* Skagen Falster 2 (ray): APQ8009W with a PM8916. */
 #include "asteroid.h"
 #include "display/display.h"
+#include "sensors/auto_brightness.h"
 #include "soc/stc3117.h"
 
 /* The vendor's SMB231 setup: 500 mA in, 300 mA charge, 4.36 V, limits 0/56 C hard, 17/45 C soft. */
@@ -43,6 +44,39 @@ static const struct dcs_step panel_wake[] = {
 /* clang-format on */
 static const struct dcs_step idle_on[] = { { 0x39, 0, 31, { 0 } } };
 static const struct dcs_step idle_off[] = { { 0x38, 0, 31, { 0 } } };
+/* Fossil's curve, its adjustment's gamma 3^-adj across the profiles. */
+/* clang-format off */
+const uint8_t fossil_brightness_levels[21][21] = {
+	{ 4, 4, 5, 7, 9, 11, 13, 15, 17, 19, 20, 28, 36, 44, 52, 60, 68, 76, 84, 92, 100 },
+	{ 4, 4, 6, 8, 10, 12, 15, 17, 19, 21, 23, 31, 39, 47, 54, 62, 70, 77, 85, 93, 100 },
+	{ 4, 4, 6, 9, 11, 14, 16, 19, 21, 24, 26, 34, 41, 49, 56, 63, 71, 78, 86, 93, 100 },
+	{ 4, 5, 8, 11, 13, 16, 19, 21, 24, 27, 29, 37, 44, 51, 58, 65, 72, 79, 86, 93, 100 },
+	{ 4, 5, 8, 11, 14, 17, 20, 23, 26, 29, 33, 39, 46, 53, 60, 66, 73, 80, 87, 94, 100 },
+	{ 4, 6, 9, 12, 16, 19, 22, 26, 29, 32, 36, 42, 48, 55, 61, 68, 74, 81, 87, 94, 100 },
+	{ 5, 7, 10, 14, 17, 21, 24, 28, 31, 35, 40, 45, 51, 57, 63, 69, 76, 82, 88, 94, 100 },
+	{ 7, 8, 11, 15, 19, 22, 26, 30, 34, 38, 45, 47, 53, 59, 65, 71, 77, 83, 89, 95, 100 },
+	{ 10, 10, 12, 16, 20, 24, 28, 32, 36, 41, 48, 51, 56, 61, 67, 72, 78, 84, 89, 95, 100 },
+	{ 12, 13, 13, 17, 22, 26, 30, 35, 39, 45, 52, 55, 58, 63, 69, 74, 79, 85, 90, 95, 100 },
+	{ 15, 16, 16, 19, 23, 28, 32, 37, 43, 49, 56, 58, 60, 65, 70, 75, 80, 85, 90, 95, 100 },
+	{ 18, 19, 20, 21, 25, 30, 35, 39, 47, 52, 59, 62, 63, 68, 72, 77, 82, 86, 91, 96, 100 },
+	{ 22, 23, 23, 24, 27, 32, 37, 42, 51, 56, 63, 65, 65, 70, 74, 78, 83, 87, 92, 96, 100 },
+	{ 26, 27, 27, 28, 29, 34, 39, 45, 55, 60, 66, 68, 68, 72, 76, 80, 84, 88, 92, 96, 100 },
+	{ 30, 31, 31, 32, 34, 36, 42, 49, 58, 63, 69, 71, 71, 74, 78, 81, 85, 89, 93, 97, 100 },
+	{ 34, 35, 35, 36, 38, 41, 45, 53, 61, 66, 71, 73, 74, 76, 79, 83, 86, 90, 93, 97, 100 },
+	{ 38, 38, 39, 40, 42, 45, 49, 57, 65, 69, 74, 76, 76, 78, 81, 84, 88, 91, 94, 97, 100 },
+	{ 42, 42, 43, 44, 45, 49, 53, 60, 67, 71, 76, 78, 78, 80, 83, 86, 89, 92, 95, 98, 100 },
+	{ 46, 46, 47, 48, 49, 53, 56, 64, 70, 74, 78, 80, 80, 82, 85, 87, 90, 93, 95, 98, 100 },
+	{ 50, 50, 51, 52, 53, 56, 60, 67, 73, 76, 80, 82, 82, 84, 87, 89, 91, 94, 96, 98, 100 },
+	{ 53, 54, 55, 56, 57, 60, 64, 69, 75, 78, 82, 84, 84, 86, 88, 90, 92, 94, 96, 98, 100 },
+};
+/* clang-format on */
+static const struct lux_hysteresis hysteresis = {
+	.lux = { 25, 50, 100, 200, 400, 500, 800, 1000, 1600, 5000, 10000 },
+	.brighten = { 3608, 1791, 926, 427, 219, 175, 112, 88, 54, 18, 8, 5 },
+	.darken = { 783, 641, 480, 299, 180, 148, 101, 81, 51, 17, 8, 5 },
+	.brighten_ms = 1500,
+	.darken_ms = 10000,
+};
 static const char *const firmware_dirs[] = { "/firmware/", NULL };
 
 const struct board board_ray = {
@@ -56,7 +90,11 @@ const struct board board_ray = {
 		.wake = panel_wake, .wake_n = sizeof panel_wake / sizeof panel_wake[0],
 		.idle_on = idle_on, .idle_on_n = 1, .idle_off = idle_off, .idle_off_n = 1,
 		.io_ldo = 6, .io_uv = 1800000,
+		.brightness_levels = fossil_brightness_levels,
+		.brightness_hysteresis = &hysteresis,
+		.aod_auto_pct = 38,
 	},
+	.brightness_init = 50,
 	.firmware_dirs = firmware_dirs,
 	.firmware_part = "vendor",
 	.bt = { .wcnss = true, .wcnss_fw_part = "modem", .wcnss_fw_path = "/image/wcnss",

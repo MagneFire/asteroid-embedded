@@ -268,6 +268,7 @@ extern const struct wear_driver wear_sx932x;
 extern const struct gauge_driver gauge_stc3117, gauge_bq27421, gauge_max17050;
 extern const struct hands_driver hands_sop716;
 extern const struct crown_driver crown_paj9124, crown_pat9126;
+extern const uint8_t fossil_brightness_levels[21][21];
 
 /* A register write: the bits of mask set to value, or with a mask of 0
  * the whole register. */
