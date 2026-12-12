@@ -9,6 +9,7 @@
  * nightstand turn. */
 #include "asteroid.h"
 #include "sensors/hub.h"
+#include "sensors/pah8011.h"
 
 #define PINS   (board->hub_pins)
 #define SPI_HZ 4000000
@@ -123,6 +124,7 @@ static const uint8_t setup[][2] = {
 
 static bool lsm6ds3_init(void)
 {
+	pah8011_init();
 	gpio_set(PINS.cs, 1);
 	gpio_config(PINS.cs, 0, GPIO_OUTPUT, GPIO_PULL_NONE, 2);
 	gpio_config(PINS.irq, 0, GPIO_INPUT, GPIO_PULL_DOWN, 2);
@@ -167,6 +169,7 @@ static void rearm(void)
  * tried again next pass. */
 static void lsm6ds3_poll(void)
 {
+	pah8011_poll();
 	if (!ready || !pending)
 		return;
 	uint8_t src = 0;
@@ -190,7 +193,7 @@ static void lsm6ds3_poll(void)
 
 static bool lsm6ds3_can_sleep(void)
 {
-	return !pending;
+	return !pending && pah8011_can_sleep();
 }
 
 static bool lsm6ds3_tilted(void)
@@ -265,6 +268,7 @@ static void lsm6ds3_status(say_fn say)
 	if (got)
 		say("motion: accel %d %d %d (16384 per g), status %02x, int1 %u\n", v[0], v[1],
 		    v[2], st, gpio_get(PINS.irq));
+	pah8011_status(say);
 }
 
 const struct hub_driver hub_lsm6ds3 = {
@@ -277,4 +281,8 @@ const struct hub_driver hub_lsm6ds3 = {
 	.accel_on = lsm6ds3_accel_on,
 	.accel = lsm6ds3_accel,
 	.status = lsm6ds3_status,
+	.heart_rate_on = pah8011_on,
+	.heart_rate = pah8011_rate,
+	.heart_contact = pah8011_contact,
+	.has_heart_rate = pah8011_present,
 };

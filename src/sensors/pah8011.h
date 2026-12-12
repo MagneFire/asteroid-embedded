@@ -1,0 +1,16 @@
+#ifndef PAH8011_H
+#define PAH8011_H
+#include <stdbool.h>
+#include <stdint.h>
+#include "asteroid.h"
+
+void pah8011_init(void);
+bool pah8011_present(void);
+void pah8011_on(bool on);
+uint32_t pah8011_rate(uint8_t *status, unsigned *readings);
+/* Its own skin detection while on: 1 skin, 0 none, -1 off or not read yet. */
+int pah8011_contact(void);
+void pah8011_poll(void);
+bool pah8011_can_sleep(void);
+void pah8011_status(say_fn say);
+#endif
