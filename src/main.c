@@ -168,9 +168,6 @@ void main(uint32_t machtype, const void *fdt)
 		       ui_init((void *)UI_HEAP_START, UI_HEAP_BASE + UI_HEAP_SIZE - UI_HEAP_START,
 			       layers, UI_LAYER_STRIDE / 4, fb.stride, fb.width, fb.height);
 	if (have_ui) {
-		ui_set_board(board->name, strlen(board->name), board->heart_rate,
-			     board->panel.round, board->light, !board->panel.lcd,
-			     hub_measures_activity(), board->heart_rate && hub_has_passive());
 		ui_set_timepiece(hub_has_timepiece());
 		ui_set_tilt_light(power_has_tilt_light());
 #ifdef HAVE_COMPASS
@@ -198,6 +195,11 @@ void main(uint32_t machtype, const void *fdt)
 	bool have_touch = touch_init();
 	bool have_haptics = haptics_init();
 	bool have_hub = hub_init();
+	bool have_heart_rate = have_hub && hub_has_heart_rate();
+	if (have_ui)
+		ui_set_board(board->name, strlen(board->name), have_heart_rate, board->panel.round,
+			     board->light, !board->panel.lcd, hub_measures_activity(),
+			     have_heart_rate && hub_has_passive());
 	wear_init();
 	if (hands_init() && have_ui)
 		ui_set_hands(true);
@@ -219,7 +221,7 @@ void main(uint32_t machtype, const void *fdt)
 	game_init();
 	present_init(have_ui, have_haptics, have_hub);
 	app_init(&(struct app_caps){ have_display, have_ui, have_touch, have_haptics, have_hub,
-				     have_hub && board->heart_rate });
+				     have_heart_rate });
 	if (have_display)
 		fbcon_set_overlay(true);
 	for (;;) {

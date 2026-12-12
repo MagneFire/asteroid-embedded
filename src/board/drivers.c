@@ -302,6 +302,11 @@ void hub_profile(const struct hub_profile *p)
 		board->hub->profile(p);
 }
 
+bool hub_has_heart_rate(void)
+{
+	return board->heart_rate && (!HUB(has_heart_rate) || board->hub->has_heart_rate());
+}
+
 void hub_heart_rate_on(bool on)
 {
 	if (HUB(heart_rate_on))

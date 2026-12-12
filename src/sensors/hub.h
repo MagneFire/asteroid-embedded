@@ -35,6 +35,7 @@ int hub_mode(unsigned code);
 void hub_passive_on(bool on);
 unsigned hub_passive(uint32_t *t, uint8_t *bpm, unsigned max);
 void hub_profile(const struct hub_profile *p);
+bool hub_has_heart_rate(void);
 void hub_heart_rate_on(bool on);
 uint32_t hub_heart_rate(uint8_t *status, unsigned *readings);
 bool hub_tilted(void);
