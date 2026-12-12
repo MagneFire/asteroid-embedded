@@ -67,6 +67,12 @@ preview:
     slint-viewer -I "$(dirname "$(ls -t build/qcom/cargo/*/armv7a-none-eabihf/*/build/asteroid-ui-*/out/codes.slint | head -1)")" \
         --auto-reload --load-data tools/preview/watchface.json ui/ui/preview.slint
 
+# The firmware on this computer: --size WxH, --round (see --help)
+sim *args:
+    cmake --preset sim {{settings}}
+    cmake --build --preset sim
+    build/sim/asteroid-sim {{args}}
+
 # Time Agenda-like text repaints on the host, with the UI's Slint
 textbench:
     cd ui/textbench && cargo run --release --target "$(rustc --print host-tuple)" --target-dir ../../build/textbench

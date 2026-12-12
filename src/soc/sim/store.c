@@ -1,0 +1,68 @@
+#include "posix.h"
+#include "asteroid.h"
+#include "storage/emmc.h"
+#include "storage/storage.h"
+#include "sim.h"
+
+#define STORE_SIZE (256u * 1024)
+
+static struct store_info store;
+static const struct emmc_info card = { .ready = true };
+static int fd = -1;
+
+const struct emmc_info *emmc_card(void)
+{
+	return &card;
+}
+
+int store_open(void)
+{
+	char path[512];
+	if (fd < 0)
+		fd = open(sim_state_path("store.bin", path, sizeof path),
+			  O_RDWR | O_CREAT | O_CLOEXEC, 0644);
+	if (fd < 0 || ftruncate(fd, STORE_SIZE)) {
+		store.why = "no store file";
+		return -1;
+	}
+	store.open = store.writable = true;
+	store.size = STORE_SIZE;
+	return 0;
+}
+
+const struct store_info *store_info(void)
+{
+	return &store;
+}
+
+int store_read(uint32_t off, void *buf, uint32_t len)
+{
+	if (fd < 0)
+		return -1;
+	if ((off | len) & (EMMC_BLOCK - 1) || off > STORE_SIZE || len > STORE_SIZE - off)
+		return -3;
+	return pread(fd, buf, len, off) == (ssize_t)len ? 0 : -5;
+}
+
+int store_write(uint32_t off, const void *buf, uint32_t len)
+{
+	if (fd < 0)
+		return -1;
+	if ((off | len) & (EMMC_BLOCK - 1) || off > STORE_SIZE || len > STORE_SIZE - off)
+		return -3;
+	return pwrite(fd, buf, len, off) == (ssize_t)len ? 0 : -5;
+}
+
+bool store_quiet(void)
+{
+	return true;
+}
+
+uint32_t store_quiet_wait_ms(void)
+{
+	return 0;
+}
+
+void emmc_idle(void)
+{
+}

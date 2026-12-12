@@ -107,7 +107,25 @@ just test       # host unit tests (drivers, parsers, GPU, adb, console, apps)
 just lint       # ruff, shellcheck, fmtcheck, clang-format, cargo fmt, clippy
 just format     # format C, Python, and Rust in place
 just preview    # live-reload UI preview in slint-viewer
+just sim        # the firmware on this computer
 ```
+
+### Simulator
+
+`just sim` builds the firmware for this computer (`SOC=sim`) and runs it in the terminal. It is
+the watch's own main loop, services and UI, drawn line by line as on the Cortex-M build, with
+`src/soc/sim` in place of the hardware:
+
+| Watch | Simulator |
+|---|---|
+| power key, crown, charger, raise, wrist, steps, heart rate, battery, compass | the console's `sim` command |
+| serial console | the terminal |
+| eMMC store, log across resets | `build/sim/state` (`--state DIR`) |
+
+`sim` takes commands like `sim hr 72`, `sim steps 500` or `sim key press` (`help` lists them all).
+`shot` saves the screen into the state directory as `screen.png`. `--size 320x320 --round` gives a
+round watch. Bluetooth, USB, the GPU paths and the vendor files of the application processors are
+not simulated.
 
 ## License
 

@@ -19,14 +19,16 @@
     { "name": "omap3", "inherits": "cross", "displayName": "OMAP3630 (minnow)" },
     { "name": "bcm23550", "inherits": "cross", "displayName": "BCM23550 (tetra)" },
     { "name": "apollo3", "inherits": "cross", "displayName": "Apollo3 Blue (beluga's MCU)" },
-    { "name": "host", "inherits": "base", "displayName": "Host unit tests" }
+    { "name": "host", "inherits": "base", "displayName": "Host unit tests" },
+    { "name": "sim", "inherits": "base", "displayName": "Simulator" }
   ],
   "buildPresets": [
     { "name": "qcom", "configurePreset": "qcom" },
     { "name": "omap3", "configurePreset": "omap3" },
     { "name": "bcm23550", "configurePreset": "bcm23550" },
     { "name": "apollo3", "configurePreset": "apollo3" },
-    { "name": "host", "configurePreset": "host" }
+    { "name": "host", "configurePreset": "host" },
+    { "name": "sim", "configurePreset": "sim" }
   ],
   "testPresets": [
     {

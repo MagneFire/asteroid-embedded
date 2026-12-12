@@ -547,6 +547,7 @@ static void cmd_rtc(const char *args)
 	say("rtc %lu\n", rtc_read());
 }
 
+#ifndef SOC_SIM
 static void cmd_mem(const char *args)
 {
 	uint32_t addr, words = 1, val;
@@ -580,6 +581,7 @@ static void cmd_mem(const char *args)
 			say("\n");
 	}
 }
+#endif
 
 static void cmd_pmic(const char *args)
 {
@@ -2119,6 +2121,13 @@ static void cmd_link(const char *args)
 }
 #endif
 
+#ifdef SOC_SIM
+static void cmd_sim(const char *args)
+{
+	sim_command(args, say);
+}
+#endif
+
 static void cmd_echo(const char *args)
 {
 	say("%s\n", args);
@@ -2149,7 +2158,9 @@ static const struct command commands[] = {
 	  cmd_offwrist },
 	{ "set", "[name [value]]", cmd_set },
 	{ "rtc", "[seconds]", cmd_rtc },
+#ifndef SOC_SIM
 	{ "mem", "<hex addr> [words | = <hex word>]", cmd_mem },
+#endif
 	{ "pmic", "<hex addr> [bytes | = <hex byte>]", cmd_pmic },
 #ifdef PMIC_VADC
 	{ "vadc", "<channel>", cmd_vadc },
@@ -2223,6 +2234,9 @@ static const struct command commands[] = {
 #endif
 #ifdef SOC_FAULT_KEPT
 	{ "fault", "[test | hang]", cmd_fault },
+#endif
+#ifdef SOC_SIM
+	{ "sim", SIM_USAGE, cmd_sim },
 #endif
 	{ "echo", "<text>", cmd_echo },
 };

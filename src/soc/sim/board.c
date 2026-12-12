@@ -1,0 +1,375 @@
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "asteroid.h"
+#include "input/touch.h"
+#include "sensors/hub.h"
+#include "power.h"
+#include "sim.h"
+
+static struct board sim_board = {
+	.name = "sim",
+	.compatible = "asteroid,sim",
+	.heart_rate = true,
+	.brightness_init = 60,
+};
+
+const struct board *board = &sim_board;
+const char *board_detected_by = "the command line";
+bool board_assumed;
+
+const char *boot_args(void)
+{
+	return NULL;
+}
+
+void board_detect(uint32_t machtype, const void *fdt)
+{
+	log_printf("board: sim %ux%u%s\n", sim.width, sim.height, sim.round ? " round" : "");
+}
+
+static bool key_down, key_edge;
+static uint32_t press_until;
+
+void sim_key_power(bool down)
+{
+	if (down != key_down)
+		key_edge = true;
+	key_down = down;
+}
+
+void sim_board_poll(void)
+{
+	if (press_until && (int32_t)(time_ms() - press_until) >= 0) {
+		press_until = 0;
+		sim_key_power(false);
+		sim_wake();
+	}
+}
+
+bool power_key(void)
+{
+	return key_down;
+}
+
+const char *power_key_name(void)
+{
+	return NULL;
+}
+
+void power_key_irq_init(void)
+{
+}
+
+bool power_key_irq(void)
+{
+	bool e = key_edge;
+	key_edge = false;
+	return e;
+}
+
+#define TOUCH_QUEUE 64
+static struct touch queue[TOUCH_QUEUE];
+static unsigned q_head, q_count;
+
+static struct {
+	bool active, down;
+	int x0, y0, x1, y1;
+	uint32_t ms, t0, last;
+} fake;
+
+static void push(enum touch_event e, int x, int y)
+{
+	struct touch t = { e, x, y, e != TOUCH_UP, time_ms() };
+	if (q_count < TOUCH_QUEUE) {
+		queue[(q_head + q_count++) % TOUCH_QUEUE] = t;
+		return;
+	}
+	/* Full: the event takes the place of a last move, so that a down or
+	 * an up is not lost. */
+	struct touch *last = &queue[(q_head + q_count - 1) % TOUCH_QUEUE];
+	if (last->event == TOUCH_MOVE)
+		*last = t;
+}
+
+static bool st_init(void)
+{
+	return true;
+}
+
+static void fake_poll(void)
+{
+	uint32_t now = time_ms();
+	if (!fake.down) {
+		fake.down = true;
+		fake.t0 = fake.last = now;
+		push(TOUCH_DOWN, fake.x0, fake.y0);
+	} else if (now - fake.t0 >= fake.ms) {
+		push(TOUCH_UP, fake.x1, fake.y1);
+		fake.active = false;
+	} else if (now - fake.last >= 16) {
+		int32_t f = (int32_t)((now - fake.t0) * 1024 / fake.ms);
+		push(TOUCH_MOVE, fake.x0 + (fake.x1 - fake.x0) * f / 1024,
+		     fake.y0 + (fake.y1 - fake.y0) * f / 1024);
+		fake.last = now;
+	}
+}
+
+static bool st_poll(struct touch *t)
+{
+	if (fake.active && !q_count)
+		fake_poll();
+	if (!q_count)
+		return false;
+	*t = queue[q_head];
+	q_head = (q_head + 1) % TOUCH_QUEUE;
+	q_count--;
+	return true;
+}
+
+static void st_inject(int x0, int y0, int x1, int y1, uint32_t ms)
+{
+	fake = (typeof(fake)){
+		.active = true, .x0 = x0, .y0 = y0, .x1 = x1, .y1 = y1, .ms = ms ? ms : 1
+	};
+}
+
+static uint32_t st_next_ms(void)
+{
+	return fake.active || q_count ? 1 : UINT32_MAX;
+}
+
+static const struct touch_driver touch_sim = {
+	.init = st_init,
+	.poll = st_poll,
+	.inject = st_inject,
+	.next_ms = st_next_ms,
+};
+
+static int32_t crown_counts;
+
+static bool sc_init(void)
+{
+	return true;
+}
+
+static int32_t sc_poll(void)
+{
+	int32_t c = crown_counts;
+	crown_counts = 0;
+	return c;
+}
+
+static const struct crown_driver crown_sim = { .init = sc_init, .poll = sc_poll };
+
+static uint32_t percent = 80;
+static bool cable, cable_edge;
+
+static uint32_t sb_percent(void)
+{
+	return percent;
+}
+
+static bool sb_charging(void)
+{
+	return cable && percent < 100;
+}
+
+static bool sb_cable(void)
+{
+	return cable;
+}
+
+static bool sb_cable_irq(void)
+{
+	bool e = cable_edge;
+	cable_edge = false;
+	return e;
+}
+
+static uint32_t sb_mv(void)
+{
+	return 3500 + percent * 7;
+}
+
+static int32_t sb_ua(void)
+{
+	return cable ? 200000 : -5000;
+}
+
+static const char *sb_status(void)
+{
+	return cable ? (percent < 100 ? "charging" : "full") : "discharging";
+}
+
+static const struct battery_driver battery_sim = {
+	.percent = sb_percent,
+	.charging = sb_charging,
+	.cable = sb_cable,
+	.usb = sb_cable,
+	.cable_irq = sb_cable_irq,
+	.mv = sb_mv,
+	.ua = sb_ua,
+	.avg_ua = sb_ua,
+	.status = sb_status,
+};
+
+static uint32_t steps, bpm = HUB_NONE, readings;
+static bool tilt, hr_on;
+static int on_wrist = 1;
+static float heading;
+
+static bool sh_init(void)
+{
+	return true;
+}
+
+static uint32_t sh_steps(void)
+{
+	return steps;
+}
+
+static bool sh_tilted(void)
+{
+	bool t = tilt;
+	tilt = false;
+	return t;
+}
+
+static void sh_heart_rate_on(bool on)
+{
+	hr_on = on;
+	if (!on)
+		readings = 0;
+}
+
+static uint32_t sh_heart_rate(uint8_t *status, unsigned *n)
+{
+	if (status)
+		*status = 3;
+	if (n)
+		*n = hr_on ? readings : 0;
+	return hr_on ? bpm : HUB_NONE;
+}
+
+/* A little noise so that it does not look still on the wrist. */
+static bool sh_accel(int16_t v[3])
+{
+	static uint32_t n;
+	int16_t wobble = on_wrist == 1 ? (int16_t)((n++ * 37) % 60) - 30 : 0;
+	v[0] = wobble;
+	v[1] = 0;
+	v[2] = 1000;
+	return true;
+}
+
+static int sh_on_wrist(void)
+{
+	return on_wrist;
+}
+
+static int sh_heart_contact(void)
+{
+	return hr_on ? on_wrist : -1;
+}
+
+static int sh_heading(float *degrees)
+{
+	*degrees = heading;
+	return 3;
+}
+
+static void sh_status(say_fn say)
+{
+	say("hub: sim, %lu steps, %s, heart rate %s\n", steps,
+	    on_wrist ? "on the wrist" : "off the wrist", hr_on ? "on" : "off");
+}
+
+static const struct hub_driver hub_sim = {
+	.init = sh_init,
+	.steps = sh_steps,
+	.tilted = sh_tilted,
+	.heart_rate_on = sh_heart_rate_on,
+	.heart_rate = sh_heart_rate,
+	.accel = sh_accel,
+	.on_wrist = sh_on_wrist,
+	.heart_contact = sh_heart_contact,
+	.heading = sh_heading,
+	.status = sh_status,
+};
+
+static int32_t sl_finish(void)
+{
+	return 300;
+}
+
+static const struct light_driver light_sim = { .finish = sl_finish };
+
+static bool word(const char **p, const char *w)
+{
+	size_t n = strlen(w);
+	if (strncmp(*p, w, n) || ((*p)[n] && (*p)[n] != ' '))
+		return false;
+	*p += n;
+	while (**p == ' ')
+		(*p)++;
+	return true;
+}
+
+void sim_command(const char *args, say_fn say)
+{
+	const char *p = args;
+	long v;
+	if (word(&p, "charger")) {
+		bool on = word(&p, "on");
+		if (on != cable) {
+			cable = on;
+			cable_edge = true;
+		}
+	} else if (word(&p, "raise")) {
+		tilt = true;
+	} else if (word(&p, "wrist")) {
+		on_wrist = word(&p, "on");
+	} else if (word(&p, "steps")) {
+		steps += (uint32_t)strtoul(p, NULL, 10);
+	} else if (word(&p, "hr")) {
+		v = strtol(p, NULL, 10);
+		bpm = v > 0 ? (uint32_t)v : HUB_NONE;
+		readings++;
+	} else if (word(&p, "battery")) {
+		v = strtol(p, NULL, 10);
+		percent = v < 1 ? 1 : v > 100 ? 100 : (uint32_t)v;
+	} else if (word(&p, "heading")) {
+		heading = fmodf((float)strtol(p, NULL, 10), 360.0f);
+	} else if (word(&p, "key")) {
+		if (word(&p, "press")) {
+			sim_key_power(true);
+			press_until = time_ms() + 150;
+		} else {
+			sim_key_power(word(&p, "down"));
+		}
+	} else if (word(&p, "crown")) {
+		crown_counts += (int32_t)strtol(p, NULL, 10);
+	} else {
+		say("usage: sim " SIM_USAGE "\n");
+		return;
+	}
+	sim_wake();
+	say("sim: %lu steps, %s, %s the wrist, battery %lu %%, heart rate %lu\n", steps,
+	    cable ? "charger in" : "charger out", on_wrist ? "on" : "off", percent,
+	    bpm == HUB_NONE ? 0 : bpm);
+}
+
+void sim_board_setup(void)
+{
+	sim_board.panel.width = (uint16_t)sim.width;
+	sim_board.panel.height = (uint16_t)sim.height;
+	sim_board.panel.hz = 60;
+	sim_board.panel.round = sim.round;
+	sim_board.touch = &touch_sim;
+	sim_board.hub = &hub_sim;
+	sim_board.crown = &crown_sim;
+	sim_board.light = &light_sim;
+	sim_board.battery_driver = &battery_sim;
+}

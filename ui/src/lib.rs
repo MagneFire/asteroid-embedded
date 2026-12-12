@@ -2,6 +2,10 @@
 #![no_std]
 
 extern crate alloc;
+// The simulator takes std's panic handler; on macOS a dependency links std already, on Linux none
+// does.
+#[cfg(not(target_os = "none"))]
+extern crate std;
 
 #[cfg(all(feature = "mcu", feature = "outlines"))]
 compile_error!(

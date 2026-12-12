@@ -49,7 +49,7 @@ elseif(SOC STREQUAL apollo3)
   # Panic locations name their files: keep the paths short.
   set(UI_RUSTFLAGS --remap-path-prefix=${CMAKE_SOURCE_DIR}/= --remap-path-prefix=$ENV{HOME}/.cargo/registry/src/=)
 else()
-  message(FATAL_ERROR "SOC=${SOC}: qcom, omap3, bcm23550, apollo3 or host")
+  message(FATAL_ERROR "SOC=${SOC}: qcom, omap3, bcm23550, apollo3, host or sim")
 endif()
 
 set(ARCH_FLAGS -mcpu=${CPU} ${ISA} -mfloat-abi=hard -mfpu=${FPU})

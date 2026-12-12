@@ -383,6 +383,8 @@ void bt_crypto_exit(int status)
 	__assert_func("mbedtls heap", status, NULL, "intact");
 }
 
+/* The simulator has the host's malloc. */
+#ifndef SOC_SIM
 void *malloc(size_t n)
 {
 	size_t *p = mbedtls_calloc(1, n + sizeof(size_t) * 2);
@@ -409,3 +411,4 @@ void *realloc(void *ptr, size_t n)
 		free(ptr);
 	return q;
 }
+#endif
