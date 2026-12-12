@@ -197,7 +197,8 @@ if(SOC STREQUAL qcom)
     DEPENDS ${B}/asteroid.bin ${appended_deps} tools/appenddtb.py
     VERBATIM)
   add_custom_command(OUTPUT asteroid.img
-    COMMAND ${PYTHON} ${CMAKE_SOURCE_DIR}/tools/mkbootimg.py --kernel asteroid-tree.bin --dt qcdt.img -o asteroid.img
+    COMMAND ${PYTHON} ${CMAKE_SOURCE_DIR}/tools/mkbootimg.py --kernel asteroid-tree.bin --dt qcdt.img
+            --cmdline asteroid -o asteroid.img
     DEPENDS ${B}/asteroid-tree.bin ${B}/qcdt.img tools/mkbootimg.py
     VERBATIM)
   add_custom_target(image ALL DEPENDS ${B}/asteroid.img)
