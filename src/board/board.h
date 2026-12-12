@@ -411,6 +411,8 @@ struct board {
 		uint8_t sleep_mode[12]; /* the 0xfc27 parameters */
 		/* The SoC's own WCNSS core instead of a chip. */
 		bool wcnss;
+		const char *wcnss_fw_part, *wcnss_fw_path;
+		const char *wcnss_nv_part, *wcnss_nv_path;
 	} bt;
 
 	/* The PMIC's interrupt line (power key, charger) as an MPM pin. */

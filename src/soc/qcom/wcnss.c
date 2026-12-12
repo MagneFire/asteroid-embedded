@@ -1,7 +1,7 @@
 /* The APQ8009W's own WCNSS core (Pronto) with its WCN3620A RF chip, as
  * swift's vendor kernel starts it: the supplies and the RF chip's
  * crystal set up from here, then the secure world checks the signed
- * firmware from the system partition and starts the core. The core
+ * firmware from the partition the board names and starts the core. The core
  * says it is up through smp2p and opens its control channel over SMD;
  * on it we ask for the version, then hand over the NV file, after
  * which the core calibrates its radio.
@@ -22,8 +22,6 @@
 
 #define IO(pa)      (IO_8009_BASE + (pa))
 #define PAS_WCNSS   6
-#define FW          "/etc/firmware/wcnss"
-#define NV          "/etc/firmware/wlan/prima/WCNSS_qcom_wlan_nv.bin"
 #define REGION      ((uint8_t *)WCNSS_8009_BASE)
 #define REGION_SIZE (WCNSS_8009_END - WCNSS_8009_BASE)
 #define SMEM_SIZE   (SMEM_8009_END - SMEM_8009_BASE)
@@ -123,6 +121,27 @@ static struct smd_chan ctrl;
 static uint8_t mdt[8192] __attribute__((aligned(4096)));
 
 static void note(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+
+static const char *fw_part(void)
+{
+	return board->bt.wcnss_fw_part ? board->bt.wcnss_fw_part : "system";
+}
+
+static const char *fw_path(void)
+{
+	return board->bt.wcnss_fw_path ? board->bt.wcnss_fw_path : "/etc/firmware/wcnss";
+}
+
+static const char *nv_part(void)
+{
+	return board->bt.wcnss_nv_part ? board->bt.wcnss_nv_part : "system";
+}
+
+static const char *nv_path(void)
+{
+	return board->bt.wcnss_nv_path ? board->bt.wcnss_nv_path :
+					 "/etc/firmware/wlan/prima/WCNSS_qcom_wlan_nv.bin";
+}
 
 static void note(const char *fmt, ...)
 {
@@ -288,11 +307,12 @@ static bool load(const struct mdt_image *img)
 		const struct mdt_seg *s = &img->seg[i];
 		uint8_t *dst = REGION + s->offset;
 		if (s->filesz) {
-			char path[40];
-			snprintf(path, sizeof path, FW ".b%02u", s->num);
-			int n = firmware_read(path, 0, dst, s->filesz);
+			char path[64];
+			snprintf(path, sizeof path, "%s.b%02u", fw_path(), s->num);
+			int n = firmware_read_from(fw_part(), path, 0, dst, s->filesz);
 			if (n != (int)s->filesz) {
-				note("wcnss: %s: %d of %lu bytes\n", path, n, s->filesz);
+				note("wcnss: %s:%s: %d of %lu bytes\n", fw_part(), path, n,
+				     s->filesz);
 				return false;
 			}
 			bytes += s->filesz;
@@ -358,11 +378,13 @@ static void power_off(void)
  * segments, then the check and the start. */
 static bool boot(void)
 {
-	int n = firmware_read(FW ".mdt", 0, mdt, sizeof mdt);
+	char path[64];
+	snprintf(path, sizeof path, "%s.mdt", fw_path());
+	int n = firmware_read_from(fw_part(), path, 0, mdt, sizeof mdt);
 	struct mdt_image img;
 	int r = n > 0 && n < (int)sizeof mdt ? mdt_parse(mdt, (uint32_t)n, REGION_SIZE, &img) : -10;
 	if (r) {
-		note("wcnss: " FW ".mdt: %d bytes, not usable (%d)\n", n, r);
+		note("wcnss: %s:%s: %d bytes, not usable (%d)\n", fw_part(), path, n, r);
 		return false;
 	}
 	note("wcnss: wcnss.mdt %d bytes, %u segments, %08lx + %06lx, entry %08lx\n", n, img.nsegs,
@@ -868,10 +890,11 @@ static bool nv_send(void)
 	uint32_t bytes = 0;
 	unsigned num = 0;
 	for (;; num++) {
-		int n = firmware_read(NV, WCNSS_NV_SKIP + num * WCNSS_FRAGMENT,
-				      frag + WCNSS_NV_HEADER, WCNSS_FRAGMENT + 1);
+		int n = firmware_read_from(nv_part(), nv_path(),
+					   WCNSS_NV_SKIP + num * WCNSS_FRAGMENT,
+					   frag + WCNSS_NV_HEADER, WCNSS_FRAGMENT + 1);
 		if (n < 0 || (!num && !n)) {
-			note("wcnss: " NV ": %d\n", n);
+			note("wcnss: %s:%s: %d\n", nv_part(), nv_path(), n);
 			return false;
 		}
 		bool last = n <= WCNSS_FRAGMENT;
