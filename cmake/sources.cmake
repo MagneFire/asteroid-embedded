@@ -23,7 +23,7 @@ set(SRCS_ap
   src/bt/hci.c src/lib/inflate.c src/usb/usb.c src/usb/adb.c src/usb/ramfs.c src/screenshot/screenshot.c
   src/screenshot/jpeg.c
   src/storage/emmc.c src/storage/ext4.c src/storage/rootfs.c src/storage/firmware.c src/storage/squashfs.c
-  src/lib/lz4.c src/storage/store.c
+  src/storage/fat.c src/lib/lz4.c src/storage/store.c
   third_party/tinyusb/src/tusb.c third_party/tinyusb/src/common/tusb_fifo.c third_party/tinyusb/src/device/usbd.c
   third_party/tinyusb/src/class/cdc/cdc_device.c)
 
