@@ -50,11 +50,13 @@ void bt_transport_log(void)
 	uart_stats(BT_UART, &rx, &tx, &err);
 	uint32_t irqs, empty;
 	hci_link_wakes(&irqs, &empty);
-	if (irqs - irqs0 >= 20)
-		log_printf("bt: link rang %lu times, %lu with nothing to read\n", irqs - irqs0,
-			   empty - empty0);
-	irqs0 = irqs;
-	empty0 = empty;
+	if (irqs >= irqs0 && empty >= empty0) {
+		if (irqs - irqs0 >= 20)
+			log_printf("bt: link rang %lu times, %lu with nothing to read\n",
+				   irqs - irqs0, empty - empty0);
+		irqs0 = irqs;
+		empty0 = empty;
+	}
 	if (kinds_total >= 20) {
 		char s[160];
 		unsigned o = 0;
