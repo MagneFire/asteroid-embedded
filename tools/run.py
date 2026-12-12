@@ -10,7 +10,7 @@ console tail, the fault record and the symbolized addresses in it. A bootloader
 without that command gets a second boot, whose log has the previous record.
 --soc picks another SoC's image. A watch whose installed Linux keeps its own
 log in the same region shows the firmware's there after a reset: --pstore
-reads it from that Linux over adb."""
+reads it from that Linux over adb. --file shows a region saved earlier."""
 
 import argparse, os, re, struct, subprocess, sys, time
 
@@ -259,6 +259,10 @@ def main():
         action="store_true",
         help="no fastboot: read the firmware's log from the Linux now running on the watch",
     )
+    p.add_argument(
+        "--file",
+        help="no watch: show a log region saved to FILE, such as one from a crash dump",
+    )
     p.add_argument("--timeout", type=float, default=20)
     p.add_argument("--tail", type=int, help="log lines to show (40, or 300 with --attach)")
     a = p.parse_args()
@@ -271,6 +275,10 @@ def main():
         ELF = os.path.join(BUILD, "asteroid.elf")
     if a.tail is None:
         a.tail = 300 if a.attach or a.pstore else 40
+    if a.file:
+        with open(a.file, "rb") as f:
+            show(f.read(), a.tail)
+        return
     if a.pstore:
         if not adb_online():
             sys.exit("no adb device%s" % (" " + ADB_SERIAL if ADB_SERIAL else ""))
