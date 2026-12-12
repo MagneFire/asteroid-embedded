@@ -3,7 +3,9 @@
 #include "asteroid.h"
 #include "display/display.h"
 #include "ui/ui.h"
+#include "screenshot/jpeg.h"
 #include "screenshot/screenshot.h"
+#include "usb/adb.h"
 #include "sim.h"
 
 struct fb fb;
@@ -216,12 +218,26 @@ void fbcon_puts(const char *s)
 {
 }
 
+/* screen.png has the exact pixels, which the JPEG loses. */
 void screenshot_to_file(int layer)
 {
+	uint32_t w = sim.width, h = sim.height;
+	uint32_t *xrgb = malloc((size_t)w * h * 4);
+	uint32_t size = w * h * 3 + 4096;
+	uint8_t *out = malloc(size);
+	for (uint32_t i = 0; i < w * h; i++)
+		xrgb[i] = rgb888(i);
+	struct jpeg j;
+	jpeg_begin(&j, xrgb, w, h, w, out, size, 90);
+	while (!jpeg_step(&j))
+		;
+	adb_fs_write("screen.jpg", 0100644, rtc_read(), out, j.len);
 	char path[512];
 	sim_state_path("screen.png", path, sizeof path);
-	if (sim_png(path))
-		log_printf("screenshot: %s\n", path);
+	sim_png(path);
+	log_printf("screenshot: %lux%lu jpeg, %lu bytes, and %s\n", w, h, j.len, path);
+	free(xrgb);
+	free(out);
 }
 
 bool screenshot_busy(void)

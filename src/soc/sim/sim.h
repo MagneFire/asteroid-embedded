@@ -1,11 +1,12 @@
 #ifndef SIM_H
 #define SIM_H
+#include <poll.h>
 #include <stdbool.h>
 #include <stdint.h>
 
 struct sim_options {
 	unsigned width, height;
-	int scale;
+	int scale, adb_port;
 	const char *state;
 	bool round, headless;
 };
@@ -28,5 +29,10 @@ bool sim_png(const char *path);
 
 void sim_touch(int kind, int x, int y);
 
+unsigned adb_tcp_fds(struct pollfd *fds, unsigned max);
+void adb_tcp_ready(const struct pollfd *fds, unsigned n);
+void adb_tcp_close(void);
+
+void sim_poll(void);
 void sim_console_start(void);
 #endif

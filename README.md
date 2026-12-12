@@ -124,13 +124,14 @@ the Cortex-M build, with `src/soc/sim` in place of the hardware:
 | crown | mouse wheel |
 | charger, raise, wrist, steps, heart rate, battery, compass | the console's `sim` command |
 | serial console | the terminal |
+| USB adb | `adb connect 127.0.0.1:5555` (`--adb PORT`) |
 | eMMC store, log across resets | `build/sim/state` (`--state DIR`) |
 
 `sim` takes commands like `sim hr 72`, `sim steps 500` or `sim key press` (`help` lists them all).
-P saves the screen into the state directory, and `shot` saves it there as `screen.png`.
-`--size 320x320 --round` gives a round watch, `--scale 2` a bigger window, and `--headless` no
-window at all; without SDL3 the build is headless only. Bluetooth, the GPU paths and the vendor
-files of the application processors are not simulated.
+P saves the screen into the state directory, and `shot` saves it there as `screen.png` and for
+`adb pull` as `screen.jpg`. `--size 320x320 --round` gives a round watch, `--scale 2` a bigger
+window, and `--headless` no window at all; without SDL3 the build is headless only. Bluetooth, the
+GPU paths and the vendor files of the application processors are not simulated.
 
 ## License
 

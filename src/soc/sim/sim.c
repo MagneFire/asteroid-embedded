@@ -1,5 +1,5 @@
 /* The main loop is the firmware's own; it waits in cpu_idle, where the
- * window and the terminal are looked at. */
+ * window, the terminal and the adb port are looked at. */
 #include "posix.h"
 #include <sys/mman.h>
 #include <sys/stat.h>
@@ -154,17 +154,22 @@ static void read_stdin(void)
 
 static void pump(int ms)
 {
-	struct pollfd fds[1];
+	struct pollfd fds[8];
 	unsigned n = 0;
 	bool term = stdin_open && typed_len < sizeof typed;
 	if (term)
 		fds[n++] = (struct pollfd){ .fd = STDIN_FILENO, .events = POLLIN };
+	unsigned first_adb = n;
+	n += adb_tcp_fds(fds + n, ARRAY_SIZE(fds) - n);
 	if (sim_window_pump()) {
 		ms = 0;
 		woken = true;
 	}
-	if (poll(fds, n, ms) > 0 && term && fds[0].revents)
-		read_stdin();
+	if (poll(fds, n, ms) > 0) {
+		if (term && fds[0].revents)
+			read_stdin();
+		adb_tcp_ready(fds + first_adb, n - first_adb);
+	}
 	if (sim_window_pump())
 		woken = true;
 	sim_board_poll();
@@ -188,6 +193,11 @@ void cpu_idle(bool deep)
 		deadline_us = now_us() + (uint64_t)period_ms * 1000;
 	}
 	woken = false;
+}
+
+void sim_poll(void)
+{
+	pump(0);
 }
 
 bool cpu_idle_init(void)
@@ -254,6 +264,7 @@ static __attribute__((noreturn)) void restart(const char *why)
 	fflush(stdout);
 	setenv("ASTEROID_SIM_BOOT", why, 1);
 	sim_window_close();
+	adb_tcp_close();
 	execvp(args[0], args);
 	perror("execvp");
 	exit(1);
@@ -354,6 +365,7 @@ static void usage(const char *me)
 		"  --round         a round screen\n"
 		"  --scale N       window pixels per screen pixel (default 1)\n"
 		"  --state DIR     where the store and the log are kept (default build/sim/state)\n"
+		"  --adb PORT      adb over TCP on 127.0.0.1:PORT, 0 for none (default 5555)\n"
 		"  --headless      no window\n",
 		me);
 	exit(2);
@@ -364,6 +376,7 @@ static void parse(int argc, char **argv)
 	sim.width = 402;
 	sim.height = 476;
 	sim.scale = 1;
+	sim.adb_port = 5555;
 	sim.state = "build/sim/state";
 	for (int i = 1; i < argc; i++) {
 		const char *a = argv[i], *v = i + 1 < argc ? argv[i + 1] : NULL;
@@ -375,6 +388,8 @@ static void parse(int argc, char **argv)
 			i++;
 		else if (!strcmp(a, "--state") && v)
 			sim.state = argv[++i];
+		else if (!strcmp(a, "--adb") && v)
+			sim.adb_port = atoi(argv[++i]);
 		else if (!strcmp(a, "--headless"))
 			sim.headless = true;
 		else
