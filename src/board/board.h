@@ -265,7 +265,7 @@ extern const struct light_driver light_tsl2584, light_tsl258x, light_m4, light_n
 extern const struct wear_driver wear_sx932x;
 extern const struct gauge_driver gauge_stc3117, gauge_bq27421, gauge_max17050;
 extern const struct hands_driver hands_sop716;
-extern const struct crown_driver crown_paj9124;
+extern const struct crown_driver crown_paj9124, crown_pat9126;
 
 /* A register write: the bits of mask set to value, or with a mask of 0
  * the whole register. */
@@ -710,11 +710,13 @@ struct board {
 	} hands_pins;
 	const struct crown_driver *crown;
 
-	/* An SPI crown sensor: its QUP, pins and their function, chip
-	 * select, motion line, and its logic and LED supplies. */
+	/* A crown sensor on SPI (its QUP, pins and their function, chip select)
+	 * or I2C, its motion line, and its logic, I/O and LED supplies. */
 	struct {
-		uint8_t spi, mosi, miso, clk, func, cs, irq, mpm, vdd_ldo, vld_ldo;
-		uint32_t vdd_uv, vld_uv;
+		uint8_t spi, mosi, miso, clk, func, cs;
+		struct board_i2c i2c;
+		uint8_t irq, mpm, vdd_ldo, vddio_ldo, vld_ldo;
+		uint32_t vdd_uv, vddio_uv, vld_uv;
 	} crown_pins;
 };
 
