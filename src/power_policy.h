@@ -8,6 +8,7 @@
 #define SLEEP_AFTER_MS  10000
 #define CHARGER_WAKE_MS 3000
 #define PEEK_MS         5000
+#define AOD_BRIGHTNESS  18
 
 struct nightstand {
 	bool was_usb, lost;
@@ -68,6 +69,8 @@ struct backlight {
 	uint8_t dbv, pixel;
 	bool red;
 };
+
+uint8_t power_policy_aod_level(int awake_pct, unsigned pct);
 
 /* For the lux the sensor saw before the screen lit, -1 without a
  * reading, and the colour setting. */

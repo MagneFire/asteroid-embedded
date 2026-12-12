@@ -1,6 +1,19 @@
 #include "asteroid.h"
 #include "power_policy.h"
 
+#define AOD_MIN_LEVEL 10
+
+uint8_t power_policy_aod_level(int awake_pct, unsigned pct)
+{
+	int max = AOD_BRIGHTNESS * 255 / 100;
+	if (!pct)
+		return (uint8_t)max;
+	int level = awake_pct * 255 * (int)pct / 10000;
+	if (level > max)
+		level = max;
+	return (uint8_t)(level < AOD_MIN_LEVEL ? AOD_MIN_LEVEL : level);
+}
+
 bool nightstand_step(struct nightstand *n, bool usb, uint32_t now, uint32_t delay_ms)
 {
 	if (n->was_usb && !usb) {

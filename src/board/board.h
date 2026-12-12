@@ -335,6 +335,10 @@ struct board {
 		/* Automatic brightness levels of the panel's own, 21 curves of
 		 * 21 steps, or NULL for the default ones. */
 		const uint8_t (*brightness_levels)[21];
+		/* With automatic brightness, the always-on face at this per
+		 * cent of it, as the vendor dozes, up to the fixed level; 0
+		 * for the fixed level. */
+		uint8_t aod_auto_pct;
 		/* How far from an edge a drag starts from it, 0 for the default. */
 		uint8_t edge_px;
 		/* For the panel of the first height only. */

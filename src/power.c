@@ -27,7 +27,6 @@
 #include "power.h"
 #include "sched.h"
 
-#define AOD_BRIGHTNESS 18
 /* How long the hub's own display takes to show after ambient mode is
  * set, as seen on catfish. */
 #define HUB_SCREEN_MS 800
@@ -580,13 +579,19 @@ static bool lit_waits(enum screen_state want, uint32_t now)
 	       (int32_t)(now - hub_ambient_t) < HUB_SCREEN_MS;
 }
 
+static uint8_t aod_level(void)
+{
+	unsigned pct = auto_brightness() ? board->panel.aod_auto_pct : 0;
+	return power_policy_aod_level(pct ? brightness_wanted() : 0, pct);
+}
+
 /* The panel is on, the face goes up at its own brightness. */
 static void ambient_enter(void)
 {
 	ui_set_ambient(true);
 	ambient_draw();
 	if (!board->backlight_aod_code)
-		display_set_brightness(AOD_BRIGHTNESS * 255 / 100);
+		display_set_brightness(aod_level());
 	display_idle(true);
 }
 

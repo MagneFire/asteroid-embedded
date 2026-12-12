@@ -54,6 +54,17 @@ static void backlight(void)
 	}
 }
 
+static void aod_level(void)
+{
+	CHECK(power_policy_aod_level(0, 0) == AOD_BRIGHTNESS * 255 / 100);
+	CHECK(power_policy_aod_level(100, 0) == AOD_BRIGHTNESS * 255 / 100);
+	CHECK(power_policy_aod_level(20, 60) == 30);
+	CHECK(power_policy_aod_level(20, 38) == 19);
+	CHECK(power_policy_aod_level(100, 60) == AOD_BRIGHTNESS * 255 / 100);
+	CHECK(power_policy_aod_level(4, 38) == 10);
+	CHECK(power_policy_aod_level(0, 60) == 10);
+}
+
 static void timeout(void)
 {
 	struct power_policy p = { .awake = true };
@@ -260,6 +271,7 @@ static void keys(void)
 int main(void)
 {
 	aod();
+	aod_level();
 	unplug();
 	touches();
 	keys();
