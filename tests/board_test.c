@@ -26,6 +26,7 @@ const struct gauge_driver gauge_stc3117, gauge_bq27421, gauge_max17050;
 const struct hands_driver hands_sop716;
 const struct crown_driver crown_paj9124, crown_pat9126;
 const struct light_driver light_tsl2584, light_nanohub, light_al3320, light_xpro, light_ltr308;
+const struct wear_driver wear_pah8011;
 
 const struct qcom_chip chip_8026, chip_8009;
 const struct qcom_chip *chip = &chip_8026;
@@ -488,6 +489,8 @@ int main(int argc, char **argv)
 		      b->light_pins.cal_off == 0x100 && b->light_pins.cal_default == 100);
 		CHECK(b->heart_rate && b->hr_pins.addr == 0x15 && b->hr_pins.irq == 110 &&
 		      b->light_pins.i2c.bus == 1);
+		CHECK(b->wear == &wear_pah8011 && b->hr_pins.touch == 95 &&
+		      b->hr_pins.touch_mpm == 35);
 		CHECK(b->battery_driver == &battery_smb231 && b->fuel_gauge == &gauge_stc3117 &&
 		      b->gauge.cell && b->gauge.cell->cnom_mah == b->charger.cell_mah &&
 		      !b->charger.suspend && b->charger.pmic_charger_off);

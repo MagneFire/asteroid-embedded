@@ -1,6 +1,3 @@
-/* ray's PAH8011 against a fake chip: absent it stays out of the way;
- * present, the tables and modes, a batch through its checksum, the
- * FIFO overflowing, the skin coming and going and the bus failing. */
 #include <stdio.h>
 #include <string.h>
 #include "sensors/pah8011.c"
@@ -11,12 +8,18 @@ static const struct board test_board = {
 	.heart_rate = true,
 	.hr_pins = { .addr = 0x15, .irq = 110 },
 };
+static const struct board touch_board = {
+	.light_pins = { .i2c = { .bus = 1, .sda = 6, .scl = 7, .func = 3, .addr = 0x53 } },
+	.heart_rate = true,
+	.hr_pins = { .addr = 0x15, .irq = 110, .touch = 95, .touch_mpm = 35 },
+};
 const struct board *board = &test_board;
 
 static uint8_t regs[5][0x80];
 static uint8_t queue[1024];
 static unsigned q_head, q_tail;
-static bool absent, fail, irq_on;
+static bool absent, fail, irq_on, touch_irq_on, mpm_on, mpm_high, line;
+static unsigned touch_pull;
 static uint8_t cur;
 static uint32_t now, xfers, adds;
 static int32_t first_add;
@@ -33,12 +36,36 @@ void delay_ms(uint32_t ms)
 
 void gpio_irq_config(unsigned n, unsigned type, void (*fn)(unsigned n))
 {
-	CHECK(n == 110 && type == GPIO_IRQ_EDGE_RISING && fn == line_up);
+	CHECK(fn == line_up && ((n == 110 && type == GPIO_IRQ_EDGE_RISING) ||
+				(n == 95 && type == GPIO_IRQ_EDGE_BOTH)));
 }
 
 void gpio_irq_enable(unsigned n, bool on)
 {
-	irq_on = on;
+	if (n == 95)
+		touch_irq_on = on;
+	else
+		irq_on = on;
+}
+
+void gpio_config(unsigned n, unsigned func, unsigned dir, unsigned pull, unsigned drive_ma)
+{
+	CHECK((n == 95 || n == 110) && dir == GPIO_INPUT);
+	if (n == 95)
+		touch_pull = pull;
+}
+
+unsigned gpio_get(unsigned n)
+{
+	CHECK(n == 95);
+	return line;
+}
+
+void wake_pin(unsigned pin, bool on, bool high)
+{
+	CHECK(pin == 35);
+	mpm_on = on;
+	mpm_high = high;
 }
 
 void gpio_irq_ack(unsigned n)
@@ -198,6 +225,57 @@ int main(void)
 	pah8011_on(false);
 	CHECK(!on && !irq_on && regs[4][POWER_DOWN] == 1 && pah8011_contact() == -1);
 	CHECK(pah8011_can_sleep() && pah8011_rate(NULL, NULL) == HUB_NONE);
+
+	board = &touch_board;
+	pah8011_init();
+	CHECK(touch_pull == GPIO_PULL_DOWN && skin_init());
+	CHECK(skin_on_wrist() == -1 && skin_next_ms() == UINT32_MAX);
+	uint32_t idle = xfers;
+	skin_enable(true);
+	CHECK(on && !wanted && !irq_on && touch_irq_on && touch_pull == GPIO_PULL_NONE);
+	CHECK((regs[1][INT_MODE] & 3) == TOUCH_INT2 && (regs[1][INT_MASK] & MASK_TOUCH));
+	CHECK(regs[1][TG] == 1 && regs[1][0x12] == 0x01 && !(regs[1][CH_B] & 1));
+	CHECK(mpm_on && mpm_high && pah8011_can_sleep() && skin_on_wrist() == -1);
+	CHECK(skin_next_ms() == SETTLE_MS);
+
+	line = 1;
+	now += SETTLE_MS / 2;
+	skin_poll();
+	CHECK(skin_on_wrist() == -1);
+	now += SETTLE_MS / 2;
+	idle = xfers;
+	skin_poll();
+	pah8011_poll();
+	CHECK(skin_on_wrist() == 1 && mpm_on && !mpm_high && xfers == idle);
+	CHECK(skin_next_ms() == UINT32_MAX);
+	line = 0;
+	skin_poll();
+	CHECK(skin_on_wrist() == 0 && mpm_high && xfers == idle);
+
+	line = 1;
+	skin_poll();
+	pah8011_on(true);
+	CHECK(on && irq_on && !pah8011_can_sleep() && regs[4][POWER_DOWN] == 0);
+	regs[2][TOUCH_DATA] = TOUCHED;
+	poll();
+	CHECK(pah8011_contact() == 1 && ppg && skin_on_wrist() == 1);
+	pah8011_on(false);
+	CHECK(on && !ppg && !irq_on && touch_irq_on && !(regs[1][CH_B] & 1));
+	CHECK(regs[1][0x12] == 0x01 && pah8011_can_sleep() && pah8011_contact() == -1);
+	CHECK(skin_on_wrist() == 1 && mpm_on);
+
+	skin_enable(false);
+	CHECK(!on && regs[4][POWER_DOWN] == 1 && !touch_irq_on && !mpm_on);
+	CHECK(touch_pull == GPIO_PULL_DOWN && skin_on_wrist() == -1);
+	CHECK(skin_next_ms() == UINT32_MAX);
+
+	fail = true;
+	skin_enable(true);
+	CHECK(!on && skin_on_wrist() == -1 && skin_next_ms() == RETRY_MS);
+	fail = false;
+	now += RETRY_MS;
+	skin_poll();
+	CHECK(on && touch_irq_on);
 
 	printf(failures ? "pah8011_test: %d failures\n" : "pah8011_test: ok\n", failures);
 	return failures != 0;

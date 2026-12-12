@@ -1,21 +1,14 @@
-/* The PAH8011 as PixArt's driver runs it on the modem under stock, with
- * the register tables from ray's modem image. On, it looks for skin
- * with its touch channel alone; with skin, the green channels B and C
- * sample at 20 Hz into its FIFO, which raises INT1 every BATCH pairs.
- * A batch is read in one transfer and checked against the chip's XOR
- * checksum. B plus C goes to hr.c, interpolated to its 25 Hz and
- * rebased as pah8001.c does, the sample's scale not being documented.
- * INT1's pulse only marks a batch for the main loop, which also looks
- * every POLL_MS, and the watch stays out of deep sleep while it is on. */
 #include "asteroid.h"
 #include "sensors/hr.h"
 #include "sensors/hub.h"
 #include "sensors/pah8011.h"
 
-#define BUS  (board->light_pins.i2c)
-#define ADDR (board->hr_pins.addr)
-#define IRQ  (board->hr_pins.irq)
-/* The LTR-308's: another rate would set the bus up again under it. */
+#define BUS       (board->light_pins.i2c)
+#define ADDR      (board->hr_pins.addr)
+#define IRQ       (board->hr_pins.irq)
+#define TOUCH_PIN (board->hr_pins.touch)
+#define TOUCH_MPM (board->hr_pins.touch_mpm)
+/* Shared with the LTR-308, which sets this rate. */
 #define BUS_HZ 400000
 
 #define BANK       0x7f
@@ -59,6 +52,9 @@
 #define CLEAR_MS 60
 #define FRAME_MS 50
 #define OUT_MS   (1000 / HR_HZ)
+/* The touch flag drops only after several 8 Hz reports without skin. */
+#define SETTLE_MS 1000
+#define RETRY_MS  5000
 
 _Static_assert(WORDS * 4 <= 255, "a batch in one read");
 
@@ -93,8 +89,10 @@ static const uint8_t ppg_table[][2] = {
 	{ 0x44, 0x80 }, { 0x45, 0x02 }, { 0x4c, 0x80 }, { 0x4d, 0x02 },
 };
 
-static bool present, wanted, on, ppg, touch, touch_read, fifo_touch, based;
+static bool present, wanted, wear_wanted, on, ppg, touch, touch_read, fifo_touch, based;
 static volatile bool pending;
+static int worn = -1;
+static uint32_t start_t, wear_changes;
 static uint8_t bank = 0xff, id[2];
 static uint8_t fifo[WORDS * 4];
 static uint32_t raw_b, raw_c, base, poll_t, batch_t, batch_ms;
@@ -203,6 +201,10 @@ void pah8011_init(void)
 	power(false);
 	gpio_config(IRQ, 0, GPIO_INPUT, GPIO_PULL_DOWN, 2);
 	gpio_irq_config(IRQ, GPIO_IRQ_EDGE_RISING, line_up);
+	if (TOUCH_PIN) {
+		gpio_config(TOUCH_PIN, 0, GPIO_INPUT, GPIO_PULL_DOWN, 2);
+		gpio_irq_config(TOUCH_PIN, GPIO_IRQ_EDGE_BOTH, line_up);
+	}
 	log_printf("hr: PAH8011, powered down\n");
 }
 
@@ -227,24 +229,31 @@ static int start_tg(void)
 	return to_bank(2) || wr(INT_REQ, 0xff) || set_bits(1, INT_MASK, 0, MASK_ALL);
 }
 
-/* Touch changes come on INT1 too, as PixArt's driver has it when one
- * line carries both; stock has them on INT2 instead. */
 static bool start(void)
 {
 	uint8_t mode = 0;
+	bool int2 = TOUCH_PIN != 0;
 	bool ok = !power(true) && !probe() && !load(init_table, ARRAY_SIZE(init_table)) &&
 		  !set_bits(1, CH_A, 0, 1) && !set_bits(1, CH_B, 0, 1) &&
-		  !set_bits(1, CH_C, 0, 1) && !set_bits(1, INT_MODE, TOUCH_INT1, TOUCH_INT2) &&
-		  !set_bits(1, INT_MASK, 0, MASK_TOUCH) && !rd(FIFO_MODE, &mode, 1) && !update() &&
-		  !report_num() && !load(touch_table, ARRAY_SIZE(touch_table)) && !update() &&
-		  !start_tg();
+		  !set_bits(1, CH_C, 0, 1) &&
+		  !set_bits(1, INT_MODE, int2 ? TOUCH_INT2 : TOUCH_INT1,
+			    int2 ? TOUCH_INT1 : TOUCH_INT2) &&
+		  !set_bits(1, INT_MASK, int2 ? MASK_TOUCH : 0, int2 ? 0 : MASK_TOUCH) &&
+		  !rd(FIFO_MODE, &mode, 1) && !update() && !report_num() &&
+		  !load(touch_table, ARRAY_SIZE(touch_table)) && !update() && !start_tg();
 	fifo_touch = mode & TOUCH_BIT;
-	ppg = touch = touch_read = based = false;
+	ppg = false;
+	worn = -1;
+	return ok;
+}
+
+static void hr_begin(void)
+{
+	touch = touch_read = based = false;
 	rate = HUB_NONE;
 	quality = 0;
 	readings = 0;
 	hr_reset();
-	return ok;
 }
 
 static void to_ppg(void)
@@ -264,7 +273,41 @@ static void to_touch(void)
 	ppg = based = false;
 	rate = HUB_NONE;
 	hr_reset();
-	log_printf("hr: no skin\n");
+}
+
+/* The touch line may float while powered down. */
+static void lines(void)
+{
+	gpio_irq_ack(IRQ);
+	gpio_irq_enable(IRQ, on && wanted);
+	if (!TOUCH_PIN)
+		return;
+	gpio_config(TOUCH_PIN, 0, GPIO_INPUT, on ? GPIO_PULL_NONE : GPIO_PULL_DOWN, 2);
+	gpio_irq_ack(TOUCH_PIN);
+	gpio_irq_enable(TOUCH_PIN, on);
+	wake_pin(TOUCH_MPM, on && wear_wanted, worn != 1);
+}
+
+static void run(void)
+{
+	bool need = wanted || wear_wanted;
+	if (need && !on) {
+		on = start();
+		start_t = time_ms();
+		if (!on)
+			power(false);
+		log_printf("hr: PAH8011 %s\n", on ? "on" : "start failed");
+	} else if (!need && on) {
+		if (ppg && !set_bits(1, CH_B, 0, 1) && !set_bits(1, CH_C, 0, 1))
+			clear_fifo();
+		power(false);
+		on = ppg = false;
+		worn = -1;
+		log_printf("hr: PAH8011 off\n");
+	} else if (on && !wanted && ppg) {
+		to_touch();
+	}
+	lines();
 }
 
 void pah8011_on(bool want)
@@ -273,24 +316,15 @@ void pah8011_on(bool want)
 		return;
 	wanted = want;
 	if (want) {
-		on = start();
-		pending = false;
+		hr_begin();
+		pending = true;
 		poll_t = time_ms() - POLL_MS;
-		gpio_irq_ack(IRQ);
-		gpio_irq_enable(IRQ, on);
-		if (!on)
-			power(false);
-		log_printf("hr: PAH8011 %s\n", on ? "on" : "start failed");
-		return;
+	} else {
+		rate = HUB_NONE;
+		log_printf("hr: off, %lu batches %lu bad checksums %lu overflows %lu errors\n",
+			   batches, bad_sums, overflows, errors);
 	}
-	gpio_irq_enable(IRQ, false);
-	if (ppg && !set_bits(1, CH_B, 0, 1) && !set_bits(1, CH_C, 0, 1))
-		clear_fifo();
-	power(false);
-	on = ppg = false;
-	rate = HUB_NONE;
-	log_printf("hr: off, %lu batches %lu bad checksums %lu overflows %lu errors\n", batches,
-		   bad_sums, overflows, errors);
+	run();
 }
 
 static void frame(int32_t x)
@@ -371,16 +405,18 @@ static void service(void)
 	touch_read = got;
 	if (req && !to_bank(2))
 		wr(INT_REQ, req);
-	if (touch_read && touch && !ppg)
+	if (touch_read && touch && !ppg) {
 		to_ppg();
-	else if (touch_read && !touch && ppg)
+	} else if (touch_read && !touch && ppg) {
 		to_touch();
+		log_printf("hr: no skin\n");
+	}
 }
 
 void pah8011_poll(void)
 {
 	uint32_t now = time_ms();
-	if (!on || (!pending && now - poll_t < POLL_MS))
+	if (!on || !wanted || (!pending && now - poll_t < POLL_MS))
 		return;
 	pending = false;
 	poll_t = now;
@@ -389,7 +425,7 @@ void pah8011_poll(void)
 
 bool pah8011_can_sleep(void)
 {
-	return !on;
+	return !on || !wanted;
 }
 
 uint32_t pah8011_rate(uint8_t *status, unsigned *n)
@@ -397,13 +433,13 @@ uint32_t pah8011_rate(uint8_t *status, unsigned *n)
 	if (status)
 		*status = quality;
 	if (n)
-		*n = on ? readings : 0;
+		*n = on && wanted ? readings : 0;
 	return rate;
 }
 
 int pah8011_contact(void)
 {
-	return on && touch_read ? touch : -1;
+	return on && wanted && touch_read ? touch : -1;
 }
 
 void pah8011_status(say_fn say)
@@ -424,3 +460,68 @@ void pah8011_status(say_fn say)
 			  "no skin",
 	    batches, batch_ms, bad_sums, overflows, errors, irqs, raw_b, raw_c, bpm);
 }
+
+static bool skin_init(void)
+{
+	return TOUCH_PIN && present;
+}
+
+static void skin_poll(void)
+{
+	uint32_t now = time_ms();
+	if (!wear_wanted)
+		return;
+	if (!on) {
+		if (now - start_t >= RETRY_MS)
+			run();
+		return;
+	}
+	if (now - start_t < SETTLE_MS)
+		return;
+	int w = gpio_get(TOUCH_PIN) != 0;
+	if (w == worn)
+		return;
+	worn = w;
+	wear_changes++;
+	wake_pin(TOUCH_MPM, true, !w);
+	log_printf("wear: PAH8011 %s\n", w ? "skin" : "no skin");
+}
+
+static void skin_enable(bool want)
+{
+	if (want == wear_wanted)
+		return;
+	wear_wanted = want;
+	worn = -1;
+	run();
+}
+
+static int skin_on_wrist(void)
+{
+	return on && wear_wanted ? worn : -1;
+}
+
+static uint32_t skin_next_ms(void)
+{
+	if (!wear_wanted || (on && worn >= 0))
+		return UINT32_MAX;
+	return ms_left(start_t, on ? SETTLE_MS : RETRY_MS, time_ms());
+}
+
+static void skin_status(say_fn say)
+{
+	say("wear: PAH8011 touch %s, line %u, worn %d, %lu changes\n",
+	    !wear_wanted ? "off" :
+	    !on          ? "start failed" :
+			   "on",
+	    gpio_get(TOUCH_PIN), skin_on_wrist(), wear_changes);
+}
+
+const struct wear_driver wear_pah8011 = {
+	.init = skin_init,
+	.poll = skin_poll,
+	.enable = skin_enable,
+	.on_wrist = skin_on_wrist,
+	.next_ms = skin_next_ms,
+	.status = skin_status,
+};

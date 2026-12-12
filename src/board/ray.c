@@ -123,10 +123,10 @@ const struct board board_ray = {
 	.gauge = { .i2c = { .bus = 4, .sda = 14, .scl = 15, .func = 2, .addr = STC3117_ADDR }, .cell = &cell },
 	.motor = &motor_pm8226,
 	.motor_pins = { .vib_mv = 3100 },
-	/* PAH8011 on the LTR-308's bus, its INT1 on gpio 110. */
 	.heart_rate = true,
-	.hr_pins = { .addr = 0x15, .irq = 110 },
-	/* PAT9126 on the touch bus; its motion line, gpio 27, is no MPM pin. */
+	.hr_pins = { .addr = 0x15, .irq = 110, .touch = 95, .touch_mpm = 35 },
+	.wear = &wear_pah8011,
+	/* Its motion line, gpio 27, is no MPM pin. */
 	.crown = &crown_pat9126,
 	.crown_pins = { .i2c = { .bus = 5, .sda = 18, .scl = 19, .func = 2, .addr = 0x75 }, .irq = 27,
 			.vdd_ldo = 14, .vddio_ldo = 16, .vld_ldo = 18,

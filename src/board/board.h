@@ -264,7 +264,7 @@ extern const struct backlight_driver backlight_lm3535, backlight_lm3530, backlig
 	backlight_lm3630a;
 extern const struct light_driver light_tsl2584, light_tsl258x, light_m4, light_nanohub,
 	light_al3320, light_bh1721, light_xpro, light_ltr308;
-extern const struct wear_driver wear_sx932x;
+extern const struct wear_driver wear_sx932x, wear_pah8011;
 extern const struct gauge_driver gauge_stc3117, gauge_bq27421, gauge_max17050;
 extern const struct hands_driver hands_sop716;
 extern const struct crown_driver crown_paj9124, crown_pat9126;
@@ -632,6 +632,7 @@ struct board {
 		/* One on the hub's I2C bus instead: its address and the line
 		 * that powers it down while high. */
 		uint8_t addr, pd;
+		uint8_t touch, touch_mpm;
 	} hr_pins;
 
 	const struct backlight_driver *backlight;
