@@ -5,15 +5,16 @@
 
 #define HALF_PI 1.5707963f
 
-static int size, angle;
+static int width, height, angle;
 static float from, to;
 static uint32_t start;
 static bool turning;
 static int held = -1;
 
-void rotation_init(int n)
+void rotation_init(int w, int h)
 {
-	size = n;
+	width = w;
+	height = h;
 }
 
 static float shown(uint32_t now)
@@ -31,13 +32,19 @@ static float shown(uint32_t now)
 
 void rotation_set(int degrees, uint32_t now)
 {
-	if (!size)
+	if (!width || !height)
 		return;
 	if (held >= 0)
 		degrees = held;
 	degrees = ((degrees % 360) + 360) % 360;
-	if (degrees == angle)
+	if (degrees == angle || (width != height && degrees % 180))
 		return;
+	/* Turned in between, the picture of a rectangle would not fit. */
+	if (width != height) {
+		turning = false;
+		angle = degrees;
+		return;
+	}
 	float a = shown(now), d = (float)degrees - a;
 	while (d > 180.0f)
 		d -= 360.0f;
@@ -89,18 +96,18 @@ void rotation_turn(uint32_t now, float *c, float *s)
 
 void rotation_touch(int *x, int *y)
 {
-	int sx = *x, sy = *y, m = size - 1;
+	int sx = *x, sy = *y, mx = width - 1, my = height - 1;
 	switch (angle) {
 	case 90:
 		*x = sy;
-		*y = m - sx;
+		*y = mx - sx;
 		break;
 	case 180:
-		*x = m - sx;
-		*y = m - sy;
+		*x = mx - sx;
+		*y = my - sy;
 		break;
 	case 270:
-		*x = m - sy;
+		*x = my - sy;
 		*y = sx;
 		break;
 	}
@@ -110,12 +117,12 @@ void rotation_touch(int *x, int *y)
  * to (m - y, x) for a clockwise one. */
 void rotation_buffer(uint32_t *buf, uint32_t stride)
 {
-	int m = size - 1;
+	int mx = width - 1, my = height - 1, size = width, m = mx;
 	if (angle == 180) {
-		for (int y = 0; y < (size + 1) / 2; y++)
-			for (int x = 0; x < (y == m - y ? (size + 1) / 2 : size); x++) {
+		for (int y = 0; y < (height + 1) / 2; y++)
+			for (int x = 0; x < (y == my - y ? (width + 1) / 2 : width); x++) {
 				uint32_t *a = &buf[y * stride + x],
-					 *b = &buf[(m - y) * stride + (m - x)], t = *a;
+					 *b = &buf[(my - y) * stride + (mx - x)], t = *a;
 				*a = *b;
 				*b = t;
 			}

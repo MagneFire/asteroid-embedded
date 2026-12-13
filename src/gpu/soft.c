@@ -145,8 +145,10 @@ static void turn_frame(void)
 
 bool soft_draw_end(void)
 {
-	if (target.width != target.height)
+	if (target.width != target.height) {
+		rotation_buffer(PTR(target.base), target.pitch_bytes / 4);
 		return true;
+	}
 	bool quarter = (turn_c == 0 || turn_s == 0) &&
 		       (turn_c == 65536 || turn_c == -65536 || turn_s == 65536 || turn_s == -65536);
 	if (quarter || target.width > TURN_MAX)

@@ -179,8 +179,7 @@ void main(uint32_t machtype, const void *fdt)
 		if (board->panel.edge_px)
 			stack_set_edge(board->panel.edge_px);
 		stack_set_round(board->panel.round);
-		/* Only a square picture can turn; off otherwise. */
-		rotation_init(fb.width == fb.height ? (int)fb.width : 0);
+		rotation_init((int)fb.width, (int)fb.height);
 		stack_set_chin((int)(fb.height - fb.panel_height));
 		ui_set_chin(fb.height - fb.panel_height);
 		for (unsigned p = 0; p < UI_PANELS; p++)

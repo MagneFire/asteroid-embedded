@@ -52,25 +52,54 @@ static void orient_tests(void)
 	CHECK(hold(&o, 2048, 0, 0, &t, ORIENT_HOLD_MS) == 90);
 }
 
-static void turns_and_touches(int degrees)
+/* Every pixel of a w by h picture, turned in place, shows what a touch
+ * there lands on. */
+static void turns_and_touches(int w, int h, int degrees)
 {
 	uint32_t buf[N * (N + 2)];
 	rotation_set(degrees, 0);
-	for (int y = 0; y < N; y++)
-		for (int x = 0; x < N; x++)
-			buf[y * (N + 2) + x] = (uint32_t)(y * N + x);
+	for (int y = 0; y < h; y++)
+		for (int x = 0; x < w; x++)
+			buf[y * (N + 2) + x] = (uint32_t)(y * w + x);
 	rotation_buffer(buf, N + 2);
-	for (int y = 0; y < N; y++)
-		for (int x = 0; x < N; x++) {
+	for (int y = 0; y < h; y++)
+		for (int x = 0; x < w; x++) {
 			int px = x, py = y;
 			rotation_touch(&px, &py);
-			if (buf[y * (N + 2) + x] != (uint32_t)(py * N + px)) {
-				fprintf(stderr, "%d degrees: (%d,%d) shows %u, touches (%d,%d)\n",
-					degrees, x, y, buf[y * (N + 2) + x], px, py);
+			if (buf[y * (N + 2) + x] != (uint32_t)(py * w + px)) {
+				fprintf(stderr,
+					"%dx%d at %d degrees: (%d,%d) shows %u, touches (%d,%d)\n",
+					w, h, degrees, x, y, buf[y * (N + 2) + x], px, py);
 				failures++;
 				return;
 			}
 		}
+}
+
+/* A rectangle turns upside down and back at once, never sideways. */
+static void rectangle(int w, int h)
+{
+	float c, s;
+	rotation_init(w, h);
+	rotation_set(0, 0);
+	turns_and_touches(w, h, 180);
+	CHECK(rotation_angle() == 180 && !rotation_animating(0));
+	rotation_turn(0, &c, &s);
+	CHECK(c == -1.0f && s == 0.0f);
+	rotation_set(90, 100);
+	CHECK(rotation_angle() == 180);
+	rotation_set(270, 200);
+	CHECK(rotation_angle() == 180);
+	turns_and_touches(w, h, 0);
+	CHECK(rotation_angle() == 0);
+	int x = 0, y = 0;
+	rotation_set(180, 300);
+	rotation_touch(&x, &y);
+	CHECK(x == w - 1 && y == h - 1);
+	rotation_hold(90, 400);
+	CHECK(rotation_angle() == 180);
+	rotation_hold(-1, 500);
+	rotation_set(0, 600);
 }
 
 int main(void)
@@ -78,11 +107,13 @@ int main(void)
 	orient_tests();
 
 	float c, s;
-	rotation_init(N);
-	turns_and_touches(90);
-	turns_and_touches(180);
-	turns_and_touches(270);
-	turns_and_touches(0);
+	rectangle(N - 2, N);
+	rectangle(N, N - 3);
+	rotation_init(N, N);
+	turns_and_touches(N, N, 90);
+	turns_and_touches(N, N, 180);
+	turns_and_touches(N, N, 270);
+	turns_and_touches(N, N, 0);
 
 	/* Clockwise: at 90 degrees the picture's top is on the right. */
 	rotation_set(90, 0);

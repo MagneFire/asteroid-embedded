@@ -397,9 +397,14 @@ void frame_draw(uint32_t now)
 					dcache_clean_range(layer + r * fb.stride + x, w * 4);
 		}
 #endif
+		static int drawn_angle;
+		int angle = rotation_angle();
+		bool turned = angle != drawn_angle;
+		if (turned)
+			drawn_angle = angle;
 		bool moving = repainted || stack_animating(now) || rotation_animating(now) ||
-			      stack_moving();
-		frame |= repainted || stack_animating(now) || rotation_animating(now);
+			      turned || stack_moving();
+		frame |= repainted || stack_animating(now) || rotation_animating(now) || turned;
 		if (moving || woke)
 			busy_t = now | 1;
 		else if (busy_t && now - busy_t >= BUSY_MS)
