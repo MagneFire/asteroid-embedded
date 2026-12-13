@@ -28,10 +28,18 @@
 #define BOOT_WAIT_MS  500
 #define SYSINFO_TRIES 50
 
+#define FAILS_MAX          3
+#define RESTART_GAP_MS     1000
+#define RESTART_GAP_MAX_MS 64000
+
 static volatile bool attention;
-static bool was_down, asleep, lent, up;
+static bool was_down, asleep, lent, up, deep;
 static int last_x, last_y;
 static uint32_t attentions, errors;
+static unsigned fails;
+static bool restart_due, restart_reset;
+static const char *fault;
+static uint32_t restart_t, restart_gap, restarts;
 static struct touch pending;
 static bool have_pending, sysinfo_done;
 static uint16_t grid_w, grid_h;
@@ -97,17 +105,21 @@ static void launch_app(void)
 	}
 }
 
+static bool start_app(struct tma525_sysinfo *s)
+{
+	if (read_sysinfo(s))
+		return true;
+	launch_app();
+	return read_sysinfo(s);
+}
+
 static void check_size(void)
 {
 	static const char *const from[] = { [TMA525_GRID_BOARD] = "the board's",
 					    [TMA525_GRID_SYSINFO] = "the controller's",
 					    [TMA525_GRID_PANEL] = "the panel's" };
 	struct tma525_sysinfo s;
-	bool have = read_sysinfo(&s);
-	if (!have) {
-		launch_app();
-		have = read_sysinfo(&s);
-	}
+	bool have = start_app(&s);
 	if (have) {
 		log_printf("touch: TMA525 %ux%u, %ux%u electrodes, panel id %02x, revision %08lx\n",
 			   s.res_x, s.res_y, s.electrodes_x, s.electrodes_y, s.panel_id, s.revctrl);
@@ -119,6 +131,24 @@ static void check_size(void)
 					      (uint16_t)fb.height, &grid_w, &grid_h);
 	log_printf("touch: grid %ux%u, %s\n", grid_w ? grid_w : (unsigned)fb.width,
 		   grid_h ? grid_h : (unsigned)fb.height, from[f]);
+}
+
+static void pulse_reset(void)
+{
+	gpio_set(GPIO_RESET, 0);
+	delay_ms(10);
+	gpio_set(GPIO_RESET, 1);
+}
+
+static int wait_up(uint8_t len[2])
+{
+	for (int i = 0; i < 10; i++) {
+		delay_ms(BOOT_WAIT_MS / 10);
+		wdt_feed();
+		if (!i2c_xfer(BUS, ADDR, NULL, 0, len, 2) && len[0])
+			return 0;
+	}
+	return -6;
 }
 
 static bool tma_init(void)
@@ -136,20 +166,15 @@ static bool tma_init(void)
 	gpio_set(GPIO_RESET, 1);
 	gpio_config(GPIO_RESET, 0, GPIO_OUTPUT, GPIO_PULL_NONE, 2);
 	delay_ms(2);
-	gpio_set(GPIO_RESET, 0);
-	delay_ms(10);
-	gpio_set(GPIO_RESET, 1);
+	pulse_reset();
 	int r = i2c_init(BUS, board->touch_pins.i2c.sda, board->touch_pins.i2c.scl,
 			 board->touch_pins.i2c.func, 400000);
 	uint8_t len[2] = { 0 };
-	for (int i = 0; !r; i++) {
-		delay_ms(BOOT_WAIT_MS / 10);
-		if (!i2c_xfer(BUS, ADDR, NULL, 0, len, 2) && len[0])
-			break;
-		if (i == 9)
-			r = -6;
-	}
+	if (!r)
+		r = wait_up(len);
 	up = !r;
+	fails = 0;
+	restart_due = restart_reset = false;
 	if (r) {
 		log_printf("touch: no answer from the TMA525 (%d)\n", r);
 		return false;
@@ -198,10 +223,62 @@ static bool decode(const uint8_t *r, unsigned n, struct touch *t)
 	return true;
 }
 
+static void fail(const char *why, bool reset, bool now)
+{
+	fault = why;
+	restart_reset |= reset;
+	if (++fails >= FAILS_MAX || now)
+		restart_due = true;
+}
+
+static bool restart_waits(void)
+{
+	return !up || lent || deep || time_ms() - restart_t < restart_gap;
+}
+
+/* A CS445A that reset itself is left in its bootloader. */
+static void restart_poll(void)
+{
+	if (!restart_due || restart_waits())
+		return;
+	log_printf("touch: restart %lu after %s (%u in a row, errors %lu)\n", restarts + 1, fault,
+		   fails, errors);
+	gpio_irq_enable(GPIO_IRQ, false);
+	int r = 0;
+	uint8_t len[2];
+	if (restart_reset) {
+		pulse_reset();
+		r = wait_up(len);
+	}
+	struct tma525_sysinfo s;
+	if (!r && !start_app(&s))
+		r = -5;
+	restarts++;
+	restart_t = time_ms();
+	restart_gap = !restart_gap                         ? RESTART_GAP_MS :
+		      restart_gap * 2 > RESTART_GAP_MAX_MS ? RESTART_GAP_MAX_MS :
+							     restart_gap * 2;
+	gpio_irq_enable(GPIO_IRQ, true);
+	attention = !gpio_get(GPIO_IRQ);
+	if (r) {
+		log_printf("touch: restart failed (%d)\n", r);
+		fail("a failed restart", true, true);
+		return;
+	}
+	fails = 0;
+	restart_due = restart_reset = false;
+	if (was_down && !have_pending) {
+		pending = (struct touch){ TOUCH_UP, last_x, last_y, false, time_ms() };
+		have_pending = true;
+	}
+	was_down = false;
+}
+
 static bool tma_poll(struct touch *t)
 {
 	if (lent)
 		return false;
+	restart_poll();
 	if (have_pending) {
 		*t = pending;
 		have_pending = false;
@@ -210,20 +287,27 @@ static bool tma_poll(struct touch *t)
 	if (!attention && gpio_get(GPIO_IRQ))
 		return false;
 	attention = false;
+	bool low = !gpio_get(GPIO_IRQ);
 	uint8_t r[REPORT_MAX];
 	if (i2c_xfer(BUS, ADDR, NULL, 0, r, 2)) {
 		errors++;
+		fail("i2c errors", true, false);
 		return false;
 	}
 	unsigned n = r[0] | r[1] << 8;
+	if (!n && low)
+		fail("a reset report", false, true);
 	if (n <= 2)
 		return false;
 	if (n > REPORT_MAX)
 		n = REPORT_MAX;
 	if (i2c_xfer(BUS, ADDR, NULL, 0, r, n)) {
 		errors++;
+		fail("i2c errors", true, false);
 		return false;
 	}
+	fails = 0;
+	restart_gap = 0;
 	if (!gpio_get(GPIO_IRQ))
 		attention = true;
 	return decode(r, n, t);
@@ -233,12 +317,16 @@ static bool tma_poll(struct touch *t)
  * them. */
 static uint32_t tma_next_ms(void)
 {
-	return !asleep && (attention || have_pending) ? 1 : UINT32_MAX;
+	uint32_t next = !asleep && (attention || have_pending) ? 1 : UINT32_MAX;
+	if (restart_due && up && !lent && !deep) {
+		uint32_t left = ms_left(restart_t, restart_gap, time_ms());
+		if (left < next)
+			next = left;
+	}
+	return next;
 }
 
 #ifndef SOC_AP_LINK
-static bool deep;
-
 /* HID SET_POWER to the command register, the state in its first byte. */
 static bool set_power(bool on)
 {
@@ -268,12 +356,13 @@ static void tma_sleep(bool on, bool wakes)
 		deep = true;
 		was_down = have_pending = false;
 	} else if (!(on && !wakes) && deep) {
-		if (!set_power(true))
-			return;
+		bool woke = set_power(true);
 		wake_pin_touch(true);
 		deep = false;
 		gpio_irq_enable(GPIO_IRQ, true);
 		attention = !gpio_get(GPIO_IRQ);
+		if (!woke)
+			fail("a failed wake", true, true);
 	}
 #endif
 }
