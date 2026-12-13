@@ -14,7 +14,7 @@ wait 1000
 shot launcher 08a55210a75f1417
 touch tap 201 238
 wait 1500
-shot activity 6ef1e87dfc16b4de
+shot activity 276316e2b73ed6de
 touch swipe 5 240 380 240 300
 wait 1500
 touch swipe 201 30 201 420 300
