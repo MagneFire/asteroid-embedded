@@ -52,6 +52,7 @@ incremental = false
 inherits = "release"
 lto = "thin"
 codegen-units = 16
+incremental = true
 
 # The Cortex-M build: the size of the generated UI code matters more than its speed.
 [profile.mcu]
