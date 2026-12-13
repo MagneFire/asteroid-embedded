@@ -112,6 +112,8 @@ void bt_host_get_params(struct bt_params *p);
 void bt_host_set_low_power(bool on);
 bool bt_host_connected(void);
 void bt_host_disconnect(void);
+/* The host had no key for the encryption the peer asked of this link. */
+void bt_host_key_missing(uint16_t handle);
 void bt_poll(void);
 int32_t bt_passkey(void);
 void bt_pairing_reply(bool accept);

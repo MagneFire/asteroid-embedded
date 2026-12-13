@@ -154,6 +154,11 @@ int hci_send(uint8_t type, const uint8_t *p, unsigned n)
 	return -1;
 }
 
+bool hci_link_attached(void)
+{
+	return false;
+}
+
 void hci_link_wakes(uint32_t *irqs, uint32_t *empty)
 {
 	*irqs = *empty = 0;

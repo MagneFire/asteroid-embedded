@@ -153,6 +153,11 @@ bool bleif_hci_service(void)
 	return any;
 }
 
+bool hci_link_attached(void)
+{
+	return false;
+}
+
 void hci_link_wakes(uint32_t *irqs, uint32_t *empty)
 {
 	*irqs = *empty = 0;

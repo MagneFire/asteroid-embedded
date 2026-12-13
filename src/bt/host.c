@@ -29,6 +29,7 @@ static bool initialised, host_on;
 static enum bt_host_state state;
 static uint16_t conn = BLE_HS_CONN_HANDLE_NONE;
 static uint16_t mtu;
+static uint16_t key_missing = BLE_HS_CONN_HANDLE_NONE;
 static uint8_t own_addr_type;
 static uint32_t battery_t, start_t, resets;
 static unsigned char crypto_heap[32768];
@@ -430,6 +431,7 @@ void bt_host_stop(void)
 	host_on = false;
 	state = BT_HOST_OFF;
 	conn = BLE_HS_CONN_HANDLE_NONE;
+	key_missing = BLE_HS_CONN_HANDLE_NONE;
 	passkey = -1;
 	comparing = false;
 	adv_at = 0;
@@ -471,6 +473,13 @@ void bt_poll(void)
 		battery_t = time_ms();
 		bt_gatt_battery_check();
 	}
+	if (key_missing != BLE_HS_CONN_HANDLE_NONE) {
+		if (key_missing == conn) {
+			log_printf("bt: no key for the peer's bond, disconnecting\n");
+			ble_gap_terminate(conn, BLE_ERR_AUTH_FAIL);
+		}
+		key_missing = BLE_HS_CONN_HANDLE_NONE;
+	}
 	if (adv_at && adv_due()) {
 		adv_at = 0;
 		ble_gap_adv_stop();
@@ -507,7 +516,8 @@ uint32_t bt_idle_ms(void)
 {
 	if (!host_on)
 		return UINT32_MAX;
-	if (!ble_npl_eventq_is_empty(nimble_port_get_dflt_eventq()))
+	if (!ble_npl_eventq_is_empty(nimble_port_get_dflt_eventq()) ||
+	    key_missing != BLE_HS_CONN_HANDLE_NONE)
 		return 0;
 	uint32_t next = bt_npl_next_ms();
 	if (params_at && conn != BLE_HS_CONN_HANDLE_NONE) {
@@ -540,6 +550,13 @@ void bt_host_disconnect(void)
 {
 	if (bt_host_connected())
 		ble_gap_terminate(conn, BLE_ERR_REM_USER_CONN_TERM);
+}
+
+/* NimBLE holds its lock while it sends the reply, so the link is
+ * dropped from bt_poll(). */
+void bt_host_key_missing(uint16_t handle)
+{
+	key_missing = handle;
 }
 
 void bt_host_status(struct bt_status *s)
