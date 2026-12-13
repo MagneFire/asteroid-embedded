@@ -39,26 +39,23 @@ static const double charger[3] = { 1538, -630, -566 };
 static bool verbose;
 static FILE *dump;
 
-/* A record: kind (0 a sample, 1 a fresh start, 2 a name), the time in
- * µs, gravity in m/s², the rate in rad/s and the field in µT. */
 static void record(int kind, double t, const double g[3], const float w[3], const float m[3],
 		   const char *name)
 {
 	if (!dump)
 		return;
-	float v[10] = { (float)kind, 0 };
-	uint64_t us = (uint64_t)llround(t * 1e6);
+	float v[9] = { 0 };
 	for (int i = 0; g && i < 3; i++) {
-		v[1 + i] = (float)g[i];
-		v[4 + i] = w[i];
-		v[7 + i] = m[i];
+		v[i] = (float)g[i];
+		v[3 + i] = w[i];
+		v[6 + i] = m[i];
 	}
-	fwrite(v, sizeof v, 1, dump);
-	fwrite(&us, sizeof us, 1, dump);
-	char text[32] = { 0 };
+	fprintf(dump, "%d %lld", kind, llround(t * 1e6));
+	for (int i = 0; i < 9; i++)
+		fprintf(dump, " %.9g", v[i]);
 	if (name)
-		strncpy(text, name, sizeof text - 1);
-	fwrite(text, sizeof text, 1, dump);
+		fprintf(dump, " %s", name);
+	fputc('\n', dump);
 }
 
 static void mul(const double a[3][3], const double b[3][3], double r[3][3])
@@ -275,6 +272,16 @@ static struct run go_late(const char *name, path_fn path, const double offset[3]
 	return r;
 }
 
+static bool read_sample(FILE *f, int16_t v[7])
+{
+	char line[128];
+	while (fgets(line, sizeof line, f))
+		if (line[0] != '#')
+			return sscanf(line, "%hd %hd %hd %hd %hd %hd %hd", &v[0], &v[1], &v[2],
+				      &v[3], &v[4], &v[5], &v[6]) == 7;
+	return false;
+}
+
 /* The watch's records: the field in counts of 0.15 µT and the rate in
  * counts of 70 mdps, both Android's axes, and 1 where the recording
  * lost samples. It was read from RAM at about 16 Hz without times, so a
@@ -282,14 +289,14 @@ static struct run go_late(const char *name, path_fn path, const double offset[3]
  * lost ones as longer than a gap. */
 static int replay(const char *path, int *first, float offset[3])
 {
-	FILE *f = fopen(path, "rb");
+	FILE *f = fopen(path, "r");
 	if (!f)
 		return -1;
 	int16_t v[7];
 	int n = 0, status = 0;
 	for (int l = 0; l < 4; l++)
 		first[l] = -1;
-	for (; fread(v, sizeof v, 1, f) == 1; n++) {
+	for (; read_sample(f, v); n++) {
 		float raw[3], gyro[3], out[3];
 		for (int i = 0; i < 3; i++) {
 			raw[i] = v[i] * 0.15f;
@@ -339,8 +346,13 @@ static void magnet(const double from[3], const double to[3], double ramp, bool n
 int main(int argc, char **argv)
 {
 	verbose = getenv("COMPASS_VERBOSE") != NULL;
-	if (getenv("COMPASS_DUMP"))
-		dump = fopen(getenv("COMPASS_DUMP"), "wb");
+	if (getenv("COMPASS_DUMP")) {
+		dump = fopen(getenv("COMPASS_DUMP"), "w");
+		if (dump)
+			fprintf(dump,
+				"# kind (0 sample, 1 fresh start, 2 name), time in us, gravity x y z in m/s^2, "
+				"rate x y z in rad/s, field x y z in uT, name\n");
+	}
 	invert_correction();
 	static const double iron[3] = { 21, -13, 18 }, big[3] = { 250, 50, -260 };
 
@@ -522,7 +534,7 @@ int main(int argc, char **argv)
 	 * off this one: high within 3 s of turning every way, the offset
 	 * within 3 µT of both the one the watch found itself later (200.4
 	 * 17.8 -190.5 µT) and a sphere through all the samples. */
-	const char *data = argc > 1 ? argv[1] : "tests/data/beluga-compass-2026-11-22.bin";
+	const char *data = argc > 1 ? argv[1] : "tests/data/beluga-compass-2026-11-22.txt";
 	static const float want[3] = { 201.5f, 17.7f, -190.2f };
 	for (int seeded = 0; seeded < 2; seeded++) {
 		reset();

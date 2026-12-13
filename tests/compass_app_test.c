@@ -144,13 +144,23 @@ static void page(void)
 	CHECK(!hub_on);
 }
 
+static bool read_sample(FILE *f, int16_t v[7])
+{
+	char line[128];
+	while (fgets(line, sizeof line, f))
+		if (line[0] != '#')
+			return sscanf(line, "%hd %hd %hd %hd %hd %hd %hd", &v[0], &v[1], &v[2],
+				      &v[3], &v[4], &v[5], &v[6]) == 7;
+	return false;
+}
+
 /* The watch's records: the field in counts of 0.15 µT and the rate in
  * counts of 70 mdps, both Android's axes, and 1 where the recording
  * lost samples; a sample counts as 20 ms on, one after lost ones as a
  * second. */
 static void replay(const char *path, bool verbose)
 {
-	FILE *f = fopen(path, "rb");
+	FILE *f = fopen(path, "r");
 	CHECK(f != NULL);
 	if (!f)
 		return;
@@ -164,7 +174,7 @@ static void replay(const char *path, bool verbose)
 	uint32_t now = 0, shows = 0, at_state[3] = { 0 };
 	int16_t r[7];
 	int n = 0, first[3] = { -1, -1, -1 }, accuracy = -1;
-	for (; fread(r, sizeof r, 1, f) == 1; n++) {
+	for (; read_sample(f, r); n++) {
 		float raw[3], w[3], field[3], dt = r[6] ? 1.0f : 0.02f;
 		for (int i = 0; i < 3; i++) {
 			raw[i] = r[i] * 0.15f;
@@ -236,7 +246,7 @@ int main(int argc, char **argv)
 	holds();
 	accuracy_changes();
 	page();
-	replay(argc > 1 ? argv[1] : "tests/data/beluga-compass-2026-11-22.bin", verbose);
+	replay(argc > 1 ? argv[1] : "tests/data/beluga-compass-2026-11-22.txt", verbose);
 	if (failures)
 		return 1;
 	printf("compass_app_test: ok\n");
