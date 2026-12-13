@@ -1,0 +1,457 @@
+/* The PM660 gauge's decoding, OPPO's temperature zones, the charger's
+ * register codes, and the driver on faked SPMI registers. */
+#include <setjmp.h>
+#include <stdio.h>
+#include <string.h>
+#include "soc/qcom/battery_pm660.c"
+
+static int failures;
+#define CHECK(x)                                                       \
+	do {                                                           \
+		if (!(x)) {                                            \
+			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
+			failures++;                                    \
+		}                                                      \
+	} while (0)
+
+static const struct pm660_cell cell_46 = {
+	.name = "46",
+	.mah = 435,
+	.fcc_max_ma = 875,
+	.icl_ma = 1500,
+	.zone_ma = { 0, 175, 250, 375, 875, 425, 425, 100 },
+	.therm_coeffs = { 0xa1, 0x50, 0xff },
+};
+static const struct pm660_cell cell_41 = {
+	.name = "41",
+	.mah = 300,
+	.fcc_max_ma = 425,
+	.icl_ma = 1500,
+	.zone_ma = { 0, 75, 125, 275, 400, 75, 75, 75 },
+	.therm_coeffs = { 0x9d, 0x50, 0xff },
+};
+
+static struct board test_board = { .gauge = { .pm660_cell = &cell_46 } };
+const struct board *board = &test_board;
+
+static uint8_t regs[0x10000];
+static uint32_t now, stuck_reg, enable_writes;
+static bool vbus_on, awake = true, spmi_broken;
+static unsigned power_off_arm_calls, reboot_calls;
+static jmp_buf reboot_env;
+
+uint32_t time_ms(void)
+{
+	return now;
+}
+
+void log_printf(const char *fmt, ...)
+{
+}
+
+int spmi_read(uint32_t addr, uint8_t *buf, unsigned n)
+{
+	if (spmi_broken || n == 0 || n > 8)
+		return -1;
+	for (unsigned i = 0; i < n; i++)
+		buf[i] = regs[(addr + i) & 0xffff];
+	return 0;
+}
+
+int spmi_write(uint32_t addr, const uint8_t *buf, unsigned n)
+{
+	if (spmi_broken || n == 0 || n > 8)
+		return -1;
+	for (unsigned i = 0; i < n; i++) {
+		uint32_t a = (addr + i) & 0xffff;
+		CHECK((a & 0xff) < 0xa0);
+		if (a == CHGR_ENABLE_CMD)
+			enable_writes = enable_writes << 4 | (buf[i] + 1u);
+		if (a != stuck_reg)
+			regs[a] = buf[i];
+	}
+	return 0;
+}
+
+uint8_t pmic_read(uint32_t addr)
+{
+	uint8_t v = 0;
+	spmi_read(addr, &v, 1);
+	return v;
+}
+
+bool pmic_pm660(void)
+{
+	return true;
+}
+
+bool vbus_present(void)
+{
+	return vbus_on;
+}
+
+void vbus_irq_init(void)
+{
+}
+
+bool vbus_irq(void)
+{
+	return false;
+}
+
+bool power_awake(void)
+{
+	return awake;
+}
+
+void power_off_arm(void)
+{
+	power_off_arm_calls++;
+}
+
+void reboot(void)
+{
+	reboot_calls++;
+	longjmp(reboot_env, 1);
+}
+
+static void set16(uint32_t reg, int v)
+{
+	regs[reg] = (uint8_t)v;
+	regs[reg + 1] = (uint8_t)(v >> 8);
+}
+
+static void set_soc(uint8_t raw)
+{
+	regs[FG_MONOTONIC_SOC] = regs[FG_MONOTONIC_SOC + 1] = raw;
+}
+
+/* Quarter kelvins for tenths of a degree, rounded up as the decoding truncates. */
+static void set_temp(int decidegrees)
+{
+	set16(FG_BATT_TEMP, (decidegrees * 100 + 273150 + 249) / 250);
+}
+
+static void set_mv(uint32_t mv)
+{
+	set16(FG_VBATT, (int)(((uint64_t)mv * 1000000 + 122069) / 122070));
+}
+
+static void step(uint32_t ms)
+{
+	now += ms;
+	pm660_poll();
+}
+
+static bool charge_enabled(void)
+{
+	return regs[CHGR_ENABLE_CMD] & CHARGE_ENABLE;
+}
+
+static void test_decoding(void)
+{
+	CHECK(pm660_fg_mv(0x00, 0x80) == 3999);
+	CHECK(pm660_fg_mv(0xcd, 0x8c) == 4400);
+	CHECK(pm660_fg_mv(0, 0) == 0);
+	/* Positive while discharging, as board.h has it. */
+	CHECK(pm660_fg_ua(0xcd, 0x00) == 100097);
+	CHECK(pm660_fg_ua(0x00, 0xfc) == -499999);
+	CHECK(pm660_fg_ua(0xff, 0xff) == -488);
+	/* Quarter kelvins, eleven bits. */
+	CHECK(pm660_fg_decidegrees(0xa9, 0x04) == 251);
+	CHECK(pm660_fg_decidegrees(0xa9, 0xfc) == 251);
+	CHECK(pm660_fg_decidegrees(0x44, 0x04) == -1);
+	CHECK(pm660_fg_decidegrees(0x00, 0x00) == -2731);
+	/* OPPO's full at 248, the rest scaled to 1-99. */
+	CHECK(pm660_fg_percent(0) == 0);
+	CHECK(pm660_fg_percent(1) == 1);
+	CHECK(pm660_fg_percent(124) == 50);
+	CHECK(pm660_fg_percent(247) == 99);
+	CHECK(pm660_fg_percent(248) == 100);
+	CHECK(pm660_fg_percent(255) == 100);
+	for (unsigned raw = 1; raw < 255; raw++)
+		CHECK(pm660_fg_percent((uint8_t)raw) >= pm660_fg_percent((uint8_t)(raw - 1)));
+}
+
+static void test_codes(void)
+{
+	CHECK(pm660_fcc_code(875) == 35 && pm660_fcc_ma(35) == 875);
+	CHECK(pm660_fcc_code(425) == 17 && pm660_fcc_code(100) == 4);
+	CHECK(pm660_fcc_code(874) == 34);
+	CHECK(pm660_fcc_code(9000) == 180);
+	/* 4435 mV is between steps: 4432.5 mV, never above. */
+	CHECK(pm660_fv_code(4435) == 126 && pm660_fv_mv(126) == 4432);
+	CHECK(pm660_fv_code(4135) == 86 && pm660_fv_mv(86) == 4132);
+	CHECK(pm660_fv_code(3000) == 0 && pm660_fv_code(6000) == 191);
+	for (unsigned mv = 3500; mv <= 4900; mv++)
+		CHECK(pm660_fv_mv(pm660_fv_code((uint16_t)mv)) <= mv &&
+		      pm660_fv_mv(pm660_fv_code((uint16_t)mv)) + 8 > mv);
+	CHECK(pm660_icl_code(1500) == 60 && pm660_icl_ma(60) == 1500);
+	CHECK(pm660_icl_code(9999) == 192);
+	/* A computer, nothing found yet, a wall charger, a CDP, a QC charger
+	 * and a float, as OPPO's smb-lib votes them. */
+	CHECK(pm660_usb_icl_ma(&cell_46, 0x01) == 500 && pm660_usb_icl_ma(&cell_46, 0) == 500);
+	CHECK(pm660_usb_icl_ma(&cell_46, 0x08) == 1500 && pm660_usb_icl_ma(&cell_46, 0x04) == 1500);
+	CHECK(pm660_usb_icl_ma(&cell_46, 0x20) == 1500);
+	CHECK(pm660_usb_icl_ma(&cell_46, 0x10) == 1000);
+	CHECK(pm660_usb_icl_ma(&cell_46, 0x80 | 0x01) == 500);
+
+	CHECK(pm660_chg_charging(0) && pm660_chg_charging(2) && pm660_chg_charging(4));
+	CHECK(!pm660_chg_charging(5) && !pm660_chg_charging(6) && !pm660_chg_charging(7));
+	CHECK(pm660_chg_charging(0x82) && !strcmp(pm660_chg_state(0x82), "fast"));
+	CHECK(pm660_chg_done(5) && pm660_chg_done(0x45) && !pm660_chg_done(4));
+	CHECK(!strcmp(pm660_chg_state(7), "disabled"));
+}
+
+static void limits_at(const struct pm660_cell *c, int t, bool charge, unsigned ma,
+		      unsigned float_mv, unsigned recharge_mv, int line)
+{
+	struct pm660_limits l;
+	pm660_limits(c, t, &l);
+	if (l.charge != charge ||
+	    (charge && (l.ma != ma || l.float_mv != float_mv || l.recharge_mv != recharge_mv))) {
+		printf("%s:%d: %d: %u %u %u %u\n", __FILE__, line, t, l.charge, l.ma, l.float_mv,
+		       l.recharge_mv);
+		failures++;
+	}
+}
+
+#define LIMITS(c, t, ...) limits_at(c, t, __VA_ARGS__, __LINE__)
+
+static void test_zones(void)
+{
+	LIMITS(&cell_46, -100, false, 0, 0, 0);
+	LIMITS(&cell_46, 0, false, 0, 0, 0);
+	LIMITS(&cell_46, 1, true, 175, 4435, 4235);
+	LIMITS(&cell_46, 70, true, 175, 4435, 4235);
+	LIMITS(&cell_46, 71, true, 250, 4435, 4235);
+	LIMITS(&cell_46, 120, true, 250, 4435, 4235);
+	LIMITS(&cell_46, 170, true, 375, 4435, 4235);
+	LIMITS(&cell_46, 171, true, 875, 4435, 4335);
+	LIMITS(&cell_46, 413, true, 875, 4435, 4335);
+	LIMITS(&cell_46, 414, true, 425, 4435, 4335);
+	LIMITS(&cell_46, 430, true, 425, 4435, 4335);
+	LIMITS(&cell_46, 431, true, 100, 4135, 4035);
+	LIMITS(&cell_46, 530, true, 100, 4135, 4035);
+	LIMITS(&cell_46, 531, false, 0, 0, 0);
+	LIMITS(&cell_46, 800, false, 0, 0, 0);
+	LIMITS(&cell_41, 250, true, 400, 4435, 4335);
+	LIMITS(&cell_41, 50, true, 75, 4435, 4235);
+	LIMITS(&cell_41, 500, true, 75, 4135, 4035);
+
+	/* Never past the cell's limits, whatever the table says. */
+	static const struct pm660_cell greedy = {
+		.fcc_max_ma = 300, .zone_ma = { 900, 900, 900, 900, 900, 900, 900, 900 }
+	};
+	LIMITS(&greedy, 250, true, 300, 4435, 4335);
+	LIMITS(&greedy, -50, false, 0, 0, 0);
+	const struct pm660_cell *cells[] = { &cell_46, &cell_41, &greedy };
+	for (unsigned i = 0; i < 3; i++)
+		for (int t = -400; t <= 900; t++) {
+			struct pm660_limits l;
+			pm660_limits(cells[i], t, &l);
+			CHECK(l.ma <= cells[i]->fcc_max_ma && l.float_mv <= 4435);
+			CHECK(!l.charge || (t > 0 && t <= 530 && l.ma));
+		}
+}
+
+static void test_driver(void)
+{
+	regs[CHGR_CFG2] = 0xc0;
+	regs[MISC_WD_CFG2] = 0x83;
+	regs[CHGR_STATUS_1] = 2;
+	set_soc(124);
+	set_temp(250);
+	set_mv(4000);
+	set16(FG_IBATT, -1024);
+	vbus_on = true;
+
+	pm660_init();
+	CHECK(ready);
+	CHECK(regs[FG_THERM_C1] == 0xa1 && regs[FG_THERM_C1 + 1] == 0x50 &&
+	      regs[FG_THERM_C1 + 2] == 0xff);
+	CHECK(regs[MISC_WD_CFG2] == 0x03);
+	/* A computer's port, in high-current mode over APSD's 100 mA. */
+	CHECK(regs[USBIN_ICL] == 20 && regs[USBIN_LOAD_CFG] == ICL_OVERRIDE &&
+	      regs[USBIN_ICL_OPTS] == USBIN_HC_MODE && regs[CMD_APSD] == ICL_OVERRIDE_CMD);
+	CHECK(regs[CHGR_CFG2] == 0);
+	CHECK(regs[CHGR_FCC] == 35 && regs[CHGR_FV] == 126 && charge_enabled());
+	CHECK(pm660_percent() == 50 && pm660_mv() == 4000 && pm660_ua() == -499999);
+	CHECK(pm660_charging() && pm660_cable());
+	CHECK(pm660_ua_age_ms() == 0 && pm660_next_ms() == CABLE_POLL_MS);
+	CHECK(pm660_status()[0]);
+
+	/* Not before the next look is due. */
+	set_temp(450);
+	step(CABLE_POLL_MS - 1);
+	CHECK(regs[CHGR_FCC] == 35);
+	step(1);
+	CHECK(regs[CHGR_FCC] == 4 && regs[CHGR_FV] == 86 && charge_enabled());
+	set_temp(541);
+	step(CABLE_POLL_MS);
+	CHECK(!charge_enabled());
+	set16(FG_BATT_TEMP, 1092);
+	step(CABLE_POLL_MS);
+	CHECK(!charge_enabled());
+	set_temp(250);
+	step(CABLE_POLL_MS);
+	CHECK(regs[CHGR_FCC] == 35 && regs[CHGR_FV] == 126 && charge_enabled());
+
+	/* A charger that took its pin back, or a reset that lost the limits, is set again. */
+	regs[CHGR_CFG2] = 0x80;
+	regs[CHGR_FCC] = 0xff;
+	step(CABLE_POLL_MS);
+	CHECK(regs[CHGR_CFG2] == 0 && regs[CHGR_FCC] == 35);
+
+	/* A wall charger found later gets its own limit, and one that
+	 * lost the override has it set again. */
+	regs[USBIN_APSD] = 0x08;
+	regs[USBIN_LOAD_CFG] = 0;
+	regs[USBIN_ICL_OPTS] = 0x02;
+	regs[CMD_APSD] = 0;
+	step(CABLE_POLL_MS);
+	CHECK(regs[USBIN_ICL] == 60 && regs[USBIN_LOAD_CFG] == ICL_OVERRIDE &&
+	      regs[USBIN_ICL_OPTS] == (0x02 | USBIN_HC_MODE) && regs[CMD_APSD] == ICL_OVERRIDE_CMD);
+	regs[USBIN_APSD] = 0;
+
+	/* A limit that does not take stops the charge. */
+	stuck_reg = CHGR_FV;
+	regs[CHGR_FV] = 0xbf;
+	step(CABLE_POLL_MS);
+	CHECK(!charge_enabled() && errors);
+	stuck_reg = 0;
+	step(CABLE_POLL_MS);
+	CHECK(regs[CHGR_FV] == 126 && charge_enabled());
+
+	/* No gauge reading, or the SoC and its copy apart: no charging. */
+	regs[FG_MONOTONIC_SOC + 1] = 7;
+	step(CABLE_POLL_MS);
+	CHECK(!charge_enabled());
+	set_soc(200);
+	step(CABLE_POLL_MS);
+	CHECK(charge_enabled() && pm660_percent() == 80);
+	/* An implausible temperature too. */
+	set_temp(-250);
+	step(CABLE_POLL_MS);
+	CHECK(!charge_enabled());
+	set_temp(250);
+
+	/* Done, then below the zone's recharge voltage: off and on again. */
+	regs[CHGR_STATUS_1] = 5;
+	set_mv(4400);
+	step(CABLE_POLL_MS);
+	CHECK(charge_enabled() && !pm660_charging());
+	enable_writes = 0;
+	step(CABLE_POLL_MS);
+	CHECK(enable_writes == 0);
+	set_mv(4300);
+	step(CABLE_POLL_MS);
+	CHECK(enable_writes == 0x12 && charge_enabled());
+	regs[CHGR_STATUS_1] = 2;
+
+	/* A cable change is looked at at once. */
+	vbus_on = false;
+	set16(FG_IBATT, 205);
+	step(1);
+	CHECK(!pm660_cable() && pm660_ua() == 100097);
+	CHECK(pm660_next_ms() == POLL_MS);
+	awake = false;
+	CHECK(pm660_next_ms() == charge_empty_wait_ms(80, 100097, 435));
+
+	/* Empty twice without a cable powers off. */
+	set_soc(0);
+	if (!setjmp(reboot_env)) {
+		step(pm660_next_ms());
+		CHECK(empty_readings == 1);
+		step(pm660_next_ms());
+		CHECK(!"no power off when empty");
+	}
+	CHECK(power_off_arm_calls == 1 && reboot_calls == 1);
+
+	/* Hot enough to power off, charging stopped first. */
+	set_soc(200);
+	set_temp(601);
+	vbus_on = true;
+	if (!setjmp(reboot_env)) {
+		step(1);
+		CHECK(!"no power off when hot");
+	}
+	CHECK(!charge_enabled() && power_off_arm_calls == 2 && reboot_calls == 2);
+
+	/* SPMI gone: nothing charges on what cannot be read. */
+	set_temp(250);
+	step(CABLE_POLL_MS);
+	CHECK(charge_enabled());
+	spmi_broken = true;
+	step(CABLE_POLL_MS);
+	spmi_broken = false;
+	CHECK(!have || reading.t_ms != now);
+}
+
+/* Charging stops at start, even when the bootloader left the pin in
+ * charge and the first temperature allows none. */
+static void test_off_at_start(void)
+{
+	static const int temps[] = { -250, 600 };
+	for (unsigned i = 0; i < 2; i++) {
+		memset(regs, 0, sizeof regs);
+		ready = false;
+		regs[CHGR_CFG2] = 0xc0;
+		regs[CHGR_ENABLE_CMD] = CHARGE_ENABLE;
+		set_soc(124);
+		set_temp(temps[i]);
+		set_mv(4000);
+		vbus_on = true;
+		test_board.gauge.pm660_cell = &cell_46;
+		if (!setjmp(reboot_env))
+			pm660_init();
+		CHECK(!(regs[CHGR_CFG2] & CHG_EN_BY_PIN) && !charge_enabled());
+	}
+	/* Unreadable from the start: off all the same. */
+	memset(regs, 0, sizeof regs);
+	regs[CHGR_CFG2] = 0xc0;
+	regs[CHGR_ENABLE_CMD] = CHARGE_ENABLE;
+	regs[FG_MONOTONIC_SOC + 1] = 9;
+	pm660_init();
+	CHECK(!(regs[CHGR_CFG2] & CHG_EN_BY_PIN) && !charge_enabled());
+	set_soc(124);
+	set_temp(250);
+}
+
+static void test_temp_text(void)
+{
+	CHECK(!strcmp(decidegrees_str(-5), "-0.5"));
+	CHECK(!strcmp(decidegrees_str(-1), "-0.1"));
+	CHECK(!strcmp(decidegrees_str(0), "0.0"));
+	CHECK(!strcmp(decidegrees_str(5), "0.5"));
+	CHECK(!strcmp(decidegrees_str(-123), "-12.3"));
+	CHECK(!strcmp(decidegrees_str(601), "60.1"));
+	reading.decidegrees = -5;
+	CHECK(strstr(pm660_status(), " -0.5 C"));
+}
+
+static void test_no_cell(void)
+{
+	ready = false;
+	test_board.gauge.pm660_cell = NULL;
+	pm660_init();
+	CHECK(!ready && pm660_next_ms() == UINT32_MAX && pm660_percent() != 0);
+	test_board.gauge.pm660_cell = &cell_41;
+	pm660_init();
+	CHECK(ready && regs[FG_THERM_C1] == 0x9d);
+	CHECK(regs[CHGR_FCC] == 16 && regs[CHGR_FV] == 126);
+}
+
+int main(void)
+{
+	test_decoding();
+	test_codes();
+	test_zones();
+	test_driver();
+	test_temp_text();
+	test_off_at_start();
+	test_no_cell();
+	if (failures)
+		printf("%d failures\n", failures);
+	return failures != 0;
+}
