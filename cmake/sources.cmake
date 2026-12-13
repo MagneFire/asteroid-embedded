@@ -17,7 +17,8 @@ set(SRCS
 set(SRCS_ap
   src/start.S src/soc/cache.S src/frame.c src/soc/mmu.c src/soc/exceptions.c
   src/soc/max17050.c src/soc/gauge_max17050.c
-  src/sensors/hub_m4.c src/sensors/m4_proto.c src/input/mxt.c src/input/touch_mxt.c src/input/haptics_ldo.c
+  src/sensors/hub_m4.c src/sensors/m4_proto.c src/input/mxt.c src/input/touch_mxt.c src/input/stroke.c
+  src/input/haptics_ldo.c
   src/display/backlight_lm3535.c src/display/fbcon.c src/display/flatmesh.c
   src/bt/hci.c src/lib/inflate.c src/usb/usb.c src/usb/adb.c src/usb/ramfs.c src/screenshot/screenshot.c
   src/screenshot/jpeg.c

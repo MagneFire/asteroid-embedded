@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "asteroid.h"
+#include "input/stroke.h"
 #include "input/touch.h"
 #include "sensors/hub.h"
 #include "power.h"
@@ -73,11 +74,7 @@ bool power_key_irq(void)
 static struct touch queue[TOUCH_QUEUE];
 static unsigned q_head, q_count;
 
-static struct {
-	bool active, down;
-	int x0, y0, x1, y1;
-	uint32_t ms, t0, last;
-} fake;
+static struct stroke fake;
 
 static void push(enum touch_event e, int x, int y)
 {
@@ -105,20 +102,9 @@ static bool st_init(void)
 
 static void fake_poll(void)
 {
-	uint32_t now = time_ms();
-	if (!fake.down) {
-		fake.down = true;
-		fake.t0 = fake.last = now;
-		push(TOUCH_DOWN, fake.x0, fake.y0);
-	} else if (now - fake.t0 >= fake.ms) {
-		push(TOUCH_UP, fake.x1, fake.y1);
-		fake.active = false;
-	} else if (now - fake.last >= 16) {
-		int32_t f = (int32_t)((now - fake.t0) * 1024 / fake.ms);
-		push(TOUCH_MOVE, fake.x0 + (fake.x1 - fake.x0) * f / 1024,
-		     fake.y0 + (fake.y1 - fake.y0) * f / 1024);
-		fake.last = now;
-	}
+	struct touch t;
+	if (stroke_next(&fake, time_ms(), &t))
+		push(t.event, t.x, t.y);
 }
 
 static bool st_poll(struct touch *t)
@@ -135,9 +121,7 @@ static bool st_poll(struct touch *t)
 
 static void st_inject(int x0, int y0, int x1, int y1, uint32_t ms)
 {
-	fake = (typeof(fake)){
-		.active = true, .x0 = x0, .y0 = y0, .x1 = x1, .y1 = y1, .ms = ms ? ms : 1
-	};
+	stroke_start(&fake, x0, y0, x1, y1, ms);
 }
 
 static uint32_t st_next_ms(void)

@@ -20,7 +20,7 @@ set(SRCS_sim ${SIM_SHARED}
   src/frame_mcu.c src/display/flatmesh_mcu.c src/compass_app.c src/usb/adb.c src/usb/ramfs.c src/screenshot/jpeg.c
   src/storage/none.c
   src/soc/sim/sim.c src/soc/sim/board.c src/soc/sim/display.c src/soc/sim/store.c src/soc/sim/absent.c
-  src/soc/sim/adb_tcp.c)
+  src/soc/sim/adb_tcp.c src/input/stroke.c)
 if(SDL3_FOUND)
   list(APPEND SRCS_sim src/soc/sim/window.c)
 else()

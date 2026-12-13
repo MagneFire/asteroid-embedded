@@ -117,6 +117,7 @@ host_test(apollo3_timer SOC apollo3 MMIO SOURCES src/soc/apollo3/timer.c)
 host_test(apollo3_fault SOC apollo3 MMIO SOURCES src/storage/kv.c src/lib/crc32.c)
 host_test(swdwake SOC apollo3 MMIO SOURCES src/soc/apollo3/swdwake.c src/sched.c)
 host_test(tma525 SOURCES src/input/tma525_proto.c)
+host_test(stroke SOURCES src/input/stroke.c)
 host_test(beluga_detect SOC apollo3
   SOURCES src/soc/apollo3/detect.c src/display/rm69090_id.c src/input/tma525_proto.c)
 # detect.c and display_rm69090.c are included by the test itself.
