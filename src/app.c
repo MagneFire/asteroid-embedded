@@ -818,6 +818,7 @@ void app_power_changed(enum power_change change)
 			touch_sleep(true, setting_get(SETTING_TAP));
 		crown_sleep(true);
 		frame_sleep();
+		bt_host_set_awake(false);
 		break;
 	case POWER_WOKE:
 		stats_woke(time_ms());
@@ -825,6 +826,7 @@ void app_power_changed(enum power_change change)
 			touch_sleep(false, true);
 		crown_sleep(false);
 		frame_wake();
+		bt_host_set_awake(true);
 		present_clock_soon();
 		/* The panel wakes at the brightness it slept with, and the app
 		 * may have closed while asleep. */

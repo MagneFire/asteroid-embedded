@@ -77,6 +77,26 @@ enum bt_host_state {
 	BT_HOST_FAILED
 };
 
+/* Advertising while no phone is connected: fast for a while after the
+ * host syncs or a link is lost, and while the screen is on. */
+#define BT_ADV_FAST_SYNC_MS 120000
+#define BT_ADV_FAST_LOST_MS 60000
+/* Advertising intervals are in 0.625 ms units. */
+#define BT_ADV_MS(ms) ((ms) * 8 / 5)
+
+enum bt_adv_tier {
+	BT_ADV_FAST,
+	BT_ADV_SLOW,
+	BT_ADV_IDLE
+};
+
+struct bt_adv {
+	enum bt_adv_tier tier;
+	uint16_t itvl_min, itvl_max;
+	/* 0 for until something changes. */
+	uint32_t duration_ms;
+};
+
 struct bt_transport_stats {
 	uint32_t commands, events, acl_out, acl_in, dropped, tx_errors;
 };
@@ -110,6 +130,9 @@ void bt_host_get_params(struct bt_params *p);
 /* Off the wrist: advertising and the link at long intervals, and no
  * battery checks. */
 void bt_host_set_low_power(bool on);
+void bt_host_set_awake(bool awake);
+
+struct bt_adv bt_adv_pick(bool awake, bool idle, uint32_t fast_left_ms);
 bool bt_host_connected(void);
 void bt_host_disconnect(void);
 /* The host had no key for the encryption the peer asked of this link. */

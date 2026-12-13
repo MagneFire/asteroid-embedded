@@ -114,6 +114,7 @@ host_test(board SOURCES src/board/detect.c ${QCOM_BOARD_SRCS} src/sensors/m4_pro
        ${B}/beluga_ap.dtb ${B}/bootargs-beluga.dtb
        ${B}/panel-beluga.dtb)
 host_test(bleif SOURCES src/bt/bleif_proto.c src/bt/apollo3_ble_patch.c)
+host_test(bt_adv SOURCES src/bt/adv.c)
 host_test(hr SOURCES src/sensors/hr.c)
 host_test(raise SOURCES src/sensors/raise.c)
 host_test(pedometer SOURCES src/sensors/pedometer.c)
