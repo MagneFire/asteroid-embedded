@@ -515,6 +515,10 @@ void bt_host_get_params(struct bt_params *p)
 	memset(p, 0, sizeof *p);
 }
 
+void bt_host_adv(uint16_t min_ms, uint16_t max_ms)
+{
+}
+
 void bt_host_status(struct bt_status *s)
 {
 	memset(s, 0, sizeof *s);

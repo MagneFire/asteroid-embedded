@@ -87,7 +87,8 @@ enum bt_host_state {
 enum bt_adv_tier {
 	BT_ADV_FAST,
 	BT_ADV_SLOW,
-	BT_ADV_IDLE
+	BT_ADV_IDLE,
+	BT_ADV_FIXED
 };
 
 struct bt_adv {
@@ -109,6 +110,8 @@ struct bt_status {
 	unsigned bonds;
 	uint8_t bond_addr[4][6], bond_type[4];
 	uint32_t resets, next_ms;
+	struct bt_adv adv;
+	uint32_t adv_fast_ms;
 	const char *kv;
 	struct bt_transport_stats transport;
 };
@@ -132,7 +135,11 @@ void bt_host_get_params(struct bt_params *p);
 void bt_host_set_low_power(bool on);
 void bt_host_set_awake(bool awake);
 
-struct bt_adv bt_adv_pick(bool awake, bool idle, uint32_t fast_left_ms);
+/* A fixed_max other than 0 holds that interval whatever the state. */
+struct bt_adv bt_adv_pick(bool awake, bool idle, uint32_t fast_left_ms, uint16_t fixed_min,
+			  uint16_t fixed_max);
+/* An interval in ms in place of the tiers, or 0 and 0 for the tiers. */
+void bt_host_adv(uint16_t min_ms, uint16_t max_ms);
 bool bt_host_connected(void);
 void bt_host_disconnect(void);
 /* The host had no key for the encryption the peer asked of this link. */

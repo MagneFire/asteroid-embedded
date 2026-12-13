@@ -811,6 +811,16 @@ static void say_addr(const char *what, const uint8_t *a, unsigned type)
 	    type);
 }
 
+static void bt_adv_say(const struct bt_status *s)
+{
+	static const char *const tiers[] = { "fast", "slow", "idle", "fixed" };
+	say("advertising %s, %u-%u ms", tiers[s->adv.tier], s->adv.itvl_min * 5u / 8,
+	    s->adv.itvl_max * 5u / 8);
+	if (s->adv_fast_ms)
+		say(", fast for %lu ms more", s->adv_fast_ms);
+	say(s->state == BT_HOST_ADVERTISING ? "\n" : " (once advertising)\n");
+}
+
 static void bt_status_say(void)
 {
 	static const char *const states[] = { "off", "starting", "advertising", "connected",
@@ -834,6 +844,8 @@ static void bt_status_say(void)
 	    s.transport.dropped, s.transport.tx_errors);
 	if (s.next_ms != UINT32_MAX)
 		say("next host timer in %lu ms\n", s.next_ms);
+	if (!s.connected)
+		bt_adv_say(&s);
 }
 
 static void cmd_bt(const char *args)
@@ -877,6 +889,24 @@ static void cmd_bt(const char *args)
 			say("bt: asks for no connection parameters\n");
 		return;
 	}
+	if (!strncmp(args, "adv", 3) && (!args[3] || args[3] == ' ')) {
+		const char *a = skip_spaces(args + 3);
+		uint32_t lo, hi;
+		struct bt_status s;
+		if (!strcmp(a, "auto")) {
+			bt_host_adv(0, 0);
+		} else if (*a) {
+			if (!parse_num(&a, 10, &lo) || !parse_num(&a, 10, &hi) || *skip_spaces(a) ||
+			    lo < 20 || lo > hi || hi > 10240) {
+				say("usage: bt adv [auto | <min_ms> <max_ms>], 20-10240 ms\n");
+				return;
+			}
+			bt_host_adv((uint16_t)lo, (uint16_t)hi);
+		}
+		bt_host_status(&s);
+		bt_adv_say(&s);
+		return;
+	}
 	if (!strcmp(args, "forget")) {
 		say(bt_store_clear() ? "bt: could not clear the bonds\n" : "bt: bonds cleared\n");
 		return;
@@ -889,7 +919,7 @@ static void cmd_bt(const char *args)
 	}
 	if (*args) {
 		if (!parse_bdaddr(args, addr)) {
-			say("usage: bt [off | status | forget | params ... | <bd_addr>]\n");
+			say("usage: bt [off | status | forget | params ... | adv ... | <bd_addr>]\n");
 			return;
 		}
 		have_addr = true;
@@ -2214,7 +2244,7 @@ static const struct command commands[] = {
 #ifdef PMIC_VADC
 	{ "spi", "<qup> <mosi> <miso> <clk> <cs> <func> <reg> [bytes]", cmd_spi },
 #endif
-	{ "bt", "[off | status | forget | params ... | <bd_addr>]", cmd_bt },
+	{ "bt", "[off | status | forget | params ... | adv ... | <bd_addr>]", cmd_bt },
 #ifdef SOC_WCNSS
 	{ "wcnss", "probe [keep] | hci | bt | stop | status", cmd_wcnss },
 #endif

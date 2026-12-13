@@ -33,6 +33,7 @@ static unsigned char crypto_heap[32768];
 static uint32_t fast_until;
 static bool fast;
 static struct bt_adv adv_now;
+static uint16_t fixed_min, fixed_max;
 
 static void advertise(void);
 static void fast_for(uint32_t ms);
@@ -329,7 +330,7 @@ static uint32_t fast_left(void)
 
 static struct bt_adv adv_pick(void)
 {
-	return bt_adv_pick(awake, low_power, fast_left());
+	return bt_adv_pick(awake, low_power, fast_left(), fixed_min, fixed_max);
 }
 
 static void adv_again(void)
@@ -568,6 +569,13 @@ void bt_host_set_awake(bool on)
 	adv_repick();
 }
 
+void bt_host_adv(uint16_t min_ms, uint16_t max_ms)
+{
+	fixed_min = BT_ADV_MS(min_ms);
+	fixed_max = BT_ADV_MS(max_ms);
+	adv_repick();
+}
+
 uint32_t bt_idle_ms(void)
 {
 	if (!host_on)
@@ -625,6 +633,8 @@ void bt_host_status(struct bt_status *s)
 	s->synced = host_on && ble_hs_synced();
 	s->resets = resets;
 	s->next_ms = bt_idle_ms();
+	s->adv = state == BT_HOST_ADVERTISING ? adv_now : adv_pick();
+	s->adv_fast_ms = fast_left();
 	s->kv = bt_kv_name();
 	bt_transport_get_stats(&s->transport);
 	if (host_on && conn != BLE_HS_CONN_HANDLE_NONE && !ble_gap_conn_find(conn, &d)) {
