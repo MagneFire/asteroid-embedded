@@ -63,7 +63,7 @@ disasm soc="qcom": (build soc)
 preview:
     cmake --preset qcom {{settings}}
     cmake --build --preset qcom --target cargo-build_asteroid_ui
-    slint-viewer -I "$(dirname "$(ls -t build/qcom/cargo/*/armv7a-none-eabihf/*/build/asteroid-ui-*/out/codes.slint | head -1)")" \
+    slint-viewer -I "$(dirname "$(ls -t build/ui-build/cortex-a7-*/armv7a-none-eabihf/*/build/asteroid-ui-*/out/codes.slint | head -1)")" \
         --auto-reload --load-data tools/preview/watchface.json ui/ui/preview.slint
 
 # The firmware in a window: --size WxH, --round, --scale N, --headless, --adb PORT (see --help)

@@ -97,6 +97,11 @@ if(DEFINED UI_LEAVE_OUT)
   set(ui_leave_out UI_LEAVE_OUT=${UI_LEAVE_OUT})
   corrosion_set_env_vars(asteroid_ui ${ui_leave_out})
 endif()
+set(UI_BUILD_DIR ${CMAKE_BINARY_DIR}/ui-build CACHE PATH
+    "Cargo's build-dir for the UI: builds with the same CPU and UI flags share theirs")
+string(SHA1 ui_key "${ui_rustflags};${ui_leave_out}")
+string(SUBSTRING ${ui_key} 0 8 ui_key)
+corrosion_set_env_vars(asteroid_ui CARGO_BUILD_BUILD_DIR=${UI_BUILD_DIR}/${CPU}-${ui_key})
 
 add_custom_command(OUTPUT asteroid.ld
   COMMAND ${CMAKE_C_COMPILER} -E -P -x c -DLINKER_SCRIPT -I${CMAKE_SOURCE_DIR}/src/soc/${SOC}

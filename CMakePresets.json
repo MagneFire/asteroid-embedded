@@ -13,7 +13,8 @@
       "name": "cross",
       "hidden": true,
       "inherits": "base",
-      "toolchainFile": "${sourceDir}/cmake/arm-none-eabi.cmake"
+      "toolchainFile": "${sourceDir}/cmake/arm-none-eabi.cmake",
+      "cacheVariables": { "UI_BUILD_DIR": "${sourceDir}/build/ui-build" }
     },
     { "name": "qcom", "inherits": "cross", "displayName": "APQ8026 watches" },
     { "name": "omap3", "inherits": "cross", "displayName": "OMAP3630 (minnow)" },
