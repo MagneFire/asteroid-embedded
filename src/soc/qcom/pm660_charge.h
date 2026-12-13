@@ -1,0 +1,56 @@
+/* The PM660's fuel gauge (FG Gen3) readings and its charger's (SMB2)
+ * register codes, and OPPO's charging by battery temperature, as the
+ * vendor's qpnp-fg-gen3 and qpnp-smb2 drivers have them. No hardware
+ * involved. */
+#ifndef PM660_CHARGE_H
+#define PM660_CHARGE_H
+#include <stdbool.h>
+#include <stdint.h>
+
+#define PM660_ZONES 8
+
+/* A cell, as the vendor's tree gives it: OPPO's charge current for each
+ * temperature zone (oppo,battery-current-coeffs), never more than
+ * fcc_max_ma (qcom,fcc-max-ua), and the thermistor coefficients the gauge
+ * is given. */
+struct pm660_cell {
+	const char *name;
+	uint16_t mah, fcc_max_ma, icl_ma;
+	uint16_t zone_ma[PM660_ZONES];
+	uint8_t therm_coeffs[3];
+};
+
+/* What the charger is set to for a temperature: charging on or off, the
+ * charge current, the float voltage and the voltage below which a
+ * finished charge starts again. */
+struct pm660_limits {
+	bool charge;
+	uint16_t ma, float_mv, recharge_mv;
+};
+
+/* The gauge's registers, low byte first. */
+uint32_t pm660_fg_mv(uint8_t lsb, uint8_t msb);
+/* Positive while discharging. */
+int32_t pm660_fg_ua(uint8_t lsb, uint8_t msb);
+/* Tenths of a degree. */
+int pm660_fg_decidegrees(uint8_t lsb, uint8_t msb);
+uint32_t pm660_fg_percent(uint8_t raw);
+
+void pm660_limits(const struct pm660_cell *cell, int decidegrees, struct pm660_limits *l);
+
+/* Register codes, rounded down so a limit is never exceeded, and back. */
+uint8_t pm660_fcc_code(uint16_t ma);
+uint16_t pm660_fcc_ma(uint8_t code);
+uint8_t pm660_fv_code(uint16_t mv);
+uint16_t pm660_fv_mv(uint8_t code);
+uint8_t pm660_icl_code(uint16_t ma);
+uint16_t pm660_icl_ma(uint8_t code);
+/* The input current limit for what APSD_RESULT_STATUS found on the
+ * cable, as OPPO's smb-lib votes it. */
+uint16_t pm660_usb_icl_ma(const struct pm660_cell *cell, uint8_t apsd);
+
+/* BATTERY_CHARGER_STATUS_1. */
+bool pm660_chg_charging(uint8_t status1);
+bool pm660_chg_done(uint8_t status1);
+const char *pm660_chg_state(uint8_t status1);
+#endif
