@@ -352,6 +352,8 @@ static void advertise(void)
 	static const uint8_t *name;
 	struct ble_hs_adv_fields f;
 	struct ble_gap_adv_params p;
+	if (!ble_hs_synced())
+		return;
 	name = (const uint8_t *)ble_svc_gap_device_name();
 	memset(&f, 0, sizeof f);
 	f.flags = BLE_HS_ADV_F_DISC_GEN | BLE_HS_ADV_F_BREDR_UNSUP;
