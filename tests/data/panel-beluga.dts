@@ -1,0 +1,10 @@
+// beluga's tree with the panel node as lk2nd rewrites it for the 41 mm panel.
+/dts-v1/;
+
+/ {
+	compatible = "oppo,beluga", "qcom,apq8009w";
+
+	panel {
+		compatible = "oppo,beluga-everdisplay-320x360";
+	};
+};

@@ -1,7 +1,7 @@
-/* AW8624 haptics driver on beluga, run as a plain motor: its RAM mode
- * would play stored waveforms, but the patterns here are on/off times,
- * so the chip is reset, its ID checked and it is switched between
- * standby and its continuous mode. */
+/* AW8624 haptics driver on beluga, from either processor, run as a plain
+ * motor: its RAM mode would play stored waveforms, but the patterns here
+ * are on/off times, so the chip is reset, its ID checked and it is
+ * switched between standby and its continuous mode. */
 #include "asteroid.h"
 
 #define BUS             (board->motor_pins.i2c.bus)

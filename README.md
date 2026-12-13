@@ -4,13 +4,13 @@ Bare-metal firmware for smartwatches without a Linux kernel or root
 filesystem.
 Each SoC family uses a single firmware image.
 Application-processor targets boot as an Android boot image using fastboot,
-while the OPPO Watch runs on the Apollo3 Blue Cortex-M4 coprocessor.
+while the OPPO Watch can also run on its Apollo3 Blue Cortex-M4 coprocessor.
 
 ## Supported watches
 
 | Preset | SoC | Watches | Output |
 |---|---|---|---|
-| `qcom` | APQ8026 / APQ8009(W) | Huawei Watch (`sturgeon`), ASUS ZenWatch 2 (`sparrow`), Moto 360 2015 (`smelt`), LG G Watch (`dory`), LG G Watch R (`lenok`), TicWatch Pro (`catfish`), ASUS ZenWatch 3 (`swift`), LG Watch W7 (`narwhal`), Huawei Watch 2 (`sawfish`), Skagen Falster 2 (`ray`), Fossil Gen 4 (`firefish`) | `build/qcom/asteroid.img` |
+| `qcom` | APQ8026 / APQ8009(W) | Huawei Watch (`sturgeon`), ASUS ZenWatch 2 (`sparrow`), Moto 360 2015 (`smelt`), LG G Watch (`dory`), LG G Watch R (`lenok`), TicWatch Pro (`catfish`), ASUS ZenWatch 3 (`swift`), LG Watch W7 (`narwhal`), Huawei Watch 2 (`sawfish`), Skagen Falster 2 (`ray`), Fossil Gen 4 (`firefish`), OPPO Watch 41 mm & 46 mm (`beluga-ap`) | `build/qcom/asteroid.img` |
 | `omap3` | TI OMAP3630 | Moto 360 2014 (`minnow`) | `build/omap3/asteroid.img` |
 | `bcm23550` | Broadcom BCM23550 | Sony SmartWatch 3 (`tetra`) | `build/bcm23550/asteroid.img` |
 | `apollo3` | Ambiq Apollo3 Blue | OPPO Watch 41 mm & 46 mm (`beluga`) | `build/apollo3/asteroid.bin` |
@@ -57,10 +57,10 @@ different display sizes.
 driver, and `bcm23550` (`tetra`) and `apollo3` (`beluga`) use CPU rendering.
 
 No vendor firmware is included in the images.
-On application-processor targets, GPU microcode (`a330_pm4.fw`, `a330_pfp.fw`),
-Bluetooth patches or scripts, and sensor-hub firmware are loaded at boot from
-the device partitions (ext4, squashfs or FAT, using the paths in each board
-table).
+On application-processor targets, GPU microcode, Bluetooth patches or
+WCNSS firmware (and NV data), and sensor-hub firmware are loaded at boot
+from the device partitions (ext4, squashfs, or FAT, using the paths in
+each board table).
 
 ## Run
 

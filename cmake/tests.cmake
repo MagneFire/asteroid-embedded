@@ -108,7 +108,9 @@ host_test(sgx_stack
 host_test(sgx_paint SOURCES src/gpu/sgx_paint.c src/gpu/soft.c)
 host_test(board SOURCES src/board/detect.c ${QCOM_BOARD_SRCS} src/sensors/m4_proto.c src/lib/fdt.c
   ARGS ${B}/smelt.dtb ${B}/sturgeon.dtb ${B}/dory.dtb ${B}/catfish.dtb ${B}/swift.dtb ${B}/lenok.dtb
-       ${B}/narwhal.dtb ${B}/sawfish.dtb ${B}/bootargs.dtb ${B}/ray.dtb ${B}/firefish.dtb ${B}/bootargs_ray.dtb)
+       ${B}/narwhal.dtb ${B}/sawfish.dtb ${B}/bootargs.dtb ${B}/ray.dtb ${B}/firefish.dtb ${B}/bootargs_ray.dtb
+       ${B}/beluga_ap.dtb ${B}/bootargs-beluga.dtb
+       ${B}/panel-beluga.dtb)
 host_test(bleif SOURCES src/bt/bleif_proto.c src/bt/apollo3_ble_patch.c)
 host_test(hr SOURCES src/sensors/hr.c)
 host_test(raise SOURCES src/sensors/raise.c)
@@ -163,7 +165,7 @@ foreach(fs ext4 ext2)
     DEPENDS tests/fsimage.py ${fs_files}
     VERBATIM)
 endforeach()
-foreach(args bootargs bootargs_ray)
+foreach(args bootargs bootargs_ray bootargs-beluga panel-beluga)
   add_custom_command(OUTPUT ${args}.dtb
     COMMAND ${DTC} -q -a 8 -I dts -O dtb -o ${args}.dtb ${CMAKE_SOURCE_DIR}/tests/data/${args}.dts
     DEPENDS tests/data/${args}.dts
@@ -173,7 +175,8 @@ add_custom_target(test-data ALL
   DEPENDS ${B}/small.ext4 ${B}/small.ext2 ${B}/qcdt.img ${B}/smelt.dtb ${B}/sturgeon.dtb ${B}/dory.dtb
           ${B}/catfish.dtb ${B}/swift.dtb ${B}/lenok.dtb ${B}/narwhal.dtb ${B}/sawfish.dtb
           ${B}/bootargs.dtb
-          ${B}/ray.dtb ${B}/firefish.dtb ${B}/bootargs_ray.dtb)
+          ${B}/ray.dtb ${B}/firefish.dtb ${B}/bootargs_ray.dtb ${B}/beluga_ap.dtb ${B}/bootargs-beluga.dtb
+          ${B}/panel-beluga.dtb)
 add_dependencies(parser_test test-data)
 add_dependencies(board_test test-data)
 

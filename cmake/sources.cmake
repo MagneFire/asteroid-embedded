@@ -27,8 +27,8 @@ set(SRCS_ap
   third_party/tinyusb/src/tusb.c third_party/tinyusb/src/common/tusb_fifo.c third_party/tinyusb/src/device/usbd.c
   third_party/tinyusb/src/class/cdc/cdc_device.c)
 
-# The APQ8026 watches, all in one image. board_test checks each of them against its tree.
-set(QCOM_BOARDS sturgeon sparrow smelt catfish dory lenok swift narwhal sawfish ray firefish)
+# The APQ8026 and APQ8009W watches, all in one image. board_test checks each of them against its tree.
+set(QCOM_BOARDS sturgeon sparrow smelt catfish dory lenok swift narwhal sawfish ray firefish beluga_ap)
 set(QCOM_BOARD_SRCS ${QCOM_BOARDS})
 list(TRANSFORM QCOM_BOARD_SRCS PREPEND src/board/)
 list(TRANSFORM QCOM_BOARD_SRCS APPEND .c)
@@ -51,7 +51,7 @@ set(SRCS_qcom ${SRCS_ap}
   src/input/touch.c src/input/touch_it7260.c src/input/fts.c src/input/touch_fts.c src/input/hx852x.c
   src/input/touch_hx852x.c src/input/touch_tma525.c src/input/tma525_proto.c
   src/input/raydium.c src/input/touch_raydium.c
-  src/input/haptics_drv2605.c src/input/haptics_pmic.c src/input/haptics_gp.c
+  src/input/haptics_drv2605.c src/input/haptics_pmic.c src/input/haptics_gp.c src/input/haptics_aw8624.c
   src/display/backlight_lm3530.c src/display/backlight_lm36272.c src/display/hands_sop716.c
   src/input/crown_paj9124.c src/input/crown_pat9126.c src/soc/qcom/battery_pmic_gauge.c
   src/soc/qcom/battery_pm660.c src/soc/qcom/pm660_charge.c

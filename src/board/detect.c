@@ -14,10 +14,14 @@
  * splash the first table is a guess, and board_assumed keeps its charger
  * setup from running.
  *
- * On the APQ8009W only the tree names catfish, swift or narwhal: swift
- * reads subtype 5 like catfish, and both have a 400x400 panel. Without one the
- * watch gets catfish's display and USB and none of its other parts,
- * whose pins could be another watch's touch reset or charger bus. */
+ * On the APQ8009W only the tree names catfish, swift, narwhal or beluga:
+ * swift reads subtype 5 like catfish, and both have a 400x400 panel.
+ * Without one the watch gets catfish's display and USB and none of its
+ * other parts, whose pins could be another watch's touch reset or charger
+ * bus. beluga's two sizes share a tree, as its bootloader picks one by
+ * hardware revision and another bootloader by board-id alone: the panel
+ * the bootloader lit tells them apart, or else the one lk2nd writes into
+ * the tree or the vendor bootloader names. */
 #include <string.h>
 #include "asteroid.h"
 #include "display/display.h"
@@ -26,8 +30,9 @@
 
 static const struct board *const boards[] = { &board_sturgeon, &board_sparrow, &board_smelt,
 					      &board_dory, &board_lenok };
-static const struct board *const boards_8009[] = { &board_catfish, &board_swift, &board_narwhal,
-						   &board_sawfish, &board_ray,   &board_firefish };
+static const struct board *const boards_8009[] = { &board_catfish,  &board_swift, &board_narwhal,
+						   &board_sawfish,  &board_ray,   &board_firefish,
+						   &board_beluga_ap };
 static const struct board *const shared_8009[] = { &board_catfish, &board_sawfish, &board_ray,
 						   &board_firefish };
 
@@ -75,6 +80,35 @@ static const struct board *bare_8009(void)
 	memcpy(unknown_8009.usb_phy_init, board_catfish.usb_phy_init,
 	       sizeof unknown_8009.usb_phy_init);
 	return &unknown_8009;
+}
+
+/* Neither size confirmed: the 41 mm cell's charging is safe for both. */
+static struct board beluga_unsure;
+
+static const struct board *beluga_size(const void *fdt, uint32_t *w, uint32_t *h)
+{
+	const struct board *small = &board_beluga_ap_41, *big = &board_beluga_ap;
+	display_splash_size(w, h);
+	if (*w == small->panel.width && *h == small->panel.height)
+		return small;
+	if (*w == big->panel.width && *h == big->panel.height)
+		return big;
+	uint32_t len;
+	const char *panel = fdt_prop(fdt, "/panel", "compatible", &len);
+	if (panel && fdt_strlist_has(panel, len, "oppo,beluga-everdisplay-320x360"))
+		return small;
+	if (panel && fdt_strlist_has(panel, len, "oppo,beluga-visionox-402x476"))
+		return big;
+	const char *args = fdt_prop(fdt, "/chosen", "bootargs", &len);
+	char v[72];
+	if (args && fdt_bootarg(args, len, "mdss_mdp3.panel=", v, sizeof v))
+		for (const char *p = v; *p; p++)
+			if (!strncmp(p, "320x360", 7))
+				return small;
+	beluga_unsure = *big;
+	beluga_unsure.name = "beluga?";
+	beluga_unsure.gauge = small->gauge;
+	return &beluga_unsure;
 }
 
 static const struct board *by_panel(uint32_t w, uint32_t h)
@@ -243,7 +277,9 @@ void board_detect(uint32_t machtype, const void *fdt)
 		const struct board *b = NULL;
 		if (fdt_valid(fdt) && (board = by_compatible(fdt, boards_8009, N(boards_8009)))) {
 			board_detected_by = "device tree";
-			if (shared_tree(board)) {
+			if (board == &board_beluga_ap)
+				board = beluga_size(fdt, &w, &h);
+			else if (shared_tree(board)) {
 				if ((b = by_bootargs_8009(fdt)))
 					board_detected_by = "bootargs";
 				else if (display_splash_size(&w, &h), (b = by_panel_8009(w, h)))

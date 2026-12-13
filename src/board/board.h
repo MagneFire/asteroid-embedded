@@ -390,7 +390,7 @@ struct board {
 		 * data/command line, the lines that switch it on, the
 		 * column its picture starts at and the bytes its ID reads.
 		 * On DSI the lines are held high from the start. */
-		uint8_t spi_bus, spi_cs, spi_mode, dc_gpio, enable_gpio[2];
+		uint8_t spi_bus, spi_cs, spi_mode, dc_gpio, enable_gpio[3];
 		/* The line that hands the panel to a microcontroller while
 		 * low, for it to show the time with the watch off; 0 for
 		 * none. */
@@ -459,7 +459,8 @@ struct board {
 	bool crash_to_fastboot;
 	/* Where the ramoops of its AsteroidOS kernel is, when that is not
 	 * where this log lives: each reset copies the log and any fault
-	 * record there, so that pstore under AsteroidOS shows them. */
+	 * record there, so that pstore under AsteroidOS shows them. Or
+	 * where its bootloader's `oem ramoops raw` reads. */
 	struct ramoops_layout aos_ramoops;
 	/* Where the APQ8009W's carve-outs end, when past HOLE_8009_END: the
 	 * RAM up to here is left unmapped, and past the UI heap's start the
@@ -779,7 +780,8 @@ struct board {
 
 extern const struct board board_sturgeon, board_sparrow, board_smelt, board_catfish, board_minnow,
 	board_dory, board_lenok, board_swift, board_narwhal, board_sawfish, board_beluga,
-	board_beluga_41, board_tetra, board_ray, board_firefish;
+	board_beluga_41, board_beluga_ap, board_beluga_ap_41, board_tetra, board_ray,
+	board_firefish;
 /* The watch this is, set by board_detect before anything uses it. */
 extern const struct board *board;
 extern const char *board_detected_by;

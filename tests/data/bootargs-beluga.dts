@@ -1,0 +1,10 @@
+// beluga's tree with the 41 mm panel named on the command line, chosen node only.
+/dts-v1/;
+
+/ {
+	compatible = "oppo,beluga", "qcom,apq8009w";
+
+	chosen {
+		bootargs = "console=ttyMSM0,115200,n8 androidboot.hardware=qcom mdss_mdp3.panel=1:dsi:0:qcom,mdss_dsi_everdisplay_320x360_cmd:1:none";
+	};
+};

@@ -1,0 +1,27 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+/dts-v1/;
+
+/ {
+	#address-cells = <2>;
+	#size-cells = <2>;
+	model = "OPPO Watch";
+	compatible = "oppo,beluga", "qcom,apq8009w";
+	qcom,msm-id = <245 0>, <258 0>, <275 0>, <300 0>, <301 0>;
+	qcom,board-id = <8 0x0f>, <8 0x17>;
+	qcom,pmic-id = <0x1001b 0 0 0>, <0x1011b 0 0 0>;
+	oppo,hw-id = <0x03 0 0xffffffff>, <0x04 0 0xffffffff>, <0x05 0 0xffffffff>,
+		     <0x0a 0 0xffffffff>, <0x0b 0 0xffffffff>;
+
+	chosen { };
+	aliases { };
+
+	/* lk2nd puts the panel it lit here. */
+	panel {
+		compatible = "oppo,beluga-panel";
+	};
+
+	memory {
+		device_type = "memory";
+		reg = <0 0 0 0>;
+	};
+};
