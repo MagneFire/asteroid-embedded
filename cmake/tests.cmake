@@ -133,10 +133,20 @@ host_test(swd BUILTINS NO_HOST_H SOURCES tools/beluga/swd.c)
 
 add_test(NAME boot COMMAND ${PYTHON} tests/boot_test.py ${B}/qcdt.img WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 
+# mke2fs from the same e2fsprogs as debugfs: Android's platform-tools have a mke2fs of their own.
+find_program(DEBUGFS debugfs PATHS /sbin /usr/sbin)
+if(NOT DEBUGFS)
+  message(FATAL_ERROR "debugfs not found: the parser test's ext2 and ext4 images need e2fsprogs")
+endif()
+get_filename_component(e2fsprogs ${DEBUGFS} DIRECTORY)
+set(MKE2FS ${e2fsprogs}/mke2fs)
 foreach(fs ext4 ext2)
+  file(GLOB_RECURSE fs_files CONFIGURE_DEPENDS tests/data/small-fs/${fs}/*)
   add_custom_command(OUTPUT small.${fs}
-    COMMAND gunzip -c ${CMAKE_SOURCE_DIR}/tests/data/small.${fs}.gz > small.${fs}
-    DEPENDS tests/data/small.${fs}.gz)
+    COMMAND ${PYTHON} ${CMAKE_SOURCE_DIR}/tests/fsimage.py --mke2fs ${MKE2FS} ${fs}
+            ${CMAKE_SOURCE_DIR}/tests/data/small-fs/${fs} small.${fs}
+    DEPENDS tests/fsimage.py ${fs_files}
+    VERBATIM)
 endforeach()
 add_custom_command(OUTPUT bootargs.dtb
   COMMAND ${DTC} -q -a 8 -I dts -O dtb -o bootargs.dtb ${CMAKE_SOURCE_DIR}/tests/data/bootargs.dts

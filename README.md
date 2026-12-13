@@ -111,6 +111,8 @@ just sim        # the firmware in a window on this computer
 just sim-check  # compare the simulator's screens with tests/sim
 ```
 
+The host tests build their ext2 and ext4 images with e2fsprogs.
+
 ### Simulator
 
 `just sim` builds the firmware for this computer (`SOC=sim`) and runs it in an SDL3 window
