@@ -14,10 +14,17 @@
 
 #define DSI_MDP_DONE BIT(8)
 
+#define TE_MISSES_MAX      3
+#define RESTART_GAP_MS     1000
+#define RESTART_GAP_MAX_MS 64000
+
 struct fb fb;
 static bool cmd_mode, kicked, dsi_pending, released;
 static uint32_t frames, waits, timeouts;
 static void (*idle_hook)(void);
+static unsigned te_misses;
+static uint32_t restart_t, restart_gap;
+static void restart_panel(void);
 
 void display_set_idle_hook(void (*fn)(void))
 {
@@ -40,17 +47,28 @@ uint32_t display_timeouts(void)
 #define DSI_CLAMP_EN     BIT(15)
 static uint32_t dsi_clamps;
 
+static void te_missed(bool missed)
+{
+	te_misses = missed ? te_misses + 1 : 0;
+	if (!missed)
+		restart_gap = 0;
+}
+
 static void pp_wait(void)
 {
 	if (chip->mdp3) {
-		if (!mdp3_wait(idle_hook, &waits))
-			timeouts++;
+		bool done = mdp3_wait(idle_hook, &waits);
+		timeouts += !done;
+		if (kicked)
+			te_missed(!done);
+		kicked = false;
 		return;
 	}
 	if (!kicked)
 		return;
 	uint32_t t0 = time_us();
-	while (!(readl(MDP_INTR_STATUS) & MDP_INTR_PP0_DONE)) {
+	bool done;
+	while (!(done = readl(MDP_INTR_STATUS) & MDP_INTR_PP0_DONE)) {
 		if (idle_hook)
 			idle_hook();
 		if (time_us() - t0 > 100000) {
@@ -58,6 +76,7 @@ static void pp_wait(void)
 			break;
 		}
 	}
+	te_missed(!done);
 	waits += time_us() - t0;
 	writel(MDP_INTR_PP0_DONE, MDP_INTR_CLEAR);
 	kicked = false;
@@ -549,8 +568,11 @@ void display_flip(void)
 	uint32_t *buf = fb.buf[fb.back];
 	dcache_clean_range(buf, fb.stride * fb.height * 4);
 	pp_wait();
+	if (te_misses >= TE_MISSES_MAX)
+		restart_panel();
 	if (chip->mdp3) {
 		mdp3_kick(buf);
+		kicked = true;
 		frames++;
 	} else {
 		writel(dma_addr(buf), PIPE + PIPE_SRC0_ADDR);
@@ -622,6 +644,7 @@ static void dcs_sequence(const struct dcs_step *steps, unsigned n)
 #define PANEL_SLEEP_IN_MS 120
 
 static uint32_t sleep_in_t;
+static bool idle_on;
 
 static void bias(bool on)
 {
@@ -673,6 +696,16 @@ static void lp_commands(bool on)
 		dsi_low_power(on);
 }
 
+static void sleep_in(void)
+{
+	lp_commands(true);
+	dcs_sequence(board->panel.sleep, board->panel.sleep_n);
+	dsi_dcs_write(0x28, NULL, 0);
+	dsi_dcs_write(0x10, NULL, 0);
+	lp_commands(false);
+	sleep_in_t = time_ms();
+}
+
 void display_sleep(void)
 {
 	if (board->backlight)
@@ -680,12 +713,7 @@ void display_sleep(void)
 	backlight_code = 0;
 	display_active();
 	pp_wait();
-	lp_commands(true);
-	dcs_sequence(board->panel.sleep, board->panel.sleep_n);
-	dsi_dcs_write(0x28, NULL, 0);
-	dsi_dcs_write(0x10, NULL, 0);
-	lp_commands(false);
-	sleep_in_t = time_ms();
+	sleep_in();
 	if (panel_switched())
 		panel_power(false);
 	panel_asleep = true;
@@ -750,6 +778,30 @@ bool display_released(void)
 	return released;
 }
 
+static void restart_panel(void)
+{
+	if (!board->panel.te_check || !main_panel() || panel_asleep ||
+	    time_ms() - restart_t < restart_gap)
+		return;
+	log_printf("display: no TE for %u frames, restarting the panel\n", te_misses);
+	te_misses = 0;
+	restart_t = time_ms();
+	restart_gap = !restart_gap                         ? RESTART_GAP_MS :
+		      restart_gap * 2 > RESTART_GAP_MAX_MS ? RESTART_GAP_MAX_MS :
+							     restart_gap * 2;
+	if (board->backlight)
+		board->backlight->set(0);
+	sleep_in();
+	panel_power(false);
+	panel_power(true);
+	if (idle_on) {
+		lp_commands(true);
+		dcs_sequence(board->panel.idle_on, board->panel.idle_on_n);
+		lp_commands(false);
+	}
+	display_show();
+}
+
 /* Idle mode keeps the panel showing its memory with fewer colours and
  * less power, for the always-on face. The command sequences are the
  * panel's, from the board. */
@@ -765,4 +817,5 @@ void display_idle(bool on)
 	else
 		dcs_sequence(board->panel.idle_off, board->panel.idle_off_n);
 	lp_commands(false);
+	idle_on = on;
 }

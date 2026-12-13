@@ -354,6 +354,9 @@ struct board {
 		bool lp_commands;
 		/* Every command in low power mode, brightness included. */
 		bool lp_all;
+		/* Started again from off when TE stops, as the vendor's
+		 * kernel does. Needs the on commands. */
+		bool te_check;
 		/* Automatic brightness levels of the panel's own, 21 curves of
 		 * 21 steps, or NULL for the default ones. */
 		const uint8_t (*brightness_levels)[21];

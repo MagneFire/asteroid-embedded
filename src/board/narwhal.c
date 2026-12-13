@@ -93,7 +93,7 @@ const struct board board_narwhal = {
 	/* Sharp NT35350 360x360 command-mode LCD, TE into the MDP. */
 	.panel = {
 		.width = 360, .height = 360,
-		.hz = 60, .te_gpio = 24, .round = true, .lcd = true, .lp_commands = true,
+		.hz = 60, .te_gpio = 24, .round = true, .lcd = true, .lp_commands = true, .te_check = true,
 		/* Switched off with the screen as the vendor does: its enable
 		 * line on gpio 49, the LM36272's bias, then reset. Its I/O
 		 * supply is L4 or L6 by board revision and stays on. */
