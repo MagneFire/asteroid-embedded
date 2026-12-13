@@ -12,9 +12,9 @@ void compass_view_reset(struct compass_view *v)
 
 bool compass_view_update(struct compass_view *v, float degrees, int accuracy, uint32_t now)
 {
-	int32_t state = accuracy <= 0 ? UI_COMPASS_NO_DATA :
-			accuracy < 3  ? UI_COMPASS_CALIBRATE :
-					UI_COMPASS_READY;
+	int32_t state = accuracy < 0 ? UI_COMPASS_NO_DATA :
+			accuracy < 3 ? UI_COMPASS_CALIBRATE :
+				       UI_COMPASS_READY;
 	bool shown = v->state != UI_COMPASS_NO_DATA, changed = state != v->state;
 	v->state = state;
 	if (state == UI_COMPASS_NO_DATA)

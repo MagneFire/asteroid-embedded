@@ -49,9 +49,9 @@ static float off(float a, float b)
 
 static int state_of(int accuracy)
 {
-	return accuracy <= 0 ? UI_COMPASS_NO_DATA :
-	       accuracy < 3  ? UI_COMPASS_CALIBRATE :
-			       UI_COMPASS_READY;
+	return accuracy < 0 ? UI_COMPASS_NO_DATA :
+	       accuracy < 3 ? UI_COMPASS_CALIBRATE :
+			      UI_COMPASS_READY;
 }
 
 static void levels(void)
@@ -60,14 +60,14 @@ static void levels(void)
 	compass_view_reset(&v);
 	CHECK(v.state == UI_COMPASS_NO_DATA);
 	CHECK(!compass_view_update(&v, 0, -1, 0) && v.state == UI_COMPASS_NO_DATA);
-	CHECK(!compass_view_update(&v, 10.2f, 0, 0) && v.state == UI_COMPASS_NO_DATA);
-	/* Low and medium show the dial too, not only high, as
+	/* Unreliable, low and medium show the dial too, not only high, as
 	 * asteroid-compass means to. */
-	CHECK(compass_view_update(&v, 10.2f, 1, 10) && v.state == UI_COMPASS_CALIBRATE &&
+	CHECK(compass_view_update(&v, 10.2f, 0, 0) && v.state == UI_COMPASS_CALIBRATE &&
 	      v.degrees == 10);
+	CHECK(!compass_view_update(&v, 10.2f, 1, 10) && v.state == UI_COMPASS_CALIBRATE);
 	CHECK(!compass_view_update(&v, 10.2f, 2, 20) && v.state == UI_COMPASS_CALIBRATE);
 	CHECK(compass_view_update(&v, 10.2f, 3, 30) && v.state == UI_COMPASS_READY);
-	CHECK(compass_view_update(&v, 10.2f, 0, 40) && v.state == UI_COMPASS_NO_DATA);
+	CHECK(compass_view_update(&v, 10.2f, 0, 40) && v.state == UI_COMPASS_CALIBRATE);
 	CHECK(compass_view_update(&v, 10.2f, 3, 50) && v.state == UI_COMPASS_READY);
 	CHECK(compass_view_update(&v, 10.2f, -1, 60) && v.state == UI_COMPASS_NO_DATA);
 }
@@ -109,7 +109,7 @@ static void accuracy_changes(void)
 	CHECK(compass_view_update(&v, 0.6f, 2, 120) && v.degrees == 1);
 	CHECK(compass_view_update(&v, 0.6f, 3, 140) && v.state == UI_COMPASS_READY &&
 	      v.degrees == 1);
-	CHECK(compass_view_update(&v, 0.6f, 0, 160) && v.state == UI_COMPASS_NO_DATA);
+	CHECK(compass_view_update(&v, 0.6f, -1, 160) && v.state == UI_COMPASS_NO_DATA);
 	CHECK(compass_view_update(&v, 200, 2, 170) && v.state == UI_COMPASS_CALIBRATE &&
 	      v.degrees == 200);
 }
@@ -224,10 +224,10 @@ static void replay(const char *path, bool verbose)
 	}
 	fclose(f);
 	CHECK(n > 1000);
-	/* No data until the accuracy is low (after sample 25, as the
-	 * calibration test has it), the line asking for the figure 8 on
-	 * the dial after that, the dial alone by the end of the turns. */
-	CHECK(first[UI_COMPASS_NO_DATA] == 0 && first[UI_COMPASS_CALIBRATE] > 25 &&
+	/* The line asking for the figure 8 on the dial from the first
+	 * heading, while the field is still unreliable, the dial alone by
+	 * the end of the turns. */
+	CHECK(first[UI_COMPASS_NO_DATA] < 0 && first[UI_COMPASS_CALIBRATE] == 0 &&
 	      first[UI_COMPASS_READY] > first[UI_COMPASS_CALIBRATE] &&
 	      first[UI_COMPASS_READY] < 320 + 150);
 	CHECK(v.state == UI_COMPASS_READY && at_state[UI_COMPASS_CALIBRATE] > 0);
