@@ -67,6 +67,8 @@ bool mxt_decode(const struct mxt_map *m, const uint8_t *msg, bool wide_x, bool w
 /* Whether a message says touch suppression, a palm, has just started,
  * or a T100 finger turned out to be one. */
 bool mxt_palm(const struct mxt_map *m, const uint8_t *msg);
+/* Whether a message is T6 saying the chip has reset. */
+bool mxt_reset(const struct mxt_map *m, const uint8_t *msg);
 /* The vendor's settings for asleep and awake: entry i of
  * MXT_POWER_WRITES, as the register and its value; false if that object
  * is not on this chip. They are smelt's, so a T100 chip only gets the

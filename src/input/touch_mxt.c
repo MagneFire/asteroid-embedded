@@ -47,7 +47,7 @@ static uint8_t awake[MXT_POWER_WRITES];
 static bool kept[MXT_POWER_WRITES];
 static uint32_t retry_t, retry_ms;
 static bool idle, stopped, starting;
-static volatile bool cal_wanted, cal_due;
+static volatile bool cal_wanted, cal_due, reidle;
 static uint32_t start_t, cal_t;
 
 static int rd(uint16_t addr, uint8_t *buf, unsigned n)
@@ -98,6 +98,8 @@ static void message_done(int err, void *ctx)
 		cal_t = time_ms();
 		cal_due = true;
 	}
+	if (idle && mxt_reset(&map, msg))
+		reidle = true;
 	if (msg[0] != 0xff && mxt_palm(&map, msg)) {
 		struct touch t = { TOUCH_PALM, last_x, last_y, false, time_ms() };
 		was_down = false;
@@ -362,7 +364,7 @@ static uint32_t mxt_next_ms(void)
 		next = n;
 	if (cal_due && (n = ms_left(cal_t, CAL_DELAY_MS, now)) < next)
 		next = n;
-	return next;
+	return reidle ? 1 : next;
 }
 
 static struct stroke fake;
@@ -400,6 +402,14 @@ static bool mxt_poll(struct touch *t)
 		cal_due = false;
 		hold();
 		calibrate();
+		release();
+	}
+	if (reidle) {
+		reidle = false;
+		log_printf("touch: idle settings again after a reset\n");
+		hold();
+		if (idle)
+			idle_writes(true);
 		release();
 	}
 	if (q_tail == q_head)

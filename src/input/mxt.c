@@ -194,6 +194,11 @@ bool mxt_palm(const struct mxt_map *m, const uint8_t *msg)
 	return m->t42_id && msg[0] == m->t42_id && msg[1] & 1;
 }
 
+bool mxt_reset(const struct mxt_map *m, const uint8_t *msg)
+{
+	return m->t6_id && msg[0] == m->t6_id && msg[1] & MXT_T6_RESET;
+}
+
 bool mxt_wide(uint8_t range_hi)
 {
 	return range_hi >= T9_WIDE_MIN;

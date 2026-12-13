@@ -28,6 +28,11 @@ int main(void)
 	CHECK(!mxt_palm(&m, (const uint8_t[]){ 12, 0 }));
 	CHECK(!mxt_palm(&m, (const uint8_t[]){ 2, 1 }));
 
+	CHECK(mxt_reset(&m, (const uint8_t[]){ 1, 0x80 }));
+	CHECK(mxt_reset(&m, (const uint8_t[]){ 1, 0x90 }));
+	CHECK(!mxt_reset(&m, (const uint8_t[]){ 1, 0x10 }));
+	CHECK(!mxt_reset(&m, (const uint8_t[]){ 2, 0x80 }));
+
 	/* The low power settings, with a missing object left out. */
 	uint16_t addr = 0;
 	uint8_t val = 0;
