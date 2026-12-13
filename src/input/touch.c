@@ -38,6 +38,16 @@
 #define REPORT_MODE  0x07
 #define WAKE_GESTURE 0x04
 
+/* F01 data 0, the device status. */
+#define STATUS_CODE    0x0f
+#define DEVICE_FAILURE 0x03
+#define FLASH_PROG     0x40
+#define UNCONFIGURED   0x80
+
+#define FAILS_MAX          3
+#define RECOVER_GAP_MS     1000
+#define RECOVER_GAP_MAX_MS 64000
+
 struct fn {
 	uint8_t query, cmd, ctrl, data, intr, number;
 };
@@ -77,6 +87,15 @@ static void wait_ms(unsigned ms)
 	}
 }
 
+static void pulse_reset(void)
+{
+	unsigned low = board->touch_pins.reset_active_ms, after = board->touch_pins.reset_delay_ms;
+	gpio_set(GPIO_RESET, 0);
+	wait_ms(low ? low : RESET_LOW_MS);
+	gpio_set(GPIO_RESET, 1);
+	wait_ms(after ? after : RESET_DONE_MS);
+}
+
 static void power_on(void)
 {
 	if (board->touch_pins.ldo)
@@ -92,13 +111,9 @@ static void power_on(void)
 		rpm_regulator_enable(RPM_VSA, 1, true);
 #endif
 	wait_ms(board->touch_pins.power_delay_ms);
-	unsigned low = board->touch_pins.reset_active_ms, after = board->touch_pins.reset_delay_ms;
 	gpio_set(GPIO_RESET, 0);
 	gpio_config(GPIO_RESET, 0, GPIO_OUTPUT, GPIO_PULL_NONE, 2);
-	gpio_set(GPIO_RESET, 0);
-	wait_ms(low ? low : RESET_LOW_MS);
-	gpio_set(GPIO_RESET, 1);
-	wait_ms(after ? after : RESET_DONE_MS);
+	pulse_reset();
 #ifdef RPM_LDOA
 	log_printf(
 		"touch: sid1 rev %02x, l19 status %02x volt %02x.%02x, lvs1 status %02x, reset gpio %u\n",
@@ -129,6 +144,13 @@ static volatile bool gesture, muted, round_busy;
 static bool wake_sent, block_until_lift;
 static uint32_t wake_palm_until;
 static uint8_t no_sleep;
+/* Recovery waits for the main loop: a reset pulse first when the
+ * controller failed or stopped answering. */
+static volatile unsigned fails;
+static volatile bool recover_due, recover_reset, asleep;
+static const char *volatile fault;
+static volatile uint32_t recover_gap;
+static uint32_t recover_t, recovers;
 
 static void attention(unsigned pin);
 
@@ -150,11 +172,19 @@ static void rearm(bool retry_edge)
 	 * edge that arrived while the I2C read was in flight. */
 	if (!board->touch_pins.irq_edge)
 		gpio_irq_ack(GPIO_ATTN);
-	if (!muted) {
+	if (!muted && !recover_due) {
 		gpio_irq_enable(GPIO_ATTN, true);
 		if (retry_edge && board->touch_pins.irq_edge && !gpio_get(GPIO_ATTN))
 			attention(GPIO_ATTN);
 	}
+}
+
+static void fail(const char *why, bool reset, bool now)
+{
+	fault = why;
+	recover_reset |= reset;
+	if (++fails >= FAILS_MAX || now)
+		recover_due = true;
 }
 
 static void palm_done(int err, void *ctx)
@@ -175,6 +205,7 @@ static void report_done(int err, void *ctx)
 {
 	if (err) {
 		errors++;
+		fail("i2c errors", true, false);
 		rearm(false);
 		return;
 	}
@@ -333,6 +364,13 @@ static void f11_parse_offsets(unsigned *data28, unsigned *data38)
 		*data38 = d;
 }
 
+static int update(uint8_t reg, uint8_t mask, uint8_t val)
+{
+	uint8_t v;
+	int ret = rd(reg, &v, 1);
+	return ret ? ret : wr(reg, (uint8_t)((v & ~mask) | val));
+}
+
 /* The size above which an object counts as a palm, in control 58. */
 static int set_palm_size(void)
 {
@@ -349,9 +387,23 @@ static void status_done(int err, void *ctx)
 {
 	if (err) {
 		errors++;
+		fail("i2c errors", true, false);
 		rearm(false);
 		return;
 	}
+	uint8_t st = irq_status[0];
+	if ((st & STATUS_CODE) == DEVICE_FAILURE) {
+		fail("a device failure", true, true);
+		rearm(false);
+		return;
+	}
+	if ((st & UNCONFIGURED) && !(st & FLASH_PROG)) {
+		fail("a reset of its own", false, true);
+		rearm(false);
+		return;
+	}
+	fails = 0;
+	recover_gap = 0;
 	if (gesture) {
 		if (!wake_reg || !(irq_status[1] & f11_irq_mask)) {
 			rearm(true);
@@ -359,12 +411,14 @@ static void status_done(int err, void *ctx)
 		}
 		if (i2c_start(BUS, ADDR, &wake_reg, 1, report, 1, report_done, NULL)) {
 			errors++;
+			fail("i2c errors", true, false);
 			rearm(false);
 		}
 		return;
 	}
 	if (i2c_start(BUS, ADDR, &data_reg, 1, report, data_len, report_done, NULL)) {
 		errors++;
+		fail("i2c errors", true, false);
 		rearm(false);
 	}
 }
@@ -378,6 +432,7 @@ static void attention(unsigned pin)
 	attentions++;
 	if (i2c_start(BUS, ADDR, &status_reg, 1, irq_status, 2, status_done, NULL)) {
 		errors++;
+		fail("i2c errors", true, false);
 		rearm(false);
 	}
 }
@@ -402,13 +457,66 @@ static void fake_poll(void)
 /* An edge interrupt is waiting for a line that is low already. */
 static bool stalled(void)
 {
-	return board->touch_pins.irq_edge && present && !muted && !round_busy && !i2c_busy(BUS) &&
-	       !gpio_get(GPIO_ATTN);
+	return board->touch_pins.irq_edge && present && !muted && !recover_due && !round_busy &&
+	       !i2c_busy(BUS) && !gpio_get(GPIO_ATTN);
+}
+
+/* What a reset of the controller undoes. */
+static int configure(void)
+{
+	int ret = wr(PAGE_SELECT, 0);
+	if (!ret && palm_reg)
+		ret = set_palm_size();
+	if (!ret)
+		ret = update(f01.ctrl, CONFIGURED, CONFIGURED);
+	if (!ret && gesture)
+		ret = update(f11.ctrl, REPORT_MODE, WAKE_GESTURE);
+	return ret;
+}
+
+static void recover_poll(void)
+{
+	if (!recover_due || muted || asleep || time_ms() - recover_t < recover_gap)
+		return;
+	uint32_t flags = irq_save();
+	if (round_busy) {
+		irq_restore(flags);
+		return;
+	}
+	gpio_irq_enable(GPIO_ATTN, false);
+	irq_restore(flags);
+	bool reset = recover_reset;
+	log_printf("touch: %s %lu after %s (%u in a row, errors %lu)\n",
+		   reset ? "reset" : "reconfigure", recovers + 1, fault, fails, errors);
+	if (reset)
+		pulse_reset();
+	recovers++;
+	recover_t = time_ms();
+	recover_gap = !recover_gap                         ? RECOVER_GAP_MS :
+		      recover_gap * 2 > RECOVER_GAP_MAX_MS ? RECOVER_GAP_MAX_MS :
+							     recover_gap * 2;
+	int ret = configure();
+	if (ret) {
+		log_printf("touch: configure after reset failed (%d)\n", ret);
+		fail("a failed configure", true, true);
+		return;
+	}
+	flags = irq_save();
+	if (was_down) {
+		struct touch u = { TOUCH_UP, last_x, last_y, false, 0 };
+		push(&u);
+	}
+	was_down = palm_down = false;
+	fails = 0;
+	recover_due = recover_reset = false;
+	rearm(true);
+	irq_restore(flags);
 }
 
 static bool rmi4_poll(struct touch *t)
 {
 	i2c_poll(BUS);
+	recover_poll();
 	uint32_t flags = irq_save();
 	if (stalled())
 		attention(GPIO_ATTN);
@@ -426,21 +534,21 @@ static bool rmi4_poll(struct touch *t)
 
 static uint32_t rmi4_next_ms(void)
 {
+	if (recover_due)
+		return round_busy      ? 1 :
+		       muted || asleep ? UINT32_MAX :
+					 ms_left(recover_t, recover_gap, time_ms());
 	return stalled() ? 1 : UINT32_MAX;
-}
-
-static int update(uint8_t reg, uint8_t mask, uint8_t val)
-{
-	uint8_t v;
-	int ret = rd(reg, &v, 1);
-	return ret ? ret : wr(reg, (uint8_t)((v & ~mask) | val));
 }
 
 static void rmi4_sleep(bool on, bool wakes)
 {
-	if (!board->touch_pins.f11_wake_gesture || !present || !f11.number)
+	if (!present)
 		return;
 	bool off = on && !wakes;
+	asleep = off;
+	if (!board->touch_pins.f11_wake_gesture || !f11.number)
+		return;
 	bool next_gesture = on && wakes;
 	uint32_t flags = irq_save();
 	muted = true;
@@ -556,12 +664,11 @@ static bool rmi4_init(void)
 	}
 	log_printf("touch: product %s, status %02x irq %02x, attn %u\n", (char *)id, st[0], st[1],
 		   gpio_get(GPIO_ATTN));
-	if (board->touch_pins.f11_wake_gesture) {
-		uint8_t ctrl;
-		if (!rd(f01.ctrl, &ctrl, 1)) {
-			no_sleep = ctrl & NO_SLEEP;
-			wr(f01.ctrl, ctrl | CONFIGURED);
-		}
+	uint8_t ctrl;
+	if (!rd(f01.ctrl, &ctrl, 1)) {
+		no_sleep = ctrl & NO_SLEEP;
+		if (wr(f01.ctrl, ctrl | CONFIGURED))
+			log_printf("touch: configured bit not set\n");
 	}
 	status_reg = f01.data;
 	data_reg = f11.number ? f11.data : f12.data;
