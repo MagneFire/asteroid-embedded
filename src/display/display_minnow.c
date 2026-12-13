@@ -42,6 +42,7 @@
 #define CLOCK_SETTLE_MS  6
 #define FRAME_TIMEOUT_US 250000
 #define INIT_TRIES       3
+#define MODE_READS       3
 
 /* What a command of the tables is: for the bridge (B, a register and
  * its value), a DCS command for the bridge (D), one for the panel
@@ -133,7 +134,7 @@ static const uint8_t *rate_awake(void)
 static const uint8_t power_cut[] = { 0x10, 0x28, 0x00, 0x00, 0x00, 0x01 };
 
 struct fb fb;
-static bool panel_on, panel_asleep = true, resting, kicked, use_te = true;
+static bool panel_on, panel_asleep = true, resting, kicked, use_te = true, mode_check;
 static unsigned te_misses;
 static uint32_t frames, waits, timeouts;
 static uint8_t backlight_level = 255, backlight_code;
@@ -450,7 +451,7 @@ static void stop(void)
 	delay_ms(5);
 	dss_off(false);
 	supplies(false);
-	panel_on = false;
+	panel_on = mode_check = false;
 }
 
 bool display_init(void)
@@ -501,6 +502,23 @@ void display_active(void)
 	resting = false;
 }
 
+static bool panel_still_on(void)
+{
+	uint8_t mode = 0;
+	dsi_high_speed(false);
+	for (unsigned i = 0; i < MODE_READS && !mode; i++) {
+		if (retransmit(true))
+			continue;
+		if (dsi_read(false, (const uint8_t[]){ DCS_POWER_MODE }, &mode, 1) != 1)
+			mode = 0;
+		retransmit(false);
+	}
+	dsi_high_speed(true);
+	if (mode != POWER_MODE_NORMAL)
+		log_printf("display: panel power mode %02x after the always-on face\n", mode);
+	return mode == POWER_MODE_NORMAL;
+}
+
 /* The CPU's lines of a frame it drew are dropped as well as written
  * back, so a frame buffer the GPU draws into next holds none. */
 static void flip(bool clean)
@@ -512,6 +530,14 @@ static void flip(bool clean)
 	if (clean)
 		dcache_clean_invalidate_range(buf, fb.stride * fb.height * 4);
 	frame_wait();
+	if (mode_check) {
+		mode_check = false;
+		if (!panel_still_on()) {
+			stop();
+			if (!start(false))
+				reboot_fatal("display: does not start");
+		}
+	}
 	if (window(0, PANEL_HEIGHT - 1) || !dss_frame_start(buf, use_te)) {
 		timeouts++;
 		return;
@@ -598,6 +624,7 @@ void display_idle(bool on)
 	display_active();
 	frame_wait();
 	dsi_write(true, on ? rate_30 : rate_awake(), sizeof rate_30, true);
+	mode_check = !on;
 }
 
 /* For the console: a DCS command to the bridge. */
