@@ -895,7 +895,8 @@ export component Remorse {
     property <int> sleeps;
     property <bool> telling;
     property <bool> armed: self.code >= 0 && self.sleeps == Face.sleeps;
-    property <int> left: self.armed ? Math.max(1, self.duration / 1s - Math.floor((animation-tick() - self.started) / 1s)) : self.duration / 1s;
+    property <int> last-left: self.duration / 1s;
+    property <int> left: self.armed ? Math.max(1, self.duration / 1s - Math.floor((animation-tick() - self.started) / 1s)) : self.last-left;
 
     x: 0;
     y: 0;
@@ -962,6 +963,7 @@ export component Remorse {
         TouchArea {
             enabled: root.armed;
             clicked => {
+                root.last-left = root.left;
                 root.code = -1;
             }
         }
@@ -970,6 +972,7 @@ export component Remorse {
             interval: root.duration;
             running: root.armed;
             triggered => {
+                root.last-left = root.left;
                 if root.armed && !root.telling {
                     Face.setting-toggled(root.code);
                 }
