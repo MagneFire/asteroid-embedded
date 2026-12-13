@@ -11,7 +11,7 @@ import { Face, Watchface } from "face.slint";
 import { Codes } from "codes.slint";
 import { Apps, LauncherView } from "launcher.slint";
 import { DigitalFace } from "digital.slint";
-import { PageHeader, Scroller, ListItem, LabeledSwitch, IntSelector, RowLabel, RowSeparator, StatusPage, Page, Spinner, IconButton, Remorse } from "controls.slint";
+import { PageHeader, PageScroller, ListItem, LabeledSwitch, IntSelector, RowLabel, RowSeparator, StatusPage, Page, Spinner, IconButton, Remorse } from "controls.slint";
 import { ProfileRows } from "profile.slint";
 import { Icons } from "icons.slint";
 import { Theme } from "theme.slint";
@@ -91,10 +91,7 @@ export component SettingsApp {
             easing: ease-out-quint;
         }
 
-        Scroller {
-            x: 0;
-            width: 100 * Theme.unit;
-            height: 100 * Theme.unit;
+        PageScroller {
             content-height: list.preferred-height;
 
             list := VerticalLayout {
@@ -116,9 +113,7 @@ export component SettingsApp {
     }
 
     if root.page == 1: Page {
-        Scroller {
-            width: 100 * Theme.unit;
-            height: 100 * Theme.unit;
+        PageScroller {
             content-height: display.preferred-height;
 
             display := VerticalLayout {
@@ -233,9 +228,7 @@ export component SettingsApp {
     }
 
     if root.page == 2: Page {
-        Scroller {
-            width: 100 * Theme.unit;
-            height: 100 * Theme.unit;
+        PageScroller {
             content-height: nightstand.preferred-height;
 
             nightstand := VerticalLayout {
@@ -375,9 +368,7 @@ export component SettingsApp {
     }
 
     if root.page == 4: Page {
-        Scroller {
-            width: 100 * Theme.unit;
-            height: 100 * Theme.unit;
+        PageScroller {
             content-height: Math.ceil(Apps.layouts.length / 2) * 40 * Theme.unit;
             init => {
                 self.place(Math.clamp(Math.floor(Face.launcher / 2) * 40 * Theme.unit + 20 * Theme.unit - 50 * Theme.unit, 0, Math.max(0, self.content-height - 100 * Theme.unit)));
@@ -443,9 +434,7 @@ export component SettingsApp {
     }
 
     if root.page == 11: Page {
-        Scroller {
-            width: 100 * Theme.unit;
-            height: 100 * Theme.unit;
+        PageScroller {
             content-height: profile.preferred-height;
 
             profile := ProfileRows {
@@ -656,7 +645,10 @@ export component SettingsApp {
             text: "Power";
         }
 
-        remorse := Remorse { }
+        remorse := Remorse {
+            y: -Theme.extra-height / 2;
+            height: 100 * Theme.unit + Theme.extra-height;
+        }
     }
 
     // HandsCalibrationPage: both hands at 12, each turned a step at a time until it points there.
@@ -712,9 +704,7 @@ export component SettingsApp {
     }
 
     if root.page == 7: Page {
-        Scroller {
-            width: 100 * Theme.unit;
-            height: 100 * Theme.unit;
+        PageScroller {
             content-height: about.preferred-height;
 
             about := VerticalLayout {

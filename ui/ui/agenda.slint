@@ -7,7 +7,7 @@
 // go out through agenda-day, agenda-saved and agenda-deleted.
 import { Face, AgendaItem } from "face.slint";
 import { Pager } from "launcher.slint";
-import { PageHeader, IconButton, Spinner, Scroller } from "controls.slint";
+import { PageHeader, IconButton, Spinner, PageScroller } from "controls.slint";
 import { Icons } from "icons.slint";
 import { Theme } from "theme.slint";
 
@@ -243,8 +243,9 @@ export component AgendaApp {
 
     Rectangle {
         x: root.page == 0 ? 0 : Face.peek - 100 * Theme.unit;
+        y: -Theme.extra-height / 2;
         width: 100 * Theme.unit;
-        height: 100 * Theme.unit;
+        height: 100 * Theme.unit + Theme.extra-height;
         visible: root.page == 0 || root.under == 0;
         // The days off its sides stay out of a page pushed over it.
         clip: true;
@@ -253,10 +254,8 @@ export component AgendaApp {
             easing: ease-out-quint;
         }
 
-        list := Scroller {
+        list := PageScroller {
             y: 0;
-            width: 100 * Theme.unit;
-            height: 100 * Theme.unit;
             content-height: root.dih + root.dsh + root.count * root.row-h + root.footer;
             released(to) => {
                 if to < root.day-scroll - 0.5px {
@@ -269,7 +268,7 @@ export component AgendaApp {
             Rectangle {
                 y: list.scroll + root.dih;
                 width: 100 * Theme.unit;
-                height: 100 * Theme.unit - root.dih;
+                height: 100 * Theme.unit - root.dih + Theme.extra-height / 2;
                 clip: true;
 
                 for ev[i] in Face.agenda: Rectangle {
@@ -558,6 +557,14 @@ export component AgendaApp {
                             root.toggle-view();
                         }
                     }
+                }
+
+                // The band at the top of the day view starts at the top of a tall screen.
+                Rectangle {
+                    y: -Theme.extra-height / 2;
+                    height: Theme.extra-height / 2;
+                    background: #00000077;
+                    visible: root.h == 0 && !Face.round-screen;
                 }
 
                 Rectangle {

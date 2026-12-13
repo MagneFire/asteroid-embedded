@@ -137,6 +137,8 @@ export component StopwatchApp {
     property <length> laps-scroll;
     property <length> laps-end: Math.min(0, 100 * Theme.unit - 30 * Theme.unit - (Face.stopwatch-laps.length + 1) * 20 * Theme.unit - 20 * Theme.unit);
     property <length> laps-y: Math.clamp(self.laps-scroll + pages.cross-drag, self.laps-end, 0);
+    // How far the laps reach past the middle square, to the top and bottom of a tall screen.
+    property <length> bleed: Theme.extra-height / 2;
     animate scroll {
         duration: pages.dragging ? 0ms : pages.anim;
         easing: ease-out;
@@ -278,15 +280,16 @@ export component StopwatchApp {
 
     Rectangle {
         x: 100 * Theme.unit - root.scroll;
+        y: -root.bleed;
         width: 100 * Theme.unit;
-        height: 100 * Theme.unit;
+        height: 100 * Theme.unit + 2 * root.bleed;
         clip: true;
 
         for k[i] in Face.stopwatch-laps.length + 1: Rectangle {
-            y: 30 * Theme.unit + i * 20 * Theme.unit + root.laps-y;
+            y: root.bleed + 30 * Theme.unit + i * 20 * Theme.unit + root.laps-y;
             width: 100 * Theme.unit;
             height: 20 * Theme.unit;
-            visible: self.y < 100 * Theme.unit && self.y > -20 * Theme.unit;
+            visible: self.y < parent.height && self.y > -20 * Theme.unit;
 
             HorizontalLayout {
                 x: 15 * Theme.unit;
@@ -335,13 +338,21 @@ export component StopwatchApp {
             x: 0;
             y: 0;
             width: 100 * Theme.unit;
+            height: root.bleed;
+            background: black;
+        }
+
+        Rectangle {
+            x: 0;
+            y: root.bleed;
+            width: 100 * Theme.unit;
             height: 40 * Theme.unit;
             background: @linear-gradient(180deg, #000000ff 0%, #00000000 100%);
         }
 
         Text {
             x: 0;
-            y: 0;
+            y: root.bleed;
             width: 100 * Theme.unit;
             height: 40 * Theme.unit;
             text: Face.stopwatch-laps.length < 2 ? root.lap-text(root.ms - (Face.stopwatch-laps.length > 0 ? Face.stopwatch-laps[0] : 0)) : root.delta-text((root.ms - Face.stopwatch-laps[0]) - root.split(0));
@@ -356,6 +367,9 @@ export component StopwatchApp {
     // The pages take the taps too, so a swipe can start on them: on the time a tap starts or
     // stops it, on the reset button resets it, on the lap page's header records a lap.
     pages := Pager {
+        y: -root.bleed;
+        height: 100 * Theme.unit + 2 * root.bleed;
+        bleed: root.bleed;
         item: 100 * Theme.unit;
         count: 2;
         limit: 1;

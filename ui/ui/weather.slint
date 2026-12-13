@@ -73,6 +73,8 @@ export component WeatherScreen {
         }
 
         pager := Pager {
+            y: -Theme.extra-height / 2;
+            height: 100 * Theme.unit + Theme.extra-height;
             item: 100 * Theme.unit;
             count: root.pages;
             limit: 1;

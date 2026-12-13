@@ -33,7 +33,11 @@ export global Apps {
 // Without wrap, a drag past either end follows the finger less and less, up to give, and a
 // flick that reaches an end with speed left goes past it by up to 0.6 give and comes back: drag
 // holds that bit past the end while the move there plays out.
+// bleed is how far its user has placed it above what it scrolls, to take the touches above and
+// below the middle square of a tall screen: tapped and press-y are from the top of the square.
 export component Pager inherits TouchArea {
+    in property <length> bleed;
+    out property <length> press-y: self.pressed-y - self.bleed;
     in property <bool> horizontal: true;
     in property <length> item: 100 * Theme.unit;
     in property <int> count: 1;
@@ -147,7 +151,7 @@ export component Pager inherits TouchArea {
                     back.running = true;
                 }
             } else if e.kind == PointerEventKind.up && self.mouse-x >= 0 {
-                self.tapped(self.mouse-x, self.mouse-y);
+                self.tapped(self.mouse-x, self.mouse-y - self.bleed);
             }
             if !back.running {
                 self.drag = 0;
@@ -232,6 +236,9 @@ component Pages {
 
     pager := Pager {
         enabled: !root.preview;
+        y: -self.bleed;
+        height: root.size + 2 * self.bleed;
+        bleed: root.preview ? 0 : Theme.extra-height / 2;
         horizontal: !root.vertical;
         item: root.size;
         count: Apps.list.length;
@@ -315,6 +322,9 @@ component ThreeIcons {
 
     pager := Pager {
         enabled: !root.preview;
+        y: -self.bleed;
+        height: root.size + 2 * self.bleed;
+        bleed: root.preview ? 0 : Theme.extra-height / 2;
         item: root.cell;
         count: Apps.list.length;
         tapped(x, y) => {
@@ -405,12 +415,15 @@ component TwoColumns {
     }
 
     // The disc pressed, -1 for the space around them.
-    property <int> touch-row: pager.index + Math.floor((pager.pressed-y - root.size / 2 + root.cell / 2) / root.cell);
+    property <int> touch-row: pager.index + Math.floor((pager.press-y - root.size / 2 + root.cell / 2) / root.cell);
     property <int> pick: self.touch-row * 2 + (pager.pressed-x > root.size / 2 ? 1 : 0);
     property <int> touched: self.touch-row >= 0 && self.pick < Apps.list.length ? self.pick : -1;
 
     pager := Pager {
         enabled: !root.preview;
+        y: -self.bleed;
+        height: root.size + 2 * self.bleed;
+        bleed: root.preview ? 0 : Theme.extra-height / 2;
         horizontal: false;
         item: root.cell;
         count: root.rows;
@@ -508,6 +521,9 @@ component TurboList {
 
     pager := Pager {
         enabled: !root.preview;
+        y: -self.bleed;
+        height: root.size + 2 * self.bleed;
+        bleed: root.preview ? 0 : Theme.extra-height / 2;
         horizontal: false;
         item: root.line;
         count: Apps.list.length;
@@ -580,7 +596,7 @@ component ThreeByThree {
     }
 
     // The disc pressed, -1 for the space around them.
-    property <int> touch-row: Math.floor((pager.pressed-y + root.scroll - root.spacer) / root.cell);
+    property <int> touch-row: Math.floor((pager.press-y + root.scroll - root.spacer) / root.cell);
     property <int> touch-column: Math.floor((pager.pressed-x - root.margin) / root.cell);
     property <int> touched: self.touch-row >= 0 && self.touch-column >= 0 && self.touch-column < 3 && self.touch-row * 3 + self.touch-column < Apps.list.length ? self.touch-row * 3 + self.touch-column : -1;
 
@@ -616,7 +632,7 @@ component ThreeByThree {
         triggered => {
             root.titled = true;
             root.held = root.touched;
-            root.held-y = pager.pressed-y;
+            root.held-y = pager.press-y;
             root.title = 1;
         }
     }
@@ -663,6 +679,9 @@ component ThreeByThree {
 
     pager := Pager {
         enabled: !root.preview;
+        y: -self.bleed;
+        height: root.size + 2 * self.bleed;
+        bleed: root.preview ? 0 : Theme.extra-height / 2;
         horizontal: false;
         item: root.cell;
         count: root.stops;
@@ -887,9 +906,15 @@ component SpeedDial {
 
     TouchArea {
         enabled: !root.preview;
-        property <angle> a: Math.atan2((self.mouse-y - root.size / 2) / (0.25 * Theme.unit), (self.mouse-x - root.size / 2) / (0.25 * Theme.unit));
-        property <angle> a0: Math.atan2((self.pressed-y - root.size / 2) / (0.25 * Theme.unit), (self.pressed-x - root.size / 2) / (0.25 * Theme.unit));
-        property <bool> on-name: self.mouse-x >= label.x && self.mouse-x < label.x + label.width && self.mouse-y >= label.y && self.mouse-y < label.y + label.height;
+        // Over the bands above and below the middle square of a tall screen too.
+        property <length> bleed: root.preview ? 0 : Theme.extra-height / 2;
+        property <length> at-y: self.mouse-y - self.bleed;
+        property <angle> a: Math.atan2((self.at-y - root.size / 2) / (0.25 * Theme.unit), (self.mouse-x - root.size / 2) / (0.25 * Theme.unit));
+        property <angle> a0: Math.atan2((self.pressed-y - self.bleed - root.size / 2) / (0.25 * Theme.unit), (self.pressed-x - root.size / 2) / (0.25 * Theme.unit));
+        property <bool> on-name: self.mouse-x >= label.x && self.mouse-x < label.x + label.width && self.at-y >= label.y && self.at-y < label.y + label.height;
+
+        y: -self.bleed;
+        height: root.size + 2 * self.bleed;
         property <bool> pressed-name;
         // A press that stopped the turning wheel, which only stops it.
         property <bool> stopped;
@@ -900,7 +925,7 @@ component SpeedDial {
             let k2 = k - p >= root.slots - 4 ? k - root.slots : k - p < -4 ? k + root.slots : k;
             let c = (k2 - p) * root.step;
             let dx = (self.mouse-x - root.size / 2 - root.orbit * Math.cos(c)) / (0.25 * Theme.unit);
-            let dy = (self.mouse-y - root.size / 2 - root.orbit * Math.sin(c)) / (0.25 * Theme.unit);
+            let dy = (self.at-y - root.size / 2 - root.orbit * Math.sin(c)) / (0.25 * Theme.unit);
             return dx * dx + dy * dy < Math.pow(root.disc / 2 / (0.25 * Theme.unit), 2) ? root.wrap(k2) : -1;
         }
 

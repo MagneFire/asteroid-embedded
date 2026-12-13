@@ -99,6 +99,15 @@ export component AlarmApp {
     width: 100%;
     height: 100%;
 
+    // Under the alarms, and over the whole height of a tall screen.
+    list := Pager {
+        y: -Theme.extra-height / 2;
+        height: 100 * Theme.unit + Theme.extra-height;
+        enabled: root.page == 0;
+        item: root.width;
+        count: root.pages;
+    }
+
     // Moved out to the left as a page slides in, and back in beside a page dragged back or
     // popped, kept meanwhile, as LayerStack keeps the layer below, so it comes back as it was.
     // Clipped, so the alarm or add page beside it stays out of the page on top.
@@ -116,11 +125,6 @@ export component AlarmApp {
         animate x {
             duration: Face.peeking ? 0ms : 200ms;
             easing: ease-out-quint;
-        }
-
-        list := Pager {
-            item: root.width;
-            count: root.pages;
         }
 
         for alarm[i] in Face.alarms: Rectangle {

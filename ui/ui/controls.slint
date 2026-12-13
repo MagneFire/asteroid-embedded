@@ -7,7 +7,8 @@ import { Pager } from "launcher.slint";
 import { Icons } from "icons.slint";
 import { Theme } from "theme.slint";
 
-// A title over a band that fades out downwards, 80 px tall.
+// A title over a band that fades out downwards, 80 px tall. On a tall screen the band starts at
+// the top of the screen, above the middle square the page is in.
 export component PageHeader {
     in property <string> text;
 
@@ -15,6 +16,12 @@ export component PageHeader {
     y: 0;
     width: 100 * Theme.unit;
     height: 20 * Theme.unit;
+
+    Rectangle {
+        y: -Theme.extra-height / 2;
+        height: Theme.extra-height / 2;
+        background: #000000dd;
+    }
 
     Rectangle {
         background: @linear-gradient(180deg, #000000dd 20%, #00000055 80%, #00000000 100%);
@@ -179,9 +186,11 @@ component ScrollMoves {
 // by up to 0.6 give and comes back. The children are the content, content-height tall, and
 // scroll is how far down it is: place puts it somewhere at once. released says where a drag let
 // go is heading, and scroll-to moves the content over d. horizontal makes it a row content-width
-// wide.
+// wide. bleed is how far a vertical one reaches past its page at both ends: the content starts
+// and ends that far in, where the page does.
 export component Scroller inherits SwipeGestureHandler {
     in property <bool> horizontal;
+    in property <length> bleed;
     in property <length> content-height;
     in property <length> content-width: self.width;
     out property <length> scroll: moves.scroll;
@@ -202,7 +211,7 @@ export component Scroller inherits SwipeGestureHandler {
 
     moves := ScrollMoves {
         horizontal: root.horizontal;
-        max: Math.max(0, root.horizontal ? root.content-width - root.width : root.content-height - root.height);
+        max: Math.max(0, root.horizontal ? root.content-width - root.width : root.content-height + 2 * root.bleed - root.height);
         give: root.give;
         swiping: root.swiping;
         pressed-position: root.pressed-position;
@@ -240,13 +249,22 @@ export component Scroller inherits SwipeGestureHandler {
 
         Rectangle {
             x: root.horizontal ? -root.scroll : 0;
-            y: root.horizontal ? 0 : -root.scroll;
+            y: root.horizontal ? 0 : root.bleed - root.scroll;
             width: root.content-width;
             height: root.horizontal ? root.height : root.content-height;
 
             @children
         }
     }
+}
+
+// The Scroller of an app's page: on a tall screen it reaches past the middle square the page is
+// in, to the top and bottom of the screen.
+export component PageScroller inherits Scroller {
+    y: -Theme.extra-height / 2;
+    width: 100 * Theme.unit;
+    height: 100 * Theme.unit + Theme.extra-height;
+    bleed: Theme.extra-height / 2;
 }
 
 // What a control that the crown steps shares: it has the crown from when it is pressed, or, if

@@ -430,6 +430,7 @@ export component NoteList {
 
     if root.snoozing: Page {
         TouchArea {
+            height: root.screen-height;
             // A drag right goes back to the actions.
             pointer-event(e) => {
                 if e.kind == PointerEventKind.up && self.mouse-x - self.pressed-x > 15 * Theme.unit {
