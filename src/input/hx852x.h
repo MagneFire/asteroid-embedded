@@ -19,6 +19,8 @@ struct hx852x_point {
 struct hx852x_report {
 	/* The bytes do not add up to 0: a report to drop. */
 	bool bad;
+	/* All 0xed: the chip's fault report. */
+	bool esd;
 	bool palm;
 	unsigned n;
 	struct hx852x_point p[HX852X_MAX_POINTS];
@@ -29,4 +31,5 @@ void hx852x_parse(const uint8_t *buf, struct hx852x_report *r);
 const struct hx852x_point *hx852x_follow(const struct hx852x_report *r, int id);
 /* The idle mode's wake packet. */
 bool hx852x_is_wake(const uint8_t *buf);
+bool hx852x_is_esd(const uint8_t *buf, unsigned n);
 #endif

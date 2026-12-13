@@ -52,7 +52,16 @@ int main(void)
 	/* A bad sum drops the report. */
 	buf[1] ^= 1;
 	hx852x_parse(buf, &r);
-	CHECK(r.bad && r.n == 0);
+	CHECK(r.bad && !r.esd && r.n == 0);
+
+	/* The fault report: all 0xed, in a report or a wake read. */
+	memset(buf, 0xed, sizeof buf);
+	hx852x_parse(buf, &r);
+	CHECK(r.bad && r.esd && r.n == 0);
+	CHECK(hx852x_is_esd(buf, HX852X_WAKE_LEN) && !hx852x_is_wake(buf));
+	buf[HX852X_REPORT_LEN - 1] = 0;
+	hx852x_parse(buf, &r);
+	CHECK(r.bad && !r.esd);
 
 	/* The first finger lifted, a second one in slot 1 stays. */
 	empty(buf);

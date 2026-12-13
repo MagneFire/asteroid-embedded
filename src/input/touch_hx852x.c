@@ -37,6 +37,10 @@
 #define LIFT_MS  200
 #define STALL_MS 50
 
+#define FAILS_MAX        3
+#define RESET_GAP_MS     1000
+#define RESET_GAP_MAX_MS 64000
+
 enum mode {
 	ACTIVE,
 	IDLE,
@@ -59,7 +63,7 @@ static const struct step idle_to_active[] = {
 static const struct step idle_to_sleep[] = {
 	{ 1, { CMD_SENSE_OFF }, 40 },
 	{ 1, { CMD_SLEEP_IN }, 0 },
-	{ 2, { CMD_IDLE, 0x00 }, 0 },
+	{ 2, { CMD_IDLE, 0x00 }, 50 },
 };
 static const struct step sleep_to_active[] = { { 1, { CMD_SENSE_ON }, 30 },
 					       { 1, { CMD_SLEEP_OUT }, 0 } };
@@ -87,7 +91,12 @@ static volatile bool round_busy, was_down, palm_down, holding;
 static volatile uint32_t round_t, report_t;
 static const uint8_t events_cmd = CMD_EVENTS;
 static uint8_t report[HX852X_REPORT_LEN];
-static uint32_t attentions, errors, dropped, stalls;
+static uint32_t attentions, errors, dropped, stalls, esds, resets;
+static volatile unsigned fails;
+static volatile bool reset_due, drop_next;
+static const char *volatile fault;
+static volatile uint32_t reset_gap;
+static uint32_t reset_t;
 static bool present;
 static volatile enum mode mode;
 static enum mode want;
@@ -130,6 +139,21 @@ static void rearm(void)
 		gpio_irq_enable(GPIO_IRQ, true);
 }
 
+static void fail(const char *why, bool now)
+{
+	fault = why;
+	if (++fails >= FAILS_MAX || now) {
+		reset_due = true;
+		holding = true;
+	}
+}
+
+static void good(void)
+{
+	fails = 0;
+	reset_gap = 0;
+}
+
 static int scale(unsigned v, unsigned size)
 {
 	int s = (int)(v * size / HX852X_RANGE);
@@ -142,16 +166,23 @@ static void report_done(int err, void *ctx)
 {
 	if (err) {
 		errors++;
+		fail("i2c errors", false);
 		rearm();
 		return;
 	}
 	struct hx852x_report r;
 	hx852x_parse(report, &r);
-	if (r.bad) {
+	if (r.esd || (r.bad && !drop_next)) {
 		dropped++;
+		esds += r.esd;
+		fail(r.esd ? "0xed report" : "bad sums", r.esd);
+	}
+	if (r.esd || r.bad || drop_next) {
+		drop_next = false;
 		rearm();
 		return;
 	}
+	good();
 	report_t = time_ms();
 	const struct hx852x_point *f = hx852x_follow(&r, was_down ? cur_id : -1);
 	struct touch t = { TOUCH_NONE, last_x, last_y, false, 0 };
@@ -188,13 +219,23 @@ static void wake_done(int err, void *ctx)
 {
 	if (err) {
 		errors++;
+		fail("i2c errors", false);
+	} else if (hx852x_is_esd(report, HX852X_WAKE_LEN)) {
+		esds++;
+		dropped++;
+		drop_next = false;
+		fail("0xed report", true);
+	} else if (drop_next) {
+		drop_next = false;
 	} else if (hx852x_is_wake(report)) {
+		good();
 		struct touch t = { TOUCH_DOWN, last_x, last_y, true, 0 };
 		push(&t);
 		t.event = TOUCH_UP;
 		t.down = false;
 		push(&t);
 	} else {
+		good();
 		dropped++;
 	}
 	rearm();
@@ -212,6 +253,7 @@ static void start_round(void)
 	if (i2c_start(BUS, ADDR, &events_cmd, 1, report, idle ? HX852X_WAKE_LEN : HX852X_REPORT_LEN,
 		      idle ? wake_done : report_done, NULL)) {
 		errors++;
+		fail("i2c errors", false);
 		rearm();
 	}
 }
@@ -273,9 +315,9 @@ static void end_change(void)
 	seq = NULL;
 	uint32_t flags = irq_save();
 	mode = seq_to;
-	holding = false;
+	holding = reset_due;
 	wake_pin_touch(mode != SLEEP);
-	if (mode != SLEEP && !round_busy) {
+	if (!holding && mode != SLEEP && !round_busy) {
 		round_t = time_ms();
 		gpio_irq_enable(GPIO_IRQ, true);
 	}
@@ -286,15 +328,98 @@ static void end_change(void)
 
 static void change_poll(void)
 {
-	if (!seq || round_busy || time_ms() - step_t < step_wait)
+	if (!seq || reset_due || round_busy || time_ms() - step_t < step_wait)
 		return;
-	const struct step *s = &seq[seq_i];
-	if (i2c_xfer(BUS, ADDR, s->b, s->n, NULL, 0))
+	if (seq_i == seq_n) {
+		end_change();
+		return;
+	}
+	const struct step *s = &seq[seq_i++];
+	if (i2c_xfer(BUS, ADDR, s->b, s->n, NULL, 0)) {
 		errors++;
+		fail("a failed mode change", true);
+		return;
+	}
 	step_t = time_ms();
 	step_wait = s->ms;
-	if (++seq_i == seq_n)
+	if (seq_i == seq_n && !step_wait)
 		end_change();
+}
+
+static void pulse_reset(void)
+{
+	gpio_set(GPIO_RESET, 0);
+	wait_ms(RESET_MS);
+	gpio_set(GPIO_RESET, 1);
+	wait_ms(RESET_MS);
+}
+
+/* Reset held low while the supply comes up, then let go, with the
+ * vendor's waits. */
+static void power_on(void)
+{
+	gpio_set(GPIO_RESET, 0);
+	gpio_config(GPIO_RESET, 0, GPIO_OUTPUT, GPIO_PULL_NONE, 2);
+	if (board->touch_pins.ldo && regulator_on(board->touch_pins.ldo, board->touch_pins.ldo_uv))
+		log_printf("touch: ldo %u on not acknowledged\n", board->touch_pins.ldo);
+	pulse_reset();
+}
+
+static void command(uint8_t cmd, uint32_t ms)
+{
+	if (i2c_xfer(BUS, ADDR, &cmd, 1, NULL, 0))
+		errors++;
+	wait_ms(ms);
+}
+
+/* The vendor's start: sense on and out of sleep, back to sleep, and on
+ * again. */
+static void start(void)
+{
+	command(CMD_SENSE_ON, 30);
+	command(CMD_SLEEP_OUT, 50);
+	command(CMD_SENSE_OFF, 50);
+	command(CMD_SLEEP_IN, 50);
+	command(CMD_SENSE_ON, 30);
+	command(CMD_SLEEP_OUT, 50);
+}
+
+static void reset_poll(void)
+{
+	if (!reset_due || want == SLEEP || time_ms() - reset_t < reset_gap)
+		return;
+	uint32_t flags = irq_save();
+	if (round_busy) {
+		irq_restore(flags);
+		return;
+	}
+	holding = true;
+	gpio_irq_enable(GPIO_IRQ, false);
+	irq_restore(flags);
+	log_printf("touch: reset %lu after %s (%u in a row, errors %lu, dropped %lu, 0xed %lu)\n",
+		   resets + 1, fault, fails, errors, dropped, esds);
+	release();
+	seq = NULL;
+	pulse_reset();
+	uint32_t before = errors;
+	start();
+	resets++;
+	reset_t = time_ms();
+	reset_gap = !reset_gap                       ? RESET_GAP_MS :
+		    reset_gap * 2 > RESET_GAP_MAX_MS ? RESET_GAP_MAX_MS :
+						       reset_gap * 2;
+	if (errors != before) {
+		log_printf("touch: %lu commands failed after reset\n", errors - before);
+		fail("a failed start", true);
+		return;
+	}
+	flags = irq_save();
+	fails = 0;
+	drop_next = !gpio_get(GPIO_IRQ);
+	reset_due = false;
+	irq_restore(flags);
+	seq_to = ACTIVE;
+	end_change();
 }
 
 static void hx852x_sleep(bool on, bool wakes)
@@ -312,6 +437,10 @@ static uint32_t hx852x_next_ms(void)
 	if (!present)
 		return UINT32_MAX;
 	uint32_t now = time_ms();
+	if (reset_due)
+		return round_busy    ? 1 :
+		       want == SLEEP ? UINT32_MAX :
+				       ms_left(reset_t, reset_gap, now);
 	if (seq)
 		return round_busy ? 1 : ms_left(step_t, step_wait, now);
 	return was_down || palm_down ? ms_left(report_t, LIFT_MS, now) : UINT32_MAX;
@@ -337,6 +466,7 @@ static void fake_poll(void)
 static bool hx852x_poll(struct touch *t)
 {
 	i2c_poll(BUS);
+	reset_poll();
 	change_poll();
 	stall_poll();
 	if (present && mode == ACTIVE && (was_down || palm_down) && !round_busy &&
@@ -359,26 +489,6 @@ static void hx852x_stats(uint32_t *att, uint32_t *err)
 	*err = errors + dropped;
 }
 
-/* Reset held low while the supply comes up, then let go, with the
- * vendor's waits. */
-static void power_on(void)
-{
-	gpio_set(GPIO_RESET, 0);
-	gpio_config(GPIO_RESET, 0, GPIO_OUTPUT, GPIO_PULL_NONE, 2);
-	if (board->touch_pins.ldo && regulator_on(board->touch_pins.ldo, board->touch_pins.ldo_uv))
-		log_printf("touch: ldo %u on not acknowledged\n", board->touch_pins.ldo);
-	wait_ms(RESET_MS);
-	gpio_set(GPIO_RESET, 1);
-	wait_ms(RESET_MS);
-}
-
-static void command(uint8_t cmd, uint32_t ms)
-{
-	if (i2c_xfer(BUS, ADDR, &cmd, 1, NULL, 0))
-		errors++;
-	wait_ms(ms);
-}
-
 static bool hx852x_init(void)
 {
 	gpio_config(GPIO_IRQ, 0, GPIO_INPUT, GPIO_PULL_UP, 2);
@@ -397,14 +507,7 @@ static bool hx852x_init(void)
 	rd(CMD_FW_MAJ, &maj, 1);
 	rd(CMD_FW_MIN, &min, 1);
 	rd(CMD_CONFIG, &cfg, 1);
-	/* The vendor's start: sense on and out of sleep, back to sleep, and
-	 * on again. */
-	command(CMD_SENSE_ON, 30);
-	command(CMD_SLEEP_OUT, 50);
-	command(CMD_SENSE_OFF, 50);
-	command(CMD_SLEEP_IN, 50);
-	command(CMD_SENSE_ON, 30);
-	command(CMD_SLEEP_OUT, 50);
+	start();
 	log_printf("touch: HX852%02xES firmware %02x.%02x, config %02x, irq gpio %u\n", id[2], maj,
 		   min, cfg, gpio_get(GPIO_IRQ));
 

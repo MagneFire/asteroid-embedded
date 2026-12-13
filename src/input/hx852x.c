@@ -20,6 +20,7 @@ void hx852x_parse(const uint8_t *buf, struct hx852x_report *r)
 		sum = (uint8_t)(sum + buf[i]);
 	if (sum) {
 		r->bad = true;
+		r->esd = hx852x_is_esd(buf, HX852X_REPORT_LEN);
 		return;
 	}
 	unsigned count = buf[COUNT] == 0xff ? 0 : buf[COUNT] & 0x0f;
@@ -49,4 +50,12 @@ const struct hx852x_point *hx852x_follow(const struct hx852x_report *r, int id)
 bool hx852x_is_wake(const uint8_t *buf)
 {
 	return !memcmp(buf, "Wake", HX852X_WAKE_LEN);
+}
+
+bool hx852x_is_esd(const uint8_t *buf, unsigned n)
+{
+	for (unsigned i = 0; i < n; i++)
+		if (buf[i] != 0xed)
+			return false;
+	return true;
 }
