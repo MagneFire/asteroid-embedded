@@ -107,6 +107,7 @@ host_test(sgx_stack
   SOURCES src/gpu/sgx_compose.c src/gpu/soft.c src/gpu/sgx_draw.c src/gpu/sgx_scene_data.c src/gpu/sgx_image.c)
 host_test(sgx_paint SOURCES src/gpu/sgx_paint.c src/gpu/soft.c)
 host_test(board SOURCES src/board/detect.c ${QCOM_BOARD_SRCS} src/sensors/m4_proto.c src/lib/fdt.c
+  src/input/tma525_proto.c
   ARGS ${B}/smelt.dtb ${B}/sturgeon.dtb ${B}/dory.dtb ${B}/catfish.dtb ${B}/swift.dtb ${B}/lenok.dtb
        ${B}/narwhal.dtb ${B}/sawfish.dtb ${B}/bootargs.dtb ${B}/ray.dtb ${B}/firefish.dtb ${B}/bootargs_ray.dtb
        ${B}/beluga_ap.dtb ${B}/bootargs-beluga.dtb

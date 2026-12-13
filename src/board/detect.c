@@ -25,6 +25,7 @@
 #include <string.h>
 #include "asteroid.h"
 #include "display/display.h"
+#include "input/tma525_proto.h"
 #include "lib/fdt.h"
 #include "soc/max17050.h"
 
@@ -109,6 +110,25 @@ static const struct board *beluga_size(const void *fdt, uint32_t *w, uint32_t *h
 	beluga_unsure.name = "beluga?";
 	beluga_unsure.gauge = small->gauge;
 	return &beluga_unsure;
+}
+
+void board_check_touch(const struct tma525_sysinfo *s)
+{
+	const struct board *small = &board_beluga_ap_41, *big = &board_beluga_ap, *b = NULL;
+	if (board != small && board != big)
+		return;
+	if (tma525_fits_panel(s, small->panel.width, small->panel.height))
+		b = small;
+	else if (tma525_fits_panel(s, big->panel.width, big->panel.height))
+		b = big;
+	if (b && b->panel.width == board->panel.width && b->panel.height == board->panel.height)
+		log_printf("board: touch %ux%u agrees with %s\n", s->res_x, s->res_y, board->name);
+	else if (b)
+		log_printf("board: warning: touch %ux%u is %s's, keeping %s by %s\n", s->res_x,
+			   s->res_y, b->name, board->name, board_detected_by);
+	else
+		log_printf("board: touch %ux%u fits neither size, keeping %s\n", s->res_x, s->res_y,
+			   board->name);
 }
 
 static const struct board *by_panel(uint32_t w, uint32_t h)

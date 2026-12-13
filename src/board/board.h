@@ -17,6 +17,7 @@ struct pm660_cell;
 struct m4_variant;
 struct tsl258x_profile;
 struct lux_hysteresis;
+struct tma525_sysinfo;
 
 /* An I2C device: its bus and, where the SoC routes them by hand, the pins
  * and their function. */
@@ -793,4 +794,7 @@ void board_detect(uint32_t machtype, const void *fdt);
 const char *boot_args(void);
 /* The value of a kept key, given with its '='; NULL without one. */
 const char *boot_arg(const char *key);
+/* Logs whether the TMA525's resolution agrees with the board picked; the
+ * board stays. */
+void board_check_touch(const struct tma525_sysinfo *s);
 #endif

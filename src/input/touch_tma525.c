@@ -1,23 +1,20 @@
-/* Cypress TMA525B on beluga and CS445A on sawfish, in their packet
- * protocol over I2C: a report starts with its length, little-endian, and
- * a read from the start gives the whole of it. Report 1 is the touches:
- * their count in byte 5, the records from byte 7, 10 bytes each, the
- * first finger's tip in bit 7 of its byte 1, its event in bits 5-6
- * (none: nothing to take), and the controller's y then x in bytes 2-5,
- * or x then y where the board says so, on a grid over the whole glass
- * that the board can give as smaller than the panel. Beluga's stock
- * switches it to its easy wake mode after reset; that reports touches on
- * a coarse grid, so only its switch back before letting go of the
- * controller is done here. The line going low says a report is waiting;
- * the interrupt only marks it, and the read is done from the main loop,
- * where the bus's other users are. */
+/* Cypress TMA525B on beluga, run by either of its processors, and CS445A
+ * on sawfish, in their packet protocol over I2C: a report starts with its
+ * length, little-endian, and a read from the start gives the whole of it.
+ * Report 1 is the touches: their count in byte 5, the records from byte 7,
+ * 10 bytes each, the first finger's tip in bit 7 of its byte 1, its event
+ * in bits 5-6 (none: nothing to take), and the controller's y then x in
+ * bytes 2-5, or x then y where the board says so, on a grid over the
+ * whole glass that the board can give as smaller than the panel. Beluga's
+ * stock switches it to its easy wake mode after reset; that reports
+ * touches on a coarse grid, so only its switch back before letting go of
+ * the controller is done here. The line going low says a report is
+ * waiting; the interrupt only marks it, and the read is done from the
+ * main loop, where the bus's other users are. */
 #include "asteroid.h"
 #include "display/display.h"
 #include "input/touch.h"
 #include "input/tma525_proto.h"
-#ifdef SOC_BOARD_BY_TOUCH
-#include "detect.h"
-#endif
 
 #define BUS           (board->touch_pins.i2c.bus)
 #define ADDR          (board->touch_pins.i2c.addr)
@@ -114,9 +111,7 @@ static void check_size(void)
 	if (have) {
 		log_printf("touch: TMA525 %ux%u, %ux%u electrodes, panel id %02x, revision %08lx\n",
 			   s.res_x, s.res_y, s.electrodes_x, s.electrodes_y, s.panel_id, s.revctrl);
-#ifdef SOC_BOARD_BY_TOUCH
 		board_check_touch(&s);
-#endif
 	} else
 		log_printf("touch: no system information from the TMA525\n");
 	enum tma525_grid_from f = tma525_grid(have ? &s : NULL, board->touch_pins.grid_w,

@@ -16,7 +16,4 @@ const struct board *board_by_panel_id(const uint8_t raw[3][2], enum rm69090_fram
 enum rm69090_framing board_detect_panel(const uint8_t raw[3][2]);
 /* The size whose panel the touch controller's resolution fits, or NULL. */
 const struct board *board_by_touch(const struct tma525_sysinfo *s);
-/* Logs whether the touch controller agrees with the board picked; the
- * board stays. */
-void board_check_touch(const struct tma525_sysinfo *s);
 #endif
