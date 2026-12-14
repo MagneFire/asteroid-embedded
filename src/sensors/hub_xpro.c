@@ -15,6 +15,7 @@
 #include "asteroid.h"
 #include "fusion.h"
 #include "hub.h"
+#include "display/display.h"
 #include "storage/storage.h"
 #include "xpro_proto.h"
 
@@ -37,6 +38,14 @@
 #define LIGHT_MS         200
 #define COMPASS_MS       50
 #define GYRO_RAD_PER_LSB 0.0012211112f
+/* What the vendor's daemon sends: its theme, the panel and its default
+ * battery thresholds. */
+#define ULPM_STYLE  1
+#define ULPM_DEPTH  8
+#define ULPM_SIZE   390
+#define ULPM_OFF_MV 2999
+#define ULPM_LOW_MV 3154
+#define ULPM_NONE   (-2)
 
 enum state {
 	S_OFF,
@@ -45,7 +54,8 @@ enum state {
 	S_PARAMETER,
 	S_TIME,
 	S_READY,
-	S_FAILED
+	S_FAILED,
+	S_TIMEPIECE
 };
 
 enum {
@@ -108,6 +118,7 @@ static int mag_status = -1;
 static struct fusion fusion;
 static uint32_t compass_t;
 static int wear_state = -1, wear_raw = -1;
+static int64_t ulpm_result = ULPM_NONE;
 
 static uint32_t le32(const uint8_t *p)
 {
@@ -440,6 +451,10 @@ static void message(void)
 		refusals++;
 		log_printf("hub: %02x %02x refused (%lu)\n", rx.svc, rx.cmd, (unsigned long)result);
 	}
+	if (rx.svc == XPRO_SVC_SENSOR && rx.cmd == XPRO_SNS_SET_ULPM) {
+		ulpm_result = result;
+		return;
+	}
 	if (state == S_PARAMETER && rx.svc == XPRO_SVC_SENSOR && rx.cmd == XPRO_SNS_PARAMETER) {
 		if (++parameter < ARRAY_SIZE(parameters)) {
 			tries = 0;
@@ -517,7 +532,7 @@ static bool xpro_init(void)
 
 static void xpro_poll(void)
 {
-	if (state == S_OFF || state == S_FAILED)
+	if (state == S_OFF || state == S_FAILED || state == S_TIMEPIECE)
 		return;
 	if (state == S_BOOT) {
 		if (time_ms() - state_t >= BOOT_MS) {
@@ -655,7 +670,7 @@ static int xpro_on_wrist(void)
 
 static bool xpro_can_sleep(void)
 {
-	if (state == S_OFF || state == S_FAILED)
+	if (state == S_OFF || state == S_FAILED || state == S_TIMEPIECE)
 		return true;
 	return state == S_READY && !data_irq && !gpio_get(PINS.mcu_wake);
 }
@@ -682,7 +697,7 @@ static void xpro_asleep(bool asleep)
 static void xpro_status(say_fn say)
 {
 	static const char *const names[] = { "off",  "booting", "version", "parameter",
-					     "time", "ready",   "failed" };
+					     "time", "ready",   "failed",  "timepiece" };
 	say("hub: %s, version %s, %lu frames, %lu bad, %lu messages, %lu reports, %lu refused, write/read timeouts %lu/%lu\n",
 	    names[state], version[0] ? version : "?", frames, bad_frames, messages, reports,
 	    refusals, write_timeouts, read_timeouts);
@@ -699,6 +714,59 @@ static void xpro_status(say_fn say)
 		    compass_wanted ? "on" : "off", (int)mag[0], (int)mag[1], (int)mag[2],
 		    mag_status, have ? (int)out[0] : -1);
 	}
+}
+
+/* The vendor's Watch Mode: the hub resets and drives the panel itself
+ * before it replies, so nothing here may touch the panel from the
+ * request on, nor after no reply. After the reply the hub lets go of
+ * the link lines. */
+static bool xpro_timepiece(void)
+{
+	if (state != S_READY) {
+		log_printf("hub: not ready, no timepiece\n");
+		return false;
+	}
+	/* Watch Mode keeps the raise only with wrist tilt open as it
+	 * starts; it opens no sensor itself. */
+	bool tilt = wanted & W_TILT;
+	if (setting_get(SETTING_TILT) != TILT_OFF) {
+		uint32_t r = refusals;
+		want(W_TILT, true);
+		if (!(on & W_TILT) || refusals != r)
+			log_printf("hub: wrist tilt not on, no raise in timepiece\n");
+	}
+	uint8_t p[32];
+	unsigned n = xpro_ulpm_request(p, ULPM_STYLE, ULPM_DEPTH, ULPM_SIZE, ULPM_SIZE, ULPM_OFF_MV,
+				       ULPM_LOW_MV);
+	ulpm_result = ULPM_NONE;
+	display_release();
+	if (send(XPRO_SVC_SENSOR, XPRO_SNS_SET_ULPM, p, n)) {
+		display_take_back();
+		want(W_TILT, tilt);
+		return false;
+	}
+	for (uint32_t t0 = time_ms(); ulpm_result == ULPM_NONE && time_ms() - t0 < REPLY_MS;) {
+		wdt_feed();
+		receive();
+		if (ulpm_result == ULPM_NONE)
+			delay_ms(1);
+	}
+	if (ulpm_result == ULPM_NONE) {
+		log_printf("hub: no watch mode reply, it may have the panel\n");
+	} else if (ulpm_result != XPRO_RESULT_OK) {
+		if (ulpm_result < 0)
+			log_printf("hub: watch mode reply without a result\n");
+		else
+			log_printf("hub: watch mode refused (%ld)\n", (long)ulpm_result);
+		display_take_back();
+		want(W_TILT, tilt);
+		return false;
+	}
+	gpio_irq_enable(PINS.mcu_wake, false);
+	gpio_irq_enable(PINS.gesture, false);
+	enter(S_TIMEPIECE);
+	log_printf("hub: timepiece\n");
+	return true;
 }
 
 static bool xpro_light_init(void)
@@ -753,4 +821,5 @@ const struct hub_driver hub_xpro = {
 	.sleep = xpro_sleep,
 	.asleep = xpro_asleep,
 	.status = xpro_status,
+	.timepiece = xpro_timepiece,
 };

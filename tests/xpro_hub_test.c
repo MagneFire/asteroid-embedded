@@ -1,0 +1,324 @@
+/* sawfish's hub driver against a played hub that answers every request,
+ * for the Timepiece hand-over: the panel, the state and the hub's
+ * interrupts after each answer to the watch mode request, and wrist
+ * tilt open when the request arrives. */
+#include <stdarg.h>
+#include <string.h>
+#include "sensors/hub.h"
+#include "sensors/xpro_proto.h"
+#include "display/display.h"
+#include "storage/storage.h"
+#include "check.h"
+
+#define WAKE_MCU   49
+#define MCU_WAKE   50
+#define READ_SYNC  36
+#define WRITE_SYNC 14
+#define GESTURE    31
+#define PINS       128
+
+static const struct board test_board = {
+	.hub = &hub_xpro,
+	.hub_pins = { .spi = 4,
+		      .gpio = 12,
+		      .func = 1,
+		      .wake_mcu = WAKE_MCU,
+		      .mcu_wake = MCU_WAKE,
+		      .read_sync = READ_SYNC,
+		      .write_sync = WRITE_SYNC,
+		      .reset = 99,
+		      .boot0 = 41,
+		      .sensor_power = 98,
+		      .ap_status = 26,
+		      .gesture = GESTURE },
+};
+const struct board *board = &test_board;
+
+static uint64_t now_us;
+static unsigned levels[PINS];
+static bool irq_on[PINS];
+static void (*irq_fn[PINS])(unsigned);
+
+/* How the hub answers the watch mode request, and whether it takes
+ * writes at all. */
+static enum {
+	ULPM_OK,
+	ULPM_REFUSED,
+	ULPM_SILENT,
+	ULPM_BARE
+} ulpm;
+
+static bool deaf, refuse_tilt;
+static bool tilt_open, tilt_at_ulpm;
+static unsigned tilt_option;
+static int tilt_setting = TILT_WAKE;
+static unsigned ulpm_requests;
+static uint8_t queue[8][XPRO_FRAME];
+static unsigned q_n;
+
+static bool released;
+static unsigned take_backs;
+static char logged[2048];
+
+uint32_t time_ms(void)
+{
+	return (uint32_t)(now_us / 1000);
+}
+
+uint32_t time_us(void)
+{
+	return (uint32_t)now_us++;
+}
+
+int setting_get(enum setting s)
+{
+	return s == SETTING_TILT ? tilt_setting : 0;
+}
+
+void delay_us(uint32_t us)
+{
+	now_us += us;
+}
+
+void delay_ms(uint32_t ms)
+{
+	now_us += (uint64_t)ms * 1000;
+}
+
+void log_printf(const char *fmt, ...)
+{
+	size_t n = strlen(logged);
+	va_list ap;
+	va_start(ap, fmt);
+	vsnprintf(logged + n, sizeof logged - n, fmt, ap);
+	va_end(ap);
+}
+
+uint32_t rtc_read(void)
+{
+	return 1764763200;
+}
+
+int storage_read_file(const char *part, const char *path, void *buf, uint32_t len)
+{
+	return -1;
+}
+
+void display_release(void)
+{
+	released = true;
+}
+
+void display_take_back(void)
+{
+	released = false;
+	take_backs++;
+}
+
+int spi_init(unsigned qup, const uint8_t pins[3], unsigned func, unsigned mode, uint32_t hz)
+{
+	return 0;
+}
+
+void gpio_irq_config(unsigned n, unsigned type, void (*fn)(unsigned n))
+{
+	irq_fn[n] = fn;
+}
+
+void gpio_irq_enable(unsigned n, bool on)
+{
+	irq_on[n] = on;
+}
+
+void gpio_irq_ack(unsigned n)
+{
+}
+
+void wake_pin(unsigned pin, bool on, bool high)
+{
+}
+
+unsigned gpio_get(unsigned n)
+{
+	return levels[n];
+}
+
+static void hub_raise(void)
+{
+	levels[MCU_WAKE] = 1;
+	if (irq_on[MCU_WAKE] && irq_fn[MCU_WAKE])
+		irq_fn[MCU_WAKE](MCU_WAKE);
+}
+
+/* The hub takes a write while the AP's wake line is up, and has a frame
+ * for each one queued while its own wake line is up. */
+void gpio_set(unsigned n, unsigned v)
+{
+	levels[n] = v;
+	if (n == WAKE_MCU)
+		levels[WRITE_SYNC] = v && !deaf;
+	if (n == READ_SYNC && v)
+		levels[MCU_WAKE] = 0;
+	if (n == READ_SYNC && !v && q_n)
+		hub_raise();
+}
+
+static void reply(uint8_t svc, uint8_t cmd, const uint8_t *data, unsigned n)
+{
+	uint8_t *f = queue[q_n++];
+	uint8_t *b = f + XPRO_HEADER;
+	unsigned k = 0;
+	memset(f, 0, XPRO_FRAME);
+	f[0] = XPRO_TO_AP;
+	f[1] = XPRO_SOF;
+	b[k++] = XPRO_SINGLE;
+	b[k++] = svc;
+	b[k++] = cmd;
+	memcpy(b + k, data, n);
+	k += n;
+	f[2] = (uint8_t)(k >> 8);
+	f[3] = (uint8_t)k;
+	uint16_t c = xpro_crc16(f + 1, k + 3);
+	b[k] = (uint8_t)(c >> 8);
+	b[k + 1] = (uint8_t)c;
+	hub_raise();
+}
+
+static void result(uint8_t svc, uint8_t cmd, uint32_t r)
+{
+	const uint8_t t[] = { XPRO_TAG_RESULT, 4, r >> 24, r >> 16, r >> 8, r };
+	reply(svc, cmd, t, sizeof t);
+}
+
+int spi_xfer(unsigned qup, const uint8_t *tx, uint8_t *rx, unsigned n)
+{
+	if (!tx) {
+		memset(rx, 0, n);
+		if (q_n) {
+			memcpy(rx, queue[0], XPRO_FRAME);
+			memmove(queue[0], queue[1], --q_n * XPRO_FRAME);
+		}
+		return 0;
+	}
+	uint8_t svc = tx[XPRO_HEADER + 1], cmd = tx[XPRO_HEADER + 2];
+	/* The container's sensor and, for an activation, its option. */
+	const uint8_t *req = tx + XPRO_HEADER + 3;
+	bool tilt = svc == XPRO_SVC_SENSOR && req[4] == XPRO_WRIST_TILT;
+	if (svc == XPRO_SVC_DEVICE && cmd == XPRO_DEV_VERSION) {
+		const uint8_t t[] = { XPRO_TAG_VERSION, 6, '3', '.', '1', '.', '5', '2' };
+		reply(svc, cmd, t, sizeof t);
+	} else if (tilt && cmd == XPRO_SNS_ACTIVATE) {
+		tilt_open = !refuse_tilt;
+		tilt_option = req[10];
+		result(svc, cmd, refuse_tilt ? 100001 : XPRO_RESULT_OK);
+	} else if (svc == XPRO_SVC_SENSOR && cmd == XPRO_SNS_SET_ULPM) {
+		ulpm_requests++;
+		tilt_at_ulpm = tilt_open;
+		if (ulpm == ULPM_OK)
+			result(svc, cmd, XPRO_RESULT_OK);
+		else if (ulpm == ULPM_REFUSED)
+			result(svc, cmd, 100001);
+		else if (ulpm == ULPM_BARE)
+			reply(svc, cmd, NULL, 0);
+	} else {
+		if (tilt && cmd == XPRO_SNS_DEACTIVATE)
+			tilt_open = false;
+		result(svc, cmd, XPRO_RESULT_OK);
+	}
+	return 0;
+}
+
+static char status[256];
+
+static void __attribute__((format(printf, 1, 2))) say(const char *fmt, ...)
+{
+	if (status[0])
+		return;
+	va_list ap;
+	va_start(ap, fmt);
+	vsnprintf(status, sizeof status, fmt, ap);
+	va_end(ap);
+}
+
+static bool in_state(const char *s)
+{
+	status[0] = 0;
+	board->hub->status(say);
+	return !strncmp(status + 5, s, strlen(s)) && status[5 + strlen(s)] == ',';
+}
+
+static void run(uint32_t ms)
+{
+	for (uint64_t end = now_us + (uint64_t)ms * 1000; now_us < end; now_us += 1000)
+		board->hub->poll();
+}
+
+/* With the screen awake, as Settings starts Timepiece, tilt is off. */
+static void start(void)
+{
+	CHECK(board->hub->init());
+	run(1500);
+	CHECK(in_state("ready"));
+	CHECK(board->hub->tilt_on(false) && !tilt_open);
+}
+
+/* An answer other than OK gives the panel back and leaves the hub as it
+ * was, tilt off again; no answer leaves the panel with the hub, which
+ * may have it. Wrist tilt is open at the request unless tilt-to-wake is
+ * off or the hub would not open it. */
+static void timepiece(int mode, bool want, const char *state)
+{
+	unsigned requests = ulpm_requests, backs = take_backs;
+	ulpm = mode;
+	logged[0] = 0;
+	tilt_at_ulpm = false;
+	tilt_option = 0;
+	CHECK(board->hub->timepiece() == want);
+	CHECK(ulpm_requests == requests + !deaf);
+	CHECK(released == want && take_backs == backs + !want);
+	CHECK(in_state(state));
+	CHECK(irq_on[MCU_WAKE] == !want && irq_on[GESTURE] == !want);
+	bool raise = tilt_setting != TILT_OFF && !refuse_tilt && !deaf;
+	CHECK(tilt_at_ulpm == (raise && ulpm_requests > requests));
+	CHECK(!raise || tilt_option == 1);
+	CHECK(tilt_open == (want && raise));
+}
+
+int main(void)
+{
+	CHECK(!board->hub->timepiece());
+	CHECK(!released && !ulpm_requests && !take_backs);
+
+	start();
+	timepiece(ULPM_REFUSED, false, "ready");
+	CHECK(strstr(logged, "refused (100001)"));
+	timepiece(ULPM_BARE, false, "ready");
+	CHECK(strstr(logged, "without a result") && !strstr(logged, "refused"));
+	deaf = true;
+	timepiece(ULPM_OK, false, "ready");
+	deaf = false;
+	timepiece(ULPM_OK, true, "timepiece");
+
+	start();
+	released = false;
+	timepiece(ULPM_SILENT, true, "timepiece");
+	CHECK(strstr(logged, "no watch mode reply"));
+
+	start();
+	tilt_setting = TILT_OFF;
+	released = false;
+	timepiece(ULPM_OK, true, "timepiece");
+	CHECK(!strstr(logged, "wrist tilt"));
+	tilt_setting = TILT_FACE;
+
+	start();
+	refuse_tilt = true;
+	released = false;
+	timepiece(ULPM_OK, true, "timepiece");
+	CHECK(strstr(logged, "wrist tilt not on"));
+	refuse_tilt = false;
+
+	if (failures)
+		printf("%d failures\n", failures);
+	return failures != 0;
+}
