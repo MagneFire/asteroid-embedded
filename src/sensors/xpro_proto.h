@@ -42,6 +42,7 @@
 #define XPRO_SNS_BATCH      0x04
 #define XPRO_SNS_FLUSH      0x05
 #define XPRO_SNS_PARAMETER  0x06
+#define XPRO_SNS_SET_ULPM   0x0a
 #define XPRO_SNS_REPORT     0x81
 
 #define XPRO_ACCEL        0x00
@@ -115,6 +116,11 @@ unsigned xpro_sensor_request(uint8_t *out, uint8_t sensor);
 unsigned xpro_activate_request(uint8_t *out, uint8_t sensor, uint8_t option);
 unsigned xpro_batch_request(uint8_t *out, uint8_t sensor, uint32_t period_ms, uint32_t timeout_ms);
 unsigned xpro_parameter_request(uint8_t *out, uint8_t sensor, const uint8_t *v, uint8_t len);
+/* Watch mode: the hub takes the panel and shows the time with the AP
+ * off, in a theme of the given style, colour depth and size, and powers
+ * itself off below off_mv. */
+unsigned xpro_ulpm_request(uint8_t *out, uint8_t style, uint8_t depth, uint16_t width,
+			   uint16_t height, uint16_t off_mv, uint16_t low_mv);
 
 /* The result code of a reply, in it or in its container; -1 if none. */
 int64_t xpro_result(const uint8_t *p, unsigned n);

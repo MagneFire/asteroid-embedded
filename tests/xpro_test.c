@@ -92,6 +92,11 @@ static void test_requests(void)
 	request("parameter", XPRO_SVC_SENSOR, XPRO_SNS_PARAMETER, pl, n,
 		"21 5a 00 15 00 15 06 81 10 02 01 05 03 01 00 04 08 fa 00 00 00 01 00 00 00 0f d3");
 
+	n = xpro_ulpm_request(pl, 1, 8, 390, 390, 2999, 3154);
+	request("ulpm", XPRO_SVC_SENSOR, XPRO_SNS_SET_ULPM, pl, n,
+		"21 5a 00 1b 00 15 0a 81 16 02 01 01 03 01 08 04 02 01 86 05 02 01 86 06 02 0b b7 "
+		"07 02 0c 52 d7 a7");
+
 	uint8_t f[XPRO_FRAME];
 	CHECK(xpro_encode(f, XPRO_SVC_SENSOR, 1, pl, XPRO_PAYLOAD_MAX) == XPRO_FRAME);
 	CHECK(f[2] == 0 && f[3] == XPRO_BODY_MAX);

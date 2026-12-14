@@ -209,6 +209,27 @@ unsigned xpro_parameter_request(uint8_t *out, uint8_t sensor, const uint8_t *v, 
 	return sensor_request(out, sensor, more, 2u + len);
 }
 
+unsigned xpro_ulpm_request(uint8_t *out, uint8_t style, uint8_t depth, uint16_t width,
+			   uint16_t height, uint16_t off_mv, uint16_t low_mv)
+{
+	uint8_t *t = out + 2;
+	t[0] = 2;
+	t[1] = 1;
+	t[2] = style;
+	t[3] = 3;
+	t[4] = 1;
+	t[5] = depth;
+	const uint16_t v[4] = { width, height, off_mv, low_mv };
+	for (unsigned i = 0; i < 4; i++) {
+		t[6 + 4 * i] = (uint8_t)(4 + i);
+		t[7 + 4 * i] = 2;
+		put_be(t + 8 + 4 * i, v[i], 2);
+	}
+	out[0] = XPRO_TAG_CONTAINER;
+	out[1] = 22;
+	return 24;
+}
+
 int64_t xpro_result(const uint8_t *p, unsigned n)
 {
 	const uint8_t *end = p + n;
