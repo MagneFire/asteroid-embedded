@@ -911,10 +911,10 @@ static void nanohub_screen(bool on)
  * watch off, the idle workout frame, then BAND, in which it shows the
  * time, date, battery and steps until the next boot. */
 
-static void nanohub_timepiece(void)
+static bool nanohub_timepiece(void)
 {
 	if (!started)
-		return;
+		return false;
 	ending = true;
 	mask_update();
 	want_tilt = want_hr = want_accel = false;
@@ -935,6 +935,7 @@ static void nanohub_timepiece(void)
 	log_erase();
 	set_mode(MODE_BAND);
 	log_printf("hub: timepiece\n");
+	return true;
 }
 
 /* The workout frame of the hub's display (frame 6: time, heart rate,

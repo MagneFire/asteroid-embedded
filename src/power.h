@@ -36,7 +36,8 @@ void power_tick(void);
  * the second's tick. */
 void power_idle(uint32_t app_next_ms, const char *why, bool precise);
 void power_rest(uint32_t next_ms);
-void power_timepiece(void) __attribute__((noreturn));
+/* Returns only if the hub did not take it on. */
+void power_timepiece(void);
 uint32_t power_wakeups(void);
 /* What ended the sleeps since the last call, most first. */
 const char *power_woke_by(void);

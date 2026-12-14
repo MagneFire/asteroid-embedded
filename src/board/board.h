@@ -135,8 +135,9 @@ struct hub_driver {
 	 * one was just asked for. */
 	void (*poll_gauge)(bool now);
 	/* Leave the hub showing the time on its own display, before the
-	 * watch powers off. */
-	void (*timepiece)(void);
+	 * watch powers off; false if it surely did not take it on, which
+	 * keeps the watch on. */
+	bool (*timepiece)(void);
 	/* Before a reboot or power off. */
 	void (*power_off)(void);
 	/* A workout for the hub's display while the screen is off: running

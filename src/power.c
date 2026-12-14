@@ -1143,7 +1143,10 @@ uint32_t power_slept_ms(uint32_t now)
  * and pulling the cable powers it off for real. */
 void power_timepiece(void)
 {
-	hub_timepiece();
+	if (!hub_timepiece()) {
+		log_printf("timepiece: the hub did not take it on, staying on\n");
+		return;
+	}
 	if (!batt_cable()) {
 		power_off_arm();
 		reboot();

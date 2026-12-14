@@ -577,13 +577,17 @@ static void timepiece_tests(void)
 {
 	CHECK(board->hub->init());
 	run(50);
+	unsigned before = got_n;
+	panel_released = false;
+	CHECK(!board->hub->timepiece());
+	CHECK(got_n == before && !panel_released);
 	stage_reply(PROTO_MODE_NORMAL);
 	run(50);
 	board->hub->heart_rate_on(true);
 	run(50);
 	unsigned from = got_n;
 	panel_on = panel_shown = false;
-	board->hub->timepiece();
+	CHECK(board->hub->timepiece());
 	struct proto_sns_cmd c;
 	int hr = find_cmd(PROTO_SNS_ACTIVATE, PROTO_SNS_HEART_RATE, &c, from);
 	CHECK(hr >= 0 && !c.enable);
@@ -599,6 +603,22 @@ static void timepiece_tests(void)
 	from = got_n;
 	hub_power_off();
 	CHECK(find(WIRE_CHAN_DATA, PROTO_POWER_OFF, from) < 0 && got_n == from);
+}
+
+/* A 375 that may or may not have reached the MCU still powers off, as
+ * before, with the panel kept. */
+static void wristband_lost_tests(void)
+{
+	CHECK(board->hub->init());
+	run(50);
+	stage_reply(PROTO_MODE_NORMAL);
+	run(50);
+	unsigned from = got_n;
+	panel_released = false;
+	alive = false;
+	CHECK(board->hub->timepiece());
+	CHECK(find(WIRE_CHAN_DATA, PROTO_WRISTBAND, from) < 0 && !panel_released);
+	alive = true;
 }
 
 void hub_power_off(void)
@@ -617,6 +637,7 @@ int main(void)
 	dead_tests();
 	power_off_tests();
 	timepiece_tests();
+	wristband_lost_tests();
 	if (failures)
 		printf("%d failures\n", failures);
 	return failures != 0;

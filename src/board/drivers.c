@@ -560,10 +560,9 @@ void hub_workout(bool running, uint32_t seconds, uint32_t distance_m, uint32_t k
 		board->hub->workout(running, seconds, distance_m, kcal);
 }
 
-void hub_timepiece(void)
+bool hub_timepiece(void)
 {
-	if (HUB(timepiece))
-		board->hub->timepiece();
+	return HUB(timepiece) && board->hub->timepiece();
 }
 
 void hub_power_off(void)

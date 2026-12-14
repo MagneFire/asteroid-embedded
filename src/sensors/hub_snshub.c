@@ -813,11 +813,11 @@ static bool send_wristband(void)
  * over: the sensors off, the battery level, then 375 with the panel
  * awake, which the MCU takes over at once and gives no 377 for. The
  * MCU keeps showing the time from then on, so no 374 follows. */
-static void snshub_timepiece(void)
+static bool snshub_timepiece(void)
 {
 	if (!started || hello != H_READY) {
 		log_printf("snshub: MCU not ready, no timepiece\n");
-		return;
+		return false;
 	}
 	for (unsigned i = 0; i < SUBS; i++)
 		subs[i].want = false;
@@ -834,13 +834,14 @@ static void snshub_timepiece(void)
 	if (!send_wristband()) {
 		delay_ms(RETRY_MS);
 		if (!send_wristband()) {
-			log_printf("snshub: wristband mode not sent\n");
+			log_printf("snshub: wristband mode not sent, powering off anyway\n");
 			hello = H_READY;
-			return;
+			return true;
 		}
 	}
 	display_release();
 	log_printf("snshub: timepiece\n");
+	return true;
 }
 
 static void snshub_status(say_fn say)

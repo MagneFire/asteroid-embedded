@@ -1355,8 +1355,8 @@ static void cmd_hub(const char *args)
 			say("hub: no timepiece on this watch\n");
 			return;
 		}
-		say("hub: timepiece, powering off\n");
 		action_setting_toggled(UI_TIMEPIECE);
+		say("hub: timepiece refused, staying on\n");
 		return;
 	}
 	if (!strcmp(args, "pressure")) {

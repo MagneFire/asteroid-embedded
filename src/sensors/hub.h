@@ -30,7 +30,7 @@ void hub_sync_steps_today(uint32_t steps);
 void hub_flush_steps(void);
 bool hub_has_timepiece(void);
 bool hub_has_screen(void);
-void hub_timepiece(void);
+bool hub_timepiece(void);
 /* Before a reboot or power off. */
 void hub_power_off(void);
 unsigned hub_heart_log(uint32_t *t, uint8_t *bpm, unsigned max);
