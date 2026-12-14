@@ -765,12 +765,22 @@ bool display_showing(void)
 
 void display_release(void)
 {
-	if (!board->panel.lend_gpio || released)
+	if (released)
 		return;
 	display_active();
 	pp_wait();
-	gpio_set(board->panel.lend_gpio, 0);
+	if (board->panel.lend_gpio)
+		gpio_set(board->panel.lend_gpio, 0);
 	released = true;
+}
+
+void display_take_back(void)
+{
+	if (!released)
+		return;
+	if (board->panel.lend_gpio)
+		gpio_set(board->panel.lend_gpio, 1);
+	released = false;
 }
 
 bool display_released(void)

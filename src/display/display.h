@@ -48,9 +48,12 @@ void display_start_lent(void);
 /* Whether the panel is on and out of sleep with the watch's picture. */
 bool display_showing(void);
 #ifdef SOC_DISPLAY_RELEASE
-/* The panel goes to the microcontroller on the board's lend_gpio for
- * good: once the last frame is out, nothing here drives it any more. */
+/* The panel goes to a microcontroller for good, over the board's
+ * lend_gpio where it has one: once the last frame is out, nothing here
+ * drives it any more. */
 void display_release(void);
+/* Back from a microcontroller that did not take it. */
+void display_take_back(void);
 bool display_released(void);
 #else
 static inline bool display_released(void)
