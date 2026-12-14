@@ -68,6 +68,17 @@ static const uint8_t l2_seq_8009[] = {
 };
 /* clang-format on */
 
+/* With the PM660 the L2 memory stays on through a collapse. */
+/* clang-format off */
+static const uint8_t l2_seq_660[] = {
+	0x00, 0x03, 0x00, 0x0f,
+	0x00, 0x20, 0x32, 0x6b, 0xc0, 0xe0, 0xd0, 0x42, 0x03, 0x50, 0x4e,
+	0x02, 0x02, 0xd0, 0xe0, 0xc0, 0x22, 0x6b, 0x02, 0x32, 0x50, 0x0f,
+	0x00, 0x20, 0x32, 0xb0, 0x6b, 0xc0, 0xe0, 0xd0, 0x42, 0x11, 0x07, 0x01, 0xb0,
+	0x50, 0x4e, 0x02, 0x02, 0xd0, 0xe0, 0xc0, 0x22, 0x6b, 0x02, 0x32, 0x52, 0x0f,
+};
+/* clang-format on */
+
 #define L2_SEQ_GDHS           4
 #define L2_SEQ_POWER_COLLAPSE 26
 
@@ -86,7 +97,8 @@ struct spm_chip {
 	const uint8_t *l2_seq;
 	unsigned l2_len;
 	uint32_t l2_pmic_data[6];
-	uint32_t apc_vset;
+	uint32_t scm_l2_pc;
+	uint32_t apc_vset, apc_fts426;
 };
 
 static const struct spm_chip spm_8026 = {
@@ -97,6 +109,7 @@ static const struct spm_chip spm_8026 = {
 	.l2_seq = l2_seq_8026,
 	.l2_len = sizeof l2_seq_8026,
 	.l2_pmic_data = { 0x02030080, 0x00030000 },
+	.scm_l2_pc = SCM_L2_OFF,
 };
 
 static const struct spm_chip spm_8009 = {
@@ -108,8 +121,25 @@ static const struct spm_chip spm_8009 = {
 	.l2_seq = l2_seq_8009,
 	.l2_len = sizeof l2_seq_8009,
 	.l2_pmic_data = { 0x05030080, 0x00030000, 0, 0, 0x00010080, 0x00010000 },
+	.scm_l2_pc = SCM_L2_OFF,
 	/* PM8916 S2, the APC rail */
 	.apc_vset = 0x11741,
+};
+
+/* The PM660's APC rail takes its level in mV, in two bytes, the upper
+ * one on port 1, so PMIC_DATA 4 and 5 are not the L2 memory's here. */
+static const struct spm_chip spm_660 = {
+	.cpu_cfg = 0x01,
+	.ctl_wfi = SPM_CTL_START(CPU_SEQ_CLOCK_GATING) | SPM_CTL_EN,
+	.ctl_pc = SPM_CTL_PC_MODE | SPM_CTL_START(CPU_SEQ_POWER_COLLAPSE) | SPM_CTL_EN,
+	.ctl_l2_pc = SPM_CTL_PC_MODE | SPM_CTL_START(L2_SEQ_POWER_COLLAPSE) | SPM_CTL_EN,
+	.ctl_l2_gdhs = SPM_CTL_PC_MODE | SPM_CTL_START(L2_SEQ_GDHS) | SPM_CTL_EN,
+	.l2_seq = l2_seq_660,
+	.l2_len = sizeof l2_seq_660,
+	.l2_pmic_data = { 0x05030080, 0x00030000 },
+	.scm_l2_pc = SCM_L2_GDHS,
+	/* PM660 S1, an FTS426 */
+	.apc_fts426 = 0x11400,
 };
 
 static const struct spm_chip *spm;
@@ -271,7 +301,7 @@ void cpu_idle(bool cluster)
 	writel(1, QTMR_CNTP_CTL);
 	ppis = gic_cpu_save();
 	spm_cpu_mode(SPM_POWER_COLLAPSE);
-	if (cpu_suspend(gdhs ? SCM_L2_GDHS : cluster ? SCM_L2_OFF : SCM_L2_ON) == 0) {
+	if (cpu_suspend(gdhs ? SCM_L2_GDHS : cluster ? spm->scm_l2_pc : SCM_L2_ON) == 0) {
 		if (cluster)
 			cluster_collapses++;
 		else
@@ -358,31 +388,72 @@ static bool park_secondaries(void)
 }
 
 /* The L2 SAW controls the APC rail once the cluster collapses. The
- * vendor's regulator driver gives it the rail's level first. */
-static bool apc_level_init(void)
+ * vendor's regulator driver gives it the rail's level first. Only port
+ * 0's data comes back in the status. */
+static bool vctl_send(uint8_t level, unsigned port, uint32_t *sts)
 {
-	if (!spm->apc_vset)
-		return true;
-	uint32_t level = pmic_read(spm->apc_vset), sts = 0;
+	uint32_t data = level | port << 16;
 	writel(1, SAW_L2 + SAW_RST);
-	writel(level, SAW_L2 + SAW_VCTL);
-	writel(level, SAW_L2 + SAW_PMIC_DATA(3));
+	writel(data, SAW_L2 + SAW_VCTL);
+	writel(data, SAW_L2 + SAW_PMIC_DATA(3));
 	dsb();
 	for (unsigned us = 0; us < 500; us++) {
 		delay_us(1);
-		sts = readl(SAW_L2 + SAW_PMIC_STS);
-		if (!(sts & 0x30000) && (sts & 0xff) == level) {
-			log_printf("spm: APC rail level %02lx\n", level);
+		*sts = readl(SAW_L2 + SAW_PMIC_STS);
+		if (!(*sts & 0x30000) && (port || (*sts & 0xff) == level))
 			return true;
-		}
 	}
-	log_printf("spm: APC rail level %02lx not taken, status %08lx\n", level, sts);
 	return false;
+}
+
+#define FTS426_TYPE     0x1c
+#define FTS426_SUBTYPE  0x0a
+#define FTS426_VALID_LB 0x42
+
+static bool apc_fts426_init(uint32_t base)
+{
+	uint8_t id[2] = { 0 }, mv[2] = { 0 };
+	uint32_t sts = 0;
+	if (spmi_read(base + 0x04, id, 2) || id[0] != FTS426_TYPE || id[1] != FTS426_SUBTYPE) {
+		log_printf("spm: APC rail type %02x %02x, not an FTS426\n", id[0], id[1]);
+		return false;
+	}
+	if (spmi_read(base + FTS426_VALID_LB, mv, 2)) {
+		log_printf("spm: APC rail level not read\n");
+		return false;
+	}
+	unsigned level = (unsigned)mv[1] << 8 | mv[0];
+	if (level < 500 || level > 1352) {
+		log_printf("spm: APC rail at %u mV, not believed\n", level);
+		return false;
+	}
+	if (!vctl_send(mv[0], 0, &sts) || !vctl_send(mv[1], 1, &sts)) {
+		log_printf("spm: APC rail %u mV not taken, status %08lx\n", level, sts);
+		return false;
+	}
+	log_printf("spm: APC rail %u mV\n", level);
+	return true;
+}
+
+static bool apc_level_init(void)
+{
+	if (spm->apc_fts426)
+		return apc_fts426_init(spm->apc_fts426);
+	if (!spm->apc_vset)
+		return true;
+	uint8_t level = pmic_read(spm->apc_vset);
+	uint32_t sts = 0;
+	if (!vctl_send(level, 0, &sts)) {
+		log_printf("spm: APC rail level %02x not taken, status %08lx\n", level, sts);
+		return false;
+	}
+	log_printf("spm: APC rail level %02x\n", level);
+	return true;
 }
 
 bool cpu_idle_init(void)
 {
-	spm = chip == &chip_8009 ? &spm_8009 : &spm_8026;
+	spm = pmic_pm660() ? &spm_660 : chip == &chip_8009 ? &spm_8009 : &spm_8026;
 	/* The sequence memory moved in versions 2.3 and 3.0, which read
 	 * as 3.0 and 1.0. */
 	uint32_t ver = readl(SAW_CPU0 + SAW_VERSION), major = ver >> 28,
@@ -406,11 +477,10 @@ bool cpu_idle_init(void)
 	for (unsigned i = 0; i < ARRAY_SIZE(spm->l2_pmic_data); i++)
 		if (spm->l2_pmic_data[i])
 			writel(spm->l2_pmic_data[i], SAW_L2 + SAW_PMIC_DATA(i));
-	/* The PM660's APC rail is not the PM8916's, and an unknown PMIC's
-	 * is not known at all: the L2 SAW is not given it, and the cluster
-	 * does not collapse. */
-	bool apc = pmic_known() && !pmic_pm660() && apc_level_init();
-	if (!pmic_known() || pmic_pm660())
+	/* An unknown PMIC's APC rail is not known at all: the L2 SAW is not
+	 * given it, and the cluster does not collapse. */
+	bool apc = pmic_known() && apc_level_init();
+	if (!pmic_known())
 		log_printf("spm: no APC rail level for this PMIC, no cluster collapse\n");
 	ready = true;
 	spm_cpu_mode(SPM_CLOCK_GATING);
