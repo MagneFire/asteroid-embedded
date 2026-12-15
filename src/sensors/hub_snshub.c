@@ -114,7 +114,8 @@ static float heading;
 static int heading_accuracy = -1;
 
 static struct {
-	uint32_t sent, write_fails, lost, received, dups, bad, naks, events, unknown, resets;
+	uint32_t sent, write_fails, lost, received, dups, bad, naks, events, unknown, resets,
+		faults;
 } count;
 
 static bool task_run(uint32_t now);
@@ -207,6 +208,7 @@ static void reset_mcu(void)
 {
 	count.resets++;
 	have_seq_in = false;
+	mcu_unwatch();
 	gpio_set(PINS.reset, 1);
 	delay_ms(RESET_HIGH_MS);
 	gpio_set(PINS.reset, 0);
@@ -232,6 +234,11 @@ static void got_reply(const uint8_t *p, unsigned n, uint32_t now)
 		log_printf("snshub: malformed work mode response\n");
 		return;
 	}
+	for (char *c = r.build; *c; c++)
+		if ((unsigned char)*c < ' ' || *c == 0x7f)
+			*c = '?';
+	if (r.ae_proto < 2)
+		mcu_unwatch();
 	reply = r;
 	have_reply = true;
 	mcu_ae = r.ae_proto != 0;
@@ -254,6 +261,8 @@ static void got_reply(const uint8_t *p, unsigned n, uint32_t now)
 	forget_subs();
 	battery_sent = -1;
 	log_printf("snshub: ready after %u tries\n", hello_tries);
+	if (r.ae_proto >= 2)
+		mcu_watch();
 }
 
 static float word_float(uint32_t w)
@@ -379,6 +388,20 @@ static void read_packet(uint32_t now)
 		st = wire_read_part(&in, rx + 1, &err);
 		if (st != WIRE_RX_MORE)
 			break;
+	}
+	if (st == WIRE_RX_BAD && err == WIRE_BAD_HEADER && mcu_fault_check()) {
+		count.faults++;
+		log_printf("snshub: MCU faulted, greeting it again\n");
+		have_seq_in = false;
+		if (q_n > (w_state == W_IDLE ? 0u : 1u))
+			q_n = w_state == W_IDLE ? 0u : 1u;
+		forget_subs();
+		hello_tries = 0;
+		hello = H_SETTLE;
+		hello_t = now;
+		up_low_wait = true;
+		up_low_t = now;
+		return;
 	}
 	if (st != WIRE_RX_DONE) {
 		count.naks++;
@@ -798,6 +821,7 @@ static void snshub_power_off(void)
 			    proto_work_mode_put(body, sizeof body, PROTO_MODE_POWER_OFF, &t)))
 		return;
 	hello = H_OFF;
+	mcu_unwatch();
 	uint32_t t0 = time_ms();
 	while (time_ms() - t0 < POWER_OFF_MS && (q_n || !have_reply)) {
 		step(time_ms());
@@ -843,6 +867,7 @@ static bool snshub_timepiece(void)
 	if (!drain(DRAIN_MS))
 		log_printf("snshub: sensors not all turned off\n");
 	hello = H_OFF;
+	mcu_unwatch();
 	if (!display_showing()) {
 		display_wake_hidden();
 		display_show();
@@ -873,6 +898,7 @@ void snshub_hold(bool on)
 	if (!started)
 		return;
 	if (on) {
+		mcu_unwatch();
 		gpio_set(PINS.dn_int, 0);
 		gpio_set(PINS.up_ack, 0);
 		w_state = W_IDLE;
@@ -903,9 +929,9 @@ static void snshub_status(say_fn say)
 	    hellos[hello], held ? " (held for SWD)" : "", writes[w_state], q_n,
 	    gpio_get(PINS.dn_int), gpio_get(PINS.dn_ack), gpio_get(PINS.up_int),
 	    gpio_get(PINS.up_ack));
-	say("snshub: sent %lu, failed writes %lu, lost %lu; received %lu, again %lu, bad %lu, asked again %lu; resets %lu\n",
+	say("snshub: sent %lu, failed writes %lu, lost %lu; received %lu, again %lu, bad %lu, asked again %lu; resets %lu, faults %lu\n",
 	    count.sent, count.write_fails, count.lost, count.received, count.dups, count.bad,
-	    count.naks, count.resets);
+	    count.naks, count.resets, count.faults);
 	say("snshub: %lu events, %lu unknown, steps %ld, lux %ld, heart rate %ld\n", count.events,
 	    count.unknown, (long)steps, (long)lux, (long)heart_bpm);
 	if (have_reply)

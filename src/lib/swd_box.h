@@ -12,6 +12,14 @@
 /* The largest log zone a firmware has had, header included. */
 #define SWD_LOG_MAX 0x10000u
 
+/* Words in the box's reserved part: the AP sets AP_WATCH to WATCHING
+ * to have the firmware wait after a fault, which counts FAULT_SEQ up,
+ * until the AP copies it to FAULT_ACK. */
+#define SWD_BOX_AP_WATCH  48u
+#define SWD_BOX_FAULT_SEQ 52u
+#define SWD_BOX_FAULT_ACK 56u
+#define SWD_BOX_WATCHING  0x54575041u /* "APWT" */
+
 typedef void (*swd_sink)(const char *s, size_t n, void *ctx);
 
 struct swd_box {

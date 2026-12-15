@@ -831,36 +831,113 @@ static void cmd_shell(void)
 	console_continue(shell_more);
 }
 
-/* With a short wait, so an MCU that does not answer delays its reset
- * by little. The core is let run again before the reset, as the debug
- * session ends. */
-bool mcu_blackbox(const char *why)
+/* Short sessions from the hub driver, with a short wait, so an MCU that
+ * does not answer delays it by little. */
+static bool swd_free(void)
 {
-	static char text[MCU_BB_TEXT_MAX];
-	char line[160];
-	if (!mcu_swd_available() || open || held || snshub_held())
-		return false;
+	return mcu_swd_available() && !open && !held && !snshub_held();
+}
+
+static int quick_open(void)
+{
 	dp.wait_us = CAPTURE_US;
 	int r = swd_dp_connect(&dp, swd_phy_open(PINS.swdclk, PINS.swdio));
 	swd_dp_link(&dp, &link);
 	uint32_t id = 0;
 	if (!r)
 		r = swd_read(&link, CPUID, &id);
-	if (r || (id & 0xfffffff0u) != CPUID_M4) {
+	if (!r && (id & 0xfffffff0u) != CPUID_M4)
+		r = -5;
+	if (r) {
 		swd_dp_disconnect(&dp);
 		swd_phy_close();
-		log_printf("mcu: %s, no SWD link (%d, CPUID %08lx)\n", why, r, id);
-		return false;
 	}
-	int n = mcu_bb_capture(&link, why, captures, text, sizeof text, line, sizeof line);
+	return r;
+}
+
+static void quick_close(void)
+{
 	swd_end(&link);
 	swd_phy_close();
-	if (n >= 0 &&
-	    !adb_fs_write(mcu_bb_name(captures), FILE_MODE, rtc_read(), text, (uint32_t)n))
-		log_printf("mcu: no room for %s\n", mcu_bb_name(captures));
+}
+
+static bool capture(const char *why)
+{
+	static char text[MCU_BB_TEXT_MAX];
+	char line[160];
+	int n = mcu_bb_capture(&link, why, captures, text, sizeof text, line, sizeof line);
 	log_printf("%s\n", line);
+	if (n < 0)
+		return false;
+	if (!adb_fs_write(mcu_bb_name(captures), FILE_MODE, rtc_read(), text, (uint32_t)n))
+		log_printf("mcu: no room for %s\n", mcu_bb_name(captures));
 	captures++;
-	return n >= 0;
+	return true;
+}
+
+/* The core runs again once the session ends, before the reset. */
+bool mcu_blackbox(const char *why)
+{
+	if (!swd_free())
+		return false;
+	int r = quick_open();
+	if (r) {
+		log_printf("mcu: %s, no SWD link (%d)\n", why, r);
+		return false;
+	}
+	bool ok = capture(why);
+	quick_close();
+	return ok;
+}
+
+/* The MCU clears the box when it starts, so this follows each start. */
+static bool watching;
+static uint32_t fault_seen;
+
+void mcu_watch(void)
+{
+	struct swd_box b;
+	watching = false;
+	if (!swd_free())
+		return;
+	int r = quick_open();
+	if (!r) {
+		r = swd_box_read(&link, &b) ?
+			    -6 :
+			    swd_write(&link, SWD_BOX_BASE + SWD_BOX_AP_WATCH, SWD_BOX_WATCHING);
+		quick_close();
+	}
+	if (r)
+		log_printf("mcu: not watching for faults (%d)\n", r);
+	watching = !r;
+	fault_seen = 0;
+}
+
+void mcu_unwatch(void)
+{
+	watching = false;
+}
+
+/* Each bad read while up_int stays high comes here again, so a fault is
+ * only taken once. The MCU resets itself once it has the ack. */
+bool mcu_fault_check(void)
+{
+	struct swd_box b;
+	uint32_t seq = 0;
+	if (!watching || !swd_free() || quick_open())
+		return false;
+	bool fault = !swd_box_read(&link, &b) &&
+		     !swd_read(&link, SWD_BOX_BASE + SWD_BOX_FAULT_SEQ, &seq) && seq &&
+		     seq != fault_seen;
+	if (fault) {
+		fault_seen = seq;
+		capture("fault");
+		if (swd_write(&link, SWD_BOX_BASE + SWD_BOX_FAULT_ACK, seq))
+			log_printf("mcu: fault not acknowledged\n");
+		watching = false;
+	}
+	quick_close();
+	return fault;
 }
 
 void mcu_command(const char *args, say_fn s)

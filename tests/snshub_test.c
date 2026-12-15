@@ -45,13 +45,25 @@ const struct board *board = &test_board;
 
 const char build_id[] = "snshubtest";
 
-static unsigned captures;
+static unsigned captures, watches, unwatches, fault_checks;
+static bool faulted;
+static unsigned reply_ae;
 
 bool mcu_blackbox(const char *why)
 {
 	CHECK(!strcmp(why, "hang"));
 	captures++;
 	return true;
+}
+
+void mcu_watch(void)
+{
+	watches++;
+}
+
+void mcu_unwatch(void)
+{
+	unwatches++;
 }
 
 static uint64_t now_us;
@@ -229,6 +241,20 @@ void gpio_set(unsigned n, unsigned v)
 
 static void stage_reply(unsigned mode);
 
+/* A faulted MCU resets itself once it has the ack, which drops up_int. */
+bool mcu_fault_check(void)
+{
+	fault_checks++;
+	if (!faulted)
+		return false;
+	faulted = false;
+	levels[UP_INT] = 0;
+	staged_len = 0;
+	mcu_seq = 0;
+	mcu_resync = true;
+	return true;
+}
+
 /* The panel, as the Timepiece hands it over. */
 static bool panel_on = true, panel_shown = true, panel_released;
 
@@ -298,7 +324,9 @@ static void stage(const uint8_t *payload, unsigned len, bool resync)
 static void stage_reply(unsigned mode)
 {
 	uint8_t body[32], env[48];
-	struct proto_reply r = { mode, PROTO_MODE_NORMAL, PROTO_REBOOT_PIN, { 1764763200, 0 } };
+	struct proto_reply r = {
+		mode, PROTO_MODE_NORMAL, PROTO_REBOOT_PIN, { 1764763200, 0 }, reply_ae
+	};
 	int n = proto_reply_put(body, sizeof body, &r);
 	stage(env, wire_wrap(env, sizeof env, WIRE_CHAN_DATA, PROTO_REPLY, body, (unsigned)n),
 	      false);
@@ -350,7 +378,7 @@ static void hello_tests(void)
 	run(2900);
 	CHECK(got_n == 0 && resets == 0 && levels[DN_INT] == 0);
 	run(3200);
-	CHECK(resets == 1 && captures == 1 && got_n == 0);
+	CHECK(resets == 1 && captures == 1 && got_n == 0 && !watches);
 	alive = true;
 	run(1200);
 	CHECK(got_n == 1 && got[0].chan == WIRE_CHAN_DATA && got[0].id == PROTO_NORMAL &&
@@ -458,14 +486,15 @@ static void sensor_tests(void)
 
 	/* A bad sum is answered with a long pulse; the packet sent again
 	 * is taken. */
-	unsigned nak_before = naks;
+	unsigned nak_before = naks, checks_before = fault_checks;
 	struct proto_sns_event h[] = {
 		{ PROTO_SNS_STEP_COUNTER, 9, { proto_float_bits(1300.0f) } }
 	};
 	stage_events(h, 1);
 	staged[WIRE_HEADER + 6] ^= 0x40;
 	run(60);
-	CHECK(naks == nak_before + 1 && board->hub->steps() == 1234);
+	CHECK(naks == nak_before + 1 && board->hub->steps() == 1234 &&
+	      fault_checks == checks_before);
 	stage_events(h, 1);
 	run(20);
 	CHECK(board->hub->steps() == 1300);
@@ -570,12 +599,44 @@ static void dead_tests(void)
 	CHECK(find_cmd(PROTO_SNS_ACTIVATE, PROTO_SNS_ACCEL, &c, from) >= 0 && c.enable);
 }
 
+/* Our firmware is watched for faults after each 377. A fault shows as
+ * a bad header; it is checked over SWD, and the MCU greeted again once
+ * it has started. A bad read without a fault is asked for again. */
+static void fault_tests(void)
+{
+	unsigned from = got_n, before_naks = naks, checks = fault_checks;
+	reply_ae = PROTO_AE_VERSION;
+	faulted = true;
+	memset(staged, 0, WIRE_HEADER);
+	staged_len = WIRE_HEADER;
+	read_part = 0;
+	mcu_raise(UP_INT);
+	run(50);
+	CHECK(fault_checks == checks + 1 && naks == before_naks && !levels[UP_INT] &&
+	      !levels[UP_ACK]);
+	CHECK(find(WIRE_CHAN_DATA, PROTO_NORMAL, from) < 0);
+	run(1100);
+	CHECK(find(WIRE_CHAN_DATA, PROTO_NORMAL, from) >= 0);
+	unsigned w = watches;
+	stage_reply(PROTO_MODE_NORMAL);
+	run(50);
+	CHECK(watches == w + 1 && find(WIRE_CHAN_DATA, PROTO_BOOT_ACK, from) >= 0);
+
+	/* A 377 from the stock firmware stops the watch. */
+	reply_ae = 0;
+	unsigned u = unwatches;
+	stage_reply(PROTO_MODE_NORMAL);
+	run(50);
+	CHECK(unwatches == u + 1 && watches == w + 1);
+}
+
 /* The 374 waits for the MCU's 377, not longer. */
 static void power_off_tests(void)
 {
-	unsigned from = got_n;
+	unsigned from = got_n, u = unwatches;
 	uint64_t t0 = now_us;
 	hub_power_off();
+	CHECK(unwatches > u);
 	int i = find(WIRE_CHAN_DATA, PROTO_POWER_OFF, from);
 	unsigned mode;
 	struct proto_time t;
@@ -639,9 +700,9 @@ static void wristband_lost_tests(void)
  * reset; let go, it is greeted again with the 373. */
 static void hold_tests(void)
 {
-	unsigned from = got_n, r = resets;
+	unsigned from = got_n, r = resets, u = unwatches;
 	snshub_hold(true);
-	CHECK(snshub_held() && !board->hub->can_sleep());
+	CHECK(snshub_held() && !board->hub->can_sleep() && unwatches == u + 1);
 	alive = false;
 	board->hub->accel_on(false);
 	struct proto_sns_event e[] = { { PROTO_SNS_STEP_COUNTER, 9, { proto_float_bits(77.0f) } } };
@@ -695,6 +756,7 @@ int main(void)
 	battery_tests();
 	retry_tests();
 	restart_tests();
+	fault_tests();
 	dead_tests();
 	power_off_tests();
 	timepiece_tests();
