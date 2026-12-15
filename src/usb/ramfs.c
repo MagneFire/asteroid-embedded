@@ -88,6 +88,26 @@ void adb_fs_remove(struct adb_file *f)
 		f->used = false;
 }
 
+const char *adb_fs_rm(const char *name)
+{
+	struct adb_file *f = adb_fs_find(name);
+	if (!f && *name == '/')
+		f = adb_fs_find(name + 1);
+	else if (!f && strlen(name) < ADB_NAME_MAX - 1) {
+		char slashed[ADB_NAME_MAX] = "/";
+		memcpy(slashed + 1, name, strlen(name) + 1);
+		f = adb_fs_find(slashed);
+	}
+	if (!f)
+		return "no such file";
+	if (f->pinned)
+		return "in use";
+	if (f->writing)
+		return "still being pushed";
+	f->used = false;
+	return NULL;
+}
+
 bool adb_fs_pin(struct adb_file *f, bool on)
 {
 	if (on && f->writing)

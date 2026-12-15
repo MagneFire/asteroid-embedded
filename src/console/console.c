@@ -28,6 +28,7 @@
 #include "ui/rotation.h"
 #include "power.h"
 #include "console.h"
+#include "usb/adb.h"
 #ifdef SOC_AP_LINK
 #include "companion/companion.h"
 #endif
@@ -2210,6 +2211,17 @@ static void cmd_sim(const char *args)
 }
 #endif
 
+static void cmd_rm(const char *args)
+{
+	if (!*args) {
+		say("usage: rm <file>\n");
+		return;
+	}
+	const char *why = adb_fs_rm(args);
+	if (why)
+		say("rm: %s: %s\n", args, why);
+}
+
 static void cmd_echo(const char *args)
 {
 	say("%s\n", args);
@@ -2274,6 +2286,7 @@ static const struct command commands[] = {
 	{ "cat", "[userdata:]<path>", cmd_cat },
 #endif
 	{ "store", "", cmd_store },
+	{ "rm", "<file>", cmd_rm },
 #ifndef SOC_NO_EMMC
 	{ "emmctest", "", cmd_emmctest },
 #endif

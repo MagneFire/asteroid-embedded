@@ -46,6 +46,9 @@ struct adb_file *adb_fs_entry(unsigned i);
 unsigned adb_fs_slots(void);
 /* Does nothing to a pinned file. */
 void adb_fs_remove(struct adb_file *f);
+/* By name, with or without its leading slash, for the console: NULL
+ * once it is gone, or why it stays, pinned or still being pushed. */
+const char *adb_fs_rm(const char *name);
 /* A pinned file is in use: it is neither replaced nor removed. A file
  * a push is still writing is not pinned (false). */
 bool adb_fs_pin(struct adb_file *f, bool on);

@@ -7,6 +7,7 @@
 #include "storage/storage.h"
 #include "console/console.h"
 #include "screenshot/screenshot.h"
+#include "usb/adb.h"
 #include "gpu/a3xx.h"
 #include "companion/companion.h"
 #include "power.h"
@@ -154,6 +155,11 @@ void uart_hold_rx(unsigned uart, bool hold)
 void uart_stats(unsigned uart, uint32_t *rx, uint32_t *tx, uint32_t *errors)
 {
 	*rx = *tx = *errors = 0;
+}
+
+const char *adb_fs_rm(const char *name)
+{
+	return "no adb files on this chip";
 }
 
 void screenshot_to_file(int layer)

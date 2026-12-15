@@ -571,6 +571,33 @@ static void test_big_files(void)
 	CHECK(adb_fs_pin(f, true) && f->pinned);
 	adb_fs_pin(f, false);
 
+	/* rm: a file by name, with or without its slash, and never one in
+	 * use or being pushed. */
+	CHECK(push(50, dev, "/mcu.ram", img, 1000) == ID("OKAY"));
+	f = adb_fs_find("/mcu.ram");
+	adb_fs_pin(f, true);
+	CHECK(!strcmp(adb_fs_rm("/mcu.ram"), "in use") && adb_fs_find("/mcu.ram"));
+	adb_fs_pin(f, false);
+	CHECK(!adb_fs_rm("mcu.ram") && !adb_fs_find("/mcu.ram"));
+	CHECK(!strcmp(adb_fs_rm("/mcu.ram"), "no such file"));
+	CHECK(adb_fs_write("screen.jpg", 0100644, 0, img, 10) && !adb_fs_rm("/screen.jpg") &&
+	      !adb_fs_find("screen.jpg"));
+	slen = 0;
+	sync_put("SEND", (uint32_t)strlen(spec), spec, (uint32_t)strlen(spec));
+	sync_put("DATA", 500, img, 500);
+	host_send(A_WRTE, 50, dev, sbuf, slen);
+	expect(A_OKAY, dev, 50, NULL, 0);
+	CHECK(!strcmp(adb_fs_rm("/mcu.bin"), "still being pushed") && adb_fs_find("/mcu.bin"));
+	slen = 0;
+	sync_put("DONE", 99, NULL, 0);
+	host_send(A_WRTE, 50, dev, sbuf, slen);
+	expect(A_OKAY, dev, 50, NULL, 0);
+	CHECK(sync_reply(50, dev, reply, sizeof reply) >= 8 && get32(reply) == ID("OKAY"));
+	CHECK(!adb_fs_rm("/mcu.bin") && !adb_fs_find("/mcu.bin"));
+	/* The big buffer is free for the next image. */
+	CHECK(push(50, dev, "/mcu.bin", img, sizeof img) == ID("OKAY") &&
+	      adb_fs_find("/mcu.bin")->cap == ADB_BIG_MAX);
+
 	adb_fs_remove(adb_fs_find("/mcu.flash"));
 	CHECK(push(50, dev, "/mcu.info0", img, 1000) == ID("OKAY"));
 	CHECK(adb_fs_find("/mcu.info0")->cap == ADB_BIG_MAX);
