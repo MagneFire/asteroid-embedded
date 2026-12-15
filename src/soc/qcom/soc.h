@@ -6,6 +6,8 @@
 #include "memmap.h"
 
 #define SOC_DISPLAY_RELEASE 1
+/* adb files for MCU images: two 1 MiB buffers. */
+#define SOC_ADB_BIG_FILES 2
 #ifndef __ASSEMBLER__
 #include "chip.h"
 #endif

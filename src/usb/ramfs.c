@@ -1,30 +1,62 @@
 /* The files adb push/pull see: a fixed table of named RAM buffers, gone
- * on reboot. */
+ * on reboot. Names under ADB_BIG_PREFIX may get the big buffers. */
 #include <string.h>
 #include "asteroid.h"
 #include "adb.h"
 
-static struct adb_file files[ADB_FILES];
+#ifdef SOC_ADB_BIG_FILES
+#define BIG_FILES SOC_ADB_BIG_FILES
+#else
+#define BIG_FILES 0
+#endif
+#define SLOTS (ADB_FILES + BIG_FILES)
+
+static struct adb_file files[SLOTS];
+static uint8_t small[ADB_FILES][ADB_FILE_MAX];
+#if BIG_FILES
+static uint8_t big[BIG_FILES][ADB_BIG_MAX];
+#endif
 
 struct adb_file *adb_fs_find(const char *name)
 {
-	for (unsigned i = 0; i < ADB_FILES; i++)
+	for (unsigned i = 0; i < SLOTS; i++)
 		if (files[i].used && !strcmp(files[i].name, name))
 			return &files[i];
 	return NULL;
 }
 
-struct adb_file *adb_fs_create(const char *name, uint32_t mode)
+static bool big_name(const char *name)
+{
+	return BIG_FILES && !strncmp(name, ADB_BIG_PREFIX, strlen(ADB_BIG_PREFIX));
+}
+
+static struct adb_file *create(const char *name, uint32_t mode, bool want_big)
 {
 	size_t n = strlen(name);
 	if (n >= ADB_NAME_MAX)
 		return NULL;
 	struct adb_file *f = adb_fs_find(name);
+	if (f && (f->pinned || f->writing))
+		return NULL;
+	for (unsigned i = ADB_FILES; want_big && !f && i < SLOTS; i++)
+		if (!files[i].used)
+			f = &files[i];
 	for (unsigned i = 0; !f && i < ADB_FILES; i++)
 		if (!files[i].used)
 			f = &files[i];
 	if (!f)
 		return NULL;
+	unsigned i = (unsigned)(f - files);
+#if BIG_FILES
+	if (i >= ADB_FILES) {
+		f->data = big[i - ADB_FILES];
+		f->cap = ADB_BIG_MAX;
+	} else
+#endif
+	{
+		f->data = small[i];
+		f->cap = ADB_FILE_MAX;
+	}
 	memcpy(f->name, name, n + 1);
 	f->mode = mode;
 	f->mtime = 0;
@@ -33,23 +65,46 @@ struct adb_file *adb_fs_create(const char *name, uint32_t mode)
 	return f;
 }
 
+/* A push's size is not known up front: names for MCU images get a big
+ * buffer while there is one left. */
+struct adb_file *adb_fs_create(const char *name, uint32_t mode)
+{
+	return create(name, mode, big_name(name));
+}
+
 struct adb_file *adb_fs_entry(unsigned i)
 {
-	return i < ADB_FILES && files[i].used ? &files[i] : NULL;
+	return i < SLOTS && files[i].used ? &files[i] : NULL;
+}
+
+unsigned adb_fs_slots(void)
+{
+	return SLOTS;
 }
 
 void adb_fs_remove(struct adb_file *f)
 {
-	f->used = false;
+	if (!f->pinned)
+		f->used = false;
+}
+
+bool adb_fs_pin(struct adb_file *f, bool on)
+{
+	if (on && f->writing)
+		return false;
+	f->pinned = on;
+	return true;
 }
 
 bool adb_fs_write(const char *name, uint32_t mode, uint32_t mtime, const void *data, uint32_t size)
 {
-	if (size > ADB_FILE_MAX)
-		return false;
-	struct adb_file *f = adb_fs_create(name, mode);
+	struct adb_file *f = create(name, mode, size > ADB_FILE_MAX && big_name(name));
 	if (!f)
 		return false;
+	if (size > f->cap) {
+		adb_fs_remove(f);
+		return false;
+	}
 	memcpy(f->data, data, size);
 	f->size = size;
 	f->mtime = mtime;

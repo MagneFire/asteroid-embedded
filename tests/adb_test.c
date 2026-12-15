@@ -462,6 +462,117 @@ static void test_sync(void)
 	CHECK(f && f->size == sizeof file && !memcmp(f->data, file, sizeof file));
 }
 
+/* The reply to a push: OKAY or FAIL. */
+static uint32_t push(uint32_t host, uint32_t dev, const char *path, const uint8_t *data,
+		     uint32_t size)
+{
+	static uint8_t back[256];
+	char spec[64];
+	snprintf(spec, sizeof spec, "%s,33188", path);
+	slen = 0;
+	sync_put("SEND", (uint32_t)strlen(spec), spec, (uint32_t)strlen(spec));
+	host_send(A_WRTE, host, dev, sbuf, slen);
+	expect(A_OKAY, dev, host, NULL, 0);
+	for (uint32_t off = 0; off < size; off += 8000) {
+		uint32_t k = size - off < 8000 ? size - off : 8000;
+		slen = 0;
+		sync_put("DATA", k, data + off, k);
+		host_send(A_WRTE, host, dev, sbuf, slen);
+		expect(A_OKAY, dev, host, NULL, 0);
+	}
+	slen = 0;
+	sync_put("DONE", 99, NULL, 0);
+	host_send(A_WRTE, host, dev, sbuf, slen);
+	expect(A_OKAY, dev, host, NULL, 0);
+	uint32_t n = sync_reply(host, dev, back, sizeof back);
+	return n >= 8 ? get32(back) : 0;
+}
+
+/* MCU images go to the big files by their names, and one in use can be
+ * neither replaced nor removed. */
+static void test_big_files(void)
+{
+	static uint8_t img[300000];
+	for (unsigned i = 0; i < sizeof img; i++)
+		img[i] = (uint8_t)(i * 13 + i / 257);
+	connect(4096);
+	uint32_t dev = open_stream(50, "sync:");
+
+	CHECK(push(50, dev, "/mcu.bin", img, sizeof img) == ID("OKAY"));
+	struct adb_file *f = adb_fs_find("/mcu.bin");
+	CHECK(f && f->size == sizeof img && f->cap == ADB_BIG_MAX && f->mtime == 99 &&
+	      !memcmp(f->data, img, sizeof img));
+	CHECK(push(50, dev, "/tmp/big", img, ADB_FILE_MAX + 1) == ID("FAIL"));
+	CHECK(!adb_fs_find("/tmp/big"));
+	CHECK(push(50, dev, "/mcu.flash", img, 1000) == ID("OKAY"));
+	/* With both big files taken, only small ones are left. */
+	CHECK(push(50, dev, "/mcu.ram", img, sizeof img) == ID("FAIL"));
+	CHECK(push(50, dev, "/mcu.info0", img, 1000) == ID("OKAY"));
+	CHECK(adb_fs_find("/mcu.info0")->cap == ADB_FILE_MAX);
+	adb_fs_remove(adb_fs_find("/mcu.info0"));
+	CHECK(push(50, dev, "/tmp/small", img, 1000) == ID("OKAY"));
+
+	adb_fs_pin(f, true);
+	CHECK(push(50, dev, "/mcu.bin", img, 1000) == ID("FAIL"));
+	adb_fs_remove(f);
+	CHECK(adb_fs_find("/mcu.bin") == f && f->size == sizeof img &&
+	      !memcmp(f->data, img, sizeof img));
+	CHECK(!adb_fs_create("/mcu.bin", 0100644) && !adb_fs_write("/mcu.bin", 0100644, 0, img, 4));
+	adb_fs_pin(f, false);
+	CHECK(push(50, dev, "/mcu.bin", img + 1, 1000) == ID("OKAY"));
+	CHECK(f->size == 1000 && !memcmp(f->data, img + 1, 1000));
+
+	/* A file a push is still writing can be neither pinned nor taken
+	 * over, and one pinned meanwhile takes no more of the push. */
+	const char *spec = "/mcu.bin,33188";
+	slen = 0;
+	sync_put("SEND", (uint32_t)strlen(spec), spec, (uint32_t)strlen(spec));
+	sync_put("DATA", 500, img, 500);
+	host_send(A_WRTE, 50, dev, sbuf, slen);
+	expect(A_OKAY, dev, 50, NULL, 0);
+	CHECK(adb_fs_find("/mcu.bin") == f && f->writing && f->size == 500);
+	CHECK(!adb_fs_pin(f, true) && !f->pinned);
+	CHECK(!adb_fs_create("/mcu.bin", 0100644));
+	f->pinned = true;
+	slen = 0;
+	sync_put("DATA", 500, img + 500, 500);
+	sync_put("DONE", 99, NULL, 0);
+	host_send(A_WRTE, 50, dev, sbuf, slen);
+	expect(A_OKAY, dev, 50, NULL, 0);
+	static uint8_t reply[256];
+	CHECK(sync_reply(50, dev, reply, sizeof reply) >= 8 && get32(reply) == ID("FAIL"));
+	CHECK(f->size == 500 && !f->writing);
+	f->pinned = false;
+	CHECK(push(50, dev, "/mcu.bin", img + 1, 1000) == ID("OKAY"));
+	CHECK(adb_fs_pin(f, true) && f->pinned);
+	adb_fs_pin(f, false);
+
+	adb_fs_remove(adb_fs_find("/mcu.flash"));
+	CHECK(push(50, dev, "/mcu.info0", img, 1000) == ID("OKAY"));
+	CHECK(adb_fs_find("/mcu.info0")->cap == ADB_BIG_MAX);
+	CHECK(adb_fs_write("/tmp/w", 0100644, 0, img, ADB_FILE_MAX) &&
+	      !adb_fs_write("/tmp/w2", 0100644, 0, img, ADB_FILE_MAX + 1) &&
+	      !adb_fs_find("/tmp/w2"));
+	/* A small file written whole takes a small buffer whatever its name. */
+	adb_fs_remove(adb_fs_find("/tmp/small"));
+	CHECK(adb_fs_write("/mcu.manifest", 0100644, 0, img, 100) &&
+	      adb_fs_find("/mcu.manifest")->cap == ADB_FILE_MAX);
+
+	static uint8_t back[4096];
+	sync_request(50, dev, "LIST", "/");
+	uint32_t n = sync_reply(50, dev, back, sizeof back), seen = 0;
+	for (uint32_t i = 0; i + 20 <= n && get32(back + i) == ID("DENT");) {
+		uint32_t len = get32(back + i + 16);
+		if ((len == 7 && !memcmp(back + i + 20, "mcu.bin", 7)) ||
+		    (len == 9 && !memcmp(back + i + 20, "mcu.info0", 9)))
+			seen++;
+		i += 20 + len;
+	}
+	CHECK(seen == 2);
+	host_send(A_CLSE, 50, dev, NULL, 0);
+	expect(A_CLSE, dev, 50, NULL, 0);
+}
+
 static void test_reboot(void)
 {
 	jmp_buf jb;
@@ -494,6 +605,7 @@ int main(void)
 	test_long_output();
 	test_interactive();
 	test_sync();
+	test_big_files();
 	test_reboot();
 	printf("adb_test: %s\n", stub_failures ? "FAILED" : "ok");
 	return stub_failures != 0;

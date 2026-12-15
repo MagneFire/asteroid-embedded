@@ -9,6 +9,9 @@
 #define ADB_FILES       8
 #define ADB_FILE_MAX    65536
 #define ADB_NAME_MAX    128
+/* Files named so take a whole MCU flash, on a SoC with room for them. */
+#define ADB_BIG_PREFIX "/mcu."
+#define ADB_BIG_MAX    0x100000
 
 /* send() hands one bulk-IN transfer to the USB side, which is done with
  * buf when it returns. It returns false while the previous transfer is
@@ -31,14 +34,20 @@ void adb_reset(void);
 
 struct adb_file {
 	char name[ADB_NAME_MAX];
-	uint32_t mode, mtime, size;
-	bool used;
-	uint8_t data[ADB_FILE_MAX];
+	uint32_t mode, mtime, size, cap;
+	bool used, pinned, writing;
+	uint8_t *data;
 };
 
 struct adb_file *adb_fs_find(const char *name);
+/* Fails for a pinned file of that name, or one a push is writing. */
 struct adb_file *adb_fs_create(const char *name, uint32_t mode);
 struct adb_file *adb_fs_entry(unsigned i);
+unsigned adb_fs_slots(void);
+/* Does nothing to a pinned file. */
 void adb_fs_remove(struct adb_file *f);
+/* A pinned file is in use: it is neither replaced nor removed. A file
+ * a push is still writing is not pinned (false). */
+bool adb_fs_pin(struct adb_file *f, bool on);
 bool adb_fs_write(const char *name, uint32_t mode, uint32_t mtime, const void *data, uint32_t size);
 #endif

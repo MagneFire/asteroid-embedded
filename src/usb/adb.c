@@ -159,8 +159,10 @@ static void stream_free(struct stream *s)
 		console_detach();
 	if (s->kind == EXEC)
 		console_cancel(s);
-	if (s->kind == SYNC && s->sending && s->file)
+	if (s->kind == SYNC && s->sending && s->file) {
+		s->file->writing = false;
 		adb_fs_remove(s->file);
+	}
 	s->kind = FREE;
 }
 
@@ -258,7 +260,7 @@ static void sync_produce(struct stream *s)
 	} else if (s->reply == RP_LIST) {
 		size_t plen = strlen(s->path);
 		bool slash = plen && s->path[plen - 1] == '/';
-		for (; s->idx < ADB_FILES; s->idx++) {
+		for (; s->idx < adb_fs_slots(); s->idx++) {
 			struct adb_file *f = adb_fs_entry(s->idx);
 			if (!f || strncmp(f->name, s->path, plen))
 				continue;
@@ -307,6 +309,8 @@ static void sync_request(struct stream *s)
 		s->sending = true;
 		s->file = adb_fs_create(s->path, mode);
 		s->send_err = !s->file;
+		if (s->file)
+			s->file->writing = true;
 	} else if (s->id == ID_RECV) {
 		s->file = adb_fs_find(s->path);
 		if (!s->file)
@@ -354,6 +358,8 @@ static void sync_header(struct stream *s)
 			return;
 		}
 		s->sending = false;
+		if (s->file)
+			s->file->writing = false;
 		if (s->send_err) {
 			if (s->file)
 				adb_fs_remove(s->file);
@@ -400,7 +406,7 @@ static void sync_input(struct stream *s, const uint8_t *p, uint32_t n)
 				k = n;
 			struct adb_file *f = s->file;
 			if (!s->send_err) {
-				if (f->size + k > ADB_FILE_MAX)
+				if (f->pinned || f->size + k > f->cap)
 					s->send_err = true;
 				else {
 					memcpy(f->data + f->size, p, k);
