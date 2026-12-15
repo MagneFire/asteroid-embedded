@@ -72,6 +72,7 @@ struct stream {
 	uint32_t hdr_len, id, len, got;
 	char path[ADB_NAME_MAX];
 	bool sending, send_err;
+	uint32_t rx_t;
 	struct adb_file *file;
 	uint32_t off;
 	unsigned idx;
@@ -495,8 +496,10 @@ static void handle_write(struct stream *s)
 				break;
 			}
 		console_input(p, n);
-	} else if (s->kind == SYNC)
+	} else if (s->kind == SYNC) {
+		s->rx_t = time_ms();
 		sync_input(s, rx_data, rx_len);
+	}
 	queue_ctrl(A_OKAY, s->local, s->remote);
 }
 
@@ -697,16 +700,22 @@ void adb_rx(const void *buf, uint32_t len)
 	in_rx--;
 }
 
-/* Something to send once the transport can take it, or more of a
- * stream's output behind the transfer the host has yet to take: the
- * main loop should go round again rather than sleep. */
+/* Something to send once the transport can take it, more of a
+ * stream's output behind the transfer the host has yet to take, or the
+ * rest of a message or a push the host sends as soon as it has our
+ * answer: the main loop should go round again rather than sleep. A
+ * push the host has stopped sending for PUSH_WAIT_MS no longer counts. */
+#define PUSH_WAIT_MS 2000
+
 bool adb_pending(void)
 {
-	if (tx_off != tx_len || cnxn_pending || ctrl_count)
+	if (tx_off != tx_len || cnxn_pending || ctrl_count || rx_payload || rx_hdr_len)
 		return true;
 	for (unsigned i = 0; i < STREAMS; i++) {
 		const struct stream *s = &streams[i];
-		if (s->kind != FREE && (s->count || s->closing))
+		if (s->kind == FREE)
+			continue;
+		if (s->count || s->closing || (s->sending && time_ms() - s->rx_t < PUSH_WAIT_MS))
 			return true;
 	}
 	return false;

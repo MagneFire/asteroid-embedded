@@ -401,12 +401,36 @@ static void test_sync(void)
 		uint32_t k = slen - off < 1000 ? slen - off : 1000;
 		host_send_split(A_WRTE, 20, dev, sbuf + off, k, 333);
 		expect(A_OKAY, dev, 20, NULL, 0);
-		if (off + k < slen)
+		/* The host sends the rest of a push once it has the OKAY:
+		 * the main loop waits for it awake. */
+		if (off + k < slen) {
 			expect_none();
+			CHECK(adb_pending());
+		}
 	}
 	expect(A_WRTE, dev, 20, "OKAY\0\0\0\0", 8);
 	host_send(A_OKAY, 20, dev, NULL, 0);
 	expect_none();
+	CHECK(!adb_pending());
+	/* A push the host gives up on halfway is not waited for. */
+	const char *gone = "/tmp/gone,33188";
+	slen = 0;
+	sync_put("SEND", (uint32_t)strlen(gone), gone, (uint32_t)strlen(gone));
+	sync_put("DATA", 100, file, 100);
+	host_send(A_WRTE, 20, dev, sbuf, slen);
+	expect(A_OKAY, dev, 20, NULL, 0);
+	CHECK(adb_pending());
+	stub_ms += 1999;
+	CHECK(adb_pending());
+	stub_ms += 1;
+	CHECK(!adb_pending());
+	/* Also for the rest of a message. */
+	static const uint8_t part[10];
+	adb_rx(part, sizeof part);
+	CHECK(adb_pending());
+	adb_reset();
+	connect(4096);
+	dev = open_stream(20, "sync:");
 
 	uint8_t st[16];
 	sync_request(20, dev, "STAT", "/nope");
