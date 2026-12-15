@@ -91,6 +91,28 @@ int main(void)
 	CHECK(!strcmp(buf, "second\nthird line here\n"));
 	events_append(buf, sizeof buf, "0123456789012345678901234567");
 	CHECK(!strcmp(buf, "0123456789012345678901234567\n"));
+	/* Faults are dropped last, oldest first among them. */
+	char f[40] = "";
+	events_append(f, sizeof f, "1 boot");
+	events_append(f, sizeof f, "2 fault a");
+	events_append(f, sizeof f, "3 boot");
+	events_append(f, sizeof f, "4 fault b");
+	events_append(f, sizeof f, "5 boot");
+	CHECK(!strcmp(f, "2 fault a\n3 boot\n4 fault b\n5 boot\n"));
+	events_append(f, sizeof f, "6 boot with more");
+	CHECK(!strcmp(f, "2 fault a\n4 fault b\n6 boot with more\n"));
+	events_append(f, sizeof f, "7 fault c pc=12345678");
+	CHECK(!strcmp(f, "4 fault b\n7 fault c pc=12345678\n"));
+	/* Only the newest two faults are kept over other lines. */
+	char g[40] = "";
+	events_append(g, sizeof g, "1 fault a");
+	events_append(g, sizeof g, "2 fault b");
+	events_append(g, sizeof g, "3 fault c");
+	events_append(g, sizeof g, "4 boot");
+	events_append(g, sizeof g, "5 boot");
+	CHECK(!strcmp(g, "2 fault b\n3 fault c\n4 boot\n5 boot\n"));
+	CHECK(events_fault("7 fault c") && !events_fault("7 faulty") && !events_fault("fault x") &&
+	      !events_fault("1 boot\n2 fault a"));
 
 	/* No store yet: asked at the first pass, nothing written, retried
 	 * later. A line before the store answers is dropped. */

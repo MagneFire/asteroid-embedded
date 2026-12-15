@@ -17,26 +17,53 @@
 #define RETRY_MS   5000u
 /* A page that does not take the write is not erased every second. */
 #define SAVE_RETRY_MS 60000u
+#define KEEP_FAULTS   2u
 
 static char history[EVENTS_MAX + 1];
 static bool loaded, tried, unsaved, failed;
 static uint32_t sample_t, retry_t, failed_t;
 static int cable = -1, usb = -1;
 
+bool events_fault(const char *s)
+{
+	while (*s && *s != ' ' && *s != '\n')
+		s++;
+	return *s == ' ' && !strncmp(s + 1, "fault ", 6);
+}
+
+static char *next_line(char *s)
+{
+	char *nl = strchr(s, '\n');
+	return nl ? nl + 1 : NULL;
+}
+
 /* Appends one line to buf, dropping the oldest lines until it fits in
- * cap bytes with its terminator. */
+ * cap bytes with its terminator. The newest KEEP_FAULTS faults go last,
+ * as a few boots would otherwise push out the one line that says why
+ * the watch reset, but a run of faults does not push out the boots. */
 void events_append(char *buf, unsigned cap, const char *line)
 {
 	unsigned n = (unsigned)strlen(line) + 1;
 	if (n + 1 > cap)
 		return;
 	while (strlen(buf) + n + 1 > cap) {
-		char *nl = strchr(buf, '\n');
+		unsigned faults = 0;
+		for (char *p = buf; p && *p; p = next_line(p))
+			faults += events_fault(p);
+		char *drop = buf;
+		for (char *p = buf; p && *p; p = next_line(p))
+			if (!events_fault(p) || faults-- > KEEP_FAULTS) {
+				drop = p;
+				break;
+			}
+		char *nl = strchr(drop, '\n');
 		if (!nl) {
-			buf[0] = 0;
-			break;
+			drop[0] = 0;
+			if (drop == buf)
+				break;
+			continue;
 		}
-		memmove(buf, nl + 1, strlen(nl + 1) + 1);
+		memmove(drop, nl + 1, strlen(nl + 1) + 1);
 	}
 	unsigned at = (unsigned)strlen(buf);
 	memcpy(buf + at, line, n - 1);
@@ -79,6 +106,11 @@ void events_note(const char *what)
 	events_append(history, EVENTS_MAX, line);
 	unsaved = true;
 	failed = false;
+}
+
+const char *events_text(void)
+{
+	return loaded ? history : "";
 }
 
 void events_flush(void)

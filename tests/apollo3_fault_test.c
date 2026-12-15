@@ -230,6 +230,15 @@ static const char *stored_events(void)
 	return v;
 }
 
+static unsigned marked_slots(void)
+{
+	struct fault_rec r;
+	unsigned n = 0;
+	for (unsigned i = 0; i < SLOTS; i++)
+		n += decode(slot(i), &r) && slot(i)[W_DONE] != ERASED;
+	return n;
+}
+
 static bool tails_erased(void)
 {
 	for (unsigned i = 0; i < SLOTS; i++)
@@ -369,8 +378,9 @@ int main(void)
 	said[0] = 0;
 	fault_command("", say);
 	/* The boot's save went to the page of the record or to the other
-	 * one: gone, or marked. */
-	CHECK(!strcmp(said, "no fault records\n") || !strcmp(said, "0: " LINE ", in the events\n"));
+	 * one: gone from flash, or marked there. The command has it from
+	 * the events either way. */
+	CHECK(!strcmp(said, "events: " LINE "\n"));
 	/* The boot after: nothing more. */
 	reset();
 	CHECK(!fault_kept_any());
@@ -395,8 +405,9 @@ int main(void)
 			    "far=00000000 ") == 1u + odd);
 		said[0] = 0;
 		fault_command("", say);
-		CHECK(!strcmp(said, "no fault records\n") || count(said, "fault watchdog") == 1);
-		stayed += count(said, ", in the events\n");
+		CHECK(count(said, "events: ") == 2u + odd &&
+		      count(said, "fault watchdog") == 1u + odd);
+		stayed += marked_slots();
 		reset();
 		CHECK(!fault_kept_any());
 		events_poll(0);
@@ -456,6 +467,27 @@ int main(void)
 	reset();
 	events_poll(0);
 	CHECK(count(stored_events(), " fault loop") == 4);
+
+	/* A hard fault, then boots that each note the AP's mode twice: the
+	 * history drops the older boots, not the fault, and the command
+	 * still shows it whichever page the boots wrote. */
+	kv_del(KV_EVENTS);
+	reset();
+	events_poll(0);
+	fake_rtc = 1795503000u;
+	fault_keep("hardfault", 0x1e81a, 0x1e819, 0x100489f8);
+	for (unsigned i = 0; i < 12; i++) {
+		reset();
+		events_poll(0);
+		events_note("normal mode from the AP, was normal");
+		events_note("normal mode from the AP, was normal");
+		events_flush();
+	}
+	said[0] = 0;
+	fault_command("", say);
+	CHECK(count(stored_events(), " fault hardfault pc=0001e81a lr=0001e819 ") == 1 &&
+	      count(said, "events: 1795503000 fault hardfault pc=0001e81a lr=0001e819 ") == 1 &&
+	      count(stored_events(), " boot ") > 1);
 
 	fault_wait_tests();
 

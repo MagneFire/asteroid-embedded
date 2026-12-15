@@ -192,8 +192,10 @@ void fault_kept_done(void)
 	}
 }
 
-/* fault [test | hang]: the records in flash, a fault by an undefined
- * instruction, or a loop for the watchdog to end. */
+/* fault [test | hang]: the faults kept, a fault by an undefined
+ * instruction, or a loop for the watchdog to end. A record is in flash
+ * until the boot after it has it in the events; that boot's own write
+ * of the store may already erase it. */
 void fault_command(const char *args, void (*say)(const char *fmt, ...))
 {
 	if (!strcmp(args, "test"))
@@ -209,11 +211,20 @@ void fault_command(const char *args, void (*say)(const char *fmt, ...))
 	for (unsigned i = 0; i < SLOTS; i++) {
 		struct fault_rec r;
 		char text[200];
-		if (!decode(slot(i), &r))
+		if (slot(i)[W_DONE] != ERASED || !decode(slot(i), &r))
 			continue;
 		line(text, sizeof text, &r);
-		say("%u: %s%s\n", i, text, slot(i)[W_DONE] == ERASED ? "" : ", in the events");
+		say("%u: %s, not in the events yet\n", i, text);
 		n++;
+	}
+	for (const char *s = events_text(); *s;) {
+		const char *nl = strchr(s, '\n');
+		int len = nl ? (int)(nl - s) : (int)strlen(s);
+		if (events_fault(s)) {
+			say("events: %.*s\n", len, s);
+			n++;
+		}
+		s += len + (nl != NULL);
 	}
 	if (!n)
 		say("no fault records\n");
