@@ -686,7 +686,7 @@ static void key_pressed(uint32_t now)
 
 void app_key(uint32_t now, bool irq)
 {
-	switch (power_policy_key(&key_state, power_key(), irq, now)) {
+	switch (power_policy_key(&key_state, power_key(), irq, power_awake(), now)) {
 	case KEY_NONE:
 		break;
 	case KEY_PRESS:
