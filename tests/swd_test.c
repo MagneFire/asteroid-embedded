@@ -5,7 +5,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "../tools/beluga/swd.h"
+#include "lib/swd.h"
 #include "check.h"
 
 #define DHCSR      0xe000edf0u

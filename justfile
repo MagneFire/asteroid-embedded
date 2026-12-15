@@ -90,7 +90,7 @@ bench-soft *flags:
 # The tool for the OPPO Watch's coprocessor, with a compiler for the watch's Linux (a beluga sysroot's)
 swdtool cc="arm-linux-gnueabihf-gcc":
     mkdir -p build
-    {{cc}} -static -O2 -Wall -Wextra -Wno-unused-parameter tools/beluga/swdtool.c tools/beluga/swd.c -o build/swdtool
+    {{cc}} -static -O2 -Wall -Wextra -Wno-unused-parameter -Isrc/lib tools/beluga/swdtool.c src/lib/swd.c -o build/swdtool
 
 # Check that swdtool reaches the coprocessor, through AsteroidOS on the OPPO Watch over adb
 beluga-probe: _beluga-swdtool

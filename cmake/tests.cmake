@@ -149,7 +149,7 @@ host_test(vc4 SOC bcm23550 MMIO BUILTINS)
 host_test(vc4_draw SOC bcm23550 MMIO BUILTINS SOURCES src/gpu/soft.c)
 host_test(vc4_compose SOC bcm23550 MMIO BUILTINS SOURCES src/gpu/soft.c)
 host_test(battery_pm660 BUILTINS SOURCES src/soc/qcom/pm660_charge.c src/soc/charge_policy.c)
-host_test(swd BUILTINS NO_HOST_H SOURCES tools/beluga/swd.c)
+host_test(swd BUILTINS NO_HOST_H SOURCES src/lib/swd.c)
 
 add_test(NAME boot COMMAND ${PYTHON} tests/boot_test.py ${B}/qcdt.img WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 
