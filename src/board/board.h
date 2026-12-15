@@ -656,6 +656,8 @@ struct board {
 		 * up_ack, and is asked on dn_int to take a packet, which it
 		 * answers on dn_ack. */
 		uint8_t up_int, up_ack, dn_int, dn_ack;
+		/* Its SWD lines on GPIOs of ours, 0 for none. */
+		uint8_t swdclk, swdio;
 	} hub_pins;
 	/* The AK09918 magnetometer's bus where it is not on chips_off's. */
 	struct board_i2c mag_i2c;

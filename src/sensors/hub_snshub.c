@@ -633,6 +633,10 @@ static bool snshub_init(void)
 	line_out(PINS.dn_int);
 	line_out(PINS.up_ack);
 	line_out(PINS.reset);
+	if (PINS.swdclk) {
+		line_out(PINS.swdclk);
+		gpio_config(PINS.swdio, 0, GPIO_INPUT, GPIO_PULL_UP, 2);
+	}
 	gpio_set(PINS.cs, 1);
 	gpio_config(PINS.cs, 0, GPIO_OUTPUT, GPIO_PULL_UP, 2);
 	gpio_config(PINS.dn_ack, 0, GPIO_INPUT, GPIO_PULL_DOWN, 2);

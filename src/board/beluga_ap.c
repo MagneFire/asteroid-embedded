@@ -89,7 +89,7 @@ static const struct dcs_step idle_off_41[] = {
  * has the motion, heart rate and light sensors and is on BLSP1 QUP4
  * (gpio 12-15, chip select 14) at 16 MHz, with dn_int 99, dn_ack 92,
  * up_int 28 (MPM 17), up_ack 91 and its reset, high for a reset, on
- * gpio 97.
+ * gpio 97. Its SWD clock is gpio 19 and its SWD data gpio 17.
  * Bluetooth is the WCNSS, its image on the FAT modem partition and its
  * NV file and address on persist. */
 #define BELUGA_AP_COMMON                                                                         \
@@ -122,6 +122,8 @@ static const struct dcs_step idle_off_41[] = {
 		      .dn_ack = 92,                                                              \
 		      .up_int = 28,                                                              \
 		      .up_ack = 91,                                                              \
+		      .swdclk = 19,                                                              \
+		      .swdio = 17,                                                               \
 		      .mpm = 17 }
 
 #define BELUGA_AP_TOUCH                                                                \
