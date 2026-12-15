@@ -101,7 +101,7 @@ static int battery_sent = -1;
 static uint8_t frame[WIRE_FRAME_MAX];
 static unsigned frame_len;
 static struct proto_reply reply;
-static bool have_reply, mcu_ae;
+static bool have_reply, mcu_ae, held;
 
 static uint32_t steps = HUB_NONE, heart_bpm = HUB_NONE;
 static uint8_t heart_status;
@@ -598,8 +598,14 @@ static uint32_t next_ms(uint32_t now)
 
 static void step(uint32_t now)
 {
-	if (!started)
+	static uint32_t last;
+	if (!started || held)
 		return;
+	/* A main loop pass that ran a long console command, such as a flash
+	 * that let go of the MCU, comes here with a time from before it. */
+	if ((int32_t)(now - last) < 0)
+		now = last;
+	last = now;
 	read_side(now);
 	write_side(now);
 	read_side(now);
@@ -760,6 +766,8 @@ static bool snshub_can_sleep(void)
 {
 	if (!started)
 		return true;
+	if (held)
+		return false;
 	if (w_state != W_IDLE || q_n || nak || up_low_wait || gpio_get(PINS.up_int) ||
 	    hello == H_WAIT || hello == H_SETTLE)
 		return false;
@@ -774,7 +782,7 @@ static bool snshub_can_sleep(void)
  * keeps the screen dark until the next boot resets it. */
 static void snshub_power_off(void)
 {
-	if (!started || hello != H_READY)
+	if (!started || held || hello != H_READY)
 		return;
 	uint8_t body[24];
 	struct proto_time t = now_time();
@@ -819,7 +827,7 @@ static bool send_wristband(void)
  * MCU keeps showing the time from then on, so no 374 follows. */
 static bool snshub_timepiece(void)
 {
-	if (!started || hello != H_READY) {
+	if (!started || held || hello != H_READY) {
 		log_printf("snshub: MCU not ready, no timepiece\n");
 		return false;
 	}
@@ -848,14 +856,47 @@ static bool snshub_timepiece(void)
 	return true;
 }
 
+/* While SWD has the MCU, halted, reset or flashed by it, nothing is
+ * sent to it, taken from it or done to its reset line. Letting go
+ * greets it again, and its 373 hands the panel back. */
+void snshub_hold(bool on)
+{
+	if (on == held)
+		return;
+	held = on;
+	if (!started)
+		return;
+	if (on) {
+		gpio_set(PINS.dn_int, 0);
+		gpio_set(PINS.up_ack, 0);
+		w_state = W_IDLE;
+		nak = up_low_wait = up_edge = false;
+		if (task_added)
+			sched_cancel(&task);
+		log_printf("snshub: held for SWD\n");
+		return;
+	}
+	log_printf("snshub: let go by SWD\n");
+	resync_out = true;
+	uint32_t now = time_ms();
+	hello_start(now);
+	step(now);
+}
+
+bool snshub_held(void)
+{
+	return held;
+}
+
 static void snshub_status(say_fn say)
 {
 	static const char *const hellos[] = { "off", "waiting for the MCU", "MCU resetting",
 					      "ready", "MCU not answering" };
 	static const char *const writes[] = { "idle", "asking", "written", "pausing" };
-	say("snshub: %s, write %s, %u queued, lines dn_int %u dn_ack %u up_int %u up_ack %u\n",
-	    hellos[hello], writes[w_state], q_n, gpio_get(PINS.dn_int), gpio_get(PINS.dn_ack),
-	    gpio_get(PINS.up_int), gpio_get(PINS.up_ack));
+	say("snshub: %s%s, write %s, %u queued, lines dn_int %u dn_ack %u up_int %u up_ack %u\n",
+	    hellos[hello], held ? " (held for SWD)" : "", writes[w_state], q_n,
+	    gpio_get(PINS.dn_int), gpio_get(PINS.dn_ack), gpio_get(PINS.up_int),
+	    gpio_get(PINS.up_ack));
 	say("snshub: sent %lu, failed writes %lu, lost %lu; received %lu, again %lu, bad %lu, asked again %lu; resets %lu\n",
 	    count.sent, count.write_fails, count.lost, count.received, count.dups, count.bad,
 	    count.naks, count.resets);

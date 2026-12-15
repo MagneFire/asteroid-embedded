@@ -116,8 +116,11 @@ void log_printf(const char *fmt, ...)
 	va_end(ap);
 }
 
+static struct sched_task *task;
+
 bool sched_add(struct sched_task *t)
 {
+	task = t;
 	return true;
 }
 
@@ -621,6 +624,53 @@ static void wristband_lost_tests(void)
 	alive = true;
 }
 
+/* Held for SWD, the MCU gets nothing, its packets wait and it is never
+ * reset; let go, it is greeted again with the 373. */
+static void hold_tests(void)
+{
+	unsigned from = got_n, r = resets;
+	snshub_hold(true);
+	CHECK(snshub_held() && !board->hub->can_sleep());
+	alive = false;
+	board->hub->accel_on(false);
+	struct proto_sns_event e[] = { { PROTO_SNS_STEP_COUNTER, 9, { proto_float_bits(77.0f) } } };
+	stage_events(e, 1);
+	run(20000);
+	CHECK(got_n == from && resets == r && levels[DN_INT] == 0 && levels[UP_INT]);
+	CHECK(board->hub->steps() != 77);
+	hub_power_off();
+	CHECK(got_n == from);
+	alive = true;
+	levels[UP_INT] = 0;
+	staged_len = 0;
+	snshub_hold(false);
+	run(50);
+	int n = find(WIRE_CHAN_DATA, PROTO_NORMAL, from);
+	CHECK(n == (int)from && (got[n].flags & WIRE_FLAG_RESYNC));
+	stage_reply(PROTO_MODE_NORMAL);
+	run(50);
+	struct proto_sns_cmd c;
+	CHECK(find(WIRE_CHAN_DATA, PROTO_BOOT, from) > n &&
+	      find_cmd(PROTO_SNS_ACTIVATE, PROTO_SNS_ACCEL, &c, from) > n && !c.enable);
+	CHECK(!snshub_held() && resets == r);
+}
+
+/* Let go at the end of a long command, the task runs with the time the
+ * main loop's pass started at: no hang is taken from that. */
+static void stale_pass_tests(void)
+{
+	unsigned r = resets;
+	snshub_hold(true);
+	uint32_t before = time_ms();
+	run(177000);
+	snshub_hold(false);
+	task->run(before);
+	run(50);
+	stage_reply(PROTO_MODE_NORMAL);
+	run(50);
+	CHECK(resets == r && board->hub->can_sleep());
+}
+
 void hub_power_off(void)
 {
 	if (board->hub->power_off)
@@ -638,6 +688,8 @@ int main(void)
 	power_off_tests();
 	timepiece_tests();
 	wristband_lost_tests();
+	hold_tests();
+	stale_pass_tests();
 	if (failures)
 		printf("%d failures\n", failures);
 	return failures != 0;
