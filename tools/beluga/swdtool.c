@@ -32,7 +32,7 @@
 #include <sys/stat.h>
 #include <termios.h>
 #include <unistd.h>
-#include "swd.h"
+#include "swd_box.h"
 
 #define SWD_DEV    "/dev/swd"
 #define CONNECT    0x4400u
@@ -42,17 +42,8 @@
 #define MEM_READ   0xc0084409u
 #define RESET_NODE "/sys/devices/platform/soc/soc:oppo,sensor-hub/reset"
 
-#define CPUID        0xe000ed00u
-#define CPUID_M4     0x410fc240u /* without the revision */
-#define BOX_MAGIC    0x58425753u
-#define BOX_VERSION  1u
-#define BOX_IN_SIZE  256u
-#define BOX_OUT_SIZE 1728u
-#define BOX_HEAD     64u
-#define BOX_IN       64u
-#define BOX_OUT      (BOX_IN + BOX_IN_SIZE)
-#define LOG_RECORD   0x400u
-#define LOG_SIG      0x43474244u
+#define CPUID    0xe000ed00u
+#define CPUID_M4 0x410fc240u /* without the revision */
 /* Our settings and then the stock data pages: only a restore writes them. */
 #define IMAGE_END 0xe8000u
 
@@ -191,7 +182,7 @@ static void cleanup(void)
 	if (debug_set && !taken)
 		swd_write(&swd, 0xe000edf0u, 0xa05f0000u);
 	if (box_attached)
-		swd_write(&swd, SWD_BOX_BASE + 40, 0);
+		swd_box_attach(&swd, false);
 	if (tty_raw)
 		tcsetattr(0, TCSANOW, &tty_saved);
 	if (taken == FLASHING)
@@ -588,87 +579,20 @@ static int cmd_ramrun(const char *path, const char *where)
 	return 0;
 }
 
-/* The box is the firmware's, so nothing in it is taken as an address:
- * its sizes must be the ones this tool knows and its indices inside
- * them. */
-struct box {
-	uint32_t in_head, in_tail, out_head, out_tail;
-};
+static struct swd_box box;
 
-/* The log regions firmwares have had, console then fault record. */
-static const struct {
-	uint32_t base, console;
-} logs[] = {
-	{ 0x1005b000u, 0x4000u },
-	{ 0x1004f000u, 0x10000u },
-};
-
-static uint32_t log_base, log_console;
-
-static int box_read(struct box *b)
+static int box_read(void)
 {
-	uint32_t w[12];
-	if (swd_read_block(&swd, SWD_BOX_BASE, w, 12))
-		return fail("no link to the MCU");
-	if (w[0] != BOX_MAGIC) {
-		fprintf(stderr,
-			"swdtool: no firmware console (magic %08x): the stock firmware, or not started\n",
-			w[0]);
-		return 1;
-	}
-	log_base = log_console = 0;
-	for (unsigned i = 0; i < sizeof logs / sizeof logs[0]; i++)
-		if (w[2] == logs[i].base && w[3] == logs[i].console + 2 * LOG_RECORD) {
-			log_base = logs[i].base;
-			log_console = logs[i].console;
-		}
-	if (w[1] != BOX_VERSION || !log_base || w[8] != BOX_IN_SIZE || w[9] != BOX_OUT_SIZE)
-		return refuse("the firmware's console box is of another version");
-	if (w[4] >= BOX_IN_SIZE || w[5] >= BOX_IN_SIZE || w[6] >= BOX_OUT_SIZE ||
-	    w[7] >= BOX_OUT_SIZE)
-		return refuse("the firmware's console box is corrupt");
-	*b = (struct box){ w[4], w[5], w[6], w[7] };
-	return 0;
+	const char *why = swd_box_read(&swd, &box);
+	if (!why)
+		return 0;
+	fprintf(stderr, "swdtool: %s (magic %08x)\n", why, box.magic);
+	return 1;
 }
 
-/* A log zone, {signature, start, size} and the ring after it, read until
- * two reads of its header around the data agree, as the firmware keeps
- * writing. A ring that only moved on while it was read is taken as it
- * was at the first header, less its oldest bytes that the writer may
- * have reached meanwhile: a large ring is never read between two lines
- * of a watch that logs every second. */
-static int read_zone(uint32_t addr, uint32_t bytes, bool ring, FILE *out)
+static void to_stdout(const char *s, size_t n, void *ctx)
 {
-	uint32_t cap = bytes - 12, *w = malloc(bytes);
-	if (!w)
-		return fail("out of memory");
-	for (int tries = 0; tries < 5; tries++) {
-		uint32_t a[3], b[3];
-		if (swd_read_block(&swd, addr, a, 3) ||
-		    swd_read_block(&swd, addr + 12, w, cap / 4) ||
-		    swd_read_block(&swd, addr, b, 3)) {
-			free(w);
-			return fail("read failed");
-		}
-		uint32_t skip = 0;
-		if (memcmp(a, b, sizeof a)) {
-			if (!ring || a[0] != LOG_SIG || b[0] != LOG_SIG || a[1] >= cap ||
-			    b[1] >= cap || b[2] < a[2])
-				continue;
-			uint32_t moved = (b[1] + cap - a[1]) % cap;
-			skip = a[2] + moved > cap ? a[2] + moved - cap : 0;
-		}
-		if (a[0] == LOG_SIG && a[1] < cap && a[2] <= cap) {
-			const uint8_t *d = (const uint8_t *)w;
-			uint32_t from = ring ? (a[1] + cap - a[2]) % cap : 0;
-			for (uint32_t i = skip; i < a[2]; i++)
-				fputc(d[(from + i) % cap], out);
-		}
-		free(w);
-		return 0;
-	}
-	free(w);
-	return refuse("the log kept changing while it was read");
+	fwrite(s, 1, n, stdout);
 }
 
 /* Our firmware stays out of deep sleep while debug is on, as the
@@ -687,15 +611,19 @@ static int debug_on(void)
 	return 0;
 }
 
+static int log_zone(bool record)
+{
+	static uint32_t buf[SWD_LOG_MAX / 4];
+	const char *why = swd_box_log(&swd, &box, record, buf, to_stdout, NULL);
+	return why ? refuse(why) : 0;
+}
+
 static int cmd_log(void)
 {
-	struct box b;
-	if (debug_on() || box_read(&b))
-		return 1;
-	if (read_zone(log_base, log_console, true, stdout))
+	if (debug_on() || box_read() || log_zone(false))
 		return 1;
 	printf("\n--- fault record:\n");
-	return read_zone(log_base + log_console, LOG_RECORD, false, stdout);
+	return log_zone(true);
 }
 
 /* Raw bytes of RAM to stdout, for reading the firmware's state. */
@@ -718,51 +646,16 @@ static int cmd_peek(const char *a, const char *n)
 	return 0;
 }
 
-/* 1 while the ring is full; the byte is kept for the next try. */
-static int put_in(uint8_t c)
-{
-	struct box b;
-	if (box_read(&b))
-		return -1;
-	if ((b.in_head + 1) % BOX_IN_SIZE == b.in_tail)
-		return 1;
-	uint32_t at = SWD_BOX_BASE + BOX_IN + b.in_head, w;
-	if (swd_read(&swd, at & ~3u, &w))
-		return -1;
-	w = (w & ~(0xffu << 8 * (at & 3))) | (uint32_t)c << 8 * (at & 3);
-	if (swd_write(&swd, at & ~3u, w))
-		return -1;
-	return swd_write(&swd, SWD_BOX_BASE + 16, (b.in_head + 1) % BOX_IN_SIZE) ? -1 : 0;
-}
-
-static int drain_out(void)
-{
-	struct box b;
-	if (box_read(&b))
-		return -1;
-	uint32_t tail = b.out_tail;
-	while (tail != b.out_head) {
-		uint32_t at = SWD_BOX_BASE + BOX_OUT + tail, w;
-		if (swd_read(&swd, at & ~3u, &w))
-			return -1;
-		putchar((int)(w >> 8 * (at & 3) & 0xff));
-		tail = (tail + 1) % BOX_OUT_SIZE;
-	}
-	fflush(stdout);
-	return swd_write(&swd, SWD_BOX_BASE + 28, tail) ? -1 : 0;
-}
-
 static int cmd_shell(void)
 {
-	struct box b;
-	if (debug_on() || box_read(&b))
+	if (debug_on() || box_read())
 		return 1;
 	if (!tcgetattr(0, &tty_saved)) {
 		struct termios raw = tty_saved;
 		cfmakeraw(&raw);
 		tty_raw = !tcsetattr(0, TCSANOW, &raw);
 	}
-	if (swd_write(&swd, SWD_BOX_BASE + 40, 1))
+	if (swd_box_attach(&swd, true))
 		return fail("no link to the MCU");
 	box_attached = true;
 	fprintf(stderr, "swdtool: console, ctrl-] to leave\r\n");
@@ -777,7 +670,7 @@ static int cmd_shell(void)
 		} else if (pending >= 0)
 			usleep(5000);
 		if (pending >= 0) {
-			int e = put_in((uint8_t)pending);
+			int e = swd_box_put(&swd, (uint8_t)pending);
 			if (e < 0) {
 				r = 1;
 				break;
@@ -785,10 +678,11 @@ static int cmd_shell(void)
 			if (!e)
 				pending = -1;
 		}
-		if (drain_out()) {
+		if (swd_box_drain(&swd, to_stdout, NULL)) {
 			r = 1;
 			break;
 		}
+		fflush(stdout);
 	}
 	return r;
 }
