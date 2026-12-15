@@ -16,6 +16,7 @@
 #include "lib/swd_dp.h"
 #include "swd_phy.h"
 #include "hub.h"
+#include "mcu_blackbox.h"
 #include "mcu_swd.h"
 
 #define PINS          (board->hub_pins)
@@ -37,6 +38,7 @@
 #define SHELL_IN      256u
 #define RESET_HIGH_MS 10u
 #define RESET_LOW_MS  50u
+#define CAPTURE_US    50000u
 
 static say_fn say;
 static struct swd_dp dp;
@@ -44,6 +46,7 @@ static struct swd_link link;
 static bool open, refused, held, parked, ram_running;
 static struct adb_file *pinned;
 static uint32_t buf_a[CHUNK / 4], buf_b[CHUNK / 4];
+static uint32_t captures;
 
 bool mcu_swd_available(void)
 {
@@ -826,6 +829,38 @@ static void cmd_shell(void)
 	say("mcu: console, ctrl-] to leave\n");
 	console_passthrough(shell_in);
 	console_continue(shell_more);
+}
+
+/* With a short wait, so an MCU that does not answer delays its reset
+ * by little. The core is let run again before the reset, as the debug
+ * session ends. */
+bool mcu_blackbox(const char *why)
+{
+	static char text[MCU_BB_TEXT_MAX];
+	char line[160];
+	if (!mcu_swd_available() || open || held || snshub_held())
+		return false;
+	dp.wait_us = CAPTURE_US;
+	int r = swd_dp_connect(&dp, swd_phy_open(PINS.swdclk, PINS.swdio));
+	swd_dp_link(&dp, &link);
+	uint32_t id = 0;
+	if (!r)
+		r = swd_read(&link, CPUID, &id);
+	if (r || (id & 0xfffffff0u) != CPUID_M4) {
+		swd_dp_disconnect(&dp);
+		swd_phy_close();
+		log_printf("mcu: %s, no SWD link (%d, CPUID %08lx)\n", why, r, id);
+		return false;
+	}
+	int n = mcu_bb_capture(&link, why, captures, text, sizeof text, line, sizeof line);
+	swd_end(&link);
+	swd_phy_close();
+	if (n >= 0 &&
+	    !adb_fs_write(mcu_bb_name(captures), FILE_MODE, rtc_read(), text, (uint32_t)n))
+		log_printf("mcu: no room for %s\n", mcu_bb_name(captures));
+	log_printf("%s\n", line);
+	captures++;
+	return n >= 0;
 }
 
 void mcu_command(const char *args, say_fn s)

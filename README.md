@@ -104,7 +104,8 @@ just beluga-shell              # interactive console via SWD
 ```
 
 With this firmware on the application processor (`beluga-ap`), the `mcu`
-console command drives SWD directly (`adb shell mcu` lists subcommands):
+console command drives SWD directly (`adb shell mcu` lists subcommands;
+MCU crash dumps go to `/mcu-crash-{0,1}.txt`):
 
 ```sh
 just beluga-ap-flash-mcu       # push build/apollo3/asteroid.bin and flash it

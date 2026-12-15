@@ -45,6 +45,15 @@ const struct board *board = &test_board;
 
 const char build_id[] = "snshubtest";
 
+static unsigned captures;
+
+bool mcu_blackbox(const char *why)
+{
+	CHECK(!strcmp(why, "hang"));
+	captures++;
+	return true;
+}
+
 static uint64_t now_us;
 static unsigned levels[PINS], resets;
 static void (*irq_fn[PINS])(unsigned);
@@ -341,7 +350,7 @@ static void hello_tests(void)
 	run(2900);
 	CHECK(got_n == 0 && resets == 0 && levels[DN_INT] == 0);
 	run(3200);
-	CHECK(resets == 1 && got_n == 0);
+	CHECK(resets == 1 && captures == 1 && got_n == 0);
 	alive = true;
 	run(1200);
 	CHECK(got_n == 1 && got[0].chan == WIRE_CHAN_DATA && got[0].id == PROTO_NORMAL &&
@@ -661,7 +670,7 @@ static void hold_tests(void)
  * main loop's pass started at: no hang is taken from that. */
 static void stale_pass_tests(void)
 {
-	unsigned r = resets;
+	unsigned r = resets, c = captures;
 	snshub_hold(true);
 	uint32_t before = time_ms();
 	run(177000);
@@ -670,7 +679,7 @@ static void stale_pass_tests(void)
 	run(50);
 	stage_reply(PROTO_MODE_NORMAL);
 	run(50);
-	CHECK(resets == r && board->hub->can_sleep());
+	CHECK(resets == r && captures == c && board->hub->can_sleep());
 }
 
 void hub_power_off(void)

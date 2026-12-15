@@ -14,6 +14,7 @@
 #include <string.h>
 #include "asteroid.h"
 #include "hub.h"
+#include "mcu_swd.h"
 #include "display/display.h"
 #include "sched.h"
 #include "companion/proto.h"
@@ -518,6 +519,7 @@ static void hello_side(uint32_t now)
 			hello_send(now);
 		else {
 			log_printf("snshub: no answer from the MCU, resetting it\n");
+			mcu_blackbox("hang");
 			reset_mcu();
 			hello = H_SETTLE;
 			hello_t = now;

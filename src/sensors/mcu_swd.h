@@ -9,4 +9,7 @@
 
 bool mcu_swd_available(void);
 void mcu_command(const char *args, say_fn say);
+/* The MCU's state into /mcu-crash-0.txt or -1.txt before a reset, and
+ * a line into the log; false if SWD is busy or does not reach it. */
+bool mcu_blackbox(const char *why);
 #endif
