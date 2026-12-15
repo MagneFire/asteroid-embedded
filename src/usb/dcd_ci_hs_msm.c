@@ -134,6 +134,12 @@ typedef struct {
 
 TU_VERIFY_STATIC(sizeof(dcd_qtd_t) == 32, "size is not correct");
 
+typedef struct {
+  dcd_qtd_t td;
+} TU_ATTR_ALIGNED(CFG_TUD_MEM_DCACHE_LINE_SIZE) dcd_qtd_slot_t;
+
+TU_VERIFY_STATIC(sizeof(dcd_qtd_slot_t) == CFG_TUD_MEM_DCACHE_LINE_SIZE, "one qtd per cache line");
+
 // Queue Head
 typedef struct {
   // Word 0: Capabilities and Characteristics
@@ -182,7 +188,7 @@ typedef struct {
   // Each endpoint with direction (IN/OUT) occupies a queue head
   // for portability, TinyUSB only queue 1 TD for each Qhd
   dcd_qhd_t qhd[TUP_DCD_ENDPOINT_MAX][2] TU_ATTR_ALIGNED(64);
-  dcd_qtd_t qtd[TUP_DCD_ENDPOINT_MAX][2] TU_ATTR_ALIGNED(32);
+  dcd_qtd_slot_t qtd[TUP_DCD_ENDPOINT_MAX][2];
 } dcd_data_t;
 
 CFG_TUD_MEM_SECTION TU_ATTR_ALIGNED(2048) static dcd_data_t _dcd_data;
@@ -528,7 +534,7 @@ void dcd_edpt_close_all(uint8_t rhport) {
 static void qhd_start_xfer(uint8_t rhport, uint8_t epnum, uint8_t dir) {
   ci_hs_regs_t *dcd_reg = CI_HS_REG(rhport);
   dcd_qhd_t    *p_qhd   = &_dcd_data.qhd[epnum][dir];
-  dcd_qtd_t    *p_qtd   = &_dcd_data.qtd[epnum][dir];
+  dcd_qtd_t    *p_qtd   = &_dcd_data.qtd[epnum][dir].td;
 
   p_qhd->qtd_overlay.halted = false;           // clear any previous error
   p_qhd->qtd_overlay.next   = dma_addr(p_qtd); // link qtd to qhd
@@ -558,7 +564,7 @@ bool dcd_edpt_xfer(uint8_t rhport, uint8_t ep_addr, uint8_t *buffer, uint16_t to
   const uint8_t dir   = tu_edpt_dir(ep_addr);
 
   dcd_qhd_t *p_qhd = &_dcd_data.qhd[epnum][dir];
-  dcd_qtd_t *p_qtd = &_dcd_data.qtd[epnum][dir];
+  dcd_qtd_t *p_qtd = &_dcd_data.qtd[epnum][dir].td;
 
   // Prepare qtd
   qtd_init(p_qtd, buffer, total_bytes);
@@ -582,7 +588,7 @@ bool dcd_edpt_xfer_fifo(uint8_t rhport, uint8_t ep_addr, tu_fifo_t *ff, uint16_t
   const uint8_t dir   = tu_edpt_dir(ep_addr);
 
   dcd_qhd_t *p_qhd = &_dcd_data.qhd[epnum][dir];
-  dcd_qtd_t *p_qtd = &_dcd_data.qtd[epnum][dir];
+  dcd_qtd_t *p_qtd = &_dcd_data.qtd[epnum][dir].td;
 
   tu_fifo_buffer_info_t fifo_info;
 
@@ -633,7 +639,7 @@ bool dcd_edpt_xfer_fifo(uint8_t rhport, uint8_t ep_addr, tu_fifo_t *ff, uint16_t
 
 static void process_edpt_complete_isr(uint8_t rhport, uint8_t epnum, uint8_t dir) {
   dcd_qhd_t *p_qhd = &_dcd_data.qhd[epnum][dir];
-  dcd_qtd_t *p_qtd = &_dcd_data.qtd[epnum][dir];
+  dcd_qtd_t *p_qtd = &_dcd_data.qtd[epnum][dir].td;
 
   uint8_t result = p_qtd->halted                            ? XFER_RESULT_STALLED
                    : (p_qtd->xact_err || p_qtd->buffer_err) ? XFER_RESULT_FAILED
