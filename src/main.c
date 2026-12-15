@@ -225,7 +225,6 @@ void main(uint32_t machtype, const void *fdt)
 	if (have_display)
 		fbcon_set_overlay(true);
 	for (;;) {
-		uint32_t now = time_ms();
 		lag_mark(LAG_START);
 		wdt_feed();
 		usb_pass();
@@ -234,6 +233,7 @@ void main(uint32_t machtype, const void *fdt)
 		bt_poll();
 		screenshot_poll();
 		weather_poll();
+		uint32_t now = time_ms();
 		sched_run(now);
 		lag_mark(LAG_SCHED);
 		app_sensors(now);
