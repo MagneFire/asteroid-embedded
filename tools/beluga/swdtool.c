@@ -31,6 +31,7 @@
 #include <sys/ioctl.h>
 #include <sys/stat.h>
 #include <termios.h>
+#include <time.h>
 #include <unistd.h>
 #include "swd_box.h"
 
@@ -44,8 +45,6 @@
 
 #define CPUID    0xe000ed00u
 #define CPUID_M4 0x410fc240u /* without the revision */
-/* Our settings and then the stock data pages: only a restore writes them. */
-#define IMAGE_END 0xe8000u
 
 struct mem_arg {
 	uint32_t addr, val;
@@ -101,6 +100,13 @@ static void link_sleep(void *ctx, uint32_t us)
 	usleep(us);
 }
 
+static uint32_t link_now(void *ctx)
+{
+	struct timespec ts;
+	clock_gettime(CLOCK_MONOTONIC, &ts);
+	return (uint32_t)ts.tv_sec * 1000000u + (uint32_t)(ts.tv_nsec / 1000);
+}
+
 /* The driver takes the file offset as the address, which a 32-bit
  * off_t only holds below 2 GiB: flash and SRAM. */
 #define BLOCK_END 0x80000000u
@@ -150,7 +156,10 @@ static int link_read_live(void *ctx, uint32_t addr, void *buf, uint32_t n)
 	return 0;
 }
 
-static struct swd_link swd = { .read = link_read, .write = link_write, .sleep_us = link_sleep };
+static struct swd_link swd = { .read = link_read,
+			       .write = link_write,
+			       .sleep_us = link_sleep,
+			       .now_us = link_now };
 
 /* Blocks only from a driver whose read gives what a word read does. */
 static void blocks_probe(void)
@@ -535,7 +544,7 @@ static int cmd_flash(const char *path)
 	uint8_t *img = load(path, &size);
 	if (!img)
 		return fail(path);
-	if (size > IMAGE_END - SWD_FLASH_FIRST)
+	if (size > SWD_IMAGE_END - SWD_FLASH_FIRST)
 		return refuse("image runs into the settings at 0xe8000");
 	return flash_image(img, size);
 }

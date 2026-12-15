@@ -21,8 +21,15 @@
 static uint8_t flash[SWD_FLASH_SIZE], sram[SWD_SRAM_END - SWD_SRAM_BASE];
 static uint32_t fpccr = 0xc0000001u, icsr_clears, regs[21], dcrdr, wdt_cfg = 0x03000106, vtor,
 		writes_below_first, calls_other, aircr, stray_writes, bad_mask_changes;
-static bool halted, maskints, wdt_locked;
+static bool halted, maskints, wdt_locked, debugen;
+static uint32_t bootldr, scratch0;
+/* A program of this page takes this many DHCSR reads to return, and
+ * how often a halt landed inside a running helper. */
+static uint32_t slow_program, slow_reads, rom_pending, halted_in_rom, link_ends;
 static int fail_after = -1;
+/* Time on the link's clock: what the sleeps take, and each read. */
+static uint32_t clock_us, read_cost_us, dhcsr_reads, reads_failed;
+static bool reads_fail;
 static uint32_t demcr = TRCENA | 1, mpu_ctrl = 5, vendor_runs;
 /* Resumes until a core halted in the boot ROM leaves it, 0 for never. */
 static unsigned rom_resumes;
@@ -95,10 +102,17 @@ static void exec(void)
 
 static int rd(void *ctx, uint32_t a, uint32_t *v)
 {
-	if (fail_after == 0)
+	if (fail_after == 0 || reads_fail) {
+		reads_failed++;
 		return -1;
+	}
+	clock_us += read_cost_us;
 	if (a == DHCSR)
-		*v = (halted ? 1u << 17 : 0) | 1u << 16 | (maskints ? 8u : 0);
+		dhcsr_reads++;
+	if (a == DHCSR && rom_pending && !--rom_pending)
+		exec();
+	if (a == DHCSR)
+		*v = (halted ? 1u << 17 : 0) | 1u << 16 | (maskints ? 8u : 0) | (debugen ? 1u : 0);
 	else if (a == 0x40024000u)
 		*v = wdt_cfg;
 	else if (a == DCRDR)
@@ -107,6 +121,10 @@ static int rd(void *ctx, uint32_t a, uint32_t *v)
 		*v = demcr;
 	else if (a == 0xe000ef34u)
 		*v = fpccr;
+	else if (a == 0x400401a0u)
+		*v = bootldr;
+	else if (a == 0x400401b0u)
+		*v = scratch0;
 	else if (a < SWD_FLASH_SIZE)
 		memcpy(v, flash + a, 4);
 	else if (a >= SWD_SRAM_BASE && a < SWD_SRAM_END)
@@ -125,6 +143,11 @@ static int wr(void *ctx, uint32_t a, uint32_t v)
 	if (a == DHCSR) {
 		if ((v >> 16) != 0xa05f)
 			return 0;
+		debugen = v & 1;
+		if (rom_pending && (v & 2)) {
+			halted_in_rom++;
+			rom_pending = 0;
+		}
 		if ((bool)(v & 8) != maskints) {
 			/* The mask may only change with the core halted and the
 			 * halt still asserted in the same write. */
@@ -136,10 +159,13 @@ static int wr(void *ctx, uint32_t a, uint32_t v)
 			halted = true;
 		else if (halted) {
 			halted = false;
-			if ((regs[15] | 1) >= 0x08000000u && (regs[15] | 1) < 0x08000100u)
-				exec();
-			else if (regs[15] >= SWD_ROM_BASE && regs[15] < SWD_ROM_END &&
-				 rom_resumes && !--rom_resumes)
+			if ((regs[15] | 1) >= 0x08000000u && (regs[15] | 1) < 0x08000100u) {
+				if ((regs[15] | 1) == 0x08000055u && regs[2] == slow_program)
+					rom_pending = slow_reads;
+				else
+					exec();
+			} else if (regs[15] >= SWD_ROM_BASE && regs[15] < SWD_ROM_END &&
+				   rom_resumes && !--rom_resumes)
 				regs[15] = 0x0000c100u;
 		}
 	} else if (a == DCRSR) {
@@ -157,8 +183,14 @@ static int wr(void *ctx, uint32_t a, uint32_t v)
 			wdt_cfg = v;
 	} else if (a == 0xe000ed08u)
 		vtor = v;
-	else if (a == 0xe000ed0cu)
+	else if (a == 0xe000ed0cu) {
 		aircr = v;
+		if (v == 0x05fa0004u && ((demcr & 1) || (scratch0 & 1))) {
+			halted = true;
+			regs[15] = 0x00000100u;
+		}
+	} else if (a == 0x400401b0u)
+		scratch0 = v;
 	else if (a == DEMCR)
 		demcr = v;
 	else if (a == MPU_CTRL)
@@ -178,9 +210,24 @@ static int wr(void *ctx, uint32_t a, uint32_t v)
 
 static void nap(void *ctx, uint32_t us)
 {
+	clock_us += us;
 }
 
-static const struct swd_link link = { .read = rd, .write = wr, .sleep_us = nap };
+static uint32_t now(void *ctx)
+{
+	return clock_us;
+}
+
+static void end(void *ctx)
+{
+	link_ends++;
+}
+
+static const struct swd_link link = { .read = rd,
+				      .write = wr,
+				      .sleep_us = nap,
+				      .end = end,
+				      .now_us = now };
 
 /* Blocks as the driver does them, word after word underneath. */
 static unsigned block_reads, block_writes;
@@ -215,7 +262,8 @@ static const struct swd_link block_link = { .read = rd,
 					    .write = wr,
 					    .sleep_us = nap,
 					    .read_block = rd_block,
-					    .write_block = wr_block };
+					    .write_block = wr_block,
+					    .now_us = now };
 
 static unsigned stop_after;
 
@@ -404,6 +452,125 @@ int main(void)
 	CHECK(swd_reset(&link) != 0);
 	fail_after = -1;
 	CHECK(swd_crc32(0, "123456789", 9) == 0xcbf43926u);
+
+	/* A page of the image that is all erased bytes is only erased. */
+	static uint8_t holes[0x6100];
+	image(holes, sizeof holes, SWD_FLASH_FIRST, 0x10010000u);
+	memset(holes + 0x2000, 0xff, 0x2000);
+	memset(holes + 0x4100, 0xff, 0x2000);
+	memset(flash + SWD_FLASH_FIRST, 0x5a, 0x8000);
+	nops = 0;
+	CHECK(swd_flash(&link, SWD_FLASH_FIRST, holes, sizeof holes, NULL) == 0);
+	CHECK(ops_are("Ec000 Ee000 E10000 P10000 E12000 Pc000"));
+	CHECK(!memcmp(flash + SWD_FLASH_FIRST, holes, sizeof holes) && erased(0xe000));
+
+	/* A step at a time, with the progress so far. */
+	struct swd_flash f;
+	nops = 0;
+	CHECK(swd_flash_begin(&f, &link, SWD_FLASH_FIRST, img, sizeof img) == 0);
+	CHECK(swd_flash_done(&f) == 0 && ops_are("Ec000"));
+	CHECK(swd_flash_step(&f) == 1 && swd_flash_done(&f) == 0x2000);
+	CHECK(swd_flash_step(&f) == 1 && swd_flash_done(&f) == 0x4000);
+	CHECK(swd_flash_step(&f) == 0 && swd_flash_done(&f) == sizeof img);
+	CHECK(swd_flash_step(&f) == 0 && ops_are("Ec000 Ee000 Pe000 E10000 P10000 Pc000"));
+	CHECK(swd_flash_abort(&f) == 0 && halted && regs[15] != PARK);
+
+	/* Stopped halfway, the vector page stays erased and the core is
+	 * parked. */
+	CHECK(swd_flash_begin(&f, &link, SWD_FLASH_FIRST, img, sizeof img) == 0);
+	CHECK(swd_flash_step(&f) == 1);
+	CHECK(swd_flash_abort(&f) == 0 && swd_flash_step(&f) == -7);
+	CHECK(erased(SWD_FLASH_FIRST) && halted && regs[15] == PARK && vtor == PARK_TABLE);
+	CHECK(swd_flash_finish(&f) == -7);
+
+	/* A helper that outlasts the wait is let finish before anything
+	 * else, the vector page programmed by it included. */
+	slow_program = 0x10000;
+	slow_reads = 25000;
+	nops = 0;
+	CHECK(swd_flash_begin(&f, &link, SWD_FLASH_FIRST, img, sizeof img) == 0);
+	CHECK(swd_flash_step(&f) == 1 && swd_flash_step(&f) == -5);
+	CHECK(ops_are("Ec000 Ee000 Pe000 E10000 P10000") && halted_in_rom == 0 && halted);
+	CHECK(swd_flash_abort(&f) == 0 && regs[15] == PARK);
+	slow_program = SWD_FLASH_FIRST;
+	nops = 0;
+	CHECK(swd_flash(&link, SWD_FLASH_FIRST, img, sizeof img, NULL) == -5);
+	CHECK(ops_are("Ec000 Ee000 Pe000 E10000 P10000 Pc000 Ec000") && halted_in_rom == 0);
+	CHECK(erased(SWD_FLASH_FIRST));
+
+	/* The waits end by the clock, however slow each read is, and at
+	 * once on a read that fails. */
+	slow_program = 0x10000;
+	slow_reads = 1000000;
+	read_cost_us = 100000;
+	dhcsr_reads = 0;
+	CHECK(swd_flash_begin(&f, &link, SWD_FLASH_FIRST, img, sizeof img) == 0);
+	CHECK(swd_flash_step(&f) == 1 && swd_flash_step(&f) == -5);
+	CHECK(halted && halted_in_rom == 1 && dhcsr_reads < 200);
+	CHECK(swd_flash_abort(&f) == 0 && regs[15] == PARK);
+	read_cost_us = 0;
+	slow_program = 0;
+	halted = false;
+	reads_fail = true;
+	reads_failed = 0;
+	CHECK(swd_halt(&link) == -1 && reads_failed == 1);
+	reads_fail = false;
+	reads_failed = 0;
+
+	/* Refused before the core was taken, an abort leaves it alone. */
+	halted = false;
+	regs[15] = 0x0000c100u;
+	CHECK(swd_flash_begin(&f, &link, 0x8000, img, sizeof img) == -1);
+	CHECK(swd_flash_abort(&f) == 0 && !halted && regs[15] == 0x0000c100u);
+	wdt_locked = true;
+	wdt_cfg = 0x03000107u;
+	CHECK(swd_flash_begin(&f, &link, SWD_FLASH_FIRST, img, sizeof img) == -2);
+	regs[15] = 0x0000c100u;
+	CHECK(swd_flash_abort(&f) == 0 && regs[15] == 0x0000c100u);
+	wdt_locked = false;
+
+	/* A reset into a halt catches the reset, or with the secure boot
+	 * loader asks it for the halt. */
+	halted = false;
+	demcr = TRCENA;
+	regs[15] = 0x0000c100u;
+	CHECK(swd_reset_halt(&link) == 0 && halted && regs[15] == 0x100 && demcr == TRCENA);
+	CHECK(aircr == 0x05fa0004u && scratch0 == 0);
+	halted = false;
+	bootldr = 0x04000000u;
+	scratch0 = 0x80u;
+	CHECK(swd_reset_halt(&link) == 0 && halted && scratch0 == 0x80u && demcr == TRCENA &&
+	      regs[15] == 0x100);
+	/* The halt request is gone: the next reset runs the image. */
+	halted = false;
+	regs[15] = 0x0000c100u;
+	CHECK(swd_reset(&link) == 0 && regs[15] == 0x0000c100u);
+	bootldr = scratch0 = 0;
+
+	/* Debug turned on leaves a running core running. */
+	halted = maskints = debugen = false;
+	CHECK(swd_debug_on(&link) == 0 && debugen && !halted);
+	reads_fail = true;
+	CHECK(!swd_halted(&link) && swd_debug_on(&link) == -1);
+	reads_fail = false;
+
+	/* The end of a session lets the core run unmasked, without vector
+	 * catches or debug. */
+	halted = maskints = debugen = true;
+	demcr = TRCENA | VC_FAULTS | 1;
+	changes = bad_mask_changes;
+	link_ends = 0;
+	CHECK(swd_end(&link) == 0);
+	CHECK(!halted && !maskints && !debugen && demcr == TRCENA && link_ends == 1);
+	halted = false;
+	maskints = debugen = true;
+	CHECK(swd_end(&link) == 0 && !halted && !maskints && !debugen && link_ends == 2);
+	CHECK(bad_mask_changes == changes);
+	/* Debug is turned off even when the vector catches cannot be read. */
+	debugen = true;
+	reads_fail = true;
+	CHECK(swd_end(&link) == -1 && !debugen && link_ends == 3);
+	reads_fail = false;
 
 	printf("%s\n", failures ? "swd_test: FAILED" : "swd_test: ok");
 	return failures ? 1 : 0;

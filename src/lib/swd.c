@@ -11,7 +11,7 @@
 #include <string.h>
 #include "swd.h"
 
-#define DHCSR           0xe000edf0u
+#define DHCSR           SWD_DHCSR
 #define DCRSR           0xe000edf4u
 #define DCRDR           0xe000edf8u
 #define DEMCR           0xe000edfcu
@@ -34,7 +34,13 @@
 #define AIRCR_RESET     0x05fa0004u
 #define VC_CORERESET    (1u << 0)
 #define VC_FAULTS       0x7f0u /* MMERR, NOCPERR, CHKERR, STATERR, BUSERR, INTERR, HARDERR */
-#define WDT_CFG         0x40024000u
+#define BOOTLDR         0x400401a0u
+#define BOOTLDR_SECURE  (3u << 26)
+#define SECURE_ENABLED  (1u << 26)
+#define SCRATCH0        0x400401b0u
+#define SCRATCH0_HALT   1u
+#define RESET_SETTLE_US 100000u
+#define WDT_CFG         SWD_WDT_CFG
 #define WDT_ENABLED     1u
 #define NVIC_ICER0      0xe000e180u
 #define NVIC_ICPR0      0xe000e280u
@@ -102,14 +108,27 @@ bool swd_halted(const struct swd_link *l)
 	return !swd_read(l, DHCSR, &v) && (v & S_HALT);
 }
 
+/* A failed read ends the wait at once: each one may already have
+ * retried for as long as the link allows. */
+static int wait_dhcsr(const struct swd_link *l, uint32_t bit, uint32_t us, uint32_t step)
+{
+	uint32_t t0 = l->now_us ? l->now_us(l->ctx) : 0, slept = 0;
+	for (;;) {
+		uint32_t v;
+		if (swd_read(l, DHCSR, &v))
+			return -1;
+		if (v & bit)
+			return 0;
+		if ((l->now_us ? l->now_us(l->ctx) - t0 : slept) >= us)
+			return -1;
+		l->sleep_us(l->ctx, step);
+		slept += step;
+	}
+}
+
 static int wait_halt(const struct swd_link *l, uint32_t us)
 {
-	for (uint32_t t = 0; t < us; t += 100) {
-		if (swd_halted(l))
-			return 0;
-		l->sleep_us(l->ctx, 100);
-	}
-	return -1;
+	return wait_dhcsr(l, S_HALT, us, 100);
 }
 
 int swd_halt(const struct swd_link *l)
@@ -134,6 +153,16 @@ int swd_run(const struct swd_link *l)
 	return release(l, false);
 }
 
+int swd_debug_on(const struct swd_link *l)
+{
+	uint32_t v;
+	if (swd_read(l, DHCSR, &v))
+		return -1;
+	if (!(v & C_DEBUGEN) && (swd_write(l, DHCSR, DBGKEY | C_DEBUGEN) || swd_read(l, DHCSR, &v)))
+		return -1;
+	return v & C_DEBUGEN ? 0 : -1;
+}
+
 /* The driver's own recovery after a reset can leave the mask on; the
  * core then sleeps through every interrupt until the watchdog, and the
  * mask outlives that reset too. */
@@ -151,15 +180,7 @@ int swd_unmask(const struct swd_link *l)
 
 static int reg_ready(const struct swd_link *l)
 {
-	for (int i = 0; i < 100; i++) {
-		uint32_t v;
-		if (swd_read(l, DHCSR, &v))
-			return -1;
-		if (v & S_REGRDY)
-			return 0;
-		l->sleep_us(l->ctx, 10);
-	}
-	return -1;
+	return wait_dhcsr(l, S_REGRDY, 1000, 10);
 }
 
 int swd_reg_read(const struct swd_link *l, unsigned reg, uint32_t *val)
@@ -236,6 +257,33 @@ int swd_reset(const struct swd_link *l)
 	return swd_write(l, AIRCR, AIRCR_RESET) ? -1 : 0;
 }
 
+/* As the vendor's driver does it: with the secure boot loader in use
+ * it is asked through SCRATCH0 to halt before the image; otherwise the
+ * reset is caught as it happens. */
+int swd_reset_halt(const struct swd_link *l)
+{
+	uint32_t boot, v;
+	if (swd_write(l, DHCSR, DBGKEY | C_DEBUGEN | C_HALT) || swd_read(l, BOOTLDR, &boot))
+		return -1;
+	bool secure = (boot & BOOTLDR_SECURE) == SECURE_ENABLED;
+	int r;
+	if (secure)
+		r = swd_read(l, SCRATCH0, &v) || swd_write(l, SCRATCH0, v | SCRATCH0_HALT);
+	else
+		r = vector_catch(l, VC_CORERESET, 0);
+	if (r || swd_write(l, AIRCR, AIRCR_RESET))
+		return -1;
+	l->sleep_us(l->ctx, RESET_SETTLE_US);
+	/* The reset can take the debug port down with the chip: the first
+	 * access only finds that out, and the link is set up again for the
+	 * next one. */
+	swd_read(l, DHCSR, &v);
+	r = wait_halt(l, 1000000);
+	if (secure && (swd_read(l, SCRATCH0, &v) || swd_write(l, SCRATCH0, v & ~SCRATCH0_HALT)))
+		r = -1;
+	return vector_catch(l, 0, VC_CORERESET) || r ? -1 : 0;
+}
+
 /* The loop and its table are written before the flash starts, so that
  * a core let go without the tool (the device closed, the tool killed)
  * faults into the loop from the breakpoint and not into flash. */
@@ -305,8 +353,11 @@ const char *swd_flash_check(uint32_t addr, uint32_t size)
 	return NULL;
 }
 
-/* Runs a boot ROM helper on the halted core and gives its r0. */
-static int rom_call(const struct swd_link *l, uint32_t fn, const uint32_t args[4], uint32_t *ret)
+/* Runs a boot ROM helper on the halted core and gives its r0. active
+ * stays set while the helper may still be running: a link that failed
+ * meanwhile, or a helper that took too long. */
+static int rom_call(const struct swd_link *l, uint32_t fn, const uint32_t args[4], uint32_t *ret,
+		    bool *active)
 {
 	if (fn != ROM_PAGE_ERASE && fn != ROM_PROGRAM_MAIN)
 		return -1;
@@ -319,10 +370,10 @@ static int rom_call(const struct swd_link *l, uint32_t fn, const uint32_t args[4
 	    swd_reg_write(l, REG_LR, BKPT_ADDR | 1) || swd_reg_write(l, REG_XPSR, XPSR_THUMB) ||
 	    swd_reg_write(l, REG_PC, fn & ~1u))
 		return -1;
-	if (release(l, true) || wait_halt(l, CALL_TIMEOUT_US)) {
-		swd_halt(l);
+	*active = true;
+	if (release(l, true) || wait_halt(l, CALL_TIMEOUT_US))
 		return -2;
-	}
+	*active = false;
 	uint32_t pc;
 	if (swd_reg_read(l, REG_PC, &pc) || pc != BKPT_ADDR)
 		return -3;
@@ -366,66 +417,169 @@ int swd_ram_run(const struct swd_link *l, const uint8_t *img, uint32_t size, uin
 	return release(l, false) ? -6 : 0;
 }
 
-static int erase(const struct swd_link *l, uint32_t dst)
+static int erase(struct swd_flash *f, uint32_t dst)
 {
 	if (swd_flash_check(dst, SWD_FLASH_PAGE))
 		return -4;
 	uint32_t args[4] = { PROGRAM_KEY, dst / FLASH_INSTANCE,
 			     dst % FLASH_INSTANCE / SWD_FLASH_PAGE, 0 },
 		 ret = 1;
-	return rom_call(l, ROM_PAGE_ERASE, args, &ret) || ret ? -4 : 0;
+	return rom_call(f->l, ROM_PAGE_ERASE, args, &ret, &f->rom_active) || ret ? -4 : 0;
 }
 
-/* Programs an erased page from the image and reads it back. */
-static int program(const struct swd_link *l, uint32_t dst, const uint8_t *src, uint32_t n)
+static bool blank(const uint8_t *p, uint32_t n)
+{
+	for (uint32_t i = 0; i < n; i++)
+		if (p[i] != 0xff)
+			return false;
+	return true;
+}
+
+/* Programs an erased page from the image and reads it back; a page of
+ * the image that is all erased bytes is only read back. There is one
+ * page buffer in SRAM: the boot ROM reads a word past its end. */
+static int program(struct swd_flash *f, uint32_t dst, const uint8_t *src, uint32_t n)
 {
 	static uint32_t page[SWD_FLASH_PAGE / 4], back[SWD_FLASH_PAGE / 4];
 	if (swd_flash_check(dst, SWD_FLASH_PAGE) || n > SWD_FLASH_PAGE)
 		return -5;
 	memset(page, 0xff, sizeof page);
 	memcpy(page, src, n);
-	if (swd_write_block(l, PAGE_BUF, page, SWD_FLASH_PAGE / 4))
-		return -3;
-	uint32_t args[4] = { PROGRAM_KEY, PAGE_BUF, dst, SWD_FLASH_PAGE / 4 }, ret = 1;
-	if (rom_call(l, ROM_PROGRAM_MAIN, args, &ret) || ret)
-		return -5;
-	if (swd_read_block(l, dst, back, SWD_FLASH_PAGE / 4) || memcmp(page, back, sizeof page))
+	if (!blank(src, n)) {
+		if (swd_write_block(f->l, PAGE_BUF, page, SWD_FLASH_PAGE / 4))
+			return -3;
+		uint32_t args[4] = { PROGRAM_KEY, PAGE_BUF, dst, SWD_FLASH_PAGE / 4 }, ret = 1;
+		if (rom_call(f->l, ROM_PROGRAM_MAIN, args, &ret, &f->rom_active) || ret)
+			return -5;
+	}
+	if (swd_read_block(f->l, dst, back, SWD_FLASH_PAGE / 4) || memcmp(page, back, sizeof page))
 		return -6;
+	return 0;
+}
+
+/* A helper that may still be running is waited for, then stopped. */
+static void settle(struct swd_flash *f)
+{
+	if (f->rom_active && wait_halt(f->l, CALL_TIMEOUT_US))
+		swd_halt(f->l);
+	f->rom_active = false;
+}
+
+int swd_flash_begin(struct swd_flash *f, const struct swd_link *l, uint32_t addr,
+		    const uint8_t *img, uint32_t size)
+{
+	*f = (struct swd_flash){ .l = l, .img = img, .addr = addr, .size = size };
+	f->state = -1;
+	if (swd_flash_check(addr, size))
+		return -1;
+	if (addr == SWD_FLASH_FIRST && swd_image_check(img, size, addr))
+		return -1;
+	if (swd_take(l))
+		return f->state = -2;
+	if (park_setup(l))
+		return f->state = -3;
+	int r = erase(f, addr);
+	if (r) {
+		settle(f);
+		return f->state = r;
+	}
+	f->off = SWD_FLASH_PAGE;
+	f->state = 1;
 	return 0;
 }
 
 /* The first page, with the vector table, is erased first and programmed
  * last, so that a flash that stops anywhere leaves no vectors into a mix
  * of two images; one that fails programming it erases it again. */
+int swd_flash_step(struct swd_flash *f)
+{
+	if (f->state <= 0)
+		return f->state;
+	int r;
+	if (f->off < f->size) {
+		uint32_t n = f->size - f->off < SWD_FLASH_PAGE ? f->size - f->off : SWD_FLASH_PAGE;
+		if (!(r = erase(f, f->addr + f->off)))
+			r = program(f, f->addr + f->off, f->img + f->off, n);
+		f->off += SWD_FLASH_PAGE;
+	} else {
+		uint32_t first = f->size < SWD_FLASH_PAGE ? f->size : SWD_FLASH_PAGE;
+		if ((r = program(f, f->addr, f->img, first))) {
+			settle(f);
+			erase(f, f->addr);
+		}
+		f->off = f->size;
+		f->state = 0;
+	}
+	if (r) {
+		settle(f);
+		f->state = r;
+	}
+	return f->state;
+}
+
+uint32_t swd_flash_done(const struct swd_flash *f)
+{
+	if (!f->state)
+		return f->size;
+	if (f->off < SWD_FLASH_PAGE)
+		return 0;
+	return f->off - SWD_FLASH_PAGE < f->size ? f->off - SWD_FLASH_PAGE : f->size;
+}
+
+int swd_flash_finish(struct swd_flash *f)
+{
+	int r;
+	while ((r = swd_flash_step(f)) > 0)
+		;
+	return r;
+}
+
+int swd_flash_abort(struct swd_flash *f)
+{
+	settle(f);
+	if (f->state > -3 && f->state <= 0)
+		return 0;
+	f->state = -7;
+	return swd_park(f->l);
+}
+
 int swd_flash(const struct swd_link *l, uint32_t addr, const uint8_t *img, uint32_t size,
 	      bool (*progress)(uint32_t done, uint32_t total))
 {
-	if (swd_flash_check(addr, size))
-		return -1;
-	if (addr == SWD_FLASH_FIRST && swd_image_check(img, size, addr))
-		return -1;
-	if (swd_take(l))
-		return -2;
-	if (park_setup(l))
-		return -3;
-	int r = erase(l, addr);
-	if (r)
-		return r;
-	uint32_t first = size < SWD_FLASH_PAGE ? size : SWD_FLASH_PAGE;
-	for (uint32_t off = SWD_FLASH_PAGE; off < size; off += SWD_FLASH_PAGE) {
-		uint32_t n = size - off < SWD_FLASH_PAGE ? size - off : SWD_FLASH_PAGE;
-		if ((r = erase(l, addr + off)) || (r = program(l, addr + off, img + off, n)))
-			return r;
-		if (progress && !progress(off, size))
+	struct swd_flash f;
+	int r = swd_flash_begin(&f, l, addr, img, size);
+	while (!r && (r = swd_flash_step(&f)) > 0) {
+		if (progress && !progress(swd_flash_done(&f), size)) {
+			swd_flash_abort(&f);
 			return -7;
+		}
+		r = 0;
 	}
-	if ((r = program(l, addr, img, first))) {
-		erase(l, addr);
-		return r;
-	}
-	if (progress)
+	if (!r && progress)
 		progress(size, size);
-	return 0;
+	return r;
+}
+
+/* The core runs on unmasked and without vector catches, debug is turned
+ * off and the link drops its power requests: a firmware that saw debug
+ * on stays out of deep sleep. */
+int swd_end(const struct swd_link *l)
+{
+	uint32_t v;
+	int r = swd_read(l, DHCSR, &v);
+	if (!r && (v & C_MASKINTS)) {
+		if (v & S_HALT)
+			r = swd_write(l, DHCSR, DBGKEY | C_DEBUGEN | C_HALT);
+		else
+			r = swd_unmask(l);
+	}
+	if (vector_catch(l, 0, VC_CORERESET | VC_FAULTS))
+		r = -1;
+	if (swd_write(l, DHCSR, DBGKEY))
+		r = -1;
+	if (l->end)
+		l->end(l->ctx);
+	return r ? -1 : 0;
 }
 
 uint32_t swd_crc32(uint32_t crc, const void *buf, size_t n)
