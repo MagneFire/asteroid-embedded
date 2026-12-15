@@ -43,6 +43,8 @@ static const struct board test_board = {
 };
 const struct board *board = &test_board;
 
+const char build_id[] = "snshubtest";
+
 static uint64_t now_us;
 static unsigned levels[PINS], resets;
 static void (*irq_fn[PINS])(unsigned);

@@ -39,13 +39,16 @@ struct proto_time {
 };
 
 /* ae_proto, field 15 of the 377, is this firmware's own: which version
- * of these messages the MCU speaks, 0 for the vendor's firmware. */
-#define PROTO_AE_VERSION 1
+ * of these messages the MCU speaks, 0 for the vendor's firmware. From
+ * version 2 on, field 16 is the build the MCU runs. */
+#define PROTO_AE_VERSION 2
+#define PROTO_BUILD_MAX  16
 
 struct proto_reply {
 	unsigned mode, last_mode, reboot;
 	struct proto_time time;
 	unsigned ae_proto;
+	char build[PROTO_BUILD_MAX];
 };
 
 uint32_t proto_zigzag(int32_t v);

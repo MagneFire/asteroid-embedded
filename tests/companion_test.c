@@ -22,6 +22,8 @@
 #include "sched.h"
 #include "check.h"
 
+const char build_id[] = "companiontest";
+
 /* deamonserver's packet: the header, then 112 payload bytes in the first
  * 120-byte part and 120 in each after it; it writes 121 bytes a part. */
 static unsigned ap_write_parts(const uint8_t *payload, unsigned len, uint16_t seq,
@@ -1092,8 +1094,10 @@ static void companion_scenario(void)
 	 * with only ae_proto on channel 1. */
 	ap_write(7, 373, NULL, 0);
 	companion_pass();
-	CHECK(ap_take(&m, copy) && m.id == PROTO_REPLY && m.chan == 1 && m.len == 2 &&
-	      m.body[0] == 0x78 && m.body[1] == PROTO_AE_VERSION);
+	struct proto_reply got;
+	CHECK(ap_take(&m, copy) && m.id == PROTO_REPLY && m.chan == 1 &&
+	      m.len == 5 + strlen(build_id) && m.body[0] == 0x78 && m.body[1] == PROTO_AE_VERSION &&
+	      proto_reply_get(m.body, m.len, &got) && !strcmp(got.build, build_id));
 	companion_pass();
 	CHECK(display_lent && !kv_sets);
 
@@ -2438,6 +2442,26 @@ int main(void)
 		PROTO_MODE_NORMAL, PROTO_MODE_NORMAL, PROTO_REBOOT_DEBUG, { 0, 0 }
 	};
 	CHECK(proto_reply_put(out, sizeof out, &r) == 0);
+
+	/* The build, field 16, there and back; the vendor's 377 has none,
+	 * and one too long is cut. */
+	struct proto_reply back;
+	r.ae_proto = PROTO_AE_VERSION;
+	memcpy(r.build, "c664145b12+", 12);
+	n = proto_reply_put(out, sizeof out, &r);
+	CHECK(n == 16 && out[2] == 0x82 && out[3] == 0x01 && out[4] == 11);
+	CHECK(proto_reply_get(out, n, &back) && back.ae_proto == PROTO_AE_VERSION &&
+	      !strcmp(back.build, "c664145b12+"));
+	ap_parse(out, n, &a);
+	CHECK(a.mode == 0 && a.last_mode == 0 && a.reboot == 0);
+	CHECK(proto_reply_get(m377, sizeof m377, &back) && !back.build[0] && !back.ae_proto &&
+	      back.mode == 1 && back.reboot == 2);
+	static const uint8_t long_build[] = { 0x82, 0x01, 20,  'a', 'b', 'c', 'd', 'e',
+					      'f',  'g',  'h', 'i', 'j', 'k', 'l', 'm',
+					      'n',  'o',  'p', 'q', 'r', 's', 't' };
+	CHECK(proto_reply_get(long_build, sizeof long_build, &back) &&
+	      !strcmp(back.build, "abcdefghijklmno"));
+	CHECK(!proto_reply_get(long_build, sizeof long_build - 1, &back));
 
 	/* The reboot reason from RSTGEN's status. */
 	CHECK(proto_reboot_reason(1u << 5 | 1u << 6, false) == PROTO_REBOOT_FAULT);

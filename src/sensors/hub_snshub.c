@@ -238,6 +238,10 @@ static void got_reply(const uint8_t *p, unsigned n, uint32_t now)
 		"snshub: MCU in mode %u, was %u, reboot reason %u, time %ld zone %ld, %s firmware\n",
 		r.mode, r.last_mode, r.reboot, (long)r.time.time, (long)r.time.zone_min,
 		mcu_ae ? "asteroid-embedded" : "vendor");
+	if (r.build[0])
+		log_printf("snshub: MCU build %s%s%s\n", r.build,
+			   strcmp(r.build, build_id) ? ", the AP runs " : "",
+			   strcmp(r.build, build_id) ? build_id : "");
 	if (hello != H_WAIT && hello != H_SETTLE && hello != H_GAVE_UP)
 		return;
 	uint8_t body[32];
@@ -906,6 +910,8 @@ static void snshub_status(say_fn say)
 		say("snshub: MCU mode %u, last %u, reboot reason %u, %s firmware (%u)\n",
 		    reply.mode, reply.last_mode, reply.reboot,
 		    mcu_ae ? "asteroid-embedded" : "vendor", reply.ae_proto);
+	if (have_reply && reply.build[0])
+		say("snshub: MCU build %s\n", reply.build);
 }
 
 static bool snshub_light_init(void)

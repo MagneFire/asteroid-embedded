@@ -230,6 +230,9 @@ int proto_reply_put(uint8_t *out, unsigned cap, const struct proto_reply *r)
 	}
 	put_int(&w, 5, r->reboot);
 	put_int(&w, 15, r->ae_proto);
+	unsigned n = (unsigned)strnlen(r->build, sizeof r->build - 1);
+	if (n)
+		put_bytes(&w, 16, (const uint8_t *)r->build, n);
 	return w.full ? -1 : (int)w.n;
 }
 
@@ -388,6 +391,11 @@ bool proto_reply_get(const uint8_t *p, unsigned n, struct proto_reply *r)
 			r->reboot = (unsigned)f.v;
 		else if (f.num == 15 && f.type == VARINT)
 			r->ae_proto = (unsigned)f.v;
+		else if (f.num == 16 && f.bytes) {
+			unsigned k = f.len < sizeof r->build ? f.len : sizeof r->build - 1;
+			memcpy(r->build, f.bytes, k);
+			r->build[k] = 0;
+		}
 	return ok && !rd.bad;
 }
 
