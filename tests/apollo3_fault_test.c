@@ -1,12 +1,17 @@
 /* A fault's record in beluga's flash: its words, its slot in the tail
  * of a store page next to the real key/value records, and its way into
- * the event history at the next boot. */
+ * the event history at the next boot. Then the wait for the AP after a
+ * fault, in the SWD box. */
 #include <stdio.h>
 #include <string.h>
 #include "storage/storage.h"
 #include "soc/apollo3/faultkeep.c"
 #include "events.c"
 #include "check.h"
+
+static uint32_t test_box[SWD_BOX_SIZE / 4];
+#define BOX_ADDR ((uintptr_t)test_box)
+#include "soc/apollo3/swdbox.c"
 
 /* The store's two pages. Programming only clears bits, as flash does. */
 uint32_t fault_test_flash[STORE_FLASH_SIZE / 4];
@@ -59,6 +64,63 @@ int store_write(uint32_t off, const void *buf, uint32_t len)
 }
 
 static uint32_t cfsr, hfsr, bfar, mmfar, fake_rtc = 1795502736u, fake_ms = 123456;
+
+#define UP_INT 29
+
+static const struct board test_board = { .ap_link = { .up_int = UP_INT } };
+const struct board *board = &test_board;
+
+/* The fault wait's side: the link's lines and staged frame, the burst,
+ * the watchdog fed while the clock moves a ms a feed, and the AP's
+ * ack after a number of feeds, 0 for never. */
+static bool ap_normal, burst_on, up_int, staged_zero, raised_after_stage;
+static unsigned feeds, ack_after;
+
+void console_input(const char *buf, size_t n)
+{
+}
+
+void console_attach(void (*out)(const char *s, size_t n, void *ctx), size_t (*room)(void *ctx),
+		    void *ctx, bool echo)
+{
+}
+
+void console_detach(void)
+{
+}
+
+bool companion_ap_normal(void)
+{
+	return ap_normal;
+}
+
+void burst_leave(void)
+{
+	burst_on = false;
+}
+
+void ios_stage(const uint8_t *direct, unsigned dn, const uint8_t *fifo, unsigned fn)
+{
+	staged_zero = dn >= WIRE_HEADER && !fn;
+	for (unsigned i = 0; i < dn; i++)
+		staged_zero = staged_zero && !direct[i];
+}
+
+void gpio_set(unsigned n, unsigned v)
+{
+	if (n == UP_INT) {
+		up_int = v;
+		raised_after_stage = v && staged_zero && !burst_on;
+	}
+}
+
+void wdt_feed(void)
+{
+	feeds++;
+	fake_ms++;
+	if (ack_after && feeds == ack_after)
+		BOX->fault_ack = BOX->fault_seq;
+}
 
 uint32_t readl(uint32_t a)
 {
@@ -180,6 +242,63 @@ static bool tails_erased(void)
 #define LINE                                                                                                      \
 	"1795502736 fault busfault pc=0001a2b4 lr=0001a2c1 sp=1004e000 cfsr=00008200 hfsr=40000000 far=50000004 " \
 	"up=123456 build=c664145b"
+
+static void wait_reset(bool watch, bool normal, unsigned ack)
+{
+	swdbox_init();
+	if (watch)
+		BOX->ap_watch = AP_WATCH;
+	ap_normal = normal;
+	burst_on = true;
+	up_int = staged_zero = raised_after_stage = false;
+	feeds = 0;
+	ack_after = ack;
+}
+
+static void fault_wait_tests(void)
+{
+	/* Watched in the normal mode: out of the burst, the last frame gone
+	 * before up_int rises, and done as soon as the AP acks. */
+	wait_reset(true, true, 20);
+	uint32_t t0 = fake_ms;
+	CHECK(swdbox_fault_wait(2000) && up_int && raised_after_stage && BOX->fault_seq == 1 &&
+	      feeds == 20 && fake_ms - t0 == 20);
+
+	/* No ack: the watchdog fed for the whole 2 s, then given up. */
+	wait_reset(true, true, 0);
+	t0 = fake_ms;
+	CHECK(!swdbox_fault_wait(2000) && up_int && fake_ms - t0 == 2000 && feeds == 2000);
+
+	/* An ack of an earlier fault is not this one's. */
+	wait_reset(true, true, 0);
+	BOX->fault_seq = 3;
+	BOX->fault_ack = 3;
+	CHECK(!swdbox_fault_wait(10) && BOX->fault_seq == 4);
+
+	/* Nor is one left over that matches the next seq. */
+	wait_reset(true, true, 0);
+	BOX->fault_seq = 3;
+	BOX->fault_ack = 4;
+	t0 = fake_ms;
+	CHECK(!swdbox_fault_wait(10) && BOX->fault_seq == 4 && !BOX->fault_ack &&
+	      fake_ms - t0 == 10);
+
+	/* Nobody watching, or the AP off or in wristband mode: no wait and
+	 * up_int left alone. */
+	wait_reset(false, true, 1);
+	CHECK(!swdbox_fault_wait(2000) && !up_int && !feeds && burst_on);
+	wait_reset(true, false, 1);
+	CHECK(!swdbox_fault_wait(2000) && !up_int && !feeds && burst_on);
+	wait_reset(true, true, 1);
+	swdbox_ap_gone();
+	CHECK(!swdbox_ap_watching() && !swdbox_fault_wait(2000) && !up_int && !feeds);
+
+	/* The box as swdtool reads it: the ap fields in its reserved words. */
+	swdbox_init();
+	CHECK(test_box[0] == MAGIC && test_box[1] == 1 && test_box[8] == IN_SIZE &&
+	      offsetof(struct box, ap_watch) == 48 && offsetof(struct box, fault_seq) == 52 &&
+	      offsetof(struct box, fault_ack) == 56 && offsetof(struct box, in) == 64);
+}
 
 int main(void)
 {
@@ -337,6 +456,8 @@ int main(void)
 	reset();
 	events_poll(0);
 	CHECK(count(stored_events(), " fault loop") == 4);
+
+	fault_wait_tests();
 
 	printf(failures ? "apollo3_fault_test: %d failures\n" : "apollo3_fault_test: ok\n",
 	       failures);

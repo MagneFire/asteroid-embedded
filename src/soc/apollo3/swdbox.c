@@ -4,29 +4,41 @@
  * log region in it. Input is a ring the other side fills and this side
  * empties; output is the reverse. Each side writes only its own index,
  * after the data, so neither needs a lock. Output that finds the ring
- * full is dropped: nobody may be reading. */
+ * full is dropped: nobody may be reading.
+ *
+ * The AP sets ap_watch while it runs and can read us over SWD. A fault
+ * then raises up_int with the link's last frame gone, so the AP takes
+ * the read for a bad one and comes to look, and waits for it to copy
+ * fault_seq into fault_ack before the reset. */
 #include <string.h>
 #include "asteroid.h"
 #include "console/console.h"
+#include "companion/companion.h"
+#include "companion/wire.h"
 
 #define MAGIC    0x58425753u /* "SWBX" */
 #define VERSION  1u
 #define IN_SIZE  256u
 #define OUT_SIZE (SWD_BOX_SIZE - IN_SIZE - 64u)
+#define AP_WATCH 0x54575041u /* "APWT" */
+#ifndef BOX_ADDR
+#define BOX_ADDR SWD_BOX_BASE
+#endif
 
 struct box {
 	uint32_t magic, version, log_base, log_size;
 	uint32_t in_head, in_tail;   /* head written over SWD */
 	uint32_t out_head, out_tail; /* tail written over SWD */
 	uint32_t in_size, out_size, attached, dropped;
-	uint32_t reserved[4];
+	uint32_t ap_watch, fault_seq, fault_ack; /* ap_watch and fault_ack over SWD */
+	uint32_t reserved;
 	uint8_t in[IN_SIZE];
 	uint8_t out[OUT_SIZE];
 };
 
 _Static_assert(sizeof(struct box) <= SWD_BOX_SIZE, "SWD box too big");
 
-#define BOX ((volatile struct box *)(uintptr_t)SWD_BOX_BASE)
+#define BOX ((volatile struct box *)(uintptr_t)BOX_ADDR)
 
 static size_t out_room(void *ctx)
 {
@@ -53,7 +65,7 @@ static void out(const char *s, size_t n, void *ctx)
 void swdbox_init(void)
 {
 	volatile struct box *b = BOX;
-	memset((void *)(uintptr_t)SWD_BOX_BASE, 0, sizeof(struct box));
+	memset((void *)(uintptr_t)BOX_ADDR, 0, sizeof(struct box));
 	b->version = VERSION;
 	b->log_base = RAMOOPS_BASE;
 	b->log_size = RAMOOPS_SIZE;
@@ -91,4 +103,38 @@ void swdbox_poll(void)
 		b->in_tail = tail;
 		console_input(buf, n);
 	}
+}
+
+bool swdbox_ap_watching(void)
+{
+	volatile struct box *b = BOX;
+	return b->magic == MAGIC && b->ap_watch == AP_WATCH;
+}
+
+void swdbox_ap_gone(void)
+{
+	BOX->ap_watch = 0;
+}
+
+/* From a fault handler: no interrupts, so SWD cannot end a burst. */
+bool swdbox_fault_wait(uint32_t ms)
+{
+	static const uint8_t none[WIRE_HEADER];
+	volatile struct box *b = BOX;
+	if (!swdbox_ap_watching() || !companion_ap_normal())
+		return false;
+	burst_leave();
+	ios_stage(none, sizeof none, NULL, 0);
+	uint32_t seq = b->fault_seq + 1;
+	b->fault_ack = 0;
+	barrier();
+	b->fault_seq = seq;
+	barrier();
+	gpio_set(board->ap_link.up_int, 1);
+	for (uint32_t t0 = time_ms(); time_ms() - t0 < ms;) {
+		wdt_feed();
+		if (b->fault_ack == seq)
+			return true;
+	}
+	return false;
 }

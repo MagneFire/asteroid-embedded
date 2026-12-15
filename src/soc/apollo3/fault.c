@@ -4,6 +4,8 @@
  * one the boot loader leaves. */
 #include "asteroid.h"
 
+#define AP_WAIT_MS 2000
+
 static void stack_words(char *buf, size_t n, uint32_t sp)
 {
 	size_t len = 0;
@@ -54,6 +56,7 @@ void fault_handler(uint32_t exc, const uint32_t *frame, const uint32_t *high)
 	const char *kind = exc < ARRAY_SIZE(names) ? names[exc] : exc == 11 ? "svc" : "exception";
 	fault_record(kind, sane ? frame[6] : 0, sane ? frame[5] : 0,
 		     (uint32_t)(uintptr_t)frame + 32, regs);
+	swdbox_fault_wait(AP_WAIT_MS);
 	reboot();
 }
 
@@ -65,5 +68,6 @@ void wdt_bark_handler(void)
 {
 	uint32_t pc = irq_frame ? irq_frame[6] : 0, lr = irq_frame ? irq_frame[5] : 0;
 	fault_record("watchdog", pc, lr, (uint32_t)(uintptr_t)irq_frame + 32, NULL);
+	swdbox_fault_wait(AP_WAIT_MS);
 	reboot();
 }

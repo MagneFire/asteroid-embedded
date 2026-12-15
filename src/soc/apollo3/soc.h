@@ -219,6 +219,12 @@ void wdt_irq_init(void);
  * left, and output for it to collect. */
 void swdbox_init(void);
 void swdbox_poll(void);
+/* The AP watches for faults until it powers off or lets the MCU run the
+ * watch; after a fault, up to ms for the AP to read the core, true if
+ * it did. */
+bool swdbox_ap_watching(void);
+void swdbox_ap_gone(void);
+bool swdbox_fault_wait(uint32_t ms);
 /* The SWD clock wakes the core (swdwake.c), which then stays out of
  * deep sleep while the application processor talks and while debug is
  * on. */

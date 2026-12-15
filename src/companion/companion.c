@@ -292,6 +292,7 @@ static void work_mode(const struct wire_msg *m, unsigned to, uint32_t now)
 		return;
 	}
 	sending_to = -1;
+	swdbox_ap_gone();
 	if (to == PROTO_MODE_POWER_OFF)
 		reply(m->chan, to, mode);
 	else {
@@ -627,6 +628,11 @@ uint32_t companion_next_ms(void)
 	if (lk_wait)
 		next = sooner(next, ms_left(lk_t, LK_RESET_MS, now));
 	return sooner(next, sns_next_ms(report_ok()));
+}
+
+bool companion_ap_normal(void)
+{
+	return mode == PROTO_MODE_NORMAL && !off;
 }
 
 bool companion_set_mode(const char *name)

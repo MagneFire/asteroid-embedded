@@ -24,6 +24,14 @@
 
 const char build_id[] = "companiontest";
 
+/* The AP stops watching for faults with a 374 or 375. */
+static unsigned ap_gone;
+
+void swdbox_ap_gone(void)
+{
+	ap_gone++;
+}
+
 /* deamonserver's packet: the header, then 112 payload bytes in the first
  * 120-byte part and 120 in each after it; it writes 121 bytes a part. */
 static unsigned ap_write_parts(const uint8_t *payload, unsigned len, uint16_t seq,
@@ -1099,7 +1107,7 @@ static void companion_scenario(void)
 	      m.len == 5 + strlen(build_id) && m.body[0] == 0x78 && m.body[1] == PROTO_AE_VERSION &&
 	      proto_reply_get(m.body, m.len, &got) && !strcmp(got.build, build_id));
 	companion_pass();
-	CHECK(display_lent && !kv_sets);
+	CHECK(display_lent && !kv_sets && !ap_gone && companion_ap_normal());
 
 	/* 375: no 377, as the AP lets go of the panel without waiting for
 	 * one; the panel comes back 300 ms later, the store waits for the
@@ -1108,7 +1116,7 @@ static void companion_scenario(void)
 	ap_write(1, 375, m375, sizeof m375);
 	companion_pass();
 	ms_per_read = 0;
-	CHECK(!levels[UP_INT] && rtc_writes == 1);
+	CHECK(!levels[UP_INT] && rtc_writes == 1 && ap_gone == 1 && !companion_ap_normal());
 	CHECK(display_lent && power_lent);
 	uint32_t left = companion_next_ms();
 	CHECK(left > 200 && left <= 300);
