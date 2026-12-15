@@ -31,6 +31,9 @@
 #ifdef SOC_AP_LINK
 #include "companion/companion.h"
 #endif
+#ifdef SOC_MCU_SWD
+#include "sensors/mcu_swd.h"
+#endif
 
 #define LINE_LEN 128
 #define PROMPT   "> "
@@ -2183,6 +2186,13 @@ static void cmd_modem(const char *args)
 }
 #endif
 
+#ifdef SOC_MCU_SWD
+static void cmd_mcu(const char *args)
+{
+	mcu_command(args, say);
+}
+#endif
+
 #ifdef SOC_AP_LINK
 static void cmd_link(const char *args)
 {
@@ -2299,6 +2309,9 @@ static const struct command commands[] = {
 #endif
 #ifdef SOC_AP_LINK
 	{ "link", "[normal | wristband]", cmd_link },
+#endif
+#ifdef SOC_MCU_SWD
+	{ "mcu", MCU_USAGE, cmd_mcu },
 #endif
 #ifdef SOC_BURST
 	{ "burst", "[on|off]", cmd_burst },

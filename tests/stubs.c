@@ -11,6 +11,7 @@
 #include "ui/ui.h"
 #include "display/display.h"
 #include "gpu/draw.h"
+#include "console/console.h"
 
 const char build_id[] = "hosttest";
 static const struct board host_board = { .name = "host", .compatible = "host" };
@@ -98,6 +99,31 @@ const char *batt_status(void)
 void light_command(const char *args, say_fn say)
 {
 	say("light: nothing to tell\n");
+}
+
+char stub_mcu_in[64];
+
+static void mcu_in(const char *buf, size_t n)
+{
+	size_t len = strlen(stub_mcu_in);
+	if (len + n < sizeof stub_mcu_in) {
+		memcpy(stub_mcu_in + len, buf, n);
+		stub_mcu_in[len + n] = 0;
+	}
+}
+
+static bool mcu_more(void)
+{
+	return !console_cancelled() && console_connected();
+}
+
+void mcu_command(const char *args, say_fn say)
+{
+	say("mcu: %s\n", args);
+	if (!strcmp(args, "shell")) {
+		console_passthrough(mcu_in);
+		console_continue(mcu_more);
+	}
 }
 
 uint32_t rtc_read(void)

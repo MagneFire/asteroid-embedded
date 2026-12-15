@@ -103,6 +103,15 @@ just beluga-flash              # push swdtool and flash build/apollo3/asteroid.b
 just beluga-shell              # interactive console via SWD
 ```
 
+With this firmware on the application processor (`beluga-ap`), the `mcu`
+console command drives SWD directly (`adb shell mcu` lists subcommands):
+
+```sh
+just beluga-ap-flash-mcu       # push build/apollo3/asteroid.bin and flash it
+adb shell mcu backup           # dump flash and info space into /mcu.*
+adb shell mcu shell            # interactive MCU console, ctrl-] to leave
+```
+
 ## Testing & development
 
 ```sh

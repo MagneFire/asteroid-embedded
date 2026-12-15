@@ -116,6 +116,11 @@ beluga-log: _beluga-swdtool
 beluga-shell: _beluga-swdtool
     {{adb}} shell -t /tmp/swdtool shell
 
+# Flash the coprocessor from the firmware on the application processor (beluga-ap)
+beluga-ap-flash-mcu image="build/apollo3/asteroid.bin":
+    {{adb}} push {{image}} /mcu.bin
+    {{adb}} shell mcu flash
+
 _beluga-swdtool:
     {{adb}} push build/swdtool /tmp/swdtool
     {{adb}} shell chmod 755 /tmp/swdtool

@@ -228,6 +228,22 @@ int main(void)
 	console_detach();
 	room_left = 5;
 
+	/* A passthrough command gets what is typed, up to ctrl-]. */
+	console_attach(collect, NULL, NULL, true);
+	console_input("mcu shell\r", 10);
+	console_poll();
+	console_input("ls\r", 3);
+	console_poll();
+	CHECK(console_busy() && !strcmp(stub_mcu_in, "ls\r"));
+	console_input("x\x1dy", 3);
+	console_poll();
+	CHECK(!console_busy() && !strcmp(stub_mcu_in, "ls\rx"));
+	out_len = 0;
+	console_input("echo back\r", 10);
+	console_poll();
+	CHECK(!strcmp(out, "echo back\r\nback\r\n> "));
+	console_detach();
+
 	console_attach(collect, NULL, NULL, false);
 	out_len = 0;
 	console_input("echo raw\n", 9);

@@ -12,6 +12,7 @@ extern uint32_t stub_hub_option_v;
 extern jmp_buf *stub_reboot_jmp;
 extern int stub_failures;
 extern char stub_notify[1024];
+extern char stub_mcu_in[64];
 extern uint32_t stub_repaints;
 
 #define CHECK(c)                                                                              \
