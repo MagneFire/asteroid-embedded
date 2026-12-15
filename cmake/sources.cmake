@@ -40,6 +40,7 @@ set(SRCS_qcom ${SRCS_ap}
   src/soc/qcom/scm.c src/soc/qcom/tlmm.c src/soc/qcom/clock.c src/soc/qcom/spm.c src/soc/qcom/suspend.S
   src/soc/qcom/i2c_qup.c src/soc/qcom/spi_qup.c src/soc/qcom/uart_dm.c src/soc/qcom/rpm.c
   src/soc/qcom/smem_find.c src/soc/qcom/mdt.c src/soc/qcom/smd.c src/soc/qcom/wcnss.c src/soc/qcom/wcnss_msg.c
+  src/soc/qcom/swd_phy.c
   src/board/detect.c ${QCOM_BOARD_SRCS}
   src/sensors/hub.c src/sensors/hub_em7184.c src/sensors/hub_lis3dsh.c src/sensors/hub_lsm6ds3.c
   src/sensors/hub_icm40604.c src/sensors/hub_mpu6515.c src/sensors/pedometer.c src/sensors/pah8001.c
