@@ -11,6 +11,7 @@
  * indicator by up to two and four fin widths. */
 #include <string.h>
 #include "asteroid.h"
+#include "console/console.h"
 #include "frame.h"
 #include "display/display.h"
 #include "ui/ui.h"
@@ -951,7 +952,7 @@ void power_idle(uint32_t app_next_ms, const char *why, bool precise)
 	 * for the next tick, a second asleep, and adb needs several per
 	 * message: go round again instead, at full speed, as a pass on the
 	 * sleep clock takes over 100 ms. */
-	if (usb_busy()) {
+	if (usb_busy() || console_hurried()) {
 		if (!policy.awake && cpu_clock_is_slow())
 			cpu_clock_slow(false);
 		if (!policy.awake)
@@ -1081,7 +1082,7 @@ void power_backlight_fix(const struct backlight *b)
  * which kept it from deep sleep. Within a second, for the watchdog. */
 void power_rest(uint32_t next)
 {
-	if (!policy.awake || usb_busy() || sched_pending())
+	if (!policy.awake || usb_busy() || sched_pending() || console_hurried())
 		return;
 	uint32_t now = time_ms(), mine = awake_next_ms(now), bt = bt_idle_ms(),
 		 lpm = bt_lpm_next_ms();

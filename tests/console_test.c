@@ -210,6 +210,24 @@ int main(void)
 	CHECK(out_len == 0);
 	console_detach();
 
+	/* ctrl-C ends a command that is still going, with the prompt after
+	 * it; with nothing running it only clears the line. */
+	room_left = 6;
+	console_attach(collect, small_room, &out_len, true);
+	out_len = 0;
+	console_input("log 3\r", 6);
+	console_poll();
+	CHECK(console_busy() && !strcmp(out, "log 3\r\nlin"));
+	console_input("\x03", 1);
+	CHECK(console_busy() && !strcmp(out, "log 3\r\nlin^C\r\n"));
+	console_poll();
+	CHECK(!console_busy() && !strcmp(out, "log 3\r\nlin^C\r\n> "));
+	out_len = 0;
+	console_input("ech\x03", 4);
+	CHECK(!strcmp(out, "ech^C\r\n> "));
+	console_detach();
+	room_left = 5;
+
 	console_attach(collect, NULL, NULL, false);
 	out_len = 0;
 	console_input("echo raw\n", 9);

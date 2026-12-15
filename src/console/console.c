@@ -56,7 +56,11 @@ static room_fn cur_room;
 static void *cur_ctx;
 /* The rest of a command, run on each pass until it returns false. */
 static bool (*more)(void);
-static bool cur_crlf;
+static bool hurry, cur_crlf;
+/* Terminal input for the running command as it is typed, and ctrl-C
+ * (or ctrl-] from such input) since it started. */
+static void (*pass)(const char *buf, size_t n);
+static bool cancelled;
 
 /* Lines arrive from the USB stack (CDC and adb callbacks), which also
  * runs under the display's idle hook, so a command is not run where its
@@ -184,7 +188,7 @@ static uint32_t log_pos, log_stop, log_t;
 static bool log_more(void)
 {
 	char buf[512];
-	if (!cur_out)
+	if (!cur_out || cancelled)
 		return false;
 	size_t r = sink_room();
 	if (!r)
@@ -216,7 +220,7 @@ static void cmd_log(const char *args)
 	log_pos = log_lines_from(n);
 	log_stop = log_end();
 	log_t = time_ms();
-	more = log_more;
+	console_continue(log_more);
 }
 
 static void cmd_reboot(const char *args)
@@ -2350,6 +2354,46 @@ static void run(const char *text)
 	say("unknown command: %s\n", buf);
 }
 
+void console_continue(bool (*fn)(void))
+{
+	more = fn;
+}
+
+void console_hurry(void)
+{
+	hurry = true;
+}
+
+bool console_hurried(void)
+{
+	return running && more && hurry;
+}
+
+void console_passthrough(void (*fn)(const char *buf, size_t n))
+{
+	pass = fn;
+}
+
+bool console_cancelled(void)
+{
+	return cancelled;
+}
+
+bool console_connected(void)
+{
+	return cur_out != NULL;
+}
+
+size_t console_room(void)
+{
+	return cur_out ? sink_room() : 0;
+}
+
+void console_write(const char *s, size_t n)
+{
+	emit(s, n);
+}
+
 static void use_terminal(void)
 {
 	cur_out = term_out;
@@ -2372,6 +2416,7 @@ void console_init(void)
 	cur_out = NULL;
 	job.pending = running = false;
 	more = NULL;
+	pass = NULL;
 }
 
 static bool busy(void)
@@ -2397,6 +2442,16 @@ static void queue(const char *text)
 
 void console_input(const char *buf, size_t n)
 {
+	if (pass && running && job.terminal) {
+		size_t k = 0;
+		while (k < n && buf[k] != 0x1d)
+			k++;
+		if (k)
+			pass(buf, k);
+		if (k < n)
+			cancelled = true;
+		return;
+	}
 	for (size_t i = 0; i < n; i++) {
 		char c = buf[i];
 		if (c == '\r' || c == '\n') {
@@ -2429,7 +2484,10 @@ void console_input(const char *buf, size_t n)
 			line_len = 0;
 			if (term_echo)
 				term_emit("^C\n", 3);
-			prompt();
+			if (running && job.terminal)
+				cancelled = true;
+			else
+				prompt();
 		} else if ((unsigned char)c >= 0x20 && c != 0x7f && line_len < LINE_LEN - 1) {
 			line[line_len++] = c;
 			if (term_echo)
@@ -2471,6 +2529,7 @@ static void finish(void)
 	void (*done)(void *) = job.done;
 	void *ctx = job.ctx;
 	more = NULL;
+	pass = NULL;
 	running = false;
 	use_terminal();
 	if (term)
@@ -2481,6 +2540,7 @@ static void finish(void)
 
 void console_poll(void)
 {
+	hurry = false;
 	if (running) {
 		if (more && more())
 			return;
@@ -2491,6 +2551,7 @@ void console_poll(void)
 		return;
 	job.pending = false;
 	running = true;
+	cancelled = false;
 	if (job.terminal) {
 		use_terminal();
 	} else {
