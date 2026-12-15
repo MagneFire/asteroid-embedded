@@ -681,8 +681,11 @@ void log_puts(const char *s)
 	fputs(s, stderr);
 }
 
+unsigned stub_logs;
+
 void log_printf(const char *fmt, ...)
 {
+	stub_logs++;
 	char buf[256];
 	va_list ap;
 	va_start(ap, fmt);

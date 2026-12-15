@@ -27,6 +27,13 @@ struct adb_transport {
 void adb_init(const struct adb_transport *t, const char *banner_props);
 void adb_rx(const void *buf, uint32_t len);
 uint32_t adb_rx_expected(void);
+/* Drops a partly received message, keeping the streams. */
+void adb_rx_resync(void);
+/* A finished bulk-OUT transfer of queued bytes: n arrived, ok unless
+ * it failed. Anything but the size asked for means the framing is lost;
+ * a full header in it is still taken. */
+void adb_rx_xfer(const void *buf, uint32_t queued, uint32_t n, bool ok);
+int adb_rx_state(char *buf, size_t n);
 void adb_poll(void);
 bool adb_online(void);
 bool adb_pending(void);

@@ -178,7 +178,9 @@ uint16_t const *tud_descriptor_string_cb(uint8_t index, uint16_t langid)
 /* ADB interface: a class driver that owns the two bulk endpoints. */
 static uint8_t adb_rx_buf[16384] __attribute__((aligned(64)));
 static uint8_t adb_tx_buf[16384 + 64] __attribute__((aligned(64)));
-static bool adb_open, adb_tx_busy, adb_rx_queued;
+static bool adb_open, adb_tx_busy;
+/* Size of the bulk-OUT transfer in flight, 0 for none. */
+static uint32_t adb_rx_queued;
 static uint32_t usb_rx_bytes, usb_tx_bytes;
 /* Transfers completed on the adb endpoints, either way. */
 static uint32_t adb_xfers;
@@ -192,7 +194,7 @@ static void adb_queue_rx(void)
 		n = sizeof adb_rx_buf;
 	if (!n)
 		n = 24;
-	adb_rx_queued = usbd_edpt_xfer(0, EP_ADB_OUT, adb_rx_buf, (uint16_t)n, false);
+	adb_rx_queued = usbd_edpt_xfer(0, EP_ADB_OUT, adb_rx_buf, (uint16_t)n, false) ? n : 0;
 }
 
 static bool adb_send(const void *buf, uint32_t len)
@@ -206,7 +208,8 @@ static bool adb_send(const void *buf, uint32_t len)
 
 static void adb_state_clear(void)
 {
-	adb_open = adb_tx_busy = adb_rx_queued = false;
+	adb_open = adb_tx_busy = false;
+	adb_rx_queued = 0;
 	adb_reset();
 }
 
@@ -243,11 +246,11 @@ static bool adb_drv_xfer(uint8_t rhport, uint8_t ep, xfer_result_t result, uint3
 {
 	adb_xfers++;
 	if (ep == EP_ADB_OUT) {
-		adb_rx_queued = false;
-		if (result == XFER_RESULT_SUCCESS) {
+		uint32_t queued = adb_rx_queued;
+		adb_rx_queued = 0;
+		if (result == XFER_RESULT_SUCCESS)
 			usb_rx_bytes += n;
-			adb_rx(adb_rx_buf, n);
-		}
+		adb_rx_xfer(adb_rx_buf, queued, n, result == XFER_RESULT_SUCCESS);
 		adb_queue_rx();
 	} else if (ep == EP_ADB_IN) {
 		adb_tx_busy = false;
@@ -570,9 +573,11 @@ bool usb_busy(void)
 	if (stalled)
 		return tud_task_event_ready();
 	if (adb && now - since > STALL_MS) {
-		log_printf(
-			"usb: the host takes no adb data (tx %d, pending %d), not waiting for it\n",
-			adb_tx_busy, adb_pending());
+		char rx[128];
+		adb_rx_state(rx, sizeof rx);
+		log_printf("usb: the host takes no adb data (tx %d, pending %d, out %lu, %s), "
+			   "not waiting for it\n",
+			   adb_tx_busy, adb_pending(), adb_rx_queued, rx);
 		stalled = true;
 		return tud_task_event_ready();
 	}

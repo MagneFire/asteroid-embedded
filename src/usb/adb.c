@@ -700,6 +700,45 @@ void adb_rx(const void *buf, uint32_t len)
 	in_rx--;
 }
 
+static bool adb_rx_in_frame(void)
+{
+	return rx_hdr_len || rx_payload;
+}
+
+void adb_rx_resync(void)
+{
+	log_printf("adb: lost framing (payload %d, len %lu, got %lu, hdr %lu)\n", rx_payload,
+		   rx_len, rx_got, rx_hdr_len);
+	rx_hdr_len = 0;
+	rx_payload = false;
+}
+
+void adb_rx_xfer(const void *buf, uint32_t queued, uint32_t n, bool ok)
+{
+	if (ok && n == queued) {
+		adb_rx(buf, n);
+		return;
+	}
+	/* A zero-length packet ends a payload of whole packets. */
+	if (ok && !n && !adb_rx_in_frame())
+		return;
+	adb_rx_resync();
+	if (ok && n == HDR)
+		adb_rx(buf, n);
+}
+
+int adb_rx_state(char *buf, size_t n)
+{
+	int k = snprintf(buf, n, "rx payload %d len %lu got %lu hdr %lu, streams", rx_payload,
+			 rx_len, rx_got, rx_hdr_len);
+	for (unsigned i = 0; i < STREAMS && k >= 0 && (size_t)k < n; i++) {
+		const struct stream *s = &streams[i];
+		k += snprintf(buf + k, n - (size_t)k, " %u/%d/%lu/%d", s->kind, s->waiting,
+			      s->count, s->closing);
+	}
+	return k;
+}
+
 /* Something to send once the transport can take it, more of a
  * stream's output behind the transfer the host has yet to take, or the
  * rest of a message or a push the host sends as soon as it has our

@@ -14,6 +14,7 @@ extern int stub_failures;
 extern char stub_notify[1024];
 extern char stub_mcu_in[64];
 extern uint32_t stub_repaints;
+extern unsigned stub_logs;
 
 #define CHECK(c)                                                                              \
 	do {                                                                                  \

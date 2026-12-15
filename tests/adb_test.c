@@ -80,16 +80,21 @@ static bool fake_send(const void *buf, uint32_t len)
 
 static const struct adb_transport transport = { .send = fake_send };
 
-static void host_send_split(uint32_t cmd, uint32_t a0, uint32_t a1, const void *data, uint32_t len,
-			    uint32_t split)
+static void header(uint8_t *h, uint32_t cmd, uint32_t a0, uint32_t a1, uint32_t len)
 {
-	uint8_t h[24];
 	put32(h, cmd);
 	put32(h + 4, a0);
 	put32(h + 8, a1);
 	put32(h + 12, len);
 	put32(h + 16, 0);
 	put32(h + 20, cmd ^ 0xffffffffu);
+}
+
+static void host_send_split(uint32_t cmd, uint32_t a0, uint32_t a1, const void *data, uint32_t len,
+			    uint32_t split)
+{
+	uint8_t h[24];
+	header(h, cmd, a0, a1, len);
 	CHECK(adb_rx_expected() == 24);
 	adb_rx(h, 24);
 	const uint8_t *p = data;
@@ -647,6 +652,82 @@ static void test_reboot(void)
 	CHECK(!pop(&m));
 }
 
+/* An echo stream the host opened gives its line and closes. */
+static void finish_echo(uint32_t host, const char *line)
+{
+	struct msg m;
+	CHECK(get(&m) && m.cmd == A_OKAY && m.arg1 == host);
+	uint32_t dev = m.arg0;
+	expect(A_WRTE, dev, host, line, (uint32_t)strlen(line));
+	host_send(A_OKAY, host, dev, NULL, 0);
+	expect(A_CLSE, dev, host, NULL, 0);
+	host_send(A_CLSE, host, dev, NULL, 0);
+	expect_none();
+}
+
+static void test_lost_framing(void)
+{
+	static const char svc[] = "shell:echo a";
+	uint8_t h[24];
+	connect(4096);
+
+	header(h, A_OPEN, 20, 0, sizeof svc);
+	adb_rx(h, 10);
+	CHECK(adb_pending());
+	adb_rx_resync();
+	CHECK(!adb_pending());
+	CHECK(adb_rx_expected() == 24);
+	host_send(A_OPEN, 20, 0, svc, sizeof svc);
+	finish_echo(20, "a\n");
+
+	adb_rx(h, 24);
+	adb_rx(svc, 5);
+	CHECK(adb_pending());
+	adb_rx_resync();
+	CHECK(!adb_pending());
+	connect(4096);
+
+	/* Short, failed and oversized transfers drop what they carried. */
+	adb_rx_xfer(h, 24, 24, true);
+	unsigned logs = stub_logs;
+	adb_rx_xfer(svc, sizeof svc, 5, true);
+	CHECK(stub_logs == logs + 1);
+	CHECK(!adb_pending() && adb_rx_expected() == 24);
+	adb_rx_xfer(h, 24, 24, false);
+	CHECK(!adb_pending() && adb_rx_expected() == 24);
+	adb_rx_xfer(h, 24, 23, true);
+	adb_rx_xfer(h, 24, 0, false);
+	expect_none();
+	CHECK(!adb_pending() && adb_rx_expected() == 24);
+
+	/* A header that turns up where payload was due starts over. */
+	adb_rx_xfer(h, 24, 24, true);
+	adb_rx_xfer(svc, sizeof svc, 4, true);
+	header(h, A_OPEN, 21, 0, sizeof svc);
+	adb_rx_xfer(h, 24, 24, true);
+	header(h, A_WRTE, 99, 99, 4);
+	adb_rx_xfer(h, sizeof svc, 24, true);
+	CHECK(adb_rx_expected() == 4);
+	adb_rx_xfer("junk", 4, 4, true);
+	expect_none();
+	header(h, A_OPEN, 21, 0, sizeof svc);
+	adb_rx_xfer(h, 24, 24, true);
+	adb_rx_xfer(svc, sizeof svc, sizeof svc, true);
+	finish_echo(21, "a\n");
+
+	/* A zero-length packet after a payload of whole packets is no loss. */
+	logs = stub_logs;
+	adb_rx_xfer(h, 24, 0, true);
+	CHECK(stub_logs == logs);
+	CHECK(!adb_pending() && adb_rx_expected() == 24);
+	adb_rx_xfer(h, 24, 24, true);
+	adb_rx_xfer(svc, sizeof svc, 0, true);
+	CHECK(stub_logs == logs + 1);
+	CHECK(!adb_pending() && adb_rx_expected() == 24);
+	host_send(A_OPEN, 22, 0, svc, sizeof svc);
+	finish_echo(22, "a\n");
+}
+
 int main(void)
 {
 	console_init();
@@ -657,6 +738,7 @@ int main(void)
 	test_interactive();
 	test_sync();
 	test_big_files();
+	test_lost_framing();
 	test_reboot();
 	printf("adb_test: %s\n", stub_failures ? "FAILED" : "ok");
 	return stub_failures != 0;
