@@ -205,6 +205,8 @@ struct motor_driver {
 	 * also of a chip that did not answer, or takes them back and
 	 * starts it again: whether it answers then. */
 	bool (*lend)(bool to_ap);
+	/* Drives the motor lighter for crown ticks, or back at full. */
+	void (*light)(bool on);
 };
 
 /* A panel lit by a separate chip; level 0 turns it off. Without one the
@@ -747,6 +749,8 @@ struct board {
 		uint8_t trigger, enable;
 		uint8_t rated, clamp; /* DRV2605, 0 for sturgeon's */
 		uint16_t vib_mv;      /* PMIC vibrator drive */
+		uint16_t tick_mv;     /* and for crown ticks, 0 for vib_mv */
+		uint8_t tick_ms;      /* a crown tick's length, 0 for 20 ms */
 		/* A motor fed by an LDO of its own, and that LDO's voltage. */
 		uint8_t ldo;
 		uint32_t ldo_uv;

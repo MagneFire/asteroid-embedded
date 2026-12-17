@@ -2,7 +2,10 @@
  * from the main loop on the watch's motor driver (board->motor). */
 #include "asteroid.h"
 
-static bool ready, held, started;
+#define TICK_MS     20
+#define TICK_GAP_MS 60
+
+static bool ready, held, started, ticks = true, light;
 static const uint16_t *pattern;
 static unsigned steps, step;
 static uint32_t step_t;
@@ -35,7 +38,7 @@ void haptics_hold(bool on)
 	}
 }
 
-void haptics_play(const uint16_t *on_off_ms, unsigned n)
+static void start(const uint16_t *on_off_ms, unsigned n, bool tick)
 {
 	if (!ready || held)
 		return;
@@ -45,8 +48,18 @@ void haptics_play(const uint16_t *on_off_ms, unsigned n)
 	steps = n;
 	step = 0;
 	step_t = time_ms();
-	if (pattern)
-		board->motor->set(true);
+	if (!pattern)
+		return;
+	if (tick != light && board->motor->light) {
+		board->motor->light(tick);
+		light = tick;
+	}
+	board->motor->set(true);
+}
+
+void haptics_play(const uint16_t *on_off_ms, unsigned n)
+{
+	start(on_off_ms, n, false);
 }
 
 void haptics_poll(void)
@@ -70,4 +83,21 @@ bool haptics_busy(void)
 uint32_t haptics_next_ms(void)
 {
 	return pattern ? ms_left(step_t, pattern[step], time_ms()) : UINT32_MAX;
+}
+
+void haptics_ticks_set(bool on)
+{
+	ticks = on;
+}
+
+void haptics_tick(void)
+{
+	static uint16_t tick[1];
+	static uint32_t last;
+	uint32_t now = time_ms();
+	if (!ticks || pattern || now - last < TICK_GAP_MS)
+		return;
+	last = now;
+	tick[0] = board->motor_pins.tick_ms ? board->motor_pins.tick_ms : TICK_MS;
+	start(tick, 1, true);
 }

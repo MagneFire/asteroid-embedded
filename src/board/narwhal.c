@@ -143,7 +143,7 @@ const struct board board_narwhal = {
 	.hub_pins = { .spi = 3, .gpio = 0, .func = 1, .cs = 2, .irq = 96, .mpm = 36 },
 	.mag_i2c = { .bus = 1, .sda = 6, .scl = 7, .func = 3, .addr = 0x0c },
 	.motor = &motor_pm8226,
-	.motor_pins = { .vib_mv = 2900 },
+	.motor_pins = { .vib_mv = 2900, .tick_mv = 1500, .tick_ms = 10 },
 	/* FAN54511 and MAX17050 on BLSP1 QUP4, the charger's interrupt on
 	 * gpio 92 (MPM 33) and its disable line on gpio 84. The PM8916's own
 	 * charger is off in the vendor's tree; its USB input is suspended. */

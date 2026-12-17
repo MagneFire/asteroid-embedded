@@ -462,6 +462,8 @@ pub unsafe extern "C" fn ui_init(
         let queue = events.clone();
         face.on_media_action(move |action| event(&queue, UI_EVENT_MEDIA, action));
         let queue = events.clone();
+        face.on_crown_ticked(move || event(&queue, UI_EVENT_CROWN_TICK, 0));
+        let queue = events.clone();
         face.on_app_opened(move |app| event(&queue, UI_EVENT_APP, app));
         let queue = events.clone();
         face.on_setting_toggled(move |setting| event(&queue, UI_EVENT_SETTING, setting));

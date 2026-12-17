@@ -29,6 +29,17 @@ static void cmd_awake(const char *args)
 	console_say("awake %s\n", on ? "held" : "released");
 }
 
+static void cmd_ticks(const char *args)
+{
+	bool on = !strcmp(args, "on");
+	if (!on && strcmp(args, "off")) {
+		console_say("usage: ticks on|off\n");
+		return;
+	}
+	haptics_ticks_set(on);
+	console_say("crown ticks %s\n", on ? "on" : "off");
+}
+
 /* idle wfi|core|gdhs|cluster: the deepest idle state, for comparing them;
  * gdhs keeps the cluster from going through the RPM. With no level, the
  * SoC's idle status where it has one. */
@@ -180,6 +191,7 @@ const struct console_command power_commands[] = {
 	{ "sleep", "", cmd_sleep },
 	{ "wake", "", cmd_wake },
 	{ "awake", "on|off", cmd_awake },
+	{ "ticks", "on|off", cmd_ticks },
 	{ "idle", "wfi|core|gdhs|cluster", cmd_idle },
 	{ "rotate", "[0|90|180|270|auto]", cmd_rotate },
 	{ "aod", "[on|off|draw]", cmd_aod },

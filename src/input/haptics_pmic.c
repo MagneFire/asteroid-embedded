@@ -14,18 +14,31 @@
 #define LEVEL_MIN 12 /* 1.2 V */
 #define LEVEL_MAX 31 /* 3.1 V */
 
-static bool pm8226_init(void)
+static uint8_t level_of(uint16_t mv)
 {
-	uint8_t level = (uint8_t)(board->motor_pins.vib_mv / 100);
+	uint8_t level = (uint8_t)(mv / 100);
 	if (level < LEVEL_MIN || level > LEVEL_MAX)
 		level = level < LEVEL_MIN ? LEVEL_MIN : LEVEL_MAX;
-	pmic_write(VIB_EN_CTL, 0);
+	return level;
+}
+
+static void set_level(uint8_t level)
+{
 	uint8_t vtg = pmic_read(VIB_VTG_CTL);
 	pmic_write(VIB_VTG_CTL, (uint8_t)((vtg & ~VTG_LEVEL) | level));
-	vtg = pmic_read(VIB_VTG_CTL);
+}
+
+static bool pm8226_init(void)
+{
+	uint8_t level = level_of(board->motor_pins.vib_mv);
+	pmic_write(VIB_EN_CTL, 0);
+	set_level(level);
+	uint8_t vtg = pmic_read(VIB_VTG_CTL);
 	uint8_t en = pmic_read(VIB_EN_CTL);
-	log_printf("haptics: pm8226 vibrator type %02x.%02x vtg %02x en %02x, %u mV\n",
-		   pmic_read(VIB_TYPE), pmic_read(VIB_SUBTYPE), vtg, en, level * 100);
+	uint16_t tick_mv = board->motor_pins.tick_mv;
+	log_printf("haptics: pm8226 vibrator type %02x.%02x vtg %02x en %02x, %u mV, ticks %u mV\n",
+		   pmic_read(VIB_TYPE), pmic_read(VIB_SUBTYPE), vtg, en, level * 100,
+		   (tick_mv ? level_of(tick_mv) : level) * 100);
 	return (vtg & VTG_LEVEL) == level && !(en & EN_MOTOR);
 }
 
@@ -42,4 +55,15 @@ static void pm8226_set(bool on)
 	}
 }
 
-const struct motor_driver motor_pm8226 = { .init = pm8226_init, .set = pm8226_set };
+static void pm8226_light(bool on)
+{
+	uint16_t mv = board->motor_pins.tick_mv;
+	if (mv)
+		set_level(level_of(on ? mv : board->motor_pins.vib_mv));
+}
+
+const struct motor_driver motor_pm8226 = {
+	.init = pm8226_init,
+	.set = pm8226_set,
+	.light = pm8226_light,
+};

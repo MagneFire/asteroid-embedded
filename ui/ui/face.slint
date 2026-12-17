@@ -233,6 +233,7 @@ export global Face {
     // A notification's id and for how many minutes to put it away.
     callback notification-snoozed(int, int);
     callback media-action(int);
+    callback crown-ticked();
     callback app-opened(int);
     callback setting-toggled(int);
     callback alarm-saved(int, int, int, int, bool);

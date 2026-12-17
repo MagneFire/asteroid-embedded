@@ -669,6 +669,10 @@ void app_ui_events(uint32_t now)
 			else
 				media_command((unsigned)a);
 			break;
+		case UI_EVENT_CROWN_TICK:
+			if (have_haptics && setting_get(SETTING_VIBRATION))
+				haptics_tick();
+			break;
 		case UI_EVENT_DISMISS:
 			notify_dismiss(a);
 			break;

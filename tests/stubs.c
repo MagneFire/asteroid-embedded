@@ -269,6 +269,10 @@ __attribute__((weak)) bool haptics_busy(void)
 	return false;
 }
 
+__attribute__((weak)) void haptics_ticks_set(bool on)
+{
+}
+
 __attribute__((weak)) void ui_set_timer(uint32_t ms, uint32_t set_ms, bool running)
 {
 }

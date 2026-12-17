@@ -203,6 +203,9 @@ bool haptics_init(void);
 void haptics_play(const uint16_t *on_off_ms, unsigned n);
 void haptics_poll(void);
 bool haptics_busy(void);
+/* A short pulse for a crown step. */
+void haptics_tick(void);
+void haptics_ticks_set(bool on);
 uint32_t haptics_next_ms(void);
 /* Silent while on, as while another processor has the motor's bus. */
 void haptics_hold(bool on);

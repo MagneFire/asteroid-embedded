@@ -138,6 +138,7 @@ enum ui_event_kind {
 	UI_EVENT_AGENDA_EDIT,
 	UI_EVENT_AGENDA_DELETE,
 	UI_EVENT_WORKOUT,
+	UI_EVENT_CROWN_TICK,
 };
 
 #endif

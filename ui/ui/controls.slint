@@ -326,6 +326,7 @@ export component Crowned {
             Face.crown-taken = Face.crown-turn;
             if Face.crown-steps != 0 {
                 self.turned(Face.crown-steps);
+                Face.crown-ticked();
             }
         }
     }
