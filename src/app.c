@@ -781,6 +781,7 @@ void app_power_changed(enum power_change change)
 		frame_wake();
 		bt_host_set_awake(true);
 		usb_retry_soon();
+		present_media();
 		present_clock_soon();
 		/* The panel wakes at the brightness it slept with, and the app
 		 * may have closed while asleep. */

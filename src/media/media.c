@@ -63,6 +63,14 @@ uint32_t media_serial(void)
 	return serial;
 }
 
+bool media_take(uint32_t *seen, bool awake)
+{
+	if (!awake || *seen == serial)
+		return false;
+	*seen = serial;
+	return true;
+}
+
 bool media_command(unsigned command)
 {
 	uint8_t v[2] = { (uint8_t)command, 0 };

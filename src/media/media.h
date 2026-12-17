@@ -20,6 +20,7 @@ struct media {
 void media_write(uint16_t chr, const uint8_t *p, unsigned n);
 const struct media *media_get(void);
 uint32_t media_serial(void);
+bool media_take(uint32_t *seen, bool awake);
 bool media_command(unsigned command);
 bool media_volume(unsigned percent);
 /* Send a volume held back by the rate limit. */

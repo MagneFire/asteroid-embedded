@@ -12,6 +12,7 @@ void present_activity(void);
 void present_workout(void);
 void present_heart_log(void);
 void present_settings(void);
+void present_media(void);
 void present_events(uint32_t now);
 void present_weather(void);
 void present_clock(uint32_t now);

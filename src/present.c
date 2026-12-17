@@ -203,6 +203,15 @@ static void present_notes(unsigned n)
 	}
 }
 
+void present_media(void)
+{
+	if (have_ui && media_take(&media_seen, power_awake())) {
+		const struct media *m = media_get();
+		ui_set_media(m->title, strlen(m->title), m->artist, strlen(m->artist), m->album,
+			     strlen(m->album), m->playing, m->volume);
+	}
+}
+
 /* A pairing code, a new notification or new media details. */
 void present_events(uint32_t now)
 {
@@ -245,12 +254,7 @@ void present_events(uint32_t now)
 	}
 	if (agenda_serial() != agenda_seen)
 		present_agenda();
-	if (have_ui && media_serial() != media_seen) {
-		media_seen = media_serial();
-		const struct media *m = media_get();
-		ui_set_media(m->title, strlen(m->title), m->artist, strlen(m->artist), m->album,
-			     strlen(m->album), m->playing, m->volume);
-	}
+	present_media();
 }
 
 void present_weather(void)

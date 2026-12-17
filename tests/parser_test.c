@@ -256,6 +256,17 @@ static void test_weather_media(void)
 	media_write(0x7001, (const uint8_t *)"Titl", 4);
 	CHECK(media_serial() != serial && !strcmp(media_get()->title, "Titl"));
 
+	uint32_t seen = 0;
+	CHECK(!media_take(&seen, false));
+	media_write(0x7001, (const uint8_t *)"One", 3);
+	media_write(0x7001, (const uint8_t *)"Two", 3);
+	media_write(0x7004, (const uint8_t *)"\x01", 1);
+	CHECK(!media_take(&seen, false) && seen != media_serial());
+	CHECK(media_take(&seen, true) && !strcmp(media_get()->title, "Two"));
+	CHECK(!media_take(&seen, true) && !media_take(&seen, false));
+	media_write(0x7006, (const uint8_t *)"\x10", 1);
+	CHECK(media_take(&seen, true) && !media_take(&seen, true));
+
 	uint8_t long_text[100];
 	memset(long_text, 'a', sizeof long_text);
 	memcpy(long_text + 93, "\xf0\x9f\x8e\xb5", 4);
