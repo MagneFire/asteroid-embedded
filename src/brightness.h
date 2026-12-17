@@ -1,4 +1,4 @@
-/* The panel's level while awake. */
+/* The panel's level awake, for the always-on face and behind a peek. */
 #ifndef BRIGHTNESS_H
 #define BRIGHTNESS_H
 #include <stdint.h>
@@ -19,6 +19,20 @@ void brightness_wake_dark(void);
 void brightness_woke(uint32_t now, bool from_dark);
 void brightness_fade_in(uint32_t ms);
 void brightness_fade_shown(uint32_t now);
-bool brightness_auto(void);
-int brightness_wanted(void);
+/* Before and after the always-on face's draw. */
+void brightness_aod_begin(void);
+void brightness_aod_show(bool entering);
+
+enum peek_lux {
+	PEEK_LUX_WAIT,
+	PEEK_LUX_READY,
+	PEEK_LUX_CHANGED
+};
+
+enum peek_lux brightness_peek_step(uint32_t now, bool lit);
+struct backlight brightness_peek_backlight(void);
+void brightness_peek_end(void);
+/* For the console. */
+int32_t brightness_peek_seen(struct backlight *b);
+void brightness_peek_fix(const struct backlight *b);
 #endif

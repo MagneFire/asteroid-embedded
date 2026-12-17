@@ -29,11 +29,7 @@
 /* How long the hub's own display takes to show after ambient mode is
  * set, as seen on catfish. */
 #define HUB_SCREEN_MS 800
-/* How long a peek waits for the room's light before it lights the
- * screen without it; catfish's hub sends its first reading after about
- * 330 ms. */
-#define LUX_WAIT_MS 600
-#define FIN_PX      6
+#define FIN_PX        6
 /* Within the day and a half before the 32 kHz counter of minnow wraps. */
 #define MAX_SLEEP_MS (24 * 3600 * 1000u)
 
@@ -46,19 +42,7 @@ static uint32_t ambient_minute, asleep_t, asleep_ms, wakeups, hub_ambient_t, idl
 static uint32_t *const layers = (uint32_t *)(uintptr_t)UI_LAYER_BASE;
 #endif
 static const char *wake_cause;
-static bool lit_pending, lent;
-
-static enum {
-	LUX_IDLE,
-	LUX_READING,
-	LUX_WATCHING,
-	LUX_DONE
-} lux_state;
-
-static uint32_t lux_t;
-static int32_t lux_seen = -1;
-static struct backlight lit, lit_fixed;
-static bool lit_is_fixed, lit_shown;
+static bool lit_pending, lent, lit_shown;
 
 static struct off_wrist wrist;
 static enum off_wrist_state wrist_logged;
@@ -354,23 +338,9 @@ static void ambient_leave(void)
 	power_set_brightness();
 }
 
-/* The code for the light the sensor saw, the board's own without a
- * reading. */
-static void ambient_backlight(void)
-{
-	static uint8_t shown;
-	int32_t lux = light_finish();
-	uint8_t code = brightness_aod_code(board->aod_curve, lux, board->backlight_aod_code);
-	if (code != shown)
-		log_printf("light: %ld lux, code %u\n", lux, code);
-	shown = code;
-	display_set_backlight_code(code);
-}
-
 static void ambient_draw(void)
 {
-	if (board->backlight_aod_code)
-		light_start();
+	brightness_aod_begin();
 	struct civil c;
 	uint32_t rtc = rtc_read();
 	civil_from_epoch(rtc, &c);
@@ -414,8 +384,7 @@ static void ambient_draw(void)
 	ui_set_shift(dx, dy);
 	frame_ambient(ix, iy);
 #endif
-	if (board->backlight_aod_code)
-		ambient_backlight();
+	brightness_aod_show(false);
 }
 
 /* The hub's own screen shows the time unless the main panel shows
@@ -439,88 +408,23 @@ static bool lit_waits(enum screen_state want, uint32_t now)
 	       (int32_t)(now - hub_ambient_t) < HUB_SCREEN_MS;
 }
 
-static uint8_t aod_level(void)
-{
-	unsigned pct = brightness_auto() ? board->panel.aod_auto_pct : 0;
-	return brightness_aod_level(pct ? brightness_wanted() : 0, pct);
-}
-
 /* The panel is on, the face goes up at its own brightness. */
 static void ambient_enter(void)
 {
 	ui_set_ambient(true);
 	ambient_draw();
-	if (!board->backlight_aod_code)
-		display_set_brightness(aod_level());
+	brightness_aod_show(true);
 	display_idle(true);
 }
 
 static void light_fill(void)
 {
+	struct backlight lit = brightness_peek_backlight();
 	uint32_t px = lit.red ? (uint32_t)lit.pixel << 16 : lit.pixel * 0x010101u,
 		 *buf = display_backbuffer();
 	for (uint32_t i = 0, n = fb.stride * fb.height; i < n; i++)
 		buf[i] = px;
 	display_flip();
-}
-
-static void backlight_pick(int32_t lux, uint32_t now)
-{
-	lux_seen = lux;
-	lit = lit_is_fixed ? lit_fixed :
-			     brightness_backlight(lux, setting_get(SETTING_BACKLIGHT_COLOR));
-	log_printf("backlight: %ld lux after %lu ms, %u/%u %s\n", (long)lux,
-		   (unsigned long)(now - lux_t), lit.dbv, lit.pixel, lit.red ? "red" : "white");
-}
-
-/* The room's light is read once per peek, before the screen lights, as
- * the sensor would see the screen. */
-static bool backlight_ready(uint32_t now)
-{
-	if (lux_state == LUX_DONE)
-		return true;
-	if (!board->light) {
-		lux_t = now;
-		backlight_pick(-1, now);
-		lux_state = LUX_DONE;
-		return true;
-	}
-	if (lux_state == LUX_IDLE) {
-		lux_state = LUX_READING;
-		lux_t = now;
-		light_keep(true);
-		light_start();
-		return false;
-	}
-	int32_t lux = light_finish();
-	if (lux_state == LUX_WATCHING) {
-		if (lux <= BACKLIGHT_DARK_LUX)
-			return true;
-		backlight_pick(lux, now);
-		light_keep(false);
-		lux_state = LUX_DONE;
-		/* Too bright for the backlight, the caller turns it off. */
-		if (screen == SCREEN_LIT && lit.dbv) {
-			cpu_clock_slow(false);
-			light_fill();
-			display_set_brightness(lit.dbv);
-			cpu_clock_slow(true);
-		}
-		return true;
-	}
-	if (lux < 0 && now - lux_t < LUX_WAIT_MS)
-		return false;
-	backlight_pick(lux, now);
-	/* The hub reads no lower than the dark level, which is also what a
-	 * sleeve over the sensor gives: the sensor stays on through the peek
-	 * for one that comes off. */
-	if (lux >= 0 && lux <= BACKLIGHT_DARK_LUX && !lit_is_fixed) {
-		lux_state = LUX_WATCHING;
-		return true;
-	}
-	light_keep(false);
-	lux_state = LUX_DONE;
-	return true;
 }
 
 /* The panel keeps the fill and its brightness through sleep in, which
@@ -533,29 +437,12 @@ static void lit_clear(void)
 	lit_shown = false;
 }
 
-/* The reading comes with the hub's interrupt, so the wait for it can
- * sleep, up to its end. */
-static uint32_t lux_next_ms(uint32_t now)
-{
-	if (lux_state != LUX_READING)
-		return UINT32_MAX;
-	uint32_t gone = now - lux_t;
-	return gone >= LUX_WAIT_MS ? 1 : LUX_WAIT_MS - gone;
-}
-
 static uint32_t hub_screen_next_ms(uint32_t now)
 {
 	if (!lit_pending)
 		return UINT32_MAX;
 	uint32_t gone = now - hub_ambient_t;
 	return gone >= HUB_SCREEN_MS ? 1 : HUB_SCREEN_MS - gone;
-}
-
-static void backlight_done(void)
-{
-	if (lux_state == LUX_READING || lux_state == LUX_WATCHING)
-		light_keep(false);
-	lux_state = LUX_IDLE;
 }
 
 /* Asleep, from what the panel shows to what it should show. */
@@ -575,7 +462,7 @@ static void screen_set(enum screen_state to)
 		/* The level goes in before sleep out, as the vendor sets it,
 		 * so a panel that ramps to it does so out of sight. */
 		if (to == SCREEN_LIT && from == SCREEN_OFF)
-			display_set_brightness(lit.dbv);
+			display_set_brightness(brightness_peek_backlight().dbv);
 		if (from == SCREEN_OFF)
 			display_wake_hidden();
 		if (to == SCREEN_AMBIENT) {
@@ -586,7 +473,7 @@ static void screen_set(enum screen_state to)
 			if (from == SCREEN_AMBIENT) {
 				ui_set_ambient(false);
 				display_idle(false);
-				display_set_brightness(lit.dbv);
+				display_set_brightness(brightness_peek_backlight().dbv);
 			}
 			lit_shown = true;
 		}
@@ -609,7 +496,7 @@ uint32_t power_next_ms(void)
 	if (policy.awake)
 		return UINT32_MAX;
 	uint32_t now = time_ms(), next = power_policy_peek_next_ms(&policy, now),
-		 lux = lux_next_ms(now);
+		 lux = brightness_next_ms(now);
 	if (lux < next)
 		next = lux;
 	if ((screen == SCREEN_AMBIENT) != (have_ui && aod_wanted(false)) && !batt_cable()) {
@@ -666,7 +553,7 @@ enum power_change power_update(uint32_t *now_p)
 		 * the touch drivers retry from the passes it brings. */
 		timer_set_period(1);
 		timer_next(1);
-		backlight_done();
+		brightness_peek_end();
 		if (screen == SCREEN_AMBIENT) {
 			ambient_leave();
 		} else if (screen == SCREEN_OFF && lit_shown) {
@@ -705,15 +592,25 @@ enum power_change power_update(uint32_t *now_p)
 		enum screen_state want = screen_wanted(now);
 		hub_follow(want == SCREEN_AMBIENT, now);
 		bool reading = false;
-		if (want == SCREEN_LIT)
-			reading = !backlight_ready(now);
-		else
-			backlight_done();
+		if (want == SCREEN_LIT) {
+			enum peek_lux l = brightness_peek_step(now, screen == SCREEN_LIT);
+			reading = l == PEEK_LUX_WAIT;
+			if (l == PEEK_LUX_CHANGED) {
+				cpu_clock_slow(false);
+				light_fill();
+				display_set_brightness(brightness_peek_backlight().dbv);
+				cpu_clock_slow(true);
+			}
+		} else {
+			brightness_peek_end();
+		}
 		lit_pending = !reading && lit_waits(want, now);
 		/* Too bright for the backlight to help: the hub's display shows
 		 * with the screen dark. */
 		if (!reading && !lit_pending)
-			screen_set(want == SCREEN_LIT && !lit.dbv ? SCREEN_OFF : want);
+			screen_set(want == SCREEN_LIT && !brightness_peek_backlight().dbv ?
+					   SCREEN_OFF :
+					   want);
 	} else {
 		lit_pending = false;
 		hub_follow(true, now);
@@ -850,7 +747,8 @@ void power_idle(uint32_t app_next_ms, const char *why, bool precise)
 		next = 50;
 		why = "hub busy";
 	}
-	uint32_t lux = lux_next_ms(time_ms()), hub = hub_screen_next_ms(time_ms());
+	uint32_t lux = policy.awake ? UINT32_MAX : brightness_next_ms(time_ms()),
+		 hub = hub_screen_next_ms(time_ms());
 	if (lux < next) {
 		next = lux;
 		why = "light";
@@ -913,15 +811,12 @@ bool power_ambient(void)
 
 int32_t power_backlight_seen(struct backlight *b)
 {
-	*b = lit;
-	return lux_seen;
+	return brightness_peek_seen(b);
 }
 
 void power_backlight_fix(const struct backlight *b)
 {
-	lit_is_fixed = b;
-	if (b)
-		lit_fixed = *b;
+	brightness_peek_fix(b);
 }
 
 /* Awake with nothing to draw on a panel that keeps its own picture:

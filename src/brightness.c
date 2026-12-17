@@ -1,4 +1,4 @@
-/* The panel's level while awake. */
+/* The panel's level awake, for the always-on face and behind a peek. */
 #include "asteroid.h"
 #include "display/display.h"
 #include "sensors/auto_brightness.h"
@@ -14,6 +14,8 @@
 /* How long a fade in waits for the first light reading, and for the picture. */
 #define FADE_LIGHT_WAIT_MS   400
 #define FADE_PICTURE_WAIT_MS 1500
+/* catfish's hub sends its first reading after about 330 ms. */
+#define LUX_WAIT_MS 600
 
 static bool have_display;
 
@@ -24,6 +26,18 @@ static int fade_from, fade_to, fade_now;
 static uint32_t fade_ms = LIGHT_FADE_MS, fade_in_ms;
 static bool fading_in, fade_held, fade_shown, light_seen;
 static uint32_t held_t, shown_t;
+
+static enum {
+	LUX_IDLE,
+	LUX_READING,
+	LUX_WATCHING,
+	LUX_DONE
+} lux_state;
+
+static uint32_t lux_t;
+static int32_t lux_seen = -1;
+static struct backlight lit, lit_fixed;
+static bool lit_is_fixed;
 
 void brightness_fade_in(uint32_t ms)
 {
@@ -61,12 +75,12 @@ static void fade_in_end(void)
 	fade_ms = LIGHT_FADE_MS;
 }
 
-bool brightness_auto(void)
+static bool brightness_auto(void)
 {
 	return board->light && setting_get(SETTING_AUTO_BRIGHTNESS);
 }
 
-int brightness_wanted(void)
+static int brightness_wanted(void)
 {
 	int b = setting_get(power_nightstand() ? SETTING_NIGHTSTAND_BRIGHTNESS :
 						 SETTING_BRIGHTNESS);
@@ -136,8 +150,19 @@ void brightness_pass(uint32_t now, bool hold)
 		fade_in_end();
 }
 
+/* The hub's interrupt brings the reading, so the wait can sleep. */
+static uint32_t lux_next_ms(uint32_t now)
+{
+	if (lux_state != LUX_READING)
+		return UINT32_MAX;
+	uint32_t gone = now - lux_t;
+	return gone >= LUX_WAIT_MS ? 1 : LUX_WAIT_MS - gone;
+}
+
 uint32_t brightness_next_ms(uint32_t now)
 {
+	if (!power_awake())
+		return lux_next_ms(now);
 	uint32_t next = UINT32_MAX;
 	if (light_on) {
 		uint32_t light =
@@ -195,4 +220,111 @@ void brightness_woke(uint32_t now, bool from_dark)
 		held_t = now;
 	}
 	fade_in_ms = 0;
+}
+
+static void ambient_backlight(void)
+{
+	static uint8_t shown;
+	int32_t lux = light_finish();
+	uint8_t code = brightness_aod_code(board->aod_curve, lux, board->backlight_aod_code);
+	if (code != shown)
+		log_printf("light: %ld lux, code %u\n", lux, code);
+	shown = code;
+	display_set_backlight_code(code);
+}
+
+static uint8_t aod_level(void)
+{
+	unsigned pct = brightness_auto() ? board->panel.aod_auto_pct : 0;
+	return brightness_aod_level(pct ? brightness_wanted() : 0, pct);
+}
+
+void brightness_aod_begin(void)
+{
+	if (board->backlight_aod_code)
+		light_start();
+}
+
+void brightness_aod_show(bool entering)
+{
+	if (entering) {
+		if (!board->backlight_aod_code)
+			display_set_brightness(aod_level());
+	} else if (board->backlight_aod_code) {
+		ambient_backlight();
+	}
+}
+
+static void backlight_pick(int32_t lux, uint32_t now)
+{
+	lux_seen = lux;
+	lit = lit_is_fixed ? lit_fixed :
+			     brightness_backlight(lux, setting_get(SETTING_BACKLIGHT_COLOR));
+	log_printf("backlight: %ld lux after %lu ms, %u/%u %s\n", (long)lux,
+		   (unsigned long)(now - lux_t), lit.dbv, lit.pixel, lit.red ? "red" : "white");
+}
+
+/* Read once, before the screen lights, as the sensor would see the screen. */
+enum peek_lux brightness_peek_step(uint32_t now, bool lit_now)
+{
+	if (lux_state == LUX_DONE)
+		return PEEK_LUX_READY;
+	if (!board->light) {
+		lux_t = now;
+		backlight_pick(-1, now);
+		lux_state = LUX_DONE;
+		return PEEK_LUX_READY;
+	}
+	if (lux_state == LUX_IDLE) {
+		lux_state = LUX_READING;
+		lux_t = now;
+		light_keep(true);
+		light_start();
+		return PEEK_LUX_WAIT;
+	}
+	int32_t lux = light_finish();
+	if (lux_state == LUX_WATCHING) {
+		if (lux <= BACKLIGHT_DARK_LUX)
+			return PEEK_LUX_READY;
+		backlight_pick(lux, now);
+		light_keep(false);
+		lux_state = LUX_DONE;
+		return lit_now && lit.dbv ? PEEK_LUX_CHANGED : PEEK_LUX_READY;
+	}
+	if (lux < 0 && now - lux_t < LUX_WAIT_MS)
+		return PEEK_LUX_WAIT;
+	backlight_pick(lux, now);
+	/* A sleeve over the sensor reads as dark too, so keep reading for one that comes off. */
+	if (lux >= 0 && lux <= BACKLIGHT_DARK_LUX && !lit_is_fixed) {
+		lux_state = LUX_WATCHING;
+		return PEEK_LUX_READY;
+	}
+	light_keep(false);
+	lux_state = LUX_DONE;
+	return PEEK_LUX_READY;
+}
+
+struct backlight brightness_peek_backlight(void)
+{
+	return lit;
+}
+
+void brightness_peek_end(void)
+{
+	if (lux_state == LUX_READING || lux_state == LUX_WATCHING)
+		light_keep(false);
+	lux_state = LUX_IDLE;
+}
+
+int32_t brightness_peek_seen(struct backlight *b)
+{
+	*b = lit;
+	return lux_seen;
+}
+
+void brightness_peek_fix(const struct backlight *b)
+{
+	lit_is_fixed = b;
+	if (b)
+		lit_fixed = *b;
 }
