@@ -387,6 +387,11 @@ void frame_busy(uint32_t now)
 	cpu_clock_idle(false);
 }
 
+bool frame_is_busy(void)
+{
+	return busy_t && power_awake();
+}
+
 void frame_touch_dot(int x, int y)
 {
 	dot_x = x;

@@ -871,6 +871,11 @@ void frame_busy(uint32_t now)
 {
 }
 
+bool frame_is_busy(void)
+{
+	return false;
+}
+
 void frame_trace_start(unsigned frames)
 {
 }

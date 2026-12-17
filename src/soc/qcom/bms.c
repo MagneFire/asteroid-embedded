@@ -9,6 +9,7 @@
  * moves by at most 1 % per step. The reported value is kept in a PMIC
  * register, so it survives a reset. */
 #include "asteroid.h"
+#include "frame.h"
 
 #define BMS_CC_DATA_CTL     0x004042
 #define BMS_CC_CLEAR_CTL    0x004043
@@ -58,6 +59,7 @@
 #define PROTECT_COUNT         10
 #define HOLD_DROP             6
 #define CHARGER_GONE_HOLD_S   10
+#define STATUS_DEFER_S        5
 #define NONE                  (-1000)
 
 /* The cell's tables, from the board. */
@@ -97,7 +99,8 @@ static int soc_at_cv = NONE, prev_chg_soc = NONE, ibat_at_cv_ua, prev_terminal_u
 static int charging_adjusted_ocv = NONE, catch_up_sec;
 static bool done_charging, last_soc_invalid, last_soc_unbound, was_charging, low_voltage;
 static int cutoff_count, bad_voltage_count;
-static bool at_cutoff, fake_low, charger_gone_hold, usb_was;
+static bool at_cutoff, fake_low, charger_gone_hold, usb_was, recalc_pending;
+static uint32_t pending_sec;
 static int status = BAT_DISCHARGING;
 
 struct params {
@@ -356,13 +359,18 @@ static int vbat_raw_uv(int raw, bool pon)
 	return (int)(uv * (1000000 + (int64_t)(die_mc - 25000) * 8060 / 100000) / 1000000);
 }
 
-static int vbat_uv(void)
+static int vbat_uv_ref(int c625, int c1250)
 {
-	int c625 = pmic_vadc_raw(CHAN_REF_625MV, 0), c1250 = pmic_vadc_raw(CHAN_REF_1250MV, 0);
 	int code = pmic_vadc_raw(CHAN_VBAT_SNS, 0);
 	if (c1250 <= c625 || code < 0)
 		return 0;
 	return (int)(((int64_t)(code - c625) * 625000 / (c1250 - c625) + 625000) * 3 - 3500);
+}
+
+static int vbat_uv(void)
+{
+	int c625 = pmic_vadc_raw(CHAN_REF_625MV, 0), c1250 = pmic_vadc_raw(CHAN_REF_1250MV, 0);
+	return vbat_uv_ref(c625, c1250);
 }
 
 /* The current ADC's error at the die temperature while discharging. */
@@ -709,9 +717,10 @@ check_cutoff:;
 out:
 	if (vbus_present()) {
 		if (now_sec() >= 30) {
-			int sum = 0;
+			int c625 = pmic_vadc_raw(CHAN_REF_625MV, 0),
+			    c1250 = pmic_vadc_raw(CHAN_REF_1250MV, 0), sum = 0;
 			for (int i = 0; i < 5; i++)
-				sum += vbat_uv();
+				sum += vbat_uv_ref(c625, c1250);
 			if (sum / 5 < PROTECT_UV)
 				bad_voltage_count = bad_voltage_count + 1 < PROTECT_COUNT ?
 							    bad_voltage_count + 1 :
@@ -792,6 +801,7 @@ static int recalculate(bool first)
 	struct params p;
 	int ocv_raw, soc;
 	int64_t cc;
+	recalc_pending = false;
 	temp = battery_temp();
 	vadc_calibrate();
 	read_soc_params(&ocv_raw, &cc);
@@ -868,7 +878,9 @@ static void status_check(void)
 		charging_adjusted_ocv = NONE;
 	}
 	status = s;
-	recalculate(false);
+	if (!recalc_pending)
+		pending_sec = now_sec();
+	recalc_pending = true;
 }
 
 /* The counters measure across the sense resistor the monitor's own ADC
@@ -941,7 +953,8 @@ void bms_poll(void)
 		charger_gone_sec = now;
 	}
 	status_check();
-	if ((now - last_recalc_sec) * 1000 >= (uint32_t)calc_ms())
+	if ((recalc_pending && (!frame_is_busy() || now - pending_sec >= STATUS_DEFER_S)) ||
+	    (now - last_recalc_sec) * 1000 >= (uint32_t)calc_ms())
 		recalculate(false);
 }
 

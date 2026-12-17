@@ -8,6 +8,8 @@ struct ui_colors;
 
 void frame_init(bool have_ui, bool have_gpu, uint32_t start_ms);
 void frame_busy(uint32_t now);
+/* Awake and drawing at full speed. */
+bool frame_is_busy(void);
 void frame_touch_dot(int x, int y);
 void frame_app_colors(const struct ui_colors *c);
 void frame_sleep(void);
