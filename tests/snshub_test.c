@@ -79,7 +79,7 @@ static struct {
 	uint16_t chan, id, len;
 	uint8_t body[WIRE_PAYLOAD_MAX];
 	uint8_t flags;
-} got[128];
+} got[256];
 
 static unsigned got_n;
 static uint8_t staged[WIRE_FRAME_MAX];
@@ -520,6 +520,40 @@ static void sensor_tests(void)
 	CHECK(board->hub->heart_rate(NULL, NULL) == HUB_NONE);
 }
 
+static void pressure_tests(void)
+{
+	unsigned from = got_n;
+	struct proto_sns_cmd c;
+	int32_t p = 0;
+	CHECK(board->hub->pressure_start());
+	run(20);
+	int b = find_cmd(PROTO_SNS_BATCH, 6, &c, from);
+	CHECK(b >= 0 && c.period_ns == 1000000000);
+	CHECK(find_cmd(PROTO_SNS_ACTIVATE, 6, &c, from) == b + 1 && c.enable);
+	CHECK(!board->hub->pressure(&p));
+
+	from = got_n;
+	struct proto_sns_event e[] = { { 6, 20, { proto_float_bits(1013.25f) } },
+				       { 6, 21, { proto_float_bits(1000.0f) } } };
+	stage_events(e, 2);
+	run(20);
+	CHECK(board->hub->pressure(&p) && p == 4150272);
+	CHECK(!board->hub->pressure(&p));
+	CHECK(find_cmd(PROTO_SNS_ACTIVATE, 6, &c, from) >= 0 && !c.enable);
+
+	from = got_n;
+	CHECK(board->hub->pressure_start());
+	run(20);
+	struct proto_sns_event bad[] = { { 6, 22, { proto_float_bits(0.0f) } } };
+	stage_events(bad, 1);
+	run(20);
+	CHECK(!board->hub->pressure(&p));
+	CHECK(find_cmd(PROTO_SNS_ACTIVATE, 6, &c, from) >= 0 && c.enable);
+	run(5000);
+	CHECK(find_cmd(PROTO_SNS_ACTIVATE, 6, &c, from + 2) >= 0 && !c.enable);
+	CHECK(board->hub->can_power_collapse());
+}
+
 static int last_battery(unsigned from)
 {
 	int level = -1;
@@ -621,6 +655,14 @@ static void fault_tests(void)
 	stage_reply(PROTO_MODE_NORMAL);
 	run(50);
 	CHECK(watches == w + 1 && find(WIRE_CHAN_DATA, PROTO_BOOT_ACK, from) >= 0);
+	struct proto_sns_cmd c;
+	from = got_n;
+	CHECK(board->hub->pressure_start());
+	run(20);
+	int on = find_cmd(PROTO_SNS_ACTIVATE, 6, &c, from);
+	CHECK(on >= 0 && c.enable);
+	run(5000);
+	CHECK(find_cmd(PROTO_SNS_ACTIVATE, 6, &c, (unsigned)on + 1) >= 0 && !c.enable);
 
 	/* A 377 from the stock firmware stops the watch. */
 	reply_ae = 0;
@@ -753,6 +795,7 @@ int main(void)
 {
 	hello_tests();
 	sensor_tests();
+	pressure_tests();
 	battery_tests();
 	retry_tests();
 	restart_tests();

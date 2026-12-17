@@ -46,6 +46,8 @@
 #define QUEUE          8
 #define MSG_MAX        64
 #define MS2_PER_MG     0.00980665f
+#define PRESSURE       6
+#define PRESSURE_MS    5000
 
 enum write_state {
 	W_IDLE,
@@ -69,6 +71,7 @@ enum {
 	S_HR,
 	S_LIGHT,
 	S_ORIENT,
+	S_PRESSURE,
 	SUBS
 };
 
@@ -78,6 +81,7 @@ static const struct {
 	[S_ACCEL] = { PROTO_SNS_ACCEL, 100 },     [S_STEPS] = { PROTO_SNS_STEP_COUNTER, 1000 },
 	[S_TILT] = { PROTO_SNS_WRIST_TILT, 200 }, [S_HR] = { PROTO_SNS_HEART_RATE, 1000 },
 	[S_LIGHT] = { PROTO_SNS_LIGHT, 500 },     [S_ORIENT] = { PROTO_SNS_ORIENTATION, 100 },
+	[S_PRESSURE] = { PRESSURE, 1000 },
 };
 
 static struct {
@@ -112,6 +116,9 @@ static int16_t accel_v[3];
 static int32_t lux = -1;
 static float heading;
 static int heading_accuracy = -1;
+static bool pressure_new, is_asleep;
+static int32_t pressure;
+static uint32_t pressure_t;
 
 static struct {
 	uint32_t sent, write_fails, lost, received, dups, bad, naks, events, unknown, resets,
@@ -283,6 +290,13 @@ static uint32_t to_count(float f)
 	return !(f >= 0.0f) ? 0 : f >= 4294967040.0f ? 0xffffff00u : (uint32_t)f;
 }
 
+static void want(unsigned s, bool on);
+
+static int32_t pressure_of(float hpa)
+{
+	return hpa >= 260.0f && hpa <= 1260.0f ? (int32_t)(hpa * 4096.0f + 0.5f) : 0;
+}
+
 static void event(const struct proto_sns_event *e)
 {
 	float f = word_float(e->word[0]);
@@ -320,6 +334,15 @@ static void event(const struct proto_sns_event *e)
 			have_heading = true;
 		}
 		break;
+	case PRESSURE: {
+		int32_t p = pressure_of(f);
+		if (subs[S_PRESSURE].want && !pressure_new && p) {
+			pressure = p;
+			pressure_new = true;
+			want(S_PRESSURE, false);
+		}
+		break;
+	}
 	case PROTO_SNS_META:
 		break;
 	default:
@@ -639,6 +662,8 @@ static void step(uint32_t now)
 	write_side(now);
 	read_side(now);
 	hello_side(now);
+	if (subs[S_PRESSURE].want && now - pressure_t >= PRESSURE_MS)
+		want(S_PRESSURE, false);
 	subs_side(now);
 	battery_side(now);
 	if (task_added) {
@@ -791,6 +816,36 @@ static int snshub_heading(float *degrees)
 	return heading_accuracy;
 }
 
+static bool snshub_pressure_start(void)
+{
+	if (!started || held || hello != H_READY || is_asleep)
+		return false;
+	if (!subs[S_PRESSURE].want) {
+		pressure_new = false;
+		pressure_t = time_ms();
+		want(S_PRESSURE, true);
+	}
+	return true;
+}
+
+static bool snshub_pressure(int32_t *p)
+{
+	if (!pressure_new)
+		return false;
+	pressure_new = false;
+	*p = pressure;
+	return true;
+}
+
+static void snshub_device_changed(struct device_state now, struct device_state was)
+{
+	if (now.awake == was.awake)
+		return;
+	is_asleep = !now.awake;
+	if (is_asleep && started && !held)
+		want(S_PRESSURE, false);
+}
+
 static bool snshub_can_power_collapse(void)
 {
 	if (!started)
@@ -932,8 +987,8 @@ static void snshub_status(say_fn say)
 	say("snshub: sent %lu, failed writes %lu, lost %lu; received %lu, again %lu, bad %lu, asked again %lu; resets %lu, faults %lu\n",
 	    count.sent, count.write_fails, count.lost, count.received, count.dups, count.bad,
 	    count.naks, count.resets, count.faults);
-	say("snshub: %lu events, %lu unknown, steps %ld, lux %ld, heart rate %ld\n", count.events,
-	    count.unknown, (long)steps, (long)lux, (long)heart_bpm);
+	say("snshub: %lu events, %lu unknown, steps %ld, lux %ld, heart rate %ld, pressure %ld/4096 hPa\n",
+	    count.events, count.unknown, (long)steps, (long)lux, (long)heart_bpm, (long)pressure);
 	if (have_reply)
 		say("snshub: MCU mode %u, last %u, reboot reason %u, %s firmware (%u)\n",
 		    reply.mode, reply.last_mode, reply.reboot,
@@ -986,6 +1041,9 @@ const struct hub_driver hub_snshub = {
 	.status = snshub_status,
 	.compass_on = snshub_compass_on,
 	.heading = snshub_heading,
+	.pressure_start = snshub_pressure_start,
+	.pressure = snshub_pressure,
+	.device_changed = snshub_device_changed,
 	.power_off = snshub_power_off,
 	.timepiece = snshub_timepiece,
 };
