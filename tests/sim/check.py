@@ -5,9 +5,11 @@
 # ///
 """Run a script of console commands against the simulator, headless.
 
-A script line is a console command, `wait <ms>`, or `shot <name> <hash>`,
+A script line is a console command, `wait <ms>`, `shot <name> <hash>`,
 which saves the screen as <name>.png in the output directory and compares
-the hash of its pixels. --update writes the hashes taken into the script."""
+the hash of its pixels, or `expect <text>`, which the output of the
+command before it must contain. --update writes the hashes taken into the
+script. Each script runs in a simulator of its own."""
 
 import argparse, hashlib, os, selectors, shutil, struct, subprocess, sys, tempfile, time, zlib
 
@@ -90,22 +92,11 @@ class Sim:
         self.p.wait(5)
 
 
-def main():
-    p = argparse.ArgumentParser()
-    p.add_argument("script", nargs="?", default=os.path.join(ROOT, "tests", "sim", "screens.txt"))
-    p.add_argument("--sim", default=os.path.join(ROOT, "build", "sim", "asteroid-sim"))
-    p.add_argument("--out", default=os.path.join(ROOT, "build", "sim", "check"))
-    p.add_argument("--update", action="store_true", help="write the hashes taken into the script")
-    p.add_argument(
-        "--sim-args", default="", help="more options for the simulator, as --size 320x320 --round"
-    )
-    a = p.parse_args()
-    shutil.rmtree(a.out, ignore_errors=True)
-    os.makedirs(a.out)
+def run_script(a, script, failed):
     state = tempfile.mkdtemp(prefix="asteroid-sim-")
-    log_path = os.path.join(a.out, "sim.log")
-    lines = open(a.script).read().splitlines(keepends=True)
-    failed = []
+    log_path = os.path.join(a.out, os.path.splitext(os.path.basename(script))[0] + ".log")
+    lines = open(script).read().splitlines(keepends=True)
+    out = ""
     with open(log_path, "w") as log:
         sim = Sim(a.sim, state, a.sim_args.split(), log)
         try:
@@ -116,6 +107,12 @@ def main():
                 word, _, rest = line.partition(" ")
                 if word == "wait":
                     time.sleep(int(rest) / 1000)
+                elif word == "expect":
+                    if rest not in out:
+                        failed.append("%s:%d" % (os.path.basename(script), no))
+                        print("%s:%d: expected %r in %r" % (script, no, rest, out.strip()))
+                    else:
+                        print("%s:%d: ok" % (os.path.basename(script), no))
                 elif word == "shot":
                     name, _, want = rest.partition(" ")
                     sim.run("shot")
@@ -133,17 +130,38 @@ def main():
                 else:
                     out = sim.run(line)
                     if out.startswith("unknown command") or out.startswith("usage:"):
-                        sys.exit("%s:%d: %s" % (a.script, no, out.strip()))
+                        sys.exit("%s:%d: %s" % (script, no, out.strip()))
         finally:
             sim.close()
             shutil.rmtree(state, ignore_errors=True)
     if a.update:
-        with open(a.script, "w") as f:
+        with open(script, "w") as f:
             f.writelines(lines)
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument(
+        "script",
+        nargs="*",
+        default=[os.path.join(ROOT, "tests", "sim", n) for n in ("screens.txt", "state.txt")],
+    )
+    p.add_argument("--sim", default=os.path.join(ROOT, "build", "sim", "asteroid-sim"))
+    p.add_argument("--out", default=os.path.join(ROOT, "build", "sim", "check"))
+    p.add_argument("--update", action="store_true", help="write the hashes taken into the script")
+    p.add_argument(
+        "--sim-args", default="", help="more options for the simulator, as --size 320x320 --round"
+    )
+    a = p.parse_args()
+    shutil.rmtree(a.out, ignore_errors=True)
+    os.makedirs(a.out)
+    failed = []
+    for script in a.script:
+        run_script(a, script, failed)
     if failed:
         sys.exit(
-            "%d of the screens differ: %s; taken ones in %s, log in %s"
-            % (len(failed), " ".join(failed), a.out, log_path)
+            "%d checks failed: %s; screens taken in %s, logs there too"
+            % (len(failed), " ".join(failed), a.out)
         )
 
 

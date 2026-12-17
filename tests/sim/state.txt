@@ -1,0 +1,39 @@
+# Screen: 0 off, 1 always-on face, 2 lit, 3 on. Wrist: 0 active, 1 idle, 2 deep.
+wait 1500
+sim state
+expect awake 1 screen 3 wrist 0 lent 0
+sleep
+wait 1000
+sim state
+expect awake 0 screen 1
+set aod 0
+wake
+wait 500
+sleep
+wait 1000
+sim state
+expect awake 0 screen 0
+set tilt 2
+sim raise
+wait 1000
+sim state
+expect awake 0 screen 1
+wake
+wait 500
+sim state
+expect awake 1 screen 3
+# Off the wrist, with short still times.
+offwrist timeout 1 2
+sleep
+sim wrist off
+wait 3000
+sim state
+expect awake 0 screen 0 wrist 2
+sim wrist on
+wait 1500
+sim state
+expect wrist 0
+wake
+wait 500
+sim state
+expect awake 1 screen 3 wrist 0
