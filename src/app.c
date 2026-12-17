@@ -822,8 +822,7 @@ void app_hands_calibrate(bool on)
 	hands_cal_wanted = on;
 }
 
-/* Hands over the screen show the time on the watchface and asleep, and
- * take a pose off what is on show for everything else. */
+/* Hands show the time, the stopwatch or timer, or a pose off what is on show. */
 void app_hands(uint32_t now)
 {
 	if (!board->hands)
@@ -836,6 +835,8 @@ void app_hands(uint32_t now)
 		.panel = stack_panel(),
 		.app = awake ? ui_app_open() : -1,
 	};
+	v.stopwatch_ms = clockapps_stopwatch_ms(now);
+	v.timer_ms = clockapps_timer_ms(now, &v.timer_set_ms);
 	if (!handpose_step(&hands, handpose_want(&v, hands.cur), now))
 		return;
 	if (hands.cur.owner == HANDS_TIME)

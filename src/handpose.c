@@ -28,8 +28,6 @@ static const uint8_t app_pose[] = {
 	[UI_APP_MUSIC] = DOWN,
 	[UI_APP_SETTINGS] = DOWN,
 	[UI_APP_ALARM] = UP,
-	[UI_APP_TIMER] = UP,
-	[UI_APP_STOPWATCH] = UP,
 	[UI_APP_WEATHER] = DOWN,
 	[UI_APP_HEART_RATE] = UP,
 	[UI_APP_FLASHLIGHT] = DOWN,
@@ -42,6 +40,31 @@ static const uint8_t app_pose[] = {
 };
 /* clang-format on */
 
+#define STEPS 180
+
+/* 3 steps a second or a minute, and the hour hand a step every 20 s. */
+static struct handpose sixty(uint32_t s)
+{
+	return (struct handpose){ HANDS_INSTRUMENT, (uint8_t)(s % 60 * 3),
+				  (uint8_t)(s / 60 % 60 * 3 + s % 60 / 20) };
+}
+
+struct handpose handpose_stopwatch(uint32_t ms)
+{
+	return sixty(ms / 1000);
+}
+
+/* Seconds left rounded up, as the timer's digits count them. */
+struct handpose handpose_timer(uint32_t left_ms, uint32_t set_ms)
+{
+	uint32_t s = left_ms / 1000 + (left_ms % 1000 != 0);
+	struct handpose p = sixty(s);
+	if (set_ms > 3600000)
+		p.hour = left_ms < set_ms ? (uint8_t)((uint64_t)left_ms * STEPS / set_ms) :
+					    STEPS - 1;
+	return p;
+}
+
 struct handpose handpose_want(const struct handpose_view *v, struct handpose cur)
 {
 	if (!v->awake)
@@ -50,9 +73,13 @@ struct handpose handpose_want(const struct handpose_view *v, struct handpose cur
 		return (struct handpose){ .owner = HANDS_CALIBRATE };
 	/* A pop-up is gone in seconds: hands already aside stay put. */
 	if (v->modal)
-		return cur.owner == HANDS_POSE ? cur : poses[UP];
+		return cur.owner == HANDS_POSE || cur.owner == HANDS_INSTRUMENT ? cur : poses[UP];
 	if (v->panel == UI_PANEL_FACE)
 		return (struct handpose){ .owner = HANDS_TIME };
+	if (v->panel == UI_PANEL_APP && v->app == UI_APP_STOPWATCH)
+		return handpose_stopwatch(v->stopwatch_ms);
+	if (v->panel == UI_PANEL_APP && v->app == UI_APP_TIMER)
+		return handpose_timer(v->timer_ms, v->timer_set_ms);
 	if (v->panel == UI_PANEL_APP)
 		return poses[v->app >= 0 && (unsigned)v->app < sizeof app_pose ? app_pose[v->app] :
 										 LINE];
@@ -74,8 +101,9 @@ bool handpose_step(struct handpose_state *s, struct handpose want, uint32_t now)
 		s->waiting = true;
 		s->since = now;
 	}
-	if (want.owner == HANDS_POSE && s->cur.owner != HANDS_CALIBRATE &&
-	    now - s->since < HANDPOSE_SETTLE_MS)
+	bool settle = want.owner == HANDS_POSE ||
+		      (want.owner == HANDS_INSTRUMENT && s->cur.owner != HANDS_INSTRUMENT);
+	if (settle && s->cur.owner != HANDS_CALIBRATE && now - s->since < HANDPOSE_SETTLE_MS)
 		return false;
 	s->cur = want;
 	s->waiting = false;

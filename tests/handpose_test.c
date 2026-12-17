@@ -31,7 +31,7 @@ static void poses(void)
 	p = handpose_want(&v, none);
 	CHECK(p.owner == HANDS_POSE && p.minute == 0 && p.hour == 0);
 	v.panel = UI_PANEL_APP;
-	v.app = UI_APP_TIMER;
+	v.app = UI_APP_AGENDA;
 	p = handpose_want(&v, none);
 	CHECK(p.minute == 0 && p.hour == 0);
 	v.app = UI_APP_SETTINGS;
@@ -70,7 +70,7 @@ static void settles(void)
 static void pose_to_pose(void)
 {
 	s = (struct handpose_state){ .cur = { HANDS_POSE, 90, 90 } };
-	v = (struct handpose_view){ .awake = true, .panel = UI_PANEL_APP, .app = UI_APP_TIMER };
+	v = (struct handpose_view){ .awake = true, .panel = UI_PANEL_APP, .app = UI_APP_AGENDA };
 	CHECK(!step(1000));
 	CHECK(at(HANDS_POSE, 90, 90));
 	CHECK(step(1500) && at(HANDS_POSE, 0, 0));
@@ -120,6 +120,87 @@ static void calibration(void)
 	CHECK(step(1600) && at(HANDS_TIME, 0, 0));
 }
 
+static bool is(struct handpose p, unsigned minute, unsigned hour)
+{
+	return p.owner == HANDS_INSTRUMENT && p.minute == minute && p.hour == hour;
+}
+
+static void readings(void)
+{
+	CHECK(is(handpose_stopwatch(0), 0, 0));
+	CHECK(is(handpose_stopwatch(999), 0, 0));
+	CHECK(is(handpose_stopwatch(1000), 3, 0));
+	CHECK(is(handpose_stopwatch(59999), 177, 2));
+	CHECK(is(handpose_stopwatch(60000), 0, 3));
+	CHECK(is(handpose_stopwatch(15 * 60000 + 40000), 120, 47));
+	CHECK(is(handpose_stopwatch(3600000), 0, 0));
+	CHECK(is(handpose_stopwatch(3661000), 3, 3));
+	CHECK(is(handpose_timer(300000, 300000), 0, 15));
+	CHECK(is(handpose_timer(299001, 300000), 0, 15));
+	CHECK(is(handpose_timer(299000, 300000), 177, 14));
+	CHECK(is(handpose_timer(0, 300000), 0, 0));
+	CHECK(is(handpose_timer(3600000, 3600000), 0, 0));
+	CHECK(is(handpose_timer(3600001, 3600001), 3, 179));
+	CHECK(is(handpose_timer(5400000, 5400000), 0, 179));
+	CHECK(is(handpose_timer(5399000, 5400000), 177, 179));
+	CHECK(is(handpose_timer(3000000, 6000000), 0, 90));
+	CHECK(is(handpose_timer(1500000, 6000000), 0, 45));
+}
+
+static void stopwatch(void)
+{
+	s = (struct handpose_state){ 0 };
+	v = (struct handpose_view){
+		.awake = true, .panel = UI_PANEL_APP, .app = UI_APP_STOPWATCH, .stopwatch_ms = 5000
+	};
+	CHECK(!step(1000) && handpose_next_ms(&s, 1000) == HANDPOSE_SETTLE_MS);
+	v.stopwatch_ms = 5400;
+	CHECK(!step(1400));
+	CHECK(step(1500) && at(HANDS_INSTRUMENT, 15, 0));
+	v.stopwatch_ms = 5900;
+	CHECK(!step(2000));
+	v.stopwatch_ms = 6000;
+	CHECK(step(2100) && at(HANDS_INSTRUMENT, 18, 0));
+	v.modal = true;
+	v.stopwatch_ms = 9000;
+	CHECK(!step(5100) && at(HANDS_INSTRUMENT, 18, 0));
+	v.modal = false;
+	CHECK(step(5200) && at(HANDS_INSTRUMENT, 27, 0));
+	v.stopwatch_ms = 0;
+	CHECK(step(5300) && at(HANDS_INSTRUMENT, 0, 0));
+	v.stopwatch_ms = 10000;
+	CHECK(step(5400));
+	v.awake = false;
+	CHECK(step(5500) && at(HANDS_TIME, 0, 0));
+	v.awake = true;
+	CHECK(!step(6000) && step(6500) && at(HANDS_INSTRUMENT, 30, 0));
+	v.panel = UI_PANEL_FACE;
+	CHECK(step(6600) && at(HANDS_TIME, 0, 0));
+}
+
+static void timer(void)
+{
+	s = (struct handpose_state){ .cur = { HANDS_POSE, 90, 90 } };
+	v = (struct handpose_view){ .awake = true,
+				    .panel = UI_PANEL_APP,
+				    .app = UI_APP_TIMER,
+				    .timer_ms = 120000,
+				    .timer_set_ms = 120000 };
+	CHECK(!step(0) && step(500) && at(HANDS_INSTRUMENT, 0, 6));
+	v.timer_ms = 119500;
+	CHECK(!step(600));
+	v.timer_ms = 119000;
+	CHECK(step(1100) && at(HANDS_INSTRUMENT, 177, 5));
+	v.app = UI_APP_SETTINGS;
+	CHECK(!step(1200) && step(1700) && at(HANDS_POSE, 90, 90));
+	v.app = UI_APP_TIMER;
+	CHECK(!step(1800) && step(2300) && at(HANDS_INSTRUMENT, 177, 5));
+	v.calibrate = true;
+	CHECK(step(2400) && at(HANDS_CALIBRATE, 0, 0));
+	v.calibrate = false;
+	CHECK(step(2500) && at(HANDS_INSTRUMENT, 177, 5));
+}
+
 int main(void)
 {
 	poses();
@@ -127,6 +208,9 @@ int main(void)
 	pose_to_pose();
 	popup();
 	calibration();
+	readings();
+	stopwatch();
+	timer();
 	if (failures)
 		return 1;
 	printf("handpose_test: ok\n");

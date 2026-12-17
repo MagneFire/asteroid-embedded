@@ -14,7 +14,8 @@
 enum handpose_owner {
 	HANDS_TIME,
 	HANDS_POSE,
-	HANDS_CALIBRATE
+	HANDS_CALIBRATE,
+	HANDS_INSTRUMENT
 };
 
 struct handpose {
@@ -27,6 +28,7 @@ struct handpose_view {
 	bool awake, calibrate, modal;
 	unsigned panel;
 	int app;
+	uint32_t stopwatch_ms, timer_ms, timer_set_ms;
 };
 
 struct handpose_state {
@@ -35,6 +37,10 @@ struct handpose_state {
 	uint32_t since;
 };
 
+/* Seconds on the minute hand, minutes on the hour hand. */
+struct handpose handpose_stopwatch(uint32_t ms);
+/* The hour hand shows the part left of a timer set to over an hour. */
+struct handpose handpose_timer(uint32_t left_ms, uint32_t set_ms);
 struct handpose handpose_want(const struct handpose_view *v, struct handpose cur);
 /* True when the hands are to go to s->cur now. */
 bool handpose_step(struct handpose_state *s, struct handpose want, uint32_t now);

@@ -249,12 +249,24 @@ bool clockapps_tick(uint32_t now)
 	return wake;
 }
 
+uint32_t clockapps_stopwatch_ms(uint32_t now)
+{
+	return sw_acc + (sw_running ? now - sw_start : 0);
+}
+
+uint32_t clockapps_timer_ms(uint32_t now, uint32_t *set_ms)
+{
+	*set_ms = timer_set;
+	if (!timer_end)
+		return timer_left;
+	return (int32_t)(timer_end - now) > 0 ? timer_end - now : 0;
+}
+
 void clockapps_refresh(uint32_t now)
 {
 	if (!have_ui)
 		return;
-	uint32_t t = timer_end ? timer_end - now : timer_left,
-		 sw = sw_acc + (sw_running ? now - sw_start : 0);
+	uint32_t set, t = clockapps_timer_ms(now, &set), sw = clockapps_stopwatch_ms(now);
 	if (t / 100 != shown_timer) {
 		shown_timer = t / 100;
 		ui_set_timer(t, timer_set, timer_end);
