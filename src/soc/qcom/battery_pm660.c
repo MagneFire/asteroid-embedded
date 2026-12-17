@@ -36,6 +36,7 @@
 #define FG_DMA_CTL       0x4471
 #define FG_BATT_TEMP     0x4150
 #define FG_THERM_C1      0x415c
+#define FG_ESR_PULL_DN   0x4169
 #define FG_VBATT         0x41a0
 #define FG_IBATT         0x41a2
 #define CHGR_STATUS_1    0x1006
@@ -76,7 +77,9 @@
 #define SOC_READY        BIT(1)
 #define MSOC_EMPTY       BIT(5)
 #define RESTART_GO       BIT(0)
+#define ESR_PULL_DN_IVAL (BIT(3) | BIT(2))
 
+#define SRAM_ESR_PULSE 2
 #define SRAM_CUTOFF_I  4
 #define SRAM_CUTOFF    5
 #define SRAM_SYS_TERM  6
@@ -113,6 +116,8 @@
 #define ESR_CHG_MAX      0x60
 #define ESR_AWAKE_INIT   0x40
 #define ESR_AWAKE_MAX    0x60
+#define ESR_ASLEEP       512
+#define ESR_PULSE_MA     40
 
 #define SOC_TRIES       5
 #define CABLE_POLL_MS   10000
@@ -598,6 +603,7 @@ static bool set_params(const struct pm660_cell *c, unsigned *n)
 		{ SRAM_ESR_DISCH, 0, 2, ESR_AWAKE_MAX, 1, 1 },
 		{ SRAM_ESR_DISCH, 2, 2, ESR_AWAKE_INIT, 1, 1 },
 		{ SRAM_SYNC_SLP, 2, 1, c->sync_sleep_ma, 100000, 390625 },
+		{ SRAM_ESR_PULSE, 3, 1, ESR_PULSE_MA, 100000, 390625 },
 		{ SRAM_FLOAT_V, 2, 1, c->float_mv - 2000, 1000, 15625 },
 		{ SRAM_VBATT_FUL, 0, 2, (int64_t)c->cc_cv_mv * 1000, 1000, 244141 },
 	};
@@ -689,7 +695,7 @@ static void pm660_init(void)
 	}
 	/* As qpnp-fg-gen3 and qpnp-smb2 set them at probe. */
 	if (spmi_write(FG_THERM_C1, cell->therm_coeffs, sizeof cell->therm_coeffs) ||
-	    !put(MISC_WD_CFG2, BITE_STOPS_CHG, 0) ||
+	    !put(MISC_WD_CFG2, BITE_STOPS_CHG, 0) || !put(FG_ESR_PULL_DN, ESR_PULL_DN_IVAL, 0) ||
 	    !put(USBIN_AICL_OPTS, AICL_OPTS_MASK, AICL_HDC_EN | AICL_RERUN_EN))
 		errors++;
 	charge_off();
@@ -708,6 +714,18 @@ static void pm660_init(void)
 		   "charger %s\n",
 		   cell->name, cell->mah, nom_mah, profile_state, reading.percent, reading.mv,
 		   pm660_chg_state(status1));
+}
+
+/* fg_esr_timer_config's discharging timers for sleep, as in OPPO's tree. */
+static void pm660_asleep(bool asleep)
+{
+	if (!ready)
+		return;
+	uint16_t max = asleep ? ESR_ASLEEP : ESR_AWAKE_MAX,
+		 init = asleep ? ESR_ASLEEP : ESR_AWAKE_INIT;
+	const uint8_t b[4] = { (uint8_t)max, (uint8_t)(max >> 8), (uint8_t)init,
+			       (uint8_t)(init >> 8) };
+	sram_write(SRAM_ESR_DISCH, 0, b, sizeof b);
 }
 
 static uint32_t pm660_next_ms(void)
@@ -861,6 +879,7 @@ const struct battery_driver battery_pm660 = {
 	.usb = pm660_cable,
 	.cable_irq_init = vbus_irq_init,
 	.cable_irq = pm660_cable_irq,
+	.asleep = pm660_asleep,
 	.mv = pm660_mv,
 	.ua = pm660_ua,
 	.avg_ua = pm660_avg_ua,

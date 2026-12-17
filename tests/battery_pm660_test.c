@@ -310,6 +310,7 @@ static void test_driver(void)
 	regs[CHGR_CFG2] = 0xc0;
 	regs[MISC_WD_CFG2] = 0x83;
 	regs[USBIN_AICL_OPTS] = 0xaf;
+	regs[FG_ESR_PULL_DN] = 0x06;
 	regs[CHGR_STATUS_1] = 2;
 	set_soc(124);
 	set_temp(250);
@@ -325,6 +326,8 @@ static void test_driver(void)
 	/* OPPO's AICL: from the minimum, no ADC, no suspend on collapse,
 	 * HDC and periodic rerun on. */
 	CHECK(regs[USBIN_AICL_OPTS] == 0x57);
+	/* 60 mA ESR pulses, the pull-down mode kept. */
+	CHECK(regs[FG_ESR_PULL_DN] == 0x02);
 	/* A computer's port, in high-current mode over APSD's 100 mA. */
 	CHECK(regs[USBIN_ICL] == 20 && regs[USBIN_LOAD_CFG] == ICL_OVERRIDE &&
 	      regs[USBIN_ICL_OPTS] == USBIN_HC_MODE && regs[CMD_APSD] == ICL_OVERRIDE_CMD);
@@ -752,6 +755,13 @@ static void test_profile_load(void)
 	CHECK(sram[SRAM_EMPTY_V] == 0x5800064c && sram[SRAM_SYNC_SLP] == 0x00070000);
 	CHECK(sram[SRAM_FLOAT_V] == 0x009b9500 && sram[SRAM_VBATT_FUL] == 0x46cc);
 	CHECK(sram[SRAM_ESR_DISCH] == 0x00400060 && sram[SRAM_ESR_CHG] == 0x60);
+	CHECK(sram[SRAM_ESR_PULSE] == 0x0a000000);
+
+	/* Longer ESR timers asleep, the awake ones back on waking. */
+	pm660_asleep(true);
+	CHECK(sram[SRAM_ESR_DISCH] == 0x02000200);
+	pm660_asleep(false);
+	CHECK(sram[SRAM_ESR_DISCH] == 0x00400060);
 
 	/* The same profile held: nothing written, no restart. */
 	init_with_profile();
