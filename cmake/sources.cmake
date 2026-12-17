@@ -11,15 +11,9 @@ set(SRCS
   src/lib/libc.c src/lib/fmt.c src/lib/fdt.c src/lib/crc32.c src/ui/ui.c src/ui/stack.c src/ui/rotation.c
   src/ui/note_list.c
   src/bt/npl.c src/bt/transport.c src/bt/store.c src/bt/gatt.c src/bt/host.c src/bt/adv.c
-  src/console/console.c
-  src/console/cmd_system.c
-  src/console/cmd_display.c
-  src/console/cmd_power.c
-  src/console/cmd_hw.c
-  src/console/cmd_bt.c
-  src/storage/storage_cmd.c
+  src/console/console.c src/console/cmd_system.c src/console/cmd_display.c src/console/cmd_power.c
+  src/console/cmd_hw.c src/console/cmd_bt.c src/console/cmd_app.c src/storage/storage_cmd.c
   src/sensors/hub_cmd.c
-  src/console/cmd_app.c
   src/notify/notify.c src/media/media.c src/weather/weather.c src/storage/kv.c src/lib/utf8.c)
 
 # The application processors: MMU, eMMC, USB, a frame buffer, and HCI over a UART.
@@ -49,7 +43,7 @@ set(SRCS_qcom ${SRCS_ap}
   src/soc/qcom/i2c_qup.c src/soc/qcom/spi_qup.c src/soc/qcom/uart_dm.c src/soc/qcom/rpm.c
   src/soc/qcom/smem_find.c src/soc/qcom/mdt.c src/soc/qcom/smd.c src/soc/qcom/wcnss.c src/soc/qcom/wcnss_msg.c
   src/soc/qcom/swd_phy.c src/sensors/mcu_swd.c src/sensors/mcu_blackbox.c src/lib/swd.c src/lib/swd_box.c src/lib/swd_dp.c
-  src/board/detect.c ${QCOM_BOARD_SRCS}
+  src/board/detect.c ${QCOM_BOARD_SRCS} src/soc/qcom/console.c
   src/sensors/hub.c src/sensors/hub_em7184.c src/sensors/hub_lis3dsh.c src/sensors/hub_lsm6ds3.c
   src/sensors/hub_icm40604.c src/sensors/hub_mpu6515.c src/sensors/pedometer.c src/sensors/pah8001.c
   src/sensors/pah8011.c
@@ -76,7 +70,7 @@ set(SRCS_omap3 ${SRCS_ap}
   src/soc/omap3/gpio.c src/soc/omap3/i2c.c src/soc/omap3/tps65912.c src/soc/omap3/reboot.c src/soc/omap3/sleep.c
   src/soc/omap3/detect.c src/soc/omap3/rtc.c src/soc/omap3/hsmmc.c src/soc/omap3/dss.c src/soc/omap3/uart.c
   src/board/minnow.c src/gpu/soft.c src/gpu/sgx.c src/gpu/sgx_image.c src/gpu/sgx_draw.c src/gpu/sgx_scene_data.c
-  src/gpu/sgx_compose.c src/gpu/sgx_paint.c src/gpu/sgx_cmd.c src/display/display_minnow.c src/usb/dcd_musb_omap3.c
+  src/gpu/sgx_compose.c src/gpu/sgx_paint.c src/gpu/sgx_cmd.c src/soc/omap3/console.c src/display/display_minnow.c src/usb/dcd_musb_omap3.c
   src/usb/port_musb_omap3.c src/bt/ti.c)
 
 set(SRCS_bcm23550 ${SRCS_ap}
@@ -84,7 +78,7 @@ set(SRCS_bcm23550 ${SRCS_ap}
   src/soc/bcm23550/init.c src/soc/bcm23550/detect.c src/soc/bcm23550/clock.c src/soc/bcm23550/pinmux.c
   src/soc/bcm23550/gpio.c src/soc/bcm23550/timer.c src/soc/bcm23550/wdt.c src/soc/bcm23550/reboot.c
   src/soc/bcm23550/sleep.c src/soc/bcm23550/modem.c src/soc/bcm23550/ipc.c src/soc/bcm23550/cprpc.c src/soc/bcm23550/cpcrash.c src/soc/bcm23550/dormant.S src/soc/bcm23550/i2c_bsc.c src/soc/bcm23550/uart_dw.c
-  src/soc/bcm23550/pmu.c src/soc/bcm23550/battery_bcmpmu.c
+  src/soc/bcm23550/pmu.c src/soc/bcm23550/battery_bcmpmu.c src/soc/bcm23550/console.c
   src/board/tetra.c src/gpu/soft.c src/gpu/vc4.c src/gpu/vc4_draw.c src/gpu/vc4_compose.c
   src/display/display_tetra.c src/display/backlight_lm3630a.c
   src/input/touch.c src/input/haptics_audioh.c
@@ -99,7 +93,7 @@ set(SRCS_apollo3
   src/soc/apollo3/timer.c src/soc/apollo3/wdt.c src/soc/apollo3/gpio.c src/soc/apollo3/iom.c
   src/soc/apollo3/sleep.c src/soc/apollo3/reboot.c src/soc/apollo3/flash.c src/soc/apollo3/faultkeep.c src/soc/apollo3/adc.c
   src/soc/apollo3/detect.c src/soc/apollo3/swdbox.c src/soc/apollo3/swdwake.c src/soc/apollo3/burst.c
-  src/soc/apollo3/power_mcu.c src/soc/apollo3/absent.c src/soc/apollo3/ios.c
+  src/soc/apollo3/power_mcu.c src/soc/apollo3/absent.c src/soc/apollo3/ios.c src/soc/apollo3/console.c
   src/frame_mcu.c src/display/flatmesh_mcu.c src/board/beluga.c src/display/display_rm69090.c
   src/display/rm69090_id.c src/input/touch_tma525.c src/input/tma525_proto.c
   src/input/haptics_aw8624.c src/sensors/hub_lsm6dso.c src/sensors/afe4900.c src/sensors/hr.c src/sensors/raise.c

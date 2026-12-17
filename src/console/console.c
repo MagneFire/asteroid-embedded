@@ -8,33 +8,7 @@
 #include <string.h>
 #include "asteroid.h"
 #include "frame.h"
-#include "display/display.h"
-#include "bt/bt.h"
-#include "storage/storage.h"
-#include "prof.h"
-#include "gpu/sgx.h"
-#include "gpu/sgx_draw.h"
-#include "gpu/sgx_compose.h"
-#include "gpu/paint.h"
-#include "sensors/hub.h"
-#include "actions.h"
-#include "input/touch.h"
-#include "screenshot/screenshot.h"
-#include "notify/notify.h"
-#include "media/media.h"
-#include "agenda.h"
-#include "audio/speaker.h"
-#include "ui/ui.h"
-#include "ui/rotation.h"
-#include "power.h"
 #include "console.h"
-#include "usb/adb.h"
-#ifdef SOC_AP_LINK
-#include "companion/companion.h"
-#endif
-#ifdef SOC_MCU_SWD
-#include "sensors/mcu_swd.h"
-#endif
 
 #define LINE_LEN 128
 #define PROMPT   "> "
@@ -158,162 +132,24 @@ static size_t sink_room(void)
 
 static void cmd_help(const char *args);
 
-#ifdef SOC_BURST
-static void cmd_burst(const char *args)
-{
-	burst_command(args, console_say);
-}
-
-static void cmd_cache(const char *args)
-{
-	cache_command(args, console_say);
-}
-#endif
-
-#ifdef SOC_FAULT_KEPT
-static void cmd_fault(const char *args)
-{
-	fault_command(console_skip_spaces(args), console_say);
-}
-#endif
-
-#ifdef SOC_PMU_OTG
-static void cmd_usb(const char *args)
-{
-	bcmpmu_otg_command(args, console_say);
-}
-#endif
-
-#ifdef SOC_MODEM
-static void cmd_modem(const char *args)
-{
-	modem_command(args, console_say);
-}
-#endif
-
-#ifdef SOC_MCU_SWD
-static void cmd_mcu(const char *args)
-{
-	mcu_command(args, console_say);
-}
-#endif
-
-#ifdef SOC_AP_LINK
-static void cmd_link(const char *args)
-{
-	if (!*args)
-		companion_status(console_say);
-	else if (!companion_set_mode(args))
-		console_say("usage: link [normal | wristband]\n");
-}
-#endif
-
-#ifdef SOC_SIM
-static void cmd_sim(const char *args)
-{
-	sim_command(args, console_say);
-}
-#endif
-
 static void cmd_echo(const char *args)
 {
 	console_say("%s\n", args);
 }
 
-#ifdef SGX_BASE
-extern const struct console_command sgx_commands[];
-#endif
-
-#ifdef SOC_PMU_OTG
-static const struct console_command usb_commands[] = {
-	{ "usb", "otg [auto|on]", cmd_usb },
-	{ 0 },
-};
-#endif
-
-#ifdef SOC_MODEM
-static const struct console_command modem_commands[] = {
-	{ "modem", "[park | cp norf | cplog on|off | crash [addr] | status]", cmd_modem },
-	{ 0 },
-};
-#endif
-
-#ifdef SOC_AP_LINK
-static const struct console_command link_commands[] = {
-	{ "link", "[normal | wristband]", cmd_link },
-	{ 0 },
-};
-#endif
-
-#ifdef SOC_MCU_SWD
-static const struct console_command mcu_commands[] = {
-	{ "mcu", MCU_USAGE, cmd_mcu },
-	{ 0 },
-};
-#endif
-
-#ifdef SOC_BURST
-static const struct console_command burst_commands[] = {
-	{ "burst", "[on|off]", cmd_burst },
-	{ "cache", "[wait 1-3]", cmd_cache },
-	{ 0 },
-};
-#endif
-
-#ifdef SOC_FAULT_KEPT
-static const struct console_command fault_commands[] = {
-	{ "fault", "[test | hang]", cmd_fault },
-	{ 0 },
-};
-#endif
-
-#ifdef SOC_SIM
-static const struct console_command sim_commands[] = {
-	{ "sim", SIM_USAGE, cmd_sim },
-	{ 0 },
-};
-#endif
-
-const struct console_command *const soc_commands[] = {
-#ifdef SGX_BASE
-	sgx_commands,
-#endif
-#ifdef SOC_PMU_OTG
-	usb_commands,
-#endif
-#ifdef SOC_MODEM
-	modem_commands,
-#endif
-#ifdef SOC_AP_LINK
-	link_commands,
-#endif
-#ifdef SOC_MCU_SWD
-	mcu_commands,
-#endif
-#ifdef SOC_BURST
-	burst_commands,
-#endif
-#ifdef SOC_FAULT_KEPT
-	fault_commands,
-#endif
-#ifdef SOC_SIM
-	sim_commands,
-#endif
-	NULL,
-};
-
-extern const struct console_command system_commands[], display_commands[], power_commands[],
-	hw_commands[], bt_commands[], storage_commands[], hub_commands[], app_commands[];
-
 static const struct console_command first_commands[] = {
 	{ "help", "", cmd_help },
-	{ 0 },
+	{ NULL },
 };
 
 static const struct console_command last_commands[] = {
 	{ "echo", "<text>", cmd_echo },
-	{ 0 },
+	{ NULL },
 };
+
+extern const struct console_command system_commands[], display_commands[], power_commands[],
+	hw_commands[], bt_commands[], storage_commands[], hub_commands[], app_commands[];
+extern const struct console_command *const soc_commands[];
 
 /* In the order help lists them: the SoC's own commands after the common ones. */
 static const struct console_command *const common_groups[] = {
