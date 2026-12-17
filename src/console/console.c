@@ -139,12 +139,12 @@ static void cmd_echo(const char *args)
 
 static const struct console_command first_commands[] = {
 	{ "help", "", cmd_help },
-	{ NULL },
+	{ 0 },
 };
 
 static const struct console_command last_commands[] = {
 	{ "echo", "<text>", cmd_echo },
-	{ NULL },
+	{ 0 },
 };
 
 extern const struct console_command system_commands[], display_commands[], power_commands[],
