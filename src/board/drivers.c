@@ -275,12 +275,6 @@ bool hub_has_passive(void)
 	return HUB(passive);
 }
 
-void hub_passive_on(bool on)
-{
-	if (HUB(passive_on))
-		board->hub->passive_on(on);
-}
-
 unsigned hub_passive(uint32_t *t, uint8_t *bpm, unsigned max)
 {
 	return HUB(passive) ? board->hub->passive(t, bpm, max) : 0;
@@ -295,12 +289,6 @@ void hub_profile(const struct hub_profile *p)
 bool hub_has_heart_rate(void)
 {
 	return board->heart_rate && (!HUB(has_heart_rate) || board->hub->has_heart_rate());
-}
-
-void hub_heart_rate_on(bool on)
-{
-	if (HUB(heart_rate_on))
-		board->hub->heart_rate_on(on);
 }
 
 uint32_t hub_heart_rate(uint8_t *status, unsigned *readings)

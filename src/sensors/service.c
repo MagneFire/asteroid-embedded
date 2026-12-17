@@ -1,4 +1,5 @@
 #include "asteroid.h"
+#include "hrlog.h"
 #include "sensors/hub.h"
 #include "sensors/service.h"
 
@@ -14,6 +15,14 @@ static bool hub_set(enum sensor s, bool on)
 	case SENSOR_ACCEL:
 		if (HUB(accel_on))
 			board->hub->accel_on(on);
+		return true;
+	case SENSOR_HEART:
+		if (HUB(heart_rate_on))
+			board->hub->heart_rate_on(on);
+		return true;
+	case SENSOR_HEART_PASSIVE:
+		if (HUB(passive_on))
+			board->hub->passive_on(on);
 		return true;
 	default:
 		return true;
@@ -55,6 +64,69 @@ void sensors_tilt_poll(uint32_t now)
 		sensors_want(SENSOR_TILT, SENSOR_USER_BACKGROUND, want);
 		tilt_on = want;
 	}
+}
+
+static bool was_logging;
+
+static void grew(const struct heart_pass *p)
+{
+	if (p->grew)
+		p->grew();
+}
+
+void sensors_heart(uint32_t now, struct heart_pass *p)
+{
+	unsigned readings = 0;
+	uint32_t bpm = hub_heart_rate(NULL, &readings);
+	p->bpm = bpm = bpm == HUB_NONE ? 0 : bpm;
+	p->readings = readings;
+	/* The Heart Rate app waits for the second reading too, so the log keeps that one. */
+	bool passive = p->present && hub_has_passive();
+	unsigned interval = p->interval_min;
+	if (passive) {
+		uint32_t t[8];
+		uint8_t b[8];
+		unsigned n;
+		wants_set(&w, SENSOR_HEART_PASSIVE, SENSOR_USER_BACKGROUND, interval > 0);
+		apply(SENSOR_HEART_PASSIVE, time_ms());
+		while ((n = hub_passive(t, b, ARRAY_SIZE(t)))) {
+			hrlog_add(t, b, n);
+			grew(p);
+		}
+	}
+	/* The hub measured every 30 s, so space its readings as the setting asks. */
+	if (p->present) {
+		uint32_t t[8], keep_t[8], gap = setting_get(SETTING_HR_INTERVAL) * 60;
+		uint8_t b[8], keep_b[8];
+		unsigned n;
+		while ((n = hub_heart_log(t, b, ARRAY_SIZE(t)))) {
+			unsigned k = 0;
+			for (unsigned i = 0; i < n; i++)
+				if (gap && t[i] >= hrlog_last() + gap &&
+				    (!k || t[i] >= keep_t[k - 1] + gap)) {
+					keep_t[k] = t[i];
+					keep_b[k++] = b[i];
+				}
+			hrlog_add(keep_t, keep_b, k);
+			if (k)
+				grew(p);
+		}
+	}
+	p->bare = false;
+	p->logging = p->present && !passive &&
+		     hrlog_poll(now, rtc_read(), interval, readings >= 2 ? bpm : 0,
+				hub_heart_contact(), &p->bare);
+}
+
+void sensors_heart_apply(struct heart_pass *p)
+{
+	if (was_logging && !p->logging)
+		grew(p);
+	was_logging = p->logging;
+	wants_set(&w, SENSOR_HEART, SENSOR_USER_APP, p->measure);
+	wants_set(&w, SENSOR_HEART, SENSOR_USER_BACKGROUND, p->logging);
+	wants_set(&w, SENSOR_HEART, SENSOR_USER_WORKOUT, p->workout);
+	apply(SENSOR_HEART, time_ms());
 }
 
 bool sensors_settled(void)

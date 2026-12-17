@@ -60,8 +60,7 @@ static struct app_caps caps;
 #define have_hub        caps.hub
 #define have_heart_rate caps.heart_rate
 
-static bool was_logging, steps_awake, was_lit, was_diamonds, wake_touch, down_seen, turning,
-	was_measuring;
+static bool steps_awake, was_lit, was_diamonds, wake_touch, down_seen, turning, was_measuring;
 static struct key_state key_state;
 static uint32_t shown_bpm, down_t, measure_t;
 static unsigned seen_readings;
@@ -436,55 +435,19 @@ void app_sensors(uint32_t now)
 		 * asteroid-hrm keeps the display from blanking until it has
 		 * a previous rate. */
 		bool measure = have_ui && power_awake() && ui_app_open() == UI_APP_HEART_RATE;
-		unsigned readings = 0;
-		uint32_t bpm = hub_heart_rate(NULL, &readings);
-		bpm = bpm == HUB_NONE ? 0 : bpm;
-		/* A hub that logs the rate by itself does so every five
-		 * minutes; the log takes in what it took. Otherwise the log
-		 * keeps the second reading, as the app above waits for it
-		 * too. */
-		bool passive = have_heart_rate && hub_has_passive();
-		unsigned interval = hr_interval();
-		if (passive) {
-			uint32_t t[8];
-			uint8_t b[8];
-			unsigned n;
-			hub_passive_on(interval > 0);
-			while ((n = hub_passive(t, b, ARRAY_SIZE(t)))) {
-				hrlog_add(t, b, n);
-				if (have_ui)
-					present_heart_log();
-			}
-		}
-		/* What the hub logged with the watch off, newer than the log
-		 * and spaced as the setting asks: it measured every 30 s. */
-		if (have_heart_rate) {
-			uint32_t t[8], keep_t[8], gap = setting_get(SETTING_HR_INTERVAL) * 60;
-			uint8_t b[8], keep_b[8];
-			unsigned n;
-			while ((n = hub_heart_log(t, b, ARRAY_SIZE(t)))) {
-				unsigned k = 0;
-				for (unsigned i = 0; i < n; i++)
-					if (gap && t[i] >= hrlog_last() + gap &&
-					    (!k || t[i] >= keep_t[k - 1] + gap)) {
-						keep_t[k] = t[i];
-						keep_b[k++] = b[i];
-					}
-				hrlog_add(keep_t, keep_b, k);
-				if (k && have_ui)
-					present_heart_log();
-			}
-		}
-		bool bare = false;
-		bool logging = have_heart_rate && !passive &&
-			       hrlog_poll(now, rtc_read(), interval, readings >= 2 ? bpm : 0,
-					  hub_heart_contact(), &bare);
-		if (bare)
+		struct heart_pass hp = {
+			.present = have_heart_rate,
+			.measure = measure,
+			.workout = have_heart_rate && workout_running(),
+			.interval_min = hr_interval(),
+			.grew = have_ui ? present_heart_log : NULL,
+		};
+		sensors_heart(now, &hp);
+		if (hp.bare)
 			power_off_wrist_no_contact(now);
-		if (was_logging && !logging && have_ui)
-			present_heart_log();
-		was_logging = logging;
-		hub_heart_rate_on(measure || logging || (have_heart_rate && workout_running()));
+		sensors_heart_apply(&hp);
+		uint32_t bpm = hp.bpm;
+		unsigned readings = hp.readings;
 		if (readings > seen_readings && bpm)
 			workout_heart_rate(bpm);
 		seen_readings = readings;
