@@ -46,6 +46,8 @@ static bool sram_words;
  * SOC_READY comes back on the given read after a restart. */
 static bool ima_stuck;
 static unsigned soc_ready_in;
+/* SRAM writes that reached a word, and gauge restarts. */
+static unsigned sram_writes, restarts;
 
 uint32_t time_ms(void)
 {
@@ -98,10 +100,21 @@ int spmi_write(uint32_t addr, const uint8_t *buf, unsigned n)
 		CHECK((a & 0xff) < 0xa0);
 		if (a == CHGR_ENABLE_CMD)
 			enable_writes = enable_writes << 4 | (buf[i] + 1u);
-		if (a == FG_SOC_RESTART && (buf[i] & RESTART_GO) && !(regs[a] & RESTART_GO))
+		if (a == FG_SOC_RESTART && (buf[i] & RESTART_GO) && !(regs[a] & RESTART_GO)) {
 			regs[FG_SOC_INT_RT] &= (uint8_t)~SOC_READY;
+			restarts++;
+		}
 		if (a != stuck_reg)
 			regs[a] = buf[i];
+		if (sram_words && a == FG_IMA_WR_DATA3 && (regs[FG_IMA_CTL] & IMA_WR_EN) &&
+		    (regs[FG_MEM_INTF_CFG] & MEM_ACCESS_REQ)) {
+			uint32_t *w = &sram[regs[FG_IMA_ADDR] & 0x7f];
+			for (unsigned b = 0; b < 4; b++)
+				if (regs[FG_IMA_BYTE_EN] & BIT(b))
+					*w = (*w & ~(0xffu << (8 * b))) |
+					     (uint32_t)regs[FG_IMA_WR_DATA0 + b] << (8 * b);
+			sram_writes++;
+		}
 	}
 	return 0;
 }
@@ -585,6 +598,145 @@ static void test_nominal_capacity(void)
 	sram_words = false;
 }
 
+static uint8_t sram_byte(unsigned word, unsigned b)
+{
+	return (uint8_t)(sram[word] >> (8 * b));
+}
+
+static void ima_idle(void)
+{
+	regs[FG_IMA_OPR_STS] = IACS_RDY;
+	regs[FG_IMA_EXP_STS] = 0;
+	regs[FG_IMA_HW_STS] = 0;
+	regs[FG_MEM_INTF_CFG] = 0;
+	regs[FG_IMA_CTL] = 0;
+}
+
+/* fg-memif's single mode: a word at a time, WR_DATA3 written last. */
+static void test_sram_write(void)
+{
+	static const uint8_t b[6] = { 1, 2, 3, 4, 5, 6 };
+	memset(sram, 0, sizeof sram);
+	ima_idle();
+	sram_words = true;
+	sram[10] = 0xaabbccdd;
+	sram_writes = 0;
+	CHECK(sram_write(10, 1, b, 1));
+	CHECK(sram[10] == 0xaabb01dd && sram_writes == 1);
+	CHECK(regs[FG_IMA_BYTE_EN] == BIT(1) && regs[FG_IMA_WR_DATA3] == 0);
+	CHECK(regs[FG_IMA_CTL] == IMA_WR_EN);
+	CHECK(!(regs[FG_MEM_INTF_CFG] & (MEM_ACCESS_REQ | IACS_SLCT)));
+	CHECK(sram_write(11, 2, b, 6));
+	CHECK(sram[11] == 0x02010000 && sram[12] == 0x06050403 && sram_writes == 3);
+	CHECK(regs[FG_IMA_ADDR] == 12 && regs[FG_IMA_BYTE_EN] == 0x0f);
+	/* An IMA error is cleared and the write done again. */
+	regs[FG_IMA_EXP_STS] = 0x08;
+	unsigned clears = ima_clears;
+	sram[10] = 0;
+	CHECK(sram_write(10, 0, b, 4) && sram[10] == 0x04030201 && ima_clears == clears + 1);
+	CHECK(!(regs[FG_MEM_INTF_CFG] & (MEM_ACCESS_REQ | IACS_SLCT)));
+	/* Held by someone else: nothing written. */
+	regs[FG_MEM_INTF_CFG] = MEM_ACCESS_REQ;
+	unsigned e = sram_errors;
+	sram_writes = 0;
+	CHECK(!sram_write(10, 0, b, 4) && !sram_writes && sram_errors == e + 1);
+	regs[FG_MEM_INTF_CFG] = 0;
+	sram_words = false;
+}
+
+static uint8_t test_profile[PM660_PROFILE_LEN];
+static struct pm660_cell cell_profile;
+
+static void init_with_profile(void)
+{
+	ima_idle();
+	set_soc(0);
+	regs[FG_SOC_INT_RT] = SOC_READY;
+	soc_ready_in = 3;
+	sram_writes = restarts = 0;
+	ready = false;
+	pm660_init();
+}
+
+/* qpnp-fg-gen3's profile_load_work and fg_hw_init's thresholds. */
+static void test_profile_load(void)
+{
+	/* Zeros at the end as in the vendor's: words 75 and 79 are in it. */
+	for (unsigned i = 0; i < 152; i++)
+		test_profile[i] = (uint8_t)(i * 7 + 1);
+	cell_profile = cell_46;
+	cell_profile.profile = test_profile;
+	cell_profile.cutoff_mv = 3420;
+	cell_profile.empty_mv = 3380;
+	cell_profile.float_mv = 4435;
+	cell_profile.cc_cv_mv = 4425;
+	cell_profile.sys_term_ma = -40;
+	cell_profile.cutoff_ma = 50;
+	cell_profile.chg_term_ma = 26;
+	cell_profile.sync_sleep_ma = 30;
+	test_board.gauge.pm660_cell = &cell_profile;
+	memset(sram, 0, sizeof sram);
+	sram[75] = 0x12345678;
+	sram[SRAM_INTEGRITY] = 0x55000000;
+	set_temp(250);
+	set_mv(4000);
+	vbus_on = true;
+	sram_words = true;
+
+	/* No integrity bit: the profile, thresholds and a restart. */
+	init_with_profile();
+	CHECK(!memcmp(&sram[SRAM_PROFILE], test_profile, PM660_PROFILE_LEN - 1));
+	CHECK(sram_byte(SRAM_INTEGRITY, 3) == (HLOS_RESTART | PROFILE_LOAD_BIT));
+	CHECK((sram[SRAM_INTEGRITY] & 0xffffff) == 0);
+	CHECK(sram[75] == 0 && restarts == 1);
+	CHECK(!(regs[FG_SOC_RESTART] & RESTART_GO));
+	CHECK(!strcmp(profile_state, "loaded") && pm660_percent() == pm660_fg_percent(200));
+	CHECK(sram[SRAM_CUTOFF] == 0x36b8);
+	CHECK(sram[SRAM_CUTOFF_I] == 0x000199 && sram[SRAM_SYS_TERM] == 0xfffeb9);
+	CHECK(sram[SRAM_EMPTY_V] == 0x5800064c && sram[SRAM_SYNC_SLP] == 0x00070000);
+	CHECK(sram[SRAM_FLOAT_V] == 0x009b0000 && sram[SRAM_VBATT_FUL] == 0x46cc);
+	CHECK(sram[SRAM_ESR_DISCH] == 0x00400060 && sram[SRAM_ESR_CHG] == 0x60);
+
+	/* The same profile held: nothing written, no restart. */
+	init_with_profile();
+	CHECK(!sram_writes && !restarts && !strcmp(profile_state, "already loaded"));
+	/* As the bootloader's load marks it too. */
+	sram[SRAM_INTEGRITY] = (uint32_t)(BOOTLOADER_LOAD | BOOTLOADER_RESTART | PROFILE_LOAD_BIT)
+			       << 24;
+	init_with_profile();
+	CHECK(!sram_writes && !restarts);
+	/* The gauge's own Rconn kept in the profile it compares. */
+	sram[SRAM_INTEGRITY] |= RCONN_CONFIG;
+	sram[SRAM_RSLOW_CHG] ^= 0x3c;
+	init_with_profile();
+	CHECK(!sram_writes && !restarts);
+	sram[SRAM_INTEGRITY] &= ~(uint32_t)RCONN_CONFIG;
+	init_with_profile();
+	CHECK(restarts == 1 && !memcmp(&sram[SRAM_PROFILE], test_profile, PM660_PROFILE_LEN - 1));
+
+	/* Another profile, or garbage beside the integrity bit, or a changed
+	 * threshold: each loaded again. */
+	sram[SRAM_PROFILE + 3] ^= 1;
+	init_with_profile();
+	CHECK(restarts == 1 && !memcmp(&sram[SRAM_PROFILE], test_profile, PM660_PROFILE_LEN - 1));
+	sram[SRAM_INTEGRITY] = 0x31000000;
+	init_with_profile();
+	CHECK(restarts == 1 && sram_byte(SRAM_INTEGRITY, 3) == 0x09);
+	sram[SRAM_CUTOFF] = 0;
+	init_with_profile();
+	CHECK(sram_writes == 1 && !restarts && sram[SRAM_CUTOFF] == 0x36b8);
+
+	/* Unreadable SRAM: left alone. */
+	regs[FG_IMA_OPR_STS] = 0;
+	sram_writes = restarts = 0;
+	ready = false;
+	pm660_init();
+	CHECK(!sram_writes && !restarts && !strcmp(profile_state, "unread"));
+	ima_idle();
+	sram_words = false;
+	test_board.gauge.pm660_cell = &cell_46;
+}
+
 static void test_no_cell(void)
 {
 	ready = false;
@@ -606,6 +758,8 @@ int main(void)
 	test_temp_text();
 	test_coulomb_counter();
 	test_nominal_capacity();
+	test_sram_write();
+	test_profile_load();
 	test_off_at_start();
 	test_no_cell();
 	if (failures)

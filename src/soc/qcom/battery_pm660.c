@@ -1,9 +1,11 @@
 /* The PM660's charger (SMB2 at 0x1000-0x1600) and fuel gauge (FG Gen3 at
- * 0x4000-0x4400), on SPMI slave 0. The bootloader has loaded the gauge's
- * cell profile. The charger is set the way OPPO's driver sets it from the
- * battery temperature, with its hardware JEITA limits left as they are. A
- * finished charge restarts below the zone's recharge voltage by toggling
- * the charge enable, as smb-lib does after a JEITA change. */
+ * 0x4000-0x4400), on SPMI slave 0. The bootloader leaves the gauge's
+ * SRAM to us: the cell's profile and thresholds are loaded at start as
+ * qpnp-fg-gen3 loads them, when the gauge holds another. The charger is
+ * set the way OPPO's driver sets it from the battery temperature, with
+ * its hardware JEITA limits left as they are. A finished charge restarts
+ * below the zone's recharge voltage by toggling the charge enable, as
+ * smb-lib does after a JEITA change. */
 #include <string.h>
 #include "asteroid.h"
 #include "power.h"
@@ -21,8 +23,10 @@
 #define FG_IMA_EXP_STS   0x4455
 #define FG_IMA_HW_STS    0x4456
 #define FG_BEAT_COUNT    0x4457
+#define FG_IMA_BYTE_EN   0x4460
 #define FG_IMA_ADDR      0x4461
 #define FG_IMA_ADDR_MSB  0x4462
+#define FG_IMA_WR_DATA0  0x4463
 #define FG_IMA_WR_DATA3  0x4466
 #define FG_IMA_RD_DATA   0x4467
 #define FG_IMA_RD_DATA3  0x446a
@@ -54,6 +58,7 @@
 #define MEM_ACCESS_REQ   BIT(7)
 #define IACS_SLCT        BIT(5)
 #define IMA_CTL_MASK     (BIT(7) | BIT(6))
+#define IMA_WR_EN        BIT(6)
 #define IACS_RDY         BIT(1)
 #define IMA_EXP_ERRORS   0xbb
 #define BEAT_MASK        0x0f
@@ -65,9 +70,20 @@
 #define SOC_READY        BIT(1)
 #define RESTART_GO       BIT(0)
 
+#define SRAM_CUTOFF_I  4
 #define SRAM_CUTOFF    5
+#define SRAM_SYS_TERM  6
+#define SRAM_VBATT_FUL 7
+#define SRAM_SYNC_SLP  14
 #define SRAM_EMPTY_V   15
+#define SRAM_FLOAT_V   16
+#define SRAM_ESR_DISCH 17
+#define SRAM_ESR_CHG   18
+#define SRAM_PROFILE   24
+#define SRAM_RSLOW_DIS 34
+#define SRAM_RSLOW_CHG 51
 #define SRAM_NOM_CAP   58
+#define SRAM_INTEGRITY 79
 #define SRAM_BATT_SOC  91
 #define SRAM_CC_SOC    95
 #define SRAM_CC_SOC_SW 96
@@ -76,6 +92,20 @@
 #define CLEAR_TRIES    250
 #define NOM_CAP_MIN    50
 #define NOM_CAP_MAX    10000
+
+#define PROFILE_COMP_LEN   148
+#define INTEGRITY_BYTE     3
+#define PROFILE_LOAD_BIT   BIT(0)
+#define BOOTLOADER_LOAD    BIT(1)
+#define BOOTLOADER_RESTART BIT(2)
+#define HLOS_RESTART       BIT(3)
+#define RCONN_CONFIG       BIT(0)
+/* qpnp-fg-gen3's default, and both trees' ESR timers (cycles). */
+#define CHG_TERM_BASE_MA 75
+#define ESR_CHG_INIT     0x00
+#define ESR_CHG_MAX      0x60
+#define ESR_AWAKE_INIT   0x40
+#define ESR_AWAKE_MAX    0x60
 
 #define SOC_TRIES       5
 #define CABLE_POLL_MS   10000
@@ -94,6 +124,7 @@ static uint32_t avg_t, gauge_t;
 static bool avg_have, gauge_have;
 static const char *gauge_since = "boot";
 static unsigned empty_readings, ima_clears;
+static const char *profile_state = "none";
 static uint16_t nom_mah;
 static uint8_t status1, status2;
 
@@ -213,6 +244,58 @@ static bool sram_read(uint8_t word, uint32_t *v)
 			return true;
 	sram_errors++;
 	return false;
+}
+
+/* fg-memif's IMA write in single mode, a word at a time: BYTE_EN for the
+ * bytes written, WR_DATA3 last since writing it starts the transaction. */
+static bool sram_write_try(uint8_t word, uint8_t off, const uint8_t *buf, unsigned len)
+{
+	uint8_t cfg, zero = 0, addr[2] = { word, 0 };
+	if (spmi_read(FG_MEM_INTF_CFG, &cfg, 1) || (cfg & MEM_ACCESS_REQ))
+		return false;
+	bool ok = put(FG_MEM_INTF_CFG, MEM_ACCESS_REQ | IACS_SLCT, MEM_ACCESS_REQ | IACS_SLCT) &&
+		  put(FG_IMA_CTL, IMA_CTL_MASK, IMA_WR_EN) && iacs_ready() &&
+		  !spmi_write(FG_IMA_ADDR, addr, 2);
+	while (ok && len) {
+		unsigned n = off + len > 4 ? 4u - off : len;
+		uint8_t en = (uint8_t)(((1u << n) - 1) << off);
+		ok = !spmi_write(FG_IMA_BYTE_EN, &en, 1) &&
+		     !spmi_write(FG_IMA_WR_DATA0 + off, buf, n) &&
+		     ((en & BIT(3)) || !spmi_write(FG_IMA_WR_DATA3, &zero, 1)) &&
+		     !ima_errors(false);
+		buf += n;
+		len -= n;
+		off = 0;
+		if (ok && len) {
+			addr[0]++;
+			ok = !spmi_write(FG_IMA_ADDR, addr, 2);
+		}
+		ok = ok && iacs_ready();
+	}
+	if (!put(FG_MEM_INTF_CFG, MEM_ACCESS_REQ | IACS_SLCT, 0))
+		ok = false;
+	return ok;
+}
+
+static bool sram_write(uint8_t word, uint8_t off, const uint8_t *buf, unsigned len)
+{
+	for (unsigned i = 0; i < SRAM_TRIES; i++)
+		if (sram_write_try(word, off, buf, len))
+			return true;
+	sram_errors++;
+	return false;
+}
+
+static bool sram_bytes(uint8_t word, uint8_t *buf, unsigned len)
+{
+	for (unsigned i = 0; i < len; i += 4) {
+		uint32_t v;
+		if (!sram_read((uint8_t)(word + i / 4), &v))
+			return false;
+		for (unsigned j = 0; j < 4 && i + j < len; j++)
+			buf[i + j] = (uint8_t)(v >> (8 * j));
+	}
+	return true;
 }
 
 static bool read_cc(int32_t *cc)
@@ -440,6 +523,109 @@ static void pm660_poll(void)
 	}
 }
 
+/* One of fg_hw_init's or fg_bp_params_config's values, a few bytes of
+ * one SRAM word, scaled as qpnp-fg-gen3 encodes it. */
+struct fg_param {
+	uint8_t word, off, len;
+	int64_t v, num, den;
+};
+
+static bool set_params(const struct pm660_cell *c, unsigned *n)
+{
+	const struct fg_param p[] = {
+		{ SRAM_CUTOFF, 0, 2, c->cutoff_mv, 1000000, 244141 },
+		{ SRAM_EMPTY_V, 3, 1, c->empty_mv - 2000, 1000, 15625 },
+		{ SRAM_EMPTY_V, 1, 1, c->chg_term_ma, 100000, 390625 },
+		{ SRAM_SYS_TERM, 0, 3, c->sys_term_ma, 1000000, 122070 },
+		{ SRAM_CUTOFF_I, 0, 3, c->cutoff_ma, 1000000, 122070 },
+		{ SRAM_EMPTY_V, 0, 1, CHG_TERM_BASE_MA, 1024, 1000 },
+		{ SRAM_ESR_CHG, 0, 2, ESR_CHG_MAX, 1, 1 },
+		{ SRAM_ESR_CHG, 2, 2, ESR_CHG_INIT, 1, 1 },
+		{ SRAM_ESR_DISCH, 0, 2, ESR_AWAKE_MAX, 1, 1 },
+		{ SRAM_ESR_DISCH, 2, 2, ESR_AWAKE_INIT, 1, 1 },
+		{ SRAM_SYNC_SLP, 2, 1, c->sync_sleep_ma, 100000, 390625 },
+		{ SRAM_FLOAT_V, 2, 1, c->float_mv - 2000, 1000, 15625 },
+		{ SRAM_VBATT_FUL, 0, 2, (int64_t)c->cc_cv_mv * 1000, 1000, 244141 },
+	};
+	bool ok = true;
+	*n = 0;
+	for (unsigned i = 0; i < ARRAY_SIZE(p); i++) {
+		int64_t e = p[i].v * p[i].num / p[i].den;
+		uint8_t b[3], old[4];
+		for (unsigned j = 0; j < p[i].len; j++)
+			b[j] = (uint8_t)(e >> (8 * j));
+		if (sram_bytes(p[i].word, old, 4) && !memcmp(old + p[i].off, b, p[i].len))
+			continue;
+		ok = sram_write(p[i].word, p[i].off, b, p[i].len) && ok;
+		(*n)++;
+	}
+	return ok;
+}
+
+/* is_profile_load_required, with fg_update_batt_profile's copy of the
+ * gauge's own Rconn into the profile first: 1 to load it, 0 when the
+ * gauge holds it, -1 when the gauge cannot be read. */
+static int profile_wanted(const uint8_t *profile, uint8_t *want)
+{
+	uint8_t integrity[4], held[PROFILE_COMP_LEN];
+	memcpy(want, profile, PM660_PROFILE_LEN);
+	if (!sram_bytes(SRAM_INTEGRITY, integrity, 4))
+		return -1;
+	if (integrity[0] & RCONN_CONFIG) {
+		uint8_t r[4];
+		if (sram_bytes(SRAM_RSLOW_CHG, r, 4))
+			want[(SRAM_RSLOW_CHG - SRAM_PROFILE) * 4] = r[0];
+		if (sram_bytes(SRAM_RSLOW_DIS, r, 4))
+			want[(SRAM_RSLOW_DIS - SRAM_PROFILE) * 4] = r[0];
+	}
+	uint8_t v = integrity[INTEGRITY_BYTE];
+	if (!(v & PROFILE_LOAD_BIT))
+		return 1;
+	v &= (uint8_t)~PROFILE_LOAD_BIT;
+	if (v != HLOS_RESTART && v != BOOTLOADER_LOAD &&
+	    v != (BOOTLOADER_LOAD | BOOTLOADER_RESTART))
+		return 1;
+	if (!sram_bytes(SRAM_PROFILE, held, PROFILE_COMP_LEN))
+		return -1;
+	return memcmp(held, want, PROFILE_COMP_LEN) != 0;
+}
+
+/* profile_load_work, for a cell with a profile. Its clear of the cycle
+ * counter is left out: the profile's zeros cover that word. */
+static void load_profile(void)
+{
+	static uint8_t want[PM660_PROFILE_LEN];
+	const uint8_t integrity = HLOS_RESTART | PROFILE_LOAD_BIT;
+	unsigned n;
+	uint32_t ms;
+	if (!cell->profile)
+		return;
+	if (!set_params(cell, &n))
+		log_printf("battery: gauge thresholds not all set\n");
+	int wanted = profile_wanted(cell->profile, want);
+	if (wanted < 0) {
+		profile_state = "unread";
+		log_printf("battery: gauge profile unread, not loading it\n");
+		return;
+	}
+	if (!wanted) {
+		profile_state = "already loaded";
+		log_printf("battery: gauge profile already loaded, %u thresholds set\n", n);
+		return;
+	}
+	profile_state = "load failed";
+	if (!put(FG_SOC_RESTART, RESTART_GO, 0) ||
+	    !sram_write(SRAM_PROFILE, 0, want, PM660_PROFILE_LEN) ||
+	    !sram_write(SRAM_INTEGRITY, INTEGRITY_BYTE, &integrity, 1)) {
+		log_printf("battery: gauge profile not written\n");
+		return;
+	}
+	bool ok = fg_restart(&ms);
+	profile_state = "loaded";
+	log_printf("battery: gauge profile loaded, restart %s after %lu ms, %u thresholds set\n",
+		   ok ? "done" : "timed out", ms, n);
+}
+
 static void pm660_init(void)
 {
 	cell = board->gauge.pm660_cell;
@@ -453,14 +639,17 @@ static void pm660_init(void)
 		errors++;
 	charge_off();
 	mem_xcp_clear();
+	profile_state = "none";
+	load_profile();
 	ready = true;
 	polled = false;
 	cable = cable_told = vbus_present();
 	pm660_poll();
 	read_nom_cap();
 	gauge_mark("boot");
-	log_printf("battery: pm660 %s, %u mAh (gauge profile %u mAh), %lu%% %lu mV, charger %s\n",
-		   cell->name, cell->mah, nom_mah, reading.percent, reading.mv,
+	log_printf("battery: pm660 %s, %u mAh (gauge profile %u mAh, %s), %lu%% %lu mV, "
+		   "charger %s\n",
+		   cell->name, cell->mah, nom_mah, profile_state, reading.percent, reading.mv,
 		   pm660_chg_state(status1));
 }
 

@@ -563,6 +563,11 @@ int main(int argc, char **argv)
 	      c41->zone_ma[4] == 400 && c41->therm_coeffs[0] == 0x9d);
 	for (unsigned i = 0; c46 && c41 && i < PM660_ZONES; i++)
 		CHECK(c46->zone_ma[i] <= c46->fcc_max_ma && c41->zone_ma[i] <= c41->fcc_max_ma);
+	/* Each tree's own gauge profile: NOM_CAP, word 58, is 443 and 307 mAh. */
+	CHECK(c46 && c46->profile && c46->profile[136] == 0xbb && c46->profile[137] == 0x01 &&
+	      c46->cutoff_mv == 3420 && c46->sys_term_ma == -40);
+	CHECK(c41 && c41->profile && c41->profile[136] == 0x33 && c41->profile[137] == 0x01 &&
+	      c41->cutoff_mv == 3500 && c41->sys_term_ma == -30);
 	CHECK(!board_beluga_ap.bt.patch && !board_beluga_ap.resin_key);
 	CHECK(board_beluga_ap.keys[0].gpio == 90 && board_beluga_ap.keys[0].mpm == 30 &&
 	      !board_beluga_ap.keys[1].gpio && board_beluga_ap.pmic_mpm == 62);

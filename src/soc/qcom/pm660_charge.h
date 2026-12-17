@@ -7,17 +7,23 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define PM660_ZONES 8
+#define PM660_ZONES       8
+#define PM660_PROFILE_LEN 224
 
 /* A cell, as the vendor's tree gives it: OPPO's charge current for each
  * temperature zone (oppo,battery-current-coeffs), never more than
- * fcc_max_ma (qcom,fcc-max-ua), and the thermistor coefficients the gauge
- * is given. */
+ * fcc_max_ma (qcom,fcc-max-ua), the thermistor coefficients the gauge
+ * is given, and the gauge's profile (qcom,fg-profile-data) with the
+ * thresholds qpnp-fg-gen3 sets beside it. */
 struct pm660_cell {
 	const char *name;
 	uint16_t mah, fcc_max_ma, icl_ma;
 	uint16_t zone_ma[PM660_ZONES];
 	uint8_t therm_coeffs[3];
+	const uint8_t *profile;
+	uint16_t cutoff_mv, empty_mv, float_mv, cc_cv_mv;
+	int16_t sys_term_ma;
+	uint8_t cutoff_ma, chg_term_ma, sync_sleep_ma;
 };
 
 /* What the charger is set to for a temperature: charging on or off, the
