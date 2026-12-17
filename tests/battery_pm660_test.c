@@ -39,10 +39,20 @@ static uint32_t now, stuck_reg, enable_writes;
 static bool vbus_on, awake = true, spmi_broken;
 static unsigned power_off_arm_calls, reboot_calls;
 static jmp_buf reboot_env;
+/* Words of the gauge's SRAM, read through IMA when sram_words is set. */
+static uint32_t sram[128];
+static bool sram_words;
+/* The IACS clear sequence's dummy read clears the IMA errors, unless stuck. */
+static bool ima_stuck;
 
 uint32_t time_ms(void)
 {
 	return now;
+}
+
+void delay_us(uint32_t us)
+{
+	(void)us;
 }
 
 void log_printf(const char *fmt, ...)
@@ -53,8 +63,15 @@ int spmi_read(uint32_t addr, uint8_t *buf, unsigned n)
 {
 	if (spmi_broken || n == 0 || n > 8)
 		return -1;
-	for (unsigned i = 0; i < n; i++)
-		buf[i] = regs[(addr + i) & 0xffff];
+	for (unsigned i = 0; i < n; i++) {
+		uint32_t a = (addr + i) & 0xffff;
+		if (a == FG_IMA_RD_DATA3 && (regs[FG_IMA_CFG] & IACS_CLR) && !ima_stuck)
+			regs[FG_IMA_EXP_STS] = regs[FG_IMA_HW_STS] = 0;
+		buf[i] = regs[a];
+		if (sram_words && a >= FG_IMA_RD_DATA && a < FG_IMA_RD_DATA + 4)
+			buf[i] = (uint8_t)(sram[regs[FG_IMA_ADDR] & 0x7f] >>
+					   (8 * (a - FG_IMA_RD_DATA)));
+	}
 	return 0;
 }
 
@@ -278,7 +295,9 @@ static void test_driver(void)
 	CHECK(regs[CHGR_FCC] == 35 && regs[CHGR_FV] == 126 && charge_enabled());
 	CHECK(pm660_percent() == 50 && pm660_mv() == 4000 && pm660_ua() == -499999);
 	CHECK(pm660_charging() && pm660_cable());
-	CHECK(pm660_ua_age_ms() == 0 && pm660_next_ms() == CABLE_POLL_MS);
+	CHECK(pm660_next_ms() == CABLE_POLL_MS);
+	/* No IMA ready bit: the last reading stands in for the average. */
+	CHECK(pm660_avg_ua() == -499999 && sram_errors);
 	CHECK(pm660_status()[0]);
 
 	/* Not before the next look is due. */
@@ -430,6 +449,99 @@ static void test_temp_text(void)
 	CHECK(strstr(pm660_status(), " -0.5 C"));
 }
 
+static void set_cc(int32_t cc)
+{
+	for (unsigned i = 0; i < 4; i++)
+		regs[FG_IMA_RD_DATA + i] = (uint8_t)((uint32_t)cc >> (8 * i));
+}
+
+static void test_coulomb_counter(void)
+{
+	/* 2^30 - 1 is the whole 435 mAh. */
+	CHECK(pm660_cc_nah(0x3fffffff, 435) == 435000000);
+	CHECK(pm660_cc_nah(-0x3fffffff, 435) == -435000000);
+	/* 1 mAh used in an hour is 1 mA, positive while discharging. */
+	int32_t mah1 = 0x3fffffff / 435;
+	CHECK(pm660_cc_ua(-mah1, 435, 3600000) >= 999 && pm660_cc_ua(-mah1, 435, 3600000) <= 1000);
+	CHECK(pm660_cc_ua(mah1, 435, 3600000) <= -999);
+	CHECK(pm660_cc_ua(-mah1, 435, 0) == 0);
+
+	regs[FG_IMA_OPR_STS] = IACS_RDY;
+	regs[FG_IMA_EXP_STS] = 0;
+	regs[FG_MEM_INTF_CFG] = 0;
+	set_cc(1000000);
+	pm660_avg_ua();
+	set_cc(1000000 - mah1);
+	now += 3600000;
+	int32_t ua = pm660_avg_ua();
+	CHECK(ua >= 999 && ua <= 1000);
+	CHECK(!(regs[FG_MEM_INTF_CFG] & (MEM_ACCESS_REQ | IACS_SLCT)));
+	/* Held by someone else: no read. */
+	regs[FG_MEM_INTF_CFG] = MEM_ACCESS_REQ;
+	unsigned e = sram_errors;
+	pm660_avg_ua();
+	CHECK(sram_errors == e + 1 && !avg_have);
+	regs[FG_MEM_INTF_CFG] = 0;
+	/* An IMA exception is cleared as fg-memif does and the read retried. */
+	regs[FG_IMA_EXP_STS] = 0x08;
+	unsigned clears = ima_clears;
+	e = sram_errors;
+	CHECK(read_cc(&ua) && ima_clears == clears + 1 && sram_errors == e);
+	CHECK(!regs[FG_IMA_EXP_STS] && !(regs[FG_IMA_CFG] & IACS_CLR));
+	CHECK(!(regs[FG_MEM_INTF_CFG] & (MEM_ACCESS_REQ | IACS_SLCT)));
+	/* One that will not clear fails the read. */
+	ima_stuck = true;
+	regs[FG_IMA_EXP_STS] = 0x08;
+	CHECK(!read_cc(&ua) && sram_errors == e + 1);
+	ima_stuck = false;
+	regs[FG_IMA_EXP_STS] = 0;
+	/* MEM_XCP with the IMA's handshake nibbles apart: cleared at the next poll. */
+	regs[FG_MEM_INT_RT] = MEM_XCP;
+	regs[FG_IMA_HW_STS] = 0x12;
+	regs[FG_DMA_STS] = 0x04;
+	clears = ima_clears;
+	polled = false;
+	pm660_poll();
+	CHECK(ima_clears == clears + 1 && !regs[FG_IMA_HW_STS]);
+	CHECK(regs[FG_DMA_CTL] & DMA_CLEAR_LOG);
+	regs[FG_MEM_INT_RT] = 0;
+	regs[FG_DMA_STS] = 0;
+	polled = false;
+	pm660_poll();
+	CHECK(ima_clears == clears + 1);
+}
+
+/* As qpnp-fg-gen3's fg_get_charge_raw: CC_SOC * NOM_CAP / (2^30 - 1). */
+static void test_nominal_capacity(void)
+{
+	regs[FG_IMA_OPR_STS] = IACS_RDY;
+	regs[FG_IMA_EXP_STS] = 0;
+	regs[FG_MEM_INTF_CFG] = 0;
+	sram_words = true;
+	/* 1 mAh into a 3450 mAh profile in a minute: 60 mA charging. */
+	int32_t mah1 = 0x3fffffff / 3450;
+	sram[SRAM_NOM_CAP] = 0xabcd0000 | 3450;
+	read_nom_cap();
+	CHECK(nom_mah == 3450 && cc_mah() == 3450);
+	sram[SRAM_CC_SOC] = 5000000;
+	pm660_avg_ua();
+	sram[SRAM_CC_SOC] = 5000000 + mah1;
+	now += 60000;
+	int32_t ua = pm660_avg_ua();
+	CHECK(ua <= -59990 && ua >= -60000);
+	/* The same counter scaled by the cell's 435 mAh read 7.9 times low. */
+	CHECK(pm660_cc_ua(mah1, 435, 60000) > -7600);
+
+	/* No profile in SRAM: the cell's capacity. */
+	sram[SRAM_NOM_CAP] = 0;
+	read_nom_cap();
+	CHECK(nom_mah == 0 && cc_mah() == 435);
+	sram[SRAM_NOM_CAP] = 0xffff;
+	read_nom_cap();
+	CHECK(nom_mah == 0);
+	sram_words = false;
+}
+
 static void test_no_cell(void)
 {
 	ready = false;
@@ -449,6 +561,8 @@ int main(void)
 	test_zones();
 	test_driver();
 	test_temp_text();
+	test_coulomb_counter();
+	test_nominal_capacity();
 	test_off_at_start();
 	test_no_cell();
 	if (failures)

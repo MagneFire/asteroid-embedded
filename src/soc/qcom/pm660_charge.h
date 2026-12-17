@@ -35,6 +35,10 @@ int32_t pm660_fg_ua(uint8_t lsb, uint8_t msb);
 /* Tenths of a degree. */
 int pm660_fg_decidegrees(uint8_t lsb, uint8_t msb);
 uint32_t pm660_fg_percent(uint8_t raw);
+/* The coulomb counter's change (CC_SOC, rising while charging) in nAh. */
+int64_t pm660_cc_nah(int32_t delta, uint16_t mah);
+/* The average current, positive while discharging, over ms. */
+int32_t pm660_cc_ua(int32_t delta, uint16_t mah, uint32_t ms);
 
 void pm660_limits(const struct pm660_cell *cell, int decidegrees, struct pm660_limits *l);
 

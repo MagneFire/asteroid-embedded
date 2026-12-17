@@ -1,16 +1,30 @@
 /* The PM660's charger (SMB2 at 0x1000-0x1600) and fuel gauge (FG Gen3 at
  * 0x4000-0x4400), on SPMI slave 0. The bootloader has loaded the gauge's
- * cell profile, so only its live registers are read here. The charger is
- * set the way OPPO's driver sets it from the battery temperature, with
- * its hardware JEITA limits left as they are. A finished charge restarts
- * below the zone's recharge voltage by toggling the charge enable, as
- * smb-lib does after a JEITA change. */
+ * cell profile. The charger is set the way OPPO's driver sets it from the
+ * battery temperature, with its hardware JEITA limits left as they are. A
+ * finished charge restarts below the zone's recharge voltage by toggling
+ * the charge enable, as smb-lib does after a JEITA change. */
 #include "asteroid.h"
 #include "power.h"
 #include "soc/charge_policy.h"
 #include "soc/qcom/pm660_charge.h"
 
 #define FG_MONOTONIC_SOC 0x4009
+#define FG_MEM_INT_RT    0x4410
+#define FG_MEM_INTF_CFG  0x4450
+#define FG_IMA_CTL       0x4451
+#define FG_IMA_CFG       0x4452
+#define FG_IMA_OPR_STS   0x4454
+#define FG_IMA_EXP_STS   0x4455
+#define FG_IMA_HW_STS    0x4456
+#define FG_BEAT_COUNT    0x4457
+#define FG_IMA_ADDR      0x4461
+#define FG_IMA_ADDR_MSB  0x4462
+#define FG_IMA_WR_DATA3  0x4466
+#define FG_IMA_RD_DATA   0x4467
+#define FG_IMA_RD_DATA3  0x446a
+#define FG_DMA_STS       0x4470
+#define FG_DMA_CTL       0x4471
 #define FG_BATT_TEMP     0x4150
 #define FG_THERM_C1      0x415c
 #define FG_VBATT         0x41a0
@@ -34,6 +48,27 @@
 #define ICL_OVERRIDE     BIT(4)
 #define ICL_OVERRIDE_CMD BIT(1)
 #define USBIN_HC_MODE    BIT(0)
+#define MEM_ACCESS_REQ   BIT(7)
+#define IACS_SLCT        BIT(5)
+#define IMA_CTL_MASK     (BIT(7) | BIT(6))
+#define IACS_RDY         BIT(1)
+#define IMA_EXP_ERRORS   0xbb
+#define BEAT_MASK        0x0f
+#define IACS_CLR         BIT(2)
+#define STATIC_CLK_EN    BIT(4)
+#define DMA_ERRORS       (BIT(2) | BIT(1))
+#define DMA_CLEAR_LOG    BIT(0)
+#define MEM_XCP          BIT(1)
+
+#define SRAM_CUTOFF    5
+#define SRAM_EMPTY_V   15
+#define SRAM_NOM_CAP   58
+#define SRAM_CC_SOC    95
+#define SRAM_TRIES     3
+#define IACS_TRIES     100
+#define CLEAR_TRIES    250
+#define NOM_CAP_MIN    50
+#define NOM_CAP_MAX    10000
 
 #define SOC_TRIES      5
 #define CABLE_POLL_MS  10000
@@ -44,8 +79,13 @@ static const struct pm660_cell *cell;
 static struct hub_gauge reading;
 static struct pm660_limits limits;
 static bool ready, polled, have, cable, cable_told, set;
-static uint32_t poll_t, errors;
-static unsigned empty_readings;
+static uint32_t poll_t, errors, sram_errors;
+static int32_t avg_cc, gauge_cc;
+static uint32_t avg_t, gauge_t;
+static bool avg_have, gauge_have;
+static const char *gauge_since = "boot";
+static unsigned empty_readings, ima_clears;
+static uint16_t nom_mah;
 static uint8_t status1, status2;
 
 /* A masked write that has to read back, outside the 0xa0-0xff range
@@ -61,6 +101,139 @@ static bool put(uint32_t reg, uint8_t mask, uint8_t v)
 			return false;
 	}
 	return (old & mask) == v;
+}
+
+/* fg-memif's fg_run_iacs_clear_sequence, with the wait for IMA_HW_STS
+ * bounded as well. */
+static bool ima_clear(void)
+{
+	uint8_t zero = 0, d, hw = 0, exp = 0;
+	ima_clears++;
+	if (!put(FG_IMA_CFG, IACS_CLR | STATIC_CLK_EN, IACS_CLR | STATIC_CLK_EN) ||
+	    !put(FG_IMA_CTL, IMA_CTL_MASK, 0) ||
+	    !put(FG_MEM_INTF_CFG, MEM_ACCESS_REQ | IACS_SLCT, MEM_ACCESS_REQ | IACS_SLCT))
+		return false;
+	delay_us(35);
+	unsigned tries = CLEAR_TRIES;
+	while (tries--) {
+		if (spmi_write(FG_IMA_ADDR_MSB, &zero, 1) ||
+		    spmi_write(FG_IMA_WR_DATA3, &zero, 1) || spmi_read(FG_IMA_RD_DATA3, &d, 1))
+			return false;
+		delay_us(35);
+		if (spmi_read(FG_IMA_HW_STS, &hw, 1))
+			return false;
+		if (hw)
+			continue;
+		if (spmi_read(FG_IMA_EXP_STS, &exp, 1))
+			return false;
+		if (!exp)
+			break;
+	}
+	bool ok = put(FG_IMA_CFG, IACS_CLR, 0);
+	delay_us(5);
+	ok = put(FG_MEM_INTF_CFG, MEM_ACCESS_REQ | IACS_SLCT, 0) && ok;
+	delay_us(35);
+	if (hw || exp)
+		log_printf("battery: IMA error stays, hw %02x exp %02x\n", hw, exp);
+	return ok && !hw && !exp;
+}
+
+/* fg_clear_ima_errors_if_any: true when an error was found, cleared or not. */
+static bool ima_errors(bool check_hw)
+{
+	uint8_t exp, hw;
+	if (spmi_read(FG_IMA_EXP_STS, &exp, 1) || spmi_read(FG_IMA_HW_STS, &hw, 1))
+		return false;
+	if (!(exp & IMA_EXP_ERRORS) && (!check_hw || (hw & 0x0f) == hw >> 4))
+		return false;
+	log_printf("battery: IMA error, exp %02x hw %02x, clearing\n", exp, hw);
+	ima_clear();
+	return true;
+}
+
+/* As fg_mem_xcp_irq_handler, and fg_memif_init before the first access. */
+static void mem_xcp_clear(void)
+{
+	uint8_t dma;
+	if (!spmi_read(FG_DMA_STS, &dma, 1))
+		put(FG_DMA_CTL, DMA_CLEAR_LOG, dma & DMA_ERRORS ? DMA_CLEAR_LOG : 0);
+	ima_errors(true);
+}
+
+static bool iacs_ready(void)
+{
+	delay_us(35);
+	for (unsigned i = 0; i < IACS_TRIES; i++) {
+		uint8_t sts;
+		if (spmi_read(FG_IMA_OPR_STS, &sts, 1))
+			return false;
+		if (sts & IACS_RDY)
+			return true;
+		delay_us(50);
+	}
+	ima_errors(false);
+	return false;
+}
+
+/* One 4-byte word of the gauge's SRAM through IMA in single mode, as
+ * qpnp-fg-gen3 reads the PM660's, retried when the gauge's beat count
+ * moved during it. */
+static bool sram_try(uint8_t word, uint32_t *v)
+{
+	uint8_t cfg, b0, b1, d[4], addr[2] = { word, 0 };
+	if (spmi_read(FG_MEM_INTF_CFG, &cfg, 1) || (cfg & MEM_ACCESS_REQ))
+		return false;
+	bool ok = put(FG_MEM_INTF_CFG, MEM_ACCESS_REQ | IACS_SLCT, MEM_ACCESS_REQ | IACS_SLCT) &&
+		  put(FG_IMA_CTL, IMA_CTL_MASK, 0) && iacs_ready() &&
+		  !spmi_write(FG_IMA_ADDR, addr, 2) && iacs_ready() &&
+		  !spmi_read(FG_BEAT_COUNT, &b0, 1) && !spmi_read(FG_IMA_RD_DATA, d, 4) &&
+		  !ima_errors(false) && iacs_ready() && !spmi_read(FG_BEAT_COUNT, &b1, 1) &&
+		  (b0 & BEAT_MASK) == (b1 & BEAT_MASK);
+	if (!put(FG_MEM_INTF_CFG, MEM_ACCESS_REQ | IACS_SLCT, 0))
+		ok = false;
+	if (ok)
+		*v = (uint32_t)d[0] | (uint32_t)d[1] << 8 | (uint32_t)d[2] << 16 |
+		     (uint32_t)d[3] << 24;
+	return ok;
+}
+
+static bool sram_read(uint8_t word, uint32_t *v)
+{
+	for (unsigned i = 0; i < SRAM_TRIES; i++)
+		if (sram_try(word, v))
+			return true;
+	sram_errors++;
+	return false;
+}
+
+static bool read_cc(int32_t *cc)
+{
+	uint32_t v;
+	if (!ready || !sram_read(SRAM_CC_SOC, &v))
+		return false;
+	*cc = (int32_t)v;
+	return true;
+}
+
+static uint16_t cc_mah(void)
+{
+	return nom_mah ? nom_mah : cell->mah;
+}
+
+static void read_nom_cap(void)
+{
+	uint32_t v;
+	nom_mah = 0;
+	if (sram_read(SRAM_NOM_CAP, &v) && (v & 0xffff) >= NOM_CAP_MIN &&
+	    (v & 0xffff) <= NOM_CAP_MAX)
+		nom_mah = (uint16_t)v;
+}
+
+static void gauge_mark(const char *why)
+{
+	gauge_have = read_cc(&gauge_cc);
+	gauge_t = time_ms();
+	gauge_since = why;
 }
 
 static void charge_off(void)
@@ -210,6 +383,8 @@ static void pm660_poll(void)
 	bool c = vbus_present();
 	bool changed = c != cable;
 	cable = c;
+	if (changed && polled)
+		gauge_mark(c ? "plug" : "unplug");
 	if (polled && !changed && now - poll_t < wait_ms())
 		return;
 	polled = true;
@@ -224,6 +399,8 @@ static void pm660_poll(void)
 	}
 	status1 = pmic_read(CHGR_STATUS_1);
 	status2 = pmic_read(CHGR_STATUS_2);
+	if (pmic_read(FG_MEM_INT_RT) & MEM_XCP)
+		mem_xcp_clear();
 	check_temp(fresh && charge_temp_plausible(g.decidegrees));
 	if (cable)
 		set_input();
@@ -246,12 +423,16 @@ static void pm660_init(void)
 	    !put(MISC_WD_CFG2, BITE_STOPS_CHG, 0))
 		errors++;
 	charge_off();
+	mem_xcp_clear();
 	ready = true;
 	polled = false;
 	cable = cable_told = vbus_present();
 	pm660_poll();
-	log_printf("battery: pm660 %s, %u mAh, %lu%% %lu mV, charger %s\n", cell->name, cell->mah,
-		   reading.percent, reading.mv, pm660_chg_state(status1));
+	read_nom_cap();
+	gauge_mark("boot");
+	log_printf("battery: pm660 %s, %u mAh (gauge profile %u mAh), %lu%% %lu mV, charger %s\n",
+		   cell->name, cell->mah, nom_mah, reading.percent, reading.mv,
+		   pm660_chg_state(status1));
 }
 
 static uint32_t pm660_next_ms(void)
@@ -296,9 +477,20 @@ static int32_t pm660_ua(void)
 	return have ? reading.ua : 0;
 }
 
-static uint32_t pm660_ua_age_ms(void)
+static int32_t pm660_avg_ua(void)
 {
-	return have ? time_ms() - reading.t_ms : UINT32_MAX;
+	int32_t cc, ua = have ? reading.ua : 0;
+	uint32_t now = time_ms();
+	if (!read_cc(&cc)) {
+		avg_have = false;
+		return ua;
+	}
+	if (avg_have && now != avg_t)
+		ua = pm660_cc_ua(cc - avg_cc, cc_mah(), now - avg_t);
+	avg_cc = cc;
+	avg_t = now;
+	avg_have = true;
+	return ua;
 }
 
 static const char *pm660_status(void)
@@ -311,10 +503,10 @@ static const char *pm660_status(void)
 	spmi_read(CHGR_FV, &fv, 1);
 	snprintf(s, sizeof s,
 		 "usb %u, %s (%02x %02x), %u mA to %u mV, input %u mA; gauge %lu%% %lu mV %ld uA "
-		 "%s C%s, %lu errors",
+		 "%s C%s, %lu errors, %lu sram errors",
 		 cable, pm660_chg_state(status1), status1, status2, pm660_fcc_ma(fcc),
 		 pm660_fv_mv(fv), pm660_icl_ma(icl), reading.percent, reading.mv, reading.ua,
-		 decidegrees_str(t), have ? "" : " (no reading)", errors);
+		 decidegrees_str(t), have ? "" : " (no reading)", errors, sram_errors);
 	return s;
 }
 
@@ -330,6 +522,6 @@ const struct battery_driver battery_pm660 = {
 	.cable_irq = pm660_cable_irq,
 	.mv = pm660_mv,
 	.ua = pm660_ua,
-	.ua_age_ms = pm660_ua_age_ms,
+	.avg_ua = pm660_avg_ua,
 	.status = pm660_status,
 };

@@ -4,10 +4,11 @@
  * 255 as full. The charger's steps are qpnp-smb2's: 25 mA for the charge
  * current and the USB input limit, 7.5 mV from 3487.5 mV for the float
  * voltage. The temperature zones, with no hysteresis, are OPPO's for both
- * beluga cells. */
+ * beluga cells. CC_SOC counts the nominal capacity in 2^30 - 1 steps. */
 #include "pm660_charge.h"
 
 #define FULL_RAW 248
+#define CC_FULL  0x3fffffff
 
 #define FCC_STEP_MA   25
 #define FCC_MAX_CODE  180
@@ -38,6 +39,19 @@ int pm660_fg_decidegrees(uint8_t lsb, uint8_t msb)
 {
 	int raw = (msb & 7) << 8 | lsb;
 	return (raw * 250 - 273150) / 100;
+}
+
+int64_t pm660_cc_nah(int32_t delta, uint16_t mah)
+{
+	return (int64_t)delta * mah * 1000000 / CC_FULL;
+}
+
+int32_t pm660_cc_ua(int32_t delta, uint16_t mah, uint32_t ms)
+{
+	if (!ms)
+		return 0;
+	int64_t nah = -pm660_cc_nah(delta, mah);
+	return (int32_t)(nah / ms * 3600 + nah % ms * 3600 / ms);
 }
 
 uint32_t pm660_fg_percent(uint8_t raw)
