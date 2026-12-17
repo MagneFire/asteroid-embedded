@@ -1,8 +1,8 @@
 /* dory's motion sensors without a hub: an ST LIS3DSH accelerometer and an
  * InvenSense MPU9250 on the same I2C bus. The MPU9250 comes out of reset
- * with its gyro and accelerometer running, so it is put to sleep and left
- * there; its supply stays on, as its I/O supply is shared and must not be
- * above it. The LIS3DSH runs the vendor's wrist tilt program in its two
+ * with its gyro and accelerometer running, so it is put to sleep until
+ * the compass wants it; its supply stays on, as its I/O supply is shared
+ * and must not be above it. The LIS3DSH runs the vendor's wrist tilt program in its two
  * state machines, at 25 Hz: SM1 latches INT1 once the screen's top edge
  * has been more than 0.49 g up for 300 ms, SM2 hands back to SM1 once it
  * has dropped again. A tilt with the screen facing down is dropped. INT1
@@ -10,6 +10,8 @@
  * it wakes the watch from power collapse. Screen on, the pins are off and
  * the output registers give the accelerometer for the nightstand turn. */
 #include "asteroid.h"
+#include "sensors/compass.h"
+#include "sensors/fusion.h"
 
 #define BUS         (board->hub_pins.i2c.bus)
 #define ADDR        (board->hub_pins.i2c.addr)
@@ -35,12 +37,44 @@
 #define INT_ON      0x58 /* the same with INT1 and INT2 on */
 #define ADD_INC     0x10
 
-#define MPU_ADDR       0x68
-#define MPU_LDO        19
-#define MPU_UV         3000000
-#define MPU_WHO_AM_I   0x75
-#define MPU_PWR_MGMT_1 0x6b
-#define MPU_SLEEP      0x40
+#define MPU_ADDR          0x68
+#define MPU_LDO           19
+#define MPU_UV            3000000
+#define MPU_SMPLRT_DIV    0x19
+#define MPU_CONFIG        0x1a
+#define MPU_GYRO_CONFIG   0x1b
+#define MPU_ACCEL_CONFIG  0x1c
+#define MPU_ACCEL_CONFIG2 0x1d
+#define MPU_INT_PIN_CFG   0x37
+#define MPU_INT_ENABLE    0x38
+#define MPU_ACCEL_XOUT_H  0x3b
+#define MPU_USER_CTRL     0x6a
+#define MPU_PWR_MGMT_1    0x6b
+#define MPU_PWR_MGMT_2    0x6c
+#define MPU_WHO_AM_I      0x75
+#define MPU_SLEEP         0x40
+#define MPU_CLK_PLL       0x01
+#define MPU_BYPASS        0x02
+#define MPU_DIV_50HZ      19
+#define MPU_DLPF_41HZ     0x03
+#define MPU_GYRO_2000DPS  0x18
+#define MPU_ACCEL_8G      0x10
+#define GYRO_TO_RADS      (3.14159265f / 180 / 16.4f)
+
+#define AK_ADDR         0x0f
+#define AK_WIA          0x00
+#define AK_ST1          0x02
+#define AK_CNTL1        0x0a
+#define AK_ASAX         0x10
+#define AK_ID           0x48
+#define AK_POWER_DOWN   0x00
+#define AK_FUSE_ROM     0x0f
+#define AK_16BIT_100HZ  0x16
+#define AK_ST2_HOFL     0x08
+#define AK_UT_PER_COUNT 0.15f
+
+#define COMPASS_MS     20
+#define FIELD_STALE_MS 500
 
 #define ACCEL_MS 100
 
@@ -62,6 +96,12 @@ static const uint8_t program[][2] = {
 static bool ready, tilt_enabled, tilted, accel_wanted;
 static volatile bool pending;
 static uint8_t mpu_was = 0xff;
+static bool ak_ready, compass_wanted, compass_up, compass_ready;
+static struct compass compass;
+static struct fusion fusion;
+static float asa[3] = { 1, 1, 1 }, field[3];
+static int field_accuracy = -1;
+static uint32_t compass_due, compass_t, field_t, compass_errors;
 static uint32_t tilts, dropped, irqs, errors, accel_t;
 static unsigned clear_fails;
 
@@ -103,6 +143,29 @@ static void pin_irq(unsigned pin)
 	pending = true;
 }
 
+static int ak_mode(uint8_t m)
+{
+	int r = wr(AK_ADDR, AK_CNTL1, AK_POWER_DOWN);
+	delay_us(100);
+	return r || m == AK_POWER_DOWN ? r : wr(AK_ADDR, AK_CNTL1, m);
+}
+
+static bool ak_probe(void)
+{
+	uint8_t id = 0, fuse[3];
+	if (rd(AK_ADDR, AK_WIA, &id, 1) || id != AK_ID) {
+		log_printf("motion: no ak8963 (id %02x)\n", id);
+		return false;
+	}
+	if (ak_mode(AK_FUSE_ROM) || rd(AK_ADDR, AK_ASAX, fuse, 3) || ak_mode(AK_POWER_DOWN))
+		return false;
+	for (int i = 0; i < 3; i++)
+		asa[i] = ((float)fuse[i] - 128) / 256 + 1;
+	log_printf("motion: ak8963, asa %02x %02x %02x\n", fuse[0], fuse[1], fuse[2]);
+	return true;
+}
+
+/* The AK8963 is only reachable over the bypass, set while the chip is awake. */
 static void mpu_sleep(void)
 {
 	uint8_t id = 0;
@@ -111,9 +174,72 @@ static void mpu_sleep(void)
 		log_printf("motion: mpu9250 not found\n");
 		return;
 	}
+	if (!wr(MPU_ADDR, MPU_PWR_MGMT_1, MPU_CLK_PLL) && !wr(MPU_ADDR, MPU_USER_CTRL, 0) &&
+	    !wr(MPU_ADDR, MPU_INT_ENABLE, 0) && !wr(MPU_ADDR, MPU_INT_PIN_CFG, MPU_BYPASS))
+		ak_ready = ak_probe();
 	int r = wr(MPU_ADDR, MPU_PWR_MGMT_1, MPU_SLEEP);
 	log_printf("motion: mpu9250 id %02x, pwr_mgmt_1 %02x, %s\n", id, mpu_was,
 		   r ? "not put to sleep" : "put to sleep");
+}
+
+static bool compass_power(bool on)
+{
+	uint8_t a = MPU_ADDR;
+	int e = 0;
+	if (!on) {
+		e |= ak_mode(AK_POWER_DOWN);
+		e |= wr(a, MPU_PWR_MGMT_1, MPU_SLEEP);
+		return !e;
+	}
+	e |= wr(a, MPU_PWR_MGMT_1, MPU_CLK_PLL);
+	e |= wr(a, MPU_PWR_MGMT_2, 0);
+	e |= wr(a, MPU_CONFIG, MPU_DLPF_41HZ);
+	e |= wr(a, MPU_SMPLRT_DIV, MPU_DIV_50HZ);
+	e |= wr(a, MPU_GYRO_CONFIG, MPU_GYRO_2000DPS);
+	e |= wr(a, MPU_ACCEL_CONFIG, MPU_ACCEL_8G);
+	e |= wr(a, MPU_ACCEL_CONFIG2, MPU_DLPF_41HZ);
+	e |= wr(a, MPU_INT_PIN_CFG, MPU_BYPASS);
+	e |= ak_mode(AK_16BIT_100HZ);
+	return !e;
+}
+
+static int16_t be16(const uint8_t *p)
+{
+	return (int16_t)(p[0] << 8 | p[1]);
+}
+
+static void sample_compass(uint32_t now)
+{
+	if ((int32_t)(now - compass_due) < 0)
+		return;
+	compass_due = now + COMPASS_MS;
+	uint8_t m[8], ag[14];
+	if (rd(MPU_ADDR, MPU_ACCEL_XOUT_H, ag, sizeof ag)) {
+		compass_errors++;
+		return;
+	}
+	float a[3] = { be16(ag + 2), be16(ag), -(float)be16(ag + 4) };
+	float w[3] = { be16(ag + 10) * GYRO_TO_RADS, be16(ag + 8) * GYRO_TO_RADS,
+		       -be16(ag + 12) * GYRO_TO_RADS };
+	float dt = (float)(now - compass_t) / 1000;
+	compass_t = now;
+	bool fresh = false;
+	if (!rd(AK_ADDR, AK_ST1, m, sizeof m) && (m[0] & 1)) {
+		int16_t hx = (int16_t)(m[1] | m[2] << 8), hy = (int16_t)(m[3] | m[4] << 8),
+			hz = (int16_t)(m[5] | m[6] << 8);
+		if (m[7] & AK_ST2_HOFL) {
+			field_accuracy = compass_overflow(&compass);
+		} else {
+			float raw[3] = { -hx * asa[0] * AK_UT_PER_COUNT,
+					 -hy * asa[1] * AK_UT_PER_COUNT,
+					 hz * asa[2] * AK_UT_PER_COUNT };
+			field_accuracy = compass_feed(&compass, raw, w,
+						      (float)(now - field_t) / 1000, field);
+			field_t = now;
+			fresh = true;
+		}
+	}
+	fusion_update(&fusion, a, w, fresh ? field : NULL, fresh ? field_accuracy : 0, dt);
 }
 
 /* Both machines latch their pin until their output is read; SM2's pin
@@ -174,6 +300,8 @@ static void rearm(void)
 
 static void lis3dsh_poll(void)
 {
+	if (compass_up)
+		sample_compass(time_ms());
 	if (!ready || !pending)
 		return;
 	pending = false;
@@ -262,6 +390,40 @@ static bool lis3dsh_accel(int16_t v[3])
 	return sample(v);
 }
 
+static void lis3dsh_compass_on(bool on)
+{
+	if (!ak_ready || on == compass_wanted)
+		return;
+	compass_wanted = on;
+	if (on) {
+		if (!compass_ready) {
+			compass_init(&compass);
+			compass.uncorrected = true;
+			compass_ready = true;
+		} else {
+			compass_restart(&compass);
+		}
+		fusion_init(&fusion);
+		field_accuracy = -1;
+		compass_due = compass_t = field_t = time_ms();
+	}
+	compass_up = compass_power(on) && on;
+	if (on && !compass_up) {
+		log_printf("motion: compass not started\n");
+		compass_power(false);
+	}
+}
+
+static int lis3dsh_heading(float *degrees)
+{
+	float out[3];
+	if (!compass_up || field_accuracy < 0 || time_ms() - field_t > FIELD_STALE_MS ||
+	    !fusion_angles(&fusion, out))
+		return -1;
+	*degrees = out[0];
+	return field_accuracy;
+}
+
 static void lis3dsh_status(say_fn say)
 {
 	int16_t v[3] = { 0, 0, 0 };
@@ -272,6 +434,9 @@ static void lis3dsh_status(say_fn say)
 	if (got)
 		say("motion: accel %d %d %d (16384 per g), int1 %u\n", v[0], v[1], v[2],
 		    gpio_get(GPIO_IRQ));
+	say("motion: ak8963 %s, compass %s, accuracy %d, %u bins, %lu jumps, %lu errors\n",
+	    ak_ready ? "ready" : "absent", compass_up ? "on" : "off", field_accuracy,
+	    compass_ready ? compass_bins(&compass) : 0, compass.jumps, compass_errors);
 }
 
 const struct hub_driver hub_lis3dsh = {
@@ -283,4 +448,6 @@ const struct hub_driver hub_lis3dsh = {
 	.accel_on = lis3dsh_accel_on,
 	.accel = lis3dsh_accel,
 	.status = lis3dsh_status,
+	.compass_on = lis3dsh_compass_on,
+	.heading = lis3dsh_heading,
 };
