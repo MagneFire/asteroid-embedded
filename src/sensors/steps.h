@@ -13,7 +13,7 @@ uint32_t steps_today(void);
 
 /* Steps with the distance in m and the kcal they come to. */
 struct activity {
-	uint32_t steps, distance_m, kcal;
+	uint32_t steps, distance_m, kcal, run_m;
 };
 /* The totals since the first boot, for counting from a moment on, and
  * what has been done since such a moment, or today. */

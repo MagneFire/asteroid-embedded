@@ -27,11 +27,17 @@
  * calories, then with the floors. */
 #define SAVED_V1 12
 #define SAVED_V2 28
+#define SAVED_V3 36
+
+/* 120 m/min, where Pebble switches to running. */
+#define RUN_WINDOW_S 10
+#define RUN_MM_PER_S 2000
 
 static struct saved {
 	uint32_t total, day, day_start;
 	uint32_t measured[2], measured_start[2];
 	uint32_t floors, floors_start;
+	uint32_t run_m, run_start;
 } saved, now_state;
 
 /* steps[d % STEPS_DAYS] is day d, for the STEPS_DAYS days up to last. */
@@ -43,6 +49,7 @@ static struct days {
 static uint32_t last = HUB_NONE, measured_base[2];
 static bool measured_based;
 static bool ready, changed;
+static uint32_t window_steps, window_start, window_prev;
 
 /* A hub that keeps steps today itself (catfish) also counts while the
  * watch is off. Its count is taken once after a boot on the same day as
@@ -69,7 +76,7 @@ static void take_hub_today(uint32_t day)
 void steps_init(void)
 {
 	int n = kv_get(KV_STEPS, &saved, sizeof saved);
-	if (n == SAVED_V1 || n == SAVED_V2)
+	if (n == SAVED_V1 || n == SAVED_V2 || n == SAVED_V3)
 		memset((uint8_t *)&saved + n, 0, sizeof saved - n);
 	else if (n != (int)sizeof saved)
 		saved = (struct saved){ .day = rtc_read() / 86400 };
@@ -77,6 +84,7 @@ void steps_init(void)
 	if (kv_get(KV_DAYS, &days, sizeof days) != (int)sizeof days)
 		days = (struct days){ .last = saved.day - 1 };
 	last = HUB_NONE;
+	window_steps = 0;
 	measured_based = changed = hub_today_read = false;
 	ready = true;
 	/* The steps since this boot are today's. */
@@ -105,7 +113,29 @@ static void end_day(uint32_t day)
 	for (unsigned i = 0; i < 2; i++)
 		now_state.measured_start[i] = now_state.measured[i];
 	now_state.floors_start = now_state.floors;
+	now_state.run_start = now_state.run_m;
 	steps_save();
+}
+
+static void time_run(uint32_t add, bool counting)
+{
+	uint32_t t = rtc_read();
+	if (!counting || t < window_prev) {
+		window_steps = 0;
+	} else if (window_steps || add) {
+		if (!window_steps)
+			window_start = window_prev;
+		window_steps += add;
+		if (t - window_start >= RUN_WINDOW_S) {
+			uint32_t m = fitness_distance_m(window_steps, setting_get(SETTING_HEIGHT));
+			if (m * 1000 / (t - window_start) >= RUN_MM_PER_S) {
+				now_state.run_m += m;
+				changed = true;
+			}
+			window_steps = 0;
+		}
+	}
+	window_prev = t;
 }
 
 bool steps_poll(void)
@@ -130,8 +160,10 @@ bool steps_poll(void)
 			}
 	}
 	if (count != HUB_NONE) {
-		uint32_t add = last == HUB_NONE || count < last ? count : count - last;
+		bool counting = last != HUB_NONE && count >= last;
+		uint32_t add = counting ? count - last : count;
 		last = count;
+		time_run(counting ? add : 0, counting);
 		if (add) {
 			now_state.total += add;
 			changed = true;
@@ -180,7 +212,8 @@ uint32_t steps_today(void)
 
 struct activity steps_activity(void)
 {
-	return (struct activity){ now_state.total, now_state.measured[0], now_state.measured[1] };
+	return (struct activity){ now_state.total, now_state.measured[0], now_state.measured[1],
+				  now_state.run_m };
 }
 
 struct activity steps_since(const struct activity *from)
@@ -192,14 +225,16 @@ struct activity steps_since(const struct activity *from)
 								 0;
 	else
 		a.distance_m = fitness_distance_m(a.steps, setting_get(SETTING_HEIGHT));
-	a.kcal = fitness_kcal(a.distance_m, setting_get(SETTING_WEIGHT));
+	uint32_t run = a.run_m > from->run_m ? a.run_m - from->run_m : 0;
+	a.run_m = run < a.distance_m ? run : a.distance_m;
+	a.kcal = fitness_kcal(a.distance_m + a.run_m, setting_get(SETTING_WEIGHT));
 	return a;
 }
 
 struct activity steps_activity_today(void)
 {
 	return steps_since(&(struct activity){ now_state.day_start, now_state.measured_start[0],
-					       now_state.measured_start[1] });
+					       now_state.measured_start[1], now_state.run_start });
 }
 
 uint32_t steps_day(unsigned ago)

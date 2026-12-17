@@ -193,7 +193,7 @@ int main(void)
 	CHECK(steps_next_ms() == (86400 - 3600 + 5) * 1000u);
 
 	/* Worked out from the steps: 180 cm, 80 kg. */
-	at(today + 1, 400, count + 1095);
+	at(today + 1, 3000, count + 1095);
 	struct activity a = steps_activity_today();
 	CHECK(a.steps == 1000 && a.distance_m == 747 && a.kcal == 29);
 	CHECK(profile.age == 41 && profile.male && profile.height_cm == 180 &&
@@ -346,6 +346,42 @@ int main(void)
 	at(d + 11, 10, 0);
 	steps_floors(1);
 	CHECK(steps_floors_today() == 1 && steps_day(1) == 1000);
+
+	memset(kvs, 0, sizeof kvs);
+	uint32_t r = 30000;
+	measures = false;
+	fake_rtc = DAY(r) + 100;
+	fake_steps = HUB_NONE;
+	steps_init();
+	at(r, 100, 0);
+	for (uint32_t i = 1; i <= 100; i++)
+		at(r, 100 + i, i * 2);
+	a = steps_activity_today();
+	CHECK(a.steps == 200 && a.run_m == 0 && a.kcal == fitness_kcal(a.distance_m, 80));
+	for (uint32_t i = 1; i <= 100; i++)
+		at(r, 200 + i, 200 + i * 3);
+	a = steps_activity_today();
+	CHECK(a.steps == 500 && a.run_m >= 200 && a.run_m <= a.distance_m - 149);
+	CHECK(a.kcal == fitness_kcal(a.distance_m + a.run_m, 80));
+	uint32_t run_so_far = a.run_m;
+	steps_save();
+	steps_init();
+	CHECK(steps_activity_today().run_m == run_so_far);
+	at(r, 400, 5000);
+	at(r, 401, 5001);
+	CHECK(steps_activity_today().run_m == run_so_far);
+	for (uint32_t i = 1; i <= 120; i++)
+		at(r, 401 + i, 5001 + i * 3 / 6);
+	CHECK(steps_activity_today().run_m == run_so_far);
+	at(r + 1, 10, 6000);
+	CHECK(steps_activity_today().run_m == 0 && steps_activity_today().kcal == 0);
+	memset(kvs, 0, sizeof kvs);
+	uint32_t v3[9] = { 5000, d + 10, 4000, 0, 0, 0, 0, 0, 0 };
+	kv_set("steps", v3, sizeof v3);
+	fake_rtc = DAY(d + 10) + 100;
+	fake_steps = HUB_NONE;
+	steps_init();
+	CHECK(steps_today() == 1000 && steps_activity_today().run_m == 0);
 
 	printf(failures ? "steps_test: %d failures\n" : "steps_test: ok\n", failures);
 	return failures != 0;
