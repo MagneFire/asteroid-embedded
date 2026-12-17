@@ -6,6 +6,8 @@ clang_format := if uv != "" { "uvx clang-format@23.1.5" } else { "clang-format" 
 # Homebrew's rustup is keg-only, and slint-viewer is a cargo install.
 export PATH := env("PATH") + ":/opt/homebrew/opt/rustup/bin:" + home_directory() + "/.cargo/bin"
 
+fuzz_cc := if path_exists("/opt/homebrew/opt/llvm/bin/clang") == "true" { "/opt/homebrew/opt/llvm/bin/clang" } else { "clang" }
+fuzz_targets := "notify weather fdt inflate adb ext4 squashfs fat sony_ta"
 # Per call, as `just TEST=hang run`: hang stalls the main loop, abort takes a data abort.
 TEST := ""
 # A UI built in half the time (thin LTO), larger and slower: not for measuring speed or power.
@@ -40,6 +42,17 @@ test-ui:
     cd ui && cargo test --lib --target "$(rustc --print host-tuple)" --target-dir ../build/ui-test
     cd ui && cargo test --lib --target "$(rustc --print host-tuple)" --target-dir ../build/ui-test \
         --no-default-features --features mcu
+
+# libFuzzer on the parsers of untrusted input (Homebrew's llvm; Apple's clang only replays the seeds): one target or all, seconds each
+fuzz target="all" seconds="30":
+    cmake --preset fuzz -DCMAKE_C_COMPILER={{fuzz_cc}}
+    cmake --build --preset fuzz
+    for t in {{ if target == "all" { fuzz_targets } else { target } }}; do \
+        case $t in ext4|squashfs|fat) len=1048576;; *) len=65536;; esac; \
+        mkdir -p build/fuzz/corpus/$t; \
+        build/fuzz/fuzz_$t -max_total_time={{seconds}} -max_len=$len -artifact_prefix=build/fuzz/ \
+            build/fuzz/corpus/$t build/fuzz/seeds/$t || exit 1; \
+    done
 
 # Boot a SoC's image over fastboot, wait for the reboot, show the log
 run soc="qcom" *flags: (build soc)

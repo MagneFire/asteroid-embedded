@@ -122,6 +122,7 @@ just format     # format C, Python, and Rust in place
 just preview    # live-reload UI preview in slint-viewer
 just sim        # the firmware in a window on this computer
 just sim-check  # compare the simulator's screens with tests/sim
+just fuzz       # libFuzzer on the parsers of untrusted input (needs Homebrew's llvm on macOS)
 ```
 
 The host tests build their ext2 and ext4 images with e2fsprogs.

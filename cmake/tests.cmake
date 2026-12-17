@@ -199,3 +199,8 @@ set_target_properties(soft_bench PROPERTIES COMPILE_OPTIONS "" LINK_OPTIONS "")
 target_compile_options(soft_bench PRIVATE -O2 -fno-omit-frame-pointer -Wall -Wextra -Wno-unused-parameter -Wno-format
                        -fno-builtin -U_FORTIFY_SOURCE -include ${CMAKE_SOURCE_DIR}/tests/host.h)
 add_custom_target(bench-soft COMMAND ${CMAKE_COMMAND} -E env SOFT_BENCH=1 $<TARGET_FILE:soft_bench> USES_TERMINAL)
+
+option(ENABLE_FUZZ "libFuzzer targets for the parsers of untrusted input")
+if(ENABLE_FUZZ)
+  include(cmake/fuzz.cmake)
+endif()
