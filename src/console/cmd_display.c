@@ -115,7 +115,7 @@ static void cmd_compass(const char *args)
 
 static void cmd_hands(const char *args)
 {
-	uint32_t minute, hour, steps = 1;
+	uint32_t minute, hour, steps = 1, opts = 0;
 	if (!strncmp(args, "cal ", 4)) {
 		args += 4;
 		bool hr = *args == 'h';
@@ -134,17 +134,34 @@ static void cmd_hands(const char *args)
 			return;
 		}
 		hands_calibrate(hr, ccw, (uint8_t)steps);
+	} else if (!strncmp(args, "one ", 4)) {
+		args += 4;
+		bool hr = *args == 'h';
+		while (*args && *args != ' ')
+			args++;
+		if (!console_parse_num(&args, 10, &minute) || minute > 179 ||
+		    (*console_skip_spaces(args) && !console_parse_num(&args, 0, &opts)) ||
+		    opts > 0xff) {
+			console_say("usage: hands one minute|hour <pos> [opts]\n");
+			return;
+		}
+		hands_move_one(hr, (uint8_t)minute, (uint8_t)opts);
 	} else if (!strncmp(args, "aside", 5))
 		hands_aside(true);
 	else if (!strncmp(args, "time", 4))
 		hands_aside(false);
-	else if (*args && (!console_parse_num(&args, 10, &minute) ||
-			   !console_parse_num(&args, 10, &hour) || minute > 179 || hour > 179)) {
-		console_say(
-			"usage: hands [aside | time | <minute> <hour> | cal minute|hour cw|ccw [steps]]\n");
-		return;
-	} else if (*args)
-		hands_move((uint8_t)minute, (uint8_t)hour);
+	else if (*args) {
+		if (!console_parse_num(&args, 10, &minute) ||
+		    !console_parse_num(&args, 10, &hour) || minute > 179 || hour > 179 ||
+		    (*console_skip_spaces(args) && !console_parse_num(&args, 0, &opts)) ||
+		    opts > 0xff) {
+			console_say(
+				"usage: hands [aside | time | <minute> <hour> [opts] | one minute|hour <pos> [opts] | "
+				"cal minute|hour cw|ccw [steps]]\n");
+			return;
+		}
+		hands_move((uint8_t)minute, (uint8_t)hour, (uint8_t)opts);
+	}
 	hands_status(console_say);
 }
 
@@ -153,7 +170,8 @@ const struct console_command display_commands[] = {
 	{ "dcs", "<cmd> [<byte>...] | lp on|off | keep on|off", cmd_dcs },
 	{ "backlight", "[peek | auto | <brightness> <pixel> white|red | lux [off]]",
 	  cmd_backlight },
-	{ "hands", "[aside | time | <minute 0-179> <hour 0-179> | cal minute|hour cw|ccw [steps]]",
+	{ "hands",
+	  "[aside | time | <minute 0-179> <hour 0-179> [opts] | one minute|hour <pos> [opts] | cal minute|hour cw|ccw [steps]]",
 	  cmd_hands },
 	{ "compass", "[on | off]", cmd_compass },
 	{ "light", "[sweep [black|white|crop|grid [columns rows [x y w h]]] | screen <percent>]",

@@ -220,6 +220,13 @@ struct backlight_driver {
 	void (*bias)(bool on);
 };
 
+/* The SOP716's options for a move. */
+#define HANDS_ACCEL     0x80
+#define HANDS_QUEUE     0x40
+#define HANDS_FORCE_DIR 0x20
+#define HANDS_CCW       0x10
+#define HANDS_MOVE_OPTS 0xf0
+
 /* Mechanical hands over the screen, driven by a controller that keeps
  * the time for them: its start, the time to show after the clock was
  * set, the hands moved aside or back to the time, a line for the
@@ -230,7 +237,8 @@ struct hands_driver {
 	void (*set_time)(void);
 	void (*aside)(bool on);
 	void (*status)(say_fn say);
-	void (*move)(uint8_t minute, uint8_t hour);
+	void (*move)(uint8_t minute, uint8_t hour, uint8_t opts);
+	void (*move_one)(uint8_t hand, uint8_t pos, uint8_t opts);
 	void (*calibrate)(uint8_t hand, bool ccw, uint8_t steps);
 };
 

@@ -18,6 +18,7 @@
 
 enum {
 	CMD_SET_TIME = 0,
+	CMD_MOVE_ONE = 1,
 	CMD_MOVE_ALL = 2,
 	CMD_MOTOR_INIT = 3,
 	CMD_READ_TIME = 4,
@@ -203,10 +204,18 @@ static void status(say_fn say)
 	    t[1], t[2], rt, pos[0], pos[1], rp, batt[0] << 8 | batt[1], rb);
 }
 
-static void move(uint8_t minute, uint8_t hour)
+static void move(uint8_t minute, uint8_t hour, uint8_t opts)
 {
-	uint8_t p[] = { minute, hour, 0 };
-	if (present && !write_cmd(CMD_MOVE_ALL, p))
+	uint8_t p[] = { minute, hour, opts & HANDS_MOVE_OPTS };
+	if (present && minute < 180 && hour < 180 && !write_cmd(CMD_MOVE_ALL, p))
+		aside = true;
+}
+
+/* The controller drops this while another kind of move runs. */
+static void move_one(uint8_t hand, uint8_t pos, uint8_t opts)
+{
+	uint8_t p[] = { hand, pos, opts & HANDS_MOVE_OPTS };
+	if (present && hand <= 1 && pos < 180 && !write_cmd(CMD_MOVE_ONE, p))
 		aside = true;
 }
 
@@ -229,5 +238,6 @@ const struct hands_driver hands_sop716 = {
 	.aside = set_aside,
 	.status = status,
 	.move = move,
+	.move_one = move_one,
 	.calibrate = calibrate,
 };

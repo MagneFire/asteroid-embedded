@@ -477,7 +477,11 @@ void hands_aside(bool on)
 {
 }
 
-void hands_move(uint8_t minute, uint8_t hour)
+void hands_move(uint8_t minute, uint8_t hour, uint8_t opts)
+{
+}
+
+void hands_move_one(uint8_t hand, uint8_t pos, uint8_t opts)
 {
 }
 

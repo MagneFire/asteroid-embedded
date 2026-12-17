@@ -352,7 +352,8 @@ bool hands_init(void);
 void hands_set_time(void);
 void hands_aside(bool on);
 void hands_status(say_fn say);
-void hands_move(uint8_t minute, uint8_t hour);
+void hands_move(uint8_t minute, uint8_t hour, uint8_t opts);
+void hands_move_one(uint8_t hand, uint8_t pos, uint8_t opts);
 void hands_calibrate(uint8_t hand, bool ccw, uint8_t steps);
 /* The watch's crown (board->crown): crown_poll gives the counts turned
  * since the last call, positive one way and negative the other. */

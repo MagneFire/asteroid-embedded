@@ -545,10 +545,16 @@ void hands_status(say_fn say)
 		board->hands->status(say);
 }
 
-void hands_move(uint8_t minute, uint8_t hour)
+void hands_move(uint8_t minute, uint8_t hour, uint8_t opts)
 {
 	if (HANDS(move))
-		board->hands->move(minute, hour);
+		board->hands->move(minute, hour, opts);
+}
+
+void hands_move_one(uint8_t hand, uint8_t pos, uint8_t opts)
+{
+	if (HANDS(move_one))
+		board->hands->move_one(hand, pos, opts);
 }
 
 void hands_calibrate(uint8_t hand, bool ccw, uint8_t steps)

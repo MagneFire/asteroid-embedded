@@ -841,7 +841,7 @@ void app_hands(uint32_t now)
 	if (hands.cur.owner == HANDS_TIME)
 		hands_aside(false);
 	else
-		hands_move(hands.cur.minute, hands.cur.hour);
+		hands_move(hands.cur.minute, hands.cur.hour, 0);
 }
 
 /* The battery driver is polled from the charger task, which only runs
