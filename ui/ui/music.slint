@@ -3,7 +3,7 @@
 // buttons around a thin level bar. Without a connected phone it shows a No data page instead.
 import { Face } from "face.slint";
 import { Codes } from "codes.slint";
-import { IconButton, Marquee, StatusPage } from "controls.slint";
+import { Crowned, IconButton, Marquee, StatusPage } from "controls.slint";
 import { Theme } from "theme.slint";
 
 export component MusicScreen {
@@ -17,6 +17,16 @@ export component MusicScreen {
     }
 
     if Face.bluetooth-connected: Rectangle {
+        Crowned {
+            first: true;
+            turned(steps) => {
+                let v = Math.clamp((Face.media-volume < 0 ? 50 : Face.media-volume) + steps * 5, 0, 100);
+                if v != Face.media-volume {
+                    Face.media-action(Codes.ui-media-volume-set + v);
+                }
+            }
+        }
+
         Marquee {
             x: 20 * Theme.unit;
             y: 7 * Theme.unit;

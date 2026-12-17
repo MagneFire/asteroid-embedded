@@ -18,7 +18,9 @@ int crown_steps(struct crown_steps *s, int32_t counts, uint32_t now)
 	}
 	steps += s->acc / CROWN_STEP_COUNTS;
 	s->acc %= CROWN_STEP_COUNTS;
-	return steps;
+	return steps > CROWN_MAX_STEPS  ? CROWN_MAX_STEPS :
+	       steps < -CROWN_MAX_STEPS ? -CROWN_MAX_STEPS :
+					  steps;
 }
 
 bool crown_page_locked(struct crown_page *p, uint32_t now)

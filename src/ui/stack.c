@@ -265,7 +265,8 @@ unsigned stack_panel(void)
 void stack_scroll(int dy, int steps)
 {
 	unsigned p = stack_panel();
-	if (!ui_modal() && scrolls[p] && !stack_moving() && gesture == IDLE)
+	if (!ui_modal() && (scrolls[p] || (steps && p == UI_PANEL_TOP)) && !stack_moving() &&
+	    gesture == IDLE)
 		ui_scroll(p, W / 2, H / 2, dy, steps);
 }
 

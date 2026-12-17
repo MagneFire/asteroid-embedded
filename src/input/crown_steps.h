@@ -10,6 +10,7 @@
 
 #define CROWN_STEP_COUNTS  8
 #define CROWN_START_COUNTS 12
+#define CROWN_MAX_STEPS    3
 #define CROWN_IDLE_MS      300
 
 struct crown_steps {

@@ -39,6 +39,12 @@ int main(void)
 	t += 1000;
 	CHECK(crown_steps(&s, -(CROWN_START_COUNTS + CROWN_STEP_COUNTS), t) == -2);
 
+	t += 1000;
+	CHECK(crown_steps(&s, 100 * CROWN_STEP_COUNTS, t) == CROWN_MAX_STEPS);
+	CHECK(crown_steps(&s, 1, t + 10) == 0);
+	CHECK(crown_steps(&s, -100 * CROWN_STEP_COUNTS, t + 20) == -CROWN_MAX_STEPS);
+	t += 20;
+
 	/* After a pause the next turn starts over. */
 	t += CROWN_IDLE_MS + 1;
 	CHECK(crown_steps(&s, CROWN_STEP_COUNTS, t) == 0);

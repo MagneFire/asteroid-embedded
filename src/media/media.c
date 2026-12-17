@@ -9,10 +9,12 @@
 #include "lib/utf8.h"
 #include "media.h"
 
-#define VOLUME_STEP 10
+#define VOLUME_STEP    10
+#define VOLUME_SEND_MS 100
 
 static struct media state = { .volume = -1 };
-static uint32_t serial;
+static uint32_t serial, volume_sent;
+static int volume_held = -1;
 
 /* The phone can send the same state many times a second while a video
  * plays; only a change wakes the UI. */
@@ -77,4 +79,35 @@ bool media_command(unsigned command)
 	bool sent = !bt_gatt_media_command(v, v[0] == MEDIA_VOLUME ? 2 : 1);
 	log_printf("media: command %u%s\n", v[0], sent ? "" : " not sent (not subscribed)");
 	return sent;
+}
+
+static bool volume_send(uint8_t volume)
+{
+	uint8_t v[2] = { MEDIA_VOLUME, volume };
+	volume_sent = time_ms();
+	bool sent = !bt_gatt_media_command(v, 2);
+	log_printf("media: volume %u%s\n", volume, sent ? "" : " not sent (not subscribed)");
+	return sent;
+}
+
+/* The link gets at most one volume every VOLUME_SEND_MS, the latest. */
+bool media_volume(unsigned percent)
+{
+	state.volume = percent > 100 ? 100 : (int)percent;
+	serial++;
+	if (time_ms() - volume_sent < VOLUME_SEND_MS) {
+		volume_held = state.volume;
+		return false;
+	}
+	volume_held = -1;
+	return volume_send((uint8_t)state.volume);
+}
+
+void media_poll(uint32_t now)
+{
+	if (volume_held < 0 || now - volume_sent < VOLUME_SEND_MS)
+		return;
+	uint8_t volume = (uint8_t)volume_held;
+	volume_held = -1;
+	volume_send(volume);
 }

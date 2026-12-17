@@ -91,6 +91,8 @@ enum ui_media_action {
 	UI_MEDIA_PAUSE,
 	UI_MEDIA_VOLUME_UP = 5,
 	UI_MEDIA_VOLUME_DOWN,
+	/* Added to a volume in per cent, 0 to 100. */
+	UI_MEDIA_VOLUME_SET = 100,
 };
 
 /* The calculator's keys: the digits are their values. */

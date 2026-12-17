@@ -644,6 +644,7 @@ void app_key(uint32_t now, bool irq)
 
 void app_tick(uint32_t now)
 {
+	media_poll(now);
 	if (clockapps_tick(now) && !power_awake())
 		power_wake("alarm");
 	if (clockapps_ringing())
@@ -663,7 +664,10 @@ void app_ui_events(uint32_t now)
 			app_open(a);
 			break;
 		case UI_EVENT_MEDIA:
-			media_command((unsigned)a);
+			if (a >= UI_MEDIA_VOLUME_SET)
+				media_volume((unsigned)(a - UI_MEDIA_VOLUME_SET));
+			else
+				media_command((unsigned)a);
 			break;
 		case UI_EVENT_DISMISS:
 			notify_dismiss(a);

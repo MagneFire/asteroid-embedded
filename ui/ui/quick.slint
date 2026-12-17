@@ -14,7 +14,7 @@
 // watch without it, so the reboot toggle says how to start it instead.
 import { Face } from "face.slint";
 import { Codes } from "codes.slint";
-import { Remorse } from "controls.slint";
+import { Crowned, Remorse } from "controls.slint";
 import { Icons } from "icons.slint";
 import { Theme, Square } from "theme.slint";
 import { Build } from "build.slint";
@@ -83,7 +83,8 @@ export component QuickSettings {
     property <int> hit: self.local >= 0 && self.column < Math.min(3, self.count - 3 * root.page) && Math.mod(self.local / (0.25 * Theme.unit), 128) < 112 ? 3 * root.page + self.column : -1;
     property <int> held: strip-touch.pressed && !root.dragging ? root.hit : -1;
     property <bool> scrubbing;
-    property <float> shown: root.scrubbing ? 0 : 1;
+    property <bool> turning;
+    property <float> shown: root.scrubbing || root.turning ? 0 : 1;
     animate shown {
         duration: 200ms;
         easing: cubic-bezier(0.455, 0.03, 0.515, 0.955);
@@ -353,6 +354,29 @@ export component QuickSettings {
             font-size: 12 * Theme.unit;
             horizontal-alignment: center;
             vertical-alignment: center;
+        }
+    }
+
+    Crowned {
+        live: root.visible-now;
+        first: true;
+        turned(steps) => {
+            root.turning = true;
+            turning-hold.running = false;
+            turning-hold.running = true;
+            let v = Math.clamp(Face.brightness + steps * 10, 10, 100);
+            if v != Face.brightness {
+                Face.brightness-set(v);
+            }
+        }
+    }
+
+    turning-hold := Timer {
+        interval: 1s;
+        running: false;
+        triggered => {
+            self.running = false;
+            root.turning = false;
         }
     }
 
