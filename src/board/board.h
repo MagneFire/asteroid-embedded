@@ -18,6 +18,7 @@ struct pm660_cell;
 struct m4_variant;
 struct tsl258x_profile;
 struct lux_hysteresis;
+struct lux_curve;
 struct tma525_sysinfo;
 
 /* An I2C device: its bus and, where the SoC routes them by hand, the pins
@@ -284,6 +285,7 @@ extern const struct motor_driver motor_drv2605, motor_pm8226, motor_ldo, motor_g
 	motor_audioh;
 extern const struct backlight_driver backlight_lm3535, backlight_lm3530, backlight_lm36272,
 	backlight_lm3630a;
+extern const struct lux_curve lm3535_aod_curve;
 extern const struct light_driver light_tsl2584, light_tsl258x, light_m4, light_nanohub,
 	light_al3320, light_bh1721, light_xpro, light_ltr308, light_snshub;
 extern const struct wear_driver wear_sx932x, wear_pah8011;
@@ -708,6 +710,8 @@ struct board {
 	/* The backlight code for the always-on face, 0 for the usual
 	 * percentage. */
 	uint8_t backlight_aod_code;
+	/* NULL for backlight_aod_code alone. */
+	const struct lux_curve *aod_curve;
 	/* The brightness setting until one is chosen, 0 for 100 per cent. */
 	uint8_t brightness_init;
 	/* The always-on face is off until chosen. */

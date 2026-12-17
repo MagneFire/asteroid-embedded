@@ -112,6 +112,7 @@ const struct board board_smelt = {
 	/* The vendor's ambient maximum, below the curve's first steps, and
 	 * what the always-on face uses without a light reading. */
 	.backlight_aod_code = 36,
+	.aod_curve = &lm3535_aod_curve,
 	/* TSL2584 on BLSP1 QUP3 too, fed by L18. The coefficients are the
 	 * vendor's for the large and the small watch. */
 	.light = &light_tsl2584,

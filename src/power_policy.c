@@ -1,19 +1,6 @@
 #include "asteroid.h"
 #include "power_policy.h"
 
-#define AOD_MIN_LEVEL 10
-
-uint8_t power_policy_aod_level(int awake_pct, unsigned pct)
-{
-	int max = AOD_BRIGHTNESS * 255 / 100;
-	if (!pct)
-		return (uint8_t)max;
-	int level = awake_pct * 255 * (int)pct / 10000;
-	if (level > max)
-		level = max;
-	return (uint8_t)(level < AOD_MIN_LEVEL ? AOD_MIN_LEVEL : level);
-}
-
 bool nightstand_step(struct nightstand *n, bool usb, uint32_t now, uint32_t delay_ms)
 {
 	if (n->was_usb && !usb) {
@@ -96,41 +83,6 @@ enum screen_state power_policy_screen(bool aod, bool peeking, bool peek_light)
 	if (peeking)
 		return peek_light ? SCREEN_LIT : SCREEN_AMBIENT;
 	return aod ? SCREEN_AMBIENT : SCREEN_OFF;
-}
-
-/* Dark rooms need very little light; below the panel's lowest level
- * the pixels can dim it further. In bright light the hub's display
- * reads without any. */
-static const struct {
-	int32_t below_lux;
-	uint8_t dbv, pixel;
-} backlight_steps[] = {
-	{ BACKLIGHT_DARK_LUX + 1, 10, 255 },
-	{ 50, 20, 255 },
-	{ 150, 60, 255 },
-	{ 400, 140, 255 },
-};
-
-struct backlight power_policy_backlight(int32_t lux, int color)
-{
-	struct backlight b = { 0 };
-	/* Without a reading the room is taken to be a dim one, where too
-	 * much light glares and too little still shows the time. */
-	if (lux < 0) {
-		b.dbv = 10;
-		b.pixel = 255;
-	}
-	for (unsigned i = 0; lux >= 0 && i < sizeof(backlight_steps) / sizeof(backlight_steps[0]);
-	     i++) {
-		if (lux < backlight_steps[i].below_lux) {
-			b.dbv = backlight_steps[i].dbv;
-			b.pixel = backlight_steps[i].pixel;
-			break;
-		}
-	}
-	b.red = color == BACKLIGHT_RED ||
-		(color == BACKLIGHT_AUTO && lux >= 0 && lux <= BACKLIGHT_DARK_LUX);
-	return b;
 }
 
 enum touch_use power_policy_touch(bool *wake_touch, bool awake, bool tap_wakes, bool down, bool up)

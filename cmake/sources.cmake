@@ -3,10 +3,10 @@
 set(SRCS
   src/main.c src/version.c src/prof.c src/settings.c src/alarm.c src/clockapps.c src/calc.c src/game.c
   src/agenda.c src/fitness.c src/workout.c src/hrlog.c
-  src/power.c src/power_policy.c src/off_wrist.c src/sched.c src/stats.c src/app.c src/actions.c src/events.c src/present.c
+  src/power.c src/power_policy.c src/brightness_policy.c src/off_wrist.c src/sched.c src/stats.c src/app.c src/actions.c src/events.c src/present.c
   src/handpose.c src/input/crown_steps.c
   src/civil.c src/log.c src/lib/ramoops.c src/board/drivers.c
-  src/sensors/steps.c src/sensors/floors.c src/sensors/auto_brightness.c src/sensors/orient.c src/sensors/tsl2584.c src/input/haptics.c
+  src/sensors/steps.c src/sensors/floors.c src/sensors/auto_brightness.c src/sensors/orient.c src/input/haptics.c
   src/soc/charge_policy.c src/audio/speaker.c
   src/lib/libc.c src/lib/fmt.c src/lib/fdt.c src/lib/crc32.c src/ui/ui.c src/ui/stack.c src/ui/rotation.c
   src/ui/note_list.c
@@ -51,7 +51,7 @@ set(SRCS_qcom ${SRCS_ap}
   src/compass_app.c src/sensors/hub_nanohub.c src/sensors/hr_accept.c src/sensors/nanohub_proto.c
   src/sensors/hub_xpro.c src/sensors/xpro_proto.c
   src/sensors/hub_snshub.c src/companion/wire.c src/companion/proto.c
-  src/sensors/light_tsl2584.c src/sensors/light_al3320.c src/sensors/light_ltr308.c src/sensors/ltr308.c
+  src/sensors/light_tsl2584.c src/sensors/tsl2584.c src/sensors/light_al3320.c src/sensors/light_ltr308.c src/sensors/ltr308.c
   src/input/touch.c src/input/touch_it7260.c src/input/fts.c src/input/touch_fts.c src/input/hx852x.c
   src/input/touch_hx852x.c src/input/touch_tma525.c src/input/tma525_proto.c
   src/input/raydium.c src/input/touch_raydium.c

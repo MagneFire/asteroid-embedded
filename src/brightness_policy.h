@@ -1,0 +1,41 @@
+/* The panel's light for each state, no hardware involved. */
+#ifndef BRIGHTNESS_POLICY_H
+#define BRIGHTNESS_POLICY_H
+#include <stdint.h>
+#include <stdbool.h>
+
+#define AOD_BRIGHTNESS 18
+
+enum backlight_color {
+	BACKLIGHT_AUTO,
+	BACKLIGHT_WHITE,
+	BACKLIGHT_RED
+};
+
+/* The catfish hub reports anything darker as this. */
+#define BACKLIGHT_DARK_LUX 20
+
+/* A dbv of 0 leaves the screen dark. */
+struct backlight {
+	uint8_t dbv, pixel;
+	bool red;
+};
+
+/* Lux to a backlight code: a parabola per range, in units of 1/den of a code. */
+struct lux_range {
+	int32_t to_lux, z[3];
+};
+
+struct lux_curve {
+	int32_t max_lux, den;
+	uint8_t max_code, ranges;
+	const struct lux_range *range;
+};
+
+uint8_t brightness_aod_level(int awake_pct, unsigned pct);
+/* Gives fixed without a reading or a curve. */
+uint8_t brightness_aod_code(const struct lux_curve *c, int32_t lux, uint8_t fixed);
+/* lux is -1 without a reading. */
+struct backlight brightness_backlight(int32_t lux, int color);
+int brightness_fade(int from, int to, uint32_t gone, uint32_t fade_ms);
+#endif

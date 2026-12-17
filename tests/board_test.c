@@ -13,6 +13,7 @@
 #include "lib/fdt.h"
 #include "soc/max17050.h"
 #include "check.h"
+#include "brightness_policy.h"
 #include "soc/stc3117.h"
 #include "soc/qcom/pm660_charge.h"
 
@@ -22,6 +23,7 @@ const struct hub_driver hub_stm32, hub_em7184, hub_m4, hub_nanohub, hub_lis3dsh,
 	hub_mpu6515, hub_icm40604, hub_xpro, hub_snshub;
 const struct motor_driver motor_drv2605, motor_pm8226, motor_gp_pwm, motor_aw8624;
 const struct backlight_driver backlight_lm3535, backlight_lm3530, backlight_lm36272;
+const struct lux_curve lm3535_aod_curve;
 const struct battery_driver battery_pmic, battery_pmic_gauge, battery_max17050,
 	battery_pmic_max17050, battery_smb231, battery_fan54511, battery_mp2661, battery_pm660;
 const struct gauge_driver gauge_stc3117, gauge_bq27421, gauge_max17050;
@@ -638,7 +640,7 @@ int main(int argc, char **argv)
 	CHECK(!board_swift.hub_pins.axes[0] && !board_narwhal.hub_pins.axes[0]);
 
 	/* Only smelt's always-on face has its own backlight code. */
-	CHECK(board_smelt.backlight_aod_code == 36);
+	CHECK(board_smelt.backlight_aod_code == 36 && board_smelt.aod_curve == &lm3535_aod_curve);
 	CHECK(!board_sturgeon.backlight_aod_code && !board_sparrow.backlight_aod_code);
 
 	/* Only smelt has a light sensor, and nothing turns its rail off. */

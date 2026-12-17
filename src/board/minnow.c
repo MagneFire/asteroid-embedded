@@ -121,6 +121,7 @@ const struct board board_minnow = {
 	.backlight_pins = { .i2c = { .bus = 3, .addr = 0x38 }, .enable = 98 },
 	/* The vendor's ambient maximum. */
 	.backlight_aod_code = 36,
+	.aod_curve = &lm3535_aod_curve,
 	/* The motor runs from LDO6. */
 	.motor = &motor_ldo,
 	.motor_pins = { .ldo = 6, .ldo_uv = 2400000 },

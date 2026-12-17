@@ -20,7 +20,6 @@
 #include "gpu/paint.h"
 #include "bt/bt.h"
 #include "sensors/hub.h"
-#include "sensors/tsl2584.h"
 #include "sensors/auto_brightness.h"
 #include "screenshot/screenshot.h"
 #include "clockapps.h"
@@ -429,9 +428,7 @@ void power_light(uint32_t now, bool hold)
 	 * for the frame being sent, so those panels take fewer steps. */
 	if (fade_now != fade_to && (board->backlight || now - step_t >= fade_step_ms())) {
 		uint32_t gone = now - fade_t;
-		int b = gone >= fade_ms ?
-				fade_to :
-				fade_from + (fade_to - fade_from) * (int)gone / (int)fade_ms;
+		int b = brightness_fade(fade_from, fade_to, gone, fade_ms);
 		if (b != fade_now) {
 			fade_now = b;
 			step_t = now;
@@ -499,7 +496,7 @@ static void ambient_backlight(void)
 {
 	static uint8_t shown;
 	int32_t lux = light_finish();
-	uint8_t code = lux < 0 ? board->backlight_aod_code : tsl2584_backlight_code((uint32_t)lux);
+	uint8_t code = brightness_aod_code(board->aod_curve, lux, board->backlight_aod_code);
 	if (code != shown)
 		log_printf("light: %ld lux, code %u\n", lux, code);
 	shown = code;
@@ -581,7 +578,7 @@ static bool lit_waits(enum screen_state want, uint32_t now)
 static uint8_t aod_level(void)
 {
 	unsigned pct = auto_brightness() ? board->panel.aod_auto_pct : 0;
-	return power_policy_aod_level(pct ? brightness_wanted() : 0, pct);
+	return brightness_aod_level(pct ? brightness_wanted() : 0, pct);
 }
 
 /* The panel is on, the face goes up at its own brightness. */
@@ -607,7 +604,7 @@ static void backlight_pick(int32_t lux, uint32_t now)
 {
 	lux_seen = lux;
 	lit = lit_is_fixed ? lit_fixed :
-			     power_policy_backlight(lux, setting_get(SETTING_BACKLIGHT_COLOR));
+			     brightness_backlight(lux, setting_get(SETTING_BACKLIGHT_COLOR));
 	log_printf("backlight: %ld lux after %lu ms, %u/%u %s\n", (long)lux,
 		   (unsigned long)(now - lux_t), lit.dbv, lit.pixel, lit.red ? "red" : "white");
 }

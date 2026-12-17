@@ -238,25 +238,6 @@ int main(void)
 	CHECK(tsl2584_next_mode(TSL2584_HIGH_LUX, 100) == TSL2584_HIGH_LUX);
 	CHECK(tsl2584_next_mode(TSL2584_HIGH_LUX, 99) == TSL2584_LOW_LUX);
 
-	/* The curve's ends and where its parts meet. */
-	CHECK(tsl2584_backlight_code(0) == 2);
-	CHECK(tsl2584_backlight_code(2) == 3);
-	CHECK(tsl2584_backlight_code(85) == 28);
-	CHECK(tsl2584_backlight_code(86) == 28);
-	CHECK(tsl2584_backlight_code(87) == 30);
-	CHECK(tsl2584_backlight_code(88) == 30);
-	CHECK(tsl2584_backlight_code(265) == 35);
-	CHECK(tsl2584_backlight_code(266) == 36);
-	CHECK(tsl2584_backlight_code(999) == 36);
-	CHECK(tsl2584_backlight_code(1000) == 36);
-	CHECK(tsl2584_backlight_code(2330) == 36);
-	CHECK(tsl2584_backlight_code(989168) == 36);
-	/* It only goes up and never passes the ambient maximum. */
-	for (uint32_t l = 1; l < 3000; l++) {
-		CHECK(tsl2584_backlight_code(l) >= tsl2584_backlight_code(l - 1));
-		CHECK(tsl2584_backlight_code(l) <= 36);
-	}
-
 	driver_test();
 	puts(failures ? "tsl2584_test: FAILED" : "tsl2584_test: ok");
 	return failures != 0;

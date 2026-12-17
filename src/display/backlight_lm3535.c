@@ -5,6 +5,7 @@
  * Off is code 0, the banks off and the line low. */
 #include "asteroid.h"
 #include "display/lm3535.h"
+#include "brightness_policy.h"
 
 #define BUS         (board->backlight_pins.i2c.bus)
 #define ADDR        (board->backlight_pins.i2c.addr)
@@ -22,6 +23,21 @@
 #define TRIM_VALUE   0x68
 #define REVISION_2   0x02
 #define REVISION_3   0x00
+
+/* The vendor's curve, with 86 and 87 lux moved to the ranges its own comment gives them. */
+static const struct lux_range aod_ranges[] = {
+	{ 86, { -44773, 6893285, 23168221 } },
+	{ 999, { -141, 358959, 274671182 } },
+	{ 2330, { -74, 529533, 37559974 } },
+};
+
+const struct lux_curve lm3535_aod_curve = {
+	.max_lux = 2330,
+	.den = 10000000,
+	.max_code = 36,
+	.ranges = ARRAY_SIZE(aod_ranges),
+	.range = aod_ranges,
+};
 
 static uint8_t revision;
 static bool lit;

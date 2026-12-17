@@ -30,41 +30,6 @@ static void nightstand(void)
 	CHECK(!nightstand_step(&w, false, 95, 100));
 }
 
-/* The backlight dims with the room, turns red in the dark when the
- * colour is automatic, and stays dark in bright light. */
-static void backlight(void)
-{
-	struct backlight dark = power_policy_backlight(0, BACKLIGHT_AUTO),
-			 dim = power_policy_backlight(30, BACKLIGHT_AUTO);
-	CHECK(dark.dbv && dark.red);
-	CHECK(dim.dbv > dark.dbv && !dim.red);
-	struct backlight floor = power_policy_backlight(BACKLIGHT_DARK_LUX, BACKLIGHT_AUTO);
-	CHECK(floor.dbv == dark.dbv && floor.red);
-	CHECK(!power_policy_backlight(BACKLIGHT_DARK_LUX + 1, BACKLIGHT_AUTO).red);
-	CHECK(!power_policy_backlight(5000, BACKLIGHT_AUTO).dbv);
-	CHECK(power_policy_backlight(30, BACKLIGHT_RED).red);
-	CHECK(!power_policy_backlight(0, BACKLIGHT_WHITE).red);
-	struct backlight none = power_policy_backlight(-1, BACKLIGHT_AUTO);
-	CHECK(none.dbv && !none.red);
-	struct backlight prev = power_policy_backlight(0, BACKLIGHT_WHITE);
-	for (int32_t lux = 1; lux < 2000; lux++) {
-		struct backlight b = power_policy_backlight(lux, BACKLIGHT_WHITE);
-		CHECK(!b.dbv || b.dbv * b.pixel >= prev.dbv * prev.pixel);
-		prev = b;
-	}
-}
-
-static void aod_level(void)
-{
-	CHECK(power_policy_aod_level(0, 0) == AOD_BRIGHTNESS * 255 / 100);
-	CHECK(power_policy_aod_level(100, 0) == AOD_BRIGHTNESS * 255 / 100);
-	CHECK(power_policy_aod_level(20, 60) == 30);
-	CHECK(power_policy_aod_level(20, 38) == 19);
-	CHECK(power_policy_aod_level(100, 60) == AOD_BRIGHTNESS * 255 / 100);
-	CHECK(power_policy_aod_level(4, 38) == 10);
-	CHECK(power_policy_aod_level(0, 60) == 10);
-}
-
 static void timeout(void)
 {
 	struct power_policy p = { .awake = true };
@@ -331,7 +296,6 @@ static void key_bounce(void)
 int main(void)
 {
 	aod();
-	aod_level();
 	unplug();
 	touches();
 	keys();
@@ -339,7 +303,6 @@ int main(void)
 	nightstand();
 	peek();
 	light();
-	backlight();
 	timeout();
 	requests();
 	charger();
