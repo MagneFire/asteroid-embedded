@@ -112,10 +112,12 @@ const void *fdt_prop(const void *fdt, const char *path, const char *name, uint32
 
 bool fdt_strlist_has(const char *list, uint32_t len, const char *s)
 {
+	size_t slen = strlen(s);
 	for (uint32_t i = 0; i < len;) {
-		if (!strcmp(list + i, s))
+		size_t n = strnlen(list + i, len - i);
+		if (n == slen && i + n < len && !memcmp(list + i, s, n))
 			return true;
-		i += strnlen(list + i, len - i) + 1;
+		i += n + 1;
 	}
 	return false;
 }

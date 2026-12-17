@@ -364,6 +364,11 @@ int main(int argc, char **argv)
 		CHECK(fdt_bootarg(line, sizeof line, "b=", v, sizeof v) == 0 && !v[0]);
 		CHECK(fdt_bootarg(line, sizeof line, "c=", v, sizeof v) == 0 && !v[0]);
 		CHECK(fdt_bootarg(line, 3, "xa=", v, sizeof v) == 0);
+		static const char list[] = { 'a', 0, 'b', 'c', 0, 'd', 'e' };
+		CHECK(fdt_strlist_has(list, sizeof list, "a") &&
+		      fdt_strlist_has(list, sizeof list, "bc"));
+		CHECK(!fdt_strlist_has(list, sizeof list, "de") &&
+		      !fdt_strlist_has(list, sizeof list, "b"));
 	}
 
 	/* The PMIC charger stays off on smelt. */
