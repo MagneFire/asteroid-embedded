@@ -2,6 +2,7 @@
 #define CONSOLE_H
 #include <stddef.h>
 #include <stdbool.h>
+#include <stdint.h>
 
 void console_init(void);
 void console_input(const char *buf, size_t n);
@@ -13,6 +14,16 @@ void console_attach(void (*out)(const char *s, size_t n, void *ctx), size_t (*ro
 void console_detach(void);
 bool console_busy(void);
 void console_poll(void);
+
+struct console_command {
+	const char *name, *usage;
+	void (*fn)(const char *args);
+};
+
+/* A command's output, and the parsing the commands share. */
+void console_say(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+const char *console_skip_spaces(const char *p);
+bool console_parse_num(const char **p, int base, uint32_t *v);
 
 /* For the command being run: fn runs on each later pass of the main
  * loop until it returns false; the prompt or done comes after that. */

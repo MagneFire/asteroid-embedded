@@ -42,11 +42,6 @@
 typedef void (*out_fn)(const char *s, size_t n, void *ctx);
 typedef size_t (*room_fn)(void *ctx);
 
-struct command {
-	const char *name, *usage;
-	void (*fn)(const char *args);
-};
-
 static char line[LINE_LEN];
 static size_t line_len;
 static bool last_cr;
@@ -118,7 +113,7 @@ static void term_emit(const char *s, size_t n)
 	emit_to(term_out, term_ctx, term_echo, s, n);
 }
 
-static void __attribute__((format(printf, 1, 2))) say(const char *fmt, ...)
+void console_say(const char *fmt, ...)
 {
 	char buf[192];
 	va_list ap;
@@ -131,16 +126,16 @@ static void __attribute__((format(printf, 1, 2))) say(const char *fmt, ...)
 		emit(buf, (size_t)n);
 }
 
-static const char *skip_spaces(const char *p)
+const char *console_skip_spaces(const char *p)
 {
 	while (*p == ' ' || *p == '\t')
 		p++;
 	return p;
 }
 
-static bool parse_num(const char **p, int base, uint32_t *v)
+bool console_parse_num(const char **p, int base, uint32_t *v)
 {
-	const char *s = skip_spaces(*p);
+	const char *s = console_skip_spaces(*p);
 	char *end;
 	if (!*s)
 		return false;
@@ -151,28 +146,6 @@ static bool parse_num(const char **p, int base, uint32_t *v)
 	return true;
 }
 
-static void cmd_help(const char *args);
-
-static void cmd_status(const char *args)
-{
-	uint32_t ms = time_ms();
-	say("uptime %lu.%03lu s\n", ms / 1000, ms % 1000);
-	say("build %s\n", build_id);
-	say("board %s (by %s)\n", board->name, board_detected_by);
-	if (boot_args())
-		say("bootargs%s\n", boot_args());
-	say("timer ticks %lu\n", timer_ticks());
-	say("display frames %lu\n", display_frames());
-	say("battery %lu mV\n", batt_mv());
-	say("charger %s\n", batt_status());
-	say("rtc %lu\n", rtc_read());
-}
-
-static void log_out(const char *s, size_t n, void *ctx)
-{
-	emit(s, n);
-}
-
 /* How much the sink takes now: at most a few KiB per pass, half of it
  * where newlines turn into CRLF. */
 static size_t sink_room(void)
@@ -181,6 +154,28 @@ static size_t sink_room(void)
 	if (r > 4096)
 		r = 4096;
 	return cur_crlf ? r / 2 : r;
+}
+
+static void cmd_help(const char *args);
+
+static void cmd_status(const char *args)
+{
+	uint32_t ms = time_ms();
+	console_say("uptime %lu.%03lu s\n", ms / 1000, ms % 1000);
+	console_say("build %s\n", build_id);
+	console_say("board %s (by %s)\n", board->name, board_detected_by);
+	if (boot_args())
+		console_say("bootargs%s\n", boot_args());
+	console_say("timer ticks %lu\n", timer_ticks());
+	console_say("display frames %lu\n", display_frames());
+	console_say("battery %lu mV\n", batt_mv());
+	console_say("charger %s\n", batt_status());
+	console_say("rtc %lu\n", rtc_read());
+}
+
+static void log_out(const char *s, size_t n, void *ctx)
+{
+	emit(s, n);
 }
 
 /* A sink that takes nothing for this long (a host that stopped reading)
@@ -211,8 +206,8 @@ static bool log_more(void)
 static void cmd_log(const char *args)
 {
 	uint32_t n = 20;
-	if (*args && !parse_num(&args, 10, &n)) {
-		say("usage: log [lines] [pattern]\n");
+	if (*args && !console_parse_num(&args, 10, &n)) {
+		console_say("usage: log [lines] [pattern]\n");
 		return;
 	}
 	while (*args == ' ')
@@ -230,7 +225,7 @@ static void cmd_log(const char *args)
 static void cmd_reboot(const char *args)
 {
 	reboot_to_bootloader = !strcmp(args, "bootloader");
-	say("rebooting\n");
+	console_say("rebooting\n");
 	reboot();
 }
 
@@ -238,21 +233,22 @@ static void cmd_dload(const char *args)
 {
 	bool on = !strcmp(args, "on");
 	if (!on && strcmp(args, "off")) {
-		say("usage: dload on|off\n");
+		console_say("usage: dload on|off\n");
 		return;
 	}
 	int r = soc_dload_mode(on);
 	if (r)
-		say("dload: failed (%d)\n", r);
+		console_say("dload: failed (%d)\n", r);
 	else
-		say("dload: %s\n", on ? "a reset now stops in the memory dump mode" : "off");
+		console_say("dload: %s\n",
+			    on ? "a reset now stops in the memory dump mode" : "off");
 }
 
 static void cmd_bright(const char *args)
 {
 	uint32_t v;
-	if (!parse_num(&args, 10, &v) || v > 255) {
-		say("usage: bright <0-255>\n");
+	if (!console_parse_num(&args, 10, &v) || v > 255) {
+		console_say("usage: bright <0-255>\n");
 		return;
 	}
 	display_set_brightness((uint8_t)v);
@@ -269,26 +265,27 @@ static void cmd_dcs(const char *args)
 		bool on = !strcmp(args + 3, "on");
 		display_active();
 		dsi_low_power(on);
-		say("dcs: commands in %s\n",
-		    on || board->panel.lp_all ? "low power mode" : "high speed mode");
+		console_say("dcs: commands in %s\n",
+			    on || board->panel.lp_all ? "low power mode" : "high speed mode");
 		return;
 	}
 	if (!strncmp(args, "keep ", 5) && (!strcmp(args + 5, "on") || !strcmp(args + 5, "off"))) {
 		display_panel_kept = !strcmp(args + 5, "on");
-		say("dcs: panel %s while the screen is off\n",
-		    display_panel_kept ? "kept on" : "switched off");
+		console_say("dcs: panel %s while the screen is off\n",
+			    display_panel_kept ? "kept on" : "switched off");
 		return;
 	}
-	while (*skip_spaces(args) && n < sizeof b && parse_num(&args, 16, &v) && v <= 0xff)
+	while (*console_skip_spaces(args) && n < sizeof b && console_parse_num(&args, 16, &v) &&
+	       v <= 0xff)
 		b[n++] = (uint8_t)v;
-	if (!n || *skip_spaces(args)) {
-		say("usage: dcs <cmd> [<byte>...], in hex, at most %u bytes\n",
-		    (unsigned)sizeof b - 1);
+	if (!n || *console_skip_spaces(args)) {
+		console_say("usage: dcs <cmd> [<byte>...], in hex, at most %u bytes\n",
+			    (unsigned)sizeof b - 1);
 		return;
 	}
 	display_active();
 	int r = dsi_dcs_write(b[0], b + 1, n - 1);
-	say("dcs %02x, %u bytes: %d\n", b[0], n - 1, r);
+	console_say("dcs %02x, %u bytes: %d\n", b[0], n - 1, r);
 }
 
 /* backlight [peek | auto | <brightness> <pixel> white|red | lux [off]]:
@@ -300,7 +297,7 @@ static void cmd_backlight(const char *args)
 	struct backlight b;
 	uint32_t dbv, pixel;
 	if (!power_has_tilt_light()) {
-		say("backlight: only behind a hub's display or hands\n");
+		console_say("backlight: only behind a hub's display or hands\n");
 		return;
 	}
 	if (!strcmp(args, "peek")) {
@@ -308,20 +305,22 @@ static void cmd_backlight(const char *args)
 	} else if (!strcmp(args, "auto")) {
 		power_backlight_fix(NULL);
 	} else if (!strncmp(args, "lux", 3) && !board->light) {
-		say("backlight: no light sensor\n");
+		console_say("backlight: no light sensor\n");
 		return;
 	} else if (!strcmp(args, "lux")) {
 		light_keep(true);
 		light_start();
-		say("lux %ld\n", (long)light_finish());
+		console_say("lux %ld\n", (long)light_finish());
 		return;
 	} else if (!strcmp(args, "lux off")) {
 		light_keep(false);
 		return;
 	} else if (*args) {
-		if (!parse_num(&args, 10, &dbv) || dbv > 255 || !parse_num(&args, 10, &pixel) ||
-		    pixel > 255 || (strcmp(args, " white") && strcmp(args, " red"))) {
-			say("usage: backlight [peek | auto | <brightness> <pixel> white|red | lux [off]]\n");
+		if (!console_parse_num(&args, 10, &dbv) || dbv > 255 ||
+		    !console_parse_num(&args, 10, &pixel) || pixel > 255 ||
+		    (strcmp(args, " white") && strcmp(args, " red"))) {
+			console_say(
+				"usage: backlight [peek | auto | <brightness> <pixel> white|red | lux [off]]\n");
 			return;
 		}
 		b = (struct backlight){ .dbv = (uint8_t)dbv,
@@ -330,27 +329,27 @@ static void cmd_backlight(const char *args)
 		power_backlight_fix(&b);
 	}
 	int32_t lux = power_backlight_seen(&b);
-	say("last %ld lux: %u/%u %s\n", (long)lux, b.dbv, b.pixel, b.red ? "red" : "white");
+	console_say("last %ld lux: %u/%u %s\n", (long)lux, b.dbv, b.pixel, b.red ? "red" : "white");
 }
 
 static void cmd_light(const char *args)
 {
-	light_command(args, say);
+	light_command(args, console_say);
 }
 
 /* The compass without its app, and its heading. */
 static void cmd_compass(const char *args)
 {
 	if (!hub_has_compass()) {
-		say("compass: none on this watch\n");
+		console_say("compass: none on this watch\n");
 		return;
 	}
 	if (!strncmp(args, "on", 2) || !strncmp(args, "off", 3))
 		hub_compass_on(args[1] == 'n');
 	float deg = 0;
 	int acc = hub_heading(&deg);
-	say("compass: heading %d, accuracy %d\n", acc < 0 ? -1 : (int)deg, acc);
-	hub_status(say);
+	console_say("compass: heading %d, accuracy %d\n", acc < 0 ? -1 : (int)deg, acc);
+	hub_status(console_say);
 }
 
 static void cmd_hands(const char *args)
@@ -365,12 +364,12 @@ static void cmd_hands(const char *args)
 			args++;
 		bool ccw = !strncmp(args, "ccw", 3);
 		if (!ccw && strncmp(args, "cw", 2)) {
-			say("usage: hands cal minute|hour cw|ccw [steps]\n");
+			console_say("usage: hands cal minute|hour cw|ccw [steps]\n");
 			return;
 		}
 		args += ccw ? 3 : 2;
-		if (*args && (!parse_num(&args, 10, &steps) || steps < 1 || steps > 179)) {
-			say("hands: 1 to 179 steps\n");
+		if (*args && (!console_parse_num(&args, 10, &steps) || steps < 1 || steps > 179)) {
+			console_say("hands: 1 to 179 steps\n");
 			return;
 		}
 		hands_calibrate(hr, ccw, (uint8_t)steps);
@@ -378,13 +377,14 @@ static void cmd_hands(const char *args)
 		hands_aside(true);
 	else if (!strncmp(args, "time", 4))
 		hands_aside(false);
-	else if (*args && (!parse_num(&args, 10, &minute) || !parse_num(&args, 10, &hour) ||
-			   minute > 179 || hour > 179)) {
-		say("usage: hands [aside | time | <minute> <hour> | cal minute|hour cw|ccw [steps]]\n");
+	else if (*args && (!console_parse_num(&args, 10, &minute) ||
+			   !console_parse_num(&args, 10, &hour) || minute > 179 || hour > 179)) {
+		console_say(
+			"usage: hands [aside | time | <minute> <hour> | cal minute|hour cw|ccw [steps]]\n");
 		return;
 	} else if (*args)
 		hands_move((uint8_t)minute, (uint8_t)hour);
-	hands_status(say);
+	hands_status(console_say);
 }
 
 static void cmd_sleep(const char *args)
@@ -402,13 +402,13 @@ static void cmd_awake(const char *args)
 {
 	bool on = !strcmp(args, "on");
 	if (!on && strcmp(args, "off")) {
-		say("usage: awake on|off\n");
+		console_say("usage: awake on|off\n");
 		return;
 	}
 	power_keep_awake(on);
 	if (on)
 		power_request(false);
-	say("awake %s\n", on ? "held" : "released");
+	console_say("awake %s\n", on ? "held" : "released");
 }
 
 /* idle wfi|core|gdhs|cluster: the deepest idle state, for comparing them;
@@ -419,17 +419,17 @@ static void cmd_idle(const char *args)
 	static const char *const names[] = { "wfi", "core", "gdhs", "cluster" };
 #ifdef SOC_IDLE_STATUS
 	if (!*args) {
-		cpu_idle_status(say);
+		cpu_idle_status(console_say);
 		return;
 	}
 #endif
 	for (unsigned i = 0; i < ARRAY_SIZE(names); i++)
 		if (!strcmp(args, names[i])) {
 			cpu_idle_limit((enum idle_level)i);
-			say("idle down to %s\n", names[i]);
+			console_say("idle down to %s\n", names[i]);
 			return;
 		}
-	say("usage: idle wfi|core|gdhs|cluster\n");
+	console_say("usage: idle wfi|core|gdhs|cluster\n");
 }
 
 /* rotate [0|90|180|270|auto]: turns the screen as in nightstand mode,
@@ -439,13 +439,13 @@ static void cmd_rotate(const char *args)
 	if (*args) {
 		uint32_t a;
 		bool any = !strcmp(args, "auto");
-		if (!any && (!parse_num(&args, 10, &a) || a % 90 || a >= 360)) {
-			say("usage: rotate [0|90|180|270|auto]\n");
+		if (!any && (!console_parse_num(&args, 10, &a) || a % 90 || a >= 360)) {
+			console_say("usage: rotate [0|90|180|270|auto]\n");
 			return;
 		}
 		rotation_hold(any ? -1 : (int)a, time_ms());
 	}
-	say("rotation %d\n", rotation_angle());
+	console_say("rotation %d\n", rotation_angle());
 }
 
 static void cmd_set(const char *args)
@@ -459,19 +459,19 @@ static void cmd_set(const char *args)
 			continue;
 		const char *p = args + n;
 		if (*args && *p) {
-			if (!parse_num(&p, 10, &v) || v > 255) {
-				say("usage: set [name [value]]\n");
+			if (!console_parse_num(&p, 10, &v) || v > 255) {
+				console_say("usage: set [name [value]]\n");
 				return;
 			}
 			setting_set((enum setting)i, (int)v);
 			settings_flush();
 			settings_changed();
 		}
-		say("%s %d\n", name, setting_get((enum setting)i));
+		console_say("%s %d\n", name, setting_get((enum setting)i));
 		found = true;
 	}
 	if (!found)
-		say("set: no setting %s\n", args);
+		console_say("set: no setting %s\n", args);
 }
 
 static void cmd_aod(const char *args)
@@ -483,14 +483,14 @@ static void cmd_aod(const char *args)
 	} else if (!strcmp(args, "draw")) {
 		power_ambient_redraw();
 	} else if (*args)
-		say("usage: aod [on|off|draw]\n");
-	say("aod %s\n", setting_get(SETTING_AOD) ? "on" : "off");
+		console_say("usage: aod [on|off|draw]\n");
+	console_say("aod %s\n", setting_get(SETTING_AOD) ? "on" : "off");
 }
 
 /* Whole seconds, in ms, up to what the off-wrist still time can count. */
 static bool parse_secs(const char **p, uint32_t *ms)
 {
-	const char *s = skip_spaces(*p);
+	const char *s = console_skip_spaces(*p);
 	uint32_t v = 0;
 	if (*s < '0' || *s > '9')
 		return false;
@@ -512,18 +512,20 @@ static void cmd_offwrist(const char *args)
 {
 	static const char *const states[] = { "auto", "active", "idle", "deep" };
 	if (!strncmp(args, "force ", 6))
-		args = skip_spaces(args + 6);
+		args = console_skip_spaces(args + 6);
 	if (!strncmp(args, "timeout", 7) && (!args[7] || args[7] == ' ')) {
 		const char *p = args + 7;
 		uint32_t idle, deep;
 		bool ok = parse_secs(&p, &idle) && idle >= 1000;
 		/* Without a deep time it stays at its default, or the idle time if later. */
-		if (ok && !*skip_spaces(p))
+		if (ok && !*console_skip_spaces(p))
 			deep = idle > OFF_WRIST_DEEP_MS ? idle : OFF_WRIST_DEEP_MS;
 		else
-			ok = ok && parse_secs(&p, &deep) && deep >= idle && !*skip_spaces(p);
+			ok = ok && parse_secs(&p, &deep) && deep >= idle &&
+			     !*console_skip_spaces(p);
 		if (!ok) {
-			say("usage: offwrist timeout <idle s, 1 or more> [deep s, idle s or more]\n");
+			console_say(
+				"usage: offwrist timeout <idle s, 1 or more> [deep s, idle s or more]\n");
 			return;
 		}
 		power_off_wrist_timeouts(idle, deep);
@@ -532,61 +534,62 @@ static void cmd_offwrist(const char *args)
 		for (i = 0; i < 4 && strcmp(args, states[i]); i++)
 			;
 		if (i == 4) {
-			say("usage: offwrist [auto|active|idle|deep | force <state> | timeout <idle s> [deep s]]\n");
+			console_say(
+				"usage: offwrist [auto|active|idle|deep | force <state> | timeout <idle s> [deep s]]\n");
 			return;
 		}
 		power_off_wrist_force((int)i - 1);
 	}
-	power_off_wrist_status(say);
+	power_off_wrist_status(console_say);
 }
 
 static void cmd_rtc(const char *args)
 {
 	uint32_t v;
 	if (*args) {
-		if (!parse_num(&args, 10, &v)) {
-			say("usage: rtc [seconds]\n");
+		if (!console_parse_num(&args, 10, &v)) {
+			console_say("usage: rtc [seconds]\n");
 			return;
 		}
 		rtc_write(v);
 		hub_set_time();
 		hands_set_time();
 	}
-	say("rtc %lu\n", rtc_read());
+	console_say("rtc %lu\n", rtc_read());
 }
 
 #ifndef SOC_SIM
 static void cmd_mem(const char *args)
 {
 	uint32_t addr, words = 1, val;
-	if (!parse_num(&args, 16, &addr)) {
-		say("usage: mem <hex addr> [words | = <hex word>]\n");
+	if (!console_parse_num(&args, 16, &addr)) {
+		console_say("usage: mem <hex addr> [words | = <hex word>]\n");
 		return;
 	}
 	addr &= ~3u;
-	args = skip_spaces(args);
+	args = console_skip_spaces(args);
 	if (*args == '=') {
 		args++;
-		if (!parse_num(&args, 16, &val) || *skip_spaces(args)) {
-			say("usage: mem <hex addr> = <hex word>\n");
+		if (!console_parse_num(&args, 16, &val) || *console_skip_spaces(args)) {
+			console_say("usage: mem <hex addr> = <hex word>\n");
 			return;
 		}
 		writel(val, addr);
-		say("%08lx: %08lx\n", addr, readl(addr));
+		console_say("%08lx: %08lx\n", addr, readl(addr));
 		return;
 	}
-	if (*args && !parse_num(&args, 0, &words)) {
-		say("usage: mem <hex addr> [words | = <hex word>]\n");
+	if (*args && !console_parse_num(&args, 0, &words)) {
+		console_say("usage: mem <hex addr> [words | = <hex word>]\n");
 		return;
 	}
 	if (words > 1024)
 		words = 1024;
 	for (uint32_t i = 0; i < words; i++) {
 		if (i % 4 == 0)
-			say("%08lx:", addr + i * 4);
-		say(" %08lx", readl(addr + i * 4));
+			console_say("%08lx:", addr + i * 4);
+		console_say(" %08lx", readl(addr + i * 4));
 		if (i % 4 == 3 || i + 1 == words)
-			say("\n");
+			console_say("\n");
 	}
 }
 #endif
@@ -594,33 +597,34 @@ static void cmd_mem(const char *args)
 static void cmd_pmic(const char *args)
 {
 	uint32_t addr, count = 1, val;
-	if (!parse_num(&args, 16, &addr) || addr > PMIC_ADDR_MAX) {
-		say("usage: pmic <hex addr> [bytes | = <hex byte>]\n");
+	if (!console_parse_num(&args, 16, &addr) || addr > PMIC_ADDR_MAX) {
+		console_say("usage: pmic <hex addr> [bytes | = <hex byte>]\n");
 		return;
 	}
-	args = skip_spaces(args);
+	args = console_skip_spaces(args);
 	if (*args == '=') {
 		args++;
-		if (!parse_num(&args, 16, &val) || val > 255 || *skip_spaces(args)) {
-			say("usage: pmic <hex addr> = <hex byte>\n");
+		if (!console_parse_num(&args, 16, &val) || val > 255 ||
+		    *console_skip_spaces(args)) {
+			console_say("usage: pmic <hex addr> = <hex byte>\n");
 			return;
 		}
 		pmic_write(addr, (uint8_t)val);
-		say("%05lx: %02x\n", addr, pmic_read(addr));
+		console_say("%05lx: %02x\n", addr, pmic_read(addr));
 		return;
 	}
-	if (*args && !parse_num(&args, 0, &count)) {
-		say("usage: pmic <hex addr> [bytes | = <hex byte>]\n");
+	if (*args && !console_parse_num(&args, 0, &count)) {
+		console_say("usage: pmic <hex addr> [bytes | = <hex byte>]\n");
 		return;
 	}
 	if (count > 256)
 		count = 256;
 	for (uint32_t i = 0; i < count; i++) {
 		if (i % 16 == 0)
-			say("%05lx:", addr + i);
-		say(" %02x", pmic_read(addr + i));
+			console_say("%05lx:", addr + i);
+		console_say(" %02x", pmic_read(addr + i));
 		if (i % 16 == 15 || i + 1 == count)
-			say("\n");
+			console_say("\n");
 	}
 }
 
@@ -628,20 +632,20 @@ static void cmd_pmic(const char *args)
 static void cmd_ldo(const char *args)
 {
 	uint32_t n, uv;
-	if (!parse_num(&args, 10, &n)) {
-		say("usage: ldo <n> <uV> | off\n");
+	if (!console_parse_num(&args, 10, &n)) {
+		console_say("usage: ldo <n> <uV> | off\n");
 		return;
 	}
-	args = skip_spaces(args);
+	args = console_skip_spaces(args);
 	if (!strncmp(args, "off", 3)) {
-		say("ldo %lu off: %d\n", n, regulator_off(n));
+		console_say("ldo %lu off: %d\n", n, regulator_off(n));
 		return;
 	}
-	if (!parse_num(&args, 10, &uv)) {
-		say("usage: ldo <n> <uV> | off\n");
+	if (!console_parse_num(&args, 10, &uv)) {
+		console_say("usage: ldo <n> <uV> | off\n");
 		return;
 	}
-	say("ldo %lu %lu uV: %d\n", n, uv, regulator_on(n, uv));
+	console_say("ldo %lu %lu uV: %d\n", n, uv, regulator_on(n, uv));
 }
 
 /* One pin: its configuration word, as the SoC has it, and level, or
@@ -649,21 +653,21 @@ static void cmd_ldo(const char *args)
 static void cmd_gpio(const char *args)
 {
 	uint32_t n, v;
-	if (!parse_num(&args, 0, &n) || n >= GPIO_COUNT) {
-		say("usage: gpio <pin> [= 0|1]\n");
+	if (!console_parse_num(&args, 0, &n) || n >= GPIO_COUNT) {
+		console_say("usage: gpio <pin> [= 0|1]\n");
 		return;
 	}
-	args = skip_spaces(args);
+	args = console_skip_spaces(args);
 	if (*args == '=') {
 		args++;
-		if (!parse_num(&args, 0, &v) || v > 1 || *skip_spaces(args)) {
-			say("usage: gpio <pin> = 0|1\n");
+		if (!console_parse_num(&args, 0, &v) || v > 1 || *console_skip_spaces(args)) {
+			console_say("usage: gpio <pin> = 0|1\n");
 			return;
 		}
 		gpio_config(n, 0, GPIO_OUTPUT, GPIO_PULL_NONE, 2);
 		gpio_set(n, v);
 	}
-	say("gpio %lu: cfg %08lx level %u\n", n, gpio_raw_config(n), gpio_get(n));
+	console_say("gpio %lu: cfg %08lx level %u\n", n, gpio_raw_config(n), gpio_get(n));
 }
 
 #ifdef PMIC_VADC
@@ -673,18 +677,18 @@ static void cmd_gpio(const char *args)
 static void cmd_vadc(const char *args)
 {
 	uint32_t chan;
-	if (!parse_num(&args, 0, &chan) || chan > 255) {
-		say("usage: vadc <channel>\n");
+	if (!console_parse_num(&args, 0, &chan) || chan > 255) {
+		console_say("usage: vadc <channel>\n");
 		return;
 	}
 	int c625 = pmic_vadc_raw(9, 0), c1250 = pmic_vadc_raw(10, 0),
 	    raw = pmic_vadc_raw((uint8_t)chan, 2);
 	if (c625 < 0 || c1250 <= c625 || raw < 0) {
-		say("vadc: no reading (%d %d %d)\n", c625, c1250, raw);
+		console_say("vadc: no reading (%d %d %d)\n", c625, c1250, raw);
 		return;
 	}
 	int32_t mv = 625 + (int32_t)(raw - c625) * 625 / (c1250 - c625);
-	say("vadc %lu: raw %d, %ld mV at the pin\n", chan, raw, mv);
+	console_say("vadc %lu: raw %d, %ld mV at the pin\n", chan, raw, mv);
 }
 #endif
 
@@ -705,22 +709,22 @@ static void cmd_gauge(const char *args)
 	uint32_t reg;
 #ifdef SOC_PM660
 	if (board->battery_driver == &battery_pm660) {
-		pm660_gauge_command(skip_spaces(args), say);
+		pm660_gauge_command(console_skip_spaces(args), console_say);
 		return;
 	}
 #endif
 #ifdef SOC_PMU_GAUGE
 	if (!has_max17050()) {
-		bcmpmu_gauge_command(args, say);
+		bcmpmu_gauge_command(args, console_say);
 		return;
 	}
 #endif
 	if (has_max17050() && !strcmp(args, "load")) {
-		say("gauge: cell model %s\n", gauge_model_load() ? "loaded" : "not loaded");
+		console_say("gauge: cell model %s\n", gauge_model_load() ? "loaded" : "not loaded");
 		return;
 	}
-	if (!has_max17050() || !parse_num(&args, 16, &reg)) {
-		say("usage: gauge <reg>... | load (hex, MAX17050 only)\n");
+	if (!has_max17050() || !console_parse_num(&args, 16, &reg)) {
+		console_say("usage: gauge <reg>... | load (hex, MAX17050 only)\n");
 		return;
 	}
 	do {
@@ -729,10 +733,10 @@ static void cmd_gauge(const char *args)
 				      i2c_xfer(board->gauge.i2c.bus, board->gauge.i2c.addr, &r, 1,
 					       b, 2);
 		if (ret)
-			say("%02lx: error %d\n", reg, ret);
+			console_say("%02lx: error %d\n", reg, ret);
 		else
-			say("%02lx: %04x\n", reg, b[0] | b[1] << 8);
-	} while (parse_num(&args, 16, &reg));
+			console_say("%02lx: %04x\n", reg, b[0] | b[1] << 8);
+	} while (console_parse_num(&args, 16, &reg));
 }
 
 /* Reads registers of a chip no driver has, for a board being brought up:
@@ -741,27 +745,29 @@ static void cmd_i2c(const char *args)
 {
 	uint32_t v[6], n = 1;
 	for (unsigned i = 0; i < 6; i++)
-		if (!parse_num(&args, i >= 4 ? 16 : 10, &v[i])) {
-			say("usage: i2c <bus> <sda> <scl> <func> <addr> <reg> [bytes] (addr, reg hex)\n");
+		if (!console_parse_num(&args, i >= 4 ? 16 : 10, &v[i])) {
+			console_say(
+				"usage: i2c <bus> <sda> <scl> <func> <addr> <reg> [bytes] (addr, reg hex)\n");
 			return;
 		}
-	parse_num(&args, 10, &n);
+	console_parse_num(&args, 10, &n);
 	uint8_t reg = (uint8_t)v[5], b[16];
 	if (n < 1 || n > sizeof b || v[4] > 0x7f || v[5] > 0xff) {
-		say("i2c: up to %u bytes, 7-bit address, 8-bit register\n", (unsigned)sizeof b);
+		console_say("i2c: up to %u bytes, 7-bit address, 8-bit register\n",
+			    (unsigned)sizeof b);
 		return;
 	}
 	int r = i2c_init(v[0], v[1], v[2], v[3], 100000);
 	if (!r)
 		r = i2c_xfer(v[0], (uint8_t)v[4], &reg, 1, b, n);
 	if (r) {
-		say("i2c: bus %lu addr %02lx reg %02lx: error %d\n", v[0], v[4], v[5], r);
+		console_say("i2c: bus %lu addr %02lx reg %02lx: error %d\n", v[0], v[4], v[5], r);
 		return;
 	}
-	say("i2c: bus %lu addr %02lx reg %02lx:", v[0], v[4], v[5]);
+	console_say("i2c: bus %lu addr %02lx reg %02lx:", v[0], v[4], v[5]);
 	for (unsigned i = 0; i < n; i++)
-		say(" %02x", b[i]);
-	say("\n");
+		console_say(" %02x", b[i]);
+	console_say("\n");
 }
 
 #ifdef PMIC_VADC
@@ -770,7 +776,7 @@ static void cmd_i2c(const char *args)
 #ifdef SOC_WCNSS
 static void cmd_wcnss(const char *args)
 {
-	wcnss_command(skip_spaces(args), say);
+	wcnss_command(console_skip_spaces(args), console_say);
 }
 #endif
 
@@ -778,14 +784,15 @@ static void cmd_spi(const char *args)
 {
 	uint32_t v[7], n = 1;
 	for (unsigned i = 0; i < 7; i++)
-		if (!parse_num(&args, i == 6 ? 16 : 10, &v[i])) {
-			say("usage: spi <qup> <mosi> <miso> <clk> <cs> <func> <reg> [bytes] (reg hex)\n");
+		if (!console_parse_num(&args, i == 6 ? 16 : 10, &v[i])) {
+			console_say(
+				"usage: spi <qup> <mosi> <miso> <clk> <cs> <func> <reg> [bytes] (reg hex)\n");
 			return;
 		}
-	parse_num(&args, 10, &n);
+	console_parse_num(&args, 10, &n);
 	uint8_t tx[17] = { (uint8_t)(v[6] | 0x80) }, rx[17];
 	if (n < 1 || n > sizeof rx - 1 || v[6] > 0x7f) {
-		say("spi: up to %u bytes, 7-bit register\n", (unsigned)sizeof rx - 1);
+		console_say("spi: up to %u bytes, 7-bit register\n", (unsigned)sizeof rx - 1);
 		return;
 	}
 	const uint8_t pins[3] = { (uint8_t)v[1], (uint8_t)v[2], (uint8_t)v[3] };
@@ -798,13 +805,13 @@ static void cmd_spi(const char *args)
 		gpio_set(v[4], 1);
 	}
 	if (r) {
-		say("spi: qup %lu reg %02lx: error %d\n", v[0], v[6], r);
+		console_say("spi: qup %lu reg %02lx: error %d\n", v[0], v[6], r);
 		return;
 	}
-	say("spi: qup %lu reg %02lx:", v[0], v[6]);
+	console_say("spi: qup %lu reg %02lx:", v[0], v[6]);
 	for (unsigned i = 0; i < n; i++)
-		say(" %02x", rx[i + 1]);
-	say("\n");
+		console_say(" %02x", rx[i + 1]);
+	console_say("\n");
 }
 #endif
 
@@ -823,18 +830,18 @@ static bool parse_bdaddr(const char *s, uint8_t a[6])
 
 static void say_addr(const char *what, const uint8_t *a, unsigned type)
 {
-	say("%s%02x:%02x:%02x:%02x:%02x:%02x (type %u)\n", what, a[5], a[4], a[3], a[2], a[1], a[0],
-	    type);
+	console_say("%s%02x:%02x:%02x:%02x:%02x:%02x (type %u)\n", what, a[5], a[4], a[3], a[2],
+		    a[1], a[0], type);
 }
 
 static void bt_adv_say(const struct bt_status *s)
 {
 	static const char *const tiers[] = { "fast", "slow", "idle", "fixed" };
-	say("advertising %s, %u-%u ms", tiers[s->adv.tier], s->adv.itvl_min * 5u / 8,
-	    s->adv.itvl_max * 5u / 8);
+	console_say("advertising %s, %u-%u ms", tiers[s->adv.tier], s->adv.itvl_min * 5u / 8,
+		    s->adv.itvl_max * 5u / 8);
 	if (s->adv_fast_ms)
-		say(", fast for %lu ms more", s->adv_fast_ms);
-	say(s->state == BT_HOST_ADVERTISING ? "\n" : " (once advertising)\n");
+		console_say(", fast for %lu ms more", s->adv_fast_ms);
+	console_say(s->state == BT_HOST_ADVERTISING ? "\n" : " (once advertising)\n");
 }
 
 static void bt_status_say(void)
@@ -843,23 +850,25 @@ static void bt_status_say(void)
 					      "failed to sync" };
 	struct bt_status s;
 	bt_host_status(&s);
-	say("bt: chip %s, host %s%s, %lu resets\n", bt_running() ? "up" : "off", states[s.state],
-	    s.synced ? " (synced)" : "", s.resets);
+	console_say("bt: chip %s, host %s%s, %lu resets\n", bt_running() ? "up" : "off",
+		    states[s.state], s.synced ? " (synced)" : "", s.resets);
 	if (s.connected) {
 		say_addr("peer ", s.peer, s.peer_type);
-		say("encrypted %u, authenticated %u, bonded %u, interval %u x 1.25 ms, latency %u, timeout %u x 10 ms, "
-		    "mtu %u\n",
-		    s.encrypted, s.authenticated, s.bonded, s.interval, s.latency, s.timeout,
-		    s.mtu);
+		console_say(
+			"encrypted %u, authenticated %u, bonded %u, interval %u x 1.25 ms, latency %u, timeout %u x 10 ms, "
+			"mtu %u\n",
+			s.encrypted, s.authenticated, s.bonded, s.interval, s.latency, s.timeout,
+			s.mtu);
 	}
-	say("bonded peers %u, key store \"%s\"\n", s.bonds, s.kv);
+	console_say("bonded peers %u, key store \"%s\"\n", s.bonds, s.kv);
 	for (unsigned i = 0; i < s.bonds && i < ARRAY_SIZE(s.bond_addr); i++)
 		say_addr("  ", s.bond_addr[i], s.bond_type[i]);
-	say("hci %lu commands, %lu events, acl %lu out, %lu in, %lu dropped, %lu tx errors\n",
-	    s.transport.commands, s.transport.events, s.transport.acl_out, s.transport.acl_in,
-	    s.transport.dropped, s.transport.tx_errors);
+	console_say(
+		"hci %lu commands, %lu events, acl %lu out, %lu in, %lu dropped, %lu tx errors\n",
+		s.transport.commands, s.transport.events, s.transport.acl_out, s.transport.acl_in,
+		s.transport.dropped, s.transport.tx_errors);
 	if (s.next_ms != UINT32_MAX)
-		say("next host timer in %lu ms\n", s.next_ms);
+		console_say("next host timer in %lu ms\n", s.next_ms);
 	if (!s.connected)
 		bt_adv_say(&s);
 }
@@ -875,7 +884,7 @@ static void cmd_bt(const char *args)
 	}
 	if (!strncmp(args, "params", 6) && (!args[6] || args[6] == ' ')) {
 		struct bt_params p;
-		const char *a = skip_spaces(args + 6);
+		const char *a = console_skip_spaces(args + 6);
 		uint32_t v[4];
 		if (!strcmp(a, "off")) {
 			memset(&p, 0, sizeof p);
@@ -883,14 +892,15 @@ static void cmd_bt(const char *args)
 		} else if (*a) {
 			bool ok = true;
 			for (unsigned i = 0; i < 4 && ok; i++)
-				ok = parse_num(&a, 10, &v[i]) && v[i] <= 0xffff;
+				ok = console_parse_num(&a, 10, &v[i]) && v[i] <= 0xffff;
 			/* The ranges of the Bluetooth spec, and a timeout longer than
 			 * two of the longest gaps latency allows. */
 			if (!ok || v[0] < 6 || v[0] > v[1] || v[1] > 3200 || v[2] > 499 ||
 			    v[3] < 10 || v[3] > 3200 || v[3] * 4 <= (1 + v[2]) * v[1]) {
-				say("usage: bt params [<itvl_min> <itvl_max> <latency> <timeout> | off]\n"
-				    "  intervals 6-3200 x 1.25 ms, latency 0-499, timeout 10-3200 x 10 ms and over\n"
-				    "  2 x (1 + latency) x itvl_max\n");
+				console_say(
+					"usage: bt params [<itvl_min> <itvl_max> <latency> <timeout> | off]\n"
+					"  intervals 6-3200 x 1.25 ms, latency 0-499, timeout 10-3200 x 10 ms and over\n"
+					"  2 x (1 + latency) x itvl_max\n");
 				return;
 			}
 			p = (struct bt_params){ (uint16_t)v[0], (uint16_t)v[1], (uint16_t)v[2],
@@ -899,22 +909,24 @@ static void cmd_bt(const char *args)
 		}
 		bt_host_get_params(&p);
 		if (p.itvl_max)
-			say("bt: asks for interval %u-%u x 1.25 ms, latency %u, timeout %u x 10 ms\n",
-			    p.itvl_min, p.itvl_max, p.latency, p.timeout);
+			console_say(
+				"bt: asks for interval %u-%u x 1.25 ms, latency %u, timeout %u x 10 ms\n",
+				p.itvl_min, p.itvl_max, p.latency, p.timeout);
 		else
-			say("bt: asks for no connection parameters\n");
+			console_say("bt: asks for no connection parameters\n");
 		return;
 	}
 	if (!strncmp(args, "adv", 3) && (!args[3] || args[3] == ' ')) {
-		const char *a = skip_spaces(args + 3);
+		const char *a = console_skip_spaces(args + 3);
 		uint32_t lo, hi;
 		struct bt_status s;
 		if (!strcmp(a, "auto")) {
 			bt_host_adv(0, 0);
 		} else if (*a) {
-			if (!parse_num(&a, 10, &lo) || !parse_num(&a, 10, &hi) || *skip_spaces(a) ||
-			    lo < 20 || lo > hi || hi > 10240) {
-				say("usage: bt adv [auto | <min_ms> <max_ms>], 20-10240 ms\n");
+			if (!console_parse_num(&a, 10, &lo) || !console_parse_num(&a, 10, &hi) ||
+			    *console_skip_spaces(a) || lo < 20 || lo > hi || hi > 10240) {
+				console_say(
+					"usage: bt adv [auto | <min_ms> <max_ms>], 20-10240 ms\n");
 				return;
 			}
 			bt_host_adv((uint16_t)lo, (uint16_t)hi);
@@ -924,53 +936,55 @@ static void cmd_bt(const char *args)
 		return;
 	}
 	if (!strcmp(args, "forget")) {
-		say(bt_store_clear() ? "bt: could not clear the bonds\n" : "bt: bonds cleared\n");
+		console_say(bt_store_clear() ? "bt: could not clear the bonds\n" :
+					       "bt: bonds cleared\n");
 		return;
 	}
 	if (!strcmp(args, "off")) {
 		bt_host_stop();
 		bt_stop();
-		say("bt off\n");
+		console_say("bt off\n");
 		return;
 	}
 	if (*args) {
 		if (!parse_bdaddr(args, addr)) {
-			say("usage: bt [off | status | forget | params ... | adv ... | <bd_addr>]\n");
+			console_say(
+				"usage: bt [off | status | forget | params ... | adv ... | <bd_addr>]\n");
 			return;
 		}
 		have_addr = true;
 		if (bt_addr_save(addr))
-			say("bt: could not store the address\n");
+			console_say("bt: could not store the address\n");
 	} else {
 		have_addr = !bt_addr_get(addr);
 	}
 	bt_host_stop();
 	if (bt_start(have_addr ? addr : NULL, &info)) {
-		say("bt: %s failed (%d)\n", info.failed, info.status);
+		console_say("bt: %s failed (%d)\n", info.failed, info.status);
 		return;
 	}
 	if (info.host_later) {
-		say("bt: starting, bt status for more\n");
+		console_say("bt: starting, bt status for more\n");
 		return;
 	}
-	say("bt: up in %lu ms, patch %lu ms\n", info.total_ms, info.patch_ms);
-	say("hci %u rev %04x, lmp %u subversion %04x, manufacturer %u\n", info.hci_version,
-	    info.hci_revision, info.lmp_version, info.lmp_subversion, info.manufacturer);
-	say("bd_addr %02x:%02x:%02x:%02x:%02x:%02x, name \"%s\", host wake %u\n", info.bdaddr[0],
-	    info.bdaddr[1], info.bdaddr[2], info.bdaddr[3], info.bdaddr[4], info.bdaddr[5],
-	    info.name, bt_host_wake());
+	console_say("bt: up in %lu ms, patch %lu ms\n", info.total_ms, info.patch_ms);
+	console_say("hci %u rev %04x, lmp %u subversion %04x, manufacturer %u\n", info.hci_version,
+		    info.hci_revision, info.lmp_version, info.lmp_subversion, info.manufacturer);
+	console_say("bd_addr %02x:%02x:%02x:%02x:%02x:%02x, name \"%s\", host wake %u\n",
+		    info.bdaddr[0], info.bdaddr[1], info.bdaddr[2], info.bdaddr[3], info.bdaddr[4],
+		    info.bdaddr[5], info.name, bt_host_wake());
 	int r = bt_host_start();
 	if (r)
-		say("bt: host failed (%d)\n", r);
+		console_say("bt: host failed (%d)\n", r);
 	else
-		say("bt: host starting, advertises once synced (bt status)\n");
+		console_say("bt: host starting, advertises once synced (bt status)\n");
 }
 
 #ifdef SOC_RESET_WATCH
 static void cmd_reset(const char *args)
 {
-	say("reset: wiping the store and rebooting\n");
-	say("reset: failed (%d)\n", action_reset_watch());
+	console_say("reset: wiping the store and rebooting\n");
+	console_say("reset: failed (%d)\n", action_reset_watch());
 }
 #endif
 
@@ -985,7 +999,7 @@ static void hexdump(uint32_t base, const uint8_t *p, uint32_t n)
 			asc[j] = i + j < n ? (c >= 0x20 && c < 0x7f ? (char)c : '.') : ' ';
 		}
 		asc[16] = 0;
-		say("%08lx:%s  %s\n", base + i, hex, asc);
+		console_say("%08lx:%s  %s\n", base + i, hex, asc);
 	}
 }
 
@@ -1001,10 +1015,10 @@ static void cmd_emmc(const char *args)
 {
 	int r = emmc_init(strcmp(args, "safe") != 0);
 	const struct emmc_info *c = emmc_card();
-	say("host: mci %08lx caps %08lx, %u-bit, %lu Hz%s\n", c->mci_version, c->caps, c->bus_width,
-	    c->clock_hz, c->high_speed ? ", HS" : "");
+	console_say("host: mci %08lx caps %08lx, %u-bit, %lu Hz%s\n", c->mci_version, c->caps,
+		    c->bus_width, c->clock_hz, c->high_speed ? ", HS" : "");
 	if (r) {
-		say("init failed: %d (log has details)\n", r);
+		console_say("init failed: %d (log has details)\n", r);
 		return;
 	}
 	char pnm[7];
@@ -1012,18 +1026,20 @@ static void cmd_emmc(const char *args)
 		pnm[i] = (char)bits(c->cid, 96 - i * 8, 8);
 	pnm[6] = 0;
 	const uint8_t *e = c->ext_csd;
-	say("cid: mid %02lx oid %02lx name %s rev %lu.%lu serial %08lx date %lu/%lu\n",
-	    bits(c->cid, 120, 8), bits(c->cid, 104, 8), pnm, bits(c->cid, 52, 4),
-	    bits(c->cid, 48, 4), bits(c->cid, 16, 32), bits(c->cid, 12, 4), bits(c->cid, 8, 4));
-	say("csd: structure %lu spec %lu tran_speed %02lx\n", bits(c->csd, 126, 2),
-	    bits(c->csd, 122, 4), bits(c->csd, 96, 8));
-	say("ocr %08lx, %lu sectors = %lu MiB\n", c->ocr, c->sectors, c->sectors / 2048);
-	say("ext_csd: rev %u card_type %02x hs_timing %u bus_width %u part_config %02x\n", e[192],
-	    e[196], e[185], e[183], e[179]);
-	say("ext_csd: boot %u x 128 KiB, rpmb %u x 128 KiB, rst_n %u, wr_rel %02x/%02x, erase_grp_def %u\n",
-	    e[226], e[168], e[162], e[166], e[167], e[175]);
-	say("ext_csd: pre_eol %u life %u/%u, fw %02x%02x%02x%02x%02x%02x%02x%02x\n", e[267], e[268],
-	    e[269], e[254], e[255], e[256], e[257], e[258], e[259], e[260], e[261]);
+	console_say("cid: mid %02lx oid %02lx name %s rev %lu.%lu serial %08lx date %lu/%lu\n",
+		    bits(c->cid, 120, 8), bits(c->cid, 104, 8), pnm, bits(c->cid, 52, 4),
+		    bits(c->cid, 48, 4), bits(c->cid, 16, 32), bits(c->cid, 12, 4),
+		    bits(c->cid, 8, 4));
+	console_say("csd: structure %lu spec %lu tran_speed %02lx\n", bits(c->csd, 126, 2),
+		    bits(c->csd, 122, 4), bits(c->csd, 96, 8));
+	console_say("ocr %08lx, %lu sectors = %lu MiB\n", c->ocr, c->sectors, c->sectors / 2048);
+	console_say("ext_csd: rev %u card_type %02x hs_timing %u bus_width %u part_config %02x\n",
+		    e[192], e[196], e[185], e[183], e[179]);
+	console_say(
+		"ext_csd: boot %u x 128 KiB, rpmb %u x 128 KiB, rst_n %u, wr_rel %02x/%02x, erase_grp_def %u\n",
+		e[226], e[168], e[162], e[166], e[167], e[175]);
+	console_say("ext_csd: pre_eol %u life %u/%u, fw %02x%02x%02x%02x%02x%02x%02x%02x\n", e[267],
+		    e[268], e[269], e[254], e[255], e[256], e[257], e[258], e[259], e[260], e[261]);
 }
 
 static bool storage_ready(void)
@@ -1031,11 +1047,11 @@ static bool storage_ready(void)
 	const struct emmc_info *c = emmc_card();
 	int r = 0;
 	if (!c->ready && (r = emmc_init(true))) {
-		say("emmc init failed: %d\n", r);
+		console_say("emmc init failed: %d\n", r);
 		return false;
 	}
 	if (!emmc_part_count() && (r = emmc_part_scan())) {
-		say("no usable GPT: %d\n", r);
+		console_say("no usable GPT: %d\n", r);
 		return false;
 	}
 	return true;
@@ -1047,8 +1063,8 @@ static void cmd_part(const char *args)
 		return;
 	for (unsigned i = 0; i < emmc_part_count(); i++) {
 		const struct emmc_part *p = emmc_part_get(i);
-		say("%2u %-12s %8lu %8lu %7lu KiB\n", i + 1, p->name, p->first, p->count,
-		    p->count / 2);
+		console_say("%2u %-12s %8lu %8lu %7lu KiB\n", i + 1, p->name, p->first, p->count,
+			    p->count / 2);
 	}
 }
 
@@ -1056,30 +1072,31 @@ static void cmd_emmcrd(const char *args)
 {
 	char name[37];
 	unsigned n = 0;
-	args = skip_spaces(args);
+	args = console_skip_spaces(args);
 	while (*args && *args != ' ' && *args != '\t' && n < sizeof name - 1)
 		name[n++] = *args++;
 	name[n] = 0;
 	uint32_t off, count = 1, first, size;
-	if (!n || !parse_num(&args, 0, &off) ||
-	    (*skip_spaces(args) && !parse_num(&args, 0, &count)) || !count || count > 8) {
-		say("usage: emmcrd <partition> <sector> [count 1-8]\n");
+	if (!n || !console_parse_num(&args, 0, &off) ||
+	    (*console_skip_spaces(args) && !console_parse_num(&args, 0, &count)) || !count ||
+	    count > 8) {
+		console_say("usage: emmcrd <partition> <sector> [count 1-8]\n");
 		return;
 	}
 	if (!storage_ready())
 		return;
 	if (emmc_part_find(name, &first, &size)) {
-		say("no partition %s\n", name);
+		console_say("no partition %s\n", name);
 		return;
 	}
 	if (off >= size || count > size - off) {
-		say("outside %s (%lu sectors)\n", name, size);
+		console_say("outside %s (%lu sectors)\n", name, size);
 		return;
 	}
 	static uint8_t buf[8 * EMMC_BLOCK];
 	int r = emmc_read(first + off, count, buf);
 	if (r) {
-		say("read failed: %d\n", r);
+		console_say("read failed: %d\n", r);
 		return;
 	}
 	hexdump(off * EMMC_BLOCK, buf, count * EMMC_BLOCK);
@@ -1088,21 +1105,21 @@ static void cmd_emmcrd(const char *args)
 static void ls_fn(const char *name, unsigned len, uint32_t ino, unsigned type, void *ctx)
 {
 	static const char types[] = "?-dcbpsl";
-	say("%c %8lu %s\n", type < 8 ? types[type] : '?', ino, name);
+	console_say("%c %8lu %s\n", type < 8 ? types[type] : '?', ino, name);
 }
 #endif
 
 static struct ext4 *lookup(const char *args, struct ext4_inode *in)
 {
 	const char *rest;
-	struct ext4 *fs = storage_resolve(skip_spaces(args), &rest);
+	struct ext4 *fs = storage_resolve(console_skip_spaces(args), &rest);
 	if (!fs) {
-		say("storage not mounted (see log)\n");
+		console_say("storage not mounted (see log)\n");
 		return NULL;
 	}
 	int r = ext4_lookup(fs, rest, in);
 	if (r) {
-		say("%s: %s\n", rest, ext4_strerror(r));
+		console_say("%s: %s\n", rest, ext4_strerror(r));
 		return NULL;
 	}
 	return fs;
@@ -1116,13 +1133,13 @@ static void cmd_ls(const char *args)
 	if (!fs)
 		return;
 	if ((in.mode & EXT4_S_IFMT) != EXT4_S_IFDIR) {
-		say("mode %04x, %lu bytes, flags %08lx, inode %lu\n", in.mode, (uint32_t)in.size,
-		    in.flags, in.ino);
+		console_say("mode %04x, %lu bytes, flags %08lx, inode %lu\n", in.mode,
+			    (uint32_t)in.size, in.flags, in.ino);
 		return;
 	}
 	int r = ext4_list(fs, &in, ls_fn, NULL);
 	if (r)
-		say("%s\n", ext4_strerror(r));
+		console_say("%s\n", ext4_strerror(r));
 }
 
 static void cmd_cat(const char *args)
@@ -1134,7 +1151,7 @@ static void cmd_cat(const char *args)
 	static char buf[2048];
 	int r = ext4_read(fs, &in, 0, buf, sizeof buf - 1);
 	if (r < 0) {
-		say("%s\n", ext4_strerror(r));
+		console_say("%s\n", ext4_strerror(r));
 		return;
 	}
 	for (int i = 0; i < r; i++)
@@ -1142,17 +1159,17 @@ static void cmd_cat(const char *args)
 			buf[i] = '.';
 	buf[r] = 0;
 	for (int i = 0; i < r; i += 160)
-		say("%.160s", buf + i);
+		console_say("%.160s", buf + i);
 	if (r && buf[r - 1] != '\n')
-		say("\n");
+		console_say("\n");
 	if (in.size > (uint64_t)r)
-		say("[%lu of %lu bytes]\n", (uint32_t)r, (uint32_t)in.size);
+		console_say("[%lu of %lu bytes]\n", (uint32_t)r, (uint32_t)in.size);
 }
 
 static void cmd_fs(const char *args)
 {
 	if (storage_mount()) {
-		say("storage not mounted (see log)\n");
+		console_say("storage not mounted (see log)\n");
 		return;
 	}
 	struct ext4 *v[2] = { storage_userdata(), storage_rootfs() };
@@ -1160,14 +1177,15 @@ static void cmd_fs(const char *args)
 		if (i && v[1] == v[0])
 			break;
 		struct ext4 *fs = v[i];
-		say("%s: label '%s' bs %lu blocks %lu inodes %lu isize %lu desc %lu state %04x\n",
-		    fs->name, fs->label, fs->bs, (uint32_t)fs->blocks, fs->inodes, fs->inode_size,
-		    fs->desc_size, fs->state);
-		say("  compat %08lx incompat %08lx ro_compat %08lx mount_opts %08lx%s\n",
-		    fs->compat, fs->incompat, fs->ro_compat, fs->default_mount_opts,
-		    (fs->incompat & EXT4_INCOMPAT_RECOVER) ? " NEEDS RECOVERY" : "");
+		console_say(
+			"%s: label '%s' bs %lu blocks %lu inodes %lu isize %lu desc %lu state %04x\n",
+			fs->name, fs->label, fs->bs, (uint32_t)fs->blocks, fs->inodes,
+			fs->inode_size, fs->desc_size, fs->state);
+		console_say("  compat %08lx incompat %08lx ro_compat %08lx mount_opts %08lx%s\n",
+			    fs->compat, fs->incompat, fs->ro_compat, fs->default_mount_opts,
+			    (fs->incompat & EXT4_INCOMPAT_RECOVER) ? " NEEDS RECOVERY" : "");
 	}
-	say("AsteroidOS root: %s\n", storage_rootfs_where());
+	console_say("AsteroidOS root: %s\n", storage_rootfs_where());
 }
 #endif
 
@@ -1176,22 +1194,22 @@ static void cmd_store(const char *args)
 	int r = store_open();
 	const struct store_info *s = store_info();
 	if (r) {
-		say("no store (%s): %s\n", STORE_PARTITION,
-		    s->why ? s->why : "storage not mounted");
+		console_say("no store (%s): %s\n", STORE_PARTITION,
+			    s->why ? s->why : "storage not mounted");
 		return;
 	}
-	say("%lu bytes, %s%s\n", s->size,
-	    s->writable ? "writable" : "read-only: ", s->why ? s->why : "");
+	console_say("%lu bytes, %s%s\n", s->size,
+		    s->writable ? "writable" : "read-only: ", s->why ? s->why : "");
 	for (unsigned i = 0; i < s->nsegs; i++)
-		say("  offset %7lu: lba %8lu + %lu\n", s->segs[i].off, s->segs[i].lba,
-		    s->segs[i].count);
+		console_say("  offset %7lu: lba %8lu + %lu\n", s->segs[i].off, s->segs[i].lba,
+			    s->segs[i].count);
 }
 
 #ifndef SOC_NO_EMMC
 static void cmd_emmctest(const char *args)
 {
 	if (store_open() || !store_info()->writable) {
-		say("store not writable\n");
+		console_say("store not writable\n");
 		return;
 	}
 	static uint8_t save[4096], pat[4096], back[4096];
@@ -1210,48 +1228,48 @@ static void cmd_emmctest(const char *args)
 	if (!r2)
 		r2 = store_read(off, back, sizeof back);
 	bool restored = !r2 && !memcmp(save, back, sizeof save);
-	say("write %d (%lu us), compare %s, restore %s\n", r, t1 - t0, same ? "ok" : "FAILED",
-	    restored ? "ok" : "FAILED");
+	console_say("write %d (%lu us), compare %s, restore %s\n", r, t1 - t0,
+		    same ? "ok" : "FAILED", restored ? "ok" : "FAILED");
 }
 #endif
 
 static void kv_fn(const char *key, const uint8_t *val, unsigned len, void *ctx)
 {
-	say("%s (%u bytes):", key, len);
+	console_say("%s (%u bytes):", key, len);
 	for (unsigned i = 0; i < len && i < 32; i++)
-		say(" %02x", val[i]);
-	say(len > 32 ? " ...\n" : "\n");
+		console_say(" %02x", val[i]);
+	console_say(len > 32 ? " ...\n" : "\n");
 }
 
 static void cmd_kv(const char *args)
 {
 	char op[8], key[KV_KEY_MAX + 1];
 	unsigned n = 0;
-	args = skip_spaces(args);
+	args = console_skip_spaces(args);
 	while (*args && *args != ' ' && n < sizeof op - 1)
 		op[n++] = *args++;
 	op[n] = 0;
-	args = skip_spaces(args);
+	args = console_skip_spaces(args);
 	n = 0;
 	while (*args && *args != ' ' && n < sizeof key - 1)
 		key[n++] = *args++;
 	key[n] = 0;
-	args = skip_spaces(args);
+	args = console_skip_spaces(args);
 	int r;
 	if (!*op) {
 		r = kv_each(kv_fn, NULL);
 		if (!r)
-			say("seq %lu\n", kv_seq());
+			console_say("seq %lu\n", kv_seq());
 	} else if (!strcmp(op, "set") && *key) {
 		r = kv_set(key, args, (unsigned)strlen(args));
 	} else if (!strcmp(op, "del") && *key) {
 		r = kv_del(key);
 	} else {
-		say("usage: kv [set <key> <text> | del <key>]\n");
+		console_say("usage: kv [set <key> <text> | del <key>]\n");
 		return;
 	}
 	if (r)
-		say("kv: %d\n", r);
+		console_say("kv: %d\n", r);
 }
 
 struct btscan {
@@ -1269,7 +1287,7 @@ static void bt_peer_fn(const char *name, unsigned len, uint32_t ino, unsigned ty
 	struct ext4_inode in;
 	static char info[1536];
 	if (ext4_lookup(b->fs, path, &in)) {
-		say("  %s: no info\n", name);
+		console_say("  %s: no info\n", name);
 		return;
 	}
 	int r = ext4_read(b->fs, &in, 0, info, sizeof info - 1);
@@ -1283,7 +1301,7 @@ static void bt_peer_fn(const char *name, unsigned len, uint32_t ino, unsigned ty
 					"[LocalSignatureKey]",
 					"[RemoteSignatureKey]",
 					"[LinkKey]" };
-	say("  %s:", name);
+	console_say("  %s:", name);
 	for (unsigned i = 0; i < ARRAY_SIZE(groups); i++) {
 		size_t gl = strlen(groups[i]);
 		for (const char *p = info; *p; p++)
@@ -1291,7 +1309,7 @@ static void bt_peer_fn(const char *name, unsigned len, uint32_t ino, unsigned ty
 				char g[32];
 				memcpy(g, groups[i] + 1, gl - 2);
 				g[gl - 2] = 0;
-				say(" %s", g);
+				console_say(" %s", g);
 				break;
 			}
 	}
@@ -1306,9 +1324,9 @@ static void bt_peer_fn(const char *name, unsigned len, uint32_t ino, unsigned ty
 			k++;
 		}
 		a[k] = 0;
-		say(" %s", a);
+		console_say(" %s", a);
 	}
-	say("\n");
+	console_say("\n");
 }
 
 static void bt_adapter_fn(const char *name, unsigned len, uint32_t ino, unsigned type, void *ctx)
@@ -1318,7 +1336,7 @@ static void bt_adapter_fn(const char *name, unsigned len, uint32_t ino, unsigned
 		return;
 	struct btscan peers = { b->fs, "" };
 	snprintf(peers.dir, sizeof peers.dir, "/var/lib/bluetooth/%s", name);
-	say("adapter %s\n", name);
+	console_say("adapter %s\n", name);
 	struct ext4_inode in;
 	if (!ext4_lookup(b->fs, peers.dir, &in))
 		ext4_list(b->fs, &in, bt_peer_fn, &peers);
@@ -1331,7 +1349,7 @@ static void cmd_btinfo(const char *args)
 	if (fs) {
 		char addr[24] = { 0 };
 		int r = ext4_read(fs, &in, 0, addr, 17);
-		say("bluetooth_address: %s\n", r == 17 ? addr : "unreadable");
+		console_say("bluetooth_address: %s\n", r == 17 ? addr : "unreadable");
 	}
 	fs = lookup("/var/lib/bluetooth", &in);
 	if (!fs)
@@ -1349,39 +1367,39 @@ static void cmd_touch(const char *args)
 	while (n < need + (swipe ? 1 : 0)) {
 		while (*p == ' ')
 			p++;
-		if (!*p || !parse_num(&p, 10, &v[n]))
+		if (!*p || !console_parse_num(&p, 10, &v[n]))
 			break;
 		n++;
 	}
 	if ((!swipe && !tap) || n < need) {
-		say("usage: touch tap <x> <y> | swipe <x0> <y0> <x1> <y1> [ms]\n");
+		console_say("usage: touch tap <x> <y> | swipe <x0> <y0> <x1> <y1> [ms]\n");
 		return;
 	}
 	if (tap)
 		touch_inject((int)v[0], (int)v[1], (int)v[0], (int)v[1], 60);
 	else
 		touch_inject((int)v[0], (int)v[1], (int)v[2], (int)v[3], n > 4 ? v[4] : 200);
-	say("touch %s\n", swipe ? "swipe" : "tap");
+	console_say("touch %s\n", swipe ? "swipe" : "tap");
 }
 
 static void cmd_prof(const char *args)
 {
 	uint32_t n;
-	if (*args && parse_num(&args, 10, &n)) {
+	if (*args && console_parse_num(&args, 10, &n)) {
 		prof_start(n);
-		say("prof: taking %lu samples\n", n);
+		console_say("prof: taking %lu samples\n", n);
 	} else
-		prof_report(say);
+		prof_report(console_say);
 }
 
 static void cmd_frames(const char *args)
 {
 	uint32_t n;
-	if (*args && parse_num(&args, 10, &n)) {
+	if (*args && console_parse_num(&args, 10, &n)) {
 		frame_trace_start(n);
-		say("frames: tracing %lu\n", n);
+		console_say("frames: tracing %lu\n", n);
 	} else
-		frame_trace_report(say);
+		frame_trace_report(console_say);
 }
 
 static void cmd_shot(const char *args)
@@ -1393,13 +1411,13 @@ static void cmd_shot(const char *args)
 		args += 5;
 		while (*args == ' ')
 			args++;
-		if (*args && (!parse_num(&args, 10, &n) || n >= UI_PANELS)) {
-			say("usage: shot [layer [0-%u]]\n", UI_PANELS - 1);
+		if (*args && (!console_parse_num(&args, 10, &n) || n >= UI_PANELS)) {
+			console_say("usage: shot [layer [0-%u]]\n", UI_PANELS - 1);
 			return;
 		}
 		screenshot_to_file((int)n);
 	}
-	say("encoding, then adb pull screen.jpg\n");
+	console_say("encoding, then adb pull screen.jpg\n");
 }
 
 static void cmd_hub(const char *args)
@@ -1408,11 +1426,11 @@ static void cmd_hub(const char *args)
 	unsigned n = 0;
 	if (!strcmp(args, "timepiece")) {
 		if (!hub_has_timepiece()) {
-			say("hub: no timepiece on this watch\n");
+			console_say("hub: no timepiece on this watch\n");
 			return;
 		}
 		action_setting_toggled(UI_TIMEPIECE);
-		say("hub: timepiece refused, staying on\n");
+		console_say("hub: timepiece refused, staying on\n");
 		return;
 	}
 	if (!strcmp(args, "pressure")) {
@@ -1422,29 +1440,29 @@ static void cmd_hub(const char *args)
 			for (int i = 0; i < 20 && !(got = hub_pressure(&p)); i++)
 				delay_ms(10);
 		if (got)
-			say("hub: pressure %ld.%02ld hPa\n", (long)(p / 4096),
-			    (long)(p % 4096 * 100 / 4096));
+			console_say("hub: pressure %ld.%02ld hPa\n", (long)(p / 4096),
+				    (long)(p % 4096 * 100 / 4096));
 		else
-			say("hub: no pressure reading\n");
+			console_say("hub: no pressure reading\n");
 		return;
 	}
 	if (!strncmp(args, "mode ", 5)) {
 		const char *p = args + 5;
 		uint32_t code = 0;
-		parse_num(&p, 10, &code);
-		say("hub: mode %lu: %s\n", code,
-		    hub_mode(code) ? "refused (1 band, 2 ambient, 3 normal)" : "sent");
+		console_parse_num(&p, 10, &code);
+		console_say("hub: mode %lu: %s\n", code,
+			    hub_mode(code) ? "refused (1 band, 2 ambient, 3 normal)" : "sent");
 		return;
 	}
 	if (!strncmp(args, "turnaround ", 11)) {
 		const char *p = args + 11;
 		uint32_t us;
-		if (!parse_num(&p, 10, &us) || us > 10000) {
-			say("usage: hub turnaround <0-10000 us>\n");
+		if (!console_parse_num(&p, 10, &us) || us > 10000) {
+			console_say("usage: hub turnaround <0-10000 us>\n");
 			return;
 		}
-		say("hub: turnaround %lu us: %s\n", us,
-		    hub_option("turnaround", us) ? "not on this watch" : "set");
+		console_say("hub: turnaround %lu us: %s\n", us,
+			    hub_option("turnaround", us) ? "not on this watch" : "set");
 		return;
 	}
 	if (!strncmp(args, "smd ", 4)) {
@@ -1455,12 +1473,12 @@ static void cmd_hub(const char *args)
 						   1;
 		int r = v == 1 ? 0 : hub_option("smd", v);
 		if (v == 1)
-			say("usage: hub smd off|short|long\n");
+			console_say("usage: hub smd off|short|long\n");
 		else
-			say("hub: significant motion %s: %s\n", m,
-			    r == -2 ? "not taken by the chip, trying again" :
-			    r       ? "not on this watch" :
-				      "set");
+			console_say("hub: significant motion %s: %s\n", m,
+				    r == -2 ? "not taken by the chip, trying again" :
+				    r       ? "not on this watch" :
+					      "set");
 		return;
 	}
 	if (!strncmp(args, "steps ", 6)) {
@@ -1468,49 +1486,50 @@ static void cmd_hub(const char *args)
 		uint32_t mg = 0;
 		if (!strcmp(p, "lp") || !strcmp(p, "normal")) {
 			bool lp = !strcmp(p, "lp");
-			say("hub: steps in %s mode: %s\n", lp ? "low power" : "normal",
-			    hub_option("steps_lp", lp) ? "not on this watch" : "set");
+			console_say("hub: steps in %s mode: %s\n", lp ? "low power" : "normal",
+				    hub_option("steps_lp", lp) ? "not on this watch" : "set");
 			return;
 		}
 		if (!strncmp(p, "threshold ", 10)) {
 			p += 10;
-			if (parse_num(&p, 10, &mg) && mg >= 10 && mg <= 1000) {
-				say("hub: steps threshold %lu mg: %s\n", mg,
-				    hub_option("steps_threshold", mg) ? "not on this watch" :
-									"set");
+			if (console_parse_num(&p, 10, &mg) && mg >= 10 && mg <= 1000) {
+				console_say("hub: steps threshold %lu mg: %s\n", mg,
+					    hub_option("steps_threshold", mg) ?
+						    "not on this watch" :
+						    "set");
 				return;
 			}
 		}
 		if (!strncmp(p, "wm ", 3)) {
 			p += 3;
 			uint32_t bytes = 0;
-			if (parse_num(&p, 10, &bytes)) {
-				say("hub: steps watermark %lu bytes: %s\n", bytes,
-				    hub_option("steps_wm", bytes) ? "not taken" : "set");
+			if (console_parse_num(&p, 10, &bytes)) {
+				console_say("hub: steps watermark %lu bytes: %s\n", bytes,
+					    hub_option("steps_wm", bytes) ? "not taken" : "set");
 				return;
 			}
 		}
-		say("usage: hub steps lp|normal|threshold <10-1000 mg>|wm <bytes>\n");
+		console_say("usage: hub steps lp|normal|threshold <10-1000 mg>|wm <bytes>\n");
 		return;
 	}
 	if (!strncmp(args, "mask ", 5)) {
 		bool on = !strcmp(args + 5, "on");
 		if (!on && strcmp(args + 5, "off")) {
-			say("usage: hub mask on|off\n");
+			console_say("usage: hub mask on|off\n");
 			return;
 		}
-		say("hub: masking %s: %s\n", on ? "on" : "off",
-		    hub_option("mask", on) ? "not on this watch" : "set");
+		console_say("hub: masking %s: %s\n", on ? "on" : "off",
+			    hub_option("mask", on) ? "not on this watch" : "set");
 		return;
 	}
 	if (strncmp(args, "send ", 5)) {
-		hub_status(say);
+		hub_status(console_say);
 		return;
 	}
 	args += 5;
-	for (uint32_t v; n < sizeof buf && parse_num(&args, 16, &v) && v < 256; n++)
+	for (uint32_t v; n < sizeof buf && console_parse_num(&args, 16, &v) && v < 256; n++)
 		buf[n] = (uint8_t)v;
-	say("hub: send %u bytes: %d\n", n, hub_send(buf, n));
+	console_say("hub: send %u bytes: %d\n", n, hub_send(buf, n));
 }
 
 /* The M4 hub's registers, as the vendor's raw_i2c: bank, offset and
@@ -1522,39 +1541,41 @@ static void cmd_m4(const char *args)
 	unsigned n = 0;
 	if (!strncmp(args, "pm ", 3)) {
 		args += 3;
-		if (!parse_num(&args, 10, &v) || v > 1) {
-			say("usage: m4 pm 0|1\n");
+		if (!console_parse_num(&args, 10, &v) || v > 1) {
+			console_say("usage: m4 pm 0|1\n");
 			return;
 		}
-		say("m4: power management %s: %d\n", v ? "on" : "off", hub_power_management(v));
+		console_say("m4: power management %s: %d\n", v ? "on" : "off",
+			    hub_power_management(v));
 		return;
 	}
 	bool rd = !strncmp(args, "rd ", 3), wr = !strncmp(args, "wr ", 3);
-	if ((!rd && !wr) || (args += 3, !parse_num(&args, 16, &bank)) || bank > 255 ||
-	    !parse_num(&args, 16, &offset) || offset > 255) {
-		say("usage: m4 rd <bank> <offset> <bytes> | wr <bank> <offset> <byte>... | pm 0|1 (hex)\n");
+	if ((!rd && !wr) || (args += 3, !console_parse_num(&args, 16, &bank)) || bank > 255 ||
+	    !console_parse_num(&args, 16, &offset) || offset > 255) {
+		console_say(
+			"usage: m4 rd <bank> <offset> <bytes> | wr <bank> <offset> <byte>... | pm 0|1 (hex)\n");
 		return;
 	}
 	if (rd) {
-		if (!parse_num(&args, 16, &v) || v < 1 || v > sizeof r) {
-			say("m4: 1 to %u bytes\n", (unsigned)sizeof r);
+		if (!console_parse_num(&args, 16, &v) || v < 1 || v > sizeof r) {
+			console_say("m4: 1 to %u bytes\n", (unsigned)sizeof r);
 			return;
 		}
 		int ret = hub_raw((uint8_t)bank, (uint8_t)offset, NULL, 0, r, v);
-		say("m4: read %02lx %02lx: %d", bank, offset, ret);
+		console_say("m4: read %02lx %02lx: %d", bank, offset, ret);
 		for (unsigned i = 0; !ret && i < v; i++)
-			say(" %02x", r[i]);
-		say("\n");
+			console_say(" %02x", r[i]);
+		console_say("\n");
 		return;
 	}
-	for (; n < sizeof w && parse_num(&args, 16, &v) && v < 256; n++)
+	for (; n < sizeof w && console_parse_num(&args, 16, &v) && v < 256; n++)
 		w[n] = (uint8_t)v;
 	if (!n) {
-		say("m4: 1 to %u bytes\n", (unsigned)sizeof w);
+		console_say("m4: 1 to %u bytes\n", (unsigned)sizeof w);
 		return;
 	}
-	say("m4: write %02lx %02lx, %u bytes: %d\n", bank, offset, n,
-	    hub_raw((uint8_t)bank, (uint8_t)offset, w, n, NULL, 0));
+	console_say("m4: write %02lx %02lx, %u bytes: %d\n", bank, offset, n,
+		    hub_raw((uint8_t)bank, (uint8_t)offset, w, n, NULL, 0));
 }
 
 static void cmd_amp(const char *args)
@@ -1562,22 +1583,22 @@ static void cmd_amp(const char *args)
 	uint16_t rev;
 	int r = speaker_probe(&rev);
 	if (r)
-		say("amp: no answer (%d)\n", r);
+		console_say("amp: no answer (%d)\n", r);
 	else
-		say("amp: revision %04x\n", rev);
+		console_say("amp: revision %04x\n", rev);
 }
 
 static void cmd_buzz(const char *args)
 {
 	static uint16_t ms;
 	uint32_t n = 300;
-	if (*args && !parse_num(&args, 10, &n)) {
-		say("usage: buzz [ms]\n");
+	if (*args && !console_parse_num(&args, 10, &n)) {
+		console_say("usage: buzz [ms]\n");
 		return;
 	}
 	ms = (uint16_t)(n > 5000 ? 5000 : n);
 	haptics_play(&ms, 1);
-	say("buzz %u ms\n", ms);
+	console_say("buzz %u ms\n", ms);
 }
 
 static void xml_text(char *out, size_t size, size_t *len, const char *s)
@@ -1601,11 +1622,11 @@ static void xml_text(char *out, size_t size, size_t *len, const char *s)
 static void cmd_media(const char *args)
 {
 	uint32_t vol, playing;
-	if (!parse_num(&args, 10, &vol) || !parse_num(&args, 10, &playing)) {
-		say("usage: media <volume> <playing> <title>|<artist>\n");
+	if (!console_parse_num(&args, 10, &vol) || !console_parse_num(&args, 10, &playing)) {
+		console_say("usage: media <volume> <playing> <title>|<artist>\n");
 		return;
 	}
-	args = skip_spaces(args);
+	args = console_skip_spaces(args);
 	const char *bar = strchr(args, '|');
 	unsigned tn = bar ? (unsigned)(bar - args) : (unsigned)strlen(args);
 	uint8_t v = (uint8_t)(vol > 100 ? 100 : vol), p = playing != 0;
@@ -1624,14 +1645,14 @@ static void cmd_notify(const char *args)
 	uint32_t i;
 	if (!strncmp(args, "remove", 6)) {
 		args += 6;
-		if (!parse_num(&args, 10, &i) || !i) {
-			say("usage: notify remove <n>\n");
+		if (!console_parse_num(&args, 10, &i) || !i) {
+			console_say("usage: notify remove <n>\n");
 			return;
 		}
 		n = (size_t)snprintf(msg, sizeof msg, "<removed><id>-%lu</id></removed>",
 				     (unsigned long)i);
 		notify_feed((const uint8_t *)msg, (unsigned)n);
-		say("removed test %lu\n", (unsigned long)i);
+		console_say("removed test %lu\n", (unsigned long)i);
 		return;
 	}
 	i = ++tests;
@@ -1647,7 +1668,7 @@ static void cmd_notify(const char *args)
 				      (unsigned long)i);
 	n += (size_t)snprintf(msg + n, sizeof msg - n, "</bo><vb>normal</vb></insert>");
 	notify_feed((const uint8_t *)msg, (unsigned)n);
-	say("test %lu\n", (unsigned long)i);
+	console_say("test %lu\n", (unsigned long)i);
 }
 
 #define AGENDA_USAGE "[add <yyyy-mm-dd> <hh:mm> <hh:mm> [title] | del <n>]"
@@ -1659,47 +1680,49 @@ static void cmd_agenda(const char *args)
 	struct agenda_event e;
 	uint32_t n;
 	if (!strncmp(args, "add ", 4)) {
-		if (!agenda_parse(skip_spaces(args + 4), &e)) {
-			say("usage: agenda " AGENDA_USAGE "\n");
+		if (!agenda_parse(console_skip_spaces(args + 4), &e)) {
+			console_say("usage: agenda " AGENDA_USAGE "\n");
 			return;
 		}
 		int i = agenda_set(AGENDA_EVENTS, &e);
 		if (i < 0)
-			say("agenda: full\n");
+			console_say("agenda: full\n");
 		else
-			say("added %d\n", i + 1);
+			console_say("added %d\n", i + 1);
 		return;
 	}
 	if (!strncmp(args, "del", 3)) {
 		args += 3;
-		if (!parse_num(&args, 10, &n) || !n || n > agenda_count()) {
-			say("usage: agenda " AGENDA_USAGE "\n");
+		if (!console_parse_num(&args, 10, &n) || !n || n > agenda_count()) {
+			console_say("usage: agenda " AGENDA_USAGE "\n");
 			return;
 		}
 		agenda_delete(n - 1);
-		say("deleted %u\n", (unsigned)n);
+		console_say("deleted %u\n", (unsigned)n);
 		return;
 	}
 	if (*args) {
-		say("usage: agenda " AGENDA_USAGE "\n");
+		console_say("usage: agenda " AGENDA_USAGE "\n");
 		return;
 	}
 	for (unsigned i = 0; i < agenda_count(); i++) {
 		const struct agenda_event *a = agenda_get(i);
-		say("%u %04u-%02u-%02u %02u:%02u-%02u:%02u %s\n", i + 1, a->year, a->month, a->day,
-		    a->start / 60, a->start % 60, a->end / 60, a->end % 60, a->title);
+		console_say("%u %04u-%02u-%02u %02u:%02u-%02u:%02u %s\n", i + 1, a->year, a->month,
+			    a->day, a->start / 60, a->start % 60, a->end / 60, a->end % 60,
+			    a->title);
 	}
 	if (!agenda_count())
-		say("no events\n");
+		console_say("no events\n");
 }
 
 #if UI_LAYER_SIZE
 static void cmd_uibench(const char *args)
 {
 	uint32_t p = 0, gpu = 0, n = 10;
-	if (!parse_num(&args, 10, &p) || p >= UI_PANELS || !parse_num(&args, 10, &gpu) ||
-	    (*skip_spaces(args) && !parse_num(&args, 10, &n)) || !n) {
-		say("usage: uibench <0-%u> <0 cpu | 1 gpu> [times]\n", UI_PANELS - 1);
+	if (!console_parse_num(&args, 10, &p) || p >= UI_PANELS ||
+	    !console_parse_num(&args, 10, &gpu) ||
+	    (*console_skip_spaces(args) && !console_parse_num(&args, 10, &n)) || !n) {
+		console_say("usage: uibench <0-%u> <0 cpu | 1 gpu> [times]\n", UI_PANELS - 1);
 		return;
 	}
 	uint32_t t0 = time_us();
@@ -1708,7 +1731,7 @@ static void cmd_uibench(const char *args)
 		wdt_feed();
 	}
 	paint_wait();
-	say("panel %lu: %lu us per repaint\n", p, (time_us() - t0) / n);
+	console_say("panel %lu: %lu us per repaint\n", p, (time_us() - t0) / n);
 }
 
 static void cmd_bands(const char *args)
@@ -1716,17 +1739,17 @@ static void cmd_bands(const char *args)
 	static const char *const kinds[] = { [FRAME_BANDS_SCAN] = "scan",
 					     [FRAME_BANDS_PAINTED] = "painted",
 					     [FRAME_BANDS_VERIFY] = "verify" };
-	const char *o = skip_spaces(args);
+	const char *o = console_skip_spaces(args);
 	unsigned i = 0;
 	while (*o && i < ARRAY_SIZE(kinds) && strcmp(o, kinds[i]))
 		i++;
 	if (i == ARRAY_SIZE(kinds)) {
-		say("usage: bands [scan | painted | verify]\n");
+		console_say("usage: bands [scan | painted | verify]\n");
 		return;
 	}
 	if (*o)
 		frame_bands((int)i);
-	say("bands %s\n", kinds[frame_bands_now()]);
+	console_say("bands %s\n", kinds[frame_bands_now()]);
 }
 #endif
 
@@ -1752,7 +1775,7 @@ static void sgx_tri(const char *arg)
 		char *end;
 		clear = 0xff000000 | (uint32_t)strtoul(arg, &end, 16);
 		if (*end) {
-			say("usage: sgx tri [rrggbb]\n");
+			console_say("usage: sgx tri [rrggbb]\n");
 			return;
 		}
 	}
@@ -1761,14 +1784,14 @@ static void sgx_tri(const char *arg)
 	float *v;
 	bool was = sgx_running();
 	if (!sgx_start()) {
-		say("failed, see the log\n");
+		console_say("failed, see the log\n");
 		return;
 	}
 	if (!sgx_draw_setup() || !(fb_gpu = sgx_draw_map(FB_BASE, FB_SIZE)) ||
 	    !(v = sgx_draw_vertices(sizeof verts, &vgpu))) {
 		if (!was)
 			sgx_stop();
-		say("failed, see the log\n");
+		console_say("failed, see the log\n");
 		return;
 	}
 	for (unsigned i = 0; i < ARRAY_SIZE(verts); i++)
@@ -1791,7 +1814,7 @@ static void sgx_tri(const char *arg)
 	}
 	dcache_invalidate_range(buf, bytes);
 	if (!ok) {
-		say("no frame, see the log\n");
+		console_say("no frame, see the log\n");
 		return;
 	}
 	display_flip();
@@ -1805,7 +1828,7 @@ static void sgx_tri(const char *arg)
 			   b == buf ? " (this frame)" : "", b[160 * fb.stride + 4],
 			   b[200 * fb.stride + 160]);
 	}
-	say("geometry %lu us, render %lu us\n", t.ta_us, t.render_us);
+	console_say("geometry %lu us, render %lu us\n", t.ta_us, t.render_us);
 }
 
 /* A 320x320 texture of rows drawn over the whole back buffer, texel for
@@ -1823,7 +1846,7 @@ static void sgx_tex(const char *arg)
 	char *end;
 	unsigned long format = *arg ? strtoul(arg, &end, 16) : 0x0d;
 	if (*arg && (*end || format > 0xff)) {
-		say("usage: sgx tex [format byte]\n");
+		console_say("usage: sgx tex [format byte]\n");
 		return;
 	}
 	struct sgx_times t;
@@ -1831,7 +1854,7 @@ static void sgx_tex(const char *arg)
 	float *v;
 	bool was = sgx_running();
 	if (!sgx_start()) {
-		say("failed, see the log\n");
+		console_say("failed, see the log\n");
 		return;
 	}
 	bool set = sgx_draw_setup();
@@ -1848,7 +1871,7 @@ static void sgx_tex(const char *arg)
 	    !(v = sgx_draw_vertices(3 * 24 + 6 * 16, &vgpu))) {
 		if (!was)
 			sgx_stop();
-		say("failed, see the log\n");
+		console_say("failed, see the log\n");
 		return;
 	}
 	for (uint32_t y = 0; y < SGX_DRAW_SIZE; y++)
@@ -1901,7 +1924,7 @@ static void sgx_tex(const char *arg)
 	}
 	dcache_invalidate_range(buf, bytes);
 	if (!ok) {
-		say("no frame, see the log\n");
+		console_say("no frame, see the log\n");
 		return;
 	}
 	display_flip();
@@ -1909,7 +1932,7 @@ static void sgx_tex(const char *arg)
 	for (unsigned i = 0; i < ARRAY_SIZE(at); i++)
 		log_printf("sgx: format %02lx: pixel %u,%u holds %08lx\n", format, at[i][0],
 			   at[i][1], buf[at[i][1] * fb.stride + at[i][0]]);
-	say("geometry %lu us, render %lu us\n", t.ta_us, t.render_us);
+	console_say("geometry %lu us, render %lu us\n", t.ta_us, t.render_us);
 }
 
 /* A layer drawn onto itself, kept outside a square and painted over
@@ -1949,7 +1972,7 @@ static void sgx_copy(const char *arg)
 	char *end;
 	unsigned long format = *arg ? strtoul(arg, &end, 16) : 0x0d;
 	if (*arg && (*end || format > 0xff)) {
-		say("usage: sgx copy [format byte]\n");
+		console_say("usage: sgx copy [format byte]\n");
 		return;
 	}
 	struct sgx_times t;
@@ -1957,7 +1980,7 @@ static void sgx_copy(const char *arg)
 	float *v;
 	bool was = sgx_running();
 	if (!sgx_start()) {
-		say("failed, see the log\n");
+		console_say("failed, see the log\n");
 		return;
 	}
 	bool set = sgx_draw_setup();
@@ -1973,7 +1996,7 @@ static void sgx_copy(const char *arg)
 	if (!set || !buf_gpu || !(v = sgx_draw_vertices(3 * 24 + 24 * 16 + 6 * 24, &vgpu))) {
 		if (!was)
 			sgx_stop();
-		say("failed, see the log\n");
+		console_say("failed, see the log\n");
 		return;
 	}
 	for (uint32_t y = 0; y < N; y++)
@@ -2027,13 +2050,13 @@ static void sgx_copy(const char *arg)
 			sgx_log_state();
 			sgx_halt();
 		}
-		say("no frame, see the log\n");
+		console_say("no frame, see the log\n");
 		return;
 	}
 	dcache_invalidate_range(buf, bytes);
 	uint32_t same = 0, swapped = 0, wrong = 0, filled = 0, swapped_in = 0, wrong_in = 0;
 	unsigned shown[2] = { 0 };
-	say("format %02lx: geometry %lu us, render %lu us\n", format, t.ta_us, t.render_us);
+	console_say("format %02lx: geometry %lu us, render %lu us\n", format, t.ta_us, t.render_us);
 	for (uint32_t y = 0; y < N; y++)
 		for (uint32_t x = 0; x < N; x++) {
 			bool in = x >= LO && x < HI && y >= LO && y < HI;
@@ -2053,166 +2076,171 @@ static void sgx_copy(const char *arg)
 			wrong += !in;
 			wrong_in += in;
 			if (shown[in]++ < SHOWN)
-				say("  %lu,%lu %s: want %08lx got %08lx\n", x, y,
-				    in ? "inside" : "outside", want, got);
+				console_say("  %lu,%lu %s: want %08lx got %08lx\n", x, y,
+					    in ? "inside" : "outside", want, got);
 		}
-	say("outside: %lu same, %lu red and blue swapped, %lu wrong; inside: %lu red, %lu blue, %lu wrong\n",
-	    same, swapped, wrong, filled, swapped_in, wrong_in);
+	console_say(
+		"outside: %lu same, %lu red and blue swapped, %lu wrong; inside: %lu red, %lu blue, %lu wrong\n",
+		same, swapped, wrong, filled, swapped_in, wrong_in);
 }
 
 static void cmd_sgx(const char *args)
 {
 	struct sgx_info info;
-	args = skip_spaces(args);
+	args = console_skip_spaces(args);
 	if (!strncmp(args, "tri", 3) && (!args[3] || args[3] == ' ')) {
-		sgx_tri(skip_spaces(args + 3));
+		sgx_tri(console_skip_spaces(args + 3));
 	} else if (!strncmp(args, "tex", 3) && (!args[3] || args[3] == ' ')) {
-		sgx_tex(skip_spaces(args + 3));
+		sgx_tex(console_skip_spaces(args + 3));
 	} else if (!strncmp(args, "copy", 4) && (!args[4] || args[4] == ' ')) {
-		sgx_copy(skip_spaces(args + 4));
+		sgx_copy(console_skip_spaces(args + 4));
 	} else if (!strncmp(args, "compose overlap", 15) && (!args[15] || args[15] == ' ')) {
-		const char *o = skip_spaces(args + 15);
+		const char *o = console_skip_spaces(args + 15);
 		if (*o && strcmp(o, "on") && strcmp(o, "off")) {
-			say("usage: sgx compose overlap [on | off]\n");
+			console_say("usage: sgx compose overlap [on | off]\n");
 			return;
 		}
 		if (*o)
 			sgx_compose_overlap(!strcmp(o, "on"));
-		say("compose overlap %s\n", sgx_compose_overlap_on() ? "on" : "off");
+		console_say("compose overlap %s\n", sgx_compose_overlap_on() ? "on" : "off");
 	} else if (!strncmp(args, "mesh", 4) && (!args[4] || args[4] == ' ')) {
-		const char *o = skip_spaces(args + 4);
+		const char *o = console_skip_spaces(args + 4);
 		if (*o && strcmp(o, "keep") && strcmp(o, "build")) {
-			say("usage: sgx mesh [keep | build]\n");
+			console_say("usage: sgx mesh [keep | build]\n");
 			return;
 		}
 		if (*o)
 			frame_mesh_reuse(!strcmp(o, "keep"));
-		say("mesh %s\n",
-		    frame_mesh_reuse_on() ? "kept while it stays" : "built every frame");
+		console_say("mesh %s\n",
+			    frame_mesh_reuse_on() ? "kept while it stays" : "built every frame");
 	} else if (!strncmp(args, "bins", 4) && (!args[4] || args[4] == ' ')) {
 		char *end;
-		unsigned long bins = strtoul(skip_spaces(args + 4), &end, 10),
+		unsigned long bins = strtoul(console_skip_spaces(args + 4), &end, 10),
 			      min = *end ? strtoul(end, &end, 10) : 0;
-		if ((bins != 1 && bins != 2 && bins != 4) || *skip_spaces(end)) {
-			say("usage: sgx bins <1 | 2 | 4> [from px]\n");
+		if ((bins != 1 && bins != 2 && bins != 4) || *console_skip_spaces(end)) {
+			console_say("usage: sgx bins <1 | 2 | 4> [from px]\n");
 			return;
 		}
 		ui_glyph_bins(bins, min);
-		say("glyphs at %lu positions per pixel from %lu px\n", bins, min);
+		console_say("glyphs at %lu positions per pixel from %lu px\n", bins, min);
 	} else if (!strncmp(args, "paint atlas", 11) && (!args[11] || args[11] == ' ')) {
 		uint32_t w, h, mw, mh;
-		const char *o = skip_spaces(args + 11);
+		const char *o = console_skip_spaces(args + 11);
 		if (*o) {
 			char *end;
 			unsigned long aw = strtoul(o, &end, 10),
 				      ah = *end == 'x' ? strtoul(end + 1, &end, 10) : 0;
 			if (*end || !paint_atlas(aw, ah)) {
-				say("usage: sgx paint atlas [<width>x<height>]: a width of a multiple of 32 below 512, "
-				    "neither a power of two\n");
+				console_say(
+					"usage: sgx paint atlas [<width>x<height>]: a width of a multiple of 32 below 512, "
+					"neither a power of two\n");
 				return;
 			}
 		}
 		paint_atlas_size(&w, &h, &mw, &mh);
-		say("atlas %lux%lu, in use %lux%lu\n", w, h, mw, mh);
+		console_say("atlas %lux%lu, in use %lux%lu\n", w, h, mw, mh);
 	} else if (!strncmp(args, "paint", 5) && (!args[5] || args[5] == ' ')) {
 		static const char *const modes[] = { [PAINT_MODE_SOFT] = "soft",
 						     [PAINT_MODE_GPU] = "gpu",
 						     [PAINT_MODE_NULL] = "null" };
-		const char *m = skip_spaces(args + 5);
+		const char *m = console_skip_spaces(args + 5);
 		unsigned i = 0;
 		if (!strncmp(m, "overlap", 7) && (!m[7] || m[7] == ' ')) {
-			const char *o = skip_spaces(m + 7);
+			const char *o = console_skip_spaces(m + 7);
 			if (*o && strcmp(o, "on") && strcmp(o, "off")) {
-				say("usage: sgx paint overlap [on | off]\n");
+				console_say("usage: sgx paint overlap [on | off]\n");
 				return;
 			}
 			if (*o)
 				paint_overlap(!strcmp(o, "on"));
-			say("overlap %s\n", paint_overlap_on() ? "on" : "off");
+			console_say("overlap %s\n", paint_overlap_on() ? "on" : "off");
 			return;
 		}
 		while (*m && i < ARRAY_SIZE(modes) && strcmp(m, modes[i]))
 			i++;
 		if (i == ARRAY_SIZE(modes)) {
-			say("usage: sgx paint [gpu | soft | null | overlap [on | off]]\n");
+			console_say("usage: sgx paint [gpu | soft | null | overlap [on | off]]\n");
 			return;
 		}
 		if (*m)
 			paint_mode((int)i);
-		say("paint %s%s%s\n", modes[paint_mode_now()],
-		    paint_overlap_on() ? ", overlap" : "",
-		    paint_gpu_lost() ? ", the CPU since a failed scene" : "");
+		console_say("paint %s%s%s\n", modes[paint_mode_now()],
+			    paint_overlap_on() ? ", overlap" : "",
+			    paint_gpu_lost() ? ", the CPU since a failed scene" : "");
 	} else if (!strcmp(args, "off")) {
 		sgx_compose(false);
-		say("off\n");
+		console_say("off\n");
 	} else if (!strcmp(args, "ui on") || !strcmp(args, "ui off")) {
 		bool on = args[4] == 'n';
-		say("%s\n", sgx_compose(on) == on ?
-				    (on ? "frames on the GPU" : "frames on the CPU") :
-				    "failed, see the log");
+		console_say("%s\n", sgx_compose(on) == on ?
+					    (on ? "frames on the GPU" : "frames on the CPU") :
+					    "failed, see the log");
 	} else if (!strcmp(args, "ui")) {
-		say("frames on the %s\n", sgx_compose_on() ? "GPU" : "CPU");
+		console_say("frames on the %s\n", sgx_compose_on() ? "GPU" : "CPU");
 	} else if (!strcmp(args, "inval on") || !strcmp(args, "inval off")) {
 		sgx_draw_inval_data(args[7] == 'n');
-		say("data caches %sinvalidated every frame\n", args[7] == 'n' ? "" : "not ");
+		console_say("data caches %sinvalidated every frame\n",
+			    args[7] == 'n' ? "" : "not ");
 	} else if (!strcmp(args, "inval")) {
-		say("data caches %sinvalidated every frame\n",
-		    sgx_draw_inval_data_on() ? "" : "not ");
+		console_say("data caches %sinvalidated every frame\n",
+			    sgx_draw_inval_data_on() ? "" : "not ");
 	} else if (!strcmp(args, "state")) {
 		sgx_log_state();
-		say("in the log\n");
+		console_say("in the log\n");
 	} else if (*args)
-		say("usage: sgx [off | state | tri [rrggbb] | tex [format] | copy [format] | paint [gpu | soft | null | "
-		    "overlap [on | off] | atlas [WxH]] | compose overlap [on | off] | "
-		    "mesh [keep | build] | bins <1 | 2 | 4> [from px] | ui [on | off] | inval [on | off]]\n");
+		console_say(
+			"usage: sgx [off | state | tri [rrggbb] | tex [format] | copy [format] | paint [gpu | soft | null | "
+			"overlap [on | off] | atlas [WxH]] | compose overlap [on | off] | "
+			"mesh [keep | build] | bins <1 | 2 | 4> [from px] | ui [on | off] | inval [on | off]]\n");
 	else if (!sgx_start() || !sgx_query(&info))
-		say("failed, see the log\n");
+		console_say("failed, see the log\n");
 	else
-		say("core %08lx revision %08lx, software %08lx build %lu for core %lu revision %lu, options %08lx, structs %s, "
-		    "up in %lu us\n",
-		    info.core_id, info.core_revision, info.ddk_version, info.ddk_build,
-		    info.software_core, info.software_revision, info.build_options,
-		    info.structs_match ? "match" : "differ", info.start_us);
+		console_say(
+			"core %08lx revision %08lx, software %08lx build %lu for core %lu revision %lu, options %08lx, structs %s, "
+			"up in %lu us\n",
+			info.core_id, info.core_revision, info.ddk_version, info.ddk_build,
+			info.software_core, info.software_revision, info.build_options,
+			info.structs_match ? "match" : "differ", info.start_us);
 }
 #endif
 
 #ifdef SOC_BURST
 static void cmd_burst(const char *args)
 {
-	burst_command(args, say);
+	burst_command(args, console_say);
 }
 
 static void cmd_cache(const char *args)
 {
-	cache_command(args, say);
+	cache_command(args, console_say);
 }
 #endif
 
 #ifdef SOC_FAULT_KEPT
 static void cmd_fault(const char *args)
 {
-	fault_command(skip_spaces(args), say);
+	fault_command(console_skip_spaces(args), console_say);
 }
 #endif
 
 #ifdef SOC_PMU_OTG
 static void cmd_usb(const char *args)
 {
-	bcmpmu_otg_command(args, say);
+	bcmpmu_otg_command(args, console_say);
 }
 #endif
 
 #ifdef SOC_MODEM
 static void cmd_modem(const char *args)
 {
-	modem_command(args, say);
+	modem_command(args, console_say);
 }
 #endif
 
 #ifdef SOC_MCU_SWD
 static void cmd_mcu(const char *args)
 {
-	mcu_command(args, say);
+	mcu_command(args, console_say);
 }
 #endif
 
@@ -2220,41 +2248,44 @@ static void cmd_mcu(const char *args)
 static void cmd_link(const char *args)
 {
 	if (!*args)
-		companion_status(say);
+		companion_status(console_say);
 	else if (!companion_set_mode(args))
-		say("usage: link [normal | wristband]\n");
+		console_say("usage: link [normal | wristband]\n");
 }
 #endif
 
 #ifdef SOC_SIM
 static void cmd_sim(const char *args)
 {
-	sim_command(args, say);
+	sim_command(args, console_say);
 }
 #endif
 
 static void cmd_rm(const char *args)
 {
 	if (!*args) {
-		say("usage: rm <file>\n");
+		console_say("usage: rm <file>\n");
 		return;
 	}
 	const char *why = adb_fs_rm(args);
 	if (why)
-		say("rm: %s: %s\n", args, why);
+		console_say("rm: %s: %s\n", args, why);
 }
 
 static void cmd_echo(const char *args)
 {
-	say("%s\n", args);
+	console_say("%s\n", args);
 }
 
-static const struct command commands[] = {
-	{ "help", "", cmd_help },
+const struct console_command system_commands[] = {
 	{ "status", "", cmd_status },
 	{ "log", "[lines]", cmd_log },
 	{ "reboot", "[bootloader]", cmd_reboot },
 	{ "dload", "on | off", cmd_dload },
+	{ 0 },
+};
+
+const struct console_command display_commands[] = {
 	{ "bright", "<0-255>", cmd_bright },
 	{ "dcs", "<cmd> [<byte>...] | lp on|off | keep on|off", cmd_dcs },
 	{ "backlight", "[peek | auto | <brightness> <pixel> white|red | lux [off]]",
@@ -2264,6 +2295,10 @@ static const struct command commands[] = {
 	{ "compass", "[on | off]", cmd_compass },
 	{ "light", "[sweep [black|white|crop|grid [columns rows [x y w h]]] | screen <percent>]",
 	  cmd_light },
+	{ 0 },
+};
+
+const struct console_command power_commands[] = {
 	{ "sleep", "", cmd_sleep },
 	{ "wake", "", cmd_wake },
 	{ "awake", "on|off", cmd_awake },
@@ -2274,6 +2309,10 @@ static const struct command commands[] = {
 	  cmd_offwrist },
 	{ "set", "[name [value]]", cmd_set },
 	{ "rtc", "[seconds]", cmd_rtc },
+	{ 0 },
+};
+
+const struct console_command hw_commands[] = {
 #ifndef SOC_SIM
 	{ "mem", "<hex addr> [words | = <hex word>]", cmd_mem },
 #endif
@@ -2294,10 +2333,18 @@ static const struct command commands[] = {
 #ifdef PMIC_VADC
 	{ "spi", "<qup> <mosi> <miso> <clk> <cs> <func> <reg> [bytes]", cmd_spi },
 #endif
+	{ 0 },
+};
+
+const struct console_command bt_commands[] = {
 	{ "bt", "[off | status | forget | params ... | adv ... | <bd_addr>]", cmd_bt },
 #ifdef SOC_WCNSS
 	{ "wcnss", "probe [keep] | hci | bt | stop | status", cmd_wcnss },
 #endif
+	{ 0 },
+};
+
+const struct console_command storage_commands[] = {
 #ifdef SOC_RESET_WATCH
 	{ "reset", "", cmd_reset },
 #endif
@@ -2316,12 +2363,20 @@ static const struct command commands[] = {
 #endif
 	{ "kv", "[set <key> <text> | del <key>]", cmd_kv },
 	{ "btinfo", "", cmd_btinfo },
+	{ 0 },
+};
+
+const struct console_command hub_commands[] = {
 	{ "amp", "", cmd_amp },
 	{ "buzz", "[ms]", cmd_buzz },
 	{ "hub",
 	  "[send <hex bytes> | mode 1|2|3 | timepiece | pressure | mask on|off | turnaround <us> | steps lp|normal|threshold <mg>|wm <bytes> | smd off|short|long]",
 	  cmd_hub },
 	{ "m4", "rd <bank> <offset> <n> | wr <bank> <offset> <bytes> | pm 0|1", cmd_m4 },
+	{ 0 },
+};
+
+const struct console_command app_commands[] = {
 	{ "touch", "tap <x> <y> | swipe <x0> <y0> <x1> <y1> [ms]", cmd_touch },
 	{ "prof", "[samples]", cmd_prof },
 	{ "frames", "[count]", cmd_frames },
@@ -2333,42 +2388,142 @@ static const struct command commands[] = {
 	{ "uibench", "<panel> <gpu> [times]", cmd_uibench },
 	{ "bands", "[scan | painted | verify]", cmd_bands },
 #endif
+	{ 0 },
+};
+
 #ifdef SGX_BASE
+static const struct console_command sgx_commands[] = {
 	{ "sgx",
 	  "[off | state | tri [rrggbb] | tex [format] | copy [format] | paint [gpu | soft | null | overlap [on | off] | "
 	  "atlas [WxH]] | compose overlap [on | off] | mesh [keep | build] | bins <1 | 2 | 4> "
 	  "[from px] | ui [on | off] | inval [on | off]]",
 	  cmd_sgx },
+	{ 0 },
+};
 #endif
+
 #ifdef SOC_PMU_OTG
+static const struct console_command usb_commands[] = {
 	{ "usb", "otg [auto|on]", cmd_usb },
+	{ 0 },
+};
 #endif
+
 #ifdef SOC_MODEM
+static const struct console_command modem_commands[] = {
 	{ "modem", "[park | cp norf | cplog on|off | crash [addr] | status]", cmd_modem },
+	{ 0 },
+};
 #endif
+
 #ifdef SOC_AP_LINK
+static const struct console_command link_commands[] = {
 	{ "link", "[normal | wristband]", cmd_link },
+	{ 0 },
+};
 #endif
+
 #ifdef SOC_MCU_SWD
+static const struct console_command mcu_commands[] = {
 	{ "mcu", MCU_USAGE, cmd_mcu },
+	{ 0 },
+};
 #endif
+
 #ifdef SOC_BURST
+static const struct console_command burst_commands[] = {
 	{ "burst", "[on|off]", cmd_burst },
 	{ "cache", "[wait 1-3]", cmd_cache },
+	{ 0 },
+};
+#endif
+
+#ifdef SOC_FAULT_KEPT
+static const struct console_command fault_commands[] = {
+	{ "fault", "[test | hang]", cmd_fault },
+	{ 0 },
+};
+#endif
+
+#ifdef SOC_SIM
+static const struct console_command sim_commands[] = {
+	{ "sim", SIM_USAGE, cmd_sim },
+	{ 0 },
+};
+#endif
+
+const struct console_command *const soc_commands[] = {
+#ifdef SGX_BASE
+	sgx_commands,
+#endif
+#ifdef SOC_PMU_OTG
+	usb_commands,
+#endif
+#ifdef SOC_MODEM
+	modem_commands,
+#endif
+#ifdef SOC_AP_LINK
+	link_commands,
+#endif
+#ifdef SOC_MCU_SWD
+	mcu_commands,
+#endif
+#ifdef SOC_BURST
+	burst_commands,
 #endif
 #ifdef SOC_FAULT_KEPT
-	{ "fault", "[test | hang]", cmd_fault },
+	fault_commands,
 #endif
 #ifdef SOC_SIM
-	{ "sim", SIM_USAGE, cmd_sim },
+	sim_commands,
 #endif
-	{ "echo", "<text>", cmd_echo },
+	NULL,
 };
+
+static const struct console_command first_commands[] = {
+	{ "help", "", cmd_help },
+	{ 0 },
+};
+
+static const struct console_command last_commands[] = {
+	{ "echo", "<text>", cmd_echo },
+	{ 0 },
+};
+
+/* In the order help lists them: the SoC's own commands after the common ones. */
+static const struct console_command *const common_groups[] = {
+	first_commands, system_commands,  display_commands, power_commands, hw_commands,
+	bt_commands,    storage_commands, hub_commands,     app_commands,   NULL,
+};
+static const struct console_command *const last_groups[] = { last_commands, NULL };
+
+static const struct console_command *
+find(bool (*match)(const struct console_command *c, const char *arg), const char *arg)
+{
+	const struct console_command *const *const lists[] = { common_groups, soc_commands,
+							       last_groups };
+	for (unsigned l = 0; l < ARRAY_SIZE(lists); l++)
+		for (const struct console_command *const *g = lists[l]; *g; g++)
+			for (const struct console_command *c = *g; c->name; c++)
+				if (match(c, arg))
+					return c;
+	return NULL;
+}
+
+static bool list(const struct console_command *c, const char *arg)
+{
+	console_say("%s %s\n", c->name, c->usage);
+	return false;
+}
+
+static bool named(const struct console_command *c, const char *name)
+{
+	return !strcmp(name, c->name);
+}
 
 static void cmd_help(const char *args)
 {
-	for (unsigned i = 0; i < ARRAY_SIZE(commands); i++)
-		say("%s %s\n", commands[i].name, commands[i].usage);
+	find(list, NULL);
 }
 
 static void run(const char *text)
@@ -2376,7 +2531,7 @@ static void run(const char *text)
 	frame_busy(time_ms());
 	char buf[LINE_LEN];
 	size_t n = 0;
-	text = skip_spaces(text);
+	text = console_skip_spaces(text);
 	while (n < sizeof buf - 1 && text[n])
 		n++;
 	memcpy(buf, text, n);
@@ -2391,19 +2546,19 @@ static void run(const char *text)
 		args++;
 	if (*args)
 		*args++ = 0;
-	args = (char *)skip_spaces(args);
-	for (unsigned i = 0; i < ARRAY_SIZE(commands); i++)
-		if (!strcmp(buf, commands[i].name)) {
-			/* Some commands take seconds on the sleep clock. */
-			bool slow = cpu_clock_is_slow();
-			if (slow)
-				cpu_clock_slow(false);
-			commands[i].fn(args);
-			if (slow)
-				cpu_clock_slow(true);
-			return;
-		}
-	say("unknown command: %s\n", buf);
+	args = (char *)console_skip_spaces(args);
+	const struct console_command *c = find(named, buf);
+	if (!c) {
+		console_say("unknown command: %s\n", buf);
+		return;
+	}
+	/* Some commands take seconds on the sleep clock. */
+	bool slow = cpu_clock_is_slow();
+	if (slow)
+		cpu_clock_slow(false);
+	c->fn(args);
+	if (slow)
+		cpu_clock_slow(true);
 }
 
 void console_continue(bool (*fn)(void))
