@@ -44,6 +44,18 @@ static uint32_t *const layers = (uint32_t *)(uintptr_t)UI_LAYER_BASE;
 static const char *wake_cause;
 static bool lit_pending, lent, lit_shown;
 
+static struct device_state ws = { .awake = true, .screen = DEVICE_SCREEN_ON };
+
+static void state_set(struct device_state s)
+{
+	ws = s;
+}
+
+struct device_state device_state(void)
+{
+	return ws;
+}
+
 static struct off_wrist wrist;
 static enum off_wrist_state wrist_logged;
 static int wrist_forced = -1;
@@ -104,6 +116,9 @@ void power_activity(uint32_t now)
 void power_lend_display(bool on)
 {
 	lent = on;
+	struct device_state s = ws;
+	s.lent = on;
+	state_set(s);
 }
 
 bool power_display_lent(void)
@@ -142,6 +157,8 @@ enum off_wrist_state power_off_wrist(void)
 {
 	return wrist_forced >= 0 ? (enum off_wrist_state)wrist_forced : wrist.state;
 }
+
+static enum off_wrist_state wrist_step(uint32_t now);
 
 /* off_cause: what took it off the wrist, for the log, when not still
  * time or the wear sensor. */
@@ -199,7 +216,7 @@ void power_off_wrist_no_contact(uint32_t now)
 {
 	off_wrist_no_contact(&wrist, now);
 	off_cause = "no contact";
-	power_off_wrist_step(now);
+	wrist_step(now);
 	off_cause = NULL;
 }
 
@@ -221,7 +238,7 @@ static const char *wrist_held(bool enabled)
 						  NULL;
 }
 
-enum off_wrist_state power_off_wrist_step(uint32_t now)
+static enum off_wrist_state wrist_step(uint32_t now)
 {
 	bool enabled = wrist_enabled();
 	off_wrist_step(&wrist, enabled, wrist_awake(), batt_cable(), now, wrist_idle_ms,
@@ -229,6 +246,14 @@ enum off_wrist_state power_off_wrist_step(uint32_t now)
 	const char *held = wrist_held(enabled);
 	wrist_log(held ? held : "worn");
 	return power_off_wrist();
+}
+
+enum off_wrist_state power_off_wrist_step(uint32_t now)
+{
+	struct device_state s = ws;
+	s.wrist = (uint8_t)wrist_step(now);
+	state_set(s);
+	return s.wrist;
 }
 
 uint32_t power_off_wrist_next_ms(uint32_t now)
@@ -389,13 +414,17 @@ static void ambient_draw(void)
 
 /* The hub's own screen shows the time unless the main panel shows
  * something: awake, or the always-on face. */
-static void hub_follow(bool want, uint32_t now)
+static void screen_tell(enum screen_state want, uint32_t now)
 {
 	static bool normal = true;
-	if (want != normal) {
-		normal = want;
-		hub_screen(want);
-		if (!want)
+	struct device_state s = ws;
+	s.screen = (uint8_t)power_policy_device_screen(policy.awake, want);
+	state_set(s);
+	bool covered = s.screen == DEVICE_SCREEN_ON || s.screen == DEVICE_SCREEN_AMBIENT;
+	if (covered != normal) {
+		normal = covered;
+		hub_screen(covered);
+		if (!covered)
 			hub_ambient_t = now;
 	}
 }
@@ -538,6 +567,9 @@ enum power_change power_update(uint32_t *now_p)
 		if (have_hub)
 			hub_asleep(true);
 		batt_asleep(true);
+		struct device_state s = ws;
+		s.awake = false;
+		state_set(s);
 		timer_set_period(1000);
 		cpu_clock_slow(true);
 		policy.awake = false;
@@ -549,6 +581,9 @@ enum power_change power_update(uint32_t *now_p)
 		if (have_hub)
 			hub_asleep(false);
 		batt_asleep(false);
+		struct device_state s = ws;
+		s.awake = true;
+		state_set(s);
 		/* The tick armed while asleep can be up to a second away, and
 		 * the touch drivers retry from the passes it brings. */
 		timer_set_period(1);
@@ -590,7 +625,7 @@ enum power_change power_update(uint32_t *now_p)
 	 * until the face is drawn, or the last screen would flash up. */
 	if (!policy.awake) {
 		enum screen_state want = screen_wanted(now);
-		hub_follow(want == SCREEN_AMBIENT, now);
+		screen_tell(want, now);
 		bool reading = false;
 		if (want == SCREEN_LIT) {
 			enum peek_lux l = brightness_peek_step(now, screen == SCREEN_LIT);
@@ -613,7 +648,7 @@ enum power_change power_update(uint32_t *now_p)
 					   want);
 	} else {
 		lit_pending = false;
-		hub_follow(true, now);
+		screen_tell(SCREEN_OFF, now);
 	}
 	if (screen == SCREEN_AMBIENT && !policy.awake && rtc_read() / 60 != ambient_minute) {
 		cpu_clock_slow(false);

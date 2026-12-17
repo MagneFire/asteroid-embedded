@@ -2,6 +2,12 @@
  * otherwise redefine. Any test that wants to observe or fake one of
  * these provides its own strong definition. */
 #include <stdint.h>
+#include "device_state.h"
+
+__attribute__((weak)) struct device_state device_state(void)
+{
+	return (struct device_state){ .awake = true, .screen = DEVICE_SCREEN_ON };
+}
 
 __attribute__((weak)) void log_printf(const char *fmt, ...)
 {

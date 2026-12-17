@@ -85,6 +85,15 @@ enum screen_state power_policy_screen(bool aod, bool peeking, bool peek_light)
 	return aod ? SCREEN_AMBIENT : SCREEN_OFF;
 }
 
+enum device_screen power_policy_device_screen(bool awake, enum screen_state want)
+{
+	if (awake)
+		return DEVICE_SCREEN_ON;
+	return want == SCREEN_AMBIENT ? DEVICE_SCREEN_AMBIENT :
+	       want == SCREEN_LIT     ? DEVICE_SCREEN_LIT :
+					DEVICE_SCREEN_OFF;
+}
+
 enum touch_use power_policy_touch(bool *wake_touch, bool awake, bool tap_wakes, bool down, bool up)
 {
 	if (!awake) {

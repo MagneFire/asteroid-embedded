@@ -11,6 +11,7 @@ add_link_options(${SANITIZE})
 add_compile_definitions(HOST_TEST)
 
 add_library(host_stubs STATIC tests/host_stubs.c)
+target_include_directories(host_stubs PRIVATE src)
 
 # BUILTINS keeps the compiler's builtins, MMIO fakes registers with tests/host_mmio.h, NO_HOST_H
 # includes neither.

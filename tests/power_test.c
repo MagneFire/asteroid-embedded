@@ -30,6 +30,15 @@ static void nightstand(void)
 	CHECK(!nightstand_step(&w, false, 95, 100));
 }
 
+static void device_screen(void)
+{
+	for (int want = SCREEN_OFF; want <= SCREEN_LIT; want++)
+		CHECK(power_policy_device_screen(true, want) == DEVICE_SCREEN_ON);
+	CHECK(power_policy_device_screen(false, SCREEN_OFF) == DEVICE_SCREEN_OFF);
+	CHECK(power_policy_device_screen(false, SCREEN_AMBIENT) == DEVICE_SCREEN_AMBIENT);
+	CHECK(power_policy_device_screen(false, SCREEN_LIT) == DEVICE_SCREEN_LIT);
+}
+
 static void timeout(void)
 {
 	struct power_policy p = { .awake = true };
@@ -295,6 +304,7 @@ static void key_bounce(void)
 
 int main(void)
 {
+	device_screen();
 	aod();
 	unplug();
 	touches();

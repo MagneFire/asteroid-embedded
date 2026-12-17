@@ -5,6 +5,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include "brightness_policy.h"
+#include "device_state.h"
 
 #define SLEEP_AFTER_MS  10000
 #define CHARGER_WAKE_MS 3000
@@ -52,6 +53,7 @@ enum screen_state {
 
 /* Asleep, what the panel shows. */
 enum screen_state power_policy_screen(bool aod, bool peeking, bool peek_light);
+enum device_screen power_policy_device_screen(bool awake, enum screen_state want);
 
 enum touch_use {
 	TOUCH_USE,
