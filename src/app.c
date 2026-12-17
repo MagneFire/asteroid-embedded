@@ -323,21 +323,6 @@ static void tasks_init(uint32_t now)
 	}
 }
 
-/* The hub's tilt wake is on only while the screen sleeps, or with it
- * on too for a hub that tells lowers from what the raise that lit it
- * did; while the AP has the panel the watch's own wakes are dropped. */
-static void app_tilt(void)
-{
-	static int tilt_on = -1;
-	bool lent = power_display_lent();
-	bool want_tilt = (!power_awake() || hub_tilt_while_awake()) && !lent &&
-			 setting_get(SETTING_TILT) != TILT_OFF;
-	if (want_tilt != tilt_on) {
-		sensors_want(SENSOR_TILT, SENSOR_USER_BACKGROUND, want_tilt);
-		tilt_on = want_tilt;
-	}
-}
-
 /* The heart rate measured in the background, which off the wrist or on
  * the charger would find nothing. */
 static bool hr_background(void)
@@ -431,7 +416,7 @@ void app_sensors(uint32_t now)
 {
 	if (have_hub) {
 		hub_poll();
-		app_tilt();
+		sensors_tilt_poll(now);
 		bool tilted = hub_tilted();
 		if (tilted)
 			power_on_wrist("tilt", now);
@@ -803,7 +788,7 @@ void app_power_changed(enum power_change change)
 		/* Before this pass idles: the watch can go straight into a
 		 * long cluster sleep, with no pass to turn it on until then. */
 		if (have_hub)
-			app_tilt();
+			sensors_tilt_poll(time_ms());
 #ifdef HAVE_COMPASS
 		if (have_ui)
 			compass_app_sleep();

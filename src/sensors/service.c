@@ -1,4 +1,5 @@
 #include "asteroid.h"
+#include "sensors/hub.h"
 #include "sensors/service.h"
 
 #define HUB(fn) (board->hub && board->hub->fn)
@@ -43,6 +44,17 @@ void sensors_retry(uint32_t now)
 	bool on;
 	if (wants_next(&w, now, &s, &on))
 		apply(s, time_ms());
+}
+
+void sensors_tilt_poll(uint32_t now)
+{
+	static int tilt_on = -1;
+	bool want = sensors_tilt_wanted(device_state(), setting_get(SETTING_TILT) != TILT_OFF,
+					hub_tilt_while_awake());
+	if (want != tilt_on) {
+		sensors_want(SENSOR_TILT, SENSOR_USER_BACKGROUND, want);
+		tilt_on = want;
+	}
 }
 
 bool sensors_settled(void)

@@ -52,6 +52,11 @@ void wants_lost(struct wants *w, uint8_t generation)
 	w->known = 0;
 }
 
+bool sensors_tilt_wanted(struct device_state s, bool tilt_setting, bool while_awake)
+{
+	return (!s.awake || while_awake) && !s.lent && tilt_setting;
+}
+
 bool wants_settled(const struct wants *w)
 {
 	for (unsigned i = 0; i < SENSOR_N; i++)

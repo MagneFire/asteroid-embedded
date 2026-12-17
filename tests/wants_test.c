@@ -2,8 +2,24 @@
 #include "sensors/wants.h"
 #include "check.h"
 
+static void tilt_wanted(void)
+{
+	struct device_state awake = { .awake = true, .screen = DEVICE_SCREEN_ON },
+			    asleep = { .screen = DEVICE_SCREEN_OFF }, lent = asleep;
+	lent.lent = true;
+	CHECK(!sensors_tilt_wanted(awake, true, false));
+	CHECK(sensors_tilt_wanted(awake, true, true));
+	CHECK(sensors_tilt_wanted(asleep, true, false));
+	CHECK(sensors_tilt_wanted(asleep, true, true));
+	CHECK(!sensors_tilt_wanted(asleep, false, false));
+	CHECK(!sensors_tilt_wanted(awake, false, true));
+	CHECK(!sensors_tilt_wanted(lent, true, false));
+	CHECK(!sensors_tilt_wanted(lent, true, true));
+}
+
 int main(void)
 {
+	tilt_wanted();
 	struct wants w = WANTS_INIT;
 	enum sensor s;
 	bool on;

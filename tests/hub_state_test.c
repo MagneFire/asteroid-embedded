@@ -17,6 +17,11 @@ static void fake_device_changed(struct device_state now, struct device_state was
 	calls++;
 }
 
+int setting_get(enum setting s)
+{
+	return 0;
+}
+
 void floors_status(say_fn say)
 {
 }

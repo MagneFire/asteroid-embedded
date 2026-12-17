@@ -3,6 +3,7 @@
 #define WANTS_H
 #include <stdbool.h>
 #include <stdint.h>
+#include "device_state.h"
 
 enum sensor {
 	SENSOR_TILT,
@@ -43,4 +44,5 @@ void wants_done(struct wants *w, enum sensor s, bool on, bool taken, uint32_t no
 /* After a hub restart. */
 void wants_lost(struct wants *w, uint8_t generation);
 bool wants_settled(const struct wants *w);
+bool sensors_tilt_wanted(struct device_state s, bool tilt_setting, bool while_awake);
 #endif
