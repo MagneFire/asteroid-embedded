@@ -20,7 +20,7 @@
 #include "gpu/paint.h"
 #include "bt/bt.h"
 #include "sensors/hub.h"
-#include "sensors/auto_brightness.h"
+#include "brightness.h"
 #include "screenshot/screenshot.h"
 #include "clockapps.h"
 #include "power.h"
@@ -34,18 +34,6 @@
  * 330 ms. */
 #define LUX_WAIT_MS 600
 #define FIN_PX      6
-/* Awake, the light sensor is read this often, a reading is ready after
- * the integration time, and a change of brightness takes the fade time,
- * as mce fades it. */
-#define LIGHT_READ_MS      250
-#define LIGHT_INTEGRATE_MS 60
-#define LIGHT_FADE_MS      1000
-#define DCS_FADE_STEP_MS   100
-#define FADE_IN_STEP_MS    16
-/* A fade in waits this long after the picture for the first light
- * reading, and this long after the wake for the picture. */
-#define FADE_LIGHT_WAIT_MS   400
-#define FADE_PICTURE_WAIT_MS 1500
 /* Within the day and a half before the 32 kHz counter of minnow wraps. */
 #define MAX_SLEEP_MS (24 * 3600 * 1000u)
 
@@ -84,6 +72,7 @@ void power_init(bool display, bool ui, bool hub)
 	have_display = display;
 	have_ui = ui;
 	have_hub = hub;
+	brightness_init(display);
 	policy.last_activity = time_ms();
 	off_wrist_init(&wrist, policy.last_activity);
 }
@@ -309,17 +298,9 @@ static enum screen_state screen_wanted(uint32_t now)
 				   power_policy_peeking(&policy, now), policy.peek_light);
 }
 
-static struct auto_brightness autob;
-static bool light_on, light_reading;
-static uint32_t light_t, fade_t, step_t;
-static int fade_from, fade_to, fade_now;
-static uint32_t fade_ms = LIGHT_FADE_MS, fade_in_ms;
-static bool fading_in, fade_held, fade_shown, light_seen;
-static uint32_t held_t, shown_t;
-
 void power_fade_in(uint32_t ms)
 {
-	fade_in_ms = ms;
+	brightness_fade_in(ms);
 }
 
 void power_ambient_redraw(void)
@@ -329,148 +310,31 @@ void power_ambient_redraw(void)
 
 void power_fade_shown(uint32_t now)
 {
-	if (fade_held && !fade_shown) {
-		fade_shown = true;
-		shown_t = now;
-	}
-}
-
-/* Held, the screen stays dark until there is a picture and the light
- * level is known, so the fade goes to the right brightness at once. */
-static bool fade_release(uint32_t now)
-{
-	if (fade_shown ? light_on && !light_seen && now - shown_t < FADE_LIGHT_WAIT_MS :
-			 now - held_t < FADE_PICTURE_WAIT_MS)
-		return false;
-	fade_held = false;
-	fade_from = fade_now = 0;
-	fade_t = step_t = now;
-	return true;
-}
-
-static uint32_t fade_step_ms(void)
-{
-	return fading_in ? FADE_IN_STEP_MS : DCS_FADE_STEP_MS;
-}
-
-static void fade_in_end(void)
-{
-	fading_in = fade_held = false;
-	fade_ms = LIGHT_FADE_MS;
-}
-
-static bool auto_brightness(void)
-{
-	return board->light && setting_get(SETTING_AUTO_BRIGHTNESS);
-}
-
-/* In nightstand mode the screen takes the nightstand brightness. With
- * automatic brightness that is the setting's curve at the light seen. */
-static int brightness_wanted(void)
-{
-	int b = setting_get(power_nightstand() ? SETTING_NIGHTSTAND_BRIGHTNESS :
-						 SETTING_BRIGHTNESS);
-	return auto_brightness() ? auto_brightness_percent(&autob, b) : b;
+	brightness_fade_shown(now);
 }
 
 void power_set_brightness(void)
 {
-	fade_from = fade_to = fade_now = brightness_wanted();
-	fade_in_end();
-	display_set_brightness((uint8_t)(fade_now * 255 / 100));
-}
-
-static void light_follow(bool on, uint32_t now)
-{
-	light_on = on;
-	light_reading = false;
-	light_keep(on);
-	auto_brightness_reset(&autob);
-	autob.levels = board->panel.brightness_levels;
-	autob.hysteresis = board->panel.brightness_hysteresis;
-	light_seen = false;
-	/* The first reading right away. */
-	light_t = now - LIGHT_READ_MS;
+	brightness_apply();
 }
 
 void power_light(uint32_t now, bool hold)
 {
-	bool on = policy.awake && have_display && !hold && auto_brightness();
-	if (on != light_on)
-		light_follow(on, now);
-	if (on && light_reading && now - light_t >= LIGHT_INTEGRATE_MS) {
-		light_reading = false;
-		int32_t lux = light_finish();
-		if (lux >= 0) {
-			auto_brightness_add(&autob, lux, now);
-			light_seen = true;
-			int b = brightness_wanted();
-			if (b != fade_to) {
-				log_printf("light: %ld lux, brightness %d\n", lux, b);
-				/* A fade in goes on to the new level. */
-				if (!fading_in) {
-					fade_from = fade_now;
-					fade_t = now;
-				}
-				fade_to = b;
-			}
-		}
-	} else if (on && !light_reading && now - light_t >= LIGHT_READ_MS) {
-		light_start();
-		light_reading = true;
-		light_t = now;
-	}
-	if (!policy.awake || !have_display || hold)
-		return;
-	if (fade_held && !fade_release(now))
-		return;
-	/* Without a backlight chip each step is a panel command that waits
-	 * for the frame being sent, so those panels take fewer steps. */
-	if (fade_now != fade_to && (board->backlight || now - step_t >= fade_step_ms())) {
-		uint32_t gone = now - fade_t;
-		int b = brightness_fade(fade_from, fade_to, gone, fade_ms);
-		if (b != fade_now) {
-			fade_now = b;
-			step_t = now;
-			display_set_brightness((uint8_t)(b * 255 / 100));
-		}
-	}
-	if (fade_now == fade_to)
-		fade_in_end();
+	brightness_pass(now, hold);
 }
 
 /* Awake, the time until the screen goes off, the light sensor's next
  * read or the fade's next step. */
 static uint32_t awake_next_ms(uint32_t now)
 {
-	uint32_t next = power_policy_awake_next_ms(&policy, have_display, now);
-	if (light_on) {
-		uint32_t light =
-			ms_left(light_t, light_reading ? LIGHT_INTEGRATE_MS : LIGHT_READ_MS, now);
-		if (light < next)
-			next = light;
-	}
-	if (fade_held) {
-		uint32_t held = fade_shown ? ms_left(shown_t, FADE_LIGHT_WAIT_MS, now) :
-					     ms_left(held_t, FADE_PICTURE_WAIT_MS, now);
-		if (held < next)
-			next = held;
-	} else if (fade_now != fade_to) {
-		uint32_t step = board->backlight ? 1 : ms_left(step_t, fade_step_ms(), now);
-		if (step < next)
-			next = step;
-	}
-	return next;
+	uint32_t next = power_policy_awake_next_ms(&policy, have_display, now),
+		 light = brightness_next_ms(now);
+	return light < next ? light : next;
 }
 
-/* Once a second while awake: the brightness follows nightstand mode. */
 void power_tick(void)
 {
-	static bool ns;
-	if (power_nightstand() != ns) {
-		ns = !ns;
-		power_set_brightness();
-	}
+	brightness_tick();
 }
 
 static int burn_in_shift(uint32_t *seed, int range)
@@ -577,7 +441,7 @@ static bool lit_waits(enum screen_state want, uint32_t now)
 
 static uint8_t aod_level(void)
 {
-	unsigned pct = auto_brightness() ? board->panel.aod_auto_pct : 0;
+	unsigned pct = brightness_auto() ? board->panel.aod_auto_pct : 0;
 	return brightness_aod_level(pct ? brightness_wanted() : 0, pct);
 }
 
@@ -772,7 +636,7 @@ enum power_change power_update(uint32_t *now_p)
 	enum power_step step = power_policy_step(&policy, have_display, now);
 	if (step == POWER_STEP_SLEEP) {
 		/* Before the always-on face reads the sensor its own way. */
-		light_follow(false, now);
+		brightness_slept(now);
 		clockapps_sleep();
 		settings_save();
 		screen = screen_wanted(now);
@@ -810,28 +674,18 @@ enum power_change power_update(uint32_t *now_p)
 			lit_clear();
 			display_show();
 		} else if (screen == SCREEN_OFF) {
-			if (fade_in_ms)
-				display_set_brightness(0);
+			brightness_wake_dark();
 			display_wake();
 		} else {
 			lit_clear();
 		}
-		bool fade_in = fade_in_ms && screen == SCREEN_OFF;
+		bool from_dark = screen == SCREEN_OFF;
 		screen = SCREEN_OFF;
 		policy.awake = true;
 		asleep_ms += now - asleep_t;
 		idle_us = 0;
 		now = time_ms();
-		if (fade_in) {
-			fade_from = fade_now = 0;
-			fade_to = brightness_wanted();
-			fade_t = step_t = now;
-			fade_ms = fade_in_ms;
-			fading_in = fade_held = true;
-			fade_shown = false;
-			held_t = now;
-		}
-		fade_in_ms = 0;
+		brightness_woke(now, from_dark);
 		const char *cause = policy.charger_wake ? "charger" :
 				    wake_cause          ? wake_cause :
 							  "other";
