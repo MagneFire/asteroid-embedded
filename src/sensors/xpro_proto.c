@@ -317,3 +317,15 @@ unsigned xpro_flp_satellites(const uint8_t rec[XPRO_FLP_RECORD], unsigned *syste
 	*system = rec[4];
 	return rec[5];
 }
+
+bool xpro_pressure(const struct xpro_report *r, int32_t *p)
+{
+	if (r->len < 4)
+		return false;
+	uint32_t pa = (uint32_t)r->data[0] | (uint32_t)r->data[1] << 8 |
+		      (uint32_t)r->data[2] << 16 | (uint32_t)r->data[3] << 24;
+	if (pa < 26000 || pa > 126000)
+		return false;
+	*p = (int32_t)(pa * 1024 / 25);
+	return true;
+}

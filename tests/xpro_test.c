@@ -330,6 +330,22 @@ static void test_flp(void)
 	CHECK(xpro_flp(other, &f) == -1);
 }
 
+static void test_pressure(void)
+{
+	const uint8_t two[] = { 1,    1,    XPRO_PRESSURE, 2, 1,    0,    3,    8,
+				0xcd, 0x8b, 0x01,          0, 0x80, 0x86, 0x01, 0 };
+	const uint8_t low[] = { 1, 1, XPRO_PRESSURE, 2, 1, 0, 3, 4, 0x8f, 0x65, 0, 0 };
+	const uint8_t high[] = { 1, 1, XPRO_PRESSURE, 2, 1, 0, 3, 4, 0x31, 0xec, 0x01, 0 };
+	const uint8_t empty[] = { 1, 1, XPRO_PRESSURE, 2, 1, 0, 3, 0 };
+	struct xpro_report r;
+	int32_t p = 0;
+	CHECK(xpro_report(two, sizeof two, &r) && xpro_pressure(&r, &p) && p == 4150272);
+	CHECK(xpro_report(low, sizeof low, &r) && !xpro_pressure(&r, &p));
+	CHECK(xpro_report(high, sizeof high, &r) && !xpro_pressure(&r, &p));
+	CHECK(xpro_report(empty, sizeof empty, &r) && !xpro_pressure(&r, &p));
+	CHECK(p == 4150272);
+}
+
 int main(void)
 {
 	test_crc();
@@ -341,6 +357,7 @@ int main(void)
 	test_reports();
 	test_wear();
 	test_flp();
+	test_pressure();
 	if (failures)
 		printf("%d failures\n", failures);
 	return failures != 0;

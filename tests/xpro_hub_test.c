@@ -54,6 +54,9 @@ static unsigned tilt_option;
 static int tilt_setting = TILT_WAKE;
 static unsigned ulpm_requests;
 static unsigned flp_batches, flp_period, flp_activations, flp_deactivations;
+static bool pressure_open;
+static uint32_t pressure_period;
+static unsigned pressure_opens;
 static uint8_t queue[8][XPRO_FRAME];
 static unsigned q_n;
 
@@ -214,6 +217,16 @@ int spi_xfer(unsigned qup, const uint8_t *tx, uint8_t *rx, unsigned n)
 		flp_activations += cmd == XPRO_SNS_ACTIVATE && flp_batches;
 		flp_deactivations += cmd == XPRO_SNS_DEACTIVATE;
 	}
+	bool baro = svc == XPRO_SVC_SENSOR && req[4] == XPRO_PRESSURE;
+	if (baro && cmd == XPRO_SNS_BATCH)
+		pressure_period = (uint32_t)req[10] << 24 | (uint32_t)req[11] << 16 |
+				  (uint32_t)req[12] << 8 | req[13];
+	if (baro && cmd == XPRO_SNS_ACTIVATE) {
+		pressure_open = true;
+		pressure_opens++;
+	}
+	if (baro && cmd == XPRO_SNS_DEACTIVATE)
+		pressure_open = false;
 	if (svc == XPRO_SVC_DEVICE && cmd == XPRO_DEV_VERSION) {
 		const uint8_t t[] = { XPRO_TAG_VERSION, 6, '3', '.', '1', '.', '5', '2' };
 		reply(svc, cmd, t, sizeof t);
@@ -342,6 +355,43 @@ static void gps(void)
 	CHECK(!board->hub->fixes(f, 20));
 }
 
+static void pressure_report(uint32_t pa)
+{
+	const uint8_t r[] = { 1, 1, XPRO_PRESSURE, 2, 1, 0, 3, 4, pa, pa >> 8, pa >> 16, pa >> 24 };
+	reply(XPRO_SVC_SENSOR, XPRO_SNS_REPORT, r, sizeof r);
+}
+
+static void pressure(void)
+{
+	int32_t p = 0;
+	CHECK(!board->hub->pressure_start());
+	start();
+	CHECK(board->hub->pressure_start() && pressure_open && pressure_period == 1000);
+	run(10);
+	CHECK(!board->hub->pressure(&p));
+	pressure_report(101325);
+	run(10);
+	CHECK(!pressure_open);
+	pressure_report(100000);
+	run(10);
+	CHECK(board->hub->pressure(&p) && p == 4150272 && !board->hub->pressure(&p));
+
+	unsigned opens = pressure_opens;
+	CHECK(board->hub->pressure_start() && board->hub->pressure_start());
+	CHECK(pressure_open && pressure_opens == opens + 1);
+	pressure_report(0);
+	run(4900);
+	CHECK(pressure_open);
+	run(200);
+	CHECK(!pressure_open && !board->hub->pressure(&p));
+
+	CHECK(board->hub->pressure_start() && pressure_open);
+	const struct device_state awake = { .awake = true }, asleep = { 0 };
+	board->hub->device_changed(asleep, awake);
+	CHECK(!pressure_open);
+	board->hub->device_changed(awake, asleep);
+}
+
 int main(void)
 {
 	CHECK(!board->hub->timepiece());
@@ -377,6 +427,7 @@ int main(void)
 	CHECK(strstr(logged, "wrist tilt not on"));
 	refuse_tilt = false;
 
+	pressure();
 	if (failures)
 		printf("%d failures\n", failures);
 	return failures != 0;

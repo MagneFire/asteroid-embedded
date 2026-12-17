@@ -156,4 +156,6 @@ struct xpro_fix {
 /* -1 for an unknown record. */
 int xpro_flp(const uint8_t rec[XPRO_FLP_RECORD], struct xpro_fix *f);
 unsigned xpro_flp_satellites(const uint8_t rec[XPRO_FLP_RECORD], unsigned *system);
+/* In 1/4096 hPa; false outside the LPS22HB's 260-1260 hPa. */
+bool xpro_pressure(const struct xpro_report *r, int32_t *p);
 #endif

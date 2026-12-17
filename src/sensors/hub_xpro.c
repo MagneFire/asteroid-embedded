@@ -39,6 +39,8 @@
 #define COMPASS_MS       50
 #define GPS_MS           1000
 #define FIXES            16
+#define PRESSURE_MS      1000
+#define PRESSURE_WAIT_MS 5000
 #define GYRO_RAD_PER_LSB 0.0012211112f
 /* What the vendor's daemon sends: its theme, the panel and its default
  * battery thresholds. */
@@ -69,16 +71,24 @@ enum {
 	W_GYRO = 1 << 5,
 	W_MAG = 1 << 6,
 	W_WEAR = 1 << 7,
-	W_GPS = 1 << 8
+	W_GPS = 1 << 8,
+	W_PRESSURE = 1 << 9
 };
 
 static const struct {
 	uint8_t sensor;
 	uint32_t period_ms;
 } sensors[] = {
-	{ XPRO_WRIST_TILT, 0 },   { XPRO_STEP_COUNTER, 0 }, { XPRO_HEART_RATE, HEART_RATE_MS },
-	{ XPRO_ACCEL, ACCEL_MS }, { XPRO_LIGHT, LIGHT_MS }, { XPRO_GYRO, COMPASS_MS },
-	{ XPRO_MAG, COMPASS_MS }, { XPRO_WEAR, 0 },         { XPRO_FLP, GPS_MS },
+	{ XPRO_WRIST_TILT, 0 },
+	{ XPRO_STEP_COUNTER, 0 },
+	{ XPRO_HEART_RATE, HEART_RATE_MS },
+	{ XPRO_ACCEL, ACCEL_MS },
+	{ XPRO_LIGHT, LIGHT_MS },
+	{ XPRO_GYRO, COMPASS_MS },
+	{ XPRO_MAG, COMPASS_MS },
+	{ XPRO_WEAR, 0 },
+	{ XPRO_FLP, GPS_MS },
+	{ XPRO_PRESSURE, PRESSURE_MS },
 };
 
 /* The calibration the hub gets for each sensor, in the order the
@@ -127,6 +137,9 @@ static unsigned fix_head, fix_n;
 static struct xpro_fix last_fix;
 static uint32_t fix_count, fix_rejected;
 static uint8_t satellites[2];
+static bool pressure_new, is_asleep;
+static int32_t pressure;
+static uint32_t pressure_t;
 
 static uint32_t le32(const uint8_t *p)
 {
@@ -452,6 +465,10 @@ static void report(void)
 			lux = v > INT32_MAX ? INT32_MAX : (int32_t)v;
 		}
 		break;
+	case XPRO_PRESSURE:
+		if ((wanted & W_PRESSURE) && !pressure_new && xpro_pressure(&r, &pressure))
+			pressure_new = true;
+		break;
 	case XPRO_WEAR: {
 		if (!(wanted & W_WEAR))
 			break;
@@ -584,6 +601,9 @@ static void xpro_poll(void)
 		return;
 	}
 	receive();
+	/* Not from receive, as a send there would not get its reply. */
+	if ((wanted & W_PRESSURE) && (pressure_new || time_ms() - pressure_t >= PRESSURE_WAIT_MS))
+		want(W_PRESSURE, false);
 	if (state != S_READY && time_ms() - state_t >= REPLY_MS) {
 		if (tries < TRIES) {
 			request();
@@ -731,6 +751,27 @@ static unsigned xpro_fixes(struct hub_fix *f, unsigned max)
 	return n;
 }
 
+static bool xpro_pressure_start(void)
+{
+	if (state != S_READY || is_asleep)
+		return false;
+	if (!(wanted & W_PRESSURE)) {
+		pressure_new = false;
+		pressure_t = time_ms();
+		want(W_PRESSURE, true);
+	}
+	return on & W_PRESSURE;
+}
+
+static bool xpro_pressure_read(int32_t *p)
+{
+	if (!pressure_new)
+		return false;
+	pressure_new = false;
+	*p = pressure;
+	return true;
+}
+
 static bool xpro_can_power_collapse(void)
 {
 	if (state == S_OFF || state == S_FAILED || state == S_TIMEPIECE)
@@ -750,10 +791,13 @@ static void xpro_power_collapse(bool down)
  * held back while asleep. */
 static void xpro_asleep(bool asleep)
 {
+	is_asleep = asleep;
 	if (state != S_READY)
 		return;
 	gpio_set(PINS.ap_status, !asleep);
-	if (!asleep)
+	if (asleep)
+		want(W_PRESSURE, false);
+	else
 		xpro_flush_steps();
 }
 
@@ -773,9 +817,9 @@ static void xpro_status(say_fn say)
 	say("hub: lines wake %u write %u gesture %u, sensors on %02x wanted %02x, %lu tilts, %lu gestures\n",
 	    gpio_get(PINS.mcu_wake), gpio_get(PINS.write_sync), gpio_get(PINS.gesture), on, wanted,
 	    tilts, gestures);
-	say("hub: steps %ld, heart rate %ld status %u, accelerometer %d %d %d, light %ld lux, on wrist %d\n",
+	say("hub: steps %ld, heart rate %ld status %u, accelerometer %d %d %d, light %ld lux, on wrist %d, pressure %ld/4096 hPa\n",
 	    steps == HUB_NONE ? -1L : (long)steps, heart_rate == HUB_NONE ? -1L : (long)heart_rate,
-	    heart_status, accel[0], accel[1], accel[2], (long)lux, xpro_on_wrist());
+	    heart_status, accel[0], accel[1], accel[2], (long)lux, xpro_on_wrist(), (long)pressure);
 	if (compass_wanted || mag_status >= 0) {
 		float out[3];
 		bool have = fusion_angles(&fusion, out);
@@ -896,6 +940,8 @@ const struct hub_driver hub_xpro = {
 	.heading = xpro_heading,
 	.gps_on = xpro_gps_on,
 	.fixes = xpro_fixes,
+	.pressure_start = xpro_pressure_start,
+	.pressure = xpro_pressure_read,
 	.wear_on = xpro_wear_on,
 	.on_wrist = xpro_on_wrist,
 	.can_power_collapse = xpro_can_power_collapse,
