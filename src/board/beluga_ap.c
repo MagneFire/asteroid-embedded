@@ -101,8 +101,7 @@ static const struct dcs_step panel_wake_41[] = {
 /* The vendor's idle mode for the always-on face. */
 static const struct dcs_step idle_on_46[] = {
 	{ 0xfe, 1, 0, { 0x01 } }, { 0xc5, 1, 0, { 0x18 } }, { 0x2a, 1, 0, { 0x02 } },
-	{ 0xfe, 1, 0, { 0x00 } }, { 0x35, 1, 0, { 0x02 } }, { 0x51, 1, 0, { 0x64 } },
-	{ 0x39, 1, 0, { 0x00 } },
+	{ 0xfe, 1, 0, { 0x00 } }, { 0x35, 1, 0, { 0x02 } }, { 0x39, 1, 0, { 0x00 } },
 };
 static const struct dcs_step idle_off_46[] = {
 	{ 0xfe, 1, 0, { 0x01 } }, { 0xc5, 1, 0, { 0x18 } }, { 0x2a, 1, 0, { 0x02 } },
