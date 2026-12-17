@@ -6,6 +6,7 @@
 #include "asteroid.h"
 #include "display.h"
 #include "mdp3.h"
+#include "power.h"
 
 #define MDP3(off)              (chip->mdp3 + (off))
 #define INTR_ENABLE            MDP3(0x0020)
@@ -33,7 +34,14 @@
 #define DMA_P_IBUF_Y_STRIDE    MDP3(0x9000c)
 #define DMA_P_OUT_XY           MDP3(0x90010)
 #define DMA_P_FETCH_CFG        MDP3(0x90074)
+#define VBIF_FORCE_EN          (chip->io_offset + 0x01ab0004)
 #define MDSS_GDSCR             GCC(0x4d078)
+#define GDSC_SW_COLLAPSE       BIT(0)
+#define GDSC_HW_CTL            BIT(1)
+#define GDSC_PWR_ON            BIT(31)
+#define GCC_MDSS_AXI_CBCR      GCC(0x4d080)
+#define GCC_MDSS_MDP_CBCR      GCC(0x4d088)
+#define CBCR_RETAIN            (BIT(14) | BIT(13))
 #define DSI(off)               (chip->dsi + (off))
 #define DSI_CTRL               DSI(0x004)
 #define DSI_INT_CTRL8          DSI(0x110)
@@ -145,8 +153,8 @@ void mdp3_kick(const uint32_t *buf)
 }
 
 /* The vendor's idle clock-off, as its kernel does it after a few vsyncs
- * without a frame: the MDSS power domain stays on, so MDP3 keeps its
- * registers and the secure world has nothing to restore. The DSI link
+ * without a frame. Awake the MDSS power domain stays on, so MDP3 keeps
+ * its registers; asleep on PM660 it is collapsed below. The DSI link
  * clocks and PLL go off and the PHY is clamped, without ULPS,
  * which catfish's panel does not use; then the core clocks go. Waking,
  * the controller, PHY and PLL are written again in the vendor's order,
@@ -303,10 +311,89 @@ static void core_clocks(bool on)
 		display_clock_set(GCC(off_order[on ? ARRAY_SIZE(off_order) - 1 - i : i]), on);
 }
 
+/* A collapsed MDSS keeps its memories, but MDP3 and the DSI controller,
+ * PHY and PLL lose their registers. */
+static bool collapsed;
+
+static uint32_t mdp3_kept[26], vbif_force_en;
+
+static void mdp3_keep(bool restore)
+{
+	const uint32_t regs[ARRAY_SIZE(mdp3_kept)] = {
+		MDP3(0x0100),         MDP3(0x90090),     MDP3(0x90094),
+		MDP3(0x90098),        MDP3(0x9009c),     MDP3(0x900a4),
+		MDP3(0x900a8),        MDP3(0x900ac),     MDP3(0x900a0),
+		MDP3(0xf1000),        MDP3(0xf1004),     DMA_P_CONFIG,
+		DMA_P_SIZE,           DMA_P_IBUF_ADDR,   DMA_P_IBUF_Y_STRIDE,
+		DMA_P_OUT_XY,         MDP3(0x90070),     DMA_P_FETCH_CFG,
+		SYNC_CONFIG_0,        VSYNC_SEL,         PRIMARY_VSYNC_INIT_VAL,
+		PRIMARY_RD_PTR_IRQ,   PRIMARY_START_POS, SYNC_THRESH_0,
+		AUTOREFRESH_CONFIG_P, TEAR_CHECK_EN,
+	};
+	for (unsigned i = 0; i < ARRAY_SIZE(regs); i++) {
+		if (restore)
+			writel(mdp3_kept[i], regs[i]);
+		else
+			mdp3_kept[i] = readl(regs[i]);
+	}
+}
+
+static void retain_mem(void)
+{
+	writel(readl(GCC_MDSS_MDP_CBCR) | CBCR_RETAIN, GCC_MDSS_MDP_CBCR);
+	writel(readl(GCC_MDSS_AXI_CBCR) | CBCR_RETAIN, GCC_MDSS_AXI_CBCR);
+}
+
+static bool gdsc_set(bool on)
+{
+	uint32_t v = readl(MDSS_GDSCR);
+	writel(on ? v & ~GDSC_SW_COLLAPSE : v | GDSC_SW_COLLAPSE, MDSS_GDSCR);
+	dsb();
+	delay_us(1);
+	for (int i = 0; i < 1000; i++) {
+		if (!!(readl(MDSS_GDSCR) & GDSC_PWR_ON) == on)
+			return true;
+		delay_us(1);
+	}
+	return false;
+}
+
+static void gdsc_collapse(void)
+{
+	if (!pmic_pm660() || collapsed || power_awake() || (readl(MDSS_GDSCR) & GDSC_HW_CTL))
+		return;
+	core_clocks(true);
+	mdp3_keep(false);
+	vbif_force_en = readl(VBIF_FORCE_EN);
+	retain_mem();
+	dsb();
+	core_clocks(false);
+	collapsed = true;
+	if (!gdsc_set(false))
+		log_printf("display: MDSS power domain stays on, %08lx\n", readl(MDSS_GDSCR));
+}
+
+static void gdsc_restore(void)
+{
+	if (!collapsed)
+		return;
+	if (!gdsc_set(true))
+		reboot_fatal("display: MDSS power domain stays off");
+	retain_mem();
+	delay_us(2);
+	collapsed = false;
+	core_clocks(true);
+	writel(vbif_force_en, VBIF_FORCE_EN);
+	mdp3_keep(true);
+	writel(INTR_DMA_P_DONE, INTR_CLEAR);
+}
+
 bool mdp3_rest(void)
 {
-	if (resting)
+	if (resting) {
+		gdsc_collapse();
 		return true;
+	}
 	if (kicked)
 		return false;
 	uint32_t t0 = time_us();
@@ -331,6 +418,7 @@ bool mdp3_rest(void)
 	dsb();
 	core_clocks(false);
 	resting = true;
+	gdsc_collapse();
 	return true;
 }
 
@@ -338,7 +426,10 @@ void mdp3_active(void)
 {
 	if (!resting)
 		return;
-	core_clocks(true);
+	if (collapsed)
+		gdsc_restore();
+	else
+		core_clocks(true);
 	writel(intr_enable, INTR_ENABLE);
 	replaying = true;
 	kept_n = 0;
