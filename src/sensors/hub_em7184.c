@@ -28,7 +28,6 @@
 #include <string.h>
 #include "asteroid.h"
 #include "hub.h"
-#include "power.h"
 
 #define BUS         (board->hub_pins.i2c.bus)
 #define ADDR        (board->hub_pins.i2c.addr)
@@ -760,7 +759,7 @@ static void em7184_poll(void)
 		}
 		return;
 	}
-	if (ap_suspended && power_awake()) {
+	if (ap_suspended && device_state().awake) {
 		claim();
 		int r = set_bits(REG_HOST_CONTROL, HOST_AP_SUSPENDED, false);
 		release();

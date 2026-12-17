@@ -36,9 +36,9 @@ void delay_ms(uint32_t ms)
 	now += ms;
 }
 
-bool power_display_lent(void)
+struct device_state device_state(void)
 {
-	return lent;
+	return (struct device_state){ .awake = true, .screen = DEVICE_SCREEN_ON, .lent = lent };
 }
 
 int i2c_init(unsigned bus, unsigned sda, unsigned scl, unsigned func, uint32_t bus_hz)

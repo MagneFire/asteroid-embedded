@@ -28,7 +28,6 @@
 #include "companion/sensors.h"
 #include "display/display.h"
 #include "sensors/tsl258x.h"
-#include "power.h"
 #include "ui/ui.h"
 
 #define BUS     (board->light_pins.i2c.bus)
@@ -161,7 +160,7 @@ static int32_t take(uint32_t now, uint16_t c0, uint16_t c1)
 	r->gain = gain;
 	r->c0_111x = gain == TSL258X_GAIN_1X ? (uint32_t)c0 * 111 : c0;
 	r->c1_111x = gain == TSL258X_GAIN_1X ? (uint32_t)c1 * 111 : c1;
-	bool lit = display_showing() && power_awake();
+	bool lit = display_showing() && device_state().awake;
 	if (lit)
 		tsl258x_crop_rgb(r->rgb);
 	else
@@ -303,7 +302,7 @@ static bool sweep_read(uint16_t *c0, uint16_t *c1)
  * on: false if it can not. */
 static bool sweep_begin(say_fn say)
 {
-	if (!power_awake()) {
+	if (!device_state().awake) {
 		say("light: the screen has to be on\n");
 		return false;
 	}

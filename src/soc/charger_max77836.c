@@ -1,5 +1,4 @@
 #include "asteroid.h"
-#include "power.h"
 #include "soc/charge_policy.h"
 #include "soc/max77836.h"
 #include "batt_therm.h"

@@ -10,7 +10,6 @@
 #include "usb/adb.h"
 #include "gpu/a3xx.h"
 #include "companion/companion.h"
-#include "power.h"
 
 void usb_init(const char *serialno)
 {
@@ -28,7 +27,7 @@ void usb_retry_soon(void)
 /* Keys typed into the console over SWD wait for the next pass. */
 uint32_t usb_next_ms(void)
 {
-	return swd_wanted() && power_awake() ? 1 : companion_next_ms();
+	return swd_wanted() && device_state().awake ? 1 : companion_next_ms();
 }
 
 bool dcd_stuck(void)

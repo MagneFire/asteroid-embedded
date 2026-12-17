@@ -17,7 +17,6 @@
  * has lost 1 %, no charging from 55 C or below -10 C, back under 43 C
  * and from -5 C. Without a reading, charging is held off. */
 #include "asteroid.h"
-#include "power.h"
 #include "soc/charge_policy.h"
 
 #define BUS           (board->charger.i2c.bus)

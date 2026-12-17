@@ -219,6 +219,14 @@ target_compile_options(soft_bench PRIVATE -O2 -fno-omit-frame-pointer -Wall -Wex
                        -fno-builtin -U_FORTIFY_SOURCE -include ${CMAKE_SOURCE_DIR}/tests/host.h)
 add_custom_target(bench-soft COMMAND ${CMAKE_COMMAND} -E env SOFT_BENCH=1 $<TARGET_FILE:soft_bench> USES_TERMINAL)
 
+# sx932x.c and charger_smb231.c still need the power code.
+add_test(NAME power_includes
+  COMMAND sh -c "! grep -l '#include \"power.h\"' src/sensors/*.c src/input/*.c src/soc/*.c src/soc/qcom/*.c \
+    src/soc/bcm23550/*.c src/soc/omap3/*.c src/soc/apollo3/*.c src/soc/exynos3250/*.c \
+    src/display/*.c \
+    | grep -v -e src/sensors/sx932x.c -e src/soc/charger_smb231.c"
+  WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+
 option(ENABLE_FUZZ "libFuzzer targets for the parsers of untrusted input")
 if(ENABLE_FUZZ)
   include(cmake/fuzz.cmake)

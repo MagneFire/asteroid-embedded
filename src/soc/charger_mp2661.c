@@ -16,7 +16,6 @@
  * timer that ran out in the coldest band is started again, twice at most.
  * Without a reading, charging is held off. */
 #include "asteroid.h"
-#include "power.h"
 #include "soc/charge_policy.h"
 #include "soc/mp2661.h"
 

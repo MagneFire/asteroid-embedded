@@ -6,7 +6,6 @@
 #include "asteroid.h"
 #include "display.h"
 #include "mdp3.h"
-#include "power.h"
 
 #define MDP3(off)              (chip->mdp3 + (off))
 #define INTR_ENABLE            MDP3(0x0020)
@@ -370,7 +369,7 @@ static bool gdsc_set(bool on)
 
 static void gdsc_collapse(void)
 {
-	if (!pmic_pm660() || collapsed || power_awake() || (readl(MDSS_GDSCR) & GDSC_HW_CTL))
+	if (!pmic_pm660() || collapsed || device_state().awake || (readl(MDSS_GDSCR) & GDSC_HW_CTL))
 		return;
 	core_clocks(true);
 	mdp3_keep(false);

@@ -83,9 +83,9 @@ static uint16_t spot_counts(void)
 	return (uint16_t)((30 + n / 8) * spot_k);
 }
 
-bool power_awake(void)
+struct device_state device_state(void)
 {
-	return awake;
+	return (struct device_state){ .awake = awake, .screen = DEVICE_SCREEN_ON };
 }
 
 void ui_draw_begin(uint32_t x, uint32_t y, uint32_t w, uint32_t h)
