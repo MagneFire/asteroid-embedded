@@ -381,6 +381,16 @@ void wear_status(say_fn say)
 		say("wear: no sensor, hub says %d\n", hub_on_wrist());
 }
 
+bool hub_has_gps(void)
+{
+	return HUB(fixes);
+}
+
+unsigned hub_fixes(struct hub_fix *f, unsigned max)
+{
+	return HUB(fixes) ? board->hub->fixes(f, max) : 0;
+}
+
 bool hub_has_compass(void)
 {
 	return HUB(heading);

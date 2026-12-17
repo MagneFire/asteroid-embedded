@@ -302,6 +302,34 @@ static void test_wear(void)
 	CHECK(!xpro_report(off, sizeof off - 1, &r));
 }
 
+static void test_flp(void)
+{
+	const float lat = 52.0907f, lon = 5.1214f, speed = 2.5f, accuracy = 8, altitude = 4.5f,
+		    heading = 270;
+	const uint32_t time = 1764763200;
+	uint8_t rec[XPRO_FLP_RECORD] = { XPRO_FLP_FIX, 1 };
+	memcpy(rec + 4, &lat, 4);
+	memcpy(rec + 8, &lon, 4);
+	memcpy(rec + 12, &speed, 4);
+	memcpy(rec + 16, &accuracy, 4);
+	memcpy(rec + 20, &time, 4);
+	memcpy(rec + 24, &altitude, 4);
+	memcpy(rec + 28, &heading, 4);
+	struct xpro_fix f;
+	CHECK(xpro_flp(rec, &f) == XPRO_FLP_FIX && f.passed);
+	CHECK(f.lat == lat && f.lon == lon && f.speed == speed && f.accuracy == accuracy);
+	CHECK(f.time == time && f.altitude == altitude && f.heading == heading);
+	rec[1] = 0;
+	CHECK(xpro_flp(rec, &f) == XPRO_FLP_FIX && !f.passed);
+
+	const uint8_t sats[XPRO_FLP_RECORD] = { XPRO_FLP_SATELLITES, 0, 0, 0, 1, 7 };
+	unsigned system;
+	CHECK(xpro_flp(sats, &f) == XPRO_FLP_SATELLITES);
+	CHECK(xpro_flp_satellites(sats, &system) == 7 && system == 1);
+	const uint8_t other[XPRO_FLP_RECORD] = { 2 };
+	CHECK(xpro_flp(other, &f) == -1);
+}
+
 int main(void)
 {
 	test_crc();
@@ -312,6 +340,7 @@ int main(void)
 	test_replies();
 	test_reports();
 	test_wear();
+	test_flp();
 	if (failures)
 		printf("%d failures\n", failures);
 	return failures != 0;

@@ -52,11 +52,12 @@
 #define XPRO_PRESSURE     0x06
 #define XPRO_IR           0x07
 #define XPRO_CAPACITANCE  0x09
-#define XPRO_PANEL        0x0a
+#define XPRO_GPS          0x0a
 #define XPRO_HEART_RATE   0x40
 #define XPRO_STEP_COUNTER 0x42
 #define XPRO_WRIST_TILT   0x44
 #define XPRO_WEAR         0x62
+#define XPRO_FLP          0x63
 
 #define XPRO_TAG_CONTAINER 0x81
 #define XPRO_TAG_VERSION   0x07
@@ -136,4 +137,23 @@ struct xpro_report {
 bool xpro_report(const uint8_t *p, unsigned n, struct xpro_report *r);
 /* A wear report: 1 on the wrist, 0 off it, -1 with no sample. */
 int xpro_wear(const struct xpro_report *r);
+
+/* A position, or the satellites in view. */
+#define XPRO_FLP_RECORD 32
+
+enum {
+	XPRO_FLP_FIX,
+	XPRO_FLP_SATELLITES
+};
+
+/* Degrees, m/s, m and seconds; passed unless the hub found it too inaccurate. */
+struct xpro_fix {
+	bool passed;
+	float lat, lon, speed, accuracy, altitude, heading;
+	uint32_t time;
+};
+
+/* -1 for an unknown record. */
+int xpro_flp(const uint8_t rec[XPRO_FLP_RECORD], struct xpro_fix *f);
+unsigned xpro_flp_satellites(const uint8_t rec[XPRO_FLP_RECORD], unsigned *system);
 #endif

@@ -37,6 +37,8 @@
 #define ACCEL_MS         100
 #define LIGHT_MS         200
 #define COMPASS_MS       50
+#define GPS_MS           1000
+#define FIXES            16
 #define GYRO_RAD_PER_LSB 0.0012211112f
 /* What the vendor's daemon sends: its theme, the panel and its default
  * battery thresholds. */
@@ -66,7 +68,8 @@ enum {
 	W_LIGHT = 1 << 4,
 	W_GYRO = 1 << 5,
 	W_MAG = 1 << 6,
-	W_WEAR = 1 << 7
+	W_WEAR = 1 << 7,
+	W_GPS = 1 << 8
 };
 
 static const struct {
@@ -75,7 +78,7 @@ static const struct {
 } sensors[] = {
 	{ XPRO_WRIST_TILT, 0 },   { XPRO_STEP_COUNTER, 0 }, { XPRO_HEART_RATE, HEART_RATE_MS },
 	{ XPRO_ACCEL, ACCEL_MS }, { XPRO_LIGHT, LIGHT_MS }, { XPRO_GYRO, COMPASS_MS },
-	{ XPRO_MAG, COMPASS_MS }, { XPRO_WEAR, 0 },
+	{ XPRO_MAG, COMPASS_MS }, { XPRO_WEAR, 0 },         { XPRO_FLP, GPS_MS },
 };
 
 /* The calibration the hub gets for each sensor, in the order the
@@ -91,7 +94,7 @@ static struct {
 	{ XPRO_IR, 12, { 0x10, [10] = 10 } },
 	{ XPRO_LIGHT, 8, { 0 } },
 	{ XPRO_CAPACITANCE, 4, { 0 } },
-	{ XPRO_PANEL, 1, { 0 } },
+	{ XPRO_GPS, 1, { 0 } },
 };
 
 static enum state state;
@@ -119,6 +122,11 @@ static struct fusion fusion;
 static uint32_t compass_t;
 static int wear_state = -1, wear_raw = -1;
 static int64_t ulpm_result = ULPM_NONE;
+static struct hub_fix fixes[FIXES];
+static unsigned fix_head, fix_n;
+static struct xpro_fix last_fix;
+static uint32_t fix_count, fix_rejected;
+static uint8_t satellites[2];
 
 static uint32_t le32(const uint8_t *p)
 {
@@ -346,6 +354,37 @@ static void want(unsigned bit, bool w)
 	apply();
 }
 
+static void flp(const struct xpro_report *r)
+{
+	if (!(wanted & W_GPS))
+		return;
+	for (unsigned i = 0; i + XPRO_FLP_RECORD <= r->len; i += XPRO_FLP_RECORD) {
+		const uint8_t *rec = r->data + i;
+		struct xpro_fix f;
+		int kind = xpro_flp(rec, &f);
+		if (kind == XPRO_FLP_SATELLITES) {
+			unsigned system, n = xpro_flp_satellites(rec, &system);
+			if (system < ARRAY_SIZE(satellites))
+				satellites[system] = (uint8_t)n;
+		}
+		if (kind != XPRO_FLP_FIX)
+			continue;
+		last_fix = f;
+		if (!f.passed) {
+			fix_rejected++;
+			continue;
+		}
+		if (!fix_count++)
+			log_printf("hub: first fix, within %u m\n", (unsigned)f.accuracy);
+		if (fix_n == FIXES) {
+			fix_head = (fix_head + 1) % FIXES;
+			fix_n--;
+		}
+		fixes[(fix_head + fix_n++) % FIXES] =
+			(struct hub_fix){ f.lat, f.lon, f.speed, f.accuracy };
+	}
+}
+
 static void report(void)
 {
 	struct xpro_report r;
@@ -425,6 +464,9 @@ static void report(void)
 		}
 		break;
 	}
+	case XPRO_FLP:
+		flp(&r);
+		break;
 	default:
 		break;
 	}
@@ -668,6 +710,27 @@ static int xpro_on_wrist(void)
 	return on & W_WEAR ? wear_state : -1;
 }
 
+static bool xpro_gps_on(bool w)
+{
+	if (w && !(wanted & W_GPS)) {
+		fix_head = fix_n = 0;
+		fix_count = fix_rejected = 0;
+		memset(satellites, 0, sizeof satellites);
+	}
+	want(W_GPS, w);
+	return state != S_READY || w == !!(on & W_GPS);
+}
+
+static unsigned xpro_fixes(struct hub_fix *f, unsigned max)
+{
+	unsigned n = 0;
+	for (; n < max && fix_n; n++, fix_n--) {
+		f[n] = fixes[fix_head];
+		fix_head = (fix_head + 1) % FIXES;
+	}
+	return n;
+}
+
 static bool xpro_can_power_collapse(void)
 {
 	if (state == S_OFF || state == S_FAILED || state == S_TIMEPIECE)
@@ -719,6 +782,16 @@ static void xpro_status(say_fn say)
 		say("hub: compass %s, mag %d %d %d uT status %d, heading %d\n",
 		    compass_wanted ? "on" : "off", (int)mag[0], (int)mag[1], (int)mag[2],
 		    mag_status, have ? (int)out[0] : -1);
+	}
+	if (wanted & W_GPS) {
+		say("hub: gps %s, satellites %u + %u, %lu fixes, %lu rejected\n",
+		    on & W_GPS ? "on" : "off", satellites[0], satellites[1], fix_count,
+		    fix_rejected);
+		if (fix_count || fix_rejected)
+			say("hub: last fix %ld %ld e-6 deg, within %u m, %u cm/s, hub time %lu\n",
+			    (long)(last_fix.lat * 1e6f), (long)(last_fix.lon * 1e6f),
+			    (unsigned)last_fix.accuracy, (unsigned)(last_fix.speed * 100),
+			    last_fix.time);
 	}
 }
 
@@ -821,6 +894,8 @@ const struct hub_driver hub_xpro = {
 	.accel = xpro_accel,
 	.compass_on = xpro_compass_on,
 	.heading = xpro_heading,
+	.gps_on = xpro_gps_on,
+	.fixes = xpro_fixes,
 	.wear_on = xpro_wear_on,
 	.on_wrist = xpro_on_wrist,
 	.can_power_collapse = xpro_can_power_collapse,

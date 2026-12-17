@@ -70,6 +70,7 @@ struct touch_driver {
 };
 
 struct hub_profile;
+struct hub_fix;
 
 /* What a hub's fuel gauge last said about the cell. */
 struct gauge_reading {
@@ -154,6 +155,8 @@ struct hub_driver {
 	/* A magnetometer for the Compass app: see hub_compass_on. */
 	void (*compass_on)(bool on);
 	int (*heading)(float *degrees);
+	bool (*gps_on)(bool on);
+	unsigned (*fixes)(struct hub_fix *f, unsigned max);
 	/* A barometer for counting floors: see hub_pressure_start. */
 	bool (*pressure_start)(void);
 	bool (*pressure)(int32_t *p);

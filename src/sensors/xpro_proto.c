@@ -286,3 +286,34 @@ int xpro_wear(const struct xpro_report *r)
 {
 	return r->len ? !r->data[0] : -1;
 }
+
+static float le_float(const uint8_t *p)
+{
+	uint32_t v = (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 |
+		     (uint32_t)p[3] << 24;
+	float f;
+	memcpy(&f, &v, sizeof f);
+	return f;
+}
+
+int xpro_flp(const uint8_t rec[XPRO_FLP_RECORD], struct xpro_fix *f)
+{
+	if (rec[0] != XPRO_FLP_FIX)
+		return rec[0] == XPRO_FLP_SATELLITES ? XPRO_FLP_SATELLITES : -1;
+	f->passed = rec[1];
+	f->lat = le_float(rec + 4);
+	f->lon = le_float(rec + 8);
+	f->speed = le_float(rec + 12);
+	f->accuracy = le_float(rec + 16);
+	f->time = (uint32_t)rec[20] | (uint32_t)rec[21] << 8 | (uint32_t)rec[22] << 16 |
+		  (uint32_t)rec[23] << 24;
+	f->altitude = le_float(rec + 24);
+	f->heading = le_float(rec + 28);
+	return XPRO_FLP_FIX;
+}
+
+unsigned xpro_flp_satellites(const uint8_t rec[XPRO_FLP_RECORD], unsigned *system)
+{
+	*system = rec[4];
+	return rec[5];
+}

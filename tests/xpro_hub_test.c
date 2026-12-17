@@ -53,6 +53,7 @@ static bool tilt_open, tilt_at_ulpm;
 static unsigned tilt_option;
 static int tilt_setting = TILT_WAKE;
 static unsigned ulpm_requests;
+static unsigned flp_batches, flp_period, flp_activations, flp_deactivations;
 static uint8_t queue[8][XPRO_FRAME];
 static unsigned q_n;
 
@@ -204,6 +205,15 @@ int spi_xfer(unsigned qup, const uint8_t *tx, uint8_t *rx, unsigned n)
 	/* The container's sensor and, for an activation, its option. */
 	const uint8_t *req = tx + XPRO_HEADER + 3;
 	bool tilt = svc == XPRO_SVC_SENSOR && req[4] == XPRO_WRIST_TILT;
+	if (svc == XPRO_SVC_SENSOR && req[4] == XPRO_FLP) {
+		if (cmd == XPRO_SNS_BATCH) {
+			flp_batches++;
+			flp_period = (unsigned)req[10] << 24 | req[11] << 16 | req[12] << 8 |
+				     req[13];
+		}
+		flp_activations += cmd == XPRO_SNS_ACTIVATE && flp_batches;
+		flp_deactivations += cmd == XPRO_SNS_DEACTIVATE;
+	}
 	if (svc == XPRO_SVC_DEVICE && cmd == XPRO_DEV_VERSION) {
 		const uint8_t t[] = { XPRO_TAG_VERSION, 6, '3', '.', '1', '.', '5', '2' };
 		reply(svc, cmd, t, sizeof t);
@@ -284,12 +294,61 @@ static void timepiece(int mode, bool want, const char *state)
 	CHECK(tilt_open == (want && raise));
 }
 
+static uint8_t *flp_record(uint8_t *p, bool passed, float lat, float lon, float accuracy)
+{
+	memset(p, 0, XPRO_FLP_RECORD);
+	p[0] = XPRO_FLP_FIX;
+	p[1] = passed;
+	memcpy(p + 4, &lat, 4);
+	memcpy(p + 8, &lon, 4);
+	memcpy(p + 16, &accuracy, 4);
+	return p + XPRO_FLP_RECORD;
+}
+
+static void gps(void)
+{
+	struct hub_fix f[20];
+	CHECK(!board->hub->fixes(f, 20));
+	CHECK(board->hub->gps_on(true));
+	CHECK(flp_batches == 1 && flp_period == 1000 && flp_activations == 1);
+	board->hub->gps_on(true);
+	CHECK(flp_activations == 1);
+
+	uint8_t r[8 + 3 * XPRO_FLP_RECORD] = { 1, 1, XPRO_FLP, 2, 1, 0, 3, 3 * XPRO_FLP_RECORD };
+	uint8_t *p = r + 8;
+	p[0] = XPRO_FLP_SATELLITES;
+	p[5] = 9;
+	p = flp_record(p + XPRO_FLP_RECORD, false, 1, 2, 90);
+	flp_record(p, true, 52.5f, 5.25f, 6);
+	reply(XPRO_SVC_SENSOR, XPRO_SNS_REPORT, r, sizeof r);
+	run(10);
+	CHECK(board->hub->fixes(f, 20) == 1 && f[0].lat == 52.5f && f[0].lon == 5.25f &&
+	      f[0].accuracy == 6);
+	CHECK(!board->hub->fixes(f, 20));
+
+	for (int i = 0; i < 18; i++) {
+		uint8_t one[8 + XPRO_FLP_RECORD] = { 1, 1, XPRO_FLP, 2, 1, 0, 3, XPRO_FLP_RECORD };
+		flp_record(one + 8, true, (float)i, 0, 5);
+		reply(XPRO_SVC_SENSOR, XPRO_SNS_REPORT, one, sizeof one);
+		run(10);
+	}
+	CHECK(board->hub->fixes(f, 3) == 3 && f[0].lat == 2 && f[2].lat == 4);
+	CHECK(board->hub->fixes(f, 20) == 13 && f[12].lat == 17);
+
+	CHECK(board->hub->gps_on(false));
+	CHECK(flp_deactivations == 1);
+	reply(XPRO_SVC_SENSOR, XPRO_SNS_REPORT, r, sizeof r);
+	run(10);
+	CHECK(!board->hub->fixes(f, 20));
+}
+
 int main(void)
 {
 	CHECK(!board->hub->timepiece());
 	CHECK(!released && !ulpm_requests && !take_backs);
 
 	start();
+	gps();
 	timepiece(ULPM_REFUSED, false, "ready");
 	CHECK(strstr(logged, "refused (100001)"));
 	timepiece(ULPM_BARE, false, "ready");

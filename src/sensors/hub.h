@@ -59,6 +59,14 @@ int hub_heart_contact(void);
 bool hub_has_compass(void);
 void hub_compass_on(bool on);
 int hub_heading(float *degrees);
+
+/* Degrees, m/s and m. */
+struct hub_fix {
+	float lat, lon, speed, accuracy;
+};
+
+bool hub_has_gps(void);
+unsigned hub_fixes(struct hub_fix *f, unsigned max);
 /* A barometer: a conversion started, false while it cannot be, and
  * the one started last in 1/4096 hPa once done; or the readings the
  * hub took on its own. */
