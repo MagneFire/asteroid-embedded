@@ -198,6 +198,13 @@ uint32_t ios_interrupts(void);
 int flash_erase_page(uint32_t addr);
 int flash_program(uint32_t addr, const uint32_t *words, uint32_t n);
 
+/* The size is 0 for an unknown chip. */
+void nor_init(void);
+uint32_t nor_size(void);
+int nor_read(uint32_t off, void *buf, uint32_t len);
+int nor_erase(uint32_t off, uint32_t len);
+int nor_write(uint32_t off, const void *buf, uint32_t len);
+
 /* The battery's voltage from the ADC, in mV, or 0 without a reading. */
 uint32_t adc_battery_mv(void);
 /* The charge the application processor's gauge reports. */

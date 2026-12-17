@@ -191,6 +191,7 @@ void soc_board_init(void)
 		if (!lent || !shared_pad(p->pad))
 			pad_set(p);
 	swdwake_init();
+	nor_init();
 	if (!lent && board_chips_off())
 		iom_stop(board->chips_off.i2c.bus);
 	log_printf("boot: %s\n", boot_reason());
