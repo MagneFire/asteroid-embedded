@@ -3,9 +3,11 @@
  * SRAM to us: the cell's profile and thresholds are loaded at start as
  * qpnp-fg-gen3 loads them, when the gauge holds another. The charger is
  * set the way OPPO's driver sets it from the battery temperature, with
- * its hardware JEITA limits left as they are. A finished charge restarts
- * below the zone's recharge voltage by toggling the charge enable, as
- * smb-lib does after a JEITA change. */
+ * its hardware JEITA limits left as they are. The charger learns from
+ * the gauge that the battery fell below the zone's recharge voltage,
+ * which ends a charge inhibited at plug-in; a finished charge also
+ * restarts there by toggling the charge enable, as smb-lib does after a
+ * JEITA change. */
 #include <string.h>
 #include "asteroid.h"
 #include "power.h"
@@ -130,6 +132,7 @@ static const char *gauge_since = "boot";
 static unsigned empty_readings, ima_clears;
 static bool empty_doubted, recovered;
 static uint32_t recover_t;
+static uint16_t recharge_set_mv;
 static const char *profile_state = "none";
 static uint16_t nom_mah;
 static uint8_t status1, status2;
@@ -428,6 +431,16 @@ static const char *decidegrees_str(int t)
 	return s;
 }
 
+/* fg_set_recharge_voltage, with OPPO's voltage for the zone. */
+static void set_recharge_mv(uint16_t mv)
+{
+	if (!mv || mv == recharge_set_mv)
+		return;
+	uint8_t b = pm660_fg_thr_code(mv), old[4];
+	if ((sram_bytes(SRAM_FLOAT_V, old, 4) && old[1] == b) || sram_write(SRAM_FLOAT_V, 1, &b, 1))
+		recharge_set_mv = mv;
+}
+
 static void check_temp(bool valid)
 {
 	int t = reading.decidegrees;
@@ -447,6 +460,7 @@ static void check_temp(bool valid)
 		log_printf("battery: %s C, charging %s, %u mA to %u mV\n", decidegrees_str(t),
 			   l.charge ? "allowed" : "held off", l.ma, l.float_mv);
 	limits = l;
+	set_recharge_mv(l.recharge_mv);
 }
 
 static void recharge(void)
@@ -680,6 +694,7 @@ static void pm660_init(void)
 	ready = true;
 	polled = false;
 	recovered = false;
+	recharge_set_mv = 0;
 	cable = cable_told = vbus_present();
 	pm660_poll();
 	read_nom_cap();

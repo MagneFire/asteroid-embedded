@@ -20,6 +20,9 @@
 #define FLOAT_MV      4435
 #define WARM_FLOAT_MV 4135
 
+#define FG_THR_MIN_MV  2000
+#define FG_THR_STEP_UV 15625
+
 static const int16_t zone_top[PM660_ZONES] = { 0, 70, 120, 170, 413, 425, 430, 530 };
 static const uint16_t zone_recharge_mv[PM660_ZONES] = { 4335, 4235, 4235, 4235,
 							4335, 4335, 4335, 4035 };
@@ -101,6 +104,14 @@ uint8_t pm660_fv_code(uint16_t mv)
 uint16_t pm660_fv_mv(uint8_t code)
 {
 	return (uint16_t)((FV_MIN_DMV + code * FV_STEP_DMV) / 10);
+}
+
+uint8_t pm660_fg_thr_code(uint16_t mv)
+{
+	if (mv < FG_THR_MIN_MV)
+		return 0;
+	unsigned c = (mv - FG_THR_MIN_MV) * 1000u / FG_THR_STEP_UV;
+	return (uint8_t)(c > 0xff ? 0xff : c);
 }
 
 uint8_t pm660_icl_code(uint16_t ma)

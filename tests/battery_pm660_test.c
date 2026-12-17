@@ -232,6 +232,10 @@ static void test_codes(void)
 	for (unsigned mv = 3500; mv <= 4900; mv++)
 		CHECK(pm660_fv_mv(pm660_fv_code((uint16_t)mv)) <= mv &&
 		      pm660_fv_mv(pm660_fv_code((uint16_t)mv)) + 8 > mv);
+	/* qcom,fg-recharge-voltage and OPPO's, truncated as the vendor's. */
+	CHECK(pm660_fg_thr_code(4250) == 144 && pm660_fg_thr_code(4335) == 149);
+	CHECK(pm660_fg_thr_code(4035) == 130 && pm660_fg_thr_code(4435) == 155);
+	CHECK(pm660_fg_thr_code(1000) == 0 && pm660_fg_thr_code(9000) == 0xff);
 	CHECK(pm660_icl_code(1500) == 60 && pm660_icl_ma(60) == 1500);
 	CHECK(pm660_icl_code(9999) == 192);
 	/* A computer, nothing found yet, a wall charger, a CDP, a QC charger
@@ -654,6 +658,44 @@ static void test_sram_write(void)
 	sram_words = false;
 }
 
+/* fg_set_recharge_voltage on each zone change: the charger's recharge
+ * comes from the gauge, also out of an inhibited charge. */
+static void test_recharge_voltage(void)
+{
+	memset(sram, 0, sizeof sram);
+	ima_idle();
+	sram_words = true;
+	sram_writes = 0;
+	sram[SRAM_FLOAT_V] = 0x00ff0000;
+	set_temp(250);
+	set_mv(4160);
+	vbus_on = true;
+	regs[CHGR_STATUS_1] = 0x46;
+	pm660_init();
+	CHECK(sram_writes == 1);
+	CHECK(sram_byte(SRAM_FLOAT_V, 1) == 149 && sram_byte(SRAM_FLOAT_V, 2) == 0xff);
+	CHECK(recharge_set_mv == 4335);
+	sram_writes = 0;
+	step(CABLE_POLL_MS);
+	CHECK(!sram_writes);
+	/* Held already, as after a reboot: not written again. */
+	pm660_init();
+	CHECK(!sram_writes && recharge_set_mv == 4335);
+	set_temp(470);
+	step(CABLE_POLL_MS);
+	CHECK(sram_byte(SRAM_FLOAT_V, 1) == 130 && sram_writes == 1);
+	/* Not written: tried again at the next poll. */
+	set_temp(150);
+	regs[FG_MEM_INTF_CFG] = MEM_ACCESS_REQ;
+	step(CABLE_POLL_MS);
+	CHECK(sram_byte(SRAM_FLOAT_V, 1) == 130 && recharge_set_mv == 4035);
+	regs[FG_MEM_INTF_CFG] = 0;
+	step(CABLE_POLL_MS);
+	CHECK(sram_byte(SRAM_FLOAT_V, 1) == 143 && recharge_set_mv == 4235);
+	regs[CHGR_STATUS_1] = 2;
+	sram_words = false;
+}
+
 static uint8_t test_profile[PM660_PROFILE_LEN];
 static struct pm660_cell cell_profile;
 
@@ -704,7 +746,7 @@ static void test_profile_load(void)
 	CHECK(sram[SRAM_CUTOFF] == 0x36b8);
 	CHECK(sram[SRAM_CUTOFF_I] == 0x000199 && sram[SRAM_SYS_TERM] == 0xfffeb9);
 	CHECK(sram[SRAM_EMPTY_V] == 0x5800064c && sram[SRAM_SYNC_SLP] == 0x00070000);
-	CHECK(sram[SRAM_FLOAT_V] == 0x009b0000 && sram[SRAM_VBATT_FUL] == 0x46cc);
+	CHECK(sram[SRAM_FLOAT_V] == 0x009b9500 && sram[SRAM_VBATT_FUL] == 0x46cc);
 	CHECK(sram[SRAM_ESR_DISCH] == 0x00400060 && sram[SRAM_ESR_CHG] == 0x60);
 
 	/* The same profile held: nothing written, no restart. */
@@ -815,6 +857,7 @@ int main(void)
 	test_coulomb_counter();
 	test_nominal_capacity();
 	test_sram_write();
+	test_recharge_voltage();
 	test_profile_load();
 	test_false_empty();
 	test_off_at_start();
