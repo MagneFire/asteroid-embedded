@@ -160,10 +160,34 @@ static bool phy_rails(bool on)
 	return ok;
 }
 
+#define PHY_CTRL_COMMON0 0x78
+#define PHY_SIDDQ        BIT(2)
+#define L16              16
+#define L16_UV           3100000
+
+static bool siddq_set, l16_off;
+
+static bool femto_cut(void)
+{
+	return chip->usb_phy_csr && chip->usb_phy_cfg_cbcr && pmic_pm660();
+}
+
+static bool siddq(bool on)
+{
+	if (!clock_on(GCC(chip->usb_phy_cfg_cbcr)))
+		return false;
+	uint32_t a = chip->usb_phy_csr + PHY_CTRL_COMMON0, v = readl(a);
+	writel(on ? v | PHY_SIDDQ : v & ~PHY_SIDDQ, a);
+	dsb();
+	return true;
+}
+
 static void usb_clocks_gate(void)
 {
 	writel(readl(GCC_USB_HS_SYSTEM_CBCR) & ~1u, GCC_USB_HS_SYSTEM_CBCR);
 	writel(readl(GCC_USB_HS_AHB_CBCR) & ~1u, GCC_USB_HS_AHB_CBCR);
+	if (siddq_set)
+		writel(readl(GCC(chip->usb_phy_cfg_cbcr)) & ~1u, GCC(chip->usb_phy_cfg_cbcr));
 }
 
 bool usb_port_rest(void)
@@ -185,8 +209,21 @@ bool usb_port_rest(void)
 	if (phcd) {
 		writel(readl(USB_USBCMD) | USBCMD_STP, USB_USBCMD);
 		dsb();
+		bool cut = femto_cut();
+		if (cut)
+			siddq_set = siddq(true);
 		usb_clocks_gate();
 		phy_rails(false);
+		/* Marked even when not acknowledged, so the restore votes it
+		 * on again whatever the RPM took. */
+		if (cut) {
+			l16_off = true;
+			bool l16_acked = !regulator_off(L16);
+			if (!siddq_set || !l16_acked)
+				log_printf("usb: siddq %s, l16 off %s\n",
+					   siddq_set ? "set" : "not set",
+					   l16_acked ? "acknowledged" : "not acknowledged");
+		}
 	}
 	usb_clocks_off = phcd;
 	return phcd;
@@ -201,6 +238,17 @@ const char *usb_port_restore(void)
 {
 	if (!phy_rails(true))
 		return "phy supplies";
+	if (l16_off) {
+		if (regulator_on(L16, L16_UV))
+			return "phy 3.3 V supply";
+		l16_off = false;
+		delay_ms(1);
+	}
+	/* The block and PHY resets below follow either way. */
+	if (siddq_set && siddq(false))
+		siddq_set = false;
+	else if (siddq_set)
+		log_printf("usb: no phy csr clock, siddq left set\n");
 	bool clocks = clock_on(GCC_USB_HS_AHB_CBCR) && clock_on(GCC_USB_HS_SYSTEM_CBCR);
 #if defined(TEST_USB_CLOCK)
 	/* One clock on and the other not, the first time. */

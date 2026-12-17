@@ -35,6 +35,7 @@ struct qcom_chip {
 
 	uint32_t usb, usb_bcr, usb_system_cbcr, usb_ahb_cbcr, usb_system_rcgr, usb_phy_bcr,
 		usb_bridge_bcr;
+	uint32_t usb_phy_csr, usb_phy_cfg_cbcr; /* the Femto PHY's own registers, or 0 */
 	uint32_t dsi;
 	uint32_t mdp3; /* 0 with the MDP5 */
 	uint32_t gpu;
