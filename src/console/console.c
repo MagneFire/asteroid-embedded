@@ -688,7 +688,9 @@ static void cmd_vadc(const char *args)
 }
 #endif
 
-/* gauge <reg>...: 16-bit registers of a MAX17050 fuel gauge, in hex. */
+/* gauge <reg>...: 16-bit registers of a MAX17050 fuel gauge, in hex;
+ * the PM660's readings and coulomb counter with no arguments, or
+ * restart for its SoC estimate. */
 static bool has_max17050(void)
 {
 #ifdef PMIC_VADC
@@ -701,6 +703,12 @@ static bool has_max17050(void)
 static void cmd_gauge(const char *args)
 {
 	uint32_t reg;
+#ifdef SOC_PM660
+	if (board->battery_driver == &battery_pm660) {
+		pm660_gauge_command(skip_spaces(args), say);
+		return;
+	}
+#endif
 #ifdef SOC_PMU_GAUGE
 	if (!has_max17050()) {
 		bcmpmu_gauge_command(args, say);
@@ -2263,6 +2271,8 @@ static const struct command commands[] = {
 	{ "ldo", "<n> <uV> | off", cmd_ldo },
 #ifdef SOC_PMU_GAUGE
 	{ "gauge", "[keep on|off | cal]", cmd_gauge },
+#elif defined(SOC_PM660)
+	{ "gauge", "[restart] | <reg>...", cmd_gauge },
 #else
 	{ "gauge", "<reg>...", cmd_gauge },
 #endif

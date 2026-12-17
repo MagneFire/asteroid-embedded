@@ -299,6 +299,7 @@ bool batt_ua_aged(void);
 uint32_t batt_ua_age_ms(void);
 const char *batt_status(void);
 bool gauge_model_load(void);
+void pm660_gauge_command(const char *args, say_fn say);
 /* The MAX17050 gauge on its own, for a watch whose PMIC charges the cell:
  * found and its model checked, then looked at again by update. */
 bool max17050_probe(void);

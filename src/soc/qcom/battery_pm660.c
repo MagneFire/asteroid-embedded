@@ -4,12 +4,15 @@
  * battery temperature, with its hardware JEITA limits left as they are. A
  * finished charge restarts below the zone's recharge voltage by toggling
  * the charge enable, as smb-lib does after a JEITA change. */
+#include <string.h>
 #include "asteroid.h"
 #include "power.h"
 #include "soc/charge_policy.h"
 #include "soc/qcom/pm660_charge.h"
 
 #define FG_MONOTONIC_SOC 0x4009
+#define FG_SOC_INT_RT    0x4010
+#define FG_SOC_RESTART   0x4048
 #define FG_MEM_INT_RT    0x4410
 #define FG_MEM_INTF_CFG  0x4450
 #define FG_IMA_CTL       0x4451
@@ -59,21 +62,27 @@
 #define DMA_ERRORS       (BIT(2) | BIT(1))
 #define DMA_CLEAR_LOG    BIT(0)
 #define MEM_XCP          BIT(1)
+#define SOC_READY        BIT(1)
+#define RESTART_GO       BIT(0)
 
 #define SRAM_CUTOFF    5
 #define SRAM_EMPTY_V   15
 #define SRAM_NOM_CAP   58
+#define SRAM_BATT_SOC  91
 #define SRAM_CC_SOC    95
+#define SRAM_CC_SOC_SW 96
 #define SRAM_TRIES     3
 #define IACS_TRIES     100
 #define CLEAR_TRIES    250
 #define NOM_CAP_MIN    50
 #define NOM_CAP_MAX    10000
 
-#define SOC_TRIES      5
-#define CABLE_POLL_MS  10000
-#define POLL_MS        60000
-#define EMPTY_READINGS 2
+#define SOC_TRIES       5
+#define CABLE_POLL_MS   10000
+#define POLL_MS         60000
+#define EMPTY_READINGS  2
+#define RESTART_MS      2000
+#define RESTART_POLL_MS 10
 
 static const struct pm660_cell *cell;
 static struct hub_gauge reading;
@@ -361,6 +370,26 @@ static void recharge(void)
 		errors++;
 }
 
+/* __fg_restart: the gauge estimates the SoC afresh, which also drops a
+ * latched MSOC_EMPTY. SOC_READY is an edge interrupt there; here it is
+ * seen dropping and coming back, or the wait times out as the kernel's. */
+static bool fg_restart(uint32_t *ms)
+{
+	bool low = false, done = false;
+	uint32_t t = 0;
+	*ms = 0;
+	if (!put(FG_SOC_RESTART, RESTART_GO, RESTART_GO))
+		return false;
+	for (; t < RESTART_MS && !done; t += RESTART_POLL_MS) {
+		delay_ms(RESTART_POLL_MS);
+		bool rdy = pmic_read(FG_SOC_INT_RT) & SOC_READY;
+		low |= !rdy;
+		done = low && rdy;
+	}
+	*ms = t;
+	return put(FG_SOC_RESTART, RESTART_GO, 0) && done;
+}
+
 /* Nothing else powers the watch off before the cell runs flat. */
 static void check_empty(void)
 {
@@ -491,6 +520,71 @@ static int32_t pm660_avg_ua(void)
 	avg_t = now;
 	avg_have = true;
 	return ua;
+}
+
+static const char *milliamps(int32_t ua)
+{
+	static char s[16];
+	int32_t t = (ua < 0 ? -ua : ua) / 100;
+	snprintf(s, sizeof s, "%s%ld.%ld", ua < 0 && t ? "-" : "", t / 10, t % 10);
+	return s;
+}
+
+static void gauge_restart(say_fn say)
+{
+	uint32_t ms;
+	bool ok = fg_restart(&ms);
+	empty_readings = 0;
+	polled = false;
+	pm660_poll();
+	gauge_mark("restart");
+	avg_have = false;
+	say("gauge: restart %s after %lu ms, now %lu%% %lu mV\n", ok ? "done" : "timed out", ms,
+	    reading.percent, reading.mv);
+}
+
+/* gauge: a fresh reading and the gauge's own counters, then the charge
+ * used since the previous gauge, the last plug or unplug, or boot. */
+void pm660_gauge_command(const char *args, say_fn say)
+{
+	if (!ready) {
+		say("gauge: no PM660 gauge\n");
+		return;
+	}
+	if (!strcmp(args, "restart")) {
+		gauge_restart(say);
+		return;
+	}
+	if (*args) {
+		say("usage: gauge [restart]\n");
+		return;
+	}
+	polled = false;
+	pm660_poll();
+	uint8_t msoc = 0;
+	uint32_t bsoc = 0, cc = 0, ccsw = 0;
+	read_soc(&msoc);
+	bool b = sram_read(SRAM_BATT_SOC, &bsoc), c = sram_read(SRAM_CC_SOC, &cc),
+	     sw = sram_read(SRAM_CC_SOC_SW, &ccsw);
+	say("gauge: msoc %02x (%lu%%), batt_soc %08lx%s (%lu.%02lu%%), cc_soc %08lx%s, "
+	    "cc_soc_sw %08lx%s, %lu sram errors, %u IMA clears\n",
+	    msoc, reading.percent, bsoc, b ? "" : "?", (uint32_t)((uint64_t)bsoc * 100 >> 32),
+	    (uint32_t)((uint64_t)bsoc * 10000 >> 32) % 100, cc, c ? "" : "?", ccsw, sw ? "" : "?",
+	    sram_errors, ima_clears);
+	read_nom_cap();
+	say("gauge: %lu mV, %s mA, %s C, cc_soc full %u mAh (%s)\n", reading.mv,
+	    milliamps(reading.ua), decidegrees_str(reading.decidegrees), cc_mah(),
+	    nom_mah ? "gauge profile" : "cell, no profile");
+	uint32_t now = time_ms(), ms = now - gauge_t;
+	if (c && gauge_have) {
+		int32_t d = (int32_t)cc - gauge_cc;
+		int64_t nah = -pm660_cc_nah(d, cc_mah());
+		say("gauge: since %s %lu s ago, %ld uAh used, %s mA average\n", gauge_since,
+		    ms / 1000, (int32_t)(nah / 1000), milliamps(pm660_cc_ua(d, cc_mah(), ms)));
+	} else {
+		say("gauge: no counter since %s\n", gauge_since);
+	}
+	gauge_mark("gauge");
 }
 
 static const char *pm660_status(void)

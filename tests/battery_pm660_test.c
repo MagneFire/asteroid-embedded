@@ -42,8 +42,10 @@ static jmp_buf reboot_env;
 /* Words of the gauge's SRAM, read through IMA when sram_words is set. */
 static uint32_t sram[128];
 static bool sram_words;
-/* The IACS clear sequence's dummy read clears the IMA errors, unless stuck. */
+/* The IACS clear sequence's dummy read clears the IMA errors, unless stuck;
+ * SOC_READY comes back on the given read after a restart. */
 static bool ima_stuck;
+static unsigned soc_ready_in;
 
 uint32_t time_ms(void)
 {
@@ -53,6 +55,14 @@ uint32_t time_ms(void)
 void delay_us(uint32_t us)
 {
 	(void)us;
+}
+
+static unsigned said;
+
+static void say_count(const char *fmt, ...)
+{
+	(void)fmt;
+	said++;
 }
 
 void log_printf(const char *fmt, ...)
@@ -67,6 +77,10 @@ int spmi_read(uint32_t addr, uint8_t *buf, unsigned n)
 		uint32_t a = (addr + i) & 0xffff;
 		if (a == FG_IMA_RD_DATA3 && (regs[FG_IMA_CFG] & IACS_CLR) && !ima_stuck)
 			regs[FG_IMA_EXP_STS] = regs[FG_IMA_HW_STS] = 0;
+		if (a == FG_SOC_INT_RT && soc_ready_in && !--soc_ready_in) {
+			regs[a] |= SOC_READY;
+			regs[FG_MONOTONIC_SOC] = regs[FG_MONOTONIC_SOC + 1] = 200;
+		}
 		buf[i] = regs[a];
 		if (sram_words && a >= FG_IMA_RD_DATA && a < FG_IMA_RD_DATA + 4)
 			buf[i] = (uint8_t)(sram[regs[FG_IMA_ADDR] & 0x7f] >>
@@ -84,6 +98,8 @@ int spmi_write(uint32_t addr, const uint8_t *buf, unsigned n)
 		CHECK((a & 0xff) < 0xa0);
 		if (a == CHGR_ENABLE_CMD)
 			enable_writes = enable_writes << 4 | (buf[i] + 1u);
+		if (a == FG_SOC_RESTART && (buf[i] & RESTART_GO) && !(regs[a] & RESTART_GO))
+			regs[FG_SOC_INT_RT] &= (uint8_t)~SOC_READY;
 		if (a != stuck_reg)
 			regs[a] = buf[i];
 	}
@@ -457,6 +473,7 @@ static void set_cc(int32_t cc)
 
 static void test_coulomb_counter(void)
 {
+	uint32_t ua_ms;
 	/* 2^30 - 1 is the whole 435 mAh. */
 	CHECK(pm660_cc_nah(0x3fffffff, 435) == 435000000);
 	CHECK(pm660_cc_nah(-0x3fffffff, 435) == -435000000);
@@ -509,6 +526,32 @@ static void test_coulomb_counter(void)
 	polled = false;
 	pm660_poll();
 	CHECK(ima_clears == clears + 1);
+
+	said = 0;
+	pm660_gauge_command("", say_count);
+	CHECK(said == 3 && !strcmp(gauge_since, "gauge"));
+
+	/* restart: RESTART_GO until SOC_READY drops and comes back. */
+	set_soc(0);
+	regs[FG_SOC_INT_RT] = SOC_READY;
+	soc_ready_in = 3;
+	pm660_avg_ua();
+	set_cc(5000);
+	said = 0;
+	pm660_gauge_command("restart", say_count);
+	CHECK(said == 1 && !(regs[FG_SOC_RESTART] & RESTART_GO));
+	CHECK(regs[FG_SOC_INT_RT] & SOC_READY);
+	CHECK(pm660_percent() == pm660_fg_percent(200));
+	CHECK(!strcmp(gauge_since, "restart") && gauge_t == now);
+	CHECK(gauge_have && gauge_cc == 5000 && !avg_have);
+	/* SOC_READY never comes back: RESTART_GO is still cleared. */
+	soc_ready_in = 0;
+	CHECK(!fg_restart(&ua_ms) && ua_ms == RESTART_MS);
+	CHECK(!(regs[FG_SOC_RESTART] & RESTART_GO));
+	regs[FG_SOC_INT_RT] = 0;
+	said = 0;
+	pm660_gauge_command("bogus", say_count);
+	CHECK(said == 1);
 }
 
 /* As qpnp-fg-gen3's fg_get_charge_raw: CC_SOC * NOM_CAP / (2^30 - 1). */

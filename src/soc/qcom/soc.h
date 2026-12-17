@@ -9,6 +9,7 @@
 /* adb files for MCU images: two 1 MiB buffers. */
 #define SOC_ADB_BIG_FILES 2
 #define SOC_MCU_SWD       1
+#define SOC_PM660         1
 #ifndef __ASSEMBLER__
 #include "chip.h"
 #endif

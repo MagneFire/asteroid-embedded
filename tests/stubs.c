@@ -144,8 +144,12 @@ int pmic_vadc_raw(uint8_t chan, uint8_t settle)
 {
 	return 0;
 }
-const struct battery_driver battery_max17050, battery_pmic_max17050;
+const struct battery_driver battery_max17050, battery_pmic_max17050, battery_pm660;
 const struct gauge_driver gauge_max17050;
+
+void pm660_gauge_command(const char *args, say_fn say)
+{
+}
 
 bool gauge_model_load(void)
 {
