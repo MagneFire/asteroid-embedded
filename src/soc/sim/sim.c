@@ -278,6 +278,7 @@ static __attribute__((noreturn)) void restart(const char *why)
 void reboot(void)
 {
 	settings_flush();
+	boot_stage(BOOT_STAGE("end "));
 	restart(reboot_to_bootloader ? "bootloader" : "reboot");
 }
 
@@ -362,6 +363,11 @@ void burst_draw_end(bool drawn, bool fast, uint32_t us)
 {
 }
 
+static void clean_exit(void)
+{
+	boot_stage(BOOT_STAGE("end "));
+}
+
 static void usage(const char *me)
 {
 	fprintf(stderr,
@@ -417,6 +423,7 @@ int main(int argc, char **argv)
 	mkdir(sim.state, 0755);
 	/* boot_stage writes to it before soc_init. */
 	map_ramoops();
+	atexit(clean_exit);
 	signal(SIGPIPE, SIG_IGN);
 	setvbuf(stderr, NULL, _IOLBF, 0);
 	sim_board_setup();

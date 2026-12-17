@@ -57,4 +57,7 @@ int kv_wipe(const char *const *keep, unsigned n);
 typedef void (*kv_each_fn)(const char *key, const uint8_t *val, unsigned len, void *ctx);
 int kv_each(kv_each_fn fn, void *ctx);
 uint32_t kv_seq(void);
+
+void crashlog_poll(uint32_t now);
+void crashlog_command(const char *args, void (*say)(const char *fmt, ...));
 #endif

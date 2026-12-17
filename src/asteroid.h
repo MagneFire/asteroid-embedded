@@ -392,7 +392,9 @@ const char *log_previous_record(void);
 	((uint32_t)(s)[0] | (uint32_t)(s)[1] << 8 | (uint32_t)(s)[2] << 16 | (uint32_t)(s)[3] << 24)
 void boot_stage(uint32_t tag);
 const char *boot_previous_stage(void);
+bool boot_previous_ran(void);
 bool log_ring_lost(void);
+uint32_t log_previous_end(void);
 /* Boot and charger history in the kv store (events.c). */
 void events_poll(uint32_t now);
 void events_append(char *buf, unsigned cap, const char *line);

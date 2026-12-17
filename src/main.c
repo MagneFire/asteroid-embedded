@@ -25,6 +25,7 @@
 #include "present.h"
 #include "config.h"
 #include "storage/emmc.h"
+#include "storage/storage.h"
 
 #ifndef REBOOT_AFTER_MS
 #define REBOOT_AFTER_MS 0
@@ -250,6 +251,7 @@ void main(uint32_t machtype, const void *fdt)
 		bool key_irq = power_key_irq();
 		app_cable(now);
 		events_poll(now);
+		crashlog_poll(now);
 		app_key(now, key_irq);
 		present_events(now);
 		app_tick(now);

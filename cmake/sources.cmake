@@ -14,7 +14,8 @@ set(SRCS
   src/console/console.c src/console/cmd_system.c src/console/cmd_display.c src/console/cmd_power.c
   src/console/cmd_hw.c src/console/cmd_bt.c src/console/cmd_app.c src/storage/storage_cmd.c
   src/sensors/hub_cmd.c
-  src/notify/notify.c src/media/media.c src/weather/weather.c src/storage/kv.c src/lib/utf8.c)
+  src/notify/notify.c src/media/media.c src/weather/weather.c src/storage/kv.c src/storage/crashlog.c
+  src/lib/utf8.c)
 
 # The application processors: MMU, eMMC, USB, a frame buffer, and HCI over a UART.
 set(SRCS_ap

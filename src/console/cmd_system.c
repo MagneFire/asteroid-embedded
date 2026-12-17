@@ -1,6 +1,7 @@
 #include <string.h>
 #include "asteroid.h"
 #include "display/display.h"
+#include "storage/storage.h"
 #include "console.h"
 
 static void cmd_status(const char *args)
@@ -67,6 +68,11 @@ static void cmd_log(const char *args)
 	console_continue(log_more);
 }
 
+static void cmd_crash(const char *args)
+{
+	crashlog_command(console_skip_spaces(args), console_say);
+}
+
 static void cmd_reboot(const char *args)
 {
 	reboot_to_bootloader = !strcmp(args, "bootloader");
@@ -90,9 +96,7 @@ static void cmd_dload(const char *args)
 }
 
 const struct console_command system_commands[] = {
-	{ "status", "", cmd_status },
-	{ "log", "[lines]", cmd_log },
-	{ "reboot", "[bootloader]", cmd_reboot },
-	{ "dload", "on | off", cmd_dload },
-	{ 0 },
+	{ "status", "", cmd_status },       { "log", "[lines]", cmd_log },
+	{ "crash", "[clear]", cmd_crash },  { "reboot", "[bootloader]", cmd_reboot },
+	{ "dload", "on | off", cmd_dload }, { 0 },
 };

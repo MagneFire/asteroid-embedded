@@ -92,6 +92,7 @@ void reboot(void)
 	settings_flush();
 	events_flush();
 	companion_flush();
+	boot_stage(BOOT_STAGE("end "));
 	reset_now();
 }
 

@@ -22,8 +22,9 @@ struct zone {
 #define STAGE       ((volatile struct zone *)(uintptr_t)RAMOOPS_STAGE_BASE)
 
 static char previous[RAMOOPS_RECORD_MAX - sizeof(struct zone) + 1];
-static bool have_previous, ring_lost;
+static bool have_previous, ring_lost, previous_ran;
 static const char *previous_stage;
+static uint32_t previous_end;
 static void (*sink)(const char *s, size_t n);
 /* Bytes put in the console ring since boot, counting those it held then:
  * the positions log_read works with, which keep their meaning while the
@@ -38,6 +39,23 @@ static void console_put(char c)
 	if (z->size < CONSOLE_CAP)
 		z->size++;
 	written++;
+}
+
+/* The fault dump repeats the record, so stop before it. */
+static uint32_t dump_start(volatile struct zone *z)
+{
+	static const char mark[] = "\n!!! ";
+	uint32_t size = z->size, base = (z->start + CONSOLE_CAP - size) % CONSOLE_CAP;
+	uint32_t stop = size > 2048 ? size - 2048 : 0;
+	for (uint32_t i = size; have_previous && i-- > stop;) {
+		uint32_t k = 0;
+		while (k < 5 && i + k < size &&
+		       z->data[(base + i + k) % CONSOLE_CAP] == (uint8_t)mark[k])
+			k++;
+		if (k == 5)
+			return i;
+	}
+	return size;
 }
 
 void log_init(void)
@@ -60,6 +78,7 @@ void log_init(void)
 	r->sig = 0;
 	r->start = 0;
 	r->size = 0;
+	previous_end = ring_lost ? 0 : dump_start(z);
 }
 
 /* Whether the console ring did not survive to this boot: a cold power-on,
@@ -243,7 +262,8 @@ void boot_stage(uint32_t tag)
 		read = true;
 		if (z->sig == SIG && z->size == 4) {
 			uint32_t t = *(volatile uint32_t *)z->data;
-			if (t != BOOT_STAGE("up  "))
+			previous_ran = t == BOOT_STAGE("up  ");
+			if (!previous_ran && t != BOOT_STAGE("end "))
 				memcpy(prev, &t, 4);
 		}
 		previous_stage = prev[0] ? prev : NULL;
@@ -258,6 +278,18 @@ void boot_stage(uint32_t tag)
 const char *boot_previous_stage(void)
 {
 	return previous_stage;
+}
+
+/* reboot() leaves the stage "end ". */
+bool boot_previous_ran(void)
+{
+	return previous_ran;
+}
+
+/* 0 without them. */
+uint32_t log_previous_end(void)
+{
+	return previous_end;
 }
 
 const char *log_previous_record(void)

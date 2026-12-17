@@ -58,6 +58,7 @@ void reboot(void)
 	events_flush();
 	if (!reboot_for_fault)
 		hub_power_off();
+	boot_stage(BOOT_STAGE("end "));
 	reset_now();
 }
 

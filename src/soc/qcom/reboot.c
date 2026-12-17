@@ -77,6 +77,7 @@ void reboot(void)
 		board->fuel_gauge->power_off();
 	if (!reboot_for_fault)
 		hub_power_off();
+	boot_stage(BOOT_STAGE("end "));
 	reset_now();
 }
 

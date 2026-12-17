@@ -863,6 +863,10 @@ uint32_t kv_seq(void)
 	return 0;
 }
 
+void crashlog_command(const char *args, void (*say)(const char *fmt, ...))
+{
+}
+
 void prof_start(uint32_t samples)
 {
 }
