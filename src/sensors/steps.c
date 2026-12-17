@@ -126,9 +126,11 @@ static void time_run(uint32_t add, bool counting)
 		if (!window_steps)
 			window_start = window_prev;
 		window_steps += add;
-		if (t - window_start >= RUN_WINDOW_S) {
+		uint32_t dt = t - window_start;
+		if (dt >= RUN_WINDOW_S) {
 			uint32_t m = fitness_distance_m(window_steps, setting_get(SETTING_HEIGHT));
-			if (m * 1000 / (t - window_start) >= RUN_MM_PER_S) {
+			if ((uint64_t)window_steps * 2 <= (uint64_t)dt * 9 &&
+			    m * 1000 / dt >= RUN_MM_PER_S) {
 				now_state.run_m += m;
 				changed = true;
 			}

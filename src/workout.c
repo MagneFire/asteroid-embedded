@@ -9,6 +9,7 @@
 #include "sensors/hub.h"
 #include "sensors/steps.h"
 #include "storage/storage.h"
+#include <stddef.h>
 #include "workout.h"
 
 #define KV_WORKOUTS  "workouts"
@@ -45,8 +46,15 @@ static void reset(void)
 
 void workout_init(void)
 {
-	if (kv_get(KV_WORKOUTS, &saved, sizeof saved) != (int)sizeof saved)
+	int n = kv_get(KV_WORKOUTS, &saved, sizeof saved);
+	if (n == (int)(sizeof saved - sizeof saved.from.run_m)) {
+		uint8_t *tail = (uint8_t *)&saved.from.run_m;
+		memmove(tail + sizeof saved.from.run_m, tail,
+			(size_t)n - offsetof(struct saved, from.run_m));
+		saved.from.run_m = 0;
+	} else if (n != (int)sizeof saved) {
 		memset(&saved, 0, sizeof saved);
+	}
 	reset();
 }
 
