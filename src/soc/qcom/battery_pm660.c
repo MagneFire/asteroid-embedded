@@ -68,6 +68,7 @@
 #define DMA_CLEAR_LOG    BIT(0)
 #define MEM_XCP          BIT(1)
 #define SOC_READY        BIT(1)
+#define MSOC_EMPTY       BIT(5)
 #define RESTART_GO       BIT(0)
 
 #define SRAM_CUTOFF_I  4
@@ -111,8 +112,11 @@
 #define CABLE_POLL_MS   10000
 #define POLL_MS         60000
 #define EMPTY_READINGS  2
+#define EMPTY_MV_MAX    3500
 #define RESTART_MS      2000
 #define RESTART_POLL_MS 10
+#define FALSE_EMPTY_MV  3700
+#define RECOVER_MS      (10 * 60 * 1000)
 
 static const struct pm660_cell *cell;
 static struct hub_gauge reading;
@@ -124,6 +128,8 @@ static uint32_t avg_t, gauge_t;
 static bool avg_have, gauge_have;
 static const char *gauge_since = "boot";
 static unsigned empty_readings, ima_clears;
+static bool empty_doubted, recovered;
+static uint32_t recover_t;
 static const char *profile_state = "none";
 static uint16_t nom_mah;
 static uint8_t status1, status2;
@@ -409,7 +415,7 @@ static bool read_gauge(struct hub_gauge *g)
 
 static uint32_t wait_ms(void)
 {
-	if (cable || power_awake() || !have || empty_readings)
+	if (cable || power_awake() || !have || empty_readings || empty_doubted)
 		return cable ? CABLE_POLL_MS : POLL_MS;
 	return charge_empty_wait_ms(reading.percent, reading.ua, cell->mah);
 }
@@ -473,11 +479,41 @@ static bool fg_restart(uint32_t *ms)
 	return put(FG_SOC_RESTART, RESTART_GO, 0) && done;
 }
 
+static void recover_empty(void)
+{
+	uint32_t now = time_ms(), ms;
+	struct hub_gauge g;
+	if (reading.mv <= FALSE_EMPTY_MV || !(pmic_read(FG_SOC_INT_RT) & MSOC_EMPTY) ||
+	    (recovered && now - recover_t < RECOVER_MS))
+		return;
+	recovered = true;
+	recover_t = now;
+	bool ok = fg_restart(&ms);
+	if (read_gauge(&g))
+		reading = g;
+	gauge_mark("restart");
+	avg_have = false;
+	log_printf("battery: MSOC_EMPTY at %lu mV, gauge restart %s after %lu ms, now %lu%%\n",
+		   reading.mv, ok ? "done" : "timed out", ms, reading.percent);
+	if (reading.percent)
+		empty_doubted = false;
+}
+
 /* Nothing else powers the watch off before the cell runs flat. */
 static void check_empty(void)
 {
 	if (cable || reading.percent) {
 		empty_readings = 0;
+		empty_doubted = false;
+		return;
+	}
+	if (reading.mv > EMPTY_MV_MAX) {
+		empty_readings = 0;
+		if (!empty_doubted)
+			log_printf("battery: gauge reads 0%% at %lu mV, not powering off\n",
+				   reading.mv);
+		empty_doubted = true;
+		recover_empty();
 		return;
 	}
 	if (++empty_readings < EMPTY_READINGS)
@@ -643,6 +679,7 @@ static void pm660_init(void)
 	load_profile();
 	ready = true;
 	polled = false;
+	recovered = false;
 	cable = cable_told = vbus_present();
 	pm660_poll();
 	read_nom_cap();
@@ -724,6 +761,7 @@ static void gauge_restart(say_fn say)
 	uint32_t ms;
 	bool ok = fg_restart(&ms);
 	empty_readings = 0;
+	empty_doubted = false;
 	polled = false;
 	pm660_poll();
 	gauge_mark("restart");

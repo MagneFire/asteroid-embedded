@@ -406,8 +406,17 @@ static void test_driver(void)
 	awake = false;
 	CHECK(pm660_next_ms() == charge_empty_wait_ms(80, 100097, 435));
 
-	/* Empty twice without a cable powers off. */
+	/* 0% on a full cell is a latched MSOC_EMPTY, not an empty cell. */
 	set_soc(0);
+	set_mv(4200);
+	step(pm660_next_ms());
+	step(pm660_next_ms());
+	step(pm660_next_ms());
+	CHECK(power_off_arm_calls == 0 && empty_doubted && !empty_readings);
+	CHECK(pm660_next_ms() == POLL_MS);
+
+	/* Empty twice without a cable near the cell's own empty voltage powers off. */
+	set_mv(3200);
 	if (!setjmp(reboot_env)) {
 		step(pm660_next_ms());
 		CHECK(empty_readings == 1);
@@ -548,13 +557,14 @@ static void test_coulomb_counter(void)
 	set_soc(0);
 	regs[FG_SOC_INT_RT] = SOC_READY;
 	soc_ready_in = 3;
+	empty_doubted = true;
 	pm660_avg_ua();
 	set_cc(5000);
 	said = 0;
 	pm660_gauge_command("restart", say_count);
 	CHECK(said == 1 && !(regs[FG_SOC_RESTART] & RESTART_GO));
 	CHECK(regs[FG_SOC_INT_RT] & SOC_READY);
-	CHECK(pm660_percent() == pm660_fg_percent(200));
+	CHECK(pm660_percent() == pm660_fg_percent(200) && !empty_doubted);
 	CHECK(!strcmp(gauge_since, "restart") && gauge_t == now);
 	CHECK(gauge_have && gauge_cc == 5000 && !avg_have);
 	/* SOC_READY never comes back: RESTART_GO is still cleared. */
@@ -737,6 +747,52 @@ static void test_profile_load(void)
 	test_board.gauge.pm660_cell = &cell_46;
 }
 
+/* A latched MSOC_EMPTY on a full cell restarts the gauge, at most every
+ * RECOVER_MS. */
+static void test_false_empty(void)
+{
+	ima_idle();
+	awake = true;
+	test_board.gauge.pm660_cell = &cell_46;
+	set_temp(250);
+	set_mv(4200);
+	set_soc(200);
+	vbus_on = false;
+	ready = false;
+	pm660_init();
+	restarts = 0;
+	set_soc(0);
+	regs[FG_SOC_INT_RT] = SOC_READY | MSOC_EMPTY;
+	soc_ready_in = 3;
+	pm660_avg_ua();
+	CHECK(avg_have);
+	step(POLL_MS);
+	CHECK(restarts == 1 && pm660_percent() == pm660_fg_percent(200) && !empty_doubted);
+	CHECK(!strcmp(gauge_since, "restart") && !avg_have);
+	/* Back at 0% at once: not again until RECOVER_MS has passed. */
+	set_soc(0);
+	regs[FG_SOC_INT_RT] |= MSOC_EMPTY;
+	step(POLL_MS);
+	CHECK(restarts == 1 && empty_doubted && power_off_arm_calls == 2);
+	for (unsigned t = 2 * POLL_MS; t < RECOVER_MS; t += POLL_MS)
+		step(POLL_MS);
+	CHECK(restarts == 1);
+	soc_ready_in = 3;
+	step(POLL_MS);
+	CHECK(restarts == 2);
+	/* Not near a full cell, or without MSOC_EMPTY: no restart. */
+	set_soc(0);
+	now += RECOVER_MS;
+	set_mv(3650);
+	step(POLL_MS);
+	set_mv(4200);
+	regs[FG_SOC_INT_RT] = SOC_READY;
+	step(POLL_MS);
+	CHECK(restarts == 2);
+	set_soc(200);
+	step(POLL_MS);
+}
+
 static void test_no_cell(void)
 {
 	ready = false;
@@ -760,6 +816,7 @@ int main(void)
 	test_nominal_capacity();
 	test_sram_write();
 	test_profile_load();
+	test_false_empty();
 	test_off_at_start();
 	test_no_cell();
 	if (failures)
