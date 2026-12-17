@@ -12,6 +12,9 @@ set(SRCS
   src/ui/note_list.c
   src/bt/npl.c src/bt/transport.c src/bt/store.c src/bt/gatt.c src/bt/host.c src/bt/adv.c
   src/console/console.c
+  src/console/cmd_system.c
+  src/console/cmd_display.c
+  src/console/cmd_power.c
   src/notify/notify.c src/media/media.c src/weather/weather.c src/storage/kv.c src/lib/utf8.c)
 
 # The application processors: MMU, eMMC, USB, a frame buffer, and HCI over a UART.

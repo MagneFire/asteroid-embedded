@@ -39,7 +39,7 @@ function(host_test name)
 endfunction()
 
 add_library(host_common OBJECT
-  tests/stubs.c src/console/console.c src/usb/adb.c src/usb/ramfs.c src/lib/fmt.c src/clockapps.c src/alarm.c
+  tests/stubs.c src/console/console.c src/console/cmd_system.c src/console/cmd_display.c src/console/cmd_power.c src/usb/adb.c src/usb/ramfs.c src/lib/fmt.c src/clockapps.c src/alarm.c
   src/ui/stack.c src/calc.c src/game.c src/agenda.c src/sensors/orient.c src/ui/rotation.c src/handpose.c
   src/input/crown_steps.c src/lib/utf8.c)
 target_include_directories(host_common PRIVATE src src/soc/qcom tests)

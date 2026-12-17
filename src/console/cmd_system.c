@@ -1,0 +1,98 @@
+#include <string.h>
+#include "asteroid.h"
+#include "display/display.h"
+#include "console.h"
+
+static void cmd_status(const char *args)
+{
+	uint32_t ms = time_ms();
+	console_say("uptime %lu.%03lu s\n", ms / 1000, ms % 1000);
+	console_say("build %s\n", build_id);
+	console_say("board %s (by %s)\n", board->name, board_detected_by);
+	if (boot_args())
+		console_say("bootargs%s\n", boot_args());
+	console_say("timer ticks %lu\n", timer_ticks());
+	console_say("display frames %lu\n", display_frames());
+	console_say("battery %lu mV\n", batt_mv());
+	console_say("charger %s\n", batt_status());
+	console_say("rtc %lu\n", rtc_read());
+}
+
+static void log_out(const char *s, size_t n, void *ctx)
+{
+	console_write(s, n);
+}
+
+/* A sink that takes nothing for this long (a host that stopped reading)
+ * ends the command, as a stream's own wait for room does. */
+#define STALL_MS 2000
+
+static uint32_t log_pos, log_stop, log_t;
+
+static bool log_more(void)
+{
+	char buf[512];
+	if (!console_connected() || console_cancelled())
+		return false;
+	size_t r = console_room();
+	if (!r)
+		return time_ms() - log_t < STALL_MS;
+	log_t = time_ms();
+	while (r) {
+		size_t n = log_read(&log_pos, log_stop, buf, r < sizeof buf ? r : sizeof buf);
+		if (!n)
+			return false;
+		console_write(buf, n);
+		r -= n;
+	}
+	return log_pos != log_stop;
+}
+
+static void cmd_log(const char *args)
+{
+	uint32_t n = 20;
+	if (*args && !console_parse_num(&args, 10, &n)) {
+		console_say("usage: log [lines] [pattern]\n");
+		return;
+	}
+	while (*args == ' ')
+		args++;
+	if (*args) {
+		log_grep(args, n, log_out, NULL);
+		return;
+	}
+	log_pos = log_lines_from(n);
+	log_stop = log_end();
+	log_t = time_ms();
+	console_continue(log_more);
+}
+
+static void cmd_reboot(const char *args)
+{
+	reboot_to_bootloader = !strcmp(args, "bootloader");
+	console_say("rebooting\n");
+	reboot();
+}
+
+static void cmd_dload(const char *args)
+{
+	bool on = !strcmp(args, "on");
+	if (!on && strcmp(args, "off")) {
+		console_say("usage: dload on|off\n");
+		return;
+	}
+	int r = soc_dload_mode(on);
+	if (r)
+		console_say("dload: failed (%d)\n", r);
+	else
+		console_say("dload: %s\n",
+			    on ? "a reset now stops in the memory dump mode" : "off");
+}
+
+const struct console_command system_commands[] = {
+	{ "status", "", cmd_status },
+	{ "log", "[lines]", cmd_log },
+	{ "reboot", "[bootloader]", cmd_reboot },
+	{ "dload", "on | off", cmd_dload },
+	{ 0 },
+};
