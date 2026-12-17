@@ -1,7 +1,8 @@
 /* The memory maps, from the regions in memmap.h.
  * APQ8026, flat:
  *   DRAM bank 0                              normal, write-back
- *   the gap between the banks (SMEM)         normal, uncached
+ *   SMEM, in the gap between the banks       normal, uncached; the carve-outs
+ *                                            in the rest of the gap are left out
  *   DRAM bank 1                              normal, write-back, except the
  *                                            GPU's ring buffer and command memory
  *                                            and the section holding the
@@ -28,7 +29,7 @@ void soc_memory_map(void)
 		mmu_map_to(IO_8009_BASE, IO_8009_BASE + IO_8009_SIZE, 0, MMU_DEVICE);
 	} else {
 		mmu_map(DRAM0_BASE, DRAM0_END, MMU_RAM);
-		mmu_map(DRAM0_END, DRAM1_BASE, MMU_RAM_UNCACHED);
+		mmu_map(SMEM_BASE, SMEM_END, MMU_RAM_UNCACHED);
 		mmu_map(DRAM1_BASE, DRAM_END, MMU_RAM);
 		mmu_map(0xf9000000, 0xfa000000, MMU_DEVICE);
 		mmu_map(0xfc100000, 0xfc200000, MMU_DEVICE);

@@ -15,6 +15,7 @@
 #define IMG_BASE   0x00008000
 #define IMG_END    0x01e00000 /* the bootloader's device tree */
 #define SMEM_BASE  0x03000000 /* shared memory with the RPM */
+#define SMEM_END   0x03100000 /* the rest of the gap is carve-outs */
 #define DRAM1_BASE 0x04700000 /* second bank */
 #define DRAM_END   0x20000000 /* 512 MiB */
 
@@ -65,7 +66,8 @@
 
 #if !defined(LINKER_SCRIPT) && !defined(__ASSEMBLER__)
 _Static_assert(IMG_BASE < IMG_END && IMG_END <= DRAM0_END, "image outside bank 0");
-_Static_assert(DRAM0_END <= SMEM_BASE && SMEM_BASE < DRAM1_BASE, "SMEM outside the gap");
+_Static_assert(DRAM0_END <= SMEM_BASE && SMEM_BASE < SMEM_END && SMEM_END <= DRAM1_BASE,
+	       "SMEM outside the gap");
 _Static_assert(DRAM1_BASE <= FB_BASE, "framebuffer outside bank 1");
 _Static_assert(FB_BASE + FB_SIZE <= UI_LAYER_BASE, "framebuffer overlaps the layers");
 _Static_assert(UI_LAYER_BASE + UI_LAYER_SIZE <= SCREENSHOT_BASE, "layers overlap the screenshot");
