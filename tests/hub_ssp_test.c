@@ -272,28 +272,35 @@ static void setup_runs(void)
 	CHECK(!sched_armed);
 }
 
+static void tell_asleep(bool asleep)
+{
+	struct device_state now = { .awake = !asleep, .screen = DEVICE_SCREEN_ON },
+			    was = { .awake = asleep, .screen = DEVICE_SCREEN_ON };
+	hub_ssp.device_changed(now, was);
+}
+
 static void sleeps_and_wakes(void)
 {
 	static const uint8_t down[] = { 0xd2, 0xa4 }, up[] = { 0xd1, 0xa4 };
 	static const uint8_t held[] = { 0, 40, 0, 0, 0, 0x10, 0x27, 0, 0, 2, 0 };
 	hub.log_n = 0;
-	hub_ssp.asleep(true);
+	tell_asleep(true);
 	run(100);
 	CHECK(told_in_order(down, sizeof down) && !memcmp(hub.got, held, sizeof held));
 	CHECK(hub_ssp.can_sleep() && !sched_armed);
 	hub.log_n = 0;
-	hub_ssp.asleep(false);
+	tell_asleep(false);
 	run(100);
 	CHECK(told_in_order(up, sizeof up));
 
 	static const uint8_t suspend[] = { 0xd2, 0xa4, 0xd4 }, resume[] = { 0xd3, 0xd1, 0xa4 };
 	CHECK(!hub_ssp.option("mask", 1));
 	hub.log_n = 0;
-	hub_ssp.asleep(true);
+	tell_asleep(true);
 	run(100);
 	CHECK(told_in_order(suspend, sizeof suspend));
 	hub.log_n = 0;
-	hub_ssp.asleep(false);
+	tell_asleep(false);
 	run(100);
 	CHECK(told_in_order(resume, sizeof resume));
 	hub_ssp.option("mask", 0);

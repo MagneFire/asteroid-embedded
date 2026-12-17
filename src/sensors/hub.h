@@ -3,6 +3,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include "asteroid.h"
+#include "device_state.h"
 
 struct hub_climb;
 
@@ -43,9 +44,6 @@ bool hub_has_heart_rate(void);
 void hub_heart_rate_on(bool on);
 uint32_t hub_heart_rate(uint8_t *status, unsigned *readings);
 bool hub_tilted(void);
-/* The off-wrist state (enum off_wrist_state) as it changes, for a hub
- * that sleeps differently off the wrist. */
-void hub_off_wrist(int state);
 /* The tilts hub_tilted has returned so far, for another reader. */
 uint32_t hub_tilts(void);
 /* Tilt detection, off with the screen on as the vendor has it unless
@@ -55,16 +53,7 @@ bool hub_tilt_on(bool on);
 /* A second user of the tilts: detection is on while either wants it. */
 void hub_tilt_share(bool on);
 
-/* The screen a raise detector that tells lowers too takes into account:
- * unknown while the AP has it. */
-enum {
-	HUB_SCREEN_OFF,
-	HUB_SCREEN_ON,
-	HUB_SCREEN_UNKNOWN
-};
-
-void hub_tilt_screen(int state);
-bool hub_has_tilt_screen(void);
+bool hub_tilt_while_awake(void);
 
 /* The accelerometer's users: it is on while any of them wants it. */
 enum hub_accel_user {
@@ -105,9 +94,8 @@ bool hub_can_sleep(void);
 void snshub_hold(bool on);
 bool snshub_held(void);
 void hub_sleep(bool asleep);
-void hub_asleep(bool asleep);
+void hub_device_changed(struct device_state now);
 void hub_power_down(bool down);
-void hub_screen(bool on);
 void hub_status(say_fn say);
 /* A register access for the console: wn bytes written after the bank
  * and offset, then rn bytes read; -1 without such a hub. */

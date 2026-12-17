@@ -694,6 +694,12 @@ static void xpro_asleep(bool asleep)
 		xpro_flush_steps();
 }
 
+static void xpro_device_changed(struct device_state now, struct device_state was)
+{
+	if (now.awake != was.awake)
+		xpro_asleep(!now.awake);
+}
+
 static void xpro_status(say_fn say)
 {
 	static const char *const names[] = { "off",  "booting", "version", "parameter",
@@ -819,7 +825,7 @@ const struct hub_driver hub_xpro = {
 	.on_wrist = xpro_on_wrist,
 	.can_sleep = xpro_can_sleep,
 	.sleep = xpro_sleep,
-	.asleep = xpro_asleep,
+	.device_changed = xpro_device_changed,
 	.status = xpro_status,
 	.timepiece = xpro_timepiece,
 };

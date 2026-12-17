@@ -196,6 +196,13 @@ static uint32_t steps_total(uint32_t t)
 	return n;
 }
 
+static void tell_asleep(bool asleep)
+{
+	struct device_state now = { .awake = !asleep, .screen = DEVICE_SCREEN_ON },
+			    was = { .awake = asleep, .screen = DEVICE_SCREEN_ON };
+	hub_stm32.device_changed(now, was);
+}
+
 static void climb(uint32_t from, uint32_t to)
 {
 	climbs[n_climbs].from = from;
@@ -497,7 +504,7 @@ int main(void)
 	/* Asleep, the floors task only on its own wake every 10 minutes, the
 	 * first at any time after the last fetch: no reading is lost, one
 	 * fetch a wake, and stairs climbed asleep still count. */
-	hub_stm32.asleep(true);
+	tell_asleep(true);
 	no_records = false;
 	run(270000);
 	start = rtc_read();
@@ -514,7 +521,7 @@ int main(void)
 	run(1000);
 	CHECK(mcu_lost == lost);
 	CHECK(writes - w <= 4 * 5);
-	hub_stm32.asleep(false);
+	tell_asleep(false);
 	for (unsigned i = 0; i < 20; i++) {
 		run(15000);
 		take();
@@ -546,9 +553,9 @@ int main(void)
 	 * waits its turn. */
 	for (unsigned i = 0; i < 7000; i++) {
 		hub_stm32.sleep(true);
-		hub_stm32.asleep(true);
+		tell_asleep(true);
 		run(10);
-		hub_stm32.asleep(false);
+		tell_asleep(false);
 		hub_stm32.sleep(false);
 		run(10);
 		take();
@@ -598,7 +605,7 @@ int main(void)
 	/* Asleep, stairs up to the floors task's wake, the last of them in
 	 * the minute it wakes in: those readings wait for that minute's steps
 	 * from the next fetch. */
-	hub_stm32.asleep(true);
+	tell_asleep(true);
 	run(600000);
 	take();
 	while (world() % 60 != 40)
@@ -612,7 +619,7 @@ int main(void)
 	take();
 	run(600000);
 	take();
-	hub_stm32.asleep(false);
+	tell_asleep(false);
 	for (unsigned i = 0; i < 20; i++) {
 		run(15000);
 		take();
@@ -622,18 +629,18 @@ int main(void)
 
 	CHECK(time_with_health == 0);
 	/* The screen on with the MCU asleep: woken first, the flush is taken. */
-	hub_stm32.asleep(true);
+	tell_asleep(true);
 	run(1000);
 	mcu_stopped = true;
 	unsigned asks = health_asks;
-	hub_stm32.asleep(false);
+	tell_asleep(false);
 	run(1000);
 	CHECK(!mcu_stopped && frames_missed == 0 && health_asks == asks + 1 && !wake_high);
 	/* One that does not wake still gets the frame after 30 ms. */
-	hub_stm32.asleep(true);
+	tell_asleep(true);
 	run(1000);
 	mcu_stopped = mcu_deaf = true;
-	hub_stm32.asleep(false);
+	tell_asleep(false);
 	run(1000);
 	CHECK(frames_missed == 1 && !wake_high);
 	mcu_stopped = mcu_deaf = false;

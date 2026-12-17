@@ -901,6 +901,12 @@ static void ssp_asleep(bool on)
 	step(time_ms());
 }
 
+static void ssp_device_changed(struct device_state now, struct device_state was)
+{
+	if (now.awake != was.awake)
+		ssp_asleep(!now.awake);
+}
+
 static void ssp_power_down(bool down)
 {
 	steps_off = down;
@@ -985,7 +991,7 @@ const struct hub_driver hub_ssp = {
 	.accel_on = ssp_accel_on,
 	.accel = ssp_accel,
 	.can_sleep = ssp_can_sleep,
-	.asleep = ssp_asleep,
+	.device_changed = ssp_device_changed,
 	.option = ssp_option,
 	.power_down = ssp_power_down,
 	.power_off = ssp_power_off,

@@ -142,7 +142,7 @@ void action_setting_toggled(int s)
 	} else if (s == UI_REBOOT || s == UI_POWER_OFF) {
 		log_printf("%s\n", s == UI_REBOOT ? "rebooting" : "powering off");
 		if (s == UI_POWER_OFF) {
-			hub_screen(false);
+			power_screen_gone();
 			power_off_arm();
 		}
 		reboot();

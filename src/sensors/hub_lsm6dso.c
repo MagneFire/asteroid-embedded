@@ -73,6 +73,12 @@
  * a raise, until a lower or this long. */
 #define GUESS_MS 10000
 
+enum {
+	HUB_SCREEN_OFF,
+	HUB_SCREEN_ON,
+	HUB_SCREEN_UNKNOWN
+};
+
 static bool ready, tilt_wanted, fifo_on, restarted, accel_wanted, have_latest;
 static volatile bool irq_seen;
 static bool tilt;
@@ -316,6 +322,12 @@ static void lsm_tilt_screen(int mode)
 		set_screen(mode == HUB_SCREEN_ON);
 }
 
+/* Unknown while the AP has the panel: lent is not derived from awake. */
+static void lsm_device_changed(struct device_state now, struct device_state was)
+{
+	lsm_tilt_screen(now.lent ? HUB_SCREEN_UNKNOWN : now.awake ? HUB_SCREEN_ON : HUB_SCREEN_OFF);
+}
+
 static void lsm_accel_on(bool on)
 {
 	accel_wanted = on;
@@ -404,7 +416,8 @@ const struct hub_driver hub_lsm6dso = {
 	.steps = lsm_steps,
 	.tilted = lsm_tilted,
 	.tilt_on = lsm_tilt_on,
-	.tilt_screen = lsm_tilt_screen,
+	.device_changed = lsm_device_changed,
+	.tilt_while_awake = true,
 	.accel_on = lsm_accel_on,
 	.accel = lsm_accel,
 	.can_sleep = lsm_can_sleep,

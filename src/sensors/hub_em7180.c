@@ -866,6 +866,14 @@ static void em7180_asleep(bool asleep)
 		errors++;
 }
 
+static void em7180_device_changed(struct device_state now, struct device_state was)
+{
+	if (now.awake != was.awake)
+		em7180_asleep(!now.awake);
+	if (now.wrist != was.wrist)
+		em7180_off_wrist(now.wrist);
+}
+
 static int em7180_option(const char *name, uint32_t v)
 {
 	if (!strcmp(name, "step_rate") && v && v < RATE_REPORT)
@@ -918,11 +926,10 @@ const struct hub_driver hub_em7180 = {
 	.heart_rate = em7180_heart_rate,
 	.tilted = em7180_tilted,
 	.tilt_on = em7180_tilt_on,
-	.off_wrist = em7180_off_wrist,
 	.accel_on = em7180_accel_on,
 	.accel = em7180_accel,
 	.can_sleep = em7180_can_sleep,
-	.asleep = em7180_asleep,
+	.device_changed = em7180_device_changed,
 	.status = em7180_status,
 	.option = em7180_option,
 	.compass_on = em7180_compass_on,

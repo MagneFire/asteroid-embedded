@@ -7,6 +7,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include "lib/ramoops.h"
+#include "device_state.h"
 
 struct dcs_step;
 struct touch;
@@ -103,10 +104,7 @@ struct hub_driver {
 	unsigned (*passive)(uint32_t *t, uint8_t *bpm, unsigned max);
 	uint32_t (*heart_rate)(uint8_t *status, unsigned *readings);
 	bool (*tilted)(void);
-	/* See hub_off_wrist. */
-	void (*off_wrist)(int state);
 	bool (*tilt_on)(bool on);
-	void (*tilt_screen)(int state);
 	void (*accel_on)(bool on);
 	bool (*accel)(int16_t v[3]);
 	/* The hub's own wear sensor, for wear_enable. */
@@ -118,8 +116,8 @@ struct hub_driver {
 	bool (*can_sleep)(void);
 	/* Around each cluster power-down. */
 	void (*sleep)(bool asleep);
-	/* The watch going to sleep or waking up, once per change. */
-	void (*asleep)(bool asleep);
+	/* was is what this hub was told last. Never called from an interrupt. */
+	void (*device_changed)(struct device_state now, struct device_state was);
 	void (*status)(say_fn say);
 	/* A register of the hub, written then read, for the console. */
 	int (*raw)(uint8_t bank, uint8_t offset, const uint8_t *w, unsigned wn, uint8_t *r,
@@ -130,8 +128,6 @@ struct hub_driver {
 	int (*option)(const char *name, uint32_t v);
 	/* Every sensor off, also the step counter, until powered up. */
 	void (*power_down)(bool down);
-	/* The watch's screen on or off, for a hub with a display of its own. */
-	void (*screen)(bool on);
 	bool (*gauge)(struct hub_gauge *g);
 	/* Asks the gauge for a reading when one is due, or with now unless
 	 * one was just asked for. */
@@ -161,6 +157,9 @@ struct hub_driver {
 	unsigned (*climbs)(struct hub_climb *c, unsigned max);
 	/* See hub_walking. */
 	bool (*walking)(void);
+	bool own_display;
+	/* Tilt has to stay on while awake, to tell lowers from raises. */
+	bool tilt_while_awake;
 };
 
 /* A fuel gauge read by the AP, for a charger that does not measure the

@@ -399,7 +399,7 @@ static unsigned minutes_n;
 static uint32_t health_base, health_until, health_records, health_flushes, climb_steps;
 static int16_t health_count = -1;
 static uint8_t health_status, health_kind;
-static bool ap_awake = true, watch_asleep;
+static bool ap_awake = true, device_asleep;
 static uint32_t ap_awake_t;
 
 static void baro_start(void)
@@ -894,9 +894,15 @@ static void stm32_sleep(bool asleep)
  * up until it is in. */
 static void stm32_asleep(bool asleep)
 {
-	watch_asleep = asleep;
+	device_asleep = asleep;
 	if (!asleep)
 		stm32_flush_steps();
+}
+
+static void stm32_device_changed(struct device_state now, struct device_state was)
+{
+	if (now.awake != was.awake)
+		stm32_asleep(!now.awake);
 }
 
 /* A flush once the FIFO has a minute of readings, two asleep; each reading goes out
@@ -908,7 +914,7 @@ static unsigned stm32_climbs(struct hub_climb *c, unsigned max)
 		baro_cycle = baro_on = false;
 	if (state == S_READY && !baro_cycle) {
 		if (baro_on && (int32_t)(now - baro_act) >=
-				       (watch_asleep ? PRESSURE_ASLEEP_S : PRESSURE_ASK_S)) {
+				       (device_asleep ? PRESSURE_ASLEEP_S : PRESSURE_ASK_S)) {
 			ask(TAG_HEALTH, CMD_FLUSH, 0, 0);
 			ask(TAG_PRESSURE, CMD_FLUSH, 0, 0);
 			ask(TAG_PRESSURE, CMD_DEACTIVATE, 0, 0);
@@ -973,6 +979,6 @@ const struct hub_driver hub_stm32 = {
 	.climbs = stm32_climbs,
 	.can_sleep = stm32_can_sleep,
 	.sleep = stm32_sleep,
-	.asleep = stm32_asleep,
+	.device_changed = stm32_device_changed,
 	.status = stm32_status,
 };

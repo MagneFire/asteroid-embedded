@@ -32,7 +32,7 @@ void burst_draw_end(bool drawn, bool fast, uint32_t us);
 
 #define SIM_USAGE                                                                         \
 	"charger on|off | raise | wrist on|off | steps <n> | hr <bpm>|off | battery <%> " \
-	"| heading <degrees> | key down|up|press | crown <counts>"
+	"| heading <degrees> | key down|up|press | crown <counts> | state"
 void sim_command(const char *args, say_fn say);
 
 void sim_wake(void);

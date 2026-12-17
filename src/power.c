@@ -48,7 +48,12 @@ static struct device_state ws = { .awake = true, .screen = DEVICE_SCREEN_ON };
 
 static void state_set(struct device_state s)
 {
+	bool slept = s.awake != ws.awake;
 	ws = s;
+	if (have_hub)
+		hub_device_changed(s);
+	if (slept)
+		batt_asleep(!s.awake);
 }
 
 struct device_state device_state(void)
@@ -423,7 +428,6 @@ static void screen_tell(enum screen_state want, uint32_t now)
 	bool covered = s.screen == DEVICE_SCREEN_ON || s.screen == DEVICE_SCREEN_AMBIENT;
 	if (covered != normal) {
 		normal = covered;
-		hub_screen(covered);
 		if (!covered)
 			hub_ambient_t = now;
 	}
@@ -564,9 +568,6 @@ enum power_change power_update(uint32_t *now_p)
 		}
 		if (screen == SCREEN_AMBIENT)
 			ambient_enter();
-		if (have_hub)
-			hub_asleep(true);
-		batt_asleep(true);
 		struct device_state s = ws;
 		s.awake = false;
 		state_set(s);
@@ -578,9 +579,6 @@ enum power_change power_update(uint32_t *now_p)
 		change = POWER_SLEPT;
 	} else if (step == POWER_STEP_WAKE) {
 		cpu_clock_slow(false);
-		if (have_hub)
-			hub_asleep(false);
-		batt_asleep(false);
 		struct device_state s = ws;
 		s.awake = true;
 		state_set(s);
@@ -832,6 +830,13 @@ void power_idle(uint32_t app_next_ms, const char *why, bool precise)
 		bt_sleep(false);
 		cpu_clock_slow(false);
 	}
+}
+
+void power_screen_gone(void)
+{
+	struct device_state s = ws;
+	s.screen = DEVICE_SCREEN_OFF;
+	state_set(s);
 }
 
 bool power_has_tilt_light(void)

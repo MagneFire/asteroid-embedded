@@ -289,6 +289,15 @@ static int sh_heading(float *degrees)
 	return 3;
 }
 
+static struct device_state told;
+static uint32_t deliveries;
+
+static void sh_device_changed(struct device_state now, struct device_state was)
+{
+	told = now;
+	deliveries++;
+}
+
 static void sh_status(say_fn say)
 {
 	say("hub: sim, %lu steps, %s, heart rate %s\n", steps,
@@ -306,6 +315,7 @@ static const struct hub_driver hub_sim = {
 	.heart_contact = sh_heart_contact,
 	.heading = sh_heading,
 	.status = sh_status,
+	.device_changed = sh_device_changed,
 };
 
 static int32_t sl_finish(void)
@@ -360,6 +370,10 @@ void sim_command(const char *args, say_fn say)
 		}
 	} else if (word(&p, "crown")) {
 		crown_counts += (int32_t)strtol(p, NULL, 10);
+	} else if (word(&p, "state")) {
+		say("state: awake %d screen %u wrist %u lent %d, %lu deliveries\n", told.awake,
+		    told.screen, told.wrist, told.lent, deliveries);
+		return;
 	} else {
 		say("usage: sim " SIM_USAGE "\n");
 		return;

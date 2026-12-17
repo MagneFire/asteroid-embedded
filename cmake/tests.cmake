@@ -58,6 +58,7 @@ host_test(parser BUILTINS
 host_test(actions SOURCES src/actions.c src/civil.c OPTIONS -DSOC_RESET_WATCH)
 host_test(settings SOURCES src/settings.c)
 host_test(power SOURCES src/power_policy.c)
+host_test(hub_state SOURCES src/board/drivers.c)
 host_test(brightness SOURCES src/brightness_policy.c src/display/backlight_lm3535.c)
 host_test(off_wrist SOURCES src/off_wrist.c)
 host_test(note_list SOURCES src/ui/note_list.c)

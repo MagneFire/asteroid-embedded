@@ -907,6 +907,19 @@ static void nanohub_screen(bool on)
 	}
 }
 
+static bool covered(struct device_state s)
+{
+	return s.screen == DEVICE_SCREEN_ON || s.screen == DEVICE_SCREEN_AMBIENT;
+}
+
+static void nanohub_device_changed(struct device_state now, struct device_state was)
+{
+	if (now.awake != was.awake)
+		nanohub_asleep(!now.awake);
+	if (covered(now) != covered(was))
+		nanohub_screen(covered(now));
+}
+
 /* What the vendor's Essential mode leaves the hub in: its sensors for the
  * watch off, the idle workout frame, then BAND, in which it shows the
  * time, date, battery and steps until the next boot. */
@@ -1090,9 +1103,9 @@ const struct hub_driver hub_nanohub = {
 	.accel = nanohub_accel,
 	.can_sleep = nanohub_can_sleep,
 	.sleep = nanohub_sleep,
-	.asleep = nanohub_asleep,
+	.device_changed = nanohub_device_changed,
 	.option = nanohub_option,
-	.screen = nanohub_screen,
+	.own_display = true,
 	.status = nanohub_status,
 	.gauge = get_gauge,
 	.poll_gauge = poll_gauge,

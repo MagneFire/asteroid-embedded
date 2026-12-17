@@ -74,7 +74,6 @@ static const char *drag_pass_part;
 static bool drag_silent;
 static struct orient orient;
 static bool probing, bt_low, bt_deep;
-static enum off_wrist_state hub_wrist;
 static uint32_t probe_t, probe_minute;
 
 static void tasks_init(uint32_t now);
@@ -330,13 +329,12 @@ static void app_tilt(void)
 {
 	static int tilt_on = -1;
 	bool lent = power_display_lent();
-	bool want_tilt = (!power_awake() || hub_has_tilt_screen()) && !lent &&
+	bool want_tilt = (!power_awake() || hub_tilt_while_awake()) && !lent &&
 			 setting_get(SETTING_TILT) != TILT_OFF;
 	if (want_tilt != tilt_on) {
 		hub_tilt_on(want_tilt);
 		tilt_on = want_tilt;
 	}
-	hub_tilt_screen(lent ? HUB_SCREEN_UNKNOWN : power_awake() ? HUB_SCREEN_ON : HUB_SCREEN_OFF);
 }
 
 /* The heart rate measured in the background, which off the wrist or on
@@ -416,10 +414,6 @@ static void off_wrist_pass(uint32_t now)
 	power_off_wrist_hw(wear_on_wrist(), now);
 	probe(now);
 	enum off_wrist_state st = power_off_wrist_step(now);
-	if (st != hub_wrist) {
-		hub_wrist = st;
-		hub_off_wrist(st);
-	}
 	if ((st >= OFF_WRIST_IDLE) != bt_low) {
 		bt_low = !bt_low;
 		bt_host_set_low_power(bt_low);

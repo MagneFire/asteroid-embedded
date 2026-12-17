@@ -328,12 +328,6 @@ bool hub_tilted(void)
 	return t;
 }
 
-void hub_off_wrist(int state)
-{
-	if (HUB(off_wrist))
-		board->hub->off_wrist(state);
-}
-
 uint32_t hub_tilts(void)
 {
 	return tilts;
@@ -353,15 +347,9 @@ void hub_tilt_share(bool on)
 	}
 }
 
-void hub_tilt_screen(int state)
+bool hub_tilt_while_awake(void)
 {
-	if (HUB(tilt_screen))
-		board->hub->tilt_screen(state);
-}
-
-bool hub_has_tilt_screen(void)
-{
-	return HUB(tilt_screen);
+	return HUB(tilt_while_awake);
 }
 
 static unsigned accel_users;
@@ -522,21 +510,23 @@ void hub_sleep(bool asleep)
 		board->hub->sleep(asleep);
 }
 
-void hub_asleep(bool asleep)
+void hub_device_changed(struct device_state now)
 {
-	if (HUB(asleep))
-		board->hub->asleep(asleep);
+	static struct device_state told = { .awake = true, .screen = DEVICE_SCREEN_ON };
+	static bool first = true;
+	if (!first && now.awake == told.awake && now.screen == told.screen &&
+	    now.wrist == told.wrist && now.lent == told.lent)
+		return;
+	struct device_state was = told;
+	told = now;
+	first = false;
+	if (HUB(device_changed))
+		board->hub->device_changed(now, was);
 }
 
 int hub_option(const char *name, uint32_t v)
 {
 	return HUB(option) ? board->hub->option(name, v) : -1;
-}
-
-void hub_screen(bool on)
-{
-	if (HUB(screen))
-		board->hub->screen(on);
 }
 
 bool hub_has_timepiece(void)
@@ -546,7 +536,7 @@ bool hub_has_timepiece(void)
 
 bool hub_has_screen(void)
 {
-	return HUB(screen);
+	return HUB(own_display);
 }
 
 unsigned hub_heart_log(uint32_t *t, uint8_t *bpm, unsigned max)

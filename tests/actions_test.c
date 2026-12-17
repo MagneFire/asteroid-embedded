@@ -214,7 +214,7 @@ void hands_calibrate(uint8_t hand, bool ccw, uint8_t steps)
 	cal_steps += steps;
 }
 
-void hub_screen(bool on)
+void power_screen_gone(void)
 {
 }
 
