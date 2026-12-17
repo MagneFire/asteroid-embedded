@@ -190,7 +190,7 @@ add_dependencies(board_test test-data)
 # Timing of the CPU's texture drawing: the soft test run with SOFT_BENCH=1 on an optimised build
 # without the sanitizers. SOFT_BENCH_SRC names another soft.c to time against.
 set(SOFT_BENCH_SRC src/gpu/soft.c CACHE FILEPATH "The soft.c that bench-soft times")
-add_executable(soft_bench EXCLUDE_FROM_ALL tests/soft_test.c ${SOFT_BENCH_SRC})
+add_executable(soft_bench EXCLUDE_FROM_ALL tests/soft_test.c ${SOFT_BENCH_SRC} tests/host_stubs.c)
 target_include_directories(soft_bench PRIVATE src src/soc/qcom tests)
 set_target_properties(soft_bench PROPERTIES COMPILE_OPTIONS "" LINK_OPTIONS "")
 target_compile_options(soft_bench PRIVATE -O2 -fno-omit-frame-pointer -Wall -Wextra -Wno-unused-parameter -Wno-format
