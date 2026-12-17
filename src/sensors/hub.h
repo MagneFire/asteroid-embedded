@@ -93,7 +93,7 @@ bool hub_can_sleep(void);
 /* beluga-ap's MCU left alone while SWD has it. */
 void snshub_hold(bool on);
 bool snshub_held(void);
-void hub_sleep(bool asleep);
+void hub_power_collapse(bool down);
 void hub_device_changed(struct device_state now);
 void hub_power_down(bool down);
 void hub_status(say_fn say);

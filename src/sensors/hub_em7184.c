@@ -874,9 +874,9 @@ static bool em7184_can_sleep(void)
 
 /* Told once per sleep, not at every cluster collapse: the flag is
  * cleared from hub_poll when the screen comes on. */
-static void em7184_sleep(bool asleep)
+static void em7184_power_collapse(bool down)
 {
-	if (!asleep || state != S_READY || ap_suspended)
+	if (!down || state != S_READY || ap_suspended)
 		return;
 	claim();
 	int r = set_bits(REG_HOST_CONTROL, HOST_AP_SUSPENDED, true);
@@ -934,6 +934,6 @@ const struct hub_driver hub_em7184 = {
 	.accel_on = em7184_accel_on,
 	.accel = em7184_accel,
 	.can_sleep = em7184_can_sleep,
-	.sleep = em7184_sleep,
+	.power_collapse = em7184_power_collapse,
 	.status = em7184_status,
 };

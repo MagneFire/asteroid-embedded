@@ -675,12 +675,12 @@ static bool xpro_can_sleep(void)
 	return state == S_READY && !data_irq && !gpio_get(PINS.mcu_wake);
 }
 
-static void xpro_sleep(bool asleep)
+static void xpro_power_collapse(bool down)
 {
 	if (state != S_READY)
 		return;
-	wake_pin(PINS.mpm, asleep, true);
-	wake_pin(PINS.gesture_mpm, asleep, true);
+	wake_pin(PINS.mpm, down, true);
+	wake_pin(PINS.gesture_mpm, down, true);
 }
 
 /* Tell the hub when the watch sleeps or wakes, and flush the steps it
@@ -824,7 +824,7 @@ const struct hub_driver hub_xpro = {
 	.wear_on = xpro_wear_on,
 	.on_wrist = xpro_on_wrist,
 	.can_sleep = xpro_can_sleep,
-	.sleep = xpro_sleep,
+	.power_collapse = xpro_power_collapse,
 	.device_changed = xpro_device_changed,
 	.status = xpro_status,
 	.timepiece = xpro_timepiece,

@@ -552,11 +552,11 @@ int main(void)
 	/* Wakes while the fetch waits for its answers: the wake's flush
 	 * waits its turn. */
 	for (unsigned i = 0; i < 7000; i++) {
-		hub_stm32.sleep(true);
+		hub_stm32.power_collapse(true);
 		tell_asleep(true);
 		run(10);
 		tell_asleep(false);
-		hub_stm32.sleep(false);
+		hub_stm32.power_collapse(false);
 		run(10);
 		take();
 	}

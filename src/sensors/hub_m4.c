@@ -674,10 +674,10 @@ static bool m4_can_sleep(void)
 	       !(state == HUB_READY && !tilt_set) && !(passive.due && passive_readable());
 }
 
-static void m4_sleep(bool asleep)
+static void m4_power_collapse(bool down)
 {
 	if (state == HUB_READY)
-		wake_pin(MPM_PIN_WAKE, asleep, true);
+		wake_pin(MPM_PIN_WAKE, down, true);
 }
 
 static int m4_raw(uint8_t bank, uint8_t offset, const uint8_t *w, unsigned wn, uint8_t *r,
@@ -775,7 +775,7 @@ const struct hub_driver hub_m4 = {
 	.accel_on = m4_accel_on,
 	.accel = m4_accel,
 	.can_sleep = m4_can_sleep,
-	.sleep = m4_sleep,
+	.power_collapse = m4_power_collapse,
 	.status = m4_status,
 	.raw = m4_raw,
 	.power_management = m4_power_management,

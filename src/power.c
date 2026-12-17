@@ -749,7 +749,7 @@ void power_idle(uint32_t app_next_ms, const char *why, bool precise)
 		cpu_clock_slow(true);
 	if (cluster) {
 		bt_sleep(true);
-		hub_sleep(true);
+		hub_power_collapse(true);
 		cpu_clock_park();
 	}
 	uint32_t next = 1000;
@@ -826,7 +826,7 @@ void power_idle(uint32_t app_next_ms, const char *why, bool precise)
 	}
 	if (cluster) {
 		cpu_clock_unpark();
-		hub_sleep(false);
+		hub_power_collapse(false);
 		bt_sleep(false);
 		cpu_clock_slow(false);
 	}

@@ -504,10 +504,10 @@ void hub_power_down(bool down)
 		board->hub->power_down(down);
 }
 
-void hub_sleep(bool asleep)
+void hub_power_collapse(bool down)
 {
-	if (HUB(sleep))
-		board->hub->sleep(asleep);
+	if (HUB(power_collapse))
+		board->hub->power_collapse(down);
 }
 
 void hub_device_changed(struct device_state now)

@@ -870,10 +870,10 @@ static bool nanohub_can_sleep(void)
 
 /* With the cluster down only the MPM sees the hub's lines. The data line
  * stays low until it is read, the mode ask is a pulse. */
-static void nanohub_sleep(bool a)
+static void nanohub_power_collapse(bool down)
 {
-	wake_pin(PINS.mpm, a, false);
-	wake_pin_falling(PINS.mode_mpm, a);
+	wake_pin(PINS.mpm, down, false);
+	wake_pin_falling(PINS.mode_mpm, down);
 }
 
 /* As the vendor kernel does at suspend and resume: masked, then
@@ -1102,7 +1102,7 @@ const struct hub_driver hub_nanohub = {
 	.accel_on = nanohub_accel_on,
 	.accel = nanohub_accel,
 	.can_sleep = nanohub_can_sleep,
-	.sleep = nanohub_sleep,
+	.power_collapse = nanohub_power_collapse,
 	.device_changed = nanohub_device_changed,
 	.option = nanohub_option,
 	.own_display = true,

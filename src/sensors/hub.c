@@ -876,15 +876,15 @@ static void stm32_flush_steps(void)
 		ask(TAG_HEALTH, CMD_FLUSH, 0, 0);
 }
 
-static void stm32_sleep(bool asleep)
+static void stm32_power_collapse(bool down)
 {
 	if (state >= S_TILT && state <= S_READY) {
-		gpio_set(GPIO_AP_STATUS, !asleep);
-		if (!ap_awake && !asleep)
+		gpio_set(GPIO_AP_STATUS, !down);
+		if (!ap_awake && !down)
 			ap_awake_t = rtc_read();
-		ap_awake = !asleep;
+		ap_awake = !down;
 	}
-	if (!asleep && gpio_get(GPIO_MCU_WAKE)) {
+	if (!down && gpio_get(GPIO_MCU_WAKE)) {
 		wake_t = time_ms();
 		mcu_wakes++;
 	}
@@ -978,7 +978,7 @@ const struct hub_driver hub_stm32 = {
 	.accel = stm32_accel,
 	.climbs = stm32_climbs,
 	.can_sleep = stm32_can_sleep,
-	.sleep = stm32_sleep,
+	.power_collapse = stm32_power_collapse,
 	.device_changed = stm32_device_changed,
 	.status = stm32_status,
 };

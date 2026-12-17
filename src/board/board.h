@@ -114,8 +114,8 @@ struct hub_driver {
 	/* See hub_heart_contact. */
 	int (*heart_contact)(void);
 	bool (*can_sleep)(void);
-	/* Around each cluster power-down. */
-	void (*sleep)(bool asleep);
+	/* Around each cluster power-down, when the hub cannot reach the AP. */
+	void (*power_collapse)(bool down);
 	/* was is what this hub was told last. Never called from an interrupt. */
 	void (*device_changed)(struct device_state now, struct device_state was);
 	void (*status)(say_fn say);
