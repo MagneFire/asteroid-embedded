@@ -313,6 +313,14 @@ const char *power_key_name(void)
 	return name;
 }
 
+/* The MPM wakes on a level, so a held key waits for its release. */
+static void key_wake_arm(void)
+{
+	for (unsigned i = 0; i < ARRAY_SIZE(board->keys); i++)
+		if (board->keys[i].gpio && board->keys[i].mpm)
+			wake_pin(board->keys[i].mpm, true, !gpio_get(board->keys[i].gpio));
+}
+
 void power_key_irq_init(void)
 {
 	for (unsigned i = 0; i < ARRAY_SIZE(board->keys); i++) {
@@ -322,9 +330,8 @@ void power_key_irq_init(void)
 		gpio_config(gpio, 0, GPIO_INPUT, GPIO_PULL_UP, 2);
 		gpio_irq_config(gpio, GPIO_IRQ_EDGE_BOTH, key_edge);
 		gpio_irq_enable(gpio, true);
-		if (board->keys[i].mpm)
-			wake_pin(board->keys[i].mpm, true, false);
 	}
+	key_wake_arm();
 	pon_apid = spmi_apid(0, 0x08);
 	if (pon_apid < 0) {
 		log_printf("pmic: no interrupt mapping for the power key\n");
@@ -346,6 +353,7 @@ bool power_key_irq(void)
 	if (!key_irq)
 		return false;
 	key_irq = false;
+	key_wake_arm();
 	if (pon_apid < 0)
 		return true;
 	pmic_write(PON_INT_LATCHED_CLR, PON_KEYS);
