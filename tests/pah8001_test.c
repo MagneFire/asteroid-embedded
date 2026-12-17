@@ -15,6 +15,7 @@ static uint8_t regs[2][0x80];
 static bool fail, fail_touch;
 static uint8_t cur;
 static uint32_t now;
+static unsigned resets, adds;
 
 uint32_t time_ms(void)
 {
@@ -32,10 +33,12 @@ void gpio_set(unsigned n, unsigned v)
 
 void hr_reset(void)
 {
+	resets++;
 }
 
 bool hr_add(int32_t x)
 {
+	adds++;
 	return false;
 }
 
@@ -103,6 +106,32 @@ int main(void)
 	/* Off: unknown. */
 	pah8001_on(false);
 	CHECK(pah8001_contact() == -1);
+
+	CHECK(pah8001_can_sleep());
+	pah8001_on(true);
+	CHECK(!pah8001_can_sleep() && pah8001_contact() == -1);
+	pah8001_on(false);
+	CHECK(pah8001_can_sleep());
+
+	pah8001_on(true);
+	regs[1][READY] = 1;
+	regs[0][TOUCH] = 0;
+	adds = 0;
+	CHECK(poll() == 0 && !adds && frames == 0 && asleep && step == 10);
+
+	regs[0][TOUCH] = TOUCHED;
+	CHECK(poll() == 1 && !asleep && step == STEP_TOUCH && regs[0][OP_MODE] == 0x98 &&
+	      regs[1][LED_STEP] == (LED_BASE | STEP_TOUCH));
+	CHECK(frames == 1 && adds);
+	CHECK(poll() == 1 && frames == 2);
+
+	unsigned before = resets, seen = frames;
+	regs[0][TOUCH] = 0;
+	CHECK(poll() == 0 && resets > before && rate == HUB_NONE && frames == seen);
+	CHECK(poll() == 0 && frames == seen && asleep && step == STEP_IDLE);
+	CHECK(regs[0][OP_MODE] == 0xb8 && regs[1][LED_STEP] == (LED_BASE | STEP_IDLE));
+	pah8001_on(false);
+	CHECK(pah8001_contact() == -1 && pah8001_can_sleep());
 
 	printf(failures ? "pah8001_test: %d failures\n" : "pah8001_test: ok\n", failures);
 	return failures != 0;
