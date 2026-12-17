@@ -384,6 +384,10 @@ void rpm_sleep_votes(void)
 	request(RPM_SET_SLEEP, RPM_CLK0, 0, off, 1);
 	if (chip == &chip_8009)
 		rail_votes();
+	uint32_t lpm[12] = { RPM_KEY_SWEN, 4, 1,       RPM_KEY_LSMD, 4, 0,
+			     RPM_KEY_UV,   4, 1800000, RPM_KEY_MA,   4, 0 };
+	if (pmic_pm660() && request(RPM_SET_SLEEP, RPM_LDOA, 13, lpm, 4))
+		log_printf("rpm: l13 sleep vote not acknowledged\n");
 	for (unsigned i = 0; i < (chip->cnoc ? 4u : 3u); i++) {
 		uint32_t khz[3] = { RPM_KEY_KHZ, 4, bus[i].khz };
 		if (request(RPM_SET_SLEEP, bus[i].type, bus[i].id, khz, 1))
