@@ -653,6 +653,14 @@ __attribute__((weak)) void ui_hide_notification(void)
 {
 }
 
+__attribute__((weak)) void ui_show_low_battery(void)
+{
+}
+
+__attribute__((weak)) void ui_hide_low_battery(void)
+{
+}
+
 __attribute__((weak)) void ui_slept(void)
 {
 }

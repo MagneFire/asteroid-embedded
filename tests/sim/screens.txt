@@ -56,3 +56,9 @@ wait 1500
 touch tap 200 272
 wait 1500
 shot quick-page 2d590e1c5d694d63
+sim battery 14
+wait 1500
+shot low-battery c14f5f4a990b2b42
+touch tap 201 238
+wait 1000
+shot low-battery-dismissed 2d590e1c5d694d63

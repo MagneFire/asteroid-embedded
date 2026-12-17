@@ -17,10 +17,12 @@
 #include "workout.h"
 #include "hrlog.h"
 #include "power.h"
+#include "power_policy.h"
 #include "present.h"
 
 static bool have_ui, have_haptics, have_hub;
 static int32_t passkey = -1;
+static bool low_warned;
 static uint32_t agenda_seen, agenda_date, agenda_today, notify_seen, shown_seq, newest_seq,
 	media_seen, weather_seen, weather_day, last_clock;
 
@@ -276,7 +278,12 @@ void present_clock(uint32_t now)
 		 * store. */
 		if (agenda_today && ((c.year - 2000) << 9 | c.month << 5 | c.day) != agenda_today)
 			present_agenda();
-		ui_set_battery(batt_percent(), batt_charging());
+		bool charging = batt_charging();
+		ui_set_battery(batt_percent(), charging);
+		if (power_policy_low_battery(&low_warned, batt_percent(), charging))
+			ui_show_low_battery();
+		else if (charging)
+			ui_hide_low_battery();
 		ui_set_connected(bt_host_connected(), bt_store_bonded());
 		static char addr_text[18];
 		uint8_t addr[6];

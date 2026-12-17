@@ -1006,6 +1006,16 @@ pub extern "C" fn ui_hide_notification() {
 }
 
 #[unsafe(no_mangle)]
+pub extern "C" fn ui_show_low_battery() {
+    each(|face| face.set_low_battery(true));
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn ui_hide_low_battery() {
+    each(|face| face.set_low_battery(false));
+}
+
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn ui_set_media(
     title: *const u8,
     title_len: u32,
@@ -1473,7 +1483,10 @@ pub extern "C" fn ui_popup() -> bool {
 pub extern "C" fn ui_modal() -> bool {
     with_ui(|ui| {
         let face = ui.screen(OVERLAY).global::<Face>();
-        face.get_notification_shown() || face.get_passkey() >= 0 || face.get_alarm_ringing()
+        face.get_notification_shown()
+            || face.get_low_battery()
+            || face.get_passkey() >= 0
+            || face.get_alarm_ringing()
     })
     .unwrap_or(false)
 }

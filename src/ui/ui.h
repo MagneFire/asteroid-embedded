@@ -245,6 +245,8 @@ void ui_insert_notification(uint32_t row, int32_t id, const char *app, uint32_t 
 void ui_remove_notification(uint32_t row);
 void ui_show_notification(int32_t id);
 void ui_hide_notification(void);
+void ui_show_low_battery(void);
+void ui_hide_low_battery(void);
 void ui_set_media(const char *title, uint32_t title_len, const char *artist, uint32_t artist_len,
 		  const char *album, uint32_t album_len, bool playing, int32_t volume);
 void ui_app_peek(int px);

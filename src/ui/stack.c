@@ -490,6 +490,7 @@ void stack_touch(int kind, int x, int y, uint32_t now_ms)
 			gesture = IDLE;
 			ui_touch(UI_PANEL_OVERLAY, UI_TOUCH_UP, -10000, -10000);
 			ui_hide_notification();
+			ui_hide_low_battery();
 			return;
 		}
 		if (gesture == PENDING)

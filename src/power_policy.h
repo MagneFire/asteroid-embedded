@@ -10,6 +10,8 @@
 #define SLEEP_AFTER_MS  10000
 #define CHARGER_WAKE_MS 3000
 #define PEEK_MS         5000
+#define LOW_BATTERY_PCT 15
+#define LOW_BATTERY_END 20
 
 struct nightstand {
 	bool was_usb, lost;
@@ -44,6 +46,8 @@ bool power_policy_aod(bool nightstand, bool nightstand_aod, bool aod, bool off_w
 void power_policy_peek(struct power_policy *p, uint32_t now, bool light);
 bool power_policy_peeking(struct power_policy *p, uint32_t now);
 uint32_t power_policy_peek_next_ms(const struct power_policy *p, uint32_t now);
+
+bool power_policy_low_battery(bool *warned, uint32_t pct, bool charging);
 
 enum screen_state {
 	SCREEN_OFF,

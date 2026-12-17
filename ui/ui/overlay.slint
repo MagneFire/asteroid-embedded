@@ -84,6 +84,47 @@ export component Overlay {
         }
     }
 
+    if Face.low-battery: Rectangle {
+        background: Build.mcu ? #1a1a1a : @radial-gradient(circle, #333333 0%, #000000 100%);
+
+        Square {
+            StatusPage {
+                icon: "ios-battery-dead";
+            }
+
+            Text {
+                x: 19 * Theme.unit;
+                y: 56 * Theme.unit;
+                width: 62 * Theme.unit;
+                height: 20 * Theme.unit;
+                text: "Low battery";
+                color: white;
+                font-size: 7 * Theme.unit;
+                font-weight: 700;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+
+            Text {
+                x: 19 * Theme.unit;
+                y: 74 * Theme.unit;
+                width: 62 * Theme.unit;
+                height: 12 * Theme.unit;
+                text: Face.battery-percent + "%";
+                color: white;
+                font-size: 6 * Theme.unit;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+
+        TouchArea {
+            clicked => {
+                Face.low-battery = false;
+            }
+        }
+    }
+
     // BluetoothAgent: a light disc with a drop shadow, a grey Bluetooth icon, the pass key, and
     // grey cancel and confirm buttons below it (setting-toggled 42 and 43).
     if Face.passkey >= 0: Rectangle {

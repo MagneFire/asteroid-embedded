@@ -302,6 +302,27 @@ static void key_bounce(void)
 	CHECK(power_policy_key(&boot_held, true, true, false, 10) == KEY_PRESS);
 }
 
+static void low_battery(void)
+{
+	bool warned = false;
+	CHECK(!power_policy_low_battery(&warned, 50, false));
+	CHECK(!power_policy_low_battery(&warned, LOW_BATTERY_PCT + 1, false));
+	CHECK(power_policy_low_battery(&warned, LOW_BATTERY_PCT, false));
+	CHECK(!power_policy_low_battery(&warned, LOW_BATTERY_PCT - 1, false));
+	CHECK(!power_policy_low_battery(&warned, LOW_BATTERY_PCT, false));
+	CHECK(!power_policy_low_battery(&warned, LOW_BATTERY_PCT + 1, false));
+	CHECK(!power_policy_low_battery(&warned, LOW_BATTERY_PCT, false));
+	CHECK(!power_policy_low_battery(&warned, 10, true));
+	CHECK(power_policy_low_battery(&warned, 10, false));
+	CHECK(!power_policy_low_battery(&warned, LOW_BATTERY_END, false));
+	CHECK(power_policy_low_battery(&warned, LOW_BATTERY_PCT, false));
+	bool fresh = false;
+	CHECK(!power_policy_low_battery(&fresh, 5, true));
+	CHECK(!fresh);
+	CHECK(!power_policy_low_battery(&fresh, 0, false));
+	CHECK(!fresh);
+}
+
 int main(void)
 {
 	device_screen();
@@ -316,6 +337,7 @@ int main(void)
 	timeout();
 	requests();
 	charger();
+	low_battery();
 	if (failures)
 		return 1;
 	puts("power_test: ok");
