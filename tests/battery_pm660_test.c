@@ -309,6 +309,7 @@ static void test_driver(void)
 {
 	regs[CHGR_CFG2] = 0xc0;
 	regs[MISC_WD_CFG2] = 0x83;
+	regs[USBIN_AICL_OPTS] = 0xaf;
 	regs[CHGR_STATUS_1] = 2;
 	set_soc(124);
 	set_temp(250);
@@ -321,6 +322,9 @@ static void test_driver(void)
 	CHECK(regs[FG_THERM_C1] == 0xa1 && regs[FG_THERM_C1 + 1] == 0x50 &&
 	      regs[FG_THERM_C1 + 2] == 0xff);
 	CHECK(regs[MISC_WD_CFG2] == 0x03);
+	/* OPPO's AICL: from the minimum, no ADC, no suspend on collapse,
+	 * HDC and periodic rerun on. */
+	CHECK(regs[USBIN_AICL_OPTS] == 0x57);
 	/* A computer's port, in high-current mode over APSD's 100 mA. */
 	CHECK(regs[USBIN_ICL] == 20 && regs[USBIN_LOAD_CFG] == ICL_OVERRIDE &&
 	      regs[USBIN_ICL_OPTS] == USBIN_HC_MODE && regs[CMD_APSD] == ICL_OVERRIDE_CMD);

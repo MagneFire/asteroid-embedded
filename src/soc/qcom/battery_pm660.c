@@ -49,6 +49,7 @@
 #define USBIN_LOAD_CFG   0x1365
 #define USBIN_ICL_OPTS   0x1366
 #define USBIN_ICL        0x1370
+#define USBIN_AICL_OPTS  0x1380
 #define MISC_ICL_STATUS  0x1607
 #define MISC_WD_CFG2     0x1653
 #define CHARGE_ENABLE    BIT(0)
@@ -57,6 +58,9 @@
 #define ICL_OVERRIDE     BIT(4)
 #define ICL_OVERRIDE_CMD BIT(1)
 #define USBIN_HC_MODE    BIT(0)
+#define AICL_OPTS_MASK   0xf8
+#define AICL_HDC_EN      BIT(6)
+#define AICL_RERUN_EN    BIT(4)
 #define MEM_ACCESS_REQ   BIT(7)
 #define IACS_SLCT        BIT(5)
 #define IMA_CTL_MASK     (BIT(7) | BIT(6))
@@ -685,7 +689,8 @@ static void pm660_init(void)
 	}
 	/* As qpnp-fg-gen3 and qpnp-smb2 set them at probe. */
 	if (spmi_write(FG_THERM_C1, cell->therm_coeffs, sizeof cell->therm_coeffs) ||
-	    !put(MISC_WD_CFG2, BITE_STOPS_CHG, 0))
+	    !put(MISC_WD_CFG2, BITE_STOPS_CHG, 0) ||
+	    !put(USBIN_AICL_OPTS, AICL_OPTS_MASK, AICL_HDC_EN | AICL_RERUN_EN))
 		errors++;
 	charge_off();
 	mem_xcp_clear();
