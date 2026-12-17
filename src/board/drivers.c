@@ -6,6 +6,7 @@
 #include "input/touch.h"
 #include "sensors/floors.h"
 #include "sensors/hub.h"
+#include "sensors/service.h"
 
 #define BATT(fn) (board->battery_driver && board->battery_driver->fn)
 /* The calls that write to the charger, which a guessed watch might not
@@ -13,7 +14,6 @@
 #define BATT_SETUP(fn) (!board_assumed && BATT(fn))
 #define TOUCH(fn)      (touch && touch->fn)
 #define HUB(fn)        (board->hub && board->hub->fn)
-#define TILT_RETRY_MS  1000
 #define LIGHT(fn)      (board->light && board->light->fn)
 #define WEAR(fn)       (board->wear && board->wear->fn)
 
@@ -220,22 +220,11 @@ bool hub_init(void)
 	return HUB(init) && board->hub->init();
 }
 
-static bool tilt_own, tilt_shared, tilt_taken = true;
-static uint32_t tilt_t;
-
-static bool tilt_apply(void)
-{
-	tilt_t = time_ms();
-	tilt_taken = !HUB(tilt_on) || board->hub->tilt_on(tilt_own || tilt_shared);
-	return tilt_taken;
-}
-
 void hub_poll(void)
 {
 	if (HUB(poll))
 		board->hub->poll();
-	if (!tilt_taken && time_ms() - tilt_t >= TILT_RETRY_MS)
-		tilt_apply();
+	sensors_retry(time_ms());
 }
 
 int hub_send(const uint8_t *p, unsigned n)
@@ -333,42 +322,9 @@ uint32_t hub_tilts(void)
 	return tilts;
 }
 
-bool hub_tilt_on(bool on)
-{
-	tilt_own = on;
-	return tilt_apply();
-}
-
-void hub_tilt_share(bool on)
-{
-	if (on != tilt_shared) {
-		tilt_shared = on;
-		tilt_apply();
-	}
-}
-
 bool hub_tilt_while_awake(void)
 {
 	return HUB(tilt_while_awake);
-}
-
-static unsigned accel_users;
-
-void hub_accel_hold(enum hub_accel_user user, bool on)
-{
-	accel_users = on ? accel_users | user : accel_users & ~(unsigned)user;
-	if (HUB(accel_on))
-		board->hub->accel_on(accel_users != 0);
-}
-
-void hub_accel_on(bool on)
-{
-	hub_accel_hold(HUB_ACCEL_OWN, on);
-}
-
-void hub_accel_share(bool on)
-{
-	hub_accel_hold(HUB_ACCEL_SHARE, on);
 }
 
 bool hub_has_accel(void)

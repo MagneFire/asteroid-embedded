@@ -13,6 +13,7 @@
 #include "notify/notify.h"
 #include "sensors/floors.h"
 #include "sensors/hub.h"
+#include "sensors/service.h"
 #include "sensors/steps.h"
 #include "sensors/orient.h"
 #include "media/media.h"
@@ -332,7 +333,7 @@ static void app_tilt(void)
 	bool want_tilt = (!power_awake() || hub_tilt_while_awake()) && !lent &&
 			 setting_get(SETTING_TILT) != TILT_OFF;
 	if (want_tilt != tilt_on) {
-		hub_tilt_on(want_tilt);
+		sensors_want(SENSOR_TILT, SENSOR_USER_BACKGROUND, want_tilt);
 		tilt_on = want_tilt;
 	}
 }
@@ -372,7 +373,7 @@ static struct off_wrist_probe probe_state(uint32_t now)
 static void probe_end(void)
 {
 	probing = false;
-	hub_accel_hold(HUB_ACCEL_STILL, false);
+	sensors_want(SENSOR_ACCEL, SENSOR_USER_STILL, false);
 }
 
 /* Asleep, one accelerometer sample tells a watch that was put down from
@@ -392,7 +393,7 @@ static void probe(uint32_t now)
 		probing = true;
 		probe_t = now;
 		probe_minute = p.minute;
-		hub_accel_hold(HUB_ACCEL_STILL, true);
+		sensors_want(SENSOR_ACCEL, SENSOR_USER_STILL, true);
 	}
 	int16_t v[3];
 	bool got = hub_accel(v);
@@ -522,7 +523,7 @@ void app_sensors(uint32_t now)
 		 * while the screen is; the always-on face keeps the turn. */
 		bool turn = have_ui && setting_get(SETTING_NIGHTSTAND_ROTATE) && power_nightstand();
 		turning = turn && power_awake();
-		hub_accel_on(turning);
+		sensors_want(SENSOR_ACCEL, SENSOR_USER_APP, turning);
 		int16_t g[3];
 		if (turning && hub_accel(g))
 			orient_update(&orient, g, now);

@@ -1,0 +1,61 @@
+#include "sensors/wants.h"
+
+void wants_set(struct wants *w, enum sensor s, enum sensor_user u, bool on)
+{
+	uint8_t bit = (uint8_t)(1u << u);
+	w->users[s] = on ? w->users[s] | bit : w->users[s] & (uint8_t)~bit;
+}
+
+bool wants_on(const struct wants *w, enum sensor s)
+{
+	return w->users[s] != 0;
+}
+
+bool wants_by(const struct wants *w, enum sensor s, enum sensor_user u)
+{
+	return w->users[s] & 1u << u;
+}
+
+static bool as_wanted(const struct wants *w, enum sensor s)
+{
+	uint8_t bit = (uint8_t)(1u << s);
+	return (w->known & bit) && !(w->applied & bit) == !wants_on(w, s);
+}
+
+bool wants_next(const struct wants *w, uint32_t now, enum sensor *s, bool *on)
+{
+	for (unsigned i = 0; i < SENSOR_N; i++) {
+		if (as_wanted(w, i) || now - w->tried_t[i] < SENSORS_RETRY_MS)
+			continue;
+		*s = i;
+		*on = wants_on(w, i);
+		return true;
+	}
+	return false;
+}
+
+void wants_done(struct wants *w, enum sensor s, bool on, bool taken, uint32_t now)
+{
+	uint8_t bit = (uint8_t)(1u << s);
+	w->tried_t[s] = now;
+	if (!taken) {
+		w->known &= (uint8_t)~bit;
+		return;
+	}
+	w->known |= bit;
+	w->applied = on ? w->applied | bit : w->applied & (uint8_t)~bit;
+}
+
+void wants_lost(struct wants *w, uint8_t generation)
+{
+	w->generation = generation;
+	w->known = 0;
+}
+
+bool wants_settled(const struct wants *w)
+{
+	for (unsigned i = 0; i < SENSOR_N; i++)
+		if (!as_wanted(w, i))
+			return false;
+	return true;
+}

@@ -46,25 +46,7 @@ uint32_t hub_heart_rate(uint8_t *status, unsigned *readings);
 bool hub_tilted(void);
 /* The tilts hub_tilted has returned so far, for another reader. */
 uint32_t hub_tilts(void);
-/* Tilt detection, off with the screen on as the vendor has it unless
- * the hub takes the screen; false if the hub did not take it, which
- * the hub's poll asks again. */
-bool hub_tilt_on(bool on);
-/* A second user of the tilts: detection is on while either wants it. */
-void hub_tilt_share(bool on);
-
 bool hub_tilt_while_awake(void);
-
-/* The accelerometer's users: it is on while any of them wants it. */
-enum hub_accel_user {
-	HUB_ACCEL_OWN = 1,
-	HUB_ACCEL_SHARE = 2,
-	HUB_ACCEL_STILL = 4
-};
-
-void hub_accel_hold(enum hub_accel_user user, bool on);
-void hub_accel_on(bool on);
-void hub_accel_share(bool on);
 bool hub_has_accel(void);
 bool hub_accel(int16_t v[3]);
 /* Whether the hub's own sensor finds the watch worn: 1 on the wrist, 0

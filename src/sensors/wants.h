@@ -1,0 +1,46 @@
+/* Which sensors are wanted and set, no hardware involved. */
+#ifndef WANTS_H
+#define WANTS_H
+#include <stdbool.h>
+#include <stdint.h>
+
+enum sensor {
+	SENSOR_TILT,
+	SENSOR_ACCEL,
+	SENSOR_HEART,
+	SENSOR_HEART_PASSIVE, /* the hub's own ring, M4 */
+	SENSOR_N
+};
+
+enum sensor_user {
+	SENSOR_USER_APP,
+	SENSOR_USER_BACKGROUND,
+	SENSOR_USER_AP,
+	SENSOR_USER_STILL, /* the off-wrist probe */
+	SENSOR_USER_WORKOUT,
+	SENSOR_USER_N
+};
+
+#define SENSORS_RETRY_MS 1000
+#define WANTS_ALL        ((uint8_t)((1u << SENSOR_N) - 1))
+
+struct wants {
+	uint8_t users[SENSOR_N];
+	uint8_t applied; /* what the hub was last set to */
+	uint8_t known;   /* whether applied is valid */
+	uint8_t generation;
+	uint32_t tried_t[SENSOR_N];
+};
+
+#define WANTS_INIT { .known = WANTS_ALL }
+
+void wants_set(struct wants *w, enum sensor s, enum sensor_user u, bool on);
+bool wants_on(const struct wants *w, enum sensor s);
+bool wants_by(const struct wants *w, enum sensor s, enum sensor_user u);
+/* False when nothing is due. */
+bool wants_next(const struct wants *w, uint32_t now, enum sensor *s, bool *on);
+void wants_done(struct wants *w, enum sensor s, bool on, bool taken, uint32_t now);
+/* After a hub restart. */
+void wants_lost(struct wants *w, uint8_t generation);
+bool wants_settled(const struct wants *w);
+#endif

@@ -16,6 +16,7 @@
 #include "sensors/hub.h"
 #include "sensors/lps22hh.h"
 #include "sensors/lsm6dso.h"
+#include "sensors/service.h"
 #include "sensors/tsl258x.h"
 #include "companion/companion.h"
 #include "companion/link.h"
@@ -234,8 +235,9 @@ static uint32_t gyro_period(void)
 static void share(void)
 {
 	bool bus = BUS_WHILE_LENT || !lent;
-	hub_accel_share(kept.subs[ACCEL].on || orient_on());
-	hub_tilt_share(kept.subs[TILT].on);
+	sensors_want(SENSOR_ACCEL, SENSOR_USER_AP, kept.subs[ACCEL].on || orient_on());
+	if (kept.subs[TILT].on != sensors_wanted_by(SENSOR_TILT, SENSOR_USER_AP))
+		sensors_want(SENSOR_TILT, SENSOR_USER_AP, kept.subs[TILT].on);
 	afe4900_share(kept.subs[HEART].on);
 	settled = lsm6dso_gyro_on(gyro_period());
 	settled &= ak09918_on(bus && compass_on() ? COMPASS_MS : 0);

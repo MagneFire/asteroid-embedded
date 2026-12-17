@@ -18,6 +18,7 @@
 #include "sensors/compass.h"
 #include "sensors/hub.h"
 #include "sensors/lsm6dso.h"
+#include "sensors/service.h"
 #include "sensors/tsl258x.h"
 #include "sched.h"
 #include "check.h"
@@ -468,9 +469,19 @@ void ui_set_ap_off(bool off)
 	ap_off_ui = off;
 }
 
-void hub_accel_share(bool on)
+bool sensors_want(enum sensor s, enum sensor_user u, bool on)
 {
-	accel_shared = on;
+	if (u == SENSOR_USER_AP && s == SENSOR_ACCEL)
+		accel_shared = on;
+	if (u == SENSOR_USER_AP && s == SENSOR_TILT)
+		tilt_shared = on;
+	return true;
+}
+
+bool sensors_wanted_by(enum sensor s, enum sensor_user u)
+{
+	return u == SENSOR_USER_AP &&
+	       (s == SENSOR_ACCEL ? accel_shared : s == SENSOR_TILT && tilt_shared);
 }
 
 static int16_t accel_mg[3] = { 0, -1000, 500 };
@@ -625,11 +636,6 @@ uint32_t hub_steps(void)
 uint32_t hub_tilts(void)
 {
 	return tilts;
-}
-
-void hub_tilt_share(bool on)
-{
-	tilt_shared = on;
 }
 
 /* The MCU's clock in µs, which starts over at a reset. */
