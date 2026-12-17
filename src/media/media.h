@@ -24,4 +24,5 @@ bool media_command(unsigned command);
 bool media_volume(unsigned percent);
 /* Send a volume held back by the rate limit. */
 void media_poll(uint32_t now);
+uint32_t media_next_ms(uint32_t now);
 #endif

@@ -926,6 +926,7 @@ uint32_t app_awake_next_ms(void)
 		present_clock_next_ms(now),
 		clockapps_awake_next_ms(now),
 		have_haptics ? haptics_next_ms() : UINT32_MAX,
+		media_next_ms(now),
 		game_next_ms(now),
 		turning ? ACCEL_POLL_MS : UINT32_MAX,
 		handpose_next_ms(&hands, now),

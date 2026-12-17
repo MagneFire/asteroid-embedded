@@ -81,7 +81,7 @@ export component QuickSettings {
     property <length> local: strip-touch.pressed-x - root.pad(root.page);
     property <int> column: Math.floor(self.local / (32 * Theme.unit));
     property <int> hit: self.local >= 0 && self.column < Math.min(3, self.count - 3 * root.page) && Math.mod(self.local / (0.25 * Theme.unit), 128) < 112 ? 3 * root.page + self.column : -1;
-    property <int> held: strip-touch.pressed && !root.dragging ? root.hit : -1;
+    property <int> held: strip-touch.pressed && !root.dragging && !root.turning ? root.hit : -1;
     property <bool> scrubbing;
     property <bool> turning;
     property <float> shown: root.scrubbing || root.turning ? 0 : 1;
@@ -220,7 +220,7 @@ export component QuickSettings {
 
             strip-touch := TouchArea {
                 clicked => {
-                    if !root.swiped && root.hit >= 0 {
+                    if !root.swiped && !root.turning && root.hit >= 0 {
                         root.press(root.id(root.hit));
                     }
                 }

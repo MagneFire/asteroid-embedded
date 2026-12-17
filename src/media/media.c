@@ -111,3 +111,11 @@ void media_poll(uint32_t now)
 	volume_held = -1;
 	volume_send(volume);
 }
+
+uint32_t media_next_ms(uint32_t now)
+{
+	if (volume_held < 0)
+		return UINT32_MAX;
+	uint32_t elapsed = now - volume_sent;
+	return elapsed >= VOLUME_SEND_MS ? 0 : VOLUME_SEND_MS - elapsed;
+}
