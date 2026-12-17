@@ -7,6 +7,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include "lib/ramoops.h"
+#include "sensors/wants.h"
 #include "device_state.h"
 
 struct dcs_step;
@@ -107,6 +108,10 @@ struct hub_driver {
 	bool (*tilt_on)(bool on);
 	void (*accel_on)(bool on);
 	bool (*accel)(int16_t v[3]);
+	/* Replaces the operations above; false if the hub did not take it. */
+	bool (*set_sensor)(enum sensor s, bool on);
+	/* Changes when the hub forgot what it was set to. */
+	uint8_t (*generation)(void);
 	/* The hub's own wear sensor, for wear_enable. */
 	void (*wear_on)(bool on);
 	/* See hub_on_wrist. */

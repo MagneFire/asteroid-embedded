@@ -253,6 +253,16 @@ static void sh_heart_rate_on(bool on)
 		readings = 0;
 }
 
+static bool set_on[SENSOR_N];
+
+static bool sh_set_sensor(enum sensor s, bool on)
+{
+	set_on[s] = on;
+	if (s == SENSOR_HEART)
+		sh_heart_rate_on(on);
+	return true;
+}
+
 static uint32_t sh_heart_rate(uint8_t *status, unsigned *n)
 {
 	if (status)
@@ -308,7 +318,7 @@ static const struct hub_driver hub_sim = {
 	.init = sh_init,
 	.steps = sh_steps,
 	.tilted = sh_tilted,
-	.heart_rate_on = sh_heart_rate_on,
+	.set_sensor = sh_set_sensor,
 	.heart_rate = sh_heart_rate,
 	.accel = sh_accel,
 	.on_wrist = sh_on_wrist,
@@ -373,6 +383,8 @@ void sim_command(const char *args, say_fn say)
 	} else if (word(&p, "state")) {
 		say("state: awake %d screen %u wrist %u lent %d, %lu deliveries\n", told.awake,
 		    told.screen, told.wrist, told.lent, deliveries);
+		say("sensors: tilt %d accel %d heart %d\n", set_on[SENSOR_TILT],
+		    set_on[SENSOR_ACCEL], set_on[SENSOR_HEART]);
 		return;
 	} else {
 		say("usage: sim " SIM_USAGE "\n");

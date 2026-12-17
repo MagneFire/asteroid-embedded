@@ -2,10 +2,12 @@
 wait 1500
 sim state
 expect awake 1 screen 3 wrist 0 lent 0
+expect sensors: tilt 0 accel 0 heart 0
 sleep
 wait 1000
 sim state
 expect awake 0 screen 1
+expect tilt 1
 set aod 0
 wake
 wait 500
@@ -22,6 +24,16 @@ wake
 wait 500
 sim state
 expect awake 1 screen 3
+expect tilt 0
+set tilt 0
+sleep
+wait 1000
+sim state
+expect awake 0
+expect tilt 0
+set tilt 2
+wake
+wait 500
 # Off the wrist, with short still times.
 offwrist timeout 1 2
 sleep

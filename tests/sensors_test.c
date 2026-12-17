@@ -213,6 +213,47 @@ int i2c_xfer(unsigned bus, uint8_t addr, const uint8_t *w, unsigned wn, uint8_t 
 static const struct hub_driver with_op = { .device_changed = fake_device_changed },
 			       without_op = { 0 };
 
+static unsigned sets;
+static bool set_to[SENSOR_N];
+static uint8_t gen;
+
+static bool fake_set_sensor(enum sensor s, bool on)
+{
+	sets++;
+	set_to[s] = on;
+	return true;
+}
+
+static uint8_t fake_generation(void)
+{
+	return gen;
+}
+
+static void one_set(void)
+{
+	static const struct hub_driver set_hub = {
+		.set_sensor = fake_set_sensor,
+		.generation = fake_generation,
+		.tilt_on = fake_tilt_on,
+	};
+	test_board.hub = &set_hub;
+	tilt_calls = 0;
+	CHECK(sensors_want(SENSOR_TILT, SENSOR_USER_BACKGROUND, true) && sets == 1 &&
+	      set_to[SENSOR_TILT] && !tilt_calls);
+	sensors_want(SENSOR_ACCEL, SENSOR_USER_STILL, true);
+	CHECK(sets == 2 && set_to[SENSOR_ACCEL]);
+	now += SENSORS_RETRY_MS;
+	hub_poll();
+	CHECK(sets == 2);
+	gen++;
+	unsigned before = sets;
+	for (unsigned i = 0; i < SENSOR_N; i++)
+		hub_poll();
+	CHECK(sets == before + SENSOR_N && set_to[SENSOR_TILT] && set_to[SENSOR_ACCEL]);
+	hub_poll();
+	CHECK(sets == before + SENSOR_N);
+}
+
 int main(void)
 {
 	struct device_state on = { .awake = true, .screen = DEVICE_SCREEN_ON },
@@ -247,6 +288,7 @@ int main(void)
 	CHECK(calls == 4 && got_now.awake && got_was.lent);
 	service();
 	passive();
+	one_set();
 	puts(failures ? "sensors_test: FAILED" : "sensors_test: ok");
 	return failures != 0;
 }

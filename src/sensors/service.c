@@ -9,6 +9,8 @@ static struct wants w = WANTS_INIT;
 
 static bool hub_set(enum sensor s, bool on)
 {
+	if (HUB(set_sensor))
+		return board->hub->set_sensor(s, on);
 	switch (s) {
 	case SENSOR_TILT:
 		return !HUB(tilt_on) || board->hub->tilt_on(on);
@@ -51,6 +53,8 @@ void sensors_retry(uint32_t now)
 {
 	enum sensor s;
 	bool on;
+	if (HUB(generation) && board->hub->generation() != w.generation)
+		wants_lost(&w, board->hub->generation());
 	if (wants_next(&w, now, &s, &on))
 		apply(s, time_ms());
 }
