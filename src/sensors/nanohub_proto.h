@@ -104,6 +104,7 @@ struct nanohub_event {
 		bool header;  /* the event has a sample header, else it is only a signal */
 		bool wake;    /* from a wake-up sensor */
 		uint8_t samples, flushes;
+		int bias; /* the sample that is the sensor's bias, -1 for none */
 		uint64_t ref_ns;
 		const uint8_t *points; /* the first sample's header word onwards */
 		unsigned size;

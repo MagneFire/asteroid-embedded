@@ -178,6 +178,7 @@ static void gauge(const uint8_t *c, struct nanohub_fuel_gauge *g)
 bool nanohub_event(const uint8_t *p, unsigned n, struct nanohub_event *ev)
 {
 	memset(ev, 0, sizeof(*ev));
+	ev->sensor.bias = -1;
 	if (!n) {
 		ev->kind = NANOHUB_EV_EMPTY;
 		return true;
@@ -196,6 +197,8 @@ bool nanohub_event(const uint8_t *p, unsigned n, struct nanohub_event *ev)
 			ev->sensor.ref_ns = get64(p + 4);
 			ev->sensor.samples = p[SENSOR_HEADER];
 			ev->sensor.flushes = p[SENSOR_HEADER + 1];
+			uint8_t b = p[SENSOR_HEADER + 2];
+			ev->sensor.bias = b & 2 ? b >> 2 : -1;
 			ev->sensor.wake = p[SENSOR_HEADER + 3] == 1;
 			ev->sensor.points = p + SENSOR_HEADER;
 			ev->sensor.size = n - SENSOR_HEADER;

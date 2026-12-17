@@ -267,6 +267,24 @@ int main(void)
 	      w.off == 108);
 	CHECK(!nanohub_next_event(m, 108, &w, &ev) && !w.bad && !w.unknown);
 
+	uint8_t mg[60] = { 0 };
+	float f[3] = { 21.5f, -3.25f, 40.0f };
+	put32(mg, 0x208);
+	mg[12] = 2;
+	mg[14] = 1 << 2 | 2;
+	memcpy(mg + 16, f, sizeof f);
+	mg[32] = 0x7f;
+	put32(mg + 44, 0x206);
+	mg[57] = 1;
+	mg[58] = 1;
+	w = (struct nanohub_walk){ 0 };
+	CHECK(nanohub_next_event(mg, 60, &w, &ev) && ev.sensor.type == NANOHUB_SENSOR_MAG &&
+	      w.off == 44 && ev.sensor.bias == 1);
+	CHECK(nanohub_sample(&ev, 0, 12, &ns, &d) && !memcmp(d, f, sizeof f));
+	CHECK(nanohub_sample(&ev, 1, 12, &ns, &d) && d[0] == 0x7f);
+	CHECK(nanohub_next_event(mg, 60, &w, &ev) && ev.sensor.type == NANOHUB_SENSOR_GYRO &&
+	      ev.sensor.bias == -1 && !ev.sensor.samples);
+
 	/* Bytes after an event that are no whole event are dropped, even when
 	 * they start like a hand-up. */
 	w = (struct nanohub_walk){ 0 };

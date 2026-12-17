@@ -15,6 +15,8 @@
 #include "hub.h"
 #include "hr_accept.h"
 #include "nanohub_proto.h"
+#include "compass.h"
+#include "fusion.h"
 
 #define PINS           (board->hub_pins)
 #define WRITE_PAD      269
@@ -67,6 +69,16 @@ static uint32_t gauge_asked_t, gauge_ask_t, gauge_t, level_t, failures, down_t;
 static bool started, reconfigure;
 static int16_t accel_v[3];
 static bool have_accel;
+#define COMPASS_HZ     50
+#define FIELD_STALE_MS 500
+#define GYRO_STALE_NS  100000000ll
+static bool want_compass, compass_on, compass_ready, have_gyro, have_gravity;
+static struct compass compass;
+static struct fusion fusion;
+static float gravity[3], gyro[3], field[3];
+static uint64_t gyro_ns, field_ns;
+static int field_accuracy = -1;
+static uint32_t field_t, fields;
 
 /* The mode code on the four lines while the strobe is high, as the hub
  * latches them at its strobe interrupt. */
@@ -257,6 +269,21 @@ static void set_time(void)
 		log_printf("hub: time not set\n");
 }
 
+static void field_sample(uint64_t ns, const uint8_t *d)
+{
+	float raw[3];
+	memcpy(raw, d, sizeof raw);
+	float dt = field_ns && ns > field_ns ? (float)(ns - field_ns) / 1e9f : 1.0f / COMPASS_HZ;
+	int64_t since = (int64_t)(ns - gyro_ns);
+	const float *w = have_gyro && since < GYRO_STALE_NS && -since < GYRO_STALE_NS ? gyro : NULL;
+	field_ns = ns;
+	field_accuracy = compass_feed(&compass, raw, w, dt, field);
+	field_t = time_ms();
+	fields++;
+	if (have_gravity)
+		fusion_update(&fusion, gravity, w, field, field_accuracy, dt);
+}
+
 static void sensor_event(const struct nanohub_event *ev)
 {
 	const uint8_t *d;
@@ -307,7 +334,24 @@ static void sensor_event(const struct nanohub_event *ev)
 		if (ev->sensor.header && nanohub_sample(ev, last, 6, &ns, &d)) {
 			memcpy(accel_v, d, 6);
 			have_accel = true;
+			for (int i = 0; i < 3; i++)
+				gravity[i] = accel_v[i];
+			have_gravity = true;
 		}
+		break;
+	case NANOHUB_SENSOR_GYRO:
+		for (unsigned i = 0; ev->sensor.header && nanohub_sample(ev, i, 12, &ns, &d); i++)
+			if ((int)i != ev->sensor.bias) {
+				memcpy(gyro, d, sizeof gyro);
+				gyro_ns = ns;
+				have_gyro = true;
+			}
+		break;
+	case NANOHUB_SENSOR_MAG:
+		for (unsigned i = 0;
+		     compass_on && ev->sensor.header && nanohub_sample(ev, i, 12, &ns, &d); i++)
+			if ((int)i != ev->sensor.bias)
+				field_sample(ns, d);
 		break;
 	default:
 		break;
@@ -536,7 +580,7 @@ static bool mask_wanted(void)
 {
 	uint32_t now = time_ms();
 	if (!mask_on || !asleep || ending || want_hr || hr_on || want_light || light_on ||
-	    want_accel || accel_on)
+	    want_accel || accel_on || want_compass || compass_on)
 		return false;
 	if (log_state == LOG_START || log_state == LOG_WAIT)
 		return false;
@@ -608,6 +652,23 @@ static void enable_steps(void)
 		log_printf("hub: steps today not enabled\n");
 }
 
+static bool compass_sensors(bool on)
+{
+	if (!on) {
+		bool ok = configure(NANOHUB_SENSOR_MAG, NANOHUB_CMD_DISABLE, 0, 0);
+		ok &= configure(NANOHUB_SENSOR_GYRO, NANOHUB_CMD_DISABLE, 0, 0);
+		if (!accel_on)
+			ok &= configure(NANOHUB_SENSOR_ACCEL, NANOHUB_CMD_DISABLE, 0, 0);
+		return ok;
+	}
+	if (configure(NANOHUB_SENSOR_ACCEL, NANOHUB_CMD_ENABLE, NANOHUB_HZ(10), 0) &&
+	    configure(NANOHUB_SENSOR_GYRO, NANOHUB_CMD_ENABLE, NANOHUB_HZ(COMPASS_HZ), 0) &&
+	    configure(NANOHUB_SENSOR_MAG, NANOHUB_CMD_ENABLE, NANOHUB_HZ(COMPASS_HZ), 0))
+		return true;
+	compass_sensors(false);
+	return false;
+}
+
 static void apply_state(void)
 {
 	mask_known = false;
@@ -633,6 +694,7 @@ static void apply_state(void)
 		   configure(NANOHUB_SENSOR_ACCEL, NANOHUB_CMD_ENABLE, NANOHUB_HZ(10), 0);
 	light_on = want_light &&
 		   configure(NANOHUB_SENSOR_LIGHT, NANOHUB_CMD_ENABLE, NANOHUB_RATE_ON_CHANGE, 0);
+	compass_on = want_compass && compass_sensors(true);
 	if (asleep)
 		send_mode(MODE_SUSPEND);
 	mask_update();
@@ -845,12 +907,51 @@ static void nanohub_accel_on(bool on)
 		return;
 	have_accel = false;
 	mask_update();
-	refused = !configure(NANOHUB_SENSOR_ACCEL, on ? NANOHUB_CMD_ENABLE : NANOHUB_CMD_DISABLE,
+	refused = (on || !compass_on) &&
+		  !configure(NANOHUB_SENSOR_ACCEL, on ? NANOHUB_CMD_ENABLE : NANOHUB_CMD_DISABLE,
 			     NANOHUB_HZ(10), 0);
 	refused_t = now;
 	if (!refused)
 		accel_on = on;
 	mask_update();
+}
+
+static void nanohub_compass_on(bool on)
+{
+	if (on == want_compass && on == compass_on)
+		return;
+	want_compass = on;
+	if (on) {
+		if (!compass_ready) {
+			compass_init(&compass);
+			compass.uncorrected = true;
+			compass_ready = true;
+		} else {
+			compass_restart(&compass);
+		}
+		fusion_init(&fusion);
+		field_accuracy = -1;
+		field_ns = 0;
+		have_gyro = have_gravity = false;
+	}
+	if (!started)
+		return;
+	mask_update();
+	if (compass_sensors(on) || !on)
+		compass_on = on;
+	else
+		log_printf("hub: compass not enabled\n");
+	mask_update();
+}
+
+static int nanohub_heading(float *degrees)
+{
+	float out[3];
+	if (!compass_on || field_accuracy < 0 || time_ms() - field_t > FIELD_STALE_MS ||
+	    !fusion_angles(&fusion, out))
+		return -1;
+	*degrees = out[0];
+	return field_accuracy;
 }
 
 static bool nanohub_accel(int16_t v[3])
@@ -930,10 +1031,12 @@ static bool nanohub_timepiece(void)
 		return false;
 	ending = true;
 	mask_update();
-	want_tilt = want_hr = want_accel = false;
-	tilt_on = hr_on = accel_on = false;
+	want_tilt = want_hr = want_accel = want_compass = false;
+	tilt_on = hr_on = accel_on = compass_on = false;
 	if (present) {
 		configure(NANOHUB_SENSOR_HAND_UP, NANOHUB_CMD_DISABLE, 0, 0);
+		configure(NANOHUB_SENSOR_MAG, NANOHUB_CMD_DISABLE, 0, 0);
+		configure(NANOHUB_SENSOR_GYRO, NANOHUB_CMD_DISABLE, 0, 0);
 		configure(NANOHUB_SENSOR_HEART_RATE, NANOHUB_CMD_DISABLE, 0, 0);
 		configure(NANOHUB_SENSOR_ACCEL, NANOHUB_CMD_DISABLE, 0, 0);
 		uint8_t frame[26] = { 1, 5 };
@@ -1013,6 +1116,10 @@ static void nanohub_status(say_fn say)
 	    masked      ? "masked" :
 			  "unmasked",
 	    mask_on ? "" : " (masking off)", mask_errors, failed_tries, turnaround_us);
+	if (compass_ready)
+		say("hub: compass %s, %lu fields, accuracy %d, %u bins, %lu jumps\n",
+		    compass_on ? "on" : "off", fields, field_accuracy, compass_bins(&compass),
+		    compass.jumps);
 }
 
 /* mask 0 keeps the non-wakeup interrupt unmasked asleep, and
@@ -1113,4 +1220,6 @@ const struct hub_driver hub_nanohub = {
 	.workout = nanohub_workout,
 	.heart_log = nanohub_heart_log,
 	.mode = nanohub_mode,
+	.compass_on = nanohub_compass_on,
+	.heading = nanohub_heading,
 };
