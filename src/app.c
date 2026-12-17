@@ -609,10 +609,14 @@ void app_pass(uint32_t now, uint32_t us, const char *part, uint32_t woke_ms)
 
 void app_cable(uint32_t now)
 {
-	if (batt_cable_irq() && batt_cable()) {
-		log_printf("usb: cable plugged in\n");
-		power_off_wrist_activity("cable", now);
+	static bool plugged;
+	bool irq = batt_cable_irq(), cable = batt_cable();
+	if (irq && cable) {
+		log_printf(plugged ? "usb: cable seen again\n" : "usb: cable plugged in\n");
 		usb_cable(batt_usb(), true);
+	}
+	if (power_policy_cable(&plugged, irq, cable)) {
+		power_off_wrist_activity("cable", now);
 		power_charger_plugged(now);
 	}
 }

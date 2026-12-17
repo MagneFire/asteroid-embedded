@@ -135,6 +135,18 @@ static void charger(void)
 	      POWER_STEP_SLEEP);
 }
 
+static void cable(void)
+{
+	bool plugged = false;
+	CHECK(!power_policy_cable(&plugged, false, false));
+	CHECK(power_policy_cable(&plugged, true, true));
+	CHECK(!power_policy_cable(&plugged, false, true));
+	CHECK(!power_policy_cable(&plugged, true, true));
+	CHECK(!power_policy_cable(&plugged, true, true));
+	CHECK(!power_policy_cable(&plugged, true, false));
+	CHECK(power_policy_cable(&plugged, true, true));
+}
+
 /* Off the wrist the normal face is off, the nightstand one is not. */
 static void aod(void)
 {
@@ -338,6 +350,7 @@ int main(void)
 	requests();
 	charger();
 	low_battery();
+	cable();
 	if (failures)
 		return 1;
 	puts("power_test: ok");

@@ -36,6 +36,7 @@ enum power_step {
 
 /* A cable plugged in shows the screen for CHARGER_WAKE_MS. */
 void power_policy_charger(struct power_policy *p, uint32_t now);
+bool power_policy_cable(bool *plugged, bool irq, bool cable);
 /* What to do this pass. The caller clears the requests afterwards. */
 enum power_step power_policy_step(struct power_policy *p, bool have_display, uint32_t now);
 /* Which setting picks the always-on face; off the wrist the normal one

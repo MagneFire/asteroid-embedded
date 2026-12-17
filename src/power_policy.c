@@ -26,6 +26,16 @@ void power_policy_charger(struct power_policy *p, uint32_t now)
 		p->last_activity = now - (SLEEP_AFTER_MS - CHARGER_WAKE_MS);
 }
 
+bool power_policy_cable(bool *plugged, bool irq, bool cable)
+{
+	if (!cable)
+		*plugged = false;
+	if (!irq || !cable || *plugged)
+		return false;
+	*plugged = true;
+	return true;
+}
+
 enum power_step power_policy_step(struct power_policy *p, bool have_display, uint32_t now)
 {
 	/* The short charger wake only when nothing else wakes the watch. */
