@@ -70,6 +70,12 @@ set(WARN -Werror -Wmissing-prototypes -Wshadow -Wstrict-prototypes -Wold-style-d
 set(OWN_C_SRCS ${FIRMWARE_SRCS} src/soc/apollo3/ramtest.c)
 list(FILTER OWN_C_SRCS INCLUDE REGEX ^src/.*\\.c$)
 set_source_files_properties(${OWN_C_SRCS} PROPERTIES COMPILE_OPTIONS "${WARN}")
+if(NOT SOC STREQUAL apollo3)
+  set_property(SOURCE src/display/flatmesh.c src/gpu/draw.c src/gpu/paint.c src/gpu/soft.c
+                      src/lib/libc.c src/ui/stack.c
+               APPEND PROPERTY COMPILE_OPTIONS -O2)
+  set_property(SOURCE src/lib/libc.c APPEND PROPERTY COMPILE_OPTIONS -fno-tree-loop-distribute-patterns)
+endif()
 
 add_library(firmware OBJECT ${FIRMWARE_SRCS} ${NIMBLE_SRCS} ${MBEDTLS_SRCS})
 
