@@ -44,7 +44,8 @@
  * ui_next_event hands out what the user did, oldest first, one per call,
  * with its value: UI_EVENT_SETTING an enum setting toggled or an enum
  * ui_action (UI_WATCHFACE_FIRST + n picks watchface n, UI_LAUNCHER_FIRST
- * + n launcher layout n), UI_EVENT_APP the app picked in the launcher,
+ * + n launcher layout n, UI_QUICK_FIRST + n shows or hides quick toggle
+ * n), UI_EVENT_APP the app picked in the launcher,
  * UI_EVENT_MEDIA a music button, UI_EVENT_CLOCK a timer or stopwatch
  * button, UI_EVENT_ALARM_RING a button on a ringing alarm or timer,
  * UI_EVENT_ALARM_EDIT the alarm at that index (-1 for a new one) as
@@ -118,6 +119,8 @@ enum ui_app {
  * accuracy is unreliable or unknown, the dial with a line asking to
  * calibrate while it is low or medium, the dial alone at high. */
 #define UI_LAUNCHERS 7
+/* The quick panel's toggles that can be hidden, in its order. */
+#define UI_QUICK_TOGGLES 7
 
 /* Shared with the Rust side (ui/src/watch.rs), which lays them out the
  * same way and checks their sizes. */
@@ -156,7 +159,8 @@ struct ui_agenda {
 
 /* Brightnesses in per cent, the nightstand delay in seconds, burn_in
  * 0 off, 1 high, 2 medium, 3 low, tilt an enum tilt_mode,
- * backlight_color an enum backlight_color. */
+ * backlight_color an enum backlight_color, quick_hidden a bit for each
+ * quick toggle that is hidden. */
 struct ui_settings {
 	uint8_t brightness, nightstand_brightness, nightstand_delay, burn_in;
 	bool bluetooth, vibration, aod, clock12;
@@ -166,6 +170,8 @@ struct ui_settings {
 	bool male;
 	uint8_t backlight_color;
 	bool off_wrist;
+	uint8_t quick_hidden;
+	bool quick_anim;
 };
 
 struct ui_event {
@@ -175,7 +181,7 @@ struct ui_event {
 };
 
 _Static_assert(sizeof(struct ui_alarm) == 4 && sizeof(struct ui_colors) == 6 &&
-		       sizeof(struct ui_settings) == 21 && sizeof(struct ui_tile) == 6 &&
+		       sizeof(struct ui_settings) == 23 && sizeof(struct ui_tile) == 6 &&
 		       sizeof(struct ui_agenda) == 30,
 	       "ui types");
 _Static_assert(sizeof(struct ui_event) == 16, "ui_event");

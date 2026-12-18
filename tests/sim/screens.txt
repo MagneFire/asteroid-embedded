@@ -41,3 +41,18 @@ shot aod 3dc57a0cfbca0042
 sim charger on
 wait 1500
 shot charging e9bbed93eb2832e7
+# Two of the quick panel's toggles hidden, and Settings' page for them.
+sim charger off
+wait 2000
+sim key press
+wait 2500
+set quick.hidden 12
+wait 500
+touch swipe 201 30 201 420 300
+wait 1500
+shot quick-hidden c3d7f7c518df4b20
+touch tap 265 80
+wait 1500
+touch tap 200 272
+wait 1500
+shot quick-page 2d590e1c5d694d63

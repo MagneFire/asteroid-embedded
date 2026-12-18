@@ -167,6 +167,9 @@ void action_setting_toggled(int s)
 			bt_host_stop();
 			bt_stop();
 		}
+	} else if (s >= UI_QUICK_FIRST && s < UI_QUICK_FIRST + UI_QUICK_TOGGLES) {
+		setting_set(SETTING_QUICK_HIDDEN,
+			    setting_get(SETTING_QUICK_HIDDEN) ^ 1 << (s - UI_QUICK_FIRST));
 	} else if (s == SETTING_NIGHTSTAND || s == SETTING_AUTO_BRIGHTNESS) {
 		setting_set((enum setting)s, !setting_get((enum setting)s));
 		power_set_brightness();

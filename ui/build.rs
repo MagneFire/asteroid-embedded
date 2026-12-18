@@ -467,6 +467,7 @@ const SETTINGS_ROWS: &[(&str, &str, &str, u32)] = &[
     ("", "ios-display-outline", "Display", 1),
     ("", "ios-time", "Hands", 12),
     ("", "ios-moon-outline", "Nightstand", 2),
+    ("quick", "ios-quickpanel-batterytop", "Quick Panel", 13),
     ("classic", "ios-watchface-outline", "Watchface", 3),
     ("launcher", "ios-launcher-outline", "Launcher", 4),
     ("", "ios-clock-outline", "Time", 8),

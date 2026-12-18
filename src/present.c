@@ -138,6 +138,8 @@ void present_settings(void)
 		.male = setting_get(SETTING_MALE),
 		.backlight_color = setting_get(SETTING_BACKLIGHT_COLOR),
 		.off_wrist = setting_get(SETTING_OFF_WRIST),
+		.quick_hidden = setting_get(SETTING_QUICK_HIDDEN),
+		.quick_anim = setting_get(SETTING_QUICK_ANIM),
 	};
 	ui_set_settings(&u);
 	present_activity();

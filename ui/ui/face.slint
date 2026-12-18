@@ -147,6 +147,11 @@ export global Face {
     in-out property <bool> vibration-on: true;
     in-out property <bool> aod-on: true;
     in-out property <bool> off-wrist-on: true;
+    // Which of the quick panel's toggles are shown, and their numbers in the order they are shown.
+    in-out property <[bool]> quick-on: [true, true, true, true, true, true, true];
+    in-out property <[int]> quick-shown: [0, 1, 2, 3, 4, 5, 6];
+    // The quick panel's battery bolt and bar move while charging.
+    in-out property <bool> quick-anim: true;
     in-out property <bool> clock12;
     // Tilt-to-wake: 0 off, 1 wakes the screen, 2 shows the always-on face for a moment, 3 lights the
     // hub's own display from behind.

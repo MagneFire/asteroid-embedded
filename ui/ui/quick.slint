@@ -1,9 +1,9 @@
 // The quick settings above the watchface, laid out as AsteroidOS's quick panel: a fixed row with
 // lock (to the always-on face) and Settings, a row of toggles three to a page, paged sideways,
-// with dots for the pages, and the battery level as a bar and a number. An enabled toggle is a
-// darker disc with a bright icon, a disabled one a faint disc with a faint icon, a pressed one a
-// lighter disc with a dimmed icon. The toggles start at their first page each time the panel
-// comes in. The brightness toggle switches between 10 % and 100 %; held for 300 ms it turns into
+// with dots for the pages, and the battery level as a bar and a number. Settings can hide some of
+// the toggles. An enabled toggle is a darker disc with a bright icon, a disabled one a faint disc
+// with a faint icon, a pressed one a lighter disc with a dimmed icon. The toggles start at their
+// first page each time the panel comes in. The brightness toggle switches between 10 % and 100 %; held for 300 ms it turns into
 // a bar across the panel, the rest fading out, that sets the brightness from where the finger is
 // in steps of 10 %. Cinema mode turns the always-on face off until it is left again, and power
 // off and reboot count down 3 s first. While charging the bolt pulses and the bar's end swings.
@@ -62,17 +62,11 @@ export component QuickSettings {
     property <length> strip: 3 * 28 * Theme.unit + 2 * 4 * Theme.unit;
     // The toggle under a press on the strip, which swipes between pages and so takes the press
     // from the toggles: an index into toggles, or -1.
-    // The toggles in AsteroidOS's default order, without WiFi and sound: three to a page, the
-    // last page's centred. A press is mapped to the toggle under it.
-    property <[{icon: string, on: bool, button: bool}]> toggles: Build.settings ? [
-        { icon: "ios-sunny", on: Face.brightness > 10 },
-        { icon: Face.bluetooth-connected ? "ios-bluetooth-connected" : "ios-bluetooth", on: Face.bluetooth-on },
-        { icon: "ios-watch-vibrating", on: Face.vibration-on },
-        { icon: "ios-film-outline", on: !Face.aod-on },
-        { icon: Face.aod-on ? "ios-watch-aod-on" : "ios-watch-aod-off", on: Face.aod-on },
-        { icon: "ios-power-outline", button: true },
-        { icon: "ios-sync", button: true },
-    ] : [
+    // The toggles in AsteroidOS's default order, without WiFi and sound, the tilt one last. The
+    // shown ones are laid out three to a page, the last page's centred, a press mapped to the
+    // toggle under it. Settings hides the first seven at will, and a build without it has the
+    // tilt toggle after them.
+    property <[{icon: string, on: bool, button: bool}]> all: [
         { icon: "ios-sunny", on: Face.brightness > 10 },
         { icon: Face.bluetooth-connected ? "ios-bluetooth-connected" : "ios-bluetooth", on: Face.bluetooth-on },
         { icon: "ios-watch-vibrating", on: Face.vibration-on },
@@ -82,10 +76,11 @@ export component QuickSettings {
         { icon: "ios-sync", button: true },
         { icon: "ios-tilttowake-outline", on: Face.tilt > 0 },
     ];
-    property <int> pages: Math.ceil(self.toggles.length / 3);
+    property <int> count: Build.settings ? Face.quick-shown.length : Face.quick-shown.length + 1;
+    property <int> pages: Math.ceil(self.count / 3);
     property <length> local: strip-touch.pressed-x - root.pad(root.page);
     property <int> column: Math.floor(self.local / (32 * Theme.unit));
-    property <int> hit: self.local >= 0 && self.column < Math.min(3, self.toggles.length - 3 * root.page) && Math.mod(self.local / (0.25 * Theme.unit), 128) < 112 ? 3 * root.page + self.column : -1;
+    property <int> hit: self.local >= 0 && self.column < Math.min(3, self.count - 3 * root.page) && Math.mod(self.local / (0.25 * Theme.unit), 128) < 112 ? 3 * root.page + self.column : -1;
     property <int> held: strip-touch.pressed && !root.dragging ? root.hit : -1;
     property <bool> scrubbing;
     property <float> shown: root.scrubbing ? 0 : 1;
@@ -97,8 +92,8 @@ export component QuickSettings {
     property <bool> charging: Face.charging && self.visible-now;
     // The bolt's pulse between 1 and 0.7 over 3 s and the bar's swing over 1.5 s, run only while
     // the panel is on screen.
-    property <float> pulse: self.charging ? 0.85 + 0.15 * Math.cos(Math.mod(animation-tick() / 1ms, 3000) / 3000 * 360deg) : 1;
-    property <float> wave: self.charging ? Math.sin(Math.mod(animation-tick() / 1ms, 1500) / 1500 * 360deg) : 0;
+    property <float> pulse: self.charging && Face.quick-anim ? 0.85 + 0.15 * Math.cos(Math.mod(animation-tick() / 1ms, 3000) / 3000 * 360deg) : 1;
+    property <float> wave: self.charging && Face.quick-anim ? Math.sin(Math.mod(animation-tick() / 1ms, 1500) / 1500 * 360deg) : 0;
 
     width: 100%;
     height: 100%;
@@ -109,9 +104,14 @@ export component QuickSettings {
         }
     }
 
+    // The toggle shown at position p, as a number into all, or -1 for none.
+    pure function id(p: int) -> int {
+        return p < 0 ? -1 : p < Face.quick-shown.length ? Face.quick-shown[p] : 7;
+    }
+
     // Where page p's toggles start in the strip.
     pure function pad(p: int) -> length {
-        let n = Math.min(3, root.toggles.length - 3 * p);
+        let n = Math.min(3, root.count - 3 * p);
         return (root.strip - n * 28 * Theme.unit - (n - 1) * 4 * Theme.unit) / 2;
     }
 
@@ -189,18 +189,18 @@ export component QuickSettings {
                     easing: ease-out;
                 }
 
-                for t[i] in root.toggles: Toggle {
+                for i in root.count: Toggle {
                     x: Math.floor(i / 3) * (root.strip + 4 * Theme.unit) + root.pad(Math.floor(i / 3)) + Math.mod(i, 3) * 32 * Theme.unit;
-                    icon: t.icon;
-                    on: t.on;
-                    button: t.button;
+                    icon: root.all[root.id(i)].icon;
+                    on: root.all[root.id(i)].on;
+                    button: root.all[root.id(i)].button;
                     held: root.held == i;
                 }
             }
 
             Timer {
                 interval: 300ms;
-                running: root.held == 0 && !root.scrubbing && !root.swiped;
+                running: root.id(root.held) == 0 && !root.scrubbing && !root.swiped;
                 triggered => {
                     root.scrubbing = true;
                     root.swiped = true;
@@ -210,7 +210,7 @@ export component QuickSettings {
 
             Timer {
                 interval: 3000ms;
-                running: !Build.settings && root.held == 6 && !root.swiped;
+                running: !Build.settings && root.id(root.held) == 6 && !root.swiped;
                 triggered => {
                     root.swiped = true;
                     remorse.start("Reset watch", Codes.ui-reset-watch);
@@ -220,7 +220,7 @@ export component QuickSettings {
             strip-touch := TouchArea {
                 clicked => {
                     if !root.swiped && root.hit >= 0 {
-                        root.press(root.hit);
+                        root.press(root.id(root.hit));
                     }
                 }
                 moved => {
@@ -243,7 +243,7 @@ export component QuickSettings {
                     if e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel {
                         root.scrubbing = false;
                         if root.dragging {
-                            root.page = Math.clamp(root.page + (root.drag < -10 * Theme.unit ? 1 : root.drag > 10 * Theme.unit ? -1 : 0), 0, root.pages - 1);
+                            root.page = Math.clamp(root.page + (root.drag < -10 * Theme.unit ? 1 : root.drag > 10 * Theme.unit ? -1 : 0), 0, Math.max(0, root.pages - 1));
                             root.drag = 0;
                             root.dragging = false;
                         }

@@ -36,6 +36,8 @@ static const struct {
 	[SETTING_MALE] = { "body.male", 0 },
 	[SETTING_BACKLIGHT_COLOR] = { "backlight.color", 0 },
 	[SETTING_OFF_WRIST] = { "offwrist", 1 },
+	[SETTING_QUICK_HIDDEN] = { "quick.hidden", 0 },
+	[SETTING_QUICK_ANIM] = { "quick.anim", 1 },
 };
 
 #define FLUSH_MS 2000

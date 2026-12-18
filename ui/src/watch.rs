@@ -144,6 +144,9 @@ pub struct UiColors {
     outer: UiRgb,
 }
 
+/// The quick panel's toggles that can be hidden, as UI_QUICK_TOGGLES.
+const QUICK_TOGGLES: i32 = 7;
+
 /// The settings as the firmware keeps them: brightnesses in per cent, the nightstand delay in
 /// seconds, burn_in 0 off, 1 high, 2 medium, 3 low, tilt 0 off, 1 wakes the screen, 2 shows the
 /// always-on face, 3 lights the screen behind the hub's display or the hands; backlight_color 0
@@ -172,6 +175,8 @@ pub struct UiSettings {
     male: bool,
     backlight_color: u8,
     off_wrist: bool,
+    quick_hidden: u8,
+    quick_anim: bool,
 }
 
 /// Something the user did, for the firmware to act on: kind is one of the EVENT_* values, value
@@ -197,7 +202,7 @@ const _: () =
 const _: () =
     assert!(core::mem::size_of::<UiTile>() == 6 && core::mem::size_of::<UiAgenda>() == 30);
 const _: () =
-    assert!(core::mem::size_of::<UiEvent>() == 16 && core::mem::size_of::<UiSettings>() == 21);
+    assert!(core::mem::size_of::<UiEvent>() == 16 && core::mem::size_of::<UiSettings>() == 23);
 
 type Events = Rc<RefCell<VecDeque<UiEvent>>>;
 
@@ -1232,6 +1237,13 @@ pub unsafe extern "C" fn ui_set_settings(settings: *const UiSettings) {
         face.set_male(s.male);
         face.set_backlight_color(s.backlight_color as i32);
         face.set_off_wrist_on(s.off_wrist);
+        face.set_quick_anim(s.quick_anim);
+        let on: Vec<bool> = (0..QUICK_TOGGLES)
+            .map(|i| s.quick_hidden >> i & 1 == 0)
+            .collect();
+        let shown: Vec<i32> = (0..QUICK_TOGGLES).filter(|&i| on[i as usize]).collect();
+        face.set_quick_on(Rc::new(VecModel::from(on)).into());
+        face.set_quick_shown(Rc::new(VecModel::from(shown)).into());
     });
 }
 

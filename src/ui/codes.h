@@ -30,6 +30,8 @@ enum setting {
 	SETTING_MALE,
 	SETTING_BACKLIGHT_COLOR,
 	SETTING_OFF_WRIST,
+	SETTING_QUICK_HIDDEN,
+	SETTING_QUICK_ANIM,
 	SETTINGS
 };
 
@@ -78,6 +80,8 @@ enum ui_action {
 	UI_HANDS_MINUTE_CCW,
 	UI_HANDS_HOUR_CW,
 	UI_HANDS_HOUR_CCW,
+	/* The quick panel's toggles (UI_QUICK_TOGGLES of them), each shown or hidden. */
+	UI_QUICK_FIRST = 70,
 };
 
 enum ui_media_action {

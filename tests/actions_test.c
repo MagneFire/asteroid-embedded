@@ -262,6 +262,14 @@ static void others(void)
 	CHECK(opened == UI_APP_SETTINGS);
 	action_setting_toggled(UI_PAIR_ACCEPT);
 	CHECK(pairing == 1);
+	action_setting_toggled(UI_QUICK_FIRST + 2);
+	CHECK(values[SETTING_QUICK_HIDDEN] == 4);
+	action_setting_toggled(UI_QUICK_FIRST + UI_QUICK_TOGGLES - 1);
+	CHECK(values[SETTING_QUICK_HIDDEN] == 4 + 64);
+	action_setting_toggled(UI_QUICK_FIRST + 2);
+	CHECK(values[SETTING_QUICK_HIDDEN] == 64);
+	action_setting_toggled(UI_QUICK_FIRST + UI_QUICK_TOGGLES);
+	CHECK(values[SETTING_QUICK_HIDDEN] == 64);
 	values[SETTING_BLUETOOTH] = 0;
 	action_setting_toggled(SETTING_BLUETOOTH);
 	CHECK(values[SETTING_BLUETOOTH] == 1 && bt_started == 1);

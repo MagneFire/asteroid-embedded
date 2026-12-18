@@ -3,7 +3,7 @@
 // (brightness, automatic brightness, always on, burn-in protection, tilt and tap to wake), Nightstand (with its
 // brightness, delay and always on), Watchface and Launcher pickers, Time and Date, Units (12 hour
 // clock, Fahrenheit), Profile (height and weight, and age and sex where the hub uses them),
-// Bluetooth (on/off, connection, forgetting the phone), Power (off, reboot) and About. Rows call setting-toggled with a setting or an action from the Codes global (the
+// Bluetooth (on/off, connection, forgetting the phone), Quick Panel (which toggles it shows), Power (off, reboot) and About. Rows call setting-toggled with a setting or an action from the Codes global (the
 // firmware's enum setting and enum ui_action), setting-set with a setting and its value,
 // brightness-set with a brightness in per cent, and time-set and date-set with the time or date
 // set.
@@ -42,7 +42,7 @@ component Check {
 
 export component SettingsApp {
     // 0 the list, then 1 Display, 2 Nightstand, 3 Watchface, 4 Launcher, 5 Units, 6 Bluetooth,
-    // 7 About, 8 Time, 9 Date, 10 Power, 11 Profile, 12 Hands.
+    // 7 About, 8 Time, 9 Date, 10 Power, 11 Profile, 12 Hands, 13 Quick Panel.
     in-out property <int> page;
     property <int> back: Face.back-count;
     property <bool> hands-page: self.page == 12;
@@ -648,6 +648,44 @@ export component SettingsApp {
         remorse := Remorse {
             y: -Theme.extra-height / 2;
             height: 100 * Theme.unit + Theme.extra-height;
+        }
+    }
+
+    // QuickPanelPage: which of the quick panel's toggles it shows, and its charging animation.
+    if root.page == 13: Page {
+        PageScroller {
+            content-height: quick.preferred-height;
+
+            quick := VerticalLayout {
+                padding-top: 15 * Theme.unit;
+                padding-bottom: 15 * Theme.unit;
+
+                for name[i] in ["Brightness", "Bluetooth", "Vibration", "Cinema Mode", "Always on Display", "Power Off", "Reboot"]: VerticalLayout {
+                    if i > 0: RowSeparator { }
+
+                    LabeledSwitch {
+                        text: name;
+                        checked: Face.quick-on[i];
+                        clicked => {
+                            Face.setting-toggled(Codes.ui-quick-first + i);
+                        }
+                    }
+                }
+
+                RowSeparator { }
+
+                LabeledSwitch {
+                    text: "Charging animation";
+                    checked: Face.quick-anim;
+                    clicked => {
+                        Face.setting-toggled(Codes.setting-quick-anim);
+                    }
+                }
+            }
+        }
+
+        PageHeader {
+            text: "Quick Panel";
         }
     }
 
