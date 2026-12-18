@@ -1709,6 +1709,24 @@ static void cmd_uibench(const char *args)
 	}
 	say("panel %lu: %lu us per repaint\n", p, (time_us() - t0) / n);
 }
+
+static void cmd_bands(const char *args)
+{
+	static const char *const kinds[] = { [FRAME_BANDS_SCAN] = "scan",
+					     [FRAME_BANDS_PAINTED] = "painted",
+					     [FRAME_BANDS_VERIFY] = "verify" };
+	const char *o = skip_spaces(args);
+	unsigned i = 0;
+	while (*o && i < ARRAY_SIZE(kinds) && strcmp(o, kinds[i]))
+		i++;
+	if (i == ARRAY_SIZE(kinds)) {
+		say("usage: bands [scan | painted | verify]\n");
+		return;
+	}
+	if (*o)
+		frame_bands((int)i);
+	say("bands %s\n", kinds[frame_bands_now()]);
+}
 #endif
 
 #ifdef SGX_BASE
@@ -2060,21 +2078,6 @@ static void cmd_sgx(const char *args)
 		if (*o)
 			sgx_compose_overlap(!strcmp(o, "on"));
 		say("compose overlap %s\n", sgx_compose_overlap_on() ? "on" : "off");
-	} else if (!strncmp(args, "bands", 5) && (!args[5] || args[5] == ' ')) {
-		static const char *const kinds[] = { [FRAME_BANDS_SCAN] = "scan",
-						     [FRAME_BANDS_PAINTED] = "painted",
-						     [FRAME_BANDS_VERIFY] = "verify" };
-		const char *o = skip_spaces(args + 5);
-		unsigned i = 0;
-		while (*o && i < ARRAY_SIZE(kinds) && strcmp(o, kinds[i]))
-			i++;
-		if (i == ARRAY_SIZE(kinds)) {
-			say("usage: sgx bands [scan | painted | verify]\n");
-			return;
-		}
-		if (*o)
-			frame_bands((int)i);
-		say("bands %s\n", kinds[frame_bands_now()]);
 	} else if (!strncmp(args, "mesh", 4) && (!args[4] || args[4] == ' ')) {
 		const char *o = skip_spaces(args + 4);
 		if (*o && strcmp(o, "keep") && strcmp(o, "build")) {
@@ -2159,7 +2162,7 @@ static void cmd_sgx(const char *args)
 		say("in the log\n");
 	} else if (*args)
 		say("usage: sgx [off | state | tri [rrggbb] | tex [format] | copy [format] | paint [gpu | soft | null | "
-		    "overlap [on | off] | atlas [WxH]] | compose overlap [on | off] | bands [scan | painted | verify] | "
+		    "overlap [on | off] | atlas [WxH]] | compose overlap [on | off] | "
 		    "mesh [keep | build] | bins <1 | 2 | 4> [from px] | ui [on | off] | inval [on | off]]\n");
 	else if (!sgx_start() || !sgx_query(&info))
 		say("failed, see the log\n");
@@ -2327,12 +2330,13 @@ static const struct command commands[] = {
 	{ "media", "<volume> <playing> <title>|<artist>", cmd_media },
 #if UI_LAYER_SIZE
 	{ "uibench", "<panel> <gpu> [times]", cmd_uibench },
+	{ "bands", "[scan | painted | verify]", cmd_bands },
 #endif
 #ifdef SGX_BASE
 	{ "sgx",
 	  "[off | state | tri [rrggbb] | tex [format] | copy [format] | paint [gpu | soft | null | overlap [on | off] | "
-	  "atlas [WxH]] | compose overlap [on | off] | bands [scan | painted | verify] | mesh [keep | build] | bins <1 | "
-	  "2 | 4> [from px] | ui [on | off] | inval [on | off]]",
+	  "atlas [WxH]] | compose overlap [on | off] | mesh [keep | build] | bins <1 | 2 | 4> "
+	  "[from px] | ui [on | off] | inval [on | off]]",
 	  cmd_sgx },
 #endif
 #ifdef SOC_PMU_OTG
