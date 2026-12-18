@@ -36,7 +36,7 @@ static const struct board pmic_board = {
 const struct board *board = &chip_board;
 
 static uint8_t regs[0x40];
-static bool answers, usb, usb_irq, awake = true;
+static bool answers, usb, usb_irq;
 static uint8_t usb_susp;
 static uint32_t now, xfers, suspend_sets, gpio0_sets, stat_irqs, vbus_irqs;
 
@@ -117,11 +117,6 @@ bool vbus_irq(void)
 uint32_t pmic_battery_mv(void)
 {
 	return 3900;
-}
-
-bool power_awake(void)
-{
-	return awake;
 }
 
 bool hub_has_timepiece(void)
@@ -206,6 +201,9 @@ int main(void)
 	smb231_poll();
 	CHECK(!configured && !errors);
 	CHECK(smb231_next_ms() > CABLE_POLL_MS);
+	smb231_asleep(true);
+	CHECK(smb231_next_ms() >= CHARGER_TASK_MS);
+	smb231_asleep(false);
 
 	usb = usb_irq = answers = true;
 	chip_reset();
@@ -229,7 +227,6 @@ int main(void)
 	now += POLL_MS;
 	smb231_poll();
 	CHECK(!errors && !configured);
-	awake = false;
 	smb231_asleep(true);
 	CHECK(!errors);
 

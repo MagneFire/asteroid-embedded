@@ -36,7 +36,7 @@ const struct board *board = &test_board;
 
 static uint8_t regs[0x10000];
 static uint32_t now, stuck_reg, enable_writes;
-static bool vbus_on, awake = true, spmi_broken;
+static bool vbus_on, spmi_broken;
 static unsigned power_off_arm_calls, reboot_calls;
 static jmp_buf reboot_env;
 /* Words of the gauge's SRAM, read through IMA when sram_words is set. */
@@ -143,11 +143,6 @@ void vbus_irq_init(void)
 bool vbus_irq(void)
 {
 	return false;
-}
-
-bool power_awake(void)
-{
-	return awake;
 }
 
 void power_off_arm(void)
@@ -414,7 +409,7 @@ static void test_driver(void)
 	step(1);
 	CHECK(!pm660_cable() && pm660_ua() == 100097);
 	CHECK(pm660_next_ms() == POLL_MS);
-	awake = false;
+	pm660_asleep(true);
 	CHECK(pm660_next_ms() == charge_empty_wait_ms(80, 100097, 435));
 
 	/* 0% on a full cell is a latched MSOC_EMPTY, not an empty cell. */
@@ -808,7 +803,7 @@ static void test_profile_load(void)
 static void test_false_empty(void)
 {
 	ima_idle();
-	awake = true;
+	pm660_asleep(false);
 	test_board.gauge.pm660_cell = &cell_46;
 	set_temp(250);
 	set_mv(4200);

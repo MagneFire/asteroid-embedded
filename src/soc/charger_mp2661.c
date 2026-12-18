@@ -34,6 +34,7 @@
 /* The PM8916 linear charger's USB input suspend. */
 #define LBC_USB_SUSP 0x1347
 
+static bool device_asleep;
 static bool ready, configured, cable_now, cable_told, was_done, full, full_off, no_temp;
 static volatile bool irq_seen;
 static int zone = MP2661_ZONE_NONE, last_temp;
@@ -323,12 +324,12 @@ static uint32_t mp_next_ms(void)
 		 every = cable_now || !configured ? CABLE_POLL_MS : POLL_MS;
 	struct hub_gauge g;
 	uint32_t next;
-	if (power_awake() || cable_now || !configured || empty_polls || !gauge(&g))
+	if (!device_asleep || cable_now || !configured || empty_polls || !gauge(&g))
 		next = gone >= every ? 1 : every - gone;
 	else
 		next = ms_left(g.t_ms,
 			       charge_empty_wait_ms(g.percent, g.ua, board->charger.cell_mah), now);
-	return !power_awake() && next < CHARGER_TASK_MS ? CHARGER_TASK_MS : next;
+	return device_asleep && next < CHARGER_TASK_MS ? CHARGER_TASK_MS : next;
 }
 
 static uint32_t mp_percent(void)
@@ -410,6 +411,7 @@ static const char *mp_status(void)
 
 static void mp_asleep(bool asleep)
 {
+	device_asleep = asleep;
 	if (board->fuel_gauge && board->fuel_gauge->asleep)
 		board->fuel_gauge->asleep(asleep);
 }

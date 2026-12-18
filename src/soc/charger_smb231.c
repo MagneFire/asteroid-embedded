@@ -349,7 +349,7 @@ static uint32_t smb231_next_ms(void)
 	if (irq_seen)
 		return 1;
 	uint32_t next;
-	if (power_awake() || cable_now || (!configured && !unpowered()) || empty_polls || stale ||
+	if (!asleep || cable_now || (!configured && !unpowered()) || empty_polls || stale ||
 	    !gauge(&g)) {
 		next = gone >= poll_ms() ? 1 : poll_ms() - gone;
 	} else {
@@ -359,7 +359,7 @@ static uint32_t smb231_next_ms(void)
 	}
 	/* Asleep the poll comes from the charger task, run at most every
 	 * CHARGER_TASK_MS: sooner would only wake for nothing. */
-	return !power_awake() && next < CHARGER_TASK_MS ? CHARGER_TASK_MS : next;
+	return asleep && next < CHARGER_TASK_MS ? CHARGER_TASK_MS : next;
 }
 
 static bool gauge(struct hub_gauge *g)

@@ -14,7 +14,7 @@
 #define ROOM_TEMP 250
 
 static bool ready, configured, cable_now, cable_told, on, eoc, full_told, poll_soon, fault,
-	temp_stop = true;
+	device_asleep, temp_stop = true;
 static uint8_t status3;
 static uint32_t poll_t, errors, empty_polls, temp_t;
 static int temp;
@@ -225,7 +225,7 @@ static uint32_t max77836_chg_next_ms(void)
 		return 1;
 	uint32_t now = time_ms(), gone = now - poll_t, wait = poll_ms();
 	struct hub_gauge g;
-	if (!power_awake() && !cable_now && configured && !empty_polls && gauge(&g)) {
+	if (device_asleep && !cable_now && configured && !empty_polls && gauge(&g)) {
 		uint32_t empty = charge_empty_wait_ms(g.percent, g.ua, board->charger.cell_mah);
 		wait = empty > wait ? empty : wait;
 	}
@@ -285,6 +285,11 @@ static uint32_t max77836_chg_ua_age_ms(void)
 	return gauge(&g) ? time_ms() - g.t_ms : UINT32_MAX;
 }
 
+static void max77836_chg_asleep(bool asleep)
+{
+	device_asleep = asleep;
+}
+
 static const char *max77836_chg_status(void)
 {
 	static char s[144];
@@ -311,5 +316,6 @@ const struct battery_driver battery_max77836 = {
 	.mv = max77836_chg_mv,
 	.ua = max77836_chg_ua,
 	.ua_age_ms = max77836_chg_ua_age_ms,
+	.asleep = max77836_chg_asleep,
 	.status = max77836_chg_status,
 };

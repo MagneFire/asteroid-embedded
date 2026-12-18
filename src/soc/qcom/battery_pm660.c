@@ -132,7 +132,7 @@
 static const struct pm660_cell *cell;
 static struct hub_gauge reading;
 static struct pm660_limits limits;
-static bool ready, polled, have, cable, cable_told, set;
+static bool ready, polled, have, cable, cable_told, set, asleep;
 static uint32_t poll_t, errors, sram_errors;
 static int32_t avg_cc, gauge_cc;
 static uint32_t avg_t, gauge_t;
@@ -427,7 +427,7 @@ static bool read_gauge(struct hub_gauge *g)
 
 static uint32_t wait_ms(void)
 {
-	if (cable || power_awake() || !have || empty_readings || empty_doubted)
+	if (cable || !asleep || !have || empty_readings || empty_doubted)
 		return cable ? CABLE_POLL_MS : POLL_MS;
 	return charge_empty_wait_ms(reading.percent, reading.ua, cell->mah);
 }
@@ -717,12 +717,12 @@ static void pm660_init(void)
 }
 
 /* fg_esr_timer_config's discharging timers for sleep, as in OPPO's tree. */
-static void pm660_asleep(bool asleep)
+static void pm660_asleep(bool a)
 {
+	asleep = a;
 	if (!ready)
 		return;
-	uint16_t max = asleep ? ESR_ASLEEP : ESR_AWAKE_MAX,
-		 init = asleep ? ESR_ASLEEP : ESR_AWAKE_INIT;
+	uint16_t max = a ? ESR_ASLEEP : ESR_AWAKE_MAX, init = a ? ESR_ASLEEP : ESR_AWAKE_INIT;
 	const uint8_t b[4] = { (uint8_t)max, (uint8_t)(max >> 8), (uint8_t)init,
 			       (uint8_t)(init >> 8) };
 	sram_write(SRAM_ESR_DISCH, 0, b, sizeof b);
