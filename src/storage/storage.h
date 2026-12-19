@@ -5,9 +5,8 @@
 #include "emmc.h"
 #include "ext4.h"
 
-#define STORE_PARTITION EMMC_WRITE_PARTITION
-#define STORE_MIN_SIZE  (36u * 1024)
-#define STORE_MAX_SIZE  (1024u * 1024)
+#define STORE_MIN_SIZE (36u * 1024)
+#define STORE_MAX_SIZE (1024u * 1024)
 
 struct store_seg {
 	uint32_t off, lba, count;
@@ -15,7 +14,7 @@ struct store_seg {
 
 struct store_info {
 	bool open, writable;
-	const char *why;
+	const char *part, *why;
 	uint32_t size;
 	unsigned nsegs;
 	struct store_seg segs[16];
@@ -45,6 +44,7 @@ uint32_t store_quiet_wait_ms(void);
 #ifndef KV_SLOT_TAIL
 #define KV_SLOT_TAIL 0u
 #endif
+#define KV_MAGIC     0x564b4541u
 #define KV_KEY_MAX   32u
 #define KV_VALUE_MAX 1024u
 int kv_load(void);

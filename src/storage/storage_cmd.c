@@ -219,11 +219,11 @@ static void cmd_store(const char *args)
 	int r = store_open();
 	const struct store_info *s = store_info();
 	if (r) {
-		console_say("no store (%s): %s\n", STORE_PARTITION,
+		console_say("no store (%s): %s\n", s->part ? s->part : "-",
 			    s->why ? s->why : "storage not mounted");
 		return;
 	}
-	console_say("%lu bytes, %s%s\n", s->size,
+	console_say("%lu bytes in %s, %s%s\n", s->size, s->part ? s->part : "-",
 		    s->writable ? "writable" : "read-only: ", s->why ? s->why : "");
 	for (unsigned i = 0; i < s->nsegs; i++)
 		console_say("  offset %7lu: lba %8lu + %lu\n", s->segs[i].off, s->segs[i].lba,

@@ -419,6 +419,13 @@ struct board {
 	/* Where firmware files are on the system partition, NULL-ended. */
 	const char *const *firmware_dirs;
 	const char *firmware_part; /* where they are, "system" if not set */
+	const char *userdata_part; /* AsteroidOS's root, "userdata" if not set */
+
+	/* The store's raw partition, "cache" if not set. Used only at exactly this place. */
+	struct {
+		const char *name;
+		uint32_t first, count;
+	} store_part;
 
 	struct {
 		uint8_t uart, gpio, func, dev_wake, host_wake, reg_on, mpm;

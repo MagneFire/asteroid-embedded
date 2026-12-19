@@ -1,5 +1,5 @@
-/* Our own data lives in the raw STORE_PARTITION, the only place the eMMC
- * write guard allows. */
+/* Our own data lives in a raw partition, the only place the eMMC write
+ * guard allows. */
 #include <string.h>
 #include "asteroid.h"
 #include "storage.h"
@@ -10,21 +10,58 @@ static struct store_info store;
 static int resolve_partition(void)
 {
 	uint32_t first, count;
-	if (emmc_part_find(STORE_PARTITION, &first, &count)) {
-		store.why = "no " STORE_PARTITION " partition";
+	store.part = emmc_write_partition();
+	if (emmc_part_find(store.part, &first, &count)) {
+		store.why = "no such partition";
 		return -45;
+	}
+	if (board->store_part.count &&
+	    (first != board->store_part.first || count != board->store_part.count)) {
+		log_printf("storage: %s at %lu+%lu, not %lu+%lu\n", store.part, first, count,
+			   board->store_part.first, board->store_part.count);
+		store.why = "partition not where the board has it";
+		return -47;
 	}
 	if (count * EMMC_BLOCK < STORE_MIN_SIZE) {
 		store.why = "partition too small";
 		return -46;
 	}
-	if (count > STORE_MAX_SIZE / EMMC_BLOCK)
-		count = STORE_MAX_SIZE / EMMC_BLOCK;
+	uint32_t max = board->store_part.name ? STORE_MIN_SIZE : STORE_MAX_SIZE;
+	if (count > max / EMMC_BLOCK)
+		count = max / EMMC_BLOCK;
 	store.size = count * EMMC_BLOCK;
 	store.segs[0] = (struct store_seg){ 0, first, count };
 	store.nsegs = 1;
 	store.why = NULL;
 	return 0;
+}
+
+static bool kv_slot_at(uint32_t lba)
+{
+	uint8_t b[EMMC_BLOCK];
+	return !emmc_read(lba, 1, b) && ((uint32_t)b[0] | (uint32_t)b[1] << 8 |
+					 (uint32_t)b[2] << 16 | (uint32_t)b[3] << 24) == KV_MAGIC;
+}
+
+/* Either slot is enough, as a write cut short spoils only one. */
+static bool store_free(void)
+{
+	uint32_t lba = store.segs[0].lba;
+	if (kv_slot_at(lba) || kv_slot_at(lba + KV_SLOT_SIZE / EMMC_BLOCK))
+		return true;
+	uint8_t b[EMMC_BLOCK], fill = 0;
+	for (uint32_t i = 0; i < store.segs[0].count; i++) {
+		if (emmc_read(lba + i, 1, b))
+			return false;
+		if (!i)
+			fill = b[0];
+		if (fill && fill != 0xff)
+			return false;
+		for (unsigned k = 0; k < EMMC_BLOCK; k++)
+			if (b[k] != fill)
+				return false;
+	}
+	return true;
 }
 
 bool store_quiet(void)
@@ -50,20 +87,24 @@ int store_open(void)
 	r = resolve_partition();
 	if (r) {
 		store.nsegs = 0;
-		log_printf("storage: no store: %s\n", store.why);
+		log_printf("storage: no store in %s: %s\n", store.part ? store.part : "-",
+			   store.why);
 		return r;
 	}
 	store.open = true;
 	store_gen = emmc_card()->generation;
+	if (board->store_part.name && !store_free())
+		store.why = "holds data that is not the store's";
 	if (!store.why) {
 		struct emmc_range g[ARRAY_SIZE(store.segs)];
 		for (unsigned i = 0; i < store.nsegs; i++)
 			g[i] = (struct emmc_range){ store.segs[i].lba, store.segs[i].count };
 		if (emmc_guard_set(g, store.nsegs))
-			store.why = "store outside the " EMMC_WRITE_PARTITION " partition";
+			store.why = "store outside the write partition";
 	}
 	store.writable = !store.why;
-	log_printf("storage: store %lu bytes in %u runs, %s%s\n", store.size, store.nsegs,
+	log_printf("storage: store %lu bytes in %s, %u runs, %s%s\n", store.size, store.part,
+		   store.nsegs,
 		   store.writable ? "writable" : "read-only: ", store.why ? store.why : "");
 	return 0;
 }

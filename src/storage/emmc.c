@@ -3,7 +3,7 @@
  * deselected and asleep. Data moves through an aligned bounce buffer.
  * Writes are refused unless the whole range lies inside one range of
  * the write guard; the guard only accepts ranges inside the
- * EMMC_WRITE_PARTITION partition. */
+ * emmc_write_partition partition. */
 #include <string.h>
 #include "asteroid.h"
 #include "emmc.h"
@@ -355,6 +355,11 @@ int emmc_write(uint32_t lba, uint32_t n, const void *buf)
 	return r;
 }
 
+const char *emmc_write_partition(void)
+{
+	return board->store_part.name ? board->store_part.name : "cache";
+}
+
 void emmc_guard_clear(void)
 {
 	nguard = 0;
@@ -365,13 +370,13 @@ int emmc_guard_set(const struct emmc_range *r, unsigned n)
 {
 	emmc_guard_clear();
 	if (!card.ready || n > MAX_GUARD ||
-	    emmc_part_find(EMMC_WRITE_PARTITION, &guard_first, &guard_count))
+	    emmc_part_find(emmc_write_partition(), &guard_first, &guard_count))
 		return -1;
 	for (unsigned i = 0; i < n; i++) {
 		if (!r[i].count || r[i].first < guard_first || r[i].count > guard_count ||
 		    r[i].first - guard_first > guard_count - r[i].count) {
 			log_printf("emmc: guard range %lu+%lu outside %s\n", r[i].first, r[i].count,
-				   EMMC_WRITE_PARTITION);
+				   emmc_write_partition());
 			return -2;
 		}
 	}

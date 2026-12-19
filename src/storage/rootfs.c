@@ -28,10 +28,11 @@ int storage_mount(void)
 	if (!emmc_part_count() && (r = emmc_part_scan()))
 		return r;
 	uint32_t first, count;
-	if (emmc_part_find("userdata", &first, &count))
+	const char *part = board->userdata_part ? board->userdata_part : "userdata";
+	if (emmc_part_find(part, &first, &count))
 		return -30;
-	if ((r = ext4_open_lba(&userdata, "userdata", first, count))) {
-		log_printf("storage: userdata: %s\n", ext4_strerror(r));
+	if ((r = ext4_open_lba(&userdata, part, first, count))) {
+		log_printf("storage: %s: %s\n", part, ext4_strerror(r));
 		return r;
 	}
 	struct ext4_inode in;
@@ -49,10 +50,10 @@ int storage_mount(void)
 			return r;
 		}
 		root = &loopfs;
-		snprintf(where, sizeof where, "userdata:%s", p);
+		snprintf(where, sizeof where, "%s:%s", part, p);
 	} else {
 		root = &userdata;
-		snprintf(where, sizeof where, "userdata");
+		snprintf(where, sizeof where, "%s", part);
 	}
 	mounted = true;
 	mounted_gen = emmc_card()->generation;

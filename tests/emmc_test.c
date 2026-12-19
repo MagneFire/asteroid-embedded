@@ -1,16 +1,19 @@
 /* The eMMC card code on the host, on a host controller that plays a
- * card: the init sequence gets to a ready card, and a disk with the
- * old partition table, laid out as minnow's, gives the partitions the
- * board names. An image of a real disk can be given to scan instead. */
+ * card: the init sequence gets to a ready card, a disk with the old
+ * partition table, laid out as minnow's, gives the partitions the
+ * board names, and one with a GPT laid out as rinato's PIT puts the
+ * store in RAMDISK1 only where and while it may. An image of a real disk
+ * can be given to scan instead. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "asteroid.h"
 #include "storage/emmc.h"
 #include "storage/emmc_host.h"
+#include "storage/storage.h"
 
 #define SECTORS 7733248u
-#define KEPT    64
+#define KEPT    192
 
 /* The names minnow's board table gives its partitions. */
 static const char *const names[] = {
@@ -88,6 +91,16 @@ int emmc_host_send(struct emmc_cmd *c)
 		break;
 	case 8:
 		memcpy(emmc_bounce, ext_csd, 512);
+		c->resp[0] = 0x900;
+		break;
+	case 24:
+	case 25:
+		for (uint32_t i = 0; i < c->blocks; i++) {
+			uint8_t *to = sector(c->arg + i, true);
+			if (!to)
+				return -1;
+			memcpy(to, emmc_bounce + i * 512, 512);
+		}
 		c->resp[0] = 0x900;
 		break;
 	case 17:
@@ -178,6 +191,122 @@ static void minnow_disk(void)
 	}
 }
 
+/* rinato's partition table. */
+static const struct {
+	const char *name;
+	uint32_t first, count;
+} pit[] = {
+	{ "bota0", 8192, 8192 },           { "bota1", 16384, 8192 },
+	{ "csa", 24576, 16384 },           { "param", 40960, 16384 },
+	{ "boot", 57344, 16384 },          { "recovery", 73728, 16384 },
+	{ "ramdisk1", 90112, 16384 },      { "ramdisk2", 106496, 16384 },
+	{ "module", 122880, 32768 },       { "fota", 155648, 24576 },
+	{ "system", 180224, 16384 },       { "csc", 196608, 131072 },
+	{ "system-data", 327680, 262144 }, { "user", 589824, 5992448 },
+	{ "rootfs", 6582272, 1048576 },
+};
+
+#define RAMDISK1 90112u
+
+static void rinato_disk(void)
+{
+	nkept = 0;
+	uint8_t *mbr = sector(0, true);
+	memset(mbr, 0, 512);
+	entry(mbr, 0, 0xee, 1, SECTORS - 1);
+	uint8_t *ents[4];
+	for (unsigned i = 0; i < 4; i++) {
+		ents[i] = sector(2 + i, true);
+		memset(ents[i], 0, 512);
+	}
+	for (unsigned i = 0; i < ARRAY_SIZE(pit); i++) {
+		uint8_t *e = ents[i / 4] + (i % 4) * 128;
+		e[0] = 0xa2;
+		e[16] = (uint8_t)(i + 1);
+		put32(e + 32, pit[i].first);
+		put32(e + 40, pit[i].first + pit[i].count - 1);
+		for (unsigned k = 0; pit[i].name[k]; k++)
+			e[56 + 2 * k] = (uint8_t)pit[i].name[k];
+	}
+	uint8_t all[2048];
+	for (unsigned i = 0; i < 4; i++)
+		memcpy(all + 512 * i, ents[i], 512);
+	uint8_t *h = sector(1, true);
+	memset(h, 0, 512);
+	memcpy(h, "EFI PART", 8);
+	put32(h + 8, 0x10000);
+	put32(h + 12, 92);
+	put32(h + 24, 1);
+	put32(h + 32, SECTORS - 1);
+	put32(h + 40, 34);
+	put32(h + 48, SECTORS - 34);
+	put32(h + 72, 2);
+	put32(h + 80, 16);
+	put32(h + 84, 128);
+	put32(h + 88, crc32(0, all, sizeof all));
+	put32(h + 16, crc32(0, h, 92));
+}
+
+static bool store_reopen(void)
+{
+	check(!emmc_init(true) && !emmc_part_scan(), "rinato disk not scanned");
+	return !store_open();
+}
+
+static void rinato_store(void)
+{
+	static const struct board rinato = { .store_part = { "ramdisk1", RAMDISK1, 16384 },
+					     .userdata_part = "user" };
+	static const struct board moved = { .store_part = { "ramdisk1", RAMDISK1 + 8, 16384 } };
+	static const struct board stock = { 0 };
+	static const uint8_t magic[4] = { 0x41, 0x45, 0x4b, 0x56 };
+	static const uint8_t all[STORE_MIN_SIZE];
+	uint8_t blk[512] = { 0 };
+	rinato_disk();
+	board = &rinato;
+	check(!strcmp(emmc_write_partition(), "ramdisk1"), "the store is not in ramdisk1");
+	check(store_reopen(), "no store in ramdisk1");
+	expect("ramdisk1", RAMDISK1, 16384);
+	expect("user", 589824, 5992448);
+	expect("system-data", 327680, 262144);
+	const struct store_info *s = store_info();
+	check(s->writable && !strcmp(s->part, "ramdisk1") && s->segs[0].lba == RAMDISK1 &&
+		      s->size == STORE_MIN_SIZE,
+	      "a blank ramdisk1 is not taken");
+	check(emmc_write(57344, 1, blk) == -10, "a write to BOOT went through");
+	check(emmc_write(RAMDISK1 - 1, 2, blk) == -10,
+	      "a write across ramdisk1's start went through");
+	check(emmc_write(RAMDISK1 + 72, 1, blk) == -10, "a write past the store went through");
+	check(emmc_write(RAMDISK1 + 71, 2, blk) == -10,
+	      "a write across the store's end went through");
+	check(emmc_write(RAMDISK1 + 16383, 1, blk) == -10,
+	      "a write to the partition's end went through");
+	check(!emmc_write(RAMDISK1 + 40, 1, blk), "a write inside the store failed");
+	check(!emmc_write(RAMDISK1, 72, all), "a write of the whole store failed");
+
+	memset(sector(RAMDISK1 + 5, true), 0x12, 512);
+	check(store_reopen() && !store_info()->writable,
+	      "ramdisk1 with other data in it was taken");
+	memset(sector(RAMDISK1 + 5, false), 0, 512);
+	memset(sector(RAMDISK1 + 71, true), 0x12, 512);
+	check(store_reopen() && !store_info()->writable,
+	      "other data at the store's end was missed");
+	memset(sector(RAMDISK1 + 71, false), 0, 512);
+	memset(sector(RAMDISK1 + 32, true), 0xff, 512);
+	check(store_reopen() && !store_info()->writable, "a store of mixed blanks was taken");
+	memcpy(sector(RAMDISK1 + 32, false), magic, 4);
+	memset(sector(RAMDISK1, true), 0x12, 512);
+	check(store_reopen() && store_info()->writable,
+	      "the store was refused after a write to one slot was cut short");
+
+	board = &moved;
+	check(!store_reopen() && !store_info()->open, "ramdisk1 elsewhere than expected was used");
+	board = &stock;
+	check(!strcmp(emmc_write_partition(), "cache"), "the store left cache");
+	check(!store_reopen(), "a store without a cache partition");
+	board = &disk_board;
+}
+
 int main(int argc, char **argv)
 {
 	if (argc > 1)
@@ -211,6 +340,7 @@ int main(int argc, char **argv)
 		entry(sector(3072 + 5, false), 0, 0x83, 0xfffff800u, 1024);
 		check(emmc_part_scan() && !emmc_part_count(),
 		      "a partition outside the extended partition was taken");
+		rinato_store();
 	}
 	printf("emmc_test: ok\n");
 	return 0;

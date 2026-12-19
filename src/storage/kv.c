@@ -9,7 +9,6 @@
 #include "asteroid.h"
 #include "storage.h"
 
-#define KV_MAGIC   0x564b4541u
 #define KV_VERSION 1u
 #define KV_HDR     32u
 
