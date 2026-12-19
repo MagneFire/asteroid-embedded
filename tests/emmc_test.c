@@ -346,6 +346,9 @@ static void rinato_store(void)
 	last_switch[0] = 0;
 	check(!emmc_init(true) && strstr(last_switch, "refused"), "a refused setting was not said");
 	refuse_switches = false;
+	for (unsigned i = 0; i < 2000; i++)
+		time_ms();
+	check(!emmc_init(true) && emmc_next_ms() > 2900, "the card sleeps right after init");
 	check(store_reopen(), "no store after init");
 
 	memset(sector(RAMDISK1 + 5, true), 0x12, 512);

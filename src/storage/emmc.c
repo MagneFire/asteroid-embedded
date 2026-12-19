@@ -252,6 +252,7 @@ int emmc_init(bool fast)
 		}
 	}
 	card.ready = !r;
+	last_io_ms = time_ms();
 	log_printf("emmc: init %s in %lu ms: %lu sectors, %u-bit, %lu Hz\n", r ? "failed" : "done",
 		   time_ms() - t0, card.sectors, card.bus_width, card.clock_hz);
 	return r;
