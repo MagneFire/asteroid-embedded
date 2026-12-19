@@ -144,6 +144,8 @@ static int fail(struct bt_info *info, const char *what, int r)
 	log_printf("bt: %s failed: %d, cts %u, host wake %u, uart %lu/%lu/%lu, hci %lu/%lu%s%s\n",
 		   what, r, uart_cts(BT_UART), gpio_get(GPIO_BT_HOST_WAKE), rx, tx, uerr, pkts,
 		   herr, bad[0] ? ", stray" : "", bad);
+	if (running)
+		bt_stop();
 	return r ? r : -1;
 }
 
@@ -190,6 +192,7 @@ int bt_start(const uint8_t *bdaddr, struct bt_info *info)
 		bt_stop();
 	hci_reset_parser();
 	hci_set_handler(log_packet);
+	running = true;
 	uint32_t rom_baud = board->bt.rom_baud ? board->bt.rom_baud : BAUD_BOOT;
 	uint32_t rom_fast = board->bt.rom_fast ? board->bt.rom_fast : BAUD_FAST;
 	if (board->bt.rom_baud) {
@@ -209,7 +212,6 @@ int bt_start(const uint8_t *bdaddr, struct bt_info *info)
 		if (uart_init(BT_UART, GPIO_BT_UART, FUNC_BT_UART, BAUD_BOOT, true))
 			return fail(info, "uart", -1);
 	}
-	running = true;
 	log_printf("bt: powered, cts %u, host wake %u\n", uart_cts(BT_UART),
 		   gpio_get(GPIO_BT_HOST_WAKE));
 	int r;
