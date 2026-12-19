@@ -121,6 +121,7 @@ static void phy_reset(void)
 		delay_us(10);
 		writel(0, GCC(chip->usb_phy_bcr));
 		dsb();
+		delay_us(80);
 		return;
 	}
 	writel(readl(USB_PHY_CTRL) | PHY_POR, USB_PHY_CTRL);
