@@ -194,9 +194,9 @@ int kv_set(const char *key, const void *val, unsigned vlen)
 	if (!kl || kl > KV_KEY_MAX || vlen > KV_VALUE_MAX)
 		return -3;
 	if ((!loaded || loaded_gen != emmc_card()->generation) && kv_load())
-		return -1;
+		return store_info()->why ? KV_NO_STORE : -1;
 	if (!store_info()->writable)
-		return -4;
+		return KV_NO_STORE;
 	if (changing)
 		return -6;
 	changing = true;
@@ -206,7 +206,7 @@ int kv_set(const char *key, const void *val, unsigned vlen)
 		len -= rec;
 	}
 	if (KV_HDR + len + 4 + kl + vlen > KV_SLOT_SIZE - KV_SLOT_TAIL)
-		return done(reload_after_failure(-5));
+		return done(reload_after_failure(KV_FULL));
 	uint8_t *p = img + KV_HDR + len;
 	p[0] = (uint8_t)kl;
 	p[1] = 0;

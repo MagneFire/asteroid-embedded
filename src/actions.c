@@ -91,14 +91,14 @@ static const char *const reset_keeps[] = { "bt.addr", "haptics.cal", "rtc_offset
  * wiped. */
 int action_reset_watch(void)
 {
-	/* reboot() writes changed settings back; none may be left over. */
-	settings_flush();
 	int r = kv_wipe(reset_keeps, ARRAY_SIZE(reset_keeps));
 	if (r < 0) {
 		log_printf("reset: store not wiped (%d)\n", r);
 		return r;
 	}
 	log_printf("reset: store wiped%s, rebooting\n", r ? ", its second copy not" : "");
+	/* reboot() writes changed settings back; none may be left over. */
+	settings_forget();
 	reboot();
 }
 #endif

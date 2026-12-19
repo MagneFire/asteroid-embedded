@@ -139,6 +139,8 @@ enum tilt_mode {
 int setting_get(enum setting s);
 void setting_set(enum setting s, int v);
 void settings_flush(void);        /* write changed settings to the store now */
+void settings_save(void);         /* the same, but a failing store gets a rest */
+void settings_forget(void);       /* drop the changes not written yet */
 void settings_poll(uint32_t now); /* write them once they have been quiet for a while */
 const char *setting_name(enum setting s);
 void settings_changed(void);

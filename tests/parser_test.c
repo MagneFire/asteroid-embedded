@@ -38,9 +38,11 @@ static uint8_t store[2 * KV_SLOT_SIZE];
 static struct store_info info = { .open = true, .writable = true, .size = sizeof store };
 static struct emmc_info card;
 
+static int open_result;
+
 int store_open(void)
 {
-	return 0;
+	return open_result;
 }
 
 const struct store_info *store_info(void)
@@ -304,6 +306,21 @@ static void kv_fill(void)
 	CHECK(kv_set("brightness", "x", 1) == 0);
 }
 
+static void test_kv_no_store(void)
+{
+	kv_fill();
+	info.writable = false;
+	CHECK(kv_set("x", "y", 1) == KV_NO_STORE);
+	card.generation++;
+	open_result = -45;
+	CHECK(kv_set("x", "y", 1) == -1);
+	info.why = "no such partition";
+	CHECK(kv_set("x", "y", 1) == KV_NO_STORE);
+	info.why = NULL;
+	info.writable = true;
+	open_result = 0;
+}
+
 static void test_kv_wipe(void)
 {
 	static const char *const keep[] = { "bt.addr", "events", "absent" };
@@ -466,6 +483,7 @@ int main(int argc, char **argv)
 	test_notify();
 	test_weather_media();
 	test_kv();
+	test_kv_no_store();
 	test_kv_wipe();
 	test_ext4(argc > 1 ? argv[1] : "build/host/small.ext4");
 	test_ext2(argc > 2 ? argv[2] : "build/host/small.ext2");

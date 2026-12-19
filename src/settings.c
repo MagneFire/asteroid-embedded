@@ -2,7 +2,7 @@
  * key, read on first use. Changing one only marks it; main applies it,
  * and settings_poll writes the changed ones to the store once they have
  * been quiet for FLUSH_MS (a brightness drag is many changes), or
- * settings_flush right away before a sleep or a reboot. */
+ * settings_save right away before a sleep, settings_flush a reboot. */
 #include "asteroid.h"
 #include "storage/storage.h"
 
@@ -41,10 +41,11 @@ static const struct {
 };
 
 #define FLUSH_MS 2000
+#define RETRY_MS 60000u
 
 static uint8_t values[SETTINGS];
-static bool loaded;
-static uint32_t dirty, last_set;
+static bool loaded, failed;
+static uint32_t dirty, last_set, failed_t;
 _Static_assert(SETTINGS <= 32, "dirty mask too small");
 
 const char *setting_name(enum setting s)
@@ -84,15 +85,40 @@ void setting_set(enum setting s, int v)
 
 void settings_flush(void)
 {
-	for (unsigned i = 0; dirty && i < SETTINGS; i++)
-		if (dirty & 1u << i) {
+	failed = false;
+	for (unsigned i = 0; dirty && i < SETTINGS; i++) {
+		if (!(dirty & 1u << i))
+			continue;
+		int r = kv_set(table[i].key, &values[i], 1);
+		if (!r) {
 			dirty &= ~(1u << i);
-			kv_set(table[i].key, &values[i], 1);
+			continue;
 		}
+		if (r == KV_NO_STORE) {
+			dirty = 0;
+			break;
+		}
+		failed = true;
+		/* A full store still takes the settings it already has. */
+		if (r != KV_FULL)
+			break;
+	}
+	failed_t = time_ms();
+}
+
+void settings_save(void)
+{
+	if (dirty && (!failed || time_ms() - failed_t >= RETRY_MS) && store_quiet())
+		settings_flush();
+}
+
+void settings_forget(void)
+{
+	dirty = 0;
 }
 
 void settings_poll(uint32_t now)
 {
-	if (dirty && now - last_set >= FLUSH_MS && store_quiet())
-		settings_flush();
+	if (now - last_set >= FLUSH_MS)
+		settings_save();
 }

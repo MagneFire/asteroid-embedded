@@ -23,7 +23,6 @@
 #include "sensors/tsl2584.h"
 #include "sensors/auto_brightness.h"
 #include "screenshot/screenshot.h"
-#include "storage/storage.h"
 #include "clockapps.h"
 #include "power.h"
 #include "sched.h"
@@ -778,8 +777,7 @@ enum power_change power_update(uint32_t *now_p)
 		/* Before the always-on face reads the sensor its own way. */
 		light_follow(false, now);
 		clockapps_sleep();
-		if (store_quiet())
-			settings_flush();
+		settings_save();
 		screen = screen_wanted(now);
 		if (screen == SCREEN_OFF)
 			display_sleep();

@@ -152,7 +152,7 @@ void power_off_arm(void)
 
 /* Reset watch: what the wipe returns, and a reboot that comes back
  * here. */
-static int wipe_result, wipes, flushes;
+static int wipe_result, wipes, forgets;
 static bool reboot_ok;
 static jmp_buf rebooted;
 static const char *const *wipe_keep;
@@ -168,7 +168,11 @@ int kv_wipe(const char *const *keep, unsigned n)
 
 void settings_flush(void)
 {
-	flushes++;
+}
+
+void settings_forget(void)
+{
+	forgets++;
 }
 
 void reboot(void)
@@ -383,13 +387,13 @@ static void reset_watch(void)
 	reboot_ok = true;
 	for (unsigned i = 0; i < 3; i++) {
 		wipe_result = results[i];
-		wipes = flushes = 0;
+		wipes = forgets = 0;
 		volatile bool back = false;
 		if (!setjmp(rebooted))
 			CHECK(action_reset_watch() == -4 && i == 2);
 		else
 			back = true;
-		CHECK(back == (i < 2) && wipes == 1 && flushes == 1);
+		CHECK(back == (i < 2) && wipes == 1 && forgets == back);
 	}
 	reboot_ok = false;
 	/* What is not the wearer's stays: the watch's own values, the

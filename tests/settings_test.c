@@ -1,13 +1,14 @@
 /* The settings' keys, defaults and what reaches the store, with a few
- * keys of a fake store. */
+ * keys of a fake store. Changed settings stay marked when a write fails,
+ * and a failing store is tried again only after a minute. */
 #include <stdio.h>
 #include <string.h>
 #include "asteroid.h"
-#include "storage/storage.h"
 #include "check.h"
+#include "storage/storage.h"
 
-static struct board fake_board;
-const struct board *board = &fake_board;
+static const struct board plain;
+const struct board *board = &plain;
 
 static struct {
 	char key[32];
@@ -15,7 +16,21 @@ static struct {
 	bool used;
 } store[SETTINGS + 4];
 
-static int sets;
+static uint32_t now;
+
+uint32_t time_ms(void)
+{
+	return now;
+}
+
+bool store_quiet(void)
+{
+	return true;
+}
+
+static int result, tries;
+static const char *no_room;
+static char written[256];
 
 int kv_get(const char *key, void *buf, unsigned size)
 {
@@ -29,29 +44,29 @@ int kv_get(const char *key, void *buf, unsigned size)
 
 int kv_set(const char *key, const void *val, unsigned len)
 {
-	unsigned i = 0;
-	while (store[i].used && strcmp(store[i].key, key))
-		i++;
-	snprintf(store[i].key, sizeof store[i].key, "%s", key);
-	store[i].val = *(const uint8_t *)val;
-	store[i].used = true;
-	sets++;
-	return 0;
+	tries++;
+	if (no_room && !strcmp(key, no_room))
+		return KV_FULL;
+	if (!result) {
+		unsigned i = 0;
+		while (store[i].used && strcmp(store[i].key, key))
+			i++;
+		snprintf(store[i].key, sizeof store[i].key, "%s", key);
+		store[i].val = *(const uint8_t *)val;
+		store[i].used = true;
+		strcat(written, key);
+		strcat(written, " ");
+	}
+	return result;
 }
 
-bool store_quiet(void)
+static void poll(uint32_t ms)
 {
-	return true;
+	now += ms;
+	settings_poll(now);
 }
 
-static uint32_t now;
-
-uint32_t time_ms(void)
-{
-	return now;
-}
-
-int main(void)
+static void quick_panel(void)
 {
 	for (int a = 0; a < SETTINGS; a++)
 		for (int b = a + 1; b < SETTINGS; b++)
@@ -64,20 +79,76 @@ int main(void)
 
 	setting_set(SETTING_QUICK_HIDDEN, 0x15);
 	setting_set(SETTING_QUICK_ANIM, 1);
-	CHECK(sets == 0);
+	CHECK(tries == 0);
 	/* Written once they have been quiet, and only the ones that changed. */
 	settings_poll(now = 1000);
-	CHECK(sets == 0);
+	CHECK(tries == 0);
 	settings_poll(now = 2500);
-	CHECK(sets == 1);
+	CHECK(tries == 1);
 	CHECK(kv_get("quick.hidden", &(uint8_t){ 0 }, 1) == 1);
 	uint8_t v = 0;
 	kv_get("quick.hidden", &v, 1);
 	CHECK(v == 0x15);
 	CHECK(kv_get("quick.anim", &v, 1) == -1);
+}
+
+int main(void)
+{
+	quick_panel();
+	tries = 0;
+	written[0] = 0;
+
+	setting_set(SETTING_VIBRATION, 0);
+	setting_set(SETTING_AOD, 0);
+	poll(1999);
+	CHECK(tries == 0);
+	poll(1);
+	CHECK(tries == 2 && !strcmp(written, "vibrate aod "));
+
+	written[0] = 0;
+	tries = 0;
+	result = -20;
+	setting_set(SETTING_VIBRATION, 1);
+	setting_set(SETTING_AOD, 1);
+	poll(2000);
+	CHECK(tries == 1);
+	for (int i = 0; i < 59; i++)
+		poll(1000);
+	settings_save();
+	CHECK(tries == 1);
+	poll(1000);
+	CHECK(tries == 2 && !written[0]);
+	settings_flush();
+	CHECK(tries == 3);
+	result = 0;
+	setting_set(SETTING_TAP, 0);
+	poll(2000);
+	CHECK(tries == 3);
+	poll(58000);
+	CHECK(!strcmp(written, "vibrate aod tap "));
+
+	written[0] = 0;
+	no_room = "vibrate";
+	setting_set(SETTING_VIBRATION, 0);
+	setting_set(SETTING_AOD, 0);
+	settings_flush();
+	CHECK(!strcmp(written, "aod "));
+	settings_forget();
+	tries = 0;
+	settings_flush();
+	poll(100000);
+	CHECK(tries == 0);
+
+	no_room = NULL;
+	result = KV_NO_STORE;
+	setting_set(SETTING_VIBRATION, 1);
+	setting_set(SETTING_AOD, 1);
+	poll(2000);
+	poll(4000000);
+	settings_flush();
+	CHECK(tries == 1 && setting_get(SETTING_AOD) == 1);
 
 	if (failures)
-		return 1;
-	printf("settings ok\n");
-	return 0;
+		printf("settings_test: %d failures\n", failures);
+	return failures != 0;
 }
