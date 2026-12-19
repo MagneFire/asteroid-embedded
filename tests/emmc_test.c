@@ -57,7 +57,8 @@ static unsigned width, open_drain_calls;
 
 static unsigned write_polls, polls_left;
 static bool refuse_switches;
-/* What CMD13's next answer has on top. */
+/* CMD13s to lose, and what its next answer has on top. */
+static unsigned lose;
 static uint32_t extra;
 
 static uint8_t *sector(uint32_t lba, bool make)
@@ -125,6 +126,11 @@ int emmc_host_send(struct emmc_cmd *c)
 		c->resp[0] = 0x900;
 		break;
 	case 13:
+		if (lose) {
+			lose--;
+			extra |= BIT(23);
+			return -1;
+		}
 		c->resp[0] = (polls_left ? 0xe00 : 0x900) | extra;
 		extra = 0;
 		if (polls_left)
@@ -318,6 +324,14 @@ static void rinato_store(void)
 	check(!emmc_write(RAMDISK1 + 64, 8, all) && !polls_left,
 	      "a write did not wait for a busy card");
 	check(strstr(last_log, " took "), "a long busy was not logged");
+
+	write_polls = 20;
+	lose = 3;
+	check(!emmc_write(RAMDISK1 + 64, 8, all), "three lost answers failed a write");
+	lose = 4;
+	check(emmc_write(RAMDISK1 + 64, 8, all), "a card that does not answer passed as written");
+	extra = 0;
+
 	write_polls = 5000;
 	check(emmc_write(RAMDISK1 + 64, 8, all), "a card that stays busy passed as written");
 	write_polls = polls_left = 0;

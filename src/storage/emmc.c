@@ -11,6 +11,7 @@
 
 #define EMMC_IDLE_MS  3000
 #define WRITE_SLOW_MS 100
+#define STATUS_TRIES  4
 
 #define OCR_REQUEST         0x40ff8000u
 #define OCR_READY           BIT(31)
@@ -20,6 +21,7 @@
 #define STATUS_STATE(s)     (((s) >> 9) & 0xf)
 #define STATE_TRAN          4u
 #define STATUS_ERRORS       0xfdf90000u
+#define STATUS_CMD_ERRORS   (BIT(23) | BIT(22))
 #define STATUS_SWITCH_ERROR BIT(7)
 #define SWITCH_WRITE_BYTE   3u
 #define SWITCH_CLEAR_BITS   2u
@@ -55,9 +57,23 @@ static int cmd(uint32_t index, uint32_t arg, uint32_t flags, uint32_t *resp)
 	return r;
 }
 
+/* The card reports a lost command in its next answer, which is no error then. */
 static int card_status(uint32_t *st)
 {
-	return cmd(13, RCA << 16, R1, st);
+	struct emmc_cmd c = { .index = 13, .arg = RCA << 16, .flags = R1 };
+	uint32_t missed = 0;
+	int r;
+	for (unsigned i = 1; (r = emmc_host_send(&c)); i++) {
+		if (i == STATUS_TRIES)
+			return r;
+		missed = STATUS_CMD_ERRORS;
+	}
+	*st = c.resp[0] & ~missed;
+	if (*st & STATUS_ERRORS) {
+		log_printf("emmc: cmd13: status %08lx\n", *st);
+		return -2;
+	}
+	return 0;
 }
 
 /* Reading the status clears some of its bits, so *seen gets them all. */
@@ -72,11 +88,14 @@ static int wait_tran_seen(uint32_t timeout_ms, uint32_t *seen)
 		*seen |= st;
 		if ((st & STATUS_READY) && STATUS_STATE(st) == STATE_TRAN)
 			return 0;
-		if (time_ms() - t0 > timeout_ms) {
+		uint32_t gone = time_ms() - t0;
+		if (gone > timeout_ms) {
 			log_printf("emmc: card stuck, status %08lx\n", st);
 			return -3;
 		}
 		wdt_feed();
+		if (gone > 2)
+			delay_ms(1);
 	}
 }
 
