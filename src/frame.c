@@ -12,7 +12,7 @@
 #include "gpu/sgx_compose.h"
 #define compose_overlap_on sgx_compose_overlap_on
 #define compose_settle     sgx_compose_settle
-#elif defined(V3D_BASE)
+#elif defined(V3D_BASE) || defined(SOC_SOFT_COMPOSE)
 static inline bool compose_overlap_on(void)
 {
 	return false;
@@ -24,6 +24,7 @@ static inline bool compose_settle(void)
 }
 #else
 #include "gpu/qcom_compose.h"
+#define ADRENO_FRAME   1
 #define compose_settle qcom_compose_settle
 
 static inline bool compose_overlap_on(void)
@@ -56,7 +57,7 @@ static uint32_t trace_te[TRACE_TES], trace_bits[TRACE_TES];
 static unsigned trace_n, trace_want;
 static volatile unsigned trace_te_n;
 
-#if !defined(SGX_BASE) && !defined(V3D_BASE)
+#ifdef ADRENO_FRAME
 static void trace_tick(void)
 {
 	uint32_t bits = display_vsync_bits();
@@ -71,13 +72,13 @@ static void trace_tick(void)
 
 void frame_trace_start(unsigned frames)
 {
-#if !defined(SGX_BASE) && !defined(V3D_BASE)
+#ifdef ADRENO_FRAME
 	timer_set_hook(NULL);
 #endif
 	trace_n = 0;
 	trace_te_n = 0;
 	trace_want = frames < TRACE_FRAMES ? frames : TRACE_FRAMES;
-#if !defined(SGX_BASE) && !defined(V3D_BASE)
+#ifdef ADRENO_FRAME
 	display_vsync_bits();
 	timer_set_hook(trace_tick);
 #endif
@@ -86,7 +87,7 @@ void frame_trace_start(unsigned frames)
 static void trace_stop(void)
 {
 	trace_want = 0;
-#if !defined(SGX_BASE) && !defined(V3D_BASE)
+#ifdef ADRENO_FRAME
 	timer_set_hook(NULL);
 #endif
 }
@@ -210,7 +211,7 @@ static void damage_panel(unsigned p, const uint32_t *r, const struct known *k)
 		bands_checked += checked;
 	} else
 		stack_damage(p, r[0], r[1], r[2], r[3]);
-#if !defined(SGX_BASE) && !defined(V3D_BASE)
+#ifdef ADRENO_FRAME
 	/* The Adreno's painting cleaned the rows the CPU wrote itself. */
 	if (k->ok)
 		return;
@@ -442,7 +443,7 @@ void frame_draw(uint32_t now)
 {
 	waited_us = 0;
 	uint32_t tr_start = time_us(), tr_anim = 0, tr_paint[4] = { 0 };
-#if !defined(SGX_BASE) && !defined(V3D_BASE)
+#ifdef ADRENO_FRAME
 	if (trace_want)
 		adreno_paint_counts(tr_paint);
 #else
@@ -577,7 +578,7 @@ void frame_draw(uint32_t now)
 			uint32_t w = display_waits() - w0;
 			trace[trace_n].wait = w > 0xffff ? 0xffff : (uint16_t)w;
 			trace[trace_n].pos = have_ui ? ui_launcher_position() : 0.0f;
-#if !defined(SGX_BASE) && !defined(V3D_BASE)
+#ifdef ADRENO_FRAME
 			adreno_paint_counts(trace[trace_n].paint);
 			for (unsigned i = 0; i < 4; i++)
 				trace[trace_n].paint[i] -= tr_paint[i];
