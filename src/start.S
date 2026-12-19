@@ -23,7 +23,6 @@ _start:
          * finds it through the last one. */
         .space  16
 
-        .text
 reset:
         cpsid   if
         mov     r6, r1                          /* machine type and device tree */
