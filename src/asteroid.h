@@ -407,6 +407,7 @@ void fbcon_printf(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 /* usb */
 void usb_init(const char *serialno);
 void usb_cable(bool present, bool edge);
+void usb_retry_soon(void);
 uint32_t usb_next_ms(void);
 bool dcd_stuck(void);
 void usb_pass(void);

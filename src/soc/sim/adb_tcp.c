@@ -189,6 +189,10 @@ void usb_cable(bool present, bool edge)
 {
 }
 
+void usb_retry_soon(void)
+{
+}
+
 uint32_t usb_next_ms(void)
 {
 	return conn >= 0 && (out_len || adb_pending()) ? 1 : UINT32_MAX;

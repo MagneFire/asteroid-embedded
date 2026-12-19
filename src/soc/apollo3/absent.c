@@ -21,6 +21,10 @@ void usb_cable(bool present, bool edge)
 {
 }
 
+void usb_retry_soon(void)
+{
+}
+
 /* Keys typed into the console over SWD wait for the next pass. */
 uint32_t usb_next_ms(void)
 {

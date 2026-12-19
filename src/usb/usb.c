@@ -473,6 +473,11 @@ void usb_cable(bool present, bool edge)
 		retry_t = usb_restore() ? 0 : now | 1;
 }
 
+void usb_retry_soon(void)
+{
+	retry_t = 0;
+}
+
 /* When usb_cable wants to be called again: the end of the debounce or
  * the retry, and while USB is up a cable check every 2 s, as only a
  * cable plugged in raises an interrupt. Resting, nothing until then. */
