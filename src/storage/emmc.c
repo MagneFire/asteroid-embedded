@@ -9,7 +9,8 @@
 #include "emmc.h"
 #include "emmc_host.h"
 
-#define EMMC_IDLE_MS 3000
+#define EMMC_IDLE_MS  3000
+#define WRITE_SLOW_MS 100
 
 #define OCR_REQUEST         0x40ff8000u
 #define OCR_READY           BIT(31)
@@ -59,13 +60,16 @@ static int card_status(uint32_t *st)
 	return cmd(13, RCA << 16, R1, st);
 }
 
-static int wait_tran(uint32_t timeout_ms)
+/* Reading the status clears some of its bits, so *seen gets them all. */
+static int wait_tran_seen(uint32_t timeout_ms, uint32_t *seen)
 {
 	uint32_t t0 = time_ms(), st = 0;
+	*seen = 0;
 	for (;;) {
 		int r = card_status(&st);
 		if (r)
 			return r;
+		*seen |= st;
 		if ((st & STATUS_READY) && STATUS_STATE(st) == STATE_TRAN)
 			return 0;
 		if (time_ms() - t0 > timeout_ms) {
@@ -76,17 +80,24 @@ static int wait_tran(uint32_t timeout_ms)
 	}
 }
 
+static int wait_tran(uint32_t timeout_ms)
+{
+	uint32_t seen;
+	return wait_tran_seen(timeout_ms, &seen);
+}
+
 static int ext_csd_switch(uint32_t access, uint32_t index, uint32_t value)
 {
 	int r = cmd(6, access << 24 | index << 16 | value << 8, R1B, NULL);
 	if (r)
 		return r;
-	uint32_t st;
-	if ((r = wait_tran(1000)))
+	uint32_t seen;
+	if ((r = wait_tran_seen(1000, &seen)))
 		return r;
-	if ((r = card_status(&st)))
-		return r;
-	return (st & STATUS_SWITCH_ERROR) ? -4 : 0;
+	/* Only logged, as a card that refuses one may work without it. */
+	if (seen & STATUS_SWITCH_ERROR)
+		log_printf("emmc: card refused ext_csd %lu = %lu\n", index, value);
+	return 0;
 }
 
 static int read_ext_csd(void)
@@ -309,13 +320,19 @@ static int xfer(uint32_t lba, uint32_t n, void *buf, bool read)
 				      .blksz = EMMC_BLOCK,
 				      .read = read,
 				      .timeout_us = 2000000 };
+		uint32_t t0 = time_ms();
 		int r = emmc_host_send(&c);
 		if (!r && (c.resp[0] & STATUS_ERRORS)) {
 			log_printf("emmc: cmd%lu lba %lu: status %08lx\n", c.index, lba, c.resp[0]);
 			r = -3;
 		}
-		if (!r && !read)
+		if (!r && !read) {
 			r = wait_tran(2000);
+			uint32_t took = time_ms() - t0;
+			if (took >= WRITE_SLOW_MS)
+				log_printf("emmc: write of %lu blocks at %lu took %lu ms\n", k, lba,
+					   took);
+		}
 		if (r)
 			return r;
 		if (read)

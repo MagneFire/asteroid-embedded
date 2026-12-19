@@ -4,6 +4,7 @@
  * board names, and one with a GPT laid out as rinato's PIT puts the
  * store in RAMDISK1 only where and while it may. An image of a real disk
  * can be given to scan instead. */
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -30,6 +31,18 @@ uint32_t time_ms(void)
 	return t++;
 }
 
+static char last_log[256], last_switch[256];
+
+void log_printf(const char *fmt, ...)
+{
+	va_list ap;
+	va_start(ap, fmt);
+	vsnprintf(last_log, sizeof last_log, fmt, ap);
+	va_end(ap);
+	if (strstr(last_log, "refused ext_csd"))
+		strcpy(last_switch, last_log);
+}
+
 static FILE *image;
 static uint8_t ext_csd[512];
 
@@ -41,6 +54,11 @@ static struct {
 
 static unsigned nkept;
 static unsigned width, open_drain_calls;
+
+static unsigned write_polls, polls_left;
+static bool refuse_switches;
+/* What CMD13's next answer has on top. */
+static uint32_t extra;
 
 static uint8_t *sector(uint32_t lba, bool make)
 {
@@ -85,6 +103,8 @@ int emmc_host_send(struct emmc_cmd *c)
 		c->resp[0] = 0xc0ff8080;
 		break;
 	case 6:
+		if (refuse_switches)
+			extra |= BIT(7);
 		if (c->arg >> 24 == 3)
 			ext_csd[c->arg >> 16 & 0xff] = (uint8_t)(c->arg >> 8);
 		c->resp[0] = 0x900;
@@ -101,7 +121,14 @@ int emmc_host_send(struct emmc_cmd *c)
 				return -1;
 			memcpy(to, emmc_bounce + i * 512, 512);
 		}
+		polls_left = write_polls;
 		c->resp[0] = 0x900;
+		break;
+	case 13:
+		c->resp[0] = (polls_left ? 0xe00 : 0x900) | extra;
+		extra = 0;
+		if (polls_left)
+			polls_left--;
 		break;
 	case 17:
 	case 18:
@@ -283,6 +310,23 @@ static void rinato_store(void)
 	      "a write to the partition's end went through");
 	check(!emmc_write(RAMDISK1 + 40, 1, blk), "a write inside the store failed");
 	check(!emmc_write(RAMDISK1, 72, all), "a write of the whole store failed");
+
+	last_log[0] = 0;
+	write_polls = 20;
+	check(!emmc_write(RAMDISK1 + 64, 8, all) && !last_log[0], "a short busy was logged");
+	write_polls = 200;
+	check(!emmc_write(RAMDISK1 + 64, 8, all) && !polls_left,
+	      "a write did not wait for a busy card");
+	check(strstr(last_log, " took "), "a long busy was not logged");
+	write_polls = 5000;
+	check(emmc_write(RAMDISK1 + 64, 8, all), "a card that stays busy passed as written");
+	write_polls = polls_left = 0;
+
+	refuse_switches = true;
+	last_switch[0] = 0;
+	check(!emmc_init(true) && strstr(last_switch, "refused"), "a refused setting was not said");
+	refuse_switches = false;
+	check(store_reopen(), "no store after init");
 
 	memset(sector(RAMDISK1 + 5, true), 0x12, 512);
 	check(store_reopen() && !store_info()->writable,
