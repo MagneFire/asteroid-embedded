@@ -67,6 +67,7 @@ static bool controller_init(bool select)
 	writel(0x00080002, USB_USBCMD);
 	delay_ms(2);
 	bool ok = bits_wait(USB_USBCMD, 2, 0);
+	writel(PORTSC_PTS_ULPI, USB_PORTSC);
 	if (select && phy_select())
 		ok = false;
 	writel(0, USB_SBUSCFG);
