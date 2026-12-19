@@ -330,11 +330,17 @@ static void rinato_store(void)
 	check(!emmc_write(RAMDISK1 + 64, 8, all), "three lost answers failed a write");
 	lose = 4;
 	check(emmc_write(RAMDISK1 + 64, 8, all), "a card that does not answer passed as written");
+	write_polls = polls_left = 0;
 	extra = 0;
+	check(!emmc_write(RAMDISK1 + 64, 8, all), "no write after lost answers");
+	extra = BIT(19);
+	check(emmc_write(RAMDISK1 + 64, 8, all), "an error after a write was missed");
+	check(!emmc_read(RAMDISK1, 1, blk), "no read after a failed write");
 
-	write_polls = 5000;
+	write_polls = 100000;
 	check(emmc_write(RAMDISK1 + 64, 8, all), "a card that stays busy passed as written");
 	write_polls = polls_left = 0;
+	check(!emmc_write(RAMDISK1 + 64, 8, all), "no write after a busy card");
 
 	refuse_switches = true;
 	last_switch[0] = 0;

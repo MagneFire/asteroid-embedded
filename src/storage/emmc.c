@@ -11,6 +11,8 @@
 
 #define EMMC_IDLE_MS  3000
 #define WRITE_SLOW_MS 100
+#define WRITE_BUSY_MS 10000
+#define READ_MS       2000
 #define STATUS_TRIES  4
 
 #define OCR_REQUEST         0x40ff8000u
@@ -338,7 +340,7 @@ static int xfer(uint32_t lba, uint32_t n, void *buf, bool read)
 				      .blocks = k,
 				      .blksz = EMMC_BLOCK,
 				      .read = read,
-				      .timeout_us = 2000000 };
+				      .timeout_us = (read ? READ_MS : WRITE_BUSY_MS) * 1000 };
 		uint32_t t0 = time_ms();
 		int r = emmc_host_send(&c);
 		if (!r && (c.resp[0] & STATUS_ERRORS)) {
@@ -346,7 +348,7 @@ static int xfer(uint32_t lba, uint32_t n, void *buf, bool read)
 			r = -3;
 		}
 		if (!r && !read) {
-			r = wait_tran(2000);
+			r = wait_tran(WRITE_BUSY_MS);
 			uint32_t took = time_ms() - t0;
 			if (took >= WRITE_SLOW_MS)
 				log_printf("emmc: write of %lu blocks at %lu took %lu ms\n", k, lba,
