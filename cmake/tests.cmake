@@ -101,6 +101,7 @@ host_test(squashfs BUILTINS SOURCES src/storage/squashfs.c src/lib/inflate.c src
 host_test(fat BUILTINS SOURCES src/storage/fat.c)
 host_test(firmware)
 host_test(soft SOURCES src/gpu/soft.c)
+host_test(soft_compose SOURCES src/gpu/soft_compose.c src/gpu/soft.c)
 host_test(sgx_compose SOURCES src/gpu/sgx_compose.c src/gpu/soft.c)
 host_test(qcom_compose SOURCES src/gpu/soft.c)
 host_test(sgx_image SOURCES src/gpu/sgx_image.c)
