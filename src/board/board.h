@@ -440,6 +440,8 @@ struct board {
 		 * they are right. */
 		uint32_t rom_baud, rom_fast;
 		bool uart_first;
+		/* HOST_WAKE low at power up selects SPI, so it gets no pull-down. */
+		bool host_wake_strap;
 		/* Where the factory wrote the address, as xx:xx:xx:xx:xx:xx
 		 * text, if anywhere. */
 		const char *addr_part, *addr_path;

@@ -60,11 +60,12 @@ static void power(bool on)
 		gpio_set(board->bt.reset, 0);
 		gpio_config(board->bt.reset, 0, GPIO_OUTPUT, GPIO_PULL_NONE, 2);
 	}
+	gpio_config(GPIO_BT_HOST_WAKE, 0, GPIO_INPUT,
+		    on && board->bt.host_wake_strap ? GPIO_PULL_NONE : GPIO_PULL_DOWN, 2);
 	if (!on)
 		return;
 	gpio_set(GPIO_BT_DEV_WAKE, DEV_WAKE_ACTIVE);
 	gpio_config(GPIO_BT_DEV_WAKE, 0, GPIO_OUTPUT, GPIO_PULL_DOWN, 2);
-	gpio_config(GPIO_BT_HOST_WAKE, 0, GPIO_INPUT, GPIO_PULL_DOWN, 2);
 	sleep_ms(30);
 	gpio_set(GPIO_BT_REG_ON, 1);
 	if (board->bt.reset) {
