@@ -2,6 +2,7 @@
 #include <string.h>
 #include "check.h"
 #include "batt_therm.h"
+#include "display/s6e63j0x03.h"
 #include "dsim_pkt.h"
 #include "s2mps14_rtc.h"
 
@@ -50,6 +51,8 @@ static void packets(void)
 	      h == 0x00000339 && w[0] == 0x00000030);
 	CHECK(dsim_dcs_packet((const uint8_t[]){ 0x2a, 0x00, 0x14, 0x01, 0x53 }, 5, &h, w) == 2 &&
 	      h == 0x00000539 && w[0] == 0x0114002a && w[1] == 0x53);
+	CHECK(dsim_dcs_packet(s6e63j0x03_gamma(255), S6E63J0X03_GAMMA_LEN, &h, w) == 7 &&
+	      h == 0x00001c39 && (w[0] & 0xff) == 0xd4 && w[6] == 0x57013f01u);
 	uint8_t big[DSIM_PAYLOAD_MAX + 1] = { 0 };
 	CHECK(dsim_dcs_packet(big, sizeof big, &h, w) < 0);
 	CHECK(dsim_dcs_packet(big, 0, &h, w) < 0);
@@ -71,6 +74,19 @@ static void replies(void)
 	CHECK(dsim_rx_parse((const uint32_t[]){ 0x0000061c, 0x44332211 }, 2, b, 6) < 0);
 	CHECK(dsim_rx_parse((const uint32_t[]){ 0x00100002 }, 1, b, 1) < 0);
 	CHECK(dsim_rx_parse(NULL, 0, b, 1) < 0);
+}
+
+static void brightness(void)
+{
+	CHECK(s6e63j0x03_gamma(51) == s6e63j0x03_gamma(0));
+	CHECK(s6e63j0x03_gamma(54) != s6e63j0x03_gamma(51));
+	CHECK(s6e63j0x03_gamma(204) != s6e63j0x03_gamma(207));
+	const uint8_t *g = s6e63j0x03_gamma(255);
+	CHECK(g[0] == 0xd4 && g[4] == 0x38 && g[S6E63J0X03_GAMMA_LEN - 1] == 0x57);
+	CHECK(s6e63j0x03_gamma(0)[4] == 0x7f && s6e63j0x03_gamma(100)[4] == 0x65);
+	CHECK(s6e63j0x03_white(0, 2) == 0x26);
+	CHECK(s6e63j0x03_white(0, 1) == 0xff);
+	CHECK(s6e63j0x03_white(255, 2) == 0xff);
 }
 
 static void thermistor(void)
@@ -123,6 +139,7 @@ int main(void)
 	rtc();
 	packets();
 	replies();
+	brightness();
 	thermistor();
 	charge_limits();
 	if (failures)
