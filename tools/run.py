@@ -10,7 +10,8 @@ console tail, the fault record and the symbolized addresses in it. A bootloader
 without that command gets a second boot, whose log has the previous record.
 --soc picks another SoC's image. A watch whose installed Linux keeps its own
 log in the same region shows the firmware's there after a reset: --pstore
-reads it from that Linux over adb. --file shows a region saved earlier."""
+reads it from that Linux over adb. --file shows a region saved earlier. On
+rinato, whose u-boot has no such command, the region comes from its console."""
 
 import argparse, os, re, struct, subprocess, sys, time
 
@@ -42,6 +43,13 @@ REGION_8009 = 0x9FF00000
 REGION_SIZE_8009 = 0x100000
 RECORD_SIZE_8009 = 0x1000
 CONSOLE_8009 = 0xBE000
+# rinato's, where its u-boot keeps memory across a reset.
+REGION_EXYNOS = 0x58000000
+REGION_SIZE_EXYNOS = 0x12000
+CONSOLE_SIZE_EXYNOS = 0x10000
+RECORD_SIZE_EXYNOS = 0x1000
+MD_CHUNK = 0x800
+MD_LINE = re.compile(r"\(bootloader\) ([0-9a-f]{8}):((?: [0-9a-f]{2}){1,16})")
 
 
 def fastboot(*args, check=True, quiet=False):
@@ -55,7 +63,8 @@ def fastboot(*args, check=True, quiet=False):
 
 def devices():
     r = subprocess.run(["fastboot", "devices"], capture_output=True, text=True)
-    found = [l.split()[0] for l in r.stdout.splitlines() if l.strip()]
+    # rinato's u-boot calls itself "Gear 2"
+    found = [l.split("\t")[0] for l in r.stdout.splitlines() if l.strip()]
     return [d for d in found if d == SERIAL] if SERIAL else found
 
 
@@ -69,13 +78,21 @@ def wait_for(present, timeout, what):
 
 
 def zone(blob, off, size):
+    if len(blob) < off + 12:
+        return None
     sig, start, used = struct.unpack_from("<III", blob, off)
     data = blob[off + 12 : off + size]
+    short = len(data) < size - 12
+    if short:
+        data = data.ljust(size - 12, b"\0")
     if sig != SIG or used > len(data) or start >= len(data):
         return None
-    if used < len(data):
-        return data[:used]
-    return data[start:] + data[:start]
+    need = 12 + min(used, size - 12)
+    if len(blob) - off < need:
+        print("zone at %#x: %d of its %d bytes present" % (off, len(blob) - off, need))
+    data = data[:used] if used < len(data) else data[start:] + data[:start]
+    # the padding of a partial dump, not the log
+    return data.replace(b"\0", b"") if short else data
 
 
 def symbolize(text):
@@ -87,7 +104,9 @@ def symbolize(text):
     addrs = sorted(
         a
         for a in addrs
-        if 0x8000 <= int(a, 16) < 0x01E00000 or 0x88000000 <= int(a, 16) < 0x8A000000
+        if 0x8000 <= int(a, 16) < 0x01E00000
+        or 0x51000000 <= int(a, 16) < 0x53000000
+        or 0x88000000 <= int(a, 16) < 0x8A000000
     )
     if not addrs:
         return
@@ -114,16 +133,21 @@ def symbolize(text):
 
 
 def show(blob, tail):
-    if len(blob) == REGION_SIZE_8009:
-        record_size, console_at = RECORD_SIZE_8009, CONSOLE_8009
+    if os.path.basename(BUILD) == "exynos3250":
+        console = zone(blob, 0, CONSOLE_SIZE_EXYNOS)
+        record = zone(blob, CONSOLE_SIZE_EXYNOS, RECORD_SIZE_EXYNOS)
+        stage = zone(blob, CONSOLE_SIZE_EXYNOS + RECORD_SIZE_EXYNOS, RECORD_SIZE_EXYNOS)
     else:
-        record_size, console_at = (
-            RECORD_SIZE,
-            (REGION_SIZE - CONSOLE_SIZE) // RECORD_SIZE * RECORD_SIZE,
-        )
-    console = zone(blob, console_at, CONSOLE_SIZE)
-    record = zone(blob, 0, record_size)
-    stage = zone(blob, console_at - record_size, record_size)
+        if len(blob) == REGION_SIZE_8009:
+            record_size, console_at = RECORD_SIZE_8009, CONSOLE_8009
+        else:
+            record_size, console_at = (
+                RECORD_SIZE,
+                (REGION_SIZE - CONSOLE_SIZE) // RECORD_SIZE * RECORD_SIZE,
+            )
+        console = zone(blob, console_at, CONSOLE_SIZE)
+        record = zone(blob, 0, record_size)
+        stage = zone(blob, console_at - record_size, record_size)
     if stage and stage != b"up  ":
         print("the boot stopped at stage %s" % stage.decode("ascii", "replace").strip())
     if console is None:
@@ -165,10 +189,59 @@ def show_log(tail):
         symbolize(prev[-1])
 
 
+def md(ranges):
+    """u-boot prints to its slow serial port as well, so that is off meanwhile."""
+    for out in ("stdout", "stderr"):
+        fastboot("oem", "run:setenv %s nulldev" % out, quiet=True)
+    fastboot("oem", "console", check=False, quiet=True)
+    for at, n in ranges:
+        for off in range(0, n, MD_CHUNK):
+            fastboot("oem", "run:md.b %x %x" % (at + off, min(MD_CHUNK, n - off)), quiet=True)
+    r = fastboot("oem", "console", check=False, quiet=True)
+    got = {}
+    for m in MD_LINE.finditer(r.stdout + r.stderr):
+        got[int(m.group(1), 16)] = bytes.fromhex(m.group(2))
+    return got
+
+
+def fetch_md(tail):
+    """The used part of each zone of the region, after its header, saved to RAW as well."""
+    zones = [
+        (0, CONSOLE_SIZE_EXYNOS),
+        (CONSOLE_SIZE_EXYNOS, RECORD_SIZE_EXYNOS),
+        (CONSOLE_SIZE_EXYNOS + RECORD_SIZE_EXYNOS, RECORD_SIZE_EXYNOS),
+    ]
+    blob = bytearray(REGION_SIZE_EXYNOS)
+
+    def put(got):
+        for addr, data in got.items():
+            off = addr - REGION_EXYNOS
+            if 0 <= off <= len(blob) - len(data):
+                blob[off : off + len(data)] = data
+
+    put(md([(REGION_EXYNOS + off, 16) for off, _ in zones]))
+    ranges = []
+    for off, size in zones:
+        sig, start, used = struct.unpack_from("<III", blob, off)
+        if sig != SIG:
+            continue
+        n = size if used >= size - 12 else 12 + used
+        ranges.append((REGION_EXYNOS + off, (n + 15) // 16 * 16))
+    if ranges:
+        put(md(ranges))
+    print("fetched %d of %d bytes" % (sum(n for _, n in ranges), REGION_SIZE_EXYNOS))
+    with open(RAW, "wb") as f:
+        f.write(blob)
+    show(bytes(blob), tail)
+    return True
+
+
 def fetch_ramoops(tail):
     """False if this bootloader has no such command: the stock one on sparrow."""
     if os.path.exists(RAW):
         os.unlink(RAW)
+    if os.path.basename(BUILD) == "exynos3250":
+        return fetch_md(tail)
     if fastboot("oem", "ramoops", "raw", check=False, quiet=True).returncode:
         return False
     fastboot("get_staged", RAW, quiet=True)
@@ -253,7 +326,9 @@ def main():
     )
     p.add_argument("--serial", "-s", help="fastboot serial (and adb serial unless --adb-serial)")
     p.add_argument("--adb-serial", help="the firmware's adb serial (asteroid-<board>)")
-    p.add_argument("--soc", help="the image of this SoC's build directory (omap3, bcm23550)")
+    p.add_argument(
+        "--soc", help="the image of this SoC's build directory (omap3, bcm23550, exynos3250)"
+    )
     p.add_argument(
         "--pstore",
         action="store_true",
@@ -273,6 +348,7 @@ def main():
         BUILD = os.path.join(ROOT, a.soc)
         IMG = os.path.join(BUILD, "asteroid.img")
         ELF = os.path.join(BUILD, "asteroid.elf")
+    exynos = os.path.basename(BUILD) == "exynos3250"
     if a.tail is None:
         a.tail = 300 if a.attach or a.pstore else 40
     if a.file:
@@ -295,7 +371,7 @@ def main():
         return
     if adb_online():
         subprocess.run(adb_cmd("reboot", "bootloader"), capture_output=True, timeout=20)
-        wait_for(True, 20, "come back to fastboot")
+        wait_for(True, 40 if exynos else 20, "come back to fastboot")
     else:
         wait_for(True, 10, "appear in fastboot")
     lk2nd()
