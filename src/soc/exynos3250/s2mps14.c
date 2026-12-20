@@ -1,0 +1,308 @@
+#include "asteroid.h"
+#include "s2mps14_rtc.h"
+#include "soc/max77836.h"
+
+#define BUS      0
+#define BUS_HZ   100000
+#define SDA      GPD1(0)
+#define SCL      GPD1(1)
+#define I2C_FUNC 2
+#define ADDR     0x66
+#define RTC_ADDR 0x06
+
+#define REG_ID       0x00
+#define REG_PWRONSRC 0x09 /* then what switched it off */
+#define REG_RTC_BUF  0x0c
+#define RTC_BUF_BT   BIT(2)
+#define REG_B2CTRL1  0x1b
+#define REG_B2CTRL2  0x1c
+#define REG_L1CTRL   0x23
+#define LDO_N        25
+#define LDO_EN_MASK  0xc0
+#define LDO_EN_ON    0xc0
+#define LDO_VSEL     0x3f
+
+#define RTC_CTRL      0x00
+#define RTC_UPDATE    0x02
+#define RTC_SEC       0x04
+#define RTC_RUDR      BIT(0)
+#define RTC_WUDR      BIT(4)
+#define RTC_UPDATE_MS 50
+#define RTC_REREAD_MS 60000
+
+static bool ready;
+static uint32_t errors;
+
+static int rd(uint8_t addr, uint8_t reg, uint8_t *v, unsigned n)
+{
+	int r = i2c_xfer(BUS, addr, &reg, 1, v, n);
+	errors += r != 0;
+	return r;
+}
+
+static int wr(uint8_t addr, uint8_t reg, const uint8_t *v, unsigned n)
+{
+	uint8_t b[1 + S2MPS14_RTC_N];
+	if (n > sizeof b - 1)
+		return I2C_REFUSED;
+	b[0] = reg;
+	for (unsigned i = 0; i < n; i++)
+		b[1 + i] = v[i];
+	int r = i2c_xfer(BUS, addr, b, n + 1, NULL, 0);
+	errors += r != 0;
+	return r;
+}
+
+static uint8_t chip(uint32_t addr)
+{
+	return addr >= 0x100 ? RTC_ADDR : ADDR;
+}
+
+uint8_t pmic_read(uint32_t addr)
+{
+	uint8_t v = 0;
+	if (ready && addr <= PMIC_ADDR_MAX)
+		rd(chip(addr), (uint8_t)addr, &v, 1);
+	return v;
+}
+
+void pmic_write(uint32_t addr, uint8_t val)
+{
+	if (ready && addr <= PMIC_ADDR_MAX)
+		wr(chip(addr), (uint8_t)addr, &val, 1);
+}
+
+static int update(uint8_t addr, uint8_t reg, uint8_t mask, uint8_t v)
+{
+	uint8_t old;
+	int r = rd(addr, reg, &old, 1);
+	if (!r) {
+		old = (uint8_t)((old & ~mask) | v);
+		r = wr(addr, reg, &old, 1);
+	}
+	return r;
+}
+
+static uint32_t ldo_step_uv(unsigned n, uint32_t *min_uv)
+{
+	switch (n) {
+	case 1:
+	case 2:
+	case 5:
+	case 6:
+	case 9:
+	case 10:
+	case 22:
+		*min_uv = 800000;
+		return 12500;
+	case 3:
+	case 4:
+	case 7:
+	case 11:
+	case 19:
+	case 20:
+	case 21:
+	case 23:
+		*min_uv = 800000;
+		return 25000;
+	default:
+		*min_uv = 1800000;
+		return 25000;
+	}
+}
+
+/* The rails the watch runs from; LDO10 to LDO12 also follow a pin. */
+static bool ldo_kept(unsigned n)
+{
+	return n <= 12 || n == 23;
+}
+
+int regulator_on(uint32_t id, uint32_t uv)
+{
+	if (id >= REGULATOR_MAX77836_LDO(1))
+		return max77836_ldo(id - REGULATOR_MAX77836_LDO(0), true, uv);
+	if (id == REGULATOR_S2MPS14_BT_32KHZ)
+		return ready ? update(ADDR, REG_RTC_BUF, RTC_BUF_BT, RTC_BUF_BT) : -1;
+	if (!ready || id < 1 || id > LDO_N || (id >= 10 && id <= 12))
+		return -1;
+	uint8_t mask = LDO_EN_MASK, v = LDO_EN_ON;
+	if (uv) {
+		uint32_t min, step = ldo_step_uv(id, &min);
+		if (uv < min || (uv - min) % step || (uv - min) / step > LDO_VSEL)
+			return -1;
+		mask |= LDO_VSEL;
+		v |= (uint8_t)((uv - min) / step);
+	}
+	return update(ADDR, (uint8_t)(REG_L1CTRL + id - 1), mask, v);
+}
+
+int regulator_off(uint32_t id)
+{
+	if (id >= REGULATOR_MAX77836_LDO(1))
+		return max77836_ldo(id - REGULATOR_MAX77836_LDO(0), false, 0);
+	if (id == REGULATOR_S2MPS14_BT_32KHZ)
+		return ready ? update(ADDR, REG_RTC_BUF, RTC_BUF_BT, 0) : -1;
+	if (!ready || id < 1 || id > LDO_N || ldo_kept(id))
+		return -1;
+	return update(ADDR, (uint8_t)(REG_L1CTRL + id - 1), LDO_EN_MASK, 0);
+}
+
+bool s2mps14_cpu_supply(uint8_t *sel)
+{
+	uint8_t v[2];
+	if (!ready || rd(ADDR, REG_B2CTRL1, v, sizeof v) || !(v[0] & LDO_EN_MASK))
+		return false;
+	*sel = v[1];
+	return true;
+}
+
+int s2mps14_cpu_supply_set(uint8_t sel)
+{
+	uint8_t got;
+	if (!ready)
+		return -1;
+	int r = wr(ADDR, REG_B2CTRL2, &sel, 1);
+	if (!r)
+		r = rd(ADDR, REG_B2CTRL2, &got, 1);
+	return r ? r : got == sel ? 0 : -7;
+}
+
+static uint32_t rtc_secs, rtc_ms, rtc_year;
+static bool rtc_have, rtc_chip, rtc_set;
+
+static bool rtc_fetch(void)
+{
+	uint8_t ctrl, r[S2MPS14_RTC_N];
+	if (!ready || rd(RTC_ADDR, RTC_CTRL, &ctrl, 1) ||
+	    update(RTC_ADDR, RTC_UPDATE, RTC_RUDR, RTC_RUDR))
+		return false;
+	delay_ms(1);
+	uint32_t secs, year;
+	if (rd(RTC_ADDR, RTC_SEC, r, sizeof r) || !s2mps14_rtc_decode(r, ctrl, &secs, &year))
+		return false;
+	rtc_secs = secs;
+	rtc_year = year;
+	rtc_ms = time_ms();
+	rtc_chip = ctrl & S2MPS14_RTC_CTRL_MODEL24;
+	rtc_have = true;
+	return true;
+}
+
+uint32_t rtc_read(void)
+{
+	if (ready && (!rtc_set || rtc_chip) && (!rtc_have || time_ms() - rtc_ms >= RTC_REREAD_MS))
+		rtc_fetch();
+	return rtc_secs + (time_ms() - rtc_ms) / 1000;
+}
+
+/* Never set, the chip starts over in 2013 in 12 hour mode. */
+bool rtc_valid(void)
+{
+	if (rtc_set)
+		return true;
+	rtc_read();
+	return rtc_have && rtc_chip && rtc_year > S2MPS14_RTC_UNSET_YEAR;
+}
+
+static int rtc_commit(uint8_t bits)
+{
+	int e = update(RTC_ADDR, RTC_UPDATE, bits, bits);
+	uint32_t t0 = time_ms();
+	uint8_t u = RTC_WUDR;
+	while (!e && (u & RTC_WUDR) && time_ms() - t0 < RTC_UPDATE_MS)
+		e = rd(RTC_ADDR, RTC_UPDATE, &u, 1);
+	return e ? e : u & RTC_WUDR ? -5 : 0;
+}
+
+static int rtc_store(uint32_t secs)
+{
+	uint8_t ctrl, r[S2MPS14_RTC_N];
+	int e = rd(RTC_ADDR, RTC_CTRL, &ctrl, 1);
+	if (!e && ctrl != S2MPS14_RTC_CTRL_MODEL24) {
+		ctrl = S2MPS14_RTC_CTRL_MODEL24;
+		e = wr(RTC_ADDR, RTC_CTRL, &ctrl, 1);
+		if (!e)
+			e = rtc_commit(RTC_WUDR | RTC_RUDR);
+	}
+	s2mps14_rtc_encode(secs, r);
+	if (!e)
+		e = wr(RTC_ADDR, RTC_SEC, r, sizeof r);
+	return e ? e : rtc_commit(RTC_WUDR);
+}
+
+void rtc_write(uint32_t secs)
+{
+	struct civil c;
+	civil_from_epoch(secs, &c);
+	bool fits = c.year >= S2MPS14_RTC_BASE_YEAR && c.year < S2MPS14_RTC_BASE_YEAR + 100;
+	int e = ready && fits ? rtc_store(secs) : -1;
+	if (e)
+		log_printf("rtc: not stored in the PMIC (%d), counting from the timer\n", e);
+	rtc_secs = secs;
+	rtc_year = c.year;
+	rtc_ms = time_ms();
+	rtc_have = rtc_set = true;
+	rtc_chip = !e;
+}
+
+static volatile bool key_edge;
+
+static void key_irq(unsigned n)
+{
+	key_edge = true;
+}
+
+bool power_key(void)
+{
+	return board->key_gpio[0] && !gpio_get(board->key_gpio[0]);
+}
+
+const char *power_key_name(void)
+{
+	return NULL;
+}
+
+void power_key_irq_init(void)
+{
+	unsigned pin = board->key_gpio[0];
+	if (!pin)
+		return;
+	gpio_config(pin, 0, GPIO_INPUT, GPIO_PULL_UP, 2);
+	gpio_irq_config(pin, GPIO_IRQ_EDGE_BOTH, key_irq);
+	gpio_irq_enable(pin, true);
+	wake_pin(pin, true, false);
+}
+
+bool power_key_irq(void)
+{
+	if (!key_edge)
+		return false;
+	key_edge = false;
+	return true;
+}
+
+bool s2mps14_init(void)
+{
+	if (i2c_init(BUS, SDA, SCL, I2C_FUNC, BUS_HZ))
+		return false;
+	uint8_t id, src[2], clk = 0;
+	if (rd(ADDR, REG_ID, &id, 1) || rd(ADDR, REG_PWRONSRC, src, 2)) {
+		log_printf("pmic: no S2MPS14 (%lu errors)\n", errors);
+		return false;
+	}
+	ready = true;
+	rd(ADDR, REG_RTC_BUF, &clk, 1);
+	log_printf("pmic: S2MPS14 id %02x, on by %02x, off by %02x, 32 kHz %02x\n", id, src[0],
+		   src[1], clk);
+	if (rtc_fetch())
+		log_printf("rtc: %lu, %s\n", rtc_secs,
+			   rtc_chip && rtc_year > S2MPS14_RTC_UNSET_YEAR ? "set" : "never set");
+	else
+		log_printf("rtc: PMIC clock not read\n");
+	return true;
+}
+
+bool s2mps14_present(void)
+{
+	return ready;
+}
