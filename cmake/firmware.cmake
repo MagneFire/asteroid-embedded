@@ -35,6 +35,12 @@ elseif(SOC STREQUAL bcm23550)
   set(SOC_SRCS ${SRCS_bcm23550})
   set(TUSB_PORT synopsys/dwc2)
   set(SOC_DEFS TUP_USBIP_DWC2 TUP_DCD_ENDPOINT_MAX=8 HAVE_COMPASS)
+elseif(SOC STREQUAL exynos3250)
+  set(CPU cortex-a7)
+  set(FPU neon-vfpv4)
+  set(SOC_SRCS ${SRCS_exynos3250})
+  set(TUSB_PORT synopsys/dwc2)
+  set(SOC_DEFS TUP_USBIP_DWC2 TUP_DCD_ENDPOINT_MAX=8)
 elseif(SOC STREQUAL apollo3)
   set(CPU cortex-m4)
   set(FPU fpv4-sp-d16)
@@ -50,7 +56,7 @@ elseif(SOC STREQUAL apollo3)
   # Panic locations name their files: keep the paths short.
   set(UI_RUSTFLAGS --remap-path-prefix=${CMAKE_SOURCE_DIR}/= --remap-path-prefix=$ENV{HOME}/.cargo/registry/src/=)
 else()
-  message(FATAL_ERROR "SOC=${SOC}: qcom, omap3, bcm23550, apollo3, host or sim")
+  message(FATAL_ERROR "SOC=${SOC}: qcom, omap3, bcm23550, exynos3250, apollo3, host or sim")
 endif()
 
 set(ARCH_FLAGS -mcpu=${CPU} ${ISA} -mfloat-abi=hard -mfpu=${FPU})
@@ -247,6 +253,14 @@ elseif(SOC STREQUAL bcm23550)
             --tags-addr 0x82000100 --cmdline androidboot.hardware=tetra -o asteroid.img
     COMMAND truncate -s +2048 asteroid.img
     DEPENDS ${B}/asteroid-tree.bin ${B}/ramdisk.bin tools/mkbootimg.py
+    VERBATIM)
+  add_custom_target(image ALL DEPENDS ${B}/asteroid.img)
+elseif(SOC STREQUAL exynos3250)
+  # u-boot refuses to copy a kernel from 8 MiB up; with this load address it runs in place.
+  add_custom_command(OUTPUT asteroid.img
+    COMMAND ${PYTHON} ${CMAKE_SOURCE_DIR}/tools/mkbootimg.py --kernel asteroid.bin --kernel-addr 0x10008000
+            --cmdline asteroid -o asteroid.img
+    DEPENDS ${B}/asteroid.bin tools/mkbootimg.py
     VERBATIM)
   add_custom_target(image ALL DEPENDS ${B}/asteroid.img)
 endif()

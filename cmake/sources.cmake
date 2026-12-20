@@ -86,6 +86,26 @@ set(SRCS_bcm23550 ${SRCS_ap}
   src/storage/emmc_bcm.c src/storage/sony_ta.c
   src/bt/bcm.c src/usb/dcd_dwc2_kona.c src/usb/port_dwc2_bcm.c)
 
+# rinato's Exynos 3250.
+set(SRCS_exynos3250 ${SRCS_ap}
+  src/soc/gic.c
+  src/soc/exynos3250/init.c src/soc/exynos3250/detect.c src/soc/exynos3250/timer.c
+  src/soc/exynos3250/wdt.c src/soc/exynos3250/reboot.c src/soc/exynos3250/reset_reason.c
+  src/soc/exynos3250/console.c src/soc/exynos3250/gpio.c src/soc/exynos3250/i2c.c
+  src/soc/exynos3250/clock.c src/soc/exynos3250/cpu_opp.c src/soc/exynos3250/unused.c
+  src/soc/exynos3250/cmu.c src/soc/exynos3250/mshc.c src/soc/exynos3250/mshc_clk.c
+  src/soc/exynos3250/uart.c src/soc/exynos3250/uart_div.c
+  src/soc/exynos3250/adc.c src/soc/exynos3250/batt_therm.c
+  src/soc/exynos3250/spi.c src/soc/exynos3250/spi_div.c
+  src/soc/exynos3250/s2mps14.c src/soc/exynos3250/s2mps14_rtc.c src/soc/exynos3250/board_rev.c
+  src/soc/i2c_gpio.c src/soc/max77836.c src/soc/charger_max77836.c src/soc/max17048.c
+  src/soc/gauge_max17048.c src/soc/exynos3250/sleep.c
+  src/soc/exynos3250/dsim.c src/soc/exynos3250/dsim_pkt.c
+  src/display/display_rinato.c src/display/s6e63j0x03.c src/board/rinato.c src/gpu/soft.c
+  src/input/mms128s.c src/input/mms128s_config.c src/input/touch_mms128s.c
+  src/sensors/hub_ssp.c src/sensors/ssp_proto.c src/sensors/pedometer.c src/sensors/raise.c
+  src/gpu/soft_compose.c src/usb/dcd_dwc2_exynos.c src/usb/port_dwc2_exynos.c src/bt/bcm.c)
+
 # The OPPO Watch's Apollo3 Blue microcontroller: no USB, eMMC or frame buffer; the store is in its
 # flash and the console goes over SWD.
 set(SRCS_apollo3

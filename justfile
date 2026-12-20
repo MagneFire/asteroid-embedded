@@ -26,9 +26,9 @@ beluga_resume := "echo 1 > /sys/devices/virtual/graphics/fb0/mdss_fb_disp_en_gpi
 
 # The images for the application-processor watches, side by side
 [parallel]
-default: (build "qcom") (build "omap3") (build "bcm23550")
+default: (build "qcom") (build "omap3") (build "bcm23550") (build "exynos3250")
 
-# One SoC's image (qcom, omap3, bcm23550 or apollo3); other -D flags, such as -DUI_LEAVE_OUT=, stay set
+# One SoC's image (qcom, omap3, bcm23550, exynos3250 or apollo3); other -D flags, such as -DUI_LEAVE_OUT=, stay set
 build soc *flags:
     cmake --preset {{soc}} {{settings}} {{flags}}
     cmake --build --preset {{soc}}
@@ -143,7 +143,7 @@ _beluga-write cmd image: _beluga-swdtool
     {{adb}} shell '{{beluga_quiet}}; /tmp/swdtool {{cmd}} /tmp/mcu-image; status=$?; {{beluga_resume}}; exit $status'
 
 # Check Python, format strings, C formatting and the Rust UI
-lint: lint-src (lint-ui "qcom") (lint-ui "omap3") (lint-ui "bcm23550") (lint-ui "apollo3") lint-textbench
+lint: lint-src (lint-ui "qcom") (lint-ui "omap3") (lint-ui "bcm23550") (lint-ui "exynos3250") (lint-ui "apollo3") lint-textbench
 
 lint-src:
     {{ruff}} check tools tests

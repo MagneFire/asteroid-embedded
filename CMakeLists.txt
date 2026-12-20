@@ -1,8 +1,8 @@
 cmake_minimum_required(VERSION 4.3)
 project(asteroid LANGUAGES C)
 
-set(SOC qcom CACHE STRING "The SoC to build for: qcom (APQ8026), omap3 (OMAP3630), bcm23550, apollo3 (Apollo3 Blue), host for the tests, or sim for the simulator")
-set_property(CACHE SOC PROPERTY STRINGS qcom omap3 bcm23550 apollo3 host sim)
+set(SOC qcom CACHE STRING "The SoC to build for: qcom (APQ8026), omap3 (OMAP3630), bcm23550, exynos3250, apollo3 (Apollo3 Blue), host for the tests, or sim for the simulator")
+set_property(CACHE SOC PROPERTY STRINGS qcom omap3 bcm23550 exynos3250 apollo3 host sim)
 option(UI_FAST "A UI built in half the time (thin LTO), larger and slower: not for measuring speed or power")
 set(TEST "" CACHE STRING "A fault test build: hang (stalls the main loop) or abort (takes a data abort)")
 option(ASLEEP_STATS "Count what wakes the watch while it is asleep")

@@ -81,6 +81,9 @@ jobs:
           - soc: bcm23550
             rust-target: armv7a-none-eabihf
             image: asteroid.img
+          - soc: exynos3250
+            rust-target: armv7a-none-eabihf
+            image: asteroid.img
           - soc: apollo3
             rust-target: thumbv7em-none-eabihf
             image: asteroid.bin
