@@ -30,7 +30,11 @@
 #define PWR_CTRL1            CMU(0x15020u)
 #define PWR_CTRL2            CMU(0x15024u)
 #define PWR_CTRL1_CLOCK_DOWN (3u << 8)
+#define PWR_CTRL1_RATIOS     (7u << 28 | 7u << 16)
+#define PWR_CTRL1_IDLE_ALL   0x3ffu
 #define PWR_CTRL2_CLOCK_UP   (3u << 24)
+#define PWR_CTRL2_STEPS      (0xffffu << 8 | 0x77u)
+#define PWR_CTRL2_STOCK      (100u << 16 | 10u << 8 | 1u << 4)
 #define SRC_ACP              0x10450300u
 #define SRC_MASK_ACP         0x10450304u
 #define EPLL_CON0            0x105c1114u
@@ -121,6 +125,7 @@ static const uint32_t sleep_masks[][2] = {
 static uint32_t cmu_kept[ARRAY_SIZE(cmu_regs)], sboot_kept[ARRAY_SIZE(cmu_sboot)], acp_mask_kept;
 
 static enum idle_level limit = IDLE_WFI;
+static bool clock_down_cleared;
 static uint32_t blocked_by, last_stat, last_stat2;
 static struct sleep_clock rtc_clock;
 
@@ -130,12 +135,6 @@ static struct {
 } aftr, asleep;
 
 static uint64_t line_aftr, line_asleep, line_t;
-
-bool cpu_idle_init(void)
-{
-	line_t = timer_count();
-	return true;
-}
 
 static void rmw(uint32_t reg, uint32_t clr, uint32_t set)
 {
@@ -169,10 +168,25 @@ static uint32_t blocked(bool sleep)
 	return idle_blocked(&state, sleep);
 }
 
+static void clock_down_set(bool on)
+{
+	uint32_t idle = on ? PWR_CTRL1_IDLE_ALL : PWR_CTRL1_IDLE_ALL & ~PWR_CTRL1_CLOCK_DOWN;
+	rmw(PWR_CTRL1, PWR_CTRL1_RATIOS | PWR_CTRL1_IDLE_ALL, PWR_CTRL1_RATIOS | idle);
+	rmw(PWR_CTRL2, PWR_CTRL2_STEPS | PWR_CTRL2_CLOCK_UP,
+	    PWR_CTRL2_STOCK | (on ? PWR_CTRL2_CLOCK_UP : 0));
+	clock_down_cleared = !on;
+}
+
+bool cpu_idle_init(void)
+{
+	clock_down_set(true);
+	line_t = timer_count();
+	return true;
+}
+
 static void pmu_setup(bool sleep)
 {
-	rmw(PWR_CTRL1, PWR_CTRL1_CLOCK_DOWN, 0);
-	rmw(PWR_CTRL2, PWR_CTRL2_CLOCK_UP, 0);
+	clock_down_set(false);
 	for (unsigned i = 0; i < ARRAY_SIZE(pmu_table); i++)
 		writel(sleep ? pmu_table[i].sleep : pmu_table[i].aftr, PMU(pmu_table[i].reg));
 	for (unsigned i = 0; i < ARRAY_SIZE(pmu_options); i++)
@@ -361,6 +375,7 @@ static bool sleep_enter(void)
 		timer_advance(sleep_catch_up(&rtc_clock, now, time_ms()));
 	unused_resume();
 	cpu_clock_resume();
+	clock_down_set(true);
 	wdt_unguard(armed);
 	boot_stage(BOOT_STAGE("up  "));
 	uint64_t spent = timer_count() - start;
@@ -384,6 +399,8 @@ void cpu_idle(bool deep)
 			done = sleep_enter();
 		if (!done && deep && limit >= IDLE_CORE && !(blocked_by = blocked(false)))
 			done = aftr_enter();
+		if (clock_down_cleared)
+			clock_down_set(true);
 		if (!done)
 			wfi();
 	}
