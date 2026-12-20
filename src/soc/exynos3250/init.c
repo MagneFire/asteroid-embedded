@@ -40,4 +40,5 @@ void soc_board_init(void)
 	cpu_clock_scale_init();
 	if (!board_assumed)
 		max77836_init();
+	unused_init();
 }
