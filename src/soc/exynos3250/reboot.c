@@ -36,6 +36,8 @@ static void __attribute__((noreturn)) reset_now(void)
 	irq_disable();
 	if (!reboot_for_fault)
 		usb_port_detach();
+	/* S-Boot runs at its own speed, on whatever the supply is at. */
+	cpu_clock_boot_supply();
 	dcache_clean_invalidate_all();
 	bool fastboot = reboot_to_bootloader || (reboot_for_fault && board->crash_to_fastboot);
 	writel(power_off ? 0 : SBOOT_REBOOT_MAGIC, PMU_INFORM(2));

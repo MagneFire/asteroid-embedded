@@ -2,6 +2,7 @@
 #include <string.h>
 #include "check.h"
 #include "batt_therm.h"
+#include "cpu_opp.h"
 #include "display/s6e63j0x03.h"
 #include "dsim_pkt.h"
 #include "mshc_clk.h"
@@ -144,6 +145,46 @@ static void brightness(void)
 	CHECK(s6e63j0x03_white(255, 2) == 0xff);
 }
 
+static void cpu_points(void)
+{
+	for (unsigned i = 0; i < CPU_OPPS; i++) {
+		const struct cpu_opp *o = &cpu_opps[i];
+		uint8_t sel;
+		CHECK(apll_hz(o->pms, 24000000) == o->mhz * 1000000u);
+		CHECK(!(o->pms & ~APLL_PMS_MASK) && !(o->div0 & ~DIV_CPU0_MASK));
+		CHECK(!(o->div0 & DIV_CPU0_CORES));
+		CHECK(cpu_opp_by_mhz(o->mhz) == o && cpu_opp_by_pms(o->pms | 0xa0000000u) == o);
+		CHECK(o->uv <= CPU_UV_MAX && buck_sel(o->uv, &sel) && buck_uv(sel) == o->uv);
+		CHECK(!i || (o[-1].mhz > o->mhz && o[-1].uv >= o->uv));
+		CHECK(o->mhz / ((o->div0 >> 16 & 7) + 1) <= 225);
+		for (unsigned j = 0; j < CPU_OPPS; j++) {
+			const struct cpu_opp *to = &cpu_opps[j];
+			uint32_t uv = cpu_opp_change_uv(o, to, &cpu_opps[0], CPU_UV_MAX),
+				 div = cpu_opp_change_div0(o, to);
+			CHECK(uv >= o->uv && uv >= to->uv && uv <= CPU_UV_MAX);
+			CHECK(cpu_opp_same_vco(o, to) || uv >= 1025000);
+			for (unsigned sh = 0; sh < 32; sh += 4)
+				CHECK((div >> sh & 0xf) >= (o->div0 >> sh & 0xf) &&
+				      (div >> sh & 0xf) >= (to->div0 >> sh & 0xf));
+		}
+	}
+	const struct cpu_opp *a = cpu_opp_by_mhz(800), *b = cpu_opp_by_mhz(200),
+			     *c = cpu_opp_by_mhz(300);
+	CHECK(a->uv == 1075000 && b->uv == 850000 && a->div0 == 0x01730010);
+	CHECK(cpu_opp_same_vco(a, b) && cpu_opp_change_uv(a, b, a, 1100000) == 1100000);
+	CHECK(!cpu_opp_same_vco(b, c) && cpu_opp_change_uv(b, c, a, 1100000) == 1025000);
+	CHECK(cpu_opp_uv(b, a, 1100000) == 950000 && cpu_opp_uv(b, a, 925000) == 925000);
+	CHECK(cpu_opp_uv(a, a, 1000000) == 1000000 && cpu_opp_uv(a, a, 1125000) == 1125000);
+	CHECK(cpu_opp_change_div0(b, c) == 0x01730010);
+	CHECK(!cpu_opp_by_mhz(1100) && !cpu_opp_by_pms(201u << 16 | 3 << 8 | 1));
+	CHECK(!apll_hz(0, 24000000));
+	uint8_t sel;
+	CHECK(buck_sel(850000, &sel) && sel == 0x48);
+	CHECK(buck_sel(1150000, &sel) && sel == 0x78);
+	CHECK(buck_sel(850001, &sel) && sel == 0x49);
+	CHECK(!buck_sel(1150001, &sel) && !buck_sel(399999, &sel));
+}
+
 static void thermistor(void)
 {
 	CHECK(batt_therm_decidegrees(0) == 800);
@@ -198,6 +239,7 @@ int main(void)
 	uart_clocks();
 	spi_clocks();
 	brightness();
+	cpu_points();
 	thermistor();
 	charge_limits();
 	if (failures)

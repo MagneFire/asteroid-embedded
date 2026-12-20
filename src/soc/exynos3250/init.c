@@ -14,6 +14,7 @@ void soc_memory_map(void)
 void soc_init(void)
 {
 	reboot_init();
+	cpu_clock_init();
 	mmu_init();
 	irq_ctrl_init();
 	timer_init();
@@ -36,6 +37,7 @@ void soc_board_init(void)
 	/* Before what can hang, for the watchdog's reset. */
 	if (board->crash_to_fastboot)
 		reboot_reason_fastboot();
+	cpu_clock_scale_init();
 	if (!board_assumed)
 		max77836_init();
 }
