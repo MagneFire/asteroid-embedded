@@ -439,6 +439,7 @@ struct board {
 		 * crystal), the host rates its 115200 and 3000000 really are; 0 if
 		 * they are right. */
 		uint32_t rom_baud, rom_fast;
+		bool uart_first;
 		/* Where the factory wrote the address, as xx:xx:xx:xx:xx:xx
 		 * text, if anywhere. */
 		const char *addr_part, *addr_path;
@@ -450,6 +451,7 @@ struct board {
 		bool (*addr_read)(uint8_t addr[6]);
 		const char *patch;
 		uint8_t sleep_mode[12]; /* the 0xfc27 parameters */
+		bool uart_clk_48m;
 		/* The SoC's own WCNSS core instead of a chip. */
 		bool wcnss;
 		/* Where it is loaded, WCNSS_8009_BASE to WCNSS_8009_END if not

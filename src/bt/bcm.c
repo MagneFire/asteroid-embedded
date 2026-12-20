@@ -32,6 +32,7 @@
 #define BCM_UPDATE_BAUD_RATE    0xfc18
 #define BCM_WRITE_SLEEP_MODE    0xfc27
 #define BCM_DOWNLOAD_MINIDRIVER 0xfc2e
+#define BCM_WRITE_UART_CLOCK    0xfc45
 #define BCM_LAUNCH_RAM          0xfc4e
 
 static bool dev_awake = true;
@@ -98,7 +99,13 @@ static int set_baud(uint32_t baud, uint32_t host)
 			 (uint8_t)(baud >> 8),
 			 (uint8_t)(baud >> 16),
 			 (uint8_t)(baud >> 24) };
-	int r = hci_cmd(BCM_UPDATE_BAUD_RATE, p, sizeof p, NULL, NULL, 1000);
+	int r;
+	if (board->bt.uart_clk_48m) {
+		uint8_t clk = 1;
+		if ((r = hci_cmd(BCM_WRITE_UART_CLOCK, &clk, 1, NULL, NULL, 1000)))
+			log_printf("bt: 48 MHz uart clock refused: %d\n", r);
+	}
+	r = hci_cmd(BCM_UPDATE_BAUD_RATE, p, sizeof p, NULL, NULL, 1000);
 	if (r)
 		return r;
 	return uart_set_baud(BT_UART, host);
@@ -195,7 +202,7 @@ int bt_start(const uint8_t *bdaddr, struct bt_info *info)
 	running = true;
 	uint32_t rom_baud = board->bt.rom_baud ? board->bt.rom_baud : BAUD_BOOT;
 	uint32_t rom_fast = board->bt.rom_fast ? board->bt.rom_fast : BAUD_FAST;
-	if (board->bt.rom_baud) {
+	if (board->bt.rom_baud || board->bt.uart_first) {
 		/* TX idle and RFR deasserted while the chip starts: with RFR
 		 * asserted it starts in autobaud mode, which takes no baud rate
 		 * change before the patch. */
