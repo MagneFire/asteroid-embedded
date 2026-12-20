@@ -68,8 +68,13 @@ static void asleep_line(uint32_t now)
 {
 	uint32_t pc, pcc, pcb;
 	cpu_idle_stats(&pc, &pcc, &pcb);
-	log_printf("power: asleep %lu s, %lu wakeups, %lu/%lu/%lu collapses, %s%s\n",
-		   (now - last) / 1000, power_wakeups(), pc, pcc, pcb, current(false), root_on());
+	char deep[128] = "";
+#ifdef SOC_IDLE_TEXT
+	cpu_idle_text(deep, sizeof deep);
+#endif
+	log_printf("power: asleep %lu s, %lu wakeups, %lu/%lu/%lu collapses, %s%s%s\n",
+		   (now - last) / 1000, power_wakeups(), pc, pcc, pcb, current(false), root_on(),
+		   deep);
 	log_printf("power: woke for %s\n", power_woke_by());
 	bt_transport_log();
 	last = now;
@@ -90,6 +95,10 @@ void stats_poll(uint32_t now, bool awake)
 		last = now;
 #ifdef SOC_ROOT_ON
 		cpu_idle_root_on(); /* the asleep line counts the asleep stretch only */
+#endif
+#ifdef SOC_IDLE_TEXT
+		char deep[128];
+		cpu_idle_text(deep, sizeof deep);
 #endif
 		uint32_t rx, tx, att, terr;
 		usb_stats(&rx, &tx);

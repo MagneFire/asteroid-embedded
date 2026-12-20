@@ -6,6 +6,7 @@
 #include "soc/exynos3250/cpu_opp.c"
 #include "display/s6e63j0x03.h"
 #include "dsim_pkt.h"
+#include "idle_block.h"
 #include "mshc_clk.h"
 #include "s2mps14_rtc.h"
 #include "spi_div.h"
@@ -319,6 +320,92 @@ static void cpu_points(void)
 	CHECK(!buck_sel(1150001, &sel) && !buck_sel(399999, &sel));
 }
 
+static void alarms(void)
+{
+	uint8_t encoded[S2MPS14_RTC_N], alarm[S2MPS14_RTC_N];
+	s2mps14_rtc_encode(1797695850, encoded);
+	s2mps14_rtc_alarm(1797695850, true, alarm);
+	for (unsigned i = 0; i < S2MPS14_RTC_N; i++)
+		CHECK(alarm[i] == (i == 3 ? 0 : (encoded[i] | 0x80)));
+	s2mps14_rtc_alarm(1797695850, false, alarm);
+	for (unsigned i = 0; i < S2MPS14_RTC_N; i++)
+		CHECK(!(alarm[i] & 0x80));
+}
+
+static void idle_blocks(void)
+{
+	char names[128];
+	const struct idle_state idle = { .pmic = true, .next_ms = 60000 };
+	CHECK(!idle_blocked(&idle, false) && !idle_blocked(&idle, true));
+	/* What stays on at all times does not count. */
+	struct idle_state test_state = idle;
+	test_state.gate_fsys = ~(1u << 13 | 1u << 5 | 3u);
+	test_state.gate_peril = ~(3u << 16);
+	CHECK(!idle_blocked(&test_state, true));
+
+	const struct {
+		struct idle_state state;
+		enum idle_block block;
+	} one[] = {
+		{ { .core1 = 3 }, BLOCK_CORE1 },
+		{ { .lcd0 = 7 }, BLOCK_LCD0 },
+		{ { .cam = 7 }, BLOCK_CAM },
+		{ { .mfc = 7 }, BLOCK_MFC },
+		{ { .g3d = 7 }, BLOCK_G3D },
+		{ { .isp = 1 }, BLOCK_ISP },
+		{ { .gate_fsys = 1u << 13 }, BLOCK_USB },
+		{ { .gate_fsys = 1u << 5 }, BLOCK_EMMC },
+		{ { .gate_fsys = 1u << 1 }, BLOCK_DMA },
+		{ { .gate_peril = 1u << 16 }, BLOCK_SPI },
+		{ { .uart_busy = true }, BLOCK_UART },
+	};
+
+	for (unsigned i = 0; i < sizeof one / sizeof *one; i++) {
+		CHECK(idle_blocked(&one[i].state, false) == 1u << one[i].block);
+		test_state = one[i].state;
+		test_state.pmic = true;
+		test_state.next_ms = SLEEP_MIN_MS;
+		CHECK(idle_blocked(&test_state, true) == 1u << one[i].block);
+	}
+	test_state = (struct idle_state){ .cable = true, .next_ms = SLEEP_MIN_MS - 1 };
+	CHECK(!idle_blocked(&test_state, false));
+	CHECK(idle_blocked(&test_state, true) ==
+	      (1u << BLOCK_SHORT | 1u << BLOCK_CABLE | 1u << BLOCK_PMIC));
+	idle_block_names(idle_blocked(&test_state, true), names, sizeof names);
+	CHECK(!strcmp(names, "short cable no-pmic"));
+	test_state = idle;
+	test_state.card_drops = true;
+	CHECK(!idle_blocked(&test_state, false) &&
+	      idle_blocked(&test_state, true) == 1u << BLOCK_CARD_SUPPLY);
+	idle_block_names(0, names, sizeof names);
+	CHECK(!strcmp(names, "nothing"));
+	char small[6];
+	idle_block_names(~0u, small, sizeof small);
+	CHECK(!strcmp(small, "core1"));
+}
+
+static void sleep_time(void)
+{
+	CHECK(sleep_secs(SLEEP_MIN_MS) == 2 && sleep_secs(60000) == 59 && sleep_secs(0) == 1);
+	struct sleep_clock anchor = { 0 };
+	CHECK(!sleep_catch_up(&anchor, 1000, 5));
+	sleep_anchor(&anchor, 1000, 500);
+	CHECK(sleep_catch_up(&anchor, 1060, 600) == 59900);
+	CHECK(!sleep_catch_up(&anchor, 1000, 1400) && !sleep_catch_up(&anchor, 900, 600));
+	uint32_t clock_ms = 500, real = 500;
+	for (unsigned i = 0; i < 1000; i++) {
+		sleep_anchor(&anchor, 1000 + real / 1000, clock_ms);
+		real += 59617;
+		clock_ms += sleep_catch_up(&anchor, 1000 + real / 1000, clock_ms);
+		CHECK(real - clock_ms < 1000 || clock_ms - real < 1000);
+	}
+	sleep_anchor(&anchor, 900000000, clock_ms);
+	CHECK(sleep_catch_up(&anchor, 900000060, clock_ms) == 60000);
+	sleep_anchor(&anchor, 5000, 0xffffff00u);
+	CHECK(sleep_catch_up(&anchor, 5010, 0x00000100u) == 10000 - 0x200);
+	CHECK(!sleep_catch_up(&anchor, 5000 + 30 * 3600, 0xffffff00u));
+}
+
 static void thermistor(void)
 {
 	CHECK(batt_therm_decidegrees(0) == 800);
@@ -377,6 +464,9 @@ int main(void)
 	calibration();
 	calibration_load();
 	cpu_points();
+	alarms();
+	idle_blocks();
+	sleep_time();
 	thermistor();
 	charge_limits();
 	if (failures)

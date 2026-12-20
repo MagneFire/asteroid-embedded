@@ -62,6 +62,47 @@ static void field(uint32_t reg, unsigned pin, unsigned width, uint32_t v)
 	writel((readl(reg) & ~mask) | (v << (pin * width) & mask), reg);
 }
 
+#define CON_PDN(bank) ((bank)->base + (bank)->off + 0x10u)
+#define PUD_PDN(bank) ((bank)->base + (bank)->off + 0x14u)
+
+enum {
+	PDN_LOW,
+	PDN_HIGH,
+	PDN_INPUT,
+	PDN_KEEP
+};
+
+/* Others are inputs pulled down. The eMMC keeps its enable, as it cannot start again. */
+static const struct {
+	uint8_t pin, count, state, pull;
+} sleep_pins[] = {
+	{ GPA0(0), 1, PDN_INPUT, GPIO_PULL_NONE }, /* Bluetooth's UART */
+	{ GPA0(1), 1, PDN_HIGH, GPIO_PULL_NONE },
+	{ GPA0(2), 1, PDN_INPUT, GPIO_PULL_NONE },
+	{ GPA0(3), 1, PDN_HIGH, GPIO_PULL_NONE },
+	{ GPA0(6), 2, PDN_INPUT, GPIO_PULL_NONE },
+	{ GPA1(2), 2, PDN_INPUT, GPIO_PULL_NONE },
+	{ GPD0(2), 2, PDN_INPUT, GPIO_PULL_NONE },
+	{ GPD1(0), 4, PDN_INPUT, GPIO_PULL_NONE },
+	{ GPE0(0), 1, PDN_KEEP, GPIO_PULL_NONE }, /* Bluetooth's enable */
+	{ GPE0(1), 1, PDN_KEEP, GPIO_PULL_DOWN }, /* the panel's reset */
+	{ GPE0(6), 1, PDN_LOW, GPIO_PULL_NONE },
+	{ GPE1(1), 1, PDN_KEEP, GPIO_PULL_NONE }, /* the PMIC's warm reset */
+	{ GPE1(7), 1, PDN_INPUT, GPIO_PULL_NONE },
+	{ GPE2(0), 3, PDN_INPUT, GPIO_PULL_NONE },
+	{ GPK0(0), 2, PDN_INPUT, GPIO_PULL_NONE },
+	{ GPK0(2), 1, PDN_KEEP, GPIO_PULL_NONE },
+	{ GPK0(3), 4, PDN_INPUT, GPIO_PULL_NONE },
+	{ GPIO_PIN(BANK_GPK1, 1), 1, PDN_INPUT, GPIO_PULL_NONE },
+	{ GPIO_PIN(BANK_GPK1, 3), 4, PDN_INPUT, GPIO_PULL_NONE },
+	{ GPIO_PIN(BANK_GPL0, 0), 4, PDN_INPUT, GPIO_PULL_NONE },
+	{ GPM4(0), 4, PDN_INPUT, GPIO_PULL_NONE },
+};
+
+static struct {
+	uint32_t con, dat, pud, drv, econ, emsk;
+} kept[BANK_COUNT];
+
 /* Drive levels 1x, 2x, 3x, 4x are codes 0, 2, 1, 3. */
 static uint32_t drive_code(unsigned ma)
 {
@@ -162,6 +203,54 @@ static void eint_irq(void)
 	}
 }
 
+/* The gpx banks keep their settings. */
+void gpio_sleep_save(void)
+{
+	for (unsigned k = BANK_GPA0; k < BANK_GPX0; k++) {
+		const struct bank *bank = &banks[k];
+		uint32_t all = (1u << (2 * bank->pins)) - 1;
+		kept[k].con = readl(CON(bank));
+		kept[k].dat = readl(DAT(bank));
+		kept[k].pud = readl(PUD(bank));
+		kept[k].drv = readl(DRV(bank));
+		if (bank->eint != NO_EINT) {
+			kept[k].econ = readl(ECON(bank));
+			kept[k].emsk = readl(EMSK(bank));
+		}
+		writel(all & 0xaaaau, CON_PDN(bank));
+		writel(all & 0x5555u, PUD_PDN(bank));
+	}
+	for (unsigned i = 0; i < ARRAY_SIZE(sleep_pins); i++)
+		for (unsigned offset = 0; offset < sleep_pins[i].count; offset++) {
+			unsigned pin = sleep_pins[i].pin + offset;
+			const struct bank *bank = &banks[pin / 8];
+			field(CON_PDN(bank), pin % 8, 2, sleep_pins[i].state);
+			field(PUD_PDN(bank), pin % 8, 2, sleep_pins[i].pull);
+		}
+}
+
+/* While the pads still hold what the sleep had them do. */
+void gpio_sleep_restore(void)
+{
+	for (unsigned k = BANK_GPA0; k < BANK_GPX0; k++) {
+		const struct bank *bank = &banks[k];
+		writel(kept[k].pud, PUD(bank));
+		writel(kept[k].drv, DRV(bank));
+		writel(kept[k].dat, DAT(bank));
+		writel(kept[k].con, CON(bank));
+		if (bank->eint != NO_EINT) {
+			writel(kept[k].econ, ECON(bank));
+			writel(kept[k].emsk, EMSK(bank));
+		}
+	}
+}
+
+void gpio_wake_clear(void)
+{
+	for (unsigned k = BANK_GPX0; k <= BANK_GPX3; k++)
+		writel(readl(EPND(&banks[k])), EPND(&banks[k]));
+}
+
 void gpio_irq_init(void)
 {
 }
@@ -210,6 +299,21 @@ void gpio_irq_ack(unsigned n)
 		writel(BIT(n % 8), EPND(b));
 }
 
+static uint32_t wake_masked = ~0u;
+
+uint32_t gpio_wake_mask(void)
+{
+	return wake_masked;
+}
+
 void wake_pin(unsigned pin, bool on, bool high)
 {
+	unsigned bank_index = pin / 8;
+	if (bank_index < BANK_GPX0 || bank_index > BANK_GPX3)
+		return;
+	uint32_t bit = BIT((bank_index - BANK_GPX0) * 8 + pin % 8);
+	uint32_t flags = irq_save();
+	wake_masked = on ? wake_masked & ~bit : wake_masked | bit;
+	writel(wake_masked, PMU_EINT_WAKEUP_MASK);
+	irq_restore(flags);
 }

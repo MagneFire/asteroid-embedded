@@ -100,7 +100,7 @@ set(SRCS_exynos3250 ${SRCS_ap}
   src/soc/exynos3250/spi.c src/soc/exynos3250/spi_div.c
   src/soc/exynos3250/s2mps14.c src/soc/exynos3250/s2mps14_rtc.c src/soc/exynos3250/board_rev.c
   src/soc/i2c_gpio.c src/soc/max77836.c src/soc/charger_max77836.c src/soc/max17048.c
-  src/soc/gauge_max17048.c src/soc/exynos3250/sleep.c
+  src/soc/gauge_max17048.c src/soc/exynos3250/sleep.c src/soc/exynos3250/idle_block.c src/soc/exynos3250/resume.S
   src/soc/exynos3250/dsim.c src/soc/exynos3250/dsim_pkt.c
   src/display/display_rinato.c src/display/s6e63j0x03.c src/board/rinato.c src/gpu/soft.c
   src/input/mms128s.c src/input/mms128s_config.c src/input/touch_mms128s.c

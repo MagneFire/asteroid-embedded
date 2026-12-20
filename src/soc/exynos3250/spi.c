@@ -108,6 +108,12 @@ static void setup(void)
 	gates(false);
 }
 
+void spi_resume(void)
+{
+	if (up)
+		setup();
+}
+
 int spi_init(unsigned port, const uint8_t pins[3], unsigned func, unsigned mode, uint32_t hz)
 {
 	if (port || mode > 3)

@@ -42,7 +42,10 @@ static void mct_write(uint32_t v, uint32_t reg, uint32_t wstat)
 		}
 }
 
-static uint64_t cnt_now(void)
+/* The counter stops and starts over in a sleep. */
+static uint64_t base, due;
+
+static uint64_t cnt_raw(void)
 {
 	uint32_t hi, lo;
 	do {
@@ -50,6 +53,11 @@ static uint64_t cnt_now(void)
 		lo = readl(G_CNT_L);
 	} while (readl(G_CNT_U) != hi);
 	return (uint64_t)hi << 32 | lo;
+}
+
+static uint64_t cnt_now(void)
+{
+	return cnt_raw() + base;
 }
 
 uint64_t timer_count(void)
@@ -107,11 +115,12 @@ static void arm_in(uint32_t ms)
 		uint32_t tcon = readl(G_TCON);
 		mct_write(tcon & ~TCON_COMP0_EN, G_TCON, WSTAT_TCON);
 		writel(INT_COMP0, G_INT_CSTAT);
-		uint64_t at = cnt_now() + counts;
+		uint64_t at = cnt_raw() + counts;
+		due = at + base;
 		mct_write((uint32_t)at, G_COMP0_L, WSTAT_COMP0_L);
 		mct_write((uint32_t)(at >> 32), G_COMP0_U, WSTAT_COMP0_U);
 		mct_write(tcon | TCON_COMP0_EN, G_TCON, WSTAT_TCON);
-		if (cnt_now() < at || (readl(G_INT_CSTAT) & INT_COMP0))
+		if (cnt_raw() < at || (readl(G_INT_CSTAT) & INT_COMP0))
 			return;
 		counts = MIN_COUNTS;
 	}
@@ -140,13 +149,36 @@ void timer_resume(void)
 {
 }
 
-void timer_init(void)
+uint32_t timer_left_ms(void)
+{
+	uint64_t now = cnt_now();
+	return due > now ? count_to(due - now, 1000) : 0;
+}
+
+static void start(void)
 {
 	writel(readl(CMU_GATE_IP_PERIR) | GATE_MCT, CMU_GATE_IP_PERIR);
 	uint32_t tcon = readl(G_TCON);
 	if (!(tcon & TCON_START))
 		mct_write(tcon | TCON_START, G_TCON, WSTAT_TCON);
 	writel(INT_COMP0, G_INT_ENB);
+}
+
+void timer_restart(uint64_t count)
+{
+	start();
+	base = count - cnt_raw();
+	arm_in(1);
+}
+
+void timer_advance(uint32_t elapsed_ms)
+{
+	base += (uint64_t)elapsed_ms * hz / 1000;
+}
+
+void timer_init(void)
+{
+	start();
 	arm_in(period_ms);
 	irq_attach(IRQ_MCT_G0, tick_irq);
 }

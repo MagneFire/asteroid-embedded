@@ -12,7 +12,9 @@ static unsigned char cmu[0x10000];
 uint8_t emmc_bounce[EMMC_XFER_BLOCKS * EMMC_BLOCK] __attribute__((aligned(64)));
 
 static uint32_t now, stop_status, card_status = 0x900;
-static unsigned resets, fifo_resets, pads;
+static unsigned resets, fifo_resets, pads, refused;
+/* A read someone else left running: nothing is taken until a reset. */
+static bool stuck;
 static bool busy;
 
 uint32_t time_us(void)
@@ -66,9 +68,16 @@ void writel(uint32_t v, uint32_t a)
 	if (p == &REG(CTRL)) {
 		resets += v & CTRL_RESET ? 1 : 0;
 		fifo_resets += v & CTRL_FIFO_RESET ? 1 : 0;
+		if (v & CTRL_RESET) {
+			stuck = false;
+			REG(CMD) &= ~CMD_START;
+		}
 		v = 0;
 	} else if (p == &REG(RINTSTS)) {
 		v = *p & ~v;
+	} else if (p == &REG(CMD) && stuck) {
+		refused++;
+		REG(RINTSTS) |= *p & CMD_START ? INT_HLE : INT_RXDR;
 	} else if (p == &REG(CMD)) {
 		if (!(v & CMD_UPD_CLK)) {
 			REG(RINTSTS) |= INT_CDONE | (v & CMD_DATA_EXP ? INT_DTO : 0) |
@@ -93,7 +102,23 @@ int main(void)
 {
 	struct emmc_info card = { 0 };
 	REG(VERID) = 0x260a;
+	stuck = true;
 	CHECK(!emmc_host_init(&card) && card.mci_version == 0x260a && pads == 11);
+
+	REG(CLKSEL) = REG(PWREN) = 0;
+	CHECK(!emmc_host_rest(true) && !emmc_host_rest(false) && REG(CLKSEL) == CLKSEL_SDR);
+
+	emmc_host_set_width(8);
+	uint32_t div = REG(CLKDIV);
+	CHECK(!emmc_host_rest(true));
+	stuck = true;
+	refused = 0;
+	REG(CTYPE) = REG(CLKSEL) = REG(UHS_REG) = REG(TMOUT) = REG(FIFOTH) = 0;
+	REG(INTMASK) = ~0u;
+	CHECK(!emmc_host_rest(false));
+	CHECK(REG(CTYPE) == CTYPE_8BIT && REG(CLKSEL) == CLKSEL_SDR && REG(UHS_REG) == UHS_18V &&
+	      REG(TMOUT) == TMOUT_MAX && REG(FIFOTH) == FIFOTH_SET && !REG(INTMASK));
+	CHECK(REG(CLKDIV) == div && REG(PWREN) == 1 && REG(CLKENA) == (CLKEN_ON | CLKEN_LOW_PWR));
 
 	stop_status = 0x900;
 	CHECK(!send(25, 4, false) && !send(18, 4, true));

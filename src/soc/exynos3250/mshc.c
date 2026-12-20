@@ -396,6 +396,7 @@ void emmc_host_set_width(unsigned bits)
 	wr(ctype, CTYPE);
 }
 
+/* A system sleep can leave the settings in place and a read running. */
 int emmc_host_rest(bool on)
 {
 	if (on) {
@@ -405,6 +406,5 @@ int emmc_host_rest(bool on)
 		return 0;
 	}
 	gates(true);
-	sclk_setup();
-	return clock_apply() ? 0 : -10;
+	return core_setup() && clock_apply() ? 0 : -10;
 }

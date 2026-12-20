@@ -189,6 +189,14 @@ static void go(void)
 	wr(UINTM, UINT_ALL & ~(UINT_RX | UINT_ERR));
 }
 
+void uart_resume(void)
+{
+	if (uart.up) {
+		setup();
+		go();
+	}
+}
+
 /* RXD, TXD, then CTS and RTS with flow control. */
 int uart_init(unsigned n, unsigned first_gpio, unsigned func, uint32_t baud, bool flow)
 {

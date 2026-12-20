@@ -11,7 +11,7 @@
 #define WTCON_RESET    BIT(0)
 #define WTCON_COUNT    (WTCON_PRESCALE | WTCON_DIV128 | WTCON_ENABLE)
 
-#define COUNT_MAX  0xffffu
+#define COUNT_MAX  WDT_COUNT_MAX
 #define MEASURE_MS 20
 
 static void (*bark_fn)(void);
@@ -52,6 +52,13 @@ void wdt_tick(void)
 		bark_fn();
 }
 
+static void reset_passes(bool on)
+{
+	uint32_t set = on ? 0 : PMU_SYS_WDTRESET;
+	writel((readl(PMU_WDT_RESET_DISABLE) & ~PMU_SYS_WDTRESET) | set, PMU_WDT_RESET_DISABLE);
+	writel((readl(PMU_WDT_RESET_MASK) & ~PMU_SYS_WDTRESET) | set, PMU_WDT_RESET_MASK);
+}
+
 void wdt_arm(uint32_t bark, uint32_t bite, void (*fn)(void))
 {
 	writel(readl(CMU_GATE_IP_PERIR) | GATE_WDT, CMU_GATE_IP_PERIR);
@@ -66,10 +73,50 @@ void wdt_arm(uint32_t bark, uint32_t bite, void (*fn)(void))
 	writel(bite_counts, WTDAT);
 	wdt_feed();
 	writel(WTCON_COUNT | WTCON_RESET, WTCON);
-	writel(readl(PMU_WDT_RESET_DISABLE) & ~PMU_SYS_WDTRESET, PMU_WDT_RESET_DISABLE);
-	writel(readl(PMU_WDT_RESET_MASK) & ~PMU_SYS_WDTRESET, PMU_WDT_RESET_MASK);
+	reset_passes(true);
 	armed = true;
 	irq_restore(flags);
+}
+
+static void count_from(uint32_t counts)
+{
+	writel(counts, WTDAT);
+	writel(counts, WTCNT);
+	writel(WTCON_COUNT | WTCON_RESET, WTCON);
+}
+
+bool wdt_armed(void)
+{
+	return armed;
+}
+
+void wdt_guard(void)
+{
+	count_from(COUNT_MAX);
+}
+
+uint32_t wdt_guard_ms(void)
+{
+	return COUNT_MAX * 1000u / hz;
+}
+
+/* The block may come back from the sleep counting. */
+void wdt_sleep(void)
+{
+	writel(0, WTCON);
+	reset_passes(false);
+}
+
+void wdt_unguard(bool was_armed)
+{
+	reset_passes(true);
+	armed = was_armed;
+	if (!armed) {
+		writel(0, WTCON);
+		return;
+	}
+	count_from(bite_counts);
+	wdt_feed();
 }
 
 void wdt_stop(void)

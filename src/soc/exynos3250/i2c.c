@@ -106,6 +106,13 @@ int i2c_init(unsigned n, unsigned sda, unsigned scl, unsigned func, uint32_t bus
 	return 0;
 }
 
+void i2c_resume(void)
+{
+	for (unsigned bus_index = 0; bus_index < HW_BUSES; bus_index++)
+		if (buses[bus_index].ready)
+			hw_setup(bus_index, &buses[bus_index], false);
+}
+
 static bool wait_pend(unsigned n)
 {
 	uint32_t t0 = time_us();

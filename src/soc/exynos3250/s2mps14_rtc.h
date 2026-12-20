@@ -14,4 +14,6 @@ bool s2mps14_rtc_decode(const uint8_t r[S2MPS14_RTC_N], uint8_t ctrl, uint32_t *
 			uint32_t *year);
 /* The PM bit is set past noon, as the chip itself does. */
 void s2mps14_rtc_encode(uint32_t secs, uint8_t r[S2MPS14_RTC_N]);
+#define S2MPS14_RTC_ALARM_ON 0x80
+void s2mps14_rtc_alarm(uint32_t secs, bool on, uint8_t regs[S2MPS14_RTC_N]);
 #endif

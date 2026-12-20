@@ -300,6 +300,33 @@ bool cpu_clock_boot_supply(void)
 	return false;
 }
 
+bool cpu_clock_suspend(void)
+{
+	return !fast || (go(fast) && cpu_clock_boot_supply());
+}
+
+void cpu_clock_resume(void)
+{
+	if (!fast || stuck)
+		return;
+	const struct cpu_opp *opp = cpu_opp_by_pms(readl(APLL_CON0));
+	if (!opp || MUX_CORE(readl(MUX_STAT_CPU)) != MUX_CORE_APLL ||
+	    (readl(DIV_CPU0) & DIV_CPU0_CORES)) {
+		stuck = true;
+		fail("resume", fast);
+		return;
+	}
+	now = opp;
+	if (!scaled) {
+		if (opp != fast)
+			log_printf("clock: back at %u MHz, was %u\n", opp->mhz, fast->mhz);
+		fast = opp;
+		return;
+	}
+	ema(EMA_SCALED);
+	apply();
+}
+
 void cpu_clock_command(const char *args, say_fn say)
 {
 	uint32_t mhz;

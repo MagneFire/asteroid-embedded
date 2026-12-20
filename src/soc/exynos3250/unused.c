@@ -121,6 +121,13 @@ void core1_stop(void)
 	said = true;
 }
 
+/* The PMU only goes into the sleep with both cores powered. */
+bool core1_start(void)
+{
+	writel(readl(CORE1_CONFIG) | CORE1_PWR | CORE1_AUTO_WAKE, CORE1_CONFIG);
+	return wait_status(CORE1_STATUS, CORE1_PWR, CORE1_PWR, CORE_US);
+}
+
 static bool domain_set(const struct domain *d, bool on)
 {
 	for (unsigned i = 0; i < ARRAY_SIZE(d->clocks) && d->clocks[i].reg; i++)
@@ -165,6 +172,12 @@ static uint32_t clocked_off(void)
 			rmw(gates[i].reg, gates[i].bits, 0);
 	}
 	return left;
+}
+
+void unused_resume(void)
+{
+	if (off)
+		clocked_off();
 }
 
 static void all_off(void)

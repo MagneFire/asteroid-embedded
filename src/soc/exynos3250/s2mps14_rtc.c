@@ -37,3 +37,12 @@ void s2mps14_rtc_encode(uint32_t secs, uint8_t r[S2MPS14_RTC_N])
 	r[5] = (uint8_t)c.month;
 	r[6] = (uint8_t)(c.year - S2MPS14_RTC_BASE_YEAR);
 }
+
+void s2mps14_rtc_alarm(uint32_t secs, bool on, uint8_t regs[S2MPS14_RTC_N])
+{
+	s2mps14_rtc_encode(secs, regs);
+	regs[3] = 0;
+	for (unsigned i = 0; on && i < S2MPS14_RTC_N; i++)
+		if (i != 3)
+			regs[i] |= S2MPS14_RTC_ALARM_ON;
+}

@@ -10,7 +10,12 @@
 #define ADDR     0x66
 #define RTC_ADDR 0x06
 
+#define IRQ_PIN GPX0(7)
+
 #define REG_ID       0x00
+#define REG_INT1     0x01
+#define REG_INT1M    0x04
+#define INT2_ALARM0  BIT(2)
 #define REG_PWRONSRC 0x09 /* then what switched it off */
 #define REG_RTC_BUF  0x0c
 #define RTC_BUF_BT   BIT(2)
@@ -20,11 +25,13 @@
 #define LDO_N        25
 #define LDO_EN_MASK  0xc0
 #define LDO_EN_ON    0xc0
+#define LDO_EN_PWREN 0x40
 #define LDO_VSEL     0x3f
 
 #define RTC_CTRL      0x00
 #define RTC_UPDATE    0x02
 #define RTC_SEC       0x04
+#define RTC_ALARM0    0x0b
 #define RTC_RUDR      BIT(0)
 #define RTC_WUDR      BIT(4)
 #define RTC_UPDATE_MS 50
@@ -245,6 +252,70 @@ void rtc_write(uint32_t secs)
 	rtc_chip = !e;
 }
 
+bool rtc_refresh(uint32_t *secs)
+{
+	if (!rtc_fetch() || !rtc_chip)
+		return false;
+	*secs = rtc_secs;
+	return true;
+}
+
+/* The alarm only has to pull the PMIC's interrupt line down. */
+static void alarm_irq(unsigned pin)
+{
+}
+
+static bool alarm_line(void)
+{
+	static const uint8_t masks[3] = { 0xff, (uint8_t)~INT2_ALARM0, 0xff };
+	uint8_t seen[3];
+	static bool set_up;
+	if (!set_up) {
+		if (wr(ADDR, REG_INT1M, masks, sizeof masks))
+			return false;
+		gpio_config(IRQ_PIN, 0, GPIO_INPUT, GPIO_PULL_UP, 2);
+		gpio_irq_config(IRQ_PIN, GPIO_IRQ_EDGE_FALLING, alarm_irq);
+		gpio_irq_enable(IRQ_PIN, true);
+		wake_pin(IRQ_PIN, true, false);
+		set_up = true;
+	}
+	return !rd(ADDR, REG_INT1, seen, sizeof seen) && gpio_get(IRQ_PIN);
+}
+
+/* Read first, as the chip takes the time back from its registers with the alarm's. */
+bool s2mps14_alarm(uint32_t in_s, uint32_t *now)
+{
+	uint32_t rtc_now;
+	uint8_t regs[S2MPS14_RTC_N], seen[3];
+	if (!rtc_refresh(&rtc_now))
+		return false;
+	s2mps14_rtc_alarm(rtc_now + in_s, in_s != 0, regs);
+	if (wr(RTC_ADDR, RTC_ALARM0, regs, sizeof regs) || rtc_commit(RTC_WUDR | RTC_RUDR))
+		return false;
+	if (!in_s)
+		return !rd(ADDR, REG_INT1, seen, sizeof seen);
+	*now = rtc_now;
+	return alarm_line();
+}
+
+/* The card driver cannot start the card again, so these stay on. */
+static const uint8_t card_ldos[] = { 4, 11, 12 };
+static bool card_drops;
+
+static void card_supplies_read(uint8_t *ctrl)
+{
+	card_drops = false;
+	for (unsigned i = 0; i < ARRAY_SIZE(card_ldos); i++)
+		if (rd(ADDR, (uint8_t)(REG_L1CTRL + card_ldos[i] - 1), &ctrl[i], 1) ||
+		    (ctrl[i] & LDO_EN_MASK) == LDO_EN_PWREN)
+			card_drops = true;
+}
+
+bool s2mps14_card_drops(void)
+{
+	return card_drops;
+}
+
 static volatile bool key_edge;
 
 static void key_irq(unsigned n)
@@ -294,6 +365,10 @@ bool s2mps14_init(void)
 	rd(ADDR, REG_RTC_BUF, &clk, 1);
 	log_printf("pmic: S2MPS14 id %02x, on by %02x, off by %02x, 32 kHz %02x\n", id, src[0],
 		   src[1], clk);
+	uint8_t card[ARRAY_SIZE(card_ldos)];
+	card_supplies_read(card);
+	if (card_drops)
+		log_printf("pmic: the card's supplies would drop in the sleep\n");
 	if (rtc_fetch())
 		log_printf("rtc: %lu, %s\n", rtc_secs,
 			   rtc_chip && rtc_year > S2MPS14_RTC_UNSET_YEAR ? "set" : "never set");

@@ -70,7 +70,15 @@
 
 #define XUSBXTI_HZ 24000000u
 
+/* Where the secure side and S-Boot look for the resume address. */
+#define SYSRAM_NS         0x0205f000
+#define SYSRAM_SLEEP_FLAG 0x0c
+#define SYSRAM_AFTR_FLAG  0x20
+#define WDT_COUNT_MAX     0xffff
+#define WDT_CON_GUARD     0xff39
+
 #define SOC_SOFT_COMPOSE 1
+#define SOC_GIC_SAVE     1
 
 #define RAMOOPS_CONSOLE_BASE RAMOOPS_BASE
 #define RAMOOPS_CONSOLE_SIZE 0x10000u
@@ -149,11 +157,40 @@ bool s2mps14_cpu_supply(uint8_t *sel);
 int s2mps14_cpu_supply_set(uint8_t sel);
 void unused_init(void);
 void unused_command(const char *args, say_fn say);
+void unused_resume(void);
 bool core1_off(void);
 void core1_stop(void);
+bool core1_start(void);
 uint32_t domains_on(void);
+bool rtc_refresh(uint32_t *secs);
+bool s2mps14_alarm(uint32_t in_s, uint32_t *now);
+bool s2mps14_card_drops(void);
+uint32_t timer_left_ms(void);
+void timer_restart(uint64_t count);
+void timer_advance(uint32_t elapsed_ms);
+bool wdt_armed(void);
+void wdt_guard(void);
+uint32_t wdt_guard_ms(void);
+/* Its reset stays masked until resume.S or wdt_unguard. */
+void wdt_sleep(void);
+void wdt_unguard(bool was_armed);
+void gpio_sleep_save(void);
+void gpio_sleep_restore(void);
+uint32_t gpio_wake_mask(void);
+void gpio_wake_clear(void);
+void i2c_resume(void);
+void spi_resume(void);
+void uart_resume(void);
+void gic_save(void);
+void gic_restore(void);
+#define SOC_IDLE_STATUS 1
+void cpu_idle_status(say_fn say);
+#define SOC_IDLE_TEXT 1
+void cpu_idle_text(char *buf, size_t size);
 void cpu_clock_scale_init(void);
 bool cpu_clock_boot_supply(void);
+bool cpu_clock_suspend(void);
+void cpu_clock_resume(void);
 void cpu_clock_command(const char *args, say_fn say);
 uint32_t cmu_mpll_hz(void);
 uint32_t cmu_mpll_pre_hz(void);
