@@ -13,6 +13,7 @@ while the OPPO Watch can also run on its Apollo3 Blue Cortex-M4 coprocessor.
 | `qcom` | APQ8026 / APQ8009(W) | Huawei Watch (`sturgeon`), ASUS ZenWatch 2 (`sparrow`), Moto 360 2015 (`smelt`), LG G Watch (`dory`), LG G Watch R (`lenok`), TicWatch Pro (`catfish`), ASUS ZenWatch 3 (`swift`), LG Watch W7 (`narwhal`), Huawei Watch 2 (`sawfish`), Skagen Falster 2 (`ray`), Fossil Gen 4 (`firefish`), OPPO Watch 41 mm & 46 mm (`beluga-ap`) | `build/qcom/asteroid.img` |
 | `omap3` | TI OMAP3630 | Moto 360 2014 (`minnow`) | `build/omap3/asteroid.img` |
 | `bcm23550` | Broadcom BCM23550 | Sony SmartWatch 3 (`tetra`) | `build/bcm23550/asteroid.img` |
+| `exynos3250` | Samsung Exynos 3250 | Samsung Gear 2 (`rinato`) | `build/exynos3250/asteroid.img` |
 | `apollo3` | Ambiq Apollo3 Blue | OPPO Watch 41 mm & 46 mm (`beluga`) | `build/apollo3/asteroid.bin` |
 
 ## Build
@@ -29,8 +30,8 @@ Each SoC has a CMake preset and separate build directory.
 Run `just --list` to see all available recipes.
 
 ```sh
-just                           # build qcom, omap3, and bcm23550 in parallel
-just build omap3               # build a single SoC (qcom, omap3, bcm23550, or apollo3)
+just                           # build qcom, omap3, bcm23550, and exynos3250 in parallel
+just build omap3               # build a single SoC (qcom, omap3, bcm23550, exynos3250, or apollo3)
 just UI_FAST=ON build qcom     # faster UI build (thin LTO, larger binary)
 just TEST=hang build qcom      # hang the main loop (watchdog test)
 just TEST=abort build qcom     # trigger a data abort (fault-record test)
@@ -54,7 +55,8 @@ Corrosion and linked into the firmware.
 Layout sizes are relative to the screen dimensions so the same build works on
 different display sizes.
 `qcom` uses the Adreno A3xx driver, `omap3` (`minnow`) uses the PowerVR SGX
-driver, and `bcm23550` (`tetra`) and `apollo3` (`beluga`) use CPU rendering.
+driver, and `bcm23550` (`tetra`), `exynos3250` (`rinato`), and `apollo3`
+(`beluga`) use CPU rendering.
 
 No vendor firmware is included in the images.
 On application-processor targets, GPU microcode, Bluetooth patches or
@@ -64,10 +66,10 @@ each board table).
 
 ## Run
 
-### Application-processor targets (`qcom`, `omap3`, `bcm23550`)
+### Application-processor targets (`qcom`, `omap3`, `bcm23550`, `exynos3250`)
 
-Boot into fastboot, or let `tools/run.py` reboot a running firmware using
-`adb`:
+Boot into fastboot (on `rinato`, via U-Boot in the boot partition), or let
+`tools/run.py` reboot a running firmware using `adb`:
 
 ```sh
 just run                                                # build qcom, fastboot boot, show log
