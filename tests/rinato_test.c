@@ -2,6 +2,7 @@
 #include <string.h>
 #include "check.h"
 #include "batt_therm.h"
+#include "board_rev.h"
 #include "cpu_opp.h"
 #include "display/s6e63j0x03.h"
 #include "dsim_pkt.h"
@@ -43,6 +44,15 @@ static void rtc(void)
 
 	s2mps14_rtc_encode(1709165100 - 600, r);
 	CHECK(r[2] == 23 + 0x40 && r[4] == 28 && r[5] == 2 && r[6] == 24);
+}
+
+static void straps(void)
+{
+	CHECK(board_rev((const unsigned[]){ 0, 1, 1, 0 }) == 6);
+	CHECK(board_rev((const unsigned[]){ 1, 0, 0, 0 }) == 1);
+	CHECK(board_rev((const unsigned[]){ 0, 0, 0, 1 }) == BOARD_REV_NEO);
+	CHECK(board_rev((const unsigned[]){ 1, 1, 1, 1 }) == 15);
+	CHECK(board_rev((const unsigned[]){ 0, 2, 0, 0 }) == 2);
 }
 
 static void packets(void)
@@ -233,6 +243,7 @@ static void charge_limits(void)
 int main(void)
 {
 	rtc();
+	straps();
 	packets();
 	replies();
 	emmc_clocks();

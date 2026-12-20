@@ -802,7 +802,7 @@ struct board {
 extern const struct board board_sturgeon, board_sparrow, board_smelt, board_catfish, board_minnow,
 	board_dory, board_lenok, board_swift, board_narwhal, board_sawfish, board_beluga,
 	board_beluga_41, board_beluga_ap, board_beluga_ap_41, board_tetra, board_ray,
-	board_firefish;
+	board_firefish, board_rinato, board_rinato_neo;
 /* The watch this is, set by board_detect before anything uses it. */
 extern const struct board *board;
 extern const char *board_detected_by;
