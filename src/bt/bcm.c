@@ -2,14 +2,16 @@
  * the wake lines, their polarity and the MPM pin come from board.h).
  * Power: REG_ON low 30 ms, then high. Sleep handshake: the host drives
  * BT_WAKE, the chip drives HOST_WAKE, each asserted at the board's active
- * level. Bring-up: reset at 115200, switch to the fast rate, download the
- * minidriver, send the .hcd file's records (each a vendor command, the
- * last one launches the patch), back to 115200 while the patched firmware
- * boots, reset, fast rate again, optional BD_ADDR, the board's sleep mode
- * parameters. */
+ * level. BT_WAKE is asserted while the host sends and until a second
+ * after; HOST_WAKE only keeps the host awake. Bring-up: reset at 115200,
+ * switch to the fast rate, download the minidriver, send the .hcd file's
+ * records (each a vendor command, the last one launches the patch), back
+ * to 115200 while the patched firmware boots, reset, fast rate again,
+ * optional BD_ADDR, the board's sleep mode parameters. */
 #include <string.h>
 #include "asteroid.h"
 #include "bt.h"
+#include "sched.h"
 
 #define GPIO_BT_UART      (board->bt.gpio)
 #define FUNC_BT_UART      (board->bt.func)
@@ -157,10 +159,20 @@ static int fail(struct bt_info *info, const char *what, int r)
 	return r ? r : -1;
 }
 
+static bool host_wake_run(uint32_t now)
+{
+	bt_lpm_poll();
+	return false;
+}
+
+static struct sched_task host_wake_task = { .name = "bt host wake", .run = host_wake_run };
+static bool host_wake_task_added;
+
 static void host_wake_irq(unsigned n)
 {
 	gpio_irq_ack(n);
-	bt_tx_activity();
+	if (host_wake_task_added)
+		sched_post(&host_wake_task);
 }
 
 #ifdef SOC_WCNSS
@@ -281,9 +293,9 @@ int bt_start(const uint8_t *bdaddr, struct bt_info *info)
 		rx, tx, uerr, pkts, herr);
 	dev_awake = true;
 	tx_t = time_ms();
-	gpio_irq_config(GPIO_BT_HOST_WAKE,
-			HOST_WAKE_ACTIVE ? GPIO_IRQ_EDGE_RISING : GPIO_IRQ_EDGE_FALLING,
-			host_wake_irq);
+	if (!host_wake_task_added)
+		host_wake_task_added = sched_add(&host_wake_task);
+	gpio_irq_config(GPIO_BT_HOST_WAKE, GPIO_IRQ_EDGE_BOTH, host_wake_irq);
 	gpio_irq_enable(GPIO_BT_HOST_WAKE, true);
 	wake_pin(MPM_PIN_HOST_WAKE, true, HOST_WAKE_ACTIVE);
 	return 0;
@@ -335,8 +347,6 @@ void bt_tx_activity(void)
 
 void bt_lpm_poll(void)
 {
-	if (running && host_wake_asserted())
-		bt_tx_activity();
 	if (running && dev_awake && time_ms() - tx_t >= DEV_WAKE_IDLE_MS && uart_idle(BT_UART)) {
 		gpio_set(GPIO_BT_DEV_WAKE, !DEV_WAKE_ACTIVE);
 		dev_awake = false;

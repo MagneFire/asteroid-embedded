@@ -139,6 +139,7 @@ host_test(board SOURCES src/board/detect.c ${QCOM_BOARD_SRCS} src/sensors/m4_pro
        ${B}/panel-beluga.dtb ${B}/memory.dtb ${B}/memory-32.dtb)
 host_test(bleif SOURCES src/bt/bleif_proto.c src/bt/apollo3_ble_patch.c)
 host_test(bt_adv SOURCES src/bt/adv.c)
+host_test(bcm SOC exynos3250 SOURCES src/bt/bcm.c src/sched.c OPTIONS -Wno-constant-logical-operand)
 host_test(hr SOURCES src/sensors/hr.c)
 host_test(raise SOURCES src/sensors/raise.c)
 host_test(pedometer SOURCES src/sensors/pedometer.c)
