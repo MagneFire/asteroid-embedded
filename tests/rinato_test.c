@@ -6,6 +6,7 @@
 #include "dsim_pkt.h"
 #include "mshc_clk.h"
 #include "s2mps14_rtc.h"
+#include "spi_div.h"
 #include "uart_div.h"
 
 #define MODEL24 S2MPS14_RTC_CTRL_MODEL24
@@ -115,6 +116,21 @@ static void uart_clocks(void)
 	CHECK(!uart_baud_div(100000000, 1, &div, &frac, &got));
 }
 
+static void spi_clocks(void)
+{
+	uint32_t ratio, pre, got;
+	CHECK(spi_clk_div(400000000, 5000000, &ratio, &pre, &got) && ratio == 3 && pre == 9 &&
+	      got == 5000000);
+	CHECK(spi_clk_div(400000000, 50000000, &ratio, &pre, &got) && pre == 0 && got == 50000000);
+	CHECK(spi_clk_div(400000000, 7000000, &ratio, &pre, &got) && pre == 7 && got == 6250000);
+	CHECK(spi_clk_div(24000000, 5000000, &ratio, &pre, &got) && ratio == 0 && pre == 2 &&
+	      got == 4000000);
+	CHECK(spi_clk_div(4000000000u, 5000000, &ratio, &pre, &got) == false);
+	CHECK(!spi_clk_div(400000000, 100000, &ratio, &pre, &got));
+	CHECK(!spi_clk_div(400000000, 0, &ratio, &pre, &got));
+	CHECK(!spi_clk_div(0, 5000000, &ratio, &pre, &got));
+}
+
 static void brightness(void)
 {
 	CHECK(s6e63j0x03_gamma(51) == s6e63j0x03_gamma(0));
@@ -180,6 +196,7 @@ int main(void)
 	replies();
 	emmc_clocks();
 	uart_clocks();
+	spi_clocks();
 	brightness();
 	thermistor();
 	charge_limits();

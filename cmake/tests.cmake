@@ -161,6 +161,7 @@ host_test(charger_max77836 SOC exynos3250 SOURCES src/soc/exynos3250/batt_therm.
 host_test(i2c_gpio SOC exynos3250 SOURCES src/soc/i2c_gpio.c)
 host_test(rinato SOC exynos3250 SOURCES src/soc/exynos3250/s2mps14_rtc.c
           src/soc/exynos3250/dsim_pkt.c src/soc/exynos3250/mshc_clk.c src/soc/exynos3250/uart_div.c
+          src/soc/exynos3250/spi_div.c
           src/soc/exynos3250/batt_therm.c src/display/s6e63j0x03.c src/civil.c)
 host_test(max17048 SOURCES src/soc/max17048.c)
 host_test(battery_pm660 BUILTINS SOURCES src/soc/qcom/pm660_charge.c src/soc/charge_policy.c)
