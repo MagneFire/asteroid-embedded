@@ -275,7 +275,7 @@ struct battery_driver {
 
 extern const struct battery_driver battery_pmic, battery_pmic_gauge, battery_max17050,
 	battery_pmic_max17050, battery_smb231, battery_fan54511, battery_mp2661, battery_adc,
-	battery_bcmpmu, battery_pm660;
+	battery_bcmpmu, battery_pm660, battery_max77836;
 extern const struct touch_driver touch_rmi4, touch_it7260, touch_mxt, touch_fts, touch_hx852x,
 	touch_tma525, touch_raydium;
 extern const struct hub_driver hub_stm32, hub_em7184, hub_m4, hub_nanohub, hub_lis3dsh, hub_lsm6ds3,

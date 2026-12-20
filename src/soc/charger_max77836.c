@@ -1,0 +1,315 @@
+#include "asteroid.h"
+#include "power.h"
+#include "soc/charge_policy.h"
+#include "soc/max77836.h"
+#include "batt_therm.h"
+
+#define ADDR          MAX77836_MUIC_ADDR
+#define POLL_MS       60000
+#define CABLE_POLL_MS 1000
+#define EMPTY_MV      3400
+#define EMPTY_POLLS   2
+#define TEMP_MS       30000
+/* The policy's own limits are another cell's. */
+#define ROOM_TEMP 250
+
+static bool ready, configured, cable_now, cable_told, on, eoc, full_told, poll_soon, fault,
+	temp_stop = true;
+static uint8_t status3;
+static uint32_t poll_t, errors, empty_polls, temp_t;
+static int temp;
+static struct charge_policy policy;
+static struct batt_limit limit = { .unread = 1 };
+
+static int check(const struct board_reg *s)
+{
+	uint8_t v;
+	uint8_t mask = s->mask ? s->mask : 0xff;
+	int r = max77836_read(ADDR, s->reg, &v, 1);
+	if (!r && (v & mask) != s->value) {
+		log_printf("charger: reg %02x reads %02x, wrote %02x\n", s->reg, v, s->value);
+		r = -5;
+	}
+	return r;
+}
+
+static bool switch_told, back_told;
+
+static bool switch_to(bool want)
+{
+	int r = max77836_update(ADDR, MAX77836_CHGCTRL2, MAX77836_CHGCTRL2_ON,
+				want ? MAX77836_CHGCTRL2_ON : 0);
+	if (r) {
+		errors++;
+		if (!switch_told)
+			log_printf("charger: not switched %s (%d)\n", want ? "on" : "off", r);
+		switch_told = true;
+		return false;
+	}
+	switch_told = false;
+	on = want;
+	return true;
+}
+
+/* STATUS3 reads CGMBC with the switch off too. */
+static void keep_off(void)
+{
+	uint8_t v;
+	if (on || max77836_read(ADDR, MAX77836_CHGCTRL2, &v, 1) || !(v & MAX77836_CHGCTRL2_ON))
+		return;
+	if (!back_told)
+		log_printf("charger: on by itself (chgctrl2 %02x), switching off\n", v);
+	back_told = true;
+	switch_to(false);
+}
+
+static bool configure(void)
+{
+	int r = 0;
+	for (unsigned i = 0; !r && i < board->charger.setup_n; i++) {
+		const struct board_reg *s = &board->charger.setup[i];
+		r = max77836_update(ADDR, s->reg, s->mask ? s->mask : 0xff, s->value);
+	}
+	for (unsigned i = 0; !r && i < board->charger.setup_n; i++)
+		r = check(&board->charger.setup[i]);
+	if (r) {
+		errors++;
+		log_printf("charger: setup failed (%d), charging off\n", r);
+	}
+	return !r;
+}
+
+static bool set_up(void)
+{
+	return (configured || !on || switch_to(false)) && configure();
+}
+
+static bool gauge(struct hub_gauge *g)
+{
+	return board->fuel_gauge && board->fuel_gauge->read(g);
+}
+
+static void max77836_chg_init(void)
+{
+	if (!max77836_present() || !board->charger.setup_n) {
+		log_printf("charger: no MAX77836\n");
+		return;
+	}
+	ready = on = true;
+	configured = set_up();
+	if (board->fuel_gauge && !board->fuel_gauge->init())
+		log_printf("charger: no fuel gauge\n");
+	cable_now = cable_told = vbus_present();
+	log_printf("charger: MAX77836 %s, cable %u\n", configured ? "set up" : "not set up",
+		   cable_now);
+	poll_soon = true;
+}
+
+static void check_empty(const struct hub_gauge *g)
+{
+	if (cable_now || (g->percent && g->mv >= EMPTY_MV)) {
+		empty_polls = 0;
+		return;
+	}
+	if (++empty_polls < EMPTY_POLLS)
+		return;
+	log_printf("charger: battery empty (%lu %%, %lu mV), powering off\n", g->percent, g->mv);
+	power_off_arm();
+	reboot();
+}
+
+static const char *temp_text(void)
+{
+	static char s[24];
+	unsigned t = (unsigned)(temp < 0 ? -temp : temp);
+	if (limit.unread)
+		return "no temperature";
+	snprintf(s, sizeof s, "%s%u.%u C%s", temp < 0 ? "-" : "", t / 10, t % 10,
+		 limit.hot  ? ", too hot" :
+		 limit.cold ? ", too cold" :
+			      "");
+	return s;
+}
+
+static void temperature(uint32_t now, bool changed)
+{
+	if (!changed && !limit.unread && now - temp_t < TEMP_MS)
+		return;
+	temp_t = now;
+	struct batt_limit was = limit;
+	if (changed)
+		limit.hot = limit.cold = false;
+	bool read = pmic_battery_temp(&temp);
+	temp_stop = batt_limit_step(&limit, read, temp);
+	if (limit.hot != was.hot || limit.cold != was.cold || !limit.unread != !was.unread)
+		log_printf("charger: %s, charging %s\n", temp_text(),
+			   temp_stop ? "held off" : "allowed");
+	if (read && board->fuel_gauge && board->fuel_gauge->host_temp)
+		board->fuel_gauge->host_temp(temp);
+}
+
+static void decide(uint32_t now, bool have, const struct hub_gauge *g)
+{
+	struct charge_input in = {
+		.now_ms = now,
+		.valid = have,
+		.temp = ROOM_TEMP,
+		.percent = have ? g->percent : 0,
+		.mv = have ? g->mv : 0,
+	};
+	bool stop = charge_policy_step(&policy, &in);
+	bool want = configured && have && cable_now && !stop && !fault && !temp_stop;
+	for (unsigned i = 0; want && !on && i < board->charger.setup_n; i++)
+		if (check(&board->charger.setup[i]))
+			want = configured = false;
+	if (want != on && switch_to(want))
+		log_printf("charger: charging %s (%lu %%, %lu mV%s)\n", want ? "on" : "off",
+			   in.percent, in.mv,
+			   !have           ? ", gauge not believed" :
+			   policy.complete ? ", complete" :
+					     "");
+}
+
+static void max77836_chg_poll(void)
+{
+	if (!ready)
+		return;
+	uint32_t now = time_ms();
+	poll_soon = false;
+	poll_t = now;
+	bool c = vbus_present(), changed = c != cable_now;
+	cable_now = c;
+	if (changed) {
+		full_told = back_told = false;
+		configured = set_up();
+	} else if (!configured) {
+		configured = set_up();
+	}
+	keep_off();
+	bool read = !max77836_read(ADDR, MAX77836_STATUS3, &status3, 1);
+	errors += !read;
+	bool f = !read || (status3 & (MAX77836_STATUS3_OVP | MAX77836_STATUS3_CHGERR));
+	if (f != fault)
+		log_printf("charger: %s (status3 %02x%s)\n",
+			   f ? "fault, charging off" : "fault gone", status3,
+			   read ? "" : ", not read");
+	fault = f;
+	temperature(now, changed);
+	eoc = on && read && (status3 & MAX77836_STATUS3_EOC);
+	if (board->fuel_gauge) {
+		board->fuel_gauge->poll(changed);
+		if (eoc && !full_told && board->fuel_gauge->set_full) {
+			full_told = true;
+			board->fuel_gauge->set_full();
+		}
+	}
+	struct hub_gauge g;
+	bool have = gauge(&g);
+	decide(now, have, &g);
+	if (board->fuel_gauge && board->fuel_gauge->charging)
+		board->fuel_gauge->charging(on && !eoc);
+	if (have)
+		check_empty(&g);
+}
+
+static uint32_t poll_ms(void)
+{
+	return cable_now || !configured ? CABLE_POLL_MS : POLL_MS;
+}
+
+static uint32_t max77836_chg_next_ms(void)
+{
+	if (!ready)
+		return UINT32_MAX;
+	if (poll_soon)
+		return 1;
+	uint32_t now = time_ms(), gone = now - poll_t, wait = poll_ms();
+	struct hub_gauge g;
+	if (!power_awake() && !cable_now && configured && !empty_polls && gauge(&g)) {
+		uint32_t empty = charge_empty_wait_ms(g.percent, g.ua, board->charger.cell_mah);
+		wait = empty > wait ? empty : wait;
+	}
+	return gone >= wait ? 1 : wait - gone;
+}
+
+static uint32_t max77836_chg_percent(void)
+{
+	struct hub_gauge g;
+	return gauge(&g) ? g.percent : 50;
+}
+
+static bool max77836_chg_charging(void)
+{
+	return ready && on && cable_now && !eoc;
+}
+
+static bool max77836_chg_cable(void)
+{
+	return max77836_present() && vbus_present();
+}
+
+static bool max77836_chg_usb(void)
+{
+	return max77836_usb();
+}
+
+static void max77836_chg_cable_irq_init(void)
+{
+	vbus_irq_init();
+}
+
+static bool max77836_chg_cable_irq(void)
+{
+	if (vbus_irq() && ready)
+		max77836_chg_poll();
+	bool changed = cable_now != cable_told;
+	cable_told = cable_now;
+	return changed;
+}
+
+static uint32_t max77836_chg_mv(void)
+{
+	struct hub_gauge g;
+	return gauge(&g) ? g.mv : 0;
+}
+
+static int32_t max77836_chg_ua(void)
+{
+	struct hub_gauge g;
+	return gauge(&g) ? g.ua : 0;
+}
+
+static uint32_t max77836_chg_ua_age_ms(void)
+{
+	struct hub_gauge g;
+	return gauge(&g) ? time_ms() - g.t_ms : UINT32_MAX;
+}
+
+static const char *max77836_chg_status(void)
+{
+	static char s[144];
+	struct hub_gauge g = { 0 };
+	bool have = gauge(&g);
+	snprintf(
+		s, sizeof s,
+		"cable %u usb %u charging %u eoc %u status3 %02x, %s, %s %lu%% %lu mV, %lu+%lu errors",
+		cable_now, max77836_usb(), max77836_chg_charging(), eoc, status3, temp_text(),
+		have ? "gauge" : "no gauge", have ? g.percent : 0, g.mv, errors, max77836_errors());
+	return s;
+}
+
+const struct battery_driver battery_max77836 = {
+	.init = max77836_chg_init,
+	.poll = max77836_chg_poll,
+	.next_ms = max77836_chg_next_ms,
+	.percent = max77836_chg_percent,
+	.charging = max77836_chg_charging,
+	.cable = max77836_chg_cable,
+	.usb = max77836_chg_usb,
+	.cable_irq_init = max77836_chg_cable_irq_init,
+	.cable_irq = max77836_chg_cable_irq,
+	.mv = max77836_chg_mv,
+	.ua = max77836_chg_ua,
+	.ua_age_ms = max77836_chg_ua_age_ms,
+	.status = max77836_chg_status,
+};
