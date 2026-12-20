@@ -279,7 +279,7 @@ extern const struct battery_driver battery_pmic, battery_pmic_gauge, battery_max
 extern const struct touch_driver touch_rmi4, touch_it7260, touch_mxt, touch_fts, touch_hx852x,
 	touch_tma525, touch_raydium, touch_mms128s;
 extern const struct hub_driver hub_stm32, hub_em7184, hub_m4, hub_nanohub, hub_lis3dsh, hub_lsm6ds3,
-	hub_lsm6dso, hub_mpu6515, hub_icm40604, hub_em7180, hub_xpro, hub_snshub;
+	hub_lsm6dso, hub_mpu6515, hub_icm40604, hub_em7180, hub_xpro, hub_snshub, hub_ssp;
 extern const struct motor_driver motor_drv2605, motor_pm8226, motor_ldo, motor_gp_pwm, motor_aw8624,
 	motor_audioh;
 extern const struct backlight_driver backlight_lm3535, backlight_lm3530, backlight_lm36272,
@@ -654,7 +654,7 @@ struct board {
 		uint8_t mpm;
 		/* A line of the hub's that is kept low. */
 		uint8_t hold_low;
-		/* A supply the hub needs on before it starts, 0 for none. */
+		/* A supply the hub needs to start (rinato: for its heart rate sensor), 0 for none. */
 		uint8_t ldo;
 		uint32_t ldo_uv;
 		/* An SPI hub: its QUP and chip select, and the mode lines with
