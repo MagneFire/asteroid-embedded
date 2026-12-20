@@ -315,6 +315,11 @@ bool usb_port_resting(void)
 	return resting;
 }
 
+const char *usb_port_rest_note(void)
+{
+	return "";
+}
+
 bool usb_port_connected(void)
 {
 	bool vbus = vbus_present() || (!resting && (readl(OTGCTL) & CTL_OTGSTAT2));

@@ -17,6 +17,9 @@ bool usb_port_connected(void);
  * on. Nothing may touch the controller until usb_port_restore. */
 bool usb_port_rest(void);
 bool usb_port_resting(void);
+/* What the last rest got wrong on the way, for its log line; "" or
+ * ", what". */
+const char *usb_port_rest_note(void);
 /* From rest back to where the stack can start; 0 or what failed, with
  * the block at rest again where it could not be reached. */
 const char *usb_port_restore(void);

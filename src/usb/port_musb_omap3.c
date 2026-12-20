@@ -173,6 +173,11 @@ bool usb_port_resting(void)
 	return resting;
 }
 
+const char *usb_port_rest_note(void)
+{
+	return "";
+}
+
 /* The controller has no bit for it: a host that has spoken to the
  * device and not suspended the bus since. */
 bool usb_port_connected(void)

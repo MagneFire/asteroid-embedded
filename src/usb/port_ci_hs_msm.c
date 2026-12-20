@@ -192,14 +192,14 @@ static void usb_clocks_gate(void)
 		writel(readl(GCC(chip->usb_phy_cfg_cbcr)) & ~1u, GCC(chip->usb_phy_cfg_cbcr));
 }
 
+static bool misc_a_left;
+
 bool usb_port_rest(void)
 {
-	bool phcd =
-		!ulpi_write(ULPI_MISC_A_CLR, ULPI_MISC_A_VBUSVLDEXTSEL | ULPI_MISC_A_VBUSVLDEXT);
-	if (phcd) {
-		writel(readl(USB_PORTSC) | PORTSC_PHCD, USB_PORTSC);
-		phcd = bits_wait(USB_PORTSC, PORTSC_PHCD, PORTSC_PHCD);
-	}
+	misc_a_left =
+		ulpi_write(ULPI_MISC_A_CLR, ULPI_MISC_A_VBUSVLDEXTSEL | ULPI_MISC_A_VBUSVLDEXT);
+	writel(readl(USB_PORTSC) | PORTSC_PHCD, USB_PORTSC);
+	bool phcd = bits_wait(USB_PORTSC, PORTSC_PHCD, PORTSC_PHCD);
 #if defined(TEST_USB_NO_LPM)
 	/* The first attempt only, so the second one on unplugging works. */
 	static bool refused;
@@ -234,6 +234,11 @@ bool usb_port_rest(void)
 bool usb_port_resting(void)
 {
 	return usb_clocks_off;
+}
+
+const char *usb_port_rest_note(void)
+{
+	return misc_a_left ? ", misc_a not cleared" : "";
 }
 
 const char *usb_port_restore(void)

@@ -374,9 +374,10 @@ static void usb_collapse(const char *why)
 	irq_mask(USB_IRQ);
 	usb_down = true;
 	rest_gave_up = !usb_port_rest();
-	log_printf("usb: %s, %s\n", why,
+	log_printf("usb: %s, %s%s\n", why,
 		   rest_gave_up ? "phy did not enter low power mode, clocks left on" :
-				  "phy in low power mode");
+				  "phy in low power mode",
+		   usb_port_rest_note());
 }
 
 /* The stack starts the controller as it initialises; the session wiring
