@@ -13,6 +13,7 @@ struct touch;
 struct max17050_model;
 struct max17055_model;
 struct stc3117_cell;
+struct max17048_cell;
 struct pm660_cell;
 struct m4_variant;
 struct tsl258x_profile;
@@ -176,6 +177,7 @@ struct gauge_driver {
 	/* A full cell's charge shown as 100 %, for a charger that ends the
 	 * charge on its own. */
 	void (*set_full)(void);
+	void (*charging)(bool on);
 };
 
 /* A sensor of whether the watch is worn, apart from the hub: its start,
@@ -285,7 +287,7 @@ extern const struct backlight_driver backlight_lm3535, backlight_lm3530, backlig
 extern const struct light_driver light_tsl2584, light_tsl258x, light_m4, light_nanohub,
 	light_al3320, light_bh1721, light_xpro, light_ltr308, light_snshub;
 extern const struct wear_driver wear_sx932x, wear_pah8011;
-extern const struct gauge_driver gauge_stc3117, gauge_bq27421, gauge_max17050;
+extern const struct gauge_driver gauge_stc3117, gauge_bq27421, gauge_max17050, gauge_max17048;
 extern const struct hands_driver hands_sop716;
 extern const struct crown_driver crown_paj9124, crown_pat9126;
 extern const uint8_t fossil_brightness_levels[21][21];
@@ -559,6 +561,7 @@ struct board {
 		const struct stc3117_cell *cell;
 		/* A PM660's cell. */
 		const struct pm660_cell *pm660_cell;
+		const struct max17048_cell *cell_17048;
 		/* USB power reaches the gauge's side of the cell, so what
 		 * it learned with USB in is thrown away when USB goes. */
 		bool usb_disturbs;

@@ -156,6 +156,7 @@ host_test(exynos_reset SOC exynos3250 SOURCES src/soc/exynos3250/reset_reason.c)
 host_test(i2c_gpio SOC exynos3250 SOURCES src/soc/i2c_gpio.c)
 host_test(rinato SOC exynos3250 SOURCES src/soc/exynos3250/s2mps14_rtc.c
           src/civil.c)
+host_test(max17048 SOURCES src/soc/max17048.c)
 host_test(battery_pm660 BUILTINS SOURCES src/soc/qcom/pm660_charge.c src/soc/charge_policy.c)
 host_test(swd BUILTINS NO_HOST_H SOURCES src/lib/swd.c)
 host_test(swd_box BUILTINS NO_HOST_H SOURCES src/lib/swd_box.c src/lib/swd.c)
