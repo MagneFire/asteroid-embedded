@@ -1,0 +1,333 @@
+#include "asteroid.h"
+#include "uart_div.h"
+
+#define ULCON    0x00
+#define UCON     0x04
+#define UFCON    0x08
+#define UMCON    0x0c
+#define UTRSTAT  0x10
+#define UERSTAT  0x14
+#define UFSTAT   0x18
+#define UMSTAT   0x1c
+#define UTXH     0x20
+#define URXH     0x24
+#define UBRDIV   0x28
+#define UFRACVAL 0x2c
+#define UINTP    0x30
+#define UINTM    0x38
+
+#define ULCON_8N1     0x03
+#define UCON_RX_IRQ   BIT(0)
+#define UCON_TX_IRQ   BIT(2)
+#define UCON_RX_ERR   BIT(6)
+#define UCON_RX_TO    BIT(7)
+#define UCON_RX_LEVEL BIT(8)
+#define UCON_TX_LEVEL BIT(9)
+#define UCON_ON \
+	(UCON_RX_IRQ | UCON_TX_IRQ | UCON_RX_ERR | UCON_RX_TO | UCON_RX_LEVEL | UCON_TX_LEVEL)
+#define UFCON_ENABLE     BIT(0)
+#define UFCON_RESET      (BIT(1) | BIT(2))
+#define UFCON_RX_TRIG    (1u << 4) /* a quarter of the FIFO */
+#define UFCON_TX_TRIG    (1u << 8)
+#define UMCON_RTS        BIT(0)
+#define UMCON_AFC        BIT(4)
+#define UMCON_AFC_AT     (1u << 5) /* RTS drops with an eighth of the FIFO left */
+#define UTRSTAT_TX_EMPTY BIT(2)
+#define UERSTAT_OVERRUN  BIT(0)
+#define UFSTAT_RX_COUNT  0xffu
+#define UFSTAT_RX_FULL   BIT(8)
+#define UFSTAT_TX_FULL   BIT(24)
+#define UMSTAT_CTS       BIT(0)
+#define UINT_RX          BIT(0)
+#define UINT_ERR         BIT(1)
+#define UINT_ALL         0xfu
+
+#define CMU_SRC_PERIL0      (CMU_BASE + 0xc250u)
+#define CMU_SRC_MASK_PERIL0 (CMU_BASE + 0xc350u)
+#define CMU_DIV_PERIL0      (CMU_BASE + 0xc550u)
+#define CMU_DIV_STAT_PERIL0 (CMU_BASE + 0xc650u)
+#define CMU_GATE_SCLK_PERIL (CMU_BASE + 0xc850u)
+#define SEL_MPLL_PRE        6u
+#define SCLK_MAX_HZ         100000000u
+
+#define TX_TIMEOUT_MS    1000
+#define DRAIN_TIMEOUT_MS 100
+#define RING             4096u
+#define FIFO_SIZE        256u
+
+static struct uart {
+	bool up, flow, held;
+	uint32_t clk_hz, div, frac;
+	uint8_t first_gpio, func;
+	uint8_t ring[RING];
+	volatile uint32_t head, tail;
+	uint32_t rx, tx, overruns, errors, dropped;
+} uart;
+
+static struct uart *get(unsigned n)
+{
+	return !n && uart.up ? &uart : NULL;
+}
+
+static uint32_t rd(uint32_t reg)
+{
+	return readl(UART_BASE(0) + reg);
+}
+
+static void wr(uint32_t reg, uint32_t v)
+{
+	writel(v, UART_BASE(0) + reg);
+}
+
+static void put(struct uart *u, uint8_t c)
+{
+	uint32_t next = (u->head + 1) % RING;
+	if (next == u->tail) {
+		u->dropped++;
+		return;
+	}
+	u->ring[u->head] = c;
+	barrier();
+	u->head = next;
+	u->rx++;
+}
+
+static unsigned rx_level(void)
+{
+	uint32_t st = rd(UFSTAT);
+	return st & UFSTAT_RX_FULL ? FIFO_SIZE : st & UFSTAT_RX_COUNT;
+}
+
+static void drain(void)
+{
+	for (unsigned k = rx_level(); k; k = rx_level())
+		while (k--)
+			put(&uart, (uint8_t)rd(URXH));
+}
+
+static void service(void)
+{
+	uint32_t pend = rd(UINTP);
+	if (pend & UINT_ERR) {
+		uint32_t err = rd(UERSTAT);
+		if (err & UERSTAT_OVERRUN)
+			uart.overruns++;
+		else if (err)
+			uart.errors++;
+	}
+	drain();
+	wr(UINTP, pend);
+}
+
+static void set_lines(void)
+{
+	wr(UMCON, uart.held ? 0 : uart.flow ? UMCON_AFC | UMCON_AFC_AT | UMCON_RTS : UMCON_RTS);
+}
+
+static void gates(bool on)
+{
+	uint32_t flags = irq_save();
+	uint32_t ip = readl(CMU_GATE_IP_PERIL), sclk = readl(CMU_GATE_SCLK_PERIL);
+	writel(on ? ip | GATE_UART(0) : ip & ~GATE_UART(0), CMU_GATE_IP_PERIL);
+	writel(on ? sclk | BIT(0) : sclk & ~BIT(0), CMU_GATE_SCLK_PERIL);
+	irq_restore(flags);
+}
+
+static uint32_t sclk_setup(void)
+{
+	uint32_t got, ratio = uart_sclk_ratio(cmu_mpll_pre_hz(), SCLK_MAX_HZ, &got);
+	uint32_t flags = irq_save();
+	writel((readl(CMU_SRC_PERIL0) & ~0xfu) | SEL_MPLL_PRE, CMU_SRC_PERIL0);
+	writel(readl(CMU_SRC_MASK_PERIL0) | BIT(0), CMU_SRC_MASK_PERIL0);
+	writel((readl(CMU_DIV_PERIL0) & ~0xfu) | ratio, CMU_DIV_PERIL0);
+	irq_restore(flags);
+	uint32_t t0 = time_us();
+	while (readl(CMU_DIV_STAT_PERIL0) & BIT(0))
+		if (time_us() - t0 > 1000) {
+			log_printf("uart0: sclk divider still changing, stat %08lx\n",
+				   readl(CMU_DIV_STAT_PERIL0));
+			break;
+		}
+	return got;
+}
+
+static bool tx_drained(void)
+{
+	uint32_t t0 = time_ms();
+	while (!(rd(UTRSTAT) & UTRSTAT_TX_EMPTY))
+		if (time_ms() - t0 > DRAIN_TIMEOUT_MS)
+			return false;
+	return true;
+}
+
+static void pins(const struct uart *u, bool on)
+{
+	unsigned count = u->flow ? 4 : 2;
+	for (unsigned i = 0; i < count; i++)
+		gpio_config(u->first_gpio + i, on ? u->func : 0, GPIO_INPUT,
+			    on ? GPIO_PULL_NONE : GPIO_PULL_DOWN, 2);
+}
+
+static void setup(void)
+{
+	wr(UINTM, UINT_ALL);
+	wr(UCON, 0);
+	wr(UFCON, UFCON_ENABLE | UFCON_RESET);
+	wr(UFCON, UFCON_ENABLE | UFCON_RX_TRIG | UFCON_TX_TRIG);
+	delay_us(1);
+	wr(ULCON, ULCON_8N1);
+	wr(UBRDIV, uart.div);
+	wr(UFRACVAL, uart.frac);
+	set_lines();
+	(void)rd(UERSTAT);
+	wr(UINTP, UINT_ALL);
+}
+
+static void go(void)
+{
+	wr(UCON, UCON_ON);
+	wr(UINTM, UINT_ALL & ~(UINT_RX | UINT_ERR));
+}
+
+/* RXD, TXD, then CTS and RTS with flow control. */
+int uart_init(unsigned n, unsigned first_gpio, unsigned func, uint32_t baud, bool flow)
+{
+	if (n || !func)
+		return -1;
+	struct uart *u = &uart;
+	irq_mask(IRQ_UART(0));
+	u->up = false;
+	gates(true);
+	u->clk_hz = sclk_setup();
+	uint32_t div, frac, got;
+	if (!uart_baud_div(u->clk_hz, baud, &div, &frac, &got)) {
+		log_printf("uart0: no divider for %lu baud from %lu Hz\n", baud, u->clk_hz);
+		gates(false);
+		return -1;
+	}
+	u->head = u->tail = 0;
+	u->rx = u->tx = u->overruns = u->errors = u->dropped = 0;
+	u->flow = flow;
+	u->held = false;
+	u->first_gpio = (uint8_t)first_gpio;
+	u->func = (uint8_t)func;
+	u->div = div;
+	u->frac = frac;
+	setup();
+	pins(u, true);
+	u->up = true;
+	go();
+	irq_attach(IRQ_UART(0), service);
+	log_printf("uart0: %lu baud (%lu) from %lu Hz%s\n", baud, got, u->clk_hz,
+		   flow ? ", flow control" : "");
+	return 0;
+}
+
+int uart_set_baud(unsigned n, uint32_t baud)
+{
+	struct uart *u = get(n);
+	uint32_t div, frac, got;
+	if (!u || !uart_baud_div(u->clk_hz, baud, &div, &frac, &got) || !tx_drained())
+		return -1;
+	uint32_t flags = irq_save();
+	bool held = u->held;
+	u->held = true;
+	set_lines();
+	drain();
+	u->div = div;
+	u->frac = frac;
+	wr(UBRDIV, div);
+	wr(UFRACVAL, frac);
+	u->held = held;
+	set_lines();
+	irq_restore(flags);
+	return 0;
+}
+
+int uart_write(unsigned n, const uint8_t *p, unsigned len)
+{
+	struct uart *u = get(n);
+	if (!u)
+		return -1;
+	uint32_t t0 = time_ms();
+	for (unsigned i = 0; i < len;) {
+		if (rd(UFSTAT) & UFSTAT_TX_FULL) {
+			if (time_ms() - t0 > TX_TIMEOUT_MS)
+				return -1;
+			continue;
+		}
+		wr(UTXH, p[i++]);
+		t0 = time_ms();
+	}
+	u->tx += len;
+	return 0;
+}
+
+unsigned uart_read(unsigned n, uint8_t *p, unsigned len)
+{
+	struct uart *u = get(n);
+	unsigned k = 0;
+	if (!u)
+		return 0;
+	while (k < len && u->tail != u->head) {
+		barrier();
+		p[k++] = u->ring[u->tail];
+		barrier();
+		u->tail = (u->tail + 1) % RING;
+	}
+	return k;
+}
+
+static void hold(unsigned n, bool on)
+{
+	struct uart *u = get(n);
+	if (!u || u->held == on)
+		return;
+	u->held = on;
+	set_lines();
+}
+
+void uart_hold_rfr(unsigned n, bool on)
+{
+	hold(n, on);
+}
+
+void uart_hold_rx(unsigned n, bool on)
+{
+	hold(n, on);
+}
+
+bool uart_cts(unsigned n)
+{
+	return get(n) && (rd(UMSTAT) & UMSTAT_CTS);
+}
+
+/* Pulled down as inputs, so nothing drives a chip that goes off next. */
+void uart_stop(unsigned n)
+{
+	struct uart *u = get(n);
+	if (!u)
+		return;
+	irq_detach(IRQ_UART(0));
+	wr(UINTM, UINT_ALL);
+	u->held = true;
+	set_lines();
+	tx_drained();
+	wr(UCON, 0);
+	pins(u, false);
+	u->up = false;
+	gates(false);
+}
+
+bool uart_idle(unsigned n)
+{
+	struct uart *u = get(n);
+	return !u || ((rd(UTRSTAT) & UTRSTAT_TX_EMPTY) && !rx_level() && u->head == u->tail);
+}
+
+void uart_stats(unsigned n, uint32_t *rx, uint32_t *tx, uint32_t *errors)
+{
+	*rx = uart.rx;
+	*tx = uart.tx;
+	*errors = uart.dropped + uart.overruns + uart.errors;
+}

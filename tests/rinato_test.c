@@ -6,6 +6,7 @@
 #include "dsim_pkt.h"
 #include "mshc_clk.h"
 #include "s2mps14_rtc.h"
+#include "uart_div.h"
 
 #define MODEL24 S2MPS14_RTC_CTRL_MODEL24
 #define BCD     S2MPS14_RTC_CTRL_BCD
@@ -92,6 +93,28 @@ static void emmc_clocks(void)
 	CHECK(mshc_clkdiv(200000000, 100000, &got) == 255 && got == 392156);
 }
 
+static void uart_clocks(void)
+{
+	uint32_t got, div, frac;
+	CHECK(uart_sclk_ratio(400000000, 100000000, &got) == 3 && got == 100000000);
+	CHECK(uart_sclk_ratio(24000000, 100000000, &got) == 0 && got == 24000000);
+	CHECK(uart_sclk_ratio(1600000000, 100000000, &got) == 15 && got == 100000000);
+	CHECK(uart_sclk_ratio(2000000000, 100000000, &got) == 15 && got == 125000000);
+	CHECK(uart_baud_div(100000000, 3000000, &div, &frac, &got) && div == 1 && frac == 1 &&
+	      got == 3030303);
+	CHECK(uart_baud_div(100000000, 115200, &div, &frac, &got) && div == 53 && frac == 4 &&
+	      got == 115207);
+	CHECK(uart_baud_div(100000000, 921600, &div, &frac, &got) && div == 5 && frac == 13 &&
+	      got == 917431);
+	CHECK(uart_baud_div(100000000, 3125000, &div, &frac, &got) && div == 1 && frac == 0);
+	CHECK(!uart_baud_div(100000000, 4000000, &div, &frac, &got));
+	CHECK(!uart_baud_div(24000000, 3000000, &div, &frac, &got));
+	CHECK(uart_baud_div(24000000, 115200, &div, &frac, &got) && div == 12 && frac == 0 &&
+	      got == 115384);
+	CHECK(!uart_baud_div(100000000, 0, &div, &frac, &got));
+	CHECK(!uart_baud_div(100000000, 1, &div, &frac, &got));
+}
+
 static void brightness(void)
 {
 	CHECK(s6e63j0x03_gamma(51) == s6e63j0x03_gamma(0));
@@ -156,6 +179,7 @@ int main(void)
 	packets();
 	replies();
 	emmc_clocks();
+	uart_clocks();
 	brightness();
 	thermistor();
 	charge_limits();
