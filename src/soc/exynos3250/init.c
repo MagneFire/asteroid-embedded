@@ -1,4 +1,5 @@
 #include "asteroid.h"
+#include "soc/max77836.h"
 #include "config.h"
 
 void soc_memory_map(void)
@@ -16,6 +17,8 @@ void soc_init(void)
 	mmu_init();
 	irq_ctrl_init();
 	timer_init();
+	/* u-boot leaves its fastboot gadget on the bus. */
+	usb_port_detach();
 }
 
 void watchdog_test(void)
@@ -33,4 +36,6 @@ void soc_board_init(void)
 	/* Before what can hang, for the watchdog's reset. */
 	if (board->crash_to_fastboot)
 		reboot_reason_fastboot();
+	if (!board_assumed)
+		max77836_init();
 }
