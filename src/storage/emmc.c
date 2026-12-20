@@ -22,7 +22,6 @@
 #define STATUS_READY        BIT(8)
 #define STATUS_STATE(s)     (((s) >> 9) & 0xf)
 #define STATE_TRAN          4u
-#define STATUS_ERRORS       0xfdf90000u
 #define STATUS_CMD_ERRORS   (BIT(23) | BIT(22))
 #define STATUS_SWITCH_ERROR BIT(7)
 #define SWITCH_WRITE_BYTE   3u

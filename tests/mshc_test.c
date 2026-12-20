@@ -1,0 +1,117 @@
+#include <stdio.h>
+#include <string.h>
+
+static _Alignas(8) unsigned char regs[0x1000];
+static unsigned char cmu[0x10000];
+
+#include "check.h"
+#undef MSHC0_BASE
+#define MSHC0_BASE ((uintptr_t)regs)
+#include "soc/exynos3250/mshc.c"
+
+uint8_t emmc_bounce[EMMC_XFER_BLOCKS * EMMC_BLOCK] __attribute__((aligned(64)));
+
+static uint32_t now, stop_status, card_status = 0x900;
+static unsigned resets, fifo_resets, pads;
+static bool busy;
+
+uint32_t time_us(void)
+{
+	return now += 10;
+}
+
+uint32_t cmu_mpll_pre_hz(void)
+{
+	return 400000000u;
+}
+
+void gpio_config(unsigned n, unsigned func, unsigned dir, unsigned pull, unsigned drive_ma)
+{
+	CHECK(func == 2 && n != GPK0(2));
+	CHECK(pull == (n == GPK0(7) ? GPIO_PULL_DOWN : GPIO_PULL_NONE));
+	pads++;
+}
+
+void dsb(void)
+{
+}
+
+uint32_t irq_save(void)
+{
+	return 0;
+}
+
+void irq_restore(uint32_t flags)
+{
+}
+
+static uint32_t *reg(uint32_t a)
+{
+	uint32_t off = a - (uint32_t)(uintptr_t)regs;
+	return (uint32_t *)(void *)(off < sizeof regs ? regs + off : cmu + (a & 0xfffc));
+}
+
+#define REG(r) (*reg((uint32_t)MSHC0_BASE + (r)))
+
+uint32_t readl(uint32_t a)
+{
+	if (reg(a) == &REG(STATUS))
+		return (busy ? STATUS_BUSY : 0) | (FIFO_DEPTH / 2) << 17;
+	return *reg(a);
+}
+
+void writel(uint32_t v, uint32_t a)
+{
+	uint32_t *p = reg(a);
+	if (p == &REG(CTRL)) {
+		resets += v & CTRL_RESET ? 1 : 0;
+		fifo_resets += v & CTRL_FIFO_RESET ? 1 : 0;
+		v = 0;
+	} else if (p == &REG(RINTSTS)) {
+		v = *p & ~v;
+	} else if (p == &REG(CMD)) {
+		if (!(v & CMD_UPD_CLK)) {
+			REG(RINTSTS) |= INT_CDONE | (v & CMD_DATA_EXP ? INT_DTO : 0) |
+					(v & CMD_SEND_STOP ? INT_ACD : 0);
+			REG(RESP0) = card_status;
+			REG(RESP1) = stop_status;
+		}
+		v &= ~CMD_START;
+	}
+	*p = v;
+}
+
+static int send(uint32_t index, uint32_t blocks, bool read)
+{
+	struct emmc_cmd c = {
+		.index = index, .flags = R1, .blocks = blocks, .blksz = EMMC_BLOCK, .read = read
+	};
+	return emmc_host_send(&c);
+}
+
+int main(void)
+{
+	struct emmc_info card = { 0 };
+	REG(VERID) = 0x260a;
+	CHECK(!emmc_host_init(&card) && card.mci_version == 0x260a && pads == 11);
+
+	stop_status = 0x900;
+	CHECK(!send(25, 4, false) && !send(18, 4, true));
+	stop_status = 0x900 | BIT(19);
+	CHECK(send(25, 4, false) && send(18, 4, true));
+	CHECK(!send(24, 1, false));
+	stop_status = 0x900 | BIT(31);
+	CHECK(send(25, 4, false) && !send(18, 4, true));
+
+	stop_status = 0x900;
+	resets = fifo_resets = 0;
+	busy = true;
+	CHECK(send(17, 1, true) && !send(13, 0, false));
+	CHECK(!resets && fifo_resets);
+	busy = false;
+	CHECK(!send(17, 1, true));
+
+	if (failures)
+		printf("mshc_test: %d failures\n", failures);
+	return failures != 0;
+}

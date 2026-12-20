@@ -4,6 +4,7 @@
 #include "batt_therm.h"
 #include "display/s6e63j0x03.h"
 #include "dsim_pkt.h"
+#include "mshc_clk.h"
 #include "s2mps14_rtc.h"
 
 #define MODEL24 S2MPS14_RTC_CTRL_MODEL24
@@ -76,6 +77,21 @@ static void replies(void)
 	CHECK(dsim_rx_parse(NULL, 0, b, 1) < 0);
 }
 
+static void emmc_clocks(void)
+{
+	uint32_t got;
+	CHECK(mshc_pre_ratio(400000000, 100000000, &got) == 3 && got == 100000000);
+	CHECK(mshc_pre_ratio(450000000, 100000000, &got) == 4 && got == 90000000);
+	CHECK(mshc_pre_ratio(12000000, 100000000, &got) == 0 && got == 12000000);
+	CHECK(mshc_pre_ratio(400000000, 1000000, &got) == 255 && got == 1562500);
+	CHECK(mshc_clkdiv(50000000, 400000, &got) == 63 && got == 396825);
+	CHECK(mshc_clkdiv(50000000, 50000000, &got) == 0 && got == 50000000);
+	CHECK(mshc_clkdiv(50000000, 52000000, &got) == 0 && got == 50000000);
+	CHECK(mshc_clkdiv(50000000, 26000000, &got) == 1 && got == 25000000);
+	CHECK(mshc_clkdiv(45000000, 400000, &got) == 57 && got == 394736);
+	CHECK(mshc_clkdiv(200000000, 100000, &got) == 255 && got == 392156);
+}
+
 static void brightness(void)
 {
 	CHECK(s6e63j0x03_gamma(51) == s6e63j0x03_gamma(0));
@@ -139,6 +155,7 @@ int main(void)
 	rtc();
 	packets();
 	replies();
+	emmc_clocks();
 	brightness();
 	thermistor();
 	charge_limits();

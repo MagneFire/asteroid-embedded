@@ -22,6 +22,8 @@
 
 #define EMMC_XFER_BLOCKS 64u
 
+#define STATUS_ERRORS 0xfdf90000u
+
 struct emmc_cmd {
 	uint32_t index, arg, flags;
 	/* A 136-bit response has its top word last. */
