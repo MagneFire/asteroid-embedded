@@ -2,6 +2,7 @@
 #include <string.h>
 #include "check.h"
 #include "batt_therm.h"
+#include "dsim_pkt.h"
 #include "s2mps14_rtc.h"
 
 #define MODEL24 S2MPS14_RTC_CTRL_MODEL24
@@ -37,6 +38,39 @@ static void rtc(void)
 
 	s2mps14_rtc_encode(1709165100 - 600, r);
 	CHECK(r[2] == 23 + 0x40 && r[4] == 28 && r[5] == 2 && r[6] == 24);
+}
+
+static void packets(void)
+{
+	uint32_t h, w[DSIM_PAYLOAD_WORDS];
+	CHECK(dsim_dcs_packet((const uint8_t[]){ 0x11 }, 1, &h, w) == 0 && h == 0x00001105);
+	CHECK(dsim_dcs_packet((const uint8_t[]){ 0x35, 0x00 }, 2, &h, w) == 0 && h == 0x00003515);
+	CHECK(dsim_dcs_packet((const uint8_t[]){ 0x51, 0x26 }, 2, &h, w) == 0 && h == 0x00265115);
+	CHECK(dsim_dcs_packet((const uint8_t[]){ 0x30, 0x00, 0x00 }, 3, &h, w) == 1 &&
+	      h == 0x00000339 && w[0] == 0x00000030);
+	CHECK(dsim_dcs_packet((const uint8_t[]){ 0x2a, 0x00, 0x14, 0x01, 0x53 }, 5, &h, w) == 2 &&
+	      h == 0x00000539 && w[0] == 0x0114002a && w[1] == 0x53);
+	uint8_t big[DSIM_PAYLOAD_MAX + 1] = { 0 };
+	CHECK(dsim_dcs_packet(big, sizeof big, &h, w) < 0);
+	CHECK(dsim_dcs_packet(big, 0, &h, w) < 0);
+	CHECK(dsim_header(DSI_MAX_RETURN, 6, 0) == 0x00000637);
+	CHECK(dsim_header(DSI_DCS_READ, 0x0a, 0) == 0x00000a06);
+}
+
+static void replies(void)
+{
+	uint8_t b[8] = { 0 };
+	CHECK(dsim_rx_parse((const uint32_t[]){ 0x00009c21 }, 1, b, 1) == 1 && b[0] == 0x9c);
+	CHECK(dsim_rx_parse((const uint32_t[]){ 0x00341222 }, 1, b, 2) == 2 && b[0] == 0x12 &&
+	      b[1] == 0x34);
+	CHECK(dsim_rx_parse((const uint32_t[]){ 0x0000061c, 0x44332211, 0x00006655 }, 3, b, 6) ==
+		      6 &&
+	      !memcmp(b, "\x11\x22\x33\x44\x55\x66", 6));
+	CHECK(dsim_rx_parse((const uint32_t[]){ 0x0000061c, 0x44332211, 0x00006655 }, 3, b, 4) ==
+	      4);
+	CHECK(dsim_rx_parse((const uint32_t[]){ 0x0000061c, 0x44332211 }, 2, b, 6) < 0);
+	CHECK(dsim_rx_parse((const uint32_t[]){ 0x00100002 }, 1, b, 1) < 0);
+	CHECK(dsim_rx_parse(NULL, 0, b, 1) < 0);
 }
 
 static void thermistor(void)
@@ -87,6 +121,8 @@ static void charge_limits(void)
 int main(void)
 {
 	rtc();
+	packets();
+	replies();
 	thermistor();
 	charge_limits();
 	if (failures)
