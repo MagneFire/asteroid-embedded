@@ -248,6 +248,12 @@ uint32_t time_ms(void);
 uint32_t time_us(void);
 uint64_t timer_count(void);
 uint32_t timer_hz(void);
+
+static inline uint32_t time_s(void)
+{
+	return (uint32_t)(timer_count() / timer_hz());
+}
+
 uint32_t timer_ticks(void);
 void timer_set_period(uint32_t ms);
 void timer_next(uint32_t ms);

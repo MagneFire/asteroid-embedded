@@ -46,6 +46,11 @@ uint32_t time_us(void)
 	return (uint32_t)now_us();
 }
 
+uint64_t timer_count(void)
+{
+	return now_us();
+}
+
 uint32_t timer_hz(void)
 {
 	return 1000000;

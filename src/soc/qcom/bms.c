@@ -107,14 +107,9 @@ struct params {
 	int delta_s, fcc_uah, ocv_charge_uah, cc_uah, rbatt_mohm, iavg_ua, uuc_uah;
 };
 
-static uint32_t now_sec(void)
-{
-	return (uint32_t)(timer_count() / timer_hz());
-}
-
 static int delta_time(uint32_t *stamp)
 {
-	uint32_t now = now_sec();
+	uint32_t now = time_s();
 	int d = (int)(now - *stamp);
 	*stamp = now;
 	return d;
@@ -716,7 +711,7 @@ check_cutoff:;
 		soc = 1;
 out:
 	if (vbus_present()) {
-		if (now_sec() >= 30) {
+		if (time_s() >= 30) {
 			int c625 = pmic_vadc_raw(CHAN_REF_625MV, 0),
 			    c1250 = pmic_vadc_raw(CHAN_REF_1250MV, 0), sum = 0;
 			for (int i = 0; i < 5; i++)
@@ -839,16 +834,16 @@ static int recalculate(bool first)
 	static int logged_soc = NONE, logged_calculated = NONE;
 	static uint32_t logged_sec;
 	if (last_soc != logged_soc || calculated_soc != logged_calculated ||
-	    now_sec() - logged_sec >= 600) {
+	    time_s() - logged_sec >= 600) {
 		logged_soc = last_soc;
 		logged_calculated = calculated_soc;
-		logged_sec = now_sec();
+		logged_sec = time_s();
 		log_printf(
 			"bms: %d%% (calculated %d%%), ocv %d uV, cc %d uAh, fcc %d uAh, uuc %d uAh, iavg %d mA, rbatt %d mOhm, %d.%d C\n",
 			last_soc, calculated_soc, last_ocv_uv, p.cc_uah, p.fcc_uah, p.uuc_uah,
 			p.iavg_ua / 1000, p.rbatt_mohm, temp / 10, iabs(temp % 10));
 	}
-	last_recalc_sec = now_sec();
+	last_recalc_sec = time_s();
 	first_soc = first_uuc = false;
 	was_charging = status == BAT_CHARGING;
 	return soc;
@@ -879,7 +874,7 @@ static void status_check(void)
 	}
 	status = s;
 	if (!recalc_pending)
-		pending_sec = now_sec();
+		pending_sec = time_s();
 	recalc_pending = true;
 }
 
@@ -903,7 +898,7 @@ void bms_init(void)
 {
 	select_rsense();
 	pmic_iadc_trim();
-	trim_sec = now_sec();
+	trim_sec = time_s();
 	int ohm = ratiometric_mv(CHAN_BATT_ID, 2),
 	    kohm = ohm > 0 && ohm < 1800 ? 68 * ohm / (1800 - ohm) : 0;
 	const struct board_battery *b = board->battery;
@@ -926,7 +921,7 @@ void bms_init(void)
 		shutdown_iavg_ma = iavg == 0 || iavg == 0xff ? MIN_IAVG_MA :
 							       MIN_IAVG_MA + IAVG_STEP_MA * iavg;
 	recalculate(false);
-	poll_sec = now_sec();
+	poll_sec = time_s();
 }
 
 static int calc_ms(void)
@@ -938,7 +933,7 @@ static int calc_ms(void)
 
 void bms_poll(void)
 {
-	uint32_t now = now_sec();
+	uint32_t now = time_s();
 	if (now == poll_sec)
 		return;
 	poll_sec = now;
@@ -974,7 +969,7 @@ uint32_t bms_percent(void)
 	} else if (usb && held_soc > soc && held_soc - soc < HOLD_DROP) {
 		soc = held_soc;
 	} else if (!usb && held_soc > soc && charger_gone_hold) {
-		if (now_sec() - charger_gone_sec < CHARGER_GONE_HOLD_S) {
+		if (time_s() - charger_gone_sec < CHARGER_GONE_HOLD_S) {
 			soc = held_soc;
 		} else {
 			charger_gone_hold = false;
