@@ -281,6 +281,11 @@ void gpu_suspend(void)
 		vc4_suspend();
 }
 
+bool gpu_reads_layers(void)
+{
+	return true;
+}
+
 bool gpu_ready(void)
 {
 	return !cpu && vc4_ready();

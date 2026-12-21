@@ -34,7 +34,7 @@ int main(void)
 	gpu_host_base = (uintptr_t)&frame < (uintptr_t)&layer ? (uintptr_t)&frame :
 								(uintptr_t)&layer;
 	check(gpu_init() && gpu_selftest(), "start");
-	check(!gpu_ready() && !gpu_draw_untouched(), "no GPU");
+	check(!gpu_ready() && !gpu_draw_untouched() && !gpu_reads_layers(), "no GPU");
 	uint32_t size;
 	uint8_t *pool = soft_pool(&size), *p = gpu_alloc(16, 16);
 	check(p >= pool && p < pool + size, "memory is the CPU's");

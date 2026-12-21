@@ -534,6 +534,11 @@ void gpu_suspend(void)
 	soft_suspend();
 }
 
+bool gpu_reads_layers(void)
+{
+	return true;
+}
+
 bool gpu_ready(void)
 {
 	return wanted && sgx_running();

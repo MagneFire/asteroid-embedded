@@ -216,7 +216,7 @@ static void damage_panel(unsigned p, const uint32_t *r, const struct known *k)
 	if (k->ok)
 		return;
 #endif
-	if (have_gpu)
+	if (have_gpu && gpu_reads_layers())
 		for (uint32_t y = r[1]; y < r[1] + r[3]; y++)
 			dcache_clean_range(layer + y * fb.stride + r[0], r[2] * 4);
 }

@@ -17,6 +17,11 @@ void gpu_suspend(void)
 	soft_suspend();
 }
 
+bool gpu_reads_layers(void)
+{
+	return false;
+}
+
 bool gpu_ready(void)
 {
 	return false;
