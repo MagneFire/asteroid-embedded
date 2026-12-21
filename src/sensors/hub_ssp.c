@@ -705,15 +705,24 @@ static void hub_side(uint32_t now)
 	}
 }
 
+static bool hr_on_due(void)
+{
+	return hr_wanted && !hr_powered && hub_state == H_READY;
+}
+
+static bool hr_off_due(void)
+{
+	return !hr_wanted && hr_powered && !told.hr.on && !(m_state != M_IDLE && cur.op == OP_HR);
+}
+
 static void hr_side(uint32_t now)
 {
-	if (hr_wanted && !hr_powered && hub_state == H_READY) {
+	if (hr_on_due()) {
 		if (regulator_on(PINS.ldo, PINS.ldo_uv))
 			log_printf("ssp: heart rate supply not on\n");
 		hr_powered = true;
 		hr_power_t = now;
-	} else if (!hr_wanted && hr_powered && !told.hr.on &&
-		   !(m_state != M_IDLE && cur.op == OP_HR)) {
+	} else if (hr_off_due()) {
 		regulator_off(PINS.ldo);
 		hr_powered = false;
 	}
@@ -742,6 +751,7 @@ static uint32_t next_ms(uint32_t now)
 	DUE(m_state == M_IDLE && hub_state == H_INIT, tries ? 5 : 0);
 	DUE(m_state == M_IDLE && hub_state == H_READY && fails, left(fail_t, RETRY_MS, now));
 	DUE(m_state == M_IDLE && choose(now) != OP_NONE, 0);
+	DUE(hr_on_due() || hr_off_due(), 0);
 	DUE(hr_wanted && hr_powered && !told.hr.on && left(hr_power_t, HR_POWER_MS, now),
 	    left(hr_power_t, HR_POWER_MS, now));
 	DUE(hub_state == H_READY && pickup_wanted() && !told.pickup &&
