@@ -29,6 +29,12 @@
 
 #define VIDCON0_ENVID     (BIT(1) | BIT(0))
 #define VIDCON0_DSI_EN    BIT(30)
+#define VIDCON0_I80_LDI0  (2u << 26)
+#define VIDCON0_CLKVALUP  BIT(16)
+#define VIDCON0_CLKVAL(n) ((uint32_t)(n) << 6)
+#define VIDCON0_VCLKFREE  BIT(5)
+#define VIDCON0_CLKDIR    BIT(4)
+#define VIDCON1_INV_VCLK  BIT(7)
 #define WINCON_ENWIN      BIT(0)
 #define WINCON_BPP_888    0xbu
 #define WINCON_WSWP       BIT(15)
@@ -48,11 +54,14 @@
 #define TRGMODE_ENABLE    BIT(0)
 #define SWTRGCMD          BIT(1)
 #define VIDOUT_I80_LDI0   (2u << 8)
+#define VIDOUT_BIT0       BIT(0)
 #define I80_WR_ACTIVE(n)  ((uint32_t)(n) << 8)
 #define I80IFEN           BIT(0)
 
 #define SYSREG_LCDBLK_CFG  0x10010210u
 #define LCDBLK_FIMD_BYPASS BIT(1)
+#define LCDBLK_VT_MASK     (3u << 10)
+#define LCDBLK_VT_I80      (1u << 10)
 
 #define CMU_SRC_LCD       (CMU_BASE + 0xc234u)
 #define CMU_SRC_MASK_LCD  (CMU_BASE + 0xc334u)
@@ -63,12 +72,20 @@
 #define GATE_DSIM0        BIT(3)
 #define SRC_FIMD0         0xfu
 #define SRC_MIPI0         (0xfu << 12)
-#define SRC_XUSBXTI       0x1001u
-#define DIV_FIMD_MIPI     (0xfu | 0xffu << 16)
+#define SRC_FIMD0_LCD_BLK 0xcu
+#define SRC_FIMD0_XUSBXTI 0x1u
+#define SRC_MIPI0_XUSBXTI (1u << 12)
+#define DIV_FIMD0         0xfu
+#define DIV_FIMD_MIPI     (DIV_FIMD0 | 0xffu << 16)
+#define DIV_FIMD_MAX      16u
+#define MPLL_LCD_BLK_DIV  11u
+#define SCLK_FIMD_MAX_HZ  50000000u
 #define PMU_LCD0_CONFIG   (PMU_BASE + 0x3c80u)
 #define PMU_LCD0_STATUS   (PMU_BASE + 0x3c84u)
 #define PD_ON             7u
 #define PD_US             10000u
+/* Two clocks a pixel at twice 60 frames a second, so a frame is out well before the next TE. */
+#define VCLK_HZ (WIDTH * HEIGHT * 2u * 2u * 60u)
 
 #define RESET_PIN GPE0(1)
 #define TE_PIN    GPX0(6)
@@ -149,20 +166,16 @@ static const struct dcs_step sleep_in[] = {
 /* clang-format on */
 
 static struct {
-	uint32_t vidcon0, vidout, vidcon1, vidtcon2, i80a, i80b, wincon0, osd_a, osd_b, osd_c, add2;
+	uint32_t wincon0, osd_a, osd_b, osd_c, add2;
 } kept = {
-	VIDCON0_DSI_EN,
-	VIDOUT_I80_LDI0,
-	0,
-	TCON2(WIDTH, HEIGHT),
-	I80_WR_ACTIVE(1) | I80IFEN,
-	0,
 	WINCON_BPP_888 << 2 | WINCON_WSWP | WINCON_ENWIN,
 	0,
 	OSD_XY(WIDTH - 1, HEIGHT - 1),
 	WIDTH * HEIGHT,
 	WIDTH * 4,
 };
+
+static uint32_t vclk_bits, sclk_hz, vclk_hz;
 
 struct fb fb;
 bool display_panel_kept;
@@ -407,12 +420,6 @@ static bool window_ok(void)
 
 static void fimd_keep(void)
 {
-	kept.vidcon0 = readl(VIDCON0) & ~VIDCON0_ENVID;
-	kept.vidout = readl(VIDOUT_CON);
-	kept.vidcon1 = readl(VIDCON1);
-	kept.vidtcon2 = readl(VIDTCON2);
-	kept.i80a = readl(I80IFCONFA0);
-	kept.i80b = readl(I80IFCONFB0);
 	kept.wincon0 = readl(WINCON0);
 	kept.osd_a = readl(VIDOSD0A);
 	kept.osd_b = readl(VIDOSD0B);
@@ -430,12 +437,13 @@ static void fimd_int_setup(void)
 
 static void fimd_start(void)
 {
-	writel(readl(SYSREG_LCDBLK_CFG) | LCDBLK_FIMD_BYPASS, SYSREG_LCDBLK_CFG);
-	writel(kept.i80a, I80IFCONFA0);
-	writel(kept.i80b, I80IFCONFB0);
-	writel(kept.vidout, VIDOUT_CON);
-	writel(kept.vidcon1, VIDCON1);
-	writel(kept.vidtcon2, VIDTCON2);
+	writel((readl(SYSREG_LCDBLK_CFG) & ~LCDBLK_VT_MASK) | LCDBLK_FIMD_BYPASS | LCDBLK_VT_I80,
+	       SYSREG_LCDBLK_CFG);
+	writel(I80_WR_ACTIVE(1) | I80IFEN, I80IFCONFA0);
+	writel(0, I80IFCONFB0);
+	writel(VIDOUT_I80_LDI0 | VIDOUT_BIT0, VIDOUT_CON);
+	writel(VIDCON1_INV_VCLK, VIDCON1);
+	writel(TCON2(WIDTH, HEIGHT), VIDTCON2);
 	writel(TRGMODE_ENABLE, TRIGCON);
 	writel(kept.wincon0 & ~WINCON_ENWIN, WINCON0);
 	writel(kept.osd_a, VIDOSD0A);
@@ -447,7 +455,9 @@ static void fimd_start(void)
 	writel(at + FRAME_BYTES, VIDW00ADD1B0);
 	writel(SHADOWCON_C0, SHADOWCON);
 	fimd_int_setup();
-	writel(kept.vidcon0 | VIDCON0_ENVID, VIDCON0);
+	writel(VIDCON0_DSI_EN | VIDCON0_I80_LDI0 | VIDCON0_CLKVALUP | VIDCON0_VCLKFREE | vclk_bits |
+		       VIDCON0_ENVID,
+	       VIDCON0);
 	writel(kept.wincon0 | WINCON_ENWIN, WINCON0);
 }
 
@@ -465,18 +475,31 @@ static bool lcd0_power(bool on)
 	return true;
 }
 
-static void clocks(bool on, bool dark)
+static void clocks(bool on)
 {
 	if (!on) {
 		writel(readl(CMU_GATE_IP_LCD) & ~GATE_FIMD0, CMU_GATE_IP_LCD);
 		writel(readl(CMU_GATE_SCLK_LCD) & ~GATE_FIMD0, CMU_GATE_SCLK_LCD);
 		return;
 	}
-	if (dark) {
-		writel((readl(CMU_SRC_LCD) & ~(SRC_FIMD0 | SRC_MIPI0)) | SRC_XUSBXTI, CMU_SRC_LCD);
-		writel(readl(CMU_SRC_MASK_LCD) | BIT(0) | BIT(12), CMU_SRC_MASK_LCD);
-		writel(readl(CMU_DIV_LCD) & ~DIV_FIMD_MIPI, CMU_DIV_LCD);
+	uint32_t src = SRC_FIMD0_LCD_BLK | SRC_MIPI0_XUSBXTI, d = 1;
+	sclk_hz = cmu_mpll_hz() / MPLL_LCD_BLK_DIV;
+	if (sclk_hz < VCLK_HZ) {
+		src = SRC_FIMD0_XUSBXTI | SRC_MIPI0_XUSBXTI;
+		sclk_hz = XUSBXTI_HZ;
+	} else {
+		d = (sclk_hz + SCLK_FIMD_MAX_HZ - 1) / SCLK_FIMD_MAX_HZ;
+		d = d > DIV_FIMD_MAX ? DIV_FIMD_MAX : d;
+		sclk_hz /= d;
 	}
+	uint32_t clkval = (sclk_hz + VCLK_HZ - 1) / VCLK_HZ;
+	vclk_bits = clkval > 1 ? VIDCON0_CLKDIR | VIDCON0_CLKVAL(clkval - 1) : 0;
+	vclk_hz = sclk_hz / clkval;
+	/* The slowest divider while the source changes, so FIMD never runs above its rate. */
+	writel(readl(CMU_DIV_LCD) | DIV_FIMD0, CMU_DIV_LCD);
+	writel((readl(CMU_SRC_LCD) & ~(SRC_FIMD0 | SRC_MIPI0)) | src, CMU_SRC_LCD);
+	writel(readl(CMU_SRC_MASK_LCD) | BIT(0) | BIT(12), CMU_SRC_MASK_LCD);
+	writel((readl(CMU_DIV_LCD) & ~DIV_FIMD_MIPI) | (d - 1), CMU_DIV_LCD);
 	writel(readl(CMU_GATE_IP_LCD) | GATE_FIMD0, CMU_GATE_IP_LCD);
 	writel(readl(CMU_GATE_SCLK_LCD) | GATE_FIMD0, CMU_GATE_SCLK_LCD);
 }
@@ -486,12 +509,12 @@ static bool lcd0_on(void)
 	return (readl(PMU_LCD0_STATUS) & PD_ON) == PD_ON;
 }
 
-static bool link_up(bool dark)
+static bool link_up(void)
 {
 	regulator_on(LDO_MIPI, MIPI_UV);
 	if (!lcd0_power(true))
 		return false;
-	clocks(true, dark);
+	clocks(true);
 	fimd_start();
 	link = dsim_start();
 	if (link)
@@ -504,7 +527,7 @@ static void link_down(void)
 	if (lcd0_on() && (readl(CMU_GATE_IP_LCD) & GATE_FIMD0))
 		writel(readl(VIDCON0) & ~VIDCON0_ENVID, VIDCON0);
 	dsim_stop();
-	clocks(false, false);
+	clocks(false);
 	link = false;
 	lcd0_power(false);
 }
@@ -575,9 +598,9 @@ static void panel_off(void)
 	supplies_off();
 }
 
-static bool start(bool dark)
+static bool start(void)
 {
-	if (!link_up(dark) || !panel_start()) {
+	if (!link_up() || !panel_start()) {
 		log_printf("display: not started\n");
 		panel_off();
 		link_down();
@@ -630,7 +653,7 @@ static void recover(void)
 	}
 	bool was_idle = idle;
 	esd = false;
-	if (!start(false))
+	if (!start())
 		return;
 	if (was_idle) {
 		run(idle_on, ARRAY_SIZE(idle_on));
@@ -662,7 +685,7 @@ bool display_init(void)
 	started = true;
 	memset(fb.buf[0], 0, FRAME_BYTES * 2);
 	dcache_clean_range(fb.buf[0], FRAME_BYTES * 2);
-	if (!start(!live)) {
+	if (!start()) {
 		started = false;
 		return false;
 	}
@@ -670,7 +693,8 @@ bool display_init(void)
 	frame_wait();
 	show();
 	panel_asleep = false;
-	log_printf("display: %ux%u, started from off\n", WIDTH, HEIGHT);
+	log_printf("display: %ux%u, started from off, FIMD %lu kHz, VCLK %lu kHz\n", WIDTH, HEIGHT,
+		   sclk_hz / 1000, vclk_hz / 1000);
 	return true;
 }
 
@@ -798,7 +822,7 @@ void display_wake_hidden(void)
 {
 	if (!started || !panel_asleep)
 		return;
-	panel_asleep = !start(false);
+	panel_asleep = !start();
 }
 
 void display_show(void)

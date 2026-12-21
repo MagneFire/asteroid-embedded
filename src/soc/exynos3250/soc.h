@@ -155,6 +155,7 @@ uint32_t domains_on(void);
 void cpu_clock_scale_init(void);
 bool cpu_clock_boot_supply(void);
 void cpu_clock_command(const char *args, say_fn say);
+uint32_t cmu_mpll_hz(void);
 uint32_t cmu_mpll_pre_hz(void);
 /* In tenths of a degree. */
 bool pmic_battery_temp(int *t);
