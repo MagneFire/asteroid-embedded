@@ -646,12 +646,12 @@ uint32_t bt_lpm_next_ms(void)
 	return UINT32_MAX;
 }
 
-bool bt_can_sleep(void)
+bool bt_can_power_collapse(void)
 {
 	return !running || (bleif_hci_idle() && !bt_host_wake());
 }
 
 /* The core sleeps on its own, and its IRQ wakes the MCU from deep sleep. */
-void bt_sleep(bool asleep)
+void bt_power_collapse(bool down)
 {
 }

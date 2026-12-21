@@ -308,13 +308,13 @@ uint32_t bt_lpm_next_ms(void)
 	return UINT32_MAX;
 }
 
-bool bt_can_sleep(void)
+bool bt_can_power_collapse(void)
 {
 	return !running || (chip == ASLEEP && uart_idle(BT_UART));
 }
 
 /* The UART keeps its clock while the watch sleeps, so a byte from the
  * chip is what wakes it. */
-void bt_sleep(bool asleep)
+void bt_power_collapse(bool down)
 {
 }

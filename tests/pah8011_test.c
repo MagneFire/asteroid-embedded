@@ -145,7 +145,7 @@ int main(void)
 	pah8011_on(true);
 	now += POLL_MS;
 	pah8011_poll();
-	CHECK(xfers == probed && pah8011_contact() == -1 && pah8011_can_sleep());
+	CHECK(xfers == probed && pah8011_contact() == -1 && pah8011_can_power_collapse());
 	CHECK(pah8011_rate(NULL, NULL) == HUB_NONE);
 
 	absent = false;
@@ -158,7 +158,7 @@ int main(void)
 	CHECK(pah8011_contact() == -1);
 
 	pah8011_on(true);
-	CHECK(on && irq_on && !pah8011_can_sleep() && regs[4][POWER_DOWN] == 0);
+	CHECK(on && irq_on && !pah8011_can_power_collapse() && regs[4][POWER_DOWN] == 0);
 	CHECK(regs[0][0x74] == 0x0c && regs[1][0x74] == 0x01 && regs[1][0x0b] == 0x04 &&
 	      regs[1][0x05] == 0x0a && regs[1][0x12] == 0x01);
 	CHECK(!(regs[1][CH_B] & 1) && !(regs[1][CH_C] & 1) && !(regs[1][CH_A] & 1));
@@ -224,7 +224,7 @@ int main(void)
 
 	pah8011_on(false);
 	CHECK(!on && !irq_on && regs[4][POWER_DOWN] == 1 && pah8011_contact() == -1);
-	CHECK(pah8011_can_sleep() && pah8011_rate(NULL, NULL) == HUB_NONE);
+	CHECK(pah8011_can_power_collapse() && pah8011_rate(NULL, NULL) == HUB_NONE);
 
 	board = &touch_board;
 	pah8011_init();
@@ -235,7 +235,7 @@ int main(void)
 	CHECK(on && !wanted && !irq_on && touch_irq_on && touch_pull == GPIO_PULL_NONE);
 	CHECK((regs[1][INT_MODE] & 3) == TOUCH_INT2 && (regs[1][INT_MASK] & MASK_TOUCH));
 	CHECK(regs[1][TG] == 1 && regs[1][0x12] == 0x01 && !(regs[1][CH_B] & 1));
-	CHECK(mpm_on && mpm_high && pah8011_can_sleep() && skin_on_wrist() == -1);
+	CHECK(mpm_on && mpm_high && pah8011_can_power_collapse() && skin_on_wrist() == -1);
 	CHECK(skin_next_ms() == SETTLE_MS);
 
 	line = 1;
@@ -255,13 +255,13 @@ int main(void)
 	line = 1;
 	skin_poll();
 	pah8011_on(true);
-	CHECK(on && irq_on && !pah8011_can_sleep() && regs[4][POWER_DOWN] == 0);
+	CHECK(on && irq_on && !pah8011_can_power_collapse() && regs[4][POWER_DOWN] == 0);
 	regs[2][TOUCH_DATA] = TOUCHED;
 	poll();
 	CHECK(pah8011_contact() == 1 && ppg && skin_on_wrist() == 1);
 	pah8011_on(false);
 	CHECK(on && !ppg && !irq_on && touch_irq_on && !(regs[1][CH_B] & 1));
-	CHECK(regs[1][0x12] == 0x01 && pah8011_can_sleep() && pah8011_contact() == -1);
+	CHECK(regs[1][0x12] == 0x01 && pah8011_can_power_collapse() && pah8011_contact() == -1);
 	CHECK(skin_on_wrist() == 1 && mpm_on);
 
 	skin_enable(false);

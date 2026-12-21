@@ -423,7 +423,7 @@ void pah8011_poll(void)
 	service();
 }
 
-bool pah8011_can_sleep(void)
+bool pah8011_can_power_collapse(void)
 {
 	return !on || !wanted;
 }

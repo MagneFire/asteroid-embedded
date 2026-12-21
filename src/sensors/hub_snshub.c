@@ -791,7 +791,7 @@ static int snshub_heading(float *degrees)
 	return heading_accuracy;
 }
 
-static bool snshub_can_sleep(void)
+static bool snshub_can_power_collapse(void)
 {
 	if (!started)
 		return true;
@@ -982,7 +982,7 @@ const struct hub_driver hub_snshub = {
 	.tilt_on = snshub_tilt_on,
 	.accel_on = snshub_accel_on,
 	.accel = snshub_accel,
-	.can_sleep = snshub_can_sleep,
+	.can_power_collapse = snshub_can_power_collapse,
 	.status = snshub_status,
 	.compass_on = snshub_compass_on,
 	.heading = snshub_heading,

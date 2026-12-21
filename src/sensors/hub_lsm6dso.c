@@ -376,9 +376,9 @@ static void lsm_power_down(bool down)
 		wr(CTRL1_XL, down ? 0 : XL_26HZ_8G);
 }
 
-static bool lsm_can_sleep(void)
+static bool lsm_can_power_collapse(void)
 {
-	return !irq_seen && !(fifo_on && gpio_get(IRQ)) && afe4900_can_sleep();
+	return !irq_seen && !(fifo_on && gpio_get(IRQ)) && afe4900_can_power_collapse();
 }
 
 static void lsm_power_collapse(bool down)
@@ -420,7 +420,7 @@ const struct hub_driver hub_lsm6dso = {
 	.tilt_while_awake = true,
 	.accel_on = lsm_accel_on,
 	.accel = lsm_accel,
-	.can_sleep = lsm_can_sleep,
+	.can_power_collapse = lsm_can_power_collapse,
 	.power_collapse = lsm_power_collapse,
 	.power_down = lsm_power_down,
 	.status = lsm_status,

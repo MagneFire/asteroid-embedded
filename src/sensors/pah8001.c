@@ -279,7 +279,7 @@ void pah8001_poll(void)
 		frame(x);
 }
 
-bool pah8001_can_sleep(void)
+bool pah8001_can_power_collapse(void)
 {
 	return !on;
 }

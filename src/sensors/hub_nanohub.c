@@ -863,7 +863,7 @@ static bool nanohub_accel(int16_t v[3])
 }
 
 /* Not with events waiting: in WFI only a new edge would wake the CPU. */
-static bool nanohub_can_sleep(void)
+static bool nanohub_can_power_collapse(void)
 {
 	return !present || (!data_irq && !mode_irq && !hub_irq_low());
 }
@@ -1101,7 +1101,7 @@ const struct hub_driver hub_nanohub = {
 	.tilt_on = nanohub_tilt_on,
 	.accel_on = nanohub_accel_on,
 	.accel = nanohub_accel,
-	.can_sleep = nanohub_can_sleep,
+	.can_power_collapse = nanohub_can_power_collapse,
 	.power_collapse = nanohub_power_collapse,
 	.device_changed = nanohub_device_changed,
 	.option = nanohub_option,

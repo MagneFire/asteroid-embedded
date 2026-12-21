@@ -839,7 +839,7 @@ static int em7180_heading(float *degrees)
 	return accuracy > 3 ? 3 : (int)accuracy;
 }
 
-static bool em7180_can_sleep(void)
+static bool em7180_can_power_collapse(void)
 {
 	if (state != S_READY)
 		return true;
@@ -928,7 +928,7 @@ const struct hub_driver hub_em7180 = {
 	.tilt_on = em7180_tilt_on,
 	.accel_on = em7180_accel_on,
 	.accel = em7180_accel,
-	.can_sleep = em7180_can_sleep,
+	.can_power_collapse = em7180_can_power_collapse,
 	.device_changed = em7180_device_changed,
 	.status = em7180_status,
 	.option = em7180_option,

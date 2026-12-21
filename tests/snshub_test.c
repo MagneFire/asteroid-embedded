@@ -389,7 +389,7 @@ static void hello_tests(void)
 	      t.time == 1764763200 && t.zone_min == 0);
 	CHECK(levels[DN_INT] == 0 && levels[DN_ACK] == 0);
 	/* Waiting for the answer. */
-	CHECK(!board->hub->can_sleep());
+	CHECK(!board->hub->can_power_collapse());
 
 	stage_reply(PROTO_MODE_NORMAL);
 	run(50);
@@ -424,11 +424,11 @@ static void sensor_tests(void)
 	CHECK(find_cmd(PROTO_SNS_ACTIVATE, PROTO_SNS_ORIENTATION, &c, from) > 0 && c.enable);
 	/* Sensors that are on wake the AP with up_int, so only a packet
 	 * on its way keeps it awake. */
-	CHECK(board->hub->can_sleep());
+	CHECK(board->hub->can_power_collapse());
 	board->hub->tilt_on(false);
-	CHECK(!board->hub->can_sleep());
+	CHECK(!board->hub->can_power_collapse());
 	run(50);
-	CHECK(board->hub->can_sleep());
+	CHECK(board->hub->can_power_collapse());
 	board->hub->tilt_on(true);
 	run(50);
 
@@ -702,7 +702,7 @@ static void hold_tests(void)
 {
 	unsigned from = got_n, r = resets, u = unwatches;
 	snshub_hold(true);
-	CHECK(snshub_held() && !board->hub->can_sleep() && unwatches == u + 1);
+	CHECK(snshub_held() && !board->hub->can_power_collapse() && unwatches == u + 1);
 	alive = false;
 	board->hub->accel_on(false);
 	struct proto_sns_event e[] = { { PROTO_SNS_STEP_COUNTER, 9, { proto_float_bits(77.0f) } } };
@@ -740,7 +740,7 @@ static void stale_pass_tests(void)
 	run(50);
 	stage_reply(PROTO_MODE_NORMAL);
 	run(50);
-	CHECK(resets == r && captures == c && board->hub->can_sleep());
+	CHECK(resets == r && captures == c && board->hub->can_power_collapse());
 }
 
 void hub_power_off(void)

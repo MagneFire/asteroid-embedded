@@ -66,8 +66,8 @@ void bt_tx_activity(void);
 bool bt_link_byte(uint8_t c);
 void bt_lpm_poll(void);
 uint32_t bt_lpm_next_ms(void);
-bool bt_can_sleep(void);
-void bt_sleep(bool asleep);
+bool bt_can_power_collapse(void);
+void bt_power_collapse(bool down);
 
 enum bt_host_state {
 	BT_HOST_OFF,

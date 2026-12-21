@@ -69,7 +69,7 @@ bool hub_pressure(int32_t *p);
 unsigned hub_climbs(struct hub_climb *c, unsigned max);
 /* A walk going on whose steps may not be counted yet. */
 bool hub_walking(void);
-bool hub_can_sleep(void);
+bool hub_can_power_collapse(void);
 /* beluga-ap's MCU left alone while SWD has it. */
 void snshub_hold(bool on);
 bool snshub_held(void);

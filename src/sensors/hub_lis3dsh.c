@@ -209,7 +209,7 @@ static void lis3dsh_poll(void)
 	rearm();
 }
 
-static bool lis3dsh_can_sleep(void)
+static bool lis3dsh_can_power_collapse(void)
 {
 	return !pending;
 }
@@ -279,7 +279,7 @@ const struct hub_driver hub_lis3dsh = {
 	.poll = lis3dsh_poll,
 	.tilted = lis3dsh_tilted,
 	.tilt_on = lis3dsh_tilt_on,
-	.can_sleep = lis3dsh_can_sleep,
+	.can_power_collapse = lis3dsh_can_power_collapse,
 	.accel_on = lis3dsh_accel_on,
 	.accel = lis3dsh_accel,
 	.status = lis3dsh_status,

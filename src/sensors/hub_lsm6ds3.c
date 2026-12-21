@@ -191,9 +191,9 @@ static void lsm6ds3_poll(void)
 	rearm();
 }
 
-static bool lsm6ds3_can_sleep(void)
+static bool lsm6ds3_can_power_collapse(void)
 {
-	return !pending && pah8011_can_sleep();
+	return !pending && pah8011_can_power_collapse();
 }
 
 static bool lsm6ds3_tilted(void)
@@ -277,7 +277,7 @@ const struct hub_driver hub_lsm6ds3 = {
 	.steps = lsm6ds3_steps,
 	.tilted = lsm6ds3_tilted,
 	.tilt_on = lsm6ds3_tilt_on,
-	.can_sleep = lsm6ds3_can_sleep,
+	.can_power_collapse = lsm6ds3_can_power_collapse,
 	.accel_on = lsm6ds3_accel_on,
 	.accel = lsm6ds3_accel,
 	.status = lsm6ds3_status,

@@ -342,7 +342,7 @@ void afe4900_poll(void)
 	}
 }
 
-bool afe4900_can_sleep(void)
+bool afe4900_can_power_collapse(void)
 {
 	return state == OFF || (!irq_seen && !gpio_get(P.irq));
 }

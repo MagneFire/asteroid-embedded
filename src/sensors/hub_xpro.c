@@ -668,7 +668,7 @@ static int xpro_on_wrist(void)
 	return on & W_WEAR ? wear_state : -1;
 }
 
-static bool xpro_can_sleep(void)
+static bool xpro_can_power_collapse(void)
 {
 	if (state == S_OFF || state == S_FAILED || state == S_TIMEPIECE)
 		return true;
@@ -823,7 +823,7 @@ const struct hub_driver hub_xpro = {
 	.heading = xpro_heading,
 	.wear_on = xpro_wear_on,
 	.on_wrist = xpro_on_wrist,
-	.can_sleep = xpro_can_sleep,
+	.can_power_collapse = xpro_can_power_collapse,
 	.power_collapse = xpro_power_collapse,
 	.device_changed = xpro_device_changed,
 	.status = xpro_status,

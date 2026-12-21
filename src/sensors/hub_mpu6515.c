@@ -585,9 +585,9 @@ static void mpu_poll(void)
 		sample_compass(now);
 }
 
-static bool mpu_can_sleep(void)
+static bool mpu_can_power_collapse(void)
 {
-	return !pending && mode != M_STREAM && pah8001_can_sleep();
+	return !pending && mode != M_STREAM && pah8001_can_power_collapse();
 }
 
 static bool mpu_tilted(void)
@@ -727,7 +727,7 @@ const struct hub_driver hub_mpu6515 = {
 	.steps = mpu_steps,
 	.tilted = mpu_tilted,
 	.tilt_on = mpu_tilt_on,
-	.can_sleep = mpu_can_sleep,
+	.can_power_collapse = mpu_can_power_collapse,
 	.accel_on = mpu_accel_on,
 	.accel = mpu_accel,
 	.compass_on = mpu_compass_on,

@@ -861,7 +861,7 @@ static bool em7184_tilted(void)
 	return t;
 }
 
-static bool em7184_can_sleep(void)
+static bool em7184_can_power_collapse(void)
 {
 	if (state == S_START)
 		return false;
@@ -932,7 +932,7 @@ const struct hub_driver hub_em7184 = {
 	.tilted = em7184_tilted,
 	.accel_on = em7184_accel_on,
 	.accel = em7184_accel,
-	.can_sleep = em7184_can_sleep,
+	.can_power_collapse = em7184_can_power_collapse,
 	.power_collapse = em7184_power_collapse,
 	.status = em7184_status,
 };

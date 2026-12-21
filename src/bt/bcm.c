@@ -351,7 +351,7 @@ uint32_t bt_lpm_next_ms(void)
 	return idle >= DEV_WAKE_IDLE_MS ? 1 : DEV_WAKE_IDLE_MS - idle;
 }
 
-bool bt_can_sleep(void)
+bool bt_can_power_collapse(void)
 {
 	if (hci_link_attached())
 		return hci_link_idle();
@@ -360,8 +360,8 @@ bool bt_can_sleep(void)
 	return !running || (!dev_awake && !host_wake_asserted() && uart_idle(BT_UART));
 }
 
-void bt_sleep(bool asleep)
+void bt_power_collapse(bool down)
 {
 	if (running)
-		uart_hold_rx(BT_UART, asleep);
+		uart_hold_rx(BT_UART, down);
 }

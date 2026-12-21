@@ -578,7 +578,7 @@ static int icm40604_heading(float *degrees)
 	return field_accuracy;
 }
 
-static bool icm40604_can_sleep(void)
+static bool icm40604_can_power_collapse(void)
 {
 	return !pending && !watching;
 }
@@ -715,7 +715,7 @@ const struct hub_driver hub_icm40604 = {
 	.poll = icm40604_poll,
 	.tilted = icm40604_tilted,
 	.tilt_on = icm40604_tilt_on,
-	.can_sleep = icm40604_can_sleep,
+	.can_power_collapse = icm40604_can_power_collapse,
 	.accel_on = icm40604_accel_on,
 	.accel = icm40604_accel,
 	.status = icm40604_status,

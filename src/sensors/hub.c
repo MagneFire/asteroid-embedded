@@ -864,7 +864,7 @@ static bool stm32_tilted(void)
 	return t;
 }
 
-static bool stm32_can_sleep(void)
+static bool stm32_can_power_collapse(void)
 {
 	return state != S_READY || (!gpio_get(GPIO_MCU_WAKE) &&
 				    time_ms() - wake_t >= WAKE_HOLD_MS && req_tail == req_head);
@@ -977,7 +977,7 @@ const struct hub_driver hub_stm32 = {
 	.accel_on = stm32_accel_on,
 	.accel = stm32_accel,
 	.climbs = stm32_climbs,
-	.can_sleep = stm32_can_sleep,
+	.can_power_collapse = stm32_can_power_collapse,
 	.power_collapse = stm32_power_collapse,
 	.device_changed = stm32_device_changed,
 	.status = stm32_status,

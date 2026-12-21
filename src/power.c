@@ -743,12 +743,12 @@ void power_idle(uint32_t app_next_ms, const char *why, bool precise)
 		return;
 	}
 	bool quiet = !have_display || policy.awake || display_rest();
-	bool cluster = quiet && !policy.awake && usb_resting() && bt_can_sleep() &&
-		       (!have_hub || hub_can_sleep());
+	bool cluster = quiet && !policy.awake && usb_resting() && bt_can_power_collapse() &&
+		       (!have_hub || hub_can_power_collapse());
 	if (!policy.awake)
 		cpu_clock_slow(true);
 	if (cluster) {
-		bt_sleep(true);
+		bt_power_collapse(true);
 		hub_power_collapse(true);
 		cpu_clock_park();
 	}
@@ -776,7 +776,7 @@ void power_idle(uint32_t app_next_ms, const char *why, bool precise)
 			why = "longest sleep";
 		}
 	}
-	if (!policy.awake && have_hub && !hub_can_sleep() && next > 50) {
+	if (!policy.awake && have_hub && !hub_can_power_collapse() && next > 50) {
 		next = 50;
 		why = "hub busy";
 	}
@@ -797,7 +797,7 @@ void power_idle(uint32_t app_next_ms, const char *why, bool precise)
 	 * and a wake later than planned is logged instead. A short wake, a
 	 * busy hub's or a precise one's, sets the timer too, or the next is
 	 * the second's tick. */
-	bool hub_busy = have_hub && !hub_can_sleep();
+	bool hub_busy = have_hub && !hub_can_power_collapse();
 	bool long_sleep = !policy.awake && (next > 1000 || cluster || lux != UINT32_MAX ||
 					    hub != UINT32_MAX || hub_busy || precise);
 	if (long_sleep) {
@@ -827,7 +827,7 @@ void power_idle(uint32_t app_next_ms, const char *why, bool precise)
 	if (cluster) {
 		cpu_clock_unpark();
 		hub_power_collapse(false);
-		bt_sleep(false);
+		bt_power_collapse(false);
 		cpu_clock_slow(false);
 	}
 }
@@ -874,14 +874,14 @@ void power_rest(uint32_t next)
 		next = bt;
 	if (lpm < next)
 		next = lpm;
-	bool hub_quiet = !have_hub || hub_can_sleep();
+	bool hub_quiet = !have_hub || hub_can_power_collapse();
 	if (!hub_quiet && next > 50)
 		next = 50;
 	if (next > 1000)
 		next = 1000;
 	if (!next)
 		return;
-	bool deep = hub_quiet && usb_resting() && bt_can_sleep() && display_rest();
+	bool deep = hub_quiet && usb_resting() && bt_can_power_collapse() && display_rest();
 	timer_set_period(next);
 	timer_next(next);
 	uint32_t i0 = time_us();

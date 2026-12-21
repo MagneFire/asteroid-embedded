@@ -257,14 +257,14 @@ static void setup_runs(void)
 	hub.gap_min = UINT32_MAX;
 	level[7] = level[9] = level[8] = 1;
 	CHECK(hub_ssp.init() && !supply);
-	CHECK(!hub_ssp.can_sleep());
+	CHECK(!hub_ssp.can_power_collapse());
 	run(190);
 	CHECK(hub.resets == 0);
 	run(50);
 	CHECK(hub.resets == 1);
 	send_frame(boot, sizeof boot);
 	run(2000);
-	CHECK(hub_state == H_READY && hub_ssp.can_sleep());
+	CHECK(hub_state == H_READY && hub_ssp.can_power_collapse());
 	CHECK(told_in_order(want, sizeof want));
 	/* The last payload: the accelerometer at 40 ms, held for 1 s. */
 	static const uint8_t accel[] = { 0, 40, 0, 0, 0, 0xe8, 3, 0, 0, 2, 0 };
@@ -287,7 +287,7 @@ static void sleeps_and_wakes(void)
 	tell_asleep(true);
 	run(100);
 	CHECK(told_in_order(down, sizeof down) && !memcmp(hub.got, held, sizeof held));
-	CHECK(hub_ssp.can_sleep() && !sched_armed);
+	CHECK(hub_ssp.can_power_collapse() && !sched_armed);
 	hub.log_n = 0;
 	tell_asleep(false);
 	run(100);
@@ -453,7 +453,7 @@ static void recovers(void)
 	CHECK(hub.resets == 2);
 	hub.quiet = false;
 	run(10000);
-	CHECK(hub_state == H_READY && hub_ssp.can_sleep());
+	CHECK(hub_state == H_READY && hub_ssp.can_power_collapse());
 	hub_ssp.accel_on(false);
 	run(100);
 
@@ -462,7 +462,7 @@ static void recovers(void)
 	run(600000);
 	CHECKF(hub.resets == RESETS_MAX && hub_state == H_GAVE_UP, "%u resets", hub.resets);
 	CHECKF(hub.gap_min >= RESET_GAP_MS, "pulses %u ms apart", hub.gap_min);
-	CHECK(hub_ssp.can_sleep() && !sched_armed);
+	CHECK(hub_ssp.can_power_collapse() && !sched_armed);
 }
 
 static void powers_off(void)

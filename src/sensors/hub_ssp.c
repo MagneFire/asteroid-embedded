@@ -887,7 +887,7 @@ static uint32_t ssp_heart_rate(uint8_t *status, unsigned *readings)
 	return heart_bpm;
 }
 
-static bool ssp_can_sleep(void)
+static bool ssp_can_power_collapse(void)
 {
 	if (!started || hub_state == H_GAVE_UP)
 		return true;
@@ -990,7 +990,7 @@ const struct hub_driver hub_ssp = {
 	.tilt_on = ssp_tilt_on,
 	.accel_on = ssp_accel_on,
 	.accel = ssp_accel,
-	.can_sleep = ssp_can_sleep,
+	.can_power_collapse = ssp_can_power_collapse,
 	.device_changed = ssp_device_changed,
 	.option = ssp_option,
 	.power_down = ssp_power_down,

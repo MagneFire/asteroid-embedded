@@ -427,9 +427,9 @@ bool hub_walking(void)
 	return HUB(walking) && board->hub->walking();
 }
 
-bool hub_can_sleep(void)
+bool hub_can_power_collapse(void)
 {
-	return !HUB(can_sleep) || board->hub->can_sleep();
+	return !HUB(can_power_collapse) || board->hub->can_power_collapse();
 }
 
 int hub_raw(uint8_t bank, uint8_t offset, const uint8_t *w, unsigned wn, uint8_t *r, unsigned rn)

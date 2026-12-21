@@ -132,12 +132,12 @@ uint32_t bt_lpm_next_ms(void)
 	return UINT32_MAX;
 }
 
-bool bt_can_sleep(void)
+bool bt_can_power_collapse(void)
 {
 	return true;
 }
 
-void bt_sleep(bool asleep)
+void bt_power_collapse(bool down)
 {
 }
 
