@@ -283,7 +283,7 @@ void present_clock(uint32_t now)
 		if (!addr_text[0] && !bt_addr_get(addr))
 			snprintf(addr_text, sizeof addr_text, "%02X:%02X:%02X:%02X:%02X:%02X",
 				 addr[5], addr[4], addr[3], addr[2], addr[1], addr[0]);
-		ui_set_info(addr_text, now / 1000);
+		ui_set_info(addr_text, time_s());
 		if (have_hub && steps_poll()) {
 			present_activity();
 			if (workout_running())
