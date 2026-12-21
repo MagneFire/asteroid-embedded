@@ -558,13 +558,13 @@ enum power_change power_update(uint32_t *now_p)
 	if (step == POWER_STEP_SLEEP) {
 		/* Before the always-on face reads the sensor its own way. */
 		brightness_slept(now);
-		clockapps_sleep();
+		clockapps_asleep();
 		settings_save();
 		screen = screen_wanted(now);
 		if (screen == SCREEN_OFF)
 			display_sleep();
 		if (have_ui) {
-			stack_sleep(now);
+			stack_asleep(now);
 			ui_hide_notification();
 		}
 		if (screen == SCREEN_AMBIENT)

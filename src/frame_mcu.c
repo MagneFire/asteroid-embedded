@@ -39,7 +39,7 @@ void frame_app_colors(const struct ui_colors *c)
 		app_colors = *c;
 }
 
-void frame_sleep(void)
+void frame_asleep(void)
 {
 }
 

@@ -26,6 +26,6 @@ bool compass_view_update(struct compass_view *v, float degrees, int accuracy, ui
  * strip opening, Compass or not, and the watch going to sleep turn
  * it off at once. */
 void compass_app_page(bool compass);
-void compass_app_sleep(void);
+void compass_app_asleep(void);
 void compass_app_pass(bool on, uint32_t now);
 #endif

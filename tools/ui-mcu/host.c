@@ -406,12 +406,12 @@ static void strip(void)
 		pass(400);
 		on_page(page, "strip: a drag gone back turns the page");
 	}
-	stack_sleep(now_ms);
+	stack_asleep(now_ms);
 	now_ms += 1000;
 	stack_wake(now_ms);
 	pass(100);
 	on_page(page, "strip: a quick wake does not come back to the page");
-	stack_sleep(now_ms);
+	stack_asleep(now_ms);
 	now_ms += 6000;
 	stack_wake(now_ms);
 	pass(100);

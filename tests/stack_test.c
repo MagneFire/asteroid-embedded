@@ -354,18 +354,18 @@ static void test_app(void)
 	CHECK(touches[UI_PANEL_APP] == 4 && touches[UI_PANEL_OVERLAY] == 0 && last_x == -10000);
 	/* So does a sleep and quick wake. */
 	touch(UI_TOUCH_DOWN, 200, 200);
-	stack_sleep(stub_ms);
+	stack_asleep(stub_ms);
 	CHECK(touches[UI_PANEL_APP] == 6 && last_kind == UI_TOUCH_UP && last_x == -10000);
 	stack_wake(stub_ms + 100);
 	touch(UI_TOUCH_UP, 200, 200);
 	CHECK(app_set == 1 && touches[UI_PANEL_APP] == 6);
 	settle();
 	/* Kept across a short sleep, closed after a long one. */
-	stack_sleep(stub_ms);
+	stack_asleep(stub_ms);
 	stub_ms += 4999;
 	stack_wake(stub_ms);
 	CHECK(app_set == 1);
-	stack_sleep(stub_ms);
+	stack_asleep(stub_ms);
 	stub_ms += 5000;
 	stack_wake(stub_ms);
 	CHECK(app_set == -1);

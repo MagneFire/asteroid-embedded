@@ -406,7 +406,7 @@ void frame_app_colors(const struct ui_colors *c)
 }
 
 /* The GPU goes off with the screen and starts from scratch after it. */
-void frame_sleep(void)
+void frame_asleep(void)
 {
 	if (have_gpu) {
 		gpu_suspend();

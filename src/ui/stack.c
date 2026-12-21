@@ -185,7 +185,7 @@ void stack_home(void)
 	fade = 0.0f;
 }
 
-void stack_sleep(uint32_t now_ms)
+void stack_asleep(uint32_t now_ms)
 {
 	bool open = app_open;
 	drop_touch();

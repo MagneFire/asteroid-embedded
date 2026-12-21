@@ -124,7 +124,7 @@ static void page(void)
 	CHECK(shown_state == UI_COMPASS_NO_DATA && !hub_on);
 	compass_app_pass(true, 1000);
 	CHECK(hub_on && shown_state == UI_COMPASS_READY && shown_degrees == 90);
-	compass_app_sleep();
+	compass_app_asleep();
 	CHECK(!hub_on && shown_state == UI_COMPASS_NO_DATA);
 	hub_accuracy = -1;
 	compass_app_pass(true, 5000);

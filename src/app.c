@@ -762,13 +762,13 @@ void app_power_changed(enum power_change change)
 			sensors_tilt_poll(time_ms());
 #ifdef HAVE_COMPASS
 		if (have_ui)
-			compass_app_sleep();
+			compass_app_asleep();
 #endif
 		game_save();
 		if (have_touch)
 			touch_asleep(true, setting_get(SETTING_TAP));
 		crown_asleep(true);
-		frame_sleep();
+		frame_asleep();
 		bt_host_set_awake(false);
 		break;
 	case POWER_WOKE:
