@@ -552,6 +552,48 @@ static void supplies_on(void)
 	}
 }
 
+/* Grouped per gamma point, three colours each, V255 two bytes a colour. */
+static void hex_points(const uint8_t *b, char *s)
+{
+	static const char digit[] = "0123456789abcdef";
+	for (unsigned i = 0; i < S6E63J0X03_MTP_LEN; i++) {
+		if (i && (i < 21 ? i % 3 == 0 : i % 2 == 1))
+			*s++ = ' ';
+		*s++ = digit[b[i] >> 4];
+		*s++ = digit[b[i] & 0xf];
+	}
+	*s = 0;
+}
+
+static void gamma_calibrate(void)
+{
+	static bool done;
+	uint8_t mtp[S6E63J0X03_MTP_LEN];
+	char hex[3 * S6E63J0X03_MTP_LEN];
+	if (done)
+		return;
+	switch (s6e63j0x03_load(mtp_key, dsim_read, mtp)) {
+	case S6E63J0X03_CAL_OK:
+		hex_points(s6e63j0x03_gamma(255) + 1, hex);
+		log_printf("display: gamma from calibration, 300 cd %s\n", hex);
+		break;
+	case S6E63J0X03_CAL_BAD:
+		hex_points(mtp, hex);
+		log_printf("display: gamma fixed, calibration implausible: %s\n", hex);
+		break;
+	case S6E63J0X03_CAL_NO_KEY:
+		log_printf("display: gamma fixed for now, calibration key not taken\n");
+		return;
+	case S6E63J0X03_CAL_NO_READ:
+		log_printf("display: gamma fixed for now, calibration not read\n");
+		return;
+	case S6E63J0X03_CAL_UNSTABLE:
+		log_printf("display: gamma fixed for now, calibration reads differ\n");
+		return;
+	}
+	done = true;
+}
+
 static void panel_id(void)
 {
 	static bool read;
@@ -582,6 +624,7 @@ static bool panel_start(void)
 		return false;
 	}
 	panel_id();
+	gamma_calibrate();
 	brightness_apply();
 	return true;
 }
