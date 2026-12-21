@@ -19,9 +19,9 @@ int main(void)
 	CHECK(max17048_full_max(&cell, 900) == 940);
 	CHECK(max17048_full_max(&cell, 1100) == 1039);
 
-	CHECK(max17048_crate_ua(0xfffe, 300) == 1248);
-	CHECK(max17048_crate_ua(5, 300) == -3120);
-	CHECK(max17048_crate_ua(0x8000, 300) == 32768 * 624);
+	CHECK(max17048_crate_ua(0xfffe, 300) == 624);
+	CHECK(max17048_crate_ua(5, 300) == -1560);
+	CHECK(max17048_crate_ua(0x8000, 300) == 32768 * 312);
 
 	CHECK(max17048_rcomp(&cell, false, 20) == 71);
 	CHECK(max17048_rcomp(&cell, true, 20) == 98);

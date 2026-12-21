@@ -6,9 +6,11 @@ uint32_t max17048_mv(uint16_t vcell)
 }
 
 /* SOC counts 1/512 % with a custom model. */
+#define SOC_COUNTS 512
+
 uint32_t max17048_soc01(uint16_t soc)
 {
-	return (uint32_t)soc * 10 / 512;
+	return (uint32_t)soc * 10 / SOC_COUNTS;
 }
 
 uint32_t max17048_percent(const struct max17048_cell *c, uint32_t soc01, uint32_t soc_max)
@@ -27,10 +29,10 @@ uint32_t max17048_full_max(const struct max17048_cell *c, uint32_t soc01)
 	return v * 99 / 100;
 }
 
-/* 0.208 %/h a count, charging positive. */
+/* 0.208 %/h a count at 1/256 % SOC, charging positive. */
 int32_t max17048_crate_ua(uint16_t crate, uint16_t mah)
 {
-	return (int32_t)(-(int64_t)(int16_t)crate * 208 * mah / 100);
+	return (int32_t)(-(int64_t)(int16_t)crate * 208 * 256 * mah / (100 * SOC_COUNTS));
 }
 
 uint8_t max17048_rcomp(const struct max17048_cell *c, bool charging, int degrees)
