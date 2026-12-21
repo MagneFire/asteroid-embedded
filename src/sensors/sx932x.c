@@ -280,9 +280,9 @@ static uint32_t sx_next_ms(void)
 		return UINT32_MAX;
 	if (!ready)
 		return tried ? ms_left(retry_t, retry_ms, time_ms()) : UINT32_MAX;
-	uint32_t period = !settled || worn != next            ? POLL_MS :
-			  power_off_wrist() == OFF_WRIST_DEEP ? DEEP_MS :
-								ASLEEP_MS;
+	uint32_t period = !settled || worn != next                  ? POLL_MS :
+			  power_off_wrist_state() == OFF_WRIST_DEEP ? DEEP_MS :
+								      ASLEEP_MS;
 	return ms_left(read_t, period, time_ms());
 }
 

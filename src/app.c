@@ -326,7 +326,7 @@ static void tasks_init(uint32_t now)
  * the charger would find nothing. */
 static bool hr_background(void)
 {
-	return have_heart_rate && power_off_wrist() == OFF_WRIST_ACTIVE && !batt_cable();
+	return have_heart_rate && power_off_wrist_state() == OFF_WRIST_ACTIVE && !batt_cable();
 }
 
 static unsigned hr_interval(void)
@@ -339,7 +339,7 @@ static unsigned hr_interval(void)
 static struct off_wrist_probe probe_state(uint32_t now)
 {
 	return (struct off_wrist_probe){
-		.state = power_off_wrist(),
+		.state = power_off_wrist_state(),
 		.allowed = !power_awake() && !power_display_lent() && !batt_cable() &&
 			   setting_get(SETTING_OFF_WRIST) && hub_has_accel() && hub_on_wrist() < 0,
 		.ambient = power_ambient(),
@@ -418,7 +418,7 @@ void app_sensors(uint32_t now)
 		sensors_tilt_poll(now);
 		bool tilted = hub_tilted();
 		if (tilted)
-			power_on_wrist("tilt", now);
+			power_off_wrist_activity("tilt", now);
 		off_wrist_pass(now);
 		if (tilted && !power_awake()) {
 			int tilt = setting_get(SETTING_TILT);
@@ -521,7 +521,7 @@ void app_touch(uint32_t now)
 			continue;
 		}
 		if (t.event == TOUCH_DOWN)
-			power_on_wrist("touch", now);
+			power_off_wrist_activity("touch", now);
 		enum touch_use use = power_policy_touch(&wake_touch, power_awake(),
 							setting_get(SETTING_TAP),
 							t.event == TOUCH_DOWN, t.event == TOUCH_UP);
@@ -609,7 +609,7 @@ void app_cable(uint32_t now)
 {
 	if (batt_cable_irq() && batt_cable()) {
 		log_printf("usb: cable plugged in\n");
-		power_on_wrist("cable", now);
+		power_off_wrist_activity("cable", now);
 		usb_cable(batt_usb(), true);
 		power_charger_plugged(now);
 	}
@@ -620,7 +620,7 @@ static void key_pressed(uint32_t now)
 	const char *name = power_key_name();
 	if (name)
 		log_printf("key: %s\n", name);
-	power_on_wrist("key", now);
+	power_off_wrist_activity("key", now);
 	if (power_awake())
 		power_request(true);
 	else
@@ -799,7 +799,7 @@ void app_crown(uint32_t now)
 {
 	int32_t counts = crown_poll();
 	if (counts)
-		power_on_wrist("crown", now);
+		power_off_wrist_activity("crown", now);
 	if (!counts || !have_ui || !power_awake())
 		return;
 	power_activity(now);

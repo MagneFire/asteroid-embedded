@@ -21,7 +21,7 @@ static unsigned transfers, writes, resets, fail_write;
 static uint8_t comp;
 static uint32_t now;
 
-enum off_wrist_state power_off_wrist(void)
+enum off_wrist_state power_off_wrist_state(void)
 {
 	return wrist_state;
 }

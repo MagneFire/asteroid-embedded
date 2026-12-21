@@ -158,7 +158,7 @@ bool power_nightstand(void)
 	return setting_get(SETTING_NIGHTSTAND) && attached;
 }
 
-enum off_wrist_state power_off_wrist(void)
+enum off_wrist_state power_off_wrist_state(void)
 {
 	return wrist_forced >= 0 ? (enum off_wrist_state)wrist_forced : wrist.state;
 }
@@ -171,7 +171,7 @@ static const char *off_cause;
 
 static void wrist_log(const char *cause)
 {
-	enum off_wrist_state now = power_off_wrist();
+	enum off_wrist_state now = power_off_wrist_state();
 	if (now == wrist_logged)
 		return;
 	if (now == OFF_WRIST_ACTIVE)
@@ -191,7 +191,7 @@ static bool wrist_enabled(void)
 	       (hub_has_accel() || wear_present() || wrist.hw >= 0);
 }
 
-void power_on_wrist(const char *cause, uint32_t now)
+void power_off_wrist_activity(const char *cause, uint32_t now)
 {
 	if (policy.awake)
 		wake_worn = true;
@@ -250,7 +250,7 @@ static enum off_wrist_state wrist_step(uint32_t now)
 		       wrist_deep_ms);
 	const char *held = wrist_held(enabled);
 	wrist_log(held ? held : "worn");
-	return power_off_wrist();
+	return power_off_wrist_state();
 }
 
 enum off_wrist_state power_off_wrist_step(uint32_t now)
@@ -273,7 +273,7 @@ void power_off_wrist_status(say_fn say)
 {
 	static const char *const names[] = { "active", "idle", "deep" };
 	uint32_t now = time_ms();
-	enum off_wrist_state st = power_off_wrist();
+	enum off_wrist_state st = power_off_wrist_state();
 	const char *held = st == OFF_WRIST_ACTIVE ? wrist_held(wrist_enabled()) : NULL;
 	say("off-wrist: %s%s%s%s, still %lu s (idle after %lu s, deep after %lu s)\n", names[st],
 	    wrist_forced > OFF_WRIST_ACTIVE ? " (forced)" : "", held ? ", held: " : "",
@@ -301,7 +301,8 @@ void power_off_wrist_timeouts(uint32_t idle_ms, uint32_t deep_ms)
 static bool aod_wanted(bool nightstand)
 {
 	return power_policy_aod(nightstand, setting_get(SETTING_NIGHTSTAND_AOD),
-				setting_get(SETTING_AOD), power_off_wrist() >= OFF_WRIST_IDLE);
+				setting_get(SETTING_AOD),
+				power_off_wrist_state() >= OFF_WRIST_IDLE);
 }
 
 static enum screen_state screen_wanted(uint32_t now)

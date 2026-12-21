@@ -221,13 +221,13 @@ void present_events(uint32_t now)
 		/* Off the wrist nothing buzzes for a notification, so nothing
 		 * cuts short an alarm's or a timer's buzz either. */
 		if ((top ? top->seq : 0) != shown_seq && have_haptics &&
-		    power_off_wrist() < OFF_WRIST_IDLE)
+		    power_off_wrist_state() < OFF_WRIST_IDLE)
 			haptics_play(NULL, 0);
 		if (have_ui)
 			present_notes(n);
 		/* Off the wrist a notification waits in the list, unseen,
 		 * with no buzz or wake. */
-		if (top && top->seq > newest_seq && power_off_wrist() >= OFF_WRIST_IDLE) {
+		if (top && top->seq > newest_seq && power_off_wrist_state() >= OFF_WRIST_IDLE) {
 			newest_seq = top->seq;
 		} else if (top && top->seq > newest_seq) {
 			newest_seq = top->seq;

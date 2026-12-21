@@ -70,8 +70,8 @@ bool power_ambient(void);
 /* Off the wrist or on a shelf: app.c feeds in what shows the watch is
  * worn, a cause for the log with activity, and steps the state once a
  * pass. Asleep off the wrist the always-on face is off. */
-enum off_wrist_state power_off_wrist(void);
-void power_on_wrist(const char *cause, uint32_t now);
+enum off_wrist_state power_off_wrist_state(void);
+void power_off_wrist_activity(const char *cause, uint32_t now);
 void power_off_wrist_steps(uint32_t steps, uint32_t now);
 void power_off_wrist_accel(const int16_t v[3], uint32_t now);
 void power_off_wrist_hw(int on_wrist, uint32_t now);
