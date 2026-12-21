@@ -31,11 +31,13 @@
 #define STOPPED_MS      2000
 #define DEBUG_LINES     50
 #define ACCEL_MS        PEDOMETER_PERIOD_MS
+#define ACCEL_ASLEEP_MS 80
+#define ACCEL_HOLD_MAX  149
 #define HR_MS           100
 #define STEPS_AWAKE_MS  1000
 #define STEPS_ASLEEP_MS 10000
 #define RAISE_MS        500
-#define GAP_MS          80
+#define GAP_MS          (RESAMPLE_MAX * PEDOMETER_PERIOD_MS)
 #define BPM_MIN         30
 #define BPM_MAX         240
 #define SAMPLE_BYTES    12
@@ -214,10 +216,15 @@ static struct stream accel_stream(void)
 {
 	struct stream s = { .delay_ms = ACCEL_MS };
 	s.on = scanned_has(SSP_ACCEL) && (accel_wanted || !steps_off || raise_streams());
-	if (s.on && !accel_wanted)
-		s.latency_ms = raise_streams() ? RAISE_MS :
-			       asleep          ? hold_asleep_ms :
-						 STEPS_AWAKE_MS;
+	if (!s.on || accel_wanted)
+		return s;
+	if (raise_streams())
+		s.latency_ms = RAISE_MS;
+	else if (asleep) {
+		s.delay_ms = ACCEL_ASLEEP_MS;
+		s.latency_ms = hold_asleep_ms;
+	} else
+		s.latency_ms = STEPS_AWAKE_MS;
 	return s;
 }
 
@@ -467,7 +474,7 @@ static void accel_sample(const struct ssp_event *e)
 	if (gap || !have_sample)
 		resample_reset(&resampler);
 	if (!steps_off)
-		feed(v, dt > 0 && !gap ? (uint32_t)dt * 1000 : ACCEL_MS * 1000);
+		feed(v, (dt > 0 && !gap ? (uint32_t)dt : told.accel.delay_ms) * 1000);
 	if (raise_streams()) {
 		float a[3];
 		for (int k = 0; k < 3; k++)
@@ -929,9 +936,11 @@ static int ssp_option(const char *name, uint32_t v)
 {
 	if (!strcmp(name, "steps_threshold"))
 		pedo.threshold_mg = (uint16_t)v;
-	else if (!strcmp(name, "steps_wm") && v >= SAMPLE_BYTES && v <= FRAME_MAX)
-		hold_asleep_ms = v / SAMPLE_BYTES * ACCEL_MS;
-	else if (!strcmp(name, "smd")) {
+	else if (!strcmp(name, "steps_wm") && v >= SAMPLE_BYTES && v <= FRAME_MAX) {
+		uint32_t samples = v / SAMPLE_BYTES;
+		hold_asleep_ms =
+			(samples < ACCEL_HOLD_MAX ? samples : ACCEL_HOLD_MAX) * ACCEL_ASLEEP_MS;
+	} else if (!strcmp(name, "smd")) {
 		raise_here = !v;
 		pickup_refused = false;
 		pickup_fails = 0;
@@ -978,9 +987,11 @@ static void ssp_status(say_fn say)
 	say("ssp: %lu irqs, %lu sent, %lu timeouts, %lu frames, %lu bad, %lu missed edges, %lu resets, %lu restarts\n",
 	    edges, count.sent, count.timeouts, count.frames, count.bad, count.stuck, count.resets,
 	    count.restarts);
-	say("ssp: accel %s held %lu ms, %lu samples, %lu gaps, last %d %d %d mg at %lu\n",
-	    told.accel.on ? "on" : "off", told.accel.latency_ms, count.samples, count.gaps,
-	    accel_v[0], accel_v[1], accel_v[2], sample_t);
+	say("ssp: accel %s every %lu ms held %lu ms, %lu samples, %lu gaps, last %d %d %d mg at %lu\n",
+	    told.accel.on ? "on" : "off", told.accel.delay_ms, told.accel.latency_ms, count.samples,
+	    count.gaps, accel_v[0], accel_v[1], accel_v[2], sample_t);
+	say("ssp: told asleep %d suspended %d, mask %s, steps held %lu ms asleep\n", told.asleep,
+	    told.suspended, suspend_too ? "on" : "off", hold_asleep_ms);
 	say("ssp: steps %lu, %lu rejected; tilt %s by %s, %lu pick-ups, %lu raises\n", pedo.steps,
 	    pedo.rejected, tilt_wanted ? "on" : "off",
 	    raise_here || pickup_refused ? "samples" : "the hub", count.pickups, count.raises);

@@ -295,7 +295,7 @@ static void tell_asleep(bool asleep)
 static void sleeps_and_wakes(void)
 {
 	static const uint8_t down[] = { 0xd2, 0xa4 }, up[] = { 0xd1, 0xa4 };
-	static const uint8_t held[] = { 0, 40, 0, 0, 0, 0x10, 0x27, 0, 0, 2, 0 };
+	static const uint8_t held[] = { 0, 80, 0, 0, 0, 0x10, 0x27, 0, 0, 2, 0 };
 	hub.log_n = 0;
 	tell_asleep(true);
 	run(100);
@@ -338,6 +338,48 @@ static void counts_steps(void)
 	CHECK(!hub_ssp.accel(v));
 }
 
+static void counts_steps_asleep(void)
+{
+	static uint32_t hub_ms = 30000;
+	tell_asleep(true);
+	run(100);
+	CHECK(told.accel.delay_ms == ACCEL_ASLEEP_MS && told.accel.latency_ms == STEPS_ASLEEP_MS);
+	uint32_t before = hub_ssp.steps(), gaps = count.gaps;
+	for (unsigned frame_index = 0; frame_index < 19; frame_index++) {
+		uint8_t frame_bytes[120];
+		unsigned len = 0;
+		for (unsigned i = 0; i < 10; i++, hub_ms += 76 + (frame_index * 10 + i) * 7 % 13)
+			len += put_accel(frame_bytes + len, 0, 0, hub_ms % 480 < 240 ? 1300 : 700,
+					 hub_ms);
+		send_frame(frame_bytes, len);
+	}
+	uint32_t steps = hub_ssp.steps() - before;
+	CHECKF(steps >= 28 && steps <= 33, "%u steps at 80 ms", steps);
+	CHECK(count.gaps == gaps + 1);
+
+	CHECK(!hub_ssp.option("steps_wm", FRAME_MAX));
+	run(100);
+	CHECK(told.accel.latency_ms == ACCEL_HOLD_MAX * ACCEL_ASLEEP_MS);
+	CHECK(!hub_ssp.option("steps_wm", 100 * SAMPLE_BYTES));
+	run(100);
+	CHECK(told.accel.latency_ms == 100 * ACCEL_ASLEEP_MS);
+	hub_ssp.option("steps_wm", STEPS_ASLEEP_MS / ACCEL_ASLEEP_MS * SAMPLE_BYTES);
+
+	hub_ssp.option("smd", 0);
+	hub_ssp.tilt_on(true);
+	run(100);
+	CHECK(told.accel.delay_ms == ACCEL_MS && told.accel.latency_ms == RAISE_MS);
+	hub_ssp.tilt_on(false);
+	hub_ssp.option("smd", 1);
+	hub_ssp.accel_on(true);
+	run(100);
+	CHECK(told.accel.delay_ms == ACCEL_MS && !told.accel.latency_ms);
+	hub_ssp.accel_on(false);
+	tell_asleep(false);
+	run(100);
+	CHECK(told.accel.delay_ms == ACCEL_MS && told.accel.latency_ms == STEPS_AWAKE_MS);
+}
+
 static void second_edge(void)
 {
 	/* The next frame's edge comes while the first is read. */
@@ -357,7 +399,7 @@ static void second_edge(void)
 
 static void counts_odd_frames(void)
 {
-	uint32_t before = hub_ssp.steps(), t = 0;
+	uint32_t before = hub_ssp.steps(), t = 0, gaps = count.gaps;
 	static uint8_t p[500 * 12];
 	unsigned n = 0;
 	for (unsigned i = 0; i < 380; i++, t += 40) {
@@ -369,7 +411,7 @@ static void counts_odd_frames(void)
 	}
 	uint32_t steps = hub_ssp.steps() - before;
 	CHECKF(steps >= 28 && steps <= 33, "%u steps with time starting over", steps);
-	CHECK(count.gaps == 0);
+	CHECK(count.gaps == gaps);
 
 	before = hub_ssp.steps();
 	uint32_t samples = count.samples;
@@ -521,6 +563,7 @@ int main(void)
 	setup_runs();
 	sleeps_and_wakes();
 	counts_steps();
+	counts_steps_asleep();
 	second_edge();
 	counts_odd_frames();
 	refuses_garbage();

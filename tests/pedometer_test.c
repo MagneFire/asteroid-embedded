@@ -148,6 +148,32 @@ static void test_scenes(void)
 	}
 }
 
+/* A walk at 80 ms with the hub's spacing off by a few ms counts as at 40 ms. */
+static void test_jitter(void)
+{
+	struct pedometer even, jittered;
+	pedometer_init(&even);
+	pedometer_init(&jittered);
+	seed = 2;
+	double secs = 0;
+	unsigned want = run(&even, &walk, 120, 40000, &secs);
+	struct resample resampler;
+	resample_reset(&resampler);
+	seed = 2;
+	unsigned got = 0;
+	uint32_t period_us = 80000;
+	for (secs = 0; secs < 120; secs += period_us / 1e6) {
+		int16_t reading[3], out[RESAMPLE_MAX][3];
+		sample(&walk, secs, reading);
+		unsigned count = resample_feed(&resampler, reading, period_us, out);
+		for (unsigned k = 0; k < count; k++)
+			got += pedometer_feed(&jittered, out[k]);
+		period_us = 80000 + (uint32_t)((rnd() + 0.5) * 12000) - 6000;
+	}
+	printf("%-24s jittered 80 ms: %4u steps, %u at 40 ms\n", "walk 1.8 Hz", got, want);
+	CHECK(near(got, want, 0.03));
+}
+
 /* Fewer than PEDOMETER_START steps count for nothing. */
 static void test_short_walk(void)
 {
@@ -216,6 +242,7 @@ int main(void)
 {
 	test_resample();
 	test_scenes();
+	test_jitter();
 	test_short_walk();
 	test_stop_and_go();
 	test_gap();
