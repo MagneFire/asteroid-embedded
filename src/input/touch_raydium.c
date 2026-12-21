@@ -337,7 +337,7 @@ static void change_poll(void)
 	end_change(want);
 }
 
-static void raydium_sleep(bool on, bool wakes)
+static void raydium_asleep(bool on, bool wakes)
 {
 	if (!present)
 		return;
@@ -491,6 +491,6 @@ const struct touch_driver touch_raydium = {
 	.poll = raydium_poll,
 	.stats = raydium_stats,
 	.inject = raydium_inject,
-	.sleep = raydium_sleep,
+	.asleep = raydium_asleep,
 	.next_ms = raydium_next_ms,
 };

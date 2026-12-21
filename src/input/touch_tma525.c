@@ -342,7 +342,7 @@ static bool set_power(bool on)
 /* Where the AP can take the controller it is left as it is. Elsewhere a
  * controller that is not to wake the watch sleeps until it is awake; its
  * reply waits behind the line. */
-static void tma_sleep(bool on, bool wakes)
+static void tma_asleep(bool on, bool wakes)
 {
 	asleep = on;
 #ifndef SOC_AP_LINK
@@ -395,7 +395,7 @@ static void tma_stats(uint32_t *att, uint32_t *err)
 const struct touch_driver touch_tma525 = {
 	.init = tma_init,
 	.poll = tma_poll,
-	.sleep = tma_sleep,
+	.asleep = tma_asleep,
 	.stats = tma_stats,
 	.lend = tma_lend,
 	.next_ms = tma_next_ms,

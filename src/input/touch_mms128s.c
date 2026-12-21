@@ -383,7 +383,7 @@ static bool mms_poll(struct touch *t)
 	return true;
 }
 
-static void mms_sleep(bool on, bool wakes)
+static void mms_asleep(bool on, bool wakes)
 {
 	if (!present || on == asleep)
 		return;
@@ -470,6 +470,6 @@ const struct touch_driver touch_mms128s = {
 	.poll = mms_poll,
 	.stats = mms_stats,
 	.inject = mms_inject,
-	.sleep = mms_sleep,
+	.asleep = mms_asleep,
 	.next_ms = mms_next_ms,
 };

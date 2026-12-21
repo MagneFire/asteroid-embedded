@@ -359,7 +359,7 @@ void hands_calibrate(uint8_t hand, bool ccw, uint8_t steps);
  * since the last call, positive one way and negative the other. */
 bool crown_init(void);
 int32_t crown_poll(void);
-void crown_sleep(bool on);
+void crown_asleep(bool asleep);
 void crown_stats(uint32_t *irqs, uint32_t *errors);
 /* A supply by the number the PMIC gives it. */
 int regulator_on(uint32_t id, uint32_t uv);

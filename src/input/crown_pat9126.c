@@ -210,7 +210,7 @@ static int32_t pat9126_poll(void)
 	return asleep ? 0 : counts;
 }
 
-static void pat9126_sleep(bool on)
+static void pat9126_asleep(bool on)
 {
 	if (!ready || on == asleep)
 		return;
@@ -237,5 +237,5 @@ static void pat9126_stats(uint32_t *n_irqs, uint32_t *n_errors)
 
 const struct crown_driver crown_pat9126 = { .init = pat9126_init,
 					    .poll = pat9126_poll,
-					    .sleep = pat9126_sleep,
+					    .asleep = pat9126_asleep,
 					    .stats = pat9126_stats };

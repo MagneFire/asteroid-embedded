@@ -541,7 +541,7 @@ static uint32_t rmi4_next_ms(void)
 	return stalled() ? 1 : UINT32_MAX;
 }
 
-static void rmi4_sleep(bool on, bool wakes)
+static void rmi4_asleep(bool on, bool wakes)
 {
 	if (!present)
 		return;
@@ -686,6 +686,6 @@ const struct touch_driver touch_rmi4 = {
 	.poll = rmi4_poll,
 	.stats = rmi4_stats,
 	.inject = rmi4_inject,
-	.sleep = rmi4_sleep,
+	.asleep = rmi4_asleep,
 	.next_ms = rmi4_next_ms,
 };

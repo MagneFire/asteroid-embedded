@@ -219,7 +219,7 @@ int main(void)
 	CHECK(pending);
 	CHECK(pat9126_poll() == 2);
 
-	pat9126_sleep(true);
+	pat9126_asleep(true);
 	CHECK(!irq_on && !mpm_on);
 	CHECK(regs[0][REG_SLEEP] == SLEEP2_FORCE && regs[0][REG_MODE] == MODE_OPEN_DRAIN);
 	CHECK(regs[0][REG_SLEEP2_FREQ] == SLEEP2_FREQ && regs[1][0x38] == 0xf1);
@@ -227,7 +227,7 @@ int main(void)
 	turn(9, 0);
 	CHECK(pat9126_poll() == 0);
 
-	pat9126_sleep(false);
+	pat9126_asleep(false);
 	CHECK(irq_on && mpm_on && !line_low);
 	CHECK(regs[0][REG_SLEEP] == SLEEP_WAKE && regs[0][REG_MODE] == MODE_DRIVE);
 	CHECK(regs[1][0x2b] == 0xae && regs[0][REG_WRITE_PROT] == 0);

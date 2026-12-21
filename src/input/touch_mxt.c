@@ -278,7 +278,7 @@ static void idle_writes(bool on)
 /* The vendor's: with taps waking, LG's idle settings and the lowest
  * load on the supply; without, the supply off and the line masked until
  * a reset on wake, and a calibration once the chip says it is up. */
-static void t100_sleep(bool on, bool wakes)
+static void t100_asleep(bool on, bool wakes)
 {
 	if (on) {
 		if (starting) {
@@ -334,10 +334,10 @@ static void t100_sleep(bool on, bool wakes)
 
 /* The vendor's low power settings while the screen sleeps. A message in
  * flight finishes first. */
-static void mxt_sleep(bool on, bool wakes)
+static void mxt_asleep(bool on, bool wakes)
 {
 	if (map.t100_ids) {
-		t100_sleep(on, wakes);
+		t100_asleep(on, wakes);
 		return;
 	}
 	if (!map.t9_addr)
@@ -428,7 +428,7 @@ static void mxt_stats(uint32_t *att, uint32_t *err)
 }
 
 const struct touch_driver touch_mxt = { .init = mxt_init,
-					.sleep = mxt_sleep,
+					.asleep = mxt_asleep,
 					.poll = mxt_poll,
 					.stats = mxt_stats,
 					.next_ms = mxt_next_ms,

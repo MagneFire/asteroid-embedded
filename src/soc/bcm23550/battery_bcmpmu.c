@@ -765,7 +765,7 @@ static void cable_irq_init(void)
 
 /* Waking, the switch waits for the next latch, to keep the PMU traffic
  * out of the wake. */
-static void battery_sleep(bool on)
+static void battery_asleep(bool on)
 {
 	if (on) {
 		if (pmu_ready && gauge_ready)
@@ -888,7 +888,7 @@ const struct battery_driver battery_bcmpmu = {
 	.usb = bcmpmu_vbus_present,
 	.cable_irq_init = cable_irq_init,
 	.cable_irq = bcmpmu_vbus_irq,
-	.asleep = battery_sleep,
+	.asleep = battery_asleep,
 	.mv = battery_voltage,
 	.ua = battery_current,
 	.avg_ua = battery_average,

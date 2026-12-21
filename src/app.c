@@ -766,16 +766,16 @@ void app_power_changed(enum power_change change)
 #endif
 		game_save();
 		if (have_touch)
-			touch_sleep(true, setting_get(SETTING_TAP));
-		crown_sleep(true);
+			touch_asleep(true, setting_get(SETTING_TAP));
+		crown_asleep(true);
 		frame_sleep();
 		bt_host_set_awake(false);
 		break;
 	case POWER_WOKE:
 		stats_woke(time_ms());
 		if (have_touch)
-			touch_sleep(false, true);
-		crown_sleep(false);
+			touch_asleep(false, true);
+		crown_asleep(false);
 		frame_wake();
 		bt_host_set_awake(true);
 		usb_retry_soon();

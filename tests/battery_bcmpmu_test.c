@@ -391,7 +391,7 @@ int main(void)
 
 	/* A minute the gauge stopped for, with the screen off asleep: the vendor's 1.45 mA. */
 	CHECK(gauge_ready && (regs[1][FG_OPMODE] & FG_OPMODE_STATES) == FG_STOP_IN_STATE0);
-	battery_sleep(true);
+	battery_asleep(true);
 	CHECK(sleep_ua == SLEEP_UA_BLANK);
 	memset(&regs[1][FG_ACCUMULATOR], 0, 8);
 	regs[1][FG_ACCUMULATOR] = FG_VALID;
@@ -402,11 +402,11 @@ int main(void)
 	CHECK(gauge_latch() && average_ua == -SLEEP_UA_BLANK &&
 	      charge_uas == 100000000 - SLEEP_UA_BLANK * 60);
 	/* Waking, the sleep since the last latch still counts as screen off. */
-	battery_sleep(false);
+	battery_asleep(false);
 	CHECK(sleep_ua == SLEEP_UA_BLANK);
 	CHECK(gauge_latch() && sleep_ua == SLEEP_UA_LIT);
 	showing = true;
-	battery_sleep(true);
+	battery_asleep(true);
 	CHECK(sleep_ua == SLEEP_UA_LIT);
 	showing = false;
 

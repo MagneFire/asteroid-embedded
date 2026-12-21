@@ -26,7 +26,7 @@ void touch_inject(int x0, int y0, int x1, int y1, uint32_t ms);
 /* The screen went off (on) or came back (off): a controller may scan
  * more slowly and report only a wake gesture while the screen is off.
  * Without wakes a touch need not wake the watch at all. */
-void touch_sleep(bool on, bool wakes);
+void touch_asleep(bool asleep, bool wakes);
 /* The application processor takes the controller (on) or gives it
  * back (off). */
 void touch_lend(bool to_ap);

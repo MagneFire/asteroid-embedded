@@ -422,7 +422,7 @@ static void reset_poll(void)
 	end_change();
 }
 
-static void hx852x_sleep(bool on, bool wakes)
+static void hx852x_asleep(bool on, bool wakes)
 {
 	if (!present)
 		return;
@@ -524,6 +524,6 @@ const struct touch_driver touch_hx852x = {
 	.poll = hx852x_poll,
 	.stats = hx852x_stats,
 	.inject = hx852x_inject,
-	.sleep = hx852x_sleep,
+	.asleep = hx852x_asleep,
 	.next_ms = hx852x_next_ms,
 };

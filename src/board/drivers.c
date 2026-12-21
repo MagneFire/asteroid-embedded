@@ -190,10 +190,10 @@ void touch_inject(int x0, int y0, int x1, int y1, uint32_t ms)
 		touch->inject(x0, y0, x1, y1, ms);
 }
 
-void touch_sleep(bool on, bool wakes)
+void touch_asleep(bool asleep, bool wakes)
 {
-	if (TOUCH(sleep))
-		touch->sleep(on, wakes);
+	if (TOUCH(asleep))
+		touch->asleep(asleep, wakes);
 }
 
 void touch_lend(bool to_ap)
@@ -575,10 +575,10 @@ int32_t crown_poll(void)
 	return CROWN(poll) ? board->crown->poll() : 0;
 }
 
-void crown_sleep(bool on)
+void crown_asleep(bool asleep)
 {
-	if (CROWN(sleep))
-		board->crown->sleep(on);
+	if (CROWN(asleep))
+		board->crown->asleep(asleep);
 }
 
 void crown_stats(uint32_t *irqs, uint32_t *errors)

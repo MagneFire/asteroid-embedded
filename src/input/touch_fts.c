@@ -198,7 +198,7 @@ static void release(void)
 	irq_restore(flags);
 }
 
-static void fts_sleep(bool on, bool wakes)
+static void fts_asleep(bool on, bool wakes)
 {
 	if (!present)
 		return;
@@ -338,6 +338,6 @@ const struct touch_driver touch_fts = {
 	.poll = fts_poll,
 	.stats = fts_stats,
 	.inject = fts_inject,
-	.sleep = fts_sleep,
+	.asleep = fts_asleep,
 	.next_ms = fts_next_ms,
 };
