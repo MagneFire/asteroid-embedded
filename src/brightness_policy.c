@@ -29,31 +29,31 @@ uint8_t brightness_aod_code(const struct lux_curve *c, int32_t lux, uint8_t fixe
 static const struct {
 	int32_t below_lux;
 	uint8_t dbv, pixel;
-} backlight_steps[] = {
-	{ BACKLIGHT_DARK_LUX + 1, 10, 255 },
+} tilt_light_steps[] = {
+	{ TILT_LIGHT_DARK_LUX + 1, 10, 255 },
 	{ 50, 20, 255 },
 	{ 150, 60, 255 },
 	{ 400, 140, 255 },
 };
 
-struct backlight brightness_backlight(int32_t lux, int color)
+struct tilt_light brightness_tilt_light(int32_t lux, int color)
 {
-	struct backlight b = { 0 };
+	struct tilt_light b = { 0 };
 	/* Without a reading, take the room to be dim: too little light still shows the time. */
 	if (lux < 0) {
 		b.dbv = 10;
 		b.pixel = 255;
 	}
-	for (unsigned i = 0; lux >= 0 && i < sizeof(backlight_steps) / sizeof(backlight_steps[0]);
+	for (unsigned i = 0; lux >= 0 && i < sizeof(tilt_light_steps) / sizeof(tilt_light_steps[0]);
 	     i++) {
-		if (lux < backlight_steps[i].below_lux) {
-			b.dbv = backlight_steps[i].dbv;
-			b.pixel = backlight_steps[i].pixel;
+		if (lux < tilt_light_steps[i].below_lux) {
+			b.dbv = tilt_light_steps[i].dbv;
+			b.pixel = tilt_light_steps[i].pixel;
 			break;
 		}
 	}
-	b.red = color == BACKLIGHT_RED ||
-		(color == BACKLIGHT_AUTO && lux >= 0 && lux <= BACKLIGHT_DARK_LUX);
+	b.red = color == TILT_LIGHT_RED ||
+		(color == TILT_LIGHT_AUTO && lux >= 0 && lux <= TILT_LIGHT_DARK_LUX);
 	return b;
 }
 

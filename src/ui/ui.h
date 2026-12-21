@@ -159,7 +159,7 @@ struct ui_agenda {
 
 /* Brightnesses in per cent, the nightstand delay in seconds, burn_in
  * 0 off, 1 high, 2 medium, 3 low, tilt an enum tilt_mode,
- * backlight_color an enum backlight_color, quick_hidden a bit for each
+ * tilt_light_color an enum tilt_light_color, quick_hidden a bit for each
  * quick toggle that is hidden. */
 struct ui_settings {
 	uint8_t brightness, nightstand_brightness, nightstand_delay, burn_in;
@@ -168,7 +168,7 @@ struct ui_settings {
 	bool tap, fahrenheit, nightstand_aod, nightstand_rotate, auto_brightness;
 	uint8_t height_cm, weight_kg, hr_interval, age;
 	bool male;
-	uint8_t backlight_color;
+	uint8_t tilt_light_color;
 	bool off_wrist;
 	uint8_t quick_hidden;
 	bool quick_anim;

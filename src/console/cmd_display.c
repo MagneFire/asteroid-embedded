@@ -50,12 +50,12 @@ static void cmd_dcs(const char *args)
 }
 
 /* backlight [peek | auto | <brightness> <pixel> white|red | lux [off]]:
- * the catfish backlight's last reading, a peek with it, or a fixed
+ * the tilt light's last reading, a peek with it, or a fixed
  * light for every peek; lux reads the sensor, whatever the screen shows,
  * -1 until its first reading. */
 static void cmd_backlight(const char *args)
 {
-	struct backlight b;
+	struct tilt_light b;
 	uint32_t dbv, pixel;
 	if (!power_has_tilt_light()) {
 		console_say("backlight: only behind a hub's display or hands\n");
@@ -64,7 +64,7 @@ static void cmd_backlight(const char *args)
 	if (!strcmp(args, "peek")) {
 		power_peek("console", true);
 	} else if (!strcmp(args, "auto")) {
-		power_backlight_fix(NULL);
+		power_tilt_light_fix(NULL);
 	} else if (!strncmp(args, "lux", 3) && !board->light) {
 		console_say("backlight: no light sensor\n");
 		return;
@@ -84,12 +84,12 @@ static void cmd_backlight(const char *args)
 				"usage: backlight [peek | auto | <brightness> <pixel> white|red | lux [off]]\n");
 			return;
 		}
-		b = (struct backlight){ .dbv = (uint8_t)dbv,
-					.pixel = (uint8_t)pixel,
-					.red = !strcmp(args, " red") };
-		power_backlight_fix(&b);
+		b = (struct tilt_light){ .dbv = (uint8_t)dbv,
+					 .pixel = (uint8_t)pixel,
+					 .red = !strcmp(args, " red") };
+		power_tilt_light_fix(&b);
 	}
-	int32_t lux = power_backlight_seen(&b);
+	int32_t lux = power_tilt_light_seen(&b);
 	console_say("last %ld lux: %u/%u %s\n", (long)lux, b.dbv, b.pixel, b.red ? "red" : "white");
 }
 

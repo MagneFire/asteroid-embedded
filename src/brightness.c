@@ -36,7 +36,7 @@ static enum {
 
 static uint32_t lux_t;
 static int32_t lux_seen = -1;
-static struct backlight lit, lit_fixed;
+static struct tilt_light lit, lit_fixed;
 static bool lit_is_fixed;
 
 void brightness_fade_in(uint32_t ms)
@@ -255,11 +255,11 @@ void brightness_aod_show(bool entering)
 	}
 }
 
-static void backlight_pick(int32_t lux, uint32_t now)
+static void tilt_light_pick(int32_t lux, uint32_t now)
 {
 	lux_seen = lux;
 	lit = lit_is_fixed ? lit_fixed :
-			     brightness_backlight(lux, setting_get(SETTING_BACKLIGHT_COLOR));
+			     brightness_tilt_light(lux, setting_get(SETTING_TILT_LIGHT_COLOR));
 	log_printf("backlight: %ld lux after %lu ms, %u/%u %s\n", (long)lux,
 		   (unsigned long)(now - lux_t), lit.dbv, lit.pixel, lit.red ? "red" : "white");
 }
@@ -271,7 +271,7 @@ enum peek_lux brightness_peek_step(uint32_t now, bool lit_now)
 		return PEEK_LUX_READY;
 	if (!board->light) {
 		lux_t = now;
-		backlight_pick(-1, now);
+		tilt_light_pick(-1, now);
 		lux_state = LUX_DONE;
 		return PEEK_LUX_READY;
 	}
@@ -284,18 +284,18 @@ enum peek_lux brightness_peek_step(uint32_t now, bool lit_now)
 	}
 	int32_t lux = light_finish();
 	if (lux_state == LUX_WATCHING) {
-		if (lux <= BACKLIGHT_DARK_LUX)
+		if (lux <= TILT_LIGHT_DARK_LUX)
 			return PEEK_LUX_READY;
-		backlight_pick(lux, now);
+		tilt_light_pick(lux, now);
 		light_keep(false);
 		lux_state = LUX_DONE;
 		return lit_now && lit.dbv ? PEEK_LUX_CHANGED : PEEK_LUX_READY;
 	}
 	if (lux < 0 && now - lux_t < LUX_WAIT_MS)
 		return PEEK_LUX_WAIT;
-	backlight_pick(lux, now);
+	tilt_light_pick(lux, now);
 	/* A sleeve over the sensor reads as dark too, so keep reading for one that comes off. */
-	if (lux >= 0 && lux <= BACKLIGHT_DARK_LUX && !lit_is_fixed) {
+	if (lux >= 0 && lux <= TILT_LIGHT_DARK_LUX && !lit_is_fixed) {
 		lux_state = LUX_WATCHING;
 		return PEEK_LUX_READY;
 	}
@@ -304,7 +304,7 @@ enum peek_lux brightness_peek_step(uint32_t now, bool lit_now)
 	return PEEK_LUX_READY;
 }
 
-struct backlight brightness_peek_backlight(void)
+struct tilt_light brightness_peek_tilt_light(void)
 {
 	return lit;
 }
@@ -316,13 +316,13 @@ void brightness_peek_end(void)
 	lux_state = LUX_IDLE;
 }
 
-int32_t brightness_peek_seen(struct backlight *b)
+int32_t brightness_peek_seen(struct tilt_light *b)
 {
 	*b = lit;
 	return lux_seen;
 }
 
-void brightness_peek_fix(const struct backlight *b)
+void brightness_peek_fix(const struct tilt_light *b)
 {
 	lit_is_fixed = b;
 	if (b)

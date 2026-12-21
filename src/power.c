@@ -453,7 +453,7 @@ static void ambient_enter(void)
 
 static void light_fill(void)
 {
-	struct backlight lit = brightness_peek_backlight();
+	struct tilt_light lit = brightness_peek_tilt_light();
 	uint32_t px = lit.red ? (uint32_t)lit.pixel << 16 : lit.pixel * 0x010101u,
 		 *buf = display_backbuffer();
 	for (uint32_t i = 0, n = fb.stride * fb.height; i < n; i++)
@@ -496,7 +496,7 @@ static void screen_set(enum screen_state to)
 		/* The level goes in before sleep out, as the vendor sets it,
 		 * so a panel that ramps to it does so out of sight. */
 		if (to == SCREEN_LIT && from == SCREEN_OFF)
-			display_set_brightness(brightness_peek_backlight().dbv);
+			display_set_brightness(brightness_peek_tilt_light().dbv);
 		if (from == SCREEN_OFF)
 			display_wake_hidden();
 		if (to == SCREEN_AMBIENT) {
@@ -507,7 +507,7 @@ static void screen_set(enum screen_state to)
 			if (from == SCREEN_AMBIENT) {
 				ui_set_ambient(false);
 				display_idle(false);
-				display_set_brightness(brightness_peek_backlight().dbv);
+				display_set_brightness(brightness_peek_tilt_light().dbv);
 			}
 			lit_shown = true;
 		}
@@ -632,17 +632,17 @@ enum power_change power_update(uint32_t *now_p)
 			if (l == PEEK_LUX_CHANGED) {
 				cpu_clock_slow(false);
 				light_fill();
-				display_set_brightness(brightness_peek_backlight().dbv);
+				display_set_brightness(brightness_peek_tilt_light().dbv);
 				cpu_clock_slow(true);
 			}
 		} else {
 			brightness_peek_end();
 		}
 		lit_pending = !reading && lit_waits(want, now);
-		/* Too bright for the backlight to help: the hub's display shows
+		/* Too bright for the tilt light to help: the hub's display shows
 		 * with the screen dark. */
 		if (!reading && !lit_pending)
-			screen_set(want == SCREEN_LIT && !brightness_peek_backlight().dbv ?
+			screen_set(want == SCREEN_LIT && !brightness_peek_tilt_light().dbv ?
 					   SCREEN_OFF :
 					   want);
 	} else {
@@ -850,12 +850,12 @@ bool power_ambient(void)
 	return !policy.awake && screen == SCREEN_AMBIENT;
 }
 
-int32_t power_backlight_seen(struct backlight *b)
+int32_t power_tilt_light_seen(struct tilt_light *b)
 {
 	return brightness_peek_seen(b);
 }
 
-void power_backlight_fix(const struct backlight *b)
+void power_tilt_light_fix(const struct tilt_light *b)
 {
 	brightness_peek_fix(b);
 }

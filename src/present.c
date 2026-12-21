@@ -136,7 +136,7 @@ void present_settings(void)
 		.hr_interval = setting_get(SETTING_HR_INTERVAL),
 		.age = setting_get(SETTING_AGE),
 		.male = setting_get(SETTING_MALE),
-		.backlight_color = setting_get(SETTING_BACKLIGHT_COLOR),
+		.tilt_light_color = setting_get(SETTING_TILT_LIGHT_COLOR),
 		.off_wrist = setting_get(SETTING_OFF_WRIST),
 		.quick_hidden = setting_get(SETTING_QUICK_HIDDEN),
 		.quick_anim = setting_get(SETTING_QUICK_ANIM),

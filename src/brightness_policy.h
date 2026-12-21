@@ -6,17 +6,17 @@
 
 #define AOD_BRIGHTNESS 18
 
-enum backlight_color {
-	BACKLIGHT_AUTO,
-	BACKLIGHT_WHITE,
-	BACKLIGHT_RED
+enum tilt_light_color {
+	TILT_LIGHT_AUTO,
+	TILT_LIGHT_WHITE,
+	TILT_LIGHT_RED
 };
 
 /* The catfish hub reports anything darker as this. */
-#define BACKLIGHT_DARK_LUX 20
+#define TILT_LIGHT_DARK_LUX 20
 
 /* A dbv of 0 leaves the screen dark. */
-struct backlight {
+struct tilt_light {
 	uint8_t dbv, pixel;
 	bool red;
 };
@@ -36,6 +36,6 @@ uint8_t brightness_aod_level(int awake_pct, unsigned pct);
 /* Gives fixed without a reading or a curve. */
 uint8_t brightness_aod_code(const struct lux_curve *c, int32_t lux, uint8_t fixed);
 /* lux is -1 without a reading. */
-struct backlight brightness_backlight(int32_t lux, int color);
+struct tilt_light brightness_tilt_light(int32_t lux, int color);
 int brightness_fade(int from, int to, uint32_t gone, uint32_t fade_ms);
 #endif

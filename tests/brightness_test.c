@@ -14,23 +14,23 @@ int i2c_xfer(unsigned bus, uint8_t addr, const uint8_t *w, unsigned wn, uint8_t 
 	return -1;
 }
 
-static void backlight(void)
+static void tilt_light(void)
 {
-	struct backlight dark = brightness_backlight(0, BACKLIGHT_AUTO),
-			 dim = brightness_backlight(30, BACKLIGHT_AUTO);
+	struct tilt_light dark = brightness_tilt_light(0, TILT_LIGHT_AUTO),
+			  dim = brightness_tilt_light(30, TILT_LIGHT_AUTO);
 	CHECK(dark.dbv && dark.red);
 	CHECK(dim.dbv > dark.dbv && !dim.red);
-	struct backlight floor = brightness_backlight(BACKLIGHT_DARK_LUX, BACKLIGHT_AUTO);
+	struct tilt_light floor = brightness_tilt_light(TILT_LIGHT_DARK_LUX, TILT_LIGHT_AUTO);
 	CHECK(floor.dbv == dark.dbv && floor.red);
-	CHECK(!brightness_backlight(BACKLIGHT_DARK_LUX + 1, BACKLIGHT_AUTO).red);
-	CHECK(!brightness_backlight(5000, BACKLIGHT_AUTO).dbv);
-	CHECK(brightness_backlight(30, BACKLIGHT_RED).red);
-	CHECK(!brightness_backlight(0, BACKLIGHT_WHITE).red);
-	struct backlight none = brightness_backlight(-1, BACKLIGHT_AUTO);
+	CHECK(!brightness_tilt_light(TILT_LIGHT_DARK_LUX + 1, TILT_LIGHT_AUTO).red);
+	CHECK(!brightness_tilt_light(5000, TILT_LIGHT_AUTO).dbv);
+	CHECK(brightness_tilt_light(30, TILT_LIGHT_RED).red);
+	CHECK(!brightness_tilt_light(0, TILT_LIGHT_WHITE).red);
+	struct tilt_light none = brightness_tilt_light(-1, TILT_LIGHT_AUTO);
 	CHECK(none.dbv && !none.red);
-	struct backlight prev = brightness_backlight(0, BACKLIGHT_WHITE);
+	struct tilt_light prev = brightness_tilt_light(0, TILT_LIGHT_WHITE);
 	for (int32_t lux = 1; lux < 2000; lux++) {
-		struct backlight b = brightness_backlight(lux, BACKLIGHT_WHITE);
+		struct tilt_light b = brightness_tilt_light(lux, TILT_LIGHT_WHITE);
 		CHECK(!b.dbv || b.dbv * b.pixel >= prev.dbv * prev.pixel);
 		prev = b;
 	}
@@ -98,7 +98,7 @@ static void fade(void)
 
 int main(void)
 {
-	backlight();
+	tilt_light();
 	aod_level();
 	aod_code();
 	fade();

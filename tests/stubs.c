@@ -351,13 +351,13 @@ void power_off_wrist_timeouts(uint32_t idle_ms, uint32_t deep_ms)
 	wrist_deep_stub = deep_ms;
 }
 
-int32_t power_backlight_seen(struct backlight *b)
+int32_t power_tilt_light_seen(struct tilt_light *b)
 {
-	*b = (struct backlight){ 0 };
+	*b = (struct tilt_light){ 0 };
 	return -1;
 }
 
-void power_backlight_fix(const struct backlight *b)
+void power_tilt_light_fix(const struct tilt_light *b)
 {
 }
 

@@ -30,9 +30,9 @@ enum peek_lux {
 };
 
 enum peek_lux brightness_peek_step(uint32_t now, bool lit);
-struct backlight brightness_peek_backlight(void);
+struct tilt_light brightness_peek_tilt_light(void);
 void brightness_peek_end(void);
 /* For the console. */
-int32_t brightness_peek_seen(struct backlight *b);
-void brightness_peek_fix(const struct backlight *b);
+int32_t brightness_peek_seen(struct tilt_light *b);
+void brightness_peek_fix(const struct tilt_light *b);
 #endif

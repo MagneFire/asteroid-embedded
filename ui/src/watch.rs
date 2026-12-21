@@ -149,7 +149,7 @@ const QUICK_TOGGLES: i32 = 7;
 
 /// The settings as the firmware keeps them: brightnesses in per cent, the nightstand delay in
 /// seconds, burn_in 0 off, 1 high, 2 medium, 3 low, tilt 0 off, 1 wakes the screen, 2 shows the
-/// always-on face, 3 lights the screen behind the hub's display or the hands; backlight_color 0
+/// always-on face, 3 lights the screen behind the hub's display or the hands; tilt_light_color 0
 /// auto, 1 white, 2 red.
 #[repr(C)]
 #[derive(Clone, Copy, Default)]
@@ -173,7 +173,7 @@ pub struct UiSettings {
     hr_interval: u8,
     age: u8,
     male: bool,
-    backlight_color: u8,
+    tilt_light_color: u8,
     off_wrist: bool,
     quick_hidden: u8,
     quick_anim: bool,
@@ -1237,7 +1237,7 @@ pub unsafe extern "C" fn ui_set_settings(settings: *const UiSettings) {
         face.set_hr_interval(s.hr_interval as i32);
         face.set_age(s.age as i32);
         face.set_male(s.male);
-        face.set_backlight_color(s.backlight_color as i32);
+        face.set_tilt_light_color(s.tilt_light_color as i32);
         face.set_off_wrist_on(s.off_wrist);
         face.set_quick_anim(s.quick_anim);
         let on: Vec<bool> = (0..QUICK_TOGGLES)
