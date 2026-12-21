@@ -244,17 +244,13 @@ export component SettingsApp {
                 }
 
                 VerticalLayout {
-                    opacity: Face.nightstand-on ? 1 : 0.4;
-                    animate opacity {
-                        duration: 200ms;
-                        easing: cubic-bezier(0.25, 0.46, 0.45, 0.94);
-                    }
-
                     RowLabel {
+                        enabled: Face.nightstand-on;
                         text: "Brightness";
                     }
 
                     IntSelector {
+                        enabled: Face.nightstand-on;
                         crown: true;
                         crown-first: true;
                         value: Face.nightstand-brightness;
@@ -272,10 +268,12 @@ export component SettingsApp {
                     }
 
                     RowLabel {
+                        enabled: Face.nightstand-on;
                         text: "Delay";
                     }
 
                     IntSelector {
+                        enabled: Face.nightstand-on;
                         crown: true;
                         value: Face.nightstand-delay;
                         min: 0;
@@ -294,6 +292,7 @@ export component SettingsApp {
                     }
 
                     LabeledSwitch {
+                        enabled: Face.nightstand-on;
                         text: "Always on Display";
                         checked: Face.nightstand-aod;
                         clicked => {
@@ -302,6 +301,7 @@ export component SettingsApp {
                     }
 
                     LabeledSwitch {
+                        enabled: Face.nightstand-on;
                         text: "Auto rotate";
                         checked: Face.nightstand-rotate;
                         clicked => {
@@ -463,11 +463,9 @@ export component SettingsApp {
             y: 72.5 * Theme.unit;
             text: "Forget phone";
             icon: "ios-trash-outline";
-            dim: !Face.bluetooth-bonded;
+            enabled: Face.bluetooth-bonded;
             clicked => {
-                if Face.bluetooth-bonded {
-                    Face.setting-toggled(Codes.ui-forget-phone);
-                }
+                Face.setting-toggled(Codes.ui-forget-phone);
             }
         }
     }

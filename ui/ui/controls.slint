@@ -43,6 +43,7 @@ export component PageHeader {
 
 // An icon, 80 px and white by default, dimmed while pressed.
 export component IconButton {
+    in property <bool> enabled: true;
     in property <string> icon;
     in property <length> size: 20 * Theme.unit;
     in property <color> color: white;
@@ -60,6 +61,7 @@ export component IconButton {
     }
 
     touch := TouchArea {
+        enabled: root.enabled;
         clicked => {
             root.clicked();
         }
@@ -604,21 +606,21 @@ export component ListItem {
 
 // The ListRow family: a 100 px row with a 24 px label from x = 60 to 236 and an 80 px action
 // centred at x = 300, the whole row lit while pressed. LabeledSwitch shows a check circle,
-// LabeledActionButton an icon, OptionCycler a value in 28 px semi-condensed bold; dim greys a row
-// that does not apply.
+// LabeledActionButton an icon, OptionCycler a value in 28 px semi-condensed bold; a row that does
+// not apply is not enabled, greyed and deaf to touch.
 export component LabeledSwitch {
+    in property <bool> enabled: true;
     in property <string> text;
     in property <bool> checked;
     in property <string> icon;
     in property <string> value;
-    in property <bool> dim;
     callback clicked();
 
     width: 100 * Theme.unit;
     height: 25 * Theme.unit;
 
     Rectangle {
-        opacity: root.dim ? 0.4 : 1;
+        opacity: root.enabled ? 1 : 0.4;
         animate opacity {
             duration: 200ms;
         }
@@ -667,6 +669,7 @@ export component LabeledSwitch {
         }
 
         touch := TouchArea {
+            enabled: root.enabled;
             clicked => {
                 root.clicked();
             }
@@ -679,8 +682,10 @@ export component LabeledSwitch {
 // in the middle. Dragged sideways, or held for 800 ms, the pill sets the value from where the
 // finger is, in steps of step, with a darker fill and a larger number meanwhile. With crown, on
 // a watch with one, it can have the crown as a Spinner does, dimmed while another is turned, and
-// a step of the crown is one step of the value.
+// a step of the crown is one step of the value. Not enabled, it is greyed as LabeledSwitch and
+// takes neither touch nor the crown.
 export component IntSelector {
+    in property <bool> enabled: true;
     in property <bool> crown;
     in property <bool> crown-first;
     in property <int> value;
@@ -703,9 +708,14 @@ export component IntSelector {
         }
     }
 
+    property <float> shade: root.enabled ? 1 : 0.4;
+    animate shade {
+        duration: 200ms;
+    }
+
     width: 100 * Theme.unit;
     height: 25 * Theme.unit;
-    opacity: crowned.level;
+    opacity: crowned.level * root.shade;
 
     Rectangle {
         x: 16.75 * Theme.unit;
@@ -729,6 +739,7 @@ export component IntSelector {
         }
 
         drag := TouchArea {
+            enabled: root.enabled;
             moved => {
                 if !root.tracking {
                     let dx = Math.abs(self.mouse-x - self.pressed-x);
@@ -773,6 +784,7 @@ export component IntSelector {
     IconButton {
         x: 15.25 * Theme.unit;
         y: 2.5 * Theme.unit;
+        enabled: root.enabled;
         icon: "ios-remove";
         opacity: root.value <= root.min ? 0.3 : 1;
         clicked => {
@@ -784,6 +796,7 @@ export component IntSelector {
     IconButton {
         x: 64.75 * Theme.unit;
         y: 2.5 * Theme.unit;
+        enabled: root.enabled;
         icon: "ios-add";
         opacity: root.value >= root.max ? 0.3 : 1;
         clicked => {
@@ -793,7 +806,7 @@ export component IntSelector {
     }
 
     crowned := Crowned {
-        live: root.crown;
+        live: root.crown && root.enabled;
         first: root.crown-first;
         pressed: drag.pressed;
         turned(steps) => {
@@ -806,12 +819,17 @@ export component IntSelector {
 }
 
 // A label over a ListRow, as the settings pages title their selectors: 24 px, 48 px tall,
-// bottom-aligned and centred.
+// bottom-aligned and centred, greyed with its row when not enabled.
 export component RowLabel {
+    in property <bool> enabled: true;
     in property <string> text;
 
     width: 100 * Theme.unit;
     height: 12 * Theme.unit;
+    opacity: root.enabled ? 1 : 0.4;
+    animate opacity {
+        duration: 200ms;
+    }
 
     Text {
         width: parent.width;
