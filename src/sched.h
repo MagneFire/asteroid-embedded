@@ -37,6 +37,8 @@ struct sched_task {
 bool sched_add(struct sched_task *t);
 /* From an interrupt or a task. */
 void sched_post(const struct sched_task *t);
+/* Before the caller checks for new work, so a post after the check stays. */
+void sched_unpost(const struct sched_task *task);
 void sched_at(struct sched_task *t, uint32_t when_ms);
 void sched_after(struct sched_task *t, uint32_t now, uint32_t ms);
 void sched_cancel(struct sched_task *t);

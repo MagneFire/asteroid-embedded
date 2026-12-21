@@ -110,6 +110,62 @@ static void post_during_run(void)
 	CHECK(runs[0] == 1 && !sched_pending());
 }
 
+static struct sched_task edge;
+static unsigned edges, served, edges_in_serve, edges_after;
+
+static void edge_irq(void)
+{
+	edges++;
+	sched_post(&edge);
+}
+
+static bool run_edge(uint32_t now)
+{
+	while (served != edges) {
+		served++;
+		if (edges_in_serve) {
+			edges_in_serve--;
+			edge_irq();
+		}
+	}
+	sched_unpost(&edge);
+	if (edges_after) {
+		edges_after--;
+		edge_irq();
+	}
+	return served != edges;
+}
+
+static struct sched_task edge = { .name = "edge", .run = run_edge };
+
+static void unpost(void)
+{
+	/* Edges the pass served leave no post; one after it is not lost. */
+	setup();
+	sched_add(&edge);
+	edges = served = 0;
+	edges_in_serve = 1;
+	edge_irq();
+	sched_post(&b);
+	CHECK(sched_run(0) == 2);
+	CHECK(served == 2 && !sched_pending());
+	edges_after = 1;
+	edge_irq();
+	sched_run(1);
+	CHECK(served == 3 && edges == 4 && sched_pending());
+	sched_run(2);
+	CHECK(served == edges && !sched_pending());
+	/* Only its own post goes. */
+	post_other = &a;
+	sched_post(&c);
+	edge_irq();
+	sched_run(3);
+	CHECK(served == edges && sched_pending() && runs[0] == 0);
+	post_other = NULL;
+	sched_run(4);
+	CHECK(runs[0] == 1 && !sched_pending());
+}
+
 static void deadlines(void)
 {
 	setup();
@@ -262,6 +318,7 @@ int main(void)
 	stalled();
 	events();
 	post_during_run();
+	unpost();
 	deadlines();
 	wrap();
 	starvation();

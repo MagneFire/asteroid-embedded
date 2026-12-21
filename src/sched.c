@@ -30,6 +30,11 @@ void sched_post(const struct sched_task *t)
 	__atomic_fetch_or(&pending, 1u << t->id, __ATOMIC_SEQ_CST);
 }
 
+void sched_unpost(const struct sched_task *task)
+{
+	__atomic_fetch_and(&pending, ~(1u << task->id), __ATOMIC_SEQ_CST);
+}
+
 void sched_at(struct sched_task *t, uint32_t when_ms)
 {
 	t->at = when_ms;
