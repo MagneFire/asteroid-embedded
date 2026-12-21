@@ -782,7 +782,8 @@ static void step(uint32_t now)
 static bool task_run(uint32_t now)
 {
 	step(now);
-	return false;
+	sched_unpost(&task);
+	return served != edges;
 }
 
 static void read_cal(const char *path, int16_t v[3])

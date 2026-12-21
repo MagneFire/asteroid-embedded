@@ -37,6 +37,8 @@ static struct {
 	unsigned off;
 	uint8_t log[512];
 	unsigned log_n;
+	uint8_t queue[64];
+	unsigned queue_n;
 } hub;
 
 uint32_t time_us(void)
@@ -149,6 +151,11 @@ int spi_xfer(unsigned port, const uint8_t *tx, uint8_t *rx, unsigned n)
 		hub.off += n;
 		if (hub.off >= len)
 			hub.next = R_HEADER;
+		if (hub.off >= len && hub.queue_n) {
+			unsigned queued = hub.queue_n;
+			hub.queue_n = 0;
+			ask(SSP_HUB_WRITE, hub.queue, queued);
+		}
 		break;
 	}
 	}
@@ -206,12 +213,18 @@ void sched_cancel(struct sched_task *t)
 	sched_armed = false;
 }
 
+void sched_unpost(const struct sched_task *unposted)
+{
+	posted = false;
+}
+
 static void run(uint32_t ms)
 {
 	for (uint32_t end = time_ms() + ms; (int32_t)(end - time_ms()) > 0;) {
 		if (posted || (sched_armed && (int32_t)(time_ms() - sched_t) >= 0)) {
 			posted = sched_armed = false;
-			task.run(time_ms());
+			if (task.run(time_ms()))
+				posted = true;
 		}
 		us += 500;
 	}
@@ -323,6 +336,23 @@ static void counts_steps(void)
 	CHECK(count.gaps == 0);
 	int16_t v[3];
 	CHECK(!hub_ssp.accel(v));
+}
+
+static void second_edge(void)
+{
+	/* The next frame's edge comes while the first is read. */
+	uint8_t first[24];
+	put_accel(first, 0, 0, 1000, 0);
+	put_accel(first + 12, 0, 0, 1000, 40);
+	put_accel(hub.queue, 0, 0, 1000, 80);
+	hub.queue_n = 12;
+	uint32_t frames = count.frames, samples = count.samples;
+	ask(SSP_HUB_WRITE, first, sizeof first);
+	CHECK(posted);
+	posted = false;
+	CHECK(!task.run(time_ms()));
+	CHECK(count.frames - frames == 2 && count.samples - samples == 3);
+	CHECK(!posted && served == edges && hub_ssp.can_power_collapse());
 }
 
 static void counts_odd_frames(void)
@@ -491,6 +521,7 @@ int main(void)
 	setup_runs();
 	sleeps_and_wakes();
 	counts_steps();
+	second_edge();
 	counts_odd_frames();
 	refuses_garbage();
 	picks_up();
