@@ -45,7 +45,7 @@
 #define APP_SNAP_MS 200
 #define APP_KEEP_MS 5000
 #define IND_NEAR    4.8f
-static int edge_px = 40, chin;
+static int edge_px, chin;
 static bool round_panel;
 #define BAND  16
 #define BANDS 32
@@ -130,6 +130,7 @@ void stack_init(uint32_t width, uint32_t height, const uint32_t *layer_base, uin
 {
 	W = width;
 	H = height;
+	edge_px = W / 10;
 	layers = layer_base;
 	layer_px = panel_px;
 	for (unsigned p = 0; p < UI_PANELS; p++)

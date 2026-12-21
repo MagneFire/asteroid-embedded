@@ -626,6 +626,31 @@ static void test_chin(void)
 	stack_set_chin(0);
 }
 
+static void test_edge(void)
+{
+	/* The back edge is a tenth of the width, unless the board sets it. */
+	stack_init(W / 2, H / 2, layers[0], W * H);
+	stack_open_app();
+	settle();
+	app_set = 1;
+	touches[UI_PANEL_APP] = 0;
+	drag(30, 100, 180, 100, 4);
+	settle();
+	CHECK(app_set == 1 && touches[UI_PANEL_APP] == 6);
+	stack_set_edge(64);
+	drag(30, 100, 180, 100, 4);
+	settle();
+	CHECK(app_set == -1);
+	stack_init(W, H, layers[0], W * H);
+	stack_open_app();
+	settle();
+	app_set = 1;
+	drag(30, 200, 330, 200, 4);
+	settle();
+	CHECK(app_set == -1);
+	stack_home();
+}
+
 int main(void)
 {
 	test_swipes();
@@ -637,6 +662,7 @@ int main(void)
 	test_damage();
 	test_damage_known();
 	test_chin();
+	test_edge();
 	printf("stack_test: %s\n", stub_failures ? "FAILED" : "ok");
 	return stub_failures != 0;
 }
