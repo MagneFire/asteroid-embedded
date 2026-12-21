@@ -184,7 +184,7 @@ component HeartPage {
         for y in [60, 100, 140]: Rectangle {
             y: parent.height * (1 - (y - root.low) / (root.high - root.low));
             width: parent.width;
-            height: 0.25 * Theme.unit;
+            height: Theme.hairline;
             background: white;
             opacity: 0.2;
         }

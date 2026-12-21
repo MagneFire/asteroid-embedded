@@ -308,9 +308,9 @@ export component AlarmApp {
         }
 
         Rectangle {
-            x: 5 * Theme.unit + parent.w - 0.25 * Theme.unit;
+            x: 5 * Theme.unit + parent.w - Theme.hairline;
             y: 20 * Theme.unit + 6 * Theme.unit;
-            width: 0.25 * Theme.unit;
+            width: Theme.hairline;
             height: 48 * Theme.unit;
             background: #ffffff88;
         }
@@ -325,9 +325,9 @@ export component AlarmApp {
         }
 
         if Face.clock12: Rectangle {
-            x: 5 * Theme.unit + 2 * parent.w - 0.25 * Theme.unit;
+            x: 5 * Theme.unit + 2 * parent.w - Theme.hairline;
             y: 20 * Theme.unit + 6 * Theme.unit;
-            width: 0.25 * Theme.unit;
+            width: Theme.hairline;
             height: 48 * Theme.unit;
             background: #ffffff88;
         }

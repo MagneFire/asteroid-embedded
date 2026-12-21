@@ -117,9 +117,9 @@ component TimeRow {
     }
 
     Rectangle {
-        x: root.w - 0.25 * Theme.unit;
+        x: root.w - Theme.hairline;
         y: root.height * 0.1;
-        width: 0.25 * Theme.unit;
+        width: Theme.hairline;
         height: root.height * 0.8;
         background: #ffffff88;
     }
@@ -134,9 +134,9 @@ component TimeRow {
     }
 
     if Face.clock12: Rectangle {
-        x: 2 * root.w - 0.25 * Theme.unit;
+        x: 2 * root.w - Theme.hairline;
         y: root.height * 0.1;
-        width: 0.25 * Theme.unit;
+        width: Theme.hairline;
         height: root.height * 0.8;
         background: #ffffff88;
     }
@@ -699,9 +699,9 @@ export component AgendaApp {
         }
 
         Rectangle {
-            x: 34.75 * Theme.unit;
+            x: 35 * Theme.unit - Theme.hairline;
             y: 26 * Theme.unit;
-            width: 0.25 * Theme.unit;
+            width: Theme.hairline;
             height: 48 * Theme.unit;
             background: #ffffff88;
         }
@@ -717,9 +717,9 @@ export component AgendaApp {
         }
 
         Rectangle {
-            x: 64.75 * Theme.unit;
+            x: 65 * Theme.unit - Theme.hairline;
             y: 26 * Theme.unit;
-            width: 0.25 * Theme.unit;
+            width: Theme.hairline;
             height: 48 * Theme.unit;
             background: #ffffff88;
         }
@@ -769,9 +769,9 @@ export component AgendaApp {
         }
 
         Rectangle {
-            x: pick-month.x + pick-month.width - 0.25 * Theme.unit;
+            x: pick-month.x + pick-month.width - Theme.hairline;
             y: 26 * Theme.unit;
-            width: 0.25 * Theme.unit;
+            width: Theme.hairline;
             height: 48 * Theme.unit;
             background: #ffffff88;
         }

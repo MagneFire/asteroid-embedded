@@ -4,6 +4,7 @@ export global Theme {
     in property <length> width: 400px;
     in property <length> height: 400px;
     out property <length> unit: Math.min(self.width, self.height) / 100;
+    out property <length> hairline: Math.max(1px, Math.round(0.25 * self.unit / 1px) * 1px);
     // How far the screen reaches past the square of its shorter side: none on a square screen.
     out property <length> extra-width: self.width - Math.min(self.width, self.height);
     out property <length> extra-height: self.height - Math.min(self.width, self.height);
