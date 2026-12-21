@@ -37,7 +37,7 @@ struct cell_gauge {
 static const struct cell_gauge max17050 = { max17050_probe, max17050_update, max17050_soc,
 					    max17050_cell_mv, max17050_host_temp };
 
-static struct hub_gauge reading;
+static struct gauge_reading reading;
 static bool have_reading;
 
 static void fg_update(void)

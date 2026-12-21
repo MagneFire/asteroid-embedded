@@ -69,7 +69,7 @@ static int update(uint8_t reg, uint8_t mask, uint8_t v)
 	return r ? r : wr(reg, (uint8_t)((old & ~mask) | v));
 }
 
-static bool gauge(struct hub_gauge *g)
+static bool gauge(struct gauge_reading *g)
 {
 	return board->fuel_gauge && board->fuel_gauge->read(g);
 }
@@ -202,7 +202,7 @@ static void cable_gone(void)
 }
 
 /* The end of a charge, the recharge and the step charging, with a cable in. */
-static void charge_check(const struct hub_gauge *g, uint32_t now)
+static void charge_check(const struct gauge_reading *g, uint32_t now)
 {
 	bool done = chg_stat == MP2661_DONE;
 	if (done && !was_done) {
@@ -275,7 +275,7 @@ static void mp_poll(void)
 	temperature();
 	if (board->fuel_gauge)
 		board->fuel_gauge->poll(changed);
-	struct hub_gauge g;
+	struct gauge_reading g;
 	bool have = gauge(&g);
 	if (cable_now && have)
 		charge_check(&g, now);
@@ -321,7 +321,7 @@ static uint32_t mp_next_ms(void)
 		return 1;
 	uint32_t now = time_ms(), gone = now - poll_t,
 		 every = cable_now || !configured ? CABLE_POLL_MS : POLL_MS;
-	struct hub_gauge g;
+	struct gauge_reading g;
 	uint32_t next;
 	if (!device_asleep || cable_now || !configured || empty_polls || !gauge(&g))
 		next = gone >= every ? 1 : every - gone;
@@ -333,7 +333,7 @@ static uint32_t mp_next_ms(void)
 
 static uint32_t mp_percent(void)
 {
-	struct hub_gauge g;
+	struct gauge_reading g;
 	if (full && cable_now)
 		return 100;
 	return gauge(&g) ? g.percent : charge_percent_from_mv(pmic_battery_mv());
@@ -371,19 +371,19 @@ static bool mp_cable_irq(void)
 
 static uint32_t mp_mv(void)
 {
-	struct hub_gauge g;
+	struct gauge_reading g;
 	return gauge(&g) ? g.mv : pmic_battery_mv();
 }
 
 static int32_t mp_ua(void)
 {
-	struct hub_gauge g;
+	struct gauge_reading g;
 	return gauge(&g) ? g.ua : 0;
 }
 
 static uint32_t mp_ua_age_ms(void)
 {
-	struct hub_gauge g;
+	struct gauge_reading g;
 	return gauge(&g) ? time_ms() - g.t_ms : UINT32_MAX;
 }
 
@@ -392,7 +392,7 @@ static const char *mp_status(void)
 	static const char *const zones[] = { "cold",    "0-10 C", "10-15 C", "15-20 C",
 					     "20-45 C", "hot",    "no band" };
 	static char s[128];
-	struct hub_gauge g = { 0 };
+	struct gauge_reading g = { 0 };
 	bool have = gauge(&g);
 	snprintf(
 		s, sizeof s,

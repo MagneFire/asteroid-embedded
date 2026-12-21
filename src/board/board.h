@@ -72,7 +72,7 @@ struct touch_driver {
 struct hub_profile;
 
 /* What a hub's fuel gauge last said about the cell. */
-struct hub_gauge {
+struct gauge_reading {
 	uint32_t mv, percent;
 	int32_t ua, decidegrees;
 	uint32_t t_ms; /* time_ms of the reading */
@@ -133,7 +133,7 @@ struct hub_driver {
 	int (*option)(const char *name, uint32_t v);
 	/* Every sensor off, also the step counter, until powered up. */
 	void (*power_down)(bool down);
-	bool (*gauge)(struct hub_gauge *g);
+	bool (*gauge)(struct gauge_reading *g);
 	/* Asks the gauge for a reading when one is due, or with now unless
 	 * one was just asked for. */
 	void (*poll_gauge)(bool now);
@@ -173,7 +173,7 @@ struct hub_driver {
 struct gauge_driver {
 	bool (*init)(void);
 	void (*poll)(bool now);
-	bool (*read)(struct hub_gauge *g);
+	bool (*read)(struct gauge_reading *g);
 	void (*asleep)(bool asleep);
 	/* Before a reboot or power off. */
 	void (*power_off)(void);

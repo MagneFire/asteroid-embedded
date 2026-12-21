@@ -62,7 +62,7 @@ static struct hr_accept heart_accept;
 /* The trust and gain jump of a heart rate, logged when they change. */
 static float hr_y, hr_z;
 static bool tilted, have_gauge, flushing;
-static struct hub_gauge gauge;
+static struct gauge_reading gauge;
 static uint32_t gauge_asked_t, gauge_ask_t, gauge_t, level_t, failures, down_t;
 static bool started, reconfigure;
 static int16_t accel_v[3];
@@ -327,9 +327,9 @@ static void handle_event(const struct nanohub_event *ev)
 		sensor_event(ev);
 	else if (ev->kind == NANOHUB_EV_FUEL_GAUGE) {
 		gauge_t = time_ms();
-		gauge = (struct hub_gauge){ ev->gauge.mv, ev->gauge.percent,
-					    -ev->gauge.current_ma * 1000, ev->gauge.temp_dc,
-					    gauge_t };
+		gauge = (struct gauge_reading){ ev->gauge.mv, ev->gauge.percent,
+						-ev->gauge.current_ma * 1000, ev->gauge.temp_dc,
+						gauge_t };
 		have_gauge = true;
 		gauge_asked_t = 0;
 	} else if (ev->kind == NANOHUB_EV_LOG) {
@@ -756,7 +756,7 @@ static void nanohub_poll(void)
 	mask_update();
 }
 
-static bool get_gauge(struct hub_gauge *g)
+static bool get_gauge(struct gauge_reading *g)
 {
 	if (have_gauge)
 		*g = gauge;

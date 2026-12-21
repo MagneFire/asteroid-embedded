@@ -15,9 +15,9 @@ static bool gauge_init(void)
 	return true;
 }
 
-static bool gauge_read(struct hub_gauge *g)
+static bool gauge_read(struct gauge_reading *g)
 {
-	*g = (struct hub_gauge){ .mv = 3900, .percent = 50 };
+	*g = (struct gauge_reading){ .mv = 3900, .percent = 50 };
 	return true;
 }
 

@@ -13,7 +13,7 @@ static bool ready, have, charging_now;
 static uint32_t soc_max, errors, fails, read_t;
 static uint16_t version, status;
 static int temp = 200;
-static struct hub_gauge last;
+static struct gauge_reading last;
 
 static int rd16(uint8_t reg, uint16_t *v)
 {
@@ -61,9 +61,9 @@ static void reading(void)
 	}
 	fails = 0;
 	uint32_t soc01 = max17048_soc01(soc);
-	last = (struct hub_gauge){ mv, max17048_percent(CELL, soc01, soc_max),
-				   max17048_crate_ua(crate, board->charger.cell_mah), temp,
-				   read_t };
+	last = (struct gauge_reading){ mv, max17048_percent(CELL, soc01, soc_max),
+				       max17048_crate_ua(crate, board->charger.cell_mah), temp,
+				       read_t };
 	have = true;
 }
 
@@ -103,7 +103,7 @@ static void max17048_poll(bool now)
 		reading();
 }
 
-static bool max17048_read(struct hub_gauge *g)
+static bool max17048_read(struct gauge_reading *g)
 {
 	if (!have || fails >= FAILS_STALE)
 		return false;

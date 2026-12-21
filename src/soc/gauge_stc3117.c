@@ -19,7 +19,7 @@
 #define FAILS_STALE 3
 
 static struct stc3117 gg;
-static struct hub_gauge last;
+static struct gauge_reading last;
 static bool ready, have;
 static uint32_t task_t, errors, fails;
 static int last_res = 2;
@@ -73,8 +73,8 @@ static void task(void)
 	}
 	fails = 0;
 	int soc = r.soc < 0 ? 0 : r.soc > MAX_SOC ? MAX_SOC : r.soc;
-	last = (struct hub_gauge){ (uint32_t)r.mv, (uint32_t)(soc + 5) / 10, -r.ma * 1000,
-				   r.decidegrees, task_t };
+	last = (struct gauge_reading){ (uint32_t)r.mv, (uint32_t)(soc + 5) / 10, -r.ma * 1000,
+				       r.decidegrees, task_t };
 	have = true;
 }
 
@@ -116,7 +116,7 @@ static void stc3117_poll(bool now)
 		task();
 }
 
-static bool stc3117_read(struct hub_gauge *g)
+static bool stc3117_read(struct gauge_reading *g)
 {
 	if (!have || fails >= FAILS_STALE)
 		return false;

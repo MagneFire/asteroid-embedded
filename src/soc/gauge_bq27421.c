@@ -19,7 +19,7 @@
 #define FAULT_MV    3700
 #define FAULT_SOC   50
 
-static struct hub_gauge last;
+static struct gauge_reading last;
 static bool ready, have, faulty, checked;
 static uint32_t read_t, errors, fails;
 static uint16_t last_flags = 0xffff;
@@ -82,8 +82,8 @@ static void take(void)
 		faulty = false;
 		log_printf("gauge: %u %%, no longer a fault\n", r.soc);
 	}
-	last = (struct hub_gauge){ r.mv, faulty ? FAULT_SOC : r.soc, -r.avg_ma * 1000,
-				   r.decidegrees, read_t };
+	last = (struct gauge_reading){ r.mv, faulty ? FAULT_SOC : r.soc, -r.avg_ma * 1000,
+				       r.decidegrees, read_t };
 	have = true;
 }
 
@@ -123,7 +123,7 @@ static void bq27421_poll(bool now)
 		take();
 }
 
-static bool bq27421_get(struct hub_gauge *g)
+static bool bq27421_get(struct gauge_reading *g)
 {
 	if (!have || fails >= FAILS_STALE)
 		return false;

@@ -99,7 +99,7 @@ static int update(uint8_t reg, uint8_t mask, uint8_t v)
 	return r ? r : wr(reg, (uint8_t)((old & ~mask) | v));
 }
 
-static bool gauge(struct hub_gauge *g)
+static bool gauge(struct gauge_reading *g)
 {
 	return board->fuel_gauge && board->fuel_gauge->read(g);
 }
@@ -201,7 +201,7 @@ static void end_charge(bool is_full, uint32_t percent)
 }
 
 /* The vendor's software end of charge, from the start of constant voltage. */
-static void eoc_check(const struct hub_gauge *g)
+static void eoc_check(const struct gauge_reading *g)
 {
 	int32_t charge_ma = -g->ua / 1000;
 	if (g->mv <= RECHARGE_MV) {
@@ -220,7 +220,7 @@ static void eoc_check(const struct hub_gauge *g)
 	}
 }
 
-static void recharge_check(const struct hub_gauge *g)
+static void recharge_check(const struct gauge_reading *g)
 {
 	if (!eoc || (full ? g->percent > 99 : g->percent + 1 > eoc_percent && warm))
 		return;
@@ -269,7 +269,7 @@ static void fan_poll(void)
 	temperature();
 	if (board->fuel_gauge)
 		board->fuel_gauge->poll(changed);
-	struct hub_gauge g;
+	struct gauge_reading g;
 	bool have = gauge(&g);
 	if (cable_now && have) {
 		stepped = stepped ? g.mv >= STEP_BACK_MV : g.mv >= STEP_MV;
@@ -333,7 +333,7 @@ static uint32_t fan_next_ms(void)
 		return 1;
 	uint32_t now = time_ms(), gone = now - poll_t,
 		 every = cable_now || !configured ? CABLE_POLL_MS : POLL_MS;
-	struct hub_gauge g;
+	struct gauge_reading g;
 	uint32_t next;
 	if (!device_asleep || cable_now || !configured || empty_polls || !gauge(&g))
 		next = gone >= every ? 1 : every - gone;
@@ -345,7 +345,7 @@ static uint32_t fan_next_ms(void)
 
 static uint32_t fan_percent(void)
 {
-	struct hub_gauge g;
+	struct gauge_reading g;
 	if (full && cable_now)
 		return 100;
 	return gauge(&g) ? g.percent : charge_percent_from_mv(pmic_battery_mv());
@@ -383,26 +383,26 @@ static bool fan_cable_irq(void)
 
 static uint32_t fan_mv(void)
 {
-	struct hub_gauge g;
+	struct gauge_reading g;
 	return gauge(&g) ? g.mv : pmic_battery_mv();
 }
 
 static int32_t fan_ua(void)
 {
-	struct hub_gauge g;
+	struct gauge_reading g;
 	return gauge(&g) ? g.ua : 0;
 }
 
 static uint32_t fan_ua_age_ms(void)
 {
-	struct hub_gauge g;
+	struct gauge_reading g;
 	return gauge(&g) ? time_ms() - g.t_ms : UINT32_MAX;
 }
 
 static const char *fan_status(void)
 {
 	static char s[128];
-	struct hub_gauge g = { 0 };
+	struct gauge_reading g = { 0 };
 	bool have = gauge(&g);
 	snprintf(s, sizeof s, "usb %u charging %u %s%s%s, %s %lu%% %lu mV %ld.%ld C, %lu errors",
 		 cable_now, fan_charging(),

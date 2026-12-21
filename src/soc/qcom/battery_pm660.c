@@ -129,7 +129,7 @@
 #define RECOVER_MS      (10 * 60 * 1000)
 
 static const struct pm660_cell *cell;
-static struct hub_gauge reading;
+static struct gauge_reading reading;
 static struct pm660_limits limits;
 static bool ready, polled, have, cable, cable_told, set, asleep;
 static uint32_t poll_t, errors, sram_errors;
@@ -410,7 +410,7 @@ static bool read_soc(uint8_t *raw)
 	return false;
 }
 
-static bool read_gauge(struct hub_gauge *g)
+static bool read_gauge(struct gauge_reading *g)
 {
 	uint8_t soc, t[2], v[2], i[2];
 	if (!read_soc(&soc) || spmi_read(FG_BATT_TEMP, t, 2) || spmi_read(FG_VBATT, v, 2) ||
@@ -504,7 +504,7 @@ static bool fg_restart(uint32_t *ms)
 static void recover_empty(void)
 {
 	uint32_t now = time_ms(), ms;
-	struct hub_gauge g;
+	struct gauge_reading g;
 	if (reading.mv <= FALSE_EMPTY_MV || !(pmic_read(FG_SOC_INT_RT) & MSOC_EMPTY) ||
 	    (recovered && now - recover_t < RECOVER_MS))
 		return;
@@ -559,7 +559,7 @@ static void pm660_poll(void)
 		return;
 	polled = true;
 	poll_t = now;
-	struct hub_gauge g;
+	struct gauge_reading g;
 	bool fresh = read_gauge(&g);
 	if (fresh) {
 		reading = g;

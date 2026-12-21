@@ -52,7 +52,7 @@ static uint32_t poll_t, gauge_ask_t, errors, empty_polls, quiet_polls, plug_t;
 static bool gauge_asked, trimmed;
 static bool empty_from_pmic;
 /* The last gauge reading taken in. */
-static struct hub_gauge seen;
+static struct gauge_reading seen;
 
 static int rd(uint8_t reg, uint8_t *v)
 {
@@ -253,7 +253,7 @@ static uint32_t poll_ms(void)
 		       POLL_MS;
 }
 
-static bool gauge(struct hub_gauge *g);
+static bool gauge(struct gauge_reading *g);
 static bool reading_new(void);
 
 /* Lets the STAT line go back up. */
@@ -345,7 +345,7 @@ static uint32_t smb231_next_ms(void)
 	if (!ready)
 		return UINT32_MAX;
 	uint32_t now = time_ms(), gone = now - poll_t;
-	struct hub_gauge g;
+	struct gauge_reading g;
 	if (irq_seen)
 		return 1;
 	uint32_t next;
@@ -362,7 +362,7 @@ static uint32_t smb231_next_ms(void)
 	return asleep && next < CHARGER_TASK_MS ? CHARGER_TASK_MS : next;
 }
 
-static bool gauge(struct hub_gauge *g)
+static bool gauge(struct gauge_reading *g)
 {
 	if (board->fuel_gauge)
 		return board->fuel_gauge->read(g);
@@ -371,13 +371,13 @@ static bool gauge(struct hub_gauge *g)
 
 static bool reading_new(void)
 {
-	struct hub_gauge g;
+	struct gauge_reading g;
 	return gauge(&g) && (!have_seen || g.t_ms != seen.t_ms);
 }
 
 static uint32_t smb231_percent(void)
 {
-	struct hub_gauge g;
+	struct gauge_reading g;
 	return gauge(&g) ? g.percent : charge_percent_from_mv(pmic_battery_mv());
 }
 
@@ -434,26 +434,26 @@ static void smb231_asleep(bool a)
 
 static uint32_t smb231_mv(void)
 {
-	struct hub_gauge g;
+	struct gauge_reading g;
 	return gauge(&g) ? g.mv : pmic_battery_mv();
 }
 
 static int32_t smb231_ua(void)
 {
-	struct hub_gauge g;
+	struct gauge_reading g;
 	return gauge(&g) ? g.ua : 0;
 }
 
 static uint32_t smb231_ua_age_ms(void)
 {
-	struct hub_gauge g;
+	struct gauge_reading g;
 	return gauge(&g) ? time_ms() - g.t_ms : UINT32_MAX;
 }
 
 static const char *smb231_status(void)
 {
 	static char s[96];
-	struct hub_gauge g = { 0 };
+	struct gauge_reading g = { 0 };
 	bool have = gauge(&g);
 	snprintf(s, sizeof s, "usb %u charging %u done %u, %s %lu%% %lu mV %ld.%ld C, %lu errors",
 		 cable_now, smb231_charging(), charge_done(), have ? "gauge" : "no gauge",

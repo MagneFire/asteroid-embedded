@@ -83,7 +83,7 @@ static bool set_up(void)
 	return (configured || !on || switch_to(false)) && configure();
 }
 
-static bool gauge(struct hub_gauge *g)
+static bool gauge(struct gauge_reading *g)
 {
 	return board->fuel_gauge && board->fuel_gauge->read(g);
 }
@@ -104,7 +104,7 @@ static void max77836_chg_init(void)
 	poll_soon = true;
 }
 
-static void check_empty(const struct hub_gauge *g)
+static void check_empty(const struct gauge_reading *g)
 {
 	if (cable_now || (g->percent && g->mv >= EMPTY_MV)) {
 		empty_polls = 0;
@@ -147,7 +147,7 @@ static void temperature(uint32_t now, bool changed)
 		board->fuel_gauge->host_temp(temp);
 }
 
-static void decide(uint32_t now, bool have, const struct hub_gauge *g)
+static void decide(uint32_t now, bool have, const struct gauge_reading *g)
 {
 	struct charge_input in = {
 		.now_ms = now,
@@ -202,7 +202,7 @@ static void max77836_chg_poll(void)
 			board->fuel_gauge->set_full();
 		}
 	}
-	struct hub_gauge g;
+	struct gauge_reading g;
 	bool have = gauge(&g);
 	decide(now, have, &g);
 	if (board->fuel_gauge && board->fuel_gauge->charging)
@@ -223,7 +223,7 @@ static uint32_t max77836_chg_next_ms(void)
 	if (poll_soon)
 		return 1;
 	uint32_t now = time_ms(), gone = now - poll_t, wait = poll_ms();
-	struct hub_gauge g;
+	struct gauge_reading g;
 	if (device_asleep && !cable_now && configured && !empty_polls && gauge(&g)) {
 		uint32_t empty = charge_empty_wait_ms(g.percent, g.ua, board->charger.cell_mah);
 		wait = empty > wait ? empty : wait;
@@ -233,7 +233,7 @@ static uint32_t max77836_chg_next_ms(void)
 
 static uint32_t max77836_chg_percent(void)
 {
-	struct hub_gauge g;
+	struct gauge_reading g;
 	return gauge(&g) ? g.percent : 50;
 }
 
@@ -268,19 +268,19 @@ static bool max77836_chg_cable_irq(void)
 
 static uint32_t max77836_chg_mv(void)
 {
-	struct hub_gauge g;
+	struct gauge_reading g;
 	return gauge(&g) ? g.mv : 0;
 }
 
 static int32_t max77836_chg_ua(void)
 {
-	struct hub_gauge g;
+	struct gauge_reading g;
 	return gauge(&g) ? g.ua : 0;
 }
 
 static uint32_t max77836_chg_ua_age_ms(void)
 {
-	struct hub_gauge g;
+	struct gauge_reading g;
 	return gauge(&g) ? time_ms() - g.t_ms : UINT32_MAX;
 }
 
@@ -292,7 +292,7 @@ static void max77836_chg_asleep(bool asleep)
 static const char *max77836_chg_status(void)
 {
 	static char s[144];
-	struct hub_gauge g = { 0 };
+	struct gauge_reading g = { 0 };
 	bool have = gauge(&g);
 	snprintf(
 		s, sizeof s,

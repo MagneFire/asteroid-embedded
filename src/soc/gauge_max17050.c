@@ -753,7 +753,7 @@ unsigned max17050_errors(void)
 /* The charger's bus, at the speed the vendor runs it. */
 #define FUEL_BUS_HZ 100000
 
-static struct hub_gauge reading;
+static struct gauge_reading reading;
 static bool have_reading;
 static int host_decidegrees = 250;
 
@@ -786,8 +786,8 @@ static void take(void)
 	uint16_t t = 0;
 	int temp = board->gauge.host_temp || rd(MAX17050_TEMP, &t) ? host_decidegrees :
 								     max17050_decidegrees(t);
-	reading = (struct hub_gauge){ max17050_mv(v), percent(rep),
-				      max17050_ua(c, board->rsense_uohm), temp, time_ms() };
+	reading = (struct gauge_reading){ max17050_mv(v), percent(rep),
+					  max17050_ua(c, board->rsense_uohm), temp, time_ms() };
 	have_reading = true;
 }
 
@@ -812,7 +812,7 @@ static void fuel_poll(bool now)
 		take();
 }
 
-static bool fuel_read(struct hub_gauge *g)
+static bool fuel_read(struct gauge_reading *g)
 {
 	if (!have_reading)
 		return false;
