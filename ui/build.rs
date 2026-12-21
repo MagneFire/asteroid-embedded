@@ -465,7 +465,7 @@ const LAYOUTS: &[&str] = &[
 /// Settings' list: the part a row needs, if any, its icon, title and page.
 const SETTINGS_ROWS: &[(&str, &str, &str, u32)] = &[
     ("", "ios-display-outline", "Display", 1),
-    ("", "ios-time", "Hands", 12),
+    ("", "ios-hands-outline", "Hands", 12),
     ("", "ios-moon-outline", "Nightstand", 2),
     ("quick", "ios-quickpanel-batterytop", "Quick Panel", 13),
     ("classic", "ios-watchface-outline", "Watchface", 3),
