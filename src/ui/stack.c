@@ -44,8 +44,8 @@
 #define APP_FADE_MS 100
 #define APP_SNAP_MS 200
 #define APP_KEEP_MS 5000
-#define IND_NEAR    4.8f
 static int edge_px, chin;
+static float ind_dim;
 static bool round_panel;
 #define BAND  16
 #define BANDS 32
@@ -131,6 +131,7 @@ void stack_init(uint32_t width, uint32_t height, const uint32_t *layer_base, uin
 	W = width;
 	H = height;
 	edge_px = W / 10;
+	ind_dim = (float)(W < H ? W : H);
 	layers = layer_base;
 	layer_px = panel_px;
 	for (unsigned p = 0; p < UI_PANELS; p++)
@@ -784,19 +785,21 @@ float stack_launcher(void)
 }
 
 /* Edge indicators, AsteroidOS's: a light square turned 45 degrees,
- * centred on the middle of each edge with a screen beyond it, 7.2 px wide
- * at 60 % opacity. Each swipe and each wake they grow to 12 px and 80 %
- * and move 12 px in over 300 ms, then settle back over 400 ms. An open
- * app has them on its left (back) and top (close) edges, moving only
- * 4.8 px in, as it opens and goes a page in or out. While notifications
- * are waiting the left one stays out, on the watchface and on the
- * always-on face. Drawn from a 32 px texture made as they change. */
+ * centred on the middle of each edge with a screen beyond it, 1.8 % of
+ * the shorter side wide at 60 % opacity. Each swipe and each wake they
+ * grow to 3 % and 80 % and move 3 % in over 300 ms, then settle back
+ * over 400 ms. An open app has them on its left (back) and top (close)
+ * edges, moving only 1.2 % in, as it opens and goes a page in or out.
+ * While notifications are waiting the left one stays out, on the
+ * watchface and on the always-on face. Drawn from a 32 px texture made
+ * as they change. */
 #define IND_TEX     32
-#define IND_LOW_W   7.2f
-#define IND_HIGH_W  12.0f
+#define IND_LOW_W   0.018f
+#define IND_HIGH_W  0.03f
 #define IND_LOW_A   0.6f
 #define IND_HIGH_A  0.8f
-#define IND_FAR     12.0f
+#define IND_FAR     0.03f
+#define IND_NEAR    0.012f
 #define IND_OUT_MS  300
 #define IND_BACK_MS 400
 
@@ -824,7 +827,7 @@ void stack_pending(bool on)
 /* How far they move in at the peak: less on an app. */
 static float ind_far(void)
 {
-	return app_open ? IND_NEAR : IND_FAR;
+	return (app_open ? IND_NEAR : IND_FAR) * ind_dim;
 }
 
 /* How far into the pop-out animation, 0 at rest and 1 at its peak. */
@@ -902,9 +905,9 @@ static void indicators(void)
 			continue;
 		bool kept = e == 0 && pending && screen == UI_PANEL_FACE;
 		float q = kept ? 1.0f : p;
-		float w = IND_LOW_W + (IND_HIGH_W - IND_LOW_W) * q,
+		float w = (IND_LOW_W + (IND_HIGH_W - IND_LOW_W) * q) * ind_dim,
 		      a = IND_LOW_A + (IND_HIGH_A - IND_LOW_A) * q;
-		float in = kept ? IND_FAR : ind_far() * p;
+		float in = kept ? IND_FAR * ind_dim : ind_far() * p;
 		int k = kept ? 1 : 0;
 		if (shown[k][0] != w || shown[k][1] != a) {
 			diamond(tex[k], IND_TEX, w, a);
@@ -925,8 +928,8 @@ void stack_indicators_cpu(uint32_t *buf, uint32_t stride, int dx, int dy)
 	static uint32_t tex[IND_TEX * IND_TEX];
 	if (!pending)
 		return;
-	diamond(tex, IND_TEX, IND_HIGH_W, IND_HIGH_A);
-	int x0 = (int)IND_FAR - IND_TEX / 2 + dx, y0 = H / 2 - IND_TEX / 2 + dy;
+	diamond(tex, IND_TEX, IND_HIGH_W * ind_dim, IND_HIGH_A);
+	int x0 = (int)(IND_FAR * ind_dim) - IND_TEX / 2 + dx, y0 = H / 2 - IND_TEX / 2 + dy;
 	for (int y = 0; y < IND_TEX; y++)
 		for (int x = 0; x < IND_TEX; x++) {
 			int px = x0 + x;
