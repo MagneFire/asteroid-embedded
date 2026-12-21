@@ -1,0 +1,12 @@
+// A tree whose bootloader filled /memory in two banks, as LK does.
+/dts-v1/;
+
+/ {
+	#address-cells = <2>;
+	#size-cells = <2>;
+
+	memory {
+		device_type = "memory";
+		reg = <0 0x00000000 0 0x02f00000>, <0 0x04700000 0 0x3d100000>;
+	};
+};

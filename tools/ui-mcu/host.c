@@ -814,6 +814,7 @@ int main(int argc, char **argv)
 	ui_set_settings(&s);
 	ui_set_build("asteroid-embedded mcu");
 	ui_set_info("12:34:56:78:9A:BC", 3600);
+	ui_set_memory(384);
 	ui_set_face(0, false, false);
 	ui_set_launcher(0);
 	ui_set_app(-1);

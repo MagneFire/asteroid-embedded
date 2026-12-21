@@ -13,6 +13,7 @@
 #define IPC_SIZE     0x00300000
 #define DRAM_BASE    0x81e00000
 #define DRAM_END     0x9d800000 /* the secure world's, then u-boot's */
+#define RAM_SIZE     0x20000000 /* from CP_RAM_BASE, the modem's and the top included */
 #define RAMOOPS_BASE 0x87000000 /* log and fault record across a warm reset */
 #define RAMOOPS_SIZE 0x00020000
 #define IMG_BASE     0x88000000

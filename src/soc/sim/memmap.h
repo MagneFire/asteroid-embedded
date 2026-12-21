@@ -10,6 +10,7 @@ extern uint8_t sim_ui_heap[];
 #define RAMOOPS_BASE    ((uintptr_t)sim_ramoops)
 #define RAMOOPS_SIZE    0x00010800
 #define UI_HEAP_SIZE    0x00080000
+#define RAM_SIZE        0x20000000
 #define UI_HEAP_BASE    ((uintptr_t)sim_ui_heap)
 #define UI_LAYER_BASE   0
 #define UI_LAYER_STRIDE 0

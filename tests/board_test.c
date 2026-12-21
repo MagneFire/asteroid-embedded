@@ -119,7 +119,7 @@ static void *load(const char *path)
 		printf("%s: not found\n", path);
 		exit(1);
 	}
-	static char bufs[15][4096];
+	static char bufs[17][4096];
 	static int n;
 	char *b = bufs[n++];
 	fread(b, 1, sizeof bufs[0], f);
@@ -186,6 +186,7 @@ int main(int argc, char **argv)
 	void *ray = load(argv[10]), *firefish = load(argv[11]), *ray_args = load(argv[12]);
 	void *beluga = load(argv[13]), *beluga_args = load(argv[14]);
 	void *beluga_panel = load(argv[15]);
+	void *memory = load(argv[16]), *memory_32 = load(argv[17]);
 	/* The tree names the watch. */
 	CHECK(detect(400, 400, sturgeon) == &board_sturgeon);
 	CHECK(detect(0, 0, sturgeon) == &board_sturgeon);
@@ -372,6 +373,12 @@ int main(int argc, char **argv)
 		CHECK(!fdt_strlist_has(list, sizeof list, "de") &&
 		      !fdt_strlist_has(list, sizeof list, "b"));
 	}
+
+	/* The banks the bootloader put in /memory add up; the placeholder's
+	 * zero sizes and a missing tree give nothing. */
+	CHECK(fdt_memory_size(memory) == 0x40000000);
+	CHECK(fdt_memory_size(memory_32) == 0x20000000);
+	CHECK(fdt_memory_size(swift) == 0 && fdt_memory_size(NULL) == 0);
 
 	/* The PMIC charger stays off on smelt. */
 	CHECK(board_smelt.battery_driver == &battery_max17050);

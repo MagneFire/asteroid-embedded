@@ -138,6 +138,9 @@ void main(uint32_t machtype, const void *fdt)
 	log_printf("asteroid-embedded %s up, timer %lu Hz\n", build_id, timer_hz());
 	cpu_clock_log();
 	board_detect(machtype, fdt);
+	uint64_t ram = fdt_memory_size(fdt);
+	uint32_t ram_kib = (uint32_t)((ram > RAM_SIZE ? ram : RAM_SIZE) >> 10);
+	log_printf("memory: %lu KiB\n", ram_kib);
 	if (board->bt.addr_chosen) {
 		uint32_t n = 0;
 		const char *a = fdt_valid(fdt) ?
@@ -182,6 +185,7 @@ void main(uint32_t machtype, const void *fdt)
 		rotation_init((int)fb.width, (int)fb.height);
 		stack_set_chin((int)(fb.height - fb.panel_height));
 		ui_set_chin(fb.height - fb.panel_height);
+		ui_set_memory(ram_kib);
 		for (unsigned p = 0; p < UI_PANELS; p++)
 			dcache_clean_range(layers + p * (UI_LAYER_STRIDE / 4),
 					   fb.stride * fb.height * 4);

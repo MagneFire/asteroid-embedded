@@ -20,6 +20,7 @@
 
 #define SRAM_BASE    0x10000000
 #define SRAM_END     0x10060000
+#define RAM_SIZE     (SRAM_END - SRAM_BASE)
 #define KEPT_BASE    0x1004ef00 /* the .kept section, kept across a warm reset */
 #define KEPT_SIZE    0x00000100
 #define RAMOOPS_BASE 0x1004f000 /* log and fault record, kept across a warm reset */

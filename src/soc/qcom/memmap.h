@@ -18,6 +18,7 @@
 #define SMEM_END   0x03100000 /* the rest of the gap is carve-outs */
 #define DRAM1_BASE 0x04700000 /* second bank */
 #define DRAM_END   0x20000000 /* 512 MiB */
+#define RAM_SIZE   0x20000000 /* the least any of its watches has */
 
 #define FB_BASE         0x05000000 /* two inherited frame buffers */
 #define FB_SIZE         0x01000000

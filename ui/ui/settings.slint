@@ -781,9 +781,9 @@ export component SettingsApp {
                     { label: "Build ID", value: Face.build },
                     { label: "Codename", value: Face.board },
                     { label: "Bluetooth address", value: Face.bt-address },
-                    { label: "Display size", value: "400W x 400H" },
+                    { label: "Display size", value: Math.round(Theme.width / 1px) + "W x " + Math.round((Theme.height - Face.chin) / 1px) + "H" },
                     { label: "Uptime", value: Math.floor(Face.uptime / 86400) + " days " + Face.two-digits(Math.mod(Math.floor(Face.uptime / 3600), 24)) + ":" + Face.two-digits(Math.mod(Math.floor(Face.uptime / 60), 60)) + ":" + Face.two-digits(Math.mod(Face.uptime, 60)) },
-                    { label: "Total memory", value: "512 MB" },
+                    { label: "Total memory", value: Face.memory-kib < 1024 ? Face.memory-kib + " KB" : Math.round(Face.memory-kib / 1024) + " MB" },
                     { label: "Battery", value: Face.battery-percent + "%" },
                 ]: VerticalLayout {
                     padding-top: 5 * Theme.unit;

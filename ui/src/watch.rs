@@ -1274,6 +1274,11 @@ pub unsafe extern "C" fn ui_set_info(bt_address: *const u8, uptime: u32) {
 }
 
 #[unsafe(no_mangle)]
+pub extern "C" fn ui_set_memory(kib: u32) {
+    each(|face| face.set_memory_kib(kib.min(i32::MAX as u32) as i32));
+}
+
+#[unsafe(no_mangle)]
 pub extern "C" fn ui_set_face(watchface: i32, nightstand_setting: bool, nightstand: bool) {
     each(|face| {
         face.set_watchface(watchface);

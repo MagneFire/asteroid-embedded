@@ -12,6 +12,7 @@
 
 #define DRAM_BASE    0x80000000
 #define DRAM_END     0xa0000000 /* 512 MiB */
+#define RAM_SIZE     (DRAM_END - DRAM_BASE)
 #define RAMOOPS_BASE 0x83000000 /* log and fault record across a warm reset */
 #define RAMOOPS_SIZE 0x00020000
 #define IMG_BASE     0x88000000

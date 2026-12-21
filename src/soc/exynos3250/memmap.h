@@ -7,6 +7,7 @@
 
 #define DRAM_BASE    0x40000000
 #define DRAM_END     0x5fe00000
+#define RAM_SIZE     0x20000000 /* with what u-boot hides at the top */
 #define FB_BASE      0x48000000 /* two frame buffers */
 #define FB_SIZE      0x00100000
 #define FASTBOOT_END 0x51000000
