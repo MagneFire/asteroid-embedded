@@ -28,6 +28,7 @@ def main():
     p.add_argument("--second-addr", type=lambda s: int(s, 0), default=0)
     p.add_argument("--tags-addr", type=lambda s: int(s, 0), default=0x01E00000)
     p.add_argument("--cmdline", default="")
+    p.add_argument("--empty-page", action="store_true")
     a = p.parse_args()
     kernel = open(a.kernel, "rb").read()
     dt = open(a.dt, "rb").read() if a.dt else b""
@@ -52,6 +53,8 @@ def main():
     hdr += b"\0" * 4 + b"\0" * 16 + a.cmdline.encode().ljust(512, b"\0")
     hdr += sha.digest().ljust(32, b"\0") + b"\0" * 1024
     img = pad(hdr) + pad(kernel) + pad(ramdisk) + pad(dt)
+    if a.empty_page:
+        img += b"\0" * PAGE
     # A whole number of 4 KiB blocks, which some USB setups need to pass the
     # last part of a fastboot download on. The bootloader stops at the sizes
     # in the header.

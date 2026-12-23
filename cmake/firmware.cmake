@@ -250,8 +250,7 @@ elseif(SOC STREQUAL bcm23550)
   add_custom_command(OUTPUT asteroid.img
     COMMAND ${PYTHON} ${CMAKE_SOURCE_DIR}/tools/mkbootimg.py --kernel asteroid-tree.bin --ramdisk ramdisk.bin
             --kernel-addr 0x82008000 --ramdisk-addr 0x83000000 --second-addr 0x85f00000
-            --tags-addr 0x82000100 --cmdline androidboot.hardware=tetra -o asteroid.img
-    COMMAND truncate -s +2048 asteroid.img
+            --tags-addr 0x82000100 --cmdline androidboot.hardware=tetra --empty-page -o asteroid.img
     DEPENDS ${B}/asteroid-tree.bin ${B}/ramdisk.bin tools/mkbootimg.py
     VERBATIM)
   add_custom_target(image ALL DEPENDS ${B}/asteroid.img)
