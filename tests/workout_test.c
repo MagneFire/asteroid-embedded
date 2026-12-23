@@ -32,7 +32,7 @@ static uint32_t total;
 
 struct activity steps_activity(void)
 {
-	return (struct activity){ total, total, total / 20 };
+	return (struct activity){ total, total, total / 20, 0 };
 }
 
 struct activity steps_since(const struct activity *from)
