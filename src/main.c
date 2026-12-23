@@ -229,6 +229,7 @@ void main(uint32_t machtype, const void *fdt)
 				     have_heart_rate });
 	if (have_display)
 		fbcon_set_overlay(true);
+	(void)power_key_irq();
 	for (;;) {
 		lag_mark(LAG_START);
 		wdt_feed();
