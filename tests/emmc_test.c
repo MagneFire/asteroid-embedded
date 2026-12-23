@@ -60,6 +60,9 @@ static bool refuse_switches;
 /* CMD13s to lose, and what its next answer has on top. */
 static unsigned lose;
 static uint32_t extra;
+/* Power lost since the last CMD0, and the CID it answers with then. */
+static bool reset_lost;
+static uint32_t cid0;
 
 static uint8_t *sector(uint32_t lba, bool make)
 {
@@ -100,6 +103,17 @@ int emmc_host_send(struct emmc_cmd *c)
 {
 	memset(c->resp, 0, sizeof c->resp);
 	switch (c->index) {
+	case 0:
+		reset_lost = false;
+		break;
+	case 2:
+		c->resp[0] = cid0;
+		break;
+	case 5:
+		if (reset_lost)
+			return -1;
+		c->resp[0] = 0x900;
+		break;
 	case 1:
 		c->resp[0] = 0xc0ff8080;
 		break;
@@ -341,6 +355,28 @@ static void rinato_store(void)
 	check(emmc_write(RAMDISK1 + 64, 8, all), "a card that stays busy passed as written");
 	write_polls = polls_left = 0;
 	check(!emmc_write(RAMDISK1 + 64, 8, all), "no write after a busy card");
+
+	uint8_t one[512];
+	memset(one, 0x5a, sizeof one);
+	memcpy(one, magic, sizeof magic);
+	uint32_t gen = emmc_card()->generation;
+	check(!emmc_sleep(true), "the card did not go to sleep");
+	reset_lost = true;
+	check(!store_write(0, one, sizeof one) && !memcmp(sector(RAMDISK1, false), one, 512),
+	      "a write was lost to a card that lost power");
+	check(emmc_card()->ready && emmc_card()->generation == gen && !reset_lost &&
+		      emmc_card()->bus_width == 8,
+	      "the card was not set up again in place");
+	check(!emmc_write(RAMDISK1 + 1, 1, all) && emmc_write(57344, 1, blk) == -10,
+	      "the guard changed over the setup");
+	check(!emmc_sleep(true), "the card did not go to sleep again");
+	reset_lost = true;
+	cid0 = 0x1234;
+	check(store_read(0, blk, sizeof blk) && !emmc_card()->ready &&
+		      strstr(last_log, "another card"),
+	      "another card was taken for the same");
+	cid0 = 0;
+	memset(sector(RAMDISK1, false), 0, 512);
 
 	refuse_switches = true;
 	last_switch[0] = 0;

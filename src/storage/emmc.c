@@ -205,19 +205,14 @@ static int card_speed_up(void)
 	return 0;
 }
 
-static bool card_asleep;
+static bool card_asleep, setup_fast;
 static uint32_t last_io_ms;
 
-int emmc_init(bool fast)
+static int card_setup(bool fast, bool again)
 {
-	static uint32_t generation;
-	memset(&card, 0, sizeof card);
-	card_asleep = false;
-	card.generation = ++generation;
-	nparts = 0;
-	emmc_guard_clear();
-	emmc_update_lock();
+	card.ready = card.high_speed = false;
 	card.bus_width = 1;
+	card_asleep = false;
 	uint32_t t0 = time_ms();
 	int r = emmc_host_init(&card);
 	if (!r)
@@ -254,9 +249,36 @@ int emmc_init(bool fast)
 	}
 	card.ready = !r;
 	last_io_ms = time_ms();
-	log_printf("emmc: init %s in %lu ms: %lu sectors, %u-bit, %lu Hz\n", r ? "failed" : "done",
-		   time_ms() - t0, card.sectors, card.bus_width, card.clock_hz);
+	if (r || !again)
+		log_printf("emmc: %s %s in %lu ms: %lu sectors, %u-bit, %lu Hz\n",
+			   again ? "setup again" : "init", r ? "failed" : "done", time_ms() - t0,
+			   card.sectors, card.bus_width, card.clock_hz);
 	return r;
+}
+
+int emmc_init(bool fast)
+{
+	static uint32_t generation;
+	memset(&card, 0, sizeof card);
+	card.generation = ++generation;
+	nparts = 0;
+	emmc_guard_clear();
+	emmc_update_lock();
+	setup_fast = fast;
+	return card_setup(fast, false);
+}
+
+static int card_resetup(void)
+{
+	uint32_t cid[4], sectors = card.sectors;
+	memcpy(cid, card.cid, sizeof cid);
+	int err = card_setup(setup_fast, true);
+	if (!err && (memcmp(cid, card.cid, sizeof cid) || card.sectors != sectors)) {
+		log_printf("emmc: another card answered, card disabled\n");
+		card.ready = false;
+		err = -8;
+	}
+	return err;
 }
 
 const struct emmc_info *emmc_card(void)
@@ -266,7 +288,7 @@ const struct emmc_info *emmc_card(void)
 
 /* The card asleep as the vendor's suspend leaves it: cache flushed,
  * deselected, CMD5 sleep, the card's clock stopped and the host's clocks
- * off. Any transfer wakes it; a failed wake stops transfers. */
+ * off. Any transfer wakes it; a card that does not wake is set up again. */
 int emmc_sleep(bool on)
 {
 	if (!card.ready || on == card_asleep)
@@ -287,15 +309,11 @@ int emmc_sleep(bool on)
 		emmc_host_rest(true);
 		card_asleep = true;
 	} else {
-		if ((r = emmc_host_rest(false))) {
-			card.ready = false;
-			goto fail;
-		}
 		card_asleep = false;
-		if ((r = cmd(5, RCA << 16, R1B, NULL)) || (r = cmd(7, RCA << 16, R1B, NULL)) ||
-		    (r = wait_tran(1000))) {
-			card.ready = false;
-			goto fail;
+		if ((r = emmc_host_rest(false)) || (r = cmd(5, RCA << 16, R1B, NULL)) ||
+		    (r = cmd(7, RCA << 16, R1B, NULL)) || (r = wait_tran(1000))) {
+			log_printf("emmc: wake failed (%d), setting the card up again\n", r);
+			return card_resetup();
 		}
 	}
 	log_printf("emmc: %s\n", on ? "asleep" : "awake");
