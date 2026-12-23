@@ -5,11 +5,15 @@
  * first. */
 #include <string.h>
 #include "asteroid.h"
+#include "sensors/fmath.h"
+#include "sensors/hub.h"
 #include "sensors/steps.h"
 #include "storage/storage.h"
 #include "workout.h"
 
-#define KV_WORKOUTS "workouts"
+#define KV_WORKOUTS  "workouts"
+#define FIX_MIN_M    5
+#define M_PER_DEGREE 111195.f
 
 static struct saved {
 	uint32_t start;
@@ -22,11 +26,28 @@ static struct saved {
 
 static uint32_t bpm_sum, bpm_n, bpm_max;
 
+static struct {
+	bool have;
+	float lat, lon;
+	uint32_t steps_m;
+} anchor;
+
+static uint32_t before_m;
+static float track_m;
+
+static void reset(void)
+{
+	bpm_sum = bpm_n = bpm_max = 0;
+	anchor.have = false;
+	before_m = 0;
+	track_m = 0;
+}
+
 void workout_init(void)
 {
 	if (kv_get(KV_WORKOUTS, &saved, sizeof saved) != (int)sizeof saved)
 		memset(&saved, 0, sizeof saved);
-	bpm_sum = bpm_n = bpm_max = 0;
+	reset();
 }
 
 bool workout_running(void)
@@ -41,7 +62,7 @@ void workout_start(uint32_t rtc)
 	saved.running = true;
 	saved.start = rtc;
 	saved.from = steps_activity();
-	bpm_sum = bpm_n = bpm_max = 0;
+	reset();
 	kv_set(KV_WORKOUTS, &saved, sizeof saved);
 }
 
@@ -55,9 +76,51 @@ void workout_heart_rate(uint32_t bpm)
 		bpm_max = bpm;
 }
 
+void workout_fix(const struct hub_fix *f)
+{
+	if (!saved.running || !(f->lat >= -90.f && f->lat <= 90.f) ||
+	    !(f->lon >= -180.f && f->lon <= 180.f) || !(f->accuracy >= 0.f && f->accuracy <= 1e6f))
+		return;
+	uint32_t steps_m = steps_since(&saved.from).distance_m;
+	if (anchor.have) {
+		float mid = (f->lat + anchor.lat) / 2 * (FM_PI / 180);
+		float north = (f->lat - anchor.lat) * M_PER_DEGREE;
+		float east = (f->lon - anchor.lon) * M_PER_DEGREE * fm_cos(mid);
+		float m = fm_sqrt(north * north + east * east);
+		if (!(m >= FIX_MIN_M && m >= f->accuracy))
+			return;
+		track_m += m;
+	} else {
+		before_m = steps_m;
+	}
+	anchor.have = true;
+	anchor.lat = f->lat;
+	anchor.lon = f->lon;
+	anchor.steps_m = steps_m;
+}
+
+void workout_poll(void)
+{
+	struct hub_fix f[8];
+	unsigned n;
+	if (!hub_has_gps())
+		return;
+	while ((n = hub_fixes(f, ARRAY_SIZE(f))))
+		for (unsigned i = 0; i < n; i++)
+			workout_fix(&f[i]);
+}
+
 struct workout workout_now(uint32_t rtc)
 {
 	struct activity done = steps_since(&saved.from);
+	if (anchor.have) {
+		uint32_t since =
+			done.distance_m > anchor.steps_m ? done.distance_m - anchor.steps_m : 0;
+		uint32_t gps_m = !(track_m >= 0.f)       ? 0 :
+				 track_m >= 4294967040.f ? 0xffffff00u :
+							   (uint32_t)(track_m + 0.5f);
+		done.distance_m = before_m + gps_m + since;
+	}
 	return (struct workout){
 		.start = saved.start,
 		.seconds = rtc > saved.start ? rtc - saved.start : 0,

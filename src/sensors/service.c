@@ -26,6 +26,8 @@ static bool hub_set(enum sensor s, bool on)
 		if (HUB(passive_on))
 			board->hub->passive_on(on);
 		return true;
+	case SENSOR_GPS:
+		return !HUB(gps_on) || board->hub->gps_on(on);
 	default:
 		return true;
 	}
@@ -68,6 +70,12 @@ void sensors_tilt_poll(uint32_t now)
 		sensors_want(SENSOR_TILT, SENSOR_USER_BACKGROUND, want);
 		tilt_on = want;
 	}
+}
+
+void sensors_gps_poll(bool workout)
+{
+	if (workout != sensors_wanted_by(SENSOR_GPS, SENSOR_USER_WORKOUT))
+		sensors_want(SENSOR_GPS, SENSOR_USER_WORKOUT, workout);
 }
 
 static bool was_logging;

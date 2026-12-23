@@ -39,6 +39,13 @@ static inline float fm_atan2(float y, float x)
 	return y < 0 ? -a : a;
 }
 
+/* Within 3e-5 between -pi/2 and pi/2. */
+static inline float fm_cos(float v)
+{
+	float v2 = v * v;
+	return 1 + v2 * (-1 / 2.f + v2 * (1 / 24.f + v2 * (-1 / 720.f + v2 / 40320)));
+}
+
 static inline float fm_asin(float v)
 {
 	v = v > 1 ? 1 : v < -1 ? -1 : v;

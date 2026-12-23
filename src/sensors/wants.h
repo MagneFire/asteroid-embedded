@@ -10,6 +10,7 @@ enum sensor {
 	SENSOR_ACCEL,
 	SENSOR_HEART,
 	SENSOR_HEART_PASSIVE, /* the hub's own ring, M4 */
+	SENSOR_GPS,
 	SENSOR_N
 };
 

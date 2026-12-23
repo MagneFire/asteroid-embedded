@@ -12,6 +12,7 @@ bool sensors_wanted_by(enum sensor s, enum sensor_user u);
 void sensors_retry(uint32_t now);
 bool sensors_settled(void);
 void sensors_tilt_poll(uint32_t now);
+void sensors_gps_poll(bool workout);
 
 struct heart_pass {
 	bool present;

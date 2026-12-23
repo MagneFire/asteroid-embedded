@@ -448,6 +448,8 @@ void app_sensors(uint32_t now)
 		sensors_heart_apply(&hp);
 		uint32_t bpm = hp.bpm;
 		unsigned readings = hp.readings;
+		sensors_gps_poll(workout_running());
+		workout_poll();
 		if (readings > seen_readings && bpm)
 			workout_heart_rate(bpm);
 		seen_readings = readings;

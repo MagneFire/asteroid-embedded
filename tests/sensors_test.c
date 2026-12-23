@@ -254,6 +254,48 @@ static void one_set(void)
 	CHECK(sets == before + SENSOR_N);
 }
 
+static bool gps_takes, gps_last;
+static unsigned gps_calls;
+
+static bool fake_gps_on(bool on)
+{
+	gps_calls++;
+	gps_last = on;
+	return gps_takes;
+}
+
+static void gps(void)
+{
+	static const struct hub_driver gps_hub = { .gps_on = fake_gps_on };
+	test_board.hub = &gps_hub;
+	sensors_gps_poll(false);
+	CHECK(!gps_calls);
+	sensors_gps_poll(true);
+	CHECK(gps_calls == 1 && gps_last && !sensors_settled());
+	sensors_gps_poll(true);
+	now += SENSORS_RETRY_MS - 1;
+	hub_poll();
+	CHECK(gps_calls == 1);
+	now++;
+	gps_takes = true;
+	hub_poll();
+	CHECK(gps_calls == 2 && gps_last && sensors_settled());
+	sensors_gps_poll(true);
+	now += SENSORS_RETRY_MS;
+	hub_poll();
+	CHECK(gps_calls == 2);
+
+	gps_takes = false;
+	sensors_gps_poll(false);
+	CHECK(gps_calls == 3 && !gps_last && !sensors_settled());
+	sensors_gps_poll(false);
+	CHECK(gps_calls == 3);
+	now += SENSORS_RETRY_MS;
+	gps_takes = true;
+	hub_poll();
+	CHECK(gps_calls == 4 && !gps_last && sensors_settled());
+}
+
 int main(void)
 {
 	struct device_state on = { .awake = true, .screen = DEVICE_SCREEN_ON },
@@ -289,6 +331,7 @@ int main(void)
 	service();
 	passive();
 	one_set();
+	gps();
 	puts(failures ? "sensors_test: FAILED" : "sensors_test: ok");
 	return failures != 0;
 }

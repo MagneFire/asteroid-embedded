@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "asteroid.h"
+#include "sensors/hub.h"
 #include "sensors/steps.h"
 #include "storage/storage.h"
 #include "workout.h"
@@ -41,6 +42,31 @@ struct activity steps_since(const struct activity *from)
 	a.distance_m = a.distance_m > from->distance_m ? a.distance_m - from->distance_m : 0;
 	a.kcal = a.kcal > from->kcal ? a.kcal - from->kcal : 0;
 	return a;
+}
+
+static bool have_gps;
+static struct hub_fix waiting[4];
+static unsigned waiting_n;
+
+bool hub_has_gps(void)
+{
+	return have_gps;
+}
+
+unsigned hub_fixes(struct hub_fix *f, unsigned max)
+{
+	unsigned n = waiting_n < max ? waiting_n : max;
+	memcpy(f, waiting, n * sizeof *f);
+	waiting_n -= n;
+	return n;
+}
+
+static void fix(float north, float east, float accuracy, uint32_t steps)
+{
+	total = steps;
+	waiting[waiting_n++] =
+		(struct hub_fix){ 52 + north / 111195, 5 + east / 68458, 0, accuracy };
+	workout_poll();
 }
 
 static void start(uint32_t rtc, uint32_t steps)
@@ -97,6 +123,33 @@ int main(void)
 	start(6000, 900);
 	CHECK(now(6010, 5).steps == 0);
 	stop(6020, 5);
+
+	have_gps = true;
+	start(8000, 1000);
+	CHECK(now(8010, 1040).distance_m == 40);
+	fix(0, 0, 5, 1040);
+	CHECK(now(8010, 1040).distance_m == 40);
+	fix(3, 0, 5, 1040);
+	fix(0, 20, 30, 1040);
+	CHECK(now(8020, 1040).distance_m == 40);
+	fix(300, 0, 5, 1100);
+	fix(300, 400, 5, 2000);
+	w = now(8300, 2025);
+	CHECK(w.distance_m >= 764 && w.distance_m <= 766 && w.steps == 1025);
+	CHECK(now(8300, 5).distance_m >= 739 && now(8300, 5).distance_m <= 741);
+
+	workout_init();
+	CHECK(now(8400, 2100).distance_m == 1100);
+	fix(300, 500, 5, 2100);
+	fix(300, 600, 5, 2100);
+	CHECK(now(8500, 2100).distance_m >= 1199 && now(8500, 2100).distance_m <= 1201);
+	stop(8600, 2100);
+	CHECK(workout_past(0)->distance_m >= 1199 && workout_past(0)->distance_m <= 1201);
+	fix(900, 600, 5, 2100);
+	start(9000, 0);
+	CHECK(now(9010, 30).distance_m == 30);
+	stop(9020, 30);
+	have_gps = false;
 
 	for (uint32_t i = 0; i < WORKOUTS + 2; i++) {
 		start(10000 + i * 100, 0);
