@@ -19,8 +19,10 @@
 #define REG_PWRONSRC 0x09 /* then what switched it off */
 #define REG_RTC_BUF  0x0c
 #define RTC_BUF_BT   BIT(2)
+#define REG_B1CTRL1  0x19
 #define REG_B2CTRL1  0x1b
 #define REG_B2CTRL2  0x1c
+#define REG_B3CTRL1  0x1d
 #define REG_L1CTRL   0x23
 #define LDO_N        25
 #define LDO_EN_MASK  0xc0
@@ -298,6 +300,35 @@ bool s2mps14_alarm(uint32_t in_s, uint32_t *now)
 	return alarm_line();
 }
 
+#define LDO(num) ((uint8_t)(REG_L1CTRL + (num) - 1))
+
+static const uint8_t sleep_supplies[] = { REG_B1CTRL1, REG_B2CTRL1, REG_B3CTRL1, LDO(2),  LDO(4),
+					  LDO(5),      LDO(6),      LDO(7),      LDO(8),  LDO(13),
+					  LDO(14),     LDO(17),     LDO(18),     LDO(21), LDO(22) };
+
+static bool ldo2_sleeps;
+
+static bool sleeps(unsigned i)
+{
+	return sleep_supplies[i] != LDO(2) || ldo2_sleeps;
+}
+
+void s2mps14_sleep_supplies(bool asleep)
+{
+	static uint32_t changed;
+	for (unsigned i = 0; i < ARRAY_SIZE(sleep_supplies); i++) {
+		uint8_t ctrl, reg = sleep_supplies[i];
+		if (asleep && sleeps(i) && !rd(ADDR, reg, &ctrl, 1) &&
+		    (ctrl & LDO_EN_MASK) == LDO_EN_ON) {
+			changed |= BIT(i);
+			update(ADDR, reg, LDO_EN_MASK, LDO_EN_PWREN);
+		} else if (!asleep && (changed & BIT(i)) &&
+			   !update(ADDR, reg, LDO_EN_MASK, LDO_EN_ON)) {
+			changed &= ~BIT(i);
+		}
+	}
+}
+
 static volatile bool key_edge;
 
 static void key_irq(unsigned n)
@@ -334,8 +365,9 @@ bool power_key_irq(void)
 	return true;
 }
 
-bool s2mps14_init(void)
+bool s2mps14_init(unsigned rev)
 {
+	ldo2_sleeps = rev & 4;
 	if (i2c_init(BUS, SDA, SCL, I2C_FUNC, BUS_HZ))
 		return false;
 	uint8_t id, src[2], clk = 0;

@@ -369,8 +369,10 @@ static bool sleep_enter(void)
 		return false;
 	}
 	sleep_anchor(&rtc_clock, now, time_ms());
+	s2mps14_sleep_supplies(true);
 	uint64_t start = timer_count();
 	bool done = sleep_through(start);
+	s2mps14_sleep_supplies(false);
 	s2mps14_alarm(0, NULL);
 	if (done && rtc_refresh(&now))
 		timer_advance(sleep_catch_up(&rtc_clock, now, time_ms()));

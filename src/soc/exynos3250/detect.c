@@ -36,7 +36,7 @@ void board_detect(uint32_t machtype, const void *fdt)
 	board = rev >= BOARD_REV_NEO ? &board_rinato_neo : &board_rinato;
 	uint8_t id;
 	int muic = max77836_probe(&id);
-	bool pmic = s2mps14_init();
+	bool pmic = s2mps14_init(rev);
 	if (!muic && pmic)
 		board_detected_by = "its chips";
 	else
