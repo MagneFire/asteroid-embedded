@@ -774,20 +774,30 @@ static void kick(void)
 
 static bool open_channel(const char *name, struct smd_chan *c)
 {
-	uint32_t t0 = time_ms();
+	uint32_t t0 = time_ms(), info, fifo;
 	const struct smd_table *tbl = NULL;
+	volatile struct smd_half *h;
+	volatile uint8_t *f;
 	int cid;
-	while ((cid = find_channel(name, &tbl)) < 0) {
-		if (time_ms() - t0 > CHANNEL_MS) {
-			note("wcnss: no %s channel after %u ms\n", name, CHANNEL_MS);
-			return false;
+	bool fits;
+	for (;;) {
+		info = fifo = 0;
+		h = NULL;
+		f = NULL;
+		cid = find_channel(name, &tbl);
+		if (cid >= 0) {
+			h = smem_get(tbl->info + (unsigned)cid, SMEM_HOST_WCNSS, &info);
+			f = smem_get(tbl->fifo + (unsigned)cid, SMEM_HOST_WCNSS, &fifo);
 		}
+		fits = h && f && info == 2 * sizeof *h && fifo >= 2 * 64 && fifo % 32 == 0;
+		if (fits || time_ms() - t0 > CHANNEL_MS)
+			break;
 		wait_ms(5);
 	}
-	uint32_t info = 0, fifo = 0;
-	volatile struct smd_half *h = smem_get(tbl->info + (unsigned)cid, SMEM_HOST_WCNSS, &info);
-	volatile uint8_t *f = smem_get(tbl->fifo + (unsigned)cid, SMEM_HOST_WCNSS, &fifo);
-	bool fits = h && f && info == 2 * sizeof *h && fifo >= 2 * 64 && fifo % 32 == 0;
+	if (cid < 0) {
+		note("wcnss: no %s channel after %u ms\n", name, CHANNEL_MS);
+		return false;
+	}
 	note("wcnss: %s is channel %d of the %s table after %lu ms, info %lu fifo %lu bytes, states %lu/%lu\n",
 	     name, cid, tbl->name, time_ms() - t0, info, fifo, fits ? h[0].state : 0,
 	     fits ? h[1].state : 0);
