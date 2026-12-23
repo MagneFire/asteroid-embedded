@@ -38,6 +38,8 @@
 #define UHS_REG 0x074u
 #define BMOD    0x080u
 #define CLKSEL  0x09cu
+#define RDDQS   0x180u
+#define DLINE   0x188u
 
 #define CTRL_RESET      BIT(0)
 #define CTRL_FIFO_RESET BIT(1)
@@ -55,7 +57,10 @@
 #define FIFOTH_SET (2u << 28 | (FIFO_DEPTH / 2 - 1) << 16 | FIFO_DEPTH / 2)
 /* Sample on phase 0, drive on phase 1, the controller's divider at 2. */
 #define CLKSEL_SDR 0x01010000u
-#define CIU_DIV    2u
+/* DDR200 off, its timers and delay line at their defaults. */
+#define RDDQS_SET 0x00121400u
+#define DLINE_SET 0x00020040u
+#define CIU_DIV   2u
 
 #define CMD_RESP_EXP   BIT(6)
 #define CMD_RESP_LONG  BIT(7)
@@ -201,6 +206,8 @@ static bool core_setup(void)
 	wr(ctype, CTYPE);
 	wr(UHS_18V, UHS_REG);
 	wr(CLKSEL_SDR, CLKSEL);
+	wr(RDDQS_SET, RDDQS);
+	wr(DLINE_SET, DLINE);
 	return true;
 }
 

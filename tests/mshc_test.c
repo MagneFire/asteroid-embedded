@@ -119,6 +119,7 @@ int main(void)
 	CHECK(REG(CTYPE) == CTYPE_8BIT && REG(CLKSEL) == CLKSEL_SDR && REG(UHS_REG) == UHS_18V &&
 	      REG(TMOUT) == TMOUT_MAX && REG(FIFOTH) == FIFOTH_SET && !REG(INTMASK));
 	CHECK(REG(CLKDIV) == div && REG(PWREN) == 1 && REG(CLKENA) == (CLKEN_ON | CLKEN_LOW_PWR));
+	CHECK(REG(RDDQS) == RDDQS_SET && REG(DLINE) == DLINE_SET);
 
 	stop_status = 0x900;
 	CHECK(!send(25, 4, false) && !send(18, 4, true));
