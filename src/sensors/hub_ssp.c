@@ -28,6 +28,8 @@
 #define HR_POWER_MS     20
 #define PIECE           1024
 #define FRAME_MAX       16384
+#define DRAIN_MAX       3072
+#define DRAIN_PIECE     64
 #define STOPPED_MS      2000
 #define DEBUG_LINES     50
 #define ACCEL_MS        PEDOMETER_PERIOD_MS
@@ -583,6 +585,14 @@ static bool payload(struct msg *m)
 	return !transfer(rd ? NULL : m->buf, rd ? m->buf : NULL, m->len);
 }
 
+static unsigned drain(void)
+{
+	unsigned drained = 0;
+	while (drained < DRAIN_MAX && !gpio_get(PINS.up_int) && !transfer(NULL, frame, DRAIN_PIECE))
+		drained += DRAIN_PIECE;
+	return drained;
+}
+
 static void serve(uint32_t now)
 {
 	uint8_t head[SSP_HEAD];
@@ -604,8 +614,11 @@ static void serve(uint32_t now)
 		cur_served = payload(&cur);
 		if (cur_served && m_state == M_REPLY)
 			finish(true, now);
-	} else if (count.bad++ < 10) {
-		log_printf("ssp: stray head %04x, %u bytes\n", options, len);
+	} else {
+		unsigned drained = drain();
+		if (count.bad++ < 10)
+			log_printf("ssp: stray head %04x, %u bytes, %u drained\n", options, len,
+				   drained);
 	}
 }
 
