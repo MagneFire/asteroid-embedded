@@ -82,6 +82,7 @@ static const struct {
 	{ GPA0(3), 1, PDN_HIGH, GPIO_PULL_NONE },
 	{ GPA0(6), 2, PDN_INPUT, GPIO_PULL_NONE },
 	{ GPA1(2), 2, PDN_INPUT, GPIO_PULL_NONE },
+	{ GPB(1), 1, PDN_HIGH, GPIO_PULL_NONE }, /* the hub's chip select */
 	{ GPD0(2), 2, PDN_INPUT, GPIO_PULL_NONE },
 	{ GPD1(0), 4, PDN_INPUT, GPIO_PULL_NONE },
 	{ GPE0(0), 1, PDN_KEEP, GPIO_PULL_NONE }, /* Bluetooth's enable */
