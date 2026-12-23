@@ -1,0 +1,182 @@
+/* Flashes a pushed image to the boot partition, and puts the old one back on failure. */
+#include <string.h>
+#include "asteroid.h"
+#include "bootimg.h"
+#include "emmc.h"
+#include "update.h"
+#include "usb/adb.h"
+
+#define BATTERY_MIN 25u
+
+static const struct bootimg_want want = {
+	.kernel_addr = BOOT_KERNEL_ADDR,
+	.ramdisk_addr = BOOT_RAMDISK_ADDR,
+	.second_addr = BOOT_SECOND_ADDR,
+	.tags_addr = BOOT_TAGS_ADDR,
+	.kernel_max = BOOT_KERNEL_MAX,
+	.zero_page = BOOT_ZERO_PAGE,
+};
+
+/* Only these may be flashed; a blocked one says why. */
+static const struct target {
+	const char *board;
+	unsigned trees;
+	const char *blocked;
+} targets[] = {
+	{ "smelt", BOOTIMG_APPENDED, NULL },
+	/* A wrong image in tetra's boot partition takes its fastboot away. */
+	{ "tetra", BOOTIMG_FIRST, "tetra has not started from its boot partition yet" },
+	{ "rinato", 0, "boot holds U-Boot" },
+};
+
+static const struct target *target(void)
+{
+	for (unsigned i = 0; i < ARRAY_SIZE(targets); i++)
+		if (!strcmp(board->name, targets[i].board))
+			return &targets[i];
+	return NULL;
+}
+
+const char *update_check(const uint8_t *img, uint32_t len, struct update_info *u)
+{
+	const struct target *t = target();
+	struct bootimg b;
+	const char *why;
+	*u = (struct update_info){ 0 };
+	if (!t)
+		return "this watch has not started from its boot partition yet";
+	if (t->blocked)
+		return t->blocked;
+	if (board_assumed)
+		return "the watch was not recognised";
+	if ((why = bootimg_check(img, len, &want, &b)))
+		return why;
+	if (!bootimg_has_tree(img, &b, t->trees, board->compatible))
+		return "no device tree for this watch";
+	if (!emmc_card()->ready && emmc_init(true))
+		return "no eMMC";
+	if (!emmc_part_count() && emmc_part_scan())
+		return "no partition table";
+	if (emmc_part_find(EMMC_UPDATE_PARTITION, &u->first, &u->part_blocks))
+		return "no boot partition";
+	u->blocks = len / EMMC_BLOCK;
+	if (u->blocks > u->part_blocks)
+		return "larger than the boot partition";
+	u->token = crc32(0, img, len);
+	return NULL;
+}
+
+static int write_guarded(const struct update_info *u, const uint8_t *data)
+{
+	uint32_t first;
+	int r = emmc_update_unlock(u->blocks, &first) || first != u->first ?
+			EMMC_REFUSED :
+			emmc_write(u->first, u->blocks, data);
+	emmc_update_lock();
+	return r;
+}
+
+static bool holds(const struct update_info *u, const uint8_t *data)
+{
+	static uint8_t back[64 * EMMC_BLOCK];
+	for (uint32_t i = 0; i < u->blocks;) {
+		uint32_t n = u->blocks - i;
+		if (n > sizeof back / EMMC_BLOCK)
+			n = sizeof back / EMMC_BLOCK;
+		if (emmc_read(u->first + i, n, back) ||
+		    memcmp(back, data + i * EMMC_BLOCK, n * EMMC_BLOCK))
+			return false;
+		i += n;
+	}
+	return true;
+}
+
+enum update_result update_flash(const uint8_t *img, uint32_t len, uint32_t token, uint8_t *old,
+				const char **why)
+{
+	struct update_info u;
+	if ((*why = update_check(img, len, &u)))
+		return UPDATE_REFUSED;
+	if (token != u.token) {
+		*why = "not the number update check gave for this image";
+		return UPDATE_REFUSED;
+	}
+	if (!batt_cable() && batt_percent() < BATTERY_MIN) {
+		*why = "battery too low without a charger";
+		return UPDATE_REFUSED;
+	}
+	if (emmc_read(u.first, u.blocks, old)) {
+		*why = "the boot partition does not read";
+		return UPDATE_REFUSED;
+	}
+	if (!memcmp(old, img, len))
+		return UPDATE_SAME;
+	int r = write_guarded(&u, img);
+	if (r == EMMC_REFUSED) {
+		*why = "the write guard refused";
+		return UPDATE_REFUSED;
+	}
+	if (!r && holds(&u, img))
+		return UPDATE_DONE;
+	log_printf("update: write %d, putting the old image back\n", r);
+	if (!write_guarded(&u, old) && holds(&u, old)) {
+		*why = "the image did not read back as written";
+		return UPDATE_ROLLED_BACK;
+	}
+	*why = "neither the new image nor the old one reads back";
+	return UPDATE_BROKEN;
+}
+
+#ifndef HOST_TEST
+void update_command(const char *args, say_fn say)
+{
+	struct adb_file *f = adb_fs_find(ADB_STAGE_NAME);
+	struct update_info u;
+	bool flash = !strncmp(args, "flash ", 6) && args[6] != '\0';
+	uint32_t token = 0;
+	for (const char *p = args + 6; flash && *p; p++) {
+		unsigned d = *p >= '0' && *p <= '9' ? (unsigned)(*p - '0') :
+			     *p >= 'a' && *p <= 'f' ? (unsigned)(*p - 'a' + 10) :
+						      16;
+		if (d == 16 || p - args >= 14)
+			flash = false;
+		token = token << 4 | d;
+	}
+	if (strcmp(args, "check") && !flash) {
+		say("usage: update check | flash <number from check>\n");
+		return;
+	}
+	if (!f || !adb_fs_pin(f, true)) {
+		say("update: push the image to %s first\n", ADB_STAGE_NAME);
+		return;
+	}
+	const char *why = update_check(f->data, f->size, &u);
+	if (why)
+		say("update: refused: %s\n", why);
+	else if (!flash)
+		say("update: %lu bytes fit boot (%lu of %lu blocks at %lu), for %s: update flash %08lx\n",
+		    f->size, u.blocks, u.part_blocks, u.first, board->name, u.token);
+	else
+		switch (update_flash(f->data, f->size, token,
+				     (uint8_t *)STAGE_BASE + STAGE_SIZE / 2, &why)) {
+		case UPDATE_DONE:
+			say("update: written and read back, reboot to start it\n");
+			break;
+		case UPDATE_SAME:
+			say("update: boot holds this image already\n");
+			break;
+		case UPDATE_REFUSED:
+			say("update: refused: %s\n", why);
+			break;
+		case UPDATE_ROLLED_BACK:
+			say("update: FAILED: %s; the old image is back\n", why);
+			break;
+		case UPDATE_BROKEN:
+			say("update: FAILED: %s. Do not reboot: boot may not start. Flash boot "
+			    "over fastboot\n",
+			    why);
+			break;
+		}
+	adb_fs_pin(f, false);
+}
+#endif

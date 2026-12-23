@@ -33,6 +33,8 @@
 #define UI_HEAP_SIZE     0x04000000
 #define HUB_SCRATCH_BASE 0x8f000000 /* EM7180 kernel inflate scratch */
 #define HUB_SCRATCH_SIZE 0x02000000
+#define STAGE_BASE       0x91000000 /* a pushed boot image and the one it replaces */
+#define STAGE_SIZE       0x02000000
 
 #if !defined(LINKER_SCRIPT) && !defined(__ASSEMBLER__)
 _Static_assert(CP_RAM_BASE < IPC_BASE, "modem RAM not below the IPC window");
@@ -53,6 +55,8 @@ _Static_assert(IMG_BASE >> 28 == FB_BASE >> 28 &&
 		       FB_BASE >> 28 == (GPU_BASE + GPU_SIZE - 1) >> 28,
 	       "V3D memory not in one 256 MiB segment");
 _Static_assert(UI_HEAP_BASE + UI_HEAP_SIZE <= HUB_SCRATCH_BASE, "UI heap overlaps the hub scratch");
-_Static_assert(HUB_SCRATCH_BASE + HUB_SCRATCH_SIZE <= DRAM_END, "hub scratch outside DRAM");
+_Static_assert(HUB_SCRATCH_BASE + HUB_SCRATCH_SIZE <= STAGE_BASE,
+	       "hub scratch overlaps the staging");
+_Static_assert(STAGE_BASE + STAGE_SIZE <= DRAM_END, "staging outside DRAM");
 #endif
 #endif

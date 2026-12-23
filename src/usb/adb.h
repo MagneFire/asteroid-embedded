@@ -12,6 +12,7 @@
 /* Files named so take a whole MCU flash, on a SoC with room for them. */
 #define ADB_BIG_PREFIX "/mcu."
 #define ADB_BIG_MAX    0x100000
+#define ADB_STAGE_NAME "/boot.img"
 
 /* send() hands one bulk-IN transfer to the USB side, which is done with
  * buf when it returns. It returns false while the previous transfer is

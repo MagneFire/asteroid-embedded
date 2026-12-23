@@ -17,7 +17,7 @@ set(NIMBLE_SRCS ${NIMBLE_HOST_SRCS}
   ${NIMBLE}/porting/nimble/src/os_mbuf.c ${NIMBLE}/porting/nimble/src/os_mempool.c ${NIMBLE}/porting/nimble/src/os_msys.c)
 set(MBEDTLS_SRCS)
 foreach(f aes bignum bignum_core cipher cipher_wrap cmac constant_time ecdh ecp ecp_curves memory_buffer_alloc
-          platform platform_util)
+          platform platform_util sha1)
   list(APPEND MBEDTLS_SRCS ${MBEDTLS}/library/${f}.c)
 endforeach()
 set_source_files_properties(${NIMBLE_SRCS} ${MBEDTLS_SRCS} PROPERTIES COMPILE_OPTIONS -w)

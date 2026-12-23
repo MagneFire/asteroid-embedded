@@ -105,6 +105,18 @@ host_test(auto_brightness BUILTINS SOURCES src/sensors/auto_brightness.c)
 host_test(ramoops BUILTINS SOURCES src/lib/ramoops.c)
 host_test(utf8 SOURCES src/lib/utf8.c)
 host_test(emmc SOURCES src/storage/emmc.c src/storage/store.c src/lib/fmt.c src/lib/crc32.c)
+# For the boot image's id.
+add_library(host_sha1 STATIC third_party/mbedtls/library/sha1.c third_party/mbedtls/library/platform_util.c
+  third_party/mbedtls/library/platform.c)
+target_include_directories(host_sha1 SYSTEM PUBLIC third_party/mbedtls/include src/bt/port)
+target_compile_definitions(host_sha1 PUBLIC MBEDTLS_CONFIG_FILE="bt_mbedtls_config.h")
+set_target_properties(host_sha1 PROPERTIES COMPILE_OPTIONS -w)
+host_test(update BUILTINS
+  SOURCES src/storage/update.c src/storage/bootimg.c src/storage/emmc.c src/lib/fdt.c src/lib/fmt.c src/lib/crc32.c
+  OPTIONS -DBOOT_KERNEL_ADDR=0x8000 -DBOOT_RAMDISK_ADDR=0x2000000 -DBOOT_SECOND_ADDR=0 -DBOOT_TAGS_ADDR=0x1e00000
+          -DBOOT_KERNEL_MAX=0 -DBOOT_ZERO_PAGE=0
+  LIBS host_sha1
+  ARGS ${B}/update.img ${B}/update-other.img)
 host_test(squashfs BUILTINS SOURCES src/storage/squashfs.c src/lib/inflate.c src/lib/lz4.c OPTIONS -D_GNU_SOURCE)
 host_test(fat BUILTINS SOURCES src/storage/fat.c)
 host_test(firmware)
@@ -180,6 +192,24 @@ host_test(mcu_blackbox BUILTINS SOURCES src/sensors/mcu_blackbox.c src/lib/swd_b
 host_test(libc)
 host_test(adreno_paint)
 
+add_custom_command(OUTPUT update-kernel.bin
+  COMMAND dd if=/dev/zero of=update-kernel.bin bs=65536 count=1 status=none
+  VERBATIM)
+foreach(image update update-other)
+  if(image STREQUAL update)
+    set(trees catfish.dtb smelt.dtb)
+  else()
+    set(trees catfish.dtb)
+  endif()
+  list(TRANSFORM trees PREPEND ${B}/ OUTPUT_VARIABLE tree_deps)
+  add_custom_command(OUTPUT ${image}.img
+    COMMAND ${PYTHON} ${CMAKE_SOURCE_DIR}/tools/appenddtb.py -o ${image}-tree.bin update-kernel.bin ${trees}
+    COMMAND ${PYTHON} ${CMAKE_SOURCE_DIR}/tools/mkbootimg.py --kernel ${image}-tree.bin --dt qcdt.img
+            --cmdline asteroid -o ${image}.img
+    DEPENDS ${B}/update-kernel.bin ${B}/qcdt.img ${tree_deps} tools/appenddtb.py tools/mkbootimg.py
+    VERBATIM)
+endforeach()
+
 add_test(NAME boot COMMAND ${PYTHON} tests/boot_test.py ${B}/qcdt.img WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 
 # mke2fs from the same e2fsprogs as debugfs: Android's platform-tools have a mke2fs of their own.
@@ -208,8 +238,9 @@ add_custom_target(test-data ALL
           ${B}/catfish.dtb ${B}/swift.dtb ${B}/lenok.dtb ${B}/narwhal.dtb ${B}/sawfish.dtb
           ${B}/bootargs.dtb
           ${B}/ray.dtb ${B}/firefish.dtb ${B}/bootargs_ray.dtb ${B}/beluga_ap.dtb ${B}/bootargs-beluga.dtb
-          ${B}/panel-beluga.dtb ${B}/memory.dtb ${B}/memory-32.dtb)
+          ${B}/panel-beluga.dtb ${B}/memory.dtb ${B}/memory-32.dtb ${B}/update.img ${B}/update-other.img)
 add_dependencies(parser_test test-data)
+add_dependencies(update_test test-data)
 add_dependencies(board_test test-data)
 
 # Timing of the CPU's texture drawing: the soft test run with SOFT_BENCH=1 on an optimised build

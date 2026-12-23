@@ -2,6 +2,7 @@
 #include "asteroid.h"
 #include "actions.h"
 #include "storage/storage.h"
+#include "storage/update.h"
 #include "usb/adb.h"
 #include "console/console.h"
 
@@ -256,6 +257,11 @@ static void cmd_emmctest(const char *args)
 	console_say("write %d (%lu us), compare %s, restore %s\n", r, t1 - t0,
 		    same ? "ok" : "FAILED", restored ? "ok" : "FAILED");
 }
+
+static void cmd_update(const char *args)
+{
+	update_command(args, console_say);
+}
 #endif
 
 static void kv_fn(const char *key, const uint8_t *val, unsigned len, void *ctx)
@@ -410,6 +416,7 @@ const struct console_command storage_commands[] = {
 	{ "rm", "<file>", cmd_rm },
 #ifndef SOC_NO_EMMC
 	{ "emmctest", "", cmd_emmctest },
+	{ "update", "check | flash <number from check>", cmd_update },
 #endif
 	{ "kv", "[set <key> <text> | del <key>]", cmd_kv },
 	{ "btinfo", "", cmd_btinfo },

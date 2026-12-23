@@ -20,6 +20,7 @@
 #define MBEDTLS_ECP_NIST_OPTIM
 #define MBEDTLS_ECP_DP_SECP256R1_ENABLED
 #define MBEDTLS_ECDH_C
+#define MBEDTLS_SHA1_C
 
 void bt_crypto_exit(int status);
 #endif

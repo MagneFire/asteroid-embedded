@@ -24,6 +24,8 @@
 #define UI_HEAP_SIZE    0x04000000
 #define RAMOOPS_BASE    0x58000000 /* log and fault record across a warm reset */
 #define RAMOOPS_SIZE    0x00020000
+#define STAGE_BASE      0x58100000 /* a pushed boot image and the one it replaces */
+#define STAGE_SIZE      0x02000000
 
 #if !defined(LINKER_SCRIPT) && !defined(__ASSEMBLER__)
 _Static_assert(FB_BASE + FB_SIZE <= FASTBOOT_END && FASTBOOT_END <= IMG_BASE,
@@ -33,7 +35,9 @@ _Static_assert(UI_LAYER_BASE + UI_LAYER_SIZE <= SCREENSHOT_BASE, "layers overlap
 _Static_assert(SCREENSHOT_BASE + SCREENSHOT_SIZE <= UI_HEAP_BASE,
 	       "screenshot overlaps the UI heap");
 _Static_assert(UI_HEAP_BASE + UI_HEAP_SIZE <= RAMOOPS_BASE, "UI heap overlaps ramoops");
-_Static_assert(RAMOOPS_BASE + RAMOOPS_SIZE <= DRAM_END, "ramoops outside DRAM");
+_Static_assert(((RAMOOPS_BASE + RAMOOPS_SIZE + 0xfffff) & ~0xfffff) <= STAGE_BASE,
+	       "ramoops section overlaps the staging");
+_Static_assert(STAGE_BASE + STAGE_SIZE <= DRAM_END, "staging outside DRAM");
 _Static_assert((RAMOOPS_BASE & ~0xfffff) == ((RAMOOPS_BASE + RAMOOPS_SIZE - 1) & ~0xfffff),
 	       "ramoops not in one section");
 #endif

@@ -1,0 +1,26 @@
+#ifndef UPDATE_H
+#define UPDATE_H
+#include <stdint.h>
+#include "asteroid.h"
+
+struct update_info {
+	/* Passed to update_flash to confirm this image. */
+	uint32_t token;
+	uint32_t first, blocks, part_blocks;
+};
+
+enum update_result {
+	UPDATE_DONE,
+	UPDATE_SAME, /* the partition held the image already */
+	UPDATE_REFUSED,
+	UPDATE_ROLLED_BACK, /* the write failed, the old image is back */
+	UPDATE_BROKEN,      /* and the old image did not go back either */
+};
+
+/* NULL if it may be flashed. */
+const char *update_check(const uint8_t *img, uint32_t len, struct update_info *u);
+/* old needs len bytes, to put the partition back. */
+enum update_result update_flash(const uint8_t *img, uint32_t len, uint32_t token, uint8_t *old,
+				const char **why);
+void update_command(const char *args, say_fn say);
+#endif

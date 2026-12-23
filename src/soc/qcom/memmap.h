@@ -60,6 +60,8 @@
 #define WCNSS_BELUGA_BASE 0x0d200000
 #define WCNSS_BELUGA_END  0x0d800000
 
+#define STAGE_BASE   0x18000000 /* a pushed boot image and the one it replaces */
+#define STAGE_SIZE   0x02000000
 #define GPU_MEM_BASE 0x1e000000 /* ring buffer, command and vertex memory */
 #define GPU_MEM_SIZE 0x00f00000
 #define RAMOOPS_BASE 0x1ef80000 /* log and fault records across a warm reset */
@@ -88,8 +90,8 @@ _Static_assert(HOLE_8009_END <= WCNSS_BELUGA_BASE && WCNSS_BELUGA_END <= HOLE_BE
 _Static_assert(HOLE_BELUGA_END <= UI_HEAP_HIGH_BASE &&
 		       0x93200000 - PHYS_OFFSET_8009 <= UI_HEAP_HIGH_BASE,
 	       "high UI heap overlaps beluga's hole or stock ramoops");
-_Static_assert(UI_HEAP_HIGH_BASE + UI_HEAP_SIZE <= GPU_MEM_BASE,
-	       "high UI heap overlaps GPU memory");
+_Static_assert(UI_HEAP_HIGH_BASE + UI_HEAP_SIZE <= STAGE_BASE, "high UI heap overlaps the staging");
+_Static_assert(STAGE_BASE + STAGE_SIZE <= GPU_MEM_BASE, "staging overlaps GPU memory");
 _Static_assert(GPU_MEM_BASE + GPU_MEM_SIZE <= RAMOOPS_BASE, "GPU memory overlaps ramoops");
 _Static_assert(RAMOOPS_BASE + RAMOOPS_SIZE <= DRAM_END, "ramoops outside DRAM");
 _Static_assert((RAMOOPS_BASE & ~0xfffff) == ((RAMOOPS_BASE + RAMOOPS_SIZE - 1) & ~0xfffff),

@@ -58,6 +58,11 @@ fuzz target="all" seconds="30":
 run soc="qcom" *flags: (build soc)
     {{python}} tools/run.py --soc {{soc}} {{flags}}
 
+# Push an image to the running firmware and check it for the boot partition
+update-check soc="qcom": (build soc)
+    {{adb}} push build/{{soc}}/asteroid.img /boot.img
+    {{adb}} shell update check
+
 # The SRAM test image for `swdtool ramrun`
 ramtest:
     cmake --preset apollo3 {{settings}}

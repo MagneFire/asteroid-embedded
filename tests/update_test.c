@@ -1,0 +1,417 @@
+#include <stdlib.h>
+#include <string.h>
+#include <mbedtls/sha1.h>
+#include "asteroid.h"
+#include "check.h"
+#include "storage/bootimg.h"
+#include "storage/emmc.h"
+#include "storage/emmc_host.h"
+#include "storage/update.h"
+
+#define SECTORS     8192u
+#define BOOT_FIRST  2048u
+#define BOOT_BLOCKS 1024u
+#define CACHE_FIRST 4096u
+
+static const char *const names[] = { "boot", "cache", "recovery" };
+static const char *const twice[] = { "boot", "cache", "boot" };
+static struct board smelt = { .name = "smelt",
+			      .compatible = "moto,smelt",
+			      .part_names = names,
+			      .part_count = ARRAY_SIZE(names) };
+const struct board *board = &smelt;
+bool board_assumed;
+
+static uint8_t disk[SECTORS * 512], ext_csd[512];
+static unsigned writes, stray_writes;
+static unsigned garble, fail_write;
+static bool cable = true;
+static uint32_t percent = 80;
+
+uint32_t time_ms(void)
+{
+	static uint32_t t;
+	return t++;
+}
+
+bool batt_cable(void)
+{
+	return cable;
+}
+
+uint32_t batt_percent(void)
+{
+	return percent;
+}
+
+static void put32(uint8_t *p, uint32_t v)
+{
+	for (int i = 0; i < 4; i++)
+		p[i] = (uint8_t)(v >> (8 * i));
+}
+
+int emmc_host_init(struct emmc_info *card)
+{
+	card->clock_hz = 400000;
+	memset(ext_csd, 0, sizeof ext_csd);
+	put32(ext_csd + 212, SECTORS);
+	return 0;
+}
+
+int emmc_host_send(struct emmc_cmd *c)
+{
+	memset(c->resp, 0, sizeof c->resp);
+	c->resp[0] = 0x900;
+	switch (c->index) {
+	case 1:
+		c->resp[0] = 0xc0ff8080;
+		break;
+	case 6:
+		if (c->arg >> 24 == 3)
+			ext_csd[c->arg >> 16 & 0xff] = (uint8_t)(c->arg >> 8);
+		break;
+	case 8:
+		memcpy(emmc_bounce, ext_csd, 512);
+		break;
+	case 17:
+	case 18:
+		memcpy(emmc_bounce, disk + c->arg * 512, c->blocks * 512);
+		break;
+	case 24:
+	case 25:
+		writes++;
+		if (c->arg < BOOT_FIRST || c->arg + c->blocks > BOOT_FIRST + BOOT_BLOCKS)
+			stray_writes++;
+		if (fail_write && !--fail_write)
+			return -1;
+		memcpy(disk + c->arg * 512, emmc_bounce, c->blocks * 512);
+		if (garble) {
+			garble--;
+			disk[c->arg * 512] ^= 1;
+		}
+		break;
+	}
+	return 0;
+}
+
+int emmc_host_clock(uint32_t hz, uint32_t *actual)
+{
+	*actual = hz;
+	return 0;
+}
+
+void emmc_host_open_drain(bool on)
+{
+}
+
+void emmc_host_high_speed(void)
+{
+}
+
+unsigned emmc_host_max_width(void)
+{
+	return 8;
+}
+
+void emmc_host_set_width(unsigned bits)
+{
+}
+
+int emmc_host_rest(bool on)
+{
+	return 0;
+}
+
+static void entry(unsigned i, uint32_t first, uint32_t count)
+{
+	uint8_t *e = disk + 446 + 16 * i;
+	e[4] = 0x83;
+	put32(e + 8, first);
+	put32(e + 12, count);
+	disk[510] = 0x55;
+	disk[511] = 0xaa;
+}
+
+static void card_up(void)
+{
+	CHECK(!emmc_init(true) && !emmc_part_scan());
+}
+
+static uint8_t *load(const char *path, uint32_t *len)
+{
+	FILE *f = fopen(path, "rb");
+	if (!f) {
+		printf("update_test: %s does not open\n", path);
+		exit(1);
+	}
+	fseek(f, 0, SEEK_END);
+	*len = (uint32_t)ftell(f);
+	rewind(f);
+	uint8_t *img = malloc(*len + BOOTIMG_PAGE);
+	if (fread(img, 1, *len, f) != *len)
+		exit(1);
+	fclose(f);
+	memset(img + *len, 0, BOOTIMG_PAGE);
+	return img;
+}
+
+static uint32_t le32(const uint8_t *p)
+{
+	return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
+}
+
+/* Makes the id match again after a change. */
+static void reseal(uint8_t *img)
+{
+	uint32_t at = BOOTIMG_PAGE;
+	uint8_t id[20];
+	const uint32_t size[] = { le32(img + 8), le32(img + 16), 0, le32(img + 40) };
+	mbedtls_sha1_context sha;
+	mbedtls_sha1_init(&sha);
+	mbedtls_sha1_starts(&sha);
+	for (unsigned i = 0; i < 4; i++) {
+		mbedtls_sha1_update(&sha, img + at, size[i]);
+		mbedtls_sha1_update(&sha, img + 8 + 8 * (i < 3 ? i : 4), 4);
+		at += (size[i] + BOOTIMG_PAGE - 1) & ~(BOOTIMG_PAGE - 1);
+	}
+	mbedtls_sha1_finish(&sha, id);
+	memcpy(img + 576, id, sizeof id);
+}
+
+static const struct bootimg_want want = {
+	BOOT_KERNEL_ADDR, BOOT_RAMDISK_ADDR, BOOT_SECOND_ADDR, BOOT_TAGS_ADDR, 0, false
+};
+
+static bool refused(const uint8_t *img, uint32_t len, const struct bootimg_want *w, const char *why)
+{
+	struct bootimg b;
+	const char *got = bootimg_check(img, len, w, &b);
+	if (got && !strcmp(got, why))
+		return true;
+	printf("update_test: got %s, not %s\n", got ? got : "no refusal", why);
+	return false;
+}
+
+static bool changed(const uint8_t *img, uint32_t len, uint32_t off, uint32_t v, bool sealed,
+		    const char *why)
+{
+	uint8_t *copy = malloc(len);
+	memcpy(copy, img, len);
+	put32(copy + off, v);
+	if (sealed)
+		reseal(copy);
+	bool r = refused(copy, len, &want, why);
+	free(copy);
+	return r;
+}
+
+static void test_image(uint8_t *img, uint32_t len)
+{
+	struct bootimg b;
+	struct bootimg_want w = want;
+	CHECK(!bootimg_check(img, len, &want, &b));
+	CHECK(b.kernel == BOOTIMG_PAGE && b.end <= len && b.tree > b.kernel);
+	uint32_t kernel = b.kernel, size = b.kernel_size, tree = b.tree;
+
+	CHECK(changed(img, len, 0, 0, false, "not an Android boot image"));
+	CHECK(refused(img, BOOTIMG_PAGE - 512, &want, "not an Android boot image"));
+	CHECK(refused(img, len - 100, &want, "not a whole number of blocks"));
+	CHECK(refused(img, b.end - BOOTIMG_PAGE, &want, "parts reach past the end"));
+	CHECK(changed(img, len, 36, 4096, false, "page size is not 2048"));
+	CHECK(changed(img, len, 24, 512, false, "has a second stage"));
+	CHECK(changed(img, len, 12, 0x82008000, false, "load addresses are not this watch's"));
+	CHECK(changed(img, len, 20, 0, false, "load addresses are not this watch's"));
+	CHECK(changed(img, len, 28, 0x85f00000, false, "load addresses are not this watch's"));
+	CHECK(changed(img, len, 32, 0, false, "load addresses are not this watch's"));
+	CHECK(changed(img, len, 8, 0xfffff000, false, "parts reach past the end"));
+	CHECK(changed(img, len, 40, len, false, "parts reach past the end"));
+	CHECK(changed(img, len, 8, 16, true, "no kernel"));
+	CHECK(changed(img, len, kernel + 0x100, 0x12345678, false, "checksum does not match"));
+	CHECK(changed(img, len, b.dt + 4, 9, false, "checksum does not match"));
+	CHECK(changed(img, len, kernel + 0x24, 0, true, "no device tree behind the kernel"));
+	CHECK(changed(img, len, kernel + 0x2c, size, true, "no device tree behind the kernel"));
+	CHECK(changed(img, len, kernel + 0x2c, 0x7ffffffc, true,
+		      "no device tree behind the kernel"));
+	CHECK(changed(img, len, tree, 0, true, "no device tree behind the kernel"));
+	CHECK(changed(img, len, tree + 4, 0x00000100, true, "no device tree behind the kernel"));
+
+	w.kernel_max = size - 1;
+	CHECK(refused(img, len, &w, "kernel too large for the bootloader"));
+	w.kernel_max = size;
+	CHECK(!bootimg_check(img, len, &w, &b));
+	w.zero_page = true;
+	uint32_t end = b.end;
+	CHECK(refused(img, end, &w, "no page of zeros at the end"));
+	CHECK(!bootimg_check(img, end + BOOTIMG_PAGE, &w, &b));
+	img[end + 5] = 1;
+	CHECK(refused(img, end + BOOTIMG_PAGE, &w, "no page of zeros at the end"));
+	img[end + 5] = 0;
+
+	CHECK(!bootimg_check(img, len, &want, &b));
+	CHECK(bootimg_has_tree(img, &b, BOOTIMG_APPENDED, "moto,smelt"));
+	CHECK(!bootimg_has_tree(img, &b, BOOTIMG_FIRST, "moto,smelt"));
+	CHECK(bootimg_has_tree(img, &b, BOOTIMG_FIRST, "mobvoi,catfish"));
+	CHECK(bootimg_has_tree(img, &b, BOOTIMG_TABLE, "huawei,sturgeon"));
+	CHECK(!bootimg_has_tree(img, &b, BOOTIMG_APPENDED, "huawei,sturgeon"));
+	CHECK(!bootimg_has_tree(img, &b, BOOTIMG_APPENDED | BOOTIMG_TABLE, "bcm,java"));
+	CHECK(!bootimg_has_tree(img, &b, BOOTIMG_APPENDED | BOOTIMG_TABLE, "moto"));
+}
+
+static void test_guard(void)
+{
+	static uint8_t block[2 * 512];
+	uint32_t first = 0;
+	card_up();
+	CHECK(emmc_write(BOOT_FIRST, 1, block) == EMMC_REFUSED);
+	CHECK(emmc_update_unlock(0, &first) && emmc_update_unlock(BOOT_BLOCKS + 1, &first));
+	CHECK(emmc_write(BOOT_FIRST, 1, block) == EMMC_REFUSED);
+	CHECK(!emmc_update_unlock(4, &first) && first == BOOT_FIRST);
+	CHECK(emmc_write(BOOT_FIRST - 1, 2, block) == EMMC_REFUSED);
+	CHECK(emmc_write(BOOT_FIRST + 3, 2, block) == EMMC_REFUSED);
+	CHECK(emmc_write(BOOT_FIRST + 4, 1, block) == EMMC_REFUSED);
+	CHECK(emmc_write(CACHE_FIRST, 1, block) == EMMC_REFUSED);
+	CHECK(emmc_write(0, 1, block) == EMMC_REFUSED);
+	CHECK(!writes);
+	CHECK(!emmc_write(BOOT_FIRST + 2, 2, block) && writes == 1);
+	emmc_update_lock();
+	CHECK(emmc_write(BOOT_FIRST + 2, 2, block) == EMMC_REFUSED);
+
+	struct emmc_range store = { CACHE_FIRST, 8 }, boot = { BOOT_FIRST, 8 };
+	CHECK(emmc_guard_set(&boot, 1) && !emmc_guard_set(&store, 1));
+	CHECK(emmc_write(BOOT_FIRST, 1, block) == EMMC_REFUSED);
+	CHECK(!emmc_update_unlock(4, &first));
+	CHECK(!emmc_write(CACHE_FIRST, 1, block) && !emmc_write(BOOT_FIRST, 1, block));
+
+	card_up();
+	CHECK(emmc_write(BOOT_FIRST, 1, block) == EMMC_REFUSED);
+
+	smelt.part_names = twice;
+	card_up();
+	CHECK(emmc_update_unlock(4, &first));
+	CHECK(emmc_write(BOOT_FIRST, 1, block) == EMMC_REFUSED);
+	smelt.part_names = names;
+	card_up();
+	writes = stray_writes = 0;
+}
+
+static void old_image(uint8_t *keep, uint32_t len)
+{
+	for (uint32_t i = 0; i < BOOT_BLOCKS * 512; i++)
+		disk[BOOT_FIRST * 512 + i] = (uint8_t)(i * 13 + (i >> 9));
+	memcpy(keep, disk + BOOT_FIRST * 512, len);
+}
+
+static void test_update(const uint8_t *img, uint32_t len, const uint8_t *other, uint32_t other_len)
+{
+	static const struct board tetra = { .name = "tetra",
+					    .compatible = "bcm,java",
+					    .part_names = names,
+					    .part_count = ARRAY_SIZE(names) };
+	static const struct board rinato = { .name = "rinato",
+					     .compatible = "samsung,rinato",
+					     .part_names = names,
+					     .part_count = ARRAY_SIZE(names) };
+	static const struct board sturgeon = { .name = "sturgeon",
+					       .compatible = "huawei,sturgeon",
+					       .part_names = names,
+					       .part_count = ARRAY_SIZE(names) };
+	struct update_info u;
+	const char *why = NULL;
+	uint8_t *old = malloc(len), *was = malloc(len);
+	const uint8_t *boot = disk + BOOT_FIRST * 512;
+	old_image(was, len);
+
+	CHECK(!update_check(img, len, &u));
+	CHECK(u.token == crc32(0, img, len) && u.first == BOOT_FIRST && u.blocks == len / 512 &&
+	      u.part_blocks == BOOT_BLOCKS);
+	uint32_t token = u.token;
+
+	board = &tetra;
+	CHECK(update_check(img, len, &u) && !u.token);
+	CHECK(update_flash(img, len, token, old, &why) == UPDATE_REFUSED && strstr(why, "tetra"));
+	board = &rinato;
+	CHECK(update_check(img, len, &u) && !u.token);
+	CHECK(update_flash(img, len, token, old, &why) == UPDATE_REFUSED &&
+	      !strcmp(why, "boot holds U-Boot"));
+	board = &sturgeon;
+	CHECK(update_check(img, len, &u));
+	CHECK(update_flash(img, len, token, old, &why) == UPDATE_REFUSED);
+	board = &smelt;
+	board_assumed = true;
+	CHECK(update_flash(img, len, token, old, &why) == UPDATE_REFUSED &&
+	      !strcmp(why, "the watch was not recognised"));
+	board_assumed = false;
+
+	why = update_check(other, other_len, &u);
+	CHECK(why && !strcmp(why, "no device tree for this watch"));
+	CHECK(update_flash(other, other_len, crc32(0, other, other_len), old, &why) ==
+	      UPDATE_REFUSED);
+	uint8_t *bad = malloc(len);
+	memcpy(bad, img, len);
+	bad[len / 2] ^= 0x10;
+	CHECK(update_flash(bad, len, crc32(0, bad, len), old, &why) == UPDATE_REFUSED &&
+	      !strcmp(why, "checksum does not match"));
+	free(bad);
+
+	CHECK(update_flash(img, len, 0, old, &why) == UPDATE_REFUSED);
+	CHECK(update_flash(img, len, token ^ 1, old, &why) == UPDATE_REFUSED &&
+	      strstr(why, "update check"));
+	cable = false;
+	percent = 24;
+	CHECK(update_flash(img, len, token, old, &why) == UPDATE_REFUSED && strstr(why, "battery"));
+	percent = 80;
+	cable = true;
+
+	entry(0, BOOT_FIRST, len / 512 - 1);
+	card_up();
+	CHECK(update_flash(img, len, token, old, &why) == UPDATE_REFUSED &&
+	      !strcmp(why, "larger than the boot partition"));
+	entry(0, BOOT_FIRST, BOOT_BLOCKS);
+	card_up();
+	CHECK(!writes && !memcmp(boot, was, len));
+
+	garble = 1;
+	CHECK(update_flash(img, len, token, old, &why) == UPDATE_ROLLED_BACK);
+	CHECK(writes && !stray_writes && !memcmp(boot, was, len) && !memcmp(old, was, len));
+	fail_write = 2;
+	CHECK(update_flash(img, len, token, old, &why) == UPDATE_ROLLED_BACK);
+	CHECK(!stray_writes && !memcmp(boot, was, len));
+	garble = 1000;
+	CHECK(update_flash(img, len, token, old, &why) == UPDATE_BROKEN);
+	garble = 0;
+	CHECK(!stray_writes);
+	CHECK(emmc_write(BOOT_FIRST, 1, img) == EMMC_REFUSED);
+
+	old_image(was, len);
+	writes = 0;
+	CHECK(update_flash(img, len, token, old, &why) == UPDATE_DONE);
+	CHECK(writes && !stray_writes && !memcmp(boot, img, len));
+	CHECK(boot[len] == (uint8_t)(len * 13 + (len >> 9)));
+	CHECK(emmc_write(BOOT_FIRST, 1, img) == EMMC_REFUSED);
+	writes = 0;
+	CHECK(update_flash(img, len, token, old, &why) == UPDATE_SAME && !writes);
+	free(old);
+	free(was);
+}
+
+int main(int argc, char **argv)
+{
+	if (argc < 3) {
+		printf("usage: update_test <image> <image without smelt's tree>\n");
+		return 1;
+	}
+	uint32_t len, other_len;
+	uint8_t *img = load(argv[1], &len), *other = load(argv[2], &other_len);
+	entry(0, BOOT_FIRST, BOOT_BLOCKS);
+	entry(1, CACHE_FIRST, 2048);
+	entry(2, 6144, 1024);
+	test_image(img, len);
+	test_guard();
+	test_update(img, len, other, other_len);
+	free(img);
+	free(other);
+	if (failures)
+		return 1;
+	printf("update_test: ok\n");
+	return 0;
+}

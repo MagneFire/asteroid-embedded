@@ -202,6 +202,26 @@ add_custom_target(clippy
   USES_TERMINAL
   VERBATIM)
 
+# What the update command expects of an image: the load addresses must match mkbootimg's below.
+set(BOOT_KERNEL_ADDR 0x00008000)
+set(BOOT_RAMDISK_ADDR 0x02000000)
+set(BOOT_SECOND_ADDR 0)
+set(BOOT_TAGS_ADDR 0x01e00000)
+set(BOOT_KERNEL_MAX 0)
+set(BOOT_ZERO_PAGE 0)
+if(SOC STREQUAL bcm23550)
+  set(BOOT_KERNEL_ADDR 0x82008000)
+  set(BOOT_RAMDISK_ADDR 0x83000000)
+  set(BOOT_SECOND_ADDR 0x85f00000)
+  set(BOOT_TAGS_ADDR 0x82000100)
+  set(BOOT_KERNEL_MAX 0xff8000)
+  set(BOOT_ZERO_PAGE 1)
+elseif(SOC STREQUAL exynos3250)
+  set(BOOT_KERNEL_ADDR 0x10008000)
+endif()
+set_source_files_properties(src/storage/update.c PROPERTIES COMPILE_DEFINITIONS
+  "BOOT_KERNEL_ADDR=${BOOT_KERNEL_ADDR};BOOT_RAMDISK_ADDR=${BOOT_RAMDISK_ADDR};BOOT_SECOND_ADDR=${BOOT_SECOND_ADDR};BOOT_TAGS_ADDR=${BOOT_TAGS_ADDR};BOOT_KERNEL_MAX=${BOOT_KERNEL_MAX};BOOT_ZERO_PAGE=${BOOT_ZERO_PAGE}")
+
 if(SOC STREQUAL qcom)
   # One image for every watch. Bootloaders that read the table use it, and ignore what follows the
   # firmware. smelt's own images have no table and the tree behind the kernel, so that is there

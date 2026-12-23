@@ -9,7 +9,13 @@
 #else
 #define BIG_FILES 0
 #endif
-#define SLOTS (ADB_FILES + BIG_FILES)
+#if defined(STAGE_BASE) && !defined(HOST_TEST)
+#define STAGE_FILES 1
+#else
+#define STAGE_FILES 0
+#endif
+#define STAGE_SLOT (ADB_FILES + BIG_FILES)
+#define SLOTS      (STAGE_SLOT + STAGE_FILES)
 
 static struct adb_file files[SLOTS];
 static uint8_t small[ADB_FILES][ADB_FILE_MAX];
@@ -38,7 +44,9 @@ static struct adb_file *create(const char *name, uint32_t mode, bool want_big)
 	struct adb_file *f = adb_fs_find(name);
 	if (f && (f->pinned || f->writing))
 		return NULL;
-	for (unsigned i = ADB_FILES; want_big && !f && i < SLOTS; i++)
+	if (STAGE_FILES && !f && !strcmp(name, ADB_STAGE_NAME))
+		f = &files[STAGE_SLOT];
+	for (unsigned i = ADB_FILES; want_big && !f && i < STAGE_SLOT; i++)
 		if (!files[i].used)
 			f = &files[i];
 	for (unsigned i = 0; !f && i < ADB_FILES; i++)
@@ -47,16 +55,20 @@ static struct adb_file *create(const char *name, uint32_t mode, bool want_big)
 	if (!f)
 		return NULL;
 	unsigned i = (unsigned)(f - files);
+	f->data = small[i < ADB_FILES ? i : 0];
+	f->cap = ADB_FILE_MAX;
 #if BIG_FILES
-	if (i >= ADB_FILES) {
+	if (i >= ADB_FILES && i < STAGE_SLOT) {
 		f->data = big[i - ADB_FILES];
 		f->cap = ADB_BIG_MAX;
-	} else
-#endif
-	{
-		f->data = small[i];
-		f->cap = ADB_FILE_MAX;
 	}
+#endif
+#if STAGE_FILES
+	if (i == STAGE_SLOT) {
+		f->data = (uint8_t *)STAGE_BASE;
+		f->cap = STAGE_SIZE / 2;
+	}
+#endif
 	memcpy(f->name, name, n + 1);
 	f->mode = mode;
 	f->mtime = 0;

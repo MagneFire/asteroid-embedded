@@ -41,6 +41,7 @@ static unsigned nparts;
 static struct emmc_range guard[MAX_GUARD];
 static unsigned nguard;
 static uint32_t guard_first, guard_count;
+static struct emmc_range update;
 
 uint8_t emmc_bounce[EMMC_XFER_BLOCKS * EMMC_BLOCK] __attribute__((aligned(64)));
 static uint8_t gpt_buf[32 * EMMC_BLOCK] __attribute__((aligned(64)));
@@ -215,6 +216,7 @@ int emmc_init(bool fast)
 	card.generation = ++generation;
 	nparts = 0;
 	emmc_guard_clear();
+	emmc_update_lock();
 	card.bus_width = 1;
 	uint32_t t0 = time_ms();
 	int r = emmc_host_init(&card);
@@ -379,14 +381,15 @@ static bool guarded(uint32_t lba, uint32_t n)
 		if (lba >= guard[i].first && n <= guard[i].count &&
 		    lba - guard[i].first <= guard[i].count - n)
 			return true;
-	return false;
+	return update.count && lba >= update.first && n <= update.count &&
+	       lba - update.first <= update.count - n;
 }
 
 int emmc_write(uint32_t lba, uint32_t n, const void *buf)
 {
 	if (!n || !guarded(lba, n)) {
 		log_printf("emmc: write of %lu blocks at %lu refused\n", n, lba);
-		return -10;
+		return EMMC_REFUSED;
 	}
 	int r = xfer(lba, n, (void *)(uintptr_t)buf, false);
 	last_io_ms = time_ms();
@@ -420,6 +423,36 @@ int emmc_guard_set(const struct emmc_range *r, unsigned n)
 	}
 	memcpy(guard, r, n * sizeof *r);
 	nguard = n;
+	return 0;
+}
+
+void emmc_update_lock(void)
+{
+	update = (struct emmc_range){ 0 };
+}
+
+int emmc_update_unlock(uint32_t count, uint32_t *first)
+{
+	const struct emmc_part *boot = NULL;
+	emmc_update_lock();
+	if (!card.ready)
+		return -1;
+	for (unsigned i = 0; i < nparts; i++)
+		if (!strcmp(parts[i].name, EMMC_UPDATE_PARTITION)) {
+			if (boot) {
+				log_printf("emmc: two %s partitions\n", EMMC_UPDATE_PARTITION);
+				return -2;
+			}
+			boot = &parts[i];
+		}
+	if (!boot)
+		return -3;
+	if (!count || count > boot->count) {
+		log_printf("emmc: %lu blocks do not fit %s\n", count, EMMC_UPDATE_PARTITION);
+		return -4;
+	}
+	update = (struct emmc_range){ boot->first, count };
+	*first = boot->first;
 	return 0;
 }
 

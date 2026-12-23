@@ -126,6 +126,11 @@ void mcu_command(const char *args, say_fn say)
 	}
 }
 
+void update_command(const char *args, say_fn say)
+{
+	say("update: %s\n", args);
+}
+
 uint32_t rtc_read(void)
 {
 	return stub_rtc;
