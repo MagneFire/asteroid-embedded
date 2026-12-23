@@ -103,7 +103,7 @@ int main(void)
 	struct emmc_info card = { 0 };
 	REG(VERID) = 0x260a;
 	stuck = true;
-	CHECK(!emmc_host_init(&card) && card.mci_version == 0x260a && pads == 11);
+	CHECK(!emmc_host_init(&card) && card.mci_version == 0x260a && pads == 11 && !refused);
 
 	REG(CLKSEL) = REG(PWREN) = 0;
 	CHECK(!emmc_host_rest(true) && !emmc_host_rest(false) && REG(CLKSEL) == CLKSEL_SDR);
@@ -115,7 +115,7 @@ int main(void)
 	refused = 0;
 	REG(CTYPE) = REG(CLKSEL) = REG(UHS_REG) = REG(TMOUT) = REG(FIFOTH) = 0;
 	REG(INTMASK) = ~0u;
-	CHECK(!emmc_host_rest(false));
+	CHECK(!emmc_host_rest(false) && !refused);
 	CHECK(REG(CTYPE) == CTYPE_8BIT && REG(CLKSEL) == CLKSEL_SDR && REG(UHS_REG) == UHS_18V &&
 	      REG(TMOUT) == TMOUT_MAX && REG(FIFOTH) == FIFOTH_SET && !REG(INTMASK));
 	CHECK(REG(CLKDIV) == div && REG(PWREN) == 1 && REG(CLKENA) == (CLKEN_ON | CLKEN_LOW_PWR));

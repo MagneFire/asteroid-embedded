@@ -185,11 +185,11 @@ static bool reset(uint32_t bits)
 
 static bool core_setup(void)
 {
+	if (!reset(CTRL_RESETS))
+		return false;
 	wr(0, CLKENA);
 	ciu_update();
 	in_hz = sclk_setup() / CIU_DIV;
-	if (!reset(CTRL_RESETS))
-		return false;
 	wr(0, CTRL);
 	wr(BMOD_SWR, BMOD);
 	wr(0, BMOD);
