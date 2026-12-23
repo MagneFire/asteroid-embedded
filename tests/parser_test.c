@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "asteroid.h"
+#include "lib/utf8.h"
 #include "notify/notify.h"
 #include "weather/weather.h"
 #include "media/media.h"
@@ -162,6 +163,30 @@ static void test_notify(void)
 	CHECK(strlen(notify_get(0)->summary) == 95 &&
 	      !strcmp(notify_get(0)->summary + 93, "\xc3\xa9"));
 	notify_dismiss(4);
+
+	static char huge[4000];
+	char *w = huge + sprintf(huge, "<insert><pn>org.chat</pn><id>12</id><an>Chat</an>"
+				       "<su>Long one</su><bo>");
+	for (int i = 0; i < 600; i++)
+		w += sprintf(w, i % 3 ? "\xe2\x82\xac" : "&#x1F600;");
+	strcpy(w, "</bo><vb>strong</vb></insert>");
+	for (size_t i = 0, l = strlen(huge); i < l; i += 20)
+		notify_feed((const uint8_t *)huge + i, (unsigned)(l - i < 20 ? l - i : 20));
+	const struct notification *nb = notify_get(0);
+	CHECK(notify_count() == 1 && nb->id == 12 && !strcmp(nb->app, "Chat"));
+	CHECK(!strcmp(nb->summary, "Long one") && !strcmp(nb->package, "org.chat"));
+	CHECK(!strcmp(nb->vibrate, "strong") && strlen(nb->body) > 300);
+	CHECK(utf8_cut(nb->body, (unsigned)strlen(nb->body)) == strlen(nb->body));
+
+	w = huge + sprintf(huge, "<insert><su>");
+	memset(w, 'y', 3000);
+	strcpy(w + 3000, "</su><id>13</id><an>Big</an><bo>After</bo></insert>");
+	feed(huge);
+	nb = notify_get(1);
+	CHECK(notify_count() == 2 && nb->id == 13 && !strcmp(nb->app, "Big"));
+	CHECK(!strcmp(nb->body, "After") && strlen(nb->summary) == sizeof nb->summary - 1);
+	feed("<removed><id>12</id></removed><removed><id>13</id></removed>");
+	CHECK(notify_count() == 0);
 
 	feed("<insert><id>8</id><su>Later</su></insert>");
 	feed("<insert><id>9</id><su>Gone</su></insert>");

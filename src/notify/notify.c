@@ -1,10 +1,10 @@
 /* Phone notifications as the AsteroidOS notification service receives
  * them: XML-like <insert> and <removed> messages, split over as many
  * characteristic writes as the MTU needs, so writes are collected until a
- * message ends. An insert with a known id replaces that notification.
- * A snoozed notification is put aside until its time (RTC seconds) and
- * then comes back as new, unless the phone removed or replaced it
- * meanwhile. */
+ * message ends; one too long to keep has its longest field cut. An insert
+ * with a known id replaces that notification. A snoozed notification is put
+ * aside until its time (RTC seconds) and then comes back as new, unless the
+ * phone removed or replaced it meanwhile. */
 #include <string.h>
 #include "asteroid.h"
 #include "lib/utf8.h"
@@ -200,22 +200,74 @@ static void handle(const char *s, const char *end)
 	}
 }
 
-void notify_feed(const uint8_t *p, unsigned n)
+#define ROOM 160u
+
+static bool skipping;
+
+/* Makes room by shortening the longest field text, not splitting an entity
+ * or a character. If that is the field still arriving, the rest of its text
+ * is skipped. */
+static void make_room(void)
 {
-	if (msg_len + n > sizeof msg) {
+	unsigned best = 0, best_len = 0, start = 0;
+	bool text = false;
+	for (unsigned i = 0; i <= msg_len; i++) {
+		if (i == msg_len || msg[i] == '<') {
+			if (text && i - start > best_len) {
+				best = start;
+				best_len = i - start;
+			}
+			text = false;
+		} else if (msg[i] == '>') {
+			text = true;
+			start = i + 1;
+		}
+	}
+	if (best_len <= ROOM) {
 		log_printf("notify: message over %u bytes dropped\n", (unsigned)sizeof msg);
 		msg_len = 0;
 		return;
 	}
-	memcpy(msg + msg_len, p, n);
-	msg_len += n;
+	unsigned end = best + best_len, n = end - ROOM;
+	for (unsigned i = n; i-- > best && i + 12 > n && msg[i] != ';';)
+		if (msg[i] == '&') {
+			n = i;
+			break;
+		}
+	n = utf8_cut(msg, n);
+	if (n < best)
+		n = best;
+	skipping = end == msg_len;
+	memmove(msg + n, msg + end, msg_len - end);
+	msg_len -= end - n;
+	log_printf("notify: message over %u bytes cut\n", (unsigned)sizeof msg);
+}
+
+static bool ended(void)
+{
 	static const char *const ends[] = { "</insert>", "</removed>" };
 	for (unsigned i = 0; i < ARRAY_SIZE(ends); i++) {
 		size_t l = strlen(ends[i]);
-		if (msg_len >= l && !memcmp(msg + msg_len - l, ends[i], l)) {
+		if (msg_len >= l && !memcmp(msg + msg_len - l, ends[i], l))
+			return true;
+	}
+	return false;
+}
+
+void notify_feed(const uint8_t *p, unsigned n)
+{
+	for (unsigned i = 0; i < n; i++) {
+		char c = (char)p[i];
+		if (msg_len == sizeof msg)
+			make_room();
+		/* Text never holds a raw '<', so the next one closes the cut field. */
+		if (skipping && c != '<')
+			continue;
+		skipping = false;
+		msg[msg_len++] = c;
+		if (c == '>' && ended()) {
 			handle(msg, msg + msg_len);
 			msg_len = 0;
-			return;
 		}
 	}
 }
