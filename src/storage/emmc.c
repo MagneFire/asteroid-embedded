@@ -13,6 +13,7 @@
 #define WRITE_SLOW_MS 100
 #define WRITE_BUSY_MS 10000
 #define READ_MS       2000
+#define OFF_MS        50
 #define STATUS_TRIES  4
 
 #define OCR_REQUEST         0x40ff8000u
@@ -26,6 +27,8 @@
 #define STATUS_SWITCH_ERROR BIT(7)
 #define SWITCH_WRITE_BYTE   3u
 #define SWITCH_CLEAR_BITS   2u
+#define EXT_CSD_FLUSH_CACHE 32
+#define EXT_CSD_CACHE_CTRL  33
 #define EXT_CSD_BUS_WIDTH   183
 #define EXT_CSD_HS_TIMING   185
 #define EXT_CSD_PART_CONFIG 179
@@ -205,14 +208,25 @@ static int card_speed_up(void)
 	return 0;
 }
 
-static bool card_asleep, setup_fast;
-static uint32_t last_io_ms;
+static bool card_asleep, card_off, setup_fast;
+static uint32_t last_io_ms, off_ms;
+
+__attribute__((weak)) void emmc_host_power(bool on)
+{
+}
 
 static int card_setup(bool fast, bool again)
 {
 	card.ready = card.high_speed = false;
 	card.bus_width = 1;
 	card_asleep = false;
+	if (card_off) {
+		uint32_t gone = time_ms() - off_ms;
+		if (gone < OFF_MS)
+			delay_ms(OFF_MS - gone);
+		emmc_host_power(true);
+		card_off = false;
+	}
 	uint32_t t0 = time_ms();
 	int r = emmc_host_init(&card);
 	if (!r)
@@ -291,13 +305,16 @@ const struct emmc_info *emmc_card(void)
  * off. Any transfer wakes it; a card that does not wake is set up again. */
 int emmc_sleep(bool on)
 {
-	if (!card.ready || on == card_asleep)
+	if (!card.ready || (!card_off && on == card_asleep))
 		return card.ready ? 0 : -1;
+	if (card_off)
+		return on ? 0 : card_resetup();
 	int r;
 	if (on) {
 		if ((r = wait_tran(1000)))
 			goto fail;
-		if ((card.ext_csd[33] & 1) && (r = ext_csd_switch(SWITCH_WRITE_BYTE, 32, 1)))
+		if ((card.ext_csd[EXT_CSD_CACHE_CTRL] & 1) &&
+		    (r = ext_csd_switch(SWITCH_WRITE_BYTE, EXT_CSD_FLUSH_CACHE, 1)))
 			goto fail;
 		if ((r = cmd(7, 0, R_NONE, NULL)))
 			goto fail;
@@ -324,17 +341,39 @@ fail:
 	return r;
 }
 
+/* A sleeping card only takes CMD0 and CMD5, so it is woken to flush its cache. */
+int emmc_power_off(void)
+{
+	if (!card.ready || card_off || !card.power_control)
+		return 0;
+	int err = 0;
+	if (card_asleep) {
+		card_asleep = false;
+		if (!(err = emmc_host_rest(false)) && !(err = cmd(5, RCA << 16, R1B, NULL)) &&
+		    !(err = cmd(7, RCA << 16, R1B, NULL)))
+			err = wait_tran(1000);
+	}
+	if (!err && (card.ext_csd[EXT_CSD_CACHE_CTRL] & 1))
+		err = ext_csd_switch(SWITCH_WRITE_BYTE, EXT_CSD_FLUSH_CACHE, 1);
+	emmc_host_power(false);
+	card_off = true;
+	off_ms = time_ms();
+	if (err)
+		log_printf("emmc: off without flushing its cache (%d)\n", err);
+	return err;
+}
+
 /* While the watch sleeps, once nothing has used the card for a while. */
 void emmc_idle(void)
 {
-	if (card.ready && !card_asleep && time_ms() - last_io_ms >= EMMC_IDLE_MS &&
+	if (card.ready && !card_asleep && !card_off && time_ms() - last_io_ms >= EMMC_IDLE_MS &&
 	    emmc_sleep(true))
 		last_io_ms = time_ms();
 }
 
 uint32_t emmc_next_ms(void)
 {
-	if (!card.ready || card_asleep)
+	if (!card.ready || card_asleep || card_off)
 		return UINT32_MAX;
 	uint32_t gone = time_ms() - last_io_ms;
 	return gone >= EMMC_IDLE_MS ? 1 : EMMC_IDLE_MS - gone;
@@ -344,7 +383,7 @@ static int xfer(uint32_t lba, uint32_t n, void *buf, bool read)
 {
 	if (!card.ready)
 		return -1;
-	if (card_asleep && emmc_sleep(false))
+	if ((card_asleep || card_off) && emmc_sleep(false))
 		return -1;
 	last_io_ms = time_ms();
 	if (!n || lba >= card.sectors || n > card.sectors - lba)

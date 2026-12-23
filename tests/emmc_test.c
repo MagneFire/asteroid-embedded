@@ -25,10 +25,17 @@ static const struct board disk_board = { .part_names = names, .part_count = ARRA
 const struct board *board = &disk_board;
 bool board_assumed;
 
+static uint32_t t_ms, delayed;
+
 uint32_t time_ms(void)
 {
-	static uint32_t t;
-	return t++;
+	return t_ms++;
+}
+
+void delay_ms(uint32_t ms)
+{
+	delayed += ms;
+	t_ms += ms;
 }
 
 static char last_log[256], last_switch[256];
@@ -61,8 +68,11 @@ static bool refuse_switches;
 static unsigned lose;
 static uint32_t extra;
 /* Power lost since the last CMD0, and the CID it answers with then. */
-static bool reset_lost;
+static bool reset_lost, unpowered;
 static uint32_t cid0;
+static unsigned sent_unpowered, power_offs;
+static uint32_t off_at, off_for;
+static unsigned flushes, flushed_at_off, notices;
 
 static uint8_t *sector(uint32_t lba, bool make)
 {
@@ -94,14 +104,33 @@ static void entry(uint8_t *sec, unsigned i, uint8_t type, uint32_t first, uint32
 int emmc_host_init(struct emmc_info *card)
 {
 	card->clock_hz = 400000;
+	card->power_control = true;
 	memset(ext_csd, 0, sizeof ext_csd);
 	put32(ext_csd + 212, SECTORS);
+	ext_csd[33] = 1;
 	return 0;
+}
+
+void emmc_host_power(bool on)
+{
+	if (!on) {
+		flushed_at_off = flushes;
+		power_offs++;
+		reset_lost = true;
+		off_at = t_ms;
+	} else {
+		off_for = t_ms - off_at;
+	}
+	unpowered = !on;
 }
 
 int emmc_host_send(struct emmc_cmd *c)
 {
 	memset(c->resp, 0, sizeof c->resp);
+	if (unpowered) {
+		sent_unpowered++;
+		return -1;
+	}
 	switch (c->index) {
 	case 0:
 		reset_lost = false;
@@ -120,6 +149,8 @@ int emmc_host_send(struct emmc_cmd *c)
 	case 6:
 		if (refuse_switches)
 			extra |= BIT(7);
+		flushes += (c->arg >> 16 & 0xff) == 32;
+		notices += (c->arg >> 16 & 0xff) == 34;
 		if (c->arg >> 24 == 3)
 			ext_csd[c->arg >> 16 & 0xff] = (uint8_t)(c->arg >> 8);
 		c->resp[0] = 0x900;
@@ -377,6 +408,31 @@ static void rinato_store(void)
 	      "another card was taken for the same");
 	cid0 = 0;
 	memset(sector(RAMDISK1, false), 0, 512);
+
+	check(store_reopen(), "the card did not open again");
+	gen = emmc_card()->generation;
+	check(!emmc_sleep(true), "the card did not go to sleep before power off");
+	unsigned flushed = flushes;
+	check(!emmc_power_off() && unpowered && flushed_at_off > flushed && reset_lost,
+	      "the card was powered off without flushing its cache");
+	check(!emmc_power_off() && power_offs == 1, "the card was powered off twice");
+	emmc_idle();
+	check(!emmc_sleep(true) && emmc_next_ms() == UINT32_MAX && !sent_unpowered,
+	      "an unpowered card was sent a command");
+	check(!store_read(0, blk, sizeof blk) && !unpowered && !reset_lost && off_for >= 50,
+	      "the card was not powered on for a read, 50 ms after power off");
+	check(emmc_card()->ready && emmc_card()->generation == gen,
+	      "the card was not set up in place after power off");
+	flushed = flushes;
+	check(!emmc_power_off() && flushed_at_off > flushed,
+	      "an awake card was powered off without flushing its cache");
+	for (unsigned i = 0; i < 100; i++)
+		time_ms();
+	delayed = 0;
+	check(!emmc_write(RAMDISK1 + 1, 1, all) && off_for >= 100 && delayed < 50 &&
+		      !sent_unpowered,
+	      "a write did not power the card on, or waited for nothing");
+	check(!notices, "the card was sent a power off notification");
 
 	refuse_switches = true;
 	last_switch[0] = 0;

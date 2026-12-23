@@ -7,7 +7,7 @@
 #define EMMC_UPDATE_PARTITION "boot"
 
 struct emmc_info {
-	bool ready, sector_mode, high_speed;
+	bool ready, sector_mode, high_speed, power_control;
 	unsigned bus_width;
 	uint32_t generation, clock_hz, sectors, ocr, rca, mci_version, caps;
 	uint32_t cid[4], csd[4];
@@ -23,6 +23,7 @@ int emmc_init(bool fast);
 const struct emmc_info *emmc_card(void);
 int emmc_read(uint32_t lba, uint32_t n, void *buf);
 int emmc_sleep(bool on);
+int emmc_power_off(void);
 void emmc_idle(void);
 uint32_t emmc_next_ms(void);
 #define EMMC_REFUSED (-10)

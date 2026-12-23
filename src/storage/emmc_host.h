@@ -53,4 +53,6 @@ void emmc_host_set_width(unsigned bits);
 /* The card's clock and the controller's own off while the card sleeps,
  * and back; nonzero if they did not come back. */
 int emmc_host_rest(bool on);
+/* The card's supply, for hosts that set power_control. */
+void emmc_host_power(bool on);
 #endif
