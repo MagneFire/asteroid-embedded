@@ -30,7 +30,6 @@ uint32_t idle_blocked(const struct idle_state *state, bool sleep)
 		mask |= state->next_ms < SLEEP_MIN_MS ? BIT_(BLOCK_SHORT) : 0;
 		mask |= state->cable ? BIT_(BLOCK_CABLE) : 0;
 		mask |= state->pmic ? 0 : BIT_(BLOCK_PMIC);
-		mask |= state->card_drops ? BIT_(BLOCK_CARD_SUPPLY) : 0;
 	}
 	return mask;
 }
@@ -38,21 +37,11 @@ uint32_t idle_blocked(const struct idle_state *state, bool sleep)
 void idle_block_names(uint32_t blocked, char *buf, size_t size)
 {
 	static const char *const names[IDLE_BLOCKS] = {
-		[BLOCK_CORE1] = "core1",
-		[BLOCK_LCD0] = "lcd0",
-		[BLOCK_CAM] = "cam",
-		[BLOCK_MFC] = "mfc",
-		[BLOCK_G3D] = "g3d",
-		[BLOCK_ISP] = "isp",
-		[BLOCK_USB] = "usb",
-		[BLOCK_EMMC] = "emmc",
-		[BLOCK_DMA] = "dma",
-		[BLOCK_SPI] = "spi",
-		[BLOCK_UART] = "uart",
-		[BLOCK_SHORT] = "short",
-		[BLOCK_CABLE] = "cable",
-		[BLOCK_PMIC] = "no-pmic",
-		[BLOCK_CARD_SUPPLY] = "card-supply",
+		[BLOCK_CORE1] = "core1", [BLOCK_LCD0] = "lcd0",    [BLOCK_CAM] = "cam",
+		[BLOCK_MFC] = "mfc",     [BLOCK_G3D] = "g3d",      [BLOCK_ISP] = "isp",
+		[BLOCK_USB] = "usb",     [BLOCK_EMMC] = "emmc",    [BLOCK_DMA] = "dma",
+		[BLOCK_SPI] = "spi",     [BLOCK_UART] = "uart",    [BLOCK_SHORT] = "short",
+		[BLOCK_CABLE] = "cable", [BLOCK_PMIC] = "no-pmic",
 	};
 	size_t len = 0;
 	if (!size)

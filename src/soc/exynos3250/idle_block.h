@@ -20,14 +20,13 @@ enum idle_block {
 	BLOCK_SHORT,
 	BLOCK_CABLE,
 	BLOCK_PMIC, /* no clock chip to wake it */
-	BLOCK_CARD_SUPPLY,
 	IDLE_BLOCKS
 };
 
 struct idle_state {
 	uint32_t core1, lcd0, cam, mfc, g3d, isp;
 	uint32_t gate_fsys, gate_peril;
-	bool uart_busy, cable, pmic, card_drops;
+	bool uart_busy, cable, pmic;
 	uint32_t next_ms;
 };
 

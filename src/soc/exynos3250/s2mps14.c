@@ -298,24 +298,6 @@ bool s2mps14_alarm(uint32_t in_s, uint32_t *now)
 	return alarm_line();
 }
 
-/* The card driver cannot start the card again, so these stay on. */
-static const uint8_t card_ldos[] = { 4, 11, 12 };
-static bool card_drops;
-
-static void card_supplies_read(uint8_t *ctrl)
-{
-	card_drops = false;
-	for (unsigned i = 0; i < ARRAY_SIZE(card_ldos); i++)
-		if (rd(ADDR, (uint8_t)(REG_L1CTRL + card_ldos[i] - 1), &ctrl[i], 1) ||
-		    (ctrl[i] & LDO_EN_MASK) == LDO_EN_PWREN)
-			card_drops = true;
-}
-
-bool s2mps14_card_drops(void)
-{
-	return card_drops;
-}
-
 static volatile bool key_edge;
 
 static void key_irq(unsigned n)
@@ -365,10 +347,6 @@ bool s2mps14_init(void)
 	rd(ADDR, REG_RTC_BUF, &clk, 1);
 	log_printf("pmic: S2MPS14 id %02x, on by %02x, off by %02x, 32 kHz %02x\n", id, src[0],
 		   src[1], clk);
-	uint8_t card[ARRAY_SIZE(card_ldos)];
-	card_supplies_read(card);
-	if (card_drops)
-		log_printf("pmic: the card's supplies would drop in the sleep\n");
 	if (rtc_fetch())
 		log_printf("rtc: %lu, %s\n", rtc_secs,
 			   rtc_chip && rtc_year > S2MPS14_RTC_UNSET_YEAR ? "set" : "never set");

@@ -2,6 +2,7 @@
 #include "asteroid.h"
 #include "idle_block.h"
 #include "sched.h"
+#include "storage/emmc.h"
 
 #define CMU(offset) (CMU_BASE + (offset))
 #define PMU(offset) (PMU_BASE + (offset))
@@ -162,7 +163,6 @@ static uint32_t blocked(bool sleep)
 	if (sleep) {
 		state.cable = batt_cable();
 		state.pmic = s2mps14_present();
-		state.card_drops = s2mps14_card_drops();
 		state.next_ms = timer_left_ms();
 	}
 	return idle_blocked(&state, sleep);
@@ -357,6 +357,7 @@ static bool sleep_through(uint64_t start)
 static bool sleep_enter(void)
 {
 	uint32_t next = timer_left_ms(), now;
+	emmc_power_off();
 	if (irq_waiting())
 		return false;
 	bool armed = wdt_armed();

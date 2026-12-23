@@ -373,10 +373,6 @@ static void idle_blocks(void)
 	      (1u << BLOCK_SHORT | 1u << BLOCK_CABLE | 1u << BLOCK_PMIC));
 	idle_block_names(idle_blocked(&test_state, true), names, sizeof names);
 	CHECK(!strcmp(names, "short cable no-pmic"));
-	test_state = idle;
-	test_state.card_drops = true;
-	CHECK(!idle_blocked(&test_state, false) &&
-	      idle_blocked(&test_state, true) == 1u << BLOCK_CARD_SUPPLY);
 	idle_block_names(0, names, sizeof names);
 	CHECK(!strcmp(names, "nothing"));
 	char small[6];

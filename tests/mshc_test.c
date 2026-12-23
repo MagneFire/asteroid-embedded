@@ -12,7 +12,8 @@ static unsigned char cmu[0x10000];
 uint8_t emmc_bounce[EMMC_XFER_BLOCKS * EMMC_BLOCK] __attribute__((aligned(64)));
 
 static uint32_t now, stop_status, card_status = 0x900;
-static unsigned resets, fifo_resets, pads, refused;
+static unsigned resets, fifo_resets, pads, inputs, refused;
+static int emmc_en = -1;
 /* A read someone else left running: nothing is taken until a reset. */
 static bool stuck;
 static bool busy;
@@ -29,9 +30,25 @@ uint32_t cmu_mpll_pre_hz(void)
 
 void gpio_config(unsigned n, unsigned func, unsigned dir, unsigned pull, unsigned drive_ma)
 {
-	CHECK(func == 2 && n != GPK0(2));
-	CHECK(pull == (n == GPK0(7) ? GPIO_PULL_DOWN : GPIO_PULL_NONE));
-	pads++;
+	if (n == GPK0(2)) {
+		CHECK(!func && dir == GPIO_OUTPUT && emmc_en >= 0);
+		return;
+	}
+	bool down = n == GPK0(7) || (!func && n == GPK0(0));
+	CHECK(pull == (down ? GPIO_PULL_DOWN : GPIO_PULL_NONE));
+	if (func) {
+		CHECK(func == 2);
+		pads++;
+	} else {
+		CHECK(dir == GPIO_INPUT && emmc_en == 1);
+		inputs++;
+	}
+}
+
+void gpio_set(unsigned pin, unsigned value)
+{
+	CHECK(pin == GPK0(2));
+	emmc_en = (int)value;
 }
 
 void dsb(void)
@@ -128,6 +145,13 @@ int main(void)
 	CHECK(!send(24, 1, false));
 	stop_status = 0x900 | BIT(31);
 	CHECK(send(25, 4, false) && !send(18, 4, true));
+
+	emmc_host_power(true);
+	CHECK(emmc_en == 1 && card.power_control);
+	emmc_host_power(false);
+	CHECK(inputs == 11 && !emmc_en && !REG(CLKENA) && !(readl(CMU_GATE_IP_FSYS) & GATE_SDMMC0));
+	emmc_host_power(true);
+	CHECK(emmc_en == 1 && !emmc_host_init(&card) && pads == 22);
 
 	stop_status = 0x900;
 	resets = fifo_resets = 0;

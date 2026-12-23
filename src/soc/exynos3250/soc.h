@@ -164,7 +164,6 @@ bool core1_start(void);
 uint32_t domains_on(void);
 bool rtc_refresh(uint32_t *secs);
 bool s2mps14_alarm(uint32_t in_s, uint32_t *now);
-bool s2mps14_card_drops(void);
 uint32_t timer_left_ms(void);
 void timer_restart(uint64_t count);
 void timer_advance(uint32_t elapsed_ms);

@@ -72,7 +72,7 @@ enum {
 	PDN_KEEP
 };
 
-/* Others are inputs pulled down. The eMMC keeps its enable, as it cannot start again. */
+/* Others are inputs pulled down. */
 static const struct {
 	uint8_t pin, count, state, pull;
 } sleep_pins[] = {
@@ -91,8 +91,9 @@ static const struct {
 	{ GPE1(1), 1, PDN_KEEP, GPIO_PULL_NONE }, /* the PMIC's warm reset */
 	{ GPE1(7), 1, PDN_INPUT, GPIO_PULL_NONE },
 	{ GPE2(0), 3, PDN_INPUT, GPIO_PULL_NONE },
-	{ GPK0(0), 2, PDN_INPUT, GPIO_PULL_NONE },
-	{ GPK0(2), 1, PDN_KEEP, GPIO_PULL_NONE },
+	{ GPK0(0), 1, PDN_INPUT, GPIO_PULL_DOWN },
+	{ GPK0(1), 1, PDN_INPUT, GPIO_PULL_NONE },
+	{ GPK0(2), 1, PDN_LOW, GPIO_PULL_NONE },
 	{ GPK0(3), 4, PDN_INPUT, GPIO_PULL_NONE },
 	{ GPIO_PIN(BANK_GPK1, 1), 1, PDN_INPUT, GPIO_PULL_NONE },
 	{ GPIO_PIN(BANK_GPK1, 3), 4, PDN_INPUT, GPIO_PULL_NONE },

@@ -61,6 +61,8 @@
 #define RDDQS_SET 0x00121400u
 #define DLINE_SET 0x00020040u
 #define CIU_DIV   2u
+/* LDO11 and LDO12 follow it. */
+#define EMMC_EN GPK0(2)
 
 #define CMD_RESP_EXP   BIT(6)
 #define CMD_RESP_LONG  BIT(7)
@@ -211,15 +213,15 @@ static bool core_setup(void)
 	return true;
 }
 
+static const uint8_t bus_pins[] = {
+	GPK0(0), GPK0(1), GPK0(3), GPK0(4), GPK0(5), GPK0(6), GPL0(0), GPL0(1), GPL0(2), GPL0(3),
+};
+
 /* u-boot leaves pull-ups on the data lines and none on the strobe, gpk0-7. */
 static void pads_setup(void)
 {
-	static const uint8_t pads[] = {
-		GPK0(0), GPK0(1), GPK0(3), GPK0(4), GPK0(5),
-		GPK0(6), GPL0(0), GPL0(1), GPL0(2), GPL0(3),
-	};
-	for (unsigned i = 0; i < ARRAY_SIZE(pads); i++)
-		gpio_config(pads[i], 2, 0, GPIO_PULL_NONE, 8);
+	for (unsigned i = 0; i < ARRAY_SIZE(bus_pins); i++)
+		gpio_config(bus_pins[i], 2, 0, GPIO_PULL_NONE, 8);
 	gpio_config(GPK0(7), 2, 0, GPIO_PULL_DOWN, 2);
 }
 
@@ -228,6 +230,7 @@ int emmc_host_init(struct emmc_info *card)
 	gates(true);
 	card->mci_version = rd(VERID) & 0xffff;
 	card->caps = rd(HCON);
+	card->power_control = true;
 	ctype = 0;
 	pads_setup();
 	bool ok = core_setup();
@@ -414,4 +417,23 @@ int emmc_host_rest(bool on)
 	}
 	gates(true);
 	return core_setup() && clock_apply() ? 0 : -10;
+}
+
+/* The pins are inputs before the enable drops, so they do not feed the card. */
+void emmc_host_power(bool on)
+{
+	if (on) {
+		gpio_set(EMMC_EN, 1);
+		gpio_config(EMMC_EN, 0, GPIO_OUTPUT, GPIO_PULL_NONE, 2);
+		delay_ms(10);
+		return;
+	}
+	gates(true);
+	emmc_host_rest(true);
+	for (unsigned i = 0; i < ARRAY_SIZE(bus_pins); i++)
+		gpio_config(bus_pins[i], 0, GPIO_INPUT,
+			    bus_pins[i] == GPK0(0) ? GPIO_PULL_DOWN : GPIO_PULL_NONE, 2);
+	gpio_config(GPK0(7), 0, GPIO_INPUT, GPIO_PULL_DOWN, 2);
+	gpio_set(EMMC_EN, 0);
+	gpio_config(EMMC_EN, 0, GPIO_OUTPUT, GPIO_PULL_NONE, 2);
 }
