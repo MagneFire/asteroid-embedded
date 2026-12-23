@@ -97,13 +97,19 @@ bool bt_present(void)
 	return bt_chip;
 }
 
-static bool bt_on;
+static bool bt_on, bt_fails;
+static uint32_t now_ms;
+
+uint32_t time_ms(void)
+{
+	return now_ms;
+}
 
 int bt_start(const uint8_t *a, struct bt_info *i)
 {
 	memset(i, 0, sizeof *i);
 	bt_started++;
-	bt_on = true;
+	bt_on = !bt_fails;
 	return 0;
 }
 
@@ -438,10 +444,11 @@ static void lend(void)
 	CHECK(values[SETTING_BLUETOOTH] == 1 && !bt_on && bt_started == 1);
 	action_bluetooth_lend(false, 11000);
 	CHECK(task_at == 13000);
+	now_ms = 13000;
 	task->run(13000);
-	CHECK(bt_on && bt_started == 2);
+	CHECK(bt_on && bt_started == 2 && task_at == 53000);
 	action_bluetooth_lend(false, 14000);
-	CHECK(task_at == 13000);
+	CHECK(task_at == 53000);
 }
 
 /* On a shelf the radio is off, and back a while after it is picked
@@ -497,10 +504,43 @@ static void off_while_pending(void)
 	action_bluetooth_off_wrist(true, 5000);
 	action_bluetooth_off_wrist(false, 6000);
 	values[SETTING_BLUETOOTH] = 0;
+	now_ms = 7000;
 	action_setting_toggled(SETTING_BLUETOOTH);
-	CHECK(values[SETTING_BLUETOOTH] == 1 && bt_on && bt_started == 1 && !task_at);
-	task->run(8000);
+	CHECK(values[SETTING_BLUETOOTH] == 1 && bt_on && bt_started == 1 && task_at == 47000);
+	task->run(47000);
 	CHECK(bt_started == 1);
+}
+
+/* A failed start is tried again, waiting longer each time. */
+static void retry(void)
+{
+	values[SETTING_BLUETOOTH] = 1;
+	bt_started = bt_stopped = 0;
+	bt_on = false;
+	bt_fails = true;
+	now_ms = 1000;
+	action_bluetooth_start();
+	CHECK(bt_started == 1 && task_at == 41000);
+	task->run(41000);
+	CHECK(bt_started == 1 && task_at == 51000);
+	now_ms = 51000;
+	task->run(51000);
+	CHECK(bt_started == 2 && task_at == 91000);
+	task->run(91000);
+	CHECK(bt_started == 2 && task_at == 111000);
+	bt_fails = false;
+	now_ms = 111000;
+	task->run(111000);
+	CHECK(bt_on && bt_started == 3 && task_at == 151000);
+	task->run(151000);
+	CHECK(bt_started == 3);
+	bt_on = false;
+	bt_fails = true;
+	now_ms = 200000;
+	action_bluetooth_start();
+	task->run(240000);
+	CHECK(task_at == 250000);
+	bt_fails = false;
 }
 
 /* Each arrow turns its own hand one step its own way. */
@@ -539,6 +579,7 @@ int main(void)
 	lend();
 	off_wrist();
 	off_while_pending();
+	retry();
 	hands_calibration();
 	if (failures)
 		return 1;

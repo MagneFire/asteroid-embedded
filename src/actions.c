@@ -11,18 +11,50 @@
 #include "actions.h"
 
 /* Starting the radio holds up the main loop for a while, and the face
- * comes first. */
-#define BT_TAKE_MS 2000
+ * comes first. The integrated core's start goes on for up to half a
+ * minute in the background. */
+#define BT_TAKE_MS      2000
+#define BT_CHECK_MS     40000
+#define BT_RETRY_MS     10000
+#define BT_RETRY_MAX_MS 640000
 
-static bool bt_lent, bt_off_wrist;
+static bool bt_lent, bt_off_wrist, bt_checking;
+static uint32_t bt_retry_ms;
 static struct sched_task bt_task;
+
+static bool bt_run(uint32_t now);
+
+static void bt_after(uint32_t now, uint32_t ms, bool check)
+{
+	if (!bt_task.run) {
+		bt_task.name = "bt";
+		bt_task.run = bt_run;
+		sched_add(&bt_task);
+	}
+	bt_checking = check;
+	sched_after(&bt_task, now, ms);
+}
 
 /* The setting may have turned it off, or something taken it, since the
  * restart was put off. */
 static bool bt_run(uint32_t now)
 {
-	if (setting_get(SETTING_BLUETOOTH) && !bt_lent && !bt_off_wrist && !bt_running())
-		action_bluetooth_start();
+	if (!setting_get(SETTING_BLUETOOTH) || bt_lent || bt_off_wrist)
+		return false;
+	if (!bt_checking) {
+		if (!bt_running())
+			action_bluetooth_start();
+		return false;
+	}
+	if (bt_running()) {
+		bt_retry_ms = 0;
+		return false;
+	}
+	bt_retry_ms = !bt_retry_ms                      ? BT_RETRY_MS :
+		      bt_retry_ms * 2 > BT_RETRY_MAX_MS ? BT_RETRY_MAX_MS :
+							  bt_retry_ms * 2;
+	log_printf("bt: not running, trying again in %lu s\n", bt_retry_ms / 1000);
+	bt_after(now, bt_retry_ms, false);
 	return false;
 }
 
@@ -35,6 +67,7 @@ void action_bluetooth_start(void)
 	if (!bt_present())
 		return;
 	bool have_addr = !bt_addr_get(addr);
+	bt_after(time_ms(), BT_CHECK_MS, true);
 	if (bt_start(have_addr ? addr : NULL, &info)) {
 		log_printf("bt: %s failed (%d)\n", info.failed, info.status);
 		return;
@@ -60,12 +93,7 @@ static void bt_hold(bool down, const char *why, uint32_t now)
 	}
 	if (bt_lent || bt_off_wrist || !setting_get(SETTING_BLUETOOTH) || bt_running())
 		return;
-	if (!bt_task.run) {
-		bt_task.name = "bt";
-		bt_task.run = bt_run;
-		sched_add(&bt_task);
-	}
-	sched_after(&bt_task, now, BT_TAKE_MS);
+	bt_after(now, BT_TAKE_MS, false);
 }
 
 void action_bluetooth_lend(bool to_ap, uint32_t now)
@@ -161,6 +189,7 @@ void action_setting_toggled(int s)
 		bool on = !setting_get(SETTING_BLUETOOTH);
 		setting_set(SETTING_BLUETOOTH, on);
 		sched_cancel(&bt_task);
+		bt_retry_ms = 0;
 		if (on) {
 			action_bluetooth_start();
 		} else {
