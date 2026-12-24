@@ -3,6 +3,7 @@
  * the chip is reset. The short record in flash goes first, as it is the
  * one the boot loader leaves. */
 #include "asteroid.h"
+#include "ui/ui.h"
 
 #define AP_WAIT_MS 2000
 
@@ -15,6 +16,18 @@ static void stack_words(char *buf, size_t n, uint32_t sp)
 	for (int i = 0; i < 32 && len < n; i++)
 		len += (size_t)snprintf(buf + len, n - len, "%s%08lx%s",
 					(i % 8) ? " " : "stack: ", w[i], (i % 8 == 7) ? "\n" : "");
+}
+
+static size_t stack_code(uint32_t *code, size_t max)
+{
+	extern const uint32_t __stack_top[];
+	extern const char __image_end[];
+	size_t count = 0;
+	for (const uint32_t *word = __builtin_frame_address(0); word < __stack_top && count < max;
+	     word++)
+		if ((*word & 1) && *word >= IMG_BASE && *word < (uintptr_t)__image_end)
+			code[count++] = *word;
+	return count;
 }
 
 void fault_record(const char *kind, uint32_t pc, uint32_t lr, uint32_t sp, const uint32_t *regs)
@@ -35,6 +48,26 @@ void fault_record(const char *kind, uint32_t pc, uint32_t lr, uint32_t sp, const
 	log_puts("\n!!! ");
 	log_puts(rec);
 	log_record(rec);
+}
+
+void ui_panic(const char *msg, size_t len)
+{
+	static char rec[896];
+	uint32_t code[24] = { 0 };
+	irq_save();
+	size_t count = stack_code(code, ARRAY_SIZE(code));
+	fault_keep("ui panic", code[0], code[1], (uint32_t)(uintptr_t)__builtin_frame_address(0));
+	size_t end = (size_t)snprintf(rec, sizeof rec, "ui panic t=%lu build=%s: %.*s\n", time_ms(),
+				      build_id, (int)len, msg);
+	for (size_t i = 0; i < count && end < sizeof rec; i++)
+		end += (size_t)snprintf(rec + end, sizeof rec - end, "%s%08lx%s",
+					i % 8 ? " " : "stack: ", code[i],
+					i % 8 == 7 || i + 1 == count ? "\n" : "");
+	log_puts("\n!!! ");
+	log_puts(rec);
+	log_record(rec);
+	swdbox_fault_wait(AP_WAIT_MS);
+	reboot();
 }
 
 static const char *const names[] = { "?",         "reset",    "nmi",       "hardfault",
