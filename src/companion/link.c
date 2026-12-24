@@ -34,7 +34,7 @@ enum tx_end {
 
 static volatile enum state state;
 static volatile bool rx_ready, dn_waiting, tx_queued, deaf, answer_lk, lk_asked;
-static volatile uint32_t state_ms, ack_us, retry_ms, active_ms, dn_ms, deaf_ms, deaf_wait;
+static volatile uint32_t state_t, ack_us, retry_t, active_t, dn_t, deaf_t, deaf_ms;
 static volatile unsigned unfinished_run;
 static volatile enum link_result tx_result = LINK_SENT;
 static volatile uint32_t problems;
@@ -73,7 +73,7 @@ static struct sched_task task = { .name = "aplink", .run = task_run };
 
 static void wake(void)
 {
-	active_ms = time_ms();
+	active_t = time_ms();
 	if (task_added)
 		sched_post(&task);
 }
@@ -89,7 +89,7 @@ static void rx_begin(void)
 {
 	wire_rx_start(&rx);
 	state = RX;
-	state_ms = time_ms();
+	state_t = time_ms();
 	gpio_set(DN_ACK, 1);
 }
 
@@ -111,11 +111,11 @@ static void rx_part(void)
 		count.rx_errors[err]++;
 		problems |= PROBLEM_RX << err;
 		state = RX_HOLD;
-		state_ms = time_ms();
+		state_t = time_ms();
 		return;
 	}
 	count.rx++;
-	deaf_wait = 0;
+	deaf_ms = 0;
 	gpio_set(DN_ACK, 0);
 	rx_ready = true;
 	state = IDLE;
@@ -147,7 +147,7 @@ static void tx_end(enum tx_end how)
 		count.tx_stuck++;
 		problems |= PROBLEM_TX_STUCK;
 	}
-	retry_ms = time_ms();
+	retry_t = time_ms();
 	if (++tx_tries < LINK_TX_TRIES)
 		return;
 	problems |= PROBLEM_TX_FAILED;
@@ -163,7 +163,7 @@ static void tx_begin(void)
 	tx_part = 0;
 	stage(0);
 	state = TX;
-	state_ms = time_ms();
+	state_t = time_ms();
 	gpio_set(UP_INT, 1);
 }
 
@@ -173,7 +173,7 @@ static void up_ack_irq(unsigned pin)
 	if (state == TX) {
 		ack_us = time_us();
 		state = TX_ACK;
-		state_ms = time_ms();
+		state_t = time_ms();
 		gpio_irq_config(UP_ACK, GPIO_IRQ_EDGE_FALLING, up_ack_irq);
 		wake();
 		if (gpio_get(UP_ACK))
@@ -186,7 +186,7 @@ static void up_ack_irq(unsigned pin)
 static void dn_rose(void)
 {
 	dn_waiting = true;
-	dn_ms = time_ms();
+	dn_t = time_ms();
 }
 
 /* Answer 2, at once: the boot loader takes the AP out of charger mode
@@ -197,7 +197,7 @@ static void lk_answer(void)
 	dn_waiting = false;
 	wire_rx_start(&rx);
 	state = LK_ANSWER;
-	state_ms = time_ms();
+	state_t = time_ms();
 	gpio_set(DN_ACK, 1);
 	wake();
 }
@@ -228,7 +228,7 @@ static void ios_event(uint32_t st)
 		count.writes++;
 		if (deaf) {
 			unfinished_run = 0;
-			deaf_wait = 0;
+			deaf_ms = 0;
 			hear(true);
 			wake();
 		}
@@ -299,29 +299,29 @@ static void report(void)
 	if (p & PROBLEM_DEAF)
 		log_printf(
 			"link: %u unfinished packets in a row, dn_int ignored for %lu s or until the AP writes\n",
-			LINK_UNFINISHED_MAX, deaf_wait / 1000);
+			LINK_UNFINISHED_MAX, deaf_ms / 1000);
 }
 
 void link_poll(void)
 {
 	if (!ready)
 		return;
-	uint32_t flags = irq_save(), now = time_ms(), gone = now - state_ms;
-	if (deaf && now - deaf_ms >= deaf_wait)
+	uint32_t flags = irq_save(), now = time_ms(), gone = now - state_t;
+	if (deaf && now - deaf_t >= deaf_ms)
 		hear(true);
 	if (state == RX && gone >= LINK_RX_MS) {
 		count.rx_timeouts++;
 		problems |= PROBLEM_RX_TIMEOUT;
 		gpio_set(DN_ACK, 0);
 		state = IDLE;
-		active_ms = now;
+		active_t = now;
 		if (++unfinished_run >= LINK_UNFINISHED_MAX) {
 			count.deaf++;
 			problems |= PROBLEM_DEAF;
-			deaf_ms = now;
-			deaf_wait = !deaf_wait                   ? LINK_DEAF_MS :
-				    deaf_wait < LINK_DEAF_MAX_MS ? deaf_wait * 2 :
-								   LINK_DEAF_MAX_MS;
+			deaf_t = now;
+			deaf_ms = !deaf_ms                   ? LINK_DEAF_MS :
+				  deaf_ms < LINK_DEAF_MAX_MS ? deaf_ms * 2 :
+							       LINK_DEAF_MAX_MS;
 			hear(false);
 			dn_waiting = false;
 		}
@@ -335,7 +335,7 @@ void link_poll(void)
 	else if (state == LK_ANSWER && gone >= LINK_LK_ANSWER_MS) {
 		gpio_set(DN_ACK, 0);
 		state = IDLE;
-		active_ms = now;
+		active_t = now;
 		/* The boot loader keeps both up until the answer drops. */
 		if (gpio_get(DN_INT) && gpio_get(UP_ACK))
 			lk_asked = true;
@@ -346,12 +346,12 @@ void link_poll(void)
 		if (!gpio_get(DN_INT)) {
 			dn_waiting = false;
 			count.strobes++;
-		} else if (now - dn_ms >= LINK_DN_SETTLE_MS) {
+		} else if (now - dn_t >= LINK_DN_SETTLE_MS) {
 			dn_waiting = false;
 			rx_begin();
 		}
 	}
-	if (state == IDLE && !dn_waiting && tx_queued && (!tx_tries || now - retry_ms >= RETRY_MS))
+	if (state == IDLE && !dn_waiting && tx_queued && (!tx_tries || now - retry_t >= RETRY_MS))
 		tx_begin();
 	irq_restore(flags);
 	if (problems)
@@ -394,7 +394,7 @@ uint32_t link_quiet_ms(void)
 {
 	if (!ready)
 		return UINT32_MAX;
-	uint32_t flags = irq_save(), quiet = time_ms() - active_ms;
+	uint32_t flags = irq_save(), quiet = time_ms() - active_t;
 	if (state != IDLE || rx_ready || tx_queued || dn_waiting || (!deaf && gpio_get(DN_INT)))
 		quiet = 0;
 	irq_restore(flags);
@@ -405,21 +405,21 @@ static uint32_t state_next_ms(uint32_t now)
 {
 	switch (state) {
 	case RX:
-		return ms_left(state_ms, LINK_RX_MS, now);
+		return ms_left(state_t, LINK_RX_MS, now);
 	case RX_HOLD:
-		return ms_left(state_ms, LINK_ERROR_MS, now);
+		return ms_left(state_t, LINK_ERROR_MS, now);
 	case TX:
-		return ms_left(state_ms, LINK_TX_MS, now);
+		return ms_left(state_t, LINK_TX_MS, now);
 	case TX_ACK:
-		return ms_left(state_ms, LINK_ACK_STUCK_MS, now);
+		return ms_left(state_t, LINK_ACK_STUCK_MS, now);
 	case LK_ANSWER:
-		return ms_left(state_ms, LINK_LK_ANSWER_MS, now);
+		return ms_left(state_t, LINK_LK_ANSWER_MS, now);
 	default:
 		if (dn_waiting)
-			return gpio_get(DN_INT) ? ms_left(dn_ms, LINK_DN_SETTLE_MS, now) : 0;
+			return gpio_get(DN_INT) ? ms_left(dn_t, LINK_DN_SETTLE_MS, now) : 0;
 		if (!tx_queued)
 			return UINT32_MAX;
-		return tx_tries ? ms_left(retry_ms, RETRY_MS, now) : 0;
+		return tx_tries ? ms_left(retry_t, RETRY_MS, now) : 0;
 	}
 }
 
@@ -431,7 +431,7 @@ uint32_t link_next_ms(void)
 		return 0;
 	uint32_t flags = irq_save(), now = time_ms(), next = state_next_ms(now);
 	if (deaf) {
-		uint32_t d = ms_left(deaf_ms, deaf_wait, now);
+		uint32_t d = ms_left(deaf_t, deaf_ms, now);
 		next = d < next ? d : next;
 	}
 	irq_restore(flags);

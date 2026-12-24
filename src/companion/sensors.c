@@ -124,11 +124,11 @@ static struct kept {
 static struct proto_sns_event queue[PROTO_SNS_EVENTS];
 static unsigned queued, per_report, taken;
 static uint32_t due[SUBS];
-static uint32_t first_ms, steps_ms, last_steps = HUB_NONE, seen_tilts, heart_ms;
+static uint32_t first_t, steps_t, last_steps = HUB_NONE, seen_tilts, heart_t;
 static unsigned seen_readings;
 static int32_t last_lux = -1;
 static bool urgent, no_contact, lent, settled = true, tilt_owed;
-static uint32_t retry_ms, retry_wait = RETRY_MS;
+static uint32_t retry_t, retry_ms = RETRY_MS;
 static uint32_t flushes[FLUSH_MAX];
 static unsigned flush_n;
 /* One conversion serves the watch's floors and the AP alike. */
@@ -189,7 +189,7 @@ static bool push(uint32_t handle, uint64_t ns, const uint32_t w[4], bool now)
 		return false;
 	}
 	if (!queued)
-		first_ms = time_ms();
+		first_t = time_ms();
 	kept.last_ns = ap_ns(ns);
 	queue[queued++] =
 		(struct proto_sns_event){ handle, kept.last_ns, { w[0], w[1], w[2], w[3] } };
@@ -250,7 +250,7 @@ static void share(void)
 	settled = lsm6dso_gyro_on(gyro_period());
 	settled &= ak09918_on(bus && compass_on() ? COMPASS_MS : 0);
 	tsl258x_share(bus && kept.subs[LIGHT].on);
-	retry_ms = time_ms();
+	retry_t = time_ms();
 }
 
 /* The light sensor is the watch's too, so its state is asked for each
@@ -263,13 +263,13 @@ static bool unsettled(void)
 static void settle(uint32_t now)
 {
 	if (!unsettled()) {
-		retry_wait = RETRY_MS;
+		retry_ms = RETRY_MS;
 		return;
 	}
-	if (now - retry_ms < retry_wait)
+	if (now - retry_t < retry_ms)
 		return;
 	share();
-	retry_wait = retry_wait < RETRY_MAX_MS / 2 ? 2 * retry_wait : RETRY_MAX_MS;
+	retry_ms = retry_ms < RETRY_MAX_MS / 2 ? 2 * retry_ms : RETRY_MAX_MS;
 }
 
 static void compass_start(uint32_t now);
@@ -313,7 +313,7 @@ bool sns_active(void)
 static void heart_start(uint32_t now)
 {
 	afe4900_rate(NULL, &seen_readings);
-	heart_ms = now;
+	heart_t = now;
 	no_contact = false;
 }
 
@@ -341,7 +341,7 @@ static void activate(int i, bool on)
 	else if (i == PRESSURE)
 		baro_ap = false;
 	else if (i == COUNTER || i == DETECTOR) {
-		steps_ms = now;
+		steps_t = now;
 		if (on)
 			last_steps = HUB_NONE;
 	} else if (i == TILT) {
@@ -499,7 +499,7 @@ void sns_start(bool lent_boot)
 	uint32_t now = time_ms();
 	for (int i = 0; i < SUBS; i++)
 		due[i] = now;
-	steps_ms = now;
+	steps_t = now;
 	seen_tilts = hub_tilts();
 	share();
 	heart_start(now);
@@ -623,9 +623,9 @@ static void sample_pressure(uint32_t now)
 
 static void sample_steps(uint32_t now)
 {
-	if ((!kept.subs[COUNTER].on && !kept.subs[DETECTOR].on) || (int32_t)(now - steps_ms) < 0)
+	if ((!kept.subs[COUNTER].on && !kept.subs[DETECTOR].on) || (int32_t)(now - steps_t) < 0)
 		return;
-	steps_ms = now + STEPS_MS;
+	steps_t = now + STEPS_MS;
 	uint32_t s = hub_steps();
 	if (s == HUB_NONE)
 		return;
@@ -660,9 +660,9 @@ static void sample_heart(uint32_t now)
 	if (fresh) {
 		w[0] = proto_float_bits((float)bpm);
 		w[1] = quality >= 2 ? PROTO_SNS_HIGH : PROTO_SNS_MEDIUM;
-		heart_ms = now;
+		heart_t = now;
 		no_contact = false;
-	} else if (!no_contact && now - heart_ms >= NO_CONTACT_MS) {
+	} else if (!no_contact && now - heart_t >= NO_CONTACT_MS) {
 		w[1] = (uint32_t)PROTO_SNS_NO_CONTACT;
 		no_contact = push(PROTO_SNS_HEART_RATE, mcu_ns(), w, true);
 		return;
@@ -712,7 +712,7 @@ static uint32_t report_in(uint32_t now)
 {
 	if (!queued)
 		return UINT32_MAX;
-	uint32_t gone = now - first_ms, ms = latency_ms();
+	uint32_t gone = now - first_t, ms = latency_ms();
 	if (urgent || queued == PROTO_SNS_EVENTS || flush_n || gone >= ms)
 		return 0;
 	return ms - gone;
@@ -799,7 +799,7 @@ uint32_t sns_next_ms(bool link_free)
 			ms = until(due[i], now);
 	if (compass_on() && until(compass_due, now) < ms)
 		ms = until(compass_due, now);
-	uint32_t s = kept.subs[COUNTER].on || kept.subs[DETECTOR].on ? until(steps_ms, now) :
+	uint32_t s = kept.subs[COUNTER].on || kept.subs[DETECTOR].on ? until(steps_t, now) :
 								       UINT32_MAX;
 	uint32_t r = report_in(now);
 	if (s < ms)
@@ -809,7 +809,7 @@ uint32_t sns_next_ms(bool link_free)
 		afe4900_rate(NULL, &readings);
 		uint32_t h = readings != seen_readings ? 1 :
 			     no_contact                ? UINT32_MAX :
-							 until(heart_ms + NO_CONTACT_MS, now);
+							 until(heart_t + NO_CONTACT_MS, now);
 		if (h < ms)
 			ms = h;
 	}
@@ -819,8 +819,8 @@ uint32_t sns_next_ms(bool link_free)
 		ms = BARO_POLL_MS;
 	if ((r || link_free) && r < ms)
 		ms = r;
-	if (unsettled() && until(retry_ms + retry_wait, now) < ms)
-		ms = until(retry_ms + retry_wait, now);
+	if (unsettled() && until(retry_t + retry_ms, now) < ms)
+		ms = until(retry_t + retry_ms, now);
 	return ms;
 }
 
