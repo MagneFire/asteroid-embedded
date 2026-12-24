@@ -53,6 +53,11 @@ int store_read(uint32_t off, void *buf, uint32_t len)
 	return 0;
 }
 
+const uint8_t *store_map(uint32_t off)
+{
+	return (const uint8_t *)fault_test_flash + off;
+}
+
 /* As store_flash.c: the page is erased, then the slot's blocks go in. */
 int store_write(uint32_t off, const void *buf, uint32_t len)
 {

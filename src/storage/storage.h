@@ -1,5 +1,6 @@
 #ifndef STORAGE_H
 #define STORAGE_H
+#include <stddef.h>
 #include <stdint.h>
 #include <stdbool.h>
 #include "emmc.h"
@@ -31,6 +32,19 @@ int store_open(void);
 const struct store_info *store_info(void);
 int store_read(uint32_t off, void *buf, uint32_t len);
 int store_write(uint32_t off, const void *buf, uint32_t len);
+#ifndef STORE_FLASH_BASE
+static inline const uint8_t *store_map(uint32_t off)
+{
+	return NULL;
+}
+#elif defined(HOST_TEST)
+const uint8_t *store_map(uint32_t off);
+#else
+static inline const uint8_t *store_map(uint32_t off)
+{
+	return (const uint8_t *)(uintptr_t)(STORE_FLASH_BASE + off);
+}
+#endif
 /* Whether a write that can mask interrupts for long may go now; the
  * ones that can wait hold off while it is false. */
 bool store_quiet(void);

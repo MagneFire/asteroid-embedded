@@ -68,18 +68,23 @@ int kv_load(void)
 		return r;
 	uint32_t sq[2], n[2];
 	bool ok[2];
-	for (int i = 0; i < 2; i++) {
-		if ((r = store_read(i * KV_SLOT_SIZE, i ? chk : img, KV_SLOT_SIZE)))
-			return r;
+	const uint8_t *slot[2];
+	for (uint32_t i = 0; i < 2; i++) {
+		slot[i] = store_map(i * KV_SLOT_SIZE);
+		if (!slot[i]) {
+			uint8_t *to = i ? chk : img;
+			if ((r = store_read(i * KV_SLOT_SIZE, to, KV_SLOT_SIZE)))
+				return r;
+			slot[i] = to;
+		}
+		ok[i] = slot_valid(slot[i], &sq[i], &n[i]);
 	}
-	ok[0] = slot_valid(img, &sq[0], &n[0]);
-	ok[1] = slot_valid(chk, &sq[1], &n[1]);
 	if (ok[0] && ok[1])
 		cur = (int32_t)(sq[1] - sq[0]) > 0 ? 1 : 0;
 	else
 		cur = ok[0] ? 0 : ok[1] ? 1 : -1;
-	if (cur == 1)
-		memcpy(img, chk, KV_SLOT_SIZE);
+	if (cur >= 0 && slot[cur] != img)
+		memcpy(img, slot[cur], KV_SLOT_SIZE);
 	if (cur < 0) {
 		memset(img, 0, KV_SLOT_SIZE);
 		seq = len = 0;
@@ -157,9 +162,12 @@ static int commit(void)
 	uint32_t bytes = (KV_HDR + len + EMMC_BLOCK - 1) & ~(EMMC_BLOCK - 1);
 	memset(img + KV_HDR + len, 0, bytes - KV_HDR - len);
 	int r = store_write(next * KV_SLOT_SIZE, img, bytes);
-	if (!r)
+	const uint8_t *back = store_map((uint32_t)next * KV_SLOT_SIZE);
+	if (!r && !back) {
 		r = store_read(next * KV_SLOT_SIZE, chk, bytes);
-	if (!r && memcmp(chk, img, bytes))
+		back = chk;
+	}
+	if (!r && memcmp(back, img, bytes))
 		r = -20;
 	if (r) {
 		log_printf("kv: commit to slot %d failed: %d\n", next, r);
