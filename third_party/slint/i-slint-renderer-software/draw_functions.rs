@@ -1709,6 +1709,34 @@ impl TargetPixel for Rgb565Pixel {
         self.0 = ((res >> 21) as u16 & G_MASK) | ((res >> 5) as u16 & (R_MASK | B_MASK));
     }
 
+    /// Two pixels a word, and those like the two before without blending them again: what is
+    /// behind is mostly flat.
+    #[cfg_attr(optimize_attribute, optimize(speed))]
+    fn blend_slice(slice: &mut [Self], color: PremultipliedRgbaColor) {
+        if color.alpha == u8::MAX {
+            return Self::fill_slice(slice, Self::from_rgb(color.red, color.green, color.blue));
+        }
+        let (head, words, tail) = bytemuck::pod_align_to_mut::<Self, u32>(slice);
+        for pix in head.iter_mut().chain(tail) {
+            pix.blend(color);
+        }
+        let blended = |word: u32| {
+            let mut pair: [Self; 2] = bytemuck::cast(word);
+            pair[0].blend(color);
+            pair[1].blend(color);
+            bytemuck::cast(pair)
+        };
+        let mut last = 0;
+        let mut last_blended = blended(last);
+        for word in words {
+            if *word != last {
+                last = *word;
+                last_blended = blended(last);
+            }
+            *word = last_blended;
+        }
+    }
+
     /// Two pixels a word, eight a loop: filling them one at a time took most of the time spent on
     /// an empty line on Cortex-M.
     fn fill_slice(slice: &mut [Self], value: Self) {
