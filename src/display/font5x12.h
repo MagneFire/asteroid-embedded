@@ -26,7 +26,7 @@
  * SUCH DAMAGE.
  */
 
-unsigned font5x12[] = {
+static const unsigned font5x12[] = {
     0x00000000, 0x00000000,
     0x08421080, 0x00020084,
     0x00052940, 0x00000000,
