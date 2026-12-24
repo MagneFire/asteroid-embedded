@@ -305,8 +305,8 @@ int main(void)
 
 	uint8_t bad[16] = { 0 };
 	CHECK(swd_image_check(bad, sizeof bad, SWD_FLASH_FIRST) != NULL);
-	CHECK(swd_flash(&link, SWD_FLASH_FIRST, bad, sizeof bad, NULL) == -1);
-	CHECK(swd_flash(&link, 0x8000, img, sizeof img, NULL) == -1);
+	CHECK(swd_flash(&link, SWD_FLASH_FIRST, bad, sizeof bad, NULL) == SWD_ERR_REFUSED);
+	CHECK(swd_flash(&link, 0x8000, img, sizeof img, NULL) == SWD_ERR_REFUSED);
 
 	/* The vector page is erased first and programmed last. */
 	nops = 0;
@@ -337,11 +337,12 @@ int main(void)
 		int r;
 		const char *ops;
 	} fails[] = {
-		{ &fail_program, 0x10000, -5, "Ec000 Ee000 Pe000 E10000" },
-		{ &corrupt_program, 0xe000, -6, "Ec000 Ee000 Pe000" },
-		{ &fail_program, 0xc000, -5, "Ec000 Ee000 Pe000 E10000 P10000 Ec000" },
-		{ &corrupt_program, 0xc000, -6, "Ec000 Ee000 Pe000 E10000 P10000 Pc000 Ec000" },
-		{ &fault_program, 0x10000, -5, "Ec000 Ee000 Pe000 E10000" },
+		{ &fail_program, 0x10000, SWD_ERR_PROGRAM, "Ec000 Ee000 Pe000 E10000" },
+		{ &corrupt_program, 0xe000, SWD_ERR_VERIFY, "Ec000 Ee000 Pe000" },
+		{ &fail_program, 0xc000, SWD_ERR_PROGRAM, "Ec000 Ee000 Pe000 E10000 P10000 Ec000" },
+		{ &corrupt_program, 0xc000, SWD_ERR_VERIFY,
+		  "Ec000 Ee000 Pe000 E10000 P10000 Pc000 Ec000" },
+		{ &fault_program, 0x10000, SWD_ERR_PROGRAM, "Ec000 Ee000 Pe000 E10000" },
 	};
 
 	for (unsigned i = 0; i < sizeof fails / sizeof fails[0]; i++) {
@@ -358,7 +359,7 @@ int main(void)
 	/* Stopped between pages, the same. */
 	stop_after = 1;
 	nops = 0;
-	CHECK(swd_flash(&link, SWD_FLASH_FIRST, img, sizeof img, stopper) == -7);
+	CHECK(swd_flash(&link, SWD_FLASH_FIRST, img, sizeof img, stopper) == SWD_ERR_STOPPED);
 	CHECK(ops_are("Ec000 Ee000 Pe000"));
 	CHECK(erased(SWD_FLASH_FIRST) && halted);
 
@@ -386,8 +387,9 @@ int main(void)
 	regs[15] = 0x08000400u;
 	rom_resumes = 0;
 	nops = 0;
-	CHECK(swd_take(&link) == -4);
-	CHECK(swd_flash(&link, SWD_FLASH_FIRST, img, sizeof img, NULL) == -2 && nops == 0);
+	CHECK(swd_take(&link) == SWD_ERR_IN_ROM);
+	CHECK(swd_flash(&link, SWD_FLASH_FIRST, img, sizeof img, NULL) == SWD_ERR_TAKE &&
+	      nops == 0);
 	CHECK(calls_other == 0 && wdt_cfg == 0);
 
 	/* Parked, the core is set to run the loop with the interrupts off. */
@@ -425,7 +427,7 @@ int main(void)
 		image(evil, sizeof evil, not_sram[i], 0x10010000u);
 		uint32_t before = stray_writes;
 		CHECK(swd_ram_check(not_sram[i], sizeof evil) != NULL);
-		CHECK(swd_ram_run(&link, evil, sizeof evil, not_sram[i]) == -1);
+		CHECK(swd_ram_run(&link, evil, sizeof evil, not_sram[i]) == SWD_ERR_REFUSED);
 		CHECK(stray_writes == before);
 	}
 
@@ -433,7 +435,7 @@ int main(void)
 	wdt_locked = true;
 	wdt_cfg = 0x03000107u;
 	memset(flash + SWD_FLASH_FIRST, 0x11, SWD_FLASH_PAGE);
-	CHECK(swd_flash(&link, SWD_FLASH_FIRST, img, sizeof img, NULL) == -2);
+	CHECK(swd_flash(&link, SWD_FLASH_FIRST, img, sizeof img, NULL) == SWD_ERR_TAKE);
 	CHECK(flash[SWD_FLASH_FIRST] == 0x11);
 	wdt_locked = false;
 
@@ -479,9 +481,9 @@ int main(void)
 	 * parked. */
 	CHECK(swd_flash_begin(&f, &link, SWD_FLASH_FIRST, img, sizeof img) == 0);
 	CHECK(swd_flash_step(&f) == 1);
-	CHECK(swd_flash_abort(&f) == 0 && swd_flash_step(&f) == -7);
+	CHECK(swd_flash_abort(&f) == 0 && swd_flash_step(&f) == SWD_ERR_STOPPED);
 	CHECK(erased(SWD_FLASH_FIRST) && halted && regs[15] == PARK && vtor == PARK_TABLE);
-	CHECK(swd_flash_finish(&f) == -7);
+	CHECK(swd_flash_finish(&f) == SWD_ERR_STOPPED);
 
 	/* A helper that outlasts the wait is let finish before anything
 	 * else, the vector page programmed by it included. */
@@ -489,12 +491,12 @@ int main(void)
 	slow_reads = 25000;
 	nops = 0;
 	CHECK(swd_flash_begin(&f, &link, SWD_FLASH_FIRST, img, sizeof img) == 0);
-	CHECK(swd_flash_step(&f) == 1 && swd_flash_step(&f) == -5);
+	CHECK(swd_flash_step(&f) == 1 && swd_flash_step(&f) == SWD_ERR_PROGRAM);
 	CHECK(ops_are("Ec000 Ee000 Pe000 E10000 P10000") && halted_in_rom == 0 && halted);
 	CHECK(swd_flash_abort(&f) == 0 && regs[15] == PARK);
 	slow_program = SWD_FLASH_FIRST;
 	nops = 0;
-	CHECK(swd_flash(&link, SWD_FLASH_FIRST, img, sizeof img, NULL) == -5);
+	CHECK(swd_flash(&link, SWD_FLASH_FIRST, img, sizeof img, NULL) == SWD_ERR_PROGRAM);
 	CHECK(ops_are("Ec000 Ee000 Pe000 E10000 P10000 Pc000 Ec000") && halted_in_rom == 0);
 	CHECK(erased(SWD_FLASH_FIRST));
 
@@ -505,7 +507,7 @@ int main(void)
 	read_cost_us = 100000;
 	dhcsr_reads = 0;
 	CHECK(swd_flash_begin(&f, &link, SWD_FLASH_FIRST, img, sizeof img) == 0);
-	CHECK(swd_flash_step(&f) == 1 && swd_flash_step(&f) == -5);
+	CHECK(swd_flash_step(&f) == 1 && swd_flash_step(&f) == SWD_ERR_PROGRAM);
 	CHECK(halted && halted_in_rom == 1 && dhcsr_reads < 200);
 	CHECK(swd_flash_abort(&f) == 0 && regs[15] == PARK);
 	read_cost_us = 0;
@@ -520,11 +522,11 @@ int main(void)
 	/* Refused before the core was taken, an abort leaves it alone. */
 	halted = false;
 	regs[15] = 0x0000c100u;
-	CHECK(swd_flash_begin(&f, &link, 0x8000, img, sizeof img) == -1);
+	CHECK(swd_flash_begin(&f, &link, 0x8000, img, sizeof img) == SWD_ERR_REFUSED);
 	CHECK(swd_flash_abort(&f) == 0 && !halted && regs[15] == 0x0000c100u);
 	wdt_locked = true;
 	wdt_cfg = 0x03000107u;
-	CHECK(swd_flash_begin(&f, &link, SWD_FLASH_FIRST, img, sizeof img) == -2);
+	CHECK(swd_flash_begin(&f, &link, SWD_FLASH_FIRST, img, sizeof img) == SWD_ERR_TAKE);
 	regs[15] = 0x0000c100u;
 	CHECK(swd_flash_abort(&f) == 0 && regs[15] == 0x0000c100u);
 	wdt_locked = false;

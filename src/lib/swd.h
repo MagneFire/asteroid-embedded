@@ -40,6 +40,22 @@ struct swd_link {
 #define SWD_DHCSR      0xe000edf0u
 #define SWD_WDT_CFG    0x40024000u
 
+enum swd_error {
+	SWD_OK = 0,
+	SWD_ERR_LINK = -1,
+	SWD_ERR_REFUSED = -2,
+	SWD_ERR_WATCHDOG = -3,
+	SWD_ERR_IN_ROM = -4,
+	SWD_ERR_TAKE = -5,
+	SWD_ERR_PARK = -6,
+	SWD_ERR_ERASE = -7,
+	SWD_ERR_PROGRAM = -8,
+	SWD_ERR_VERIFY = -9,
+	SWD_ERR_STOPPED = -10,
+	SWD_ERR_LOAD = -11,
+	SWD_ERR_START = -12
+};
+
 int swd_read(const struct swd_link *l, uint32_t addr, uint32_t *val);
 int swd_write(const struct swd_link *l, uint32_t addr, uint32_t val);
 int swd_read_block(const struct swd_link *l, uint32_t addr, uint32_t *buf, uint32_t words);
@@ -54,9 +70,7 @@ int swd_debug_on(const struct swd_link *l);
 int swd_reg_read(const struct swd_link *l, unsigned reg, uint32_t *val);
 int swd_reg_write(const struct swd_link *l, unsigned reg, uint32_t val);
 
-/* Halts the core with the watchdog and the interrupts off, and faults
- * caught as halts, for loading or flashing: -3 if the watchdog is
- * locked on, -4 if the core keeps being halted inside the boot ROM. */
+/* Halts the core for loading or flashing, with the watchdog and the interrupts off. */
 int swd_take(const struct swd_link *l);
 /* Leaves the core in a loop in SRAM with the interrupts off, for when it
  * must not run from flash and the debug session ends. */
@@ -78,11 +92,16 @@ const char *swd_flash_check(uint32_t addr, uint32_t size);
 
 /* Loads an image linked at an SRAM address and starts it there. */
 int swd_ram_run(const struct swd_link *l, const uint8_t *img, uint32_t size, uint32_t base);
-/* Erases and programs whole pages from addr and reads them back, the
- * first page last; progress returning false stops it (-7). Any failure
- * from -3 on can leave the first page erased. */
+/* Erases, programs and reads back whole pages; progress returning false stops it. */
 int swd_flash(const struct swd_link *l, uint32_t addr, const uint8_t *img, uint32_t size,
 	      bool (*progress)(uint32_t done, uint32_t total));
+
+enum swd_flash_phase {
+	SWD_FLASH_UNTOUCHED,
+	SWD_FLASH_WRITING,
+	SWD_FLASH_DONE,
+	SWD_FLASH_FAILED
+};
 
 /* The same a page per step, for a caller that has other work between
  * pages. begin takes the core and erases the first page; step returns 1
@@ -93,7 +112,8 @@ struct swd_flash {
 	const struct swd_link *l;
 	const uint8_t *img;
 	uint32_t addr, size, off;
-	int state;
+	enum swd_flash_phase phase;
+	enum swd_error error;
 	bool rom_active;
 };
 

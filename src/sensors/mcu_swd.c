@@ -132,13 +132,13 @@ static bool session_open(void)
 static bool take(void)
 {
 	int r = swd_take(&link);
-	if ((r == -1 || r == -4) && !swd_reset_halt(&link)) {
+	if ((r == SWD_ERR_LINK || r == SWD_ERR_IN_ROM) && !swd_reset_halt(&link)) {
 		say("mcu: halted in the boot loader after a reset\n");
 		r = swd_take(&link);
 	}
-	if (r == -3)
+	if (r == SWD_ERR_WATCHDOG)
 		say("mcu: refused: the watchdog is locked on and would reset the chip midway\n");
-	else if (r == -4)
+	else if (r == SWD_ERR_IN_ROM)
 		say("mcu: refused: the core keeps halting inside the boot ROM\n");
 	else if (r)
 		say("mcu: could not halt the core\n");
@@ -509,7 +509,7 @@ static void flash_failed(int r)
 {
 	if (swd_flash_abort(&fl.f))
 		say("mcu: could not park the core: do not reset the MCU, flash again or restore\n");
-	else if (r == -7)
+	else if (r == SWD_ERR_STOPPED)
 		say("mcu: stopped, the core is parked in SRAM: flash again or restore before any reset\n");
 	else
 		say("mcu: flash failed (%d), the boot loader is untouched: flash again or restore\n",
@@ -520,7 +520,7 @@ static void flash_failed(int r)
 static bool flash_more(void)
 {
 	if (console_cancelled()) {
-		flash_failed(-7);
+		flash_failed(SWD_ERR_STOPPED);
 		return false;
 	}
 	int r = swd_flash_step(&fl.f);
@@ -578,7 +578,7 @@ static void start_flash(const char *name, bool restore)
 		return;
 	}
 	int r = swd_flash_begin(&fl.f, &link, SWD_FLASH_FIRST, img, size);
-	if (r > -3 && r) {
+	if (r && fl.f.phase == SWD_FLASH_UNTOUCHED) {
 		say("mcu: flash failed (%d), nothing written\n", r);
 		restart();
 		session_close();

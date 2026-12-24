@@ -233,13 +233,13 @@ static int take(void)
 	int r = swd_take(&swd);
 	/* An image that will not halt, or keeps the core in the ROM, is
 	 * stopped in the boot loader instead, before it runs. */
-	if ((r == -1 || r == -4) && ioctl(dev, RESET_HALT, 0) >= 0) {
+	if ((r == SWD_ERR_LINK || r == SWD_ERR_IN_ROM) && ioctl(dev, RESET_HALT, 0) >= 0) {
 		fprintf(stderr, "swdtool: halted in the boot loader after a reset\n");
 		r = swd_take(&swd);
 	}
-	if (r == -3)
+	if (r == SWD_ERR_WATCHDOG)
 		return refuse("the watchdog is locked on and would reset the chip midway");
-	if (r == -4)
+	if (r == SWD_ERR_IN_ROM)
 		return refuse(
 			"the core keeps halting inside the boot ROM, maybe in a flash write of its own");
 	return r ? fail("could not halt the core") : 0;
@@ -522,11 +522,11 @@ static int flash_image(const uint8_t *img, uint32_t size)
 	taken = FLASHING;
 	int r = swd_flash(&swd, SWD_FLASH_FIRST, img, size, progress);
 	fprintf(stderr, "\n");
-	if (r == -2)
+	if (r == SWD_ERR_TAKE)
 		taken = TAKEN;
 	if (r) {
 		fprintf(stderr, "swdtool: flash %s (%d); the boot loader is untouched\n",
-			r == -7 ? "stopped" : "failed", r);
+			r == SWD_ERR_STOPPED ? "stopped" : "failed", r);
 		return 1;
 	}
 	taken = TAKEN;
