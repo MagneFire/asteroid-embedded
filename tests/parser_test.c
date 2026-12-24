@@ -203,6 +203,16 @@ static void test_notify(void)
 	notify_dismiss_all();
 	CHECK(notify_count() == 0);
 
+	for (int i = 0; i <= SNOOZE_MAX; i++) {
+		snprintf(msg, sizeof msg, "<insert><id>%d</id><su>n</su></insert>", i);
+		feed(msg);
+		notify_snooze(i, 1600);
+	}
+	CHECK(notify_count() == 1 && notify_get(0)->id == 0);
+	notify_tick(1600);
+	CHECK(notify_count() == SNOOZE_MAX + 1 && notify_get(1)->id == 1);
+	notify_dismiss_all();
+
 	for (int i = 0; i < 25; i++) {
 		snprintf(msg, sizeof msg, "<insert><id>%d</id><su>n</su></insert>", i);
 		feed(msg);

@@ -12,8 +12,8 @@
 
 static char msg[2048];
 static unsigned msg_len;
-static struct notification list[NOTIFY_MAX], aside[NOTIFY_MAX];
-static uint32_t aside_until[NOTIFY_MAX];
+static struct notification list[NOTIFY_MAX], aside[SNOOZE_MAX];
+static uint32_t aside_until[SNOOZE_MAX];
 static unsigned count, asides;
 static uint32_t serial;
 
@@ -297,32 +297,37 @@ void notify_dismiss_all(void)
 	}
 }
 
+static void bring_back(unsigned i, uint32_t now)
+{
+	struct notification *n = add();
+	*n = aside[i];
+	n->time = now;
+	n->seq = ++serial;
+	log_printf("notify: %ld back from snooze\n", (long)n->id);
+	unsnooze_at(i);
+}
+
 void notify_snooze(int32_t id, uint32_t until)
 {
 	int i = find_id(id);
 	if (i < 0)
 		return;
-	if (asides == NOTIFY_MAX)
-		unsnooze_at(0);
-	aside[asides] = list[i];
-	aside_until[asides++] = until;
+	struct notification n = list[i];
 	remove_at((unsigned)i);
+	if (asides == SNOOZE_MAX)
+		bring_back(0, rtc_read());
+	aside[asides] = n;
+	aside_until[asides++] = until;
 	log_printf("notify: %ld snoozed\n", (long)id);
 }
 
 void notify_tick(uint32_t now)
 {
 	for (unsigned i = 0; i < asides;) {
-		if ((int32_t)(now - aside_until[i]) < 0) {
+		if ((int32_t)(now - aside_until[i]) < 0)
 			i++;
-			continue;
-		}
-		struct notification *n = add();
-		*n = aside[i];
-		n->time = now;
-		n->seq = ++serial;
-		log_printf("notify: %ld back from snooze\n", (long)n->id);
-		unsnooze_at(i);
+		else
+			bring_back(i, now);
 	}
 }
 

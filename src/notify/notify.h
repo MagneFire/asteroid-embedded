@@ -3,6 +3,7 @@
 #include <stdint.h>
 
 #define NOTIFY_MAX 20
+#define SNOOZE_MAX 5
 
 struct notification {
 	int32_t id;
