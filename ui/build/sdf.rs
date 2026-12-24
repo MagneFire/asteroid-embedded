@@ -152,6 +152,12 @@ pub fn field(shapes: &[Outline], w: usize, h: usize, at: impl Fn(usize, usize) -
             out.push((s / 3.0 * 127.0).round().clamp(-128.0, 127.0) as i8 as u8);
         }
     }
+    // The renderer skips pixels by how far they are from the edge.
+    for i in 0..w * h {
+        let differ = |next: usize| (out[i] as i8 as i32 - out[next] as i8 as i32).abs();
+        assert!((i + 1) % w == 0 || differ(i + 1) <= 43);
+        assert!(i + w >= w * h || differ(i + w) <= 43);
+    }
     out.push(0);
     out
 }

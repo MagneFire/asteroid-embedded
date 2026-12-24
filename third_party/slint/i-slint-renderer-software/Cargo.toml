@@ -167,4 +167,5 @@ priority = 0
 check-cfg = [
     "cfg(cbindgen)",
     "cfg(slint_nightly_test)",
+    "cfg(optimize_attribute)",
 ]

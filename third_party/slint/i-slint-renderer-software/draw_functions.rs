@@ -34,6 +34,11 @@ pub(super) fn draw_texture_line(
         pixel_stride,
         extra: super::SceneTextureExtra { colorize, alpha, rotation, dx, dy, off_x, off_y },
     } = *texture;
+    if format == TexturePixelFormat::SignedDistanceField
+        && draw_distance_field_line(span, line, texture, line_buffer, extra_clip_begin)
+    {
+        return;
+    }
 
     let source_size = texture.source_size().cast::<i32>();
     let len = line_buffer.len();
@@ -420,6 +425,88 @@ fn blend_coverage<T: TargetPixel>(pix: &mut T, opaque: T, color: Color, coverage
         0xff => *pix = opaque,
         _ => pix.blend_covered(color, coverage, InternalToken),
     }
+}
+
+/// Draws one line of a signed distance field that is not rotated and does not repeat, and not
+/// below its last row. Returns false for any other.
+#[cfg_attr(optimize_attribute, optimize(speed))]
+#[inline(never)]
+fn draw_distance_field_line<T: TargetPixel>(
+    span: &PhysicalRect,
+    line: PhysicalLength,
+    texture: &super::SceneTexture,
+    mut line_buffer: &mut [T],
+    extra_clip_begin: i16,
+) -> bool {
+    let super::SceneTextureExtra { colorize: color, alpha, rotation, dx, dy, off_x, off_y } =
+        texture.extra;
+    let (dx, dy) = (dx.0 as i32, dy.0 as i32);
+    let size = texture.source_size().cast::<i32>();
+    // The column of the next pixel and the row, in 1/256.
+    let mut column = Fixed::<i32, 8>::from_fixed(off_x).0 + dx * extra_clip_begin as i32;
+    let row = Fixed::<i32, 8>::from_fixed(off_y).0 + dy * (line - span.origin.y_length()).get() as i32;
+    let end = column + dx * (line_buffer.len() as i32 - 1);
+    let row_fract = row & 0xff;
+    let last_row = (row >> 8) + 1 >= size.height;
+    if rotation != super::RenderingRotation::NoRotation
+        || end >> 8 >= size.width
+        || row >> 8 >= size.height
+        || (last_row && row_fract != 0)
+    {
+        return false;
+    }
+    let stride = if last_row { 0 } else { texture.pixel_stride as usize };
+    let data = &texture.data[(row >> 8) as usize * texture.pixel_stride as usize..];
+
+    const RANGE: i32 = 6;
+    let factor = (362 * 256 / dy) * RANGE; // 362 ≃ 255 * sqrt(2)
+    let opaque = T::from_rgb(color.red(), color.green(), color.blue());
+    // The neighbour of the last column is in another row. When stretched, or at a scale where
+    // the rounding of the distance shows, no pixel is skipped.
+    let skip_to = if dx <= dy && dy > 8 { (size.width - 1) << 8 } else { i32::MIN };
+    while !line_buffer.is_empty() {
+        let index = (column as u32 >> 8) as usize;
+        let cells = &data[index..index + stride + 2];
+        let cell = |index: usize| cells[index] as i8 as i32;
+        let between = |above: i32, below: i32| (above << 8) + (below - above) * row_fract;
+        let left = between(cell(0), cell(stride));
+        let right = between(cell(1), cell(stride + 1));
+        let distance = left + (((right - left) * (column & 0xff)) >> 8);
+        let coverage = ((distance * factor) >> 16) + 128;
+        let beyond = if coverage <= 0 {
+            -coverage
+        } else if coverage >= 255 {
+            coverage - 255
+        } else {
+            let coverage =
+                if alpha == 255 { coverage } else { coverage * alpha as i32 / 255 } as u8;
+            let (pix, rest) = line_buffer.split_first_mut().unwrap();
+            blend_coverage(pix, opaque, color, coverage);
+            line_buffer = rest;
+            column += dx;
+            continue;
+        };
+        // Neighbouring cells differ by at most 43 (127 is 3 cells), so the coverage by at most
+        // 365 a pixel, and 2 for rounding.
+        let mut run = 1 + ((beyond * 178) >> 16);
+        let mut next = column + run * dx;
+        if next - dx > skip_to {
+            run = 1;
+            next = column + dx;
+        }
+        column = next;
+        let len = line_buffer.len();
+        let (pixels, rest) = line_buffer.split_at_mut((run as usize).min(len));
+        line_buffer = rest;
+        if coverage > 0 {
+            if alpha == 255 {
+                pixels.iter_mut().for_each(|pix| *pix = opaque);
+            } else {
+                pixels.iter_mut().for_each(|pix| blend_coverage(pix, opaque, color, alpha));
+            }
+        }
+    }
+    true
 }
 
 /// This is an integer shifted by 4 bits.

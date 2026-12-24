@@ -18,6 +18,7 @@ SECTIONS
         /* The drawing code, together to fit the 16 KB flash cache. */
         *(.text.ui_draw_line .text.ui_line_under .text.ui_line_over .text.fill .text.pack)
         *(.text.*SceneTexture*LineCommand*9draw_line*)
+        *(.text.*draw_functions24draw_distance_field_line*Rgb565Pixel*)
         *(.text.*draw_functions17draw_clipped_line* .text.*draw_functions20draw_line_with_clips*)
         *(.text.*11premultiply* .text.*11blend_slice* .text.*12SceneTexture11source_size*)
         *(.text.*11asteroid_ui3arc*5cover*)
