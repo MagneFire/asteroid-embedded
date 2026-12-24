@@ -5,7 +5,7 @@
 
 #define MCU_USAGE                                                                            \
 	"probe | status | khz [n] | backup | flash [file] | restore [file] | ramrun <addr> " \
-	"[file] | log [-f] | shell | reset | peek <addr> [bytes] | regs"
+	"[file] | log [-f] | shell | reset | peek <addr> [bytes] | regs | nor [offset] [bytes]"
 
 bool mcu_swd_available(void);
 void mcu_command(const char *args, say_fn say);

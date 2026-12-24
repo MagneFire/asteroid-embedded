@@ -14,6 +14,11 @@ static unsigned reads;
 /* After this many reads the writer adds bytes to the log, 0 for never. */
 static unsigned move_at, moved;
 
+/* The firmware's side of the NOR requests: a chunk of a made-up NOR of
+ * nor_size bytes at NOR_AT, or at bad_at. */
+#define NOR_AT 0x10020000u
+static uint32_t nor_size, bad_at;
+
 static uint32_t *word(uint32_t a)
 {
 	return (uint32_t *)(sram + (a - SWD_SRAM_BASE));
@@ -51,6 +56,21 @@ static int wr(void *ctx, uint32_t a, uint32_t v)
 
 static void nap(void *ctx, uint32_t us)
 {
+}
+
+static void nor_answer(void)
+{
+	uint32_t *ask = word(SWD_BOX_BASE + SWD_BOX_NOR);
+	if ((*ask & 0xff000000u) != 0x4e000000u)
+		return;
+	uint32_t nor_off = *ask & 0xffffffu;
+	if (nor_off + SWD_NOR_CHUNK > nor_size) {
+		*ask = 0;
+		return;
+	}
+	for (uint32_t i = 0; i < SWD_NOR_CHUNK; i++)
+		sram[NOR_AT - SWD_SRAM_BASE + i] = (uint8_t)((nor_off + i) * 7 >> 3);
+	*ask = bad_at ? bad_at : NOR_AT;
 }
 
 static const struct swd_link link = { .read = rd, .write = wr, .sleep_us = nap };
@@ -164,6 +184,33 @@ int main(void)
 
 	CHECK(swd_box_attach(&link, true) == 0 && word(SWD_BOX_BASE)[10] == 1);
 	CHECK(swd_box_attach(&link, false) == 0 && word(SWD_BOX_BASE)[10] == 0);
+
+	/* The NOR: asked for, pending until the firmware answers with where
+	 * it put the chunk. */
+	uint32_t *ask = word(SWD_BOX_BASE + SWD_BOX_NOR), addr = 0;
+	nor_size = 0x400000;
+	CHECK(swd_box_nor_ask(&link, 0x3ffc00) == 0 && *ask == (0x4e000000u | 0x3ffc00));
+	CHECK(swd_box_nor_answer(&link, 0x3ffc00, &addr) == 1);
+	nor_answer();
+	CHECK(swd_box_nor_answer(&link, 0x3ffc00, &addr) == 0 && addr == NOR_AT);
+	CHECK(sram[NOR_AT - SWD_SRAM_BASE + 5] == (uint8_t)((0x3ffc00 + 5) * 7 >> 3));
+
+	/* Past its end the firmware answers 0; an offset off a chunk or past
+	 * 16 MiB is not asked for. */
+	CHECK(swd_box_nor_ask(&link, 0x400000) == 0);
+	nor_answer();
+	CHECK(swd_box_nor_answer(&link, 0x400000, &addr) == -3 && *ask == 0);
+	CHECK(swd_box_nor_ask(&link, 0x200) == -3 && *ask == 0);
+	CHECK(swd_box_nor_ask(&link, SWD_NOR_END) == -3 && *ask == 0);
+
+	/* An answer outside SRAM is not read from. */
+	bad_at = 0xc000;
+	CHECK(swd_box_nor_ask(&link, 0) == 0);
+	nor_answer();
+	CHECK(swd_box_nor_answer(&link, 0, &addr) == -3);
+	bad_at = 0;
+
+	CHECK(swd_box_nor_stop(&link) == 0 && *ask == 0);
 
 	printf("%s\n", failures ? "swd_box_test: FAILED" : "swd_box_test: ok");
 	return failures ? 1 : 0;

@@ -27,6 +27,8 @@
 #define INFO0_FILE    "/mcu.info0"
 #define MANIFEST_FILE "/mcu.manifest"
 #define RAM_FILE      "/mcu.ram"
+#define NOR_FILE      "/mcu.nor"
+#define NOR_WAIT_MS   2000u
 #define FILE_MODE     0100644u
 #define CHUNK         4096u
 #define SHOW_EVERY    0x20000u
@@ -738,6 +740,126 @@ static void cmd_log(const char *args)
 	console_continue(log_follow);
 }
 
+/* The external NOR flash, read by the firmware a chunk at a time into
+ * its SRAM while the core runs, never halted. Each pass does at most
+ * one chunk's read over SWD, so the hub driver keeps the link going.
+ * The box has no request that writes or erases the NOR. */
+static struct {
+	struct adb_file *file;
+	uint32_t off, len, done, asked, addr;
+	bool fetched;
+} nor_dump;
+
+static void nor_end(bool saved)
+{
+	swd_box_nor_stop(&link);
+	if (saved) {
+		nor_dump.file->size = nor_dump.len;
+		nor_dump.file->mtime = rtc_read();
+		say("mcu: saved %s, %lu bytes from %08lx, crc32 %08lx, for adb pull\n", NOR_FILE,
+		    nor_dump.len, nor_dump.off, swd_crc32(0, nor_dump.file->data, nor_dump.len));
+	} else {
+		adb_fs_pin(nor_dump.file, false);
+		adb_fs_remove(nor_dump.file);
+		pinned = NULL;
+		say("mcu: nothing saved\n");
+	}
+	session_close();
+}
+
+static bool nor_ask(void)
+{
+	if (swd_box_nor_ask(&link, nor_dump.off + nor_dump.done))
+		return false;
+	nor_dump.asked = time_ms();
+	nor_dump.fetched = false;
+	return true;
+}
+
+static const char *nor_step(void)
+{
+	if (!nor_dump.fetched) {
+		int ret = swd_box_nor_answer(&link, nor_dump.off + nor_dump.done, &nor_dump.addr);
+		if (ret == 1)
+			return time_ms() - nor_dump.asked > NOR_WAIT_MS ?
+				       "no answer: flash a firmware that reads the NOR" :
+				       NULL;
+		if (ret == -3)
+			return "the MCU could not read it, past its end or no NOR";
+		if (ret || swd_read_block(&link, nor_dump.addr, buf_a, SWD_NOR_CHUNK / 4))
+			return "no link to the MCU";
+		nor_dump.fetched = true;
+		return NULL;
+	}
+	if (swd_read_block(&link, nor_dump.addr, buf_b, SWD_NOR_CHUNK / 4))
+		return "no link to the MCU";
+	if (memcmp(buf_a, buf_b, SWD_NOR_CHUNK))
+		return "two reads differ, the link is not reliable";
+	memcpy(nor_dump.file->data + nor_dump.done, buf_a, SWD_NOR_CHUNK);
+	nor_dump.done += SWD_NOR_CHUNK;
+	if (nor_dump.done < nor_dump.len && !nor_ask())
+		return "no link to the MCU";
+	return NULL;
+}
+
+static bool nor_more(void)
+{
+	if (console_cancelled()) {
+		say("mcu: stopped\n");
+		nor_end(false);
+		return false;
+	}
+	uint32_t done = nor_dump.done;
+	const char *why = nor_step();
+	if (why) {
+		say("mcu: NOR at %08lx: %s\n", nor_dump.off + nor_dump.done, why);
+		nor_end(false);
+		return false;
+	}
+	if (nor_dump.done < nor_dump.len) {
+		if (nor_dump.done != done && !(nor_dump.done % SHOW_EVERY))
+			say("mcu: %lu / %lu\n", nor_dump.done, nor_dump.len);
+		console_hurry();
+		return true;
+	}
+	nor_end(true);
+	return false;
+}
+
+static void cmd_nor(const char *args)
+{
+	uint32_t off = 0, len = ADB_BIG_MAX;
+	if ((*args && !parse_u32(&args, &off)) || (*args && !parse_u32(&args, &len)) || *args ||
+	    !len || len > ADB_BIG_MAX || (off | len) % SWD_NOR_CHUNK || off > SWD_NOR_END - len) {
+		say("usage: mcu nor [offset] [bytes], multiples of %u, at most %u bytes\n",
+		    SWD_NOR_CHUNK, ADB_BIG_MAX);
+		return;
+	}
+	if (!log_open())
+		return;
+	struct adb_file *file = adb_fs_create(NOR_FILE, FILE_MODE);
+	if (!file || file->cap < len) {
+		if (file)
+			adb_fs_remove(file);
+		say("mcu: no room for %s\n", NOR_FILE);
+		session_close();
+		return;
+	}
+	pin(file);
+	nor_dump.file = file;
+	nor_dump.off = off;
+	nor_dump.len = len;
+	nor_dump.done = 0;
+	if (!nor_ask()) {
+		say("mcu: no link to the MCU\n");
+		nor_end(false);
+		return;
+	}
+	say("mcu: reading %lu bytes of the NOR from %08lx\n", len, off);
+	console_continue(nor_more);
+	console_hurry();
+}
+
 /* The firmware's console: what is typed is stored where it arrives and
  * passed on a byte at a time from the main loop. What was typed before
  * ctrl-] still goes, for as long as the firmware takes it within
@@ -974,6 +1096,8 @@ void mcu_command(const char *args, say_fn s)
 		cmd_peek(rest);
 	else if (IS("regs") && !*rest)
 		cmd_regs();
+	else if (IS("nor"))
+		cmd_nor(rest);
 	else
 		say("usage: mcu %s\n", MCU_USAGE);
 #undef IS

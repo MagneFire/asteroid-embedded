@@ -19,6 +19,9 @@
 #define SWD_BOX_FAULT_SEQ 52u
 #define SWD_BOX_FAULT_ACK 56u
 #define SWD_BOX_WATCHING  0x54575041u /* "APWT" */
+#define SWD_BOX_NOR       60u
+#define SWD_NOR_CHUNK     1024u
+#define SWD_NOR_END       0x1000000u
 
 typedef void (*swd_sink)(const char *s, size_t n, void *ctx);
 
@@ -39,6 +42,15 @@ const char *swd_box_log(const struct swd_link *l, const struct swd_box *b, bool 
 int swd_box_put(const struct swd_link *l, uint8_t c);
 /* The firmware's output so far to sink. */
 int swd_box_drain(const struct swd_link *l, swd_sink sink, void *ctx);
+/* The firmware is asked to read SWD_NOR_CHUNK bytes of the external NOR
+ * flash at off into its SRAM: -1 for no link, -3 for an offset off a
+ * chunk or past SWD_NOR_END. */
+int swd_box_nor_ask(const struct swd_link *link, uint32_t off);
+/* 1 while the chunk at off is not read yet, 0 with its address in SRAM
+ * in addr, -1 for no link, -3 for a chunk the firmware could not read. */
+int swd_box_nor_answer(const struct swd_link *link, uint32_t off, uint32_t *addr);
+/* Until this the firmware runs its main loop every ms for the next ask. */
+int swd_box_nor_stop(const struct swd_link *link);
 /* The firmware has a terminal attached while this is set. */
 int swd_box_attach(const struct swd_link *l, bool on);
 #endif

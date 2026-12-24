@@ -10,6 +10,7 @@
 #define BOX_IN_HEAD  16u
 #define BOX_OUT_TAIL 28u
 #define BOX_ATTACHED 40u
+#define NOR_ASK      0x4e000000u
 
 /* The log regions firmwares have had, console then fault record. */
 static const struct {
@@ -126,6 +127,29 @@ int swd_box_drain(const struct swd_link *l, swd_sink sink, void *ctx)
 		tail = (tail + 1) % SWD_BOX_OUT_SIZE;
 	}
 	return swd_write(l, SWD_BOX_BASE + BOX_OUT_TAIL, tail) ? -1 : 0;
+}
+
+int swd_box_nor_ask(const struct swd_link *link, uint32_t off)
+{
+	if (off % SWD_NOR_CHUNK || off >= SWD_NOR_END)
+		return -3;
+	return swd_write(link, SWD_BOX_BASE + SWD_BOX_NOR, NOR_ASK | off) ? -1 : 0;
+}
+
+int swd_box_nor_answer(const struct swd_link *link, uint32_t off, uint32_t *addr)
+{
+	if (swd_read(link, SWD_BOX_BASE + SWD_BOX_NOR, addr))
+		return -1;
+	if (*addr == (NOR_ASK | off))
+		return 1;
+	if (*addr % 4 || *addr < SWD_SRAM_BASE || *addr > SWD_SRAM_END - SWD_NOR_CHUNK)
+		return -3;
+	return 0;
+}
+
+int swd_box_nor_stop(const struct swd_link *link)
+{
+	return swd_write(link, SWD_BOX_BASE + SWD_BOX_NOR, 0);
 }
 
 int swd_box_attach(const struct swd_link *l, bool on)
