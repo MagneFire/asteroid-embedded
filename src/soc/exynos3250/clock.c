@@ -1,4 +1,4 @@
-/* As S-Boot set it until asked: a watchdog reset at a lowered voltage may not boot. */
+/* A reset puts S-Boot's voltage back first, a watchdog bite cannot. */
 #include <string.h>
 #include "asteroid.h"
 #include "console/console.h"
@@ -41,6 +41,8 @@ static uint8_t boot_sel, sel_now;
 static uint32_t boot_ema;
 static bool scaled, asleep, idle, stuck;
 static uint32_t changes, failures;
+
+static void scale(void);
 
 static bool wait_for(uint32_t reg, uint32_t mask, uint32_t want)
 {
@@ -231,6 +233,7 @@ void cpu_clock_scale_init(void)
 	sel_now = boot_sel;
 	now = fast = boot;
 	slow = cpu_opp_by_mhz(SLOW_MHZ);
+	scale();
 }
 
 static void scale(void)
