@@ -565,7 +565,7 @@ static uint16_t vddmax_mv, ibatmax_ma;
 static int32_t vddmax_delta_mv;
 static bool usb_present, fast_on, chg_done, chg_failed, resuming, eoc_active;
 static unsigned eoc_count, vbat_low_count;
-static uint32_t poll_ms, eoc_ms, arb_ms, done_ms;
+static uint32_t poll_t, eoc_t, arb_t, done_t;
 static bool arb_wait, done_wait;
 
 static void smbb_update(uint32_t addr, uint8_t mask, uint8_t val)
@@ -650,7 +650,7 @@ static void usb_changed(bool present)
 		pmic_write(USB_IMAX, USB_WALL_MA / 100);
 		smbb_update(BAT_IF_BATFET_CTRL4, 0xc0, 0);
 		eoc_active = true;
-		eoc_ms = time_ms();
+		eoc_t = time_ms();
 	} else {
 		smbb_update(USB_SUSP, BIT(0), 0);
 		pmic_write(USB_IMAX, 0);
@@ -783,7 +783,7 @@ void pmic_charger_configure(void)
 	vddmax_delta_mv = 0;
 	vddmax_set();
 	usb_changed(pmic_read(SMBB_USB + SMBB_RT_STS) & USB_RT_VALID);
-	poll_ms = time_ms();
+	poll_t = time_ms();
 
 	log_printf(
 		"charger: rev %02x boot %02x ctrl %02x vmax %u vsafe %u vbatdet %u imax %u isafe %u vinmin %u usb imax %u trim %u\n",
@@ -827,7 +827,7 @@ static void eoc_check(uint8_t chg, uint8_t bat)
 	fast_on = false;
 	vbatdet_bypass(false);
 	done_wait = true;
-	done_ms = time_ms();
+	done_t = time_ms();
 	eoc_active = false;
 }
 
@@ -846,9 +846,9 @@ void pmic_charger_limits(uint16_t vdd_mv, uint16_t ibat_ma)
 void pmic_charger_poll(uint32_t soc)
 {
 	uint32_t now = time_ms();
-	if (now - poll_ms < 1000)
+	if (now - poll_t < 1000)
 		return;
-	poll_ms = now;
+	poll_t = now;
 	uint8_t chg = pmic_read(SMBB_CHGR + SMBB_RT_STS),
 		bat = pmic_read(SMBB_BAT_IF + SMBB_RT_STS);
 	uint8_t usb = pmic_read(SMBB_USB + SMBB_RT_STS);
@@ -856,12 +856,12 @@ void pmic_charger_poll(uint32_t soc)
 	if (!!(usb & USB_RT_VALID) != usb_present)
 		usb_changed(usb & USB_RT_VALID);
 
-	if (done_wait && now - done_ms >= 2000) {
+	if (done_wait && now - done_t >= 2000) {
 		done_wait = false;
 		charge_enable(true);
 	}
 
-	if (arb_wait && now - arb_ms >= 1000) {
+	if (arb_wait && now - arb_t >= 1000) {
 		arb_wait = false;
 		if (!chg_done)
 			charge_enable(true);
@@ -870,7 +870,7 @@ void pmic_charger_poll(uint32_t soc)
 		charge_enable(false);
 		force_run_on_battery(true);
 		arb_wait = true;
-		arb_ms = now;
+		arb_t = now;
 	}
 
 	if (chg & CHGR_RT_FAILED) {
@@ -891,16 +891,16 @@ void pmic_charger_poll(uint32_t soc)
 				vbatdet_set(VDDMAX_MV - RESUME_DELTA_MV);
 			}
 			eoc_active = true;
-			eoc_ms = now;
+			eoc_t = now;
 			eoc_count = vbat_low_count = 0;
 		}
 	}
 	if (chg & CHGR_RT_TRICKLE)
 		chg_done = false;
 
-	if (!usb_present || now - eoc_ms < EOC_PERIOD_MS)
+	if (!usb_present || now - eoc_t < EOC_PERIOD_MS)
 		return;
-	eoc_ms = now;
+	eoc_t = now;
 	if (eoc_active && !done_wait && !arb_wait) {
 		eoc_check(chg, bat);
 		if (!eoc_active)
@@ -1040,12 +1040,12 @@ static int64_t cc_raw(void)
 int32_t pmic_battery_avg_ua(void)
 {
 	static int64_t last;
-	static uint32_t last_ms;
+	static uint32_t last_t;
 	int64_t cc = cc_raw();
-	uint32_t now = time_ms(), ms = now - last_ms;
+	uint32_t now = time_ms(), ms = now - last_t;
 	int64_t uas = (cc - last) * 542535 * 56 / 32764 * 10 / RSENSE_UOHM;
-	bool first = !last_ms;
+	bool first = !last_t;
 	last = cc;
-	last_ms = now;
+	last_t = now;
 	return first || !ms ? 0 : (int32_t)(uas * 1000 / ms);
 }
