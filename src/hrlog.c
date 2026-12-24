@@ -19,7 +19,7 @@ static struct saved {
 /* next_at and the readings are clock (RTC) times; the measurement's own
  * durations are on the monotonic clock, so a clock set from the phone
  * neither ends one early nor stretches it. */
-static uint32_t next_at, started_ms, interval, bare_since_ms;
+static uint32_t next_at, started_ms, last_interval_min, bare_since_ms;
 static bool measuring, bare;
 
 void hrlog_init(void)
@@ -84,9 +84,9 @@ bool hrlog_poll(uint32_t now_ms, uint32_t rtc, unsigned interval_min, uint32_t s
 	}
 	uint32_t slot = slot_after(rtc, interval_min);
 	/* First use, a new interval or the clock set back. */
-	if (!next_at || interval != interval_min || next_at > slot)
+	if (!next_at || last_interval_min != interval_min || next_at > slot)
 		next_at = slot;
-	interval = interval_min;
+	last_interval_min = interval_min;
 	if (!measuring && rtc >= next_at) {
 		measuring = true;
 		started_ms = now_ms;
