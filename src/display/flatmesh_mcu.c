@@ -1,13 +1,11 @@
 /* The Cortex-M build's backdrop (flatmesh_mcu.h). The mesh is the one
  * flatmesh.c draws at time 0, baked by
- * asteroid-embedded-notes/tools/ui-mcu/flatmesh.py. Each line fills with
- * the outer colour, then each triangle crossing the line's pixel centres
- * fills its run; shared edges are worked out from the same two corners
- * either side, so neighbours meet without gaps. Triangles come top
- * first: those a line crosses are kept in a list as the lines go down,
- * and it starts over when a line is above the last. */
+ * asteroid-embedded-notes/tools/ui-mcu/flatmesh.py. From one corner of
+ * the mesh down to the next, every line crosses the same edges in the
+ * same order, so these are only looked up at the corners. */
 /* The mesh is a third of a whole draw: -O2 takes 5 % more off it. */
 #pragma GCC optimize("O2")
+#include <stddef.h>
 #include "flatmesh_mcu.h"
 #include "ui/ui.h"
 #include "flatmesh_mcu_data.h"
@@ -40,18 +38,19 @@ static int screen_w, screen_h;
 /* Corners in 1/16 px. */
 static int16_t corners[FLATMESH_MCU_POINTS][2];
 
-/* Each triangle's corners and the slopes of its edges a-c, a-b and b-c in
- * 1/65536, so a line takes a multiply per edge and no divide. */
-static struct tri {
-	int16_t ax, ay, bx, by, cy;
-	int32_t slope_ac, slope_ab, slope_bc;
-} tris[FLATMESH_MCU_TRIANGLES];
-
 static uint16_t colors[FLATMESH_MCU_TRIANGLES], outer;
 static struct view mixed;
-static uint8_t crossing[FLATMESH_MCU_CROSSING + 4];
-static unsigned n_crossing, next;
-static int last_y;
+
+/* x at the last line, less a pixel's centre, and its change per line, in
+ * 1/65536 of 1/16 px, and the colour right of the edge. */
+struct edge {
+	int32_t x, step;
+	uint16_t color;
+};
+
+static struct edge edges[2 * FLATMESH_MCU_CROSSING];
+static unsigned n_edges;
+static int band_first, band_end, last_y;
 
 static struct view {
 	bool mesh;
@@ -81,13 +80,7 @@ void flatmesh_mcu_init(uint32_t width, uint32_t height)
 		corners[i][0] = (int16_t)(flatmesh_mcu_points[i][0] * screen_w * 16 / 8192);
 		corners[i][1] = (int16_t)(flatmesh_mcu_points[i][1] * screen_h * 16 / 8192);
 	}
-	for (int t = 0; t < FLATMESH_MCU_TRIANGLES; t++) {
-		const int16_t *a = corners[flatmesh_mcu_triangles[t][0]],
-			      *b = corners[flatmesh_mcu_triangles[t][1]],
-			      *c = corners[flatmesh_mcu_triangles[t][2]];
-		tris[t] = (struct tri){ a[0], a[1],        b[0],        b[1],
-					c[1], slope(a, c), slope(a, b), slope(b, c) };
-	}
+	band_first = band_end = 0;
 }
 
 static uint32_t rgb(struct ui_rgb c)
@@ -133,77 +126,87 @@ static void fill(uint16_t *p, int n, uint16_t c)
 		*(uint16_t *)q = c;
 }
 
-/* x in 1/16 px dy down from x along an edge of slope s. */
-static inline int along(int x, int32_t s, int dy)
+static void find_edges(int y)
 {
-	return x + (int)(((int64_t)s * dy) >> 16);
+	struct run {
+		/* Its two edges from top to bottom, the left one first. */
+		const int16_t *edge[2][2];
+		uint16_t color;
+	} runs[FLATMESH_MCU_CROSSING];
+
+	/* By their middle halfway down, with the index in the low byte. */
+	int32_t order[FLATMESH_MCU_CROSSING];
+	int n_runs = 0, top = (y - view.dy) * 16 + 8, end = INT16_MAX;
+	for (int i = 0; i < FLATMESH_MCU_POINTS; i++)
+		if (corners[i][1] > top && corners[i][1] < end)
+			end = corners[i][1];
+	for (int i = 0; i < FLATMESH_MCU_TRIANGLES && n_runs < FLATMESH_MCU_CROSSING; i++) {
+		const int16_t *high = corners[flatmesh_mcu_triangles[i][0]],
+			      *middle = corners[flatmesh_mcu_triangles[i][1]],
+			      *low = corners[flatmesh_mcu_triangles[i][2]];
+		if (high[1] > top)
+			break;
+		if (low[1] <= top)
+			continue;
+		const int16_t *from = middle[1] <= top ? middle : high;
+		const int16_t *until = middle[1] <= top ? low : middle;
+		int down = top + end;
+		int across = 2 * high[0] +
+			     (low[0] - high[0]) * (down - 2 * high[1]) / (low[1] - high[1]);
+		int other = 2 * from[0] +
+			    (until[0] - from[0]) * (down - 2 * from[1]) / (until[1] - from[1]);
+		runs[n_runs] =
+			across > other ?
+				(struct run){ { { from, until }, { high, low } }, colors[i] } :
+				(struct run){ { { high, low }, { from, until } }, colors[i] };
+		int32_t key = (across + other) * 256 + n_runs;
+		int place = n_runs++;
+		for (; place && order[place - 1] > key; place--)
+			order[place] = order[place - 1];
+		order[place] = key;
+	}
+	n_edges = 0;
+	const int16_t *const *last = NULL;
+	for (int i = 0; i < n_runs; i++) {
+		const struct run *run = &runs[order[i] & 0xff];
+		for (int side = 0; side < 2; side++) {
+			const int16_t *const *edge = run->edge[side];
+			uint16_t color = side ? outer : run->color;
+			if (!side && last && last[0] == edge[0] && last[1] == edge[1]) {
+				edges[n_edges - 1].color = color;
+				continue;
+			}
+			int32_t along = slope(edge[0], edge[1]);
+			edges[n_edges++] = (struct edge){ (edge[0][0] + view.dx * 16 + 7) * 65536 +
+								  along * (top - edge[0][1]),
+							  (int32_t)((uint32_t)along * 16), color };
+			last = edge;
+		}
+	}
+	band_first = y;
+	band_end = view.dy + ((end + 7) >> 4);
+	last_y = y;
 }
 
-/* The runs are put in order of x, and the list in that order for the
- * next line, where it mostly still holds. */
 static void mesh_line(uint16_t *px, int y, int x0, int w)
 {
-	/* from in the high half, so runs compare as one number. */
-	uint32_t runs[sizeof(crossing)];
-	uint8_t ids[sizeof(crossing)], rest[sizeof(crossing)];
-	unsigned n = 0, n_rest = 0, i = 0;
-	int fy = (y - view.dy) * 16 + 8, ox = view.dx * 16 + 7 - x0 * 16;
-	if (y < last_y)
-		n_crossing = next = 0;
-	last_y = y;
-	for (;;) {
-		unsigned k;
-		if (i < n_crossing)
-			k = crossing[i++];
-		else if (next < FLATMESH_MCU_TRIANGLES && tris[next].ay <= fy)
-			k = next++;
-		else
-			break;
-		const struct tri *t = &tris[k];
-		if (t->cy <= fy || n + n_rest == sizeof(crossing))
-			continue;
-		int l = along(t->ax, t->slope_ac, fy - t->ay);
-		int right = fy < t->by ? along(t->ax, t->slope_ab, fy - t->ay) :
-					 along(t->bx, t->slope_bc, fy - t->by);
-		if (l > right) {
-			int s = l;
-			l = right;
-			right = s;
-		}
-		int from = (l + ox) >> 4, to = (right + ox) >> 4;
-		from = from < 0 ? 0 : from;
-		to = to > w ? w : to;
-		if (from >= to) {
-			rest[n_rest++] = (uint8_t)k;
-			continue;
-		}
-		uint32_t key = (uint32_t)from << 16 | (uint32_t)to;
-		unsigned j = n++;
-		for (; j && runs[j - 1] > key; j--) {
-			runs[j] = runs[j - 1];
-			ids[j] = ids[j - 1];
-		}
-		runs[j] = key;
-		ids[j] = (uint8_t)k;
-	}
+	if (y < band_first || y >= band_end)
+		find_edges(y);
+	uint32_t down = (uint32_t)(y - last_y);
 	int x = 0;
-	for (unsigned k = 0; k < n; k++) {
-		int from = (int)(runs[k] >> 16), to = (int)(runs[k] & 0xffff);
-		if (from < x)
-			from = x;
-		if (from > x)
-			fill(px + x, from - x, outer);
-		if (to > from) {
-			fill(px + from, to - from, colors[ids[k]]);
-			x = to;
+	uint16_t color = outer;
+	last_y = y;
+	for (struct edge *edge = edges; edge < edges + n_edges; edge++) {
+		edge->x = (int32_t)((uint32_t)edge->x + (uint32_t)edge->step * down);
+		int end = (edge->x >> 20) - x0;
+		end = end > w ? w : end;
+		if (end > x) {
+			fill(px + x, end - x, color);
+			x = end;
 		}
-		crossing[k] = ids[k];
+		color = edge->color;
 	}
-	if (w > x)
-		fill(px + x, w - x, outer);
-	for (unsigned k = 0; k < n_rest; k++)
-		crossing[n + k] = rest[k];
-	n_crossing = n + n_rest;
+	fill(px + x, w - x, color);
 }
 
 void ui_line_under(uint32_t y, uint32_t x, uint32_t w, uint16_t *rgb565)
@@ -328,7 +331,7 @@ bool flatmesh_mcu_draw(unsigned panel, const struct backdrop *b, bool whole)
 	if (v.mesh != view.mesh || v.dx != view.dx || v.dy != view.dy || v.shade != view.shade ||
 	    recolored) {
 		view = v;
-		n_crossing = next = 0;
+		band_end = band_first;
 		whole = true;
 	}
 	struct ind now[4 + DOTS];
