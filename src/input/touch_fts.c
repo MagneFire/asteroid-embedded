@@ -267,7 +267,7 @@ static bool fts_poll(struct touch *t)
 static void fts_stats(uint32_t *att, uint32_t *err)
 {
 	*att = attentions;
-	*err = errors;
+	*err = errors + stalls;
 }
 
 /* Both supplies and the switch line, then a reset pulse (low for 6 ms);

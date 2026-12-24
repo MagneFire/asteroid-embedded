@@ -486,7 +486,7 @@ static bool hx852x_poll(struct touch *t)
 static void hx852x_stats(uint32_t *att, uint32_t *err)
 {
 	*att = attentions;
-	*err = errors + dropped;
+	*err = errors + dropped + stalls;
 }
 
 static bool hx852x_init(void)

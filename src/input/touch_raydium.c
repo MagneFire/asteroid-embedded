@@ -423,7 +423,7 @@ static bool raydium_poll(struct touch *t)
 static void raydium_stats(uint32_t *att, uint32_t *err)
 {
 	*att = attentions;
-	*err = errors + dropped;
+	*err = errors + dropped + stalls;
 }
 
 static void power_on(void)
