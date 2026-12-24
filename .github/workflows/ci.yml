@@ -123,6 +123,10 @@ jobs:
       - run: just lint-ui ${{ matrix.soc }}
       - if: matrix.soc == 'qcom'
         run: just test-ui
+      - if: matrix.soc == 'qcom'
+        run: just lint-textbench
+      - if: matrix.soc == 'apollo3'
+        run: just ramtest
       - name: Size
         run: |
           {
