@@ -3,7 +3,7 @@
 #include "soc/max77836.h"
 
 #define BUS      0
-#define BUS_HZ   100000
+#define BUS_HZ   400000
 #define SDA      GPD1(0)
 #define SCL      GPD1(1)
 #define I2C_FUNC 2
