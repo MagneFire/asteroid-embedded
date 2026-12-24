@@ -21,9 +21,9 @@ SECTIONS
         *(.text.*draw_functions24draw_distance_field_line*Rgb565Pixel*)
         *(.text.*draw_functions17draw_clipped_line* .text.*draw_functions20draw_line_with_clips*)
         *(.text.*11premultiply* .text.*11blend_slice* .text.*12SceneTexture11source_size*)
-        *(.text.*11asteroid_ui3arc*5cover*)
         *(.text.memcpy .text.*embedded_alloc4tlsf* .text.*4rlsf4tlsf*)
         *(.text.ui_draw)
+        *(.text.*11asteroid_ui3arc*4Band* .text.*11asteroid_ui3arc5blend .text.*4sqrt5sqrtf)
         *(.text*)
         *(.rodata*)
         . = ALIGN(4);

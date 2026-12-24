@@ -1,5 +1,6 @@
 // Slint user interface for the firmware: heap, panic path and the C API (see src/ui/ui.h).
 #![no_std]
+#![cfg_attr(optimize_attribute, feature(optimize_attribute))]
 
 extern crate alloc;
 // The simulator takes std's panic handler; on macOS a dependency links std already, on Linux none
