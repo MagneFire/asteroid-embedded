@@ -13,7 +13,6 @@
 #define SPURIOUS          0xffffff80u
 
 static void (*handlers[IRQ_COUNT])(void);
-static uint32_t spurious;
 const uint32_t *irq_frame;
 volatile unsigned irq_last;
 
@@ -77,9 +76,7 @@ void irq_handler(const uint32_t *frame)
 {
 	irq_frame = frame;
 	uint32_t sir = readl(INTC_SIR_IRQ);
-	if (sir & SPURIOUS)
-		spurious++;
-	else {
+	if (!(sir & SPURIOUS)) {
 		unsigned id = sir & 0x7f;
 		irq_last = id;
 		depth++;

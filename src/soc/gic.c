@@ -23,7 +23,6 @@
 #endif
 static void (*handlers[GIC_MAX_IRQ])(void);
 static unsigned nirq;
-static uint32_t spurious;
 const uint32_t *irq_frame;
 volatile unsigned irq_last;
 
@@ -157,10 +156,8 @@ void irq_handler(const uint32_t *frame)
 	irq_frame = frame;
 	uint32_t iar = readl(GICC_IAR);
 	unsigned id = iar & 0x3ff;
-	if (id >= 1020) {
-		spurious++;
+	if (id >= 1020)
 		return;
-	}
 	irq_last = id;
 	depth++;
 	if (id < nirq && handlers[id])

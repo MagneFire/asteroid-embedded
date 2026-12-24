@@ -3,7 +3,6 @@
 #include "asteroid.h"
 
 static void (*handlers[IRQ_COUNT])(void);
-static uint32_t stray;
 volatile unsigned irq_last;
 const uint32_t *irq_frame;
 
@@ -68,8 +67,6 @@ void irq_handler(uint32_t exc, const uint32_t *frame)
 		irq_last = id;
 	if (exc >= 16 && id < IRQ_COUNT && handlers[id])
 		handlers[id]();
-	else if (exc >= 16 && id < IRQ_COUNT) {
+	else if (exc >= 16 && id < IRQ_COUNT)
 		writel(BIT(id), NVIC_ICER(0));
-		stray++;
-	}
 }
