@@ -104,10 +104,18 @@ fn edges(shapes: &[Outline]) -> Vec<(Pt, Pt)> {
             if len == 0.0 {
                 continue;
             }
-            let m = ((a.0 + b.0) / 2.0, (a.1 + b.1) / 2.0);
             let (nx, ny) = (-(b.1 - a.1) / len * 0.02, (b.0 - a.0) / len * 0.02);
-            if inside(shapes, (m.0 + nx, m.1 + ny)) != inside(shapes, (m.0 - nx, m.1 - ny)) {
-                out.push((a, b));
+            // In pieces: an edge can be within the union for part of its length only.
+            let count = steps(len);
+            let along = |i: usize| {
+                let part = i as f32 / count as f32;
+                (a.0 + (b.0 - a.0) * part, a.1 + (b.1 - a.1) * part)
+            };
+            for (from, to) in (0..count).map(|i| (along(i), along(i + 1))) {
+                let (x, y) = ((from.0 + to.0) / 2.0, (from.1 + to.1) / 2.0);
+                if inside(shapes, (x + nx, y + ny)) != inside(shapes, (x - nx, y - ny)) {
+                    out.push((from, to));
+                }
             }
         }
     }
