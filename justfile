@@ -147,6 +147,9 @@ _beluga-write cmd image: _beluga-swdtool
     {{adb}} push {{image}} /tmp/mcu-image
     {{adb}} shell '{{beluga_quiet}}; /tmp/swdtool {{cmd}} /tmp/mcu-image; status=$?; {{beluga_resume}}; exit $status'
 
+# Everything to run before a merge
+check: lint test test-ui default (build "apollo3") ramtest sim-check
+
 # Check Python, format strings, C formatting and the Rust UI
 lint: lint-src (lint-ui "qcom") (lint-ui "omap3") (lint-ui "bcm23550") (lint-ui "exynos3250") (lint-ui "apollo3") lint-textbench
 

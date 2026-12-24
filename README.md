@@ -118,6 +118,7 @@ adb shell mcu shell            # interactive MCU console, ctrl-] to leave
 ## Testing & development
 
 ```sh
+just check      # everything to run before a merge
 just test       # host unit tests (drivers, parsers, GPU, adb, console, apps)
 just lint       # ruff, fmtcheck, clang-format, cargo fmt, clippy
 just format     # format C, Python, and Rust in place
