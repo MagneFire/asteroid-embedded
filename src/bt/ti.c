@@ -90,7 +90,7 @@ void bt_tx_activity(void)
 		}
 	}
 	if (chip != AWAKE) {
-		wake_failures++;
+		log_printf("bt: the chip did not wake, %lu times so far\n", ++wake_failures);
 		chip = AWAKE;
 	}
 }
