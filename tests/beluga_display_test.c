@@ -158,8 +158,7 @@ static const uint8_t id_46[3] = { 0x09, 0x80, 0x01 }, id_41[3] = { 0x01, 0x80, 0
 /* A reset: the driver and the board start over, the store stays. */
 static void boot(const uint8_t *id, bool sleep_reads, bool ap_has_it)
 {
-	started = panel_on = panel_asleep = idle = lost = lent = unread = reads_work = powered =
-		false;
+	panel_on = panel_asleep = idle = lost = lent = unread = reads_work = powered = false;
 	level = 0xff;
 	board = &board_beluga;
 	panel_id = id;

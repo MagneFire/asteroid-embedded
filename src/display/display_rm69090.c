@@ -46,9 +46,9 @@ struct fb fb;
 
 static uint8_t chunk[2][CHUNK] __attribute__((aligned(4)));
 static unsigned fill, filled;
-static bool started, panel_on, panel_asleep, idle, lost, lent, powered;
+static bool panel_on, panel_asleep, idle, lost, lent, powered;
 static uint8_t level = 0xff;
-static uint32_t frames, waits, timeouts, errors;
+static uint32_t frames, waits, timeouts, errors, errors_told;
 static uint16_t win_x, win_y, win_w, win_h, next_y;
 static enum rm69090_framing framing;
 static void (*idle_hook)(void);
@@ -319,7 +319,7 @@ bool display_init(void)
 		fb.width = board->panel.width;
 		fb.height = fb.panel_height = board->panel.height;
 		let_go_all();
-		started = panel_asleep = true;
+		panel_asleep = true;
 		log_printf("display: %lux%lu on spi%u, left to the AP\n", fb.width, fb.height, BUS);
 		return true;
 	}
@@ -329,7 +329,6 @@ bool display_init(void)
 	fb.width = board->panel.width;
 	fb.height = fb.panel_height = board->panel.height;
 	reads_work = mode_has(MODE_SLEEP_OUT);
-	started = true;
 	panel_asleep = false;
 	log_printf(
 		"display: %lux%lu on spi%u at %lu Hz, id read %02x%02x %02x%02x %02x%02x at %lu Hz %s, reads %s, "
@@ -547,6 +546,10 @@ void display_sleep(void)
 	if (panel_on)
 		stop();
 	panel_asleep = true;
+	if (errors != errors_told) {
+		log_printf("display: %lu SPI errors so far\n", errors);
+		errors_told = errors;
+	}
 }
 
 /* On, but dark until display_show, so a new picture is there first. */
