@@ -82,6 +82,10 @@
 #define SCLK_FIMD_MAX_HZ  50000000u
 #define PMU_LCD0_CONFIG   (PMU_BASE + 0x3c80u)
 #define PMU_LCD0_STATUS   (PMU_BASE + 0x3c84u)
+#define PMU_LCD0_OPTION   (PMU_BASE + 0x3c88u)
+#define PMU_LCD0_CLKSTOP  (PMU_BASE + 0x1150u)
+#define PMU_LCD0_RESET    (PMU_BASE + 0x1170u)
+#define LCD0_OPTION_STOCK 2u
 #define PD_ON             7u
 #define PD_US             10000u
 /* Two clocks a pixel at twice 60 frames a second, so a frame is out well before the next TE. */
@@ -122,6 +126,7 @@
 
 #define TE_TIMEOUT_US      100000u
 #define FRAME_TIMEOUT_US   50000u
+#define FRAME_OUT_US       5000u
 #define MISSES_MAX         3u
 #define RESTART_GAP_MS     1000u
 #define RESTART_GAP_MAX_MS 64000u
@@ -177,10 +182,11 @@ static uint32_t vclk_bits, sclk_hz, vclk_hz;
 struct fb fb;
 bool display_panel_kept;
 static bool started, powered, panel_asleep = true, idle, resting, link, esd_on, fresh;
-static volatile bool kicked, armed, esd;
+static bool parked, updating;
+static volatile bool kicked, armed, esd, pushed;
 static unsigned misses, te_misses;
 static volatile uint32_t te_edges;
-static uint32_t frames, waits, timeouts, kicked_at, armed_at;
+static uint32_t frames, waits, timeouts, kicked_at, armed_at, park_timeouts;
 static uint32_t restart_t, restart_gap, shown_t;
 static uint8_t level = 255, rev, white = 0xff;
 static const uint8_t *gamma_sent;
@@ -281,6 +287,8 @@ static bool done(void)
 static void trigger(void)
 {
 	writel(INT_I80_PENDING, VIDINTCON1);
+	dsim_frame_begin();
+	pushed = true;
 	writel(readl(TRIGCON) | TRGMODE_ENABLE | SWTRGCMD, TRIGCON);
 	armed = false;
 	kicked = true;
@@ -461,6 +469,9 @@ static void fimd_start(void)
 static bool lcd0_power(bool on)
 {
 	uint32_t want = on ? PD_ON : 0;
+	writel(LCD0_OPTION_STOCK, PMU_LCD0_OPTION);
+	writel(0, PMU_LCD0_CLKSTOP);
+	writel(0, PMU_LCD0_RESET);
 	writel(want, PMU_LCD0_CONFIG);
 	uint32_t t0 = time_us();
 	while ((readl(PMU_LCD0_STATUS) & PD_ON) != want)
@@ -664,6 +675,43 @@ static void stop(void)
 	link_down();
 	powered = false;
 	resting = false;
+	parked = updating = false;
+}
+
+static void park(void)
+{
+	if (parked || !powered || panel_asleep || !idle || !link)
+		return;
+	if (pushed && !dsim_frame_sent(FRAME_OUT_US))
+		log_printf("display: frame not out before parking\n");
+	if (updating && timeouts != park_timeouts)
+		log_printf("display: update before parking had %lu timeouts\n",
+			   timeouts - park_timeouts);
+	pushed = updating = false;
+	te_wait(false);
+	esd_watch(false);
+	link_down();
+	parked = resting = true;
+}
+
+/* Only the link: the panel is still in idle mode with its picture, so no reset or settings. */
+static void unpark(void)
+{
+	if (!parked)
+		return;
+	parked = false;
+	updating = true;
+	park_timeouts = timeouts;
+	if (!link_up()) {
+		log_printf("display: link not up after parking\n");
+		stop();
+		return;
+	}
+	dsim_hs(true);
+	resting = false;
+	/* Like stock, nothing while parked counts as ESD; one held back by the restart gap stays. */
+	if (!esd)
+		esd_watch(true);
 }
 
 static void show(void)
@@ -741,6 +789,7 @@ bool display_init(void)
 bool display_rest(void)
 {
 	frame_wait();
+	park();
 	if (powered && !resting && idle) {
 		dsim_hs(false);
 		resting = true;
@@ -750,6 +799,7 @@ bool display_rest(void)
 
 void display_active(void)
 {
+	unpark();
 	if (!resting || !powered)
 		return;
 	dsim_hs(true);
@@ -760,6 +810,7 @@ static void flip(bool touched)
 {
 	if (!started || panel_asleep)
 		return;
+	unpark();
 	/* The tearing signal may not run in idle mode or with the display off. */
 	if (!powered || esd || (te_misses >= MISSES_MAX && esd_on && !idle))
 		recover();
@@ -838,6 +889,7 @@ void display_idle(bool on)
 	}
 	run(idle_off, ARRAY_SIZE(idle_off));
 	idle = false;
+	updating = false;
 	te_misses = 0;
 	gamma_sent = NULL;
 	brightness_apply();
@@ -870,6 +922,8 @@ void display_show(void)
 	if (!powered || panel_asleep)
 		return;
 	display_active();
+	if (!powered)
+		return;
 	frame_wait();
 	show();
 }

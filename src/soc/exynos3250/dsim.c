@@ -217,6 +217,20 @@ static void lane_idle(void)
 		;
 }
 
+void dsim_frame_begin(void)
+{
+	if (live())
+		writel(INT_FRAME_DONE, INTSRC);
+}
+
+bool dsim_frame_sent(uint32_t timeout_us)
+{
+	if (!live() || !wait_set(INTSRC, INT_FRAME_DONE, timeout_us))
+		return false;
+	lane_idle();
+	return true;
+}
+
 static int header(uint32_t h)
 {
 	if (!wait_set(FIFOCTRL, FIFO_HEADER_EMPTY, HEADER_US))
