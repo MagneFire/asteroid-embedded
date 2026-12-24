@@ -60,8 +60,6 @@ void fault_handler(uint32_t exc, const uint32_t *frame, const uint32_t *high)
 	reboot();
 }
 
-extern const uint32_t *irq_frame;
-
 /* The watchdog barked: the main loop has not fed it for a while but
  * interrupts still run. The interrupted pc is where it is stuck. */
 void wdt_bark_handler(void)

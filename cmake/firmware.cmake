@@ -72,7 +72,7 @@ include(cmake/common.cmake)
 
 set(FIRMWARE_SRCS ${SRCS} ${SOC_SRCS})
 set(WARN -Werror -Wmissing-prototypes -Wshadow -Wstrict-prototypes -Wold-style-definition -Wvla -Wdouble-promotion
-         -Wwrite-strings -Wpointer-arith -Wstrict-aliasing=2 -Wundef)
+         -Wwrite-strings -Wpointer-arith -Wstrict-aliasing=2 -Wundef -Wmissing-variable-declarations)
 set(OWN_C_SRCS ${FIRMWARE_SRCS} src/soc/apollo3/ramtest.c)
 list(FILTER OWN_C_SRCS INCLUDE REGEX ^src/.*\\.c$)
 set_source_files_properties(${OWN_C_SRCS} PROPERTIES COMPILE_OPTIONS "${WARN}")

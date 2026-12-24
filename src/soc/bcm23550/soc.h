@@ -219,6 +219,7 @@ void gic_restore(void);
 uint32_t dormant_suspend(void);
 void dormant_entry(void);
 void secondary_park(void);
+extern volatile uint32_t secondary_parked[16], secondary_ctl[16];
 uint32_t sec_call(uint32_t service, uint32_t *exit_code);
 
 /* The ids regulator_on takes. */

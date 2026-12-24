@@ -20,6 +20,11 @@ struct console_command {
 	void (*fn)(const char *args);
 };
 
+extern const struct console_command system_commands[], display_commands[], power_commands[],
+	hw_commands[], bt_commands[], storage_commands[], hub_commands[], app_commands[],
+	sgx_commands[];
+extern const struct console_command *const soc_commands[];
+
 /* A command's output, and the parsing the commands share. */
 void console_say(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 const char *console_skip_spaces(const char *p);

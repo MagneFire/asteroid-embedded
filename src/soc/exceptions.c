@@ -92,8 +92,6 @@ void exception_handler(uint32_t type, uint32_t *frame)
 
 /* The watchdog barked: the main loop has not fed it for a while but
  * interrupts still run. The interrupted pc is where it is stuck. */
-extern const uint32_t *irq_frame;
-
 void wdt_bark_handler(void)
 {
 	reboot_for_fault = true;

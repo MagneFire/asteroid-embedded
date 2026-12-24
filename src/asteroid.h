@@ -245,6 +245,7 @@ bool in_irq(void); /* true inside an interrupt handler */
 #define IRQ_LAST_GPIO 0x1000u
 #define IRQ_LAST_MPM  0x2000u
 extern volatile unsigned irq_last;
+extern const uint32_t *irq_frame;
 void timer_init(void);
 void timer_resume(void);
 uint32_t time_ms(void);

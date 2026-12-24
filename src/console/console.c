@@ -147,10 +147,6 @@ static const struct console_command last_commands[] = {
 	{ 0 },
 };
 
-extern const struct console_command system_commands[], display_commands[], power_commands[],
-	hw_commands[], bt_commands[], storage_commands[], hub_commands[], app_commands[];
-extern const struct console_command *const soc_commands[];
-
 /* In the order help lists them: the SoC's own commands after the common ones. */
 static const struct console_command *const common_groups[] = {
 	first_commands, system_commands,  display_commands, power_commands, hw_commands,

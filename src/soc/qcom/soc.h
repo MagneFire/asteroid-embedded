@@ -189,6 +189,7 @@ enum spm_mode {
 void spm_cpu_mode(enum spm_mode mode);
 void cpu_resume(void);
 uint64_t timer_deadline(void);
+extern uint32_t suspend_handoff_lock;
 uint32_t gic_cpu_save(void);
 void gic_cpu_restore(uint32_t ppis);
 void spmi_init(void);

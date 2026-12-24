@@ -10,7 +10,6 @@
 #define SAMPLES PROF_SAMPLES
 #define SHOWN   256
 
-extern const uint32_t *irq_frame;
 static uint32_t pcs[SAMPLES];
 static volatile uint32_t taken, wanted;
 
