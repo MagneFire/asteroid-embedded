@@ -57,7 +57,8 @@ struct uart {
 	uint32_t rx, tx, overruns, dropped;
 };
 
-static struct uart uarts[2] = { { .base = UART1_BASE }, { .base = UART2_BASE } };
+static const uint32_t bases[2] = { UART1_BASE, UART2_BASE };
+static struct uart uarts[2];
 
 static struct uart *get(unsigned n)
 {
@@ -148,6 +149,7 @@ int uart_init(unsigned n, unsigned first_gpio, unsigned func, uint32_t baud, boo
 	if (n < 1 || n > 2)
 		return -1;
 	struct uart *u = &uarts[n - 1];
+	u->base = bases[n - 1];
 	clock_enable(CM_CORE, n == 1 ? CORE_UART1 : CORE_UART2, true);
 	irq_mask(n == 1 ? IRQ_UART1 : IRQ_UART2);
 	wr(u, SYSC, BIT(1));
