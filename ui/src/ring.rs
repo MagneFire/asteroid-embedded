@@ -144,16 +144,29 @@ pub fn paint(line: usize, start: usize, buf: &mut [Rgb565Pixel]) {
         if (py - segment.y).abs() > reach {
             continue;
         }
-        let middle = s.cx + s.dx + segment.x;
-        let from = ((middle - reach).max(0.0) as usize).max(start);
-        let to = ((middle + reach).max(0.0) as usize + 1).min(end);
+        // How far past each side, towards the other: at the centre and how it changes per pixel.
+        let sides = [
+            (segment.from.0 * py, -segment.from.1),
+            (-segment.to.0 * py, segment.to.1),
+        ];
+        // The pixels of the line between both sides, and one more for the rounding.
+        let (mut left, mut right) = (segment.x - reach, segment.x + reach);
+        for (past, step) in sides {
+            let edge = (-0.5 - past) / step;
+            if step > 0.001 {
+                left = left.max(edge - 1.0);
+            } else if step < -0.001 {
+                right = right.min(edge + 1.0);
+            }
+        }
+        let middle = s.cx + s.dx;
+        let from = ((middle + left).max(0.0) as usize).max(start);
+        let to = ((middle + right).max(0.0) as usize + 1).min(end);
         for x in from..to {
             let px = x as f32 + 0.5 - s.dx - s.cx;
             let r = sqrt(px * px + py * py);
             let band = (r - s.inner).min(s.outer - r);
-            // How far past each side, towards the other.
-            let within = (segment.from.0 * py - segment.from.1 * px)
-                .min(segment.to.1 * px - segment.to.0 * py);
+            let within = (sides[0].0 + sides[0].1 * px).min(sides[1].0 + sides[1].1 * px);
             let cover = (band.min(within) + 0.5).clamp(0.0, 1.0);
             if cover > 0.0 {
                 blend(&mut buf[x - start], color, cover * opacity);
