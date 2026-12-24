@@ -56,14 +56,15 @@ void cpu_idle(bool deep)
 		deep = false;
 		kept_light++;
 	}
-	__asm__ volatile("cpsid i" ::: "memory");
+	irq_disable();
 	/* The main loop's tick can be a second away, past the link's
 	 * deadlines. */
 	timer_wake_within(link_next_ms());
+	bool stay = sched_pending() || gpio_irq_taken;
 	if (spin) {
-		while (!sched_pending() && !(readl(NVIC_ISPR(0)) & readl(NVIC_ISER(0))))
+		while (!stay && !(readl(NVIC_ISPR(0)) & readl(NVIC_ISER(0))))
 			;
-	} else if (!sched_pending()) {
+	} else if (!stay) {
 		if (deep) {
 			buck_lift();
 			writel(readl(SCB_SCR) | SCR_SLEEPDEEP, SCB_SCR);
@@ -75,7 +76,8 @@ void cpu_idle(bool deep)
 			deep_sleeps++;
 		}
 	}
-	__asm__ volatile("cpsie i" ::: "memory");
+	irq_enable();
+	gpio_irq_taken = false;
 }
 
 void cpu_idle_limit(enum idle_level level)

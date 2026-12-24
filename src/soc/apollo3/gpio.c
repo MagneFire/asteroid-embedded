@@ -30,6 +30,7 @@
 #define CFG_OUT(m) ((m) << 1)
 #define CFG_INTD   BIT(3)
 
+volatile bool gpio_irq_taken;
 static void (*handlers[GPIO_COUNT])(unsigned n);
 
 static void put(uint32_t reg, unsigned shift, uint32_t mask, uint32_t v)
@@ -123,6 +124,7 @@ uint32_t gpio_raw_config(unsigned n)
 
 static void gpio_irq(void)
 {
+	gpio_irq_taken = true;
 	for (unsigned bank = 0; bank < 2; bank++) {
 		unsigned p0 = bank * 32;
 		uint32_t st = readl(INTSTAT(p0)) & readl(INTEN(p0));
