@@ -455,7 +455,7 @@ static void lk_asked(uint32_t now)
 	lk_t = now;
 }
 
-static void watch_key(uint32_t now)
+static void device_key_poll(uint32_t now)
 {
 	if (off || !ap_has_panel || switching || !power_key())
 		key_held = false;
@@ -590,7 +590,7 @@ void companion_pass(void)
 		reply_to = -1;
 		link_poll();
 	}
-	watch_key(now);
+	device_key_poll(now);
 	/* A report is queued after these, so that reports do not keep
 	 * them waiting. */
 	settle(now);

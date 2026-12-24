@@ -142,7 +142,7 @@ static struct {
 /* The calibration lasts for the boot, as the vendor's. */
 static struct compass compass;
 static struct fusion fusion;
-static bool compass_ready, field_new, watch_compass;
+static bool compass_ready, field_new, device_compass;
 static float field[3];
 static int field_accuracy = -1;
 static uint32_t compass_t, compass_due, field_t;
@@ -212,14 +212,14 @@ static uint32_t period(int i)
 
 /* The watch's vote counts only while it has the panel: the AP may be
  * using the bus, and a power off takes the hub down. */
-static bool watch_on(void)
+static bool device_compass_on(void)
 {
-	return watch_compass && !lent;
+	return device_compass && !lent;
 }
 
 static unsigned compass_users(void)
 {
-	return kept.subs[MAG].on + kept.subs[ORIENT].on + watch_on();
+	return kept.subs[MAG].on + kept.subs[ORIENT].on + device_compass_on();
 }
 
 static bool compass_on(void)
@@ -229,7 +229,7 @@ static bool compass_on(void)
 
 static bool orient_on(void)
 {
-	return kept.subs[ORIENT].on || watch_on();
+	return kept.subs[ORIENT].on || device_compass_on();
 }
 
 static uint32_t gyro_period(void)
@@ -276,9 +276,9 @@ static void compass_start(uint32_t now);
 
 /* The watch's vote coming into effect, after it changed or the panel
  * came back. */
-static void watch_started(bool was)
+static void device_compass_started(bool was)
 {
-	if (!watch_on() || was)
+	if (!device_compass_on() || was)
 		return;
 	if (!kept.subs[ORIENT].on)
 		fusion_init(&fusion);
@@ -288,10 +288,10 @@ static void watch_started(bool was)
 
 void sns_lend(bool to_ap)
 {
-	bool was = watch_on();
+	bool was = device_compass_on();
 	lent = to_ap;
 	share();
-	watch_started(was);
+	device_compass_started(was);
 }
 
 void sns_chips_off(void)
@@ -347,7 +347,7 @@ static void activate(int i, bool on)
 	} else if (i == TILT) {
 		seen_tilts = hub_tilts();
 		tilt_owed = false;
-	} else if (i == ORIENT && !watch_on())
+	} else if (i == ORIENT && !device_compass_on())
 		fusion_init(&fusion);
 	if ((i == MAG || i == ORIENT) && on && compass_users() == 1)
 		compass_start(now);
@@ -356,18 +356,18 @@ static void activate(int i, bool on)
 
 void sns_compass(bool on)
 {
-	if (watch_compass == on)
+	if (device_compass == on)
 		return;
-	bool was = watch_on();
-	watch_compass = on;
+	bool was = device_compass_on();
+	device_compass = on;
 	share();
-	watch_started(was);
+	device_compass_started(was);
 }
 
 int sns_heading(float *degrees)
 {
 	float out[3];
-	if (!watch_on() || field_accuracy < 0 || time_ms() - field_t > FIELD_STALE_MS ||
+	if (!device_compass_on() || field_accuracy < 0 || time_ms() - field_t > FIELD_STALE_MS ||
 	    !fusion_angles(&fusion, out))
 		return -1;
 	*degrees = out[0];
@@ -834,7 +834,7 @@ void sns_status(say_fn say)
 		if (kept.subs[i].on)
 			say("sensors: %s every %lu ms, latency %lu ms\n", names[i], period(i),
 			    kept.subs[i].latency_ms);
-	if (watch_compass)
+	if (device_compass)
 		say("sensors: compass on for the watch%s\n", lent ? ", held while lent" : "");
 	say("sensors: %lu commands (%lu bad), %lu flushes, %lu events in %lu reports of up to %u, %lu dropped, "
 	    "%u waiting; AP clock %s\n",

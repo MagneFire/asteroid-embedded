@@ -44,12 +44,12 @@ static uint32_t *const layers = (uint32_t *)(uintptr_t)UI_LAYER_BASE;
 static const char *wake_cause;
 static bool lit_pending, lent, lit_shown;
 
-static struct device_state ws = { .awake = true, .screen = DEVICE_SCREEN_ON };
+static struct device_state device = { .awake = true, .screen = DEVICE_SCREEN_ON };
 
 static void state_set(struct device_state s)
 {
-	bool slept = s.awake != ws.awake;
-	ws = s;
+	bool slept = s.awake != device.awake;
+	device = s;
 	if (have_hub)
 		hub_device_changed(s);
 	if (slept)
@@ -58,7 +58,7 @@ static void state_set(struct device_state s)
 
 struct device_state device_state(void)
 {
-	return ws;
+	return device;
 }
 
 static struct off_wrist wrist;
@@ -121,7 +121,7 @@ void power_activity(uint32_t now)
 void power_lend_display(bool on)
 {
 	lent = on;
-	struct device_state s = ws;
+	struct device_state s = device;
 	s.lent = on;
 	state_set(s);
 }
@@ -255,7 +255,7 @@ static enum off_wrist_state wrist_step(uint32_t now)
 
 enum off_wrist_state power_off_wrist_step(uint32_t now)
 {
-	struct device_state s = ws;
+	struct device_state s = device;
 	s.wrist = (uint8_t)wrist_step(now);
 	state_set(s);
 	return s.wrist;
@@ -423,7 +423,7 @@ static void ambient_draw(void)
 static void screen_tell(enum screen_state want, uint32_t now)
 {
 	static bool normal = true;
-	struct device_state s = ws;
+	struct device_state s = device;
 	s.screen = (uint8_t)power_policy_device_screen(policy.awake, want);
 	state_set(s);
 	bool covered = s.screen == DEVICE_SCREEN_ON || s.screen == DEVICE_SCREEN_AMBIENT;
@@ -569,7 +569,7 @@ enum power_change power_update(uint32_t *now_p)
 		}
 		if (screen == SCREEN_AMBIENT)
 			ambient_enter();
-		struct device_state s = ws;
+		struct device_state s = device;
 		s.awake = false;
 		state_set(s);
 		timer_set_period(1000);
@@ -580,7 +580,7 @@ enum power_change power_update(uint32_t *now_p)
 		change = POWER_SLEPT;
 	} else if (step == POWER_STEP_WAKE) {
 		cpu_clock_slow(false);
-		struct device_state s = ws;
+		struct device_state s = device;
 		s.awake = true;
 		state_set(s);
 		/* The tick armed while asleep can be up to a second away, and
@@ -835,7 +835,7 @@ void power_idle(uint32_t app_next_ms, const char *why, bool precise)
 
 void power_screen_gone(void)
 {
-	struct device_state s = ws;
+	struct device_state s = device;
 	s.screen = DEVICE_SCREEN_OFF;
 	state_set(s);
 }
