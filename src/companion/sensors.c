@@ -43,6 +43,11 @@
 #define STEPS_MS     1000
 #define DETECTOR_MAX 4
 #define FLUSH_MAX    8
+/* The stock firmware's barometer rate. A conversion takes a few ms; it
+ * is checked this often until done, and started over once stale. */
+#define PRESSURE_MIN_MS 40
+#define BARO_POLL_MS    20
+#define BARO_STALE_MS   1000
 /* Longer than a start takes: the AFE4900's calibration (up to 4 s) and
  * the five intervals of a first reading. */
 #define NO_CONTACT_MS 15000
@@ -63,7 +68,7 @@
 #define BUS_WHILE_LENT 1
 #define MG_TO_MS2      0.00980665f
 #define GYRO_TO_RADS   (LSM6DSO_MDPS_PER_COUNT * 0.001f * 3.14159265f / 180)
-#define KEPT_MAGIC     0x534e5332u /* "SNS2" */
+#define KEPT_MAGIC     0x534e5333u /* "SNS3" */
 
 #ifdef HOST_TEST
 #define KEPT
@@ -86,6 +91,7 @@ enum {
 	MAG,
 	LIGHT,
 	ORIENT,
+	PRESSURE,
 	SUBS
 };
 
@@ -93,12 +99,10 @@ static const uint32_t handles[SUBS] = { PROTO_SNS_ACCEL,         PROTO_SNS_STEP_
 					PROTO_SNS_STEP_DETECTOR, PROTO_SNS_WRIST_TILT,
 					PROTO_SNS_HEART_RATE,    PROTO_SNS_GYRO,
 					PROTO_SNS_MAG,           PROTO_SNS_LIGHT,
-					PROTO_SNS_ORIENTATION };
-static const uint32_t min_ms[SUBS] = { [ACCEL] = ACCEL_MIN_MS,
-				       [GYRO] = GYRO_MIN_MS,
-				       [MAG] = MAG_MIN_MS,
-				       [LIGHT] = LIGHT_MIN_MS,
-				       [ORIENT] = ORIENT_MIN_MS };
+					PROTO_SNS_ORIENTATION,   PROTO_SNS_PRESSURE };
+static const uint32_t min_ms[SUBS] = { [ACCEL] = ACCEL_MIN_MS,   [GYRO] = GYRO_MIN_MS,
+				       [MAG] = MAG_MIN_MS,       [LIGHT] = LIGHT_MIN_MS,
+				       [ORIENT] = ORIENT_MIN_MS, [PRESSURE] = PRESSURE_MIN_MS };
 
 /* Android's axis for each of the AK09918's, from the remap the
  * vendor's firmware applies before its compass library: Android x is
@@ -127,6 +131,10 @@ static bool urgent, no_contact, lent, settled = true, tilt_owed;
 static uint32_t retry_ms, retry_wait = RETRY_MS;
 static uint32_t flushes[FLUSH_MAX];
 static unsigned flush_n;
+/* One conversion serves the watch's floors and the AP alike. */
+static bool baro_busy, baro_floors, baro_ap, baro_new;
+static int32_t baro_p;
+static uint32_t baro_t;
 
 static struct {
 	uint32_t commands, bad, flushes, events, reports, dropped;
@@ -291,6 +299,7 @@ void sns_chips_off(void)
 	tsl258x_lost();
 	ak09918_lost();
 	lps22hh_lost();
+	baro_busy = false;
 }
 
 bool sns_active(void)
@@ -329,6 +338,8 @@ static void activate(int i, bool on)
 		last_lux = -1;
 	else if (i == HEART)
 		heart_start(now);
+	else if (i == PRESSURE)
+		baro_ap = false;
 	else if (i == COUNTER || i == DETECTOR) {
 		steps_ms = now;
 		if (on)
@@ -363,14 +374,50 @@ int sns_heading(float *degrees)
 	return field_accuracy;
 }
 
+static bool baro_start(uint32_t now)
+{
+	if (baro_busy && now - baro_t < BARO_STALE_MS)
+		return true;
+	baro_busy = (BUS_WHILE_LENT || !lent) && lps22hh_start();
+	baro_t = now;
+	return baro_busy;
+}
+
+static void baro_poll(void)
+{
+	int32_t p;
+	if (!baro_busy || !(BUS_WHILE_LENT || !lent) || !lps22hh_read(&p))
+		return;
+	baro_busy = false;
+	if (baro_floors) {
+		baro_floors = false;
+		baro_new = true;
+		baro_p = p;
+	}
+	if (baro_ap) {
+		baro_ap = false;
+		uint32_t w[4] = { proto_float_bits((float)p / LPS22HH_PER_HPA), 0, 0, 0 };
+		push(PROTO_SNS_PRESSURE, mcu_ns(), w, false);
+	}
+}
+
 bool sns_pressure_start(void)
 {
-	return (BUS_WHILE_LENT || !lent) && lps22hh_start();
+	if (!baro_start(time_ms()))
+		return false;
+	baro_floors = true;
+	baro_new = false;
+	return true;
 }
 
 bool sns_pressure(int32_t *p)
 {
-	return (BUS_WHILE_LENT || !lent) && lps22hh_read(p);
+	baro_poll();
+	if (!baro_new)
+		return false;
+	baro_new = false;
+	*p = baro_p;
+	return true;
 }
 
 static uint32_t ms_of(uint64_t ns)
@@ -415,6 +462,7 @@ void sns_reset(void)
 {
 	for (int i = 0; i < SUBS; i++)
 		kept.subs[i] = (struct sub){ 0 };
+	baro_ap = false;
 	share();
 	queued = flush_n = taken = 0;
 	urgent = kept.synced = false;
@@ -565,6 +613,14 @@ static void sample_light(uint32_t now)
 		last_lux = lux;
 }
 
+/* hPa, at the AP's rate. */
+static void sample_pressure(uint32_t now)
+{
+	baro_poll();
+	if (sample_due(PRESSURE, now) && baro_start(now))
+		baro_ap = true;
+}
+
 static void sample_steps(uint32_t now)
 {
 	if ((!kept.subs[COUNTER].on && !kept.subs[DETECTOR].on) || (int32_t)(now - steps_ms) < 0)
@@ -623,6 +679,7 @@ void sns_pass(void)
 	sample_vectors(now);
 	sample_orientation(now);
 	sample_light(now);
+	sample_pressure(now);
 	sample_steps(now);
 	sample_heart(now);
 	/* Raises close together go as one. */
@@ -758,6 +815,8 @@ uint32_t sns_next_ms(bool link_free)
 	}
 	if (tilt_owed && queued < PROTO_SNS_EVENTS)
 		ms = 1;
+	if (baro_busy && baro_ap && BARO_POLL_MS < ms)
+		ms = BARO_POLL_MS;
 	if ((r || link_free) && r < ms)
 		ms = r;
 	if (unsettled() && until(retry_ms + retry_wait, now) < ms)
@@ -769,7 +828,8 @@ void sns_status(say_fn say)
 {
 	static const char *const names[SUBS] = { "accelerometer", "step counter", "step detector",
 						 "wrist tilt",    "heart rate",   "gyroscope",
-						 "magnetometer",  "light",        "orientation" };
+						 "magnetometer",  "light",        "orientation",
+						 "barometer" };
 	for (int i = 0; i < SUBS; i++)
 		if (kept.subs[i].on)
 			say("sensors: %s every %lu ms, latency %lu ms\n", names[i], period(i),

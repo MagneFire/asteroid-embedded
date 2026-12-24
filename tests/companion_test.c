@@ -585,16 +585,21 @@ void ak09918_status(say_fn say)
 }
 
 static uint32_t baro_starts, baro_losts;
+static bool baro_started, baro_slow;
 
 bool lps22hh_start(void)
 {
 	baro_starts++;
+	baro_started = true;
 	return true;
 }
 
 bool lps22hh_read(int32_t *pressure)
 {
-	*pressure = 1013 * LPS22HH_PER_HPA;
+	if (!baro_started || baro_slow)
+		return false;
+	baro_started = false;
+	*pressure = 1013 * LPS22HH_PER_HPA + LPS22HH_PER_HPA / 4;
 	return true;
 }
 
@@ -1927,12 +1932,12 @@ static void sensor_scenario(void)
 	 * magnetometer. */
 	int32_t pressure = 0;
 	uint32_t starts = baro_starts;
-	CHECK(sns_pressure_start() && sns_pressure(&pressure) &&
-	      pressure == 1013 * LPS22HH_PER_HPA);
+	const int32_t hpa_x4096 = 1013 * LPS22HH_PER_HPA + LPS22HH_PER_HPA / 4;
+	CHECK(sns_pressure_start() && sns_pressure(&pressure) && pressure == hpa_x4096);
 	sns_lend(true);
 	pressure = 0;
-	CHECK(sns_pressure_start() && sns_pressure(&pressure) &&
-	      pressure == 1013 * LPS22HH_PER_HPA && baro_starts == starts + 2);
+	CHECK(sns_pressure_start() && sns_pressure(&pressure) && pressure == hpa_x4096 &&
+	      baro_starts == starts + 2);
 	sns_lend(false);
 
 	/* A sample the watch's compass left is not sent to an AP that
@@ -2101,6 +2106,49 @@ static void sensor_scenario(void)
 	ap_sensors(100);
 	CHECK(got.events == 1 && got.ev[0].id == PROTO_SNS_WRIST_TILT);
 	ap_activate(PROTO_SNS_WRIST_TILT, false, 0);
+
+	/* The AP's barometer in hPa at the rate it asks for, one
+	 * conversion each, which the watch's floors share. */
+	starts = baro_starts;
+	ap_batch(PROTO_SNS_PRESSURE, 1000000000, 0);
+	ap_activate(PROTO_SNS_PRESSURE, true, 0);
+	memset(&got, 0, sizeof got);
+	ap_sensors(2500);
+	unsigned pressures = 0;
+	for (unsigned i = 0; i < got.events; i++)
+		if (got.ev[i].id == PROTO_SNS_PRESSURE) {
+			CHECK(bits_float(got.ev[i].w[0]) == 1013.25f && got.ev[i].w[1] == 0);
+			pressures++;
+		}
+	CHECK(pressures == 3 && baro_starts == starts + 3);
+	baro_slow = true;
+	ap_sensors(600);
+	CHECK(baro_starts == starts + 4 && sns_pressure_start() && baro_starts == starts + 4 &&
+	      !sns_pressure(&pressure));
+	CHECK(companion_next_ms() <= 20);
+	baro_slow = false;
+	memset(&got, 0, sizeof got);
+	pressure = 0;
+	ap_sensors(30);
+	CHECK(got.events == 1 && got.ev[0].id == PROTO_SNS_PRESSURE && sns_pressure(&pressure) &&
+	      pressure == hpa_x4096 && !sns_pressure(&pressure));
+
+	/* Off when the AP is done with it or goes away: no conversion
+	 * after that, as the chip stays powered down between them. */
+	ap_activate(PROTO_SNS_PRESSURE, false, 0);
+	starts = baro_starts;
+	memset(&got, 0, sizeof got);
+	ap_sensors(3000);
+	CHECK(got.events == 0 && baro_starts == starts);
+	ap_activate(PROTO_SNS_PRESSURE, true, 0);
+	baro_slow = true;
+	ap_sensors(10);
+	CHECK(baro_starts == starts + 1);
+	sns_reset();
+	baro_slow = false;
+	memset(&got, 0, sizeof got);
+	ap_sensors(3000);
+	CHECK(got.events == 0 && baro_starts == starts + 1 && !sns_active());
 }
 
 static char status[4096];
