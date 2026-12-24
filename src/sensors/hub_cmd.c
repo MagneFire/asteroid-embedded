@@ -5,6 +5,26 @@
 #include "sensors/hub.h"
 #include "console/console.h"
 
+/* Some hubs only answer from the main loop, a second after the start. */
+#define PRESSURE_WAIT_MS 3000
+
+static uint32_t pressure_until;
+
+static bool pressure_more(void)
+{
+	int32_t p = 0;
+	if (hub_pressure(&p)) {
+		console_say("hub: pressure %ld.%02ld hPa\n", (long)(p / 4096),
+			    (long)(p % 4096 * 100 / 4096));
+		return false;
+	}
+	if (console_cancelled() || (int32_t)(time_ms() - pressure_until) >= 0) {
+		console_say("hub: no pressure reading\n");
+		return false;
+	}
+	return true;
+}
+
 static void cmd_hub(const char *args)
 {
 	uint8_t buf[36];
@@ -19,16 +39,13 @@ static void cmd_hub(const char *args)
 		return;
 	}
 	if (!strcmp(args, "pressure")) {
-		int32_t p = 0;
-		bool got = false;
-		if (hub_pressure_start())
-			for (int i = 0; i < 20 && !(got = hub_pressure(&p)); i++)
-				delay_ms(10);
-		if (got)
-			console_say("hub: pressure %ld.%02ld hPa\n", (long)(p / 4096),
-				    (long)(p % 4096 * 100 / 4096));
-		else
+		if (!hub_pressure_start()) {
 			console_say("hub: no pressure reading\n");
+			return;
+		}
+		pressure_until = time_ms() + PRESSURE_WAIT_MS;
+		if (pressure_more())
+			console_continue(pressure_more);
 		return;
 	}
 	if (!strncmp(args, "mode ", 5)) {
