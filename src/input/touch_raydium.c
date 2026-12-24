@@ -42,7 +42,13 @@ static bool present;
 static struct raydium_wake wake;
 static volatile enum mode mode;
 static enum mode want;
-static unsigned resume_step;
+
+static enum {
+	RESUME_DONE,
+	RESUME_RESET,
+	RESUME_BOOT
+} resume_step;
+
 static uint32_t resume_t;
 static bool core_stop;
 static uint32_t sleep_t;
@@ -297,12 +303,12 @@ static void stop_core(void)
 static void change_poll(void)
 {
 	uint32_t now = time_ms();
-	if (resume_step == 1 && now - resume_t >= RESET_LOW_MS) {
+	if (resume_step == RESUME_RESET && now - resume_t >= RESET_LOW_MS) {
 		gpio_set(GPIO_RESET, 1);
-		resume_step = 2;
+		resume_step = RESUME_BOOT;
 		resume_t = now;
-	} else if (resume_step == 2 && now - resume_t >= RESUME_MS) {
-		resume_step = 0;
+	} else if (resume_step == RESUME_BOOT && now - resume_t >= RESUME_MS) {
+		resume_step = RESUME_DONE;
 		if (wr(page0, sizeof page0))
 			errors++;
 		end_change(want == SLEEP ? ACTIVE : want);
@@ -311,7 +317,7 @@ static void change_poll(void)
 		core_stop = false;
 		stop_core();
 	}
-	if (resume_step || mode == want)
+	if (resume_step != RESUME_DONE || mode == want)
 		return;
 	uint32_t flags = irq_save();
 	holding = true;
@@ -323,7 +329,7 @@ static void change_poll(void)
 	if (mode == SLEEP) {
 		core_stop = false;
 		gpio_set(GPIO_RESET, 0);
-		resume_step = 1;
+		resume_step = RESUME_RESET;
 		resume_t = now;
 		return;
 	}
@@ -351,8 +357,9 @@ static uint32_t raydium_next_ms(void)
 	if (!present)
 		return UINT32_MAX;
 	uint32_t now = time_ms();
-	if (resume_step)
-		return ms_left(resume_t, resume_step == 1 ? RESET_LOW_MS : RESUME_MS, now);
+	if (resume_step != RESUME_DONE)
+		return ms_left(resume_t, resume_step == RESUME_RESET ? RESET_LOW_MS : RESUME_MS,
+			       now);
 	if (mode != want)
 		return round_busy ? 1 : 0;
 	if (core_stop)
