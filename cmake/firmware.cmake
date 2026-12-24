@@ -53,8 +53,9 @@ elseif(SOC STREQUAL apollo3)
   set(UI_FEATURES mcu)
   set(UI_PROFILE mcu)
   set(UI_CFG --check-cfg cfg\(glyph_bins\) --cfg slint_small_heap)
-  # Panic locations name their files: keep the paths short.
-  set(UI_RUSTFLAGS --remap-path-prefix=${CMAKE_SOURCE_DIR}/= --remap-path-prefix=$ENV{HOME}/.cargo/registry/src/=)
+  set(UI_RUSTFLAGS -Zlocation-detail=none -Zfmt-debug=none)
+  set(UI_CARGO_FLAGS FLAGS -Zbuild-std=core,alloc)
+  set(UI_ENV RUSTC_BOOTSTRAP=1)
 else()
   message(FATAL_ERROR "SOC=${SOC}: qcom, omap3, bcm23550, exynos3250, apollo3, host or sim")
 endif()
@@ -108,10 +109,13 @@ if(UI_FEATURES)
   set(features NO_DEFAULT_FEATURES FEATURES ${UI_FEATURES})
 endif()
 corrosion_import_crate(MANIFEST_PATH ui/Cargo.toml CRATE_TYPES staticlib NO_STD LOCKED PROFILE ${UI_PROFILE}
-                       ${features})
+                       ${features} ${UI_CARGO_FLAGS})
 set(UI_RUSTFLAGS -C target-cpu=${CPU} ${UI_CFG} ${UI_RUSTFLAGS})
 corrosion_add_target_rustflags(asteroid_ui ${UI_RUSTFLAGS})
 list(JOIN UI_RUSTFLAGS " " ui_rustflags)
+if(UI_ENV)
+  corrosion_set_env_vars(asteroid_ui ${UI_ENV})
+endif()
 # Unset, the Cortex-M build leaves out its default parts; -DUI_LEAVE_OUT= leaves out none.
 if(DEFINED UI_LEAVE_OUT)
   set(ui_leave_out UI_LEAVE_OUT=${UI_LEAVE_OUT})
@@ -201,7 +205,7 @@ if(UI_FEATURES)
   set(clippy_features --no-default-features --features ${UI_FEATURES})
 endif()
 add_custom_target(clippy
-  COMMAND ${CMAKE_COMMAND} -E env "RUSTFLAGS=${ui_rustflags}" ${ui_leave_out}
+  COMMAND ${CMAKE_COMMAND} -E env "RUSTFLAGS=${ui_rustflags}" ${UI_ENV} ${ui_leave_out}
           ${Rust_CARGO_CACHED} clippy --no-deps --locked --profile ${UI_PROFILE} --target ${RUST_TARGET}
           --target-dir ${CMAKE_BINARY_DIR}/clippy ${clippy_features}
           -- -D warnings

@@ -24,7 +24,7 @@ Clone with submodules (`git submodule update --init --recursive`) to fetch
 Prerequisites: CMake 4.3 or later, Ninja, `just`, `arm-none-eabi-gcc`, `dtc`,
 Python 3 (or `uv`, used automatically when available), and Rust (with
 `rustup target add armv7a-none-eabihf`, and `rustup target add
-thumbv7em-none-eabihf` for `apollo3`).
+thumbv7em-none-eabihf` and `rustup component add rust-src` for `apollo3`).
 
 Each SoC has a CMake preset and separate build directory.
 Run `just --list` to see all available recipes.

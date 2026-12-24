@@ -104,7 +104,7 @@ jobs:
         with:
           toolchain: 1.99.1
           targets: ${{ matrix.rust-target }}
-          components: clippy, rustfmt
+          components: clippy, rustfmt, rust-src
       # Corrosion puts each preset's cargo target directory inside its build directory;
       # cross presets share Cargo intermediates under build/ui-build, and just test-ui
       # builds in build/ui-test.
