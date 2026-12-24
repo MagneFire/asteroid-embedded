@@ -167,7 +167,7 @@ static void cmd_offwrist(const char *args)
 				"usage: offwrist [auto|active|idle|deep | force <state> | timeout <idle s> [deep s]]\n");
 			return;
 		}
-		power_off_wrist_force((int)i - 1);
+		power_off_wrist_force(OFF_WRIST_AUTO + (int)i);
 	}
 	power_off_wrist_status(console_say);
 }

@@ -63,7 +63,7 @@ struct device_state device_state(void)
 
 static struct off_wrist wrist;
 static enum off_wrist_state wrist_logged;
-static int wrist_forced = -1;
+static enum off_wrist_state wrist_forced = OFF_WRIST_AUTO;
 /* The wake came from the wearer, not from a notification or the like. */
 static bool wake_worn = true;
 static uint32_t wrist_idle_ms = OFF_WRIST_STILL_MS, wrist_deep_ms = OFF_WRIST_DEEP_MS;
@@ -160,7 +160,7 @@ bool power_nightstand(void)
 
 enum off_wrist_state power_off_wrist_state(void)
 {
-	return wrist_forced >= 0 ? (enum off_wrist_state)wrist_forced : wrist.state;
+	return wrist_forced != OFF_WRIST_AUTO ? wrist_forced : wrist.state;
 }
 
 static enum off_wrist_state wrist_step(uint32_t now);
@@ -263,7 +263,7 @@ enum off_wrist_state power_off_wrist_step(uint32_t now)
 
 uint32_t power_off_wrist_next_ms(uint32_t now)
 {
-	if (wrist_forced >= 0)
+	if (wrist_forced != OFF_WRIST_AUTO)
 		return UINT32_MAX;
 	return off_wrist_next_ms(&wrist, wrist_enabled(), wrist_awake(), batt_cable(), now,
 				 wrist_idle_ms, wrist_deep_ms);
@@ -286,9 +286,10 @@ void power_off_wrist_status(say_fn say)
 	wear_status(say);
 }
 
-void power_off_wrist_force(int state)
+void power_off_wrist_force(enum off_wrist_state state)
 {
-	wrist_forced = state >= OFF_WRIST_ACTIVE && state <= OFF_WRIST_DEEP ? state : -1;
+	wrist_forced = state >= OFF_WRIST_ACTIVE && state <= OFF_WRIST_DEEP ? state :
+									      OFF_WRIST_AUTO;
 	wrist_log("console");
 }
 

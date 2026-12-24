@@ -33,6 +33,7 @@
 #define OFF_WRIST_PROBE_WAIT_MS  400
 
 enum off_wrist_state {
+	OFF_WRIST_AUTO = -1,
 	OFF_WRIST_ACTIVE,
 	OFF_WRIST_IDLE,
 	OFF_WRIST_DEEP

@@ -79,9 +79,8 @@ void power_off_wrist_hw(int on_wrist, uint32_t now);
 void power_off_wrist_no_contact(uint32_t now);
 enum off_wrist_state power_off_wrist_step(uint32_t now);
 uint32_t power_off_wrist_next_ms(uint32_t now);
-/* For testing over the console: a state held in place of the one worked
- * out, -1 for none, and the still times for idle and deep. */
+/* For testing over the console. */
 void power_off_wrist_status(say_fn say);
-void power_off_wrist_force(int state);
+void power_off_wrist_force(enum off_wrist_state state);
 void power_off_wrist_timeouts(uint32_t idle_ms, uint32_t deep_ms);
 #endif

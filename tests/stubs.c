@@ -336,7 +336,7 @@ void power_ambient_redraw(void)
 {
 }
 
-static int wrist_forced_stub = -1;
+static enum off_wrist_state wrist_forced_stub = OFF_WRIST_AUTO;
 static uint32_t wrist_idle_stub, wrist_deep_stub;
 
 void power_off_wrist_status(say_fn say)
@@ -345,7 +345,7 @@ void power_off_wrist_status(say_fn say)
 	    (unsigned long)wrist_idle_stub, (unsigned long)wrist_deep_stub);
 }
 
-void power_off_wrist_force(int state)
+void power_off_wrist_force(enum off_wrist_state state)
 {
 	wrist_forced_stub = state;
 }
