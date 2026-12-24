@@ -46,8 +46,9 @@
 #define LBC_USB_SUSP    0x1347
 #define CHARGER_TASK_MS 500
 
-static bool ready, configured, cable_now, cable_told, irq_seen, have_seen, fresh, stale,
-	keeps_settings, asleep, nv_known;
+static bool ready, configured, cable_now, cable_told, have_seen, fresh, stale, keeps_settings,
+	asleep, nv_known;
+static volatile bool irq_seen;
 static uint32_t poll_t, gauge_ask_t, errors, empty_polls, quiet_polls, plug_t;
 static bool gauge_asked, trimmed;
 static bool empty_from_pmic;
