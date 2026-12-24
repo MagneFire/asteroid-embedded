@@ -25,6 +25,7 @@ jobs:
           cp firmware-qcom/asteroid.img out/asteroid-qcom.img
           cp firmware-omap3/asteroid.img out/asteroid-omap3.img
           cp firmware-bcm23550/asteroid.img out/asteroid-bcm23550.img
+          cp firmware-exynos3250/asteroid.img out/asteroid-exynos3250.img
           cp firmware-apollo3/asteroid.bin out/asteroid-apollo3.bin
           cd out && sha256sum * > SHA256SUMS
       - env:
