@@ -45,7 +45,7 @@ use i_slint_core::graphics::OwnedStorage;
 use i_slint_core::graphics::Rgba8Pixel;
 #[cfg(feature = "box-shadow")]
 use i_slint_core::graphics::boxshadow::{BoxShadowOptions, drop_shadow_bounding_rect};
-use i_slint_core::graphics::rendering_metrics_collector::RefreshMode;
+use i_slint_core::graphics::rendering_metrics_collector::{RefreshMode, RenderingMetricsCollector};
 use i_slint_core::graphics::{BorderRadius, SharedImageBuffer, SharedPixelBuffer};
 use i_slint_core::graphics::{IntSize, StaticTexture};
 use i_slint_core::item_rendering::HasFont;
@@ -777,8 +777,16 @@ impl SoftwareRenderer {
         }
         physical_region
     }
+    fn metrics_collector(&self) -> Option<&Rc<RenderingMetricsCollector>> {
+        if cfg!(feature = "std") || option_env!("SLINT_DEBUG_PERFORMANCE").is_some() {
+            self.rendering_metrics_collector.as_ref()
+        } else {
+            None
+        }
+    }
+
     fn measure_frame_rendered(&self, renderer: &mut dyn ItemRenderer) {
-        if let Some(metrics) = &self.rendering_metrics_collector {
+        if let Some(metrics) = self.metrics_collector() {
             let prev_frame_dirty = self.prev_frame_dirty.take();
             let m = i_slint_core::graphics::rendering_metrics_collector::RenderingMetrics {
                 dirty_region: Some(prev_frame_dirty.clone()),
