@@ -98,7 +98,7 @@ impl FlickAnimation {
             if bounce {
                 rubber_band_move_axis(pos, delta, min_pos, viewport_length)
             } else {
-                (pos + delta).clamp(min_pos, 0.)
+                (pos + delta).max(min_pos).min(0.)
             }
         };
         LogicalPoint::new(

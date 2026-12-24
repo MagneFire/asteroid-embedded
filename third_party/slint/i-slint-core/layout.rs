@@ -1438,7 +1438,7 @@ pub fn box_layout_info_ortho(cells: Slice<LayoutItemInfo>, padding: &Padding) ->
             a.merge(&b.constraint)
         });
     fold.max = fold.max.max(fold.min);
-    fold.preferred = fold.preferred.clamp(fold.min, fold.max);
+    fold.preferred = fold.preferred.max(fold.min).min(fold.max);
     fold.min += extra_w;
     fold.max = Saturating::add(fold.max, extra_w);
     fold.preferred += extra_w;
