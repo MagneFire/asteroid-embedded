@@ -126,6 +126,8 @@ static bool ldo_kept(unsigned n)
 	return n <= 12 || n == 23;
 }
 
+static uint8_t on_mode(uint8_t reg);
+
 int regulator_on(uint32_t id, uint32_t uv)
 {
 	if (id >= REGULATOR_MAX77836_LDO(1))
@@ -134,7 +136,7 @@ int regulator_on(uint32_t id, uint32_t uv)
 		return ready ? update(ADDR, REG_RTC_BUF, RTC_BUF_BT, RTC_BUF_BT) : -1;
 	if (!ready || id < 1 || id > LDO_N || (id >= 10 && id <= 12))
 		return -1;
-	uint8_t mask = LDO_EN_MASK, v = LDO_EN_ON;
+	uint8_t mask = LDO_EN_MASK, v = on_mode((uint8_t)(REG_L1CTRL + id - 1));
 	if (uv) {
 		uint32_t min, step = ldo_step_uv(id, &min);
 		if (uv < min || (uv - min) % step || (uv - min) / step > LDO_VSEL)
@@ -313,19 +315,21 @@ static bool sleeps(unsigned i)
 	return sleep_supplies[i] != LDO(2) || ldo2_sleeps;
 }
 
-void s2mps14_sleep_supplies(bool asleep)
+static uint8_t on_mode(uint8_t reg)
 {
-	static uint32_t changed;
+	for (unsigned i = 0; i < ARRAY_SIZE(sleep_supplies); i++)
+		if (sleep_supplies[i] == reg && sleeps(i))
+			return LDO_EN_PWREN;
+	return LDO_EN_ON;
+}
+
+/* Standby only takes hold when PWREN drops, so the supplies can stay in it while awake. */
+static void supplies_standby(void)
+{
 	for (unsigned i = 0; i < ARRAY_SIZE(sleep_supplies); i++) {
 		uint8_t ctrl, reg = sleep_supplies[i];
-		if (asleep && sleeps(i) && !rd(ADDR, reg, &ctrl, 1) &&
-		    (ctrl & LDO_EN_MASK) == LDO_EN_ON) {
-			changed |= BIT(i);
+		if (sleeps(i) && !rd(ADDR, reg, &ctrl, 1) && (ctrl & LDO_EN_MASK) == LDO_EN_ON)
 			update(ADDR, reg, LDO_EN_MASK, LDO_EN_PWREN);
-		} else if (!asleep && (changed & BIT(i)) &&
-			   !update(ADDR, reg, LDO_EN_MASK, LDO_EN_ON)) {
-			changed &= ~BIT(i);
-		}
 	}
 }
 
@@ -376,6 +380,7 @@ bool s2mps14_init(unsigned rev)
 		return false;
 	}
 	ready = true;
+	supplies_standby();
 	rd(ADDR, REG_RTC_BUF, &clk, 1);
 	log_printf("pmic: S2MPS14 id %02x, on by %02x, off by %02x, 32 kHz %02x\n", id, src[0],
 		   src[1], clk);
