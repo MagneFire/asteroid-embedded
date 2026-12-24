@@ -14,6 +14,7 @@
 #include "asteroid.h"
 #include "display/display.h"
 #include "input/touch.h"
+#include "input/stroke.h"
 #include "input/tma525_proto.h"
 
 #define BUS           (board->touch_pins.i2c.bus)
@@ -274,6 +275,14 @@ static void restart_poll(void)
 	was_down = false;
 }
 
+static struct stroke fake;
+
+static void tma_inject(int x0, int y0, int x1, int y1, uint32_t ms)
+{
+	if (!lent)
+		stroke_start(&fake, x0, y0, x1, y1, ms);
+}
+
 static bool tma_poll(struct touch *t)
 {
 	if (lent)
@@ -284,6 +293,8 @@ static bool tma_poll(struct touch *t)
 		have_pending = false;
 		return true;
 	}
+	if (stroke_next(&fake, time_ms(), t))
+		return true;
 	if (!attention && gpio_get(GPIO_IRQ))
 		return false;
 	attention = false;
@@ -317,7 +328,7 @@ static bool tma_poll(struct touch *t)
  * them. */
 static uint32_t tma_next_ms(void)
 {
-	uint32_t next = !asleep && (attention || have_pending) ? 1 : UINT32_MAX;
+	uint32_t next = !asleep && (attention || have_pending || fake.active) ? 1 : UINT32_MAX;
 	if (restart_due && up && !lent && !deep) {
 		uint32_t left = ms_left(restart_t, restart_gap, time_ms());
 		if (left < next)
@@ -383,7 +394,7 @@ static void tma_lend(bool to_ap)
 	gpio_irq_enable(GPIO_IRQ, false);
 	gpio_config(GPIO_RESET, 0, GPIO_INPUT, GPIO_PULL_NONE, 2);
 	gpio_config(GPIO_IRQ, 0, GPIO_INPUT, GPIO_PULL_NONE, 2);
-	attention = have_pending = was_down = false;
+	attention = have_pending = was_down = fake.active = false;
 }
 
 static void tma_stats(uint32_t *att, uint32_t *err)
@@ -399,4 +410,5 @@ const struct touch_driver touch_tma525 = {
 	.stats = tma_stats,
 	.lend = tma_lend,
 	.next_ms = tma_next_ms,
+	.inject = tma_inject,
 };
