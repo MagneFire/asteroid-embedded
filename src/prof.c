@@ -4,11 +4,14 @@
 #ifndef PROF_SAMPLES
 #define PROF_SAMPLES 8192
 #endif
+#ifndef PROF_SHOWN
+#define PROF_SHOWN 256
+#endif
 #ifndef IRQ_FRAME_PC
 #define IRQ_FRAME_PC 5
 #endif
 #define SAMPLES PROF_SAMPLES
-#define SHOWN   256
+#define SHOWN   PROF_SHOWN
 
 static uint32_t pcs[SAMPLES];
 static volatile uint32_t taken, wanted;

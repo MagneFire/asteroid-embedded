@@ -106,6 +106,7 @@
 /* No eMMC, and less room for the profiler's samples. */
 #define SOC_NO_EMMC  1
 #define PROF_SAMPLES 1024
+#define PROF_SHOWN   64
 /* Cortex-M exception frame is {r0-r3, r12, lr, pc, xpsr}. */
 #define IRQ_FRAME_PC 6
 
