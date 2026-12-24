@@ -9,18 +9,26 @@
  * The AP sets ap_watch while it runs and can read us over SWD. A fault
  * then raises up_int with the link's last frame gone, so the AP takes
  * the read for a bad one and comes to look, and waits for it to copy
- * fault_seq into fault_ack before the reset. */
+ * fault_seq into fault_ack before the reset.
+ *
+ * The AP reads the external NOR flash a chunk at a time through nor: it
+ * asks with NOR_ASK and the offset, and gets back the chunk's address
+ * once it has been read into SRAM, or 0. It clears nor when done.
+ * Nothing here writes the NOR. */
 #include <string.h>
 #include "asteroid.h"
 #include "console/console.h"
 #include "companion/companion.h"
 #include "companion/wire.h"
 
-#define MAGIC    0x58425753u /* "SWBX" */
-#define VERSION  1u
-#define IN_SIZE  256u
-#define OUT_SIZE (SWD_BOX_SIZE - IN_SIZE - 64u)
-#define AP_WATCH 0x54575041u /* "APWT" */
+#define MAGIC     0x58425753u /* "SWBX" */
+#define VERSION   1u
+#define IN_SIZE   256u
+#define OUT_SIZE  (SWD_BOX_SIZE - IN_SIZE - 64u)
+#define AP_WATCH  0x54575041u /* "APWT" */
+#define NOR_ASK   0x4e000000u
+#define NOR_TAG   0xff000000u
+#define NOR_CHUNK 1024u
 #ifndef BOX_ADDR
 #define BOX_ADDR SWD_BOX_BASE
 #endif
@@ -31,7 +39,7 @@ struct box {
 	uint32_t out_head, out_tail; /* tail written over SWD */
 	uint32_t in_size, out_size, attached, dropped;
 	uint32_t ap_watch, fault_seq, fault_ack; /* ap_watch and fault_ack over SWD */
-	uint32_t reserved;
+	uint32_t nor;                            /* asked over SWD, answered here */
 	uint8_t in[IN_SIZE];
 	uint8_t out[OUT_SIZE];
 };
@@ -39,6 +47,8 @@ struct box {
 _Static_assert(sizeof(struct box) <= SWD_BOX_SIZE, "SWD box too big");
 
 #define BOX ((volatile struct box *)(uintptr_t)BOX_ADDR)
+
+static uint32_t nor_chunk[NOR_CHUNK / 4];
 
 static size_t out_room(void *ctx)
 {
@@ -103,6 +113,16 @@ void swdbox_poll(void)
 		b->in_tail = tail;
 		console_input(buf, n);
 	}
+	uint32_t ask = b->nor;
+	if ((ask & NOR_TAG) == NOR_ASK)
+		b->nor = nor_read(ask & ~NOR_TAG, nor_chunk, NOR_CHUNK) ?
+				 0 :
+				 (uint32_t)(uintptr_t)nor_chunk;
+}
+
+bool swdbox_busy(void)
+{
+	return BOX->nor != 0;
 }
 
 bool swdbox_ap_watching(void)

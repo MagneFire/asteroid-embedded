@@ -227,6 +227,8 @@ void wdt_irq_init(void);
  * left, and output for it to collect. */
 void swdbox_init(void);
 void swdbox_poll(void);
+/* The AP is reading the NOR. */
+bool swdbox_busy(void);
 /* The AP watches for faults until it powers off or lets the MCU run the
  * watch; after a fault, up to ms for the AP to read the core, true if
  * it did. */

@@ -99,6 +99,19 @@ bool companion_ap_normal(void)
 	return ap_normal;
 }
 
+/* The NOR as nor.c reads it: 4 MiB, each byte its offset's low bits. */
+static unsigned nor_reads;
+
+int nor_read(uint32_t off, void *buf, uint32_t len)
+{
+	nor_reads++;
+	if (off > 0x400000 || len > 0x400000 - off)
+		return -1;
+	for (uint32_t i = 0; i < len; i++)
+		((uint8_t *)buf)[i] = (uint8_t)(off + i);
+	return 0;
+}
+
 void burst_leave(void)
 {
 	burst_on = false;
@@ -311,11 +324,32 @@ static void fault_wait_tests(void)
 	swdbox_init();
 	CHECK(test_box[0] == MAGIC && test_box[1] == 1 && test_box[8] == IN_SIZE &&
 	      offsetof(struct box, ap_watch) == 48 && offsetof(struct box, fault_seq) == 52 &&
-	      offsetof(struct box, fault_ack) == 56 && offsetof(struct box, in) == 64);
+	      offsetof(struct box, fault_ack) == 56 && offsetof(struct box, nor) == 60 &&
+	      offsetof(struct box, in) == 64);
+}
+
+/* A NOR request is answered with the chunk's address, or 0, once, and
+ * the main loop stays quick until the AP clears it. */
+static void nor_tests(void)
+{
+	swdbox_init();
+	swdbox_poll();
+	CHECK(!nor_reads && !swdbox_busy());
+	BOX->nor = NOR_ASK | 0x1400;
+	CHECK(swdbox_busy());
+	swdbox_poll();
+	CHECK(nor_reads == 1 && swdbox_busy() && BOX->nor == (uint32_t)(uintptr_t)nor_chunk &&
+	      ((uint8_t *)nor_chunk)[3] == 3 && ((uint8_t *)nor_chunk)[0x100] == 0);
+	swdbox_poll();
+	CHECK(nor_reads == 1);
+	BOX->nor = NOR_ASK | 0x400000;
+	swdbox_poll();
+	CHECK(nor_reads == 2 && BOX->nor == 0 && !swdbox_busy());
 }
 
 int main(void)
 {
+	nor_tests();
 	/* The words and back, and no record from words that changed. */
 	struct fault_rec r = { 1, 2, 3, 4, 5, 6, 7, 8, "twelve chars", "01234567" }, back;
 	uint32_t w[REC_WORDS];

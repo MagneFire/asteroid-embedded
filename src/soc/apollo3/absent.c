@@ -27,7 +27,7 @@ void usb_retry_soon(void)
 /* Keys typed into the console over SWD wait for the next pass. */
 uint32_t usb_next_ms(void)
 {
-	return swd_wanted() && device_state().awake ? 1 : companion_next_ms();
+	return swd_wanted() && (device_state().awake || swdbox_busy()) ? 1 : companion_next_ms();
 }
 
 bool dcd_stuck(void)
