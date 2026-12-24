@@ -36,10 +36,44 @@ impl core::fmt::Display for FormattedNumber {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         // Number from which the increment of f32 is 1, so that we print enough precision
         // to be able to represent all integers
-        if self.0.abs() < 16777216. {
-            write!(f, "{}", self.0 as f32)
+        let single = self.0.abs() < 16777216.;
+        let number = if single { self.0 as f32 as f64 } else { self.0 };
+        if !number.is_finite() {
+            return f.write_str(if number.is_nan() {
+                "NaN"
+            } else if number > 0. {
+                "inf"
+            } else {
+                "-inf"
+            });
+        }
+        // The fewest decimals that read back as the same number.
+        let magnitude = number.abs();
+        let whole = magnitude as u64;
+        let fraction = if whole == u64::MAX { 0. } else { magnitude - whole as f64 };
+        let mut scale = 1u64;
+        let mut digits = 0;
+        let decimals = loop {
+            let decimals = (fraction * scale as f64 + 0.5) as u64;
+            let read_back = whole as f64 + decimals as f64 / scale as f64;
+            if read_back == magnitude
+                || single && read_back as f32 == magnitude as f32
+                || digits == 17
+            {
+                break decimals;
+            }
+            digits += 1;
+            scale *= 10;
+        };
+        if number < 0. && (whole != 0 || decimals != 0) {
+            f.write_str("-")?;
+        }
+        if decimals == scale {
+            write!(f, "{}", whole + 1)
+        } else if decimals == 0 {
+            write!(f, "{whole}")
         } else {
-            write!(f, "{}", self.0)
+            write!(f, "{whole}.{decimals:0digits$}")
         }
     }
 }
@@ -130,6 +164,12 @@ fn test_formatted_number() {
     assert_eq!(format(-16777217.), "-16777217");
     assert_eq!(format(16777215.5), "16777216");
     assert_eq!(format(-16777215.5), "-16777216");
+    assert_eq!(format(0.05), "0.05");
+    assert_eq!(format(-0.5), "-0.5");
+    assert_eq!(format(-1e-20), "0");
+    assert_eq!(format(0.99999994), "0.99999994");
+    assert_eq!(format(0.0011294812), "0.0011294812");
+    assert_eq!(format(123456789.125), "123456789.125");
     assert_eq!(format(f64::NAN), "NaN");
 }
 
