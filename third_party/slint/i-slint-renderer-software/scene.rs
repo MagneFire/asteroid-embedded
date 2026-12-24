@@ -546,7 +546,9 @@ pub fn texture_pixels<'a>(
     range: core::ops::Range<usize>,
 ) -> &'a [u8] {
     let bpp = texture.format.bpp();
-    &data[texture.index..][range.start * bpp..range.end * bpp]
+    // A distance field ends with an extra byte, which SceneTexture::source_size() leaves out.
+    let extra = (texture.format == TexturePixelFormat::SignedDistanceField) as usize;
+    &data[texture.index..][range.start * bpp..range.end * bpp + extra]
 }
 
 pub struct SharedBufferCommand {
