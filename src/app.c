@@ -261,8 +261,8 @@ static bool floors_keep_run(uint32_t now)
  * day that ends. */
 static uint32_t steps_flush_next_ms(void)
 {
-	uint32_t left = 86400 - rtc_read() % 86400;
-	return (left > 60 ? left - 60 : left + 86400 - 60) * 1000;
+	uint32_t left = SECS_PER_DAY - rtc_read() % SECS_PER_DAY;
+	return (left > 60 ? left - 60 : left + SECS_PER_DAY - 60) * 1000;
 }
 
 static bool steps_flush_run(uint32_t now)

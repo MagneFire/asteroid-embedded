@@ -4,7 +4,7 @@
 
 void civil_from_epoch(uint32_t secs, struct civil *c)
 {
-	uint32_t days = secs / 86400, rem = secs % 86400;
+	uint32_t days = secs / SECS_PER_DAY, rem = secs % SECS_PER_DAY;
 	c->hour = rem / 3600;
 	c->minute = rem % 3600 / 60;
 	c->second = rem % 60;
@@ -29,5 +29,5 @@ uint32_t epoch_from_civil(const struct civil *c)
 	uint32_t doy = (153 * mp + 2) / 5 + c->day - 1;
 	uint32_t doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
 	int32_t days = era * 146097 + (int32_t)doe - 719468;
-	return (uint32_t)days * 86400 + c->hour * 3600 + c->minute * 60 + c->second;
+	return (uint32_t)days * SECS_PER_DAY + c->hour * 3600 + c->minute * 60 + c->second;
 }

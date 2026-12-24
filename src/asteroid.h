@@ -432,6 +432,8 @@ bool usb_resting(void);
 bool usb_busy(void);
 void usb_stats(uint32_t *rx, uint32_t *tx);
 
+#define SECS_PER_DAY 86400u
+
 struct civil {
 	uint32_t year, month, day, weekday, hour, minute, second;
 };

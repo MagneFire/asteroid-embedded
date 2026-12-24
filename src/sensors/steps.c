@@ -79,7 +79,7 @@ void steps_init(void)
 	if (n == SAVED_V1 || n == SAVED_V2 || n == SAVED_V3)
 		memset((uint8_t *)&saved + n, 0, sizeof saved - n);
 	else if (n != (int)sizeof saved)
-		saved = (struct saved){ .day = rtc_read() / 86400 };
+		saved = (struct saved){ .day = rtc_read() / SECS_PER_DAY };
 	now_state = saved;
 	if (kv_get(KV_DAYS, &days, sizeof days) != (int)sizeof days)
 		days = (struct days){ .last = saved.day - 1 };
@@ -88,7 +88,7 @@ void steps_init(void)
 	measured_based = changed = hub_today_read = false;
 	ready = true;
 	/* The steps since this boot are today's. */
-	uint32_t day = rtc_read() / 86400;
+	uint32_t day = rtc_read() / SECS_PER_DAY;
 	boot_day = day == saved.day ? day : HUB_NONE;
 	if (day != saved.day)
 		end_day(day);
@@ -144,7 +144,7 @@ bool steps_poll(void)
 {
 	if (!ready)
 		return false;
-	uint32_t count = hub_steps(), day = rtc_read() / 86400, today = steps_today(), m[2];
+	uint32_t count = hub_steps(), day = rtc_read() / SECS_PER_DAY, today = steps_today(), m[2];
 	struct activity before = steps_activity_today();
 	hub_profile(&(struct hub_profile){
 		(uint8_t)setting_get(SETTING_AGE), (uint8_t)setting_get(SETTING_HEIGHT),
@@ -254,5 +254,5 @@ uint32_t steps_day(unsigned ago)
 /* A few seconds late, as the timer and the clock drift apart. */
 uint32_t steps_next_ms(void)
 {
-	return (86400 - rtc_read() % 86400 + 5) * 1000;
+	return (SECS_PER_DAY - rtc_read() % SECS_PER_DAY + 5) * 1000;
 }

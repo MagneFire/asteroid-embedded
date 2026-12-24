@@ -109,9 +109,9 @@ void present_heart_log(void)
 	static uint16_t x[HRLOG_SAMPLES];
 	static uint8_t bpm[HRLOG_SAMPLES];
 	uint32_t rtc = rtc_read();
-	unsigned n = hrlog_get(rtc > 86400 ? rtc - 86400 : 0, t, bpm, HRLOG_SAMPLES);
+	unsigned n = hrlog_get(rtc > SECS_PER_DAY ? rtc - SECS_PER_DAY : 0, t, bpm, HRLOG_SAMPLES);
 	for (unsigned i = 0; i < n; i++)
-		x[i] = t[i] > rtc ? 1000 : (uint16_t)(1000 - (rtc - t[i]) * 1000 / 86400);
+		x[i] = t[i] > rtc ? 1000 : (uint16_t)(1000 - (rtc - t[i]) * 1000 / SECS_PER_DAY);
 	ui_set_heart_log(x, bpm, n);
 }
 
@@ -172,7 +172,7 @@ static void show_weather(void)
 {
 	const struct weather *w = weather_get();
 	int32_t ids[WEATHER_DAYS], lo[WEATHER_DAYS], hi[WEATHER_DAYS];
-	uint32_t today = rtc_read() / 86400, day0 = w->time / 86400;
+	uint32_t today = rtc_read() / SECS_PER_DAY, day0 = w->time / SECS_PER_DAY;
 	unsigned n = 0;
 	for (uint32_t i = today >= day0 ? today - day0 : WEATHER_DAYS; i < w->days; i++, n++) {
 		ids[n] = w->id[i];
@@ -274,8 +274,8 @@ void present_clock(uint32_t now)
 		uint32_t rtc = rtc_read();
 		civil_from_epoch(rtc, &c);
 		ui_set_clock(c.hour, c.minute, c.second, c.weekday, c.day, c.month, c.year, rtc);
-		if (rtc / 86400 != weather_day) {
-			weather_day = rtc / 86400;
+		if (rtc / SECS_PER_DAY != weather_day) {
+			weather_day = rtc / SECS_PER_DAY;
 			show_weather();
 		}
 		/* Only once shown, as the first frames do not wait for the
