@@ -125,7 +125,7 @@ static const uint32_t sleep_masks[][2] = {
 
 static uint32_t cmu_kept[ARRAY_SIZE(cmu_regs)], sboot_kept[ARRAY_SIZE(cmu_sboot)], acp_mask_kept;
 
-static enum idle_level limit = IDLE_WFI;
+static enum idle_level limit = IDLE_CLUSTER;
 static bool clock_down_cleared;
 static uint32_t blocked_by, last_stat, last_stat2;
 static struct sleep_clock rtc_clock;
