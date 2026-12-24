@@ -21,8 +21,6 @@ struct cpu_opp {
 	uint32_t uv;
 };
 
-/* Fastest first. */
-extern const struct cpu_opp cpu_opps[CPU_OPPS];
 extern const uint32_t cpu_opp_div1;
 
 const struct cpu_opp *cpu_opp_by_mhz(uint32_t mhz);

@@ -179,7 +179,7 @@ host_test(charger_max77836 SOC exynos3250 SOURCES src/soc/exynos3250/batt_therm.
 host_test(i2c_gpio SOC exynos3250 SOURCES src/soc/i2c_gpio.c)
 host_test(rinato SOC exynos3250 SOURCES src/soc/exynos3250/s2mps14_rtc.c src/soc/exynos3250/board_rev.c
           src/soc/exynos3250/dsim_pkt.c src/soc/exynos3250/mshc_clk.c src/soc/exynos3250/uart_div.c
-          src/soc/exynos3250/spi_div.c src/soc/exynos3250/cpu_opp.c
+          src/soc/exynos3250/spi_div.c
           src/soc/exynos3250/batt_therm.c src/display/s6e63j0x03.c src/civil.c)
 host_test(ssp SOC exynos3250 SOURCES src/sensors/ssp_proto.c)
 host_test(hub_ssp SOC exynos3250 BUILTINS SOURCES src/sensors/ssp_proto.c src/sensors/pedometer.c src/sensors/raise.c)

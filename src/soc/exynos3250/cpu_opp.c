@@ -8,7 +8,7 @@
 #define BUCK_MIN_UV  400000u
 #define BUCK_STEP_UV 6250u
 
-const struct cpu_opp cpu_opps[CPU_OPPS] = {
+static const struct cpu_opp cpu_opps[CPU_OPPS] = {
 	{ 1000, PMS(250, 3, 1), DIV0(1, 4, 7, 1), 1150000 },
 	{ 900, PMS(300, 4, 1), DIV0(1, 3, 7, 1), 1112500 },
 	{ 800, PMS(200, 3, 1), DIV0(1, 3, 7, 1), 1075000 },

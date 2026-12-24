@@ -3,7 +3,7 @@
 #include "check.h"
 #include "batt_therm.h"
 #include "board_rev.h"
-#include "cpu_opp.h"
+#include "soc/exynos3250/cpu_opp.c"
 #include "display/s6e63j0x03.h"
 #include "dsim_pkt.h"
 #include "mshc_clk.h"
