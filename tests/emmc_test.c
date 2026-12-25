@@ -411,6 +411,9 @@ static void rinato_store(void)
 
 	check(store_reopen(), "the card did not open again");
 	gen = emmc_card()->generation;
+	last_log[0] = 0;
+	check(!emmc_sleep(true) && !store_read(0, blk, sizeof blk) && !last_log[0],
+	      "a sleep and wake was logged");
 	check(!emmc_sleep(true), "the card did not go to sleep before power off");
 	unsigned flushed = flushes;
 	check(!emmc_power_off() && unpowered && flushed_at_off > flushed && reset_lost,
@@ -423,6 +426,7 @@ static void rinato_store(void)
 	      "the card was not powered on for a read, 50 ms after power off");
 	check(emmc_card()->ready && emmc_card()->generation == gen,
 	      "the card was not set up in place after power off");
+	check(!last_log[0], "a power off and on was logged");
 	flushed = flushes;
 	check(!emmc_power_off() && flushed_at_off > flushed,
 	      "an awake card was powered off without flushing its cache");

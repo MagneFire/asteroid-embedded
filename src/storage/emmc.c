@@ -133,7 +133,7 @@ static int read_ext_csd(void)
 	return ret;
 }
 
-static int card_ready(uint32_t *ocr)
+static int card_ready(uint32_t *ocr, bool again)
 {
 	int ret;
 	if ((ret = cmd(0, 0, R_NONE, NULL)))
@@ -144,7 +144,8 @@ static int card_ready(uint32_t *ocr)
 		if ((ret = cmd(1, OCR_REQUEST, R3, ocr)))
 			return ret;
 		if (*ocr & OCR_READY) {
-			log_printf("emmc: ocr %08lx after %lu ms\n", *ocr, time_ms() - t0);
+			if (!again)
+				log_printf("emmc: ocr %08lx after %lu ms\n", *ocr, time_ms() - t0);
 			return 0;
 		}
 		delay_ms(1);
@@ -154,16 +155,16 @@ static int card_ready(uint32_t *ocr)
 	return -5;
 }
 
-static int card_identify(void)
+static int card_identify(bool again)
 {
 	struct emmc_cmd c;
 	uint32_t ocr = 0;
 	emmc_host_open_drain(true);
-	int ret = card_ready(&ocr);
+	int ret = card_ready(&ocr, again);
 	if (ret) {
 		log_printf("emmc: no answer to CMD1 (%d), waking the card from sleep\n", ret);
 		cmd(5, RCA << 16, R1B, NULL);
-		if ((ret = card_ready(&ocr)))
+		if ((ret = card_ready(&ocr, again)))
 			return ret;
 	}
 	card.ocr = ocr;
@@ -230,7 +231,7 @@ static int card_setup(bool fast, bool again)
 	uint32_t t0 = time_ms();
 	int ret = emmc_host_init(&card);
 	if (!ret)
-		ret = card_identify();
+		ret = card_identify(again);
 	if (!ret)
 		ret = read_ext_csd();
 	if (!ret && (card.ext_csd[EXT_CSD_PART_CONFIG] & 7)) {
@@ -333,7 +334,6 @@ int emmc_sleep(bool on)
 			return card_resetup();
 		}
 	}
-	log_printf("emmc: %s\n", on ? "asleep" : "awake");
 	return 0;
 fail:
 	log_printf("emmc: %s failed (%d)%s\n", on ? "sleep" : "wake", ret,

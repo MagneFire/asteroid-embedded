@@ -236,8 +236,11 @@ int emmc_host_init(struct emmc_info *card)
 	bool ok = core_setup();
 	clkdiv = mshc_clkdiv(in_hz, 400000, &card->clock_hz);
 	ok = ok && clock_apply();
-	log_printf("emmc: DesignWare host %04lx hcon %08lx, input %lu Hz, %s\n", card->mci_version,
-		   card->caps, in_hz, ok ? "ready" : "did not reset");
+	static bool said;
+	if (!said || !ok)
+		log_printf("emmc: DesignWare host %04lx hcon %08lx, input %lu Hz, %s\n",
+			   card->mci_version, card->caps, in_hz, ok ? "ready" : "did not reset");
+	said = true;
 	if (!ok)
 		return -1;
 	delay_ms(1);
