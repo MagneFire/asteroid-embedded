@@ -439,8 +439,8 @@ static void read_packet(uint32_t now)
 	up_low_wait = true;
 	up_low_t = now;
 	count.received++;
-	if (take_seq(&in.h, now))
-		deliver(in.buf + WIRE_HEADER, in.h.len, now);
+	if (take_seq(&in.header, now))
+		deliver(in.buf + WIRE_HEADER, in.header.len, now);
 }
 
 static void read_side(uint32_t now)

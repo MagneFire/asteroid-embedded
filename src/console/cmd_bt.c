@@ -48,7 +48,7 @@ static void bt_status_say(void)
 			s.encrypted, s.authenticated, s.bonded, s.interval, s.latency, s.timeout,
 			s.mtu);
 	}
-	console_say("bonded peers %u, key store \"%s\"\n", s.bonds, s.kv);
+	console_say("bonded peers %u, key store \"%s\"\n", s.bonds, s.store);
 	for (unsigned i = 0; i < s.bonds && i < ARRAY_SIZE(s.bond_addr); i++)
 		say_addr("  ", s.bond_addr[i], s.bond_type[i]);
 	console_say(

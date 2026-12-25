@@ -37,9 +37,9 @@ int main(void)
 	/* Trims into words 2 and 3, byte-swapped; none from an untrimmed part. */
 	struct bleif_edits ed = { 0 };
 	bleif_trims(&apollo3_ble_b0_perf, 0xffffffff, 0xffffffff, &ed);
-	CHECK(ed.n == 0);
+	CHECK(ed.count == 0);
 	bleif_trims(&apollo3_ble_b0_perf, 0x11223344, 0x00000010, &ed);
-	CHECK(ed.n == 8);
+	CHECK(ed.count == 8);
 	uint8_t w[16];
 	bleif_patch_read(&apollo3_ble_b0_perf, &ed, 0, 16, w);
 	CHECK(le32(w + 8) == 0x44332211);
@@ -56,7 +56,7 @@ int main(void)
 	CHECK(bleif_patch_crc(&apollo3_ble_b0_perf, &e2) !=
 	      bleif_patch_crc(&apollo3_ble_b0_perf, NULL));
 	bleif_edit(&e2, 127, v + 3, 1);
-	CHECK(e2.n == 4);
+	CHECK(e2.count == 4);
 
 	/* The address goes in least significant byte first, after the magic
 	 * and the parameter's header. */

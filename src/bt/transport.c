@@ -22,7 +22,7 @@ static struct bt_transport_stats stats;
 static struct {
 	uint8_t kind, code;
 	uint16_t handle;
-	uint32_t n;
+	uint32_t count;
 } kinds[KINDS];
 
 static uint32_t kinds_other, kinds_total, rx_bytes0, irqs0, empty0;
@@ -31,13 +31,13 @@ static void count(uint8_t kind, uint8_t code, uint16_t handle)
 {
 	kinds_total++;
 	for (unsigned i = 0; i < KINDS; i++) {
-		if (kinds[i].n &&
+		if (kinds[i].count &&
 		    (kinds[i].kind != kind || kinds[i].code != code || kinds[i].handle != handle))
 			continue;
 		kinds[i].kind = kind;
 		kinds[i].code = code;
 		kinds[i].handle = handle;
-		kinds[i].n++;
+		kinds[i].count++;
 		return;
 	}
 	kinds_other++;
@@ -60,10 +60,10 @@ void bt_transport_log(void)
 	if (kinds_total >= 20) {
 		char s[160];
 		unsigned o = 0;
-		for (unsigned i = 0; i < KINDS && kinds[i].n && o < sizeof s; i++)
+		for (unsigned i = 0; i < KINDS && kinds[i].count && o < sizeof s; i++)
 			o += (unsigned)snprintf(s + o, sizeof s - o, ", %c %02x/%04x %lu",
 						kinds[i].kind, kinds[i].code, kinds[i].handle,
-						kinds[i].n);
+						kinds[i].count);
 		log_printf("bt: %lu packets in, %lu uart bytes%s, %lu other\n", kinds_total,
 			   rx - rx_bytes0, o ? s : "", kinds_other);
 	}

@@ -637,7 +637,7 @@ void bt_host_status(struct bt_status *s)
 	s->next_ms = bt_idle_ms();
 	s->adv = state == BT_HOST_ADVERTISING ? adv_now : adv_pick();
 	s->adv_fast_ms = fast_left();
-	s->kv = bt_kv_name();
+	s->store = bt_kv_name();
 	bt_transport_get_stats(&s->transport);
 	if (host_on && conn != BLE_HS_CONN_HANDLE_NONE && !ble_gap_conn_find(conn, &d)) {
 		s->connected = true;

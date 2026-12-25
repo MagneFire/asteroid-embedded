@@ -37,12 +37,12 @@ const struct bleif_rev *bleif_rev(uint32_t chiprev);
 #define BLEIF_EDITS 16
 
 struct bleif_edits {
-	unsigned n;
+	unsigned count;
 
 	struct {
 		uint16_t off;
 		uint8_t val;
-	} e[BLEIF_EDITS];
+	} edits[BLEIF_EDITS];
 };
 
 void bleif_edit(struct bleif_edits *ed, unsigned off, const uint8_t *v, unsigned n);

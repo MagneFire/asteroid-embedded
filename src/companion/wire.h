@@ -58,7 +58,7 @@ unsigned wire_read_parts(unsigned len);
 struct wire_rx {
 	uint8_t buf[WIRE_FRAME_MAX];
 	unsigned got, want;
-	struct wire_header h;
+	struct wire_header header;
 };
 
 enum wire_rx_state {

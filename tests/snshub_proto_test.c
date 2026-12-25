@@ -31,7 +31,8 @@ static void write_roundtrip(unsigned len)
 		CHECK(wire_rx_part(&rx, part, &err) ==
 		      (i + 1 < parts ? WIRE_RX_MORE : WIRE_RX_DONE));
 	}
-	CHECK(err == WIRE_OK && rx.h.len == len && rx.h.seq == 9 && rx.h.flags == WIRE_FLAG_RESYNC);
+	CHECK(err == WIRE_OK && rx.header.len == len && rx.header.seq == 9 &&
+	      rx.header.flags == WIRE_FLAG_RESYNC);
 	CHECK(!memcmp(rx.buf + WIRE_HEADER, frame + WIRE_HEADER, len));
 }
 
@@ -61,7 +62,7 @@ static void read_roundtrip(unsigned len)
 		CHECK(wire_read_part(&rx, read, &err) ==
 		      (i + 1 < parts ? WIRE_RX_MORE : WIRE_RX_DONE));
 	}
-	CHECK(err == WIRE_OK && rx.h.len == len && rx.h.seq == 0x1234);
+	CHECK(err == WIRE_OK && rx.header.len == len && rx.header.seq == 0x1234);
 	CHECK(!memcmp(rx.buf + WIRE_HEADER, frame + WIRE_HEADER, len));
 }
 

@@ -28,9 +28,9 @@ static bool have_addr;
 
 static struct {
 	bool on;
-	uint32_t ms;
-	uint8_t ev[8];
-	unsigned n;
+	uint32_t held_ms;
+	uint8_t event[8];
+	unsigned len;
 } held;
 
 static struct {
@@ -73,20 +73,20 @@ static void release(void)
 {
 	held.on = false;
 	if (handler)
-		handler(HCI_EVENT, held.ev, held.n);
+		handler(HCI_EVENT, held.event, held.len);
 }
 
 static bool hold_reset(const uint8_t *p, unsigned n)
 {
-	if (!have_addr || held.on || n > sizeof held.ev)
+	if (!have_addr || held.on || n > sizeof held.event)
 		return false;
 	uint8_t c[3 + 6] = { (uint8_t)VS_SET_BD_ADDR, VS_SET_BD_ADDR >> 8, 6 };
 	memcpy(c + 3, bd_lsb, 6);
 	if (hci_send(HCI_COMMAND, c, sizeof c))
 		return false;
-	memcpy(held.ev, p, n);
-	held.n = n;
-	held.ms = time_ms();
+	memcpy(held.event, p, n);
+	held.len = n;
+	held.held_ms = time_ms();
 	held.on = true;
 	return true;
 }
@@ -145,7 +145,7 @@ bool bleif_hci_service(void)
 		fetch();
 	}
 	delivering = false;
-	if (held.on && time_ms() - held.ms > ADDR_MS) {
+	if (held.on && time_ms() - held.held_ms > ADDR_MS) {
 		errors++;
 		release();
 		any = true;

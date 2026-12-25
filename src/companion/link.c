@@ -40,7 +40,7 @@ static volatile uint32_t state_t, ack_us, retry_t, active_t, dn_t, deaf_t, deaf_
 static volatile unsigned unfinished_run;
 static volatile enum link_result tx_result = LINK_SENT;
 static volatile uint32_t problems;
-static struct wire_rx rx;
+static struct wire_rx receiver;
 static struct wire_seq seq_in = { 0, true };
 static uint8_t tx_frame[WIRE_FRAME_MAX];
 static unsigned tx_len, tx_part, tx_parts, tx_tries;
@@ -89,7 +89,7 @@ static void stage(unsigned part)
 
 static void rx_begin(void)
 {
-	wire_rx_start(&rx);
+	wire_rx_start(&receiver);
 	state = RX;
 	state_t = time_ms();
 	gpio_set(DN_ACK, 1);
@@ -100,12 +100,12 @@ static void rx_part(void)
 	uint8_t part[WIRE_WRITE_PART];
 	ios_read(0, part, sizeof part);
 	enum wire_error err = WIRE_OK;
-	enum wire_rx_state s = wire_rx_part(&rx, part, &err);
+	enum wire_rx_state s = wire_rx_part(&receiver, part, &err);
 	if (s == WIRE_RX_MORE)
 		return;
 	unfinished_run = 0;
 	wake();
-	if (s == WIRE_RX_DONE && !wire_seq_take(&seq_in, &rx.h)) {
+	if (s == WIRE_RX_DONE && !wire_seq_take(&seq_in, &receiver.header)) {
 		err = WIRE_BAD_SEQ;
 		s = WIRE_RX_BAD;
 	}
@@ -207,7 +207,7 @@ static void lk_answer(bool notice)
 	}
 	lk_notice = notice;
 	dn_waiting = false;
-	wire_rx_start(&rx);
+	wire_rx_start(&receiver);
 	state = LK_ANSWER;
 	state_t = time_ms();
 	gpio_set(UP_INT, answer & 1);
@@ -379,8 +379,8 @@ unsigned link_recv(uint8_t *buf, unsigned cap)
 {
 	if (!rx_ready)
 		return 0;
-	unsigned n = rx.h.len < cap ? rx.h.len : cap;
-	memcpy(buf, rx.buf + WIRE_HEADER, n);
+	unsigned n = receiver.header.len < cap ? receiver.header.len : cap;
+	memcpy(buf, receiver.buf + WIRE_HEADER, n);
 	rx_ready = false;
 	return n;
 }

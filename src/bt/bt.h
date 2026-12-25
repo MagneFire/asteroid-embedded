@@ -112,7 +112,7 @@ struct bt_status {
 	uint32_t resets, next_ms;
 	struct bt_adv adv;
 	uint32_t adv_fast_ms;
-	const char *kv;
+	const char *store;
 	struct bt_transport_stats transport;
 };
 

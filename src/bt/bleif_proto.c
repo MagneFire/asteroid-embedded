@@ -11,16 +11,18 @@
  * and the host gives up on a controller without them. */
 #define FEATURES_LE_ONLY 0x60
 
-static const struct bleif_patch *const a1[] = { &apollo3_ble_a1_perf, &apollo3_ble_a1_function,
-						&apollo3_ble_a1_nvds };
-static const struct bleif_patch *const b0[] = { &apollo3_ble_b0_perf, &apollo3_ble_b0_function,
-						&apollo3_ble_b0_nvds };
+static const struct bleif_patch *const patches_a1[] = { &apollo3_ble_a1_perf,
+							&apollo3_ble_a1_function,
+							&apollo3_ble_a1_nvds };
+static const struct bleif_patch *const patches_b0[] = { &apollo3_ble_b0_perf,
+							&apollo3_ble_b0_function,
+							&apollo3_ble_b0_nvds };
 
 static const struct bleif_rev revs[] = {
-	{ "A1", &apollo3_ble_a1_copy, a1, 3, &apollo3_ble_a1_perf, &apollo3_ble_a1_nvds, 0x20006054,
-	  0x20006070, 0x20006038 },
-	{ "B0", NULL, b0, 3, &apollo3_ble_b0_perf, &apollo3_ble_b0_nvds, 0x20006858, 0x20006874,
-	  0x20006838 },
+	{ "A1", &apollo3_ble_a1_copy, patches_a1, 3, &apollo3_ble_a1_perf, &apollo3_ble_a1_nvds,
+	  0x20006054, 0x20006070, 0x20006038 },
+	{ "B0", NULL, patches_b0, 3, &apollo3_ble_b0_perf, &apollo3_ble_b0_nvds, 0x20006858,
+	  0x20006874, 0x20006838 },
 };
 
 const struct bleif_rev *bleif_rev(uint32_t chiprev)
@@ -39,14 +41,14 @@ void bleif_edit(struct bleif_edits *ed, unsigned off, const uint8_t *v, unsigned
 {
 	for (unsigned i = 0; i < n; i++) {
 		unsigned k = 0;
-		while (k < ed->n && ed->e[k].off != off + i)
+		while (k < ed->count && ed->edits[k].off != off + i)
 			k++;
 		if (k == BLEIF_EDITS)
 			return;
-		if (k == ed->n)
-			ed->n++;
-		ed->e[k].off = (uint16_t)(off + i);
-		ed->e[k].val = v[i];
+		if (k == ed->count)
+			ed->count++;
+		ed->edits[k].off = (uint16_t)(off + i);
+		ed->edits[k].val = v[i];
 	}
 }
 
@@ -54,9 +56,9 @@ void bleif_patch_read(const struct bleif_patch *p, const struct bleif_edits *ed,
 		      unsigned n, uint8_t *out)
 {
 	memcpy(out, p->data + off, n);
-	for (unsigned k = 0; ed && k < ed->n; k++)
-		if (ed->e[k].off >= off && ed->e[k].off < off + n)
-			out[ed->e[k].off - off] = ed->e[k].val;
+	for (unsigned k = 0; ed && k < ed->count; k++)
+		if (ed->edits[k].off >= off && ed->edits[k].off < off + n)
+			out[ed->edits[k].off - off] = ed->edits[k].val;
 }
 
 /* CRC-16, polynomial 0x8005, MSB first, from 0. */

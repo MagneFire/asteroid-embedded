@@ -74,15 +74,15 @@ static int emmc_save(const char *key, const void *buf, unsigned len)
 }
 
 static const struct bt_kv emmc_kv = { "emmc", emmc_load, emmc_save };
-static const struct bt_kv *kv;
+static const struct bt_kv *kv_backend;
 
 _Static_assert(sizeof(struct bonds) <= KV_VALUE_MAX, "bonds do not fit in one key/value entry");
 
 static const struct bt_kv *backend(void)
 {
-	if (!kv)
-		kv = !kv_load() && store_info()->writable ? &emmc_kv : &ram_kv;
-	return kv;
+	if (!kv_backend)
+		kv_backend = !kv_load() && store_info()->writable ? &emmc_kv : &ram_kv;
+	return kv_backend;
 }
 
 const char *bt_kv_name(void)

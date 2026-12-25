@@ -78,7 +78,7 @@ static void roundtrip_write(unsigned len)
 	for (unsigned i = 0; i < n; i++)
 		CHECK(wire_rx_part(&rx, parts[i], &err) ==
 		      (i + 1 < n ? WIRE_RX_MORE : WIRE_RX_DONE));
-	CHECK(err == WIRE_OK && rx.h.len == len && rx.h.seq == 9);
+	CHECK(err == WIRE_OK && rx.header.len == len && rx.header.seq == 9);
 	CHECK(!memcmp(rx.buf + WIRE_HEADER, payload, len));
 }
 

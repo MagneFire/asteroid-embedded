@@ -70,19 +70,19 @@ void wire_rx_start(struct wire_rx *r)
 enum wire_rx_state wire_rx_part(struct wire_rx *r, const uint8_t *part, enum wire_error *err)
 {
 	if (!r->got) {
-		enum wire_error e = wire_header_get(part, &r->h);
+		enum wire_error e = wire_header_get(part, &r->header);
 		if (e != WIRE_OK) {
 			*err = e;
 			return WIRE_RX_BAD;
 		}
-		r->want = WIRE_HEADER + r->h.len;
+		r->want = WIRE_HEADER + r->header.len;
 	}
 	unsigned n = r->want - r->got < WIRE_WRITE_PART ? r->want - r->got : WIRE_WRITE_PART;
 	memcpy(r->buf + r->got, part, n);
 	r->got += n;
 	if (r->got < r->want)
 		return WIRE_RX_MORE;
-	if (wire_sum(r->buf + WIRE_HEADER, r->h.len) != r->h.sum) {
+	if (wire_sum(r->buf + WIRE_HEADER, r->header.len) != r->header.sum) {
 		*err = WIRE_BAD_SUM;
 		return WIRE_RX_BAD;
 	}
@@ -113,12 +113,12 @@ enum wire_rx_state wire_read_part(struct wire_rx *r, const uint8_t read[WIRE_REA
 				  enum wire_error *err)
 {
 	if (!r->got) {
-		enum wire_error e = wire_header_get(read, &r->h);
+		enum wire_error e = wire_header_get(read, &r->header);
 		if (e != WIRE_OK) {
 			*err = e;
 			return WIRE_RX_BAD;
 		}
-		r->want = WIRE_HEADER + r->h.len;
+		r->want = WIRE_HEADER + r->header.len;
 	}
 	unsigned off, direct, fifo;
 	wire_read_slice(r->want, r->got / WIRE_READ_PART, &off, &direct, &fifo);
@@ -127,7 +127,7 @@ enum wire_rx_state wire_read_part(struct wire_rx *r, const uint8_t read[WIRE_REA
 	r->got = off + direct + fifo;
 	if (r->got < r->want)
 		return WIRE_RX_MORE;
-	if (wire_sum(r->buf + WIRE_HEADER, r->h.len) != r->h.sum) {
+	if (wire_sum(r->buf + WIRE_HEADER, r->header.len) != r->header.sum) {
 		*err = WIRE_BAD_SUM;
 		return WIRE_RX_BAD;
 	}

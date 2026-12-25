@@ -198,13 +198,13 @@ static void mcu_raise(unsigned pin)
 static void mcu_took(const struct wire_rx *r)
 {
 	struct wire_msg m;
-	CHECK(wire_unwrap(r->buf + WIRE_HEADER, r->h.len, &m));
+	CHECK(wire_unwrap(r->buf + WIRE_HEADER, r->header.len, &m));
 	if (got_n == sizeof got / sizeof got[0])
 		return;
 	got[got_n].chan = m.chan;
 	got[got_n].id = m.id;
 	got[got_n].len = m.len;
-	got[got_n].flags = r->h.flags;
+	got[got_n].flags = r->header.flags;
 	memcpy(got[got_n].body, m.body, m.len);
 	got_n++;
 }
