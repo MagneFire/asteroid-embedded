@@ -11,13 +11,24 @@ Syncs over Bluetooth LE with AsteroidOSSync and Gadgetbridge.
 > Open-source firmware runs on both the application processor and the
 > coprocessor, including Bluetooth and the display on the MCU.
 
-| Preset | SoC | Watches | Output |
+| Watch | Codename | SoC | Preset |
 |---|---|---|---|
-| `qcom` | APQ8026 / APQ8009(W) | Huawei Watch (`sturgeon`), ASUS ZenWatch 2 (`sparrow`), Moto 360 2015 (`smelt`), LG G Watch (`dory`), LG G Watch R (`lenok`), TicWatch Pro (`catfish`), ASUS ZenWatch 3 (`swift`), LG Watch W7 (`narwhal`), Huawei Watch 2 (`sawfish`), Skagen Falster 2 (`ray`), Fossil Gen 4 (`firefish`), OPPO Watch 41 mm & 46 mm (`beluga`) | `build/qcom/asteroid.img` |
-| `omap3` | TI OMAP3630 | Moto 360 2014 (`minnow`) | `build/omap3/asteroid.img` |
-| `bcm23550` | Broadcom BCM23550 | Sony SmartWatch 3 (`tetra`) | `build/bcm23550/asteroid.img` |
-| `exynos3250` | Samsung Exynos 3250 | Samsung Gear 2 (`rinato`) | `build/exynos3250/asteroid.img` |
-| `apollo3` | Ambiq Apollo3 Blue | OPPO Watch 41 mm & 46 mm (`beluga-mcu`) | `build/apollo3/asteroid.bin` |
+| Huawei Watch | `sturgeon` | APQ8026 | `qcom` |
+| ASUS ZenWatch 2 | `sparrow` | APQ8026 | `qcom` |
+| Moto 360 2015 | `smelt` | APQ8026 | `qcom` |
+| LG G Watch | `dory` | APQ8026 | `qcom` |
+| LG G Watch R | `lenok` | APQ8026 | `qcom` |
+| LG Watch W7 | `narwhal` | APQ8009 | `qcom` |
+| TicWatch Pro | `catfish` | APQ8009W | `qcom` |
+| ASUS ZenWatch 3 | `swift` | APQ8009W | `qcom` |
+| Huawei Watch 2 | `sawfish` | APQ8009W | `qcom` |
+| Skagen Falster 2 | `ray` | APQ8009W | `qcom` |
+| Fossil Gen 4 | `firefish` | APQ8009W | `qcom` |
+| OPPO Watch 41 mm & 46 mm | `beluga` | APQ8009W | `qcom` |
+| OPPO Watch 41 mm & 46 mm | `beluga-mcu` | Ambiq Apollo3 Blue | `apollo3` |
+| Moto 360 2014 | `minnow` | TI OMAP3630 | `omap3` |
+| Sony SmartWatch 3 | `tetra` | Broadcom BCM23550 | `bcm23550` |
+| Samsung Gear 2 | `rinato` | Samsung Exynos 3250 | `exynos3250` |
 
 ## Build
 
@@ -30,6 +41,8 @@ Python 3 (or `uv`, used automatically when available), and Rust (with
 thumbv7em-none-eabihf` and `rustup component add rust-src` for `apollo3`).
 
 Each SoC has a CMake preset and separate build directory.
+The image is available at `build/<preset>/asteroid.img`, or
+`build/apollo3/asteroid.bin` for `apollo3`.
 Run `just --list` to see all available recipes.
 
 ```sh
