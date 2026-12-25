@@ -37,9 +37,10 @@ struct wire_header {
 
 /* The sum of the little-endian 16-bit words, an odd last byte as the
  * low byte of one, its carry folded in once, inverted. */
-uint16_t wire_sum(const uint8_t *p, unsigned n);
+uint16_t wire_sum(const uint8_t *data, unsigned len);
 /* The header for a payload of len bytes. */
-void wire_header_put(uint8_t *h, uint16_t seq, uint8_t flags, const uint8_t *payload, unsigned len);
+void wire_header_put(uint8_t *out, uint16_t seq, uint8_t flags, const uint8_t *payload,
+		     unsigned len);
 
 enum wire_error {
 	WIRE_OK,
@@ -48,7 +49,7 @@ enum wire_error {
 	WIRE_BAD_SUM,
 	WIRE_BAD_SEQ
 };
-enum wire_error wire_header_get(const uint8_t *h, struct wire_header *out);
+enum wire_error wire_header_get(const uint8_t *data, struct wire_header *out);
 
 /* How many parts a payload of len bytes takes each way. */
 unsigned wire_write_parts(unsigned len);
@@ -67,25 +68,27 @@ enum wire_rx_state {
 	WIRE_RX_BAD
 };
 
-void wire_rx_start(struct wire_rx *r);
+void wire_rx_start(struct wire_rx *receiver);
 /* One part, WIRE_WRITE_PART bytes; *err says why it went bad. */
-enum wire_rx_state wire_rx_part(struct wire_rx *r, const uint8_t *part, enum wire_error *err);
+enum wire_rx_state wire_rx_part(struct wire_rx *receiver, const uint8_t *part,
+				enum wire_error *err);
 
-/* For read part n of a frame of total bytes: where in the frame its
+/* For read part index of a frame of total bytes: where in the frame its
  * direct bytes start and how many there are of them and of the FIFO's
  * bytes, which follow them in the frame. */
-void wire_read_slice(unsigned total, unsigned n, unsigned *off, unsigned *direct, unsigned *fifo);
+void wire_read_slice(unsigned total, unsigned index, unsigned *off, unsigned *direct,
+		     unsigned *fifo);
 
 /* The AP's side: one read of WIRE_READ_SPAN bytes holds the direct
  * bytes from its start and the FIFO's from WIRE_READ_FIFO_AT. */
 #define WIRE_READ_SPAN    256u
 #define WIRE_READ_FIFO_AT 126u
 
-/* Write part n of a frame of total bytes, the rest of it 0. */
-void wire_write_part(const uint8_t *frame, unsigned total, unsigned n,
+/* Write part index of a frame of total bytes, the rest of it 0. */
+void wire_write_part(const uint8_t *frame, unsigned total, unsigned index,
 		     uint8_t part[WIRE_WRITE_PART]);
 /* One read of a packet from the MCU, its header in the first. */
-enum wire_rx_state wire_read_part(struct wire_rx *r, const uint8_t read[WIRE_READ_SPAN],
+enum wire_rx_state wire_read_part(struct wire_rx *receiver, const uint8_t read[WIRE_READ_SPAN],
 				  enum wire_error *err);
 
 /* The receiver's sequence: one it does not expect is refused and
@@ -95,7 +98,7 @@ struct wire_seq {
 	bool resync;
 };
 
-bool wire_seq_take(struct wire_seq *s, const struct wire_header *h);
+bool wire_seq_take(struct wire_seq *seq, const struct wire_header *header);
 
 /* A payload's envelope; body is what follows the message id and length
  * on the framework's channels, and everything after the channel and
@@ -106,7 +109,7 @@ struct wire_msg {
 	const uint8_t *body;
 };
 
-bool wire_unwrap(const uint8_t *p, unsigned n, struct wire_msg *m);
+bool wire_unwrap(const uint8_t *data, unsigned len, struct wire_msg *msg);
 /* The channel for an answer to a message on chan: one of the
  * framework's two. */
 uint16_t wire_reply_chan(uint16_t chan);

@@ -45,18 +45,18 @@ struct bleif_edits {
 	} edits[BLEIF_EDITS];
 };
 
-void bleif_edit(struct bleif_edits *ed, unsigned off, const uint8_t *v, unsigned n);
-void bleif_patch_read(const struct bleif_patch *p, const struct bleif_edits *ed, unsigned off,
-		      unsigned n, uint8_t *out);
-uint16_t bleif_crc(uint16_t crc, const uint8_t *p, unsigned n);
-uint16_t bleif_patch_crc(const struct bleif_patch *p, const struct bleif_edits *ed);
+void bleif_edit(struct bleif_edits *edits, unsigned off, const uint8_t *data, unsigned len);
+void bleif_patch_read(const struct bleif_patch *patch, const struct bleif_edits *edits,
+		      unsigned off, unsigned len, uint8_t *out);
+uint16_t bleif_crc(uint16_t crc, const uint8_t *data, unsigned len);
+uint16_t bleif_patch_crc(const struct bleif_patch *patch, const struct bleif_edits *edits);
 /* The bandgap and retention LDO trims from INFO1, all ones on a part
  * never trimmed. */
-void bleif_trims(const struct bleif_patch *p, uint32_t bandgap, uint32_t retention,
-		 struct bleif_edits *ed);
+void bleif_trims(const struct bleif_patch *patch, uint32_t bandgap, uint32_t retention,
+		 struct bleif_edits *edits);
 /* An NVDS parameter of that length: 0, or -1 if the patch has none. */
-int bleif_nvds_set(const struct bleif_patch *p, uint8_t tag, const uint8_t *v, unsigned n,
-		   struct bleif_edits *ed);
+int bleif_nvds_set(const struct bleif_patch *patch, uint8_t tag, const uint8_t *value, unsigned len,
+		   struct bleif_edits *edits);
 #define NVDS_BDADDR 0x01
 /* The modulation trim in INFO1's third word, 0 for none. */
 uint8_t bleif_modex_trim(uint32_t word);
@@ -74,11 +74,12 @@ bool bleif_flash_addr(const uint8_t lsb[6], uint8_t addr[6]);
 #define BLEIF_PATCH_DATA  0xf2
 #define BLEIF_PATCH_CRC   0xf3
 #define BLEIF_PATCH_END   0xee
-unsigned bleif_patch_packet(uint8_t *out, uint8_t type, uint8_t step, const uint8_t *p, unsigned n);
-bool bleif_patch_ack(const uint8_t *r, uint8_t type, uint8_t step);
+unsigned bleif_patch_packet(uint8_t *out, uint8_t type, uint8_t step, const uint8_t *data,
+			    unsigned len);
+bool bleif_patch_ack(const uint8_t *reply, uint8_t type, uint8_t step);
 
 /* A whole H4 packet as read, type byte first, consistent with itself. */
-bool bleif_packet_ok(const uint8_t *p, unsigned n);
+bool bleif_packet_ok(const uint8_t *data, unsigned len);
 /* An event, from its code on, made right before the host sees it. */
-void bleif_fix_event(uint8_t *p, unsigned n);
+void bleif_fix_event(uint8_t *event, unsigned len);
 #endif

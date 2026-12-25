@@ -52,7 +52,7 @@ void link_poll(void);
 unsigned link_recv(uint8_t *buf, unsigned cap);
 /* Queues a payload for the AP; false while another is waiting or if
  * it is over LINK_SEND_MAX. */
-bool link_send(const uint8_t *p, unsigned n);
+bool link_send(const uint8_t *data, unsigned len);
 /* What became of the last payload queued. */
 enum link_result link_sent(void);
 /* A transfer is under way. */

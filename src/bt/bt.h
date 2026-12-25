@@ -13,13 +13,13 @@
 #define HCI_EV_COMMAND_COMPLETE 0x0e
 #define HCI_EV_COMMAND_STATUS   0x0f
 
-typedef void (*hci_packet_fn)(uint8_t type, const uint8_t *p, unsigned n);
+typedef void (*hci_packet_fn)(uint8_t type, const uint8_t *data, unsigned len);
 
 void hci_reset_parser(void);
 void hci_set_handler(hci_packet_fn fn);
 void hci_poll(void);
-void hci_rx_byte(uint8_t c);
-int hci_send(uint8_t type, const uint8_t *p, unsigned n);
+void hci_rx_byte(uint8_t byte);
+int hci_send(uint8_t type, const uint8_t *data, unsigned len);
 int hci_cmd(uint16_t opcode, const void *param, uint8_t plen, uint8_t *rsp, unsigned *rsp_len,
 	    uint32_t timeout_ms);
 void hci_stats(uint32_t *packets, uint32_t *errors);
@@ -27,7 +27,7 @@ void hci_stats(uint32_t *packets, uint32_t *errors);
 /* Packets without the H4 type byte, each whole: the link's poll hands
  * them to hci_rx_packet(). NULL goes back to the UART. */
 struct hci_link {
-	int (*send)(uint8_t type, const uint8_t *p, unsigned n);
+	int (*send)(uint8_t type, const uint8_t *data, unsigned len);
 	void (*poll)(void);
 	/* Nothing waiting, and an interrupt wakes the watch for more. */
 	bool (*idle)(void);
@@ -35,11 +35,11 @@ struct hci_link {
 	void (*wakes)(uint32_t *irqs, uint32_t *empty);
 };
 
-void hci_set_link(const struct hci_link *l);
+void hci_set_link(const struct hci_link *link);
 bool hci_link_attached(void);
 bool hci_link_idle(void);
 void hci_link_wakes(uint32_t *irqs, uint32_t *empty);
-void hci_rx_packet(uint8_t type, const uint8_t *p, unsigned n);
+void hci_rx_packet(uint8_t type, const uint8_t *data, unsigned len);
 unsigned hci_bad_bytes(char *out, unsigned size);
 
 struct bt_info {
@@ -63,7 +63,7 @@ bool bt_host_wake(void);
 void bt_tx_activity(void);
 /* A byte between packets that is the controller's own business, such
  * as a sleep handshake, and not the start of a packet. */
-bool bt_link_byte(uint8_t c);
+bool bt_link_byte(uint8_t byte);
 void bt_lpm_poll(void);
 uint32_t bt_lpm_next_ms(void);
 bool bt_can_power_collapse(void);
@@ -119,7 +119,7 @@ struct bt_status {
 int bt_host_start(void);
 void bt_host_stop(void);
 bool bt_host_running(void);
-void bt_host_status(struct bt_status *s);
+void bt_host_status(struct bt_status *status);
 void bt_transport_log(void);
 
 /* The connection parameters asked of the phone, in 1.25 ms and 10 ms
@@ -128,8 +128,8 @@ struct bt_params {
 	uint16_t itvl_min, itvl_max, latency, timeout;
 };
 
-void bt_host_params(const struct bt_params *p);
-void bt_host_get_params(struct bt_params *p);
+void bt_host_params(const struct bt_params *params);
+void bt_host_get_params(struct bt_params *params);
 /* Off the wrist: advertising and the link at long intervals, and no
  * battery checks. */
 void bt_host_set_low_power(bool on);
@@ -160,7 +160,7 @@ int bt_addr_load(uint8_t addr[6]);
 int bt_addr_get(uint8_t addr[6]);
 /* The factory address as text from the bootloader's tree, for a board
  * with bt.addr_chosen; NULL for none. */
-void bt_addr_from_tree(const char *s, unsigned n);
+void bt_addr_from_tree(const char *text, unsigned len);
 int bt_addr_save(const uint8_t addr[6]);
 
 struct ble_npl_eventq;
@@ -170,7 +170,7 @@ unsigned bt_npl_run(struct ble_npl_eventq *evq, unsigned max);
 uint32_t bt_npl_next_ms(void);
 void bt_transport_attach(void);
 void bt_transport_detach(void);
-void bt_transport_get_stats(struct bt_transport_stats *s);
+void bt_transport_get_stats(struct bt_transport_stats *stats);
 void bt_store_init(void);
 int bt_store_clear(void);
 bool bt_store_bonded(void);
@@ -179,9 +179,9 @@ int bt_gatt_init(void);
 void bt_gatt_battery_check(void);
 void bt_gatt_subscribe(uint16_t conn, uint16_t attr, bool on);
 void bt_gatt_poll(void);
-int bt_gatt_media_command(const uint8_t *v, unsigned n);
+int bt_gatt_media_command(const uint8_t *value, unsigned len);
 bool bt_gatt_screenshot_requested(void);
-void bt_gatt_screenshot_send(const uint8_t *p, uint32_t n);
+void bt_gatt_screenshot_send(const uint8_t *data, uint32_t len);
 bool bt_gatt_screenshot_busy(void);
 #ifdef H_BLE_UUID_
 extern const ble_uuid128_t bt_asteroid_adv_uuid;

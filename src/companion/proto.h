@@ -51,22 +51,22 @@ struct proto_reply {
 	char build[PROTO_BUILD_MAX];
 };
 
-uint32_t proto_zigzag(int32_t v);
-int32_t proto_unzigzag(uint32_t v);
+uint32_t proto_zigzag(int32_t value);
+int32_t proto_unzigzag(uint32_t value);
 
 /* The mode a work mode message names, by its id; -1 for another id. */
 int proto_mode_of(unsigned id);
 /* 373, 374 and 375: the mode field and the time, 0 where absent; false
  * if anything in it is malformed. */
-bool proto_work_mode(const uint8_t *p, unsigned n, unsigned *mode, struct proto_time *t);
+bool proto_work_mode(const uint8_t *data, unsigned len, unsigned *mode, struct proto_time *time);
 /* 372: the capacity in percent of a battery preference, or -1 if it
  * has none. */
-int proto_battery(const uint8_t *p, unsigned n);
+int proto_battery(const uint8_t *data, unsigned len);
 /* 386: the time it carries. */
-bool proto_boot(const uint8_t *p, unsigned n, struct proto_time *t);
+bool proto_boot(const uint8_t *data, unsigned len, struct proto_time *time);
 /* 377: its length, which is 0 with every field at 0, or -1 if cap is
  * too small. */
-int proto_reply_put(uint8_t *out, unsigned cap, const struct proto_reply *r);
+int proto_reply_put(uint8_t *out, unsigned cap, const struct proto_reply *reply);
 /* The reboot reason for the Apollo3's reset status bits, and whether
  * the last run ended in a fault. */
 unsigned proto_reboot_reason(uint32_t reset_status, bool faulted);
@@ -120,7 +120,7 @@ struct proto_sns_cmd {
 };
 
 /* False for something malformed or without a payload. */
-bool proto_sns_cmd(const uint8_t *p, unsigned n, struct proto_sns_cmd *c);
+bool proto_sns_cmd(const uint8_t *data, unsigned len, struct proto_sns_cmd *cmd);
 
 /* The HAL copies the four words as they are: x, y and z as floats and
  * the accuracy, or a scalar in the first. A flush is completed by a
@@ -133,25 +133,27 @@ struct proto_sns_event {
 	uint32_t word[4];
 };
 
-uint32_t proto_float_bits(float f);
+uint32_t proto_float_bits(float value);
 /* Its length, 0 if cap is too small. */
-unsigned proto_sns_report(uint8_t *out, unsigned cap, const struct proto_sns_event *e, unsigned n);
+unsigned proto_sns_report(uint8_t *out, unsigned cap, const struct proto_sns_event *events,
+			  unsigned count);
 
 /* The AP's side of the same messages, as AsteroidOS's coprocessor
  * service and the sensor HAL write them. Each put gives its length, or
  * -1 if cap is too small. */
-int proto_work_mode_put(uint8_t *out, unsigned cap, unsigned mode, const struct proto_time *t);
+int proto_work_mode_put(uint8_t *out, unsigned cap, unsigned mode, const struct proto_time *time);
 int proto_battery_put(uint8_t *out, unsigned cap, unsigned percent);
 /* 386, boot completed with the setup done. */
-int proto_boot_put(uint8_t *out, unsigned cap, const struct proto_time *t);
+int proto_boot_put(uint8_t *out, unsigned cap, const struct proto_time *time);
 /* 384, the setup done. */
 int proto_oobe_put(uint8_t *out, unsigned cap);
 /* 377; false if malformed. */
-bool proto_reply_get(const uint8_t *p, unsigned n, struct proto_reply *r);
+bool proto_reply_get(const uint8_t *data, unsigned len, struct proto_reply *reply);
 /* The command for c's op, from its handle, enable and time, or its
  * period and latency. */
-int proto_sns_cmd_put(uint8_t *out, unsigned cap, const struct proto_sns_cmd *c);
+int proto_sns_cmd_put(uint8_t *out, unsigned cap, const struct proto_sns_cmd *cmd);
 /* A ResponseBody's events, up to max of them: how many it has, or -1 if
  * malformed. A heart rate's status is back in word[1] as an int32. */
-int proto_sns_report_get(const uint8_t *p, unsigned n, struct proto_sns_event *e, unsigned max);
+int proto_sns_report_get(const uint8_t *data, unsigned len, struct proto_sns_event *events,
+			 unsigned max);
 #endif

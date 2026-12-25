@@ -11,10 +11,10 @@
 
 /* 0, or -1 when the controller did not take it: it may want to send
  * first, so read what it has and try again. */
-int bleif_link_write(const uint32_t *w, unsigned n);
+int bleif_link_write(const uint32_t *words, unsigned len);
 bool bleif_link_pending(void);
 /* The packet's length, 0 for none, or -1 on an error. */
-int bleif_link_read(uint32_t *w, unsigned max);
+int bleif_link_read(uint32_t *words, unsigned max);
 
 /* Read what the controller has and hand it on; true if there was any. */
 bool bleif_hci_service(void);
