@@ -138,6 +138,27 @@ void power_policy_woke(struct power_policy *p, uint32_t now)
 	p->charger_wake = false;
 }
 
+static void key_up(struct key_state *state, uint32_t edge_ms, uint32_t now)
+{
+	state->up_t = now;
+	state->up_edge_t = edge_ms;
+	state->has_up = true;
+}
+
+/* `edge_ms` can be that of the release before this press. */
+static bool key_bounced(const struct key_state *state, bool irq, uint32_t edge_ms, uint32_t now)
+{
+	uint32_t press_ms = irq && (int32_t)(edge_ms - state->up_t) > 0 ? edge_ms : now;
+	return state->has_up && (int32_t)(press_ms - state->up_edge_t) < KEY_DEBOUNCE_MS;
+}
+
+/* An interrupt with the key up before and after it. */
+static bool key_tapped(const struct key_state *state, uint32_t edge_ms)
+{
+	return !state->has_up || ((int32_t)(edge_ms - state->up_t) >= KEY_RELEASE_IRQ_MS &&
+				  (int32_t)(edge_ms - state->up_edge_t) >= KEY_DEBOUNCE_MS);
+}
+
 enum key_action power_policy_key(struct key_state *k, bool key, bool irq, uint32_t edge_ms,
 				 bool awake, uint32_t now)
 {
@@ -147,14 +168,13 @@ enum key_action power_policy_key(struct key_state *k, bool key, bool irq, uint32
 	if (key != k->down) {
 		k->down = key;
 		if (key) {
-			bool bounce = k->has_up && now - k->up_t < KEY_DEBOUNCE_MS;
+			bool bounce = key_bounced(k, irq, edge_ms, now);
 			k->down_t = now;
 			k->seen_t = now;
 			k->swallow = bounce || !awake;
 			return bounce || awake ? KEY_NONE : KEY_PRESS;
 		}
-		k->up_t = now;
-		k->has_up = true;
+		key_up(k, irq && (int32_t)(edge_ms - k->seen_t) > 0 ? edge_ms : now, now);
 		bool swallow = k->swallow;
 		k->swallow = false;
 		if (k->seen_t - k->down_t >= KEY_REBOOT_MS)
@@ -165,9 +185,8 @@ enum key_action power_policy_key(struct key_state *k, bool key, bool irq, uint32
 		k->seen_t = now;
 		return KEY_NONE;
 	}
-	if (irq && (!k->has_up || (int32_t)(edge_ms - k->up_t) >= KEY_RELEASE_IRQ_MS)) {
-		k->up_t = now;
-		k->has_up = true;
+	if (irq && key_tapped(k, edge_ms)) {
+		key_up(k, edge_ms, now);
 		return KEY_PRESS;
 	}
 	return KEY_NONE;

@@ -245,9 +245,9 @@ static void keys(void)
 	CHECK(key_at(&k, false, false, true, 61000) == KEY_PRESS);
 	CHECK(power_policy_key_next_ms(&k) == UINT32_MAX);
 	/* A release interrupt just after the release does not double-fire. */
-	CHECK(key_at(&k, false, true, false, 61050) == KEY_NONE);
+	CHECK(key_at(&k, false, true, false, 61000 + KEY_DEBOUNCE_MS - 1) == KEY_NONE);
 	/* An interrupt-only tap (too brief to sample down) still presses. */
-	CHECK(key_at(&k, false, true, false, 61000 + KEY_RELEASE_IRQ_MS) == KEY_PRESS);
+	CHECK(key_at(&k, false, true, false, 61000 + KEY_DEBOUNCE_MS) == KEY_PRESS);
 	/* A genuine 3 s hold seen down past KEY_REBOOT_MS reboots on release. */
 	CHECK(key_at(&k, true, true, true, 70000) == KEY_NONE);
 	CHECK(key_at(&k, true, false, true, 70000 + KEY_REBOOT_MS - 1) == KEY_NONE);
@@ -276,7 +276,7 @@ static void key_bounce(void)
 	/* Its release bouncing, now asleep, does not wake back up. */
 	CHECK(key_at(&k, true, true, false, 1420) == KEY_NONE);
 	CHECK(key_at(&k, false, true, false, 1430) == KEY_NONE);
-	CHECK(key_at(&k, false, true, false, 1430 + KEY_RELEASE_IRQ_MS - 1) == KEY_NONE);
+	CHECK(key_at(&k, false, true, false, 1430 + KEY_DEBOUNCE_MS - 1) == KEY_NONE);
 
 	/* Press bounce asleep: the edge's first sample reads high and wakes,
 	 * the contact then settles low and its release is swallowed. */
@@ -293,9 +293,9 @@ static void key_bounce(void)
 	CHECK(key_at(&k, true, true, true, 10020) == KEY_NONE);
 	CHECK(key_at(&k, false, true, true, 10300) == KEY_NONE);
 	/* Release bounce after waking does not put it back to sleep. */
-	CHECK(key_at(&k, true, true, true, 10340) == KEY_NONE);
-	CHECK(key_at(&k, false, true, true, 10360) == KEY_NONE);
-	CHECK(key_at(&k, false, true, true, 10360 + KEY_RELEASE_IRQ_MS - 1) == KEY_NONE);
+	CHECK(key_at(&k, true, true, true, 10320) == KEY_NONE);
+	CHECK(key_at(&k, false, true, true, 10340) == KEY_NONE);
+	CHECK(key_at(&k, false, true, true, 10340 + KEY_DEBOUNCE_MS - 1) == KEY_NONE);
 
 	/* Press bounce awake: sleeps on the edge, then the settled contact is
 	 * held past KEY_DEBOUNCE_MS and its release does not wake it again. */
@@ -315,7 +315,7 @@ static void key_bounce(void)
 
 	/* A brief tap right after boot is not taken for a bounce. */
 	struct key_state boot = { 0 };
-	CHECK(key_at(&boot, false, true, false, KEY_DEBOUNCE_MS - 100) == KEY_PRESS);
+	CHECK(key_at(&boot, false, true, false, KEY_DEBOUNCE_MS - 30) == KEY_PRESS);
 	struct key_state boot_held = { 0 };
 	CHECK(key_at(&boot_held, true, true, false, 10) == KEY_PRESS);
 }
@@ -343,7 +343,133 @@ static void key_edges(void)
 	struct key_state unused = { 0 };
 	CHECK(key_at(&unused, true, true, true, 1000) == KEY_NONE);
 	CHECK(key_at(&unused, false, true, true, 1100) == KEY_PRESS);
+	struct key_state unused_press = unused;
 	CHECK(key_at(&unused, false, true, false, 1100 + 0x90000000u) == KEY_PRESS);
+	/* The same for a press, with and without its interrupt. */
+	struct key_state unused_poll = unused_press;
+	CHECK(key_at(&unused_press, true, true, false, 1100 + 0x90000000u) == KEY_PRESS);
+	CHECK(key_at(&unused_poll, true, false, false, 1100 + 0x90000000u) == KEY_PRESS);
+}
+
+/* The screen goes off on a release, in a pass of about 136 ms. */
+static struct key_state key_slept(uint32_t up_t)
+{
+	struct key_state state = { 0 };
+	CHECK(key_at(&state, true, true, true, up_t - 100) == KEY_NONE);
+	CHECK(key_at(&state, false, true, true, up_t) == KEY_PRESS);
+	return state;
+}
+
+static void key_slow_pass(void)
+{
+	const uint32_t up_times[] = { 1000, UINT32_MAX - 80 };
+	for (unsigned i = 0; i < ARRAY_SIZE(up_times); i++) {
+		uint32_t up_t = up_times[i];
+
+		/* Pressed and released before the pass ends. */
+		struct key_state tap = key_slept(up_t);
+		CHECK(power_policy_key(&tap, false, true, up_t + 60, false, up_t + 136) ==
+		      KEY_PRESS);
+
+		/* Still held when it ends. */
+		struct key_state held = key_slept(up_t);
+		CHECK(power_policy_key(&held, true, true, up_t + 60, false, up_t + 136) ==
+		      KEY_PRESS);
+		CHECK(key_at(&held, false, true, true, up_t + 200) == KEY_NONE);
+
+		/* The first contact of a bouncing press turned the screen off. */
+		struct key_state bounce = { 0 };
+		CHECK(key_at(&bounce, false, true, true, up_t) == KEY_PRESS);
+		CHECK(power_policy_key(&bounce, true, true, up_t + 10, false, up_t + 136) ==
+		      KEY_NONE);
+		CHECK(key_at(&bounce, true, false, false, up_t + 186) == KEY_NONE);
+		CHECK(key_at(&bounce, false, true, false, up_t + 300) == KEY_NONE);
+	}
+}
+
+/* The release is read some time after it happened. */
+static void key_late_release(void)
+{
+	const uint32_t up_times[] = { 1000, UINT32_MAX - 200 };
+	for (unsigned i = 0; i < ARRAY_SIZE(up_times); i++) {
+		uint32_t up_t = up_times[i];
+
+		/* A tap in the pass that turns the screen off wakes, and a
+		 * press 50 ms after it, in the wake's pass, is a new one. */
+		struct key_state tap = key_slept(up_t);
+		CHECK(power_policy_key(&tap, false, true, up_t + 120, false, up_t + 136) ==
+		      KEY_PRESS);
+		struct key_state short_tap = tap;
+		CHECK(power_policy_key(&tap, true, true, up_t + 170, true, up_t + 214) == KEY_NONE);
+		CHECK(key_at(&tap, false, true, true, up_t + 260) == KEY_PRESS);
+		/* Over within that pass too, with the time of its press. */
+		CHECK(power_policy_key(&short_tap, false, true, up_t + 170, true, up_t + 214) ==
+		      KEY_PRESS);
+		/* A press asleep after a tap does not wait for its release. */
+		struct key_state asleep = key_slept(up_t);
+		CHECK(power_policy_key(&asleep, false, true, up_t + 120, false, up_t + 136) ==
+		      KEY_PRESS);
+		CHECK(power_policy_key(&asleep, true, true, up_t + 170, false, up_t + 171) ==
+		      KEY_PRESS);
+
+		/* Let go during the pass that wakes, pressed again 60 ms later. */
+		struct key_state woke = { 0 };
+		CHECK(key_at(&woke, true, true, false, up_t) == KEY_PRESS);
+		CHECK(power_policy_key(&woke, false, true, up_t + 80, true, up_t + 134) ==
+		      KEY_NONE);
+		CHECK(power_policy_key(&woke, true, true, up_t + 140, true, up_t + 141) ==
+		      KEY_NONE);
+		CHECK(key_at(&woke, false, true, true, up_t + 200) == KEY_PRESS);
+
+		/* A bounce of that release is still one. */
+		struct key_state bounce = { 0 };
+		CHECK(key_at(&bounce, true, true, false, up_t) == KEY_PRESS);
+		CHECK(power_policy_key(&bounce, false, true, up_t + 80, true, up_t + 82) ==
+		      KEY_NONE);
+		CHECK(power_policy_key(&bounce, true, true, up_t + 90, true, up_t + 91) ==
+		      KEY_NONE);
+		CHECK(key_at(&bounce, false, true, true, up_t + 95) == KEY_NONE);
+
+		/* The interrupt is of the release, the press came while it was
+		 * masked. */
+		const uint32_t stale[] = { up_t - 5, up_t };
+		for (unsigned j = 0; j < ARRAY_SIZE(stale); j++) {
+			struct key_state old = key_slept(up_t);
+			CHECK(power_policy_key(&old, true, true, stale[j], false, up_t + 136) ==
+			      KEY_PRESS);
+		}
+
+		/* A tap known by the time of its press, let go as the key is
+		 * read: the interrupt of that release does nothing. */
+		struct key_state late = key_slept(up_t);
+		CHECK(power_policy_key(&late, false, true, up_t + 60, false, up_t + 136) ==
+		      KEY_PRESS);
+		struct key_state later = late;
+		CHECK(power_policy_key(&late, false, true, up_t + 137, true, up_t + 214) ==
+		      KEY_NONE);
+		CHECK(power_policy_key(&later, false, true, up_t + 136 + KEY_RELEASE_IRQ_MS - 1,
+				       true, up_t + 214) == KEY_NONE);
+
+		/* Held, with an interrupt from before the key was read down. */
+		struct key_state held = { 0 };
+		CHECK(key_at(&held, true, true, true, up_t) == KEY_NONE);
+		CHECK(power_policy_key(&held, false, true, up_t - 1, true, up_t + 90) == KEY_PRESS);
+		CHECK(power_policy_key(&held, false, true, up_t + 91, false, up_t + 226) ==
+		      KEY_NONE);
+	}
+}
+
+static void key_rapid(void)
+{
+	struct key_state state = { 0 };
+	bool awake = true;
+	for (uint32_t i = 0; i < 10; i++) {
+		uint32_t down_t = 1000 + i * 140;
+		CHECK(key_at(&state, true, true, awake, down_t) == (awake ? KEY_NONE : KEY_PRESS));
+		CHECK(key_at(&state, false, true, true, down_t + 60) ==
+		      (awake ? KEY_PRESS : KEY_NONE));
+		awake = !awake;
+	}
 }
 
 static void low_battery(void)
@@ -376,6 +502,9 @@ int main(void)
 	keys();
 	key_bounce();
 	key_edges();
+	key_slow_pass();
+	key_late_release();
+	key_rapid();
 	nightstand();
 	peek();
 	light();

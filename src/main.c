@@ -251,10 +251,10 @@ void main(uint32_t machtype, const void *fdt)
 			haptics_poll();
 		app_touch(now);
 		app_crown(now);
-		bool key_irq = power_key_irq(&key_edge_ms);
 		app_cable(now);
 		events_poll(now);
 		crashlog_poll(now);
+		bool key_irq = power_key_irq(&key_edge_ms);
 		app_key(now, key_irq, key_edge_ms);
 		present_events(now);
 		app_tick(now);

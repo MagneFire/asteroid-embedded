@@ -78,17 +78,19 @@ void power_policy_woke(struct power_policy *p, uint32_t now);
  * press may only show as its interrupt. The interrupt of a release that
  * was already seen comes before it or just after, however late it is
  * looked at. */
-#define KEY_RELEASE_IRQ_MS 200
+#define KEY_RELEASE_IRQ_MS 10
 #define KEY_POLL_MS        50
 #define KEY_REBOOT_MS      3000
 #define KEY_UP_OLD_MS      (24u * 60 * 60 * 1000)
 /* A bare pad with no debounce: a press within this of the last release
  * is the contacts bouncing. */
-#define KEY_DEBOUNCE_MS 150
+#define KEY_DEBOUNCE_MS 40
 
 struct key_state {
 	bool down, swallow, has_up;
-	uint32_t down_t, seen_t, up_t;
+	uint32_t down_t, seen_t;
+	/* When the release was read, and when it happened as far as known. */
+	uint32_t up_t, up_edge_t;
 };
 
 enum key_action {
