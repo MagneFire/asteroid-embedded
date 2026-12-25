@@ -1,4 +1,4 @@
-/* Samsung Gear 2 (rinato) and Gear 2 Neo (rinato-neo), Exynos 3250 watches. */
+/* Samsung Gear 2 and Gear 2 Neo (rinato), Exynos 3250 watches. */
 #include "asteroid.h"
 #include "soc/max17048.h"
 #include "soc/max77836.h"
@@ -22,9 +22,12 @@ static const struct max17048_cell rinato_neo_cell = {
 static const char *const firmware_dirs[] = { "/usr/lib/firmware/brcm/", "/usr/lib/firmware/",
 					     "/lib/firmware/", NULL };
 
-#define RINATO(name_, cell_)                                                                   \
+#define RINATO_NAME "rinato"
+_Static_assert(sizeof(RINATO_NAME) - 1 <= 8, "name does not fit in the advertising data");
+
+#define RINATO(cell_)                                                                          \
 	{                                                                                      \
-		.name = name_,                                                                 \
+		.name = RINATO_NAME,                                                           \
 		.compatible = "samsung,rinato",                                                \
 		.panel = { .width = 320, .height = 320 },                                      \
 		.battery_driver = &battery_max77836,                                           \
@@ -83,5 +86,5 @@ static const char *const firmware_dirs[] = { "/usr/lib/firmware/brcm/", "/usr/li
 		.store_part = { "ramdisk1", 90112, 16384 },                                    \
 	}
 
-const struct board board_rinato = RINATO("rinato", &rinato_cell);
-const struct board board_rinato_neo = RINATO("rinato-neo", &rinato_neo_cell);
+const struct board board_rinato = RINATO(&rinato_cell);
+const struct board board_rinato_neo = RINATO(&rinato_neo_cell);
