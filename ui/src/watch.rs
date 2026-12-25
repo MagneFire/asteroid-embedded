@@ -550,13 +550,13 @@ pub unsafe extern "C" fn ui_init(
         #[cfg(feature = "mcu")]
         if BUILD_HEART {
             let window = panel.window.clone();
-            face.on_heart_arc(move |start, e1, g2, end, arrow| {
+            face.on_heart_arc(move |start, first_end, gap_end, end, arrow| {
                 let size = window.size();
                 crate::arc::set(
                     crate::arc::Arc {
                         start,
-                        e1,
-                        g2,
+                        first_end,
+                        gap_end,
                         end,
                         arrow,
                         steps: false,
@@ -574,7 +574,7 @@ pub unsafe extern "C" fn ui_init(
                 let size = window.size();
                 let ring = crate::arc::Arc {
                     start: 115,
-                    e1: end,
+                    first_end: end,
                     steps: true,
                     ..Default::default()
                 };

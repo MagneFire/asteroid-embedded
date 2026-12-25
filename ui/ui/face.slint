@@ -266,8 +266,8 @@ export global Face {
     // Starts a workout, or stops the running one.
     callback workout(bool);
     // The Heart Rate app's arc where the firmware paints it (Build.mcu), in degrees clockwise
-    // from 3 o'clock: from start to e1 and, with end past g2, from g2 to end, and the arrow by the
-    // previous rate, 0 for none.
+    // from 3 o'clock: from start to first-end and, with end past gap-end, from gap-end to
+    // end, and the arrow by the previous rate, 0 for none.
     callback heart-arc(int, int, int, int, int);
     // The Steps page's ring where the firmware paints it (Build.mcu): where its filled run from
     // 115 degrees ends.

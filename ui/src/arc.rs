@@ -12,14 +12,14 @@ const STEPS_COLOR: (u32, u32, u32) = (0xff, 0xc9, 0x4a);
 const TRACK_OPACITY: f32 = 0.25;
 const TRACK: (i32, i32) = (115, 425);
 
-/// What heart.slint shows, in whole degrees clockwise from 3 o'clock: the arc from start to e1 and,
-/// where end is past g2, from g2 to end, each with round ends, and the arrow at arrow, 0 for none.
-/// With steps, the Steps page's ring instead.
+/// What heart.slint shows, in whole degrees clockwise from 3 o'clock: the arc from start to
+/// first_end and, where end is past gap_end, from gap_end to end, each with round ends, and the
+/// arrow at arrow, 0 for none. With steps, the Steps page's ring instead.
 #[derive(Clone, Copy, Default, PartialEq)]
 pub struct Arc {
     pub start: i32,
-    pub e1: i32,
-    pub g2: i32,
+    pub first_end: i32,
+    pub gap_end: i32,
     pub end: i32,
     pub arrow: i32,
     pub steps: bool,
@@ -124,7 +124,7 @@ impl State {
     fn runs(arc: &Arc) -> ([(i32, i32); 2], usize) {
         let mut runs = [(0, 0); 2];
         let mut n = 0;
-        for (from, to) in [(arc.start, arc.e1), (arc.g2, arc.end)] {
+        for (from, to) in [(arc.start, arc.first_end), (arc.gap_end, arc.end)] {
             if to > from {
                 runs[n] = (from, to);
                 n += 1;
@@ -228,7 +228,14 @@ pub fn set(arc: Arc, width: u32, height: u32, mut dirty: impl FnMut(u32, u32, u3
     }
     // The degrees one of the two covers and the other does not, in runs between their ends.
     let mut ends = [
-        was.start, was.e1, was.g2, was.end, arc.start, arc.e1, arc.g2, arc.end,
+        was.start,
+        was.first_end,
+        was.gap_end,
+        was.end,
+        arc.start,
+        arc.first_end,
+        arc.gap_end,
+        arc.end,
     ];
     ends.sort_unstable();
     for pair in ends.windows(2) {

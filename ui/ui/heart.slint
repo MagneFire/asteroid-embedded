@@ -37,13 +37,13 @@ export component HeartRateScreen {
         duration: 100ms;
         easing: ease-out-circ;
     }
-    // In whole degrees from 3 o'clock: the run start..g1 and, with a gap, g2..end.
+    // In whole degrees from 3 o'clock: the run start..gap-start and, with a gap, gap-end..end.
     property <int> start: Math.round(115 + self.pull);
     property <int> end: Math.max(self.start, Math.round(115 + self.reach * 310 - self.pull));
     property <bool> split: self.gap > 0.5;
-    property <int> g1: Math.min(self.end, Math.round(self.last-deg - self.gap / 2));
-    property <int> g2: Math.min(self.end, Math.round(self.last-deg + self.gap / 2));
-    property <int> e1: self.split ? self.g1 : self.end;
+    property <int> gap-start: Math.min(self.end, Math.round(self.last-deg - self.gap / 2));
+    property <int> gap-end: Math.min(self.end, Math.round(self.last-deg + self.gap / 2));
+    property <int> first-end: self.split ? self.gap-start : self.end;
     property <duration> beat: self.bpm > 0 ? 30000ms / self.bpm : 100ms;
 
     width: 100%;
@@ -51,16 +51,16 @@ export component HeartRateScreen {
 
     // The Cortex-M build has no room for a piece of the arc per degree: the firmware paints the
     // arc and the arrow there.
-    property <{start: int, e1: int, g2: int, end: int, arrow: int}> painted: {
+    property <{start: int, first-end: int, gap-end: int, end: int, arrow: int}> painted: {
         start: self.start,
-        e1: self.e1,
-        g2: self.split ? self.g2 : 0,
+        first-end: self.first-end,
+        gap-end: self.split ? self.gap-end : 0,
         end: self.split ? self.end : 0,
         arrow: self.last > 0 ? Math.round(self.last-deg) : 0,
     };
     function paint() {
         if Build.mcu {
-            Face.heart-arc(self.painted.start, self.painted.e1, self.painted.g2, self.painted.end, self.painted.arrow);
+            Face.heart-arc(self.painted.start, self.painted.first-end, self.painted.gap-end, self.painted.end, self.painted.arrow);
         }
     }
     changed painted => {
@@ -87,15 +87,15 @@ export component HeartRateScreen {
             source: Icons.get(seg.img, self.width, self.height);
             colorize: #38ff12;
             opacity: 0.4;
-            visible: (115 + i >= root.start && 116 + i <= root.e1) || (root.split && 115 + i >= root.g2 && 116 + i <= root.end);
+            visible: (115 + i >= root.start && 116 + i <= root.first-end) || (root.split && 115 + i >= root.gap-end && 116 + i <= root.end);
         }
 
         // Round ends: the start, the end of the first run and, with a gap, the second run's ends.
         for cap in [
-            { on: root.e1 > root.start, img: HeartArc.starts[root.start - 115] },
-            { on: root.e1 > root.start, img: HeartArc.ends[root.e1 - 115] },
-            { on: root.split && root.end > root.g2, img: HeartArc.starts[root.g2 - 115] },
-            { on: root.split && root.end > root.g2, img: HeartArc.ends[root.end - 115] },
+            { on: root.first-end > root.start, img: HeartArc.starts[root.start - 115] },
+            { on: root.first-end > root.start, img: HeartArc.ends[root.first-end - 115] },
+            { on: root.split && root.end > root.gap-end, img: HeartArc.starts[root.gap-end - 115] },
+            { on: root.split && root.end > root.gap-end, img: HeartArc.ends[root.end - 115] },
         ]: Image {
             x: cap.img.x;
             y: cap.img.y;
