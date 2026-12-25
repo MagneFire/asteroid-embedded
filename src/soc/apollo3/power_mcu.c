@@ -13,9 +13,11 @@
 #define AP_FRESH_MS (30u * 60 * 1000)
 
 static volatile bool key_edge, key2_edge;
+static volatile uint32_t key_edge_ms;
 
 static void key_irq(unsigned pin)
 {
+	key_edge_ms = time_ms();
 	key_edge = true;
 }
 
@@ -70,11 +72,13 @@ bool power_key2_irq(void)
 	return pressed;
 }
 
-bool power_key_irq(void)
+bool power_key_irq(uint32_t *edge_ms)
 {
-	bool e = key_edge;
+	if (!key_edge)
+		return false;
 	key_edge = false;
-	return e;
+	*edge_ms = key_edge_ms;
+	return true;
 }
 
 static const struct {

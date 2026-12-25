@@ -138,8 +138,12 @@ void power_policy_woke(struct power_policy *p, uint32_t now)
 	p->charger_wake = false;
 }
 
-enum key_action power_policy_key(struct key_state *k, bool key, bool irq, bool awake, uint32_t now)
+enum key_action power_policy_key(struct key_state *k, bool key, bool irq, uint32_t edge_ms,
+				 bool awake, uint32_t now)
 {
+	/* The signed distances below only reach 2^31 ms. */
+	if (k->has_up && now - k->up_t >= KEY_UP_OLD_MS)
+		k->has_up = false;
 	if (key != k->down) {
 		k->down = key;
 		if (key) {
@@ -161,7 +165,7 @@ enum key_action power_policy_key(struct key_state *k, bool key, bool irq, bool a
 		k->seen_t = now;
 		return KEY_NONE;
 	}
-	if (irq && (!k->has_up || now - k->up_t >= KEY_RELEASE_IRQ_MS)) {
+	if (irq && (!k->has_up || (int32_t)(edge_ms - k->up_t) >= KEY_RELEASE_IRQ_MS)) {
 		k->up_t = now;
 		k->has_up = true;
 		return KEY_PRESS;

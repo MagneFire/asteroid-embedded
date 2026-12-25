@@ -229,89 +229,121 @@ static void touches(void)
 	CHECK(power_policy_touch(&held, false, false, true, false) == TOUCH_DROP && !held);
 }
 
+/* The interrupt comes as the key is read. */
+static enum key_action key_at(struct key_state *state, bool key, bool irq, bool awake, uint32_t now)
+{
+	return power_policy_key(state, key, irq, now, awake, now);
+}
+
 static void keys(void)
 {
 	struct key_state k = { 0 };
 	CHECK(power_policy_key_next_ms(&k) == UINT32_MAX);
 	/* A press followed by a 60 s gap before release is not a long hold. */
-	CHECK(power_policy_key(&k, true, true, true, 1000) == KEY_NONE);
+	CHECK(key_at(&k, true, true, true, 1000) == KEY_NONE);
 	CHECK(power_policy_key_next_ms(&k) == KEY_POLL_MS);
-	CHECK(power_policy_key(&k, false, false, true, 61000) == KEY_PRESS);
+	CHECK(key_at(&k, false, false, true, 61000) == KEY_PRESS);
 	CHECK(power_policy_key_next_ms(&k) == UINT32_MAX);
 	/* A release interrupt just after the release does not double-fire. */
-	CHECK(power_policy_key(&k, false, true, false, 61050) == KEY_NONE);
+	CHECK(key_at(&k, false, true, false, 61050) == KEY_NONE);
 	/* An interrupt-only tap (too brief to sample down) still presses. */
-	CHECK(power_policy_key(&k, false, true, false, 61000 + KEY_RELEASE_IRQ_MS) == KEY_PRESS);
+	CHECK(key_at(&k, false, true, false, 61000 + KEY_RELEASE_IRQ_MS) == KEY_PRESS);
 	/* A genuine 3 s hold seen down past KEY_REBOOT_MS reboots on release. */
-	CHECK(power_policy_key(&k, true, true, true, 70000) == KEY_NONE);
-	CHECK(power_policy_key(&k, true, false, true, 70000 + KEY_REBOOT_MS - 1) == KEY_NONE);
-	CHECK(power_policy_key(&k, true, false, true, 70000 + KEY_REBOOT_MS) == KEY_NONE);
-	CHECK(power_policy_key(&k, false, true, true, 70000 + KEY_REBOOT_MS + 50) == KEY_REBOOT);
+	CHECK(key_at(&k, true, true, true, 70000) == KEY_NONE);
+	CHECK(key_at(&k, true, false, true, 70000 + KEY_REBOOT_MS - 1) == KEY_NONE);
+	CHECK(key_at(&k, true, false, true, 70000 + KEY_REBOOT_MS) == KEY_NONE);
+	CHECK(key_at(&k, false, true, true, 70000 + KEY_REBOOT_MS + 50) == KEY_REBOOT);
 	CHECK(power_policy_key_next_ms(&k) == UINT32_MAX);
 	/* Held almost 3 s, then released after a long gap: still a short press. */
-	CHECK(power_policy_key(&k, true, true, true, 80000) == KEY_NONE);
-	CHECK(power_policy_key(&k, true, false, true, 80000 + KEY_REBOOT_MS - 1) == KEY_NONE);
-	CHECK(power_policy_key(&k, false, false, true, 140000) == KEY_PRESS);
+	CHECK(key_at(&k, true, true, true, 80000) == KEY_NONE);
+	CHECK(key_at(&k, true, false, true, 80000 + KEY_REBOOT_MS - 1) == KEY_NONE);
+	CHECK(key_at(&k, false, false, true, 140000) == KEY_PRESS);
 	/* Asleep, the 3 s hold wakes on press and still reboots on release. */
-	CHECK(power_policy_key(&k, true, true, false, 150000) == KEY_PRESS);
-	CHECK(power_policy_key(&k, true, false, true, 150000 + KEY_REBOOT_MS) == KEY_NONE);
-	CHECK(power_policy_key(&k, false, true, true, 150000 + KEY_REBOOT_MS + 50) == KEY_REBOOT);
+	CHECK(key_at(&k, true, true, false, 150000) == KEY_PRESS);
+	CHECK(key_at(&k, true, false, true, 150000 + KEY_REBOOT_MS) == KEY_NONE);
+	CHECK(key_at(&k, false, true, true, 150000 + KEY_REBOOT_MS + 50) == KEY_REBOOT);
 }
 
 static void key_bounce(void)
 {
 	struct key_state k = { 0 };
 	/* Asleep, a press wakes at once and its release is swallowed. */
-	CHECK(power_policy_key(&k, true, true, false, 1000) == KEY_PRESS);
-	CHECK(power_policy_key(&k, false, true, true, 1100) == KEY_NONE);
+	CHECK(key_at(&k, true, true, false, 1000) == KEY_PRESS);
+	CHECK(key_at(&k, false, true, true, 1100) == KEY_NONE);
 	/* An intentional press past KEY_DEBOUNCE_MS sleeps on release. */
-	CHECK(power_policy_key(&k, true, true, true, 1100 + KEY_DEBOUNCE_MS) == KEY_NONE);
-	CHECK(power_policy_key(&k, false, true, true, 1400) == KEY_PRESS);
+	CHECK(key_at(&k, true, true, true, 1100 + KEY_DEBOUNCE_MS) == KEY_NONE);
+	CHECK(key_at(&k, false, true, true, 1400) == KEY_PRESS);
 	/* Its release bouncing, now asleep, does not wake back up. */
-	CHECK(power_policy_key(&k, true, true, false, 1420) == KEY_NONE);
-	CHECK(power_policy_key(&k, false, true, false, 1430) == KEY_NONE);
-	CHECK(power_policy_key(&k, false, true, false, 1430 + KEY_RELEASE_IRQ_MS - 1) == KEY_NONE);
+	CHECK(key_at(&k, true, true, false, 1420) == KEY_NONE);
+	CHECK(key_at(&k, false, true, false, 1430) == KEY_NONE);
+	CHECK(key_at(&k, false, true, false, 1430 + KEY_RELEASE_IRQ_MS - 1) == KEY_NONE);
 
 	/* Press bounce asleep: the edge's first sample reads high and wakes,
 	 * the contact then settles low and its release is swallowed. */
-	CHECK(power_policy_key(&k, false, true, false, 5000) == KEY_PRESS);
-	CHECK(power_policy_key(&k, true, true, true, 5010) == KEY_NONE);
-	CHECK(power_policy_key(&k, true, false, true, 5010 + KEY_POLL_MS) == KEY_NONE);
-	CHECK(power_policy_key(&k, false, true, true, 5200) == KEY_NONE);
+	CHECK(key_at(&k, false, true, false, 5000) == KEY_PRESS);
+	CHECK(key_at(&k, true, true, true, 5010) == KEY_NONE);
+	CHECK(key_at(&k, true, false, true, 5010 + KEY_POLL_MS) == KEY_NONE);
+	CHECK(key_at(&k, false, true, true, 5200) == KEY_NONE);
 
 	/* Several bounces during a waking press: one wake, nothing more. */
-	CHECK(power_policy_key(&k, true, true, false, 10000) == KEY_PRESS);
-	CHECK(power_policy_key(&k, false, true, true, 10005) == KEY_NONE);
-	CHECK(power_policy_key(&k, true, true, true, 10010) == KEY_NONE);
-	CHECK(power_policy_key(&k, false, true, true, 10015) == KEY_NONE);
-	CHECK(power_policy_key(&k, true, true, true, 10020) == KEY_NONE);
-	CHECK(power_policy_key(&k, false, true, true, 10300) == KEY_NONE);
+	CHECK(key_at(&k, true, true, false, 10000) == KEY_PRESS);
+	CHECK(key_at(&k, false, true, true, 10005) == KEY_NONE);
+	CHECK(key_at(&k, true, true, true, 10010) == KEY_NONE);
+	CHECK(key_at(&k, false, true, true, 10015) == KEY_NONE);
+	CHECK(key_at(&k, true, true, true, 10020) == KEY_NONE);
+	CHECK(key_at(&k, false, true, true, 10300) == KEY_NONE);
 	/* Release bounce after waking does not put it back to sleep. */
-	CHECK(power_policy_key(&k, true, true, true, 10340) == KEY_NONE);
-	CHECK(power_policy_key(&k, false, true, true, 10360) == KEY_NONE);
-	CHECK(power_policy_key(&k, false, true, true, 10360 + KEY_RELEASE_IRQ_MS - 1) == KEY_NONE);
+	CHECK(key_at(&k, true, true, true, 10340) == KEY_NONE);
+	CHECK(key_at(&k, false, true, true, 10360) == KEY_NONE);
+	CHECK(key_at(&k, false, true, true, 10360 + KEY_RELEASE_IRQ_MS - 1) == KEY_NONE);
 
 	/* Press bounce awake: sleeps on the edge, then the settled contact is
 	 * held past KEY_DEBOUNCE_MS and its release does not wake it again. */
-	CHECK(power_policy_key(&k, false, true, true, 20000) == KEY_PRESS);
-	CHECK(power_policy_key(&k, true, true, false, 20010) == KEY_NONE);
-	CHECK(power_policy_key(&k, true, false, false, 20010 + KEY_DEBOUNCE_MS * 2) == KEY_NONE);
-	CHECK(power_policy_key(&k, false, true, false, 20500) == KEY_NONE);
+	CHECK(key_at(&k, false, true, true, 20000) == KEY_PRESS);
+	CHECK(key_at(&k, true, true, false, 20010) == KEY_NONE);
+	CHECK(key_at(&k, true, false, false, 20010 + KEY_DEBOUNCE_MS * 2) == KEY_NONE);
+	CHECK(key_at(&k, false, true, false, 20500) == KEY_NONE);
 	/* An intentional press after that wakes normally. */
-	CHECK(power_policy_key(&k, true, true, false, 20500 + KEY_DEBOUNCE_MS) == KEY_PRESS);
-	CHECK(power_policy_key(&k, false, true, true, 20800) == KEY_NONE);
+	CHECK(key_at(&k, true, true, false, 20500 + KEY_DEBOUNCE_MS) == KEY_PRESS);
+	CHECK(key_at(&k, false, true, true, 20800) == KEY_NONE);
 
 	/* A 3 s hold that started with a press bounce still reboots. */
-	CHECK(power_policy_key(&k, false, true, false, 30000) == KEY_PRESS);
-	CHECK(power_policy_key(&k, true, true, true, 30010) == KEY_NONE);
-	CHECK(power_policy_key(&k, true, false, true, 30010 + KEY_REBOOT_MS) == KEY_NONE);
-	CHECK(power_policy_key(&k, false, true, true, 30010 + KEY_REBOOT_MS + 50) == KEY_REBOOT);
+	CHECK(key_at(&k, false, true, false, 30000) == KEY_PRESS);
+	CHECK(key_at(&k, true, true, true, 30010) == KEY_NONE);
+	CHECK(key_at(&k, true, false, true, 30010 + KEY_REBOOT_MS) == KEY_NONE);
+	CHECK(key_at(&k, false, true, true, 30010 + KEY_REBOOT_MS + 50) == KEY_REBOOT);
 
 	/* A brief tap right after boot is not taken for a bounce. */
 	struct key_state boot = { 0 };
-	CHECK(power_policy_key(&boot, false, true, false, KEY_DEBOUNCE_MS - 100) == KEY_PRESS);
+	CHECK(key_at(&boot, false, true, false, KEY_DEBOUNCE_MS - 100) == KEY_PRESS);
 	struct key_state boot_held = { 0 };
-	CHECK(power_policy_key(&boot_held, true, true, false, 10) == KEY_PRESS);
+	CHECK(key_at(&boot_held, true, true, false, 10) == KEY_PRESS);
+}
+
+static void key_edges(void)
+{
+	struct key_state state = { 0 };
+	CHECK(key_at(&state, true, true, true, 1000) == KEY_NONE);
+	CHECK(key_at(&state, false, false, true, 1100) == KEY_PRESS);
+	/* The release's own interrupt, only seen 300 ms later. */
+	CHECK(power_policy_key(&state, false, true, 1105, false, 1400) == KEY_NONE);
+	CHECK(power_policy_key(&state, false, true, 1095, false, 1500) == KEY_NONE);
+	/* A new press 250 ms after it, seen at once or later. */
+	CHECK(power_policy_key(&state, false, true, 1350, false, 1350) == KEY_PRESS);
+	CHECK(power_policy_key(&state, false, true, 1600, true, 1900) == KEY_PRESS);
+
+	/* Across the clock's wrap. */
+	struct key_state wrap = { 0 };
+	CHECK(key_at(&wrap, true, true, true, UINT32_MAX - 200) == KEY_NONE);
+	CHECK(key_at(&wrap, false, false, true, UINT32_MAX - 100) == KEY_PRESS);
+	CHECK(power_policy_key(&wrap, false, true, UINT32_MAX - 90, false, 200) == KEY_NONE);
+	CHECK(power_policy_key(&wrap, false, true, 150, false, 200) == KEY_PRESS);
+
+	/* A tap after 30 days without one. */
+	struct key_state unused = { 0 };
+	CHECK(key_at(&unused, true, true, true, 1000) == KEY_NONE);
+	CHECK(key_at(&unused, false, true, true, 1100) == KEY_PRESS);
+	CHECK(key_at(&unused, false, true, false, 1100 + 0x90000000u) == KEY_PRESS);
 }
 
 static void low_battery(void)
@@ -343,6 +375,7 @@ int main(void)
 	touches();
 	keys();
 	key_bounce();
+	key_edges();
 	nightstand();
 	peek();
 	light();

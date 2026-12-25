@@ -76,10 +76,12 @@ void power_policy_woke(struct power_policy *p, uint32_t now);
 
 /* A pass on the sleep clock can take longer than a short press, so a
  * press may only show as its interrupt. The interrupt of a release that
- * was already seen comes just after it. */
+ * was already seen comes before it or just after, however late it is
+ * looked at. */
 #define KEY_RELEASE_IRQ_MS 200
 #define KEY_POLL_MS        50
 #define KEY_REBOOT_MS      3000
+#define KEY_UP_OLD_MS      (24u * 60 * 60 * 1000)
 /* A bare pad with no debounce: a press within this of the last release
  * is the contacts bouncing. */
 #define KEY_DEBOUNCE_MS 150
@@ -98,8 +100,10 @@ enum key_action {
 /* One sample of the power key: returns KEY_REBOOT on release only if
  * the key was still seen held down at or past KEY_REBOOT_MS, not across
  * a sleep in which its release went unseen. Asleep, a press wakes at
- * once and its release is swallowed; awake, it acts on release. */
-enum key_action power_policy_key(struct key_state *k, bool key, bool irq, bool awake, uint32_t now);
+ * once and its release is swallowed; awake, it acts on release.
+ * `edge_ms` is when the interrupt came, `now` when `key` was read. */
+enum key_action power_policy_key(struct key_state *k, bool key, bool irq, uint32_t edge_ms,
+				 bool awake, uint32_t now);
 /* Time until the next sample while the key is tracked down. */
 uint32_t power_policy_key_next_ms(const struct key_state *k);
 #endif

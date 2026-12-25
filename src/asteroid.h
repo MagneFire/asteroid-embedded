@@ -286,7 +286,8 @@ bool power_key(void);
 /* Which key that is on a watch with more than one, else NULL. */
 const char *power_key_name(void);
 void power_key_irq_init(void);
-bool power_key_irq(void);
+/* Whether the key raised an interrupt since the last call, and when. */
+bool power_key_irq(uint32_t *edge_ms);
 /* The second key. Its interrupt is only on while watched. */
 bool power_key2(void);
 void power_key2_watch(bool on);

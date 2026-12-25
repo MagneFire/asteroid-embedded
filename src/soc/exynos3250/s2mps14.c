@@ -334,9 +334,11 @@ static void supplies_standby(void)
 }
 
 static volatile bool key_edge;
+static volatile uint32_t key_edge_ms;
 
 static void key_irq(unsigned n)
 {
+	key_edge_ms = time_ms();
 	key_edge = true;
 }
 
@@ -361,11 +363,12 @@ void power_key_irq_init(void)
 	wake_pin(pin, true, false);
 }
 
-bool power_key_irq(void)
+bool power_key_irq(uint32_t *edge_ms)
 {
 	if (!key_edge)
 		return false;
 	key_edge = false;
+	*edge_ms = key_edge_ms;
 	return true;
 }
 

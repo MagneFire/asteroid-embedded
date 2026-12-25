@@ -229,7 +229,8 @@ void main(uint32_t machtype, const void *fdt)
 				     have_heart_rate });
 	if (have_display)
 		fbcon_set_overlay(true);
-	(void)power_key_irq();
+	uint32_t key_edge_ms = 0;
+	(void)power_key_irq(&key_edge_ms);
 	for (;;) {
 		lag_mark(LAG_START);
 		wdt_feed();
@@ -249,11 +250,11 @@ void main(uint32_t machtype, const void *fdt)
 			haptics_poll();
 		app_touch(now);
 		app_crown(now);
-		bool key_irq = power_key_irq();
+		bool key_irq = power_key_irq(&key_edge_ms);
 		app_cable(now);
 		events_poll(now);
 		crashlog_poll(now);
-		app_key(now, key_irq);
+		app_key(now, key_irq, key_edge_ms);
 		present_events(now);
 		app_tick(now);
 		app_ui_events(now);

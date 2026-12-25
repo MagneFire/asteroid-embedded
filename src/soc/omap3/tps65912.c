@@ -55,6 +55,7 @@
 static bool ready, supply_scales;
 static uint8_t supply_fast, bus_cfg;
 static volatile bool key_irq;
+static volatile uint32_t key_edge_ms;
 
 static bool spi_wait(uint32_t bit)
 {
@@ -152,6 +153,7 @@ bool power_key(void)
 static void pmic_irq(unsigned pin)
 {
 	gpio_irq_enable(GPIO_PMIC_IRQ, false);
+	key_edge_ms = time_ms();
 	key_irq = true;
 }
 
@@ -170,11 +172,12 @@ void power_key_irq_init(void)
 	gpio_irq_enable(GPIO_PMIC_IRQ, true);
 }
 
-bool power_key_irq(void)
+bool power_key_irq(uint32_t *edge_ms)
 {
 	if (!key_irq)
 		return false;
 	key_irq = false;
+	*edge_ms = key_edge_ms;
 	pmic_write(INT_STS, pmic_read(INT_STS));
 	pmic_write(INT_STS2, pmic_read(INT_STS2));
 	gpio_irq_enable(GPIO_PMIC_IRQ, true);

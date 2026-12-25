@@ -633,9 +633,12 @@ static void key_pressed(uint32_t now)
 		power_wake("key");
 }
 
-void app_key(uint32_t now, bool irq)
+void app_key(uint32_t now, bool irq, uint32_t edge_ms)
 {
-	switch (power_policy_key(&key_state, power_key(), irq, power_awake(), now)) {
+	/* The pass can have begun long before the key is read. */
+	bool down = power_key();
+	uint32_t read_ms = time_ms();
+	switch (power_policy_key(&key_state, down, irq, edge_ms, power_awake(), read_ms)) {
 	case KEY_NONE:
 		break;
 	case KEY_PRESS:

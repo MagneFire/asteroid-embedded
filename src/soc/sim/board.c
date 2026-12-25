@@ -31,12 +31,14 @@ void board_detect(uint32_t machtype, const void *fdt)
 }
 
 static bool key_down, key_edge;
-static uint32_t press_until;
+static uint32_t press_until, key_edge_ms;
 
 void sim_key_power(bool down)
 {
-	if (down != key_down)
+	if (down != key_down) {
+		key_edge_ms = time_ms();
 		key_edge = true;
+	}
 	key_down = down;
 }
 
@@ -63,11 +65,13 @@ void power_key_irq_init(void)
 {
 }
 
-bool power_key_irq(void)
+bool power_key_irq(uint32_t *edge_ms)
 {
-	bool e = key_edge;
+	if (!key_edge)
+		return false;
 	key_edge = false;
-	return e;
+	*edge_ms = key_edge_ms;
+	return true;
 }
 
 #define TOUCH_QUEUE 64
