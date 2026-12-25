@@ -8,7 +8,7 @@
 #include <stdint.h>
 #include <stddef.h>
 
-/* read_block and write_block move n bytes of whole words at once, 0 on
+/* read_block and write_block move len bytes of whole words at once, 0 on
  * success; either may be NULL, and a failed one is done again word by
  * word. now_us is a free-running clock, or NULL to count the time in
  * sleep_us alone. */
@@ -17,8 +17,8 @@ struct swd_link {
 	int (*write)(void *ctx, uint32_t addr, uint32_t val);
 	void (*sleep_us)(void *ctx, uint32_t us);
 	void *ctx;
-	int (*read_block)(void *ctx, uint32_t addr, void *buf, uint32_t n);
-	int (*write_block)(void *ctx, uint32_t addr, const void *buf, uint32_t n);
+	int (*read_block)(void *ctx, uint32_t addr, void *buf, uint32_t len);
+	int (*write_block)(void *ctx, uint32_t addr, const void *buf, uint32_t len);
 	/* Ends the session on the link's side, or NULL. */
 	void (*end)(void *ctx);
 	uint32_t (*now_us)(void *ctx);
@@ -56,31 +56,32 @@ enum swd_error {
 	SWD_ERR_START = -12
 };
 
-int swd_read(const struct swd_link *l, uint32_t addr, uint32_t *val);
-int swd_write(const struct swd_link *l, uint32_t addr, uint32_t val);
-int swd_read_block(const struct swd_link *l, uint32_t addr, uint32_t *buf, uint32_t words);
-int swd_write_block(const struct swd_link *l, uint32_t addr, const uint32_t *buf, uint32_t words);
+int swd_read(const struct swd_link *link, uint32_t addr, uint32_t *val);
+int swd_write(const struct swd_link *link, uint32_t addr, uint32_t val);
+int swd_read_block(const struct swd_link *link, uint32_t addr, uint32_t *buf, uint32_t words);
+int swd_write_block(const struct swd_link *link, uint32_t addr, const uint32_t *buf,
+		    uint32_t words);
 
-int swd_halt(const struct swd_link *l);
-int swd_run(const struct swd_link *l);
-int swd_unmask(const struct swd_link *l);
-bool swd_halted(const struct swd_link *l);
+int swd_halt(const struct swd_link *link);
+int swd_run(const struct swd_link *link);
+int swd_unmask(const struct swd_link *link);
+bool swd_halted(const struct swd_link *link);
 /* Turns debug on without halting the core. */
-int swd_debug_on(const struct swd_link *l);
-int swd_reg_read(const struct swd_link *l, unsigned reg, uint32_t *val);
-int swd_reg_write(const struct swd_link *l, unsigned reg, uint32_t val);
+int swd_debug_on(const struct swd_link *link);
+int swd_reg_read(const struct swd_link *link, unsigned reg, uint32_t *val);
+int swd_reg_write(const struct swd_link *link, unsigned reg, uint32_t val);
 
 /* Halts the core for loading or flashing, with the watchdog and the interrupts off. */
-int swd_take(const struct swd_link *l);
+int swd_take(const struct swd_link *link);
 /* Leaves the core in a loop in SRAM with the interrupts off, for when it
  * must not run from flash and the debug session ends. */
-int swd_park(const struct swd_link *l);
+int swd_park(const struct swd_link *link);
 /* A system reset requested from a halt, after which the chip runs from
  * its boot loader. */
-int swd_reset(const struct swd_link *l);
+int swd_reset(const struct swd_link *link);
 /* A system reset that halts before the image runs. The boot loader's
  * halt request is cleared again, so later resets run the image. */
-int swd_reset_halt(const struct swd_link *l);
+int swd_reset_halt(const struct swd_link *link);
 
 /* Why an image is refused, or NULL: its vector table must point into
  * SRAM for the stack and into itself for the entry. */
@@ -91,9 +92,9 @@ const char *swd_ram_check(uint32_t base, uint32_t size);
 const char *swd_flash_check(uint32_t addr, uint32_t size);
 
 /* Loads an image linked at an SRAM address and starts it there. */
-int swd_ram_run(const struct swd_link *l, const uint8_t *img, uint32_t size, uint32_t base);
+int swd_ram_run(const struct swd_link *link, const uint8_t *img, uint32_t size, uint32_t base);
 /* Erases, programs and reads back whole pages; progress returning false stops it. */
-int swd_flash(const struct swd_link *l, uint32_t addr, const uint8_t *img, uint32_t size,
+int swd_flash(const struct swd_link *link, uint32_t addr, const uint8_t *img, uint32_t size,
 	      bool (*progress)(uint32_t done, uint32_t total));
 
 enum swd_flash_phase {
@@ -117,15 +118,15 @@ struct swd_flash {
 	bool rom_active;
 };
 
-int swd_flash_begin(struct swd_flash *f, const struct swd_link *l, uint32_t addr,
+int swd_flash_begin(struct swd_flash *flash, const struct swd_link *link, uint32_t addr,
 		    const uint8_t *img, uint32_t size);
-int swd_flash_step(struct swd_flash *f);
-int swd_flash_finish(struct swd_flash *f);
-int swd_flash_abort(struct swd_flash *f);
-uint32_t swd_flash_done(const struct swd_flash *f);
+int swd_flash_step(struct swd_flash *flash);
+int swd_flash_finish(struct swd_flash *flash);
+int swd_flash_abort(struct swd_flash *flash);
+uint32_t swd_flash_done(const struct swd_flash *flash);
 
 /* Ends the debug session with the core running. */
-int swd_end(const struct swd_link *l);
+int swd_end(const struct swd_link *link);
 
-uint32_t swd_crc32(uint32_t crc, const void *buf, size_t n);
+uint32_t swd_crc32(uint32_t crc, const void *buf, size_t len);
 #endif

@@ -21,9 +21,9 @@ struct ramoops_piece {
  * records as fit before the console and ftrace zones, as the kernel lays
  * them out, at the start without dump records; -1 if the kernel would
  * have no console. */
-int32_t ramoops_console_offset(const struct ramoops_layout *l);
+int32_t ramoops_console_offset(const struct ramoops_layout *layout);
 /* Fill a zone with the pieces in order, keeping their end if they do not
  * all fit, as one the kernel reads in order. */
-void ramoops_zone_fill(volatile uint8_t *zone, uint32_t zone_size, const struct ramoops_piece *p,
-		       unsigned np);
+void ramoops_zone_fill(volatile uint8_t *zone, uint32_t zone_size,
+		       const struct ramoops_piece *pieces, unsigned count);
 #endif

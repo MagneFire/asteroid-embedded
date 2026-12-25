@@ -18,7 +18,7 @@ enum update_result {
 };
 
 /* NULL if it may be flashed. */
-const char *update_check(const uint8_t *img, uint32_t len, struct update_info *u);
+const char *update_check(const uint8_t *img, uint32_t len, struct update_info *info);
 /* old needs len bytes, to put the partition back. */
 enum update_result update_flash(const uint8_t *img, uint32_t len, uint32_t token, uint8_t *old,
 				const char **why);

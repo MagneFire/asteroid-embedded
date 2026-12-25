@@ -27,7 +27,7 @@ struct bootimg {
 
 /* NULL if it is one of this build's images; img must be 4-byte aligned. */
 const char *bootimg_check(const uint8_t *img, uint32_t len, const struct bootimg_want *want,
-			  struct bootimg *b);
-bool bootimg_has_tree(const uint8_t *img, const struct bootimg *b, unsigned where,
+			  struct bootimg *boot);
+bool bootimg_has_tree(const uint8_t *img, const struct bootimg *boot, unsigned where,
 		      const char *compatible);
 #endif

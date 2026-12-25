@@ -25,16 +25,16 @@ struct adb_transport {
 	void (*pump)(void);
 };
 
-void adb_init(const struct adb_transport *t, const char *banner_props);
+void adb_init(const struct adb_transport *transport, const char *banner_props);
 void adb_rx(const void *buf, uint32_t len);
 uint32_t adb_rx_expected(void);
 /* Drops a partly received message, keeping the streams. */
 void adb_rx_resync(void);
-/* A finished bulk-OUT transfer of queued bytes: n arrived, ok unless
+/* A finished bulk-OUT transfer of queued bytes: len arrived, ok unless
  * it failed. Anything but the size asked for means the framing is lost;
  * a full header in it is still taken. */
-void adb_rx_xfer(const void *buf, uint32_t queued, uint32_t n, bool ok);
-int adb_rx_state(char *buf, size_t n);
+void adb_rx_xfer(const void *buf, uint32_t queued, uint32_t len, bool ok);
+int adb_rx_state(char *buf, size_t size);
 void adb_poll(void);
 bool adb_online(void);
 bool adb_pending(void);
@@ -53,12 +53,12 @@ struct adb_file *adb_fs_create(const char *name, uint32_t mode);
 struct adb_file *adb_fs_entry(unsigned i);
 unsigned adb_fs_slots(void);
 /* Does nothing to a pinned file. */
-void adb_fs_remove(struct adb_file *f);
+void adb_fs_remove(struct adb_file *file);
 /* By name, with or without its leading slash, for the console: NULL
  * once it is gone, or why it stays, pinned or still being pushed. */
 const char *adb_fs_rm(const char *name);
 /* A pinned file is in use: it is neither replaced nor removed. A file
  * a push is still writing is not pinned (false). */
-bool adb_fs_pin(struct adb_file *f, bool on);
+bool adb_fs_pin(struct adb_file *file, bool on);
 bool adb_fs_write(const char *name, uint32_t mode, uint32_t mtime, const void *data, uint32_t size);
 #endif

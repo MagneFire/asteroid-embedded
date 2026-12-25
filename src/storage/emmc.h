@@ -21,13 +21,13 @@ struct emmc_part {
 
 int emmc_init(bool fast);
 const struct emmc_info *emmc_card(void);
-int emmc_read(uint32_t lba, uint32_t n, void *buf);
+int emmc_read(uint32_t lba, uint32_t count, void *buf);
 int emmc_sleep(bool on);
 int emmc_power_off(void);
 void emmc_idle(void);
 uint32_t emmc_next_ms(void);
 #define EMMC_REFUSED (-10)
-int emmc_write(uint32_t lba, uint32_t n, const void *buf);
+int emmc_write(uint32_t lba, uint32_t count, const void *buf);
 
 const char *emmc_write_partition(void);
 
@@ -40,11 +40,11 @@ struct emmc_range {
 	uint32_t first, count;
 };
 
-int emmc_guard_set(const struct emmc_range *r, unsigned n);
+int emmc_guard_set(const struct emmc_range *ranges, unsigned count);
 void emmc_guard_clear(void);
 /* Unlocks the first count blocks of EMMC_UPDATE_PARTITION until locked again. */
 int emmc_update_unlock(uint32_t count, uint32_t *first);
 void emmc_update_lock(void);
 
-uint32_t crc32(uint32_t crc, const void *buf, uint32_t n);
+uint32_t crc32(uint32_t crc, const void *buf, uint32_t len);
 #endif

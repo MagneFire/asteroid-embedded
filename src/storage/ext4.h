@@ -49,11 +49,12 @@ typedef void (*ext4_dir_fn)(const char *name, unsigned len, uint32_t ino, unsign
 int ext4_open_lba(struct ext4 *fs, const char *name, uint32_t first_lba, uint32_t sectors);
 int ext4_open_file(struct ext4 *fs, const char *name, struct ext4 *parent,
 		   const struct ext4_inode *file);
-int ext4_read_inode(struct ext4 *fs, uint32_t ino, struct ext4_inode *in);
-int ext4_lookup(struct ext4 *fs, const char *path, struct ext4_inode *in);
-int ext4_map(struct ext4 *fs, const struct ext4_inode *in, uint64_t lblk, uint64_t *pblk,
+int ext4_read_inode(struct ext4 *fs, uint32_t ino, struct ext4_inode *inode);
+int ext4_lookup(struct ext4 *fs, const char *path, struct ext4_inode *inode);
+int ext4_map(struct ext4 *fs, const struct ext4_inode *inode, uint64_t lblk, uint64_t *pblk,
 	     uint64_t *count, uint32_t *flags);
-int ext4_read(struct ext4 *fs, const struct ext4_inode *in, uint64_t off, void *buf, uint32_t len);
+int ext4_read(struct ext4 *fs, const struct ext4_inode *inode, uint64_t off, void *buf,
+	      uint32_t len);
 int ext4_list(struct ext4 *fs, const struct ext4_inode *dir, ext4_dir_fn fn, void *ctx);
 int ext4_walk(struct ext4 *fs, uint64_t off, uint64_t len, bool strict, ext4_seg_fn fn, void *ctx);
 const char *ext4_strerror(int err);

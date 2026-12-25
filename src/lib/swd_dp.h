@@ -4,13 +4,13 @@
 #define SWD_DP_H
 #include "swd.h"
 
-/* out and in clock n bits (up to 32) LSB first, SWCLK low between bits;
+/* out and in clock count bits (up to 32) LSB first, SWCLK low between bits;
  * drive turns the SWDIO output on or hands the line to the target.
  * sleep_us also keeps the caller's own work going (a watchdog, USB),
  * and is called with 0 between the parts of a long block. */
 struct swd_pins {
-	void (*out)(void *ctx, uint32_t bits, unsigned n);
-	uint32_t (*in)(void *ctx, unsigned n);
+	void (*out)(void *ctx, uint32_t bits, unsigned count);
+	uint32_t (*in)(void *ctx, unsigned count);
 	void (*drive)(void *ctx, bool on);
 	uint32_t (*now_us)(void *ctx);
 	void (*sleep_us)(void *ctx, uint32_t us);
@@ -37,14 +37,15 @@ struct swd_dp {
 
 /* A line reset, the DP powered up and the MEM-AP set for word accesses
  * with the address incremented. */
-int swd_dp_connect(struct swd_dp *d, const struct swd_pins *p);
+int swd_dp_connect(struct swd_dp *debug_port, const struct swd_pins *pins);
 /* Drops the power requests, after a line reset if the line was lost,
  * and leaves the line idle. */
-void swd_dp_disconnect(struct swd_dp *d);
-int swd_dp_read(struct swd_dp *d, uint32_t addr, uint32_t *v);
-int swd_dp_write(struct swd_dp *d, uint32_t addr, uint32_t v);
-int swd_dp_read_block(struct swd_dp *d, uint32_t addr, uint32_t *buf, uint32_t words);
-int swd_dp_write_block(struct swd_dp *d, uint32_t addr, const uint32_t *buf, uint32_t words);
-/* A link for swd.c over d. */
-void swd_dp_link(struct swd_dp *d, struct swd_link *l);
+void swd_dp_disconnect(struct swd_dp *debug_port);
+int swd_dp_read(struct swd_dp *debug_port, uint32_t addr, uint32_t *value);
+int swd_dp_write(struct swd_dp *debug_port, uint32_t addr, uint32_t value);
+int swd_dp_read_block(struct swd_dp *debug_port, uint32_t addr, uint32_t *buf, uint32_t words);
+int swd_dp_write_block(struct swd_dp *debug_port, uint32_t addr, const uint32_t *buf,
+		       uint32_t words);
+/* A link for swd.c over debug_port. */
+void swd_dp_link(struct swd_dp *debug_port, struct swd_link *link);
 #endif

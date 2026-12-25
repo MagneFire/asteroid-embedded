@@ -29,7 +29,7 @@ struct fat {
 };
 
 int fat_open_lba(struct fat *fs, const char *name, uint32_t first_lba, uint32_t sectors);
-int fat_lookup(struct fat *fs, const char *path, struct fat_file *f);
-int fat_read(struct fat *fs, const struct fat_file *f, uint64_t off, void *buf, uint32_t len);
+int fat_lookup(struct fat *fs, const char *path, struct fat_file *file);
+int fat_read(struct fat *fs, const struct fat_file *file, uint64_t off, void *buf, uint32_t len);
 const char *fat_strerror(int err);
 #endif
