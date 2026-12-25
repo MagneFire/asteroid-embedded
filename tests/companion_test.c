@@ -2455,6 +2455,26 @@ static void hold_scenario(void)
 	run_ms(5000);
 	CHECK(key_ask() == 0);
 
+	/* A running AP takes the answer for dn_ack and writes. */
+	key2_press();
+	CHECK(key_ask() == 1);
+	key2_release();
+	levels[DN_INT] = 1;
+	fire(DN_INT);
+	CHECK(levels[UP_INT] && levels[DN_ACK]);
+	static const uint8_t battery[] = { 0x08, 0x32 };
+	uint8_t env[WIRE_PAYLOAD_MAX], parts[5][121];
+	unsigned count = ap_write_parts(
+		env, wire_wrap(env, sizeof env, 1, PROTO_BATTERY, battery, sizeof battery),
+		ap_seq++, parts);
+	for (unsigned i = 0; i < count; i++) {
+		memcpy(lram, parts[i], sizeof lram);
+		ios_fn(IOS_WRITTEN);
+	}
+	CHECK(!levels[UP_INT] && !levels[DN_ACK]);
+	levels[DN_INT] = 0;
+	run_ms(6000);
+
 	/* A short press shows nothing, and a boot loader that had not
 	 * asked yet is told to wait: it sees the key released. */
 	key2_press();

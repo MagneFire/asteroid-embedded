@@ -246,8 +246,10 @@ static void ios_event(uint32_t st)
 			hear(true);
 			wake();
 		}
-		if (state == LK_ANSWER)
+		if (state == LK_ANSWER) {
+			gpio_set(UP_INT, 0);
 			state = RX;
+		}
 		if (state == RX)
 			rx_part();
 	}
