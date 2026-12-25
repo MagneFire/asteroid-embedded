@@ -16,10 +16,10 @@ struct compass_view {
 	uint32_t shown_t;
 };
 
-void compass_view_reset(struct compass_view *v);
+void compass_view_reset(struct compass_view *view);
 /* The heading in degrees clockwise from north (0-360) and its accuracy
- * (0-3, -1 for none) at now: whether what v shows changed. */
-bool compass_view_update(struct compass_view *v, float degrees, int accuracy, uint32_t now);
+ * (0-3, -1 for none) at now: whether what view shows changed. */
+bool compass_view_update(struct compass_view *view, float degrees, int accuracy, uint32_t now);
 
 /* The page: No data until a heading taken since it opened or the
  * watch woke, and the hub's compass on while on is. A page of the

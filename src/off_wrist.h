@@ -55,23 +55,24 @@ struct off_wrist {
 	uint32_t moved_pm;
 };
 
-void off_wrist_init(struct off_wrist *s, uint32_t now);
-void off_wrist_activity(struct off_wrist *s, uint32_t now);
+void off_wrist_init(struct off_wrist *state, uint32_t now);
+void off_wrist_activity(struct off_wrist *state, uint32_t now);
 /* A step count; one that changed is activity. */
-void off_wrist_steps(struct off_wrist *s, uint32_t steps, uint32_t now);
+void off_wrist_steps(struct off_wrist *state, uint32_t steps, uint32_t now);
 /* An accelerometer sample, at any scale; true if it moved. */
-bool off_wrist_accel(struct off_wrist *s, const int16_t v[3], uint32_t now);
+bool off_wrist_accel(struct off_wrist *state, const int16_t accel[3], uint32_t now);
 /* The wear sensor: -1 unknown, 0 off the wrist, 1 on it. */
-void off_wrist_hw(struct off_wrist *s, int on_wrist, uint32_t now);
+void off_wrist_hw(struct off_wrist *state, int on_wrist, uint32_t now);
 /* The heart rate sensor found no skin under it, once: idle after
  * OFF_WRIST_NO_CONTACT_MS still, unless activity comes first. */
-void off_wrist_no_contact(struct off_wrist *s, uint32_t now);
+void off_wrist_no_contact(struct off_wrist *state, uint32_t now);
 /* Awake, on the charger or not enabled, the watch counts as worn and
  * the still time starts over. Leaving a state needs activity. */
-enum off_wrist_state off_wrist_step(struct off_wrist *s, bool enabled, bool awake, bool charging,
-				    uint32_t now, uint32_t idle_ms, uint32_t deep_ms);
+enum off_wrist_state off_wrist_step(struct off_wrist *state, bool enabled, bool awake,
+				    bool charging, uint32_t now, uint32_t idle_ms,
+				    uint32_t deep_ms);
 /* The time until the next state, UINT32_MAX if none comes by itself. */
-uint32_t off_wrist_next_ms(const struct off_wrist *s, bool enabled, bool awake, bool charging,
+uint32_t off_wrist_next_ms(const struct off_wrist *state, bool enabled, bool awake, bool charging,
 			   uint32_t now, uint32_t idle_ms, uint32_t deep_ms);
 
 /* Whether a wake for this cause means the watch is worn: not one for a
@@ -97,9 +98,9 @@ struct off_wrist_probe {
 	uint32_t minute, last_minute, last;
 };
 
-bool off_wrist_probe_due(const struct off_wrist_probe *p, uint32_t now);
+bool off_wrist_probe_due(const struct off_wrist_probe *probe, uint32_t now);
 /* The time until one is due, UINT32_MAX if none or on the minute wake. */
-uint32_t off_wrist_probe_next_ms(const struct off_wrist_probe *p, uint32_t now);
+uint32_t off_wrist_probe_next_ms(const struct off_wrist_probe *probe, uint32_t now);
 /* While a probe started at started waits for its sample: whether it
  * gives up now, and the time until it looks again. */
 bool off_wrist_probe_expired(uint32_t started, uint32_t now);

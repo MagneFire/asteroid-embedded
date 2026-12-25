@@ -75,5 +75,5 @@ bool stack_overlay_frozen(void);
 void stack_damage(unsigned panel, uint32_t x, uint32_t y, uint32_t w, uint32_t h);
 struct paint_bounds;
 unsigned stack_damage_known(unsigned panel, uint32_t x, uint32_t y, uint32_t w, uint32_t h,
-			    const struct paint_bounds *k, bool verify, unsigned *checked);
+			    const struct paint_bounds *bounds, bool verify, unsigned *checked);
 #endif

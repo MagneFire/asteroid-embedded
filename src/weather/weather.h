@@ -11,7 +11,7 @@ struct weather {
 	uint16_t id[WEATHER_DAYS], min[WEATHER_DAYS], max[WEATHER_DAYS];
 };
 
-void weather_write(uint16_t chr, const uint8_t *p, unsigned n);
+void weather_write(uint16_t chr, const uint8_t *data, unsigned len);
 const struct weather *weather_get(void);
 uint32_t weather_serial(void);
 void weather_load(void);

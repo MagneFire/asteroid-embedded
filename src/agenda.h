@@ -24,9 +24,9 @@ struct agenda_event {
 
 unsigned agenda_count(void);
 const struct agenda_event *agenda_get(unsigned i);
-int agenda_set(unsigned i, const struct agenda_event *e);
+int agenda_set(unsigned i, const struct agenda_event *event);
 void agenda_delete(unsigned i);
 unsigned agenda_day(uint32_t year, uint32_t month, uint32_t day, unsigned *first);
-bool agenda_parse(const char *s, struct agenda_event *e);
+bool agenda_parse(const char *text, struct agenda_event *event);
 uint32_t agenda_serial(void);
 #endif

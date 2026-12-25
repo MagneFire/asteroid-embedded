@@ -21,5 +21,5 @@ unsigned calc_length(void);
  * "Infinity" and "NaN". Returns the length. */
 size_t calc_format(double x, char *out, size_t size);
 /* A number as calc_format or the keys write it. NaN for anything else. */
-double calc_parse(const char *s);
+double calc_parse(const char *text);
 #endif

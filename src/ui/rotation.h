@@ -22,7 +22,7 @@ void rotation_set(int degrees, uint32_t now_ms);
 int rotation_angle(void);
 void rotation_hold(int degrees, uint32_t now_ms);
 bool rotation_animating(uint32_t now_ms);
-void rotation_turn(uint32_t now_ms, float *c, float *s);
+void rotation_turn(uint32_t now_ms, float *cosine, float *sine);
 void rotation_touch(int *x, int *y);
 void rotation_buffer(uint32_t *buf, uint32_t stride);
 #endif

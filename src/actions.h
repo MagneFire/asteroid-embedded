@@ -11,8 +11,8 @@ void action_bluetooth_start(void);
 void action_bluetooth_lend(bool to_ap, uint32_t now);
 /* The same on a shelf, off the wrist for hours. */
 void action_bluetooth_off_wrist(bool down, uint32_t now);
-void action_setting_toggled(int s);
-void action_set_clock(int kind, int v);
-void action_setting_value(int s, int v);
+void action_setting_toggled(int setting);
+void action_set_clock(int kind, int value);
+void action_setting_value(int setting, int value);
 int action_reset_watch(void);
 #endif

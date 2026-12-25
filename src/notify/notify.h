@@ -12,7 +12,7 @@ struct notification {
 	char summary[96], body[384];
 };
 
-void notify_feed(const uint8_t *p, unsigned n);
+void notify_feed(const uint8_t *data, unsigned len);
 unsigned notify_count(void);
 const struct notification *notify_get(unsigned i);
 void notify_dismiss(int32_t id);

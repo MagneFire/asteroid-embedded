@@ -23,7 +23,7 @@ void workout_stop(uint32_t rtc);
 /* A new heart rate reading while it runs. */
 void workout_heart_rate(uint32_t bpm);
 void workout_poll(void);
-void workout_fix(const struct hub_fix *f);
+void workout_fix(const struct hub_fix *fix);
 /* The one running so far, start and seconds included. */
 struct workout workout_now(uint32_t rtc);
 /* The i-th last one that ended, or NULL. */

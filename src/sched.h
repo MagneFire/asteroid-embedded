@@ -38,17 +38,17 @@ struct sched_task {
 	bool armed;
 };
 
-bool sched_add(struct sched_task *t);
+bool sched_add(struct sched_task *task);
 /* From an interrupt or a task. */
-void sched_post(const struct sched_task *t);
+void sched_post(const struct sched_task *task);
 /* Before the caller checks for new work, so a post after the check stays. */
 void sched_unpost(const struct sched_task *task);
 /* From an interrupt: the main loop has to go round once more. */
 void sched_irq(void);
 void sched_begin(void);
-void sched_at(struct sched_task *t, uint32_t when_ms);
-void sched_after(struct sched_task *t, uint32_t now, uint32_t ms);
-void sched_cancel(struct sched_task *t);
+void sched_at(struct sched_task *task, uint32_t when_ms);
+void sched_after(struct sched_task *task, uint32_t now, uint32_t ms);
+void sched_cancel(struct sched_task *task);
 /* One pass, in the order the tasks were added. Returns how many ran, 0
  * when called from inside a task: a wait in a task has to pump what it
  * needs itself, not everything. */
@@ -57,7 +57,7 @@ unsigned sched_run(uint32_t now);
  * has a deadline. Lazy tasks do not count. */
 uint32_t sched_next_ms(uint32_t now);
 /* The time until one task's deadline: 0 if it is due or has none. */
-uint32_t sched_left_ms(const struct sched_task *t, uint32_t now);
+uint32_t sched_left_ms(const struct sched_task *task, uint32_t now);
 /* The task behind the last sched_next_ms. */
 const char *sched_next_name(void);
 bool sched_pending(void);

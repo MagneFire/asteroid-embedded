@@ -219,7 +219,7 @@ void ui_set_connected(bool connected, bool bonded);
 void ui_set_heart_rate(uint32_t bpm);
 /* The Compass app's heading in whole degrees and its enum ui_compass_state. */
 void ui_set_heading(uint32_t degrees, uint32_t state);
-/* Steps today, the goal, what today's steps come to, and the steps of the last n days, oldest
+/* Steps today, the goal, what today's steps come to, and the steps of the last count days, oldest
  * first and today last. */
 /* The running workout, or with running false the last one, all 0 for none: its start (RTC) and
  * length, its steps and what they come to, and its average and highest heart rate. */
@@ -227,15 +227,15 @@ void ui_set_workout(bool running, uint32_t start, uint32_t seconds, uint32_t ste
 		    uint32_t distance_m, uint32_t kcal, uint32_t avg_bpm, uint32_t max_bpm);
 /* The logged heart rates of the last day, oldest first: when, in thousandths of the day back
  * from now, and the rate. */
-void ui_set_heart_log(const uint16_t *x, const uint8_t *bpm, uint32_t n);
+void ui_set_heart_log(const uint16_t *x, const uint8_t *bpm, uint32_t count);
 void ui_set_activity(uint32_t today, uint32_t goal, uint32_t distance_m, uint32_t kcal,
-		     uint32_t floors, const uint32_t *days, uint32_t n);
+		     uint32_t floors, const uint32_t *days, uint32_t count);
 int ui_app_open(void);
 bool ui_flashlight_on(void);
 void ui_set_calc(const char *shown, uint32_t shown_len, uint32_t length);
 void ui_set_game(const struct ui_tile *tiles, uint32_t score, uint32_t best, bool over);
-void ui_set_agenda(const struct ui_agenda *events, uint32_t n);
-void ui_set_today(const struct ui_agenda *events, uint32_t n);
+void ui_set_agenda(const struct ui_agenda *events, uint32_t count);
+void ui_set_today(const struct ui_agenda *events, uint32_t count);
 void ui_set_battery(uint32_t percent, bool charging);
 void ui_set_ambient(bool ambient);
 void ui_slept(void);
@@ -271,17 +271,17 @@ unsigned ui_notes_edges(void);
 #define UI_NOTES_TOP    4
 #define UI_NOTES_BOTTOM 32
 bool ui_app_colors(int app, struct ui_colors *out);
-void ui_set_settings(const struct ui_settings *s);
+void ui_set_settings(const struct ui_settings *settings);
 void ui_set_build(const char *build);
 void ui_set_info(const char *bt_address, uint32_t uptime_s);
 void ui_set_memory(uint32_t kib);
 void ui_set_face(int watchface, bool nightstand_setting, bool nightstand);
-void ui_set_alarms(const struct ui_alarm *alarms, uint32_t n);
-bool ui_next_event(struct ui_event *e);
+void ui_set_alarms(const struct ui_alarm *alarms, uint32_t count);
+bool ui_next_event(struct ui_event *event);
 void ui_set_ringing(bool ringing, bool timer);
 void ui_set_timer(uint32_t ms, uint32_t set_ms, bool running);
 void ui_set_stopwatch(uint32_t ms, bool running);
-void ui_set_laps(const uint32_t *ms, uint32_t n);
+void ui_set_laps(const uint32_t *ms, uint32_t count);
 void ui_set_app(int app);
 /* The app on page i of the strip a build without a launcher has below
  * the watchface, -1 past its end, and whether it takes sideways drags. */

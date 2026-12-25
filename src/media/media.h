@@ -17,7 +17,7 @@ struct media {
 	int volume;
 };
 
-void media_write(uint16_t chr, const uint8_t *p, unsigned n);
+void media_write(uint16_t chr, const uint8_t *data, unsigned len);
 const struct media *media_get(void);
 uint32_t media_serial(void);
 bool media_take(uint32_t *seen, bool awake);

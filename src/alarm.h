@@ -12,7 +12,7 @@ struct alarm {
 
 unsigned alarm_count(void);
 const struct alarm *alarm_get(unsigned i);
-bool alarm_set(unsigned i, const struct alarm *a);
+bool alarm_set(unsigned i, const struct alarm *alarm);
 void alarm_delete(unsigned i);
 bool alarm_check(uint32_t rtc);
 void alarm_snooze(uint32_t rtc);

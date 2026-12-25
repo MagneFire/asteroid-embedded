@@ -13,14 +13,14 @@ typedef void (*say_fn)(const char *fmt, ...) __attribute__((format(printf, 1, 2)
 #define BIT(n)        (1u << (n))
 #define ARRAY_SIZE(a) (sizeof(a) / sizeof((a)[0]))
 
-static inline uint32_t readl(uint32_t a)
+static inline uint32_t readl(uint32_t addr)
 {
-	return *(volatile uint32_t *)(uintptr_t)a;
+	return *(volatile uint32_t *)(uintptr_t)addr;
 }
 
-static inline void writel(uint32_t v, uint32_t a)
+static inline void writel(uint32_t value, uint32_t addr)
 {
-	*(volatile uint32_t *)(uintptr_t)a = v;
+	*(volatile uint32_t *)(uintptr_t)addr = value;
 }
 
 #ifndef __arm__
@@ -76,10 +76,10 @@ static inline void barrier(void)
 extern char _start[];
 
 /* lib */
-int vsnprintf(char *buf, size_t n, const char *fmt, va_list ap)
+int vsnprintf(char *buf, size_t size, const char *fmt, va_list args)
 	__attribute__((format(printf, 3, 0)));
-int snprintf(char *buf, size_t n, const char *fmt, ...) __attribute__((format(printf, 3, 4)));
-unsigned long strtoul(const char *s, char **end, int base);
+int snprintf(char *buf, size_t size, const char *fmt, ...) __attribute__((format(printf, 3, 4)));
+unsigned long strtoul(const char *text, char **end, int base);
 
 /* soc */
 void mmu_init(void);
@@ -94,14 +94,14 @@ void mmu_map_now(uint32_t from, uint32_t to, uint32_t phys, uint32_t attr);
  * a buffer to hardware gives it dma_addr. */
 extern uint32_t phys_offset;
 
-static inline uint32_t dma_addr(const volatile void *p)
+static inline uint32_t dma_addr(const volatile void *ptr)
 {
-	return (uint32_t)(uintptr_t)p + phys_offset;
+	return (uint32_t)(uintptr_t)ptr + phys_offset;
 }
 
-static inline void *dma_ptr(uint32_t a)
+static inline void *dma_ptr(uint32_t addr)
 {
-	return (void *)(uintptr_t)(a - phys_offset);
+	return (void *)(uintptr_t)(addr - phys_offset);
 }
 
 void soc_memory_map(void);
@@ -136,13 +136,13 @@ enum tilt_mode {
 /* The daily step goal is set in units of STEP_GOAL_UNIT steps. */
 #define STEP_GOAL_UNIT 500
 #define STEP_GOAL_MAX  40
-int setting_get(enum setting s);
-void setting_set(enum setting s, int v);
+int setting_get(enum setting setting);
+void setting_set(enum setting setting, int value);
 void settings_flush(void);        /* write changed settings to the store now */
 void settings_save(void);         /* the same, but a failing store gets a rest */
 void settings_forget(void);       /* drop the changes not written yet */
 void settings_poll(uint32_t now); /* write them once they have been quiet for a while */
-const char *setting_name(enum setting s);
+const char *setting_name(enum setting setting);
 void settings_changed(void);
 
 /* The SoC's sleep states: set up, then each idle pass waits for an
@@ -180,19 +180,20 @@ void irq_unmask(unsigned id);
 #define GPIO_PULL_NONE 0
 #define GPIO_PULL_DOWN 1
 #define GPIO_PULL_UP   3
-void gpio_config(unsigned n, unsigned func, unsigned dir, unsigned pull, unsigned drive_ma);
-unsigned gpio_get(unsigned n);
-void gpio_set(unsigned n, unsigned v);
+void gpio_config(unsigned gpio, unsigned func, unsigned dir, unsigned pull, unsigned drive_ma);
+unsigned gpio_get(unsigned gpio);
+void gpio_set(unsigned gpio, unsigned value);
 /* The pin's configuration as the SoC keeps it, for the console. */
-uint32_t gpio_raw_config(unsigned n);
+uint32_t gpio_raw_config(unsigned gpio);
 int i2c_init(unsigned bus, unsigned sda, unsigned scl, unsigned func, uint32_t bus_hz);
-int i2c_xfer(unsigned bus, uint8_t addr, const uint8_t *w, unsigned wn, uint8_t *r, unsigned rn);
+int i2c_xfer(unsigned bus, uint8_t addr, const uint8_t *write_buf, unsigned write_len,
+	     uint8_t *read_buf, unsigned read_len);
 typedef void (*i2c_done_fn)(int err, void *ctx);
 /* What i2c_start and i2c_xfer return for a transfer the controller
  * cannot do, such as one longer than it takes, before using the bus. */
 #define I2C_REFUSED (-3)
-int i2c_start(unsigned bus, uint8_t addr, const uint8_t *w, unsigned wn, uint8_t *r, unsigned rn,
-	      i2c_done_fn done, void *ctx);
+int i2c_start(unsigned bus, uint8_t addr, const uint8_t *write_buf, unsigned write_len,
+	      uint8_t *read_buf, unsigned read_len, i2c_done_fn done, void *ctx);
 bool i2c_busy(unsigned bus);
 /* How long a slave may hold the clock on a transfer this master has on
  * the bus before it is given up, beyond the usual 20 ms; 0 for none. */
@@ -200,7 +201,7 @@ void i2c_set_timeout(unsigned bus, uint32_t stretch_ms);
 /* Puts the board's chips_off to sleep; false when it has none. */
 bool board_chips_off(void);
 bool haptics_init(void);
-void haptics_play(const uint16_t *on_off_ms, unsigned n);
+void haptics_play(const uint16_t *on_off_ms, unsigned count);
 void haptics_poll(void);
 bool haptics_busy(void);
 /* A short pulse for a crown step. */
@@ -211,15 +212,15 @@ uint32_t haptics_next_ms(void);
 void haptics_hold(bool on);
 void i2c_poll(unsigned bus);
 /* SPI master on a QUP block, mode 0-3 (bit 1 CPOL, bit 0 CPHA), the clock the
- * nearest rate not above hz; pins are mosi, miso, clk. Chip select is the
- * caller's pin. spi_xfer clocks n bytes full duplex: tx NULL sends 0xff, rx
- * NULL drops the input. */
-int spi_init(unsigned qup, const uint8_t pins[3], unsigned func, unsigned mode, uint32_t hz);
-int spi_xfer(unsigned qup, const uint8_t *tx, uint8_t *rx, unsigned n);
+ * nearest rate not above rate_hz; pins are mosi, miso, clk. Chip select is the
+ * caller's pin. spi_xfer clocks len bytes full duplex: tx_buf NULL sends 0xff,
+ * rx_buf NULL drops the input. */
+int spi_init(unsigned qup, const uint8_t pins[3], unsigned func, unsigned mode, uint32_t rate_hz);
+int spi_xfer(unsigned qup, const uint8_t *tx_buf, uint8_t *rx_buf, unsigned len);
 int uart_init(unsigned uart, unsigned first_gpio, unsigned func, uint32_t baud, bool flow);
 int uart_set_baud(unsigned uart, uint32_t baud);
-int uart_write(unsigned uart, const uint8_t *p, unsigned n);
-unsigned uart_read(unsigned uart, uint8_t *p, unsigned n);
+int uart_write(unsigned uart, const uint8_t *data, unsigned len);
+unsigned uart_read(unsigned uart, uint8_t *buf, unsigned len);
 void uart_hold_rfr(unsigned uart, bool hold);
 bool uart_cts(unsigned uart);
 void uart_stop(unsigned uart);
@@ -232,9 +233,9 @@ void uart_stats(unsigned uart, uint32_t *rx, uint32_t *tx, uint32_t *errors);
 #define GPIO_IRQ_EDGE_RISING  3
 #define GPIO_IRQ_EDGE_BOTH    4
 void gpio_irq_init(void);
-void gpio_irq_config(unsigned n, unsigned type, void (*fn)(unsigned n));
-void gpio_irq_enable(unsigned n, bool on);
-void gpio_irq_ack(unsigned n);
+void gpio_irq_config(unsigned gpio, unsigned type, void (*fn)(unsigned gpio));
+void gpio_irq_enable(unsigned gpio, bool on);
+void gpio_irq_ack(unsigned gpio);
 void irq_enable(void);
 void irq_disable(void);
 uint32_t irq_save(void); /* mask IRQs, returning the state for irq_restore */
@@ -368,7 +369,7 @@ int32_t crown_poll(void);
 void crown_asleep(bool asleep);
 void crown_stats(uint32_t *irqs, uint32_t *errors);
 /* A supply by the number the PMIC gives it. */
-int regulator_on(uint32_t id, uint32_t uv);
+int regulator_on(uint32_t id, uint32_t voltage_uv);
 int regulator_off(uint32_t id);
 /* What main does for the SoC: soc_init before anything else (clocks,
  * MMU, interrupts, timer, watchdog), soc_board_init once the log runs
@@ -390,9 +391,9 @@ int soc_dload_mode(bool on);
 /* log (persistent RAM, survives a warm reset) */
 void log_init(void);
 void log_printf(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
-void log_puts(const char *s);
+void log_puts(const char *text);
 void log_record(const char *text);
-void log_export(volatile uint8_t *region, const struct ramoops_layout *l);
+void log_export(volatile uint8_t *region, const struct ramoops_layout *layout);
 const char *log_previous_record(void);
 #define BOOT_STAGE(s) \
 	((uint32_t)(s)[0] | (uint32_t)(s)[1] << 8 | (uint32_t)(s)[2] << 16 | (uint32_t)(s)[3] << 24)
@@ -412,16 +413,16 @@ void events_note(const char *what);
 /* Before a reset the watch does itself. */
 void events_flush(void);
 uint32_t events_next_ms(uint32_t now);
-void log_set_sink(void (*fn)(const char *s, size_t n));
-void log_grep(const char *pat, unsigned lines, void (*out)(const char *s, size_t n, void *ctx),
+void log_set_sink(void (*fn)(const char *text, size_t len));
+void log_grep(const char *pat, unsigned lines, void (*out)(const char *text, size_t len, void *ctx),
 	      void *ctx);
 uint32_t log_end(void);
 uint32_t log_lines_from(unsigned lines);
 size_t log_read(uint32_t *pos, uint32_t end, char *buf, size_t max);
 
 /* display (see display/display.h) */
-void fbcon_puts(const char *s);
-void fbcon_fault(const char *s);
+void fbcon_puts(const char *text);
+void fbcon_fault(const char *text);
 void fbcon_printf(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 
 /* usb */
@@ -443,8 +444,8 @@ struct civil {
 	uint32_t year, month, day, weekday, hour, minute, second;
 };
 
-void civil_from_epoch(uint32_t secs, struct civil *c);
-uint32_t epoch_from_civil(const struct civil *c);
+void civil_from_epoch(uint32_t secs, struct civil *civil);
+uint32_t epoch_from_civil(const struct civil *civil);
 
 /* vendor firmware from the system partition */
 const void *firmware_get(const char *name, uint32_t *size);

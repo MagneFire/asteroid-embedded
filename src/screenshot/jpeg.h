@@ -17,7 +17,7 @@ struct jpeg {
 	float luma_scale[64], chroma_scale[64];
 };
 
-void jpeg_begin(struct jpeg *j, const uint32_t *xrgb, uint32_t width, uint32_t height,
+void jpeg_begin(struct jpeg *jpeg, const uint32_t *xrgb, uint32_t width, uint32_t height,
 		uint32_t stride, uint8_t *out, uint32_t size, unsigned quality);
-bool jpeg_step(struct jpeg *j);
+bool jpeg_step(struct jpeg *jpeg);
 #endif

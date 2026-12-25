@@ -26,5 +26,6 @@ struct note_list {
 	unsigned count;
 };
 
-bool note_list_next(struct note_list *shown, const uint32_t *seq, unsigned n, struct note_op *op);
+bool note_list_next(struct note_list *shown, const uint32_t *seq, unsigned count,
+		    struct note_op *next_op);
 #endif

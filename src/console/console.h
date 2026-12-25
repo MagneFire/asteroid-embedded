@@ -5,11 +5,11 @@
 #include <stdint.h>
 
 void console_init(void);
-void console_input(const char *buf, size_t n);
-bool console_exec(const char *line, void (*out)(const char *s, size_t n, void *ctx),
+void console_input(const char *buf, size_t len);
+bool console_exec(const char *line, void (*out)(const char *text, size_t len, void *ctx),
 		  size_t (*room)(void *ctx), void *ctx, void (*done)(void *ctx));
 void console_cancel(void *ctx);
-void console_attach(void (*out)(const char *s, size_t n, void *ctx), size_t (*room)(void *ctx),
+void console_attach(void (*out)(const char *text, size_t len, void *ctx), size_t (*room)(void *ctx),
 		    void *ctx, bool echo);
 void console_detach(void);
 bool console_busy(void);
@@ -27,8 +27,8 @@ extern const struct console_command *const soc_commands[];
 
 /* A command's output, and the parsing the commands share. */
 void console_say(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
-const char *console_skip_spaces(const char *p);
-bool console_parse_num(const char **p, int base, uint32_t *v);
+const char *console_skip_spaces(const char *text);
+bool console_parse_num(const char **pos, int base, uint32_t *value);
 
 /* For the command being run: fn runs on each later pass of the main
  * loop until it returns false; the prompt or done comes after that. */
@@ -40,7 +40,7 @@ bool console_hurried(void);
 /* What the terminal types goes to fn as it arrives instead of to the
  * line editor, until the command ends or ctrl-] cancels it. fn runs
  * where input arrives, in the USB stack: it may only store it. */
-void console_passthrough(void (*fn)(const char *buf, size_t n));
+void console_passthrough(void (*fn)(const char *buf, size_t len));
 /* ctrl-C or ctrl-] since the command started. */
 bool console_cancelled(void);
 /* The command's output still goes somewhere: its shell or caller is
@@ -48,5 +48,5 @@ bool console_cancelled(void);
 bool console_connected(void);
 /* What the output takes now without waiting. */
 size_t console_room(void);
-void console_write(const char *s, size_t n);
+void console_write(const char *text, size_t len);
 #endif

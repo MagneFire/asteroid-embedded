@@ -14,7 +14,7 @@
 struct ui_event;
 
 void clockapps_init(bool have_ui, bool have_haptics);
-bool clockapps_event(const struct ui_event *e, uint32_t now);
+bool clockapps_event(const struct ui_event *event, uint32_t now);
 bool clockapps_tick(uint32_t now);
 void clockapps_refresh(uint32_t now);
 void clockapps_asleep(void);

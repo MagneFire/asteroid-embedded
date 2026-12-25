@@ -18,9 +18,9 @@ bool hrlog_poll(uint32_t now_ms, uint32_t rtc, unsigned interval_min, uint32_t s
 		int contact, bool *no_contact);
 uint32_t hrlog_next_ms(uint32_t now_ms, uint32_t rtc, unsigned interval_min);
 /* The readings from `since` on, oldest first: their times (RTC) and rates. */
-unsigned hrlog_get(uint32_t since, uint32_t *t, uint8_t *bpm, unsigned max);
+unsigned hrlog_get(uint32_t since, uint32_t *times, uint8_t *bpm, unsigned max);
 /* Readings taken elsewhere, oldest first, saved once. */
-void hrlog_add(const uint32_t *t, const uint8_t *bpm, unsigned n);
+void hrlog_add(const uint32_t *times, const uint8_t *bpm, unsigned count);
 /* The time of the newest reading, 0 if none. */
 uint32_t hrlog_last(void);
 #endif

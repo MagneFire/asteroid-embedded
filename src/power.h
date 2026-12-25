@@ -45,8 +45,8 @@ const char *power_woke_by(void);
 uint32_t power_slept_ms(uint32_t now);
 /* For tuning over the console: the last peek's lux and light, and a
  * light that every peek uses in place of the one for the room. */
-int32_t power_tilt_light_seen(struct tilt_light *b);
-void power_tilt_light_fix(const struct tilt_light *b);
+int32_t power_tilt_light_seen(struct tilt_light *light);
+void power_tilt_light_fix(const struct tilt_light *light);
 /* Awake, the time the core waited with nothing to do, since the last
  * call. */
 void power_count_idle(uint32_t us);
@@ -73,7 +73,7 @@ bool power_ambient(void);
 enum off_wrist_state power_off_wrist_state(void);
 void power_off_wrist_activity(const char *cause, uint32_t now);
 void power_off_wrist_steps(uint32_t steps, uint32_t now);
-void power_off_wrist_accel(const int16_t v[3], uint32_t now);
+void power_off_wrist_accel(const int16_t accel[3], uint32_t now);
 void power_off_wrist_hw(int on_wrist, uint32_t now);
 /* The heart rate sensor found no skin: idle until the next activity. */
 void power_off_wrist_no_contact(uint32_t now);
