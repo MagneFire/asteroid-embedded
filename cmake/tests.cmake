@@ -183,6 +183,8 @@ host_test(vc4 SOC bcm23550 MMIO BUILTINS)
 host_test(vc4_draw SOC bcm23550 MMIO BUILTINS SOURCES src/gpu/soft.c)
 host_test(vc4_compose SOC bcm23550 MMIO BUILTINS SOURCES src/gpu/soft.c)
 host_test(exynos_reset SOC exynos3250 SOURCES src/soc/exynos3250/reset_reason.c)
+# display_rinato.c is included by the test itself.
+host_test(rinato_display SOC exynos3250 MMIO SOURCES src/display/s6e63j0x03.c)
 host_test(mshc SOC exynos3250 MMIO SOURCES src/soc/exynos3250/mshc_clk.c)
 host_test(exynos_adc SOC exynos3250 MMIO SOURCES src/soc/exynos3250/batt_therm.c)
 host_test(charger_max77836 SOC exynos3250 SOURCES src/soc/exynos3250/batt_therm.c src/soc/charge_policy.c)

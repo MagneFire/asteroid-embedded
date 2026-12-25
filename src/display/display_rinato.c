@@ -340,6 +340,14 @@ static void te_missed(void)
 			   MISSES_MAX, te_edges);
 }
 
+static void nap(void)
+{
+	uint32_t flags = irq_save();
+	if (!in_irq() && timer_left_ms() <= 1 && (armed || (kicked && !done())))
+		wfi();
+	irq_restore(flags);
+}
+
 static void frame_wait(void)
 {
 	if (!armed && !kicked)
@@ -357,6 +365,7 @@ static void frame_wait(void)
 			}
 			irq_restore(f);
 		}
+		nap();
 	}
 	bool sent;
 	while (!(sent = done())) {
@@ -366,6 +375,7 @@ static void frame_wait(void)
 			return;
 		if (time_us() - kicked_at > FRAME_TIMEOUT_US)
 			break;
+		nap();
 	}
 	waits += time_us() - t0;
 	kicked = false;
