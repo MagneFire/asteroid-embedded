@@ -26,10 +26,10 @@ struct hx852x_report {
 	struct hx852x_point points[HX852X_MAX_POINTS];
 };
 
-void hx852x_parse(const uint8_t *buf, struct hx852x_report *r);
+void hx852x_parse(const uint8_t *buf, struct hx852x_report *report);
 /* The finger with this id while it stays down, or with -1 the first one. */
-const struct hx852x_point *hx852x_follow(const struct hx852x_report *r, int id);
+const struct hx852x_point *hx852x_follow(const struct hx852x_report *report, int id);
 /* The idle mode's wake packet. */
 bool hx852x_is_wake(const uint8_t *buf);
-bool hx852x_is_esd(const uint8_t *buf, unsigned n);
+bool hx852x_is_esd(const uint8_t *buf, unsigned len);
 #endif

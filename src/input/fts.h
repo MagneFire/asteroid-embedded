@@ -23,7 +23,7 @@ struct fts_report {
 	struct fts_point points[FTS_MAX_POINTS];
 };
 
-void fts_parse(const uint8_t *buf, struct fts_report *r);
+void fts_parse(const uint8_t *buf, struct fts_report *report);
 /* The finger with this id while it stays down, or with -1 the first one down. */
-const struct fts_point *fts_follow(const struct fts_report *r, int id);
+const struct fts_point *fts_follow(const struct fts_report *report, int id);
 #endif

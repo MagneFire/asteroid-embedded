@@ -37,10 +37,10 @@ struct auto_brightness {
 };
 
 /* Forget the recent readings; the last lux stays until a new one. */
-void auto_brightness_reset(struct auto_brightness *a);
+void auto_brightness_reset(struct auto_brightness *state);
 /* A reading in lux: the median of the last few becomes the lux. */
-void auto_brightness_add(struct auto_brightness *a, int32_t lux, uint32_t now);
+void auto_brightness_add(struct auto_brightness *state, int32_t lux, uint32_t now);
 /* The brightness in per cent for a setting of 1 to 100 per cent: the
  * setting itself without a reading. */
-int auto_brightness_percent(struct auto_brightness *a, int setting);
+int auto_brightness_percent(struct auto_brightness *state, int setting);
 #endif

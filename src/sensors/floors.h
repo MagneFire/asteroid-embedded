@@ -28,9 +28,9 @@ struct floors {
 	} window[FLOORS_WINDOW];
 };
 
-/* A reading in any pressure unit taken at t ms with the step count
+/* A reading in any pressure unit taken at time_ms with the step count
  * then: the floors it completes. */
-unsigned floors_feed(struct floors *f, uint32_t t, int32_t pressure, uint32_t steps);
+unsigned floors_feed(struct floors *floors, uint32_t time_ms, int32_t pressure, uint32_t steps);
 /* Takes the last reading in and asks for the next one; the floors go
  * to the day's steps. True when there were any. */
 bool floors_poll(uint32_t now);

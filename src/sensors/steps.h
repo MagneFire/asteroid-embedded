@@ -21,7 +21,7 @@ struct activity steps_activity(void);
 struct activity steps_since(const struct activity *from);
 struct activity steps_activity_today(void);
 /* Floors climbed, added as they are counted, and today's. */
-void steps_floors(uint32_t n);
+void steps_floors(uint32_t floors);
 uint32_t steps_floors_today(void);
 /* The steps `ago` days before today, 0 for today. */
 uint32_t steps_day(unsigned ago);

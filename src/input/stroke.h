@@ -13,7 +13,7 @@ struct stroke {
 	uint32_t start_ms, duration_ms, last;
 };
 
-void stroke_start(struct stroke *s, int x0, int y0, int x1, int y1, uint32_t ms);
-bool stroke_next(struct stroke *s, uint32_t now, struct touch *t);
+void stroke_start(struct stroke *stroke, int x0, int y0, int x1, int y1, uint32_t ms);
+bool stroke_next(struct stroke *stroke, uint32_t now, struct touch *touch);
 
 #endif

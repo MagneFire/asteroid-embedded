@@ -21,13 +21,13 @@ enum tma525_grid_from {
 /* To the output register: its length, report 2F, command 02. */
 extern const uint8_t tma525_get_sysinfo[7];
 /* A report, its length first: true if it is the reply, then s set. */
-bool tma525_sysinfo_parse(const uint8_t *r, unsigned n, struct tma525_sysinfo *s);
+bool tma525_sysinfo_parse(const uint8_t *reply, unsigned len, struct tma525_sysinfo *info);
 /* The resolution is the panel's, either way round. */
-bool tma525_fits_panel(const struct tma525_sysinfo *s, uint16_t w, uint16_t h);
+bool tma525_fits_panel(const struct tma525_sysinfo *info, uint16_t w, uint16_t h);
 /* The grid to scale touches from to the panel: the board's when it has
- * one, else the controller's when it is not the panel's (s NULL for
+ * one, else the controller's when it is not the panel's (info NULL for
  * none read), else 0 by 0 for the panel's. */
-enum tma525_grid_from tma525_grid(const struct tma525_sysinfo *s, uint16_t board_w,
+enum tma525_grid_from tma525_grid(const struct tma525_sysinfo *info, uint16_t board_w,
 				  uint16_t board_h, uint16_t panel_w, uint16_t panel_h, uint16_t *w,
 				  uint16_t *h);
 #endif

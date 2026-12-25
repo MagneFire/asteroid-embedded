@@ -13,6 +13,6 @@ struct orient {
 	uint32_t since;
 };
 
-void orient_reset(struct orient *o);
-int orient_update(struct orient *o, const int16_t v[3], uint32_t now);
+void orient_reset(struct orient *orient);
+int orient_update(struct orient *orient, const int16_t accel[3], uint32_t now);
 #endif

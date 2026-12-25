@@ -14,7 +14,7 @@ enum tsl2584_mode {
 /* The lux for two channel counts, at least 2. coeff is lux1's channel 0
  * and 1 and lux2's channel 0 and 1. TSL2584_OVERRANGE at low lux means
  * the counts make no sense at this gain. */
-int32_t tsl2584_lux(enum tsl2584_mode mode, uint16_t c0, uint16_t c1, const uint16_t coeff[4]);
+int32_t tsl2584_lux(enum tsl2584_mode mode, uint16_t ch0, uint16_t ch1, const uint16_t coeff[4]);
 /* The mode for the next reading after one of `lux`. */
 enum tsl2584_mode tsl2584_next_mode(enum tsl2584_mode mode, int32_t lux);
 #endif

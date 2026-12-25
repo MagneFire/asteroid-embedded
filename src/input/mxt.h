@@ -53,32 +53,32 @@ struct mxt_touch {
 	uint16_t x, y;
 };
 
-/* Fills in the map from n object table entries, false without T5 or a
+/* Fills in the map from count object table entries, false without T5 or a
  * T9 or T100;
  * the entries get sorted by address. */
-bool mxt_parse(uint8_t *table, unsigned n, struct mxt_map *m);
+bool mxt_parse(uint8_t *table, unsigned count, struct mxt_map *map);
 /* Whether the x (or y) range bytes of T9 ask for 12 bits. */
 bool mxt_wide(uint8_t range_hi);
 /* Decodes a message, false if it is not a touch. x and y are in the
  * chip's range: for T9 12 or 10 bits as wide_x and wide_y say, for T100
  * 16 bits. */
-bool mxt_decode(const struct mxt_map *m, const uint8_t *msg, bool wide_x, bool wide_y,
-		struct mxt_touch *t);
+bool mxt_decode(const struct mxt_map *map, const uint8_t *msg, bool wide_x, bool wide_y,
+		struct mxt_touch *touch);
 /* Whether a message says touch suppression, a palm, has just started,
  * or a T100 finger turned out to be one. */
-bool mxt_palm(const struct mxt_map *m, const uint8_t *msg);
+bool mxt_palm(const struct mxt_map *map, const uint8_t *msg);
 /* Whether a message is T6 saying the chip has reset. */
-bool mxt_reset(const struct mxt_map *m, const uint8_t *msg);
+bool mxt_reset(const struct mxt_map *map, const uint8_t *msg);
 /* The vendor's settings for asleep and awake: entry i of
  * MXT_POWER_WRITES, as the register and its value; false if that object
  * is not on this chip. They are smelt's, so a T100 chip only gets the
  * power object's. */
 #define MXT_POWER_WRITES 12
-bool mxt_power_write(const struct mxt_map *m, unsigned i, bool asleep, uint16_t *addr,
+bool mxt_power_write(const struct mxt_map *map, unsigned i, bool asleep, uint16_t *addr,
 		     uint8_t *val);
 /* LG's idle settings for narwhal's T100 chip and their awake values:
  * entry i of MXT_IDLE_WRITES, false if that object is not on this chip.
  * Calibration (T6) comes before them going idle and after them waking. */
 #define MXT_IDLE_WRITES 11
-bool mxt_idle_write(const struct mxt_map *m, unsigned i, bool idle, uint16_t *addr, uint8_t *val);
+bool mxt_idle_write(const struct mxt_map *map, unsigned i, bool idle, uint16_t *addr, uint8_t *val);
 #endif

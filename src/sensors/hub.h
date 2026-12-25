@@ -9,7 +9,7 @@ struct hub_climb;
 
 bool hub_init(void);
 void hub_poll(void);
-int hub_send(const uint8_t *p, unsigned n);
+int hub_send(const uint8_t *data, unsigned len);
 #define HUB_NONE 0xffffffffu
 void hub_set_time(void);
 uint32_t hub_steps(void);
@@ -22,7 +22,7 @@ struct hub_profile {
 };
 
 bool hub_measures_activity(void);
-bool hub_activity(uint32_t v[2]);
+bool hub_activity(uint32_t counts[2]);
 /* The heart rate the hub logs by itself, where it does: on or off, and
  * the readings it took since the last call, oldest first. */
 bool hub_has_passive(void);
@@ -34,11 +34,11 @@ bool hub_has_screen(void);
 bool hub_timepiece(void);
 /* Before a reboot or power off. */
 void hub_power_off(void);
-unsigned hub_heart_log(uint32_t *t, uint8_t *bpm, unsigned max);
+unsigned hub_heart_log(uint32_t *times, uint8_t *bpm, unsigned max);
 void hub_workout(bool running, uint32_t seconds, uint32_t distance_m, uint32_t kcal);
 int hub_mode(unsigned code);
-unsigned hub_passive(uint32_t *t, uint8_t *bpm, unsigned max);
-void hub_profile(const struct hub_profile *p);
+unsigned hub_passive(uint32_t *times, uint8_t *bpm, unsigned max);
+void hub_profile(const struct hub_profile *profile);
 bool hub_has_heart_rate(void);
 uint32_t hub_heart_rate(uint8_t *status, unsigned *readings);
 bool hub_tilted(void);
@@ -46,7 +46,7 @@ bool hub_tilted(void);
 uint32_t hub_tilts(void);
 bool hub_tilt_while_awake(void);
 bool hub_has_accel(void);
-bool hub_accel(int16_t v[3]);
+bool hub_accel(int16_t accel[3]);
 /* Whether the hub's own sensor finds the watch worn: 1 on the wrist, 0
  * off it, -1 without such a sensor or a reading yet. */
 int hub_on_wrist(void);
@@ -66,15 +66,15 @@ struct hub_fix {
 };
 
 bool hub_has_gps(void);
-unsigned hub_fixes(struct hub_fix *f, unsigned max);
+unsigned hub_fixes(struct hub_fix *fixes, unsigned max);
 /* A barometer: a conversion started, false while it cannot be, and
  * the one started last in 1/4096 hPa once done; or the readings the
  * hub took on its own. */
 bool hub_has_pressure(void);
 bool hub_has_climbs(void);
 bool hub_pressure_start(void);
-bool hub_pressure(int32_t *p);
-unsigned hub_climbs(struct hub_climb *c, unsigned max);
+bool hub_pressure(int32_t *pressure);
+unsigned hub_climbs(struct hub_climb *climbs, unsigned max);
 /* A walk going on whose steps may not be counted yet. */
 bool hub_walking(void);
 bool hub_can_power_collapse(void);
@@ -85,12 +85,13 @@ void hub_power_collapse(bool down);
 void hub_device_changed(struct device_state now);
 void hub_power_down(bool down);
 void hub_status(say_fn say);
-/* A register access for the console: wn bytes written after the bank
- * and offset, then rn bytes read; -1 without such a hub. */
-int hub_raw(uint8_t bank, uint8_t offset, const uint8_t *w, unsigned wn, uint8_t *r, unsigned rn);
+/* A register access for the console: write_len bytes written after the bank
+ * and offset, then read_len bytes read; -1 without such a hub. */
+int hub_raw(uint8_t bank, uint8_t offset, const uint8_t *write_buf, unsigned write_len,
+	    uint8_t *read_buf, unsigned read_len);
 /* The hub's own power management on or off, for the console. */
 int hub_power_management(bool on);
 /* A setting of the hub's driver, for the console: < 0 if it has none
  * by that name. */
-int hub_option(const char *name, uint32_t v);
+int hub_option(const char *name, uint32_t value);
 #endif

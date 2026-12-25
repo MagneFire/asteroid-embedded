@@ -75,13 +75,13 @@ struct mms128s_follow {
 };
 
 void mms128s_load_cmd(bool start, uint8_t out[MMS128S_CMD_LEN]);
-void mms128s_item_select(const struct mms128s_item *it, uint8_t out[MMS128S_CMD_LEN]);
-unsigned mms128s_item_set(const struct mms128s_item *it, uint8_t out[MMS128S_ITEM_MAX + 1]);
+void mms128s_item_select(const struct mms128s_item *item, uint8_t out[MMS128S_CMD_LEN]);
+unsigned mms128s_item_set(const struct mms128s_item *item, uint8_t out[MMS128S_ITEM_MAX + 1]);
 
 enum mms128s_size mms128s_size(uint8_t size);
-void mms128s_parse(const uint8_t *buf, unsigned n, struct mms128s_packet *p);
-void mms128s_follow_reset(struct mms128s_follow *f);
-void mms128s_follow_drop(struct mms128s_follow *f);
-unsigned mms128s_follow(struct mms128s_follow *f, const struct mms128s_packet *p,
+void mms128s_parse(const uint8_t *buf, unsigned len, struct mms128s_packet *packet);
+void mms128s_follow_reset(struct mms128s_follow *follow);
+void mms128s_follow_drop(struct mms128s_follow *follow);
+unsigned mms128s_follow(struct mms128s_follow *follow, const struct mms128s_packet *packet,
 			struct touch *out);
 #endif

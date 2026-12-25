@@ -27,11 +27,11 @@ struct pedometer {
 	uint32_t steps, rejected;
 };
 
-void pedometer_init(struct pedometer *p);
+void pedometer_init(struct pedometer *pedometer);
 /* The steps the sample added. */
-unsigned pedometer_feed(struct pedometer *p, const int16_t v[3]);
+unsigned pedometer_feed(struct pedometer *pedometer, const int16_t accel[3]);
 /* No samples for ms: the filter starts over, and a walk may end. */
-void pedometer_gap(struct pedometer *p, uint32_t ms);
+void pedometer_gap(struct pedometer *pedometer, uint32_t ms);
 
 /* Linear, from period_us to PEDOMETER_PERIOD_MS; the first sample
  * after a reset comes out as it is. */
@@ -43,8 +43,8 @@ struct resample {
 
 #define RESAMPLE_MAX 3
 
-void resample_reset(struct resample *r);
+void resample_reset(struct resample *resample);
 /* The samples out, at most RESAMPLE_MAX for a period up to 80 ms. */
-unsigned resample_feed(struct resample *r, const int16_t v[3], uint32_t period_us,
+unsigned resample_feed(struct resample *resample, const int16_t accel[3], uint32_t period_us,
 		       int16_t out[RESAMPLE_MAX][3]);
 #endif

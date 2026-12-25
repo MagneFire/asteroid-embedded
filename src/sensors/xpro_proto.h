@@ -70,7 +70,7 @@ enum {
 	XPRO_BAD
 };
 
-uint16_t xpro_crc16(const uint8_t *p, unsigned n);
+uint16_t xpro_crc16(const uint8_t *data, unsigned len);
 
 /* A one-frame message to the hub; 0 if the payload does not fit. */
 unsigned xpro_encode(uint8_t frame[XPRO_FRAME], uint8_t svc, uint8_t cmd, const uint8_t *payload,
@@ -83,7 +83,7 @@ struct xpro_frame {
 };
 
 /* A frame from the hub: XPRO_OK, or XPRO_BAD with the reason in *why. */
-int xpro_decode(const uint8_t frame[XPRO_FRAME], struct xpro_frame *f, const char **why);
+int xpro_decode(const uint8_t frame[XPRO_FRAME], struct xpro_frame *decoded, const char **why);
 
 /* The frames of one message from the hub, put back together. */
 struct xpro_rx {
@@ -93,13 +93,13 @@ struct xpro_rx {
 	uint8_t data[XPRO_MESSAGE_MAX];
 };
 
-/* XPRO_OK when rx holds a whole message, XPRO_MORE while one is coming,
+/* XPRO_OK when receiver holds a whole message, XPRO_MORE while one is coming,
  * XPRO_BAD for a frame that does not belong. */
-int xpro_rx_feed(struct xpro_rx *rx, const uint8_t frame[XPRO_FRAME], const char **why);
+int xpro_rx_feed(struct xpro_rx *receiver, const uint8_t frame[XPRO_FRAME], const char **why);
 
-unsigned xpro_put_len(uint8_t *p, unsigned len);
+unsigned xpro_put_len(uint8_t *out, unsigned len);
 /* The bytes the length took, or -1. */
-int xpro_get_len(const uint8_t *p, unsigned n, unsigned *len);
+int xpro_get_len(const uint8_t *data, unsigned avail, unsigned *len);
 
 struct xpro_tlv {
 	uint8_t tag;
@@ -107,16 +107,16 @@ struct xpro_tlv {
 	const uint8_t *value;
 };
 
-/* The next TLV at *p before end, which it then passes; false at the end
+/* The next TLV at *pos before end, which it then passes; false at the end
  * or on a TLV that runs over it. */
-bool xpro_tlv_next(const uint8_t **p, const uint8_t *end, struct xpro_tlv *t);
+bool xpro_tlv_next(const uint8_t **pos, const uint8_t *end, struct xpro_tlv *tlv);
 
 unsigned xpro_version_request(uint8_t *out);
 unsigned xpro_time_request(uint8_t *out, uint32_t secs, uint16_t zone);
 unsigned xpro_sensor_request(uint8_t *out, uint8_t sensor);
 unsigned xpro_activate_request(uint8_t *out, uint8_t sensor, uint8_t option);
 unsigned xpro_batch_request(uint8_t *out, uint8_t sensor, uint32_t period_ms, uint32_t timeout_ms);
-unsigned xpro_parameter_request(uint8_t *out, uint8_t sensor, const uint8_t *v, uint8_t len);
+unsigned xpro_parameter_request(uint8_t *out, uint8_t sensor, const uint8_t *value, uint8_t len);
 /* Watch mode: the hub takes the panel and shows the time with the AP
  * off, in a theme of the given style, colour depth and size, and powers
  * itself off below off_mv. */
@@ -124,9 +124,9 @@ unsigned xpro_ulpm_request(uint8_t *out, uint8_t style, uint8_t depth, uint16_t 
 			   uint16_t height, uint16_t off_mv, uint16_t low_mv);
 
 /* The result code of a reply, in it or in its container; -1 if none. */
-int64_t xpro_result(const uint8_t *p, unsigned n);
+int64_t xpro_result(const uint8_t *data, unsigned len);
 /* The version string of a version reply, cut to max - 1; false if none. */
-bool xpro_version(const uint8_t *p, unsigned n, char *out, unsigned max);
+bool xpro_version(const uint8_t *data, unsigned len, char *out, unsigned max);
 
 struct xpro_report {
 	uint8_t sensor, status;
@@ -134,9 +134,9 @@ struct xpro_report {
 	unsigned len;
 };
 
-bool xpro_report(const uint8_t *p, unsigned n, struct xpro_report *r);
+bool xpro_report(const uint8_t *data, unsigned len, struct xpro_report *report);
 /* A wear report: 1 on the wrist, 0 off it, -1 with no sample. */
-int xpro_wear(const struct xpro_report *r);
+int xpro_wear(const struct xpro_report *report);
 
 /* A position, or the satellites in view. */
 #define XPRO_FLP_RECORD 32
@@ -154,8 +154,8 @@ struct xpro_fix {
 };
 
 /* -1 for an unknown record. */
-int xpro_flp(const uint8_t rec[XPRO_FLP_RECORD], struct xpro_fix *f);
+int xpro_flp(const uint8_t rec[XPRO_FLP_RECORD], struct xpro_fix *fix);
 unsigned xpro_flp_satellites(const uint8_t rec[XPRO_FLP_RECORD], unsigned *system);
 /* In 1/4096 hPa; false outside the LPS22HB's 260-1260 hPa. */
-bool xpro_pressure(const struct xpro_report *r, int32_t *p);
+bool xpro_pressure(const struct xpro_report *report, int32_t *pressure);
 #endif

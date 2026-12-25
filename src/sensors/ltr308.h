@@ -8,7 +8,7 @@
 #define LTR308_LUX_MAX 32752
 #define LTR308_CAL_LEN 14
 
-uint32_t ltr308_count(const uint8_t b[3]);
+uint32_t ltr308_count(const uint8_t raw[3]);
 int32_t ltr308_lux(uint32_t count, uint16_t k);
-uint16_t ltr308_cal_k(const uint8_t b[LTR308_CAL_LEN]);
+uint16_t ltr308_cal_k(const uint8_t record[LTR308_CAL_LEN]);
 #endif

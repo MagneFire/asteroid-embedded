@@ -46,17 +46,17 @@ struct compass {
 	bool uncorrected;
 };
 
-void compass_init(struct compass *c);
+void compass_init(struct compass *compass);
 /* After a gap in the samples: the calibration is kept. */
-void compass_restart(struct compass *c);
+void compass_restart(struct compass *compass);
 /* The fixed correction alone. */
 void compass_correct(const float raw[3], float out[3]);
 /* A raw sample, with the gyroscope's rate in rad/s (or NULL) and the
  * time since the last one: out is the field, the result its accuracy. */
-int compass_feed(struct compass *c, const float raw[3], const float gyro[3], float dt,
+int compass_feed(struct compass *compass, const float raw[3], const float gyro[3], float dt_s,
 		 float out[3]);
 /* A sample out of the magnetometer's range: a magnet, as for a jump.
  * The result is the accuracy. */
-int compass_overflow(struct compass *c);
-unsigned compass_bins(const struct compass *c);
+int compass_overflow(struct compass *compass);
+unsigned compass_bins(const struct compass *compass);
 #endif

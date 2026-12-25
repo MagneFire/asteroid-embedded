@@ -98,10 +98,10 @@ extern const struct m4_variant m4_smelt, m4_minnow;
 #define M4_STILL_TIMEOUT_S 600
 
 void m4_bl_address(uint32_t addr, uint8_t out[5]);
-bool m4_barker_ok(const struct m4_variant *v, const uint8_t *b);
-uint32_t m4_u32(const uint8_t *b);
-void m4_put_u16(uint16_t v, uint8_t *b);
-void m4_put_u32(uint32_t v, uint8_t *b);
+bool m4_barker_ok(const struct m4_variant *variant, const uint8_t *data);
+uint32_t m4_u32(const uint8_t *data);
+void m4_put_u16(uint16_t value, uint8_t *out);
+void m4_put_u32(uint32_t value, uint8_t *out);
 /* A wrist turn or a look at the watch, from the wake status and the
  * first gesture and its value: looking away is a gesture too. */
 bool m4_is_tilt(uint32_t wake_status, uint8_t gesture, int8_t value);
@@ -112,8 +112,8 @@ uint32_t m4_wake_mask(bool tilt, bool passive);
 /* The same for the hub's own registers, and what it reports back from
  * them as the bits above. The older hub's three bytes count from the
  * first up. */
-uint32_t m4_irq_enable(const struct m4_variant *v, bool tilt, bool passive);
-uint32_t m4_irq_wake(const struct m4_variant *v, uint32_t status);
+uint32_t m4_irq_enable(const struct m4_variant *variant, bool tilt, bool passive);
+uint32_t m4_irq_wake(const struct m4_variant *variant, uint32_t status);
 /* The step count and the distance out of the pedometer block read from
  * M4_PEDOMETER_BLOCK. */
 uint32_t m4_block_steps(const uint8_t *block);
@@ -130,12 +130,12 @@ unsigned m4_passive_readings(const uint8_t *times, const uint8_t *heart, const u
 			     uint32_t after, struct m4_passive_reading *out);
 
 /* A register read: the bank, its offset and the bytes wanted. */
-typedef int (*m4_read_fn)(void *ctx, uint8_t bank, uint8_t offset, uint8_t *data, unsigned n);
+typedef int (*m4_read_fn)(void *ctx, uint8_t bank, uint8_t offset, uint8_t *data, unsigned len);
 /* The most one transfer reads: the smallest controller FIFO, smelt's. */
 #define M4_READ_MAX 32
 /* A read of any length, in transfers of at most M4_READ_MAX, each from
  * where the last one ended. */
-int m4_read(m4_read_fn read, void *ctx, uint8_t bank, uint8_t offset, uint8_t *data, unsigned n);
+int m4_read(m4_read_fn read, void *ctx, uint8_t bank, uint8_t offset, uint8_t *data, unsigned len);
 /* The passive ring is read every five minutes, or sooner when the hub
  * says it is full. A failed read waits for the next five minutes: the
  * hub wipes the ring the boundary after it says so, and a read that
@@ -149,8 +149,8 @@ struct m4_passive {
 
 /* The ring's new readings into out, oldest first; 0 when it is not
  * time yet, -1 when the read failed. */
-int m4_passive_read(struct m4_passive *p, uint32_t now, m4_read_fn read, void *ctx, uint8_t bank,
-		    struct m4_passive_reading *out);
+int m4_passive_read(struct m4_passive *passive, uint32_t now, m4_read_fn read, void *ctx,
+		    uint8_t bank, struct m4_passive_reading *out);
 /* The answer to the panic probe says the hub has crashed. */
 bool m4_panicked(const uint8_t *reply);
 #endif

@@ -36,14 +36,14 @@ struct wants {
 
 #define WANTS_INIT { .known = WANTS_ALL }
 
-void wants_set(struct wants *w, enum sensor s, enum sensor_user u, bool on);
-bool wants_on(const struct wants *w, enum sensor s);
-bool wants_by(const struct wants *w, enum sensor s, enum sensor_user u);
+void wants_set(struct wants *wants, enum sensor sensor, enum sensor_user user, bool on);
+bool wants_on(const struct wants *wants, enum sensor sensor);
+bool wants_by(const struct wants *wants, enum sensor sensor, enum sensor_user user);
 /* False when nothing is due. */
-bool wants_next(const struct wants *w, uint32_t now, enum sensor *s, bool *on);
-void wants_done(struct wants *w, enum sensor s, bool on, bool taken, uint32_t now);
+bool wants_next(const struct wants *wants, uint32_t now, enum sensor *sensor, bool *on);
+void wants_done(struct wants *wants, enum sensor sensor, bool on, bool taken, uint32_t now);
 /* After a hub restart. */
-void wants_lost(struct wants *w, uint8_t generation);
-bool wants_settled(const struct wants *w);
-bool sensors_tilt_wanted(struct device_state s, bool tilt_setting, bool while_awake);
+void wants_lost(struct wants *wants, uint8_t generation);
+bool wants_settled(const struct wants *wants);
+bool sensors_tilt_wanted(struct device_state state, bool tilt_setting, bool while_awake);
 #endif

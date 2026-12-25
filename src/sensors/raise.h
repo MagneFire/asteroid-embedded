@@ -46,9 +46,9 @@ struct raise {
 	bool by_raise;
 };
 
-void raise_init(struct raise *r);
-int raise_feed(struct raise *r, const float a[3], bool screen_on);
-void raise_screen(struct raise *r, bool on);
+void raise_init(struct raise *raise);
+int raise_feed(struct raise *raise, const float accel[3], bool screen_on);
+void raise_screen(struct raise *raise, bool on);
 /* How many times a sample is fed after elapsed_ms since the last one. */
 unsigned raise_repeats(int32_t elapsed_ms);
 #endif

@@ -124,16 +124,16 @@ struct nanohub_event {
 	struct nanohub_fuel_gauge gauge;
 };
 
-uint32_t nanohub_crc32(const uint8_t *p, unsigned n);
+uint32_t nanohub_crc32(const uint8_t *data, unsigned len);
 /* Writes the packet to out (NANOHUB_PACKET_MAX), returns its size, 0 if len is over 255. */
 unsigned nanohub_encode(uint8_t *out, uint32_t seq, uint32_t reason, const uint8_t *payload,
 			unsigned len);
 /* Finds a packet after any 0xff or 0x00 filler. *used is how many bytes to drop from buf:
  * all of it up to the packet's end on OK, up to the offending byte on BAD (not a sync byte,
  * or a CRC mismatch), none on NEED_MORE. */
-int nanohub_decode(const uint8_t *buf, unsigned n, struct nanohub_packet *p, unsigned *used);
+int nanohub_decode(const uint8_t *buf, unsigned len, struct nanohub_packet *packet, unsigned *used);
 /* The interrupt word of an ACK (bit 0 wake complete, 1 wake data, 2 data, 3 command wait), 0 for any other packet. */
-uint32_t nanohub_ack_intr(const struct nanohub_packet *p);
+uint32_t nanohub_ack_intr(const struct nanohub_packet *packet);
 /* The payload of a READ, 8 bytes: the AP's boot time, so the hub stamps events in it. */
 unsigned nanohub_read_payload(uint8_t *out, uint64_t boot_ns);
 /* The payload of a WRITE that configures a sensor, 20 bytes and the cfg data after; 0 if over 255. */
@@ -142,7 +142,7 @@ unsigned nanohub_sensor_config(uint8_t *out, uint8_t type, uint8_t cmd, uint32_t
 /* The payload of a WRITE that sets the hub's clock: 36 bytes. */
 unsigned nanohub_time_config(uint8_t *out, uint64_t utc, int32_t gmtoff, bool h24);
 /* Parses the payload of a READ answer; false for one that is bad. */
-bool nanohub_event(const uint8_t *p, unsigned n, struct nanohub_event *ev);
+bool nanohub_event(const uint8_t *data, unsigned len, struct nanohub_event *event);
 /* The bytes of one sample of a sensor event, its time delta included;
  * 0 for a type whose size is not known. */
 unsigned nanohub_sample_step(uint8_t type);
@@ -156,11 +156,11 @@ struct nanohub_walk {
 
 /* The next event of a READ answer, false after the last. The hub puts
  * several sensor events in one answer, one after the other. */
-bool nanohub_next_event(const uint8_t *p, unsigned n, struct nanohub_walk *w,
-			struct nanohub_event *ev);
+bool nanohub_next_event(const uint8_t *data, unsigned len, struct nanohub_walk *walk,
+			struct nanohub_event *event);
 /* Sample i of a sensor event of data_size bytes per sample: its time (the reference plus the deltas up to it) and data. */
-bool nanohub_sample(const struct nanohub_event *ev, unsigned i, unsigned data_size, uint64_t *ns,
-		    const uint8_t **data);
+bool nanohub_sample(const struct nanohub_event *event, unsigned i, unsigned data_size,
+		    uint64_t *time_ns, const uint8_t **data);
 
 /* The band-mode log the hub keeps in its own flash (sensor 0x59, replies
  * from app NANOHUB_LOG_APP): a chunk of 8-byte records, the last one
@@ -174,10 +174,10 @@ struct nanohub_log_record {
 };
 
 /* The records' bytes, or -1 if the event is not a chunk. */
-int nanohub_log_chunk(const struct nanohub_event *ev, const uint8_t **records, bool *last);
-bool nanohub_log_erased(const struct nanohub_event *ev);
+int nanohub_log_chunk(const struct nanohub_event *event, const uint8_t **records, bool *last);
+bool nanohub_log_erased(const struct nanohub_event *event);
 /* False for what is no record: the 16-byte tag the hub writes at each
  * start of band mode, or a record without a time. */
-bool nanohub_log_record(const uint8_t *p, struct nanohub_log_record *r);
+bool nanohub_log_record(const uint8_t *data, struct nanohub_log_record *record);
 
 #endif

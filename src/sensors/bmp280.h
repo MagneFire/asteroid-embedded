@@ -23,6 +23,6 @@ struct bmp280_calib {
 	int16_t p2, p3, p4, p5, p6, p7, p8, p9;
 };
 
-void bmp280_calib_parse(const uint8_t b[24], struct bmp280_calib *c);
-uint32_t bmp280_compensate(const struct bmp280_calib *c, int32_t adc_t, int32_t adc_p);
+void bmp280_calib_parse(const uint8_t raw[24], struct bmp280_calib *calib);
+uint32_t bmp280_compensate(const struct bmp280_calib *calib, int32_t adc_t, int32_t adc_p);
 #endif

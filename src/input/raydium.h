@@ -53,13 +53,13 @@ struct raydium_wake {
 };
 
 void raydium_parse(const uint8_t *status, const uint8_t *points, uint8_t palm,
-		   struct raydium_report *r);
+		   struct raydium_report *report);
 unsigned raydium_points_len(const uint8_t *status);
-const struct raydium_point *raydium_follow(const struct raydium_report *r, int id);
-int raydium_scale(unsigned v, unsigned span, unsigned size);
+const struct raydium_point *raydium_follow(const struct raydium_report *report, int id);
+int raydium_scale(unsigned value, unsigned span, unsigned size);
 void raydium_page(uint8_t page, uint8_t *out);
 void raydium_pda_cfg(uint32_t addr, uint8_t mode, uint8_t *out);
 void raydium_pda_addr(uint32_t addr, uint8_t mode, uint8_t *out);
 uint32_t raydium_fw_version(const uint8_t *buf);
-bool raydium_wake_irq(struct raydium_wake *w, uint32_t now);
+bool raydium_wake_irq(struct raydium_wake *wake, uint32_t now);
 #endif

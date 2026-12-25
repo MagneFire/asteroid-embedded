@@ -24,8 +24,8 @@ struct hr_accept {
 	bool started;
 };
 
-void hr_accept_reset(struct hr_accept *a);
+void hr_accept_reset(struct hr_accept *state);
 /* One rate from the hub at now: the bpm to keep, or 0. */
-unsigned hr_accept_take(struct hr_accept *a, float bpm, float y, float z, uint32_t now);
+unsigned hr_accept_take(struct hr_accept *state, float bpm, float y, float z, uint32_t now);
 
 #endif

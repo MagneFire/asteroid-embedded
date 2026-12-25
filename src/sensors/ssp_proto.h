@@ -64,19 +64,19 @@ struct ssp_event {
 	uint32_t time_ms;
 };
 
-typedef void (*ssp_event_fn)(const struct ssp_event *e, void *ctx);
+typedef void (*ssp_event_fn)(const struct ssp_event *event, void *ctx);
 
 void ssp_header(uint8_t out[SSP_HEADER], uint8_t cmd, uint16_t length, uint16_t options);
 void ssp_head(const uint8_t in[SSP_HEAD], uint16_t *options, uint16_t *length);
-/* The hub expects a zero byte after p. */
-unsigned ssp_instruction(uint8_t *out, uint8_t type, const uint8_t *p, unsigned n);
+/* The hub expects a zero byte after data. */
+unsigned ssp_instruction(uint8_t *out, uint8_t type, const uint8_t *data, unsigned len);
 void ssp_sensor_params(uint8_t out[SSP_SENSOR_PARAMS], uint32_t delay_ms, uint32_t latency_ms,
 		       uint8_t flags);
 unsigned ssp_sample_size(uint8_t sensor);
-unsigned ssp_parse(const uint8_t *p, unsigned n, ssp_event_fn fn, void *ctx);
-void ssp_accel_mg(const uint8_t *data, int16_t v[3]);
+unsigned ssp_parse(const uint8_t *data, unsigned len, ssp_event_fn fn, void *ctx);
+void ssp_accel_mg(const uint8_t *data, int16_t accel[3]);
 
 int ssp_hrm_bpm(const uint8_t *data);
 bool ssp_lib_motion(const uint8_t *data, unsigned len);
-bool ssp_cal_parse(const uint8_t *p, unsigned n, int16_t v[3]);
+bool ssp_cal_parse(const uint8_t *data, unsigned len, int16_t accel[3]);
 #endif

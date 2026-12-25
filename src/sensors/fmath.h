@@ -5,20 +5,20 @@
 
 #define FM_PI 3.14159265f
 
-static inline float fm_sqrt(float v)
+static inline float fm_sqrt(float value)
 {
 #if defined(__arm__) && defined(__ARM_FP)
 	float r;
-	__asm__("vsqrt.f32 %0, %1" : "=t"(r) : "t"(v));
+	__asm__("vsqrt.f32 %0, %1" : "=t"(r) : "t"(value));
 	return r;
 #else
-	return __builtin_sqrtf(v);
+	return __builtin_sqrtf(value);
 #endif
 }
 
-static inline float fm_abs(float v)
+static inline float fm_abs(float value)
 {
-	return v < 0 ? -v : v;
+	return value < 0 ? -value : value;
 }
 
 /* Within 1e-5 rad. */
@@ -40,15 +40,15 @@ static inline float fm_atan2(float y, float x)
 }
 
 /* Within 3e-5 between -pi/2 and pi/2. */
-static inline float fm_cos(float v)
+static inline float fm_cos(float value)
 {
-	float v2 = v * v;
+	float v2 = value * value;
 	return 1 + v2 * (-1 / 2.f + v2 * (1 / 24.f + v2 * (-1 / 720.f + v2 / 40320)));
 }
 
-static inline float fm_asin(float v)
+static inline float fm_asin(float value)
 {
-	v = v > 1 ? 1 : v < -1 ? -1 : v;
-	return fm_atan2(v, fm_sqrt(1 - v * v));
+	value = value > 1 ? 1 : value < -1 ? -1 : value;
+	return fm_atan2(value, fm_sqrt(1 - value * value));
 }
 #endif
