@@ -3,8 +3,8 @@
  * held across both. There is no frame buffer: the UI hands over lines of
  * RGB565 as it renders them (ui_draw_*). Bands of up to eight rows go out
  * as a window each, after the panel's tearing signal: at 8 bits a pixel
- * where they have no colour, as RGB565 where they do. DMA sends one band
- * while one waits and one fills. The panel takes its brightness as a
+ * where they have no colour, as RGB565 where they do. The IOM sends one
+ * band while one waits and one fills. The panel takes its brightness as a
  * command. The light sensor under the panel sees each line too, for the
  * screen's own light. */
 #include "asteroid.h"
@@ -45,6 +45,10 @@
 #define BUS (board->panel.spi_bus)
 #define CS  (board->panel.spi_cs)
 #define DC  (board->panel.dc_gpio)
+/* Pad 46, the D/C line of both watches, is also the unused CE0 of IOM5. */
+#define DC_SELECT_FUNC 1
+#define DC_SELECT_PAD  (PAD_NCE(2) | PAD_STRONG)
+#define DC_SELECT      0
 
 struct fb fb;
 
@@ -62,6 +66,10 @@ static struct band {
 	uint16_t x, y, w, rows;
 	bool grey;
 } filling, waiting;
+
+/* The IOM keeps driving the D/C pad after a queue, until the next command
+ * outside of one. */
+static bool dcx = true, queueing, dc_is_select;
 
 /* 0 until sent in this draw. */
 static uint8_t sent_pixels;
@@ -101,13 +109,23 @@ void display_flip(void)
 {
 }
 
-static int command(uint8_t cmd, const uint8_t *p, unsigned n)
+static void dc_low(void)
 {
 	gpio_set(DC, 0);
-	int ret = iom_spi_write(BUS, CS, &cmd, 1, n != 0);
+	if (dc_is_select)
+		gpio_config(DC, 0, GPIO_OUTPUT, GPIO_PULL_NONE, 4);
+	dc_is_select = false;
+}
+
+static int command(uint8_t cmd, const uint8_t *params, unsigned len)
+{
+	if (queueing)
+		return iom_queue_write(BUS, CS, cmd, params, len);
+	dc_low();
+	int ret = iom_spi_write(BUS, CS, &cmd, 1, len != 0);
 	gpio_set(DC, 1);
-	if (!ret && n)
-		ret = iom_spi_write(BUS, CS, p, n, false);
+	if (!ret && len)
+		ret = iom_spi_write(BUS, CS, params, len, false);
 	if (ret)
 		errors++;
 	return ret;
@@ -118,7 +136,7 @@ static int query(uint8_t cmd, uint8_t raw[2])
 {
 	if (READ_HZ)
 		iom_spi_set_hz(BUS, READ_HZ, board->panel.spi_mode);
-	gpio_set(DC, 0);
+	dc_low();
 	int ret = iom_spi_write(BUS, CS, &cmd, 1, true);
 	gpio_set(DC, 1);
 	if (!ret)
@@ -136,11 +154,33 @@ static int query_byte(uint8_t cmd, uint8_t *v)
 	return ret;
 }
 
+/* The panel can have got any part of the queue. */
+static void queue_failed(void)
+{
+	errors++;
+	dcx = false;
+	iom_queue_drop();
+	sent_pixels = 0;
+	sent_w = 0;
+	lost = true;
+	log_printf("display: the SPI command queue failed, now off\n");
+}
+
+static void settle(void)
+{
+	if (!iom_spi_wait(BUS))
+		return;
+	if (dcx)
+		queue_failed();
+	else
+		errors++;
+}
+
 int dsi_dcs_write(uint8_t cmd, const uint8_t *params, unsigned n)
 {
 	if (!panel_on)
 		return -1;
-	iom_spi_wait(BUS);
+	settle();
 	return command(cmd, params, n);
 }
 
@@ -200,7 +240,7 @@ static void start(void)
 
 static void stop(void)
 {
-	iom_spi_wait(BUS);
+	settle();
 	if (idle) {
 		command(DCS_IDLE_OFF, NULL, 0);
 		idle = false;
@@ -227,7 +267,7 @@ static bool reads_work;
 static bool mode_has(uint8_t bits)
 {
 	uint8_t mode;
-	iom_spi_wait(BUS);
+	settle();
 	return !query_byte(DCS_POWER_MODE, &mode) && mode != 0xff && (mode & bits) == bits;
 }
 
@@ -249,6 +289,7 @@ static void let_go(unsigned pad)
 static void let_go_lines(void)
 {
 	iom_stop(BUS);
+	dc_is_select = false;
 	let_go(DC);
 	let_go(board->panel.te_gpio);
 	let_go(board->panel.reset_gpio);
@@ -403,11 +444,23 @@ static void window(uint16_t x, uint16_t y, uint16_t w, uint16_t h)
 static void start_write(const void *data, unsigned len)
 {
 	uint8_t cmd = DCS_WRITE;
-	gpio_set(DC, 0);
+	dc_low();
 	iom_spi_write(BUS, CS, &cmd, 1, true);
 	gpio_set(DC, 1);
 	if (iom_spi_write_start(BUS, CS, data, len, false))
 		errors++;
+}
+
+static void run_queue(void)
+{
+	settle();
+	if (!dcx)
+		return;
+	if (!dc_is_select)
+		pad_config(DC, DC_SELECT_FUNC, DC_SELECT_PAD);
+	dc_is_select = true;
+	if (iom_queue_run(BUS, DC_SELECT))
+		queue_failed();
 }
 
 /* As a window to the panel's bottom, ended early. */
@@ -417,7 +470,9 @@ static void send_waiting(void)
 		return;
 	uint32_t bytes = waiting.w * waiting.rows * (waiting.grey ? 1u : 2u);
 	uint8_t pixels = waiting.grey ? PIXELS_GREY : PIXELS_RGB565;
-	iom_spi_wait(BUS);
+	if (!dcx)
+		settle();
+	queueing = dcx;
 	if (pixels != sent_pixels)
 		command(DCS_PIXELS, &pixels, 1);
 	if (waiting.x != sent_x || waiting.w != sent_w)
@@ -426,7 +481,12 @@ static void send_waiting(void)
 	sent_pixels = pixels;
 	sent_x = waiting.x;
 	sent_w = waiting.w;
-	start_write(waiting.out, bytes);
+	if (queueing) {
+		queueing = false;
+		iom_queue_write(BUS, CS, DCS_WRITE, waiting.out, bytes);
+		run_queue();
+	} else
+		start_write(waiting.out, bytes);
 	waiting.rows = 0;
 }
 
@@ -470,7 +530,7 @@ void ui_draw_begin(uint32_t x, uint32_t y, uint32_t w, uint32_t h)
 		lost = true;
 		return;
 	}
-	iom_spi_wait(BUS);
+	settle();
 	if (te_wanted(w, h))
 		wait_te();
 	filling = waiting = (struct band){ 0 };
@@ -519,7 +579,7 @@ void ui_draw_end(void)
 
 void display_wait_idle(void)
 {
-	iom_spi_wait(BUS);
+	settle();
 }
 
 bool display_lost(void)
@@ -534,7 +594,7 @@ void display_set_brightness(uint8_t value)
 {
 	level = value;
 	if (panel_on && !panel_asleep) {
-		iom_spi_wait(BUS);
+		settle();
 		command(DCS_BRIGHTNESS, &level, 1);
 	}
 }
@@ -552,7 +612,7 @@ bool display_showing(void)
 void display_set_backlight_code(uint8_t code)
 {
 	if (panel_on && !panel_asleep) {
-		iom_spi_wait(BUS);
+		settle();
 		command(DCS_BRIGHTNESS, &code, 1);
 	}
 }
@@ -596,7 +656,7 @@ void display_show(void)
 {
 	if (!panel_on)
 		return;
-	iom_spi_wait(BUS);
+	settle();
 	command(DCS_BRIGHTNESS, &level, 1);
 	command(DCS_DISPLAY_ON, NULL, 0);
 }
@@ -613,14 +673,14 @@ void display_idle(bool on)
 {
 	if (!panel_on || on == idle)
 		return;
-	iom_spi_wait(BUS);
+	settle();
 	command(on ? DCS_IDLE_ON : DCS_IDLE_OFF, NULL, 0);
 	idle = on;
 }
 
 bool display_rest(void)
 {
-	iom_spi_wait(BUS);
+	settle();
 	return true;
 }
 
@@ -644,7 +704,7 @@ void display_lend(bool to_ap)
 		return;
 	lent = to_ap;
 	if (to_ap) {
-		iom_spi_wait(BUS);
+		settle();
 		if (panel_on) {
 			command(DCS_IDLE_OFF, NULL, 0);
 			idle = false;

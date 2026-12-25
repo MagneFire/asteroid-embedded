@@ -106,6 +106,24 @@ void iom_spi_set_hz(unsigned bus, uint32_t hz, unsigned mode)
 {
 }
 
+void pad_config(unsigned pad, unsigned func, unsigned flags)
+{
+}
+
+int iom_queue_write(unsigned bus, unsigned chip_select, uint8_t cmd, const void *data, unsigned len)
+{
+	return 0;
+}
+
+int iom_queue_run(unsigned bus, unsigned dc_select)
+{
+	return 0;
+}
+
+void iom_queue_drop(void)
+{
+}
+
 bool iom_spi_busy(unsigned bus)
 {
 	return false;

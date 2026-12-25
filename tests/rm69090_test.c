@@ -177,8 +177,17 @@ unsigned gpio_get(unsigned pin)
 	return readl(DWT_CYCCNT) % SCAN_CYCLES < BLANK_CYCLES;
 }
 
+static bool pad_is_select;
+
 void gpio_config(unsigned pin, unsigned func, unsigned dir, unsigned pull, unsigned drive_ma)
 {
+	if (pin == 46)
+		pad_is_select = false;
+}
+
+void pad_config(unsigned pad, unsigned func, unsigned flags)
+{
+	pad_is_select = pad == 46 && func == 1 && (flags & ~PAD_STRONG) == PAD_NCE(2);
 }
 
 void pad_set(const struct board_mcu_pad *pad)
@@ -196,10 +205,15 @@ void iom_spi_set_hz(unsigned bus, uint32_t rate_hz, unsigned mode)
 
 /* What was started, read only once it is waited for, so that a buffer
  * used again too early shows. */
-static struct {
+struct transfer {
 	const uint8_t *data;
+	uint8_t copied[4], cmd;
 	unsigned len;
-} started;
+};
+static struct transfer filled[QUEUE_WRITES], started[QUEUE_WRITES];
+static unsigned filled_count, started_count, failing, queue_runs;
+static bool by_queue;
+static int finished;
 
 /* How often a transfer is still seen as busy, 0 until it is waited for. */
 static unsigned busy_polls, polls_left;
@@ -217,23 +231,70 @@ static void note_band(const uint8_t *data)
 
 static void finish(void)
 {
-	if (!started.len)
+	unsigned count = started_count;
+	started_count = 0;
+	if (count && by_queue && failing && !--failing) {
+		finished = -5;
 		return;
-	note_band(started.data);
-	take_data(started.data, started.len);
-	started.len = 0;
+	}
+	for (unsigned i = 0; i < count; i++) {
+		const struct transfer *one = &started[i];
+		panel.wrong += pad_is_select != by_queue;
+		if (by_queue)
+			take_command(one->cmd);
+		if (one->len > 4)
+			note_band(one->data);
+		take_data(one->len > 4 ? one->data : one->copied, one->len);
+	}
 }
 
 bool iom_spi_busy(unsigned bus)
 {
-	if (started.len && polls_left && !--polls_left)
+	if (started_count && polls_left && !--polls_left)
 		finish();
-	return started.len;
+	return started_count;
 }
 
 int iom_spi_wait(unsigned bus)
 {
 	finish();
+	int result = finished;
+	finished = 0;
+	return result;
+}
+
+static struct transfer transfer(uint8_t cmd, const void *data, unsigned len)
+{
+	struct transfer one = { .data = data, .cmd = cmd, .len = len };
+	panel.wrong += !len || len > 4095;
+	memcpy(one.copied, data, len < 4 ? len : 4);
+	return one;
+}
+
+int iom_queue_write(unsigned bus, unsigned select, uint8_t cmd, const void *data, unsigned len)
+{
+	if (filled_count == QUEUE_WRITES) {
+		panel.wrong++;
+		return -1;
+	}
+	filled[filled_count++] = transfer(cmd, data, len);
+	return 0;
+}
+
+void iom_queue_drop(void)
+{
+	filled_count = 0;
+}
+
+int iom_queue_run(unsigned bus, unsigned dc_select)
+{
+	panel.wrong += dc_select != 0 || started_count;
+	memcpy(started, filled, sizeof started);
+	started_count = filled_count;
+	filled_count = 0;
+	polls_left = busy_polls;
+	by_queue = true;
+	queue_runs++;
 	return 0;
 }
 
@@ -244,6 +305,7 @@ void iom_stop(unsigned bus)
 int iom_spi_write(unsigned bus, unsigned select, const void *data, unsigned len, bool cont)
 {
 	iom_spi_wait(bus);
+	panel.wrong += pad_is_select;
 	if (data_line)
 		take_data(data, len);
 	else
@@ -254,10 +316,11 @@ int iom_spi_write(unsigned bus, unsigned select, const void *data, unsigned len,
 int iom_spi_write_start(unsigned bus, unsigned select, const void *data, unsigned len, bool cont)
 {
 	iom_spi_wait(bus);
-	panel.wrong += !data_line || !len || len > 4095;
-	started.data = data;
-	started.len = len;
+	panel.wrong += !data_line;
+	started[0] = transfer(0, data, len);
+	started_count = 1;
 	polls_left = busy_polls;
+	by_queue = false;
 	return 0;
 }
 
@@ -497,11 +560,57 @@ static void test_buffers(void)
 	busy_polls = 0;
 }
 
+/* Commands by hand in between, and a queue that fails. */
+static void test_queue(void)
+{
+	fill_rows(200, 40, 1);
+	queue_runs = 0;
+	draw(0, 200, WIDTH, 40);
+	CHECK(queue_runs == 5 && pad_is_select && sent(5, 0));
+	display_set_brightness(100);
+	CHECK(!pad_is_select && !panel.wrong);
+	draw(0, 200, WIDTH, 40);
+	CHECK(pad_is_select && worst(0, 200, WIDTH, 40) <= 8 && sent(5, 0));
+	/* A read too, right after a draw. */
+	mode_has(0);
+	CHECK(!pad_is_select && panel.command == 0x0a && !panel.wrong);
+	draw(0, 200, WIDTH, 40);
+	CHECK(pad_is_select && sent(5, 0));
+
+	/* Not used again, and all is drawn again. */
+	display_lost();
+	failing = 5;
+	noise();
+	draw(0, 0, WIDTH, HEIGHT);
+	CHECK(display_lost() && !display_lost() && !dcx && errors == 1);
+	queue_runs = 0;
+	draw(0, 0, WIDTH, HEIGHT);
+	CHECK(!queue_runs && !pad_is_select && !differing(0, 0, WIDTH, HEIGHT) && !panel.wrong);
+	/* The last band of a draw is only known to have failed later. */
+	dcx = true;
+	failing = 1;
+	draw(0, 200, WIDTH, 4);
+	CHECK(display_lost() && !dcx && errors == 2);
+	dcx = true;
+	noise();
+	draw(0, 0, WIDTH, HEIGHT);
+	CHECK(pad_is_select && !differing(0, 0, WIDTH, HEIGHT) && !panel.wrong);
+	dcx = false;
+	draw(0, 0, WIDTH, HEIGHT);
+	CHECK(!pad_is_select && !differing(0, 0, WIDTH, HEIGHT) && !panel.wrong);
+	errors = 0;
+}
+
 int main(void)
 {
 	CHECK(display_init());
 	test_colors();
 	test_runs();
+	CHECK(dcx);
+	test_draw();
+	test_buffers();
+	test_queue();
+	CHECK(!dcx);
 	test_draw();
 	test_buffers();
 	CHECK(!timeouts);
