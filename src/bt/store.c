@@ -364,9 +364,9 @@ static bool rpa_matches(const uint8_t irk[16], const uint8_t rpa[6])
 	mbedtls_aes_context ctx;
 	mbedtls_aes_init(&ctx);
 	mbedtls_aes_setkey_enc(&ctx, key, 128);
-	int r = mbedtls_aes_crypt_ecb(&ctx, MBEDTLS_AES_ENCRYPT, in, out);
+	int ret = mbedtls_aes_crypt_ecb(&ctx, MBEDTLS_AES_ENCRYPT, in, out);
 	mbedtls_aes_free(&ctx);
-	return !r && out[13] == rpa[2] && out[14] == rpa[1] && out[15] == rpa[0];
+	return !ret && out[13] == rpa[2] && out[14] == rpa[1] && out[15] == rpa[0];
 }
 
 bool bt_store_resolve(const uint8_t rpa[6], uint8_t *type, uint8_t addr[6])

@@ -52,9 +52,9 @@ static void power(bool on)
 	gpio_set(GPIO_BT_REG_ON, 0);
 	gpio_config(GPIO_BT_REG_ON, 0, GPIO_OUTPUT, GPIO_PULL_DOWN, 2);
 	if (board->bt.ldo) {
-		int r = on ? regulator_on(board->bt.ldo, board->bt.ldo_uv) :
-			     regulator_off(board->bt.ldo);
-		if (r)
+		int ret = on ? regulator_on(board->bt.ldo, board->bt.ldo_uv) :
+			       regulator_off(board->bt.ldo);
+		if (ret)
 			log_printf("bt: l%u %s not acknowledged\n", board->bt.ldo,
 				   on ? "on" : "off");
 	}
@@ -87,10 +87,10 @@ static void log_packet(uint8_t type, const uint8_t *p, unsigned n)
 
 static int reset(void)
 {
-	int r = -1;
-	for (int i = 0; i < 3 && r; i++)
-		r = hci_cmd(HCI_RESET, NULL, 0, NULL, NULL, 1000);
-	return r;
+	int ret = -1;
+	for (int i = 0; i < 3 && ret; i++)
+		ret = hci_cmd(HCI_RESET, NULL, 0, NULL, NULL, 1000);
+	return ret;
 }
 
 /* The rate asked of the controller and the one the host's UART then uses. */
@@ -102,23 +102,23 @@ static int set_baud(uint32_t baud, uint32_t host)
 			 (uint8_t)(baud >> 8),
 			 (uint8_t)(baud >> 16),
 			 (uint8_t)(baud >> 24) };
-	int r;
+	int ret;
 	if (board->bt.uart_clk_48m) {
 		uint8_t clk = 1;
-		if ((r = hci_cmd(BCM_WRITE_UART_CLOCK, &clk, 1, NULL, NULL, 1000)))
-			log_printf("bt: 48 MHz uart clock refused: %d\n", r);
+		if ((ret = hci_cmd(BCM_WRITE_UART_CLOCK, &clk, 1, NULL, NULL, 1000)))
+			log_printf("bt: 48 MHz uart clock refused: %d\n", ret);
 	}
-	r = hci_cmd(BCM_UPDATE_BAUD_RATE, p, sizeof p, NULL, NULL, 1000);
-	if (r)
-		return r;
+	ret = hci_cmd(BCM_UPDATE_BAUD_RATE, p, sizeof p, NULL, NULL, 1000);
+	if (ret)
+		return ret;
 	return uart_set_baud(BT_UART, host);
 }
 
 static int patchram(const uint8_t *hcd, uint32_t len)
 {
-	int r = hci_cmd(BCM_DOWNLOAD_MINIDRIVER, NULL, 0, NULL, NULL, 1000);
-	if (r)
-		return r;
+	int ret = hci_cmd(BCM_DOWNLOAD_MINIDRIVER, NULL, 0, NULL, NULL, 1000);
+	if (ret)
+		return ret;
 	sleep_ms(50);
 	uint32_t off = 0;
 	unsigned records = 0;
@@ -127,11 +127,11 @@ static int patchram(const uint8_t *hcd, uint32_t len)
 		uint8_t plen = hcd[off + 2];
 		if (off + 3 + plen > len)
 			return -3;
-		r = hci_cmd(op, hcd + off + 3, plen, NULL, NULL, 1000);
-		if (r) {
+		ret = hci_cmd(op, hcd + off + 3, plen, NULL, NULL, 1000);
+		if (ret) {
 			log_printf("bt: patch record %u (%04x at %lu) failed: %d\n", records, op,
-				   off, r);
-			return r;
+				   off, ret);
+			return ret;
 		}
 		records++;
 		off += 3u + plen;
@@ -234,14 +234,14 @@ int bt_start(const uint8_t *bdaddr, struct bt_info *info)
 	}
 	log_printf("bt: powered, cts %u, host wake %u\n", uart_cts(BT_UART),
 		   gpio_get(GPIO_BT_HOST_WAKE));
-	int r;
-	if ((r = reset()))
-		return fail(info, "reset", r);
-	if ((r = set_baud(BAUD_FAST, rom_fast)))
-		return fail(info, "baud rate for the download", r);
+	int ret;
+	if ((ret = reset()))
+		return fail(info, "reset", ret);
+	if ((ret = set_baud(BAUD_FAST, rom_fast)))
+		return fail(info, "baud rate for the download", ret);
 	uint32_t t1 = time_ms();
-	if ((r = patchram(hcd, hcd_len)))
-		return fail(info, "patch download", r);
+	if ((ret = patchram(hcd, hcd_len)))
+		return fail(info, "patch download", ret);
 	info->patch_ms = time_ms() - t1;
 	uart_set_baud(BT_UART, BAUD_BOOT);
 	sleep_ms(250);
@@ -249,32 +249,32 @@ int bt_start(const uint8_t *bdaddr, struct bt_info *info)
 	while (uart_read(BT_UART, junk, sizeof junk))
 		;
 	hci_reset_parser();
-	if ((r = reset()))
-		return fail(info, "reset after the patch", r);
-	if ((r = set_baud(BAUD_FAST, BAUD_FAST)))
-		return fail(info, "baud rate", r);
+	if ((ret = reset()))
+		return fail(info, "reset after the patch", ret);
+	if ((ret = set_baud(BAUD_FAST, BAUD_FAST)))
+		return fail(info, "baud rate", ret);
 	if (bdaddr) {
 		uint8_t a[6];
 		for (int i = 0; i < 6; i++)
 			a[i] = bdaddr[5 - i];
-		if ((r = hci_cmd(BCM_WRITE_BD_ADDR, a, 6, NULL, NULL, 1000)))
-			return fail(info, "write bd_addr", r);
+		if ((ret = hci_cmd(BCM_WRITE_BD_ADDR, a, 6, NULL, NULL, 1000)))
+			return fail(info, "write bd_addr", ret);
 	}
-	if ((r = hci_cmd(BCM_WRITE_SLEEP_MODE, board->bt.sleep_mode, sizeof board->bt.sleep_mode,
-			 NULL, NULL, 1000)))
-		return fail(info, "sleep mode", r);
+	if ((ret = hci_cmd(BCM_WRITE_SLEEP_MODE, board->bt.sleep_mode, sizeof board->bt.sleep_mode,
+			   NULL, NULL, 1000)))
+		return fail(info, "sleep mode", ret);
 	uint8_t rsp[249];
 	unsigned n = 9;
-	if ((r = hci_cmd(HCI_READ_LOCAL_VERSION, NULL, 0, rsp, &n, 1000)) || n < 9)
-		return fail(info, "read local version", r);
+	if ((ret = hci_cmd(HCI_READ_LOCAL_VERSION, NULL, 0, rsp, &n, 1000)) || n < 9)
+		return fail(info, "read local version", ret);
 	info->hci_version = rsp[1];
 	info->hci_revision = (uint16_t)(rsp[2] | rsp[3] << 8);
 	info->lmp_version = rsp[4];
 	info->manufacturer = (uint16_t)(rsp[5] | rsp[6] << 8);
 	info->lmp_subversion = (uint16_t)(rsp[7] | rsp[8] << 8);
 	n = 7;
-	if ((r = hci_cmd(HCI_READ_BD_ADDR, NULL, 0, rsp, &n, 1000)) || n < 7)
-		return fail(info, "read bd_addr", r);
+	if ((ret = hci_cmd(HCI_READ_BD_ADDR, NULL, 0, rsp, &n, 1000)) || n < 7)
+		return fail(info, "read bd_addr", ret);
 	for (int i = 0; i < 6; i++)
 		info->bdaddr[i] = rsp[6 - i];
 	n = sizeof rsp;

@@ -150,9 +150,9 @@ int ble_transport_to_ll_cmd_impl(void *buf)
 	if (op == BLE_HCI_OP(BLE_HCI_OGF_LE, BLE_HCI_OCF_LE_LT_KEY_REQ_NEG_REPLY) && p[2] >= 2 &&
 	    hci_link_attached())
 		bt_host_key_missing((uint16_t)(p[3] | p[4] << 8));
-	int r = attached ? hci_send(HCI_COMMAND, p, 3u + p[2]) : -1;
+	int ret = attached ? hci_send(HCI_COMMAND, p, 3u + p[2]) : -1;
 	ble_transport_free(buf);
-	if (r) {
+	if (ret) {
 		stats.tx_errors++;
 		return BLE_ERR_HW_FAIL;
 	}
@@ -163,11 +163,11 @@ int ble_transport_to_ll_cmd_impl(void *buf)
 int ble_transport_to_ll_acl_impl(struct os_mbuf *om)
 {
 	unsigned n = OS_MBUF_PKTLEN(om);
-	int r = -1;
+	int ret = -1;
 	if (attached && n <= sizeof acl_buf && !os_mbuf_copydata(om, 0, (int)n, acl_buf))
-		r = hci_send(HCI_ACL, acl_buf, n);
+		ret = hci_send(HCI_ACL, acl_buf, n);
 	os_mbuf_free_chain(om);
-	if (r) {
+	if (ret) {
 		stats.tx_errors++;
 		return BLE_ERR_HW_FAIL;
 	}

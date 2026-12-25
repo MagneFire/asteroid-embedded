@@ -159,10 +159,10 @@ static int bus_write(const uint32_t *w, unsigned n)
 	writel(readl(BLEDBG) | BLEDBG_IOCLKON, BLEDBG);
 	delay_us(5);
 	wake(true);
-	int r = -1;
+	int ret = -1;
 	for (unsigned i = 0; i <= STATUS_POLLS; i++) {
 		if (status_up()) {
-			r = 0;
+			ret = 0;
 			break;
 		}
 		/* It wants to send first. */
@@ -171,10 +171,10 @@ static int bus_write(const uint32_t *w, unsigned n)
 		delay_us(10);
 	}
 	writel(readl(BLEDBG) & ~BLEDBG_IOCLKON, BLEDBG);
-	if (r) {
+	if (ret) {
 		wake(false);
 		writel(en, INTEN);
-		return r;
+		return ret;
 	}
 	uint32_t flags = irq_save();
 	writel(0, OFFSETHI);
@@ -259,11 +259,11 @@ int bleif_link_read(uint32_t *w, unsigned max)
 	len &= 0xffff;
 	if (len > CMD_TSIZE_MAX)
 		return -1;
-	int r = len ? bus_read(w, len, max / 4) : 0;
+	int ret = len ? bus_read(w, len, max / 4) : 0;
 	for (uint32_t t0 = time_us(); (readl(BSTATUS) & BSTATUS_BLEIRQ) && irq_count == seen;)
 		if (time_us() - t0 > 2000)
 			break;
-	return r || len > max ? -1 : (int)len;
+	return ret || len > max ? -1 : (int)len;
 }
 
 static void irq(void)
@@ -279,10 +279,10 @@ static int patch_step(uint8_t type, uint8_t step, const uint8_t *p, unsigned n, 
 {
 	uint32_t w[(4 + BLEIF_PATCH_CHUNK) / 4], ack[2];
 	unsigned len = bleif_patch_packet((uint8_t *)w, type, step, p, n);
-	int r;
-	for (uint32_t t0 = time_ms(); (r = bus_write(w, len)) && time_ms() - t0 < retry_ms;)
+	int ret;
+	for (uint32_t t0 = time_ms(); (ret = bus_write(w, len)) && time_ms() - t0 < retry_ms;)
 		wdt_feed();
-	if (r)
+	if (ret)
 		return -1;
 	if (!wait_irq(1000))
 		return -2;
@@ -295,31 +295,31 @@ static int patch_step(uint8_t type, uint8_t step, const uint8_t *p, unsigned n, 
 static int send_patch(const struct bleif_patch *p, const struct bleif_edits *ed)
 {
 	uint8_t v[BLEIF_PATCH_CHUNK] = { (uint8_t)p->len, (uint8_t)(p->len >> 8) };
-	int r = patch_step(p->type, BLEIF_PATCH_START, v, 2, START_RETRY_MS);
+	int ret = patch_step(p->type, BLEIF_PATCH_START, v, 2, START_RETRY_MS);
 	unsigned off = 0;
-	for (; !r && off < p->len; off += BLEIF_PATCH_CHUNK) {
+	for (; !ret && off < p->len; off += BLEIF_PATCH_CHUNK) {
 		unsigned n = p->len - off < BLEIF_PATCH_CHUNK ? p->len - off : BLEIF_PATCH_CHUNK;
 		bleif_patch_read(p, ed, off, n, v);
-		r = patch_step(p->type, BLEIF_PATCH_DATA, v, n, 0);
+		ret = patch_step(p->type, BLEIF_PATCH_DATA, v, n, 0);
 	}
-	if (!r) {
+	if (!ret) {
 		uint16_t crc = bleif_patch_crc(p, ed);
 		v[0] = (uint8_t)crc;
 		v[1] = (uint8_t)(crc >> 8);
-		r = patch_step(p->type, BLEIF_PATCH_CRC, v, 2, 0);
+		ret = patch_step(p->type, BLEIF_PATCH_CRC, v, 2, 0);
 	}
-	if (r)
+	if (ret)
 		log_printf("bt: patch %02x of %u bytes failed at %u: %d\n", p->type, p->len, off,
-			   r);
-	return r;
+			   ret);
+	return ret;
 }
 
 static int write_retry(const uint32_t *w, unsigned n)
 {
-	int r;
-	for (uint32_t t0 = time_ms(); (r = bus_write(w, n)) && time_ms() - t0 < START_RETRY_MS;)
+	int ret;
+	for (uint32_t t0 = time_ms(); (ret = bus_write(w, n)) && time_ms() - t0 < START_RETRY_MS;)
 		wdt_feed();
-	return r;
+	return ret;
 }
 
 /* The end of patching is answered in the ROM's form, without a length;
@@ -359,9 +359,9 @@ static int reg_read(uint32_t addr, uint32_t *v)
 			 (uint8_t)(addr >> 24) },
 		rsp[5];
 	unsigned n = sizeof rsp;
-	int r = hci_cmd(VS_REG_READ, p, sizeof p, rsp, &n, 500);
-	if (r || n < sizeof rsp)
-		return r ? r : -1;
+	int ret = hci_cmd(VS_REG_READ, p, sizeof p, rsp, &n, 500);
+	if (ret || n < sizeof rsp)
+		return ret ? ret : -1;
 	*v = rsp[1] | rsp[2] << 8 | rsp[3] << 16 | (uint32_t)rsp[4] << 24;
 	return 0;
 }
@@ -470,30 +470,30 @@ static int power_on(void)
 static int boot(const struct bleif_edits *trims, const struct bleif_edits *nvds, const char **what,
 		uint32_t *patch_ms)
 {
-	int r;
+	int ret;
 	patched = last_tx = false;
 	*what = "power";
-	if ((r = power_on()))
-		return r;
+	if ((ret = power_on()))
+		return ret;
 	uint32_t t0 = time_ms();
 	*what = "patch download";
-	if (rev->copy && ((r = send_patch(rev->copy, NULL)) ||
-			  (r = patch_step(BLEIF_PATCH_END, BLEIF_PATCH_START,
-					  (const uint8_t[2]){ 0 }, 2, START_RETRY_MS))))
-		return r;
+	if (rev->copy && ((ret = send_patch(rev->copy, NULL)) ||
+			  (ret = patch_step(BLEIF_PATCH_END, BLEIF_PATCH_START,
+					    (const uint8_t[2]){ 0 }, 2, START_RETRY_MS))))
+		return ret;
 	for (unsigned i = 0; i < rev->count; i++) {
 		const struct bleif_patch *p = rev->patches[i];
-		if ((r = send_patch(p, p == rev->trimmed ? trims : p == rev->nvds ? nvds : NULL)))
-			return r;
+		if ((ret = send_patch(p, p == rev->trimmed ? trims : p == rev->nvds ? nvds : NULL)))
+			return ret;
 	}
 	*what = "end of patching";
-	if ((r = patch_complete()))
-		return r;
+	if ((ret = patch_complete()))
+		return ret;
 	*patch_ms = time_ms() - t0;
 	uint8_t trim = bleif_modex_trim(readl(INFO1_MODEX));
 	*what = "modulation trim";
-	if (trim && (r = modex(trim)))
-		return r;
+	if (trim && (ret = modex(trim)))
+		return ret;
 	*what = "32 kHz clock";
 	return check_clock();
 }
@@ -522,9 +522,9 @@ static int read_addr(uint8_t lsb[6])
 {
 	uint8_t rsp[7];
 	unsigned n = sizeof rsp;
-	int r = hci_cmd(HCI_READ_BD_ADDR, NULL, 0, rsp, &n, 1000);
-	if (r || n < sizeof rsp)
-		return r ? r : -1;
+	int ret = hci_cmd(HCI_READ_BD_ADDR, NULL, 0, rsp, &n, 1000);
+	if (ret || n < sizeof rsp)
+		return ret ? ret : -1;
 	memcpy(lsb, rsp + 1, 6);
 	return 0;
 }
@@ -556,36 +556,37 @@ int bt_start(const uint8_t *bdaddr, struct bt_info *info)
 	if (!task_added)
 		task_added = sched_add(&rx_task);
 	const char *what = "power";
-	int r = CLOCK_BAD;
-	for (unsigned i = 0; i < BOOT_TRIES && r == CLOCK_BAD; i++) {
+	int ret = CLOCK_BAD;
+	for (unsigned i = 0; i < BOOT_TRIES && ret == CLOCK_BAD; i++) {
 		if (i) {
 			power_off();
 			sleep_ms(1000);
 		}
-		r = boot(&trims, &nvds, &what, &info->patch_ms);
+		ret = boot(&trims, &nvds, &what, &info->patch_ms);
 	}
-	if (r)
-		return fail(info, what, r);
-	if ((r = tx_power(TX_POWER_MAX)))
-		return fail(info, "transmit power", r);
+	if (ret)
+		return fail(info, what, ret);
+	if ((ret = tx_power(TX_POWER_MAX)))
+		return fail(info, "transmit power", ret);
 	writel(INT_BLECIRQ, INTCLR);
 	writel(INT_BLECIRQ, INTEN);
 	irq_attach(IRQ_BLE, irq);
-	if ((r = hci_cmd(HCI_RESET, NULL, 0, NULL, NULL, 1000)))
-		return fail(info, "reset", r);
-	if ((r = read_addr(got)))
-		return fail(info, "read bd_addr", r);
+	if ((ret = hci_cmd(HCI_RESET, NULL, 0, NULL, NULL, 1000)))
+		return fail(info, "reset", ret);
+	if ((ret = read_addr(got)))
+		return fail(info, "read bd_addr", ret);
 	if (memcmp(got, lsb, 6)) {
 		log_printf("bt: address not taken from the NVDS, setting it\n");
-		if ((r = hci_cmd(VS_SET_BD_ADDR, lsb, 6, NULL, NULL, 1000)) || (r = read_addr(got)))
-			return fail(info, "write bd_addr", r);
+		if ((ret = hci_cmd(VS_SET_BD_ADDR, lsb, 6, NULL, NULL, 1000)) ||
+		    (ret = read_addr(got)))
+			return fail(info, "write bd_addr", ret);
 	}
 	for (int i = 0; i < 6; i++)
 		info->bdaddr[i] = got[5 - i];
 	uint8_t rsp[249];
 	unsigned n = 9;
-	if ((r = hci_cmd(HCI_READ_LOCAL_VERSION, NULL, 0, rsp, &n, 1000)) || n < 9)
-		return fail(info, "read local version", r);
+	if ((ret = hci_cmd(HCI_READ_LOCAL_VERSION, NULL, 0, rsp, &n, 1000)) || n < 9)
+		return fail(info, "read local version", ret);
 	info->hci_version = rsp[1];
 	info->hci_revision = (uint16_t)(rsp[2] | rsp[3] << 8);
 	info->lmp_version = rsp[4];

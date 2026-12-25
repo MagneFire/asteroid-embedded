@@ -203,8 +203,8 @@ static const struct ble_gatt_svc_def services[] = {
 
 int bt_gatt_init(void)
 {
-	int r = ble_gatts_count_cfg(services);
-	return r ? r : ble_gatts_add_svcs(services);
+	int ret = ble_gatts_count_cfg(services);
+	return ret ? ret : ble_gatts_add_svcs(services);
 }
 
 void bt_gatt_battery_check(void)

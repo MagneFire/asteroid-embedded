@@ -130,9 +130,9 @@ static int set_baud(uint32_t baud)
 {
 	uint8_t p[4] = { (uint8_t)baud, (uint8_t)(baud >> 8), (uint8_t)(baud >> 16),
 			 (uint8_t)(baud >> 24) };
-	int r = hci_cmd(TI_UPDATE_BAUD_RATE, p, sizeof p, NULL, NULL, 1000);
-	if (r)
-		return r;
+	int ret = hci_cmd(TI_UPDATE_BAUD_RATE, p, sizeof p, NULL, NULL, 1000);
+	if (ret)
+		return ret;
 	return uart_set_baud(BT_UART, baud);
 }
 
@@ -168,10 +168,10 @@ static int script_run(const uint8_t *s, uint32_t len)
 		uint16_t op = (uint16_t)le16(d + 1);
 		if (op == TI_UPDATE_BAUD_RATE)
 			continue;
-		int r = hci_cmd(op, d + 4, d[3], NULL, NULL, 1000);
-		if (r) {
-			log_printf("bt: script command %u (%04x) failed: %d\n", sent, op, r);
-			return r;
+		int ret = hci_cmd(op, d + 4, d[3], NULL, NULL, 1000);
+		if (ret) {
+			log_printf("bt: script command %u (%04x) failed: %d\n", sent, op, ret);
+			return ret;
 		}
 		sent++;
 	}
@@ -183,9 +183,9 @@ static int read_bdaddr(uint8_t a[6])
 {
 	uint8_t rsp[7];
 	unsigned n = sizeof rsp;
-	int r = hci_cmd(HCI_READ_BD_ADDR, NULL, 0, rsp, &n, 1000);
-	if (r || n < 7)
-		return r ? r : -1;
+	int ret = hci_cmd(HCI_READ_BD_ADDR, NULL, 0, rsp, &n, 1000);
+	if (ret || n < 7)
+		return ret ? ret : -1;
 	for (int i = 0; i < 6; i++)
 		a[i] = rsp[6 - i];
 	return 0;
@@ -200,9 +200,9 @@ static int write_bdaddr(const uint8_t *bdaddr)
 	for (int pass = 0; pass < 2; pass++) {
 		for (int i = 0; i < 6; i++)
 			a[i] = pass ? bdaddr[5 - i] : bdaddr[i];
-		int r = hci_cmd(TI_WRITE_BD_ADDR, a, 6, NULL, NULL, 1000);
-		if (r || (r = read_bdaddr(got)))
-			return r;
+		int ret = hci_cmd(TI_WRITE_BD_ADDR, a, 6, NULL, NULL, 1000);
+		if (ret || (ret = read_bdaddr(got)))
+			return ret;
 		if (!memcmp(got, bdaddr, 6))
 			return 0;
 	}
@@ -232,11 +232,11 @@ int bt_start(const uint8_t *bdaddr, struct bt_info *info)
 	power(true);
 	running = true;
 	log_printf("bt: powered, cts %u\n", uart_cts(BT_UART));
-	int r;
+	int ret;
 	uint8_t rsp[249];
 	unsigned n = 9;
-	if ((r = hci_cmd(HCI_READ_LOCAL_VERSION, NULL, 0, rsp, &n, 1000)) || n < 9)
-		return fail(info, "read local version", r);
+	if ((ret = hci_cmd(HCI_READ_LOCAL_VERSION, NULL, 0, rsp, &n, 1000)) || n < 9)
+		return fail(info, "read local version", ret);
 	info->hci_version = rsp[1];
 	info->hci_revision = (uint16_t)(rsp[2] | rsp[3] << 8);
 	info->lmp_version = rsp[4];
@@ -245,22 +245,22 @@ int bt_start(const uint8_t *bdaddr, struct bt_info *info)
 	uint16_t sub = (uint16_t)(rsp[7] | rsp[8] << 8);
 	log_printf("bt: chip %u.%u.%u, script %s\n", sub >> 10 & 0x1f,
 		   (sub >> 7 & 7) + (sub & 0x8000 ? 8 : 0), sub & 0x7f, SCRIPT_NAME);
-	if ((r = set_baud(BAUD_FAST)))
-		return fail(info, "baud rate", r);
+	if ((ret = set_baud(BAUD_FAST)))
+		return fail(info, "baud rate", ret);
 	uint32_t t1 = time_ms();
-	if ((r = script_run(script, script_len)))
-		return fail(info, "script", r);
+	if ((ret = script_run(script, script_len)))
+		return fail(info, "script", ret);
 	info->patch_ms = time_ms() - t1;
 	/* A chip that has low energy on by itself does not know this. */
-	if ((r = hci_cmd(TI_LE_ENABLE, (const uint8_t[]){ 1, 1 }, 2, NULL, NULL, 1000)))
-		log_printf("bt: low energy enable not taken: %d\n", r);
-	if (bdaddr && (r = write_bdaddr(bdaddr)))
-		return fail(info, "write bd_addr", r);
+	if ((ret = hci_cmd(TI_LE_ENABLE, (const uint8_t[]){ 1, 1 }, 2, NULL, NULL, 1000)))
+		log_printf("bt: low energy enable not taken: %d\n", ret);
+	if (bdaddr && (ret = write_bdaddr(bdaddr)))
+		return fail(info, "write bd_addr", ret);
 	n = 9;
 	if (!hci_cmd(HCI_READ_LOCAL_VERSION, NULL, 0, rsp, &n, 1000) && n >= 9)
 		info->lmp_subversion = (uint16_t)(rsp[7] | rsp[8] << 8);
-	if ((r = read_bdaddr(info->bdaddr)))
-		return fail(info, "read bd_addr", r);
+	if ((ret = read_bdaddr(info->bdaddr)))
+		return fail(info, "read bd_addr", ret);
 	n = sizeof rsp;
 	if (!hci_cmd(HCI_READ_LOCAL_NAME, NULL, 0, rsp, &n, 1000) && n > 1) {
 		unsigned k = n - 1 < sizeof info->name - 1 ? n - 1 : sizeof info->name - 1;
