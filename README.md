@@ -146,27 +146,13 @@ just TEST=abort build qcom  # trigger a data abort (fault-record test)
 
 The host tests build their ext2 and ext4 images with e2fsprogs.
 
-### Simulator
-
-`just sim` builds the firmware for this computer (`SOC=sim`) and runs it in an SDL3 window
-(`brew install sdl3`). It is the watch's own main loop, services and UI, drawn line by line as on
-the Cortex-M build, with `src/soc/sim` in place of the hardware:
-
-| Watch | Simulator |
-|---|---|
-| touch panel | left mouse button |
-| power key | right mouse button or Escape, held as long as it is held |
-| crown | mouse wheel |
-| charger, raise, wrist, steps, heart rate, battery, compass | the console's `sim` command |
-| serial console | the terminal |
-| USB adb | `adb connect 127.0.0.1:5555` (`--adb PORT`) |
-| eMMC store, log across resets | `build/sim/state` (`--state DIR`) |
-
-`sim` takes commands like `sim hr 72`, `sim steps 500` or `sim key press` (`help` lists them all).
-P saves the screen into the state directory, and `shot` saves it there as `screen.png` and for
-`adb pull` as `screen.jpg`. `--size 320x320 --round` gives a round watch, `--scale 2` a bigger
-window, and `--headless` no window at all; without SDL3 the build is headless only. Bluetooth, the
-GPU paths and the vendor files of the application processors are not simulated.
+`just sim` runs the firmware on the host in an SDL3 window, or headless
+without SDL3.
+Use the left mouse button for touch, the right for power and the wheel for the
+crown.
+The terminal is used as console, where `sim` can set sensor values and charger
+state, and `adb` is available at `127.0.0.1:5555`.
+See `just sim --help` for options and `help` in the console for commands.
 
 ## License
 
