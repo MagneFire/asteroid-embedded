@@ -405,13 +405,13 @@ static int command(uint8_t cmd, const uint8_t *params, unsigned n)
 
 static int run(const struct dcs_step *s, unsigned n)
 {
-	int r = 0;
+	int ret = 0;
 	for (unsigned i = 0; i < n; i++) {
-		r |= command(s[i].cmd, s[i].data, s[i].len);
+		ret |= command(s[i].cmd, s[i].data, s[i].len);
 		if (s[i].delay_ms)
 			delay_ms(s[i].delay_ms);
 	}
-	return r;
+	return ret;
 }
 
 static void axipv_reset(void)
@@ -601,17 +601,17 @@ static int panel_start(void)
 	gpio_set(RESET, 1);
 	delay_ms(RESET_MS);
 	reset_held = idle = false;
-	int r = command(DCS_SLEEP_OUT, NULL, 0);
+	int ret = command(DCS_SLEEP_OUT, NULL, 0);
 	wait_fed(SLEEP_OUT_MS);
-	r |= run(settings, ARRAY_SIZE(settings));
+	ret |= run(settings, ARRAY_SIZE(settings));
 	if (push(fb.buf[fb.back ^ 1]))
 		stat_wait(STAT_TXPKT1_DONE, FRAME_TIMEOUT_US);
 	release();
 	if (was_idle) {
-		r |= run(idle_on, ARRAY_SIZE(idle_on));
+		ret |= run(idle_on, ARRAY_SIZE(idle_on));
 		idle = true;
 	}
-	return r;
+	return ret;
 }
 
 /* The DSI block through its reset and the panel through its own. */

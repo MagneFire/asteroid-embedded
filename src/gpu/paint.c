@@ -238,8 +238,8 @@ static void reset(void)
 	for (int i = 0; i < 2; i++)
 		atlases[i].x = atlases[i].y = atlases[i].row_h = 0;
 	struct atlas *a = &atlases[0];
-	for (int r = 0; r < 2; r++)
-		memset(a->texels + r * a->width, 0xff, 2);
+	for (int row = 0; row < 2; row++)
+		memset(a->texels + row * a->width, 0xff, 2);
 	a->x = 3;
 	a->row_h = 2;
 }
@@ -628,16 +628,18 @@ static float root(float x)
  * bit 16 set the border itself. */
 static void corner(uint8_t *out, uint32_t key)
 {
-	int r = (key >> 8) & 0xff, b = key & 0xff;
+	int radius = (key >> 8) & 0xff, b = key & 0xff;
 	bool ring = key & 0x10000;
-	for (int y = 0; y < r; y++)
-		for (int x = 0; x < r; x++) {
-			float dx = (float)r - (x + 0.5f), dy = (float)r - (y + 0.5f),
+	for (int y = 0; y < radius; y++)
+		for (int x = 0; x < radius; x++) {
+			float dx = (float)radius - (x + 0.5f), dy = (float)radius - (y + 0.5f),
 			      d = root(dx * dx + dy * dy);
-			float outer = 0.5f - (d - (float)r), inner = 0.5f - (d - (float)(r - b));
+			float outer = 0.5f - (d - (float)radius),
+			      inner = 0.5f - (d - (float)(radius - b));
 			outer = outer < 0.0f ? 0.0f : outer > 1.0f ? 1.0f : outer;
 			inner = inner < 0.0f ? 0.0f : inner > 1.0f ? 1.0f : inner;
-			out[y * r + x] = (uint8_t)((ring ? outer - inner : inner) * 255.0f + 0.5f);
+			out[y * radius + x] =
+				(uint8_t)((ring ? outer - inner : inner) * 255.0f + 0.5f);
 		}
 }
 

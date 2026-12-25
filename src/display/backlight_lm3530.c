@@ -33,29 +33,29 @@ static int light_up(uint8_t code)
 {
 	gpio_set(GPIO_ENABLE, 1);
 	delay_ms(1);
-	int r = wr(REG_RAMP, 0) | wr(REG_BRIGHT, code);
-	if (!r)
-		r = wr(REG_GEN_CONFIG, GEN_MAX_CURRENT(MAX_CURRENT) | GEN_LINEAR | GEN_I2C);
-	if (r)
+	int ret = wr(REG_RAMP, 0) | wr(REG_BRIGHT, code);
+	if (!ret)
+		ret = wr(REG_GEN_CONFIG, GEN_MAX_CURRENT(MAX_CURRENT) | GEN_LINEAR | GEN_I2C);
+	if (ret)
 		gpio_set(GPIO_ENABLE, 0);
-	lit = !r;
-	return r;
+	lit = !ret;
+	return ret;
 }
 
 static bool lm3530_init(void)
 {
 	gpio_set(GPIO_ENABLE, 1);
 	gpio_config(GPIO_ENABLE, 0, GPIO_OUTPUT, GPIO_PULL_NONE, 2);
-	int r = i2c_init(BUS, board->backlight_pins.i2c.sda, board->backlight_pins.i2c.scl,
-			 board->backlight_pins.i2c.func, BUS_HZ);
+	int ret = i2c_init(BUS, board->backlight_pins.i2c.sda, board->backlight_pins.i2c.scl,
+			   board->backlight_pins.i2c.func, BUS_HZ);
 	uint8_t reg = REG_BRIGHT, code = 0;
-	if (!r)
-		r = i2c_xfer(BUS, ADDR, &reg, 1, &code, 1);
-	if (!r)
-		r = light_up(code > CODE_MAX ? CODE_MAX : code);
-	if (r) {
+	if (!ret)
+		ret = i2c_xfer(BUS, ADDR, &reg, 1, &code, 1);
+	if (!ret)
+		ret = light_up(code > CODE_MAX ? CODE_MAX : code);
+	if (ret) {
 		gpio_set(GPIO_ENABLE, 0);
-		log_printf("backlight: lm3530 not found (%d)\n", r);
+		log_printf("backlight: lm3530 not found (%d)\n", ret);
 		return false;
 	}
 	log_printf("backlight: lm3530, code %02x from the bootloader\n", code);

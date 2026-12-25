@@ -532,9 +532,9 @@ static void active(void)
 	display_clock_set(MDSS_AHB_CBCR, true);
 	for (unsigned i = 0; i < ARRAY_SIZE(mdp_clocks); i++)
 		display_clock_set(mdp_clocks[i], true);
-	int r = scm_restore_sec_cfg(1, 0);
-	if (r) {
-		log_printf("display: secure config not restored (%d)\n", r);
+	int ret = scm_restore_sec_cfg(1, 0);
+	if (ret) {
+		log_printf("display: secure config not restored (%d)\n", ret);
 		reboot_fatal("display: no secure config");
 	}
 	for (unsigned i = 0; i < ARRAY_SIZE(kept_regs); i++)

@@ -242,13 +242,13 @@ static int command(uint8_t cmd, const uint8_t *p, unsigned n)
 
 static int run(const struct dcs_step *s, unsigned n)
 {
-	int r = 0;
+	int ret = 0;
 	for (unsigned i = 0; i < n; i++) {
-		r |= command(s[i].cmd, s[i].data, s[i].len);
+		ret |= command(s[i].cmd, s[i].data, s[i].len);
 		if (s[i].delay_ms)
 			wait_fed(s[i].delay_ms);
 	}
-	return r;
+	return ret;
 }
 
 static int mtp_key(bool on)
@@ -264,19 +264,19 @@ static bool brightness_sent(void)
 
 static int brightness_apply(void)
 {
-	int r = 0;
+	int ret = 0;
 	uint8_t w = s6e63j0x03_white(level, rev);
 	if (w != white) {
-		r |= command(DCS_BRIGHTNESS, &w, 1);
-		r |= command(DCS_CONTROL, (const uint8_t[]){ 0x20 }, 1);
+		ret |= command(DCS_BRIGHTNESS, &w, 1);
+		ret |= command(DCS_CONTROL, (const uint8_t[]){ 0x20 }, 1);
 		white = w;
 	}
 	const uint8_t *g = s6e63j0x03_gamma(level);
-	r |= mtp_key(true);
-	r |= dsim_write(g, S6E63J0X03_GAMMA_LEN);
-	r |= mtp_key(false);
-	gamma_sent = r ? NULL : g;
-	return r;
+	ret |= mtp_key(true);
+	ret |= dsim_write(g, S6E63J0X03_GAMMA_LEN);
+	ret |= mtp_key(false);
+	gamma_sent = ret ? NULL : g;
+	return ret;
 }
 
 static bool done(void)

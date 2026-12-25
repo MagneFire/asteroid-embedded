@@ -177,36 +177,36 @@ static int retransmit(bool on)
 
 static int panel_write(const uint8_t *d, unsigned n, bool sync)
 {
-	int r = retransmit(true);
-	if (!r)
-		r = dsi_write(false, d, n, sync);
-	if (!r)
-		r = retransmit(false);
-	return r;
+	int ret = retransmit(true);
+	if (!ret)
+		ret = dsi_write(false, d, n, sync);
+	if (!ret)
+		ret = retransmit(false);
+	return ret;
 }
 
 static int run(const uint8_t *t)
 {
 	for (; t[0] != END; t += 2 + t[1]) {
-		int r = 0;
+		int ret = 0;
 		switch (t[0]) {
 		case B:
-			r = dsi_write(true, t + 2, t[1], true);
+			ret = dsi_write(true, t + 2, t[1], true);
 			break;
 		case D:
-			r = dsi_write(false, t + 2, t[1], true);
+			ret = dsi_write(false, t + 2, t[1], true);
 			break;
 		case P:
-			r = panel_write(t + 2, t[1], true);
+			ret = panel_write(t + 2, t[1], true);
 			break;
 		case W:
 			delay_ms(t[2]);
 			break;
 		}
-		if (r) {
+		if (ret) {
 			log_printf("display: command %02x %02x failed (%d)\n", t[2],
-				   t[1] > 1 ? t[3] : 0, r);
-			return r;
+				   t[1] > 1 ? t[3] : 0, ret);
+			return ret;
 		}
 	}
 	return 0;
@@ -236,15 +236,15 @@ static bool bridge_verified(void)
 
 static int window(unsigned y0, unsigned y1)
 {
-	int r = dsi_write(
+	int ret = dsi_write(
 		false, (const uint8_t[]){ DCS_COLUMNS, 0, 0, (WIDTH - 1) >> 8, (WIDTH - 1) & 0xff },
 		5, false);
-	if (!r)
-		r = dsi_write(false,
-			      (const uint8_t[]){ DCS_ROWS, (uint8_t)(y0 >> 8), (uint8_t)y0,
-						 (uint8_t)(y1 >> 8), (uint8_t)y1 },
-			      5, true);
-	return r;
+	if (!ret)
+		ret = dsi_write(false,
+				(const uint8_t[]){ DCS_ROWS, (uint8_t)(y0 >> 8), (uint8_t)y0,
+						   (uint8_t)(y1 >> 8), (uint8_t)y1 },
+				5, true);
+	return ret;
 }
 
 /* The bridge's memory set to black: it holds noise after power-up,

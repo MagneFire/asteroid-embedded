@@ -68,12 +68,12 @@ static void set_code(uint16_t code)
 static bool lm36272_init(void)
 {
 	uint8_t lsb = 0, msb = 0, en = 0;
-	int r = i2c_init(BUS, board->backlight_pins.i2c.sda, board->backlight_pins.i2c.scl,
-			 board->backlight_pins.i2c.func, BUS_HZ);
-	if (!r)
-		r = rd(REG_BRT_LSB, &lsb) | rd(REG_BRT_MSB, &msb) | rd(REG_ENABLE, &en);
-	if (r) {
-		log_printf("backlight: lm36272 not found (%d)\n", r);
+	int ret = i2c_init(BUS, board->backlight_pins.i2c.sda, board->backlight_pins.i2c.scl,
+			   board->backlight_pins.i2c.func, BUS_HZ);
+	if (!ret)
+		ret = rd(REG_BRT_LSB, &lsb) | rd(REG_BRT_MSB, &msb) | rd(REG_ENABLE, &en);
+	if (ret) {
+		log_printf("backlight: lm36272 not found (%d)\n", ret);
 		return false;
 	}
 	lit = en & ENABLE_BL;

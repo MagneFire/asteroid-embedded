@@ -80,13 +80,13 @@ static int write_cmd(uint8_t cmd, const uint8_t *params)
 	uint8_t b[9] = { size[cmd], cmd };
 	for (unsigned i = 1; i < size[cmd]; i++)
 		b[1 + i] = params[i - 1];
-	int r = xfer(b, 1u + size[cmd], NULL, 0);
-	if (r) {
-		log_printf("hands: command %u failed (%d), resetting\n", cmd, r);
+	int ret = xfer(b, 1u + size[cmd], NULL, 0);
+	if (ret) {
+		log_printf("hands: command %u failed (%d), resetting\n", cmd, ret);
 		hw_reset();
-		r = xfer(b, 1u + size[cmd], NULL, 0);
+		ret = xfer(b, 1u + size[cmd], NULL, 0);
 	}
-	return r;
+	return ret;
 }
 
 /* out gets the size bytes after the size. */
@@ -95,19 +95,19 @@ static int read_cmd(uint8_t cmd, uint8_t *out)
 	if (needs_rev[cmd] > fw_rev)
 		return -1;
 	uint8_t b[9];
-	int r = -1;
-	for (unsigned tries = 0; tries < 2 && r; tries++) {
+	int ret = -1;
+	for (unsigned tries = 0; tries < 2 && ret; tries++) {
 		uint32_t gone = time_ms() - read_t;
 		if (gone < READ_GAP_MS)
 			delay_ms(READ_GAP_MS - gone);
-		r = xfer(&cmd, 1, b, 1u + size[cmd]);
+		ret = xfer(&cmd, 1, b, 1u + size[cmd]);
 		read_t = time_ms();
-		if (!r && b[0] != size[cmd])
-			r = -2;
+		if (!ret && b[0] != size[cmd])
+			ret = -2;
 	}
-	for (unsigned i = 0; !r && i < size[cmd]; i++)
+	for (unsigned i = 0; !ret && i < size[cmd]; i++)
 		out[i] = b[1 + i];
-	return r;
+	return ret;
 }
 
 static bool configure(void)
@@ -127,12 +127,12 @@ static bool sop716_init(void)
 	gpio_set(board->hands_pins.temp, 0);
 	gpio_config(board->hands_pins.temp, 0, GPIO_OUTPUT, GPIO_PULL_NONE, 2);
 	uint8_t v[6] = { 0 };
-	int r = i2c_init(BUS, board->hands_pins.i2c.sda, board->hands_pins.i2c.scl,
-			 board->hands_pins.i2c.func, BUS_HZ);
-	if (!r)
-		r = read_cmd(CMD_READ_VERSION, v);
-	if (r) {
-		log_printf("hands: sop716 not found (%d)\n", r);
+	int ret = i2c_init(BUS, board->hands_pins.i2c.sda, board->hands_pins.i2c.scl,
+			   board->hands_pins.i2c.func, BUS_HZ);
+	if (!ret)
+		ret = read_cmd(CMD_READ_VERSION, v);
+	if (ret) {
+		log_printf("hands: sop716 not found (%d)\n", ret);
 		return false;
 	}
 	present = true;
@@ -174,16 +174,16 @@ static void set_aside(bool on)
 {
 	if (!present)
 		return;
-	int r;
+	int ret;
 	if (on) {
 		uint8_t p[] = { ASIDE_MINUTE, ASIDE_HOUR, 0 };
-		r = write_cmd(CMD_MOVE_ALL, p);
+		ret = write_cmd(CMD_MOVE_ALL, p);
 	} else {
 		/* A time of 255:255 is the watch mode command. */
 		uint8_t p[7] = { 0xff, 0xff };
-		r = write_cmd(CMD_SET_TIME, p);
+		ret = write_cmd(CMD_SET_TIME, p);
 	}
-	if (r)
+	if (ret)
 		log_printf("hands: not moved %s\n", on ? "aside" : "to the time");
 	else
 		aside = on;

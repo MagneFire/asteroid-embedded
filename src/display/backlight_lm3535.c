@@ -64,15 +64,15 @@ static bool lm3535_init(void)
 	gpio_config(GPIO_ENABLE, 0, GPIO_OUTPUT, GPIO_PULL_NONE, 8);
 	delay_ms(1);
 	uint8_t reg = REG_ALS_CTRL;
-	int r = i2c_init(BUS, board->backlight_pins.i2c.sda, board->backlight_pins.i2c.scl,
-			 board->backlight_pins.i2c.func, BUS_HZ);
-	if (!r)
-		r = i2c_xfer(BUS, ADDR, &reg, 1, NULL, 0);
+	int ret = i2c_init(BUS, board->backlight_pins.i2c.sda, board->backlight_pins.i2c.scl,
+			   board->backlight_pins.i2c.func, BUS_HZ);
+	if (!ret)
+		ret = i2c_xfer(BUS, ADDR, &reg, 1, NULL, 0);
 	delay_ms(1);
-	if (!r)
-		r = i2c_xfer(BUS, ADDR, NULL, 0, &revision, 1);
-	if (r) {
-		log_printf("backlight: lm3535 not found (%d)\n", r);
+	if (!ret)
+		ret = i2c_xfer(BUS, ADDR, NULL, 0, &revision, 1);
+	if (ret) {
+		log_printf("backlight: lm3535 not found (%d)\n", ret);
 		return false;
 	}
 	wr(REG_CONFIG, 0);

@@ -433,11 +433,11 @@ void soft_draw_layer(uint32_t tex_addr, uint32_t width, uint32_t height, uint32_
 /* The square root of v, rounded down. */
 static int isqrt(int v)
 {
-	int r = 0;
+	int result = 0;
 	for (int bit = 1 << 14; bit; bit >>= 1)
-		if ((r + bit) * (r + bit) <= v)
-			r += bit;
-	return r;
+		if ((result + bit) * (result + bit) <= v)
+			result += bit;
+	return result;
 }
 
 /* What is inside the circle the layer's width across, around the

@@ -90,13 +90,13 @@ void display_flip(void)
 static int command(uint8_t cmd, const uint8_t *p, unsigned n)
 {
 	gpio_set(DC, 0);
-	int r = iom_spi_write(BUS, CS, &cmd, 1, n != 0);
+	int ret = iom_spi_write(BUS, CS, &cmd, 1, n != 0);
 	gpio_set(DC, 1);
-	if (!r && n)
-		r = iom_spi_write(BUS, CS, p, n, false);
-	if (r)
+	if (!ret && n)
+		ret = iom_spi_write(BUS, CS, p, n, false);
+	if (ret)
 		errors++;
-	return r;
+	return ret;
 }
 
 /* A command's one-byte reply, after it on the same select. */
@@ -105,21 +105,21 @@ static int query(uint8_t cmd, uint8_t raw[2])
 	if (READ_HZ)
 		iom_spi_set_hz(BUS, READ_HZ, board->panel.spi_mode);
 	gpio_set(DC, 0);
-	int r = iom_spi_write(BUS, CS, &cmd, 1, true);
+	int ret = iom_spi_write(BUS, CS, &cmd, 1, true);
 	gpio_set(DC, 1);
-	if (!r)
-		r = iom_spi_read(BUS, CS, raw, 2, false);
+	if (!ret)
+		ret = iom_spi_read(BUS, CS, raw, 2, false);
 	if (READ_HZ)
 		iom_spi_set_hz(BUS, board->panel.spi_hz, board->panel.spi_mode);
-	return r;
+	return ret;
 }
 
 static int query_byte(uint8_t cmd, uint8_t *v)
 {
 	uint8_t raw[2];
-	int r = query(cmd, raw);
+	int ret = query(cmd, raw);
 	*v = rm69090_byte(raw, framing);
-	return r;
+	return ret;
 }
 
 int dsi_dcs_write(uint8_t cmd, const uint8_t *params, unsigned n)

@@ -345,8 +345,8 @@ static bool smmu_retry(void)
 	if (!a304() || retried)
 		return false;
 	retried = true;
-	int r = scm_restore_sec_cfg(18, 1);
-	log_printf("gpu: smmu secure config %d, starting again\n", r);
+	int ret = scm_restore_sec_cfg(18, 1);
+	log_printf("gpu: smmu secure config %d, starting again\n", ret);
 	adreno_suspend();
 	return adreno_init();
 }

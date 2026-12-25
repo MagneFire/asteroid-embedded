@@ -50,15 +50,15 @@ static bool lm3630a_init(void)
 	gpio_config(GPIO_ENABLE, 0, GPIO_OUTPUT, GPIO_PULL_NONE, 2);
 	gpio_set(GPIO_ENABLE, 1);
 	delay_ms(1);
-	int r = i2c_init(BUS, board->backlight_pins.i2c.sda, board->backlight_pins.i2c.scl,
-			 board->backlight_pins.i2c.func, BUS_HZ);
+	int ret = i2c_init(BUS, board->backlight_pins.i2c.sda, board->backlight_pins.i2c.scl,
+			   board->backlight_pins.i2c.func, BUS_HZ);
 	uint8_t reg = REG_BRT_A, code = 0;
-	if (!r)
-		r = i2c_xfer(BUS, ADDR, &reg, 1, &code, 1);
-	for (unsigned i = 0; !r && i < ARRAY_SIZE(setup); i++)
-		r = wr(setup[i][0], setup[i][1]);
-	if (r) {
-		log_printf("backlight: lm3630a not found (%d)\n", r);
+	if (!ret)
+		ret = i2c_xfer(BUS, ADDR, &reg, 1, &code, 1);
+	for (unsigned i = 0; !ret && i < ARRAY_SIZE(setup); i++)
+		ret = wr(setup[i][0], setup[i][1]);
+	if (ret) {
+		log_printf("backlight: lm3630a not found (%d)\n", ret);
 		known = false;
 		lit = true;
 		return false;

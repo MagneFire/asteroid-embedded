@@ -163,14 +163,14 @@ static void mesh_line(uint16_t *px, int y, int x0, int w)
 		if (t->cy <= fy || n + n_rest == sizeof(crossing))
 			continue;
 		int l = along(t->ax, t->slope_ac, fy - t->ay);
-		int r = fy < t->by ? along(t->ax, t->slope_ab, fy - t->ay) :
-				     along(t->bx, t->slope_bc, fy - t->by);
-		if (l > r) {
+		int right = fy < t->by ? along(t->ax, t->slope_ab, fy - t->ay) :
+					 along(t->bx, t->slope_bc, fy - t->by);
+		if (l > right) {
 			int s = l;
-			l = r;
-			r = s;
+			l = right;
+			right = s;
 		}
-		int from = (l + ox) >> 4, to = (r + ox) >> 4;
+		int from = (l + ox) >> 4, to = (right + ox) >> 4;
 		from = from < 0 ? 0 : from;
 		to = to > w ? w : to;
 		if (from >= to) {
@@ -252,8 +252,8 @@ void ui_line_over(uint32_t y, uint32_t x, uint32_t w, uint16_t *rgb565)
 
 static void ind_dirty(const struct ind *d)
 {
-	int r = (int)(d->w * 0.70710678f) + 2, x = (int)d->x - r, y = (int)d->y - r;
-	int x1 = x + 2 * r, y1 = y + 2 * r;
+	int radius = (int)(d->w * 0.70710678f) + 2, x = (int)d->x - radius, y = (int)d->y - radius;
+	int x1 = x + 2 * radius, y1 = y + 2 * radius;
 	x = x < 0 ? 0 : x;
 	y = y < 0 ? 0 : y;
 	x1 = x1 > screen_w ? screen_w : x1;
