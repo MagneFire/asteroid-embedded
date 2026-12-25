@@ -418,12 +418,7 @@ fn blend_coverage<T: TargetPixel>(pix: &mut T, opaque: T, color: Color, coverage
     match coverage {
         0 => {}
         0xff => *pix = opaque,
-        _ => pix.blend(PremultipliedRgbaColor::premultiply(Color::from_argb_u8(
-            coverage,
-            color.red(),
-            color.green(),
-            color.blue(),
-        ))),
+        _ => pix.blend_covered(color, coverage, InternalToken),
     }
 }
 
@@ -1554,6 +1549,18 @@ pub trait TargetPixel: Sized + Copy {
     fn blend_dithered(&mut self, color: PremultipliedRgbaColor, _noise: u8, _: InternalToken) {
         self.blend(color)
     }
+
+    /// Like `blend` with `color` at `coverage` instead of its own alpha.
+    #[doc(hidden)]
+    #[inline]
+    fn blend_covered(&mut self, color: Color, coverage: u8, _: InternalToken) {
+        self.blend(PremultipliedRgbaColor::premultiply(Color::from_argb_u8(
+            coverage,
+            color.red(),
+            color.green(),
+            color.blue(),
+        )))
+    }
 }
 
 impl TargetPixel for Rgb8Pixel {
@@ -1639,6 +1646,24 @@ impl TargetPixel for Rgb565Pixel {
 
     fn blend_dithered(&mut self, color: PremultipliedRgbaColor, noise: u8, _: InternalToken) {
         self.blend(dither_rgb565(color, noise))
+    }
+
+    /// The same as `blend` with the premultiplied colour, red and blue multiplied at once.
+    #[inline(always)]
+    fn blend_covered(&mut self, color: Color, coverage: u8, _: InternalToken) {
+        let coverage = coverage as u32;
+        // (n + 1 + (n >> 8)) >> 8 is n / 255 for a product of two bytes.
+        let red_blue = ((color.red() as u32) << 16 | color.blue() as u32) * coverage;
+        let red_blue = red_blue + 0x1_0001 + ((red_blue >> 8) & 0xff_00ff);
+        let green = color.green() as u32 * coverage;
+        let green = green + 1 + (green >> 8);
+        // As in `blend`: gggggg00_000rrrrr_000000bb_bbb00000
+        let color = ((green << 16) & 0xfc00_0000)
+            | ((red_blue >> 11) & 0x1f_0000)
+            | ((red_blue >> 6) & 0x3e0);
+        let expanded = (self.0 & (R_MASK | B_MASK)) as u32 | (((self.0 & G_MASK) as u32) << 16);
+        let res = expanded * ((259 - coverage) >> 3) + color;
+        self.0 = ((res >> 21) as u16 & G_MASK) | ((res >> 5) as u16 & (R_MASK | B_MASK));
     }
 }
 
