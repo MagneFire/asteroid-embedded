@@ -106,6 +106,11 @@ void iom_spi_set_hz(unsigned bus, uint32_t hz, unsigned mode)
 {
 }
 
+bool iom_spi_busy(unsigned bus)
+{
+	return false;
+}
+
 int iom_spi_wait(unsigned bus)
 {
 	return 0;
@@ -236,20 +241,20 @@ int main(void)
 	CHECK(size_sets == sets + 1 && size_kept == 0);
 	boot(id_41, true, false);
 
-	/* 48 MHz carries 50,000 pixels in one 60 Hz scan: a box up to four
-	 * fifths of that waits for the tearing line, a larger one starts at
-	 * once. */
+	/* 48 MHz carries 100,000 grey pixels in one 60 Hz scan: a box up to
+	 * four fifths of that waits for the tearing line, a larger one starts
+	 * at once. */
 	boot(id_46, true, false);
-	CHECK(te_wanted(1, 1) && te_wanted(402, 99) && te_wanted(200, 200) &&
-	      !te_wanted(200, 201) && !te_wanted(402, 100));
+	CHECK(te_wanted(1, 1) && te_wanted(402, 199) && te_wanted(200, 400) &&
+	      !te_wanted(200, 401) && !te_wanted(402, 200));
 	CHECK(!te_wanted(402, 476) && !te_wanted(320, 360));
 	uint32_t before = waits;
-	ui_draw_begin(0, 0, 402, 99);
+	ui_draw_begin(0, 0, 402, 199);
 	CHECK(waits == before + 1);
 	ui_draw_begin(0, 0, 402, 476);
-	ui_draw_begin(100, 100, 201, 200);
+	ui_draw_begin(100, 100, 202, 400);
 	CHECK(waits == before + 1 && !timeouts);
-	ui_draw_begin(100, 100, 200, 200);
+	ui_draw_begin(100, 100, 200, 400);
 	CHECK(waits == before + 2);
 
 	/* Sleep with display_panel_kept leaves power and reset alone; wake

@@ -12,7 +12,8 @@ specifiers like %o, %f, %lld, %#x, or numeric precision that fmt.c does not hand
 import pathlib, re, sys
 
 TOKEN = re.compile(r'//[^\n]*|/\*[\s\S]*?\*/|"(?:\\[\s\S]|[^"\\])*"|\'(?:\\[\s\S]|[^\'\\])*\'')
-SPEC = re.compile(r"%(?:%|(?P<body>[-+ #0'*0-9.$]*(?:hh|ll|[hljztL])*[a-zA-Z]))")
+# %l[ is a label in asm goto.
+SPEC = re.compile(r"%(?!l\[)(?:%|(?P<body>[-+ #0'*0-9.$]*(?:hh|ll|[hljztL])*[a-zA-Z]))")
 VALID = re.compile(
     r"^(?:-*[0-9]*(?:\.(?:\*|[0-9]*))?s|-*[0-9]*[cp]|[-0]*[0-9]*(?:hh|[hlz])?[diuxX])$"
 )

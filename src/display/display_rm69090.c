@@ -1,15 +1,15 @@
 /* The RM69090 AMOLED panel on SPI, with a data/command line: a command
  * byte with the line low, its parameters with it high, the chip select
  * held across both. There is no frame buffer: the UI hands over lines of
- * RGB565 as it renders them (ui_draw_*), they are packed big-endian into
- * one of two chunk buffers, and DMA sends one while the other fills. A
- * picture starts with its window and a memory write, each further chunk
- * with a memory write continue, after the panel's tearing signal. The
- * panel takes its brightness as a command. The light sensor under the
- * panel sees each line too, for the screen's own light. */
-#include <string.h>
+ * RGB565 as it renders them (ui_draw_*). Bands of up to eight rows go out
+ * as a window each, after the panel's tearing signal: at 8 bits a pixel
+ * where they have no colour, as RGB565 where they do. DMA sends one band
+ * while one waits and one fills. The panel takes its brightness as a
+ * command. The light sensor under the panel sees each line too, for the
+ * screen's own light. */
 #include "asteroid.h"
 #include "display/display.h"
+#include "display/pixel_pack.h"
 #include "display/rm69090_id.h"
 #include "sensors/tsl258x.h"
 #include "ui/ui.h"
@@ -28,11 +28,15 @@
 #define DCS_IDLE_ON     0x39
 #define DCS_PIXELS      0x3a
 #define DCS_BRIGHTNESS  0x51
+#define PIXELS_GREY     0x71
 #define PIXELS_RGB565   0x75
 #define MODE_SLEEP_OUT  BIT(4)
 #define MODE_DISPLAY_ON BIT(2)
-#define CHUNK           4092u
 #define TE_WAIT_MS      25
+#define GREY_ROWS       8
+#define RGB565_ROWS     (GREY_ROWS / 2)
+#define BAND_BYTES      (402 * GREY_ROWS)
+#define BANDS           3
 /* Reads take a clock of at least 300 ns with its data up to 120 ns after
  * the falling edge; at 48 MHz the rising edge samples the bit before.
  * 0 reads at the write rate. */
@@ -44,14 +48,24 @@
 
 struct fb fb;
 
-static uint8_t chunk[2][CHUNK] __attribute__((aligned(4)));
-static unsigned fill, filled;
+static uint8_t buffers[BANDS][BAND_BYTES] __attribute__((aligned(4)));
+static unsigned fill;
 static bool panel_on, panel_asleep, idle, lost, lent, powered;
 static uint8_t level = 0xff;
 static uint32_t frames, waits, timeouts, errors, errors_told;
-static uint16_t win_x, win_y, win_w, win_h, next_y;
 static enum rm69090_framing framing;
 static void (*idle_hook)(void);
+
+/* Rows of one window. */
+static struct band {
+	uint8_t *out;
+	uint16_t x, y, w, rows;
+	bool grey;
+} filling, waiting;
+
+/* 0 until sent in this draw. */
+static uint8_t sent_pixels;
+static uint16_t sent_x, sent_w;
 
 void display_set_idle_hook(void (*fn)(void))
 {
@@ -342,11 +356,12 @@ bool display_init(void)
 
 /* A box that takes longer on the wire than one scan tears wherever it
  * starts, so only a smaller one is worth the wait. A fifth is left for
- * the gaps between chunks. */
+ * the gaps between bands. The box is counted at 8 bits a
+ * pixel, so one with a lot of colour can still tear. */
 static bool te_wanted(uint32_t w, uint32_t h)
 {
 	uint32_t scan_px = board->panel.refresh_hz ?
-				   board->panel.spi_hz / 16 / board->panel.refresh_hz :
+				   board->panel.spi_hz / 8 / board->panel.refresh_hz :
 				   UINT32_MAX;
 	return w * h <= scan_px / 5 * 4;
 }
@@ -370,39 +385,85 @@ late:
 	timeouts++;
 }
 
-static void window(uint16_t x, uint16_t y, uint16_t w, uint16_t h)
+static void send_range(uint8_t cmd, uint32_t first, uint32_t count)
 {
-	uint16_t x0 = x + board->panel.col_offset, x1 = x0 + w - 1, y1 = y + h - 1;
-	command(DCS_COLUMNS, (const uint8_t[]){ x0 >> 8, x0 & 0xff, x1 >> 8, x1 & 0xff }, 4);
-	command(DCS_ROWS, (const uint8_t[]){ y >> 8, y & 0xff, y1 >> 8, y1 & 0xff }, 4);
+	uint32_t end = first + count - 1;
+	command(cmd,
+		(const uint8_t[]){ (uint8_t)(first >> 8), (uint8_t)first, (uint8_t)(end >> 8),
+				   (uint8_t)end },
+		4);
 }
 
-static bool open_window, first_chunk;
-
-/* A window is one memory write: its command, then every chunk with the
- * select held to the last, so the panel takes it as one stream. A chunk
- * goes out when the next pixel does not fit, so more always follows
- * it. */
-static void send(bool more)
+static void window(uint16_t x, uint16_t y, uint16_t w, uint16_t h)
 {
-	if (!filled)
-		return;
-	iom_spi_wait(BUS);
-	if (first_chunk) {
-		gpio_set(DC, 0);
-		uint8_t cmd = DCS_WRITE;
-		iom_spi_write(BUS, CS, &cmd, 1, true);
-		gpio_set(DC, 1);
-	}
-	if (iom_spi_write_start(BUS, CS, chunk[fill], filled, more))
+	send_range(DCS_COLUMNS, x + board->panel.col_offset, w);
+	send_range(DCS_ROWS, y, h);
+}
+
+static void start_write(const void *data, unsigned len)
+{
+	uint8_t cmd = DCS_WRITE;
+	gpio_set(DC, 0);
+	iom_spi_write(BUS, CS, &cmd, 1, true);
+	gpio_set(DC, 1);
+	if (iom_spi_write_start(BUS, CS, data, len, false))
 		errors++;
-	first_chunk = false;
-	fill ^= 1;
-	filled = 0;
+}
+
+/* As a window to the panel's bottom, ended early. */
+static void send_waiting(void)
+{
+	if (!waiting.rows)
+		return;
+	uint32_t bytes = waiting.w * waiting.rows * (waiting.grey ? 1u : 2u);
+	uint8_t pixels = waiting.grey ? PIXELS_GREY : PIXELS_RGB565;
+	iom_spi_wait(BUS);
+	if (pixels != sent_pixels)
+		command(DCS_PIXELS, &pixels, 1);
+	if (waiting.x != sent_x || waiting.w != sent_w)
+		send_range(DCS_COLUMNS, waiting.x + board->panel.col_offset, waiting.w);
+	send_range(DCS_ROWS, waiting.y, fb.height - waiting.y);
+	sent_pixels = pixels;
+	sent_x = waiting.x;
+	sent_w = waiting.w;
+	start_write(waiting.out, bytes);
+	waiting.rows = 0;
+}
+
+static void hand_over(uint16_t rows)
+{
+	send_waiting();
+	waiting = filling;
+	waiting.rows = rows;
+	if (!iom_spi_busy(BUS))
+		send_waiting();
+	fill = (fill + 1) % BANDS;
+	filling.out = buffers[fill];
+	filling.y = (uint16_t)(filling.y + rows);
+	filling.rows = (uint16_t)(filling.rows - rows);
+}
+
+static void finish_band(void)
+{
+	if (filling.rows)
+		hand_over(filling.rows);
+	filling.grey = true;
+}
+
+/* A window starts on an even row, so the last of an odd number of grey
+ * rows is not sent with the others. */
+static void use_colors(void)
+{
+	uint16_t odd = filling.rows % 2, even = (uint16_t)(filling.rows - odd);
+	const uint8_t *greys = filling.out + even * filling.w;
+	if (even)
+		hand_over(even);
+	pack_grey_as_rgb565(filling.out, greys, odd * filling.w);
+	filling.grey = false;
 }
 
 /* From the UI: what it is about to draw. Lines outside the box, or not
- * the next one down in it, start a box of their own. */
+ * the next one down in it, start a window of their own. */
 void ui_draw_begin(uint32_t x, uint32_t y, uint32_t w, uint32_t h)
 {
 	if (!panel_on || panel_asleep) {
@@ -412,93 +473,47 @@ void ui_draw_begin(uint32_t x, uint32_t y, uint32_t w, uint32_t h)
 	iom_spi_wait(BUS);
 	if (te_wanted(w, h))
 		wait_te();
-	open_window = false;
-	filled = 0;
-	fill = 0;
+	filling = waiting = (struct band){ 0 };
+	sent_pixels = 0;
+	sent_w = 0;
 }
 
-static void begin_run(uint16_t x, uint16_t y, uint16_t w)
-{
-	send(false);
-	iom_spi_wait(BUS);
-	win_x = x;
-	win_y = next_y = y;
-	win_w = w;
-	win_h = (uint16_t)(fb.height - y);
-	window(win_x, win_y, win_w, win_h);
-	first_chunk = open_window = true;
-}
-
-static inline __attribute__((always_inline)) uint32_t swap16(uint32_t v)
-{
-	return (v & 0x00ff00ffu) << 8 | (v >> 8 & 0x00ff00ffu);
-}
-
-typedef uint32_t __attribute__((may_alias)) word;
-
-/* The panel takes each pixel high byte first: two at a time are swapped
- * in one word, eight a pass by load and store multiple where the line
- * is word aligned (GCC does not use them here). buf is at least two-byte
- * aligned. */
-static __attribute__((noinline)) void pack(uint8_t *buf, const uint16_t *px, uint32_t n)
-{
-	if ((uintptr_t)buf & 2) {
-		*(uint16_t *)buf = (uint16_t)swap16(*px++);
-		buf += 2;
-		n--;
-	}
-	word *d = (word *)buf;
-#ifdef __thumb2__
-	if (!((uintptr_t)px & 2) && n >= 8) {
-		uint32_t k = n / 8;
-		n %= 8;
-		__asm__ volatile("1:	ldmia	%[s]!, {r4, r5, r6, r7}\n\t"
-				 "rev16	r4, r4\n\t"
-				 "rev16	r5, r5\n\t"
-				 "rev16	r6, r6\n\t"
-				 "rev16	r7, r7\n\t"
-				 "stmia	%[d]!, {r4, r5, r6, r7}\n\t"
-				 "subs	%[k], %[k], #1\n\t"
-				 "bne	1b"
-				 : [s] "+r"(px), [d] "+r"(d), [k] "+r"(k)
-				 :
-				 : "r4", "r5", "r6", "r7", "cc", "memory");
-	}
-#endif
-	for (; n >= 2; n -= 2, px += 2) {
-		uint32_t v;
-		__builtin_memcpy(&v, px, 4);
-		*d++ = swap16(v);
-	}
-	if (n)
-		*(uint16_t *)d = (uint16_t)swap16(*px);
-}
-
+/* The panel only takes windows of an even start and width. */
 void ui_draw_line(uint32_t y, uint32_t x, uint32_t w, const uint16_t *px)
 {
-	if (!panel_on || panel_asleep || !w || x + w > fb.width || y >= fb.height)
+	if (!panel_on || panel_asleep || !w || x + w > fb.width || y >= fb.height || ((x | w) & 1))
 		return;
-	if (!open_window || x != win_x || w != win_w || y != next_y)
-		begin_run((uint16_t)x, (uint16_t)y, (uint16_t)w);
-	tsl258x_crop_line(y, x, w, px);
-	for (uint32_t i = 0; i < w;) {
-		if (filled + 2 > CHUNK)
-			send(true);
-		uint32_t n = (CHUNK - filled) / 2;
-		if (n > w - i)
-			n = w - i;
-		pack(chunk[fill] + filled, px + i, n);
-		filled += n * 2;
-		i += n;
+	if (x != filling.x || w != filling.w || y != (uint32_t)filling.y + filling.rows) {
+		finish_band();
+		filling = (struct band){
+			.out = buffers[fill],
+			.x = (uint16_t)x,
+			.y = (uint16_t)y,
+			.w = (uint16_t)w,
+			.grey = true,
+		};
 	}
-	next_y = (uint16_t)(y + 1);
+	tsl258x_crop_line(y, x, w, px);
+	if (waiting.rows && !iom_spi_busy(BUS))
+		send_waiting();
+	uint32_t before = filling.rows * w;
+	if (filling.grey && !pack_grey(filling.out + before, px, w)) {
+		use_colors();
+		before = filling.rows * w;
+	}
+	if (!filling.grey)
+		pack_rgb565(filling.out + before * 2, px, w);
+	filling.rows++;
+	if (filling.rows == (filling.grey ? GREY_ROWS : RGB565_ROWS))
+		finish_band();
 }
 
 void ui_draw_end(void)
 {
 	if (!panel_on || panel_asleep)
 		return;
-	send(false);
+	finish_band();
+	send_waiting();
 	frames++;
 }
 

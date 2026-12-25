@@ -166,7 +166,12 @@ host_test(stroke SOURCES src/input/stroke.c)
 host_test(beluga_mcu_detect SOC apollo3
   SOURCES src/soc/apollo3/detect.c src/display/rm69090_id.c src/input/tma525_proto.c)
 # detect.c and display_rm69090.c are included by the test itself.
-host_test(beluga_mcu_display SOC apollo3 SOURCES src/display/rm69090_id.c src/input/tma525_proto.c)
+host_test(beluga_mcu_display SOC apollo3
+  SOURCES src/display/rm69090_id.c src/display/pixel_pack.c src/input/tma525_proto.c
+  OPTIONS -Wno-unknown-pragmas)
+# display_rm69090.c is included by the test itself.
+host_test(rm69090 SOC apollo3 SOURCES src/display/rm69090_id.c src/display/pixel_pack.c
+  OPTIONS -Wno-unknown-pragmas)
 host_test(spi_nor SOC apollo3 BUILTINS SOURCES src/storage/spi_nor.c)
 host_test(sony_ta SOC bcm23550 BUILTINS SOURCES src/storage/sony_ta.c src/lib/inflate.c)
 host_test(bh1721 SOC bcm23550 BUILTINS)
