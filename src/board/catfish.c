@@ -29,7 +29,7 @@ const struct board board_catfish = {
 	 * the MDP. */
 	.panel = {
 		.width = 400, .height = 400,
-		.hz = 60, .te_gpio = 24, .round = true, .reset_gpio = 25,
+		.refresh_hz = 60, .te_gpio = 24, .round = true, .reset_gpio = 25,
 		.wake = panel_wake, .wake_n = 1,
 	},
 	.firmware_dirs = firmware_dirs,

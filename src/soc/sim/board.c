@@ -222,8 +222,8 @@ static const struct battery_driver battery_sim = {
 	.cable = sb_cable,
 	.usb = sb_cable,
 	.cable_irq = sb_cable_irq,
-	.mv = sb_mv,
-	.ua = sb_ua,
+	.voltage_mv = sb_mv,
+	.current_ua = sb_ua,
 	.avg_ua = sb_ua,
 	.status = sb_status,
 };
@@ -404,7 +404,7 @@ void sim_board_setup(void)
 {
 	sim_board.panel.width = (uint16_t)sim.width;
 	sim_board.panel.height = (uint16_t)sim.height;
-	sim_board.panel.hz = 60;
+	sim_board.panel.refresh_hz = 60;
 	sim_board.panel.round = sim.round;
 	sim_board.touch = &touch_sim;
 	sim_board.hub = &hub_sim;

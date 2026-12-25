@@ -127,7 +127,7 @@ static const uint8_t rate_30[] = { 0x20, 0x10, 0x00, 0xef, 0x00, 0x34 };
 
 static const uint8_t *rate_awake(void)
 {
-	return board->panel.hz >= 60 ? rate_60 : rate_45;
+	return board->panel.refresh_hz >= 60 ? rate_60 : rate_45;
 }
 
 /* The bridge cuts its own power. */

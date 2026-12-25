@@ -889,8 +889,8 @@ const struct battery_driver battery_bcmpmu = {
 	.cable_irq_init = cable_irq_init,
 	.cable_irq = bcmpmu_vbus_irq,
 	.asleep = battery_asleep,
-	.mv = battery_voltage,
-	.ua = battery_current,
+	.voltage_mv = battery_voltage,
+	.current_ua = battery_current,
 	.avg_ua = battery_average,
 	.status = battery_status,
 };

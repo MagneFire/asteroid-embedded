@@ -120,12 +120,12 @@ const struct board board_lenok = {
 	 * lines with the porches at 60 Hz, TE on gpio 24. */
 	.panel = {
 		.width = 320, .height = 320,
-		.lines = 328, .hz = 60, .te_gpio = 24, .flip_ud = true, .round = true, .brightness_wide = true,
+		.lines = 328, .refresh_hz = 60, .te_gpio = 24, .flip_ud = true, .round = true, .brightness_wide = true,
 		.lp_all = true, .te_check = true,
 		.idle_on = idle_on, .idle_on_n = sizeof idle_on / sizeof idle_on[0],
 		.idle_off = idle_off, .idle_off_n = sizeof idle_off / sizeof idle_off[0],
 		.wake = wake, .wake_n = sizeof wake / sizeof wake[0],
-		.on = panel_on, .on_n = sizeof panel_on / sizeof panel_on[0],
+		.power_on_steps = panel_on, .on_n = sizeof panel_on / sizeof panel_on[0],
 		.reset_gpio = PANEL_RESET, .bias_gpio = PANEL_ENABLE, .io_ldo = PANEL_VDD, .io_uv = PANEL_VDD_UV,
 		.power = panel_power,
 	},
@@ -170,5 +170,5 @@ const struct board board_lenok = {
 			.ldo = 28, .ldo_uv = 3000000 },
 	/* PAH8001 on the same bus: gpio 64 high to use it, gpio 65 high
 	 * powers it down. */
-	.hr_pins = { .addr = 0x33, .power = 64, .pd = 65 },
+	.hr_pins = { .addr = 0x33, .power = 64, .power_down_gpio = 65 },
 };

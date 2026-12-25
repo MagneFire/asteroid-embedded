@@ -17,7 +17,7 @@ static bool gauge_init(void)
 
 static bool gauge_read(struct gauge_reading *g)
 {
-	*g = (struct gauge_reading){ .mv = 3900, .percent = 50 };
+	*g = (struct gauge_reading){ .voltage_mv = 3900, .percent = 50 };
 	return true;
 }
 

@@ -203,15 +203,15 @@ static void end_charge(bool is_full, uint32_t percent)
 /* The vendor's software end of charge, from the start of constant voltage. */
 static void eoc_check(const struct gauge_reading *g)
 {
-	int32_t charge_ma = -g->ua / 1000;
-	if (g->mv <= RECHARGE_MV) {
+	int32_t charge_ma = -g->current_ua / 1000;
+	if (g->voltage_mv <= RECHARGE_MV) {
 		/* The termination comparator rearmed for the next start. */
 		update(CON2, CON2_TE, 0);
 		delay_ms(TE_TOGGLE_MS);
 		update(CON2, CON2_TE, CON2_TE);
 		cv = false;
 		eoc_count = 0;
-	} else if (charge_ma > ITERM_MA || g->ua > 0) {
+	} else if (charge_ma > ITERM_MA || g->current_ua > 0) {
 		eoc_count = 0;
 	} else if (eoc_count >= EOC_COUNT) {
 		end_charge(true, g->percent);
@@ -272,7 +272,7 @@ static void fan_poll(void)
 	struct gauge_reading g;
 	bool have = gauge(&g);
 	if (cable_now && have) {
-		stepped = stepped ? g.mv >= STEP_BACK_MV : g.mv >= STEP_MV;
+		stepped = stepped ? g.voltage_mv >= STEP_BACK_MV : g.voltage_mv >= STEP_MV;
 		bool in_cv = !rd(MNT0, &mnt) && (mnt & MNT0_CV);
 		if (!eoc && set_off == 0 && ((ints[0] & INT0_CHGEND) || in_cv)) {
 			if (warm)
@@ -339,7 +339,9 @@ static uint32_t fan_next_ms(void)
 		next = gone >= every ? 1 : every - gone;
 	else
 		next = ms_left(g.t_ms,
-			       charge_empty_wait_ms(g.percent, g.ua, board->charger.cell_mah), now);
+			       charge_empty_wait_ms(g.percent, g.current_ua,
+						    board->charger.cell_mah),
+			       now);
 	return device_asleep && next < CHARGER_TASK_MS ? CHARGER_TASK_MS : next;
 }
 
@@ -384,13 +386,13 @@ static bool fan_cable_irq(void)
 static uint32_t fan_mv(void)
 {
 	struct gauge_reading g;
-	return gauge(&g) ? g.mv : pmic_battery_mv();
+	return gauge(&g) ? g.voltage_mv : pmic_battery_mv();
 }
 
 static int32_t fan_ua(void)
 {
 	struct gauge_reading g;
-	return gauge(&g) ? g.ua : 0;
+	return gauge(&g) ? g.current_ua : 0;
 }
 
 static uint32_t fan_ua_age_ms(void)
@@ -433,8 +435,8 @@ const struct battery_driver battery_fan54511 = {
 	.usb = fan_cable,
 	.cable_irq_init = fan_cable_irq_init,
 	.cable_irq = fan_cable_irq,
-	.mv = fan_mv,
-	.ua = fan_ua,
+	.voltage_mv = fan_mv,
+	.current_ua = fan_ua,
 	.ua_age_ms = fan_ua_age_ms,
 	.asleep = fan_asleep,
 	.status = fan_status,

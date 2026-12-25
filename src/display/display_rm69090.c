@@ -170,7 +170,7 @@ static void power_on(void)
 
 static void init_table(void)
 {
-	run(board->panel.on, board->panel.on_n);
+	run(board->panel.power_on_steps, board->panel.on_n);
 	command(DCS_PIXELS, (const uint8_t[]){ PIXELS_RGB565 }, 1);
 	command(DCS_BRIGHTNESS, &level, 1);
 	panel_on = true;
@@ -345,8 +345,9 @@ bool display_init(void)
  * the gaps between chunks. */
 static bool te_wanted(uint32_t w, uint32_t h)
 {
-	uint32_t scan_px = board->panel.hz ? board->panel.spi_hz / 16 / board->panel.hz :
-					     UINT32_MAX;
+	uint32_t scan_px = board->panel.refresh_hz ?
+				   board->panel.spi_hz / 16 / board->panel.refresh_hz :
+				   UINT32_MAX;
 	return w * h <= scan_px / 5 * 4;
 }
 

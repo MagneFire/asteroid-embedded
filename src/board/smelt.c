@@ -70,11 +70,11 @@ const struct board board_smelt = {
 	 * switched off with the screen. */
 	.panel = {
 		.width = 360, .height = 330, .height_alt = 325,
-		.lines = 401, .hz = 60, .te_gpio = 24, .flip_ud = false, .round = true,
+		.lines = 401, .refresh_hz = 60, .te_gpio = 24, .flip_ud = false, .round = true,
 		.lcd = true, .edge_px = 72,
 		.idle_on = idle_on, .idle_on_n = sizeof idle_on / sizeof idle_on[0],
 		.idle_off = idle_off, .idle_off_n = sizeof idle_off / sizeof idle_off[0],
-		.on = panel_on, .on_n = sizeof panel_on / sizeof panel_on[0],
+		.power_on_steps = panel_on, .on_n = sizeof panel_on / sizeof panel_on[0],
 		.reset_gpio = 36, .bias_gpio = 33, .io_ldo = 27, .io_uv = 1800000,
 	},
 	.firmware_dirs = firmware_dirs,

@@ -134,8 +134,8 @@ const struct board board_beluga = {
 	.compatible = "oppo,beluga",
 	BELUGA_COMMON,
 	.panel = {
-		.width = 402, .height = 476, .hz = 60, .te_gpio = 11, .reset_gpio = 10,
-		.on = panel_on_46, .on_n = ARRAY_SIZE(panel_on_46),
+		.width = 402, .height = 476, .refresh_hz = 60, .te_gpio = 11, .reset_gpio = 10,
+		.power_on_steps = panel_on_46, .on_n = ARRAY_SIZE(panel_on_46),
 		.spi_bus = 5, .spi_cs = 3, .spi_mode = 3, .spi_hz = 48000000, .dc_gpio = 46, .enable_gpio = { 7, 12 },
 		.spi_pads = { 45, 47, 48, 49 },
 		.col_offset = 40, .id = { 0x09, 0x80, 0x01 },
@@ -152,8 +152,8 @@ const struct board board_beluga_41 = {
 	.compatible = "oppo,beluga",
 	BELUGA_COMMON,
 	.panel = {
-		.width = 320, .height = 360, .hz = 60, .te_gpio = 11, .reset_gpio = 10,
-		.on = panel_on_41, .on_n = ARRAY_SIZE(panel_on_41),
+		.width = 320, .height = 360, .refresh_hz = 60, .te_gpio = 11, .reset_gpio = 10,
+		.power_on_steps = panel_on_41, .on_n = ARRAY_SIZE(panel_on_41),
 		.spi_bus = 5, .spi_cs = 3, .spi_mode = 3, .spi_hz = 48000000, .dc_gpio = 46, .enable_gpio = { 7, 0 },
 		.spi_pads = { 45, 47, 48, 49 },
 		.col_offset = 20, .id = { 0x01, 0x80, 0x01 },

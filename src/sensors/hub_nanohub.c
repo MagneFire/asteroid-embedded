@@ -1110,7 +1110,7 @@ static void nanohub_status(say_fn say)
 	    bad, errors);
 	say("hub: its own log %lu warnings and %lu errors, steps %ld today %ld, gauge %s %lu mV %lu%%\n",
 	    hub_warnings, hub_errors, (long)steps, (long)steps_today, have_gauge ? "" : "none",
-	    gauge.mv, gauge.percent);
+	    gauge.voltage_mv, gauge.percent);
 	say("hub: non-wakeup interrupt %s%s, %lu mask errors, %lu failed tries, turnaround %lu us\n",
 	    !mask_known ? "unknown" :
 	    masked      ? "masked" :

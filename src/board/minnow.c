@@ -92,7 +92,7 @@ const struct board board_minnow = {
 	 * gpio 87. */
 	.panel = {
 		.width = 320, .height = 290,
-		.hz = 60, .round = true, .lcd = true, .edge_px = 64,
+		.refresh_hz = 60, .round = true, .lcd = true, .edge_px = 64,
 		.reset_gpio = 14, .io_ldo = 7, .io_uv = 2850000,
 		.bridge_reset = 23, .bridge_supply = 86, .vio_gpio = 42, .vio_pad = 0x05a, .mem_gpio = 87,
 	},

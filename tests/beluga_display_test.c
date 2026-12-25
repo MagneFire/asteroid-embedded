@@ -19,12 +19,12 @@ static const struct dcs_step on_41[] = { { 0xfe, 1, 0, { 0x05 } },
 					 { 0x29, 0, 0, { 0 } } };
 #define PANEL                                                                      \
 	.te_gpio = 11, .reset_gpio = 10, .spi_bus = 5, .spi_cs = 3, .spi_mode = 3, \
-	.spi_hz = 48000000, .dc_gpio = 46, .spi_pads = { 45, 47, 48, 49 }, .hz = 60
+	.spi_hz = 48000000, .dc_gpio = 46, .spi_pads = { 45, 47, 48, 49 }, .refresh_hz = 60
 const struct board board_beluga = { .name = "beluga",
 				    .panel = { .width = 402,
 					       .height = 476,
 					       PANEL,
-					       .on = on_46,
+					       .power_on_steps = on_46,
 					       .on_n = ARRAY_SIZE(on_46),
 					       .enable_gpio = { 7, 12 },
 					       .id = { 0x09, 0x80, 0x01 } } };
@@ -32,7 +32,7 @@ const struct board board_beluga_41 = { .name = "beluga-41",
 				       .panel = { .width = 320,
 						  .height = 360,
 						  PANEL,
-						  .on = on_41,
+						  .power_on_steps = on_41,
 						  .on_n = ARRAY_SIZE(on_41),
 						  .enable_gpio = { 7, 0 },
 						  .id = { 0x01, 0x80, 0x01 } } };

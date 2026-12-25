@@ -106,13 +106,14 @@ static void max77836_chg_init(void)
 
 static void check_empty(const struct gauge_reading *g)
 {
-	if (cable_now || (g->percent && g->mv >= EMPTY_MV)) {
+	if (cable_now || (g->percent && g->voltage_mv >= EMPTY_MV)) {
 		empty_polls = 0;
 		return;
 	}
 	if (++empty_polls < EMPTY_POLLS)
 		return;
-	log_printf("charger: battery empty (%lu %%, %lu mV), powering off\n", g->percent, g->mv);
+	log_printf("charger: battery empty (%lu %%, %lu mV), powering off\n", g->percent,
+		   g->voltage_mv);
 	power_off_arm();
 	reboot();
 }
@@ -154,7 +155,7 @@ static void decide(uint32_t now, bool have, const struct gauge_reading *g)
 		.valid = have,
 		.temp = ROOM_TEMP,
 		.percent = have ? g->percent : 0,
-		.mv = have ? g->mv : 0,
+		.mv = have ? g->voltage_mv : 0,
 	};
 	bool stop = charge_policy_step(&policy, &in);
 	bool want = configured && have && cable_now && !stop && !fault && !temp_stop;
@@ -225,7 +226,8 @@ static uint32_t max77836_chg_next_ms(void)
 	uint32_t now = time_ms(), gone = now - poll_t, wait = poll_ms();
 	struct gauge_reading g;
 	if (device_asleep && !cable_now && configured && !empty_polls && gauge(&g)) {
-		uint32_t empty = charge_empty_wait_ms(g.percent, g.ua, board->charger.cell_mah);
+		uint32_t empty =
+			charge_empty_wait_ms(g.percent, g.current_ua, board->charger.cell_mah);
 		wait = empty > wait ? empty : wait;
 	}
 	return gone >= wait ? 1 : wait - gone;
@@ -269,13 +271,13 @@ static bool max77836_chg_cable_irq(void)
 static uint32_t max77836_chg_mv(void)
 {
 	struct gauge_reading g;
-	return gauge(&g) ? g.mv : 0;
+	return gauge(&g) ? g.voltage_mv : 0;
 }
 
 static int32_t max77836_chg_ua(void)
 {
 	struct gauge_reading g;
-	return gauge(&g) ? g.ua : 0;
+	return gauge(&g) ? g.current_ua : 0;
 }
 
 static uint32_t max77836_chg_ua_age_ms(void)
@@ -298,7 +300,8 @@ static const char *max77836_chg_status(void)
 		s, sizeof s,
 		"cable %u usb %u charging %u eoc %u status3 %02x, %s, %s %lu%% %lu mV, %lu+%lu errors",
 		cable_now, max77836_usb(), max77836_chg_charging(), eoc, status3, temp_text(),
-		have ? "gauge" : "no gauge", have ? g.percent : 0, g.mv, errors, max77836_errors());
+		have ? "gauge" : "no gauge", have ? g.percent : 0, g.voltage_mv, errors,
+		max77836_errors());
 	return s;
 }
 
@@ -312,8 +315,8 @@ const struct battery_driver battery_max77836 = {
 	.usb = max77836_chg_usb,
 	.cable_irq_init = max77836_chg_cable_irq_init,
 	.cable_irq = max77836_chg_cable_irq,
-	.mv = max77836_chg_mv,
-	.ua = max77836_chg_ua,
+	.voltage_mv = max77836_chg_mv,
+	.current_ua = max77836_chg_ua,
 	.ua_age_ms = max77836_chg_ua_age_ms,
 	.asleep = max77836_chg_asleep,
 	.status = max77836_chg_status,

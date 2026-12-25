@@ -86,7 +86,7 @@ const struct board board_ray = {
 	/* AUO X120, 390x390 AMOLED in command mode on one lane. */
 	.panel = {
 		.width = 390, .height = 390,
-		.hz = 45, .te_gpio = 24, .round = true, .reset_gpio = 25,
+		.refresh_hz = 45, .te_gpio = 24, .round = true, .reset_gpio = 25,
 		.wake = panel_wake, .wake_n = sizeof panel_wake / sizeof panel_wake[0],
 		.idle_on = idle_on, .idle_on_n = 1, .idle_off = idle_off, .idle_off_n = 1,
 		.io_ldo = 6, .io_uv = 1800000,

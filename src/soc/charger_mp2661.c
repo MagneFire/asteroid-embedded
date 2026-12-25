@@ -206,9 +206,9 @@ static void charge_check(const struct gauge_reading *g, uint32_t now)
 {
 	bool done = chg_stat == MP2661_DONE;
 	if (done && !was_done) {
-		if (!full && mp2661_full(g->mv, g->percent)) {
+		if (!full && mp2661_full(g->voltage_mv, g->percent)) {
 			full = full_off = true;
-			log_printf("charger: full at %lu%%, %lu mV\n", g->percent, g->mv);
+			log_printf("charger: full at %lu%%, %lu mV\n", g->percent, g->voltage_mv);
 		}
 		stmr_count = zone1_count = 0;
 	}
@@ -222,7 +222,8 @@ static void charge_check(const struct gauge_reading *g, uint32_t now)
 			full = full_off = false;
 	}
 	if (zone == MP2661_ZONE4) {
-		mp2661_step(&step, (int)g->mv, -g->ua / 1000, done || full, &target);
+		mp2661_step(&step, (int)g->voltage_mv, -g->current_ua / 1000, done || full,
+			    &target);
 	} else {
 		step = (struct mp2661_step){ 0 };
 		target.float_mv = MP2661_FULL_MV;
@@ -327,7 +328,9 @@ static uint32_t mp_next_ms(void)
 		next = gone >= every ? 1 : every - gone;
 	else
 		next = ms_left(g.t_ms,
-			       charge_empty_wait_ms(g.percent, g.ua, board->charger.cell_mah), now);
+			       charge_empty_wait_ms(g.percent, g.current_ua,
+						    board->charger.cell_mah),
+			       now);
 	return device_asleep && next < CHARGER_TASK_MS ? CHARGER_TASK_MS : next;
 }
 
@@ -372,13 +375,13 @@ static bool mp_cable_irq(void)
 static uint32_t mp_mv(void)
 {
 	struct gauge_reading g;
-	return gauge(&g) ? g.mv : pmic_battery_mv();
+	return gauge(&g) ? g.voltage_mv : pmic_battery_mv();
 }
 
 static int32_t mp_ua(void)
 {
 	struct gauge_reading g;
-	return gauge(&g) ? g.ua : 0;
+	return gauge(&g) ? g.current_ua : 0;
 }
 
 static uint32_t mp_ua_age_ms(void)
@@ -425,8 +428,8 @@ const struct battery_driver battery_mp2661 = {
 	.usb = mp_cable,
 	.cable_irq_init = mp_cable_irq_init,
 	.cable_irq = mp_cable_irq,
-	.mv = mp_mv,
-	.ua = mp_ua,
+	.voltage_mv = mp_mv,
+	.current_ua = mp_ua,
 	.ua_age_ms = mp_ua_age_ms,
 	.asleep = mp_asleep,
 	.status = mp_status,

@@ -53,7 +53,7 @@ struct board_battery {
 };
 
 struct board_therm {
-	int16_t decidegrees, mv;
+	int16_t decidegrees, voltage_mv;
 };
 
 /* A driver for one kind of chip; a watch without the part has none. */
@@ -74,15 +74,15 @@ struct hub_fix;
 
 /* What a hub's fuel gauge last said about the cell. */
 struct gauge_reading {
-	uint32_t mv, percent;
-	int32_t ua, decidegrees;
+	uint32_t voltage_mv, percent;
+	int32_t current_ua, decidegrees;
 	uint32_t t_ms; /* time_ms of the reading */
 };
 
-/* A barometer reading a hub took on its own, in its own unit, at t ms
+/* A barometer reading a hub took on its own, in its own unit, at time_ms
  * of a clock only these readings use, with the step count then. */
 struct hub_climb {
-	uint32_t t, steps;
+	uint32_t time_ms, steps;
 	int32_t pressure;
 };
 
@@ -283,10 +283,10 @@ struct battery_driver {
 	void (*cable_irq_init)(void);
 	bool (*cable_irq)(void);
 	void (*asleep)(bool asleep);
-	uint32_t (*mv)(void);
-	int32_t (*ua)(void);
+	uint32_t (*voltage_mv)(void);
+	int32_t (*current_ua)(void);
 	int32_t (*avg_ua)(void);
-	/* Without avg_ua: how old the ua reading is, UINT32_MAX for none. */
+	/* Without avg_ua: how old the current_ua reading is, UINT32_MAX for none. */
 	uint32_t (*ua_age_ms)(void);
 	const char *(*status)(void);
 };
@@ -365,7 +365,7 @@ struct board {
 		uint16_t width, height;
 		uint16_t height_alt; /* a second size of the same panel, or 0 */
 		uint16_t lines;      /* with the porches */
-		uint8_t hz, te_gpio;
+		uint8_t refresh_hz, te_gpio;
 		bool flip_ud, round;
 		/* An LCD needs no burn-in protection. */
 		bool lcd;
@@ -401,7 +401,7 @@ struct board {
 		 * enables its bias supply and the LDO for its logic, 0 for
 		 * one that stays on. A backlight chip with a bias of its own
 		 * switches it after the line. */
-		const struct dcs_step *on;
+		const struct dcs_step *power_on_steps;
 		uint8_t on_n, reset_gpio, bias_gpio, io_ldo;
 		uint32_t io_uv;
 		/* The vendor's own order and waits for those lines and the
@@ -708,7 +708,7 @@ struct board {
 		uint32_t spi_hz;
 		/* One on the hub's I2C bus instead: its address and the line
 		 * that powers it down while high. */
-		uint8_t addr, pd;
+		uint8_t addr, power_down_gpio;
 		uint8_t touch, touch_mpm;
 	} hr_pins;
 

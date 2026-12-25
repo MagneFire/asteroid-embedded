@@ -45,7 +45,7 @@ const struct board board_tetra = {
 	/* NT35310 320x320 transflective LCD on one DSI lane, reset on gpio 2. */
 	.panel = {
 		.width = 320, .height = 320,
-		.lines = 320, .hz = 60, .round = false, .lcd = true,
+		.lines = 320, .refresh_hz = 60, .round = false, .lcd = true,
 		.reset_gpio = 2,
 	},
 	.firmware_dirs = firmware_dirs,

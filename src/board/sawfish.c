@@ -101,7 +101,7 @@ const struct board board_sawfish = {
 	 * TE into the MDP on gpio 24, reset on gpio 25. */
 	.panel = {
 		.width = 390, .height = 390,
-		.hz = 60, .te_gpio = 24, .round = true, .reset_gpio = 25,
+		.refresh_hz = 60, .te_gpio = 24, .round = true, .reset_gpio = 25,
 		.brightness_levels = brightness_levels,
 		.lp_commands = true,
 		.wake = panel_wake, .wake_n = sizeof panel_wake / sizeof panel_wake[0],

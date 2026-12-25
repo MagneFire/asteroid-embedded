@@ -397,7 +397,7 @@ int main(int argc, char **argv)
 	      board_lenok.chg.no_thermistor);
 	for (unsigned i = 1; i < board_lenok.therm_n; i++)
 		CHECK(board_lenok.therm[i].decidegrees > board_lenok.therm[i - 1].decidegrees &&
-		      board_lenok.therm[i].mv < board_lenok.therm[i - 1].mv);
+		      board_lenok.therm[i].voltage_mv < board_lenok.therm[i - 1].voltage_mv);
 	CHECK(board_lenok.touch_pins.ldo_io == 22 && board_lenok.touch_pins.ldo == 15);
 	/* Its motion chip has no hub: it is on the bus the ADSP had, with
 	 * its interrupt a wake pin. */
@@ -416,7 +416,7 @@ int main(int argc, char **argv)
 	      !board_dory.gauge.dock);
 	for (unsigned i = 1; i < board_dory.therm_n; i++)
 		CHECK(board_dory.therm[i].decidegrees > board_dory.therm[i - 1].decidegrees &&
-		      board_dory.therm[i].mv < board_dory.therm[i - 1].mv);
+		      board_dory.therm[i].voltage_mv < board_dory.therm[i - 1].voltage_mv);
 
 	/* catfish's SMB231 setup ends in a full write of CFG8, and its cell
 	 * numbers come from the hub. */
@@ -470,7 +470,7 @@ int main(int argc, char **argv)
 	      board_sawfish.charger.mpm == 8);
 	for (unsigned i = 1; i < board_sawfish.therm_n; i++)
 		CHECK(board_sawfish.therm[i].decidegrees > board_sawfish.therm[i - 1].decidegrees &&
-		      board_sawfish.therm[i].mv < board_sawfish.therm[i - 1].mv);
+		      board_sawfish.therm[i].voltage_mv < board_sawfish.therm[i - 1].voltage_mv);
 	CHECK(board_sawfish.hub == &hub_xpro && board_sawfish.light == &light_xpro &&
 	      board_sawfish.hub_pins.spi == 4 && board_sawfish.hub_pins.mpm == 9 &&
 	      board_sawfish.hub_pins.gesture_mpm == 19);
@@ -638,7 +638,7 @@ int main(int argc, char **argv)
 		      r[n - 1].value == 0x80);
 		CHECK(b->bt.wcnss && !strcmp(b->bt.wcnss_fw_part, "modem") &&
 		      !strcmp(b->bt.addr_part, "persist") && b->key_reset_ms == 10256 &&
-		      !b->aos_ramoops.size && b->panel.hz == 45 && b->panel.wake_n);
+		      !b->aos_ramoops.size && b->panel.refresh_hz == 45 && b->panel.wake_n);
 	}
 	CHECK(board_ray.panel.width == 390 && board_ray.charger.cell_mah == 300 &&
 	      board_ray.panel.wake[5].data[1] == 2);

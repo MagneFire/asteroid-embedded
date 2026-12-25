@@ -329,8 +329,8 @@ static void smb231_poll(void)
 	if (reading_new()) {
 		gauge(&seen);
 		have_seen = fresh = true;
-		overvoltage(seen.mv);
-		check_empty(seen.percent, seen.mv, false);
+		overvoltage(seen.voltage_mv);
+		check_empty(seen.percent, seen.voltage_mv, false);
 	} else if (due && stale) {
 		uint32_t mv = pmic_battery_mv();
 		if (mv)
@@ -354,7 +354,7 @@ static uint32_t smb231_next_ms(void)
 	    !gauge(&g)) {
 		next = gone >= poll_ms() ? 1 : poll_ms() - gone;
 	} else {
-		uint32_t wait = charge_empty_wait_ms(g.percent, g.ua, CELL_MAH),
+		uint32_t wait = charge_empty_wait_ms(g.percent, g.current_ua, CELL_MAH),
 			 left = ms_left(g.t_ms, wait, now);
 		next = gone < POLL_MS && left < POLL_MS - gone ? POLL_MS - gone : left;
 	}
@@ -436,13 +436,13 @@ static void smb231_asleep(bool a)
 static uint32_t smb231_mv(void)
 {
 	struct gauge_reading g;
-	return gauge(&g) ? g.mv : pmic_battery_mv();
+	return gauge(&g) ? g.voltage_mv : pmic_battery_mv();
 }
 
 static int32_t smb231_ua(void)
 {
 	struct gauge_reading g;
-	return gauge(&g) ? g.ua : 0;
+	return gauge(&g) ? g.current_ua : 0;
 }
 
 static uint32_t smb231_ua_age_ms(void)
@@ -458,8 +458,9 @@ static const char *smb231_status(void)
 	bool have = gauge(&g);
 	snprintf(s, sizeof s, "usb %u charging %u done %u, %s %lu%% %lu mV %ld.%ld C, %lu errors",
 		 cable_now, smb231_charging(), charge_done(), have ? "gauge" : "no gauge",
-		 have ? g.percent : smb231_percent(), have ? g.mv : smb231_mv(), g.decidegrees / 10,
-		 (g.decidegrees < 0 ? -g.decidegrees : g.decidegrees) % 10, errors);
+		 have ? g.percent : smb231_percent(), have ? g.voltage_mv : smb231_mv(),
+		 g.decidegrees / 10, (g.decidegrees < 0 ? -g.decidegrees : g.decidegrees) % 10,
+		 errors);
 	return s;
 }
 
@@ -474,8 +475,8 @@ const struct battery_driver battery_smb231 = {
 	.cable_irq_init = smb231_cable_irq_init,
 	.cable_irq = smb231_cable_irq,
 	.asleep = smb231_asleep,
-	.mv = smb231_mv,
-	.ua = smb231_ua,
+	.voltage_mv = smb231_mv,
+	.current_ua = smb231_ua,
 	.ua_age_ms = smb231_ua_age_ms,
 	.status = smb231_status,
 };

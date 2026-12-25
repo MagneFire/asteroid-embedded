@@ -105,7 +105,7 @@ bool mdp3_init(void)
 	writel(1 | 1 << 2, TLMM_GPIO_CFG(board->panel.te_gpio));
 	uint32_t sync = 0x7ffu << 21 | (readl(SYNC_CONFIG_0) & 0x7ffff);
 	if (board->panel.lines)
-		sync = 0x7ffu << 21 | 19200000 / (board->panel.lines * board->panel.hz);
+		sync = 0x7ffu << 21 | 19200000 / (board->panel.lines * board->panel.refresh_hz);
 	writel(sync | SYNC_VSYNC_COUNTER_EN | SYNC_VSYNC_IN_EN, SYNC_CONFIG_0);
 	writel(0x24, VSYNC_SEL);
 	writel(fb.panel_height, PRIMARY_VSYNC_INIT_VAL);

@@ -184,8 +184,8 @@ const struct battery_driver battery_adc = {
 	.usb = no,
 	.cable_irq_init = nothing,
 	.cable_irq = no,
-	.mv = adc_mv,
-	.ua = no_current,
+	.voltage_mv = adc_mv,
+	.current_ua = no_current,
 	.avg_ua = no_current,
 	.status = adc_status,
 };

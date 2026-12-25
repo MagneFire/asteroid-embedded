@@ -88,7 +88,7 @@ const struct board board_sparrow = {
 	 * 57 Hz, TE on gpio 24. */
 	.panel = {
 		.width = 320, .height = 320,
-		.lines = 326, .hz = 57, .te_gpio = 24, .flip_ud = false, .round = false,
+		.lines = 326, .refresh_hz = 57, .te_gpio = 24, .flip_ud = false, .round = false,
 		.idle_on = idle_on, .idle_on_n = sizeof idle_on / sizeof idle_on[0],
 		.idle_off = idle_off, .idle_off_n = sizeof idle_off / sizeof idle_off[0],
 	},

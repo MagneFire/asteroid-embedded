@@ -50,7 +50,7 @@ const struct board board_dory = {
 	 * on gpio 24. */
 	.panel = {
 		.width = 280, .height = 280,
-		.lines = 327, .hz = 60, .te_gpio = 24, .flip_ud = false, .round = false, .lcd = true,
+		.lines = 327, .refresh_hz = 60, .te_gpio = 24, .flip_ud = false, .round = false, .lcd = true,
 		.idle_on = idle_on, .idle_on_n = sizeof idle_on / sizeof idle_on[0],
 		.idle_off = idle_off, .idle_off_n = sizeof idle_off / sizeof idle_off[0],
 	},

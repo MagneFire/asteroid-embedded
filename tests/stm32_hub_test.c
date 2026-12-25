@@ -420,7 +420,7 @@ static void take(void)
 	for (unsigned k; (k = hub_stm32.climbs(c, 8));)
 		for (unsigned i = 0; i < k; i++, taken++) {
 			/* At its own time, never the stale one past the ring. */
-			uint32_t t = T0 + (c[i].t - T0 * 1000u) / 1000;
+			uint32_t t = T0 + (c[i].time_ms - T0 * 1000u) / 1000;
 			uint32_t w = t - (uint32_t)old_off;
 			if (!jump_w || w > jump_w || jump_w - w > 1500)
 				w = t - (uint32_t)rtc_off;
@@ -429,7 +429,7 @@ static void take(void)
 				max_lag = world() - w;
 			CHECK(!taken || w - last_w >= FLOORS_MS / 1000);
 			last_w = w;
-			floors += floors_feed(&f, c[i].t, c[i].pressure, c[i].steps);
+			floors += floors_feed(&f, c[i].time_ms, c[i].pressure, c[i].steps);
 		}
 }
 

@@ -281,7 +281,7 @@ static int therm_t(unsigned i)
 
 static int therm_mv(unsigned i)
 {
-	return board->therm ? board->therm[i].mv : therm[i].mv;
+	return board->therm ? board->therm[i].voltage_mv : therm[i].mv;
 }
 
 /* An MPP as an analog input onto the VADC's mux, as the vendor's tree
@@ -1003,8 +1003,8 @@ const struct battery_driver battery_pmic = {
 	.cable = vbus_present,
 	.cable_irq_init = vbus_irq_init,
 	.cable_irq = vbus_irq,
-	.mv = pmic_battery_mv,
-	.ua = pmic_battery_ua,
+	.voltage_mv = pmic_battery_mv,
+	.current_ua = pmic_battery_ua,
 	.avg_ua = pmic_battery_avg_ua,
 	.status = pmic_charger_status,
 };

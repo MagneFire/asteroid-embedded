@@ -99,12 +99,12 @@ bool batt_cable_irq(void)
 
 uint32_t batt_mv(void)
 {
-	return BATT(mv) ? board->battery_driver->mv() : 0;
+	return BATT(voltage_mv) ? board->battery_driver->voltage_mv() : 0;
 }
 
 int32_t batt_ua(void)
 {
-	return BATT(ua) ? board->battery_driver->ua() : 0;
+	return BATT(current_ua) ? board->battery_driver->current_ua() : 0;
 }
 
 int32_t batt_avg_ua(void)

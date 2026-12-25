@@ -62,12 +62,12 @@ static uint32_t fg_soc(void)
 
 static uint32_t fg_mv(void)
 {
-	return have_reading ? reading.mv : pmic_battery_mv();
+	return have_reading ? reading.voltage_mv : pmic_battery_mv();
 }
 
 static int32_t fg_ua(void)
 {
-	return have_reading ? reading.ua : 0;
+	return have_reading ? reading.current_ua : 0;
 }
 
 static uint32_t fg_ua_age_ms(void)
@@ -197,8 +197,8 @@ const struct battery_driver battery_pmic_max17050 = {
 	.cable = vbus_present,
 	.cable_irq_init = vbus_irq_init,
 	.cable_irq = vbus_irq,
-	.mv = max17050_cell_mv,
-	.ua = max17050_cell_ua,
+	.voltage_mv = max17050_cell_mv,
+	.current_ua = max17050_cell_ua,
 	.avg_ua = max17050_cell_avg_ua,
 	.asleep = max17050_charge_log,
 	.status = pg_status,
@@ -211,7 +211,7 @@ static const char *fg_status(void)
 	bool read = pmic_battery_temp(&t);
 	char g[40] = "no gauge reading";
 	if (have_reading)
-		snprintf(g, sizeof g, "gauge %lu%% %lu mV", reading.percent, reading.mv);
+		snprintf(g, sizeof g, "gauge %lu%% %lu mV", reading.percent, reading.voltage_mv);
 	if (!read)
 		snprintf(s, sizeof s, "%s; %s, no temperature", pmic_charger_status(), g);
 	else
@@ -229,8 +229,8 @@ const struct battery_driver battery_pmic_gauge = {
 	.cable = vbus_present,
 	.cable_irq_init = vbus_irq_init,
 	.cable_irq = vbus_irq,
-	.mv = fg_mv,
-	.ua = fg_ua,
+	.voltage_mv = fg_mv,
+	.current_ua = fg_ua,
 	.ua_age_ms = fg_ua_age_ms,
 	.status = fg_status,
 };

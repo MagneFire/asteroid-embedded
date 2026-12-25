@@ -213,7 +213,7 @@ static bool mdp5_init(void)
 		}
 	}
 	log_printf("display: te gpio %lu edges in 100 ms\n", edges);
-	uint32_t vclks_line = 19200000 / (board->panel.lines * board->panel.hz);
+	uint32_t vclks_line = 19200000 / (board->panel.lines * board->panel.refresh_hz);
 	writel(PP_VSYNC_COUNTER_EN | PP_VSYNC_IN_EN | vclks_line, MDP_PP0 + PP_SYNC_CONFIG_VSYNC);
 	writel(board->panel.lines, MDP_PP0 + PP_SYNC_CONFIG_HEIGHT);
 	writel(fb.panel_height, MDP_PP0 + PP_VSYNC_INIT_VAL);
@@ -710,7 +710,7 @@ static void panel_power(bool on)
 	if (!on)
 		return;
 	dsi_low_power(true);
-	dcs_sequence(board->panel.on, board->panel.on_n);
+	dcs_sequence(board->panel.power_on_steps, board->panel.on_n);
 	/* The level set while it was off did not reach it. */
 	if (board->panel.power) {
 		uint8_t p[2] = { panel_level, 0 };

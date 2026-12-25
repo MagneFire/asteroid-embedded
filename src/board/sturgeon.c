@@ -85,7 +85,7 @@ const struct board board_sturgeon = {
 	 * 60 Hz, TE into the MDP, mounted upside down. */
 	.panel = {
 		.width = 400, .height = 400,
-		.lines = 434, .hz = 60, .te_gpio = 24, .flip_ud = true, .round = true,
+		.lines = 434, .refresh_hz = 60, .te_gpio = 24, .flip_ud = true, .round = true,
 		.idle_on = idle_on, .idle_on_n = sizeof idle_on / sizeof idle_on[0],
 		.idle_off = idle_off, .idle_off_n = sizeof idle_off / sizeof idle_off[0],
 	},

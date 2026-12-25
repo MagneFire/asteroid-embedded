@@ -6,7 +6,7 @@
 #include "check.h"
 
 static const struct board test_board = {
-	.hr_pins = { .addr = 0x33, .power = 64, .pd = 65 },
+	.hr_pins = { .addr = 0x33, .power = 64, .power_down_gpio = 65 },
 };
 const struct board *board = &test_board;
 

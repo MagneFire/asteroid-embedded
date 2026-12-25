@@ -418,8 +418,8 @@ static bool read_gauge(struct gauge_reading *g)
 		return false;
 	g->percent = pm660_fg_percent(soc);
 	g->decidegrees = pm660_fg_decidegrees(t[0], t[1]);
-	g->mv = pm660_fg_mv(v[0], v[1]);
-	g->ua = pm660_fg_ua(i[0], i[1]);
+	g->voltage_mv = pm660_fg_mv(v[0], v[1]);
+	g->current_ua = pm660_fg_ua(i[0], i[1]);
 	g->t_ms = time_ms();
 	return true;
 }
@@ -428,7 +428,7 @@ static uint32_t wait_ms(void)
 {
 	if (cable || !asleep || !have || empty_readings || empty_doubted)
 		return cable ? CABLE_POLL_MS : POLL_MS;
-	return charge_empty_wait_ms(reading.percent, reading.ua, cell->mah);
+	return charge_empty_wait_ms(reading.percent, reading.current_ua, cell->mah);
 }
 
 static const char *decidegrees_str(int t)
@@ -473,9 +473,9 @@ static void check_temp(bool valid)
 
 static void recharge(void)
 {
-	if (!set || !pm660_chg_done(status1) || reading.mv >= limits.recharge_mv)
+	if (!set || !pm660_chg_done(status1) || reading.voltage_mv >= limits.recharge_mv)
 		return;
-	log_printf("battery: %lu mV, charging again\n", reading.mv);
+	log_printf("battery: %lu mV, charging again\n", reading.voltage_mv);
 	if (!put(CHGR_ENABLE_CMD, CHARGE_ENABLE, 0) ||
 	    !put(CHGR_ENABLE_CMD, CHARGE_ENABLE, CHARGE_ENABLE))
 		errors++;
@@ -505,7 +505,7 @@ static void recover_empty(void)
 {
 	uint32_t now = time_ms(), ms;
 	struct gauge_reading g;
-	if (reading.mv <= FALSE_EMPTY_MV || !(pmic_read(FG_SOC_INT_RT) & MSOC_EMPTY) ||
+	if (reading.voltage_mv <= FALSE_EMPTY_MV || !(pmic_read(FG_SOC_INT_RT) & MSOC_EMPTY) ||
 	    (recovered && now - recover_t < RECOVER_MS))
 		return;
 	recovered = true;
@@ -516,7 +516,7 @@ static void recover_empty(void)
 	gauge_mark("restart");
 	avg_have = false;
 	log_printf("battery: MSOC_EMPTY at %lu mV, gauge restart %s after %lu ms, now %lu%%\n",
-		   reading.mv, ok ? "done" : "timed out", ms, reading.percent);
+		   reading.voltage_mv, ok ? "done" : "timed out", ms, reading.percent);
 	if (reading.percent)
 		empty_doubted = false;
 }
@@ -529,18 +529,18 @@ static void check_empty(void)
 		empty_doubted = false;
 		return;
 	}
-	if (reading.mv > EMPTY_MV_MAX) {
+	if (reading.voltage_mv > EMPTY_MV_MAX) {
 		empty_readings = 0;
 		if (!empty_doubted)
 			log_printf("battery: gauge reads 0%% at %lu mV, not powering off\n",
-				   reading.mv);
+				   reading.voltage_mv);
 		empty_doubted = true;
 		recover_empty();
 		return;
 	}
 	if (++empty_readings < EMPTY_READINGS)
 		return;
-	log_printf("battery: empty (%lu mV), powering off\n", reading.mv);
+	log_printf("battery: empty (%lu mV), powering off\n", reading.voltage_mv);
 	power_off_arm();
 	reboot();
 }
@@ -711,8 +711,8 @@ static void pm660_init(void)
 	gauge_mark("boot");
 	log_printf("battery: pm660 %s, %u mAh (gauge profile %u mAh, %s), %lu%% %lu mV, "
 		   "charger %s\n",
-		   cell->name, cell->mah, nom_mah, profile_state, reading.percent, reading.mv,
-		   pm660_chg_state(status1));
+		   cell->name, cell->mah, nom_mah, profile_state, reading.percent,
+		   reading.voltage_mv, pm660_chg_state(status1));
 }
 
 /* fg_esr_timer_config's discharging timers for sleep, as in OPPO's tree. */
@@ -761,17 +761,17 @@ static bool pm660_cable_irq(void)
 
 static uint32_t pm660_mv(void)
 {
-	return have ? reading.mv : 0;
+	return have ? reading.voltage_mv : 0;
 }
 
 static int32_t pm660_ua(void)
 {
-	return have ? reading.ua : 0;
+	return have ? reading.current_ua : 0;
 }
 
 static int32_t pm660_avg_ua(void)
 {
-	int32_t cc, ua = have ? reading.ua : 0;
+	int32_t cc, ua = have ? reading.current_ua : 0;
 	uint32_t now = time_ms();
 	if (!read_cc(&cc)) {
 		avg_have = false;
@@ -804,7 +804,7 @@ static void gauge_restart(say_fn say)
 	gauge_mark("restart");
 	avg_have = false;
 	say("gauge: restart %s after %lu ms, now %lu%% %lu mV\n", ok ? "done" : "timed out", ms,
-	    reading.percent, reading.mv);
+	    reading.percent, reading.voltage_mv);
 }
 
 /* gauge: a fresh reading and the gauge's own counters, then the charge
@@ -836,8 +836,8 @@ void pm660_gauge_command(const char *args, say_fn say)
 	    (uint32_t)((uint64_t)bsoc * 10000 >> 32) % 100, cc, c ? "" : "?", ccsw, sw ? "" : "?",
 	    sram_errors, ima_clears);
 	read_nom_cap();
-	say("gauge: %lu mV, %s mA, %s C, cc_soc full %u mAh (%s)\n", reading.mv,
-	    milliamps(reading.ua), decidegrees_str(reading.decidegrees), cc_mah(),
+	say("gauge: %lu mV, %s mA, %s C, cc_soc full %u mAh (%s)\n", reading.voltage_mv,
+	    milliamps(reading.current_ua), decidegrees_str(reading.decidegrees), cc_mah(),
 	    nom_mah ? "gauge profile" : "cell, no profile");
 	uint32_t now = time_ms(), ms = now - gauge_t;
 	if (c && gauge_have) {
@@ -863,8 +863,9 @@ static const char *pm660_status(void)
 		 "usb %u, %s (%02x %02x), %u mA to %u mV, input %u mA; gauge %lu%% %lu mV %ld uA "
 		 "%s C%s, %lu errors, %lu sram errors",
 		 cable, pm660_chg_state(status1), status1, status2, pm660_fcc_ma(fcc),
-		 pm660_fv_mv(fv), pm660_icl_ma(icl), reading.percent, reading.mv, reading.ua,
-		 decidegrees_str(t), have ? "" : " (no reading)", errors, sram_errors);
+		 pm660_fv_mv(fv), pm660_icl_ma(icl), reading.percent, reading.voltage_mv,
+		 reading.current_ua, decidegrees_str(t), have ? "" : " (no reading)", errors,
+		 sram_errors);
 	return s;
 }
 
@@ -879,8 +880,8 @@ const struct battery_driver battery_pm660 = {
 	.cable_irq_init = vbus_irq_init,
 	.cable_irq = pm660_cable_irq,
 	.asleep = pm660_asleep,
-	.mv = pm660_mv,
-	.ua = pm660_ua,
+	.voltage_mv = pm660_mv,
+	.current_ua = pm660_ua,
 	.avg_ua = pm660_avg_ua,
 	.status = pm660_status,
 };

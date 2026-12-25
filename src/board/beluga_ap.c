@@ -178,7 +178,7 @@ const struct board board_beluga_ap = {
 	.name = "beluga",
 	BELUGA_AP_COMMON,
 	.panel = {
-		.width = 402, .height = 476, .hz = 60, .te_gpio = 24, .reset_gpio = 25,
+		.width = 402, .height = 476, .refresh_hz = 60, .te_gpio = 24, .reset_gpio = 25,
 		.enable_gpio = { 93, 95, 110 }, .lend_gpio = 110,
 		.wake = panel_wake_46, .wake_n = ARRAY_SIZE(panel_wake_46),
 		.idle_on = idle_on_46, .idle_on_n = ARRAY_SIZE(idle_on_46),
@@ -192,7 +192,7 @@ const struct board board_beluga_ap_41 = {
 	.name = "beluga41",
 	BELUGA_AP_COMMON,
 	.panel = {
-		.width = 320, .height = 360, .hz = 60, .te_gpio = 24, .reset_gpio = 25,
+		.width = 320, .height = 360, .refresh_hz = 60, .te_gpio = 24, .reset_gpio = 25,
 		.enable_gpio = { 93, 95, 110 }, .lend_gpio = 110,
 		.wake = panel_wake_41, .wake_n = ARRAY_SIZE(panel_wake_41),
 		.idle_on = idle_on_41, .idle_on_n = ARRAY_SIZE(idle_on_41),

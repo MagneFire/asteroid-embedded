@@ -16,7 +16,7 @@
 #define BUS     (board->hub_pins.i2c.bus)
 #define ADDR    (board->hr_pins.addr)
 #define GPIO_ON (board->hr_pins.power)
-#define GPIO_PD (board->hr_pins.pd)
+#define GPIO_PD (board->hr_pins.power_down_gpio)
 
 #define BANK        0x7f
 #define ID          0x00
