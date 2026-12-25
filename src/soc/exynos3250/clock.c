@@ -131,8 +131,8 @@ static bool supply(uint32_t uv)
 	if (sel == sel_now)
 		return true;
 	uint32_t old = buck_uv(sel_now);
-	int r = s2mps14_cpu_supply_set(sel);
-	if (r) {
+	int ret = s2mps14_cpu_supply_set(sel);
+	if (ret) {
 		/* Either voltage, so the next change writes it again. */
 		sel_now = 0;
 		return false;

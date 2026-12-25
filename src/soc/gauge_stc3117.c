@@ -26,10 +26,10 @@ static int last_res = 2;
 
 static int io_read(uint8_t reg, uint8_t *buf, unsigned n)
 {
-	int r = i2c_xfer(BUS, ADDR, &reg, 1, buf, n);
-	if (r)
+	int ret = i2c_xfer(BUS, ADDR, &reg, 1, buf, n);
+	if (ret)
 		errors++;
-	return r;
+	return ret;
 }
 
 static int io_write(uint8_t reg, const uint8_t *buf, unsigned n)
@@ -40,10 +40,10 @@ static int io_write(uint8_t reg, const uint8_t *buf, unsigned n)
 	b[0] = reg;
 	for (unsigned i = 0; i < n; i++)
 		b[1 + i] = buf[i];
-	int r = i2c_xfer(BUS, ADDR, b, n + 1, NULL, 0);
-	if (r)
+	int ret = i2c_xfer(BUS, ADDR, b, n + 1, NULL, 0);
+	if (ret)
 		errors++;
-	return r;
+	return ret;
 }
 
 static const struct stc3117_io bus_io = { io_read, io_write };

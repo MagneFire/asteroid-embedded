@@ -47,26 +47,26 @@ static int set_float = -1, set_ichg = -1, set_off = -1;
 
 static int rd(uint8_t reg, uint8_t *v)
 {
-	int r = i2c_xfer(BUS, ADDR, &reg, 1, v, 1);
-	if (r)
+	int ret = i2c_xfer(BUS, ADDR, &reg, 1, v, 1);
+	if (ret)
 		errors++;
-	return r;
+	return ret;
 }
 
 static int wr(uint8_t reg, uint8_t v)
 {
 	uint8_t b[2] = { reg, v };
-	int r = i2c_xfer(BUS, ADDR, b, 2, NULL, 0);
-	if (r)
+	int ret = i2c_xfer(BUS, ADDR, b, 2, NULL, 0);
+	if (ret)
 		errors++;
-	return r;
+	return ret;
 }
 
 static int update(uint8_t reg, uint8_t mask, uint8_t v)
 {
 	uint8_t old;
-	int r = rd(reg, &old);
-	return r ? r : wr(reg, (uint8_t)((old & ~mask) | v));
+	int ret = rd(reg, &old);
+	return ret ? ret : wr(reg, (uint8_t)((old & ~mask) | v));
 }
 
 static bool gauge(struct gauge_reading *g)
@@ -82,31 +82,31 @@ static bool hot_or_cold(void)
 /* Charging stays off until every fixed setting reads back. */
 static bool configure(void)
 {
-	int r = update(MP2661_POWER_ON, MP2661_POWER_ON_CHG_OFF, MP2661_POWER_ON_CHG_OFF);
-	for (unsigned i = 0; !r && i < board->charger.setup_n; i++) {
+	int ret = update(MP2661_POWER_ON, MP2661_POWER_ON_CHG_OFF, MP2661_POWER_ON_CHG_OFF);
+	for (unsigned i = 0; !ret && i < board->charger.setup_n; i++) {
 		const struct board_reg *s = &board->charger.setup[i];
-		r = s->mask ? update(s->reg, s->mask, s->value) : wr(s->reg, s->value);
+		ret = s->mask ? update(s->reg, s->mask, s->value) : wr(s->reg, s->value);
 	}
-	for (unsigned i = 0; !r && i < board->charger.setup_n; i++) {
+	for (unsigned i = 0; !ret && i < board->charger.setup_n; i++) {
 		const struct board_reg *s = &board->charger.setup[i];
 		uint8_t v;
-		r = rd(s->reg, &v);
-		if (!r && (v & (s->mask ? s->mask : 0xff)) != s->value) {
+		ret = rd(s->reg, &v);
+		if (!ret && (v & (s->mask ? s->mask : 0xff)) != s->value) {
 			log_printf("charger: reg %02x reads %02x, wrote %02x\n", s->reg, v,
 				   s->value);
-			r = -5;
+			ret = -5;
 		}
 	}
-	if (!r && board->charger.pmic_charger_off) {
+	if (!ret && board->charger.pmic_charger_off) {
 		pmic_write(LBC_USB_SUSP, 1);
 		if (!(pmic_read(LBC_USB_SUSP) & 1))
-			r = -6;
+			ret = -6;
 	}
 	set_float = set_ichg = -1;
-	set_off = r ? -1 : 1;
-	if (r)
-		log_printf("charger: setup failed (%d), charging off\n", r);
-	return !r;
+	set_off = ret ? -1 : 1;
+	if (ret)
+		log_printf("charger: setup failed (%d), charging off\n", ret);
+	return !ret;
 }
 
 static void charging_off(bool off)

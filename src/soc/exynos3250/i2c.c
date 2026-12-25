@@ -96,9 +96,9 @@ int i2c_init(unsigned n, unsigned sda, unsigned scl, unsigned func, uint32_t bus
 	b->speed_hz = bus_hz;
 	b->ready = true;
 	if (n == I2C_GPIO_BUS) {
-		int r = i2c_gpio_setup(&gpio_bus, sda, scl, bus_hz);
-		if (r)
-			log_printf("i2c%u: bus stuck on pins %u/%u (%d)\n", n, sda, scl, r);
+		int ret = i2c_gpio_setup(&gpio_bus, sda, scl, bus_hz);
+		if (ret)
+			log_printf("i2c%u: bus stuck on pins %u/%u (%d)\n", n, sda, scl, ret);
 		return 0;
 	}
 	hw_pins(b);

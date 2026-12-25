@@ -27,10 +27,10 @@ static uint16_t last_flags = 0xffff;
 static int io_read(uint8_t reg, uint8_t *buf, unsigned n)
 {
 	delay_us(GAP_US);
-	int r = i2c_xfer(BUS, ADDR, &reg, 1, buf, n);
-	if (r)
+	int ret = i2c_xfer(BUS, ADDR, &reg, 1, buf, n);
+	if (ret)
 		errors++;
-	return r;
+	return ret;
 }
 
 static int io_write(uint8_t reg, const uint8_t *buf, unsigned n)
@@ -41,10 +41,10 @@ static int io_write(uint8_t reg, const uint8_t *buf, unsigned n)
 	for (unsigned i = 0; i < n; i++)
 		b[1 + i] = buf[i];
 	delay_us(GAP_US);
-	int r = i2c_xfer(BUS, ADDR, b, n + 1, NULL, 0);
-	if (r)
+	int ret = i2c_xfer(BUS, ADDR, b, n + 1, NULL, 0);
+	if (ret)
 		errors++;
-	return r;
+	return ret;
 }
 
 static void io_wait(unsigned ms)
@@ -90,9 +90,9 @@ static void take(void)
 static bool start(void)
 {
 	uint16_t type = 0, status = 0;
-	int r = bq27421_probe(&bus_io, &type, &status);
-	if (r) {
-		log_printf("gauge: no bq27421 (%d, type %04x, %lu errors)\n", r, type, errors);
+	int ret = bq27421_probe(&bus_io, &type, &status);
+	if (ret) {
+		log_printf("gauge: no bq27421 (%d, type %04x, %lu errors)\n", ret, type, errors);
 		return false;
 	}
 	ready = true;
@@ -135,8 +135,8 @@ static void bq27421_power_off(void)
 {
 	if (!ready)
 		return;
-	int r = bq27421_power_off_data(&bus_io);
-	log_printf("gauge: set up for power off%s (%d)\n", r ? " failed" : "", r);
+	int ret = bq27421_power_off_data(&bus_io);
+	log_printf("gauge: set up for power off%s (%d)\n", ret ? " failed" : "", ret);
 }
 
 const struct gauge_driver gauge_bq27421 = {

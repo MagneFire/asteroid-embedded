@@ -253,8 +253,8 @@ static int supply_on(const struct supply *s)
 {
 	if (s->type == RPM_LDOA)
 		return regulator_on(s->id, s->voltage_uv);
-	int r = rpm_regulator_voltage(s->type, s->id, s->voltage_uv);
-	return r ? r : rpm_regulator_enable(s->type, s->id, true);
+	int ret = rpm_regulator_voltage(s->type, s->id, s->voltage_uv);
+	return ret ? ret : rpm_regulator_enable(s->type, s->id, true);
 }
 
 static int supply_off(const struct supply *s)
@@ -457,9 +457,10 @@ static bool boot(void)
 	snprintf(path, sizeof path, "%s.mdt", fw_path());
 	int n = firmware_read_from(fw_part(), path, 0, mdt, sizeof mdt);
 	struct mdt_image img;
-	int r = n > 0 && n < (int)sizeof mdt ? mdt_parse(mdt, (uint32_t)n, REGION_SIZE, &img) : -10;
-	if (r) {
-		note("wcnss: %s:%s: %d bytes, not usable (%d)\n", fw_part(), path, n, r);
+	int ret = n > 0 && n < (int)sizeof mdt ? mdt_parse(mdt, (uint32_t)n, REGION_SIZE, &img) :
+						 -10;
+	if (ret) {
+		note("wcnss: %s:%s: %d bytes, not usable (%d)\n", fw_part(), path, n, ret);
 		return false;
 	}
 	note("wcnss: wcnss.mdt %d bytes, %u segments, %08lx + %06lx, entry %08lx\n", n, img.nsegs,
@@ -467,9 +468,9 @@ static bool boot(void)
 	dcache_clean_range(mdt, (uint32_t)n);
 	note("wcnss: init image...\n");
 	uint32_t t0 = time_ms();
-	r = scm_pas_init_image(PAS_WCNSS, dma_addr(mdt));
-	note("wcnss: init image %d in %lu ms\n", r, time_ms() - t0);
-	if (r) {
+	ret = scm_pas_init_image(PAS_WCNSS, dma_addr(mdt));
+	note("wcnss: init image %d in %lu ms\n", ret, time_ms() - t0);
+	if (ret) {
 		if (scm_pas_stuck())
 			core = CORE_UNKNOWN;
 		return false;
@@ -477,9 +478,9 @@ static bool boot(void)
 	core = CORE_LOADING;
 	uint32_t phys = dma_addr(REGION);
 	note("wcnss: memory setup...\n");
-	r = scm_pas_mem_setup(PAS_WCNSS, phys, img.size);
-	note("wcnss: memory setup %08lx + %06lx: %d\n", phys, img.size, r);
-	if (r)
+	ret = scm_pas_mem_setup(PAS_WCNSS, phys, img.size);
+	note("wcnss: memory setup %08lx + %06lx: %d\n", phys, img.size, ret);
+	if (ret)
 		return false;
 	region_map(true);
 	bool loaded = load(&img);
@@ -488,11 +489,11 @@ static bool boot(void)
 		return false;
 	note("wcnss: auth and reset...\n");
 	t0 = time_ms();
-	r = scm_pas_auth_and_reset(PAS_WCNSS);
-	note("wcnss: auth and reset %d in %lu ms\n", r, time_ms() - t0);
-	if (!r)
+	ret = scm_pas_auth_and_reset(PAS_WCNSS);
+	note("wcnss: auth and reset %d in %lu ms\n", ret, time_ms() - t0);
+	if (!ret)
 		core = CORE_RUNNING;
-	return !r;
+	return !ret;
 }
 
 static void kick_smp2p(void)
@@ -558,11 +559,11 @@ static void smp2p_open(void)
 		note("wcnss: smem lock held by another processor\n");
 		return;
 	}
-	int r = smem_alloc((volatile void *)(uintptr_t)chip->smem, SMEM_SIZE, SMEM_SMP2P_APPS,
-			   SMEM_HOST_WCNSS, SMP2P_ITEM_SIZE, &l);
+	int ret = smem_alloc((volatile void *)(uintptr_t)chip->smem, SMEM_SIZE, SMEM_SMP2P_APPS,
+			     SMEM_HOST_WCNSS, SMP2P_ITEM_SIZE, &l);
 	smem_unlock();
-	if (r || l.base_ext || l.size < SMP2P_ITEM_SIZE) {
-		note("wcnss: no smp2p item of ours (%d, %lu bytes)\n", r, l.size);
+	if (ret || l.base_ext || l.size < SMP2P_ITEM_SIZE) {
+		note("wcnss: no smp2p item of ours (%d, %lu bytes)\n", ret, l.size);
 		return;
 	}
 	volatile uint32_t *h =
@@ -681,11 +682,11 @@ static void shutdown(void)
 	force_stop();
 	note("wcnss: shutdown...\n");
 	crypto_clocks(true);
-	int r = scm_pas_shutdown(PAS_WCNSS);
+	int ret = scm_pas_shutdown(PAS_WCNSS);
 	crypto_clocks(false);
-	core = r ? CORE_UNKNOWN : CORE_OFF;
-	note("wcnss: shutdown %d%s\n", r,
-	     r ? ", core state unknown: supplies kept, no new load until a reboot" : "");
+	core = ret ? CORE_UNKNOWN : CORE_OFF;
+	note("wcnss: shutdown %d%s\n", ret,
+	     ret ? ", core state unknown: supplies kept, no new load until a reboot" : "");
 }
 
 /* SMEM outlives a reboot, so bits the core left there under the
@@ -717,11 +718,11 @@ static bool wait_ready(uint32_t before)
 			last = bits;
 			why = smp2p_why;
 		}
-		int r = ready_check(bits, before, &changed);
-		if (r < 0)
+		int ret = ready_check(bits, before, &changed);
+		if (ret < 0)
 			reason();
-		if (r)
-			return r > 0;
+		if (ret)
+			return ret > 0;
 		if (time_ms() - t0 > READY_MS) {
 			reason();
 			note("wcnss: no %s after %u ms, looking for the channel anyway\n",
@@ -935,10 +936,10 @@ static void message(uint8_t *buf, uint32_t n)
 		got.cbc = true;
 		break;
 	case WCNSS_CAL_UPLOAD_REQ: {
-		int r = wcnss_cal_take(&cal, buf, n);
-		if (r < 0) {
+		int ret = wcnss_cal_take(&cal, buf, n);
+		if (ret < 0) {
 			note("wcnss: calibration upload fragment not taken, data dropped\n");
-		} else if (r) {
+		} else if (ret) {
 			uint8_t rsp[WCNSS_HEADER + 1];
 			wcnss_msg_header(rsp, WCNSS_CAL_UPLOAD_RSP, sizeof rsp);
 			rsp[WCNSS_HEADER] = WCNSS_NV_DONE;
@@ -1176,19 +1177,19 @@ static int link_send(uint8_t type, const uint8_t *p, unsigned n)
 	if (!c || !remote_open(c))
 		return -1;
 	uint32_t t0 = time_ms();
-	int r = 0;
+	int ret = 0;
 	while (smd_packet_write(c, p, n)) {
 		c->send->block_read_intr = 0;
 		if (time_ms() - t0 > SEND_MS) {
-			r = -1;
+			ret = -1;
 			break;
 		}
 		delay_ms(1);
 	}
 	c->send->block_read_intr = 1;
-	if (!r)
+	if (!ret)
 		kick();
-	return r;
+	return ret;
 }
 
 /* Nothing left to read; what we write is in the FIFO at once. */
@@ -1250,9 +1251,9 @@ static bool hci(void)
 	uint8_t rsp[32];
 	unsigned n = sizeof rsp;
 	uint32_t t0 = time_ms();
-	int r = hci_cmd(HCI_RESET, NULL, 0, rsp, &n, HCI_MS);
-	note("wcnss: HCI reset %d after %lu ms\n", r, time_ms() - t0);
-	if (r)
+	int ret = hci_cmd(HCI_RESET, NULL, 0, rsp, &n, HCI_MS);
+	note("wcnss: HCI reset %d after %lu ms\n", ret, time_ms() - t0);
+	if (ret)
 		return false;
 	uint8_t addr[6],
 		nvm[3 + 3 + 6] = { (uint8_t)HCI_NVM_ACCESS, HCI_NVM_ACCESS >> 8, 9, 1, 2, 6 };
@@ -1263,25 +1264,25 @@ static bool hci(void)
 			note("wcnss: bd_addr write not sent\n");
 	}
 	n = sizeof rsp;
-	r = hci_cmd(HCI_READ_LOCAL_VERSION, NULL, 0, rsp, &n, HCI_MS);
-	if (!r && n >= 9)
+	ret = hci_cmd(HCI_READ_LOCAL_VERSION, NULL, 0, rsp, &n, HCI_MS);
+	if (!ret && n >= 9)
 		note("wcnss: hci %u rev %04x, lmp %u subversion %04x, manufacturer %u\n", rsp[1],
 		     rsp[2] | rsp[3] << 8, rsp[4], rsp[7] | rsp[8] << 8, rsp[5] | rsp[6] << 8);
 	else
-		note("wcnss: local version %d, %u bytes\n", r, n);
+		note("wcnss: local version %d, %u bytes\n", ret, n);
 	n = sizeof rsp;
-	r = hci_cmd(HCI_READ_BD_ADDR, NULL, 0, rsp, &n, HCI_MS);
-	if (!r && n >= 7)
+	ret = hci_cmd(HCI_READ_BD_ADDR, NULL, 0, rsp, &n, HCI_MS);
+	if (!ret && n >= 7)
 		note("wcnss: bd_addr %02x:%02x:%02x:%02x:%02x:%02x\n", rsp[6], rsp[5], rsp[4],
 		     rsp[3], rsp[2], rsp[1]);
 	else
-		note("wcnss: bd_addr %d, %u bytes\n", r, n);
+		note("wcnss: bd_addr %d, %u bytes\n", ret, n);
 	n = sizeof rsp;
-	r = hci_cmd(HCI_LE_READ_BUFFER_SIZE, NULL, 0, rsp, &n, HCI_MS);
-	if (!r && n >= 4)
+	ret = hci_cmd(HCI_LE_READ_BUFFER_SIZE, NULL, 0, rsp, &n, HCI_MS);
+	if (!ret && n >= 4)
 		note("wcnss: LE ACL %u packets of %u bytes\n", rsp[3], rsp[1] | rsp[2] << 8);
 	else
-		note("wcnss: LE buffer size %d, %u bytes\n", r, n);
+		note("wcnss: LE buffer size %d, %u bytes\n", ret, n);
 	return true;
 }
 
@@ -1290,10 +1291,10 @@ static void host(void)
 {
 	if (!hci())
 		return;
-	int r = bt_host_start();
-	note(r ? "wcnss: Bluetooth host failed (%d)\n" :
-		 "wcnss: Bluetooth host starting, bt status for more\n",
-	     r);
+	int ret = bt_host_start();
+	note(ret ? "wcnss: Bluetooth host failed (%d)\n" :
+		   "wcnss: Bluetooth host starting, bt status for more\n",
+	     ret);
 }
 
 static bool probe(bool keep)
@@ -1417,8 +1418,8 @@ static int bt_up(void)
 {
 	if (!hci())
 		return -1;
-	int r = bt_host_start();
-	note(r ? "wcnss: Bluetooth host failed (%d)\n" : "wcnss: Bluetooth host starting\n", r);
+	int ret = bt_host_start();
+	note(ret ? "wcnss: Bluetooth host failed (%d)\n" : "wcnss: Bluetooth host starting\n", ret);
 	return 0;
 }
 
@@ -1437,8 +1438,8 @@ static bool start_run(uint32_t now)
 	if (start_step == START_READY) {
 		ack_restart();
 		uint32_t bits = slave_bits();
-		int r = ready_check(bits, start_before, &start_changed);
-		if (r < 0) {
+		int ret = ready_check(bits, start_before, &start_changed);
+		if (ret < 0) {
 			reason();
 			start_abort("the ready bit");
 			return false;
@@ -1448,7 +1449,7 @@ static bool start_run(uint32_t now)
 			unvote_t = now;
 		}
 		bool settling = unvote_seen && now - unvote_t < UNVOTE_MS;
-		if ((!r || settling) && now - start_t <= READY_MS) {
+		if ((!ret || settling) && now - start_t <= READY_MS) {
 			sched_after(&start_task, now, 5);
 			return false;
 		}
@@ -1560,8 +1561,8 @@ void wcnss_bt_stop(void)
 		bt_host_stop();
 	if (remote_open(&bt_cmd) && hci_link_attached()) {
 		uint32_t t0 = time_ms();
-		int r = hci_cmd(HCI_RESET, NULL, 0, NULL, NULL, RESET_OFF_MS);
-		note("wcnss: HCI reset %d after %lu ms, closing the Bluetooth channels\n", r,
+		int ret = hci_cmd(HCI_RESET, NULL, 0, NULL, NULL, RESET_OFF_MS);
+		note("wcnss: HCI reset %d after %lu ms, closing the Bluetooth channels\n", ret,
 		     time_ms() - t0);
 	}
 	bt_close();

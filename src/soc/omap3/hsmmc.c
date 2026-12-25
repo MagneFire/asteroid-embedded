@@ -220,14 +220,14 @@ int emmc_host_send(struct emmc_cmd *c)
 {
 	if (c->blocks && (c->blksz & 3))
 		return -1;
-	int r = issue(c, 0);
+	int ret = issue(c, 0);
 	if (c->blocks > 1) {
 		struct emmc_cmd stop = { .index = 12, .flags = c->read ? R1 : R1B };
 		int s = issue(&stop, CMD_ABORT);
-		if (!r)
-			r = s;
+		if (!ret)
+			ret = s;
 	}
-	return r;
+	return ret;
 }
 
 void emmc_host_open_drain(bool on)

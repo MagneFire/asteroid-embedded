@@ -287,12 +287,12 @@ int dsim_read(uint8_t cmd, uint8_t *buf, unsigned n)
 	rx_drain(words, 0);
 	lane_idle();
 	writel(INT_RX_DONE, INTSRC);
-	int r = -1;
+	int ret = -1;
 	if (!header(dsim_header(DSI_MAX_RETURN, (uint8_t)n, 0)) &&
 	    !header(dsim_header(DSI_DCS_READ, cmd, 0)) &&
 	    wait_set(INTSRC, INT_RX_DONE, TRANSFER_US))
-		r = dsim_rx_parse(words, rx_drain(words, ARRAY_SIZE(words)), buf, n);
+		ret = dsim_rx_parse(words, rx_drain(words, ARRAY_SIZE(words)), buf, n);
 	writel(INT_RX_DONE, INTSRC);
 	dsim_cmd_lp(was_lp);
-	return r;
+	return ret;
 }

@@ -18,19 +18,19 @@ static struct gauge_reading last;
 static int rd16(uint8_t reg, uint16_t *v)
 {
 	uint8_t b[2];
-	int r = i2c_xfer(BUS, ADDR, &reg, 1, b, 2);
-	errors += r != 0;
-	if (!r)
+	int ret = i2c_xfer(BUS, ADDR, &reg, 1, b, 2);
+	errors += ret != 0;
+	if (!ret)
 		*v = (uint16_t)(b[0] << 8 | b[1]);
-	return r;
+	return ret;
 }
 
 static int wr16(uint8_t reg, uint16_t v)
 {
 	uint8_t b[3] = { reg, (uint8_t)(v >> 8), (uint8_t)v };
-	int r = i2c_xfer(BUS, ADDR, b, 3, NULL, 0);
-	errors += r != 0;
-	return r;
+	int ret = i2c_xfer(BUS, ADDR, b, 3, NULL, 0);
+	errors += ret != 0;
+	return ret;
 }
 
 static void rcomp_set(bool say)

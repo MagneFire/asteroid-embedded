@@ -159,15 +159,15 @@ int spi_xfer(unsigned port, const uint8_t *tx, uint8_t *rx, unsigned n)
 {
 	if (port || !up)
 		return -1;
-	int r = 0;
+	int ret = 0;
 	gates(true);
 	wr(SLAVE_SEL, SEL_AUTO);
-	for (unsigned i = 0, k; i < n && !r; i += k) {
+	for (unsigned i = 0, k; i < n && !ret; i += k) {
 		k = n - i < CHUNK ? n - i : CHUNK;
-		r = chunk(tx ? tx + i : NULL, rx ? rx + i : NULL, k);
+		ret = chunk(tx ? tx + i : NULL, rx ? rx + i : NULL, k);
 	}
 	flush();
 	wr(SLAVE_SEL, SEL_INACTIVE);
 	gates(false);
-	return r;
+	return ret;
 }

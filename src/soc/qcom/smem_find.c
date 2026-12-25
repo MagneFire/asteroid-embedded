@@ -113,9 +113,9 @@ int smem_alloc(volatile void *base, uint32_t smem_size, unsigned id, unsigned ho
 	       struct smem_loc *loc)
 {
 	volatile uint8_t *smem = base;
-	int r = smem_find(base, smem_size, id, (int)host, loc);
-	if (r != -1)
-		return r;
+	int ret = smem_find(base, smem_size, id, (int)host, loc);
+	if (ret != -1)
+		return ret;
 	volatile struct part *p = (volatile struct part *)partition(smem, smem_size, host);
 	uint32_t data = (size + 7) & ~7u;
 	if (!p || id <= FIXED_ITEM_LAST || size > 0xfff0 || p->free_uncached > p->free_cached ||

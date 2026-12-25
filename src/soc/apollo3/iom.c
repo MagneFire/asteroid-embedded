@@ -175,11 +175,11 @@ static int xfer(unsigned n, unsigned cs, uint32_t dev, uint32_t off, unsigned of
 		} else if ((st & INT_CMDCMP) || time_us() - t0 > b->timeout_us)
 			break;
 	}
-	int r = wait_idle(n, b->timeout_us);
+	int ret = wait_idle(n, b->timeout_us);
 	uint32_t st = readl(IOM(n, INTSTAT));
 	if (st & INT_NAK)
 		b->naks++;
-	if (r || left || (st & INT_ERRORS)) {
+	if (ret || left || (st & INT_ERRORS)) {
 		b->errors++;
 		recover(n);
 		return st & INT_NAK ? -6 : -5;
@@ -365,11 +365,11 @@ int iom_spi_wait(unsigned n)
 {
 	if (n >= BUSES || !buses[n].dma)
 		return 0;
-	int r = wait_idle(n, 100000);
+	int ret = wait_idle(n, 100000);
 	buses[n].dma = false;
 	uint32_t err = readl(IOM(n, DMASTAT)) & DMASTAT_ERR;
 	writel(0, IOM(n, DMACFG));
-	if (r || err) {
+	if (ret || err) {
 		buses[n].errors++;
 		recover(n);
 		return -5;

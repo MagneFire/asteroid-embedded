@@ -69,8 +69,8 @@ static int wr(uint8_t reg, uint8_t v)
 static int update(uint8_t reg, uint8_t mask, uint8_t v)
 {
 	uint8_t old;
-	int r = rd(reg, &old);
-	return r ? r : wr(reg, (uint8_t)((old & ~mask) | v));
+	int ret = rd(reg, &old);
+	return ret ? ret : wr(reg, (uint8_t)((old & ~mask) | v));
 }
 
 /* 1 with USB, 0 without, -1 when the charger does not answer. */
@@ -97,12 +97,12 @@ static void failed(void)
 static int check(const struct board_reg *s)
 {
 	uint8_t v;
-	int r = rd(s->reg, &v);
-	if (!r && (v & (s->mask ? s->mask : 0xff)) != s->value) {
+	int ret = rd(s->reg, &v);
+	if (!ret && (v & (s->mask ? s->mask : 0xff)) != s->value) {
 		log_printf("charger: reg %02x reads %02x, wrote %02x\n", s->reg, v, s->value);
-		r = -5;
+		ret = -5;
 	}
-	return r;
+	return ret;
 }
 
 /* Charging stays off until every limit is in place and reads back, and
@@ -110,38 +110,38 @@ static int check(const struct board_reg *s)
 static bool configure(void)
 {
 	uint8_t comm;
-	int r = rd(I2C_COMM_CFG, &comm);
-	if (r || !(comm & 1)) {
-		log_printf("charger: registers not writable (%d, %02x)\n", r, comm);
+	int ret = rd(I2C_COMM_CFG, &comm);
+	if (ret || !(comm & 1)) {
+		log_printf("charger: registers not writable (%d, %02x)\n", ret, comm);
 		return false;
 	}
-	r = update(CMD0, CMD0_VOLATILE | CMD0_CHARGE, CMD0_VOLATILE);
-	for (unsigned i = 0; !r && i < board->charger.setup_n; i++) {
+	ret = update(CMD0, CMD0_VOLATILE | CMD0_CHARGE, CMD0_VOLATILE);
+	for (unsigned i = 0; !ret && i < board->charger.setup_n; i++) {
 		const struct board_reg *s = &board->charger.setup[i];
-		r = s->mask ? update(s->reg, s->mask, s->value) : wr(s->reg, s->value);
+		ret = s->mask ? update(s->reg, s->mask, s->value) : wr(s->reg, s->value);
 	}
-	for (unsigned i = 0; !r && i < board->charger.setup_n; i++)
-		r = check(&board->charger.setup[i]);
-	if (!r && trimmed)
-		r = update(CFG3, FLOAT_MASK, FLOAT_CODE(board->charger.ov_float_mv));
-	if (!r)
-		r = wr(IRQ_CFG, asleep ? IRQS_ASLEEP : IRQS_AWAKE);
-	if (!r)
-		r = update(CMD1, 3, board->charger.cmd1);
-	if (!r)
-		r = update(CMD0, CMD0_SUSPEND | CMD0_STAT_OFF, CMD0_STAT_OFF);
-	if (!r && board->charger.pmic_charger_off) {
+	for (unsigned i = 0; !ret && i < board->charger.setup_n; i++)
+		ret = check(&board->charger.setup[i]);
+	if (!ret && trimmed)
+		ret = update(CFG3, FLOAT_MASK, FLOAT_CODE(board->charger.ov_float_mv));
+	if (!ret)
+		ret = wr(IRQ_CFG, asleep ? IRQS_ASLEEP : IRQS_AWAKE);
+	if (!ret)
+		ret = update(CMD1, 3, board->charger.cmd1);
+	if (!ret)
+		ret = update(CMD0, CMD0_SUSPEND | CMD0_STAT_OFF, CMD0_STAT_OFF);
+	if (!ret && board->charger.pmic_charger_off) {
 		pmic_write(LBC_USB_SUSP, 1);
 		if (!(pmic_read(LBC_USB_SUSP) & 1))
-			r = -6;
+			ret = -6;
 	}
-	if (!r)
-		r = update(CMD0, CMD0_CHARGE, CMD0_CHARGE);
-	if (r) {
+	if (!ret)
+		ret = update(CMD0, CMD0_CHARGE, CMD0_CHARGE);
+	if (ret) {
 		failed();
-		log_printf("charger: setup failed (%d), charging off\n", r);
+		log_printf("charger: setup failed (%d), charging off\n", ret);
 	}
-	return !r;
+	return !ret;
 }
 
 static void stat_edge(unsigned n)
@@ -240,11 +240,11 @@ static void overvoltage(uint32_t mv)
 	if (!board->charger.ov_mv || !cable_now || trimmed || mv < board->charger.ov_mv)
 		return;
 	trimmed = true;
-	int r = update(CFG3, FLOAT_MASK, FLOAT_CODE(board->charger.ov_float_mv));
-	if (r)
+	int ret = update(CFG3, FLOAT_MASK, FLOAT_CODE(board->charger.ov_float_mv));
+	if (ret)
 		configured = false;
 	log_printf("charger: %lu mV, float voltage %u mV (%d)\n", mv, board->charger.ov_float_mv,
-		   r);
+		   ret);
 }
 
 static uint32_t poll_ms(void)

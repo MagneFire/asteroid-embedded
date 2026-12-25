@@ -554,20 +554,20 @@ int dsi_sync(void)
 		return -1;
 	if (readl(DSI_VC_CTRL(0)) & VC_RX_NOT_EMPTY)
 		rx_flush();
-	int r = turnaround();
-	if (!r && (readl(DSI_VC_CTRL(0)) & VC_RX_NOT_EMPTY)) {
+	int ret = turnaround();
+	if (!ret && (readl(DSI_VC_CTRL(0)) & VC_RX_NOT_EMPTY)) {
 		uint32_t hdr = readl(DSI_VC_SHORT_HEADER);
 		rx_flush();
 		if ((hdr & 0x3f) == DT_ACK_ERROR)
-			r = -7;
+			ret = -7;
 	}
-	return r;
+	return ret;
 }
 
 int dsi_write(bool generic, const uint8_t *d, unsigned n, bool sync)
 {
-	int r = send(generic, d, n);
-	return r || !sync ? r : dsi_sync();
+	int ret = send(generic, d, n);
+	return ret || !sync ? ret : dsi_sync();
 }
 
 /* An answer of up to n bytes to a DCS read of one command, or to a
@@ -583,9 +583,9 @@ int dsi_read(bool generic, const uint8_t *req, uint8_t *buf, unsigned n)
 	writel(generic ? DT_GENERIC_READ2 | (uint32_t)req[0] << 8 | (uint32_t)req[1] << 16 :
 			 DT_DCS_READ | (uint32_t)req[0] << 8,
 	       DSI_VC_SHORT_HEADER);
-	int r = turnaround();
-	if (r)
-		return r;
+	int ret = turnaround();
+	if (ret)
+		return ret;
 	if (!(readl(DSI_VC_CTRL(0)) & VC_RX_NOT_EMPTY))
 		return -8;
 	uint32_t hdr = readl(DSI_VC_SHORT_HEADER), type = hdr & 0x3f;

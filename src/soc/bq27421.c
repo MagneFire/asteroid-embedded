@@ -3,26 +3,26 @@
 static int word(const struct bq27421_io *io, uint8_t reg, uint16_t *v)
 {
 	uint8_t b[2];
-	int r = io->read(reg, b, 2);
-	if (!r)
+	int ret = io->read(reg, b, 2);
+	if (!ret)
 		*v = (uint16_t)(b[0] | b[1] << 8);
-	return r;
+	return ret;
 }
 
 int bq27421_control(const struct bq27421_io *io, uint16_t sub, uint16_t *out)
 {
 	uint8_t b[2] = { (uint8_t)sub, (uint8_t)(sub >> 8) };
-	int r = io->write(BQ27421_CONTROL, b, 2);
-	return r ? r : word(io, BQ27421_CONTROL, out);
+	int ret = io->write(BQ27421_CONTROL, b, 2);
+	return ret ? ret : word(io, BQ27421_CONTROL, out);
 }
 
 int bq27421_probe(const struct bq27421_io *io, uint16_t *type, uint16_t *status)
 {
-	int r = bq27421_control(io, BQ27421_DEVICE_TYPE, type);
-	if (!r)
-		r = bq27421_control(io, 0x0000, status);
-	if (r)
-		return r;
+	int ret = bq27421_control(io, BQ27421_DEVICE_TYPE, type);
+	if (!ret)
+		ret = bq27421_control(io, 0x0000, status);
+	if (ret)
+		return ret;
 	return *type == BQ27421_TYPE ? 0 : -2;
 }
 
@@ -66,15 +66,15 @@ static int cfgupdate(const struct bq27421_io *io, bool on)
 {
 	for (unsigned i = 0;; i++) {
 		uint16_t flags;
-		int r = word(io, BQ27421_FLAGS, &flags);
-		if (r)
-			return r;
+		int ret = word(io, BQ27421_FLAGS, &flags);
+		if (ret)
+			return ret;
 		if (!!(flags & BQ27421_FLAG_CFGUPMODE) == on)
 			return 0;
 		if (i == (on ? ENTER_TRIES : EXIT_TRIES))
 			return -4;
-		if ((r = sub(io, on ? BQ27421_SET_CFGUPDATE : BQ27421_EXIT_CFGUPDATE)))
-			return r;
+		if ((ret = sub(io, on ? BQ27421_SET_CFGUPDATE : BQ27421_EXIT_CFGUPDATE)))
+			return ret;
 		io->wait_ms(CFG_WAIT_MS);
 	}
 }
@@ -84,33 +84,34 @@ static int cfgupdate(const struct bq27421_io *io, bool on)
 static int mem_byte(const struct bq27421_io *io, uint8_t cls, uint8_t off, uint8_t mask, uint8_t v)
 {
 	uint8_t sum, old;
-	int r;
-	if ((r = byte_wr(io, BQ27421_DATA_CLASS, cls)) || (r = byte_wr(io, BQ27421_DATA_BLOCK, 0)))
-		return r;
+	int ret;
+	if ((ret = byte_wr(io, BQ27421_DATA_CLASS, cls)) ||
+	    (ret = byte_wr(io, BQ27421_DATA_BLOCK, 0)))
+		return ret;
 	io->wait_ms(BLOCK_WAIT_MS);
-	if ((r = io->read(BQ27421_BLOCK_SUM, &sum, 1)) ||
-	    (r = io->read((uint8_t)(BQ27421_BLOCK_DATA + off), &old, 1)))
-		return r;
+	if ((ret = io->read(BQ27421_BLOCK_SUM, &sum, 1)) ||
+	    (ret = io->read((uint8_t)(BQ27421_BLOCK_DATA + off), &old, 1)))
+		return ret;
 	uint8_t now = (uint8_t)((old & ~mask) | (v & mask));
-	if ((r = byte_wr(io, (uint8_t)(BQ27421_BLOCK_DATA + off), now)))
-		return r;
+	if ((ret = byte_wr(io, (uint8_t)(BQ27421_BLOCK_DATA + off), now)))
+		return ret;
 	return byte_wr(io, BQ27421_BLOCK_SUM, (uint8_t)(sum + old - now));
 }
 
 int bq27421_power_off_data(const struct bq27421_io *io)
 {
 	uint16_t status;
-	int r;
-	if ((r = sub(io, BQ27421_UNSEAL_KEY)) || (r = sub(io, BQ27421_UNSEAL_KEY)))
-		return r;
+	int ret;
+	if ((ret = sub(io, BQ27421_UNSEAL_KEY)) || (ret = sub(io, BQ27421_UNSEAL_KEY)))
+		return ret;
 	io->wait_ms(UNSEAL_WAIT_MS);
-	if ((r = bq27421_control(io, 0x0000, &status)))
-		return r;
+	if ((ret = bq27421_control(io, 0x0000, &status)))
+		return ret;
 	if (status & BQ27421_STATUS_SS)
 		return -5;
-	if ((r = cfgupdate(io, true)) || (r = byte_wr(io, BQ27421_BLOCK_CTRL, 0)) ||
-	    (r = mem_byte(io, BQ27421_CLASS_REGISTERS, 0, 0x05, 0)) ||
-	    (r = mem_byte(io, BQ27421_CLASS_STATE, 2, 0x80, 0)))
-		return r;
+	if ((ret = cfgupdate(io, true)) || (ret = byte_wr(io, BQ27421_BLOCK_CTRL, 0)) ||
+	    (ret = mem_byte(io, BQ27421_CLASS_REGISTERS, 0, 0x05, 0)) ||
+	    (ret = mem_byte(io, BQ27421_CLASS_STATE, 2, 0x80, 0)))
+		return ret;
 	return cfgupdate(io, false);
 }

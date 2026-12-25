@@ -35,8 +35,8 @@ static void dot(int x, int y)
 	x0 &= ~1;
 	y0 &= ~1;
 	ui_draw_begin((uint32_t)x0, (uint32_t)y0, 12, 12);
-	for (int r = 0; r < 12; r++)
-		ui_draw_line((uint32_t)(y0 + r), (uint32_t)x0, 12, line);
+	for (int row = 0; row < 12; row++)
+		ui_draw_line((uint32_t)(y0 + row), (uint32_t)x0, 12, line);
 	ui_draw_end();
 	display_wait_idle();
 }

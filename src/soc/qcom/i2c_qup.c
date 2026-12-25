@@ -273,11 +273,11 @@ int i2c_init(unsigned qup, unsigned sda, unsigned scl, unsigned func, uint32_t b
 	uint32_t io = readl(b->base + QUP_IO_MODE);
 	unsigned out_blk = (io & 3) ? (io & 3) * 16 : 16;
 	b->fifo_entries = out_blk / 2 * (2u << ((io >> 2) & 7));
-	int r = reset(b);
+	int ret = reset(b);
 	irq_attach(IRQ_QUP(qup), irqs[qup - 1]);
 	log_printf("i2c: qup%u io_mode %08lx fifo %u entries, state %08lx, reset %d\n", qup, io,
-		   b->fifo_entries, readl(b->base + QUP_STATE), r);
-	return r;
+		   b->fifo_entries, readl(b->base + QUP_STATE), ret);
+	return ret;
 }
 
 static unsigned qup_of(const struct bus *b)

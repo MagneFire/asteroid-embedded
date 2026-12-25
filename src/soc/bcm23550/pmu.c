@@ -380,10 +380,10 @@ static int sequence_read(uint8_t map, uint8_t reg, uint8_t *val)
 	command_data(READ_SLAVE_W, slave);
 	command_data(READ_REGISTER, reg);
 	command_data(READ_SLAVE_R, slave | 1);
-	int r = sequence(READ_START);
-	if (!r)
+	int ret = sequence(READ_START);
+	if (!ret)
 		*val = (uint8_t)readl(PWR_SW_CMD);
-	return r;
+	return ret;
 }
 
 static int fifo_wait(bool writing)
@@ -391,9 +391,9 @@ static int fifo_wait(bool writing)
 	if (!fifo_pending)
 		return 0;
 	uint8_t fifo;
-	int r = sequence_read(0, PMU_I2CCTRL1, &fifo);
-	if (r)
-		return r;
+	int ret = sequence_read(0, PMU_I2CCTRL1, &fifo);
+	if (ret)
+		return ret;
 	if (fifo & FIFO_EMPTY)
 		fifo_pending = false;
 	return (writing ? !(fifo & FIFO_FULL) : !fifo_pending) ? 0 : -1;
@@ -404,11 +404,11 @@ int bcmpmu_read(uint8_t map, uint8_t reg, uint8_t *val)
 	if (!bus_ready || map > 1 || !val || in_irq())
 		return -1;
 	for (unsigned i = 0; i < PMU_IO_TRIES; i++) {
-		int r = fifo_wait(false);
-		if (!r)
-			r = sequence_read(map, reg, val);
-		if (r != -1)
-			return r;
+		int ret = fifo_wait(false);
+		if (!ret)
+			ret = sequence_read(map, reg, val);
+		if (ret != -1)
+			return ret;
 		delay_us(10);
 	}
 	return -1;
@@ -419,17 +419,17 @@ int bcmpmu_write(uint8_t map, uint8_t reg, uint8_t val)
 	if (!bus_ready || map > 1 || in_irq())
 		return -1;
 	for (unsigned i = 0; i < PMU_IO_TRIES; i++) {
-		int r = fifo_wait(true);
-		if (!r) {
+		int ret = fifo_wait(true);
+		if (!ret) {
 			command_data(WRITE_SLAVE, slave_write(map));
 			command_data(WRITE_REGISTER, reg);
 			command_data(WRITE_VALUE, val);
 			/* Even a failed sequence may have queued the PMU write. */
 			fifo_pending = true;
-			r = sequence(WRITE_START);
+			ret = sequence(WRITE_START);
 		}
-		if (r != -1)
-			return r;
+		if (ret != -1)
+			return ret;
 		delay_us(10);
 	}
 	return -1;
@@ -440,9 +440,9 @@ int bcmpmu_update(uint8_t map, uint8_t reg, uint8_t mask, uint8_t val)
 	if (mask == 0xff)
 		return bcmpmu_write(map, reg, val);
 	uint8_t old;
-	int r = bcmpmu_read(map, reg, &old);
-	if (r)
-		return r;
+	int ret = bcmpmu_read(map, reg, &old);
+	if (ret)
+		return ret;
 	uint8_t next = (old & ~mask) | (val & mask);
 	return next == old ? 0 : bcmpmu_write(map, reg, next);
 }
@@ -810,7 +810,7 @@ static int adc_ntc(uint16_t *raw)
 	const uint8_t int9 = PMU_INT_BASE + 8;
 	uint8_t status, start_delay = 0;
 	uint32_t start = time_ms();
-	int r = -1;
+	int ret = -1;
 	for (unsigned attempt = 0; attempt < 3; attempt++) {
 		if (bcmpmu_read(0, int9, &status) || bcmpmu_update(1, 0x21, 0x1f, start_delay) ||
 		    bcmpmu_write(1, 0x20, (5u << 4) | 0x07))
@@ -823,16 +823,16 @@ static int adc_ntc(uint16_t *raw)
 				break;
 			}
 			if (status & BIT(0)) {
-				r = adc_pair(0x3a, raw);
+				ret = adc_pair(0x3a, raw);
 				break;
 			}
 			delay_us(250);
 		} while (time_ms() - start < 1000);
-		if (!r || time_ms() - start >= 1000)
+		if (!ret || time_ms() - start >= 1000)
 			break;
 	}
 finish:
-	return bcmpmu_update(1, 0x20, BIT(2) | BIT(3), BIT(3)) ? -1 : r;
+	return bcmpmu_update(1, 0x20, BIT(2) | BIT(3), BIT(3)) ? -1 : ret;
 }
 
 int bcmpmu_adc_read(uint8_t channel, uint16_t *raw)
@@ -953,9 +953,9 @@ void bcmpmu_otg_command(const char *args, say_fn say)
 		return;
 	}
 	uint8_t v = 0;
-	int r = bcmpmu_read(1, OTGCTRL1, &v);
+	int ret = bcmpmu_read(1, OTGCTRL1, &v);
 	say("usb: otg %s, otgctrl1 %02x (%d)\n", otg_auto ? "off while unplugged" : "always on", v,
-	    r);
+	    ret);
 }
 
 void bcmpmu_shutdown(void)

@@ -301,8 +301,8 @@ void rpm_bus_votes(void)
 
 int regulator_off(uint32_t id)
 {
-	int r = rpm_regulator_enable(RPM_LDOA, id, false);
-	return r ? r : rpm_regulator_sleep_enable(RPM_LDOA, id, false);
+	int ret = rpm_regulator_enable(RPM_LDOA, id, false);
+	return ret ? ret : rpm_regulator_sleep_enable(RPM_LDOA, id, false);
 }
 
 /* On in both sets, in high power mode. The voltage comes first: the RPM
@@ -312,12 +312,12 @@ int regulator_off(uint32_t id)
 int regulator_on(uint32_t id, uint32_t uv)
 {
 	uint32_t kvp[6] = { RPM_KEY_LSMD, 4, 1, RPM_KEY_UV, 4, uv };
-	int r = request(RPM_SET_ACTIVE, RPM_LDOA, id, kvp, 2);
-	if (!r)
-		r = request(RPM_SET_SLEEP, RPM_LDOA, id, kvp, 2);
-	if (!r)
-		r = rpm_regulator_enable(RPM_LDOA, id, true);
-	return r ? r : rpm_regulator_sleep_enable(RPM_LDOA, id, true);
+	int ret = request(RPM_SET_ACTIVE, RPM_LDOA, id, kvp, 2);
+	if (!ret)
+		ret = request(RPM_SET_SLEEP, RPM_LDOA, id, kvp, 2);
+	if (!ret)
+		ret = rpm_regulator_enable(RPM_LDOA, id, true);
+	return ret ? ret : rpm_regulator_sleep_enable(RPM_LDOA, id, true);
 }
 
 /* A load vote in both sets, with the mode the vendor kernel picks for it
@@ -327,8 +327,8 @@ int regulator_on(uint32_t id, uint32_t uv)
 int rpm_regulator_load(uint32_t id, uint32_t ma, bool high)
 {
 	uint32_t kvp[6] = { RPM_KEY_LSMD, 4, high, RPM_KEY_MA, 4, ma };
-	int r = request(RPM_SET_ACTIVE, RPM_LDOA, id, kvp, 2);
-	return r ? r : request(RPM_SET_SLEEP, RPM_LDOA, id, kvp, 2);
+	int ret = request(RPM_SET_ACTIVE, RPM_LDOA, id, kvp, 2);
+	return ret ? ret : request(RPM_SET_SLEEP, RPM_LDOA, id, kvp, 2);
 }
 
 void rpm_unused_rails_off(void)

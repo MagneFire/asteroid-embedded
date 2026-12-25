@@ -288,10 +288,10 @@ static int write_ram(struct stc3117 *g)
 
 static int compensate_soc(struct stc3117 *g, int value, int temp)
 {
-	int r = stc3117_interpolate(temp / 10, STC3117_NTEMP, temp_table, g->cell->derating);
-	if (MAX_SOC == r)
+	int derating = stc3117_interpolate(temp / 10, STC3117_NTEMP, temp_table, g->cell->derating);
+	if (MAX_SOC == derating)
 		return 0;
-	int v = (int)((int64_t)(value - r) * MAX_SOC * 2 / (MAX_SOC - r));
+	int v = (int)((int64_t)(value - derating) * MAX_SOC * 2 / (MAX_SOC - derating));
 	v = (v + 1) / 2;
 	return v < 0 ? 0 : v > MAX_SOC ? MAX_SOC : v;
 }
@@ -345,8 +345,8 @@ static void mm_fsm(struct stc3117 *g)
 
 static void compensate_vm(struct stc3117 *g, int temp)
 {
-	int r = stc3117_interpolate(temp / 10, STC3117_NTEMP, temp_table, vm_temp_table);
-	set_ram16(g, RAM_VM_CNF, g->cell->vm_cnf * r / 100);
+	int factor = stc3117_interpolate(temp / 10, STC3117_NTEMP, temp_table, vm_temp_table);
+	set_ram16(g, RAM_VM_CNF, g->cell->vm_cnf * factor / 100);
 	save_vm_cnf(g);
 }
 

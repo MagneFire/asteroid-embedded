@@ -51,10 +51,10 @@ static struct charge_policy policy;
 static int rd(uint8_t reg, uint16_t *v)
 {
 	uint8_t b[2];
-	int r = i2c_xfer(BUS, ADDR, &reg, 1, b, 2);
-	if (r) {
+	int ret = i2c_xfer(BUS, ADDR, &reg, 1, b, 2);
+	if (ret) {
 		errors++;
-		return r;
+		return ret;
 	}
 	*v = (uint16_t)(b[0] | b[1] << 8);
 	return 0;
@@ -63,10 +63,10 @@ static int rd(uint8_t reg, uint16_t *v)
 static int wr(uint8_t reg, uint16_t v)
 {
 	uint8_t b[3] = { reg, (uint8_t)v, (uint8_t)(v >> 8) };
-	int r = i2c_xfer(BUS, ADDR, b, 3, NULL, 0);
-	if (r)
+	int ret = i2c_xfer(BUS, ADDR, b, 3, NULL, 0);
+	if (ret)
 		errors++;
-	return r;
+	return ret;
 }
 
 /* Written until it reads back, as the vendor's driver does. */
@@ -99,43 +99,43 @@ static bool model_load(void)
 {
 	const struct max17050_model *m = board->gauge.model;
 	uint16_t v, vfsoc, status;
-	int r = wr(MAX17050_TGAIN, m->tgain) | wr(MAX17050_TOFF, m->toff) | wr(0x01, 0xff00) |
-		wr(0x02, 0x7f80) | wr(MAX17050_CONFIG, m->config) |
-		wr(MAX17050_DESIGNCAP, m->design_cap) | wr(MAX17050_ICHGTERM, m->ichgt_term) |
-		wr(MAX17050_LEARNCFG, m->learn_cfg) | wr(MAX17050_FILTERCFG, m->filter_cfg) |
-		wr(MAX17050_RELAXCFG, m->relax_cfg) | wr(MAX17050_FULLCAP, m->fullcap) |
-		wr(MAX17050_FULLCAPNOM, m->fullcapnom);
+	int ret = wr(MAX17050_TGAIN, m->tgain) | wr(MAX17050_TOFF, m->toff) | wr(0x01, 0xff00) |
+		  wr(0x02, 0x7f80) | wr(MAX17050_CONFIG, m->config) |
+		  wr(MAX17050_DESIGNCAP, m->design_cap) | wr(MAX17050_ICHGTERM, m->ichgt_term) |
+		  wr(MAX17050_LEARNCFG, m->learn_cfg) | wr(MAX17050_FILTERCFG, m->filter_cfg) |
+		  wr(MAX17050_RELAXCFG, m->relax_cfg) | wr(MAX17050_FULLCAP, m->fullcap) |
+		  wr(MAX17050_FULLCAPNOM, m->fullcapnom);
 	if (m->misc_cfg)
-		r |= wr(MAX17050_MISCCFG, m->misc_cfg);
+		ret |= wr(MAX17050_MISCCFG, m->misc_cfg);
 	if (m->v_empty)
-		r |= wr(MAX17050_VEMPTY, m->v_empty);
+		ret |= wr(MAX17050_VEMPTY, m->v_empty);
 	if (m->iavg_empty)
-		r |= wr(MAX17050_IAVG_EMPTY, m->iavg_empty);
+		ret |= wr(MAX17050_IAVG_EMPTY, m->iavg_empty);
 	wait_ms(500);
-	r |= wr(MAX17050_CONFIG, m->config) | wr(MAX17050_LEARNCFG, m->learn_cfg) |
-	     wr(MAX17050_FILTERCFG, m->filter_cfg) | wr(MAX17050_RELAXCFG, m->relax_cfg) |
-	     wr(MAX17050_FULLSOCTHR, m->full_soc_thresh);
-	r |= wr(MAX17050_MLOCK1, MAX17050_MLOCK1_UNLOCK) |
-	     wr(MAX17050_MLOCK2, MAX17050_MLOCK2_UNLOCK);
+	ret |= wr(MAX17050_CONFIG, m->config) | wr(MAX17050_LEARNCFG, m->learn_cfg) |
+	       wr(MAX17050_FILTERCFG, m->filter_cfg) | wr(MAX17050_RELAXCFG, m->relax_cfg) |
+	       wr(MAX17050_FULLSOCTHR, m->full_soc_thresh);
+	ret |= wr(MAX17050_MLOCK1, MAX17050_MLOCK1_UNLOCK) |
+	       wr(MAX17050_MLOCK2, MAX17050_MLOCK2_UNLOCK);
 	for (unsigned i = 0; i < MAX17050_MODEL_WORDS; i++)
-		r |= wr((uint8_t)(MAX17050_MODEL + i), m->cell[i]);
+		ret |= wr((uint8_t)(MAX17050_MODEL + i), m->cell[i]);
 	for (unsigned i = 0; i < MAX17050_MODEL_WORDS; i++)
 		if (rd((uint8_t)(MAX17050_MODEL + i), &v) || v != m->cell[i])
-			r = -1;
-	r |= wr(MAX17050_MLOCK1, 0) | wr(MAX17050_MLOCK2, 0);
+			ret = -1;
+	ret |= wr(MAX17050_MLOCK1, 0) | wr(MAX17050_MLOCK2, 0);
 	for (unsigned i = 0; i < MAX17050_MODEL_WORDS; i++)
 		if (rd((uint8_t)(MAX17050_MODEL + i), &v) || v)
-			r = -1;
-	if (r) {
+			ret = -1;
+	if (ret) {
 		log_printf("gauge: cell model not taken\n");
 		return false;
 	}
-	r = wr_verify(MAX17050_RCOMP0, m->rcomp0) | wr_verify(MAX17050_TEMPCO, m->tempco) |
-	    wr_verify(MAX17050_ICHGTERM, m->ichgt_term) | wr_verify(MAX17050_QRTBL00, m->qrtbl[0]) |
-	    wr_verify(MAX17050_QRTBL10, m->qrtbl[1]) | wr_verify(MAX17050_QRTBL20, m->qrtbl[2]) |
-	    wr_verify(MAX17050_QRTBL30, m->qrtbl[3]);
-	r |= wr_verify(MAX17050_FULLCAP, m->fullcap) | wr(MAX17050_DESIGNCAP, m->design_cap) |
-	     wr_verify(MAX17050_FULLCAPNOM, m->fullcapnom);
+	ret = wr_verify(MAX17050_RCOMP0, m->rcomp0) | wr_verify(MAX17050_TEMPCO, m->tempco) |
+	      wr_verify(MAX17050_ICHGTERM, m->ichgt_term) |
+	      wr_verify(MAX17050_QRTBL00, m->qrtbl[0]) | wr_verify(MAX17050_QRTBL10, m->qrtbl[1]) |
+	      wr_verify(MAX17050_QRTBL20, m->qrtbl[2]) | wr_verify(MAX17050_QRTBL30, m->qrtbl[3]);
+	ret |= wr_verify(MAX17050_FULLCAP, m->fullcap) | wr(MAX17050_DESIGNCAP, m->design_cap) |
+	       wr_verify(MAX17050_FULLCAPNOM, m->fullcapnom);
 	wait_ms(350);
 	/* Without it the charge left would be made up; power on reset stays
 	 * set for another try. */
@@ -143,21 +143,21 @@ static bool model_load(void)
 		log_printf("gauge: no charge by voltage, cell model not loaded\n");
 		return false;
 	}
-	r |= wr(MAX17050_VFSOC0_ENABLE, MAX17050_VFSOC0_UNLOCK) |
-	     wr_verify(MAX17050_VFSOC0, vfsoc) | wr(MAX17050_VFSOC0_ENABLE, 0);
-	r |= wr_verify(MAX17050_CYCLES, MAX17050_INIT_CYCLES);
+	ret |= wr(MAX17050_VFSOC0_ENABLE, MAX17050_VFSOC0_UNLOCK) |
+	       wr_verify(MAX17050_VFSOC0, vfsoc) | wr(MAX17050_VFSOC0_ENABLE, 0);
+	ret |= wr_verify(MAX17050_CYCLES, MAX17050_INIT_CYCLES);
 	uint16_t remcap = max17050_remcap(vfsoc, m->fullcapnom);
-	r |= wr_verify(MAX17050_REMCAP, remcap) | wr_verify(MAX17050_REPCAP, remcap) |
-	     wr_verify(MAX17050_DQACC, max17050_dqacc(m->fullcap)) |
-	     wr_verify(MAX17050_DPACC, MAX17050_DPACC_200) |
-	     wr_verify(MAX17050_FULLCAP, m->fullcap) | wr(MAX17050_DESIGNCAP, m->design_cap) |
-	     wr_verify(MAX17050_FULLCAPNOM, m->fullcapnom) | wr(MAX17050_REPSOC, vfsoc);
-	r |= rd(MAX17050_STATUS, &status);
-	if (!r)
-		r = wr(MAX17050_STATUS, status & ~0x0002) | wr(MAX17050_CONFIG_VER, m->version);
-	log_printf("gauge: cell model %s, %u%% by voltage\n", r ? "not fully loaded" : "loaded",
+	ret |= wr_verify(MAX17050_REMCAP, remcap) | wr_verify(MAX17050_REPCAP, remcap) |
+	       wr_verify(MAX17050_DQACC, max17050_dqacc(m->fullcap)) |
+	       wr_verify(MAX17050_DPACC, MAX17050_DPACC_200) |
+	       wr_verify(MAX17050_FULLCAP, m->fullcap) | wr(MAX17050_DESIGNCAP, m->design_cap) |
+	       wr_verify(MAX17050_FULLCAPNOM, m->fullcapnom) | wr(MAX17050_REPSOC, vfsoc);
+	ret |= rd(MAX17050_STATUS, &status);
+	if (!ret)
+		ret = wr(MAX17050_STATUS, status & ~0x0002) | wr(MAX17050_CONFIG_VER, m->version);
+	log_printf("gauge: cell model %s, %u%% by voltage\n", ret ? "not fully loaded" : "loaded",
 		   vfsoc >> 8);
-	return !r;
+	return !ret;
 }
 
 static int wr_volatile(uint8_t reg, uint16_t v)
@@ -186,8 +186,8 @@ static bool wait_clear(uint8_t reg, uint16_t bits)
 static int update_bits(uint8_t reg, uint16_t mask, uint16_t v)
 {
 	uint16_t old;
-	int r = rd(reg, &old);
-	return r ? r : wr(reg, (uint16_t)((old & ~mask) | v));
+	int ret = rd(reg, &old);
+	return ret ? ret : wr(reg, (uint16_t)((old & ~mask) | v));
 }
 
 /* The MAX17055 vendor driver's full model load: the registers it
@@ -212,60 +212,60 @@ static bool model_load_17055(void)
 		m->hib_cfg,  m->convg_cfg,  m->full_soc_thresh, m->iavg_empty,
 	};
 	uint16_t v, vfsoc;
-	int r = 0;
+	int ret = 0;
 	for (unsigned i = 0; i < sizeof por_regs; i++)
 		if (por_vals[i])
-			r |= wr(por_regs[i], por_vals[i]);
-	r |= wr(MAX17055_COMMAND, MAX17055_SOFT_WAKEUP) |
-	     update_bits(MAX17055_HIBCFG, MAX17055_HIBCFG_ENHIB, 0) | wr(MAX17055_COMMAND, 0);
+			ret |= wr(por_regs[i], por_vals[i]);
+	ret |= wr(MAX17055_COMMAND, MAX17055_SOFT_WAKEUP) |
+	       update_bits(MAX17055_HIBCFG, MAX17055_HIBCFG_ENHIB, 0) | wr(MAX17055_COMMAND, 0);
 	if (!wait_clear(MAX17055_FSTAT, MAX17055_FSTAT_DNR))
 		log_printf("gauge: still not ready after its reset\n");
-	r |= wr(MAX17050_MLOCK1, MAX17050_MLOCK1_UNLOCK) |
-	     wr(MAX17050_MLOCK2, MAX17050_MLOCK2_UNLOCK);
+	ret |= wr(MAX17050_MLOCK1, MAX17050_MLOCK1_UNLOCK) |
+	       wr(MAX17050_MLOCK2, MAX17050_MLOCK2_UNLOCK);
 	for (unsigned i = 0; i < MAX17050_MODEL_WORDS; i++)
-		r |= wr((uint8_t)(MAX17050_MODEL + i), m->cell[i]);
+		ret |= wr((uint8_t)(MAX17050_MODEL + i), m->cell[i]);
 	for (unsigned i = 0; i < MAX17050_MODEL_WORDS; i++)
 		if (rd((uint8_t)(MAX17050_MODEL + i), &v) || v != m->cell[i])
-			r = -1;
-	r |= wr(MAX17050_MLOCK1, 0) | wr(MAX17050_MLOCK2, 0);
+			ret = -1;
+	ret |= wr(MAX17050_MLOCK1, 0) | wr(MAX17050_MLOCK2, 0);
 	for (unsigned i = 0; i < MAX17050_MODEL_WORDS; i++)
 		if (rd((uint8_t)(MAX17050_MODEL + i), &v) || v)
-			r = -1;
-	if (r) {
+			ret = -1;
+	if (ret) {
 		log_printf("gauge: cell model not taken\n");
 		return false;
 	}
-	r = wr_verify(MAX17050_DESIGNCAP, m->design_cap) |
-	    wr_verify(MAX17050_DQACC, max17050_dqacc(m->design_cap)) |
-	    wr_verify(MAX17050_DPACC, MAX17050_DPACC_200) |
-	    wr_verify(MAX17050_ICHGTERM, m->ichgt_term) | wr_verify(MAX17050_VEMPTY, m->v_empty) |
-	    wr_verify(MAX17050_RCOMP0, m->rcomp0) | wr_verify(MAX17050_TEMPCO, m->tempco) |
-	    wr_verify(MAX17050_QRTBL00, m->qrtbl[0]) | wr_verify(MAX17050_QRTBL10, m->qrtbl[1]);
-	r |= wr_volatile(MAX17050_REPCAP, 0);
+	ret = wr_verify(MAX17050_DESIGNCAP, m->design_cap) |
+	      wr_verify(MAX17050_DQACC, max17050_dqacc(m->design_cap)) |
+	      wr_verify(MAX17050_DPACC, MAX17050_DPACC_200) |
+	      wr_verify(MAX17050_ICHGTERM, m->ichgt_term) | wr_verify(MAX17050_VEMPTY, m->v_empty) |
+	      wr_verify(MAX17050_RCOMP0, m->rcomp0) | wr_verify(MAX17050_TEMPCO, m->tempco) |
+	      wr_verify(MAX17050_QRTBL00, m->qrtbl[0]) | wr_verify(MAX17050_QRTBL10, m->qrtbl[1]);
+	ret |= wr_volatile(MAX17050_REPCAP, 0);
 	if (rd(MAX17050_VFSOC, &vfsoc)) {
 		log_printf("gauge: no charge by voltage, cell model not loaded\n");
 		return false;
 	}
-	r |= wr(MAX17055_COMMAND, MAX17050_VFSOC0_UNLOCK) | wr_verify(MAX17050_VFSOC0, vfsoc) |
-	     wr(MAX17055_COMMAND, 0);
-	r |= wr_verify(MAX17050_FULLCAP, m->design_cap) |
-	     wr_verify(MAX17050_FULLCAPNOM, m->design_cap);
+	ret |= wr(MAX17055_COMMAND, MAX17050_VFSOC0_UNLOCK) | wr_verify(MAX17050_VFSOC0, vfsoc) |
+	       wr(MAX17055_COMMAND, 0);
+	ret |= wr_verify(MAX17050_FULLCAP, m->design_cap) |
+	       wr_verify(MAX17050_FULLCAPNOM, m->design_cap);
 	if (m->learn_cfg)
-		r |= wr_verify(MAX17050_LEARNCFG, m->learn_cfg);
-	r |= update_bits(MAX17055_CONFIG2, MAX17055_CONFIG2_LDMDL, MAX17055_CONFIG2_LDMDL);
+		ret |= wr_verify(MAX17050_LEARNCFG, m->learn_cfg);
+	ret |= update_bits(MAX17055_CONFIG2, MAX17055_CONFIG2_LDMDL, MAX17055_CONFIG2_LDMDL);
 	if (!wait_clear(MAX17055_CONFIG2, MAX17055_CONFIG2_LDMDL))
-		r = -1;
+		ret = -1;
 	if (m->qrtbl[2])
-		r |= wr(MAX17050_QRTBL20, m->qrtbl[2]);
+		ret |= wr(MAX17050_QRTBL20, m->qrtbl[2]);
 	if (m->qrtbl[3])
-		r |= wr(MAX17050_QRTBL30, m->qrtbl[3]);
-	r |= update_bits(MAX17055_HIBCFG, MAX17055_HIBCFG_ENHIB, MAX17055_HIBCFG_ENHIB);
-	if (!r)
-		r = wr(MAX17055_USERMEM1, MAX17055_VERSION) |
-		    update_bits(MAX17050_STATUS, 0x0002, 0);
-	log_printf("gauge: cell model %s, %u%% by voltage\n", r ? "not fully loaded" : "loaded",
+		ret |= wr(MAX17050_QRTBL30, m->qrtbl[3]);
+	ret |= update_bits(MAX17055_HIBCFG, MAX17055_HIBCFG_ENHIB, MAX17055_HIBCFG_ENHIB);
+	if (!ret)
+		ret = wr(MAX17055_USERMEM1, MAX17055_VERSION) |
+		      update_bits(MAX17050_STATUS, 0x0002, 0);
+	log_printf("gauge: cell model %s, %u%% by voltage\n", ret ? "not fully loaded" : "loaded",
 		   vfsoc >> 8);
-	return !r;
+	return !ret;
 }
 
 static bool has_model(void)
@@ -436,12 +436,12 @@ static void charge_check(void)
 static bool probe_at(uint32_t hz)
 {
 	uint16_t id = 0;
-	int r = i2c_init(BUS, board->gauge.i2c.sda, board->gauge.i2c.scl, board->gauge.i2c.func,
-			 hz);
-	if (!r)
-		r = rd(MAX17050_DEVNAME, &id);
-	if (r || (id != MAX17050_DEVNAME_ID && !max17055_devname(id))) {
-		log_printf("gauge: not found (%d, id %04x)\n", r, id);
+	int ret = i2c_init(BUS, board->gauge.i2c.sda, board->gauge.i2c.scl, board->gauge.i2c.func,
+			   hz);
+	if (!ret)
+		ret = rd(MAX17050_DEVNAME, &id);
+	if (ret || (id != MAX17050_DEVNAME_ID && !max17055_devname(id))) {
+		log_printf("gauge: not found (%d, id %04x)\n", ret, id);
 		return false;
 	}
 	ready = true;
@@ -643,7 +643,7 @@ static const char *gauge_status(void)
 	uint16_t t = 0;
 	if (!ready)
 		return "no gauge";
-	int r = rd(MAX17050_TEMP, &t), c = r ? 0 : max17050_decidegrees(t);
+	int ret = rd(MAX17050_TEMP, &t), c = ret ? 0 : max17050_decidegrees(t);
 	snprintf(text, sizeof text,
 		 "dock %u usb %u chg_n %u, %lu%%, %d.%d C, status %04x%s, %u errors", docked(),
 		 vbus_present(),

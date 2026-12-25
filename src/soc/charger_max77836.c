@@ -24,24 +24,24 @@ static int check(const struct board_reg *s)
 {
 	uint8_t v;
 	uint8_t mask = s->mask ? s->mask : 0xff;
-	int r = max77836_read(ADDR, s->reg, &v, 1);
-	if (!r && (v & mask) != s->value) {
+	int ret = max77836_read(ADDR, s->reg, &v, 1);
+	if (!ret && (v & mask) != s->value) {
 		log_printf("charger: reg %02x reads %02x, wrote %02x\n", s->reg, v, s->value);
-		r = -5;
+		ret = -5;
 	}
-	return r;
+	return ret;
 }
 
 static bool switch_told, back_told;
 
 static bool switch_to(bool want)
 {
-	int r = max77836_update(ADDR, MAX77836_CHGCTRL2, MAX77836_CHGCTRL2_ON,
-				want ? MAX77836_CHGCTRL2_ON : 0);
-	if (r) {
+	int ret = max77836_update(ADDR, MAX77836_CHGCTRL2, MAX77836_CHGCTRL2_ON,
+				  want ? MAX77836_CHGCTRL2_ON : 0);
+	if (ret) {
 		errors++;
 		if (!switch_told)
-			log_printf("charger: not switched %s (%d)\n", want ? "on" : "off", r);
+			log_printf("charger: not switched %s (%d)\n", want ? "on" : "off", ret);
 		switch_told = true;
 		return false;
 	}
@@ -64,18 +64,18 @@ static void keep_off(void)
 
 static bool configure(void)
 {
-	int r = 0;
-	for (unsigned i = 0; !r && i < board->charger.setup_n; i++) {
+	int ret = 0;
+	for (unsigned i = 0; !ret && i < board->charger.setup_n; i++) {
 		const struct board_reg *s = &board->charger.setup[i];
-		r = max77836_update(ADDR, s->reg, s->mask ? s->mask : 0xff, s->value);
+		ret = max77836_update(ADDR, s->reg, s->mask ? s->mask : 0xff, s->value);
 	}
-	for (unsigned i = 0; !r && i < board->charger.setup_n; i++)
-		r = check(&board->charger.setup[i]);
-	if (r) {
+	for (unsigned i = 0; !ret && i < board->charger.setup_n; i++)
+		ret = check(&board->charger.setup[i]);
+	if (ret) {
 		errors++;
-		log_printf("charger: setup failed (%d), charging off\n", r);
+		log_printf("charger: setup failed (%d), charging off\n", ret);
 	}
-	return !r;
+	return !ret;
 }
 
 static bool set_up(void)

@@ -255,9 +255,9 @@ static bool configure_charge(void)
 static int fg_strobe(uint8_t bits)
 {
 	uint8_t control;
-	int r = bcmpmu_read(1, FG_CTRL2, &control);
-	if (r)
-		return r;
+	int ret = bcmpmu_read(1, FG_CTRL2, &control);
+	if (ret)
+		return ret;
 	control &= ~(FG_RESET | FG_FREEZE_READ | FG_FREEZE_SAMPLE);
 	return bcmpmu_write(1, FG_CTRL2, control | bits);
 }

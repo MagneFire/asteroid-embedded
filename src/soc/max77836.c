@@ -40,26 +40,26 @@ static uint32_t status_ms, errors;
 
 int max77836_read(uint8_t addr, uint8_t reg, uint8_t *v, unsigned n)
 {
-	int r = i2c_xfer(BUS, addr, &reg, 1, v, n);
-	errors += r != 0;
-	return r;
+	int ret = i2c_xfer(BUS, addr, &reg, 1, v, n);
+	errors += ret != 0;
+	return ret;
 }
 
 int max77836_write(uint8_t addr, uint8_t reg, uint8_t v)
 {
 	uint8_t b[2] = { reg, v };
-	int r = i2c_xfer(BUS, addr, b, 2, NULL, 0);
-	errors += r != 0;
-	return r;
+	int ret = i2c_xfer(BUS, addr, b, 2, NULL, 0);
+	errors += ret != 0;
+	return ret;
 }
 
 int max77836_update(uint8_t addr, uint8_t reg, uint8_t mask, uint8_t v)
 {
 	uint8_t old;
-	int r = max77836_read(addr, reg, &old, 1);
-	if (!r && (old & mask) != v)
-		r = max77836_write(addr, reg, (uint8_t)((old & ~mask) | v));
-	return r;
+	int ret = max77836_read(addr, reg, &old, 1);
+	if (!ret && (old & mask) != v)
+		ret = max77836_write(addr, reg, (uint8_t)((old & ~mask) | v));
+	return ret;
 }
 
 uint32_t max77836_errors(void)
@@ -74,22 +74,22 @@ int max77836_probe(uint8_t *id)
 	*id = 0;
 	if (i2c_init(b->bus, b->sda, b->scl, b->func, BUS_HZ))
 		return -1;
-	int r = max77836_read(MAX77836_MUIC_ADDR, MAX77836_DEVICEID, id, 1);
-	if (!r)
-		r = max77836_read(MAX77836_PMIC_ADDR, PMIC_ID, &pmic, 1);
-	if (!r && (*id & 7) != MAX77836_VENDOR_MAXIM)
-		r = -6;
-	return r;
+	int ret = max77836_read(MAX77836_MUIC_ADDR, MAX77836_DEVICEID, id, 1);
+	if (!ret)
+		ret = max77836_read(MAX77836_PMIC_ADDR, PMIC_ID, &pmic, 1);
+	if (!ret && (*id & 7) != MAX77836_VENDOR_MAXIM)
+		ret = -6;
+	return ret;
 }
 
 static void route_usb(void)
 {
-	int r = max77836_update(MAX77836_MUIC_ADDR, CONTROL1, CONTROL1_SW_MASK, CONTROL1_USB);
-	if (!r)
-		r = max77836_update(MAX77836_MUIC_ADDR, CONTROL2, CONTROL2_LOWPWR | CONTROL2_CPEN,
-				    CONTROL2_CPEN);
-	if (r)
-		log_printf("muic: USB switches not set (%d)\n", r);
+	int ret = max77836_update(MAX77836_MUIC_ADDR, CONTROL1, CONTROL1_SW_MASK, CONTROL1_USB);
+	if (!ret)
+		ret = max77836_update(MAX77836_MUIC_ADDR, CONTROL2, CONTROL2_LOWPWR | CONTROL2_CPEN,
+				      CONTROL2_CPEN);
+	if (ret)
+		log_printf("muic: USB switches not set (%d)\n", ret);
 }
 
 static void ints_read(void)

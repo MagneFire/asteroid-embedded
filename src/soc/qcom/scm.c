@@ -32,11 +32,11 @@ int scm_call2(uint32_t svc, uint32_t cmd, uint32_t arg1, uint32_t arg2)
  * a TCSR register only it can write. */
 int soc_dload_mode(bool on)
 {
-	int r = scm_call2(SCM_SVC_BOOT, SCM_DLOAD_CMD, on ? SCM_DLOAD_CMD : 0, 0);
-	if (r && chip->tcsr_boot_misc)
-		r = scm_call2(SCM_SVC_IO, SCM_IO_WRITE, chip->tcsr_boot_misc,
-			      on ? SCM_DLOAD_CMD : 0);
-	return r;
+	int ret = scm_call2(SCM_SVC_BOOT, SCM_DLOAD_CMD, on ? SCM_DLOAD_CMD : 0, 0);
+	if (ret && chip->tcsr_boot_misc)
+		ret = scm_call2(SCM_SVC_IO, SCM_IO_WRITE, chip->tcsr_boot_misc,
+				on ? SCM_DLOAD_CMD : 0);
+	return ret;
 }
 
 /* Without this a watchdog bite stops in the secure debug image instead
@@ -143,8 +143,8 @@ int scm_restore_sec_cfg(uint32_t device, uint32_t bank)
 #endif
 	const uint32_t req[2] = { device, bank };
 	uint32_t resp = 0;
-	int r = scm_call_buf(SCM_SVC_MP, SCM_RESTORE_SEC_CFG, req, 2, &resp);
-	return r ? r : resp ? -1 : 0;
+	int ret = scm_call_buf(SCM_SVC_MP, SCM_RESTORE_SEC_CFG, req, 2, &resp);
+	return ret ? ret : resp ? -1 : 0;
 }
 
 static bool scm_call_available(uint32_t svc, uint32_t cmd)
@@ -205,10 +205,10 @@ static int pas_call(uint32_t cmd, const uint32_t *req, unsigned n)
 	if (pas_stuck)
 		return PAS_STUCK;
 	uint32_t resp = ~0u;
-	int r = scm_call_in(pas_cmd, SCM_SVC_PIL, cmd, req, n, &resp, PAS_WAIT_MS);
-	if (r == -2 || r == -3)
+	int ret = scm_call_in(pas_cmd, SCM_SVC_PIL, cmd, req, n, &resp, PAS_WAIT_MS);
+	if (ret == -2 || ret == -3)
 		pas_stuck = true;
-	return r ? r : (int)resp;
+	return ret ? ret : (int)resp;
 }
 
 bool scm_pas_stuck(void)

@@ -29,11 +29,11 @@ int flash_erase_page(uint32_t addr)
 		return -1;
 	uint32_t flags = irq_save();
 	busy = true;
-	int r = ((page_erase_fn)ROM_PAGE_ERASE)(PROGRAM_KEY, addr / INSTANCE_SIZE,
-						addr % INSTANCE_SIZE / FLASH_PAGE);
+	int ret = ((page_erase_fn)ROM_PAGE_ERASE)(PROGRAM_KEY, addr / INSTANCE_SIZE,
+						  addr % INSTANCE_SIZE / FLASH_PAGE);
 	busy = false;
 	irq_restore(flags);
-	return r ? -2 : 0;
+	return ret ? -2 : 0;
 }
 
 /* The ROM reads past the source's last word, so a source that ends at
@@ -45,8 +45,9 @@ int flash_program(uint32_t addr, const uint32_t *words, uint32_t n)
 		return -1;
 	uint32_t flags = irq_save();
 	busy = true;
-	int r = ((program_fn)ROM_PROGRAM_MAIN)(PROGRAM_KEY, words, (uint32_t *)(uintptr_t)addr, n);
+	int ret =
+		((program_fn)ROM_PROGRAM_MAIN)(PROGRAM_KEY, words, (uint32_t *)(uintptr_t)addr, n);
 	busy = false;
 	irq_restore(flags);
-	return r ? -2 : 0;
+	return ret ? -2 : 0;
 }

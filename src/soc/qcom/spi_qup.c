@@ -175,12 +175,12 @@ int spi_init(unsigned qup, const uint8_t pins[3], unsigned func, unsigned mode, 
 	s->chunk = (out < in ? out : in) / 4;
 	if (s->chunk < MIN_CHUNK)
 		s->chunk = MIN_CHUNK;
-	int r = reset(s, true);
+	int ret = reset(s, true);
 	log_printf("spi: qup%u io_mode %08lx chunk %u bytes, %lu Hz, reset %d\n", qup, io, s->chunk,
-		   s->speed_hz, r);
-	if (r)
+		   s->speed_hz, ret);
+	if (ret)
 		s->base = 0;
-	return r;
+	return ret;
 }
 
 static int fail(struct spi *s, const char *what)
@@ -234,9 +234,9 @@ int spi_xfer(unsigned qup, const uint8_t *tx, uint8_t *rx, unsigned n)
 	struct spi *s = &spis[qup - 1];
 	for (unsigned done = 0; done < n;) {
 		unsigned c = n - done < s->chunk ? n - done : s->chunk;
-		int r = chunk(s, tx ? tx + done : NULL, rx ? rx + done : NULL, c);
-		if (r)
-			return r;
+		int ret = chunk(s, tx ? tx + done : NULL, rx ? rx + done : NULL, c);
+		if (ret)
+			return ret;
 		done += c;
 	}
 	return 0;

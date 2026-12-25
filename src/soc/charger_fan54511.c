@@ -77,26 +77,26 @@ static int set_float = -1, set_ibus = -1, set_off = -1;
 
 static int rd(uint8_t reg, uint8_t *v)
 {
-	int r = i2c_xfer(BUS, ADDR, &reg, 1, v, 1);
-	if (r)
+	int ret = i2c_xfer(BUS, ADDR, &reg, 1, v, 1);
+	if (ret)
 		errors++;
-	return r;
+	return ret;
 }
 
 static int wr(uint8_t reg, uint8_t v)
 {
 	uint8_t b[2] = { reg, v };
-	int r = i2c_xfer(BUS, ADDR, b, 2, NULL, 0);
-	if (r)
+	int ret = i2c_xfer(BUS, ADDR, b, 2, NULL, 0);
+	if (ret)
 		errors++;
-	return r;
+	return ret;
 }
 
 static int update(uint8_t reg, uint8_t mask, uint8_t v)
 {
 	uint8_t old;
-	int r = rd(reg, &old);
-	return r ? r : wr(reg, (uint8_t)((old & ~mask) | v));
+	int ret = rd(reg, &old);
+	return ret ? ret : wr(reg, (uint8_t)((old & ~mask) | v));
 }
 
 static bool gauge(struct gauge_reading *g)
@@ -107,31 +107,31 @@ static bool gauge(struct gauge_reading *g)
 /* Charging stays off until every fixed setting reads back. */
 static bool configure(void)
 {
-	int r = update(CON3, CON3_CE_OFF, CON3_CE_OFF);
-	for (unsigned i = 0; !r && i < board->charger.setup_n; i++) {
+	int ret = update(CON3, CON3_CE_OFF, CON3_CE_OFF);
+	for (unsigned i = 0; !ret && i < board->charger.setup_n; i++) {
 		const struct board_reg *s = &board->charger.setup[i];
-		r = s->mask ? update(s->reg, s->mask, s->value) : wr(s->reg, s->value);
+		ret = s->mask ? update(s->reg, s->mask, s->value) : wr(s->reg, s->value);
 	}
-	for (unsigned i = 0; !r && i < board->charger.setup_n; i++) {
+	for (unsigned i = 0; !ret && i < board->charger.setup_n; i++) {
 		const struct board_reg *s = &board->charger.setup[i];
 		uint8_t v;
-		r = rd(s->reg, &v);
-		if (!r && (v & (s->mask ? s->mask : 0xff)) != s->value) {
+		ret = rd(s->reg, &v);
+		if (!ret && (v & (s->mask ? s->mask : 0xff)) != s->value) {
 			log_printf("charger: reg %02x reads %02x, wrote %02x\n", s->reg, v,
 				   s->value);
-			r = -5;
+			ret = -5;
 		}
 	}
-	if (!r && board->charger.pmic_charger_off) {
+	if (!ret && board->charger.pmic_charger_off) {
 		pmic_write(LBC_USB_SUSP, 1);
 		if (!(pmic_read(LBC_USB_SUSP) & 1))
-			r = -6;
+			ret = -6;
 	}
 	set_float = set_ibus = -1;
 	set_off = 1;
-	if (r)
-		log_printf("charger: setup failed (%d), charging off\n", r);
-	return !r;
+	if (ret)
+		log_printf("charger: setup failed (%d), charging off\n", ret);
+	return !ret;
 }
 
 /* The limits for now, each written when it changes. */
@@ -139,18 +139,18 @@ static void apply(void)
 {
 	int fl = warm ? WARM_FLOAT_MV : FLOAT_MV, ib = stepped ? STEP_IBUS_MA : IBUS_MA;
 	int off = !configured || !cable_now || eoc || too_hot || too_cold || no_temp;
-	int r = 0;
+	int ret = 0;
 	if (fl != set_float) {
 		/* Above the lower float voltage the top-off would charge on to
 		 * the full one's end, so it is off while warm. */
-		r = update(CON2, CON2_TOEN, warm ? 0 : CON2_TOEN);
-		if (!r)
-			r = wr(VFLOAT, (uint8_t)FLOAT_CODE(fl));
-		set_float = r ? -1 : fl;
+		ret = update(CON2, CON2_TOEN, warm ? 0 : CON2_TOEN);
+		if (!ret)
+			ret = wr(VFLOAT, (uint8_t)FLOAT_CODE(fl));
+		set_float = ret ? -1 : fl;
 	}
-	if (!r && ib != set_ibus) {
-		r = wr(IBUS, (uint8_t)IBUS_CODE(ib));
-		set_ibus = r ? -1 : ib;
+	if (!ret && ib != set_ibus) {
+		ret = wr(IBUS, (uint8_t)IBUS_CODE(ib));
+		set_ibus = ret ? -1 : ib;
 	}
 	if (off != set_off) {
 		if (update(CON3, CON3_CE_OFF, off ? CON3_CE_OFF : 0))

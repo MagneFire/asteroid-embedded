@@ -480,11 +480,11 @@ int pmic_vadc_raw(uint8_t chan, uint8_t settle)
 
 uint32_t pmic_battery_mv(void)
 {
-	int r = pmic_vadc_raw(CHAN_VBAT_SNS, 0), c625 = pmic_vadc_raw(CHAN_REF_625MV, 0);
+	int raw_vbat = pmic_vadc_raw(CHAN_VBAT_SNS, 0), c625 = pmic_vadc_raw(CHAN_REF_625MV, 0);
 	int c1250 = pmic_vadc_raw(CHAN_REF_1250MV, 0);
-	if (r < 0 || c625 < 0 || c1250 <= c625)
+	if (raw_vbat < 0 || c625 < 0 || c1250 <= c625)
 		return 0;
-	int32_t mv = 625 + (int32_t)(r - c625) * 625 / (c1250 - c625);
+	int32_t mv = 625 + (int32_t)(raw_vbat - c625) * 625 / (c1250 - c625);
 	return (uint32_t)(mv * 3);
 }
 

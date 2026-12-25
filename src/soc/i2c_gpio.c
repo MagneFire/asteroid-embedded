@@ -77,9 +77,9 @@ static int bit_in(const struct i2c_gpio *b)
 static int byte_out(const struct i2c_gpio *b, uint8_t v)
 {
 	for (int i = 7; i >= 0; i--) {
-		int r = bit_out(b, (v >> i) & 1);
-		if (r)
-			return r;
+		int ret = bit_out(b, (v >> i) & 1);
+		if (ret)
+			return ret;
 	}
 	return bit_in(b);
 }
@@ -88,10 +88,10 @@ static int byte_in(const struct i2c_gpio *b, uint8_t *v, bool ack)
 {
 	uint8_t x = 0;
 	for (int i = 0; i < 8; i++) {
-		int r = bit_in(b);
-		if (r < 0)
-			return r;
-		x = (uint8_t)(x << 1 | (unsigned)r);
+		int bit = bit_in(b);
+		if (bit < 0)
+			return bit;
+		x = (uint8_t)(x << 1 | (unsigned)bit);
 	}
 	*v = x;
 	return bit_out(b, !ack);

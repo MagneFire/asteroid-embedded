@@ -69,20 +69,20 @@ static bool spi_wait(uint32_t bit)
 static int spi_word(uint32_t tx, uint32_t *rx)
 {
 	uint32_t flags = irq_save();
-	int r = -1;
+	int ret = -1;
 	writel(CHCONF | CHCONF_FORCE, SPI_CHCONF);
 	writel(1, SPI_CHCTRL);
 	if (spi_wait(CHSTAT_TXS)) {
 		writel(tx, SPI_TX);
 		if (spi_wait(CHSTAT_RXS)) {
 			*rx = readl(SPI_RX);
-			r = 0;
+			ret = 0;
 		}
 	}
 	writel(0, SPI_CHCTRL);
 	writel(CHCONF, SPI_CHCONF);
 	irq_restore(flags);
-	return r;
+	return ret;
 }
 
 uint8_t pmic_read(uint32_t addr)

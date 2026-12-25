@@ -45,9 +45,9 @@ static uint32_t errors;
 
 static int rd(uint8_t addr, uint8_t reg, uint8_t *v, unsigned n)
 {
-	int r = i2c_xfer(BUS, addr, &reg, 1, v, n);
-	errors += r != 0;
-	return r;
+	int ret = i2c_xfer(BUS, addr, &reg, 1, v, n);
+	errors += ret != 0;
+	return ret;
 }
 
 static int wr(uint8_t addr, uint8_t reg, const uint8_t *v, unsigned n)
@@ -58,9 +58,9 @@ static int wr(uint8_t addr, uint8_t reg, const uint8_t *v, unsigned n)
 	b[0] = reg;
 	for (unsigned i = 0; i < n; i++)
 		b[1 + i] = v[i];
-	int r = i2c_xfer(BUS, addr, b, n + 1, NULL, 0);
-	errors += r != 0;
-	return r;
+	int ret = i2c_xfer(BUS, addr, b, n + 1, NULL, 0);
+	errors += ret != 0;
+	return ret;
 }
 
 static uint8_t chip(uint32_t addr)
@@ -85,12 +85,12 @@ void pmic_write(uint32_t addr, uint8_t val)
 static int update(uint8_t addr, uint8_t reg, uint8_t mask, uint8_t v)
 {
 	uint8_t old;
-	int r = rd(addr, reg, &old, 1);
-	if (!r) {
+	int ret = rd(addr, reg, &old, 1);
+	if (!ret) {
 		old = (uint8_t)((old & ~mask) | v);
-		r = wr(addr, reg, &old, 1);
+		ret = wr(addr, reg, &old, 1);
 	}
-	return r;
+	return ret;
 }
 
 static uint32_t ldo_step_uv(unsigned n, uint32_t *min_uv)
@@ -173,10 +173,10 @@ int s2mps14_cpu_supply_set(uint8_t sel)
 	uint8_t got;
 	if (!ready)
 		return -1;
-	int r = wr(ADDR, REG_B2CTRL2, &sel, 1);
-	if (!r)
-		r = rd(ADDR, REG_B2CTRL2, &got, 1);
-	return r ? r : got == sel ? 0 : -7;
+	int ret = wr(ADDR, REG_B2CTRL2, &sel, 1);
+	if (!ret)
+		ret = rd(ADDR, REG_B2CTRL2, &got, 1);
+	return ret ? ret : got == sel ? 0 : -7;
 }
 
 static uint32_t rtc_secs, rtc_ms, rtc_year;
