@@ -6,7 +6,7 @@
 
 #define CACHECFG           (CACHECTRL_BASE + 0x00)
 #define CACHE_ENABLE       BIT(0)
-#define CACHE_1WAY_1024    (8u << 4)
+#define CACHE_2WAY_512     (5u << 4)
 #define CACHE_ICACHE       BIT(8)
 #define CACHE_DCACHE       BIT(9)
 #define CACHE_CLKGATE      BIT(10)
@@ -80,7 +80,7 @@ void cpu_clock_init(void)
 	writel(0, CLKGEN_CCTRL);
 	writel(0, CLKGEN_CLKKEY);
 	writel(readl(CACHECFG) & ~(CACHE_ICACHE | CACHE_DCACHE), CACHECFG);
-	writel(CACHE_CLKGATE | CACHE_DATA_CLKGATE | CACHE_1WAY_1024 | CACHE_ICACHE | CACHE_DCACHE,
+	writel(CACHE_CLKGATE | CACHE_DATA_CLKGATE | CACHE_2WAY_512 | CACHE_ICACHE | CACHE_DCACHE,
 	       CACHECFG);
 	writel(readl(CACHECFG) | CACHE_ENABLE, CACHECFG);
 	boot_wait = flash_wait_now();
