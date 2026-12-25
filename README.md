@@ -100,9 +100,7 @@ command console (`help` to list commands), `adb push`/`adb pull` for a RAM
 file table, and `adb reboot bootloader` to return to fastboot.
 Logs and fault records are stored in DRAM across a warm reset.
 After a crash, `tools/run.py` can fetch them using `fastboot oem ramoops raw`
-(supported by `lk2nd`, for example built with `LK2ND_FORCE_FASTBOOT=1` and
-`SCRATCH_SIZE=0x0F000000` on `sturgeon`) and symbolize addresses with
-`addr2line`.
+(supported by `lk2nd`) and symbolize addresses with `addr2line`.
 On targets without that fastboot command (such as `minnow`), `--pstore` can be
 used to read the same region from `/sys/fs/pstore` in Linux after a reset.
 
