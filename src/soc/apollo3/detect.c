@@ -10,9 +10,9 @@
 
 #define KV_SIZE "panel.size"
 
-static const struct board *const sizes[] = { &board_beluga, &board_beluga_41 };
+static const struct board *const sizes[] = { &board_beluga_mcu, &board_beluga_mcu_41 };
 
-const struct board *board = &board_beluga;
+const struct board *board = &board_beluga_mcu;
 const char *board_detected_by = "nothing yet";
 bool board_assumed;
 
@@ -30,7 +30,7 @@ bool board_detect_kept(void)
 {
 	uint8_t size;
 	bool known = kv_get(KV_SIZE, &size, 1) == 1 && size < ARRAY_SIZE(sizes);
-	board = known ? sizes[size] : &board_beluga;
+	board = known ? sizes[size] : &board_beluga_mcu;
 	board_detected_by = known ? "the last boot that read the panel" : "nothing, panel not read";
 	log_printf("board: %s by %s\n", board->name, board_detected_by);
 	return known;
@@ -51,12 +51,12 @@ enum rm69090_framing board_detect_panel(const uint8_t raw[3][2])
 {
 	enum rm69090_framing f;
 	const struct board *b = board_by_panel_id(raw, &f);
-	board = b ? b : &board_beluga;
+	board = b ? b : &board_beluga_mcu;
 	board_detected_by = b   ? "panel ID" :
 			    raw ? "nothing, unknown panel ID" :
 				  "nothing, panel not read";
 	if (raw) {
-		uint8_t size = board == &board_beluga_41, was;
+		uint8_t size = board == &board_beluga_mcu_41, was;
 		if (kv_get(KV_SIZE, &was, 1) != 1 || was != size)
 			kv_set(KV_SIZE, &size, 1);
 		const uint8_t *id = b ? b->panel.id :

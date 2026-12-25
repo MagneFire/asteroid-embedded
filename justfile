@@ -15,14 +15,14 @@ UI_FAST := "OFF"
 # Count what wakes the watch while it is asleep.
 ASLEEP_STATS := "OFF"
 settings := "-DTEST=" + TEST + " -DUI_FAST=" + UI_FAST + " -DASLEEP_STATS=" + ASLEEP_STATS
-# The adb serial of the watch for the beluga recipes.
+# The adb serial of the watch for the beluga-mcu recipes.
 SERIAL := ""
 adb := if SERIAL == "" { "adb" } else { "adb -s " + SERIAL }
 # What has to leave the MCU and the panel alone while swdtool writes, with the panel handed over
 # the way WearOS does for its power saver mode. All of it is started again afterwards, as
 # asteroid-coprocd only reaches the MCU through deamonserver.
-beluga_quiet := "setprop ctl.stop deamonserver; systemctl stop asteroid-seconddisplayd; su ceres -c \"export XDG_RUNTIME_DIR=/run/user/1000; systemctl --user stop asteroid-launcher\"; echo 0 > /sys/devices/virtual/graphics/fb0/mdss_fb_disp_en_gpio"
-beluga_resume := "echo 1 > /sys/devices/virtual/graphics/fb0/mdss_fb_disp_en_gpio; setprop ctl.start deamonserver; systemctl start asteroid-seconddisplayd 2>/dev/null; su ceres -c \"export XDG_RUNTIME_DIR=/run/user/1000; systemctl --user start asteroid-launcher\""
+beluga_mcu_quiet := "setprop ctl.stop deamonserver; systemctl stop asteroid-seconddisplayd; su ceres -c \"export XDG_RUNTIME_DIR=/run/user/1000; systemctl --user stop asteroid-launcher\"; echo 0 > /sys/devices/virtual/graphics/fb0/mdss_fb_disp_en_gpio"
+beluga_mcu_resume := "echo 1 > /sys/devices/virtual/graphics/fb0/mdss_fb_disp_en_gpio; setprop ctl.start deamonserver; systemctl start asteroid-seconddisplayd 2>/dev/null; su ceres -c \"export XDG_RUNTIME_DIR=/run/user/1000; systemctl --user start asteroid-launcher\""
 
 # The images for the application-processor watches, side by side
 [parallel]
@@ -111,41 +111,41 @@ swdtool cc="arm-linux-gnueabihf-gcc":
     {{cc}} -static -O2 -Wall -Wextra -Wno-unused-parameter -Isrc/lib tools/beluga/swdtool.c src/lib/swd.c src/lib/swd_box.c -o build/swdtool
 
 # Check that swdtool reaches the coprocessor, through AsteroidOS on the OPPO Watch over adb
-beluga-probe: _beluga-swdtool
+beluga-mcu-probe: _beluga-mcu-swdtool
     {{adb}} shell /tmp/swdtool probe
 
 # Save the coprocessor's flash and info space into a new directory on the PC
-beluga-backup dir: _beluga-swdtool
+beluga-mcu-backup dir: _beluga-mcu-swdtool
     mkdir {{dir}}
     {{adb}} shell 'rm -rf /tmp/mcu-backup && /tmp/swdtool backup /tmp/mcu-backup'
     {{adb}} pull /tmp/mcu-backup/mcu.flash /tmp/mcu-backup/mcu.info0 /tmp/mcu-backup/manifest {{dir}}
 
 # Flash the coprocessor
-beluga-flash image="build/apollo3/asteroid.bin": (_beluga-write "flash" image)
+beluga-mcu-flash image="build/apollo3/asteroid.bin": (_beluga-mcu-write "flash" image)
 
 # Write a backup's mcu.flash back to the coprocessor
-beluga-restore image: (_beluga-write "restore" image)
+beluga-mcu-restore image: (_beluga-mcu-write "restore" image)
 
 # The coprocessor's log
-beluga-log: _beluga-swdtool
+beluga-mcu-log: _beluga-mcu-swdtool
     {{adb}} shell /tmp/swdtool log
 
 # The coprocessor's console
-beluga-shell: _beluga-swdtool
+beluga-mcu-shell: _beluga-mcu-swdtool
     {{adb}} shell -t /tmp/swdtool shell
 
 # Flash the coprocessor from the firmware on the application processor (beluga-ap)
-beluga-ap-flash-mcu image="build/apollo3/asteroid.bin":
+beluga-mcu-flash-adb image="build/apollo3/asteroid.bin":
     {{adb}} push {{image}} /mcu.bin
     {{adb}} shell mcu flash
 
-_beluga-swdtool:
+_beluga-mcu-swdtool:
     {{adb}} push build/swdtool /tmp/swdtool
     {{adb}} shell chmod 755 /tmp/swdtool
 
-_beluga-write cmd image: _beluga-swdtool
+_beluga-mcu-write cmd image: _beluga-mcu-swdtool
     {{adb}} push {{image}} /tmp/mcu-image
-    {{adb}} shell '{{beluga_quiet}}; /tmp/swdtool {{cmd}} /tmp/mcu-image; status=$?; {{beluga_resume}}; exit $status'
+    {{adb}} shell '{{beluga_mcu_quiet}}; /tmp/swdtool {{cmd}} /tmp/mcu-image; status=$?; {{beluga_mcu_resume}}; exit $status'
 
 # Everything to run before a merge
 check: lint test test-ui default (build "apollo3") ramtest sim-check

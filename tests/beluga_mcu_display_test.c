@@ -20,22 +20,22 @@ static const struct dcs_step on_41[] = { { 0xfe, 1, 0, { 0x05 } },
 #define PANEL                                                                      \
 	.te_gpio = 11, .reset_gpio = 10, .spi_bus = 5, .spi_cs = 3, .spi_mode = 3, \
 	.spi_hz = 48000000, .dc_gpio = 46, .spi_pads = { 45, 47, 48, 49 }, .refresh_hz = 60
-const struct board board_beluga = { .name = "beluga",
-				    .panel = { .width = 402,
-					       .height = 476,
-					       PANEL,
-					       .power_on_steps = on_46,
-					       .on_n = ARRAY_SIZE(on_46),
-					       .enable_gpio = { 7, 12 },
-					       .id = { 0x09, 0x80, 0x01 } } };
-const struct board board_beluga_41 = { .name = "beluga",
-				       .panel = { .width = 320,
-						  .height = 360,
-						  PANEL,
-						  .power_on_steps = on_41,
-						  .on_n = ARRAY_SIZE(on_41),
-						  .enable_gpio = { 7, 0 },
-						  .id = { 0x01, 0x80, 0x01 } } };
+const struct board board_beluga_mcu = { .name = "beluga",
+					.panel = { .width = 402,
+						   .height = 476,
+						   PANEL,
+						   .power_on_steps = on_46,
+						   .on_n = ARRAY_SIZE(on_46),
+						   .enable_gpio = { 7, 12 },
+						   .id = { 0x09, 0x80, 0x01 } } };
+const struct board board_beluga_mcu_41 = { .name = "beluga",
+					   .panel = { .width = 320,
+						      .height = 360,
+						      PANEL,
+						      .power_on_steps = on_41,
+						      .on_n = ARRAY_SIZE(on_41),
+						      .enable_gpio = { 7, 0 },
+						      .id = { 0x01, 0x80, 0x01 } } };
 
 /* The panel: its ID, whether it answers in sleep, and what it was sent
  * since the last check. */
@@ -160,7 +160,7 @@ static void boot(const uint8_t *id, bool sleep_reads, bool ap_has_it)
 {
 	panel_on = panel_asleep = idle = lost = lent = unread = reads_work = powered = false;
 	level = 0xff;
-	board = &board_beluga;
+	board = &board_beluga_mcu;
 	panel_id = id;
 	answers_in_sleep = sleep_reads;
 	in_sleep = true;
@@ -186,45 +186,47 @@ int main(void)
 	/* Owned boots: each size by its ID in sleep, or after the 46 mm
 	 * table for a panel that answers only out of it. */
 	boot(id_41, true, false);
-	CHECK(board == &board_beluga_41 && fb.width == 320 && fb.height == 360 && table_41 == 1 &&
-	      !table_46);
+	CHECK(board == &board_beluga_mcu_41 && fb.width == 320 && fb.height == 360 &&
+	      table_41 == 1 && !table_46);
 	boot(id_46, true, false);
-	CHECK(board == &board_beluga && fb.width == 402 && table_46 == 1 && !table_41);
+	CHECK(board == &board_beluga_mcu && fb.width == 402 && table_46 == 1 && !table_41);
 	boot(id_41, false, false);
-	CHECK(board == &board_beluga_41 && fb.width == 320 && table_46 == 1 && table_41 == 1);
+	CHECK(board == &board_beluga_mcu_41 && fb.width == 320 && table_46 == 1 && table_41 == 1);
 
 	/* Lent after a boot that read a 41 mm panel: its size, without a
 	 * command or a pin driven; given back, the 41 mm table and no ID
 	 * read. */
 	boot(id_41, true, true);
-	CHECK(board == &board_beluga_41 && fb.width == 320 && fb.height == 360 && !commands &&
+	CHECK(board == &board_beluga_mcu_41 && fb.width == 320 && fb.height == 360 && !commands &&
 	      !driven[7] && !driven[12]);
 	take_back();
-	CHECK(!rebooted && board == &board_beluga_41 && table_41 == 1 && !table_46 && !id_reads);
+	CHECK(!rebooted && board == &board_beluga_mcu_41 && table_41 == 1 && !table_46 &&
+	      !id_reads);
 	/* A lent boot after a lent boot keeps it too. */
 	boot(id_41, true, true);
-	CHECK(board == &board_beluga_41);
+	CHECK(board == &board_beluga_mcu_41);
 
 	/* An unknown panel is kept as the 46 mm watch. */
 	boot(id_other, true, false);
-	CHECK(board == &board_beluga);
+	CHECK(board == &board_beluga_mcu);
 	boot(id_41, true, true);
-	CHECK(board == &board_beluga && fb.width == 402);
+	CHECK(board == &board_beluga_mcu && fb.width == 402);
 
 	/* Nothing kept: the 46 mm watch until the panel is back, and then
 	 * its ID. A 46 mm panel goes on; a 41 mm one boots again. */
 	size_len = -2;
 	boot(id_46, true, true);
-	CHECK(board == &board_beluga && fb.width == 402 && !commands);
+	CHECK(board == &board_beluga_mcu && fb.width == 402 && !commands);
 	take_back();
-	CHECK(!rebooted && board == &board_beluga && id_reads == 3 && table_46 == 1 && panel_on);
+	CHECK(!rebooted && board == &board_beluga_mcu && id_reads == 3 && table_46 == 1 &&
+	      panel_on);
 	size_kept = 7;
 	boot(id_41, false, true);
-	CHECK(board == &board_beluga && fb.width == 402);
+	CHECK(board == &board_beluga_mcu && fb.width == 402);
 	take_back();
-	CHECK(rebooted && board == &board_beluga_41 && table_41 == 1);
+	CHECK(rebooted && board == &board_beluga_mcu_41 && table_41 == 1);
 	boot(id_41, true, true);
-	CHECK(board == &board_beluga_41 && fb.width == 320);
+	CHECK(board == &board_beluga_mcu_41 && fb.width == 320);
 	/* The store is written when the size changes, not at every boot. */
 	int sets = size_sets;
 	boot(id_41, true, false);
@@ -273,8 +275,8 @@ int main(void)
 	CHECK(panel_on && powered && resets == r0 + 3 && table_46 == t0 + 3);
 
 	if (failures)
-		printf("beluga_display_test: %d failures\n", failures);
+		printf("beluga_mcu_display_test: %d failures\n", failures);
 	else
-		printf("beluga_display_test: ok\n");
+		printf("beluga_mcu_display_test: ok\n");
 	return failures != 0;
 }

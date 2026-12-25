@@ -100,7 +100,7 @@ static const struct dcs_step panel_on_41[] = {
  * on pads 0-3 with request and acknowledge lines: up to the AP on 29 and
  * 33, down from it on 30 and 32. Brightness starts at mce's default of
  * 60 per cent: at 100 the automatic brightness is too bright indoors. */
-#define BELUGA_COMMON                                                                     \
+#define BELUGA_MCU_COMMON                                                                 \
 	.mcu_pads = pads, .heart_rate = true,                                             \
 	.chips_off = { { .bus = 0, .sda = 6, .scl = 5, .func = 0 }, chips_off },          \
 	.battery_driver = &battery_adc,                                                   \
@@ -129,10 +129,10 @@ static const struct dcs_step panel_on_41[] = {
 		     .release_gpio = 14 },                                                \
 	.ble_gpio = 4
 
-const struct board board_beluga = {
+const struct board board_beluga_mcu = {
 	.name = "beluga",
 	.compatible = "oppo,beluga",
-	BELUGA_COMMON,
+	BELUGA_MCU_COMMON,
 	.panel = {
 		.width = 402, .height = 476, .refresh_hz = 60, .te_gpio = 11, .reset_gpio = 10,
 		.power_on_steps = panel_on_46, .on_n = ARRAY_SIZE(panel_on_46),
@@ -147,10 +147,10 @@ const struct board board_beluga = {
 
 /* The 41 mm watch: pad 12 switches the touch controller instead of the
  * panel. */
-const struct board board_beluga_41 = {
+const struct board board_beluga_mcu_41 = {
 	.name = "beluga",
 	.compatible = "oppo,beluga",
-	BELUGA_COMMON,
+	BELUGA_MCU_COMMON,
 	.panel = {
 		.width = 320, .height = 360, .refresh_hz = 60, .te_gpio = 11, .reset_gpio = 10,
 		.power_on_steps = panel_on_41, .on_n = ARRAY_SIZE(panel_on_41),

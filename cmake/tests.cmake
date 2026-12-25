@@ -163,10 +163,10 @@ host_test(apollo3_fault SOC apollo3 MMIO SOURCES src/storage/kv.c src/lib/crc32.
 host_test(swdwake SOC apollo3 MMIO SOURCES src/soc/apollo3/swdwake.c src/sched.c)
 host_test(tma525 SOURCES src/input/tma525_proto.c)
 host_test(stroke SOURCES src/input/stroke.c)
-host_test(beluga_detect SOC apollo3
+host_test(beluga_mcu_detect SOC apollo3
   SOURCES src/soc/apollo3/detect.c src/display/rm69090_id.c src/input/tma525_proto.c)
 # detect.c and display_rm69090.c are included by the test itself.
-host_test(beluga_display SOC apollo3 SOURCES src/display/rm69090_id.c src/input/tma525_proto.c)
+host_test(beluga_mcu_display SOC apollo3 SOURCES src/display/rm69090_id.c src/input/tma525_proto.c)
 host_test(spi_nor SOC apollo3 BUILTINS SOURCES src/storage/spi_nor.c)
 host_test(sony_ta SOC bcm23550 BUILTINS SOURCES src/storage/sony_ta.c src/lib/inflate.c)
 host_test(bh1721 SOC bcm23550 BUILTINS)

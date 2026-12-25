@@ -116,7 +116,7 @@ set(SRCS_apollo3
   src/soc/apollo3/detect.c src/soc/apollo3/swdbox.c src/soc/apollo3/swdwake.c src/soc/apollo3/burst.c
   src/soc/apollo3/power_mcu.c src/soc/apollo3/absent.c src/soc/apollo3/ios.c src/soc/apollo3/console.c
   src/soc/apollo3/nor.c
-  src/frame_mcu.c src/display/flatmesh_mcu.c src/board/beluga.c src/display/display_rm69090.c
+  src/frame_mcu.c src/display/flatmesh_mcu.c src/board/beluga_mcu.c src/display/display_rm69090.c
   src/display/rm69090_id.c src/input/touch_tma525.c src/input/tma525_proto.c src/input/stroke.c
   src/input/haptics_aw8624.c src/sensors/hub_lsm6dso.c src/sensors/afe4900.c src/sensors/hr.c src/sensors/raise.c
   src/sensors/compass.c src/sensors/fusion.c src/sensors/ak09918.c src/sensors/lps22hh.c
