@@ -136,7 +136,7 @@ static void cmd_vadc(const char *args)
 }
 #endif
 
-/* gauge <reg>...: 16-bit registers of a MAX17050 fuel gauge, in hex;
+/* gauge <reg>...: 16-bit registers of a MAX17050 or MAX17048 fuel gauge, in hex;
  * the PM660's readings and coulomb counter with no arguments, or
  * restart for its SoC estimate. */
 static bool has_max17050(void)
@@ -167,8 +167,9 @@ static void cmd_gauge(const char *args)
 		console_say("gauge: cell model %s\n", gauge_model_load() ? "loaded" : "not loaded");
 		return;
 	}
-	if (!has_max17050() || !console_parse_num(&args, 16, &reg)) {
-		console_say("usage: gauge <reg>... | load (hex, MAX17050 only)\n");
+	bool msb_first = board->gauge.cell_17048 != NULL;
+	if ((!has_max17050() && !msb_first) || !console_parse_num(&args, 16, &reg)) {
+		console_say("usage: gauge <reg>... (hex) | load (MAX17050 only)\n");
 		return;
 	}
 	do {
@@ -179,7 +180,8 @@ static void cmd_gauge(const char *args)
 		if (ret)
 			console_say("%02lx: error %d\n", reg, ret);
 		else
-			console_say("%02lx: %04x\n", reg, b[0] | b[1] << 8);
+			console_say("%02lx: %04x\n", reg,
+				    msb_first ? b[0] << 8 | b[1] : b[0] | b[1] << 8);
 	} while (console_parse_num(&args, 16, &reg));
 }
 
