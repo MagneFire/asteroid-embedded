@@ -83,9 +83,9 @@ static int cached(struct fat *fs, uint32_t lba, uint32_t n, const uint8_t **p)
 {
 	if (!fs->buf_count || lba < fs->buf_lba || lba + n > fs->buf_lba + fs->buf_count) {
 		fs->buf_count = 0;
-		int r = rd(fs, lba, n, fs->buf);
-		if (r)
-			return r;
+		int ret = rd(fs, lba, n, fs->buf);
+		if (ret)
+			return ret;
 		fs->buf_lba = lba;
 		fs->buf_count = n;
 	}
@@ -113,9 +113,9 @@ static int next(struct fat *fs, uint32_t c, uint32_t *out)
 	uint32_t off = c * (fs->bits / 8u), lba = fs->fat_lba + off / EMMC_BLOCK;
 	if (fs->fat_cached != lba + 1) {
 		fs->fat_cached = 0;
-		int r = rd(fs, lba, 1, fs->fatblk);
-		if (r)
-			return r;
+		int ret = rd(fs, lba, 1, fs->fatblk);
+		if (ret)
+			return ret;
 		fs->fat_cached = lba + 1;
 	}
 	const uint8_t *p = fs->fatblk + off % EMMC_BLOCK;
@@ -130,9 +130,9 @@ int fat_open_lba(struct fat *fs, const char *name, uint32_t first_lba, uint32_t 
 	fs->first_lba = first_lba;
 	fs->sectors = sectors;
 	const uint8_t *b;
-	int r = cached(fs, 0, 1, &b);
-	if (r)
-		return r;
+	int ret = cached(fs, 0, 1, &b);
+	if (ret)
+		return ret;
 	if (b[510] != 0x55 || b[511] != 0xaa || (b[0] != 0xeb && b[0] != 0xe9))
 		return FE_MAGIC;
 	uint32_t ss = le16(b + 11), spc = b[13], rsvd = le16(b + 14), nfats = b[16];
@@ -295,20 +295,20 @@ static int find(struct fat *fs, uint32_t dir, const char *name, unsigned n, stru
 		}
 		for (uint32_t b = 0; b < blocks; b++) {
 			const uint8_t *blk;
-			int r = cached(fs, lba + b, 1, &blk);
-			if (r)
-				return r;
+			int ret = cached(fs, lba + b, 1, &blk);
+			if (ret)
+				return ret;
 			for (unsigned i = 0; i < EMMC_BLOCK; i += DIRENT)
-				if ((r = entry(fs, blk + i, name, n, &l, out)) != 1)
-					return r;
+				if ((ret = entry(fs, blk + i, name, n, &l, out)) != 1)
+					return ret;
 		}
 		if (fixed)
 			return FE_NOENT;
 		if (steps >= fs->clusters)
 			return FE_LOOP;
-		int r = next(fs, c, &c);
-		if (r)
-			return r;
+		int ret = next(fs, c, &c);
+		if (ret)
+			return ret;
 		if (is_eoc(fs, c))
 			return FE_NOENT;
 	}
@@ -329,9 +329,9 @@ int fat_lookup(struct fat *fs, const char *path, struct fat_file *f)
 		if (!(cur.attr & FAT_ATTR_DIR))
 			return FE_NOTDIR;
 		if (n != 1 || *path != '.') {
-			int r = find(fs, cur.cluster, path, n, &cur);
-			if (r)
-				return r;
+			int ret = find(fs, cur.cluster, path, n, &cur);
+			if (ret)
+				return ret;
 		}
 		path = e;
 	}
@@ -349,9 +349,9 @@ static int seek(struct fat *fs, uint32_t start, uint32_t index, uint32_t *cluste
 		i = fs->pos.index;
 	}
 	for (; i < index; i++) {
-		int r = next(fs, c, &c);
-		if (r)
-			return r;
+		int ret = next(fs, c, &c);
+		if (ret)
+			return ret;
 		if (!valid(fs, c))
 			return FE_CHAIN;
 	}
@@ -376,14 +376,14 @@ int fat_read(struct fat *fs, const struct fat_file *f, uint64_t off, void *buf, 
 	uint32_t done = 0, c = 0;
 	while (done < len) {
 		uint32_t p = (uint32_t)off + done, within = p % cb;
-		int r = seek(fs, f->cluster, p / cb, &c);
-		if (r)
-			return r;
+		int ret = seek(fs, f->cluster, p / cb, &c);
+		if (ret)
+			return ret;
 		uint32_t chunk = within & ~(FAT_BUF - 1);
 		uint32_t n = (cb - chunk < FAT_BUF ? cb - chunk : FAT_BUF) / EMMC_BLOCK;
 		const uint8_t *src;
-		if ((r = cached(fs, cluster_lba(fs, c) + chunk / EMMC_BLOCK, n, &src)))
-			return r;
+		if ((ret = cached(fs, cluster_lba(fs, c) + chunk / EMMC_BLOCK, n, &src)))
+			return ret;
 		uint32_t k = chunk + n * EMMC_BLOCK - within;
 		if (k > len - done)
 			k = len - done;
@@ -391,9 +391,9 @@ int fat_read(struct fat *fs, const struct fat_file *f, uint64_t off, void *buf, 
 		done += k;
 	}
 	if (off + len == f->size) {
-		int r = next(fs, c, &c);
-		if (r)
-			return r;
+		int ret = next(fs, c, &c);
+		if (ret)
+			return ret;
 		if (!is_eoc(fs, c))
 			return FE_CHAIN;
 	}

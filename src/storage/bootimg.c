@@ -60,18 +60,18 @@ static bool id_matches(const uint8_t *img, const struct bootimg *b)
 	uint8_t id[20], size[4];
 	mbedtls_sha1_context sha;
 	mbedtls_sha1_init(&sha);
-	int r = mbedtls_sha1_starts(&sha);
-	for (unsigned i = 0; !r && i < 4; i++) {
+	int ret = mbedtls_sha1_starts(&sha);
+	for (unsigned i = 0; !ret && i < 4; i++) {
 		for (unsigned k = 0; k < 4; k++)
 			size[k] = (uint8_t)(part[i].size >> (8 * k));
-		r = mbedtls_sha1_update(&sha, img + part[i].off, part[i].size);
-		if (!r)
-			r = mbedtls_sha1_update(&sha, size, sizeof size);
+		ret = mbedtls_sha1_update(&sha, img + part[i].off, part[i].size);
+		if (!ret)
+			ret = mbedtls_sha1_update(&sha, size, sizeof size);
 	}
-	if (!r)
-		r = mbedtls_sha1_finish(&sha, id);
+	if (!ret)
+		ret = mbedtls_sha1_finish(&sha, id);
 	mbedtls_sha1_free(&sha);
-	return !r && !memcmp(id, img + HDR_ID, sizeof id);
+	return !ret && !memcmp(id, img + HDR_ID, sizeof id);
 }
 
 const char *bootimg_check(const uint8_t *img, uint32_t len, const struct bootimg_want *want,

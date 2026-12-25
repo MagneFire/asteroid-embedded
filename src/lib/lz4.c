@@ -28,9 +28,9 @@ int lz4_block_decode(const uint8_t *in, size_t in_len, uint8_t *out, size_t out_
 	for (;;) {
 		uint8_t token = *p++;
 		size_t lit = token >> 4;
-		int r = length(&p, end, &lit);
-		if (r)
-			return r;
+		int ret = length(&p, end, &lit);
+		if (ret)
+			return ret;
 		if (lit > (size_t)(end - p))
 			return LZ4_E_TRUNCATED;
 		if (lit > out_cap - o)
@@ -47,8 +47,8 @@ int lz4_block_decode(const uint8_t *in, size_t in_len, uint8_t *out, size_t out_
 		if (!off || off > o)
 			return LZ4_E_CORRUPT;
 		size_t n = token & 15;
-		if ((r = length(&p, end, &n)))
-			return r;
+		if ((ret = length(&p, end, &n)))
+			return ret;
 		n += 4;
 		if (n > out_cap - o)
 			return LZ4_E_OVERFLOW;

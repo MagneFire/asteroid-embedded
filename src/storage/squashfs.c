@@ -160,9 +160,9 @@ static int meta_load(struct squashfs *fs, struct squashfs_mcache *c, uint64_t ad
 	uint64_t avail = fs->bytes_used - addr;
 	uint32_t n = avail < 2 + SQUASHFS_META_SIZE ? (uint32_t)avail : 2 + SQUASHFS_META_SIZE;
 	const uint8_t *p;
-	int r = raw(fs, addr, n, &p);
-	if (r)
-		return r;
+	int ret = raw(fs, addr, n, &p);
+	if (ret)
+		return ret;
 	if (n < 2)
 		return SQE_META;
 	uint32_t hdr = le16(p), size = hdr & 0x7fff;
@@ -189,9 +189,9 @@ static int meta_read(struct squashfs *fs, struct squashfs_mcache *c, uint64_t ba
 {
 	uint8_t *d = dst;
 	while (n) {
-		int r = meta_load(fs, c, base + pos->block);
-		if (r)
-			return r;
+		int ret = meta_load(fs, c, base + pos->block);
+		if (ret)
+			return ret;
 		if (pos->off > c->len)
 			return SQE_META;
 		if (pos->off == c->len) {
@@ -224,9 +224,9 @@ static int read_inode(struct squashfs *fs, uint64_t ref, struct squashfs_inode *
 	uint8_t h[16], b[40];
 	if (pos.block > UINT32_MAX || pos.off >= SQUASHFS_META_SIZE)
 		return SQE_INODE;
-	int r = iread(fs, &pos, h, sizeof h);
-	if (r)
-		return r;
+	int ret = iread(fs, &pos, h, sizeof h);
+	if (ret)
+		return ret;
 	unsigned type = le16(h);
 	uint16_t perm = le16(h + 2) & 07777;
 	memset(in, 0, sizeof *in);
@@ -238,14 +238,14 @@ static int read_inode(struct squashfs *fs, uint64_t ref, struct squashfs_inode *
 	case 1:
 		in->mode = SQUASHFS_S_IFDIR | perm;
 		if (type == 1) {
-			if ((r = iread(fs, &pos, b, 16)))
-				return r;
+			if ((ret = iread(fs, &pos, b, 16)))
+				return ret;
 			in->dir_block = le32(b);
 			in->size = le16(b + 8);
 			in->dir_off = le16(b + 10);
 		} else {
-			if ((r = iread(fs, &pos, b, 24)))
-				return r;
+			if ((ret = iread(fs, &pos, b, 24)))
+				return ret;
 			in->size = le32(b + 4);
 			in->dir_block = le32(b + 8);
 			in->dir_off = le16(b + 18);
@@ -256,15 +256,15 @@ static int read_inode(struct squashfs *fs, uint64_t ref, struct squashfs_inode *
 	case 2:
 		in->mode = SQUASHFS_S_IFREG | perm;
 		if (type == 2) {
-			if ((r = iread(fs, &pos, b, 16)))
-				return r;
+			if ((ret = iread(fs, &pos, b, 16)))
+				return ret;
 			in->start = le32(b);
 			in->frag = le32(b + 4);
 			in->frag_off = le32(b + 8);
 			in->size = le32(b + 12);
 		} else {
-			if ((r = iread(fs, &pos, b, 40)))
-				return r;
+			if ((ret = iread(fs, &pos, b, 40)))
+				return ret;
 			in->start = le64(b);
 			in->size = le64(b + 8);
 			in->frag = le32(b + 28);
@@ -273,8 +273,8 @@ static int read_inode(struct squashfs *fs, uint64_t ref, struct squashfs_inode *
 		break;
 	case 3:
 		in->mode = SQUASHFS_S_IFLNK | perm;
-		if ((r = iread(fs, &pos, b, 8)))
-			return r;
+		if ((ret = iread(fs, &pos, b, 8)))
+			return ret;
 		in->size = le32(b + 4);
 		break;
 	case 4:
@@ -318,9 +318,9 @@ static int dir_scan(struct squashfs *fs, const struct squashfs_inode *dir, dent_
 	while (left) {
 		if (left < sizeof h)
 			return SQE_DIRENT;
-		int r = dread(fs, &pos, h, sizeof h);
-		if (r)
-			return r;
+		int ret = dread(fs, &pos, h, sizeof h);
+		if (ret)
+			return ret;
 		left -= sizeof h;
 		uint32_t count = le32(h) + 1, start = le32(h + 4), base = le32(h + 8);
 		if (count > 256)
@@ -328,19 +328,19 @@ static int dir_scan(struct squashfs *fs, const struct squashfs_inode *dir, dent_
 		for (; count; count--) {
 			if (left < sizeof e)
 				return SQE_DIRENT;
-			if ((r = dread(fs, &pos, e, sizeof e)))
-				return r;
+			if ((ret = dread(fs, &pos, e, sizeof e)))
+				return ret;
 			left -= sizeof e;
 			unsigned nlen = le16(e + 6) + 1u, off = le16(e);
 			if (nlen > sizeof name || left < nlen || off >= SQUASHFS_META_SIZE)
 				return SQE_DIRENT;
-			if ((r = dread(fs, &pos, name, nlen)))
-				return r;
+			if ((ret = dread(fs, &pos, name, nlen)))
+				return ret;
 			left -= nlen;
 			uint32_t ino = base + (uint32_t)(int32_t)(int16_t)le16(e + 2);
-			if ((r = fn(name, nlen, ino, dirent_type(le16(e + 4)),
-				    (uint64_t)start << 16 | off, ctx)))
-				return r;
+			if ((ret = fn(name, nlen, ino, dirent_type(le16(e + 4)),
+				      (uint64_t)start << 16 | off, ctx)))
+				return ret;
 		}
 	}
 	return 0;
@@ -366,10 +366,10 @@ static int dir_find(struct squashfs *fs, const struct squashfs_inode *dir, const
 		    size_t len, uint64_t *ref)
 {
 	struct find f = { name, len, 0 };
-	int r = dir_scan(fs, dir, find_fn, &f);
-	if (r < 0)
-		return r;
-	if (!r)
+	int ret = dir_scan(fs, dir, find_fn, &f);
+	if (ret < 0)
+		return ret;
+	if (!ret)
 		return SQE_NOENT;
 	*ref = f.ref;
 	return 0;
@@ -405,9 +405,9 @@ int squashfs_readlink(struct squashfs *fs, const struct squashfs_inode *in, char
 	if (in->size >= cap)
 		return SQE_TOOBIG;
 	struct mpos pos = { in->list_block, in->list_off };
-	int r = iread(fs, &pos, buf, (uint32_t)in->size);
-	if (r)
-		return r;
+	int ret = iread(fs, &pos, buf, (uint32_t)in->size);
+	if (ret)
+		return ret;
 	buf[in->size] = 0;
 	return (int)in->size;
 }
@@ -435,8 +435,8 @@ static int resolve(struct squashfs *fs, const char *path, bool follow_last,
 	const char *p = rest;
 	stack[0] = fs->root;
 	struct squashfs_inode cur;
-	int r = read_inode(fs, fs->root, &cur);
-	while (!r) {
+	int ret = read_inode(fs, fs->root, &cur);
+	while (!ret) {
 		while (*p == '/')
 			p++;
 		if (!*p)
@@ -450,13 +450,13 @@ static int resolve(struct squashfs *fs, const char *path, bool follow_last,
 		if (clen == 2 && c[0] == '.' && c[1] == '.') {
 			if (depth)
 				depth--;
-			r = read_inode(fs, stack[depth], &cur);
+			ret = read_inode(fs, stack[depth], &cur);
 			continue;
 		}
 		uint64_t ref;
 		if (clen > 255)
 			return SQE_NAMETOOLONG;
-		if ((r = dir_find(fs, &cur, c, clen, &ref)) || (r = read_inode(fs, ref, &cur)))
+		if ((ret = dir_find(fs, &cur, c, clen, &ref)) || (ret = read_inode(fs, ref, &cur)))
 			break;
 		const char *q = p;
 		while (*q == '/')
@@ -484,7 +484,7 @@ static int resolve(struct squashfs *fs, const char *path, bool follow_last,
 			if (rest[0] == '/')
 				depth = 0;
 			p = rest;
-			r = read_inode(fs, stack[depth], &cur);
+			ret = read_inode(fs, stack[depth], &cur);
 		} else if (kind == SQUASHFS_S_IFDIR) {
 			if (depth + 1 >= MAX_DEPTH)
 				return SQE_DEPTH;
@@ -493,8 +493,8 @@ static int resolve(struct squashfs *fs, const char *path, bool follow_last,
 			return SQE_NOTDIR;
 		}
 	}
-	if (r)
-		return r;
+	if (ret)
+		return ret;
 	*in = cur;
 	return 0;
 }
@@ -516,9 +516,9 @@ static int decode_block(struct squashfs *fs, uint64_t disk, uint32_t word, uint8
 	const uint8_t *p;
 	if (csize > fs->block_size)
 		return SQE_BLOCK;
-	int r = raw(fs, disk, csize, &p);
-	if (r)
-		return r;
+	int ret = raw(fs, disk, csize, &p);
+	if (ret)
+		return ret;
 	if (word & UNCOMPRESSED_BLOCK) {
 		if (csize > cap)
 			return SQE_BLOCK;
@@ -541,9 +541,9 @@ static int cached_block(struct squashfs *fs, uint64_t disk, uint32_t word, uint3
 		return 0;
 	fs->blk_valid = false;
 	uint32_t len;
-	int r = decode_block(fs, disk, word, fs->blk, fs->block_size, &len);
-	if (r)
-		return r;
+	int ret = decode_block(fs, disk, word, fs->blk, fs->block_size, &len);
+	if (ret)
+		return ret;
 	if (exact && len != want)
 		return SQE_BLOCK;
 	fs->blk_addr = disk;
@@ -557,13 +557,13 @@ static int fragment_entry(struct squashfs *fs, uint32_t idx, uint64_t *disk, uin
 	if (idx >= fs->fragments)
 		return SQE_FRAGMENT;
 	const uint8_t *p;
-	int r = raw(fs, fs->frag_table + 8ull * (idx / FRAGS_PER_BLOCK), 8, &p);
-	if (r)
-		return r;
+	int ret = raw(fs, fs->frag_table + 8ull * (idx / FRAGS_PER_BLOCK), 8, &p);
+	if (ret)
+		return ret;
 	struct mpos pos = { le64(p), (idx % FRAGS_PER_BLOCK) * 16 };
 	uint8_t e[16];
-	if ((r = meta_read(fs, &fs->frag_cache, 0, &pos, e, sizeof e)))
-		return r;
+	if ((ret = meta_read(fs, &fs->frag_cache, 0, &pos, e, sizeof e)))
+		return ret;
 	*disk = le64(e);
 	*word = le32(e + 8);
 	return 0;
@@ -575,11 +575,11 @@ static int read_tail(struct squashfs *fs, const struct squashfs_inode *in, uint6
 	uint64_t tail = in->size / fs->block_size * fs->block_size;
 	uint64_t disk;
 	uint32_t word;
-	int r = fragment_entry(fs, in->frag, &disk, &word);
-	if (r)
-		return r;
-	if ((r = cached_block(fs, disk, word, 0, false)))
-		return r;
+	int ret = fragment_entry(fs, in->frag, &disk, &word);
+	if (ret)
+		return ret;
+	if ((ret = cached_block(fs, disk, word, 0, false)))
+		return ret;
 	if (in->frag_off > fs->blk_len || in->size - tail > fs->blk_len - in->frag_off)
 		return SQE_FRAGMENT;
 	memcpy(dst, fs->blk + in->frag_off + (from - tail), to - from);
@@ -603,9 +603,9 @@ int squashfs_read(struct squashfs *fs, const struct squashfs_inode *in, uint64_t
 	struct mpos pos = { in->list_block, in->list_off };
 	for (uint64_t i = 0; i < nblocks && i * bs < end; i++) {
 		uint8_t w[4];
-		int r = iread(fs, &pos, w, sizeof w);
-		if (r)
-			return r;
+		int ret = iread(fs, &pos, w, sizeof w);
+		if (ret)
+			return ret;
 		uint32_t word = le32(w), csize = word & (UNCOMPRESSED_BLOCK - 1);
 		uint64_t lstart = i * bs, lend = in->size - lstart < bs ? in->size : lstart + bs;
 		uint32_t want = (uint32_t)(lend - lstart);
@@ -616,13 +616,13 @@ int squashfs_read(struct squashfs *fs, const struct squashfs_inode *in, uint64_t
 				memset(d, 0, to - from);
 			} else if (from == lstart && to == lend) {
 				uint32_t got;
-				if ((r = decode_block(fs, disk, word, d, want, &got)))
-					return r;
+				if ((ret = decode_block(fs, disk, word, d, want, &got)))
+					return ret;
 				if (got != want)
 					return SQE_BLOCK;
 			} else {
-				if ((r = cached_block(fs, disk, word, want, true)))
-					return r;
+				if ((ret = cached_block(fs, disk, word, want, true)))
+					return ret;
 				memcpy(d, fs->blk + (from - lstart), to - from);
 			}
 		}
@@ -631,9 +631,9 @@ int squashfs_read(struct squashfs *fs, const struct squashfs_inode *in, uint64_t
 	uint64_t tail = nblocks * bs;
 	if (in->frag != NO_FRAGMENT && end > tail && in->size > tail) {
 		uint64_t from = off > tail ? off : tail;
-		int r = read_tail(fs, in, from, end, dst + (from - off));
-		if (r)
-			return r;
+		int ret = read_tail(fs, in, from, end, dst + (from - off));
+		if (ret)
+			return ret;
 	}
 	return (int)len;
 }
@@ -641,17 +641,17 @@ int squashfs_read(struct squashfs *fs, const struct squashfs_inode *in, uint64_t
 int squashfs_read_file(struct squashfs *fs, const char *path, void *buf, uint32_t cap)
 {
 	struct squashfs_inode in;
-	int r = squashfs_lookup(fs, path, &in);
-	if (r)
-		return r;
+	int ret = squashfs_lookup(fs, path, &in);
+	if (ret)
+		return ret;
 	if ((in.mode & SQUASHFS_S_IFMT) != SQUASHFS_S_IFREG)
 		return SQE_NOTREG;
 	if (in.size > cap)
 		return SQE_TOOBIG;
-	r = squashfs_read(fs, &in, 0, buf, (uint32_t)in.size);
-	if (r >= 0 && (uint64_t)r != in.size)
+	ret = squashfs_read(fs, &in, 0, buf, (uint32_t)in.size);
+	if (ret >= 0 && (uint64_t)ret != in.size)
 		return SQE_SHORT;
-	return r;
+	return ret;
 }
 
 int squashfs_open_lba(struct squashfs *fs, const char *name, uint32_t first_lba, uint32_t sectors)
@@ -664,9 +664,9 @@ int squashfs_open_lba(struct squashfs *fs, const char *name, uint32_t first_lba,
 	fs->bytes = fs->bytes_used = (uint64_t)sectors * EMMC_BLOCK;
 	fs->inode_cache.valid = fs->dir_cache.valid = fs->frag_cache.valid = fs->blk_valid = false;
 	fs->compressor = 0;
-	int r = raw(fs, 0, SB_SIZE, &sb);
-	if (r)
-		return r;
+	int ret = raw(fs, 0, SB_SIZE, &sb);
+	if (ret)
+		return ret;
 	if (le32(sb) != SQUASHFS_MAGIC)
 		return SQE_MAGIC;
 	if (le16(sb + 28) != 4 || le16(sb + 30) != 0)
@@ -690,7 +690,7 @@ int squashfs_open_lba(struct squashfs *fs, const char *name, uint32_t first_lba,
 	if (fs->inode_table >= fs->bytes_used || fs->dir_table >= fs->bytes_used ||
 	    (fs->fragments && fs->frag_table >= fs->bytes_used))
 		return SQE_RANGE;
-	if ((r = read_inode(fs, fs->root, &root)))
-		return r;
+	if ((ret = read_inode(fs, fs->root, &root)))
+		return ret;
 	return (root.mode & SQUASHFS_S_IFMT) == SQUASHFS_S_IFDIR ? 0 : SQE_NOTDIR;
 }

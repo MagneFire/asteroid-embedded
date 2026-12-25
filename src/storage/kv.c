@@ -63,9 +63,9 @@ static bool slot_valid(const uint8_t *s, uint32_t *sq, uint32_t *n)
 
 int kv_load(void)
 {
-	int r = store_open();
-	if (r)
-		return r;
+	int ret = store_open();
+	if (ret)
+		return ret;
 	uint32_t sq[2], n[2];
 	bool ok[2];
 	const uint8_t *slot[2];
@@ -73,8 +73,8 @@ int kv_load(void)
 		slot[i] = store_map(i * KV_SLOT_SIZE);
 		if (!slot[i]) {
 			uint8_t *to = i ? chk : img;
-			if ((r = store_read(i * KV_SLOT_SIZE, to, KV_SLOT_SIZE)))
-				return r;
+			if ((ret = store_read(i * KV_SLOT_SIZE, to, KV_SLOT_SIZE)))
+				return ret;
 			slot[i] = to;
 		}
 		ok[i] = slot_valid(slot[i], &sq[i], &n[i]);
@@ -161,17 +161,17 @@ static int commit(void)
 	wr32(img + 20, slot_crc(img, len));
 	uint32_t bytes = (KV_HDR + len + EMMC_BLOCK - 1) & ~(EMMC_BLOCK - 1);
 	memset(img + KV_HDR + len, 0, bytes - KV_HDR - len);
-	int r = store_write(next * KV_SLOT_SIZE, img, bytes);
+	int ret = store_write(next * KV_SLOT_SIZE, img, bytes);
 	const uint8_t *back = store_map((uint32_t)next * KV_SLOT_SIZE);
-	if (!r && !back) {
-		r = store_read(next * KV_SLOT_SIZE, chk, bytes);
+	if (!ret && !back) {
+		ret = store_read(next * KV_SLOT_SIZE, chk, bytes);
 		back = chk;
 	}
-	if (!r && memcmp(back, img, bytes))
-		r = -20;
-	if (r) {
-		log_printf("kv: commit to slot %d failed: %d\n", next, r);
-		return r;
+	if (!ret && memcmp(back, img, bytes))
+		ret = -20;
+	if (ret) {
+		log_printf("kv: commit to slot %d failed: %d\n", next, ret);
+		return ret;
 	}
 	cur = next;
 	seq++;
@@ -223,8 +223,8 @@ int kv_set(const char *key, const void *val, unsigned vlen)
 	memcpy(p + 4, key, kl);
 	memcpy(p + 4 + kl, val, vlen);
 	len += 4 + (uint32_t)kl + vlen;
-	int r = commit();
-	return done(r ? reload_after_failure(r) : 0);
+	int ret = commit();
+	return done(ret ? reload_after_failure(ret) : 0);
 }
 
 int kv_del(const char *key)
@@ -241,8 +241,8 @@ int kv_del(const char *key)
 	changing = true;
 	memmove(img + KV_HDR + at, img + KV_HDR + at + rec, len - at - rec);
 	len -= rec;
-	int r = commit();
-	return done(r ? reload_after_failure(r) : 0);
+	int ret = commit();
+	return done(ret ? reload_after_failure(ret) : 0);
 }
 
 /* Every record but the keys in keep goes, written to both slots. The
@@ -273,8 +273,8 @@ int kv_wipe(const char *const *keep, unsigned n)
 			len -= rec;
 		}
 	}
-	int r = commit();
-	if (r)
-		return done(reload_after_failure(r));
+	int ret = commit();
+	if (ret)
+		return done(reload_after_failure(ret));
 	return done(commit() ? reload_after_failure(1) : 0);
 }

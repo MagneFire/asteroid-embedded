@@ -79,17 +79,17 @@ int store_open(void)
 	if (store.open && emmc_card()->ready && emmc_card()->generation == store_gen)
 		return 0;
 	memset(&store, 0, sizeof store);
-	int r;
-	if (!emmc_card()->ready && (r = emmc_init(true)))
-		return r;
-	if (!emmc_part_count() && (r = emmc_part_scan()))
-		return r;
-	r = resolve_partition();
-	if (r) {
+	int ret;
+	if (!emmc_card()->ready && (ret = emmc_init(true)))
+		return ret;
+	if (!emmc_part_count() && (ret = emmc_part_scan()))
+		return ret;
+	ret = resolve_partition();
+	if (ret) {
 		store.nsegs = 0;
 		log_printf("storage: no store in %s: %s\n", store.part ? store.part : "-",
 			   store.why);
-		return r;
+		return ret;
 	}
 	store.open = true;
 	store_gen = emmc_card()->generation;
@@ -130,10 +130,10 @@ static int store_io(uint32_t off, void *buf, uint32_t len, bool write)
 			continue;
 		uint32_t k = end - off < len ? end - off : len;
 		uint32_t lba = s->lba + (off - s->off) / EMMC_BLOCK;
-		int r = write ? emmc_write(lba, k / EMMC_BLOCK, p) :
-				emmc_read(lba, k / EMMC_BLOCK, p);
-		if (r)
-			return r;
+		int ret = write ? emmc_write(lba, k / EMMC_BLOCK, p) :
+				  emmc_read(lba, k / EMMC_BLOCK, p);
+		if (ret)
+			return ret;
 		p += k;
 		off += k;
 		len -= k;

@@ -140,29 +140,29 @@ static int attach(struct swd_dp *d)
 	idle(d);
 	d->select = d->csw = ~0u;
 	d->resync = false;
-	int r = dp_read(d, DP_DPIDR, &d->dpidr);
-	if (!r)
-		r = dp_write(d, DP_ABORT, ABORT_CLEAR);
-	if (!r)
-		r = dp_write(d, DP_SELECT, 0);
-	if (!r)
+	int ret = dp_read(d, DP_DPIDR, &d->dpidr);
+	if (!ret)
+		ret = dp_write(d, DP_ABORT, ABORT_CLEAR);
+	if (!ret)
+		ret = dp_write(d, DP_SELECT, 0);
+	if (!ret)
 		d->select = 0;
-	return r;
+	return ret;
 }
 
 static int power_up(struct swd_dp *d)
 {
 	const uint32_t ack = CDBGPWRUPACK | CSYSPWRUPACK;
-	int r = dp_write(d, DP_CTRL, CDBGPWRUPREQ | CSYSPWRUPREQ);
-	for (int i = 0; !r; i++) {
+	int ret = dp_write(d, DP_CTRL, CDBGPWRUPREQ | CSYSPWRUPREQ);
+	for (int i = 0; !ret; i++) {
 		uint32_t v;
-		if ((r = dp_read(d, DP_CTRL, &v)) || (v & ack) == ack)
+		if ((ret = dp_read(d, DP_CTRL, &v)) || (v & ack) == ack)
 			break;
 		if (i == 100)
 			return SWD_DP_LINK;
 		d->pins->sleep_us(d->pins->ctx, 1000);
 	}
-	return r;
+	return ret;
 }
 
 static int begin(struct swd_dp *d)
@@ -171,16 +171,16 @@ static int begin(struct swd_dp *d)
 	if (!d->up)
 		return SWD_DP_LINK;
 	if (d->resync) {
-		int r = attach(d);
-		if (!r)
-			r = power_up(d);
-		if (r)
-			return r;
+		int ret = attach(d);
+		if (!ret)
+			ret = power_up(d);
+		if (ret)
+			return ret;
 	}
 	if (d->csw != CSW_WORD_INC) {
-		int r = ap_write(d, AP_CSW, CSW_WORD_INC);
-		if (r)
-			return r;
+		int ret = ap_write(d, AP_CSW, CSW_WORD_INC);
+		if (ret)
+			return ret;
 		d->csw = CSW_WORD_INC;
 	}
 	return 0;
@@ -199,13 +199,13 @@ int swd_dp_connect(struct swd_dp *d, const struct swd_pins *p)
 	d->pins = p;
 	d->wait_us = wait_us;
 	d->start_us = p->now_us(p->ctx);
-	int r = attach(d);
-	if (!r)
-		r = power_up(d);
-	d->up = !r;
-	if (!r)
-		r = begin(d);
-	return end(d, r);
+	int ret = attach(d);
+	if (!ret)
+		ret = power_up(d);
+	d->up = !ret;
+	if (!ret)
+		ret = begin(d);
+	return end(d, ret);
 }
 
 void swd_dp_disconnect(struct swd_dp *d)
@@ -229,14 +229,14 @@ static uint32_t run_len(uint32_t addr, uint32_t n)
 static int read_run(struct swd_dp *d, uint32_t addr, uint32_t *buf, uint32_t n)
 {
 	uint32_t v;
-	int r = ap_write(d, AP_TAR, addr);
-	if (!r)
-		r = xfer(d, true, true, AP_DRW, &v);
-	for (uint32_t i = 1; !r && i < n; i++)
-		r = xfer(d, true, true, AP_DRW, &buf[i - 1]);
-	if (!r)
-		r = dp_read(d, DP_RDBUFF, &buf[n - 1]);
-	return r;
+	int ret = ap_write(d, AP_TAR, addr);
+	if (!ret)
+		ret = xfer(d, true, true, AP_DRW, &v);
+	for (uint32_t i = 1; !ret && i < n; i++)
+		ret = xfer(d, true, true, AP_DRW, &buf[i - 1]);
+	if (!ret)
+		ret = dp_read(d, DP_RDBUFF, &buf[n - 1]);
+	return ret;
 }
 
 /* A write is only known to have landed once a later access is
@@ -244,46 +244,46 @@ static int read_run(struct swd_dp *d, uint32_t addr, uint32_t *buf, uint32_t n)
 static int write_run(struct swd_dp *d, uint32_t addr, const uint32_t *buf, uint32_t n)
 {
 	uint32_t v;
-	int r = ap_write(d, AP_TAR, addr);
-	for (uint32_t i = 0; !r && i < n; i++)
-		r = ap_write(d, AP_DRW, buf[i]);
-	if (!r)
-		r = dp_read(d, DP_RDBUFF, &v);
-	return r;
+	int ret = ap_write(d, AP_TAR, addr);
+	for (uint32_t i = 0; !ret && i < n; i++)
+		ret = ap_write(d, AP_DRW, buf[i]);
+	if (!ret)
+		ret = dp_read(d, DP_RDBUFF, &v);
+	return ret;
 }
 
 int swd_dp_read_block(struct swd_dp *d, uint32_t addr, uint32_t *buf, uint32_t words)
 {
 	if (addr & 3)
 		return SWD_DP_ALIGN;
-	int r = begin(d);
-	while (!r && words) {
+	int ret = begin(d);
+	while (!ret && words) {
 		uint32_t n = run_len(addr, words);
-		r = read_run(d, addr, buf, n);
+		ret = read_run(d, addr, buf, n);
 		addr += 4 * n;
 		buf += n;
 		words -= n;
-		if (!r && words)
+		if (!ret && words)
 			d->pins->sleep_us(d->pins->ctx, 0);
 	}
-	return end(d, r);
+	return end(d, ret);
 }
 
 int swd_dp_write_block(struct swd_dp *d, uint32_t addr, const uint32_t *buf, uint32_t words)
 {
 	if (addr & 3)
 		return SWD_DP_ALIGN;
-	int r = begin(d);
-	while (!r && words) {
+	int ret = begin(d);
+	while (!ret && words) {
 		uint32_t n = run_len(addr, words);
-		r = write_run(d, addr, buf, n);
+		ret = write_run(d, addr, buf, n);
 		addr += 4 * n;
 		buf += n;
 		words -= n;
-		if (!r && words)
+		if (!ret && words)
 			d->pins->sleep_us(d->pins->ctx, 0);
 	}
-	return end(d, r);
+	return end(d, ret);
 }
 
 int swd_dp_read(struct swd_dp *d, uint32_t addr, uint32_t *v)

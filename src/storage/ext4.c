@@ -126,9 +126,9 @@ static int walk(struct ext4 *fs, uint64_t off, uint64_t len, bool strict, ext4_s
 		    lblk >= fs->cache.lblk + fs->cache.count) {
 			uint64_t pblk, count;
 			uint32_t flags;
-			int r = ext4_map(p, &fs->backing, lblk, &pblk, &count, &flags);
-			if (r)
-				return r;
+			int ret = ext4_map(p, &fs->backing, lblk, &pblk, &count, &flags);
+			if (ret)
+				return ret;
 			fs->cache.lblk = lblk;
 			fs->cache.pblk = pblk;
 			fs->cache.count = count;
@@ -138,17 +138,17 @@ static int walk(struct ext4 *fs, uint64_t off, uint64_t len, bool strict, ext4_s
 		uint64_t skip = lblk - fs->cache.lblk;
 		uint64_t avail = (fs->cache.count - skip) * p->block_size - within;
 		uint64_t k = len < avail ? len : avail;
-		int r;
+		int ret;
 		if (fs->cache.flags & (EXT4_MAP_HOLE | EXT4_MAP_UNWRITTEN)) {
 			if (strict)
 				return E_HOLE;
-			r = fn(UINT32_MAX, (uint32_t)(k / EMMC_BLOCK), buf_off, ctx);
+			ret = fn(UINT32_MAX, (uint32_t)(k / EMMC_BLOCK), buf_off, ctx);
 		} else {
-			r = walk(p, (fs->cache.pblk + skip) * p->block_size + within, k, strict, fn,
-				 ctx, buf_off, level + 1);
+			ret = walk(p, (fs->cache.pblk + skip) * p->block_size + within, k, strict,
+				   fn, ctx, buf_off, level + 1);
 		}
-		if (r)
-			return r;
+		if (ret)
+			return ret;
 		off += k;
 		len -= k;
 		buf_off += (uint32_t)k;
@@ -179,9 +179,9 @@ static int vol_read(struct ext4 *fs, uint64_t off, uint32_t len, void *buf)
 static int open_common(struct ext4 *fs)
 {
 	uint8_t sb[1024];
-	int r = vol_read(fs, SB_OFFSET, sizeof sb, sb);
-	if (r)
-		return r;
+	int ret = vol_read(fs, SB_OFFSET, sizeof sb, sb);
+	if (ret)
+		return ret;
 	if (le16(sb + 0x38) != EXT4_MAGIC)
 		return E_MAGIC;
 	uint32_t log = le32(sb + 0x18);
@@ -242,16 +242,16 @@ int ext4_read_inode(struct ext4 *fs, uint32_t ino, struct ext4_inode *in)
 	uint8_t s[EMMC_BLOCK];
 	uint64_t d = (uint64_t)(fs->first_data_block + 1) * fs->block_size +
 		     (uint64_t)group * fs->desc_size;
-	int r = vol_read(fs, d & ~(uint64_t)(EMMC_BLOCK - 1), EMMC_BLOCK, s);
-	if (r)
-		return r;
+	int ret = vol_read(fs, d & ~(uint64_t)(EMMC_BLOCK - 1), EMMC_BLOCK, s);
+	if (ret)
+		return ret;
 	const uint8_t *g = s + (d & (EMMC_BLOCK - 1));
 	uint64_t table = le32(g + 8);
 	if (fs->desc_size >= 64)
 		table |= (uint64_t)le32(g + 0x28) << 32;
 	uint64_t at = table * fs->block_size + (uint64_t)index * fs->inode_size;
-	if ((r = vol_read(fs, at & ~(uint64_t)(EMMC_BLOCK - 1), EMMC_BLOCK, s)))
-		return r;
+	if ((ret = vol_read(fs, at & ~(uint64_t)(EMMC_BLOCK - 1), EMMC_BLOCK, s)))
+		return ret;
 	const uint8_t *p = s + (at & (EMMC_BLOCK - 1));
 	in->ino = ino;
 	in->mode = le16(p + 0x00);
@@ -298,9 +298,9 @@ static int map_blocks(struct ext4 *fs, const struct ext4_inode *in, uint64_t lbl
 	}
 	for (; level && b; level--) {
 		span /= per;
-		int r = vol_read(fs, (uint64_t)b * fs->block_size, fs->block_size, fs->node);
-		if (r)
-			return r;
+		int ret = vol_read(fs, (uint64_t)b * fs->block_size, fs->block_size, fs->node);
+		if (ret)
+			return ret;
 		b = le32(fs->node + 4 * (lblk / span));
 		lblk %= span;
 	}
@@ -313,9 +313,9 @@ static int map_blocks(struct ext4 *fs, const struct ext4_inode *in, uint64_t lbl
 int ext4_map(struct ext4 *fs, const struct ext4_inode *in, uint64_t lblk, uint64_t *pblk,
 	     uint64_t *count, uint32_t *flags)
 {
-	int r = check_readable(in);
-	if (r)
-		return r;
+	int ret = check_readable(in);
+	if (ret)
+		return ret;
 	if (!(in->flags & FL_EXTENTS))
 		return map_blocks(fs, in, lblk, pblk, count, flags);
 	const uint8_t *n = in->iblock;
@@ -347,8 +347,8 @@ int ext4_map(struct ext4 *fs, const struct ext4_inode *in, uint64_t lblk, uint64
 		}
 		const uint8_t *e = n + 12 + pick * 12;
 		uint64_t child = le32(e + 4) | (uint64_t)le16(e + 8) << 32;
-		if ((r = vol_read(fs, child * fs->block_size, fs->block_size, fs->node)))
-			return r;
+		if ((ret = vol_read(fs, child * fs->block_size, fs->block_size, fs->node)))
+			return ret;
 		n = fs->node;
 		size = fs->block_size;
 	}
@@ -391,17 +391,17 @@ int ext4_read(struct ext4 *fs, const struct ext4_inode *in, uint64_t off, void *
 	while (done < len) {
 		uint64_t lblk = (off + done) / fs->block_size, pblk, count;
 		uint32_t within = (uint32_t)((off + done) % fs->block_size), flags;
-		int r = ext4_map(fs, in, lblk, &pblk, &count, &flags);
-		if (r)
-			return r;
+		int ret = ext4_map(fs, in, lblk, &pblk, &count, &flags);
+		if (ret)
+			return ret;
 		uint32_t k = fs->block_size - within;
 		if (k > len - done)
 			k = len - done;
 		if (flags) {
 			memset(out + done, 0, k);
 		} else {
-			if ((r = vol_read(fs, pblk * fs->block_size, fs->block_size, fs->blk)))
-				return r;
+			if ((ret = vol_read(fs, pblk * fs->block_size, fs->block_size, fs->blk)))
+				return ret;
 			memcpy(out + done, fs->blk + within, k);
 		}
 		done += k;
@@ -422,15 +422,15 @@ static int scan_dir(struct ext4 *fs, const struct ext4_inode *dir, dirent_fn fn,
 	for (uint64_t lblk = 0; lblk < nblocks; lblk++) {
 		uint64_t pblk, count;
 		uint32_t flags;
-		int r = ext4_map(fs, dir, lblk, &pblk, &count, &flags);
-		if (r)
-			return r;
+		int ret = ext4_map(fs, dir, lblk, &pblk, &count, &flags);
+		if (ret)
+			return ret;
 		if (flags) {
 			lblk += count - 1;
 			continue;
 		}
-		if ((r = vol_read(fs, pblk * fs->block_size, fs->block_size, fs->blk)))
-			return r;
+		if ((ret = vol_read(fs, pblk * fs->block_size, fs->block_size, fs->blk)))
+			return ret;
 		for (uint32_t o = 0; o + 8 <= fs->block_size;) {
 			const uint8_t *d = fs->blk + o;
 			uint32_t ino = le32(d);
@@ -472,10 +472,10 @@ static int read_symlink(struct ext4 *fs, const struct ext4_inode *in, char *buf,
 	if (!(in->flags & (FL_EXTENTS | FL_INLINE_DATA)) && n < sizeof in->iblock) {
 		memcpy(buf, in->iblock, n);
 	} else {
-		int r = ext4_read(fs, in, 0, buf, n);
-		if (r < 0)
-			return r;
-		if ((unsigned)r != n)
+		int ret = ext4_read(fs, in, 0, buf, n);
+		if (ret < 0)
+			return ret;
+		if ((unsigned)ret != n)
 			return E_SYMLINK;
 	}
 	buf[n] = 0;
@@ -491,9 +491,9 @@ int ext4_lookup(struct ext4 *fs, const char *path, struct ext4_inode *in)
 		return E_NOENT;
 	memcpy(buf[cur], path, pl + 1);
 	struct ext4_inode dir;
-	int r = ext4_read_inode(fs, ROOT_INO, &dir);
-	if (r)
-		return r;
+	int ret = ext4_read_inode(fs, ROOT_INO, &dir);
+	if (ret)
+		return ret;
 	const char *p = buf[cur];
 	for (;;) {
 		while (*p == '/')
@@ -510,19 +510,19 @@ int ext4_lookup(struct ext4 *fs, const char *path, struct ext4_inode *in)
 			p = e;
 			continue;
 		}
-		if ((r = scan_dir(fs, &dir, find_fn, &f)))
-			return r;
+		if ((ret = scan_dir(fs, &dir, find_fn, &f)))
+			return ret;
 		if (!f.ino)
 			return E_NOENT;
 		struct ext4_inode next;
-		if ((r = ext4_read_inode(fs, f.ino, &next)))
-			return r;
+		if ((ret = ext4_read_inode(fs, f.ino, &next)))
+			return ret;
 		if ((next.mode & EXT4_S_IFMT) == EXT4_S_IFLNK) {
 			if (++links > 8)
 				return E_LOOP;
 			char target[256];
-			if ((r = read_symlink(fs, &next, target, sizeof target)))
-				return r;
+			if ((ret = read_symlink(fs, &next, target, sizeof target)))
+				return ret;
 			size_t tl = strlen(target), rl = strlen(e);
 			if (tl + rl + 1 >= sizeof buf[0])
 				return E_SYMLINK;
@@ -531,8 +531,8 @@ int ext4_lookup(struct ext4 *fs, const char *path, struct ext4_inode *in)
 			memcpy(buf[other] + tl, e, rl + 1);
 			cur = other;
 			p = buf[cur];
-			if (*p == '/' && (r = ext4_read_inode(fs, ROOT_INO, &dir)))
-				return r;
+			if (*p == '/' && (ret = ext4_read_inode(fs, ROOT_INO, &dir)))
+				return ret;
 			continue;
 		}
 		dir = next;

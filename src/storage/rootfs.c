@@ -22,18 +22,18 @@ int storage_mount(void)
 	if (mounted && emmc_card()->ready && emmc_card()->generation == mounted_gen)
 		return 0;
 	mounted = false;
-	int r = 0;
-	if (!emmc_card()->ready && (r = emmc_init(true)))
-		return r;
-	if (!emmc_part_count() && (r = emmc_part_scan()))
-		return r;
+	int ret = 0;
+	if (!emmc_card()->ready && (ret = emmc_init(true)))
+		return ret;
+	if (!emmc_part_count() && (ret = emmc_part_scan()))
+		return ret;
 	uint32_t first, count;
 	const char *part = board->userdata_part ? board->userdata_part : "userdata";
 	if (emmc_part_find(part, &first, &count))
 		return -30;
-	if ((r = ext4_open_lba(&userdata, part, first, count))) {
-		log_printf("storage: %s: %s\n", part, ext4_strerror(r));
-		return r;
+	if ((ret = ext4_open_lba(&userdata, part, first, count))) {
+		log_printf("storage: %s: %s\n", part, ext4_strerror(ret));
+		return ret;
 	}
 	struct ext4_inode in;
 	const char *media = exists(&userdata, "/media/0", EXT4_S_IFDIR, &in) ? "/media/0" :
@@ -45,9 +45,9 @@ int storage_mount(void)
 			exists(&userdata, path, EXT4_S_IFREG, &in) ? path :
 								     NULL;
 	if (p) {
-		if ((r = ext4_open_file(&loopfs, "rootfs", &userdata, &in))) {
-			log_printf("storage: %s: %s\n", p, ext4_strerror(r));
-			return r;
+		if ((ret = ext4_open_file(&loopfs, "rootfs", &userdata, &in))) {
+			log_printf("storage: %s: %s\n", p, ext4_strerror(ret));
+			return ret;
 		}
 		root = &loopfs;
 		snprintf(where, sizeof where, "%s:%s", part, p);

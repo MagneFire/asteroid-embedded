@@ -49,12 +49,12 @@ int store_write(uint32_t off, const void *buf, uint32_t len)
 		return -3;
 	for (uint32_t done = 0; done < len || done == 0;) {
 		uint32_t k = len - done < FLASH_PAGE ? len - done : FLASH_PAGE;
-		int r = flash_erase_page(STORE_FLASH_BASE + off + done);
-		if (!r && k)
-			r = flash_program(STORE_FLASH_BASE + off + done,
-					  (const uint32_t *)((const uint8_t *)buf + done), k / 4);
-		if (r)
-			return r;
+		int ret = flash_erase_page(STORE_FLASH_BASE + off + done);
+		if (!ret && k)
+			ret = flash_program(STORE_FLASH_BASE + off + done,
+					    (const uint32_t *)((const uint8_t *)buf + done), k / 4);
+		if (ret)
+			return ret;
 		done += FLASH_PAGE;
 		if (!len)
 			break;

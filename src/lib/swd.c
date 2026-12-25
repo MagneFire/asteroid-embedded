@@ -224,9 +224,9 @@ static int halt_outside_rom(const struct swd_link *l)
 
 int swd_take(const struct swd_link *l)
 {
-	int r = halt_outside_rom(l);
-	if (r)
-		return r;
+	int ret = halt_outside_rom(l);
+	if (ret)
+		return ret;
 	/* The watchdog runs on in a halt and would reset the chip midway.
 	 * A locked one takes no write, so it is read back. */
 	uint32_t wdt;
@@ -267,22 +267,22 @@ int swd_reset_halt(const struct swd_link *l)
 	if (swd_write(l, DHCSR, DBGKEY | C_DEBUGEN | C_HALT) || swd_read(l, BOOTLDR, &boot))
 		return -1;
 	bool secure = (boot & BOOTLDR_SECURE) == SECURE_ENABLED;
-	int r;
+	int ret;
 	if (secure)
-		r = swd_read(l, SCRATCH0, &v) || swd_write(l, SCRATCH0, v | SCRATCH0_HALT);
+		ret = swd_read(l, SCRATCH0, &v) || swd_write(l, SCRATCH0, v | SCRATCH0_HALT);
 	else
-		r = vector_catch(l, VC_CORERESET, 0);
-	if (r || swd_write(l, AIRCR, AIRCR_RESET))
+		ret = vector_catch(l, VC_CORERESET, 0);
+	if (ret || swd_write(l, AIRCR, AIRCR_RESET))
 		return -1;
 	l->sleep_us(l->ctx, RESET_SETTLE_US);
 	/* The reset can take the debug port down with the chip: the first
 	 * access only finds that out, and the link is set up again for the
 	 * next one. */
 	swd_read(l, DHCSR, &v);
-	r = wait_halt(l, 1000000);
+	ret = wait_halt(l, 1000000);
 	if (secure && (swd_read(l, SCRATCH0, &v) || swd_write(l, SCRATCH0, v & ~SCRATCH0_HALT)))
-		r = -1;
-	return vector_catch(l, 0, VC_CORERESET) || r ? -1 : 0;
+		ret = -1;
+	return vector_catch(l, 0, VC_CORERESET) || ret ? -1 : 0;
 }
 
 /* The loop and its table are written before the flash starts, so that
@@ -534,10 +534,10 @@ uint32_t swd_flash_done(const struct swd_flash *f)
 
 int swd_flash_finish(struct swd_flash *f)
 {
-	int r;
-	while ((r = swd_flash_step(f)) > 0)
+	int ret;
+	while ((ret = swd_flash_step(f)) > 0)
 		;
-	return r;
+	return ret;
 }
 
 int swd_flash_abort(struct swd_flash *f)
@@ -554,17 +554,17 @@ int swd_flash(const struct swd_link *l, uint32_t addr, const uint8_t *img, uint3
 	      bool (*progress)(uint32_t done, uint32_t total))
 {
 	struct swd_flash f;
-	int r = swd_flash_begin(&f, l, addr, img, size);
-	while (!r && (r = swd_flash_step(&f)) > 0) {
+	int ret = swd_flash_begin(&f, l, addr, img, size);
+	while (!ret && (ret = swd_flash_step(&f)) > 0) {
 		if (progress && !progress(swd_flash_done(&f), size)) {
 			swd_flash_abort(&f);
 			return SWD_ERR_STOPPED;
 		}
-		r = 0;
+		ret = 0;
 	}
-	if (!r && progress)
+	if (!ret && progress)
 		progress(size, size);
-	return r;
+	return ret;
 }
 
 /* The core runs on unmasked and without vector catches, debug is turned
@@ -573,20 +573,20 @@ int swd_flash(const struct swd_link *l, uint32_t addr, const uint8_t *img, uint3
 int swd_end(const struct swd_link *l)
 {
 	uint32_t v;
-	int r = swd_read(l, DHCSR, &v);
-	if (!r && (v & C_MASKINTS)) {
+	int ret = swd_read(l, DHCSR, &v);
+	if (!ret && (v & C_MASKINTS)) {
 		if (v & S_HALT)
-			r = swd_write(l, DHCSR, DBGKEY | C_DEBUGEN | C_HALT);
+			ret = swd_write(l, DHCSR, DBGKEY | C_DEBUGEN | C_HALT);
 		else
-			r = swd_unmask(l);
+			ret = swd_unmask(l);
 	}
 	if (vector_catch(l, 0, VC_CORERESET | VC_FAULTS))
-		r = -1;
+		ret = -1;
 	if (swd_write(l, DHCSR, DBGKEY))
-		r = -1;
+		ret = -1;
 	if (l->end)
 		l->end(l->ctx);
-	return r ? -1 : 0;
+	return ret ? -1 : 0;
 }
 
 uint32_t swd_crc32(uint32_t crc, const void *buf, size_t n)

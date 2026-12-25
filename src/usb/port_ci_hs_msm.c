@@ -43,10 +43,10 @@ static int ulpi_write(uint8_t reg, uint8_t val)
 static int phy_select(void)
 {
 	writel(PORTSC_PTS_ULPI, USB_PORTSC);
-	int r = ulpi_write(ULPI_MISC_A_SET, ULPI_MISC_A_VBUSVLDEXTSEL | ULPI_MISC_A_VBUSVLDEXT);
+	int ret = ulpi_write(ULPI_MISC_A_SET, ULPI_MISC_A_VBUSVLDEXTSEL | ULPI_MISC_A_VBUSVLDEXT);
 	writel(readl(USB_GENCONFIG_2) | GEN2_SESS_VLD_CTRL_EN, USB_GENCONFIG_2);
 	writel(readl(USB_USBCMD) | USBCMD_SESS_VLD_CTRL, USB_USBCMD);
-	return r;
+	return ret;
 }
 
 static bool bits_wait(uint32_t addr, uint32_t mask, uint32_t want)

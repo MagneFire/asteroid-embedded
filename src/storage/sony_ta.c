@@ -75,11 +75,11 @@ static bool block_truncated(const uint8_t *block, uint32_t len)
 bool sony_ta_read_bt_addr(uint8_t addr[6])
 {
 	uint32_t first, count;
-	int r;
-	if ((!emmc_card()->ready && (r = emmc_init(true))) ||
-	    (!emmc_part_count() && (r = emmc_part_scan())) ||
-	    (r = emmc_part_find("ta", &first, &count))) {
-		log_printf("ta: no partition (%d)\n", r);
+	int ret;
+	if ((!emmc_card()->ready && (ret = emmc_init(true))) ||
+	    (!emmc_part_count() && (ret = emmc_part_scan())) ||
+	    (ret = emmc_part_find("ta", &first, &count))) {
+		log_printf("ta: no partition (%d)\n", ret);
 		return false;
 	}
 	if (count < TA_BLOCKS * BLOCK_SECTORS) {
@@ -91,23 +91,23 @@ bool sony_ta_read_bt_addr(uint8_t addr[6])
 	for (uint32_t i = 0; i < TA_BLOCKS; i++) {
 		uint32_t lba = first + i * BLOCK_SECTORS;
 		uint32_t have = READ_SECTORS * EMMC_BLOCK;
-		if ((r = emmc_read(lba, READ_SECTORS, buf))) {
-			log_printf("ta: block %lu: read %d\n", (unsigned long)i, r);
+		if ((ret = emmc_read(lba, READ_SECTORS, buf))) {
+			log_printf("ta: block %lu: read %d\n", (unsigned long)i, ret);
 			continue;
 		}
 		if (buf[8] != PART_MISC || buf[9])
 			continue;
 		if (block_truncated(buf, have)) {
-			if ((r = emmc_read(lba + READ_SECTORS, BLOCK_SECTORS - READ_SECTORS,
-					   buf + have))) {
-				log_printf("ta: block %lu tail: read %d\n", (unsigned long)i, r);
+			if ((ret = emmc_read(lba + READ_SECTORS, BLOCK_SECTORS - READ_SECTORS,
+					     buf + have))) {
+				log_printf("ta: block %lu tail: read %d\n", (unsigned long)i, ret);
 				continue;
 			}
 			have = sizeof buf;
 		}
 		int number = buf[10] | buf[11] << 8;
-		r = sony_ta_find_unit(buf, have, SONY_TA_UNIT_BT, unit, sizeof unit);
-		if (r == 6 && number > best) {
+		ret = sony_ta_find_unit(buf, have, SONY_TA_UNIT_BT, unit, sizeof unit);
+		if (ret == 6 && number > best) {
 			best = number;
 			memcpy(raw, unit, 6);
 		}

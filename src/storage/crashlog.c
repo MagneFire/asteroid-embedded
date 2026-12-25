@@ -161,9 +161,9 @@ static int save(void)
 		return 1;
 	}
 	key(k, !last.valid ? 0 : near ? at : (at + 1) % CRASH_KEEP);
-	int r = kv_set(k, buf, (unsigned)len);
-	if (r)
-		return r < 0 ? r : -1;
+	int ret = kv_set(k, buf, (unsigned)len);
+	if (ret)
+		return ret < 0 ? ret : -1;
 	log_printf("crash: #%lu saved in %s, %u bytes\n", n, k, (unsigned)len);
 	return 0;
 }
@@ -174,10 +174,10 @@ void crashlog_poll(uint32_t now)
 		return;
 	tried = true;
 	tried_t = now;
-	int r = save();
-	done = r >= 0 || ++fails >= TRIES;
-	if (r < 0 && done)
-		log_printf("crash: not saved: %d\n", r);
+	int ret = save();
+	done = ret >= 0 || ++fails >= TRIES;
+	if (ret < 0 && done)
+		log_printf("crash: not saved: %d\n", ret);
 }
 
 void crashlog_command(const char *args, void (*say)(const char *fmt, ...))

@@ -39,12 +39,12 @@ static uint32_t bits(const uint32_t *r, unsigned start, unsigned len)
 
 static void cmd_emmc(const char *args)
 {
-	int r = emmc_init(strcmp(args, "safe") != 0);
+	int ret = emmc_init(strcmp(args, "safe") != 0);
 	const struct emmc_info *c = emmc_card();
 	console_say("host: mci %08lx caps %08lx, %u-bit, %lu Hz%s\n", c->mci_version, c->caps,
 		    c->bus_width, c->clock_hz, c->high_speed ? ", HS" : "");
-	if (r) {
-		console_say("init failed: %d (log has details)\n", r);
+	if (ret) {
+		console_say("init failed: %d (log has details)\n", ret);
 		return;
 	}
 	char pnm[7];
@@ -71,13 +71,13 @@ static void cmd_emmc(const char *args)
 static bool storage_ready(void)
 {
 	const struct emmc_info *c = emmc_card();
-	int r = 0;
-	if (!c->ready && (r = emmc_init(true))) {
-		console_say("emmc init failed: %d\n", r);
+	int ret = 0;
+	if (!c->ready && (ret = emmc_init(true))) {
+		console_say("emmc init failed: %d\n", ret);
 		return false;
 	}
-	if (!emmc_part_count() && (r = emmc_part_scan())) {
-		console_say("no usable GPT: %d\n", r);
+	if (!emmc_part_count() && (ret = emmc_part_scan())) {
+		console_say("no usable GPT: %d\n", ret);
 		return false;
 	}
 	return true;
@@ -120,9 +120,9 @@ static void cmd_emmcrd(const char *args)
 		return;
 	}
 	static uint8_t buf[8 * EMMC_BLOCK];
-	int r = emmc_read(first + off, count, buf);
-	if (r) {
-		console_say("read failed: %d\n", r);
+	int ret = emmc_read(first + off, count, buf);
+	if (ret) {
+		console_say("read failed: %d\n", ret);
 		return;
 	}
 	hexdump(off * EMMC_BLOCK, buf, count * EMMC_BLOCK);
@@ -143,9 +143,9 @@ static struct ext4 *lookup(const char *args, struct ext4_inode *in)
 		console_say("storage not mounted (see log)\n");
 		return NULL;
 	}
-	int r = ext4_lookup(fs, rest, in);
-	if (r) {
-		console_say("%s: %s\n", rest, ext4_strerror(r));
+	int ret = ext4_lookup(fs, rest, in);
+	if (ret) {
+		console_say("%s: %s\n", rest, ext4_strerror(ret));
 		return NULL;
 	}
 	return fs;
@@ -163,9 +163,9 @@ static void cmd_ls(const char *args)
 			    (uint32_t)in.size, in.flags, in.ino);
 		return;
 	}
-	int r = ext4_list(fs, &in, ls_fn, NULL);
-	if (r)
-		console_say("%s\n", ext4_strerror(r));
+	int ret = ext4_list(fs, &in, ls_fn, NULL);
+	if (ret)
+		console_say("%s\n", ext4_strerror(ret));
 }
 
 static void cmd_cat(const char *args)
@@ -175,21 +175,21 @@ static void cmd_cat(const char *args)
 	if (!fs)
 		return;
 	static char buf[2048];
-	int r = ext4_read(fs, &in, 0, buf, sizeof buf - 1);
-	if (r < 0) {
-		console_say("%s\n", ext4_strerror(r));
+	int ret = ext4_read(fs, &in, 0, buf, sizeof buf - 1);
+	if (ret < 0) {
+		console_say("%s\n", ext4_strerror(ret));
 		return;
 	}
-	for (int i = 0; i < r; i++)
+	for (int i = 0; i < ret; i++)
 		if ((buf[i] < 0x20 || buf[i] >= 0x7f) && buf[i] != '\n' && buf[i] != '\t')
 			buf[i] = '.';
-	buf[r] = 0;
-	for (int i = 0; i < r; i += 160)
+	buf[ret] = 0;
+	for (int i = 0; i < ret; i += 160)
 		console_say("%.160s", buf + i);
-	if (r && buf[r - 1] != '\n')
+	if (ret && buf[ret - 1] != '\n')
 		console_say("\n");
-	if (in.size > (uint64_t)r)
-		console_say("[%lu of %lu bytes]\n", (uint32_t)r, (uint32_t)in.size);
+	if (in.size > (uint64_t)ret)
+		console_say("[%lu of %lu bytes]\n", (uint32_t)ret, (uint32_t)in.size);
 }
 
 static void cmd_fs(const char *args)
@@ -217,9 +217,9 @@ static void cmd_fs(const char *args)
 
 static void cmd_store(const char *args)
 {
-	int r = store_open();
+	int ret = store_open();
 	const struct store_info *s = store_info();
-	if (r) {
+	if (ret) {
 		console_say("no store (%s): %s\n", s->part ? s->part : "-",
 			    s->why ? s->why : "storage not mounted");
 		return;
@@ -240,21 +240,21 @@ static void cmd_emmctest(const char *args)
 	}
 	static uint8_t save[4096], pat[4096], back[4096];
 	uint32_t off = store_info()->size - sizeof save;
-	int r = store_read(off, save, sizeof save);
+	int ret = store_read(off, save, sizeof save);
 	for (uint32_t i = 0; i < sizeof pat; i++)
 		pat[i] = (uint8_t)(i * 7 + time_us());
 	uint32_t t0 = time_us();
-	if (!r)
-		r = store_write(off, pat, sizeof pat);
+	if (!ret)
+		ret = store_write(off, pat, sizeof pat);
 	uint32_t t1 = time_us();
-	if (!r)
-		r = store_read(off, back, sizeof back);
-	bool same = !r && !memcmp(pat, back, sizeof pat);
+	if (!ret)
+		ret = store_read(off, back, sizeof back);
+	bool same = !ret && !memcmp(pat, back, sizeof pat);
 	int r2 = store_write(off, save, sizeof save);
 	if (!r2)
 		r2 = store_read(off, back, sizeof back);
 	bool restored = !r2 && !memcmp(save, back, sizeof save);
-	console_say("write %d (%lu us), compare %s, restore %s\n", r, t1 - t0,
+	console_say("write %d (%lu us), compare %s, restore %s\n", ret, t1 - t0,
 		    same ? "ok" : "FAILED", restored ? "ok" : "FAILED");
 }
 
@@ -286,21 +286,21 @@ static void cmd_kv(const char *args)
 		key[n++] = *args++;
 	key[n] = 0;
 	args = console_skip_spaces(args);
-	int r;
+	int ret;
 	if (!*op) {
-		r = kv_each(kv_fn, NULL);
-		if (!r)
+		ret = kv_each(kv_fn, NULL);
+		if (!ret)
 			console_say("seq %lu\n", kv_seq());
 	} else if (!strcmp(op, "set") && *key) {
-		r = kv_set(key, args, (unsigned)strlen(args));
+		ret = kv_set(key, args, (unsigned)strlen(args));
 	} else if (!strcmp(op, "del") && *key) {
-		r = kv_del(key);
+		ret = kv_del(key);
 	} else {
 		console_say("usage: kv [set <key> <text> | del <key>]\n");
 		return;
 	}
-	if (r)
-		console_say("kv: %d\n", r);
+	if (ret)
+		console_say("kv: %d\n", ret);
 }
 
 struct btscan {
@@ -321,10 +321,10 @@ static void bt_peer_fn(const char *name, unsigned len, uint32_t ino, unsigned ty
 		console_say("  %s: no info\n", name);
 		return;
 	}
-	int r = ext4_read(b->fs, &in, 0, info, sizeof info - 1);
-	if (r < 0)
+	int ret = ext4_read(b->fs, &in, 0, info, sizeof info - 1);
+	if (ret < 0)
 		return;
-	info[r] = 0;
+	info[ret] = 0;
 	static const char *groups[] = { "[LongTermKey]",
 					"[PeripheralLongTermKey]",
 					"[SlaveLongTermKey]",
@@ -379,8 +379,8 @@ static void cmd_btinfo(const char *args)
 	struct ext4 *fs = lookup("/var/lib/bluetooth-rfkill-event/bluetooth_address", &in);
 	if (fs) {
 		char addr[24] = { 0 };
-		int r = ext4_read(fs, &in, 0, addr, 17);
-		console_say("bluetooth_address: %s\n", r == 17 ? addr : "unreadable");
+		int ret = ext4_read(fs, &in, 0, addr, 17);
+		console_say("bluetooth_address: %s\n", ret == 17 ? addr : "unreadable");
 	}
 	fs = lookup("/var/lib/bluetooth", &in);
 	if (!fs)

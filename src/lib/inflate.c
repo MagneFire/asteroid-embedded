@@ -197,11 +197,11 @@ static int stored_block(struct state *s)
 	struct bits *br = &s->bits;
 	uint32_t len, nlen;
 	drop(br, br->cnt & 7);
-	int r = get_bits(br, 16, &len);
-	if (!r)
-		r = get_bits(br, 16, &nlen);
-	if (r)
-		return r;
+	int ret = get_bits(br, 16, &len);
+	if (!ret)
+		ret = get_bits(br, 16, &nlen);
+	if (ret)
+		return ret;
 	if ((len ^ nlen) != 0xffff)
 		return INFLATE_E_CORRUPT;
 	if (len > s->cap - s->pos)
@@ -226,9 +226,9 @@ static int codes(struct state *s)
 	struct bits *br = &s->bits;
 	for (;;) {
 		unsigned sym;
-		int r = decode(br, &s->lit, &sym);
-		if (r)
-			return r;
+		int ret = decode(br, &s->lit, &sym);
+		if (ret)
+			return ret;
 		if (sym < 256) {
 			if (s->pos == s->cap)
 				return INFLATE_E_OVERFLOW;
@@ -241,15 +241,15 @@ static int codes(struct state *s)
 		if (sym >= 29)
 			return INFLATE_E_CORRUPT;
 		uint32_t extra;
-		if ((r = get_bits(br, len_extra[sym], &extra)))
-			return r;
+		if ((ret = get_bits(br, len_extra[sym], &extra)))
+			return ret;
 		size_t len = len_base[sym] + extra;
-		if ((r = decode(br, &s->dist, &sym)))
-			return r;
+		if ((ret = decode(br, &s->dist, &sym)))
+			return ret;
 		if (sym >= MAX_DIST)
 			return INFLATE_E_CORRUPT;
-		if ((r = get_bits(br, dist_extra[sym], &extra)))
-			return r;
+		if ((ret = get_bits(br, dist_extra[sym], &extra)))
+			return ret;
 		size_t dist = dist_base[sym] + extra;
 		if (dist > s->pos)
 			return INFLATE_E_CORRUPT;
@@ -275,12 +275,12 @@ static int fixed_block(struct state *s)
 		lens[i] = 7;
 	for (; i < MAX_LIT; i++)
 		lens[i] = 8;
-	int r = build(&s->lit, lens, MAX_LIT, false);
-	if (r)
-		return r;
+	int ret = build(&s->lit, lens, MAX_LIT, false);
+	if (ret)
+		return ret;
 	memset(lens, 5, 32);
-	if ((r = build(&s->dist, lens, 32, true)))
-		return r;
+	if ((ret = build(&s->dist, lens, 32, true)))
+		return ret;
 	return codes(s);
 }
 
@@ -290,9 +290,9 @@ static int read_lengths(struct state *s, const struct huff *clen, uint8_t *lens,
 	while (i < total) {
 		unsigned sym;
 		uint32_t v;
-		int r = decode(&s->bits, clen, &sym);
-		if (r)
-			return r;
+		int ret = decode(&s->bits, clen, &sym);
+		if (ret)
+			return ret;
 		if (sym < 16) {
 			lens[i++] = (uint8_t)sym;
 			continue;
@@ -302,17 +302,17 @@ static int read_lengths(struct state *s, const struct huff *clen, uint8_t *lens,
 			if (!i)
 				return INFLATE_E_CORRUPT;
 			fill = lens[i - 1];
-			r = get_bits(&s->bits, 2, &v);
+			ret = get_bits(&s->bits, 2, &v);
 			rep = 3 + v;
 		} else if (sym == 17) {
-			r = get_bits(&s->bits, 3, &v);
+			ret = get_bits(&s->bits, 3, &v);
 			rep = 3 + v;
 		} else {
-			r = get_bits(&s->bits, 7, &v);
+			ret = get_bits(&s->bits, 7, &v);
 			rep = 11 + v;
 		}
-		if (r)
-			return r;
+		if (ret)
+			return ret;
 		if (rep > total - i)
 			return INFLATE_E_CORRUPT;
 		while (rep--)
@@ -324,13 +324,13 @@ static int read_lengths(struct state *s, const struct huff *clen, uint8_t *lens,
 static int dynamic_block(struct state *s)
 {
 	uint32_t nlit, ndist, nclen;
-	int r = get_bits(&s->bits, 5, &nlit);
-	if (!r)
-		r = get_bits(&s->bits, 5, &ndist);
-	if (!r)
-		r = get_bits(&s->bits, 4, &nclen);
-	if (r)
-		return r;
+	int ret = get_bits(&s->bits, 5, &nlit);
+	if (!ret)
+		ret = get_bits(&s->bits, 5, &ndist);
+	if (!ret)
+		ret = get_bits(&s->bits, 4, &nclen);
+	if (ret)
+		return ret;
 	nlit += 257;
 	ndist += 1;
 	nclen += 4;
@@ -339,21 +339,21 @@ static int dynamic_block(struct state *s)
 	uint8_t lens[286 + MAX_DIST] = { 0 };
 	for (unsigned i = 0; i < nclen; i++) {
 		uint32_t v;
-		if ((r = get_bits(&s->bits, 3, &v)))
-			return r;
+		if ((ret = get_bits(&s->bits, 3, &v)))
+			return ret;
 		lens[clen_order[i]] = (uint8_t)v;
 	}
-	if ((r = build(&s->lit, lens, 19, false)))
-		return r;
+	if ((ret = build(&s->lit, lens, 19, false)))
+		return ret;
 	uint8_t all[286 + MAX_DIST];
-	if ((r = read_lengths(s, &s->lit, all, nlit + ndist)))
-		return r;
+	if ((ret = read_lengths(s, &s->lit, all, nlit + ndist)))
+		return ret;
 	if (!all[256])
 		return INFLATE_E_CORRUPT;
-	if ((r = build(&s->dist, all + nlit, ndist, true)))
-		return r;
-	if ((r = build(&s->lit, all, nlit, false)))
-		return r;
+	if ((ret = build(&s->dist, all + nlit, ndist, true)))
+		return ret;
+	if ((ret = build(&s->lit, all, nlit, false)))
+		return ret;
 	return codes(s);
 }
 
@@ -370,21 +370,21 @@ int deflate_decode(const uint8_t *in, size_t in_len, uint8_t *out, size_t out_ca
 	uint32_t last = 0;
 	while (!last) {
 		uint32_t type;
-		int r = get_bits(&s.bits, 1, &last);
-		if (!r)
-			r = get_bits(&s.bits, 2, &type);
-		if (r)
-			return r;
+		int ret = get_bits(&s.bits, 1, &last);
+		if (!ret)
+			ret = get_bits(&s.bits, 2, &type);
+		if (ret)
+			return ret;
 		if (type == 0)
-			r = stored_block(&s);
+			ret = stored_block(&s);
 		else if (type == 1)
-			r = fixed_block(&s);
+			ret = fixed_block(&s);
 		else if (type == 2)
-			r = dynamic_block(&s);
+			ret = dynamic_block(&s);
 		else
-			r = INFLATE_E_CORRUPT;
-		if (r)
-			return r;
+			ret = INFLATE_E_CORRUPT;
+		if (ret)
+			return ret;
 	}
 	*out_len = s.pos;
 	if (in_used)
@@ -399,9 +399,9 @@ int zlib_inflate(const uint8_t *in, size_t in_len, uint8_t *out, size_t out_cap,
 	if ((in[0] & 15) != 8 || (in[0] >> 4) > 7 || ((in[0] << 8 | in[1]) % 31) || (in[1] & 0x20))
 		return INFLATE_E_HEADER;
 	size_t used, n;
-	int r = deflate_decode(in + 2, in_len - 2, out, out_cap, &n, &used);
-	if (r)
-		return r;
+	int ret = deflate_decode(in + 2, in_len - 2, out, out_cap, &n, &used);
+	if (ret)
+		return ret;
 	used += 2;
 	if (in_len - used < 4)
 		return INFLATE_E_TRUNCATED;
