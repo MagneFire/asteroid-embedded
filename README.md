@@ -8,6 +8,10 @@ while the OPPO Watch can also run on its Apollo3 Blue Cortex-M4 coprocessor.
 
 ## Supported watches
 
+> **Recommended watch: OPPO Watch (`beluga` / `beluga-mcu`).**
+> Open-source firmware runs on both the application processor and the
+> coprocessor, including Bluetooth and the display on the MCU.
+
 | Preset | SoC | Watches | Output |
 |---|---|---|---|
 | `qcom` | APQ8026 / APQ8009(W) | Huawei Watch (`sturgeon`), ASUS ZenWatch 2 (`sparrow`), Moto 360 2015 (`smelt`), LG G Watch (`dory`), LG G Watch R (`lenok`), TicWatch Pro (`catfish`), ASUS ZenWatch 3 (`swift`), LG Watch W7 (`narwhal`), Huawei Watch 2 (`sawfish`), Skagen Falster 2 (`ray`), Fossil Gen 4 (`firefish`), OPPO Watch 41 mm & 46 mm (`beluga`) | `build/qcom/asteroid.img` |
