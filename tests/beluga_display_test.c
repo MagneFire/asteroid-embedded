@@ -28,7 +28,7 @@ const struct board board_beluga = { .name = "beluga",
 					       .on_n = ARRAY_SIZE(on_46),
 					       .enable_gpio = { 7, 12 },
 					       .id = { 0x09, 0x80, 0x01 } } };
-const struct board board_beluga_41 = { .name = "beluga-41",
+const struct board board_beluga_41 = { .name = "beluga",
 				       .panel = { .width = 320,
 						  .height = 360,
 						  PANEL,

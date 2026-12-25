@@ -124,8 +124,10 @@ void board_check_touch(const struct tma525_sysinfo *s)
 	if (b && b->panel.width == board->panel.width && b->panel.height == board->panel.height)
 		log_printf("board: touch %ux%u agrees with %s\n", s->res_x, s->res_y, board->name);
 	else if (b)
-		log_printf("board: warning: touch %ux%u is %s's, keeping %s by %s\n", s->res_x,
-			   s->res_y, b->name, board->name, board_detected_by);
+		log_printf(
+			"board: warning: touch %ux%u fits the %ux%u panel, keeping %ux%u by %s\n",
+			s->res_x, s->res_y, b->panel.width, b->panel.height, board->panel.width,
+			board->panel.height, board_detected_by);
 	else
 		log_printf("board: touch %ux%u fits neither size, keeping %s\n", s->res_x, s->res_y,
 			   board->name);

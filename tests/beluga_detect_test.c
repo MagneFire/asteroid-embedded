@@ -13,7 +13,7 @@ const struct board board_beluga = {
 	.panel = { .width = 402, .height = 476, .id = { 0x09, 0x80, 0x01 } }
 };
 const struct board board_beluga_41 = {
-	.name = "beluga-41",
+	.name = "beluga",
 	.panel = { .width = 320, .height = 360, .id = { 0x01, 0x80, 0x01 } }
 };
 
@@ -133,7 +133,7 @@ int main(void)
 
 	reply(raw, 0x01, 0x01, 0x80, 0x80, 0x01, 0x01);
 	CHECK(board_detect_panel(raw) == RM69090_ON_TIME && board == &board_beluga_41);
-	CHECK(strstr(last, "beluga-41 by panel ID, id 01 80 01 on time"));
+	CHECK(strstr(last, "beluga by panel ID, id 01 80 01 on time"));
 
 	/* Late: as the 46 mm watch read it at 48 MHz, a byte at a time,
 	 * and with the second bytes. */
@@ -144,7 +144,7 @@ int main(void)
 	CHECK(board_detect_panel(raw) == RM69090_LATE && board == &board_beluga);
 	reply(raw, 0x00, 0x00, 0xc0, 0x00, 0x00, 0x00);
 	CHECK(board_detect_panel(raw) == RM69090_LATE && board == &board_beluga_41);
-	CHECK(strstr(last, "beluga-41 by panel ID, id 01 80 01 a bit late"));
+	CHECK(strstr(last, "beluga by panel ID, id 01 80 01 a bit late"));
 	reply(raw, 0x00, 0xff, 0xc0, 0x00, 0x00, 0xff);
 	CHECK(board_detect_panel(raw) == RM69090_LATE && board == &board_beluga_41);
 
@@ -176,7 +176,8 @@ int main(void)
 	CHECK(board == &board_beluga && strstr(last, "touch 476x402 agrees with beluga"));
 	board_check_touch(&s41);
 	CHECK(board == &board_beluga &&
-	      strstr(last, "warning: touch 320x360 is beluga-41's, keeping beluga by panel ID"));
+	      strstr(last,
+		     "warning: touch 320x360 fits the 320x360 panel, keeping 402x476 by panel ID"));
 	board_check_touch(&other);
 	CHECK(board == &board_beluga && strstr(last, "fits neither size"));
 

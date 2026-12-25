@@ -189,7 +189,7 @@ const struct board board_beluga_ap = {
 };
 
 const struct board board_beluga_ap_41 = {
-	.name = "beluga41",
+	.name = "beluga",
 	BELUGA_AP_COMMON,
 	.panel = {
 		.width = 320, .height = 360, .refresh_hz = 60, .te_gpio = 24, .reset_gpio = 25,

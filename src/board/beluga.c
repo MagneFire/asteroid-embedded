@@ -148,7 +148,7 @@ const struct board board_beluga = {
 /* The 41 mm watch: pad 12 switches the touch controller instead of the
  * panel. */
 const struct board board_beluga_41 = {
-	.name = "beluga-41",
+	.name = "beluga",
 	.compatible = "oppo,beluga",
 	BELUGA_COMMON,
 	.panel = {

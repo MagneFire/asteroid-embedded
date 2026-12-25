@@ -299,8 +299,8 @@ static void start_unread(void)
 	unread = false;
 	start_detect(raw);
 	if (board != was) {
-		log_printf("display: the panel is %s's, starting again for its size\n",
-			   board->name);
+		log_printf("display: the panel is %ux%u, starting again for its size\n",
+			   board->panel.width, board->panel.height);
 		reboot();
 	}
 }
