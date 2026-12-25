@@ -10,11 +10,11 @@ while the OPPO Watch can also run on its Apollo3 Blue Cortex-M4 coprocessor.
 
 | Preset | SoC | Watches | Output |
 |---|---|---|---|
-| `qcom` | APQ8026 / APQ8009(W) | Huawei Watch (`sturgeon`), ASUS ZenWatch 2 (`sparrow`), Moto 360 2015 (`smelt`), LG G Watch (`dory`), LG G Watch R (`lenok`), TicWatch Pro (`catfish`), ASUS ZenWatch 3 (`swift`), LG Watch W7 (`narwhal`), Huawei Watch 2 (`sawfish`), Skagen Falster 2 (`ray`), Fossil Gen 4 (`firefish`), OPPO Watch 41 mm & 46 mm (`beluga-ap`) | `build/qcom/asteroid.img` |
+| `qcom` | APQ8026 / APQ8009(W) | Huawei Watch (`sturgeon`), ASUS ZenWatch 2 (`sparrow`), Moto 360 2015 (`smelt`), LG G Watch (`dory`), LG G Watch R (`lenok`), TicWatch Pro (`catfish`), ASUS ZenWatch 3 (`swift`), LG Watch W7 (`narwhal`), Huawei Watch 2 (`sawfish`), Skagen Falster 2 (`ray`), Fossil Gen 4 (`firefish`), OPPO Watch 41 mm & 46 mm (`beluga`) | `build/qcom/asteroid.img` |
 | `omap3` | TI OMAP3630 | Moto 360 2014 (`minnow`) | `build/omap3/asteroid.img` |
 | `bcm23550` | Broadcom BCM23550 | Sony SmartWatch 3 (`tetra`) | `build/bcm23550/asteroid.img` |
 | `exynos3250` | Samsung Exynos 3250 | Samsung Gear 2 (`rinato`) | `build/exynos3250/asteroid.img` |
-| `apollo3` | Ambiq Apollo3 Blue | OPPO Watch 41 mm & 46 mm (`beluga`) | `build/apollo3/asteroid.bin` |
+| `apollo3` | Ambiq Apollo3 Blue | OPPO Watch 41 mm & 46 mm (`beluga-mcu`) | `build/apollo3/asteroid.bin` |
 
 ## Build
 
@@ -56,7 +56,7 @@ Layout sizes are relative to the screen dimensions so the same build works on
 different display sizes.
 `qcom` uses the Adreno A3xx driver, `omap3` (`minnow`) uses the PowerVR SGX
 driver, and `bcm23550` (`tetra`), `exynos3250` (`rinato`), and `apollo3`
-(`beluga`) use CPU rendering.
+(`beluga-mcu`) use CPU rendering.
 
 No vendor firmware is included in the images.
 On application-processor targets, GPU microcode, Bluetooth patches or
@@ -92,25 +92,25 @@ After a crash, `tools/run.py` can fetch them using `fastboot oem ramoops raw`
 On targets without that fastboot command (such as `minnow`), `--pstore` can be
 used to read the same region from `/sys/fs/pstore` in Linux after a reset.
 
-### OPPO Watch coprocessor (`apollo3` / `beluga`)
+### OPPO Watch coprocessor (`apollo3` / `beluga-mcu`)
 
-`beluga` has no USB or eMMC on the MCU.
+`beluga-mcu` has no USB or eMMC.
 Flashing and console access use SWD from Linux on the application processor
 via `swdtool`:
 
 ```sh
 just build apollo3
 just swdtool                   # cross-compile tools/beluga/swdtool for Linux on beluga
-just beluga-flash              # push swdtool and flash build/apollo3/asteroid.bin
-just beluga-shell              # interactive console via SWD
+just beluga-mcu-flash          # push swdtool and flash build/apollo3/asteroid.bin
+just beluga-mcu-shell          # interactive console via SWD
 ```
 
-With this firmware on the application processor (`beluga-ap`), the `mcu`
+With this firmware on the application processor (`beluga`), the `mcu`
 console command drives SWD directly (`adb shell mcu` lists subcommands;
 MCU crash dumps go to `/mcu-crash-{0,1}.txt`):
 
 ```sh
-just beluga-ap-flash-mcu       # push build/apollo3/asteroid.bin and flash it
+just beluga-mcu-flash-adb      # push build/apollo3/asteroid.bin and flash it
 adb shell mcu backup           # dump flash and info space into /mcu.*
 adb shell mcu shell            # interactive MCU console, ctrl-] to leave
 ```
