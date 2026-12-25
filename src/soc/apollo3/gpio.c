@@ -3,6 +3,7 @@
  * byte in ALTPADCFG (the high drive bit); PADREG and CFG take writes only
  * while unlocked by the pad key. All pads share one interrupt line. */
 #include "asteroid.h"
+#include "sched.h"
 
 #define PADREG(p)    (GPIO_BASE + 0x000 + ((p) & ~3u))
 #define CFG(p)       (GPIO_BASE + 0x040 + (((p) >> 1) & ~3u))
@@ -30,7 +31,6 @@
 #define CFG_OUT(m) ((m) << 1)
 #define CFG_INTD   BIT(3)
 
-volatile bool gpio_irq_taken;
 static void (*handlers[GPIO_COUNT])(unsigned n);
 
 static void put(uint32_t reg, unsigned shift, uint32_t mask, uint32_t v)
@@ -124,7 +124,7 @@ uint32_t gpio_raw_config(unsigned n)
 
 static void gpio_irq(void)
 {
-	gpio_irq_taken = true;
+	sched_irq();
 	for (unsigned bank = 0; bank < 2; bank++) {
 		unsigned p0 = bank * 32;
 		uint32_t st = readl(INTSTAT(p0)) & readl(INTEN(p0));

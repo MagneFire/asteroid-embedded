@@ -1,4 +1,5 @@
-/* The Apollo3's idle against pad interrupts that only set a flag. */
+/* The Apollo3's idle against pad interrupts, one round of the main loop
+ * at a time. */
 #include <stdio.h>
 #include "sched.h"
 #include "companion/link.h"
@@ -7,7 +8,7 @@
 const struct board *board;
 volatile unsigned irq_last;
 static unsigned barriers;
-static bool pad_late, pad_waiting, posted, debugger;
+static bool pad_late, pad_waiting, debugger;
 static void (*pad_irq)(void);
 
 void irq_attach(unsigned id, void (*fn)(void))
@@ -60,9 +61,9 @@ void irq_enable(void)
 	pad_waiting = false;
 }
 
-bool sched_pending(void)
+uint32_t time_us(void)
 {
-	return posted;
+	return 0;
 }
 
 bool swd_wanted(void)
@@ -79,6 +80,13 @@ void timer_wake_within(uint32_t ms)
 {
 }
 
+static bool task_run(uint32_t now)
+{
+	return false;
+}
+
+static struct sched_task task = { .name = "task", .run = task_run };
+
 static bool sleeps(void)
 {
 	unsigned before = barriers;
@@ -86,31 +94,45 @@ static bool sleeps(void)
 	return barriers != before;
 }
 
+/* A round in which the pad interrupts after its driver was polled. */
+static bool sleeps_after_irq(void)
+{
+	sched_begin();
+	pad_irq();
+	return sleeps();
+}
+
+static bool sleeps_next(void)
+{
+	sched_begin();
+	return sleeps();
+}
+
 int main(void)
 {
 	gpio_irq_init();
-	CHECK(sleeps());
+	CHECK(sleeps_next());
 
-	pad_irq();
-	CHECK(!sleeps());
-	CHECK(sleeps());
+	CHECK(!sleeps_after_irq());
+	CHECK(sleeps_next());
 	pad_late = true;
-	CHECK(!sleeps());
-	CHECK(sleeps());
+	CHECK(!sleeps_next());
+	CHECK(sleeps_next());
 
+	/* The interrupt that ends the sleep costs no extra round. */
 	pad_waiting = true;
-	CHECK(sleeps());
-	CHECK(sleeps());
+	CHECK(sleeps_next());
+	CHECK(sleeps_next());
 
-	posted = true;
-	CHECK(!sleeps());
-	posted = false;
+	sched_add(&task);
+	sched_post(&task);
+	CHECK(!sleeps_next());
+	sched_run(0);
+	CHECK(sleeps_next());
 
 	/* With a debugger the idle spins: a miss hangs here. */
 	debugger = true;
-	pad_irq();
-	CHECK(!sleeps());
-	CHECK(!gpio_irq_taken);
+	CHECK(!sleeps_after_irq());
 
 	if (failures)
 		printf("apollo3_sleep_test: %d failures\n", failures);

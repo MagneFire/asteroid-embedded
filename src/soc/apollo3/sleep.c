@@ -60,7 +60,7 @@ void cpu_idle(bool deep)
 	/* The main loop's tick can be a second away, past the link's
 	 * deadlines. */
 	timer_wake_within(link_next_ms());
-	bool stay = sched_pending() || gpio_irq_taken;
+	bool stay = sched_pending();
 	if (spin) {
 		while (!stay && !(readl(NVIC_ISPR(0)) & readl(NVIC_ISER(0))))
 			;
@@ -77,7 +77,6 @@ void cpu_idle(bool deep)
 		}
 	}
 	irq_enable();
-	gpio_irq_taken = false;
 }
 
 void cpu_idle_limit(enum idle_level level)
