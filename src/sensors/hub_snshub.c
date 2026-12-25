@@ -89,8 +89,8 @@ static struct {
 } subs[SUBS];
 
 static struct {
-	uint8_t p[MSG_MAX];
-	uint8_t n;
+	uint8_t payload[MSG_MAX];
+	uint8_t len;
 } queue[QUEUE];
 
 static unsigned q_head, q_n;
@@ -159,8 +159,8 @@ static bool enqueue(const uint8_t *p, unsigned n)
 	if (q_n == QUEUE || n > MSG_MAX || !n)
 		return false;
 	unsigned i = (q_head + q_n++) % QUEUE;
-	memcpy(queue[i].p, p, n);
-	queue[i].n = (uint8_t)n;
+	memcpy(queue[i].payload, p, n);
+	queue[i].len = (uint8_t)n;
 	wake();
 	return true;
 }
@@ -398,17 +398,17 @@ static bool take_seq(const struct wire_header *h, uint32_t now)
 
 static void read_packet(uint32_t now)
 {
-	static uint8_t tx[1 + WIRE_READ_SPAN], rx[1 + WIRE_READ_SPAN];
-	static struct wire_rx in;
+	static uint8_t tx_buf[1 + WIRE_READ_SPAN], rx_buf[1 + WIRE_READ_SPAN];
+	static struct wire_rx receiver;
 	enum wire_error err = WIRE_OK;
 	enum wire_rx_state st = WIRE_RX_BAD;
-	tx[0] = CMD_READ;
-	wire_rx_start(&in);
+	tx_buf[0] = CMD_READ;
+	wire_rx_start(&receiver);
 	for (unsigned part = 0; part < wire_read_parts(WIRE_PAYLOAD_MAX); part++) {
 		if (part)
 			delay_us(PART_GAP_US);
-		spi_cmd(tx, rx, sizeof rx);
-		st = wire_read_part(&in, rx + 1, &err);
+		spi_cmd(tx_buf, rx_buf, sizeof rx_buf);
+		st = wire_read_part(&receiver, rx_buf + 1, &err);
 		if (st != WIRE_RX_MORE)
 			break;
 	}
@@ -439,8 +439,8 @@ static void read_packet(uint32_t now)
 	up_low_wait = true;
 	up_low_t = now;
 	count.received++;
-	if (take_seq(&in.header, now))
-		deliver(in.buf + WIRE_HEADER, in.header.len, now);
+	if (take_seq(&receiver.header, now))
+		deliver(receiver.buf + WIRE_HEADER, receiver.header.len, now);
 }
 
 static void read_side(uint32_t now)
@@ -502,13 +502,13 @@ static void write_end(bool ok, uint32_t now)
 
 static void write_parts(void)
 {
-	static uint8_t tx[1 + WIRE_WRITE_PART + 1];
-	tx[0] = CMD_WRITE;
+	static uint8_t tx_buf[1 + WIRE_WRITE_PART + 1];
+	tx_buf[0] = CMD_WRITE;
 	for (unsigned i = 0; i < wire_write_parts(frame_len - WIRE_HEADER); i++) {
 		if (i)
 			delay_us(PART_GAP_US);
-		wire_write_part(frame, frame_len, i, tx + 1);
-		spi_cmd(tx, NULL, sizeof tx);
+		wire_write_part(frame, frame_len, i, tx_buf + 1);
+		spi_cmd(tx_buf, NULL, sizeof tx_buf);
 	}
 }
 
@@ -518,10 +518,10 @@ static void write_side(uint32_t now)
 	case W_IDLE:
 		if (!q_n || nak)
 			return;
-		frame_len = WIRE_HEADER + queue[q_head].n;
-		memcpy(frame + WIRE_HEADER, queue[q_head].p, queue[q_head].n);
+		frame_len = WIRE_HEADER + queue[q_head].len;
+		memcpy(frame + WIRE_HEADER, queue[q_head].payload, queue[q_head].len);
 		wire_header_put(frame, seq_out, resync_out ? WIRE_FLAG_RESYNC : 0,
-				frame + WIRE_HEADER, queue[q_head].n);
+				frame + WIRE_HEADER, queue[q_head].len);
 		gpio_set(PINS.dn_int, 1);
 		w_state = W_ASK;
 		w_t = now;

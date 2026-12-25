@@ -424,7 +424,7 @@ static void write_passive(uint32_t now)
 		return;
 	}
 	passive_set = true;
-	passive.t = now;
+	passive.read_ms = now;
 	log_printf("hub: passive %s\n", on ? "on" : "off");
 }
 
@@ -459,7 +459,7 @@ static unsigned m4_passive(uint32_t *t, uint8_t *bpm, unsigned max)
 {
 	unsigned n = passive_n < max ? passive_n : max;
 	for (unsigned i = 0; i < n; i++) {
-		t[i] = passive_new[i].t;
+		t[i] = passive_new[i].time_s;
 		bpm[i] = passive_new[i].bpm;
 	}
 	memmove(passive_new, passive_new + n, sizeof passive_new[0] * (passive_n - n));

@@ -5,7 +5,7 @@
 
 #define HUB(fn) (board->hub && board->hub->fn)
 
-static struct wants w = WANTS_INIT;
+static struct wants wants = WANTS_INIT;
 
 static bool hub_set(enum sensor s, bool on)
 {
@@ -35,29 +35,29 @@ static bool hub_set(enum sensor s, bool on)
 
 static bool apply(enum sensor s, uint32_t now)
 {
-	bool on = wants_on(&w, s), taken = hub_set(s, on);
-	wants_done(&w, s, on, taken, now);
+	bool on = wants_on(&wants, s), taken = hub_set(s, on);
+	wants_done(&wants, s, on, taken, now);
 	return taken;
 }
 
 bool sensors_want(enum sensor s, enum sensor_user u, bool on)
 {
-	wants_set(&w, s, u, on);
+	wants_set(&wants, s, u, on);
 	return apply(s, time_ms());
 }
 
 bool sensors_wanted_by(enum sensor s, enum sensor_user u)
 {
-	return wants_by(&w, s, u);
+	return wants_by(&wants, s, u);
 }
 
 void sensors_retry(uint32_t now)
 {
 	enum sensor s;
 	bool on;
-	if (HUB(generation) && board->hub->generation() != w.generation)
-		wants_lost(&w, board->hub->generation());
-	if (wants_next(&w, now, &s, &on))
+	if (HUB(generation) && board->hub->generation() != wants.generation)
+		wants_lost(&wants, board->hub->generation());
+	if (wants_next(&wants, now, &s, &on))
 		apply(s, time_ms());
 }
 
@@ -99,7 +99,7 @@ void sensors_heart(uint32_t now, struct heart_pass *p)
 		uint32_t t[8];
 		uint8_t b[8];
 		unsigned n;
-		wants_set(&w, SENSOR_HEART_PASSIVE, SENSOR_USER_BACKGROUND, interval > 0);
+		wants_set(&wants, SENSOR_HEART_PASSIVE, SENSOR_USER_BACKGROUND, interval > 0);
 		apply(SENSOR_HEART_PASSIVE, time_ms());
 		while ((n = hub_passive(t, b, ARRAY_SIZE(t)))) {
 			hrlog_add(t, b, n);
@@ -135,13 +135,13 @@ void sensors_heart_apply(struct heart_pass *p)
 	if (was_logging && !p->logging)
 		grew(p);
 	was_logging = p->logging;
-	wants_set(&w, SENSOR_HEART, SENSOR_USER_APP, p->measure);
-	wants_set(&w, SENSOR_HEART, SENSOR_USER_BACKGROUND, p->logging);
-	wants_set(&w, SENSOR_HEART, SENSOR_USER_WORKOUT, p->workout);
+	wants_set(&wants, SENSOR_HEART, SENSOR_USER_APP, p->measure);
+	wants_set(&wants, SENSOR_HEART, SENSOR_USER_BACKGROUND, p->logging);
+	wants_set(&wants, SENSOR_HEART, SENSOR_USER_WORKOUT, p->workout);
 	apply(SENSOR_HEART, time_ms());
 }
 
 bool sensors_settled(void)
 {
-	return wants_settled(&w);
+	return wants_settled(&wants);
 }

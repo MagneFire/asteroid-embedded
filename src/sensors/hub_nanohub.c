@@ -47,7 +47,7 @@ enum {
 	MODE_GAUGE_FORCE = 8
 };
 
-static uint8_t tx[WRITE_PAD + REPLY_BYTES], rx[WRITE_PAD + REPLY_BYTES + MORE_BYTES];
+static uint8_t tx_buf[WRITE_PAD + REPLY_BYTES], rx_buf[WRITE_PAD + REPLY_BYTES + MORE_BYTES];
 static uint8_t payload[NANOHUB_PAYLOAD_MAX];
 static uint32_t seq, errors, events, batched, unknown, bad, versions[2], hub_warnings, hub_errors;
 static bool present, tilt_on, hr_on, accel_on, light_on, screen_off;
@@ -111,7 +111,7 @@ static bool hub_irq_low(void)
 	return !gpio_get(PINS.irq);
 }
 
-/* Finds the next packet in rx[from..to), clocking more 0xff for up to
+/* Finds the next packet in rx_buf[from..to), clocking more 0xff for up to
  * ms when it has not come yet. Only a started packet is kept between
  * reads, so the buffer cannot overflow however long the hub takes. */
 static int receive(unsigned *from, unsigned *to, uint32_t ms, struct nanohub_packet *p)
@@ -119,24 +119,24 @@ static int receive(unsigned *from, unsigned *to, uint32_t ms, struct nanohub_pac
 	uint32_t t0 = time_ms();
 	for (;;) {
 		unsigned used = 0;
-		int r = *to > *from ? nanohub_decode(rx + *from, *to - *from, p, &used) :
+		int r = *to > *from ? nanohub_decode(rx_buf + *from, *to - *from, p, &used) :
 				      NANOHUB_NEED_MORE;
 		*from += used;
 		if (r == NANOHUB_OK)
 			return 0;
 		if (r == NANOHUB_BAD)
 			continue;
-		while (*from < *to && rx[*from] != NANOHUB_SYNC)
+		while (*from < *to && rx_buf[*from] != NANOHUB_SYNC)
 			(*from)++;
 		if (*to - *from > NANOHUB_PACKET_MAX)
 			(*from)++;
 		if (time_ms() - t0 > ms)
 			return -1;
 		unsigned keep = *to - *from;
-		memmove(rx, rx + *from, keep);
+		memmove(rx_buf, rx_buf + *from, keep);
 		*from = 0;
 		*to = keep;
-		if (spi_xfer(PINS.spi, NULL, rx + *to, MORE_BYTES))
+		if (spi_xfer(PINS.spi, NULL, rx_buf + *to, MORE_BYTES))
 			return -2;
 		*to += MORE_BYTES;
 	}
@@ -182,10 +182,10 @@ static int exchange(uint32_t cmd, const uint8_t *data, unsigned len)
 {
 	if (!present)
 		return -11;
-	unsigned n = nanohub_encode(tx, ++seq, cmd, data, len);
+	unsigned n = nanohub_encode(tx_buf, ++seq, cmd, data, len);
 	if (!n)
 		return -10;
-	memset(tx + n, 0xff, sizeof tx - n);
+	memset(tx_buf + n, 0xff, sizeof tx_buf - n);
 	gpio_irq_enable(PINS.irq, false);
 	for (int attempt = 0; attempt < RETRIES; attempt++) {
 		wdt_feed();
@@ -209,8 +209,8 @@ static int exchange(uint32_t cmd, const uint8_t *data, unsigned len)
 		gpio_set(PINS.cs, 0);
 		delay_us(30);
 		gap = time_us() - wake_high_us;
-		int r = spi_xfer(PINS.spi, tx, rx, sizeof tx);
-		unsigned from = WRITE_PAD, to = sizeof tx;
+		int r = spi_xfer(PINS.spi, tx_buf, rx_buf, sizeof tx_buf);
+		unsigned from = WRITE_PAD, to = sizeof tx_buf;
 		struct nanohub_packet p = { 0 };
 		bool acked = false;
 		if (!r)
@@ -371,7 +371,7 @@ static void handle_event(const struct nanohub_event *ev)
 		sensor_event(ev);
 	else if (ev->kind == NANOHUB_EV_FUEL_GAUGE) {
 		gauge_t = time_ms();
-		gauge = (struct gauge_reading){ ev->gauge.mv, ev->gauge.percent,
+		gauge = (struct gauge_reading){ ev->gauge.voltage_mv, ev->gauge.percent,
 						-ev->gauge.current_ma * 1000, ev->gauge.temp_dc,
 						gauge_t };
 		have_gauge = true;

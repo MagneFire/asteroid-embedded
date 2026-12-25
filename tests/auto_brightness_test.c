@@ -105,7 +105,7 @@ int main(void)
 	auto_brightness_reset(&f);
 	auto_brightness_add(&f, 10, 0);
 	int dim = auto_brightness_percent(&f, 50);
-	CHECK(f.lo == 3 && f.hi == 46);
+	CHECK(f.lux_low == 3 && f.lux_high == 46);
 	auto_brightness_reset(&f);
 	auto_brightness_add(&f, 40, 1000);
 	CHECK(auto_brightness_percent(&f, 50) != dim);

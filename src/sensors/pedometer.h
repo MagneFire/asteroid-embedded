@@ -17,11 +17,11 @@
 #define PEDOMETER_TAPS         5
 
 struct pedometer {
-	int32_t dc;
-	int16_t hp[PEDOMETER_TAPS];
+	int32_t baseline;
+	int16_t high_pass[PEDOMETER_TAPS];
 	int16_t half[3];
 	bool have_half, primed, high, counting;
-	uint8_t at, warm, pending;
+	uint8_t tap, warm, pending;
 	uint16_t since, interval;
 	uint16_t threshold_mg;
 	uint32_t steps, rejected;

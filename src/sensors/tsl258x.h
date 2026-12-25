@@ -29,7 +29,7 @@ struct tsl258x_profile {
 	float grey[3];
 	/* Lux per count by channel 0 over channel 1: from 8 up (and for
 	 * dim light), from 4.5, from 3, and below. */
-	float k[4];
+	float lux_per_count[4];
 	/* Whether each colour has its own curve for the panel's
 	 * brightness rather than a straight line. */
 	bool colour_curves;
@@ -78,7 +78,7 @@ void tsl258x_crop_rgb(uint8_t rgb[3]);
  * from. */
 struct tsl258x_reading {
 	int32_t lux;
-	uint16_t c0, c1;
+	uint16_t ch0, ch1;
 	enum tsl258x_gain gain;
 	uint32_t c0_111x, c1_111x;
 	float screen;

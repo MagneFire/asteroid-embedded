@@ -18,13 +18,13 @@
  * top of the floors counted. */
 struct floors {
 	bool have, counted, coarse;
-	uint32_t t, steps;
-	int32_t pressure, cm, raw[3];
-	unsigned raw_n, n;
+	uint32_t time_ms, steps;
+	int32_t pressure, height_cm, raw[3];
+	unsigned raw_n, n_window;
 
 	struct {
-		uint32_t t, steps;
-		int32_t cm;
+		uint32_t time_ms, steps;
+		int32_t height_cm;
 	} window[FLOORS_WINDOW];
 };
 

@@ -104,7 +104,7 @@ int xpro_get_len(const uint8_t *p, unsigned n, unsigned *len);
 struct xpro_tlv {
 	uint8_t tag;
 	unsigned len;
-	const uint8_t *v;
+	const uint8_t *value;
 };
 
 /* The next TLV at *p before end, which it then passes; false at the end

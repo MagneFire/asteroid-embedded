@@ -80,15 +80,17 @@ static unsigned core(struct pedometer *p, const int32_t a[3])
 {
 	int32_t mag = (int32_t)isqrt((uint32_t)(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]));
 	if (!p->primed) {
-		p->dc = mag << DC_FRAC;
+		p->baseline = mag << DC_FRAC;
 		p->primed = true;
 		p->warm = 0;
 		p->high = false;
 	}
-	p->dc += ((mag << DC_FRAC) - p->dc) / (1 << DC_SHIFT);
-	int32_t hp = mag - p->dc / (1 << DC_FRAC);
-	p->hp[p->at] = (int16_t)(hp > INT16_MAX ? INT16_MAX : hp < INT16_MIN ? INT16_MIN : hp);
-	p->at = (uint8_t)((p->at + 1) % PEDOMETER_TAPS);
+	p->baseline += ((mag << DC_FRAC) - p->baseline) / (1 << DC_SHIFT);
+	int32_t hp = mag - p->baseline / (1 << DC_FRAC);
+	p->high_pass[p->tap] = (int16_t)(hp > INT16_MAX ? INT16_MAX :
+					 hp < INT16_MIN ? INT16_MIN :
+							  hp);
+	p->tap = (uint8_t)((p->tap + 1) % PEDOMETER_TAPS);
 	tick(p, 1);
 	if (p->warm < PEDOMETER_TAPS) {
 		p->warm++;
@@ -96,7 +98,7 @@ static unsigned core(struct pedometer *p, const int32_t a[3])
 	}
 	int32_t f = 0;
 	for (int k = 0; k < PEDOMETER_TAPS; k++)
-		f += taps[k] * p->hp[(p->at + k) % PEDOMETER_TAPS];
+		f += taps[k] * p->high_pass[(p->tap + k) % PEDOMETER_TAPS];
 	f /= 16;
 	if (p->high) {
 		if (f < 0)

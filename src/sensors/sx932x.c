@@ -87,7 +87,7 @@ static const uint8_t setup[][2] = {
  * before one; next: the last one read. */
 static bool ready, absent, tried, settled, sampled, seen_worn, off, stopped;
 static int worn = -1, next = -1;
-static uint8_t id, stat0;
+static uint8_t chip_id, stat0;
 static uint32_t read_t, retry_t, retry_ms = RETRY_MS, reads, errors, setups, misses;
 
 bool sx932x_id_ok(uint8_t v)
@@ -115,7 +115,7 @@ static int find(void)
 {
 	int r = i2c_init(BUS, board->wear_i2c.sda, board->wear_i2c.scl, board->wear_i2c.func,
 			 BUS_HZ);
-	return r ? r : rd(SX932X_WHOAMI, &id);
+	return r ? r : rd(SX932X_WHOAMI, &chip_id);
 }
 
 static bool start(void)
@@ -127,9 +127,9 @@ static bool start(void)
 			log_printf("wear: sx932x not found (%d)\n", r);
 		return false;
 	}
-	if (!sx932x_id_ok(id)) {
+	if (!sx932x_id_ok(chip_id)) {
 		absent = true;
-		log_printf("wear: id %02x is no sx932x, left alone\n", id);
+		log_printf("wear: id %02x is no sx932x, left alone\n", chip_id);
 		return false;
 	}
 	r = wr(SX932X_RESET, SX932X_RESET_CODE);
@@ -143,12 +143,12 @@ static bool start(void)
 	}
 	if (r) {
 		errors++;
-		log_printf("wear: sx932x %02x setup failed (%d)\n", id, r);
+		log_printf("wear: sx932x %02x setup failed (%d)\n", chip_id, r);
 		return false;
 	}
 	setups++;
 	seen_worn = settled = sampled = false;
-	log_printf("wear: sx932x %02x set up\n", id);
+	log_printf("wear: sx932x %02x set up\n", chip_id);
 	return true;
 }
 
@@ -251,9 +251,9 @@ static void sx_enable(bool on)
 	if (lent_out() || stopped || absent || !retry_due(now))
 		return;
 	int r = find();
-	if (!r && !sx932x_id_ok(id)) {
+	if (!r && !sx932x_id_ok(chip_id)) {
 		absent = true;
-		log_printf("wear: id %02x is no sx932x, left alone\n", id);
+		log_printf("wear: id %02x is no sx932x, left alone\n", chip_id);
 		return;
 	}
 	if (!r)
@@ -264,7 +264,7 @@ static void sx_enable(bool on)
 		return;
 	}
 	stopped = true;
-	log_printf("wear: sx932x %02x stopped\n", id);
+	log_printf("wear: sx932x %02x stopped\n", chip_id);
 }
 
 static int sx_on_wrist(void)
@@ -289,7 +289,7 @@ static uint32_t sx_next_ms(void)
 /* Each scanned phase's useful and diff counts, read for the console. */
 static void sx_status(say_fn say)
 {
-	say("wear: sx932x %02x %s, stat0 %02x worn %d, %lu set-ups %lu reads %lu errors\n", id,
+	say("wear: sx932x %02x %s, stat0 %02x worn %d, %lu set-ups %lu reads %lu errors\n", chip_id,
 	    absent              ? "left alone" :
 	    device_state().lent ? "lent" :
 	    off                 ? (stopped ? "stopped" : "off") :

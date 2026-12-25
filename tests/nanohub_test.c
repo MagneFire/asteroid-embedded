@@ -346,7 +346,7 @@ int main(void)
 	c[36] = 415 & 0xff;
 	c[37] = 415 >> 8;
 	CHECK(nanohub_event(g, sizeof(g), &ev) && ev.kind == NANOHUB_EV_FUEL_GAUGE);
-	CHECK(ev.gauge.temp_dc == 329 && ev.gauge.mv == 4429 && ev.gauge.percent == 100 &&
+	CHECK(ev.gauge.temp_dc == 329 && ev.gauge.voltage_mv == 4429 && ev.gauge.percent == 100 &&
 	      ev.gauge.current_ma == -15);
 	CHECK(ev.gauge.flags == 0x0208 && ev.gauge.discharging == false &&
 	      ev.gauge.full_charge == true);

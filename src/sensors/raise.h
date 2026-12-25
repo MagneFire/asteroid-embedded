@@ -35,7 +35,7 @@ struct raise_trend {
 
 struct raise {
 	float ring[RAISE_CHANNELS][RAISE_RING];
-	int16_t at;
+	int16_t head;
 	int32_t fed;
 	/* Minus the samples since the last raise and lower. */
 	int16_t up, down;

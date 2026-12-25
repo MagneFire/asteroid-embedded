@@ -19,7 +19,7 @@
 struct hr_accept {
 	uint8_t bpm[HR_WINDOW];
 	bool trusted[HR_WINDOW];
-	unsigned n, skip;
+	unsigned count, skip;
 	uint32_t first_t;
 	bool started;
 };

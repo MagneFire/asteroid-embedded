@@ -152,7 +152,7 @@ static uint32_t rate_t[R_COUNT];
 static unsigned restarts, step_idx = FEATURE_STEP, tilt_idx = FEATURE_TILT;
 
 static uint8_t fw_buf[FW_MAX] __attribute__((aligned(4)));
-static const uint8_t *fw;
+static const uint8_t *firmware;
 static uint32_t fw_size, fw_crc;
 static const char *fw_from = "none";
 
@@ -256,7 +256,7 @@ static bool image_in_kernel(const uint8_t *k, uint32_t n)
 		uint32_t size = image_check(k + off, n - off);
 		if (size) {
 			memcpy(fw_buf, k + off, size);
-			fw = fw_buf;
+			firmware = fw_buf;
 			fw_size = size;
 			log_printf("hub: image at %08lx of the kernel\n", (unsigned long)off);
 			return true;
@@ -318,12 +318,12 @@ static bool image_from_part(const char *name)
 
 static bool image_get(void)
 {
-	if (fw)
+	if (firmware)
 		return true;
 	uint32_t size;
 	const uint8_t *p = firmware_get(FIRMWARE, &size);
 	if (p && (fw_size = image_check(p, size))) {
-		fw = p;
+		firmware = p;
 		fw_from = "system";
 		return true;
 	}
@@ -493,7 +493,7 @@ static bool boot(void)
 		log_printf("hub: no hub image\n");
 		return false;
 	}
-	fw_crc = le32(fw + 4);
+	fw_crc = le32(firmware + 4);
 	uint8_t st = 0, c[4];
 	uint32_t t0 = time_ms();
 	int r = wr8(REG_RESET, 1);
@@ -514,7 +514,7 @@ static bool boot(void)
 	for (uint32_t off = FW_HEADER; !r && off < fw_size;) {
 		unsigned n = fw_size - off < step ? fw_size - off : step;
 		for (unsigned i = 0; i < n; i++)
-			buf[1 + i] = fw[off + (i ^ 3)];
+			buf[1 + i] = firmware[off + (i ^ 3)];
 		r = i2c_xfer(BUS, ADDR, buf, n + 1, NULL, 0);
 		if (r == I2C_REFUSED && step > 4) {
 			step /= 2;
@@ -544,13 +544,13 @@ static bool boot(void)
 
 	static const struct {
 		uint8_t param;
-		uint32_t v;
+		uint32_t value;
 	} params[] = { { 52, 0x40000000u }, { 60, 0x40d00000u } };
 
 	for (unsigned i = 0; i < ARRAY_SIZE(params); i++) {
-		r = param_load(params[i].param, params[i].v);
+		r = param_load(params[i].param, params[i].value);
 		if (r)
-			r = param_load(params[i].param, params[i].v);
+			r = param_load(params[i].param, params[i].value);
 		if (r)
 			log_printf("hub: parameter %u not set (%d)\n", params[i].param, r);
 	}

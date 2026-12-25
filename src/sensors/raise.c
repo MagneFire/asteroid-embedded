@@ -22,7 +22,7 @@
 
 static float at(const struct raise *r, int c, int k)
 {
-	return r->ring[c][(r->at + RAISE_RING - RAISE_WINDOW + 1 + k) % RAISE_RING];
+	return r->ring[c][(r->head + RAISE_RING - RAISE_WINDOW + 1 + k) % RAISE_RING];
 }
 
 static void extremes(const float *b, int n, int *hi, int *lo)
@@ -126,7 +126,7 @@ static bool beyond_history(const struct raise *r, int c, const struct raise_tren
 		return true;
 	if (d < -(HISTORY_MAX - 1))
 		d = -HISTORY_MAX;
-	int from = (r->at + d + RAISE_RING) % RAISE_RING, n = -d - (HISTORY_FROM - 1);
+	int from = (r->head + d + RAISE_RING) % RAISE_RING, n = -d - (HISTORY_FROM - 1);
 	float hi = r->ring[c][from], lo = hi;
 	for (int k = 1; k < n; k++) {
 		float v = r->ring[c][(from + k) % RAISE_RING];
@@ -247,7 +247,7 @@ static int lowered(struct raise *r)
 void raise_init(struct raise *r)
 {
 	memset(r, 0, sizeof *r);
-	r->at = -1;
+	r->head = -1;
 	r->fed = -1;
 	r->up = r->down = 1;
 }
@@ -262,8 +262,8 @@ int raise_feed(struct raise *r, const float a[3], bool screen_on)
 		r->up = r->down = COUNTER_RESET;
 	if (r->fed < INT32_MAX)
 		r->fed++;
-	r->at = (int16_t)((r->at + 1) % RAISE_RING);
-	int n = r->at, prev = (n + RAISE_RING - 1) % RAISE_RING;
+	r->head = (int16_t)((r->head + 1) % RAISE_RING);
+	int n = r->head, prev = (n + RAISE_RING - 1) % RAISE_RING;
 	float xy = fm_sqrt(a[0] * a[0] + a[1] * a[1]),
 	      all = fm_sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]);
 	float v[RAISE_CHANNELS] = { a[0], a[1], a[2],

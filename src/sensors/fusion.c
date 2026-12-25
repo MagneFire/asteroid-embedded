@@ -74,7 +74,7 @@ static bool start(struct fusion *f, const float a[3], const float m[3])
 	float r[3][3] = { { east[0], east[1], east[2] },
 			  { north[0], north[1], north[2] },
 			  { up[0], up[1], up[2] } };
-	float t = r[0][0] + r[1][1] + r[2][2], *q = f->q;
+	float t = r[0][0] + r[1][1] + r[2][2], *q = f->quat;
 	if (t > 0) {
 		float s = fm_sqrt(t + 1) * 2;
 		q[0] = s / 4, q[1] = (r[2][1] - r[1][2]) / s, q[2] = (r[0][2] - r[2][0]) / s,
@@ -114,7 +114,7 @@ static bool north_of(const float r[3][3], const float m[3], float *e, float *n)
 static void turn_north(struct fusion *f, float e, float n)
 {
 	float h = fm_sqrt(e * e + n * n), c = n / h;
-	float z[4] = { fm_sqrt((1 + c) / 2), 0, 0, fm_sqrt((1 - c) / 2) }, *q = f->q, t[4];
+	float z[4] = { fm_sqrt((1 + c) / 2), 0, 0, fm_sqrt((1 - c) / 2) }, *q = f->quat, t[4];
 	if (e < 0)
 		z[3] = -z[3];
 	t[0] = z[0] * q[0] - z[3] * q[3];
@@ -162,7 +162,7 @@ void fusion_update(struct fusion *f, const float a[3], const float w[3], const f
 	if (dt > STEP_MAX_S)
 		dt = STEP_MAX_S;
 	float r[3][3], rate[3] = { 0, 0, 0 }, up[3];
-	matrix(f->q, r);
+	matrix(f->quat, r);
 	up[0] = r[2][0], up[1] = r[2][1], up[2] = r[2][2];
 	float level = w ? LEVEL_GAIN : BLIND_GAIN, north = w ? NORTH_GAIN : BLIND_GAIN;
 	if (w)
@@ -204,7 +204,7 @@ void fusion_update(struct fusion *f, const float a[3], const float w[3], const f
 			for (int i = 0; i < 3; i++)
 				f->bias[i] += BIAS_GAIN * d[i];
 	}
-	float *q = f->q, h = dt / 2;
+	float *q = f->quat, h = dt / 2;
 	float dq[4] = { -q[1] * rate[0] - q[2] * rate[1] - q[3] * rate[2],
 			q[0] * rate[0] + q[2] * rate[2] - q[3] * rate[1],
 			q[0] * rate[1] - q[1] * rate[2] + q[3] * rate[0],
@@ -219,7 +219,7 @@ bool fusion_angles(const struct fusion *f, float out[3])
 	if (!f->started)
 		return false;
 	float r[3][3];
-	matrix(f->q, r);
+	matrix(f->quat, r);
 	float az = fm_atan2(r[0][1], r[1][1]) * 180 / FM_PI;
 	out[0] = az < 0 ? az + 360 : az;
 	out[1] = fm_atan2(-r[2][1], r[2][2]) * 180 / FM_PI;

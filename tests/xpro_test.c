@@ -133,7 +133,7 @@ static void test_lengths(void)
 	const uint8_t *p = tlvs;
 	struct xpro_tlv t;
 	CHECK(xpro_tlv_next(&p, tlvs + sizeof tlvs, &t) && t.tag == 1 && t.len == 1 &&
-	      t.v[0] == 0x44);
+	      t.value[0] == 0x44);
 	CHECK(!xpro_tlv_next(&p, tlvs + sizeof tlvs, &t));
 }
 

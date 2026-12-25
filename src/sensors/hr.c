@@ -22,19 +22,19 @@
 #define LP_A2 0.29463653f
 
 static struct {
-	uint32_t n;
-	int32_t x1, x2;
-	float h1, h2, y1, y2;
+	uint32_t n_samples;
+	int32_t in_prev, in_prev2;
+	float high_prev, high_prev2, low_prev, low_prev2;
 	float amp, top, top_t, last_t;
 	bool hump, have_last;
-	float iv[IVS];
+	float intervals[IVS];
 	uint8_t ivn, ivi, quality;
 	unsigned bpm;
-} s;
+} detector;
 
 void hr_reset(void)
 {
-	s = (typeof(s)){ 0 };
+	detector = (typeof(detector)){ 0 };
 }
 
 static float fabsf_(float v)
@@ -44,15 +44,15 @@ static float fabsf_(float v)
 
 static bool estimate(void)
 {
-	if (s.ivn < 5)
+	if (detector.ivn < 5)
 		return false;
 	float v[IVS];
-	unsigned n = s.ivn;
+	unsigned n = detector.ivn;
 	for (unsigned i = 0; i < n; i++) {
 		unsigned j = i;
-		for (; j && v[j - 1] > s.iv[i]; j--)
+		for (; j && v[j - 1] > detector.intervals[i]; j--)
 			v[j] = v[j - 1];
-		v[j] = s.iv[i];
+		v[j] = detector.intervals[i];
 	}
 	float m = v[n / 2], sum = 0;
 	unsigned k = 0;
@@ -63,29 +63,29 @@ static bool estimate(void)
 		}
 	if (k < 5 || 4 * k < 3 * n)
 		return false;
-	s.bpm = (unsigned)(HR_HZ * 60.0f * (float)k / sum + 0.5f);
-	s.quality = k == n ? 2 : 1;
+	detector.bpm = (unsigned)(HR_HZ * 60.0f * (float)k / sum + 0.5f);
+	detector.quality = k == n ? 2 : 1;
 	return true;
 }
 
 static bool pulse(float top, float t)
 {
-	s.amp = s.amp < top ? (s.amp + top) / 2 : (3 * s.amp + top) / 4;
-	if (!s.have_last) {
-		s.have_last = true;
-		s.last_t = t;
+	detector.amp = detector.amp < top ? (detector.amp + top) / 2 : (3 * detector.amp + top) / 4;
+	if (!detector.have_last) {
+		detector.have_last = true;
+		detector.last_t = t;
 		return false;
 	}
-	float iv = t - s.last_t;
+	float iv = t - detector.last_t;
 	if (iv < MIN_IV)
 		return false;
-	s.last_t = t;
+	detector.last_t = t;
 	if (iv > MAX_IV)
 		return false;
-	s.iv[s.ivi] = iv;
-	s.ivi = (uint8_t)((s.ivi + 1) % IVS);
-	if (s.ivn < IVS)
-		s.ivn++;
+	detector.intervals[detector.ivi] = iv;
+	detector.ivi = (uint8_t)((detector.ivi + 1) % IVS);
+	if (detector.ivn < IVS)
+		detector.ivn++;
 	return estimate();
 }
 
@@ -95,34 +95,37 @@ bool hr_add(int32_t x)
 		hr_reset();
 		return false;
 	}
-	if (!s.n)
-		s.x1 = s.x2 = x;
-	float t = (float)s.n++;
-	float h = HP_B0 * (float)(x - 2 * s.x1 + s.x2) - HP_A1 * s.h1 - HP_A2 * s.h2;
-	float y = LP_B0 * (h + 2 * s.h1 + s.h2) - LP_A1 * s.y1 - LP_A2 * s.y2;
-	s.x2 = s.x1;
-	s.x1 = x;
-	s.h2 = s.h1;
-	s.h1 = h;
+	if (!detector.n_samples)
+		detector.in_prev = detector.in_prev2 = x;
+	float t = (float)detector.n_samples++;
+	float h = HP_B0 * (float)(x - 2 * detector.in_prev + detector.in_prev2) -
+		  HP_A1 * detector.high_prev - HP_A2 * detector.high_prev2;
+	float y = LP_B0 * (h + 2 * detector.high_prev + detector.high_prev2) -
+		  LP_A1 * detector.low_prev - LP_A2 * detector.low_prev2;
+	detector.in_prev2 = detector.in_prev;
+	detector.in_prev = x;
+	detector.high_prev2 = detector.high_prev;
+	detector.high_prev = h;
 	bool fresh = false;
-	if (s.y1 > s.y2 && s.y1 >= y && s.y1 > 0.4f * s.amp && s.y1 > MIN_AMP) {
-		if (!s.hump || s.y1 > s.top) {
-			float d = s.y2 - 2 * s.y1 + y;
-			s.hump = true;
-			s.top = s.y1;
-			s.top_t = t - 1 + (d < 0 ? 0.5f * (s.y2 - y) / d : 0);
+	if (detector.low_prev > detector.low_prev2 && detector.low_prev >= y &&
+	    detector.low_prev > 0.4f * detector.amp && detector.low_prev > MIN_AMP) {
+		if (!detector.hump || detector.low_prev > detector.top) {
+			float d = detector.low_prev2 - 2 * detector.low_prev + y;
+			detector.hump = true;
+			detector.top = detector.low_prev;
+			detector.top_t = t - 1 + (d < 0 ? 0.5f * (detector.low_prev2 - y) / d : 0);
 		}
-	} else if (s.hump && y < 0) {
-		s.hump = false;
-		fresh = pulse(s.top, s.top_t);
+	} else if (detector.hump && y < 0) {
+		detector.hump = false;
+		fresh = pulse(detector.top, detector.top_t);
 	}
-	s.y2 = s.y1;
-	s.y1 = y;
-	s.amp *= 0.985f;
-	if (s.have_last && t - s.last_t > LOST) {
-		s.have_last = false;
-		s.ivn = 0;
-		s.bpm = 0;
+	detector.low_prev2 = detector.low_prev;
+	detector.low_prev = y;
+	detector.amp *= 0.985f;
+	if (detector.have_last && t - detector.last_t > LOST) {
+		detector.have_last = false;
+		detector.ivn = 0;
+		detector.bpm = 0;
 	}
 	return fresh;
 }
@@ -130,6 +133,6 @@ bool hr_add(int32_t x)
 unsigned hr_bpm(uint8_t *quality)
 {
 	if (quality)
-		*quality = s.bpm ? s.quality : 0;
-	return s.bpm;
+		*quality = detector.bpm ? detector.quality : 0;
+	return detector.bpm;
 }

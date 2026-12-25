@@ -258,7 +258,7 @@ static void driver_test(void)
 	CHECK(reading() == -1);
 	CHECK(regs[REG_CONTROL] & CONTROL_ADC_EN);
 	CHECK(reading() == 1509);
-	CHECK(light_tsl258x_reading(&r) && r.lux == 1509 && r.c0 == 4500 && r.c1 == 450 &&
+	CHECK(light_tsl258x_reading(&r) && r.lux == 1509 && r.ch0 == 4500 && r.ch1 == 450 &&
 	      r.c0_111x == 4500);
 
 	/* Each later reading is two transfers and no waiting. */

@@ -17,7 +17,7 @@ unsigned hr_accept_take(struct hr_accept *a, float bpm, float y, float z, uint32
 		a->first_t = now;
 	}
 	if (bpm < 35 || bpm > 200 || y < 0 || z > 0) {
-		a->n = 0;
+		a->count = 0;
 		a->skip = z > 0 ? HR_AFTER_JUMP : 0;
 		return 0;
 	}
@@ -25,14 +25,14 @@ unsigned hr_accept_take(struct hr_accept *a, float bpm, float y, float z, uint32
 		a->skip--;
 		return 0;
 	}
-	if (a->n == HR_WINDOW) {
+	if (a->count == HR_WINDOW) {
 		memmove(a->bpm, a->bpm + 1, HR_WINDOW - 1);
 		memmove(a->trusted, a->trusted + 1, (HR_WINDOW - 1) * sizeof a->trusted[0]);
-		a->n--;
+		a->count--;
 	}
-	a->bpm[a->n] = (uint8_t)(bpm + 0.5f);
-	a->trusted[a->n++] = y >= 2;
-	if (a->n < HR_WINDOW)
+	a->bpm[a->count] = (uint8_t)(bpm + 0.5f);
+	a->trusted[a->count++] = y >= 2;
+	if (a->count < HR_WINDOW)
 		return 0;
 	uint8_t s[HR_WINDOW];
 	bool trusted = false;

@@ -86,7 +86,7 @@ struct nanohub_fuel_gauge {
 	uint8_t status, present;
 	uint16_t control, flags;
 	int16_t temp_dc; /* 0.1 degC */
-	uint16_t mv;
+	uint16_t voltage_mv;
 	uint16_t remaining, full;
 	int16_t current_ma; /* negative while discharging */
 	uint16_t percent;

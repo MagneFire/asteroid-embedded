@@ -136,7 +136,7 @@ static volatile uint32_t tilts, events, fifo_bytes, overflows, corrupt_reads, ir
 static uint8_t wake_prev;
 
 static struct {
-	uint8_t id, a, b;
+	uint8_t id, arg0, arg1;
 } metas[8];
 
 static volatile unsigned meta_head, meta_tail;
@@ -150,7 +150,7 @@ static bool corrupt;
 static volatile bool busy, claimed, kick, check_due;
 static volatile uint32_t chain_end_t;
 static uint32_t check_t;
-static uint8_t rx[FIFO_WINDOW], wake_buf, count_buf[2];
+static uint8_t rx_buf[FIFO_WINDOW], wake_buf, count_buf[2];
 static unsigned remaining, offset, chunk = FIFO_WINDOW;
 
 static int rd(uint8_t reg, void *p, unsigned n)
@@ -322,8 +322,8 @@ static void event(const uint8_t *p)
 		unsigned next = (meta_head + 1) % ARRAY_SIZE(metas);
 		if (next != meta_tail) {
 			metas[meta_head].id = p[1];
-			metas[meta_head].a = p[2];
-			metas[meta_head].b = p[3];
+			metas[meta_head].arg0 = p[2];
+			metas[meta_head].arg1 = p[3];
 			barrier();
 			meta_head = next;
 		}
@@ -385,12 +385,12 @@ static int fifo_read_sync(void)
 	unsigned left = r ? 0 : le16(c), at = 0;
 	while (!r && left) {
 		unsigned n = piece(left, at);
-		r = rd((uint8_t)(at % FIFO_WINDOW), rx, n);
+		r = rd((uint8_t)(at % FIFO_WINDOW), rx_buf, n);
 		if (r == I2C_REFUSED && chunk > 1) {
 			chunk /= 2;
 			r = 0;
 		} else if (!r) {
-			parse(rx, n);
+			parse(rx_buf, n);
 			left -= n;
 			at += n;
 		}
@@ -419,7 +419,7 @@ static void fifo_next(void)
 	while (remaining) {
 		unsigned n = piece(remaining, offset);
 		reg = (uint8_t)(offset % FIFO_WINDOW);
-		int r = i2c_start(BUS, ADDR, &reg, 1, rx, n, piece_done, (void *)(uintptr_t)n);
+		int r = i2c_start(BUS, ADDR, &reg, 1, rx_buf, n, piece_done, (void *)(uintptr_t)n);
 		if (!r)
 			return;
 		if (r != -3 || chunk == 1) {
@@ -438,7 +438,7 @@ static void piece_done(int err, void *ctx)
 		chain_end(err);
 		return;
 	}
-	parse(rx, n);
+	parse(rx_buf, n);
 	remaining -= n;
 	offset += n;
 	fifo_next();
@@ -702,7 +702,8 @@ static void log_pending(void)
 	};
 	while (meta_tail != meta_head) {
 		barrier();
-		uint8_t id = metas[meta_tail].id, a = metas[meta_tail].a, b = metas[meta_tail].b;
+		uint8_t id = metas[meta_tail].id, a = metas[meta_tail].arg0,
+			b = metas[meta_tail].arg1;
 		barrier();
 		meta_tail = (meta_tail + 1) % ARRAY_SIZE(metas);
 		log_printf("hub: meta %s %02x %02x\n", id < ARRAY_SIZE(names) ? names[id] : "?", a,

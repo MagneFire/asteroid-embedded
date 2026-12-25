@@ -38,69 +38,69 @@ unsigned floors_feed(struct floors *f, uint32_t t, int32_t pressure, uint32_t st
 	if (pressure <= 0)
 		return 0;
 	int64_t up = f->have ? -(int64_t)SCALE_HEIGHT_CM * (pressure - f->pressure) / pressure : 0;
-	uint32_t dt = t - f->t;
+	uint32_t dt = t - f->time_ms;
 	bool ok = f->have && dt <= GAP_MS && (int32_t)(steps - f->steps) >= 0 &&
 		  (up < 0 ? -up : up) * 1000 <= (int64_t)JUMP_CM_S * dt;
 	/* The median lags a reading behind, and so do the steps it goes with. */
 	uint32_t before = f->have ? f->steps : steps;
 	f->have = true;
-	f->t = t;
+	f->time_ms = t;
 	f->steps = steps;
 	f->pressure = pressure;
 	if (ok) {
-		f->cm += (int32_t)up;
+		f->height_cm += (int32_t)up;
 	} else {
-		f->raw_n = f->n = 0;
+		f->raw_n = f->n_window = 0;
 		f->counted = false;
 		if (!f->coarse) {
-			f->raw[0] = f->raw[1] = f->cm;
+			f->raw[0] = f->raw[1] = f->height_cm;
 			f->raw_n = 2;
 		}
 	}
 	if (f->raw_n == 3)
 		memmove(&f->raw[0], &f->raw[1], sizeof f->raw[0] * --f->raw_n);
-	f->raw[f->raw_n++] = f->cm;
+	f->raw[f->raw_n++] = f->height_cm;
 	if (f->raw_n < 3)
 		return 0;
 	int32_t h = median3(f->raw), low = h;
 	unsigned keep = 0;
-	for (unsigned i = 0; i < f->n; i++)
-		if (t - f->window[i].t <= WINDOW_MS) {
+	for (unsigned i = 0; i < f->n_window; i++)
+		if (t - f->window[i].time_ms <= WINDOW_MS) {
 			f->window[keep++] = f->window[i];
-			if (f->window[i].cm < low)
-				low = f->window[i].cm;
+			if (f->window[i].height_cm < low)
+				low = f->window[i].height_cm;
 		} else if (i == 0) {
 			f->counted = false;
 		}
-	f->n = keep;
-	if (f->counted && h < f->window[0].cm - CARRY_CM - FOOT_CM)
+	f->n_window = keep;
+	if (f->counted && h < f->window[0].height_cm - CARRY_CM - FOOT_CM)
 		f->counted = false;
-	if (f->counted && low < f->window[0].cm)
-		low = f->window[0].cm;
+	if (f->counted && low < f->window[0].height_cm)
+		low = f->window[0].height_cm;
 	int32_t trigger = f->counted ? TRIGGER_CM - CARRY_CM : TRIGGER_CM;
 	if (h - low >= trigger) {
 		unsigned foot = 0;
-		for (unsigned i = 0; i < f->n; i++)
-			if (f->window[i].cm <= h - trigger + FOOT_CM)
+		for (unsigned i = 0; i < f->n_window; i++)
+			if (f->window[i].height_cm <= h - trigger + FOOT_CM)
 				foot = i;
 		uint32_t per = f->coarse ? COARSE_CM_PER_STEP : CM_PER_STEP;
 		bool walked = (int64_t)(before - f->window[foot].steps) * per >=
-			      h - f->window[foot].cm;
+			      h - f->window[foot].height_cm;
 		unsigned n = (unsigned)((h - low + FLOOR_CM - trigger) / FLOOR_CM);
-		f->window[0].t = t;
-		f->window[0].cm = walked ? low + (int32_t)n * FLOOR_CM : h;
+		f->window[0].time_ms = t;
+		f->window[0].height_cm = walked ? low + (int32_t)n * FLOOR_CM : h;
 		f->window[0].steps = before;
-		f->n = 1;
+		f->n_window = 1;
 		f->counted = walked;
 		return walked ? n : 0;
 	}
-	if (f->n == FLOORS_WINDOW) {
-		memmove(&f->window[0], &f->window[1], sizeof f->window[0] * --f->n);
+	if (f->n_window == FLOORS_WINDOW) {
+		memmove(&f->window[0], &f->window[1], sizeof f->window[0] * --f->n_window);
 		f->counted = false;
 	}
-	f->window[f->n].t = t;
-	f->window[f->n].cm = h;
-	f->window[f->n++].steps = before;
+	f->window[f->n_window].time_ms = t;
+	f->window[f->n_window].height_cm = h;
+	f->window[f->n_window++].steps = before;
 	return 0;
 }
 
@@ -153,5 +153,5 @@ bool floors_poll(uint32_t now)
 void floors_status(say_fn say)
 {
 	say("floors: %lu readings, %lu floors, %ld cm since the first, %u in the window\n",
-	    readings, counted, (long)floors.cm, floors.n);
+	    readings, counted, (long)floors.height_cm, floors.n_window);
 }

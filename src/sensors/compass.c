@@ -275,23 +275,23 @@ static void turns_add(struct compass_turns *t, const float m[3], const float dm[
 	float am[3] = { a[0] * m[0] + a[3] * m[1] + a[4] * m[2],
 			a[3] * m[0] + a[1] * m[1] + a[5] * m[2],
 			a[4] * m[0] + a[5] * m[1] + a[2] * m[2] };
-	t->uu = t->uu * TURNS_KEEP + dot(u, u);
-	t->mm = t->mm * TURNS_KEEP + dot(wm, wm);
+	t->sum_uu = t->sum_uu * TURNS_KEEP + dot(u, u);
+	t->sum_mm = t->sum_mm * TURNS_KEEP + dot(wm, wm);
 	for (int i = 0; i < 3; i++) {
-		t->wu[i] = t->wu[i] * TURNS_KEEP + uw[i];
-		t->wm[i] = t->wm[i] * TURNS_KEEP + am[i];
+		t->sum_wu[i] = t->sum_wu[i] * TURNS_KEEP + uw[i];
+		t->sum_wm[i] = t->sum_wm[i] * TURNS_KEEP + am[i];
 	}
 	for (int i = 0; i < 6; i++)
-		t->ww[i] = t->ww[i] * TURNS_KEEP + a[i];
+		t->sum_ww[i] = t->sum_ww[i] * TURNS_KEEP + a[i];
 	t->angle += fm_sqrt(w2);
-	t->n = t->n * TURNS_KEEP + 1;
+	t->weight = t->weight * TURNS_KEEP + 1;
 }
 
 /* The offset that explains the turns best; false (b untouched) while
  * they do not tell it. */
 static bool turns_offset(const struct compass *c, float b[3])
 {
-	const float *a = c->turns.ww;
+	const float *a = c->turns.sum_ww;
 	float m[3][3] = { { a[0], a[3], a[4] }, { a[3], a[1], a[5] }, { a[4], a[5], a[2] } };
 	float det = m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) -
 		    m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) +
@@ -303,7 +303,7 @@ static bool turns_offset(const struct compass *c, float b[3])
 		float t[3][3];
 		memcpy(t, m, sizeof t);
 		for (int r = 0; r < 3; r++)
-			t[r][i] = c->turns.wu[r];
+			t[r][i] = c->turns.sum_wu[r];
 		b[i] = (t[0][0] * (t[1][1] * t[2][2] - t[1][2] * t[2][1]) -
 			t[0][1] * (t[1][0] * t[2][2] - t[1][2] * t[2][0]) +
 			t[0][2] * (t[1][0] * t[2][1] - t[1][1] * t[2][0])) /
@@ -319,14 +319,15 @@ static int turns_level(const struct compass *c, const float b[3], const float *a
 	if (!c->gyro_seen)
 		return HIGH;
 	const struct compass_turns *t = &c->turns;
-	const float *a = t->ww;
+	const float *a = t->sum_ww;
 	float bab = b[0] * (a[0] * b[0] + a[3] * b[1] + a[4] * b[2]) +
 		    b[1] * (a[3] * b[0] + a[1] * b[1] + a[5] * b[2]) +
 		    b[2] * (a[4] * b[0] + a[5] * b[1] + a[2] * b[2]);
-	float left = t->uu - 2 * dot(b, t->wu) + bab, change = t->mm - 2 * dot(b, t->wm) + bab;
+	float left = t->sum_uu - 2 * dot(b, t->sum_wu) + bab,
+	      change = t->sum_mm - 2 * dot(b, t->sum_wm) + bab;
 	for (int l = HIGH; l > UNRELIABLE; l--)
 		if (t->angle >= angle[l] && change >= turned[l] &&
-		    left <= unexplained[l] * unexplained[l] * change + CHANGE_NOISE * t->n)
+		    left <= unexplained[l] * unexplained[l] * change + CHANGE_NOISE * t->weight)
 			return l;
 	return UNRELIABLE;
 }
@@ -409,11 +410,11 @@ static void learn(struct compass *c, const float a[3])
 {
 	float seed[3], d[3];
 	for (int i = 0; i < 3; i++) {
-		if (!c->have_range || a[i] < c->lo[i])
-			c->lo[i] = a[i];
-		if (!c->have_range || a[i] > c->hi[i])
-			c->hi[i] = a[i];
-		seed[i] = (c->lo[i] + c->hi[i]) / 2;
+		if (!c->have_range || a[i] < c->range_min[i])
+			c->range_min[i] = a[i];
+		if (!c->have_range || a[i] > c->range_max[i])
+			c->range_max[i] = a[i];
+		seed[i] = (c->range_min[i] + c->range_max[i]) / 2;
 	}
 	if (c->status)
 		memcpy(seed, c->cal.offset, sizeof seed);
@@ -496,7 +497,7 @@ int compass_feed(struct compass *c, const float raw[3], const float gyro[3], flo
 		memcpy(c->gyro[c->avg_at], gyro, sizeof c->gyro[0]);
 	else
 		memcpy(c->gyro[c->avg_at], c->gyro[prev], sizeof c->gyro[0]);
-	c->dt[c->avg_at] = dt;
+	c->gyro_dt[c->avg_at] = dt;
 	c->avg_at = (c->avg_at + 1) % COMPASS_AVG;
 	c->fed++;
 	if (c->avg_n < COMPASS_AVG)
@@ -507,7 +508,7 @@ int compass_feed(struct compass *c, const float raw[3], const float gyro[3], flo
 	for (unsigned k = 0; k < c->avg_n; k++)
 		for (int i = 0; i < 3; i++) {
 			a[i] += c->avg[k][i] / (float)c->avg_n;
-			turn[i] += c->gyro[k][i] * c->dt[k] / (float)c->avg_n;
+			turn[i] += c->gyro[k][i] * c->gyro_dt[k] / (float)c->avg_n;
 		}
 	for (int i = 0; i < 3; i++)
 		out[i] = c->out[i] = a[i] - c->cal.offset[i];

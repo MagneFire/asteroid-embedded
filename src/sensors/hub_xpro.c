@@ -95,7 +95,7 @@ static const struct {
  * vendor sends it, zeros where nvdata has none. */
 static struct {
 	uint8_t sensor, len;
-	uint8_t v[26];
+	uint8_t values[26];
 } parameters[] = {
 	{ XPRO_ACCEL, 26, { 0 } },
 	{ XPRO_GYRO, 6, { 0 } },
@@ -113,9 +113,9 @@ static unsigned tries, parameter;
 static volatile bool data_irq, tilted;
 static bool in_receive;
 static uint8_t frame[XPRO_FRAME];
-static struct xpro_rx rx;
+static struct xpro_rx receiver;
 static char version[48];
-static unsigned wanted = W_TILT | W_STEPS, on;
+static unsigned wanted = W_TILT | W_STEPS, enabled;
 static volatile uint32_t gestures;
 static uint32_t tilts, frames, bad_frames, messages, reports, write_timeouts, read_timeouts,
 	refusals;
@@ -186,7 +186,7 @@ static void receive(void)
 			continue;
 		frames++;
 		const char *why = NULL;
-		int r = xpro_rx_feed(&rx, frame, &why);
+		int r = xpro_rx_feed(&receiver, frame, &why);
 		if (r == XPRO_BAD) {
 			if (frame[0] || frame[1])
 				log_printf(
@@ -273,8 +273,8 @@ static void load_calibration(void)
 {
 	uint8_t b[64];
 	if (nvdata("/acccalibration_six", b) > 0) {
-		put_le(parameters[0].v, 2, 2);
-		memcpy(parameters[0].v + 2, b, 24);
+		put_le(parameters[0].values, 2, 2);
+		memcpy(parameters[0].values + 2, b, 24);
 	} else if (nvdata("/accclibration", b) > 0) {
 		bool ok = true;
 		for (int i = 0; i < 3; i++) {
@@ -282,22 +282,22 @@ static void load_calibration(void)
 			ok = ok && a >= -626 && a <= 626;
 		}
 		if (ok) {
-			put_le(parameters[0].v, 1, 2);
-			memcpy(parameters[0].v + 2, b, 24);
+			put_le(parameters[0].values, 1, 2);
+			memcpy(parameters[0].values + 2, b, 24);
 		}
 	}
 	if (nvdata("/gyroclibration", b) > 0)
-		memcpy(parameters[1].v, b, 6);
+		memcpy(parameters[1].values, b, 6);
 	if (nvdata("/BARO", b) > 0)
-		put_le(parameters[3].v, number(b), 4);
+		put_le(parameters[3].values, number(b), 4);
 	if (nvdata("/IRKK", b) > 0)
-		put_le(parameters[4].v + 10, number(b), 2);
+		put_le(parameters[4].values + 10, number(b), 2);
 	if (nvdata("/ALS", b) > 0)
-		put_le(parameters[5].v, number(b), 4);
+		put_le(parameters[5].values, number(b), 4);
 	if (nvdata("/CAP", b) > 0)
-		memcpy(parameters[6].v, b, 4);
-	log_printf("hub: calibration accel type %u, light %lu\n", parameters[0].v[0],
-		   le32(parameters[5].v));
+		memcpy(parameters[6].values, b, 4);
+	log_printf("hub: calibration accel type %u, light %lu\n", parameters[0].values[0],
+		   le32(parameters[5].values));
 }
 
 static void request(void)
@@ -308,7 +308,8 @@ static void request(void)
 	else if (state == S_PARAMETER)
 		send(XPRO_SVC_SENSOR, XPRO_SNS_PARAMETER, p,
 		     xpro_parameter_request(p, parameters[parameter].sensor,
-					    parameters[parameter].v, parameters[parameter].len));
+					    parameters[parameter].values,
+					    parameters[parameter].len));
 	else if (state == S_TIME)
 		send_time();
 	tries++;
@@ -335,7 +336,7 @@ static void apply(void)
 	for (unsigned i = 0; i < ARRAY_SIZE(sensors); i++) {
 		unsigned bit = 1u << i;
 		bool want = wanted & bit;
-		if (want == !!(on & bit))
+		if (want == !!(enabled & bit))
 			continue;
 		uint8_t p[32];
 		uint8_t id = sensors[i].sensor;
@@ -353,7 +354,7 @@ static void apply(void)
 				xpro_sensor_request(p, id)))
 			continue;
 		wait_reply(m);
-		on ^= bit;
+		enabled ^= bit;
 		log_printf("hub: sensor %02x %s\n", id, want ? "on" : "off");
 	}
 }
@@ -401,8 +402,8 @@ static void flp(const struct xpro_report *r)
 static void report(void)
 {
 	struct xpro_report r;
-	if (!xpro_report(rx.data, rx.len, &r)) {
-		log_printf("hub: short report, %u bytes\n", rx.len);
+	if (!xpro_report(receiver.data, receiver.len, &r)) {
+		log_printf("hub: short report, %u bytes\n", receiver.len);
 		return;
 	}
 	reports++;
@@ -491,12 +492,13 @@ static void report(void)
 
 static void message(void)
 {
-	if (rx.svc == XPRO_SVC_SENSOR && rx.cmd == XPRO_SNS_REPORT) {
+	if (receiver.svc == XPRO_SVC_SENSOR && receiver.cmd == XPRO_SNS_REPORT) {
 		report();
 		return;
 	}
-	if (state == S_VERSION && rx.svc == XPRO_SVC_DEVICE && rx.cmd == XPRO_DEV_VERSION) {
-		if (!xpro_version(rx.data, rx.len, version, sizeof version))
+	if (state == S_VERSION && receiver.svc == XPRO_SVC_DEVICE &&
+	    receiver.cmd == XPRO_DEV_VERSION) {
+		if (!xpro_version(receiver.data, receiver.len, version, sizeof version))
 			strcpy(version, "?");
 		log_printf("hub: version %s\n", version);
 		load_calibration();
@@ -505,16 +507,18 @@ static void message(void)
 		request();
 		return;
 	}
-	int64_t result = xpro_result(rx.data, rx.len);
+	int64_t result = xpro_result(receiver.data, receiver.len);
 	if (result >= 0 && result != XPRO_RESULT_OK) {
 		refusals++;
-		log_printf("hub: %02x %02x refused (%lu)\n", rx.svc, rx.cmd, (unsigned long)result);
+		log_printf("hub: %02x %02x refused (%lu)\n", receiver.svc, receiver.cmd,
+			   (unsigned long)result);
 	}
-	if (rx.svc == XPRO_SVC_SENSOR && rx.cmd == XPRO_SNS_SET_ULPM) {
+	if (receiver.svc == XPRO_SVC_SENSOR && receiver.cmd == XPRO_SNS_SET_ULPM) {
 		ulpm_result = result;
 		return;
 	}
-	if (state == S_PARAMETER && rx.svc == XPRO_SVC_SENSOR && rx.cmd == XPRO_SNS_PARAMETER) {
+	if (state == S_PARAMETER && receiver.svc == XPRO_SVC_SENSOR &&
+	    receiver.cmd == XPRO_SNS_PARAMETER) {
 		if (++parameter < ARRAY_SIZE(parameters)) {
 			tries = 0;
 			request();
@@ -522,12 +526,14 @@ static void message(void)
 			enter(S_TIME);
 			request();
 		}
-	} else if (state == S_TIME && rx.svc == XPRO_SVC_DEVICE && rx.cmd == XPRO_DEV_SET_TIME) {
+	} else if (state == S_TIME && receiver.svc == XPRO_SVC_DEVICE &&
+		   receiver.cmd == XPRO_DEV_SET_TIME) {
 		log_printf("hub: ready\n");
 		enter(S_READY);
 		apply();
 	} else if (result < 0) {
-		log_printf("hub: message %02x %02x, %u bytes\n", rx.svc, rx.cmd, rx.len);
+		log_printf("hub: message %02x %02x, %u bytes\n", receiver.svc, receiver.cmd,
+			   receiver.len);
 	}
 }
 
@@ -561,9 +567,9 @@ static void start(void)
 	gpio_set(PINS.sensor_power, 1);
 	delay_ms(POWER_MS);
 	gpio_set(PINS.reset, 0);
-	on = 0;
+	enabled = 0;
 	wear_state = wear_raw = -1;
-	rx.started = false;
+	receiver.started = false;
 	enter(S_BOOT);
 }
 
@@ -639,7 +645,7 @@ static uint32_t xpro_steps(void)
 static void xpro_flush_steps(void)
 {
 	uint8_t p[16];
-	if (state == S_READY && (on & W_STEPS))
+	if (state == S_READY && (enabled & W_STEPS))
 		send(XPRO_SVC_SENSOR, XPRO_SNS_FLUSH, p, xpro_sensor_request(p, XPRO_STEP_COUNTER));
 }
 
@@ -654,7 +660,7 @@ static void xpro_heart_rate_on(bool w)
 
 static uint32_t xpro_heart_rate(uint8_t *status, unsigned *readings)
 {
-	bool hr_on = on & W_HEART_RATE;
+	bool hr_on = enabled & W_HEART_RATE;
 	if (status)
 		*status = heart_status;
 	if (readings)
@@ -673,7 +679,7 @@ static bool xpro_tilted(void)
 static bool xpro_tilt_on(bool w)
 {
 	want(W_TILT, w);
-	return state != S_READY || w == !!(on & W_TILT);
+	return state != S_READY || w == !!(enabled & W_TILT);
 }
 
 static void xpro_accel_on(bool w)
@@ -686,7 +692,7 @@ static void xpro_accel_on(bool w)
 
 static bool xpro_accel(int16_t v[3])
 {
-	if (!(on & W_ACCEL) || !accel_new)
+	if (!(enabled & W_ACCEL) || !accel_new)
 		return false;
 	memcpy(v, accel, sizeof accel);
 	accel_new = false;
@@ -727,7 +733,7 @@ static void xpro_wear_on(bool w)
 
 static int xpro_on_wrist(void)
 {
-	return on & W_WEAR ? wear_state : -1;
+	return enabled & W_WEAR ? wear_state : -1;
 }
 
 static bool xpro_gps_on(bool w)
@@ -738,7 +744,7 @@ static bool xpro_gps_on(bool w)
 		memset(satellites, 0, sizeof satellites);
 	}
 	want(W_GPS, w);
-	return state != S_READY || w == !!(on & W_GPS);
+	return state != S_READY || w == !!(enabled & W_GPS);
 }
 
 static unsigned xpro_fixes(struct hub_fix *f, unsigned max)
@@ -760,7 +766,7 @@ static bool xpro_pressure_start(void)
 		pressure_t = time_ms();
 		want(W_PRESSURE, true);
 	}
-	return on & W_PRESSURE;
+	return enabled & W_PRESSURE;
 }
 
 static bool xpro_pressure_read(int32_t *p)
@@ -815,8 +821,8 @@ static void xpro_status(say_fn say)
 	    names[state], version[0] ? version : "?", frames, bad_frames, messages, reports,
 	    refusals, write_timeouts, read_timeouts);
 	say("hub: lines wake %u write %u gesture %u, sensors on %02x wanted %02x, %lu tilts, %lu gestures\n",
-	    gpio_get(PINS.mcu_wake), gpio_get(PINS.write_sync), gpio_get(PINS.gesture), on, wanted,
-	    tilts, gestures);
+	    gpio_get(PINS.mcu_wake), gpio_get(PINS.write_sync), gpio_get(PINS.gesture), enabled,
+	    wanted, tilts, gestures);
 	say("hub: steps %ld, heart rate %ld status %u, accelerometer %d %d %d, light %ld lux, on wrist %d, pressure %ld/4096 hPa\n",
 	    steps == HUB_NONE ? -1L : (long)steps, heart_rate == HUB_NONE ? -1L : (long)heart_rate,
 	    heart_status, accel[0], accel[1], accel[2], (long)lux, xpro_on_wrist(), (long)pressure);
@@ -829,7 +835,7 @@ static void xpro_status(say_fn say)
 	}
 	if (wanted & W_GPS) {
 		say("hub: gps %s, satellites %u + %u, %lu fixes, %lu rejected\n",
-		    on & W_GPS ? "on" : "off", satellites[0], satellites[1], fix_count,
+		    enabled & W_GPS ? "on" : "off", satellites[0], satellites[1], fix_count,
 		    fix_rejected);
 		if (fix_count || fix_rejected)
 			say("hub: last fix %ld %ld e-6 deg, within %u m, %u cm/s, hub time %lu\n",
@@ -855,7 +861,7 @@ static bool xpro_timepiece(void)
 	if (setting_get(SETTING_TILT) != TILT_OFF) {
 		uint32_t r = refusals;
 		want(W_TILT, true);
-		if (!(on & W_TILT) || refusals != r)
+		if (!(enabled & W_TILT) || refusals != r)
 			log_printf("hub: wrist tilt not on, no raise in timepiece\n");
 	}
 	uint8_t p[32];
@@ -906,7 +912,7 @@ static void xpro_light_start(void)
 
 static int32_t xpro_light_finish(void)
 {
-	return on & W_LIGHT ? lux : -1;
+	return enabled & W_LIGHT ? lux : -1;
 }
 
 static void xpro_light_keep(bool k)

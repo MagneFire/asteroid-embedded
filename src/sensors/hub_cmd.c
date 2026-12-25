@@ -192,15 +192,15 @@ static void cmd_amp(const char *args)
 
 static void cmd_buzz(const char *args)
 {
-	static uint16_t ms;
+	static uint16_t buzz_ms;
 	uint32_t n = 300;
 	if (*args && !console_parse_num(&args, 10, &n)) {
 		console_say("usage: buzz [ms]\n");
 		return;
 	}
-	ms = (uint16_t)(n > 5000 ? 5000 : n);
-	haptics_play(&ms, 1);
-	console_say("buzz %u ms\n", ms);
+	buzz_ms = (uint16_t)(n > 5000 ? 5000 : n);
+	haptics_play(&buzz_ms, 1);
+	console_say("buzz %u ms\n", buzz_ms);
 }
 
 const struct console_command hub_commands[] = {

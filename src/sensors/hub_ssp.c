@@ -94,7 +94,7 @@ struct stream {
 
 struct told {
 	int asleep, suspended; /* -1 unknown */
-	struct stream accel, hr;
+	struct stream accel, heart_rate;
 	bool pickup;
 };
 
@@ -134,7 +134,8 @@ static unsigned heart_readings;
 static uint32_t scanned, firmware;
 
 static struct {
-	uint32_t sent, timeouts, frames, bad, resets, restarts, samples, gaps, pickups, raises, hr;
+	uint32_t sent, timeouts, frames, bad, resets, restarts, samples, gaps, pickups, raises,
+		heart_rates;
 	uint32_t stuck;
 } count;
 
@@ -261,7 +262,7 @@ static enum op choose(uint32_t now)
 	struct stream a = accel_stream(), h = hr_stream(now);
 	if (!same(&a, &told.accel))
 		return OP_ACCEL;
-	if (!same(&h, &told.hr))
+	if (!same(&h, &told.heart_rate))
 		return OP_HR;
 	if (told.pickup && (pickup_fired || !pickup_wanted()))
 		return OP_PICKUP;
@@ -348,8 +349,8 @@ static void compose(struct msg *m, enum op op, uint32_t now)
 		put_stream(m, SSP_ACCEL, &telling.accel, &told.accel);
 		break;
 	case OP_HR:
-		telling.hr = hr_stream(now);
-		put_stream(m, SSP_HRM_LIB, &telling.hr, &told.hr);
+		telling.heart_rate = hr_stream(now);
+		put_stream(m, SSP_HRM_LIB, &telling.heart_rate, &told.heart_rate);
 		break;
 	case OP_PICKUP: {
 		static const uint8_t none[2];
@@ -423,7 +424,7 @@ static void finish(bool ok, uint32_t now)
 				log_printf("ssp: pick-up library not taken, raise from samples\n");
 				pickup_refused = true;
 			}
-		} else if (cur.op == OP_HR && telling.hr.on) {
+		} else if (cur.op == OP_HR && telling.heart_rate.on) {
 			hr_refused = true;
 		}
 		if (fails >= FAILS_MAX)
@@ -494,7 +495,7 @@ static void accel_sample(const struct ssp_event *e)
 static void hr_sample(const struct ssp_event *e)
 {
 	int bpm = ssp_hrm_bpm(e->data);
-	count.hr++;
+	count.heart_rates++;
 	if (!hr_wanted || bpm < BPM_MIN || bpm > BPM_MAX)
 		return;
 	heart_bpm = (uint32_t)bpm;
@@ -732,7 +733,8 @@ static bool hr_on_due(void)
 
 static bool hr_off_due(void)
 {
-	return !hr_wanted && hr_powered && !told.hr.on && !(m_state != M_IDLE && cur.op == OP_HR);
+	return !hr_wanted && hr_powered && !told.heart_rate.on &&
+	       !(m_state != M_IDLE && cur.op == OP_HR);
 }
 
 static void hr_side(uint32_t now)
@@ -772,7 +774,7 @@ static uint32_t next_ms(uint32_t now)
 	DUE(m_state == M_IDLE && hub_state == H_READY && fails, left(fail_t, RETRY_MS, now));
 	DUE(m_state == M_IDLE && choose(now) != OP_NONE, 0);
 	DUE(hr_on_due() || hr_off_due(), 0);
-	DUE(hr_wanted && hr_powered && !told.hr.on && left(hr_power_t, HR_POWER_MS, now),
+	DUE(hr_wanted && hr_powered && !told.heart_rate.on && left(hr_power_t, HR_POWER_MS, now),
 	    left(hr_power_t, HR_POWER_MS, now));
 	DUE(hub_state == H_READY && pickup_wanted() && !told.pickup &&
 		    left(pickup_t, REARM_MS, now),
@@ -1009,10 +1011,10 @@ static void ssp_status(say_fn say)
 	    pedo.rejected, tilt_wanted ? "on" : "off",
 	    raise_here || pickup_refused ? "samples" : "the hub", count.pickups, count.raises);
 	say("ssp: heart rate %s, supply %s, %lu samples, %u readings, %ld bpm\n",
-	    hr_refused ? "refused" :
-	    told.hr.on ? "on" :
-			 "off",
-	    hr_powered ? "on" : "off", count.hr, heart_readings, (long)(int32_t)heart_bpm);
+	    hr_refused         ? "refused" :
+	    told.heart_rate.on ? "on" :
+				 "off",
+	    hr_powered ? "on" : "off", count.heart_rates, heart_readings, (long)(int32_t)heart_bpm);
 }
 
 const struct hub_driver hub_ssp = {

@@ -21,12 +21,12 @@ struct lux_hysteresis {
 /* All zeros is the starting state: no reading yet. */
 struct auto_brightness {
 	int32_t window[AUTO_BRIGHTNESS_WINDOW], lux;
-	unsigned n;
+	unsigned n_samples;
 	bool have_lux;
 	/* The curve in use, its result and the lux it holds for. */
 	bool have_level;
 	int profile, level;
-	int32_t lo, hi;
+	int32_t lux_low, lux_high;
 	/* A board's own levels for the same steps, one row per curve, or
 	 * NULL for smelt's. */
 	const uint8_t (*levels)[AUTO_BRIGHTNESS_STEPS];

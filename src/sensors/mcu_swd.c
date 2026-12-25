@@ -43,7 +43,7 @@
 #define CAPTURE_US    50000u
 
 static say_fn say;
-static struct swd_dp dp;
+static struct swd_dp debug_port;
 static struct swd_link link;
 static bool open, refused, held, parked, ram_running;
 static struct adb_file *pinned;
@@ -78,7 +78,7 @@ static void link_close(void)
 {
 	if (open) {
 		if (refused)
-			swd_dp_disconnect(&dp);
+			swd_dp_disconnect(&debug_port);
 		else if (swd_end(&link))
 			say("mcu: could not end the debug session cleanly: try mcu reset\n");
 		swd_phy_close();
@@ -106,9 +106,9 @@ static bool session_open(void)
 		link_close();
 		return false;
 	}
-	dp.wait_us = SWD_DP_WAIT_US;
-	int r = swd_dp_connect(&dp, swd_phy_open(PINS.swdclk, PINS.swdio));
-	swd_dp_link(&dp, &link);
+	debug_port.wait_us = SWD_DP_WAIT_US;
+	int r = swd_dp_connect(&debug_port, swd_phy_open(PINS.swdclk, PINS.swdio));
+	swd_dp_link(&debug_port, &link);
 	open = true;
 	refused = false;
 	uint32_t id = 0;
@@ -217,7 +217,7 @@ static void cmd_probe(void)
 
 	if (!session_open())
 		return;
-	say("DPIDR           %08lx\n", dp.dpidr);
+	say("DPIDR           %08lx\n", debug_port.dpidr);
 	for (unsigned i = 0; i < ARRAY_SIZE(regs); i++) {
 		uint32_t v;
 		if (swd_read(&link, regs[i].addr, &v))
@@ -236,8 +236,8 @@ static void cmd_status(void)
 	}
 	say("mcu: SWD on gpio %u (clock) and %u (data) at %lu kHz\n", PINS.swdclk, PINS.swdio,
 	    swd_phy_khz());
-	say("mcu: last link DPIDR %08lx, %lu waits, %lu faults, %lu errors\n", dp.dpidr, dp.waits,
-	    dp.faults, dp.errors);
+	say("mcu: last link DPIDR %08lx, %lu waits, %lu faults, %lu errors\n", debug_port.dpidr,
+	    debug_port.waits, debug_port.faults, debug_port.errors);
 	say("mcu: hub driver %s\n", snshub_held() ? "held" : "running");
 	if (parked)
 		say("mcu: the core is parked in SRAM: flash or restore before any reset\n");
@@ -380,9 +380,9 @@ static void cmd_reset(void)
  * area starts with a vector table. The boot loader's pages fault on a
  * read and are saved erased. */
 static struct {
-	struct adb_file *f;
+	struct adb_file *file;
 	uint32_t off;
-} bk;
+} backup;
 
 static bool read_twice(uint32_t addr, uint32_t bytes, uint8_t *dst)
 {
@@ -402,8 +402,8 @@ static bool read_twice(uint32_t addr, uint32_t bytes, uint8_t *dst)
 static void backup_end(bool ok)
 {
 	if (!ok) {
-		adb_fs_pin(bk.f, false);
-		adb_fs_remove(bk.f);
+		adb_fs_pin(backup.file, false);
+		adb_fs_remove(backup.file);
 		pinned = NULL;
 		say("mcu: nothing saved\n");
 	}
@@ -421,16 +421,16 @@ static bool backup_save(void)
 		say("mcu: refused: the core ran during the reads\n");
 		return false;
 	}
-	const char *why = swd_image_check(bk.f->data + SWD_FLASH_FIRST,
+	const char *why = swd_image_check(backup.file->data + SWD_FLASH_FIRST,
 					  SWD_FLASH_SIZE - SWD_FLASH_FIRST, SWD_FLASH_FIRST);
 	if (why) {
 		say("mcu: refused: no plausible image at 0xc000 (%s)\n", why);
 		return false;
 	}
-	uint32_t now = rtc_read(), crc_flash = swd_crc32(0, bk.f->data, SWD_FLASH_SIZE),
+	uint32_t now = rtc_read(), crc_flash = swd_crc32(0, backup.file->data, SWD_FLASH_SIZE),
 		 crc_info0 = swd_crc32(0, info0, sizeof info0);
-	bk.f->size = SWD_FLASH_SIZE;
-	bk.f->mtime = now;
+	backup.file->size = SWD_FLASH_SIZE;
+	backup.file->mtime = now;
 	char manifest[128];
 	int n = snprintf(manifest, sizeof manifest,
 			 "mcu.flash 00000000 %lu %08lx\nmcu.info0 %08lx %lu %08lx\n",
@@ -452,14 +452,14 @@ static bool backup_more(void)
 		backup_end(false);
 		return false;
 	}
-	if (bk.off < SWD_FLASH_SIZE) {
-		if (!read_twice(bk.off, CHUNK, bk.f->data + bk.off)) {
+	if (backup.off < SWD_FLASH_SIZE) {
+		if (!read_twice(backup.off, CHUNK, backup.file->data + backup.off)) {
 			backup_end(false);
 			return false;
 		}
-		bk.off += CHUNK;
-		if (!(bk.off % SHOW_EVERY))
-			say("mcu: %lu / %lu\n", bk.off, (uint32_t)SWD_FLASH_SIZE);
+		backup.off += CHUNK;
+		if (!(backup.off % SHOW_EVERY))
+			say("mcu: %lu / %lu\n", backup.off, (uint32_t)SWD_FLASH_SIZE);
 		console_hurry();
 		return true;
 	}
@@ -492,8 +492,8 @@ static void cmd_backup(void)
 		return;
 	}
 	pin(f);
-	bk.f = f;
-	bk.off = SWD_FLASH_FIRST;
+	backup.file = f;
+	backup.off = SWD_FLASH_FIRST;
 	memset(f->data, 0xff, SWD_FLASH_FIRST);
 	console_continue(backup_more);
 	console_hurry();
@@ -503,13 +503,13 @@ static void cmd_backup(void)
  * parked; one whose output went away is let finish, as a stop leaves
  * the MCU without an image. */
 static struct {
-	struct swd_flash f;
+	struct swd_flash flash;
 	uint32_t shown;
-} fl;
+} flashing;
 
 static void flash_failed(int r)
 {
-	if (swd_flash_abort(&fl.f))
+	if (swd_flash_abort(&flashing.flash))
 		say("mcu: could not park the core: do not reset the MCU, flash again or restore\n");
 	else if (r == SWD_ERR_STOPPED)
 		say("mcu: stopped, the core is parked in SRAM: flash again or restore before any reset\n");
@@ -525,12 +525,12 @@ static bool flash_more(void)
 		flash_failed(SWD_ERR_STOPPED);
 		return false;
 	}
-	int r = swd_flash_step(&fl.f);
+	int r = swd_flash_step(&flashing.flash);
 	if (r > 0) {
-		uint32_t done = swd_flash_done(&fl.f);
-		if (done - fl.shown >= SHOW_EVERY) {
-			fl.shown = done;
-			say("mcu: %lu / %lu\n", done, fl.f.size);
+		uint32_t done = swd_flash_done(&flashing.flash);
+		if (done - flashing.shown >= SHOW_EVERY) {
+			flashing.shown = done;
+			say("mcu: %lu / %lu\n", done, flashing.flash.size);
 		}
 		console_hurry();
 		return true;
@@ -540,8 +540,8 @@ static bool flash_more(void)
 		return false;
 	}
 	parked = false;
-	say("mcu: flashed %lu bytes at %08lx, crc32 %08lx\n", fl.f.size, fl.f.addr,
-	    swd_crc32(0, fl.f.img, fl.f.size));
+	say("mcu: flashed %lu bytes at %08lx, crc32 %08lx\n", flashing.flash.size,
+	    flashing.flash.addr, swd_crc32(0, flashing.flash.img, flashing.flash.size));
 	restart();
 	session_close();
 	return false;
@@ -579,8 +579,8 @@ static void start_flash(const char *name, bool restore)
 		session_close();
 		return;
 	}
-	int r = swd_flash_begin(&fl.f, &link, SWD_FLASH_FIRST, img, size);
-	if (r && fl.f.phase == SWD_FLASH_UNTOUCHED) {
+	int r = swd_flash_begin(&flashing.flash, &link, SWD_FLASH_FIRST, img, size);
+	if (r && flashing.flash.phase == SWD_FLASH_UNTOUCHED) {
 		say("mcu: flash failed (%d), nothing written\n", r);
 		restart();
 		session_close();
@@ -591,7 +591,7 @@ static void start_flash(const char *name, bool restore)
 		flash_failed(r);
 		return;
 	}
-	fl.shown = 0;
+	flashing.shown = 0;
 	say("mcu: flashing %lu bytes from %s\n", size, name);
 	console_continue(flash_more);
 	console_hurry();
@@ -638,15 +638,15 @@ static void cmd_ramrun(const char *args)
 static struct {
 	struct swd_box box;
 	uint32_t pos, next;
-} lg;
+} log_view;
 
 static bool log_open(void)
 {
 	if (!session_open())
 		return false;
-	const char *why = debug_on() ? swd_box_read(&link, &lg.box) : "";
+	const char *why = debug_on() ? swd_box_read(&link, &log_view.box) : "";
 	if (why && *why)
-		say("mcu: %s (magic %08lx)\n", why, lg.box.magic);
+		say("mcu: %s (magic %08lx)\n", why, log_view.box.magic);
 	if (why) {
 		session_close();
 		return false;
@@ -657,7 +657,7 @@ static bool log_open(void)
 static bool log_dump(bool record)
 {
 	static uint32_t zone[SWD_LOG_MAX / 4];
-	const char *why = swd_box_log(&link, &lg.box, record, zone, to_console, NULL);
+	const char *why = swd_box_log(&link, &log_view.box, record, zone, to_console, NULL);
 	if (why)
 		say("mcu: %s\n", why);
 	return !why;
@@ -669,7 +669,7 @@ static bool log_ring(uint32_t from, uint32_t n, uint32_t cap)
 		uint32_t seg = n < cap - from ? n : cap - from;
 		if (seg > CHUNK - 8)
 			seg = CHUNK - 8;
-		uint32_t at = lg.box.log_base + 12 + from, lo = at & ~3u,
+		uint32_t at = log_view.box.log_base + 12 + from, lo = at & ~3u,
 			 words = (at + seg - lo + 3) / 4;
 		if (swd_read_block(&link, lo, buf_a, words))
 			return false;
@@ -687,26 +687,26 @@ static bool log_follow(void)
 		return false;
 	}
 	uint32_t now = time_ms();
-	if ((int32_t)(now - lg.next) < 0 || console_room() < 256)
+	if ((int32_t)(now - log_view.next) < 0 || console_room() < 256)
 		return true;
-	lg.next = now + FOLLOW_MS;
-	uint32_t h[3], cap = lg.box.log_console - 12;
-	if (swd_read_block(&link, lg.box.log_base, h, 3)) {
+	log_view.next = now + FOLLOW_MS;
+	uint32_t h[3], cap = log_view.box.log_console - 12;
+	if (swd_read_block(&link, log_view.box.log_base, h, 3)) {
 		say("mcu: read failed\n");
 		session_close();
 		return false;
 	}
 	if (h[0] != SWD_LOG_SIG || h[1] >= cap)
 		return true;
-	uint32_t n = (h[1] + cap - lg.pos) % cap, room = (uint32_t)console_room();
+	uint32_t n = (h[1] + cap - log_view.pos) % cap, room = (uint32_t)console_room();
 	if (n > room)
 		n = room;
-	if (!log_ring(lg.pos, n, cap)) {
+	if (!log_ring(log_view.pos, n, cap)) {
 		say("mcu: read failed\n");
 		session_close();
 		return false;
 	}
-	lg.pos = (lg.pos + n) % cap;
+	log_view.pos = (log_view.pos + n) % cap;
 	return true;
 }
 
@@ -727,16 +727,16 @@ static void cmd_log(const char *args)
 		session_close();
 		return;
 	}
-	if (!log_dump(false) || swd_read(&link, lg.box.log_base + 4, &lg.pos)) {
+	if (!log_dump(false) || swd_read(&link, log_view.box.log_base + 4, &log_view.pos)) {
 		session_close();
 		return;
 	}
-	if (lg.pos >= lg.box.log_console - 12) {
-		say("mcu: the log's write position %lu is past its end\n", lg.pos);
+	if (log_view.pos >= log_view.box.log_console - 12) {
+		say("mcu: the log's write position %lu is past its end\n", log_view.pos);
 		session_close();
 		return;
 	}
-	lg.next = time_ms();
+	log_view.next = time_ms();
 	console_continue(log_follow);
 }
 
@@ -865,22 +865,22 @@ static void cmd_nor(const char *args)
  * ctrl-] still goes, for as long as the firmware takes it within
  * LEAVE_MS. */
 static struct {
-	char in[SHELL_IN];
+	char input[SHELL_IN];
 	volatile uint32_t head, tail;
 	uint32_t next, leave_t;
 	bool leaving;
-} sh;
+} shell;
 
 static void shell_in(const char *buf, size_t n)
 {
-	if (sh.leaving)
+	if (shell.leaving)
 		return;
 	for (size_t i = 0; i < n; i++) {
-		uint32_t next = (sh.head + 1) % SHELL_IN;
-		if (next == sh.tail)
+		uint32_t next = (shell.head + 1) % SHELL_IN;
+		if (next == shell.tail)
 			return;
-		sh.in[sh.head] = buf[i];
-		sh.head = next;
+		shell.input[shell.head] = buf[i];
+		shell.head = next;
 	}
 }
 
@@ -906,31 +906,31 @@ static bool shell_more(void)
 		return false;
 	}
 	uint32_t now = time_ms();
-	if (console_cancelled() && !sh.leaving) {
-		sh.leaving = true;
-		sh.leave_t = now;
-		sh.next = now - SHELL_MS;
+	if (console_cancelled() && !shell.leaving) {
+		shell.leaving = true;
+		shell.leave_t = now;
+		shell.next = now - SHELL_MS;
 	}
-	if (sh.leaving)
+	if (shell.leaving)
 		console_hurry();
-	if (now - sh.next < SHELL_MS)
+	if (now - shell.next < SHELL_MS)
 		return true;
-	sh.next = now;
-	while (sh.tail != sh.head) {
-		int e = swd_box_put(&link, (uint8_t)sh.in[sh.tail]);
+	shell.next = now;
+	while (shell.tail != shell.head) {
+		int e = swd_box_put(&link, (uint8_t)shell.input[shell.tail]);
 		if (e < 0) {
 			shell_end("no link to the MCU");
 			return false;
 		}
 		if (e)
 			break;
-		sh.tail = (sh.tail + 1) % SHELL_IN;
+		shell.tail = (shell.tail + 1) % SHELL_IN;
 	}
 	if (swd_box_drain(&link, shell_out, NULL)) {
 		shell_end("no link to the MCU");
 		return false;
 	}
-	if (sh.leaving && (sh.tail == sh.head || now - sh.leave_t >= LEAVE_MS)) {
+	if (shell.leaving && (shell.tail == shell.head || now - shell.leave_t >= LEAVE_MS)) {
 		shell_end(NULL);
 		return false;
 	}
@@ -945,9 +945,9 @@ static void cmd_shell(void)
 		shell_end("no link to the MCU");
 		return;
 	}
-	sh.head = sh.tail = 0;
-	sh.leaving = false;
-	sh.next = time_ms();
+	shell.head = shell.tail = 0;
+	shell.leaving = false;
+	shell.next = time_ms();
 	say("mcu: console, ctrl-] to leave\n");
 	console_passthrough(shell_in);
 	console_continue(shell_more);
@@ -962,16 +962,16 @@ static bool swd_free(void)
 
 static int quick_open(void)
 {
-	dp.wait_us = CAPTURE_US;
-	int r = swd_dp_connect(&dp, swd_phy_open(PINS.swdclk, PINS.swdio));
-	swd_dp_link(&dp, &link);
+	debug_port.wait_us = CAPTURE_US;
+	int r = swd_dp_connect(&debug_port, swd_phy_open(PINS.swdclk, PINS.swdio));
+	swd_dp_link(&debug_port, &link);
 	uint32_t id = 0;
 	if (!r)
 		r = swd_read(&link, CPUID, &id);
 	if (!r && (id & 0xfffffff0u) != CPUID_M4)
 		r = -5;
 	if (r) {
-		swd_dp_disconnect(&dp);
+		swd_dp_disconnect(&debug_port);
 		swd_phy_close();
 	}
 	return r;

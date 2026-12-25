@@ -330,7 +330,7 @@ static bool wom_apply(void)
  * as set up: it is emptied and counted. */
 static void drain(uint32_t now)
 {
-	static uint8_t tx[CHUNK + 1], rx[CHUNK + 1];
+	static uint8_t tx_buf[CHUNK + 1], rx_buf[CHUNK + 1];
 	uint8_t c[2];
 	if (rd(FIFO_COUNTH, c, 2))
 		return;
@@ -343,15 +343,15 @@ static void drain(uint32_t now)
 		pedo_fresh = false;
 	}
 	pedo_t = now;
-	tx[0] = FIFO_DATA | READ;
+	tx_buf[0] = FIFO_DATA | READ;
 	for (unsigned done = 0; bytes - done >= 8;) {
 		unsigned n = bytes - done < CHUNK ? bytes - done : CHUNK;
 		n -= n % 8;
-		if (xfer(tx, rx, n + 1))
+		if (xfer(tx_buf, rx_buf, n + 1))
 			return;
 		done += n;
 		for (unsigned k = 0; k < n; k += 8) {
-			const uint8_t *b = rx + 1 + k;
+			const uint8_t *b = rx_buf + 1 + k;
 			if ((b[0] & (HEAD_EMPTY | HEAD_ACCEL | HEAD_GYRO)) != HEAD_ACCEL) {
 				bad_packets++;
 				wr(SIGNAL_PATH_RESET, FIFO_FLUSH);

@@ -24,20 +24,20 @@ struct compass_cal {
 /* Sums over the recent samples, older ones fading, from which how well
  * an offset explains the field's changes by the turns is told. */
 struct compass_turns {
-	float uu, wu[3], ww[6], wm[3], mm, angle, n;
+	float sum_uu, sum_wu[3], sum_ww[6], sum_wm[3], sum_mm, angle, weight;
 };
 
 struct compass {
 	struct compass_cal cal;
 	int status;
-	float avg[COMPASS_AVG][3], gyro[COMPASS_AVG][3], dt[COMPASS_AVG];
+	float avg[COMPASS_AVG][3], gyro[COMPASS_AVG][3], gyro_dt[COMPASS_AVG];
 	unsigned avg_n, avg_at;
 	uint32_t fed;
 	float out[3], ref[3], last[3];
 	bool have_ref, have_last, gyro_seen;
 	float bin[COMPASS_BINS][3];
 	uint32_t filled;
-	float lo[3], hi[3];
+	float range_min[3], range_max[3];
 	bool have_range;
 	unsigned quiet, updates, off_field;
 	struct compass_turns turns;

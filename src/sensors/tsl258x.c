@@ -40,7 +40,7 @@ const struct tsl258x_profile tsl258x_46mm = {
 		  { -0.1586f, 0.0006f, 0.000003f } },
 	.ref = { 180, 573, 150, 48 },
 	.grey = { 0.233f, 0.606f, 0.161f },
-	.k = { 0.307821f, 0.224090f, 0.164646f, 0.115889f },
+	.lux_per_count = { 0.307821f, 0.224090f, 0.164646f, 0.115889f },
 };
 
 const struct tsl258x_profile tsl258x_41mm = {
@@ -51,7 +51,7 @@ const struct tsl258x_profile tsl258x_41mm = {
 		  { -0.5701f, 0.0036f, -0.000003f } },
 	.ref = { 377, 1139, 133, 39 },
 	.grey = { 0.246f, 0.683f, 0.071f },
-	.k = { 0.234730f, 0.182080f, 0.178180f, 0.113120f },
+	.lux_per_count = { 0.234730f, 0.182080f, 0.178180f, 0.113120f },
 	.colour_curves = true,
 };
 
@@ -151,7 +151,7 @@ int32_t tsl258x_lux(const struct tsl258x_profile *p, const struct tsl258x_cal *c
 	unsigned k = 0;
 	if (c0 <= SATURATED && left > DIM_COUNTS && left < 8 * ch1)
 		k = left >= 4.5f * ch1 ? 1 : left >= 3 * ch1 ? 2 : 3;
-	float lux = left * p->k[k] * cal->gain_pct / 100;
+	float lux = left * p->lux_per_count[k] * cal->gain_pct / 100;
 	if (lux < 0.5f && ch0 <= 400 && level >= 199)
 		return (int32_t)ch0 / 10;
 	return (int32_t)lux;

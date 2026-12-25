@@ -133,9 +133,9 @@ static bool tsl258x_init(void)
 
 static void say_reading(say_fn say, const struct tsl258x_reading *r)
 {
-	say("light: c0 %u c1 %u at %s, rgb %u %u %u, level %u, screen %ld, %ld lux\n", r->c0, r->c1,
-	    r->gain == TSL258X_GAIN_1X ? "1x" : "111x", r->rgb[0], r->rgb[1], r->rgb[2], r->level,
-	    (long)r->screen, (long)r->lux);
+	say("light: c0 %u c1 %u at %s, rgb %u %u %u, level %u, screen %ld, %ld lux\n", r->ch0,
+	    r->ch1, r->gain == TSL258X_GAIN_1X ? "1x" : "111x", r->rgb[0], r->rgb[1], r->rgb[2],
+	    r->level, (long)r->screen, (long)r->lux);
 }
 
 /* At most every LOG_MS, and only for something new. */
@@ -143,7 +143,7 @@ static void log_reading(uint32_t now)
 {
 	if (now - logged_at < LOG_MS)
 		return;
-	if (last.c0 == last_logged.c0 && last.c1 == last_logged.c1 &&
+	if (last.ch0 == last_logged.ch0 && last.ch1 == last_logged.ch1 &&
 	    last.gain == last_logged.gain && last.level == last_logged.level &&
 	    !memcmp(last.rgb, last_logged.rgb, sizeof last.rgb))
 		return;
@@ -155,8 +155,8 @@ static void log_reading(uint32_t now)
 static int32_t take(uint32_t now, uint16_t c0, uint16_t c1)
 {
 	struct tsl258x_reading *r = &last;
-	r->c0 = c0;
-	r->c1 = c1;
+	r->ch0 = c0;
+	r->ch1 = c1;
 	r->gain = gain;
 	r->c0_111x = gain == TSL258X_GAIN_1X ? (uint32_t)c0 * 111 : c0;
 	r->c1_111x = gain == TSL258X_GAIN_1X ? (uint32_t)c1 * 111 : c1;

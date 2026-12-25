@@ -93,7 +93,7 @@ static bool present, wanted, wear_wanted, on, ppg, touch, touch_read, fifo_touch
 static volatile bool pending;
 static int worn = -1;
 static uint32_t start_t, wear_changes;
-static uint8_t bank = 0xff, id[2];
+static uint8_t bank = 0xff, chip_id[2];
 static uint8_t fifo[WORDS * 4];
 static uint32_t raw_b, raw_c, base, poll_t, batch_t, batch_ms;
 static uint32_t batches, bad_sums, overflows, errors, irqs, readings;
@@ -153,8 +153,8 @@ static int probe(void)
 {
 	int r = to_bank(0);
 	if (!r)
-		r = rd(ID, id, 2);
-	return r ? r : id[0] == 0x11 && id[1] == 0x80 ? 0 : -1;
+		r = rd(ID, chip_id, 2);
+	return r ? r : chip_id[0] == 0x11 && chip_id[1] == 0x80 ? 0 : -1;
 }
 
 /* Leaving power-down resets the chip's controller, the bank with it. */
@@ -195,7 +195,7 @@ void pah8011_init(void)
 	}
 	present = !r;
 	if (!present) {
-		log_printf("hr: no PAH8011 (%d, id %02x%02x)\n", r, id[1], id[0]);
+		log_printf("hr: no PAH8011 (%d, id %02x%02x)\n", r, chip_id[1], chip_id[0]);
 		return;
 	}
 	power(false);

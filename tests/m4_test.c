@@ -96,10 +96,10 @@ int main(void)
 	}
 	heart[2 * 5 + 1] = 1;
 	unsigned got = m4_passive_readings(times, heart, conf, 0, r);
-	CHECK(got == 3 && r[0].t == 1000 && r[0].bpm == 61 && r[1].t == 1600 && r[1].bpm == 255 &&
-	      r[2].t == 1900);
+	CHECK(got == 3 && r[0].time_s == 1000 && r[0].bpm == 61 && r[1].time_s == 1600 &&
+	      r[1].bpm == 255 && r[2].time_s == 1900);
 	got = m4_passive_readings(times, heart, conf, 1600, r);
-	CHECK(got == 1 && r[0].t == 1900 && r[0].bpm == 70);
+	CHECK(got == 1 && r[0].time_s == 1900 && r[0].bpm == 70);
 
 	uint8_t le[4];
 	m4_put_u16(M4_STILL_TIMEOUT_S, le);
@@ -139,14 +139,14 @@ int main(void)
 	memset(bank, 0, sizeof bank);
 	put_slot(0, 3000, 62, 3);
 	put_slot(1, 3300, 64, 2);
-	struct m4_passive p = { .t = 1000 };
+	struct m4_passive p = { .read_ms = 1000 };
 	pieces = 0;
 	CHECK(m4_passive_read(&p, 1000 + M4_PASSIVE_MS - 1, fake_read, NULL, 14, r) == 0 &&
 	      !pieces);
 	p.due = true;
-	CHECK(m4_passive_read(&p, 2000, fake_read, NULL, 14, r) == 2 && r[0].t == 3000 &&
+	CHECK(m4_passive_read(&p, 2000, fake_read, NULL, 14, r) == 2 && r[0].time_s == 3000 &&
 	      r[1].bpm == 64);
-	CHECK(!p.due && p.after == 3300 && p.t == 2000);
+	CHECK(!p.due && p.after == 3300 && p.read_ms == 2000);
 	CHECK(m4_passive_read(&p, 2000 + M4_PASSIVE_MS, fake_read, NULL, 14, r) == 0);
 
 	/* A failure in any of its reads gives nothing and waits for the next
@@ -165,14 +165,14 @@ int main(void)
 		CHECK(m4_passive_read(&p, now + 1000, fake_read, NULL, 14, r) == 0 && !pieces);
 	}
 	CHECK(m4_passive_read(&p, now + M4_PASSIVE_MS, fake_read, NULL, 14, r) == 1 &&
-	      r[0].t == 3600);
+	      r[0].time_s == 3600);
 
 	/* A restarted hub starts a new ring, and its clock may be behind. */
 	p = (struct m4_passive){ 0 };
 	memset(bank, 0, sizeof bank);
 	put_slot(0, 2700, 58, 3);
 	p.due = true;
-	CHECK(m4_passive_read(&p, now, fake_read, NULL, 14, r) == 1 && r[0].t == 2700);
+	CHECK(m4_passive_read(&p, now, fake_read, NULL, 14, r) == 1 && r[0].time_s == 2700);
 
 	puts(failures ? "m4_test: FAILED" : "m4_test: ok");
 	return failures != 0;

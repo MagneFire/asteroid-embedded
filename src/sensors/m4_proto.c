@@ -150,7 +150,7 @@ unsigned m4_passive_readings(const uint8_t *times, const uint8_t *heart, const u
 		if (!t || t <= after || !bpm || !confidence[i])
 			continue;
 		unsigned j = n++;
-		for (; j > 0 && out[j - 1].t > t; j--)
+		for (; j > 0 && out[j - 1].time_s > t; j--)
 			out[j] = out[j - 1];
 		out[j] = (struct m4_passive_reading){ t, bpm > 255 ? 255 : (uint8_t)bpm };
 	}
@@ -174,9 +174,9 @@ int m4_passive_read(struct m4_passive *p, uint32_t now, m4_read_fn read, void *c
 {
 	uint8_t times[4 * M4_PASSIVE_SLOTS], heart[2 * M4_PASSIVE_SLOTS],
 		confidence[M4_PASSIVE_SLOTS];
-	if (!p->due && now - p->t < M4_PASSIVE_MS)
+	if (!p->due && now - p->read_ms < M4_PASSIVE_MS)
 		return 0;
-	p->t = now;
+	p->read_ms = now;
 	p->due = false;
 	if (read(ctx, bank, M4_PASSIVE_TIME, times, sizeof times) ||
 	    read(ctx, bank, M4_PASSIVE_HEART, heart, sizeof heart) ||
@@ -184,6 +184,6 @@ int m4_passive_read(struct m4_passive *p, uint32_t now, m4_read_fn read, void *c
 		return -1;
 	unsigned n = m4_passive_readings(times, heart, confidence, p->after, out);
 	if (n)
-		p->after = out[n - 1].t;
+		p->after = out[n - 1].time_s;
 	return (int)n;
 }

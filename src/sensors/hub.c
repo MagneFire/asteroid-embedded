@@ -95,7 +95,7 @@ enum state {
 static enum state state;
 static uint32_t state_t;
 static unsigned tries;
-static uint8_t rx[1100];
+static uint8_t rx_buf[1100];
 static unsigned rx_len;
 static bool rx_esc;
 static uint32_t frames, bad_frames;
@@ -287,7 +287,7 @@ static void dump(const char *what, const uint8_t *p, unsigned n)
 #define MINUTES           32
 
 struct request {
-	uint8_t m[36], n;
+	uint8_t msg[36], len;
 };
 static struct request requests[32];
 static unsigned req_head, req_tail;
@@ -302,23 +302,23 @@ static uint32_t req_t, req_drops, mcu_waking_t;
 static bool ask_raw(const uint8_t *m, unsigned n)
 {
 	for (unsigned i = req_tail + req_sent; n >= 4 && m[3] == CMD_FLUSH && i != req_head; i++)
-		if (!memcmp(requests[i % ARRAY_SIZE(requests)].m, m, 4))
+		if (!memcmp(requests[i % ARRAY_SIZE(requests)].msg, m, 4))
 			return true;
-	if (req_head - req_tail == ARRAY_SIZE(requests) || n > sizeof requests[0].m) {
+	if (req_head - req_tail == ARRAY_SIZE(requests) || n > sizeof requests[0].msg) {
 		req_drops++;
 		return false;
 	}
 	struct request *r = &requests[req_head++ % ARRAY_SIZE(requests)];
-	memset(r->m, 0, sizeof r->m);
-	memcpy(r->m, m, n);
-	r->n = (uint8_t)n;
+	memset(r->msg, 0, sizeof r->msg);
+	memcpy(r->msg, m, n);
+	r->len = (uint8_t)n;
 	return true;
 }
 
 static bool asked(uint8_t tag, uint8_t cmd)
 {
 	for (unsigned i = req_tail; i != req_head; i++) {
-		const uint8_t *m = requests[i % ARRAY_SIZE(requests)].m;
+		const uint8_t *m = requests[i % ARRAY_SIZE(requests)].msg;
 		if (m[2] == tag && m[3] == cmd)
 			return true;
 	}
@@ -337,7 +337,7 @@ static void health_reset(void);
 
 static void request_done(void)
 {
-	const uint8_t *m = requests[req_tail % ARRAY_SIZE(requests)].m;
+	const uint8_t *m = requests[req_tail % ARRAY_SIZE(requests)].msg;
 	if (m[2] == TAG_TIME && m[3] == CMD_SET_TIME)
 		health_reset();
 	req_tail++;
@@ -350,7 +350,7 @@ static void requests_run(uint32_t now)
 	if (req_sent && now - req_t >= REPLY_MS) {
 		const struct request *r = &requests[req_tail % ARRAY_SIZE(requests)];
 		log_printf("hub: no %s to tag %02x command %02x, mcu status %u\n",
-			   req_events ? "data" : "reply", r->m[2], r->m[3],
+			   req_events ? "data" : "reply", r->msg[2], r->msg[3],
 			   gpio_get(GPIO_MCU_STATUS));
 		req_drops++;
 		request_done();
@@ -371,7 +371,7 @@ static void requests_run(uint32_t now)
 			mcu_waking = false;
 		}
 		const struct request *r = &requests[req_tail % ARRAY_SIZE(requests)];
-		send(r->m, r->n);
+		send(r->msg, r->len);
 		req_sent = true;
 		req_t = now;
 	}
@@ -382,8 +382,8 @@ static uint32_t baro_act, baro_act_ms, baro_flush_ms, baro_tried, baro_last, bar
 
 /* fixed: steps taken from the clock before a set time. */
 static struct {
-	uint32_t t, steps;
-	int32_t p;
+	uint32_t time_s, steps;
+	int32_t pressure;
 	bool fixed;
 } kept[KEPT];
 
@@ -418,7 +418,7 @@ static void health_reset(void)
 {
 	for (unsigned i = kept_tail; i != kept_head; i++)
 		if (!kept[i % KEPT].fixed) {
-			kept[i % KEPT].steps = steps_at(kept[i % KEPT].t);
+			kept[i % KEPT].steps = steps_at(kept[i % KEPT].time_s);
 			kept[i % KEPT].fixed = true;
 		}
 	health_base = steps_at(UINT32_MAX);
@@ -490,9 +490,9 @@ static void baro_samples(const uint8_t *d, unsigned n)
 			kept_tail++;
 			baro_lost++;
 		}
-		kept[kept_head % KEPT].t = baro_act + (first + i + 1) * PRESSURE_S;
+		kept[kept_head % KEPT].time_s = baro_act + (first + i + 1) * PRESSURE_S;
 		kept[kept_head % KEPT].fixed = false;
-		kept[kept_head++ % KEPT].p = (int32_t)v;
+		kept[kept_head++ % KEPT].pressure = (int32_t)v;
 		baro_last = v;
 		baro_reads++;
 	}
@@ -545,8 +545,8 @@ static void frame(const uint8_t *p, unsigned n)
 		return;
 	}
 	if (req_sent && n >= 4 && p[0] == CH_SERVICE && p[1] == T_RESPONSE &&
-	    p[2] == requests[req_tail % ARRAY_SIZE(requests)].m[2] &&
-	    p[3] == requests[req_tail % ARRAY_SIZE(requests)].m[3]) {
+	    p[2] == requests[req_tail % ARRAY_SIZE(requests)].msg[2] &&
+	    p[3] == requests[req_tail % ARRAY_SIZE(requests)].msg[3]) {
 		baro_reply(p, n);
 		if (p[3] == CMD_FLUSH && n >= 7 && !p[6]) {
 			/* 0x40 in frames of 32 records, the last sent twice when full. */
@@ -564,7 +564,7 @@ static void frame(const uint8_t *p, unsigned n)
 		return;
 	}
 	if (req_events && n >= 4 && p[0] == CH_SERVICE && p[1] == T_EVENT && p[3] == CMD_EVENT &&
-	    p[2] == requests[req_tail % ARRAY_SIZE(requests)].m[2]) {
+	    p[2] == requests[req_tail % ARRAY_SIZE(requests)].msg[2]) {
 		req_t = time_ms();
 		if (!--req_events)
 			request_done();
@@ -704,13 +704,13 @@ static void receive(void)
 		for (unsigned i = 0; i < n; i++) {
 			uint8_t c = buf[i];
 			if (c == 0x7e) {
-				frame(rx, rx_len);
+				frame(rx_buf, rx_len);
 				rx_len = 0;
 				rx_esc = false;
 			} else if (c == 0x7d) {
 				rx_esc = true;
-			} else if (rx_len < sizeof rx) {
-				rx[rx_len++] = rx_esc ? c ^ 0x20 : c;
+			} else if (rx_len < sizeof rx_buf) {
+				rx_buf[rx_len++] = rx_esc ? c ^ 0x20 : c;
 				rx_esc = false;
 			}
 		}
@@ -929,7 +929,7 @@ static unsigned stm32_climbs(struct hub_climb *c, unsigned max)
 	 * evenly can give fewer steps than were sent already. */
 	bool flushing = asked(TAG_HEALTH, CMD_FLUSH);
 	for (; k < max && kept_tail != kept_head; k++, kept_tail++) {
-		uint32_t t = kept[kept_tail % KEPT].t;
+		uint32_t t = kept[kept_tail % KEPT].time_s;
 		bool fixed = kept[kept_tail % KEPT].fixed;
 		if (!fixed && (int32_t)(t - health_until) > 0 &&
 		    (flushing || (int32_t)(now - t) < HEALTH_WAIT_S))
@@ -937,7 +937,7 @@ static unsigned stm32_climbs(struct hub_climb *c, unsigned max)
 		uint32_t s = fixed ? kept[kept_tail % KEPT].steps : steps_at(t);
 		if ((int32_t)(s - climb_steps) > 0)
 			climb_steps = s;
-		c[k] = (struct hub_climb){ t * 1000, climb_steps, kept[kept_tail % KEPT].p };
+		c[k] = (struct hub_climb){ t * 1000, climb_steps, kept[kept_tail % KEPT].pressure };
 	}
 	return k;
 }

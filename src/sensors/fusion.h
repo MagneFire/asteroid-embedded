@@ -9,7 +9,7 @@
 
 struct fusion {
 	/* From the watch's axes to the world's. */
-	float q[4];
+	float quat[4];
 	float bias[3], gravity, strength, dip;
 	unsigned still;
 	int level;

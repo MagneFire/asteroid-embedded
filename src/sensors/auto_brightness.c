@@ -70,7 +70,7 @@ static int32_t min32(int32_t a, int32_t b)
 
 void auto_brightness_reset(struct auto_brightness *a)
 {
-	a->n = 0;
+	a->n_samples = 0;
 	a->fresh = true;
 }
 
@@ -78,19 +78,19 @@ void auto_brightness_add(struct auto_brightness *a, int32_t lux, uint32_t now)
 {
 	a->now = now;
 	int32_t sorted[AUTO_BRIGHTNESS_WINDOW];
-	if (a->n == AUTO_BRIGHTNESS_WINDOW) {
-		for (unsigned i = 1; i < a->n; i++)
+	if (a->n_samples == AUTO_BRIGHTNESS_WINDOW) {
+		for (unsigned i = 1; i < a->n_samples; i++)
 			a->window[i - 1] = a->window[i];
-		a->n--;
+		a->n_samples--;
 	}
-	a->window[a->n++] = lux;
-	for (unsigned i = 0; i < a->n; i++) {
+	a->window[a->n_samples++] = lux;
+	for (unsigned i = 0; i < a->n_samples; i++) {
 		unsigned j = i;
 		for (; j && sorted[j - 1] > a->window[i]; j--)
 			sorted[j] = sorted[j - 1];
 		sorted[j] = a->window[i];
 	}
-	a->lux = sorted[a->n / 2];
+	a->lux = sorted[a->n_samples / 2];
 	a->have_lux = true;
 }
 
@@ -101,8 +101,8 @@ int auto_brightness_percent(struct auto_brightness *a, int setting)
 	int profile = ((setting - 1) * (PROFILES - 1) + 49) / 99;
 	profile = profile < 0 ? 0 : profile >= PROFILES ? PROFILES - 1 : profile;
 	const struct lux_hysteresis *h = a->hysteresis;
-	if (a->have_level && a->profile == profile && !(h && a->fresh && a->n)) {
-		int out = a->lux > a->hi ? 1 : a->lux < a->lo ? -1 : 0;
+	if (a->have_level && a->profile == profile && !(h && a->fresh && a->n_samples)) {
+		int out = a->lux > a->lux_high ? 1 : a->lux < a->lux_low ? -1 : 0;
 		if (!out) {
 			a->out = 0;
 			return a->level;
@@ -129,14 +129,14 @@ int auto_brightness_percent(struct auto_brightness *a, int setting)
 		int band = 0;
 		while (band < LUX_HYSTERESIS_BANDS - 1 && a->lux >= h->lux[band])
 			band++;
-		a->lo = a->lux - (int32_t)((int64_t)a->lux * h->darken[band] / 1000);
-		a->hi = a->lux + (int32_t)((int64_t)a->lux * h->brighten[band] / 1000);
+		a->lux_low = a->lux - (int32_t)((int64_t)a->lux * h->darken[band] / 1000);
+		a->lux_high = a->lux + (int32_t)((int64_t)a->lux * h->brighten[band] / 1000);
 		a->out = 0;
-		if (a->n)
+		if (a->n_samples)
 			a->fresh = false;
 		return a->level;
 	}
-	a->lo = below - min32(below - below2, above - below) / 10;
-	a->hi = above;
+	a->lux_low = below - min32(below - below2, above - below) / 10;
+	a->lux_high = above;
 	return a->level;
 }

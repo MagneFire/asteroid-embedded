@@ -141,8 +141,8 @@ bool xpro_tlv_next(const uint8_t **p, const uint8_t *end, struct xpro_tlv *t)
 		return false;
 	t->tag = q[0];
 	t->len = len;
-	t->v = q + 1 + k;
-	*p = t->v + len;
+	t->value = q + 1 + k;
+	*p = t->value + len;
 	return true;
 }
 
@@ -236,10 +236,10 @@ int64_t xpro_result(const uint8_t *p, unsigned n)
 	struct xpro_tlv t;
 	while (xpro_tlv_next(&p, end, &t)) {
 		if (t.tag == XPRO_TAG_RESULT && t.len == 4)
-			return (int64_t)((uint32_t)t.v[0] << 24 | (uint32_t)t.v[1] << 16 |
-					 (uint32_t)t.v[2] << 8 | t.v[3]);
+			return (int64_t)((uint32_t)t.value[0] << 24 | (uint32_t)t.value[1] << 16 |
+					 (uint32_t)t.value[2] << 8 | t.value[3]);
 		if (t.tag == XPRO_TAG_CONTAINER) {
-			int64_t r = xpro_result(t.v, t.len);
+			int64_t r = xpro_result(t.value, t.len);
 			if (r >= 0)
 				return r;
 		}
@@ -256,7 +256,7 @@ bool xpro_version(const uint8_t *p, unsigned n, char *out, unsigned max)
 	while (xpro_tlv_next(&p, end, &t))
 		if (t.tag == XPRO_TAG_VERSION) {
 			unsigned k = t.len < max - 1 ? t.len : max - 1;
-			memcpy(out, t.v, k);
+			memcpy(out, t.value, k);
 			out[k] = 0;
 			return true;
 		}

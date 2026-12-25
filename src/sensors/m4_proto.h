@@ -122,7 +122,7 @@ uint32_t m4_block_distance(const uint8_t *block);
 /* The passive ring's readings newer than `after` (UTC), with a rate,
  * oldest first. */
 struct m4_passive_reading {
-	uint32_t t;
+	uint32_t time_s;
 	uint8_t bpm;
 };
 
@@ -144,7 +144,7 @@ int m4_read(m4_read_fn read, void *ctx, uint8_t bank, uint8_t offset, uint8_t *d
 
 struct m4_passive {
 	bool due;
-	uint32_t t, after;
+	uint32_t read_ms, after;
 };
 
 /* The ring's new readings into out, oldest first; 0 when it is not

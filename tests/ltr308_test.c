@@ -142,7 +142,7 @@ static void test_driver(void)
 	CHECK(!ltr308_init());
 	regs[REG_PART_ID] = PART_ID;
 	CHECK(ltr308_init());
-	CHECK(resets == 1 && k == 495);
+	CHECK(resets == 1 && cal_factor == 495);
 	CHECK(!regs[REG_MAIN_CTRL]);
 	CHECK(ltr308_finish() == -1);
 
@@ -187,14 +187,14 @@ static void test_driver(void)
 	CHECK(!regs[REG_MAIN_CTRL]);
 
 	sns_reg[0x10d] = 0;
-	CHECK(ltr308_init() && k == 100);
+	CHECK(ltr308_init() && cal_factor == 100);
 	file_len = -2;
-	CHECK(ltr308_init() && k == 100);
+	CHECK(ltr308_init() && cal_factor == 100);
 	file_len = 0x105;
-	CHECK(ltr308_init() && k == 100);
+	CHECK(ltr308_init() && cal_factor == 100);
 	file_len = sizeof sns_reg;
 	sns_reg[0x10d] = 6;
-	CHECK(ltr308_init() && k == 495);
+	CHECK(ltr308_init() && cal_factor == 495);
 }
 
 static char said[128];

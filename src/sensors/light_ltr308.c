@@ -27,7 +27,7 @@
 static bool ready, running, kept, have_sample;
 static uint32_t enabled_t, last_raw;
 static int32_t last_lux = -1;
-static uint16_t k;
+static uint16_t cal_factor;
 
 static int wr(uint8_t reg, uint8_t val)
 {
@@ -80,7 +80,7 @@ static int32_t measure(void)
 		return -1;
 	have_sample = true;
 	last_raw = ltr308_count(b);
-	last_lux = ltr308_lux(last_raw, k);
+	last_lux = ltr308_lux(last_raw, cal_factor);
 	return last_lux;
 }
 
@@ -90,15 +90,16 @@ static void read_k(void)
 	int n = CAL.cal_part ?
 			firmware_read_from(CAL.cal_part, CAL.cal_path, CAL.cal_off, b, sizeof b) :
 			-1;
-	k = n == (int)sizeof b ? ltr308_cal_k(b) : 0;
-	if (k) {
-		log_printf("light: ltr308 K %u from %s%s\n", k, CAL.cal_part, CAL.cal_path);
+	cal_factor = n == (int)sizeof b ? ltr308_cal_k(b) : 0;
+	if (cal_factor) {
+		log_printf("light: ltr308 K %u from %s%s\n", cal_factor, CAL.cal_part,
+			   CAL.cal_path);
 		return;
 	}
-	k = CAL.cal_default;
+	cal_factor = CAL.cal_default;
 	if (CAL.cal_part)
 		log_printf("light: ltr308 no calibration in %s%s (%d), K %u\n", CAL.cal_part,
-			   CAL.cal_path, n, k);
+			   CAL.cal_path, n, cal_factor);
 }
 
 static bool ltr308_init(void)
@@ -162,7 +163,8 @@ static void ltr308_keep(bool on)
 
 static void ltr308_command(const char *args, say_fn say)
 {
-	say("light: ltr308 raw %lu, K %u, lux %ld, kept %u\n", last_raw, k, (long)last_lux, kept);
+	say("light: ltr308 raw %lu, K %u, lux %ld, kept %u\n", last_raw, cal_factor, (long)last_lux,
+	    kept);
 }
 
 const struct light_driver light_ltr308 = {
