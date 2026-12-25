@@ -76,7 +76,7 @@ void weather_poll(void)
 	if (!dirty || (int32_t)(time_ms() - save_at) < 0)
 		return;
 	dirty = false;
-	int r = kv_set("weather", &state, sizeof state);
-	if (r)
-		log_printf("weather: not saved (%d)\n", r);
+	int ret = kv_set("weather", &state, sizeof state);
+	if (ret)
+		log_printf("weather: not saved (%d)\n", ret);
 }

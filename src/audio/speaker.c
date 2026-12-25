@@ -12,21 +12,21 @@
 static int read_reg(uint8_t reg, uint16_t *val)
 {
 	uint8_t b[2];
-	int r = i2c_xfer(BUS, ADDR, &reg, 1, b, 2);
-	if (!r)
+	int ret = i2c_xfer(BUS, ADDR, &reg, 1, b, 2);
+	if (!ret)
 		*val = (uint16_t)(b[0] << 8 | b[1]);
-	return r;
+	return ret;
 }
 
 int speaker_probe(uint16_t *rev)
 {
 	static bool bus;
-	int r;
+	int ret;
 	if (!ADDR)
 		return -1;
-	if (!bus && (r = i2c_init(BUS, board->speaker.sda, board->speaker.scl, board->speaker.func,
-				  384000)))
-		return r;
+	if (!bus && (ret = i2c_init(BUS, board->speaker.sda, board->speaker.scl,
+				    board->speaker.func, 384000)))
+		return ret;
 	bus = true;
 	return read_reg(REG_REV, rev);
 }

@@ -87,9 +87,9 @@ static void cmd_dload(const char *args)
 		console_say("usage: dload on|off\n");
 		return;
 	}
-	int r = soc_dload_mode(on);
-	if (r)
-		console_say("dload: failed (%d)\n", r);
+	int ret = soc_dload_mode(on);
+	if (ret)
+		console_say("dload: failed (%d)\n", ret);
 	else
 		console_say("dload: %s\n",
 			    on ? "a reset now stops in the memory dump mode" : "off");

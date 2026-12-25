@@ -89,18 +89,18 @@ void settings_flush(void)
 	for (unsigned i = 0; dirty && i < SETTINGS; i++) {
 		if (!(dirty & 1u << i))
 			continue;
-		int r = kv_set(table[i].key, &values[i], 1);
-		if (!r) {
+		int ret = kv_set(table[i].key, &values[i], 1);
+		if (!ret) {
 			dirty &= ~(1u << i);
 			continue;
 		}
-		if (r == KV_NO_STORE) {
+		if (ret == KV_NO_STORE) {
 			dirty = 0;
 			break;
 		}
 		failed = true;
 		/* A full store still takes the settings it already has. */
-		if (r != KV_FULL)
+		if (ret != KV_FULL)
 			break;
 	}
 	failed_t = time_ms();

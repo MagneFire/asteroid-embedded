@@ -74,9 +74,9 @@ void action_bluetooth_start(void)
 	}
 	if (info.host_later)
 		return;
-	int r = bt_host_start();
-	if (r)
-		log_printf("bt: host failed (%d)\n", r);
+	int ret = bt_host_start();
+	if (ret)
+		log_printf("bt: host failed (%d)\n", ret);
 }
 
 /* The radio off for one reason, or on again once no reason is left. */
@@ -119,12 +119,12 @@ static const char *const reset_keeps[] = { "bt.addr", "haptics.cal", "rtc_offset
  * wiped. */
 int action_reset_watch(void)
 {
-	int r = kv_wipe(reset_keeps, ARRAY_SIZE(reset_keeps));
-	if (r < 0) {
-		log_printf("reset: store not wiped (%d)\n", r);
-		return r;
+	int ret = kv_wipe(reset_keeps, ARRAY_SIZE(reset_keeps));
+	if (ret < 0) {
+		log_printf("reset: store not wiped (%d)\n", ret);
+		return ret;
 	}
-	log_printf("reset: store wiped%s, rebooting\n", r ? ", its second copy not" : "");
+	log_printf("reset: store wiped%s, rebooting\n", ret ? ", its second copy not" : "");
 	/* reboot() writes changed settings back; none may be left over. */
 	settings_forget();
 	reboot();

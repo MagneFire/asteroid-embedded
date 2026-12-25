@@ -201,11 +201,11 @@ static void cmd_i2c(const char *args)
 			    (unsigned)sizeof b);
 		return;
 	}
-	int r = i2c_init(v[0], v[1], v[2], v[3], 100000);
-	if (!r)
-		r = i2c_xfer(v[0], (uint8_t)v[4], &reg, 1, b, n);
-	if (r) {
-		console_say("i2c: bus %lu addr %02lx reg %02lx: error %d\n", v[0], v[4], v[5], r);
+	int ret = i2c_init(v[0], v[1], v[2], v[3], 100000);
+	if (!ret)
+		ret = i2c_xfer(v[0], (uint8_t)v[4], &reg, 1, b, n);
+	if (ret) {
+		console_say("i2c: bus %lu addr %02lx reg %02lx: error %d\n", v[0], v[4], v[5], ret);
 		return;
 	}
 	console_say("i2c: bus %lu addr %02lx reg %02lx:", v[0], v[4], v[5]);
@@ -235,14 +235,14 @@ static void cmd_spi(const char *args)
 	const uint8_t pins[3] = { (uint8_t)v[1], (uint8_t)v[2], (uint8_t)v[3] };
 	gpio_config(v[4], 0, GPIO_OUTPUT, GPIO_PULL_NONE, 2);
 	gpio_set(v[4], 1);
-	int r = spi_init(v[0], pins, v[5], 0, 1000000);
-	if (!r) {
+	int ret = spi_init(v[0], pins, v[5], 0, 1000000);
+	if (!ret) {
 		gpio_set(v[4], 0);
-		r = spi_xfer(v[0], tx, rx, n + 1);
+		ret = spi_xfer(v[0], tx, rx, n + 1);
 		gpio_set(v[4], 1);
 	}
-	if (r) {
-		console_say("spi: qup %lu reg %02lx: error %d\n", v[0], v[6], r);
+	if (ret) {
+		console_say("spi: qup %lu reg %02lx: error %d\n", v[0], v[6], ret);
 		return;
 	}
 	console_say("spi: qup %lu reg %02lx:", v[0], v[6]);

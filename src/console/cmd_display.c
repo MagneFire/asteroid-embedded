@@ -45,8 +45,8 @@ static void cmd_dcs(const char *args)
 		return;
 	}
 	display_active();
-	int r = dsi_dcs_write(b[0], b + 1, n - 1);
-	console_say("dcs %02x, %u bytes: %d\n", b[0], n - 1, r);
+	int ret = dsi_dcs_write(b[0], b + 1, n - 1);
+	console_say("dcs %02x, %u bytes: %d\n", b[0], n - 1, ret);
 }
 
 /* backlight [peek | auto | <brightness> <pixel> white|red | lux [off]]:

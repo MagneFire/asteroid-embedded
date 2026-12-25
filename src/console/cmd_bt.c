@@ -161,9 +161,9 @@ static void cmd_bt(const char *args)
 	console_say("bd_addr %02x:%02x:%02x:%02x:%02x:%02x, name \"%s\", host wake %u\n",
 		    info.bdaddr[0], info.bdaddr[1], info.bdaddr[2], info.bdaddr[3], info.bdaddr[4],
 		    info.bdaddr[5], info.name, bt_host_wake());
-	int r = bt_host_start();
-	if (r)
-		console_say("bt: host failed (%d)\n", r);
+	int ret = bt_host_start();
+	if (ret)
+		console_say("bt: host failed (%d)\n", ret);
 	else
 		console_say("bt: host starting, advertises once synced (bt status)\n");
 }
