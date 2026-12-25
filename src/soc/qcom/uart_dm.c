@@ -8,6 +8,7 @@
  * bytes), into a ring that the main loop reads. Transmit is polled. Each
  * core has its own state, so several UARTs can run at once. */
 #include "asteroid.h"
+#include "sched.h"
 
 #define GCC_GPLL0_STATUS          GCC(chip->gpll0_status)
 #define GCC_APCS_GPLL_ENA_VOTE    GCC(chip->gpll0_vote)
@@ -150,6 +151,7 @@ static void rx_restart(struct uart *u)
 
 static void uart_irq(struct uart *u)
 {
+	sched_irq();
 	uint32_t misr = readl(u->base + UART_DM_MISR);
 	if (readl(u->base + UART_DM_SR) & SR_OVERRUN) {
 		u->overruns++;

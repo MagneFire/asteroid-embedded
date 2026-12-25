@@ -1,4 +1,5 @@
 #include "asteroid.h"
+#include "sched.h"
 #include "uart_div.h"
 
 #define ULCON    0x00
@@ -107,6 +108,7 @@ static void drain(void)
 
 static void service(void)
 {
+	sched_irq();
 	uint32_t pend = rd(UINTP);
 	if (pend & UINT_ERR) {
 		uint32_t err = rd(UERSTAT);

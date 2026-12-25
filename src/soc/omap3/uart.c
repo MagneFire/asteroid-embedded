@@ -5,6 +5,7 @@
  * only show with certain values in the line control register, which
  * is what the writes of 0xbf and 0x80 to it are for. */
 #include "asteroid.h"
+#include "sched.h"
 
 #define RHR  0x00
 #define THR  0x00
@@ -77,6 +78,7 @@ static void wr(const struct uart *u, uint32_t reg, uint32_t v)
 
 static void rx_irq(struct uart *u)
 {
+	sched_irq();
 	uint32_t lsr;
 	while ((lsr = rd(u, LSR)) & LSR_RX) {
 		uint8_t c = (uint8_t)rd(u, RHR);

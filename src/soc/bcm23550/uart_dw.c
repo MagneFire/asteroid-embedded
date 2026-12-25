@@ -6,6 +6,7 @@
  * receive FIFO level is what says there is data, as the data ready bit
  * is not always set with it. */
 #include "asteroid.h"
+#include "sched.h"
 
 #define RBR 0x00
 #define THR 0x00
@@ -121,6 +122,7 @@ static unsigned drain(unsigned n)
 
 static void service(unsigned n)
 {
+	sched_irq();
 	uint32_t id = rd(n, IIR) & IIR_ID;
 	if (id == IIR_BUSY)
 		(void)rd(n, USR);

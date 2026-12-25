@@ -1125,6 +1125,7 @@ static void smd_irq(void)
 {
 	smd_irqs++;
 	smd_rang = true;
+	sched_irq();
 }
 
 static bool remote_open(const struct smd_chan *c)
