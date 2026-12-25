@@ -58,7 +58,7 @@ struct sgx_draw {
 struct sgx_frame {
 	uint32_t clear; /* 0xAARRGGBB */
 	const struct sgx_draw *draws;
-	unsigned n;
+	unsigned n_draws;
 };
 
 struct sgx_times {

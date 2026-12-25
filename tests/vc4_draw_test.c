@@ -223,7 +223,7 @@ static void lists(void)
 	CHECK(r[6] == GPU_BASE + VC4_UNIFORM_OFF && !(r[7] & 15));
 	for (unsigned i = 0; i < FS_COUNT; i++) {
 		CHECK(!(shader_pa[i] & 7));
-		CHECK(!memcmp(at(shader_pa[i]), shaders[i].code, shaders[i].n * 8));
+		CHECK(!memcmp(at(shader_pa[i]), shaders[i].code, shaders[i].count * 8));
 	}
 	CHECK(shader_pa[FS_TEX_BLEND] + 15 * 8 <= GPU_BASE + VC4_QPU_OFF + VC4_QPU_SIZE);
 

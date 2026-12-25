@@ -97,7 +97,7 @@ static uint32_t waits, wait_us;
 
 static struct bounds {
 	const uint32_t *layer;
-	int16_t x0[PAINT_BANDS], x1[PAINT_BANDS], c0[PAINT_BANDS], c1[PAINT_BANDS];
+	int16_t x0[PAINT_BANDS], x1[PAINT_BANDS], cover_x0[PAINT_BANDS], cover_x1[PAINT_BANDS];
 	uint32_t scan;
 } bounds[BOUNDS], *bnd;
 
@@ -148,10 +148,13 @@ static void note_clear(float fx0, float fy0, float fx1, float fy1, const int32_t
 		return;
 	for (int b = (y0 + PAINT_BAND - 1) / PAINT_BAND;
 	     (b + 1) * PAINT_BAND <= y1 && b < PAINT_BANDS; b++) {
-		bool joins = bnd->c0[b] < bnd->c1[b] && x0 <= bnd->c1[b] && x1 >= bnd->c0[b];
-		if (joins || x1 - x0 > bnd->c1[b] - bnd->c0[b]) {
-			bnd->c0[b] = (int16_t)(joins && bnd->c0[b] < x0 ? bnd->c0[b] : x0);
-			bnd->c1[b] = (int16_t)(joins && bnd->c1[b] > x1 ? bnd->c1[b] : x1);
+		bool joins = bnd->cover_x0[b] < bnd->cover_x1[b] && x0 <= bnd->cover_x1[b] &&
+			     x1 >= bnd->cover_x0[b];
+		if (joins || x1 - x0 > bnd->cover_x1[b] - bnd->cover_x0[b]) {
+			bnd->cover_x0[b] =
+				(int16_t)(joins && bnd->cover_x0[b] < x0 ? bnd->cover_x0[b] : x0);
+			bnd->cover_x1[b] =
+				(int16_t)(joins && bnd->cover_x1[b] > x1 ? bnd->cover_x1[b] : x1);
 		}
 	}
 }
@@ -183,8 +186,8 @@ static void bounds_begin(const uint32_t *buf)
 	bnd->layer = buf;
 	bnd->scan = 0;
 	for (int b = 0; b < PAINT_BANDS; b++) {
-		bnd->x0[b] = bnd->c0[b] = (int16_t)target.width;
-		bnd->x1[b] = bnd->c1[b] = 0;
+		bnd->x0[b] = bnd->cover_x0[b] = (int16_t)target.width;
+		bnd->x1[b] = bnd->cover_x1[b] = 0;
 	}
 }
 
@@ -203,8 +206,8 @@ bool adreno_paint_bounds(const uint32_t *buf, struct paint_bounds *out)
 		return false;
 	memcpy(out->x0, b->x0, sizeof b->x0);
 	memcpy(out->x1, b->x1, sizeof b->x1);
-	memcpy(out->c0, b->c0, sizeof b->c0);
-	memcpy(out->c1, b->c1, sizeof b->c1);
+	memcpy(out->cover_x0, b->cover_x0, sizeof b->cover_x0);
+	memcpy(out->cover_x1, b->cover_x1, sizeof b->cover_x1);
 	out->scan = b->scan;
 	b->layer = NULL;
 	if (bnd == b)

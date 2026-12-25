@@ -95,8 +95,8 @@ static void sgx_tex(const char *arg)
 {
 	static uint32_t tex_gpu, tex_gen;
 	static uint8_t *tex;
-	static const uint16_t at[][2] = { { 0, 0 },    { 1, 0 },     { 0, 1 },   { 37, 5 },
-					  { 300, 17 }, { 160, 160 }, { 7, 290 }, { 319, 319 } };
+	static const uint16_t texels[][2] = { { 0, 0 },    { 1, 0 },     { 0, 1 },   { 37, 5 },
+					      { 300, 17 }, { 160, 160 }, { 7, 290 }, { 319, 319 } };
 	const uint32_t bytes = SGX_DRAW_SIZE * SGX_DRAW_SIZE * 4;
 	char *end;
 	unsigned long format = *arg ? strtoul(arg, &end, 16) : 0x0d;
@@ -184,9 +184,9 @@ static void sgx_tex(const char *arg)
 	}
 	display_flip();
 	frame_hold(10000);
-	for (unsigned i = 0; i < ARRAY_SIZE(at); i++)
-		log_printf("sgx: format %02lx: pixel %u,%u holds %08lx\n", format, at[i][0],
-			   at[i][1], buf[at[i][1] * fb.stride + at[i][0]]);
+	for (unsigned i = 0; i < ARRAY_SIZE(texels); i++)
+		log_printf("sgx: format %02lx: pixel %u,%u holds %08lx\n", format, texels[i][0],
+			   texels[i][1], buf[texels[i][1] * fb.stride + texels[i][0]]);
 	console_say("geometry %lu us, render %lu us\n", t.ta_us, t.render_us);
 }
 

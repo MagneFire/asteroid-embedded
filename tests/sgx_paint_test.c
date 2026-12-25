@@ -209,16 +209,16 @@ static const char *invalid(const struct sgx_frame *f)
 	static char why[96];
 	if (!running)
 		return "a frame while the GPU is off";
-	if (f->clear || rows_format != 0x0c || target != LAYER_GPU || !f->n ||
-	    f->n > SGX_DRAW_MAX_DRAWS)
+	if (f->clear || rows_format != 0x0c || target != LAYER_GPU || !f->n_draws ||
+	    f->n_draws > SGX_DRAW_MAX_DRAWS)
 		return "a frame of another clear, format, target or size";
 	if (layer_phys != (uint32_t)((uintptr_t)mem.layer - gpu_host_base))
 		return "another layer mapped";
-	for (unsigned i = 0; i < f->n; i++) {
+	for (unsigned i = 0; i < f->n_draws; i++) {
 		const struct sgx_draw *d = &f->draws[i];
 		bool flat = d->kind == SGX_DRAW_FLAT;
 		uint32_t bytes = d->count * (flat ? 24u : d->kind == SGX_DRAW_COLOURED ? 32u : 16u);
-		snprintf(why, sizeof why, "draw %u of %u", i, f->n);
+		snprintf(why, sizeof why, "draw %u of %u", i, f->n_draws);
 		if (!d->count || d->count % 3 || d->count > SGX_DRAW_MAX_VERTS ||
 		    d->verts < VERT_GPU || d->verts - VERT_GPU + bytes > vused || flat != !i ||
 		    (flat && d->blend))
@@ -378,8 +378,8 @@ uint32_t sgx_draw_kick(const struct sgx_frame *f, struct sgx_times *t)
 	/* No line the CPU wrote may be left uncleaned while the GPU works. */
 	CHECKF(!memcmp(dram, mem.layer, sizeof dram),
 	       "the layer has uncleaned lines when a frame starts");
-	if (f->n > max_draws)
-		max_draws = f->n;
+	if (f->n_draws > max_draws)
+		max_draws = f->n_draws;
 	t->ta_us = t->render_us = 100;
 	refused = refuse;
 	if (why || refuse || !frame_ok) {
@@ -388,8 +388,8 @@ uint32_t sgx_draw_kick(const struct sgx_frame *f, struct sgx_times *t)
 	}
 	kicked.busy = true;
 	kicked.ticket = ++tickets;
-	kicked.n = f->n;
-	memcpy(kicked.draws, f->draws, f->n * sizeof *f->draws);
+	kicked.n = f->n_draws;
+	memcpy(kicked.draws, f->draws, f->n_draws * sizeof *f->draws);
 	memcpy(kicked_v, vmem, vused);
 	vused = 0;
 	render();

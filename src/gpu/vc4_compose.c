@@ -52,10 +52,10 @@ enum {
 };
 
 static struct op {
-	uint8_t op, ncomp[2];
+	uint8_t kind, ncomp[2];
 	bool on;
-	float c, s, alpha;
-	uint32_t addr, width, height, pitch, n, stride, nattrs;
+	float cosine, sine, alpha;
+	uint32_t addr, width, height, pitch, n_vertices, stride, nattrs;
 	int x, y;
 	uint16_t rect;
 } ops[MAX_OPS];
@@ -202,7 +202,7 @@ static struct op *keep(uint8_t what)
 		kept = false;
 		return NULL;
 	}
-	ops[nops] = (struct op){ .op = what };
+	ops[nops] = (struct op){ .kind = what };
 	return &ops[nops++];
 }
 
@@ -222,7 +222,7 @@ static void keep_layer(uint8_t what, uint32_t tex, uint32_t width, uint32_t heig
 	o->y = y;
 	o->alpha = alpha;
 	o->rect = (uint16_t)nrects;
-	o->n = n;
+	o->n_vertices = n;
 	if (n)
 		memcpy(&rects[nrects], r, n * sizeof *r);
 	nrects += n;
@@ -235,15 +235,15 @@ static bool replay(void)
 	soft_draw_turn(1.0f, 0.0f);
 	for (unsigned i = 0; i < nops; i++) {
 		const struct op *o = &ops[i];
-		if (o->op == OP_BLEND)
+		if (o->kind == OP_BLEND)
 			soft_draw_blend(o->on);
-		else if (o->op == OP_TURN)
-			soft_draw_turn(o->c, o->s);
-		else if (o->op == OP_TRIANGLES)
-			soft_draw_triangles(o->addr, o->stride, o->nattrs, o->ncomp, o->n);
-		else if (o->op == OP_PARTS)
+		else if (o->kind == OP_TURN)
+			soft_draw_turn(o->cosine, o->sine);
+		else if (o->kind == OP_TRIANGLES)
+			soft_draw_triangles(o->addr, o->stride, o->nattrs, o->ncomp, o->n_vertices);
+		else if (o->kind == OP_PARTS)
 			soft_draw_layer_parts(o->addr, o->width, o->height, o->pitch, o->x, o->y,
-					      o->alpha, &rects[o->rect], o->n);
+					      o->alpha, &rects[o->rect], o->n_vertices);
 		else
 			soft_draw_layer_round(o->addr, o->width, o->height, o->pitch, o->x, o->y,
 					      o->alpha);
@@ -352,8 +352,8 @@ void gpu_draw_turn(float c, float s)
 	turn_s = s;
 	struct op *o = keep(OP_TURN);
 	if (o) {
-		o->c = c;
-		o->s = s;
+		o->cosine = c;
+		o->sine = s;
 	}
 	/* Intermediate turns clip differently before vs after rotation; let soft.c draw them. */
 	bool quarter = (c == 1.0f && s == 0.0f) || (c == -1.0f && s == 0.0f) ||
@@ -388,7 +388,7 @@ void gpu_draw_triangles(uint32_t vbo_addr, unsigned stride, unsigned nattrs,
 		o->addr = vbo_addr;
 		o->stride = stride;
 		o->nattrs = nattrs;
-		o->n = nverts;
+		o->n_vertices = nverts;
 		memcpy(o->ncomp, attr_ncomp, nattrs < 2 ? nattrs : 2);
 	}
 	if (!refusal)

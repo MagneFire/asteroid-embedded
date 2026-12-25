@@ -63,8 +63,8 @@ static const uint32_t regions[2] = { SGX_SCENE_REGIONS0, SGX_SCENE_REGIONS1 };
 static struct sgx_mem *mem;
 static bool ready, stuck, refused, inval, colour_code, busy, last_ok;
 static uint8_t rows_format = 0x0d;
-static uint32_t gen, ccb_at, kicks, scenes, rt, target, cache, launches, verts_used, rendering,
-	last_scene, render_t0;
+static uint32_t gen, ccb_at, kicks, scenes, rt_index, target, cache, launches, verts_used,
+	rendering, last_scene, render_t0;
 
 static struct {
 	uint32_t phys, size, gpu;
@@ -75,7 +75,7 @@ static char failure[160];
 
 /* Where the frame being written has got to in each ring, and the end
  * of the last item each holds. */
-static uint32_t vd, pv, pv_end, mt, pp, pp_end, pc;
+static uint32_t vdm_at, pv_at, pv_end, mt_at, pp_at, pp_end, pc_at;
 
 static volatile uint32_t *word(uint32_t addr)
 {
@@ -121,7 +121,7 @@ static bool current(void)
 static void forget(void)
 {
 	ready = stuck = colour_code = busy = last_ok = false;
-	ccb_at = kicks = scenes = rt = target = cache = launches = verts_used = rendering =
+	ccb_at = kicks = scenes = rt_index = target = cache = launches = verts_used = rendering =
 		last_scene = 0;
 	nmaps = 0;
 	failure[0] = 0;
@@ -257,11 +257,11 @@ bool sgx_draw_refused(void)
 static uint32_t ring_end(unsigned list, unsigned i, bool last)
 {
 	if (list == 0 && i == SGX_SCENE_TA_VDM)
-		return vd + END_BYTES - SGX_SCENE_VDM;
+		return vdm_at + END_BYTES - SGX_SCENE_VDM;
 	if (list == 0 && i == SGX_SCENE_TA_PV)
 		return pv_end - SGX_SCENE_PV;
 	if (list == 0 && i == SGX_SCENE_TA_MT)
-		return mt - SGX_SCENE_MT;
+		return mt_at - SGX_SCENE_MT;
 	if (list == 1 && i == SGX_SCENE_3D_PP)
 		return pp_end - SGX_SCENE_PP;
 	return list ? sgx_scene_3d_status[last][i].value : sgx_scene_ta_status[last][i].value;
@@ -281,9 +281,9 @@ static bool kick(bool last)
 		c[CMD_FLAGS_B / 4] = SGX_SCENE_B_LAST;
 		c[CMD_END / 4] = SGX_SCENE_END_LAST;
 	}
-	c[CMD_STREAM / 4] = last ? vd : SGX_SCENE_STREAM_FIRST;
-	c[CMD_RTDATA / 4] = rtdata[rt];
-	c[CMD_REGIONS / 4] = regions[rt];
+	c[CMD_STREAM / 4] = last ? vdm_at : SGX_SCENE_STREAM_FIRST;
+	c[CMD_RTDATA / 4] = rtdata[rt_index];
+	c[CMD_REGIONS / 4] = regions[rt_index];
 	*word(SGX_SCENE_RT_PENDING) += 1;
 	kicks++;
 
@@ -378,9 +378,9 @@ static uint32_t offset(uint32_t addr, uint32_t base)
 
 static void vdm(uint32_t a, uint32_t b)
 {
-	*word(vd) = a;
-	*word(vd + 4) = b;
-	vd += 8;
+	*word(vdm_at) = a;
+	*word(vdm_at + 4) = b;
+	vdm_at += 8;
 }
 
 /* A state block and the MTE-copy entry that loads it, launched with the
@@ -388,16 +388,16 @@ static void vdm(uint32_t a, uint32_t b)
 static void state(const uint32_t *block, unsigned n)
 {
 	unsigned k = n == 4 ? 0 : n == 9 ? 1 : n == 18 ? 2 : 3;
-	put(pv, block, n);
-	uint32_t entry[32] = { pv, sgx_scene_mte_copy[k][1], 0, 0, sgx_scene_mte_copy[k][2] };
+	put(pv_at, block, n);
+	uint32_t entry[32] = { pv_at, sgx_scene_mte_copy[k][1], 0, 0, sgx_scene_mte_copy[k][2] };
 	memcpy(&entry[12], sgx_scene_mte_code, sizeof sgx_scene_mte_code);
-	put(mt, entry, 32);
-	vdm(SGX_SCENE_LAUNCH | offset(mt, SGX_SCENE_VERTEX_BASE),
+	put(mt_at, entry, 32);
+	vdm(SGX_SCENE_LAUNCH | offset(mt_at, SGX_SCENE_VERTEX_BASE),
 	    SGX_SCENE_MTE_WORD | (launches & 1) | (n + 3) >> 2);
 	launches++;
-	mt += 0x80;
-	pv_end = pv + 4 * n;
-	pv += (4 * n + 31) & ~31u;
+	mt_at += 0x80;
+	pv_end = pv_at + 4 * n;
+	pv_at += (4 * n + 31) & ~31u;
 }
 
 static void vertex_program(const uint32_t *data, uint32_t v)
@@ -407,9 +407,9 @@ static void vertex_program(const uint32_t *data, uint32_t v)
 	memcpy(&p[12], sgx_scene_vprog_code, sizeof sgx_scene_vprog_code);
 	p[0] = v;
 	p[2] = v + 8;
-	put(pv, p, 24);
-	pv_end = pv + 18 * 4;
-	pv += 0x60;
+	put(pv_at, p, 24);
+	pv_end = pv_at + 18 * 4;
+	pv_at += 0x60;
 }
 
 static void colour_vertex_program(uint32_t v)
@@ -420,9 +420,9 @@ static void colour_vertex_program(uint32_t v)
 	p[0] = v;
 	p[2] = v + 8;
 	p[4] = v + 16;
-	put(pv, p, 24);
-	pv_end = pv + 20 * 4;
-	pv += 0x60;
+	put(pv_at, p, 24);
+	pv_end = pv_at + 20 * 4;
+	pv_at += 0x60;
 }
 
 /* A constants block and its upload, 0x80 bytes: the descriptor (the
@@ -441,11 +441,11 @@ static uint32_t secondary(uint32_t at, const uint32_t *consts, const uint32_t *d
 
 static void vertex_secondary(void)
 {
-	uint32_t c[16] = { pv - 4 };
+	uint32_t c[16] = { pv_at - 4 };
 	memcpy(&c[1], &sgx_scene_vsec_const[1], 9 * 4);
-	uint32_t desc = secondary(pv, c, sgx_scene_vsec_desc);
+	uint32_t desc = secondary(pv_at, c, sgx_scene_vsec_desc);
 	pv_end = desc + 0x3c;
-	pv += 0x80;
+	pv_at += 0x80;
 	vdm(SGX_SCENE_LAUNCH | offset(desc, SGX_SCENE_VERTEX_BASE), SGX_SCENE_VSEC_WORD);
 }
 
@@ -460,8 +460,8 @@ static void index_list(unsigned count, uint32_t program, bool colour)
 	w[0] |= count;
 	w[1] = SGX_SCENE_INDICES;
 	w[4] |= offset(program, SGX_SCENE_VERTEX_BASE);
-	put(vd, w, 6);
-	vd += 24;
+	put(vdm_at, w, 6);
+	vdm_at += 24;
 }
 
 static uint32_t program_word(uint32_t addr)
@@ -476,12 +476,12 @@ static bool power_of_two(uint32_t v)
 
 static bool valid(const struct sgx_frame *f)
 {
-	if (!f->n || f->n > SGX_DRAW_MAX_DRAWS || f->draws[0].kind != SGX_DRAW_FLAT)
+	if (!f->n_draws || f->n_draws > SGX_DRAW_MAX_DRAWS || f->draws[0].kind != SGX_DRAW_FLAT)
 		return false;
 	unsigned flats = 0;
 	/* A row texture's width goes into bits 3-8 of a sampling word whose
 	 * next bits are filter bits: 960 wide drew streaks. */
-	for (unsigned i = 0; i < f->n; i++) {
+	for (unsigned i = 0; i < f->n_draws; i++) {
 		const struct sgx_draw *d = &f->draws[i];
 		if (!d->count || d->count % 3 || d->count > SGX_DRAW_MAX_VERTS)
 			return false;
@@ -526,9 +526,9 @@ static uint32_t texture_program(const struct sgx_draw *d, const struct sgx_draw 
 		p[TEX_PROGRAM_SIZE] = ROWS_SIZE | (uint32_t)rows_format << 24 | size;
 	}
 	p[TEX_PROGRAM_ADDR] = d->tex;
-	put(pc, p, 16);
-	uint32_t at = pc;
-	pc += colour ? 0x60 : 0x40;
+	put(pc_at, p, 16);
+	uint32_t at = pc_at;
+	pc_at += colour ? 0x60 : 0x40;
 	return at;
 }
 
@@ -545,7 +545,7 @@ static void put_colour_code(void)
 
 static void coloured(const struct sgx_draw *d, const struct sgx_draw *prev, uint32_t q)
 {
-	uint32_t program = pv;
+	uint32_t program = pv_at;
 	colour_vertex_program(d->verts);
 	/* Without a secondary program its pixel ring's end is rounded up. */
 	pp_end = (pp_end + 31) & ~31u;
@@ -572,17 +572,17 @@ static void coloured(const struct sgx_draw *d, const struct sgx_draw *prev, uint
 static void put_draws(const struct sgx_frame *f)
 {
 	static uint32_t slots[SGX_DRAW_MAX_DRAWS];
-	vd = SGX_SCENE_VDM + SGX_SCENE_VDM_PREFIX;
-	pv = SGX_SCENE_PV + SGX_SCENE_PV_PREFIX;
-	mt = SGX_SCENE_MT + SGX_SCENE_MT_PREFIX;
-	pp = SGX_SCENE_PP + SGX_SCENE_PP_PREFIX;
-	pc = SGX_SCENE_PC + SGX_SCENE_PC_PREFIX;
-	pp_end = pp;
+	vdm_at = SGX_SCENE_VDM + SGX_SCENE_VDM_PREFIX;
+	pv_at = SGX_SCENE_PV + SGX_SCENE_PV_PREFIX;
+	mt_at = SGX_SCENE_MT + SGX_SCENE_MT_PREFIX;
+	pp_at = SGX_SCENE_PP + SGX_SCENE_PP_PREFIX;
+	pc_at = SGX_SCENE_PC + SGX_SCENE_PC_PREFIX;
+	pp_end = pp_at;
 	/* The clear's two launches: of their toggles only the first one's
 	 * shows, the second's word count being odd. */
 	*word(SGX_SCENE_MTE_LAUNCH) = SGX_SCENE_MTE_WORD | (launches & 1) | 2;
 	launches += SGX_SCENE_BG_LAUNCHES;
-	for (unsigned i = 0; i < f->n; i++) {
+	for (unsigned i = 0; i < f->n_draws; i++) {
 		const struct sgx_draw *d = &f->draws[i], *prev = i ? &f->draws[i - 1] : NULL;
 		uint32_t program;
 		if (d->kind == SGX_DRAW_FLAT) {
@@ -595,7 +595,7 @@ static void put_draws(const struct sgx_frame *f)
 				state(b, 18);
 				program = SGX_SCENE_FLAT_PROGRAM;
 			} else {
-				program = pv;
+				program = pv_at;
 				vertex_program(sgx_scene_vprog_flat, d->verts);
 				state(sgx_scene_flat_block, 9);
 			}
@@ -608,10 +608,10 @@ static void put_draws(const struct sgx_frame *f)
 			uint32_t q = slots[i] = texture_program(d, f->draws, i, slots);
 			uint32_t c[16] = { 0 };
 			c[ALPHA_WORD] = d->alpha;
-			uint32_t s = secondary(pp, c, sgx_scene_psec_desc);
+			uint32_t s = secondary(pp_at, c, sgx_scene_psec_desc);
 			pp_end = s + 0x3c;
-			pp += 0x80;
-			program = pv;
+			pp_at += 0x80;
+			program = pv_at;
 			vertex_program(sgx_scene_vprog_tex, d->verts);
 			if (prev->kind == SGX_DRAW_FLAT) {
 				uint32_t b[9];
@@ -637,7 +637,7 @@ static void put_draws(const struct sgx_frame *f)
 		}
 		index_list(d->count, program, false);
 	}
-	put(vd, sgx_scene_end, 7);
+	put(vdm_at, sgx_scene_end, 7);
 }
 
 static void put_frame(const struct sgx_frame *f)
@@ -653,9 +653,9 @@ static void put_frame(const struct sgx_frame *f)
 	volatile uint32_t *d = word(SGX_SCENE_DETAILS);
 	for (unsigned i = 0; i < 34; i++)
 		d[DETAILS_REGS / 4 + i] = sgx_scene_regs3d[i];
-	d[DETAILS_REGIONS / 4] = regions[rt];
+	d[DETAILS_REGIONS / 4] = regions[rt_index];
 	d[DETAILS_DATASET / 4] = SGX_SCENE_DATASET;
-	d[DETAILS_RTDATA / 4] = rtdata[rt];
+	d[DETAILS_RTDATA / 4] = rtdata[rt_index];
 	d[DETAILS_SCENE / 4] = 0;
 	*word(SGX_SCENE_DETAILS_ACCESS) = 1;
 	*word(SGX_SCENE_SYNC_LIST_ACCESS) = 1;
@@ -698,12 +698,12 @@ static uint32_t kick_frame(const struct sgx_frame *f, struct sgx_times *t)
 	}
 	refused = false;
 	scenes++;
-	rt ^= 1;
+	rt_index ^= 1;
 	put_frame(f);
 	bool ok = kick(false) && wait(false, &t->ta_us);
 	if (ok) {
-		vd += END_BYTES;
-		put(vd, sgx_scene_end, 7);
+		vdm_at += END_BYTES;
+		put(vdm_at, sgx_scene_end, 7);
 		render_t0 = time_us();
 		ok = kick(true);
 	}

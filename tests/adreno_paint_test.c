@@ -156,10 +156,10 @@ static void check_bounds(const char *what, bool want_scan, uint32_t scan)
 				CHECK(x >= k.x0[b] && x < k.x1[b],
 				      "%s: band %d drew %d,%d outside %d..%d", what, b, x, y,
 				      k.x0[b], k.x1[b]);
-			if (x >= k.c0[b] && x < k.c1[b])
+			if (x >= k.cover_x0[b] && x < k.cover_x1[b])
 				CHECK(copied[y][x],
 				      "%s: band %d cleared %d..%d, but %d,%d was not copied", what,
-				      b, k.c0[b], k.c1[b], x, y);
+				      b, k.cover_x0[b], k.cover_x1[b], x, y);
 			if (failures > 20)
 				exit(1);
 		}

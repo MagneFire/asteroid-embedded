@@ -222,7 +222,7 @@ static void validate(const struct sgx_frame *f)
 	cap.bad[0] = 0;
 	if (!running)
 		snprintf(cap.bad, sizeof cap.bad, "a frame while the GPU is off");
-	for (unsigned i = 0; i < f->n && !cap.bad[0]; i++) {
+	for (unsigned i = 0; i < f->n_draws && !cap.bad[0]; i++) {
 		const struct sgx_draw *d = &f->draws[i];
 		bool flat = d->kind == SGX_DRAW_FLAT;
 		uint32_t bytes = d->count * (flat ? 24 : 16);
@@ -247,9 +247,9 @@ bool sgx_draw_frame(const struct sgx_frame *f, struct sgx_times *t)
 	frame_calls++;
 	validate(f);
 	cap.clear = f->clear;
-	cap.n = f->n;
+	cap.n = f->n_draws;
 	cap.target = target_gpu;
-	memcpy(cap.d, f->draws, f->n * sizeof *f->draws);
+	memcpy(cap.d, f->draws, f->n_draws * sizeof *f->draws);
 	memcpy(cap.v, vmem, vused);
 	memcpy(cap.aux, aux_mem, sizeof aux_mem);
 	vused = 0;

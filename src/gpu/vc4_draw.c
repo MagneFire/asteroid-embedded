@@ -55,7 +55,7 @@ enum {
 
 static const struct {
 	const uint64_t *code;
-	uint32_t n;
+	uint32_t count;
 } shaders[FS_COUNT] = {
 	{ vc4_fs_color, ARRAY_SIZE(vc4_fs_color) },
 	{ vc4_fs_color_blend, ARRAY_SIZE(vc4_fs_color_blend) },
@@ -135,12 +135,12 @@ void vc4_draw_init(void)
 	uint32_t at = VC4_QPU_OFF;
 	for (unsigned i = 0; i < FS_COUNT; i++) {
 		volatile uint32_t *dst = vc4_ptr(at);
-		for (uint32_t k = 0; k < shaders[i].n; k++) {
+		for (uint32_t k = 0; k < shaders[i].count; k++) {
 			dst[2 * k] = (uint32_t)shaders[i].code[k];
 			dst[2 * k + 1] = (uint32_t)(shaders[i].code[k] >> 32);
 		}
 		shader_pa[i] = vc4_pa(at);
-		at += shaders[i].n * 8;
+		at += shaders[i].count * 8;
 	}
 	loaded = true;
 }

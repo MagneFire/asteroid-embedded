@@ -563,8 +563,8 @@ static void test_damage_known(void)
 		face[r * W + 86] = face[r * W + 284] = 0xff0000ff;
 	struct paint_bounds k;
 	for (int b = 0; b < PAINT_BANDS; b++)
-		k.x0[b] = k.c0[b] = W, k.x1[b] = k.c1[b] = 0;
-	k.x0[0] = 86, k.x1[0] = 285, k.c0[0] = 17, k.c1[0] = 388, k.scan = 0;
+		k.x0[b] = k.cover_x0[b] = W, k.x1[b] = k.cover_x1[b] = 0;
+	k.x0[0] = 86, k.x1[0] = 285, k.cover_x0[0] = 17, k.cover_x1[0] = 388, k.scan = 0;
 	unsigned checked = 0;
 	CHECK(stack_damage_known(UI_PANEL_FACE, 17, 0, 371, 16, &k, true, &checked) == 0 &&
 	      checked == 1);

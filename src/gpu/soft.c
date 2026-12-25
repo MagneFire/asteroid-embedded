@@ -466,7 +466,7 @@ void soft_draw_layer_round(uint32_t tex_addr, uint32_t width, uint32_t height, u
  * glyphs at another size the UI is left to draw itself, a pixel at a
  * time. */
 static struct {
-	uint8_t *px;
+	uint8_t *pixels;
 	int width, height;
 	uint32_t pitch;
 	/* A rounded rectangle that what is drawn stays inside. */
@@ -480,7 +480,7 @@ static bool null;
 static struct {
 	uint32_t repaints, rects, rect_px, rounded, textures, texture_px, scaled, alpha, clips,
 		syncs;
-	uint32_t border, scaled_alpha, wide, ui[PAINT_REFUSED_KINDS];
+	uint32_t border, scaled_alpha, wide, refused[PAINT_REFUSED_KINDS];
 } counts;
 
 void paint_null(bool on)
@@ -496,7 +496,7 @@ bool paint_null_on(void)
 void paint_refused(uint32_t kind)
 {
 	if (kind < PAINT_REFUSED_KINDS)
-		counts.ui[kind]++;
+		counts.refused[kind]++;
 }
 
 void soft_paint_log(void)
@@ -505,7 +505,7 @@ void soft_paint_log(void)
 		return;
 	uint32_t c = counts.border + counts.scaled_alpha + counts.wide, ui = 0;
 	for (unsigned i = 0; i < PAINT_REFUSED_KINDS; i++)
-		ui += counts.ui[i];
+		ui += counts.refused[i];
 	log_printf(
 		"paint: %s %lu repaints, rect %lu (px %lu), rounded %lu, texture %lu (px %lu, scaled %lu, alpha %lu), "
 		"clip %lu, sync %lu, refused %lu (border %lu, scaled alpha %lu, wide %lu, gradient %lu, rotated %lu, "
@@ -513,16 +513,16 @@ void soft_paint_log(void)
 		null ? "null" : "soft", counts.repaints, counts.rects, counts.rect_px,
 		counts.rounded, counts.textures, counts.texture_px, counts.scaled, counts.alpha,
 		counts.clips, counts.syncs, c + ui, counts.border, counts.scaled_alpha, counts.wide,
-		counts.ui[PAINT_REFUSED_BRUSH], counts.ui[PAINT_REFUSED_ROTATED],
-		counts.ui[PAINT_REFUSED_TILED], counts.ui[PAINT_REFUSED_ALPHA_MAP],
-		counts.ui[PAINT_REFUSED_FORMAT]);
+		counts.refused[PAINT_REFUSED_BRUSH], counts.refused[PAINT_REFUSED_ROTATED],
+		counts.refused[PAINT_REFUSED_TILED], counts.refused[PAINT_REFUSED_ALPHA_MAP],
+		counts.refused[PAINT_REFUSED_FORMAT]);
 	memset(&counts, 0, sizeof counts);
 }
 
 bool soft_paint_begin(uint32_t *layer, uint32_t width, uint32_t height, uint32_t stride_px)
 {
 	counts.repaints++;
-	paint.px = (uint8_t *)layer;
+	paint.pixels = (uint8_t *)layer;
 	paint.width = (int)width;
 	paint.height = (int)height;
 	paint.pitch = stride_px * 4;
@@ -605,13 +605,13 @@ static float arc_inset(float r, float dy)
 /* A corner's arc where it crosses a row: the pixels from the side that
  * are outside (below lo), cut by the arc (lo up to hi) and inside. */
 struct arc {
-	float r, dy;
+	float radius, dy;
 	int lo, hi;
 };
 
 static void arc_set(struct arc *a, float r, float dy)
 {
-	a->r = r;
+	a->radius = r;
 	a->dy = dy;
 	a->lo = (int)arc_inset(r, dy > 0.5f ? dy - 0.5f : 0.0f);
 	a->hi = (int)(arc_inset(r, dy + 0.5f) + 0.999f);
@@ -624,7 +624,8 @@ static uint32_t arc_cover(const struct arc *a, int i)
 		return 255;
 	if (i < a->lo)
 		return 0;
-	float dx = a->r - ((float)i + 0.5f), cover = a->r + 0.5f - root(dx * dx + a->dy * a->dy);
+	float dx = a->radius - ((float)i + 0.5f),
+	      cover = a->radius + 0.5f - root(dx * dx + a->dy * a->dy);
 	return cover <= 0.0f ? 0 : cover >= 1.0f ? 255 : (uint32_t)(cover * 255.0f + 0.5f);
 }
 
@@ -731,7 +732,7 @@ static void rect_row(uint8_t *d, int n, uint32_t color, bool put)
  * there; where the clip cuts a pixel that is by the part it leaves. */
 static void rect_span(int y, int x0, int x1, uint32_t color, bool copy)
 {
-	uint8_t *row = paint.px + (uint32_t)y * paint.pitch;
+	uint8_t *row = paint.pixels + (uint32_t)y * paint.pitch;
 	uint8_t s[4] = { (uint8_t)color, (uint8_t)(color >> 8), (uint8_t)(color >> 16),
 			 (uint8_t)(color >> 24) };
 	struct arc a;
@@ -907,7 +908,7 @@ static void texture_row(uint8_t *d, const uint8_t *src, int n, const struct texe
  * rounded clip leaves them. */
 static void texture_span(int y, int x0, int x1, const uint8_t *src, const struct texels *k)
 {
-	uint8_t *row = paint.px + (uint32_t)y * paint.pitch;
+	uint8_t *row = paint.pixels + (uint32_t)y * paint.pitch;
 	struct arc a;
 	int w0, w1;
 	bool cut = clip_arc(y, &a, &w0, &w1);
@@ -1043,7 +1044,7 @@ bool soft_paint_rounded(float fx0, float fy0, float fx1, float fy1, const float 
 	uint8_t s[4] = { (uint8_t)fill_color, (uint8_t)(fill_color >> 8),
 			 (uint8_t)(fill_color >> 16), (uint8_t)(fill_color >> 24) };
 	for (int y = cy0; y < cy1; y++) {
-		uint8_t *row = paint.px + (uint32_t)y * paint.pitch;
+		uint8_t *row = paint.pixels + (uint32_t)y * paint.pitch;
 		float yc = (float)(y - y0) + 0.5f;
 		/* The corner this row is in on each side, if any. */
 		float rl = yc < r[0]     ? r[0] :

@@ -711,7 +711,7 @@ unsigned stack_damage_known(unsigned panel, uint32_t x, uint32_t y, uint32_t w, 
 		}
 		if (!(k->scan >> b & 1)) {
 			int k0 = k->x0[b], k1 = k->x1[b];
-			if (o0 < o1 && !(k->c0[b] <= o0 && k->c1[b] >= o1)) {
+			if (o0 < o1 && !(k->cover_x0[b] <= o0 && k->cover_x1[b] >= o1)) {
 				k0 = k0 < k1 && k0 < o0 ? k0 : o0;
 				k1 = k0 < k1 && k1 > o1 ? k1 : o1;
 			}
@@ -722,7 +722,7 @@ unsigned stack_damage_known(unsigned panel, uint32_t x, uint32_t y, uint32_t w, 
 					log_printf(
 						"bands: panel %u band %lu has %d..%d, known %d..%d (painted %d..%d, cleared %d..%d)\n",
 						panel, b, s0, s1, k0, k1, k->x0[b], k->x1[b],
-						k->c0[b], k->c1[b]);
+						k->cover_x0[b], k->cover_x1[b]);
 				(*checked)++;
 				outside += out;
 			} else {
