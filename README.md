@@ -49,8 +49,6 @@ Run `just --list` to see all available recipes.
 just                           # build qcom, omap3, bcm23550, and exynos3250 in parallel
 just build omap3               # build a single SoC (qcom, omap3, bcm23550, exynos3250, or apollo3)
 just UI_FAST=ON build qcom     # faster UI build (thin LTO, larger binary)
-just TEST=hang build qcom      # hang the main loop (watchdog test)
-just TEST=abort build qcom     # trigger a data abort (fault-record test)
 ```
 
 ## Architecture
@@ -142,6 +140,8 @@ just preview    # live-reload UI preview in slint-viewer
 just sim        # the firmware in a window on this computer
 just sim-check  # compare the simulator's screens with tests/sim
 just fuzz       # libFuzzer on the parsers of untrusted input (needs Homebrew's llvm on macOS)
+just TEST=hang build qcom   # hang the main loop (watchdog test)
+just TEST=abort build qcom  # trigger a data abort (fault-record test)
 ```
 
 The host tests build their ext2 and ext4 images with e2fsprogs.
