@@ -61,7 +61,7 @@ struct sm_ctl {
 	struct {
 		struct sm_fifo send, free;
 	} fifos[2];
-	struct sm_ep ep[EP_COUNT];
+	struct sm_ep endpoints[EP_COUNT];
 	uint32_t first_pool, last_pool;
 	uint32_t persistent[0x4800];
 	uint32_t unused[224];
@@ -87,19 +87,19 @@ struct sm_pool {
 };
 
 struct sm_buf {
-	struct sm_q q;
+	struct sm_q link;
 	uint32_t pool, data_start, data_offset, data_size, header_size, id, user, status;
 	uint32_t t_free, t_send, t_alloc, local;
 };
 
 _Static_assert(offsetof(struct sm_ctl, fifos) == 0x38, "IPC fifos");
-_Static_assert(offsetof(struct sm_ctl, ep) == 0x8078, "IPC endpoints");
+_Static_assert(offsetof(struct sm_ctl, endpoints) == 0x8078, "IPC endpoints");
 _Static_assert(offsetof(struct sm_ctl, props) == 0x1a610, "IPC properties");
 _Static_assert(sizeof(struct sm_ctl) == 0x1a74c, "IPC control block");
 _Static_assert(sizeof(struct sm_pool) == 112, "IPC pool");
 _Static_assert(sizeof(struct sm_buf) == 60, "IPC buffer");
 
-static volatile struct sm_ctl *const sm = (volatile struct sm_ctl *)IPC_BASE;
+static volatile struct sm_ctl *const shared = (volatile struct sm_ctl *)IPC_BASE;
 
 static enum {
 	IPC_OFF,
@@ -131,7 +131,7 @@ static bool in_sm(uint32_t off, uint32_t len)
 
 static void raise_cp(void)
 {
-	sm->irq_counts[AP][0]++;
+	shared->irq_counts[AP][0]++;
 	dsb();
 	writel(readl(CHIPREG_MDM_SW_INTR_SEL) | A2C_BIT, CHIPREG_MDM_SW_INTR_SEL);
 	writel(A2C_BIT, CHIPREG_MDM_SW_INTR_SET);
@@ -193,7 +193,7 @@ static void buf_reset(volatile struct sm_buf *b, uint32_t header)
 /* One pool for CAPI2 commands, the smallest the vendor has. */
 static bool pool_create(void)
 {
-	volatile struct sm_ep *cp = &sm->ep[EP_CAPI2_CP];
+	volatile struct sm_ep *cp = &shared->endpoints[EP_CAPI2_CP];
 	uint32_t header = (cp->max_header + 3) & ~3u;
 	if (cp->cpu != CPU_CP || header > 256) {
 		log_printf("modem: no CP CAPI2 endpoint, cpu %lu header %lu\n", cp->cpu,
@@ -202,13 +202,13 @@ static bool pool_create(void)
 	}
 	buf_size = sizeof(struct sm_buf) + header + POOL_DATA;
 	uint32_t size = sizeof(struct sm_pool) + buf_size * POOL_BUFS;
-	uint32_t p = sm->allocated[AP];
-	if (sm->allocated[CP] < p || sm->allocated[CP] - p < size) {
-		log_printf("modem: no room for a pool, %lx..%lx\n", p, sm->allocated[CP]);
+	uint32_t p = shared->allocated[AP];
+	if (shared->allocated[CP] < p || shared->allocated[CP] - p < size) {
+		log_printf("modem: no room for a pool, %lx..%lx\n", p, shared->allocated[CP]);
 		return false;
 	}
-	sm->allocated[AP] = p + size;
-	sm->buffers[AP] += POOL_BUFS;
+	shared->allocated[AP] = p + size;
+	shared->buffers[AP] += POOL_BUFS;
 
 	volatile struct sm_pool *pp = at(p);
 	memset((void *)pp, 0, sizeof *pp);
@@ -230,15 +230,15 @@ static bool pool_create(void)
 		q_add_back(b, p + offsetof(struct sm_pool, free_q));
 		bp->pool = p;
 		bp->data_start = b + sizeof(struct sm_buf);
-		bp->q.item = b;
+		bp->link.item = b;
 		bp->id = id;
 		buf_reset(bp, header);
 	}
-	if (!sm->first_pool)
-		sm->first_pool = p;
-	if (sm->last_pool)
-		((volatile struct sm_pool *)at(sm->last_pool))->next_pool = p;
-	sm->last_pool = p;
+	if (!shared->first_pool)
+		shared->first_pool = p;
+	if (shared->last_pool)
+		((volatile struct sm_pool *)at(shared->last_pool))->next_pool = p;
+	shared->last_pool = p;
 	pool = p;
 	return true;
 }
@@ -251,7 +251,7 @@ static void c2a_irq(void)
 		irq_mask(IRQ_IPC_C2A);
 		irq_masked = true;
 	}
-	sm->irq_counts[AP][1]++;
+	shared->irq_counts[AP][1]++;
 	irqs++;
 	sched_post(&rx_task);
 }
@@ -259,7 +259,7 @@ static void c2a_irq(void)
 static void fail(const char *why)
 {
 	log_printf("modem: IPC %s, cp init %08lx version %08lx crash %lx dump %lx\n", why,
-		   sm->init[CP], sm->version[CP], sm->crash_code, sm->crash_dump);
+		   shared->init[CP], shared->version[CP], shared->crash_code, shared->crash_dump);
 	phase = IPC_FAILED;
 }
 
@@ -271,8 +271,8 @@ static void up(uint32_t now)
 		uint8_t id, header;
 	} eps[] = { { 1, 4 }, { 4, 4 + 168 }, { 5, 4 }, { 7, 4 }, { 10, 4 }, { 13, 4 }, { 15, 4 } };
 
-	if (sm->version[CP] != SM_VERSION || sm->allocated[AP] != sizeof(struct sm_ctl) ||
-	    sm->size != IPC_SIZE) {
+	if (shared->version[CP] != SM_VERSION || shared->allocated[AP] != sizeof(struct sm_ctl) ||
+	    shared->size != IPC_SIZE) {
 		fail("layout not known");
 		return;
 	}
@@ -281,36 +281,36 @@ static void up(uint32_t now)
 		return;
 	}
 	log_printf("modem: CP IPC up after %lu ms, crash %lx, CP pools from %lx, first %lx\n",
-		   now - t_start, sm->crash_code, sm->allocated[CP], sm->first_pool);
+		   now - t_start, shared->crash_code, shared->allocated[CP], shared->first_pool);
 	writel(A2C_BIT, BINTC_IMR0_13_SET);
 	writel(A2C_BIT, BINTC_IMR0_8_SET);
 	writel(readl(CHIPREG_MDM_SW_INTR_SEL) | A2C_BIT, CHIPREG_MDM_SW_INTR_SEL);
 
-	sm->crash_code = 0;
-	sm->crash_dump = 0;
-	sm->buffers[AP] = 0;
-	memset((void *)&sm->fifos[AP], 0, sizeof sm->fifos[AP]);
-	sm->version[AP] = SM_VERSION;
-	sm->irq_counts[AP][0] = 0;
-	sm->irq_counts[AP][1] = 0;
+	shared->crash_code = 0;
+	shared->crash_dump = 0;
+	shared->buffers[AP] = 0;
+	memset((void *)&shared->fifos[AP], 0, sizeof shared->fifos[AP]);
+	shared->version[AP] = SM_VERSION;
+	shared->irq_counts[AP][0] = 0;
+	shared->irq_counts[AP][1] = 0;
 	dmb();
-	sm->init[AP] = SM_INITIALISED;
+	shared->init[AP] = SM_INITIALISED;
 
 	for (unsigned i = 0; i < ARRAY_SIZE(eps); i++) {
-		volatile struct sm_ep *ep = &sm->ep[eps[i].id];
+		volatile struct sm_ep *ep = &shared->endpoints[eps[i].id];
 		ep->cpu = CPU_AP;
 		ep->deliver = 0;
 		ep->flow = 0;
 		ep->max_header = eps[i].header;
 	}
-	sm->props[PROP_AP_VERSION] = RPC_VERSION;
+	shared->props[PROP_AP_VERSION] = RPC_VERSION;
 	if (!pool_create()) {
 		fail("pool not made");
 		return;
 	}
 	irq_attach(IRQ_IPC_C2A, c2a_irq);
 	dmb();
-	sm->init[AP] = SM_CONFIGURED;
+	shared->init[AP] = SM_CONFIGURED;
 	phase = IPC_UP;
 	raise_cp();
 	sched_post(&rx_task);
@@ -320,11 +320,11 @@ static bool wait_run(uint32_t now)
 {
 	if (phase != IPC_WAITING)
 		return false;
-	if (sm->init[CP] == SM_CONFIGURED) {
+	if (shared->init[CP] == SM_CONFIGURED) {
 		up(now);
 		return false;
 	}
-	if (sm->crash_code) {
+	if (shared->crash_code) {
 		fail("CP crashed");
 		return false;
 	}
@@ -356,8 +356,9 @@ static void give_back(uint32_t buf)
 static void deliver(uint32_t buf)
 {
 	volatile struct sm_buf *b = at(buf);
-	if (!in_sm(buf, sizeof *b) || b->q.item != buf || !in_sm(b->pool, sizeof(struct sm_pool)) ||
-	    !in_sm(b->data_offset, b->data_size) || b->header_size > b->data_offset) {
+	if (!in_sm(buf, sizeof *b) || b->link.item != buf ||
+	    !in_sm(b->pool, sizeof(struct sm_pool)) || !in_sm(b->data_offset, b->data_size) ||
+	    b->header_size > b->data_offset) {
 		log_printf("modem: bad buffer %lx\n", buf);
 		lost++;
 		return;
@@ -370,7 +371,7 @@ static void deliver(uint32_t buf)
 	if (p->cpu == CPU_AP)
 		give_back(buf);
 	else if (p->cpu == CPU_CP)
-		fifo_put(&sm->fifos[CP].free, buf);
+		fifo_put(&shared->fifos[CP].free, buf);
 	else
 		lost++;
 }
@@ -379,11 +380,11 @@ static bool rx_run(uint32_t now)
 {
 	if (phase != IPC_UP)
 		return false;
-	if (sm->crash_code) {
+	if (shared->crash_code) {
 		if (!crash_logged) {
 			crash_logged = true;
-			log_printf("modem: CP crashed, code %lu dump %lx\n", sm->crash_code,
-				   sm->crash_dump);
+			log_printf("modem: CP crashed, code %lu dump %lx\n", shared->crash_code,
+				   shared->crash_dump);
 			ipc_crash_print(0, log_printf);
 			modem_crash_park();
 		}
@@ -396,9 +397,9 @@ static bool rx_run(uint32_t now)
 		unmasks++;
 	}
 	uint32_t buf;
-	for (unsigned n = 0; n < FIFO_LEN && (buf = fifo_get(&sm->fifos[AP].send)); n++)
+	for (unsigned n = 0; n < FIFO_LEN && (buf = fifo_get(&shared->fifos[AP].send)); n++)
 		deliver(buf);
-	for (unsigned n = 0; n < FIFO_LEN && (buf = fifo_get(&sm->fifos[AP].free)); n++)
+	for (unsigned n = 0; n < FIFO_LEN && (buf = fifo_get(&shared->fifos[AP].free)); n++)
 		give_back(buf);
 	sched_after(&rx_task, now, 1000);
 	return false;
@@ -450,21 +451,21 @@ bool ipc_send(const uint8_t header[4], const void *data, uint32_t len)
 	b->data_size = len;
 	b->status = BUF_SENT;
 	p->bytes_sent += len + 4;
-	fifo_put(&sm->fifos[CP].send, buf);
+	fifo_put(&shared->fifos[CP].send, buf);
 	return true;
 }
 
 bool ipc_ready(void)
 {
-	return phase == IPC_UP && !sm->crash_code;
+	return phase == IPC_UP && !shared->crash_code;
 }
 
 void ipc_crash_print(uint32_t at, say_fn say)
 {
 	if (!at)
-		at = sm->crash_dump;
+		at = shared->crash_dump;
 	if (!at) {
-		say("modem: no crash summary, crash code %lu\n", sm->crash_code);
+		say("modem: no crash summary, crash code %lu\n", shared->crash_code);
 		return;
 	}
 	cp_crash_print(at, say);
@@ -479,12 +480,13 @@ void ipc_status(say_fn say)
 		say("ipc off\n");
 		return;
 	}
-	volatile struct sm_fifo *to = &sm->fifos[CP].send, *from = &sm->fifos[AP].send;
-	volatile struct sm_fifo *back = &sm->fifos[AP].free;
+	volatile struct sm_fifo *to = &shared->fifos[CP].send, *from = &shared->fifos[AP].send;
+	volatile struct sm_fifo *back = &shared->fifos[AP].free;
 	say("ipc %s, cp %08lx version %08lx crash %lx, ap %08lx, buffers out %lx\n"
 	    "to cp %lu/%lu, from cp %lu/%lu, back %lu/%lu, cp irqs %lu raised %lu, rx %lu, lost "
 	    "%lu, irq %s, unmasked %lu\n",
-	    phase_names[phase], sm->init[CP], sm->version[CP], sm->crash_code, sm->init[AP], busy,
-	    to->read, to->write, from->read, from->write, back->read, back->write, irqs,
-	    sm->irq_counts[AP][0], rx_count, lost, irq_masked ? "masked" : "on", unmasks);
+	    phase_names[phase], shared->init[CP], shared->version[CP], shared->crash_code,
+	    shared->init[AP], busy, to->read, to->write, from->read, from->write, back->read,
+	    back->write, irqs, shared->irq_counts[AP][0], rx_count, lost,
+	    irq_masked ? "masked" : "on", unmasks);
 }

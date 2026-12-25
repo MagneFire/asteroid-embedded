@@ -6,7 +6,7 @@
 #include "asteroid.h"
 #include "prof.h"
 
-static uint32_t hz = 19200000;
+static uint32_t rate_hz = 19200000;
 static volatile uint32_t ticks;
 static uint32_t period_ms = 1;
 static void (*volatile tick_hook)(void);
@@ -30,7 +30,7 @@ uint64_t timer_count(void)
 
 uint32_t timer_hz(void)
 {
-	return hz;
+	return rate_hz;
 }
 
 uint32_t timer_ticks(void)
@@ -40,7 +40,7 @@ uint32_t timer_ticks(void)
 
 static uint32_t count_to(uint64_t count, uint32_t per_s)
 {
-	return (uint32_t)(count / hz * per_s + count % hz * per_s / hz);
+	return (uint32_t)(count / rate_hz * per_s + count % rate_hz * per_s / rate_hz);
 }
 
 uint32_t time_ms(void)
@@ -55,7 +55,7 @@ uint32_t time_us(void)
 
 void delay_us(uint32_t us)
 {
-	uint64_t end = cnt_now() + (uint64_t)us * hz / 1000000;
+	uint64_t end = cnt_now() + (uint64_t)us * rate_hz / 1000000;
 	while (cnt_now() < end)
 		;
 }
@@ -73,7 +73,7 @@ void timer_set_period(uint32_t ms)
 /* By CNTP_CVAL: TVAL is a signed 32-bit count, under two minutes. */
 static void arm_in(uint32_t ms)
 {
-	uint64_t cval = cnt_now() + (uint64_t)(ms ? ms : 1) * hz / 1000;
+	uint64_t cval = cnt_now() + (uint64_t)(ms ? ms : 1) * rate_hz / 1000;
 	__asm__ volatile("mcrr p15, 2, %0, %1, c14" ::"r"((uint32_t)cval),
 			 "r"((uint32_t)(cval >> 32)));
 }
@@ -113,8 +113,8 @@ void timer_init(void)
 	uint32_t frq;
 	__asm__ volatile("mrc p15, 0, %0, c14, c0, 0" : "=r"(frq)); /* CNTFRQ */
 	if (frq)
-		hz = frq;
-	uint32_t tval = hz / 1000, ctl = 1;
+		rate_hz = frq;
+	uint32_t tval = rate_hz / 1000, ctl = 1;
 	__asm__ volatile("mcr p15, 0, %0, c14, c2, 0" ::"r"(tval));
 	__asm__ volatile("mcr p15, 0, %0, c14, c2, 1" ::"r"(ctl)); /* CNTP_CTL: enable */
 	irq_attach(IRQ_PPI_TIMER, tick_irq);

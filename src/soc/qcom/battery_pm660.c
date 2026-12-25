@@ -359,7 +359,8 @@ static bool apply(const struct pm660_limits *l)
 		charge_off();
 		return true;
 	}
-	if (!put(CHGR_CFG2, CHG_EN_BY_PIN, 0) || !put(CHGR_FCC, 0xff, pm660_fcc_code(l->ma)) ||
+	if (!put(CHGR_CFG2, CHG_EN_BY_PIN, 0) ||
+	    !put(CHGR_FCC, 0xff, pm660_fcc_code(l->charge_ma)) ||
 	    !put(CHGR_FV, 0xff, pm660_fv_code(l->float_mv))) {
 		charge_off();
 		errors++;
@@ -433,10 +434,10 @@ static uint32_t wait_ms(void)
 
 static const char *decidegrees_str(int t)
 {
-	static char s[16];
+	static char text[16];
 	unsigned u = (unsigned)(t < 0 ? -t : t);
-	snprintf(s, sizeof s, "%s%u.%u", t < 0 ? "-" : "", u / 10, u % 10);
-	return s;
+	snprintf(text, sizeof text, "%s%u.%u", t < 0 ? "-" : "", u / 10, u % 10);
+	return text;
 }
 
 /* fg_set_recharge_voltage, with OPPO's voltage for the zone. */
@@ -461,12 +462,13 @@ static void check_temp(bool valid)
 	struct pm660_limits l = { 0 };
 	if (valid)
 		pm660_limits(cell, t, &l);
-	bool news = l.charge != limits.charge || l.ma != limits.ma || l.float_mv != limits.float_mv;
+	bool news = l.charge != limits.charge || l.charge_ma != limits.charge_ma ||
+		    l.float_mv != limits.float_mv;
 	if (news && !valid)
 		log_printf("battery: no temperature, charging held off\n");
 	else if (news)
 		log_printf("battery: %s C, charging %s, %u mA to %u mV\n", decidegrees_str(t),
-			   l.charge ? "allowed" : "held off", l.ma, l.float_mv);
+			   l.charge ? "allowed" : "held off", l.charge_ma, l.float_mv);
 	limits = l;
 	set_recharge_mv(l.recharge_mv);
 }
@@ -585,7 +587,7 @@ static void pm660_poll(void)
  * one SRAM word, scaled as qpnp-fg-gen3 encodes it. */
 struct fg_param {
 	uint8_t word, off, len;
-	int64_t v, num, den;
+	int64_t value, num, den;
 };
 
 static bool set_params(const struct pm660_cell *c, unsigned *n)
@@ -609,7 +611,7 @@ static bool set_params(const struct pm660_cell *c, unsigned *n)
 	bool ok = true;
 	*n = 0;
 	for (unsigned i = 0; i < ARRAY_SIZE(p); i++) {
-		int64_t e = p[i].v * p[i].num / p[i].den;
+		int64_t e = p[i].value * p[i].num / p[i].den;
 		uint8_t b[3], old[4];
 		for (unsigned j = 0; j < p[i].len; j++)
 			b[j] = (uint8_t)(e >> (8 * j));
@@ -787,10 +789,10 @@ static int32_t pm660_avg_ua(void)
 
 static const char *milliamps(int32_t ua)
 {
-	static char s[16];
+	static char text[16];
 	int32_t t = (ua < 0 ? -ua : ua) / 100;
-	snprintf(s, sizeof s, "%s%ld.%ld", ua < 0 && t ? "-" : "", t / 10, t % 10);
-	return s;
+	snprintf(text, sizeof text, "%s%ld.%ld", ua < 0 && t ? "-" : "", t / 10, t % 10);
+	return text;
 }
 
 static void gauge_restart(say_fn say)
@@ -853,20 +855,20 @@ void pm660_gauge_command(const char *args, say_fn say)
 
 static const char *pm660_status(void)
 {
-	static char s[160];
+	static char text[160];
 	uint8_t icl = 0, fcc = 0, fv = 0;
 	int t = reading.decidegrees;
 	spmi_read(MISC_ICL_STATUS, &icl, 1);
 	spmi_read(CHGR_FCC, &fcc, 1);
 	spmi_read(CHGR_FV, &fv, 1);
-	snprintf(s, sizeof s,
+	snprintf(text, sizeof text,
 		 "usb %u, %s (%02x %02x), %u mA to %u mV, input %u mA; gauge %lu%% %lu mV %ld uA "
 		 "%s C%s, %lu errors, %lu sram errors",
 		 cable, pm660_chg_state(status1), status1, status2, pm660_fcc_ma(fcc),
 		 pm660_fv_mv(fv), pm660_icl_ma(icl), reading.percent, reading.voltage_mv,
 		 reading.current_ua, decidegrees_str(t), have ? "" : " (no reading)", errors,
 		 sram_errors);
-	return s;
+	return text;
 }
 
 const struct battery_driver battery_pm660 = {

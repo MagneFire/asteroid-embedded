@@ -89,7 +89,7 @@ static const struct bsc {
 	uint8_t trig_bit, policy_bit;
 	uint16_t scl_pad, sda_pad;
 	uint8_t scl_gpio, gpio_func;
-} hw[BUSES] = {
+} controllers[BUSES] = {
 	{ BSC1_BASE, IRQ_BSC1, 0x458, 0xa64, 23, 24, 0x008, 0x00c, 51, 4 },
 	{ BSC2_BASE, IRQ_BSC2, 0x45c, 0xa68, 24, 23, 0x07c, 0x080, 16, 0 },
 	{ BSC3_BASE, IRQ_BSC3, 0x470, 0xa7c, 18, 29, 0x0dc, 0x0e0, 39, 4 },
@@ -115,10 +115,10 @@ struct bus {
 	struct {
 		volatile bool busy;
 		enum step step;
-		uint8_t w[MAX_WRITE];
-		unsigned wn, wi;
-		uint8_t *r;
-		unsigned rn, ri;
+		uint8_t write_buf[MAX_WRITE];
+		unsigned write_len, write_pos;
+		uint8_t *read_buf;
+		unsigned read_len, read_pos;
 		uint8_t addr;
 		bool nack;
 		int result;
@@ -145,12 +145,12 @@ static unsigned index_of(const struct bus *b)
 
 static uint32_t rd(const struct bus *b, uint32_t reg)
 {
-	return readl(hw[index_of(b)].base + reg);
+	return readl(controllers[index_of(b)].base + reg);
 }
 
 static void wr(const struct bus *b, uint32_t reg, uint32_t v)
 {
-	writel(v, hw[index_of(b)].base + reg);
+	writel(v, controllers[index_of(b)].base + reg);
 }
 
 static struct bus *bus(unsigned n)
@@ -239,7 +239,7 @@ static void recover(const struct bus *b)
 {
 	write_cs(b, CMD_STOP);
 	delay_us(STOP_US);
-	bus_clear(&hw[index_of(b)]);
+	bus_clear(&controllers[index_of(b)]);
 	setup(b);
 }
 
@@ -247,7 +247,7 @@ static void recover(const struct bus *b)
  * keeps while its clock is off. */
 static bool wake(const struct bus *b)
 {
-	const struct bsc *c = &hw[index_of(b)];
+	const struct bsc *c = &controllers[index_of(b)];
 	if (!ccu_gate(KPS_CCU_BASE, c->gate, GATE_EN, GATE_STATUS, true)) {
 		ccu_gate(KPS_CCU_BASE, c->gate, GATE_EN, GATE_STATUS, false);
 		return false;
@@ -263,7 +263,7 @@ static void rest(struct bus *b)
 {
 	uint8_t failed = wait_cmd(b) ? 0 : REST_CMDBUSY;
 	wr(b, BSC_PADCTL, rd(b, BSC_PADCTL) | PADCTL_OFF);
-	if (!ccu_gate(KPS_CCU_BASE, hw[index_of(b)].gate, GATE_EN, GATE_STATUS, false))
+	if (!ccu_gate(KPS_CCU_BASE, controllers[index_of(b)].gate, GATE_EN, GATE_STATUS, false))
 		failed |= REST_CLOCK;
 	b->rest_failed |= failed;
 }
@@ -277,7 +277,7 @@ static void rest_report(struct bus *b)
 	if (failed)
 		log_printf("i2c%u: %s at rest, gate %08lx\n", index_of(b),
 			   failed & REST_CMDBUSY ? "command stuck" : "clock stays on",
-			   readl(KPS_CCU_BASE + hw[index_of(b)].gate));
+			   readl(KPS_CCU_BASE + controllers[index_of(b)].gate));
 }
 
 static void sync_done(int err, void *ctx)
@@ -341,16 +341,16 @@ static void advance(struct bus *b)
 	}
 	switch (b->xfer.step) {
 	case STEP_START:
-		if (b->xfer.wn)
+		if (b->xfer.write_len)
 			send(b, STEP_ADDR_W, (unsigned)b->xfer.addr << 1);
 		else
 			send(b, STEP_ADDR_R, (unsigned)b->xfer.addr << 1 | 1);
 		break;
 	case STEP_ADDR_W:
 	case STEP_DATA:
-		if (b->xfer.wi < b->xfer.wn)
-			send(b, STEP_DATA, b->xfer.w[b->xfer.wi++]);
-		else if (b->xfer.rn)
+		if (b->xfer.write_pos < b->xfer.write_len)
+			send(b, STEP_DATA, b->xfer.write_buf[b->xfer.write_pos++]);
+		else if (b->xfer.read_len)
 			command(b, STEP_RESTART, CMD_RESTART);
 		else
 			command(b, STEP_STOP, CMD_STOP);
@@ -360,13 +360,13 @@ static void advance(struct bus *b)
 		break;
 	case STEP_READ:
 		wait_cmd(b);
-		b->xfer.r[b->xfer.ri++] = (uint8_t)rd(b, BSC_DAT);
+		b->xfer.read_buf[b->xfer.read_pos++] = (uint8_t)rd(b, BSC_DAT);
 		/* fall through */
 	case STEP_ADDR_R:
 		/* The last byte is answered with a NAK. */
-		if (b->xfer.ri < b->xfer.rn)
+		if (b->xfer.read_pos < b->xfer.read_len)
 			command(b, STEP_READ,
-				CMD_READ | (b->xfer.ri + 1 < b->xfer.rn ? 0 : CS_ACK));
+				CMD_READ | (b->xfer.read_pos + 1 < b->xfer.read_len ? 0 : CS_ACK));
 		else
 			command(b, STEP_STOP, CMD_STOP);
 		break;
@@ -450,7 +450,7 @@ int i2c_init(unsigned n, unsigned sda, unsigned scl, unsigned func, uint32_t bus
 		return 0;
 	if (b->xfer.busy)
 		return -4;
-	if (!clock_on(&hw[n])) {
+	if (!clock_on(&controllers[n])) {
 		log_printf("i2c%u: clock stays off\n", n);
 		return -1;
 	}
@@ -458,11 +458,11 @@ int i2c_init(unsigned n, unsigned sda, unsigned scl, unsigned func, uint32_t bus
 	setup(b);
 	rest(b);
 	rest_report(b);
-	uint32_t gate = KPS_CCU_BASE + hw[n].gate;
+	uint32_t gate = KPS_CCU_BASE + controllers[n].gate;
 	ccu_unlock(KPS_CCU_BASE);
 	writel((readl(gate) & ~GATE_APB_SW) | GATE_APB_HYST, gate);
 	ccu_lock(KPS_CCU_BASE);
-	irq_attach(hw[n].irq, irqs[n]);
+	irq_attach(controllers[n].irq, irqs[n]);
 	b->ready = true;
 	return 0;
 }
@@ -496,12 +496,12 @@ int i2c_start(unsigned n, uint8_t addr, const uint8_t *w, unsigned wn, uint8_t *
 		return -4;
 	}
 	if (wn)
-		memcpy(b->xfer.w, w, wn);
-	b->xfer.wn = wn;
-	b->xfer.wi = 0;
-	b->xfer.r = r;
-	b->xfer.rn = rn;
-	b->xfer.ri = 0;
+		memcpy(b->xfer.write_buf, w, wn);
+	b->xfer.write_len = wn;
+	b->xfer.write_pos = 0;
+	b->xfer.read_buf = r;
+	b->xfer.read_len = rn;
+	b->xfer.read_pos = 0;
 	b->xfer.addr = addr;
 	b->xfer.result = 0;
 	b->xfer.done = done;
@@ -509,7 +509,7 @@ int i2c_start(unsigned n, uint8_t addr, const uint8_t *w, unsigned wn, uint8_t *
 	if (!wake(b)) {
 		if (log_due(b))
 			log_printf("i2c%u: clock stays off, gate %08lx\n", n,
-				   readl(KPS_CCU_BASE + hw[n].gate));
+				   readl(KPS_CCU_BASE + controllers[n].gate));
 		irq_restore(flags);
 		return -5;
 	}

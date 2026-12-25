@@ -289,14 +289,15 @@ static void cpu_points(void)
 		CHECK(!(o->pms & ~APLL_PMS_MASK) && !(o->div0 & ~DIV_CPU0_MASK));
 		CHECK(!(o->div0 & DIV_CPU0_CORES));
 		CHECK(cpu_opp_by_mhz(o->mhz) == o && cpu_opp_by_pms(o->pms | 0xa0000000u) == o);
-		CHECK(o->uv <= CPU_UV_MAX && buck_sel(o->uv, &sel) && buck_uv(sel) == o->uv);
-		CHECK(!i || (o[-1].mhz > o->mhz && o[-1].uv >= o->uv));
+		CHECK(o->voltage_uv <= CPU_UV_MAX && buck_sel(o->voltage_uv, &sel) &&
+		      buck_uv(sel) == o->voltage_uv);
+		CHECK(!i || (o[-1].mhz > o->mhz && o[-1].voltage_uv >= o->voltage_uv));
 		CHECK(o->mhz / ((o->div0 >> 16 & 7) + 1) <= 225);
 		for (unsigned j = 0; j < CPU_OPPS; j++) {
 			const struct cpu_opp *to = &cpu_opps[j];
 			uint32_t uv = cpu_opp_change_uv(o, to, &cpu_opps[0], CPU_UV_MAX),
 				 div = cpu_opp_change_div0(o, to);
-			CHECK(uv >= o->uv && uv >= to->uv && uv <= CPU_UV_MAX);
+			CHECK(uv >= o->voltage_uv && uv >= to->voltage_uv && uv <= CPU_UV_MAX);
 			CHECK(cpu_opp_same_vco(o, to) || uv >= 1025000);
 			for (unsigned sh = 0; sh < 32; sh += 4)
 				CHECK((div >> sh & 0xf) >= (o->div0 >> sh & 0xf) &&
@@ -305,7 +306,7 @@ static void cpu_points(void)
 	}
 	const struct cpu_opp *a = cpu_opp_by_mhz(800), *b = cpu_opp_by_mhz(200),
 			     *c = cpu_opp_by_mhz(300);
-	CHECK(a->uv == 1075000 && b->uv == 850000 && a->div0 == 0x01730010);
+	CHECK(a->voltage_uv == 1075000 && b->voltage_uv == 850000 && a->div0 == 0x01730010);
 	CHECK(cpu_opp_same_vco(a, b) && cpu_opp_change_uv(a, b, a, 1100000) == 1100000);
 	CHECK(!cpu_opp_same_vco(b, c) && cpu_opp_change_uv(b, c, a, 1100000) == 1025000);
 	CHECK(cpu_opp_uv(b, a, 1100000) == 950000 && cpu_opp_uv(b, a, 925000) == 925000);

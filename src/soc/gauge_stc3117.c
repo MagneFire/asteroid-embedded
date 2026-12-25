@@ -18,7 +18,7 @@
 #define MAX_SOC     1000
 #define FAILS_STALE 3
 
-static struct stc3117 gg;
+static struct stc3117 gauge;
 static struct gauge_reading last;
 static bool ready, have;
 static uint32_t task_t, errors, fails;
@@ -46,7 +46,7 @@ static int io_write(uint8_t reg, const uint8_t *buf, unsigned n)
 	return r;
 }
 
-static const struct stc3117_io io = { io_read, io_write };
+static const struct stc3117_io bus_io = { io_read, io_write };
 
 static void mode_run(void)
 {
@@ -58,14 +58,14 @@ static void mode_run(void)
 static void task(void)
 {
 	struct stc3117_result r = { 0 };
-	int res = stc3117_task(&gg, &r);
+	int res = stc3117_task(&gauge, &r);
 	task_t = time_ms();
 	if (res != last_res)
 		log_printf(
 			"gauge: task %d, %d.%d %% %d mV %d mA %d.%d C, mode %02x ctrl %02x, %lu errors\n",
-			res, r.soc / 10, r.soc % 10, r.mv, r.ma, r.decidegrees / 10,
-			(r.decidegrees < 0 ? -r.decidegrees : r.decidegrees) % 10, gg.status & 0xff,
-			(gg.status >> 8) & 0xff, errors);
+			res, r.soc / 10, r.soc % 10, r.voltage_mv, r.current_ma, r.decidegrees / 10,
+			(r.decidegrees < 0 ? -r.decidegrees : r.decidegrees) % 10,
+			gauge.status & 0xff, (gauge.status >> 8) & 0xff, errors);
 	last_res = res;
 	if (res < 0) {
 		fails++;
@@ -73,14 +73,14 @@ static void task(void)
 	}
 	fails = 0;
 	int soc = r.soc < 0 ? 0 : r.soc > MAX_SOC ? MAX_SOC : r.soc;
-	last = (struct gauge_reading){ (uint32_t)r.mv, (uint32_t)(soc + 5) / 10, -r.ma * 1000,
-				       r.decidegrees, task_t };
+	last = (struct gauge_reading){ (uint32_t)r.voltage_mv, (uint32_t)(soc + 5) / 10,
+				       -r.current_ma * 1000, r.decidegrees, task_t };
 	have = true;
 }
 
 static bool start(void)
 {
-	int res = stc3117_start(&gg, board->gauge.cell, &io);
+	int res = stc3117_start(&gauge, board->gauge.cell, &bus_io);
 	if (res < 0) {
 		log_printf("gauge: no STC3117 (%d, %lu errors)\n", res, errors);
 		return false;
@@ -90,8 +90,8 @@ static bool start(void)
 	ready = true;
 	task();
 	mode_run();
-	log_printf("gauge: STC3117 started (%c), cc %u vm %u\n", gg.start,
-		   gg.ram[4] | gg.ram[5] << 8, gg.ram[6] | gg.ram[7] << 8);
+	log_printf("gauge: STC3117 started (%c), cc %u vm %u\n", gauge.start,
+		   gauge.ram[4] | gauge.ram[5] << 8, gauge.ram[6] | gauge.ram[7] << 8);
 	return true;
 }
 

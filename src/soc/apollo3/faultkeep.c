@@ -150,7 +150,7 @@ void fault_keep_again(void)
 }
 
 static struct {
-	struct fault_rec r;
+	struct fault_rec rec;
 	uint8_t slot;
 } kept[4];
 
@@ -162,7 +162,7 @@ void fault_kept_load(void)
 {
 	nkept = taken = marked = 0;
 	for (unsigned i = 0; i < SLOTS && nkept < ARRAY_SIZE(kept); i++)
-		if (slot(i)[W_DONE] == ERASED && decode(slot(i), &kept[nkept].r))
+		if (slot(i)[W_DONE] == ERASED && decode(slot(i), &kept[nkept].rec))
 			kept[nkept++].slot = (uint8_t)i;
 }
 
@@ -177,7 +177,7 @@ bool fault_kept_line(char *buf, size_t n)
 {
 	if (taken >= nkept)
 		return false;
-	line(buf, n, &kept[taken++].r);
+	line(buf, n, &kept[taken++].rec);
 	return true;
 }
 

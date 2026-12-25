@@ -106,7 +106,7 @@ struct supply {
 	uint32_t type;
 	uint8_t id;
 	bool rf;
-	uint32_t uv;
+	uint32_t voltage_uv;
 };
 
 static const struct supply pm8916_supplies[] = {
@@ -252,8 +252,8 @@ static void wait_ms(uint32_t ms)
 static int supply_on(const struct supply *s)
 {
 	if (s->type == RPM_LDOA)
-		return regulator_on(s->id, s->uv);
-	int r = rpm_regulator_voltage(s->type, s->id, s->uv);
+		return regulator_on(s->id, s->voltage_uv);
+	int r = rpm_regulator_voltage(s->type, s->id, s->voltage_uv);
 	return r ? r : rpm_regulator_enable(s->type, s->id, true);
 }
 
@@ -868,11 +868,11 @@ static bool ctrl_open(void)
 static struct {
 	bool version, build, nv_reply, cbc;
 	uint8_t major, minor;
-	int nv;
+	int nv_status;
 	uint32_t asked, sent;
 } got;
 
-static uint8_t rx[WCNSS_MAX_MSG + 1];
+static uint8_t rx_buf[WCNSS_MAX_MSG + 1];
 static uint8_t frag[WCNSS_CAL_HEADER + WCNSS_FRAGMENT + 1];
 static uint8_t cal_buf[CAL_MAX];
 static struct wcnss_cal cal = { .buf = cal_buf, .max = CAL_MAX };
@@ -926,7 +926,7 @@ static void message(uint8_t *buf, uint32_t n)
 		     type == WCNSS_NV_RSP ? "NV" : "calibration", n > 8 ? buf[8] : -1,
 		     time_ms() - got.sent);
 		if (type == WCNSS_NV_RSP) {
-			got.nv = n > 8 ? buf[8] : -1;
+			got.nv_status = n > 8 ? buf[8] : -1;
 			got.nv_reply = true;
 		}
 		break;
@@ -961,7 +961,7 @@ static bool ctrl_poll(void)
 		return false;
 	}
 	for (;;) {
-		int n = smd_packet_read(&ctrl, rx, sizeof rx - 1);
+		int n = smd_packet_read(&ctrl, rx_buf, sizeof rx_buf - 1);
 		if (n && smd_read_kick_wanted(&ctrl))
 			kick();
 		if (n < 0) {
@@ -970,7 +970,7 @@ static bool ctrl_poll(void)
 		}
 		if (!n)
 			return true;
-		message(rx, (uint32_t)n);
+		message(rx_buf, (uint32_t)n);
 	}
 }
 
@@ -989,7 +989,7 @@ static bool wait_for(const bool *flag, uint32_t ms)
  * first has come. Only the version counts. */
 static bool versions(void)
 {
-	got = (typeof(got)){ .nv = -1 };
+	got = (typeof(got)){ .nv_status = -1 };
 	got.asked = time_ms();
 	if (!send(WCNSS_VERSION_REQ)) {
 		note("wcnss: no room for the version request\n");
@@ -1092,11 +1092,11 @@ static bool nv_download(void)
 		note("wcnss: no NV download reply\n");
 		return false;
 	}
-	if (got.nv == WCNSS_NV_WAIT_CBC && !wait_for(&got.cbc, CBC_MS)) {
+	if (got.nv_status == WCNSS_NV_WAIT_CBC && !wait_for(&got.cbc, CBC_MS)) {
 		note("wcnss: no end of calibration in %u ms\n", CBC_MS);
 		return false;
 	}
-	return got.nv == WCNSS_NV_DONE || got.nv == WCNSS_NV_WAIT_CBC;
+	return got.nv_status == WCNSS_NV_DONE || got.nv_status == WCNSS_NV_WAIT_CBC;
 }
 
 /* Bluetooth: HCI commands and events on one channel, ACL data on the
@@ -1349,7 +1349,7 @@ static void status(void)
 		     ctrl.recv->state, smd_read_avail(&ctrl));
 		ctrl_poll();
 		note("wcnss: NV reply %d, calibration %s, %lu bytes of calibration data kept\n",
-		     got.nv, got.cbc ? "done" : "not done", cal.done ? cal.have : 0);
+		     got.nv_status, got.cbc ? "done" : "not done", cal.done ? cal.have : 0);
 	}
 	if (bt_cmd.send)
 		note("wcnss: Bluetooth channel states %lu/%lu and %lu/%lu, %lu packets dropped\n",
@@ -1478,11 +1478,11 @@ static bool start_run(uint32_t now)
 		return false;
 	}
 	if (start_step == START_NV && got.nv_reply) {
-		if (got.nv != WCNSS_NV_DONE && got.nv != WCNSS_NV_WAIT_CBC) {
+		if (got.nv_status != WCNSS_NV_DONE && got.nv_status != WCNSS_NV_WAIT_CBC) {
 			start_abort("the NV reply");
 			return false;
 		}
-		if (got.nv == WCNSS_NV_DONE) {
+		if (got.nv_status == WCNSS_NV_DONE) {
 			start_done();
 			return false;
 		}

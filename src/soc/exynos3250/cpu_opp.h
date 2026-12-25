@@ -18,7 +18,7 @@ struct cpu_opp {
 	uint16_t mhz;
 	uint32_t pms;  /* APLL_CON0 */
 	uint32_t div0; /* DIV_CPU0 */
-	uint32_t uv;
+	uint32_t voltage_uv;
 };
 
 extern const uint32_t cpu_opp_div1;

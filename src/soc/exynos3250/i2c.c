@@ -29,7 +29,7 @@
 struct bus {
 	bool ready, worked;
 	uint8_t sda, scl, func;
-	uint32_t hz, con;
+	uint32_t speed_hz, con;
 };
 
 static struct bus buses[HW_BUSES + 1];
@@ -69,7 +69,7 @@ static void hw_pins(const struct bus *b)
 static void hw_setup(unsigned n, struct bus *b, bool say)
 {
 	uint32_t in = aclk100_hz(), got;
-	b->con = clock_con(in, b->hz, &got) | CON_IRQEN;
+	b->con = clock_con(in, b->speed_hz, &got) | CON_IRQEN;
 	writel(readl(CMU_GATE_IP_PERIL) | GATE_I2C(n), CMU_GATE_IP_PERIL);
 	wr(n, IICCON, 0);
 	wr(n, IICSTAT, 0);
@@ -88,12 +88,12 @@ int i2c_init(unsigned n, unsigned sda, unsigned scl, unsigned func, uint32_t bus
 	if (n >= ARRAY_SIZE(buses) || !bus_hz)
 		return I2C_REFUSED;
 	struct bus *b = &buses[n];
-	if (b->ready && b->hz == bus_hz)
+	if (b->ready && b->speed_hz == bus_hz)
 		return 0;
 	b->sda = (uint8_t)sda;
 	b->scl = (uint8_t)scl;
 	b->func = (uint8_t)func;
-	b->hz = bus_hz;
+	b->speed_hz = bus_hz;
 	b->ready = true;
 	if (n == I2C_GPIO_BUS) {
 		int r = i2c_gpio_setup(&gpio_bus, sda, scl, bus_hz);
@@ -158,7 +158,7 @@ static void hw_stop(unsigned n, uint32_t mode)
 static void hw_recover(unsigned n, struct bus *b)
 {
 	struct i2c_gpio g;
-	i2c_gpio_setup(&g, b->sda, b->scl, b->hz);
+	i2c_gpio_setup(&g, b->sda, b->scl, b->speed_hz);
 	hw_pins(b);
 	hw_setup(n, b, false);
 }

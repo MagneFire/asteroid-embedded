@@ -253,10 +253,10 @@ static void limits_at(const struct pm660_cell *c, int t, bool charge, unsigned m
 {
 	struct pm660_limits l;
 	pm660_limits(c, t, &l);
-	if (l.charge != charge ||
-	    (charge && (l.ma != ma || l.float_mv != float_mv || l.recharge_mv != recharge_mv))) {
-		printf("%s:%d: %d: %u %u %u %u\n", __FILE__, line, t, l.charge, l.ma, l.float_mv,
-		       l.recharge_mv);
+	if (l.charge != charge || (charge && (l.charge_ma != ma || l.float_mv != float_mv ||
+					      l.recharge_mv != recharge_mv))) {
+		printf("%s:%d: %d: %u %u %u %u\n", __FILE__, line, t, l.charge, l.charge_ma,
+		       l.float_mv, l.recharge_mv);
 		failures++;
 	}
 }
@@ -295,8 +295,8 @@ static void test_zones(void)
 		for (int t = -400; t <= 900; t++) {
 			struct pm660_limits l;
 			pm660_limits(cells[i], t, &l);
-			CHECK(l.ma <= cells[i]->fcc_max_ma && l.float_mv <= 4435);
-			CHECK(!l.charge || (t > 0 && t <= 530 && l.ma));
+			CHECK(l.charge_ma <= cells[i]->fcc_max_ma && l.float_mv <= 4435);
+			CHECK(!l.charge || (t > 0 && t <= 530 && l.charge_ma));
 		}
 }
 

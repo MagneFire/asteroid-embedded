@@ -9,7 +9,7 @@
 
 struct qcom_ldo {
 	uint8_t ldo;
-	uint32_t uv;
+	uint32_t voltage_uv;
 };
 
 struct qcom_chip {

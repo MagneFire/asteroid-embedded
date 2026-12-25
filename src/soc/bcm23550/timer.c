@@ -47,7 +47,7 @@ bool hub_timer_fired(unsigned ch);
 #define START_READS 200000
 #define COUNTS_MAX  0x40000000u
 
-static uint32_t hz = SLEEP_CLK_HZ;
+static uint32_t rate_hz = SLEEP_CLK_HZ;
 static uint32_t min_counts;
 static uint32_t wraps, last;
 static volatile uint32_t ticks;
@@ -87,7 +87,7 @@ uint64_t timer_count(void)
 
 uint32_t timer_hz(void)
 {
-	return hz;
+	return rate_hz;
 }
 
 uint32_t timer_ticks(void)
@@ -97,18 +97,18 @@ uint32_t timer_ticks(void)
 
 uint32_t time_ms(void)
 {
-	return (uint32_t)(cnt_now() * 1000 / hz);
+	return (uint32_t)(cnt_now() * 1000 / rate_hz);
 }
 
 uint32_t time_us(void)
 {
 	uint64_t now = cnt_now();
-	return (uint32_t)(hz == 1000000 ? now : now * 1000000 / hz);
+	return (uint32_t)(rate_hz == 1000000 ? now : now * 1000000 / rate_hz);
 }
 
 void delay_us(uint32_t us)
 {
-	uint64_t end = cnt_now() + (uint64_t)us * hz / 1000000 + 1;
+	uint64_t end = cnt_now() + (uint64_t)us * rate_hz / 1000000 + 1;
 	while (cnt_now() < end)
 		;
 }
@@ -158,7 +158,7 @@ static bool channel_fired(unsigned ch)
 
 static uint64_t to_counts(uint32_t ms)
 {
-	return ((uint64_t)(ms ? ms : 1) * hz + 999) / 1000;
+	return ((uint64_t)(ms ? ms : 1) * rate_hz + 999) / 1000;
 }
 
 /* A channel for the watchdog: it may match early, and whoever it is for
@@ -259,14 +259,14 @@ void timer_init(void)
 	       KHUBAON_CCU_BASE + HUB_TIMER_CLKGATE);
 	bool gated = ccu_gate(KHUBAON_CCU_BASE, HUB_TIMER_CLKGATE, CLKGATE_EN, CLKGATE_RUNS, true);
 	bool running = gated && source(SOURCE_32K);
-	hz = SLEEP_CLK_HZ;
+	rate_hz = SLEEP_CLK_HZ;
 	ccu_lock(KHUBAON_CCU_BASE);
 	if (!running) {
 		reboot_to_bootloader = true;
 		reboot_fatal("hub timer stopped");
 	}
 	/* The vendor's driver keeps 6 counts ahead at 32 kHz. */
-	min_counts = 6 + hz / 10000;
+	min_counts = 6 + rate_hz / 10000;
 	for (unsigned ch = 0; ch < CHANNELS; ch++)
 		channel_stop(ch);
 	timer_set_period(1);

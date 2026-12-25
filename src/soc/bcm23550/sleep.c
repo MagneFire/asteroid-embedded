@@ -230,7 +230,7 @@ enum {
 /* SoC GPIO lines wired to PWRMGR GPIOxx_A_EVENT (events 44..69). */
 static const struct {
 	uint8_t gpio;
-	uint8_t ev;
+	uint8_t event;
 } gpio_a_map[] = {
 	{ 29, 44 }, { 32, 45 }, { 33, 46 },  { 43, 47 },  { 44, 48 }, { 45, 49 }, { 46, 50 },
 	{ 47, 51 }, { 48, 52 }, { 71, 53 },  { 72, 54 },  { 73, 55 }, { 74, 56 }, { 95, 57 },
@@ -277,7 +277,7 @@ static struct {
 	uint32_t nrfd, not_last, cene, state; /* the CDC's no */
 	uint32_t kicks, rescued;              /* rescued: last core only once kicked */
 	uint32_t last;                        /* the CDC state or exit code behind the last no */
-} dm;
+} dormant_stats;
 
 static uint32_t kproc_regs[ARRAY_SIZE(kproc_save_offs)], cdc_config, cdc_debug_bus;
 /* Times cores 1-3 are woken to go dormant again before core 0 gives up
@@ -685,7 +685,7 @@ static bool secondaries_kick(void)
 	if (kicks_left == 0)
 		return false;
 	kicks_left--;
-	dm.kicks++;
+	dormant_stats.kicks++;
 	secondaries_wake();
 	for (unsigned i = 0; i < 100; i++) {
 		if (readl(CDC_STATUS(1)) & readl(CDC_STATUS(2)) & readl(CDC_STATUS(3)) &
@@ -765,8 +765,10 @@ static void dormant_log(void)
 		"sleep: dormant %lu tries: %lu full %lu shallow %lu slave, awake %lu, refused "
 		"%lu; no: nrfd %lu not last %lu cene %lu state %lu, last %08lx, kicks %lu rescued "
 		"%lu, futile %lu %lu %lu\n",
-		dm.tries, dm.full, dm.shallow, dm.slave, dm.awake, dm.refused, dm.nrfd, dm.not_last,
-		dm.cene, dm.state, dm.last, dm.kicks, dm.rescued, secondary_parked[5],
+		dormant_stats.tries, dormant_stats.full, dormant_stats.shallow, dormant_stats.slave,
+		dormant_stats.awake, dormant_stats.refused, dormant_stats.nrfd,
+		dormant_stats.not_last, dormant_stats.cene, dormant_stats.state, dormant_stats.last,
+		dormant_stats.kicks, dormant_stats.rescued, secondary_parked[5],
 		secondary_parked[6], secondary_parked[7]);
 }
 
@@ -836,8 +838,8 @@ static bool cdc_handshake(void)
 	if (st & ST_FDCEOK)
 		return true;
 	if (!(st & (ST_RUN | ST_NRFD))) {
-		dm.state++;
-		dm.last = st;
+		dormant_stats.state++;
+		dormant_stats.last = st;
 		return false;
 	}
 	st = cdc_command(CDC_RED);
@@ -850,17 +852,17 @@ static bool cdc_handshake(void)
 	}
 	if (st & ST_RFD) {
 		cdc_command(CDC_REDCAN);
-		dm.not_last++;
+		dormant_stats.not_last++;
 		return false;
 	}
 	if (kicked && st & ST_RFDLC)
-		dm.rescued++;
+		dormant_stats.rescued++;
 	if (!(st & ST_RFDLC)) {
 		if (st & ST_NRFD) {
-			dm.nrfd++;
+			dormant_stats.nrfd++;
 		} else {
-			dm.state++;
-			dm.last = st;
+			dormant_stats.state++;
+			dormant_stats.last = st;
 		}
 		return false;
 	}
@@ -869,10 +871,10 @@ static bool cdc_handshake(void)
 		if (st & (ST_CENE | ST_RFDLC))
 			cdc_command(CDC_REDCAN);
 		if (st & ST_CENE) {
-			dm.cene++;
+			dormant_stats.cene++;
 		} else {
-			dm.state++;
-			dm.last = st;
+			dormant_stats.state++;
+			dormant_stats.last = st;
 		}
 		return false;
 	}
@@ -920,14 +922,14 @@ static void dormant_resume(void)
 		reboot_fatal("dormant wake");
 	}
 	if (st & ST_RESUME_SLAVE) {
-		dm.slave++;
+		dormant_stats.slave++;
 		writel(CDC_SDEC, CDC_CMD(0));
 	} else {
 		if (st & ST_RESFDM_SHORT) {
-			dm.shallow++;
+			dormant_stats.shallow++;
 			writel(FSM_CLR_TIMEOUT_INT, CDC_FSM_CONTROL);
 		} else {
-			dm.full++;
+			dormant_stats.full++;
 			if (!kproc_restore()) {
 				spare_power_status(PWR_NORMAL);
 				reboot_fatal("dormant clocks");
@@ -957,7 +959,7 @@ static void dormant_resume(void)
 /* True if the wait is over; false if nothing waited yet. */
 static bool dormant_enter(void)
 {
-	dm.tries++;
+	dormant_stats.tries++;
 	if (!cdc_handshake())
 		return false;
 	uint32_t ppis = gic_cpu_save();
@@ -968,12 +970,12 @@ static bool dormant_enter(void)
 		 * Any other reset would then come back as a wake. */
 		spare_power_status(PWR_NORMAL);
 		if ((r & 0xffu) == 1) {
-			dm.awake++;
+			dormant_stats.awake++;
 			return true;
 		}
 		/* The CDC is past its last word and the vendor never gets
 		 * here: start again rather than wait in that state. */
-		dm.refused++;
+		dormant_stats.refused++;
 		log_printf("sleep: dormant refused by the secure side, exit %08lx\n", r >> 8);
 		dormant_log();
 		reboot_fatal("dormant refused");
@@ -1012,7 +1014,7 @@ static void pwrmgr_events_init(void)
 			   PM_OFF);
 
 	static const struct {
-		uint8_t ev;
+		uint8_t event;
 		uint16_t off;
 		uint8_t trig;
 	} wakes[] = {
@@ -1024,7 +1026,7 @@ static void pwrmgr_events_init(void)
 
 	for (unsigned i = 0; i < ARRAY_SIZE(wakes); i++) {
 		set_event_policies(wakes[i].off, PM_RET, PM_DFS, PM_DFS, PM_DFS, PM_DFS, PM_OFF);
-		ev_trig(wakes[i].ev, wakes[i].trig);
+		ev_trig(wakes[i].event, wakes[i].trig);
 	}
 	/* All GPIOxx_A_EVENT pins share one policy word. */
 	set_event_policies(OFF_GPIO_A, PM_RET, PM_DFS, PM_DFS, PM_DFS, PM_DFS, PM_OFF);
@@ -1036,7 +1038,7 @@ static void pwrmgr_events_init(void)
 	}
 	for (unsigned i = 0; i < ARRAY_SIZE(gpio_a_map); i++)
 		if (gpio_trig[i])
-			ev_trig(gpio_a_map[i].ev, gpio_trig[i]);
+			ev_trig(gpio_a_map[i].event, gpio_trig[i]);
 
 	ev_set(EV_SW2, true);
 	ev_set(EV_SW0, true);
@@ -1114,7 +1116,7 @@ void cpu_idle_modem_parked(void)
 static void record_gpio_wake(void)
 {
 	for (unsigned i = 0; i < ARRAY_SIZE(gpio_a_map); i++)
-		if (gpio_trig[i] && ev_active(gpio_a_map[i].ev)) {
+		if (gpio_trig[i] && ev_active(gpio_a_map[i].event)) {
 			irq_last = IRQ_LAST_MPM + gpio_a_map[i].gpio;
 			return;
 		}
@@ -1166,7 +1168,7 @@ void cpu_idle(bool deep)
 
 	deep_policies(PM_RET);
 	dsb();
-	uint32_t t0 = time_us(), prof0 = readl(ROOT_PROF_COUNT), full0 = dm.full;
+	uint32_t t0 = time_us(), prof0 = readl(ROOT_PROF_COUNT), full0 = dormant_stats.full;
 	if (core_override() || !dormant_enter())
 		enter_wfi();
 	uint32_t us = time_us() - t0;
@@ -1174,7 +1176,7 @@ void cpu_idle(bool deep)
 		deep_us += us;
 		root_counts += (readl(ROOT_PROF_COUNT) - prof0) & PROF_COUNT_MASK;
 	}
-	if (dm.full == full0)
+	if (dormant_stats.full == full0)
 		bailouts++;
 	if (!ev_active(EV_SW2))
 		record_gpio_wake();
@@ -1242,9 +1244,10 @@ void cpu_idle_status(say_fn say)
 	    cpu_clock_is_slow() ? "slow" : "fast", guard_armed ? "patted" : "not armed");
 	say("dormant %lu tries: %lu full %lu shallow %lu slave, awake %lu, no %lu, cdc %lx %lx "
 	    "%lx %lx\n",
-	    dm.tries, dm.full, dm.shallow, dm.slave, dm.awake,
-	    dm.nrfd + dm.not_last + dm.cene + dm.state, readl(CDC_STATUS(0)), readl(CDC_STATUS(1)),
-	    readl(CDC_STATUS(2)), readl(CDC_STATUS(3)));
+	    dormant_stats.tries, dormant_stats.full, dormant_stats.shallow, dormant_stats.slave,
+	    dormant_stats.awake,
+	    dormant_stats.nrfd + dormant_stats.not_last + dormant_stats.cene + dormant_stats.state,
+	    readl(CDC_STATUS(0)), readl(CDC_STATUS(1)), readl(CDC_STATUS(2)), readl(CDC_STATUS(3)));
 }
 
 uint32_t cpu_idle_root_on(void)
@@ -1266,9 +1269,9 @@ void wake_pin(unsigned pin, bool on, bool high)
 	uint8_t trig = on ? (high ? EV_POS : EV_NEG) : 0;
 	gpio_trig[idx] = trig;
 	if (pwrmgr_ready) {
-		ev_trig(gpio_a_map[idx].ev, trig);
+		ev_trig(gpio_a_map[idx].event, trig);
 		if (!on)
-			ev_set(gpio_a_map[idx].ev, false);
+			ev_set(gpio_a_map[idx].event, false);
 	}
 }
 
@@ -1287,6 +1290,6 @@ void wake_pin_touch(bool on)
 void cpu_idle_stats(uint32_t *c, uint32_t *cc, uint32_t *b)
 {
 	*c = 0;
-	*cc = dm.full;
+	*cc = dormant_stats.full;
 	*b = bailouts;
 }

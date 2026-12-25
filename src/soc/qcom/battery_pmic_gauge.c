@@ -30,7 +30,7 @@ struct cell_gauge {
 	bool (*probe)(void);
 	void (*update)(void);
 	uint32_t (*soc)(void);
-	uint32_t (*mv)(void);
+	uint32_t (*voltage_mv)(void);
 	void (*host_temp)(int decidegrees);
 };
 
@@ -84,7 +84,7 @@ static uint32_t poll_t;
 static void limits(void)
 {
 	uint16_t ma = board->chg.ibat_max_ma;
-	uint32_t mv = gauge->mv();
+	uint32_t mv = gauge->voltage_mv();
 	stepped = stepped ? mv >= STEP_UP_MV : mv >= STEP_DOWN_MV;
 	if (stepped)
 		ma = (uint16_t)(ma - STEP_DOWN_MA);
@@ -174,18 +174,19 @@ static uint32_t pg_next_ms(void)
 
 static const char *pg_status(void)
 {
-	static char s[160];
+	static char text[160];
 	int t = 0;
 	bool read = pmic_battery_temp(&t);
 	uint16_t st = max17050_last_status();
 	if (!read)
-		snprintf(s, sizeof s, "%s; gauge %lu%%, no temperature, status %04x, %u errors",
+		snprintf(text, sizeof text,
+			 "%s; gauge %lu%%, no temperature, status %04x, %u errors",
 			 pmic_charger_status(), max17050_soc(), st, max17050_errors());
 	else
-		snprintf(s, sizeof s, "%s; gauge %lu%%, %d.%d C, status %04x, %u errors",
+		snprintf(text, sizeof text, "%s; gauge %lu%%, %d.%d C, status %04x, %u errors",
 			 pmic_charger_status(), max17050_soc(), t / 10, (t < 0 ? -t : t) % 10, st,
 			 max17050_errors());
-	return s;
+	return text;
 }
 
 const struct battery_driver battery_pmic_max17050 = {
@@ -206,18 +207,18 @@ const struct battery_driver battery_pmic_max17050 = {
 
 static const char *fg_status(void)
 {
-	static char s[160];
+	static char text[160];
 	int t = 0;
 	bool read = pmic_battery_temp(&t);
 	char g[40] = "no gauge reading";
 	if (have_reading)
 		snprintf(g, sizeof g, "gauge %lu%% %lu mV", reading.percent, reading.voltage_mv);
 	if (!read)
-		snprintf(s, sizeof s, "%s; %s, no temperature", pmic_charger_status(), g);
+		snprintf(text, sizeof text, "%s; %s, no temperature", pmic_charger_status(), g);
 	else
-		snprintf(s, sizeof s, "%s; %s, %d.%d C", pmic_charger_status(), g, t / 10,
+		snprintf(text, sizeof text, "%s; %s, %d.%d C", pmic_charger_status(), g, t / 10,
 			 (t < 0 ? -t : t) % 10);
-	return s;
+	return text;
 }
 
 const struct battery_driver battery_pmic_gauge = {

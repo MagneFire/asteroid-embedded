@@ -88,7 +88,7 @@ int main(void)
 				   .current_valid = true,
 				   .temp = 300,
 				   .percent = 50,
-				   .mv = 3800,
+				   .voltage_mv = 3800,
 				   .charge_ma = 100 };
 	CHECK(!charge_policy_step(&p, &in));
 	in.temp = 530;
@@ -130,17 +130,17 @@ int main(void)
 				    .current_valid = true,
 				    .temp = 300,
 				    .percent = 50,
-				    .mv = 4100,
+				    .voltage_mv = 4100,
 				    .charge_ma = 100 };
 	charge_policy_step(&p, &in);
 	CHECK(!p.reduced);
-	in.mv = 4101;
+	in.voltage_mv = 4101;
 	charge_policy_step(&p, &in);
 	CHECK(p.reduced);
-	in.mv = 3901;
+	in.voltage_mv = 3901;
 	charge_policy_step(&p, &in);
 	CHECK(p.reduced);
-	in.mv = 3900;
+	in.voltage_mv = 3900;
 	charge_policy_step(&p, &in);
 	CHECK(!p.reduced);
 
@@ -151,7 +151,7 @@ int main(void)
 				    .current_valid = true,
 				    .temp = 300,
 				    .percent = 99,
-				    .mv = 4300,
+				    .voltage_mv = 4300,
 				    .charge_ma = 10 };
 	CHECK(!charge_policy_step(&p, &in));
 	in.percent = 100;
@@ -177,7 +177,7 @@ int main(void)
 				    .current_valid = true,
 				    .temp = 300,
 				    .percent = 100,
-				    .mv = 4300,
+				    .voltage_mv = 4300,
 				    .charge_ma = 200 };
 	CHECK(!charge_policy_step(&p, &in));
 
@@ -188,7 +188,7 @@ int main(void)
 				    .current_valid = true,
 				    .temp = 300,
 				    .percent = 90,
-				    .mv = 4300,
+				    .voltage_mv = 4300,
 				    .charge_ma = 200 };
 	CHECK(!charge_policy_step(&p, &in));
 	in.now_ms += 3000000;

@@ -394,11 +394,11 @@ static const char *mp_status(void)
 {
 	static const char *const zones[] = { "cold",    "0-10 C", "10-15 C", "15-20 C",
 					     "20-45 C", "hot",    "no band" };
-	static char s[128];
+	static char text[128];
 	struct gauge_reading g = { 0 };
 	bool have = gauge(&g);
 	snprintf(
-		s, sizeof s,
+		text, sizeof text,
 		"usb %u charging %u stat %u %s%s %s, %d mV %d mA, %s %lu%% %lu mV %ld.%ld C, %lu errors",
 		cable_now, mp_charging(), chg_stat,
 		full     ? "full" :
@@ -408,7 +408,7 @@ static const char *mp_status(void)
 		set_ichg < 0 ? 0 : set_ichg, have ? "gauge" : "no gauge", mp_percent(), mp_mv(),
 		g.decidegrees / 10, (g.decidegrees < 0 ? -g.decidegrees : g.decidegrees) % 10,
 		errors);
-	return s;
+	return text;
 }
 
 static void mp_asleep(bool asleep)

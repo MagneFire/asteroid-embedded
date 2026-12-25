@@ -74,8 +74,8 @@ void pm660_limits(const struct pm660_cell *cell, int decidegrees, struct pm660_l
 	l->charge = decidegrees > zone_top[0] && z < PM660_ZONES;
 	if (!l->charge)
 		z = 0;
-	l->ma = cell->zone_ma[z] < cell->fcc_max_ma ? cell->zone_ma[z] : cell->fcc_max_ma;
-	if (!l->ma)
+	l->charge_ma = cell->zone_ma[z] < cell->fcc_max_ma ? cell->zone_ma[z] : cell->fcc_max_ma;
+	if (!l->charge_ma)
 		l->charge = false;
 	l->float_mv = z == PM660_ZONES - 1 ? WARM_FLOAT_MV : FLOAT_MV;
 	l->recharge_mv = zone_recharge_mv[z];

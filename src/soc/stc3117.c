@@ -455,7 +455,7 @@ int stc3117_task(struct stc3117 *g, struct stc3117_result *r)
 		g->online = 0;
 	if (g->status & (M_BATFAIL | M_UVLOD)) {
 		if (g->conv_counter > 0) {
-			r->mv = g->voltage;
+			r->voltage_mv = g->voltage;
 			r->soc = (g->hrsoc * 10 + 256) / 512;
 		}
 		reset(g);
@@ -485,7 +485,7 @@ int stc3117_task(struct stc3117 *g, struct stc3117_result *r)
 	int ret;
 	if (g->ram[RAM_STATUS] != GG_RUNNING) {
 		*r = (struct stc3117_result){ .soc = compensate_soc(g, g->soc, 250),
-					      .mv = g->voltage,
+					      .voltage_mv = g->voltage,
 					      .ocv_mv = g->ocv,
 					      .decidegrees = 250 };
 		ret = 0;
@@ -523,8 +523,8 @@ int stc3117_task(struct stc3117 *g, struct stc3117_result *r)
 			set_soc(g, 2 * 512);
 		}
 
-		*r = (struct stc3117_result){ .mv = g->voltage,
-					      .ma = g->current,
+		*r = (struct stc3117_result){ .voltage_mv = g->voltage,
+					      .current_ma = g->current,
 					      .decidegrees = g->temperature,
 					      .soc = g->soc,
 					      .ocv_mv = g->ocv,

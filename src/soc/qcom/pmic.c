@@ -674,7 +674,7 @@ static bool charging_now(uint8_t chg, uint8_t bat)
 
 const char *pmic_charger_status(void)
 {
-	static char s[96];
+	static char text[96];
 	uint8_t chg = pmic_read(SMBB_CHGR + SMBB_RT_STS),
 		bat = pmic_read(SMBB_BAT_IF + SMBB_RT_STS);
 	uint8_t usb = pmic_read(SMBB_USB + SMBB_RT_STS);
@@ -687,10 +687,11 @@ const char *pmic_charger_status(void)
 		state = "charge failed";
 	else if ((usb & USB_RT_VALID) && chg_done)
 		state = "charged";
-	snprintf(s, sizeof s, "usb %s%s, battery %s, %s", usb & USB_RT_VALID ? "valid" : "absent",
+	snprintf(text, sizeof text, "usb %s%s, battery %s, %s",
+		 usb & USB_RT_VALID ? "valid" : "absent",
 		 usb & USB_RT_CHG_GONE ? " (charger gone)" : "",
 		 bat & BAT_IF_RT_PRESENT ? "present" : "absent", state);
-	return s;
+	return text;
 }
 
 bool pmic_charging(void)

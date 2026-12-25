@@ -8,7 +8,7 @@
 
 static struct store_info store;
 static const struct emmc_info card = { .ready = true };
-static int fd = -1;
+static int store_fd = -1;
 
 const struct emmc_info *emmc_card(void)
 {
@@ -18,10 +18,10 @@ const struct emmc_info *emmc_card(void)
 int store_open(void)
 {
 	char path[512];
-	if (fd < 0)
-		fd = open(sim_state_path("store.bin", path, sizeof path),
-			  O_RDWR | O_CREAT | O_CLOEXEC, 0644);
-	if (fd < 0 || ftruncate(fd, STORE_SIZE)) {
+	if (store_fd < 0)
+		store_fd = open(sim_state_path("store.bin", path, sizeof path),
+				O_RDWR | O_CREAT | O_CLOEXEC, 0644);
+	if (store_fd < 0 || ftruncate(store_fd, STORE_SIZE)) {
 		store.why = "no store file";
 		return -1;
 	}
@@ -37,20 +37,20 @@ const struct store_info *store_info(void)
 
 int store_read(uint32_t off, void *buf, uint32_t len)
 {
-	if (fd < 0)
+	if (store_fd < 0)
 		return -1;
 	if ((off | len) & (EMMC_BLOCK - 1) || off > STORE_SIZE || len > STORE_SIZE - off)
 		return -3;
-	return pread(fd, buf, len, off) == (ssize_t)len ? 0 : -5;
+	return pread(store_fd, buf, len, off) == (ssize_t)len ? 0 : -5;
 }
 
 int store_write(uint32_t off, const void *buf, uint32_t len)
 {
-	if (fd < 0)
+	if (store_fd < 0)
 		return -1;
 	if ((off | len) & (EMMC_BLOCK - 1) || off > STORE_SIZE || len > STORE_SIZE - off)
 		return -3;
-	return pwrite(fd, buf, len, off) == (ssize_t)len ? 0 : -5;
+	return pwrite(store_fd, buf, len, off) == (ssize_t)len ? 0 : -5;
 }
 
 bool store_quiet(void)

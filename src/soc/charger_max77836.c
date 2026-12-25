@@ -120,15 +120,15 @@ static void check_empty(const struct gauge_reading *g)
 
 static const char *temp_text(void)
 {
-	static char s[24];
+	static char text[24];
 	unsigned t = (unsigned)(temp < 0 ? -temp : temp);
 	if (limit.unread)
 		return "no temperature";
-	snprintf(s, sizeof s, "%s%u.%u C%s", temp < 0 ? "-" : "", t / 10, t % 10,
+	snprintf(text, sizeof text, "%s%u.%u C%s", temp < 0 ? "-" : "", t / 10, t % 10,
 		 limit.hot  ? ", too hot" :
 		 limit.cold ? ", too cold" :
 			      "");
-	return s;
+	return text;
 }
 
 static void temperature(uint32_t now, bool changed)
@@ -155,7 +155,7 @@ static void decide(uint32_t now, bool have, const struct gauge_reading *g)
 		.valid = have,
 		.temp = ROOM_TEMP,
 		.percent = have ? g->percent : 0,
-		.mv = have ? g->voltage_mv : 0,
+		.voltage_mv = have ? g->voltage_mv : 0,
 	};
 	bool stop = charge_policy_step(&policy, &in);
 	bool want = configured && have && cable_now && !stop && !fault && !temp_stop;
@@ -164,7 +164,7 @@ static void decide(uint32_t now, bool have, const struct gauge_reading *g)
 			want = configured = false;
 	if (want != on && switch_to(want))
 		log_printf("charger: charging %s (%lu %%, %lu mV%s)\n", want ? "on" : "off",
-			   in.percent, in.mv,
+			   in.percent, in.voltage_mv,
 			   !have           ? ", gauge not believed" :
 			   policy.complete ? ", complete" :
 					     "");
@@ -293,16 +293,16 @@ static void max77836_chg_asleep(bool asleep)
 
 static const char *max77836_chg_status(void)
 {
-	static char s[144];
+	static char text[144];
 	struct gauge_reading g = { 0 };
 	bool have = gauge(&g);
 	snprintf(
-		s, sizeof s,
+		text, sizeof text,
 		"cable %u usb %u charging %u eoc %u status3 %02x, %s, %s %lu%% %lu mV, %lu+%lu errors",
 		cable_now, max77836_usb(), max77836_chg_charging(), eoc, status3, temp_text(),
 		have ? "gauge" : "no gauge", have ? g.percent : 0, g.voltage_mv, errors,
 		max77836_errors());
-	return s;
+	return text;
 }
 
 const struct battery_driver battery_max77836 = {

@@ -338,8 +338,8 @@ static void rails_on(void)
 {
 	const struct qcom_ldo *c = pmic_pm660() ? &pm660_vcc : &chip->emmc_vcc,
 			      *q = pmic_pm660() ? &pm660_vccq : &chip->emmc_vccq;
-	uint32_t vcc[6] = { 0x6e657773, 4, 1, 0x7675, 4, c->uv };
-	uint32_t vccq[6] = { 0x6e657773, 4, 1, 0x7675, 4, q->uv };
+	uint32_t vcc[6] = { 0x6e657773, 4, 1, 0x7675, 4, c->voltage_uv };
+	uint32_t vccq[6] = { 0x6e657773, 4, 1, 0x7675, 4, q->voltage_uv };
 	rpm_request(RPM_LDOA, c->ldo, vcc, 2);
 	rpm_request(RPM_LDOA, q->ldo, vccq, 2);
 }

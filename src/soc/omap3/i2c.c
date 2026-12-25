@@ -60,10 +60,10 @@ struct bus {
 
 	struct {
 		volatile bool busy;
-		uint8_t w[MAX_WRITE];
-		unsigned wn, wi;
-		uint8_t *r;
-		unsigned rn, ri;
+		uint8_t write_buf[MAX_WRITE];
+		unsigned write_len, write_pos;
+		uint8_t *read_buf;
+		unsigned read_len, read_pos;
 		bool reading;
 		uint8_t addr;
 		uint32_t started;
@@ -128,7 +128,7 @@ static void start(const struct bus *b, uint16_t con)
 static void start_read(struct bus *b)
 {
 	b->xfer.reading = true;
-	wr(b, I2C_CNT, (uint16_t)b->xfer.rn);
+	wr(b, I2C_CNT, (uint16_t)b->xfer.read_len);
 	start(b, CON_EN | CON_MST | CON_STP);
 }
 
@@ -169,18 +169,18 @@ static void bus_irq(struct bus *b)
 	}
 	if (stat & ST_RRDY) {
 		uint8_t c = (uint8_t)rd(b, I2C_DATA);
-		if (b->xfer.ri < b->xfer.rn)
-			b->xfer.r[b->xfer.ri++] = c;
+		if (b->xfer.read_pos < b->xfer.read_len)
+			b->xfer.read_buf[b->xfer.read_pos++] = c;
 		wr(b, I2C_STAT, ST_RRDY);
 	}
 	if (stat & ST_XRDY) {
-		if (b->xfer.wi < b->xfer.wn)
-			wr(b, I2C_DATA, b->xfer.w[b->xfer.wi++]);
+		if (b->xfer.write_pos < b->xfer.write_len)
+			wr(b, I2C_DATA, b->xfer.write_buf[b->xfer.write_pos++]);
 		wr(b, I2C_STAT, ST_XRDY);
 	}
 	if (stat & ST_ARDY) {
 		wr(b, I2C_STAT, ST_ARDY);
-		if (!b->xfer.reading && b->xfer.rn)
+		if (!b->xfer.reading && b->xfer.read_len)
 			start_read(b);
 		else
 			finish(b, 0);
@@ -245,12 +245,12 @@ int i2c_start(unsigned n, uint8_t addr, const uint8_t *w, unsigned wn, uint8_t *
 		irq_restore(flags);
 		return -4;
 	}
-	memcpy(b->xfer.w, w, wn);
-	b->xfer.wn = wn;
-	b->xfer.wi = 0;
-	b->xfer.r = r;
-	b->xfer.rn = rn;
-	b->xfer.ri = 0;
+	memcpy(b->xfer.write_buf, w, wn);
+	b->xfer.write_len = wn;
+	b->xfer.write_pos = 0;
+	b->xfer.read_buf = r;
+	b->xfer.read_len = rn;
+	b->xfer.read_pos = 0;
 	b->xfer.reading = false;
 	b->xfer.done = done;
 	b->xfer.ctx = ctx;

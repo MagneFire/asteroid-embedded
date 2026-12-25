@@ -64,7 +64,7 @@
 
 struct spi {
 	uint32_t base, config, control;
-	uint32_t hz;
+	uint32_t speed_hz;
 	unsigned chunk; /* bytes that fit the FIFOs */
 };
 
@@ -72,7 +72,7 @@ static struct spi spis[6];
 
 /* GPLL0 is 800 MHz; m/n encode the fraction as the root clock wants it. */
 static const struct {
-	uint32_t hz;
+	uint32_t rate_hz;
 	uint32_t cfg;
 	uint16_t m, n;
 } rates[] = {
@@ -127,7 +127,7 @@ static bool set_clock(unsigned qup, uint32_t hz, uint32_t *got)
 {
 	unsigned pick = 0;
 	for (unsigned i = 0; i < ARRAY_SIZE(rates); i++)
-		if (rates[i].hz <= hz)
+		if (rates[i].rate_hz <= hz)
 			pick = i;
 	uint32_t rcg = GCC_QUP_SPI_CMD_RCGR(qup);
 	writel(readl(GCC_APCS_GPLL_ENA_VOTE) | BIT(0), GCC_APCS_GPLL_ENA_VOTE);
@@ -146,7 +146,7 @@ static bool set_clock(unsigned qup, uint32_t hz, uint32_t *got)
 	writel(readl(GCC_QUP_SPI_CBCR(qup)) | CBCR_ENABLE, GCC_QUP_SPI_CBCR(qup));
 	for (int i = 0; i < 1000 && (readl(GCC_QUP_SPI_CBCR(qup)) & CBCR_OFF); i++)
 		delay_us(1);
-	*got = rates[pick].hz;
+	*got = rates[pick].rate_hz;
 	return !(readl(GCC_QUP_SPI_CBCR(qup)) & CBCR_OFF);
 }
 
@@ -156,7 +156,7 @@ int spi_init(unsigned qup, const uint8_t pins[3], unsigned func, unsigned mode, 
 		return -3;
 	struct spi *s = &spis[qup - 1];
 	s->base = chip->qup1 + (qup - 1) * 0x1000;
-	if (!set_clock(qup, hz, &s->hz)) {
+	if (!set_clock(qup, hz, &s->speed_hz)) {
 		log_printf("spi: qup%u clock failed (cbcr %08lx rcgr %08lx)\n", qup,
 			   readl(GCC_QUP_SPI_CBCR(qup)), readl(GCC_QUP_SPI_CMD_RCGR(qup)));
 		s->base = 0;
@@ -177,7 +177,7 @@ int spi_init(unsigned qup, const uint8_t pins[3], unsigned func, unsigned mode, 
 		s->chunk = MIN_CHUNK;
 	int r = reset(s, true);
 	log_printf("spi: qup%u io_mode %08lx chunk %u bytes, %lu Hz, reset %d\n", qup, io, s->chunk,
-		   s->hz, r);
+		   s->speed_hz, r);
 	if (r)
 		s->base = 0;
 	return r;
@@ -208,7 +208,7 @@ static int chunk(struct spi *s, const uint8_t *tx, uint8_t *rx, unsigned n)
 		writel((uint32_t)(tx ? tx[k] : 0xff) << 24, s->base + QUP_OUT_FIFO);
 	if (set_state(s, STATE_RUN))
 		return fail(s, "run");
-	uint32_t t0 = time_us(), limit = CHUNK_SLACK_US + n * 8000u / (s->hz / 1000) * 2;
+	uint32_t t0 = time_us(), limit = CHUNK_SLACK_US + n * 8000u / (s->speed_hz / 1000) * 2;
 	unsigned got = 0;
 	while (got < n) {
 		uint32_t op = readl(s->base + QUP_OPERATIONAL);

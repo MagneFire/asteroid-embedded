@@ -20,7 +20,7 @@ struct charge_input {
 	bool valid;
 	bool current_valid;
 	int temp; /* tenths of a degree */
-	uint32_t percent, mv;
+	uint32_t percent, voltage_mv;
 	int32_t charge_ma; /* into the cell */
 };
 

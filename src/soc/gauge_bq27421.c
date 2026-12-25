@@ -55,21 +55,21 @@ static void io_wait(unsigned ms)
 	}
 }
 
-static const struct bq27421_io io = { io_read, io_write, io_wait };
+static const struct bq27421_io bus_io = { io_read, io_write, io_wait };
 
 static void take(void)
 {
 	struct bq27421_reading r;
 	read_t = time_ms();
-	if (bq27421_read(&io, &r)) {
+	if (bq27421_read(&bus_io, &r)) {
 		fails++;
 		return;
 	}
 	fails = 0;
 	if (r.flags != last_flags)
 		log_printf("gauge: flags %04x%s, %u %% %u mV %d mA %d.%d C, %lu errors\n", r.flags,
-			   r.flags & BQ27421_FLAG_ITPOR ? " (lost its cell data)" : "", r.soc, r.mv,
-			   r.avg_ma, r.decidegrees / 10,
+			   r.flags & BQ27421_FLAG_ITPOR ? " (lost its cell data)" : "", r.soc,
+			   r.voltage_mv, r.avg_ma, r.decidegrees / 10,
 			   (r.decidegrees < 0 ? -r.decidegrees : r.decidegrees) % 10, errors);
 	last_flags = r.flags;
 	if (!checked) {
@@ -82,7 +82,7 @@ static void take(void)
 		faulty = false;
 		log_printf("gauge: %u %%, no longer a fault\n", r.soc);
 	}
-	last = (struct gauge_reading){ r.mv, faulty ? FAULT_SOC : r.soc, -r.avg_ma * 1000,
+	last = (struct gauge_reading){ r.voltage_mv, faulty ? FAULT_SOC : r.soc, -r.avg_ma * 1000,
 				       r.decidegrees, read_t };
 	have = true;
 }
@@ -90,7 +90,7 @@ static void take(void)
 static bool start(void)
 {
 	uint16_t type = 0, status = 0;
-	int r = bq27421_probe(&io, &type, &status);
+	int r = bq27421_probe(&bus_io, &type, &status);
 	if (r) {
 		log_printf("gauge: no bq27421 (%d, type %04x, %lu errors)\n", r, type, errors);
 		return false;
@@ -99,7 +99,7 @@ static bool start(void)
 	log_printf("gauge: bq27421, control status %04x%s%s\n", status,
 		   status & BQ27421_STATUS_SS ? ", sealed" : "",
 		   status & BQ27421_STATUS_INITCOMP ? "" : ", not initialised");
-	if (!(status & BQ27421_STATUS_SS) && bq27421_seal(&io))
+	if (!(status & BQ27421_STATUS_SS) && bq27421_seal(&bus_io))
 		log_printf("gauge: could not seal\n");
 	take();
 	return true;
@@ -135,7 +135,7 @@ static void bq27421_power_off(void)
 {
 	if (!ready)
 		return;
-	int r = bq27421_power_off_data(&io);
+	int r = bq27421_power_off_data(&bus_io);
 	log_printf("gauge: set up for power off%s (%d)\n", r ? " failed" : "", r);
 }
 

@@ -24,7 +24,7 @@
 #define W_PEND_TCRR  BIT(1)
 #define W_PEND_TLDR  BIT(2)
 
-static uint32_t hz = 26000000;
+static uint32_t rate_hz = 26000000;
 static volatile uint32_t ticks;
 /* The fast counter's overflows. */
 static volatile uint32_t wraps;
@@ -60,7 +60,7 @@ uint64_t timer_count(void)
 
 uint32_t timer_hz(void)
 {
-	return hz;
+	return rate_hz;
 }
 
 uint32_t timer_ticks(void)
@@ -70,7 +70,7 @@ uint32_t timer_ticks(void)
 
 static uint32_t count_to(uint64_t count, uint32_t per_s)
 {
-	return (uint32_t)(count / hz * per_s + count % hz * per_s / hz);
+	return (uint32_t)(count / rate_hz * per_s + count % rate_hz * per_s / rate_hz);
 }
 
 uint32_t time_ms(void)
@@ -85,7 +85,7 @@ uint32_t time_us(void)
 
 void delay_us(uint32_t us)
 {
-	uint64_t end = cnt_now() + (uint64_t)us * hz / 1000000 + 1;
+	uint64_t end = cnt_now() + (uint64_t)us * rate_hz / 1000000 + 1;
 	while (cnt_now() < end)
 		;
 }
@@ -108,7 +108,7 @@ void timer_idle_enter(void)
 void timer_idle_exit(void)
 {
 	uint32_t ticks32k = readl(SYNC32K_CR) - idle_32k;
-	uint64_t expect = idle_cnt + (uint64_t)ticks32k * hz / SLEEP_CLK_HZ;
+	uint64_t expect = idle_cnt + (uint64_t)ticks32k * rate_hz / SLEEP_CLK_HZ;
 	uint32_t lo;
 	do {
 		writel(OVF, GPT2_BASE + TISR);
@@ -159,7 +159,7 @@ void timer_resume(void)
 
 void timer_init(void)
 {
-	hz = sys_clk_hz();
+	rate_hz = sys_clk_hz();
 	/* GPTIMER2 from the crystal, GPTIMER1 from the 32 kHz clock. */
 	writel(readl(CM_PER + CM_CLKSEL) | BIT(0), CM_PER + CM_CLKSEL);
 	writel(readl(CM_WKUP + CM_CLKSEL) & ~BIT(0), CM_WKUP + CM_CLKSEL);

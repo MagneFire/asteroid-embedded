@@ -52,7 +52,7 @@ bool cpu_opp_same_vco(const struct cpu_opp *a, const struct cpu_opp *b)
 
 uint32_t cpu_opp_uv(const struct cpu_opp *o, const struct cpu_opp *boot, uint32_t boot_uv)
 {
-	uint32_t uv = o->uv + CPU_MARGIN_UV;
+	uint32_t uv = o->voltage_uv + CPU_MARGIN_UV;
 	return o->mhz >= boot->mhz || uv > boot_uv ? boot_uv : uv;
 }
 

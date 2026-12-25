@@ -30,7 +30,7 @@ struct reg_bits {
 /* A domain only goes off with its clocks running. */
 static const struct domain {
 	const char *name;
-	uint32_t pd, us;
+	uint32_t pmu_reg, timeout_us;
 	struct reg_bits clocks[5];
 	uint16_t sys_pwr[4];
 } domains[] = {
@@ -134,17 +134,18 @@ static bool domain_set(const struct domain *d, bool on)
 		rmw(d->clocks[i].reg, 0, d->clocks[i].bits);
 	for (unsigned i = 0; i < ARRAY_SIZE(d->sys_pwr) && d->sys_pwr[i]; i++)
 		writel(0, PMU(d->sys_pwr[i]));
-	writel(PD_SC_FEEDBACK, PD_OPTION(d->pd));
+	writel(PD_SC_FEEDBACK, PD_OPTION(d->pmu_reg));
 	uint32_t want = on ? PD_ON : 0;
-	writel(want, PD_CONFIG(d->pd));
-	if (wait_status(PD_STATUS(d->pd), PD_ON, want, d->us))
+	writel(want, PD_CONFIG(d->pmu_reg));
+	if (wait_status(PD_STATUS(d->pmu_reg), PD_ON, want, d->timeout_us))
 		return true;
-	if (d->pd == PD_ISP && !on) {
+	if (d->pmu_reg == PD_ISP && !on) {
 		writel(0, ISP_ARM_OPTION);
-		if (wait_status(PD_STATUS(d->pd), PD_ON, want, PD_US))
+		if (wait_status(PD_STATUS(d->pmu_reg), PD_ON, want, PD_US))
 			return true;
 	}
-	log_printf("power: %s domain stays at %lx\n", d->name, readl(PD_STATUS(d->pd)) & PD_ON);
+	log_printf("power: %s domain stays at %lx\n", d->name,
+		   readl(PD_STATUS(d->pmu_reg)) & PD_ON);
 	return false;
 }
 
@@ -152,7 +153,7 @@ uint32_t domains_on(void)
 {
 	uint32_t on = 0;
 	for (unsigned i = 0; i < ARRAY_SIZE(domains); i++)
-		if (readl(PD_STATUS(domains[i].pd)) & PD_ON)
+		if (readl(PD_STATUS(domains[i].pmu_reg)) & PD_ON)
 			on |= BIT(i);
 	return on;
 }

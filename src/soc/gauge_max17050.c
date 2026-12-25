@@ -416,7 +416,7 @@ static void charge_check(void)
 		.current_valid = current_valid,
 		.temp = temp,
 		.percent = max17050_percent(level),
-		.mv = max17050_mv(v),
+		.voltage_mv = max17050_mv(v),
 		.charge_ma = current_valid ? -max17050_ua(c, board->rsense_uohm) / 1000 : 0,
 	};
 	bool was = policy.stopped, rate = policy.reduced, stop = charge_policy_step(&policy, &in);
@@ -424,7 +424,7 @@ static void charge_check(void)
 	if (stop != was || policy.reduced != rate)
 		log_printf("gauge: charging %s%s at %d.%d C, %lu mV, %lu%%%s\n",
 			   stop ? "stopped" : "allowed", policy.reduced ? ", reduced" : "",
-			   temp / 10, (temp < 0 ? -temp : temp) % 10, in.mv, in.percent,
+			   temp / 10, (temp < 0 ? -temp : temp) % 10, in.voltage_mv, in.percent,
 			   in.valid ? "" : ", gauge not trusted");
 	if (in.valid && temp >= CHARGE_POWER_OFF_TEMP) {
 		log_printf("gauge: %d.%d C, powering off\n", temp / 10, temp % 10);
@@ -639,18 +639,19 @@ static int32_t gauge_avg_ua(void)
 
 static const char *gauge_status(void)
 {
-	static char s[96];
+	static char text[96];
 	uint16_t t = 0;
 	if (!ready)
 		return "no gauge";
 	int r = rd(MAX17050_TEMP, &t), c = r ? 0 : max17050_decidegrees(t);
-	snprintf(s, sizeof s, "dock %u usb %u chg_n %u, %lu%%, %d.%d C, status %04x%s, %u errors",
-		 docked(), vbus_present(),
+	snprintf(text, sizeof text,
+		 "dock %u usb %u chg_n %u, %lu%%, %d.%d C, status %04x%s, %u errors", docked(),
+		 vbus_present(),
 		 board->gauge.dock_pulses ? !gpio_get(board->gauge.charging) :
 					    gpio_get(GPIO_CHARGE_N),
 		 soc, c / 10, (c < 0 ? -c : c) % 10, last_status,
 		 max17050_no_battery(last_status) ? " no battery" : "", errors);
-	return s;
+	return text;
 }
 
 const struct battery_driver battery_max17050 = {

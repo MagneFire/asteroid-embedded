@@ -104,7 +104,7 @@ int main(void)
 	/* Before the first conversion only the state of charge and the
 	 * voltage are there. */
 	CHECK(stc3117_task(&g, &r) == 0);
-	CHECK(r.soc == 800 && r.mv == 3839 && r.ma == 0);
+	CHECK(r.soc == 800 && r.voltage_mv == 3839 && r.current_ma == 0);
 
 	/* Then it runs: the VM gain follows the temperature, charging is
 	 * positive. */
@@ -114,7 +114,7 @@ int main(void)
 	regs[0x00] = 0x18;
 	CHECK(stc3117_task(&g, &r) == 1);
 	CHECK(word(0x11) == 184 * 109 / 100 && regs[0x29] == 'R');
-	CHECK(r.ma == 150 && r.decidegrees == 230 && r.soc == 800 && r.mv == 3839);
+	CHECK(r.current_ma == 150 && r.decidegrees == 230 && r.soc == 800 && r.voltage_mv == 3839);
 	CHECK(regs[0x28] == 80 && stc3117_crc8(regs + 0x20, 16) == 0);
 
 	/* A restart of the host with the RAM kept and no reset of the chip

@@ -279,8 +279,8 @@ static uint32_t sh_heart_rate(uint8_t *status, unsigned *n)
 /* A little noise so that it does not look still on the wrist. */
 static bool sh_accel(int16_t v[3])
 {
-	static uint32_t n;
-	int16_t wobble = on_wrist == 1 ? (int16_t)((n++ * 37) % 60) - 30 : 0;
+	static uint32_t samples;
+	int16_t wobble = on_wrist == 1 ? (int16_t)((samples++ * 37) % 60) - 30 : 0;
 	v[0] = wobble;
 	v[1] = 0;
 	v[2] = 1000;

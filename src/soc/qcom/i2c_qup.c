@@ -87,8 +87,8 @@ struct bus {
 
 	struct {
 		volatile bool busy;
-		uint8_t *r;
-		unsigned rn, ri;
+		uint8_t *read_buf;
+		unsigned read_len, read_pos;
 		uint32_t started;
 		i2c_done_fn done;
 		void *ctx;
@@ -96,7 +96,7 @@ struct bus {
 
 	struct {
 		const char *what; /* a failure seen in interrupt context, logged by i2c_poll */
-		uint32_t state, status, err, op;
+		uint32_t state, status, err, operational;
 	} pending;
 };
 
@@ -168,7 +168,7 @@ static void note(struct bus *b, const char *what, uint32_t state, uint32_t statu
 	b->pending.state = state;
 	b->pending.status = status;
 	b->pending.err = err;
-	b->pending.op = op;
+	b->pending.operational = op;
 }
 
 static void qup_irq(struct bus *b)
@@ -190,15 +190,15 @@ static void qup_irq(struct bus *b)
 		return;
 	}
 	writel(op & (OP_OUT_SVC | OP_IN_SVC), b->base + QUP_OPERATIONAL);
-	if (b->xfer.rn) {
-		while (b->xfer.ri < b->xfer.rn &&
+	if (b->xfer.read_len) {
+		while (b->xfer.read_pos < b->xfer.read_len &&
 		       (readl(b->base + QUP_OPERATIONAL) & OP_IN_NOT_EMPTY)) {
 			uint32_t v = readl(b->base + QUP_IN_FIFO);
-			b->xfer.r[b->xfer.ri++] = (uint8_t)v;
-			if (b->xfer.ri < b->xfer.rn)
-				b->xfer.r[b->xfer.ri++] = (uint8_t)(v >> 16);
+			b->xfer.read_buf[b->xfer.read_pos++] = (uint8_t)v;
+			if (b->xfer.read_pos < b->xfer.read_len)
+				b->xfer.read_buf[b->xfer.read_pos++] = (uint8_t)(v >> 16);
 		}
-		if (b->xfer.ri < b->xfer.rn) {
+		if (b->xfer.read_pos < b->xfer.read_len) {
 			if (!(op & OP_MX_INPUT_DONE))
 				return;
 			note(b, "short read", state, st, err, op);
@@ -394,9 +394,9 @@ int i2c_start(unsigned qup, uint8_t addr, const uint8_t *w, unsigned wn, uint8_t
 		irq_restore(flags);
 		return -4;
 	}
-	b->xfer.r = r;
-	b->xfer.rn = rn;
-	b->xfer.ri = 0;
+	b->xfer.read_buf = r;
+	b->xfer.read_len = rn;
+	b->xfer.read_pos = 0;
 	b->xfer.done = done;
 	b->xfer.ctx = ctx;
 	b->xfer.started = time_ms();
@@ -459,7 +459,7 @@ void i2c_poll(unsigned qup)
 		uint32_t flags = irq_save();
 		const char *what = b->pending.what;
 		uint32_t state = b->pending.state, status = b->pending.status, err = b->pending.err,
-			 op = b->pending.op;
+			 op = b->pending.operational;
 		b->pending.what = NULL;
 		irq_restore(flags);
 		report(b, what, " (in irq)", state, status, err, op);

@@ -41,7 +41,7 @@ struct port {
 };
 
 static volatile struct port *port;
-static volatile uint32_t *tx, *rx;
+static volatile uint32_t *tx_fifo, *rx_fifo;
 static uint32_t fifo_size, msg_id;
 static bool ready;
 
@@ -126,8 +126,8 @@ bool rpm_init(void)
 		return false;
 	}
 	fifo_size = size / 2;
-	tx = fifo;
-	rx = fifo + fifo_size / 4;
+	tx_fifo = fifo;
+	rx_fifo = fifo + fifo_size / 4;
 	log_printf(
 		"rpm: channel %d info %lu fifo %lu, local state %lu remote %lu, idx %lu/%lu %lu/%lu\n",
 		cid, info_size, fifo_size, port->local.state, port->remote.state,
@@ -164,7 +164,7 @@ static void fifo_write(const uint32_t *src, unsigned words)
 {
 	uint32_t w = port->local.write_index;
 	for (unsigned i = 0; i < words; i++) {
-		tx[w / 4] = src[i];
+		tx_fifo[w / 4] = src[i];
 		w += 4;
 		if (w >= fifo_size)
 			w = 0;
@@ -176,7 +176,7 @@ static void fifo_read(uint32_t *dst, unsigned words)
 {
 	uint32_t r = port->remote.read_index;
 	for (unsigned i = 0; i < words; i++) {
-		dst[i] = rx[r / 4];
+		dst[i] = rx_fifo[r / 4];
 		r += 4;
 		if (r >= fifo_size)
 			r = 0;

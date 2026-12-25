@@ -101,7 +101,7 @@ int main(void)
 	put(BQ27421_SOC, 87);
 	struct bq27421_reading r;
 	CHECK(bq27421_read(&io, &r) == 0);
-	CHECK(r.mv == 4123 && r.soc == 87 && r.avg_ma == 150 && r.decidegrees == 250 &&
+	CHECK(r.voltage_mv == 4123 && r.soc == 87 && r.avg_ma == 150 && r.decidegrees == 250 &&
 	      r.flags == BQ27421_FLAG_BAT_DET);
 	/* Discharging is negative, below 0 C too. */
 	put(BQ27421_AVG_CURRENT, (uint16_t)-42);

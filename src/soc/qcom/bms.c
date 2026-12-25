@@ -71,8 +71,8 @@
 /* Battery thermistor: 0.1 C against mV at the ADC input, with a 68 kOhm
  * pull-up to 1.8 V. */
 static const struct {
-	int16_t t;
-	int16_t mv;
+	int16_t temp;
+	int16_t voltage_mv;
 } therm[] = {
 	{ -250, 1566 }, { -200, 1513 }, { -150, 1453 }, { -100, 1389 }, { -50, 1320 },
 	{ 0, 1249 },    { 50, 1177 },   { 100, 1107 },  { 150, 1039 },  { 200, 974 },
@@ -276,12 +276,12 @@ static int ratiometric_mv(uint8_t chan, uint8_t settle)
 
 static int therm_t(unsigned i)
 {
-	return board->therm ? board->therm[i].decidegrees : therm[i].t;
+	return board->therm ? board->therm[i].decidegrees : therm[i].temp;
 }
 
 static int therm_mv(unsigned i)
 {
-	return board->therm ? board->therm[i].voltage_mv : therm[i].mv;
+	return board->therm ? board->therm[i].voltage_mv : therm[i].voltage_mv;
 }
 
 /* An MPP as an analog input onto the VADC's mux, as the vendor's tree

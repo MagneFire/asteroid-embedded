@@ -31,7 +31,7 @@ struct pm660_cell {
  * finished charge starts again. */
 struct pm660_limits {
 	bool charge;
-	uint16_t ma, float_mv, recharge_mv;
+	uint16_t charge_ma, float_mv, recharge_mv;
 };
 
 /* The gauge's registers, low byte first. */

@@ -40,7 +40,7 @@ struct bq27421_io {
 
 /* Current positive while charging, as the gauge counts it. */
 struct bq27421_reading {
-	uint16_t mv, flags;
+	uint16_t voltage_mv, flags;
 	uint8_t soc;
 	int16_t avg_ma;
 	int16_t decidegrees;

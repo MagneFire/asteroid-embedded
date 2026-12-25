@@ -89,7 +89,7 @@
 #define BTA_TIMEOUT   0xffu
 #define LPDR_TIMEOUT  0xffffu
 
-static bool cmd_lp = true, hs;
+static bool cmd_lp = true, high_speed;
 
 static bool wait_set(uint32_t reg, uint32_t mask, uint32_t us)
 {
@@ -111,18 +111,18 @@ static void mode(void)
 	if (!live())
 		return;
 	uint32_t esc = readl(ESCMODE) & ~(ESC_TX_LP | ESC_CMD_LP);
-	if (!hs)
+	if (!high_speed)
 		esc |= ESC_TX_LP | ESC_CMD_LP;
 	else if (cmd_lp)
 		esc |= ESC_CMD_LP;
 	writel(esc, ESCMODE);
 	uint32_t clk = readl(CLKCTRL) & ~CLK_HS_REQUEST;
-	writel(hs ? clk | CLK_HS_REQUEST : clk, CLKCTRL);
+	writel(high_speed ? clk | CLK_HS_REQUEST : clk, CLKCTRL);
 }
 
 void dsim_hs(bool on)
 {
-	hs = on;
+	high_speed = on;
 	mode();
 }
 
@@ -201,7 +201,7 @@ void dsim_stop(void)
 		       CLKCTRL);
 		writel(readl(PLLCTRL) & ~PLL_EN, PLLCTRL);
 	}
-	hs = false;
+	high_speed = false;
 	writel(readl(CMU_GATE_IP_LCD) & ~GATE_DSIM0, CMU_GATE_IP_LCD);
 	writel(readl(CMU_GATE_SCLK_LCD) & ~GATE_SCLK_MIPI0, CMU_GATE_SCLK_LCD);
 	uint32_t phy = readl(PMU_MIPI_PHY0) & ~PHY_MRESETN;

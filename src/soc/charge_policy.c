@@ -63,9 +63,9 @@ bool charge_policy_step(struct charge_policy *p, const struct charge_input *in)
 	if (warm && !p->warm)
 		p->cycle_ms = now;
 	p->warm = warm;
-	if (in->mv > REDUCE_MV)
+	if (in->voltage_mv > REDUCE_MV)
 		p->reduced = true;
-	else if (in->mv <= RESTORE_MV)
+	else if (in->voltage_mv <= RESTORE_MV)
 		p->reduced = false;
 	bool off_cycle = p->warm &&
 			 (now - p->cycle_ms) % (CYCLE_ON_MS + CYCLE_OFF_MS) >= CYCLE_ON_MS;
@@ -93,7 +93,7 @@ bool charge_policy_step(struct charge_policy *p, const struct charge_input *in)
 
 /* A rough curve for a 4.4 V cell, reading high while it charges. */
 static const struct {
-	uint16_t mv;
+	uint16_t voltage_mv;
 	uint8_t percent;
 } curve[] = {
 	{ 3400, 0 },  { 3600, 5 },  { 3700, 12 }, { 3780, 25 },  { 3850, 40 },
@@ -102,13 +102,13 @@ static const struct {
 
 uint32_t charge_percent_from_mv(uint32_t mv)
 {
-	if (mv <= curve[0].mv)
+	if (mv <= curve[0].voltage_mv)
 		return 0;
 	for (unsigned i = 1; i < sizeof curve / sizeof curve[0]; i++)
-		if (mv < curve[i].mv)
+		if (mv < curve[i].voltage_mv)
 			return curve[i - 1].percent +
-			       (mv - curve[i - 1].mv) *
+			       (mv - curve[i - 1].voltage_mv) *
 				       (uint32_t)(curve[i].percent - curve[i - 1].percent) /
-				       (uint32_t)(curve[i].mv - curve[i - 1].mv);
+				       (uint32_t)(curve[i].voltage_mv - curve[i - 1].voltage_mv);
 	return 100;
 }

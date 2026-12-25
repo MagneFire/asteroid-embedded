@@ -15,13 +15,13 @@
 #define MEASURE_MS 20
 
 static void (*bark_fn)(void);
-static uint32_t hz, bite_counts, bark_ms, fed_at;
+static uint32_t rate_hz, bite_counts, bark_ms, fed_at;
 static volatile bool armed;
 static bool barked;
 
 uint32_t wdt_hz(void)
 {
-	return hz;
+	return rate_hz;
 }
 
 static void measure(void)
@@ -33,7 +33,7 @@ static void measure(void)
 	delay_ms(MEASURE_MS);
 	uint32_t gone = COUNT_MAX - readl(WTCNT);
 	writel(0, WTCON);
-	hz = gone ? gone * (1000 / MEASURE_MS) : 1;
+	rate_hz = gone ? gone * (1000 / MEASURE_MS) : 1;
 }
 
 void wdt_feed(void)
@@ -62,12 +62,12 @@ static void reset_passes(bool on)
 void wdt_arm(uint32_t bark, uint32_t bite, void (*fn)(void))
 {
 	writel(readl(CMU_GATE_IP_PERIR) | GATE_WDT, CMU_GATE_IP_PERIR);
-	if (!hz)
+	if (!rate_hz)
 		measure();
 	uint32_t flags = irq_save();
 	if (fn)
 		bark_fn = fn;
-	uint64_t c = (uint64_t)(bite > bark ? bite : bark) * hz / 1000;
+	uint64_t c = (uint64_t)(bite > bark ? bite : bark) * rate_hz / 1000;
 	bite_counts = c > COUNT_MAX ? COUNT_MAX : c ? (uint32_t)c : 1;
 	bark_ms = bark;
 	writel(bite_counts, WTDAT);
@@ -97,7 +97,7 @@ void wdt_guard(void)
 
 uint32_t wdt_guard_ms(void)
 {
-	return COUNT_MAX * 1000u / hz;
+	return COUNT_MAX * 1000u / rate_hz;
 }
 
 /* The block may come back from the sleep counting. */

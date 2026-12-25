@@ -453,15 +453,16 @@ static uint32_t smb231_ua_age_ms(void)
 
 static const char *smb231_status(void)
 {
-	static char s[96];
+	static char text[96];
 	struct gauge_reading g = { 0 };
 	bool have = gauge(&g);
-	snprintf(s, sizeof s, "usb %u charging %u done %u, %s %lu%% %lu mV %ld.%ld C, %lu errors",
-		 cable_now, smb231_charging(), charge_done(), have ? "gauge" : "no gauge",
+	snprintf(text, sizeof text,
+		 "usb %u charging %u done %u, %s %lu%% %lu mV %ld.%ld C, %lu errors", cable_now,
+		 smb231_charging(), charge_done(), have ? "gauge" : "no gauge",
 		 have ? g.percent : smb231_percent(), have ? g.voltage_mv : smb231_mv(),
 		 g.decidegrees / 10, (g.decidegrees < 0 ? -g.decidegrees : g.decidegrees) % 10,
 		 errors);
-	return s;
+	return text;
 }
 
 const struct battery_driver battery_smb231 = {

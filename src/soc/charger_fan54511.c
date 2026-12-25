@@ -67,8 +67,8 @@
 #define LBC_USB_SUSP 0x1347
 
 static bool device_asleep;
-static bool ready, configured, cable_now, cable_told, cv, eoc, full, warm, too_hot, too_cold,
-	no_temp, stepped;
+static bool ready, configured, cable_now, cable_told, const_voltage, eoc, full, warm, too_hot,
+	too_cold, no_temp, stepped;
 static volatile bool irq_seen;
 static unsigned eoc_count, empty_polls;
 static uint32_t poll_t, errors, eoc_percent;
@@ -194,7 +194,7 @@ static void end_charge(bool is_full, uint32_t percent)
 {
 	eoc = true;
 	full = is_full;
-	cv = false;
+	const_voltage = false;
 	eoc_count = 0;
 	eoc_percent = percent;
 	log_printf("charger: %s at %lu%%\n", is_full ? "full" : "charged to 4.1 V", percent);
@@ -209,7 +209,7 @@ static void eoc_check(const struct gauge_reading *g)
 		update(CON2, CON2_TE, 0);
 		delay_ms(TE_TOGGLE_MS);
 		update(CON2, CON2_TE, CON2_TE);
-		cv = false;
+		const_voltage = false;
 		eoc_count = 0;
 	} else if (charge_ma > ITERM_MA || g->current_ua > 0) {
 		eoc_count = 0;
@@ -263,7 +263,7 @@ static void fan_poll(void)
 	if (changed || !configured)
 		configured = configure();
 	if (changed && !c) {
-		cv = eoc = full = stepped = false;
+		const_voltage = eoc = full = stepped = false;
 		eoc_count = 0;
 	}
 	temperature();
@@ -278,9 +278,9 @@ static void fan_poll(void)
 			if (warm)
 				end_charge(false, g.percent);
 			else
-				cv = true;
+				const_voltage = true;
 		}
-		if (cv && !eoc && set_off == 0)
+		if (const_voltage && !eoc && set_off == 0)
 			eoc_check(&g);
 		recharge_check(&g);
 	}
@@ -403,19 +403,20 @@ static uint32_t fan_ua_age_ms(void)
 
 static const char *fan_status(void)
 {
-	static char s[128];
+	static char text[128];
 	struct gauge_reading g = { 0 };
 	bool have = gauge(&g);
-	snprintf(s, sizeof s, "usb %u charging %u %s%s%s, %s %lu%% %lu mV %ld.%ld C, %lu errors",
-		 cable_now, fan_charging(),
-		 full ? "full" :
-		 eoc  ? "ended" :
-		 cv   ? "cv" :
-			"cc",
+	snprintf(text, sizeof text,
+		 "usb %u charging %u %s%s%s, %s %lu%% %lu mV %ld.%ld C, %lu errors", cable_now,
+		 fan_charging(),
+		 full          ? "full" :
+		 eoc           ? "ended" :
+		 const_voltage ? "cv" :
+				 "cc",
 		 warm ? " warm" : "", stepped ? " stepped" : "", have ? "gauge" : "no gauge",
 		 fan_percent(), fan_mv(), g.decidegrees / 10,
 		 (g.decidegrees < 0 ? -g.decidegrees : g.decidegrees) % 10, errors);
-	return s;
+	return text;
 }
 
 static void fan_asleep(bool asleep)

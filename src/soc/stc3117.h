@@ -42,7 +42,7 @@ struct stc3117_io {
 
 /* What the algorithm gives back after a task. */
 struct stc3117_result {
-	int mv, ma, decidegrees, soc, ocv_mv; /* soc in 0.1 % */
+	int voltage_mv, current_ma, decidegrees, soc, ocv_mv; /* soc in 0.1 % */
 	int avg_mv, avg_ma, avg_decidegrees, avg_soc;
 	int charge_mah;
 };

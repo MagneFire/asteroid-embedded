@@ -167,13 +167,13 @@ int scm_set_boot_addr(uint32_t phys, uint32_t cpus, bool warm)
 			flags |= warm ? warm_flag[cpu] : cold_flag[cpu];
 	if (chip != &chip_8009)
 		return scm_call2(SCM_SVC_BOOT, SCM_BOOT_ADDR, flags, phys);
-	static int mc = -1;
-	if (mc < 0) {
-		mc = scm_call_available(SCM_SVC_BOOT, SCM_BOOT_ADDR_MC);
+	static int multi_cluster = -1;
+	if (multi_cluster < 0) {
+		multi_cluster = scm_call_available(SCM_SVC_BOOT, SCM_BOOT_ADDR_MC);
 		log_printf("scm: multi-cluster boot address %s\n",
-			   mc ? "available" : "not available");
+			   multi_cluster ? "available" : "not available");
 	}
-	if (mc) {
+	if (multi_cluster) {
 		const uint32_t req[6] = { phys, cpus, BIT(0), BIT(0), ~0u, warm ? 0x04 : 0x02 };
 		return scm_call_buf(SCM_SVC_BOOT, SCM_BOOT_ADDR_MC, req, 6, NULL);
 	}
