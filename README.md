@@ -1,10 +1,9 @@
 # asteroid-embedded
 
-Bare-metal firmware for smartwatches without a Linux kernel or root
-filesystem.
-Each SoC family uses a single firmware image.
-Application-processor targets boot as an Android boot image using fastboot,
-while the OPPO Watch can also run on its Apollo3 Blue Cortex-M4 coprocessor.
+Bare-metal smartwatch firmware with the AsteroidOS user interface.
+One small image per SoC family covers multiple watches, aiming for fast
+startup and low power use.
+Syncs over Bluetooth LE with AsteroidOSSync and Gadgetbridge.
 
 ## Supported watches
 
