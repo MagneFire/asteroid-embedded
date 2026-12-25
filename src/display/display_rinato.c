@@ -125,6 +125,7 @@
 #define POWER_OFF_MS  130
 
 #define TE_TIMEOUT_US      100000u
+#define EDGE_TIMEOUT_US    20000u
 #define FRAME_TIMEOUT_US   50000u
 #define FRAME_OUT_US       5000u
 #define MISSES_MAX         3u
@@ -183,7 +184,7 @@ struct fb fb;
 bool display_panel_kept;
 static bool started, powered, panel_asleep = true, idle, resting, link, esd_on, fresh;
 static bool parked, updating;
-static volatile bool kicked, armed, esd, pushed;
+static volatile bool kicked, armed, edge_due, esd, pushed;
 static unsigned misses, te_misses;
 static volatile uint32_t te_edges;
 static uint32_t frames, waits, timeouts, kicked_at, armed_at, park_timeouts;
@@ -306,6 +307,7 @@ static void te_wait(bool on)
 static void te_irq(unsigned n)
 {
 	te_edges++;
+	edge_due = false;
 	te_wait(false);
 	if (!armed)
 		return;
@@ -343,7 +345,7 @@ static void te_missed(void)
 static void nap(void)
 {
 	uint32_t flags = irq_save();
-	if (!in_irq() && timer_left_ms() <= 1 && (armed || (kicked && !done())))
+	if (!in_irq() && timer_left_ms() <= 1 && (armed || edge_due || (kicked && !done())))
 		wfi();
 	irq_restore(flags);
 }
@@ -391,6 +393,22 @@ static void frame_wait(void)
 		log_printf("display: no transfer done flag after %u frames (vidintcon %08lx %08lx, "
 			   "trigcon %08lx)\n",
 			   MISSES_MAX, readl(VIDINTCON0), readl(VIDINTCON1), readl(TRIGCON));
+}
+
+static void edge_wait(void)
+{
+	if (!esd_on || te_misses)
+		return;
+	uint32_t start = time_us();
+	edge_due = true;
+	te_wait(true);
+	while (edge_due && time_us() - start <= EDGE_TIMEOUT_US) {
+		if (idle_hook && !in_irq())
+			idle_hook();
+		nap();
+	}
+	te_wait(false);
+	edge_due = false;
 }
 
 static void push(const uint32_t *buf)
@@ -879,6 +897,7 @@ void display_set_brightness(uint8_t l)
 		return;
 	display_active();
 	frame_wait();
+	edge_wait();
 	brightness_apply();
 }
 

@@ -1,4 +1,4 @@
-/* rinato's wait for the panel: when the core rests, and that no wakeup or timeout is lost. */
+/* rinato's panel: no wakeup or timeout is lost, and the brightness changes between two scans. */
 #include <string.h>
 #include "check.h"
 
@@ -9,14 +9,21 @@ static void core_rests(void);
 
 #define TE_US    5000u
 #define FRAME_US 11270u
+#define SCAN_US  16570u
 
 static uint32_t clock_us, tick_ms, te_at, sent_at, rests, spins, hooks, rested_us;
 static bool te_runs, frame_ends, masked, irq_context, ends_before_mask, done_flag;
-static bool edge_before_mask;
+static bool edge_before_mask, te_enabled, te_pending;
+static uint32_t edge_at, writes, written_at;
 
 static void interrupts(void)
 {
-	if (te_runs && armed && !masked && !irq_context && clock_us >= te_at)
+	while (te_runs && clock_us >= te_at) {
+		te_pending = true;
+		edge_at = te_at;
+		te_at += SCAN_US;
+	}
+	if (te_pending && te_enabled && !masked && !irq_context)
 		te_irq(TE_PIN);
 }
 
@@ -45,10 +52,11 @@ bool in_irq(void)
 uint32_t irq_save(void)
 {
 	uint32_t was = masked;
-	if (edge_before_mask && armed) {
+	if (edge_before_mask && (armed || edge_due)) {
 		edge_before_mask = false;
+		bool sends = armed;
 		te_irq(TE_PIN);
-		done_flag = true;
+		done_flag = sends;
 		sent_at = clock_us;
 	}
 	if (ends_before_mask && kicked && !armed) {
@@ -72,8 +80,10 @@ static void core_rests(void)
 	CHECK(masked && !irq_context);
 	CHECK(armed || !done_flag);
 	uint32_t next = (clock_us / 1000 + 1) * 1000;
-	if (te_runs && armed && te_at < next)
-		next = te_at > clock_us ? te_at : clock_us;
+	if (te_enabled && te_pending)
+		next = clock_us;
+	else if (te_runs && te_enabled && te_at < next)
+		next = te_at;
 	rested_us += next - clock_us;
 	clock_us = next;
 	rests++;
@@ -112,10 +122,14 @@ void dmb(void)
 
 void gpio_irq_enable(unsigned pin, bool on)
 {
+	if (pin == TE_PIN)
+		te_enabled = on;
 }
 
 void gpio_irq_ack(unsigned pin)
 {
+	if (pin == TE_PIN)
+		te_pending = false;
 }
 
 void gpio_irq_config(unsigned pin, unsigned type, void (*fn)(unsigned pin))
@@ -173,6 +187,9 @@ bool dsim_frame_sent(uint32_t timeout_us)
 
 int dsim_write(const uint8_t *data, unsigned len)
 {
+	CHECK(!armed && !kicked && !te_enabled);
+	if (!writes++)
+		written_at = clock_us;
 	return 0;
 }
 
@@ -187,11 +204,77 @@ static void frame(void)
 	clock_us = 1000000;
 	te_at = clock_us + TE_US;
 	rests = spins = hooks = rested_us = timeouts = te_misses = misses = 0;
-	armed = kicked = done_flag = masked = false;
+	armed = kicked = done_flag = masked = te_pending = false;
 	push(picture);
 	CHECK(armed);
 	frame_wait();
 	CHECK(!armed && !kicked && !masked);
+}
+
+/* Returns how long it took, in the middle of a scan and with the last edge still pending. */
+static uint32_t brightness(uint8_t from, uint8_t to)
+{
+	level = from;
+	gamma_sent = s6e63j0x03_gamma(from);
+	white = s6e63j0x03_white(from, rev);
+	clock_us = 1000000;
+	edge_at = clock_us - FRAME_US;
+	te_at = edge_at + SCAN_US;
+	te_pending = true;
+	armed = kicked = done_flag = masked = false;
+	rests = writes = hooks = timeouts = 0;
+	uint32_t frames_before = frames;
+	display_set_brightness(to);
+	CHECK(level == to && frames == frames_before && !timeouts);
+	CHECK(!armed && !edge_due && !te_enabled && !masked);
+	return clock_us - 1000000;
+}
+
+static void brightness_cases(void)
+{
+	powered = esd_on = te_runs = frame_ends = true;
+	panel_asleep = idle = false;
+	te_misses = 0;
+	brightness(100, 255);
+	CHECK(writes == 3 && rests && hooks >= rests && brightness_sent());
+	CHECK(edge_at == 1000000 - FRAME_US + SCAN_US && written_at - edge_at < 10);
+
+	edge_before_mask = true;
+	CHECK(brightness(100, 255) < 10 && !edge_before_mask && writes == 3 && !rests);
+
+	/* With a frame still waiting for its own edge: the edge after that. */
+	static const uint32_t picture[1];
+	level = 100;
+	gamma_sent = s6e63j0x03_gamma(level);
+	writes = 0;
+	push(picture);
+	uint32_t frame_edge = te_at;
+	display_set_brightness(255);
+	CHECK(writes == 3 && edge_at == frame_edge + SCAN_US && written_at - edge_at < 10);
+
+	te_runs = false;
+	brightness(100, 255);
+	CHECK(writes == 3 && brightness_sent() && !te_misses);
+	CHECK(written_at - 1000000 > EDGE_TIMEOUT_US &&
+	      written_at - 1000000 < EDGE_TIMEOUT_US + 1100);
+
+	/* No signal to wait for: missed before, or the display not on yet. */
+	te_misses = 1;
+	CHECK(brightness(100, 255) < 10 && writes == 3 && !rests);
+	te_misses = 0;
+	esd_on = false;
+	CHECK(brightness(100, 255) < 10 && writes == 3 && !rests);
+	esd_on = te_runs = true;
+
+	CHECK(brightness(254, 255) < 10 && !writes);
+	idle = true;
+	CHECK(brightness(100, 255) < 10 && !writes);
+	idle = false;
+	panel_asleep = true;
+	CHECK(brightness(100, 255) < 10 && !writes);
+	panel_asleep = false;
+	powered = false;
+	CHECK(brightness(100, 255) < 10 && !writes);
 }
 
 int main(void)
@@ -202,7 +285,7 @@ int main(void)
 
 	frame();
 	CHECK(!timeouts && clock_us - sent_at <= 1000);
-	CHECK(kicked_at - te_at < 10);
+	CHECK(kicked_at - edge_at < 10);
 	CHECK(rests <= 20 && spins < 50 && hooks >= rests);
 	CHECK(rested_us > (TE_US + FRAME_US) * 9 / 10);
 
@@ -237,5 +320,6 @@ int main(void)
 	CHECK(timeouts == 1 && misses == 1);
 	CHECK(clock_us - kicked_at > FRAME_TIMEOUT_US &&
 	      clock_us - kicked_at < FRAME_TIMEOUT_US + 1100);
+	brightness_cases();
 	return failures != 0;
 }
