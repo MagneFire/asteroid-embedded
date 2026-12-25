@@ -545,7 +545,7 @@ void app_touch(uint32_t now)
 		if (have_ui)
 			rotation_touch(&t.x, &t.y);
 		if (have_ui)
-			ui_set_touch_ms(t.ms);
+			ui_set_touch_ms(t.time_ms);
 		if (have_ui)
 			stack_touch(t.event == TOUCH_DOWN ? UI_TOUCH_DOWN :
 				    t.event == TOUCH_UP   ? UI_TOUCH_UP :
@@ -559,14 +559,14 @@ void app_touch(uint32_t now)
 			drag_reports = drag_gap_ms = drag_gap_at = drag_burst = drag_pass_us = 0;
 			uint32_t att;
 			touch_stats(&att, &drag_errors);
-			drag_down_ms = drag_last_ms = t.ms;
+			drag_down_ms = drag_last_ms = t.time_ms;
 			drag_silent = false;
-		} else if (down_seen && t.ms - drag_last_ms > drag_gap_ms) {
-			drag_gap_ms = t.ms - drag_last_ms;
+		} else if (down_seen && t.time_ms - drag_last_ms > drag_gap_ms) {
+			drag_gap_ms = t.time_ms - drag_last_ms;
 			drag_gap_at = drag_last_ms - drag_down_ms;
 		}
 		drag_reports++;
-		drag_last_ms = t.ms;
+		drag_last_ms = t.time_ms;
 		if (t.event == TOUCH_UP && down_seen) {
 			down_seen = false;
 			int dx = t.x - down_x, dy = t.y - down_y;
@@ -579,7 +579,7 @@ void app_touch(uint32_t now)
 			log_printf(
 				"gesture: %s (%d,%d -> %d,%d in %lu ms), %lu ms after wake, %lu reports, %lu touch errors, "
 				"longest gap %lu ms at %lu ms, up to %lu in a pass, slowest pass %lu us (%s)\n",
-				g, down_x, down_y, t.x, t.y, t.ms - drag_down_ms,
+				g, down_x, down_y, t.x, t.y, t.time_ms - drag_down_ms,
 				down_t - drag_woke_ms, drag_reports, err - drag_errors, drag_gap_ms,
 				drag_gap_at, drag_burst, drag_pass_us,
 				drag_pass_part ? drag_pass_part : "-");

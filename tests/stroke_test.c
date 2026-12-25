@@ -13,7 +13,7 @@ int main(void)
 	 * up at the end. */
 	stroke_start(&s, 100, 200, 300, 100, 160);
 	CHECK(s.active && stroke_next(&s, now, &t));
-	CHECK(t.event == TOUCH_DOWN && t.x == 100 && t.y == 200 && t.down && t.ms == now);
+	CHECK(t.event == TOUCH_DOWN && t.x == 100 && t.y == 200 && t.down && t.time_ms == now);
 	CHECK(!stroke_next(&s, now + STROKE_MOVE_MS - 1, &t));
 	int moves = 0;
 	for (uint32_t ms = STROKE_MOVE_MS; ms < 160; ms++) {

@@ -22,17 +22,18 @@ void fts_parse(const uint8_t *buf, struct fts_report *r)
 		unsigned id = p[2] >> 4, event = p[0] >> 6;
 		if (id >= ID_END)
 			break;
-		r->p[r->n++] = (struct fts_point){ (uint8_t)id, event != EVENT_UP && event < 3,
-						   (uint16_t)((p[0] & 0x0f) << 8 | p[1]),
-						   (uint16_t)((p[2] & 0x0f) << 8 | p[3]) };
+		r->points[r->count++] = (struct fts_point){ (uint8_t)id,
+							    event != EVENT_UP && event < 3,
+							    (uint16_t)((p[0] & 0x0f) << 8 | p[1]),
+							    (uint16_t)((p[2] & 0x0f) << 8 | p[3]) };
 	}
-	r->palm = r->n && r->p[0].x == PALM_AT && r->p[0].y == PALM_AT;
+	r->palm = r->count && r->points[0].x == PALM_AT && r->points[0].y == PALM_AT;
 }
 
 const struct fts_point *fts_follow(const struct fts_report *r, int id)
 {
-	for (unsigned i = 0; i < r->n; i++)
-		if (r->p[i].down && (id < 0 || r->p[i].id == id))
-			return &r->p[i];
+	for (unsigned i = 0; i < r->count; i++)
+		if (r->points[i].down && (id < 0 || r->points[i].id == id))
+			return &r->points[i];
 	return NULL;
 }

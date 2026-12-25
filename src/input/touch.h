@@ -16,7 +16,7 @@ struct touch {
 	int x, y;
 	bool down;
 	/* When the controller reported it, set as it is queued. */
-	uint32_t ms;
+	uint32_t time_ms;
 };
 
 bool touch_init(void);

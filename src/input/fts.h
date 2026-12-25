@@ -17,10 +17,10 @@ struct fts_point {
 };
 
 struct fts_report {
-	unsigned n;
+	unsigned count;
 	/* The first point sits at (2000, 2000): a palm on the panel. */
 	bool palm;
-	struct fts_point p[FTS_MAX_POINTS];
+	struct fts_point points[FTS_MAX_POINTS];
 };
 
 void fts_parse(const uint8_t *buf, struct fts_report *r);

@@ -44,8 +44,8 @@ struct raydium_report {
 	bool fresh;
 	bool bad;
 	bool palm;
-	unsigned n;
-	struct raydium_point p[RAYDIUM_MAX_POINTS];
+	unsigned count;
+	struct raydium_point points[RAYDIUM_MAX_POINTS];
 };
 
 struct raydium_wake {

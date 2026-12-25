@@ -87,31 +87,32 @@ static void parse(void)
 	event(buf, 0, true, false, 0x123, 0x0ab);
 	event(buf + 8, 9, false, false, 5, 0x13f);
 	mms128s_parse(buf, 16, &p);
-	CHECK(p.kind == MMS128S_FINGERS && p.n == 2);
-	CHECK(p.e[0].id == 0 && p.e[0].down && !p.e[0].palm && p.e[0].x == 0x123 &&
-	      p.e[0].y == 0x0ab);
-	CHECK(p.e[1].id == 9 && !p.e[1].down && p.e[1].x == 5 && p.e[1].y == 0x13f);
+	CHECK(p.kind == MMS128S_FINGERS && p.count == 2);
+	CHECK(p.events[0].id == 0 && p.events[0].down && !p.events[0].palm &&
+	      p.events[0].x == 0x123 && p.events[0].y == 0x0ab);
+	CHECK(p.events[1].id == 9 && !p.events[1].down && p.events[1].x == 5 &&
+	      p.events[1].y == 0x13f);
 
 	event(buf, 2, true, true, 100, 100);
 	mms128s_parse(buf, 8, &p);
-	CHECK(p.n == 1 && p.e[0].palm && p.e[0].down);
+	CHECK(p.count == 1 && p.events[0].palm && p.events[0].down);
 
 	buf[0] = 0x0e;
 	buf[1] = 3;
 	mms128s_parse(buf, 8, &p);
-	CHECK(p.kind == MMS128S_NOISE && p.n == 0);
+	CHECK(p.kind == MMS128S_NOISE && p.count == 0);
 	buf[0] = 0x0f;
 	mms128s_parse(buf, 8, &p);
-	CHECK(p.kind == MMS128S_FAULT && p.n == 0);
+	CHECK(p.kind == MMS128S_FAULT && p.count == 0);
 
 	event(buf, 0, true, false, 1, 1);
 	event(buf + 8, 0, true, false, 1, 1);
 	buf[8] = 0x80;
 	mms128s_parse(buf, 16, &p);
-	CHECK(p.kind == MMS128S_BAD_ID && p.n == 0);
+	CHECK(p.kind == MMS128S_BAD_ID && p.count == 0);
 	buf[8] = 0x8b;
 	mms128s_parse(buf, 16, &p);
-	CHECK(p.kind == MMS128S_BAD_ID && p.n == 0);
+	CHECK(p.kind == MMS128S_BAD_ID && p.count == 0);
 }
 
 static void follow(void)

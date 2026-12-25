@@ -49,8 +49,8 @@ enum mode {
 
 /* One command and the wait after it. */
 struct step {
-	uint8_t n, b[2];
-	uint8_t ms;
+	uint8_t len, bytes[2];
+	uint8_t wait_ms;
 };
 
 static const struct step active_to_idle[] = { { 2, { CMD_IDLE, 0x20 }, 0 } };
@@ -76,8 +76,8 @@ static const struct step sleep_to_idle[] = {
 #define SEQ(s) { s, sizeof s / sizeof s[0] }
 
 static const struct {
-	const struct step *s;
-	unsigned n;
+	const struct step *steps;
+	unsigned n_steps;
 } seqs[3][3] = {
 	[ACTIVE] = { [IDLE] = SEQ(active_to_idle), [SLEEP] = SEQ(active_to_sleep) },
 	[IDLE] = { [ACTIVE] = SEQ(idle_to_active), [SLEEP] = SEQ(idle_to_sleep) },
@@ -126,7 +126,7 @@ static void push(const struct touch *t)
 	if (next == q_tail)
 		return;
 	queue[q_head] = *t;
-	queue[q_head].ms = time_ms();
+	queue[q_head].time_ms = time_ms();
 	barrier();
 	q_head = next;
 }
@@ -298,8 +298,8 @@ static void begin_change(void)
 {
 	if (seq || mode == want)
 		return;
-	seq = seqs[mode][want].s;
-	seq_n = seqs[mode][want].n;
+	seq = seqs[mode][want].steps;
+	seq_n = seqs[mode][want].n_steps;
 	seq_to = want;
 	seq_i = 0;
 	step_wait = 0;
@@ -335,13 +335,13 @@ static void change_poll(void)
 		return;
 	}
 	const struct step *s = &seq[seq_i++];
-	if (i2c_xfer(BUS, ADDR, s->b, s->n, NULL, 0)) {
+	if (i2c_xfer(BUS, ADDR, s->bytes, s->len, NULL, 0)) {
 		errors++;
 		fail("a failed mode change", true);
 		return;
 	}
 	step_t = time_ms();
-	step_wait = s->ms;
+	step_wait = s->wait_ms;
 	if (seq_i == seq_n && !step_wait)
 		end_change();
 }

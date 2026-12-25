@@ -37,48 +37,48 @@ int main(void)
 	st[0] = 0;
 	st[1] = 1;
 	raydium_parse(st, pts, 0, &r);
-	CHECK(!r.fresh && !r.bad && !r.palm && r.n == 0 && !raydium_follow(&r, -1));
+	CHECK(!r.fresh && !r.bad && !r.palm && r.count == 0 && !raydium_follow(&r, -1));
 	CHECK(raydium_points_len(st) == RAYDIUM_POINT_LEN);
 
 	st[0] = 7;
 	st[1] = 1;
 	point(pts, 0, 3, 0x123, 0x185, 9, 11);
 	raydium_parse(st, pts, 0, &r);
-	CHECK(r.fresh && !r.bad && r.n == 1);
-	CHECK(r.p[0].id == 3 && r.p[0].x == 0x123 && r.p[0].y == 0x185);
-	CHECK(r.p[0].pressure == 0x1234 && r.p[0].wx == 9 && r.p[0].wy == 11);
-	CHECK(raydium_follow(&r, -1) == &r.p[0] && raydium_follow(&r, 3) == &r.p[0] &&
+	CHECK(r.fresh && !r.bad && r.count == 1);
+	CHECK(r.points[0].id == 3 && r.points[0].x == 0x123 && r.points[0].y == 0x185);
+	CHECK(r.points[0].pressure == 0x1234 && r.points[0].wx == 9 && r.points[0].wy == 11);
+	CHECK(raydium_follow(&r, -1) == &r.points[0] && raydium_follow(&r, 3) == &r.points[0] &&
 	      !raydium_follow(&r, 0));
 
 	st[1] = 2;
 	point(pts, 1, 5, 10, 380, 1, 1);
 	raydium_parse(st, pts, 0, &r);
-	CHECK(r.n == 2 && r.p[1].id == 5 && r.p[1].x == 10 && r.p[1].y == 380);
-	CHECK(raydium_follow(&r, 5) == &r.p[1] && raydium_follow(&r, -1) == &r.p[0]);
+	CHECK(r.count == 2 && r.points[1].id == 5 && r.points[1].x == 10 && r.points[1].y == 380);
+	CHECK(raydium_follow(&r, 5) == &r.points[1] && raydium_follow(&r, -1) == &r.points[0]);
 	CHECK(raydium_points_len(st) == RAYDIUM_POINTS_LEN);
 
 	st[1] = 1;
 	point(pts, 0, 5, 12, 370, 1, 1);
 	raydium_parse(st, pts, 0, &r);
-	CHECK(r.n == 1 && !raydium_follow(&r, 3) && raydium_follow(&r, 5) == &r.p[0]);
+	CHECK(r.count == 1 && !raydium_follow(&r, 3) && raydium_follow(&r, 5) == &r.points[0]);
 
 	st[1] = 0;
 	raydium_parse(st, pts, 0, &r);
-	CHECK(r.fresh && !r.bad && r.n == 0 && !raydium_follow(&r, -1));
+	CHECK(r.fresh && !r.bad && r.count == 0 && !raydium_follow(&r, -1));
 	CHECK(raydium_points_len(st) == 0);
 
 	st[1] = RAYDIUM_MAX_POINTS + 1;
 	raydium_parse(st, pts, 0, &r);
-	CHECK(r.fresh && r.bad && r.n == 0);
+	CHECK(r.fresh && r.bad && r.count == 0);
 	CHECK(raydium_points_len(st) == 0);
 
 	st[0] = 0;
 	raydium_parse(st, pts, 1, &r);
-	CHECK(r.palm && !r.fresh && r.n == 0);
+	CHECK(r.palm && !r.fresh && r.count == 0);
 	st[0] = 1;
 	st[1] = 1;
 	raydium_parse(st, pts, 1, &r);
-	CHECK(r.palm && r.fresh && r.n == 1);
+	CHECK(r.palm && r.fresh && r.count == 1);
 	raydium_parse(st, pts, 2, &r);
 	CHECK(!r.palm);
 

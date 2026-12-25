@@ -160,7 +160,7 @@ static void push(const struct touch *t)
 	if (next == q_tail)
 		return;
 	queue[q_head] = *t;
-	queue[q_head].ms = time_ms();
+	queue[q_head].time_ms = time_ms();
 	barrier();
 	q_head = next;
 }

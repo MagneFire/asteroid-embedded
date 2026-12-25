@@ -22,8 +22,8 @@ struct hx852x_report {
 	/* All 0xed: the chip's fault report. */
 	bool esd;
 	bool palm;
-	unsigned n;
-	struct hx852x_point p[HX852X_MAX_POINTS];
+	unsigned count;
+	struct hx852x_point points[HX852X_MAX_POINTS];
 };
 
 void hx852x_parse(const uint8_t *buf, struct hx852x_report *r);

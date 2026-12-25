@@ -35,7 +35,7 @@ int main(void)
 	/* No fingers, as the controller sends after a lift. */
 	empty(buf);
 	hx852x_parse(buf, &r);
-	CHECK(!r.bad && r.n == 0 && !r.palm && !hx852x_follow(&r, -1));
+	CHECK(!r.bad && r.count == 0 && !r.palm && !hx852x_follow(&r, -1));
 
 	/* One finger down in slot 0, x and y over 8 bits. */
 	empty(buf);
@@ -45,19 +45,20 @@ int main(void)
 	buf[13] = 0x01;
 	seal(buf);
 	hx852x_parse(buf, &r);
-	CHECK(!r.bad && r.n == 1 && r.p[0].id == 0 && r.p[0].x == 0x123 && r.p[0].y == 0x18f);
-	CHECK(hx852x_follow(&r, -1) == &r.p[0] && hx852x_follow(&r, 0) == &r.p[0] &&
+	CHECK(!r.bad && r.count == 1 && r.points[0].id == 0 && r.points[0].x == 0x123 &&
+	      r.points[0].y == 0x18f);
+	CHECK(hx852x_follow(&r, -1) == &r.points[0] && hx852x_follow(&r, 0) == &r.points[0] &&
 	      !hx852x_follow(&r, 1));
 
 	/* A bad sum drops the report. */
 	buf[1] ^= 1;
 	hx852x_parse(buf, &r);
-	CHECK(r.bad && !r.esd && r.n == 0);
+	CHECK(r.bad && !r.esd && r.count == 0);
 
 	/* The fault report: all 0xed, in a report or a wake read. */
 	memset(buf, 0xed, sizeof buf);
 	hx852x_parse(buf, &r);
-	CHECK(r.bad && r.esd && r.n == 0);
+	CHECK(r.bad && r.esd && r.count == 0);
 	CHECK(hx852x_is_esd(buf, HX852X_WAKE_LEN) && !hx852x_is_wake(buf));
 	buf[HX852X_REPORT_LEN - 1] = 0;
 	hx852x_parse(buf, &r);
@@ -70,8 +71,8 @@ int main(void)
 	buf[13] = 0x02;
 	seal(buf);
 	hx852x_parse(buf, &r);
-	CHECK(r.n == 1 && r.p[0].id == 1 && r.p[0].x == 10 && r.p[0].y == 390);
-	CHECK(!hx852x_follow(&r, 0) && hx852x_follow(&r, 1) == &r.p[0]);
+	CHECK(r.count == 1 && r.points[0].id == 1 && r.points[0].x == 10 && r.points[0].y == 390);
+	CHECK(!hx852x_follow(&r, 0) && hx852x_follow(&r, 1) == &r.points[0]);
 
 	/* Two fingers. */
 	point(buf, 0, 200, 200);
@@ -79,7 +80,8 @@ int main(void)
 	buf[13] = 0x03;
 	seal(buf);
 	hx852x_parse(buf, &r);
-	CHECK(r.n == 2 && r.p[0].id == 0 && r.p[1].id == 1 && hx852x_follow(&r, 1) == &r.p[1]);
+	CHECK(r.count == 2 && r.points[0].id == 0 && r.points[1].id == 1 &&
+	      hx852x_follow(&r, 1) == &r.points[1]);
 
 	/* A palm: no count, the first point at 0xfa5a both ways, width 0. */
 	empty(buf);
@@ -87,7 +89,7 @@ int main(void)
 	buf[8] = 0;
 	seal(buf);
 	hx852x_parse(buf, &r);
-	CHECK(!r.bad && r.palm && r.n == 0);
+	CHECK(!r.bad && r.palm && r.count == 0);
 
 	/* The wake packet. */
 	CHECK(hx852x_is_wake((const uint8_t *)"Wake"));

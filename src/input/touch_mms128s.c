@@ -29,7 +29,7 @@
 #define QUEUE_LEN 8
 
 static volatile bool attention;
-static bool present, asleep, off, starting, loading, loaded, ta, noise;
+static bool present, asleep, off, starting, loading, loaded, cable_in, noise;
 static uint32_t start_t, load_t, loaded_t, cut_t;
 static unsigned item, mismatches, start_fails;
 static struct mms128s_follow follow;
@@ -233,9 +233,9 @@ static void start_poll(void)
 	}
 	starting = false;
 	start_fails = 0;
-	if (ta && wr(MMS128S_REG_TA, MMS128S_TA_ON))
+	if (cable_in && wr(MMS128S_REG_TA, MMS128S_TA_ON))
 		errors++;
-	if (ta && noise && wr(MMS128S_REG_NOISE, MMS128S_NOISE_ON))
+	if (cable_in && noise && wr(MMS128S_REG_NOISE, MMS128S_NOISE_ON))
 		errors++;
 	line_on(true);
 	attention = !gpio_get(GPIO_IRQ);
@@ -265,14 +265,14 @@ static void restart_poll(void)
 static void ta_poll(void)
 {
 	bool cable = batt_cable();
-	if (cable == ta)
+	if (cable == cable_in)
 		return;
 	if (wr(MMS128S_REG_TA, cable ? MMS128S_TA_ON : MMS128S_TA_OFF)) {
 		errors++;
 		fail("a failed charger write", false);
 		return;
 	}
-	ta = cable;
+	cable_in = cable;
 	if (cable && noise && wr(MMS128S_REG_NOISE, MMS128S_NOISE_ON))
 		errors++;
 	if (!cable && noise) {

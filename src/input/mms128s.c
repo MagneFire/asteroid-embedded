@@ -58,16 +58,16 @@ void mms128s_parse(const uint8_t *buf, unsigned n, struct mms128s_packet *p)
 		p->kind = MMS128S_FAULT;
 		return;
 	}
-	for (unsigned i = 0; i + MMS128S_EVENT_LEN <= n && p->n < MMS128S_MAX_EVENTS;
+	for (unsigned i = 0; i + MMS128S_EVENT_LEN <= n && p->count < MMS128S_MAX_EVENTS;
 	     i += MMS128S_EVENT_LEN) {
 		const uint8_t *b = buf + i;
 		unsigned id = b[0] & ID;
 		if (!id || id > MMS128S_MAX_EVENTS) {
 			p->kind = MMS128S_BAD_ID;
-			p->n = 0;
+			p->count = 0;
 			return;
 		}
-		p->e[p->n++] = (struct mms128s_event){
+		p->events[p->count++] = (struct mms128s_event){
 			.id = (uint8_t)(id - 1),
 			.down = b[0] & DOWN,
 			.palm = b[0] & PALM,
@@ -103,8 +103,8 @@ static void put(struct touch *out, unsigned *n, enum touch_event ev, int x, int 
 unsigned mms128s_follow(struct mms128s_follow *f, const struct mms128s_packet *p, struct touch *out)
 {
 	unsigned n = 0;
-	for (unsigned i = 0; i < p->n; i++) {
-		const struct mms128s_event *e = &p->e[i];
+	for (unsigned i = 0; i < p->count; i++) {
+		const struct mms128s_event *e = &p->events[i];
 		if (e->down)
 			f->down |= (uint16_t)(1u << e->id);
 		else

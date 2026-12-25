@@ -10,7 +10,7 @@
 struct stroke {
 	bool active, down;
 	int x0, y0, x1, y1;
-	uint32_t t0, ms, last;
+	uint32_t start_ms, duration_ms, last;
 };
 
 void stroke_start(struct stroke *s, int x0, int y0, int x1, int y1, uint32_t ms);

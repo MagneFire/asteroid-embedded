@@ -34,16 +34,17 @@ void hx852x_parse(const uint8_t *buf, struct hx852x_report *r)
 		if (!(mask & 1u << i))
 			continue;
 		const uint8_t *p = buf + 4 * i;
-		r->p[r->n++] = (struct hx852x_point){ (uint8_t)i, (uint16_t)(p[0] << 8 | p[1]),
-						      (uint16_t)(p[2] << 8 | p[3]) };
+		r->points[r->count++] = (struct hx852x_point){ (uint8_t)i,
+							       (uint16_t)(p[0] << 8 | p[1]),
+							       (uint16_t)(p[2] << 8 | p[3]) };
 	}
 }
 
 const struct hx852x_point *hx852x_follow(const struct hx852x_report *r, int id)
 {
-	for (unsigned i = 0; i < r->n; i++)
-		if (id < 0 || r->p[i].id == id)
-			return &r->p[i];
+	for (unsigned i = 0; i < r->count; i++)
+		if (id < 0 || r->points[i].id == id)
+			return &r->points[i];
 	return NULL;
 }
 

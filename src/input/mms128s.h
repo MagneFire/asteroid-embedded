@@ -63,8 +63,8 @@ struct mms128s_event {
 
 struct mms128s_packet {
 	enum mms128s_kind kind;
-	unsigned n;
-	struct mms128s_event e[MMS128S_MAX_EVENTS];
+	unsigned count;
+	struct mms128s_event events[MMS128S_MAX_EVENTS];
 };
 
 struct mms128s_follow {

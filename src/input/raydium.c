@@ -27,16 +27,17 @@ void raydium_parse(const uint8_t *status, const uint8_t *points, uint8_t palm,
 	}
 	for (unsigned i = 0; i < status[1]; i++) {
 		const uint8_t *p = points + i * RAYDIUM_POINT_LEN;
-		r->p[r->n++] = (struct raydium_point){ p[0],        le16(p + 1), le16(p + 3),
-						       le16(p + 5), le16(p + 7), le16(p + 9) };
+		r->points[r->count++] = (struct raydium_point){ p[0],        le16(p + 1),
+								le16(p + 3), le16(p + 5),
+								le16(p + 7), le16(p + 9) };
 	}
 }
 
 const struct raydium_point *raydium_follow(const struct raydium_report *r, int id)
 {
-	for (unsigned i = 0; i < r->n; i++)
-		if (id < 0 || r->p[i].id == id)
-			return &r->p[i];
+	for (unsigned i = 0; i < r->count; i++)
+		if (id < 0 || r->points[i].id == id)
+			return &r->points[i];
 	return NULL;
 }
 

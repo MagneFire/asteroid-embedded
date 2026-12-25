@@ -78,7 +78,7 @@ static void push(const struct touch *t)
 	if (next == q_tail)
 		return;
 	queue[q_head] = *t;
-	queue[q_head].ms = time_ms();
+	queue[q_head].time_ms = time_ms();
 	barrier();
 	q_head = next;
 }
@@ -106,9 +106,9 @@ static void rearm(void)
 
 static void gesture_report(const struct raydium_report *r)
 {
-	if (!r->bad && r->n) {
-		last_x = raydium_scale(r->p[0].x, SPAN_W, fb.width);
-		last_y = raydium_scale(r->p[0].y, SPAN_H, fb.height);
+	if (!r->bad && r->count) {
+		last_x = raydium_scale(r->points[0].x, SPAN_W, fb.width);
+		last_y = raydium_scale(r->points[0].y, SPAN_H, fb.height);
 	}
 }
 
@@ -370,7 +370,7 @@ static uint32_t raydium_next_ms(void)
 static struct {
 	bool active, down;
 	int x0, y0, x1, y1;
-	uint32_t t0, ms, last;
+	uint32_t start_ms, duration_ms, last;
 } fake;
 
 static void raydium_inject(int x0, int y0, int x1, int y1, uint32_t ms)
@@ -379,7 +379,7 @@ static void raydium_inject(int x0, int y0, int x1, int y1, uint32_t ms)
 	fake.y0 = y0;
 	fake.x1 = x1;
 	fake.y1 = y1;
-	fake.ms = ms ? ms : 1;
+	fake.duration_ms = ms ? ms : 1;
 	fake.down = false;
 	fake.active = true;
 }
@@ -390,12 +390,12 @@ static void fake_poll(void)
 	struct touch t = { TOUCH_DOWN, fake.x0, fake.y0, true, 0 };
 	if (!fake.down) {
 		fake.down = true;
-		fake.t0 = fake.last = now;
-	} else if (now - fake.t0 >= fake.ms) {
+		fake.start_ms = fake.last = now;
+	} else if (now - fake.start_ms >= fake.duration_ms) {
 		t = (struct touch){ TOUCH_UP, fake.x1, fake.y1, false, 0 };
 		fake.active = false;
 	} else if (now - fake.last >= 16) {
-		int32_t f = (int32_t)((now - fake.t0) * 1024 / fake.ms);
+		int32_t f = (int32_t)((now - fake.start_ms) * 1024 / fake.duration_ms);
 		t = (struct touch){ TOUCH_MOVE, fake.x0 + (fake.x1 - fake.x0) * f / 1024,
 				    fake.y0 + (fake.y1 - fake.y0) * f / 1024, true, 0 };
 		fake.last = now;
