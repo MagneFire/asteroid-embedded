@@ -160,6 +160,7 @@ host_test(snshub BUILTINS SOURCES src/sensors/hub_snshub.c src/companion/wire.c 
 host_test(apollo3_timer SOC apollo3 MMIO SOURCES src/soc/apollo3/timer.c)
 host_test(apollo3_sleep SOC apollo3 MMIO SOURCES src/soc/apollo3/sleep.c src/soc/apollo3/gpio.c src/sched.c)
 host_test(apollo3_fault SOC apollo3 MMIO SOURCES src/storage/kv.c src/lib/crc32.c)
+host_test(apollo3_iom SOC apollo3 MMIO SOURCES src/soc/apollo3/iom.c)
 host_test(swdwake SOC apollo3 MMIO SOURCES src/soc/apollo3/swdwake.c src/sched.c)
 host_test(tma525 SOURCES src/input/tma525_proto.c)
 host_test(stroke SOURCES src/input/stroke.c)

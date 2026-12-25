@@ -179,6 +179,14 @@ int iom_spi_write_start(unsigned bus, unsigned chip_select, const void *data, un
 			bool cont);
 bool iom_spi_busy(unsigned bus);
 int iom_spi_wait(unsigned bus);
+/* Writes that the IOM runs on its own: a command byte with the D/C line
+ * low, then its data with it high. The D/C line is the select dc_select.
+ * Data of more than 4 bytes must stay until iom_spi_wait. */
+#define QUEUE_WRITES 4
+int iom_queue_write(unsigned bus, unsigned chip_select, uint8_t cmd, const void *data,
+		    unsigned len);
+int iom_queue_run(unsigned bus, unsigned dc_select);
+void iom_queue_drop(void);
 /* Powers an IOM down; iom_spi_init or i2c_init starts it again. */
 void iom_stop(unsigned bus);
 

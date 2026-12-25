@@ -3,7 +3,8 @@
  * bytes sent ahead of it (the register of an I2C read, which gives the
  * repeated start), the chip select and whether to hold the bus after.
  * Small transfers go through the FIFO by hand; iom_spi_write_start lets DMA
- * feed a long write. */
+ * feed a long write, and the command queue runs a list of writes. */
+#include <string.h>
 #include "asteroid.h"
 
 #define IOM(n, off) (IOM_BASE(n) + (off))
@@ -25,6 +26,9 @@
 #define DMATOTCOUNT 0x288
 #define DMATARGADDR 0x28c
 #define DMASTAT     0x290
+#define CQCFG       0x294
+#define CQADDR      0x298
+#define CQPAUSEEN   0x2a8
 #define STATUS      0x2b4
 #define MSPICFG     0x300
 #define MI2CCFG     0x400
@@ -42,6 +46,10 @@
 #define INT_CMDCMP       BIT(0)
 #define INT_NAK          BIT(4)
 #define INT_ERRORS       (BIT(2) | BIT(3) | BIT(4) | BIT(5) | BIT(6) | BIT(9) | BIT(11))
+#define INT_QUEUE_ERRORS (BIT(5) | BIT(6) | BIT(11) | BIT(14))
+#define DCX_EN           BIT(4)
+#define DCX_CE(n)        BIT(n)
+#define CQ_EN            BIT(0)
 #define FIFORSTN         BIT(1)
 #define MSPI_SPOL        BIT(0)
 #define MSPI_SPHA        BIT(1)
@@ -62,7 +70,7 @@
 #define BUSES            6
 
 struct bus {
-	bool on, spi, dma;
+	bool on, spi, dma, queued;
 	uint32_t timeout_us, errors, naks;
 	/* An I2C transfer started with i2c_start, done on the next poll. */
 	i2c_done_fn done;
@@ -70,6 +78,19 @@ struct bus {
 	int result;
 };
 static struct bus buses[BUSES];
+
+#define QUEUE_PAIRS (QUEUE_WRITES * 5 + 1)
+
+/* Pairs of a register's address and its value: the IOM holds each back
+ * until the transfer before it is done. */
+struct queue {
+	volatile uint32_t pairs[QUEUE_PAIRS][2];
+	uint8_t params[QUEUE_WRITES][4];
+	unsigned count, writes;
+};
+
+static struct queue queues[2];
+static unsigned filling;
 
 void periph_power(uint32_t bits, bool on)
 {
@@ -84,6 +105,12 @@ void periph_power(uint32_t bits, bool on)
 static bool idle(unsigned n)
 {
 	return (readl(IOM(n, STATUS)) & (STATUS_IDLE | STATUS_CMDACT)) == STATUS_IDLE;
+}
+
+/* The master is idle for a moment between two of the queue's writes. */
+static bool queue_runs(unsigned bus)
+{
+	return buses[bus].queued && (readl(IOM(bus, CQCFG)) & CQ_EN);
 }
 
 static int wait_idle(unsigned n, uint32_t us)
@@ -347,9 +374,60 @@ int iom_spi_write_start(unsigned n, unsigned cs, const void *p, unsigned len, bo
 	return 0;
 }
 
+static void queue_pair(struct queue *queue, uint32_t reg, uint32_t value)
+{
+	queue->pairs[queue->count][0] = reg;
+	queue->pairs[queue->count++][1] = value;
+}
+
+int iom_queue_write(unsigned bus, unsigned chip_select, uint8_t cmd, const void *data, unsigned len)
+{
+	struct queue *queue = &queues[filling];
+	if (!len || len > MAX_TSIZE || queue->writes == QUEUE_WRITES)
+		return -1;
+	if (len <= sizeof queue->params[0])
+		data = memcpy(queue->params[queue->writes], data, len);
+	queue->writes++;
+	queue_pair(queue, IOM(bus, DMACFG), 0);
+	queue_pair(queue, IOM(bus, DMATOTCOUNT), len);
+	queue_pair(queue, IOM(bus, DMATARGADDR), (uint32_t)(uintptr_t)data);
+	queue_pair(queue, IOM(bus, DMACFG), DMA_HIGH | DMA_M2P | DMA_EN);
+	queue_pair(queue, IOM(bus, CMD),
+		   CMD_WRITE | CMD_TSIZE(len) | CMD_CS(chip_select) | CMD_OFFSETCNT(1) |
+			   CMD_OFFSETLO(cmd));
+	return 0;
+}
+
+void iom_queue_drop(void)
+{
+	queues[filling].count = queues[filling].writes = 0;
+}
+
+int iom_queue_run(unsigned bus, unsigned dc_select)
+{
+	struct queue *queue = &queues[filling];
+	if (bus >= BUSES || !buses[bus].spi || !queue->count || iom_spi_wait(bus)) {
+		iom_queue_drop();
+		return -1;
+	}
+	queue_pair(queue, IOM(bus, CQCFG), 0);
+	writel(0, IOM(bus, DMACFG));
+	writel(~0u, IOM(bus, INTCLR));
+	writel(0, IOM(bus, OFFSETHI));
+	writel(DCX_EN | DCX_CE(dc_select), IOM(bus, DCX));
+	writel(0, IOM(bus, CQPAUSEEN));
+	writel((uint32_t)(uintptr_t)queue->pairs, IOM(bus, CQADDR));
+	buses[bus].dma = buses[bus].queued = true;
+	barrier();
+	writel(CQ_EN, IOM(bus, CQCFG));
+	filling ^= 1;
+	iom_queue_drop();
+	return 0;
+}
+
 bool iom_spi_busy(unsigned n)
 {
-	return n < BUSES && buses[n].dma && !idle(n);
+	return n < BUSES && buses[n].dma && (queue_runs(n) || !idle(n));
 }
 
 void iom_stop(unsigned n)
@@ -362,11 +440,29 @@ void iom_stop(unsigned n)
 	periph_power(PWR_IOM(n), false);
 }
 
+static int queue_wait(unsigned bus)
+{
+	uint32_t start_us = time_us();
+	int ret = 0;
+	while (!ret && queue_runs(bus)) {
+		if ((readl(IOM(bus, INTSTAT)) & INT_QUEUE_ERRORS) || time_us() - start_us > 100000)
+			ret = -1;
+	}
+	writel(0, IOM(bus, CQCFG));
+	buses[bus].queued = false;
+	if (!ret)
+		ret = wait_idle(bus, 100000);
+	if (readl(IOM(bus, INTSTAT)) & INT_QUEUE_ERRORS)
+		ret = -1;
+	writel(0, IOM(bus, DCX));
+	return ret;
+}
+
 int iom_spi_wait(unsigned n)
 {
 	if (n >= BUSES || !buses[n].dma)
 		return 0;
-	int ret = wait_idle(n, 100000);
+	int ret = buses[n].queued ? queue_wait(n) : wait_idle(n, 100000);
 	buses[n].dma = false;
 	uint32_t err = readl(IOM(n, DMASTAT)) & DMASTAT_ERR;
 	writel(0, IOM(n, DMACFG));
