@@ -12,7 +12,7 @@
 #include "calc.h"
 
 static char text[CALC_MAX + 16] = "0", previous[CALC_MAX + 16], shown[64];
-static int op = -1, last_key = -1;
+static int pending_op = -1, last_key = -1;
 
 static const double pow10_tab[] = {
 	1e0,  1e1,  1e2,  1e3,  1e4,  1e5,  1e6,  1e7,  1e8,  1e9,  1e10, 1e11,
@@ -243,7 +243,7 @@ void calc_reset(void)
 {
 	strcpy(text, "0");
 	previous[0] = 0;
-	op = -1;
+	pending_op = -1;
 	last_key = -1;
 	update_shown();
 }
@@ -286,22 +286,22 @@ void calc_key(int key)
 		return;
 	}
 	double cur = calc_parse(text), prev = calc_parse(previous);
-	if (op == UI_CALC_ADD)
+	if (pending_op == UI_CALC_ADD)
 		set_number(round13(cur + prev));
-	else if (op == UI_CALC_SUBTRACT)
+	else if (pending_op == UI_CALC_SUBTRACT)
 		set_number(round13(prev - cur));
-	else if (op == UI_CALC_MULTIPLY)
+	else if (pending_op == UI_CALC_MULTIPLY)
 		set_number(round13(prev * cur));
-	else if (op == UI_CALC_DIVIDE)
+	else if (pending_op == UI_CALC_DIVIDE)
 		set_number(round13(prev / cur));
 	if (key >= UI_CALC_ADD && key <= UI_CALC_DIVIDE) {
-		op = key;
+		pending_op = key;
 		strcpy(previous, text);
 		text[0] = 0;
 		update_shown();
 		return;
 	}
-	op = -1;
+	pending_op = -1;
 	previous[0] = 0;
 	if (key == UI_CALC_BACK) {
 		len = strlen(text);

@@ -23,7 +23,7 @@ struct note_op {
 
 struct note_list {
 	uint32_t seq[NOTIFY_MAX];
-	unsigned n;
+	unsigned count;
 };
 
 bool note_list_next(struct note_list *shown, const uint32_t *seq, unsigned n, struct note_op *op);

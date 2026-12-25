@@ -215,8 +215,8 @@ void jpeg_begin(struct jpeg *j, const uint32_t *xrgb, uint32_t width, uint32_t h
 	j->size = size;
 	quality = quality < 1 ? 1 : quality > 100 ? 100 : quality;
 	uint8_t qy[64], qc[64];
-	scale_table(qy, j->fy, q_luma, quality);
-	scale_table(qc, j->fc, q_chroma, quality);
+	scale_table(qy, j->luma_scale, q_luma, quality);
+	scale_table(qc, j->chroma_scale, q_chroma, quality);
 	static const uint8_t head[] = {
 		0xff, 0xd8, 0xff, 0xe0, 0, 16, 'J', 'F', 'I',  'F',  0, 1,
 		1,    0,    0,    1,    0, 1,  0,   0,   0xff, 0xdb, 0, 132
@@ -283,9 +283,9 @@ bool jpeg_step(struct jpeg *j)
 			}
 		}
 		for (unsigned i = 0; i < 4; i++)
-			block(j, y[i], j->fy, &j->dc[0], &dc_luma, &ac_luma);
-		block(j, cb, j->fc, &j->dc[1], &dc_chroma, &ac_chroma);
-		block(j, cr, j->fc, &j->dc[2], &dc_chroma, &ac_chroma);
+			block(j, y[i], j->luma_scale, &j->dc[0], &dc_luma, &ac_luma);
+		block(j, cb, j->chroma_scale, &j->dc[1], &dc_chroma, &ac_chroma);
+		block(j, cr, j->chroma_scale, &j->dc[2], &dc_chroma, &ac_chroma);
 	}
 	if (++j->row * 16 < j->height)
 		return false;

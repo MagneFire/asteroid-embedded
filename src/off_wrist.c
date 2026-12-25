@@ -8,7 +8,7 @@
 
 void off_wrist_init(struct off_wrist *s, uint32_t now)
 {
-	*s = (struct off_wrist){ .still_since = now, .hw = -1 };
+	*s = (struct off_wrist){ .still_since = now, .sensor_worn = -1 };
 }
 
 void off_wrist_activity(struct off_wrist *s, uint32_t now)
@@ -27,7 +27,7 @@ static uint32_t since(uint32_t t, uint32_t now)
 
 static bool hw_off(const struct off_wrist *s, uint32_t now)
 {
-	return s->hw == 0 && since(s->hw_since, now) >= OFF_WRIST_HW_MS;
+	return s->sensor_worn == 0 && since(s->hw_since, now) >= OFF_WRIST_HW_MS;
 }
 
 static uint32_t left(uint32_t t, uint32_t ms, uint32_t now)
@@ -50,7 +50,7 @@ void off_wrist_steps(struct off_wrist *s, uint32_t steps, uint32_t now)
 	if (steps == UINT32_MAX)
 		return;
 	if (s->have_steps && steps != s->steps) {
-		if (s->hw == 0)
+		if (s->sensor_worn == 0)
 			s->hw_since = now;
 		off_wrist_activity(s, now);
 	}
@@ -102,11 +102,11 @@ bool off_wrist_accel(struct off_wrist *s, const int16_t v[3], uint32_t now)
 
 void off_wrist_hw(struct off_wrist *s, int on_wrist, uint32_t now)
 {
-	if (on_wrist == 1 && s->hw != 1)
+	if (on_wrist == 1 && s->sensor_worn != 1)
 		off_wrist_activity(s, now);
-	if (on_wrist == 0 && s->hw != 0)
+	if (on_wrist == 0 && s->sensor_worn != 0)
 		s->hw_since = now;
-	s->hw = on_wrist < 0 ? -1 : on_wrist > 0;
+	s->sensor_worn = on_wrist < 0 ? -1 : on_wrist > 0;
 }
 
 void off_wrist_no_contact(struct off_wrist *s, uint32_t now)
@@ -134,7 +134,7 @@ enum off_wrist_state off_wrist_step(struct off_wrist *s, bool enabled, bool awak
 		deep_ms = idle_ms;
 	uint32_t still = since(s->still_since, now);
 	enum off_wrist_state want;
-	if (s->hw == 1) {
+	if (s->sensor_worn == 1) {
 		want = still >= deep_ms ? OFF_WRIST_IDLE : OFF_WRIST_ACTIVE;
 	} else {
 		want = still >= deep_ms                ? OFF_WRIST_DEEP :
@@ -155,12 +155,12 @@ uint32_t off_wrist_next_ms(const struct off_wrist *s, bool enabled, bool awake, 
 		return UINT32_MAX;
 	if (deep_ms < idle_ms)
 		deep_ms = idle_ms;
-	if (s->hw == 1)
+	if (s->sensor_worn == 1)
 		return s->state == OFF_WRIST_ACTIVE ? left(s->still_since, deep_ms, now) :
 						      UINT32_MAX;
 	uint32_t next = left(s->still_since,
 			     s->state == OFF_WRIST_IDLE ? deep_ms : idle_after(s, idle_ms), now);
-	if (s->state == OFF_WRIST_ACTIVE && s->hw == 0) {
+	if (s->state == OFF_WRIST_ACTIVE && s->sensor_worn == 0) {
 		uint32_t hw = left(s->hw_since, OFF_WRIST_HW_MS, now);
 		if (hw < next)
 			next = hw;

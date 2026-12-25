@@ -276,7 +276,7 @@ static bool steps_flush_run(uint32_t now)
 static void tasks_init(uint32_t now)
 {
 	static const struct {
-		struct sched_task *t;
+		struct sched_task *task;
 		const char *name;
 		bool (*run)(uint32_t);
 	} list[] = {
@@ -289,11 +289,11 @@ static void tasks_init(uint32_t now)
 	};
 
 	for (unsigned i = 0; i < ARRAY_SIZE(list); i++) {
-		list[i].t->name = list[i].name;
-		list[i].t->run = list[i].run;
-		list[i].t->lazy = true;
-		sched_add(list[i].t);
-		sched_at(list[i].t, now);
+		list[i].task->name = list[i].name;
+		list[i].task->run = list[i].run;
+		list[i].task->lazy = true;
+		sched_add(list[i].task);
+		sched_at(list[i].task, now);
 	}
 	start_task.name = "start";
 	start_task.run = start_run;

@@ -33,35 +33,35 @@ static const char *tenths(int32_t ua, char *s)
  * minutes old while asleep, so the line says how old it is. */
 static const char *current(bool now_too)
 {
-	static char s[64];
+	static char text[64];
 	char avg[16];
 	if (!batt_ua_aged()) {
 		if (now_too)
-			snprintf(s, sizeof s, "battery %ld mA, %s mA average", batt_ua() / 1000,
-				 tenths(batt_avg_ua(), avg));
+			snprintf(text, sizeof text, "battery %ld mA, %s mA average",
+				 batt_ua() / 1000, tenths(batt_avg_ua(), avg));
 		else
-			snprintf(s, sizeof s, "%s mA average", tenths(batt_avg_ua(), avg));
+			snprintf(text, sizeof text, "%s mA average", tenths(batt_avg_ua(), avg));
 	} else if (batt_ua_age_ms() == UINT32_MAX) {
-		snprintf(s, sizeof s, "no battery current yet");
+		snprintf(text, sizeof text, "no battery current yet");
 	} else {
-		snprintf(s, sizeof s, "battery %ld mA read %lu s ago", batt_ua() / 1000,
+		snprintf(text, sizeof text, "battery %ld mA read %lu s ago", batt_ua() / 1000,
 			 batt_ua_age_ms() / 1000);
 	}
-	return s;
+	return text;
 }
 
 /* How long the root clock ran in the deep idle since the last line,
  * where the SoC counts it. */
 static const char *root_on(void)
 {
-	static char s[24];
-	s[0] = 0;
+	static char text[24];
+	text[0] = 0;
 #ifdef SOC_ROOT_ON
 	uint32_t t = cpu_idle_root_on();
 	if (t != UINT32_MAX)
-		snprintf(s, sizeof s, ", root on %lu.%lu%%", t / 10, t % 10);
+		snprintf(text, sizeof text, ", root on %lu.%lu%%", t / 10, t % 10);
 #endif
-	return s;
+	return text;
 }
 
 static void asleep_line(uint32_t now)

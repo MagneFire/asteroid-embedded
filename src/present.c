@@ -105,14 +105,17 @@ void present_workout(void)
 
 void present_heart_log(void)
 {
-	static uint32_t t[HRLOG_SAMPLES];
-	static uint16_t x[HRLOG_SAMPLES];
+	static uint32_t times[HRLOG_SAMPLES];
+	static uint16_t positions[HRLOG_SAMPLES];
 	static uint8_t bpm[HRLOG_SAMPLES];
 	uint32_t rtc = rtc_read();
-	unsigned n = hrlog_get(rtc > SECS_PER_DAY ? rtc - SECS_PER_DAY : 0, t, bpm, HRLOG_SAMPLES);
+	unsigned n =
+		hrlog_get(rtc > SECS_PER_DAY ? rtc - SECS_PER_DAY : 0, times, bpm, HRLOG_SAMPLES);
 	for (unsigned i = 0; i < n; i++)
-		x[i] = t[i] > rtc ? 1000 : (uint16_t)(1000 - (rtc - t[i]) * 1000 / SECS_PER_DAY);
-	ui_set_heart_log(x, bpm, n);
+		positions[i] = times[i] > rtc ?
+				       1000 :
+				       (uint16_t)(1000 - (rtc - times[i]) * 1000 / SECS_PER_DAY);
+	ui_set_heart_log(positions, bpm, n);
 }
 
 void present_settings(void)

@@ -71,17 +71,19 @@ static void load_timer(void)
 
 static void load_stopwatch(void)
 {
-	static struct saved_stopwatch v;
-	int n = kv_get(KV_STOPWATCH, &v, sizeof v);
+	static struct saved_stopwatch saved;
+	int n = kv_get(KV_STOPWATCH, &saved, sizeof saved);
 	unsigned head = offsetof(struct saved_stopwatch, lap_ms);
-	if (n < (int)head || v.laps > LAPS || n != (int)(head + v.laps * sizeof v.lap_ms[0]))
+	if (n < (int)head || saved.laps > LAPS ||
+	    n != (int)(head + saved.laps * sizeof saved.lap_ms[0]))
 		return;
 	uint32_t rtc = rtc_read();
-	sw_acc = v.acc_ms + (v.running && rtc > v.start_rtc ? (rtc - v.start_rtc) * 1000 : 0);
-	sw_running = v.running;
+	sw_acc = saved.acc_ms +
+		 (saved.running && rtc > saved.start_rtc ? (rtc - saved.start_rtc) * 1000 : 0);
+	sw_running = saved.running;
 	sw_start = time_ms();
-	memcpy(lap_ms, v.lap_ms, v.laps * sizeof lap_ms[0]);
-	laps = v.laps;
+	memcpy(lap_ms, saved.lap_ms, saved.laps * sizeof lap_ms[0]);
+	laps = saved.laps;
 }
 
 static void restore(void)

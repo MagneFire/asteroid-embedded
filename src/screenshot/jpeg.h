@@ -14,7 +14,7 @@ struct jpeg {
 	uint32_t size, len, row, bits, nbits;
 	int dc[3];
 	bool overflow;
-	float fy[64], fc[64];
+	float luma_scale[64], chroma_scale[64];
 };
 
 void jpeg_begin(struct jpeg *j, const uint32_t *xrgb, uint32_t width, uint32_t height,

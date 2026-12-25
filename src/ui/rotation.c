@@ -89,9 +89,9 @@ void rotation_turn(uint32_t now, float *c, float *s)
 	float sr = r * (1.0f - r2 / 6.0f * (1.0f - r2 / 20.0f * (1.0f - r2 / 42.0f)));
 	float cr =
 		1.0f - r2 / 2.0f * (1.0f - r2 / 12.0f * (1.0f - r2 / 30.0f * (1.0f - r2 / 56.0f)));
-	static const int qc[4] = { 1, 0, -1, 0 }, qs[4] = { 0, 1, 0, -1 };
-	*c = cr * qc[q & 3] - sr * qs[q & 3];
-	*s = sr * qc[q & 3] + cr * qs[q & 3];
+	static const int quarter_cos[4] = { 1, 0, -1, 0 }, quarter_sin[4] = { 0, 1, 0, -1 };
+	*c = cr * quarter_cos[q & 3] - sr * quarter_sin[q & 3];
+	*s = sr * quarter_cos[q & 3] + cr * quarter_sin[q & 3];
 }
 
 void rotation_touch(int *x, int *y)

@@ -180,7 +180,7 @@ static void wear(void)
 {
 	struct off_wrist s;
 	off_wrist_init(&s, 0);
-	CHECK(s.hw == -1);
+	CHECK(s.sensor_worn == -1);
 	off_wrist_hw(&s, -1, 100);
 	CHECK(asleep(&s, 200) == OFF_WRIST_ACTIVE);
 	off_wrist_hw(&s, 0, 1000);

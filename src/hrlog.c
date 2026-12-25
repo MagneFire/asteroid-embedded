@@ -12,7 +12,7 @@
 
 static struct saved {
 	uint16_t next, count;
-	uint32_t t[HRLOG_SAMPLES];
+	uint32_t times[HRLOG_SAMPLES];
 	uint8_t bpm[HRLOG_SAMPLES];
 } saved;
 
@@ -33,7 +33,7 @@ void hrlog_init(void)
 
 static void put(uint32_t rtc, uint32_t bpm)
 {
-	saved.t[saved.next] = rtc;
+	saved.times[saved.next] = rtc;
 	saved.bpm[saved.next] = bpm > 255 ? 255 : (uint8_t)bpm;
 	saved.next = (saved.next + 1) % HRLOG_SAMPLES;
 	if (saved.count < HRLOG_SAMPLES)
@@ -48,7 +48,7 @@ static void record(uint32_t rtc, uint32_t bpm)
 
 uint32_t hrlog_last(void)
 {
-	return saved.count ? saved.t[(saved.next + HRLOG_SAMPLES - 1) % HRLOG_SAMPLES] : 0;
+	return saved.count ? saved.times[(saved.next + HRLOG_SAMPLES - 1) % HRLOG_SAMPLES] : 0;
 }
 
 void hrlog_add(const uint32_t *t, const uint8_t *bpm, unsigned n)
@@ -138,9 +138,9 @@ unsigned hrlog_get(uint32_t since, uint32_t *t, uint8_t *bpm, unsigned max)
 	unsigned n = 0;
 	for (unsigned i = 0; i < saved.count && n < max; i++) {
 		unsigned k = (saved.next + HRLOG_SAMPLES - saved.count + i) % HRLOG_SAMPLES;
-		if (saved.t[k] < since)
+		if (saved.times[k] < since)
 			continue;
-		t[n] = saved.t[k];
+		t[n] = saved.times[k];
 		bpm[n++] = saved.bpm[k];
 	}
 	return n;

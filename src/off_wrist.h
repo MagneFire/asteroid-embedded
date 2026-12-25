@@ -48,7 +48,7 @@ struct off_wrist {
 	 * it over. */
 	bool no_contact;
 	/* -1 without a wear sensor, else whether it finds the watch worn. */
-	int hw;
+	int sensor_worn;
 	/* The sample movement is measured from, the last one, and how far
 	 * that was from it in thousandths. */
 	int16_t ref[3], last[3];

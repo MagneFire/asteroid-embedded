@@ -1,7 +1,7 @@
-/* Screen stack geometry and gestures. The watchface's origin (fx, fy) is
+/* Screen stack geometry and gestures. The watchface's origin (face_x, face_y) is
  * the single state the layout follows: at rest it is (0, 0) on the
- * watchface, (W, 0) with the notifications on screen, (-W, 0) for
- * Today, (0, -H) for the launcher and (0, H) for the quick settings; the
+ * watchface, (screen_w, 0) with the notifications on screen, (-screen_w, 0) for
+ * Today, (0, -screen_h) for the launcher and (0, screen_h) for the quick settings; the
  * side screens sit one screen away from the watchface. An open app lies
  * over all of them, sliding in from the right and fading in over
  * APP_FADE_MS when opened; dragged from the top edge, or from the left
@@ -76,14 +76,14 @@ static int target = -1;
 static void (*open_page)(int app);
 static const uint32_t *layers;
 static uint32_t layer_px;
-static int W, H, fx, fy, from_x, from_y, off, from_off, peek;
+static int screen_w, screen_h, face_x, face_y, from_x, from_y, off, from_off, peek;
 static unsigned screen, gesture;
 static bool animating, dragging, horizontal, app_open, app_closing, app_top, peeking, peek_back,
 	opening, modal_down;
 static uint32_t app_t0, slept_t;
 static int down_x, down_y, prev_x, prev_y, moves, depth;
 static uint32_t anim_t0, fade_t;
-static float fade, vx, vy;
+static float fade, speed_x, speed_y;
 
 static struct {
 	int x0, x1;
@@ -93,12 +93,12 @@ static bool has[UI_PANELS];
 
 static int rest_x(unsigned s)
 {
-	return s == UI_PANEL_LEFT ? W : s == UI_PANEL_RIGHT ? -W : 0;
+	return s == UI_PANEL_LEFT ? screen_w : s == UI_PANEL_RIGHT ? -screen_w : 0;
 }
 
 static int rest_y(unsigned s)
 {
-	return s == UI_PANEL_BOTTOM ? -H : s == UI_PANEL_TOP ? H : 0;
+	return s == UI_PANEL_BOTTOM ? -screen_h : s == UI_PANEL_TOP ? screen_h : 0;
 }
 
 static int clampi(int v, int lo, int hi)
@@ -128,10 +128,10 @@ void stack_set_chin(int px)
 
 void stack_init(uint32_t width, uint32_t height, const uint32_t *layer_base, uint32_t panel_px)
 {
-	W = width;
-	H = height;
-	edge_px = W / 10;
-	ind_dim = (float)(W < H ? W : H);
+	screen_w = width;
+	screen_h = height;
+	edge_px = screen_w / 10;
+	ind_dim = (float)(screen_w < screen_h ? screen_w : screen_h);
 	layers = layer_base;
 	layer_px = panel_px;
 	for (unsigned p = 0; p < UI_PANELS; p++)
@@ -176,7 +176,7 @@ void stack_home(void)
 {
 	drop_touch();
 	screen = UI_PANEL_FACE;
-	fx = fy = 0;
+	face_x = face_y = 0;
 	if (peeking)
 		ui_app_peek_end(false);
 	if (app_open)
@@ -208,8 +208,8 @@ void stack_wake(uint32_t now_ms)
 static void app_under(void)
 {
 	screen = app_top || !has[UI_PANEL_BOTTOM] ? UI_PANEL_FACE : UI_PANEL_BOTTOM;
-	fx = rest_x(screen);
-	fy = rest_y(screen);
+	face_x = rest_x(screen);
+	face_y = rest_y(screen);
 }
 
 /* The app moves back to rest, or (close) away and onto the screen below
@@ -233,7 +233,7 @@ void stack_open_app(void)
 {
 	app_open = opening = true;
 	app_closing = app_top = false;
-	off = W;
+	off = screen_w;
 	depth = 0;
 	app_t0 = time_ms();
 	for (unsigned i = 0; i < n_pages; i++)
@@ -245,7 +245,8 @@ void stack_open_app(void)
 static float app_alpha(void)
 {
 	uint32_t t = time_ms() - app_t0;
-	float a = t >= APP_FADE_MS ? 1.0f : (float)t / APP_FADE_MS, size = app_top ? H : W;
+	float a = t >= APP_FADE_MS ? 1.0f : (float)t / APP_FADE_MS,
+	      size = app_top ? screen_h : screen_w;
 	float b = (size - 2.0f * off) / size;
 	if (opening)
 		return a;
@@ -267,7 +268,7 @@ void stack_scroll(int dy, int steps)
 	unsigned p = stack_panel();
 	if (!ui_modal() && (scrolls[p] || (steps && p == UI_PANEL_TOP)) && !stack_moving() &&
 	    gesture == IDLE)
-		ui_scroll(p, W / 2, H / 2, dy, steps);
+		ui_scroll(p, screen_w / 2, screen_h / 2, dy, steps);
 }
 
 unsigned stack_page(unsigned *count, int *next)
@@ -289,17 +290,17 @@ bool stack_app_still(void)
 
 void stack_offset(int *x, int *y)
 {
-	*x = fx;
-	*y = fy;
+	*x = face_x;
+	*y = face_y;
 }
 
 static void slide_to(unsigned s)
 {
 	screen = s;
-	from_x = fx;
-	from_y = fy;
+	from_x = face_x;
+	from_y = face_y;
 	anim_t0 = time_ms();
-	animating = fx != rest_x(s) || fy != rest_y(s);
+	animating = face_x != rest_x(s) || face_y != rest_y(s);
 	dragging = false;
 }
 
@@ -332,28 +333,29 @@ static void drag(int dx, int dy)
 		dx = 0;
 	switch (screen) {
 	case UI_PANEL_FACE:
-		dx = clampi(dx, has[UI_PANEL_RIGHT] ? -W : 0, has[UI_PANEL_LEFT] ? W : 0);
-		dy = clampi(dy, has[UI_PANEL_BOTTOM] || n_pages ? -H : 0,
-			    has[UI_PANEL_TOP] ? H : 0);
+		dx = clampi(dx, has[UI_PANEL_RIGHT] ? -screen_w : 0,
+			    has[UI_PANEL_LEFT] ? screen_w : 0);
+		dy = clampi(dy, has[UI_PANEL_BOTTOM] || n_pages ? -screen_h : 0,
+			    has[UI_PANEL_TOP] ? screen_h : 0);
 		break;
 	case UI_PANEL_TOP:
 		dx = 0;
-		dy = clampi(dy, -H, 0);
+		dy = clampi(dy, -screen_h, 0);
 		break;
 	case UI_PANEL_LEFT:
-		dx = clampi(dx, -W, 0);
+		dx = clampi(dx, -screen_w, 0);
 		dy = 0;
 		break;
 	case UI_PANEL_RIGHT:
-		dx = clampi(dx, 0, W);
+		dx = clampi(dx, 0, screen_w);
 		dy = 0;
 		break;
 	default:
 		dx = 0;
-		dy = clampi(dy, 0, H);
+		dy = clampi(dy, 0, screen_h);
 	}
-	fx = rest_x(screen) + dx;
-	fy = rest_y(screen) + dy;
+	face_x = rest_x(screen) + dx;
+	face_y = rest_y(screen) + dy;
 	animating = false;
 	dragging = true;
 }
@@ -375,8 +377,8 @@ static bool launcher_scroll(int dx, int dy)
 	if (launcher == 6) {
 		if (ui_launcher_edges() & 32)
 			return false;
-		int x = down_x - W / 2, y = down_y - H / 2, r2 = x * x + y * y, lo = W * 24 / 100,
-		    hi = W * 47 / 100;
+		int x = down_x - screen_w / 2, y = down_y - screen_h / 2, r2 = x * x + y * y,
+		    lo = screen_w * 24 / 100, hi = screen_w * 47 / 100;
 		return r2 > lo * lo && r2 < hi * hi;
 	}
 	if (absi(dx) > absi(dy))
@@ -386,9 +388,10 @@ static bool launcher_scroll(int dx, int dy)
 
 static void release(void)
 {
-	int x = fx - rest_x(screen), y = fy - rest_y(screen), d = horizontal ? x : y;
-	float v = horizontal ? vx : vy;
-	bool half = absi(d) * 2 > (horizontal ? W : H) && (horizontal || (d > 0) == (v > 0));
+	int x = face_x - rest_x(screen), y = face_y - rest_y(screen), d = horizontal ? x : y;
+	float v = horizontal ? speed_x : speed_y;
+	bool half = absi(d) * 2 > (horizontal ? screen_w : screen_h) &&
+		    (horizontal || (d > 0) == (v > 0));
 	bool flick = (v > FLICK_PX && d > 0) || (v < -FLICK_PX && d < 0);
 	if (half || flick)
 		swipe(horizontal ? (x > 0 ? RIGHT : LEFT) : (y < 0 ? UP : DOWN));
@@ -413,22 +416,22 @@ static void touch_app(int kind, int x, int y, int dx, int dy, bool far)
 	case UI_TOUCH_DOWN:
 		from_left = x < edge_px;
 		from_top = y < edge_px;
-		from_side = from_left || x >= W - edge_px;
+		from_side = from_left || x >= screen_w - edge_px;
 		ui_touch(UI_PANEL_APP, kind, x, y);
 		break;
 	case UI_TOUCH_MOVE:
 	case UI_TOUCH_UP:
 		/* A short flick across a page is a turn, not a tap. */
 		flick = dx * dx + dy * dy > LOCK_PX * LOCK_PX &&
-			(dx < 0 ? vx < -FLICK_PX : vx > FLICK_PX);
+			(dx < 0 ? speed_x < -FLICK_PX : speed_x > FLICK_PX);
 		if (gesture == PENDING && (far || flick) && absi(dx) > absi(dy) && !app_closing &&
 		    on_page(&sideways) && (!sideways || from_side)) {
 			gesture = PAGE;
 			cancel_press();
 		}
 		if (gesture == PAGE) {
-			bool past = absi(dx) * 100 > W * 15 ||
-				    (dx < 0 ? vx < -FLICK_PX : vx > FLICK_PX);
+			bool past = absi(dx) * 100 > screen_w * 15 ||
+				    (dx < 0 ? speed_x < -FLICK_PX : speed_x > FLICK_PX);
 			unsigned next = (page + (dx < 0 ? 1 : n_pages - 1)) % n_pages;
 			target = past && kind == UI_TOUCH_MOVE ? (int)next : -1;
 			if (past && kind == UI_TOUCH_UP) {
@@ -456,7 +459,7 @@ static void touch_app(int kind, int x, int y, int dx, int dy, bool far)
 			ui_touch(UI_PANEL_APP, kind, x, y);
 			break;
 		}
-		int d = app_top ? clampi(dy, 0, H) : clampi(dx, 0, W);
+		int d = app_top ? clampi(dy, 0, screen_h) : clampi(dx, 0, screen_w);
 		if (peeking)
 			ui_app_peek(peek = d);
 		else
@@ -464,7 +467,7 @@ static void touch_app(int kind, int x, int y, int dx, int dy, bool far)
 		animating = false;
 		dragging = kind == UI_TOUCH_MOVE;
 		if (kind == UI_TOUCH_UP)
-			slide_app(d * 100 > (app_top ? H - down_y : W - down_x) * 15);
+			slide_app(d * 100 > (app_top ? screen_h - down_y : screen_w - down_x) * 15);
 		break;
 	}
 }
@@ -507,16 +510,16 @@ void stack_touch(int kind, int x, int y, uint32_t now_ms)
 		scroll = !(dx < 0 && ui_notes_edges() & 16);
 	if (kind == UI_TOUCH_DOWN) {
 		moves = 0;
-		vx = vy = 0.0f;
+		speed_x = speed_y = 0.0f;
 	} else {
 		moves++;
-		vx += ((float)(x - prev_x) - vx) / moves;
-		vy += ((float)(y - prev_y) - vy) / moves;
+		speed_x += ((float)(x - prev_x) - speed_x) / moves;
+		speed_y += ((float)(y - prev_y) - speed_y) / moves;
 	}
 	prev_x = x;
 	prev_y = y;
-	float lock = W / 100.0f;
-	bool locked = (vx > lock || vx < -lock || vy > lock || vy < -lock) &&
+	float lock = screen_w / 100.0f;
+	bool locked = (speed_x > lock || speed_x < -lock || speed_y > lock || speed_y < -lock) &&
 		      dx * dx + dy * dy > LOCK_PX * LOCK_PX;
 	if (app_open) {
 		if (kind == UI_TOUCH_DOWN) {
@@ -541,7 +544,8 @@ void stack_touch(int kind, int x, int y, uint32_t now_ms)
 	case UI_TOUCH_MOVE:
 		if (gesture == PENDING && locked && !scroll) {
 			gesture = SWIPE;
-			horizontal = (vx < 0 ? -vx : vx) >= (vy < 0 ? -vy : vy);
+			horizontal = (speed_x < 0 ? -speed_x : speed_x) >=
+				     (speed_y < 0 ? -speed_y : speed_y);
 			cancel_press();
 			drag(dx, dy);
 		} else if (gesture == SWIPE) {
@@ -559,7 +563,8 @@ void stack_touch(int kind, int x, int y, uint32_t now_ms)
 			release();
 		} else if (gesture == PENDING && locked && !scroll) {
 			cancel_press();
-			horizontal = (vx < 0 ? -vx : vx) >= (vy < 0 ? -vy : vy);
+			horizontal = (speed_x < 0 ? -speed_x : speed_x) >=
+				     (speed_y < 0 ? -speed_y : speed_y);
 			drag(dx, dy);
 			release();
 		} else if (gesture == PENDING && far && !scroll) {
@@ -592,7 +597,7 @@ void stack_update(uint32_t now_ms)
 		/* The app can open after now_ms was read. */
 		int32_t d = (int32_t)(now_ms - app_t0);
 		uint32_t t = d > 0 ? (uint32_t)d : 0;
-		off = t >= APP_FADE_MS ? 0 : W - (int)(W * t / APP_FADE_MS);
+		off = t >= APP_FADE_MS ? 0 : screen_w - (int)(screen_w * t / APP_FADE_MS);
 		opening = t < APP_FADE_MS;
 	}
 	if (!animating)
@@ -602,7 +607,7 @@ void stack_update(uint32_t now_ms)
 	if (peeking) {
 		float u = t >= APP_SNAP_MS ? 0.0f : 1.0f - (float)t / APP_SNAP_MS,
 		      p = 1.0f - u * u * u * u * u;
-		ui_app_peek(peek = from_off + (int)(((peek_back ? W : 0) - from_off) * p));
+		ui_app_peek(peek = from_off + (int)(((peek_back ? screen_w : 0) - from_off) * p));
 		if (t >= APP_SNAP_MS) {
 			animating = peeking = false;
 			ui_app_peek_end(peek_back);
@@ -612,7 +617,7 @@ void stack_update(uint32_t now_ms)
 	if (app_open) {
 		float u = t >= APP_SNAP_MS ? 0.0f : 1.0f - (float)t / APP_SNAP_MS,
 		      p = 1.0f - u * u * u * u * u;
-		int to = app_closing ? (app_top ? H : W) / 2 : 0;
+		int to = app_closing ? (app_top ? screen_h : screen_w) / 2 : 0;
 		off = from_off + (int)((to - from_off) * p);
 		if (t >= APP_SNAP_MS) {
 			animating = false;
@@ -622,14 +627,14 @@ void stack_update(uint32_t now_ms)
 		return;
 	}
 	if (t >= SLIDE_MS) {
-		fx = rest_x(screen);
-		fy = rest_y(screen);
+		face_x = rest_x(screen);
+		face_y = rest_y(screen);
 		animating = false;
 		return;
 	}
 	float p = (float)t / SLIDE_MS;
-	fx = from_x + (int)((rest_x(screen) - from_x) * p);
-	fy = from_y + (int)((rest_y(screen) - from_y) * p);
+	face_x = from_x + (int)((rest_x(screen) - from_x) * p);
+	face_y = from_y + (int)((rest_y(screen) - from_y) * p);
 }
 
 /* Each band of BAND rows keeps the columns that may hold content: what
@@ -638,10 +643,12 @@ void stack_update(uint32_t now_ms)
 void stack_damage(unsigned panel, uint32_t x, uint32_t y, uint32_t w, uint32_t h)
 {
 	const uint32_t *px = layers + panel * layer_px;
-	for (uint32_t b = y / BAND; b < BANDS && b * BAND < y + h && b * BAND < (uint32_t)H; b++) {
-		uint32_t r0 = b * BAND, r1 = r0 + BAND < (uint32_t)H ? r0 + BAND : (uint32_t)H;
-		bool whole = x == 0 && w >= (uint32_t)W && y <= r0 && y + h >= r1;
-		int x0 = W, x1 = 0;
+	for (uint32_t b = y / BAND; b < BANDS && b * BAND < y + h && b * BAND < (uint32_t)screen_h;
+	     b++) {
+		uint32_t r0 = b * BAND,
+			 r1 = r0 + BAND < (uint32_t)screen_h ? r0 + BAND : (uint32_t)screen_h;
+		bool whole = x == 0 && w >= (uint32_t)screen_w && y <= r0 && y + h >= r1;
+		int x0 = screen_w, x1 = 0;
 		for (uint32_t r = r0 > y ? r0 : y; r < r1 && r < y + h; r++) {
 			const uint32_t *row = px + r * fb.stride;
 			for (uint32_t c = x; c < x + w && (int)c < x0; c++)
@@ -695,12 +702,14 @@ unsigned stack_damage_known(unsigned panel, uint32_t x, uint32_t y, uint32_t w, 
 {
 	const uint32_t *px = layers + panel * layer_px;
 	unsigned outside = 0;
-	for (uint32_t b = y / BAND; b < BANDS && b * BAND < y + h && b * BAND < (uint32_t)H; b++) {
-		uint32_t r0 = b * BAND, r1 = r0 + BAND < (uint32_t)H ? r0 + BAND : (uint32_t)H;
-		int o0 = bands[panel][b].x0, o1 = bands[panel][b].x1, x0 = W, x1 = 0, s0 = W,
-		    s1 = 0;
+	for (uint32_t b = y / BAND; b < BANDS && b * BAND < y + h && b * BAND < (uint32_t)screen_h;
+	     b++) {
+		uint32_t r0 = b * BAND,
+			 r1 = r0 + BAND < (uint32_t)screen_h ? r0 + BAND : (uint32_t)screen_h;
+		int o0 = bands[panel][b].x0, o1 = bands[panel][b].x1, x0 = screen_w, x1 = 0,
+		    s0 = screen_w, s1 = 0;
 		if (verify || k->scan >> b & 1) {
-			bool whole = x == 0 && w >= (uint32_t)W && y <= r0 && y + h >= r1;
+			bool whole = x == 0 && w >= (uint32_t)screen_w && y <= r0 && y + h >= r1;
 			scan_band(px, r0, r1, x, y, w, h, &x0, &x1);
 			s0 = x0;
 			s1 = x1;
@@ -743,29 +752,29 @@ bool stack_overlay_frozen(void)
 
 static void layer(unsigned panel, int x, int y, float alpha)
 {
-	if (x <= -W || x >= W || y <= -H || y >= H)
+	if (x <= -screen_w || x >= screen_w || y <= -screen_h || y >= screen_h)
 		return;
 	/* A moved app stays inside its round window, as its background does. */
 	if (panel == UI_PANEL_APP && round_panel && (x || y)) {
-		gpu_draw_layer_round((uint32_t)(uintptr_t)(layers + panel * layer_px), W, H,
-				     fb.stride * 4, x, y, alpha);
+		gpu_draw_layer_round((uint32_t)(uintptr_t)(layers + panel * layer_px), screen_w,
+				     screen_h, fb.stride * 4, x, y, alpha);
 		return;
 	}
 	struct gpu_rect parts[BANDS];
 	unsigned n = 0;
-	for (int b = 0; b < BANDS && b * BAND < H; b++) {
+	for (int b = 0; b < BANDS && b * BAND < screen_h; b++) {
 		int x0 = bands[panel][b].x0, x1 = bands[panel][b].x1;
 		if (x0 >= x1)
 			continue;
-		int r1 = (b + 1) * BAND < H ? (b + 1) * BAND : H;
+		int r1 = (b + 1) * BAND < screen_h ? (b + 1) * BAND : screen_h;
 		if (n && parts[n - 1].x == x0 && parts[n - 1].x + (int)parts[n - 1].width == x1 &&
 		    parts[n - 1].y + (int)parts[n - 1].height == b * BAND)
 			parts[n - 1].height = r1 - parts[n - 1].y;
 		else
 			parts[n++] = (struct gpu_rect){ x0, b * BAND, x1 - x0, r1 - b * BAND };
 	}
-	gpu_draw_layer_parts((uint32_t)(uintptr_t)(layers + panel * layer_px), W, H, fb.stride * 4,
-			     x, y, alpha, parts, n);
+	gpu_draw_layer_parts((uint32_t)(uintptr_t)(layers + panel * layer_px), screen_w, screen_h,
+			     fb.stride * 4, x, y, alpha, parts, n);
 }
 
 /* Towards the launcher the mesh takes the launcher's colours instead of
@@ -774,7 +783,8 @@ static void layer(unsigned panel, int x, int y, float alpha)
 float stack_dim(void)
 {
 	bool dark = launcher == 4 || launcher == 5;
-	float dx = (float)absi(fx) / W, dy = fy > 0 || dark ? (float)absi(fy) / H : 0.0f,
+	float dx = (float)absi(face_x) / screen_w,
+	      dy = face_y > 0 || dark ? (float)absi(face_y) / screen_h : 0.0f,
 	      d = dx > dy ? dx : dy;
 	if (app_open && app_alpha() > d)
 		d = app_alpha();
@@ -783,7 +793,7 @@ float stack_dim(void)
 
 float stack_launcher(void)
 {
-	return fy < 0 ? (float)-fy / H : 0.0f;
+	return face_y < 0 ? (float)-face_y / screen_h : 0.0f;
 }
 
 /* Edge indicators, AsteroidOS's: a light square turned 45 degrees,
@@ -916,8 +926,8 @@ static void indicators(void)
 			shown[k][0] = w;
 			shown[k][1] = a;
 		}
-		int cx = e == 0 ? (int)in : e == 1 ? W - (int)in : W / 2;
-		int cy = e == 2 ? (int)in : e == 3 ? H - chin - (int)in : H / 2;
+		int cx = e == 0 ? (int)in : e == 1 ? screen_w - (int)in : screen_w / 2;
+		int cy = e == 2 ? (int)in : e == 3 ? screen_h - chin - (int)in : screen_h / 2;
 		gpu_draw_layer_at((uint32_t)(uintptr_t)tex[k], IND_TEX, IND_TEX, IND_TEX * 4,
 				  cx - IND_TEX / 2, cy - IND_TEX / 2, 1.0f);
 	}
@@ -931,7 +941,7 @@ void stack_indicators_cpu(uint32_t *buf, uint32_t stride, int dx, int dy)
 	if (!pending)
 		return;
 	diamond(tex, IND_TEX, IND_HIGH_W * ind_dim, IND_HIGH_A);
-	int x0 = (int)(IND_FAR * ind_dim) - IND_TEX / 2 + dx, y0 = H / 2 - IND_TEX / 2 + dy;
+	int x0 = (int)(IND_FAR * ind_dim) - IND_TEX / 2 + dx, y0 = screen_h / 2 - IND_TEX / 2 + dy;
 	for (int y = 0; y < IND_TEX; y++)
 		for (int x = 0; x < IND_TEX; x++) {
 			int px = x0 + x;
@@ -951,11 +961,11 @@ void stack_compose(void (*background)(int x, int y, float alpha))
 	 * faded together over the screens behind. */
 	float a = app_open ? app_alpha() : 0.0f;
 	if (a < 1.0f) {
-		layer(UI_PANEL_LEFT, fx - W, 0, 1.0f);
-		layer(UI_PANEL_RIGHT, fx + W, 0, 1.0f);
-		layer(UI_PANEL_BOTTOM, 0, fy + H, 1.0f);
-		layer(UI_PANEL_TOP, 0, fy - H, 1.0f);
-		layer(UI_PANEL_FACE, fx, fy, 1.0f);
+		layer(UI_PANEL_LEFT, face_x - screen_w, 0, 1.0f);
+		layer(UI_PANEL_RIGHT, face_x + screen_w, 0, 1.0f);
+		layer(UI_PANEL_BOTTOM, 0, face_y + screen_h, 1.0f);
+		layer(UI_PANEL_TOP, 0, face_y - screen_h, 1.0f);
+		layer(UI_PANEL_FACE, face_x, face_y, 1.0f);
 	}
 	if (app_open) {
 		int x = app_top ? 0 : off, y = app_top ? off : 0;

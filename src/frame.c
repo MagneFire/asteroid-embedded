@@ -153,10 +153,10 @@ static void app_background(int x, int y, float alpha)
 	if (one_mesh)
 		return;
 	static float *vbo;
-	static unsigned n;
+	static unsigned n_vertices;
 
 	static struct {
-		uint32_t t, center, outer;
+		uint32_t mesh_ms, center, outer;
 		int x, y;
 		float alpha;
 	} last;
@@ -167,18 +167,20 @@ static void app_background(int x, int y, float alpha)
 	 * vertices in place, so a turned picture is built anew each frame. */
 	float c, s;
 	rotation_turn(time_ms(), &c, &s);
-	bool same = n && c == 1.0f && s == 0.0f && last.t == mesh_t && last.center == app_center &&
-		    last.outer == app_outer && last.x == x && last.y == y && last.alpha == alpha;
+	bool same = n_vertices && c == 1.0f && s == 0.0f && last.mesh_ms == mesh_t &&
+		    last.center == app_center && last.outer == app_outer && last.x == x &&
+		    last.y == y && last.alpha == alpha;
 	if (!same) {
-		n = flatmesh_vertices_gpu_look(vbo, mesh_t, app_center, app_outer,
-					       (float)x / fb.width, (float)y / fb.height, alpha);
-		last.t = mesh_t, last.center = app_center, last.outer = app_outer;
+		n_vertices = flatmesh_vertices_gpu_look(vbo, mesh_t, app_center, app_outer,
+							(float)x / fb.width, (float)y / fb.height,
+							alpha);
+		last.mesh_ms = mesh_t, last.center = app_center, last.outer = app_outer;
 		last.x = x, last.y = y, last.alpha = c == 1.0f && s == 0.0f ? alpha : -1.0f;
 	}
-	gpu_draw_turn_vertices(vbo, n, 8);
+	gpu_draw_turn_vertices(vbo, n_vertices, 8);
 	gpu_draw_program(&shader_c_vs, &shader_c_fs);
 	gpu_draw_blend(alpha < 1.0f);
-	gpu_draw_triangles((uint32_t)(uintptr_t)vbo, 32, 2, (const uint8_t[]){ 4, 4 }, n);
+	gpu_draw_triangles((uint32_t)(uintptr_t)vbo, 32, 2, (const uint8_t[]){ 4, 4 }, n_vertices);
 	gpu_draw_blend(false);
 }
 
@@ -198,7 +200,7 @@ int frame_bands_now(void)
 
 struct known {
 	bool ok;
-	struct paint_bounds b;
+	struct paint_bounds bounds;
 };
 
 static void damage_panel(unsigned p, const uint32_t *r, const struct known *k)
@@ -206,7 +208,7 @@ static void damage_panel(unsigned p, const uint32_t *r, const struct known *k)
 	uint32_t *layer = layers + p * (UI_LAYER_STRIDE / 4);
 	if (bands_mode && k->ok) {
 		unsigned checked = 0;
-		bands_outside += stack_damage_known(p, r[0], r[1], r[2], r[3], &k->b,
+		bands_outside += stack_damage_known(p, r[0], r[1], r[2], r[3], &k->bounds,
 						    bands_mode == FRAME_BANDS_VERIFY, &checked);
 		bands_checked += checked;
 	} else
@@ -223,7 +225,7 @@ static void damage_panel(unsigned p, const uint32_t *r, const struct known *k)
 
 static void known_of(unsigned p, struct known *k)
 {
-	k->ok = paint_bounds(layers + p * (UI_LAYER_STRIDE / 4), &k->b);
+	k->ok = paint_bounds(layers + p * (UI_LAYER_STRIDE / 4), &k->bounds);
 }
 
 /* With paint overlap the GPU may still be painting after the repaint, so
@@ -238,7 +240,7 @@ static bool needs_pixels(const struct known *k, const uint32_t *r)
 	if (!bands_mode || !k->ok || bands_mode == FRAME_BANDS_VERIFY)
 		return true;
 	for (uint32_t b = r[1] / PAINT_BAND; b < PAINT_BANDS && b * PAINT_BAND < r[1] + r[3]; b++)
-		if (k->b.scan >> b & 1)
+		if (k->bounds.scan >> b & 1)
 			return true;
 	return false;
 }
@@ -248,12 +250,12 @@ static void damage_later(void)
 	if (!later.any)
 		return;
 	later.any = false;
-	static struct known k[UI_PANELS];
+	static struct known known[UI_PANELS];
 	bool wait = false;
 	for (unsigned p = 0; p < UI_PANELS; p++)
 		if (later.damaged[p]) {
-			known_of(p, &k[p]);
-			wait |= needs_pixels(&k[p], later.rect[p]);
+			known_of(p, &known[p]);
+			wait |= needs_pixels(&known[p], later.rect[p]);
 		}
 	if (wait) {
 		paint_wait();
@@ -261,7 +263,7 @@ static void damage_later(void)
 	}
 	for (unsigned p = 0; p < UI_PANELS; p++)
 		if (later.damaged[p])
-			damage_panel(p, later.rect[p], &k[p]);
+			damage_panel(p, later.rect[p], &known[p]);
 }
 
 static uint32_t rgb(struct ui_rgb c)
@@ -290,22 +292,22 @@ static void gpu_flatmesh(uint32_t *buf, uint32_t t_ms, bool with_layer)
 	 * while it, the view and the colours stay; not when turned, as the
 	 * turn may be applied to them in place. */
 	static struct {
-		uint32_t t, look;
-		unsigned n;
+		uint32_t mesh_ms, look;
+		unsigned n_vertices;
 		bool valid;
 	} kept;
 
 	bool straight = c == 1.0f && s == 0.0f;
 	unsigned n;
-	if (mesh_reuse && kept.valid && straight && kept.t == t_ms &&
+	if (mesh_reuse && kept.valid && straight && kept.mesh_ms == t_ms &&
 	    kept.look == flatmesh_look()) {
-		n = kept.n;
+		n = kept.n_vertices;
 		mesh_kept++;
 	} else {
 		n = flatmesh_vertices_gpu(vbo, t_ms);
-		kept.t = t_ms;
+		kept.mesh_ms = t_ms;
 		kept.look = flatmesh_look();
-		kept.n = n;
+		kept.n_vertices = n;
 	}
 	kept.valid = straight;
 	struct gpu_target t = { (uint32_t)(uintptr_t)buf, fb.width, fb.height, fb.stride * 4,

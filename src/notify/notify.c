@@ -83,7 +83,7 @@ static void field(const char *s, const char *end, const char *tag, char *out, un
 {
 	static const struct {
 		const char *name;
-		char c;
+		char ascii;
 	} entities[] = { { "&amp;", '&' },
 			 { "&lt;", '<' },
 			 { "&gt;", '>' },
@@ -109,7 +109,7 @@ static void field(const char *s, const char *end, const char *tag, char *out, un
 			for (unsigned i = 0; i < ARRAY_SIZE(entities); i++) {
 				size_t l = strlen(entities[i].name);
 				if ((size_t)(e - b) >= l && !memcmp(b, entities[i].name, l)) {
-					c = entities[i].c;
+					c = entities[i].ascii;
 					b += l - 1;
 					break;
 				}

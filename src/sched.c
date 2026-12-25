@@ -11,7 +11,7 @@ static bool running, irq_work;
 
 static bool due(const struct sched_task *t, uint32_t now)
 {
-	return t->armed && (int32_t)(now - t->at) >= 0;
+	return t->armed && (int32_t)(now - t->due_ms) >= 0;
 }
 
 bool sched_add(struct sched_task *t)
@@ -47,7 +47,7 @@ void sched_begin(void)
 
 void sched_at(struct sched_task *t, uint32_t when_ms)
 {
-	t->at = when_ms;
+	t->due_ms = when_ms;
 	t->armed = true;
 }
 
@@ -58,7 +58,7 @@ void sched_after(struct sched_task *t, uint32_t now, uint32_t ms)
 
 uint32_t sched_left_ms(const struct sched_task *t, uint32_t now)
 {
-	int32_t left = (int32_t)(t->at - now);
+	int32_t left = (int32_t)(t->due_ms - now);
 	return t->armed && left > 0 ? (uint32_t)left : 0;
 }
 
@@ -82,8 +82,8 @@ unsigned sched_run(uint32_t now)
 		/* Before it runs, so it can ask for the next deadline. */
 		if (at) {
 			t->armed = false;
-			if (now - t->at > t->max_late_ms)
-				t->max_late_ms = now - t->at;
+			if (now - t->due_ms > t->max_late_ms)
+				t->max_late_ms = now - t->due_ms;
 		}
 		uint32_t t0 = time_us();
 		bool more = t->run(now);
@@ -113,7 +113,7 @@ uint32_t sched_next_ms(uint32_t now)
 		const struct sched_task *t = tasks[i];
 		if (!t->armed || t->lazy)
 			continue;
-		uint32_t left = due(t, now) ? 0 : t->at - now;
+		uint32_t left = due(t, now) ? 0 : t->due_ms - now;
 		if (left < next) {
 			next = left;
 			next_name = t->name;
@@ -143,7 +143,7 @@ const struct sched_task *sched_late(uint32_t now, uint32_t limit_ms)
 {
 	for (unsigned i = 0; i < count; i++) {
 		const struct sched_task *t = tasks[i];
-		if (!t->lazy && due(t, now) && now - t->at > limit_ms)
+		if (!t->lazy && due(t, now) && now - t->due_ms > limit_ms)
 			return t;
 	}
 	return NULL;

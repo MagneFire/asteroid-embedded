@@ -182,7 +182,6 @@ if(SOC STREQUAL apollo3)
   list(GET ui_emu_size 0 ui_emu_w)
   list(GET ui_emu_size 1 ui_emu_h)
   add_executable(ui-emu-elf EXCLUDE_FROM_ALL tools/ui-mcu/host.c src/ui/stack.c src/display/flatmesh_mcu.c)
-  # Only host.c: W and H are names of stack.c's own.
   set_source_files_properties(tools/ui-mcu/host.c PROPERTIES
     COMPILE_DEFINITIONS "W=${ui_emu_w};H=${ui_emu_h}")
   set_target_properties(ui-emu-elf PROPERTIES OUTPUT_NAME ui-emu SUFFIX .elf

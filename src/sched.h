@@ -33,7 +33,7 @@ struct sched_task {
 	 * after it, so periodic work costs no wakeups asleep. */
 	bool lazy;
 	/* The scheduler's own. */
-	uint32_t at, max_us, max_late_ms, overruns;
+	uint32_t due_ms, max_us, max_late_ms, overruns;
 	uint8_t id;
 	bool armed;
 };

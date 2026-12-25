@@ -188,7 +188,7 @@ static void wrist_log(const char *cause)
 static bool wrist_enabled(void)
 {
 	return have_hub && setting_get(SETTING_OFF_WRIST) &&
-	       (hub_has_accel() || wear_present() || wrist.hw >= 0);
+	       (hub_has_accel() || wear_present() || wrist.sensor_worn >= 0);
 }
 
 void power_off_wrist_activity(const char *cause, uint32_t now)
@@ -280,9 +280,9 @@ void power_off_wrist_status(say_fn say)
 	    held ? held : "",
 	    (int32_t)(now - wrist.still_since) < 0 ? 0 : (now - wrist.still_since) / 1000,
 	    wrist_idle_ms / 1000, wrist_deep_ms / 1000);
-	say("off-wrist: wear sensor %d, steps %lu, accel %d %d %d moved %lu/1000\n", wrist.hw,
-	    wrist.have_steps ? wrist.steps : 0, wrist.last[0], wrist.last[1], wrist.last[2],
-	    wrist.moved_pm);
+	say("off-wrist: wear sensor %d, steps %lu, accel %d %d %d moved %lu/1000\n",
+	    wrist.sensor_worn, wrist.have_steps ? wrist.steps : 0, wrist.last[0], wrist.last[1],
+	    wrist.last[2], wrist.moved_pm);
 	wear_status(say);
 }
 
@@ -671,58 +671,58 @@ enum power_change power_update(uint32_t *now_p)
 static struct woke {
 	const char *name;
 	unsigned irq;
-	uint32_t n;
+	uint32_t count;
 } woke[WOKE_KINDS];
 
 static void woke_count(const char *name, unsigned irq)
 {
 	for (unsigned i = 0; i < WOKE_KINDS; i++)
-		if (woke[i].n && woke[i].name == name && woke[i].irq == irq) {
-			woke[i].n++;
+		if (woke[i].count && woke[i].name == name && woke[i].irq == irq) {
+			woke[i].count++;
 			return;
 		}
 	for (unsigned i = 0; i < WOKE_KINDS - 1; i++)
-		if (!woke[i].n) {
+		if (!woke[i].count) {
 			woke[i] = (struct woke){ name, irq, 1 };
 			return;
 		}
 	woke[WOKE_KINDS - 1].name = "other";
 	woke[WOKE_KINDS - 1].irq = 0;
-	woke[WOKE_KINDS - 1].n++;
+	woke[WOKE_KINDS - 1].count++;
 }
 
 const char *power_woke_by(void)
 {
-	static char s[160];
+	static char text[160];
 	unsigned len = 0;
-	s[0] = 0;
+	text[0] = 0;
 	for (;;) {
 		struct woke *top = NULL;
 		for (unsigned i = 0; i < WOKE_KINDS; i++)
-			if (woke[i].n && (!top || woke[i].n > top->n))
+			if (woke[i].count && (!top || woke[i].count > top->count))
 				top = &woke[i];
-		if (!top || len >= sizeof s - 1)
+		if (!top || len >= sizeof text - 1)
 			break;
 		int w;
 		if (!top->name) {
 			unsigned base = top->irq >= IRQ_LAST_MPM  ? IRQ_LAST_MPM :
 					top->irq >= IRQ_LAST_GPIO ? IRQ_LAST_GPIO :
 								    0;
-			w = snprintf(s + len, sizeof s - len, "%s%lu %s %u", len ? ", " : "",
-				     top->n,
+			w = snprintf(text + len, sizeof text - len, "%s%lu %s %u", len ? ", " : "",
+				     top->count,
 				     base == IRQ_LAST_MPM ? "mpm" :
 				     base                 ? "gpio" :
 							    "irq",
 				     top->irq - base);
 		} else
-			w = snprintf(s + len, sizeof s - len, "%s%lu %s", len ? ", " : "", top->n,
-				     top->name);
+			w = snprintf(text + len, sizeof text - len, "%s%lu %s", len ? ", " : "",
+				     top->count, top->name);
 		if (w > 0)
 			len += (unsigned)w;
-		top->n = 0;
+		top->count = 0;
 	}
 	memset(woke, 0, sizeof woke);
-	return len ? s : "nothing";
+	return len ? text : "nothing";
 }
 
 void power_idle(uint32_t app_next_ms, const char *why, bool precise)
