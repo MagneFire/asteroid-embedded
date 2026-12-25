@@ -13,9 +13,9 @@ bool adreno_selftest(void);
 void adreno_suspend(void);
 bool adreno_ready(void);
 void *adreno_alloc(uint32_t size, uint32_t align);
-void adreno_draw_begin(const struct gpu_target *t);
+void adreno_draw_begin(const struct gpu_target *target);
 bool adreno_draw_program(struct gpu_shader *vs, struct gpu_shader *fs);
-void adreno_draw_consts(int stage, unsigned first_vec4, const float *v, unsigned nvec4);
+void adreno_draw_consts(int stage, unsigned first_vec4, const float *values, unsigned nvec4);
 void adreno_draw_texture(int unit, uint32_t addr, uint32_t width, uint32_t height,
 			 uint32_t pitch_bytes);
 void adreno_draw_texture_format(int unit, uint32_t addr, uint32_t width, uint32_t height,
@@ -29,11 +29,11 @@ void adreno_draw_layer_at(uint32_t tex_addr, uint32_t width, uint32_t height, ui
 			  int x, int y, float alpha);
 void adreno_draw_layer_parts(uint32_t tex_addr, uint32_t width, uint32_t height,
 			     uint32_t pitch_bytes, int x, int y, float alpha,
-			     const struct gpu_rect *parts, unsigned n);
+			     const struct gpu_rect *parts, unsigned count);
 void adreno_draw_layer_round(uint32_t tex_addr, uint32_t width, uint32_t height,
 			     uint32_t pitch_bytes, int x, int y, float alpha);
-void adreno_draw_turn(float c, float s);
-void adreno_draw_turn_vertices(float *v, unsigned n, unsigned stride);
+void adreno_draw_turn(float cosine, float sine);
+void adreno_draw_turn_vertices(float *vertices, unsigned count, unsigned stride);
 void adreno_draw_cpu_sync(void *buf, uint32_t bytes);
 void adreno_draw_submit(void);
 bool adreno_draw_wait(void);
@@ -53,5 +53,5 @@ void adreno_paint_end(void);
 void adreno_paint_wait(void);
 void adreno_paint_log(void);
 void adreno_paint_counts(uint32_t out[4]);
-bool adreno_paint_bounds(const uint32_t *layer, struct paint_bounds *b);
+bool adreno_paint_bounds(const uint32_t *layer, struct paint_bounds *bounds);
 #endif

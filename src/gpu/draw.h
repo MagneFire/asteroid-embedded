@@ -98,9 +98,9 @@ struct gpu_rect {
 };
 
 void *gpu_alloc(uint32_t size, uint32_t align);
-void gpu_draw_begin(const struct gpu_target *t);
+void gpu_draw_begin(const struct gpu_target *target);
 bool gpu_draw_program(struct gpu_shader *vs, struct gpu_shader *fs);
-void gpu_draw_consts(int stage, unsigned first_vec4, const float *v, unsigned nvec4);
+void gpu_draw_consts(int stage, unsigned first_vec4, const float *values, unsigned nvec4);
 void gpu_draw_texture(int unit, uint32_t addr, uint32_t width, uint32_t height,
 		      uint32_t pitch_bytes);
 void gpu_draw_texture_format(int unit, uint32_t addr, uint32_t width, uint32_t height,
@@ -113,11 +113,11 @@ void gpu_draw_layer(uint32_t tex_addr, uint32_t width, uint32_t height, uint32_t
 void gpu_draw_layer_at(uint32_t tex_addr, uint32_t width, uint32_t height, uint32_t pitch_bytes,
 		       int x, int y, float alpha);
 void gpu_draw_layer_parts(uint32_t tex_addr, uint32_t width, uint32_t height, uint32_t pitch_bytes,
-			  int x, int y, float alpha, const struct gpu_rect *parts, unsigned n);
+			  int x, int y, float alpha, const struct gpu_rect *parts, unsigned count);
 void gpu_draw_layer_round(uint32_t tex_addr, uint32_t width, uint32_t height, uint32_t pitch_bytes,
 			  int x, int y, float alpha);
-void gpu_draw_turn(float c, float s);
-void gpu_draw_turn_vertices(float *v, unsigned n, unsigned stride);
+void gpu_draw_turn(float cosine, float sine);
+void gpu_draw_turn_vertices(float *vertices, unsigned count, unsigned stride);
 /* The CPU's cached copy of memory the GPU draws into is dropped, before
  * the GPU writes it and before the CPU reads the result. */
 void gpu_draw_cpu_sync(void *buf, uint32_t bytes);

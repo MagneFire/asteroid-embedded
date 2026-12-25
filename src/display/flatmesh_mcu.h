@@ -35,5 +35,5 @@ struct backdrop {
 };
 
 void flatmesh_mcu_init(uint32_t width, uint32_t height);
-bool flatmesh_mcu_draw(unsigned panel, const struct backdrop *b, bool whole);
+bool flatmesh_mcu_draw(unsigned panel, const struct backdrop *backdrop, bool whole);
 #endif

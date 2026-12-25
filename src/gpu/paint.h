@@ -98,5 +98,5 @@ struct paint_bounds {
 	uint32_t scan;
 };
 
-bool paint_bounds(const uint32_t *layer, struct paint_bounds *b);
+bool paint_bounds(const uint32_t *layer, struct paint_bounds *bounds);
 #endif

@@ -142,22 +142,22 @@ enum vc4_packet {
 /* The binner starts every tile's list with a block of this many bytes in the tile memory. */
 #define VC4_TILE_BLOCK_BYTES 32u
 
-/* Little-endian packet fields, written at *p and stepped over. */
-static inline void vc4_put8(uint8_t **p, uint32_t v)
+/* Little-endian packet fields, written at *pos and stepped over. */
+static inline void vc4_put8(uint8_t **pos, uint32_t value)
 {
-	*(*p)++ = (uint8_t)v;
+	*(*pos)++ = (uint8_t)value;
 }
 
-static inline void vc4_put16(uint8_t **p, uint32_t v)
+static inline void vc4_put16(uint8_t **pos, uint32_t value)
 {
-	vc4_put8(p, v);
-	vc4_put8(p, v >> 8);
+	vc4_put8(pos, value);
+	vc4_put8(pos, value >> 8);
 }
 
-static inline void vc4_put32(uint8_t **p, uint32_t v)
+static inline void vc4_put32(uint8_t **pos, uint32_t value)
 {
-	vc4_put16(p, v);
-	vc4_put16(p, v >> 16);
+	vc4_put16(pos, value);
+	vc4_put16(pos, value >> 16);
 }
 
 /* Powers and resets the V3D, reads its identity and leaves it idle and ready for lists. False

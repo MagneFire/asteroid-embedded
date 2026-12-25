@@ -34,7 +34,7 @@ struct lux_curve {
 
 uint8_t brightness_aod_level(int awake_pct, unsigned pct);
 /* Gives fixed without a reading or a curve. */
-uint8_t brightness_aod_code(const struct lux_curve *c, int32_t lux, uint8_t fixed);
+uint8_t brightness_aod_code(const struct lux_curve *curve, int32_t lux, uint8_t fixed);
 /* lux is -1 without a reading. */
 struct tilt_light brightness_tilt_light(int32_t lux, int color);
 int brightness_fade(int from, int to, uint32_t gone, uint32_t fade_ms);

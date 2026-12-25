@@ -11,7 +11,7 @@
 
 /* Puts the shaders where the V3D runs them from. Once is enough: GPU_BASE keeps them. */
 void vc4_draw_init(void);
-void vc4_draw_begin(const struct gpu_target *t);
+void vc4_draw_begin(const struct gpu_target *target);
 /* Triangles as soft_draw_triangles takes them: stride_floats floats a vertex, clip-space x and
  * y first (y up), the premultiplied colour (r, g, b, a) at float 4, each triangle the colour
  * of its first vertex; blend draws them over what is there. */

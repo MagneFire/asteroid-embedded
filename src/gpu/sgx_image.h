@@ -43,16 +43,17 @@ struct sgx_mem {
 	uint32_t dummy;
 };
 
-void sgx_mem_init(struct sgx_mem *m, void *base, uint32_t phys, uint32_t size);
+void sgx_mem_init(struct sgx_mem *mem, void *base, uint32_t phys, uint32_t size);
 /* The physical address of new, zeroed pages outside the GPU's address
  * space, or 0. */
-uint32_t sgx_pages(struct sgx_mem *m, uint32_t pages);
+uint32_t sgx_pages(struct sgx_mem *mem, uint32_t pages);
 /* The GPU address of new, zeroed memory in a heap, or 0. */
-uint32_t sgx_alloc(struct sgx_mem *m, unsigned heap, uint32_t size, uint32_t align, uint32_t flags);
+uint32_t sgx_alloc(struct sgx_mem *mem, unsigned heap, uint32_t size, uint32_t align,
+		   uint32_t flags);
 /* Memory from elsewhere, page aligned, at the next free address of a heap. */
-uint32_t sgx_map(struct sgx_mem *m, unsigned heap, uint32_t phys, uint32_t size, uint32_t flags);
+uint32_t sgx_map(struct sgx_mem *mem, unsigned heap, uint32_t phys, uint32_t size, uint32_t flags);
 /* Where the CPU finds a GPU address of the pool, or NULL. */
-void *sgx_ptr(const struct sgx_mem *m, uint32_t addr);
+void *sgx_ptr(const struct sgx_mem *mem, uint32_t addr);
 
 struct sgx_image {
 	uint32_t ccb, ccb_ctl, kicker, ta3d_ctl, host_ctl, misc, trace, hwperf, ta_sig, sig_3d;
@@ -70,7 +71,7 @@ uint32_t sgx_crc32(uint32_t crc, const void *data, uint32_t len);
 typedef bool (*sgx_read_fn)(void *ctx, uint32_t off, void *buf, uint32_t len);
 /* Builds the image from the vendor's libsrv_init.so, which read returns
  * the bytes of. */
-bool sgx_image_build(struct sgx_mem *m, struct sgx_image *img, sgx_read_fn read, void *ctx);
+bool sgx_image_build(struct sgx_mem *mem, struct sgx_image *img, sgx_read_fn read, void *ctx);
 
 /* Commands to the microkernel, and the eight words of one in its queue. */
 enum {
@@ -88,10 +89,10 @@ enum {
 #define SGX_CACHE_INVAL_PT   1u
 #define SGX_CACHE_INVAL_PD   2u
 #define SGX_CACHE_INVAL_DATA 8u
-void sgx_command_words(uint32_t c[8], unsigned type, uint32_t cache_control, uint32_t arg);
+void sgx_command_words(uint32_t words[8], unsigned type, uint32_t cache_control, uint32_t arg);
 
-/* Puts v into the 32-bit constant of the GPU instruction at off. */
-void sgx_set_constant(uint32_t *program, uint32_t off, uint32_t v);
+/* Puts value into the 32-bit constant of the GPU instruction at off. */
+void sgx_set_constant(uint32_t *program, uint32_t off, uint32_t value);
 
 struct sgx_reg {
 	uint32_t off, value;

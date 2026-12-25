@@ -12,9 +12,9 @@ enum rm69090_framing {
 };
 
 /* A reply's byte; an unknown framing is taken as on time. */
-uint8_t rm69090_byte(const uint8_t raw[2], enum rm69090_framing f);
+uint8_t rm69090_byte(const uint8_t raw[2], enum rm69090_framing framing);
 /* How the replies to DA, DB and DC give id, or RM69090_UNKNOWN when
  * they do not. */
 enum rm69090_framing rm69090_match(const uint8_t raw[3][2], const uint8_t id[3]);
-const char *rm69090_framing_name(enum rm69090_framing f);
+const char *rm69090_framing_name(enum rm69090_framing framing);
 #endif

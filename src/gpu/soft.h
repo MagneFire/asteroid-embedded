@@ -13,11 +13,11 @@ bool soft_ready(void);
 void *soft_alloc(uint32_t size, uint32_t align);
 /* Where soft_alloc takes its memory from, page aligned. */
 void *soft_pool(uint32_t *size);
-void soft_draw_begin(const struct gpu_target *t);
+void soft_draw_begin(const struct gpu_target *target);
 bool soft_draw_program(struct gpu_shader *vs, struct gpu_shader *fs);
 void soft_draw_blend(bool premultiplied_over);
-void soft_draw_turn(float c, float s);
-void soft_draw_turn_vertices(float *v, unsigned n, unsigned stride);
+void soft_draw_turn(float cosine, float sine);
+void soft_draw_turn_vertices(float *vertices, unsigned count, unsigned stride);
 void soft_draw_submit(void);
 bool soft_draw_wait(void);
 void soft_draw_invalidate_textures(void);
@@ -26,7 +26,7 @@ bool soft_draw_end(void);
 void soft_draw_triangles(uint32_t vbo_addr, unsigned stride, unsigned nattrs,
 			 const uint8_t *attr_ncomp, unsigned nverts);
 void soft_draw_layer_parts(uint32_t tex_addr, uint32_t width, uint32_t height, uint32_t pitch_bytes,
-			   int x, int y, float alpha, const struct gpu_rect *parts, unsigned n);
+			   int x, int y, float alpha, const struct gpu_rect *parts, unsigned count);
 void soft_draw_layer_at(uint32_t tex_addr, uint32_t width, uint32_t height, uint32_t pitch_bytes,
 			int x, int y, float alpha);
 void soft_draw_layer(uint32_t tex_addr, uint32_t width, uint32_t height, uint32_t pitch_bytes);
@@ -51,5 +51,5 @@ void soft_paint_sync(void);
 void soft_paint_end(void);
 void soft_paint_finish(void);
 void soft_paint_log(void);
-uint32_t soft_paint_corner(float r, int x, int y);
+uint32_t soft_paint_corner(float radius, int x, int y);
 #endif

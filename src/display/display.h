@@ -65,7 +65,7 @@ static inline bool display_released(void)
 }
 #endif
 
-int dsi_dcs_write(uint8_t cmd, const uint8_t *params, unsigned n);
+int dsi_dcs_write(uint8_t cmd, const uint8_t *params, unsigned len);
 /* Commands go out in low power mode while on, as a panel fresh from reset
  * needs them; the bootloader's high speed mode otherwise. */
 void dsi_low_power(bool on);
@@ -86,8 +86,8 @@ void flatmesh_view(float scale, float dx, float dy, float shade);
 void flatmesh_colors(uint32_t center, uint32_t outer);
 /* Changes whenever the view or the colours do. */
 uint32_t flatmesh_look(void);
-unsigned flatmesh_vertices_gpu_look(float *out, uint32_t t_ms, uint32_t c0, uint32_t c1, float dx,
-				    float dy, float alpha);
+unsigned flatmesh_vertices_gpu_look(float *out, uint32_t t_ms, uint32_t center, uint32_t outer,
+				    float dx, float dy, float alpha);
 /* The round window's outline around its centre, for a window 1 across. */
 #define FLATMESH_ROUND_SIDES 64
 const float (*flatmesh_round_edge(void))[2];

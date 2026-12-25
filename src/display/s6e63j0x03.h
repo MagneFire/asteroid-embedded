@@ -17,7 +17,7 @@ enum s6e63j0x03_cal {
 
 bool s6e63j0x03_calibrate(const uint8_t mtp[S6E63J0X03_MTP_LEN]);
 enum s6e63j0x03_cal s6e63j0x03_load(int (*key)(bool on),
-				    int (*read)(uint8_t cmd, uint8_t *buf, unsigned n),
+				    int (*read)(uint8_t cmd, uint8_t *buf, unsigned len),
 				    uint8_t mtp[S6E63J0X03_MTP_LEN]);
 const uint8_t *s6e63j0x03_gamma(uint8_t level);
 uint8_t s6e63j0x03_white(uint8_t level, uint8_t rev);

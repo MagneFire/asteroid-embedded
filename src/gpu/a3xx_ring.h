@@ -22,8 +22,8 @@
 
 #define GPU_HEAP_BASE (GPU_MEM_BASE + 0x20000)
 
-void gpu_ring_emit(uint32_t v);
-void gpu_ring_reserve(uint32_t n);
+void gpu_ring_emit(uint32_t value);
+void gpu_ring_reserve(uint32_t count);
 bool gpu_ring_flush(uint32_t timeout_ms);
 void gpu_ring_submit(void);
 #endif
