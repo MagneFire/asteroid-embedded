@@ -192,6 +192,7 @@ void ios_init(void (*fn)(uint32_t status));
 void ios_read(unsigned off, uint8_t *p, unsigned n);
 void ios_stage(const uint8_t *direct, unsigned dn, const uint8_t *fifo, unsigned fn);
 uint32_t ios_interrupts(void);
+bool ios_host_up(void);
 
 /* Internal flash through the boot ROM's helpers, inside the store's
  * pages only. */

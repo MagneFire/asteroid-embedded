@@ -18,6 +18,7 @@
 #define INTSTAT  (IOS_BASE + 0x204)
 #define INTCLR   (IOS_BASE + 0x208)
 
+#define PAD_CE         3
 #define CFG_SPI        BIT(0)
 #define CFG_IFCEN      BIT(31)
 #define FIFO_BASE      0x80u
@@ -57,7 +58,7 @@ void ios_init(void (*fn)(uint32_t status))
 	pad_config(0, 1, PAD_INPUT);
 	pad_config(1, 1, PAD_INPUT);
 	pad_config(2, 1, PAD_STRONG);
-	pad_config(3, 1, PAD_INPUT);
+	pad_config(PAD_CE, 1, PAD_INPUT);
 	writel(CFG_SPI, CFG);
 	writel(FIFOCFG_VALUE, FIFOCFG);
 	fifo_empty();
@@ -92,4 +93,9 @@ void ios_stage(const uint8_t *direct, unsigned dn, const uint8_t *fifo, unsigned
 uint32_t ios_interrupts(void)
 {
 	return interrupts;
+}
+
+bool ios_host_up(void)
+{
+	return gpio_get(PAD_CE);
 }

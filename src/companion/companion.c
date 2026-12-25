@@ -78,7 +78,7 @@ static int reply_to = -1, sending_to = -1;
 static int32_t zone_min;
 static uint32_t take_t, burst_t, key_t, lk_t;
 /* hold_t is the press while the key is held, the release after that. */
-static bool hold_watched, holding, hold_boot, hold_told, hold_after;
+static bool hold_watched, holding, hold_boot, hold_told, hold_after, hold_refused;
 static uint32_t hold_t;
 static int hold_shown;
 static uint32_t take_ms = TAKE_DELAY_MS;
@@ -510,7 +510,14 @@ static void hold_poll(uint32_t now, bool ap_off)
 		hold_end();
 	}
 	bool pressed = power_key2_irq(), down = ap_off && power_key2();
-	if (down && !holding) {
+	if (!down || pressed)
+		hold_refused = false;
+	if (down && !holding && !hold_refused && ios_host_up()) {
+		hold_end();
+		hold_refused = true;
+		log_printf("companion: lower key ignored, the AP is on\n");
+	}
+	if (down && !holding && !hold_refused) {
 		hold_end();
 		holding = true;
 		hold_t = now;

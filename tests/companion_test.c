@@ -269,6 +269,13 @@ uint32_t ios_interrupts(void)
 	return 0;
 }
 
+static bool host_up;
+
+bool ios_host_up(void)
+{
+	return host_up;
+}
+
 void ios_read(unsigned off, uint8_t *p, unsigned n)
 {
 	memcpy(p, lram + off, n);
@@ -2483,6 +2490,30 @@ static void hold_scenario(void)
 	CHECK(!hold_ui && key_ask() == 1);
 	run_ms(5000);
 	CHECK(!hold_ui && key_ask() == 0);
+
+	/* With the AP on a press only wakes the screen. */
+	key2_press();
+	key2_release();
+	CHECK(key_ask() == 1);
+	host_up = true;
+	woken = wakes;
+	awake = false;
+	key2_press();
+	CHECK(wakes == woken + 1);
+	awake = true;
+	ap_write(1, PROTO_BATTERY, battery, sizeof battery);
+	run_ms(3000);
+	host_up = false;
+	run_ms(4000);
+	CHECK(!hold_ui && key_ask() == 0);
+	key2_release();
+	CHECK(!hold_ui && key_ask() == 0);
+	key2_press();
+	CHECK(key_ask() == 1);
+	run_ms(2500);
+	CHECK(hold_ui == 4);
+	key2_release();
+	run_ms(6000);
 
 	/* The AP takes the panel during a hold: the overlay goes and the
 	 * key is no longer watched. */
