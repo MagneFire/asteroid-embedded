@@ -1,4 +1,4 @@
-/* SWD bit-banged on two TLMM pins, for the MCU of beluga-ap. */
+/* SWD bit-banged on two TLMM pins, for the MCU of beluga. */
 #ifndef SWD_PHY_H
 #define SWD_PHY_H
 #include "lib/swd_dp.h"

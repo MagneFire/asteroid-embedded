@@ -238,7 +238,7 @@ if(SOC STREQUAL qcom)
   # too, in case its bootloader only looks there. catfish's bootloader takes the tree from there
   # and dies on smelt's, so catfish's goes first, and swift's, narwhal's, sawfish's and beluga's,
   # whose bootloaders are of the same kind, before smelt's too. beluga's only reads trees from there.
-  set(APPENDED_TREES catfish.dtb swift.dtb narwhal.dtb sawfish.dtb beluga_ap.dtb smelt.dtb)
+  set(APPENDED_TREES catfish.dtb swift.dtb narwhal.dtb sawfish.dtb beluga.dtb smelt.dtb)
   list(TRANSFORM APPENDED_TREES PREPEND ${B}/ OUTPUT_VARIABLE appended_deps)
   add_custom_command(OUTPUT asteroid-tree.bin
     COMMAND ${PYTHON} ${CMAKE_SOURCE_DIR}/tools/appenddtb.py -o asteroid-tree.bin asteroid.bin ${APPENDED_TREES}

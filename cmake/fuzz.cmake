@@ -44,7 +44,7 @@ set(seed_cmds
   COMMAND ${CMAKE_COMMAND} -E make_directory ${seeds}/ext4 ${seeds}/squashfs ${seeds}/fdt ${seeds}/fat
   COMMAND ${CMAKE_COMMAND} -E copy ${B}/small.ext4 ${B}/small.ext2 ${seeds}/ext4
   COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_SOURCE_DIR}/tests/data/small.squashfs ${seeds}/squashfs
-  COMMAND ${CMAKE_COMMAND} -E copy ${B}/smelt.dtb ${B}/bootargs.dtb ${B}/beluga_ap.dtb ${seeds}/fdt)
+  COMMAND ${CMAKE_COMMAND} -E copy ${B}/smelt.dtb ${B}/bootargs.dtb ${B}/beluga.dtb ${seeds}/fdt)
 if(MFORMAT)
   list(APPEND seed_cmds COMMAND ${CMAKE_COMMAND} -E rm -f ${seeds}/fat/fat12 ${seeds}/fat/fat32
        COMMAND ${MFORMAT} -C -f 360 -i ${seeds}/fat/fat12 ::

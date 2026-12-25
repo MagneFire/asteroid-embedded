@@ -1,4 +1,4 @@
-/* beluga-ap's Apollo3 over SWD from the console. */
+/* beluga's Apollo3 over SWD from the console. */
 #ifndef MCU_SWD_H
 #define MCU_SWD_H
 #include "asteroid.h"

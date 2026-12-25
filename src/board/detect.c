@@ -31,9 +31,9 @@
 
 static const struct board *const boards[] = { &board_sturgeon, &board_sparrow, &board_smelt,
 					      &board_dory, &board_lenok };
-static const struct board *const boards_8009[] = { &board_catfish,  &board_swift, &board_narwhal,
-						   &board_sawfish,  &board_ray,   &board_firefish,
-						   &board_beluga_ap };
+static const struct board *const boards_8009[] = { &board_catfish, &board_swift, &board_narwhal,
+						   &board_sawfish, &board_ray,   &board_firefish,
+						   &board_beluga };
 static const struct board *const shared_8009[] = { &board_catfish, &board_sawfish, &board_ray,
 						   &board_firefish };
 
@@ -88,7 +88,7 @@ static struct board beluga_unsure;
 
 static const struct board *beluga_size(const void *fdt, uint32_t *w, uint32_t *h)
 {
-	const struct board *small = &board_beluga_ap_41, *big = &board_beluga_ap;
+	const struct board *small = &board_beluga_41, *big = &board_beluga;
 	display_splash_size(w, h);
 	if (*w == small->panel.width && *h == small->panel.height)
 		return small;
@@ -114,7 +114,7 @@ static const struct board *beluga_size(const void *fdt, uint32_t *w, uint32_t *h
 
 void board_check_touch(const struct tma525_sysinfo *s)
 {
-	const struct board *small = &board_beluga_ap_41, *big = &board_beluga_ap, *b = NULL;
+	const struct board *small = &board_beluga_41, *big = &board_beluga, *b = NULL;
 	if (board != small && board != big)
 		return;
 	if (tma525_fits_panel(s, small->panel.width, small->panel.height))
@@ -300,7 +300,7 @@ void board_detect(uint32_t machtype, const void *fdt)
 		const struct board *b = NULL;
 		if (fdt_valid(fdt) && (board = by_compatible(fdt, boards_8009, N(boards_8009)))) {
 			board_detected_by = "device tree";
-			if (board == &board_beluga_ap)
+			if (board == &board_beluga)
 				board = beluga_size(fdt, &w, &h);
 			else if (shared_tree(board)) {
 				if ((b = by_bootargs_8009(fdt)))

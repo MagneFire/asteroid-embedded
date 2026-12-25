@@ -136,7 +136,7 @@ host_test(board SOURCES src/board/detect.c ${QCOM_BOARD_SRCS} src/sensors/m4_pro
   src/input/tma525_proto.c
   ARGS ${B}/smelt.dtb ${B}/sturgeon.dtb ${B}/dory.dtb ${B}/catfish.dtb ${B}/swift.dtb ${B}/lenok.dtb
        ${B}/narwhal.dtb ${B}/sawfish.dtb ${B}/bootargs.dtb ${B}/ray.dtb ${B}/firefish.dtb ${B}/bootargs_ray.dtb
-       ${B}/beluga_ap.dtb ${B}/bootargs-beluga.dtb
+       ${B}/beluga.dtb ${B}/bootargs-beluga.dtb
        ${B}/panel-beluga.dtb ${B}/memory.dtb ${B}/memory-32.dtb)
 host_test(bleif SOURCES src/bt/bleif_proto.c src/bt/apollo3_ble_patch.c)
 host_test(bt_adv SOURCES src/bt/adv.c)
@@ -241,7 +241,7 @@ add_custom_target(test-data ALL
   DEPENDS ${B}/small.ext4 ${B}/small.ext2 ${B}/qcdt.img ${B}/smelt.dtb ${B}/sturgeon.dtb ${B}/dory.dtb
           ${B}/catfish.dtb ${B}/swift.dtb ${B}/lenok.dtb ${B}/narwhal.dtb ${B}/sawfish.dtb
           ${B}/bootargs.dtb
-          ${B}/ray.dtb ${B}/firefish.dtb ${B}/bootargs_ray.dtb ${B}/beluga_ap.dtb ${B}/bootargs-beluga.dtb
+          ${B}/ray.dtb ${B}/firefish.dtb ${B}/bootargs_ray.dtb ${B}/beluga.dtb ${B}/bootargs-beluga.dtb
           ${B}/panel-beluga.dtb ${B}/memory.dtb ${B}/memory-32.dtb ${B}/update.img ${B}/update-other.img)
 add_dependencies(parser_test test-data)
 add_dependencies(update_test test-data)

@@ -292,34 +292,33 @@ int main(int argc, char **argv)
 	/* beluga's two sizes share a tree: the panel the bootloader lit
 	 * tells them apart, or else the one lk2nd's panel node or the
 	 * command line names. A splash of neither size says nothing. */
-	CHECK(detect(402, 476, beluga) == &board_beluga_ap && !board_assumed);
-	CHECK(detect(320, 360, beluga) == &board_beluga_ap_41 && !board_assumed);
+	CHECK(detect(402, 476, beluga) == &board_beluga && !board_assumed);
+	CHECK(detect(320, 360, beluga) == &board_beluga_41 && !board_assumed);
 	/* Unconfirmed, the 41 mm cell's limits: the 46 mm display, but
 	 * never the 46 mm cell's 875 mA into a 300 mAh cell. */
 	const struct board *unsure = detect(0, 0, beluga);
-	CHECK(unsure != &board_beluga_ap && unsure != &board_beluga_ap_41 && !board_assumed);
+	CHECK(unsure != &board_beluga && unsure != &board_beluga_41 && !board_assumed);
 	CHECK(unsure->panel.width == 402 && unsure->panel.height == 476 &&
 	      unsure->touch == &touch_tma525 && unsure->battery_driver == &battery_pm660);
-	CHECK(unsure->gauge.pm660_cell == board_beluga_ap_41.gauge.pm660_cell &&
+	CHECK(unsure->gauge.pm660_cell == board_beluga_41.gauge.pm660_cell &&
 	      unsure->gauge.pm660_cell->fcc_max_ma <= 425 &&
 	      unsure->gauge.pm660_cell->therm_coeffs[0] == 0x9d);
 	CHECK(detect(400, 400, beluga) == unsure);
 	/* The name is advertised next to the flags and the 128-bit service
 	 * UUID, which leave 8 of the 31 bytes. */
-	const struct board *const named[] = {
-		&board_sturgeon,     &board_sparrow, &board_smelt,    &board_dory,
-		&board_lenok,        &board_catfish, &board_swift,    &board_narwhal,
-		&board_sawfish,      &board_ray,     &board_firefish, &board_beluga_ap,
-		&board_beluga_ap_41, unsure
-	};
+	const struct board *const named[] = { &board_sturgeon,  &board_sparrow,  &board_smelt,
+					      &board_dory,      &board_lenok,    &board_catfish,
+					      &board_swift,     &board_narwhal,  &board_sawfish,
+					      &board_ray,       &board_firefish, &board_beluga,
+					      &board_beluga_41, unsure };
 	for (unsigned i = 0; i < sizeof named / sizeof named[0]; i++)
 		CHECK(strlen(named[i]->name) <= 8);
-	CHECK(detect(0, 0, beluga_args) == &board_beluga_ap_41 && !board_assumed);
-	CHECK(detect(402, 476, beluga_args) == &board_beluga_ap);
-	CHECK(detect(0, 0, beluga_panel) == &board_beluga_ap_41 && !board_assumed);
-	CHECK(detect(400, 400, beluga_panel) == &board_beluga_ap_41);
-	CHECK(detect(400, 400, beluga_args) == &board_beluga_ap_41);
-	CHECK(detect(402, 476, beluga_panel) == &board_beluga_ap);
+	CHECK(detect(0, 0, beluga_args) == &board_beluga_41 && !board_assumed);
+	CHECK(detect(402, 476, beluga_args) == &board_beluga);
+	CHECK(detect(0, 0, beluga_panel) == &board_beluga_41 && !board_assumed);
+	CHECK(detect(400, 400, beluga_panel) == &board_beluga_41);
+	CHECK(detect(400, 400, beluga_args) == &board_beluga_41);
+	CHECK(detect(402, 476, beluga_panel) == &board_beluga);
 	subtype = 5;
 	CHECK(detect(400, 400, swift) == &board_swift && !board_assumed);
 	CHECK(detect(0, 0, catfish) == &board_catfish && !board_assumed);
@@ -494,7 +493,7 @@ int main(int argc, char **argv)
 	CHECK(board_swift.bt.wcnss && !board_catfish.bt.wcnss && !board_smelt.bt.wcnss &&
 	      !board_dory.bt.wcnss && !board_swift.bt.wcnss_base);
 	for (unsigned i = 0; i < 2; i++) {
-		const struct board *b = i ? &board_beluga_ap_41 : &board_beluga_ap;
+		const struct board *b = i ? &board_beluga_41 : &board_beluga;
 		CHECK(b->bt.wcnss &&
 		      b->bt.wcnss_base - HOLE_8009_END < b->hole_end - HOLE_8009_END &&
 		      b->bt.wcnss_end <= b->hole_end && b->bt.wcnss_base < b->bt.wcnss_end);
@@ -509,13 +508,13 @@ int main(int argc, char **argv)
 	CHECK(!board_catfish.key_reset_ms);
 	/* Only swift and beluga, still being brought up, stop in fastboot
 	 * after a crash. */
-	CHECK(board_swift.crash_to_fastboot && board_beluga_ap.crash_to_fastboot &&
-	      board_beluga_ap_41.crash_to_fastboot && !board_catfish.crash_to_fastboot &&
+	CHECK(board_swift.crash_to_fastboot && board_beluga.crash_to_fastboot &&
+	      board_beluga_41.crash_to_fastboot && !board_catfish.crash_to_fastboot &&
 	      !board_dory.crash_to_fastboot && !board_smelt.crash_to_fastboot &&
 	      !board_sturgeon.crash_to_fastboot && !board_sparrow.crash_to_fastboot);
 	/* beluga's Apollo3, on BLSP1 QUP4 as the vendor's snshub. */
 	for (unsigned i = 0; i < 2; i++) {
-		const struct board *b = i ? &board_beluga_ap_41 : &board_beluga_ap;
+		const struct board *b = i ? &board_beluga_41 : &board_beluga;
 		CHECK(b->hub == &hub_snshub && b->light == &light_snshub && b->heart_rate);
 		CHECK(b->hub_pins.spi == 4 && b->hub_pins.gpio == 12 && b->hub_pins.func == 1 &&
 		      b->hub_pins.cs == 14 && b->hub_pins.reset == 97);
@@ -534,22 +533,22 @@ int main(int argc, char **argv)
 	/* beluga's copy is where its bootloader reads a log, in the APQ8026's
 	 * layout, and in RAM the firmware maps and leaves alone: between the
 	 * section of its own log and that of Linux's. */
-	const struct ramoops_layout *bl = &board_beluga_ap.aos_ramoops;
+	const struct ramoops_layout *bl = &board_beluga.aos_ramoops;
 	CHECK(bl->phys == 0x9fa80000 && bl->size == RAMOOPS_SIZE &&
 	      bl->record_size == RAMOOPS_RECORD_MAX && bl->console_size == RAMOOPS_CONSOLE_SIZE &&
 	      bl->phys - PHYS_OFFSET_8009 >= (RAMOOPS_BASE & ~0xfffffu) + 0x100000 &&
 	      bl->phys + bl->size <= RAMOOPS_8009_PHYS &&
-	      !memcmp(bl, &board_beluga_ap_41.aos_ramoops, sizeof *bl));
+	      !memcmp(bl, &board_beluga_41.aos_ramoops, sizeof *bl));
 	/* beluga's modem and peripheral carve-outs cover the usual UI heap:
 	 * only it leaves them unmapped and has its heap higher up. */
-	CHECK(board_beluga_ap.hole_end == HOLE_BELUGA_END &&
-	      board_beluga_ap_41.hole_end == HOLE_BELUGA_END && !board_catfish.hole_end &&
+	CHECK(board_beluga.hole_end == HOLE_BELUGA_END &&
+	      board_beluga_41.hole_end == HOLE_BELUGA_END && !board_catfish.hole_end &&
 	      !board_swift.hole_end && !board_narwhal.hole_end && !board_sturgeon.hole_end);
 	/* beluga's PM660 has none of the PM8916's parts set up yet: only the
 	 * upper button beside its power key, and the panel's enable lines.
 	 * Touch is the TMA525 on QUP3, which wakes the watch through the MPM,
 	 * with the Apollo3's grid on the 46 mm watch. */
-	const struct board *ba[] = { &board_beluga_ap, &board_beluga_ap_41 };
+	const struct board *ba[] = { &board_beluga, &board_beluga_41 };
 	for (unsigned i = 0; i < 2; i++)
 		CHECK(ba[i]->touch == &touch_tma525 && ba[i]->touch_pins.i2c.bus == 3 &&
 		      ba[i]->touch_pins.i2c.sda == 29 && ba[i]->touch_pins.i2c.scl == 30 &&
@@ -563,14 +562,13 @@ int main(int argc, char **argv)
 		      ba[i]->motor_pins.i2c.sda == 6 && ba[i]->motor_pins.i2c.scl == 7 &&
 		      ba[i]->motor_pins.i2c.func == 3 && ba[i]->motor_pins.i2c.addr == 0x5a &&
 		      ba[i]->motor_pins.enable == 18);
-	CHECK(board_beluga_ap.touch_pins.grid_w == 368 &&
-	      board_beluga_ap.touch_pins.grid_h == 448 && !board_beluga_ap_41.touch_pins.grid_w &&
-	      !board_beluga_ap_41.touch_pins.grid_h);
+	CHECK(board_beluga.touch_pins.grid_w == 368 && board_beluga.touch_pins.grid_h == 448 &&
+	      !board_beluga_41.touch_pins.grid_w && !board_beluga_41.touch_pins.grid_h);
 	/* Each size charges its own cell, never past the vendor's limits. */
-	const struct pm660_cell *c46 = board_beluga_ap.gauge.pm660_cell,
-				*c41 = board_beluga_ap_41.gauge.pm660_cell;
-	CHECK(board_beluga_ap.battery_driver == &battery_pm660 &&
-	      board_beluga_ap_41.battery_driver == &battery_pm660);
+	const struct pm660_cell *c46 = board_beluga.gauge.pm660_cell,
+				*c41 = board_beluga_41.gauge.pm660_cell;
+	CHECK(board_beluga.battery_driver == &battery_pm660 &&
+	      board_beluga_41.battery_driver == &battery_pm660);
 	CHECK(c46 && c46->mah == 435 && c46->fcc_max_ma == 875 && c46->icl_ma == 1500 &&
 	      c46->zone_ma[4] == 875 && c46->therm_coeffs[0] == 0xa1);
 	CHECK(c41 && c41->mah == 300 && c41->fcc_max_ma == 425 && c41->icl_ma == 1500 &&
@@ -582,19 +580,18 @@ int main(int argc, char **argv)
 	      c46->cutoff_mv == 3420 && c46->sys_term_ma == -40);
 	CHECK(c41 && c41->profile && c41->profile[136] == 0x33 && c41->profile[137] == 0x01 &&
 	      c41->cutoff_mv == 3500 && c41->sys_term_ma == -30);
-	CHECK(!board_beluga_ap.bt.patch && !board_beluga_ap.resin_key);
-	CHECK(board_beluga_ap.keys[0].gpio == 90 && board_beluga_ap.keys[0].mpm == 30 &&
-	      !board_beluga_ap.keys[1].gpio && board_beluga_ap.pmic_mpm == 62);
-	CHECK(board_beluga_ap.panel.enable_gpio[0] == 93 &&
-	      board_beluga_ap.panel.enable_gpio[1] == 95 &&
-	      board_beluga_ap.panel.enable_gpio[2] == 110 &&
-	      !memcmp(board_beluga_ap.panel.enable_gpio, board_beluga_ap_41.panel.enable_gpio,
-		      sizeof board_beluga_ap.panel.enable_gpio) &&
+	CHECK(!board_beluga.bt.patch && !board_beluga.resin_key);
+	CHECK(board_beluga.keys[0].gpio == 90 && board_beluga.keys[0].mpm == 30 &&
+	      !board_beluga.keys[1].gpio && board_beluga.pmic_mpm == 62);
+	CHECK(board_beluga.panel.enable_gpio[0] == 93 && board_beluga.panel.enable_gpio[1] == 95 &&
+	      board_beluga.panel.enable_gpio[2] == 110 &&
+	      !memcmp(board_beluga.panel.enable_gpio, board_beluga_41.panel.enable_gpio,
+		      sizeof board_beluga.panel.enable_gpio) &&
 	      !board_catfish.panel.enable_gpio[0] && !board_swift.panel.enable_gpio[0] &&
 	      !board_narwhal.panel.enable_gpio[0]);
-	CHECK(board_beluga_ap.panel.width == 402 && board_beluga_ap.panel.height == 476 &&
-	      board_beluga_ap_41.panel.width == 320 && board_beluga_ap_41.panel.height == 360 &&
-	      !board_beluga_ap.panel.on_n && !board_beluga_ap_41.panel.on_n);
+	CHECK(board_beluga.panel.width == 402 && board_beluga.panel.height == 476 &&
+	      board_beluga_41.panel.width == 320 && board_beluga_41.panel.height == 360 &&
+	      !board_beluga.panel.on_n && !board_beluga_41.panel.on_n);
 	CHECK(board_swift.panel.lp_commands && !board_catfish.panel.lp_commands &&
 	      !board_dory.panel.lp_commands && !board_smelt.panel.lp_commands &&
 	      !board_sturgeon.panel.lp_commands && !board_sparrow.panel.lp_commands);

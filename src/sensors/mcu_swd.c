@@ -1,4 +1,4 @@
-/* beluga-ap's Apollo3 over SWD on two of our GPIOs, from the console:
+/* beluga's Apollo3 over SWD on two of our GPIOs, from the console:
  * swdtool's commands without Linux, the files going through adb's RAM
  * files. Every SWD access runs from console_poll, in a command or its
  * continuation, never where USB input arrives: the shell's input is

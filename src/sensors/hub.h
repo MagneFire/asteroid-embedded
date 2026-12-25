@@ -78,7 +78,7 @@ unsigned hub_climbs(struct hub_climb *climbs, unsigned max);
 /* A walk going on whose steps may not be counted yet. */
 bool hub_walking(void);
 bool hub_can_power_collapse(void);
-/* beluga-ap's MCU left alone while SWD has it. */
+/* beluga's MCU left alone while SWD has it. */
 void snshub_hold(bool on);
 bool snshub_held(void);
 void hub_power_collapse(bool down);

@@ -11,7 +11,7 @@ endforeach()
 # the entries before it stay as they are. The bootloader of dory and lenok reads entries of its own
 # layout, after the others.
 set(QCDT_TREES sparrow.dtb sturgeon.dtb smelt.dtb catfish.dtb swift.dtb narwhal.dtb sawfish.dtb
-  beluga_ap.dtb)
+  beluga.dtb)
 list(TRANSFORM QCDT_TREES PREPEND ${B}/ OUTPUT_VARIABLE qcdt_deps)
 add_custom_command(OUTPUT qcdt.img
   COMMAND ${PYTHON} ${CMAKE_SOURCE_DIR}/tools/qcdt.py -o qcdt.img ${QCDT_TREES} --lge dory.dtb --lge lenok.dtb

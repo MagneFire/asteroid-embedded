@@ -136,7 +136,7 @@ static const struct dcs_step idle_off_41[] = {
  * gpio 97. Its SWD clock is gpio 19 and its SWD data gpio 17.
  * Bluetooth is the WCNSS, its image on the FAT modem partition and its
  * NV file and address on persist. */
-#define BELUGA_AP_COMMON                                                                         \
+#define BELUGA_COMMON                                                                            \
 	.compatible = "oppo,beluga", .firmware_dirs = firmware_dirs, .firmware_part = "vendor",  \
 	.pmic_mpm = 62, .crash_to_fastboot = true, .hole_end = HOLE_BELUGA_END,                  \
 	.aos_ramoops = { .phys = 0x9fa80000,                                                     \
@@ -170,13 +170,13 @@ static const struct dcs_step idle_off_41[] = {
 		      .swdio = 17,                                                               \
 		      .mpm = 17 }
 
-#define BELUGA_AP_TOUCH                                                                \
+#define BELUGA_TOUCH                                                                   \
 	.i2c = { .bus = 3, .sda = 29, .scl = 30, .func = 1, .addr = 0x24 }, .irq = 98, \
 	.reset = 31, .mpm = 38, .ldo_io = 11, .ldo_io_uv = 1800000, .power_gpio = 94
 
-const struct board board_beluga_ap = {
+const struct board board_beluga = {
 	.name = "beluga",
-	BELUGA_AP_COMMON,
+	BELUGA_COMMON,
 	.panel = {
 		.width = 402, .height = 476, .refresh_hz = 60, .te_gpio = 24, .reset_gpio = 25,
 		.enable_gpio = { 93, 95, 110 }, .lend_gpio = 110,
@@ -184,13 +184,13 @@ const struct board board_beluga_ap = {
 		.idle_on = idle_on_46, .idle_on_n = ARRAY_SIZE(idle_on_46),
 		.idle_off = idle_off_46, .idle_off_n = ARRAY_SIZE(idle_off_46),
 	},
-	.touch_pins = { BELUGA_AP_TOUCH, .grid_w = 368, .grid_h = 448 },
+	.touch_pins = { BELUGA_TOUCH, .grid_w = 368, .grid_h = 448 },
 	.gauge = { .pm660_cell = &cell_46 },
 };
 
-const struct board board_beluga_ap_41 = {
+const struct board board_beluga_41 = {
 	.name = "beluga",
-	BELUGA_AP_COMMON,
+	BELUGA_COMMON,
 	.panel = {
 		.width = 320, .height = 360, .refresh_hz = 60, .te_gpio = 24, .reset_gpio = 25,
 		.enable_gpio = { 93, 95, 110 }, .lend_gpio = 110,
@@ -198,6 +198,6 @@ const struct board board_beluga_ap_41 = {
 		.idle_on = idle_on_41, .idle_on_n = ARRAY_SIZE(idle_on_41),
 		.idle_off = idle_off_41, .idle_off_n = ARRAY_SIZE(idle_off_41),
 	},
-	.touch_pins = { BELUGA_AP_TOUCH },
+	.touch_pins = { BELUGA_TOUCH },
 	.gauge = { .pm660_cell = &cell_41 },
 };
