@@ -521,6 +521,8 @@ static void on_event(const struct ssp_event *e, void *ctx)
 		}
 		break;
 	case SSP_INST_DEBUG:
+		if (e->len >= 3 && !memcmp(e->data, "RM ", 3))
+			break;
 		if (debug_lines++ < DEBUG_LINES)
 			log_printf("ssp: hub says %.*s\n", (int)e->len, (const char *)e->data);
 		break;

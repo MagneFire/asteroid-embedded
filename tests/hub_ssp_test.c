@@ -448,6 +448,17 @@ static void refuses_garbage(void)
 	run(100);
 }
 
+static void skips_debug_noise(void)
+{
+	static const uint8_t noise[] = { SSP_INST_DEBUG, 5, 'R', 'M', ' ', '0', 0 };
+	static const uint8_t debug[] = { SSP_INST_DEBUG, 5, 'A', 'T', '-', 'S', 0 };
+	unsigned before = debug_lines;
+	send_frame(noise, sizeof noise);
+	CHECK(debug_lines == before);
+	send_frame(debug, sizeof debug);
+	CHECK(debug_lines == before + 1);
+}
+
 static void picks_up(void)
 {
 	static const uint8_t up[] = { SSP_INST_LIBRARY, 4, 0, 1, 1, 8, 0 };
@@ -567,6 +578,7 @@ int main(void)
 	second_edge();
 	counts_odd_frames();
 	refuses_garbage();
+	skips_debug_noise();
 	picks_up();
 	pickup_refuses();
 	heart_rate();
