@@ -345,9 +345,9 @@ void power_key_irq_init(void)
 	pmic_write(PON_INT_SET_TYPE, pmic_read(PON_INT_SET_TYPE) | PON_KEYS);
 	pmic_write(PON_INT_POLARITY_HIGH, pmic_read(PON_INT_POLARITY_HIGH) | PON_KEYS);
 	pmic_write(PON_INT_POLARITY_LOW, pmic_read(PON_INT_POLARITY_LOW) | PON_KEYS);
+	spmi_irq_clear(pon_apid, spmi_irq_status(pon_apid));
 	pmic_write(PON_INT_LATCHED_CLR, PON_KEYS);
 	pmic_write(PON_INT_EN_SET, PON_KEYS);
-	spmi_irq_clear(pon_apid, spmi_irq_status(pon_apid));
 	irq_attach(IRQ_SPMI_PERIPH, spmi_periph_irq);
 	spmi_irq_enable(pon_apid, true);
 }
@@ -361,8 +361,8 @@ bool power_key_irq(uint32_t *edge_ms)
 	key_wake_arm();
 	if (pon_apid < 0)
 		return true;
-	pmic_write(PON_INT_LATCHED_CLR, PON_KEYS);
 	spmi_irq_clear(pon_apid, spmi_irq_status(pon_apid));
+	pmic_write(PON_INT_LATCHED_CLR, PON_KEYS);
 	spmi_irq_enable(pon_apid, true);
 	return true;
 }
@@ -725,9 +725,9 @@ void vbus_irq_init(void)
 	pmic_write(USB_INT_SET_TYPE, pmic_read(USB_INT_SET_TYPE) | USB_IN);
 	pmic_write(USB_INT_POLARITY_HIGH, pmic_read(USB_INT_POLARITY_HIGH) | USB_IN);
 	pmic_write(USB_INT_POLARITY_LOW, pmic_read(USB_INT_POLARITY_LOW) & ~USB_IN);
+	spmi_irq_clear(usb_apid, spmi_irq_status(usb_apid));
 	pmic_write(USB_INT_LATCHED_CLR, USB_IN);
 	pmic_write(USB_INT_EN_SET, USB_IN);
-	spmi_irq_clear(usb_apid, spmi_irq_status(usb_apid));
 	spmi_irq_enable(usb_apid, true);
 }
 
@@ -737,8 +737,8 @@ bool vbus_irq(void)
 	if (!usb_irq)
 		return false;
 	usb_irq = false;
-	pmic_write(USB_INT_LATCHED_CLR, USB_IN);
 	spmi_irq_clear(usb_apid, spmi_irq_status(usb_apid));
+	pmic_write(USB_INT_LATCHED_CLR, USB_IN);
 	spmi_irq_enable(usb_apid, true);
 	return true;
 }
