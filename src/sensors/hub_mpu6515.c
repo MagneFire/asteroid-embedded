@@ -559,15 +559,15 @@ static void mpu_poll(void)
 		return;
 	pah8001_poll();
 	uint32_t now = time_ms();
-	if (pending) {
+	uint8_t status = 0;
+	if (pending && !rd(ADDR, INT_STATUS, &status, 1)) {
 		pending = false;
-		uint8_t st = 0;
-		if (!rd(ADDR, INT_STATUS, &st, 1) && (st & INT_WOM) && tilt_wanted) {
+		if ((status & INT_WOM) && tilt_wanted) {
 			jolts++;
 			if ((int32_t)(stream_until - now) <= 0)
 				stream_start = now;
 			stream_until = now + STREAM_MS;
-		} else if ((st & INT_WOM) && steps_wanted) {
+		} else if ((status & INT_WOM) && steps_wanted) {
 			jolts++;
 			walk_start();
 		}
