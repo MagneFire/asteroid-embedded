@@ -73,14 +73,14 @@ static void cmd_hub(const char *args)
 			     !strcmp(m, "short") ? 2 :
 			     !strcmp(m, "long")  ? 3 :
 						   1;
-		int r = v == 1 ? 0 : hub_option("smd", v);
+		int ret = v == 1 ? 0 : hub_option("smd", v);
 		if (v == 1)
 			console_say("usage: hub smd off|short|long\n");
 		else
 			console_say("hub: significant motion %s: %s\n", m,
-				    r == -2 ? "not taken by the chip, trying again" :
-				    r       ? "not on this watch" :
-					      "set");
+				    ret == -2 ? "not taken by the chip, trying again" :
+				    ret       ? "not on this watch" :
+						"set");
 		return;
 	}
 	if (!strncmp(args, "steps ", 6)) {
@@ -183,9 +183,9 @@ static void cmd_m4(const char *args)
 static void cmd_amp(const char *args)
 {
 	uint16_t rev;
-	int r = speaker_probe(&rev);
-	if (r)
-		console_say("amp: no answer (%d)\n", r);
+	int ret = speaker_probe(&rev);
+	if (ret)
+		console_say("amp: no answer (%d)\n", ret);
 	else
 		console_say("amp: revision %04x\n", rev);
 }

@@ -259,23 +259,23 @@ static int irq_enable_write(uint32_t mask)
 	m4_put_u32(mask, b);
 	if (!V->byte_irqs)
 		return reg_write(V->general, M4_GENERAL_WAKE_ENABLE, b, 4);
-	int r = 0;
+	int ret = 0;
 	for (unsigned i = 0; i < 3; i++)
-		r |= reg_write(V->general, (uint8_t)(M4_GENERAL_INT_ENABLE + i), &b[i], 1);
-	return r;
+		ret |= reg_write(V->general, (uint8_t)(M4_GENERAL_INT_ENABLE + i), &b[i], 1);
+	return ret;
 }
 
 static int irq_read(uint8_t first, uint32_t *v)
 {
 	uint8_t b[4] = { 0 };
-	int r = 0;
+	int ret = 0;
 	if (!V->byte_irqs)
-		r = reg_read(V->general, first, b, 4);
+		ret = reg_read(V->general, first, b, 4);
 	else
 		for (unsigned i = 0; i < 3; i++)
-			r |= reg_read(V->general, (uint8_t)(first + i), &b[i], 1);
+			ret |= reg_read(V->general, (uint8_t)(first + i), &b[i], 1);
 	*v = m4_u32(b);
-	return r;
+	return ret;
 }
 
 /* Sets the wake interrupts, with the gesture as tilt_wanted says, at most
@@ -566,10 +566,10 @@ static void m4_poll(void)
 		log_printf("hub: m4 wake %08lx, %lu s after its start\n", raw, (now - go_t) / 1000);
 	if (status & M4_WAKE_GESTURE) {
 		/* One register at a time, as the vendor reads them. */
-		int r = 0;
+		int ret = 0;
 		for (unsigned i = 0; i < 3; i++)
-			r |= reg_read(V->gesture, (uint8_t)(M4_GESTURE_FIRST + i), &g[i], 1);
-		if (!r && m4_is_tilt(status, g[0], (int8_t)g[2]))
+			ret |= reg_read(V->gesture, (uint8_t)(M4_GESTURE_FIRST + i), &g[i], 1);
+		if (!ret && m4_is_tilt(status, g[0], (int8_t)g[2]))
 			tilt = true;
 	}
 	gpio_irq_enable(GPIO_WAKE, true);

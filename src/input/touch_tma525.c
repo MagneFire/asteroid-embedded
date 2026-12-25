@@ -168,16 +168,16 @@ static bool tma_init(void)
 	gpio_config(GPIO_RESET, 0, GPIO_OUTPUT, GPIO_PULL_NONE, 2);
 	delay_ms(2);
 	pulse_reset();
-	int r = i2c_init(BUS, board->touch_pins.i2c.sda, board->touch_pins.i2c.scl,
-			 board->touch_pins.i2c.func, 400000);
+	int ret = i2c_init(BUS, board->touch_pins.i2c.sda, board->touch_pins.i2c.scl,
+			   board->touch_pins.i2c.func, 400000);
 	uint8_t len[2] = { 0 };
-	if (!r)
-		r = wait_up(len);
-	up = !r;
+	if (!ret)
+		ret = wait_up(len);
+	up = !ret;
 	fails = 0;
 	restart_due = restart_reset = false;
-	if (r) {
-		log_printf("touch: no answer from the TMA525 (%d)\n", r);
+	if (ret) {
+		log_printf("touch: no answer from the TMA525 (%d)\n", ret);
 		return false;
 	}
 	log_printf("touch: TMA525 up, first report %u bytes\n", len[0] | len[1] << 8);
@@ -245,15 +245,15 @@ static void restart_poll(void)
 	log_printf("touch: restart %lu after %s (%u in a row, errors %lu)\n", restarts + 1, fault,
 		   fails, errors);
 	gpio_irq_enable(GPIO_IRQ, false);
-	int r = 0;
+	int ret = 0;
 	uint8_t len[2];
 	if (restart_reset) {
 		pulse_reset();
-		r = wait_up(len);
+		ret = wait_up(len);
 	}
 	struct tma525_sysinfo s;
-	if (!r && !start_app(&s))
-		r = -5;
+	if (!ret && !start_app(&s))
+		ret = -5;
 	restarts++;
 	restart_t = time_ms();
 	restart_gap = !restart_gap                         ? RESTART_GAP_MS :
@@ -261,8 +261,8 @@ static void restart_poll(void)
 							     restart_gap * 2;
 	gpio_irq_enable(GPIO_IRQ, true);
 	attention = !gpio_get(GPIO_IRQ);
-	if (r) {
-		log_printf("touch: restart failed (%d)\n", r);
+	if (ret) {
+		log_printf("touch: restart failed (%d)\n", ret);
 		fail("a failed restart", true, true);
 		return;
 	}

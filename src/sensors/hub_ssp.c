@@ -154,9 +154,9 @@ static void up_int_irq(unsigned n)
 static int transfer(const uint8_t *tx, uint8_t *rx, unsigned n)
 {
 	gpio_set(PINS.cs, 0);
-	int r = spi_xfer(PINS.spi, tx, rx, n);
+	int ret = spi_xfer(PINS.spi, tx, rx, n);
 	gpio_set(PINS.cs, 1);
-	return r;
+	return ret;
 }
 
 static void reset_low(uint32_t now)

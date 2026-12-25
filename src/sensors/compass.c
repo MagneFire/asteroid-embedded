@@ -157,9 +157,9 @@ static bool solve(float m[4][5], float x[4])
 				scale = fm_abs(m[i][j]);
 	for (int col = 0; col < 4; col++) {
 		int p = col;
-		for (int r = col + 1; r < 4; r++)
-			if (fm_abs(m[r][col]) > fm_abs(m[p][col]))
-				p = r;
+		for (int row = col + 1; row < 4; row++)
+			if (fm_abs(m[row][col]) > fm_abs(m[p][col]))
+				p = row;
 		if (fm_abs(m[p][col]) <= scale * 1e-6f)
 			return false;
 		if (p != col)
@@ -168,10 +168,10 @@ static bool solve(float m[4][5], float x[4])
 				m[col][j] = m[p][j];
 				m[p][j] = t;
 			}
-		for (int r = col + 1; r < 4; r++) {
-			float f = m[r][col] / m[col][col];
+		for (int row = col + 1; row < 4; row++) {
+			float f = m[row][col] / m[col][col];
 			for (int j = col; j < 5; j++)
-				m[r][j] -= f * m[col][j];
+				m[row][j] -= f * m[col][j];
 		}
 	}
 	for (int i = 3; i >= 0; i--) {
@@ -302,8 +302,8 @@ static bool turns_offset(const struct compass *c, float b[3])
 	for (int i = 0; i < 3; i++) {
 		float t[3][3];
 		memcpy(t, m, sizeof t);
-		for (int r = 0; r < 3; r++)
-			t[r][i] = c->turns.sum_wu[r];
+		for (int row = 0; row < 3; row++)
+			t[row][i] = c->turns.sum_wu[row];
 		b[i] = (t[0][0] * (t[1][1] * t[2][2] - t[1][2] * t[2][1]) -
 			t[0][1] * (t[1][0] * t[2][2] - t[1][2] * t[2][0]) +
 			t[0][2] * (t[1][0] * t[2][1] - t[1][1] * t[2][0])) /

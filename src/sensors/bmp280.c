@@ -66,22 +66,22 @@ uint32_t bmp280_compensate(const struct bmp280_calib *c, int32_t adc_t, int32_t 
 
 static int rd(uint8_t reg, uint8_t *v, unsigned n)
 {
-	int r = i2c_xfer(BUS, ADDR, &reg, 1, v, n);
-	errors += r != 0;
-	return r;
+	int ret = i2c_xfer(BUS, ADDR, &reg, 1, v, n);
+	errors += ret != 0;
+	return ret;
 }
 
 static bool probe(void)
 {
 	uint8_t id = 0, b[24];
-	int r = i2c_init(BUS, I2C->sda, I2C->scl, I2C->func, BUS_HZ);
-	if (!r)
-		r = i2c_xfer(BUS, ADDR, (const uint8_t[]){ ID_REG }, 1, &id, 1);
-	if (!r && id == ID)
-		r = i2c_xfer(BUS, ADDR, (const uint8_t[]){ CALIB }, 1, b, sizeof b);
-	if (r) {
+	int ret = i2c_init(BUS, I2C->sda, I2C->scl, I2C->func, BUS_HZ);
+	if (!ret)
+		ret = i2c_xfer(BUS, ADDR, (const uint8_t[]){ ID_REG }, 1, &id, 1);
+	if (!ret && id == ID)
+		ret = i2c_xfer(BUS, ADDR, (const uint8_t[]){ CALIB }, 1, b, sizeof b);
+	if (ret) {
 		if (!misses++)
-			log_printf("barometer: no answer (%d)\n", r);
+			log_printf("barometer: no answer (%d)\n", ret);
 		return false;
 	}
 	/* The filter another OS may have left on would lag readings 15 s

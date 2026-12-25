@@ -152,11 +152,11 @@ static uint32_t fifo_irqs, timer_drains, late;
 static int xfer(const uint8_t *tx, uint8_t *rx, unsigned n)
 {
 	gpio_set(PINS.cs, 0);
-	int r = spi_xfer(PINS.spi, tx, rx, n);
+	int ret = spi_xfer(PINS.spi, tx, rx, n);
 	gpio_set(PINS.cs, 1);
-	if (r)
+	if (ret)
 		errors++;
-	return r;
+	return ret;
 }
 
 static int rd(uint8_t reg, uint8_t *v, unsigned n)
@@ -164,11 +164,11 @@ static int rd(uint8_t reg, uint8_t *v, unsigned n)
 	uint8_t tx[8] = { (uint8_t)(reg | READ) }, rx[8];
 	if (n > sizeof rx - 1)
 		return -1;
-	int r = xfer(tx, rx, n + 1);
-	if (!r)
+	int ret = xfer(tx, rx, n + 1);
+	if (!ret)
 		for (unsigned i = 0; i < n; i++)
 			v[i] = rx[i + 1];
-	return r;
+	return ret;
 }
 
 static int wr(uint8_t reg, uint8_t v)

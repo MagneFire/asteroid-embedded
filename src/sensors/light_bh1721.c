@@ -34,11 +34,11 @@ static int command(uint8_t cmd)
 
 static int enable(void)
 {
-	int r = command(CMD_POWER_ON);
-	if (!r)
-		r = command(CMD_AUTO);
+	int ret = command(CMD_POWER_ON);
+	if (!ret)
+		ret = command(CMD_AUTO);
 	enabled_t = time_ms();
-	return r;
+	return ret;
 }
 
 static void disable(void)
@@ -54,14 +54,14 @@ static bool bh1721_init(void)
 		gpio_set(GPIO_RESET, 1);
 		delay_ms(RESET_MS);
 	}
-	int r = i2c_init(BUS, board->light_pins.i2c.sda, board->light_pins.i2c.scl,
-			 board->light_pins.i2c.func, BUS_HZ);
-	if (!r)
-		r = command(CMD_POWER_ON);
-	if (!r)
-		r = command(CMD_POWER_DOWN);
-	if (r) {
-		log_printf("light: bh1721 not found (%d)\n", r);
+	int ret = i2c_init(BUS, board->light_pins.i2c.sda, board->light_pins.i2c.scl,
+			   board->light_pins.i2c.func, BUS_HZ);
+	if (!ret)
+		ret = command(CMD_POWER_ON);
+	if (!ret)
+		ret = command(CMD_POWER_DOWN);
+	if (ret) {
+		log_printf("light: bh1721 not found (%d)\n", ret);
 		return false;
 	}
 	ready = true;
@@ -91,11 +91,11 @@ static int32_t bh1721_finish(void)
 		delay_ms(CONVERSION_MS - gone);
 	}
 	uint8_t b[2];
-	int r = i2c_xfer(BUS, ADDR, NULL, 0, b, sizeof b);
+	int ret = i2c_xfer(BUS, ADDR, NULL, 0, b, sizeof b);
 	running = false;
 	if (!kept)
 		disable();
-	if (r)
+	if (ret)
 		return -1;
 	last_raw = (uint16_t)(b[0] << 8 | b[1]);
 	last_lux = last_raw > DARK_COUNTS ? (last_raw - DARK_COUNTS) * LUX_PER_COUNT : 0;

@@ -49,25 +49,25 @@ static uint32_t irqs, errors;
 static int rd(uint8_t reg, uint8_t *v)
 {
 	gpio_set(PINS.cs, 0);
-	int r = spi_xfer(PINS.spi, &reg, NULL, 1);
+	int ret = spi_xfer(PINS.spi, &reg, NULL, 1);
 	delay_us(READ_GAP_US);
-	if (!r)
-		r = spi_xfer(PINS.spi, NULL, v, 1);
+	if (!ret)
+		ret = spi_xfer(PINS.spi, NULL, v, 1);
 	gpio_set(PINS.cs, 1);
-	if (r)
+	if (ret)
 		errors++;
-	return r;
+	return ret;
 }
 
 static int wr(uint8_t reg, uint8_t v)
 {
 	uint8_t tx[2] = { (uint8_t)(0x80 | reg), v };
 	gpio_set(PINS.cs, 0);
-	int r = spi_xfer(PINS.spi, tx, NULL, 2);
+	int ret = spi_xfer(PINS.spi, tx, NULL, 2);
 	gpio_set(PINS.cs, 1);
-	if (r)
+	if (ret)
 		errors++;
-	return r;
+	return ret;
 }
 
 static bool wr_check(uint8_t reg, uint8_t v)

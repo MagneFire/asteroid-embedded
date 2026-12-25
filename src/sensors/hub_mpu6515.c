@@ -145,17 +145,17 @@ static uint32_t batches, empty_batches, overflows, pedo_samples, walks;
 
 static int rd(uint8_t addr, uint8_t reg, uint8_t *v, unsigned n)
 {
-	int r = i2c_xfer(BUS, addr, &reg, 1, v, n);
-	errors += r != 0;
-	return r;
+	int ret = i2c_xfer(BUS, addr, &reg, 1, v, n);
+	errors += ret != 0;
+	return ret;
 }
 
 static int wr(uint8_t addr, uint8_t reg, uint8_t v)
 {
 	uint8_t b[2] = { reg, v };
-	int r = i2c_xfer(BUS, addr, b, 2, NULL, 0);
-	errors += r != 0;
-	return r;
+	int ret = i2c_xfer(BUS, addr, b, 2, NULL, 0);
+	errors += ret != 0;
+	return ret;
 }
 
 static int16_t be16(const uint8_t *p)
@@ -199,9 +199,9 @@ static void irq_on(bool on)
 
 static int ak_mode(uint8_t m)
 {
-	int r = wr(AK_ADDR, AK_CNTL1, AK_POWER_DOWN);
+	int ret = wr(AK_ADDR, AK_CNTL1, AK_POWER_DOWN);
 	delay_us(100);
-	return r || m == AK_POWER_DOWN ? r : wr(AK_ADDR, AK_CNTL1, m);
+	return ret || m == AK_POWER_DOWN ? ret : wr(AK_ADDR, AK_CNTL1, m);
 }
 
 /* The registers for a mode, written whole each time, so a write that

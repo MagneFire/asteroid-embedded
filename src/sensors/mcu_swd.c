@@ -107,17 +107,17 @@ static bool session_open(void)
 		return false;
 	}
 	debug_port.wait_us = SWD_DP_WAIT_US;
-	int r = swd_dp_connect(&debug_port, swd_phy_open(PINS.swdclk, PINS.swdio));
+	int ret = swd_dp_connect(&debug_port, swd_phy_open(PINS.swdclk, PINS.swdio));
 	swd_dp_link(&debug_port, &link);
 	open = true;
 	refused = false;
 	uint32_t id = 0;
-	if (!r)
-		r = swd_read(&link, CPUID, &id);
-	if (r || (id & 0xfffffff0u) != CPUID_M4)
+	if (!ret)
+		ret = swd_read(&link, CPUID, &id);
+	if (ret || (id & 0xfffffff0u) != CPUID_M4)
 		refused = true;
-	if (r) {
-		say("mcu: no SWD link (%d)\n", r);
+	if (ret) {
+		say("mcu: no SWD link (%d)\n", ret);
 		link_close();
 		return false;
 	}
@@ -133,18 +133,18 @@ static bool session_open(void)
  * stopped in the boot loader instead, before it runs. */
 static bool take(void)
 {
-	int r = swd_take(&link);
-	if ((r == SWD_ERR_LINK || r == SWD_ERR_IN_ROM) && !swd_reset_halt(&link)) {
+	int ret = swd_take(&link);
+	if ((ret == SWD_ERR_LINK || ret == SWD_ERR_IN_ROM) && !swd_reset_halt(&link)) {
 		say("mcu: halted in the boot loader after a reset\n");
-		r = swd_take(&link);
+		ret = swd_take(&link);
 	}
-	if (r == SWD_ERR_WATCHDOG)
+	if (ret == SWD_ERR_WATCHDOG)
 		say("mcu: refused: the watchdog is locked on and would reset the chip midway\n");
-	else if (r == SWD_ERR_IN_ROM)
+	else if (ret == SWD_ERR_IN_ROM)
 		say("mcu: refused: the core keeps halting inside the boot ROM\n");
-	else if (r)
+	else if (ret)
 		say("mcu: could not halt the core\n");
-	return !r;
+	return !ret;
 }
 
 /* Our firmware stays out of deep sleep while debug is on, so reads of
@@ -525,8 +525,8 @@ static bool flash_more(void)
 		flash_failed(SWD_ERR_STOPPED);
 		return false;
 	}
-	int r = swd_flash_step(&flashing.flash);
-	if (r > 0) {
+	int ret = swd_flash_step(&flashing.flash);
+	if (ret > 0) {
 		uint32_t done = swd_flash_done(&flashing.flash);
 		if (done - flashing.shown >= SHOW_EVERY) {
 			flashing.shown = done;
@@ -535,8 +535,8 @@ static bool flash_more(void)
 		console_hurry();
 		return true;
 	}
-	if (r < 0) {
-		flash_failed(r);
+	if (ret < 0) {
+		flash_failed(ret);
 		return false;
 	}
 	parked = false;
@@ -579,16 +579,16 @@ static void start_flash(const char *name, bool restore)
 		session_close();
 		return;
 	}
-	int r = swd_flash_begin(&flashing.flash, &link, SWD_FLASH_FIRST, img, size);
-	if (r && flashing.flash.phase == SWD_FLASH_UNTOUCHED) {
-		say("mcu: flash failed (%d), nothing written\n", r);
+	int ret = swd_flash_begin(&flashing.flash, &link, SWD_FLASH_FIRST, img, size);
+	if (ret && flashing.flash.phase == SWD_FLASH_UNTOUCHED) {
+		say("mcu: flash failed (%d), nothing written\n", ret);
 		restart();
 		session_close();
 		return;
 	}
 	parked = true;
-	if (r) {
-		flash_failed(r);
+	if (ret) {
+		flash_failed(ret);
 		return;
 	}
 	flashing.shown = 0;
@@ -621,9 +621,9 @@ static void cmd_ramrun(const char *args)
 		return;
 	hold();
 	if (take()) {
-		int r = swd_ram_run(&link, f->data, f->size, addr);
-		if (r) {
-			say("mcu: ramrun failed (%d)\n", r);
+		int ret = swd_ram_run(&link, f->data, f->size, addr);
+		if (ret) {
+			say("mcu: ramrun failed (%d)\n", ret);
 			restart();
 		} else {
 			ram_running = true;
@@ -963,18 +963,18 @@ static bool swd_free(void)
 static int quick_open(void)
 {
 	debug_port.wait_us = CAPTURE_US;
-	int r = swd_dp_connect(&debug_port, swd_phy_open(PINS.swdclk, PINS.swdio));
+	int ret = swd_dp_connect(&debug_port, swd_phy_open(PINS.swdclk, PINS.swdio));
 	swd_dp_link(&debug_port, &link);
 	uint32_t id = 0;
-	if (!r)
-		r = swd_read(&link, CPUID, &id);
-	if (!r && (id & 0xfffffff0u) != CPUID_M4)
-		r = -5;
-	if (r) {
+	if (!ret)
+		ret = swd_read(&link, CPUID, &id);
+	if (!ret && (id & 0xfffffff0u) != CPUID_M4)
+		ret = -5;
+	if (ret) {
 		swd_dp_disconnect(&debug_port);
 		swd_phy_close();
 	}
-	return r;
+	return ret;
 }
 
 static void quick_close(void)
@@ -1002,9 +1002,9 @@ bool mcu_blackbox(const char *why)
 {
 	if (!swd_free())
 		return false;
-	int r = quick_open();
-	if (r) {
-		log_printf("mcu: %s, no SWD link (%d)\n", why, r);
+	int ret = quick_open();
+	if (ret) {
+		log_printf("mcu: %s, no SWD link (%d)\n", why, ret);
 		return false;
 	}
 	bool ok = capture(why);
@@ -1022,16 +1022,16 @@ void mcu_watch(void)
 	watching = false;
 	if (!swd_free())
 		return;
-	int r = quick_open();
-	if (!r) {
-		r = swd_box_read(&link, &b) ?
-			    -6 :
-			    swd_write(&link, SWD_BOX_BASE + SWD_BOX_AP_WATCH, SWD_BOX_WATCHING);
+	int ret = quick_open();
+	if (!ret) {
+		ret = swd_box_read(&link, &b) ?
+			      -6 :
+			      swd_write(&link, SWD_BOX_BASE + SWD_BOX_AP_WATCH, SWD_BOX_WATCHING);
 		quick_close();
 	}
-	if (r)
-		log_printf("mcu: not watching for faults (%d)\n", r);
-	watching = !r;
+	if (ret)
+		log_printf("mcu: not watching for faults (%d)\n", ret);
+	watching = !ret;
 	fault_seen = 0;
 }
 

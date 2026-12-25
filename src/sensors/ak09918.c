@@ -31,9 +31,9 @@ static uint32_t reads, overflows, errors, restarts, misses;
 static int wr(uint8_t reg, uint8_t v)
 {
 	uint8_t w[2] = { reg, v };
-	int r = i2c_xfer(BUS, ADDR, w, 2, NULL, 0);
-	errors += r != 0;
-	return r;
+	int ret = i2c_xfer(BUS, ADDR, w, 2, NULL, 0);
+	errors += ret != 0;
+	return ret;
 }
 
 /* A mode is only taken from power-down, 100 µs after it. A write that
@@ -58,12 +58,12 @@ static bool probe(void)
 {
 	const struct board_i2c *b = MAG;
 	uint8_t reg = WIA1, id[2] = { 0 };
-	int r = i2c_init(b->bus, b->sda, b->scl, b->func, BUS_HZ);
-	if (!r)
-		r = i2c_xfer(BUS, ADDR, &reg, 1, id, 2);
-	if (r) {
+	int ret = i2c_init(b->bus, b->sda, b->scl, b->func, BUS_HZ);
+	if (!ret)
+		ret = i2c_xfer(BUS, ADDR, &reg, 1, id, 2);
+	if (ret) {
 		if (!misses++)
-			log_printf("compass: no answer (%d)\n", r);
+			log_printf("compass: no answer (%d)\n", ret);
 		return false;
 	}
 	checked = true;

@@ -162,10 +162,10 @@ static bool read_frame(void)
 	while (gpio_get(PINS.mcu_wake) && ++i <= READ_STEPS);
 	if (i > READ_STEPS)
 		read_timeouts++;
-	int r = spi_xfer(PINS.spi, NULL, frame, XPRO_FRAME);
+	int ret = spi_xfer(PINS.spi, NULL, frame, XPRO_FRAME);
 	gpio_set(PINS.read_sync, 0);
 	read_t = time_ms();
-	return r == 0;
+	return ret == 0;
 }
 
 static void message(void);
@@ -186,15 +186,15 @@ static void receive(void)
 			continue;
 		frames++;
 		const char *why = NULL;
-		int r = xpro_rx_feed(&receiver, frame, &why);
-		if (r == XPRO_BAD) {
+		int ret = xpro_rx_feed(&receiver, frame, &why);
+		if (ret == XPRO_BAD) {
 			if (frame[0] || frame[1])
 				log_printf(
 					"hub: bad frame (%s): %02x %02x %02x %02x %02x %02x %02x\n",
 					why, frame[0], frame[1], frame[2], frame[3], frame[4],
 					frame[5], frame[6]);
 			bad_frames++;
-		} else if (r == XPRO_OK) {
+		} else if (ret == XPRO_OK) {
 			messages++;
 			message();
 		}
@@ -216,9 +216,9 @@ static int write_frame(void)
 			return -1;
 		}
 	} while (!gpio_get(PINS.write_sync));
-	int r = spi_xfer(PINS.spi, frame, NULL, XPRO_FRAME);
+	int ret = spi_xfer(PINS.spi, frame, NULL, XPRO_FRAME);
 	gpio_set(PINS.wake_mcu, 0);
-	return r;
+	return ret;
 }
 
 /* A frame the hub has ready goes first, as it may not take one while it
@@ -228,11 +228,11 @@ static int send(uint8_t svc, uint8_t cmd, const uint8_t *payload, unsigned len)
 	receive();
 	if (!xpro_encode(frame, svc, cmd, payload, len))
 		return -1;
-	int r = write_frame();
-	if (r)
+	int ret = write_frame();
+	if (ret)
 		log_printf("hub: %02x %02x not sent, write line %u\n", svc, cmd,
 			   gpio_get(PINS.write_sync));
-	return r;
+	return ret;
 }
 
 static void send_time(void)

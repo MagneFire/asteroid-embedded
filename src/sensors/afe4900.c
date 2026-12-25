@@ -67,9 +67,9 @@ static uint8_t fifo[SETS * 12];
 static int wr(uint8_t reg, uint32_t v)
 {
 	uint8_t b[4] = { reg, (uint8_t)(v >> 16), (uint8_t)(v >> 8), (uint8_t)v };
-	int r = iom_spi_write(P.spi_bus, P.spi_cs, b, 4, false);
-	errors += r != 0;
-	return r;
+	int ret = iom_spi_write(P.spi_bus, P.spi_cs, b, 4, false);
+	errors += ret != 0;
+	return ret;
 }
 
 static uint32_t rd(uint8_t reg)

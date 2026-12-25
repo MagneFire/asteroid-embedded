@@ -119,12 +119,12 @@ static int receive(unsigned *from, unsigned *to, uint32_t ms, struct nanohub_pac
 	uint32_t t0 = time_ms();
 	for (;;) {
 		unsigned used = 0;
-		int r = *to > *from ? nanohub_decode(rx_buf + *from, *to - *from, p, &used) :
-				      NANOHUB_NEED_MORE;
+		int ret = *to > *from ? nanohub_decode(rx_buf + *from, *to - *from, p, &used) :
+					NANOHUB_NEED_MORE;
 		*from += used;
-		if (r == NANOHUB_OK)
+		if (ret == NANOHUB_OK)
 			return 0;
-		if (r == NANOHUB_BAD)
+		if (ret == NANOHUB_BAD)
 			continue;
 		while (*from < *to && rx_buf[*from] != NANOHUB_SYNC)
 			(*from)++;
@@ -209,35 +209,35 @@ static int exchange(uint32_t cmd, const uint8_t *data, unsigned len)
 		gpio_set(PINS.cs, 0);
 		delay_us(30);
 		gap = time_us() - wake_high_us;
-		int r = spi_xfer(PINS.spi, tx_buf, rx_buf, sizeof tx_buf);
+		int ret = spi_xfer(PINS.spi, tx_buf, rx_buf, sizeof tx_buf);
 		unsigned from = WRITE_PAD, to = sizeof tx_buf;
 		struct nanohub_packet p = { 0 };
 		bool acked = false;
-		if (!r)
-			r = receive(&from, &to, ACK_MS, &p);
-		if (!r && p.reason == NANOHUB_ACK) {
+		if (!ret)
+			ret = receive(&from, &to, ACK_MS, &p);
+		if (!ret && p.reason == NANOHUB_ACK) {
 			acked = true;
-			r = receive(&from, &to, REPLY_MS, &p);
+			ret = receive(&from, &to, REPLY_MS, &p);
 		}
 		gpio_set(PINS.cs, 1);
 		wake_release();
 		delay_us(60);
-		if (!r && p.seq == seq && p.reason == cmd) {
+		if (!ret && p.seq == seq && p.reason == cmd) {
 			memcpy(payload, p.payload, p.len);
 			end_exchange();
 			failures = 0;
 			return p.len;
 		}
 		const char *why = "bad reply";
-		if (r)
-			why = r == -2 ? "spi error" : acked ? "no reply" : "no ACK";
+		if (ret)
+			why = ret == -2 ? "spi error" : acked ? "no reply" : "no ACK";
 		else if (p.reason == NANOHUB_NAK || p.reason == NANOHUB_BUSY)
 			why = p.reason == NANOHUB_NAK ? "NAK" : "busy";
 		failed_tries++;
 		log_printf(
 			"hub: %04lx try %d %s, irq %s before wake, clock %lu us after the last\n",
 			cmd, attempt + 1, why, was_low ? "low" : "high", gap);
-		if (!r && p.reason == NANOHUB_BUSY) {
+		if (!ret && p.reason == NANOHUB_BUSY) {
 			delay_ms(100);
 			wdt_feed();
 		}

@@ -222,10 +222,10 @@ static uint32_t image_check(const uint8_t *p, uint32_t n)
 
 static int part_open(const char *name, uint32_t *first, uint32_t *count)
 {
-	int r;
-	if ((!emmc_card()->ready && (r = emmc_init(true))) ||
-	    (!emmc_part_count() && (r = emmc_part_scan())))
-		return r;
+	int ret;
+	if ((!emmc_card()->ready && (ret = emmc_init(true))) ||
+	    (!emmc_part_count() && (ret = emmc_part_scan())))
+		return ret;
 	return emmc_part_find(name, first, count);
 }
 
@@ -269,11 +269,11 @@ static bool image_from_part(const char *name)
 {
 	uint8_t *in = (uint8_t *)(uintptr_t)SCRATCH_IN, *out = (uint8_t *)(uintptr_t)SCRATCH_OUT;
 	uint32_t first, count, t0 = time_ms();
-	int r = part_open(name, &first, &count);
-	if (!r)
-		r = emmc_read(first, 1, in);
-	if (r || memcmp(in, BOOT_MAGIC, 8)) {
-		log_printf("hub: %s: no boot image (%d)\n", name, r);
+	int ret = part_open(name, &first, &count);
+	if (!ret)
+		ret = emmc_read(first, 1, in);
+	if (ret || memcmp(in, BOOT_MAGIC, 8)) {
+		log_printf("hub: %s: no boot image (%d)\n", name, ret);
 		return false;
 	}
 	uint32_t ksize = le32(in + 8), page = le32(in + 36);
@@ -285,8 +285,8 @@ static bool image_from_part(const char *name)
 			   (unsigned long)page);
 		return false;
 	}
-	if ((r = emmc_read(first + page_sectors, k_sectors, in))) {
-		log_printf("hub: %s: kernel read %d\n", name, r);
+	if ((ret = emmc_read(first + page_sectors, k_sectors, in))) {
+		log_printf("hub: %s: kernel read %d\n", name, ret);
 		return false;
 	}
 	unsigned tries = 0;
@@ -297,12 +297,12 @@ static bool image_from_part(const char *name)
 		tries++;
 		size_t len;
 		wdt_arm(15000, 16000, NULL);
-		r = deflate_decode(in + off + body, ksize - off - body, out, SCRATCH_OUT_SIZE, &len,
-				   NULL);
+		ret = deflate_decode(in + off + body, ksize - off - body, out, SCRATCH_OUT_SIZE,
+				     &len, NULL);
 		wdt_arm(3000, 4000, NULL);
-		if (r) {
+		if (ret) {
 			log_printf("hub: %s: gzip at %08lx: %s\n", name, (unsigned long)off,
-				   inflate_strerror(r));
+				   inflate_strerror(ret));
 			continue;
 		}
 		log_printf("hub: %s: kernel of %lu bytes inflated in %lu ms\n", name,
@@ -336,16 +336,16 @@ static int param_load(uint8_t param, uint32_t v)
 {
 	uint8_t le[4] = { (uint8_t)v, (uint8_t)(v >> 8), (uint8_t)(v >> 16), (uint8_t)(v >> 24) };
 	uint8_t want = param | PARAM_WRITE, ack = 0;
-	int r = wr(REG_PARAM_LOAD, le, sizeof le);
-	if (!r)
-		r = wr8(REG_PARAM_REQ, want);
-	if (!r)
-		r = wr8(REG_ALGO, ALGO_TRANSFER);
-	if (!r) {
+	int ret = wr(REG_PARAM_LOAD, le, sizeof le);
+	if (!ret)
+		ret = wr8(REG_PARAM_REQ, want);
+	if (!ret)
+		ret = wr8(REG_ALGO, ALGO_TRANSFER);
+	if (!ret) {
 		delay_ms(1);
-		for (unsigned i = 0; !(r = rd(REG_PARAM_ACK, &ack, 1)) && ack != want; i++) {
+		for (unsigned i = 0; !(ret = rd(REG_PARAM_ACK, &ack, 1)) && ack != want; i++) {
 			if (i == PARAM_TRIES) {
-				r = -6;
+				ret = -6;
 				break;
 			}
 			delay_ms(PARAM_WAIT_MS);
@@ -353,7 +353,7 @@ static int param_load(uint8_t param, uint32_t v)
 	}
 	wr8(REG_ALGO, algo);
 	wr8(REG_PARAM_REQ, 0);
-	return r;
+	return ret;
 }
 
 /* A rate register, no sooner than 50 ms after its last change. */
@@ -364,12 +364,12 @@ static int rate_set(enum rate s, uint8_t v)
 	uint32_t gone = time_ms() - rate_t[s];
 	if (gone < RATE_GAP_MS)
 		delay_ms(RATE_GAP_MS - gone);
-	int r = wr8(rate_regs[s], v);
-	if (!r) {
+	int ret = wr8(rate_regs[s], v);
+	if (!ret) {
 		rates[s] = v;
 		rate_t[s] = time_ms();
 	}
-	return r;
+	return ret;
 }
 
 static int steps_read(void);
@@ -382,12 +382,12 @@ static int step_rate_set(uint8_t v)
 		step_stop_raw = step_raw;
 		step_paused = true;
 	}
-	int r = rate_set(R_STEP, v);
-	if (!r && v && step_paused) {
+	int ret = rate_set(R_STEP, v);
+	if (!ret && v && step_paused) {
 		step_paused = false;
 		step_resumed = true;
 	}
-	return r;
+	return ret;
 }
 
 static bool deep_off_wrist(void)
@@ -405,13 +405,13 @@ static int apply(void)
 	bool step_report = !ap_suspended;
 	bool off = ap_suspended && deep_off_wrist(), standby = off && !accel_on;
 	bool tilt = tilt_on && !off;
-	int r = 0;
-	r |= step_rate_set(off ? 0 : (uint8_t)(step_rate | (step_report ? RATE_REPORT : 0)));
-	r |= rate_set(R_TILT, tilt ? (uint8_t)(tilt_rate | RATE_REPORT) : 0);
-	r |= rate_set(R_ACCEL, compass_on ? COMPASS_ACCEL : standby ? 0 : ACCEL_RATE);
-	r |= rate_set(R_GYRO, compass_on ? COMPASS_ACCEL : 0);
-	r |= rate_set(R_MAG, compass_on ? COMPASS_MAG_HZ : 0);
-	r |= rate_set(R_QUAT, compass_on ? COMPASS_QUAT : 0);
+	int ret = 0;
+	ret |= step_rate_set(off ? 0 : (uint8_t)(step_rate | (step_report ? RATE_REPORT : 0)));
+	ret |= rate_set(R_TILT, tilt ? (uint8_t)(tilt_rate | RATE_REPORT) : 0);
+	ret |= rate_set(R_ACCEL, compass_on ? COMPASS_ACCEL : standby ? 0 : ACCEL_RATE);
+	ret |= rate_set(R_GYRO, compass_on ? COMPASS_ACCEL : 0);
+	ret |= rate_set(R_MAG, compass_on ? COMPASS_MAG_HZ : 0);
+	ret |= rate_set(R_QUAT, compass_on ? COMPASS_QUAT : 0);
 	uint8_t a = standby ? (uint8_t)(algo | ALGO_STANDBY) : (uint8_t)(algo & ~ALGO_STANDBY);
 	if (a != algo && !wr8(REG_ALGO, a))
 		algo = a;
@@ -420,7 +420,7 @@ static int apply(void)
 		ev |= compass_on ? EV_QUAT : accel_on ? EV_ACCEL : 0;
 	if (ev != events_on && !wr8(REG_EVENTS, ev))
 		events_on = ev;
-	return r;
+	return ret;
 }
 
 /* Rates and events changed while the AP counts as suspended reach the
@@ -429,10 +429,10 @@ static int reapply(void)
 {
 	if (ap_suspended)
 		wr8(REG_AP_STATE, 0);
-	int r = apply();
+	int ret = apply();
 	if (ap_suspended)
-		r |= wr8(REG_AP_STATE, AP_SUSPENDED);
-	return r;
+		ret |= wr8(REG_AP_STATE, AP_SUSPENDED);
+	return ret;
 }
 
 /* The upper half from Sony's register, read on both sides of the lower
@@ -441,13 +441,13 @@ static int steps_read(void)
 {
 	uint8_t hi[2], f[8], again[2];
 	for (unsigned i = 0; i < 3; i++) {
-		int r = rd(REG_STEPS_HIGH, hi, 2);
-		if (!r)
-			r = rd(REG_FEATURES, f, sizeof f);
-		if (!r)
-			r = rd(REG_STEPS_HIGH, again, 2);
-		if (r)
-			return r;
+		int ret = rd(REG_STEPS_HIGH, hi, 2);
+		if (!ret)
+			ret = rd(REG_FEATURES, f, sizeof f);
+		if (!ret)
+			ret = rd(REG_STEPS_HIGH, again, 2);
+		if (ret)
+			return ret;
 		if (le16(hi) == le16(again)) {
 			uint32_t raw = (uint32_t)le16(hi) << 16 | le16(f + 2 * step_idx);
 			steps_t = time_ms();
@@ -496,49 +496,49 @@ static bool boot(void)
 	fw_crc = le32(firmware + 4);
 	uint8_t st = 0, c[4];
 	uint32_t t0 = time_ms();
-	int r = wr8(REG_RESET, 1);
+	int ret = wr8(REG_RESET, 1);
 	do {
 		delay_ms(10);
 		wdt_feed();
-		r = rd(REG_CENTRAL, &st, 1);
-	} while ((r || !(st & CENTRAL_STANDBY)) && time_ms() - t0 < RESET_MS);
-	log_printf("hub: reset, status %02x (%d) after %lu ms\n", st, r,
+		ret = rd(REG_CENTRAL, &st, 1);
+	} while ((ret || !(st & CENTRAL_STANDBY)) && time_ms() - t0 < RESET_MS);
+	log_printf("hub: reset, status %02x (%d) after %lu ms\n", st, ret,
 		   (unsigned long)(time_ms() - t0));
 	uint8_t zero[2] = { 0, 0 }, buf[1 + UPLOAD_CHUNK];
 	unsigned step = UPLOAD_CHUNK;
 	buf[0] = REG_UPLOAD_DATA;
 	t0 = time_ms();
-	r = wr(REG_UPLOAD_ADDR, zero, sizeof zero);
-	if (!r)
-		r = wr8(REG_HOST_CTL, HOST_UPLOAD);
-	for (uint32_t off = FW_HEADER; !r && off < fw_size;) {
+	ret = wr(REG_UPLOAD_ADDR, zero, sizeof zero);
+	if (!ret)
+		ret = wr8(REG_HOST_CTL, HOST_UPLOAD);
+	for (uint32_t off = FW_HEADER; !ret && off < fw_size;) {
 		unsigned n = fw_size - off < step ? fw_size - off : step;
 		for (unsigned i = 0; i < n; i++)
 			buf[1 + i] = firmware[off + (i ^ 3)];
-		r = i2c_xfer(BUS, ADDR, buf, n + 1, NULL, 0);
-		if (r == I2C_REFUSED && step > 4) {
+		ret = i2c_xfer(BUS, ADDR, buf, n + 1, NULL, 0);
+		if (ret == I2C_REFUSED && step > 4) {
 			step /= 2;
-			r = 0;
-		} else if (!r) {
+			ret = 0;
+		} else if (!ret) {
 			off += n;
 			wdt_feed();
 		}
 	}
-	if (!r)
-		r = wr8(REG_HOST_CTL, 0);
-	if (!r)
-		r = rd(REG_CRC, c, 4);
-	if (r || le32(c) != fw_crc) {
-		log_printf("hub: upload failed (%d), crc %08lx, image %08lx\n", r,
-			   r ? 0ul : (unsigned long)le32(c), (unsigned long)fw_crc);
+	if (!ret)
+		ret = wr8(REG_HOST_CTL, 0);
+	if (!ret)
+		ret = rd(REG_CRC, c, 4);
+	if (ret || le32(c) != fw_crc) {
+		log_printf("hub: upload failed (%d), crc %08lx, image %08lx\n", ret,
+			   ret ? 0ul : (unsigned long)le32(c), (unsigned long)fw_crc);
 		return false;
 	}
 	log_printf("hub: %lu bytes from %s uploaded in %lu ms, %u per write, crc %08lx\n",
 		   (unsigned long)(fw_size - FW_HEADER), fw_from, (unsigned long)(time_ms() - t0),
 		   step, (unsigned long)fw_crc);
 	algo = ALGO_ENU | ALGO_STANDBY;
-	if ((r = wr8(REG_ALGO, algo)) || (r = wr8(REG_HOST_CTL, HOST_RUN))) {
-		log_printf("hub: cpu run failed (%d)\n", r);
+	if ((ret = wr8(REG_ALGO, algo)) || (ret = wr8(REG_HOST_CTL, HOST_RUN))) {
+		log_printf("hub: cpu run failed (%d)\n", ret);
 		return false;
 	}
 
@@ -548,21 +548,21 @@ static bool boot(void)
 	} params[] = { { 52, 0x40000000u }, { 60, 0x40d00000u } };
 
 	for (unsigned i = 0; i < ARRAY_SIZE(params); i++) {
-		r = param_load(params[i].param, params[i].value);
-		if (r)
-			r = param_load(params[i].param, params[i].value);
-		if (r)
-			log_printf("hub: parameter %u not set (%d)\n", params[i].param, r);
+		ret = param_load(params[i].param, params[i].value);
+		if (ret)
+			ret = param_load(params[i].param, params[i].value);
+		if (ret)
+			log_printf("hub: parameter %u not set (%d)\n", params[i].param, ret);
 	}
 	if (!rd(REG_VERSION, version, sizeof version))
 		log_printf("hub: rom %04x ram %04x\n", le16(version), le16(version + 2));
-	r = rd(REG_FEATURE_FLAG, &features, 1);
+	ret = rd(REG_FEATURE_FLAG, &features, 1);
 	unsigned n = 0;
 	for (unsigned i = 0; i < 6; i++)
 		n += !!(features & BIT(i));
 	step_idx = feature_word(n, FEATURE_STEP);
 	tilt_idx = feature_word(n, FEATURE_TILT);
-	log_printf("hub: features %02x (%d), steps in word %u, tilt in word %u\n", features, r,
+	log_printf("hub: features %02x (%d), steps in word %u, tilt in word %u\n", features, ret,
 		   step_idx, tilt_idx);
 	if (n != FEATURES)
 		log_printf("hub: expected %u features\n", FEATURES);
@@ -577,9 +577,9 @@ static void configure(void)
 	if (steps != HUB_NONE)
 		step_base = steps;
 	step_raw = 0;
-	int r = apply();
+	int ret = apply();
 	log_printf("hub: step counter at %u Hz, tilt %s (%d)\n", step_rate, tilt_on ? "on" : "off",
-		   r);
+		   ret);
 	/* What the status says of the reset and upload is old news. */
 	uint8_t f[8];
 	rd(REG_EV_STATUS, f, 1);
@@ -612,12 +612,12 @@ static bool em7180_init(void)
 	if (board->hub_pins.ldo)
 		regulator_on(board->hub_pins.ldo, board->hub_pins.ldo_uv);
 	gpio_config(GPIO_IRQ, 0, GPIO_INPUT, GPIO_PULL_DOWN, 2);
-	int r = i2c_init(BUS, board->hub_pins.i2c.sda, board->hub_pins.i2c.scl,
-			 board->hub_pins.i2c.func, BUS_HZ);
-	if (!r)
-		r = rd(REG_PRODUCT_ID, product, sizeof product);
-	if (r) {
-		log_printf("hub: no answer on i2c (%d)\n", r);
+	int ret = i2c_init(BUS, board->hub_pins.i2c.sda, board->hub_pins.i2c.scl,
+			   board->hub_pins.i2c.func, BUS_HZ);
+	if (!ret)
+		ret = rd(REG_PRODUCT_ID, product, sizeof product);
+	if (ret) {
+		log_printf("hub: no answer on i2c (%d)\n", ret);
 		state = S_FAILED;
 		return false;
 	}
@@ -728,8 +728,8 @@ static int em7180_send(const uint8_t *p, unsigned n)
 	if (!bus_ok || !n || n > 5)
 		return -1;
 	uint8_t v = 0;
-	int r = n == 1 ? rd(p[0], &v, 1) : wr(p[0], p + 1, n - 1);
-	return r ? r : v;
+	int ret = n == 1 ? rd(p[0], &v, 1) : wr(p[0], p + 1, n - 1);
+	return ret ? ret : v;
 }
 
 /* The hub keeps its own time and needs no wall clock. */
@@ -854,12 +854,12 @@ static void em7180_asleep(bool asleep)
 		return;
 	bool was = ap_suspended;
 	ap_suspended = asleep;
-	int r = apply();
-	if (!r)
-		r = wr8(REG_AP_STATE, asleep ? AP_SUSPENDED : 0);
-	if (r) {
+	int ret = apply();
+	if (!ret)
+		ret = wr8(REG_AP_STATE, asleep ? AP_SUSPENDED : 0);
+	if (ret) {
 		ap_suspended = was;
-		log_printf("hub: ap %s not told (%d)\n", asleep ? "asleep" : "awake", r);
+		log_printf("hub: ap %s not told (%d)\n", asleep ? "asleep" : "awake", ret);
 		return;
 	}
 	if (!asleep && steps_read())
@@ -893,17 +893,17 @@ static void em7180_status(say_fn say)
 	    (unsigned long)fw_crc, restarts);
 	if (bus_ok) {
 		uint8_t st[4] = { 0 }, err = 0, a = 0, ap = 0, ev = 0;
-		int r = rd(REG_EV_STATUS, st, sizeof st);
-		if (!r)
-			r = rd(REG_ERROR, &err, 1);
-		if (!r)
-			r = rd(REG_ALGO, &a, 1);
-		if (!r)
-			r = rd(REG_AP_STATE, &ap, 1);
-		if (!r)
-			r = rd(REG_EVENTS, &ev, 1);
+		int ret = rd(REG_EV_STATUS, st, sizeof st);
+		if (!ret)
+			ret = rd(REG_ERROR, &err, 1);
+		if (!ret)
+			ret = rd(REG_ALGO, &a, 1);
+		if (!ret)
+			ret = rd(REG_AP_STATE, &ap, 1);
+		if (!ret)
+			ret = rd(REG_EVENTS, &ev, 1);
 		say("hub: events %02x status %02x sensors %02x central %02x algo %02x, error %02x, control %02x, ap %02x (%d)\n",
-		    ev, st[0], st[1], st[2], st[3], err, a, ap, r);
+		    ev, st[0], st[1], st[2], st[3], err, a, ap, ret);
 	}
 	say("hub: features %02x, steps %ld (raw %lu, %lu drops), %lu tilts, %lu irqs, %lu errors, rates %u %u %u %u %u %u, ap %s, irq pin %u\n",
 	    features, steps == HUB_NONE ? -1L : (long)steps, (unsigned long)step_raw,

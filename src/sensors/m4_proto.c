@@ -161,9 +161,9 @@ int m4_read(m4_read_fn read, void *ctx, uint8_t bank, uint8_t offset, uint8_t *d
 {
 	for (unsigned done = 0; done < n;) {
 		unsigned k = n - done < M4_READ_MAX ? n - done : M4_READ_MAX;
-		int r = read(ctx, bank, (uint8_t)(offset + done), data + done, k);
-		if (r)
-			return r;
+		int ret = read(ctx, bank, (uint8_t)(offset + done), data + done, k);
+		if (ret)
+			return ret;
 		done += k;
 	}
 	return 0;

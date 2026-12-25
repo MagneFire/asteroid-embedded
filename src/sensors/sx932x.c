@@ -113,18 +113,18 @@ static int rd(uint8_t reg, uint8_t *v)
 
 static int find(void)
 {
-	int r = i2c_init(BUS, board->wear_i2c.sda, board->wear_i2c.scl, board->wear_i2c.func,
-			 BUS_HZ);
-	return r ? r : rd(SX932X_WHOAMI, &chip_id);
+	int ret = i2c_init(BUS, board->wear_i2c.sda, board->wear_i2c.scl, board->wear_i2c.func,
+			   BUS_HZ);
+	return ret ? ret : rd(SX932X_WHOAMI, &chip_id);
 }
 
 static bool start(void)
 {
 	uint8_t v;
-	int r = find();
-	if (r) {
+	int ret = find();
+	if (ret) {
 		if (!misses++)
-			log_printf("wear: sx932x not found (%d)\n", r);
+			log_printf("wear: sx932x not found (%d)\n", ret);
 		return false;
 	}
 	if (!sx932x_id_ok(chip_id)) {
@@ -132,18 +132,18 @@ static bool start(void)
 		log_printf("wear: id %02x is no sx932x, left alone\n", chip_id);
 		return false;
 	}
-	r = wr(SX932X_RESET, SX932X_RESET_CODE);
-	if (!r)
+	ret = wr(SX932X_RESET, SX932X_RESET_CODE);
+	if (!ret)
 		delay_ms(RESET_MS);
-	for (unsigned i = 0; !r && i < ARRAY_SIZE(setup); i++)
-		r = wr(setup[i][0], setup[i][1]);
-	if (!r) {
+	for (unsigned i = 0; !ret && i < ARRAY_SIZE(setup); i++)
+		ret = wr(setup[i][0], setup[i][1]);
+	if (!ret) {
 		delay_ms(SETUP_MS);
-		r = rd(IRQ_SRC, &v);
+		ret = rd(IRQ_SRC, &v);
 	}
-	if (r) {
+	if (ret) {
 		errors++;
-		log_printf("wear: sx932x %02x setup failed (%d)\n", chip_id, r);
+		log_printf("wear: sx932x %02x setup failed (%d)\n", chip_id, ret);
 		return false;
 	}
 	setups++;
@@ -209,12 +209,12 @@ static void sx_poll(void)
 		return;
 	read_t = now;
 	uint8_t s = 0, comp = 0;
-	int r = settled ? 0 : rd(SX932X_STAT2, &comp);
-	if (!r && (comp & SX932X_COMPSTAT))
+	int ret = settled ? 0 : rd(SX932X_STAT2, &comp);
+	if (!ret && (comp & SX932X_COMPSTAT))
 		return;
-	if (!r)
-		r = rd(SX932X_STAT0, &s);
-	if (r) {
+	if (!ret)
+		ret = rd(SX932X_STAT0, &s);
+	if (ret) {
 		errors++;
 		lost();
 		retry_later(now, !sampled);
@@ -250,15 +250,15 @@ static void sx_enable(bool on)
 	}
 	if (lent_out() || stopped || absent || !retry_due(now))
 		return;
-	int r = find();
-	if (!r && !sx932x_id_ok(chip_id)) {
+	int ret = find();
+	if (!ret && !sx932x_id_ok(chip_id)) {
 		absent = true;
 		log_printf("wear: id %02x is no sx932x, left alone\n", chip_id);
 		return;
 	}
-	if (!r)
-		r = wr(SX932X_GNRL_CTRL1, SX932X_CTRL1_OFF);
-	if (r) {
+	if (!ret)
+		ret = wr(SX932X_GNRL_CTRL1, SX932X_CTRL1_OFF);
+	if (ret) {
 		errors++;
 		retry_later(now, true);
 		return;

@@ -436,22 +436,22 @@ static void mms_stats(uint32_t *att, uint32_t *err)
 static bool mms_init(void)
 {
 	gpio_config(GPIO_IRQ, 0, GPIO_INPUT, GPIO_PULL_NONE, 2);
-	int r = i2c_init(BUS, board->touch_pins.i2c.sda, board->touch_pins.i2c.scl,
-			 board->touch_pins.i2c.func, BUS_HZ);
-	if (r) {
-		log_printf("touch: i2c%u refused (%d)\n", BUS, r);
+	int ret = i2c_init(BUS, board->touch_pins.i2c.sda, board->touch_pins.i2c.scl,
+			   board->touch_pins.i2c.func, BUS_HZ);
+	if (ret) {
+		log_printf("touch: i2c%u refused (%d)\n", BUS, ret);
 		return false;
 	}
 	power_off();
 	power_on();
 	uint8_t fw[3] = { 0 }, rev[4] = { 0 };
-	r = -1;
-	for (unsigned i = 0; r && i < PROBE_TRIES; i++) {
+	ret = -1;
+	for (unsigned i = 0; ret && i < PROBE_TRIES; i++) {
 		wait_ms(PROBE_MS);
-		r = rd(MMS128S_REG_FW, fw, sizeof fw);
+		ret = rd(MMS128S_REG_FW, fw, sizeof fw);
 	}
-	if (r || (fw[0] == 0xff && fw[1] == 0xff && fw[2] == 0xff)) {
-		log_printf("touch: no MMS128S (%d, firmware %02x %02x %02x), irq gpio %u\n", r,
+	if (ret || (fw[0] == 0xff && fw[1] == 0xff && fw[2] == 0xff)) {
+		log_printf("touch: no MMS128S (%d, firmware %02x %02x %02x), irq gpio %u\n", ret,
 			   fw[0], fw[1], fw[2], gpio_get(GPIO_IRQ));
 		power(false);
 		return false;

@@ -25,31 +25,31 @@ static int32_t last;
 static int wr(uint8_t reg, uint8_t v)
 {
 	uint8_t w[2] = { reg, v };
-	int r = i2c_xfer(BUS, ADDR, w, 2, NULL, 0);
-	errors += r != 0;
-	return r;
+	int ret = i2c_xfer(BUS, ADDR, w, 2, NULL, 0);
+	errors += ret != 0;
+	return ret;
 }
 
 static bool probe(void)
 {
 	const struct board_i2c *b = &board->chips_off.i2c;
 	uint8_t reg = WHO_AM_I, id = 0;
-	int r = i2c_init(b->bus, b->sda, b->scl, b->func, 400000);
-	if (!r)
-		r = i2c_xfer(BUS, ADDR, &reg, 1, &id, 1);
-	if (!r && id == ID)
-		r = wr(CTRL_REG1, BDU);
-	if (!r && id == ID)
-		r = wr(CTRL_REG2, IF_ADD_INC);
+	int ret = i2c_init(b->bus, b->sda, b->scl, b->func, 400000);
+	if (!ret)
+		ret = i2c_xfer(BUS, ADDR, &reg, 1, &id, 1);
+	if (!ret && id == ID)
+		ret = wr(CTRL_REG1, BDU);
+	if (!ret && id == ID)
+		ret = wr(CTRL_REG2, IF_ADD_INC);
 	/* A reading left from before the reset reads as done at once. */
-	if (!r && id == ID) {
+	if (!ret && id == ID) {
 		uint8_t old[3];
 		reg = PRESS_OUT_XL;
-		r = i2c_xfer(BUS, ADDR, &reg, 1, old, sizeof old);
+		ret = i2c_xfer(BUS, ADDR, &reg, 1, old, sizeof old);
 	}
-	if (r) {
+	if (ret) {
 		if (!misses++)
-			log_printf("barometer: no answer (%d)\n", r);
+			log_printf("barometer: no answer (%d)\n", ret);
 		return false;
 	}
 	checked = true;

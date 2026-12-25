@@ -67,14 +67,14 @@ static int rd(uint8_t reg, uint8_t *v, unsigned n)
 
 static int power_up(void)
 {
-	int r = rpm_regulator_enable(RPM_LDOA, LDO, true);
-	if (r)
-		return r;
+	int ret = rpm_regulator_enable(RPM_LDOA, LDO, true);
+	if (ret)
+		return ret;
 	delay_ms(RAIL_MS);
-	r = wr(REG_CONTROL, CONTROL_POWER);
-	if (!r)
+	ret = wr(REG_CONTROL, CONTROL_POWER);
+	if (!ret)
 		delay_ms(POWER_MS);
-	return r;
+	return ret;
 }
 
 static void power_down(void)
@@ -85,15 +85,15 @@ static void power_down(void)
 
 static int convert(void)
 {
-	int r = wr(REG_CONTROL, CONTROL_POWER);
-	if (!r)
-		r = wr(REG_ANALOG, mode == TSL2584_LOW_LUX ? GAIN_8X : GAIN_1X);
-	if (!r)
-		r = wr(REG_ITIME, ITIME_49MS);
-	if (!r)
-		r = wr(REG_CONTROL, CONTROL_ADC_EN | CONTROL_POWER);
+	int ret = wr(REG_CONTROL, CONTROL_POWER);
+	if (!ret)
+		ret = wr(REG_ANALOG, mode == TSL2584_LOW_LUX ? GAIN_8X : GAIN_1X);
+	if (!ret)
+		ret = wr(REG_ITIME, ITIME_49MS);
+	if (!ret)
+		ret = wr(REG_CONTROL, CONTROL_ADC_EN | CONTROL_POWER);
 	started = time_ms();
-	return r;
+	return ret;
 }
 
 static int measure(int32_t *lux)
@@ -103,18 +103,18 @@ static int measure(int32_t *lux)
 	if (gone < INTEGRATION_MS)
 		delay_ms(INTEGRATION_MS - gone);
 	for (;;) {
-		int r = rd(REG_CONTROL, &status, 1);
-		if (r)
-			return r;
+		int ret = rd(REG_CONTROL, &status, 1);
+		if (ret)
+			return ret;
 		if (status & CONTROL_VALID)
 			break;
 		if (time_ms() - started > TIMEOUT_MS)
 			return -1;
 		delay_ms(1);
 	}
-	int r = rd(REG_DATA0LOW | CMD_AUTO_INC, b, sizeof b);
-	if (r)
-		return r;
+	int ret = rd(REG_DATA0LOW | CMD_AUTO_INC, b, sizeof b);
+	if (ret)
+		return ret;
 	const uint16_t *coeff = board->light_pins.coeff[fb.panel_height == board->panel.height_alt];
 	*lux = tsl2584_lux(mode, (uint16_t)(b[0] | b[1] << 8), (uint16_t)(b[2] | b[3] << 8), coeff);
 	return 0;
@@ -123,17 +123,17 @@ static int measure(int32_t *lux)
 static bool tsl2584_init(void)
 {
 	uint8_t id = 0;
-	int r = i2c_init(BUS, board->light_pins.i2c.sda, board->light_pins.i2c.scl,
-			 board->light_pins.i2c.func, BUS_HZ);
-	if (!r)
-		r = rpm_regulator_voltage(RPM_LDOA, LDO, board->light_pins.ldo_uv);
-	if (!r)
-		r = power_up();
-	if (!r)
-		r = rd(REG_ID, &id, 1);
+	int ret = i2c_init(BUS, board->light_pins.i2c.sda, board->light_pins.i2c.scl,
+			   board->light_pins.i2c.func, BUS_HZ);
+	if (!ret)
+		ret = rpm_regulator_voltage(RPM_LDOA, LDO, board->light_pins.ldo_uv);
+	if (!ret)
+		ret = power_up();
+	if (!ret)
+		ret = rd(REG_ID, &id, 1);
 	power_down();
-	if (r) {
-		log_printf("light: tsl2584 not found (%d)\n", r);
+	if (ret) {
+		log_printf("light: tsl2584 not found (%d)\n", ret);
 		return false;
 	}
 	ready = true;
@@ -156,20 +156,20 @@ static int32_t tsl2584_finish(void)
 		return -1;
 	running = false;
 	int32_t lux = 0;
-	int r = measure(&lux);
-	if (!r && tsl2584_next_mode(mode, lux) != mode) {
+	int ret = measure(&lux);
+	if (!ret && tsl2584_next_mode(mode, lux) != mode) {
 		mode = tsl2584_next_mode(mode, lux);
 		if (kept)
 			return -1;
-		r = convert();
-		if (!r)
-			r = measure(&lux);
-		if (!r)
+		ret = convert();
+		if (!ret)
+			ret = measure(&lux);
+		if (!ret)
 			mode = tsl2584_next_mode(mode, lux);
 	}
 	if (!kept)
 		power_down();
-	return r ? -1 : lux;
+	return ret ? -1 : lux;
 }
 
 static void tsl2584_keep(bool on)

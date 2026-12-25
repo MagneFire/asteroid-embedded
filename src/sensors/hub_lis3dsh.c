@@ -107,19 +107,19 @@ static unsigned clear_fails;
 
 static int rd(uint8_t addr, uint8_t reg, uint8_t *v, unsigned n)
 {
-	int r = i2c_xfer(BUS, addr, &reg, 1, v, n);
-	if (r)
+	int ret = i2c_xfer(BUS, addr, &reg, 1, v, n);
+	if (ret)
 		errors++;
-	return r;
+	return ret;
 }
 
 static int wr(uint8_t addr, uint8_t reg, uint8_t v)
 {
 	uint8_t b[2] = { reg, v };
-	int r = i2c_xfer(BUS, addr, b, 2, NULL, 0);
-	if (r)
+	int ret = i2c_xfer(BUS, addr, b, 2, NULL, 0);
+	if (ret)
 		errors++;
-	return r;
+	return ret;
 }
 
 /* Device axes from the chip's: x is chip Y, y is chip X, z is minus chip Z. */
@@ -145,9 +145,9 @@ static void pin_irq(unsigned pin)
 
 static int ak_mode(uint8_t m)
 {
-	int r = wr(AK_ADDR, AK_CNTL1, AK_POWER_DOWN);
+	int ret = wr(AK_ADDR, AK_CNTL1, AK_POWER_DOWN);
 	delay_us(100);
-	return r || m == AK_POWER_DOWN ? r : wr(AK_ADDR, AK_CNTL1, m);
+	return ret || m == AK_POWER_DOWN ? ret : wr(AK_ADDR, AK_CNTL1, m);
 }
 
 static bool ak_probe(void)
@@ -177,9 +177,9 @@ static void mpu_sleep(void)
 	if (!wr(MPU_ADDR, MPU_PWR_MGMT_1, MPU_CLK_PLL) && !wr(MPU_ADDR, MPU_USER_CTRL, 0) &&
 	    !wr(MPU_ADDR, MPU_INT_ENABLE, 0) && !wr(MPU_ADDR, MPU_INT_PIN_CFG, MPU_BYPASS))
 		ak_ready = ak_probe();
-	int r = wr(MPU_ADDR, MPU_PWR_MGMT_1, MPU_SLEEP);
+	int ret = wr(MPU_ADDR, MPU_PWR_MGMT_1, MPU_SLEEP);
 	log_printf("motion: mpu9250 id %02x, pwr_mgmt_1 %02x, %s\n", id, mpu_was,
-		   r ? "not put to sleep" : "put to sleep");
+		   ret ? "not put to sleep" : "put to sleep");
 }
 
 static bool compass_power(bool on)

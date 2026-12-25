@@ -98,16 +98,16 @@ static uint32_t gyro_t;
 static int wr(uint8_t reg, uint8_t v)
 {
 	uint8_t w[2] = { reg, v };
-	int r = i2c_xfer(BUS, ADDR, w, 2, NULL, 0);
-	errors += r != 0;
-	return r;
+	int ret = i2c_xfer(BUS, ADDR, w, 2, NULL, 0);
+	errors += ret != 0;
+	return ret;
 }
 
 static int rd(uint8_t reg, uint8_t *p, unsigned n)
 {
-	int r = i2c_xfer(BUS, ADDR, &reg, 1, p, n);
-	errors += r != 0;
-	return r;
+	int ret = i2c_xfer(BUS, ADDR, &reg, 1, p, n);
+	errors += ret != 0;
+	return ret;
 }
 
 /* A failed switch may still have landed, so the embedded page counts as
@@ -115,10 +115,10 @@ static int rd(uint8_t reg, uint8_t *p, unsigned n)
  * main page retries that first. */
 static int emb(bool on)
 {
-	int r = wr(FUNC_CFG_ACCESS, on ? EMB_PAGE : 0);
-	if (on || !r)
+	int ret = wr(FUNC_CFG_ACCESS, on ? EMB_PAGE : 0);
+	if (on || !ret)
 		emb_open = on;
-	return r;
+	return ret;
 }
 
 static int main_page(void)
@@ -198,9 +198,9 @@ static bool lsm_init(void)
 static void read_steps(void)
 {
 	uint8_t c[2];
-	int r = main_page() || emb(true) || rd(STEP_COUNTER_L, c, 2);
+	int ret = main_page() || emb(true) || rd(STEP_COUNTER_L, c, 2);
 	emb(false);
-	if (r)
+	if (ret)
 		return;
 	uint16_t count = (uint16_t)(c[0] | c[1] << 8);
 	if (have_count)

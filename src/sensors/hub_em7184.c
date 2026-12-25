@@ -174,9 +174,9 @@ static int wr8(uint8_t reg, uint8_t v)
 static int set_bits(uint8_t reg, uint8_t bits, bool on)
 {
 	uint8_t v;
-	int r = rd(reg, &v, 1);
-	if (r)
-		return r;
+	int ret = rd(reg, &v, 1);
+	if (ret)
+		return ret;
 	uint8_t w = on ? v | bits : v & (uint8_t)~bits;
 	return w == v ? 0 : wr8(reg, w);
 }
@@ -204,9 +204,9 @@ static int param_ack(uint8_t want)
 		uint8_t ack;
 		delay_ms(PARAM_POLL_MS);
 		wdt_feed();
-		int r = rd(REG_PARAM_ACK, &ack, 1);
-		if (r)
-			return r;
+		int ret = rd(REG_PARAM_ACK, &ack, 1);
+		if (ret)
+			return ret;
 		if (ack == want)
 			return 0;
 	}
@@ -215,30 +215,30 @@ static int param_ack(uint8_t want)
 
 static int param_read(uint8_t page, uint8_t param, void *p, unsigned n)
 {
-	int r = wr8(REG_PARAM_PAGE, (uint8_t)(n < PARAM_READ_MAX ? n << 4 | page : page));
-	if (!r)
-		r = wr8(REG_PARAM_REQ, param);
-	if (!r)
-		r = param_ack(param);
-	if (!r)
-		r = rd(REG_PARAM_SAVE, p, n);
+	int ret = wr8(REG_PARAM_PAGE, (uint8_t)(n < PARAM_READ_MAX ? n << 4 | page : page));
+	if (!ret)
+		ret = wr8(REG_PARAM_REQ, param);
+	if (!ret)
+		ret = param_ack(param);
+	if (!ret)
+		ret = rd(REG_PARAM_SAVE, p, n);
 	wr8(REG_PARAM_PAGE, 0);
 	wr8(REG_PARAM_REQ, 0);
-	return r;
+	return ret;
 }
 
 static int param_write(uint8_t page, uint8_t param, const void *p, unsigned n)
 {
-	int r = wr8(REG_PARAM_PAGE, (uint8_t)(n < PARAM_WRITE_MAX ? n << 4 | page : page));
-	if (!r)
-		r = wr(REG_PARAM_LOAD, p, n);
-	if (!r)
-		r = wr8(REG_PARAM_REQ, param | PARAM_WRITE);
-	if (!r)
-		r = param_ack(param | PARAM_WRITE);
+	int ret = wr8(REG_PARAM_PAGE, (uint8_t)(n < PARAM_WRITE_MAX ? n << 4 | page : page));
+	if (!ret)
+		ret = wr(REG_PARAM_LOAD, p, n);
+	if (!ret)
+		ret = wr8(REG_PARAM_REQ, param | PARAM_WRITE);
+	if (!ret)
+		ret = param_ack(param | PARAM_WRITE);
 	wr8(REG_PARAM_PAGE, 0);
 	wr8(REG_PARAM_REQ, 0);
-	return r;
+	return ret;
 }
 
 /* Sensor config: sample rate, max report latency (ms), change
@@ -381,22 +381,22 @@ static unsigned piece(unsigned left, unsigned at)
 static int fifo_read_sync(void)
 {
 	uint8_t c[2];
-	int r = rd(REG_FIFO_BYTES, c, 2);
-	unsigned left = r ? 0 : le16(c), at = 0;
-	while (!r && left) {
+	int ret = rd(REG_FIFO_BYTES, c, 2);
+	unsigned left = ret ? 0 : le16(c), at = 0;
+	while (!ret && left) {
 		unsigned n = piece(left, at);
-		r = rd((uint8_t)(at % FIFO_WINDOW), rx_buf, n);
-		if (r == I2C_REFUSED && chunk > 1) {
+		ret = rd((uint8_t)(at % FIFO_WINDOW), rx_buf, n);
+		if (ret == I2C_REFUSED && chunk > 1) {
 			chunk /= 2;
-			r = 0;
-		} else if (!r) {
+			ret = 0;
+		} else if (!ret) {
 			parse(rx_buf, n);
 			left -= n;
 			at += n;
 		}
 	}
 	parse_end();
-	return r;
+	return ret;
 }
 
 static void chain_end(int err)
@@ -419,11 +419,12 @@ static void fifo_next(void)
 	while (remaining) {
 		unsigned n = piece(remaining, offset);
 		reg = (uint8_t)(offset % FIFO_WINDOW);
-		int r = i2c_start(BUS, ADDR, &reg, 1, rx_buf, n, piece_done, (void *)(uintptr_t)n);
-		if (!r)
+		int ret =
+			i2c_start(BUS, ADDR, &reg, 1, rx_buf, n, piece_done, (void *)(uintptr_t)n);
+		if (!ret)
 			return;
-		if (r != -3 || chunk == 1) {
-			chain_end(r);
+		if (ret != -3 || chunk == 1) {
+			chain_end(ret);
 			return;
 		}
 		chunk /= 2;
@@ -547,50 +548,50 @@ static bool boot(void)
 
 	uint8_t st = 0, c[4];
 	uint32_t t0 = time_ms();
-	int r = wr8(REG_RESET_REQ, 1);
+	int ret = wr8(REG_RESET_REQ, 1);
 	do {
 		delay_ms(10);
 		wdt_feed();
-		r = rd(REG_CHIP_STATUS, &st, 1);
-	} while ((r || !(st & STATUS_IDLE) ||
+		ret = rd(REG_CHIP_STATUS, &st, 1);
+	} while ((ret || !(st & STATUS_IDLE) ||
 		  !(st & (STATUS_UPLOAD_DONE | STATUS_UPLOAD_ERROR | STATUS_NO_EEPROM))) &&
 		 time_ms() - t0 < RESET_MS);
-	log_printf("hub: reset, chip status %02x (%d) after %lu ms\n", st, r,
+	log_printf("hub: reset, chip status %02x (%d) after %lu ms\n", st, ret,
 		   (unsigned long)(time_ms() - t0));
 
 	uint8_t buf[1 + UPLOAD_CHUNK];
 	unsigned step = UPLOAD_CHUNK;
 	buf[0] = REG_UPLOAD_DATA;
 	t0 = time_ms();
-	r = set_bits(REG_CHIP_CONTROL, CHIP_UPLOAD, true);
-	for (uint32_t off = FW_HEADER; !r && off < size;) {
+	ret = set_bits(REG_CHIP_CONTROL, CHIP_UPLOAD, true);
+	for (uint32_t off = FW_HEADER; !ret && off < size;) {
 		unsigned n = size - off < step ? size - off : step;
 		for (unsigned i = 0; i < n; i++)
 			buf[1 + i] = fw[off + (i ^ 3)];
-		r = i2c_xfer(BUS, ADDR, buf, n + 1, NULL, 0);
-		if (r == I2C_REFUSED && step > 4) {
+		ret = i2c_xfer(BUS, ADDR, buf, n + 1, NULL, 0);
+		if (ret == I2C_REFUSED && step > 4) {
 			step /= 2;
-			r = 0;
-		} else if (!r) {
+			ret = 0;
+		} else if (!ret) {
 			off += n;
 			wdt_feed();
 		}
 	}
-	if (!r)
-		r = set_bits(REG_CHIP_CONTROL, CHIP_UPLOAD, false);
-	if (!r)
-		r = rd(REG_CRC, c, 4);
-	if (r || le32(c) != fw_crc) {
-		log_printf("hub: upload failed (%d), crc %08lx, image %08lx\n", r,
-			   r ? 0ul : (unsigned long)le32(c), (unsigned long)fw_crc);
+	if (!ret)
+		ret = set_bits(REG_CHIP_CONTROL, CHIP_UPLOAD, false);
+	if (!ret)
+		ret = rd(REG_CRC, c, 4);
+	if (ret || le32(c) != fw_crc) {
+		log_printf("hub: upload failed (%d), crc %08lx, image %08lx\n", ret,
+			   ret ? 0ul : (unsigned long)le32(c), (unsigned long)fw_crc);
 		return false;
 	}
 	log_printf("hub: %lu bytes uploaded in %lu ms, %u per write, crc %08lx\n",
 		   (unsigned long)(size - FW_HEADER), (unsigned long)(time_ms() - t0), step,
 		   (unsigned long)fw_crc);
 	delay_ms(RUN_MS);
-	if ((r = set_bits(REG_CHIP_CONTROL, CHIP_CPU_RUN, true))) {
-		log_printf("hub: cpu run failed (%d)\n", r);
+	if ((ret = set_bits(REG_CHIP_CONTROL, CHIP_CPU_RUN, true))) {
+		log_printf("hub: cpu run failed (%d)\n", ret);
 		return false;
 	}
 	if (!rd(REG_VERSION, version, sizeof version))
@@ -603,15 +604,15 @@ static bool boot(void)
 static void configure(void)
 {
 	uint8_t fifo[8], meta[8], info[16];
-	int r = param_read(PAGE_SYSTEM, PARAM_FIFO_CONTROL, fifo, sizeof fifo);
+	int ret = param_read(PAGE_SYSTEM, PARAM_FIFO_CONTROL, fifo, sizeof fifo);
 	uint16_t fifo_size = le16(fifo + 2);
-	log_printf("hub: fifo %u bytes, watermark %u (%d)\n", r ? 0 : fifo_size, r ? 0 : le16(fifo),
-		   r);
-	if (!r && fifo_size > FIFO_SPARE) {
+	log_printf("hub: fifo %u bytes, watermark %u (%d)\n", ret ? 0 : fifo_size,
+		   ret ? 0 : le16(fifo), ret);
+	if (!ret && fifo_size > FIFO_SPARE) {
 		fifo[0] = (uint8_t)(fifo_size - FIFO_SPARE);
 		fifo[1] = (uint8_t)((fifo_size - FIFO_SPARE) >> 8);
-		if ((r = param_write(PAGE_SYSTEM, PARAM_FIFO_CONTROL, fifo, sizeof fifo)))
-			log_printf("hub: watermark not set (%d)\n", r);
+		if ((ret = param_write(PAGE_SYSTEM, PARAM_FIFO_CONTROL, fifo, sizeof fifo)))
+			log_printf("hub: watermark not set (%d)\n", ret);
 	}
 	/* The watermark meta event in the FIFO, without its own interrupt:
 	 * per event two bits, interrupt then event. */
@@ -622,22 +623,22 @@ static void configure(void)
 	}
 	static const uint8_t ids[] = { ID_STEP_COUNTER, ID_WRIST_TILT };
 	for (unsigned i = 0; i < ARRAY_SIZE(ids); i++) {
-		r = param_read(PAGE_SENSORS, ids[i], info, sizeof info);
+		ret = param_read(PAGE_SENSORS, ids[i], info, sizeof info);
 		log_printf(
 			"hub: sensor %u: type %u driver %u.%u, max rate %u, fifo max %u, event %u bytes (%d)\n",
 			ids[i], info[0], info[1], info[2], le16(info + 8), le16(info + 12),
-			info[14], r);
+			info[14], ret);
 	}
 	/* The count carries on across a restart of the hub. */
 	uint16_t start = steps == HUB_NONE ? 0 : (uint16_t)steps;
 	uint8_t start_le[2] = { (uint8_t)start, (uint8_t)(start >> 8) };
-	r = param_write(PAGE_PRODUCT, PARAM_STEP_INIT, start_le, sizeof start_le);
-	log_printf("hub: step count from %u (%d)\n", start, r);
-	r = sensor_rate(ID_STEP_COUNTER, STEP_INTERVAL_MS);
-	log_printf("hub: step counter %s (%d)\n", r ? "failed" : "on", r);
+	ret = param_write(PAGE_PRODUCT, PARAM_STEP_INIT, start_le, sizeof start_le);
+	log_printf("hub: step count from %u (%d)\n", start, ret);
+	ret = sensor_rate(ID_STEP_COUNTER, STEP_INTERVAL_MS);
+	log_printf("hub: step counter %s (%d)\n", ret ? "failed" : "on", ret);
 	delay_ms(CONFIG_GAP_MS);
-	r = sensor_rate(ID_WRIST_TILT, TILT_RATE_HZ);
-	log_printf("hub: wrist tilt %s (%d)\n", r ? "failed" : "on", r);
+	ret = sensor_rate(ID_WRIST_TILT, TILT_RATE_HZ);
+	log_printf("hub: wrist tilt %s (%d)\n", ret ? "failed" : "on", ret);
 	if (rd(REG_WAKE_SRC, &wake_prev, 1))
 		wake_prev = 0;
 	chunk = FIFO_WINDOW;
@@ -667,11 +668,11 @@ static void health(void)
 {
 	uint8_t err, c[4];
 	claim();
-	int r = rd(REG_ERROR, &err, 1);
-	if (!r)
-		r = rd(REG_CRC, c, 4);
+	int ret = rd(REG_ERROR, &err, 1);
+	if (!ret)
+		ret = rd(REG_CRC, c, 4);
 	release();
-	if (r)
+	if (ret)
 		return;
 	if (err == ERROR_STACK || err == ERROR_MATH || err == ERROR_MEMORY)
 		restart("fatal error", err);
@@ -719,12 +720,12 @@ static void log_pending(void)
 static bool em7184_init(void)
 {
 	gpio_config(GPIO_IRQ, 0, GPIO_INPUT, GPIO_PULL_DOWN, 2);
-	int r = i2c_init(BUS, board->hub_pins.i2c.sda, board->hub_pins.i2c.scl,
-			 board->hub_pins.i2c.func, BUS_HZ);
-	if (!r)
-		r = rd(REG_PRODUCT_ID, product, sizeof product);
-	if (r) {
-		log_printf("hub: no answer on i2c (%d)\n", r);
+	int ret = i2c_init(BUS, board->hub_pins.i2c.sda, board->hub_pins.i2c.scl,
+			   board->hub_pins.i2c.func, BUS_HZ);
+	if (!ret)
+		ret = rd(REG_PRODUCT_ID, product, sizeof product);
+	if (ret) {
+		log_printf("hub: no answer on i2c (%d)\n", ret);
 		enter(S_FAILED);
 		return false;
 	}
@@ -762,9 +763,9 @@ static void em7184_poll(void)
 	}
 	if (ap_suspended && device_state().awake) {
 		claim();
-		int r = set_bits(REG_HOST_CONTROL, HOST_AP_SUSPENDED, false);
+		int ret = set_bits(REG_HOST_CONTROL, HOST_AP_SUSPENDED, false);
 		release();
-		if (!r)
+		if (!ret)
 			ap_suspended = false;
 		kick = true;
 	}
@@ -796,9 +797,9 @@ static int em7184_send(const uint8_t *p, unsigned n)
 		return -1;
 	uint8_t v = 0;
 	claim();
-	int r = n == 1 ? rd(p[0], &v, 1) : wr(p[0], p + 1, n - 1);
+	int ret = n == 1 ? rd(p[0], &v, 1) : wr(p[0], p + 1, n - 1);
 	release();
-	return r ? r : v;
+	return ret ? ret : v;
 }
 
 /* The hub keeps its own time (31.25 us ticks) and needs no wall clock. */
@@ -829,10 +830,10 @@ static void em7184_accel_on(bool on)
 	if (on == accel_on || state != S_READY)
 		return;
 	claim();
-	int r = sensor_rate(ID_ACCEL, on ? ACCEL_RATE_HZ : 0);
+	int ret = sensor_rate(ID_ACCEL, on ? ACCEL_RATE_HZ : 0);
 	release();
-	if (r) {
-		log_printf("hub: accelerometer not %s (%d)\n", on ? "on" : "off", r);
+	if (ret) {
+		log_printf("hub: accelerometer not %s (%d)\n", on ? "on" : "off", ret);
 		return;
 	}
 	accel_on = on;
@@ -879,9 +880,9 @@ static void em7184_power_collapse(bool down)
 	if (!down || state != S_READY || ap_suspended)
 		return;
 	claim();
-	int r = set_bits(REG_HOST_CONTROL, HOST_AP_SUSPENDED, true);
+	int ret = set_bits(REG_HOST_CONTROL, HOST_AP_SUSPENDED, true);
 	release();
-	if (!r)
+	if (!ret)
 		ap_suspended = true;
 }
 
@@ -894,23 +895,23 @@ static void em7184_status(say_fn say)
 	if (bus_ok) {
 		uint8_t chip_ctrl = 0, host = 0, control = 0, err = 0, wake = 0, c[2] = { 0, 0 };
 		claim();
-		int r = rd(REG_CHIP_CONTROL, &chip_ctrl, 1);
-		if (!r)
-			r = rd(REG_HOST_STATUS, &host, 1);
-		if (!r)
-			r = rd(REG_HOST_CONTROL, &control, 1);
-		if (!r)
-			r = rd(REG_ERROR, &err, 1);
-		if (!r)
-			r = rd(REG_WAKE_SRC, &wake, 1);
-		if (!r)
-			r = rd(REG_FIFO_BYTES, c, 2);
+		int ret = rd(REG_CHIP_CONTROL, &chip_ctrl, 1);
+		if (!ret)
+			ret = rd(REG_HOST_STATUS, &host, 1);
+		if (!ret)
+			ret = rd(REG_HOST_CONTROL, &control, 1);
+		if (!ret)
+			ret = rd(REG_ERROR, &err, 1);
+		if (!ret)
+			ret = rd(REG_WAKE_SRC, &wake, 1);
+		if (!ret)
+			ret = rd(REG_FIFO_BYTES, c, 2);
 		uint8_t status = 0;
-		if (!r)
-			r = rd(REG_CHIP_STATUS, &status, 1);
+		if (!ret)
+			ret = rd(REG_CHIP_STATUS, &status, 1);
 		release();
 		say("hub: chip control %02x status %02x, host status %02x control %02x, error %02x, wake %02x, fifo %u (%d)\n",
-		    chip_ctrl, status, host, control, err, wake, le16(c), r);
+		    chip_ctrl, status, host, control, err, wake, le16(c), ret);
 	}
 	say("hub: steps %ld, %lu tilts, %lu irqs, %lu reads, %lu bytes, %lu events, %lu overflows, %lu corrupt, %lu errors, "
 	    "piece %u, ap %s, irq pin %u\n",

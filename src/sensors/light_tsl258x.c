@@ -98,13 +98,13 @@ static void say_cal(say_fn say)
 static void probe(void)
 {
 	uint8_t id = 0, clear = CMD_SELECT | CMD_SPECIAL | SPECIAL_INT_CLEAR;
-	int r = i2c_init(BUS, board->light_pins.i2c.sda, board->light_pins.i2c.scl,
-			 board->light_pins.i2c.func, BUS_HZ);
-	if (!r)
-		r = rd(REG_ID, &id, 1);
-	if (r) {
+	int ret = i2c_init(BUS, board->light_pins.i2c.sda, board->light_pins.i2c.scl,
+			   board->light_pins.i2c.func, BUS_HZ);
+	if (!ret)
+		ret = rd(REG_ID, &id, 1);
+	if (ret) {
 		if (!misses++)
-			log_printf("light: tsl258x not found (%d)\n", r);
+			log_printf("light: tsl258x not found (%d)\n", ret);
 		return;
 	}
 	if (!tsl258x_id_ok(id)) {
@@ -112,12 +112,12 @@ static void probe(void)
 		log_printf("light: id %02x is no tsl258x, left alone\n", id);
 		return;
 	}
-	r = wr(REG_CONTROL, 0);
-	if (!r)
-		r = wr(REG_INTERRUPT, 0);
-	if (!r)
-		r = i2c_xfer(BUS, ADDR, &clear, 1, NULL, 0);
-	probed = ready = !r;
+	ret = wr(REG_CONTROL, 0);
+	if (!ret)
+		ret = wr(REG_INTERRUPT, 0);
+	if (!ret)
+		ret = i2c_xfer(BUS, ADDR, &clear, 1, NULL, 0);
+	probed = ready = !ret;
 	log_printf("light: tsl258x, id %02x%s\n", id, ready ? "" : ", no answer to its setup");
 }
 

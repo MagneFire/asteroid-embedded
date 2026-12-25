@@ -42,12 +42,12 @@ static int rd(uint8_t reg, uint8_t *v, unsigned n)
 
 static int enable(void)
 {
-	int r = wr(REG_MAIN_CTRL, MAIN_CTRL_ON);
-	if (!r) {
+	int ret = wr(REG_MAIN_CTRL, MAIN_CTRL_ON);
+	if (!ret) {
 		have_sample = false;
 		enabled_t = time_ms();
 	}
-	return r;
+	return ret;
 }
 
 static void disable(void)
@@ -105,24 +105,24 @@ static void read_k(void)
 static bool ltr308_init(void)
 {
 	uint8_t id = 0;
-	int r = i2c_init(BUS, board->light_pins.i2c.sda, board->light_pins.i2c.scl,
-			 board->light_pins.i2c.func, BUS_HZ);
-	if (!r)
-		r = rd(REG_PART_ID, &id, 1);
-	if (!r && (id & PART_ID_MASK) != (PART_ID & PART_ID_MASK))
-		r = -1;
-	if (!r) {
+	int ret = i2c_init(BUS, board->light_pins.i2c.sda, board->light_pins.i2c.scl,
+			   board->light_pins.i2c.func, BUS_HZ);
+	if (!ret)
+		ret = rd(REG_PART_ID, &id, 1);
+	if (!ret && (id & PART_ID_MASK) != (PART_ID & PART_ID_MASK))
+		ret = -1;
+	if (!ret) {
 		/* The reset bit does not answer the write. */
 		wr(REG_MAIN_CTRL, MAIN_CTRL_SW_RESET);
 		delay_ms(RESET_MS);
-		r = wr(REG_ALS_MEAS_RATE, MEAS_RATE);
+		ret = wr(REG_ALS_MEAS_RATE, MEAS_RATE);
 	}
-	if (!r)
-		r = wr(REG_ALS_GAIN, LTR308_GAIN_18X);
-	if (!r)
-		r = wr(REG_MAIN_CTRL, 0);
-	if (r) {
-		log_printf("light: ltr308 not found (%d, id %02x)\n", r, id);
+	if (!ret)
+		ret = wr(REG_ALS_GAIN, LTR308_GAIN_18X);
+	if (!ret)
+		ret = wr(REG_MAIN_CTRL, 0);
+	if (ret) {
+		log_printf("light: ltr308 not found (%d, id %02x)\n", ret, id);
 		return false;
 	}
 	ready = true;

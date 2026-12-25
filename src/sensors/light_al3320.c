@@ -51,12 +51,12 @@ static int rd(uint8_t reg, uint8_t *v, unsigned n)
 
 static int enable(void)
 {
-	int r = wr(REG_RANGE, (fine ? RANGE_FINE : RANGE_COARSE) << RANGE_SHIFT);
-	if (!r)
-		r = wr(REG_CONFIG, CONFIG_ENABLE);
+	int ret = wr(REG_RANGE, (fine ? RANGE_FINE : RANGE_COARSE) << RANGE_SHIFT);
+	if (!ret)
+		ret = wr(REG_CONFIG, CONFIG_ENABLE);
 	enabled_t = time_ms();
 	fresh = true;
-	return r;
+	return ret;
 }
 
 static void disable(void)
@@ -97,19 +97,19 @@ static int32_t measure(void)
 
 static bool al3320_init(void)
 {
-	int r = i2c_init(BUS, board->light_pins.i2c.sda, board->light_pins.i2c.scl,
-			 board->light_pins.i2c.func, BUS_HZ);
+	int ret = i2c_init(BUS, board->light_pins.i2c.sda, board->light_pins.i2c.scl,
+			   board->light_pins.i2c.func, BUS_HZ);
 	uint8_t config = 0xff;
-	if (!r)
-		r = rd(REG_CONFIG, &config, 1);
-	if (!r)
-		r = wr(REG_MEAN_TIME, MEAN_TIME);
-	if (!r)
-		r = wr(REG_WAIT, 0);
-	if (!r)
-		r = wr(REG_CONFIG, 0);
-	if (r) {
-		log_printf("light: al3320 not found (%d)\n", r);
+	if (!ret)
+		ret = rd(REG_CONFIG, &config, 1);
+	if (!ret)
+		ret = wr(REG_MEAN_TIME, MEAN_TIME);
+	if (!ret)
+		ret = wr(REG_WAIT, 0);
+	if (!ret)
+		ret = wr(REG_CONFIG, 0);
+	if (ret) {
+		log_printf("light: al3320 not found (%d)\n", ret);
 		return false;
 	}
 	ready = true;

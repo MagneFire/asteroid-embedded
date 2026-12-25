@@ -76,20 +76,20 @@ static uint32_t out_at;
 static int wr(uint8_t reg, uint8_t v)
 {
 	uint8_t b[2] = { reg, v };
-	int r = i2c_xfer(BUS, ADDR, b, 2, NULL, 0);
-	errors += r != 0;
-	if (!r && reg == BANK)
+	int ret = i2c_xfer(BUS, ADDR, b, 2, NULL, 0);
+	errors += ret != 0;
+	if (!ret && reg == BANK)
 		bank = v;
-	else if (r && reg == BANK)
+	else if (ret && reg == BANK)
 		bank = 0xff;
-	return r;
+	return ret;
 }
 
 static int rd(uint8_t reg, uint8_t *v, unsigned n)
 {
-	int r = i2c_xfer(BUS, ADDR, &reg, 1, v, n);
-	errors += r != 0;
-	return r;
+	int ret = i2c_xfer(BUS, ADDR, &reg, 1, v, n);
+	errors += ret != 0;
+	return ret;
 }
 
 static int to_bank(uint8_t b)
@@ -100,8 +100,8 @@ static int to_bank(uint8_t b)
 static int set_bits(uint8_t reg, uint8_t set, uint8_t clear)
 {
 	uint8_t v;
-	int r = to_bank(0) || rd(reg, &v, 1);
-	return r ? r : wr(reg, (uint8_t)((v & ~clear) | set));
+	int ret = to_bank(0) || rd(reg, &v, 1);
+	return ret ? ret : wr(reg, (uint8_t)((v & ~clear) | set));
 }
 
 static bool probe(void)

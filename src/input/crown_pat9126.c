@@ -50,19 +50,19 @@ static uint32_t irqs, errors;
 
 static int rd(uint8_t reg, uint8_t *v)
 {
-	int r = i2c_xfer(BUS, ADDR, &reg, 1, v, 1);
-	if (r)
+	int ret = i2c_xfer(BUS, ADDR, &reg, 1, v, 1);
+	if (ret)
 		errors++;
-	return r;
+	return ret;
 }
 
 static int wr(uint8_t reg, uint8_t v)
 {
 	uint8_t b[2] = { reg, v };
-	int r = i2c_xfer(BUS, ADDR, b, 2, NULL, 0);
-	if (r)
+	int ret = i2c_xfer(BUS, ADDR, b, 2, NULL, 0);
+	if (ret)
 		errors++;
-	return r;
+	return ret;
 }
 
 static bool wr_check(uint8_t reg, uint8_t v)

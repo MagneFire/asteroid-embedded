@@ -105,18 +105,18 @@ static uint32_t out_at;
 static int wr(uint8_t reg, uint8_t v)
 {
 	uint8_t b[2] = { reg, v };
-	int r = i2c_xfer(BUS.bus, ADDR, b, 2, NULL, 0);
-	errors += r != 0;
+	int ret = i2c_xfer(BUS.bus, ADDR, b, 2, NULL, 0);
+	errors += ret != 0;
 	if (reg == BANK)
-		bank = r ? 0xff : v;
-	return r;
+		bank = ret ? 0xff : v;
+	return ret;
 }
 
 static int rd(uint8_t reg, uint8_t *v, unsigned n)
 {
-	int r = i2c_xfer(BUS.bus, ADDR, &reg, 1, v, n);
-	errors += r != 0;
-	return r;
+	int ret = i2c_xfer(BUS.bus, ADDR, &reg, 1, v, n);
+	errors += ret != 0;
+	return ret;
 }
 
 static int to_bank(uint8_t b)
@@ -127,8 +127,8 @@ static int to_bank(uint8_t b)
 static int set_bits(uint8_t b, uint8_t reg, uint8_t set, uint8_t clear)
 {
 	uint8_t v;
-	int r = to_bank(b) || rd(reg, &v, 1);
-	return r ? r : wr(reg, (uint8_t)((v & ~clear) | set));
+	int ret = to_bank(b) || rd(reg, &v, 1);
+	return ret ? ret : wr(reg, (uint8_t)((v & ~clear) | set));
 }
 
 static int load(const uint8_t (*t)[2], unsigned n)
@@ -151,28 +151,28 @@ static uint32_t le32(const uint8_t *b)
 
 static int probe(void)
 {
-	int r = to_bank(0);
-	if (!r)
-		r = rd(ID, chip_id, 2);
-	return r ? r : chip_id[0] == 0x11 && chip_id[1] == 0x80 ? 0 : -1;
+	int ret = to_bank(0);
+	if (!ret)
+		ret = rd(ID, chip_id, 2);
+	return ret ? ret : chip_id[0] == 0x11 && chip_id[1] == 0x80 ? 0 : -1;
 }
 
 /* Leaving power-down resets the chip's controller, the bank with it. */
 static int power(bool up)
 {
-	int r = to_bank(4) || wr(POWER_DOWN, !up);
+	int ret = to_bank(4) || wr(POWER_DOWN, !up);
 	bank = 0xff;
 	if (up)
 		delay_ms(PD_MS);
-	return r;
+	return ret;
 }
 
 static int clear_fifo(void)
 {
 	uint8_t req = 0;
-	int r = to_bank(1) || wr(FIFO_CLEAR, 1) || wr(UPDATE, 1);
+	int ret = to_bank(1) || wr(FIFO_CLEAR, 1) || wr(UPDATE, 1);
 	delay_ms(CLEAR_MS);
-	return r || wr(FIFO_CLEAR, 0) || wr(UPDATE, 1) || to_bank(2) || rd(INT_REQ, &req, 1) ||
+	return ret || wr(FIFO_CLEAR, 0) || wr(UPDATE, 1) || to_bank(2) || rd(INT_REQ, &req, 1) ||
 	       (req && wr(INT_REQ, req));
 }
 
@@ -187,15 +187,15 @@ void pah8011_init(void)
 {
 	if (!ADDR)
 		return;
-	int r = i2c_init(BUS.bus, BUS.sda, BUS.scl, BUS.func, BUS_HZ);
+	int ret = i2c_init(BUS.bus, BUS.sda, BUS.scl, BUS.func, BUS_HZ);
 	/* PixArt's driver wakes it to ask again. */
-	if (!r && probe()) {
+	if (!ret && probe()) {
 		power(true);
-		r = probe();
+		ret = probe();
 	}
-	present = !r;
+	present = !ret;
 	if (!present) {
-		log_printf("hr: no PAH8011 (%d, id %02x%02x)\n", r, chip_id[1], chip_id[0]);
+		log_printf("hr: no PAH8011 (%d, id %02x%02x)\n", ret, chip_id[1], chip_id[0]);
 		return;
 	}
 	power(false);

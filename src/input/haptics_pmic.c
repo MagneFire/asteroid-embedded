@@ -46,12 +46,12 @@ static void pm8226_set(bool on)
 {
 	static bool told;
 	uint8_t v = on ? EN_MOTOR : 0;
-	int r = spmi_write(VIB_EN_CTL, &v, 1);
+	int ret = spmi_write(VIB_EN_CTL, &v, 1);
 	uint8_t en = pmic_read(VIB_EN_CTL);
-	if ((r || (en & EN_MOTOR) != v) && !told) {
+	if ((ret || (en & EN_MOTOR) != v) && !told) {
 		told = true;
 		log_printf("haptics: motor %s not taken, write %d, en %02x vtg %02x\n",
-			   on ? "on" : "off", r, en, pmic_read(VIB_VTG_CTL));
+			   on ? "on" : "off", ret, en, pmic_read(VIB_VTG_CTL));
 	}
 }
 
