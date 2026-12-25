@@ -232,6 +232,7 @@ void main(uint32_t machtype, const void *fdt)
 	uint32_t key_edge_ms = 0;
 	(void)power_key_irq(&key_edge_ms);
 	for (;;) {
+		sched_begin();
 		lag_mark(LAG_START);
 		wdt_feed();
 		usb_pass();

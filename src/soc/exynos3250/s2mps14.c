@@ -1,4 +1,5 @@
 #include "asteroid.h"
+#include "sched.h"
 #include "s2mps14_rtc.h"
 #include "soc/max77836.h"
 
@@ -340,6 +341,7 @@ static void key_irq(unsigned n)
 {
 	key_edge_ms = time_ms();
 	key_edge = true;
+	sched_irq();
 }
 
 bool power_key(void)

@@ -5,6 +5,7 @@
  * causes. */
 #include <string.h>
 #include "asteroid.h"
+#include "sched.h"
 #include "storage/emmc.h"
 #include "storage/storage.h"
 
@@ -272,6 +273,7 @@ static void spmi_periph_irq(void)
 {
 	bool key = pon_apid >= 0 && spmi_irq_status(pon_apid),
 	     usb = usb_apid >= 0 && spmi_irq_status(usb_apid);
+	sched_irq();
 	if (key || !usb) {
 		if (pon_apid >= 0)
 			spmi_irq_enable(pon_apid, false);

@@ -95,6 +95,25 @@ static void events(void)
 	CHECK(!sched_pending());
 }
 
+static void irq_latch(void)
+{
+	setup();
+	sched_begin();
+	CHECK(!sched_pending());
+	sched_irq();
+	CHECK(sched_pending() && sched_next_ms(0) == 0);
+	/* A pass runs nothing for it, and does not clear it either. */
+	CHECK(sched_run(0) == 0 && sched_pending());
+	CHECK(!sched_stalled(1000, 50));
+	sched_begin();
+	CHECK(!sched_pending() && sched_next_ms(0) == UINT32_MAX);
+	/* A new round keeps the events. */
+	sched_post(&a);
+	sched_irq();
+	sched_begin();
+	CHECK(sched_pending() && sched_run(0) == 1 && !sched_pending());
+}
+
 static void post_during_run(void)
 {
 	/* An interrupt during a pass, for a task the pass already went by:
@@ -164,6 +183,13 @@ static void unpost(void)
 	post_other = NULL;
 	sched_run(4);
 	CHECK(runs[0] == 1 && !sched_pending());
+	/* An interrupt that only set a flag still gets its round. */
+	sched_begin();
+	edge_irq();
+	sched_irq();
+	CHECK(sched_run(5) == 1 && served == edges && sched_pending());
+	sched_begin();
+	CHECK(!sched_pending());
 }
 
 static void deadlines(void)
@@ -317,6 +343,7 @@ int main(void)
 	reentry();
 	stalled();
 	events();
+	irq_latch();
 	post_during_run();
 	unpost();
 	deadlines();

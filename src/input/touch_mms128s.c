@@ -1,5 +1,6 @@
 #include <string.h>
 #include "asteroid.h"
+#include "sched.h"
 #include "display/display.h"
 #include "input/mms128s.h"
 #include "input/stroke.h"
@@ -45,6 +46,7 @@ static void line_low(unsigned pin)
 {
 	attentions++;
 	attention = true;
+	sched_irq();
 }
 
 static int rd(uint8_t reg, uint8_t *buf, unsigned n)

@@ -10,9 +10,13 @@
  * could not finish returns true and runs again next pass, after the
  * others had their turn.
  *
- * Only sched_post may be called from an interrupt: deadlines belong to
- * the main context, and an interrupt that needs one posts a task that
- * sets it. Deadlines reach at most 2^31 ms ahead. All tasks in a pass see
+ * The main loop also polls drivers whose interrupts only set a flag. Such
+ * an interrupt calls sched_irq, or one that comes after its driver's poll
+ * waits for the next wake as well.
+ *
+ * Only sched_post and sched_irq may be called from an interrupt: deadlines
+ * belong to the main context, and an interrupt that needs one posts a task
+ * that sets it. Deadlines reach at most 2^31 ms ahead. All tasks in a pass see
  * the `now` it started with; one made late by a slow task runs next pass. */
 #ifndef SCHED_H
 #define SCHED_H
@@ -39,6 +43,9 @@ bool sched_add(struct sched_task *t);
 void sched_post(const struct sched_task *t);
 /* Before the caller checks for new work, so a post after the check stays. */
 void sched_unpost(const struct sched_task *task);
+/* From an interrupt: the main loop has to go round once more. */
+void sched_irq(void);
+void sched_begin(void);
 void sched_at(struct sched_task *t, uint32_t when_ms);
 void sched_after(struct sched_task *t, uint32_t now, uint32_t ms);
 void sched_cancel(struct sched_task *t);

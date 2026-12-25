@@ -1,5 +1,6 @@
 /* The line stays low until INT1 to INT3 are read, so every status read takes them. */
 #include "asteroid.h"
+#include "sched.h"
 #include "soc/max77836.h"
 
 #define BUS    (board->charger.i2c.bus)
@@ -160,6 +161,7 @@ bool max77836_usb(void)
 static void muic_irq(unsigned n)
 {
 	irq_seen = true;
+	sched_irq();
 }
 
 void vbus_irq_init(void)

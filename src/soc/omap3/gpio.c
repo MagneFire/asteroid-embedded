@@ -4,6 +4,7 @@
  * for this board and pads_init changes the ones the board table lists,
  * so gpio_config only sets the direction. */
 #include "asteroid.h"
+#include "sched.h"
 
 #define GPIO_SYSCONFIG       0x10
 #define GPIO_IRQSTATUS1      0x18
@@ -90,6 +91,7 @@ static void bank_irq(unsigned bank)
 {
 	uint32_t base = banks[bank],
 		 pending = readl(base + GPIO_IRQSTATUS1) & readl(base + GPIO_IRQENABLE1);
+	sched_irq();
 	for (unsigned i = 0; i < npin_irqs; i++) {
 		unsigned n = pin_irqs[i].pin;
 		if (n / 32 != bank || !(pending & PIN(n)))

@@ -4,7 +4,7 @@
 static struct sched_task *tasks[SCHED_TASKS];
 static unsigned count;
 static uint32_t pending, last_pass;
-static bool running;
+static bool running, irq_work;
 
 /* Deadlines compare by distance, so they survive the clock's wrap. */
 #define MAX_AHEAD_MS 0x7fffffffu
@@ -33,6 +33,16 @@ void sched_post(const struct sched_task *t)
 void sched_unpost(const struct sched_task *task)
 {
 	__atomic_fetch_and(&pending, ~(1u << task->id), __ATOMIC_SEQ_CST);
+}
+
+void sched_irq(void)
+{
+	__atomic_store_n(&irq_work, true, __ATOMIC_SEQ_CST);
+}
+
+void sched_begin(void)
+{
+	__atomic_store_n(&irq_work, false, __ATOMIC_SEQ_CST);
 }
 
 void sched_at(struct sched_task *t, uint32_t when_ms)
@@ -119,9 +129,14 @@ const char *sched_next_name(void)
 	return next_name;
 }
 
-bool sched_pending(void)
+static bool events_pending(void)
 {
 	return __atomic_load_n(&pending, __ATOMIC_SEQ_CST) != 0;
+}
+
+bool sched_pending(void)
+{
+	return events_pending() || __atomic_load_n(&irq_work, __ATOMIC_SEQ_CST);
 }
 
 const struct sched_task *sched_late(uint32_t now, uint32_t limit_ms)
@@ -136,7 +151,7 @@ const struct sched_task *sched_late(uint32_t now, uint32_t limit_ms)
 
 bool sched_stalled(uint32_t now, uint32_t limit_ms)
 {
-	return sched_pending() && now - last_pass > limit_ms;
+	return events_pending() && now - last_pass > limit_ms;
 }
 
 void sched_clear(void)
@@ -144,5 +159,6 @@ void sched_clear(void)
 	count = 0;
 	last_pass = 0;
 	running = false;
+	sched_begin();
 	__atomic_store_n(&pending, 0, __ATOMIC_SEQ_CST);
 }

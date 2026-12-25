@@ -1,6 +1,7 @@
 /* Top-level mode mux: one configuration word per pin (pull, function,
  * drive strength, output enable) and an in/out word. */
 #include "asteroid.h"
+#include "sched.h"
 
 void gpio_config(unsigned n, unsigned func, unsigned dir, unsigned pull, unsigned drive_ma)
 {
@@ -47,6 +48,7 @@ static unsigned npin_irqs;
 
 static void summary_irq(void)
 {
+	sched_irq();
 	for (unsigned i = 0; i < npin_irqs; i++) {
 		unsigned n = pin_irqs[i].pin;
 		if ((readl(TLMM_INTR_CFG(n)) & INTR_ENABLE) && (readl(TLMM_INTR_STATUS(n)) & 1)) {

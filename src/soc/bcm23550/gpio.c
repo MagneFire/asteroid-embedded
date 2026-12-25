@@ -6,6 +6,7 @@
  * table changes the ones it lists, so gpio_config only sets the
  * direction. */
 #include "asteroid.h"
+#include "sched.h"
 
 #define GPOR(b)         (GPIO_BASE + 0x000 + 4 * (b))
 #define GPIR(b)         (GPIO_BASE + 0x020 + 4 * (b))
@@ -101,6 +102,7 @@ static unsigned npin_irqs;
 static void bank_irq(unsigned bank)
 {
 	uint32_t pending = readl(ISR(bank)) & ~readl(IMR(bank));
+	sched_irq();
 	for (unsigned i = 0; i < npin_irqs; i++) {
 		unsigned n = pin_irqs[i].pin;
 		if (BANK(n) != bank || !(pending & PIN(n)))

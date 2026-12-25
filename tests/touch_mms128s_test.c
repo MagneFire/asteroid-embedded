@@ -176,8 +176,11 @@ static void finger(bool down, int x)
 	chip.packet[0] = down ? 0x81 : 0x01;
 	chip.packet[2] = (uint8_t)x;
 	chip.size = MMS128S_EVENT_LEN;
-	if (irq_on)
+	if (irq_on) {
+		sched_begin();
 		edge_fn(IRQ);
+		CHECK(sched_pending());
+	}
 	run(5);
 }
 
