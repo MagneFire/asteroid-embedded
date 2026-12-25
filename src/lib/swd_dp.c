@@ -47,7 +47,7 @@ static unsigned parity(uint32_t v)
  * made no sense. */
 static unsigned xfer_once(struct swd_dp *d, bool ap, bool rd, uint32_t reg, uint32_t *v)
 {
-	const struct swd_pins *p = d->p;
+	const struct swd_pins *p = d->pins;
 	uint32_t a = (reg >> 2) & 3, req = 1u | (uint32_t)ap << 1 | (uint32_t)rd << 2 | a << 3 |
 					   parity((uint32_t)ap | (uint32_t)rd << 1 | a << 2) << 5 |
 					   1u << 7;
@@ -73,7 +73,7 @@ static unsigned xfer_once(struct swd_dp *d, bool ap, bool rd, uint32_t reg, uint
 
 static void idle(struct swd_dp *d)
 {
-	d->p->out(d->p->ctx, 0, IDLE_CLOCKS);
+	d->pins->out(d->pins->ctx, 0, IDLE_CLOCKS);
 }
 
 static int xfer(struct swd_dp *d, bool ap, bool rd, uint32_t reg, uint32_t *v)
@@ -96,10 +96,10 @@ static int xfer(struct swd_dp *d, bool ap, bool rd, uint32_t reg, uint32_t *v)
 			return SWD_DP_LINK;
 		}
 		d->waits++;
-		if (d->p->now_us(d->p->ctx) - d->t0 > d->wait_us)
+		if (d->pins->now_us(d->pins->ctx) - d->start_us > d->wait_us)
 			return SWD_DP_WAIT;
 		idle(d);
-		d->p->sleep_us(d->p->ctx, backoff);
+		d->pins->sleep_us(d->pins->ctx, backoff);
 		if (backoff < WAIT_MAX_US)
 			backoff = backoff * 2 < WAIT_MAX_US ? backoff * 2 : WAIT_MAX_US;
 	}
@@ -122,7 +122,7 @@ static int ap_write(struct swd_dp *d, uint32_t reg, uint32_t v)
 
 static void line_reset(struct swd_dp *d)
 {
-	const struct swd_pins *p = d->p;
+	const struct swd_pins *p = d->pins;
 	p->drive(p->ctx, true);
 	p->out(p->ctx, ~0u, 32);
 	p->out(p->ctx, ~0u, 24);
@@ -135,7 +135,7 @@ static void line_reset(struct swd_dp *d)
 static int attach(struct swd_dp *d)
 {
 	line_reset(d);
-	d->p->out(d->p->ctx, 0xe79eu, 16);
+	d->pins->out(d->pins->ctx, 0xe79eu, 16);
 	line_reset(d);
 	idle(d);
 	d->select = d->csw = ~0u;
@@ -160,14 +160,14 @@ static int power_up(struct swd_dp *d)
 			break;
 		if (i == 100)
 			return SWD_DP_LINK;
-		d->p->sleep_us(d->p->ctx, 1000);
+		d->pins->sleep_us(d->pins->ctx, 1000);
 	}
 	return r;
 }
 
 static int begin(struct swd_dp *d)
 {
-	d->t0 = d->p->now_us(d->p->ctx);
+	d->start_us = d->pins->now_us(d->pins->ctx);
 	if (!d->up)
 		return SWD_DP_LINK;
 	if (d->resync) {
@@ -196,9 +196,9 @@ int swd_dp_connect(struct swd_dp *d, const struct swd_pins *p)
 {
 	uint32_t wait_us = d->wait_us ? d->wait_us : SWD_DP_WAIT_US;
 	memset(d, 0, sizeof *d);
-	d->p = p;
+	d->pins = p;
 	d->wait_us = wait_us;
-	d->t0 = p->now_us(p->ctx);
+	d->start_us = p->now_us(p->ctx);
 	int r = attach(d);
 	if (!r)
 		r = power_up(d);
@@ -210,9 +210,9 @@ int swd_dp_connect(struct swd_dp *d, const struct swd_pins *p)
 
 void swd_dp_disconnect(struct swd_dp *d)
 {
-	if (!d->p)
+	if (!d->pins)
 		return;
-	d->t0 = d->p->now_us(d->p->ctx);
+	d->start_us = d->pins->now_us(d->pins->ctx);
 	if (!d->resync || !attach(d))
 		dp_write(d, DP_CTRL, 0);
 	d->up = false;
@@ -264,7 +264,7 @@ int swd_dp_read_block(struct swd_dp *d, uint32_t addr, uint32_t *buf, uint32_t w
 		buf += n;
 		words -= n;
 		if (!r && words)
-			d->p->sleep_us(d->p->ctx, 0);
+			d->pins->sleep_us(d->pins->ctx, 0);
 	}
 	return end(d, r);
 }
@@ -281,7 +281,7 @@ int swd_dp_write_block(struct swd_dp *d, uint32_t addr, const uint32_t *buf, uin
 		buf += n;
 		words -= n;
 		if (!r && words)
-			d->p->sleep_us(d->p->ctx, 0);
+			d->pins->sleep_us(d->pins->ctx, 0);
 	}
 	return end(d, r);
 }
@@ -309,7 +309,7 @@ static int link_write(void *ctx, uint32_t addr, uint32_t val)
 static void link_sleep(void *ctx, uint32_t us)
 {
 	struct swd_dp *d = ctx;
-	d->p->sleep_us(d->p->ctx, us);
+	d->pins->sleep_us(d->pins->ctx, us);
 }
 
 static int link_read_block(void *ctx, uint32_t addr, void *buf, uint32_t n)
@@ -334,7 +334,7 @@ static void link_end(void *ctx)
 static uint32_t link_now(void *ctx)
 {
 	struct swd_dp *d = ctx;
-	return d->p->now_us(d->p->ctx);
+	return d->pins->now_us(d->pins->ctx);
 }
 
 void swd_dp_link(struct swd_dp *d, struct swd_link *l)

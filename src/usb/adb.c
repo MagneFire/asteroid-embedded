@@ -88,12 +88,12 @@ static uint32_t banner_len;
 static bool online, cnxn_pending, reboot_pending;
 static uint32_t host_max = ADB_MAX_PAYLOAD, next_id = 1;
 static struct stream streams[STREAMS];
-static unsigned rr;
+static unsigned next_stream;
 
 static struct ctrl ctrl[CTRL_QUEUE];
 static unsigned ctrl_head, ctrl_count;
 
-static uint8_t tx[HDR + ADB_MAX_PAYLOAD];
+static uint8_t tx_buf[HDR + ADB_MAX_PAYLOAD];
 static uint32_t tx_len, tx_off;
 static bool tx_reboot;
 
@@ -537,13 +537,13 @@ static void build(uint32_t cmd, uint32_t arg0, uint32_t arg1, uint32_t len)
 {
 	uint32_t sum = 0;
 	for (uint32_t i = 0; i < len; i++)
-		sum += tx[HDR + i];
-	put32(tx, cmd);
-	put32(tx + 4, arg0);
-	put32(tx + 8, arg1);
-	put32(tx + 12, len);
-	put32(tx + 16, sum);
-	put32(tx + 20, cmd ^ 0xffffffffu);
+		sum += tx_buf[HDR + i];
+	put32(tx_buf, cmd);
+	put32(tx_buf + 4, arg0);
+	put32(tx_buf + 8, arg1);
+	put32(tx_buf + 12, len);
+	put32(tx_buf + 16, sum);
+	put32(tx_buf + 20, cmd ^ 0xffffffffu);
 	tx_len = HDR + len;
 	tx_off = 0;
 }
@@ -567,7 +567,7 @@ static bool next_message(void)
 	close_at_eof();
 	if (cnxn_pending) {
 		cnxn_pending = false;
-		memcpy(tx + HDR, banner, banner_len);
+		memcpy(tx_buf + HDR, banner, banner_len);
 		build(A_CNXN, VERSION, ADB_MAX_PAYLOAD, banner_len);
 		return true;
 	}
@@ -579,7 +579,7 @@ static bool next_message(void)
 		return true;
 	}
 	for (unsigned k = 0; k < STREAMS; k++) {
-		struct stream *s = &streams[(rr + k) % STREAMS];
+		struct stream *s = &streams[(next_stream + k) % STREAMS];
 		if (s->kind == FREE || s->waiting)
 			continue;
 		if (s->kind == SYNC)
@@ -587,7 +587,7 @@ static bool next_message(void)
 		if (s->count) {
 			uint32_t n = s->count < host_max ? s->count : host_max;
 			for (uint32_t i = 0; i < n; i++)
-				tx[HDR + i] = s->ring[(s->head + i) % RING];
+				tx_buf[HDR + i] = s->ring[(s->head + i) % RING];
 			s->head = (s->head + n) % RING;
 			s->count -= n;
 			s->waiting = true;
@@ -598,7 +598,7 @@ static bool next_message(void)
 			stream_free(s);
 		} else
 			continue;
-		rr = (rr + k + 1) % STREAMS;
+		next_stream = (next_stream + k + 1) % STREAMS;
 		return true;
 	}
 	return false;
@@ -609,7 +609,7 @@ static bool step(void)
 	if (!transport || (tx_off == tx_len && !next_message()))
 		return false;
 	uint32_t n = tx_off < HDR ? HDR : tx_len - HDR;
-	if (!transport->send(tx + tx_off, n))
+	if (!transport->send(tx_buf + tx_off, n))
 		return false;
 	tx_off += n;
 	if (tx_off == tx_len) {

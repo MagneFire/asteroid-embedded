@@ -14,7 +14,7 @@ struct ramoops_layout {
 
 struct ramoops_piece {
 	const volatile uint8_t *data;
-	uint32_t n;
+	uint32_t len;
 };
 
 /* Where the console zone starts in the region: after as many dump

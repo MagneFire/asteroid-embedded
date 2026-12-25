@@ -173,7 +173,7 @@ int fat_open_lba(struct fat *fs, const char *name, uint32_t first_lba, uint32_t 
 		return FE_GEOMETRY;
 	if (fs->bits == 32 && !valid(fs, fs->root_cluster))
 		return FE_GEOMETRY;
-	fs->ss = ss;
+	fs->sector_size = ss;
 	fs->cluster_bytes = ss * spc;
 	fs->fat_lba = (rsvd + active * fatsz) * k;
 	fs->root_lba = (uint32_t)root_start * k;

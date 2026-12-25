@@ -109,7 +109,7 @@ enum swd_flash_phase {
  * at once; abort parks the core in SRAM unless the flash is done or
  * never got to an erase. */
 struct swd_flash {
-	const struct swd_link *l;
+	const struct swd_link *link;
 	const uint8_t *img;
 	uint32_t addr, size, off;
 	enum swd_flash_phase phase;

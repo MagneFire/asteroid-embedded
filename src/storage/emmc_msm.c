@@ -203,7 +203,7 @@ static void pwrctl_drain(void)
 }
 
 static const struct {
-	uint32_t hz, cfg, m, n;
+	uint32_t rate_hz, cfg, m, n;
 } rates[] = {
 	{ 400000, 0u << 8 | (2 * 12 - 1) | 2u << 12, 1, 4 },
 	{ 50000000, 0, 0, 0 },
@@ -212,7 +212,7 @@ static const struct {
 int emmc_host_clock(uint32_t hz, uint32_t *actual)
 {
 	unsigned i = 0;
-	while (i < ARRAY_SIZE(rates) - 1 && rates[i].hz != hz)
+	while (i < ARRAY_SIZE(rates) - 1 && rates[i].rate_hz != hz)
 		i++;
 	if (hc_rl(HC_PRESENT) & PRESENT_INHIBIT)
 		return -1;
@@ -220,7 +220,7 @@ int emmc_host_clock(uint32_t hz, uint32_t *actual)
 	writel(rates[i].m, GCC_SDCC1_CMD_RCGR + 0x8);
 	writel(rates[i].n ? ~(rates[i].n - rates[i].m) : 0, GCC_SDCC1_CMD_RCGR + 0xc);
 	writel(rates[i].n ? ~rates[i].n : 0, GCC_SDCC1_CMD_RCGR + 0x10);
-	writel(rates[i].cfg ? rates[i].cfg : gpll0_cfg(rates[i].hz), GCC_SDCC1_CFG_RCGR);
+	writel(rates[i].cfg ? rates[i].cfg : gpll0_cfg(rates[i].rate_hz), GCC_SDCC1_CFG_RCGR);
 	writel(readl(GCC_SDCC1_CMD_RCGR) | BIT(0), GCC_SDCC1_CMD_RCGR);
 	wait_clear(GCC_SDCC1_CMD_RCGR, BIT(0), 1000);
 	hc_ww(CLK_INT_EN, HC_CLK);
@@ -229,7 +229,7 @@ int emmc_host_clock(uint32_t hz, uint32_t *actual)
 		if (time_us() - t0 > 20000)
 			return -2;
 	hc_ww(CLK_INT_EN | CLK_SD_EN, HC_CLK);
-	*actual = clock_hz = rates[i].hz;
+	*actual = clock_hz = rates[i].rate_hz;
 	return 0;
 }
 

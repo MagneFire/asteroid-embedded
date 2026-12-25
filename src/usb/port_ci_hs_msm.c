@@ -141,7 +141,7 @@ static bool phy_rails(bool on)
 {
 	static const struct {
 		uint8_t id;
-		uint32_t uv;
+		uint32_t voltage_uv;
 	} rail[2] = { { 10, 1800000 }, { 20, 3075000 } };
 
 	bool ok = true;
@@ -150,7 +150,8 @@ static bool phy_rails(bool on)
 	for (unsigned i = 0; i < 2; i++) {
 		if (phy_rail_off[i] == !on)
 			continue;
-		if (regulator_on(rail[i].id, rail[i].uv) || (!on && regulator_off(rail[i].id)))
+		if (regulator_on(rail[i].id, rail[i].voltage_uv) ||
+		    (!on && regulator_off(rail[i].id)))
 			ok = false;
 		else
 			phy_rail_off[i] = !on;

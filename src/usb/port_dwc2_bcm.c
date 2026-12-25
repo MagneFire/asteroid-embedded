@@ -84,7 +84,7 @@
 
 struct phy_step {
 	uint32_t reg, clr, set;
-	uint8_t ms;
+	uint8_t wait_ms;
 };
 
 /* The first three are the vendor's driver at its start, so that nothing
@@ -131,8 +131,8 @@ static void phy_steps(const struct phy_step *s, unsigned n)
 {
 	for (; n; n--, s++) {
 		rmw(s->reg, s->clr, s->set);
-		if (s->ms)
-			delay_ms(s->ms);
+		if (s->wait_ms)
+			delay_ms(s->wait_ms);
 	}
 }
 

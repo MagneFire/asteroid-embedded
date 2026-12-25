@@ -27,9 +27,9 @@ struct squashfs {
 	const char *name;
 	uint32_t first_lba, sectors;
 	uint64_t bytes, bytes_used, root, inode_table, dir_table, frag_table;
-	uint32_t bs, inodes, fragments;
+	uint32_t block_size, inodes, fragments;
 	uint16_t compressor;
-	struct squashfs_mcache ic, dc, fc;
+	struct squashfs_mcache inode_cache, dir_cache, frag_cache;
 	uint64_t blk_addr;
 	uint32_t blk_len;
 	bool blk_valid;

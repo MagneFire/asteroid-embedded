@@ -8,14 +8,14 @@
 #include "asteroid.h"
 
 struct out {
-	char *p;
-	size_t n, len;
+	char *buf;
+	size_t cap, len;
 };
 
 static void put(struct out *o, char c)
 {
-	if (o->len + 1 < o->n)
-		o->p[o->len] = c;
+	if (o->len + 1 < o->cap)
+		o->buf[o->len] = c;
 	o->len++;
 }
 

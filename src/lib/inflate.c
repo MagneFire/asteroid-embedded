@@ -23,13 +23,13 @@ struct huff {
 };
 
 struct bits {
-	const uint8_t *p, *end;
+	const uint8_t *pos, *end;
 	uint32_t buf;
 	unsigned cnt, pad;
 };
 
 struct state {
-	struct bits br;
+	struct bits bits;
 	uint8_t *out;
 	size_t cap, pos;
 	struct huff lit, dist;
@@ -87,8 +87,8 @@ uint32_t adler32(uint32_t adler, const void *buf, size_t len)
 static void refill(struct bits *br)
 {
 	while (br->cnt <= 24) {
-		if (br->p < br->end)
-			br->buf |= (uint32_t)*br->p++ << br->cnt;
+		if (br->pos < br->end)
+			br->buf |= (uint32_t)*br->pos++ << br->cnt;
 		else
 			br->pad++;
 		br->cnt += 8;
@@ -194,7 +194,7 @@ static int decode(struct bits *br, const struct huff *h, unsigned *sym)
 
 static int stored_block(struct state *s)
 {
-	struct bits *br = &s->br;
+	struct bits *br = &s->bits;
 	uint32_t len, nlen;
 	drop(br, br->cnt & 7);
 	int r = get_bits(br, 16, &len);
@@ -213,17 +213,17 @@ static int stored_block(struct state *s)
 		if (overrun(br))
 			return INFLATE_E_TRUNCATED;
 	}
-	if (len > (size_t)(br->end - br->p))
+	if (len > (size_t)(br->end - br->pos))
 		return INFLATE_E_TRUNCATED;
-	memcpy(s->out + s->pos, br->p, len);
-	br->p += len;
+	memcpy(s->out + s->pos, br->pos, len);
+	br->pos += len;
 	s->pos += len;
 	return 0;
 }
 
 static int codes(struct state *s)
 {
-	struct bits *br = &s->br;
+	struct bits *br = &s->bits;
 	for (;;) {
 		unsigned sym;
 		int r = decode(br, &s->lit, &sym);
@@ -290,7 +290,7 @@ static int read_lengths(struct state *s, const struct huff *clen, uint8_t *lens,
 	while (i < total) {
 		unsigned sym;
 		uint32_t v;
-		int r = decode(&s->br, clen, &sym);
+		int r = decode(&s->bits, clen, &sym);
 		if (r)
 			return r;
 		if (sym < 16) {
@@ -302,13 +302,13 @@ static int read_lengths(struct state *s, const struct huff *clen, uint8_t *lens,
 			if (!i)
 				return INFLATE_E_CORRUPT;
 			fill = lens[i - 1];
-			r = get_bits(&s->br, 2, &v);
+			r = get_bits(&s->bits, 2, &v);
 			rep = 3 + v;
 		} else if (sym == 17) {
-			r = get_bits(&s->br, 3, &v);
+			r = get_bits(&s->bits, 3, &v);
 			rep = 3 + v;
 		} else {
-			r = get_bits(&s->br, 7, &v);
+			r = get_bits(&s->bits, 7, &v);
 			rep = 11 + v;
 		}
 		if (r)
@@ -324,11 +324,11 @@ static int read_lengths(struct state *s, const struct huff *clen, uint8_t *lens,
 static int dynamic_block(struct state *s)
 {
 	uint32_t nlit, ndist, nclen;
-	int r = get_bits(&s->br, 5, &nlit);
+	int r = get_bits(&s->bits, 5, &nlit);
 	if (!r)
-		r = get_bits(&s->br, 5, &ndist);
+		r = get_bits(&s->bits, 5, &ndist);
 	if (!r)
-		r = get_bits(&s->br, 4, &nclen);
+		r = get_bits(&s->bits, 4, &nclen);
 	if (r)
 		return r;
 	nlit += 257;
@@ -339,7 +339,7 @@ static int dynamic_block(struct state *s)
 	uint8_t lens[286 + MAX_DIST] = { 0 };
 	for (unsigned i = 0; i < nclen; i++) {
 		uint32_t v;
-		if ((r = get_bits(&s->br, 3, &v)))
+		if ((r = get_bits(&s->bits, 3, &v)))
 			return r;
 		lens[clen_order[i]] = (uint8_t)v;
 	}
@@ -361,18 +361,18 @@ int deflate_decode(const uint8_t *in, size_t in_len, uint8_t *out, size_t out_ca
 		   size_t *in_used)
 {
 	struct state s;
-	memset(&s.br, 0, sizeof s.br);
-	s.br.p = in;
-	s.br.end = in + in_len;
+	memset(&s.bits, 0, sizeof s.bits);
+	s.bits.pos = in;
+	s.bits.end = in + in_len;
 	s.out = out;
 	s.cap = out_cap;
 	s.pos = 0;
 	uint32_t last = 0;
 	while (!last) {
 		uint32_t type;
-		int r = get_bits(&s.br, 1, &last);
+		int r = get_bits(&s.bits, 1, &last);
 		if (!r)
-			r = get_bits(&s.br, 2, &type);
+			r = get_bits(&s.bits, 2, &type);
 		if (r)
 			return r;
 		if (type == 0)
@@ -388,7 +388,7 @@ int deflate_decode(const uint8_t *in, size_t in_len, uint8_t *out, size_t out_ca
 	}
 	*out_len = s.pos;
 	if (in_used)
-		*in_used = (size_t)(s.br.p - in) - (s.br.cnt / 8 - s.br.pad);
+		*in_used = (size_t)(s.bits.pos - in) - (s.bits.cnt / 8 - s.bits.pad);
 	return 0;
 }
 

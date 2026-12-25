@@ -319,8 +319,8 @@ static void compare_file(const struct squashfs_inode *in, const char *path, cons
 		uint64_t off = rnd() % rsize;
 		uint32_t len =
 			1 + rnd() % (rsize - off < 300000 ? (uint32_t)(rsize - off) : 300000);
-		if (k == 0 && rsize > fs.bs) {
-			off = fs.bs - 1 - rnd() % 5;
+		if (k == 0 && rsize > fs.block_size) {
+			off = fs.block_size - 1 - rnd() % 5;
 			len = 10 + rnd() % 20;
 		}
 		if (len > rsize - off)
@@ -333,13 +333,13 @@ static void compare_file(const struct squashfs_inode *in, const char *path, cons
 		}
 	}
 	CHECK(squashfs_read(&fs, in, rsize, buf, 10) == 0);
-	if (in->frag != 0xffffffffu && in->size < fs.bs)
+	if (in->frag != 0xffffffffu && in->size < fs.block_size)
 		st->fragment_only++;
 	else if (in->frag != 0xffffffffu)
 		st->fragment_tail++;
 	if (!rsize)
 		st->empty++;
-	else if (rsize % fs.bs == 0)
+	else if (rsize % fs.block_size == 0)
 		st->exact_multiple++;
 	free(buf);
 	free(rb);
@@ -728,8 +728,8 @@ static void test_real(const char *image, const char *ref)
 		fprintf(stderr, "open: %s\n", squashfs_strerror(r));
 		return;
 	}
-	printf("squashfs_test: opened %s: block size %u, %u inodes, %u fragments\n", image, fs.bs,
-	       fs.inodes, fs.fragments);
+	printf("squashfs_test: opened %s: block size %u, %u inodes, %u fragments\n", image,
+	       fs.block_size, fs.inodes, fs.fragments);
 	static uint8_t buf[20 << 20];
 	for (size_t i = 0; named[i]; i++) {
 		char rp[4096];

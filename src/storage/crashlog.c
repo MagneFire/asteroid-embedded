@@ -19,7 +19,7 @@ static uint32_t tried_t;
 
 struct head {
 	bool valid;
-	uint32_t n, rtc, crc;
+	uint32_t number, rtc, crc;
 	unsigned rank;
 };
 
@@ -45,7 +45,7 @@ static struct head read_head(unsigned i)
 	char *e, *nl = strchr(buf, '\n');
 	if (nl)
 		*nl = 0;
-	h.n = strtoul(buf + 1, &e, 10);
+	h.number = strtoul(buf + 1, &e, 10);
 	h.rtc = strtoul(e, &e, 10);
 	h.valid = !strncmp(e, " crc ", 5);
 	if (h.valid) {
@@ -63,7 +63,7 @@ static unsigned newest(struct head *h)
 	*h = (struct head){ 0 };
 	for (unsigned i = 0; i < CRASH_KEEP; i++) {
 		struct head x = read_head(i);
-		if (x.valid && (!h->valid || (int32_t)(x.n - h->n) > 0)) {
+		if (x.valid && (!h->valid || (int32_t)(x.number - h->number) > 0)) {
 			*h = x;
 			at = i;
 		}
@@ -145,10 +145,10 @@ static int save(void)
 		return -1;
 	struct head last;
 	unsigned at = newest(&last);
-	uint32_t crc, n = last.valid ? last.n + 1 : 1;
+	uint32_t crc, n = last.valid ? last.number + 1 : 1;
 	size_t len = build(n, &crc);
 	if (last.valid && last.crc == crc) {
-		log_printf("crash: #%lu already saved\n", last.n);
+		log_printf("crash: #%lu already saved\n", last.number);
 		return 1;
 	}
 	char k[12], w[24];
@@ -157,7 +157,7 @@ static int save(void)
 		    (now && last.rtc ? now >= last.rtc && now - last.rtc < CRASH_GAP_S :
 				       !now && !last.rtc);
 	if (near && rank(why(w, sizeof w)) <= last.rank) {
-		log_printf("crash: not saved, #%lu was %lu s ago\n", last.n, now - last.rtc);
+		log_printf("crash: not saved, #%lu was %lu s ago\n", last.number, now - last.rtc);
 		return 1;
 	}
 	key(k, !last.valid ? 0 : near ? at : (at + 1) % CRASH_KEEP);

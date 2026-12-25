@@ -28,7 +28,7 @@ struct ext4 {
 	struct ext4_inode backing;
 	uint32_t first_lba, sectors;
 	uint64_t bytes, blocks;
-	uint32_t bs, inodes, inodes_per_group, inode_size, desc_size, first_data_block;
+	uint32_t block_size, inodes, inodes_per_group, inode_size, desc_size, first_data_block;
 	uint32_t compat, incompat, ro_compat, default_mount_opts;
 	uint16_t state;
 	char label[17];

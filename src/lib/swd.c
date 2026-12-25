@@ -425,8 +425,9 @@ static enum swd_error erase(struct swd_flash *f, uint32_t dst)
 	uint32_t args[4] = { PROGRAM_KEY, dst / FLASH_INSTANCE,
 			     dst % FLASH_INSTANCE / SWD_FLASH_PAGE, 0 },
 		 ret = 1;
-	return rom_call(f->l, ROM_PAGE_ERASE, args, &ret, &f->rom_active) || ret ? SWD_ERR_ERASE :
-										   SWD_OK;
+	return rom_call(f->link, ROM_PAGE_ERASE, args, &ret, &f->rom_active) || ret ?
+		       SWD_ERR_ERASE :
+		       SWD_OK;
 }
 
 static bool blank(const uint8_t *p, uint32_t n)
@@ -448,13 +449,14 @@ static enum swd_error program(struct swd_flash *f, uint32_t dst, const uint8_t *
 	memset(page, 0xff, sizeof page);
 	memcpy(page, src, n);
 	if (!blank(src, n)) {
-		if (swd_write_block(f->l, PAGE_BUF, page, SWD_FLASH_PAGE / 4))
+		if (swd_write_block(f->link, PAGE_BUF, page, SWD_FLASH_PAGE / 4))
 			return SWD_ERR_PROGRAM;
 		uint32_t args[4] = { PROGRAM_KEY, PAGE_BUF, dst, SWD_FLASH_PAGE / 4 }, ret = 1;
-		if (rom_call(f->l, ROM_PROGRAM_MAIN, args, &ret, &f->rom_active) || ret)
+		if (rom_call(f->link, ROM_PROGRAM_MAIN, args, &ret, &f->rom_active) || ret)
 			return SWD_ERR_PROGRAM;
 	}
-	if (swd_read_block(f->l, dst, back, SWD_FLASH_PAGE / 4) || memcmp(page, back, sizeof page))
+	if (swd_read_block(f->link, dst, back, SWD_FLASH_PAGE / 4) ||
+	    memcmp(page, back, sizeof page))
 		return SWD_ERR_VERIFY;
 	return SWD_OK;
 }
@@ -462,8 +464,8 @@ static enum swd_error program(struct swd_flash *f, uint32_t dst, const uint8_t *
 /* A helper that may still be running is waited for, then stopped. */
 static void settle(struct swd_flash *f)
 {
-	if (f->rom_active && wait_halt(f->l, CALL_TIMEOUT_US))
-		swd_halt(f->l);
+	if (f->rom_active && wait_halt(f->link, CALL_TIMEOUT_US))
+		swd_halt(f->link);
 	f->rom_active = false;
 }
 
@@ -477,7 +479,7 @@ static int flash_failed(struct swd_flash *f, enum swd_error error)
 int swd_flash_begin(struct swd_flash *f, const struct swd_link *l, uint32_t addr,
 		    const uint8_t *img, uint32_t size)
 {
-	*f = (struct swd_flash){ .l = l, .img = img, .addr = addr, .size = size };
+	*f = (struct swd_flash){ .link = l, .img = img, .addr = addr, .size = size };
 	if (swd_flash_check(addr, size) ||
 	    (addr == SWD_FLASH_FIRST && swd_image_check(img, size, addr)))
 		return f->error = SWD_ERR_REFUSED;
@@ -545,7 +547,7 @@ int swd_flash_abort(struct swd_flash *f)
 		return 0;
 	if (f->phase == SWD_FLASH_WRITING)
 		flash_failed(f, SWD_ERR_STOPPED);
-	return swd_park(f->l);
+	return swd_park(f->link);
 }
 
 int swd_flash(const struct swd_link *l, uint32_t addr, const uint8_t *img, uint32_t size,

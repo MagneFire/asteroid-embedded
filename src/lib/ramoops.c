@@ -24,13 +24,13 @@ void ramoops_zone_fill(volatile uint8_t *zone, uint32_t zone_size, const struct 
 		return;
 	uint32_t total = 0, n = 0;
 	for (unsigned k = 0; k < np; k++)
-		total += p[k].n;
+		total += p[k].len;
 	uint32_t cap = zone_size - RAMOOPS_HEADER, skip = total > cap ? total - cap : 0;
 	volatile uint8_t *data = zone + RAMOOPS_HEADER;
 	for (unsigned k = 0; k < np; k++) {
-		uint32_t from = skip < p[k].n ? skip : p[k].n;
+		uint32_t from = skip < p[k].len ? skip : p[k].len;
 		skip -= from;
-		for (uint32_t i = from; i < p[k].n; i++)
+		for (uint32_t i = from; i < p[k].len; i++)
 			data[n++] = p[k].data[i];
 	}
 	put32(zone + 4, 0);

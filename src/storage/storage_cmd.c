@@ -205,7 +205,7 @@ static void cmd_fs(const char *args)
 		struct ext4 *fs = v[i];
 		console_say(
 			"%s: label '%s' bs %lu blocks %lu inodes %lu isize %lu desc %lu state %04x\n",
-			fs->name, fs->label, fs->bs, (uint32_t)fs->blocks, fs->inodes,
+			fs->name, fs->label, fs->block_size, (uint32_t)fs->blocks, fs->inodes,
 			fs->inode_size, fs->desc_size, fs->state);
 		console_say("  compat %08lx incompat %08lx ro_compat %08lx mount_opts %08lx%s\n",
 			    fs->compat, fs->incompat, fs->ro_compat, fs->default_mount_opts,

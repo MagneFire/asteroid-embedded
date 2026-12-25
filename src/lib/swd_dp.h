@@ -24,7 +24,7 @@ struct swd_pins {
 #define SWD_DP_WAIT_US 10000000u
 
 struct swd_dp {
-	const struct swd_pins *p;
+	const struct swd_pins *pins;
 	/* How long one call may keep retrying WAIT answers. */
 	uint32_t wait_us;
 	uint32_t dpidr;
@@ -32,7 +32,7 @@ struct swd_dp {
 	/* Private: the link is up, needs a line reset, and the cache of
 	 * SELECT and CSW. */
 	bool up, resync;
-	uint32_t select, csw, t0;
+	uint32_t select, csw, start_us;
 };
 
 /* A line reset, the DP powered up and the MEM-AP set for word accesses

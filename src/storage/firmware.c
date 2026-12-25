@@ -37,7 +37,7 @@ struct vol {
 		struct ext4_inode ext4;
 		struct squashfs_inode squash;
 		struct fat_file fat;
-	} in;
+	} inode;
 };
 
 static struct vol sys, other;
@@ -94,13 +94,13 @@ static int vol_lookup(struct vol *v, const char *path, uint64_t *size)
 		v->last[0] = 0;
 		switch (v->kind) {
 		case V_EXT4:
-			r = ext4_lookup(&v->fs.ext4, path, &v->in.ext4);
+			r = ext4_lookup(&v->fs.ext4, path, &v->inode.ext4);
 			break;
 		case V_SQUASH:
-			r = squashfs_lookup(&squash, path, &v->in.squash);
+			r = squashfs_lookup(&squash, path, &v->inode.squash);
 			break;
 		default:
-			r = fat_lookup(&v->fs.fat, path, &v->in.fat);
+			r = fat_lookup(&v->fs.fat, path, &v->inode.fat);
 			break;
 		}
 		if (r)
@@ -110,16 +110,16 @@ static int vol_lookup(struct vol *v, const char *path, uint64_t *size)
 	}
 	switch (v->kind) {
 	case V_EXT4:
-		reg = (v->in.ext4.mode & EXT4_S_IFMT) == EXT4_S_IFREG;
-		*size = v->in.ext4.size;
+		reg = (v->inode.ext4.mode & EXT4_S_IFMT) == EXT4_S_IFREG;
+		*size = v->inode.ext4.size;
 		break;
 	case V_SQUASH:
-		reg = (v->in.squash.mode & SQUASHFS_S_IFMT) == SQUASHFS_S_IFREG;
-		*size = v->in.squash.size;
+		reg = (v->inode.squash.mode & SQUASHFS_S_IFMT) == SQUASHFS_S_IFREG;
+		*size = v->inode.squash.size;
 		break;
 	default:
-		reg = !(v->in.fat.attr & FAT_ATTR_DIR);
-		*size = v->in.fat.size;
+		reg = !(v->inode.fat.attr & FAT_ATTR_DIR);
+		*size = v->inode.fat.size;
 		break;
 	}
 	return reg ? 0 : -1;
@@ -133,11 +133,11 @@ static int vol_read(struct vol *v, const char *path, uint32_t off, void *buf, ui
 		return r;
 	switch (v->kind) {
 	case V_EXT4:
-		return ext4_read(&v->fs.ext4, &v->in.ext4, off, buf, len);
+		return ext4_read(&v->fs.ext4, &v->inode.ext4, off, buf, len);
 	case V_SQUASH:
-		return squashfs_read(&squash, &v->in.squash, off, buf, len);
+		return squashfs_read(&squash, &v->inode.squash, off, buf, len);
 	default:
-		return fat_read(&v->fs.fat, &v->in.fat, off, buf, len);
+		return fat_read(&v->fs.fat, &v->inode.fat, off, buf, len);
 	}
 }
 

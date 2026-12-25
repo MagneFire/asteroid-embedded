@@ -14,7 +14,7 @@ struct fat_file {
 struct fat {
 	const char *name;
 	uint32_t first_lba, sectors;
-	uint32_t ss, cluster_bytes, clusters, root_cluster;
+	uint32_t sector_size, cluster_bytes, clusters, root_cluster;
 	/* In eMMC blocks from the start of the volume. */
 	uint32_t fat_lba, root_lba, root_blocks, data_lba;
 	uint8_t bits;
