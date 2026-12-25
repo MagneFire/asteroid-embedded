@@ -10,8 +10,8 @@ struct batt_limit {
 	uint8_t unread; /* good readings wanted after a failed one */
 };
 
-uint32_t batt_therm_mean(const uint16_t v[BATT_THERM_SAMPLES]);
+uint32_t batt_therm_mean(const uint16_t samples[BATT_THERM_SAMPLES]);
 /* A shorted or open thermistor reads as an end of the table, which stops the charge. */
 int batt_therm_decidegrees(uint32_t adc);
-bool batt_limit_step(struct batt_limit *l, bool read, int decidegrees);
+bool batt_limit_step(struct batt_limit *limit, bool read, int decidegrees);
 #endif

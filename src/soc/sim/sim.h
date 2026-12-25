@@ -30,7 +30,7 @@ bool sim_png(const char *path);
 void sim_touch(int kind, int x, int y);
 
 unsigned adb_tcp_fds(struct pollfd *fds, unsigned max);
-void adb_tcp_ready(const struct pollfd *fds, unsigned n);
+void adb_tcp_ready(const struct pollfd *fds, unsigned count);
 void adb_tcp_close(void);
 
 void sim_poll(void);

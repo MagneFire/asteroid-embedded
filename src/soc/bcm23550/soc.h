@@ -187,7 +187,7 @@ void ipc_status(say_fn say);
 /* A message for the CP's CAPI2 endpoint behind its four-byte header. */
 bool ipc_send(const uint8_t header[4], const void *data, uint32_t len);
 /* Called for each message the CP sends, before its buffer goes back. */
-typedef void (*ipc_receiver)(uint32_t ep, const volatile uint8_t *data, uint32_t len);
+typedef void (*ipc_receiver)(uint32_t endpoint, const volatile uint8_t *data, uint32_t len);
 void ipc_set_receiver(ipc_receiver fn);
 /* The CP's requests on CAPI2 answered where the vendor's kernel answers
  * them (cprpc.c), and the text of its log endpoint logged as lines. */
@@ -198,9 +198,9 @@ void cplog_rx(const volatile uint8_t *data, uint32_t len);
 void cplog_set(bool on);
 void cprpc_status(say_fn say);
 /* The crash summary at that physical address in the CP's RAM. */
-void cp_crash_print(uint32_t at, say_fn say);
+void cp_crash_print(uint32_t addr, say_fn say);
 /* The one the CP left in the IPC block, or that address if not 0. */
-void ipc_crash_print(uint32_t at, say_fn say);
+void ipc_crash_print(uint32_t addr, say_fn say);
 
 /* A pad by its offset from PADCTRL_BASE. */
 void pad_write(uint32_t off, uint32_t val);

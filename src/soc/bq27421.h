@@ -33,8 +33,8 @@
 #define BQ27421_STATUS_INITCOMP (1u << 7)
 
 struct bq27421_io {
-	int (*read)(uint8_t reg, uint8_t *buf, unsigned n);
-	int (*write)(uint8_t reg, const uint8_t *buf, unsigned n);
+	int (*read)(uint8_t reg, uint8_t *buf, unsigned len);
+	int (*write)(uint8_t reg, const uint8_t *buf, unsigned len);
 	void (*wait_ms)(unsigned ms);
 };
 
@@ -47,12 +47,12 @@ struct bq27421_reading {
 };
 
 /* A Control subcommand's answer. */
-int bq27421_control(const struct bq27421_io *io, uint16_t sub, uint16_t *out);
+int bq27421_control(const struct bq27421_io *bus_io, uint16_t sub, uint16_t *out);
 /* 0 for a bq27421, -2 for another device type. */
-int bq27421_probe(const struct bq27421_io *io, uint16_t *type, uint16_t *status);
-int bq27421_read(const struct bq27421_io *io, struct bq27421_reading *r);
-int bq27421_seal(const struct bq27421_io *io);
+int bq27421_probe(const struct bq27421_io *bus_io, uint16_t *type, uint16_t *status);
+int bq27421_read(const struct bq27421_io *bus_io, struct bq27421_reading *reading);
+int bq27421_seal(const struct bq27421_io *bus_io);
 /* What the vendor writes before the watch goes off: the wake comparator
  * off in OpConfig, and the gauge kept unsealed after the update. */
-int bq27421_power_off_data(const struct bq27421_io *io);
+int bq27421_power_off_data(const struct bq27421_io *bus_io);
 #endif

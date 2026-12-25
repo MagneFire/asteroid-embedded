@@ -10,10 +10,10 @@ struct board;
 bool board_detect_kept(void);
 /* The size whose panel ID the replies to DA, DB and DC give, and how
  * they gave it; NULL for neither. */
-const struct board *board_by_panel_id(const uint8_t raw[3][2], enum rm69090_framing *f);
+const struct board *board_by_panel_id(const uint8_t raw[3][2], enum rm69090_framing *framing);
 /* Takes that size, or the 46 mm watch's for neither or for raw NULL (the
  * panel not read), logs the choice and gives the framing. */
 enum rm69090_framing board_detect_panel(const uint8_t raw[3][2]);
 /* The size whose panel the touch controller's resolution fits, or NULL. */
-const struct board *board_by_touch(const struct tma525_sysinfo *s);
+const struct board *board_by_touch(const struct tma525_sysinfo *info);
 #endif

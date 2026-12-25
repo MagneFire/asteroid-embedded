@@ -36,8 +36,8 @@ struct stc3117_cell {
 };
 
 struct stc3117_io {
-	int (*read)(uint8_t reg, uint8_t *buf, unsigned n);
-	int (*write)(uint8_t reg, const uint8_t *buf, unsigned n);
+	int (*read)(uint8_t reg, uint8_t *buf, unsigned len);
+	int (*write)(uint8_t reg, const uint8_t *buf, unsigned len);
 };
 
 /* What the algorithm gives back after a task. */
@@ -64,15 +64,16 @@ struct stc3117 {
 };
 
 /* GasGauge_Start: < 0 without the chip. */
-int stc3117_start(struct stc3117 *g, const struct stc3117_cell *cell, const struct stc3117_io *io);
+int stc3117_start(struct stc3117 *gauge, const struct stc3117_cell *cell,
+		  const struct stc3117_io *bus_io);
 /* GasGauge_Task: 1 with every result, 0 with the state of charge and
  * voltage only, -1 on an error or after the chip was reset for an
  * undervoltage or a missing battery (then voltage and state of charge
  * are filled in if the chip had them). */
-int stc3117_task(struct stc3117 *g, struct stc3117_result *r);
+int stc3117_task(struct stc3117 *gauge, struct stc3117_result *result);
 /* GasGauge_Stop, for the watch powering off. */
-int stc3117_stop(struct stc3117 *g);
+int stc3117_stop(struct stc3117 *gauge);
 
-uint8_t stc3117_crc8(const uint8_t *data, unsigned n);
-int stc3117_interpolate(int x, int n, const int *tabx, const int *taby);
+uint8_t stc3117_crc8(const uint8_t *data, unsigned len);
+int stc3117_interpolate(int x, int count, const int *tabx, const int *taby);
 #endif

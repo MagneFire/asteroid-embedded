@@ -37,7 +37,7 @@
 
 /* The header of a message; the length is the whole message's. */
 void wcnss_msg_header(uint8_t *msg, uint32_t type, uint32_t len);
-bool wcnss_msg_parse(const uint8_t *msg, uint32_t n, uint32_t *type, uint32_t *len);
+bool wcnss_msg_parse(const uint8_t *msg, uint32_t msg_len, uint32_t *type, uint32_t *len);
 /* The headers in front of size bytes already at msg + WCNSS_NV_HEADER
  * or msg + WCNSS_CAL_HEADER; returns the message's length. */
 uint32_t wcnss_nv_frag(uint8_t *msg, uint16_t num, uint16_t flags, uint32_t size);
@@ -55,5 +55,5 @@ struct wcnss_cal {
 /* One whole upload message: 1 once its last fragment is in, 0 while
  * more are to come, < 0 for one out of order or too big, which drops
  * what was there. */
-int wcnss_cal_take(struct wcnss_cal *c, const uint8_t *msg, uint32_t n);
+int wcnss_cal_take(struct wcnss_cal *cal, const uint8_t *msg, uint32_t len);
 #endif

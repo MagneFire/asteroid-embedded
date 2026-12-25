@@ -153,15 +153,15 @@
 #define PAD_SWDIO     21
 void pad_config(unsigned pad, unsigned func, unsigned flags);
 struct board_mcu_pad;
-void pad_set(const struct board_mcu_pad *p);
+void pad_set(const struct board_mcu_pad *pad);
 void periph_power(uint32_t bits, bool on);
 /* The flash's read wait states (init.c). */
-void flash_wait(uint32_t n);
+void flash_wait(uint32_t wait_states);
 uint32_t flash_wait_now(void);
 /* The core's clock: CORE_HZ, twice that in a burst (burst.c). */
 extern uint32_t cpu_hz;
 /* Spins for at least that many core cycles. */
-void delay_cycles(uint32_t n);
+void delay_cycles(uint32_t cycles);
 /* Brings the next tick forward to within ms, never later. */
 void timer_wake_within(uint32_t ms);
 
@@ -170,12 +170,13 @@ void timer_wake_within(uint32_t ms);
  * with the select held through it; cont holds it after the call for
  * the next one. iom_spi_write_start hands a long write to DMA and returns:
  * iom_spi_busy says when it is done, and the buffer must stay until then. */
-int iom_spi_init(unsigned bus, uint32_t hz, unsigned mode);
-int iom_spi_write(unsigned bus, unsigned cs, const void *p, unsigned n, bool cont);
-int iom_spi_read(unsigned bus, unsigned cs, void *p, unsigned n, bool cont);
+int iom_spi_init(unsigned bus, uint32_t rate_hz, unsigned mode);
+int iom_spi_write(unsigned bus, unsigned chip_select, const void *data, unsigned len, bool cont);
+int iom_spi_read(unsigned bus, unsigned chip_select, void *buf, unsigned len, bool cont);
 /* A new rate for the transfers after, once those before are done. */
-void iom_spi_set_hz(unsigned bus, uint32_t hz, unsigned mode);
-int iom_spi_write_start(unsigned bus, unsigned cs, const void *p, unsigned n, bool cont);
+void iom_spi_set_hz(unsigned bus, uint32_t rate_hz, unsigned mode);
+int iom_spi_write_start(unsigned bus, unsigned chip_select, const void *data, unsigned len,
+			bool cont);
 bool iom_spi_busy(unsigned bus);
 int iom_spi_wait(unsigned bus);
 /* Powers an IOM down; iom_spi_init or i2c_init starts it again. */
@@ -189,15 +190,15 @@ void iom_stop(unsigned bus);
 #define IOS_WRITTEN BIT(5)
 #define IOS_READ    BIT(6)
 void ios_init(void (*fn)(uint32_t status));
-void ios_read(unsigned off, uint8_t *p, unsigned n);
-void ios_stage(const uint8_t *direct, unsigned dn, const uint8_t *fifo, unsigned fn);
+void ios_read(unsigned off, uint8_t *buf, unsigned len);
+void ios_stage(const uint8_t *direct, unsigned direct_len, const uint8_t *fifo, unsigned fifo_len);
 uint32_t ios_interrupts(void);
 bool ios_host_up(void);
 
 /* Internal flash through the boot ROM's helpers, inside the store's
  * pages only. */
 int flash_erase_page(uint32_t addr);
-int flash_program(uint32_t addr, const uint32_t *words, uint32_t n);
+int flash_program(uint32_t addr, const uint32_t *words, uint32_t count);
 
 /* The size is 0 for an unknown chip. */
 void nor_init(void);
@@ -220,9 +221,9 @@ void rtc_write_from_ap(uint32_t secs);
 bool rtc_from_ap(void);
 
 void gpio_init(void);
-void gpio_swdck_irq(void (*fn)(unsigned n));
+void gpio_swdck_irq(void (*fn)(unsigned gpio));
 /* The pad's edge latched, whether or not its interrupt is on. */
-bool gpio_irq_latched(unsigned n);
+bool gpio_irq_latched(unsigned gpio);
 void wdt_irq_init(void);
 /* The console over SWD (swdbox.c): input the application processor
  * left, and output for it to collect. */
@@ -257,7 +258,7 @@ void fault_keep(const char *kind, uint32_t pc, uint32_t lr, uint32_t sp);
 void fault_keep_again(void);
 void fault_kept_load(void);
 bool fault_kept_any(void);
-bool fault_kept_line(char *buf, size_t n);
+bool fault_kept_line(char *buf, size_t size);
 void fault_kept_done(void);
 void fault_command(const char *args, void (*say)(const char *fmt, ...));
 #endif

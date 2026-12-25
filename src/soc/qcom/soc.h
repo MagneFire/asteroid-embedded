@@ -194,8 +194,8 @@ uint32_t gic_cpu_save(void);
 void gic_cpu_restore(uint32_t ppis);
 void spmi_init(void);
 uint32_t spmi_version(void);
-int spmi_read(uint32_t addr, uint8_t *buf, unsigned n);
-int spmi_write(uint32_t addr, const uint8_t *buf, unsigned n);
+int spmi_read(uint32_t addr, uint8_t *buf, unsigned len);
+int spmi_write(uint32_t addr, const uint8_t *buf, unsigned len);
 int spmi_apid(uint32_t sid, uint32_t periph);
 void spmi_irq_enable(int apid, bool on);
 uint32_t spmi_irq_status(int apid);
@@ -214,7 +214,7 @@ bool pmic_pm660(void);
 /* Its ID was read and is one of those: rail votes need it. */
 bool pmic_known(void);
 /* Adds what the bootloader says to the PMIC's boot reason. */
-void boot_reason_add(const char *s);
+void boot_reason_add(const char *text);
 uint32_t pmic_battery_mv(void);
 int pmic_vadc_raw(uint8_t chan, uint8_t settle);
 int pmic_iadc_gain(void);
@@ -240,7 +240,7 @@ void pmic_charger_inhibit(bool on);
 /* The charge voltage and current in place of the board's, 0 for its own. */
 void pmic_charger_limits(uint16_t vdd_mv, uint16_t ibat_ma);
 /* The battery thermistor in tenths of a degree; false if unread. */
-bool pmic_battery_temp(int *t);
+bool pmic_battery_temp(int *decidegrees);
 void bms_init(void);
 void bms_poll(void);
 uint32_t bms_soc(void);
@@ -253,9 +253,9 @@ uint32_t smem_hw_platform(void);
 uint32_t smem_hw_subtype(void);
 int rpm_request(uint32_t type, uint32_t id, const uint32_t *kvp, unsigned nkvp);
 int rpm_regulator_enable(uint32_t type, uint32_t id, bool on);
-int rpm_regulator_voltage(uint32_t type, uint32_t id, uint32_t uv);
+int rpm_regulator_voltage(uint32_t type, uint32_t id, uint32_t voltage_uv);
 int rpm_regulator_sleep_enable(uint32_t type, uint32_t id, bool on);
-int rpm_regulator_load(uint32_t id, uint32_t ma, bool high);
+int rpm_regulator_load(uint32_t id, uint32_t current_ma, bool high);
 int rpm_clock_rate(uint32_t type, uint32_t id, uint32_t khz);
 void rpm_sleep_votes(void);
 void rpm_unused_rails_off(void);

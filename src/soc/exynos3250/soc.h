@@ -143,8 +143,8 @@ enum gpio_bank {
 #define GPX3(n)           GPIO_PIN(BANK_GPX3, n)
 
 void reboot_init(void);
-void reboot_last_reset(char *buf, size_t n);
-void reset_reason_format(char *buf, size_t n, uint32_t rst_stat);
+void reboot_last_reset(char *buf, size_t size);
+void reset_reason_format(char *buf, size_t size, uint32_t rst_stat);
 void wdt_tick(void);
 uint32_t wdt_hz(void);
 void __attribute__((noreturn)) watchdog_test(void);
@@ -194,6 +194,6 @@ void cpu_clock_command(const char *args, say_fn say);
 uint32_t cmu_mpll_hz(void);
 uint32_t cmu_mpll_pre_hz(void);
 /* In tenths of a degree. */
-bool pmic_battery_temp(int *t);
+bool pmic_battery_temp(int *decidegrees);
 #endif
 #endif

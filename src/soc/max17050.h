@@ -128,7 +128,7 @@ uint32_t max17055_percent(uint16_t repsoc);
 bool max17055_devname(uint16_t id);
 /* The QRTable00 and 10 for the cell's temperature, NULL for the model's
  * normal ones. */
-const uint16_t *max17055_cold_qrtbl(const struct max17055_model *m, int decidegrees);
+const uint16_t *max17055_cold_qrtbl(const struct max17055_model *model, int decidegrees);
 /* The percentage stretched so that empty reads 0 and full 100, as a
  * vendor that never shows the ends of the gauge's range does; with full
  * not above empty, the gauge's own. */

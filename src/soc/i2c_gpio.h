@@ -14,7 +14,7 @@ struct i2c_gpio {
 #define I2C_GPIO_REFUSED   (-3)
 #define I2C_GPIO_STUCK     (-5)
 
-int i2c_gpio_setup(struct i2c_gpio *b, unsigned sda, unsigned scl, uint32_t bus_hz);
-int i2c_gpio_xfer(const struct i2c_gpio *b, uint8_t addr, const uint8_t *w, unsigned wn, uint8_t *r,
-		  unsigned rn);
+int i2c_gpio_setup(struct i2c_gpio *bus, unsigned sda, unsigned scl, uint32_t bus_hz);
+int i2c_gpio_xfer(const struct i2c_gpio *bus, uint8_t addr, const uint8_t *write_buf,
+		  unsigned write_len, uint8_t *read_buf, unsigned read_len);
 #endif

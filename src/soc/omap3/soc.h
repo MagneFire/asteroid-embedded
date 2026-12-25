@@ -134,9 +134,9 @@ void cpu_supply_reset(void);
 
 #ifndef __ASSEMBLER__
 /* Clocks: the crystal, and the functional and interface clock of a
- * module on or off (cm is CM_CORE, CM_WKUP or CM_PER). */
+ * module on or off (module is CM_CORE, CM_WKUP or CM_PER). */
 uint32_t sys_clk_hz(void);
-void clock_enable(uint32_t cm, uint32_t bits, bool on);
+void clock_enable(uint32_t module, uint32_t bits, bool on);
 
 /* A pad by its offset in the pad configuration: mux mode 0 to 7 with
  * PAD_* flags. */

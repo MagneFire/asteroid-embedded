@@ -76,8 +76,8 @@ enum {
 
 /* The register codes for a float voltage and a charge current, clamped
  * to the chip's range. */
-uint8_t mp2661_vreg(unsigned mv);
-uint8_t mp2661_ichg(unsigned ma);
+uint8_t mp2661_vreg(unsigned voltage_mv);
+uint8_t mp2661_ichg(unsigned current_ma);
 unsigned mp2661_ichg_ma(uint8_t code);
 
 /* The band for a temperature, with 3 C to leave hot or cold. */
@@ -101,8 +101,9 @@ struct mp2661_target {
 	bool restart;
 };
 
-void mp2661_step(struct mp2661_step *s, int mv, int charge_ma, bool done, struct mp2661_target *t);
+void mp2661_step(struct mp2661_step *step, int voltage_mv, int charge_ma, bool done,
+		 struct mp2661_target *target);
 
 /* A charge the chip ended counts as full from this voltage and level. */
-bool mp2661_full(uint32_t mv, uint32_t percent);
+bool mp2661_full(uint32_t voltage_mv, uint32_t percent);
 #endif

@@ -15,10 +15,10 @@ void dsi_high_speed(bool on);
 /* A DCS write (the command, then its parameters) or a generic one;
  * sync waits for the panel to take the bus and give it back, which it
  * does once it has dealt with the packet. */
-int dsi_write(bool generic, const uint8_t *d, unsigned n, bool sync);
+int dsi_write(bool generic, const uint8_t *data, unsigned len, bool sync);
 int dsi_sync(void);
-int dsi_read(bool generic, const uint8_t *req, uint8_t *buf, unsigned n);
-bool dss_frame_start(const uint32_t *buf, bool te);
+int dsi_read(bool generic, const uint8_t *req, uint8_t *buf, unsigned len);
+bool dss_frame_start(const uint32_t *buf, bool wait_te);
 bool dss_frame_done(void);
 void dss_frame_abort(void);
 /* Sleeps until the frame-done event, or any other interrupt, unless it

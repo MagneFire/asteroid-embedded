@@ -36,6 +36,6 @@ void burst_draw_end(bool drawn, bool fast, uint32_t us);
 void sim_command(const char *args, say_fn say);
 
 void sim_wake(void);
-const char *sim_state_path(const char *name, char *buf, unsigned n);
+const char *sim_state_path(const char *name, char *buf, unsigned size);
 #endif
 #endif

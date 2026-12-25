@@ -29,10 +29,10 @@ int max77836_probe(uint8_t *id);
 bool max77836_init(void);
 bool max77836_present(void);
 bool max77836_usb(void);
-int max77836_read(uint8_t addr, uint8_t reg, uint8_t *v, unsigned n);
-int max77836_write(uint8_t addr, uint8_t reg, uint8_t v);
-int max77836_update(uint8_t addr, uint8_t reg, uint8_t mask, uint8_t v);
-/* uv 0 leaves the voltage as it is. */
-int max77836_ldo(unsigned n, bool on, uint32_t uv);
+int max77836_read(uint8_t addr, uint8_t reg, uint8_t *buf, unsigned len);
+int max77836_write(uint8_t addr, uint8_t reg, uint8_t value);
+int max77836_update(uint8_t addr, uint8_t reg, uint8_t mask, uint8_t value);
+/* voltage_uv 0 leaves the voltage as it is. */
+int max77836_ldo(unsigned ldo, bool on, uint32_t voltage_uv);
 uint32_t max77836_errors(void);
 #endif

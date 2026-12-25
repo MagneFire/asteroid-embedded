@@ -46,18 +46,18 @@ int64_t pm660_cc_nah(int32_t delta, uint16_t mah);
 /* The average current, positive while discharging, over ms. */
 int32_t pm660_cc_ua(int32_t delta, uint16_t mah, uint32_t ms);
 
-void pm660_limits(const struct pm660_cell *cell, int decidegrees, struct pm660_limits *l);
+void pm660_limits(const struct pm660_cell *cell, int decidegrees, struct pm660_limits *limits);
 
 /* Register codes, rounded down so a limit is never exceeded, and back. */
-uint8_t pm660_fcc_code(uint16_t ma);
+uint8_t pm660_fcc_code(uint16_t current_ma);
 uint16_t pm660_fcc_ma(uint8_t code);
-uint8_t pm660_fv_code(uint16_t mv);
+uint8_t pm660_fv_code(uint16_t voltage_mv);
 uint16_t pm660_fv_mv(uint8_t code);
-uint8_t pm660_icl_code(uint16_t ma);
+uint8_t pm660_icl_code(uint16_t current_ma);
 uint16_t pm660_icl_ma(uint8_t code);
 /* A one-byte voltage threshold in the gauge's SRAM, truncated as
  * qpnp-fg-gen3's fg_encode_voltage does. */
-uint8_t pm660_fg_thr_code(uint16_t mv);
+uint8_t pm660_fg_thr_code(uint16_t voltage_mv);
 /* The input current limit for what APSD_RESULT_STATUS found on the
  * cable, as OPPO's smb-lib votes it. */
 uint16_t pm660_usb_icl_ma(const struct pm660_cell *cell, uint8_t apsd);

@@ -24,15 +24,15 @@ struct charge_input {
 	int32_t charge_ma; /* into the cell */
 };
 
-/* Whether charging should stop now; p->reduced says the rate. */
-bool charge_policy_step(struct charge_policy *p, const struct charge_input *in);
+/* Whether charging should stop now; policy->reduced says the rate. */
+bool charge_policy_step(struct charge_policy *policy, const struct charge_input *input);
 /* Whether a gauge temperature can be real. */
 bool charge_temp_plausible(int temp);
 /* Asleep without a cable, how long until the cell could be empty, for
  * the next look at it: from the charge left at the current drawn or a
  * higher one, never under 10 minutes, and each minute at 2 % or less. */
-uint32_t charge_empty_wait_ms(uint32_t percent, int32_t ua, uint32_t cell_mah);
+uint32_t charge_empty_wait_ms(uint32_t percent, int32_t current_ua, uint32_t cell_mah);
 /* Until a gauge has reported, the charge from the cell voltage the PMIC
  * measures. */
-uint32_t charge_percent_from_mv(uint32_t mv);
+uint32_t charge_percent_from_mv(uint32_t voltage_mv);
 #endif

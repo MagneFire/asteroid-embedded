@@ -59,7 +59,7 @@ struct board_therm {
 /* A driver for one kind of chip; a watch without the part has none. */
 struct touch_driver {
 	bool (*init)(void);
-	bool (*poll)(struct touch *t);
+	bool (*poll)(struct touch *touch);
 	void (*stats)(uint32_t *attentions, uint32_t *errors);
 	void (*inject)(int x0, int y0, int x1, int y1, uint32_t ms);
 	void (*asleep)(bool asleep, bool wakes);
@@ -89,7 +89,7 @@ struct hub_climb {
 struct hub_driver {
 	bool (*init)(void);
 	void (*poll)(void);
-	int (*send)(const uint8_t *p, unsigned n);
+	int (*send)(const uint8_t *data, unsigned len);
 	void (*set_time)(void);
 	uint32_t (*steps)(void);
 	/* Steps since local midnight, kept by a hub that counts while the
@@ -98,19 +98,19 @@ struct hub_driver {
 	void (*sync_steps_today)(uint32_t steps);
 	/* Sends the steps it holds back now. */
 	void (*flush_steps)(void);
-	bool (*activity)(uint32_t v[2]);
-	void (*profile)(const struct hub_profile *p);
+	bool (*activity)(uint32_t counts[2]);
+	void (*profile)(const struct hub_profile *profile);
 	void (*heart_rate_on)(bool on);
 	bool (*has_heart_rate)(void);
 	void (*passive_on)(bool on);
-	unsigned (*passive)(uint32_t *t, uint8_t *bpm, unsigned max);
+	unsigned (*passive)(uint32_t *times, uint8_t *bpm, unsigned max);
 	uint32_t (*heart_rate)(uint8_t *status, unsigned *readings);
 	bool (*tilted)(void);
 	bool (*tilt_on)(bool on);
 	void (*accel_on)(bool on);
-	bool (*accel)(int16_t v[3]);
+	bool (*accel)(int16_t value[3]);
 	/* Replaces the operations above; false if the hub did not take it. */
-	bool (*set_sensor)(enum sensor s, bool on);
+	bool (*set_sensor)(enum sensor sensor, bool on);
 	/* Changes when the hub forgot what it was set to. */
 	uint8_t (*generation)(void);
 	/* The hub's own wear sensor, for wear_enable. */
@@ -126,15 +126,15 @@ struct hub_driver {
 	void (*device_changed)(struct device_state now, struct device_state was);
 	void (*status)(say_fn say);
 	/* A register of the hub, written then read, for the console. */
-	int (*raw)(uint8_t bank, uint8_t offset, const uint8_t *w, unsigned wn, uint8_t *r,
-		   unsigned rn);
+	int (*raw)(uint8_t bank, uint8_t offset, const uint8_t *write_buf, unsigned write_len,
+		   uint8_t *read_buf, unsigned read_len);
 	int (*power_management)(bool on);
 	/* A runtime setting of the driver, for the console; < 0 if it has
 	 * no such setting. */
-	int (*option)(const char *name, uint32_t v);
+	int (*option)(const char *name, uint32_t value);
 	/* Every sensor off, also the step counter, until powered up. */
 	void (*power_down)(bool down);
-	bool (*gauge)(struct gauge_reading *g);
+	bool (*gauge)(struct gauge_reading *reading);
 	/* Asks the gauge for a reading when one is due, or with now unless
 	 * one was just asked for. */
 	void (*poll_gauge)(bool now);
@@ -149,20 +149,20 @@ struct hub_driver {
 	void (*workout)(bool running, uint32_t seconds, uint32_t distance_m, uint32_t kcal);
 	/* Heart rate readings the hub logged with the watch off, oldest
 	 * first; how many it gave. */
-	unsigned (*heart_log)(uint32_t *t, uint8_t *bpm, unsigned max);
+	unsigned (*heart_log)(uint32_t *times, uint8_t *bpm, unsigned max);
 	/* One of the hub's display modes, for the console; < 0 if refused. */
 	int (*mode)(unsigned code);
 	/* A magnetometer for the Compass app: see hub_compass_on. */
 	void (*compass_on)(bool on);
 	int (*heading)(float *degrees);
 	bool (*gps_on)(bool on);
-	unsigned (*fixes)(struct hub_fix *f, unsigned max);
+	unsigned (*fixes)(struct hub_fix *fixes, unsigned max);
 	/* A barometer for counting floors: see hub_pressure_start. */
 	bool (*pressure_start)(void);
-	bool (*pressure)(int32_t *p);
+	bool (*pressure)(int32_t *pressure);
 	/* Or the readings it took on its own since asked last, oldest first:
 	 * at most max of them, the rest at the next call. */
-	unsigned (*climbs)(struct hub_climb *c, unsigned max);
+	unsigned (*climbs)(struct hub_climb *climbs, unsigned max);
 	/* See hub_walking. */
 	bool (*walking)(void);
 	bool own_display;
@@ -176,7 +176,7 @@ struct hub_driver {
 struct gauge_driver {
 	bool (*init)(void);
 	void (*poll)(bool now);
-	bool (*read)(struct gauge_reading *g);
+	bool (*read)(struct gauge_reading *reading);
 	void (*asleep)(bool asleep);
 	/* Before a reboot or power off. */
 	void (*power_off)(void);
@@ -839,5 +839,5 @@ const char *boot_args(void);
 const char *boot_arg(const char *key);
 /* Logs whether the TMA525's resolution agrees with the board picked; the
  * board stays. */
-void board_check_touch(const struct tma525_sysinfo *s);
+void board_check_touch(const struct tma525_sysinfo *info);
 #endif
