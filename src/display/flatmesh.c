@@ -308,10 +308,10 @@ static float *emit(float *o, float x, float y, const float rgb[3], float alpha)
 unsigned flatmesh_vertices_gpu_look(float *out, uint32_t t_ms, uint32_t c0, uint32_t c1, float dx,
 				    float dy, float alpha)
 {
-	static struct look l;
-	l.dx = dx;
-	l.dy = dy;
-	animate(t_ms, look_vertex, &l);
+	static struct look look;
+	look.dx = dx;
+	look.dy = dy;
+	animate(t_ms, look_vertex, &look);
 	/* The window is the round screen, or on a square one the circle
 	 * through its corners, so the background fills it. */
 	float radius = board->panel.round ? 0.5f : 0.72f;
@@ -327,8 +327,8 @@ unsigned flatmesh_vertices_gpu_look(float *out, uint32_t t_ms, uint32_t c0, uint
 		float p[FLATMESH_ROUND_SIDES + 3][2];
 		bool inside = true;
 		for (int k = 0; k < 3; k++) {
-			p[k][0] = l.pos[3 * t + k][0];
-			p[k][1] = l.pos[3 * t + k][1];
+			p[k][0] = look.pos[3 * t + k][0];
+			p[k][1] = look.pos[3 * t + k][1];
 			float ex = p[k][0] - cx, ey = p[k][1] - cy;
 			inside &= ex * ex + ey * ey <= inner * inner;
 		}

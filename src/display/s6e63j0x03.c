@@ -29,7 +29,7 @@ static const uint8_t gamma[STEPS][S6E63J0X03_GAMMA_LEN] = {
 /* Gray levels of the eight gamma points V0, V5, V15, V31, V63, V127, V191 and V255. */
 static const uint8_t vref[POINTS] = { 0, 5, 15, 31, 63, 127, 191, 255 };
 static const uint16_t reg_max[POINTS] = { 0x07, 0x7f, 0x7f, 0x3f, 0x3f, 0x3f, 0x3f, 0x1ff };
-static const struct { uint16_t nu, de; } fix[POINTS] = {
+static const struct { uint16_t num, den; } fix[POINTS] = {
 	{ 0, 1 }, { 0, 144 }, { 16, 144 }, { 64, 128 }, { 64, 128 }, { 64, 128 }, { 64, 128 },
 	{ 0, 605 },
 };
@@ -65,10 +65,10 @@ static int32_t mix(int32_t a, int32_t b, int32_t f)
 /* The vendor's voltage ratio tables are these, rounded; V255's is scaled by 4.3008 V. */
 static int32_t ratio(unsigned p, int32_t g)
 {
-	int32_t de = fix[p].de;
+	int32_t de = fix[p].den;
 	if (p == TOP)
 		return (43008 * (de - g) + de * 5) / (de * 10);
-	return ((g + fix[p].nu) * 1024 + de / 2) / de;
+	return ((g + fix[p].num) * 1024 + de / 2) / de;
 }
 
 static int32_t volt_at(const int32_t v[POINTS], unsigned gray)
@@ -93,12 +93,12 @@ static bool row(const uint16_t g[POINTS], const int32_t v[POINTS], int32_t vt, u
 	for (unsigned p = 1; p < POINTS; p++) {
 		int32_t r;
 		if (p == TOP) {
-			r = (VREG - at[p]) * fix[p].de / VREG - fix[p].nu;
+			r = (VREG - at[p]) * fix[p].den / VREG - fix[p].num;
 		} else {
 			int32_t below = at[p + 1] - vt;
 			if (!below)
 				return false;
-			r = (at[p] - (p == 1 ? VREG : vt)) * fix[p].de / below - fix[p].nu;
+			r = (at[p] - (p == 1 ? VREG : vt)) * fix[p].den / below - fix[p].num;
 		}
 		r += shift[step][p - 1][c];
 		reg[p] = r < 0 ? 0 : r > reg_max[p] ? reg_max[p] : r;

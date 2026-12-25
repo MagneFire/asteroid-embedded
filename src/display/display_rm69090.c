@@ -139,7 +139,7 @@ bool display_panel_kept = true;
 static void run(const struct dcs_step *s, unsigned n)
 {
 	for (unsigned i = 0; i < n; i++) {
-		command(s[i].cmd, s[i].data, s[i].n);
+		command(s[i].cmd, s[i].data, s[i].len);
 		if (s[i].delay_ms)
 			delay_ms(s[i].delay_ms);
 	}

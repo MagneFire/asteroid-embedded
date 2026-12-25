@@ -407,7 +407,7 @@ static int run(const struct dcs_step *s, unsigned n)
 {
 	int r = 0;
 	for (unsigned i = 0; i < n; i++) {
-		r |= command(s[i].cmd, s[i].data, s[i].n);
+		r |= command(s[i].cmd, s[i].data, s[i].len);
 		if (s[i].delay_ms)
 			delay_ms(s[i].delay_ms);
 	}

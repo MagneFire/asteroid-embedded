@@ -23,7 +23,7 @@ struct tilt_light {
 
 /* Lux to a backlight code: a parabola per range, in units of 1/den of a code. */
 struct lux_range {
-	int32_t to_lux, z[3];
+	int32_t to_lux, coeffs[3];
 };
 
 struct lux_curve {

@@ -400,7 +400,7 @@ static bool pll_locked(void)
  * the power generator reset; the others reset it first. */
 struct pll_step {
 	uint8_t reg, val;
-	uint16_t us;
+	uint16_t wait_us;
 };
 
 #define GLB    0x20
@@ -432,7 +432,7 @@ static const struct pll_step seq_e[] = { { PWRGEN, 0x00, 50 },
 
 static const struct {
 	const struct pll_step *steps;
-	uint8_t n, retries;
+	uint8_t len, retries;
 } pll_seqs[] = {
 	{ seq_m, ARRAY_SIZE(seq_m), 7 },   { seq_m, ARRAY_SIZE(seq_m), 7 },
 	{ seq_d, ARRAY_SIZE(seq_d), 0 },   { seq_d, ARRAY_SIZE(seq_d), 0 },
@@ -444,8 +444,8 @@ static void pll_steps(const struct pll_step *steps, unsigned n)
 {
 	for (unsigned i = 0; i < n; i++) {
 		writel(steps[i].val, DSI_PLL_GLB_CFG - GLB + steps[i].reg);
-		if (steps[i].us)
-			delay_us(steps[i].us);
+		if (steps[i].wait_us)
+			delay_us(steps[i].wait_us);
 	}
 }
 
@@ -456,7 +456,7 @@ static void pll_power_up(void)
 		delay_us(1);
 		writel(0, DSI_PLL_TEST_CFG);
 		delay_us(1);
-		pll_steps(pll_seqs[s].steps, pll_seqs[s].n);
+		pll_steps(pll_seqs[s].steps, pll_seqs[s].len);
 		bool locked = pll_locked();
 		unsigned r = 0;
 		for (; !locked && r < pll_seqs[s].retries; r++) {
@@ -657,7 +657,7 @@ void display_set_backlight_code(uint8_t code)
 static void dcs_sequence(const struct dcs_step *steps, unsigned n)
 {
 	for (unsigned i = 0; i < n; i++) {
-		dsi_dcs_write(steps[i].cmd, steps[i].data, steps[i].n);
+		dsi_dcs_write(steps[i].cmd, steps[i].data, steps[i].len);
 		if (steps[i].delay_ms)
 			delay_ms(steps[i].delay_ms);
 	}

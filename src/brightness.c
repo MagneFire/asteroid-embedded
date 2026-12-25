@@ -185,9 +185,9 @@ uint32_t brightness_next_ms(uint32_t now)
 
 void brightness_tick(void)
 {
-	static bool ns;
-	if (power_nightstand() != ns) {
-		ns = !ns;
+	static bool nightstand;
+	if (power_nightstand() != nightstand) {
+		nightstand = !nightstand;
 		brightness_apply();
 	}
 }

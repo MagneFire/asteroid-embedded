@@ -21,7 +21,7 @@ uint8_t brightness_aod_code(const struct lux_curve *c, int32_t lux, uint8_t fixe
 	const struct lux_range *r = c->range;
 	while (r < c->range + c->ranges - 1 && x > r->to_lux)
 		r++;
-	int32_t code = (r->z[0] * x * x + r->z[1] * x + r->z[2]) / c->den;
+	int32_t code = (r->coeffs[0] * x * x + r->coeffs[1] * x + r->coeffs[2]) / c->den;
 	return code > c->max_code ? c->max_code : (uint8_t)code;
 }
 

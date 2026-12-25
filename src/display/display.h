@@ -94,7 +94,7 @@ const float (*flatmesh_round_edge(void))[2];
 
 /* One DCS write of a panel command sequence, then a pause. */
 struct dcs_step {
-	uint8_t cmd, n, delay_ms;
+	uint8_t cmd, len, delay_ms;
 	uint8_t data[48];
 };
 #endif

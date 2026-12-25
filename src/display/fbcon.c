@@ -18,7 +18,7 @@
 #define BG       0x00000000u
 
 static char grid[MAX_ROWS][MAX_COLS];
-static unsigned cols, rows, x0, y0, cx, cy;
+static unsigned cols, rows, x0, y0, cursor_col, cursor_row;
 static bool ready, overlay;
 
 static void draw_glyph(uint32_t *buf, unsigned col, unsigned row, char ch, bool bg)
@@ -78,7 +78,7 @@ void fbcon_init(void)
 	x0 = (fb.width - cols * CELL_W) / 2;
 	y0 = (fb.height - rows * CELL_H) / 2;
 	memset(grid, 0, sizeof grid);
-	cx = cy = 0;
+	cursor_col = cursor_row = 0;
 	ready = true;
 }
 
@@ -94,15 +94,15 @@ void fbcon_fault(const char *s)
 		return;
 	overlay = false;
 	memset(grid, 0, sizeof grid);
-	cx = cy = 0;
+	cursor_col = cursor_row = 0;
 	fbcon_puts(s);
 }
 
 static void newline(void)
 {
-	cx = 0;
-	if (cy + 1 < rows) {
-		cy++;
+	cursor_col = 0;
+	if (cursor_row + 1 < rows) {
+		cursor_row++;
 		return;
 	}
 	memmove(grid[0], grid[1], sizeof grid[0] * (rows - 1));
@@ -118,9 +118,9 @@ void fbcon_puts(const char *s)
 			newline();
 			continue;
 		}
-		if (cx >= cols)
+		if (cursor_col >= cols)
 			newline();
-		grid[cy][cx++] = *s;
+		grid[cursor_row][cursor_col++] = *s;
 	}
 	if (!overlay)
 		present();

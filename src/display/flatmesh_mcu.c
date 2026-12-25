@@ -38,13 +38,13 @@ typedef uint32_t __attribute__((may_alias)) word;
 
 static int screen_w, screen_h;
 /* Corners in 1/16 px. */
-static int16_t at[FLATMESH_MCU_POINTS][2];
+static int16_t corners[FLATMESH_MCU_POINTS][2];
 
 /* Each triangle's corners and the slopes of its edges a-c, a-b and b-c in
  * 1/65536, so a line takes a multiply per edge and no divide. */
 static struct tri {
 	int16_t ax, ay, bx, by, cy;
-	int32_t ac, ab, bc;
+	int32_t slope_ac, slope_ab, slope_bc;
 } tris[FLATMESH_MCU_TRIANGLES];
 
 static uint16_t colors[FLATMESH_MCU_TRIANGLES], outer;
@@ -61,7 +61,7 @@ static struct view {
 } view;
 
 struct ind {
-	float x, y, w, a;
+	float x, y, w, alpha;
 	bool round;
 };
 static struct ind inds[4 + DOTS];
@@ -78,13 +78,13 @@ void flatmesh_mcu_init(uint32_t width, uint32_t height)
 	screen_w = (int)width;
 	screen_h = (int)height;
 	for (int i = 0; i < FLATMESH_MCU_POINTS; i++) {
-		at[i][0] = (int16_t)(flatmesh_mcu_points[i][0] * screen_w * 16 / 8192);
-		at[i][1] = (int16_t)(flatmesh_mcu_points[i][1] * screen_h * 16 / 8192);
+		corners[i][0] = (int16_t)(flatmesh_mcu_points[i][0] * screen_w * 16 / 8192);
+		corners[i][1] = (int16_t)(flatmesh_mcu_points[i][1] * screen_h * 16 / 8192);
 	}
 	for (int t = 0; t < FLATMESH_MCU_TRIANGLES; t++) {
-		const int16_t *a = at[flatmesh_mcu_triangles[t][0]],
-			      *b = at[flatmesh_mcu_triangles[t][1]],
-			      *c = at[flatmesh_mcu_triangles[t][2]];
+		const int16_t *a = corners[flatmesh_mcu_triangles[t][0]],
+			      *b = corners[flatmesh_mcu_triangles[t][1]],
+			      *c = corners[flatmesh_mcu_triangles[t][2]];
 		tris[t] = (struct tri){ a[0], a[1],        b[0],        b[1],
 					c[1], slope(a, c), slope(a, b), slope(b, c) };
 	}
@@ -162,9 +162,9 @@ static void mesh_line(uint16_t *px, int y, int x0, int w)
 		const struct tri *t = &tris[k];
 		if (t->cy <= fy || n + n_rest == sizeof(crossing))
 			continue;
-		int l = along(t->ax, t->ac, fy - t->ay);
-		int r = fy < t->by ? along(t->ax, t->ab, fy - t->ay) :
-				     along(t->bx, t->bc, fy - t->by);
+		int l = along(t->ax, t->slope_ac, fy - t->ay);
+		int r = fy < t->by ? along(t->ax, t->slope_ab, fy - t->ay) :
+				     along(t->bx, t->slope_bc, fy - t->by);
 		if (l > r) {
 			int s = l;
 			l = r;
@@ -215,7 +215,7 @@ void ui_line_under(uint32_t y, uint32_t x, uint32_t w, uint16_t *rgb565)
 }
 
 /* AsteroidOS's indicator: a white square turned 45 degrees, w wide,
- * or a disc w across, its edges smoothed over a pixel, at opacity a. */
+ * or a disc w across, its edges smoothed over a pixel, at opacity alpha. */
 static void ind_line(uint16_t *px, int y, int x0, int w, const struct ind *d)
 {
 	float h = d->round ? d->w * 0.5f : d->w * 0.70710678f, dy = (float)y + 0.5f - d->y;
@@ -235,7 +235,7 @@ static void ind_line(uint16_t *px, int y, int x0, int w, const struct ind *d)
 			(d->round ? __builtin_sqrtf(dx * dx + dy * dy) : (dx < 0 ? -dx : dx) + dy);
 		if (c <= 0)
 			continue;
-		unsigned a = (unsigned)((c > 1 ? 1 : c) * d->a * 255.0f + 0.5f), p = px[x - x0];
+		unsigned a = (unsigned)((c > 1 ? 1 : c) * d->alpha * 255.0f + 0.5f), p = px[x - x0];
 		unsigned r = p >> 11, g = p >> 5 & 63, b = p & 31;
 		r += ((31 - r) * a + 127) / 255;
 		g += ((63 - g) * a + 127) / 255;
@@ -336,7 +336,7 @@ bool flatmesh_mcu_draw(unsigned panel, const struct backdrop *b, bool whole)
 	bool same = n == n_inds;
 	for (unsigned i = 0; i < n && same; i++)
 		same = now[i].x == inds[i].x && now[i].y == inds[i].y && now[i].w == inds[i].w &&
-		       now[i].a == inds[i].a && now[i].round == inds[i].round;
+		       now[i].alpha == inds[i].alpha && now[i].round == inds[i].round;
 	if (!same && !whole) {
 		for (unsigned i = 0; i < n_inds; i++)
 			ind_dirty(&inds[i]);
