@@ -15,6 +15,7 @@
  * that still times out is followed by a bus clear with its stop, so
  * the slave sees the transaction end. */
 #include "asteroid.h"
+#include "sched.h"
 
 #define GCC_BLSP1_AHB_VOTE      GCC(chip->blsp_vote)
 #define GCC_QUP_I2C_CMD_RCGR(n) GCC(chip->qup_i2c_rcgr[(n) - 1])
@@ -143,13 +144,21 @@ static int reset(struct bus *b)
 	return 0;
 }
 
+static void sync_done(int err, void *ctx)
+{
+	*(volatile int *)ctx = err;
+}
+
 static void finish(struct bus *b, int err)
 {
 	i2c_done_fn done = b->xfer.done;
 	void *ctx = b->xfer.ctx;
 	b->xfer.busy = false;
-	if (done)
-		done(err, ctx);
+	if (!done)
+		return;
+	if (done != sync_done)
+		sched_irq();
+	done(err, ctx);
 }
 
 static void note(struct bus *b, const char *what, uint32_t state, uint32_t status, uint32_t err,
@@ -474,16 +483,10 @@ void i2c_poll(unsigned qup)
 		/* Again: an interrupt may have ended it and started another. */
 		if (b->xfer.busy && timed_out(b, time_ms() - b->xfer.started)) {
 			fail(b, "timeout", true);
-			if (b->xfer.done)
-				b->xfer.done(-5, b->xfer.ctx);
+			finish(b, -5);
 		}
 		irq_restore(flags);
 	}
-}
-
-static void sync_done(int err, void *ctx)
-{
-	*(volatile int *)ctx = err;
 }
 
 /* A transfer started from an interrupt, on a bus another device shares,

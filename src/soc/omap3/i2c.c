@@ -11,6 +11,7 @@
  * answer. */
 #include <string.h>
 #include "asteroid.h"
+#include "sched.h"
 
 #define I2C_IE      0x04
 #define I2C_STAT    0x08
@@ -131,14 +132,22 @@ static void start_read(struct bus *b)
 	start(b, CON_EN | CON_MST | CON_STP);
 }
 
+static void sync_done(int err, void *ctx)
+{
+	*(volatile int *)ctx = err;
+}
+
 static void finish(struct bus *b, int err)
 {
 	i2c_done_fn done = b->xfer.done;
 	void *ctx = b->xfer.ctx;
 	wr(b, I2C_IE, 0);
 	b->xfer.busy = false;
-	if (done)
-		done(err, ctx);
+	if (!done)
+		return;
+	if (done != sync_done)
+		sched_irq();
+	done(err, ctx);
 }
 
 static void bus_irq(struct bus *b)
@@ -339,11 +348,6 @@ void i2c_poll(unsigned n)
 		}
 		irq_restore(flags);
 	}
-}
-
-static void sync_done(int err, void *ctx)
-{
-	*(volatile int *)ctx = err;
 }
 
 int i2c_xfer(unsigned n, uint8_t addr, const uint8_t *w, unsigned wn, uint8_t *r, unsigned rn)

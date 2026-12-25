@@ -11,6 +11,7 @@
  * only on during a transfer, and its bus clock is gated by hardware. */
 #include <string.h>
 #include "asteroid.h"
+#include "sched.h"
 
 #define BSC_CS     0x20
 #define BSC_TIM    0x24
@@ -279,6 +280,11 @@ static void rest_report(struct bus *b)
 			   readl(KPS_CCU_BASE + hw[index_of(b)].gate));
 }
 
+static void sync_done(int err, void *ctx)
+{
+	*(volatile int *)ctx = err;
+}
+
 static void finish(struct bus *b, int err)
 {
 	i2c_done_fn done = b->xfer.done;
@@ -287,8 +293,11 @@ static void finish(struct bus *b, int err)
 	autosense(b, false);
 	rest(b);
 	b->xfer.busy = false;
-	if (done)
-		done(err, ctx);
+	if (!done)
+		return;
+	if (done != sync_done)
+		sched_irq();
+	done(err, ctx);
 }
 
 /* Starts the next step, which ends in a session done of its own. */
@@ -562,11 +571,6 @@ void i2c_poll(unsigned n)
 		}
 	}
 	irq_restore(flags);
-}
-
-static void sync_done(int err, void *ctx)
-{
-	*(volatile int *)ctx = err;
 }
 
 /* With interrupts masked the controller is served from here. */
