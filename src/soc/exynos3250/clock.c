@@ -26,6 +26,9 @@
 #define EMA_MASK           0x3fu
 #define EMA_SCALED         0x24u
 
+#define PMU_DEBUG      (PMU_BASE + 0xa00u)
+#define CLKOUT_DISABLE BIT(0)
+
 #define CHIP_ID(n)   (0x10000000u + (n))
 #define GATE_CHIP_ID BIT(0)
 
@@ -185,6 +188,7 @@ static void apply(void)
 
 void cpu_clock_init(void)
 {
+	writel(readl(PMU_DEBUG) | CLKOUT_DISABLE, PMU_DEBUG);
 }
 
 void cpu_clock_log(void)
