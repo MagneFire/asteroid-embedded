@@ -36,7 +36,7 @@ uint32_t swd_phy_set_khz(uint32_t want)
 	if (want > SWD_PHY_KHZ_MAX)
 		want = SWD_PHY_KHZ_MAX;
 	if (cpu_clock_is_slow())
-		cpu_clock_slow(false);
+		cpu_clock_set_mode(CPU_CLOCK_FAST);
 	if (!loops_per_ms)
 		calibrate();
 	khz = want;

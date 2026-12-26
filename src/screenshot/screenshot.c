@@ -63,13 +63,13 @@ void screenshot_poll(void)
 		return;
 	bool slow = cpu_clock_is_slow();
 	if (slow)
-		cpu_clock_slow(false);
+		cpu_clock_set_mode(CPU_CLOCK_FAST);
 	uint32_t t0 = time_us();
 	bool done;
 	while (!(done = jpeg_step(&enc)) && time_us() - t0 < STEP_US)
 		;
 	if (slow)
-		cpu_clock_slow(true);
+		cpu_clock_set_mode(CPU_CLOCK_SLOW);
 	if (!done)
 		return;
 	encoding = false;

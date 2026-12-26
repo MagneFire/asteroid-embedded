@@ -82,9 +82,9 @@ static void apply(void)
 		cpu_supply_low(true);
 }
 
-void cpu_clock_slow(bool on)
+void cpu_clock_set_mode(enum cpu_clock_mode mode)
 {
-	asleep = on;
+	asleep = mode == CPU_CLOCK_SLOW;
 	apply();
 }
 

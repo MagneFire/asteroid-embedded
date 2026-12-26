@@ -82,10 +82,10 @@ void cpu_clock_idle(bool idle)
 {
 }
 
-void cpu_clock_slow(bool slow)
+void cpu_clock_set_mode(enum cpu_clock_mode mode)
 {
-	slow_now = slow;
-	cpu_clock_select(slow ? SRC_XO | DIV_1 : fast_cfg());
+	slow_now = mode == CPU_CLOCK_SLOW;
+	cpu_clock_select(slow_now ? SRC_XO | DIV_1 : fast_cfg());
 }
 
 bool cpu_clock_is_slow(void)

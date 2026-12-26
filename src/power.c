@@ -560,7 +560,7 @@ static void screen_set(enum screen_state to)
 	enum screen_state from = screen;
 	if (to == from)
 		return;
-	cpu_clock_slow(false);
+	cpu_clock_set_mode(CPU_CLOCK_FAST);
 	if (to == SCREEN_OFF) {
 		if (from == SCREEN_AMBIENT)
 			ambient_leave();
@@ -592,7 +592,7 @@ static void screen_set(enum screen_state to)
 		log_printf("power: %s off\n", names[from]);
 	if (to != SCREEN_OFF)
 		log_printf("power: %s on\n", names[to]);
-	cpu_clock_slow(true);
+	cpu_clock_set_mode(CPU_CLOCK_SLOW);
 }
 
 /* Asleep, the end of a peek is a deadline, as is the limit of the face
@@ -649,13 +649,13 @@ enum power_change power_update(uint32_t *now_p)
 		s.awake = false;
 		state_set(s);
 		timer_set_period(1000);
-		cpu_clock_slow(true);
+		cpu_clock_set_mode(CPU_CLOCK_SLOW);
 		policy.awake = false;
 		asleep_t = now;
 		log_printf("sleep\n");
 		change = POWER_SLEPT;
 	} else if (step == POWER_STEP_WAKE) {
-		cpu_clock_slow(false);
+		cpu_clock_set_mode(CPU_CLOCK_FAST);
 		struct device_state s = device;
 		s.awake = true;
 		state_set(s);
@@ -707,10 +707,10 @@ enum power_change power_update(uint32_t *now_p)
 			enum peek_lux l = brightness_peek_step(now, screen == SCREEN_LIT);
 			reading = l == PEEK_LUX_WAIT;
 			if (l == PEEK_LUX_CHANGED) {
-				cpu_clock_slow(false);
+				cpu_clock_set_mode(CPU_CLOCK_FAST);
 				light_fill();
 				display_set_brightness(brightness_peek_tilt_light().dbv);
-				cpu_clock_slow(true);
+				cpu_clock_set_mode(CPU_CLOCK_SLOW);
 			}
 		} else {
 			brightness_peek_end();
@@ -727,9 +727,9 @@ enum power_change power_update(uint32_t *now_p)
 		screen_tell(SCREEN_OFF, now);
 	}
 	if (screen == SCREEN_AMBIENT && !policy.awake && rtc_read() / 60 != ambient_minute) {
-		cpu_clock_slow(false);
+		cpu_clock_set_mode(CPU_CLOCK_FAST);
 		ambient_draw();
-		cpu_clock_slow(true);
+		cpu_clock_set_mode(CPU_CLOCK_SLOW);
 	}
 	*now_p = now;
 	return change;
@@ -809,7 +809,7 @@ void power_idle(uint32_t app_next_ms, const char *why, bool precise)
 	 * sleep clock takes over 100 ms. */
 	if (usb_busy() || console_hurried()) {
 		if (!policy.awake && cpu_clock_is_slow())
-			cpu_clock_slow(false);
+			cpu_clock_set_mode(CPU_CLOCK_FAST);
 		if (!policy.awake)
 			woke_count("busy", 0);
 		return;
@@ -824,7 +824,7 @@ void power_idle(uint32_t app_next_ms, const char *why, bool precise)
 	bool cluster = quiet && !policy.awake && usb_resting() && bt_can_power_collapse() &&
 		       (!have_hub || hub_can_power_collapse());
 	if (!policy.awake)
-		cpu_clock_slow(true);
+		cpu_clock_set_mode(CPU_CLOCK_SLOW);
 	if (cluster) {
 		bt_power_collapse(true);
 		hub_power_collapse(true);
@@ -906,7 +906,7 @@ void power_idle(uint32_t app_next_ms, const char *why, bool precise)
 		cpu_clock_unpark();
 		hub_power_collapse(false);
 		bt_power_collapse(false);
-		cpu_clock_slow(false);
+		cpu_clock_set_mode(CPU_CLOCK_FAST);
 	}
 }
 

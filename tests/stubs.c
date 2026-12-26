@@ -298,7 +298,7 @@ int speaker_probe(uint16_t *rev)
 	return -1;
 }
 
-void cpu_clock_slow(bool slow)
+void cpu_clock_set_mode(enum cpu_clock_mode mode)
 {
 }
 

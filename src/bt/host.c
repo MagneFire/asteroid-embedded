@@ -487,11 +487,11 @@ void bt_poll(void)
 	bt_lpm_poll();
 	bool boost = cpu_clock_is_slow() && bt_idle_ms() == 0;
 	if (boost)
-		cpu_clock_slow(false);
+		cpu_clock_set_mode(CPU_CLOCK_FAST);
 	bt_npl_run(nimble_port_get_dflt_eventq(), 32);
 	bt_gatt_poll();
 	if (boost)
-		cpu_clock_slow(true);
+		cpu_clock_set_mode(CPU_CLOCK_SLOW);
 	if (state == BT_HOST_STARTING && time_ms() - start_t >= SYNC_TIMEOUT_MS) {
 		log_printf("bt: host did not sync in %u ms, stopping it\n", SYNC_TIMEOUT_MS);
 		bt_host_stop();

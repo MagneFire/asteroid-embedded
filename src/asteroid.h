@@ -111,7 +111,13 @@ void soc_memory_map(void);
 #define MMU_DEVICE       0x0c16u
 void cpu_clock_init(void);
 void cpu_clock_log(void);
-void cpu_clock_slow(bool slow);
+
+enum cpu_clock_mode {
+	CPU_CLOCK_FAST,
+	CPU_CLOCK_SLOW
+};
+
+void cpu_clock_set_mode(enum cpu_clock_mode mode);
 /* Awake with nothing to draw: a SoC that can run slower meanwhile does. */
 void cpu_clock_idle(bool idle);
 bool cpu_clock_is_slow(void);

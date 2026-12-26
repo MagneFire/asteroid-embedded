@@ -138,9 +138,9 @@ void cpu_clock_log(void)
 /* One speed besides the burst around draws (burst.c). */
 static bool slow;
 
-void cpu_clock_slow(bool on)
+void cpu_clock_set_mode(enum cpu_clock_mode mode)
 {
-	slow = on;
+	slow = mode == CPU_CLOCK_SLOW;
 }
 
 void cpu_clock_idle(bool on)

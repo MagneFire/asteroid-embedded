@@ -212,10 +212,10 @@ static void run(const char *text)
 	/* Some commands take seconds on the sleep clock. */
 	bool slow = cpu_clock_is_slow();
 	if (slow)
-		cpu_clock_slow(false);
+		cpu_clock_set_mode(CPU_CLOCK_FAST);
 	c->fn(args);
 	if (slow)
-		cpu_clock_slow(true);
+		cpu_clock_set_mode(CPU_CLOCK_SLOW);
 }
 
 void console_continue(bool (*fn)(void))

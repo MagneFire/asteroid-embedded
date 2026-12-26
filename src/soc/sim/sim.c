@@ -333,7 +333,7 @@ void cpu_clock_log(void)
 {
 }
 
-void cpu_clock_slow(bool slow)
+void cpu_clock_set_mode(enum cpu_clock_mode mode)
 {
 }
 
