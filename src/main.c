@@ -244,6 +244,7 @@ void main(uint32_t machtype, const void *fdt)
 		uint32_t now = time_ms();
 		sched_run(now);
 		lag_mark(LAG_SCHED);
+		app_cable(now);
 		app_sensors(now);
 		lag_mark(LAG_SENSORS);
 		app_flashlight(now);
@@ -251,7 +252,6 @@ void main(uint32_t machtype, const void *fdt)
 			haptics_poll();
 		app_touch(now);
 		app_crown(now);
-		app_cable(now);
 		events_poll(now);
 		crashlog_poll(now);
 		bool key_irq = power_key_irq(&key_edge_ms);

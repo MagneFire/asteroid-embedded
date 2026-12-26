@@ -396,13 +396,15 @@ static void probe(uint32_t now)
  * a shelf it is off. */
 static void off_wrist_pass(uint32_t now)
 {
-	power_off_wrist_steps(steps_activity().steps, now);
-	bool on = setting_get(SETTING_OFF_WRIST);
-	wear_enable(on);
-	if (on)
-		wear_poll();
-	power_off_wrist_hw(wear_on_wrist(), now);
-	probe(now);
+	if (have_hub) {
+		power_off_wrist_steps(steps_activity().steps, now);
+		bool on = setting_get(SETTING_OFF_WRIST);
+		wear_enable(on);
+		if (on)
+			wear_poll();
+		power_off_wrist_hw(wear_on_wrist(), now);
+		probe(now);
+	}
 	enum off_wrist_state st = power_off_wrist_step(now);
 	if ((st >= OFF_WRIST_IDLE) != bt_low) {
 		bt_low = !bt_low;
@@ -485,6 +487,8 @@ void app_sensors(uint32_t now)
 		if (!turn)
 			orient_reset(&orient);
 		rotation_set(orient.angle, now);
+	} else {
+		off_wrist_pass(now);
 	}
 }
 

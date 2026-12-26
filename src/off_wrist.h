@@ -6,7 +6,11 @@
  * (deep). Any movement, step or use puts it back on the wrist; once the
  * sensor finds it off, a movement does not, but a step still does.
  * Found worn, it stays active until it has been still for deep_ms, and
- * then it is only idle: a damp desk can read as a wrist. */
+ * then it is only idle: a damp desk can read as a wrist.
+ *
+ * Asleep on the charger it is off the wrist as well, whatever the
+ * sensors find: idle at once and deep after OFF_WRIST_CHARGE_MS, but not
+ * with a computer on the cable. */
 #ifndef OFF_WRIST_H
 #define OFF_WRIST_H
 #include <stdint.h>
@@ -16,6 +20,7 @@
 #define OFF_WRIST_DEEP_MS       (4 * 3600 * 1000u)
 #define OFF_WRIST_HW_MS         30000
 #define OFF_WRIST_NO_CONTACT_MS (2 * 60 * 1000u)
+#define OFF_WRIST_CHARGE_MS     (15 * 60 * 1000u)
 /* A sample this far from the last one, in thousandths of its length,
  * is a movement: about 4 degrees of tilt, above what a watch lying
  * still reads. */
@@ -53,8 +58,12 @@ struct off_wrist {
 	 * is when the wear sensor's off reading counts from: a step starts
 	 * it over. */
 	bool no_contact;
-	/* Set before each step: the hub holds steps back. */
-	bool steps_held;
+	/* Set before each step: the hub holds steps back, no sensor tells a
+	 * still watch from a worn one, a computer is on the cable. */
+	bool steps_held, no_sensor, usb_host;
+	/* On the charger, asleep and without a computer since charge_since. */
+	bool charging;
+	uint32_t charge_since;
 	bool ask_steps, steps_asked;
 	uint32_t steps_asked_t;
 	/* -1 without a wear sensor, else whether it finds the watch worn. */
@@ -66,6 +75,7 @@ struct off_wrist {
 };
 
 void off_wrist_init(struct off_wrist *state, uint32_t now);
+/* On the charger only being awake brings it back, not activity. */
 void off_wrist_activity(struct off_wrist *state, uint32_t now);
 /* A movement or a tilt: activity unless the wear sensor finds it off. */
 void off_wrist_motion(struct off_wrist *state, uint32_t now);
@@ -80,8 +90,8 @@ void off_wrist_hw(struct off_wrist *state, int on_wrist, uint32_t now);
 /* The heart rate sensor found no skin under it, once: idle after
  * OFF_WRIST_NO_CONTACT_MS still, unless activity comes first. */
 void off_wrist_no_contact(struct off_wrist *state, uint32_t now);
-/* Awake, on the charger or not enabled, the watch counts as worn and
- * the still time starts over. Leaving a state needs activity. */
+/* Awake, just off the charger or not enabled, the watch counts as worn
+ * and the still time starts over. Leaving a state needs activity. */
 enum off_wrist_state off_wrist_step(struct off_wrist *state, bool enabled, bool awake,
 				    bool charging, uint32_t now, uint32_t idle_ms,
 				    uint32_t deep_ms);
@@ -94,7 +104,8 @@ uint32_t off_wrist_next_ms(const struct off_wrist *state, bool enabled, bool awa
 
 /* Whether a wake for this cause means the watch is worn: not one for a
  * notification, an alarm or pairing, which come to a watch on a desk
- * too, nor for a tilt while the wear sensor finds it off. */
+ * too, nor for a tilt on the charger or while the wear sensor finds it
+ * off. */
 bool off_wrist_wake_worn(const struct off_wrist *state, const char *cause, uint32_t now);
 
 /* When to take an accelerometer sample asleep, apart from the state. */

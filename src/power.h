@@ -72,7 +72,8 @@ bool power_cinema(void);
 void power_cinema_set(bool on);
 /* Off the wrist or on a shelf: app.c feeds in what shows the watch is
  * worn, a cause for the log with activity, and steps the state once a
- * pass. Asleep off the wrist the always-on face is off. */
+ * pass. Asleep off the wrist the always-on face is off, but on the
+ * charger the nightstand's follows its own setting. */
 enum off_wrist_state power_off_wrist_state(void);
 void power_off_wrist_activity(const char *cause, uint32_t now);
 void power_off_wrist_tilt(uint32_t now);

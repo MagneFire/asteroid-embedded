@@ -59,8 +59,8 @@ static void wrap(void)
 	CHECK(asleep(&s, t0 + 5) == OFF_WRIST_DEEP);
 }
 
-/* Awake, on the charger or turned off it stays active, and the still
- * time starts over from then. */
+/* Awake or turned off it stays active, and the still time starts over
+ * from then. */
 static void held(void)
 {
 	struct off_wrist s;
@@ -70,12 +70,6 @@ static void held(void)
 	CHECK(off_wrist_next_ms(&s, true, true, false, IDLE + 10, IDLE, DEEP) == UINT32_MAX);
 	CHECK(asleep(&s, 2 * IDLE) == OFF_WRIST_ACTIVE);
 	CHECK(asleep(&s, 2 * IDLE + 10) == OFF_WRIST_IDLE);
-
-	off_wrist_init(&s, 0);
-	CHECK(off_wrist_step(&s, true, false, true, DEEP, IDLE, DEEP) == OFF_WRIST_ACTIVE);
-	CHECK(off_wrist_next_ms(&s, true, false, true, DEEP, IDLE, DEEP) == UINT32_MAX);
-	CHECK(asleep(&s, DEEP + IDLE - 1) == OFF_WRIST_ACTIVE);
-	CHECK(asleep(&s, DEEP + IDLE) == OFF_WRIST_IDLE);
 
 	off_wrist_init(&s, 0);
 	CHECK(off_wrist_step(&s, false, false, false, DEEP, IDLE, DEEP) == OFF_WRIST_ACTIVE);
@@ -89,6 +83,123 @@ static void held(void)
 	CHECK(off_wrist_step(&s, true, false, false, 1000, 1000, 3000) == OFF_WRIST_IDLE);
 	CHECK(off_wrist_next_ms(&s, true, false, false, 1000, 1000, 3000) == 2000);
 	CHECK(off_wrist_step(&s, true, false, false, 3000, 1000, 3000) == OFF_WRIST_DEEP);
+}
+
+static enum off_wrist_state charging(struct off_wrist *wrist, uint32_t now)
+{
+	return off_wrist_step(wrist, true, false, true, now, IDLE, DEEP);
+}
+
+static uint32_t charging_next(const struct off_wrist *wrist, uint32_t now)
+{
+	return off_wrist_next_ms(wrist, true, false, true, now, IDLE, DEEP);
+}
+
+/* Asleep on the charger it is idle at once and deep a while later. */
+static void charger(void)
+{
+	struct off_wrist wrist;
+	off_wrist_init(&wrist, 0);
+	CHECK(charging_next(&wrist, 1000) == 1);
+	CHECK(charging(&wrist, 1000) == OFF_WRIST_IDLE && !strcmp(wrist.cause, "charger"));
+	CHECK(charging_next(&wrist, 1000) == OFF_WRIST_CHARGE_MS);
+	uint32_t deep = 1000 + OFF_WRIST_CHARGE_MS;
+	CHECK(charging(&wrist, deep - 1) == OFF_WRIST_IDLE);
+	CHECK(charging(&wrist, deep) == OFF_WRIST_DEEP && !strcmp(wrist.cause, "charger"));
+	CHECK(charging_next(&wrist, deep) == UINT32_MAX);
+	/* Past the signed half of the clock and its wrap. */
+	CHECK(charging(&wrist, deep + (1u << 31)) == OFF_WRIST_DEEP);
+	CHECK(charging(&wrist, 500) == OFF_WRIST_DEEP);
+
+	/* A bump, steps, a touch or the wear sensor does not bring it back. */
+	int16_t flat[3] = { 0, 0, 1000 }, tilted[3] = { 300, 0, 950 };
+	off_wrist_accel(&wrist, flat, 600);
+	CHECK(off_wrist_accel(&wrist, tilted, 700));
+	off_wrist_motion(&wrist, 800);
+	off_wrist_steps(&wrist, 1, 900);
+	off_wrist_steps(&wrist, 2, 1000);
+	off_wrist_activity(&wrist, 1100);
+	off_wrist_hw(&wrist, 0, 1200);
+	off_wrist_hw(&wrist, 1, 1300);
+	CHECK(wrist.state == OFF_WRIST_DEEP && charging(&wrist, 1400) == OFF_WRIST_DEEP);
+	CHECK(!off_wrist_wake_worn(&wrist, "tilt", 1400));
+	CHECK(off_wrist_wake_worn(&wrist, "key", 1400));
+
+	/* In use it is active, and the time to deep starts over after. */
+	CHECK(off_wrist_step(&wrist, true, true, true, 2000, IDLE, DEEP) == OFF_WRIST_ACTIVE);
+	CHECK(off_wrist_next_ms(&wrist, true, true, true, 2000, IDLE, DEEP) == UINT32_MAX);
+	CHECK(charging_next(&wrist, 2001) == 1);
+	CHECK(charging(&wrist, 2010) == OFF_WRIST_IDLE);
+	CHECK(charging_next(&wrist, 2010) == OFF_WRIST_CHARGE_MS - 10);
+
+	/* Turned off, the charger does nothing either. */
+	CHECK(off_wrist_step(&wrist, false, false, true, 3000, IDLE, DEEP) == OFF_WRIST_ACTIVE);
+
+	/* A deep time shorter than that is used. */
+	off_wrist_init(&wrist, 0);
+	CHECK(off_wrist_step(&wrist, true, false, true, 0, 1000, 2000) == OFF_WRIST_IDLE);
+	CHECK(off_wrist_next_ms(&wrist, true, false, true, 0, 1000, 2000) == 2000);
+	CHECK(off_wrist_step(&wrist, true, false, true, 2000, 1000, 2000) == OFF_WRIST_DEEP);
+}
+
+/* Off the charger it is active at once, and what the wear sensor read
+ * there does not count. */
+static void unplug(void)
+{
+	struct off_wrist wrist;
+	off_wrist_init(&wrist, 0);
+	off_wrist_hw(&wrist, 0, 0);
+	off_wrist_no_contact(&wrist, 0);
+	CHECK(charging(&wrist, OFF_WRIST_CHARGE_MS) == OFF_WRIST_IDLE);
+	uint32_t out = 2 * OFF_WRIST_CHARGE_MS;
+	CHECK(charging(&wrist, out) == OFF_WRIST_DEEP);
+	CHECK(next(&wrist, out + 1) == 1);
+	CHECK(asleep(&wrist, out + 1) == OFF_WRIST_ACTIVE && !wrist.cause && !wrist.no_contact);
+	CHECK(wrist.still_since == out + 1 && next(&wrist, out + 1) == OFF_WRIST_HW_MS);
+	CHECK(asleep(&wrist, out + OFF_WRIST_HW_MS) == OFF_WRIST_ACTIVE);
+	/* Left on the table, the sensor has the last word. */
+	CHECK(asleep(&wrist, out + 1 + OFF_WRIST_HW_MS) == OFF_WRIST_IDLE);
+	CHECK(!strcmp(wrist.cause, "wear sensor"));
+
+	/* Deep on a shelf, the charger starts over from idle. */
+	off_wrist_init(&wrist, 0);
+	CHECK(asleep(&wrist, DEEP) == OFF_WRIST_DEEP);
+	CHECK(charging(&wrist, DEEP + 10) == OFF_WRIST_IDLE);
+}
+
+/* With a computer on the cable the radio is kept. */
+static void computer(void)
+{
+	struct off_wrist wrist;
+	off_wrist_init(&wrist, 0);
+	wrist.usb_host = true;
+	CHECK(charging(&wrist, 0) == OFF_WRIST_IDLE);
+	CHECK(charging_next(&wrist, 0) == UINT32_MAX);
+	CHECK(charging(&wrist, 2 * OFF_WRIST_CHARGE_MS) == OFF_WRIST_IDLE);
+	/* Once it is gone the time to deep starts. */
+	wrist.usb_host = false;
+	CHECK(charging(&wrist, 2 * OFF_WRIST_CHARGE_MS + 1) == OFF_WRIST_IDLE);
+	CHECK(charging_next(&wrist, 2 * OFF_WRIST_CHARGE_MS + 1) == OFF_WRIST_CHARGE_MS - 1);
+	CHECK(charging(&wrist, 3 * OFF_WRIST_CHARGE_MS - 1) == OFF_WRIST_IDLE);
+	CHECK(charging(&wrist, 3 * OFF_WRIST_CHARGE_MS) == OFF_WRIST_DEEP);
+	/* One that starts up later. */
+	wrist.usb_host = true;
+	CHECK(charging(&wrist, 5 * OFF_WRIST_CHARGE_MS) == OFF_WRIST_IDLE);
+	wrist.usb_host = false;
+	CHECK(charging(&wrist, 5 * OFF_WRIST_CHARGE_MS + 1) == OFF_WRIST_IDLE);
+}
+
+/* Without a sensor only the charger tells that it is not worn. */
+static void no_sensor(void)
+{
+	struct off_wrist wrist;
+	off_wrist_init(&wrist, 0);
+	wrist.no_sensor = true;
+	CHECK(asleep(&wrist, 2 * DEEP) == OFF_WRIST_ACTIVE && next(&wrist, 2 * DEEP) == UINT32_MAX);
+	CHECK(charging(&wrist, 2 * DEEP) == OFF_WRIST_IDLE);
+	CHECK(charging(&wrist, 2 * DEEP + OFF_WRIST_CHARGE_MS) == OFF_WRIST_DEEP);
+	CHECK(asleep(&wrist, 3 * DEEP) == OFF_WRIST_ACTIVE);
+	CHECK(asleep(&wrist, 4 * DEEP) == OFF_WRIST_ACTIVE);
 }
 
 /* A changed step count is activity, the same one or none is not. */
@@ -575,6 +686,10 @@ static void steps_held(void)
 	off_wrist_steps(&wrist, 1, late);
 	off_wrist_steps(&wrist, 2, late + 50);
 	CHECK(asleep(&wrist, late + OFF_WRIST_STEPS_MS) == OFF_WRIST_ACTIVE);
+
+	/* The charger does not wait for them. */
+	CHECK(charging(&wrist, 2 * late) == OFF_WRIST_IDLE && !off_wrist_ask_steps(&wrist));
+	CHECK(charging(&wrist, 2 * late + OFF_WRIST_CHARGE_MS) == OFF_WRIST_DEEP);
 }
 
 int main(void)
@@ -582,6 +697,10 @@ int main(void)
 	tiers();
 	wrap();
 	held();
+	charger();
+	unplug();
+	computer();
+	no_sensor();
 	steps();
 	accel();
 	wear();

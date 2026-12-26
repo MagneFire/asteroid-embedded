@@ -11,12 +11,18 @@ void off_wrist_init(struct off_wrist *s, uint32_t now)
 	*s = (struct off_wrist){ .still_since = now, .sensor_worn = -1 };
 }
 
-void off_wrist_activity(struct off_wrist *s, uint32_t now)
+static void activate(struct off_wrist *wrist, uint32_t now)
 {
-	s->still_since = now;
-	s->state = OFF_WRIST_ACTIVE;
-	s->cause = NULL;
-	s->no_contact = false;
+	wrist->still_since = now;
+	wrist->state = OFF_WRIST_ACTIVE;
+	wrist->cause = NULL;
+	wrist->no_contact = false;
+}
+
+void off_wrist_activity(struct off_wrist *wrist, uint32_t now)
+{
+	if (!wrist->charging)
+		activate(wrist, now);
 }
 
 /* The time since, 0 for one a little ahead of now: a cause can be fed
@@ -165,16 +171,49 @@ bool off_wrist_ask_steps(struct off_wrist *wrist)
 	return ask;
 }
 
+/* A shorter deep time, as the console sets it, applies here too. */
+static uint32_t charge_deep(uint32_t deep_ms)
+{
+	return deep_ms < OFF_WRIST_CHARGE_MS ? deep_ms : OFF_WRIST_CHARGE_MS;
+}
+
+static void charger_edge(struct off_wrist *wrist, bool charging, uint32_t now)
+{
+	if (charging == wrist->charging)
+		return;
+	wrist->charging = charging;
+	wrist->charge_since = now;
+	/* What the wear sensor read on the charger does not count. */
+	wrist->hw_since = now;
+	activate(wrist, now);
+}
+
+/* Deep once, it stays that past the clock's wrap, unless a computer
+ * shows up. */
+static enum off_wrist_state charger_step(struct off_wrist *wrist, uint32_t now, uint32_t deep_ms)
+{
+	if (wrist->usb_host)
+		wrist->charge_since = now;
+	bool deep = !wrist->usb_host && (wrist->state == OFF_WRIST_DEEP ||
+					 since(wrist->charge_since, now) >= charge_deep(deep_ms));
+	wrist->cause = "charger";
+	return wrist->state = deep ? OFF_WRIST_DEEP : OFF_WRIST_IDLE;
+}
+
 /* Only activity brings the state down, so a still time past the clock's
  * wrap does not end a deep one. A deep time before the idle one is the
  * idle one. */
 enum off_wrist_state off_wrist_step(struct off_wrist *s, bool enabled, bool awake, bool charging,
 				    uint32_t now, uint32_t idle_ms, uint32_t deep_ms)
 {
-	if (!enabled || awake || charging) {
-		off_wrist_activity(s, now);
+	charger_edge(s, charging, now);
+	if (!enabled || awake || (s->no_sensor && !charging)) {
+		s->charge_since = now;
+		activate(s, now);
 		return s->state;
 	}
+	if (charging)
+		return charger_step(s, now, deep_ms);
 	if (deep_ms < idle_ms)
 		deep_ms = idle_ms;
 	uint32_t still = since(s->still_since, now);
@@ -204,7 +243,15 @@ enum off_wrist_state off_wrist_step(struct off_wrist *s, bool enabled, bool awak
 uint32_t off_wrist_next_ms(const struct off_wrist *s, bool enabled, bool awake, bool charging,
 			   uint32_t now, uint32_t idle_ms, uint32_t deep_ms)
 {
-	if (!enabled || awake || charging)
+	if (!enabled || awake)
+		return UINT32_MAX;
+	if (charging != s->charging || (charging && s->state == OFF_WRIST_ACTIVE))
+		return 1;
+	if (charging)
+		return s->state == OFF_WRIST_DEEP || s->usb_host ?
+			       UINT32_MAX :
+			       left(s->charge_since, charge_deep(deep_ms), now);
+	if (s->no_sensor)
 		return UINT32_MAX;
 	uint32_t next = state_next_ms(s, now, idle_ms, deep_ms < idle_ms ? idle_ms : deep_ms);
 	if (!s->steps_held || next == UINT32_MAX)
@@ -263,7 +310,7 @@ bool off_wrist_wake_worn(const struct off_wrist *wrist, const char *cause, uint3
 	for (unsigned i = 0; i < sizeof unworn / sizeof *unworn; i++)
 		if (!strcmp(cause, unworn[i]))
 			return false;
-	return strcmp(cause, "tilt") || !off_wrist_is_hw_off(wrist, now);
+	return strcmp(cause, "tilt") || !(wrist->charging || off_wrist_is_hw_off(wrist, now));
 }
 
 bool off_wrist_probe_expired(uint32_t started, uint32_t now)

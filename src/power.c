@@ -202,10 +202,9 @@ static void wrist_log(const char *cause)
 
 /* Without an accelerometer or a wear sensor nothing would tell a still
  * watch from one that is worn. */
-static bool wrist_enabled(void)
+static bool wrist_sensed(void)
 {
-	return have_hub && setting_get(SETTING_OFF_WRIST) &&
-	       (hub_has_accel() || wear_present() || wrist.sensor_worn >= 0);
+	return have_hub && (hub_has_accel() || wear_present() || wrist.sensor_worn >= 0);
 }
 
 void power_off_wrist_activity(const char *cause, uint32_t now)
@@ -218,7 +217,7 @@ void power_off_wrist_activity(const char *cause, uint32_t now)
 
 void power_off_wrist_tilt(uint32_t now)
 {
-	if (policy.awake && !off_wrist_is_hw_off(&wrist, now))
+	if (policy.awake && off_wrist_wake_worn(&wrist, "tilt", now))
 		wake_worn = true;
 	off_wrist_motion(&wrist, now);
 	wrist_log("tilt");
@@ -249,33 +248,34 @@ void power_off_wrist_no_contact(uint32_t now)
 }
 
 /* Awake for a notification or the like, the watch may still lie on a
- * desk. */
+ * desk. A cable plugged in counts before its wake does. */
 static bool wrist_awake(void)
 {
-	return policy.awake && wake_worn;
+	return policy.charger_wake || (policy.awake && wake_worn);
 }
 
 /* What holds it active, NULL if nothing does. */
-static const char *wrist_held(bool enabled)
+static const char *wrist_held(void)
 {
 	return wrist_forced == OFF_WRIST_ACTIVE ? "forced" :
 	       !setting_get(SETTING_OFF_WRIST)  ? "disabled" :
-	       !enabled                         ? "no sensor" :
 	       wrist_awake()                    ? "awake" :
-	       batt_cable()                     ? "charging" :
+	       !batt_cable() && !wrist_sensed() ? "no sensor" :
 						  NULL;
 }
 
 static enum off_wrist_state wrist_step(uint32_t now)
 {
-	bool enabled = wrist_enabled();
+	bool cable = batt_cable(), unplugged = wrist.charging && !cable;
 	wrist.steps_held = have_hub && hub_holds_steps();
-	off_wrist_step(&wrist, enabled, wrist_awake(), batt_cable(), now, wrist_idle_ms,
-		       wrist_deep_ms);
+	wrist.no_sensor = !wrist_sensed();
+	wrist.usb_host = usb_has_host();
+	off_wrist_step(&wrist, setting_get(SETTING_OFF_WRIST), wrist_awake(), cable, now,
+		       wrist_idle_ms, wrist_deep_ms);
 	if (off_wrist_ask_steps(&wrist))
 		hub_flush_steps();
-	const char *held = wrist_held(enabled);
-	wrist_log(held ? held : "worn");
+	const char *held = wrist_held();
+	wrist_log(unplugged ? "unplugged" : held ? held : "worn");
 	return power_off_wrist_state();
 }
 
@@ -291,8 +291,8 @@ uint32_t power_off_wrist_next_ms(uint32_t now)
 {
 	if (wrist_forced != OFF_WRIST_AUTO)
 		return UINT32_MAX;
-	return off_wrist_next_ms(&wrist, wrist_enabled(), wrist_awake(), batt_cable(), now,
-				 wrist_idle_ms, wrist_deep_ms);
+	return off_wrist_next_ms(&wrist, setting_get(SETTING_OFF_WRIST), wrist_awake(),
+				 batt_cable(), now, wrist_idle_ms, wrist_deep_ms);
 }
 
 void power_off_wrist_status(say_fn say)
@@ -301,7 +301,7 @@ void power_off_wrist_status(say_fn say)
 	uint32_t now = time_ms();
 	enum off_wrist_state st = power_off_wrist_state();
 	bool off = st != OFF_WRIST_ACTIVE;
-	const char *why = off ? wrist_cause() : wrist_held(wrist_enabled());
+	const char *why = off ? wrist_cause() : wrist_held();
 	say("off-wrist: %s%s%s%s, still %lu s (idle after %lu s, deep after %lu s)\n", names[st],
 	    off ? " (" :
 	    why ? ", held: " :
