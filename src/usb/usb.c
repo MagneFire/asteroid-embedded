@@ -30,6 +30,8 @@ static bool cdc_attached;
 /* usb_down: the stack is stopped. rest_gave_up: unplugged, the PHY still
  * refused low power mode, so the clocks stay on until the next cable. */
 static bool usb_down, rest_gave_up;
+/* A host configured it since the cable went in, unlike a wall charger. */
+static bool host_seen;
 
 /* TinyUSB port hooks */
 int tusb_log(const char *fmt, ...)
@@ -338,13 +340,20 @@ void tud_cdc_line_state_cb(uint8_t itf, bool dtr, bool rts)
 
 void tud_mount_cb(void)
 {
+	host_seen = true;
 	log_printf("usb: configured, %s speed\n",
 		   tud_speed_get() == TUSB_SPEED_HIGH ? "high" : "full");
 }
 
 void tud_umount_cb(void)
 {
+	host_seen = false;
 	log_printf("usb: unconfigured\n");
+}
+
+bool usb_has_host(void)
+{
+	return host_seen;
 }
 
 bool usb_connected(void)
@@ -371,6 +380,7 @@ static void usb_collapse(const char *why)
 	delay_ms(5);
 	tud_deinit(0);
 	adb_state_clear();
+	host_seen = false;
 	irq_mask(USB_IRQ);
 	usb_down = true;
 	rest_gave_up = !usb_port_rest();

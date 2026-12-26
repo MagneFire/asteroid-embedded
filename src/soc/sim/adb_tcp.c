@@ -203,6 +203,11 @@ bool usb_connected(void)
 	return conn >= 0;
 }
 
+bool usb_has_host(void)
+{
+	return conn >= 0;
+}
+
 bool usb_resting(void)
 {
 	return conn < 0;

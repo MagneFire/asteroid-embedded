@@ -51,6 +51,11 @@ bool usb_connected(void)
 	return false;
 }
 
+bool usb_has_host(void)
+{
+	return false;
+}
+
 bool usb_resting(void)
 {
 	return companion_resting();
