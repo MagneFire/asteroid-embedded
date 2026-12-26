@@ -1,4 +1,5 @@
 # Screen: 0 off, 1 always-on face, 2 lit, 3 on. Wrist: 0 active, 1 idle, 2 deep.
+rtc 1798711740
 wait 1500
 sim state
 expect awake 1 screen 3 wrist 0 lent 0
@@ -49,3 +50,109 @@ wake
 wait 500
 sim state
 expect awake 1 screen 3 wrist 0
+# One accelerometer sample came first.
+offwrist
+expect off-wrist: 1 accel samples, 0 timed out
+offwrist timeout 3 3
+set tilt 2
+# Plugged in while asleep it wakes, and isn't off the wrist before that.
+log 1 wrist (
+expect on-wrist (worn)
+sleep
+wait 500
+sim charger on
+wait 500
+sim state
+expect awake 1 screen 3 wrist 0
+log 1 wrist (
+expect on-wrist (worn)
+sim charger off
+wait 500
+# On the charger it is idle at once, then deep. The face goes off after
+# the limit.
+nightstand timeout 2
+sim charger on
+wait 500
+sim state
+expect awake 1 screen 3 wrist 0
+sleep
+wait 1000
+sim state
+expect awake 0 screen 1 wrist 1
+offwrist
+expect idle (charger)
+wait 3000
+sim state
+expect awake 0 screen 0 wrist 2
+# A bump shows the face or turns on the screen, and no more than that.
+sim raise
+wait 500
+sim state
+expect awake 0 screen 1 wrist 2
+set tilt 1
+sim raise
+wait 500
+sim state
+expect awake 1 screen 3 wrist 2
+sleep
+wait 500
+sim steps 20
+wait 500
+sim wrist off
+wait 500
+sim wrist on
+wait 1500
+sim state
+expect awake 0 screen 0 wrist 2
+# In use it is active, and idle again after.
+sim key press
+wait 500
+sim state
+expect awake 1 screen 3 wrist 0
+sleep
+wait 500
+sim state
+expect awake 0 screen 1 wrist 1
+wait 3500
+sim state
+expect awake 0 screen 0 wrist 2
+# Off the charger it does not wait for the nightstand to end, and the
+# face stays off.
+sim charger off
+wait 500
+sim state
+expect awake 0 screen 0 wrist 0
+# It is dark at once with the face turned off for the nightstand.
+offwrist timeout 900
+set nightstand.aod 0
+sim charger on
+wait 500
+sleep
+wait 500
+sim state
+expect awake 0 screen 0 wrist 1
+# The wear sensor's reading from the charger does not count.
+sim wrist off
+wait 500
+sim charger off
+wait 1000
+sim state
+expect wrist 0
+# Off the wrist a tilt only turns on the screen.
+wait 30000
+sim state
+expect awake 0 screen 0 wrist 1
+offwrist
+expect idle (wear sensor)
+sim raise
+wait 500
+sim state
+expect awake 1 screen 3 wrist 1
+sleep
+wait 500
+sim state
+expect awake 0 screen 0 wrist 1
+sim wrist on
+wait 500
+sim state
+expect awake 0 screen 0 wrist 0
