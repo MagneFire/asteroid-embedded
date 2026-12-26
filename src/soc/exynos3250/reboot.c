@@ -1,6 +1,7 @@
 /* With a charger in, S-Boot starts its charging mode unless INFORM2 has its magic. */
 #include "asteroid.h"
 #include "sensors/hub.h"
+#include "sensors/steps.h"
 
 #define GICD_CTLR GICD_BASE
 
@@ -56,8 +57,11 @@ void reboot(void)
 {
 	settings_flush();
 	events_flush();
-	if (!reboot_for_fault)
+	if (!reboot_for_fault) {
 		hub_power_off();
+		steps_poll();
+		steps_save();
+	}
 	boot_stage(BOOT_STAGE("end "));
 	reset_now();
 }
