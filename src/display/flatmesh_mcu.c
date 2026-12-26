@@ -1,8 +1,8 @@
 /* The Cortex-M build's backdrop (flatmesh_mcu.h). The mesh is the one
- * flatmesh.c draws at time 0, baked by
- * asteroid-embedded-notes/tools/ui-mcu/flatmesh.py. From one corner of
- * the mesh down to the next, every line crosses the same edges in the
- * same order, so these are only looked up at the corners. */
+ * flatmesh.c draws at time 0, baked into flatmesh_mcu_data.h by
+ * tools/ui-mcu/flatmesh.py. From one corner of the mesh down to the
+ * next, every line crosses the same edges in the same order, so these
+ * are only looked up at the corners. */
 /* The mesh is a third of a whole draw: -O2 takes 5 % more off it. */
 #pragma GCC optimize("O2")
 #include <stddef.h>
