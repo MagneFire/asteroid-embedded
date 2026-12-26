@@ -332,6 +332,18 @@ void power_peek(const char *cause, bool light)
 {
 }
 
+static bool cinema_stub;
+
+bool power_cinema(void)
+{
+	return cinema_stub;
+}
+
+void power_cinema_set(bool on)
+{
+	cinema_stub = on;
+}
+
 void power_ambient_redraw(void)
 {
 }

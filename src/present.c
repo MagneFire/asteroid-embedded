@@ -145,6 +145,7 @@ void present_settings(void)
 		.off_wrist = setting_get(SETTING_OFF_WRIST),
 		.quick_hidden = setting_get(SETTING_QUICK_HIDDEN),
 		.quick_anim = setting_get(SETTING_QUICK_ANIM),
+		.cinema = power_cinema(),
 	};
 	ui_set_settings(&u);
 	present_activity();
@@ -232,16 +233,16 @@ void present_events(uint32_t now)
 		if (have_ui)
 			stack_pending(n > 0);
 		const struct notification *top = n ? notify_get(n - 1) : NULL;
-		/* Off the wrist nothing buzzes for a notification, so nothing
-		 * cuts short an alarm's or a timer's buzz either. */
-		if ((top ? top->seq : 0) != shown_seq && have_haptics &&
-		    power_off_wrist_state() < OFF_WRIST_IDLE)
+		bool quiet = power_off_wrist_state() >= OFF_WRIST_IDLE || power_cinema();
+		/* Quiet, nothing buzzes for a notification, so nothing cuts
+		 * short an alarm's or a timer's buzz either. */
+		if ((top ? top->seq : 0) != shown_seq && have_haptics && !quiet)
 			haptics_play(NULL, 0);
 		if (have_ui)
 			present_notes(n);
-		/* Off the wrist a notification waits in the list, unseen,
+		/* Quiet, a notification waits in the list, unseen,
 		 * with no buzz or wake. */
-		if (top && top->seq > newest_seq && power_off_wrist_state() >= OFF_WRIST_IDLE) {
+		if (top && top->seq > newest_seq && quiet) {
 			newest_seq = top->seq;
 		} else if (top && top->seq > newest_seq) {
 			newest_seq = top->seq;

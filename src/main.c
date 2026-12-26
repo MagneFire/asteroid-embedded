@@ -261,6 +261,7 @@ void main(uint32_t machtype, const void *fdt)
 		app_ui_events(now);
 		app_after_events(now);
 		app_console_settings();
+		app_cinema();
 		lag_mark(LAG_EVENTS);
 		enum power_change change = power_update(&now);
 		lag_mark(LAG_UPDATE);

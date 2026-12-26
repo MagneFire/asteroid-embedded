@@ -21,6 +21,7 @@ void app_tick(uint32_t now);
 void app_ui_events(uint32_t now);
 void app_after_events(uint32_t now);
 void app_console_settings(void);
+void app_cinema(void);
 void app_power_changed(enum power_change change);
 void app_hands(uint32_t now);
 void app_hands_calibrate(bool on);

@@ -2,6 +2,11 @@
 
 #define AOD_MIN_LEVEL 10
 
+int brightness_awake(int pct, bool cinema)
+{
+	return cinema && pct > CINEMA_BRIGHTNESS ? CINEMA_BRIGHTNESS : pct;
+}
+
 uint8_t brightness_aod_level(int awake_pct, unsigned pct)
 {
 	int max = AOD_BRIGHTNESS * 255 / 100;

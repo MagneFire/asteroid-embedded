@@ -4,7 +4,8 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-#define AOD_BRIGHTNESS 18
+#define AOD_BRIGHTNESS    18
+#define CINEMA_BRIGHTNESS 10
 
 enum tilt_light_color {
 	TILT_LIGHT_AUTO,
@@ -32,6 +33,8 @@ struct lux_curve {
 	const struct lux_range *range;
 };
 
+/* The awake level in per cent, dimmed in cinema mode. */
+int brightness_awake(int pct, bool cinema);
 uint8_t brightness_aod_level(int awake_pct, unsigned pct);
 /* Gives fixed without a reading or a curve. */
 uint8_t brightness_aod_code(const struct lux_curve *curve, int32_t lux, uint8_t fixed);

@@ -37,6 +37,18 @@ void power_set_brightness(void)
 	brightness_set++;
 }
 
+static bool cinema_on;
+
+bool power_cinema(void)
+{
+	return cinema_on;
+}
+
+void power_cinema_set(bool on)
+{
+	cinema_on = on;
+}
+
 void power_request(bool sleep)
 {
 	requested_sleep += sleep;
@@ -248,12 +260,17 @@ static void brightness(void)
 
 static void cinema(void)
 {
-	values[SETTING_AOD] = 1;
-	values[SETTING_CINEMA_AOD] = 0;
-	action_setting_toggled(UI_CINEMA);
-	CHECK(values[SETTING_AOD] == 0 && values[SETTING_CINEMA_AOD] == 1);
-	action_setting_toggled(UI_CINEMA);
-	CHECK(values[SETTING_AOD] == 1);
+	/* Off is where catfish and narwhal start. */
+	for (int aod = 0; aod < 2; aod++) {
+		int before[SETTINGS], shown_before = shown;
+		values[SETTING_AOD] = aod;
+		memcpy(before, values, sizeof before);
+		action_setting_toggled(UI_CINEMA);
+		CHECK(cinema_on && !memcmp(before, values, sizeof before));
+		action_setting_toggled(UI_CINEMA);
+		CHECK(!cinema_on && !memcmp(before, values, sizeof before));
+		CHECK(shown == shown_before + 2);
+	}
 }
 
 static void others(void)

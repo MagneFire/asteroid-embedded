@@ -36,6 +36,13 @@ bool power_policy_cable(bool *plugged, bool irq, bool cable)
 	return true;
 }
 
+bool power_policy_attached(bool *was_attached, bool attached)
+{
+	bool plugged = attached && !*was_attached;
+	*was_attached = attached;
+	return plugged;
+}
+
 enum power_step power_policy_step(struct power_policy *p, bool have_display, uint32_t now)
 {
 	/* The short charger wake only when nothing else wakes the watch. */
@@ -53,9 +60,9 @@ enum power_step power_policy_step(struct power_policy *p, bool have_display, uin
 	return POWER_STEP_NONE;
 }
 
-bool power_policy_aod(bool nightstand, bool nightstand_aod, bool aod, bool off_wrist)
+bool power_policy_aod(bool nightstand, bool nightstand_aod, bool aod, bool suppressed)
 {
-	return nightstand ? nightstand_aod : aod && !off_wrist;
+	return nightstand ? nightstand_aod : aod && !suppressed;
 }
 
 void power_policy_peek(struct power_policy *p, uint32_t now, bool light)

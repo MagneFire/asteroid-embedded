@@ -73,7 +73,7 @@ static uint32_t drag_errors, drag_reports, drag_down_ms, drag_last_ms, drag_gap_
 static const char *drag_pass_part;
 static bool drag_silent;
 static struct orient orient;
-static bool probing, bt_low, bt_deep;
+static bool probing, bt_low, bt_deep, cinema_shown, brightness_due, touch_wakes;
 static uint32_t probe_t, probe_minute;
 
 static void tasks_init(uint32_t now);
@@ -144,6 +144,11 @@ static void agenda_edited(const struct ui_event *e)
 			log_printf("agenda: not added, full or not a date\n");
 	}
 	present_agenda();
+}
+
+static bool tap_wakes(void)
+{
+	return setting_get(SETTING_TAP) && !power_cinema();
 }
 
 static bool console_settings;
@@ -420,7 +425,7 @@ void app_sensors(uint32_t now)
 		if (tilted)
 			power_off_wrist_activity("tilt", now);
 		off_wrist_pass(now);
-		if (tilted && !power_awake()) {
+		if (tilted && !power_awake() && !power_cinema()) {
 			int tilt = setting_get(SETTING_TILT);
 			if (tilt == TILT_WAKE)
 				power_wake("tilt");
@@ -524,8 +529,7 @@ void app_touch(uint32_t now)
 		}
 		if (t.event == TOUCH_DOWN)
 			power_off_wrist_activity("touch", now);
-		enum touch_use use = power_policy_touch(&wake_touch, power_awake(),
-							setting_get(SETTING_TAP),
+		enum touch_use use = power_policy_touch(&wake_touch, power_awake(), tap_wakes(),
 							t.event == TOUCH_DOWN, t.event == TOUCH_UP);
 		if (use == TOUCH_WAKE) {
 			if (palm)
@@ -609,8 +613,10 @@ void app_pass(uint32_t now, uint32_t us, const char *part, uint32_t woke_ms)
 
 void app_cable(uint32_t now)
 {
-	static bool plugged;
+	static bool plugged, attached;
 	bool irq = batt_cable_irq(), cable = batt_cable();
+	if (power_policy_attached(&attached, cable || batt_charging()))
+		power_cinema_set(false);
 	if (irq && cable) {
 		log_printf(plugged ? "usb: cable seen again\n" : "usb: cable plugged in\n");
 		usb_cable(batt_usb(), true);
@@ -679,7 +685,7 @@ void app_ui_events(uint32_t now)
 				media_command((unsigned)a);
 			break;
 		case UI_EVENT_CROWN_TICK:
-			if (have_haptics && setting_get(SETTING_VIBRATION))
+			if (have_haptics && setting_get(SETTING_VIBRATION) && !power_cinema())
 				haptics_tick();
 			break;
 		case UI_EVENT_DISMISS:
@@ -761,6 +767,36 @@ void app_console_settings(void)
 	}
 }
 
+/* Asleep the brightness waits for the wake, as the panel sleeps too. */
+void app_cinema(void)
+{
+	if (power_cinema() == cinema_shown)
+		return;
+	cinema_shown = !cinema_shown;
+	if (!power_awake())
+		brightness_due = true;
+	else if (!was_lit && have_display)
+		power_set_brightness();
+	if (have_ui)
+		present_settings();
+}
+
+static void touch_sleep(void)
+{
+	touch_wakes = tap_wakes();
+	if (have_touch)
+		touch_asleep(true, touch_wakes);
+}
+
+/* A controller that was off has to start again before it can wait for a tap. */
+static void touch_follow(void)
+{
+	if (!have_touch || power_awake() || power_display_lent() || tap_wakes() == touch_wakes)
+		return;
+	touch_asleep(false, true);
+	touch_sleep();
+}
+
 void app_power_changed(enum power_change change)
 {
 	switch (change) {
@@ -774,8 +810,7 @@ void app_power_changed(enum power_change change)
 			compass_app_asleep();
 #endif
 		game_save();
-		if (have_touch)
-			touch_asleep(true, setting_get(SETTING_TAP));
+		touch_sleep();
 		crown_asleep(true);
 		frame_asleep();
 		bt_host_set_awake(false);
@@ -792,11 +827,12 @@ void app_power_changed(enum power_change change)
 		present_clock_soon();
 		/* The panel wakes at the brightness it slept with, and the app
 		 * may have closed while asleep. */
-		if (was_lit && have_display)
+		if ((was_lit || brightness_due) && have_display)
 			power_set_brightness();
-		was_lit = false;
+		was_lit = brightness_due = false;
 		break;
 	case POWER_NONE:
+		touch_follow();
 		break;
 	}
 }

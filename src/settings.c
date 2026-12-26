@@ -25,7 +25,6 @@ static const struct {
 	[SETTING_NIGHTSTAND_DELAY] = { "nightstand.delay", 5 },
 	[SETTING_NIGHTSTAND_AOD] = { "nightstand.aod", 1 },
 	[SETTING_BURN_IN] = { "burnin", 1 },
-	[SETTING_CINEMA_AOD] = { "cinema.aod", 1 },
 	[SETTING_NIGHTSTAND_ROTATE] = { "nightstand.rotate", 1 },
 	[SETTING_AUTO_BRIGHTNESS] = { "brightness.auto", 1 },
 	[SETTING_STEP_GOAL] = { "steps.goal", 16 },

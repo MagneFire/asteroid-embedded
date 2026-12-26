@@ -146,6 +146,7 @@ pub struct UiColors {
 
 /// The quick panel's toggles that can be hidden, as UI_QUICK_TOGGLES.
 const QUICK_TOGGLES: i32 = 7;
+const QUICK_CINEMA: i32 = 3;
 
 /// The settings as the firmware keeps them: brightnesses in per cent, the nightstand delay in
 /// seconds, burn_in 0 off, 1 high, 2 medium, 3 low, tilt 0 off, 1 wakes the screen, 2 shows the
@@ -177,6 +178,7 @@ pub struct UiSettings {
     off_wrist: bool,
     quick_hidden: u8,
     quick_anim: bool,
+    cinema: bool,
 }
 
 /// Something the user did, for the firmware to act on: kind is one of the EVENT_* values, value
@@ -202,7 +204,7 @@ const _: () =
 const _: () =
     assert!(core::mem::size_of::<UiTile>() == 6 && core::mem::size_of::<UiAgenda>() == 30);
 const _: () =
-    assert!(core::mem::size_of::<UiEvent>() == 16 && core::mem::size_of::<UiSettings>() == 23);
+    assert!(core::mem::size_of::<UiEvent>() == 16 && core::mem::size_of::<UiSettings>() == 24);
 
 type Events = Rc<RefCell<VecDeque<UiEvent>>>;
 
@@ -1237,6 +1239,7 @@ pub unsafe extern "C" fn ui_set_settings(settings: *const UiSettings) {
         face.set_bluetooth_on(s.bluetooth);
         face.set_vibration_on(s.vibration);
         face.set_aod_on(s.aod);
+        face.set_cinema_on(s.cinema);
         face.set_clock12(s.clock12);
         face.set_tilt(s.tilt as i32);
         face.set_tap_on(s.tap);
@@ -1258,7 +1261,9 @@ pub unsafe extern "C" fn ui_set_settings(settings: *const UiSettings) {
         let on: Vec<bool> = (0..QUICK_TOGGLES)
             .map(|i| s.quick_hidden >> i & 1 == 0)
             .collect();
-        let shown: Vec<i32> = (0..QUICK_TOGGLES).filter(|&i| on[i as usize]).collect();
+        let shown: Vec<i32> = (0..QUICK_TOGGLES)
+            .filter(|&i| on[i as usize] || s.cinema && i == QUICK_CINEMA)
+            .collect();
         face.set_quick_on(Rc::new(VecModel::from(on)).into());
         face.set_quick_shown(Rc::new(VecModel::from(shown)).into());
     });

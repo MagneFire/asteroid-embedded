@@ -152,14 +152,7 @@ void action_setting_toggled(int s)
 	} else if (s == UI_OPEN_SETTINGS) {
 		app_open(UI_APP_SETTINGS);
 	} else if (s == UI_CINEMA) {
-		/* Cinema mode is the always-on face off, the state before it
-		 * kept to go back to, as the quick panel's cinemaToggle does. */
-		if (setting_get(SETTING_AOD)) {
-			setting_set(SETTING_CINEMA_AOD, 1);
-			setting_set(SETTING_AOD, 0);
-		} else {
-			setting_set(SETTING_AOD, setting_get(SETTING_CINEMA_AOD));
-		}
+		power_cinema_set(!power_cinema());
 	} else if (s == UI_HANDS_OPEN || s == UI_HANDS_CLOSE) {
 		app_hands_calibrate(s == UI_HANDS_OPEN);
 	} else if (s >= UI_HANDS_MINUTE_CW && s <= UI_HANDS_HOUR_CCW) {

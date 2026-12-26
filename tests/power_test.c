@@ -147,12 +147,25 @@ static void cable(void)
 	CHECK(power_policy_cable(&plugged, true, true));
 }
 
-/* Off the wrist the normal face is off, the nightstand one is not. */
+static void attached(void)
+{
+	bool was_attached = false;
+	CHECK(!power_policy_attached(&was_attached, false));
+	CHECK(power_policy_attached(&was_attached, true));
+	/* Cinema mode turned on while charging is kept. */
+	CHECK(!power_policy_attached(&was_attached, true));
+	CHECK(!power_policy_attached(&was_attached, false));
+	CHECK(power_policy_attached(&was_attached, true));
+}
+
+/* Off the wrist or in cinema mode the normal face is off, the
+ * nightstand one is not. */
 static void aod(void)
 {
 	for (int m = 0; m < 16; m++) {
-		bool ns = m & 1, ns_aod = m & 2, normal = m & 4, off = m & 8;
-		CHECK(power_policy_aod(ns, ns_aod, normal, off) == (ns ? ns_aod : normal && !off));
+		bool ns = m & 1, ns_aod = m & 2, normal = m & 4, suppressed = m & 8;
+		CHECK(power_policy_aod(ns, ns_aod, normal, suppressed) ==
+		      (ns ? ns_aod : normal && !suppressed));
 	}
 }
 
@@ -513,6 +526,7 @@ int main(void)
 	charger();
 	low_battery();
 	cable();
+	attached();
 	if (failures)
 		return 1;
 	puts("power_test: ok");

@@ -1,0 +1,120 @@
+# Cinema mode: turned on from the quick panel, without the always-on face.
+rtc 1798711740
+set brightness.auto 0
+wait 1500
+sim state
+expect brightness 153
+touch swipe 201 30 201 420 300
+wait 1000
+touch swipe 330 238 60 238 200
+wait 1000
+shot cinema-off 34833cbd4dbd0a3b
+touch tap 74 238
+wait 1000
+cinema
+expect cinema on
+aod
+expect aod on
+sim state
+expect awake 0 screen 0
+expect tilt 1
+# A tilt, a tap or a notification leaves it asleep.
+sim raise
+wait 500
+sim state
+expect awake 0 screen 0
+touch tap 201 238
+wait 500
+sim state
+expect awake 0 screen 0
+notify While dark
+wait 500
+sim state
+expect awake 0 screen 0
+# The key wakes it dimmed, and awake a notification does not show.
+sim key press
+wait 1000
+sim state
+expect awake 1 screen 3
+expect brightness 25
+shot cinema-face 7f4583dc937b3451
+notify While awake
+wait 1000
+shot cinema-no-popup 7f4583dc937b3451
+# The Flashlight app is as bright as without it.
+touch swipe 201 420 201 30 300
+wait 1000
+touch swipe 360 238 40 238 1200
+wait 1900
+touch swipe 360 238 40 238 1200
+wait 1900
+touch swipe 360 238 40 238 1200
+wait 1900
+touch swipe 360 238 40 238 1200
+wait 1900
+touch swipe 360 238 40 238 1200
+wait 1900
+touch swipe 360 238 40 238 1200
+wait 1900
+touch tap 201 238
+wait 1500
+sim state
+expect brightness 255
+touch tap 201 238
+wait 500
+sim state
+expect brightness 25
+touch swipe 5 240 380 240 300
+wait 1000
+touch swipe 201 30 201 420 300
+wait 1000
+# The toggle is there when hidden, and its page goes with it.
+set quick.hidden 120
+touch swipe 201 30 201 420 300
+wait 1000
+touch swipe 330 238 60 238 200
+wait 1000
+shot cinema-on 997332ac5d097c0e
+touch tap 201 238
+wait 1000
+cinema
+expect cinema off
+shot cinema-left b5f0a842809376e5
+sim state
+expect awake 1 screen 3
+expect brightness 153
+# With the always-on face off it is off afterwards too.
+set aod 0
+cinema on
+wait 500
+cinema off
+aod
+expect aod off
+set aod 1
+# Turned off asleep, a tap wakes it again.
+cinema on
+wait 1000
+cinema off
+wait 500
+sim state
+expect awake 0 screen 1
+touch tap 201 238
+wait 1000
+sim state
+expect awake 1
+expect brightness 153
+# So does the charger, which turns cinema mode off.
+cinema on
+wait 500
+sim charger on
+wait 1000
+sim state
+expect awake 1
+expect brightness 76
+cinema
+expect cinema off
+# On the charger it can be turned on again.
+cinema on
+wait 1000
+cinema
+expect cinema on

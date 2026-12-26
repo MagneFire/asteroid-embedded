@@ -84,7 +84,9 @@ static int brightness_wanted(void)
 {
 	int b = setting_get(power_nightstand() ? SETTING_NIGHTSTAND_BRIGHTNESS :
 						 SETTING_BRIGHTNESS);
-	return brightness_auto() ? auto_brightness_percent(&autob, b) : b;
+	if (brightness_auto())
+		b = auto_brightness_percent(&autob, b);
+	return brightness_awake(b, power_cinema());
 }
 
 void brightness_apply(void)

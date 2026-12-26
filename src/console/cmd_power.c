@@ -116,6 +116,15 @@ static void cmd_aod(const char *args)
 	console_say("aod %s\n", setting_get(SETTING_AOD) ? "on" : "off");
 }
 
+static void cmd_cinema(const char *args)
+{
+	if (!strcmp(args, "on") || !strcmp(args, "off"))
+		power_cinema_set(!strcmp(args, "on"));
+	else if (*args)
+		console_say("usage: cinema [on|off]\n");
+	console_say("cinema %s\n", power_cinema() ? "on" : "off");
+}
+
 /* Whole seconds, in ms, up to what the off-wrist still time can count. */
 static bool parse_secs(const char **p, uint32_t *ms)
 {
@@ -195,6 +204,7 @@ const struct console_command power_commands[] = {
 	{ "idle", "wfi|core|gdhs|cluster", cmd_idle },
 	{ "rotate", "[0|90|180|270|auto]", cmd_rotate },
 	{ "aod", "[on|off|draw]", cmd_aod },
+	{ "cinema", "[on|off]", cmd_cinema },
 	{ "offwrist", "[auto|active|idle|deep | force <state> | timeout <idle s> [deep s]]",
 	  cmd_offwrist },
 	{ "set", "[name [value]]", cmd_set },

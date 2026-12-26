@@ -144,7 +144,10 @@ def main():
     p.add_argument(
         "script",
         nargs="*",
-        default=[os.path.join(ROOT, "tests", "sim", n) for n in ("screens.txt", "state.txt")],
+        default=[
+            os.path.join(ROOT, "tests", "sim", n)
+            for n in ("screens.txt", "state.txt", "cinema.txt")
+        ],
     )
     p.add_argument("--sim", default=os.path.join(ROOT, "build", "sim", "asteroid-sim"))
     p.add_argument("--out", default=os.path.join(ROOT, "build", "sim", "check"))

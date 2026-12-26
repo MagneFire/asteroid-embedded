@@ -92,8 +92,20 @@ static void quick_panel(void)
 	CHECK(kv_get("quick.anim", &v, 1) == -1);
 }
 
+/* A key from an older version is left alone. */
+static void old_key(void)
+{
+	snprintf(store[0].key, sizeof store[0].key, "cinema.aod");
+	store[0].val = 0;
+	store[0].used = true;
+	CHECK(setting_get(SETTING_AOD) == 1);
+	for (int i = 0; i < SETTINGS; i++)
+		CHECK(strcmp(setting_name(i), "cinema.aod"));
+}
+
 int main(void)
 {
+	old_key();
 	quick_panel();
 	tries = 0;
 	written[0] = 0;

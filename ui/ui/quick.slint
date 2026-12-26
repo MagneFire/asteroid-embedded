@@ -5,8 +5,9 @@
 // with a faint icon, a pressed one a lighter disc with a dimmed icon. The toggles start at their
 // first page each time the panel comes in. The brightness toggle switches between 10 % and 100 %; held for 300 ms it turns into
 // a bar across the panel, the rest fading out, that sets the brightness from where the finger is
-// in steps of 10 %. Cinema mode turns the always-on face off until it is left again, and power
-// off and reboot count down 3 s first. While charging the bolt pulses and the bar's end swings.
+// in steps of 10 %. Cinema mode puts the watch to sleep and keeps it dark until it is left again, and
+// its toggle is shown while it is on even if hidden in Settings. Power off and reboot count down 3 s
+// first. While charging the bolt pulses and the bar's end swings.
 // The numbers passed to setting-toggled are the firmware's enum setting, 37 to lock, 38 for
 // Settings, 39 to reboot, 40 to power off and 41 for cinema mode. A build without Settings has
 // one more toggle, tilt-to-wake, and its reboot toggle held for 3 s resets the watch instead, after
@@ -70,7 +71,7 @@ export component QuickSettings {
         { icon: "ios-sunny", on: Face.brightness > 10 },
         { icon: Face.bluetooth-connected ? "ios-bluetooth-connected" : "ios-bluetooth", on: Face.bluetooth-on },
         { icon: "ios-watch-vibrating", on: Face.vibration-on },
-        { icon: "ios-film-outline", on: !Face.aod-on },
+        { icon: "ios-film-outline", on: Face.cinema-on },
         { icon: Face.aod-on ? "ios-watch-aod-on" : "ios-watch-aod-off", on: Face.aod-on },
         { icon: "ios-power-outline", button: true },
         { icon: "ios-sync", button: true },
@@ -103,6 +104,11 @@ export component QuickSettings {
         if self.visible-now {
             self.page = 0;
         }
+    }
+
+    // Leaving cinema mode can hide its toggle, and with it the last page.
+    changed pages => {
+        self.page = Math.clamp(self.page, 0, Math.max(0, self.pages - 1));
     }
 
     // The toggle shown at position p, as a number into all, or -1 for none.

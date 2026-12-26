@@ -171,7 +171,7 @@ struct ui_settings {
 	uint8_t tilt_light_color;
 	bool off_wrist;
 	uint8_t quick_hidden;
-	bool quick_anim;
+	bool quick_anim, cinema;
 };
 
 struct ui_event {
@@ -181,7 +181,7 @@ struct ui_event {
 };
 
 _Static_assert(sizeof(struct ui_alarm) == 4 && sizeof(struct ui_colors) == 6 &&
-		       sizeof(struct ui_settings) == 23 && sizeof(struct ui_tile) == 6 &&
+		       sizeof(struct ui_settings) == 24 && sizeof(struct ui_tile) == 6 &&
 		       sizeof(struct ui_agenda) == 30,
 	       "ui types");
 _Static_assert(sizeof(struct ui_event) == 16, "ui_event");

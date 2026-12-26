@@ -42,7 +42,7 @@ static uint32_t ambient_minute, asleep_t, asleep_ms, wakeups, hub_ambient_t, idl
 static uint32_t *const layers = (uint32_t *)(uintptr_t)UI_LAYER_BASE;
 #endif
 static const char *wake_cause;
-static bool lit_pending, lent, lit_shown;
+static bool lit_pending, lent, lit_shown, cinema;
 
 static struct device_state device = { .awake = true, .screen = DEVICE_SCREEN_ON };
 
@@ -99,6 +99,21 @@ void power_wake_cancel(const char *cause)
 		policy.wake_request = false;
 		wake_cause = NULL;
 	}
+}
+
+bool power_cinema(void)
+{
+	return cinema;
+}
+
+void power_cinema_set(bool on)
+{
+	if (on == cinema)
+		return;
+	cinema = on;
+	log_printf("power: cinema mode %s\n", on ? "on" : "off");
+	if (on)
+		power_request(true);
 }
 
 /* The white screen lights the hub's own display or the hands from
@@ -303,7 +318,7 @@ static bool aod_wanted(bool nightstand)
 {
 	return power_policy_aod(nightstand, setting_get(SETTING_NIGHTSTAND_AOD),
 				setting_get(SETTING_AOD),
-				power_off_wrist_state() >= OFF_WRIST_IDLE);
+				power_off_wrist_state() >= OFF_WRIST_IDLE || cinema);
 }
 
 static enum screen_state screen_wanted(uint32_t now)

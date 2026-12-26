@@ -37,11 +37,12 @@ enum power_step {
 /* A cable plugged in shows the screen for CHARGER_WAKE_MS. */
 void power_policy_charger(struct power_policy *policy, uint32_t now);
 bool power_policy_cable(bool *plugged, bool irq, bool cable);
+/* True once each time the watch goes on a charger. */
+bool power_policy_attached(bool *was_attached, bool attached);
 /* What to do this pass. The caller clears the requests afterwards. */
 enum power_step power_policy_step(struct power_policy *policy, bool have_display, uint32_t now);
-/* Which setting picks the always-on face; off the wrist the normal one
- * is off. */
-bool power_policy_aod(bool nightstand, bool nightstand_aod, bool aod, bool off_wrist);
+/* Which setting picks the always-on face; `suppressed` turns only the normal one off. */
+bool power_policy_aod(bool nightstand, bool nightstand_aod, bool aod, bool suppressed);
 /* Asleep, the always-on face, or with `light` a white screen behind the
  * hub's own display, for PEEK_MS; another peek starts it over. */
 void power_policy_peek(struct power_policy *policy, uint32_t now, bool light);

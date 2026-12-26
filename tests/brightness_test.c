@@ -36,6 +36,14 @@ static void tilt_light(void)
 	}
 }
 
+static void cinema(void)
+{
+	for (int pct = 0; pct <= 100; pct++) {
+		CHECK(brightness_awake(pct, false) == pct);
+		CHECK(brightness_awake(pct, true) == (pct < 10 ? pct : 10));
+	}
+}
+
 static void aod_level(void)
 {
 	CHECK(brightness_aod_level(0, 0) == AOD_BRIGHTNESS * 255 / 100);
@@ -99,6 +107,7 @@ static void fade(void)
 int main(void)
 {
 	tilt_light();
+	cinema();
 	aod_level();
 	aod_code();
 	fade();
