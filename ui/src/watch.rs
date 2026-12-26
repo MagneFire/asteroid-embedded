@@ -181,6 +181,19 @@ pub struct UiSettings {
     cinema: bool,
 }
 
+/// What the watch has: profile is a hub that works out the distance and calories from the wearer's
+/// age and sex as well, passive one that logs the heart rate by itself.
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+pub struct UiBoard {
+    heart_rate: bool,
+    round: bool,
+    light_sensor: bool,
+    burn_in: bool,
+    profile: bool,
+    passive: bool,
+}
+
 /// Something the user did, for the firmware to act on: kind is one of the EVENT_* values, value
 /// the setting, action, app, notification or alarm index it is about, and alarm the alarm as
 /// edited, or for a snoozed notification how long in its hour and minute.
@@ -205,6 +218,7 @@ const _: () =
     assert!(core::mem::size_of::<UiTile>() == 6 && core::mem::size_of::<UiAgenda>() == 30);
 const _: () =
     assert!(core::mem::size_of::<UiEvent>() == 16 && core::mem::size_of::<UiSettings>() == 24);
+const _: () = assert!(core::mem::size_of::<UiBoard>() == 6);
 
 type Events = Rc<RefCell<VecDeque<UiEvent>>>;
 
@@ -649,25 +663,20 @@ pub extern "C" fn ui_set_clock(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn ui_set_board(
-    name: *const u8,
-    len: u32,
-    heart_rate: bool,
-    round: bool,
-    light_sensor: bool,
-    burn_in: bool,
-    profile: bool,
-    passive: bool,
-) {
+pub unsafe extern "C" fn ui_set_board(name: *const u8, len: u32, board: *const UiBoard) {
+    if board.is_null() {
+        return;
+    }
+    let board = unsafe { *board };
     let name = unsafe { text(name, len) };
     each(|face| {
         face.set_board(name.clone());
-        face.set_has_heart_rate(heart_rate);
-        face.set_round_screen(round);
-        face.set_has_light_sensor(light_sensor);
-        face.set_has_burn_in(burn_in);
-        face.set_has_profile(profile);
-        face.set_has_passive(passive);
+        face.set_has_heart_rate(board.heart_rate);
+        face.set_round_screen(board.round);
+        face.set_has_light_sensor(board.light_sensor);
+        face.set_has_burn_in(board.burn_in);
+        face.set_has_profile(board.profile);
+        face.set_has_passive(board.passive);
     });
 }
 

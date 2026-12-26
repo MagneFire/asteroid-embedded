@@ -202,9 +202,15 @@ void main(uint32_t machtype, const void *fdt)
 	bool have_hub = hub_init();
 	bool have_heart_rate = have_hub && hub_has_heart_rate();
 	if (have_ui)
-		ui_set_board(board->name, strlen(board->name), have_heart_rate, board->panel.round,
-			     board->light, !board->panel.lcd, hub_measures_activity(),
-			     have_heart_rate && hub_has_passive());
+		ui_set_board(board->name, strlen(board->name),
+			     &(const struct ui_board){
+				     .heart_rate = have_heart_rate,
+				     .round = board->panel.round,
+				     .light_sensor = board->light,
+				     .burn_in = !board->panel.lcd,
+				     .profile = hub_measures_activity(),
+				     .passive = have_heart_rate && hub_has_passive(),
+			     });
 	wear_init();
 	if (hands_init() && have_ui)
 		ui_set_hands(true);

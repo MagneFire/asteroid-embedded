@@ -174,6 +174,12 @@ struct ui_settings {
 	bool quick_anim, cinema;
 };
 
+/* profile: the hub works out the distance and calories from the wearer's
+ * age and sex as well, passive: it logs the heart rate by itself. */
+struct ui_board {
+	bool heart_rate, round, light_sensor, burn_in, profile, passive;
+};
+
 struct ui_event {
 	uint32_t kind;
 	int32_t value, arg; /* arg: the value of a UI_EVENT_SETTING_VALUE, value its setting */
@@ -182,7 +188,7 @@ struct ui_event {
 
 _Static_assert(sizeof(struct ui_alarm) == 4 && sizeof(struct ui_colors) == 6 &&
 		       sizeof(struct ui_settings) == 24 && sizeof(struct ui_tile) == 6 &&
-		       sizeof(struct ui_agenda) == 30,
+		       sizeof(struct ui_agenda) == 30 && sizeof(struct ui_board) == 6,
 	       "ui types");
 _Static_assert(sizeof(struct ui_event) == 16, "ui_event");
 
@@ -190,8 +196,6 @@ bool ui_init(void *heap, uint32_t heap_size, uint32_t *layers, uint32_t panel_px
 	     uint32_t stride_px, uint32_t width, uint32_t height);
 void ui_set_clock(uint32_t hour, uint32_t minute, uint32_t second, uint32_t weekday, uint32_t day,
 		  uint32_t month, uint32_t year, uint32_t rtc);
-/* The watch's codename and whether it has a heart rate sensor, a hub that works out the distance
- * and calories from the wearer's age and sex as well, and one that logs the heart rate by itself. */
 /* The power page offers Timepiece, where the hub shows the time with the
  * watch off. */
 void ui_set_timepiece(bool on);
@@ -207,8 +211,8 @@ void ui_set_restart_hold(int stage);
 void ui_set_magnetometer(bool on);
 /* The watch has a barometer: the Steps page shows the floors. */
 void ui_set_barometer(bool on);
-void ui_set_board(const char *name, uint32_t len, bool heart_rate, bool round, bool light_sensor,
-		  bool burn_in, bool profile, bool passive);
+/* name is the watch's codename. */
+void ui_set_board(const char *name, uint32_t len, const struct ui_board *board);
 /* The lines at the bottom of the picture the panel does not show. */
 void ui_set_chin(uint32_t px);
 #ifdef SGX_BASE

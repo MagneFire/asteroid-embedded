@@ -568,7 +568,11 @@ static void tour(void)
 	for (int pass = 0; ui_has_app(UI_APP_SETTINGS) && pass < 2; pass++) {
 		if (pass) {
 			ui_set_settings(&other);
-			ui_set_board("beluga", 6, true, false, true, true, true, false);
+			ui_set_board("beluga", 6,
+				     &(const struct ui_board){ .heart_rate = true,
+							       .light_sensor = true,
+							       .burn_in = true,
+							       .profile = true });
 			ui_set_timepiece(true);
 			ui_set_tilt_light(true);
 			ui_set_connected(false, false);
@@ -795,7 +799,9 @@ int main(int argc, char **argv)
 	flatmesh_mcu_init(W, H);
 	emu_shot("init", NULL, ui_heap_peak());
 	static const char board[] = "beluga";
-	ui_set_board(board, sizeof(board) - 1, true, false, false, true, true, false);
+	ui_set_board(
+		board, sizeof(board) - 1,
+		&(const struct ui_board){ .heart_rate = true, .burn_in = true, .profile = true });
 	ui_set_magnetometer(true);
 	ui_set_barometer(true);
 	ui_set_clock(10, 8, 30, 3, 12, 11, 2026, 1000000);
