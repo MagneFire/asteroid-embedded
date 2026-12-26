@@ -158,9 +158,9 @@ static void cmd_bt(const char *args)
 	console_say("bt: up in %lu ms, patch %lu ms\n", info.total_ms, info.patch_ms);
 	console_say("hci %u rev %04x, lmp %u subversion %04x, manufacturer %u\n", info.hci_version,
 		    info.hci_revision, info.lmp_version, info.lmp_subversion, info.manufacturer);
-	console_say("bd_addr %02x:%02x:%02x:%02x:%02x:%02x, name \"%s\", host wake %u\n",
-		    info.bdaddr[0], info.bdaddr[1], info.bdaddr[2], info.bdaddr[3], info.bdaddr[4],
-		    info.bdaddr[5], info.name, bt_host_wake());
+	console_say("bd_addr %02x:%02x:%02x:%02x:%02x:%02x, name \"%s\"\n", info.bdaddr[0],
+		    info.bdaddr[1], info.bdaddr[2], info.bdaddr[3], info.bdaddr[4], info.bdaddr[5],
+		    info.name);
 	int ret = bt_host_start();
 	if (ret)
 		console_say("bt: host failed (%d)\n", ret);

@@ -59,7 +59,6 @@ bool bt_present(void);
 int bt_start(const uint8_t *bdaddr, struct bt_info *info);
 void bt_stop(void);
 bool bt_running(void);
-bool bt_host_wake(void);
 void bt_tx_activity(void);
 /* A byte between packets that is the controller's own business, such
  * as a sleep handshake, and not the start of a packet. */

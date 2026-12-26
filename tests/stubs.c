@@ -246,11 +246,6 @@ bool bt_running(void)
 	return false;
 }
 
-bool bt_host_wake(void)
-{
-	return false;
-}
-
 int bt_host_start(void)
 {
 	return -1;

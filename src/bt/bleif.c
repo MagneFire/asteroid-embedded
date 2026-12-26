@@ -623,12 +623,6 @@ bool bt_running(void)
 	return running;
 }
 
-/* The controller's IRQ: a packet waits. */
-bool bt_host_wake(void)
-{
-	return running && (readl(BSTATUS) & BSTATUS_BLEIRQ);
-}
-
 bool bt_link_byte(uint8_t c)
 {
 	return false;
@@ -647,9 +641,14 @@ uint32_t bt_lpm_next_ms(void)
 	return UINT32_MAX;
 }
 
+static bool is_packet_waiting(void)
+{
+	return running && (readl(BSTATUS) & BSTATUS_BLEIRQ);
+}
+
 bool bt_can_power_collapse(void)
 {
-	return !running || (bleif_hci_idle() && !bt_host_wake());
+	return !running || (bleif_hci_idle() && !is_packet_waiting());
 }
 
 /* The core sleeps on its own, and its IRQ wakes the MCU from deep sleep. */

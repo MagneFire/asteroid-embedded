@@ -118,11 +118,6 @@ bool bt_running(void)
 	return false;
 }
 
-bool bt_host_wake(void)
-{
-	return false;
-}
-
 void bt_lpm_poll(void)
 {
 }

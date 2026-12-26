@@ -292,12 +292,6 @@ bool bt_running(void)
 	return running;
 }
 
-/* There is no line for it: whether the chip is awake. */
-bool bt_host_wake(void)
-{
-	return running && chip == AWAKE;
-}
-
 /* The chip goes to sleep by itself and says so. */
 void bt_lpm_poll(void)
 {

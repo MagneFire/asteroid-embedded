@@ -320,15 +320,9 @@ bool bt_running(void)
 	return WCNSS ? wcnss_bt_running() : running;
 }
 
-/* The raw HOST_WAKE level, whatever the board's polarity. */
-bool bt_host_wake(void)
-{
-	return gpio_get(GPIO_BT_HOST_WAKE);
-}
-
 static bool host_wake_asserted(void)
 {
-	return bt_host_wake() == HOST_WAKE_ACTIVE;
+	return gpio_get(GPIO_BT_HOST_WAKE) == HOST_WAKE_ACTIVE;
 }
 
 bool bt_link_byte(uint8_t c)
