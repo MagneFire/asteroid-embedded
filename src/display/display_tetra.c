@@ -768,7 +768,11 @@ bool display_lost(void)
 	return false;
 }
 
-void display_lend(bool to_ap)
+void display_lend(void)
+{
+}
+
+void display_reclaim(void)
 {
 }
 

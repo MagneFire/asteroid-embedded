@@ -199,7 +199,7 @@ static void boot(const uint8_t *id, bool sleep_reads, bool ap_has_it)
 /* The watch takes the panel back and wakes. */
 static void take_back(void)
 {
-	display_lend(false);
+	display_reclaim();
 	if (!setjmp(reboot_jmp))
 		display_wake();
 }
@@ -292,7 +292,7 @@ int main(void)
 	/* Lend drops power even with display_panel_kept, so taking it back
 	 * runs a full power_on. */
 	display_panel_kept = true;
-	display_lend(true);
+	display_lend();
 	CHECK(!panel_on && !powered);
 	take_back();
 	CHECK(panel_on && powered && resets == r0 + 3 && table_46 == t0 + 3);

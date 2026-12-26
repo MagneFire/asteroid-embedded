@@ -410,9 +410,14 @@ void hands_set_time(void)
 {
 }
 
-void display_lend(bool to_ap)
+void display_lend(void)
 {
-	display_lent = to_ap;
+	display_lent = true;
+}
+
+void display_reclaim(void)
+{
+	display_lent = false;
 }
 
 void display_start_lent(void)

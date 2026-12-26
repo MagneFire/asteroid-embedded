@@ -521,9 +521,9 @@ static void test_draw(void)
 	draw(0, 200, WIDTH, 40);
 	CHECK(panel.format == 0x71 && worst(0, 200, WIDTH, 40) <= 8 && !panel.wrong);
 	/* So is one that was with the AP, which has its own. */
-	display_lend(true);
+	display_lend();
 	CHECK(panel.format == 0x77);
-	display_lend(false);
+	display_reclaim();
 	display_wake();
 	draw(0, 200, WIDTH, 40);
 	CHECK(panel.format == 0x71 && worst(0, 200, WIDTH, 40) <= 8 && !panel.wrong);

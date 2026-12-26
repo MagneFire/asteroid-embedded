@@ -409,7 +409,7 @@ static void switch_panel(uint32_t now)
 	if (want_ap) {
 		sns_lend(true);
 		haptics_hold(true);
-		display_lend(true);
+		display_lend();
 		touch_lend(true);
 		lend_lines(true, false);
 		power_lend_display(true);
@@ -422,7 +422,7 @@ static void switch_panel(uint32_t now)
 			sns_chips_off();
 		}
 		power_lend_display(false);
-		display_lend(false);
+		display_reclaim();
 		touch_lend(false);
 		haptics_hold(false);
 		sns_lend(false);

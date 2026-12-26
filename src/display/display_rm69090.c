@@ -698,25 +698,29 @@ static const struct dcs_step handback[] = {
 
 /* Idle mode and the last window are ours, not the vendor's: undone
  * first. */
-void display_lend(bool to_ap)
+void display_lend(void)
 {
-	if (to_ap == lent)
+	if (lent)
 		return;
-	lent = to_ap;
-	if (to_ap) {
-		settle();
-		if (panel_on) {
-			command(DCS_IDLE_OFF, NULL, 0);
-			idle = false;
-			window(0, 0, (uint16_t)fb.width, (uint16_t)fb.height);
-			run(handback, ARRAY_SIZE(handback));
-		}
-		power(false);
-		let_go_lines();
-		panel_on = false;
-		panel_asleep = true;
-		return;
+	lent = true;
+	settle();
+	if (panel_on) {
+		command(DCS_IDLE_OFF, NULL, 0);
+		idle = false;
+		window(0, 0, (uint16_t)fb.width, (uint16_t)fb.height);
+		run(handback, ARRAY_SIZE(handback));
 	}
+	power(false);
+	let_go_lines();
+	panel_on = false;
+	panel_asleep = true;
+}
+
+void display_reclaim(void)
+{
+	if (!lent)
+		return;
+	lent = false;
 	for (const struct board_mcu_pad *p = board->mcu_pads; p && p->func != 0xff; p++)
 		for (unsigned i = 0; i < ARRAY_SIZE(board->panel.spi_pads); i++)
 			if (p->pad == board->panel.spi_pads[i])

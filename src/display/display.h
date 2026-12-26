@@ -41,12 +41,13 @@ void display_active(void);
 /* Without a frame buffer: true once after the panel lost its picture, as
  * it does when turned off, so that the next draw is of all of it. */
 bool display_lost(void);
-/* The application processor takes the panel (on): it is handed over as
- * the AP expects it, its lines let go of, and nothing here drives it
- * until it is given back (off). */
-void display_lend(bool to_ap);
+/* The application processor takes the panel: it is handed over as the AP
+ * expects it, its lines let go of, and nothing here drives it until
+ * display_reclaim. */
+void display_lend(void);
+void display_reclaim(void);
 /* Before display_init: the AP has the panel already, so nothing is
- * driven until display_lend(false). */
+ * driven until display_reclaim. */
 void display_start_lent(void);
 /* Whether the panel is on and out of sleep with the watch's picture. */
 bool display_showing(void);
