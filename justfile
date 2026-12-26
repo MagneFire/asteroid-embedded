@@ -3,9 +3,11 @@ uv := `command -v uv || true`
 python := if uv != "" { "uv run --script" } else { "python3" }
 ruff := if uv != "" { "uvx ruff@0.17.6" } else { "ruff" }
 clang_format := if uv != "" { "uvx clang-format@23.1.5" } else { "clang-format" }
+clang_tidy_diff := if uv != "" { "uvx --from clang-tidy==23.1.8 clang-tidy-diff.py" } else { "clang-tidy-diff.py" }
 # Homebrew's rustup is keg-only, and slint-viewer is a cargo install.
 export PATH := env("PATH") + ":/opt/homebrew/opt/rustup/bin:" + home_directory() + "/.cargo/bin"
 
+tidy_presets := "host sim qcom omap3 bcm23550 exynos3250 apollo3"
 fuzz_cc := if path_exists("/opt/homebrew/opt/llvm/bin/clang") == "true" { "/opt/homebrew/opt/llvm/bin/clang" } else { "clang" }
 fuzz_targets := "notify weather fdt inflate adb ext4 squashfs fat sony_ta"
 # Per call, as `just TEST=hang run`: hang stalls the main loop, abort takes a data abort.
@@ -151,13 +153,25 @@ _beluga-mcu-write cmd image: _beluga-mcu-swdtool
 check: lint test test-ui default (build "apollo3") ramtest sim-check
 
 # Check Python, format strings, C formatting and the Rust UI
-lint: lint-src (lint-ui "qcom") (lint-ui "omap3") (lint-ui "bcm23550") (lint-ui "exynos3250") (lint-ui "apollo3") lint-textbench
+lint: lint-src lint-tidy (lint-ui "qcom") (lint-ui "omap3") (lint-ui "bcm23550") (lint-ui "exynos3250") (lint-ui "apollo3") lint-textbench
 
 lint-src:
     {{ruff}} check tools tests
     {{ruff}} format --check tools tests
     {{python}} tools/fmtcheck.py
     find src tests tools -name '*.[ch]' -print0 | xargs -0 {{clang_format}} --dry-run -Werror
+
+lint-tidy base="main":
+    for preset in {{tidy_presets}}; do cmake --preset $preset {{settings}} --log-level=WARNING || exit 1; done
+    mkdir -p build/tidy
+    jq -s add {{prepend("build/", append("/compile_commands.json", tidy_presets))}} > build/tidy/compile_commands.json
+    cmake -DOUT=build/tidy/gitrev.h -P cmake/gitrev.cmake
+    git diff -U0 --merge-base {{base}} -- src tests > build/tidy/changes.diff
+    status=0; for args in '-regex .*\.c$' '-regex .*\.h$ -extra-arg=-include -extra-arg=asteroid.h'; do \
+        SDKROOT="$(xcrun --show-sdk-path 2>/dev/null)" {{clang_tidy_diff}} -p1 -path build/tidy -quiet -hide-progress $args \
+            -extra-arg=-idirafter{{justfile_directory()}}/build/tidy \
+            -extra-arg=-idirafter"$(arm-none-eabi-gcc -print-sysroot)/include" < build/tidy/changes.diff || status=1; \
+    done; exit $status
 
 lint-ui soc:
     cd ui && cargo fmt --check

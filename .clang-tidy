@@ -1,0 +1,32 @@
+Checks: >
+  -*,
+  bugprone-easily-swappable-parameters,
+  readability-identifier-length,
+  readability-identifier-naming,
+  readability-inconsistent-declaration-parameter-name
+WarningsAsErrors: '*'
+HeaderFilterRegex: '/(src|tests)/.*\.h$'
+ExcludeHeaderFilterRegex: '/third_party/'
+RemovedArgs: [-Werror]
+CheckOptions:
+  # The default list also ignores bool.
+  bugprone-easily-swappable-parameters.IgnoredParameterTypeSuffixes: "char;short;int;unsigned;long;int8_t;int16_t;int32_t;int64_t;size_t;uintptr_t;float;double;uint32_t *;device_state"
+  bugprone-easily-swappable-parameters.IgnoredParameterNames: "x;y;w;h"
+  bugprone-easily-swappable-parameters.ModelImplicitConversions: false
+  readability-identifier-length.MinimumVariableNameLength: 3
+  readability-identifier-length.MinimumParameterNameLength: 3
+  readability-identifier-length.MinimumLoopCounterNameLength: 3
+  readability-identifier-length.IgnoredVariableNames: '^[ijkxywh]$'
+  readability-identifier-length.IgnoredParameterNames: '^[ijkxywh]$'
+  readability-identifier-length.IgnoredLoopCounterNames: '^[ijkxywh]$'
+  readability-identifier-naming.FunctionCase: lower_case
+  readability-identifier-naming.FunctionIgnoredRegexp: '_.*|LLVMFuzzer.*'
+  readability-identifier-naming.VariableCase: lower_case
+  readability-identifier-naming.VariableIgnoredRegexp: '_.*'
+  readability-identifier-naming.ParameterCase: lower_case
+  readability-identifier-naming.MemberCase: lower_case
+  readability-identifier-naming.StructCase: lower_case
+  readability-identifier-naming.UnionCase: lower_case
+  readability-identifier-naming.EnumCase: lower_case
+  readability-identifier-naming.EnumConstantCase: UPPER_CASE
+  readability-identifier-naming.TypedefCase: lower_case

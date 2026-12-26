@@ -7,7 +7,7 @@
       "hidden": true,
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build/${presetName}",
-      "cacheVariables": { "SOC": "${presetName}" }
+      "cacheVariables": { "SOC": "${presetName}", "CMAKE_EXPORT_COMPILE_COMMANDS": "ON" }
     },
     {
       "name": "cross",

@@ -1,0 +1,3 @@
+# The stubs repeat the signatures of the firmware's functions.
+InheritParentConfig: true
+Checks: '-bugprone-easily-swappable-parameters'
