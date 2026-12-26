@@ -4,6 +4,16 @@
 #define SSP_TIME 4
 #define BIG_SIZE 9
 
+#define LIB_PUSH  1
+#define LIB_REPLY 3
+
+#define STEPS_FORMAT     0xc0
+#define STEPS_LONG       0x80
+#define STEPS_SLOTS      0xc0
+#define STEPS_SHORT_SIZE 15
+#define STEPS_LONG_SIZE  33
+#define STEPS_SLOT_SIZE  20
+
 static void put16(uint8_t *p, uint16_t v)
 {
 	p[0] = (uint8_t)v;
@@ -148,9 +158,70 @@ int ssp_hrm_bpm(const uint8_t *data)
 	return (int16_t)get16(data);
 }
 
-bool ssp_lib_motion(const uint8_t *data, unsigned len)
+static bool lib_starts(const uint8_t *data, unsigned len)
 {
-	return len == 4 && data[0] == 1 && data[1] == 1 && data[2] == SSP_LIB_MOTION;
+	return data[0] == 1 && (len < 2 || data[1] == LIB_PUSH || data[1] == LIB_REPLY);
+}
+
+static unsigned steps_size(const uint8_t *data, unsigned len)
+{
+	unsigned format = data[0] & STEPS_FORMAT;
+	if (format != STEPS_SLOTS)
+		return format == STEPS_LONG ? STEPS_LONG_SIZE : STEPS_SHORT_SIZE;
+	/* A full batch says 21 slots but only has the one after it. */
+	unsigned slots = len < 2 ? 0 : (len - 2) / STEPS_SLOT_SIZE;
+	if (slots && data[1] < slots)
+		slots = data[1];
+	return slots ? 2 + slots * STEPS_SLOT_SIZE : 0;
+}
+
+/* The packet's size, 0 for one that is unknown or cut off. */
+static unsigned lib_packet(const uint8_t *data, unsigned len, struct ssp_packet *packet)
+{
+	if (len < 4 || !lib_starts(data, len))
+		return 0;
+	*packet = (struct ssp_packet){
+		.library = data[2], .reply = data[1] == LIB_REPLY, .data = data + 3, .len = 1
+	};
+	if (packet->library == SSP_LIB_MOTION)
+		return packet->reply ? 0 : 4;
+	if (packet->library != SSP_LIB_STEPS)
+		return 0;
+	unsigned head = packet->reply ? 4 : 3;
+	if (len <= head || (packet->reply && data[3] != 1))
+		return 0;
+	packet->data = data + head;
+	packet->len = steps_size(data + head, len - head);
+	unsigned size = head + packet->len;
+	if (!packet->len || size > len || (size < len && !lib_starts(data + size, len - size)))
+		return 0;
+	return size;
+}
+
+static bool lib_whole(const uint8_t *data, unsigned len)
+{
+	struct ssp_packet packet;
+	unsigned done = 0, size;
+	while (done < len && (size = lib_packet(data + done, len - done, &packet)))
+		done += size;
+	return done == len;
+}
+
+void ssp_lib_parse(const uint8_t *data, unsigned len, ssp_packet_fn handle, void *ctx)
+{
+	for (unsigned done = 0; done < len;) {
+		struct ssp_packet packet;
+		unsigned size = lib_packet(data + done, len - done, &packet);
+		if (size) {
+			handle(&packet, ctx);
+			done += size;
+			continue;
+		}
+		/* Bytes of an unknown packet can look like a header. */
+		do
+			done++;
+		while (done < len && !lib_whole(data + done, len - done));
+	}
 }
 
 bool ssp_cal_parse(const uint8_t *p, unsigned n, int16_t v[3])

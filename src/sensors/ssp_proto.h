@@ -48,6 +48,7 @@ enum ssp_sensor {
 	SSP_HRM_LIB = 20
 };
 
+#define SSP_LIB_STEPS 3
 /* One event, then off until it is added again. */
 #define SSP_LIB_MOTION 8
 
@@ -66,6 +67,15 @@ struct ssp_event {
 
 typedef void (*ssp_event_fn)(const struct ssp_event *event, void *ctx);
 
+struct ssp_packet {
+	uint8_t library;
+	bool reply;
+	const uint8_t *data;
+	unsigned len;
+};
+
+typedef void (*ssp_packet_fn)(const struct ssp_packet *packet, void *ctx);
+
 void ssp_header(uint8_t out[SSP_HEADER], uint8_t cmd, uint16_t length, uint16_t options);
 void ssp_head(const uint8_t in[SSP_HEAD], uint16_t *options, uint16_t *length);
 /* The hub expects a zero byte after data. */
@@ -77,6 +87,7 @@ unsigned ssp_parse(const uint8_t *data, unsigned len, ssp_event_fn fn, void *ctx
 void ssp_accel_mg(const uint8_t *data, int16_t accel[3]);
 
 int ssp_hrm_bpm(const uint8_t *data);
-bool ssp_lib_motion(const uint8_t *data, unsigned len);
+/* A library event holds packets in a row, without a length for each. */
+void ssp_lib_parse(const uint8_t *data, unsigned len, ssp_packet_fn handle, void *ctx);
 bool ssp_cal_parse(const uint8_t *data, unsigned len, int16_t accel[3]);
 #endif

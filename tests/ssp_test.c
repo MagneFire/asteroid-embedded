@@ -39,6 +39,30 @@ static void messages(void)
 	CHECK(ssp_instruction(out, SSP_LIB_MOTION, NULL, 0) == 2 && out[0] == 8 && out[1] == 0);
 }
 
+struct packets {
+	unsigned count;
+	struct ssp_packet list[8];
+};
+
+static void keep(const struct ssp_packet *packet, void *ctx)
+{
+	struct packets *packets = ctx;
+	if (packets->count < 8)
+		packets->list[packets->count] = *packet;
+	packets->count++;
+}
+
+/* The copy lets the sanitizer see a read past the end. */
+static struct packets walk(const uint8_t *data, unsigned len)
+{
+	static uint8_t copy[1024];
+	uint8_t *end = copy + sizeof copy - len;
+	memcpy(end, data, len);
+	struct packets packets = { 0 };
+	ssp_lib_parse(end, len, keep, &packets);
+	return packets;
+}
+
 static const uint8_t frame[] = {
 	SSP_INST_RESET,
 	SSP_INST_BYPASS,
@@ -91,7 +115,9 @@ static void frames(void)
 	ssp_accel_mg(s.e[1].data, v);
 	CHECK(v[0] == 1000 && v[1] == -1000 && v[2] == 500);
 	CHECK(s.e[2].inst == SSP_INST_DEBUG && s.e[2].len == 2 && !memcmp(s.e[2].data, "hi", 2));
-	CHECK(s.e[3].inst == SSP_INST_LIBRARY && ssp_lib_motion(s.e[3].data, s.e[3].len));
+	CHECK(s.e[3].inst == SSP_INST_LIBRARY && s.e[3].len == 4);
+	struct packets packets = walk(s.e[3].data, s.e[3].len);
+	CHECK(packets.count == 1 && packets.list[0].library == SSP_LIB_MOTION);
 	CHECK(ssp_hrm_bpm(s.e[4].data) == 72 && s.e[4].time_ms == 0x04030201);
 	CHECK(s.e[5].inst == SSP_INST_TIME_SYNC);
 	CHECK(ssp_parse(frame, 0, note, &s) == 0 && s.n == 6);
@@ -124,9 +150,90 @@ static void refused(void)
 	CHECK(ssp_parse(sensor, sizeof sensor, note, &s) == 0 && s.n == 1);
 	const uint8_t longer[] = { SSP_INST_LIBRARY, 0xff, 0xff, 1, 1, 8, 0 };
 	CHECK(ssp_parse(longer, sizeof longer, note, &s) == 0 && s.n == 1);
-	const uint8_t other[4] = { 1, 1, 7, 0 };
-	CHECK(!ssp_lib_motion(other, 4));
-	CHECK(!ssp_lib_motion((const uint8_t[]){ 1, 1, 8 }, 3));
+	CHECK(walk((const uint8_t[]){ 1, 1, 7, 0 }, 4).count == 0);
+	CHECK(walk((const uint8_t[]){ 1, 1, 8 }, 3).count == 0);
+}
+
+#define PICKUP 1, 1, 8, 1
+
+static bool pickup_at(const struct packets *packets, unsigned i)
+{
+	return i < packets->count && packets->list[i].library == SSP_LIB_MOTION;
+}
+
+static bool steps_at(const struct packets *packets, unsigned i, bool reply, unsigned len)
+{
+	const struct ssp_packet *packet = &packets->list[i];
+	return i < packets->count && packet->library == SSP_LIB_STEPS && packet->reply == reply &&
+	       packet->len == len;
+}
+
+static void shared_frames(void)
+{
+	static const uint8_t two[] = { PICKUP, PICKUP };
+	struct packets seen = walk(two, sizeof two);
+	CHECK(seen.count == 2 && pickup_at(&seen, 0) && pickup_at(&seen, 1));
+
+	static const uint8_t with_short[4 + 3 + 15 + 4 + 15 + 4] = { PICKUP,       1, 1, 3, 0x02,
+								     [22] = 1,     3, 3, 1, 0x42,
+								     [41] = PICKUP };
+	seen = walk(with_short, sizeof with_short);
+	CHECK(seen.count == 4 && pickup_at(&seen, 0) && steps_at(&seen, 1, false, 15) &&
+	      steps_at(&seen, 2, true, 15) && pickup_at(&seen, 3));
+
+	static const uint8_t with_long[3 + 33 + 4] = { 1, 1, 3, 0x80, [36] = PICKUP };
+	seen = walk(with_long, sizeof with_long);
+	CHECK(seen.count == 2 && steps_at(&seen, 0, false, 33) && pickup_at(&seen, 1));
+
+	static const uint8_t with_slots[4 + 2 + 3 * 20 + 4] = { 1, 3, 3, 1, 0xc0, 3, [66] = PICKUP };
+	seen = walk(with_slots, sizeof with_slots);
+	CHECK(seen.count == 2 && steps_at(&seen, 0, true, 62) && pickup_at(&seen, 1));
+
+	static const uint8_t full[3 + 2 + 20 + 4] = { 1, 1, 3, 0xc0, 21, [25] = PICKUP };
+	seen = walk(full, sizeof full);
+	CHECK(seen.count == 2 && steps_at(&seen, 0, false, 22) && pickup_at(&seen, 1));
+}
+
+static void odd_packets(void)
+{
+	static const uint8_t unknown_first[] = { 1, 1, 12, 9, 1, 1, 8, 4, 5, PICKUP };
+	struct packets seen = walk(unknown_first, sizeof unknown_first);
+	CHECK(seen.count == 1 && pickup_at(&seen, 0) && seen.list[0].data[0] == 1);
+
+	static const uint8_t longer_report[3 + 16 + 4] = { 1, 1, 3, 2, [18] = 9, PICKUP };
+	seen = walk(longer_report, sizeof longer_report);
+	CHECK(seen.count == 1 && pickup_at(&seen, 0));
+
+	static const uint8_t cut_slots[4 + 2 + 45] = { 1, 3, 3, 1, 0xc0, 3 };
+	CHECK(walk(cut_slots, sizeof cut_slots).count == 0);
+	static const uint8_t no_slots[] = { 1, 1, 3, 0xc0, 0 };
+	CHECK(walk(no_slots, sizeof no_slots).count == 0);
+	static const uint8_t other_reply[4 + 15] = { 1, 3, 3, 2 };
+	CHECK(walk(other_reply, sizeof other_reply).count == 0);
+
+	/* A report cut off anywhere is not taken, and what came before it is. */
+	static const uint8_t report[4 + 3 + 33] = { PICKUP, 1, 1, 3, 0x80 };
+	for (unsigned len = 0; len <= sizeof report; len++) {
+		seen = walk(report, len);
+		CHECKF(seen.count == (len >= 4) + (len == sizeof report), "cut at %u: %u", len,
+		       seen.count);
+	}
+}
+
+static void random_packets(void)
+{
+	static const uint8_t common[] = { 1, 1, 1, 3, 3, 8, 0x80, 0xc0, 0, 2 };
+	uint32_t seed = 1;
+	for (unsigned round = 0; round < 20000; round++) {
+		uint8_t data[128];
+		unsigned len = round % (sizeof data + 1);
+		for (unsigned i = 0; i < len; i++) {
+			seed = seed * 1103515245 + 12345;
+			data[i] = seed >> 30 ? common[(seed >> 16) % sizeof common] :
+					       (uint8_t)(seed >> 16);
+		}
+		walk(data, len);
+	}
 }
 
 static void scaling(void)
@@ -145,6 +252,9 @@ int main(void)
 	frames();
 	cut_frames();
 	refused();
+	shared_frames();
+	odd_packets();
+	random_packets();
 	scaling();
 	if (failures)
 		printf("ssp_test: %d failures\n", failures);

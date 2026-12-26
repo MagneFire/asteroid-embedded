@@ -502,6 +502,17 @@ static void hr_sample(const struct ssp_event *e)
 	heart_readings++;
 }
 
+static void on_packet(const struct ssp_packet *packet, void *ctx)
+{
+	if (packet->library != SSP_LIB_MOTION)
+		return;
+	pickup_fired = true;
+	if (pickup_wanted()) {
+		count.pickups++;
+		tilt = true;
+	}
+}
+
 static void on_event(const struct ssp_event *e, void *ctx)
 {
 	switch (e->inst) {
@@ -512,13 +523,7 @@ static void on_event(const struct ssp_event *e, void *ctx)
 			hr_sample(e);
 		break;
 	case SSP_INST_LIBRARY:
-		if (!ssp_lib_motion(e->data, e->len))
-			break;
-		pickup_fired = true;
-		if (pickup_wanted()) {
-			count.pickups++;
-			tilt = true;
-		}
+		ssp_lib_parse(e->data, e->len, on_packet, NULL);
 		break;
 	case SSP_INST_DEBUG:
 		if (e->len >= 3 && !memcmp(e->data, "RM ", 3))

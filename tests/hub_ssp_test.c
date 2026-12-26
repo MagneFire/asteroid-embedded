@@ -472,6 +472,13 @@ static void picks_up(void)
 	CHECK(hub_ssp.tilted() && !hub_ssp.tilted());
 	run(50);
 	CHECK(told_in_order(again, 2));
+
+	static const uint8_t shared[] = { SSP_INST_LIBRARY, 7, 0, 1, 1, 12, 1, 1, 8, 0 };
+	hub.log_n = 0;
+	send_frame(shared, sizeof shared);
+	CHECK(hub_ssp.tilted());
+	run(50);
+	CHECK(told_in_order(again, 2));
 	hub.log_n = 0;
 	hub_ssp.tilt_on(false);
 	run(50);
