@@ -27,9 +27,12 @@
 #define OFF_WRIST_MOVED_PM 70
 /* Asleep, an accelerometer sample this often while something runs that
  * off the wrist would stop, or idle with nothing else to notice the
- * watch picked up; and one this long before it goes deep. */
+ * watch picked up; and one this long before it goes idle or deep. */
 #define OFF_WRIST_PROBE_MS   (5 * 60 * 1000u)
 #define OFF_WRIST_CONFIRM_MS 60000
+/* A sample no older than this is not taken again for the next state,
+ * which comes later than planned when the hub is asked for its steps. */
+#define OFF_WRIST_RECENT_MS 90000
 /* A hub that starts its accelerometer for the sample has none for the
  * first 150-200 ms (tetra's EM7180 at 10 Hz): the first look after that,
  * then one each retry until the probe gives up. */

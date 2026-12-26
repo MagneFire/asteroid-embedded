@@ -268,38 +268,37 @@ uint32_t off_wrist_next_ms(const struct off_wrist *s, bool enabled, bool awake, 
 	return ask > wait ? ask : wait;
 }
 
+static bool periodic(const struct off_wrist_probe *probe)
+{
+	return probe->state == OFF_WRIST_ACTIVE ? probe->timed : probe->sparse;
+}
+
 bool off_wrist_probe_due(const struct off_wrist_probe *p, uint32_t now)
 {
 	if (!p->allowed)
 		return false;
-	if (p->state == OFF_WRIST_ACTIVE) {
-		if (p->ambient)
-			return p->minute != p->last_minute;
-		return p->timed && now - p->last >= OFF_WRIST_PROBE_MS;
-	}
-	if (p->state != OFF_WRIST_IDLE)
+	if (p->state == OFF_WRIST_DEEP)
 		return false;
-	return (p->next_state_ms <= OFF_WRIST_CONFIRM_MS &&
-		now - p->last >= OFF_WRIST_CONFIRM_MS) ||
-	       (p->sparse && now - p->last >= OFF_WRIST_PROBE_MS);
+	if (p->state == OFF_WRIST_ACTIVE && p->ambient)
+		return p->minute != p->last_minute;
+	uint32_t gone = now - p->last;
+	return (p->next_state_ms <= OFF_WRIST_CONFIRM_MS && gone >= OFF_WRIST_RECENT_MS) ||
+	       (periodic(p) && gone >= OFF_WRIST_PROBE_MS);
 }
 
 uint32_t off_wrist_probe_next_ms(const struct off_wrist_probe *p, uint32_t now)
 {
 	if (!p->allowed || off_wrist_probe_due(p, now))
 		return p->allowed ? 1 : UINT32_MAX;
+	if (p->state == OFF_WRIST_DEEP || (p->state == OFF_WRIST_ACTIVE && p->ambient))
+		return UINT32_MAX;
 	uint32_t next = UINT32_MAX;
-	if (p->state == OFF_WRIST_ACTIVE) {
-		if (!p->ambient && p->timed)
-			next = ms_left(p->last, OFF_WRIST_PROBE_MS, now);
-	} else if (p->state == OFF_WRIST_IDLE) {
-		if (p->next_state_ms != UINT32_MAX && p->next_state_ms > OFF_WRIST_CONFIRM_MS)
-			next = p->next_state_ms - OFF_WRIST_CONFIRM_MS;
-		if (p->sparse) {
-			uint32_t sparse = ms_left(p->last, OFF_WRIST_PROBE_MS, now);
-			if (sparse < next)
-				next = sparse;
-		}
+	if (p->next_state_ms != UINT32_MAX && p->next_state_ms > OFF_WRIST_CONFIRM_MS)
+		next = p->next_state_ms - OFF_WRIST_CONFIRM_MS;
+	if (periodic(p)) {
+		uint32_t period = ms_left(p->last, OFF_WRIST_PROBE_MS, now);
+		if (period < next)
+			next = period;
 	}
 	return next;
 }

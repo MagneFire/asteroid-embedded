@@ -180,8 +180,6 @@ enum off_wrist_state power_off_wrist_state(void)
 	return wrist_forced != OFF_WRIST_AUTO ? wrist_forced : wrist.state;
 }
 
-static enum off_wrist_state wrist_step(uint32_t now);
-
 static const char *wrist_cause(void)
 {
 	return wrist_forced != OFF_WRIST_AUTO || !wrist.cause ? "forced" : wrist.cause;
@@ -244,7 +242,6 @@ void power_off_wrist_hw(int on_wrist, uint32_t now)
 void power_off_wrist_no_contact(uint32_t now)
 {
 	off_wrist_no_contact(&wrist, now);
-	wrist_step(now);
 }
 
 /* Awake for a notification or the like, the watch may still lie on a

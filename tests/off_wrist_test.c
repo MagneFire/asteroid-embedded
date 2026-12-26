@@ -535,9 +535,26 @@ static void probe(void)
 	struct off_wrist_probe p = {
 		.state = OFF_WRIST_ACTIVE, .allowed = true, .next_state_ms = IDLE, .last = 0
 	};
-	/* Nothing to keep up: no sample. */
+	/* Nothing to keep up: only one a minute before idle. */
 	CHECK(!off_wrist_probe_due(&p, OFF_WRIST_PROBE_MS));
-	CHECK(off_wrist_probe_next_ms(&p, 0) == UINT32_MAX);
+	CHECK(off_wrist_probe_next_ms(&p, 0) == IDLE - OFF_WRIST_CONFIRM_MS);
+	p.next_state_ms = OFF_WRIST_CONFIRM_MS;
+	CHECK(off_wrist_probe_due(&p, IDLE - OFF_WRIST_CONFIRM_MS));
+	p.last = IDLE - OFF_WRIST_CONFIRM_MS;
+	p.next_state_ms = OFF_WRIST_CONFIRM_MS - 300;
+	CHECK(!off_wrist_probe_due(&p, p.last + 300));
+	CHECK(off_wrist_probe_next_ms(&p, p.last + 300) == UINT32_MAX);
+	/* Not again once it goes idle, also when it has to wait for steps. */
+	p.next_state_ms = 1;
+	CHECK(!off_wrist_probe_due(&p, p.last + OFF_WRIST_CONFIRM_MS));
+	CHECK(!off_wrist_probe_due(&p, p.last + OFF_WRIST_CONFIRM_MS + 2 * OFF_WRIST_STEPS_MS));
+	/* No skin contact after a long still time: one before it goes idle. */
+	CHECK(off_wrist_probe_due(&p, p.last + OFF_WRIST_RECENT_MS));
+	p.next_state_ms = UINT32_MAX;
+	CHECK(!off_wrist_probe_due(&p, p.last + IDLE));
+	CHECK(off_wrist_probe_next_ms(&p, p.last + IDLE) == UINT32_MAX);
+	p.last = 0;
+	p.next_state_ms = IDLE;
 	/* The radio on: one every OFF_WRIST_PROBE_MS. */
 	p.timed = true;
 	CHECK(!off_wrist_probe_due(&p, OFF_WRIST_PROBE_MS - 1));

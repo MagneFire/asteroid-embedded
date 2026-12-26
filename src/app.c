@@ -405,14 +405,18 @@ static void off_wrist_pass(uint32_t now)
 		power_off_wrist_hw(wear_on_wrist(), now);
 		probe(now);
 	}
-	enum off_wrist_state st = power_off_wrist_step(now);
-	if ((st >= OFF_WRIST_IDLE) != bt_low) {
+	/* It only goes idle once a sample that was started has come in. */
+	enum off_wrist_state wrist = power_off_wrist_state();
+	if (!probing || wrist != OFF_WRIST_ACTIVE)
+		wrist = power_off_wrist_step(now);
+	if ((wrist >= OFF_WRIST_IDLE) != bt_low) {
 		bt_low = !bt_low;
 		bt_host_set_low_power(bt_low);
 	}
 	/* Not in the middle of pairing, or the code on the screen would
 	 * lead nowhere. */
-	if ((st == OFF_WRIST_DEEP) != bt_deep && !(st == OFF_WRIST_DEEP && bt_passkey() >= 0)) {
+	if ((wrist == OFF_WRIST_DEEP) != bt_deep &&
+	    !(wrist == OFF_WRIST_DEEP && bt_passkey() >= 0)) {
 		bt_deep = !bt_deep;
 		action_bluetooth_off_wrist(bt_deep, now);
 	}
@@ -943,7 +947,7 @@ uint32_t app_next_ms(const char **why)
 		sched_next_ms(now),
 		events_next_ms(now),
 		have_heart_rate && !hub_has_passive() ? hrlog_next_ms(now, rtc_read(), hr_interval()) : UINT32_MAX,
-		power_off_wrist_next_ms(now),
+		probing ? UINT32_MAX : power_off_wrist_next_ms(now),
 		probe_next_ms(now),
 		setting_get(SETTING_OFF_WRIST) ? wear_next_ms() : UINT32_MAX,
 		power_policy_key_next_ms(&key_state),
