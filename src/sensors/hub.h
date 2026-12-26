@@ -50,6 +50,7 @@ bool hub_tilted(void);
 uint32_t hub_tilts(void);
 bool hub_tilt_while_awake(void);
 bool hub_has_accel(void);
+bool hub_has_accel_asleep(void);
 bool hub_accel(int16_t accel[3]);
 /* Whether the hub's own sensor finds the watch worn: 1 on the wrist, 0
  * off it, -1 without such a sensor or a reading yet. */

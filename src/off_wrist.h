@@ -118,8 +118,8 @@ bool off_wrist_wake_worn(const struct off_wrist *state, const char *cause, uint3
 /* When to take an accelerometer sample asleep, apart from the state. */
 struct off_wrist_probe {
 	enum off_wrist_state state;
-	/* Asleep, enabled, with an accelerometer, off the charger and with
-	 * the display not lent. */
+	/* Asleep, enabled, with an accelerometer, off the charger, with the
+	 * display not lent and the wear sensor not sure that it is off. */
 	bool allowed;
 	/* The always-on face is up: a sample on its minute wake. */
 	bool ambient;

@@ -942,6 +942,7 @@ const struct hub_driver hub_xpro = {
 	.tilt_on = xpro_tilt_on,
 	.accel_on = xpro_accel_on,
 	.accel = xpro_accel,
+	.no_accel_asleep = true,
 	.compass_on = xpro_compass_on,
 	.heading = xpro_heading,
 	.gps_on = xpro_gps_on,

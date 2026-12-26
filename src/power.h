@@ -75,6 +75,8 @@ void power_cinema_set(bool on);
  * pass. Asleep off the wrist the always-on face is off, but on the
  * charger the nightstand's follows its own setting. */
 enum off_wrist_state power_off_wrist_state(void);
+/* The wear sensor is sure that it is off. */
+bool power_off_wrist_is_hw_off(uint32_t now);
 uint32_t power_off_wrist_get_idle_ms(uint32_t now);
 void power_off_wrist_activity(const char *cause, uint32_t now);
 void power_off_wrist_tilt(uint32_t now);

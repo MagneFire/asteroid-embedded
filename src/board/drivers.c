@@ -330,6 +330,11 @@ bool hub_has_accel(void)
 	return HUB(accel);
 }
 
+bool hub_has_accel_asleep(void)
+{
+	return HUB(accel) && !board->hub->no_accel_asleep;
+}
+
 bool hub_accel(int16_t v[3])
 {
 	return HUB(accel) && board->hub->accel(v);

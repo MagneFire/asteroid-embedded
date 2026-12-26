@@ -172,6 +172,8 @@ struct hub_driver {
 	bool own_display;
 	/* Tilt has to stay on while awake, to tell lowers from raises. */
 	bool tilt_while_awake;
+	/* The accelerometer has no samples while the watch is asleep. */
+	bool no_accel_asleep;
 };
 
 /* A fuel gauge read by the AP, for a charger that does not measure the
