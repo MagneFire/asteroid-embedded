@@ -181,6 +181,21 @@ static void cmd_offwrist(const char *args)
 	power_off_wrist_status(console_say);
 }
 
+/* nightstand timeout <s>: how long an OLED panel shows the always-on face
+ * on the charger, for testing. */
+static void cmd_nightstand(const char *args)
+{
+	const char *rest = args + 7;
+	uint32_t limit_ms;
+	if (strncmp(args, "timeout", 7) || *rest != ' ' || !parse_secs(&rest, &limit_ms) ||
+	    !limit_ms || *console_skip_spaces(rest)) {
+		console_say("usage: nightstand timeout <s, 1 or more>\n");
+		return;
+	}
+	power_set_charger_aod_ms(limit_ms);
+	console_say("nightstand: display off after %lu s\n", limit_ms / 1000);
+}
+
 static void cmd_rtc(const char *args)
 {
 	uint32_t v;
@@ -207,6 +222,7 @@ const struct console_command power_commands[] = {
 	{ "cinema", "[on|off]", cmd_cinema },
 	{ "offwrist", "[auto|active|idle|deep | force <state> | timeout <idle s> [deep s]]",
 	  cmd_offwrist },
+	{ "nightstand", "timeout <s>", cmd_nightstand },
 	{ "set", "[name [value]]", cmd_set },
 	{ "rtc", "[seconds]", cmd_rtc },
 	{ 0 },

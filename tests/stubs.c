@@ -368,6 +368,11 @@ void power_off_wrist_timeouts(uint32_t idle_ms, uint32_t deep_ms)
 	wrist_deep_stub = deep_ms;
 }
 
+void power_set_charger_aod_ms(uint32_t limit_ms)
+{
+	(void)limit_ms;
+}
+
 int32_t power_tilt_light_seen(struct tilt_light *b)
 {
 	*b = (struct tilt_light){ 0 };

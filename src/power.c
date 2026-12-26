@@ -37,6 +37,7 @@ static bool have_display, have_ui, have_hub;
 static struct power_policy policy = { .awake = true };
 static struct nightstand stand;
 static struct charger_aod charger_aod;
+static uint32_t charger_aod_limit_ms = CHARGER_AOD_MS;
 static enum screen_state screen;
 static uint32_t ambient_minute, asleep_t, asleep_ms, wakeups, hub_ambient_t, idle_us;
 #if UI_LAYER_SIZE
@@ -329,7 +330,12 @@ void power_off_wrist_timeouts(uint32_t idle_ms, uint32_t deep_ms)
 /* An LCD panel does not burn in. */
 static uint32_t charger_aod_ms(void)
 {
-	return board->panel.lcd ? UINT32_MAX : CHARGER_AOD_MS;
+	return board->panel.lcd ? UINT32_MAX : charger_aod_limit_ms;
+}
+
+void power_set_charger_aod_ms(uint32_t limit_ms)
+{
+	charger_aod_limit_ms = limit_ms;
 }
 
 static bool aod_wanted(bool nightstand)

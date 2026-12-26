@@ -80,6 +80,12 @@ int main(void)
 	CHECK(!strcmp(run("offwrist timeout 20000"),
 		      "off-wrist: forced -1 idle 20000000 deep 20000000\n"));
 
+	CHECK(!strcmp(run("nightstand timeout 2"), "nightstand: display off after 2 s\n"));
+	CHECK(strstr(run("nightstand"), "usage: nightstand timeout"));
+	CHECK(strstr(run("nightstand timeout"), "usage: nightstand timeout"));
+	CHECK(strstr(run("nightstand timeout 0"), "usage: nightstand timeout"));
+	CHECK(strstr(run("nightstand timeout 2 3"), "usage: nightstand timeout"));
+
 	CHECK(!strcmp(run("notify"), "test 1\n"));
 	CHECK(strstr(stub_notify, "<id>-1</id>") &&
 	      strstr(stub_notify, "<bo>Test notification 1</bo>"));

@@ -87,4 +87,5 @@ uint32_t power_off_wrist_next_ms(uint32_t now);
 void power_off_wrist_status(say_fn say);
 void power_off_wrist_force(enum off_wrist_state state);
 void power_off_wrist_timeouts(uint32_t idle_ms, uint32_t deep_ms);
+void power_set_charger_aod_ms(uint32_t limit_ms);
 #endif
