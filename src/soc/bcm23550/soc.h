@@ -267,7 +267,7 @@ void bcmpmu_otg_rest(bool rest);
 /* `usb otg [auto|on]`. */
 void bcmpmu_otg_command(const char *args, say_fn say);
 void bcmpmu_vbus_irq_init(void);
-bool bcmpmu_take_vbus_irq(void);
+bool bcmpmu_take_vbus_irq(void) __attribute__((warn_unused_result));
 void bcmpmu_set_charger_cb(void (*fn)(uint8_t int1, uint8_t int2, uint8_t int3, uint8_t int4));
 
 /* u-boot left the panel showing its picture, set up as the display

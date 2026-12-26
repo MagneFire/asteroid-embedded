@@ -236,7 +236,7 @@ void main(uint32_t machtype, const void *fdt)
 	if (have_display)
 		fbcon_set_overlay(true);
 	uint32_t key_edge_ms = 0;
-	(void)power_take_key_irq(&key_edge_ms);
+	(void)!power_take_key_irq(&key_edge_ms);
 	for (;;) {
 		sched_begin();
 		lag_mark(LAG_START);

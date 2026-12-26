@@ -578,7 +578,7 @@ static void test_queue(void)
 	CHECK(pad_is_select && sent(5, 0));
 
 	/* Not used again, and all is drawn again. */
-	display_take_lost();
+	(void)!display_take_lost();
 	failing = 5;
 	noise();
 	draw(0, 0, WIDTH, HEIGHT);
