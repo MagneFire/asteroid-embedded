@@ -98,6 +98,10 @@ struct hub_driver {
 	void (*sync_steps_today)(uint32_t steps);
 	/* Sends the steps it holds back now. */
 	void (*flush_steps)(void);
+	/* See hub_holds_steps. */
+	bool (*holds_steps)(void);
+	/* See hub_late_steps. */
+	uint32_t (*late_steps)(void);
 	bool (*activity)(uint32_t counts[2]);
 	void (*profile)(const struct hub_profile *profile);
 	void (*heart_rate_on)(bool on);

@@ -120,6 +120,43 @@ static uint32_t idle_after(const struct off_wrist *s, uint32_t idle_ms)
 								    idle_ms;
 }
 
+static uint32_t state_next_ms(const struct off_wrist *wrist, uint32_t now, uint32_t idle_ms,
+			      uint32_t deep_ms)
+{
+	if (wrist->state == OFF_WRIST_DEEP)
+		return UINT32_MAX;
+	if (wrist->sensor_worn == 1)
+		return wrist->state == OFF_WRIST_ACTIVE ? left(wrist->still_since, deep_ms, now) :
+							  UINT32_MAX;
+	uint32_t next = left(wrist->still_since,
+			     wrist->state == OFF_WRIST_IDLE ? deep_ms : idle_after(wrist, idle_ms),
+			     now);
+	if (wrist->state == OFF_WRIST_ACTIVE && wrist->sensor_worn == 0) {
+		uint32_t hw = left(wrist->hw_since, OFF_WRIST_HW_MS, now);
+		if (hw < next)
+			next = hw;
+	}
+	return next;
+}
+
+static bool steps_asked(const struct off_wrist *wrist, uint32_t now)
+{
+	return wrist->steps_asked && now - wrist->steps_asked_t < 2 * OFF_WRIST_STEPS_MS;
+}
+
+static bool steps_known(const struct off_wrist *wrist, uint32_t now)
+{
+	return !wrist->steps_held ||
+	       (steps_asked(wrist, now) && now - wrist->steps_asked_t >= OFF_WRIST_STEPS_MS);
+}
+
+bool off_wrist_ask_steps(struct off_wrist *wrist)
+{
+	bool ask = wrist->ask_steps;
+	wrist->ask_steps = false;
+	return ask;
+}
+
 /* Only activity brings the state down, so a still time past the clock's
  * wrap does not end a deep one. A deep time before the idle one is the
  * idle one. */
@@ -143,29 +180,34 @@ enum off_wrist_state off_wrist_step(struct off_wrist *s, bool enabled, bool awak
 		if (want < OFF_WRIST_IDLE && hw_off(s, now))
 			want = OFF_WRIST_IDLE;
 	}
-	if (want > s->state)
+	if (want > s->state && steps_known(s, now))
 		s->state = want;
+	if (s->steps_held && !steps_asked(s, now) &&
+	    state_next_ms(s, now, idle_ms, deep_ms) <= OFF_WRIST_STEPS_MS) {
+		s->ask_steps = s->steps_asked = true;
+		s->steps_asked_t = now;
+	}
 	return s->state;
 }
 
 uint32_t off_wrist_next_ms(const struct off_wrist *s, bool enabled, bool awake, bool charging,
 			   uint32_t now, uint32_t idle_ms, uint32_t deep_ms)
 {
-	if (!enabled || awake || charging || s->state == OFF_WRIST_DEEP)
+	if (!enabled || awake || charging)
 		return UINT32_MAX;
-	if (deep_ms < idle_ms)
-		deep_ms = idle_ms;
-	if (s->sensor_worn == 1)
-		return s->state == OFF_WRIST_ACTIVE ? left(s->still_since, deep_ms, now) :
-						      UINT32_MAX;
-	uint32_t next = left(s->still_since,
-			     s->state == OFF_WRIST_IDLE ? deep_ms : idle_after(s, idle_ms), now);
-	if (s->state == OFF_WRIST_ACTIVE && s->sensor_worn == 0) {
-		uint32_t hw = left(s->hw_since, OFF_WRIST_HW_MS, now);
-		if (hw < next)
-			next = hw;
+	uint32_t next = state_next_ms(s, now, idle_ms, deep_ms < idle_ms ? idle_ms : deep_ms);
+	if (!s->steps_held || next == UINT32_MAX)
+		return next;
+	uint32_t wait = 1;
+	if (steps_asked(s, now)) {
+		wait = left(s->steps_asked_t, 2 * OFF_WRIST_STEPS_MS, now);
+		if (next < wait) {
+			uint32_t answer = left(s->steps_asked_t, OFF_WRIST_STEPS_MS, now);
+			return next > answer ? next : answer;
+		}
 	}
-	return next;
+	uint32_t ask = next > OFF_WRIST_STEPS_MS ? next - OFF_WRIST_STEPS_MS : 1;
+	return ask > wait ? ask : wait;
 }
 
 bool off_wrist_probe_due(const struct off_wrist_probe *p, uint32_t now)

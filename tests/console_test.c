@@ -287,6 +287,9 @@ int main(void)
 	      !strcmp(stub_hub_option, "steps_threshold") && stub_hub_option_v == 80);
 	CHECK(strstr(run("hub steps threshold 5"), "usage: hub steps") && stub_hub_option_v == 80);
 	CHECK(strstr(run("hub steps fast"), "usage: hub steps"));
+	CHECK(strstr(run("hub steps samples"), "by samples: set") &&
+	      !strcmp(stub_hub_option, "steps_library") && !stub_hub_option_v);
+	CHECK(strstr(run("hub steps hub"), "by the hub: set") && stub_hub_option_v == 1);
 
 	printf("console_test: %s\n", stub_failures ? "FAILED" : "ok");
 	return stub_failures != 0;

@@ -46,7 +46,7 @@ static struct days {
 	uint32_t steps[STEPS_DAYS];
 } days;
 
-static uint32_t last = HUB_NONE, measured_base[2];
+static uint32_t last = HUB_NONE, last_late, measured_base[2];
 static bool measured_based;
 static bool ready, changed;
 static uint32_t window_steps, window_start, window_prev;
@@ -164,8 +164,10 @@ bool steps_poll(void)
 	if (count != HUB_NONE) {
 		bool counting = last != HUB_NONE && count >= last;
 		uint32_t add = counting ? count - last : count;
+		uint32_t late = hub_late_steps();
 		last = count;
-		time_run(counting ? add : 0, counting);
+		time_run(counting ? add - (late - last_late) : 0, counting);
+		last_late = late;
 		if (add) {
 			now_state.total += add;
 			changed = true;

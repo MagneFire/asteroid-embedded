@@ -254,6 +254,16 @@ void hub_flush_steps(void)
 		board->hub->flush_steps();
 }
 
+bool hub_holds_steps(void)
+{
+	return HUB(holds_steps) && board->hub->holds_steps();
+}
+
+uint32_t hub_late_steps(void)
+{
+	return HUB(late_steps) ? board->hub->late_steps() : 0;
+}
+
 void hub_sync_steps_today(uint32_t steps)
 {
 	if (HUB(sync_steps_today))

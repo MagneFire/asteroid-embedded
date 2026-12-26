@@ -480,6 +480,47 @@ static void probe_wait(void)
 	CHECK(off_wrist_probe_wait_ms(t, t + OFF_WRIST_PROBE_WAIT_MS) == 1);
 }
 
+static void steps_held(void)
+{
+	struct off_wrist wrist;
+	off_wrist_init(&wrist, 0);
+	wrist.steps_held = true;
+	uint32_t ask = IDLE - OFF_WRIST_STEPS_MS;
+	CHECK(next(&wrist, 0) == ask);
+	CHECK(asleep(&wrist, ask - 1) == OFF_WRIST_ACTIVE && !off_wrist_ask_steps(&wrist));
+	CHECK(asleep(&wrist, ask) == OFF_WRIST_ACTIVE && off_wrist_ask_steps(&wrist));
+	CHECK(!off_wrist_ask_steps(&wrist) && next(&wrist, ask) == OFF_WRIST_STEPS_MS);
+	/* Steps start the time over, and it is asked again before the next state. */
+	off_wrist_steps(&wrist, 10, ask + 100);
+	off_wrist_steps(&wrist, 11, ask + 100);
+	CHECK(asleep(&wrist, IDLE) == OFF_WRIST_ACTIVE && !off_wrist_ask_steps(&wrist));
+	CHECK(next(&wrist, IDLE) == IDLE + ask + 100 - IDLE - OFF_WRIST_STEPS_MS);
+	uint32_t second = 2 * ask + 100;
+	CHECK(asleep(&wrist, second) == OFF_WRIST_ACTIVE && off_wrist_ask_steps(&wrist));
+	uint32_t idle = second + OFF_WRIST_STEPS_MS;
+	CHECK(asleep(&wrist, idle) == OFF_WRIST_IDLE && !off_wrist_ask_steps(&wrist));
+	CHECK(next(&wrist, idle) == DEEP - IDLE - OFF_WRIST_STEPS_MS);
+
+	/* A pass that comes late asks first and waits for the answer. */
+	off_wrist_init(&wrist, 0);
+	wrist.steps_held = true;
+	CHECK(next(&wrist, DEEP) == 1);
+	CHECK(asleep(&wrist, DEEP) == OFF_WRIST_ACTIVE && off_wrist_ask_steps(&wrist));
+	CHECK(next(&wrist, DEEP) == OFF_WRIST_STEPS_MS);
+	CHECK(asleep(&wrist, DEEP + OFF_WRIST_STEPS_MS) == OFF_WRIST_DEEP);
+	CHECK(next(&wrist, DEEP + OFF_WRIST_STEPS_MS) == UINT32_MAX);
+
+	/* As does one without skin contact. */
+	off_wrist_init(&wrist, 0);
+	wrist.steps_held = true;
+	off_wrist_no_contact(&wrist, 0);
+	uint32_t late = 2 * OFF_WRIST_NO_CONTACT_MS;
+	CHECK(asleep(&wrist, late) == OFF_WRIST_ACTIVE && off_wrist_ask_steps(&wrist));
+	off_wrist_steps(&wrist, 1, late);
+	off_wrist_steps(&wrist, 2, late + 50);
+	CHECK(asleep(&wrist, late + OFF_WRIST_STEPS_MS) == OFF_WRIST_ACTIVE);
+}
+
 int main(void)
 {
 	tiers();
@@ -499,6 +540,7 @@ int main(void)
 	probe_wait();
 	first_sample();
 	wake_worn();
+	steps_held();
 	if (failures)
 		return 1;
 	puts("off_wrist_test: ok");

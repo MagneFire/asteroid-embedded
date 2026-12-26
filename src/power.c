@@ -261,8 +261,11 @@ static const char *wrist_held(bool enabled)
 static enum off_wrist_state wrist_step(uint32_t now)
 {
 	bool enabled = wrist_enabled();
+	wrist.steps_held = have_hub && hub_holds_steps();
 	off_wrist_step(&wrist, enabled, wrist_awake(), batt_cable(), now, wrist_idle_ms,
 		       wrist_deep_ms);
+	if (off_wrist_ask_steps(&wrist))
+		hub_flush_steps();
 	const char *held = wrist_held(enabled);
 	wrist_log(held ? held : "worn");
 	return power_off_wrist_state();

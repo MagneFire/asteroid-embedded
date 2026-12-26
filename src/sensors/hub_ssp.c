@@ -1,6 +1,7 @@
 /* rinato's sensor hub, a microcontroller on SPI. */
 #include <string.h>
 #include "asteroid.h"
+#include "off_wrist.h"
 #include "sched.h"
 #include "sensors/hub.h"
 #include "sensors/pedometer.h"
@@ -43,6 +44,12 @@
 #define BPM_MIN         30
 #define BPM_MAX         240
 #define SAMPLE_BYTES    12
+#define LIBRARY_FAILS   3
+#define REPORT_MS       5000
+#define REPORT_OFF_MS   300
+/* More steps than this in a report are a misread one. */
+#define STEPS_PER_S 5
+#define STEPS_SPARE 50
 
 enum hub_state {
 	H_OFF,
@@ -77,6 +84,8 @@ enum op {
 	OP_ACCEL,
 	OP_HR,
 	OP_PICKUP,
+	OP_REPORT,
+	OP_LIBRARY,
 	OP_NONE
 };
 
@@ -95,7 +104,7 @@ struct stream {
 struct told {
 	int asleep, suspended; /* -1 unknown */
 	struct stream accel, heart_rate;
-	bool pickup;
+	bool pickup, library;
 };
 
 static const struct told told_nothing = { .asleep = -1, .suspended = -1 };
@@ -115,12 +124,23 @@ static bool low, low_served;
 static unsigned tries, fails, debug_lines;
 static uint8_t frame[PIECE];
 
-static bool asleep, steps_off, accel_wanted, tilt_wanted, hr_wanted, hr_refused, hr_powered;
+static bool asleep, off_wrist, steps_off, accel_wanted, tilt_wanted, hr_wanted, hr_refused,
+	hr_powered;
 static uint32_t hr_power_t, pickup_t;
 static bool pickup_fired, pickup_refused;
 static unsigned pickup_fails;
 static bool raise_here, suspend_too;
 static uint32_t hold_asleep_ms = STEPS_ASLEEP_MS, turnaround_us = 200;
+
+/* The hub's step library. While it counts, our own steps are left out. */
+static struct {
+	bool wanted, refused, counts;
+	bool ask, waiting, answered, behind;
+	unsigned fails;
+	uint32_t asked_t, report_t;
+} library = { .wanted = true };
+
+static uint32_t steps_counted, steps_late;
 
 static int16_t cal[2][3];
 static struct pedometer pedo;
@@ -136,7 +156,7 @@ static uint32_t scanned, firmware;
 static struct {
 	uint32_t sent, timeouts, frames, bad, resets, restarts, samples, gaps, pickups, raises,
 		heart_rates;
-	uint32_t stuck;
+	uint32_t stuck, reports, reports_refused;
 } count;
 
 static void wake(void)
@@ -174,8 +194,88 @@ static void stream_ended(void)
 	have_sample = have_accel = false;
 }
 
+static bool library_on(void)
+{
+	return library.wanted && !library.refused && !steps_off;
+}
+
+static void library_request(void)
+{
+	if (told.library && !library.waiting)
+		library.ask = true;
+}
+
+static void library_stopped(void)
+{
+	/* A walk begun before this is in the library's count. */
+	if (library.counts)
+		pedometer_gap(&pedo, STOPPED_MS);
+	library.counts = library.ask = library.waiting = library.answered = false;
+}
+
+static void library_failed(const char *why)
+{
+	if (++library.fails < LIBRARY_FAILS)
+		return;
+	log_printf("ssp: step library %s, counting from samples\n", why);
+	library.refused = true;
+	library_stopped();
+}
+
+static void library_forget(void)
+{
+	bool starting = told.library || (m_state != M_IDLE && cur.op == OP_LIBRARY);
+	if (library.counts)
+		log_printf("ssp: step library stopped, steps since its last report are lost\n");
+	if (starting && !library.answered && library_on())
+		library_failed("stops the hub");
+	library_stopped();
+}
+
+static void library_report(const struct ssp_packet *packet, uint32_t now)
+{
+	uint32_t steps = ssp_lib_steps(packet);
+	if (!told.library)
+		return;
+	uint32_t max = (now - library.report_t) / 1000 * STEPS_PER_S + STEPS_SPARE;
+	if (steps > max) {
+		if (count.reports_refused++ < 10)
+			log_printf("ssp: report of %lu steps left out\n", steps);
+		return;
+	}
+	count.reports++;
+	library.report_t = now;
+	library.fails = 0;
+	if (library.counts) {
+		steps_counted += steps;
+		if (library.behind)
+			steps_late += steps;
+	}
+	if (packet->reply && !asleep)
+		library.behind = false;
+	if (!library.waiting)
+		return;
+	library.waiting = false;
+	library.answered = true;
+	/* Changed only here, as a report ends what the library has counted. */
+	if (library_on())
+		library.counts = true;
+	else
+		library_stopped();
+}
+
+static void library_side(uint32_t now)
+{
+	if (!library.waiting || now - library.asked_t < REPORT_MS)
+		return;
+	library.waiting = false;
+	library.ask = true;
+	library_failed("doesn't answer");
+}
+
 static void forget(void)
 {
+	library_forget();
 	gpio_set(PINS.dn_int, 1);
 	m_state = M_IDLE;
 	have_late = pickup_fired = pickup_refused = false;
@@ -218,7 +318,8 @@ static bool raise_streams(void)
 static struct stream accel_stream(void)
 {
 	struct stream s = { .delay_ms = ACCEL_MS };
-	s.on = scanned_has(SSP_ACCEL) && (accel_wanted || !steps_off || raise_streams());
+	s.on = scanned_has(SSP_ACCEL) &&
+	       (accel_wanted || (!steps_off && !library.counts) || raise_streams());
 	if (!s.on || accel_wanted)
 		return s;
 	if (raise_streams())
@@ -246,7 +347,7 @@ static bool same(const struct stream *a, const struct stream *b)
 
 static bool pickup_wanted(void)
 {
-	return tilt_wanted && !raise_here && !pickup_refused;
+	return (tilt_wanted || off_wrist) && !raise_here && !pickup_refused;
 }
 
 static enum op choose(uint32_t now)
@@ -268,6 +369,10 @@ static enum op choose(uint32_t now)
 		return OP_PICKUP;
 	if (!told.pickup && pickup_wanted() && now - pickup_t >= REARM_MS)
 		return OP_PICKUP;
+	if (told.library && library.ask)
+		return OP_REPORT;
+	if (told.library ? !library_on() && !library.waiting : library_on())
+		return OP_LIBRARY;
 	if (told.suspended != (int)(asleep && suspend_too))
 		return OP_SUSPEND;
 	return OP_NONE;
@@ -359,6 +464,27 @@ static void compose(struct msg *m, enum op op, uint32_t now)
 		m->len = (uint16_t)ssp_instruction(m->buf, SSP_LIB_MOTION, none, sizeof none);
 		break;
 	}
+	case OP_REPORT: {
+		static const uint8_t read_now[] = { SSP_LIB_STEPS, 1, 0 };
+		m->cmd = SSP_LIBRARY_DATA;
+		m->len = sizeof read_now;
+		memcpy(m->buf, read_now, sizeof read_now);
+		/* The answer can be here before the hub's acknowledgement is seen. */
+		library.ask = false;
+		library.waiting = true;
+		library.asked_t = now;
+		break;
+	}
+	case OP_LIBRARY: {
+		/* The height, weight and gender that the stock firmware sends. */
+		static const uint8_t start[] = { SSP_LIB_STEPS, 170, 60, 1 };
+		static const uint8_t stop[] = { SSP_LIB_STEPS, 0, 0, 0 };
+		telling.library = !told.library;
+		m->cmd = telling.library ? SSP_LIBRARY_ADD : SSP_LIBRARY_REMOVE;
+		m->len = sizeof start;
+		memcpy(m->buf, telling.library ? start : stop, sizeof start);
+		break;
+	}
 	case OP_NONE:
 		break;
 	}
@@ -426,6 +552,12 @@ static void finish(bool ok, uint32_t now)
 			}
 		} else if (cur.op == OP_HR && telling.heart_rate.on) {
 			hr_refused = true;
+		} else if (cur.op == OP_LIBRARY && telling.library) {
+			library_failed("not taken");
+		} else if (cur.op == OP_REPORT && library.waiting) {
+			library.waiting = false;
+			library.ask = true;
+			library_failed("not taken");
 		}
 		if (fails >= FAILS_MAX)
 			recover(now, "no answers");
@@ -439,6 +571,11 @@ static void finish(bool ok, uint32_t now)
 	if (cur.op == OP_ACCEL && !telling.accel.on)
 		stream_ended();
 	told = telling;
+	if (cur.op == OP_LIBRARY) {
+		library_stopped();
+		library.ask = told.library;
+		library.report_t = now;
+	}
 }
 
 static void give_up(uint32_t now)
@@ -456,8 +593,11 @@ static void feed(const int16_t v[3], uint32_t period_us)
 {
 	int16_t out[RESAMPLE_MAX][3];
 	unsigned n = resample_feed(&resampler, v, period_us, out);
-	for (unsigned k = 0; k < n; k++)
-		pedometer_feed(&pedo, out[k]);
+	for (unsigned k = 0; k < n; k++) {
+		unsigned steps = pedometer_feed(&pedo, out[k]);
+		if (!library.counts)
+			steps_counted += steps;
+	}
 }
 
 static void accel_sample(const struct ssp_event *e)
@@ -504,6 +644,8 @@ static void hr_sample(const struct ssp_event *e)
 
 static void on_packet(const struct ssp_packet *packet, void *ctx)
 {
+	if (packet->library == SSP_LIB_STEPS)
+		library_report(packet, time_ms());
 	if (packet->library != SSP_LIB_MOTION)
 		return;
 	pickup_fired = true;
@@ -511,6 +653,17 @@ static void on_packet(const struct ssp_packet *packet, void *ctx)
 		count.pickups++;
 		tilt = true;
 	}
+}
+
+static bool debug_noise(const struct ssp_event *event)
+{
+	static const char *const starts[] = { "RM ", "PD", "Step=" };
+	for (unsigned i = 0; i < ARRAY_SIZE(starts); i++) {
+		size_t len = strlen(starts[i]);
+		if (event->len >= len && !memcmp(event->data, starts[i], len))
+			return true;
+	}
+	return false;
 }
 
 static void on_event(const struct ssp_event *e, void *ctx)
@@ -526,7 +679,7 @@ static void on_event(const struct ssp_event *e, void *ctx)
 		ssp_lib_parse(e->data, e->len, on_packet, NULL);
 		break;
 	case SSP_INST_DEBUG:
-		if (e->len >= 3 && !memcmp(e->data, "RM ", 3))
+		if (debug_noise(e))
 			break;
 		if (debug_lines++ < DEBUG_LINES)
 			log_printf("ssp: hub says %.*s\n", (int)e->len, (const char *)e->data);
@@ -786,6 +939,7 @@ static uint32_t next_ms(uint32_t now)
 	DUE(hub_state == H_READY && pickup_wanted() && !told.pickup &&
 		    left(pickup_t, REARM_MS, now),
 	    left(pickup_t, REARM_MS, now));
+	DUE(library.waiting, left(library.asked_t, REPORT_MS, now));
 #undef DUE
 	return next;
 }
@@ -797,6 +951,7 @@ static void step(uint32_t now)
 	up_side(now);
 	hub_side(now);
 	hr_side(now);
+	library_side(now);
 	message_side(now);
 	up_side(now);
 	if (!task_added)
@@ -868,7 +1023,23 @@ static void ssp_poll(void)
 
 static uint32_t ssp_steps(void)
 {
-	return pedo.steps;
+	return steps_counted;
+}
+
+static void ssp_flush_steps(void)
+{
+	library_request();
+	wake();
+}
+
+static bool ssp_holds_steps(void)
+{
+	return asleep && library.counts;
+}
+
+static uint32_t ssp_late_steps(void)
+{
+	return steps_late;
 }
 
 static bool ssp_tilted(void)
@@ -938,22 +1109,31 @@ static bool ssp_can_power_collapse(void)
 static void ssp_asleep(bool on)
 {
 	asleep = on;
+	if (on)
+		library.behind = true;
+	else
+		library_request();
 	step(time_ms());
 }
 
 static void ssp_device_changed(struct device_state now, struct device_state was)
 {
+	off_wrist = now.wrist >= OFF_WRIST_IDLE;
 	if (now.awake != was.awake)
 		ssp_asleep(!now.awake);
+	else if (now.wrist != was.wrist)
+		wake();
 }
 
 static void ssp_power_down(bool down)
 {
 	steps_off = down;
+	library_request();
 	wake();
 }
 
-/* smd off: raise from samples here; steps_wm: bytes held asleep; mask: tell of the suspend. */
+/* smd off: raise from samples here; steps_wm: bytes held asleep; mask: tell of the suspend;
+ * steps_library: the hub counts the steps. */
 static int ssp_option(const char *name, uint32_t v)
 {
 	if (!strcmp(name, "steps_threshold"))
@@ -970,7 +1150,12 @@ static int ssp_option(const char *name, uint32_t v)
 		suspend_too = v;
 	else if (!strcmp(name, "turnaround"))
 		turnaround_us = v;
-	else
+	else if (!strcmp(name, "steps_library")) {
+		library.wanted = v;
+		library.refused = false;
+		library.fails = 0;
+		library_request();
+	} else
 		return -1;
 	wake();
 	return 0;
@@ -982,6 +1167,14 @@ static void ssp_power_off(void)
 	if (!started || hub_state != H_READY)
 		return;
 	uint32_t t0 = time_ms();
+	if (library.counts)
+		library_request();
+	while (library.counts && (library.ask || library.waiting) && hub_state == H_READY &&
+	       time_ms() - t0 < REPORT_OFF_MS) {
+		up_side(time_ms());
+		message_side(time_ms());
+	}
+	t0 = time_ms();
 	while (m_state != M_IDLE && time_ms() - t0 < 50) {
 		up_side(time_ms());
 		message_on(time_ms());
@@ -1014,9 +1207,10 @@ static void ssp_status(say_fn say)
 	    count.gaps, accel_v[0], accel_v[1], accel_v[2], sample_t);
 	say("ssp: told asleep %d suspended %d, mask %s, steps held %lu ms asleep\n", told.asleep,
 	    told.suspended, suspend_too ? "on" : "off", hold_asleep_ms);
-	say("ssp: steps %lu, %lu rejected; tilt %s by %s, %lu pick-ups, %lu raises\n", pedo.steps,
-	    pedo.rejected, tilt_wanted ? "on" : "off",
-	    raise_here || pickup_refused ? "samples" : "the hub", count.pickups, count.raises);
+	say("ssp: steps %lu by %s, %lu rejected, %lu reports; tilt %s by %s, %lu pick-ups, %lu raises\n",
+	    steps_counted, library.counts ? "the hub" : "samples", pedo.rejected, count.reports,
+	    tilt_wanted ? "on" : "off", raise_here || pickup_refused ? "samples" : "the hub",
+	    count.pickups, count.raises);
 	say("ssp: heart rate %s, supply %s, %lu samples, %u readings, %ld bpm\n",
 	    hr_refused         ? "refused" :
 	    told.heart_rate.on ? "on" :
@@ -1028,6 +1222,9 @@ const struct hub_driver hub_ssp = {
 	.init = ssp_init,
 	.poll = ssp_poll,
 	.steps = ssp_steps,
+	.flush_steps = ssp_flush_steps,
+	.holds_steps = ssp_holds_steps,
+	.late_steps = ssp_late_steps,
 	.heart_rate_on = ssp_heart_rate_on,
 	.heart_rate = ssp_heart_rate,
 	.tilted = ssp_tilted,

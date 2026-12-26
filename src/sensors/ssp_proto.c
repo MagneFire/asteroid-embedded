@@ -224,6 +224,20 @@ void ssp_lib_parse(const uint8_t *data, unsigned len, ssp_packet_fn handle, void
 	}
 }
 
+uint32_t ssp_lib_steps(const struct ssp_packet *packet)
+{
+	const uint8_t *data = packet->data;
+	unsigned format = data[0] & STEPS_FORMAT;
+	if (format == STEPS_LONG)
+		return (uint32_t)data[10] << 16 | (uint32_t)data[11] << 8 | data[12];
+	if (format != STEPS_SLOTS)
+		return data[4];
+	uint32_t steps = 0;
+	for (unsigned end = 2 + STEPS_SLOT_SIZE; end <= packet->len; end += STEPS_SLOT_SIZE)
+		steps += (uint32_t)data[end - 2] << 8 | data[end - 1];
+	return steps;
+}
+
 bool ssp_cal_parse(const uint8_t *p, unsigned n, int16_t v[3])
 {
 	if (n < 6)

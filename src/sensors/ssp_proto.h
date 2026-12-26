@@ -19,6 +19,7 @@
 #define SSP_CHANGE_DELAY    0xa4
 #define SSP_LIBRARY_ADD     0xb1
 #define SSP_LIBRARY_REMOVE  0xb2
+#define SSP_LIBRARY_DATA    0xb8
 #define SSP_SET_GYRO_CAL    0xcd
 #define SSP_SET_ACCEL_CAL   0xce
 #define SSP_AP_SHUTDOWN     0xd0
@@ -89,5 +90,7 @@ void ssp_accel_mg(const uint8_t *data, int16_t accel[3]);
 int ssp_hrm_bpm(const uint8_t *data);
 /* A library event holds packets in a row, without a length for each. */
 void ssp_lib_parse(const uint8_t *data, unsigned len, ssp_packet_fn handle, void *ctx);
+/* The steps since the report before. */
+uint32_t ssp_lib_steps(const struct ssp_packet *packet);
 bool ssp_cal_parse(const uint8_t *data, unsigned len, int16_t accel[3]);
 #endif

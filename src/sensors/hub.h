@@ -29,6 +29,10 @@ bool hub_has_passive(void);
 uint32_t hub_steps_today(void);
 void hub_sync_steps_today(uint32_t steps);
 void hub_flush_steps(void);
+/* Whether steps can be missing until hub_flush_steps is answered. */
+bool hub_holds_steps(void);
+/* How many of hub_steps were held back, their time is not known. */
+uint32_t hub_late_steps(void);
 bool hub_has_timepiece(void);
 bool hub_has_screen(void);
 bool hub_timepiece(void);

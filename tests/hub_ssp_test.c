@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include "check.h"
+#include "off_wrist.h"
 #include "sensors/hub_ssp.c"
 
 static const struct board fake = { .name = "fake",
@@ -39,6 +40,12 @@ static struct {
 	unsigned log_n;
 	uint8_t queue[64];
 	unsigned queue_n;
+
+	/* The step library: held is what its next report has. */
+	bool mute;
+	uint8_t cmd, start[4], read_now[3];
+	uint32_t held;
+	unsigned starts, stops;
 } hub;
 
 uint32_t time_us(void)
@@ -93,7 +100,7 @@ void gpio_set(unsigned n, unsigned v)
 		return;
 	unsigned len = hub.header[1];
 	uint8_t reply[4] = { 0 };
-	uint8_t cmd = hub.header[0];
+	uint8_t cmd = hub.cmd = hub.header[0];
 	hub.header[0] = 0;
 	if (!len || cmd == hub.refuses)
 		return;
@@ -113,6 +120,40 @@ void gpio_set(unsigned n, unsigned v)
 	}
 	ask(hub.header[3], reply, len > 4 ? 0 : len);
 	hub.head[2] = (uint8_t)len;
+}
+
+static unsigned put_steps(uint8_t *data, uint32_t steps, bool reply)
+{
+	unsigned head = reply ? 7 : 6;
+	memset(data, 0, head + 33);
+	data[0] = SSP_INST_LIBRARY;
+	data[1] = (uint8_t)(head - 3 + 33);
+	data[3] = 1;
+	data[4] = reply ? 3 : 1;
+	data[5] = SSP_LIB_STEPS;
+	data[head - 1] = reply ? 1 : 3;
+	data[head] = 0x80;
+	data[head + 10] = (uint8_t)(steps >> 16);
+	data[head + 11] = (uint8_t)(steps >> 8);
+	data[head + 12] = (uint8_t)steps;
+	return head + 33;
+}
+
+static void library_told(void)
+{
+	bool steps = hub.got[0] == SSP_LIB_STEPS;
+	if (hub.cmd == SSP_LIBRARY_ADD && steps) {
+		hub.starts++;
+		memcpy(hub.start, hub.got, sizeof hub.start);
+	} else if (hub.cmd == SSP_LIBRARY_REMOVE && steps) {
+		hub.stops++;
+	} else if (hub.cmd == SSP_LIBRARY_DATA) {
+		memcpy(hub.read_now, hub.got, sizeof hub.read_now);
+		if (hub.mute)
+			return;
+		hub.queue_n = put_steps(hub.queue, hub.held, true);
+		hub.held = 0;
+	}
 }
 
 int spi_init(unsigned port, const uint8_t pins[3], unsigned func, unsigned mode, uint32_t hz)
@@ -151,6 +192,8 @@ int spi_xfer(unsigned port, const uint8_t *tx, uint8_t *rx, unsigned n)
 		hub.off += n;
 		if (hub.off >= len)
 			hub.next = R_HEADER;
+		if (hub.off >= len && tx)
+			library_told();
 		if (hub.off >= len && hub.queue_n) {
 			unsigned queued = hub.queue_n;
 			hub.queue_n = 0;
@@ -265,9 +308,10 @@ static void send_frame(const uint8_t *p, unsigned n)
 static void setup_runs(void)
 {
 	static const uint8_t boot[] = { SSP_INST_RESET };
-	static const uint8_t want[] = { 0x0f, 0xf1, 0xfd, 0xf4, 0xf0, 0xdc,
-					0xcd, 0xce, 0xdb, 0xd1, 0xa1, 0xd3 };
+	static const uint8_t want[] = { 0x0f, 0xf1, 0xfd, 0xf4, 0xf0, 0xdc, 0xcd,
+					0xce, 0xdb, 0xd1, 0xa1, 0xb1, 0xb8, 0xd3 };
 	hub.gap_min = UINT32_MAX;
+	hub.mute = true;
 	level[7] = level[9] = level[8] = 1;
 	CHECK(hub_ssp.init() && !supply);
 	CHECK(!hub_ssp.can_power_collapse());
@@ -279,10 +323,45 @@ static void setup_runs(void)
 	run(2000);
 	CHECK(hub_state == H_READY && hub_ssp.can_power_collapse());
 	CHECK(told_in_order(want, sizeof want));
-	/* The last payload: the accelerometer at 40 ms, held for 1 s. */
-	static const uint8_t accel[] = { 0, 40, 0, 0, 0, 0xe8, 3, 0, 0, 2, 0 };
-	CHECK(!memcmp(hub.got, accel, sizeof accel));
-	CHECK(!sched_armed);
+}
+
+static void walk(unsigned steps)
+{
+	static uint32_t hub_ms = 100000;
+	for (unsigned frame_index = 0; frame_index < steps * 480 / 400; frame_index++) {
+		uint8_t data[120];
+		unsigned len = 0;
+		for (unsigned i = 0; i < 10; i++, hub_ms += 40)
+			len += put_accel(data + len, 0, 0, hub_ms % 480 < 240 ? 1300 : 700, hub_ms);
+		send_frame(data, len);
+	}
+}
+
+static void library_by_default(void)
+{
+	/* Samples count until its first report, also when that has to be asked for again. */
+	static const uint8_t again[] = { SSP_LIBRARY_DATA, SSP_SENSOR_REMOVE };
+	CHECK(told.library && told.accel.on && !library.counts);
+	walk(30);
+	uint32_t ours = hub_ssp.steps();
+	CHECKF(ours >= 27 && ours <= 32, "%u steps before the first report", ours);
+	hub.mute = false;
+	hub.held = 30;
+	hub.log_n = 0;
+	run(REPORT_MS);
+	CHECK(told_in_order(again, sizeof again));
+	CHECK(library.counts && !told.accel.on && hub_ssp.steps() == ours && !sched_armed);
+	hub.held = 12;
+	hub_ssp.flush_steps();
+	run(100);
+	CHECK(hub_ssp.steps() == ours + 12);
+
+	static const uint8_t off[] = { SSP_LIBRARY_DATA, SSP_SENSOR_ADD, SSP_LIBRARY_REMOVE };
+	hub.log_n = 0;
+	hub_ssp.option("steps_library", 0);
+	run(100);
+	CHECK(told_in_order(off, sizeof off) && told.accel.on);
+	CHECK(!library.counts && !sched_armed);
 }
 
 static void tell_asleep(bool asleep)
@@ -296,6 +375,8 @@ static void sleeps_and_wakes(void)
 {
 	static const uint8_t down[] = { 0xd2, 0xa4 }, up[] = { 0xd1, 0xa4 };
 	static const uint8_t held[] = { 0, 80, 0, 0, 0, 0x10, 0x27, 0, 0, 2, 0 };
+	/* At 40 ms, held for 1 s. */
+	static const uint8_t awake[] = { 0, 40, 0, 0, 0, 0xe8, 3, 0, 0, 2, 0 };
 	hub.log_n = 0;
 	tell_asleep(true);
 	run(100);
@@ -304,7 +385,7 @@ static void sleeps_and_wakes(void)
 	hub.log_n = 0;
 	tell_asleep(false);
 	run(100);
-	CHECK(told_in_order(up, sizeof up));
+	CHECK(told_in_order(up, sizeof up) && !memcmp(hub.got, awake, sizeof awake));
 
 	static const uint8_t suspend[] = { 0xd2, 0xa4, 0xd4 }, resume[] = { 0xd3, 0xd1, 0xa4 };
 	CHECK(!hub_ssp.option("mask", 1));
@@ -451,9 +532,13 @@ static void refuses_garbage(void)
 static void skips_debug_noise(void)
 {
 	static const uint8_t noise[] = { SSP_INST_DEBUG, 5, 'R', 'M', ' ', '0', 0 };
+	static const uint8_t library_noise[] = { SSP_INST_DEBUG, 5, 'P', 'D', ':', ' ', 'R' };
+	static const uint8_t step_noise[] = { SSP_INST_DEBUG, 6, 'S', 't', 'e', 'p', '=', '1' };
 	static const uint8_t debug[] = { SSP_INST_DEBUG, 5, 'A', 'T', '-', 'S', 0 };
 	unsigned before = debug_lines;
 	send_frame(noise, sizeof noise);
+	send_frame(library_noise, sizeof library_noise);
+	send_frame(step_noise, sizeof step_noise);
 	CHECK(debug_lines == before);
 	send_frame(debug, sizeof debug);
 	CHECK(debug_lines == before + 1);
@@ -485,6 +570,32 @@ static void picks_up(void)
 	CHECK(told_in_order(off, 1));
 	send_frame(up, sizeof up);
 	CHECK(!hub_ssp.tilted());
+}
+
+static void picks_up_off_wrist(void)
+{
+	static const uint8_t up[] = { SSP_INST_LIBRARY, 4, 0, 1, 1, 8, 0 };
+	static const uint8_t add[] = { SSP_LIBRARY_ADD }, off[] = { SSP_LIBRARY_REMOVE };
+	struct device_state worn = { .screen = DEVICE_SCREEN_ON }, idle = worn, deep = worn;
+	idle.wrist = OFF_WRIST_IDLE;
+	deep.wrist = OFF_WRIST_DEEP;
+	tell_asleep(true);
+	run(50);
+	hub.log_n = 0;
+	hub_ssp.device_changed(idle, worn);
+	run(50);
+	hub_ssp.device_changed(deep, idle);
+	run(50);
+	CHECK(told_in_order(add, sizeof add) && hub.got[0] == SSP_LIB_MOTION);
+	send_frame(up, sizeof up);
+	CHECK(hub_ssp.tilted());
+	run(50);
+	hub.log_n = 0;
+	hub_ssp.device_changed(worn, deep);
+	run(50);
+	CHECK(told_in_order(off, sizeof off));
+	tell_asleep(false);
+	run(50);
 }
 
 static void pickup_refuses(void)
@@ -555,6 +666,327 @@ static void recovers(void)
 	CHECK(hub_ssp.can_power_collapse() && !sched_armed);
 }
 
+static void library_starts(void)
+{
+	static const uint8_t start[] = { SSP_LIB_STEPS, 170, 60, 1 }, read_now[] = { 3, 1, 0 };
+	static const uint8_t on[] = { SSP_LIBRARY_ADD, SSP_LIBRARY_DATA, SSP_SENSOR_REMOVE };
+	uint32_t before = hub_ssp.steps();
+	walk(30);
+	uint32_t ours = hub_ssp.steps() - before;
+	CHECKF(ours >= 27 && ours <= 32, "%u steps", ours);
+
+	/* Our samples have the steps from before its first report. */
+	before = hub_ssp.steps();
+	hub.log_n = 0;
+	hub.held = 9;
+	CHECK(!hub_ssp.option("steps_library", 1));
+	run(100);
+	CHECK(told_in_order(on, sizeof on));
+	CHECK(!memcmp(hub.start, start, sizeof start));
+	CHECK(!memcmp(hub.read_now, read_now, sizeof read_now));
+	CHECK(library.counts && !told.accel.on && hub_ssp.steps() == before);
+	CHECK(!hub_ssp.holds_steps() && hub_ssp.can_power_collapse() && !sched_armed);
+}
+
+static uint32_t report(const uint8_t *data, unsigned len)
+{
+	uint8_t event[600] = { SSP_INST_LIBRARY, (uint8_t)len, (uint8_t)(len >> 8) };
+	uint32_t before = hub_ssp.steps();
+	memcpy(event + 3, data, len);
+	send_frame(event, len + 3);
+	return hub_ssp.steps() - before;
+}
+
+static void library_reports(void)
+{
+	static const uint8_t short_one[3 + 15] = { 1, 1, 3, 2, [7] = 9 };
+	static const uint8_t short_two[3 + 15] = { 1, 1, 3, 0x42, [7] = 8 };
+	static const uint8_t short_reply[4 + 15] = { 1, 3, 3, 1, 2, [8] = 7 };
+	static const uint8_t long_one[3 + 33] = { 1, 1, 3, 0x80, [15] = 45 };
+	static const uint8_t slots[3 + 2 + 3 * 20] = { 1, 1,         3,        0xc0,
+						       3, [24] = 20, [44] = 0, [64] = 11 };
+	static const uint8_t full[3 + 2 + 20] = { 1, 1, 3, 0xc0, 21, [24] = 6 };
+	run(400000);
+	CHECK(report(short_one, sizeof short_one) == 9);
+	CHECK(report(short_two, sizeof short_two) == 8);
+	CHECK(report(short_reply, sizeof short_reply) == 7);
+	CHECK(report(long_one, sizeof long_one) == 45);
+	CHECK(report(slots, sizeof slots) == 31);
+	CHECK(report(full, sizeof full) == 6);
+	run(400000);
+	uint8_t big[4 + 2 + 21 * 20] = { 1, 3, 3, 1, 0xc0, 21 };
+	for (unsigned i = 0; i < 21; i++)
+		big[6 + 20 * i + 19] = 50;
+	big[6 + 18] = 1;
+	CHECK(report(big, sizeof big) == 21 * 50 + 256);
+
+	/* A pick-up and two reports in a frame. */
+	uint8_t mixed[4 + sizeof short_one + sizeof slots + 4] = { 1, 1, 8, 0 };
+	hub_ssp.tilt_on(true);
+	run(50);
+	memcpy(mixed + 4, short_one, sizeof short_one);
+	memcpy(mixed + 4 + sizeof short_one, slots, sizeof slots);
+	memcpy(mixed + sizeof mixed - 4, mixed, 4);
+	uint32_t pickups = count.pickups;
+	CHECK(report(mixed, sizeof mixed) == 40 && count.pickups == pickups + 2);
+	hub_ssp.tilt_on(false);
+	run(50);
+}
+
+static void library_garbage(void)
+{
+	static const uint8_t long_one[3 + 33] = { 1, 1, 3, 0x80, [15] = 45 };
+	uint32_t before = hub_ssp.steps();
+	for (unsigned len = 1; len < sizeof long_one; len++)
+		CHECK(report(long_one, len) == 0);
+	static const uint8_t huge[3 + 33] = { 1, 1, 3, 0x80, [13] = 0xff, 0xff, 0xff };
+	CHECK(report(huge, sizeof huge) == 0 && count.reports_refused == 1);
+	CHECK(report(huge, sizeof huge) == 0 && library.counts);
+
+	/* An event longer than its frame, then a good one. */
+	uint8_t cut[40];
+	uint32_t bad = count.bad;
+	put_steps(cut, 5, true);
+	send_frame(cut, 30);
+	CHECK(count.bad == bad + 1 && hub_ssp.steps() == before);
+	send_frame(cut, put_steps(cut, 5, true));
+	CHECK(hub_ssp.steps() == before + 5);
+}
+
+static void library_asked(void)
+{
+	static const uint8_t down[] = { SSP_AP_SLEEP }, now[] = { SSP_LIBRARY_DATA };
+	static const uint8_t up[] = { SSP_AP_WAKEUP, SSP_LIBRARY_DATA };
+	hub.log_n = 0;
+	tell_asleep(true);
+	run(20000);
+	CHECK(told_in_order(down, sizeof down) && hub_ssp.holds_steps());
+	CHECK(hub_ssp.can_power_collapse() && !sched_armed && !told.accel.on);
+
+	uint32_t before = hub_ssp.steps();
+	hub.held = 40;
+	hub.log_n = 0;
+	uint32_t late = hub_ssp.late_steps();
+	hub_ssp.flush_steps();
+	hub_ssp.flush_steps();
+	run(50);
+	CHECK(told_in_order(now, sizeof now) && hub_ssp.steps() == before + 40);
+	CHECK(hub_ssp.late_steps() == late + 40);
+
+	hub.held = 30;
+	hub.log_n = 0;
+	tell_asleep(false);
+	run(50);
+	CHECK(told_in_order(up, sizeof up) && hub_ssp.steps() == before + 70);
+	CHECK(!hub_ssp.holds_steps() && hub_ssp.late_steps() == late + 70);
+
+	/* An answer that got lost is asked for again. */
+	run(20000);
+	hub.mute = true;
+	hub_ssp.flush_steps();
+	run(1000);
+	hub.mute = false;
+	hub.held = 12;
+	run(REPORT_MS);
+	CHECK(library.counts && hub_ssp.steps() == before + 82);
+	CHECK(hub_ssp.late_steps() == late + 70);
+}
+
+static void library_shares_accel(void)
+{
+	uint32_t before = hub_ssp.steps();
+	tell_asleep(true);
+	hub_ssp.accel_on(true);
+	run(50);
+	CHECK(told.accel.on && !told.accel.latency_ms);
+	walk(30);
+	CHECK(hub_ssp.steps() == before);
+	hub_ssp.accel_on(false);
+	run(50);
+	CHECK(!told.accel.on);
+	hub_ssp.option("smd", 0);
+	hub_ssp.tilt_on(true);
+	run(50);
+	CHECK(told.accel.on && told.accel.latency_ms == RAISE_MS);
+	hub_ssp.tilt_on(false);
+	hub_ssp.option("smd", 1);
+	run(50);
+	CHECK(!told.accel.on);
+	tell_asleep(false);
+	run(50);
+}
+
+/* Steps taken and then none until the watch is taken to be off the wrist. */
+static enum off_wrist_state sit(struct off_wrist *wrist, uint32_t ms, unsigned *asked)
+{
+	enum off_wrist_state state = wrist->state;
+	for (uint32_t end = time_ms() + ms; (int32_t)(end - time_ms()) > 0;) {
+		uint32_t now = time_ms();
+		off_wrist_steps(wrist, hub_ssp.steps(), now);
+		wrist->steps_held = hub_ssp.holds_steps();
+		state = off_wrist_step(wrist, true, false, false, now, OFF_WRIST_STILL_MS,
+				       OFF_WRIST_DEEP_MS);
+		if (off_wrist_ask_steps(wrist)) {
+			(*asked)++;
+			hub_ssp.flush_steps();
+		}
+		run(100);
+	}
+	return state;
+}
+
+static void library_off_wrist(void)
+{
+	struct off_wrist wrist;
+	unsigned asked = 0;
+	tell_asleep(true);
+	run(50);
+	off_wrist_init(&wrist, time_ms());
+	CHECK(sit(&wrist, 60000, &asked) == OFF_WRIST_ACTIVE && !asked);
+	hub.held = 25;
+	CHECK(sit(&wrist, OFF_WRIST_STILL_MS, &asked) == OFF_WRIST_ACTIVE && asked == 1);
+	CHECK(sit(&wrist, OFF_WRIST_STILL_MS - 120000, &asked) == OFF_WRIST_ACTIVE);
+	CHECK(asked == 1);
+	CHECK(sit(&wrist, 120000, &asked) == OFF_WRIST_IDLE && asked == 2);
+	tell_asleep(false);
+	run(50);
+}
+
+static void library_hub_resets(void)
+{
+	static const uint8_t boot[] = { SSP_INST_RESET };
+	uint32_t before = hub_ssp.steps();
+	unsigned starts = hub.starts;
+	hub.held = 0;
+	hub.mute = true;
+	send_frame(boot, sizeof boot);
+	CHECK(!library.counts && hub_ssp.steps() == before);
+	run(1000);
+	CHECK(hub.starts == starts + 1 && told.accel.on && !library.counts);
+	walk(30);
+	uint32_t ours = hub_ssp.steps() - before;
+	CHECKF(ours >= 27 && ours <= 32, "%u steps after a reset", ours);
+	hub.mute = false;
+	hub.held = 30;
+	send_frame(boot, sizeof boot);
+	run(1000);
+	CHECK(library.counts && !told.accel.on && hub_ssp.steps() == before + ours);
+
+	/* One that starts the hub over each time is given up. */
+	hub.mute = true;
+	for (unsigned i = 0; i < 4; i++) {
+		send_frame(boot, sizeof boot);
+		run(1000);
+	}
+	CHECK(library.refused && told.accel.on && !told.library);
+	hub.mute = false;
+	hub_ssp.option("steps_library", 1);
+	run(100);
+	CHECK(library.counts);
+}
+
+static void library_stops(void)
+{
+	static const uint8_t off[] = { SSP_LIBRARY_DATA, SSP_SENSOR_ADD, SSP_LIBRARY_REMOVE };
+	run(20000);
+	uint32_t before = hub_ssp.steps();
+	hub.held = 22;
+	hub.log_n = 0;
+	hub_ssp.option("steps_library", 0);
+	run(100);
+	CHECK(told_in_order(off, sizeof off));
+	CHECK(hub_ssp.steps() == before + 22 && !library.counts && told.accel.on);
+	uint8_t late_report[40];
+	send_frame(late_report, put_steps(late_report, 5, false));
+	CHECK(hub_ssp.steps() == before + 22);
+
+	/* Back and forth: only what the library held is added, once. */
+	for (unsigned i = 0; i < 6; i++) {
+		hub.held = 10;
+		hub_ssp.option("steps_library", i % 2 == 0);
+		run(i % 3 ? 100 : 3);
+	}
+	run(20000);
+	CHECK(!library.counts && !told.library && told.accel.on);
+	uint32_t added = hub_ssp.steps() - before - 22;
+	CHECKF(added <= 30 && added % 10 == 0, "%u steps added", added);
+}
+
+static void library_silent(void)
+{
+	unsigned stops = hub.stops, starts = hub.starts;
+	uint32_t before = hub_ssp.steps();
+	hub.mute = true;
+	hub_ssp.option("steps_library", 1);
+	run(100);
+	CHECK(told.library && told.accel.on && !library.counts);
+	walk(30);
+	uint32_t ours = hub_ssp.steps() - before;
+	CHECKF(ours >= 27 && ours <= 32, "%u steps while asked", ours);
+	run(REPORT_MS);
+	CHECK(!library.refused && told.accel.on);
+	run(2 * REPORT_MS);
+	CHECK(library.refused && !told.library && told.accel.on && hub.stops == stops + 1);
+	run(60000);
+	CHECK(hub.starts == starts + 1 && !sched_armed && hub.resets == 1);
+
+	/* Not taken at all. */
+	hub.refuses = SSP_LIBRARY_ADD;
+	hub_ssp.option("steps_library", 1);
+	run(20000);
+	CHECK(library.refused && told.accel.on && hub.resets == 1);
+	hub.refuses = 0;
+
+	/* Its first request is not taken. */
+	hub.mute = false;
+	hub.refuses = SSP_LIBRARY_DATA;
+	hub_ssp.option("steps_library", 1);
+	run(20000);
+	CHECK(library.refused && told.accel.on && !told.library && hub.resets == 1);
+	hub.refuses = 0;
+
+	/* Silent after it has counted. */
+	hub.mute = false;
+	hub_ssp.option("steps_library", 1);
+	run(100);
+	CHECK(library.counts);
+	hub.mute = true;
+	hub_ssp.flush_steps();
+	run(2 * REPORT_MS);
+	CHECK(library.counts);
+	run(2 * REPORT_MS);
+	CHECK(library.refused && told.accel.on && !told.library);
+	hub.mute = false;
+	hub_ssp.option("steps_library", 1);
+	run(20000);
+	CHECK(library.counts);
+}
+
+static void library_powers_off(void)
+{
+	uint32_t before = hub_ssp.steps();
+	hub.held = 15;
+	hub.log_n = 0;
+	hub_ssp.power_off();
+	static const uint8_t want[] = { SSP_LIBRARY_DATA, SSP_AP_SHUTDOWN };
+	CHECK(told_in_order(want, sizeof want) && hub_ssp.steps() == before + 15);
+
+	/* No answer doesn't hold up the reboot. */
+	hub_state = H_READY;
+	m_state = M_IDLE;
+	run(100);
+	hub.mute = true;
+	uint32_t start = time_ms();
+	hub_ssp.power_off();
+	CHECK(time_ms() - start < REPORT_OFF_MS + 200);
+	hub.mute = false;
+	hub_state = H_READY;
+	m_state = M_IDLE;
+	hub_ssp.option("steps_library", 0);
+	run(20000);
+	CHECK(!told.library && told.accel.on);
+}
+
 static void powers_off(void)
 {
 	static const uint8_t want[] = { SSP_SENSOR_ADD, SSP_AP_SHUTDOWN };
@@ -579,6 +1011,7 @@ static void powers_off(void)
 int main(void)
 {
 	setup_runs();
+	library_by_default();
 	sleeps_and_wakes();
 	counts_steps();
 	counts_steps_asleep();
@@ -587,8 +1020,19 @@ int main(void)
 	refuses_garbage();
 	skips_debug_noise();
 	picks_up();
+	picks_up_off_wrist();
 	pickup_refuses();
 	heart_rate();
+	library_starts();
+	library_reports();
+	library_garbage();
+	library_asked();
+	library_shares_accel();
+	library_off_wrist();
+	library_hub_resets();
+	library_stops();
+	library_silent();
+	library_powers_off();
 	powers_off();
 	recovers();
 	if (failures)

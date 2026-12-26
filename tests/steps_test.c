@@ -57,6 +57,13 @@ uint32_t hub_steps(void)
 	return fake_steps;
 }
 
+static uint32_t fake_late;
+
+uint32_t hub_late_steps(void)
+{
+	return fake_late;
+}
+
 static uint32_t fake_today = HUB_NONE, synced = HUB_NONE;
 static unsigned syncs;
 
@@ -373,7 +380,14 @@ int main(void)
 	for (uint32_t i = 1; i <= 120; i++)
 		at(r, 401 + i, 5001 + i * 3 / 6);
 	CHECK(steps_activity_today().run_m == run_so_far);
-	at(r + 1, 10, 6000);
+	/* Held back steps are no run, however fast they seem, the ones after them can be. */
+	fake_late = 1050;
+	at(r, 821, 5061 + 1050);
+	CHECK(steps_activity_today().run_m == run_so_far);
+	for (uint32_t i = 1; i <= 100; i++)
+		at(r, 821 + i, 6111 + i * 3);
+	CHECK(steps_activity_today().run_m >= run_so_far + 200);
+	at(r + 1, 10, 7000);
 	CHECK(steps_activity_today().run_m == 0 && steps_activity_today().kcal == 0);
 	memset(kvs, 0, sizeof kvs);
 	uint32_t v3[9] = { 5000, d + 10, 4000, 0, 0, 0, 0, 0, 0 };

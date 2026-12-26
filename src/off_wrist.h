@@ -32,6 +32,10 @@
 #define OFF_WRIST_PROBE_RETRY_MS 100
 #define OFF_WRIST_PROBE_WAIT_MS  400
 
+/* A hub that holds steps back is asked for them this long before the
+ * next state, which then waits as long for the answer. */
+#define OFF_WRIST_STEPS_MS 10000
+
 enum off_wrist_state {
 	OFF_WRIST_AUTO = -1,
 	OFF_WRIST_ACTIVE,
@@ -47,6 +51,10 @@ struct off_wrist {
 	 * is when the wear sensor's off reading counts from: a step starts
 	 * it over. */
 	bool no_contact;
+	/* Set before each step: the hub holds steps back. */
+	bool steps_held;
+	bool ask_steps, steps_asked;
+	uint32_t steps_asked_t;
 	/* -1 without a wear sensor, else whether it finds the watch worn. */
 	int sensor_worn;
 	/* The sample movement is measured from, the last one, and how far
@@ -71,7 +79,10 @@ void off_wrist_no_contact(struct off_wrist *state, uint32_t now);
 enum off_wrist_state off_wrist_step(struct off_wrist *state, bool enabled, bool awake,
 				    bool charging, uint32_t now, uint32_t idle_ms,
 				    uint32_t deep_ms);
-/* The time until the next state, UINT32_MAX if none comes by itself. */
+/* Whether the last step needs the steps the hub holds back, once. */
+bool off_wrist_ask_steps(struct off_wrist *state);
+/* The time until the next state, or until the hub has to be asked for
+ * its steps, UINT32_MAX if none comes by itself. */
 uint32_t off_wrist_next_ms(const struct off_wrist *state, bool enabled, bool awake, bool charging,
 			   uint32_t now, uint32_t idle_ms, uint32_t deep_ms);
 
