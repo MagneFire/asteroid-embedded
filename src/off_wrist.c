@@ -200,6 +200,21 @@ static enum off_wrist_state charger_step(struct off_wrist *wrist, uint32_t now, 
 	return wrist->state = deep ? OFF_WRIST_DEEP : OFF_WRIST_IDLE;
 }
 
+static void workout_step(struct off_wrist *wrist, uint32_t now)
+{
+	if (!wrist->workout) {
+		wrist->workout_since = now;
+		wrist->workout_over = false;
+	} else if (since(wrist->workout_since, now) >= OFF_WRIST_WORKOUT_MS) {
+		wrist->workout_over = true;
+	}
+}
+
+bool off_wrist_is_held_by_workout(const struct off_wrist *wrist)
+{
+	return wrist->workout && !wrist->workout_over && !wrist->charging;
+}
+
 /* Only activity brings the state down, so a still time past the clock's
  * wrap does not end a deep one. A deep time before the idle one is the
  * idle one. */
@@ -207,7 +222,8 @@ enum off_wrist_state off_wrist_step(struct off_wrist *s, bool enabled, bool awak
 				    uint32_t now, uint32_t idle_ms, uint32_t deep_ms)
 {
 	charger_edge(s, charging, now);
-	if (!enabled || awake || (s->no_sensor && !charging)) {
+	workout_step(s, now);
+	if (!enabled || awake || (s->no_sensor && !charging) || off_wrist_is_held_by_workout(s)) {
 		s->charge_since = now;
 		activate(s, now);
 		return s->state;
@@ -255,6 +271,8 @@ uint32_t off_wrist_next_ms(const struct off_wrist *s, bool enabled, bool awake, 
 			       left(s->charge_since, charge_deep(deep_ms), now);
 	if (s->no_sensor)
 		return UINT32_MAX;
+	if (off_wrist_is_held_by_workout(s))
+		return left(s->workout_since, OFF_WRIST_WORKOUT_MS, now);
 	uint32_t next = state_next_ms(s, now, idle_ms, deep_ms < idle_ms ? idle_ms : deep_ms);
 	if (!s->steps_held || next == UINT32_MAX)
 		return next;

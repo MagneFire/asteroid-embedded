@@ -77,6 +77,7 @@ void power_cinema_set(bool on);
 enum off_wrist_state power_off_wrist_state(void);
 /* The wear sensor is sure that it is off. */
 bool power_off_wrist_is_hw_off(uint32_t now);
+bool power_off_wrist_is_held_by_workout(void);
 uint32_t power_off_wrist_get_idle_ms(uint32_t now);
 void power_off_wrist_activity(const char *cause, uint32_t now);
 void power_off_wrist_tilt(uint32_t now);

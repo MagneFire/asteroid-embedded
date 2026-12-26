@@ -21,6 +21,9 @@
 #define OFF_WRIST_HW_MS         30000
 #define OFF_WRIST_NO_CONTACT_MS (2 * 60 * 1000u)
 #define OFF_WRIST_CHARGE_MS     (15 * 60 * 1000u)
+/* A workout holds it active no longer than this: one that was never
+ * stopped runs on through reboots. */
+#define OFF_WRIST_WORKOUT_MS (4 * 3600 * 1000u)
 /* A sample this far from the last one, in thousandths of its length,
  * is a movement: about 4 degrees of tilt, above what a watch lying
  * still reads. */
@@ -66,8 +69,11 @@ struct off_wrist {
 	 * it over. */
 	bool no_contact;
 	/* Set before each step: the hub holds steps back, no sensor tells a
-	 * still watch from a worn one, a computer is on the cable. */
-	bool steps_held, no_sensor, usb_host;
+	 * still watch from a worn one, a computer is on the cable, a workout
+	 * runs. */
+	bool steps_held, no_sensor, usb_host, workout;
+	uint32_t workout_since;
+	bool workout_over;
 	/* On the charger, asleep and without a computer since charge_since. */
 	bool charging;
 	uint32_t charge_since;
@@ -102,6 +108,8 @@ void off_wrist_no_contact(struct off_wrist *state, uint32_t now);
 enum off_wrist_state off_wrist_step(struct off_wrist *state, bool enabled, bool awake,
 				    bool charging, uint32_t now, uint32_t idle_ms,
 				    uint32_t deep_ms);
+/* A workout holds it active, off the charger. */
+bool off_wrist_is_held_by_workout(const struct off_wrist *state);
 /* Whether the last step needs the steps the hub holds back, once. */
 bool off_wrist_ask_steps(struct off_wrist *state);
 /* The time until the next state, or until the hub has to be asked for
@@ -119,7 +127,8 @@ bool off_wrist_wake_worn(const struct off_wrist *state, const char *cause, uint3
 struct off_wrist_probe {
 	enum off_wrist_state state;
 	/* Asleep, enabled, with an accelerometer, off the charger, with the
-	 * display not lent and the wear sensor not sure that it is off. */
+	 * display not lent, the wear sensor not sure that it is off and no
+	 * workout that holds it active. */
 	bool allowed;
 	/* The always-on face is up: a sample on its minute wake. */
 	bool ambient;

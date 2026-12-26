@@ -23,6 +23,7 @@
 #include "brightness.h"
 #include "screenshot/screenshot.h"
 #include "clockapps.h"
+#include "workout.h"
 #include "power.h"
 #include "sched.h"
 
@@ -185,6 +186,11 @@ bool power_off_wrist_is_hw_off(uint32_t now)
 	return off_wrist_is_hw_off(&wrist, now);
 }
 
+bool power_off_wrist_is_held_by_workout(void)
+{
+	return off_wrist_is_held_by_workout(&wrist);
+}
+
 uint32_t power_off_wrist_get_idle_ms(uint32_t now)
 {
 	return now - wrist.idle_since;
@@ -264,11 +270,12 @@ static bool wrist_awake(void)
 /* What holds it active, NULL if nothing does. */
 static const char *wrist_held(void)
 {
-	return wrist_forced == OFF_WRIST_ACTIVE ? "forced" :
-	       !setting_get(SETTING_OFF_WRIST)  ? "disabled" :
-	       wrist_awake()                    ? "awake" :
-	       !batt_cable() && !wrist_sensed() ? "no sensor" :
-						  NULL;
+	return wrist_forced == OFF_WRIST_ACTIVE     ? "forced" :
+	       !setting_get(SETTING_OFF_WRIST)      ? "disabled" :
+	       wrist_awake()                        ? "awake" :
+	       !batt_cable() && !wrist_sensed()     ? "no sensor" :
+	       off_wrist_is_held_by_workout(&wrist) ? "workout" :
+						      NULL;
 }
 
 static enum off_wrist_state wrist_step(uint32_t now)
@@ -277,6 +284,7 @@ static enum off_wrist_state wrist_step(uint32_t now)
 	wrist.steps_held = have_hub && hub_holds_steps();
 	wrist.no_sensor = !wrist_sensed();
 	wrist.usb_host = usb_has_host();
+	wrist.workout = workout_running();
 	off_wrist_step(&wrist, setting_get(SETTING_OFF_WRIST), wrist_awake(), cable, now,
 		       wrist_idle_ms, wrist_deep_ms);
 	if (off_wrist_ask_steps(&wrist))

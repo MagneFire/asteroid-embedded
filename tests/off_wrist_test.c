@@ -502,6 +502,38 @@ static void inverted(void)
 	CHECK(off_wrist_next_ms(&s, true, false, false, 1000, 2000, 500) == 1000);
 }
 
+/* A workout can be still for a long time, but not for good. */
+static void workout(void)
+{
+	struct off_wrist wrist;
+	off_wrist_init(&wrist, 0);
+	off_wrist_hw(&wrist, 0, 0);
+	CHECK(asleep(&wrist, 1000) == OFF_WRIST_ACTIVE);
+	wrist.workout = true;
+	CHECK(asleep(&wrist, IDLE) == OFF_WRIST_ACTIVE && off_wrist_is_held_by_workout(&wrist));
+	CHECK(next(&wrist, IDLE) == OFF_WRIST_WORKOUT_MS + 1000 - IDLE);
+	uint32_t end = 1000 + OFF_WRIST_WORKOUT_MS;
+	CHECK(asleep(&wrist, end - 1) == OFF_WRIST_ACTIVE);
+	/* The charger ends the hold. */
+	CHECK(charging(&wrist, end - 1) == OFF_WRIST_IDLE && !off_wrist_is_held_by_workout(&wrist));
+	CHECK(asleep(&wrist, end) == OFF_WRIST_ACTIVE && !off_wrist_is_held_by_workout(&wrist));
+	CHECK(next(&wrist, end) == OFF_WRIST_HW_MS);
+	CHECK(asleep(&wrist, end + OFF_WRIST_HW_MS) == OFF_WRIST_IDLE);
+	/* Not again once the clock is past its signed half. */
+	CHECK(asleep(&wrist, end + (1u << 31)) != OFF_WRIST_ACTIVE);
+	/* The next one does. */
+	wrist.workout = false;
+	off_wrist_hw(&wrist, -1, DEEP * 3);
+	off_wrist_activity(&wrist, DEEP * 3);
+	CHECK(asleep(&wrist, DEEP * 3) == OFF_WRIST_ACTIVE);
+	wrist.workout = true;
+	CHECK(asleep(&wrist, DEEP * 3 + 2 * IDLE) == OFF_WRIST_ACTIVE);
+	/* Stopped, the still time starts over. */
+	wrist.workout = false;
+	CHECK(asleep(&wrist, DEEP * 3 + 3 * IDLE - 1) == OFF_WRIST_ACTIVE);
+	CHECK(asleep(&wrist, DEEP * 3 + 3 * IDLE) == OFF_WRIST_IDLE);
+}
+
 /* What took it off the wrist is kept until it is active again. */
 static void cause(void)
 {
@@ -747,6 +779,7 @@ int main(void)
 	no_contact();
 	disabled_deep();
 	inverted();
+	workout();
 	cause();
 	idle_since();
 	probe();
