@@ -175,7 +175,7 @@ static const uint8_t query_index = BUF_QUERY, point_index = BUF_POINT;
 static uint8_t query, rec[REC_LEN];
 static uint32_t attentions, errors, rounds, stalls;
 static bool asleep, mode_set;
-static uint32_t mode_t, mode_wait, mode_rounds;
+static uint32_t mode_wait_t, mode_wait, mode_rounds;
 static unsigned mode_fails;
 static bool present, was_down, palm_down;
 static int last_x, last_y;
@@ -381,7 +381,7 @@ static void apply_mode(void)
 			       asleep ? PALM_ASLEEP : PALM_AWAKE);
 	mode_set = !ret;
 	mode_fails = ret ? mode_fails + 1 : 0;
-	mode_t = round_t = time_ms();
+	mode_wait_t = round_t = time_ms();
 	mode_wait = RETRY_MS;
 	if (!ret || mode_fails == RETRIES)
 		log_printf("touch: %s mode %s (%d, try %u)\n", asleep ? "idle" : "active",
@@ -396,7 +396,7 @@ static void it7260_asleep(bool on, bool wakes)
 	asleep = on;
 	mode_set = false;
 	mode_fails = 0;
-	mode_t = time_ms();
+	mode_wait_t = time_ms();
 	mode_wait = on ? IDLE_DELAY_MS : 0;
 }
 
@@ -404,7 +404,7 @@ static uint32_t it7260_next_ms(void)
 {
 	if (!present || mode_set || mode_fails >= RETRIES)
 		return UINT32_MAX;
-	uint32_t gone = time_ms() - mode_t;
+	uint32_t gone = time_ms() - mode_wait_t;
 	return gone >= mode_wait ? 1 : mode_wait - gone;
 }
 
@@ -412,7 +412,7 @@ static bool it7260_poll(struct touch *t)
 {
 	i2c_poll(BUS);
 	stall_poll();
-	if (present && !mode_set && !round_busy && time_ms() - mode_t >= mode_wait) {
+	if (present && !mode_set && !round_busy && time_ms() - mode_wait_t >= mode_wait) {
 		if (rounds != mode_rounds)
 			mode_fails = 0;
 		mode_rounds = rounds;

@@ -76,7 +76,7 @@ static unsigned mode = PROTO_MODE_POWER_OFF, last_mode = PROTO_MODE_POWER_OFF, r
  * it, or -1. */
 static int reply_to = -1, sending_to = -1;
 static int32_t zone_min;
-static uint32_t take_t, burst_t, key_t, lk_t;
+static uint32_t take_t, burst_t, key_held_t, lk_t;
 /* hold_t is the press while the key is held, the release after that. */
 static bool hold_watched, holding, hold_boot, hold_told, hold_after, hold_refused;
 static uint32_t hold_t;
@@ -478,8 +478,8 @@ static void device_key_poll(uint32_t now)
 		key_held = false;
 	else if (!key_held) {
 		key_held = true;
-		key_t = now;
-	} else if (now - key_t >= ESCAPE_MS)
+		key_held_t = now;
+	} else if (now - key_held_t >= ESCAPE_MS)
 		escape(now);
 }
 
@@ -707,7 +707,7 @@ uint32_t companion_next_ms(void)
 	if (save_mode || save_zone)
 		next = sooner(next, store_wait_ms(now));
 	if (key_held)
-		next = sooner(next, ms_left(key_t, ESCAPE_MS, now));
+		next = sooner(next, ms_left(key_held_t, ESCAPE_MS, now));
 	if (lk_wait)
 		next = sooner(next, ms_left(lk_t, LK_RESET_MS, now));
 	if (holding)
