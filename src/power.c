@@ -69,6 +69,7 @@ static enum off_wrist_state wrist_logged;
 static enum off_wrist_state wrist_forced = OFF_WRIST_AUTO;
 /* The wake came from the wearer, not from a notification or the like. */
 static bool wake_worn = true;
+static uint32_t probes, probe_timeouts;
 static uint32_t wrist_idle_ms = OFF_WRIST_STILL_MS, wrist_deep_ms = OFF_WRIST_DEEP_MS;
 
 void power_init(bool display, bool ui, bool hub)
@@ -245,8 +246,14 @@ void power_off_wrist_steps(uint32_t steps, uint32_t now)
 
 void power_off_wrist_accel(const int16_t v[3], uint32_t now)
 {
+	probes++;
 	off_wrist_accel(&wrist, v, now);
 	wrist_log("motion");
+}
+
+void power_off_wrist_no_accel(void)
+{
+	probe_timeouts++;
 }
 
 void power_off_wrist_hw(int on_wrist, uint32_t now)
@@ -327,6 +334,7 @@ void power_off_wrist_status(say_fn say)
 	say("off-wrist: wear sensor %d, steps %lu, accel %d %d %d moved %lu/1000\n",
 	    wrist.sensor_worn, wrist.have_steps ? wrist.steps : 0, wrist.last[0], wrist.last[1],
 	    wrist.last[2], wrist.moved_pm);
+	say("off-wrist: %lu accel samples, %lu timed out\n", probes, probe_timeouts);
 	wear_status(say);
 }
 

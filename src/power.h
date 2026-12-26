@@ -83,6 +83,8 @@ void power_off_wrist_activity(const char *cause, uint32_t now);
 void power_off_wrist_tilt(uint32_t now);
 void power_off_wrist_steps(uint32_t steps, uint32_t now);
 void power_off_wrist_accel(const int16_t accel[3], uint32_t now);
+/* A sample was asked for, but did not come. */
+void power_off_wrist_no_accel(void);
 void power_off_wrist_hw(int on_wrist, uint32_t now);
 /* The heart rate sensor found no skin: idle until the next activity. */
 void power_off_wrist_no_contact(uint32_t now);

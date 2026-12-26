@@ -390,7 +390,10 @@ static void probe(uint32_t now)
 	bool got = hub_accel(v);
 	if (got)
 		power_off_wrist_accel(v, now);
-	if (got || off_wrist_probe_expired(probe_t, now))
+	bool expired = !got && off_wrist_probe_expired(probe_t, now);
+	if (expired)
+		power_off_wrist_no_accel();
+	if (got || expired)
 		probe_end();
 }
 
