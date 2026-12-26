@@ -46,6 +46,8 @@ enum off_wrist_state {
 struct off_wrist {
 	enum off_wrist_state state;
 	uint32_t still_since, steps, hw_since;
+	/* What took it off the wrist, NULL while active. */
+	const char *cause;
 	bool have_ref, have_steps;
 	/* The heart rate sensor found no skin; cleared by activity. hw_since
 	 * is when the wear sensor's off reading counts from: a step starts

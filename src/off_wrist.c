@@ -15,6 +15,7 @@ void off_wrist_activity(struct off_wrist *s, uint32_t now)
 {
 	s->still_since = now;
 	s->state = OFF_WRIST_ACTIVE;
+	s->cause = NULL;
 	s->no_contact = false;
 }
 
@@ -120,6 +121,13 @@ static uint32_t idle_after(const struct off_wrist *s, uint32_t idle_ms)
 								    idle_ms;
 }
 
+static const char *off_cause(const struct off_wrist *wrist, uint32_t still, uint32_t idle_ms)
+{
+	if (wrist->sensor_worn == 1 || still >= idle_ms)
+		return "still";
+	return still >= idle_after(wrist, idle_ms) ? "no contact" : "wear sensor";
+}
+
 static uint32_t state_next_ms(const struct off_wrist *wrist, uint32_t now, uint32_t idle_ms,
 			      uint32_t deep_ms)
 {
@@ -180,8 +188,11 @@ enum off_wrist_state off_wrist_step(struct off_wrist *s, bool enabled, bool awak
 		if (want < OFF_WRIST_IDLE && off_wrist_is_hw_off(s, now))
 			want = OFF_WRIST_IDLE;
 	}
-	if (want > s->state && steps_known(s, now))
+	if (want > s->state && steps_known(s, now)) {
+		if (s->state == OFF_WRIST_ACTIVE)
+			s->cause = off_cause(s, still, idle_ms);
 		s->state = want;
+	}
 	if (s->steps_held && !steps_asked(s, now) &&
 	    state_next_ms(s, now, idle_ms, deep_ms) <= OFF_WRIST_STEPS_MS) {
 		s->ask_steps = s->steps_asked = true;

@@ -182,9 +182,10 @@ enum off_wrist_state power_off_wrist_state(void)
 
 static enum off_wrist_state wrist_step(uint32_t now);
 
-/* off_cause: what took it off the wrist, for the log, when not still
- * time or the wear sensor. */
-static const char *off_cause;
+static const char *wrist_cause(void)
+{
+	return wrist_forced != OFF_WRIST_AUTO || !wrist.cause ? "forced" : wrist.cause;
+}
 
 static void wrist_log(const char *cause)
 {
@@ -194,10 +195,9 @@ static void wrist_log(const char *cause)
 	if (now == OFF_WRIST_ACTIVE)
 		log_printf("power: on-wrist (%s)\n", cause);
 	else
-		log_printf("power: off-wrist%s%s%s%s\n", now == OFF_WRIST_DEEP ? " deep" : "",
-			   off_cause ? " (" : "", off_cause ? off_cause : "", off_cause ? ")" : "");
+		log_printf("power: off-wrist%s (%s)\n", now == OFF_WRIST_DEEP ? " deep" : "",
+			   wrist_cause());
 	wrist_logged = now;
-	off_cause = NULL;
 }
 
 /* Without an accelerometer or a wear sensor nothing would tell a still
@@ -245,9 +245,7 @@ void power_off_wrist_hw(int on_wrist, uint32_t now)
 void power_off_wrist_no_contact(uint32_t now)
 {
 	off_wrist_no_contact(&wrist, now);
-	off_cause = "no contact";
 	wrist_step(now);
-	off_cause = NULL;
 }
 
 /* Awake for a notification or the like, the watch may still lie on a
@@ -302,10 +300,13 @@ void power_off_wrist_status(say_fn say)
 	static const char *const names[] = { "active", "idle", "deep" };
 	uint32_t now = time_ms();
 	enum off_wrist_state st = power_off_wrist_state();
-	const char *held = st == OFF_WRIST_ACTIVE ? wrist_held(wrist_enabled()) : NULL;
+	bool off = st != OFF_WRIST_ACTIVE;
+	const char *why = off ? wrist_cause() : wrist_held(wrist_enabled());
 	say("off-wrist: %s%s%s%s, still %lu s (idle after %lu s, deep after %lu s)\n", names[st],
-	    wrist_forced > OFF_WRIST_ACTIVE ? " (forced)" : "", held ? ", held: " : "",
-	    held ? held : "",
+	    off ? " (" :
+	    why ? ", held: " :
+		  "",
+	    why ? why : "", off ? ")" : "",
 	    (int32_t)(now - wrist.still_since) < 0 ? 0 : (now - wrist.still_since) / 1000,
 	    wrist_idle_ms / 1000, wrist_deep_ms / 1000);
 	say("off-wrist: wear sensor %d, steps %lu, accel %d %d %d moved %lu/1000\n",

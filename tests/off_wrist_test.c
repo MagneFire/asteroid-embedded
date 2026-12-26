@@ -1,5 +1,6 @@
 /* Off the wrist and on a shelf, with fake time. */
 #include <stdio.h>
+#include <string.h>
 #include "asteroid.h"
 #include "off_wrist.h"
 #include "check.h"
@@ -390,6 +391,33 @@ static void inverted(void)
 	CHECK(off_wrist_next_ms(&s, true, false, false, 1000, 2000, 500) == 1000);
 }
 
+/* What took it off the wrist is kept until it is active again. */
+static void cause(void)
+{
+	struct off_wrist wrist;
+	off_wrist_init(&wrist, 0);
+	CHECK(!wrist.cause);
+	CHECK(asleep(&wrist, IDLE) == OFF_WRIST_IDLE && !strcmp(wrist.cause, "still"));
+	CHECK(asleep(&wrist, DEEP) == OFF_WRIST_DEEP && !strcmp(wrist.cause, "still"));
+	off_wrist_activity(&wrist, DEEP);
+	CHECK(!wrist.cause);
+	off_wrist_hw(&wrist, 0, DEEP);
+	CHECK(asleep(&wrist, DEEP + OFF_WRIST_HW_MS) == OFF_WRIST_IDLE);
+	CHECK(!strcmp(wrist.cause, "wear sensor"));
+	/* The hint comes before it has been still for long enough. */
+	off_wrist_init(&wrist, 0);
+	off_wrist_no_contact(&wrist, 1000);
+	CHECK(asleep(&wrist, 1000) == OFF_WRIST_ACTIVE && !wrist.cause);
+	CHECK(asleep(&wrist, OFF_WRIST_NO_CONTACT_MS) == OFF_WRIST_IDLE);
+	CHECK(!strcmp(wrist.cause, "no contact"));
+	CHECK(asleep(&wrist, IDLE) == OFF_WRIST_IDLE && !strcmp(wrist.cause, "no contact"));
+	/* A hint after it went idle is not the cause. */
+	off_wrist_init(&wrist, 0);
+	CHECK(asleep(&wrist, IDLE) == OFF_WRIST_IDLE);
+	off_wrist_no_contact(&wrist, IDLE + 1);
+	CHECK(asleep(&wrist, IDLE + 1) == OFF_WRIST_IDLE && !strcmp(wrist.cause, "still"));
+}
+
 /* When the probe takes a sample. */
 static void probe(void)
 {
@@ -564,6 +592,7 @@ int main(void)
 	no_contact();
 	disabled_deep();
 	inverted();
+	cause();
 	probe();
 	probe_wait();
 	first_sample();
