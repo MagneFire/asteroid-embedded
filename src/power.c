@@ -180,6 +180,11 @@ enum off_wrist_state power_off_wrist_state(void)
 	return wrist_forced != OFF_WRIST_AUTO ? wrist_forced : wrist.state;
 }
 
+uint32_t power_off_wrist_get_idle_ms(uint32_t now)
+{
+	return now - wrist.idle_since;
+}
+
 static const char *wrist_cause(void)
 {
 	return wrist_forced != OFF_WRIST_AUTO || !wrist.cause ? "forced" : wrist.cause;

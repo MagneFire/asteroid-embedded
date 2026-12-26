@@ -352,6 +352,7 @@ static struct off_wrist_probe probe_state(uint32_t now)
 		/* A wear sensor apart from the hub is read only on a pass,
 		 * so it notices nothing by itself. */
 		.sparse = setting_get(SETTING_TILT) == TILT_OFF && hub_on_wrist() < 0,
+		.idle_ms = power_off_wrist_get_idle_ms(now),
 		.next_state_ms = power_off_wrist_next_ms(now),
 		.minute = rtc_read() / 60,
 		.last_minute = probe_minute,

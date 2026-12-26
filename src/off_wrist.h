@@ -33,6 +33,9 @@
 /* A sample no older than this is not taken again for the next state,
  * which comes later than planned when the hub is asked for its steps. */
 #define OFF_WRIST_RECENT_MS 90000
+/* Idle no longer than this it may be the arm of someone asleep, which a
+ * tilt does not notice: samples whatever else is on. */
+#define OFF_WRIST_EARLY_MS (3600 * 1000u)
 /* A hub that starts its accelerometer for the sample has none for the
  * first 150-200 ms (tetra's EM7180 at 10 Hz): the first look after that,
  * then one each retry until the probe gives up. */
@@ -56,6 +59,7 @@ struct off_wrist {
 	uint32_t still_since, steps, hw_since;
 	/* What took it off the wrist, NULL while active. */
 	const char *cause;
+	uint32_t idle_since;
 	bool have_ref, have_steps;
 	/* The heart rate sensor found no skin; cleared by activity. hw_since
 	 * is when the wear sensor's off reading counts from: a step starts
@@ -123,6 +127,7 @@ struct off_wrist_probe {
 	bool timed;
 	/* Idle with neither tilt nor a wear sensor to notice a pick-up. */
 	bool sparse;
+	uint32_t idle_ms;
 	/* off_wrist_next_ms: until the next state. */
 	uint32_t next_state_ms;
 	/* The minute now and the last sample's minute and time. */

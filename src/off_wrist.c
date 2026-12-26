@@ -228,8 +228,10 @@ enum off_wrist_state off_wrist_step(struct off_wrist *s, bool enabled, bool awak
 			want = OFF_WRIST_IDLE;
 	}
 	if (want > s->state && steps_known(s, now)) {
-		if (s->state == OFF_WRIST_ACTIVE)
+		if (s->state == OFF_WRIST_ACTIVE) {
 			s->cause = off_cause(s, still, idle_ms);
+			s->idle_since = now;
+		}
 		s->state = want;
 	}
 	if (s->steps_held && !steps_asked(s, now) &&
@@ -270,7 +272,9 @@ uint32_t off_wrist_next_ms(const struct off_wrist *s, bool enabled, bool awake, 
 
 static bool periodic(const struct off_wrist_probe *probe)
 {
-	return probe->state == OFF_WRIST_ACTIVE ? probe->timed : probe->sparse;
+	return probe->state == OFF_WRIST_ACTIVE ?
+		       probe->timed :
+		       probe->sparse || probe->idle_ms < OFF_WRIST_EARLY_MS;
 }
 
 bool off_wrist_probe_due(const struct off_wrist_probe *p, uint32_t now)

@@ -529,6 +529,17 @@ static void cause(void)
 	CHECK(asleep(&wrist, IDLE + 1) == OFF_WRIST_IDLE && !strcmp(wrist.cause, "still"));
 }
 
+/* Idle counts from when it left active, not from the last step. */
+static void idle_since(void)
+{
+	struct off_wrist wrist;
+	off_wrist_init(&wrist, 0);
+	CHECK(asleep(&wrist, IDLE) == OFF_WRIST_IDLE && wrist.idle_since == IDLE);
+	CHECK(asleep(&wrist, 2 * IDLE) == OFF_WRIST_IDLE && wrist.idle_since == IDLE);
+	off_wrist_activity(&wrist, 2 * IDLE);
+	CHECK(asleep(&wrist, 4 * IDLE) == OFF_WRIST_IDLE && wrist.idle_since == 4 * IDLE);
+}
+
 /* When the probe takes a sample. */
 static void probe(void)
 {
@@ -574,7 +585,8 @@ static void probe(void)
 	p.minute = 8;
 	CHECK(off_wrist_probe_due(&p, 10));
 	p.ambient = false;
-	/* Idle: one sample a minute before deep, and only one. */
+	/* Idle for a while: one sample a minute before deep, and only one. */
+	p.idle_ms = OFF_WRIST_EARLY_MS;
 	p.state = OFF_WRIST_IDLE;
 	p.timed = false;
 	p.last = 0;
@@ -591,6 +603,13 @@ static void probe(void)
 	p.next_state_ms = DEEP;
 	p.sparse = true;
 	CHECK(!off_wrist_probe_due(&p, IDLE + 1000));
+	CHECK(off_wrist_probe_next_ms(&p, IDLE + 1000) == OFF_WRIST_PROBE_MS - 1000);
+	CHECK(off_wrist_probe_due(&p, IDLE + OFF_WRIST_PROBE_MS));
+	/* The first hour the same with a tilt to notice it. */
+	p.sparse = false;
+	CHECK(!off_wrist_probe_due(&p, IDLE + OFF_WRIST_PROBE_MS));
+	CHECK(off_wrist_probe_next_ms(&p, IDLE + 1000) == DEEP - OFF_WRIST_CONFIRM_MS);
+	p.idle_ms = OFF_WRIST_EARLY_MS - 1;
 	CHECK(off_wrist_probe_next_ms(&p, IDLE + 1000) == OFF_WRIST_PROBE_MS - 1000);
 	CHECK(off_wrist_probe_due(&p, IDLE + OFF_WRIST_PROBE_MS));
 	/* Deep: none. */
@@ -729,6 +748,7 @@ int main(void)
 	disabled_deep();
 	inverted();
 	cause();
+	idle_since();
 	probe();
 	probe_wait();
 	first_sample();
