@@ -39,6 +39,7 @@ static struct power_policy policy = { .awake = true };
 static struct nightstand stand;
 static struct charger_aod charger_aod;
 static uint32_t charger_aod_limit_ms = CHARGER_AOD_MS;
+static bool stand_attached;
 static enum screen_state screen;
 static uint32_t ambient_minute, asleep_t, asleep_ms, wakeups, hub_ambient_t, idle_us;
 #if UI_LAYER_SIZE
@@ -80,6 +81,7 @@ void power_init(bool display, bool ui, bool hub)
 	brightness_init(display);
 	policy.last_activity = time_ms();
 	off_wrist_init(&wrist, policy.last_activity);
+	power_nightstand_step(batt_cable(), policy.last_activity);
 }
 
 void power_request(bool sleep)
@@ -171,10 +173,14 @@ static uint32_t nightstand_delay_ms(void)
 	return (uint32_t)setting_get(SETTING_NIGHTSTAND_DELAY) * 1000;
 }
 
-bool power_nightstand(void)
+void power_nightstand_step(bool cable, uint32_t now)
 {
-	bool attached = nightstand_step(&stand, batt_cable(), time_ms(), nightstand_delay_ms());
-	return setting_get(SETTING_NIGHTSTAND) && attached;
+	stand_attached = nightstand_step(&stand, cable, now, nightstand_delay_ms());
+}
+
+bool power_is_nightstand(void)
+{
+	return setting_get(SETTING_NIGHTSTAND) && stand_attached;
 }
 
 enum off_wrist_state power_off_wrist_state(void)
@@ -374,7 +380,7 @@ static enum screen_state screen_wanted(uint32_t now)
 {
 	if (!have_ui || lent)
 		return SCREEN_OFF;
-	return power_policy_screen(aod_wanted(power_nightstand()),
+	return power_policy_screen(aod_wanted(power_is_nightstand()),
 				   power_policy_peeking(&policy, now), policy.peek_light);
 }
 
@@ -443,15 +449,17 @@ static void ambient_draw(void)
 	ambient_minute = rtc / 60;
 	ui_set_clock(c.hour, c.minute, c.second, c.weekday, c.day, c.month, c.year, rtc);
 	ui_set_battery(batt_percent(), batt_charging());
-	bool ns = power_nightstand();
-	ui_set_face(setting_get(SETTING_WATCHFACE), setting_get(SETTING_NIGHTSTAND), ns);
+	bool nightstand = power_is_nightstand();
+	ui_set_face(setting_get(SETTING_WATCHFACE), setting_get(SETTING_NIGHTSTAND), nightstand);
 	ui_tick();
 	/* The digital face leaves 54 px (20 px in nightstand mode) around
 	 * it, the classic one 14 px (24 px). */
 	static const uint8_t level[] = { 0, 4, 2, 1 };
 	uint32_t seed = rtc | 1;
 	int b = board->panel.lcd ? 0 : setting_get(SETTING_BURN_IN), m = level[b < 4 ? b : 0];
-	int range = (setting_get(SETTING_WATCHFACE) ? (ns ? 24 : 14) : (ns ? 20 : 54)) * m / 4;
+	int range =
+		(setting_get(SETTING_WATCHFACE) ? (nightstand ? 24 : 14) : (nightstand ? 20 : 54)) *
+		m / 4;
 	int dx = burn_in_shift(&seed, range), dy = burn_in_shift(&seed, range);
 	int ix = m ? burn_in_shift(&seed, FIN_PX) + FIN_PX : 0,
 	    iy = m ? burn_in_shift(&seed, 2 * FIN_PX) : 0;
@@ -616,11 +624,8 @@ enum power_change power_update(uint32_t *now_p)
 {
 	uint32_t now = *now_p;
 	enum power_change change = POWER_NONE;
-	if (!policy.awake) {
+	if (!policy.awake)
 		wakeups++;
-		/* Keeps the time the cable left, whatever else is asleep. */
-		power_nightstand();
-	}
 	if (lent) {
 		policy.wake_request = policy.charger_wake = policy.peeking = false;
 		policy.sleep_request = policy.awake;

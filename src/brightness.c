@@ -82,11 +82,11 @@ static bool brightness_auto(void)
 
 static int brightness_wanted(void)
 {
-	int b = setting_get(power_nightstand() ? SETTING_NIGHTSTAND_BRIGHTNESS :
-						 SETTING_BRIGHTNESS);
+	int percent = setting_get(power_is_nightstand() ? SETTING_NIGHTSTAND_BRIGHTNESS :
+							  SETTING_BRIGHTNESS);
 	if (brightness_auto())
-		b = auto_brightness_percent(&autob, b);
-	return brightness_awake(b, power_cinema());
+		percent = auto_brightness_percent(&autob, percent);
+	return brightness_awake(percent, power_cinema());
 }
 
 void brightness_apply(void)
@@ -188,7 +188,7 @@ uint32_t brightness_next_ms(uint32_t now)
 void brightness_tick(void)
 {
 	static bool nightstand;
-	if (power_nightstand() != nightstand) {
+	if (power_is_nightstand() != nightstand) {
 		nightstand = !nightstand;
 		brightness_apply();
 	}

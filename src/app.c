@@ -487,7 +487,8 @@ void app_sensors(uint32_t now)
 		/* In nightstand mode the screen turns with the watch, as
 		 * the launcher's OrientationSensor turns it, the sensor on
 		 * while the screen is; the always-on face keeps the turn. */
-		bool turn = have_ui && setting_get(SETTING_NIGHTSTAND_ROTATE) && power_nightstand();
+		bool turn = have_ui && setting_get(SETTING_NIGHTSTAND_ROTATE) &&
+			    power_is_nightstand();
 		turning = turn && power_awake();
 		sensors_want(SENSOR_ACCEL, SENSOR_USER_APP, turning);
 		int16_t g[3];
@@ -628,6 +629,7 @@ void app_cable(uint32_t now)
 {
 	static bool plugged, attached;
 	bool irq = batt_cable_irq(), cable = batt_cable();
+	power_nightstand_step(cable, now);
 	if (power_policy_attached(&attached, cable || batt_charging()))
 		power_cinema_set(false);
 	if (irq && cable) {

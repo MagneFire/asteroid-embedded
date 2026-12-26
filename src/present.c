@@ -155,7 +155,7 @@ void present_settings(void)
 	ui_set_launcher(layout);
 	stack_set_launcher(layout);
 	ui_set_face(setting_get(SETTING_WATCHFACE), setting_get(SETTING_NIGHTSTAND),
-		    power_nightstand());
+		    power_is_nightstand());
 }
 
 static void vibrate(const char *how)
@@ -306,7 +306,7 @@ void present_clock(uint32_t now)
 		}
 		power_tick();
 		ui_set_face(setting_get(SETTING_WATCHFACE), setting_get(SETTING_NIGHTSTAND),
-			    power_nightstand());
+			    power_is_nightstand());
 	}
 }
 

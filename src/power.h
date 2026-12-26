@@ -25,7 +25,9 @@ void power_keep_awake(bool on);
 void power_charger_plugged(uint32_t now);
 enum power_change power_update(uint32_t *now);
 bool power_awake(void);
-bool power_nightstand(void);
+/* Each pass, also asleep: keeps the time the cable left. */
+void power_nightstand_step(bool cable, uint32_t now);
+bool power_is_nightstand(void);
 uint32_t power_next_ms(void);
 void power_set_brightness(void);
 /* Each pass: awake, the brightness follows the light sensor, unless
