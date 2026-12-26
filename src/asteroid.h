@@ -437,6 +437,8 @@ bool usb_connected(void);
 /* A computer is on the cable, not just a charger. */
 bool usb_has_host(void);
 bool usb_resting(void);
+/* Each pass, right before the wait that asks usb_busy. */
+void usb_stall_poll(void);
 bool usb_busy(void);
 void usb_stats(uint32_t *rx, uint32_t *tx);
 

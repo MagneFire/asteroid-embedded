@@ -61,6 +61,10 @@ bool usb_resting(void)
 	return companion_resting();
 }
 
+void usb_stall_poll(void)
+{
+}
+
 bool usb_busy(void)
 {
 	return companion_next_ms() == 0;

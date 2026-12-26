@@ -557,24 +557,25 @@ void usb_stats(uint32_t *rx, uint32_t *tx)
 	*tx = usb_tx_bytes;
 }
 
-/* The stack has an event to handle, an adb transfer is in flight or
- * adb has more to send: the main loop should go round again before it
- * sleeps, as a completion that lands after its poll would otherwise
- * wait for the next tick. A host that takes nothing for STALL_MS is not
- * waited for like that any longer, or it would keep the watch from
- * sleeping for as long as it stays silent; the next transfer that
- * completes brings the waiting back. */
+/* A host that takes nothing for STALL_MS is not waited for any longer,
+ * or it would keep the watch from sleeping for as long as it stays
+ * silent; the next transfer that completes brings the waiting back. */
 #define STALL_MS 2000
 /* Calls further apart than this are not one wait. */
 #define STALL_GAP_MS 500
 
-bool usb_busy(void)
+static bool stalled;
+
+static bool adb_waiting(void)
+{
+	return adb_tx_busy || adb_pending();
+}
+
+void usb_stall_poll(void)
 {
 	static uint32_t since, last, seen;
-	static bool stalled;
 	uint32_t now = time_ms();
-	bool adb = adb_tx_busy || adb_pending();
-	bool busy = usb_connected() && (tud_task_event_ready() || adb);
+	bool adb = adb_waiting();
 	if (!adb || adb_xfers != seen || now - last > STALL_GAP_MS) {
 		if (stalled && adb_xfers != seen)
 			log_printf("usb: the host takes adb data again\n");
@@ -584,18 +585,21 @@ bool usb_busy(void)
 		seen = adb_xfers;
 	}
 	last = now;
-	if (!busy)
-		return false;
-	if (stalled)
-		return tud_task_event_ready();
-	if (adb && now - since > STALL_MS) {
-		char rx[128];
-		adb_rx_state(rx, sizeof rx);
-		log_printf("usb: the host takes no adb data (tx %d, pending %d, out %lu, %s), "
-			   "not waiting for it\n",
-			   adb_tx_busy, adb_pending(), adb_rx_queued, rx);
-		stalled = true;
-		return tud_task_event_ready();
-	}
-	return true;
+	if (!adb || stalled || !usb_connected() || now - since <= STALL_MS)
+		return;
+	char rx_state[128];
+	adb_rx_state(rx_state, sizeof rx_state);
+	log_printf("usb: the host takes no adb data (tx %d, pending %d, out %lu, %s), "
+		   "not waiting for it\n",
+		   adb_tx_busy, adb_pending(), adb_rx_queued, rx_state);
+	stalled = true;
+}
+
+/* The stack has an event to handle, an adb transfer is in flight or
+ * adb has more to send: the main loop should go round again before it
+ * sleeps, as a completion that lands after its poll would otherwise
+ * wait for the next tick. */
+bool usb_busy(void)
+{
+	return usb_connected() && (tud_task_event_ready() || (adb_waiting() && !stalled));
 }

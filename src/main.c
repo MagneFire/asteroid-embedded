@@ -288,6 +288,7 @@ void main(uint32_t machtype, const void *fdt)
 		if (!awake)
 			emmc_idle();
 		uint32_t rest = awake && have_display ? frame_rest_ms() : 0;
+		usb_stall_poll();
 		if (rest) {
 			uint32_t next = app_awake_next_ms();
 			power_rest(rest < next ? rest : next);

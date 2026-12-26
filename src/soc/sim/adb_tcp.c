@@ -213,6 +213,10 @@ bool usb_resting(void)
 	return conn < 0;
 }
 
+void usb_stall_poll(void)
+{
+}
+
 bool usb_busy(void)
 {
 	return conn >= 0 && (out_len || adb_pending());
