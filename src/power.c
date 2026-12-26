@@ -36,6 +36,7 @@
 static bool have_display, have_ui, have_hub;
 static struct power_policy policy = { .awake = true };
 static struct nightstand stand;
+static struct charger_aod charger_aod;
 static enum screen_state screen;
 static uint32_t ambient_minute, asleep_t, asleep_ms, wakeups, hub_ambient_t, idle_us;
 #if UI_LAYER_SIZE
@@ -325,9 +326,16 @@ void power_off_wrist_timeouts(uint32_t idle_ms, uint32_t deep_ms)
 	wrist_deep_ms = deep_ms;
 }
 
+/* An LCD panel does not burn in. */
+static uint32_t charger_aod_ms(void)
+{
+	return board->panel.lcd ? UINT32_MAX : CHARGER_AOD_MS;
+}
+
 static bool aod_wanted(bool nightstand)
 {
-	return power_policy_aod(nightstand, setting_get(SETTING_NIGHTSTAND_AOD),
+	return power_policy_aod(nightstand,
+				setting_get(SETTING_NIGHTSTAND_AOD) && !charger_aod.expired,
 				setting_get(SETTING_AOD),
 				power_off_wrist_state() >= OFF_WRIST_IDLE || cinema);
 }
@@ -549,7 +557,8 @@ static void screen_set(enum screen_state to)
 	cpu_clock_slow(true);
 }
 
-/* Asleep, the end of a peek is a deadline, and off the charger the end
+/* Asleep, the end of a peek is a deadline, as is the limit of the face
+ * on the charger for an OLED panel, and off the charger the end
  * of the nightstand delay is one if the normal setting differs from
  * what is on screen. */
 uint32_t power_next_ms(void)
@@ -564,6 +573,11 @@ uint32_t power_next_ms(void)
 		uint32_t stand_next = nightstand_next_ms(&stand, now, nightstand_delay_ms());
 		if (stand_next < next)
 			next = stand_next;
+	}
+	if (screen == SCREEN_AMBIENT) {
+		uint32_t limit_next = charger_aod_next_ms(&charger_aod, now, charger_aod_ms());
+		if (limit_next < next)
+			next = limit_next;
 	}
 	return next;
 }
@@ -646,6 +660,7 @@ enum power_change power_update(uint32_t *now_p)
 	}
 	policy.sleep_request = policy.wake_request = false;
 	wake_cause = NULL;
+	charger_aod_step(&charger_aod, policy.awake, batt_cable(), now, charger_aod_ms());
 	/* Asleep on the charger the nightstand setting picked; once off the
 	 * charger the normal one applies, either way. The picture stays off
 	 * until the face is drawn, or the last screen would flash up. */

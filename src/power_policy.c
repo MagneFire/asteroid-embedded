@@ -18,6 +18,32 @@ uint32_t nightstand_next_ms(const struct nightstand *n, uint32_t now, uint32_t d
 	return n->lost ? ms_left(n->lost_t, delay_ms, now) : UINT32_MAX;
 }
 
+void charger_aod_step(struct charger_aod *limit, bool awake, bool cable, uint32_t now,
+		      uint32_t limit_ms)
+{
+	bool plugged = cable && !limit->was_cable;
+	limit->was_cable = cable;
+	if (awake || plugged)
+		limit->expired = false;
+	if (awake || !cable || limit->expired || limit_ms == UINT32_MAX) {
+		limit->running = false;
+		return;
+	}
+	if (!limit->running) {
+		limit->running = true;
+		limit->start_t = now;
+	}
+	if (now - limit->start_t >= limit_ms) {
+		limit->running = false;
+		limit->expired = true;
+	}
+}
+
+uint32_t charger_aod_next_ms(const struct charger_aod *limit, uint32_t now, uint32_t limit_ms)
+{
+	return limit->running ? ms_left(limit->start_t, limit_ms, now) : UINT32_MAX;
+}
+
 void power_policy_charger(struct power_policy *p, uint32_t now)
 {
 	if (!p->awake)

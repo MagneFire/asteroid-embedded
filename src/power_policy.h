@@ -23,6 +23,20 @@ bool nightstand_step(struct nightstand *nightstand, bool usb, uint32_t now, uint
 /* The time until a removed cable stops counting. */
 uint32_t nightstand_next_ms(const struct nightstand *nightstand, uint32_t now, uint32_t delay_ms);
 
+#define CHARGER_AOD_MS (5 * 60 * 1000)
+
+/* How long the always-on face has been up on the charger. */
+struct charger_aod {
+	bool was_cable, running, expired;
+	uint32_t start_t;
+};
+
+/* Starts asleep on the cable. Once expired it stays so off the cable,
+ * until the watch wakes or a cable is plugged in. UINT32_MAX is no limit. */
+void charger_aod_step(struct charger_aod *limit, bool awake, bool cable, uint32_t now,
+		      uint32_t limit_ms);
+uint32_t charger_aod_next_ms(const struct charger_aod *limit, uint32_t now, uint32_t limit_ms);
+
 struct power_policy {
 	bool awake, sleep_request, wake_request, charger_wake, keep_awake, peeking, peek_light;
 	uint32_t last_activity, peek_t;

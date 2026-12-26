@@ -191,6 +191,110 @@ static void unplug(void)
 	}
 }
 
+static enum screen_state charger_screen(const struct charger_aod *limit, bool attached, bool normal)
+{
+	return power_policy_screen(power_policy_aod(attached, !limit->expired, normal, false),
+				   false, false);
+}
+
+/* The face goes off after the limit, and only waking or a new plug-in
+ * brings it back. */
+static void charger_limit(void)
+{
+	struct charger_aod limit = { 0 };
+	charger_aod_step(&limit, true, true, 0, CHARGER_AOD_MS);
+	CHECK(charger_aod_next_ms(&limit, 0, CHARGER_AOD_MS) == UINT32_MAX);
+	/* The time awake on the cable does not count. */
+	charger_aod_step(&limit, false, true, 60000, CHARGER_AOD_MS);
+	CHECK(charger_aod_next_ms(&limit, 60000, CHARGER_AOD_MS) == CHARGER_AOD_MS);
+	charger_aod_step(&limit, false, true, 60000 + CHARGER_AOD_MS - 1, CHARGER_AOD_MS);
+	CHECK(charger_screen(&limit, true, false) == SCREEN_AMBIENT);
+	CHECK(charger_aod_next_ms(&limit, 60000 + CHARGER_AOD_MS - 1, CHARGER_AOD_MS) == 1);
+	charger_aod_step(&limit, false, true, 60000 + CHARGER_AOD_MS, CHARGER_AOD_MS);
+	CHECK(charger_screen(&limit, true, false) == SCREEN_OFF);
+	CHECK(charger_aod_next_ms(&limit, 60000 + CHARGER_AOD_MS, CHARGER_AOD_MS) == UINT32_MAX);
+	/* It stays expired when the clock wraps. */
+	charger_aod_step(&limit, false, true, 60000, CHARGER_AOD_MS);
+	charger_aod_step(&limit, false, true, 60001, CHARGER_AOD_MS);
+	CHECK(limit.expired);
+	/* Waking starts it over. */
+	charger_aod_step(&limit, true, true, 70000, CHARGER_AOD_MS);
+	CHECK(!limit.expired);
+	charger_aod_step(&limit, false, true, 80000, CHARGER_AOD_MS);
+	CHECK(charger_aod_next_ms(&limit, 80000, CHARGER_AOD_MS) == CHARGER_AOD_MS);
+	/* So does a wake in the middle of it. */
+	charger_aod_step(&limit, true, true, 90000, CHARGER_AOD_MS);
+	CHECK(charger_aod_next_ms(&limit, 90000, CHARGER_AOD_MS) == UINT32_MAX);
+	charger_aod_step(&limit, false, true, 100000, CHARGER_AOD_MS);
+	CHECK(charger_aod_next_ms(&limit, 100000, CHARGER_AOD_MS) == CHARGER_AOD_MS);
+}
+
+/* A cable that appears while asleep starts the limit. */
+static void charger_limit_plugged(void)
+{
+	struct charger_aod limit = { 0 };
+	charger_aod_step(&limit, false, false, 0, 1000);
+	charger_aod_step(&limit, false, false, 5000, 1000);
+	CHECK(!limit.expired && charger_aod_next_ms(&limit, 5000, 1000) == UINT32_MAX);
+	charger_aod_step(&limit, false, true, 6000, 1000);
+	CHECK(charger_aod_next_ms(&limit, 6000, 1000) == 1000);
+	/* Removed before the end it stops, and the next one gets all of it. */
+	charger_aod_step(&limit, false, false, 6500, 1000);
+	CHECK(charger_aod_next_ms(&limit, 6500, 1000) == UINT32_MAX);
+	charger_aod_step(&limit, false, false, 9000, 1000);
+	CHECK(!limit.expired);
+	charger_aod_step(&limit, false, true, 10000, 1000);
+	CHECK(charger_aod_next_ms(&limit, 10000, 1000) == 1000);
+	charger_aod_step(&limit, false, true, 11000, 1000);
+	CHECK(limit.expired);
+	charger_aod_step(&limit, false, false, 12000, 1000);
+	CHECK(limit.expired);
+	charger_aod_step(&limit, false, true, 13000, 1000);
+	CHECK(!limit.expired && charger_aod_next_ms(&limit, 13000, 1000) == 1000);
+	/* Across the wrap of the clock. */
+	struct charger_aod wrapped = { 0 };
+	charger_aod_step(&wrapped, false, true, UINT32_MAX - 99, 1000);
+	charger_aod_step(&wrapped, false, true, 899, 1000);
+	CHECK(!wrapped.expired && charger_aod_next_ms(&wrapped, 899, 1000) == 1);
+	charger_aod_step(&wrapped, false, true, 900, 1000);
+	CHECK(wrapped.expired);
+}
+
+/* As for an LCD panel. */
+static void charger_no_limit(void)
+{
+	struct charger_aod limit = { 0 };
+	for (uint32_t hour = 0; hour < 72; hour++) {
+		uint32_t now = hour * 3600 * 1000;
+		charger_aod_step(&limit, false, true, now, UINT32_MAX);
+		CHECK(charger_screen(&limit, true, false) == SCREEN_AMBIENT);
+		CHECK(charger_aod_next_ms(&limit, now, UINT32_MAX) == UINT32_MAX);
+	}
+}
+
+/* Off the charger with the face expired, it does not show for the
+ * nightstand delay. After that the normal setting applies. */
+static void charger_limit_unplug(void)
+{
+	for (int normal = 0; normal < 2; normal++) {
+		struct nightstand stand = { 0 };
+		struct charger_aod limit = { 0 };
+		nightstand_step(&stand, true, 0, 5000);
+		charger_aod_step(&limit, false, true, 0, 1000);
+		charger_aod_step(&limit, false, true, 1000, 1000);
+		for (uint32_t now = 2000; now < 7000; now += 500) {
+			bool attached = nightstand_step(&stand, false, now, 5000);
+			charger_aod_step(&limit, false, false, now, 1000);
+			CHECK(attached);
+			CHECK(charger_screen(&limit, attached, normal) == SCREEN_OFF);
+		}
+		bool attached = nightstand_step(&stand, false, 7000, 5000);
+		charger_aod_step(&limit, false, false, 7000, 1000);
+		CHECK(charger_screen(&limit, attached, normal) ==
+		      (normal ? SCREEN_AMBIENT : SCREEN_OFF));
+	}
+}
+
 /* A light peek shows the white screen over either state, and when it
  * ends the setting decides again. */
 static void light(void)
@@ -511,6 +615,10 @@ int main(void)
 	device_screen();
 	aod();
 	unplug();
+	charger_limit();
+	charger_limit_plugged();
+	charger_no_limit();
+	charger_limit_unplug();
 	touches();
 	keys();
 	key_bounce();
