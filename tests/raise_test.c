@@ -147,8 +147,8 @@ int main(void)
 	if (path)
 		dump = fopen(path, "wb");
 
-	/* The vendor replay of the notes: up 520 ms after the lift began,
-	 * down 480 ms after the arm went back. */
+	/* As beluga's stock classifier gave in a replay: up 520 ms after the
+	 * lift began, down 480 ms after the arm went back. */
 	start("lift and lower", 1);
 	hold(-20, 20, 95, 0);
 	turn(55, 45, 14, 0);

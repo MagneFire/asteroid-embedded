@@ -1,8 +1,8 @@
-/* The SGX start-up image against what the vendor's own library builds,
- * as asteroid-embedded-notes/tools/sgx/srvinit_emu.py recorded it. Needs
- * the library from a dump of the watch (SGX_LIBSRV_INIT) and the
- * recording (SGX_REFERENCE, build/sgx/init by default); without them it
- * only checks the tables. */
+/* The SGX start-up image against a recording of what the vendor's
+ * libsrv_init.so builds. Needs that library from a dump of the watch
+ * (SGX_LIBSRV_INIT) and the directory with the recording's init.txt
+ * (SGX_REFERENCE, build/sgx/init by default); without them it only
+ * checks the tables. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -75,7 +75,7 @@ static void reference(const char *dir)
 	snprintf(path, sizeof path, "%s/init.txt", dir);
 	FILE *f = fopen(path, "r");
 	if (!f) {
-		printf("FAIL no %s (run asteroid-embedded-notes/tools/sgx/flatten.py)\n", path);
+		printf("FAIL no %s\n", path);
 		failures++;
 		return;
 	}

@@ -1,4 +1,4 @@
-/* The sensor hub's packet framing: the byte-exact packets of the research notes, decoded and rebuilt. */
+/* The sensor hub's packet framing: byte-exact example packets, decoded and rebuilt. */
 #include <stdio.h>
 #include <string.h>
 #include "sensors/nanohub_proto.h"
@@ -316,7 +316,7 @@ int main(void)
 	      ev.log.size == 24);
 	CHECK(!memcmp(ev.log.text, "Started", 7));
 
-	/* The fuel gauge: the readings of the notes' journal of a full battery, 32.9 degC, 4429 mV, 15 mA. */
+	/* The fuel gauge: the readings catfish's journal logged for a full battery, 32.9 degC, 4429 mV, 15 mA. */
 	uint8_t g[NANOHUB_FUEL_GAUGE_SIZE];
 	memset(g, 0, sizeof(g));
 	put32(g, 0x401);

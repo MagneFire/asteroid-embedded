@@ -1,13 +1,13 @@
-/* The native SGX path (sgx_draw.c) against the vendor's GLES driver as
- * asteroid-embedded-notes/tools/sgx/glrec.py recorded it: at every kick
- * the GPU memory the native code built must equal the recording's, byte
- * for byte, and where it deliberately does not, each byte is named here
- * with what it must equal instead. The microkernel is replaced by the
- * completion the recording harness applied (pvrkm.py complete_kick), so
+/* The native SGX path (sgx_draw.c) against recordings of the vendor's
+ * GLES driver: at every kick the GPU memory the native code built must
+ * equal the recording's, byte for byte, and where it deliberately does
+ * not, each byte is named here with what it must equal instead. The
+ * microkernel is replaced by the completion applied while recording, so
  * the memory a second frame starts from is the recording's too. Needs
- * the vendor's libsrv_init.so (SGX_LIBSRV_INIT) and the recordings with
- * their flat.txt (SGX_RECORDINGS, build/sgx/draw; flatten.py draw);
- * without them it checks the tables and runs frames on its own.
+ * the vendor's libsrv_init.so (SGX_LIBSRV_INIT) and the recordings, a
+ * directory with a flat.txt for each scene (SGX_RECORDINGS,
+ * build/sgx/draw by default); without them it checks the tables and runs
+ * frames on its own.
  *
  * The scene is the mix recordings' GL context, so the tri scenes are the
  * ones recorded with the transfer context (*_tq), which have its
@@ -205,9 +205,7 @@ static bool load(struct rec *r, const char *name)
 	snprintf(path, sizeof path, "%s/flat.txt", r->dir);
 	FILE *f = fopen(path, "r");
 	if (!f) {
-		printf("FAIL no %s (run glrec.py, then flatten.py draw, in "
-		       "asteroid-embedded-notes/tools/sgx)\n",
-		       path);
+		printf("FAIL no %s\n", path);
 		failures++;
 		return false;
 	}
