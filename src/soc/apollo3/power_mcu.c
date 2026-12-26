@@ -67,9 +67,10 @@ void power_key2_watch(bool on)
 
 bool power_key2_irq(void)
 {
-	bool pressed = key2_edge;
+	if (!key2_edge)
+		return false;
 	key2_edge = false;
-	return pressed;
+	return true;
 }
 
 bool power_key_irq(uint32_t *edge_ms)
