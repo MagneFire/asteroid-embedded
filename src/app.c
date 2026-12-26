@@ -868,7 +868,7 @@ void app_crown(uint32_t now)
 	if (stack_panel() == UI_PANEL_LEFT) {
 		unsigned at_end = ui_notes_edges() & (counts < 0 ? UI_NOTES_BOTTOM : UI_NOTES_TOP);
 		steps = -crown_page(&crown_notes, counts, at_end, now);
-		if (crown_page_locked(&crown_notes, now) && !steps)
+		if (crown_page_is_locked(&crown_notes, now) && !steps)
 			return;
 	} else {
 		steps = -crown_steps(&crown, counts, now);

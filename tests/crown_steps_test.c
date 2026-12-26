@@ -53,15 +53,15 @@ int main(void)
 	 * end, then one page for a turn on past it, however fast. */
 	struct crown_page p = { 0 };
 	t += 1000;
-	CHECK(crown_page(&p, -100, false, t) == 0 && !crown_page_locked(&p, t));
+	CHECK(crown_page(&p, -100, false, t) == 0 && !crown_page_is_locked(&p, t));
 	CHECK(crown_page(&p, -(CROWN_PAGE_COUNTS - 1), true, t + 10) == 0);
 	CHECK(crown_page(&p, -3 * CROWN_PAGE_COUNTS, true, t + 20) == -1);
 
 	/* The rest of the spin is dropped, and so are its counts. */
 	t += 20;
-	CHECK(crown_page_locked(&p, t + CROWN_PAGE_LOCK_MS - 1));
+	CHECK(crown_page_is_locked(&p, t + CROWN_PAGE_LOCK_MS - 1));
 	CHECK(crown_page(&p, -3 * CROWN_PAGE_COUNTS, true, t + CROWN_PAGE_LOCK_MS - 1) == 0);
-	CHECK(!crown_page_locked(&p, t + CROWN_PAGE_LOCK_MS));
+	CHECK(!crown_page_is_locked(&p, t + CROWN_PAGE_LOCK_MS));
 	CHECK(crown_page(&p, -(CROWN_PAGE_COUNTS - 1), true, t + CROWN_PAGE_LOCK_MS) == 0);
 	CHECK(crown_page(&p, -1, true, t + CROWN_PAGE_LOCK_MS + 10) == -1);
 

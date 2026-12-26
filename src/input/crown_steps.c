@@ -23,18 +23,17 @@ int crown_steps(struct crown_steps *s, int32_t counts, uint32_t now)
 					  steps;
 }
 
-bool crown_page_locked(struct crown_page *p, uint32_t now)
+bool crown_page_is_locked(const struct crown_page *page, uint32_t now)
 {
-	if (p->locked && now - p->turned >= CROWN_PAGE_LOCK_MS)
-		p->locked = false;
-	return p->locked;
+	return page->locked && now - page->turned < CROWN_PAGE_LOCK_MS;
 }
 
 int crown_page(struct crown_page *p, int32_t counts, bool at_end, uint32_t now)
 {
 	bool idle = now - p->last > CROWN_IDLE_MS;
 	p->last = now;
-	if (crown_page_locked(p, now) || !at_end) {
+	p->locked = crown_page_is_locked(p, now);
+	if (p->locked || !at_end) {
 		p->acc = 0;
 		return 0;
 	}

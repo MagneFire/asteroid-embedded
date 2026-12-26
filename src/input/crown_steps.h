@@ -40,5 +40,5 @@ struct crown_page {
  * or 0. at_end says what they scroll is at its end their way. */
 int crown_page(struct crown_page *page, int32_t counts, bool at_end, uint32_t now);
 /* The counts read at now are to be dropped. */
-bool crown_page_locked(struct crown_page *page, uint32_t now);
+bool crown_page_is_locked(const struct crown_page *page, uint32_t now);
 #endif
