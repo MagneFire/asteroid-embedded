@@ -490,8 +490,10 @@ static void gauge_init(void)
  * line may have come back between looks. */
 static void dock_update(uint32_t now)
 {
-	bool edge = dock_irq, line = dock_line();
-	dock_irq = false;
+	bool edge = dock_irq;
+	if (edge)
+		dock_irq = false;
+	bool line = dock_line();
 	if (line == dock_state) {
 		dock_settling = false;
 		return;
