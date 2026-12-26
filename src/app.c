@@ -801,7 +801,7 @@ static void touch_sleep(void)
 {
 	touch_wakes = is_tap_to_wake_enabled();
 	if (have_touch)
-		touch_asleep(true, touch_wakes);
+		touch_suspend(touch_wakes);
 }
 
 /* A controller that was off has to start again before it can wait for a tap. */
@@ -810,7 +810,7 @@ static void touch_follow(void)
 	if (!have_touch || power_awake() || power_display_lent() ||
 	    is_tap_to_wake_enabled() == touch_wakes)
 		return;
-	touch_asleep(false, true);
+	touch_resume();
 	touch_sleep();
 }
 
@@ -835,7 +835,7 @@ void app_power_changed(enum power_change change)
 	case POWER_WOKE:
 		stats_woke(time_ms());
 		if (have_touch)
-			touch_asleep(false, true);
+			touch_resume();
 		crown_asleep(false);
 		frame_wake();
 		bt_host_set_awake(true);

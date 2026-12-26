@@ -190,10 +190,16 @@ void touch_inject(int x0, int y0, int x1, int y1, uint32_t ms)
 		touch->inject(x0, y0, x1, y1, ms);
 }
 
-void touch_asleep(bool asleep, bool wakes)
+void touch_suspend(bool wakes)
 {
 	if (TOUCH(asleep))
-		touch->asleep(asleep, wakes);
+		touch->asleep(true, wakes);
+}
+
+void touch_resume(void)
+{
+	if (TOUCH(asleep))
+		touch->asleep(false, true);
 }
 
 void touch_lend(bool to_ap)

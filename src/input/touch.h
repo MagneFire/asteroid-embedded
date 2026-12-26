@@ -23,10 +23,11 @@ bool touch_init(void);
 bool touch_poll(struct touch *touch);
 void touch_stats(uint32_t *attentions, uint32_t *errors);
 void touch_inject(int x0, int y0, int x1, int y1, uint32_t ms);
-/* The screen went off (on) or came back (off): a controller may scan
- * more slowly and report only a wake gesture while the screen is off.
- * Without wakes a touch need not wake the watch at all. */
-void touch_asleep(bool asleep, bool wakes);
+/* The screen went off or came back: a controller may scan more slowly
+ * and report only a wake gesture while the screen is off. Without wakes
+ * a touch need not wake the watch at all. */
+void touch_suspend(bool wakes);
+void touch_resume(void);
 /* The application processor takes the controller (on) or gives it
  * back (off). */
 void touch_lend(bool to_ap);
