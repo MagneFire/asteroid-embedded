@@ -389,6 +389,10 @@ void sim_command(const char *args, say_fn say)
 		    told.screen, told.wrist, told.lent, deliveries);
 		say("sensors: tilt %d accel %d heart %d\n", set_on[SENSOR_TILT],
 		    set_on[SENSOR_ACCEL], set_on[SENSOR_HEART]);
+		bool lit, dim;
+		unsigned brightness;
+		sim_panel(&lit, &dim, &brightness);
+		say("panel: on %d brightness %u\n", lit, brightness);
 		return;
 	} else {
 		say("usage: sim " SIM_USAGE "\n");
