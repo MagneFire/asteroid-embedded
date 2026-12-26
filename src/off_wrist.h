@@ -65,6 +65,10 @@ struct off_wrist {
 
 void off_wrist_init(struct off_wrist *state, uint32_t now);
 void off_wrist_activity(struct off_wrist *state, uint32_t now);
+/* A movement or a tilt: activity unless the wear sensor finds it off. */
+void off_wrist_motion(struct off_wrist *state, uint32_t now);
+/* The wear sensor has found it off for OFF_WRIST_HW_MS. */
+bool off_wrist_is_hw_off(const struct off_wrist *state, uint32_t now);
 /* A step count; one that changed is activity. */
 void off_wrist_steps(struct off_wrist *state, uint32_t steps, uint32_t now);
 /* An accelerometer sample, at any scale; true if it moved. */
@@ -88,8 +92,8 @@ uint32_t off_wrist_next_ms(const struct off_wrist *state, bool enabled, bool awa
 
 /* Whether a wake for this cause means the watch is worn: not one for a
  * notification, an alarm or pairing, which come to a watch on a desk
- * too. */
-bool off_wrist_wake_worn(const char *cause);
+ * too, nor for a tilt while the wear sensor finds it off. */
+bool off_wrist_wake_worn(const struct off_wrist *state, const char *cause, uint32_t now);
 
 /* When to take an accelerometer sample asleep, apart from the state. */
 struct off_wrist_probe {

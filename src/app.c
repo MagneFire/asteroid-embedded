@@ -423,7 +423,7 @@ void app_sensors(uint32_t now)
 		sensors_tilt_poll(now);
 		bool tilted = hub_tilted();
 		if (tilted)
-			power_off_wrist_activity("tilt", now);
+			power_off_wrist_tilt(now);
 		off_wrist_pass(now);
 		if (tilted && !power_awake() && !power_cinema()) {
 			int tilt = setting_get(SETTING_TILT);

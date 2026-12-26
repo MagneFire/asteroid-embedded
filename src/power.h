@@ -75,6 +75,7 @@ void power_cinema_set(bool on);
  * pass. Asleep off the wrist the always-on face is off. */
 enum off_wrist_state power_off_wrist_state(void);
 void power_off_wrist_activity(const char *cause, uint32_t now);
+void power_off_wrist_tilt(uint32_t now);
 void power_off_wrist_steps(uint32_t steps, uint32_t now);
 void power_off_wrist_accel(const int16_t accel[3], uint32_t now);
 void power_off_wrist_hw(int on_wrist, uint32_t now);

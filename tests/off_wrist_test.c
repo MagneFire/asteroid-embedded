@@ -455,14 +455,42 @@ static void first_sample(void)
 
 static void wake_worn(void)
 {
-	CHECK(off_wrist_wake_worn("touch"));
-	CHECK(off_wrist_wake_worn("tilt"));
-	CHECK(off_wrist_wake_worn("key"));
-	CHECK(off_wrist_wake_worn("other"));
-	CHECK(!off_wrist_wake_worn("notification"));
-	CHECK(!off_wrist_wake_worn("alarm"));
-	CHECK(!off_wrist_wake_worn("pairing"));
-	CHECK(off_wrist_wake_worn("companion"));
+	struct off_wrist wrist;
+	off_wrist_init(&wrist, 0);
+	CHECK(off_wrist_wake_worn(&wrist, "touch", 0));
+	CHECK(off_wrist_wake_worn(&wrist, "tilt", 0));
+	CHECK(off_wrist_wake_worn(&wrist, "key", 0));
+	CHECK(off_wrist_wake_worn(&wrist, "other", 0));
+	CHECK(!off_wrist_wake_worn(&wrist, "notification", 0));
+	CHECK(!off_wrist_wake_worn(&wrist, "alarm", 0));
+	CHECK(!off_wrist_wake_worn(&wrist, "pairing", 0));
+	CHECK(off_wrist_wake_worn(&wrist, "companion", 0));
+}
+
+/* A tilt is a movement: found off by the wear sensor it does not count,
+ * nor does the wake it gives. */
+static void tilt(void)
+{
+	struct off_wrist wrist;
+	off_wrist_init(&wrist, 0);
+	CHECK(asleep(&wrist, IDLE) == OFF_WRIST_IDLE);
+	off_wrist_motion(&wrist, IDLE + 10);
+	CHECK(wrist.state == OFF_WRIST_ACTIVE && wrist.still_since == IDLE + 10);
+
+	off_wrist_init(&wrist, 0);
+	off_wrist_hw(&wrist, 0, 1000);
+	CHECK(!off_wrist_is_hw_off(&wrist, OFF_WRIST_HW_MS + 999));
+	CHECK(off_wrist_wake_worn(&wrist, "tilt", OFF_WRIST_HW_MS + 999));
+	uint32_t off = 1000 + OFF_WRIST_HW_MS;
+	CHECK(asleep(&wrist, off) == OFF_WRIST_IDLE && off_wrist_is_hw_off(&wrist, off));
+	off_wrist_motion(&wrist, off + 10);
+	CHECK(wrist.state == OFF_WRIST_IDLE && wrist.still_since == 0);
+	CHECK(!off_wrist_wake_worn(&wrist, "tilt", off + 10));
+	CHECK(off_wrist_wake_worn(&wrist, "touch", off + 10));
+	CHECK(off_wrist_wake_worn(&wrist, "key", off + 10));
+	/* Put on again, it counts. */
+	off_wrist_hw(&wrist, 1, off + 20);
+	CHECK(off_wrist_wake_worn(&wrist, "tilt", off + 30));
 }
 
 /* Waiting for a probe's sample: one look at 200 ms, then each 100 ms to 400. */
@@ -540,6 +568,7 @@ int main(void)
 	probe_wait();
 	first_sample();
 	wake_worn();
+	tilt();
 	steps_held();
 	if (failures)
 		return 1;

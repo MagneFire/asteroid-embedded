@@ -214,6 +214,14 @@ void power_off_wrist_activity(const char *cause, uint32_t now)
 	wrist_log(cause);
 }
 
+void power_off_wrist_tilt(uint32_t now)
+{
+	if (policy.awake && !off_wrist_is_hw_off(&wrist, now))
+		wake_worn = true;
+	off_wrist_motion(&wrist, now);
+	wrist_log("tilt");
+}
+
 void power_off_wrist_steps(uint32_t steps, uint32_t now)
 {
 	off_wrist_steps(&wrist, steps, now);
@@ -629,7 +637,7 @@ enum power_change power_update(uint32_t *now_p)
 		const char *cause = policy.charger_wake ? "charger" :
 				    wake_cause          ? wake_cause :
 							  "other";
-		wake_worn = off_wrist_wake_worn(cause);
+		wake_worn = off_wrist_wake_worn(&wrist, cause, now);
 		power_policy_woke(&policy, now);
 		if (have_ui)
 			stack_wake(now);

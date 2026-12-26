@@ -25,9 +25,9 @@ static uint32_t since(uint32_t t, uint32_t now)
 	return (int32_t)(now - t) < 0 ? 0 : now - t;
 }
 
-static bool hw_off(const struct off_wrist *s, uint32_t now)
+bool off_wrist_is_hw_off(const struct off_wrist *wrist, uint32_t now)
 {
-	return s->sensor_worn == 0 && since(s->hw_since, now) >= OFF_WRIST_HW_MS;
+	return wrist->sensor_worn == 0 && since(wrist->hw_since, now) >= OFF_WRIST_HW_MS;
 }
 
 static uint32_t left(uint32_t t, uint32_t ms, uint32_t now)
@@ -38,10 +38,10 @@ static uint32_t left(uint32_t t, uint32_t ms, uint32_t now)
 
 /* A movement, which the wear sensor overrules once it finds the watch
  * off. */
-static void motion(struct off_wrist *s, uint32_t now)
+void off_wrist_motion(struct off_wrist *wrist, uint32_t now)
 {
-	if (!hw_off(s, now))
-		off_wrist_activity(s, now);
+	if (!off_wrist_is_hw_off(wrist, now))
+		off_wrist_activity(wrist, now);
 }
 
 /* A step overrules the wear sensor: nothing off the wrist walks. */
@@ -96,7 +96,7 @@ bool off_wrist_accel(struct off_wrist *s, const int16_t v[3], uint32_t now)
 		s->have_ref = true;
 	}
 	if (moved)
-		motion(s, now);
+		off_wrist_motion(s, now);
 	return moved;
 }
 
@@ -177,7 +177,7 @@ enum off_wrist_state off_wrist_step(struct off_wrist *s, bool enabled, bool awak
 		want = still >= deep_ms                ? OFF_WRIST_DEEP :
 		       still >= idle_after(s, idle_ms) ? OFF_WRIST_IDLE :
 							 OFF_WRIST_ACTIVE;
-		if (want < OFF_WRIST_IDLE && hw_off(s, now))
+		if (want < OFF_WRIST_IDLE && off_wrist_is_hw_off(s, now))
 			want = OFF_WRIST_IDLE;
 	}
 	if (want > s->state && steps_known(s, now))
@@ -246,13 +246,13 @@ uint32_t off_wrist_probe_next_ms(const struct off_wrist_probe *p, uint32_t now)
 	return next;
 }
 
-bool off_wrist_wake_worn(const char *cause)
+bool off_wrist_wake_worn(const struct off_wrist *wrist, const char *cause, uint32_t now)
 {
 	static const char *const unworn[] = { "notification", "alarm", "pairing" };
 	for (unsigned i = 0; i < sizeof unworn / sizeof *unworn; i++)
 		if (!strcmp(cause, unworn[i]))
 			return false;
-	return true;
+	return strcmp(cause, "tilt") || !off_wrist_is_hw_off(wrist, now);
 }
 
 bool off_wrist_probe_expired(uint32_t started, uint32_t now)
