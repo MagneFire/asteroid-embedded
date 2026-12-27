@@ -157,7 +157,7 @@ static void temperature(void)
 		int z = mp2661_zone(t, zone);
 		last_temp = t;
 		if (z != zone) {
-			log_printf("charger: %d.%d C, charging %s\n", t / 10, (t < 0 ? -t : t) % 10,
+			log_printf("charger: %s C, charging %s\n", fmt_decidegrees(t),
 				   z == MP2661_HOT || z == MP2661_COLD ? "held off" : "allowed");
 			if (mp2661_zone_ma(z))
 				target.ichg_ma = mp2661_zone_ma(z);
@@ -165,7 +165,7 @@ static void temperature(void)
 		}
 	}
 	if (t >= CHARGE_POWER_OFF_TEMP) {
-		log_printf("charger: %d.%d C, powering off\n", t / 10, t % 10);
+		log_printf("charger: %s C, powering off\n", fmt_decidegrees(t));
 		charging_off(true);
 		power_off_arm();
 		reboot();
@@ -399,15 +399,14 @@ static const char *mp_status(void)
 	bool have = gauge(&g);
 	snprintf(
 		text, sizeof text,
-		"usb %u charging %u stat %u %s%s %s, %d mV %d mA, %s %lu%% %lu mV %ld.%ld C, %lu errors",
+		"usb %u charging %u stat %u %s%s %s, %d mV %d mA, %s %lu%% %lu mV %s C, %lu errors",
 		cable_now, mp_charging(), chg_stat,
 		full     ? "full" :
 		was_done ? "done" :
 			   "",
 		full_off ? " off" : "", zones[zone], set_float < 0 ? 0 : set_float,
 		set_ichg < 0 ? 0 : set_ichg, have ? "gauge" : "no gauge", mp_percent(), mp_mv(),
-		g.decidegrees / 10, (g.decidegrees < 0 ? -g.decidegrees : g.decidegrees) % 10,
-		errors);
+		fmt_decidegrees(g.decidegrees), errors);
 	return text;
 }
 

@@ -176,7 +176,7 @@ static void temperature(void)
 	bool cold = too_cold ? t < COLD_RESUME : t <= COLD_STOP;
 	bool w = warm ? t >= HOT_RESUME : t >= WARM;
 	if (hot != too_hot || cold != too_cold || w != warm)
-		log_printf("charger: %d.%d C, charging %s\n", t / 10, (t < 0 ? -t : t) % 10,
+		log_printf("charger: %s C, charging %s\n", fmt_decidegrees(t),
 			   hot || cold ? "held off" :
 			   w           ? "at 4.1 V" :
 					 "allowed");
@@ -184,7 +184,7 @@ static void temperature(void)
 	too_cold = cold;
 	warm = w;
 	if (t >= CHARGE_POWER_OFF_TEMP) {
-		log_printf("charger: %d.%d C, powering off\n", t / 10, t % 10);
+		log_printf("charger: %s C, powering off\n", fmt_decidegrees(t));
 		power_off_arm();
 		reboot();
 	}
@@ -406,16 +406,14 @@ static const char *fan_status(void)
 	static char text[128];
 	struct gauge_reading g = { 0 };
 	bool have = gauge(&g);
-	snprintf(text, sizeof text,
-		 "usb %u charging %u %s%s%s, %s %lu%% %lu mV %ld.%ld C, %lu errors", cable_now,
-		 fan_charging(),
+	snprintf(text, sizeof text, "usb %u charging %u %s%s%s, %s %lu%% %lu mV %s C, %lu errors",
+		 cable_now, fan_charging(),
 		 full          ? "full" :
 		 eoc           ? "ended" :
 		 const_voltage ? "cv" :
 				 "cc",
 		 warm ? " warm" : "", stepped ? " stepped" : "", have ? "gauge" : "no gauge",
-		 fan_percent(), fan_mv(), g.decidegrees / 10,
-		 (g.decidegrees < 0 ? -g.decidegrees : g.decidegrees) % 10, errors);
+		 fan_percent(), fan_mv(), fmt_decidegrees(g.decidegrees), errors);
 	return text;
 }
 

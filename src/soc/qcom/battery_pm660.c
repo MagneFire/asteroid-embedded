@@ -432,14 +432,6 @@ static uint32_t wait_ms(void)
 	return charge_empty_wait_ms(reading.percent, reading.current_ua, cell->mah);
 }
 
-static const char *decidegrees_str(int t)
-{
-	static char text[16];
-	unsigned u = (unsigned)(t < 0 ? -t : t);
-	snprintf(text, sizeof text, "%s%u.%u", t < 0 ? "-" : "", u / 10, u % 10);
-	return text;
-}
-
 /* fg_set_recharge_voltage, with OPPO's voltage for the zone. */
 static void set_recharge_mv(uint16_t mv)
 {
@@ -454,7 +446,7 @@ static void check_temp(bool valid)
 {
 	int t = reading.decidegrees;
 	if (valid && t >= CHARGE_POWER_OFF_TEMP) {
-		log_printf("battery: %s C, powering off\n", decidegrees_str(t));
+		log_printf("battery: %s C, powering off\n", fmt_decidegrees(t));
 		charge_off();
 		power_off_arm();
 		reboot();
@@ -467,7 +459,7 @@ static void check_temp(bool valid)
 	if (news && !valid)
 		log_printf("battery: no temperature, charging held off\n");
 	else if (news)
-		log_printf("battery: %s C, charging %s, %u mA to %u mV\n", decidegrees_str(t),
+		log_printf("battery: %s C, charging %s, %u mA to %u mV\n", fmt_decidegrees(t),
 			   l.charge ? "allowed" : "held off", l.charge_ma, l.float_mv);
 	limits = l;
 	set_recharge_mv(l.recharge_mv);
@@ -839,7 +831,7 @@ void pm660_gauge_command(const char *args, say_fn say)
 	    sram_errors, ima_clears);
 	read_nom_cap();
 	say("gauge: %lu mV, %s mA, %s C, cc_soc full %u mAh (%s)\n", reading.voltage_mv,
-	    milliamps(reading.current_ua), decidegrees_str(reading.decidegrees), cc_mah(),
+	    milliamps(reading.current_ua), fmt_decidegrees(reading.decidegrees), cc_mah(),
 	    nom_mah ? "gauge profile" : "cell, no profile");
 	uint32_t now = time_ms(), ms = now - gauge_t;
 	if (c && gauge_have) {
@@ -866,7 +858,7 @@ static const char *pm660_status(void)
 		 "%s C%s, %lu errors, %lu sram errors",
 		 cable, pm660_chg_state(status1), status1, status2, pm660_fcc_ma(fcc),
 		 pm660_fv_mv(fv), pm660_icl_ma(icl), reading.percent, reading.voltage_mv,
-		 reading.current_ua, decidegrees_str(t), have ? "" : " (no reading)", errors,
+		 reading.current_ua, fmt_decidegrees(t), have ? "" : " (no reading)", errors,
 		 sram_errors);
 	return text;
 }

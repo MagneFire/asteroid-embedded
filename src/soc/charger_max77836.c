@@ -121,10 +121,9 @@ static void check_empty(const struct gauge_reading *g)
 static const char *temp_text(void)
 {
 	static char text[24];
-	unsigned t = (unsigned)(temp < 0 ? -temp : temp);
 	if (limit.unread)
 		return "no temperature";
-	snprintf(text, sizeof text, "%s%u.%u C%s", temp < 0 ? "-" : "", t / 10, t % 10,
+	snprintf(text, sizeof text, "%s C%s", fmt_decidegrees(temp),
 		 limit.hot  ? ", too hot" :
 		 limit.cold ? ", too cold" :
 			      "");

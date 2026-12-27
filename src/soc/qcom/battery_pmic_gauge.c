@@ -110,7 +110,7 @@ static void temperature(void)
 	bool cold = too_cold ? t < COLD_RESUME : t <= COLD_STOP;
 	bool w = warm ? t >= HOT_RESUME : t >= WARM;
 	if (hot != too_hot || cold != too_cold || w != warm)
-		log_printf("battery: %d.%d C, charging %s\n", t / 10, (t < 0 ? -t : t) % 10,
+		log_printf("battery: %s C, charging %s\n", fmt_decidegrees(t),
 			   hot || cold ? "held off" :
 			   w           ? "reduced" :
 					 "allowed");
@@ -120,7 +120,7 @@ static void temperature(void)
 	pmic_charger_inhibit(hot || cold);
 	limits();
 	if (t >= CHARGE_POWER_OFF_TEMP) {
-		log_printf("battery: %d.%d C, powering off\n", t / 10, t % 10);
+		log_printf("battery: %s C, powering off\n", fmt_decidegrees(t));
 		power_off_arm();
 		reboot();
 	}
@@ -183,8 +183,8 @@ static const char *pg_status(void)
 			 "%s; gauge %lu%%, no temperature, status %04x, %u errors",
 			 pmic_charger_status(), max17050_soc(), st, max17050_errors());
 	else
-		snprintf(text, sizeof text, "%s; gauge %lu%%, %d.%d C, status %04x, %u errors",
-			 pmic_charger_status(), max17050_soc(), t / 10, (t < 0 ? -t : t) % 10, st,
+		snprintf(text, sizeof text, "%s; gauge %lu%%, %s C, status %04x, %u errors",
+			 pmic_charger_status(), max17050_soc(), fmt_decidegrees(t), st,
 			 max17050_errors());
 	return text;
 }
@@ -216,8 +216,8 @@ static const char *fg_status(void)
 	if (!read)
 		snprintf(text, sizeof text, "%s; %s, no temperature", pmic_charger_status(), g);
 	else
-		snprintf(text, sizeof text, "%s; %s, %d.%d C", pmic_charger_status(), g, t / 10,
-			 (t < 0 ? -t : t) % 10);
+		snprintf(text, sizeof text, "%s; %s, %s C", pmic_charger_status(), g,
+			 fmt_decidegrees(t));
 	return text;
 }
 

@@ -51,6 +51,14 @@ int main(void)
 	CHECK(r == 6 && !strcmp(buf, "abcd"));
 	CHECK(snprintf(NULL, 0, "hello") == 5);
 
+	CHECK(!strcmp(fmt_decidegrees(-123), "-12.3"));
+	CHECK(!strcmp(fmt_decidegrees(-10), "-1.0"));
+	CHECK(!strcmp(fmt_decidegrees(-5), "-0.5"));
+	CHECK(!strcmp(fmt_decidegrees(-1), "-0.1"));
+	CHECK(!strcmp(fmt_decidegrees(0), "0.0"));
+	CHECK(!strcmp(fmt_decidegrees(5), "0.5"));
+	CHECK(!strcmp(fmt_decidegrees(253), "25.3"));
+
 	printf("fmt_test: %d failures\n", failures);
 	return failures ? 1 : 0;
 }

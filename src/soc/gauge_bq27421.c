@@ -67,10 +67,9 @@ static void take(void)
 	}
 	fails = 0;
 	if (r.flags != last_flags)
-		log_printf("gauge: flags %04x%s, %u %% %u mV %d mA %d.%d C, %lu errors\n", r.flags,
+		log_printf("gauge: flags %04x%s, %u %% %u mV %d mA %s C, %lu errors\n", r.flags,
 			   r.flags & BQ27421_FLAG_ITPOR ? " (lost its cell data)" : "", r.soc,
-			   r.voltage_mv, r.avg_ma, r.decidegrees / 10,
-			   (r.decidegrees < 0 ? -r.decidegrees : r.decidegrees) % 10, errors);
+			   r.voltage_mv, r.avg_ma, fmt_decidegrees(r.decidegrees), errors);
 	last_flags = r.flags;
 	if (!checked) {
 		checked = true;

@@ -422,12 +422,12 @@ static void charge_check(void)
 	bool was = policy.stopped, rate = policy.reduced, stop = charge_policy_step(&policy, &in);
 	charge_lines(stop, policy.reduced);
 	if (stop != was || policy.reduced != rate)
-		log_printf("gauge: charging %s%s at %d.%d C, %lu mV, %lu%%%s\n",
+		log_printf("gauge: charging %s%s at %s C, %lu mV, %lu%%%s\n",
 			   stop ? "stopped" : "allowed", policy.reduced ? ", reduced" : "",
-			   temp / 10, (temp < 0 ? -temp : temp) % 10, in.voltage_mv, in.percent,
+			   fmt_decidegrees(temp), in.voltage_mv, in.percent,
 			   in.valid ? "" : ", gauge not trusted");
 	if (in.valid && temp >= CHARGE_POWER_OFF_TEMP) {
-		log_printf("gauge: %d.%d C, powering off\n", temp / 10, temp % 10);
+		log_printf("gauge: %s C, powering off\n", fmt_decidegrees(temp));
 		power_off_arm();
 		reboot();
 	}
@@ -647,11 +647,11 @@ static const char *gauge_status(void)
 		return "no gauge";
 	int ret = rd(MAX17050_TEMP, &t), c = ret ? 0 : max17050_decidegrees(t);
 	snprintf(text, sizeof text,
-		 "dock %u usb %u chg_n %u, %lu%%, %d.%d C, status %04x%s, %u errors", docked(),
+		 "dock %u usb %u chg_n %u, %lu%%, %s C, status %04x%s, %u errors", docked(),
 		 vbus_present(),
 		 board->gauge.dock_pulses ? !gpio_get(board->gauge.charging) :
 					    gpio_get(GPIO_CHARGE_N),
-		 soc, c / 10, (c < 0 ? -c : c) % 10, last_status,
+		 soc, fmt_decidegrees(c), last_status,
 		 max17050_no_battery(last_status) ? " no battery" : "", errors);
 	return text;
 }
@@ -772,11 +772,11 @@ void max17050_charge_log(bool asleep)
 								  max17050_decidegrees(t);
 	int32_t q = max17050_uah(qh, board->rsense_uohm) / 100;
 	log_printf(
-		"gauge: %s, counter %s%ld.%ld mAh, %ld of %ld mAh, %lu.%lu%%, %d.%d C, status %04x\n",
+		"gauge: %s, counter %s%ld.%ld mAh, %ld of %ld mAh, %lu.%lu%%, %s C, status %04x\n",
 		asleep ? "asleep" : "awake", q < 0 ? "-" : "", (q < 0 ? -q : q) / 10,
 		(q < 0 ? -q : q) % 10, max17050_uah(rep, board->rsense_uohm) / 1000,
 		max17050_uah(full, board->rsense_uohm) / 1000, (uint32_t)repsoc * 10 / 256 / 10,
-		(uint32_t)repsoc * 10 / 256 % 10, c / 10, (c < 0 ? -c : c) % 10, last_status);
+		(uint32_t)repsoc * 10 / 256 % 10, fmt_decidegrees(c), last_status);
 }
 
 static void take(void)

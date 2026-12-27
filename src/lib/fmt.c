@@ -150,3 +150,12 @@ int snprintf(char *buf, size_t n, const char *fmt, ...)
 	va_end(ap);
 	return len;
 }
+
+const char *fmt_decidegrees(int decidegrees)
+{
+	static char text[16];
+	unsigned tenths = decidegrees < 0 ? 0u - (unsigned)decidegrees : (unsigned)decidegrees;
+	snprintf(text, sizeof text, "%s%u.%u", decidegrees < 0 ? "-" : "", tenths / 10,
+		 tenths % 10);
+	return text;
+}

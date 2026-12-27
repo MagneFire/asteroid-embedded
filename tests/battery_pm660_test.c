@@ -471,12 +471,6 @@ static void test_off_at_start(void)
 
 static void test_temp_text(void)
 {
-	CHECK(!strcmp(decidegrees_str(-5), "-0.5"));
-	CHECK(!strcmp(decidegrees_str(-1), "-0.1"));
-	CHECK(!strcmp(decidegrees_str(0), "0.0"));
-	CHECK(!strcmp(decidegrees_str(5), "0.5"));
-	CHECK(!strcmp(decidegrees_str(-123), "-12.3"));
-	CHECK(!strcmp(decidegrees_str(601), "60.1"));
 	reading.decidegrees = -5;
 	CHECK(strstr(pm660_status(), " -0.5 C"));
 }

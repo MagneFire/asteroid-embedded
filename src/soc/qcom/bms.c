@@ -839,9 +839,9 @@ static int recalculate(bool first)
 		logged_calculated = calculated_soc;
 		logged_sec = time_s();
 		log_printf(
-			"bms: %d%% (calculated %d%%), ocv %d uV, cc %d uAh, fcc %d uAh, uuc %d uAh, iavg %d mA, rbatt %d mOhm, %d.%d C\n",
+			"bms: %d%% (calculated %d%%), ocv %d uV, cc %d uAh, fcc %d uAh, uuc %d uAh, iavg %d mA, rbatt %d mOhm, %s C\n",
 			last_soc, calculated_soc, last_ocv_uv, p.cc_uah, p.fcc_uah, p.uuc_uah,
-			p.iavg_ua / 1000, p.rbatt_mohm, temp / 10, iabs(temp % 10));
+			p.iavg_ua / 1000, p.rbatt_mohm, fmt_decidegrees(temp));
 	}
 	last_recalc_sec = time_s();
 	first_soc = first_uuc = false;

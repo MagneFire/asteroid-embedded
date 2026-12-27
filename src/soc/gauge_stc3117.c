@@ -62,10 +62,10 @@ static void task(void)
 	task_t = time_ms();
 	if (res != last_res)
 		log_printf(
-			"gauge: task %d, %d.%d %% %d mV %d mA %d.%d C, mode %02x ctrl %02x, %lu errors\n",
-			res, r.soc / 10, r.soc % 10, r.voltage_mv, r.current_ma, r.decidegrees / 10,
-			(r.decidegrees < 0 ? -r.decidegrees : r.decidegrees) % 10,
-			gauge.status & 0xff, (gauge.status >> 8) & 0xff, errors);
+			"gauge: task %d, %d.%d %% %d mV %d mA %s C, mode %02x ctrl %02x, %lu errors\n",
+			res, r.soc / 10, r.soc % 10, r.voltage_mv, r.current_ma,
+			fmt_decidegrees(r.decidegrees), gauge.status & 0xff,
+			(gauge.status >> 8) & 0xff, errors);
 	last_res = res;
 	if (res < 0) {
 		fails++;

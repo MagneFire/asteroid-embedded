@@ -79,6 +79,8 @@ extern char _start[];
 int vsnprintf(char *buf, size_t size, const char *fmt, va_list args)
 	__attribute__((format(printf, 3, 0)));
 int snprintf(char *buf, size_t size, const char *fmt, ...) __attribute__((format(printf, 3, 4)));
+/* A temperature as "-0.5", in a buffer that the next call reuses. */
+const char *fmt_decidegrees(int decidegrees);
 unsigned long strtoul(const char *text, char **end, int base);
 
 /* soc */
