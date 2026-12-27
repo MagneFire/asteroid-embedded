@@ -82,11 +82,13 @@ void frame_draw(uint32_t now)
 		drawn = flatmesh_mcu_draw(modal ? UI_PANEL_OVERLAY : stack_panel(), &b,
 					  display_take_lost());
 		uint32_t us = time_us() - t0;
-		burst_draw_end(drawn, fast, us);
 		if (drawn) {
+			burst_draw_end(fast, us);
 			draws++;
 			fast_draws += fast;
 			draw_us += us;
+		} else {
+			burst_leave();
 		}
 		frames++;
 		woke = woke && !drawn;

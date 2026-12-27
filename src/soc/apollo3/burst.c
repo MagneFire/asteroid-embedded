@@ -127,14 +127,14 @@ bool burst_draw_begin(void)
 
 /* The counters: accesses, tag lookups, hits and line hits, for
  * instructions and for data. */
-void burst_draw_end(bool drawn, bool fast, uint32_t us)
+void burst_draw_end(bool fast, uint32_t draw_us)
 {
 	burst_leave();
-	if (drawn && fast)
+	if (fast)
 		bursts++;
-	else if (drawn)
+	else
 		slow++;
-	if (!watch || !drawn)
+	if (!watch)
 		return;
 	watch = false;
 	uint32_t i[4], d[4];
@@ -146,8 +146,8 @@ void burst_draw_end(bool drawn, bool fast, uint32_t us)
 	log_printf(
 		"cache: draw %lu us at %u MHz, flash wait %lu, cache %08lx: instructions %lu %lu %lu %lu, "
 		"data %lu %lu %lu %lu\n",
-		us, fast ? 96 : 48, flash_wait_now(), readl(CACHECTRL_CACHECFG), i[0], i[1], i[2],
-		i[3], d[0], d[1], d[2], d[3]);
+		draw_us, fast ? 96 : 48, flash_wait_now(), readl(CACHECTRL_CACHECFG), i[0], i[1],
+		i[2], i[3], d[0], d[1], d[2], d[3]);
 }
 
 /* burst [on|off]: 96 MHz around draws, and how many got it. */

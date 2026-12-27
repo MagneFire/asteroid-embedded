@@ -248,12 +248,12 @@ bool swdbox_fault_wait(uint32_t ms);
 void swdwake_init(void);
 bool swd_wanted(void);
 /* TurboSPOT (burst.c): the core at 96 MHz from burst_draw_begin, which
- * says whether it got it, to burst_draw_end or burst_leave; the cache's
- * counters around a draw when the console asks. */
+ * says whether it got it, to burst_draw_end, or to burst_leave without
+ * a draw; the cache's counters around a draw when the console asks. */
 void burst_init(void);
 void burst_log(void);
 bool burst_draw_begin(void);
-void burst_draw_end(bool drawn, bool fast, uint32_t us);
+void burst_draw_end(bool fast, uint32_t draw_us);
 void burst_leave(void);
 void burst_command(const char *args, say_fn say);
 void cache_command(const char *args, say_fn say);

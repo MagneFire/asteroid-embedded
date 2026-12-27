@@ -28,7 +28,8 @@
 
 /* As on the Apollo3, for frame_mcu.c: no faster clock to draw with. */
 bool burst_draw_begin(void);
-void burst_draw_end(bool drawn, bool fast, uint32_t us);
+void burst_draw_end(bool fast, uint32_t draw_us);
+void burst_leave(void);
 
 #define SIM_USAGE                                                                         \
 	"charger on|off | raise | wrist on|off | steps <n> | hr <bpm>|off | battery <%> " \

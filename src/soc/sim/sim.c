@@ -359,7 +359,11 @@ bool burst_draw_begin(void)
 	return false;
 }
 
-void burst_draw_end(bool drawn, bool fast, uint32_t us)
+void burst_draw_end(bool fast, uint32_t draw_us)
+{
+}
+
+void burst_leave(void)
 {
 }
 
