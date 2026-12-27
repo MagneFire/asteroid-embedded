@@ -51,6 +51,7 @@ static struct {
 } job;
 
 static bool running;
+static const struct console_command *command;
 
 static void emit_to(out_fn out, void *ctx, bool crlf, const char *s, size_t n)
 {
@@ -185,6 +186,14 @@ static bool list(const struct console_command *c, const char *arg)
 	return false;
 }
 
+void console_say_usage(void)
+{
+	if (!command)
+		return;
+	console_say("usage: ");
+	list(command, NULL);
+}
+
 static bool named(const struct console_command *c, const char *name)
 {
 	return !strcmp(name, c->name);
@@ -216,8 +225,8 @@ static void run(const char *text)
 	if (*args)
 		*args++ = 0;
 	args = (char *)console_skip_spaces(args);
-	const struct console_command *c = find(named, buf);
-	if (!c) {
+	command = find(named, buf);
+	if (!command) {
 		console_say("unknown command: %s\n", buf);
 		return;
 	}
@@ -225,7 +234,8 @@ static void run(const char *text)
 	bool slow = cpu_clock_is_slow();
 	if (slow)
 		cpu_clock_set_mode(CPU_CLOCK_FAST);
-	c->fn(args);
+	command->fn(args);
+	command = NULL;
 	if (slow)
 		cpu_clock_set_mode(CPU_CLOCK_SLOW);
 }

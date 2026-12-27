@@ -7,7 +7,7 @@ static void cmd_link(const char *args)
 	if (!*args)
 		companion_status(console_say);
 	else if (!companion_set_mode(args))
-		console_say("usage: link [normal | wristband]\n");
+		console_say_usage();
 }
 
 static void cmd_burst(const char *args)

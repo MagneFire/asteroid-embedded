@@ -25,7 +25,7 @@ static void cmd_touch(const char *args)
 		n++;
 	}
 	if ((!swipe && !tap) || n < need) {
-		console_say("usage: touch tap <x> <y> | swipe <x0> <y0> <x1> <y1> [ms]\n");
+		console_say_usage();
 		return;
 	}
 	if (tap)
@@ -92,7 +92,7 @@ static void cmd_media(const char *args)
 {
 	uint32_t vol, playing;
 	if (!console_parse_num(&args, 10, &vol) || !console_parse_num(&args, 10, &playing)) {
-		console_say("usage: media <volume> <playing> <title>|<artist>\n");
+		console_say_usage();
 		return;
 	}
 	args = console_skip_spaces(args);
@@ -139,8 +139,6 @@ static void cmd_notify(const char *args)
 	console_say("test %lu\n", (unsigned long)i);
 }
 
-#define AGENDA_USAGE "[add <yyyy-mm-dd> <hh:mm> <hh:mm> [title] | del <n>]"
-
 /* The agenda's events numbered from 1, or one added or deleted: the
  * watch cannot type, so this is where an event gets its title. */
 static void cmd_agenda(const char *args)
@@ -149,7 +147,7 @@ static void cmd_agenda(const char *args)
 	uint32_t n;
 	if (console_parse_word(&args, "add")) {
 		if (!agenda_parse(args, &e)) {
-			console_say("usage: agenda " AGENDA_USAGE "\n");
+			console_say_usage();
 			return;
 		}
 		int i = agenda_set(AGENDA_EVENTS, &e);
@@ -161,7 +159,7 @@ static void cmd_agenda(const char *args)
 	}
 	if (console_parse_word(&args, "del")) {
 		if (!console_parse_num(&args, 10, &n) || !n || n > agenda_count()) {
-			console_say("usage: agenda " AGENDA_USAGE "\n");
+			console_say_usage();
 			return;
 		}
 		agenda_delete(n - 1);
@@ -169,7 +167,7 @@ static void cmd_agenda(const char *args)
 		return;
 	}
 	if (*args) {
-		console_say("usage: agenda " AGENDA_USAGE "\n");
+		console_say_usage();
 		return;
 	}
 	for (unsigned i = 0; i < agenda_count(); i++) {
@@ -211,7 +209,7 @@ static void cmd_bands(const char *args)
 	while (*o && i < ARRAY_SIZE(kinds) && strcmp(o, kinds[i]))
 		i++;
 	if (i == ARRAY_SIZE(kinds)) {
-		console_say("usage: bands [scan | painted | verify]\n");
+		console_say_usage();
 		return;
 	}
 	if (*o)
@@ -226,7 +224,7 @@ const struct console_command app_commands[] = {
 	{ "frames", "[count]", cmd_frames },
 	{ "shot", "[layer [n]]", cmd_shot },
 	{ "notify", "[text] | remove <n>", cmd_notify },
-	{ "agenda", AGENDA_USAGE, cmd_agenda },
+	{ "agenda", "[add <yyyy-mm-dd> <hh:mm> <hh:mm> [title] | del <n>]", cmd_agenda },
 	{ "media", "<volume> <playing> <title>|<artist>", cmd_media },
 #if UI_LAYER_SIZE
 	{ "uibench", "<panel> <gpu> [times]", cmd_uibench },

@@ -27,6 +27,8 @@ extern const struct console_command *const soc_commands[];
 
 /* A command's output, and the parsing the commands share. */
 void console_say(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+/* The usage of the command being run, as help lists it. */
+void console_say_usage(void);
 const char *console_skip_spaces(const char *text);
 bool console_parse_num(const char **pos, int base, uint32_t *value);
 /* Whether the text starts with the word, ended by a space or the end of

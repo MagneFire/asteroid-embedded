@@ -199,6 +199,8 @@ int main(void)
 	console_poll();
 	CHECK(!strcmp(out, "ecx\b \bho hi\r\nhi\r\n> "));
 	out_len = 0;
+	console_say_usage();
+	CHECK(out_len == 0);
 	/* Typed-ahead input is echoed before the earlier command runs. */
 	console_input("echo a\nech", 10);
 	console_poll();

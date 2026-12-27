@@ -53,7 +53,7 @@ static void cmd_log(const char *args)
 {
 	uint32_t n = 20;
 	if (*args && !console_parse_num(&args, 10, &n)) {
-		console_say("usage: log [lines] [pattern]\n");
+		console_say_usage();
 		return;
 	}
 	while (*args == ' ')
@@ -84,7 +84,7 @@ static void cmd_dload(const char *args)
 {
 	bool on = !strcmp(args, "on");
 	if (!on && strcmp(args, "off")) {
-		console_say("usage: dload on|off\n");
+		console_say_usage();
 		return;
 	}
 	int ret = soc_dload_mode(on);
@@ -96,7 +96,7 @@ static void cmd_dload(const char *args)
 }
 
 const struct console_command system_commands[] = {
-	{ "status", "", cmd_status },       { "log", "[lines]", cmd_log },
+	{ "status", "", cmd_status },       { "log", "[lines] [pattern]", cmd_log },
 	{ "crash", "[clear]", cmd_crash },  { "reboot", "[bootloader]", cmd_reboot },
 	{ "dload", "on | off", cmd_dload }, { 0 },
 };

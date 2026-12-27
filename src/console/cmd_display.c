@@ -9,7 +9,7 @@ static void cmd_bright(const char *args)
 {
 	uint32_t v;
 	if (!console_parse_num(&args, 10, &v) || v > 255) {
-		console_say("usage: bright <0-255>\n");
+		console_say_usage();
 		return;
 	}
 	display_set_brightness((uint8_t)v);
@@ -84,8 +84,7 @@ static void cmd_backlight(const char *args)
 		if (!console_parse_num(&args, 10, &dbv) || dbv > 255 ||
 		    !console_parse_num(&args, 10, &pixel) || pixel > 255 ||
 		    (strcmp(args, " white") && strcmp(args, " red"))) {
-			console_say(
-				"usage: backlight [peek | auto | <brightness> <pixel> white|red | lux [off]]\n");
+			console_say_usage();
 			return;
 		}
 		b = (struct tilt_light){ .dbv = (uint8_t)dbv,
@@ -154,9 +153,7 @@ static void cmd_hands(const char *args)
 		    !console_parse_num(&args, 10, &hour) || minute > 179 || hour > 179 ||
 		    (*console_skip_spaces(args) && !console_parse_num(&args, 0, &opts)) ||
 		    opts > 0xff) {
-			console_say(
-				"usage: hands [aside | time | <minute> <hour> [opts] | one minute|hour <pos> [opts] | "
-				"cal minute|hour cw|ccw [steps]]\n");
+			console_say_usage();
 			return;
 		}
 		hands_move((uint8_t)minute, (uint8_t)hour, (uint8_t)opts);

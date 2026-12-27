@@ -20,7 +20,7 @@ static void cmd_awake(const char *args)
 {
 	bool on = !strcmp(args, "on");
 	if (!on && strcmp(args, "off")) {
-		console_say("usage: awake on|off\n");
+		console_say_usage();
 		return;
 	}
 	power_keep_awake(on);
@@ -33,7 +33,7 @@ static void cmd_ticks(const char *args)
 {
 	bool on = !strcmp(args, "on");
 	if (!on && strcmp(args, "off")) {
-		console_say("usage: ticks on|off\n");
+		console_say_usage();
 		return;
 	}
 	haptics_set_ticks(on);
@@ -58,7 +58,7 @@ static void cmd_idle(const char *args)
 			console_say("idle down to %s\n", names[i]);
 			return;
 		}
-	console_say("usage: idle wfi|core|gdhs|cluster\n");
+	console_say_usage();
 }
 
 /* rotate [0|90|180|270|auto]: turns the screen as in nightstand mode,
@@ -69,7 +69,7 @@ static void cmd_rotate(const char *args)
 		uint32_t a;
 		bool any = !strcmp(args, "auto");
 		if (!any && (!console_parse_num(&args, 10, &a) || a % 90 || a >= 360)) {
-			console_say("usage: rotate [0|90|180|270|auto]\n");
+			console_say_usage();
 			return;
 		}
 		rotation_hold(any ? -1 : (int)a, time_ms());
@@ -87,7 +87,7 @@ static void cmd_set(const char *args)
 			continue;
 		if (*p) {
 			if (!console_parse_num(&p, 10, &v) || v > 255) {
-				console_say("usage: set [name [value]]\n");
+				console_say_usage();
 				return;
 			}
 			setting_set((enum setting)i, (int)v);
@@ -110,7 +110,7 @@ static void cmd_aod(const char *args)
 	} else if (!strcmp(args, "draw")) {
 		power_ambient_redraw();
 	} else if (*args)
-		console_say("usage: aod [on|off|draw]\n");
+		console_say_usage();
 	console_say("aod %s\n", setting_get(SETTING_AOD) ? "on" : "off");
 }
 
@@ -119,7 +119,7 @@ static void cmd_cinema(const char *args)
 	if (!strcmp(args, "on") || !strcmp(args, "off"))
 		power_set_cinema(!strcmp(args, "on"));
 	else if (*args)
-		console_say("usage: cinema [on|off]\n");
+		console_say_usage();
 	console_say("cinema %s\n", power_is_cinema_on() ? "on" : "off");
 }
 
@@ -168,8 +168,7 @@ static void cmd_offwrist(const char *args)
 		for (i = 0; i < 4 && strcmp(args, states[i]); i++)
 			;
 		if (i == 4) {
-			console_say(
-				"usage: offwrist [auto|active|idle|deep | force <state> | timeout <idle s> [deep s]]\n");
+			console_say_usage();
 			return;
 		}
 		power_off_wrist_force(OFF_WRIST_AUTO + (int)i);
@@ -184,7 +183,7 @@ static void cmd_nightstand(const char *args)
 	uint32_t limit_ms;
 	if (!console_parse_word(&args, "timeout") || !parse_secs(&args, &limit_ms) || !limit_ms ||
 	    *console_skip_spaces(args)) {
-		console_say("usage: nightstand timeout <s, 1 or more>\n");
+		console_say_usage();
 		return;
 	}
 	power_set_charger_aod_ms(limit_ms);
@@ -196,7 +195,7 @@ static void cmd_rtc(const char *args)
 	uint32_t v;
 	if (*args) {
 		if (!console_parse_num(&args, 10, &v)) {
-			console_say("usage: rtc [seconds]\n");
+			console_say_usage();
 			return;
 		}
 		rtc_write(v);
@@ -217,7 +216,7 @@ const struct console_command power_commands[] = {
 	{ "cinema", "[on|off]", cmd_cinema },
 	{ "offwrist", "[auto|active|idle|deep | force <state> | timeout <idle s> [deep s]]",
 	  cmd_offwrist },
-	{ "nightstand", "timeout <s>", cmd_nightstand },
+	{ "nightstand", "timeout <s, 1 or more>", cmd_nightstand },
 	{ "set", "[name [value]]", cmd_set },
 	{ "rtc", "[seconds]", cmd_rtc },
 	{ 0 },

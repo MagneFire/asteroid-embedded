@@ -439,10 +439,7 @@ static void cmd_sgx(const char *args)
 		sgx_log_state();
 		console_say("in the log\n");
 	} else if (*args)
-		console_say(
-			"usage: sgx [off | state | tri [rrggbb] | tex [format] | copy [format] | paint [gpu | soft | null | "
-			"overlap [on | off] | atlas [WxH]] | compose overlap [on | off] | "
-			"mesh [keep | build] | bins <1 | 2 | 4> [from px] | ui [on | off] | inval [on | off]]\n");
+		console_say_usage();
 	else if (!sgx_start() || !sgx_query(&info))
 		console_say("failed, see the log\n");
 	else

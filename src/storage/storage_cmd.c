@@ -106,7 +106,7 @@ static void cmd_emmcrd(const char *args)
 	if (!n || !console_parse_num(&args, 0, &off) ||
 	    (*console_skip_spaces(args) && !console_parse_num(&args, 0, &count)) || !count ||
 	    count > 8) {
-		console_say("usage: emmcrd <partition> <sector> [count 1-8]\n");
+		console_say_usage();
 		return;
 	}
 	if (!storage_ready())
@@ -296,7 +296,7 @@ static void cmd_kv(const char *args)
 	} else if (!strcmp(op, "del") && *key) {
 		ret = kv_del(key);
 	} else {
-		console_say("usage: kv [set <key> <text> | del <key>]\n");
+		console_say_usage();
 		return;
 	}
 	if (ret)
@@ -392,7 +392,7 @@ static void cmd_btinfo(const char *args)
 static void cmd_rm(const char *args)
 {
 	if (!*args) {
-		console_say("usage: rm <file>\n");
+		console_say_usage();
 		return;
 	}
 	const char *why = adb_fs_rm(args);
@@ -407,7 +407,7 @@ const struct console_command storage_commands[] = {
 #ifndef SOC_NO_EMMC
 	{ "emmc", "[safe]", cmd_emmc },
 	{ "part", "", cmd_part },
-	{ "emmcrd", "<partition> <sector> [count]", cmd_emmcrd },
+	{ "emmcrd", "<partition> <sector> [count 1-8]", cmd_emmcrd },
 	{ "fs", "", cmd_fs },
 	{ "ls", "[userdata:]<path>", cmd_ls },
 	{ "cat", "[userdata:]<path>", cmd_cat },

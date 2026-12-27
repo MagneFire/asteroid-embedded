@@ -135,8 +135,7 @@ static void cmd_bt(const char *args)
 	}
 	if (*args) {
 		if (!parse_bdaddr(args, addr)) {
-			console_say(
-				"usage: bt [off | status | forget | params ... | adv ... | <bd_addr>]\n");
+			console_say_usage();
 			return;
 		}
 		have_addr = true;

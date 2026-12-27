@@ -153,8 +153,7 @@ static void cmd_m4(const char *args)
 	bool rd = console_parse_word(&args, "rd"), wr = !rd && console_parse_word(&args, "wr");
 	if ((!rd && !wr) || !console_parse_num(&args, 16, &bank) || bank > 255 ||
 	    !console_parse_num(&args, 16, &offset) || offset > 255) {
-		console_say(
-			"usage: m4 rd <bank> <offset> <bytes> | wr <bank> <offset> <byte>... | pm 0|1 (hex)\n");
+		console_say_usage();
 		return;
 	}
 	if (rd) {
@@ -194,7 +193,7 @@ static void cmd_buzz(const char *args)
 	static uint16_t buzz_ms;
 	uint32_t n = 300;
 	if (*args && !console_parse_num(&args, 10, &n)) {
-		console_say("usage: buzz [ms]\n");
+		console_say_usage();
 		return;
 	}
 	buzz_ms = (uint16_t)(n > 5000 ? 5000 : n);
@@ -208,6 +207,7 @@ const struct console_command hub_commands[] = {
 	{ "hub",
 	  "[send <hex bytes> | mode 1|2|3 | timepiece | pressure | mask on|off | turnaround <us> | steps hub|samples|lp|normal|threshold <mg>|wm <bytes> | smd off|short|long]",
 	  cmd_hub },
-	{ "m4", "rd <bank> <offset> <n> | wr <bank> <offset> <bytes> | pm 0|1", cmd_m4 },
+	{ "m4", "rd <bank> <offset> <bytes> | wr <bank> <offset> <byte>... | pm 0|1 (hex)",
+	  cmd_m4 },
 	{ 0 },
 };

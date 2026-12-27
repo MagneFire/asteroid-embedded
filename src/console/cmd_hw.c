@@ -7,7 +7,7 @@ static void cmd_mem(const char *args)
 {
 	uint32_t addr, words = 1, val;
 	if (!console_parse_num(&args, 16, &addr)) {
-		console_say("usage: mem <hex addr> [words | = <hex word>]\n");
+		console_say_usage();
 		return;
 	}
 	addr &= ~3u;
@@ -15,7 +15,7 @@ static void cmd_mem(const char *args)
 	if (*args == '=') {
 		args++;
 		if (!console_parse_num(&args, 16, &val) || *console_skip_spaces(args)) {
-			console_say("usage: mem <hex addr> = <hex word>\n");
+			console_say_usage();
 			return;
 		}
 		writel(val, addr);
@@ -23,7 +23,7 @@ static void cmd_mem(const char *args)
 		return;
 	}
 	if (*args && !console_parse_num(&args, 0, &words)) {
-		console_say("usage: mem <hex addr> [words | = <hex word>]\n");
+		console_say_usage();
 		return;
 	}
 	if (words > 1024)
@@ -42,7 +42,7 @@ static void cmd_pmic(const char *args)
 {
 	uint32_t addr, count = 1, val;
 	if (!console_parse_num(&args, 16, &addr) || addr > PMIC_ADDR_MAX) {
-		console_say("usage: pmic <hex addr> [bytes | = <hex byte>]\n");
+		console_say_usage();
 		return;
 	}
 	args = console_skip_spaces(args);
@@ -50,7 +50,7 @@ static void cmd_pmic(const char *args)
 		args++;
 		if (!console_parse_num(&args, 16, &val) || val > 255 ||
 		    *console_skip_spaces(args)) {
-			console_say("usage: pmic <hex addr> = <hex byte>\n");
+			console_say_usage();
 			return;
 		}
 		pmic_write(addr, (uint8_t)val);
@@ -58,7 +58,7 @@ static void cmd_pmic(const char *args)
 		return;
 	}
 	if (*args && !console_parse_num(&args, 0, &count)) {
-		console_say("usage: pmic <hex addr> [bytes | = <hex byte>]\n");
+		console_say_usage();
 		return;
 	}
 	if (count > 256)
@@ -77,7 +77,7 @@ static void cmd_ldo(const char *args)
 {
 	uint32_t n, uv;
 	if (!console_parse_num(&args, 10, &n)) {
-		console_say("usage: ldo <n> <uV> | off\n");
+		console_say_usage();
 		return;
 	}
 	args = console_skip_spaces(args);
@@ -86,7 +86,7 @@ static void cmd_ldo(const char *args)
 		return;
 	}
 	if (!console_parse_num(&args, 10, &uv)) {
-		console_say("usage: ldo <n> <uV> | off\n");
+		console_say_usage();
 		return;
 	}
 	console_say("ldo %lu %lu uV: %d\n", n, uv, regulator_enable(n, uv));
@@ -98,14 +98,14 @@ static void cmd_gpio(const char *args)
 {
 	uint32_t n, v;
 	if (!console_parse_num(&args, 0, &n) || n >= GPIO_COUNT) {
-		console_say("usage: gpio <pin> [= 0|1]\n");
+		console_say_usage();
 		return;
 	}
 	args = console_skip_spaces(args);
 	if (*args == '=') {
 		args++;
 		if (!console_parse_num(&args, 0, &v) || v > 1 || *console_skip_spaces(args)) {
-			console_say("usage: gpio <pin> = 0|1\n");
+			console_say_usage();
 			return;
 		}
 		gpio_config(n, 0, GPIO_OUTPUT, GPIO_PULL_NONE, 2);
@@ -122,7 +122,7 @@ static void cmd_vadc(const char *args)
 {
 	uint32_t chan;
 	if (!console_parse_num(&args, 0, &chan) || chan > 255) {
-		console_say("usage: vadc <channel>\n");
+		console_say_usage();
 		return;
 	}
 	int c625 = pmic_vadc_raw(9, 0), c1250 = pmic_vadc_raw(10, 0),
@@ -169,7 +169,7 @@ static void cmd_gauge(const char *args)
 	}
 	bool msb_first = board->gauge.cell_17048 != NULL;
 	if ((!has_max17050() && !msb_first) || !console_parse_num(&args, 16, &reg)) {
-		console_say("usage: gauge <reg>... (hex) | load (MAX17050 only)\n");
+		console_say_usage();
 		return;
 	}
 	do {
@@ -193,8 +193,7 @@ static void cmd_i2c(const char *args)
 	uint32_t v[6], n = 1;
 	for (unsigned i = 0; i < 6; i++)
 		if (!console_parse_num(&args, i >= 4 ? 16 : 10, &v[i])) {
-			console_say(
-				"usage: i2c <bus> <sda> <scl> <func> <addr> <reg> [bytes] (addr, reg hex)\n");
+			console_say_usage();
 			return;
 		}
 	console_parse_num(&args, 10, &n);
@@ -225,8 +224,7 @@ static void cmd_spi(const char *args)
 	uint32_t v[7], n = 1;
 	for (unsigned i = 0; i < 7; i++)
 		if (!console_parse_num(&args, i == 6 ? 16 : 10, &v[i])) {
-			console_say(
-				"usage: spi <qup> <mosi> <miso> <clk> <cs> <func> <reg> [bytes] (reg hex)\n");
+			console_say_usage();
 			return;
 		}
 	console_parse_num(&args, 10, &n);
@@ -268,13 +266,13 @@ const struct console_command hw_commands[] = {
 #ifdef SOC_PMU_GAUGE
 	{ "gauge", "[keep on|off | cal]", cmd_gauge },
 #elif defined(SOC_PM660)
-	{ "gauge", "[restart] | <reg>...", cmd_gauge },
+	{ "gauge", "[restart] | <reg>... (hex)", cmd_gauge },
 #else
-	{ "gauge", "<reg>...", cmd_gauge },
+	{ "gauge", "<reg>... (hex) | load (MAX17050 only)", cmd_gauge },
 #endif
-	{ "i2c", "<bus> <sda> <scl> <func> <addr> <reg> [bytes]", cmd_i2c },
+	{ "i2c", "<bus> <sda> <scl> <func> <addr> <reg> [bytes] (addr, reg hex)", cmd_i2c },
 #ifdef PMIC_VADC
-	{ "spi", "<qup> <mosi> <miso> <clk> <cs> <func> <reg> [bytes]", cmd_spi },
+	{ "spi", "<qup> <mosi> <miso> <clk> <cs> <func> <reg> [bytes] (reg hex)", cmd_spi },
 #endif
 	{ 0 },
 };
