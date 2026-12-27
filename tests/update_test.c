@@ -12,10 +12,16 @@
 #define BOOT_FIRST  2048u
 #define BOOT_BLOCKS 1024u
 #define CACHE_FIRST 4096u
+/* Reaches past what the disk has of it. */
+#define ROOTFS_FIRST  7168u
+#define ROOTFS_BLOCKS 1048576u
+#define CARD_SECTORS  (ROOTFS_FIRST + ROOTFS_BLOCKS)
 /* In the header's command line, so a garbled header still looks like an image. */
 #define GARBLED_BYTE 100u
 
 static const char *const names[] = { "boot", "cache", "recovery" };
+static const char *const rinato_names[] = { "boot", "cache", "recovery", "rootfs" };
+static const char *const without_rootfs[] = { "boot", "cache", "recovery", "ROOTFS" };
 static const char *const twice[] = { "boot", "cache", "boot" };
 static struct board smelt = { .name = "smelt",
 			      .compatible = "moto,smelt",
@@ -26,6 +32,7 @@ bool board_assumed;
 
 static uint8_t disk[SECTORS * 512], ext_csd[512];
 static unsigned writes, stray_writes;
+static uint32_t target_first = BOOT_FIRST;
 static unsigned garble, garble_after, fail_write;
 /* One more write to garble, counted from 1. */
 static unsigned garble_write;
@@ -66,7 +73,7 @@ int emmc_host_init(struct emmc_info *card)
 {
 	card->clock_hz = 400000;
 	memset(ext_csd, 0, sizeof ext_csd);
-	put32(ext_csd + 212, SECTORS);
+	put32(ext_csd + 212, CARD_SECTORS);
 	ext_csd[33] = !cache_off;
 	return 0;
 }
@@ -100,12 +107,14 @@ int emmc_host_send(struct emmc_cmd *c)
 		break;
 	case 17:
 	case 18:
+		if (c->arg + c->blocks > SECTORS)
+			return -1;
 		memcpy(emmc_bounce, disk + c->arg * 512, c->blocks * 512);
 		break;
 	case 24:
 	case 25:
 		writes++;
-		if (c->arg < BOOT_FIRST || c->arg + c->blocks > BOOT_FIRST + BOOT_BLOCKS)
+		if (c->arg < target_first || c->arg + c->blocks > target_first + BOOT_BLOCKS)
 			stray_writes++;
 		if (fail_write && !--fail_write)
 			return -1;
@@ -426,10 +435,6 @@ static void test_update(const uint8_t *img, uint32_t len, const uint8_t *other, 
 					    .compatible = "bcm,java",
 					    .part_names = names,
 					    .part_count = ARRAY_SIZE(names) };
-	static const struct board rinato = { .name = "rinato",
-					     .compatible = "samsung,rinato",
-					     .part_names = names,
-					     .part_count = ARRAY_SIZE(names) };
 	static const struct board sturgeon = { .name = "sturgeon",
 					       .compatible = "huawei,sturgeon",
 					       .part_names = names,
@@ -448,9 +453,6 @@ static void test_update(const uint8_t *img, uint32_t len, const uint8_t *other, 
 	board = &tetra;
 	CHECK(update_check(img, len, &u) && !u.token);
 	CHECK(update_flash(img, len, token, old, &why) == UPDATE_REFUSED && strstr(why, "tetra"));
-	board = &rinato;
-	CHECK(update_check(img, len, &u) && !u.token);
-	CHECK(update_flash(img, len, token, old, &why) == UPDATE_REFUSED && strstr(why, "rootfs"));
 	board = &sturgeon;
 	CHECK(update_check(img, len, &u));
 	CHECK(update_flash(img, len, token, old, &why) == UPDATE_REFUSED);
@@ -626,6 +628,64 @@ static void test_cut_off(const uint8_t *img, uint32_t len, const uint8_t *other,
 	free(old);
 }
 
+static void test_rinato(const uint8_t *with_tree, uint32_t with_tree_len)
+{
+	static struct board rinato = { .name = "rinato",
+				       .compatible = "samsung,rinato",
+				       .part_names = rinato_names,
+				       .part_count = ARRAY_SIZE(rinato_names) };
+	struct update_info info;
+	uint32_t len;
+	const char *why;
+	uint8_t *img = plain_image("samsung,rinato", sizeof "samsung,rinato", &len);
+	uint8_t *other = plain_image("samsung,other", sizeof "samsung,other", &len);
+	uint8_t *old = malloc(len), *was = malloc(sizeof disk);
+	uint8_t *rootfs = disk + ROOTFS_FIRST * 512;
+	for (uint32_t i = 0; i < (SECTORS - ROOTFS_FIRST) * 512; i++)
+		rootfs[i] = (uint8_t)(i * 7 + (i >> 9));
+	entry(3, ROOTFS_FIRST, ROOTFS_BLOCKS);
+	memcpy(was, disk, sizeof disk);
+	board = &rinato;
+	target_first = ROOTFS_FIRST;
+	writes = stray_writes = 0;
+	card_up();
+
+	why = update_check(other, len, &info);
+	CHECK(why && !strcmp(why, "not an image for this watch"));
+	why = update_check(with_tree, with_tree_len, &info);
+	CHECK(why && !strcmp(why, "has more than a kernel"));
+
+	CHECK(!update_check(img, len, &info));
+	CHECK(!strcmp(info.partition, "rootfs") && info.first == ROOTFS_FIRST &&
+	      info.part_blocks == ROOTFS_BLOCKS && info.blocks == len / 512);
+	uint32_t token = info.token;
+
+	/* No rootfs, or one with another case, is no reason to use boot. */
+	rinato.part_names = without_rootfs;
+	card_up();
+	CHECK(update_flash(img, len, token, old, &why) == UPDATE_REFUSED &&
+	      !strcmp(why, "no partition for the image"));
+	rinato.part_names = names;
+	rinato.part_count = ARRAY_SIZE(names);
+	card_up();
+	CHECK(update_flash(img, len, token, old, &why) == UPDATE_REFUSED);
+	rinato.part_names = rinato_names;
+	rinato.part_count = ARRAY_SIZE(rinato_names);
+	card_up();
+	CHECK(!writes);
+
+	garble_after = garble = 1;
+	CHECK(update_flash(img, len, token, old, &why) == UPDATE_ROLLED_BACK);
+	CHECK(strstr(why, "none before") && writes && !memcmp(disk, was, sizeof disk));
+	CHECK(update_flash(img, len, token, old, &why) == UPDATE_DONE);
+	memcpy(was + ROOTFS_FIRST * 512, img, len);
+	CHECK(!stray_writes && !memcmp(disk, was, sizeof disk));
+	free(img);
+	free(other);
+	free(old);
+	free(was);
+}
+
 int main(int argc, char **argv)
 {
 	if (argc < 3) {
@@ -642,6 +702,7 @@ int main(int argc, char **argv)
 	test_guard();
 	test_update(img, len, other, other_len);
 	test_cut_off(img, len, other, other_len);
+	test_rinato(img, len);
 	free(img);
 	free(other);
 	if (failures)
