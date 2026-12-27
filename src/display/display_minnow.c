@@ -172,14 +172,14 @@ void display_splash_size(uint32_t *w, uint32_t *h)
 
 static int retransmit(bool on)
 {
-	return dsi_write(true, (const uint8_t[]){ BRIDGE_RETRANSMIT, on }, 2, true);
+	return dsi_write(DSI_GENERIC, (const uint8_t[]){ BRIDGE_RETRANSMIT, on }, 2, DSI_SYNC);
 }
 
-static int panel_write(const uint8_t *d, unsigned n, bool sync)
+static int panel_write(const uint8_t *data, unsigned len, enum dsi_wait wait)
 {
 	int ret = retransmit(true);
 	if (!ret)
-		ret = dsi_write(false, d, n, sync);
+		ret = dsi_write(DSI_DCS, data, len, wait);
 	if (!ret)
 		ret = retransmit(false);
 	return ret;
@@ -191,13 +191,13 @@ static int run(const uint8_t *t)
 		int ret = 0;
 		switch (t[0]) {
 		case B:
-			ret = dsi_write(true, t + 2, t[1], true);
+			ret = dsi_write(DSI_GENERIC, t + 2, t[1], DSI_SYNC);
 			break;
 		case D:
-			ret = dsi_write(false, t + 2, t[1], true);
+			ret = dsi_write(DSI_DCS, t + 2, t[1], DSI_SYNC);
 			break;
 		case P:
-			ret = panel_write(t + 2, t[1], true);
+			ret = panel_write(t + 2, t[1], DSI_SYNC);
 			break;
 		case W:
 			delay_ms(t[2]);
@@ -221,10 +221,10 @@ static bool bridge_verified(void)
 		uint8_t got[4];
 		if (t[0] != B)
 			continue;
-		int n = dsi_read(true, t + 2, got, 4);
-		if (n != 4) {
+		int count = dsi_read(DSI_GENERIC, t + 2, got, 4);
+		if (count != 4) {
 			log_printf("display: bridge register %02x%02x not read (%d)\n", t[2], t[3],
-				   n);
+				   count);
 			return false;
 		}
 		if (memcmp(got, t + 4, 4))
@@ -236,14 +236,15 @@ static bool bridge_verified(void)
 
 static int window(unsigned y0, unsigned y1)
 {
-	int ret = dsi_write(
-		false, (const uint8_t[]){ DCS_COLUMNS, 0, 0, (WIDTH - 1) >> 8, (WIDTH - 1) & 0xff },
-		5, false);
+	int ret = dsi_write(DSI_DCS,
+			    (const uint8_t[]){ DCS_COLUMNS, 0, 0, (WIDTH - 1) >> 8,
+					       (WIDTH - 1) & 0xff },
+			    5, DSI_NO_WAIT);
 	if (!ret)
-		ret = dsi_write(false,
+		ret = dsi_write(DSI_DCS,
 				(const uint8_t[]){ DCS_ROWS, (uint8_t)(y0 >> 8), (uint8_t)y0,
 						   (uint8_t)(y1 >> 8), (uint8_t)y1 },
-				5, true);
+				5, DSI_SYNC);
 	return ret;
 }
 
@@ -260,7 +261,7 @@ static void clear_memory(unsigned first_line)
 		for (unsigned left = WIDTH * (BRIDGE_HEIGHT - first_line) * 3; left;
 		     packet[0] = DCS_MEMORY_CONTINUE) {
 			unsigned n = left < 120 ? left : 120;
-			if (dsi_write(false, packet, n + 1, false))
+			if (dsi_write(DSI_DCS, packet, n + 1, DSI_NO_WAIT))
 				break;
 			left -= n;
 		}
@@ -340,11 +341,11 @@ static bool panel_answers(void)
 	uint8_t mode = 0, rev = 0;
 	if (retransmit(true))
 		return false;
-	int n = dsi_read(false, (const uint8_t[]){ DCS_POWER_MODE }, &mode, 1);
-	dsi_read(false, (const uint8_t[]){ PANEL_REVISION }, &rev, 1);
+	int count = dsi_read(DSI_DCS, (const uint8_t[]){ DCS_POWER_MODE }, &mode, 1);
+	dsi_read(DSI_DCS, (const uint8_t[]){ PANEL_REVISION }, &rev, 1);
 	retransmit(false);
-	log_printf("display: panel power mode %02x (%d), revision %02x\n", mode, n, rev);
-	return n == 1 && mode == POWER_MODE_NORMAL;
+	log_printf("display: panel power mode %02x (%d), revision %02x\n", mode, count, rev);
+	return count == 1 && mode == POWER_MODE_NORMAL;
 }
 
 /* From everything off to a picture: the link in low power mode for the
@@ -360,7 +361,7 @@ static bool start(bool keep)
 	else
 		supplies(true);
 	for (unsigned attempt = 1; attempt <= INIT_TRIES; attempt++) {
-		if (!dss_enable(WIDTH, PANEL_HEIGHT, false))
+		if (!dss_enable(WIDTH, PANEL_HEIGHT, DSS_LANES_OFF))
 			break;
 		bool ok;
 		if (keep) {
@@ -371,7 +372,7 @@ static bool start(bool keep)
 			} else {
 				log_printf("display: the bootloader's picture is not kept\n");
 				keep = false;
-				dss_disable(false);
+				dss_disable(DSS_LANES_OFF);
 				supplies(true);
 				continue;
 			}
@@ -385,16 +386,17 @@ static bool start(bool keep)
 				clear_memory(0);
 				while (time_ms() - t0 < 120)
 					wdt_feed();
-				ok = !panel_write((const uint8_t[]){ DCS_DISPLAY_ON }, 1, true);
+				ok = !panel_write((const uint8_t[]){ DCS_DISPLAY_ON }, 1, DSI_SYNC);
 			}
 			if (ok && !panel_answers())
 				log_printf("display: the panel does not report itself on\n");
 		}
 		if (ok)
-			ok = !dsi_write(false, (const uint8_t[]){ DCS_TEAR_ON, 0 }, 2, true) &&
-			     !dsi_write(false, (const uint8_t[]){ DCS_DISPLAY_ON }, 1, true);
+			ok = !dsi_write(DSI_DCS, (const uint8_t[]){ DCS_TEAR_ON, 0 }, 2,
+					DSI_SYNC) &&
+			     !dsi_write(DSI_DCS, (const uint8_t[]){ DCS_DISPLAY_ON }, 1, DSI_SYNC);
 		if (ok)
-			ok = !dsi_write(true, rate_awake(), sizeof rate_30, true);
+			ok = !dsi_write(DSI_GENERIC, rate_awake(), sizeof rate_30, DSI_SYNC);
 		if (ok) {
 			dsi_high_speed(true);
 			panel_on = true;
@@ -402,7 +404,7 @@ static bool start(bool keep)
 			return true;
 		}
 		log_printf("display: start-up failed, attempt %u\n", attempt);
-		dss_disable(false);
+		dss_disable(DSS_LANES_OFF);
 	}
 	supplies(false);
 	return false;
@@ -441,15 +443,15 @@ static void stop(void)
 {
 	frame_wait();
 	dsi_high_speed(false);
-	panel_write((const uint8_t[]){ DCS_DISPLAY_OFF }, 1, true);
-	panel_write((const uint8_t[]){ DCS_SLEEP_IN }, 1, false);
-	dsi_write(false, (const uint8_t[]){ DCS_DISPLAY_OFF }, 1, true);
+	panel_write((const uint8_t[]){ DCS_DISPLAY_OFF }, 1, DSI_SYNC);
+	panel_write((const uint8_t[]){ DCS_SLEEP_IN }, 1, DSI_NO_WAIT);
+	dsi_write(DSI_DCS, (const uint8_t[]){ DCS_DISPLAY_OFF }, 1, DSI_SYNC);
 	delay_ms(50);
-	dsi_write(false, (const uint8_t[]){ DCS_SLEEP_IN }, 1, false);
+	dsi_write(DSI_DCS, (const uint8_t[]){ DCS_SLEEP_IN }, 1, DSI_NO_WAIT);
 	delay_ms(20);
-	dsi_write(true, power_cut, sizeof power_cut, false);
+	dsi_write(DSI_GENERIC, power_cut, sizeof power_cut, DSI_NO_WAIT);
 	delay_ms(5);
-	dss_disable(false);
+	dss_disable(DSS_LANES_OFF);
 	supplies(false);
 	panel_on = mode_check = false;
 }
@@ -485,8 +487,8 @@ bool display_rest(void)
 	if (resting || !panel_on)
 		return true;
 	frame_wait();
-	dsi_write(false, (const uint8_t[]){ DCS_TEAR_OFF }, 1, true);
-	dss_disable(true);
+	dsi_write(DSI_DCS, (const uint8_t[]){ DCS_TEAR_OFF }, 1, DSI_SYNC);
+	dss_disable(DSS_LANES_ULPS);
 	resting = true;
 	return true;
 }
@@ -495,10 +497,10 @@ void display_active(void)
 {
 	if (!resting || !panel_on)
 		return;
-	if (!dss_enable(WIDTH, PANEL_HEIGHT, true))
+	if (!dss_enable(WIDTH, PANEL_HEIGHT, DSS_LANES_ULPS))
 		reboot_fatal("display: link stays down");
 	dsi_high_speed(true);
-	dsi_write(false, (const uint8_t[]){ DCS_TEAR_ON, 0 }, 2, true);
+	dsi_write(DSI_DCS, (const uint8_t[]){ DCS_TEAR_ON, 0 }, 2, DSI_SYNC);
 	resting = false;
 }
 
@@ -509,7 +511,7 @@ static bool panel_still_on(void)
 	for (unsigned i = 0; i < MODE_READS && !mode; i++) {
 		if (retransmit(true))
 			continue;
-		if (dsi_read(false, (const uint8_t[]){ DCS_POWER_MODE }, &mode, 1) != 1)
+		if (dsi_read(DSI_DCS, (const uint8_t[]){ DCS_POWER_MODE }, &mode, 1) != 1)
 			mode = 0;
 		retransmit(false);
 	}
@@ -623,7 +625,7 @@ void display_set_idle(bool enabled)
 		return;
 	display_active();
 	frame_wait();
-	dsi_write(true, enabled ? rate_30 : rate_awake(), sizeof rate_30, true);
+	dsi_write(DSI_GENERIC, enabled ? rate_30 : rate_awake(), sizeof rate_30, DSI_SYNC);
 	mode_check = !enabled;
 }
 
@@ -637,7 +639,7 @@ int dsi_dcs_write(uint8_t cmd, const uint8_t *params, unsigned n)
 	frame_wait();
 	d[0] = cmd;
 	memcpy(d + 1, params, n);
-	return dsi_write(false, d, n + 1, true);
+	return dsi_write(DSI_DCS, d, n + 1, DSI_SYNC);
 }
 
 void dsi_low_power(bool on)

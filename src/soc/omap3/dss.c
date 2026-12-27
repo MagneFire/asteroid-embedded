@@ -275,8 +275,9 @@ static bool force_stop(void)
 /* The lane transmitters: the clock on the first pair and data on the
  * second. Lanes left in ULPS are brought out of it by driving them
  * high by hand while the transmitters start. */
-static bool cio_on(bool from_ulps)
+static bool cio_on(enum dss_lanes lanes)
 {
+	bool from_ulps = lanes == DSS_LANES_ULPS;
 	(void)readl(DSI_PHY_CFG5);
 	if (!step(reg_wait(DSI_PHY_CFG5, PHY_SCP_RESET_DONE, PHY_SCP_RESET_DONE, 500000),
 		  "phy registers stay in reset"))
@@ -378,7 +379,7 @@ void dss_frame_sleep(void)
 	irq_restore(flags);
 }
 
-bool dss_enable(uint32_t width, uint32_t height, bool from_ulps)
+bool dss_enable(uint32_t width, uint32_t height, enum dss_lanes lanes)
 {
 	static bool attached;
 	if (!attached) {
@@ -402,7 +403,7 @@ bool dss_enable(uint32_t width, uint32_t height, bool from_ulps)
 	for (unsigned n = 0; n < 4; n++)
 		writel(0xdb | VC_IRQ_BTA, DSI_VC_IRQENABLE(n));
 	writel(0x3ff07fff | CIO_ULPS_ALL, DSI_CIO_IRQENABLE);
-	if (!pll_on() || !cio_on(from_ulps) || !protocol_on())
+	if (!pll_on() || !cio_on(lanes) || !protocol_on())
 		return false;
 	if (!step(reg_wait(DSI_PLL_STATUS, PLL_DISPC_ACTIVE, PLL_DISPC_ACTIVE, 500000),
 		  "no display clock from the pll"))
@@ -434,13 +435,13 @@ static void ulps_enter(void)
 	if_disable();
 }
 
-void dss_disable(bool ulps)
+void dss_disable(enum dss_lanes lanes)
 {
 	irq_mask(IRQ_DSS);
 	if (!(readl(CM_DSS_ICLKEN) & 1))
 		return;
 	set_bits(DSS_CONTROL, DISPC_FROM_PLL, 0);
-	if (ulps && up)
+	if (lanes == DSS_LANES_ULPS && up)
 		ulps_enter();
 	if_disable();
 	set_bits(DSS_CONTROL, DSI_FROM_PLL, 0);
@@ -487,28 +488,30 @@ void dsi_high_speed(bool on)
 
 /* Up to two bytes go as a short packet, whose type says how many: a
  * DCS one counts its command among them, a generic one has none. */
-static int send(bool generic, const uint8_t *d, unsigned n)
+static int send(enum dsi_type type, const uint8_t *data, unsigned len)
 {
-	if (!up || !source(false) || (!generic && !n))
+	bool generic = type == DSI_GENERIC;
+	if (!up || !source(false) || (!generic && !len))
 		return -1;
-	if (n <= 2) {
+	if (len <= 2) {
 		if (readl(DSI_VC_CTRL(0)) & VC_TX_FULL)
 			return -2;
-		uint32_t type = generic ? DT_GENERIC_SHORT0 + 0x10 * n :
-					  DT_DCS_SHORT0 + 0x10 * (n - 1);
-		writel(type | (n ? (uint32_t)d[0] << 8 : 0) | (n > 1 ? (uint32_t)d[1] << 16 : 0),
+		uint32_t header = generic ? DT_GENERIC_SHORT0 + 0x10 * len :
+					    DT_DCS_SHORT0 + 0x10 * (len - 1);
+		writel(header | (len ? (uint32_t)data[0] << 8 : 0) |
+			       (len > 1 ? (uint32_t)data[1] << 16 : 0),
 		       DSI_VC_SHORT_HEADER);
 		return 0;
 	}
-	if (n + 4 > 128)
+	if (len + 4 > 128)
 		return -3;
 	if (!reg_wait(DSI_VC_CTRL(0), VC_TX_NOT_EMPTY, 0, 20000))
 		return -2;
-	writel((generic ? DT_GENERIC_LONG : DT_DCS_LONG) | n << 8, DSI_VC_LONG_HEADER);
-	for (unsigned i = 0; i < n; i += 4) {
+	writel((generic ? DT_GENERIC_LONG : DT_DCS_LONG) | len << 8, DSI_VC_LONG_HEADER);
+	for (unsigned i = 0; i < len; i += 4) {
 		uint32_t w = 0;
-		for (unsigned k = 0; k < 4 && i + k < n; k++)
-			w |= (uint32_t)d[i + k] << (8 * k);
+		for (unsigned k = 0; k < 4 && i + k < len; k++)
+			w |= (uint32_t)data[i + k] << (8 * k);
 		writel(w, DSI_VC_LONG_PAYLOAD);
 	}
 	return 0;
@@ -556,47 +559,48 @@ int dsi_sync(void)
 	return ret;
 }
 
-int dsi_write(bool generic, const uint8_t *d, unsigned n, bool sync)
+int dsi_write(enum dsi_type type, const uint8_t *data, unsigned len, enum dsi_wait wait)
 {
-	int ret = send(generic, d, n);
-	return ret || !sync ? ret : dsi_sync();
+	int ret = send(type, data, len);
+	return ret || wait == DSI_NO_WAIT ? ret : dsi_sync();
 }
 
-/* An answer of up to n bytes to a DCS read of one command, or to a
+/* An answer of up to len bytes to a DCS read of one command, or to a
  * generic read with two parameters. */
-int dsi_read(bool generic, const uint8_t *req, uint8_t *buf, unsigned n)
+int dsi_read(enum dsi_type type, const uint8_t *req, uint8_t *buf, unsigned len)
 {
 	if (!up || !source(false))
 		return -1;
 	rx_flush();
 	if (readl(DSI_VC_CTRL(0)) & VC_TX_FULL)
 		return -2;
-	writel(DT_SET_MAX_RETURN | n << 8, DSI_VC_SHORT_HEADER);
-	writel(generic ? DT_GENERIC_READ2 | (uint32_t)req[0] << 8 | (uint32_t)req[1] << 16 :
-			 DT_DCS_READ | (uint32_t)req[0] << 8,
+	writel(DT_SET_MAX_RETURN | len << 8, DSI_VC_SHORT_HEADER);
+	writel(type == DSI_GENERIC ?
+		       DT_GENERIC_READ2 | (uint32_t)req[0] << 8 | (uint32_t)req[1] << 16 :
+		       DT_DCS_READ | (uint32_t)req[0] << 8,
 	       DSI_VC_SHORT_HEADER);
 	int ret = turnaround();
 	if (ret)
 		return ret;
 	if (!(readl(DSI_VC_CTRL(0)) & VC_RX_NOT_EMPTY))
 		return -8;
-	uint32_t hdr = readl(DSI_VC_SHORT_HEADER), type = hdr & 0x3f;
+	uint32_t hdr = readl(DSI_VC_SHORT_HEADER), answer = hdr & 0x3f;
 	unsigned got = 0;
-	if (type == 0x11 || type == 0x21 || type == 0x12 || type == 0x22) {
-		unsigned len = type & 3;
-		for (; got < len && got < n; got++)
+	if (answer == 0x11 || answer == 0x21 || answer == 0x12 || answer == 0x22) {
+		unsigned answer_len = answer & 3;
+		for (; got < answer_len && got < len; got++)
 			buf[got] = (uint8_t)(hdr >> (8 + 8 * got));
-	} else if (type == 0x1a || type == 0x1c) {
-		unsigned len = hdr >> 8 & 0xffff;
-		for (unsigned i = 0; i < len + 2; i += 4) {
+	} else if (answer == 0x1a || answer == 0x1c) {
+		unsigned answer_len = hdr >> 8 & 0xffff;
+		for (unsigned i = 0; i < answer_len + 2; i += 4) {
 			uint32_t w = readl(DSI_VC_SHORT_HEADER);
-			for (unsigned k = 0; k < 4 && i + k < len; k++)
-				if (got < n)
+			for (unsigned k = 0; k < 4 && i + k < answer_len; k++)
+				if (got < len)
 					buf[got++] = (uint8_t)(w >> (8 * k));
 		}
 	} else {
 		rx_flush();
-		return type == DT_ACK_ERROR ? -7 : -9;
+		return answer == DT_ACK_ERROR ? -7 : -9;
 	}
 	rx_flush();
 	writel(DT_SET_MAX_RETURN | 1u << 8, DSI_VC_SHORT_HEADER);

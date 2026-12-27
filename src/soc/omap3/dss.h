@@ -6,17 +6,35 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-/* Up for a frame of this size, in low power mode; from_ulps if dss_disable
- * left the lanes there. */
-bool dss_enable(uint32_t width, uint32_t height, bool from_ulps);
-void dss_disable(bool ulps);
+/* The DSI lanes while the display subsystem is off: without power, or in
+ * their ultra low power state. */
+enum dss_lanes {
+	DSS_LANES_OFF,
+	DSS_LANES_ULPS
+};
+
+/* Up for a frame of this size, in low power mode, with the lanes as
+ * dss_disable left them. */
+bool dss_enable(uint32_t width, uint32_t height, enum dss_lanes lanes);
+void dss_disable(enum dss_lanes lanes);
 void dsi_high_speed(bool on);
-/* A DCS write (the command, then its parameters) or a generic one;
- * sync waits for the panel to take the bus and give it back, which it
- * does once it has dealt with the packet. */
-int dsi_write(bool generic, const uint8_t *data, unsigned len, bool sync);
+
+/* A DCS packet is the command, then its parameters. */
+enum dsi_type {
+	DSI_DCS,
+	DSI_GENERIC
+};
+
+/* DSI_SYNC waits for the panel to take the bus and give it back, which
+ * it does once it has dealt with the packet. */
+enum dsi_wait {
+	DSI_NO_WAIT,
+	DSI_SYNC
+};
+
+int dsi_write(enum dsi_type type, const uint8_t *data, unsigned len, enum dsi_wait wait);
 int dsi_sync(void);
-int dsi_read(bool generic, const uint8_t *req, uint8_t *buf, unsigned len);
+int dsi_read(enum dsi_type type, const uint8_t *req, uint8_t *buf, unsigned len);
 bool dss_frame_start(const uint32_t *buf, bool wait_te);
 bool dss_frame_done(void);
 void dss_frame_abort(void);
