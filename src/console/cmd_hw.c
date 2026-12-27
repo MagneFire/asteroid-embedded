@@ -81,7 +81,7 @@ static void cmd_ldo(const char *args)
 		return;
 	}
 	args = console_skip_spaces(args);
-	if (!strncmp(args, "off", 3)) {
+	if (console_parse_word(&args, "off")) {
 		console_say("ldo %lu off: %d\n", n, regulator_disable(n));
 		return;
 	}

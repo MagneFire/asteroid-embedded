@@ -70,17 +70,16 @@ static void cmd_bt(const char *args)
 		bt_status_say();
 		return;
 	}
-	if (!strncmp(args, "params", 6) && (!args[6] || args[6] == ' ')) {
+	if (console_parse_word(&args, "params")) {
 		struct bt_params p;
-		const char *a = console_skip_spaces(args + 6);
 		uint32_t v[4];
-		if (!strcmp(a, "off")) {
+		if (!strcmp(args, "off")) {
 			memset(&p, 0, sizeof p);
 			bt_host_params(&p);
-		} else if (*a) {
+		} else if (*args) {
 			bool ok = true;
 			for (unsigned i = 0; i < 4 && ok; i++)
-				ok = console_parse_num(&a, 10, &v[i]) && v[i] <= 0xffff;
+				ok = console_parse_num(&args, 10, &v[i]) && v[i] <= 0xffff;
 			/* The ranges of the Bluetooth spec, and a timeout longer than
 			 * two of the longest gaps latency allows. */
 			if (!ok || v[0] < 6 || v[0] > v[1] || v[1] > 3200 || v[2] > 499 ||
@@ -104,15 +103,15 @@ static void cmd_bt(const char *args)
 			console_say("bt: asks for no connection parameters\n");
 		return;
 	}
-	if (!strncmp(args, "adv", 3) && (!args[3] || args[3] == ' ')) {
-		const char *a = console_skip_spaces(args + 3);
+	if (console_parse_word(&args, "adv")) {
 		uint32_t lo, hi;
 		struct bt_status s;
-		if (!strcmp(a, "auto")) {
+		if (!strcmp(args, "auto")) {
 			bt_host_adv(0, 0);
-		} else if (*a) {
-			if (!console_parse_num(&a, 10, &lo) || !console_parse_num(&a, 10, &hi) ||
-			    *console_skip_spaces(a) || lo < 20 || lo > hi || hi > 10240) {
+		} else if (*args) {
+			if (!console_parse_num(&args, 10, &lo) ||
+			    !console_parse_num(&args, 10, &hi) || *console_skip_spaces(args) ||
+			    lo < 20 || lo > hi || hi > 10240) {
 				console_say(
 					"usage: bt adv [auto | <min_ms> <max_ms>], 20-10240 ms\n");
 				return;

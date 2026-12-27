@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "asteroid.h"
+#include "console/console.h"
 #include "ui/ui.h"
 
 #define MCUCTRL_SKU           (MCUCTRL_BASE + 0x14)
@@ -170,8 +171,8 @@ void burst_command(const char *args, say_fn say)
  * of the whole screen, in the log; or the flash's read wait states. */
 void cache_command(const char *args, say_fn say)
 {
-	if (!strncmp(args, "wait ", 5)) {
-		uint32_t n = (uint32_t)strtoul(args + 5, NULL, 10);
+	if (console_parse_word(&args, "wait")) {
+		uint32_t n = (uint32_t)strtoul(args, NULL, 10);
 		if (n < FLASH_WAIT_MIN || n > FLASH_WAIT_MAX) {
 			say("usage: cache wait %u-%u\n", FLASH_WAIT_MIN, FLASH_WAIT_MAX);
 			return;

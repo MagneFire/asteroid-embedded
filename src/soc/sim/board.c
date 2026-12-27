@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "asteroid.h"
+#include "console/console.h"
 #include "input/stroke.h"
 #include "input/touch.h"
 #include "sensors/hub.h"
@@ -339,52 +340,41 @@ static int32_t sl_finish(void)
 
 static const struct light_driver light_sim = { .finish = sl_finish };
 
-static bool word(const char **p, const char *w)
-{
-	size_t n = strlen(w);
-	if (strncmp(*p, w, n) || ((*p)[n] && (*p)[n] != ' '))
-		return false;
-	*p += n;
-	while (**p == ' ')
-		(*p)++;
-	return true;
-}
-
 void sim_command(const char *args, say_fn say)
 {
 	const char *p = args;
 	long v;
-	if (word(&p, "charger")) {
-		bool on = word(&p, "on");
+	if (console_parse_word(&p, "charger")) {
+		bool on = console_parse_word(&p, "on");
 		if (on != cable) {
 			cable = on;
 			cable_edge = true;
 		}
-	} else if (word(&p, "raise")) {
+	} else if (console_parse_word(&p, "raise")) {
 		tilt = true;
-	} else if (word(&p, "wrist")) {
-		on_wrist = word(&p, "on");
-	} else if (word(&p, "steps")) {
+	} else if (console_parse_word(&p, "wrist")) {
+		on_wrist = console_parse_word(&p, "on");
+	} else if (console_parse_word(&p, "steps")) {
 		steps += (uint32_t)strtoul(p, NULL, 10);
-	} else if (word(&p, "hr")) {
+	} else if (console_parse_word(&p, "hr")) {
 		v = strtol(p, NULL, 10);
 		bpm = v > 0 ? (uint32_t)v : HUB_NONE;
 		readings++;
-	} else if (word(&p, "battery")) {
+	} else if (console_parse_word(&p, "battery")) {
 		v = strtol(p, NULL, 10);
 		percent = v < 1 ? 1 : v > 100 ? 100 : (uint32_t)v;
-	} else if (word(&p, "heading")) {
+	} else if (console_parse_word(&p, "heading")) {
 		heading = fmodf((float)strtol(p, NULL, 10), 360.0f);
-	} else if (word(&p, "key")) {
-		if (word(&p, "press")) {
+	} else if (console_parse_word(&p, "key")) {
+		if (console_parse_word(&p, "press")) {
 			sim_key_power(true);
 			press_until = time_ms() + 150;
 		} else {
-			sim_key_power(word(&p, "down"));
+			sim_key_power(console_parse_word(&p, "down"));
 		}
-	} else if (word(&p, "crown")) {
+	} else if (console_parse_word(&p, "crown")) {
 		crown_counts += (int32_t)strtol(p, NULL, 10);
-	} else if (word(&p, "state")) {
+	} else if (console_parse_word(&p, "state")) {
 		say("state: awake %d screen %u wrist %u lent %d, %lu deliveries\n", told.awake,
 		    told.screen, told.wrist, told.lent, deliveries);
 		say("sensors: tilt %d accel %d heart %d\n", set_on[SENSOR_TILT],

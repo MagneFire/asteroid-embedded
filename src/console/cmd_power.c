@@ -81,13 +81,11 @@ static void cmd_set(const char *args)
 {
 	bool found = false;
 	for (unsigned i = 0; i < SETTINGS; i++) {
-		const char *name = setting_name((enum setting)i);
-		size_t n = strlen(name);
+		const char *name = setting_name((enum setting)i), *p = args;
 		uint32_t v;
-		if (*args && (strncmp(args, name, n) || (args[n] && args[n] != ' ')))
+		if (*args && !console_parse_word(&p, name))
 			continue;
-		const char *p = args + n;
-		if (*args && *p) {
+		if (*p) {
 			if (!console_parse_num(&p, 10, &v) || v > 255) {
 				console_say("usage: set [name [value]]\n");
 				return;
@@ -149,25 +147,23 @@ static bool parse_secs(const char **p, uint32_t *ms)
 static void cmd_offwrist(const char *args)
 {
 	static const char *const states[] = { "auto", "active", "idle", "deep" };
-	if (!strncmp(args, "force ", 6))
-		args = console_skip_spaces(args + 6);
-	if (!strncmp(args, "timeout", 7) && (!args[7] || args[7] == ' ')) {
-		const char *p = args + 7;
+	bool force = console_parse_word(&args, "force");
+	if (console_parse_word(&args, "timeout")) {
 		uint32_t idle, deep;
-		bool ok = parse_secs(&p, &idle) && idle >= 1000;
+		bool ok = parse_secs(&args, &idle) && idle >= 1000;
 		/* Without a deep time it stays at its default, or the idle time if later. */
-		if (ok && !*console_skip_spaces(p))
+		if (ok && !*console_skip_spaces(args))
 			deep = idle > OFF_WRIST_DEEP_MS ? idle : OFF_WRIST_DEEP_MS;
 		else
-			ok = ok && parse_secs(&p, &deep) && deep >= idle &&
-			     !*console_skip_spaces(p);
+			ok = ok && parse_secs(&args, &deep) && deep >= idle &&
+			     !*console_skip_spaces(args);
 		if (!ok) {
 			console_say(
 				"usage: offwrist timeout <idle s, 1 or more> [deep s, idle s or more]\n");
 			return;
 		}
 		power_off_wrist_timeouts(idle, deep);
-	} else if (*args) {
+	} else if (force || *args) {
 		size_t i;
 		for (i = 0; i < 4 && strcmp(args, states[i]); i++)
 			;
@@ -185,10 +181,9 @@ static void cmd_offwrist(const char *args)
  * on the charger, for testing. */
 static void cmd_nightstand(const char *args)
 {
-	const char *rest = args + 7;
 	uint32_t limit_ms;
-	if (strncmp(args, "timeout", 7) || *rest != ' ' || !parse_secs(&rest, &limit_ms) ||
-	    !limit_ms || *console_skip_spaces(rest)) {
+	if (!console_parse_word(&args, "timeout") || !parse_secs(&args, &limit_ms) || !limit_ms ||
+	    *console_skip_spaces(args)) {
 		console_say("usage: nightstand timeout <s, 1 or more>\n");
 		return;
 	}

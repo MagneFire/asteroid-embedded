@@ -8,6 +8,7 @@
  * good, so nothing there is touched unless the island is known to be on. */
 #include <string.h>
 #include "asteroid.h"
+#include "console/console.h"
 #include "sched.h"
 #include "storage/storage.h"
 
@@ -275,9 +276,9 @@ void modem_command(const char *args, say_fn say)
 		say("cp log %s\n", args + 6);
 		return;
 	}
-	if (!strncmp(args, "crash", 5) && (!args[5] || args[5] == ' ')) {
+	if (console_parse_word(&args, "crash")) {
 		char *end;
-		uint32_t at = (uint32_t)strtoul(args + 5, &end, 16);
+		uint32_t at = (uint32_t)strtoul(args, &end, 16);
 		if (*end)
 			say("usage: modem crash [hex address]\n");
 		else

@@ -14,8 +14,8 @@
 static void cmd_touch(const char *args)
 {
 	uint32_t v[5] = { 0, 0, 0, 0, 0 };
-	bool swipe = !strncmp(args, "swipe ", 6), tap = !strncmp(args, "tap ", 4);
-	const char *p = args + (swipe ? 6 : 4);
+	const char *p = args;
+	bool swipe = console_parse_word(&p, "swipe"), tap = !swipe && console_parse_word(&p, "tap");
 	unsigned need = swipe ? 4 : 2, n = 0;
 	while (n < need + (swipe ? 1 : 0)) {
 		while (*p == ' ')
@@ -58,12 +58,9 @@ static void cmd_frames(const char *args)
 static void cmd_shot(const char *args)
 {
 	uint32_t n = 0;
-	if (strncmp(args, "layer", 5)) {
+	if (!console_parse_word(&args, "layer")) {
 		screenshot_to_file(-1);
 	} else {
-		args += 5;
-		while (*args == ' ')
-			args++;
 		if (*args && (!console_parse_num(&args, 10, &n) || n >= UI_PANELS)) {
 			console_say("usage: shot [layer [0-%u]]\n", UI_PANELS - 1);
 			return;
@@ -115,8 +112,7 @@ static void cmd_notify(const char *args)
 	char msg[600];
 	size_t n;
 	uint32_t i;
-	if (!strncmp(args, "remove", 6)) {
-		args += 6;
+	if (console_parse_word(&args, "remove")) {
 		if (!console_parse_num(&args, 10, &i) || !i) {
 			console_say("usage: notify remove <n>\n");
 			return;
@@ -151,8 +147,8 @@ static void cmd_agenda(const char *args)
 {
 	struct agenda_event e;
 	uint32_t n;
-	if (!strncmp(args, "add ", 4)) {
-		if (!agenda_parse(console_skip_spaces(args + 4), &e)) {
+	if (console_parse_word(&args, "add")) {
+		if (!agenda_parse(args, &e)) {
 			console_say("usage: agenda " AGENDA_USAGE "\n");
 			return;
 		}
@@ -163,8 +159,7 @@ static void cmd_agenda(const char *args)
 			console_say("added %d\n", i + 1);
 		return;
 	}
-	if (!strncmp(args, "del", 3)) {
-		args += 3;
+	if (console_parse_word(&args, "del")) {
 		if (!console_parse_num(&args, 10, &n) || !n || n > agenda_count()) {
 			console_say("usage: agenda " AGENDA_USAGE "\n");
 			return;

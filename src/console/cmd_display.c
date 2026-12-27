@@ -22,16 +22,18 @@ static void cmd_dcs(const char *args)
 	uint8_t b[24];
 	unsigned n = 0;
 	uint32_t v;
-	if (!strncmp(args, "lp ", 3) && (!strcmp(args + 3, "on") || !strcmp(args + 3, "off"))) {
-		bool on = !strcmp(args + 3, "on");
+	const char *rest = args;
+	bool lp = console_parse_word(&rest, "lp"), keep = !lp && console_parse_word(&rest, "keep");
+	bool on = !strcmp(rest, "on"), off = !strcmp(rest, "off");
+	if (lp && (on || off)) {
 		display_active();
 		dsi_low_power(on);
 		console_say("dcs: commands in %s\n",
 			    on || board->panel.lp_all ? "low power mode" : "high speed mode");
 		return;
 	}
-	if (!strncmp(args, "keep ", 5) && (!strcmp(args + 5, "on") || !strcmp(args + 5, "off"))) {
-		display_panel_kept = !strcmp(args + 5, "on");
+	if (keep && (on || off)) {
+		display_panel_kept = on;
 		console_say("dcs: panel %s while the screen is off\n",
 			    display_panel_kept ? "kept on" : "switched off");
 		return;
@@ -57,6 +59,8 @@ static void cmd_backlight(const char *args)
 {
 	struct tilt_light b;
 	uint32_t dbv, pixel;
+	const char *rest = args;
+	bool lux_word = console_parse_word(&rest, "lux");
 	if (!power_has_tilt_light()) {
 		console_say("backlight: only behind a hub's display or hands\n");
 		return;
@@ -65,15 +69,15 @@ static void cmd_backlight(const char *args)
 		power_peek("console", true);
 	} else if (!strcmp(args, "auto")) {
 		power_tilt_light_fix(NULL);
-	} else if (!strncmp(args, "lux", 3) && !board->light) {
+	} else if (lux_word && !board->light) {
 		console_say("backlight: no light sensor\n");
 		return;
-	} else if (!strcmp(args, "lux")) {
+	} else if (lux_word && !*rest) {
 		light_keep(true);
 		light_start();
 		console_say("lux %ld\n", (long)light_finish());
 		return;
-	} else if (!strcmp(args, "lux off")) {
+	} else if (lux_word && !strcmp(rest, "off")) {
 		light_keep(false);
 		return;
 	} else if (*args) {
@@ -105,8 +109,10 @@ static void cmd_compass(const char *args)
 		console_say("compass: none on this watch\n");
 		return;
 	}
-	if (!strncmp(args, "on", 2) || !strncmp(args, "off", 3))
-		hub_compass_set_enabled(args[1] == 'n');
+	if (console_parse_word(&args, "on"))
+		hub_compass_set_enabled(true);
+	else if (console_parse_word(&args, "off"))
+		hub_compass_set_enabled(false);
 	float deg = 0;
 	int acc = hub_heading(&deg);
 	console_say("compass: heading %d, accuracy %d\n", acc < 0 ? -1 : (int)deg, acc);
@@ -116,39 +122,32 @@ static void cmd_compass(const char *args)
 static void cmd_hands(const char *args)
 {
 	uint32_t minute, hour, steps = 1, opts = 0;
-	if (!strncmp(args, "cal ", 4)) {
-		args += 4;
-		bool hr = *args == 'h';
-		while (*args && *args != ' ')
-			args++;
-		while (*args == ' ')
-			args++;
-		bool ccw = !strncmp(args, "ccw", 3);
-		if (!ccw && strncmp(args, "cw", 2)) {
+	if (console_parse_word(&args, "cal")) {
+		bool hr = console_parse_word(&args, "hour");
+		bool known = hr || console_parse_word(&args, "minute");
+		bool ccw = console_parse_word(&args, "ccw");
+		if (!known || (!ccw && !console_parse_word(&args, "cw"))) {
 			console_say("usage: hands cal minute|hour cw|ccw [steps]\n");
 			return;
 		}
-		args += ccw ? 3 : 2;
 		if (*args && (!console_parse_num(&args, 10, &steps) || steps < 1 || steps > 179)) {
 			console_say("hands: 1 to 179 steps\n");
 			return;
 		}
 		hands_calibrate(hr, ccw, (uint8_t)steps);
-	} else if (!strncmp(args, "one ", 4)) {
-		args += 4;
-		bool hr = *args == 'h';
-		while (*args && *args != ' ')
-			args++;
-		if (!console_parse_num(&args, 10, &minute) || minute > 179 ||
+	} else if (console_parse_word(&args, "one")) {
+		bool hr = console_parse_word(&args, "hour");
+		bool known = hr || console_parse_word(&args, "minute");
+		if (!known || !console_parse_num(&args, 10, &minute) || minute > 179 ||
 		    (*console_skip_spaces(args) && !console_parse_num(&args, 0, &opts)) ||
 		    opts > 0xff) {
 			console_say("usage: hands one minute|hour <pos> [opts]\n");
 			return;
 		}
 		hands_move_one(hr, (uint8_t)minute, (uint8_t)opts);
-	} else if (!strncmp(args, "aside", 5))
+	} else if (console_parse_word(&args, "aside"))
 		hands_aside(true);
-	else if (!strncmp(args, "time", 4))
+	else if (console_parse_word(&args, "time"))
 		hands_aside(false);
 	else if (*args) {
 		if (!console_parse_num(&args, 10, &minute) ||

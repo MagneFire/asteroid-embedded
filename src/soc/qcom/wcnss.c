@@ -18,6 +18,7 @@
 #include "soc/qcom/smem_find.h"
 #include "soc/qcom/wcnss_msg.h"
 #include "bt/bt.h"
+#include "console/console.h"
 #include "sched.h"
 
 #define IO(pa)      (IO_8009_BASE + (pa))
@@ -1364,8 +1365,8 @@ void wcnss_command(const char *args, say_fn out)
 	say = out;
 	if (chip != &chip_8009 || !board->bt.wcnss) {
 		note("wcnss: not on this watch\n");
-	} else if (!strncmp(args, "probe", 5)) {
-		probe(!strcmp(args, "probe keep"));
+	} else if (console_parse_word(&args, "probe")) {
+		probe(!strcmp(args, "keep"));
 	} else if (!strcmp(args, "hci")) {
 		hci();
 	} else if (!strcmp(args, "bt")) {

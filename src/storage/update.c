@@ -1,6 +1,7 @@
 /* Flashes a pushed image, and puts the old one back on failure. */
 #include <string.h>
 #include "asteroid.h"
+#include "console/console.h"
 #include "bootimg.h"
 #include "emmc.h"
 #include "update.h"
@@ -162,13 +163,14 @@ void update_command(const char *args, say_fn say)
 {
 	struct adb_file *f = adb_fs_find(ADB_STAGE_NAME);
 	struct update_info u;
-	bool flash = !strncmp(args, "flash ", 6) && args[6] != '\0';
+	const char *number = args;
+	bool flash = console_parse_word(&number, "flash") && *number;
 	uint32_t token = 0;
-	for (const char *p = args + 6; flash && *p; p++) {
+	for (const char *p = number; flash && *p; p++) {
 		unsigned d = *p >= '0' && *p <= '9' ? (unsigned)(*p - '0') :
 			     *p >= 'a' && *p <= 'f' ? (unsigned)(*p - 'a' + 10) :
 						      16;
-		if (d == 16 || p - args >= 14)
+		if (d == 16 || p - number >= 8)
 			flash = false;
 		token = token << 4 | d;
 	}

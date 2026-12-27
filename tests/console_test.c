@@ -94,6 +94,12 @@ int main(void)
 	CHECK(!strcmp(run("notify remove 2"), "removed test 2\n"));
 	CHECK(!strcmp(stub_notify, "<removed><id>-2</id></removed>"));
 	CHECK(!strcmp(run("notify remove"), "usage: notify remove <n>\n"));
+	CHECK(!strcmp(run("notify removed 2"), "test 3\n"));
+
+	CHECK(!strcmp(run("hands cal hour ccw 3"), ""));
+	CHECK(strstr(run("hands cal hours cw"), "usage: hands cal"));
+	CHECK(strstr(run("hands cal minute cwx"), "usage: hands cal"));
+	CHECK(strstr(run("hands timer"), "usage: hands [aside"));
 
 	CHECK(!strcmp(run("agenda"), "no events\n"));
 	CHECK(!strcmp(run("agenda add 2026-11-12 09:30 10:15 Dentist at noon"), "added 1\n"));
@@ -296,6 +302,13 @@ int main(void)
 	CHECK(strstr(run("hub steps samples"), "by samples: set") &&
 	      !strcmp(stub_hub_option, "steps_library") && !stub_hub_option_v);
 	CHECK(strstr(run("hub steps hub"), "by the hub: set") && stub_hub_option_v == 1);
+
+	const char *text = "cal  minute";
+	CHECK(console_parse_word(&text, "cal") && !strcmp(text, "minute"));
+	CHECK(!console_parse_word(&text, "min") && !strcmp(text, "minute"));
+	CHECK(!console_parse_word(&text, "minutes") && !strcmp(text, "minute"));
+	CHECK(console_parse_word(&text, "minute") && !*text);
+	CHECK(!console_parse_word(&text, "cw"));
 
 	printf("console_test: %s\n", stub_failures ? "FAILED" : "ok");
 	return stub_failures != 0;

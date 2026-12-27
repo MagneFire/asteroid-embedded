@@ -343,35 +343,33 @@ static void cmd_sgx(const char *args)
 {
 	struct sgx_info info;
 	args = console_skip_spaces(args);
-	if (!strncmp(args, "tri", 3) && (!args[3] || args[3] == ' ')) {
-		sgx_tri(console_skip_spaces(args + 3));
-	} else if (!strncmp(args, "tex", 3) && (!args[3] || args[3] == ' ')) {
-		sgx_tex(console_skip_spaces(args + 3));
-	} else if (!strncmp(args, "copy", 4) && (!args[4] || args[4] == ' ')) {
-		sgx_copy(console_skip_spaces(args + 4));
-	} else if (!strncmp(args, "compose overlap", 15) && (!args[15] || args[15] == ' ')) {
-		const char *o = console_skip_spaces(args + 15);
-		if (*o && strcmp(o, "on") && strcmp(o, "off")) {
+	if (console_parse_word(&args, "tri")) {
+		sgx_tri(args);
+	} else if (console_parse_word(&args, "tex")) {
+		sgx_tex(args);
+	} else if (console_parse_word(&args, "copy")) {
+		sgx_copy(args);
+	} else if (console_parse_word(&args, "compose overlap")) {
+		if (*args && strcmp(args, "on") && strcmp(args, "off")) {
 			console_say("usage: sgx compose overlap [on | off]\n");
 			return;
 		}
-		if (*o)
-			sgx_compose_overlap_set_enabled(!strcmp(o, "on"));
+		if (*args)
+			sgx_compose_overlap_set_enabled(!strcmp(args, "on"));
 		console_say("compose overlap %s\n",
 			    sgx_compose_overlap_is_enabled() ? "on" : "off");
-	} else if (!strncmp(args, "mesh", 4) && (!args[4] || args[4] == ' ')) {
-		const char *o = console_skip_spaces(args + 4);
-		if (*o && strcmp(o, "keep") && strcmp(o, "build")) {
+	} else if (console_parse_word(&args, "mesh")) {
+		if (*args && strcmp(args, "keep") && strcmp(args, "build")) {
 			console_say("usage: sgx mesh [keep | build]\n");
 			return;
 		}
-		if (*o)
-			frame_mesh_reuse_set_enabled(!strcmp(o, "keep"));
+		if (*args)
+			frame_mesh_reuse_set_enabled(!strcmp(args, "keep"));
 		console_say("mesh %s\n", frame_mesh_reuse_is_enabled() ? "kept while it stays" :
 									 "built every frame");
-	} else if (!strncmp(args, "bins", 4) && (!args[4] || args[4] == ' ')) {
+	} else if (console_parse_word(&args, "bins")) {
 		char *end;
-		unsigned long bins = strtoul(console_skip_spaces(args + 4), &end, 10),
+		unsigned long bins = strtoul(args, &end, 10),
 			      min = *end ? strtoul(end, &end, 10) : 0;
 		if ((bins != 1 && bins != 2 && bins != 4) || *console_skip_spaces(end)) {
 			console_say("usage: sgx bins <1 | 2 | 4> [from px]\n");
@@ -379,12 +377,11 @@ static void cmd_sgx(const char *args)
 		}
 		ui_glyph_bins(bins, min);
 		console_say("glyphs at %lu positions per pixel from %lu px\n", bins, min);
-	} else if (!strncmp(args, "paint atlas", 11) && (!args[11] || args[11] == ' ')) {
+	} else if (console_parse_word(&args, "paint atlas")) {
 		uint32_t w, h, mw, mh;
-		const char *o = console_skip_spaces(args + 11);
-		if (*o) {
+		if (*args) {
 			char *end;
-			unsigned long aw = strtoul(o, &end, 10),
+			unsigned long aw = strtoul(args, &end, 10),
 				      ah = *end == 'x' ? strtoul(end + 1, &end, 10) : 0;
 			if (*end || !paint_atlas(aw, ah)) {
 				console_say(
@@ -395,30 +392,28 @@ static void cmd_sgx(const char *args)
 		}
 		paint_atlas_size(&w, &h, &mw, &mh);
 		console_say("atlas %lux%lu, in use %lux%lu\n", w, h, mw, mh);
-	} else if (!strncmp(args, "paint", 5) && (!args[5] || args[5] == ' ')) {
+	} else if (console_parse_word(&args, "paint")) {
 		static const char *const modes[] = { [PAINT_MODE_SOFT] = "soft",
 						     [PAINT_MODE_GPU] = "gpu",
 						     [PAINT_MODE_NULL] = "null" };
-		const char *m = console_skip_spaces(args + 5);
 		unsigned i = 0;
-		if (!strncmp(m, "overlap", 7) && (!m[7] || m[7] == ' ')) {
-			const char *o = console_skip_spaces(m + 7);
-			if (*o && strcmp(o, "on") && strcmp(o, "off")) {
+		if (console_parse_word(&args, "overlap")) {
+			if (*args && strcmp(args, "on") && strcmp(args, "off")) {
 				console_say("usage: sgx paint overlap [on | off]\n");
 				return;
 			}
-			if (*o)
-				paint_overlap_set_enabled(!strcmp(o, "on"));
+			if (*args)
+				paint_overlap_set_enabled(!strcmp(args, "on"));
 			console_say("overlap %s\n", paint_overlap_is_enabled() ? "on" : "off");
 			return;
 		}
-		while (*m && i < ARRAY_SIZE(modes) && strcmp(m, modes[i]))
+		while (*args && i < ARRAY_SIZE(modes) && strcmp(args, modes[i]))
 			i++;
 		if (i == ARRAY_SIZE(modes)) {
 			console_say("usage: sgx paint [gpu | soft | null | overlap [on | off]]\n");
 			return;
 		}
-		if (*m)
+		if (*args)
 			paint_mode((int)i);
 		console_say("paint %s%s%s\n", modes[paint_mode_now()],
 			    paint_overlap_is_enabled() ? ", overlap" : "",

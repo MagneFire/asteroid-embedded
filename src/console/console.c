@@ -120,6 +120,18 @@ bool console_parse_num(const char **p, int base, uint32_t *v)
 	return true;
 }
 
+bool console_parse_word(const char **pos, const char *word)
+{
+	size_t len = strlen(word);
+	if (strncmp(*pos, word, len))
+		return false;
+	const char *end = *pos + len;
+	if (*end && *end != ' ' && *end != '\t')
+		return false;
+	*pos = console_skip_spaces(end);
+	return true;
+}
+
 /* How much the sink takes now: at most a few KiB per pass, half of it
  * where newlines turn into CRLF. */
 static size_t sink_room(void)
