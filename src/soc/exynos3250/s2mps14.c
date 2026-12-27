@@ -169,7 +169,7 @@ bool s2mps14_cpu_supply(uint8_t *sel)
 	return true;
 }
 
-int s2mps14_cpu_supply_set(uint8_t sel)
+int s2mps14_set_cpu_supply(uint8_t sel)
 {
 	uint8_t got;
 	if (!ready)
@@ -289,7 +289,7 @@ static bool alarm_line(void)
 }
 
 /* Read first, as the chip takes the time back from its registers with the alarm's. */
-bool s2mps14_alarm(uint32_t in_s, uint32_t *now)
+bool s2mps14_set_alarm(uint32_t in_s, uint32_t *now)
 {
 	uint32_t rtc_now;
 	uint8_t regs[S2MPS14_RTC_N], seen[3];

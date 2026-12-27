@@ -53,7 +53,7 @@ static void power_off(void)
 		log_printf("v3d: clock still runs, gate %08lx\n", readl(MM_CCU_BASE + MM_V3D_GATE));
 	ccu_policy_mask(MM_CCU_BASE, MM_POLICY_MASK0, V3D_POLICY, false);
 	restore_arm_switch();
-	pwrmgr_mm_v3d(false);
+	pwrmgr_set_mm_v3d(false);
 }
 
 static bool wait_running(uint32_t reg)
@@ -73,7 +73,7 @@ static bool wait_running(uint32_t reg)
  * V3D's clock through. */
 static bool power_on(void)
 {
-	if (!pwrmgr_mm_v3d(true)) {
+	if (!pwrmgr_set_mm_v3d(true)) {
 		log_printf("v3d: multimedia island not available\n");
 		return false;
 	}
@@ -89,14 +89,14 @@ static bool power_on(void)
 			log_printf("v3d: multimedia switch not running, gate %08lx\n",
 				   readl(MM_SWITCH_AXI_GATE));
 			restore_arm_switch();
-			pwrmgr_mm_v3d(false);
+			pwrmgr_set_mm_v3d(false);
 			return false;
 		}
 	}
 	if (!ccu_policy_mask(MM_CCU_BASE, MM_POLICY_MASK0, V3D_POLICY, true)) {
 		log_printf("v3d: policy change did not finish\n");
 		restore_arm_switch();
-		pwrmgr_mm_v3d(false);
+		pwrmgr_set_mm_v3d(false);
 		return false;
 	}
 	ccu_unlock(MM_CCU_BASE);

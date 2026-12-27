@@ -909,13 +909,13 @@ void display_set_backlight_code(uint8_t code)
 {
 }
 
-void display_idle(bool on)
+void display_set_idle(bool enabled)
 {
-	if (!powered || panel_asleep || on == idle)
+	if (!powered || panel_asleep || enabled == idle)
 		return;
 	display_active();
 	frame_wait();
-	if (on) {
+	if (enabled) {
 		run(idle_on, ARRAY_SIZE(idle_on));
 		idle = true;
 		return;

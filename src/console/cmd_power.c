@@ -36,7 +36,7 @@ static void cmd_ticks(const char *args)
 		console_say("usage: ticks on|off\n");
 		return;
 	}
-	haptics_ticks_set(on);
+	haptics_set_ticks(on);
 	console_say("crown ticks %s\n", on ? "on" : "off");
 }
 
@@ -119,7 +119,7 @@ static void cmd_aod(const char *args)
 static void cmd_cinema(const char *args)
 {
 	if (!strcmp(args, "on") || !strcmp(args, "off"))
-		power_cinema_set(!strcmp(args, "on"));
+		power_set_cinema(!strcmp(args, "on"));
 	else if (*args)
 		console_say("usage: cinema [on|off]\n");
 	console_say("cinema %s\n", power_is_cinema_on() ? "on" : "off");

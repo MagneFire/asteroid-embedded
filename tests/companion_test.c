@@ -556,7 +556,7 @@ uint32_t afe4900_rate(uint8_t *status, unsigned *readings)
 }
 
 /* The chips take what they are asked but for the next so many tries. */
-bool lsm6dso_gyro_on(uint32_t period_ms)
+bool lsm6dso_gyro_set_period(uint32_t period_ms)
 {
 	if (period_ms == gyro_period)
 		return true;
@@ -576,7 +576,7 @@ bool lsm6dso_gyro(int16_t v[3])
 	return gyro_period != 0;
 }
 
-bool ak09918_on(uint32_t period_ms)
+bool ak09918_set_period(uint32_t period_ms)
 {
 	if (period_ms == mag_period)
 		return true;

@@ -669,13 +669,13 @@ void display_wake(void)
 
 /* Idle mode: eight colours, scanned more slowly, for the always-on
  * face. */
-void display_idle(bool on)
+void display_set_idle(bool enabled)
 {
-	if (!panel_on || on == idle)
+	if (!panel_on || enabled == idle)
 		return;
 	settle();
-	command(on ? DCS_IDLE_ON : DCS_IDLE_OFF, NULL, 0);
-	idle = on;
+	command(enabled ? DCS_IDLE_ON : DCS_IDLE_OFF, NULL, 0);
+	idle = enabled;
 }
 
 bool display_rest(void)

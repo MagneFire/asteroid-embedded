@@ -231,7 +231,7 @@ void present_events(uint32_t now)
 		notify_seen = notify_serial();
 		unsigned n = notify_count();
 		if (have_ui)
-			stack_pending(n > 0);
+			stack_set_pending(n > 0);
 		const struct notification *top = n ? notify_get(n - 1) : NULL;
 		bool quiet = power_off_wrist_state() >= OFF_WRIST_IDLE || power_is_cinema_on();
 		/* Quiet, nothing buzzes for a notification, so nothing cuts

@@ -546,12 +546,12 @@ static void link_down(void)
 	writel(LDO_OFF, MM_DSI0_LDO);
 	delay_ms(LDO_MS);
 	link_clocks_off();
-	pwrmgr_mm_active(false);
+	pwrmgr_set_mm_active(false);
 }
 
 static bool link_up(void)
 {
-	if (!pwrmgr_mm_active(true))
+	if (!pwrmgr_set_mm_active(true))
 		return false;
 	ccu_unlock(MM_CCU_BASE);
 	bool ok = gate(MM_DSI0_AXI_GATE, true);
@@ -579,7 +579,7 @@ static bool link_up(void)
 	if (!ok || !dsi_start()) {
 		writel(LDO_OFF, MM_DSI0_LDO);
 		link_clocks_off();
-		pwrmgr_mm_active(false);
+		pwrmgr_set_mm_active(false);
 		return false;
 	}
 	return true;
@@ -823,12 +823,12 @@ void display_set_backlight_code(uint8_t code)
 
 /* Idle mode: the panel shows its memory in eight colours at a lower
  * rate, for the always-on face, without the backlight. */
-void display_idle(bool on)
+void display_set_idle(bool enabled)
 {
-	if (!started || panel_asleep || on == idle || !ensure_active())
+	if (!started || panel_asleep || enabled == idle || !ensure_active())
 		return;
 	frame_wait();
-	if (on) {
+	if (enabled) {
 		if (board->backlight)
 			board->backlight->set(0);
 		run(idle_on, ARRAY_SIZE(idle_on));

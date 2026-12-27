@@ -44,9 +44,9 @@ bool power_is_cinema_on(void)
 	return cinema_on;
 }
 
-void power_cinema_set(bool on)
+void power_set_cinema(bool enabled)
 {
-	cinema_on = on;
+	cinema_on = enabled;
 }
 
 void power_request(bool sleep)

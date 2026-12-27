@@ -126,7 +126,7 @@ static bool tsl258x_init(void)
 	uint8_t rec[TSL258X_CAL_SIZE];
 	memcpy(rec, CAL_RECORD, sizeof rec);
 	cal_factory = tsl258x_cal_read(&cal, rec);
-	tsl258x_crop_set(PROFILE);
+	tsl258x_set_crop(PROFILE);
 	say_cal(log_printf);
 	return true;
 }

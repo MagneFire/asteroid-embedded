@@ -91,7 +91,7 @@ void irq_restore(uint32_t flags)
 	(void)flags;
 }
 
-bool pwrmgr_mm_v3d(bool on)
+bool pwrmgr_set_mm_v3d(bool active)
 {
 	return true;
 }

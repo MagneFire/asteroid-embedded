@@ -336,16 +336,16 @@ static const uint32_t kept_regs[] = {
 };
 static uint32_t kept[ARRAY_SIZE(kept_regs)];
 
-void display_clock_set(uint32_t cbcr, bool on)
+void display_set_clock(uint32_t cbcr, bool enabled)
 {
 	uint32_t v = readl(cbcr);
 	if (v & CBCR_HW_CTL)
 		log_printf("display: clock %08lx under hardware control\n", cbcr);
-	writel(on ? v | 1 : v & ~1u, cbcr);
-	for (int i = 0; !(readl(cbcr) & CBCR_OFF) != on; i++) {
+	writel(enabled ? v | 1 : v & ~1u, cbcr);
+	for (int i = 0; !(readl(cbcr) & CBCR_OFF) != enabled; i++) {
 		if (i == 1000) {
 			log_printf("display: clock %08lx stuck %s, %08lx\n", cbcr,
-				   on ? "off" : "on", readl(cbcr));
+				   enabled ? "off" : "on", readl(cbcr));
 			return;
 		}
 		delay_us(1);
@@ -368,7 +368,7 @@ static bool gdsc_set(bool on)
 /* The DSI PHY's clamps, which hold the lanes while the domain is off. */
 static void dsi_clamp(bool on)
 {
-	display_clock_set(MMSS_MISC_AHB_CBCR, true);
+	display_set_clock(MMSS_MISC_AHB_CBCR, true);
 	if (on) {
 		writel(readl(MMSS_DSI_CLAMP) | dsi_clamps, MMSS_DSI_CLAMP);
 		writel(readl(MMSS_DSI_CLAMP) | dsi_clamps | DSI_CLAMP_EN, MMSS_DSI_CLAMP);
@@ -377,7 +377,7 @@ static void dsi_clamp(bool on)
 		writel(0, MMSS_DSI_PHY_RESET);
 		writel(readl(MMSS_DSI_CLAMP) & ~(dsi_clamps | DSI_CLAMP_EN), MMSS_DSI_CLAMP);
 	}
-	display_clock_set(MMSS_MISC_AHB_CBCR, false);
+	display_set_clock(MMSS_MISC_AHB_CBCR, false);
 }
 
 static bool pll_locked(void)
@@ -506,12 +506,12 @@ bool display_rest(void)
 	if (!panel_asleep)
 		dsi_clamp(true);
 	for (unsigned i = 0; i < ARRAY_SIZE(dsi_clocks); i++)
-		display_clock_set(dsi_clocks[i], false);
+		display_set_clock(dsi_clocks[i], false);
 	for (unsigned i = 0; i < ARRAY_SIZE(mdp_clocks); i++)
-		display_clock_set(mdp_clocks[i], false);
+		display_set_clock(mdp_clocks[i], false);
 	writel(0, DSI_PLL_GLB_CFG);
 	dsb();
-	display_clock_set(MDSS_AHB_CBCR, false);
+	display_set_clock(MDSS_AHB_CBCR, false);
 	if (!gdsc_set(false))
 		log_printf("display: power domain stays on, %08lx\n", readl(MDP_GDSCR));
 	resting = true;
@@ -529,9 +529,9 @@ static void active(void)
 	if (!gdsc_set(true))
 		reboot_fatal("display: power domain stays off");
 	delay_us(1);
-	display_clock_set(MDSS_AHB_CBCR, true);
+	display_set_clock(MDSS_AHB_CBCR, true);
 	for (unsigned i = 0; i < ARRAY_SIZE(mdp_clocks); i++)
-		display_clock_set(mdp_clocks[i], true);
+		display_set_clock(mdp_clocks[i], true);
 	int ret = scm_restore_sec_cfg(1, 0);
 	if (ret) {
 		log_printf("display: secure config not restored (%d)\n", ret);
@@ -540,15 +540,15 @@ static void active(void)
 	for (unsigned i = 0; i < ARRAY_SIZE(kept_regs); i++)
 		writel(kept[i], kept_regs[i]);
 	if (!panel_asleep) {
-		display_clock_set(MDSS_ESC0_CBCR, true);
+		display_set_clock(MDSS_ESC0_CBCR, true);
 		writel(ULPS_LANES, DSI_LANE_CTRL);
 		delay_us(100);
-		display_clock_set(MDSS_ESC0_CBCR, false);
+		display_set_clock(MDSS_ESC0_CBCR, false);
 		dsi_clamp(false);
 	}
 	pll_power_up();
 	for (unsigned i = 0; i < ARRAY_SIZE(dsi_clocks); i++)
-		display_clock_set(dsi_clocks[i], true);
+		display_set_clock(dsi_clocks[i], true);
 	uint32_t err = readl(DSI_DLN0_PHY_ERR);
 	if (err & 0x011111)
 		writel(err, DSI_DLN0_PHY_ERR);
@@ -844,17 +844,17 @@ static void restart_panel(void)
 /* Idle mode keeps the panel showing its memory with fewer colours and
  * less power, for the always-on face. The command sequences are the
  * panel's, from the board. */
-void display_idle(bool on)
+void display_set_idle(bool enabled)
 {
 	if (!main_panel())
 		return;
 	display_active();
 	pp_wait();
 	lp_commands(true);
-	if (on)
+	if (enabled)
 		dcs_sequence(board->panel.idle_on, board->panel.idle_on_n);
 	else
 		dcs_sequence(board->panel.idle_off, board->panel.idle_off_n);
 	lp_commands(false);
-	idle_on = on;
+	idle_on = enabled;
 }

@@ -174,9 +174,9 @@ void display_wake(void)
 	display_show();
 }
 
-void display_idle(bool on)
+void display_set_idle(bool enabled)
 {
-	idle = on;
+	idle = enabled;
 	sim_window_dirty();
 }
 

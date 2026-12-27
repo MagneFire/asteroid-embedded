@@ -310,14 +310,14 @@ static void link_clocks(bool on)
 {
 	static const uint32_t off_order[] = { 0x4d098, 0x4d084, 0x4d094 };
 	for (unsigned i = 0; i < ARRAY_SIZE(off_order); i++)
-		display_clock_set(GCC(off_order[on ? ARRAY_SIZE(off_order) - 1 - i : i]), on);
+		display_set_clock(GCC(off_order[on ? ARRAY_SIZE(off_order) - 1 - i : i]), on);
 }
 
 static void core_clocks(bool on)
 {
 	static const uint32_t off_order[] = { 0x4d080, 0x4d07c, 0x4d088, 0x4d090 };
 	for (unsigned i = 0; i < ARRAY_SIZE(off_order); i++)
-		display_clock_set(GCC(off_order[on ? ARRAY_SIZE(off_order) - 1 - i : i]), on);
+		display_set_clock(GCC(off_order[on ? ARRAY_SIZE(off_order) - 1 - i : i]), on);
 }
 
 /* A collapsed MDSS keeps its memories, but MDP3 and the DSI controller,

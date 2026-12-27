@@ -345,7 +345,7 @@ static bool lsm_accel(int16_t v[3])
 }
 
 /* As for the embedded page, a failed write may still have landed. */
-bool lsm6dso_gyro_on(uint32_t period_ms)
+bool lsm6dso_gyro_set_period(uint32_t period_ms)
 {
 	uint8_t odr = lsm6dso_gyro_odr(period_ms);
 	if (!ready || (odr == gyro_odr && !gyro_unsure))

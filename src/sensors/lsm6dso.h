@@ -15,7 +15,7 @@ static inline uint8_t lsm6dso_gyro_odr(uint32_t period_ms)
 }
 
 /* Off at 0; false if the chip did not take it, to be asked again. */
-bool lsm6dso_gyro_on(uint32_t period_ms);
+bool lsm6dso_gyro_set_period(uint32_t period_ms);
 /* The output registers in counts, chip axes; false while off or
  * settling. */
 bool lsm6dso_gyro(int16_t rate[3]);

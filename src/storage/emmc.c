@@ -278,7 +278,7 @@ int emmc_init(bool fast)
 	memset(&card, 0, sizeof card);
 	card.generation = ++generation;
 	nparts = 0;
-	emmc_guard_clear();
+	emmc_clear_guard();
 	emmc_update_lock();
 	setup_fast = fast;
 	return card_setup(fast, false);
@@ -477,28 +477,29 @@ const char *emmc_write_partition(void)
 	return board->store_part.name ? board->store_part.name : "cache";
 }
 
-void emmc_guard_clear(void)
+void emmc_clear_guard(void)
 {
 	nguard = 0;
 	guard_first = guard_count = 0;
 }
 
-int emmc_guard_set(const struct emmc_range *r, unsigned n)
+int emmc_set_guard(const struct emmc_range *ranges, unsigned count)
 {
-	emmc_guard_clear();
-	if (!card.ready || n > MAX_GUARD ||
+	emmc_clear_guard();
+	if (!card.ready || count > MAX_GUARD ||
 	    emmc_part_find(emmc_write_partition(), &guard_first, &guard_count))
 		return -1;
-	for (unsigned i = 0; i < n; i++) {
-		if (!r[i].count || r[i].first < guard_first || r[i].count > guard_count ||
-		    r[i].first - guard_first > guard_count - r[i].count) {
-			log_printf("emmc: guard range %lu+%lu outside %s\n", r[i].first, r[i].count,
-				   emmc_write_partition());
+	for (unsigned i = 0; i < count; i++) {
+		if (!ranges[i].count || ranges[i].first < guard_first ||
+		    ranges[i].count > guard_count ||
+		    ranges[i].first - guard_first > guard_count - ranges[i].count) {
+			log_printf("emmc: guard range %lu+%lu outside %s\n", ranges[i].first,
+				   ranges[i].count, emmc_write_partition());
 			return -2;
 		}
 	}
-	memcpy(guard, r, n * sizeof *r);
-	nguard = n;
+	memcpy(guard, ranges, count * sizeof *ranges);
+	nguard = count;
 	return 0;
 }
 

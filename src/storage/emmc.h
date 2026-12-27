@@ -40,8 +40,8 @@ struct emmc_range {
 	uint32_t first, count;
 };
 
-int emmc_guard_set(const struct emmc_range *ranges, unsigned count);
-void emmc_guard_clear(void);
+int emmc_set_guard(const struct emmc_range *ranges, unsigned count);
+void emmc_clear_guard(void);
 /* Unlocks the first count blocks of the partition until locked again. */
 int emmc_update_unlock(const char *partition, uint32_t count, uint32_t *first);
 void emmc_update_lock(void);

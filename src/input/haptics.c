@@ -85,9 +85,9 @@ uint32_t haptics_next_ms(void)
 	return pattern ? ms_left(step_t, pattern[step], time_ms()) : UINT32_MAX;
 }
 
-void haptics_ticks_set(bool on)
+void haptics_set_ticks(bool enabled)
 {
-	ticks = on;
+	ticks = enabled;
 }
 
 void haptics_tick(void)

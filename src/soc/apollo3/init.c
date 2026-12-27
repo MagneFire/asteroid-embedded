@@ -143,7 +143,7 @@ void cpu_clock_set_mode(enum cpu_clock_mode mode)
 	slow = mode == CPU_CLOCK_SLOW;
 }
 
-void cpu_clock_idle(bool on)
+void cpu_clock_set_idle(bool enabled)
 {
 }
 

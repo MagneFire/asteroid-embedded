@@ -211,12 +211,12 @@ static const uint16_t light[256] = {
 static uint16_t grid[GRID][GRID];
 static uint32_t crop_x, crop_y, crop_h, cols, rows;
 
-void tsl258x_crop_set(const struct tsl258x_profile *p)
+void tsl258x_set_crop(const struct tsl258x_profile *profile)
 {
-	crop_x = p->crop[0];
-	crop_y = p->crop[1];
-	crop_h = (uint32_t)(p->crop[3] - p->crop[1]);
-	cols = ((uint32_t)(p->crop[2] - p->crop[0]) + STEP - 1) / STEP;
+	crop_x = profile->crop[0];
+	crop_y = profile->crop[1];
+	crop_h = (uint32_t)(profile->crop[3] - profile->crop[1]);
+	cols = ((uint32_t)(profile->crop[2] - profile->crop[0]) + STEP - 1) / STEP;
 	rows = (crop_h + STEP - 1) / STEP;
 	memset(grid, 0, sizeof grid);
 }

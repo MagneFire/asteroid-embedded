@@ -57,7 +57,7 @@ static void state_set(struct device_state s)
 	if (have_hub)
 		hub_device_changed(s);
 	if (slept)
-		batt_asleep(!s.awake);
+		batt_set_asleep(!s.awake);
 }
 
 struct device_state device_state(void)
@@ -112,13 +112,13 @@ bool power_is_cinema_on(void)
 	return cinema;
 }
 
-void power_cinema_set(bool on)
+void power_set_cinema(bool enabled)
 {
-	if (on == cinema)
+	if (enabled == cinema)
 		return;
-	cinema = on;
-	log_printf("power: cinema mode %s\n", on ? "on" : "off");
-	if (on)
+	cinema = enabled;
+	log_printf("power: cinema mode %s\n", enabled ? "on" : "off");
+	if (enabled)
 		power_request(true);
 }
 
@@ -436,7 +436,7 @@ static int burn_in_shift(uint32_t *seed, int range)
 static void ambient_leave(void)
 {
 	ui_set_ambient(false);
-	display_idle(false);
+	display_set_idle(false);
 	power_set_brightness();
 }
 
@@ -521,7 +521,7 @@ static void ambient_enter(void)
 	ui_set_ambient(true);
 	ambient_draw();
 	brightness_aod_show(true);
-	display_idle(true);
+	display_set_idle(true);
 }
 
 static void light_fill(void)
@@ -579,7 +579,7 @@ static void screen_set(enum screen_state to)
 			light_fill();
 			if (from == SCREEN_AMBIENT) {
 				ui_set_ambient(false);
-				display_idle(false);
+				display_set_idle(false);
 				display_set_brightness(brightness_peek_tilt_light().dbv);
 			}
 			lit_shown = true;

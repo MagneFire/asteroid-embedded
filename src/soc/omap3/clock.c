@@ -81,10 +81,10 @@ static void apply(void)
 	if (m2 > 16)
 		m2 = 16;
 	if (!on)
-		cpu_supply_low(false);
+		cpu_supply_set_low(false);
 	writel((readl(CM_MPU + CM_CLKSEL2_PLL) & ~0x1fu) | m2, CM_MPU + CM_CLKSEL2_PLL);
 	if (on)
-		cpu_supply_low(true);
+		cpu_supply_set_low(true);
 }
 
 void cpu_clock_set_mode(enum cpu_clock_mode mode)
@@ -93,9 +93,9 @@ void cpu_clock_set_mode(enum cpu_clock_mode mode)
 	apply();
 }
 
-void cpu_clock_idle(bool on)
+void cpu_clock_set_idle(bool enabled)
 {
-	idle = on;
+	idle = enabled;
 	apply();
 }
 

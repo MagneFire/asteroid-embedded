@@ -50,7 +50,7 @@ void stack_open_app(void);
 void stack_scroll(int dy, int steps);
 void stack_set_launcher(unsigned layout);
 void stack_indicators(void);
-void stack_pending(bool on);
+void stack_set_pending(bool has_pending);
 void stack_indicators_cpu(uint32_t *buf, uint32_t stride, int dx, int dy);
 /* The edges with an indicator on screen (left, right, top, bottom as
  * bits 0-3) and whether notifications are waiting. */

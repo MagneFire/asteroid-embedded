@@ -114,9 +114,9 @@ void irq_restore(uint32_t flags)
 
 static bool mm_v3d_held;
 
-bool pwrmgr_mm_v3d(bool on)
+bool pwrmgr_set_mm_v3d(bool active)
 {
-	mm_v3d_held = on;
+	mm_v3d_held = active;
 	return true;
 }
 

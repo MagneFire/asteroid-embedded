@@ -70,7 +70,7 @@ enum tsl258x_gain tsl258x_next_gain(enum tsl258x_gain gain, uint16_t ch0);
 /* What the panel shows in a profile's crop: the display hands over
  * each line it sends, and rgb gives the crop's colour. The crop keeps
  * what was last drawn of it, so a partial redraw leaves the rest. */
-void tsl258x_crop_set(const struct tsl258x_profile *profile);
+void tsl258x_set_crop(const struct tsl258x_profile *profile);
 void tsl258x_crop_line(uint32_t y, uint32_t x, uint32_t w, const uint16_t *rgb565);
 void tsl258x_crop_rgb(uint8_t rgb[3]);
 

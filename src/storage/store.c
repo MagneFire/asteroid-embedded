@@ -99,7 +99,7 @@ int store_open(void)
 		struct emmc_range g[ARRAY_SIZE(store.segs)];
 		for (unsigned i = 0; i < store.nsegs; i++)
 			g[i] = (struct emmc_range){ store.segs[i].lba, store.segs[i].count };
-		if (emmc_guard_set(g, store.nsegs))
+		if (emmc_set_guard(g, store.nsegs))
 			store.why = "store outside the write partition";
 	}
 	store.writable = !store.why;

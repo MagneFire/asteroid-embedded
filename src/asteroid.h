@@ -119,7 +119,7 @@ enum cpu_clock_mode {
 
 void cpu_clock_set_mode(enum cpu_clock_mode mode);
 /* Awake with nothing to draw: a SoC that can run slower meanwhile does. */
-void cpu_clock_idle(bool idle);
+void cpu_clock_set_idle(bool enabled);
 bool cpu_clock_is_slow(void);
 void cpu_clock_park(void);
 void cpu_clock_unpark(void);
@@ -212,7 +212,7 @@ void haptics_poll(void);
 bool haptics_busy(void);
 /* A short pulse for a crown step. */
 void haptics_tick(void);
-void haptics_ticks_set(bool on);
+void haptics_set_ticks(bool enabled);
 uint32_t haptics_next_ms(void);
 /* Silent while on, as while another processor has the motor's bus. */
 void haptics_hold(bool on);
@@ -328,7 +328,7 @@ bool batt_has_cable(void);
 bool batt_is_on_usb(void);
 void batt_cable_irq_init(void);
 bool batt_take_cable_irq(void) __attribute__((warn_unused_result));
-void batt_asleep(bool asleep);
+void batt_set_asleep(bool asleep);
 uint32_t batt_mv(void);
 int32_t batt_ua(void);
 int32_t batt_avg_ua(void);
@@ -383,7 +383,7 @@ void hands_calibrate(uint8_t hand, bool ccw, uint8_t steps);
  * since the last call, positive one way and negative the other. */
 bool crown_init(void);
 int32_t crown_poll(void);
-void crown_asleep(bool asleep);
+void crown_set_asleep(bool asleep);
 void crown_stats(uint32_t *irqs, uint32_t *errors);
 /* A supply by the number the PMIC gives it. */
 int regulator_enable(uint32_t regulator, uint32_t voltage_uv);

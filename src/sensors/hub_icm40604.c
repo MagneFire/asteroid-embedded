@@ -448,7 +448,7 @@ static void compass_poll(uint32_t now)
 	if (!compass_wanted)
 		return;
 	if (!mag_set)
-		mag_set = ak09918_on(COMPASS_MS);
+		mag_set = ak09918_set_period(COMPASS_MS);
 	if (now - compass_t < COMPASS_MS)
 		return;
 	float dt = (float)(now - compass_t) / 1000;
@@ -562,10 +562,10 @@ static void icm40604_compass_set_enabled(bool enabled)
 		fusion_init(&fusion);
 		field_accuracy = -1;
 		compass_t = field_t = time_ms();
-		mag_set = ak09918_on(COMPASS_MS);
+		mag_set = ak09918_set_period(COMPASS_MS);
 	} else {
 		mag_set = false;
-		ak09918_on(0);
+		ak09918_set_period(0);
 	}
 }
 

@@ -632,7 +632,7 @@ void app_cable(uint32_t now)
 	bool irq = batt_take_cable_irq(), cable = batt_has_cable();
 	power_nightstand_step(cable, now);
 	if (power_policy_attached(&attached, cable || batt_charging()))
-		power_cinema_set(false);
+		power_set_cinema(false);
 	if (irq && cable) {
 		log_printf(plugged ? "usb: cable seen again\n" : "usb: cable plugged in\n");
 		usb_cable(batt_is_on_usb(), true);
@@ -828,7 +828,7 @@ void app_power_changed(enum power_change change)
 #endif
 		game_save();
 		touch_sleep();
-		crown_asleep(true);
+		crown_set_asleep(true);
 		frame_asleep();
 		bt_host_set_awake(false);
 		break;
@@ -836,7 +836,7 @@ void app_power_changed(enum power_change change)
 		stats_woke(time_ms());
 		if (have_touch)
 			touch_resume();
-		crown_asleep(false);
+		crown_set_asleep(false);
 		frame_wake();
 		bt_host_set_awake(true);
 		usb_retry_soon();

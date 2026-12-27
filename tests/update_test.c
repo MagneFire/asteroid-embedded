@@ -405,7 +405,7 @@ static void test_guard(void)
 	CHECK(emmc_write(BOOT_FIRST + 2, 2, block) == EMMC_REFUSED);
 
 	struct emmc_range store = { CACHE_FIRST, 8 }, boot = { BOOT_FIRST, 8 };
-	CHECK(emmc_guard_set(&boot, 1) && !emmc_guard_set(&store, 1));
+	CHECK(emmc_set_guard(&boot, 1) && !emmc_set_guard(&store, 1));
 	CHECK(emmc_write(BOOT_FIRST, 1, block) == EMMC_REFUSED);
 	CHECK(!emmc_update_unlock("boot", 4, &first));
 	CHECK(!emmc_write(CACHE_FIRST, 1, block) && !emmc_write(BOOT_FIRST, 1, block));

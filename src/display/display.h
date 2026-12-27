@@ -35,7 +35,7 @@ void display_sleep(void);
 void display_wake(void);
 void display_wake_hidden(void);
 void display_show(void);
-void display_idle(bool on);
+void display_set_idle(bool enabled);
 bool display_rest(void);
 void display_active(void);
 /* Without a frame buffer: true once after the panel lost its picture, as

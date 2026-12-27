@@ -103,7 +103,7 @@ void sched_cancel(struct sched_task *t)
 {
 }
 
-bool ak09918_on(uint32_t period_ms)
+bool ak09918_set_period(uint32_t period_ms)
 {
 	return true;
 }

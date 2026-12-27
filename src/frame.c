@@ -387,7 +387,7 @@ void frame_init(bool ui, bool gpu, uint32_t start)
 void frame_busy(uint32_t now)
 {
 	busy_t = now | 1;
-	cpu_clock_idle(false);
+	cpu_clock_set_idle(false);
 }
 
 bool frame_is_busy(void)
@@ -506,7 +506,7 @@ void frame_draw(uint32_t now)
 			busy_t = now | 1;
 		else if (busy_t && now - busy_t >= BUSY_MS)
 			busy_t = 0;
-		cpu_clock_idle(!busy_t);
+		cpu_clock_set_idle(!busy_t);
 		idle_passes += !busy_t;
 		if (repainted) {
 			ui_repaints++;

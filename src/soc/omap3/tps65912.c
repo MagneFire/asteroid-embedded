@@ -189,7 +189,7 @@ bool power_take_key_irq(uint32_t *edge_ms)
  * processor's supply. Its kernel moves that to another range and to the
  * SoC's voltage bus and sets a voltage for both right after; here it
  * stays in the bootloader's range and on this bus, where
- * cpu_supply_low sets it. */
+ * cpu_supply_set_low sets it. */
 /* clang-format off */
 static const uint8_t setup[][2] = {
 	{ 0x25, 0xd1 },	/* sleep allowed, interrupt line push-pull and active high */
@@ -209,7 +209,7 @@ static const uint8_t setup[][2] = {
 /* The processor's supply at its low voltage, for the slow clock, or
  * back at the bootloader's, which it has reached on return. The clock
  * is slow already before the one and still slow after the other. */
-void cpu_supply_low(bool low)
+void cpu_supply_set_low(bool low)
 {
 	if (!supply_scales)
 		return;

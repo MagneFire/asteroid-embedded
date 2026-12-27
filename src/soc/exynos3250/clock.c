@@ -134,7 +134,7 @@ static bool supply(uint32_t uv)
 	if (sel == sel_now)
 		return true;
 	uint32_t old = buck_uv(sel_now);
-	int ret = s2mps14_cpu_supply_set(sel);
+	int ret = s2mps14_set_cpu_supply(sel);
 	if (ret) {
 		/* Either voltage, so the next change writes it again. */
 		sel_now = 0;
@@ -275,9 +275,9 @@ void cpu_clock_set_mode(enum cpu_clock_mode mode)
 	apply();
 }
 
-void cpu_clock_idle(bool on)
+void cpu_clock_set_idle(bool enabled)
 {
-	idle = on;
+	idle = enabled;
 	apply();
 }
 

@@ -78,7 +78,7 @@ void cpu_clock_log(void)
 
 static bool slow_now;
 
-void cpu_clock_idle(bool idle)
+void cpu_clock_set_idle(bool enabled)
 {
 }
 

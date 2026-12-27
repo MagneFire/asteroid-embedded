@@ -20,7 +20,7 @@ static inline uint8_t ak09918_mode(uint32_t period_ms)
 
 /* Off at 0; false while the chip has not taken it, to be asked again.
  * The first one that is not 0 asks for its ID, again until it answers. */
-bool ak09918_on(uint32_t period_ms);
+bool ak09918_set_period(uint32_t period_ms);
 /* The chip was put to sleep behind the driver: it starts over. */
 void ak09918_lost(void);
 

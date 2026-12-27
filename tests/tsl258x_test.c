@@ -532,7 +532,7 @@ static void crop_test(void)
 	memcpy(c41.crop, (const uint16_t[]){ 150, 5, 185, 35 }, sizeof c41.crop);
 
 	/* Nothing drawn yet is black. */
-	tsl258x_crop_set(&c46);
+	tsl258x_set_crop(&c46);
 	CHECK(rgb_is(0, 0, 0));
 
 	/* A whole white frame. */
@@ -571,7 +571,7 @@ static void crop_test(void)
 	CHECK(rgb_is(132, 130, 132));
 
 	/* The 41 mm crop: 12 by 10 samples, half its rows white. */
-	tsl258x_crop_set(&c41);
+	tsl258x_set_crop(&c41);
 	CHECK(rgb_is(0, 0, 0));
 	fill(0, 5, 320, 15, 0xffff);
 	CHECK(rgb_is(187, 187, 187));

@@ -140,8 +140,8 @@ void cpu_clock_freq_volt(void);
 /* The vendor's voltage entries for another manager: false if they did
  * not load. Its island has to be on. */
 bool ccu_freq_volt(uint32_t ccu);
-bool pwrmgr_mm_active(bool on);
-bool pwrmgr_mm_v3d(bool on);
+bool pwrmgr_set_mm_active(bool active);
+bool pwrmgr_set_mm_v3d(bool active);
 #define PLL1_8PH_MM   BIT(0)
 #define PLL1_8PH_EMMC BIT(1)
 /* A user of PLL1's 8-phase output; it stops when the last one goes. */

@@ -247,8 +247,8 @@ static void share(void)
 	if (kept.subs[TILT].on != sensors_wanted_by(SENSOR_TILT, SENSOR_USER_AP))
 		sensors_want(SENSOR_TILT, SENSOR_USER_AP, kept.subs[TILT].on);
 	afe4900_share(kept.subs[HEART].on);
-	settled = lsm6dso_gyro_on(gyro_period());
-	settled &= ak09918_on(bus && compass_on() ? COMPASS_MS : 0);
+	settled = lsm6dso_gyro_set_period(gyro_period());
+	settled &= ak09918_set_period(bus && compass_on() ? COMPASS_MS : 0);
 	tsl258x_share(bus && kept.subs[LIGHT].on);
 	retry_t = time_ms();
 }

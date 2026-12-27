@@ -617,14 +617,14 @@ void display_wake(void)
 }
 
 /* The always-on face is scanned out more slowly. */
-void display_idle(bool on)
+void display_set_idle(bool enabled)
 {
 	if (!panel_on)
 		return;
 	display_active();
 	frame_wait();
-	dsi_write(true, on ? rate_30 : rate_awake(), sizeof rate_30, true);
-	mode_check = !on;
+	dsi_write(true, enabled ? rate_30 : rate_awake(), sizeof rate_30, true);
+	mode_check = !enabled;
 }
 
 /* For the console: a DCS command to the bridge. */

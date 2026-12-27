@@ -269,7 +269,7 @@ __attribute__((weak)) bool haptics_busy(void)
 	return false;
 }
 
-__attribute__((weak)) void haptics_ticks_set(bool on)
+__attribute__((weak)) void haptics_set_ticks(bool enabled)
 {
 }
 
@@ -302,7 +302,7 @@ void cpu_clock_set_mode(enum cpu_clock_mode mode)
 {
 }
 
-void cpu_clock_idle(bool idle)
+void cpu_clock_set_idle(bool enabled)
 {
 }
 
@@ -334,9 +334,9 @@ bool power_is_cinema_on(void)
 	return cinema_stub;
 }
 
-void power_cinema_set(bool on)
+void power_set_cinema(bool enabled)
 {
-	cinema_stub = on;
+	cinema_stub = enabled;
 }
 
 void power_ambient_redraw(void)

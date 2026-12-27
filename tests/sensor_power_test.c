@@ -137,35 +137,35 @@ bool sns_pressure(int32_t *p)
 static void magnetometer(void)
 {
 	regs[0][0x00] = 0x48, regs[0][0x01] = 0x0c;
-	CHECK(ak09918_on(20) && regs[0][CNTL2] == 0x08);
-	CHECK(ak09918_on(0) && regs[0][CNTL2] == 0);
+	CHECK(ak09918_set_period(20) && regs[0][CNTL2] == 0x08);
+	CHECK(ak09918_set_period(0) && regs[0][CNTL2] == 0);
 	/* The mode, after power-down, taken but reported as failed: off
 	 * writes power-down all the same. */
 	fail(CNTL2, 1, true);
-	CHECK(!ak09918_on(20) && regs[0][CNTL2] == 0x08);
-	CHECK(ak09918_on(0) && regs[0][CNTL2] == 0);
+	CHECK(!ak09918_set_period(20) && regs[0][CNTL2] == 0x08);
+	CHECK(ak09918_set_period(0) && regs[0][CNTL2] == 0);
 	/* Power-down not taken: asked again until it is. */
-	CHECK(ak09918_on(20) && regs[0][CNTL2] == 0x08);
+	CHECK(ak09918_set_period(20) && regs[0][CNTL2] == 0x08);
 	fail(CNTL2, 0, false);
-	CHECK(!ak09918_on(0) && regs[0][CNTL2] == 0x08);
-	CHECK(ak09918_on(0) && regs[0][CNTL2] == 0);
-	CHECK(ak09918_on(0));
+	CHECK(!ak09918_set_period(0) && regs[0][CNTL2] == 0x08);
+	CHECK(ak09918_set_period(0) && regs[0][CNTL2] == 0);
+	CHECK(ak09918_set_period(0));
 }
 
 static void gyroscope(void)
 {
 	regs[1][0x0f] = 0x6c;
 	CHECK(hub_lsm6dso.init());
-	CHECK(lsm6dso_gyro_on(20) && regs[1][CTRL2_G] == (3 << 4 | 0x0c));
-	CHECK(lsm6dso_gyro_on(0) && regs[1][CTRL2_G] == 0);
+	CHECK(lsm6dso_gyro_set_period(20) && regs[1][CTRL2_G] == (3 << 4 | 0x0c));
+	CHECK(lsm6dso_gyro_set_period(0) && regs[1][CTRL2_G] == 0);
 	fail(CTRL2_G, 0, true);
-	CHECK(!lsm6dso_gyro_on(20) && regs[1][CTRL2_G] == (3 << 4 | 0x0c));
-	CHECK(lsm6dso_gyro_on(0) && regs[1][CTRL2_G] == 0);
-	CHECK(lsm6dso_gyro_on(100) && regs[1][CTRL2_G] == (1 << 4 | 0x0c));
+	CHECK(!lsm6dso_gyro_set_period(20) && regs[1][CTRL2_G] == (3 << 4 | 0x0c));
+	CHECK(lsm6dso_gyro_set_period(0) && regs[1][CTRL2_G] == 0);
+	CHECK(lsm6dso_gyro_set_period(100) && regs[1][CTRL2_G] == (1 << 4 | 0x0c));
 	fail(CTRL2_G, 0, false);
-	CHECK(!lsm6dso_gyro_on(0) && regs[1][CTRL2_G] == (1 << 4 | 0x0c));
-	CHECK(lsm6dso_gyro_on(0) && regs[1][CTRL2_G] == 0);
-	CHECK(lsm6dso_gyro_on(0));
+	CHECK(!lsm6dso_gyro_set_period(0) && regs[1][CTRL2_G] == (1 << 4 | 0x0c));
+	CHECK(lsm6dso_gyro_set_period(0) && regs[1][CTRL2_G] == 0);
+	CHECK(lsm6dso_gyro_set_period(0));
 }
 
 int main(void)

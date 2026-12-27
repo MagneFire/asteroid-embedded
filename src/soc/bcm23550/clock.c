@@ -389,9 +389,9 @@ void cpu_clock_set_mode(enum cpu_clock_mode mode)
 	apply();
 }
 
-void cpu_clock_idle(bool on)
+void cpu_clock_set_idle(bool enabled)
 {
-	idle = on;
+	idle = enabled;
 	apply();
 }
 

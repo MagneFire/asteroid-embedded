@@ -86,7 +86,7 @@ void batt_cable_irq_init(void)
 		board->battery_driver->cable_irq_init();
 }
 
-void batt_asleep(bool asleep)
+void batt_set_asleep(bool asleep)
 {
 	if (BATT_SETUP(asleep))
 		board->battery_driver->asleep(asleep);
@@ -606,7 +606,7 @@ int32_t crown_poll(void)
 	return CROWN(poll) ? board->crown->poll() : 0;
 }
 
-void crown_asleep(bool asleep)
+void crown_set_asleep(bool asleep)
 {
 	if (CROWN(asleep))
 		board->crown->asleep(asleep);

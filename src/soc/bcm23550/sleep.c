@@ -579,14 +579,14 @@ static bool mm_user(uint32_t user, bool on)
 	return true;
 }
 
-bool pwrmgr_mm_active(bool on)
+bool pwrmgr_set_mm_active(bool active)
 {
-	return mm_user(MM_USER_DISPLAY, on);
+	return mm_user(MM_USER_DISPLAY, active);
 }
 
-bool pwrmgr_mm_v3d(bool on)
+bool pwrmgr_set_mm_v3d(bool active)
 {
-	return mm_user(MM_USER_V3D, on);
+	return mm_user(MM_USER_V3D, active);
 }
 
 static void spare_power_status(uint32_t mode)

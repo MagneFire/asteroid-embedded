@@ -831,9 +831,9 @@ bool stack_animating(uint32_t now_ms)
 	       now_ms - ind_t0 < IND_OUT_MS + IND_BACK_MS;
 }
 
-void stack_pending(bool on)
+void stack_set_pending(bool has_pending)
 {
-	pending = on;
+	pending = has_pending;
 }
 
 /* How far they move in at the peak: less on an app. */

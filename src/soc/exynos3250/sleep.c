@@ -361,8 +361,8 @@ static bool sleep_enter(void)
 	if (irq_waiting())
 		return false;
 	bool armed = wdt_armed();
-	if (!cpu_clock_suspend() || !s2mps14_alarm(sleep_secs(next), &now)) {
-		s2mps14_alarm(0, NULL);
+	if (!cpu_clock_suspend() || !s2mps14_set_alarm(sleep_secs(next), &now)) {
+		s2mps14_set_alarm(0, NULL);
 		cpu_clock_resume();
 		if (!asleep.failed++)
 			log_printf("idle: no sleep, the clock or its alarm is not set\n");
@@ -371,7 +371,7 @@ static bool sleep_enter(void)
 	sleep_anchor(&rtc_clock, now, time_ms());
 	uint64_t start = timer_count();
 	bool done = sleep_through(start);
-	s2mps14_alarm(0, NULL);
+	s2mps14_set_alarm(0, NULL);
 	if (done && rtc_refresh(&now))
 		timer_advance(sleep_catch_up(&rtc_clock, now, time_ms()));
 	unused_resume();
