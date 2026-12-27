@@ -9,8 +9,8 @@ add_compile_options(-g -O1 ${HOST_FLAGS} ${SANITIZE} -fno-sanitize=nonnull-attri
 add_link_options(${SANITIZE})
 add_compile_definitions(HOST_TEST)
 
-add_library(host_stubs STATIC tests/host_stubs.c tests/host_mmio.c)
-target_include_directories(host_stubs PRIVATE src)
+add_library(host_stubs STATIC tests/host_stubs.c tests/host_mmio.c src/lib/delay.c)
+target_include_directories(host_stubs PRIVATE src src/soc/qcom)
 
 # BUILTINS keeps the compiler's builtins, MMIO fakes registers with tests/host_mmio.h, NO_HOST_H
 # includes neither.
@@ -62,6 +62,7 @@ host_test(wants SOURCES src/sensors/wants.c)
 host_test(brightness SOURCES src/brightness_policy.c src/display/backlight_lm3535.c)
 host_test(off_wrist SOURCES src/off_wrist.c)
 host_test(note_list SOURCES src/ui/note_list.c)
+host_test(delay)
 host_test(sched SOURCES src/sched.c)
 host_test(events SOURCES src/events.c)
 host_test(crashlog SOC apollo3 SOURCES src/lib/ramoops.c src/lib/crc32.c)

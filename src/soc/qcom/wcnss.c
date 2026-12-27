@@ -242,14 +242,6 @@ static bool wait_clear(uint32_t addr, uint32_t bits, uint32_t us)
 	return true;
 }
 
-static void wait_ms(uint32_t ms)
-{
-	for (; ms; ms -= ms < 10 ? ms : 10) {
-		delay_ms(ms < 10 ? ms : 10);
-		wdt_feed();
-	}
-}
-
 static int supply_on(const struct supply *s)
 {
 	if (s->type == RPM_LDOA)
@@ -373,7 +365,7 @@ static bool xo_setup(void)
 		rf = rf_clock(true);
 		ours.rf_clock = true;
 	}
-	wait_ms(20);
+	delay_ms_fed(20);
 	note("wcnss: RF chip id %08lx (%s), crystal %s MHz, setup %s, %u resets timed out, RF clock %s\n",
 	     iris, valid ? "known" : "unknown", iris >> 30 == 0 && valid ? "48" : "19.2",
 	     done ? "done" : "timed out", stuck, rf ? "not acknowledged" : "on");
@@ -668,7 +660,7 @@ static void force_stop(void)
 	uint32_t t0 = time_ms(), bits;
 	while (((bits = slave_bits()) == ~0u || !(bits & SLAVE_STOP_ACK)) &&
 	       time_ms() - t0 <= STOP_MS)
-		wait_ms(1);
+		delay_ms_fed(1);
 	bool ack = bits != ~0u && (bits & SLAVE_STOP_ACK);
 	*master &= ~MASTER_FORCE_STOP;
 	kick_smp2p();
@@ -730,7 +722,7 @@ static bool wait_ready(uint32_t before)
 			     changed ? "ready bit" : "new ready bit", READY_MS);
 			return true;
 		}
-		wait_ms(5);
+		delay_ms_fed(5);
 	}
 }
 
@@ -794,7 +786,7 @@ static bool open_channel(const char *name, struct smd_chan *c)
 		fits = h && f && info == 2 * sizeof *h && fifo >= 2 * 64 && fifo % 32 == 0;
 		if (fits || time_ms() - t0 > CHANNEL_MS)
 			break;
-		wait_ms(5);
+		delay_ms_fed(5);
 	}
 	if (cid < 0) {
 		note("wcnss: no %s channel after %u ms\n", name, CHANNEL_MS);
@@ -812,7 +804,7 @@ static bool open_channel(const char *name, struct smd_chan *c)
 			note("wcnss: %s still open on the core's side\n", name);
 			break;
 		}
-		wait_ms(1);
+		delay_ms_fed(1);
 	}
 	*c = (struct smd_chan){ &h[0], &h[1], f, f + fifo / 2, fifo / 2 };
 	c->recv->tail = 0;
@@ -829,7 +821,7 @@ static bool open_channel(const char *name, struct smd_chan *c)
 			*c = (struct smd_chan){ 0 };
 			return false;
 		}
-		wait_ms(1);
+		delay_ms_fed(1);
 	}
 	/* No ring each time the core reads what we sent, as the vendor's
 	 * drivers have it once open; a sender out of room asks again. */
@@ -982,7 +974,7 @@ static bool wait_for(const bool *flag, uint32_t ms)
 	while (!*flag) {
 		if (!ctrl_poll() || time_ms() - t0 > ms)
 			return false;
-		wait_ms(1);
+		delay_ms_fed(1);
 	}
 	return true;
 }
@@ -1017,7 +1009,7 @@ static bool send_wait(const uint8_t *msg, uint32_t len)
 			note("wcnss: no room for %lu bytes in %u ms\n", len, ROOM_MS);
 			return false;
 		}
-		wait_ms(1);
+		delay_ms_fed(1);
 	}
 	return send_now(msg, len);
 }
@@ -1316,7 +1308,7 @@ static bool probe(bool keep)
 	bool ok = power_on() && xo_setup() && boot() && wait_ready(before);
 	uint32_t bits = slave_bits();
 	if (ok && bits != ~0u && (bits & SLAVE_PROXY_UNVOTE)) {
-		wait_ms(UNVOTE_MS);
+		delay_ms_fed(UNVOTE_MS);
 		unvote();
 	}
 	ok = ok && open_ctrl() && versions() && nv_download();

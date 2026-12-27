@@ -149,24 +149,17 @@ static bool pll_on(void)
 	return true;
 }
 
-static void wait_ms(uint32_t ms)
-{
-	uint32_t t0 = time_ms();
-	while (time_ms() - t0 < ms)
-		wdt_feed();
-}
-
 bool dsim_start(void)
 {
 	writel(readl(PMU_MIPI_PHY0) | PHY_ENABLE | PHY_MRESETN, PMU_MIPI_PHY0);
 	writel(readl(CMU_GATE_IP_LCD) | GATE_DSIM0, CMU_GATE_IP_LCD);
 	writel(readl(CMU_GATE_SCLK_LCD) | GATE_SCLK_MIPI0, CMU_GATE_SCLK_LCD);
-	wait_ms(SETTLE_MS);
+	delay_ms_fed(SETTLE_MS);
 	writel(SWRST_RESET, SWRST);
 	writel(readl(SWRST) | SWRST_FUNC, SWRST);
 	writel(readl(PHYACCHR1) & ~3u, PHYACCHR1);
 	writel(readl(FIFOCTRL) & ~FIFO_POINTERS, FIFOCTRL);
-	wait_ms(SETTLE_MS);
+	delay_ms_fed(SETTLE_MS);
 	writel(readl(FIFOCTRL) | FIFO_POINTERS, FIFOCTRL);
 	writel(CFG_LANES, CONFIG);
 	if (!pll_on())
@@ -181,7 +174,7 @@ bool dsim_start(void)
 		}
 	writel(readl(ESCMODE) | ESC_STOP_COUNT, ESCMODE);
 	writel(BTA_TIMEOUT << 16 | LPDR_TIMEOUT, TIMEOUT);
-	wait_ms(SETTLE_MS);
+	delay_ms_fed(SETTLE_MS);
 	dsim_hs(false);
 	writel(RESOL(WIDTH, HEIGHT), MDRESOL);
 	uint32_t cfg = readl(CONFIG) & ~(CFG_VIDEO | CFG_BURST | CFG_VC | CFG_FORMAT);

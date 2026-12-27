@@ -77,23 +77,13 @@ static int wr(uint8_t reg, uint8_t val)
 #define REG_VOLTAGE2 0x41
 #define REG_EN_CTL   0x46
 
-static void wait_ms(unsigned ms)
-{
-	while (ms) {
-		unsigned step = ms < 10 ? ms : 10;
-		delay_ms(step);
-		wdt_feed();
-		ms -= step;
-	}
-}
-
 static void pulse_reset(void)
 {
 	unsigned low = board->touch_pins.reset_active_ms, after = board->touch_pins.reset_delay_ms;
 	gpio_set(GPIO_RESET, 0);
-	wait_ms(low ? low : RESET_LOW_MS);
+	delay_ms_fed(low ? low : RESET_LOW_MS);
 	gpio_set(GPIO_RESET, 1);
-	wait_ms(after ? after : RESET_DONE_MS);
+	delay_ms_fed(after ? after : RESET_DONE_MS);
 }
 
 static void power_on(void)
@@ -110,7 +100,7 @@ static void power_on(void)
 	else
 		rpm_regulator_enable(RPM_VSA, 1);
 #endif
-	wait_ms(board->touch_pins.power_delay_ms);
+	delay_ms_fed(board->touch_pins.power_delay_ms);
 	gpio_set(GPIO_RESET, 0);
 	gpio_config(GPIO_RESET, 0, GPIO_OUTPUT, GPIO_PULL_NONE, 2);
 	pulse_reset();

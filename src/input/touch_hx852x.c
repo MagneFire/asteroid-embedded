@@ -112,14 +112,6 @@ static int rd(uint8_t cmd, uint8_t *buf, unsigned n)
 	return i2c_xfer(BUS, ADDR, &cmd, 1, buf, n);
 }
 
-static void wait_ms(uint32_t ms)
-{
-	for (; ms; ms -= ms < 10 ? ms : 10) {
-		delay_ms(ms < 10 ? ms : 10);
-		wdt_feed();
-	}
-}
-
 static void push(const struct touch *t)
 {
 	unsigned next = (q_head + 1) % QUEUE_LEN;
@@ -349,9 +341,9 @@ static void change_poll(void)
 static void pulse_reset(void)
 {
 	gpio_set(GPIO_RESET, 0);
-	wait_ms(RESET_MS);
+	delay_ms_fed(RESET_MS);
 	gpio_set(GPIO_RESET, 1);
-	wait_ms(RESET_MS);
+	delay_ms_fed(RESET_MS);
 }
 
 /* Reset held low while the supply comes up, then let go, with the
@@ -370,7 +362,7 @@ static void command(uint8_t cmd, uint32_t ms)
 {
 	if (i2c_xfer(BUS, ADDR, &cmd, 1, NULL, 0))
 		errors++;
-	wait_ms(ms);
+	delay_ms_fed(ms);
 }
 
 /* The vendor's start: sense on and out of sleep, back to sleep, and on

@@ -104,15 +104,6 @@ static int command(const uint8_t *c, unsigned n, uint8_t *resp, unsigned rn)
 
 /* catfish: its two LDOs and the switch line, then a reset pulse, with
  * the vendor's waits; the reset line stays driven high. */
-static void wait_ms(uint32_t ms)
-{
-	for (; ms >= 10; ms -= 10) {
-		delay_ms(10);
-		wdt_feed();
-	}
-	delay_ms(ms);
-}
-
 static void power_on_board(void)
 {
 	regulator_enable(board->touch_pins.ldo, board->touch_pins.ldo_uv);
@@ -122,12 +113,12 @@ static void power_on_board(void)
 		gpio_set(board->touch_pins.power, 1);
 		gpio_config(board->touch_pins.power, 0, GPIO_OUTPUT, GPIO_PULL_NONE, 2);
 	}
-	wait_ms(170);
+	delay_ms_fed(170);
 	gpio_set(GPIO_RESET, 0);
 	gpio_config(GPIO_RESET, 0, GPIO_OUTPUT, GPIO_PULL_NONE, 8);
 	delay_ms(10);
 	gpio_set(GPIO_RESET, 1);
-	wait_ms(200);
+	delay_ms_fed(200);
 }
 
 static void power_on(void)
@@ -145,15 +136,9 @@ static void power_on(void)
 	rpm_regulator_sleep_enable(RPM_VSA, 1);
 	gpio_set(GPIO_RESET, 0);
 	gpio_config(GPIO_RESET, 0, GPIO_OUTPUT, GPIO_PULL_NONE, 6);
-	for (int i = 0; i < 6; i++) {
-		delay_ms(10);
-		wdt_feed();
-	}
+	delay_ms_fed(60);
 	gpio_config(GPIO_RESET, 0, GPIO_INPUT, GPIO_PULL_NONE, 2);
-	for (int i = 0; i < 5; i++) {
-		delay_ms(10);
-		wdt_feed();
-	}
+	delay_ms_fed(50);
 	log_printf(
 		"touch: l6 status %02x, l19 status %02x volt %02x.%02x, lvs1 status %02x, reset gpio %u, irq gpio %u\n",
 		pmic_read(REG_L6 + REG_STATUS1), pmic_read(REG_L19 + REG_STATUS1),

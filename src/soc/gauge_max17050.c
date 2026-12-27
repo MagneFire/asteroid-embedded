@@ -80,14 +80,6 @@ static int wr_verify(uint8_t reg, uint16_t v)
 	return -1;
 }
 
-static void wait_ms(unsigned ms)
-{
-	for (; ms; ms -= 10) {
-		delay_ms(10);
-		wdt_feed();
-	}
-}
-
 /* The vendor driver's start after a power loss: its register overrides,
  * the configuration, the characterisation table under the model lock,
  * the cell's own parameters and capacities, then the state of charge
@@ -111,7 +103,7 @@ static bool model_load(void)
 		ret |= wr(MAX17050_VEMPTY, m->v_empty);
 	if (m->iavg_empty)
 		ret |= wr(MAX17050_IAVG_EMPTY, m->iavg_empty);
-	wait_ms(500);
+	delay_ms_fed(500);
 	ret |= wr(MAX17050_CONFIG, m->config) | wr(MAX17050_LEARNCFG, m->learn_cfg) |
 	       wr(MAX17050_FILTERCFG, m->filter_cfg) | wr(MAX17050_RELAXCFG, m->relax_cfg) |
 	       wr(MAX17050_FULLSOCTHR, m->full_soc_thresh);
@@ -136,7 +128,7 @@ static bool model_load(void)
 	      wr_verify(MAX17050_QRTBL20, m->qrtbl[2]) | wr_verify(MAX17050_QRTBL30, m->qrtbl[3]);
 	ret |= wr_verify(MAX17050_FULLCAP, m->fullcap) | wr(MAX17050_DESIGNCAP, m->design_cap) |
 	       wr_verify(MAX17050_FULLCAPNOM, m->fullcapnom);
-	wait_ms(350);
+	delay_ms_fed(350);
 	/* Without it the charge left would be made up; power on reset stays
 	 * set for another try. */
 	if (rd(MAX17050_VFSOC, &vfsoc)) {
@@ -176,7 +168,7 @@ static bool wait_clear(uint8_t reg, uint16_t bits)
 {
 	uint16_t v = bits;
 	for (int i = 0; i < 100; i++) {
-		wait_ms(10);
+		delay_ms_fed(10);
 		if (!rd(reg, &v) && !(v & bits))
 			return true;
 	}

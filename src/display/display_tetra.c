@@ -329,13 +329,6 @@ static bool stat_wait(uint32_t bits, uint32_t timeout_us)
 	return true;
 }
 
-static void wait_fed(uint32_t ms)
-{
-	uint32_t t0 = time_ms();
-	while (time_ms() - t0 < ms)
-		wdt_feed();
-}
-
 /* Before each packet, once the lanes are back in their stop state. */
 static void fifos_clear(void)
 {
@@ -602,7 +595,7 @@ static int panel_start(void)
 	delay_ms(RESET_MS);
 	reset_held = idle = false;
 	int ret = command(DCS_SLEEP_OUT, NULL, 0);
-	wait_fed(SLEEP_OUT_MS);
+	delay_ms_fed(SLEEP_OUT_MS);
 	ret |= run(settings, ARRAY_SIZE(settings));
 	if (push(fb.buf[fb.back ^ 1]))
 		stat_wait(STAT_TXPKT1_DONE, FRAME_TIMEOUT_US);
@@ -855,7 +848,7 @@ void display_sleep(void)
 	sleep_in_t = time_ms();
 	panel_asleep = true;
 	if (!display_panel_kept && RESET) {
-		wait_fed(SLEEP_IN_MS);
+		delay_ms_fed(SLEEP_IN_MS);
 		gpio_set(RESET, 0);
 		reset_held = true;
 	}
@@ -876,11 +869,11 @@ void display_wake_hidden(void)
 	}
 	uint32_t gone = time_ms() - sleep_in_t;
 	if (gone < SLEEP_IN_MS)
-		wait_fed(SLEEP_IN_MS - gone);
+		delay_ms_fed(SLEEP_IN_MS - gone);
 	if (command(DCS_SLEEP_OUT, NULL, 0))
 		recover();
 	else
-		wait_fed(SLEEP_OUT_MS);
+		delay_ms_fed(SLEEP_OUT_MS);
 }
 
 void display_show(void)

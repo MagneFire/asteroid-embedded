@@ -294,6 +294,8 @@ static inline uint32_t ms_left(uint32_t since, uint32_t ms, uint32_t now)
 }
 
 void delay_ms(uint32_t ms);
+/* For waits longer than the watchdog allows without a feed. */
+void delay_ms_fed(uint32_t duration_ms);
 void wdt_arm(uint32_t bark_ms, uint32_t bite_ms, void (*bark)(void));
 void wdt_bark_handler(void);
 void wdt_stop(void);

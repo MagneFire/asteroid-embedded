@@ -223,13 +223,6 @@ void display_splash_size(uint32_t *w, uint32_t *h)
 	*w = *h = started ? WIDTH : 0;
 }
 
-static void wait_fed(uint32_t ms)
-{
-	uint32_t t0 = time_ms();
-	while (time_ms() - t0 < ms)
-		wdt_feed();
-}
-
 static int command(uint8_t cmd, const uint8_t *p, unsigned n)
 {
 	uint8_t d[1 + CMD_MAX];
@@ -247,7 +240,7 @@ static int run(const struct dcs_step *s, unsigned n)
 	for (unsigned i = 0; i < n; i++) {
 		ret |= command(s[i].cmd, s[i].data, s[i].len);
 		if (s[i].delay_ms)
-			wait_fed(s[i].delay_ms);
+			delay_ms_fed(s[i].delay_ms);
 	}
 	return ret;
 }
@@ -571,7 +564,7 @@ static void link_down(void)
 static void supplies_off(void)
 {
 	gpio_set(RESET_PIN, 0);
-	wait_fed(RESET_LOW_MS + RESET_HIGH_MS);
+	delay_ms_fed(RESET_LOW_MS + RESET_HIGH_MS);
 	regulator_disable(LDO_VCI);
 	regulator_disable(LDO_VDD3);
 }
@@ -582,12 +575,12 @@ static void supplies_on(void)
 	gpio_config(RESET_PIN, 0, GPIO_OUTPUT, GPIO_PULL_NONE, 0);
 	regulator_enable(LDO_VDD3, VDD3_UV);
 	regulator_enable(LDO_VCI, VCI_UV);
-	wait_fed(POWER_ON_MS);
+	delay_ms_fed(POWER_ON_MS);
 	for (unsigned i = 0; i < 2; i++) {
 		gpio_set(RESET_PIN, 0);
-		wait_fed(RESET_LOW_MS);
+		delay_ms_fed(RESET_LOW_MS);
 		gpio_set(RESET_PIN, 1);
-		wait_fed(RESET_HIGH_MS);
+		delay_ms_fed(RESET_HIGH_MS);
 	}
 }
 
@@ -672,7 +665,7 @@ static void panel_off(void)
 {
 	if (link) {
 		run(sleep_in, ARRAY_SIZE(sleep_in));
-		wait_fed(POWER_OFF_MS);
+		delay_ms_fed(POWER_OFF_MS);
 	}
 	supplies_off();
 }

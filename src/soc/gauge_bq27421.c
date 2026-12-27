@@ -47,15 +47,7 @@ static int io_write(uint8_t reg, const uint8_t *buf, unsigned n)
 	return ret;
 }
 
-static void io_wait(unsigned ms)
-{
-	for (; ms; ms--) {
-		wdt_feed();
-		delay_ms(1);
-	}
-}
-
-static const struct bq27421_io bus_io = { io_read, io_write, io_wait };
+static const struct bq27421_io bus_io = { io_read, io_write, delay_ms_fed };
 
 static void take(void)
 {

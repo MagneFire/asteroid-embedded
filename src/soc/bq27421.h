@@ -35,7 +35,7 @@
 struct bq27421_io {
 	int (*read)(uint8_t reg, uint8_t *buf, unsigned len);
 	int (*write)(uint8_t reg, const uint8_t *buf, unsigned len);
-	void (*wait_ms)(unsigned ms);
+	void (*wait_ms)(uint32_t duration_ms);
 };
 
 /* Current positive while charging, as the gauge counts it. */

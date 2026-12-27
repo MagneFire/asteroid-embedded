@@ -66,14 +66,6 @@ static void line_on(bool on)
 	wake_pin(GPIO_IRQ, on, false);
 }
 
-static void wait_ms(uint32_t ms)
-{
-	for (; ms; ms -= ms < 10 ? ms : 10) {
-		delay_ms(ms < 10 ? ms : 10);
-		wdt_feed();
-	}
-}
-
 static void push(enum touch_event ev, int x, int y)
 {
 	unsigned next = (q_head + 1) % QUEUE_LEN;
@@ -107,7 +99,7 @@ static void power(bool on)
 	}
 	if (regulator_enable(b->touch_pins.ldo_io, b->touch_pins.ldo_io_uv))
 		log_printf("touch: ldo %u on not acknowledged\n", b->touch_pins.ldo_io);
-	wait_ms(IO_TO_ANALOG_MS);
+	delay_ms_fed(IO_TO_ANALOG_MS);
 	if (regulator_enable(b->touch_pins.ldo, b->touch_pins.ldo_uv))
 		log_printf("touch: ldo %u on not acknowledged\n", b->touch_pins.ldo);
 }
@@ -125,7 +117,7 @@ static void power_on(void)
 {
 	uint32_t gone = time_ms() - cut_t;
 	if (gone < POWER_OFF_MS)
-		wait_ms(POWER_OFF_MS - gone);
+		delay_ms_fed(POWER_OFF_MS - gone);
 	power(true);
 	off = false;
 }
@@ -447,7 +439,7 @@ static bool mms_init(void)
 	uint8_t fw[3] = { 0 }, rev[4] = { 0 };
 	ret = -1;
 	for (unsigned i = 0; ret && i < PROBE_TRIES; i++) {
-		wait_ms(PROBE_MS);
+		delay_ms_fed(PROBE_MS);
 		ret = rd(MMS128S_REG_FW, fw, sizeof fw);
 	}
 	if (ret || (fw[0] == 0xff && fw[1] == 0xff && fw[2] == 0xff)) {

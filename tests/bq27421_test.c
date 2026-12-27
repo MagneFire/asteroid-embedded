@@ -75,9 +75,9 @@ static int wr(uint8_t reg, const uint8_t *buf, unsigned n)
 	return 0;
 }
 
-static void wait(unsigned ms)
+static void wait(uint32_t duration_ms)
 {
-	waited += ms;
+	waited += duration_ms;
 }
 
 static const struct bq27421_io io = { rd, wr, wait };

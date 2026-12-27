@@ -57,14 +57,6 @@ static int rd(uint8_t reg, uint8_t *buf, unsigned n)
 	return i2c_xfer(BUS, ADDR, &reg, 1, buf, n);
 }
 
-static void wait_ms(uint32_t ms)
-{
-	for (; ms; ms -= ms < 10 ? ms : 10) {
-		delay_ms(ms < 10 ? ms : 10);
-		wdt_feed();
-	}
-}
-
 static void push(const struct touch *t)
 {
 	unsigned next = (q_head + 1) % QUEUE_LEN;
@@ -284,14 +276,14 @@ static void power_on(void)
 		gpio_set(GPIO_POWER, 1);
 		gpio_config(GPIO_POWER, 0, GPIO_OUTPUT, GPIO_PULL_NONE, 2);
 	}
-	wait_ms(SUPPLY_MS);
+	delay_ms_fed(SUPPLY_MS);
 	gpio_set(GPIO_RESET, 1);
 	gpio_config(GPIO_RESET, 0, GPIO_OUTPUT, GPIO_PULL_NONE, 2);
 	delay_ms(2);
 	gpio_set(GPIO_RESET, 0);
 	delay_ms(RESET_LOW_MS);
 	gpio_set(GPIO_RESET, 1);
-	wait_ms(BOOT_MS);
+	delay_ms_fed(BOOT_MS);
 }
 
 /* The chip answers its id once it has booted. */
@@ -303,7 +295,7 @@ static int wait_chip(uint8_t *id)
 			return 0;
 		if (waited >= ID_WAIT_MS)
 			return ret ? ret : -1;
-		wait_ms(ID_POLL_MS);
+		delay_ms_fed(ID_POLL_MS);
 	}
 }
 

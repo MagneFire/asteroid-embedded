@@ -64,14 +64,6 @@ static int rd(uint8_t reg, uint8_t *buf, unsigned n)
 	return i2c_xfer(BUS, ADDR, &reg, 1, buf, n);
 }
 
-static void wait_ms(uint32_t ms)
-{
-	for (; ms; ms -= ms < 10 ? ms : 10) {
-		delay_ms(ms < 10 ? ms : 10);
-		wdt_feed();
-	}
-}
-
 static void push(const struct touch *t)
 {
 	unsigned next = (q_head + 1) % QUEUE_LEN;
@@ -444,7 +436,7 @@ static void power_on(void)
 	gpio_set(GPIO_RESET, 0);
 	delay_ms(RESET_LOW_MS);
 	gpio_set(GPIO_RESET, 1);
-	wait_ms(BOOT_MS);
+	delay_ms_fed(BOOT_MS);
 }
 
 /* The vendor's check: only a running chip in PDA2 mode answers. */

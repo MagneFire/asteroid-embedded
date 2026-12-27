@@ -83,14 +83,6 @@ static unsigned fails;
 static bool light_on;
 static uint32_t wakes, last_wake, crashes, restarts;
 
-static void wait_ms(unsigned ms)
-{
-	for (; ms >= 10; ms -= 10) {
-		delay_ms(10);
-		wdt_feed();
-	}
-}
-
 static int xfer(const uint8_t *w, unsigned wn, uint8_t *r, unsigned rn)
 {
 	int ret = 0;
@@ -114,7 +106,7 @@ static bool bl_ack(void)
 			return true;
 		if (a != M4_BL_BUSY)
 			return false;
-		wait_ms(100);
+		delay_ms_fed(100);
 	}
 	return false;
 }
@@ -198,7 +190,7 @@ static void reset_pulse(void)
 		gpio_set(GPIO_RESET, 1);
 	else
 		gpio_config(GPIO_RESET, 0, GPIO_INPUT, GPIO_PULL_NONE, 2);
-	wait_ms(BL_READY_MS);
+	delay_ms_fed(BL_READY_MS);
 }
 
 static bool m4_init(void)
@@ -331,7 +323,7 @@ static void started(void)
 	for (i = 0; i < VERSION_TRIES; i++) {
 		if (!reg_read(V->general, M4_GENERAL_VERSION, v, V->version_size))
 			break;
-		wait_ms(100 * (i + 1));
+		delay_ms_fed(100 * (i + 1));
 	}
 	if (i == VERSION_TRIES) {
 		log_printf("hub: m4 firmware not answering\n");
