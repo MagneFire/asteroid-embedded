@@ -115,11 +115,7 @@ void i2c_resume(void)
 
 static bool wait_pend(unsigned n)
 {
-	uint32_t t0 = time_us();
-	while (!(rd(n, IICCON) & CON_PEND))
-		if (time_us() - t0 > BYTE_US)
-			return false;
-	return true;
+	return reg_wait(I2C_BASE(n) + IICCON, CON_PEND, CON_PEND, BYTE_US);
 }
 
 static void resume(unsigned n, uint32_t con)
@@ -147,10 +143,7 @@ static void hw_stop(unsigned n, uint32_t mode)
 {
 	wr(n, IICSTAT, mode | STAT_TXRXEN);
 	resume(n, rd(n, IICCON));
-	uint32_t t0 = time_us();
-	while (rd(n, IICSTAT) & STAT_START)
-		if (time_us() - t0 > IDLE_US)
-			break;
+	reg_wait(I2C_BASE(n) + IICSTAT, STAT_START, 0, IDLE_US);
 	wr(n, IICSTAT, 0);
 }
 
@@ -166,12 +159,9 @@ static void hw_recover(unsigned n, struct bus *b)
 static int hw_xfer(unsigned n, struct bus *b, uint8_t addr, const uint8_t *w, unsigned wn,
 		   uint8_t *r, unsigned rn)
 {
-	uint32_t t0 = time_us();
-	while (rd(n, IICSTAT) & STAT_START) {
-		if (time_us() - t0 > IDLE_US) {
-			hw_recover(n, b);
-			return -6;
-		}
+	if (!reg_wait(I2C_BASE(n) + IICSTAT, STAT_START, 0, IDLE_US)) {
+		hw_recover(n, b);
+		return -6;
 	}
 	uint32_t mode = STAT_MTX;
 	int ret = 0;

@@ -125,15 +125,6 @@ static inline void hc_wl(uint32_t v, uint32_t r)
 	writel(v, HC + r);
 }
 
-static bool wait_clear(uint32_t addr, uint32_t mask, uint32_t us)
-{
-	uint32_t t0 = time_us();
-	while (readl(addr) & mask)
-		if (time_us() - t0 > us)
-			return false;
-	return true;
-}
-
 /* A rate of GPLL0's, which runs at 600 MHz on the APQ8026 and 800 MHz on
  * the APQ8009W. */
 static uint32_t gpll0_cfg(uint32_t hz)
@@ -144,16 +135,14 @@ static uint32_t gpll0_cfg(uint32_t hz)
 static void gcc_enable(void)
 {
 	writel(readl(GCC_GPLL_ENA_VOTE) | BIT(0), GCC_GPLL_ENA_VOTE);
-	uint32_t t0 = time_us();
-	while (!(readl(GCC_GPLL0_STATUS) & chip->gpll0_ready) && time_us() - t0 < 1000)
-		;
+	reg_wait(GCC_GPLL0_STATUS, chip->gpll0_ready, chip->gpll0_ready, 1000);
 	writel(readl(GCC_SDCC1_AHB_CBCR) | BIT(0), GCC_SDCC1_AHB_CBCR);
-	wait_clear(GCC_SDCC1_AHB_CBCR, BIT(31), 1000);
+	reg_wait(GCC_SDCC1_AHB_CBCR, BIT(31), 0, 1000);
 	writel(gpll0_cfg(200000000), GCC_SDCC1_CFG_RCGR);
 	writel(readl(GCC_SDCC1_CMD_RCGR) | BIT(0), GCC_SDCC1_CMD_RCGR);
-	wait_clear(GCC_SDCC1_CMD_RCGR, BIT(0), 1000);
+	reg_wait(GCC_SDCC1_CMD_RCGR, BIT(0), 0, 1000);
 	writel(readl(GCC_SDCC1_APPS_CBCR) | BIT(0), GCC_SDCC1_APPS_CBCR);
-	wait_clear(GCC_SDCC1_APPS_CBCR, BIT(31), 1000);
+	reg_wait(GCC_SDCC1_APPS_CBCR, BIT(31), 0, 1000);
 }
 
 static void pins_config(void)
@@ -222,7 +211,7 @@ int emmc_host_clock(uint32_t hz, uint32_t *actual)
 	writel(rates[i].n ? ~rates[i].n : 0, GCC_SDCC1_CMD_RCGR + 0x10);
 	writel(rates[i].cfg ? rates[i].cfg : gpll0_cfg(rates[i].rate_hz), GCC_SDCC1_CFG_RCGR);
 	writel(readl(GCC_SDCC1_CMD_RCGR) | BIT(0), GCC_SDCC1_CMD_RCGR);
-	wait_clear(GCC_SDCC1_CMD_RCGR, BIT(0), 1000);
+	reg_wait(GCC_SDCC1_CMD_RCGR, BIT(0), 0, 1000);
 	hc_ww(CLK_INT_EN, HC_CLK);
 	uint32_t t0 = time_us();
 	while (!(hc_rw(HC_CLK) & CLK_STABLE))
@@ -351,7 +340,7 @@ int emmc_host_init(struct emmc_info *card)
 	pins_config();
 	writel(0, CORE_HC_MODE);
 	writel(readl(CORE_POWER) | CORE_SW_RST, CORE_POWER);
-	wait_clear(CORE_POWER, CORE_SW_RST, 1000);
+	reg_wait(CORE_POWER, CORE_SW_RST, 0, 1000);
 	writel(HC_MODE_EN | FF_CLK_SW_RST_DIS, CORE_HC_MODE);
 	hc_wl(0xa1c, HC_VENDOR_SPEC);
 	dsb();
@@ -409,7 +398,7 @@ void emmc_host_set_width(unsigned width)
 static bool branch_on(uint32_t cbcr)
 {
 	writel(readl(cbcr) | BIT(0), cbcr);
-	return wait_clear(cbcr, BIT(31), 1000);
+	return reg_wait(cbcr, BIT(31), 0, 1000);
 }
 
 /* Waking only turns the branch clocks on again: the rate emmc_host_clock

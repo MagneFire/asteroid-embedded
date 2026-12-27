@@ -112,17 +112,15 @@ static void sleep_ms(uint32_t ms)
 		wdt_feed();
 }
 
-static bool wait_reg(uint32_t addr, uint32_t mask, uint32_t want, uint32_t us)
+static bool feed_and_wait(uint32_t addr, uint32_t mask, uint32_t want, uint32_t timeout_us)
 {
-	for (uint32_t t0 = time_us(); (readl(addr) & mask) != want; wdt_feed())
-		if (time_us() - t0 > us)
-			return false;
-	return true;
+	wdt_feed();
+	return reg_wait(addr, mask, want, timeout_us);
 }
 
 static bool wait_irq(uint32_t ms)
 {
-	return wait_reg(BSTATUS, BSTATUS_BLEIRQ, BSTATUS_BLEIRQ, ms * 1000);
+	return feed_and_wait(BSTATUS, BSTATUS_BLEIRQ, BSTATUS_BLEIRQ, ms * 1000);
 }
 
 static void wake(bool on)
@@ -155,7 +153,7 @@ static int bus_write(const uint32_t *w, unsigned n)
 		delay_ms(3);
 	last_tx = false;
 	if (patched)
-		wait_reg(BSTATUS, BSTATUS_SPISTATUS, 0, 3000);
+		feed_and_wait(BSTATUS, BSTATUS_SPISTATUS, 0, 3000);
 	writel(readl(BLEDBG) | BLEDBG_IOCLKON, BLEDBG);
 	delay_us(5);
 	wake(true);
@@ -192,10 +190,10 @@ static int bus_write(const uint32_t *w, unsigned n)
 		for (; room >= 4 && left; room -= 4, left = left > 4 ? left - 4 : 0)
 			writel(*w++, FIFOPUSH);
 	}
-	wait_reg(INTSTAT, INT_CMDCMP, INT_CMDCMP, 2000);
+	feed_and_wait(INTSTAT, INT_CMDCMP, INT_CMDCMP, 2000);
 	wake(false);
 	irq_restore(flags);
-	bool done = wait_reg(INTSTAT, INT_CMDCMP, INT_CMDCMP, XFER_US);
+	bool done = feed_and_wait(INTSTAT, INT_CMDCMP, INT_CMDCMP, XFER_US);
 	writel(INT_CMDCMP | INT_THR, INTCLR);
 	last_tx = true;
 	writel(en, INTEN);
@@ -229,7 +227,7 @@ static int bus_read(uint32_t *w, unsigned n, unsigned max)
 		got += take;
 	}
 	irq_restore(flags);
-	bool done = wait_reg(INTSTAT, INT_CMDCMP, INT_CMDCMP, XFER_US);
+	bool done = feed_and_wait(INTSTAT, INT_CMDCMP, INT_CMDCMP, XFER_US);
 	writel(INT_CMDCMP | INT_THR, INTCLR);
 	if (patched)
 		last_tx = false;
@@ -443,13 +441,13 @@ static int power_on(void)
 	writel((readl(MCUCTRL_BLEBUCK2) & ~BLEBUCK2_TON) | BLEBUCK2_TON_TRIM, MCUCTRL_BLEBUCK2);
 	writel(readl(CLKGEN_BLEBUCKTONADJ) & ~TONADJUSTEN, CLKGEN_BLEBUCKTONADJ);
 	writel(readl(MCUCTRL_FEATUREENABLE) | FEATURE_BLEREQ, MCUCTRL_FEATUREENABLE);
-	if (!wait_reg(MCUCTRL_FEATUREENABLE, FEATURE_BLE, FEATURE_BLE, 100000))
+	if (!feed_and_wait(MCUCTRL_FEATUREENABLE, FEATURE_BLE, FEATURE_BLE, 100000))
 		return -1;
 	writel(readl(PWRCTRL_SUPPLYSRC) | SUPPLYSRC_BLEBUCKEN, PWRCTRL_SUPPLYSRC);
 	/* Lets the buck go to low power while the core sleeps. */
 	writel(readl(PWRCTRL_MISC) | MISC_MEMVRLPBLE, PWRCTRL_MISC);
 	periph_power(PWR_BLE, true);
-	if (!wait_reg(PWRCTRL_DEVPWRSTATUS, DEVPWRSTATUS_BLEL, DEVPWRSTATUS_BLEL, 10000))
+	if (!feed_and_wait(PWRCTRL_DEVPWRSTATUS, DEVPWRSTATUS_BLEL, DEVPWRSTATUS_BLEL, 10000))
 		return -2;
 	running = true;
 	writel(CLKCFG_CLK32KEN, CLKCFG);
@@ -458,7 +456,7 @@ static int power_on(void)
 	writel(readl(MCUCTRL_MISCCTRL) | MISCCTRL_BLE_RESETN, MCUCTRL_MISCCTRL);
 	delay_ms(5);
 	writel(readl(BLECFG) | BLECFG_PWRSMEN, BLECFG);
-	if (!wait_reg(BSTATUS, BSTATUS_PWRST, BSTATUS_PWRST_ON, 1000000))
+	if (!feed_and_wait(BSTATUS, BSTATUS_PWRST, BSTATUS_PWRST_ON, 1000000))
 		return -3;
 	writel(MSPICFG_SPOL | MSPICFG_SPHA | MSPICFG_WTFCPOL, MSPICFG);
 	writel(32u << 8 | 32u, FIFOTHR);

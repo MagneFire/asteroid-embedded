@@ -23,6 +23,10 @@ static inline void writel(uint32_t value, uint32_t addr)
 	*(volatile uint32_t *)(uintptr_t)addr = value;
 }
 
+/* False when the bits of mask do not read as want within the timeout.
+ * Needs timer_init, and does not feed the watchdog. */
+bool reg_wait(uint32_t addr, uint32_t mask, uint32_t want, uint32_t timeout_us);
+
 #ifndef __arm__
 static inline void dsb(void)
 {

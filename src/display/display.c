@@ -342,14 +342,9 @@ void display_set_clock(uint32_t cbcr, bool enabled)
 	if (v & CBCR_HW_CTL)
 		log_printf("display: clock %08lx under hardware control\n", cbcr);
 	writel(enabled ? v | 1 : v & ~1u, cbcr);
-	for (int i = 0; !(readl(cbcr) & CBCR_OFF) != enabled; i++) {
-		if (i == 1000) {
-			log_printf("display: clock %08lx stuck %s, %08lx\n", cbcr,
-				   enabled ? "off" : "on", readl(cbcr));
-			return;
-		}
-		delay_us(1);
-	}
+	if (!reg_wait(cbcr, CBCR_OFF, enabled ? 0 : CBCR_OFF, 1000))
+		log_printf("display: clock %08lx stuck %s, %08lx\n", cbcr, enabled ? "off" : "on",
+			   readl(cbcr));
 }
 
 /* The MDSS power domain on or collapsed, false if it did not get there. */
@@ -357,12 +352,7 @@ static bool gdsc_set(bool on)
 {
 	uint32_t v = readl(MDP_GDSCR);
 	writel(on ? v & ~GDSC_SW_COLLAPSE : v | GDSC_SW_COLLAPSE, MDP_GDSCR);
-	for (int i = 0; i < 1000; i++) {
-		if (!!(readl(MDP_GDSCR) & GDSC_PWR_ON) == on)
-			return true;
-		delay_us(1);
-	}
-	return false;
+	return reg_wait(MDP_GDSCR, GDSC_PWR_ON, on ? GDSC_PWR_ON : 0, 1000);
 }
 
 /* The DSI PHY's clamps, which hold the lanes while the domain is off. */
@@ -386,12 +376,7 @@ static bool pll_locked(void)
 	writel(0x0c, DSI_PLL_LKDET_CFG2);
 	delay_us(1);
 	writel(0x0d, DSI_PLL_LKDET_CFG2);
-	for (int i = 0; i < 10; i++) {
-		if (readl(DSI_PLL_STATUS) & 1)
-			return true;
-		delay_us(50);
-	}
-	return false;
+	return reg_wait(DSI_PLL_STATUS, 1, 1, 500);
 }
 
 /* The PLL's power-up sequences are the vendor's for msm8226, tried in

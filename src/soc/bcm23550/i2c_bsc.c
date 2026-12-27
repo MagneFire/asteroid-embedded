@@ -161,11 +161,7 @@ static struct bus *bus(unsigned n)
 /* CS and DAT cross into the bus clock: the next write waits for the last. */
 static bool wait_cmd(const struct bus *b)
 {
-	uint32_t t0 = time_us();
-	while (rd(b, BSC_ISR) & INT_CMDBUSY)
-		if (time_us() - t0 >= CMDBUSY_US)
-			return false;
-	return true;
+	return reg_wait(controllers[index_of(b)].base + BSC_ISR, INT_CMDBUSY, 0, CMDBUSY_US);
 }
 
 static void write_cs(const struct bus *b, uint32_t v)

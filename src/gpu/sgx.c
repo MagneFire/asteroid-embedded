@@ -98,17 +98,6 @@ static uint32_t reset_pd, reset_pt, reset_page, generation;
 static uint32_t cache_control, held, core_id, core_revision, start_us;
 static volatile uint32_t events, stray;
 
-static bool wait_reg(uint32_t addr, uint32_t mask, uint32_t want, uint32_t us)
-{
-	uint32_t t0 = time_us();
-	while ((readl(addr) & mask) != want) {
-		if (time_us() - t0 > us)
-			return false;
-		wdt_feed();
-	}
-	return true;
-}
-
 static bool wait_word(volatile uint32_t *word, uint32_t mask, uint32_t us)
 {
 	uint32_t t0 = time_us();
@@ -140,7 +129,7 @@ static bool power_on(void)
 	writel(SGX_ICLK, CM_SGX + CM_ICLKEN);
 	/* IDLEST says whether the GPU is in standby, which it is for as
 	 * long as it has nothing to do, so only the domain is waited for. */
-	if (!wait_reg(PRM_SGX + PM_PWSTST, 3, 3, 100000)) {
+	if (!reg_wait(PRM_SGX + PM_PWSTST, 3, 3, 100000)) {
 		log_printf("sgx: no power, pwstst %08lx\n", readl(PRM_SGX + PM_PWSTST));
 		return false;
 	}
@@ -221,7 +210,7 @@ static bool invalidate_directory_cache(uint32_t us)
 	settle();
 	writel(0, BIF_CTRL);
 	settle();
-	if (wait_reg(BIF_MEM_REQ_STAT, 0xff, 0, us))
+	if (reg_wait(BIF_MEM_REQ_STAT, 0xff, 0, us))
 		return true;
 	log_printf("sgx: memory requests still out, %08lx\n", readl(BIF_MEM_REQ_STAT));
 	return false;
@@ -291,7 +280,7 @@ static void quiesce(void)
 		writel(1, OCP_IRQENABLE_CLR_2);
 		/* A reset or a cut clock in the middle of a bus transfer can
 		 * hang the interconnect, so what is out is let finish first. */
-		if (!wait_reg(BIF_MEM_REQ_STAT, 0xff, 0, DRAIN_US))
+		if (!reg_wait(BIF_MEM_REQ_STAT, 0xff, 0, DRAIN_US))
 			log_printf("sgx: memory requests still out at the halt, %08lx\n",
 				   readl(BIF_MEM_REQ_STAT));
 		writel(SOFT_RESET_ALL, SOFT_RESET);
@@ -489,7 +478,7 @@ bool sgx_stop(void)
 	host[HOST_POWER_STATUS] = 0;
 	if (!command(SGX_CMD_POWER, POWER_OFF, 0) ||
 	    !wait_word(&host[HOST_POWER_STATUS], POWER_OFF_COMPLETE, HW_WAIT_US) ||
-	    !wait_reg(CLKGATESTATUS, 0xffffffff, 0, HW_WAIT_US)) {
+	    !reg_wait(CLKGATESTATUS, 0xffffffff, 0, HW_WAIT_US)) {
 		log_printf("sgx: microkernel did not stop\n");
 		sgx_log_state();
 		quiesce();

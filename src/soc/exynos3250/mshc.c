@@ -126,11 +126,7 @@ static void gates(bool on)
 
 static bool wait_clear(uint32_t r, uint32_t mask, uint32_t us)
 {
-	uint32_t t0 = time_us();
-	while (rd(r) & mask)
-		if (time_us() - t0 > us)
-			return false;
-	return true;
+	return reg_wait(MSHC0_BASE + r, mask, 0, us);
 }
 
 /* Clock settings only reach the card side through a command of their own. */
@@ -174,13 +170,9 @@ static uint32_t sclk_setup(void)
 	writel((readl(CMU_SRC_FSYS) & ~MMC0_SEL_MASK) | MMC0_SEL_MPLL_PRE, CMU_SRC_FSYS);
 	writel((readl(CMU_DIV_FSYS1) & ~MMC0_DIV_MASK) | pre << 8, CMU_DIV_FSYS1);
 	irq_restore(flags);
-	uint32_t t0 = time_us();
-	while (readl(CMU_DIV_STAT_FSYS1) & MMC0_DIV_STAT)
-		if (time_us() - t0 > 1000) {
-			log_printf("emmc: sclk divider still changing, stat %08lx\n",
-				   readl(CMU_DIV_STAT_FSYS1));
-			break;
-		}
+	if (!reg_wait(CMU_DIV_STAT_FSYS1, MMC0_DIV_STAT, 0, 1000))
+		log_printf("emmc: sclk divider still changing, stat %08lx\n",
+			   readl(CMU_DIV_STAT_FSYS1));
 	return got;
 }
 
@@ -264,12 +256,8 @@ static void recover(bool data)
 		wr(0, CMDARG);
 		wr(CMD_START | CMD_USE_HOLD | CMD_STOP_ABORT | CMD_RESP_EXP | CMD_CHECK_CRC | 12,
 		   CMD);
-		uint32_t t0 = time_us();
-		while (!(rd(RINTSTS) & INT_CDONE))
-			if (time_us() - t0 > CMD_US) {
-				ok = false;
-				break;
-			}
+		if (!reg_wait(MSHC0_BASE + RINTSTS, INT_CDONE, INT_CDONE, CMD_US))
+			ok = false;
 		wait_clear(STATUS, STATUS_BUSY, BUSY_US);
 		ok = reset(CTRL_FIFO_RESET) && ok;
 		wr(~0u, RINTSTS);

@@ -69,10 +69,8 @@ void burst_init(void)
 		irq_restore(flags);
 	}
 	writel(readl(MCUCTRL_FEATUREENABLE) | FEATURE_BURSTREQ, MCUCTRL_FEATUREENABLE);
-	uint32_t t0 = time_us();
-	while (!(readl(MCUCTRL_FEATUREENABLE) & FEATURE_BURSTACK))
-		if (time_us() - t0 > FEATURE_WAIT_US)
-			return;
+	if (!reg_wait(MCUCTRL_FEATUREENABLE, FEATURE_BURSTACK, FEATURE_BURSTACK, FEATURE_WAIT_US))
+		return;
 	avail = (readl(MCUCTRL_FEATUREENABLE) & FEATURE_BURSTAVAIL) != 0;
 }
 

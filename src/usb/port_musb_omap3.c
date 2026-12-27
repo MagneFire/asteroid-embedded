@@ -108,10 +108,8 @@ const char *usb_port_restore(void)
 	clock_enable(CM_CORE, CORE_HSOTGUSB);
 	phy_power(true);
 	writel(SYSCONFIG_RESET, OTG_SYSCONFIG);
-	uint32_t t0 = time_ms();
-	while (!(readl(OTG_SYSSTATUS) & 1))
-		if (time_ms() - t0 > 100)
-			return "controller reset";
+	if (!reg_wait(OTG_SYSSTATUS, 1, 1, 100000))
+		return "controller reset";
 	writel(SYSCONFIG_RUN, OTG_SYSCONFIG);
 	writel(INTERFSEL_ULPI_12PIN, OTG_INTERFSEL);
 	core_quiet();

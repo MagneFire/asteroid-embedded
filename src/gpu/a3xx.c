@@ -186,11 +186,8 @@ bool adreno_ready(void)
 static bool branch_on(uint32_t cbcr)
 {
 	writel(readl(cbcr) | CBCR_ENABLE, cbcr);
-	for (int i = 0; i < 1000; i++) {
-		if (!(readl(cbcr) & CBCR_OFF))
-			return true;
-		delay_us(1);
-	}
+	if (reg_wait(cbcr, CBCR_OFF, 0, 1000))
+		return true;
 	log_printf("gpu: clock %08lx stays off (%08lx)\n", cbcr, readl(cbcr));
 	return false;
 }
@@ -205,19 +202,15 @@ static bool power_on_8009(void)
 	writel(readl(GCC_SMMU_VOTE) | SMMU_VOTE_GPU | SMMU_VOTE_SHARED, GCC_SMMU_VOTE);
 	writel(GFX3D_GPLL0_DIV4, GCC_GFX3D_CMD_RCGR + 4);
 	writel(readl(GCC_GFX3D_CMD_RCGR) | 1, GCC_GFX3D_CMD_RCGR);
-	for (int i = 0; i < 1000 && (readl(GCC_GFX3D_CMD_RCGR) & 1); i++)
-		delay_us(1);
+	reg_wait(GCC_GFX3D_CMD_RCGR, 1, 0, 1000);
 	uint32_t g = readl(GCC_OXILI_GDSCR);
 	if (!(g & GDSC_PWR_ON)) {
 		g &= ~(GDSC_SW_COLLAPSE | GDSC_HW_CONTROL | GDSC_WAITS_MASK);
 		writel(g | GDSC_WAITS_8009, GCC_OXILI_GDSCR);
-		uint32_t t0 = time_ms();
-		while (!(readl(GCC_OXILI_GDSCR) & GDSC_PWR_ON))
-			if (time_ms() - t0 > 100) {
-				log_printf("gpu: power domain stays off (%08lx)\n",
-					   readl(GCC_OXILI_GDSCR));
-				return false;
-			}
+		if (!reg_wait(GCC_OXILI_GDSCR, GDSC_PWR_ON, GDSC_PWR_ON, 100000)) {
+			log_printf("gpu: power domain stays off (%08lx)\n", readl(GCC_OXILI_GDSCR));
+			return false;
+		}
 	}
 	writel(readl(GCC_OXILI_GFX3D_CBCR) | CBCR_RETAIN, GCC_OXILI_GFX3D_CBCR);
 	delay_us(1);
@@ -236,13 +229,11 @@ static bool power_on(void)
 	if (!(g & GDSC_PWR_ON)) {
 		g &= ~(GDSC_SW_COLLAPSE | GDSC_EN_FEW_WAIT_MASK);
 		writel(g | GDSC_EN_FEW_WAIT_256, MMSS_OXILICX_GDSCR);
-		uint32_t t0 = time_ms();
-		while (!(readl(MMSS_OXILICX_GDSCR) & GDSC_PWR_ON))
-			if (time_ms() - t0 > 100) {
-				log_printf("gpu: power domain stays off (%08lx)\n",
-					   readl(MMSS_OXILICX_GDSCR));
-				return false;
-			}
+		if (!reg_wait(MMSS_OXILICX_GDSCR, GDSC_PWR_ON, GDSC_PWR_ON, 100000)) {
+			log_printf("gpu: power domain stays off (%08lx)\n",
+				   readl(MMSS_OXILICX_GDSCR));
+			return false;
+		}
 	}
 	return branch_on(MMSS_MMSSNOC_AXI_CBCR) && branch_on(MMSS_OXILICX_AHB_CBCR) &&
 	       branch_on(MMSS_OXILICX_AXI_CBCR) && branch_on(MMSS_OXILI_GFX3D_CBCR);

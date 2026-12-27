@@ -110,13 +110,13 @@
 #define DSI_ERRORS         0x0014c000u
 #define CTRL_IF_EN         BIT(0)
 #define CIO_PWR_CMD(n)     ((uint32_t)(n) << 27)
-#define CIO_PWR_STATE(v)   ((v) >> 25 & 3)
+#define CIO_PWR_STATE(n)   ((uint32_t)(n) << 25)
 #define CIO_RESET_DONE     BIT(29)
 #define CIO_ULPS_ALL       BIT(30)
 #define CLK_CIO_GATE       BIT(14)
 #define CLK_LP_ENABLE      BIT(20)
 #define CLK_PLL_PWR(n)     ((uint32_t)(n) << 30)
-#define CLK_PLL_STATE(v)   ((v) >> 28 & 3)
+#define CLK_PLL_STATE(n)   ((uint32_t)(n) << 28)
 #define TIMING1_FORCE_STOP BIT(15)
 #define VC_EN              BIT(0)
 #define VC_SOURCE_VP       BIT(1)
@@ -154,15 +154,6 @@
 static bool high_speed, source_vp, up;
 static uint32_t frame_w, frame_h;
 
-static bool wait_bits(uint32_t addr, uint32_t mask, uint32_t want, uint32_t us)
-{
-	uint32_t t0 = time_us();
-	while ((readl(addr) & mask) != want)
-		if (time_us() - t0 > us)
-			return false;
-	return true;
-}
-
 static void set_bits(uint32_t addr, uint32_t mask, uint32_t value)
 {
 	writel((readl(addr) & ~mask) | value, addr);
@@ -187,24 +178,24 @@ static bool module_on(void)
 	writel(2, CM_DSS_CLKSTCTRL);
 	writel(FCLK_DSS1 | FCLK_DSS2 | FCLK_TV, CM_DSS_FCLKEN);
 	writel(1, CM_DSS_ICLKEN);
-	if (!wait_bits(PM_DSS_PWSTST, 3, 3, 100000) || !wait_bits(CM_DSS_IDLEST, BIT(1), 0, 100000))
+	if (!reg_wait(PM_DSS_PWSTST, 3, 3, 100000) || !reg_wait(CM_DSS_IDLEST, BIT(1), 0, 100000))
 		return false;
 	writel(0, DSS_CONTROL);
 	/* A frame the bootloader left going is let out first. */
 	if (readl(DISPC_CONTROL) & 1) {
 		writel(DISPC_FRAMEDONE, DISPC_IRQSTATUS);
 		set_bits(DISPC_CONTROL, 3, 0);
-		wait_bits(DISPC_IRQSTATUS, DISPC_FRAMEDONE, DISPC_FRAMEDONE, 100000);
+		reg_wait(DISPC_IRQSTATUS, DISPC_FRAMEDONE, DISPC_FRAMEDONE, 100000);
 	}
 	set_bits(DISPC_CONTROL, 3, 0);
 	writel(0, DSS_SDI_CONTROL);
 	writel(0, DSS_PLL_CONTROL);
 	writel(BIT(1), DSS_SYSCONFIG);
-	bool ok = wait_bits(DSS_SYSSTATUS, 1, 1, 100000);
+	bool done = reg_wait(DSS_SYSSTATUS, 1, 1, 100000);
 	/* Out of reset the controller asks to idle at once. */
 	writel(DISPC_SYSCONFIG_IDLE, DISPC_SYSCONFIG);
 	writel(FCLK_DSS1 | FCLK_DSS2, CM_DSS_FCLKEN);
-	return ok;
+	return done;
 }
 
 static void module_off(void)
@@ -222,24 +213,23 @@ static bool pll_on(void)
 {
 	set_bits(DSI_CLK_CTRL, CLK_CIO_GATE, CLK_CIO_GATE);
 	set_bits(DISPC_CONTROL, DISPC_PCKFREE, DISPC_PCKFREE);
-	bool ok = wait_bits(DSI_PLL_STATUS, PLL_RESET_DONE, PLL_RESET_DONE, 500000);
+	bool done = reg_wait(DSI_PLL_STATUS, PLL_RESET_DONE, PLL_RESET_DONE, 500000);
 	set_bits(DISPC_CONTROL, DISPC_PCKFREE, 0);
-	if (!step(ok, "pll stays in reset"))
+	if (!step(done, "pll stays in reset"))
 		return false;
 	set_bits(DSI_CLK_CTRL, CLK_PLL_PWR(3), CLK_PLL_PWR(2));
-	uint32_t t0 = time_us();
-	while (CLK_PLL_STATE(readl(DSI_CLK_CTRL)) != 2)
-		if (time_us() - t0 > 10000)
-			return step(false, "pll without power");
+	if (!step(reg_wait(DSI_CLK_CTRL, CLK_PLL_STATE(3), CLK_PLL_STATE(2), 10000),
+		  "pll without power"))
+		return false;
 	set_bits(DSI_PLL_CONTROL, 1, 0);
 	writel(0x01106819, DSI_PLL_CONFIG1);
 	writel(0x0010200e, DSI_PLL_CONFIG2);
 	writel(1, DSI_PLL_GO);
-	if (!step(wait_bits(DSI_PLL_GO, 1, 0, 500000), "pll go not taken") ||
-	    !step(wait_bits(DSI_PLL_STATUS, PLL_LOCK, PLL_LOCK, 500000), "pll not locked"))
+	if (!step(reg_wait(DSI_PLL_GO, 1, 0, 500000), "pll go not taken") ||
+	    !step(reg_wait(DSI_PLL_STATUS, PLL_LOCK, PLL_LOCK, 500000), "pll not locked"))
 		return false;
 	writel(0x0005600e, DSI_PLL_CONFIG2);
-	if (!step(wait_bits(DSI_PLL_STATUS, PLL_DSI_ACTIVE, PLL_DSI_ACTIVE, 500000),
+	if (!step(reg_wait(DSI_PLL_STATUS, PLL_DSI_ACTIVE, PLL_DSI_ACTIVE, 500000),
 		  "no dsi clock from the pll"))
 		return false;
 	set_bits(DSS_CONTROL, DSI_FROM_PLL, DSI_FROM_PLL);
@@ -249,41 +239,37 @@ static bool pll_on(void)
 static bool cio_power(unsigned state)
 {
 	set_bits(DSI_CIO_CFG1, CIO_PWR_CMD(3), CIO_PWR_CMD(state));
-	uint32_t t0 = time_us();
-	while (CIO_PWR_STATE(readl(DSI_CIO_CFG1)) != state)
-		if (time_us() - t0 > 10000)
-			return false;
-	return true;
+	return reg_wait(DSI_CIO_CFG1, CIO_PWR_STATE(3), CIO_PWR_STATE(state), 10000);
 }
 
 static bool if_enable(void)
 {
 	set_bits(DSI_CTRL, CTRL_IF_EN, CTRL_IF_EN);
-	return wait_bits(DSI_CTRL, CTRL_IF_EN, CTRL_IF_EN, 100000);
+	return reg_wait(DSI_CTRL, CTRL_IF_EN, CTRL_IF_EN, 100000);
 }
 
 static bool if_disable(void)
 {
 	set_bits(DSI_CTRL, CTRL_IF_EN, 0);
-	return wait_bits(DSI_CTRL, CTRL_IF_EN, 0, 100000);
+	return reg_wait(DSI_CTRL, CTRL_IF_EN, 0, 100000);
 }
 
 static bool vc_enable(unsigned channel)
 {
 	set_bits(DSI_VC_CTRL(channel), VC_EN, VC_EN);
-	return wait_bits(DSI_VC_CTRL(channel), VC_EN, VC_EN, 100000);
+	return reg_wait(DSI_VC_CTRL(channel), VC_EN, VC_EN, 100000);
 }
 
 static bool vc_disable(unsigned channel)
 {
 	set_bits(DSI_VC_CTRL(channel), VC_EN, 0);
-	return wait_bits(DSI_VC_CTRL(channel), VC_EN, 0, 100000);
+	return reg_wait(DSI_VC_CTRL(channel), VC_EN, 0, 100000);
 }
 
 static bool force_stop(void)
 {
 	set_bits(DSI_TIMING1, TIMING1_FORCE_STOP, TIMING1_FORCE_STOP);
-	return wait_bits(DSI_TIMING1, TIMING1_FORCE_STOP, 0, 100000);
+	return reg_wait(DSI_TIMING1, TIMING1_FORCE_STOP, 0, 100000);
 }
 
 /* The lane transmitters: the clock on the first pair and data on the
@@ -292,7 +278,7 @@ static bool force_stop(void)
 static bool cio_on(bool from_ulps)
 {
 	(void)readl(DSI_PHY_CFG5);
-	if (!step(wait_bits(DSI_PHY_CFG5, PHY_SCP_RESET_DONE, PHY_SCP_RESET_DONE, 500000),
+	if (!step(reg_wait(DSI_PHY_CFG5, PHY_SCP_RESET_DONE, PHY_SCP_RESET_DONE, 500000),
 		  "phy registers stay in reset"))
 		return false;
 	set_bits(DSI_CIO_CFG1, 0xfff, 0x021);
@@ -302,13 +288,13 @@ static bool cio_on(bool from_ulps)
 		set_bits(DSI_PHY_CFG10, PHY_OVERRIDE_EN, PHY_OVERRIDE_EN);
 	}
 	bool ok = step(cio_power(1), "lanes without power") &&
-		  step(wait_bits(DSI_CIO_CFG1, CIO_RESET_DONE, CIO_RESET_DONE, 500000),
+		  step(reg_wait(DSI_CIO_CFG1, CIO_RESET_DONE, CIO_RESET_DONE, 500000),
 		       "lanes stay in reset");
 	if (ok) {
 		if_enable();
 		if_disable();
 		set_bits(DSI_CLK_CTRL, CLK_LP_ENABLE, CLK_LP_ENABLE);
-		ok = step(wait_bits(DSI_PHY_CFG5, PHY_ESC_RESET_DONE, PHY_ESC_RESET_DONE, 100000),
+		ok = step(reg_wait(DSI_PHY_CFG5, PHY_ESC_RESET_DONE, PHY_ESC_RESET_DONE, 100000),
 			  "no escape clock on the lanes");
 	}
 	if (from_ulps) {
@@ -410,7 +396,7 @@ bool dss_enable(uint32_t width, uint32_t height, bool from_ulps)
 	}
 	set_bits(DISPC_CONFIG, 0x206, 0x204);
 	writel(BIT(1), DSI_SYSCONFIG);
-	if (!step(wait_bits(DSI_SYSSTATUS, 1, 1, 100000), "dsi stays in reset"))
+	if (!step(reg_wait(DSI_SYSSTATUS, 1, 1, 100000), "dsi stays in reset"))
 		return false;
 	writel(0x0015c000, DSI_IRQENABLE);
 	for (unsigned n = 0; n < 4; n++)
@@ -418,7 +404,7 @@ bool dss_enable(uint32_t width, uint32_t height, bool from_ulps)
 	writel(0x3ff07fff | CIO_ULPS_ALL, DSI_CIO_IRQENABLE);
 	if (!pll_on() || !cio_on(from_ulps) || !protocol_on())
 		return false;
-	if (!step(wait_bits(DSI_PLL_STATUS, PLL_DISPC_ACTIVE, PLL_DISPC_ACTIVE, 500000),
+	if (!step(reg_wait(DSI_PLL_STATUS, PLL_DISPC_ACTIVE, PLL_DISPC_ACTIVE, 500000),
 		  "no display clock from the pll"))
 		return false;
 	set_bits(DSS_CONTROL, DISPC_FROM_PLL, DISPC_FROM_PLL);
@@ -441,7 +427,7 @@ static void ulps_enter(void)
 	writel(CIO_ULPS_ALL, DSI_CIO_IRQSTATUS);
 	set_bits(DSI_CIO_CFG2, 0x1fu << 5, 0x03u << 5);
 	(void)readl(DSI_CIO_CFG2);
-	if (!wait_bits(DSI_CIO_IRQSTATUS, CIO_ULPS_ALL, CIO_ULPS_ALL, 1000000))
+	if (!reg_wait(DSI_CIO_IRQSTATUS, CIO_ULPS_ALL, CIO_ULPS_ALL, 1000000))
 		log_printf("dss: lanes did not reach ULPS, cio %08lx\n", readl(DSI_CIO_IRQSTATUS));
 	set_bits(DSI_CIO_CFG2, 0x1fu << 5, 0);
 	cio_power(2);
@@ -470,15 +456,15 @@ void dss_disable(bool ulps)
 static bool channel_idle(void)
 {
 	if (source_vp)
-		return wait_bits(DSI_VC_TE, TE_START | TE_EN, 0, 250000);
-	return wait_bits(DSI_VC_CTRL(0), VC_TX_NOT_EMPTY, 0, 20000);
+		return reg_wait(DSI_VC_TE, TE_START | TE_EN, 0, 250000);
+	return reg_wait(DSI_VC_CTRL(0), VC_TX_NOT_EMPTY, 0, 20000);
 }
 
 static bool source(bool vp)
 {
 	if (vp == source_vp)
 		return true;
-	if (!channel_idle() || !vc_disable(0) || !wait_bits(DSI_VC_CTRL(0), VC_BUSY, 0, 100000))
+	if (!channel_idle() || !vc_disable(0) || !reg_wait(DSI_VC_CTRL(0), VC_BUSY, 0, 100000))
 		return false;
 	set_bits(DSI_VC_CTRL(0), VC_SOURCE_VP, vp ? VC_SOURCE_VP : 0);
 	source_vp = vp;
@@ -516,7 +502,7 @@ static int send(bool generic, const uint8_t *d, unsigned n)
 	}
 	if (n + 4 > 128)
 		return -3;
-	if (!wait_bits(DSI_VC_CTRL(0), VC_TX_NOT_EMPTY, 0, 20000))
+	if (!reg_wait(DSI_VC_CTRL(0), VC_TX_NOT_EMPTY, 0, 20000))
 		return -2;
 	writel((generic ? DT_GENERIC_LONG : DT_DCS_LONG) | n << 8, DSI_VC_LONG_HEADER);
 	for (unsigned i = 0; i < n; i += 4) {

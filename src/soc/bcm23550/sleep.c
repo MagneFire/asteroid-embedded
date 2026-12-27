@@ -630,9 +630,7 @@ static void cdc_sequence_setup(void)
 static bool memc_min_pwr(uint32_t reg, uint32_t pending)
 {
 	writel(readl(reg) & ~3u, reg);
-	for (unsigned i = 0; i < 10000 && readl(MEMC_PWR_PENDING) & pending; i++)
-		delay_us(1);
-	if (!(readl(MEMC_PWR_PENDING) & pending))
+	if (reg_wait(MEMC_PWR_PENDING, pending, 0, 10000))
 		return true;
 	log_printf("sleep: memc floor %08lx stays pending, %08lx\n", reg, readl(MEMC_PWR_PENDING));
 	return false;

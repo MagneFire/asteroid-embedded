@@ -237,9 +237,7 @@ static bool set_clock(struct uart *u, const struct baud *b)
 	writel(b->n ? ~b->n : 0, rcg + RCG_D);
 	writel(b->clk_cfg | (b->n ? RCG_MODE_DUAL_EDGE : 0), rcg + RCG_CFG);
 	writel(readl(rcg) | RCG_UPDATE, rcg);
-	for (int i = 0; i < 1000 && (readl(rcg) & RCG_UPDATE); i++)
-		delay_us(1);
-	return !(readl(rcg) & RCG_UPDATE);
+	return reg_wait(rcg, RCG_UPDATE, 0, 1000);
 }
 
 static void start(struct uart *u, const struct baud *b)
@@ -294,8 +292,7 @@ int uart_init(unsigned uart, unsigned first_gpio, unsigned func, uint32_t baud, 
 	u->flow = flow;
 	u->irq = 32 + 107 + uart - 1;
 	writel(readl(GCC_APCS_GPLL_ENA_VOTE) | BIT(0), GCC_APCS_GPLL_ENA_VOTE);
-	for (int i = 0; i < 1000 && !(readl(GCC_GPLL0_STATUS) & chip->gpll0_ready); i++)
-		delay_us(1);
+	reg_wait(GCC_GPLL0_STATUS, chip->gpll0_ready, chip->gpll0_ready, 1000);
 	writel(readl(GCC_BLSP1_AHB_VOTE) | chip->blsp_vote_bit, GCC_BLSP1_AHB_VOTE);
 	if (!set_clock(u, b)) {
 		log_printf("uart%u: baud clock rcg stuck (%08lx)\n", uart,
@@ -303,9 +300,7 @@ int uart_init(unsigned uart, unsigned first_gpio, unsigned func, uint32_t baud, 
 		return -1;
 	}
 	writel(readl(GCC_UART_APPS_CBCR(uart)) | CBCR_ENABLE, GCC_UART_APPS_CBCR(uart));
-	for (int i = 0; i < 1000 && (readl(GCC_UART_APPS_CBCR(uart)) & CBCR_OFF); i++)
-		delay_us(1);
-	if (readl(GCC_UART_APPS_CBCR(uart)) & CBCR_OFF) {
+	if (!reg_wait(GCC_UART_APPS_CBCR(uart), CBCR_OFF, 0, 1000)) {
 		log_printf("uart%u: clock stays off (%08lx)\n", uart,
 			   readl(GCC_UART_APPS_CBCR(uart)));
 		return -1;
@@ -329,9 +324,7 @@ int uart_set_baud(unsigned uart, uint32_t baud)
 	const struct baud *b = find_baud(baud);
 	if (!b || !u)
 		return -1;
-	uint32_t t0 = time_us();
-	while (!(readl(u->base + UART_DM_SR) & SR_TXEMT) && time_us() - t0 < TX_TIMEOUT_US)
-		;
+	reg_wait(u->base + UART_DM_SR, SR_TXEMT, SR_TXEMT, TX_TIMEOUT_US);
 	irq_mask(u->irq);
 	writel(CR_RX_DISABLE | CR_TX_DISABLE, u->base + UART_DM_CR);
 	dsb();
@@ -351,12 +344,11 @@ int uart_write(unsigned uart, const uint8_t *p, unsigned n)
 	writel(n, u->base + UART_DM_NCF_TX);
 	writel(CR_CLEAR_TX_READY, u->base + UART_DM_CR);
 	for (unsigned i = 0; i < n; i += 4) {
-		uint32_t w = 0, t0 = time_us();
+		uint32_t w = 0;
 		for (unsigned j = 0; j < 4 && i + j < n; j++)
 			w |= (uint32_t)p[i + j] << (8 * j);
-		while (!(readl(u->base + UART_DM_SR) & SR_TXRDY))
-			if (time_us() - t0 > TX_TIMEOUT_US)
-				return -3;
+		if (!reg_wait(u->base + UART_DM_SR, SR_TXRDY, SR_TXRDY, TX_TIMEOUT_US))
+			return -3;
 		writel(w, u->base + UART_DM_TF);
 	}
 	u->tx_bytes += n;

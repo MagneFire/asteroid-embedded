@@ -28,13 +28,10 @@ static bool usb_clocks_off;
 static int ulpi_write(uint8_t reg, uint8_t val)
 {
 	writel(ULPI_RUN | ULPI_WRITE | (uint32_t)reg << 16 | val, USB_ULPI_VIEWPORT);
-	uint32_t t0 = time_us();
-	while (readl(USB_ULPI_VIEWPORT) & ULPI_RUN)
-		if (time_us() - t0 > 10000) {
-			log_printf("usb: ulpi write %02x timed out\n", reg);
-			return -1;
-		}
-	return 0;
+	if (reg_wait(USB_ULPI_VIEWPORT, ULPI_RUN, 0, 10000))
+		return 0;
+	log_printf("usb: ulpi write %02x timed out\n", reg);
+	return -1;
 }
 
 /* The PHY selection and the external session-valid wiring survive
@@ -51,12 +48,8 @@ static int phy_select(void)
 
 static bool bits_wait(uint32_t addr, uint32_t mask, uint32_t want)
 {
-	uint32_t t0 = time_ms();
 	wdt_feed();
-	while ((readl(addr) & mask) != want)
-		if (time_ms() - t0 > 500)
-			return false;
-	return true;
+	return reg_wait(addr, mask, want, 500000);
 }
 
 static bool controller_init(bool select)
@@ -106,12 +99,7 @@ bool usb_port_connected(void)
 static bool clock_on(uint32_t cbcr)
 {
 	writel(readl(cbcr) | 1, cbcr);
-	for (int i = 0; i < 1000; i++) {
-		if (!(readl(cbcr) & BIT(31)))
-			return true;
-		delay_us(1);
-	}
-	return false;
+	return reg_wait(cbcr, BIT(31), 0, 1000);
 }
 
 /* The APQ8009W's PHY is reset through its block reset in the GCC. */

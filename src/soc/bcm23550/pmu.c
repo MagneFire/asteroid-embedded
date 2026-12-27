@@ -301,9 +301,7 @@ static bool init_bus(void)
 	writel(readl(spare) | BIT(20) | BIT(22), spare);
 	uint32_t enable = readl(PWR_I2C_ENABLE);
 	if (enable & SEQ_ENABLE) {
-		for (unsigned i = 0; i < 200 && (readl(PWR_SW_CMD) & SEQ_BUSY); i++)
-			delay_us(5);
-		if (readl(PWR_SW_CMD) & SEQ_BUSY)
+		if (!reg_wait(PWR_SW_CMD, SEQ_BUSY, 0, 1000))
 			return false;
 		writel(enable & ~SEQ_ENABLE, PWR_I2C_ENABLE);
 	}

@@ -39,15 +39,6 @@ static void gates(bool on)
 	irq_restore(flags);
 }
 
-static bool wait(uint32_t reg, uint32_t mask, uint32_t want)
-{
-	uint32_t t0 = time_us();
-	while ((readl(reg) & mask) != want)
-		if (time_us() - t0 > TIMEOUT_US)
-			return false;
-	return true;
-}
-
 static bool sclk_setup(void)
 {
 	uint32_t flags = irq_save();
@@ -56,7 +47,7 @@ static bool sclk_setup(void)
 	writel(readl(CMU_SRC_MASK_FSYS) | BIT(SRC_TSADC), CMU_SRC_MASK_FSYS);
 	writel((readl(CMU_DIV_FSYS0) & ~DIV_TSADC_MASK) | DIV_TSADC_6MHZ, CMU_DIV_FSYS0);
 	irq_restore(flags);
-	return wait(CMU_DIV_STAT_FSYS0, DIV_TSADC_STAT, 0);
+	return reg_wait(CMU_DIV_STAT_FSYS0, DIV_TSADC_STAT, 0, TIMEOUT_US);
 }
 
 /* A write straight after the reset is lost. */
@@ -85,7 +76,7 @@ static bool adc_read(unsigned channel, uint32_t *adc)
 	/* The first result after power-up is not used. */
 	for (unsigned i = 0; ok && i <= BATT_THERM_SAMPLES; i++) {
 		writel(readl(CON1) | CON1_START, CON1);
-		ok = wait(INT_STATUS, 1, 1);
+		ok = reg_wait(INT_STATUS, 1, 1, TIMEOUT_US);
 		if (i)
 			v[i - 1] = readl(DAT) & DAT_MASK;
 		writel(1, INT_STATUS);

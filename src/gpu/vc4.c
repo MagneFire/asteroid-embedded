@@ -56,17 +56,6 @@ static void power_off(void)
 	pwrmgr_set_mm_v3d(false);
 }
 
-static bool wait_running(uint32_t reg)
-{
-	uint32_t t0 = time_us();
-	while (!(readl(reg) & GATE_RUNNING)) {
-		if (time_us() - t0 > CLOCK_WAIT_US)
-			return false;
-		wdt_feed();
-	}
-	return true;
-}
-
 /* Powers the V3D up as the vendor's clock code does. The processor's AXI switch is kept from
  * gating by itself on A1, or a V3D access can time out on it. The V3D's own AXI clock comes from
  * the multimedia switch the display already runs; the policy engine has to be told to let the
@@ -85,7 +74,8 @@ static bool power_on(void)
 
 	if (!(readl(MM_SWITCH_AXI_GATE) & GATE_RUNNING)) {
 		bool ok = ccu_policy_mask(MM_CCU_BASE, MM_POLICY_MASK0, MM_SWITCH_POLICY, true);
-		if (!ok || !wait_running(MM_SWITCH_AXI_GATE)) {
+		if (!ok ||
+		    !reg_wait(MM_SWITCH_AXI_GATE, GATE_RUNNING, GATE_RUNNING, CLOCK_WAIT_US)) {
 			log_printf("v3d: multimedia switch not running, gate %08lx\n",
 				   readl(MM_SWITCH_AXI_GATE));
 			restore_arm_switch();

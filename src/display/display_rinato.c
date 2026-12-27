@@ -494,14 +494,10 @@ static bool lcd0_power(bool on)
 	writel(0, PMU_LCD0_CLKSTOP);
 	writel(0, PMU_LCD0_RESET);
 	writel(want, PMU_LCD0_CONFIG);
-	uint32_t t0 = time_us();
-	while ((readl(PMU_LCD0_STATUS) & PD_ON) != want)
-		if (time_us() - t0 > PD_US) {
-			log_printf("display: lcd0 domain stays %lx\n",
-				   readl(PMU_LCD0_STATUS) & PD_ON);
-			return false;
-		}
-	return true;
+	if (reg_wait(PMU_LCD0_STATUS, PD_ON, want, PD_US))
+		return true;
+	log_printf("display: lcd0 domain stays %lx\n", readl(PMU_LCD0_STATUS) & PD_ON);
+	return false;
 }
 
 static void clocks(bool on)

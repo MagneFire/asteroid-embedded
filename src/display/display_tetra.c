@@ -320,19 +320,11 @@ static void snapshot(bool mm_live)
 	}
 }
 
-static bool stat_wait(uint32_t bits, uint32_t timeout_us)
-{
-	uint32_t t0 = time_us();
-	while ((readl(DSI_STAT) & bits) != bits)
-		if (time_us() - t0 > timeout_us)
-			return false;
-	return true;
-}
-
 /* Before each packet, once the lanes are back in their stop state. */
 static void fifos_clear(void)
 {
-	stat_wait(STAT_CLOCK_STOP | STAT_D0_STOP, LANES_STOP_US);
+	reg_wait(DSI_STAT, STAT_CLOCK_STOP | STAT_D0_STOP, STAT_CLOCK_STOP | STAT_D0_STOP,
+		 LANES_STOP_US);
 	writel(readl(DSI_CTRL) | CTRL_CLEAR_FIFOS, DSI_CTRL);
 	delay_us(10);
 }
@@ -368,12 +360,12 @@ static int packet(const uint8_t *d, unsigned n)
 	writel(header, DSI_TXPKT1_H);
 	delay_us(10);
 	writel(ctrl, DSI_TXPKT1_C);
-	bool sent = stat_wait(STAT_TXPKT1_DONE, PACKET_TIMEOUT_US);
+	bool sent = reg_wait(DSI_STAT, STAT_TXPKT1_DONE, STAT_TXPKT1_DONE, PACKET_TIMEOUT_US);
 	for (unsigned attempt = 1; !sent && attempt < PACKET_TRIES; attempt++) {
 		writel(ctrl & ~TXPKT_EN, DSI_TXPKT1_C);
 		delay_us(1);
 		writel(ctrl, DSI_TXPKT1_C);
-		sent = stat_wait(STAT_TXPKT1_DONE, PACKET_TIMEOUT_US);
+		sent = reg_wait(DSI_STAT, STAT_TXPKT1_DONE, STAT_TXPKT1_DONE, PACKET_TIMEOUT_US);
 	}
 	uint32_t stat = readl(DSI_STAT);
 	writel(ctrl & ~TXPKT_EN, DSI_TXPKT1_C);
@@ -410,8 +402,7 @@ static int run(const struct dcs_step *s, unsigned n)
 static void axipv_reset(void)
 {
 	writel(0, AXIPV_CTRL);
-	for (unsigned i = 0; i < 10 && !(readl(AXIPV_CTRL) & AXIPV_RESETN); i++)
-		delay_us(5);
+	reg_wait(AXIPV_CTRL, AXIPV_RESETN, AXIPV_RESETN, 50);
 }
 
 /* AXIPV stopped and the pixel FIFO back with the DSI block, both packet
@@ -419,9 +410,7 @@ static void axipv_reset(void)
 static void release(void)
 {
 	writel(readl(AXIPV_CTRL) & ~AXIPV_EN, AXIPV_CTRL);
-	for (unsigned i = 0; i < 10 && (readl(AXIPV_CTRL) & AXIPV_ACTIVE); i++)
-		delay_us(100);
-	if (readl(AXIPV_CTRL) & AXIPV_ACTIVE)
+	if (!reg_wait(AXIPV_CTRL, AXIPV_ACTIVE, 0, 1000))
 		axipv_reset();
 	writel(readl(AXIPV_CTRL) & ~AXIPV_OWNS_FIFO, AXIPV_CTRL);
 	writel(readl(DSI_TXPKT1_C) & ~TXPKT_EN, DSI_TXPKT1_C);
@@ -467,10 +456,8 @@ static bool push(const uint32_t *buf)
 	writel(0, AXIPV_EMPTY_THRESH);
 	writel(ctrl, AXIPV_CTRL);
 	writel(ctrl | AXIPV_EN, AXIPV_CTRL);
-	uint32_t t0 = time_us();
-	while (!(readl(AXIPV_INTR_STAT) & AXIPV_INT_START))
-		if (time_us() - t0 > FETCH_TIMEOUT_US)
-			return false;
+	if (!reg_wait(AXIPV_INTR_STAT, AXIPV_INT_START, AXIPV_INT_START, FETCH_TIMEOUT_US))
+		return false;
 	delay_us(1);
 	writel(AXIPV_NEXT_BYTES, AXIPV_START_THRESH);
 	return true;
@@ -478,15 +465,12 @@ static bool push(const uint32_t *buf)
 
 static bool gate(uint32_t reg, bool on)
 {
-	uint32_t v = readl(reg), t0 = time_us();
-	writel(on ? v | GATE_EN : v & ~GATE_EN, reg);
-	while (!!(readl(reg) & GATE_RUNNING) != on)
-		if (time_us() - t0 > CLOCK_TIMEOUT_US) {
-			log_printf("display: clock %03lx stuck %s\n", reg - MM_CCU_BASE,
-				   on ? "off" : "on");
-			return false;
-		}
-	return true;
+	uint32_t value = readl(reg);
+	writel(on ? value | GATE_EN : value & ~GATE_EN, reg);
+	if (reg_wait(reg, GATE_RUNNING, on ? GATE_RUNNING : 0, CLOCK_TIMEOUT_US))
+		return true;
+	log_printf("display: clock %03lx stuck %s\n", reg - MM_CCU_BASE, on ? "off" : "on");
+	return false;
 }
 
 /* The DSI block as u-boot had it: the PHY's LDO, the PHY through its
@@ -508,7 +492,7 @@ static bool dsi_start(void)
 	writel(DISP1_THRESH(COMMAND_THRESH), DSI_DISP1_CTRL);
 	writel(0, DSI_INT_EN);
 	writel(readl(DSI_CTRL) | CTRL_CLEAR_FIFOS, DSI_CTRL);
-	if (!stat_wait(STAT_D0_STOP, LANES_TIMEOUT_US)) {
+	if (!reg_wait(DSI_STAT, STAT_D0_STOP, STAT_D0_STOP, LANES_TIMEOUT_US)) {
 		log_printf("display: lane not in its stop state, status %08lx\n", readl(DSI_STAT));
 		return false;
 	}
@@ -531,7 +515,8 @@ static void link_down(void)
 {
 	writel(STAT_ALL, DSI_STAT);
 	writel(readl(DSI_PHYC) | PHYC_CLOCK_ULPS | PHYC_D0_ULPS, DSI_PHYC);
-	if (!stat_wait(STAT_CLOCK_ULPS | STAT_D0_ULPS, LANES_TIMEOUT_US))
+	if (!reg_wait(DSI_STAT, STAT_CLOCK_ULPS | STAT_D0_ULPS, STAT_CLOCK_ULPS | STAT_D0_ULPS,
+		      LANES_TIMEOUT_US))
 		log_printf("display: lanes not in ULPS, status %08lx\n", readl(DSI_STAT));
 	writel(0, DSI_PHYC);
 	writel(readl(DSI_CTRL) & ~CTRL_EN, DSI_CTRL);
@@ -552,14 +537,9 @@ static bool link_up(void)
 		writel(readl(MM_PLLDSIA) & ~PLL_PWRDWN, MM_PLLDSIA);
 		writel(readl(MM_PLLDSIA) | PLL_POST_RESETB, MM_PLLDSIA);
 		writel(readl(MM_PLLDSIA) | PLL_POST_RESETB | PLL_RESETB, MM_PLLDSIA);
-		uint32_t t0 = time_us();
-		while (!(readl(MM_PLLDSIA) & PLL_LOCK))
-			if (time_us() - t0 > CLOCK_TIMEOUT_US) {
-				log_printf("display: DSI PLL not locked, %08lx\n",
-					   readl(MM_PLLDSIA));
-				ok = false;
-				break;
-			}
+		ok = reg_wait(MM_PLLDSIA, PLL_LOCK, PLL_LOCK, CLOCK_TIMEOUT_US);
+		if (!ok)
+			log_printf("display: DSI PLL not locked, %08lx\n", readl(MM_PLLDSIA));
 	}
 	if (ok) {
 		writel(readl(MM_PLLDSIC) & ~PLL_LOAD, MM_PLLDSIC);
@@ -598,7 +578,7 @@ static int panel_start(void)
 	delay_ms_fed(SLEEP_OUT_MS);
 	ret |= run(settings, ARRAY_SIZE(settings));
 	if (push(fb.buf[fb.back ^ 1]))
-		stat_wait(STAT_TXPKT1_DONE, FRAME_TIMEOUT_US);
+		reg_wait(DSI_STAT, STAT_TXPKT1_DONE, STAT_TXPKT1_DONE, FRAME_TIMEOUT_US);
 	release();
 	if (was_idle) {
 		ret |= run(idle_on, ARRAY_SIZE(idle_on));

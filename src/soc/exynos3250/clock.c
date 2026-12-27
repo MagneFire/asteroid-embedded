@@ -47,15 +47,6 @@ static uint32_t changes, failures;
 
 static void scale(void);
 
-static bool wait_for(uint32_t reg, uint32_t mask, uint32_t want)
-{
-	uint32_t t0 = time_us();
-	while ((readl(reg) & mask) != want)
-		if (time_us() - t0 > STEP_US)
-			return false;
-	return true;
-}
-
 static uint32_t measure_mhz(void)
 {
 	uint32_t a, b, pmcr;
@@ -84,16 +75,16 @@ static bool measures(const struct cpu_opp *o, uint32_t *mhz)
 static bool dividers(uint32_t div0)
 {
 	writel((readl(DIV_CPU0) & ~DIV_CPU0_MASK) | div0, DIV_CPU0);
-	if (!wait_for(DIV_STAT_CPU0, DIV_STAT_CPU0_BUSY, 0))
+	if (!reg_wait(DIV_STAT_CPU0, DIV_STAT_CPU0_BUSY, 0, STEP_US))
 		return false;
 	writel((readl(DIV_CPU1) & ~DIV_CPU1_MASK) | cpu_opp_div1, DIV_CPU1);
-	return wait_for(DIV_STAT_CPU1, DIV_STAT_CPU1_BUSY, 0);
+	return reg_wait(DIV_STAT_CPU1, DIV_STAT_CPU1_BUSY, 0, STEP_US);
 }
 
 static bool core_from(uint32_t src, uint32_t stat)
 {
 	writel((readl(SRC_CPU) & ~SRC_CORE_MPLL) | src, SRC_CPU);
-	return wait_for(MUX_STAT_CPU, 7u << 16, stat << 16);
+	return reg_wait(MUX_STAT_CPU, 7u << 16, stat << 16, STEP_US);
 }
 
 /* Stays on MPLL if the PLL does not lock, which the voltage held is enough for. */
@@ -106,7 +97,8 @@ static bool relock(const struct cpu_opp *to)
 	writel((to->pms >> 8 & 0x3f) * APLL_LOCK_PER_PDIV, APLL_LOCK);
 	writel((readl(APLL_CON0) & ~APLL_PMS_MASK) | to->pms, APLL_CON0);
 	delay_us(1);
-	return wait_for(APLL_CON0, APLL_LOCKED, APLL_LOCKED) && core_from(0, MUX_CORE_APLL);
+	return reg_wait(APLL_CON0, APLL_LOCKED, APLL_LOCKED, STEP_US) &&
+	       core_from(0, MUX_CORE_APLL);
 }
 
 /* Larger dividers go in first and come out last, so nothing behind them is too fast. */

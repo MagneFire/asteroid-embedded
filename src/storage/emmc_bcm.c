@@ -94,20 +94,12 @@ static inline void hc_wl(uint32_t v, uint32_t r)
 
 static bool wait_for(uint32_t r, uint32_t mask, uint32_t want, uint32_t us)
 {
-	uint32_t t0 = time_us();
-	while ((hc_rl(r) & mask) != want)
-		if (time_us() - t0 > us)
-			return false;
-	return true;
+	return reg_wait(SDIO2_BASE + r, mask, want, us);
 }
 
 static bool gate_wait(uint32_t mask, uint32_t want)
 {
-	uint32_t t0 = time_us();
-	while ((readl(KPM_CCU_BASE + KPM_SDIO2_CLKGATE) & mask) != want)
-		if (time_us() - t0 > 1000)
-			return false;
-	return true;
+	return reg_wait(KPM_CCU_BASE + KPM_SDIO2_CLKGATE, mask, want, 1000);
 }
 
 /* The bus and AHB clocks on or off under software control; the 32 kHz

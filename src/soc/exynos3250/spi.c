@@ -76,13 +76,9 @@ static uint32_t sclk_setup(uint32_t hz)
 	writel(readl(CMU_SRC_MASK_PERIL1) | BIT(16), CMU_SRC_MASK_PERIL1);
 	writel((readl(CMU_DIV_PERIL1) & ~0xff0fu) | pre << 8 | ratio, CMU_DIV_PERIL1);
 	irq_restore(flags);
-	uint32_t t0 = time_us();
-	while (readl(CMU_DIV_STAT_PERIL1) & 0x101u)
-		if (time_us() - t0 > 1000) {
-			log_printf("spi0: sclk dividers still changing, stat %08lx\n",
-				   readl(CMU_DIV_STAT_PERIL1));
-			break;
-		}
+	if (!reg_wait(CMU_DIV_STAT_PERIL1, 0x101, 0, 1000))
+		log_printf("spi0: sclk dividers still changing, stat %08lx\n",
+			   readl(CMU_DIV_STAT_PERIL1));
 	return got;
 }
 

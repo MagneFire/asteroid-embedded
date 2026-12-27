@@ -143,23 +143,16 @@ static uint32_t sclk_setup(void)
 	writel(readl(CMU_SRC_MASK_PERIL0) | BIT(0), CMU_SRC_MASK_PERIL0);
 	writel((readl(CMU_DIV_PERIL0) & ~0xfu) | ratio, CMU_DIV_PERIL0);
 	irq_restore(flags);
-	uint32_t t0 = time_us();
-	while (readl(CMU_DIV_STAT_PERIL0) & BIT(0))
-		if (time_us() - t0 > 1000) {
-			log_printf("uart0: sclk divider still changing, stat %08lx\n",
-				   readl(CMU_DIV_STAT_PERIL0));
-			break;
-		}
+	if (!reg_wait(CMU_DIV_STAT_PERIL0, BIT(0), 0, 1000))
+		log_printf("uart0: sclk divider still changing, stat %08lx\n",
+			   readl(CMU_DIV_STAT_PERIL0));
 	return got;
 }
 
 static bool tx_drained(void)
 {
-	uint32_t t0 = time_ms();
-	while (!(rd(UTRSTAT) & UTRSTAT_TX_EMPTY))
-		if (time_ms() - t0 > DRAIN_TIMEOUT_MS)
-			return false;
-	return true;
+	return reg_wait(UART_BASE(0) + UTRSTAT, UTRSTAT_TX_EMPTY, UTRSTAT_TX_EMPTY,
+			DRAIN_TIMEOUT_MS * 1000);
 }
 
 static void pins(const struct uart *u, bool on)

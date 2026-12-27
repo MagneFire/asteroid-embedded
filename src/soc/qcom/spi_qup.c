@@ -131,23 +131,18 @@ static bool set_clock(unsigned qup, uint32_t hz, uint32_t *got)
 			pick = i;
 	uint32_t rcg = GCC_QUP_SPI_CMD_RCGR(qup);
 	writel(readl(GCC_APCS_GPLL_ENA_VOTE) | BIT(0), GCC_APCS_GPLL_ENA_VOTE);
-	for (int i = 0; i < 1000 && !(readl(GCC_GPLL0_STATUS) & chip->gpll0_ready); i++)
-		delay_us(1);
+	reg_wait(GCC_GPLL0_STATUS, chip->gpll0_ready, chip->gpll0_ready, 1000);
 	writel(readl(GCC_BLSP1_AHB_VOTE) | chip->blsp_vote_bit, GCC_BLSP1_AHB_VOTE);
 	writel(rates[pick].m, rcg + RCG_M);
 	writel(rates[pick].n ? ~(rates[pick].n - rates[pick].m) : 0, rcg + RCG_N);
 	writel(rates[pick].n ? ~rates[pick].n : 0, rcg + RCG_D);
 	writel(rates[pick].cfg | (rates[pick].n ? RCG_MODE_DUAL_EDGE : 0), rcg + RCG_CFG);
 	writel(readl(rcg) | RCG_UPDATE, rcg);
-	for (int i = 0; i < 1000 && (readl(rcg) & RCG_UPDATE); i++)
-		delay_us(1);
-	if (readl(rcg) & RCG_UPDATE)
+	if (!reg_wait(rcg, RCG_UPDATE, 0, 1000))
 		return false;
 	writel(readl(GCC_QUP_SPI_CBCR(qup)) | CBCR_ENABLE, GCC_QUP_SPI_CBCR(qup));
-	for (int i = 0; i < 1000 && (readl(GCC_QUP_SPI_CBCR(qup)) & CBCR_OFF); i++)
-		delay_us(1);
 	*got = rates[pick].rate_hz;
-	return !(readl(GCC_QUP_SPI_CBCR(qup)) & CBCR_OFF);
+	return reg_wait(GCC_QUP_SPI_CBCR(qup), CBCR_OFF, 0, 1000);
 }
 
 int spi_init(unsigned qup, const uint8_t pins[3], unsigned func, unsigned mode, uint32_t hz)

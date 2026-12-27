@@ -8,7 +8,7 @@ set(SRCS
   src/civil.c src/log.c src/lib/ramoops.c src/board/drivers.c src/sensors/wants.c src/sensors/service.c
   src/sensors/steps.c src/sensors/floors.c src/sensors/auto_brightness.c src/sensors/orient.c src/input/haptics.c
   src/soc/charge_policy.c src/audio/speaker.c
-  src/lib/libc.c src/lib/delay.c src/lib/fmt.c src/lib/fdt.c src/lib/crc32.c src/ui/ui.c src/ui/stack.c src/ui/rotation.c
+  src/lib/libc.c src/lib/delay.c src/lib/reg.c src/lib/fmt.c src/lib/fdt.c src/lib/crc32.c src/ui/ui.c src/ui/stack.c src/ui/rotation.c
   src/ui/note_list.c
   src/bt/npl.c src/bt/transport.c src/bt/store.c src/bt/gatt.c src/bt/host.c src/bt/adv.c
   src/console/console.c src/console/cmd_system.c src/console/cmd_display.c src/console/cmd_power.c

@@ -265,14 +265,8 @@ static void cmu_save(void)
 
 static void pll_wait(uint32_t con)
 {
-	uint32_t start = time_us();
-	if (!(readl(con) & PLL_ON))
-		return;
-	while (!(readl(con) & PLL_LOCKED))
-		if (time_us() - start > 2000) {
-			log_printf("idle: pll %08lx not locked\n", con);
-			return;
-		}
+	if ((readl(con) & PLL_ON) && !reg_wait(con, PLL_LOCKED, PLL_LOCKED, 2000))
+		log_printf("idle: pll %08lx not locked\n", con);
 }
 
 static void cmu_restore(void)

@@ -209,10 +209,7 @@ static void qup_irq(struct bus *b)
 	} else if (!(op & OP_OUT_SVC) || (op & OP_OUT_NOT_EMPTY)) {
 		return;
 	}
-	uint32_t t0 = time_us();
-	while ((readl(b->base + QUP_I2C_STATUS) & (I2C_WR_BUFFER_FULL | I2C_BUS_ACTIVE)) &&
-	       time_us() - t0 < 500)
-		;
+	reg_wait(b->base + QUP_I2C_STATUS, I2C_WR_BUFFER_FULL | I2C_BUS_ACTIVE, 0, 500);
 	writel(STATE_RESET, b->base + QUP_STATE);
 	finish(b, 0);
 }
@@ -240,11 +237,9 @@ static void clocks_on(unsigned qup)
 	writel(readl(GCC_BLSP1_AHB_VOTE) | chip->blsp_vote_bit, GCC_BLSP1_AHB_VOTE);
 	writel(0, GCC_QUP_I2C_CMD_RCGR(qup) + 4);
 	writel(readl(GCC_QUP_I2C_CMD_RCGR(qup)) | 1, GCC_QUP_I2C_CMD_RCGR(qup));
-	for (int i = 0; i < 1000 && (readl(GCC_QUP_I2C_CMD_RCGR(qup)) & 1); i++)
-		delay_us(1);
+	reg_wait(GCC_QUP_I2C_CMD_RCGR(qup), 1, 0, 1000);
 	writel(readl(GCC_QUP_I2C_CBCR(qup)) | 1, GCC_QUP_I2C_CBCR(qup));
-	for (int i = 0; i < 1000 && (readl(GCC_QUP_I2C_CBCR(qup)) & BIT(31)); i++)
-		delay_us(1);
+	reg_wait(GCC_QUP_I2C_CBCR(qup), BIT(31), 0, 1000);
 }
 
 static void pins_to_qup(const struct bus *b)

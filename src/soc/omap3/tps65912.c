@@ -57,24 +57,15 @@ static uint8_t supply_fast, bus_cfg;
 static volatile bool key_irq;
 static volatile uint32_t key_edge_ms;
 
-static bool spi_wait(uint32_t bit)
-{
-	uint32_t t0 = time_us();
-	while (!(readl(SPI_CHSTAT) & bit))
-		if (time_us() - t0 > 10000)
-			return false;
-	return true;
-}
-
 static int spi_word(uint32_t tx, uint32_t *rx)
 {
 	uint32_t flags = irq_save();
 	int ret = -1;
 	writel(CHCONF | CHCONF_FORCE, SPI_CHCONF);
 	writel(1, SPI_CHCTRL);
-	if (spi_wait(CHSTAT_TXS)) {
+	if (reg_wait(SPI_CHSTAT, CHSTAT_TXS, CHSTAT_TXS, 10000)) {
 		writel(tx, SPI_TX);
-		if (spi_wait(CHSTAT_RXS)) {
+		if (reg_wait(SPI_CHSTAT, CHSTAT_RXS, CHSTAT_RXS, 10000)) {
 			*rx = readl(SPI_RX);
 			ret = 0;
 		}
@@ -241,8 +232,7 @@ bool tps65912_init(void)
 {
 	clock_enable(CM_CORE, CORE_MCSPI1);
 	writel(BIT(1), SPI_SYSCONFIG);
-	for (unsigned i = 0; i < 100000 && !(readl(SPI_SYSSTATUS) & 1); i++)
-		;
+	reg_wait(SPI_SYSSTATUS, 1, 1, 100000);
 	/* Master, one channel, the chip select driven by hand. */
 	writel(1, SPI_MODULCTRL);
 	writel(CHCONF, SPI_CHCONF);

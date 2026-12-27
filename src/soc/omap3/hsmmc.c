@@ -65,20 +65,11 @@ static uint32_t clkd = 240;
 static unsigned bus_width = 1;
 static bool open_drain;
 
-static bool wait_for(uint32_t addr, uint32_t mask, uint32_t want, uint32_t us)
-{
-	uint32_t t0 = time_us();
-	while ((readl(addr) & mask) != want)
-		if (time_us() - t0 > us)
-			return false;
-	return true;
-}
-
 /* The command or the data state machine back to idle after an error. */
 static void lines_reset(uint32_t bits)
 {
 	writel(readl(MMC_SYSCTL) | bits, MMC_SYSCTL);
-	wait_for(MMC_SYSCTL, bits, 0, 20000);
+	reg_wait(MMC_SYSCTL, bits, 0, 20000);
 }
 
 static int fail(const struct emmc_cmd *c, const char *what, uint32_t stat)
@@ -97,7 +88,7 @@ static void power_and_clock(void)
 	writel(readl(MMC_CAPA) | CAPA_1V8, MMC_CAPA);
 	writel(HCTL_1V8, MMC_HCTL);
 	writel(HCTL_1V8 | HCTL_SDBP, MMC_HCTL);
-	wait_for(MMC_HCTL, HCTL_SDBP, HCTL_SDBP, 20000);
+	reg_wait(MMC_HCTL, HCTL_SDBP, HCTL_SDBP, 20000);
 	writel(STAT_SHOWN, MMC_IE);
 	writel(0, MMC_ISE);
 }
@@ -106,7 +97,7 @@ static int clock_set(void)
 {
 	writel(readl(MMC_SYSCTL) & ~SYSCTL_CEN, MMC_SYSCTL);
 	writel(SYSCTL_CLKD(clkd) | SYSCTL_DTO_MAX | SYSCTL_ICE, MMC_SYSCTL);
-	if (!wait_for(MMC_SYSCTL, SYSCTL_ICS, SYSCTL_ICS, 20000))
+	if (!reg_wait(MMC_SYSCTL, SYSCTL_ICS, SYSCTL_ICS, 20000))
 		return -2;
 	writel(readl(MMC_SYSCTL) | SYSCTL_CEN, MMC_SYSCTL);
 	return 0;
@@ -134,7 +125,7 @@ int emmc_host_init(struct emmc_info *card)
 {
 	clock_enable(CM_CORE, CORE_MMC2);
 	writel(SYSCONFIG_RESET, MMC_SYSCONFIG);
-	if (!wait_for(MMC_SYSSTATUS, 1, 1, 100000)) {
+	if (!reg_wait(MMC_SYSSTATUS, 1, 1, 100000)) {
 		log_printf("emmc: host stays in reset\n");
 		return -1;
 	}
@@ -152,7 +143,7 @@ int emmc_host_init(struct emmc_info *card)
 	/* The clocks a card wants before its first command. */
 	writel(readl(MMC_CON) | CON_INIT, MMC_CON);
 	writel(0, MMC_CMD);
-	wait_for(MMC_STAT, STAT_CC, STAT_CC, 20000);
+	reg_wait(MMC_STAT, STAT_CC, STAT_CC, 20000);
 	writel(readl(MMC_CON) & ~CON_INIT, MMC_CON);
 	writel(~0u, MMC_STAT);
 	delay_ms(1);
@@ -163,7 +154,7 @@ static int issue(struct emmc_cmd *c, uint32_t extra)
 {
 	uint32_t busy = PSTATE_CMDI |
 			(c->blocks || (c->flags & 3) == CMD_RESP_48_BUSY ? PSTATE_DATI : 0);
-	if (!wait_for(MMC_PSTATE, busy, 0, 100000)) {
+	if (!reg_wait(MMC_PSTATE, busy, 0, 100000)) {
 		log_printf("emmc: cmd%lu: lines busy %08lx\n", c->index, readl(MMC_PSTATE));
 		lines_reset(SYSCTL_SRC | SYSCTL_SRD);
 		return -1;

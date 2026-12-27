@@ -82,15 +82,6 @@ static const struct reg_bits gates[] = {
 static uint32_t found_gates[ARRAY_SIZE(gates)], found_domains;
 static bool off;
 
-static bool wait_status(uint32_t reg, uint32_t mask, uint32_t want, uint32_t us)
-{
-	uint32_t t0 = time_us();
-	while ((readl(reg) & mask) != want)
-		if (time_us() - t0 > us)
-			return false;
-	return true;
-}
-
 static void rmw(uint32_t reg, uint32_t clr, uint32_t set)
 {
 	uint32_t flags = irq_save();
@@ -109,7 +100,7 @@ void core1_stop(void)
 	uint32_t st = readl(CORE1_STATUS), conf = readl(CORE1_CONFIG);
 	if (st & CORE1_PWR) {
 		writel(conf & ~CORE1_PWR, CORE1_CONFIG);
-		if (!wait_status(CORE1_STATUS, CORE1_PWR, 0, CORE_US))
+		if (!reg_wait(CORE1_STATUS, CORE1_PWR, 0, CORE_US))
 			writel(conf, CORE1_CONFIG);
 	}
 	static bool said;
@@ -125,7 +116,7 @@ void core1_stop(void)
 bool core1_start(void)
 {
 	writel(readl(CORE1_CONFIG) | CORE1_PWR | CORE1_AUTO_WAKE, CORE1_CONFIG);
-	return wait_status(CORE1_STATUS, CORE1_PWR, CORE1_PWR, CORE_US);
+	return reg_wait(CORE1_STATUS, CORE1_PWR, CORE1_PWR, CORE_US);
 }
 
 static bool domain_set(const struct domain *d, bool on)
@@ -137,11 +128,11 @@ static bool domain_set(const struct domain *d, bool on)
 	writel(PD_SC_FEEDBACK, PD_OPTION(d->pmu_reg));
 	uint32_t want = on ? PD_ON : 0;
 	writel(want, PD_CONFIG(d->pmu_reg));
-	if (wait_status(PD_STATUS(d->pmu_reg), PD_ON, want, d->timeout_us))
+	if (reg_wait(PD_STATUS(d->pmu_reg), PD_ON, want, d->timeout_us))
 		return true;
 	if (d->pmu_reg == PD_ISP && !on) {
 		writel(0, ISP_ARM_OPTION);
-		if (wait_status(PD_STATUS(d->pmu_reg), PD_ON, want, PD_US))
+		if (reg_wait(PD_STATUS(d->pmu_reg), PD_ON, want, PD_US))
 			return true;
 	}
 	log_printf("power: %s domain stays at %lx\n", d->name,

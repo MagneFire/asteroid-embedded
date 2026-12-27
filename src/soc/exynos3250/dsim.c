@@ -91,15 +91,6 @@
 
 static bool cmd_lp = true, high_speed;
 
-static bool wait_set(uint32_t reg, uint32_t mask, uint32_t us)
-{
-	uint32_t t0 = time_us();
-	while ((readl(reg) & mask) != mask)
-		if (time_us() - t0 > us)
-			return false;
-	return true;
-}
-
 /* Registers of a block gated or powered down stall the bus. */
 static bool live(void)
 {
@@ -140,7 +131,7 @@ static bool pll_on(void)
 	writel(PLL_LOCK, PLLTMR);
 	writel(readl(CLKCTRL) & ~(CLK_PLL_BYPASS | CLK_BYTE_SRC), CLKCTRL);
 	writel(readl(PLLCTRL) | PLL_EN, PLLCTRL);
-	if (!wait_set(STATUS, STATUS_PLL_STABLE, PLL_US)) {
+	if (!reg_wait(STATUS, STATUS_PLL_STABLE, STATUS_PLL_STABLE, PLL_US)) {
 		log_printf("dsim: PLL not stable, %08lx\n", readl(PLLCTRL));
 		return false;
 	}
@@ -205,9 +196,7 @@ void dsim_stop(void)
 
 static void lane_idle(void)
 {
-	uint32_t t0 = time_us();
-	while (!(readl(STATUS) & STATUS_STOP_D0) && time_us() - t0 < LANE_IDLE_US)
-		;
+	reg_wait(STATUS, STATUS_STOP_D0, STATUS_STOP_D0, LANE_IDLE_US);
 }
 
 void dsim_frame_begin(void)
@@ -218,7 +207,7 @@ void dsim_frame_begin(void)
 
 bool dsim_frame_sent(uint32_t timeout_us)
 {
-	if (!live() || !wait_set(INTSRC, INT_FRAME_DONE, timeout_us))
+	if (!live() || !reg_wait(INTSRC, INT_FRAME_DONE, INT_FRAME_DONE, timeout_us))
 		return false;
 	lane_idle();
 	return true;
@@ -226,7 +215,7 @@ bool dsim_frame_sent(uint32_t timeout_us)
 
 static int header(uint32_t h)
 {
-	if (!wait_set(FIFOCTRL, FIFO_HEADER_EMPTY, HEADER_US))
+	if (!reg_wait(FIFOCTRL, FIFO_HEADER_EMPTY, FIFO_HEADER_EMPTY, HEADER_US))
 		return -1;
 	writel(h, PKTHDR);
 	return 0;
@@ -235,8 +224,8 @@ static int header(uint32_t h)
 /* Only a packet with a payload sets the FIFO's empty interrupt. */
 static bool sent(bool payload)
 {
-	return payload ? wait_set(INTSRC, INT_SFR_FIFO_EMPTY, TRANSFER_US) :
-			 wait_set(FIFOCTRL, FIFO_HEADER_EMPTY, TRANSFER_US);
+	return payload ? reg_wait(INTSRC, INT_SFR_FIFO_EMPTY, INT_SFR_FIFO_EMPTY, TRANSFER_US) :
+			 reg_wait(FIFOCTRL, FIFO_HEADER_EMPTY, FIFO_HEADER_EMPTY, TRANSFER_US);
 }
 
 int dsim_write(const uint8_t *d, unsigned n)
@@ -283,7 +272,7 @@ int dsim_read(uint8_t cmd, uint8_t *buf, unsigned n)
 	int ret = -1;
 	if (!header(dsim_header(DSI_MAX_RETURN, (uint8_t)n, 0)) &&
 	    !header(dsim_header(DSI_DCS_READ, cmd, 0)) &&
-	    wait_set(INTSRC, INT_RX_DONE, TRANSFER_US))
+	    reg_wait(INTSRC, INT_RX_DONE, INT_RX_DONE, TRANSFER_US))
 		ret = dsim_rx_parse(words, rx_drain(words, ARRAY_SIZE(words)), buf, n);
 	writel(INT_RX_DONE, INTSRC);
 	dsim_cmd_lp(was_lp);

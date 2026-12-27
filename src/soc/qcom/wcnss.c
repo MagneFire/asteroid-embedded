@@ -233,15 +233,6 @@ static volatile void *smem_get(unsigned id, int host, uint32_t *size)
 	return (volatile uint8_t *)(uintptr_t)chip->smem + l.offset;
 }
 
-static bool wait_clear(uint32_t addr, uint32_t bits, uint32_t us)
-{
-	uint32_t t0 = time_us();
-	while (readl(addr) & bits)
-		if (time_us() - t0 > us)
-			return false;
-	return true;
-}
-
 static int supply_on(const struct supply *s)
 {
 	if (s->type == RPM_LDOA)
@@ -280,11 +271,11 @@ static bool crypto_clocks(bool on)
 	}
 	writel(CRYPTO_80MHZ, CRYPTO_CFG_RCGR);
 	writel(readl(CRYPTO_CMD_RCGR) | 1, CRYPTO_CMD_RCGR);
-	if (!wait_clear(CRYPTO_CMD_RCGR, 1, 1000))
+	if (!reg_wait(CRYPTO_CMD_RCGR, 1, 0, 1000))
 		return false;
 	ours.crypto_votes |= CRYPTO_VOTES & ~v;
 	writel(v | CRYPTO_VOTES, BRANCH_ENA_VOTE);
-	return wait_clear(CRYPTO_CBCR, CBCR_OFF, 1000);
+	return reg_wait(CRYPTO_CBCR, CBCR_OFF, 0, 1000);
 }
 
 /* The supplies in the vendor's order, the core's then the RF chip's, and
@@ -310,7 +301,7 @@ static bool power_on(void)
 static bool iris_reset(uint32_t reg)
 {
 	writel(reg | CFG_IRIS_RESET, PMU_CFG);
-	bool done = wait_clear(PMU_CFG, CFG_IRIS_RESET_STS, 10000);
+	bool done = reg_wait(PMU_CFG, CFG_IRIS_RESET_STS, 0, 10000);
 	writel(reg & ~CFG_IRIS_RESET, PMU_CFG);
 	return done;
 }
@@ -344,7 +335,7 @@ static bool xo_setup(void)
 	bool valid = false;
 	for (unsigned i = 0; i < 6 && !valid; i++) {
 		writel(reg | CFG_XO_READ, PMU_CFG);
-		bool read = wait_clear(PMU_CFG, CFG_XO_READ_STS, 10000);
+		bool read = reg_wait(PMU_CFG, CFG_XO_READ_STS, 0, 10000);
 		iris = readl(IRIS_READ);
 		valid = read && iris_valid(iris);
 		writel(reg, PMU_CFG);
@@ -358,7 +349,7 @@ static bool xo_setup(void)
 	writel(reg, PMU_CFG);
 	stuck += !iris_reset(reg);
 	writel(reg | CFG_XO_CFG, PMU_CFG);
-	bool done = wait_clear(PMU_CFG, CFG_XO_CFG_STS, 100000);
+	bool done = reg_wait(PMU_CFG, CFG_XO_CFG_STS, 0, 100000);
 	writel(reg & ~(CFG_BUS_MUX_TOP | CFG_XO_CFG), PMU_CFG);
 	int rf = 0;
 	if (!(iris >> 30 == 0 && valid)) {
