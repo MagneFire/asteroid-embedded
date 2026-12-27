@@ -54,45 +54,48 @@ int main(void)
 	CHECK(mxt_parse(two, 3, &m) && m.t9_first_id == 5);
 
 	CHECK(mxt_parse(table, 4, &m));
+	m.wide_x = m.wide_y = true;
 	struct mxt_touch t;
 	uint8_t down[] = { 2, 0xc0, 0x12, 0x34, 0x56, 0x10, 0x20, 0 };
-	CHECK(mxt_decode(&m, down, true, true, &t));
+	CHECK(mxt_decode(&m, down, &t));
 	CHECK(t.finger == 0 && t.down && t.x == 0x125 && t.y == 0x346);
-	CHECK(mxt_decode(&m, down, false, false, &t));
+	m.wide_x = m.wide_y = false;
+	CHECK(mxt_decode(&m, down, &t));
 	CHECK(t.x == 0x125 >> 2 && t.y == 0x346 >> 2);
+	m.wide_x = m.wide_y = true;
 
 	uint8_t second[] = { 3, 0x90, 0, 0, 0, 0, 0, 0 };
-	CHECK(mxt_decode(&m, second, true, true, &t) && t.finger == 1);
+	CHECK(mxt_decode(&m, second, &t) && t.finger == 1);
 
 	uint8_t up[] = { 2, 0x20, 0, 0, 0, 0, 0, 0 };
-	CHECK(mxt_decode(&m, up, true, true, &t) && !t.down);
+	CHECK(mxt_decode(&m, up, &t) && !t.down);
 	uint8_t suppressed[] = { 2, 0x02, 0, 0, 0, 0, 0, 0 };
-	CHECK(mxt_decode(&m, suppressed, true, true, &t) && !t.down);
+	CHECK(mxt_decode(&m, suppressed, &t) && !t.down);
 
 	/* Down needs DETECT; a move on its own says nothing is there. */
 	uint8_t moved[] = { 2, 0x90, 0, 0, 0, 0, 0, 0 };
-	CHECK(mxt_decode(&m, moved, true, true, &t) && t.down);
+	CHECK(mxt_decode(&m, moved, &t) && t.down);
 	uint8_t undetected[] = { 2, 0x10, 0, 0, 0, 0, 0, 0 };
-	CHECK(mxt_decode(&m, undetected, true, true, &t) && !t.down);
+	CHECK(mxt_decode(&m, undetected, &t) && !t.down);
 	uint8_t no_status[] = { 2, 0x00, 0, 0, 0, 0, 0, 0 };
-	CHECK(mxt_decode(&m, no_status, true, true, &t) && !t.down);
+	CHECK(mxt_decode(&m, no_status, &t) && !t.down);
 	/* A tap within one scan: press and release together. */
 	uint8_t tap[] = { 2, 0x60, 0x12, 0x34, 0x56, 0, 0, 0 };
-	CHECK(mxt_decode(&m, tap, true, true, &t) && !t.down && t.tap && t.x == 0x125);
-	CHECK(mxt_decode(&m, up, true, true, &t) && !t.tap);
+	CHECK(mxt_decode(&m, tap, &t) && !t.down && t.tap && t.x == 0x125);
+	CHECK(mxt_decode(&m, up, &t) && !t.tap);
 	uint8_t tap_suppressed[] = { 2, 0x62, 0, 0, 0, 0, 0, 0 };
-	CHECK(mxt_decode(&m, tap_suppressed, true, true, &t) && !t.tap);
-	CHECK(mxt_decode(&m, down, true, true, &t) && !t.tap);
+	CHECK(mxt_decode(&m, tap_suppressed, &t) && !t.tap);
+	CHECK(mxt_decode(&m, down, &t) && !t.tap);
 	uint8_t detected_up[] = { 2, 0xa0, 0, 0, 0, 0, 0, 0 };
-	CHECK(mxt_decode(&m, detected_up, true, true, &t) && !t.down);
+	CHECK(mxt_decode(&m, detected_up, &t) && !t.down);
 	uint8_t detected_suppressed[] = { 2, 0x82, 0, 0, 0, 0, 0, 0 };
-	CHECK(mxt_decode(&m, detected_suppressed, true, true, &t) && !t.down);
+	CHECK(mxt_decode(&m, detected_suppressed, &t) && !t.down);
 
 	/* Other objects' messages are not touches. */
 	uint8_t other[] = { 1, 0, 0, 0, 0, 0, 0, 0 };
-	CHECK(!mxt_decode(&m, other, true, true, &t));
+	CHECK(!mxt_decode(&m, other, &t));
 	uint8_t past[] = { 12, 0xc0, 0, 0, 0, 0, 0, 0 };
-	CHECK(!mxt_decode(&m, past, true, true, &t));
+	CHECK(!mxt_decode(&m, past, &t));
 
 	CHECK(mxt_is_wide(0x04) && mxt_is_wide(0x0f) && !mxt_is_wide(0x03));
 
@@ -111,16 +114,16 @@ int main(void)
 	CHECK(!m.t9_ids && m.t100_addr == 0x120 && m.t100_size == 60 && m.t100_first_id == 4 &&
 	      m.t100_ids == 2);
 	uint8_t t100_down[] = { 4, 0x94, 0x67, 0x01, 0x2c, 0x00, 0, 0 };
-	CHECK(mxt_decode(&m, t100_down, false, false, &t) && t.finger == 0 && t.down && !t.tap &&
-	      t.x == 359 && t.y == 44);
+	CHECK(mxt_decode(&m, t100_down, &t) && t.finger == 0 && t.down && !t.tap && t.x == 359 &&
+	      t.y == 44);
 	uint8_t t100_move[] = { 5, 0x91, 0, 0, 0, 0, 0, 0 };
-	CHECK(mxt_decode(&m, t100_move, false, false, &t) && t.finger == 1 && t.down);
+	CHECK(mxt_decode(&m, t100_move, &t) && t.finger == 1 && t.down);
 	uint8_t t100_up[] = { 4, 0x15, 0, 0, 0, 0, 0, 0 };
-	CHECK(mxt_decode(&m, t100_up, false, false, &t) && !t.down);
+	CHECK(mxt_decode(&m, t100_up, &t) && !t.down);
 	uint8_t t100_suppressed[] = { 4, 0x93, 0, 0, 0, 0, 0, 0 };
-	CHECK(mxt_decode(&m, t100_suppressed, false, false, &t) && !t.down);
+	CHECK(mxt_decode(&m, t100_suppressed, &t) && !t.down);
 	uint8_t t100_status[] = { 2, 0x80, 0, 0, 0, 0, 0, 0 };
-	CHECK(!mxt_decode(&m, t100_status, false, false, &t));
+	CHECK(!mxt_decode(&m, t100_status, &t));
 	/* A palm is a T100 touch of its own type. */
 	uint8_t t100_palm[] = { 4, 0xe1, 0, 0, 0, 0, 0, 0 };
 	CHECK(mxt_is_palm(&m, t100_palm) && !mxt_is_palm(&m, t100_down));

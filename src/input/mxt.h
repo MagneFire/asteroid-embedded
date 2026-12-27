@@ -37,6 +37,8 @@ struct mxt_map {
 	uint8_t t9_size;
 	uint8_t t9_first_id; /* report id of the first finger */
 	uint8_t t9_ids;
+	/* Set after mxt_parse, from the T9's range: 12 bits instead of 10. */
+	bool wide_x, wide_y;
 	/* A T100 instead of a T9: its first two report ids are the
 	 * screen's, the fingers' follow. */
 	uint16_t t100_addr;
@@ -60,10 +62,9 @@ bool mxt_parse(uint8_t *table, unsigned count, struct mxt_map *map);
 /* Whether the x (or y) range bytes of T9 ask for 12 bits. */
 bool mxt_is_wide(uint8_t range_hi);
 /* Decodes a message, false if it is not a touch. x and y are in the
- * chip's range: for T9 12 or 10 bits as wide_x and wide_y say, for T100
+ * chip's range: for T9 12 or 10 bits as the map says, for T100
  * 16 bits. */
-bool mxt_decode(const struct mxt_map *map, const uint8_t *msg, bool wide_x, bool wide_y,
-		struct mxt_touch *touch);
+bool mxt_decode(const struct mxt_map *map, const uint8_t *msg, struct mxt_touch *touch);
 /* Whether a message says touch suppression, a palm, has just started,
  * or a T100 finger turned out to be one. */
 bool mxt_is_palm(const struct mxt_map *map, const uint8_t *msg);

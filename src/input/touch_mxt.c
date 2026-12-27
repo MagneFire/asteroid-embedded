@@ -36,7 +36,7 @@ static struct touch_queue queue;
 static struct mxt_map map;
 static uint8_t msg[MSG_MAX], msg_ptr[2];
 static unsigned max_x = 1023, max_y = 1023;
-static bool wide_x, wide_y, was_down;
+static bool was_down;
 static int last_x, last_y;
 static uint32_t attentions, errors;
 static volatile bool configuring, retry;
@@ -91,7 +91,7 @@ static void message_done(int err, void *ctx)
 		struct touch t = { TOUCH_PALM, last_x, last_y, false, time_ms() };
 		was_down = false;
 		touch_queue_push(&queue, &t);
-	} else if (msg[0] != 0xff && mxt_decode(&map, msg, wide_x, wide_y, &m) && !m.finger) {
+	} else if (msg[0] != 0xff && mxt_decode(&map, msg, &m) && !m.finger) {
 		struct touch t = { m.down ? (was_down ? TOUCH_MOVE : TOUCH_DOWN) : TOUCH_UP, last_x,
 				   last_y, m.down, time_ms() };
 		if (m.down || (m.tap && !was_down)) {
@@ -187,8 +187,8 @@ static bool mxt_init(void)
 		/* Before the 21st byte of T9 there is no range and 10 bits. */
 	} else if (map.t9_size > T9_RANGE + 3 &&
 		   !rd((uint16_t)(map.t9_addr + T9_RANGE), range, 4)) {
-		wide_x = mxt_is_wide(range[1]);
-		wide_y = mxt_is_wide(range[3]);
+		map.wide_x = mxt_is_wide(range[1]);
+		map.wide_y = mxt_is_wide(range[3]);
 		max_x = (unsigned)(range[0] | range[1] << 8);
 		max_y = (unsigned)(range[2] | range[3] << 8);
 	}

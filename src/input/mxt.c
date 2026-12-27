@@ -204,29 +204,29 @@ bool mxt_is_wide(uint8_t range_hi)
 	return range_hi >= T9_WIDE_MIN;
 }
 
-bool mxt_decode(const struct mxt_map *m, const uint8_t *msg, bool wide_x, bool wide_y,
-		struct mxt_touch *t)
+bool mxt_decode(const struct mxt_map *map, const uint8_t *msg, struct mxt_touch *touch)
 {
-	if (t100_finger(m, msg[0])) {
+	if (t100_finger(map, msg[0])) {
 		unsigned event = msg[1] & T100_EVENT;
-		t->finger = (uint8_t)(msg[0] - m->t100_first_id);
-		t->down = (msg[1] & T100_DETECT) && event != T100_RELEASE && event != T100_SUPPRESS;
-		t->tap = false;
-		t->x = (uint16_t)(msg[2] | msg[3] << 8);
-		t->y = (uint16_t)(msg[4] | msg[5] << 8);
+		touch->finger = (uint8_t)(msg[0] - map->t100_first_id);
+		touch->down = (msg[1] & T100_DETECT) && event != T100_RELEASE &&
+			      event != T100_SUPPRESS;
+		touch->tap = false;
+		touch->x = (uint16_t)(msg[2] | msg[3] << 8);
+		touch->y = (uint16_t)(msg[4] | msg[5] << 8);
 		return true;
 	}
-	if (!m->t9_ids || msg[0] < m->t9_first_id || msg[0] >= m->t9_first_id + m->t9_ids)
+	if (!map->t9_ids || msg[0] < map->t9_first_id || msg[0] >= map->t9_first_id + map->t9_ids)
 		return false;
-	t->finger = (uint8_t)(msg[0] - m->t9_first_id);
-	t->down = (msg[1] & T9_DETECT) && !(msg[1] & (T9_RELEASE | T9_SUPPRESS));
+	touch->finger = (uint8_t)(msg[0] - map->t9_first_id);
+	touch->down = (msg[1] & T9_DETECT) && !(msg[1] & (T9_RELEASE | T9_SUPPRESS));
 	/* A tap shorter than a scan comes as one press and release. */
-	t->tap = (msg[1] & (T9_PRESS | T9_RELEASE | T9_SUPPRESS)) == (T9_PRESS | T9_RELEASE);
-	t->x = (uint16_t)(msg[2] << 4 | msg[4] >> 4);
-	t->y = (uint16_t)(msg[3] << 4 | (msg[4] & 0x0f));
-	if (!wide_x)
-		t->x >>= 2;
-	if (!wide_y)
-		t->y >>= 2;
+	touch->tap = (msg[1] & (T9_PRESS | T9_RELEASE | T9_SUPPRESS)) == (T9_PRESS | T9_RELEASE);
+	touch->x = (uint16_t)(msg[2] << 4 | msg[4] >> 4);
+	touch->y = (uint16_t)(msg[3] << 4 | (msg[4] & 0x0f));
+	if (!map->wide_x)
+		touch->x >>= 2;
+	if (!map->wide_y)
+		touch->y >>= 2;
 	return true;
 }
