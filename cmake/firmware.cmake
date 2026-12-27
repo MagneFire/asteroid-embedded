@@ -232,6 +232,24 @@ endif()
 set_source_files_properties(src/storage/update.c PROPERTIES COMPILE_DEFINITIONS
   "BOOT_KERNEL_ADDR=${BOOT_KERNEL_ADDR};BOOT_RAMDISK_ADDR=${BOOT_RAMDISK_ADDR};BOOT_SECOND_ADDR=${BOOT_SECOND_ADDR};BOOT_TAGS_ADDR=${BOOT_TAGS_ADDR};BOOT_KERNEL_MAX=${BOOT_KERNEL_MAX};BOOT_ZERO_PAGE=${BOOT_ZERO_PAGE}")
 
+# An image for one watch, with its tree behind the firmware and an empty ramdisk. The other arguments
+# go to mkbootimg.
+function(boot_image watch)
+  add_custom_command(OUTPUT asteroid-tree.bin
+    COMMAND ${PYTHON} ${CMAKE_SOURCE_DIR}/tools/appenddtb.py -o asteroid-tree.bin asteroid.bin ${watch}.dtb
+    DEPENDS ${B}/asteroid.bin ${B}/${watch}.dtb tools/appenddtb.py
+    VERBATIM)
+  add_custom_command(OUTPUT ramdisk.bin
+    COMMAND dd if=/dev/zero of=ramdisk.bin bs=512 count=1 status=none
+    VERBATIM)
+  add_custom_command(OUTPUT asteroid.img
+    COMMAND ${PYTHON} ${CMAKE_SOURCE_DIR}/tools/mkbootimg.py --kernel asteroid-tree.bin --ramdisk ramdisk.bin
+            --cmdline androidboot.hardware=${watch} ${ARGN} -o asteroid.img
+    DEPENDS ${B}/asteroid-tree.bin ${B}/ramdisk.bin tools/mkbootimg.py
+    VERBATIM)
+  add_custom_target(image ALL DEPENDS ${B}/asteroid.img)
+endfunction()
+
 if(SOC STREQUAL qcom)
   # One image for every watch. Bootloaders that read the table use it, and ignore what follows the
   # firmware. smelt's own images have no table and the tree behind the kernel, so that is there
@@ -254,36 +272,12 @@ elseif(SOC STREQUAL omap3)
   # The bootloader takes its tree from behind the image, as it does with the vendor's kernels, and
   # picks it by the hardware revision the tree names. Its own images all have a ramdisk, so this
   # one has one too, with nothing in it.
-  add_custom_command(OUTPUT asteroid-tree.bin
-    COMMAND ${PYTHON} ${CMAKE_SOURCE_DIR}/tools/appenddtb.py -o asteroid-tree.bin asteroid.bin minnow.dtb
-    DEPENDS ${B}/asteroid.bin ${B}/minnow.dtb tools/appenddtb.py
-    VERBATIM)
-  add_custom_command(OUTPUT ramdisk.bin
-    COMMAND dd if=/dev/zero of=ramdisk.bin bs=512 count=1 status=none
-    VERBATIM)
-  add_custom_command(OUTPUT asteroid.img
-    COMMAND ${PYTHON} ${CMAKE_SOURCE_DIR}/tools/mkbootimg.py --kernel asteroid-tree.bin --ramdisk ramdisk.bin
-            --cmdline androidboot.hardware=minnow -o asteroid.img
-    DEPENDS ${B}/asteroid-tree.bin ${B}/ramdisk.bin tools/mkbootimg.py
-    VERBATIM)
-  add_custom_target(image ALL DEPENDS ${B}/asteroid.img)
+  boot_image(minnow)
 elseif(SOC STREQUAL bcm23550)
   # u-boot's fastboot boot requires the appended tree at kernel + *(u32 *)(kernel + 0x2c) and
   # loads boot's tree to second_addr before polling USB; 0x85f00000 matches stock.
-  add_custom_command(OUTPUT asteroid-tree.bin
-    COMMAND ${PYTHON} ${CMAKE_SOURCE_DIR}/tools/appenddtb.py -o asteroid-tree.bin asteroid.bin tetra.dtb
-    DEPENDS ${B}/asteroid.bin ${B}/tetra.dtb tools/appenddtb.py
-    VERBATIM)
-  add_custom_command(OUTPUT ramdisk.bin
-    COMMAND dd if=/dev/zero of=ramdisk.bin bs=512 count=1 status=none
-    VERBATIM)
-  add_custom_command(OUTPUT asteroid.img
-    COMMAND ${PYTHON} ${CMAKE_SOURCE_DIR}/tools/mkbootimg.py --kernel asteroid-tree.bin --ramdisk ramdisk.bin
-            --kernel-addr 0x82008000 --ramdisk-addr 0x83000000 --second-addr 0x85f00000
-            --tags-addr 0x82000100 --cmdline androidboot.hardware=tetra --empty-page -o asteroid.img
-    DEPENDS ${B}/asteroid-tree.bin ${B}/ramdisk.bin tools/mkbootimg.py
-    VERBATIM)
-  add_custom_target(image ALL DEPENDS ${B}/asteroid.img)
+  boot_image(tetra --kernel-addr 0x82008000 --ramdisk-addr 0x83000000 --second-addr 0x85f00000
+             --tags-addr 0x82000100 --empty-page)
 elseif(SOC STREQUAL exynos3250)
   # u-boot refuses to copy a kernel from 8 MiB up; with this load address it runs in place.
   add_custom_command(OUTPUT asteroid.img
