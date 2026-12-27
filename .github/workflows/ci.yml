@@ -162,6 +162,6 @@ jobs:
           path: |
             build/${{ matrix.soc }}/${{ matrix.image }}
             build/${{ matrix.soc }}/asteroid.elf
-            build/${{ matrix.soc }}/asteroid.map
+            ${{ matrix.soc == 'apollo3' && 'build/apollo3/asteroid.map' || '' }}
           if-no-files-found: error
           retention-days: 14
