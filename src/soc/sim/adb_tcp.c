@@ -185,7 +185,7 @@ void usb_poll(void)
 	settle();
 }
 
-void usb_cable(bool present, bool edge)
+void usb_cable(bool present)
 {
 }
 

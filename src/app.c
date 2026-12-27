@@ -203,7 +203,7 @@ static bool notify_run(uint32_t now)
 /* Only a cable plugged in raises an interrupt. */
 static bool cable_run(uint32_t now)
 {
-	usb_cable(batt_is_on_usb(), false);
+	usb_cable(batt_is_on_usb());
 	sched_after(&cable_task, now, 1000);
 	return false;
 }
@@ -637,7 +637,8 @@ void app_cable(uint32_t now)
 		power_set_cinema(false);
 	if (irq && cable) {
 		log_printf(plugged ? "usb: cable seen again\n" : "usb: cable plugged in\n");
-		usb_cable(batt_is_on_usb(), true);
+		usb_retry_soon();
+		usb_cable(batt_is_on_usb());
 	}
 	if (power_policy_cable(&plugged,
 			       &(const struct cable_input){ .irq = irq, .cable = cable })) {

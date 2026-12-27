@@ -458,7 +458,7 @@ out:
 #define RETRY_MS 5000
 static uint32_t gone_t, retry_t;
 
-void usb_cable(bool present, bool edge)
+void usb_cable(bool present)
 {
 	uint32_t now = time_ms();
 	if (!usb_down && dcd_stuck())
@@ -478,8 +478,6 @@ void usb_cable(bool present, bool edge)
 		return;
 	}
 	gone_t = 0;
-	if (edge)
-		retry_t = 0;
 	if (usb_down && (!retry_t || now - retry_t >= RETRY_MS))
 		retry_t = usb_restore() ? 0 : now | 1;
 }

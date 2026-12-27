@@ -16,7 +16,7 @@ void usb_init(const char *serialno)
 	companion_init();
 }
 
-void usb_cable(bool present, bool edge)
+void usb_cable(bool present)
 {
 }
 
