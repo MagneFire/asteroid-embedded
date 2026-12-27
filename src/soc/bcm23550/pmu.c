@@ -739,7 +739,7 @@ void power_key_irq_init(void)
 	refresh_key();
 }
 
-bool power_key_irq(uint32_t *edge_ms)
+bool power_take_key_irq(uint32_t *edge_ms)
 {
 	if (irq_waiting())
 		bcmpmu_poll_irqs();
@@ -765,7 +765,7 @@ void bcmpmu_vbus_irq_init(void)
 		log_printf("pmu: VBUS IRQ setup failed\n");
 }
 
-bool bcmpmu_vbus_irq(void)
+bool bcmpmu_take_vbus_irq(void)
 {
 	if (irq_waiting())
 		bcmpmu_poll_irqs();
@@ -784,9 +784,9 @@ void vbus_irq_init(void)
 	bcmpmu_vbus_irq_init();
 }
 
-bool vbus_irq(void)
+bool vbus_take_irq(void)
 {
-	return bcmpmu_vbus_irq();
+	return bcmpmu_take_vbus_irq();
 }
 
 void bcmpmu_set_charger_cb(void (*fn)(uint8_t, uint8_t, uint8_t, uint8_t))

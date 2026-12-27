@@ -40,7 +40,7 @@ bool display_rest(void);
 void display_active(void);
 /* Without a frame buffer: true once after the panel lost its picture, as
  * it does when turned off, so that the next draw is of all of it. */
-bool display_lost(void);
+bool display_take_lost(void);
 /* The application processor takes the panel: it is handed over as the AP
  * expects it, its lines let go of, and nothing here drives it until
  * display_reclaim. */

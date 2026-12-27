@@ -65,7 +65,7 @@ void power_key_irq_init(void)
 {
 }
 
-bool power_key_irq(uint32_t *edge_ms)
+bool power_take_key_irq(uint32_t *edge_ms)
 {
 	if (!key_edge)
 		return false;
@@ -221,7 +221,7 @@ static const struct battery_driver battery_sim = {
 	.charging = sb_charging,
 	.cable = sb_cable,
 	.usb = sb_cable,
-	.cable_irq = sb_cable_irq,
+	.take_cable_irq = sb_cable_irq,
 	.voltage_mv = sb_mv,
 	.current_ua = sb_ua,
 	.avg_ua = sb_ua,

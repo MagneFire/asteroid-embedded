@@ -57,9 +57,9 @@ static const char *root_on(void)
 	static char text[24];
 	text[0] = 0;
 #ifdef SOC_ROOT_ON
-	uint32_t t = cpu_idle_root_on();
-	if (t != UINT32_MAX)
-		snprintf(text, sizeof text, ", root on %lu.%lu%%", t / 10, t % 10);
+	uint32_t share = cpu_idle_take_root_share();
+	if (share != UINT32_MAX)
+		snprintf(text, sizeof text, ", root on %lu.%lu%%", share / 10, share % 10);
 #endif
 	return text;
 }
@@ -94,7 +94,7 @@ void stats_poll(uint32_t now, bool awake)
 	if (awake && now - last >= 1000) {
 		last = now;
 #ifdef SOC_ROOT_ON
-		cpu_idle_root_on(); /* the asleep line counts the asleep stretch only */
+		cpu_idle_take_root_share(); /* the asleep line counts the asleep stretch only */
 #endif
 #ifdef SOC_IDLE_TEXT
 		char deep[128];

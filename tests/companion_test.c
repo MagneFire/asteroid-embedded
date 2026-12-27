@@ -510,7 +510,7 @@ void power_key2_watch(bool on)
 	key2_watched = on;
 }
 
-bool power_key2_irq(void)
+bool power_take_key2_irq(void)
 {
 	bool pressed = key2_edge;
 	key2_edge = false;

@@ -753,7 +753,7 @@ static bool pm660_cable(void)
 
 static bool pm660_cable_irq(void)
 {
-	bool fired = vbus_irq();
+	bool fired = vbus_take_irq();
 	if (fired)
 		pm660_poll();
 	bool changed = cable != cable_told;
@@ -880,7 +880,7 @@ const struct battery_driver battery_pm660 = {
 	.cable = pm660_cable,
 	.usb = pm660_cable,
 	.cable_irq_init = vbus_irq_init,
-	.cable_irq = pm660_cable_irq,
+	.take_cable_irq = pm660_cable_irq,
 	.asleep = pm660_asleep,
 	.voltage_mv = pm660_mv,
 	.current_ua = pm660_ua,

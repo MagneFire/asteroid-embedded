@@ -65,7 +65,7 @@ void power_key2_watch(bool on)
 		key2_edge = false;
 }
 
-bool power_key2_irq(void)
+bool power_take_key2_irq(void)
 {
 	if (!key2_edge)
 		return false;
@@ -73,7 +73,7 @@ bool power_key2_irq(void)
 	return true;
 }
 
-bool power_key_irq(uint32_t *edge_ms)
+bool power_take_key_irq(uint32_t *edge_ms)
 {
 	if (!key_edge)
 		return false;
@@ -184,7 +184,7 @@ const struct battery_driver battery_adc = {
 	.cable = no,
 	.usb = no,
 	.cable_irq_init = nothing,
-	.cable_irq = no,
+	.take_cable_irq = no,
 	.voltage_mv = adc_mv,
 	.current_ua = no_current,
 	.avg_ua = no_current,

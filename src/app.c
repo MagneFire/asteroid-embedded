@@ -628,7 +628,7 @@ void app_pass(uint32_t now, uint32_t us, const char *part, uint32_t woke_ms)
 void app_cable(uint32_t now)
 {
 	static bool plugged, attached;
-	bool irq = batt_cable_irq(), cable = batt_cable();
+	bool irq = batt_take_cable_irq(), cable = batt_cable();
 	power_nightstand_step(cable, now);
 	if (power_policy_attached(&attached, cable || batt_charging()))
 		power_cinema_set(false);

@@ -275,7 +275,7 @@ struct light_driver {
 
 /* What feeds the battery and how full it is: the charger's setup and
  * upkeep, the state of charge in percent, whether it is charging,
- * whether a cable is in (a plugged-in interrupt comes with cable_irq),
+ * whether a cable is in (a plugged-in interrupt comes with take_cable_irq),
  * whether that means USB if it does not always, the cell's voltage and current (positive while discharging, the
  * average since the previous call) and a line for the log. */
 struct battery_driver {
@@ -287,7 +287,7 @@ struct battery_driver {
 	bool (*cable)(void);
 	bool (*usb)(void);
 	void (*cable_irq_init)(void);
-	bool (*cable_irq)(void);
+	bool (*take_cable_irq)(void);
 	void (*asleep)(bool asleep);
 	uint32_t (*voltage_mv)(void);
 	int32_t (*current_ua)(void);

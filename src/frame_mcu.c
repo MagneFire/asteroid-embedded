@@ -79,7 +79,7 @@ void frame_draw(uint32_t now)
 		b.page = stack_page(&b.pages, &b.next);
 		bool fast = burst_draw_begin();
 		drawn = flatmesh_mcu_draw(modal ? UI_PANEL_OVERLAY : stack_panel(), &b,
-					  display_lost());
+					  display_take_lost());
 		uint32_t us = time_us() - t0;
 		burst_draw_end(drawn, fast, us);
 		if (drawn) {
@@ -115,7 +115,7 @@ void frame_ambient(int dx, int dy)
 			      .pending = stack_waiting(),
 			      .dx = dx,
 			      .dy = dy };
-	flatmesh_mcu_draw(UI_PANEL_FACE, &b, display_lost());
+	flatmesh_mcu_draw(UI_PANEL_FACE, &b, display_take_lost());
 }
 
 void frame_log(void)

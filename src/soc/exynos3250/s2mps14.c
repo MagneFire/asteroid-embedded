@@ -365,7 +365,7 @@ void power_key_irq_init(void)
 	wake_pin(pin, true, false);
 }
 
-bool power_key_irq(uint32_t *edge_ms)
+bool power_take_key_irq(uint32_t *edge_ms)
 {
 	if (!key_edge)
 		return false;

@@ -189,7 +189,7 @@ void display_active(void)
 {
 }
 
-bool display_lost(void)
+bool display_take_lost(void)
 {
 	if (!panel_on || !lost)
 		return false;

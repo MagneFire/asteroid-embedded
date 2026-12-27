@@ -613,7 +613,7 @@ static bool gauge_cable_irq(void)
 {
 	bool fired = dock_plugged;
 	dock_plugged = false;
-	return vbus_irq() || fired;
+	return vbus_take_irq() || fired;
 }
 
 static uint32_t gauge_mv(void)
@@ -665,7 +665,7 @@ const struct battery_driver battery_max17050 = {
 	.cable = gauge_cable,
 	.usb = gauge_usb,
 	.cable_irq_init = gauge_cable_irq_init,
-	.cable_irq = gauge_cable_irq,
+	.take_cable_irq = gauge_cable_irq,
 	.voltage_mv = gauge_mv,
 	.current_ua = gauge_ua,
 	.avg_ua = gauge_avg_ua,

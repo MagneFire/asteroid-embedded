@@ -867,7 +867,7 @@ void display_wait_idle(void)
 	frame_wait();
 }
 
-bool display_lost(void)
+bool display_take_lost(void)
 {
 	return false;
 }

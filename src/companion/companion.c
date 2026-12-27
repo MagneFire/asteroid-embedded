@@ -509,7 +509,7 @@ static void hold_poll(uint32_t now, bool ap_off)
 		power_key2_watch(hold_watched = ap_off);
 		hold_end();
 	}
-	bool pressed = power_key2_irq(), down = ap_off && power_key2();
+	bool pressed = power_take_key2_irq(), down = ap_off && power_key2();
 	if (!down || pressed)
 		hold_refused = false;
 	if (down && !holding && !hold_refused && ios_host_up()) {

@@ -261,7 +261,7 @@ static void max77836_chg_cable_irq_init(void)
 
 static bool max77836_chg_cable_irq(void)
 {
-	if (vbus_irq() && ready)
+	if (vbus_take_irq() && ready)
 		max77836_chg_poll();
 	bool changed = cable_now != cable_told;
 	cable_told = cable_now;
@@ -314,7 +314,7 @@ const struct battery_driver battery_max77836 = {
 	.cable = max77836_chg_cable,
 	.usb = max77836_chg_usb,
 	.cable_irq_init = max77836_chg_cable_irq_init,
-	.cable_irq = max77836_chg_cable_irq,
+	.take_cable_irq = max77836_chg_cable_irq,
 	.voltage_mv = max77836_chg_mv,
 	.current_ua = max77836_chg_ua,
 	.ua_age_ms = max77836_chg_ua_age_ms,

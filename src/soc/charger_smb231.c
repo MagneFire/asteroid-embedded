@@ -415,7 +415,7 @@ static void smb231_cable_irq_init(void)
 /* Also a change the charger task's poll saw first. */
 static bool smb231_cable_irq(void)
 {
-	if (FROM_PMIC && vbus_irq())
+	if (FROM_PMIC && vbus_take_irq())
 		irq_seen = true;
 	if (irq_seen)
 		smb231_poll();
@@ -474,7 +474,7 @@ const struct battery_driver battery_smb231 = {
 	.cable = smb231_cable,
 	.usb = smb231_cable,
 	.cable_irq_init = smb231_cable_irq_init,
-	.cable_irq = smb231_cable_irq,
+	.take_cable_irq = smb231_cable_irq,
 	.asleep = smb231_asleep,
 	.voltage_mv = smb231_mv,
 	.current_ua = smb231_ua,

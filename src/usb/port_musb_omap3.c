@@ -67,7 +67,7 @@ void vbus_irq_init(void)
 	gpio_irq_enable(PHY.vbus, true);
 }
 
-bool vbus_irq(void)
+bool vbus_take_irq(void)
 {
 	if (!plugged)
 		return false;

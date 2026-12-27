@@ -154,7 +154,7 @@ void cpu_idle_status(say_fn say);
 /* The root clock's share of deep idle since the last call, in tenths of
  * a percent, UINT32_MAX if none: a crystal left on shows here. */
 #define SOC_ROOT_ON 1
-uint32_t cpu_idle_root_on(void);
+uint32_t cpu_idle_take_root_share(void);
 
 #define SOC_MODEM 1
 
@@ -267,7 +267,7 @@ void bcmpmu_otg_rest(bool rest);
 /* `usb otg [auto|on]`. */
 void bcmpmu_otg_command(const char *args, say_fn say);
 void bcmpmu_vbus_irq_init(void);
-bool bcmpmu_vbus_irq(void);
+bool bcmpmu_take_vbus_irq(void);
 void bcmpmu_set_charger_cb(void (*fn)(uint8_t int1, uint8_t int2, uint8_t int3, uint8_t int4));
 
 /* u-boot left the panel showing its picture, set up as the display

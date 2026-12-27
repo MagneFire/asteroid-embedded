@@ -582,7 +582,7 @@ void display_wait_idle(void)
 	settle();
 }
 
-bool display_lost(void)
+bool display_take_lost(void)
 {
 	if (!panel_on || panel_asleep || !lost)
 		return false;

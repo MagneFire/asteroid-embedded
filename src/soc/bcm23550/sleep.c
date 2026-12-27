@@ -266,7 +266,7 @@ static uint8_t gpio_trig[ARRAY_SIZE(gpio_a_map)];
 static uint32_t mm_regs[ARRAY_SIZE(mm_save_offs)];
 static uint32_t bailouts;
 /* Deep idle time and the root clock's on count in it, since the last
- * cpu_idle_root_on. */
+ * cpu_idle_take_root_share. */
 static uint64_t deep_us, root_counts;
 
 /* Full dormant: how each try ended. A try that gets no further than
@@ -1250,7 +1250,7 @@ void cpu_idle_status(say_fn say)
 	    readl(CDC_STATUS(0)), readl(CDC_STATUS(1)), readl(CDC_STATUS(2)), readl(CDC_STATUS(3)));
 }
 
-uint32_t cpu_idle_root_on(void)
+uint32_t cpu_idle_take_root_share(void)
 {
 	if (!deep_us) {
 		root_counts = 0;

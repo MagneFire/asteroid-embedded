@@ -172,7 +172,7 @@ void power_key_irq_init(void)
 	gpio_irq_enable(GPIO_PMIC_IRQ, true);
 }
 
-bool power_key_irq(uint32_t *edge_ms)
+bool power_take_key_irq(uint32_t *edge_ms)
 {
 	if (!key_irq)
 		return false;

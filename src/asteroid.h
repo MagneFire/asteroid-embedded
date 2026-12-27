@@ -294,11 +294,11 @@ bool power_key(void);
 const char *power_key_name(void);
 void power_key_irq_init(void);
 /* Whether the key raised an interrupt since the last call, and when. */
-bool power_key_irq(uint32_t *edge_ms);
+bool power_take_key_irq(uint32_t *edge_ms);
 /* The second key. Its interrupt is only on while watched. */
 bool power_key2(void);
 void power_key2_watch(bool on);
-bool power_key2_irq(void);
+bool power_take_key2_irq(void);
 uint32_t rtc_read(void);
 void rtc_write(uint32_t secs);
 /* False while a clock that does not keep the time itself has not been
@@ -306,7 +306,7 @@ void rtc_write(uint32_t secs);
 bool rtc_valid(void);
 bool vbus_present(void);
 void vbus_irq_init(void);
-bool vbus_irq(void);
+bool vbus_take_irq(void);
 /* The watch's battery driver (board->battery_driver). */
 void batt_init(void);
 void batt_poll(void);
@@ -316,7 +316,7 @@ bool batt_charging(void);
 bool batt_cable(void);
 bool batt_usb(void);
 void batt_cable_irq_init(void);
-bool batt_cable_irq(void);
+bool batt_take_cable_irq(void);
 void batt_asleep(bool asleep);
 uint32_t batt_mv(void);
 int32_t batt_ua(void);

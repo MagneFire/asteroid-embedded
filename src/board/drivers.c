@@ -92,9 +92,9 @@ void batt_asleep(bool asleep)
 		board->battery_driver->asleep(asleep);
 }
 
-bool batt_cable_irq(void)
+bool batt_take_cable_irq(void)
 {
-	return BATT(cable_irq) && board->battery_driver->cable_irq();
+	return BATT(take_cable_irq) && board->battery_driver->take_cable_irq();
 }
 
 uint32_t batt_mv(void)

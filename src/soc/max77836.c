@@ -32,7 +32,7 @@
 
 static bool ready;
 static volatile bool irq_seen;
-/* An interrupt a status read took in before vbus_irq asked. */
+/* An interrupt a status read took in before vbus_take_irq asked. */
 static bool irq_told;
 static uint8_t status2;
 static bool status_known;
@@ -175,7 +175,7 @@ void vbus_irq_init(void)
 	irq_seen = true;
 }
 
-bool vbus_irq(void)
+bool vbus_take_irq(void)
 {
 	if (!irq_seen && !irq_told)
 		return false;

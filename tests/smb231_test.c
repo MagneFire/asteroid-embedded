@@ -107,7 +107,7 @@ void vbus_irq_init(void)
 	vbus_irqs++;
 }
 
-bool vbus_irq(void)
+bool vbus_take_irq(void)
 {
 	bool r = usb_irq;
 	usb_irq = false;

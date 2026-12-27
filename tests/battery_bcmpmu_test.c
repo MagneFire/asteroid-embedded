@@ -94,7 +94,7 @@ void bcmpmu_vbus_irq_init(void)
 {
 }
 
-bool bcmpmu_vbus_irq(void)
+bool bcmpmu_take_vbus_irq(void)
 {
 	return false;
 }

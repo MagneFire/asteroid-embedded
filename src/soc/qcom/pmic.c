@@ -352,7 +352,7 @@ void power_key_irq_init(void)
 	spmi_irq_enable(pon_apid, true);
 }
 
-bool power_key_irq(uint32_t *edge_ms)
+bool power_take_key_irq(uint32_t *edge_ms)
 {
 	if (!key_irq)
 		return false;
@@ -733,7 +733,7 @@ void vbus_irq_init(void)
 }
 
 /* Whether the USB interrupt fired since the last call. */
-bool vbus_irq(void)
+bool vbus_take_irq(void)
 {
 	if (!usb_irq)
 		return false;

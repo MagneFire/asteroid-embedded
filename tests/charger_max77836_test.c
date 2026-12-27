@@ -89,7 +89,7 @@ void vbus_irq_init(void)
 {
 }
 
-bool vbus_irq(void)
+bool vbus_take_irq(void)
 {
 	return false;
 }

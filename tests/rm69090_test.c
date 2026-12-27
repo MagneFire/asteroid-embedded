@@ -578,11 +578,11 @@ static void test_queue(void)
 	CHECK(pad_is_select && sent(5, 0));
 
 	/* Not used again, and all is drawn again. */
-	display_lost();
+	display_take_lost();
 	failing = 5;
 	noise();
 	draw(0, 0, WIDTH, HEIGHT);
-	CHECK(display_lost() && !display_lost() && !dcx && errors == 1);
+	CHECK(display_take_lost() && !display_take_lost() && !dcx && errors == 1);
 	queue_runs = 0;
 	draw(0, 0, WIDTH, HEIGHT);
 	CHECK(!queue_runs && !pad_is_select && !differing(0, 0, WIDTH, HEIGHT) && !panel.wrong);
@@ -590,7 +590,7 @@ static void test_queue(void)
 	dcx = true;
 	failing = 1;
 	draw(0, 200, WIDTH, 4);
-	CHECK(display_lost() && !dcx && errors == 2);
+	CHECK(display_take_lost() && !dcx && errors == 2);
 	dcx = true;
 	noise();
 	draw(0, 0, WIDTH, HEIGHT);
