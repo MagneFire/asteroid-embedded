@@ -5,9 +5,7 @@ option(SIM_SANITIZE "The simulator with AddressSanitizer and UBSan")
 if(SIM_SANITIZE)
   set(SANITIZE -fsanitize=address,undefined -fno-sanitize=nonnull-attribute)
 endif()
-# The firmware prints its 32-bit longs with %lu, which its own printf reads as 32 bits.
-add_compile_options(-g -O1 -fno-omit-frame-pointer -Wall -Wextra -Wno-unused-parameter -Wno-format
-                    -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=0 -fno-common ${SANITIZE})
+add_compile_options(-g -O1 ${HOST_FLAGS} -D_FORTIFY_SOURCE=0 -fno-common ${SANITIZE})
 add_link_options(${SANITIZE})
 include_directories(src src/soc/sim ${CMAKE_BINARY_DIR} src/usb src/bt/port)
 add_compile_definitions(HAVE_COMPASS)

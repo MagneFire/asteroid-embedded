@@ -17,6 +17,11 @@ else()
 endif()
 
 include(cmake/sources.cmake)
+
+# For the tests and the simulator. The firmware prints its 32-bit longs with %lu, which its own
+# printf reads as 32 bits.
+set(HOST_FLAGS -fno-omit-frame-pointer -Wall -Wextra -Wno-unused-parameter -Wno-format -U_FORTIFY_SOURCE)
+
 if(NOT SOC STREQUAL sim)
   find_program(DTC dtc REQUIRED)
   include(cmake/trees.cmake)

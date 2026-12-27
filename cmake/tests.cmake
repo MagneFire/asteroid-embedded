@@ -5,8 +5,7 @@ set(CMAKE_C_EXTENSIONS ON)
 set(SANITIZE -fsanitize=address,undefined -fno-sanitize-recover=all)
 # glibc marks memcpy and memcmp nonnull even for a length of 0, which the firmware and its tests
 # pass.
-add_compile_options(-g -O1 -fno-omit-frame-pointer -Wall -Wextra -Wno-unused-parameter -Wno-format -U_FORTIFY_SOURCE
-                    ${SANITIZE} -fno-sanitize=nonnull-attribute)
+add_compile_options(-g -O1 ${HOST_FLAGS} ${SANITIZE} -fno-sanitize=nonnull-attribute)
 add_link_options(${SANITIZE})
 add_compile_definitions(HOST_TEST)
 
@@ -132,12 +131,13 @@ host_test(sgx SOC omap3 MMIO SOURCES src/gpu/sgx.c src/gpu/sgx_image.c)
 host_test(sgx_stack
   SOURCES src/gpu/sgx_compose.c src/gpu/soft.c src/gpu/sgx_draw.c src/gpu/sgx_scene_data.c src/gpu/sgx_image.c)
 host_test(sgx_paint SOURCES src/gpu/sgx_paint.c src/gpu/soft.c)
+# In the order that board_test.c takes them.
+set(BOARD_TREES smelt sturgeon dory catfish swift lenok narwhal sawfish bootargs ray firefish bootargs_ray beluga
+  bootargs-beluga panel-beluga memory memory-32)
+list(TRANSFORM BOARD_TREES REPLACE "(.+)" "${B}/\\1.dtb")
 host_test(board SOURCES src/board/detect.c ${QCOM_BOARD_SRCS} src/sensors/m4_proto.c src/lib/fdt.c
   src/input/tma525_proto.c
-  ARGS ${B}/smelt.dtb ${B}/sturgeon.dtb ${B}/dory.dtb ${B}/catfish.dtb ${B}/swift.dtb ${B}/lenok.dtb
-       ${B}/narwhal.dtb ${B}/sawfish.dtb ${B}/bootargs.dtb ${B}/ray.dtb ${B}/firefish.dtb ${B}/bootargs_ray.dtb
-       ${B}/beluga.dtb ${B}/bootargs-beluga.dtb
-       ${B}/panel-beluga.dtb ${B}/memory.dtb ${B}/memory-32.dtb)
+  ARGS ${BOARD_TREES})
 host_test(bleif SOURCES src/bt/bleif_proto.c src/bt/apollo3_ble_patch.c)
 host_test(bt_adv SOURCES src/bt/adv.c)
 host_test(bcm SOC exynos3250 SOURCES src/bt/bcm.c src/sched.c OPTIONS -Wno-constant-logical-operand)
@@ -246,11 +246,7 @@ foreach(args bootargs bootargs_ray bootargs-beluga panel-beluga memory memory-32
     VERBATIM)
 endforeach()
 add_custom_target(test-data ALL
-  DEPENDS ${B}/small.ext4 ${B}/small.ext2 ${B}/qcdt.img ${B}/smelt.dtb ${B}/sturgeon.dtb ${B}/dory.dtb
-          ${B}/catfish.dtb ${B}/swift.dtb ${B}/lenok.dtb ${B}/narwhal.dtb ${B}/sawfish.dtb
-          ${B}/bootargs.dtb
-          ${B}/ray.dtb ${B}/firefish.dtb ${B}/bootargs_ray.dtb ${B}/beluga.dtb ${B}/bootargs-beluga.dtb
-          ${B}/panel-beluga.dtb ${B}/memory.dtb ${B}/memory-32.dtb ${B}/update.img ${B}/update-other.img)
+  DEPENDS ${B}/small.ext4 ${B}/small.ext2 ${B}/qcdt.img ${BOARD_TREES} ${B}/update.img ${B}/update-other.img)
 add_dependencies(parser_test test-data)
 add_dependencies(update_test test-data)
 add_dependencies(board_test test-data)
@@ -261,8 +257,7 @@ set(SOFT_BENCH_SRC src/gpu/soft.c CACHE FILEPATH "The soft.c that bench-soft tim
 add_executable(soft_bench EXCLUDE_FROM_ALL tests/soft_test.c ${SOFT_BENCH_SRC} tests/host_stubs.c)
 target_include_directories(soft_bench PRIVATE src src/soc/qcom tests)
 set_target_properties(soft_bench PROPERTIES COMPILE_OPTIONS "" LINK_OPTIONS "")
-target_compile_options(soft_bench PRIVATE -O2 -fno-omit-frame-pointer -Wall -Wextra -Wno-unused-parameter -Wno-format
-                       -fno-builtin -U_FORTIFY_SOURCE -include ${CMAKE_SOURCE_DIR}/tests/host.h)
+target_compile_options(soft_bench PRIVATE -O2 ${HOST_FLAGS} -fno-builtin -include ${CMAKE_SOURCE_DIR}/tests/host.h)
 add_custom_target(bench-soft COMMAND ${CMAKE_COMMAND} -E env SOFT_BENCH=1 $<TARGET_FILE:soft_bench> USES_TERMINAL)
 
 # sx932x.c and charger_smb231.c still need the power code.
