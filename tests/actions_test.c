@@ -88,7 +88,11 @@ bool bt_store_bonded(void)
 	return false;
 }
 
-void ui_set_connected(bool c, bool b)
+void ui_set_connected(bool connected)
+{
+}
+
+void ui_set_bonded(bool bonded)
 {
 }
 

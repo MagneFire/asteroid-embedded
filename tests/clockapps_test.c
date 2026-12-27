@@ -48,8 +48,8 @@ int kv_set(const char *key, const void *val, unsigned len)
 }
 
 static uint32_t t_ms, t_set, sw_ms, laps_n, laps_first;
-static bool t_running, sw_running, ring_on, ring_is_timer, haptic_on;
-static int ring_calls, haptic_calls;
+static bool t_running, sw_running, haptic_on;
+static int ring, ring_calls, haptic_calls;
 static const struct app_caps caps = { .ui = true, .haptics = true };
 
 void ui_set_timer(uint32_t ms, uint32_t set_ms, bool running)
@@ -65,11 +65,10 @@ void ui_set_stopwatch(uint32_t ms, bool running)
 	sw_running = running;
 }
 
-void ui_set_ringing(bool ringing, bool timer)
+void ui_set_ringing(int ringing)
 {
 	ring_calls++;
-	ring_on = ringing;
-	ring_is_timer = timer;
+	ring = ringing;
 }
 
 void ui_set_laps(const uint32_t *ms, uint32_t n)
@@ -127,14 +126,14 @@ static void test_timer(void)
 	CHECK(!clockapps_tick(stub_ms) && !clockapps_ringing());
 	stub_ms = 12000;
 	CHECK(clockapps_tick(stub_ms) && clockapps_ringing());
-	CHECK(ring_on && ring_is_timer && haptic_calls == 1 && haptic_on);
+	CHECK(ring == UI_RINGING_TIMER && haptic_calls == 1 && haptic_on);
 	clockapps_refresh(stub_ms);
 	CHECK(t_ms == 10000 && !t_running);
 	CHECK(clockapps_next_ms(stub_ms) == UINT32_MAX);
 	event(UI_EVENT_ALARM_RING, UI_ALARM_DISMISS);
 	CHECK(!clockapps_ringing());
 	stub_ms = 12100;
-	CHECK(!clockapps_tick(stub_ms) && !ring_on && !haptic_on);
+	CHECK(!clockapps_tick(stub_ms) && ring == UI_RINGING_NONE && !haptic_on);
 
 	/* Unanswered, a timer stops ringing after 30 s. */
 	stub_ms = 13000;
@@ -258,7 +257,7 @@ static void test_alarm(void)
 	stub_rtc += 30;
 	stub_ms += 30000;
 	CHECK(clockapps_tick(stub_ms) && clockapps_ringing());
-	CHECK(ring_on && !ring_is_timer);
+	CHECK(ring == UI_RINGING_ALARM);
 	CHECK(!alarm_get(0)->on);
 	/* Snoozed: rings again 10 minutes later. */
 	event(UI_EVENT_ALARM_RING, UI_ALARM_SNOOZE);

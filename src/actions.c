@@ -173,7 +173,8 @@ void action_setting_toggled(int s)
 		log_printf("bt: %s\n",
 			   bt_store_clear() ? "could not forget the phone" : "phone forgotten");
 		bt_host_disconnect();
-		ui_set_connected(bt_host_connected(), bt_store_bonded());
+		ui_set_connected(bt_host_connected());
+		ui_set_bonded(bt_store_bonded());
 #ifdef SOC_RESET_WATCH
 	} else if (s == UI_RESET_WATCH) {
 		action_reset_watch();

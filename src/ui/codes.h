@@ -52,6 +52,12 @@ enum ui_clock_action {
 	UI_STOPWATCH_LAP,
 };
 
+enum ui_ringing {
+	UI_RINGING_NONE,
+	UI_RINGING_ALARM,
+	UI_RINGING_TIMER
+};
+
 enum ui_alarm_action {
 	UI_ALARM_SNOOZE,
 	UI_ALARM_DISMISS

@@ -13,7 +13,8 @@
  * touch kind 0 down, 1 move, 2 up; a passkey below 0 hides the pairing
  * code. ui_set_clock also takes the RTC (seconds), against which the
  * notifications' times (RTC seconds) give their age; ui_set_connected
- * says whether a phone is connected and whether one is paired;
+ * says whether a phone is connected and ui_set_bonded whether one is
+ * paired;
  * ui_set_heart_rate gives the Heart Rate app its reading, 0 while it
  * measures, and ui_app_open the app open on the app panel, -1 for none;
  * ui_is_flashlight_on says whether the Flashlight app's light is on.
@@ -180,6 +181,12 @@ struct ui_board {
 	bool heart_rate, round, light_sensor, burn_in, profile, passive;
 };
 
+/* nightstand_setting: nightstand mode is on, nightstand: it is in effect. */
+struct ui_face {
+	int32_t watchface;
+	bool nightstand_setting, nightstand;
+};
+
 struct ui_event {
 	uint32_t kind;
 	int32_t value, arg; /* arg: the value of a UI_EVENT_SETTING_VALUE, value its setting */
@@ -190,7 +197,7 @@ _Static_assert(sizeof(struct ui_alarm) == 4 && sizeof(struct ui_colors) == 6 &&
 		       sizeof(struct ui_settings) == 24 && sizeof(struct ui_tile) == 6 &&
 		       sizeof(struct ui_agenda) == 30 && sizeof(struct ui_board) == 6,
 	       "ui types");
-_Static_assert(sizeof(struct ui_event) == 16, "ui_event");
+_Static_assert(sizeof(struct ui_event) == 16 && sizeof(struct ui_face) == 8, "ui_event, ui_face");
 
 bool ui_init(void *heap, uint32_t heap_size, uint32_t *layers, uint32_t panel_px,
 	     uint32_t stride_px, uint32_t width, uint32_t height);
@@ -219,7 +226,8 @@ void ui_set_chin(uint32_t px);
 /* Text of min_px and over at bins (1, 2 or 4) positions per pixel. */
 void ui_glyph_bins(uint32_t bins, uint32_t min_px);
 #endif
-void ui_set_connected(bool connected, bool bonded);
+void ui_set_connected(bool connected);
+void ui_set_bonded(bool bonded);
 void ui_set_heart_rate(uint32_t bpm);
 /* The Compass app's heading in whole degrees and its enum ui_compass_state. */
 void ui_set_heading(uint32_t degrees, uint32_t state);
@@ -279,10 +287,11 @@ void ui_set_settings(const struct ui_settings *settings);
 void ui_set_build(const char *build);
 void ui_set_info(const char *bt_address, uint32_t uptime_s);
 void ui_set_memory(uint32_t kib);
-void ui_set_face(int watchface, bool nightstand_setting, bool nightstand);
+void ui_set_face(const struct ui_face *face);
 void ui_set_alarms(const struct ui_alarm *alarms, uint32_t count);
 bool ui_next_event(struct ui_event *event);
-void ui_set_ringing(bool ringing, bool timer);
+/* An enum ui_ringing. */
+void ui_set_ringing(int ringing);
 void ui_set_timer(uint32_t ms, uint32_t set_ms, bool running);
 void ui_set_stopwatch(uint32_t ms, bool running);
 void ui_set_laps(const uint32_t *ms, uint32_t count);

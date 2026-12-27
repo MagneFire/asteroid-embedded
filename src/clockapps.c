@@ -219,7 +219,7 @@ bool clockapps_tick(uint32_t now)
 			ringing = true;
 			ring_timer = false;
 			ring_t = now;
-			ui_set_ringing(true, false);
+			ui_set_ringing(UI_RINGING_ALARM);
 			clockapps_show_alarms();
 			wake = true;
 		}
@@ -230,7 +230,7 @@ bool clockapps_tick(uint32_t now)
 		timer_left = timer_set;
 		ringing = ring_timer = true;
 		ring_t = now;
-		ui_set_ringing(true, true);
+		ui_set_ringing(UI_RINGING_TIMER);
 		wake = true;
 	}
 	if (ringing && now - ring_t >= RING_MS) {
@@ -245,7 +245,7 @@ bool clockapps_tick(uint32_t now)
 			haptics_play(ring, ARRAY_SIZE(ring));
 	} else if (have_ui && ring_t) {
 		ring_t = 0;
-		ui_set_ringing(false, false);
+		ui_set_ringing(UI_RINGING_NONE);
 		if (have_haptics)
 			haptics_play(NULL, 0);
 	}

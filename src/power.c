@@ -465,7 +465,9 @@ static void ambient_draw(void)
 	ui_set_clock(c.hour, c.minute, c.second, c.weekday, c.day, c.month, c.year, rtc);
 	ui_set_battery(batt_percent(), batt_charging());
 	bool nightstand = power_is_nightstand();
-	ui_set_face(setting_get(SETTING_WATCHFACE), setting_get(SETTING_NIGHTSTAND), nightstand);
+	ui_set_face(&(const struct ui_face){ .watchface = setting_get(SETTING_WATCHFACE),
+					     .nightstand_setting = setting_get(SETTING_NIGHTSTAND),
+					     .nightstand = nightstand });
 	ui_tick();
 	/* The digital face leaves 54 px (20 px in nightstand mode) around
 	 * it, the classic one 14 px (24 px). */

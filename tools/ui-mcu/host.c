@@ -575,7 +575,8 @@ static void tour(void)
 							       .profile = true });
 			ui_set_timepiece(true);
 			ui_set_tilt_light(true);
-			ui_set_connected(false, false);
+			ui_set_connected(false);
+			ui_set_bonded(false);
 		}
 		for (int page = 0, row = 0; page < 11; page++, row++) {
 			unsigned n = pass * 50;
@@ -764,7 +765,7 @@ static void tour(void)
 	ui_set_screen(UI_PANEL_FACE);
 	backdrop.screen = UI_PANEL_FACE;
 	backdrop.edges = 0xf;
-	ui_set_face(0, true, true);
+	ui_set_face(&(const struct ui_face){ .nightstand_setting = true, .nightstand = true });
 	for (unsigned i = 0; i < sizeof(levels); i++) {
 		ui_set_battery(levels[i], true);
 		run(UI_PANEL_FACE, 200);
@@ -783,7 +784,7 @@ static void tour(void)
 	backdrop.dx = backdrop.dy = 0;
 	ui_set_ambient(false);
 	backdrop.ambient = false;
-	ui_set_face(0, false, false);
+	ui_set_face(&(const struct ui_face){ 0 });
 	ui_set_battery(76, false);
 	run(UI_PANEL_FACE, 200);
 	step("ring", n++);
@@ -806,7 +807,8 @@ int main(int argc, char **argv)
 	ui_set_barometer(true);
 	ui_set_clock(10, 8, 30, 3, 12, 11, 2026, 1000000);
 	ui_set_battery(76, false);
-	ui_set_connected(true, true);
+	ui_set_connected(true);
+	ui_set_bonded(true);
 	ui_set_passkey(-1);
 	struct ui_settings s = { .brightness = 80,
 				 .nightstand_brightness = 20,
@@ -821,7 +823,7 @@ int main(int argc, char **argv)
 	ui_set_build("asteroid-embedded mcu");
 	ui_set_info("12:34:56:78:9A:BC", 3600);
 	ui_set_memory(384);
-	ui_set_face(0, false, false);
+	ui_set_face(&(const struct ui_face){ 0 });
 	ui_set_launcher(0);
 	ui_set_app(-1);
 	static const char *const apps[] = { "Messages", "Mail", "Calendar" };
@@ -858,9 +860,9 @@ int main(int argc, char **argv)
 	backdrop.dx = backdrop.dy = 0;
 	ui_set_ambient(false);
 	backdrop.ambient = false;
-	ui_set_face(1, false, false);
+	ui_set_face(&(const struct ui_face){ .watchface = 1 });
 	shot(UI_PANEL_FACE, "classic");
-	ui_set_face(0, false, false);
+	ui_set_face(&(const struct ui_face){ 0 });
 	ui_show_notification(1);
 	shot(UI_PANEL_FACE, "popup");
 	ui_hide_notification();
@@ -922,9 +924,9 @@ int main(int argc, char **argv)
 	ui_show_notification(20);
 	shot(UI_PANEL_FACE, "popup-long");
 	ui_hide_notification();
-	ui_set_ringing(true, false);
+	ui_set_ringing(UI_RINGING_ALARM);
 	shot(UI_PANEL_FACE, "ringing");
-	ui_set_ringing(false, false);
+	ui_set_ringing(UI_RINGING_NONE);
 	ui_set_passkey(123456);
 	shot(UI_PANEL_FACE, "passkey");
 	ui_set_passkey(-1);

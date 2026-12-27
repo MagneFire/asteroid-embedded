@@ -194,6 +194,15 @@ pub struct UiBoard {
     passive: bool,
 }
 
+/// The watchface, whether nightstand mode is on in the settings and whether it is in effect.
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+pub struct UiFace {
+    watchface: i32,
+    nightstand_setting: bool,
+    nightstand: bool,
+}
+
 /// Something the user did, for the firmware to act on: kind is one of the EVENT_* values, value
 /// the setting, action, app, notification or alarm index it is about, and alarm the alarm as
 /// edited, or for a snoozed notification how long in its hour and minute.
@@ -218,7 +227,7 @@ const _: () =
     assert!(core::mem::size_of::<UiTile>() == 6 && core::mem::size_of::<UiAgenda>() == 30);
 const _: () =
     assert!(core::mem::size_of::<UiEvent>() == 16 && core::mem::size_of::<UiSettings>() == 24);
-const _: () = assert!(core::mem::size_of::<UiBoard>() == 6);
+const _: () = assert!(core::mem::size_of::<UiBoard>() == 6 && core::mem::size_of::<UiFace>() == 8);
 
 type Events = Rc<RefCell<VecDeque<UiEvent>>>;
 
@@ -727,11 +736,13 @@ pub extern "C" fn ui_set_chin(px: u32) {
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn ui_set_connected(connected: bool, bonded: bool) {
-    each(|face| {
-        face.set_bluetooth_connected(connected);
-        face.set_bluetooth_bonded(bonded);
-    });
+pub extern "C" fn ui_set_connected(connected: bool) {
+    each(|face| face.set_bluetooth_connected(connected));
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn ui_set_bonded(bonded: bool) {
+    each(|face| face.set_bluetooth_bonded(bonded));
 }
 
 #[unsafe(no_mangle)]
@@ -1310,11 +1321,15 @@ pub extern "C" fn ui_set_memory(kib: u32) {
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn ui_set_face(watchface: i32, nightstand_setting: bool, nightstand: bool) {
+pub unsafe extern "C" fn ui_set_face(shown: *const UiFace) {
+    if shown.is_null() {
+        return;
+    }
+    let shown = unsafe { *shown };
     each(|face| {
-        face.set_watchface(watchface);
-        face.set_nightstand_on(nightstand_setting);
-        face.set_nightstand(nightstand);
+        face.set_watchface(shown.watchface);
+        face.set_nightstand_on(shown.nightstand_setting);
+        face.set_nightstand(shown.nightstand);
     });
 }
 
@@ -1353,10 +1368,10 @@ pub unsafe extern "C" fn ui_next_event(out: *mut UiEvent) -> bool {
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn ui_set_ringing(ringing: bool, timer: bool) {
+pub extern "C" fn ui_set_ringing(ringing: i32) {
     each(|face| {
-        face.set_ringing_timer(timer);
-        face.set_alarm_ringing(ringing);
+        face.set_ringing_timer(ringing == UI_RINGING_TIMER);
+        face.set_alarm_ringing(ringing != UI_RINGING_NONE);
     });
 }
 

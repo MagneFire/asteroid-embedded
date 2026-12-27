@@ -119,6 +119,13 @@ void present_heart_log(void)
 	ui_set_heart_log(positions, bpm, n);
 }
 
+static void show_face(void)
+{
+	ui_set_face(&(const struct ui_face){ .watchface = setting_get(SETTING_WATCHFACE),
+					     .nightstand_setting = setting_get(SETTING_NIGHTSTAND),
+					     .nightstand = power_is_nightstand() });
+}
+
 void present_settings(void)
 {
 	int tilt = setting_get(SETTING_TILT);
@@ -155,8 +162,7 @@ void present_settings(void)
 		layout = 0;
 	ui_set_launcher(layout);
 	stack_set_launcher(layout);
-	ui_set_face(setting_get(SETTING_WATCHFACE), setting_get(SETTING_NIGHTSTAND),
-		    power_is_nightstand());
+	show_face();
 }
 
 static void vibrate(const char *how)
@@ -293,7 +299,8 @@ void present_clock(uint32_t now)
 			ui_show_low_battery();
 		else if (charging)
 			ui_hide_low_battery();
-		ui_set_connected(bt_host_connected(), bt_store_bonded());
+		ui_set_connected(bt_host_connected());
+		ui_set_bonded(bt_store_bonded());
 		static char addr_text[18];
 		uint8_t addr[6];
 		if (!addr_text[0] && !bt_addr_get(addr))
@@ -306,8 +313,7 @@ void present_clock(uint32_t now)
 				present_workout();
 		}
 		power_tick();
-		ui_set_face(setting_get(SETTING_WATCHFACE), setting_get(SETTING_NIGHTSTAND),
-			    power_is_nightstand());
+		show_face();
 	}
 }
 

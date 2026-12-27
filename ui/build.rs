@@ -631,6 +631,7 @@ fn codes(out: &std::path::Path) {
         ("ui_action", "i32"),
         ("ui_clock_action", "i32"),
         ("ui_media_action", "i32"),
+        ("ui_ringing", "i32"),
         ("ui_alarm_action", "i32"),
         ("ui_event_kind", "u32"),
         ("ui_calc_key", "i32"),

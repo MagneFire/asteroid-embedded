@@ -277,7 +277,7 @@ __attribute__((weak)) void ui_set_stopwatch(uint32_t ms, bool running)
 {
 }
 
-__attribute__((weak)) void ui_set_ringing(bool ringing, bool timer)
+__attribute__((weak)) void ui_set_ringing(int ringing)
 {
 }
 
