@@ -73,16 +73,6 @@ const char *update_check(const uint8_t *img, uint32_t len, struct update_info *u
 	return NULL;
 }
 
-static int write_guarded(const struct update_info *u, const uint8_t *data)
-{
-	uint32_t first;
-	int ret = emmc_update_unlock(u->partition, u->blocks, &first) || first != u->first ?
-			  EMMC_REFUSED :
-			  emmc_write(u->first, u->blocks, data);
-	emmc_update_lock();
-	return ret;
-}
-
 static bool holds(uint32_t first, uint32_t blocks, const uint8_t *data)
 {
 	static uint8_t back[64 * EMMC_BLOCK];
@@ -96,6 +86,30 @@ static bool holds(uint32_t first, uint32_t blocks, const uint8_t *data)
 		i += part;
 	}
 	return true;
+}
+
+static bool write_checked(uint32_t first, uint32_t blocks, const uint8_t *data)
+{
+	int ret = emmc_write(first, blocks, data);
+	if (!ret)
+		ret = emmc_flush();
+	if (!ret && holds(first, blocks, data))
+		return true;
+	log_printf("update: %lu blocks at %lu not written (%d)\n", blocks, first, ret);
+	return false;
+}
+
+/* The first block has the header, so without it a cut-off write leaves no image. */
+static bool replace(const struct update_info *info, const uint8_t *data)
+{
+	static const uint8_t blank[EMMC_BLOCK];
+	if (!write_checked(info->first, 1, blank))
+		return false;
+	if (write_checked(info->first + 1, info->blocks - 1, data + EMMC_BLOCK) &&
+	    write_checked(info->first, 1, data))
+		return true;
+	write_checked(info->first, 1, blank);
+	return false;
 }
 
 enum update_result update_flash(const uint8_t *img, uint32_t len, uint32_t token, uint8_t *old,
@@ -118,20 +132,27 @@ enum update_result update_flash(const uint8_t *img, uint32_t len, uint32_t token
 	}
 	if (!memcmp(old, img, len))
 		return UPDATE_SAME;
-	int ret = write_guarded(&u, img);
-	if (ret == EMMC_REFUSED) {
-		*why = "the write guard refused";
+	if (emmc_flush()) {
+		*why = "the card does not flush its cache";
 		return UPDATE_REFUSED;
 	}
-	if (!ret && holds(u.first, u.blocks, img))
-		return UPDATE_DONE;
-	log_printf("update: write %d, putting the old image back\n", ret);
-	if (!write_guarded(&u, old) && holds(u.first, u.blocks, old)) {
-		*why = "the image did not read back as written";
-		return UPDATE_ROLLED_BACK;
+	uint32_t first;
+	enum update_result result = UPDATE_DONE;
+	if (emmc_update_unlock(u.partition, u.blocks, &first) || first != u.first) {
+		*why = "the write guard refused";
+		result = UPDATE_REFUSED;
+	} else if (!replace(&u, img)) {
+		log_printf("update: putting the old image back\n");
+		if (holds(u.first, u.blocks, old) || replace(&u, old)) {
+			*why = "the image did not read back as written";
+			result = UPDATE_ROLLED_BACK;
+		} else {
+			*why = "neither the new image nor the old one reads back";
+			result = UPDATE_BROKEN;
+		}
 	}
-	*why = "neither the new image nor the old one reads back";
-	return UPDATE_BROKEN;
+	emmc_update_lock();
+	return result;
 }
 
 #ifndef HOST_TEST

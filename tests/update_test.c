@@ -12,6 +12,8 @@
 #define BOOT_FIRST  2048u
 #define BOOT_BLOCKS 1024u
 #define CACHE_FIRST 4096u
+/* In the header's command line, so a garbled header still looks like an image. */
+#define GARBLED_BYTE 100u
 
 static const char *const names[] = { "boot", "cache", "recovery" };
 static const char *const twice[] = { "boot", "cache", "boot" };
@@ -24,7 +26,17 @@ bool board_assumed;
 
 static uint8_t disk[SECTORS * 512], ext_csd[512];
 static unsigned writes, stray_writes;
-static unsigned garble, fail_write;
+static unsigned garble, garble_after, fail_write;
+/* One more write to garble, counted from 1. */
+static unsigned garble_write;
+static bool cache_off, refuse_flush, switch_error;
+static unsigned flushes;
+/* The write the power fails in, 0 for none, and whether that one still lands. */
+static unsigned cut_write;
+static bool cut_lands, unpowered;
+/* What the card has outside of its cache, and what it took last. */
+static uint8_t flushed[SECTORS * 512];
+static uint32_t last_write, last_blocks;
 static bool cable = true;
 static uint32_t percent = 80;
 
@@ -55,23 +67,36 @@ int emmc_host_init(struct emmc_info *card)
 	card->clock_hz = 400000;
 	memset(ext_csd, 0, sizeof ext_csd);
 	put32(ext_csd + 212, SECTORS);
+	ext_csd[33] = !cache_off;
 	return 0;
 }
 
 int emmc_host_send(struct emmc_cmd *c)
 {
 	memset(c->resp, 0, sizeof c->resp);
+	if (unpowered)
+		return -1;
 	c->resp[0] = 0x900;
 	switch (c->index) {
 	case 1:
 		c->resp[0] = 0xc0ff8080;
 		break;
 	case 6:
+		if ((c->arg >> 16 & 0xff) == 32) {
+			flushes++;
+			switch_error = refuse_flush;
+			if (!refuse_flush)
+				memcpy(flushed, disk, sizeof disk);
+		}
 		if (c->arg >> 24 == 3)
 			ext_csd[c->arg >> 16 & 0xff] = (uint8_t)(c->arg >> 8);
 		break;
 	case 8:
 		memcpy(emmc_bounce, ext_csd, 512);
+		break;
+	case 13:
+		c->resp[0] |= switch_error ? BIT(7) : 0;
+		switch_error = false;
 		break;
 	case 17:
 	case 18:
@@ -84,11 +109,26 @@ int emmc_host_send(struct emmc_cmd *c)
 			stray_writes++;
 		if (fail_write && !--fail_write)
 			return -1;
-		memcpy(disk + c->arg * 512, emmc_bounce, c->blocks * 512);
-		if (garble) {
-			garble--;
-			disk[c->arg * 512] ^= 1;
+		last_write = c->arg;
+		last_blocks = c->blocks;
+		if (cut_write && !--cut_write) {
+			unpowered = true;
+			if (!cut_lands)
+				last_blocks /= 2;
 		}
+		memcpy(disk + c->arg * 512, emmc_bounce, last_blocks * 512);
+		if (cache_off)
+			memcpy(flushed + c->arg * 512, emmc_bounce, last_blocks * 512);
+		if (unpowered)
+			return -1;
+		if (garble && garble_after) {
+			garble_after--;
+		} else if (garble) {
+			garble--;
+			disk[c->arg * 512 + GARBLED_BYTE] ^= 1;
+		}
+		if (garble_write && !--garble_write)
+			disk[c->arg * 512 + GARBLED_BYTE] ^= 1;
 		break;
 	}
 	return 0;
@@ -477,6 +517,118 @@ static void test_update(const uint8_t *img, uint32_t len, const uint8_t *other, 
 	free(was);
 }
 
+static bool is_image(const uint8_t *partition)
+{
+	return !memcmp(partition, "ANDROID!", 8);
+}
+
+/* An image that starts is the old one or the new one, whatever the card kept of its cache. */
+static bool safe(const uint8_t *partition, const uint8_t *was, const uint8_t *now)
+{
+	return !is_image(partition) || !memcmp(partition, was, BOOT_BLOCKS * 512) ||
+	       !memcmp(partition, now, BOOT_BLOCKS * 512);
+}
+
+/* Cuts the power in each write in turn; returns how many writes there are. */
+static unsigned cut_each_write(const uint8_t *img, uint32_t len, const uint8_t *was, bool lands,
+			       bool roll_back)
+{
+	uint8_t *boot = disk + BOOT_FIRST * 512, *kept = flushed + BOOT_FIRST * 512;
+	uint8_t *now = malloc(BOOT_BLOCKS * 512), *old = malloc(len);
+	uint32_t token = crc32(0, img, len);
+	const char *why;
+	memcpy(now, was, BOOT_BLOCKS * 512);
+	memcpy(now, img, len);
+	unsigned without_image = 0, cut = 1;
+	for (;; cut++) {
+		memcpy(boot, was, BOOT_BLOCKS * 512);
+		memcpy(flushed, disk, sizeof disk);
+		writes = 0;
+		garble_after = garble = roll_back;
+		cut_write = cut;
+		cut_lands = lands;
+		enum update_result result = update_flash(img, len, token, old, &why);
+		garble = garble_after = 0;
+		if (!unpowered) {
+			CHECK(result == (roll_back ? UPDATE_ROLLED_BACK : UPDATE_DONE));
+			CHECK(!memcmp(boot, roll_back ? was : now, BOOT_BLOCKS * 512));
+			CHECK(!memcmp(disk, flushed, sizeof disk));
+			break;
+		}
+		CHECK(result == UPDATE_BROKEN);
+		CHECK(safe(boot, was, now) && safe(kept, was, now));
+		memcpy(flushed + last_write * 512, disk + last_write * 512, last_blocks * 512);
+		CHECK(safe(kept, was, now));
+		without_image += !is_image(boot);
+		unpowered = false;
+		card_up();
+		CHECK(update_flash(img, len, token, old, &why) == UPDATE_DONE ||
+		      !memcmp(boot, now, BOOT_BLOCKS * 512));
+	}
+	cut_write = 0;
+	CHECK(without_image + 2 >= cut - 1 && without_image);
+	free(now);
+	free(old);
+	return cut - 1;
+}
+
+static void test_cut_off(const uint8_t *img, uint32_t len, const uint8_t *other, uint32_t other_len)
+{
+	uint8_t *boot = disk + BOOT_FIRST * 512;
+	uint8_t *was = malloc(BOOT_BLOCKS * 512), *old = malloc(len);
+	uint32_t token = crc32(0, img, len);
+	const char *why;
+	old_image(was, BOOT_BLOCKS * 512);
+	memcpy(was, other, other_len);
+	unsigned count = cut_each_write(img, len, was, false, false);
+	CHECK(count > 3 && cut_each_write(img, len, was, true, false) == count);
+	CHECK(cut_each_write(img, len, was, false, true) > count);
+	CHECK(cut_each_write(img, len, was, true, true) > count);
+
+	cache_off = true;
+	card_up();
+	flushes = 0;
+	CHECK(cut_each_write(img, len, was, false, false) == count);
+	CHECK(cut_each_write(img, len, was, true, true) > count && !flushes);
+	cache_off = false;
+	card_up();
+
+	memcpy(boot, was, BOOT_BLOCKS * 512);
+	writes = 0;
+	refuse_flush = true;
+	CHECK(update_flash(img, len, token, old, &why) == UPDATE_REFUSED && !writes);
+	CHECK(!strcmp(why, "the card does not flush its cache"));
+	refuse_flush = false;
+
+	/* The header does not go in as written. */
+	memcpy(boot, was, BOOT_BLOCKS * 512);
+	garble_after = count - 1;
+	garble = 1;
+	CHECK(update_flash(img, len, token, old, &why) == UPDATE_ROLLED_BACK);
+	CHECK(!garble && !memcmp(boot, was, BOOT_BLOCKS * 512));
+
+	/* Nor does the old one, after the new image was garbled. */
+	garble_after = garble = 1;
+	garble_write = 2 * count;
+	CHECK(update_flash(img, len, token, old, &why) == UPDATE_BROKEN && !garble_write);
+	CHECK(!is_image(boot) && !memcmp(boot + 512, was + 512, BOOT_BLOCKS * 512 - 512));
+	memcpy(boot, was, BOOT_BLOCKS * 512);
+
+	/* The old header does not go away. */
+	writes = 0;
+	fail_write = 1;
+	CHECK(update_flash(img, len, token, old, &why) == UPDATE_ROLLED_BACK && writes == 1);
+	CHECK(!memcmp(boot, was, BOOT_BLOCKS * 512));
+
+	garble_after = 1;
+	garble = 1000;
+	CHECK(update_flash(img, len, token, old, &why) == UPDATE_BROKEN && !is_image(boot));
+	garble = garble_after = 0;
+	CHECK(!stray_writes);
+	free(was);
+	free(old);
+}
+
 int main(int argc, char **argv)
 {
 	if (argc < 3) {
@@ -492,6 +644,7 @@ int main(int argc, char **argv)
 	test_plain_image(img, len);
 	test_guard();
 	test_update(img, len, other, other_len);
+	test_cut_off(img, len, other, other_len);
 	free(img);
 	free(other);
 	if (failures)
