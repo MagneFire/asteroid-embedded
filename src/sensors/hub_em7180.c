@@ -30,6 +30,7 @@
 #include "off_wrist.h"
 #include "fmath.h"
 #include "lib/bytes.h"
+#include "lib/crc32.h"
 #include "lib/inflate.h"
 #include "storage/emmc.h"
 
@@ -187,19 +188,6 @@ static int wr8(uint8_t reg, uint8_t v)
 	return wr(reg, &v, 1);
 }
 
-/* CRC-32 (MSB first, polynomial 0x04c11db7, no final xor) of the image
- * as it goes over the bus, its words byte-swapped: the header's value. */
-static uint32_t image_crc(const uint8_t *p, uint32_t n)
-{
-	uint32_t c = 0xffffffffu;
-	for (uint32_t i = 0; i < n; i++) {
-		c ^= (uint32_t)p[i ^ 3] << 24;
-		for (int b = 0; b < 8; b++)
-			c = c & 0x80000000u ? c << 1 ^ 0x04c11db7u : c << 1;
-	}
-	return c;
-}
-
 /* The image's size if p holds one whose CRC matches, else 0. */
 static uint32_t image_check(const uint8_t *p, uint32_t n)
 {
@@ -208,7 +196,7 @@ static uint32_t image_check(const uint8_t *p, uint32_t n)
 	uint32_t text = le16(p + 12);
 	if (!text || text % 4 || FW_HEADER + text > n || FW_HEADER + text > FW_MAX)
 		return 0;
-	return image_crc(p + FW_HEADER, text) == le32(p + 4) ? FW_HEADER + text : 0;
+	return crc32_words(p + FW_HEADER, text) == le32(p + 4) ? FW_HEADER + text : 0;
 }
 
 static int part_open(const char *name, uint32_t *first, uint32_t *count)

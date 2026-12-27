@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "sensors/nanohub_proto.h"
+#include "lib/crc32.h"
 #include "check.h"
 
 static unsigned hex(const char *s, uint8_t *out)
@@ -156,8 +157,8 @@ int main(void)
 		      p.len == len);
 	}
 	/* Padding is part of the CRC: a short tail and the same bytes with zeros after it agree. */
-	CHECK(nanohub_crc32((const uint8_t *)"\x01\x02\x03", 3) ==
-	      nanohub_crc32((const uint8_t *)"\x01\x02\x03\x00", 4));
+	CHECK(crc32_words((const uint8_t *)"\x01\x02\x03", 3) ==
+	      crc32_words((const uint8_t *)"\x01\x02\x03\x00", 4));
 
 	/* Events. Nothing pending, too short. */
 	struct nanohub_event ev;

@@ -28,6 +28,7 @@
 #include <string.h>
 #include "asteroid.h"
 #include "lib/bytes.h"
+#include "lib/crc32.h"
 #include "hub.h"
 
 #define BUS         (board->hub_pins.i2c.bus)
@@ -504,19 +505,6 @@ static void release(void)
 		gpio_irq_enable(GPIO_IRQ);
 }
 
-/* CRC-32 (MSB first, polynomial 0x04c11db7, no final xor) of the image
- * as it goes over the bus, its words byte-swapped: the header's value. */
-static uint32_t image_crc(const uint8_t *p, uint32_t n)
-{
-	uint32_t c = 0xffffffffu;
-	for (uint32_t i = 0; i < n; i++) {
-		c ^= (uint32_t)p[i ^ 3] << 24;
-		for (int b = 0; b < 8; b++)
-			c = c & 0x80000000u ? c << 1 ^ 0x04c11db7u : c << 1;
-	}
-	return c;
-}
-
 /* Reset, upload, check, run. */
 static bool boot(void)
 {
@@ -531,7 +519,7 @@ static bool boot(void)
 		return false;
 	}
 	fw_crc = le32(fw + 4);
-	if ((crc = image_crc(fw + FW_HEADER, text)) != fw_crc) {
+	if ((crc = crc32_words(fw + FW_HEADER, text)) != fw_crc) {
 		log_printf("hub: %s: crc %08lx, header says %08lx\n", FIRMWARE, (unsigned long)crc,
 			   (unsigned long)fw_crc);
 		return false;

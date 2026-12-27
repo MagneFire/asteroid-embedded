@@ -124,7 +124,6 @@ struct nanohub_event {
 	struct nanohub_fuel_gauge gauge;
 };
 
-uint32_t nanohub_crc32(const uint8_t *data, unsigned len);
 /* Writes the packet to out (NANOHUB_PACKET_MAX), returns its size, 0 if len is over 255. */
 unsigned nanohub_encode(uint8_t *out, uint32_t seq, uint32_t reason, const uint8_t *payload,
 			unsigned len);

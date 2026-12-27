@@ -1,5 +1,6 @@
 #include <string.h>
 #include "nanohub_proto.h"
+#include "lib/crc32.h"
 
 #define APP_ID_FUEL_GAUGE ((0x4d6f62766full << 24) | 4)
 #define APP_MSG_CUSTOM    0xfe
@@ -47,33 +48,6 @@ static void put64(uint8_t *p, uint64_t v)
 	put32(p + 4, (uint32_t)(v >> 32));
 }
 
-static uint32_t crc_word(uint32_t crc, uint32_t d)
-{
-	static const uint32_t table[16] = { 0x00000000, 0x04c11db7, 0x09823b6e, 0x0d4326d9,
-					    0x130476dc, 0x17c56b6b, 0x1a864db2, 0x1e475005,
-					    0x2608edb8, 0x22c9f00f, 0x2f8ad6d6, 0x2b4bcb61,
-					    0x350c9b64, 0x31cd86d3, 0x3c8ea00a, 0x384fbdbd };
-	crc ^= d;
-	for (int i = 0; i < 8; i++)
-		crc = (crc << 4) ^ table[crc >> 28];
-	return crc;
-}
-
-uint32_t nanohub_crc32(const uint8_t *p, unsigned n)
-{
-	uint32_t crc = 0xffffffffu;
-	unsigned i = 0;
-	for (; i + 4 <= n; i += 4)
-		crc = crc_word(crc, get32(p + i));
-	if (i < n) {
-		uint32_t w = 0;
-		for (unsigned k = 0; i + k < n; k++)
-			w |= (uint32_t)p[i + k] << (8 * k);
-		crc = crc_word(crc, w);
-	}
-	return crc;
-}
-
 unsigned nanohub_encode(uint8_t *out, uint32_t seq, uint32_t reason, const uint8_t *payload,
 			unsigned len)
 {
@@ -85,7 +59,7 @@ unsigned nanohub_encode(uint8_t *out, uint32_t seq, uint32_t reason, const uint8
 	out[9] = (uint8_t)len;
 	if (len)
 		memcpy(out + NANOHUB_HEADER, payload, len);
-	put32(out + NANOHUB_HEADER + len, nanohub_crc32(out, NANOHUB_HEADER + len));
+	put32(out + NANOHUB_HEADER + len, crc32_words(out, NANOHUB_HEADER + len));
 	return NANOHUB_HEADER + len + 4;
 }
 
@@ -107,7 +81,7 @@ int nanohub_decode(const uint8_t *buf, unsigned n, struct nanohub_packet *p, uns
 	unsigned len = b[9], total = NANOHUB_HEADER + len + 4;
 	if (n - i < total)
 		return NANOHUB_NEED_MORE;
-	if (get32(b + total - 4) != nanohub_crc32(b, total - 4)) {
+	if (get32(b + total - 4) != crc32_words(b, total - 4)) {
 		*used = i + 1;
 		return NANOHUB_BAD;
 	}

@@ -91,7 +91,7 @@ host_test(mms128s BUILTINS SOURCES src/input/mms128s.c src/input/mms128s_config.
 host_test(touch_mms128s SOC exynos3250 BUILTINS SOURCES src/input/mms128s.c src/input/mms128s_config.c src/input/stroke.c
           src/sched.c)
 host_test(m4 BUILTINS SOURCES src/sensors/m4_proto.c)
-host_test(nanohub BUILTINS SOURCES src/sensors/nanohub_proto.c)
+host_test(nanohub BUILTINS SOURCES src/sensors/nanohub_proto.c src/lib/crc32.c)
 host_test(xpro BUILTINS SOURCES src/sensors/xpro_proto.c)
 host_test(xpro_hub BUILTINS SOURCES src/sensors/hub_xpro.c src/sensors/xpro_proto.c src/sensors/fusion.c)
 host_test(al3320 BUILTINS)
