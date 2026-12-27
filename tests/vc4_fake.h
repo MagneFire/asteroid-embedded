@@ -38,14 +38,6 @@ void log_printf(const char *fmt, ...)
 	va_end(ap);
 }
 
-void dsb(void)
-{
-}
-
-void dmb(void)
-{
-}
-
 void ccu_unlock(uint32_t ccu)
 {
 }
@@ -79,16 +71,6 @@ void irq_unmask(unsigned id)
 void irq_mask(unsigned id)
 {
 	(void)id;
-}
-
-uint32_t irq_save(void)
-{
-	return 0;
-}
-
-void irq_restore(uint32_t flags)
-{
-	(void)flags;
 }
 
 bool pwrmgr_set_mm_v3d(bool active)

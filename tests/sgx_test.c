@@ -88,23 +88,6 @@ void irq_mask(unsigned id)
 	irq_masked = true;
 }
 
-uint32_t irq_save(void)
-{
-	return 0;
-}
-
-void irq_restore(uint32_t cpsr)
-{
-}
-
-void dsb(void)
-{
-}
-
-void dmb(void)
-{
-}
-
 int firmware_read(const char *path, uint32_t off, void *buf, uint32_t len)
 {
 	fw_reads++;

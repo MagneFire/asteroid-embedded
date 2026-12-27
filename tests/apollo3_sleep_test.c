@@ -30,20 +30,7 @@ void dsb(void)
 	barriers++;
 }
 
-void dmb(void)
-{
-}
-
 void delay_us(uint32_t us)
-{
-}
-
-uint32_t irq_save(void)
-{
-	return 0;
-}
-
-void irq_restore(uint32_t flags)
 {
 }
 
@@ -59,11 +46,6 @@ void irq_enable(void)
 	if (pad_waiting)
 		pad_irq();
 	pad_waiting = false;
-}
-
-uint32_t time_us(void)
-{
-	return 0;
 }
 
 bool swd_wanted(void)

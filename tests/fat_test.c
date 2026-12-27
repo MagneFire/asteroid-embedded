@@ -10,16 +10,7 @@
 #include "asteroid.h"
 #include "storage/emmc.h"
 #include "storage/fat.h"
-
-static int failures;
-
-#define CHECK(c)                                                                \
-	do {                                                                    \
-		if (!(c)) {                                                     \
-			fprintf(stderr, "%s:%d: %s\n", __FILE__, __LINE__, #c); \
-			failures++;                                             \
-		}                                                               \
-	} while (0)
+#include "check.h"
 
 static uint32_t rng = 1;
 

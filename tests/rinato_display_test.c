@@ -112,14 +112,6 @@ static void hook(void)
 	hooks++;
 }
 
-void dsb(void)
-{
-}
-
-void dmb(void)
-{
-}
-
 void gpio_irq_set_enabled(unsigned gpio, bool enabled)
 {
 	if (gpio == TE_PIN)

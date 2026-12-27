@@ -4,15 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "soc/qcom/battery_pm660.c"
-
-static int failures;
-#define CHECK(x)                                                       \
-	do {                                                           \
-		if (!(x)) {                                            \
-			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
-			failures++;                                    \
-		}                                                      \
-	} while (0)
+#include "check.h"
 
 static const struct pm660_cell cell_46 = {
 	.name = "46",
@@ -65,10 +57,6 @@ static void say_count(const char *fmt, ...)
 {
 	(void)fmt;
 	said++;
-}
-
-void log_printf(const char *fmt, ...)
-{
 }
 
 int spmi_read(uint32_t addr, uint8_t *buf, unsigned n)

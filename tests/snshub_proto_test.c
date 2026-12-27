@@ -5,15 +5,7 @@
 #include <string.h>
 #include "companion/wire.h"
 #include "companion/proto.h"
-
-static int failures;
-#define CHECK(x)                                                       \
-	do {                                                           \
-		if (!(x)) {                                            \
-			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
-			failures++;                                    \
-		}                                                      \
-	} while (0)
+#include "check.h"
 
 /* The AP's frame in write parts, taken in by the MCU's receiver. */
 static void write_roundtrip(unsigned len)

@@ -14,11 +14,6 @@ static uint32_t fake_ta_sectors = 1024;
 static bool fake_ta_present = true;
 static unsigned tail_reads;
 
-void log_printf(const char *fmt, ...)
-{
-	(void)fmt;
-}
-
 const struct emmc_info *emmc_card(void)
 {
 	return &fake_card;

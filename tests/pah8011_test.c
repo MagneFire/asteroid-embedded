@@ -68,10 +68,6 @@ void wake_pin(unsigned pin, bool on, bool high)
 	mpm_high = high;
 }
 
-void gpio_irq_ack(unsigned n)
-{
-}
-
 void hr_reset(void)
 {
 }

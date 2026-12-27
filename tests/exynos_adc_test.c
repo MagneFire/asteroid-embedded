@@ -11,19 +11,6 @@ uint32_t time_us(void)
 	return now += 10;
 }
 
-uint32_t irq_save(void)
-{
-	return 0;
-}
-
-void irq_restore(uint32_t flags)
-{
-}
-
-void dsb(void)
-{
-}
-
 uint32_t readl(uint32_t a)
 {
 	if (a == CON2)

@@ -51,19 +51,6 @@ void gpio_set(unsigned pin, unsigned value)
 	emmc_en = (int)value;
 }
 
-void dsb(void)
-{
-}
-
-uint32_t irq_save(void)
-{
-	return 0;
-}
-
-void irq_restore(uint32_t flags)
-{
-}
-
 static uint32_t *reg(uint32_t a)
 {
 	uint32_t off = a - (uint32_t)(uintptr_t)regs;

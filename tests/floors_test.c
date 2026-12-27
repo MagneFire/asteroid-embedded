@@ -11,15 +11,7 @@
 #include "sensors/floors.h"
 #include "sensors/hub.h"
 #include "sensors/steps.h"
-
-static int failures;
-#define CHECK(x)                                                       \
-	do {                                                           \
-		if (!(x)) {                                            \
-			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
-			failures++;                                    \
-		}                                                      \
-	} while (0)
+#include "check.h"
 
 /* 1013.25 hPa, and the change of it for a metre up there. */
 #define SEA   (1013 * 4096 + 1024)

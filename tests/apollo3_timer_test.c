@@ -52,23 +52,6 @@ void writel(uint32_t v, uint32_t a)
 		snvr[(a - SNVR0) / 4] = v;
 }
 
-void dsb(void)
-{
-}
-
-void dmb(void)
-{
-}
-
-uint32_t irq_save(void)
-{
-	return 0;
-}
-
-void irq_restore(uint32_t flags)
-{
-}
-
 void irq_attach(unsigned id, void (*fn)(void))
 {
 	if (id == IRQ_STIMER)

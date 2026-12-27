@@ -88,23 +88,6 @@ void writel(uint32_t value, uint32_t addr)
 		put(addr, value);
 }
 
-void dsb(void)
-{
-}
-
-void dmb(void)
-{
-}
-
-uint32_t irq_save(void)
-{
-	return 0;
-}
-
-void irq_restore(uint32_t flags)
-{
-}
-
 uint32_t time_us(void)
 {
 	return now += 30;
@@ -113,10 +96,6 @@ uint32_t time_us(void)
 void delay_us(uint32_t us)
 {
 	now += us;
-}
-
-void gpio_config(unsigned pin, unsigned func, unsigned dir, unsigned pull, unsigned drive_ma)
-{
 }
 
 void gpio_set(unsigned pin, unsigned level)

@@ -25,14 +25,6 @@ void writel(uint32_t v, uint32_t a)
 {
 }
 
-void dsb(void)
-{
-}
-
-void dmb(void)
-{
-}
-
 void log_printf(const char *fmt, ...)
 {
 	logs++;

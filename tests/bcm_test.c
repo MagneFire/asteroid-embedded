@@ -50,10 +50,6 @@ void gpio_irq_set_enabled(unsigned gpio, bool enabled)
 {
 }
 
-void gpio_irq_ack(unsigned pin)
-{
-}
-
 void wake_pin(unsigned pin, bool on, bool high)
 {
 }

@@ -6,6 +6,7 @@
 #include "board/board.h"
 #include "gpu/adreno.h"
 #include "gpu/paint.c"
+#include "check.h"
 
 static const struct board test_board;
 const struct board *board = &test_board;
@@ -18,17 +19,7 @@ static uint32_t pool_used;
 static uint32_t pixels[LW * LH];
 static bool blend_on, clipped, ready_on = true;
 static uint8_t content[LH][LW], copied[LH][LW];
-static unsigned failures, quads;
-
-#define CHECK(c, ...)                                               \
-	do {                                                        \
-		if (!(c)) {                                         \
-			printf("adreno_paint_test:%d: ", __LINE__); \
-			printf(__VA_ARGS__);                        \
-			printf("\n");                               \
-			failures++;                                 \
-		}                                                   \
-	} while (0)
+static unsigned quads;
 
 void log_printf(const char *fmt, ...)
 {
@@ -36,11 +27,6 @@ void log_printf(const char *fmt, ...)
 	va_start(ap, fmt);
 	vprintf(fmt, ap);
 	va_end(ap);
-}
-
-uint32_t time_us(void)
-{
-	return 0;
 }
 
 void dcache_clean_range(const void *addr, uint32_t size)
@@ -146,20 +132,20 @@ void adreno_draw_triangles(uint32_t vbo_addr, unsigned stride, unsigned nattrs,
 static void check_bounds(const char *what, bool want_scan, uint32_t scan)
 {
 	struct paint_bounds k;
-	CHECK(adreno_paint_bounds(pixels, &k), "%s: no bounds", what);
-	CHECK(!adreno_paint_bounds(pixels, &k), "%s: the bounds were not taken", what);
-	CHECK(!want_scan || k.scan == scan, "%s: scan %08x, not %08x", what, k.scan, scan);
+	CHECKF(adreno_paint_bounds(pixels, &k), "%s: no bounds", what);
+	CHECKF(!adreno_paint_bounds(pixels, &k), "%s: the bounds were not taken", what);
+	CHECKF(!want_scan || k.scan == scan, "%s: scan %08x, not %08x", what, k.scan, scan);
 	for (int y = 0; y < LH; y++) {
 		int b = y / PAINT_BAND;
 		for (int x = 0; x < LW; x++) {
 			if (content[y][x] && !(k.scan >> b & 1))
-				CHECK(x >= k.x0[b] && x < k.x1[b],
-				      "%s: band %d drew %d,%d outside %d..%d", what, b, x, y,
-				      k.x0[b], k.x1[b]);
+				CHECKF(x >= k.x0[b] && x < k.x1[b],
+				       "%s: band %d drew %d,%d outside %d..%d", what, b, x, y,
+				       k.x0[b], k.x1[b]);
 			if (x >= k.cover_x0[b] && x < k.cover_x1[b])
-				CHECK(copied[y][x],
-				      "%s: band %d cleared %d..%d, but %d,%d was not copied", what,
-				      b, k.cover_x0[b], k.cover_x1[b], x, y);
+				CHECKF(copied[y][x],
+				       "%s: band %d cleared %d..%d, but %d,%d was not copied", what,
+				       b, k.cover_x0[b], k.cover_x1[b], x, y);
 			if (failures > 20)
 				exit(1);
 		}
@@ -172,7 +158,7 @@ static const int32_t whole[4] = { 0, 0, LW, LH };
 
 static void begin(void)
 {
-	CHECK(adreno_paint_begin(pixels, LW, LH, LW), "paint_begin");
+	CHECKF(adreno_paint_begin(pixels, LW, LH, LW), "paint_begin");
 }
 
 static void end(void)
@@ -185,8 +171,8 @@ static uint8_t glyph[24 * 30], image[40 * 40 * 4];
 
 int main(void)
 {
-	CHECK(((uintptr_t)pool >> 32) == (((uintptr_t)pool + sizeof pool) >> 32),
-	      "the pool crosses 4 GiB");
+	CHECKF(((uintptr_t)pool >> 32) == (((uintptr_t)pool + sizeof pool) >> 32),
+	       "the pool crosses 4 GiB");
 	for (unsigned i = 0; i < sizeof glyph; i++)
 		glyph[i] = (uint8_t)(i * 7);
 	for (unsigned i = 0; i < sizeof image; i++)
@@ -206,13 +192,13 @@ int main(void)
 	begin();
 	const float radii[4] = { 12, 30, 0, 50 }, none[4] = { 0, 0, 0, 0 };
 	const int32_t part[4] = { 0, 100, 200, 260 };
-	CHECK(adreno_paint_rounded(20.5f, 90.5f, 180.25f, 250.75f, radii, 3, part, 0xff2040ffu,
-				   0xffffffffu),
-	      "rounded");
-	CHECK(adreno_paint_rounded(150, 150, 230, 230, radii, 0, whole, 0x80808080u, 0),
-	      "rounded without border");
-	CHECK(adreno_paint_rounded(240, 10, 300, 40, none, 2, whole, 0, 0xff0000ffu),
-	      "border only");
+	CHECKF(adreno_paint_rounded(20.5f, 90.5f, 180.25f, 250.75f, radii, 3, part, 0xff2040ffu,
+				    0xffffffffu),
+	       "rounded");
+	CHECKF(adreno_paint_rounded(150, 150, 230, 230, radii, 0, whole, 0x80808080u, 0),
+	       "rounded without border");
+	CHECKF(adreno_paint_rounded(240, 10, 300, 40, none, 2, whole, 0, 0xff0000ffu),
+	       "border only");
 	end();
 	check_bounds("rounded", true, 0);
 
@@ -243,14 +229,14 @@ int main(void)
 	adreno_paint_rect(10, 10, 20, 20, whole, 0xff00ff00u, false);
 	end();
 	ready_on = false;
-	CHECK(!adreno_paint_begin(pixels, LW, LH, LW), "paint_begin without the GPU");
+	CHECKF(!adreno_paint_begin(pixels, LW, LH, LW), "paint_begin without the GPU");
 	ready_on = true;
 	struct paint_bounds k;
-	CHECK(!adreno_paint_bounds(pixels, &k), "bounds of a layer the CPU painted");
+	CHECKF(!adreno_paint_bounds(pixels, &k), "bounds of a layer the CPU painted");
 	memset(content, 0, sizeof content);
 	memset(copied, 0, sizeof copied);
 
-	CHECK(quads > 20, "only %u quads drawn", quads);
+	CHECKF(quads > 20, "only %u quads drawn", quads);
 	if (failures)
 		return 1;
 	printf("adreno_paint_test: ok\n");

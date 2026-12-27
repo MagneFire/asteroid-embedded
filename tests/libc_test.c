@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <string.h>
+#include "check.h"
 
 #undef memcpy
 #define memcpy fw_memcpy
@@ -32,17 +33,6 @@
 #undef memmove
 #undef memset
 
-static int failures;
-#define CHECK(x, ...)                                                 \
-	do {                                                          \
-		if (!(x)) {                                           \
-			printf("%s:%d: %s:", __FILE__, __LINE__, #x); \
-			printf(__VA_ARGS__);                          \
-			printf("\n");                                 \
-			failures++;                                   \
-		}                                                     \
-	} while (0)
-
 #define SIZE 512
 static uint8_t buf[SIZE], want[SIZE], src[SIZE];
 
@@ -63,8 +53,8 @@ int main(void)
 				for (unsigned i = 0; i < n; i++)
 					want[64 + d + i] = src[64 + s + i];
 				void *r = fw_memcpy(buf + 64 + d, src + 64 + s, n);
-				CHECK(r == buf + 64 + d, " memcpy return");
-				CHECK(!memcmp(buf, want, SIZE), " memcpy d %u s %u n %u", d, s, n);
+				CHECKF(r == buf + 64 + d, "memcpy return");
+				CHECKF(!memcmp(buf, want, SIZE), "memcpy d %u s %u n %u", d, s, n);
 			}
 
 	for (unsigned d = 0; d < 8; d++)
@@ -79,9 +69,9 @@ int main(void)
 				for (unsigned i = 0; i < n; i++)
 					want[to + i] = tmp[i];
 				void *r = fw_memmove(buf + to, buf + from, n);
-				CHECK(r == buf + to, " memmove return");
-				CHECK(!memcmp(buf, want, SIZE), " memmove d %u gap %d n %u", d, gap,
-				      n);
+				CHECKF(r == buf + to, "memmove return");
+				CHECKF(!memcmp(buf, want, SIZE), "memmove d %u gap %d n %u", d, gap,
+				       n);
 			}
 
 	for (unsigned d = 0; d < 8; d++)
@@ -92,8 +82,8 @@ int main(void)
 			for (unsigned i = 0; i < n; i++)
 				want[64 + d + i] = (uint8_t)c;
 			void *r = fw_memset(buf + 64 + d, c, n);
-			CHECK(r == buf + 64 + d, " memset return");
-			CHECK(!memcmp(buf, want, SIZE), " memset d %u n %u", d, n);
+			CHECKF(r == buf + 64 + d, "memset return");
+			CHECKF(!memcmp(buf, want, SIZE), "memset d %u n %u", d, n);
 		}
 
 	if (failures)

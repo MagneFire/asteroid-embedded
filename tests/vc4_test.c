@@ -42,14 +42,6 @@ void delay_us(uint32_t us)
 	now += us;
 }
 
-void dsb(void)
-{
-}
-
-void dmb(void)
-{
-}
-
 void ccu_unlock(uint32_t ccu)
 {
 	unlocks++;
@@ -100,16 +92,6 @@ void irq_mask(unsigned id)
 {
 	CHECK(id == IRQ_V3D);
 	irq_enabled = false;
-}
-
-uint32_t irq_save(void)
-{
-	return 0;
-}
-
-void irq_restore(uint32_t flags)
-{
-	(void)flags;
 }
 
 static bool mm_v3d_held;

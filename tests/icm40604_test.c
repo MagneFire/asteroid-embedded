@@ -14,15 +14,7 @@
 #include "sensors/bmp280.h"
 #include "sensors/compass.h"
 #include "sensors/fusion.h"
-
-static int failures;
-#define CHECK(x)                                                       \
-	do {                                                           \
-		if (!(x)) {                                            \
-			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
-			failures++;                                    \
-		}                                                      \
-	} while (0)
+#include "check.h"
 
 static const struct board fake_board = {
 	.hub = &hub_icm40604,
@@ -46,14 +38,6 @@ void delay_us(uint32_t us)
 {
 }
 
-void log_printf(const char *fmt, ...)
-{
-}
-
-void gpio_config(unsigned n, unsigned func, unsigned dir, unsigned pull, unsigned drive_ma)
-{
-}
-
 void gpio_set(unsigned n, unsigned v)
 {
 }
@@ -74,10 +58,6 @@ void gpio_irq_config(unsigned n, unsigned type, void (*fn)(unsigned pin))
 void gpio_irq_set_enabled(unsigned gpio, bool enabled)
 {
 	irq_on = enabled;
-}
-
-void gpio_irq_ack(unsigned n)
-{
 }
 
 void wake_pin(unsigned pin, bool on, bool high)

@@ -4,15 +4,7 @@
 #include <string.h>
 #include "asteroid.h"
 #include "sensors/bmp280.h"
-
-static int failures;
-#define CHECK(x)                                                       \
-	do {                                                           \
-		if (!(x)) {                                            \
-			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
-			failures++;                                    \
-		}                                                      \
-	} while (0)
+#include "check.h"
 
 static const struct board test_board = {
 	.mag_i2c = { .bus = 1, .sda = 6, .scl = 7, .func = 3, .addr = 0x0c }
@@ -29,15 +21,6 @@ static bool absent, converting;
 uint32_t time_ms(void)
 {
 	return now;
-}
-
-void log_printf(const char *fmt, ...)
-{
-}
-
-int i2c_init(unsigned bus, unsigned sda, unsigned scl, unsigned func, uint32_t bus_hz)
-{
-	return 0;
 }
 
 int i2c_xfer(unsigned bus, uint8_t addr, const uint8_t *w, unsigned wn, uint8_t *r, unsigned rn)

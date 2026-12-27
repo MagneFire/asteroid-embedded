@@ -9,15 +9,7 @@
 #include "sensors/hub.h"
 #include "display/display.h"
 #include "sched.h"
-
-static int failures;
-#define CHECK(x)                                                       \
-	do {                                                           \
-		if (!(x)) {                                            \
-			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
-			failures++;                                    \
-		}                                                      \
-	} while (0)
+#include "check.h"
 
 #define CS     14
 #define RESET  97
@@ -109,10 +101,6 @@ void delay_ms(uint32_t ms)
 	now_us += (uint64_t)ms * 1000;
 }
 
-void wdt_feed(void)
-{
-}
-
 static int up_int_wakes = -1;
 
 void wake_pin(unsigned pin, bool on, bool high)
@@ -166,20 +154,12 @@ int spi_init(unsigned qup, const uint8_t pins[3], unsigned func, unsigned mode, 
 	return 0;
 }
 
-void gpio_config(unsigned n, unsigned func, unsigned dir, unsigned pull, unsigned drive_ma)
-{
-}
-
 void gpio_irq_config(unsigned n, unsigned type, void (*fn)(unsigned n))
 {
 	irq_fn[n] = fn;
 }
 
 void gpio_irq_set_enabled(unsigned gpio, bool enabled)
-{
-}
-
-void gpio_irq_ack(unsigned n)
 {
 }
 

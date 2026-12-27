@@ -204,15 +204,6 @@ uint32_t time_us(void)
 	return now_ms * 1000 + extra_us;
 }
 
-uint32_t irq_save(void)
-{
-	return 0;
-}
-
-void irq_restore(uint32_t s)
-{
-}
-
 bool sched_add(struct sched_task *t)
 {
 	return true;

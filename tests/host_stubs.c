@@ -45,3 +45,16 @@ __attribute__((weak)) void gpio_config(unsigned n, unsigned func, unsigned dir, 
 				       unsigned drive_ma)
 {
 }
+
+__attribute__((weak)) void gpio_irq_ack(unsigned gpio)
+{
+}
+
+__attribute__((weak)) uint32_t irq_save(void)
+{
+	return 0;
+}
+
+__attribute__((weak)) void irq_restore(uint32_t cpsr)
+{
+}

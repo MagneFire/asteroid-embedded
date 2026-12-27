@@ -202,10 +202,6 @@ uint32_t readl(uint32_t a)
 	return a ^ 0xdeadbeefu;
 }
 
-void gpio_config(unsigned n, unsigned func, unsigned dir, unsigned pull, unsigned drive_ma)
-{
-}
-
 unsigned gpio_get(unsigned n)
 {
 	return 0;
@@ -897,10 +893,6 @@ void prof_start(uint32_t samples)
 }
 
 void prof_report(say_fn say)
-{
-}
-
-void wdt_feed(void)
 {
 }
 

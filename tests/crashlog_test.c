@@ -43,15 +43,6 @@ static struct shared {
 
 const char build_id[] = "test1234";
 
-uint32_t irq_save(void)
-{
-	return 0;
-}
-
-void irq_restore(uint32_t flags)
-{
-}
-
 uint32_t rtc_read(void)
 {
 	return kv->rtc;

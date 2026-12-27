@@ -9,15 +9,7 @@
 #include "sensors/hub.h"
 #include "storage/emmc.h"
 #include "storage/ext4.h"
-
-static int failures;
-#define CHECK(x)                                                       \
-	do {                                                           \
-		if (!(x)) {                                            \
-			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
-			failures++;                                    \
-		}                                                      \
-	} while (0)
+#include "check.h"
 
 static const struct board fake_board = {
 	.hub = &hub_stm32,
@@ -54,14 +46,6 @@ static uint32_t world(void)
 void delay_ms(uint32_t ms)
 {
 	now_ms += ms;
-}
-
-void log_printf(const char *fmt, ...)
-{
-}
-
-void gpio_config(unsigned n, unsigned func, unsigned dir, unsigned pull, unsigned drive_ma)
-{
 }
 
 void gpio_set(unsigned n, unsigned v)

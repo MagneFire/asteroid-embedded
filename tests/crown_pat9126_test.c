@@ -1,15 +1,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "input/crown_pat9126.c"
-
-static int failures;
-#define CHECK(x)                                                       \
-	do {                                                           \
-		if (!(x)) {                                            \
-			printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
-			failures++;                                    \
-		}                                                      \
-	} while (0)
+#include "check.h"
 
 static const struct board test_board = {
 	.crown_pins = { .i2c = { .bus = 5, .sda = 16, .scl = 17, .func = 2, .addr = 0x75 },
@@ -73,10 +65,6 @@ void delay_ms(uint32_t ms)
 	now += ms;
 }
 
-void log_printf(const char *fmt, ...)
-{
-}
-
 static const char *ots;
 
 const char *boot_arg(const char *key)
@@ -108,10 +96,6 @@ void gpio_irq_set_enabled(unsigned gpio, bool enabled)
 	irq_on = enabled;
 	if (enabled && line_low)
 		motion(gpio);
-}
-
-void gpio_irq_ack(unsigned n)
-{
 }
 
 void wake_pin(unsigned pin, bool on, bool high)
