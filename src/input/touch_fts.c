@@ -10,7 +10,6 @@
 #include "asteroid.h"
 #include "display/display.h"
 #include "input/fts.h"
-#include "input/stroke.h"
 #include "input/touch.h"
 
 #define BUS        (board->touch_pins.i2c.bus)
@@ -198,23 +197,6 @@ static uint32_t fts_next_ms(void)
 						    UINT32_MAX;
 }
 
-static struct stroke fake;
-
-static void fts_inject(int x0, int y0, int x1, int y1, uint32_t ms)
-{
-	stroke_start(&fake, x0, y0, x1, y1, ms);
-}
-
-static void fake_poll(void)
-{
-	struct touch t;
-	if (!stroke_next(&fake, time_ms(), &t))
-		return;
-	uint32_t flags = irq_save();
-	touch_queue_push(&queue, &t);
-	irq_restore(flags);
-}
-
 static bool fts_poll(struct touch *t)
 {
 	i2c_poll(BUS);
@@ -227,8 +209,6 @@ static bool fts_poll(struct touch *t)
 	stall_poll();
 	if (present && (was_down || palm_down) && !round_busy && time_ms() - report_t >= LIFT_MS)
 		release();
-	if (fake.active)
-		fake_poll();
 	return touch_queue_pop(&queue, t);
 }
 
@@ -306,7 +286,6 @@ const struct touch_driver touch_fts = {
 	.init = fts_init,
 	.poll = fts_poll,
 	.stats = fts_stats,
-	.inject = fts_inject,
 	.asleep = fts_asleep,
 	.next_ms = fts_next_ms,
 };

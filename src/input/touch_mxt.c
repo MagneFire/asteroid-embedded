@@ -10,7 +10,6 @@
 #include "asteroid.h"
 #include "display/display.h"
 #include "input/mxt.h"
-#include "input/stroke.h"
 #include "input/touch.h"
 
 #define BUS        (board->touch_pins.i2c.bus)
@@ -356,27 +355,8 @@ static uint32_t mxt_next_ms(void)
 	return reidle ? 1 : next;
 }
 
-static struct stroke fake;
-
-static void mxt_inject(int x0, int y0, int x1, int y1, uint32_t ms)
-{
-	stroke_start(&fake, x0, y0, x1, y1, ms);
-}
-
-static void fake_poll(void)
-{
-	struct touch t;
-	if (!stroke_next(&fake, time_ms(), &t))
-		return;
-	uint32_t flags = irq_save();
-	touch_queue_push(&queue, &t);
-	irq_restore(flags);
-}
-
 static bool mxt_poll(struct touch *t)
 {
-	if (fake.active)
-		fake_poll();
 	i2c_poll(BUS);
 	if (starting && time_ms() - start_t >= START_MS) {
 		starting = false;
@@ -414,5 +394,4 @@ const struct touch_driver touch_mxt = { .init = mxt_init,
 					.asleep = mxt_asleep,
 					.poll = mxt_poll,
 					.stats = mxt_stats,
-					.next_ms = mxt_next_ms,
-					.inject = mxt_inject };
+					.next_ms = mxt_next_ms };

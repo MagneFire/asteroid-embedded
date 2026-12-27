@@ -4,7 +4,6 @@
 #include <string.h>
 #include "asteroid.h"
 #include "console/console.h"
-#include "input/stroke.h"
 #include "input/touch.h"
 #include "sensors/hub.h"
 #include "power.h"
@@ -79,8 +78,6 @@ bool power_take_key_irq(uint32_t *edge_ms)
 static struct touch queue[TOUCH_QUEUE];
 static unsigned q_head, q_count;
 
-static struct stroke fake;
-
 static void push(enum touch_event e, int x, int y)
 {
 	struct touch t = { e, x, y, e != TOUCH_UP, time_ms() };
@@ -105,17 +102,8 @@ static bool st_init(void)
 	return true;
 }
 
-static void fake_poll(void)
-{
-	struct touch t;
-	if (stroke_next(&fake, time_ms(), &t))
-		push(t.event, t.x, t.y);
-}
-
 static bool st_poll(struct touch *t)
 {
-	if (fake.active && !q_count)
-		fake_poll();
 	if (!q_count)
 		return false;
 	*t = queue[q_head];
@@ -124,20 +112,14 @@ static bool st_poll(struct touch *t)
 	return true;
 }
 
-static void st_inject(int x0, int y0, int x1, int y1, uint32_t ms)
-{
-	stroke_start(&fake, x0, y0, x1, y1, ms);
-}
-
 static uint32_t st_next_ms(void)
 {
-	return fake.active || q_count ? 1 : UINT32_MAX;
+	return q_count ? 1 : UINT32_MAX;
 }
 
 static const struct touch_driver touch_sim = {
 	.init = st_init,
 	.poll = st_poll,
-	.inject = st_inject,
 	.next_ms = st_next_ms,
 };
 

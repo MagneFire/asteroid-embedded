@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include "asteroid.h"
 #include "hrlog.h"
+#include "input/touch.h"
 #include "sensors/hub.h"
 #include "sensors/service.h"
 #include "check.h"
@@ -296,6 +297,56 @@ static void gps(void)
 	CHECK(gps_calls == 4 && !gps_last && sensors_settled());
 }
 
+static bool touch_waiting, touch_lent;
+
+static bool fake_touch_init(void)
+{
+	return true;
+}
+
+static bool fake_touch_poll(struct touch *event)
+{
+	if (!touch_waiting)
+		return false;
+	touch_waiting = false;
+	*event = (struct touch){ TOUCH_PALM, 1, 2, false, now };
+	return true;
+}
+
+static void fake_touch_lend(bool to_ap)
+{
+	touch_lent = to_ap;
+}
+
+static void swipe(void)
+{
+	static const struct touch_driver driver = { .init = fake_touch_init,
+						    .poll = fake_touch_poll,
+						    .lend = fake_touch_lend };
+	struct touch event;
+	test_board.touch = &driver;
+	CHECK(touch_init() && !touch_poll(&event) && touch_next_ms() == UINT32_MAX);
+
+	touch_waiting = true;
+	touch_inject(10, 20, 30, 40, 100);
+	CHECK(touch_next_ms() == 1);
+	CHECK(touch_poll(&event) && event.event == TOUCH_PALM);
+	CHECK(touch_poll(&event) && event.event == TOUCH_DOWN && event.x == 10 && event.y == 20);
+	CHECK(!touch_poll(&event));
+	now += 100;
+	CHECK(touch_poll(&event) && event.event == TOUCH_UP && event.x == 30 && event.y == 40);
+	CHECK(!touch_poll(&event) && touch_next_ms() == UINT32_MAX);
+
+	touch_inject(10, 20, 30, 40, 100);
+	touch_lend(true);
+	CHECK(touch_lent && !touch_poll(&event));
+	touch_inject(10, 20, 30, 40, 100);
+	CHECK(!touch_poll(&event) && touch_next_ms() == UINT32_MAX);
+	touch_lend(false);
+	touch_inject(10, 20, 30, 40, 100);
+	CHECK(!touch_lent && touch_poll(&event) && event.event == TOUCH_DOWN);
+}
+
 int main(void)
 {
 	struct device_state on = { .awake = true, .screen = DEVICE_SCREEN_ON },
@@ -332,6 +383,7 @@ int main(void)
 	passive();
 	one_set();
 	gps();
+	swipe();
 	puts(failures ? "sensors_test: FAILED" : "sensors_test: ok");
 	return failures != 0;
 }

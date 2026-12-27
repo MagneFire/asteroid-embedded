@@ -341,46 +341,6 @@ static uint32_t raydium_next_ms(void)
 	return was_down || palm_down ? ms_left(report_t, LIFT_MS, now) : UINT32_MAX;
 }
 
-static struct {
-	bool active, down;
-	int x0, y0, x1, y1;
-	uint32_t start_ms, duration_ms, last;
-} fake;
-
-static void raydium_inject(int x0, int y0, int x1, int y1, uint32_t ms)
-{
-	fake.x0 = x0;
-	fake.y0 = y0;
-	fake.x1 = x1;
-	fake.y1 = y1;
-	fake.duration_ms = ms ? ms : 1;
-	fake.down = false;
-	fake.active = true;
-}
-
-static void fake_poll(void)
-{
-	uint32_t now = time_ms();
-	struct touch t = { TOUCH_DOWN, fake.x0, fake.y0, true, 0 };
-	if (!fake.down) {
-		fake.down = true;
-		fake.start_ms = fake.last = now;
-	} else if (now - fake.start_ms >= fake.duration_ms) {
-		t = (struct touch){ TOUCH_UP, fake.x1, fake.y1, false, 0 };
-		fake.active = false;
-	} else if (now - fake.last >= 16) {
-		int32_t f = (int32_t)((now - fake.start_ms) * 1024 / fake.duration_ms);
-		t = (struct touch){ TOUCH_MOVE, fake.x0 + (fake.x1 - fake.x0) * f / 1024,
-				    fake.y0 + (fake.y1 - fake.y0) * f / 1024, true, 0 };
-		fake.last = now;
-	} else {
-		return;
-	}
-	uint32_t flags = irq_save();
-	touch_queue_push(&queue, &t);
-	irq_restore(flags);
-}
-
 static bool raydium_poll(struct touch *t)
 {
 	i2c_poll(BUS);
@@ -390,8 +350,6 @@ static bool raydium_poll(struct touch *t)
 	if (present && mode == ACTIVE && (was_down || palm_down) && !round_busy &&
 	    time_ms() - report_t >= LIFT_MS)
 		release();
-	if (fake.active)
-		fake_poll();
 	return touch_queue_pop(&queue, t);
 }
 
@@ -466,7 +424,6 @@ const struct touch_driver touch_raydium = {
 	.init = raydium_init,
 	.poll = raydium_poll,
 	.stats = raydium_stats,
-	.inject = raydium_inject,
 	.asleep = raydium_asleep,
 	.next_ms = raydium_next_ms,
 };

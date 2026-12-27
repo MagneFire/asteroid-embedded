@@ -3,6 +3,7 @@
  * main loop skips it. Without a battery driver nothing touches the
  * charger, and the percentage is the gauge's own "not known yet". */
 #include "asteroid.h"
+#include "input/stroke.h"
 #include "input/touch.h"
 #include "sensors/floors.h"
 #include "sensors/hub.h"
@@ -159,17 +160,18 @@ void light_command(const char *args, say_fn say)
 }
 
 static const struct touch_driver *touch;
-static bool start_lent;
+static bool lent;
+static struct stroke stroke;
 
 void touch_start_lent(void)
 {
-	start_lent = true;
+	lent = true;
 }
 
 bool touch_init(void)
 {
 	touch = board->touch;
-	if (start_lent && TOUCH(lend)) {
+	if (lent && TOUCH(lend)) {
 		touch->lend(true);
 		return true;
 	}
@@ -179,15 +181,15 @@ bool touch_init(void)
 	return TOUCH(init) && touch->init();
 }
 
-bool touch_poll(struct touch *t)
+bool touch_poll(struct touch *event)
 {
-	return TOUCH(poll) && touch->poll(t);
+	return (TOUCH(poll) && touch->poll(event)) || stroke_next(&stroke, time_ms(), event);
 }
 
 void touch_inject(int x0, int y0, int x1, int y1, uint32_t ms)
 {
-	if (TOUCH(inject))
-		touch->inject(x0, y0, x1, y1, ms);
+	if (!lent)
+		stroke_start(&stroke, x0, y0, x1, y1, ms);
 }
 
 void touch_suspend(bool wakes)
@@ -204,12 +206,17 @@ void touch_resume(void)
 
 void touch_lend(bool to_ap)
 {
-	if (TOUCH(lend))
-		touch->lend(to_ap);
+	if (!TOUCH(lend))
+		return;
+	touch->lend(to_ap);
+	lent = to_ap;
+	stroke.active = false;
 }
 
 uint32_t touch_next_ms(void)
 {
+	if (stroke.active)
+		return 1;
 	return TOUCH(next_ms) ? touch->next_ms() : UINT32_MAX;
 }
 

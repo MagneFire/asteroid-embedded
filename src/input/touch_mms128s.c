@@ -3,7 +3,6 @@
 #include "sched.h"
 #include "display/display.h"
 #include "input/mms128s.h"
-#include "input/stroke.h"
 #include "input/touch.h"
 
 #define BUS      (board->touch_pins.i2c.bus)
@@ -38,7 +37,6 @@ static unsigned fails;
 static bool restart_due;
 static const char *fault;
 static uint32_t restart_t, restart_gap;
-static struct stroke fake;
 
 static void line_low(unsigned pin)
 {
@@ -349,11 +347,6 @@ static bool mms_poll(struct touch *t)
 			read_packet();
 		}
 	}
-	if (fake.active) {
-		struct touch f;
-		if (stroke_next(&fake, time_ms(), &f))
-			push(f.event, f.x, f.y);
-	}
 	return touch_queue_pop(&queue, t);
 }
 
@@ -382,7 +375,7 @@ static void mms_asleep(bool on, bool wakes)
 
 static uint32_t mms_next_ms(void)
 {
-	if (!touch_queue_is_empty(&queue) || fake.active)
+	if (!touch_queue_is_empty(&queue))
 		return 1;
 	if (!present || off)
 		return UINT32_MAX;
@@ -392,11 +385,6 @@ static uint32_t mms_next_ms(void)
 	if (restart_due)
 		return ms_left(restart_t, restart_gap, now);
 	return attention ? 1 : UINT32_MAX;
-}
-
-static void mms_inject(int x0, int y0, int x1, int y1, uint32_t ms)
-{
-	stroke_start(&fake, x0, y0, x1, y1, ms);
 }
 
 static void mms_stats(uint32_t *att, uint32_t *err)
@@ -443,7 +431,6 @@ const struct touch_driver touch_mms128s = {
 	.init = mms_init,
 	.poll = mms_poll,
 	.stats = mms_stats,
-	.inject = mms_inject,
 	.asleep = mms_asleep,
 	.next_ms = mms_next_ms,
 };

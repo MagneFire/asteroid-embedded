@@ -17,7 +17,6 @@
 #include <string.h>
 #include "asteroid.h"
 #include "display/display.h"
-#include "stroke.h"
 #include "touch.h"
 
 #define BUS (board->touch_pins.i2c.bus)
@@ -265,23 +264,6 @@ static void attention(unsigned pin)
 		start_round();
 }
 
-static struct stroke fake;
-
-static void it7260_inject(int x0, int y0, int x1, int y1, uint32_t ms)
-{
-	stroke_start(&fake, x0, y0, x1, y1, ms);
-}
-
-static void fake_poll(void)
-{
-	struct touch t;
-	if (!stroke_next(&fake, time_ms(), &t))
-		return;
-	irq_disable();
-	touch_queue_push(&queue, &t);
-	irq_enable();
-}
-
 /* An edge missed (the line already low when the interrupt was armed, or
  * a round that failed while the line stayed low) would stop the
  * reports for good, so a line found low with no round for a while
@@ -386,8 +368,6 @@ static bool it7260_poll(struct touch *t)
 		if (mode_fails < RETRIES)
 			apply_mode();
 	}
-	if (fake.active)
-		fake_poll();
 	return touch_queue_pop(&queue, t);
 }
 
@@ -449,7 +429,6 @@ const struct touch_driver touch_it7260 = {
 	.init = it7260_init,
 	.poll = it7260_poll,
 	.stats = it7260_stats,
-	.inject = it7260_inject,
 	.asleep = it7260_asleep,
 	.next_ms = it7260_next_ms,
 };

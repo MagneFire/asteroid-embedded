@@ -14,7 +14,6 @@
 #include <string.h>
 #include "asteroid.h"
 #include "display/display.h"
-#include "stroke.h"
 #include "touch.h"
 
 #define BUS           (board->touch_pins.i2c.bus)
@@ -403,23 +402,6 @@ static void attention(unsigned pin)
 	}
 }
 
-static struct stroke fake;
-
-static void rmi4_inject(int x0, int y0, int x1, int y1, uint32_t ms)
-{
-	stroke_start(&fake, x0, y0, x1, y1, ms);
-}
-
-static void fake_poll(void)
-{
-	struct touch t;
-	if (!stroke_next(&fake, time_ms(), &t))
-		return;
-	irq_disable();
-	touch_queue_push(&queue, &t);
-	irq_enable();
-}
-
 /* An edge interrupt is waiting for a line that is low already. */
 static bool stalled(void)
 {
@@ -487,8 +469,6 @@ static bool rmi4_poll(struct touch *t)
 	if (stalled())
 		attention(GPIO_ATTN);
 	irq_restore(flags);
-	if (fake.active)
-		fake_poll();
 	return touch_queue_pop(&queue, t);
 }
 
@@ -646,7 +626,6 @@ const struct touch_driver touch_rmi4 = {
 	.init = rmi4_init,
 	.poll = rmi4_poll,
 	.stats = rmi4_stats,
-	.inject = rmi4_inject,
 	.asleep = rmi4_asleep,
 	.next_ms = rmi4_next_ms,
 };

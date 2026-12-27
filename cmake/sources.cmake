@@ -4,7 +4,7 @@ set(SRCS
   src/main.c src/version.c src/prof.c src/settings.c src/alarm.c src/clockapps.c src/calc.c src/game.c
   src/agenda.c src/fitness.c src/workout.c src/hrlog.c
   src/power.c src/power_policy.c src/brightness_policy.c src/brightness.c src/off_wrist.c src/sched.c src/stats.c src/app.c src/actions.c src/events.c src/present.c
-  src/handpose.c src/input/crown_steps.c
+  src/handpose.c src/input/crown_steps.c src/input/stroke.c
   src/civil.c src/log.c src/lib/ramoops.c src/board/drivers.c src/sensors/wants.c src/sensors/service.c
   src/sensors/steps.c src/sensors/floors.c src/sensors/auto_brightness.c src/sensors/orient.c src/input/haptics.c
   src/soc/charge_policy.c src/audio/speaker.c
@@ -21,7 +21,7 @@ set(SRCS
 set(SRCS_ap
   src/start.S src/soc/cache.S src/frame.c src/soc/mmu.c src/soc/exceptions.c
   src/soc/max17050.c src/soc/gauge_max17050.c
-  src/sensors/hub_m4.c src/sensors/m4_proto.c src/input/mxt.c src/input/touch_mxt.c src/input/stroke.c
+  src/sensors/hub_m4.c src/sensors/m4_proto.c src/input/mxt.c src/input/touch_mxt.c
   src/input/haptics_ldo.c
   src/display/backlight_lm3535.c src/display/fbcon.c src/display/flatmesh.c
   src/bt/hci.c src/lib/inflate.c src/usb/usb.c src/usb/adb.c src/usb/ramfs.c src/screenshot/screenshot.c
@@ -118,7 +118,7 @@ set(SRCS_apollo3
   src/soc/apollo3/nor.c
   src/frame_mcu.c src/display/flatmesh_mcu.c src/board/beluga_mcu.c src/display/display_rm69090.c
   src/display/rm69090_id.c src/display/pixel_pack.c src/input/touch_tma525.c src/input/tma525_proto.c
-  src/input/stroke.c src/input/haptics_aw8624.c src/sensors/hub_lsm6dso.c src/sensors/afe4900.c src/sensors/hr.c src/sensors/raise.c
+  src/input/haptics_aw8624.c src/sensors/hub_lsm6dso.c src/sensors/afe4900.c src/sensors/hr.c src/sensors/raise.c
   src/sensors/compass.c src/sensors/fusion.c src/sensors/ak09918.c src/sensors/lps22hh.c
   src/sensors/light_tsl258x.c src/sensors/tsl258x.c src/sensors/sx932x.c src/storage/store_flash.c src/storage/none.c
   src/storage/spi_nor.c

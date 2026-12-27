@@ -61,7 +61,6 @@ struct touch_driver {
 	bool (*init)(void);
 	bool (*poll)(struct touch *touch);
 	void (*stats)(uint32_t *attentions, uint32_t *errors);
-	void (*inject)(int x0, int y0, int x1, int y1, uint32_t ms);
 	void (*asleep)(bool asleep, bool wakes);
 	uint32_t (*next_ms)(void);
 	/* Lets go of the controller for the application processor, or
