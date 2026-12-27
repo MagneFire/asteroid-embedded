@@ -646,9 +646,12 @@ void display_set_brightness(uint8_t level)
 }
 
 /* A raw code in place of the level, until the next
- * display_set_brightness or display_sleep. The level stays for after. */
+ * display_set_brightness or display_sleep. The level stays for after,
+ * and for a backlight that takes no codes. */
 void display_set_backlight_code(uint8_t code)
 {
+	if (!board->backlight || !board->backlight->set_code)
+		return;
 	backlight_code = code;
 	if (!panel_asleep)
 		board->backlight->set_code(code);
