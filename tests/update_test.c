@@ -263,9 +263,10 @@ static void test_guard(void)
 	uint32_t first = 0;
 	card_up();
 	CHECK(emmc_write(BOOT_FIRST, 1, block) == EMMC_REFUSED);
-	CHECK(emmc_update_unlock(0, &first) && emmc_update_unlock(BOOT_BLOCKS + 1, &first));
+	CHECK(emmc_update_unlock("boot", 0, &first) &&
+	      emmc_update_unlock("boot", BOOT_BLOCKS + 1, &first));
 	CHECK(emmc_write(BOOT_FIRST, 1, block) == EMMC_REFUSED);
-	CHECK(!emmc_update_unlock(4, &first) && first == BOOT_FIRST);
+	CHECK(!emmc_update_unlock("boot", 4, &first) && first == BOOT_FIRST);
 	CHECK(emmc_write(BOOT_FIRST - 1, 2, block) == EMMC_REFUSED);
 	CHECK(emmc_write(BOOT_FIRST + 3, 2, block) == EMMC_REFUSED);
 	CHECK(emmc_write(BOOT_FIRST + 4, 1, block) == EMMC_REFUSED);
@@ -279,7 +280,7 @@ static void test_guard(void)
 	struct emmc_range store = { CACHE_FIRST, 8 }, boot = { BOOT_FIRST, 8 };
 	CHECK(emmc_guard_set(&boot, 1) && !emmc_guard_set(&store, 1));
 	CHECK(emmc_write(BOOT_FIRST, 1, block) == EMMC_REFUSED);
-	CHECK(!emmc_update_unlock(4, &first));
+	CHECK(!emmc_update_unlock("boot", 4, &first));
 	CHECK(!emmc_write(CACHE_FIRST, 1, block) && !emmc_write(BOOT_FIRST, 1, block));
 
 	card_up();
@@ -287,7 +288,7 @@ static void test_guard(void)
 
 	smelt.part_names = twice;
 	card_up();
-	CHECK(emmc_update_unlock(4, &first));
+	CHECK(emmc_update_unlock("boot", 4, &first));
 	CHECK(emmc_write(BOOT_FIRST, 1, block) == EMMC_REFUSED);
 	smelt.part_names = names;
 	card_up();

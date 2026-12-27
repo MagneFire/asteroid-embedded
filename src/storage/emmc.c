@@ -488,28 +488,28 @@ void emmc_update_lock(void)
 	update = (struct emmc_range){ 0 };
 }
 
-int emmc_update_unlock(uint32_t count, uint32_t *first)
+int emmc_update_unlock(const char *partition, uint32_t count, uint32_t *first)
 {
-	const struct emmc_part *boot = NULL;
+	const struct emmc_part *found = NULL;
 	emmc_update_lock();
 	if (!card.ready)
 		return -1;
 	for (unsigned i = 0; i < nparts; i++)
-		if (!strcmp(parts[i].name, EMMC_UPDATE_PARTITION)) {
-			if (boot) {
-				log_printf("emmc: two %s partitions\n", EMMC_UPDATE_PARTITION);
+		if (!strcmp(parts[i].name, partition)) {
+			if (found) {
+				log_printf("emmc: two %s partitions\n", partition);
 				return -2;
 			}
-			boot = &parts[i];
+			found = &parts[i];
 		}
-	if (!boot)
+	if (!found)
 		return -3;
-	if (!count || count > boot->count) {
-		log_printf("emmc: %lu blocks do not fit %s\n", count, EMMC_UPDATE_PARTITION);
+	if (!count || count > found->count) {
+		log_printf("emmc: %lu blocks do not fit %s\n", count, partition);
 		return -4;
 	}
-	update = (struct emmc_range){ boot->first, count };
-	*first = boot->first;
+	update = (struct emmc_range){ found->first, count };
+	*first = found->first;
 	return 0;
 }
 

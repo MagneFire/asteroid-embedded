@@ -7,6 +7,7 @@
 #include "usb/adb.h"
 
 #define BATTERY_MIN 25u
+#define PARTITION   "boot"
 
 static const struct bootimg_want want = {
 	.kernel_addr = BOOT_KERNEL_ADDR,
@@ -57,7 +58,7 @@ const char *update_check(const uint8_t *img, uint32_t len, struct update_info *u
 		return "no eMMC";
 	if (!emmc_part_count() && emmc_part_scan())
 		return "no partition table";
-	if (emmc_part_find(EMMC_UPDATE_PARTITION, &u->first, &u->part_blocks))
+	if (emmc_part_find(PARTITION, &u->first, &u->part_blocks))
 		return "no boot partition";
 	u->blocks = len / EMMC_BLOCK;
 	if (u->blocks > u->part_blocks)
@@ -69,7 +70,7 @@ const char *update_check(const uint8_t *img, uint32_t len, struct update_info *u
 static int write_guarded(const struct update_info *u, const uint8_t *data)
 {
 	uint32_t first;
-	int ret = emmc_update_unlock(u->blocks, &first) || first != u->first ?
+	int ret = emmc_update_unlock(PARTITION, u->blocks, &first) || first != u->first ?
 			  EMMC_REFUSED :
 			  emmc_write(u->first, u->blocks, data);
 	emmc_update_lock();

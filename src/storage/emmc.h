@@ -3,8 +3,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-#define EMMC_BLOCK            512u
-#define EMMC_UPDATE_PARTITION "boot"
+#define EMMC_BLOCK 512u
 
 struct emmc_info {
 	bool ready, sector_mode, high_speed, power_control;
@@ -42,8 +41,8 @@ struct emmc_range {
 
 int emmc_guard_set(const struct emmc_range *ranges, unsigned count);
 void emmc_guard_clear(void);
-/* Unlocks the first count blocks of EMMC_UPDATE_PARTITION until locked again. */
-int emmc_update_unlock(uint32_t count, uint32_t *first);
+/* Unlocks the first count blocks of the partition until locked again. */
+int emmc_update_unlock(const char *partition, uint32_t count, uint32_t *first);
 void emmc_update_lock(void);
 
 uint32_t crc32(uint32_t crc, const void *buf, uint32_t len);

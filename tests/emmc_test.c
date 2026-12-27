@@ -359,6 +359,15 @@ static void rinato_store(void)
 	      "a write across the store's end went through");
 	check(emmc_write(RAMDISK1 + 16383, 1, blk) == -10,
 	      "a write to the partition's end went through");
+	uint32_t first = 0;
+	check(emmc_update_unlock("ROOTFS", 8, &first),
+	      "the case of a partition's name was ignored");
+	check(!emmc_update_unlock("rootfs", 8, &first) && first == 6582272,
+	      "rootfs did not unlock");
+	check(emmc_write(57344, 1, blk) == -10 && !emmc_write(6582272, 1, blk) &&
+		      emmc_write(6582272 + 8, 1, blk) == -10,
+	      "unlocking rootfs did not unlock rootfs alone");
+	emmc_update_lock();
 	check(!emmc_write(RAMDISK1 + 40, 1, blk), "a write inside the store failed");
 	check(!emmc_write(RAMDISK1, 72, all), "a write of the whole store failed");
 
