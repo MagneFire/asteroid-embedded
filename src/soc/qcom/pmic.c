@@ -323,7 +323,8 @@ static void key_wake_arm(void)
 {
 	for (unsigned i = 0; i < ARRAY_SIZE(board->keys); i++)
 		if (board->keys[i].gpio && board->keys[i].mpm)
-			wake_pin(board->keys[i].mpm, true, !gpio_get(board->keys[i].gpio));
+			wake_pin_set(board->keys[i].mpm,
+				     gpio_get(board->keys[i].gpio) ? WAKE_PIN_LOW : WAKE_PIN_HIGH);
 }
 
 void power_key_irq_init(void)

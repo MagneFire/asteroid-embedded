@@ -514,7 +514,7 @@ static void gauge_poll(void)
 	uint32_t now = time_ms();
 	if (arm != wake_armed) {
 		wake_armed = arm;
-		wake_pin(MPM_PIN_DOCK, arm, false);
+		wake_pin_set(MPM_PIN_DOCK, arm ? WAKE_PIN_LOW : WAKE_PIN_OFF);
 	}
 	dock_update(now);
 	if (board->gauge.usb_disturbs)

@@ -103,10 +103,10 @@ void delay_ms(uint32_t ms)
 
 static int up_int_wakes = -1;
 
-void wake_pin(unsigned pin, bool on, bool high)
+void wake_pin_set(unsigned pin, enum wake_pin_level level)
 {
-	CHECK(pin == 17 && high);
-	up_int_wakes = on;
+	CHECK(pin == 17 && level != WAKE_PIN_LOW);
+	up_int_wakes = level != WAKE_PIN_OFF;
 }
 
 uint32_t rtc_read(void)

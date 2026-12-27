@@ -297,7 +297,7 @@ int bt_start(const uint8_t *bdaddr, struct bt_info *info)
 		host_wake_task_added = sched_add(&host_wake_task);
 	gpio_irq_config(GPIO_BT_HOST_WAKE, GPIO_IRQ_EDGE_BOTH, host_wake_irq);
 	gpio_irq_enable(GPIO_BT_HOST_WAKE);
-	wake_pin(MPM_PIN_HOST_WAKE, true, HOST_WAKE_ACTIVE);
+	wake_pin_set(MPM_PIN_HOST_WAKE, HOST_WAKE_ACTIVE ? WAKE_PIN_HIGH : WAKE_PIN_LOW);
 	return 0;
 }
 
@@ -307,7 +307,7 @@ void bt_stop(void)
 		wcnss_bt_stop();
 		return;
 	}
-	wake_pin(MPM_PIN_HOST_WAKE, false, HOST_WAKE_ACTIVE);
+	wake_pin_set(MPM_PIN_HOST_WAKE, WAKE_PIN_OFF);
 	gpio_irq_disable(GPIO_BT_HOST_WAKE);
 	uart_stop(BT_UART);
 	power(false);

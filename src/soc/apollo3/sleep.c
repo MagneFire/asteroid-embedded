@@ -83,7 +83,7 @@ void cpu_idle_limit(enum idle_level level)
 {
 }
 
-void wake_pin(unsigned pin, bool on, bool high)
+void wake_pin_set(unsigned pin, enum wake_pin_level level)
 {
 }
 

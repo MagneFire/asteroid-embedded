@@ -614,7 +614,7 @@ static void configure(void)
 		wake_prev = 0;
 	chunk = FIFO_WINDOW;
 	gpio_irq_config(GPIO_IRQ, GPIO_IRQ_EDGE_RISING, pin_irq);
-	wake_pin(MPM_PIN_IRQ, true, true);
+	wake_pin_set(MPM_PIN_IRQ, WAKE_PIN_HIGH);
 	ap_suspended = false;
 	check_due = false;
 	enter(S_READY);
@@ -626,7 +626,7 @@ static void restart(const char *why, unsigned v)
 {
 	log_printf("hub: %s %02x, restarting\n", why, v);
 	gpio_irq_disable(GPIO_IRQ);
-	wake_pin(MPM_PIN_IRQ, false, true);
+	wake_pin_set(MPM_PIN_IRQ, WAKE_PIN_OFF);
 	enter(S_FAILED);
 	if (++restarts > RESTARTS || !boot()) {
 		log_printf("hub: given up after %u restarts\n", restarts);

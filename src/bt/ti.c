@@ -265,13 +265,13 @@ int bt_start(const uint8_t *bdaddr, struct bt_info *info)
 	log_printf(
 		"bt: up in %lu ms (script %lu ms), lmp subversion %04x, uart %lu/%lu/%lu, hci %lu/%lu\n",
 		info->total_ms, info->patch_ms, info->lmp_subversion, rx, tx, uerr, pkts, herr);
-	wake_pin(WAKE_PAD, true, false);
+	wake_pin_set(WAKE_PAD, WAKE_PIN_LOW);
 	return 0;
 }
 
 void bt_stop(void)
 {
-	wake_pin(WAKE_PAD, false, false);
+	wake_pin_set(WAKE_PAD, WAKE_PIN_OFF);
 	uart_stop(BT_UART);
 	power(false);
 	running = false;

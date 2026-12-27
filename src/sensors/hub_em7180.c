@@ -559,7 +559,7 @@ static void configure(void)
 	steps_read();
 	gpio_irq_config(GPIO_IRQ, GPIO_IRQ_EDGE_RISING, pin_irq);
 	if (WAKE_PIN)
-		wake_pin(WAKE_PIN, true, true);
+		wake_pin_set(WAKE_PIN, WAKE_PIN_HIGH);
 	read_t = time_ms();
 	state = S_READY;
 	pending = true;

@@ -60,9 +60,9 @@ void gpio_irq_set_enabled(unsigned gpio, bool enabled)
 	irq_on = enabled;
 }
 
-void wake_pin(unsigned pin, bool on, bool high)
+void wake_pin_set(unsigned pin, enum wake_pin_level level)
 {
-	wake_on = on;
+	wake_on = level != WAKE_PIN_OFF;
 }
 
 int spi_init(unsigned qup, const uint8_t pins[3], unsigned func, unsigned mode, uint32_t hz)

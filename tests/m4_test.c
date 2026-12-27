@@ -57,11 +57,10 @@ int main(void)
 	CHECK(m4_barker_ok(&m4_minnow, tail) && !m4_barker_ok(&m4_minnow, bad));
 	/* Its interrupts: gesture is bit 7 of the first byte, still and
 	 * motion bits 0 and 1 of the second. */
-	CHECK(m4_irq_enable(&m4_minnow, true, false) == 0x0380 &&
-	      m4_irq_enable(&m4_minnow, false, false) == 0x0300);
-	CHECK(m4_irq_enable(&m4_minnow, false, true) == 0x4300 &&
-	      m4_irq_enable(&m4_smelt, false, true) == 0xb);
-	CHECK(m4_irq_enable(&m4_smelt, true, false) == 7);
+	CHECK(m4_irq_enable(&m4_minnow, M4_WAKE_GESTURE) == 0x0380 &&
+	      m4_irq_enable(&m4_minnow, 0) == 0x0300);
+	CHECK(m4_irq_enable(&m4_minnow, M4_WAKE_PASSIVE) == 0x4300 &&
+	      m4_irq_enable(&m4_smelt, M4_WAKE_PASSIVE) == 0xb);
 	CHECK(m4_irq_wake(&m4_minnow, 0x4000) == M4_WAKE_PASSIVE);
 	CHECK(m4_irq_wake(&m4_minnow, 0x0080) == M4_WAKE_GESTURE);
 	CHECK(m4_irq_wake(&m4_minnow, 0x0300) == (M4_WAKE_STILL | M4_WAKE_MOTION));
@@ -79,8 +78,8 @@ int main(void)
 	CHECK(!m4_is_tilt(0, 1, 0));
 
 	/* Still and motion are always followed, the gesture only when wanted. */
-	CHECK(m4_wake_mask(true, false) == 7);
-	CHECK(m4_wake_mask(false, false) == 3);
+	CHECK(m4_irq_enable(&m4_smelt, M4_WAKE_GESTURE) == 7);
+	CHECK(m4_irq_enable(&m4_smelt, 0) == 3);
 
 	/* The passive ring: wrapped, with empty slots, a slot without a
 	 * rate, one without confidence and one already taken. */

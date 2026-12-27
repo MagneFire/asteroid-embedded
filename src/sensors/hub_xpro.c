@@ -785,8 +785,8 @@ static void xpro_power_collapse(bool down)
 {
 	if (state != S_READY)
 		return;
-	wake_pin(PINS.mpm, down, true);
-	wake_pin(PINS.gesture_mpm, down, true);
+	wake_pin_set(PINS.mpm, down ? WAKE_PIN_HIGH : WAKE_PIN_OFF);
+	wake_pin_set(PINS.gesture_mpm, down ? WAKE_PIN_HIGH : WAKE_PIN_OFF);
 }
 
 /* Tell the hub when the watch sleeps or wakes, and flush the steps it

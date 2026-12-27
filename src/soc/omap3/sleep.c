@@ -64,12 +64,13 @@ void cpu_idle(bool deep)
 }
 
 /* The pad's wake-up, for the day the rest of the chip sleeps too. */
-void wake_pin(unsigned pin, bool on, bool high)
+void wake_pin_set(unsigned pin, enum wake_pin_level level)
 {
 	if (!pin || pin >= board->wake_pad_count || !board->wake_pads[pin])
 		return;
 	uint32_t pad = pad_read(board->wake_pads[pin]);
-	pad_config(board->wake_pads[pin], on ? pad | PAD_WAKEUP : pad & ~PAD_WAKEUP);
+	pad_config(board->wake_pads[pin],
+		   level == WAKE_PIN_OFF ? pad & ~PAD_WAKEUP : pad | PAD_WAKEUP);
 }
 
 void cpu_idle_limit(enum idle_level level)
@@ -82,7 +83,7 @@ void wake_pin_touch(bool on)
 
 void wake_pin_falling(unsigned pin, bool on)
 {
-	wake_pin(pin, on, false);
+	wake_pin_set(pin, on ? WAKE_PIN_LOW : WAKE_PIN_OFF);
 }
 
 void cpu_idle_stats(uint32_t *collapses, uint32_t *cluster_collapses, uint32_t *bailouts)

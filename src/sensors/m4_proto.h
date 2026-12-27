@@ -106,13 +106,11 @@ void m4_put_u32(uint32_t value, uint8_t *out);
  * first gesture and its value: looking away is a gesture too. */
 bool m4_is_tilt(uint32_t wake_status, uint8_t gesture, int8_t value);
 /* The wake interrupts to enable: the hub's still and motion states
- * always, so they can be followed, the gesture and the passive ring
- * getting full only when wanted. */
-uint32_t m4_wake_mask(bool tilt, bool passive);
-/* The same for the hub's own registers, and what it reports back from
- * them as the bits above. The older hub's three bytes count from the
- * first up. */
-uint32_t m4_irq_enable(const struct m4_variant *variant, bool tilt, bool passive);
+ * always, so they can be followed, M4_WAKE_GESTURE and M4_WAKE_PASSIVE
+ * (the ring getting full) only when wanted, in the hub's own bits. */
+uint32_t m4_irq_enable(const struct m4_variant *variant, uint32_t wanted);
+/* What the hub reports back from its own registers as the bits above.
+ * The older hub's three bytes count from the first up. */
 uint32_t m4_irq_wake(const struct m4_variant *variant, uint32_t status);
 /* The step count and the distance out of the pedometer block read from
  * M4_PEDOMETER_BLOCK. */

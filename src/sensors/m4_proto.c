@@ -97,17 +97,12 @@ bool m4_is_tilt(uint32_t wake_status, uint8_t gesture, int8_t value)
 	       (gesture == GESTURE_VIEW && value == GESTURE_VIEW_ON);
 }
 
-uint32_t m4_wake_mask(bool tilt, bool passive)
+uint32_t m4_irq_enable(const struct m4_variant *variant, uint32_t wanted)
 {
-	return M4_WAKE_STILL | M4_WAKE_MOTION | (tilt ? M4_WAKE_GESTURE : 0) |
-	       (passive ? M4_WAKE_PASSIVE : 0);
-}
-
-uint32_t m4_irq_enable(const struct m4_variant *v, bool tilt, bool passive)
-{
-	if (!v->byte_irqs)
-		return m4_wake_mask(tilt, passive);
-	return INT1_STILL | INT1_MOTION | (tilt ? INT0_GESTURE : 0) | (passive ? INT1_PASSIVE : 0);
+	if (!variant->byte_irqs)
+		return M4_WAKE_STILL | M4_WAKE_MOTION | wanted;
+	return INT1_STILL | INT1_MOTION | (wanted & M4_WAKE_GESTURE ? INT0_GESTURE : 0) |
+	       (wanted & M4_WAKE_PASSIVE ? INT1_PASSIVE : 0);
 }
 
 uint32_t m4_irq_wake(const struct m4_variant *v, uint32_t status)

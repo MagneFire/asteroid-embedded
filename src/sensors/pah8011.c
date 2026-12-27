@@ -281,7 +281,9 @@ static void lines(void)
 	gpio_config(TOUCH_PIN, 0, GPIO_INPUT, on ? GPIO_PULL_NONE : GPIO_PULL_DOWN, 2);
 	gpio_irq_ack(TOUCH_PIN);
 	gpio_irq_set_enabled(TOUCH_PIN, on);
-	wake_pin(TOUCH_MPM, on && wear_wanted, worn != 1);
+	wake_pin_set(TOUCH_MPM, !on || !wear_wanted ? WAKE_PIN_OFF :
+				worn == 1           ? WAKE_PIN_LOW :
+						      WAKE_PIN_HIGH);
 }
 
 static void run(void)
@@ -479,7 +481,7 @@ static void skin_poll(void)
 		return;
 	worn = w;
 	wear_changes++;
-	wake_pin(TOUCH_MPM, true, !w);
+	wake_pin_set(TOUCH_MPM, w ? WAKE_PIN_LOW : WAKE_PIN_HIGH);
 	log_printf("wear: PAH8011 %s\n", w ? "skin" : "no skin");
 }
 

@@ -604,7 +604,7 @@ static void frame(const uint8_t *p, unsigned n)
 	if (state == S_HANDSHAKE && n >= 3 && p[0] == CH_CONTROL && p[1] == T_RESPONSE &&
 	    p[2] == 0) {
 		log_printf("hub: handshake done\n");
-		wake_pin(MPM_PIN_MCU_WAKE, true, true);
+		wake_pin_set(MPM_PIN_MCU_WAKE, WAKE_PIN_HIGH);
 		load_calibration();
 		parameter = 0;
 		enter(S_PARAMETER);

@@ -368,7 +368,7 @@ static void fan_cable_irq_init(void)
 	gpio_irq_config(board->charger.irq, GPIO_IRQ_EDGE_FALLING, irq_edge);
 	gpio_irq_enable(board->charger.irq);
 	if (board->charger.mpm)
-		wake_pin(board->charger.mpm, true, false);
+		wake_pin_set(board->charger.mpm, WAKE_PIN_LOW);
 }
 
 static bool fan_cable_irq(void)

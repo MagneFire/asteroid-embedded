@@ -143,10 +143,10 @@ void gpio_irq_set_enabled(unsigned gpio, bool enabled)
 	irq_on = enabled;
 }
 
-void wake_pin(unsigned pin, bool on, bool high)
+void wake_pin_set(unsigned pin, enum wake_pin_level level)
 {
-	CHECK(pin == IRQ && !high);
-	wakes_soc = on;
+	CHECK(pin == IRQ && level != WAKE_PIN_HIGH);
+	wakes_soc = level != WAKE_PIN_OFF;
 }
 
 static struct touch last;

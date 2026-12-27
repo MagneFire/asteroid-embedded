@@ -184,11 +184,11 @@ static void irq_on(bool on)
 	armed = on;
 	if (on) {
 		gpio_irq_ack(GPIO_IRQ);
-		wake_pin(MPM_PIN_IRQ, true, true);
+		wake_pin_set(MPM_PIN_IRQ, WAKE_PIN_HIGH);
 		gpio_irq_enable(GPIO_IRQ);
 	} else {
 		gpio_irq_disable(GPIO_IRQ);
-		wake_pin(MPM_PIN_IRQ, false, true);
+		wake_pin_set(MPM_PIN_IRQ, WAKE_PIN_OFF);
 	}
 }
 

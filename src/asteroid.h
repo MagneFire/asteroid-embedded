@@ -172,7 +172,14 @@ enum idle_level {
 };
 
 void cpu_idle_limit(enum idle_level level);
-void wake_pin(unsigned pin, bool on, bool high);
+
+enum wake_pin_level {
+	WAKE_PIN_OFF,
+	WAKE_PIN_LOW,
+	WAKE_PIN_HIGH
+};
+
+void wake_pin_set(unsigned pin, enum wake_pin_level level);
 void wake_pin_falling(unsigned pin, bool on);
 /* Whether the touch line ends a deep sleep. */
 void wake_pin_touch(bool on);

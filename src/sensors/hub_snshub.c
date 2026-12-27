@@ -711,7 +711,7 @@ static bool snshub_init(void)
 	gpio_irq_enable(PINS.up_int);
 	gpio_irq_enable(PINS.dn_ack);
 	if (PINS.mpm)
-		wake_pin(PINS.mpm, true, true);
+		wake_pin_set(PINS.mpm, WAKE_PIN_HIGH);
 	task_added = sched_add(&task);
 	started = true;
 	subs[S_STEPS].want = true;

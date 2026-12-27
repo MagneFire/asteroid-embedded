@@ -48,7 +48,7 @@ static void line_low(unsigned pin)
 static void line_on(bool on)
 {
 	gpio_irq_set_enabled(GPIO_IRQ, on);
-	wake_pin(GPIO_IRQ, on, false);
+	wake_pin_set(GPIO_IRQ, on ? WAKE_PIN_LOW : WAKE_PIN_OFF);
 }
 
 static void push(enum touch_event ev, int x, int y)

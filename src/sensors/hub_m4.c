@@ -278,11 +278,13 @@ static bool write_tilt(uint32_t now)
 {
 	static uint32_t tried_t;
 	uint8_t screen = tilt_wanted ? M4_SCREEN_OFF : M4_SCREEN_ON;
+	uint32_t wanted = (tilt_wanted ? M4_WAKE_GESTURE : 0) |
+			  (passive_wanted ? M4_WAKE_PASSIVE : 0);
 	if (state != HUB_READY || now - tried_t < RETRY_MS)
 		return false;
 	if (tilt_set)
 		return true;
-	if (irq_enable_write(m4_irq_enable(V, tilt_wanted, passive_wanted)) ||
+	if (irq_enable_write(m4_irq_enable(V, wanted)) ||
 	    (V->settings && reg_write(V->settings, M4_SETTINGS_SCREEN, &screen, 1))) {
 		tried_t = now;
 		return false;
@@ -669,7 +671,7 @@ static bool m4_can_power_collapse(void)
 static void m4_power_collapse(bool down)
 {
 	if (state == HUB_READY)
-		wake_pin(MPM_PIN_WAKE, down, true);
+		wake_pin_set(MPM_PIN_WAKE, down ? WAKE_PIN_HIGH : WAKE_PIN_OFF);
 }
 
 static int m4_raw(uint8_t bank, uint8_t offset, const uint8_t *w, unsigned wn, uint8_t *r,

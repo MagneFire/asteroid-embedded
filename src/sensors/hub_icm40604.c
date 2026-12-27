@@ -252,7 +252,7 @@ static bool icm40604_init(void)
 	}
 	rd(INT_STATUS2, &st, 1);
 	gpio_irq_config(PINS.irq, GPIO_IRQ_LEVEL_HIGH, pin_irq);
-	wake_pin(PINS.mpm, true, true);
+	wake_pin_set(PINS.mpm, WAKE_PIN_HIGH);
 	gpio_irq_enable(PINS.irq);
 	pedometer_init(&pedo);
 	drain_task.name = "motion steps";
@@ -284,11 +284,11 @@ static void pin_apply(void)
 	pin_on = on;
 	if (on) {
 		gpio_irq_ack(PINS.irq);
-		wake_pin(PINS.mpm, true, true);
+		wake_pin_set(PINS.mpm, WAKE_PIN_HIGH);
 		gpio_irq_enable(PINS.irq);
 	} else {
 		gpio_irq_disable(PINS.irq);
-		wake_pin(PINS.mpm, false, true);
+		wake_pin_set(PINS.mpm, WAKE_PIN_OFF);
 		pending = false;
 	}
 }

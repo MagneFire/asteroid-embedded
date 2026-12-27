@@ -1007,7 +1007,7 @@ static bool ssp_init(void)
 	gpio_irq_config(PINS.up_int, GPIO_IRQ_EDGE_FALLING, up_int_irq);
 	gpio_irq_enable(PINS.up_int);
 	if (PINS.mpm)
-		wake_pin(PINS.mpm, true, false);
+		wake_pin_set(PINS.mpm, WAKE_PIN_LOW);
 	task.name = "ssp";
 	task.run = task_run;
 	task_added = sched_add(&task);

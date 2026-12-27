@@ -308,14 +308,14 @@ uint32_t gpio_wake_mask(void)
 	return wake_masked;
 }
 
-void wake_pin(unsigned pin, bool on, bool high)
+void wake_pin_set(unsigned pin, enum wake_pin_level level)
 {
 	unsigned bank_index = pin / 8;
 	if (bank_index < BANK_GPX0 || bank_index > BANK_GPX3)
 		return;
 	uint32_t bit = BIT((bank_index - BANK_GPX0) * 8 + pin % 8);
 	uint32_t flags = irq_save();
-	wake_masked = on ? wake_masked & ~bit : wake_masked | bit;
+	wake_masked = level == WAKE_PIN_OFF ? wake_masked | bit : wake_masked & ~bit;
 	writel(wake_masked, PMU_EINT_WAKEUP_MASK);
 	irq_restore(flags);
 }

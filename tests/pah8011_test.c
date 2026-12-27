@@ -61,11 +61,11 @@ unsigned gpio_get(unsigned n)
 	return line;
 }
 
-void wake_pin(unsigned pin, bool on, bool high)
+void wake_pin_set(unsigned pin, enum wake_pin_level level)
 {
 	CHECK(pin == 35);
-	mpm_on = on;
-	mpm_high = high;
+	mpm_on = level != WAKE_PIN_OFF;
+	mpm_high = level == WAKE_PIN_HIGH;
 }
 
 void hr_reset(void)

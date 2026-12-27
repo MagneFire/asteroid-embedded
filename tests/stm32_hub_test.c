@@ -64,7 +64,7 @@ unsigned gpio_get(unsigned n)
 	return n == 114 && !mcu_stopped;
 }
 
-void wake_pin(unsigned pin, bool on, bool high)
+void wake_pin_set(unsigned pin, enum wake_pin_level level)
 {
 }
 

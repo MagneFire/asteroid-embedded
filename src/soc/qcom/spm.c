@@ -223,13 +223,14 @@ void wake_pin_touch(bool on)
 	touch_wakes = on;
 }
 
-void wake_pin(unsigned pin, bool on, bool high)
+void wake_pin_set(unsigned pin, enum wake_pin_level level)
 {
-	if (on)
-		extra_pins[pin / 32] |= BIT(pin % 32);
-	else
+	if (level == WAKE_PIN_OFF) {
 		extra_pins[pin / 32] &= ~BIT(pin % 32);
-	if (high)
+		return;
+	}
+	extra_pins[pin / 32] |= BIT(pin % 32);
+	if (level == WAKE_PIN_HIGH)
 		extra_high[pin / 32] |= BIT(pin % 32);
 	else
 		extra_high[pin / 32] &= ~BIT(pin % 32);
@@ -238,7 +239,7 @@ void wake_pin(unsigned pin, bool on, bool high)
 /* A pin whose pulse may be too short for the MPM to see as a level. */
 void wake_pin_falling(unsigned pin, bool on)
 {
-	wake_pin(pin, on, false);
+	wake_pin_set(pin, on ? WAKE_PIN_LOW : WAKE_PIN_OFF);
 	if (on)
 		extra_falling[pin / 32] |= BIT(pin % 32);
 	else

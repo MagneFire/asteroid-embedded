@@ -148,7 +148,7 @@ static bool lsm6ds3_init(void)
 	uint8_t junk;
 	rd(FUNC_SRC, &junk, 1);
 	gpio_irq_config(PINS.irq, GPIO_IRQ_LEVEL_HIGH, pin_irq);
-	wake_pin(PINS.mpm, true, true);
+	wake_pin_set(PINS.mpm, WAKE_PIN_HIGH);
 	gpio_irq_enable(PINS.irq);
 	tilt_enabled = ready = true;
 	log_printf("motion: lsm6ds3 steps and tilt on, int1 %u\n", gpio_get(PINS.irq));
@@ -213,7 +213,7 @@ static bool lsm6ds3_tilt_set_enabled(bool enabled)
 	uint8_t junk;
 	if (!enabled) {
 		gpio_irq_disable(PINS.irq);
-		wake_pin(PINS.mpm, false, true);
+		wake_pin_set(PINS.mpm, WAKE_PIN_OFF);
 		if (wr(MD1_CFG, 0))
 			return false;
 		rd(FUNC_SRC, &junk, 1);
@@ -226,7 +226,7 @@ static bool lsm6ds3_tilt_set_enabled(bool enabled)
 		return false;
 	tilt_enabled = true;
 	gpio_irq_ack(PINS.irq);
-	wake_pin(PINS.mpm, true, true);
+	wake_pin_set(PINS.mpm, WAKE_PIN_HIGH);
 	gpio_irq_enable(PINS.irq);
 	return true;
 }

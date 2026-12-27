@@ -282,7 +282,7 @@ static bool alarm_line(void)
 		gpio_config(IRQ_PIN, 0, GPIO_INPUT, GPIO_PULL_UP, 2);
 		gpio_irq_config(IRQ_PIN, GPIO_IRQ_EDGE_FALLING, alarm_irq);
 		gpio_irq_enable(IRQ_PIN);
-		wake_pin(IRQ_PIN, true, false);
+		wake_pin_set(IRQ_PIN, WAKE_PIN_LOW);
 		set_up = true;
 	}
 	return !rd(ADDR, REG_INT1, seen, sizeof seen) && gpio_get(IRQ_PIN);
@@ -363,7 +363,7 @@ void power_key_irq_init(void)
 	gpio_config(pin, 0, GPIO_INPUT, GPIO_PULL_UP, 2);
 	gpio_irq_config(pin, GPIO_IRQ_EDGE_BOTH, key_irq);
 	gpio_irq_enable(pin);
-	wake_pin(pin, true, false);
+	wake_pin_set(pin, WAKE_PIN_LOW);
 }
 
 bool power_take_key_irq(uint32_t *edge_ms)

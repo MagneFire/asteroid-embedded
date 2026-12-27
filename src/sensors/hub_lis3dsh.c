@@ -272,7 +272,7 @@ static bool lis3dsh_init(void)
 		}
 	clear_latches();
 	gpio_irq_config(GPIO_IRQ, GPIO_IRQ_LEVEL_HIGH, pin_irq);
-	wake_pin(MPM_PIN_IRQ, true, true);
+	wake_pin_set(MPM_PIN_IRQ, WAKE_PIN_HIGH);
 	gpio_irq_enable(GPIO_IRQ);
 	tilt_enabled = ready = true;
 	log_printf("motion: lis3dsh wrist tilt on, int1 %u\n", gpio_get(GPIO_IRQ));
@@ -312,7 +312,7 @@ static void lis3dsh_poll(void)
 		}
 		log_printf("motion: tilt latch not cleared, tilt wakes off\n");
 		clear_fails = 0;
-		wake_pin(MPM_PIN_IRQ, false, true);
+		wake_pin_set(MPM_PIN_IRQ, WAKE_PIN_OFF);
 		tilt_enabled = false;
 		return;
 	}
@@ -354,7 +354,7 @@ static bool lis3dsh_tilt_set_enabled(bool enabled)
 		return true;
 	if (!enabled) {
 		gpio_irq_disable(GPIO_IRQ);
-		wake_pin(MPM_PIN_IRQ, false, true);
+		wake_pin_set(MPM_PIN_IRQ, WAKE_PIN_OFF);
 		if (wr(ADDR, CTRL_REG3, INT_OFF))
 			return false;
 		clear_latches();
@@ -367,7 +367,7 @@ static bool lis3dsh_tilt_set_enabled(bool enabled)
 		return false;
 	tilt_enabled = true;
 	gpio_irq_ack(GPIO_IRQ);
-	wake_pin(MPM_PIN_IRQ, true, true);
+	wake_pin_set(MPM_PIN_IRQ, WAKE_PIN_HIGH);
 	gpio_irq_enable(GPIO_IRQ);
 	return true;
 }

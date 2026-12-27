@@ -134,7 +134,7 @@ void gpio_irq_set_enabled(unsigned gpio, bool enabled)
 	irq_on[gpio] = enabled;
 }
 
-void wake_pin(unsigned pin, bool on, bool high)
+void wake_pin_set(unsigned pin, enum wake_pin_level level)
 {
 }
 

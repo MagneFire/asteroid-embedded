@@ -1259,23 +1259,23 @@ uint32_t cpu_idle_take_root_share(void)
 	return tenths;
 }
 
-void wake_pin(unsigned pin, bool on, bool high)
+void wake_pin_set(unsigned pin, enum wake_pin_level level)
 {
 	int idx = gpio_slot(pin);
 	if (idx < 0)
 		return;
-	uint8_t trig = on ? (high ? EV_POS : EV_NEG) : 0;
+	uint8_t trig = level == WAKE_PIN_HIGH ? EV_POS : level == WAKE_PIN_LOW ? EV_NEG : 0;
 	gpio_trig[idx] = trig;
 	if (pwrmgr_ready) {
 		ev_trig(gpio_a_map[idx].event, trig);
-		if (!on)
+		if (level == WAKE_PIN_OFF)
 			ev_set(gpio_a_map[idx].event, false);
 	}
 }
 
 void wake_pin_falling(unsigned pin, bool on)
 {
-	wake_pin(pin, on, false);
+	wake_pin_set(pin, on ? WAKE_PIN_LOW : WAKE_PIN_OFF);
 }
 
 void wake_pin_touch(bool on)

@@ -973,7 +973,7 @@ static bool nanohub_can_power_collapse(void)
  * stays low until it is read, the mode ask is a pulse. */
 static void nanohub_power_collapse(bool down)
 {
-	wake_pin(PINS.mpm, down, false);
+	wake_pin_set(PINS.mpm, down ? WAKE_PIN_LOW : WAKE_PIN_OFF);
 	wake_pin_falling(PINS.mode_mpm, down);
 }
 

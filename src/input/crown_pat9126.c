@@ -184,7 +184,7 @@ static bool pat9126_init(void)
 	ready = true;
 	gpio_irq_config(PINS.irq, GPIO_IRQ_LEVEL_LOW, motion);
 	if (PINS.mpm)
-		wake_pin(PINS.mpm, true, false);
+		wake_pin_set(PINS.mpm, WAKE_PIN_LOW);
 	gpio_irq_enable(PINS.irq);
 	log_printf("crown: pat9126, resolution %02x (%s %s)\n", res_x,
 		   cal < 0 ? "default, ots" : "ots", ots ? ots : "none");
@@ -216,7 +216,7 @@ static void pat9126_asleep(bool on)
 	asleep = on;
 	gpio_irq_disable(PINS.irq);
 	if (PINS.mpm)
-		wake_pin(PINS.mpm, !on, false);
+		wake_pin_set(PINS.mpm, on ? WAKE_PIN_OFF : WAKE_PIN_LOW);
 	bool ok = wr_check(REG_WRITE_PROT, UNPROTECT) && (on ? motion_off() : motion_on()) &&
 		  wr_check(REG_WRITE_PROT, 0);
 	if (!ok)
