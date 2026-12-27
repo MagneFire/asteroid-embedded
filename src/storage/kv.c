@@ -7,6 +7,7 @@
  * write cut short leaves the previous slot as the newest valid one. */
 #include <string.h>
 #include "asteroid.h"
+#include "lib/crc32.h"
 #include "storage.h"
 
 #define KV_VERSION 1u

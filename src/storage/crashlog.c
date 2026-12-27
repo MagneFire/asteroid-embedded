@@ -1,6 +1,7 @@
 /* Saves the previous boot's fault and last log lines to the store. */
 #include <string.h>
 #include "asteroid.h"
+#include "lib/crc32.h"
 #include "storage.h"
 
 #define CRASH_KEEP  2u

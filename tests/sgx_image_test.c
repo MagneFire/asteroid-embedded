@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "gpu/sgx_image.h"
+#include "lib/crc32.h"
 #include "check.h"
 #include "sgx_test_util.h"
 
@@ -47,7 +48,7 @@ static void tables(void)
 	CHECKF(sgx_script(&img, SGX_SCRIPT_AFTER_RESET, r) == 33 && r[32].off == 0xa58,
 	       "second script");
 	CHECKF(sgx_script(&img, SGX_SCRIPT_OFF, r) == 8, "off script");
-	CHECKF(sgx_crc32(0, "123456789", 9) == 0xcbf43926, "crc");
+	CHECKF(crc32(0, "123456789", 9) == 0xcbf43926, "crc");
 	/* A pool too small fails cleanly. */
 	sgx_mem_init(&m, pool, PHYS, 64 * 1024);
 	CHECKF(!sgx_image_build(&m, &img, read_zero, NULL), "small pool");
@@ -61,7 +62,7 @@ static void reference(const char *dir)
 	char path[512], line[256], name[64], which[16];
 	uint8_t *pool = calloc(1, POOL);
 	sgx_mem_init(&m, pool, PHYS, POOL);
-	CHECKF(sgx_crc32(0, lib + SGX_FILE_FIRST, SGX_FILE_END - SGX_FILE_FIRST) == SGX_FILE_CRC,
+	CHECKF(crc32(0, lib + SGX_FILE_FIRST, SGX_FILE_END - SGX_FILE_FIRST) == SGX_FILE_CRC,
 	       "library is another build");
 	CHECKF(sgx_image_build(&m, &img, read_lib, NULL), "build");
 

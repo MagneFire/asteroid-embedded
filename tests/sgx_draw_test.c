@@ -23,6 +23,7 @@
 #include "gpu/sgx_image.h"
 #include "gpu/sgx_draw.h"
 #include "gpu/sgx_scene_data.h"
+#include "lib/crc32.h"
 #include "check.h"
 #include "sgx_test_util.h"
 
@@ -1225,7 +1226,7 @@ int main(void)
 		if (getenv("SGX_REQUIRE_REFERENCE"))
 			failures++;
 	} else {
-		CHECKF(sgx_crc32(0, lib + SGX_FILE_FIRST, SGX_FILE_END - SGX_FILE_FIRST) ==
+		CHECKF(crc32(0, lib + SGX_FILE_FIRST, SGX_FILE_END - SGX_FILE_FIRST) ==
 			       SGX_FILE_CRC,
 		       "library");
 		run("tri_tq", tri_tq);

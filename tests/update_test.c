@@ -3,6 +3,7 @@
 #include <mbedtls/sha1.h>
 #include "asteroid.h"
 #include "check.h"
+#include "lib/crc32.h"
 #include "storage/bootimg.h"
 #include "storage/emmc.h"
 #include "storage/emmc_host.h"

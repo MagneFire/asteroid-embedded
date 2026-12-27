@@ -590,15 +590,3 @@ int swd_end(const struct swd_link *l)
 		l->end(l->ctx);
 	return ret ? -1 : 0;
 }
-
-uint32_t swd_crc32(uint32_t crc, const void *buf, size_t n)
-{
-	const uint8_t *p = buf;
-	crc = ~crc;
-	while (n--) {
-		crc ^= *p++;
-		for (int k = 0; k < 8; k++)
-			crc = (crc >> 1) ^ (0xedb88320u & -(crc & 1));
-	}
-	return ~crc;
-}

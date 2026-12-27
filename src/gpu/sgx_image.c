@@ -135,18 +135,6 @@ void *sgx_ptr(const struct sgx_mem *m, uint32_t addr)
 	return page ? page + (addr & (SGX_PAGE - 1)) : NULL;
 }
 
-uint32_t sgx_crc32(uint32_t crc, const void *data, uint32_t len)
-{
-	const uint8_t *p = data;
-	crc = ~crc;
-	while (len--) {
-		crc ^= *p++;
-		for (unsigned i = 0; i < 8; i++)
-			crc = crc >> 1 ^ (crc & 1 ? 0xedb88320u : 0);
-	}
-	return ~crc;
-}
-
 /* Where the programs are in the file. Each copy runs 8 bytes into what
  * follows, as the vendor's does. */
 static const struct {

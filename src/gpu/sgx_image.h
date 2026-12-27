@@ -66,7 +66,6 @@ struct sgx_image {
 #define SGX_FILE_FIRST 0x2898u
 #define SGX_FILE_END   0x1c598u
 #define SGX_FILE_CRC   0xde27f927u
-uint32_t sgx_crc32(uint32_t crc, const void *data, uint32_t len);
 
 typedef bool (*sgx_read_fn)(void *ctx, uint32_t off, void *buf, uint32_t len);
 /* Builds the image from the vendor's libsrv_init.so, which read returns

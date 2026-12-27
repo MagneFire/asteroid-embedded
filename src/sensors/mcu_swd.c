@@ -11,6 +11,7 @@
 #include "asteroid.h"
 #include "console/console.h"
 #include "usb/adb.h"
+#include "lib/crc32.h"
 #include "lib/swd.h"
 #include "lib/swd_box.h"
 #include "lib/swd_dp.h"
@@ -427,8 +428,8 @@ static bool backup_save(void)
 		say("mcu: refused: no plausible image at 0xc000 (%s)\n", why);
 		return false;
 	}
-	uint32_t now = rtc_read(), crc_flash = swd_crc32(0, backup.file->data, SWD_FLASH_SIZE),
-		 crc_info0 = swd_crc32(0, info0, sizeof info0);
+	uint32_t now = rtc_read(), crc_flash = crc32(0, backup.file->data, SWD_FLASH_SIZE),
+		 crc_info0 = crc32(0, info0, sizeof info0);
 	backup.file->size = SWD_FLASH_SIZE;
 	backup.file->mtime = now;
 	char manifest[128];
@@ -541,7 +542,7 @@ static bool flash_more(void)
 	}
 	parked = false;
 	say("mcu: flashed %lu bytes at %08lx, crc32 %08lx\n", flashing.flash.size,
-	    flashing.flash.addr, swd_crc32(0, flashing.flash.img, flashing.flash.size));
+	    flashing.flash.addr, crc32(0, flashing.flash.img, flashing.flash.size));
 	restart();
 	session_close();
 	return false;
@@ -757,7 +758,7 @@ static void nor_end(bool saved)
 		nor_dump.file->size = nor_dump.len;
 		nor_dump.file->mtime = rtc_read();
 		say("mcu: saved %s, %lu bytes from %08lx, crc32 %08lx, for adb pull\n", NOR_FILE,
-		    nor_dump.len, nor_dump.off, swd_crc32(0, nor_dump.file->data, nor_dump.len));
+		    nor_dump.len, nor_dump.off, crc32(0, nor_dump.file->data, nor_dump.len));
 	} else {
 		adb_fs_pin(nor_dump.file, false);
 		adb_fs_remove(nor_dump.file);

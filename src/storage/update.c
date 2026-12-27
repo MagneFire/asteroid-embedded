@@ -2,6 +2,7 @@
 #include <string.h>
 #include "asteroid.h"
 #include "console/console.h"
+#include "lib/crc32.h"
 #include "bootimg.h"
 #include "emmc.h"
 #include "update.h"

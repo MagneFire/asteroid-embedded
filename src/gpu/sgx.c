@@ -6,6 +6,7 @@
  * kick. */
 #include <string.h>
 #include "asteroid.h"
+#include "lib/crc32.h"
 #include "sgx.h"
 #include "sgx_image.h"
 
@@ -163,7 +164,7 @@ static bool build(void)
 			log_printf("sgx: no %s on the system partition\n", LIBRARY);
 			return false;
 		}
-		crc = sgx_crc32(crc, chunk, n);
+		crc = crc32(crc, chunk, n);
 		wdt_feed();
 	}
 	if (crc != SGX_FILE_CRC) {

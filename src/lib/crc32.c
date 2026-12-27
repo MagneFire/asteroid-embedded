@@ -1,6 +1,6 @@
 /* CRC-32 as zlib and the GPT have it, a bit at a time. */
 #include <stdint.h>
-#include "storage/emmc.h"
+#include "crc32.h"
 
 uint32_t crc32(uint32_t crc, const void *buf, uint32_t n)
 {

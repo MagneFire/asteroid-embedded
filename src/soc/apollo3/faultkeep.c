@@ -9,6 +9,7 @@
  * page keeps its tail until the store writes that page again. */
 #include <string.h>
 #include "asteroid.h"
+#include "lib/crc32.h"
 #include "storage/storage.h"
 
 #define REC_MAGIC      0x31544c46u /* "FLT1" */

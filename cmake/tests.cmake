@@ -52,7 +52,7 @@ endforeach()
 
 host_test(parser BUILTINS
   SOURCES src/notify/notify.c src/weather/weather.c src/media/media.c src/lib/utf8.c src/storage/kv.c
-          src/storage/ext4.c
+          src/storage/ext4.c src/lib/crc32.c
   ARGS ${B}/small.ext4 ${B}/small.ext2)
 host_test(actions SOURCES src/actions.c src/civil.c OPTIONS -DSOC_RESET_WATCH)
 host_test(settings SOURCES src/settings.c)
@@ -125,12 +125,14 @@ host_test(soft SOURCES src/gpu/soft.c)
 host_test(soft_compose SOURCES src/gpu/soft_compose.c src/gpu/soft.c)
 host_test(sgx_compose SOURCES src/gpu/sgx_compose.c src/gpu/soft.c)
 host_test(qcom_compose SOURCES src/gpu/soft.c)
-host_test(sgx_image SOURCES src/gpu/sgx_image.c)
-host_test(sgx_draw SOURCES src/gpu/sgx_draw.c src/gpu/sgx_scene_data.c src/gpu/sgx_image.c)
+host_test(sgx_image SOURCES src/gpu/sgx_image.c src/lib/crc32.c)
+host_test(sgx_draw SOURCES src/gpu/sgx_draw.c src/gpu/sgx_scene_data.c src/gpu/sgx_image.c
+          src/lib/crc32.c)
 # sgx.c drives registers, which the test fakes, and needs the OMAP3 map.
-host_test(sgx SOC omap3 MMIO SOURCES src/gpu/sgx.c src/gpu/sgx_image.c)
+host_test(sgx SOC omap3 MMIO SOURCES src/gpu/sgx.c src/gpu/sgx_image.c src/lib/crc32.c)
 host_test(sgx_stack
-  SOURCES src/gpu/sgx_compose.c src/gpu/soft.c src/gpu/sgx_draw.c src/gpu/sgx_scene_data.c src/gpu/sgx_image.c)
+  SOURCES src/gpu/sgx_compose.c src/gpu/soft.c src/gpu/sgx_draw.c src/gpu/sgx_scene_data.c src/gpu/sgx_image.c
+          src/lib/crc32.c)
 host_test(sgx_paint SOURCES src/gpu/sgx_paint.c src/gpu/soft.c)
 # In the order that board_test.c takes them.
 set(BOARD_TREES smelt sturgeon dory catfish swift lenok narwhal sawfish bootargs ray firefish bootargs_ray beluga
@@ -199,7 +201,7 @@ host_test(ssp SOC exynos3250 SOURCES src/sensors/ssp_proto.c)
 host_test(hub_ssp SOC exynos3250 BUILTINS SOURCES src/sensors/ssp_proto.c src/sensors/pedometer.c src/sensors/raise.c src/off_wrist.c)
 host_test(max17048 SOURCES src/soc/max17048.c)
 host_test(battery_pm660 BUILTINS SOURCES src/soc/qcom/pm660_charge.c src/soc/charge_policy.c src/lib/fmt.c)
-host_test(swd BUILTINS NO_HOST_H SOURCES src/lib/swd.c)
+host_test(swd BUILTINS NO_HOST_H SOURCES src/lib/swd.c src/lib/crc32.c)
 host_test(swd_box BUILTINS NO_HOST_H SOURCES src/lib/swd_box.c src/lib/swd.c)
 host_test(swd_dp BUILTINS NO_HOST_H SOURCES src/lib/swd_dp.c src/lib/swd.c)
 host_test(mcu_blackbox BUILTINS SOURCES src/sensors/mcu_blackbox.c src/lib/swd_box.c src/lib/swd.c)

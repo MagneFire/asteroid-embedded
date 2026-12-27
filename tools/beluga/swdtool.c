@@ -33,6 +33,7 @@
 #include <termios.h>
 #include <time.h>
 #include <unistd.h>
+#include "crc32.h"
 #include "swd_box.h"
 
 #define SWD_DEV    "/dev/swd"
@@ -487,7 +488,7 @@ static int cmd_backup(const char *dir)
 			return refuse("directory name too long");
 		if (save_new(path, parts[i].data, parts[i].size))
 			return fail(path);
-		uint32_t crc = swd_crc32(0, parts[i].data, parts[i].size);
+		uint32_t crc = crc32(0, parts[i].data, parts[i].size);
 		mlen += (size_t)snprintf(manifest + mlen, sizeof manifest - mlen,
 					 "%s %08x %u %08x\n", parts[i].name, parts[i].addr,
 					 parts[i].size, crc);
@@ -531,7 +532,7 @@ static int flash_image(const uint8_t *img, uint32_t size)
 	}
 	taken = TAKEN;
 	printf("flashed %u bytes at %08x, crc32 %08x\n", size, SWD_FLASH_FIRST,
-	       swd_crc32(0, img, size));
+	       crc32(0, img, size));
 	if (swd_reset(&swd))
 		return fail("reset failed");
 	taken = FREE;

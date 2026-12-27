@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "lib/crc32.h"
 #include "lib/swd.h"
 #include "check.h"
 
@@ -453,7 +454,7 @@ int main(void)
 	fail_after = 1;
 	CHECK(swd_reset(&link) != 0);
 	fail_after = -1;
-	CHECK(swd_crc32(0, "123456789", 9) == 0xcbf43926u);
+	CHECK(crc32(0, "123456789", 9) == 0xcbf43926u);
 
 	/* A page of the image that is all erased bytes is only erased. */
 	static uint8_t holes[0x6100];

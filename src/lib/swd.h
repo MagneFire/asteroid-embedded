@@ -124,6 +124,4 @@ uint32_t swd_flash_done(const struct swd_flash *flash);
 
 /* Ends the debug session with the core running. */
 int swd_end(const struct swd_link *link);
-
-uint32_t swd_crc32(uint32_t crc, const void *buf, size_t len);
 #endif

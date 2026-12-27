@@ -45,5 +45,4 @@ int emmc_set_guard(const struct emmc_range *ranges, unsigned count);
 int emmc_update_unlock(const char *partition, uint32_t count, uint32_t *first);
 void emmc_update_lock(void);
 
-uint32_t crc32(uint32_t crc, const void *buf, uint32_t len);
 #endif
