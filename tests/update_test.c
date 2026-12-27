@@ -496,6 +496,7 @@ static void test_update(const uint8_t *img, uint32_t len, const uint8_t *other, 
 	garble = 1;
 	CHECK(update_flash(img, len, token, old, &why) == UPDATE_ROLLED_BACK);
 	CHECK(writes && !stray_writes && !memcmp(boot, was, len) && !memcmp(old, was, len));
+	CHECK(strstr(why, "none before"));
 	fail_write = 2;
 	CHECK(update_flash(img, len, token, old, &why) == UPDATE_ROLLED_BACK);
 	CHECK(!stray_writes && !memcmp(boot, was, len));
@@ -517,15 +518,10 @@ static void test_update(const uint8_t *img, uint32_t len, const uint8_t *other, 
 	free(was);
 }
 
-static bool is_image(const uint8_t *partition)
-{
-	return !memcmp(partition, "ANDROID!", 8);
-}
-
 /* An image that starts is the old one or the new one, whatever the card kept of its cache. */
 static bool safe(const uint8_t *partition, const uint8_t *was, const uint8_t *now)
 {
-	return !is_image(partition) || !memcmp(partition, was, BOOT_BLOCKS * 512) ||
+	return !bootimg_is_image(partition) || !memcmp(partition, was, BOOT_BLOCKS * 512) ||
 	       !memcmp(partition, now, BOOT_BLOCKS * 512);
 }
 
@@ -559,7 +555,7 @@ static unsigned cut_each_write(const uint8_t *img, uint32_t len, const uint8_t *
 		CHECK(safe(boot, was, now) && safe(kept, was, now));
 		memcpy(flushed + last_write * 512, disk + last_write * 512, last_blocks * 512);
 		CHECK(safe(kept, was, now));
-		without_image += !is_image(boot);
+		without_image += !bootimg_is_image(boot);
 		unpowered = false;
 		card_up();
 		CHECK(update_flash(img, len, token, old, &why) == UPDATE_DONE ||
@@ -606,12 +602,13 @@ static void test_cut_off(const uint8_t *img, uint32_t len, const uint8_t *other,
 	garble = 1;
 	CHECK(update_flash(img, len, token, old, &why) == UPDATE_ROLLED_BACK);
 	CHECK(!garble && !memcmp(boot, was, BOOT_BLOCKS * 512));
+	CHECK(!strcmp(why, "the image did not read back as written"));
 
 	/* Nor does the old one, after the new image was garbled. */
 	garble_after = garble = 1;
 	garble_write = 2 * count;
 	CHECK(update_flash(img, len, token, old, &why) == UPDATE_BROKEN && !garble_write);
-	CHECK(!is_image(boot) && !memcmp(boot + 512, was + 512, BOOT_BLOCKS * 512 - 512));
+	CHECK(!bootimg_is_image(boot) && !memcmp(boot + 512, was + 512, BOOT_BLOCKS * 512 - 512));
 	memcpy(boot, was, BOOT_BLOCKS * 512);
 
 	/* The old header does not go away. */
@@ -622,7 +619,7 @@ static void test_cut_off(const uint8_t *img, uint32_t len, const uint8_t *other,
 
 	garble_after = 1;
 	garble = 1000;
-	CHECK(update_flash(img, len, token, old, &why) == UPDATE_BROKEN && !is_image(boot));
+	CHECK(update_flash(img, len, token, old, &why) == UPDATE_BROKEN && !bootimg_is_image(boot));
 	garble = garble_after = 0;
 	CHECK(!stray_writes);
 	free(was);

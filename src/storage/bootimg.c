@@ -74,10 +74,15 @@ static bool id_matches(const uint8_t *img, const struct bootimg *b)
 	return !ret && !memcmp(id, img + HDR_ID, sizeof id);
 }
 
+bool bootimg_is_image(const uint8_t *img)
+{
+	return !memcmp(img, "ANDROID!", 8);
+}
+
 const char *bootimg_check(const uint8_t *img, uint32_t len, const struct bootimg_want *want,
 			  struct bootimg *b)
 {
-	if (len < BOOTIMG_PAGE || memcmp(img, "ANDROID!", 8))
+	if (len < BOOTIMG_PAGE || !bootimg_is_image(img))
 		return "not an Android boot image";
 	if (len % 512)
 		return "not a whole number of blocks";

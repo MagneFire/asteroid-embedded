@@ -142,12 +142,14 @@ enum update_result update_flash(const uint8_t *img, uint32_t len, uint32_t token
 		*why = "the write guard refused";
 		result = UPDATE_REFUSED;
 	} else if (!replace(&u, img)) {
-		log_printf("update: putting the old image back\n");
+		log_printf("update: putting the old contents back\n");
 		if (holds(u.first, u.blocks, old) || replace(&u, old)) {
-			*why = "the image did not read back as written";
+			*why = bootimg_is_image(old) ?
+				       "the image did not read back as written" :
+				       "the image did not read back as written, and there was none before";
 			result = UPDATE_ROLLED_BACK;
 		} else {
-			*why = "neither the new image nor the old one reads back";
+			*why = "neither the new image nor the old contents read back";
 			result = UPDATE_BROKEN;
 		}
 	}
@@ -197,7 +199,7 @@ void update_command(const char *args, say_fn say)
 			say("update: refused: %s\n", why);
 			break;
 		case UPDATE_ROLLED_BACK:
-			say("update: FAILED: %s; the old image is back\n", why);
+			say("update: FAILED: %s; the old contents are back\n", why);
 			break;
 		case UPDATE_BROKEN:
 			say("update: FAILED: %s. Do not reboot: the watch may not start. "

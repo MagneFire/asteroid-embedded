@@ -5,6 +5,9 @@
 
 #define BOOTIMG_PAGE 2048u
 
+/* Only looks at the magic, so it also takes images that are not from this build. */
+bool bootimg_is_image(const uint8_t *img);
+
 struct bootimg_want {
 	uint32_t kernel_addr, ramdisk_addr, second_addr, tags_addr;
 	/* The largest kernel the bootloader loads whole, 0 for any. */

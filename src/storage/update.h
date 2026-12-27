@@ -14,8 +14,8 @@ enum update_result {
 	UPDATE_DONE,
 	UPDATE_SAME, /* the partition held the image already */
 	UPDATE_REFUSED,
-	UPDATE_ROLLED_BACK, /* the write failed, the old image is back */
-	UPDATE_BROKEN,      /* and the old image did not go back either */
+	UPDATE_ROLLED_BACK, /* the write failed, the old contents are back */
+	UPDATE_BROKEN,      /* and the old contents did not go back either */
 };
 
 /* NULL if it may be flashed. */
