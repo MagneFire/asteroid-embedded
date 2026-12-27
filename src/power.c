@@ -634,13 +634,13 @@ enum power_change power_update(uint32_t *now_p)
 	if (step == POWER_STEP_SLEEP) {
 		/* Before the always-on face reads the sensor its own way. */
 		brightness_slept(now);
-		clockapps_asleep();
+		clockapps_on_sleep();
 		settings_save();
 		screen = screen_wanted(now);
 		if (screen == SCREEN_OFF)
 			display_sleep();
 		if (have_ui) {
-			stack_asleep(now);
+			stack_on_sleep(now);
 			ui_hide_notification();
 		}
 		if (screen == SCREEN_AMBIENT)
@@ -1004,7 +1004,7 @@ uint32_t power_slept_ms(uint32_t now)
  * and pulling the cable powers it off for real. */
 void power_timepiece(void)
 {
-	if (!hub_timepiece()) {
+	if (!hub_show_timepiece()) {
 		log_printf("timepiece: the hub did not take it on, staying on\n");
 		return;
 	}

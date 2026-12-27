@@ -279,7 +279,7 @@ void clockapps_refresh(uint32_t now)
 	}
 }
 
-void clockapps_asleep(void)
+void clockapps_on_sleep(void)
 {
 	if (!ringing)
 		return;

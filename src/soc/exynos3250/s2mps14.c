@@ -160,7 +160,7 @@ int regulator_disable(uint32_t regulator)
 	return update(ADDR, (uint8_t)(REG_L1CTRL + regulator - 1), LDO_EN_MASK, 0);
 }
 
-bool s2mps14_cpu_supply(uint8_t *sel)
+bool s2mps14_read_cpu_supply(uint8_t *sel)
 {
 	uint8_t v[2];
 	if (!ready || rd(ADDR, REG_B2CTRL1, v, sizeof v) || !(v[0] & LDO_EN_MASK))

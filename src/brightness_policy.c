@@ -2,7 +2,7 @@
 
 #define AOD_MIN_LEVEL 10
 
-int brightness_awake(int pct, bool cinema)
+int brightness_clamp_awake_pct(int pct, bool cinema)
 {
 	return cinema && pct > CINEMA_BRIGHTNESS ? CINEMA_BRIGHTNESS : pct;
 }

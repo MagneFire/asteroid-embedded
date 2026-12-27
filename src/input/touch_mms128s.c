@@ -175,9 +175,9 @@ static bool load_item(const struct mms128s_item *it)
 {
 	uint8_t select[MMS128S_CMD_LEN], set[MMS128S_ITEM_MAX + 1], got[MMS128S_ITEM_MAX];
 	mms128s_item_select(it, select);
-	unsigned n = mms128s_item_set(it, set);
+	unsigned len = mms128s_encode_item(it, set);
 	if (i2c_xfer(BUS, ADDR, select, sizeof select, NULL, 0) ||
-	    i2c_xfer(BUS, ADDR, set, n, NULL, 0))
+	    i2c_xfer(BUS, ADDR, set, len, NULL, 0))
 		return false;
 	if (i2c_xfer(BUS, ADDR, select, sizeof select, NULL, 0) ||
 	    rd(MMS128S_REG_GET, got, it->size) || memcmp(got, set + 1, it->size))

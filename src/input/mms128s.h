@@ -76,7 +76,7 @@ struct mms128s_follow {
 
 void mms128s_load_cmd(bool start, uint8_t out[MMS128S_CMD_LEN]);
 void mms128s_item_select(const struct mms128s_item *item, uint8_t out[MMS128S_CMD_LEN]);
-unsigned mms128s_item_set(const struct mms128s_item *item, uint8_t out[MMS128S_ITEM_MAX + 1]);
+unsigned mms128s_encode_item(const struct mms128s_item *item, uint8_t out[MMS128S_ITEM_MAX + 1]);
 
 enum mms128s_size mms128s_size(uint8_t size);
 void mms128s_parse(const uint8_t *buf, unsigned len, struct mms128s_packet *packet);

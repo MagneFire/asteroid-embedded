@@ -998,7 +998,7 @@ static bool capture(const char *why)
 }
 
 /* The core runs again once the session ends, before the reset. */
-bool mcu_blackbox(const char *why)
+bool mcu_save_blackbox(const char *why)
 {
 	if (!swd_free())
 		return false;

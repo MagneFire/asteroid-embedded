@@ -205,13 +205,13 @@ bool i2c_busy(unsigned bus);
  * the bus before it is given up, beyond the usual 20 ms; 0 for none. */
 void i2c_set_timeout(unsigned bus, uint32_t stretch_ms);
 /* Puts the board's chips_off to sleep; false when it has none. */
-bool board_chips_off(void);
+bool board_power_off_chips(void);
 bool haptics_init(void);
 void haptics_play(const uint16_t *on_off_ms, unsigned count);
 void haptics_poll(void);
 bool haptics_busy(void);
 /* A short pulse for a crown step. */
-void haptics_tick(void);
+void haptics_play_tick(void);
 void haptics_set_ticks(bool enabled);
 uint32_t haptics_next_ms(void);
 /* Silent while on, as while another processor has the motor's bus. */

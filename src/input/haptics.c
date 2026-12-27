@@ -90,7 +90,7 @@ void haptics_set_ticks(bool enabled)
 	ticks = enabled;
 }
 
-void haptics_tick(void)
+void haptics_play_tick(void)
 {
 	static uint16_t tick[1];
 	static uint32_t last;

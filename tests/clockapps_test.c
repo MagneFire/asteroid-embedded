@@ -266,7 +266,7 @@ static void test_alarm(void)
 	stub_ms += 600000;
 	CHECK(clockapps_tick(stub_ms) && clockapps_ringing());
 	/* Sleeping through it snoozes it too. */
-	clockapps_asleep();
+	clockapps_on_sleep();
 	CHECK(!clockapps_ringing());
 	CHECK(clockapps_next_ms(stub_ms) == 600000);
 	stub_rtc += 600;

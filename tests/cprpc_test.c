@@ -100,7 +100,7 @@ static void norf_request(void)
 				  0x4013, 0, 0x42, 1,    0x80000001, 1, 0,    0x42 };
 
 	reset();
-	CHECK(cprpc_norf() && n_sent == 2 && norf_sent == 1);
+	CHECK(cprpc_send_norf() && n_sent == 2 && norf_sent == 1);
 	CHECK(sent_is(0, hdr, sim1, ARRAY_SIZE(sim1)));
 	CHECK(sent_len[1] == sizeof sim1 && sent[1][4 + 13 * 4 + 3] == 2);
 }

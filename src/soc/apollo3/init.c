@@ -192,7 +192,7 @@ void soc_board_init(void)
 			pad_set(p);
 	swdwake_init();
 	nor_init();
-	if (!lent && board_chips_off())
+	if (!lent && board_power_off_chips())
 		iom_stop(board->chips_off.i2c.bus);
 	log_printf("boot: %s\n", boot_reason());
 	log_printf("rtc: %s\n", rtc_origin());

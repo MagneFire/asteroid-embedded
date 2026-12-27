@@ -193,7 +193,7 @@ void ipc_set_receiver(ipc_receiver fn);
  * them (cprpc.c), and the text of its log endpoint logged as lines. */
 void cprpc_rx(const volatile uint8_t *data, uint32_t len);
 /* Asks the CP for airplane mode on both SIMs: false if not sent. */
-bool cprpc_norf(void);
+bool cprpc_send_norf(void);
 void cplog_rx(const volatile uint8_t *data, uint32_t len);
 void cplog_set_enabled(bool enabled);
 void cprpc_status(say_fn say);

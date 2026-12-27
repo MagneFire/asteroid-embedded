@@ -86,7 +86,7 @@ static int brightness_wanted(void)
 							  SETTING_BRIGHTNESS);
 	if (is_auto_brightness_enabled())
 		percent = auto_brightness_percent(&autob, percent);
-	return brightness_awake(percent, power_is_cinema_on());
+	return brightness_clamp_awake_pct(percent, power_is_cinema_on());
 }
 
 void brightness_apply(void)

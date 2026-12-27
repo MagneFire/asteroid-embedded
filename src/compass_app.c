@@ -55,7 +55,7 @@ void compass_app_page(bool compass)
 		compass_app_pass(false, 0);
 }
 
-void compass_app_asleep(void)
+void compass_app_on_sleep(void)
 {
 	compass_app_pass(false, 0);
 	no_data();

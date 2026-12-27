@@ -702,7 +702,7 @@ void app_ui_events(uint32_t now)
 			break;
 		case UI_EVENT_CROWN_TICK:
 			if (have_haptics && setting_get(SETTING_VIBRATION) && !power_is_cinema_on())
-				haptics_tick();
+				haptics_play_tick();
 			break;
 		case UI_EVENT_DISMISS:
 			notify_dismiss(a);
@@ -824,12 +824,12 @@ void app_power_changed(enum power_change change)
 			sensors_tilt_poll(time_ms());
 #ifdef HAVE_COMPASS
 		if (have_ui)
-			compass_app_asleep();
+			compass_app_on_sleep();
 #endif
 		game_save();
 		touch_sleep();
 		crown_set_asleep(true);
-		frame_asleep();
+		frame_on_sleep();
 		bt_host_set_awake(false);
 		break;
 	case POWER_WOKE:

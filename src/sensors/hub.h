@@ -35,7 +35,7 @@ bool hub_holds_steps(void);
 uint32_t hub_late_steps(void);
 bool hub_has_timepiece(void);
 bool hub_has_screen(void);
-bool hub_timepiece(void);
+bool hub_show_timepiece(void);
 /* Before a reboot or power off. */
 void hub_power_off(void);
 unsigned hub_heart_log(uint32_t *times, uint8_t *bpm, unsigned max);

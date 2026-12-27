@@ -17,7 +17,7 @@
 #define LIGHT(fn)      (board->light && board->light->fn)
 #define WEAR(fn)       (board->wear && board->wear->fn)
 
-bool board_chips_off(void)
+bool board_power_off_chips(void)
 {
 	const struct board_i2c *b = &board->chips_off.i2c;
 	if (!board->chips_off.regs || i2c_init(b->bus, b->sda, b->scl, b->func, 400000))
@@ -525,7 +525,7 @@ void hub_workout(bool running, uint32_t seconds, uint32_t distance_m, uint32_t k
 		board->hub->workout(running, seconds, distance_m, kcal);
 }
 
-bool hub_timepiece(void)
+bool hub_show_timepiece(void)
 {
 	return HUB(timepiece) && board->hub->timepiece();
 }

@@ -39,8 +39,8 @@ static void tilt_light(void)
 static void cinema(void)
 {
 	for (int pct = 0; pct <= 100; pct++) {
-		CHECK(brightness_awake(pct, false) == pct);
-		CHECK(brightness_awake(pct, true) == (pct < 10 ? pct : 10));
+		CHECK(brightness_clamp_awake_pct(pct, false) == pct);
+		CHECK(brightness_clamp_awake_pct(pct, true) == (pct < 10 ? pct : 10));
 	}
 }
 

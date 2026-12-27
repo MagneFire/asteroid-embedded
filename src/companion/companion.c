@@ -417,7 +417,7 @@ static void switch_panel(uint32_t now)
 		lend_lines(false, false);
 		if (chips_on) {
 			chips_on = false;
-			if (board_chips_off())
+			if (board_power_off_chips())
 				iom_stop(board->chips_off.i2c.bus);
 			sns_chips_off();
 		}

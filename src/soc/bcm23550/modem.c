@@ -197,7 +197,7 @@ void modem_crash_park(void)
 
 static bool norf_run(uint32_t now)
 {
-	log_printf("modem: no-RF requests %s\n", cprpc_norf() ? "sent" : "not sent");
+	log_printf("modem: no-RF requests %s\n", cprpc_send_norf() ? "sent" : "not sent");
 	return false;
 }
 

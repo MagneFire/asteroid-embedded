@@ -189,8 +189,8 @@ static bool configured(void)
 	uint8_t set[MMS128S_ITEM_MAX + 1];
 	for (unsigned i = 0; i < mms128s_config_n; i++) {
 		const struct mms128s_item *it = &mms128s_config[i];
-		unsigned n = mms128s_item_set(it, set) - 1;
-		if (memcmp(&chip.mem[it->category][it->offset], set + 1, n))
+		unsigned len = mms128s_encode_item(it, set) - 1;
+		if (memcmp(&chip.mem[it->category][it->offset], set + 1, len))
 			return false;
 	}
 	return chip.loaded && chip.sets == mms128s_config_n;

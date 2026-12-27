@@ -454,7 +454,7 @@ void hub_power_down(bool down)
 	hub_down = down;
 }
 
-bool board_chips_off(void)
+bool board_power_off_chips(void)
 {
 	chips_offs++;
 	return true;

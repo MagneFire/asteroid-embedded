@@ -149,7 +149,7 @@ static bool domain_set(const struct domain *d, bool on)
 	return false;
 }
 
-uint32_t domains_on(void)
+uint32_t domains_read_active(void)
 {
 	uint32_t on = 0;
 	for (unsigned i = 0; i < ARRAY_SIZE(domains); i++)
@@ -160,11 +160,11 @@ uint32_t domains_on(void)
 
 static uint32_t clocked_off(void)
 {
-	uint32_t on = domains_on();
+	uint32_t active = domains_read_active();
 	for (unsigned i = 0; i < ARRAY_SIZE(domains); i++)
-		if ((on & BIT(i)) && !domain_set(&domains[i], false))
+		if ((active & BIT(i)) && !domain_set(&domains[i], false))
 			domain_set(&domains[i], true);
-	uint32_t left = domains_on();
+	uint32_t left = domains_read_active();
 	for (unsigned i = 0; i < ARRAY_SIZE(gates); i++) {
 		/* A domain that did not go off keeps its clocks. */
 		bool domain = gates[i].reg < CMU(0xc840u) ||
@@ -185,7 +185,7 @@ static void all_off(void)
 {
 	for (unsigned i = 0; i < ARRAY_SIZE(gates); i++)
 		found_gates[i] = readl(gates[i].reg) & gates[i].bits;
-	found_domains = domains_on();
+	found_domains = domains_read_active();
 	uint32_t left = clocked_off();
 	off = true;
 	log_printf(
@@ -216,6 +216,6 @@ void unused_command(const char *args, say_fn say)
 	else if (!strcmp(args, "off") && !off)
 		all_off();
 	say("unused blocks %s, core 1 %s, domains on %lx, fsys gates %08lx, peril gates %08lx\n",
-	    off ? "off" : "as found", core1_is_off() ? "off" : "on", domains_on(),
+	    off ? "off" : "as found", core1_is_off() ? "off" : "on", domains_read_active(),
 	    readl(CMU_GATE_IP_FSYS), readl(CMU_GATE_IP_PERIL));
 }

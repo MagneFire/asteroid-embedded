@@ -42,9 +42,9 @@ static void settings(void)
 					 word = { 1, 0x2c, 4, 0x2420 };
 	mms128s_item_select(&half, cmd);
 	CHECK(sends(cmd, "\xa1\x01\x22\x02", 4));
-	CHECK(mms128s_item_set(&byte, set) == 2 && sends(set, "\xa3\xf6", 2));
-	CHECK(mms128s_item_set(&half, set) == 3 && sends(set, "\xa3\x20\x03", 3));
-	CHECK(mms128s_item_set(&word, set) == 5 && sends(set, "\xa3\x20\x24\x00\x00", 5));
+	CHECK(mms128s_encode_item(&byte, set) == 2 && sends(set, "\xa3\xf6", 2));
+	CHECK(mms128s_encode_item(&half, set) == 3 && sends(set, "\xa3\x20\x03", 3));
+	CHECK(mms128s_encode_item(&word, set) == 5 && sends(set, "\xa3\x20\x24\x00\x00", 5));
 
 	unsigned row = 0, channels = 0;
 	for (unsigned i = 0; i < mms128s_config_n; i++) {
@@ -64,7 +64,7 @@ static void settings(void)
 	for (unsigned i = 0; i < mms128s_config_n; i++)
 		if (mms128s_config[i].category == 8)
 			last = &mms128s_config[i];
-	CHECK(last && mms128s_item_set(last, set) == 8 &&
+	CHECK(last && mms128s_encode_item(last, set) == 8 &&
 	      sends(set, "\xa3\x41\x38\x37\x35\x33\x31\x34", 8));
 }
 

@@ -34,7 +34,7 @@ struct lux_curve {
 };
 
 /* The awake level in per cent, dimmed in cinema mode. */
-int brightness_awake(int pct, bool cinema);
+int brightness_clamp_awake_pct(int pct, bool cinema);
 uint8_t brightness_aod_level(int awake_pct, unsigned pct);
 /* Gives fixed without a reading or a curve. */
 uint8_t brightness_aod_code(const struct lux_curve *curve, int32_t lux, uint8_t fixed);

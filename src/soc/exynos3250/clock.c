@@ -215,7 +215,7 @@ void cpu_clock_scale_init(void)
 	uint32_t mhz = 0;
 	boot_ema = readl(ARM_EMA_CTRL);
 	chip_id_log();
-	if (!s2mps14_cpu_supply(&boot_sel))
+	if (!s2mps14_read_cpu_supply(&boot_sel))
 		why = "no supply reading";
 	else if (buck_uv(boot_sel) > CPU_UV_MAX)
 		why = "supply above the table's";
@@ -354,7 +354,7 @@ void cpu_clock_command(const char *args, say_fn say)
 	}
 	apply();
 	uint8_t sel = 0;
-	s2mps14_cpu_supply(&sel);
+	s2mps14_read_cpu_supply(&sel);
 	say("cpu: %s, %lu MHz measured, pll %lu Hz, supply %lu uV, %lu changes, %lu failed%s\n",
 	    !scaled ? "as the bootloader left it" :
 	    held    ? "held" :

@@ -26,14 +26,14 @@ void mms128s_item_select(const struct mms128s_item *it, uint8_t out[MMS128S_CMD_
 	out[3] = it->size;
 }
 
-unsigned mms128s_item_set(const struct mms128s_item *it, uint8_t out[MMS128S_ITEM_MAX + 1])
+unsigned mms128s_encode_item(const struct mms128s_item *item, uint8_t out[MMS128S_ITEM_MAX + 1])
 {
-	bool row = it->size != 1 && it->size != 2 && it->size != 4;
+	bool row = item->size != 1 && item->size != 2 && item->size != 4;
 	out[0] = MMS128S_REG_SET;
-	for (unsigned i = 0; i < it->size; i++)
-		out[1 + i] = row ? mms128s_rows[it->value + i] :
-				   (uint8_t)((uint32_t)it->value >> (8 * i));
-	return 1u + it->size;
+	for (unsigned i = 0; i < item->size; i++)
+		out[1 + i] = row ? mms128s_rows[item->value + i] :
+				   (uint8_t)((uint32_t)item->value >> (8 * i));
+	return 1u + item->size;
 }
 
 enum mms128s_size mms128s_size(uint8_t size)

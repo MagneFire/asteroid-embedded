@@ -97,7 +97,7 @@ static bool send_norf(uint32_t sim)
 	return send(CAPI2_CLIENT, CAPI2_CLIENT, MSG_NORF_REQ, w, ARRAY_SIZE(w));
 }
 
-bool cprpc_norf(void)
+bool cprpc_send_norf(void)
 {
 	bool ok = send_norf(1) && send_norf(2);
 	norf_sent += ok;

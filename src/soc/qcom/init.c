@@ -39,5 +39,5 @@ void soc_board_init(void)
 		gpio_set(board->gpios_low[i], 0);
 		gpio_config(board->gpios_low[i], 0, GPIO_OUTPUT, GPIO_PULL_NONE, 2);
 	}
-	board_chips_off();
+	board_power_off_chips();
 }

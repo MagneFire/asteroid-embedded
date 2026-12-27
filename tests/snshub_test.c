@@ -49,7 +49,7 @@ static unsigned captures, watches, unwatches, fault_checks;
 static bool faulted;
 static unsigned reply_ae;
 
-bool mcu_blackbox(const char *why)
+bool mcu_save_blackbox(const char *why)
 {
 	CHECK(!strcmp(why, "hang"));
 	captures++;
