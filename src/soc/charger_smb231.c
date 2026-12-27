@@ -416,8 +416,8 @@ static bool smb231_cable_irq(void)
 static void smb231_asleep(bool a)
 {
 	asleep = a;
-	if (board->fuel_gauge && board->fuel_gauge->asleep)
-		board->fuel_gauge->asleep(a);
+	if (board->fuel_gauge && board->fuel_gauge->set_asleep)
+		board->fuel_gauge->set_asleep(a);
 	if (ready && configured && i2c_reg_write(BUS, ADDR, IRQ_CFG, a ? IRQS_ASLEEP : IRQS_AWAKE))
 		failed();
 }
@@ -458,11 +458,11 @@ const struct battery_driver battery_smb231 = {
 	.next_ms = smb231_next_ms,
 	.percent = smb231_percent,
 	.charging = smb231_charging,
-	.cable = smb231_cable,
-	.usb = smb231_cable,
+	.has_cable = smb231_cable,
+	.is_on_usb = smb231_cable,
 	.cable_irq_init = smb231_cable_irq_init,
 	.take_cable_irq = smb231_cable_irq,
-	.asleep = smb231_asleep,
+	.set_asleep = smb231_asleep,
 	.voltage_mv = smb231_mv,
 	.current_ua = smb231_ua,
 	.ua_age_ms = smb231_ua_age_ms,

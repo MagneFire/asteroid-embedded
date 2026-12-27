@@ -61,7 +61,9 @@ struct touch_driver {
 	bool (*init)(void);
 	bool (*poll)(struct touch *touch);
 	void (*stats)(uint32_t *attentions, uint32_t *errors);
-	void (*asleep)(bool asleep, bool wakes);
+	/* See touch_suspend. */
+	void (*suspend)(bool wakes);
+	void (*resume)(void);
 	uint32_t (*next_ms)(void);
 	/* Lets go of the controller for the application processor, or
 	 * takes it back. */
@@ -144,7 +146,7 @@ struct hub_driver {
 	/* Leave the hub showing the time on its own display, before the
 	 * watch powers off; false if it surely did not take it on, which
 	 * keeps the watch on. */
-	bool (*timepiece)(void);
+	bool (*show_timepiece)(void);
 	/* Before a reboot or power off. */
 	void (*power_off)(void);
 	/* A workout for the hub's display while the screen is off: running
@@ -182,7 +184,7 @@ struct gauge_driver {
 	bool (*init)(void);
 	void (*poll)(bool now);
 	bool (*read)(struct gauge_reading *reading);
-	void (*asleep)(bool asleep);
+	void (*set_asleep)(bool asleep);
 	/* Before a reboot or power off. */
 	void (*power_off)(void);
 	/* The cell's temperature, for a gauge that takes it from the host. */
@@ -255,7 +257,7 @@ struct hands_driver {
 struct crown_driver {
 	bool (*init)(void);
 	int32_t (*poll)(void);
-	void (*asleep)(bool asleep);
+	void (*set_asleep)(bool asleep);
 	void (*stats)(uint32_t *irqs, uint32_t *errors);
 };
 
@@ -283,11 +285,11 @@ struct battery_driver {
 	uint32_t (*next_ms)(void);
 	uint32_t (*percent)(void);
 	bool (*charging)(void);
-	bool (*cable)(void);
-	bool (*usb)(void);
+	bool (*has_cable)(void);
+	bool (*is_on_usb)(void);
 	void (*cable_irq_init)(void);
 	bool (*take_cable_irq)(void);
-	void (*asleep)(bool asleep);
+	void (*set_asleep)(bool asleep);
 	uint32_t (*voltage_mv)(void);
 	int32_t (*current_ua)(void);
 	int32_t (*avg_ua)(void);

@@ -129,7 +129,7 @@ int main(void)
 	regs[MAX77836_CHGCTRL4] = 0x1e;
 	temp_now = 700;
 	lose_writes = 1;
-	battery_max77836.asleep(true);
+	battery_max77836.set_asleep(true);
 	battery_max77836.init();
 	CHECK(charging() && battery_max77836.charging() && battery_max77836.next_ms() == 1);
 	lose_writes = 4;

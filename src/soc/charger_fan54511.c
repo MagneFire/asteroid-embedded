@@ -417,8 +417,8 @@ static const char *fan_status(void)
 static void fan_asleep(bool asleep)
 {
 	device_asleep = asleep;
-	if (board->fuel_gauge && board->fuel_gauge->asleep)
-		board->fuel_gauge->asleep(asleep);
+	if (board->fuel_gauge && board->fuel_gauge->set_asleep)
+		board->fuel_gauge->set_asleep(asleep);
 }
 
 const struct battery_driver battery_fan54511 = {
@@ -427,13 +427,13 @@ const struct battery_driver battery_fan54511 = {
 	.next_ms = fan_next_ms,
 	.percent = fan_percent,
 	.charging = fan_charging,
-	.cable = fan_cable,
-	.usb = fan_cable,
+	.has_cable = fan_cable,
+	.is_on_usb = fan_cable,
 	.cable_irq_init = fan_cable_irq_init,
 	.take_cable_irq = fan_cable_irq,
 	.voltage_mv = fan_mv,
 	.current_ua = fan_ua,
 	.ua_age_ms = fan_ua_age_ms,
-	.asleep = fan_asleep,
+	.set_asleep = fan_asleep,
 	.status = fan_status,
 };

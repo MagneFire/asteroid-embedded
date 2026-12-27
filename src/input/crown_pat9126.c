@@ -236,5 +236,5 @@ static void pat9126_stats(uint32_t *n_irqs, uint32_t *n_errors)
 
 const struct crown_driver crown_pat9126 = { .init = pat9126_init,
 					    .poll = pat9126_poll,
-					    .asleep = pat9126_asleep,
+					    .set_asleep = pat9126_asleep,
 					    .stats = pat9126_stats };

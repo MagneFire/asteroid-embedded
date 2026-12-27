@@ -211,34 +211,34 @@ static void starts(void)
 
 static void sleeps(void)
 {
-	touch_mms128s.asleep(true, false);
+	touch_mms128s.suspend(false);
 	CHECK(!chip.on && !chip.io && !irq_on && !wakes_soc);
 	CHECK(touch_mms128s.next_ms() == UINT32_MAX);
-	touch_mms128s.asleep(false, true);
+	touch_mms128s.resume();
 	CHECK(chip.on && !irq_on);
 	run(300);
 	CHECK(configured() && irq_on);
 
-	touch_mms128s.asleep(true, false);
-	touch_mms128s.asleep(false, true);
+	touch_mms128s.suspend(false);
+	touch_mms128s.resume();
 	run(60);
 	CHECK(chip.loading && !irq_on);
-	touch_mms128s.asleep(true, false);
+	touch_mms128s.suspend(false);
 	CHECK(!chip.on && touch_mms128s.next_ms() == UINT32_MAX);
 
 	unsigned ons = chip.power_ons;
-	touch_mms128s.asleep(false, true);
+	touch_mms128s.resume();
 	run(60);
-	touch_mms128s.asleep(true, true);
+	touch_mms128s.suspend(true);
 	run(300);
 	CHECK(configured() && irq_on && wakes_soc && chip.power_ons == ons + 1);
 	touches = 0;
 	finger(true, 20);
 	CHECK(touches == 1 && last.event == TOUCH_DOWN);
-	touch_mms128s.asleep(false, true);
+	touch_mms128s.resume();
 	CHECK(irq_on && chip.power_ons == ons + 1);
 
-	touch_mms128s.asleep(true, true);
+	touch_mms128s.suspend(true);
 	finger(true, 21);
 	CHECK(touches == 2 && last.event == TOUCH_UP);
 	finger(false, 21);
@@ -246,16 +246,16 @@ static void sleeps(void)
 	finger(true, 22);
 	CHECK(touches == 3 && last.event == TOUCH_DOWN);
 	finger(false, 22);
-	touch_mms128s.asleep(false, true);
+	touch_mms128s.resume();
 }
 
 static void restart_with(unsigned writes_max, bool deaf)
 {
-	touch_mms128s.asleep(true, false);
+	touch_mms128s.suspend(false);
 	chip.writes_max = writes_max;
 	chip.deaf = deaf;
 	chip.power_ons = 0;
-	touch_mms128s.asleep(false, true);
+	touch_mms128s.resume();
 	run(600000);
 }
 
@@ -264,10 +264,10 @@ static void fails_to_start(void)
 	restart_with(100, false);
 	CHECKF(chip.power_ons == STARTS_MAX, "%u starts", chip.power_ons);
 	CHECK(!chip.on && !irq_on && touch_mms128s.next_ms() == UINT32_MAX);
-	touch_mms128s.asleep(true, true);
+	touch_mms128s.suspend(true);
 	CHECK(!chip.on);
 	chip.writes_max = 0;
-	touch_mms128s.asleep(false, true);
+	touch_mms128s.resume();
 	run(300);
 	CHECK(configured() && irq_on);
 

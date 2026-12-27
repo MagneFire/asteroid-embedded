@@ -317,13 +317,18 @@ static void change_poll(void)
 	end_change(want);
 }
 
-static void raydium_asleep(bool on, bool wakes)
+static void raydium_suspend(bool wakes)
 {
 	if (!present)
 		return;
-	if (on)
-		release();
-	want = !on ? ACTIVE : wakes ? GESTURE : SLEEP;
+	release();
+	want = wakes ? GESTURE : SLEEP;
+}
+
+static void raydium_resume(void)
+{
+	if (present)
+		want = ACTIVE;
 }
 
 static uint32_t raydium_next_ms(void)
@@ -424,6 +429,7 @@ const struct touch_driver touch_raydium = {
 	.init = raydium_init,
 	.poll = raydium_poll,
 	.stats = raydium_stats,
-	.asleep = raydium_asleep,
+	.suspend = raydium_suspend,
+	.resume = raydium_resume,
 	.next_ms = raydium_next_ms,
 };

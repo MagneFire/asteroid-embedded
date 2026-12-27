@@ -412,8 +412,8 @@ static const char *mp_status(void)
 static void mp_asleep(bool asleep)
 {
 	device_asleep = asleep;
-	if (board->fuel_gauge && board->fuel_gauge->asleep)
-		board->fuel_gauge->asleep(asleep);
+	if (board->fuel_gauge && board->fuel_gauge->set_asleep)
+		board->fuel_gauge->set_asleep(asleep);
 }
 
 const struct battery_driver battery_mp2661 = {
@@ -422,13 +422,13 @@ const struct battery_driver battery_mp2661 = {
 	.next_ms = mp_next_ms,
 	.percent = mp_percent,
 	.charging = mp_charging,
-	.cable = mp_cable,
-	.usb = mp_cable,
+	.has_cable = mp_cable,
+	.is_on_usb = mp_cable,
 	.cable_irq_init = mp_cable_irq_init,
 	.take_cable_irq = mp_cable_irq,
 	.voltage_mv = mp_mv,
 	.current_ua = mp_ua,
 	.ua_age_ms = mp_ua_age_ms,
-	.asleep = mp_asleep,
+	.set_asleep = mp_asleep,
 	.status = mp_status,
 };

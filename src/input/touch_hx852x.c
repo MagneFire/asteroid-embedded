@@ -396,13 +396,20 @@ static void reset_poll(void)
 	end_change();
 }
 
-static void hx852x_asleep(bool on, bool wakes)
+static void hx852x_suspend(bool wakes)
 {
 	if (!present)
 		return;
-	if (on)
-		release();
-	want = !on ? ACTIVE : wakes ? IDLE : SLEEP;
+	release();
+	want = wakes ? IDLE : SLEEP;
+	begin_change();
+}
+
+static void hx852x_resume(void)
+{
+	if (!present)
+		return;
+	want = ACTIVE;
 	begin_change();
 }
 
@@ -472,6 +479,7 @@ const struct touch_driver touch_hx852x = {
 	.init = hx852x_init,
 	.poll = hx852x_poll,
 	.stats = hx852x_stats,
-	.asleep = hx852x_asleep,
+	.suspend = hx852x_suspend,
+	.resume = hx852x_resume,
 	.next_ms = hx852x_next_ms,
 };

@@ -350,27 +350,37 @@ static bool mms_poll(struct touch *t)
 	return touch_queue_pop(&queue, t);
 }
 
-static void mms_asleep(bool on, bool wakes)
+static void mms_suspend(bool wakes)
 {
-	if (!present || on == asleep)
+	if (!present || asleep)
 		return;
-	asleep = on;
-	if (on && wakes && !off) {
+	asleep = true;
+	if (off)
+		return;
+	if (wakes) {
 		if (follow.id >= 0)
 			push(TOUCH_UP, follow.x, follow.y);
 		mms128s_follow_drop(&follow);
-	} else if (on && !off) {
+	} else {
 		line_on(false);
 		attention = starting = restart_due = false;
 		fails = not_ready = 0;
 		release();
 		power_off();
-	} else if (!on && off) {
-		start_fails = 0;
-		restart_gap = 0;
-		power_on();
-		begin_start();
 	}
+}
+
+static void mms_resume(void)
+{
+	if (!present || !asleep)
+		return;
+	asleep = false;
+	if (!off)
+		return;
+	start_fails = 0;
+	restart_gap = 0;
+	power_on();
+	begin_start();
 }
 
 static uint32_t mms_next_ms(void)
@@ -431,6 +441,7 @@ const struct touch_driver touch_mms128s = {
 	.init = mms_init,
 	.poll = mms_poll,
 	.stats = mms_stats,
-	.asleep = mms_asleep,
+	.suspend = mms_suspend,
+	.resume = mms_resume,
 	.next_ms = mms_next_ms,
 };

@@ -136,5 +136,5 @@ const struct gauge_driver gauge_stc3117 = {
 	.init = stc3117_init,
 	.poll = stc3117_poll,
 	.read = stc3117_read,
-	.asleep = stc3117_asleep,
+	.set_asleep = stc3117_asleep,
 };

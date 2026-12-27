@@ -73,12 +73,12 @@ bool batt_charging(void)
 
 bool batt_has_cable(void)
 {
-	return BATT(cable) && board->battery_driver->cable();
+	return BATT(has_cable) && board->battery_driver->has_cable();
 }
 
 bool batt_is_on_usb(void)
 {
-	return BATT(usb) ? board->battery_driver->usb() : batt_has_cable();
+	return BATT(is_on_usb) ? board->battery_driver->is_on_usb() : batt_has_cable();
 }
 
 void batt_cable_irq_init(void)
@@ -89,8 +89,8 @@ void batt_cable_irq_init(void)
 
 void batt_set_asleep(bool asleep)
 {
-	if (BATT_SETUP(asleep))
-		board->battery_driver->asleep(asleep);
+	if (BATT_SETUP(set_asleep))
+		board->battery_driver->set_asleep(asleep);
 }
 
 bool batt_take_cable_irq(void)
@@ -194,14 +194,14 @@ void touch_inject(int x0, int y0, int x1, int y1, uint32_t ms)
 
 void touch_suspend(bool wakes)
 {
-	if (TOUCH(asleep))
-		touch->asleep(true, wakes);
+	if (TOUCH(suspend))
+		touch->suspend(wakes);
 }
 
 void touch_resume(void)
 {
-	if (TOUCH(asleep))
-		touch->asleep(false, true);
+	if (TOUCH(resume))
+		touch->resume();
 }
 
 void touch_lend(bool to_ap)
@@ -513,7 +513,7 @@ int hub_option(const char *name, uint32_t v)
 
 bool hub_has_timepiece(void)
 {
-	return HUB(timepiece);
+	return HUB(show_timepiece);
 }
 
 bool hub_has_screen(void)
@@ -534,7 +534,7 @@ void hub_workout(bool running, uint32_t seconds, uint32_t distance_m, uint32_t k
 
 bool hub_show_timepiece(void)
 {
-	return HUB(timepiece) && board->hub->timepiece();
+	return HUB(show_timepiece) && board->hub->show_timepiece();
 }
 
 void hub_power_off(void)
@@ -615,8 +615,8 @@ int32_t crown_poll(void)
 
 void crown_set_asleep(bool asleep)
 {
-	if (CROWN(asleep))
-		board->crown->asleep(asleep);
+	if (CROWN(set_asleep))
+		board->crown->set_asleep(asleep);
 }
 
 void crown_stats(uint32_t *irqs, uint32_t *errors)

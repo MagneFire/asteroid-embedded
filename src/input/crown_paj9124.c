@@ -188,5 +188,5 @@ static void paj9124_stats(uint32_t *n_irqs, uint32_t *n_errors)
 
 const struct crown_driver crown_paj9124 = { .init = paj9124_init,
 					    .poll = paj9124_poll,
-					    .asleep = paj9124_asleep,
+					    .set_asleep = paj9124_asleep,
 					    .stats = paj9124_stats };

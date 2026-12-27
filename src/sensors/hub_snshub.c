@@ -1045,5 +1045,5 @@ const struct hub_driver hub_snshub = {
 	.pressure = snshub_pressure,
 	.device_changed = snshub_device_changed,
 	.power_off = snshub_power_off,
-	.timepiece = snshub_timepiece,
+	.show_timepiece = snshub_timepiece,
 };

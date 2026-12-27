@@ -171,21 +171,29 @@ static void release(void)
 	irq_restore(flags);
 }
 
-static void fts_asleep(bool on, bool wakes)
+static void fts_suspend(bool wakes)
 {
 	if (!present)
 		return;
 	uint32_t flags = irq_save();
-	asleep = on;
+	asleep = true;
 	mute_all = !wakes;
-	if (on)
-		release();
-	if (on && !wakes && !round_busy) {
+	release();
+	if (!wakes && !round_busy) {
 		gpio_irq_disable(GPIO_IRQ);
 		mute();
-	} else if (!on && muted) {
-		rearm();
 	}
+	irq_restore(flags);
+}
+
+static void fts_resume(void)
+{
+	if (!present)
+		return;
+	uint32_t flags = irq_save();
+	asleep = mute_all = false;
+	if (muted)
+		rearm();
 	irq_restore(flags);
 }
 
@@ -286,6 +294,7 @@ const struct touch_driver touch_fts = {
 	.init = fts_init,
 	.poll = fts_poll,
 	.stats = fts_stats,
-	.asleep = fts_asleep,
+	.suspend = fts_suspend,
+	.resume = fts_resume,
 	.next_ms = fts_next_ms,
 };

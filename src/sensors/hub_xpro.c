@@ -951,5 +951,5 @@ const struct hub_driver hub_xpro = {
 	.power_collapse = xpro_power_collapse,
 	.device_changed = xpro_device_changed,
 	.status = xpro_status,
-	.timepiece = xpro_timepiece,
+	.show_timepiece = xpro_timepiece,
 };

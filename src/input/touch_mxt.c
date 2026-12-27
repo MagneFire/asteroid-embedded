@@ -266,39 +266,41 @@ static void idle_writes(bool on)
 /* The vendor's: with taps waking, LG's idle settings and the lowest
  * load on the supply; without, the supply off and the line masked until
  * a reset on wake, and a calibration once the chip says it is up. */
-static void t100_asleep(bool on, bool wakes)
+static void t100_suspend(bool wakes)
 {
-	if (on) {
-		if (starting) {
-			uint32_t left = ms_left(start_t, START_MS, time_ms());
-			if (left)
-				delay_ms(left);
-			starting = false;
+	if (starting) {
+		uint32_t left = ms_left(start_t, START_MS, time_ms());
+		if (left)
+			delay_ms(left);
+		starting = false;
+	}
+	hold();
+	cal_wanted = cal_due = false;
+	if (wakes) {
+		calibrate();
+		idle_writes(true);
+		ldo_load(0);
+		idle = true;
+	} else {
+		if (board->touch_pins.ldo && regulator_disable(board->touch_pins.ldo))
+			log_printf("touch: ldo %u off not acknowledged\n", board->touch_pins.ldo);
+		wake_pin_touch(false);
+		retry = false;
+		stopped = true;
+		if (was_down) {
+			struct touch lifted = { TOUCH_UP, last_x, last_y, false, time_ms() };
+			was_down = false;
+			uint32_t flags = irq_save();
+			touch_queue_push(&queue, &lifted);
+			irq_restore(flags);
 		}
-		hold();
-		cal_wanted = cal_due = false;
-		if (wakes) {
-			calibrate();
-			idle_writes(true);
-			ldo_load(0);
-			idle = true;
-		} else {
-			if (board->touch_pins.ldo && regulator_disable(board->touch_pins.ldo))
-				log_printf("touch: ldo %u off not acknowledged\n",
-					   board->touch_pins.ldo);
-			wake_pin_touch(false);
-			retry = false;
-			stopped = true;
-			if (was_down) {
-				struct touch t = { TOUCH_UP, last_x, last_y, false, time_ms() };
-				was_down = false;
-				uint32_t flags = irq_save();
-				touch_queue_push(&queue, &t);
-				irq_restore(flags);
-			}
-		}
-		release();
-	} else if (stopped) {
+	}
+	release();
+}
+
+static void t100_resume(void)
+{
+	if (stopped) {
 		gpio_set(GPIO_RESET, 0);
 		delay_ms(5);
 		if (board->touch_pins.ldo &&
@@ -322,12 +324,8 @@ static void t100_asleep(bool on, bool wakes)
 
 /* The vendor's low power settings while the screen sleeps. A message in
  * flight finishes first. */
-static void mxt_asleep(bool on, bool wakes)
+static void power_writes(bool low_power)
 {
-	if (map.t100_ids) {
-		t100_asleep(on, wakes);
-		return;
-	}
 	if (!map.t9_addr)
 		return;
 	hold();
@@ -336,13 +334,29 @@ static void mxt_asleep(bool on, bool wakes)
 		uint8_t val;
 		if (board->touch_pins.own_settings && !kept[i])
 			continue;
-		if (mxt_power_write(&map, i, on, &addr, &val)) {
-			if (!on && kept[i])
+		if (mxt_power_write(&map, i, low_power, &addr, &val)) {
+			if (!low_power && kept[i])
 				val = awake[i];
 			wr(addr, val);
 		}
 	}
 	release();
+}
+
+static void mxt_suspend(bool wakes)
+{
+	if (map.t100_ids)
+		t100_suspend(wakes);
+	else
+		power_writes(true);
+}
+
+static void mxt_resume(void)
+{
+	if (map.t100_ids)
+		t100_resume();
+	else
+		power_writes(false);
 }
 
 static uint32_t mxt_next_ms(void)
@@ -391,7 +405,8 @@ static void mxt_stats(uint32_t *att, uint32_t *err)
 }
 
 const struct touch_driver touch_mxt = { .init = mxt_init,
-					.asleep = mxt_asleep,
+					.suspend = mxt_suspend,
+					.resume = mxt_resume,
 					.poll = mxt_poll,
 					.stats = mxt_stats,
 					.next_ms = mxt_next_ms };

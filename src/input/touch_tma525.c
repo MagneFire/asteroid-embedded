@@ -338,33 +338,47 @@ static bool set_power(bool on)
 	}
 	return true;
 }
+
+static void leave_deep(void)
+{
+	bool woke = set_power(true);
+	wake_pin_touch(true);
+	deep = false;
+	gpio_irq_enable(GPIO_IRQ);
+	attention = !gpio_get(GPIO_IRQ);
+	if (!woke)
+		fail("a failed wake", true, true);
+}
 #endif
 
 /* Where the AP can take the controller it is left as it is. Elsewhere a
  * controller that is not to wake the watch sleeps until it is awake; its
  * reply waits behind the line. */
-static void tma_asleep(bool on, bool wakes)
+static void tma_suspend(bool wakes)
 {
-	asleep = on;
+	asleep = true;
 #ifndef SOC_AP_LINK
 	if (!up || lent)
 		return;
-	if (on && !wakes && !deep) {
+	if (!wakes && !deep) {
 		if (!set_power(false))
 			return;
 		gpio_irq_disable(GPIO_IRQ);
 		wake_pin_touch(false);
 		deep = true;
 		was_down = have_pending = false;
-	} else if (!(on && !wakes) && deep) {
-		bool woke = set_power(true);
-		wake_pin_touch(true);
-		deep = false;
-		gpio_irq_enable(GPIO_IRQ);
-		attention = !gpio_get(GPIO_IRQ);
-		if (!woke)
-			fail("a failed wake", true, true);
+	} else if (wakes && deep) {
+		leave_deep();
 	}
+#endif
+}
+
+static void tma_resume(void)
+{
+	asleep = false;
+#ifndef SOC_AP_LINK
+	if (up && !lent && deep)
+		leave_deep();
 #endif
 }
 
@@ -396,7 +410,8 @@ static void tma_stats(uint32_t *att, uint32_t *err)
 const struct touch_driver touch_tma525 = {
 	.init = tma_init,
 	.poll = tma_poll,
-	.asleep = tma_asleep,
+	.suspend = tma_suspend,
+	.resume = tma_resume,
 	.stats = tma_stats,
 	.lend = tma_lend,
 	.next_ms = tma_next_ms,

@@ -676,7 +676,7 @@ static void timepiece_tests(void)
 	run(50);
 	unsigned before = got_n;
 	panel_released = false;
-	CHECK(!board->hub->timepiece());
+	CHECK(!board->hub->show_timepiece());
 	CHECK(got_n == before && !panel_released);
 	stage_reply(PROTO_MODE_NORMAL);
 	run(50);
@@ -684,7 +684,7 @@ static void timepiece_tests(void)
 	run(50);
 	unsigned from = got_n;
 	panel_on = panel_shown = false;
-	CHECK(board->hub->timepiece());
+	CHECK(board->hub->show_timepiece());
 	struct proto_sns_cmd c;
 	int hr = find_cmd(PROTO_SNS_ACTIVATE, PROTO_SNS_HEART_RATE, &c, from);
 	CHECK(hr >= 0 && !c.enable);
@@ -713,7 +713,7 @@ static void wristband_lost_tests(void)
 	unsigned from = got_n;
 	panel_released = false;
 	alive = false;
-	CHECK(board->hub->timepiece());
+	CHECK(board->hub->show_timepiece());
 	CHECK(find(WIRE_CHAN_DATA, PROTO_WRISTBAND, from) < 0 && !panel_released);
 	alive = true;
 }

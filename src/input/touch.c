@@ -481,15 +481,21 @@ static uint32_t rmi4_next_ms(void)
 	return stalled() ? 1 : UINT32_MAX;
 }
 
-static void rmi4_asleep(bool on, bool wakes)
+enum scan {
+	SCAN_ACTIVE,
+	SCAN_GESTURE,
+	SCAN_OFF
+};
+
+static void set_scan(enum scan scan)
 {
 	if (!present)
 		return;
-	bool off = on && !wakes;
+	bool inactive = scan != SCAN_ACTIVE, off = scan == SCAN_OFF;
 	asleep = off;
 	if (!board->touch_pins.f11_wake_gesture || !f11.number)
 		return;
-	bool next_gesture = on && wakes;
+	bool next_gesture = scan == SCAN_GESTURE;
 	uint32_t flags = irq_save();
 	muted = true;
 	gpio_irq_disable(GPIO_ATTN);
@@ -505,8 +511,8 @@ static void rmi4_asleep(bool on, bool wakes)
 	if (mode || power)
 		log_printf("touch: sleep mode not set (%d, %d)\n", mode, power);
 
-	bool clear_block = on;
-	if (!on && block_until_lift) {
+	bool clear_block = inactive;
+	if (!inactive && block_until_lift) {
 		uint8_t st[4] = { 0 };
 		if (status_bytes <= sizeof st &&
 		    !i2c_reg_read(BUS, ADDR, data_reg, st, status_bytes)) {
@@ -527,12 +533,22 @@ static void rmi4_asleep(bool on, bool wakes)
 	was_down = palm_down = false;
 	if (clear_block)
 		block_until_lift = false;
-	if (on)
+	if (inactive)
 		wake_palm_until = 0;
 	if (!muted && !round_busy)
 		rearm(true);
 	irq_restore(flags);
 	wake_pin_touch(!off);
+}
+
+static void rmi4_suspend(bool wakes)
+{
+	set_scan(wakes ? SCAN_GESTURE : SCAN_OFF);
+}
+
+static void rmi4_resume(void)
+{
+	set_scan(SCAN_ACTIVE);
 }
 
 static void rmi4_stats(uint32_t *att, uint32_t *err)
@@ -626,6 +642,7 @@ const struct touch_driver touch_rmi4 = {
 	.init = rmi4_init,
 	.poll = rmi4_poll,
 	.stats = rmi4_stats,
-	.asleep = rmi4_asleep,
+	.suspend = rmi4_suspend,
+	.resume = rmi4_resume,
 	.next_ms = rmi4_next_ms,
 };

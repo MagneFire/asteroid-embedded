@@ -292,7 +292,7 @@ static void timepiece(int mode, bool want, const char *state)
 	logged[0] = 0;
 	tilt_at_ulpm = false;
 	tilt_option = 0;
-	CHECK(board->hub->timepiece() == want);
+	CHECK(board->hub->show_timepiece() == want);
 	CHECK(ulpm_requests == requests + !deaf);
 	CHECK(released == want && take_backs == backs + !want);
 	CHECK(in_state(state));
@@ -390,7 +390,7 @@ static void pressure(void)
 
 int main(void)
 {
-	CHECK(!board->hub->timepiece());
+	CHECK(!board->hub->show_timepiece());
 	CHECK(!released && !ulpm_requests && !take_backs);
 
 	start();

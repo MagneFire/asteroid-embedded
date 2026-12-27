@@ -338,15 +338,25 @@ static void apply_mode(void)
 	gpio_irq_enable(GPIO_IRQ);
 }
 
-static void it7260_asleep(bool on, bool wakes)
+static void set_asleep(bool next)
 {
 	if (!present)
 		return;
-	asleep = on;
+	asleep = next;
 	mode_set = false;
 	mode_fails = 0;
 	mode_wait_t = time_ms();
-	mode_wait = on ? IDLE_DELAY_MS : 0;
+	mode_wait = asleep ? IDLE_DELAY_MS : 0;
+}
+
+static void it7260_suspend(bool wakes)
+{
+	set_asleep(true);
+}
+
+static void it7260_resume(void)
+{
+	set_asleep(false);
 }
 
 static uint32_t it7260_next_ms(void)
@@ -429,6 +439,7 @@ const struct touch_driver touch_it7260 = {
 	.init = it7260_init,
 	.poll = it7260_poll,
 	.stats = it7260_stats,
-	.asleep = it7260_asleep,
+	.suspend = it7260_suspend,
+	.resume = it7260_resume,
 	.next_ms = it7260_next_ms,
 };
