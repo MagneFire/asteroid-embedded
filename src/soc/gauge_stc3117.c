@@ -26,7 +26,7 @@ static int last_res = 2;
 
 static int io_read(uint8_t reg, uint8_t *buf, unsigned n)
 {
-	int ret = i2c_xfer(BUS, ADDR, &reg, 1, buf, n);
+	int ret = i2c_reg_read(BUS, ADDR, reg, buf, n);
 	if (ret)
 		errors++;
 	return ret;
@@ -50,8 +50,7 @@ static const struct stc3117_io bus_io = { io_read, io_write };
 
 static void mode_run(void)
 {
-	uint8_t b[2] = { STC3117_REG_MODE, STC3117_MODE_RUN };
-	if (i2c_xfer(BUS, ADDR, b, 2, NULL, 0))
+	if (i2c_reg_write(BUS, ADDR, STC3117_REG_MODE, STC3117_MODE_RUN))
 		errors++;
 }
 

@@ -59,11 +59,6 @@ static int wr(const uint8_t *buf, unsigned n)
 	return i2c_xfer(BUS, ADDR, buf, n, NULL, 0);
 }
 
-static int rd(uint8_t reg, uint8_t *buf, unsigned n)
-{
-	return i2c_xfer(BUS, ADDR, &reg, 1, buf, n);
-}
-
 static void push(const struct touch *t)
 {
 	unsigned next = (q_head + 1) % QUEUE_LEN;
@@ -451,7 +446,7 @@ static int check_chip(uint8_t *word)
 	if (!ret)
 		ret = wr(page, sizeof page);
 	if (!ret)
-		ret = rd((uint8_t)RAYDIUM_CHECK_I2C_ADDR, word, 4);
+		ret = i2c_reg_read(BUS, ADDR, (uint8_t)RAYDIUM_CHECK_I2C_ADDR, word, 4);
 	if (!ret)
 		ret = wr(page0, sizeof page0);
 	return ret;
@@ -471,8 +466,8 @@ static bool raydium_init(void)
 		return false;
 	}
 	uint8_t fw[4] = { 0 }, panel[8] = { 0 };
-	rd(RAYDIUM_REG_FW_VERSION, fw, sizeof fw);
-	rd(RAYDIUM_REG_PANEL, panel, sizeof panel);
+	i2c_reg_read(BUS, ADDR, RAYDIUM_REG_FW_VERSION, fw, sizeof fw);
+	i2c_reg_read(BUS, ADDR, RAYDIUM_REG_PANEL, panel, sizeof panel);
 	log_printf("touch: Raydium firmware %08x, panel %02x%02x%02x%02x%02x%02x, check %02x%02x, "
 		   "irq gpio %u\n",
 		   (unsigned)raydium_fw_version(fw), panel[0], panel[1], panel[2], panel[3],

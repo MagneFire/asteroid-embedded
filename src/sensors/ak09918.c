@@ -30,8 +30,7 @@ static uint32_t reads, overflows, errors, restarts, misses;
 
 static int wr(uint8_t reg, uint8_t v)
 {
-	uint8_t w[2] = { reg, v };
-	int ret = i2c_xfer(BUS, ADDR, w, 2, NULL, 0);
+	int ret = i2c_reg_write(BUS, ADDR, reg, v);
 	errors += ret != 0;
 	return ret;
 }
@@ -57,19 +56,19 @@ static bool set_mode(uint8_t m)
 static bool probe(void)
 {
 	const struct board_i2c *b = MAG;
-	uint8_t reg = WIA1, id[2] = { 0 };
+	uint8_t chip_id[2] = { 0 };
 	int ret = i2c_init(b->bus, b->sda, b->scl, b->func, BUS_HZ);
 	if (!ret)
-		ret = i2c_xfer(BUS, ADDR, &reg, 1, id, 2);
+		ret = i2c_reg_read(BUS, ADDR, WIA1, chip_id, 2);
 	if (ret) {
 		if (!misses++)
 			log_printf("compass: no answer (%d)\n", ret);
 		return false;
 	}
 	checked = true;
-	present = id[0] == COMPANY && id[1] == DEVICE;
-	log_printf("compass: %s (id %02x %02x)\n", present ? "AK09918" : "no AK09918", id[0],
-		   id[1]);
+	present = chip_id[0] == COMPANY && chip_id[1] == DEVICE;
+	log_printf("compass: %s (id %02x %02x)\n", present ? "AK09918" : "no AK09918", chip_id[0],
+		   chip_id[1]);
 	return present;
 }
 
@@ -97,27 +96,27 @@ void ak09918_lost(void)
 
 int ak09918_read(int16_t v[3])
 {
-	uint8_t reg = ST1, b[9];
+	uint8_t bytes[9];
 	if (!mode)
 		return AK09918_NONE;
 	uint32_t now = time_ms();
-	if (i2c_xfer(BUS, ADDR, &reg, 1, b, sizeof b)) {
+	if (i2c_reg_read(BUS, ADDR, ST1, bytes, sizeof bytes)) {
 		errors++;
 		return AK09918_NONE;
 	}
-	if (!(b[0] & ST1_DRDY)) {
+	if (!(bytes[0] & ST1_DRDY)) {
 		if (now - last_t >= LOST_PERIODS * period + 100 && set_mode(mode))
 			restarts++;
 		return AK09918_NONE;
 	}
 	last_t = now;
 	reads++;
-	if (b[8] & ST2_HOFL) {
+	if (bytes[8] & ST2_HOFL) {
 		overflows++;
 		return AK09918_OVERFLOW;
 	}
 	for (int i = 0; i < 3; i++)
-		v[i] = (int16_t)(b[1 + 2 * i] | b[2 + 2 * i] << 8);
+		v[i] = (int16_t)(bytes[1 + 2 * i] | bytes[2 + 2 * i] << 8);
 	return AK09918_OK;
 }
 

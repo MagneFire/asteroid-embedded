@@ -51,7 +51,7 @@ static struct charge_policy policy;
 static int rd(uint8_t reg, uint16_t *v)
 {
 	uint8_t b[2];
-	int ret = i2c_xfer(BUS, ADDR, &reg, 1, b, 2);
+	int ret = i2c_reg_read(BUS, ADDR, reg, b, 2);
 	if (ret) {
 		errors++;
 		return ret;

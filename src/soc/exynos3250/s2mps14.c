@@ -45,7 +45,7 @@ static uint32_t errors;
 
 static int rd(uint8_t addr, uint8_t reg, uint8_t *v, unsigned n)
 {
-	int ret = i2c_xfer(BUS, addr, &reg, 1, v, n);
+	int ret = i2c_reg_read(BUS, addr, reg, v, n);
 	errors += ret != 0;
 	return ret;
 }

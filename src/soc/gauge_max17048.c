@@ -18,7 +18,7 @@ static struct gauge_reading last;
 static int rd16(uint8_t reg, uint16_t *v)
 {
 	uint8_t b[2];
-	int ret = i2c_xfer(BUS, ADDR, &reg, 1, b, 2);
+	int ret = i2c_reg_read(BUS, ADDR, reg, b, 2);
 	errors += ret != 0;
 	if (!ret)
 		*v = (uint16_t)(b[0] << 8 | b[1]);

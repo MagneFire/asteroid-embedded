@@ -24,8 +24,7 @@ static int32_t last;
 
 static int wr(uint8_t reg, uint8_t v)
 {
-	uint8_t w[2] = { reg, v };
-	int ret = i2c_xfer(BUS, ADDR, w, 2, NULL, 0);
+	int ret = i2c_reg_write(BUS, ADDR, reg, v);
 	errors += ret != 0;
 	return ret;
 }
@@ -33,19 +32,18 @@ static int wr(uint8_t reg, uint8_t v)
 static bool probe(void)
 {
 	const struct board_i2c *b = &board->chips_off.i2c;
-	uint8_t reg = WHO_AM_I, id = 0;
+	uint8_t chip_id = 0;
 	int ret = i2c_init(b->bus, b->sda, b->scl, b->func, 400000);
 	if (!ret)
-		ret = i2c_xfer(BUS, ADDR, &reg, 1, &id, 1);
-	if (!ret && id == ID)
+		ret = i2c_reg_read(BUS, ADDR, WHO_AM_I, &chip_id, 1);
+	if (!ret && chip_id == ID)
 		ret = wr(CTRL_REG1, BDU);
-	if (!ret && id == ID)
+	if (!ret && chip_id == ID)
 		ret = wr(CTRL_REG2, IF_ADD_INC);
 	/* A reading left from before the reset reads as done at once. */
-	if (!ret && id == ID) {
+	if (!ret && chip_id == ID) {
 		uint8_t old[3];
-		reg = PRESS_OUT_XL;
-		ret = i2c_xfer(BUS, ADDR, &reg, 1, old, sizeof old);
+		ret = i2c_reg_read(BUS, ADDR, PRESS_OUT_XL, old, sizeof old);
 	}
 	if (ret) {
 		if (!misses++)
@@ -53,8 +51,8 @@ static bool probe(void)
 		return false;
 	}
 	checked = true;
-	present = id == ID;
-	log_printf("barometer: %s (id %02x)\n", present ? "LPS22HH" : "no LPS22HH", id);
+	present = chip_id == ID;
+	log_printf("barometer: %s (id %02x)\n", present ? "LPS22HH" : "no LPS22HH", chip_id);
 	return present;
 }
 
@@ -70,23 +68,24 @@ bool lps22hh_start(void)
 
 bool lps22hh_read(int32_t *pressure)
 {
-	uint8_t reg = STATUS, st = 0, b[3];
+	uint8_t status = 0, bytes[3];
 	if (!started)
 		return false;
-	if (i2c_xfer(BUS, ADDR, &reg, 1, &st, 1)) {
+	if (i2c_reg_read(BUS, ADDR, STATUS, &status, 1)) {
 		errors++;
 		return false;
 	}
-	if (!(st & P_DA))
+	if (!(status & P_DA))
 		return false;
-	reg = PRESS_OUT_XL;
-	if (i2c_xfer(BUS, ADDR, &reg, 1, b, sizeof b)) {
+	if (i2c_reg_read(BUS, ADDR, PRESS_OUT_XL, bytes, sizeof bytes)) {
 		errors++;
 		return false;
 	}
 	started = false;
 	reads++;
-	last = (int32_t)((uint32_t)b[0] << 8 | (uint32_t)b[1] << 16 | (uint32_t)b[2] << 24) >> 8;
+	last = (int32_t)((uint32_t)bytes[0] << 8 | (uint32_t)bytes[1] << 16 |
+			 (uint32_t)bytes[2] << 24) >>
+	       8;
 	*pressure = last;
 	return true;
 }

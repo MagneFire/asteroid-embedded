@@ -29,20 +29,9 @@ static uint32_t enabled_t, last_raw;
 static int32_t last_lux = -1;
 static uint16_t cal_factor;
 
-static int wr(uint8_t reg, uint8_t val)
-{
-	uint8_t b[2] = { reg, val };
-	return i2c_xfer(BUS, ADDR, b, 2, NULL, 0);
-}
-
-static int rd(uint8_t reg, uint8_t *v, unsigned n)
-{
-	return i2c_xfer(BUS, ADDR, &reg, 1, v, n);
-}
-
 static int enable(void)
 {
-	int ret = wr(REG_MAIN_CTRL, MAIN_CTRL_ON);
+	int ret = i2c_reg_write(BUS, ADDR, REG_MAIN_CTRL, MAIN_CTRL_ON);
 	if (!ret) {
 		have_sample = false;
 		enabled_t = time_ms();
@@ -53,7 +42,7 @@ static int enable(void)
 static void disable(void)
 {
 	have_sample = false;
-	wr(REG_MAIN_CTRL, 0);
+	i2c_reg_write(BUS, ADDR, REG_MAIN_CTRL, 0);
 }
 
 /* Kept on, it does not wait for a conversion, which would stall the frames. */
@@ -67,7 +56,7 @@ static int32_t measure(void)
 	}
 	uint8_t status = 0, b[3];
 	for (;;) {
-		if (rd(REG_MAIN_STATUS, &status, 1))
+		if (i2c_reg_read(BUS, ADDR, REG_MAIN_STATUS, &status, 1))
 			return -1;
 		/* Kept on, the data status clears with each read but the data stays valid. */
 		if ((kept && have_sample) || (status & STATUS_ALS_DATA))
@@ -76,7 +65,7 @@ static int32_t measure(void)
 			return -1;
 		delay_ms(1);
 	}
-	if (rd(REG_ALS_DATA_0, b, sizeof b))
+	if (i2c_reg_read(BUS, ADDR, REG_ALS_DATA_0, b, sizeof b))
 		return -1;
 	have_sample = true;
 	last_raw = ltr308_count(b);
@@ -108,19 +97,19 @@ static bool ltr308_init(void)
 	int ret = i2c_init(BUS, board->light_pins.i2c.sda, board->light_pins.i2c.scl,
 			   board->light_pins.i2c.func, BUS_HZ);
 	if (!ret)
-		ret = rd(REG_PART_ID, &id, 1);
+		ret = i2c_reg_read(BUS, ADDR, REG_PART_ID, &id, 1);
 	if (!ret && (id & PART_ID_MASK) != (PART_ID & PART_ID_MASK))
 		ret = -1;
 	if (!ret) {
 		/* The reset bit does not answer the write. */
-		wr(REG_MAIN_CTRL, MAIN_CTRL_SW_RESET);
+		i2c_reg_write(BUS, ADDR, REG_MAIN_CTRL, MAIN_CTRL_SW_RESET);
 		delay_ms(RESET_MS);
-		ret = wr(REG_ALS_MEAS_RATE, MEAS_RATE);
+		ret = i2c_reg_write(BUS, ADDR, REG_ALS_MEAS_RATE, MEAS_RATE);
 	}
 	if (!ret)
-		ret = wr(REG_ALS_GAIN, LTR308_GAIN_18X);
+		ret = i2c_reg_write(BUS, ADDR, REG_ALS_GAIN, LTR308_GAIN_18X);
 	if (!ret)
-		ret = wr(REG_MAIN_CTRL, 0);
+		ret = i2c_reg_write(BUS, ADDR, REG_MAIN_CTRL, 0);
 	if (ret) {
 		log_printf("light: ltr308 not found (%d, id %02x)\n", ret, id);
 		return false;

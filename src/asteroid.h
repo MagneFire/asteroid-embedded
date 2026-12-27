@@ -200,6 +200,18 @@ uint32_t gpio_raw_config(unsigned gpio);
 int i2c_init(unsigned bus, unsigned sda, unsigned scl, unsigned func, uint32_t bus_hz);
 int i2c_xfer(unsigned bus, uint8_t addr, const uint8_t *write_buf, unsigned write_len,
 	     uint8_t *read_buf, unsigned read_len);
+
+static inline int i2c_reg_read(unsigned bus, uint8_t addr, uint8_t reg, void *buf, unsigned len)
+{
+	return i2c_xfer(bus, addr, &reg, 1, buf, len);
+}
+
+static inline int i2c_reg_write(unsigned bus, uint8_t addr, uint8_t reg, uint8_t value)
+{
+	const uint8_t bytes[2] = { reg, value };
+	return i2c_xfer(bus, addr, bytes, 2, NULL, 0);
+}
+
 typedef void (*i2c_done_fn)(int err, void *ctx);
 /* What i2c_start and i2c_xfer return for a transfer the controller
  * cannot do, such as one longer than it takes, before using the bus. */

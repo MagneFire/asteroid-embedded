@@ -56,17 +56,12 @@
 static bool it7259;
 
 /* Command, response and status access, all synchronous (init only). */
-static int rd(uint8_t buf_index, uint8_t *buf, unsigned n)
-{
-	return i2c_xfer(BUS, ADDR, &buf_index, 1, buf, n);
-}
-
 /* The controller takes commands only while its busy bit is clear. */
 static int wait_ready(unsigned tries, unsigned ms, uint8_t *query)
 {
 	uint8_t q = 0xff;
 	for (unsigned i = 0; i < tries; i++) {
-		if (!rd(BUF_QUERY, &q, 1) && !(q & QUERY_BUSY))
+		if (!i2c_reg_read(BUS, ADDR, BUF_QUERY, &q, 1) && !(q & QUERY_BUSY))
 			break;
 		q = 0xff;
 		delay_ms(ms);
@@ -89,7 +84,7 @@ static int command(const uint8_t *c, unsigned n, uint8_t *resp, unsigned rn)
 	if (!ret && rn) {
 		ret = wait_ready(100, 1, NULL);
 		if (!ret)
-			ret = rd(BUF_RESPONSE, resp, rn);
+			ret = i2c_reg_read(BUS, ADDR, BUF_RESPONSE, resp, rn);
 	}
 	return ret;
 }
@@ -360,7 +355,7 @@ static void apply_mode(void)
 	while (round_busy && time_ms() - t0 < 50)
 		i2c_poll(BUS);
 	uint8_t q = 0xff;
-	int ret = rd(BUF_QUERY, &q, 1);
+	int ret = i2c_reg_read(BUS, ADDR, BUF_QUERY, &q, 1);
 	if (!ret)
 		ret = set_mode(asleep ? POWER_IDLE : POWER_ACTIVE,
 			       asleep ? PALM_ASLEEP : PALM_AWAKE);

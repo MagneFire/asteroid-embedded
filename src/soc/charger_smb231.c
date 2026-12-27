@@ -55,29 +55,18 @@ static bool empty_from_pmic;
 /* The last gauge reading taken in. */
 static struct gauge_reading seen;
 
-static int rd(uint8_t reg, uint8_t *v)
-{
-	return i2c_xfer(BUS, ADDR, &reg, 1, v, 1);
-}
-
-static int wr(uint8_t reg, uint8_t v)
-{
-	uint8_t b[2] = { reg, v };
-	return i2c_xfer(BUS, ADDR, b, 2, NULL, 0);
-}
-
 static int update(uint8_t reg, uint8_t mask, uint8_t v)
 {
 	uint8_t old;
-	int ret = rd(reg, &old);
-	return ret ? ret : wr(reg, (uint8_t)((old & ~mask) | v));
+	int ret = i2c_reg_read(BUS, ADDR, reg, &old, 1);
+	return ret ? ret : i2c_reg_write(BUS, ADDR, reg, (uint8_t)((old & ~mask) | v));
 }
 
 /* 1 with USB, 0 without, -1 when the charger does not answer. */
 static int vbus(void)
 {
 	uint8_t a;
-	if (!ready || rd(STATUS_A, &a))
+	if (!ready || i2c_reg_read(BUS, ADDR, STATUS_A, &a, 1))
 		return -1;
 	return !(a & (STATUS_A_OV | STATUS_A_UV));
 }
@@ -97,7 +86,7 @@ static void failed(void)
 static int check(const struct board_reg *s)
 {
 	uint8_t v;
-	int ret = rd(s->reg, &v);
+	int ret = i2c_reg_read(BUS, ADDR, s->reg, &v, 1);
 	if (!ret && (v & (s->mask ? s->mask : 0xff)) != s->value) {
 		log_printf("charger: reg %02x reads %02x, wrote %02x\n", s->reg, v, s->value);
 		ret = -5;
@@ -110,7 +99,7 @@ static int check(const struct board_reg *s)
 static bool configure(void)
 {
 	uint8_t comm;
-	int ret = rd(I2C_COMM_CFG, &comm);
+	int ret = i2c_reg_read(BUS, ADDR, I2C_COMM_CFG, &comm, 1);
 	if (ret || !(comm & 1)) {
 		log_printf("charger: registers not writable (%d, %02x)\n", ret, comm);
 		return false;
@@ -118,14 +107,15 @@ static bool configure(void)
 	ret = update(CMD0, CMD0_VOLATILE | CMD0_CHARGE, CMD0_VOLATILE);
 	for (unsigned i = 0; !ret && i < board->charger.setup_n; i++) {
 		const struct board_reg *s = &board->charger.setup[i];
-		ret = s->mask ? update(s->reg, s->mask, s->value) : wr(s->reg, s->value);
+		ret = s->mask ? update(s->reg, s->mask, s->value) :
+				i2c_reg_write(BUS, ADDR, s->reg, s->value);
 	}
 	for (unsigned i = 0; !ret && i < board->charger.setup_n; i++)
 		ret = check(&board->charger.setup[i]);
 	if (!ret && trimmed)
 		ret = update(CFG3, FLOAT_MASK, FLOAT_CODE(board->charger.ov_float_mv));
 	if (!ret)
-		ret = wr(IRQ_CFG, asleep ? IRQS_ASLEEP : IRQS_AWAKE);
+		ret = i2c_reg_write(BUS, ADDR, IRQ_CFG, asleep ? IRQS_ASLEEP : IRQS_AWAKE);
 	if (!ret)
 		ret = update(CMD1, 3, board->charger.cmd1);
 	if (!ret)
@@ -156,7 +146,7 @@ static void stat_edge(unsigned n)
 static void nv_read(void)
 {
 	uint8_t nv;
-	if (rd(NV_CFG, &nv))
+	if (i2c_reg_read(BUS, ADDR, NV_CFG, &nv, 1))
 		return;
 	nv_known = true;
 	keeps_settings = nv & NV_UNPLUG_KEEP;
@@ -185,7 +175,7 @@ static void smb231_init(void)
 	if (board->fuel_gauge && !board->fuel_gauge->init())
 		log_printf("charger: no fuel gauge\n");
 	uint8_t a;
-	bool answers = !rd(STATUS_A, &a);
+	bool answers = !i2c_reg_read(BUS, ADDR, STATUS_A, &a, 1);
 	if (!answers && !FROM_PMIC) {
 		log_printf("charger: no answer\n");
 		return;
@@ -261,8 +251,7 @@ static bool reading_new(void);
 static void irqs_read(void)
 {
 	uint8_t irqs[4];
-	uint8_t reg = IRQ_A;
-	i2c_xfer(BUS, ADDR, &reg, 1, irqs, sizeof irqs);
+	i2c_reg_read(BUS, ADDR, IRQ_A, irqs, sizeof irqs);
 }
 
 static bool chip_cable(void)
@@ -385,13 +374,13 @@ static uint32_t smb231_percent(void)
 static bool charge_done(void)
 {
 	uint8_t c;
-	return ready && !unpowered() && !rd(IRQ_C, &c) && (c & IRQ_C_DONE);
+	return ready && !unpowered() && !i2c_reg_read(BUS, ADDR, IRQ_C, &c, 1) && (c & IRQ_C_DONE);
 }
 
 static bool smb231_charging(void)
 {
 	uint8_t b;
-	return ready && !unpowered() && !rd(STATUS_B, &b) && (b & 6);
+	return ready && !unpowered() && !i2c_reg_read(BUS, ADDR, STATUS_B, &b, 1) && (b & 6);
 }
 
 static bool smb231_cable(void)
@@ -429,7 +418,7 @@ static void smb231_asleep(bool a)
 	asleep = a;
 	if (board->fuel_gauge && board->fuel_gauge->asleep)
 		board->fuel_gauge->asleep(a);
-	if (ready && configured && wr(IRQ_CFG, a ? IRQS_ASLEEP : IRQS_AWAKE))
+	if (ready && configured && i2c_reg_write(BUS, ADDR, IRQ_CFG, a ? IRQS_ASLEEP : IRQS_AWAKE))
 		failed();
 }
 

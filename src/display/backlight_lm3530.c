@@ -23,19 +23,15 @@
 
 static bool lit;
 
-static int wr(uint8_t reg, uint8_t val)
-{
-	uint8_t b[2] = { reg, val };
-	return i2c_xfer(BUS, ADDR, b, 2, NULL, 0);
-}
-
 static int light_up(uint8_t code)
 {
 	gpio_set(GPIO_ENABLE, 1);
 	delay_ms(1);
-	int ret = wr(REG_RAMP, 0) | wr(REG_BRIGHT, code);
+	int ret = i2c_reg_write(BUS, ADDR, REG_RAMP, 0) |
+		  i2c_reg_write(BUS, ADDR, REG_BRIGHT, code);
 	if (!ret)
-		ret = wr(REG_GEN_CONFIG, GEN_MAX_CURRENT(MAX_CURRENT) | GEN_LINEAR | GEN_I2C);
+		ret = i2c_reg_write(BUS, ADDR, REG_GEN_CONFIG,
+				    GEN_MAX_CURRENT(MAX_CURRENT) | GEN_LINEAR | GEN_I2C);
 	if (ret)
 		gpio_set(GPIO_ENABLE, 0);
 	lit = !ret;
@@ -48,9 +44,9 @@ static bool lm3530_init(void)
 	gpio_config(GPIO_ENABLE, 0, GPIO_OUTPUT, GPIO_PULL_NONE, 2);
 	int ret = i2c_init(BUS, board->backlight_pins.i2c.sda, board->backlight_pins.i2c.scl,
 			   board->backlight_pins.i2c.func, BUS_HZ);
-	uint8_t reg = REG_BRIGHT, code = 0;
+	uint8_t code = 0;
 	if (!ret)
-		ret = i2c_xfer(BUS, ADDR, &reg, 1, &code, 1);
+		ret = i2c_reg_read(BUS, ADDR, REG_BRIGHT, &code, 1);
 	if (!ret)
 		ret = light_up(code > CODE_MAX ? CODE_MAX : code);
 	if (ret) {
@@ -66,7 +62,7 @@ static void lm3530_set_code(uint8_t code)
 {
 	if (!code) {
 		if (lit)
-			wr(REG_BRIGHT, 0);
+			i2c_reg_write(BUS, ADDR, REG_BRIGHT, 0);
 		gpio_set(GPIO_ENABLE, 0);
 		lit = false;
 		return;
@@ -77,7 +73,7 @@ static void lm3530_set_code(uint8_t code)
 		light_up(code);
 		return;
 	}
-	wr(REG_BRIGHT, code);
+	i2c_reg_write(BUS, ADDR, REG_BRIGHT, code);
 }
 
 static void lm3530_set(uint8_t level)

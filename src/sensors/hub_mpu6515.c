@@ -146,15 +146,14 @@ static uint32_t batches, empty_batches, overflows, pedo_samples, walks;
 
 static int rd(uint8_t addr, uint8_t reg, uint8_t *v, unsigned n)
 {
-	int ret = i2c_xfer(BUS, addr, &reg, 1, v, n);
+	int ret = i2c_reg_read(BUS, addr, reg, v, n);
 	errors += ret != 0;
 	return ret;
 }
 
 static int wr(uint8_t addr, uint8_t reg, uint8_t v)
 {
-	uint8_t b[2] = { reg, v };
-	int ret = i2c_xfer(BUS, addr, b, 2, NULL, 0);
+	int ret = i2c_reg_write(BUS, addr, reg, v);
 	errors += ret != 0;
 	return ret;
 }

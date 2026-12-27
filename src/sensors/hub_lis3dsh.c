@@ -108,7 +108,7 @@ static unsigned clear_fails;
 
 static int rd(uint8_t addr, uint8_t reg, uint8_t *v, unsigned n)
 {
-	int ret = i2c_xfer(BUS, addr, &reg, 1, v, n);
+	int ret = i2c_reg_read(BUS, addr, reg, v, n);
 	if (ret)
 		errors++;
 	return ret;
@@ -116,8 +116,7 @@ static int rd(uint8_t addr, uint8_t reg, uint8_t *v, unsigned n)
 
 static int wr(uint8_t addr, uint8_t reg, uint8_t v)
 {
-	uint8_t b[2] = { reg, v };
-	int ret = i2c_xfer(BUS, addr, b, 2, NULL, 0);
+	int ret = i2c_reg_write(BUS, addr, reg, v);
 	if (ret)
 		errors++;
 	return ret;

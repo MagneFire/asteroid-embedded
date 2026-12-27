@@ -168,11 +168,6 @@ static int16_t accel[3];
 static float quat[4];
 static uint8_t cal_status;
 
-static int rd(uint8_t reg, void *p, unsigned n)
-{
-	return i2c_xfer(BUS, ADDR, &reg, 1, p, n);
-}
-
 static int wr(uint8_t reg, const void *p, unsigned n)
 {
 	uint8_t buf[1 + 4];
@@ -181,11 +176,6 @@ static int wr(uint8_t reg, const void *p, unsigned n)
 	buf[0] = reg;
 	memcpy(buf + 1, p, n);
 	return i2c_xfer(BUS, ADDR, buf, n + 1, NULL, 0);
-}
-
-static int wr8(uint8_t reg, uint8_t v)
-{
-	return wr(reg, &v, 1);
 }
 
 /* The image's size if p holds one whose CRC matches, else 0. */
@@ -317,12 +307,13 @@ static int param_load(uint8_t param, uint32_t v)
 	uint8_t want = param | PARAM_WRITE, ack = 0;
 	int ret = wr(REG_PARAM_LOAD, le, sizeof le);
 	if (!ret)
-		ret = wr8(REG_PARAM_REQ, want);
+		ret = i2c_reg_write(BUS, ADDR, REG_PARAM_REQ, want);
 	if (!ret)
-		ret = wr8(REG_ALGO, ALGO_TRANSFER);
+		ret = i2c_reg_write(BUS, ADDR, REG_ALGO, ALGO_TRANSFER);
 	if (!ret) {
 		delay_ms(1);
-		for (unsigned i = 0; !(ret = rd(REG_PARAM_ACK, &ack, 1)) && ack != want; i++) {
+		for (unsigned i = 0;
+		     !(ret = i2c_reg_read(BUS, ADDR, REG_PARAM_ACK, &ack, 1)) && ack != want; i++) {
 			if (i == PARAM_TRIES) {
 				ret = -6;
 				break;
@@ -330,8 +321,8 @@ static int param_load(uint8_t param, uint32_t v)
 			delay_ms(PARAM_WAIT_MS);
 		}
 	}
-	wr8(REG_ALGO, algo);
-	wr8(REG_PARAM_REQ, 0);
+	i2c_reg_write(BUS, ADDR, REG_ALGO, algo);
+	i2c_reg_write(BUS, ADDR, REG_PARAM_REQ, 0);
 	return ret;
 }
 
@@ -343,7 +334,7 @@ static int rate_set(enum rate s, uint8_t v)
 	uint32_t gone = time_ms() - rate_t[s];
 	if (gone < RATE_GAP_MS)
 		delay_ms(RATE_GAP_MS - gone);
-	int ret = wr8(rate_regs[s], v);
+	int ret = i2c_reg_write(BUS, ADDR, rate_regs[s], v);
 	if (!ret) {
 		rates[s] = v;
 		rate_t[s] = time_ms();
@@ -392,12 +383,12 @@ static int apply(void)
 	ret |= rate_set(R_MAG, compass_on ? COMPASS_MAG_HZ : 0);
 	ret |= rate_set(R_QUAT, compass_on ? COMPASS_QUAT : 0);
 	uint8_t a = standby ? (uint8_t)(algo | ALGO_STANDBY) : (uint8_t)(algo & ~ALGO_STANDBY);
-	if (a != algo && !wr8(REG_ALGO, a))
+	if (a != algo && !i2c_reg_write(BUS, ADDR, REG_ALGO, a))
 		algo = a;
 	uint8_t ev = EV_RESET | EV_ERROR | (tilt || step_report ? EV_FEATURE : 0);
 	if (!ap_suspended)
 		ev |= compass_on ? EV_QUAT : accel_on ? EV_ACCEL : 0;
-	if (ev != events_on && !wr8(REG_EVENTS, ev))
+	if (ev != events_on && !i2c_reg_write(BUS, ADDR, REG_EVENTS, ev))
 		events_on = ev;
 	return ret;
 }
@@ -407,10 +398,10 @@ static int apply(void)
 static int reapply(void)
 {
 	if (ap_suspended)
-		wr8(REG_AP_STATE, 0);
+		i2c_reg_write(BUS, ADDR, REG_AP_STATE, 0);
 	int ret = apply();
 	if (ap_suspended)
-		ret |= wr8(REG_AP_STATE, AP_SUSPENDED);
+		ret |= i2c_reg_write(BUS, ADDR, REG_AP_STATE, AP_SUSPENDED);
 	return ret;
 }
 
@@ -420,11 +411,11 @@ static int steps_read(void)
 {
 	uint8_t hi[2], f[8], again[2];
 	for (unsigned i = 0; i < 3; i++) {
-		int ret = rd(REG_STEPS_HIGH, hi, 2);
+		int ret = i2c_reg_read(BUS, ADDR, REG_STEPS_HIGH, hi, 2);
 		if (!ret)
-			ret = rd(REG_FEATURES, f, sizeof f);
+			ret = i2c_reg_read(BUS, ADDR, REG_FEATURES, f, sizeof f);
 		if (!ret)
-			ret = rd(REG_STEPS_HIGH, again, 2);
+			ret = i2c_reg_read(BUS, ADDR, REG_STEPS_HIGH, again, 2);
 		if (ret)
 			return ret;
 		if (le16(hi) == le16(again)) {
@@ -475,11 +466,11 @@ static bool boot(void)
 	fw_crc = le32(firmware + 4);
 	uint8_t st = 0, c[4];
 	uint32_t t0 = time_ms();
-	int ret = wr8(REG_RESET, 1);
+	int ret = i2c_reg_write(BUS, ADDR, REG_RESET, 1);
 	do {
 		delay_ms(10);
 		wdt_feed();
-		ret = rd(REG_CENTRAL, &st, 1);
+		ret = i2c_reg_read(BUS, ADDR, REG_CENTRAL, &st, 1);
 	} while ((ret || !(st & CENTRAL_STANDBY)) && time_ms() - t0 < RESET_MS);
 	log_printf("hub: reset, status %02x (%d) after %lu ms\n", st, ret,
 		   (unsigned long)(time_ms() - t0));
@@ -489,7 +480,7 @@ static bool boot(void)
 	t0 = time_ms();
 	ret = wr(REG_UPLOAD_ADDR, zero, sizeof zero);
 	if (!ret)
-		ret = wr8(REG_HOST_CTL, HOST_UPLOAD);
+		ret = i2c_reg_write(BUS, ADDR, REG_HOST_CTL, HOST_UPLOAD);
 	for (uint32_t off = FW_HEADER; !ret && off < fw_size;) {
 		unsigned n = fw_size - off < step ? fw_size - off : step;
 		for (unsigned i = 0; i < n; i++)
@@ -504,9 +495,9 @@ static bool boot(void)
 		}
 	}
 	if (!ret)
-		ret = wr8(REG_HOST_CTL, 0);
+		ret = i2c_reg_write(BUS, ADDR, REG_HOST_CTL, 0);
 	if (!ret)
-		ret = rd(REG_CRC, c, 4);
+		ret = i2c_reg_read(BUS, ADDR, REG_CRC, c, 4);
 	if (ret || le32(c) != fw_crc) {
 		log_printf("hub: upload failed (%d), crc %08lx, image %08lx\n", ret,
 			   ret ? 0ul : (unsigned long)le32(c), (unsigned long)fw_crc);
@@ -516,7 +507,8 @@ static bool boot(void)
 		   (unsigned long)(fw_size - FW_HEADER), fw_from, (unsigned long)(time_ms() - t0),
 		   step, (unsigned long)fw_crc);
 	algo = ALGO_ENU | ALGO_STANDBY;
-	if ((ret = wr8(REG_ALGO, algo)) || (ret = wr8(REG_HOST_CTL, HOST_RUN))) {
+	if ((ret = i2c_reg_write(BUS, ADDR, REG_ALGO, algo)) ||
+	    (ret = i2c_reg_write(BUS, ADDR, REG_HOST_CTL, HOST_RUN))) {
 		log_printf("hub: cpu run failed (%d)\n", ret);
 		return false;
 	}
@@ -533,9 +525,9 @@ static bool boot(void)
 		if (ret)
 			log_printf("hub: parameter %u not set (%d)\n", params[i].param, ret);
 	}
-	if (!rd(REG_VERSION, version, sizeof version))
+	if (!i2c_reg_read(BUS, ADDR, REG_VERSION, version, sizeof version))
 		log_printf("hub: rom %04x ram %04x\n", le16(version), le16(version + 2));
-	ret = rd(REG_FEATURE_FLAG, &features, 1);
+	ret = i2c_reg_read(BUS, ADDR, REG_FEATURE_FLAG, &features, 1);
 	unsigned n = 0;
 	for (unsigned i = 0; i < 6; i++)
 		n += !!(features & BIT(i));
@@ -561,8 +553,8 @@ static void configure(void)
 		   ret);
 	/* What the status says of the reset and upload is old news. */
 	uint8_t f[8];
-	rd(REG_EV_STATUS, f, 1);
-	if (!rd(REG_FEATURES, f, sizeof f))
+	i2c_reg_read(BUS, ADDR, REG_EV_STATUS, f, 1);
+	if (!i2c_reg_read(BUS, ADDR, REG_FEATURES, f, sizeof f))
 		tilt_prev = le16(f + 2 * tilt_idx);
 	steps_read();
 	gpio_irq_config(GPIO_IRQ, GPIO_IRQ_EDGE_RISING, pin_irq);
@@ -594,7 +586,7 @@ static bool em7180_init(void)
 	int ret = i2c_init(BUS, board->hub_pins.i2c.sda, board->hub_pins.i2c.scl,
 			   board->hub_pins.i2c.func, BUS_HZ);
 	if (!ret)
-		ret = rd(REG_PRODUCT_ID, product, sizeof product);
+		ret = i2c_reg_read(BUS, ADDR, REG_PRODUCT_ID, product, sizeof product);
 	if (ret) {
 		log_printf("hub: no answer on i2c (%d)\n", ret);
 		state = S_FAILED;
@@ -614,7 +606,7 @@ static bool em7180_init(void)
 static void features_read(void)
 {
 	uint8_t f[8];
-	if (rd(REG_FEATURES, f, sizeof f)) {
+	if (i2c_reg_read(BUS, ADDR, REG_FEATURES, f, sizeof f)) {
 		errors++;
 		return;
 	}
@@ -633,7 +625,7 @@ static void features_read(void)
 static void accel_read(bool new_only)
 {
 	uint8_t a[8];
-	if (rd(REG_ACCEL, a, sizeof a)) {
+	if (i2c_reg_read(BUS, ADDR, REG_ACCEL, a, sizeof a)) {
 		errors++;
 		return;
 	}
@@ -652,7 +644,8 @@ static void accel_read(bool new_only)
 static void quat_read(void)
 {
 	uint8_t q[16];
-	if (rd(REG_QUAT, q, sizeof q) || rd(REG_CAL_STATUS, &cal_status, 1)) {
+	if (i2c_reg_read(BUS, ADDR, REG_QUAT, q, sizeof q) ||
+	    i2c_reg_read(BUS, ADDR, REG_CAL_STATUS, &cal_status, 1)) {
 		errors++;
 		return;
 	}
@@ -678,7 +671,7 @@ static void em7180_poll(void)
 	pending = false;
 	read_t = now;
 	uint8_t st[4];
-	if (rd(REG_EV_STATUS, st, sizeof st)) {
+	if (i2c_reg_read(BUS, ADDR, REG_EV_STATUS, st, sizeof st)) {
 		errors++;
 		return;
 	}
@@ -688,7 +681,7 @@ static void em7180_poll(void)
 	}
 	if (st[0] & EV_ERROR) {
 		uint8_t err = 0;
-		rd(REG_ERROR, &err, 1);
+		i2c_reg_read(BUS, ADDR, REG_ERROR, &err, 1);
 		restart("error", err);
 		return;
 	}
@@ -707,7 +700,7 @@ static int em7180_send(const uint8_t *p, unsigned n)
 	if (!bus_ok || !n || n > 5)
 		return -1;
 	uint8_t v = 0;
-	int ret = n == 1 ? rd(p[0], &v, 1) : wr(p[0], p + 1, n - 1);
+	int ret = n == 1 ? i2c_reg_read(BUS, ADDR, p[0], &v, 1) : wr(p[0], p + 1, n - 1);
 	return ret ? ret : v;
 }
 
@@ -755,7 +748,9 @@ static bool em7180_tilt_set_enabled(bool enabled)
 	}
 	if (enabled && !was) {
 		uint8_t f[8];
-		tilt_prev = rd(REG_FEATURES, f, sizeof f) ? 0 : le16(f + 2 * tilt_idx);
+		tilt_prev = i2c_reg_read(BUS, ADDR, REG_FEATURES, f, sizeof f) ?
+				    0 :
+				    le16(f + 2 * tilt_idx);
 	}
 	tilted = false;
 	return true;
@@ -835,7 +830,7 @@ static void em7180_asleep(bool asleep)
 	ap_suspended = asleep;
 	int ret = apply();
 	if (!ret)
-		ret = wr8(REG_AP_STATE, asleep ? AP_SUSPENDED : 0);
+		ret = i2c_reg_write(BUS, ADDR, REG_AP_STATE, asleep ? AP_SUSPENDED : 0);
 	if (ret) {
 		ap_suspended = was;
 		log_printf("hub: ap %s not told (%d)\n", asleep ? "asleep" : "awake", ret);
@@ -872,15 +867,15 @@ static void em7180_status(say_fn say)
 	    (unsigned long)fw_crc, restarts);
 	if (bus_ok) {
 		uint8_t st[4] = { 0 }, err = 0, a = 0, ap = 0, ev = 0;
-		int ret = rd(REG_EV_STATUS, st, sizeof st);
+		int ret = i2c_reg_read(BUS, ADDR, REG_EV_STATUS, st, sizeof st);
 		if (!ret)
-			ret = rd(REG_ERROR, &err, 1);
+			ret = i2c_reg_read(BUS, ADDR, REG_ERROR, &err, 1);
 		if (!ret)
-			ret = rd(REG_ALGO, &a, 1);
+			ret = i2c_reg_read(BUS, ADDR, REG_ALGO, &a, 1);
 		if (!ret)
-			ret = rd(REG_AP_STATE, &ap, 1);
+			ret = i2c_reg_read(BUS, ADDR, REG_AP_STATE, &ap, 1);
 		if (!ret)
-			ret = rd(REG_EVENTS, &ev, 1);
+			ret = i2c_reg_read(BUS, ADDR, REG_EVENTS, &ev, 1);
 		say("hub: events %02x status %02x sensors %02x central %02x algo %02x, error %02x, control %02x, ap %02x (%d)\n",
 		    ev, st[0], st[1], st[2], st[3], err, a, ap, ret);
 	}

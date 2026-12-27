@@ -56,17 +56,6 @@ static bool present, was_down, palm_down;
 static int last_x, last_y;
 static unsigned status_bytes = 1, max_x = 4095, max_y = 4095;
 
-static int rd(uint8_t reg, uint8_t *buf, unsigned n)
-{
-	return i2c_xfer(BUS, ADDR, &reg, 1, buf, n);
-}
-
-static int wr(uint8_t reg, uint8_t val)
-{
-	uint8_t buf[2] = { reg, val };
-	return i2c_xfer(BUS, ADDR, buf, 2, NULL, 0);
-}
-
 /* Power: the board's LDO and I/O LDO, then a reset pulse. Where a
  * Qualcomm board names none, the analog supply is PM8226 LDO19 and the
  * I2C pull-ups are on LVS1, both enabled through the RPM. */
@@ -282,17 +271,17 @@ static void f11_parse_offsets(unsigned *data28, unsigned *data38)
 	*data28 = 0;
 	*data38 = 0;
 	uint8_t q[6], q78[2] = { 0, 0 }, q9 = 0, q12 = 0, q27 = 0;
-	rd(f11.query, q, 6);
+	i2c_reg_read(BUS, ADDR, f11.query, q, 6);
 	unsigned off = 6;
 	bool rel = q[1] & 0x08, gestures = q[1] & 0x20;
 	if (rel)
 		off += 1;
 	if (gestures) {
-		rd(f11.query + off, q78, 2);
+		i2c_reg_read(BUS, ADDR, f11.query + off, q78, 2);
 		off += 2;
 	}
 	if (q[0] & 0x08) {
-		rd(f11.query + off, &q9, 1);
+		i2c_reg_read(BUS, ADDR, f11.query + off, &q9, 1);
 		off += 1;
 	}
 	if (gestures && (q78[1] & 0x04))
@@ -300,7 +289,7 @@ static void f11_parse_offsets(unsigned *data28, unsigned *data38)
 	if (q[0] & 0x10)
 		off += 1;
 	if (q[0] & 0x20) {
-		rd(f11.query + off, &q12, 1);
+		i2c_reg_read(BUS, ADDR, f11.query + off, &q12, 1);
 		off += 1;
 	}
 	if (q[5] & 0x80)
@@ -310,7 +299,7 @@ static void f11_parse_offsets(unsigned *data28, unsigned *data38)
 	if ((q[0] & 0x20) && (q12 & 0x20))
 		off += 12;
 	if (q[0] & 0x40)
-		rd(f11.query + off, &q27, 1);
+		i2c_reg_read(BUS, ADDR, f11.query + off, &q27, 1);
 
 	unsigned fingers = (q[1] & 7) <= 4 ? (q[1] & 7) + 1 : 10,
 		 d = (fingers + 3) / 4 + 5 * fingers;
@@ -357,8 +346,8 @@ static void f11_parse_offsets(unsigned *data28, unsigned *data38)
 static int update(uint8_t reg, uint8_t mask, uint8_t val)
 {
 	uint8_t v;
-	int ret = rd(reg, &v, 1);
-	return ret ? ret : wr(reg, (uint8_t)((v & ~mask) | val));
+	int ret = i2c_reg_read(BUS, ADDR, reg, &v, 1);
+	return ret ? ret : i2c_reg_write(BUS, ADDR, reg, (uint8_t)((v & ~mask) | val));
 }
 
 /* The size above which an object counts as a palm, in control 58. */
@@ -368,9 +357,9 @@ static int set_palm_size(void)
 	if (!size)
 		size = PALM_SIZE;
 	if (!reg)
-		return wr(F11_CTRL58, size | 0x80);
-	int ret = rd(reg, &v, 1);
-	return ret ? ret : wr(reg, (uint8_t)((v & ~0x7f) | size));
+		return i2c_reg_write(BUS, ADDR, F11_CTRL58, size | 0x80);
+	int ret = i2c_reg_read(BUS, ADDR, reg, &v, 1);
+	return ret ? ret : i2c_reg_write(BUS, ADDR, reg, (uint8_t)((v & ~0x7f) | size));
 }
 
 static void status_done(int err, void *ctx)
@@ -454,7 +443,7 @@ static bool stalled(void)
 /* What a reset of the controller undoes. */
 static int configure(void)
 {
-	int ret = wr(PAGE_SELECT, 0);
+	int ret = i2c_reg_write(BUS, ADDR, PAGE_SELECT, 0);
 	if (!ret && palm_reg)
 		ret = set_palm_size();
 	if (!ret)
@@ -558,7 +547,8 @@ static void rmi4_asleep(bool on, bool wakes)
 	bool clear_block = on;
 	if (!on && block_until_lift) {
 		uint8_t st[4] = { 0 };
-		if (status_bytes <= sizeof st && !rd(data_reg, st, status_bytes)) {
+		if (status_bytes <= sizeof st &&
+		    !i2c_reg_read(BUS, ADDR, data_reg, st, status_bytes)) {
 			bool any = false;
 			for (unsigned i = 0; i < status_bytes; i++)
 				any |= st[i] != 0;
@@ -598,16 +588,16 @@ static bool rmi4_init(void)
 	int ret = i2c_init(BUS, board->touch_pins.i2c.sda, board->touch_pins.i2c.scl,
 			   board->touch_pins.i2c.func, 384000);
 	if (!ret)
-		ret = rd(PAGE_SELECT, e, 1);
+		ret = i2c_reg_read(BUS, ADDR, PAGE_SELECT, e, 1);
 	if (ret) {
 		log_printf("touch: no answer on i2c (%d)\n", ret);
 		return false;
 	}
 
-	wr(PAGE_SELECT, 0);
+	i2c_reg_write(BUS, ADDR, PAGE_SELECT, 0);
 	unsigned intr_count = 0;
 	for (uint8_t a = PDT_START; a > 0x20; a -= 6) {
-		if (rd(a, e, 6))
+		if (i2c_reg_read(BUS, ADDR, a, e, 6))
 			return false;
 		struct fn f = { e[0], e[1], e[2], e[3], e[4] & 7, e[5] };
 		if (!f.number || f.number == 0xff)
@@ -628,15 +618,15 @@ static bool rmi4_init(void)
 		return false;
 	}
 	uint8_t id[11] = { 0 };
-	rd(f01.query + 11, id, 10);
+	i2c_reg_read(BUS, ADDR, f01.query + 11, id, 10);
 	uint8_t st[2];
-	rd(f01.data, st, 2);
+	i2c_reg_read(BUS, ADDR, f01.data, st, 2);
 	if (f11.number) {
 		uint8_t q[2], c[4];
-		rd(f11.query, q, 2);
+		i2c_reg_read(BUS, ADDR, f11.query, q, 2);
 		unsigned fingers = (q[1] & 7) <= 4 ? (q[1] & 7) + 1 : 10;
 		status_bytes = (fingers + 3) / 4;
-		rd(f11.ctrl + 6, c, 4);
+		i2c_reg_read(BUS, ADDR, f11.ctrl + 6, c, 4);
 		max_x = c[0] | (c[1] & 0xf) << 8;
 		max_y = c[2] | (c[3] & 0xf) << 8;
 		log_printf("touch: F11 %u fingers, %u status bytes, max %u x %u\n", fingers,
@@ -655,9 +645,9 @@ static bool rmi4_init(void)
 	log_printf("touch: product %s, status %02x irq %02x, attn %u\n", (char *)id, st[0], st[1],
 		   gpio_get(GPIO_ATTN));
 	uint8_t ctrl;
-	if (!rd(f01.ctrl, &ctrl, 1)) {
+	if (!i2c_reg_read(BUS, ADDR, f01.ctrl, &ctrl, 1)) {
 		no_sleep = ctrl & NO_SLEEP;
-		if (wr(f01.ctrl, ctrl | CONFIGURED))
+		if (i2c_reg_write(BUS, ADDR, f01.ctrl, ctrl | CONFIGURED))
 			log_printf("touch: configured bit not set\n");
 	}
 	status_reg = f01.data;

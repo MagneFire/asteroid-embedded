@@ -38,12 +38,6 @@ static const uint8_t setup[][2] = {
 
 static bool lit, known;
 
-static int wr(uint8_t reg, uint8_t val)
-{
-	uint8_t b[2] = { reg, val };
-	return i2c_xfer(BUS, ADDR, b, 2, NULL, 0);
-}
-
 static bool lm3630a_init(void)
 {
 	gpio_set(GPIO_ENABLE, 1);
@@ -52,11 +46,11 @@ static bool lm3630a_init(void)
 	delay_ms(1);
 	int ret = i2c_init(BUS, board->backlight_pins.i2c.sda, board->backlight_pins.i2c.scl,
 			   board->backlight_pins.i2c.func, BUS_HZ);
-	uint8_t reg = REG_BRT_A, code = 0;
+	uint8_t code = 0;
 	if (!ret)
-		ret = i2c_xfer(BUS, ADDR, &reg, 1, &code, 1);
+		ret = i2c_reg_read(BUS, ADDR, REG_BRT_A, &code, 1);
 	for (unsigned i = 0; !ret && i < ARRAY_SIZE(setup); i++)
-		ret = wr(setup[i][0], setup[i][1]);
+		ret = i2c_reg_write(BUS, ADDR, setup[i][0], setup[i][1]);
 	if (ret) {
 		log_printf("backlight: lm3630a not found (%d)\n", ret);
 		known = false;
@@ -73,8 +67,8 @@ static void lm3630a_set_code(uint8_t code)
 {
 	if (code < CODE_MIN) {
 		if (!known || lit) {
-			if (wr(REG_CTRL, CTRL_LINEAR_A) ||
-			    wr(REG_CTRL, CTRL_LINEAR_A | CTRL_SLEEP)) {
+			if (i2c_reg_write(BUS, ADDR, REG_CTRL, CTRL_LINEAR_A) ||
+			    i2c_reg_write(BUS, ADDR, REG_CTRL, CTRL_LINEAR_A | CTRL_SLEEP)) {
 				log_printf("backlight: lm3630a off failed\n");
 				known = false;
 				return;
@@ -85,18 +79,19 @@ static void lm3630a_set_code(uint8_t code)
 		return;
 	}
 	if (known && lit) {
-		if (wr(REG_BRT_A, code))
+		if (i2c_reg_write(BUS, ADDR, REG_BRT_A, code))
 			known = false;
 		return;
 	}
 	/* The brightness goes in before the LEDs are switched on, as the
 	 * vendor writes it. */
-	if (wr(REG_CTRL, CTRL_LINEAR_A)) {
+	if (i2c_reg_write(BUS, ADDR, REG_CTRL, CTRL_LINEAR_A)) {
 		known = false;
 		return;
 	}
 	delay_ms(1);
-	if (!wr(REG_BRT_A, code) && !wr(REG_CTRL, CTRL_LINEAR_A | CTRL_LED_A)) {
+	if (!i2c_reg_write(BUS, ADDR, REG_BRT_A, code) &&
+	    !i2c_reg_write(BUS, ADDR, REG_CTRL, CTRL_LINEAR_A | CTRL_LED_A)) {
 		known = true;
 		lit = true;
 	} else {

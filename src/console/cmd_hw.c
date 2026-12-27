@@ -173,15 +173,16 @@ static void cmd_gauge(const char *args)
 		return;
 	}
 	do {
-		uint8_t r = (uint8_t)reg, b[2];
+		uint8_t bytes[2];
 		int ret = reg > 255 ? -1 :
-				      i2c_xfer(board->gauge.i2c.bus, board->gauge.i2c.addr, &r, 1,
-					       b, 2);
+				      i2c_reg_read(board->gauge.i2c.bus, board->gauge.i2c.addr,
+						   (uint8_t)reg, bytes, 2);
 		if (ret)
 			console_say("%02lx: error %d\n", reg, ret);
 		else
 			console_say("%02lx: %04x\n", reg,
-				    msb_first ? b[0] << 8 | b[1] : b[0] | b[1] << 8);
+				    msb_first ? bytes[0] << 8 | bytes[1] :
+						bytes[0] | bytes[1] << 8);
 	} while (console_parse_num(&args, 16, &reg));
 }
 
@@ -197,22 +198,22 @@ static void cmd_i2c(const char *args)
 			return;
 		}
 	console_parse_num(&args, 10, &n);
-	uint8_t reg = (uint8_t)v[5], b[16];
-	if (n < 1 || n > sizeof b || v[4] > 0x7f || v[5] > 0xff) {
+	uint8_t bytes[16];
+	if (n < 1 || n > sizeof bytes || v[4] > 0x7f || v[5] > 0xff) {
 		console_say("i2c: up to %u bytes, 7-bit address, 8-bit register\n",
-			    (unsigned)sizeof b);
+			    (unsigned)sizeof bytes);
 		return;
 	}
 	int ret = i2c_init(v[0], v[1], v[2], v[3], 100000);
 	if (!ret)
-		ret = i2c_xfer(v[0], (uint8_t)v[4], &reg, 1, b, n);
+		ret = i2c_reg_read(v[0], (uint8_t)v[4], (uint8_t)v[5], bytes, n);
 	if (ret) {
 		console_say("i2c: bus %lu addr %02lx reg %02lx: error %d\n", v[0], v[4], v[5], ret);
 		return;
 	}
 	console_say("i2c: bus %lu addr %02lx reg %02lx:", v[0], v[4], v[5]);
 	for (unsigned i = 0; i < n; i++)
-		console_say(" %02x", b[i]);
+		console_say(" %02x", bytes[i]);
 	console_say("\n");
 }
 

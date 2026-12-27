@@ -78,14 +78,12 @@ static uint32_t screen_pct = 100;
 
 static int wr(uint8_t reg, uint8_t val)
 {
-	uint8_t b[2] = { CMD_SELECT | reg, val };
-	return i2c_xfer(BUS, ADDR, b, 2, NULL, 0);
+	return i2c_reg_write(BUS, ADDR, CMD_SELECT | reg, val);
 }
 
 static int rd(uint8_t reg, uint8_t *v, unsigned n)
 {
-	uint8_t cmd = CMD_SELECT | reg;
-	return i2c_xfer(BUS, ADDR, &cmd, 1, v, n);
+	return i2c_reg_read(BUS, ADDR, CMD_SELECT | reg, v, n);
 }
 
 static void say_cal(say_fn say)

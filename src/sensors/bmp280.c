@@ -66,7 +66,7 @@ uint32_t bmp280_compensate(const struct bmp280_calib *c, int32_t adc_t, int32_t 
 
 static int rd(uint8_t reg, uint8_t *v, unsigned n)
 {
-	int ret = i2c_xfer(BUS, ADDR, &reg, 1, v, n);
+	int ret = i2c_reg_read(BUS, ADDR, reg, v, n);
 	errors += ret != 0;
 	return ret;
 }
@@ -76,9 +76,9 @@ static bool probe(void)
 	uint8_t id = 0, b[24];
 	int ret = i2c_init(BUS, I2C->sda, I2C->scl, I2C->func, BUS_HZ);
 	if (!ret)
-		ret = i2c_xfer(BUS, ADDR, (const uint8_t[]){ ID_REG }, 1, &id, 1);
+		ret = i2c_reg_read(BUS, ADDR, ID_REG, &id, 1);
 	if (!ret && id == ID)
-		ret = i2c_xfer(BUS, ADDR, (const uint8_t[]){ CALIB }, 1, b, sizeof b);
+		ret = i2c_reg_read(BUS, ADDR, CALIB, b, sizeof b);
 	if (ret) {
 		if (!misses++)
 			log_printf("barometer: no answer (%d)\n", ret);
@@ -89,9 +89,8 @@ static bool probe(void)
 	 * the probe done again on the next start if it did not take. */
 	uint8_t config = 0;
 	if (id == ID &&
-	    (i2c_xfer(BUS, ADDR, (const uint8_t[]){ CTRL_MEAS, 0 }, 2, NULL, 0) ||
-	     i2c_xfer(BUS, ADDR, (const uint8_t[]){ CONFIG, 0 }, 2, NULL, 0) ||
-	     i2c_xfer(BUS, ADDR, (const uint8_t[]){ CONFIG }, 1, &config, 1) || config)) {
+	    (i2c_reg_write(BUS, ADDR, CTRL_MEAS, 0) || i2c_reg_write(BUS, ADDR, CONFIG, 0) ||
+	     i2c_reg_read(BUS, ADDR, CONFIG, &config, 1) || config)) {
 		errors++;
 		return false;
 	}
@@ -107,8 +106,7 @@ bool bmp280_start(void)
 {
 	if (!checked && !probe())
 		return false;
-	uint8_t w[2] = { CTRL_MEAS, FORCED_T1_P4 };
-	if (!present || i2c_xfer(BUS, ADDR, w, 2, NULL, 0)) {
+	if (!present || i2c_reg_write(BUS, ADDR, CTRL_MEAS, FORCED_T1_P4)) {
 		errors += present;
 		return false;
 	}

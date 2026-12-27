@@ -27,7 +27,7 @@ static uint16_t last_flags = 0xffff;
 static int io_read(uint8_t reg, uint8_t *buf, unsigned n)
 {
 	delay_us(GAP_US);
-	int ret = i2c_xfer(BUS, ADDR, &reg, 1, buf, n);
+	int ret = i2c_reg_read(BUS, ADDR, reg, buf, n);
 	if (ret)
 		errors++;
 	return ret;

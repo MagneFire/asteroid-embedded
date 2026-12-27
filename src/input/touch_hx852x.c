@@ -107,11 +107,6 @@ static enum mode seq_to;
 static uint32_t step_t, step_wait;
 static int cur_id, last_x, last_y;
 
-static int rd(uint8_t cmd, uint8_t *buf, unsigned n)
-{
-	return i2c_xfer(BUS, ADDR, &cmd, 1, buf, n);
-}
-
 static void push(const struct touch *t)
 {
 	unsigned next = (q_head + 1) % QUEUE_LEN;
@@ -490,16 +485,16 @@ static bool hx852x_init(void)
 	int ret = i2c_init(BUS, board->touch_pins.i2c.sda, board->touch_pins.i2c.scl,
 			   board->touch_pins.i2c.func, BUS_HZ);
 	if (!ret)
-		ret = rd(CMD_ID, id, sizeof id);
+		ret = i2c_reg_read(BUS, ADDR, CMD_ID, id, sizeof id);
 	if (ret || id[0] != 0x05 || id[1] != 0x85 || id[2] < 0x25 || id[2] > 0x28) {
 		log_printf("touch: no HX852xES (%d, id %02x %02x %02x), irq gpio %u\n", ret, id[0],
 			   id[1], id[2], gpio_get(GPIO_IRQ));
 		return false;
 	}
 	uint8_t maj = 0, min = 0, cfg = 0;
-	rd(CMD_FW_MAJ, &maj, 1);
-	rd(CMD_FW_MIN, &min, 1);
-	rd(CMD_CONFIG, &cfg, 1);
+	i2c_reg_read(BUS, ADDR, CMD_FW_MAJ, &maj, 1);
+	i2c_reg_read(BUS, ADDR, CMD_FW_MIN, &min, 1);
+	i2c_reg_read(BUS, ADDR, CMD_CONFIG, &cfg, 1);
 	start();
 	log_printf("touch: HX852%02xES firmware %02x.%02x, config %02x, irq gpio %u\n", id[2], maj,
 		   min, cfg, gpio_get(GPIO_IRQ));

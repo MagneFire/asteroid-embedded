@@ -31,37 +31,27 @@
 
 static bool lit;
 
-static int wr(uint8_t reg, uint8_t val)
-{
-	uint8_t b[2] = { reg, val };
-	return i2c_xfer(BUS, ADDR, b, 2, NULL, 0);
-}
-
-static int rd(uint8_t reg, uint8_t *val)
-{
-	return i2c_xfer(BUS, ADDR, &reg, 1, val, 1);
-}
-
 static int write_code(uint16_t code)
 {
-	return wr(REG_BRT_LSB, code & 7) | wr(REG_BRT_MSB, (uint8_t)(code >> 3));
+	return i2c_reg_write(BUS, ADDR, REG_BRT_LSB, code & 7) |
+	       i2c_reg_write(BUS, ADDR, REG_BRT_MSB, (uint8_t)(code >> 3));
 }
 
 static void set_code(uint16_t code)
 {
 	if (!code) {
 		write_code(0);
-		wr(REG_ENABLE, 0);
+		i2c_reg_write(BUS, ADDR, REG_ENABLE, 0);
 		lit = false;
 		return;
 	}
 	if (code > CODE_MAX)
 		code = CODE_MAX;
 	if (!lit) {
-		wr(REG_BL_CONFIG, BL_OVP_29V);
+		i2c_reg_write(BUS, ADDR, REG_BL_CONFIG, BL_OVP_29V);
 		delay_ms(1);
 	}
-	if (!write_code(code) && !wr(REG_ENABLE, ENABLE_BL))
+	if (!write_code(code) && !i2c_reg_write(BUS, ADDR, REG_ENABLE, ENABLE_BL))
 		lit = true;
 }
 
@@ -71,7 +61,9 @@ static bool lm36272_init(void)
 	int ret = i2c_init(BUS, board->backlight_pins.i2c.sda, board->backlight_pins.i2c.scl,
 			   board->backlight_pins.i2c.func, BUS_HZ);
 	if (!ret)
-		ret = rd(REG_BRT_LSB, &lsb) | rd(REG_BRT_MSB, &msb) | rd(REG_ENABLE, &en);
+		ret = i2c_reg_read(BUS, ADDR, REG_BRT_LSB, &lsb, 1) |
+		      i2c_reg_read(BUS, ADDR, REG_BRT_MSB, &msb, 1) |
+		      i2c_reg_read(BUS, ADDR, REG_ENABLE, &en, 1);
 	if (ret) {
 		log_printf("backlight: lm36272 not found (%d)\n", ret);
 		return false;
@@ -105,8 +97,10 @@ static void lm36272_bias(bool on)
 		delay_us(BIAS_P_OFF_US);
 		return;
 	}
-	if (wr(REG_BIAS_CONFIG, 0x99) | wr(REG_BIAS_LCM, 0x28) | wr(REG_BIAS_VPOS, 0x1e) |
-	    wr(REG_BIAS_VNEG, 0x1e))
+	if (i2c_reg_write(BUS, ADDR, REG_BIAS_CONFIG, 0x99) |
+	    i2c_reg_write(BUS, ADDR, REG_BIAS_LCM, 0x28) |
+	    i2c_reg_write(BUS, ADDR, REG_BIAS_VPOS, 0x1e) |
+	    i2c_reg_write(BUS, ADDR, REG_BIAS_VNEG, 0x1e))
 		log_printf("backlight: lm36272 bias not set\n");
 	delay_us(BIAS_PRE_US);
 	gpio_set(p, 1);

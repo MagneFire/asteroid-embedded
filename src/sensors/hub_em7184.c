@@ -155,11 +155,6 @@ static uint32_t check_t;
 static uint8_t rx_buf[FIFO_WINDOW], wake_buf, count_buf[2];
 static unsigned remaining, offset, chunk = FIFO_WINDOW;
 
-static int rd(uint8_t reg, void *p, unsigned n)
-{
-	return i2c_xfer(BUS, ADDR, &reg, 1, p, n);
-}
-
 static int wr(uint8_t reg, const void *p, unsigned n)
 {
 	uint8_t buf[1 + PARAM_WRITE_MAX];
@@ -168,19 +163,14 @@ static int wr(uint8_t reg, const void *p, unsigned n)
 	return i2c_xfer(BUS, ADDR, buf, n + 1, NULL, 0);
 }
 
-static int wr8(uint8_t reg, uint8_t v)
-{
-	return wr(reg, &v, 1);
-}
-
 static int set_bits(uint8_t reg, uint8_t bits, bool on)
 {
 	uint8_t v;
-	int ret = rd(reg, &v, 1);
+	int ret = i2c_reg_read(BUS, ADDR, reg, &v, 1);
 	if (ret)
 		return ret;
 	uint8_t w = on ? v | bits : v & (uint8_t)~bits;
-	return w == v ? 0 : wr8(reg, w);
+	return w == v ? 0 : i2c_reg_write(BUS, ADDR, reg, w);
 }
 
 static void enter(enum state s)
@@ -196,7 +186,7 @@ static int param_ack(uint8_t want)
 		uint8_t ack;
 		delay_ms(PARAM_POLL_MS);
 		wdt_feed();
-		int ret = rd(REG_PARAM_ACK, &ack, 1);
+		int ret = i2c_reg_read(BUS, ADDR, REG_PARAM_ACK, &ack, 1);
 		if (ret)
 			return ret;
 		if (ack == want)
@@ -207,29 +197,31 @@ static int param_ack(uint8_t want)
 
 static int param_read(uint8_t page, uint8_t param, void *p, unsigned n)
 {
-	int ret = wr8(REG_PARAM_PAGE, (uint8_t)(n < PARAM_READ_MAX ? n << 4 | page : page));
+	int ret = i2c_reg_write(BUS, ADDR, REG_PARAM_PAGE,
+				(uint8_t)(n < PARAM_READ_MAX ? n << 4 | page : page));
 	if (!ret)
-		ret = wr8(REG_PARAM_REQ, param);
+		ret = i2c_reg_write(BUS, ADDR, REG_PARAM_REQ, param);
 	if (!ret)
 		ret = param_ack(param);
 	if (!ret)
-		ret = rd(REG_PARAM_SAVE, p, n);
-	wr8(REG_PARAM_PAGE, 0);
-	wr8(REG_PARAM_REQ, 0);
+		ret = i2c_reg_read(BUS, ADDR, REG_PARAM_SAVE, p, n);
+	i2c_reg_write(BUS, ADDR, REG_PARAM_PAGE, 0);
+	i2c_reg_write(BUS, ADDR, REG_PARAM_REQ, 0);
 	return ret;
 }
 
 static int param_write(uint8_t page, uint8_t param, const void *p, unsigned n)
 {
-	int ret = wr8(REG_PARAM_PAGE, (uint8_t)(n < PARAM_WRITE_MAX ? n << 4 | page : page));
+	int ret = i2c_reg_write(BUS, ADDR, REG_PARAM_PAGE,
+				(uint8_t)(n < PARAM_WRITE_MAX ? n << 4 | page : page));
 	if (!ret)
 		ret = wr(REG_PARAM_LOAD, p, n);
 	if (!ret)
-		ret = wr8(REG_PARAM_REQ, param | PARAM_WRITE);
+		ret = i2c_reg_write(BUS, ADDR, REG_PARAM_REQ, param | PARAM_WRITE);
 	if (!ret)
 		ret = param_ack(param | PARAM_WRITE);
-	wr8(REG_PARAM_PAGE, 0);
-	wr8(REG_PARAM_REQ, 0);
+	i2c_reg_write(BUS, ADDR, REG_PARAM_PAGE, 0);
+	i2c_reg_write(BUS, ADDR, REG_PARAM_REQ, 0);
 	return ret;
 }
 
@@ -373,11 +365,11 @@ static unsigned piece(unsigned left, unsigned at)
 static int fifo_read_sync(void)
 {
 	uint8_t c[2];
-	int ret = rd(REG_FIFO_BYTES, c, 2);
+	int ret = i2c_reg_read(BUS, ADDR, REG_FIFO_BYTES, c, 2);
 	unsigned left = ret ? 0 : le16(c), at = 0;
 	while (!ret && left) {
 		unsigned n = piece(left, at);
-		ret = rd((uint8_t)(at % FIFO_WINDOW), rx_buf, n);
+		ret = i2c_reg_read(BUS, ADDR, (uint8_t)(at % FIFO_WINDOW), rx_buf, n);
 		if (ret == I2C_REFUSED && chunk > 1) {
 			chunk /= 2;
 			ret = 0;
@@ -527,11 +519,11 @@ static bool boot(void)
 
 	uint8_t st = 0, c[4];
 	uint32_t t0 = time_ms();
-	int ret = wr8(REG_RESET_REQ, 1);
+	int ret = i2c_reg_write(BUS, ADDR, REG_RESET_REQ, 1);
 	do {
 		delay_ms(10);
 		wdt_feed();
-		ret = rd(REG_CHIP_STATUS, &st, 1);
+		ret = i2c_reg_read(BUS, ADDR, REG_CHIP_STATUS, &st, 1);
 	} while ((ret || !(st & STATUS_IDLE) ||
 		  !(st & (STATUS_UPLOAD_DONE | STATUS_UPLOAD_ERROR | STATUS_NO_EEPROM))) &&
 		 time_ms() - t0 < RESET_MS);
@@ -559,7 +551,7 @@ static bool boot(void)
 	if (!ret)
 		ret = set_bits(REG_CHIP_CONTROL, CHIP_UPLOAD, false);
 	if (!ret)
-		ret = rd(REG_CRC, c, 4);
+		ret = i2c_reg_read(BUS, ADDR, REG_CRC, c, 4);
 	if (ret || le32(c) != fw_crc) {
 		log_printf("hub: upload failed (%d), crc %08lx, image %08lx\n", ret,
 			   ret ? 0ul : (unsigned long)le32(c), (unsigned long)fw_crc);
@@ -573,7 +565,7 @@ static bool boot(void)
 		log_printf("hub: cpu run failed (%d)\n", ret);
 		return false;
 	}
-	if (!rd(REG_VERSION, version, sizeof version))
+	if (!i2c_reg_read(BUS, ADDR, REG_VERSION, version, sizeof version))
 		log_printf("hub: rom %04x ram %04x\n", le16(version), le16(version + 2));
 	initialized = false;
 	parse_end();
@@ -618,7 +610,7 @@ static void configure(void)
 	delay_ms(CONFIG_GAP_MS);
 	ret = sensor_rate(ID_WRIST_TILT, TILT_RATE_HZ);
 	log_printf("hub: wrist tilt %s (%d)\n", ret ? "failed" : "on", ret);
-	if (rd(REG_WAKE_SRC, &wake_prev, 1))
+	if (i2c_reg_read(BUS, ADDR, REG_WAKE_SRC, &wake_prev, 1))
 		wake_prev = 0;
 	chunk = FIFO_WINDOW;
 	gpio_irq_config(GPIO_IRQ, GPIO_IRQ_EDGE_RISING, pin_irq);
@@ -647,9 +639,9 @@ static void health(void)
 {
 	uint8_t err, c[4];
 	claim();
-	int ret = rd(REG_ERROR, &err, 1);
+	int ret = i2c_reg_read(BUS, ADDR, REG_ERROR, &err, 1);
 	if (!ret)
-		ret = rd(REG_CRC, c, 4);
+		ret = i2c_reg_read(BUS, ADDR, REG_CRC, c, 4);
 	release();
 	if (ret)
 		return;
@@ -702,7 +694,7 @@ static bool em7184_init(void)
 	int ret = i2c_init(BUS, board->hub_pins.i2c.sda, board->hub_pins.i2c.scl,
 			   board->hub_pins.i2c.func, BUS_HZ);
 	if (!ret)
-		ret = rd(REG_PRODUCT_ID, product, sizeof product);
+		ret = i2c_reg_read(BUS, ADDR, REG_PRODUCT_ID, product, sizeof product);
 	if (ret) {
 		log_printf("hub: no answer on i2c (%d)\n", ret);
 		enter(S_FAILED);
@@ -776,7 +768,7 @@ static int em7184_send(const uint8_t *p, unsigned n)
 		return -1;
 	uint8_t v = 0;
 	claim();
-	int ret = n == 1 ? rd(p[0], &v, 1) : wr(p[0], p + 1, n - 1);
+	int ret = n == 1 ? i2c_reg_read(BUS, ADDR, p[0], &v, 1) : wr(p[0], p + 1, n - 1);
 	release();
 	return ret ? ret : v;
 }
@@ -874,20 +866,20 @@ static void em7184_status(say_fn say)
 	if (bus_ok) {
 		uint8_t chip_ctrl = 0, host = 0, control = 0, err = 0, wake = 0, c[2] = { 0, 0 };
 		claim();
-		int ret = rd(REG_CHIP_CONTROL, &chip_ctrl, 1);
+		int ret = i2c_reg_read(BUS, ADDR, REG_CHIP_CONTROL, &chip_ctrl, 1);
 		if (!ret)
-			ret = rd(REG_HOST_STATUS, &host, 1);
+			ret = i2c_reg_read(BUS, ADDR, REG_HOST_STATUS, &host, 1);
 		if (!ret)
-			ret = rd(REG_HOST_CONTROL, &control, 1);
+			ret = i2c_reg_read(BUS, ADDR, REG_HOST_CONTROL, &control, 1);
 		if (!ret)
-			ret = rd(REG_ERROR, &err, 1);
+			ret = i2c_reg_read(BUS, ADDR, REG_ERROR, &err, 1);
 		if (!ret)
-			ret = rd(REG_WAKE_SRC, &wake, 1);
+			ret = i2c_reg_read(BUS, ADDR, REG_WAKE_SRC, &wake, 1);
 		if (!ret)
-			ret = rd(REG_FIFO_BYTES, c, 2);
+			ret = i2c_reg_read(BUS, ADDR, REG_FIFO_BYTES, c, 2);
 		uint8_t status = 0;
 		if (!ret)
-			ret = rd(REG_CHIP_STATUS, &status, 1);
+			ret = i2c_reg_read(BUS, ADDR, REG_CHIP_STATUS, &status, 1);
 		release();
 		say("hub: chip control %02x status %02x, host status %02x control %02x, error %02x, wake %02x, fifo %u (%d)\n",
 		    chip_ctrl, status, host, control, err, wake, le16(c), ret);

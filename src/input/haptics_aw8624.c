@@ -23,12 +23,6 @@ static void let_go(void)
 		gpio_config(board->motor_pins.enable, 0, GPIO_INPUT, GPIO_PULL_NONE, 2);
 }
 
-static int write(uint8_t reg, uint8_t val)
-{
-	uint8_t w[2] = { reg, val };
-	return i2c_xfer(BUS, ADDR, w, 2, NULL, 0);
-}
-
 static bool aw_init(void)
 {
 	if (board->motor_pins.enable) {
@@ -38,27 +32,27 @@ static bool aw_init(void)
 		gpio_set(board->motor_pins.enable, 1);
 		delay_ms(5);
 	}
-	uint8_t reg = REG_ID, id = 0;
+	uint8_t chip_id = 0;
 	up = !i2c_init(BUS, board->motor_pins.i2c.sda, board->motor_pins.i2c.scl,
 		       board->motor_pins.i2c.func, 400000) &&
-	     !i2c_xfer(BUS, ADDR, &reg, 1, &id, 1) && id == CHIP_ID;
+	     !i2c_reg_read(BUS, ADDR, REG_ID, &chip_id, 1) && chip_id == CHIP_ID;
 	if (!up) {
-		log_printf("haptics: no AW8624 (id %02x)\n", id);
+		log_printf("haptics: no AW8624 (id %02x)\n", chip_id);
 		let_go();
 		return false;
 	}
-	write(REG_SYSCTRL, SYSCTRL_STANDBY);
+	i2c_reg_write(BUS, ADDR, REG_SYSCTRL, SYSCTRL_STANDBY);
 	return true;
 }
 
 static void aw_set(bool on)
 {
 	if (on) {
-		write(REG_SYSCTRL, SYSCTRL_CONT);
-		write(REG_GO, GO_START);
+		i2c_reg_write(BUS, ADDR, REG_SYSCTRL, SYSCTRL_CONT);
+		i2c_reg_write(BUS, ADDR, REG_GO, GO_START);
 	} else {
-		write(REG_GO, GO_STOP);
-		write(REG_SYSCTRL, SYSCTRL_STANDBY);
+		i2c_reg_write(BUS, ADDR, REG_GO, GO_STOP);
+		i2c_reg_write(BUS, ADDR, REG_SYSCTRL, SYSCTRL_STANDBY);
 	}
 }
 

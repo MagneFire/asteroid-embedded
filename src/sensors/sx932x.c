@@ -100,22 +100,11 @@ int sx932x_worn(uint8_t v)
 	return (v & SX932X_PHASES) != 0;
 }
 
-static int wr(uint8_t reg, uint8_t v)
-{
-	uint8_t b[2] = { reg, v };
-	return i2c_xfer(BUS, ADDR, b, 2, NULL, 0);
-}
-
-static int rd(uint8_t reg, uint8_t *v)
-{
-	return i2c_xfer(BUS, ADDR, &reg, 1, v, 1);
-}
-
 static int find(void)
 {
 	int ret = i2c_init(BUS, board->wear_i2c.sda, board->wear_i2c.scl, board->wear_i2c.func,
 			   BUS_HZ);
-	return ret ? ret : rd(SX932X_WHOAMI, &chip_id);
+	return ret ? ret : i2c_reg_read(BUS, ADDR, SX932X_WHOAMI, &chip_id, 1);
 }
 
 static bool start(void)
@@ -132,14 +121,14 @@ static bool start(void)
 		log_printf("wear: id %02x is no sx932x, left alone\n", chip_id);
 		return false;
 	}
-	ret = wr(SX932X_RESET, SX932X_RESET_CODE);
+	ret = i2c_reg_write(BUS, ADDR, SX932X_RESET, SX932X_RESET_CODE);
 	if (!ret)
 		delay_ms(RESET_MS);
 	for (unsigned i = 0; !ret && i < ARRAY_SIZE(setup); i++)
-		ret = wr(setup[i][0], setup[i][1]);
+		ret = i2c_reg_write(BUS, ADDR, setup[i][0], setup[i][1]);
 	if (!ret) {
 		delay_ms(SETUP_MS);
-		ret = rd(IRQ_SRC, &v);
+		ret = i2c_reg_read(BUS, ADDR, IRQ_SRC, &v, 1);
 	}
 	if (ret) {
 		errors++;
@@ -209,11 +198,11 @@ static void sx_poll(void)
 		return;
 	read_t = now;
 	uint8_t s = 0, comp = 0;
-	int ret = settled ? 0 : rd(SX932X_STAT2, &comp);
+	int ret = settled ? 0 : i2c_reg_read(BUS, ADDR, SX932X_STAT2, &comp, 1);
 	if (!ret && (comp & SX932X_COMPSTAT))
 		return;
 	if (!ret)
-		ret = rd(SX932X_STAT0, &s);
+		ret = i2c_reg_read(BUS, ADDR, SX932X_STAT0, &s, 1);
 	if (ret) {
 		errors++;
 		lost();
@@ -257,7 +246,7 @@ static void sx_set_enabled(bool enabled)
 		return;
 	}
 	if (!ret)
-		ret = wr(SX932X_GNRL_CTRL1, SX932X_CTRL1_OFF);
+		ret = i2c_reg_write(BUS, ADDR, SX932X_GNRL_CTRL1, SX932X_CTRL1_OFF);
 	if (ret) {
 		errors++;
 		retry_later(now, true);
@@ -303,9 +292,11 @@ static void sx_status(say_fn say)
 		uint8_t b[4];
 		if (!(SX932X_PHASES & 1 << ph))
 			continue;
-		if (wr(SX932X_PHASE_SEL, ph) || rd(SX932X_USEFUL, &b[0]) ||
-		    rd(SX932X_USEFUL + 1, &b[1]) || rd(SX932X_DIFF, &b[2]) ||
-		    rd(SX932X_DIFF + 1, &b[3]))
+		if (i2c_reg_write(BUS, ADDR, SX932X_PHASE_SEL, ph) ||
+		    i2c_reg_read(BUS, ADDR, SX932X_USEFUL, &b[0], 1) ||
+		    i2c_reg_read(BUS, ADDR, SX932X_USEFUL + 1, &b[1], 1) ||
+		    i2c_reg_read(BUS, ADDR, SX932X_DIFF, &b[2], 1) ||
+		    i2c_reg_read(BUS, ADDR, SX932X_DIFF + 1, &b[3], 1))
 			return;
 		say("wear: phase %u useful %d diff %d\n", ph, (int16_t)(b[0] << 8 | b[1]),
 		    (int16_t)(b[2] << 8 | b[3]));

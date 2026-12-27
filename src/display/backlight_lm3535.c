@@ -42,19 +42,13 @@ const struct lux_curve lm3535_aod_curve = {
 static uint8_t revision;
 static bool lit;
 
-static int wr(uint8_t reg, uint8_t val)
-{
-	uint8_t b[2] = { reg, val };
-	return i2c_xfer(BUS, ADDR, b, 2, NULL, 0);
-}
-
 static void banks_on(void)
 {
 	gpio_set(GPIO_ENABLE, 1);
 	delay_ms(1);
-	wr(REG_ENABLE, BANKS_ON);
+	i2c_reg_write(BUS, ADDR, REG_ENABLE, BANKS_ON);
 	if (revision == REVISION_2 || revision == REVISION_3)
-		wr(REG_TRIM, TRIM_VALUE);
+		i2c_reg_write(BUS, ADDR, REG_TRIM, TRIM_VALUE);
 	lit = true;
 }
 
@@ -75,9 +69,9 @@ static bool lm3535_init(void)
 		log_printf("backlight: lm3535 not found (%d)\n", ret);
 		return false;
 	}
-	wr(REG_CONFIG, 0);
-	wr(REG_ALS_RES, 0);
-	wr(REG_OPTIONS, 0);
+	i2c_reg_write(BUS, ADDR, REG_CONFIG, 0);
+	i2c_reg_write(BUS, ADDR, REG_ALS_RES, 0);
+	i2c_reg_write(BUS, ADDR, REG_OPTIONS, 0);
 	banks_on();
 	log_printf("backlight: lm3535 revision %02x\n", revision);
 	return true;
@@ -87,9 +81,9 @@ static void lm3535_set_code(uint8_t code)
 {
 	if (code && !lit)
 		banks_on();
-	wr(REG_BRIGHT_A, code);
+	i2c_reg_write(BUS, ADDR, REG_BRIGHT_A, code);
 	if (!code && lit) {
-		wr(REG_ENABLE, 0);
+		i2c_reg_write(BUS, ADDR, REG_ENABLE, 0);
 		gpio_set(GPIO_ENABLE, 0);
 		lit = false;
 	}

@@ -52,11 +52,6 @@ static volatile bool asleep, muted, mute_all;
 static volatile uint32_t muted_t;
 static int cur_id, last_x, last_y;
 
-static int rd(uint8_t reg, uint8_t *buf, unsigned n)
-{
-	return i2c_xfer(BUS, ADDR, &reg, 1, buf, n);
-}
-
 static void push(const struct touch *t)
 {
 	unsigned next = (q_head + 1) % QUEUE_LEN;
@@ -290,7 +285,7 @@ static void power_on(void)
 static int wait_chip(uint8_t *id)
 {
 	for (uint32_t waited = 0;; waited += ID_POLL_MS) {
-		int ret = rd(REG_CHIP_ID, id, 1);
+		int ret = i2c_reg_read(BUS, ADDR, REG_CHIP_ID, id, 1);
 		if (!ret && *id == CHIP_ID)
 			return 0;
 		if (waited >= ID_WAIT_MS)
@@ -314,8 +309,8 @@ static bool fts_init(void)
 		return false;
 	}
 	uint8_t fw = 0, vendor = 0;
-	rd(REG_FIRMWARE, &fw, 1);
-	rd(REG_VENDOR, &vendor, 1);
+	i2c_reg_read(BUS, ADDR, REG_FIRMWARE, &fw, 1);
+	i2c_reg_read(BUS, ADDR, REG_VENDOR, &vendor, 1);
 	log_printf("touch: FT3267 firmware %02x, vendor %02x, irq gpio %u\n", fw, vendor,
 		   gpio_get(GPIO_IRQ));
 

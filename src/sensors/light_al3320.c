@@ -38,22 +38,12 @@
 static bool ready, running, kept, fresh, fine = true;
 static uint32_t enabled_t;
 
-static int wr(uint8_t reg, uint8_t val)
-{
-	uint8_t b[2] = { reg, val };
-	return i2c_xfer(BUS, ADDR, b, 2, NULL, 0);
-}
-
-static int rd(uint8_t reg, uint8_t *v, unsigned n)
-{
-	return i2c_xfer(BUS, ADDR, &reg, 1, v, n);
-}
-
 static int enable(void)
 {
-	int ret = wr(REG_RANGE, (fine ? RANGE_FINE : RANGE_COARSE) << RANGE_SHIFT);
+	int ret = i2c_reg_write(BUS, ADDR, REG_RANGE,
+				(fine ? RANGE_FINE : RANGE_COARSE) << RANGE_SHIFT);
 	if (!ret)
-		ret = wr(REG_CONFIG, CONFIG_ENABLE);
+		ret = i2c_reg_write(BUS, ADDR, REG_CONFIG, CONFIG_ENABLE);
 	enabled_t = time_ms();
 	fresh = true;
 	return ret;
@@ -61,7 +51,7 @@ static int enable(void)
 
 static void disable(void)
 {
-	wr(REG_CONFIG, 0);
+	i2c_reg_write(BUS, ADDR, REG_CONFIG, 0);
 }
 
 /* -1 with no reading, after switching the range if the count asks for it. */
@@ -71,7 +61,7 @@ static int32_t measure(void)
 	if (gone < CONVERSION_MS)
 		delay_ms(CONVERSION_MS - gone);
 	uint8_t b[2];
-	if (rd(REG_DATA, b, 2))
+	if (i2c_reg_read(BUS, ADDR, REG_DATA, b, 2))
 		return -1;
 	uint32_t count = (uint32_t)(b[0] | b[1] << 8);
 	/* The conversion time at this mean time is not known, and the data
@@ -86,7 +76,8 @@ static int32_t measure(void)
 	}
 	if (fine ? count >= FINE_TOP : count < COARSE_BOTTOM) {
 		fine = !fine;
-		if (wr(REG_RANGE, (fine ? RANGE_FINE : RANGE_COARSE) << RANGE_SHIFT))
+		if (i2c_reg_write(BUS, ADDR, REG_RANGE,
+				  (fine ? RANGE_FINE : RANGE_COARSE) << RANGE_SHIFT))
 			return -1;
 		enabled_t = time_ms();
 		fresh = true;
@@ -101,13 +92,13 @@ static bool al3320_init(void)
 			   board->light_pins.i2c.func, BUS_HZ);
 	uint8_t config = 0xff;
 	if (!ret)
-		ret = rd(REG_CONFIG, &config, 1);
+		ret = i2c_reg_read(BUS, ADDR, REG_CONFIG, &config, 1);
 	if (!ret)
-		ret = wr(REG_MEAN_TIME, MEAN_TIME);
+		ret = i2c_reg_write(BUS, ADDR, REG_MEAN_TIME, MEAN_TIME);
 	if (!ret)
-		ret = wr(REG_WAIT, 0);
+		ret = i2c_reg_write(BUS, ADDR, REG_WAIT, 0);
 	if (!ret)
-		ret = wr(REG_CONFIG, 0);
+		ret = i2c_reg_write(BUS, ADDR, REG_CONFIG, 0);
 	if (ret) {
 		log_printf("light: al3320 not found (%d)\n", ret);
 		return false;

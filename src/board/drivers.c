@@ -23,22 +23,22 @@ bool board_power_off_chips(void)
 	if (!board->chips_off.regs || i2c_init(b->bus, b->sda, b->scl, b->func, 400000))
 		return false;
 	for (const struct board_chip_off *c = board->chips_off.regs; c->addr; c++) {
-		uint8_t w[2] = { c->reg, c->set }, v = 0;
+		uint8_t value = c->set, old = 0;
 		int ret = 0;
-		if (c->clear != 0xff && !(ret = i2c_xfer(b->bus, c->addr, w, 1, &v, 1)))
-			w[1] = (uint8_t)((v & ~c->clear) | c->set);
+		if (c->clear != 0xff && !(ret = i2c_reg_read(b->bus, c->addr, c->reg, &old, 1)))
+			value = (uint8_t)((old & ~c->clear) | c->set);
 		if (!ret)
-			ret = i2c_xfer(b->bus, c->addr, w, 2, NULL, 0);
+			ret = i2c_reg_write(b->bus, c->addr, c->reg, value);
 		if (ret) {
 			log_printf("board: chip %02x does not answer (%d)\n", c->addr, ret);
 			continue;
 		}
-		log_printf("board: chip %02x off, reg %02x %02x -> %02x\n", c->addr, c->reg, v,
-			   w[1]);
+		log_printf("board: chip %02x off, reg %02x %02x -> %02x\n", c->addr, c->reg, old,
+			   value);
 		if (c->wait_ms)
 			delay_ms(c->wait_ms);
 		if (c->clear_irq != 0xff)
-			i2c_xfer(b->bus, c->addr, &c->clear_irq, 1, &v, 1);
+			i2c_reg_read(b->bus, c->addr, c->clear_irq, &old, 1);
 	}
 	return true;
 }

@@ -49,17 +49,6 @@ static void line_low(unsigned pin)
 	sched_irq();
 }
 
-static int rd(uint8_t reg, uint8_t *buf, unsigned n)
-{
-	return i2c_xfer(BUS, ADDR, &reg, 1, buf, n);
-}
-
-static int wr(uint8_t reg, uint8_t val)
-{
-	uint8_t b[2] = { reg, val };
-	return i2c_xfer(BUS, ADDR, b, 2, NULL, 0);
-}
-
 static void line_on(bool on)
 {
 	gpio_irq_set_enabled(GPIO_IRQ, on);
@@ -107,7 +96,7 @@ static void power(bool on)
 /* Before the supply drops, so a brown-out cannot touch the flash. */
 static void power_off(void)
 {
-	wr(MMS128S_REG_ERASE_DEF, 1);
+	i2c_reg_write(BUS, ADDR, MMS128S_REG_ERASE_DEF, 1);
 	power(false);
 	off = true;
 	cut_t = time_ms();
@@ -172,7 +161,8 @@ static bool load_item(const struct mms128s_item *it)
 	    i2c_xfer(BUS, ADDR, set, len, NULL, 0))
 		return false;
 	if (i2c_xfer(BUS, ADDR, select, sizeof select, NULL, 0) ||
-	    rd(MMS128S_REG_GET, got, it->size) || memcmp(got, set + 1, it->size))
+	    i2c_reg_read(BUS, ADDR, MMS128S_REG_GET, got, it->size) ||
+	    memcmp(got, set + 1, it->size))
 		mismatches++;
 	return true;
 }
@@ -218,16 +208,16 @@ static void start_poll(void)
 	if (!starting || time_ms() - start_t < POWER_ON_MS || (!loaded && !load()))
 		return;
 	uint8_t size;
-	if (rd(MMS128S_REG_SIZE, &size, 1)) {
+	if (i2c_reg_read(BUS, ADDR, MMS128S_REG_SIZE, &size, 1)) {
 		if (time_ms() - loaded_t >= ANSWER_MS)
 			start_failed("no answer after the settings");
 		return;
 	}
 	starting = false;
 	start_fails = 0;
-	if (cable_in && wr(MMS128S_REG_TA, MMS128S_TA_ON))
+	if (cable_in && i2c_reg_write(BUS, ADDR, MMS128S_REG_TA, MMS128S_TA_ON))
 		errors++;
-	if (cable_in && noise && wr(MMS128S_REG_NOISE, MMS128S_NOISE_ON))
+	if (cable_in && noise && i2c_reg_write(BUS, ADDR, MMS128S_REG_NOISE, MMS128S_NOISE_ON))
 		errors++;
 	line_on(true);
 	attention = !gpio_get(GPIO_IRQ);
@@ -259,17 +249,17 @@ static void ta_poll(void)
 	bool cable = batt_has_cable();
 	if (cable == cable_in)
 		return;
-	if (wr(MMS128S_REG_TA, cable ? MMS128S_TA_ON : MMS128S_TA_OFF)) {
+	if (i2c_reg_write(BUS, ADDR, MMS128S_REG_TA, cable ? MMS128S_TA_ON : MMS128S_TA_OFF)) {
 		errors++;
 		fail("a failed charger write", false);
 		return;
 	}
 	cable_in = cable;
-	if (cable && noise && wr(MMS128S_REG_NOISE, MMS128S_NOISE_ON))
+	if (cable && noise && i2c_reg_write(BUS, ADDR, MMS128S_REG_NOISE, MMS128S_NOISE_ON))
 		errors++;
 	if (!cable && noise) {
 		noise = false;
-		wr(MMS128S_REG_NOISE, MMS128S_NOISE_OFF);
+		i2c_reg_write(BUS, ADDR, MMS128S_REG_NOISE, MMS128S_NOISE_OFF);
 		log_printf("touch: noise mode off\n");
 	}
 }
@@ -281,7 +271,7 @@ static void read_packet(void)
 		return;
 	attention = false;
 	uint8_t size;
-	if (rd(MMS128S_REG_SIZE, &size, 1)) {
+	if (i2c_reg_read(BUS, ADDR, MMS128S_REG_SIZE, &size, 1)) {
 		errors++;
 		fail("i2c errors", false);
 		attention = !gpio_get(GPIO_IRQ);
@@ -315,7 +305,7 @@ static void read_packet(void)
 	uint8_t buf[MMS128S_PACKET_MAX];
 	struct mms128s_packet p;
 	for (unsigned i = 0; i < BAD_ID_TRIES; i++) {
-		if (rd(MMS128S_REG_EVENTS, buf, size)) {
+		if (i2c_reg_read(BUS, ADDR, MMS128S_REG_EVENTS, buf, size)) {
 			errors++;
 			fail("i2c errors", false);
 			attention = !gpio_get(GPIO_IRQ);
@@ -331,7 +321,7 @@ static void read_packet(void)
 		if (!noise)
 			log_printf("touch: noise mode on (%02x)\n", buf[1]);
 		noise = true;
-		if (wr(MMS128S_REG_NOISE, MMS128S_NOISE_ON))
+		if (i2c_reg_write(BUS, ADDR, MMS128S_REG_NOISE, MMS128S_NOISE_ON))
 			errors++;
 		break;
 	case MMS128S_FAULT:
@@ -440,7 +430,7 @@ static bool mms_init(void)
 	ret = -1;
 	for (unsigned i = 0; ret && i < PROBE_TRIES; i++) {
 		delay_ms_fed(PROBE_MS);
-		ret = rd(MMS128S_REG_FW, fw, sizeof fw);
+		ret = i2c_reg_read(BUS, ADDR, MMS128S_REG_FW, fw, sizeof fw);
 	}
 	if (ret || (fw[0] == 0xff && fw[1] == 0xff && fw[2] == 0xff)) {
 		log_printf("touch: no MMS128S (%d, firmware %02x %02x %02x), irq gpio %u\n", ret,
@@ -448,7 +438,7 @@ static bool mms_init(void)
 		power(false);
 		return false;
 	}
-	rd(MMS128S_REG_REVISION, rev, sizeof rev);
+	i2c_reg_read(BUS, ADDR, MMS128S_REG_REVISION, rev, sizeof rev);
 	log_printf("touch: MMS128S boot %02x core %02x config %02x, panel %02x hw %02x group %02x "
 		   "fw %02x, irq gpio %u\n",
 		   fw[0], fw[1], fw[2], rev[0], rev[1], rev[2], rev[3], gpio_get(GPIO_IRQ));

@@ -97,15 +97,14 @@ static uint32_t gyro_t;
 
 static int wr(uint8_t reg, uint8_t v)
 {
-	uint8_t w[2] = { reg, v };
-	int ret = i2c_xfer(BUS, ADDR, w, 2, NULL, 0);
+	int ret = i2c_reg_write(BUS, ADDR, reg, v);
 	errors += ret != 0;
 	return ret;
 }
 
 static int rd(uint8_t reg, uint8_t *p, unsigned n)
 {
-	int ret = i2c_xfer(BUS, ADDR, &reg, 1, p, n);
+	int ret = i2c_reg_read(BUS, ADDR, reg, p, n);
 	errors += ret != 0;
 	return ret;
 }
