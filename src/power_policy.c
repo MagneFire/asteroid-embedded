@@ -18,14 +18,14 @@ uint32_t nightstand_next_ms(const struct nightstand *n, uint32_t now, uint32_t d
 	return n->lost ? ms_left(n->lost_t, delay_ms, now) : UINT32_MAX;
 }
 
-void charger_aod_step(struct charger_aod *limit, bool awake, bool cable, uint32_t now,
-		      uint32_t limit_ms)
+void charger_aod_step(struct charger_aod *limit, const struct charger_aod_input *input,
+		      uint32_t now, uint32_t limit_ms)
 {
-	bool plugged = cable && !limit->was_cable;
-	limit->was_cable = cable;
-	if (awake || plugged)
+	bool plugged = input->cable && !limit->was_cable;
+	limit->was_cable = input->cable;
+	if (input->awake || plugged)
 		limit->expired = false;
-	if (awake || !cable || limit->expired || limit_ms == UINT32_MAX) {
+	if (input->awake || !input->cable || limit->expired || limit_ms == UINT32_MAX) {
 		limit->running = false;
 		return;
 	}
@@ -52,11 +52,11 @@ void power_policy_charger(struct power_policy *p, uint32_t now)
 		p->last_activity = now - (SLEEP_AFTER_MS - CHARGER_WAKE_MS);
 }
 
-bool power_policy_cable(bool *plugged, bool irq, bool cable)
+bool power_policy_cable(bool *plugged, const struct cable_input *input)
 {
-	if (!cable)
+	if (!input->cable)
 		*plugged = false;
-	if (!irq || !cable || *plugged)
+	if (!input->irq || !input->cable || *plugged)
 		return false;
 	*plugged = true;
 	return true;
@@ -86,9 +86,9 @@ enum power_step power_policy_step(struct power_policy *p, bool have_display, uin
 	return POWER_STEP_NONE;
 }
 
-bool power_policy_aod(bool nightstand, bool nightstand_aod, bool aod, bool suppressed)
+bool power_policy_aod(const struct aod_input *input)
 {
-	return nightstand ? nightstand_aod : aod && !suppressed;
+	return input->nightstand ? input->nightstand_aod : input->aod && !input->suppressed;
 }
 
 void power_policy_peek(struct power_policy *p, uint32_t now, bool light)
@@ -121,11 +121,11 @@ uint32_t power_policy_peek_next_ms(const struct power_policy *p, uint32_t now)
 	return gone >= (int32_t)PEEK_MS ? 1 : (uint32_t)((int32_t)PEEK_MS - gone);
 }
 
-enum screen_state power_policy_screen(bool aod, bool peeking, bool peek_light)
+enum screen_state power_policy_screen(const struct screen_input *input)
 {
-	if (peeking)
-		return peek_light ? SCREEN_LIT : SCREEN_AMBIENT;
-	return aod ? SCREEN_AMBIENT : SCREEN_OFF;
+	if (input->peeking)
+		return input->peek_light ? SCREEN_LIT : SCREEN_AMBIENT;
+	return input->aod ? SCREEN_AMBIENT : SCREEN_OFF;
 }
 
 enum device_screen power_policy_device_screen(bool awake, enum screen_state want)
@@ -137,19 +137,19 @@ enum device_screen power_policy_device_screen(bool awake, enum screen_state want
 					DEVICE_SCREEN_OFF;
 }
 
-enum touch_use power_policy_touch(bool *wake_touch, bool awake, bool tap_wakes, bool down, bool up)
+enum touch_use power_policy_touch(bool *wake_touch, const struct touch_input *input)
 {
-	if (!awake) {
-		if (down && tap_wakes) {
+	if (!input->awake) {
+		if (input->down && input->tap_wakes) {
 			*wake_touch = true;
 			return TOUCH_WAKE;
 		}
-		if (up)
+		if (input->up)
 			*wake_touch = false;
 		return TOUCH_DROP;
 	}
 	if (*wake_touch) {
-		*wake_touch = !up;
+		*wake_touch = !input->up;
 		return TOUCH_DROP;
 	}
 	return TOUCH_USE;
@@ -192,34 +192,36 @@ static bool key_tapped(const struct key_state *state, uint32_t edge_ms)
 				  (int32_t)(edge_ms - state->up_edge_t) >= KEY_DEBOUNCE_MS);
 }
 
-enum key_action power_policy_key(struct key_state *k, bool key, bool irq, uint32_t edge_ms,
-				 bool awake, uint32_t now)
+enum key_action power_policy_key(struct key_state *state, const struct key_input *input,
+				 uint32_t now)
 {
+	uint32_t edge_ms = input->edge_ms;
 	/* The signed distances below only reach 2^31 ms. */
-	if (k->has_up && now - k->up_t >= KEY_UP_OLD_MS)
-		k->has_up = false;
-	if (key != k->down) {
-		k->down = key;
-		if (key) {
-			bool bounce = key_bounced(k, irq, edge_ms, now);
-			k->down_t = now;
-			k->seen_t = now;
-			k->swallow = bounce || !awake;
-			return bounce || awake ? KEY_NONE : KEY_PRESS;
+	if (state->has_up && now - state->up_t >= KEY_UP_OLD_MS)
+		state->has_up = false;
+	if (input->down != state->down) {
+		state->down = input->down;
+		if (input->down) {
+			bool bounce = key_bounced(state, input->irq, edge_ms, now);
+			state->down_t = now;
+			state->seen_t = now;
+			state->swallow = bounce || !input->awake;
+			return bounce || input->awake ? KEY_NONE : KEY_PRESS;
 		}
-		key_up(k, irq && (int32_t)(edge_ms - k->seen_t) > 0 ? edge_ms : now, now);
-		bool swallow = k->swallow;
-		k->swallow = false;
-		if (k->seen_t - k->down_t >= KEY_REBOOT_MS)
+		key_up(state, input->irq && (int32_t)(edge_ms - state->seen_t) > 0 ? edge_ms : now,
+		       now);
+		bool swallow = state->swallow;
+		state->swallow = false;
+		if (state->seen_t - state->down_t >= KEY_REBOOT_MS)
 			return KEY_REBOOT;
 		return swallow ? KEY_NONE : KEY_PRESS;
 	}
-	if (key) {
-		k->seen_t = now;
+	if (input->down) {
+		state->seen_t = now;
 		return KEY_NONE;
 	}
-	if (irq && key_tapped(k, edge_ms)) {
-		key_up(k, edge_ms, now);
+	if (input->irq && key_tapped(state, edge_ms)) {
+		key_up(state, edge_ms, now);
 		return KEY_PRESS;
 	}
 	return KEY_NONE;

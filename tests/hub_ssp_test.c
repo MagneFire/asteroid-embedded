@@ -824,8 +824,12 @@ static enum off_wrist_state sit(struct off_wrist *wrist, uint32_t ms, unsigned *
 		uint32_t now = time_ms();
 		off_wrist_steps(wrist, hub_ssp.steps(), now);
 		wrist->steps_held = hub_ssp.holds_steps();
-		state = off_wrist_step(wrist, true, false, false, now, OFF_WRIST_STILL_MS,
-				       OFF_WRIST_DEEP_MS);
+		state = off_wrist_step(
+			wrist,
+			&(const struct off_wrist_input){ .enabled = true,
+							 .idle_ms = OFF_WRIST_STILL_MS,
+							 .deep_ms = OFF_WRIST_DEEP_MS },
+			now);
 		if (off_wrist_ask_steps(wrist)) {
 			(*asked)++;
 			hub_ssp.flush_steps();

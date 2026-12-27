@@ -31,10 +31,14 @@ struct charger_aod {
 	uint32_t start_t;
 };
 
+struct charger_aod_input {
+	bool awake, cable;
+};
+
 /* Starts asleep on the cable. Once expired it stays so off the cable,
  * until the watch wakes or a cable is plugged in. UINT32_MAX is no limit. */
-void charger_aod_step(struct charger_aod *limit, bool awake, bool cable, uint32_t now,
-		      uint32_t limit_ms);
+void charger_aod_step(struct charger_aod *limit, const struct charger_aod_input *input,
+		      uint32_t now, uint32_t limit_ms);
 uint32_t charger_aod_next_ms(const struct charger_aod *limit, uint32_t now, uint32_t limit_ms);
 
 struct power_policy {
@@ -48,15 +52,23 @@ enum power_step {
 	POWER_STEP_WAKE
 };
 
+struct cable_input {
+	bool irq, cable;
+};
+
+/* Which setting picks the always-on face; `suppressed` turns only the normal one off. */
+struct aod_input {
+	bool nightstand, nightstand_aod, aod, suppressed;
+};
+
 /* A cable plugged in shows the screen for CHARGER_WAKE_MS. */
 void power_policy_charger(struct power_policy *policy, uint32_t now);
-bool power_policy_cable(bool *plugged, bool irq, bool cable);
+bool power_policy_cable(bool *plugged, const struct cable_input *input);
 /* True once each time the watch goes on a charger. */
 bool power_policy_attached(bool *was_attached, bool attached);
 /* What to do this pass. The caller clears the requests afterwards. */
 enum power_step power_policy_step(struct power_policy *policy, bool have_display, uint32_t now);
-/* Which setting picks the always-on face; `suppressed` turns only the normal one off. */
-bool power_policy_aod(bool nightstand, bool nightstand_aod, bool aod, bool suppressed);
+bool power_policy_aod(const struct aod_input *input);
 /* Asleep, the always-on face, or with `light` a white screen behind the
  * hub's own display, for PEEK_MS; another peek starts it over. */
 void power_policy_peek(struct power_policy *policy, uint32_t now, bool light);
@@ -71,8 +83,12 @@ enum screen_state {
 	SCREEN_LIT
 };
 
+struct screen_input {
+	bool aod, peeking, peek_light;
+};
+
 /* Asleep, what the panel shows. */
-enum screen_state power_policy_screen(bool aod, bool peeking, bool peek_light);
+enum screen_state power_policy_screen(const struct screen_input *input);
 enum device_screen power_policy_device_screen(bool awake, enum screen_state want);
 
 enum touch_use {
@@ -81,9 +97,13 @@ enum touch_use {
 	TOUCH_WAKE
 };
 
+struct touch_input {
+	bool awake, tap_wakes, down, up;
+};
+
 /* What a touch does: asleep it may wake the watch, and that finger is
  * then kept from the UI until it lifts. */
-enum touch_use power_policy_touch(bool *wake_touch, bool awake, bool tap_wakes, bool down, bool up);
+enum touch_use power_policy_touch(bool *wake_touch, const struct touch_input *input);
 /* Awake, the time until the screen goes off with no more activity. */
 uint32_t power_policy_awake_next_ms(const struct power_policy *policy, bool have_display,
 				    uint32_t now);
@@ -115,13 +135,19 @@ enum key_action {
 	KEY_REBOOT
 };
 
+/* `edge_ms` is when the interrupt came. */
+struct key_input {
+	bool down, irq, awake;
+	uint32_t edge_ms;
+};
+
 /* One sample of the power key: returns KEY_REBOOT on release only if
  * the key was still seen held down at or past KEY_REBOOT_MS, not across
  * a sleep in which its release went unseen. Asleep, a press wakes at
  * once and its release is swallowed; awake, it acts on release.
- * `edge_ms` is when the interrupt came, `now` when `key` was read. */
-enum key_action power_policy_key(struct key_state *state, bool key, bool irq, uint32_t edge_ms,
-				 bool awake, uint32_t now);
+ * `now` is when the key was read. */
+enum key_action power_policy_key(struct key_state *state, const struct key_input *input,
+				 uint32_t now);
 /* Time until the next sample while the key is tracked down. */
 uint32_t power_policy_key_next_ms(const struct key_state *state);
 #endif

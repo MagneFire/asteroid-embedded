@@ -103,19 +103,24 @@ void off_wrist_hw(struct off_wrist *state, int on_wrist, uint32_t now);
 /* The heart rate sensor found no skin under it, once: idle after
  * OFF_WRIST_NO_CONTACT_MS still, unless activity comes first. */
 void off_wrist_no_contact(struct off_wrist *state, uint32_t now);
+
+struct off_wrist_input {
+	bool enabled, awake, charging;
+	uint32_t idle_ms, deep_ms;
+};
+
 /* Awake, just off the charger or not enabled, the watch counts as worn
  * and the still time starts over. Leaving a state needs activity. */
-enum off_wrist_state off_wrist_step(struct off_wrist *state, bool enabled, bool awake,
-				    bool charging, uint32_t now, uint32_t idle_ms,
-				    uint32_t deep_ms);
+enum off_wrist_state off_wrist_step(struct off_wrist *wrist, const struct off_wrist_input *input,
+				    uint32_t now);
 /* A workout holds it active, off the charger. */
 bool off_wrist_is_held_by_workout(const struct off_wrist *state);
 /* Whether the last step needs the steps the hub holds back, once. */
 bool off_wrist_ask_steps(struct off_wrist *state);
 /* The time until the next state, or until the hub has to be asked for
  * its steps, UINT32_MAX if none comes by itself. */
-uint32_t off_wrist_next_ms(const struct off_wrist *state, bool enabled, bool awake, bool charging,
-			   uint32_t now, uint32_t idle_ms, uint32_t deep_ms);
+uint32_t off_wrist_next_ms(const struct off_wrist *wrist, const struct off_wrist_input *input,
+			   uint32_t now);
 
 /* Whether a wake for this cause means the watch is worn: not one for a
  * notification, an alarm or pairing, which come to a watch on a desk

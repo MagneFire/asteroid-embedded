@@ -8,14 +8,45 @@
 #define IDLE OFF_WRIST_STILL_MS
 #define DEEP OFF_WRIST_DEEP_MS
 
+static const struct off_wrist_input asleep_input = { .enabled = true,
+						     .idle_ms = IDLE,
+						     .deep_ms = DEEP };
+static const struct off_wrist_input awake_input = { .enabled = true,
+						    .awake = true,
+						    .idle_ms = IDLE,
+						    .deep_ms = DEEP };
+static const struct off_wrist_input disabled_input = { .idle_ms = IDLE, .deep_ms = DEEP };
+static const struct off_wrist_input charging_input = { .enabled = true,
+						       .charging = true,
+						       .idle_ms = IDLE,
+						       .deep_ms = DEEP };
+static const struct off_wrist_input awake_charging_input = { .enabled = true,
+							     .awake = true,
+							     .charging = true,
+							     .idle_ms = IDLE,
+							     .deep_ms = DEEP };
+static const struct off_wrist_input disabled_charging_input = { .charging = true,
+								.idle_ms = IDLE,
+								.deep_ms = DEEP };
+static const struct off_wrist_input short_input = { .enabled = true,
+						    .idle_ms = 1000,
+						    .deep_ms = 3000 };
+static const struct off_wrist_input short_charging_input = { .enabled = true,
+							     .charging = true,
+							     .idle_ms = 1000,
+							     .deep_ms = 2000 };
+static const struct off_wrist_input late_idle_input = { .enabled = true,
+							.idle_ms = 600000,
+							.deep_ms = 60000 };
+
 static enum off_wrist_state asleep(struct off_wrist *s, uint32_t now)
 {
-	return off_wrist_step(s, true, false, false, now, IDLE, DEEP);
+	return off_wrist_step(s, &asleep_input, now);
 }
 
 static uint32_t next(const struct off_wrist *s, uint32_t now)
 {
-	return off_wrist_next_ms(s, true, false, false, now, IDLE, DEEP);
+	return off_wrist_next_ms(s, &asleep_input, now);
 }
 
 /* Still, idle after the first timeout and deep after the second; only
@@ -66,33 +97,33 @@ static void held(void)
 	struct off_wrist s;
 	off_wrist_init(&s, 0);
 	CHECK(asleep(&s, IDLE) == OFF_WRIST_IDLE);
-	CHECK(off_wrist_step(&s, true, true, false, IDLE + 10, IDLE, DEEP) == OFF_WRIST_ACTIVE);
-	CHECK(off_wrist_next_ms(&s, true, true, false, IDLE + 10, IDLE, DEEP) == UINT32_MAX);
+	CHECK(off_wrist_step(&s, &awake_input, IDLE + 10) == OFF_WRIST_ACTIVE);
+	CHECK(off_wrist_next_ms(&s, &awake_input, IDLE + 10) == UINT32_MAX);
 	CHECK(asleep(&s, 2 * IDLE) == OFF_WRIST_ACTIVE);
 	CHECK(asleep(&s, 2 * IDLE + 10) == OFF_WRIST_IDLE);
 
 	off_wrist_init(&s, 0);
-	CHECK(off_wrist_step(&s, false, false, false, DEEP, IDLE, DEEP) == OFF_WRIST_ACTIVE);
-	CHECK(off_wrist_next_ms(&s, false, false, false, DEEP, IDLE, DEEP) == UINT32_MAX);
+	CHECK(off_wrist_step(&s, &disabled_input, DEEP) == OFF_WRIST_ACTIVE);
+	CHECK(off_wrist_next_ms(&s, &disabled_input, DEEP) == UINT32_MAX);
 	/* Turned on, it starts from when it was last off. */
 	CHECK(asleep(&s, DEEP + 1) == OFF_WRIST_ACTIVE);
 	CHECK(next(&s, DEEP + 1) == IDLE - 1);
 
 	/* Shorter timeouts, as the console sets them. */
 	off_wrist_init(&s, 0);
-	CHECK(off_wrist_step(&s, true, false, false, 1000, 1000, 3000) == OFF_WRIST_IDLE);
-	CHECK(off_wrist_next_ms(&s, true, false, false, 1000, 1000, 3000) == 2000);
-	CHECK(off_wrist_step(&s, true, false, false, 3000, 1000, 3000) == OFF_WRIST_DEEP);
+	CHECK(off_wrist_step(&s, &short_input, 1000) == OFF_WRIST_IDLE);
+	CHECK(off_wrist_next_ms(&s, &short_input, 1000) == 2000);
+	CHECK(off_wrist_step(&s, &short_input, 3000) == OFF_WRIST_DEEP);
 }
 
 static enum off_wrist_state charging(struct off_wrist *wrist, uint32_t now)
 {
-	return off_wrist_step(wrist, true, false, true, now, IDLE, DEEP);
+	return off_wrist_step(wrist, &charging_input, now);
 }
 
 static uint32_t charging_next(const struct off_wrist *wrist, uint32_t now)
 {
-	return off_wrist_next_ms(wrist, true, false, true, now, IDLE, DEEP);
+	return off_wrist_next_ms(wrist, &charging_input, now);
 }
 
 /* Asleep on the charger it is idle at once and deep a while later. */
@@ -126,20 +157,20 @@ static void charger(void)
 	CHECK(off_wrist_wake_worn(&wrist, "key", 1400));
 
 	/* In use it is active, and the time to deep starts over after. */
-	CHECK(off_wrist_step(&wrist, true, true, true, 2000, IDLE, DEEP) == OFF_WRIST_ACTIVE);
-	CHECK(off_wrist_next_ms(&wrist, true, true, true, 2000, IDLE, DEEP) == UINT32_MAX);
+	CHECK(off_wrist_step(&wrist, &awake_charging_input, 2000) == OFF_WRIST_ACTIVE);
+	CHECK(off_wrist_next_ms(&wrist, &awake_charging_input, 2000) == UINT32_MAX);
 	CHECK(charging_next(&wrist, 2001) == 1);
 	CHECK(charging(&wrist, 2010) == OFF_WRIST_IDLE);
 	CHECK(charging_next(&wrist, 2010) == OFF_WRIST_CHARGE_MS - 10);
 
 	/* Turned off, the charger does nothing either. */
-	CHECK(off_wrist_step(&wrist, false, false, true, 3000, IDLE, DEEP) == OFF_WRIST_ACTIVE);
+	CHECK(off_wrist_step(&wrist, &disabled_charging_input, 3000) == OFF_WRIST_ACTIVE);
 
 	/* A deep time shorter than that is used. */
 	off_wrist_init(&wrist, 0);
-	CHECK(off_wrist_step(&wrist, true, false, true, 0, 1000, 2000) == OFF_WRIST_IDLE);
-	CHECK(off_wrist_next_ms(&wrist, true, false, true, 0, 1000, 2000) == 2000);
-	CHECK(off_wrist_step(&wrist, true, false, true, 2000, 1000, 2000) == OFF_WRIST_DEEP);
+	CHECK(off_wrist_step(&wrist, &short_charging_input, 0) == OFF_WRIST_IDLE);
+	CHECK(off_wrist_next_ms(&wrist, &short_charging_input, 0) == 2000);
+	CHECK(off_wrist_step(&wrist, &short_charging_input, 2000) == OFF_WRIST_DEEP);
 }
 
 /* Off the charger it is active at once, and what the wear sensor read
@@ -331,16 +362,13 @@ static void wear(void)
 	/* Off the wrist while awake: idle once asleep past the debounce. */
 	off_wrist_init(&s, 0);
 	off_wrist_hw(&s, 0, 0);
-	CHECK(off_wrist_step(&s, true, true, false, OFF_WRIST_HW_MS, IDLE, DEEP) ==
-	      OFF_WRIST_ACTIVE);
+	CHECK(off_wrist_step(&s, &awake_input, OFF_WRIST_HW_MS) == OFF_WRIST_ACTIVE);
 	CHECK(asleep(&s, OFF_WRIST_HW_MS + 1) == OFF_WRIST_IDLE);
 	/* Not enabled: the sensor is ignored. */
 	off_wrist_init(&s, 0);
 	off_wrist_hw(&s, 0, 0);
-	CHECK(off_wrist_step(&s, false, false, false, OFF_WRIST_HW_MS, IDLE, DEEP) ==
-	      OFF_WRIST_ACTIVE);
-	CHECK(off_wrist_next_ms(&s, false, false, false, OFF_WRIST_HW_MS, IDLE, DEEP) ==
-	      UINT32_MAX);
+	CHECK(off_wrist_step(&s, &disabled_input, OFF_WRIST_HW_MS) == OFF_WRIST_ACTIVE);
+	CHECK(off_wrist_next_ms(&s, &disabled_input, OFF_WRIST_HW_MS) == UINT32_MAX);
 }
 
 /* A cause fed in with a clock a little ahead of the pass's is no
@@ -464,10 +492,10 @@ static void no_contact(void)
 	/* A shorter idle time than the hint's is kept. */
 	off_wrist_init(&s, 0);
 	off_wrist_no_contact(&s, 0);
-	CHECK(off_wrist_step(&s, true, false, false, 1000, 1000, 3000) == OFF_WRIST_IDLE);
+	CHECK(off_wrist_step(&s, &short_input, 1000) == OFF_WRIST_IDLE);
 	/* Awake, the hint is dropped. */
 	off_wrist_no_contact(&s, 5000);
-	CHECK(off_wrist_step(&s, true, true, false, 5000, IDLE, DEEP) == OFF_WRIST_ACTIVE);
+	CHECK(off_wrist_step(&s, &awake_input, 5000) == OFF_WRIST_ACTIVE);
 	CHECK(asleep(&s, 6000) == OFF_WRIST_ACTIVE);
 	/* Worn by the wear sensor, it is overruled. */
 	off_wrist_hw(&s, 1, 7000);
@@ -482,7 +510,7 @@ static void disabled_deep(void)
 	struct off_wrist s;
 	off_wrist_init(&s, 0);
 	CHECK(asleep(&s, DEEP) == OFF_WRIST_DEEP);
-	CHECK(off_wrist_step(&s, false, false, false, DEEP + 10, IDLE, DEEP) == OFF_WRIST_ACTIVE);
+	CHECK(off_wrist_step(&s, &disabled_input, DEEP + 10) == OFF_WRIST_ACTIVE);
 	CHECK(asleep(&s, DEEP + 20) == OFF_WRIST_ACTIVE);
 	CHECK(next(&s, DEEP + 20) == IDLE - 10);
 }
@@ -492,14 +520,17 @@ static void inverted(void)
 {
 	struct off_wrist s;
 	off_wrist_init(&s, 0);
-	CHECK(off_wrist_next_ms(&s, true, false, false, 0, 600000, 60000) == 600000);
-	CHECK(off_wrist_step(&s, true, false, false, 60000, 600000, 60000) == OFF_WRIST_ACTIVE);
-	CHECK(off_wrist_step(&s, true, false, false, 600000, 600000, 60000) == OFF_WRIST_DEEP);
-	CHECK(off_wrist_next_ms(&s, true, false, false, 600000, 600000, 60000) == UINT32_MAX);
+	CHECK(off_wrist_next_ms(&s, &late_idle_input, 0) == 600000);
+	CHECK(off_wrist_step(&s, &late_idle_input, 60000) == OFF_WRIST_ACTIVE);
+	CHECK(off_wrist_step(&s, &late_idle_input, 600000) == OFF_WRIST_DEEP);
+	CHECK(off_wrist_next_ms(&s, &late_idle_input, 600000) == UINT32_MAX);
 	/* Idle already, deep comes at once. */
 	off_wrist_init(&s, 0);
-	CHECK(off_wrist_step(&s, true, false, false, 1000, 1000, 3000) == OFF_WRIST_IDLE);
-	CHECK(off_wrist_next_ms(&s, true, false, false, 1000, 2000, 500) == 1000);
+	CHECK(off_wrist_step(&s, &short_input, 1000) == OFF_WRIST_IDLE);
+	CHECK(off_wrist_next_ms(&s,
+				&(const struct off_wrist_input){
+					.enabled = true, .idle_ms = 2000, .deep_ms = 500 },
+				1000) == 1000);
 }
 
 /* A workout can be still for a long time, but not for good. */

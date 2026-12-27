@@ -291,15 +291,24 @@ static const char *wrist_held(void)
 						      NULL;
 }
 
+static struct off_wrist_input wrist_input(void)
+{
+	return (struct off_wrist_input){ .enabled = setting_get(SETTING_OFF_WRIST),
+					 .awake = wrist_awake(),
+					 .charging = batt_has_cable(),
+					 .idle_ms = wrist_idle_ms,
+					 .deep_ms = wrist_deep_ms };
+}
+
 static enum off_wrist_state wrist_step(uint32_t now)
 {
-	bool cable = batt_has_cable(), unplugged = wrist.charging && !cable;
+	const struct off_wrist_input input = wrist_input();
+	bool unplugged = wrist.charging && !input.charging;
 	wrist.steps_held = have_hub && hub_holds_steps();
 	wrist.no_sensor = !wrist_sensed();
 	wrist.usb_host = usb_has_host();
 	wrist.workout = workout_running();
-	off_wrist_step(&wrist, setting_get(SETTING_OFF_WRIST), wrist_awake(), cable, now,
-		       wrist_idle_ms, wrist_deep_ms);
+	off_wrist_step(&wrist, &input, now);
 	if (off_wrist_ask_steps(&wrist))
 		hub_flush_steps();
 	const char *held = wrist_held();
@@ -319,8 +328,8 @@ uint32_t power_off_wrist_next_ms(uint32_t now)
 {
 	if (wrist_forced != OFF_WRIST_AUTO)
 		return UINT32_MAX;
-	return off_wrist_next_ms(&wrist, setting_get(SETTING_OFF_WRIST), wrist_awake(),
-				 batt_has_cable(), now, wrist_idle_ms, wrist_deep_ms);
+	const struct off_wrist_input input = wrist_input();
+	return off_wrist_next_ms(&wrist, &input, now);
 }
 
 void power_off_wrist_status(say_fn say)
@@ -370,18 +379,23 @@ void power_set_charger_aod_ms(uint32_t limit_ms)
 
 static bool aod_wanted(bool nightstand)
 {
-	return power_policy_aod(nightstand,
-				setting_get(SETTING_NIGHTSTAND_AOD) && !charger_aod.expired,
-				setting_get(SETTING_AOD),
-				power_off_wrist_state() >= OFF_WRIST_IDLE || cinema);
+	return power_policy_aod(&(const struct aod_input){
+		.nightstand = nightstand,
+		.nightstand_aod = setting_get(SETTING_NIGHTSTAND_AOD) && !charger_aod.expired,
+		.aod = setting_get(SETTING_AOD),
+		.suppressed = power_off_wrist_state() >= OFF_WRIST_IDLE || cinema,
+	});
 }
 
 static enum screen_state screen_wanted(uint32_t now)
 {
 	if (!have_ui || lent)
 		return SCREEN_OFF;
-	return power_policy_screen(aod_wanted(power_is_nightstand()),
-				   power_policy_peeking(&policy, now), policy.peek_light);
+	return power_policy_screen(&(const struct screen_input){
+		.aod = aod_wanted(power_is_nightstand()),
+		.peeking = power_policy_peeking(&policy, now),
+		.peek_light = policy.peek_light,
+	});
 }
 
 void power_fade_in(uint32_t ms)
@@ -695,7 +709,10 @@ enum power_change power_update(uint32_t *now_p)
 	}
 	policy.sleep_request = policy.wake_request = false;
 	wake_cause = NULL;
-	charger_aod_step(&charger_aod, policy.awake, batt_has_cable(), now, charger_aod_ms());
+	charger_aod_step(&charger_aod,
+			 &(const struct charger_aod_input){ .awake = policy.awake,
+							    .cable = batt_has_cable() },
+			 now, charger_aod_ms());
 	/* Asleep on the charger the nightstand setting picked; once off the
 	 * charger the normal one applies, either way. The picture stays off
 	 * until the face is drawn, or the last screen would flash up. */

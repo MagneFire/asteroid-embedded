@@ -218,69 +218,73 @@ bool off_wrist_is_held_by_workout(const struct off_wrist *wrist)
 /* Only activity brings the state down, so a still time past the clock's
  * wrap does not end a deep one. A deep time before the idle one is the
  * idle one. */
-enum off_wrist_state off_wrist_step(struct off_wrist *s, bool enabled, bool awake, bool charging,
-				    uint32_t now, uint32_t idle_ms, uint32_t deep_ms)
+enum off_wrist_state off_wrist_step(struct off_wrist *wrist, const struct off_wrist_input *input,
+				    uint32_t now)
 {
-	charger_edge(s, charging, now);
-	workout_step(s, now);
-	if (!enabled || awake || (s->no_sensor && !charging) || off_wrist_is_held_by_workout(s)) {
-		s->charge_since = now;
-		activate(s, now);
-		return s->state;
+	uint32_t idle_ms = input->idle_ms, deep_ms = input->deep_ms;
+	charger_edge(wrist, input->charging, now);
+	workout_step(wrist, now);
+	if (!input->enabled || input->awake || (wrist->no_sensor && !input->charging) ||
+	    off_wrist_is_held_by_workout(wrist)) {
+		wrist->charge_since = now;
+		activate(wrist, now);
+		return wrist->state;
 	}
-	if (charging)
-		return charger_step(s, now, deep_ms);
+	if (input->charging)
+		return charger_step(wrist, now, deep_ms);
 	if (deep_ms < idle_ms)
 		deep_ms = idle_ms;
-	uint32_t still = since(s->still_since, now);
+	uint32_t still = since(wrist->still_since, now);
 	enum off_wrist_state want;
-	if (s->sensor_worn == 1) {
+	if (wrist->sensor_worn == 1) {
 		want = still >= deep_ms ? OFF_WRIST_IDLE : OFF_WRIST_ACTIVE;
 	} else {
-		want = still >= deep_ms                ? OFF_WRIST_DEEP :
-		       still >= idle_after(s, idle_ms) ? OFF_WRIST_IDLE :
-							 OFF_WRIST_ACTIVE;
-		if (want < OFF_WRIST_IDLE && off_wrist_is_hw_off(s, now))
+		want = still >= deep_ms                    ? OFF_WRIST_DEEP :
+		       still >= idle_after(wrist, idle_ms) ? OFF_WRIST_IDLE :
+							     OFF_WRIST_ACTIVE;
+		if (want < OFF_WRIST_IDLE && off_wrist_is_hw_off(wrist, now))
 			want = OFF_WRIST_IDLE;
 	}
-	if (want > s->state && steps_known(s, now)) {
-		if (s->state == OFF_WRIST_ACTIVE) {
-			s->cause = off_cause(s, still, idle_ms);
-			s->idle_since = now;
+	if (want > wrist->state && steps_known(wrist, now)) {
+		if (wrist->state == OFF_WRIST_ACTIVE) {
+			wrist->cause = off_cause(wrist, still, idle_ms);
+			wrist->idle_since = now;
 		}
-		s->state = want;
+		wrist->state = want;
 	}
-	if (s->steps_held && !steps_asked(s, now) &&
-	    state_next_ms(s, now, idle_ms, deep_ms) <= OFF_WRIST_STEPS_MS) {
-		s->ask_steps = s->steps_asked = true;
-		s->steps_asked_t = now;
+	if (wrist->steps_held && !steps_asked(wrist, now) &&
+	    state_next_ms(wrist, now, idle_ms, deep_ms) <= OFF_WRIST_STEPS_MS) {
+		wrist->ask_steps = wrist->steps_asked = true;
+		wrist->steps_asked_t = now;
 	}
-	return s->state;
+	return wrist->state;
 }
 
-uint32_t off_wrist_next_ms(const struct off_wrist *s, bool enabled, bool awake, bool charging,
-			   uint32_t now, uint32_t idle_ms, uint32_t deep_ms)
+uint32_t off_wrist_next_ms(const struct off_wrist *wrist, const struct off_wrist_input *input,
+			   uint32_t now)
 {
-	if (!enabled || awake)
+	uint32_t idle_ms = input->idle_ms, deep_ms = input->deep_ms;
+	if (!input->enabled || input->awake)
 		return UINT32_MAX;
-	if (charging != s->charging || (charging && s->state == OFF_WRIST_ACTIVE))
+	if (input->charging != wrist->charging ||
+	    (input->charging && wrist->state == OFF_WRIST_ACTIVE))
 		return 1;
-	if (charging)
-		return s->state == OFF_WRIST_DEEP || s->usb_host ?
+	if (input->charging)
+		return wrist->state == OFF_WRIST_DEEP || wrist->usb_host ?
 			       UINT32_MAX :
-			       left(s->charge_since, charge_deep(deep_ms), now);
-	if (s->no_sensor)
+			       left(wrist->charge_since, charge_deep(deep_ms), now);
+	if (wrist->no_sensor)
 		return UINT32_MAX;
-	if (off_wrist_is_held_by_workout(s))
-		return left(s->workout_since, OFF_WRIST_WORKOUT_MS, now);
-	uint32_t next = state_next_ms(s, now, idle_ms, deep_ms < idle_ms ? idle_ms : deep_ms);
-	if (!s->steps_held || next == UINT32_MAX)
+	if (off_wrist_is_held_by_workout(wrist))
+		return left(wrist->workout_since, OFF_WRIST_WORKOUT_MS, now);
+	uint32_t next = state_next_ms(wrist, now, idle_ms, deep_ms < idle_ms ? idle_ms : deep_ms);
+	if (!wrist->steps_held || next == UINT32_MAX)
 		return next;
 	uint32_t wait = 1;
-	if (steps_asked(s, now)) {
-		wait = left(s->steps_asked_t, 2 * OFF_WRIST_STEPS_MS, now);
+	if (steps_asked(wrist, now)) {
+		wait = left(wrist->steps_asked_t, 2 * OFF_WRIST_STEPS_MS, now);
 		if (next < wait) {
-			uint32_t answer = left(s->steps_asked_t, OFF_WRIST_STEPS_MS, now);
+			uint32_t answer = left(wrist->steps_asked_t, OFF_WRIST_STEPS_MS, now);
 			return next > answer ? next : answer;
 		}
 	}

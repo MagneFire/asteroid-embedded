@@ -543,9 +543,11 @@ void app_touch(uint32_t now)
 		}
 		if (t.event == TOUCH_DOWN)
 			power_off_wrist_activity("touch", now);
-		enum touch_use use = power_policy_touch(&wake_touch, power_awake(),
-							is_tap_to_wake_enabled(),
-							t.event == TOUCH_DOWN, t.event == TOUCH_UP);
+		const struct touch_input input = { .awake = power_awake(),
+						   .tap_wakes = is_tap_to_wake_enabled(),
+						   .down = t.event == TOUCH_DOWN,
+						   .up = t.event == TOUCH_UP };
+		enum touch_use use = power_policy_touch(&wake_touch, &input);
 		if (use == TOUCH_WAKE) {
 			if (palm)
 				wake_touch = false;
@@ -637,7 +639,8 @@ void app_cable(uint32_t now)
 		log_printf(plugged ? "usb: cable seen again\n" : "usb: cable plugged in\n");
 		usb_cable(batt_is_on_usb(), true);
 	}
-	if (power_policy_cable(&plugged, irq, cable)) {
+	if (power_policy_cable(&plugged,
+			       &(const struct cable_input){ .irq = irq, .cable = cable })) {
 		power_off_wrist_activity("cable", now);
 		power_charger_plugged(now);
 	}
@@ -658,9 +661,11 @@ static void key_pressed(uint32_t now)
 void app_key(uint32_t now, bool irq, uint32_t edge_ms)
 {
 	/* The pass can have begun long before the key is read. */
-	bool down = power_key_is_down();
+	const struct key_input input = {
+		.down = power_key_is_down(), .irq = irq, .awake = power_awake(), .edge_ms = edge_ms
+	};
 	uint32_t read_ms = time_ms();
-	switch (power_policy_key(&key_state, down, irq, edge_ms, power_awake(), read_ms)) {
+	switch (power_policy_key(&key_state, &input, read_ms)) {
 	case KEY_NONE:
 		break;
 	case KEY_PRESS:

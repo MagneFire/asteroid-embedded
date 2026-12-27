@@ -138,13 +138,17 @@ static void charger(void)
 static void cable(void)
 {
 	bool plugged = false;
-	CHECK(!power_policy_cable(&plugged, false, false));
-	CHECK(power_policy_cable(&plugged, true, true));
-	CHECK(!power_policy_cable(&plugged, false, true));
-	CHECK(!power_policy_cable(&plugged, true, true));
-	CHECK(!power_policy_cable(&plugged, true, true));
-	CHECK(!power_policy_cable(&plugged, true, false));
-	CHECK(power_policy_cable(&plugged, true, true));
+	CHECK(!power_policy_cable(&plugged, &(const struct cable_input){ 0 }));
+	CHECK(power_policy_cable(&plugged,
+				 &(const struct cable_input){ .irq = true, .cable = true }));
+	CHECK(!power_policy_cable(&plugged, &(const struct cable_input){ .cable = true }));
+	CHECK(!power_policy_cable(&plugged,
+				  &(const struct cable_input){ .irq = true, .cable = true }));
+	CHECK(!power_policy_cable(&plugged,
+				  &(const struct cable_input){ .irq = true, .cable = true }));
+	CHECK(!power_policy_cable(&plugged, &(const struct cable_input){ .irq = true }));
+	CHECK(power_policy_cable(&plugged,
+				 &(const struct cable_input){ .irq = true, .cable = true }));
 }
 
 static void attached(void)
@@ -164,9 +168,26 @@ static void aod(void)
 {
 	for (int m = 0; m < 16; m++) {
 		bool ns = m & 1, ns_aod = m & 2, normal = m & 4, suppressed = m & 8;
-		CHECK(power_policy_aod(ns, ns_aod, normal, suppressed) ==
-		      (ns ? ns_aod : normal && !suppressed));
+		struct aod_input input = { .nightstand = ns,
+					   .nightstand_aod = ns_aod,
+					   .aod = normal,
+					   .suppressed = suppressed };
+		CHECK(power_policy_aod(&input) == (ns ? ns_aod : normal && !suppressed));
 	}
+}
+
+static enum screen_state asleep_screen(const struct aod_input *input)
+{
+	struct screen_input screen = { .aod = power_policy_aod(input) };
+	return power_policy_screen(&screen);
+}
+
+static enum screen_state peek_screen(struct power_policy *policy, bool aod, uint32_t now)
+{
+	struct screen_input screen = { .aod = aod,
+				       .peeking = power_policy_peeking(policy, now),
+				       .peek_light = policy->peek_light };
+	return power_policy_screen(&screen);
 }
 
 /* Asleep on the charger, then off it, for each pair of settings: what
@@ -178,54 +199,60 @@ static void unplug(void)
 		enum screen_state ambient = ns_aod ? SCREEN_AMBIENT : SCREEN_OFF;
 		struct nightstand n = { 0 };
 		nightstand_step(&n, true, 0, 5000);
-		CHECK(power_policy_screen(power_policy_aod(true, ns_aod, normal, false), false,
-					  false) == ambient);
+		CHECK(asleep_screen(&(const struct aod_input){ .nightstand = true,
+							       .nightstand_aod = ns_aod,
+							       .aod = normal }) == ambient);
 		bool attached = nightstand_step(&n, false, 1000, 5000);
-		CHECK(power_policy_screen(power_policy_aod(attached, ns_aod, normal, false), false,
-					  false) == ambient);
+		CHECK(asleep_screen(&(const struct aod_input){ .nightstand = attached,
+							       .nightstand_aod = ns_aod,
+							       .aod = normal }) == ambient);
 		CHECK(nightstand_next_ms(&n, 1000, 5000) == 5000);
 		attached = nightstand_step(&n, false, 6000, 5000);
 		CHECK(!attached);
-		CHECK(power_policy_screen(power_policy_aod(attached, ns_aod, normal, false), false,
-					  false) == (normal ? SCREEN_AMBIENT : SCREEN_OFF));
+		CHECK(asleep_screen(&(const struct aod_input){
+			      .nightstand = attached, .nightstand_aod = ns_aod, .aod = normal }) ==
+		      (normal ? SCREEN_AMBIENT : SCREEN_OFF));
 	}
 }
 
 static enum screen_state charger_screen(const struct charger_aod *limit, bool attached, bool normal)
 {
-	return power_policy_screen(power_policy_aod(attached, !limit->expired, normal, false),
-				   false, false);
+	return asleep_screen(&(const struct aod_input){
+		.nightstand = attached, .nightstand_aod = !limit->expired, .aod = normal });
 }
+
+static const struct charger_aod_input off_cable, on_cable = { .cable = true },
+						 awake_on_cable = { .awake = true, .cable = true };
 
 /* The face goes off after the limit, and only waking or a new plug-in
  * brings it back. */
 static void charger_limit(void)
 {
 	struct charger_aod limit = { 0 };
-	charger_aod_step(&limit, true, true, 0, CHARGER_AOD_MS);
+	charger_aod_step(&limit, &awake_on_cable, 0, CHARGER_AOD_MS);
 	CHECK(charger_aod_next_ms(&limit, 0, CHARGER_AOD_MS) == UINT32_MAX);
 	/* The time awake on the cable does not count. */
-	charger_aod_step(&limit, false, true, 60000, CHARGER_AOD_MS);
+	charger_aod_step(&limit, &on_cable, 60000, CHARGER_AOD_MS);
 	CHECK(charger_aod_next_ms(&limit, 60000, CHARGER_AOD_MS) == CHARGER_AOD_MS);
-	charger_aod_step(&limit, false, true, 60000 + CHARGER_AOD_MS - 1, CHARGER_AOD_MS);
+	charger_aod_step(&limit, &on_cable, 60000 + CHARGER_AOD_MS - 1, CHARGER_AOD_MS);
 	CHECK(charger_screen(&limit, true, false) == SCREEN_AMBIENT);
 	CHECK(charger_aod_next_ms(&limit, 60000 + CHARGER_AOD_MS - 1, CHARGER_AOD_MS) == 1);
-	charger_aod_step(&limit, false, true, 60000 + CHARGER_AOD_MS, CHARGER_AOD_MS);
+	charger_aod_step(&limit, &on_cable, 60000 + CHARGER_AOD_MS, CHARGER_AOD_MS);
 	CHECK(charger_screen(&limit, true, false) == SCREEN_OFF);
 	CHECK(charger_aod_next_ms(&limit, 60000 + CHARGER_AOD_MS, CHARGER_AOD_MS) == UINT32_MAX);
 	/* It stays expired when the clock wraps. */
-	charger_aod_step(&limit, false, true, 60000, CHARGER_AOD_MS);
-	charger_aod_step(&limit, false, true, 60001, CHARGER_AOD_MS);
+	charger_aod_step(&limit, &on_cable, 60000, CHARGER_AOD_MS);
+	charger_aod_step(&limit, &on_cable, 60001, CHARGER_AOD_MS);
 	CHECK(limit.expired);
 	/* Waking starts it over. */
-	charger_aod_step(&limit, true, true, 70000, CHARGER_AOD_MS);
+	charger_aod_step(&limit, &awake_on_cable, 70000, CHARGER_AOD_MS);
 	CHECK(!limit.expired);
-	charger_aod_step(&limit, false, true, 80000, CHARGER_AOD_MS);
+	charger_aod_step(&limit, &on_cable, 80000, CHARGER_AOD_MS);
 	CHECK(charger_aod_next_ms(&limit, 80000, CHARGER_AOD_MS) == CHARGER_AOD_MS);
 	/* So does a wake in the middle of it. */
-	charger_aod_step(&limit, true, true, 90000, CHARGER_AOD_MS);
+	charger_aod_step(&limit, &awake_on_cable, 90000, CHARGER_AOD_MS);
 	CHECK(charger_aod_next_ms(&limit, 90000, CHARGER_AOD_MS) == UINT32_MAX);
-	charger_aod_step(&limit, false, true, 100000, CHARGER_AOD_MS);
+	charger_aod_step(&limit, &on_cable, 100000, CHARGER_AOD_MS);
 	CHECK(charger_aod_next_ms(&limit, 100000, CHARGER_AOD_MS) == CHARGER_AOD_MS);
 }
 
@@ -233,30 +260,30 @@ static void charger_limit(void)
 static void charger_limit_plugged(void)
 {
 	struct charger_aod limit = { 0 };
-	charger_aod_step(&limit, false, false, 0, 1000);
-	charger_aod_step(&limit, false, false, 5000, 1000);
+	charger_aod_step(&limit, &off_cable, 0, 1000);
+	charger_aod_step(&limit, &off_cable, 5000, 1000);
 	CHECK(!limit.expired && charger_aod_next_ms(&limit, 5000, 1000) == UINT32_MAX);
-	charger_aod_step(&limit, false, true, 6000, 1000);
+	charger_aod_step(&limit, &on_cable, 6000, 1000);
 	CHECK(charger_aod_next_ms(&limit, 6000, 1000) == 1000);
 	/* Removed before the end it stops, and the next one gets all of it. */
-	charger_aod_step(&limit, false, false, 6500, 1000);
+	charger_aod_step(&limit, &off_cable, 6500, 1000);
 	CHECK(charger_aod_next_ms(&limit, 6500, 1000) == UINT32_MAX);
-	charger_aod_step(&limit, false, false, 9000, 1000);
+	charger_aod_step(&limit, &off_cable, 9000, 1000);
 	CHECK(!limit.expired);
-	charger_aod_step(&limit, false, true, 10000, 1000);
+	charger_aod_step(&limit, &on_cable, 10000, 1000);
 	CHECK(charger_aod_next_ms(&limit, 10000, 1000) == 1000);
-	charger_aod_step(&limit, false, true, 11000, 1000);
+	charger_aod_step(&limit, &on_cable, 11000, 1000);
 	CHECK(limit.expired);
-	charger_aod_step(&limit, false, false, 12000, 1000);
+	charger_aod_step(&limit, &off_cable, 12000, 1000);
 	CHECK(limit.expired);
-	charger_aod_step(&limit, false, true, 13000, 1000);
+	charger_aod_step(&limit, &on_cable, 13000, 1000);
 	CHECK(!limit.expired && charger_aod_next_ms(&limit, 13000, 1000) == 1000);
 	/* Across the wrap of the clock. */
 	struct charger_aod wrapped = { 0 };
-	charger_aod_step(&wrapped, false, true, UINT32_MAX - 99, 1000);
-	charger_aod_step(&wrapped, false, true, 899, 1000);
+	charger_aod_step(&wrapped, &on_cable, UINT32_MAX - 99, 1000);
+	charger_aod_step(&wrapped, &on_cable, 899, 1000);
 	CHECK(!wrapped.expired && charger_aod_next_ms(&wrapped, 899, 1000) == 1);
-	charger_aod_step(&wrapped, false, true, 900, 1000);
+	charger_aod_step(&wrapped, &on_cable, 900, 1000);
 	CHECK(wrapped.expired);
 }
 
@@ -266,7 +293,7 @@ static void charger_no_limit(void)
 	struct charger_aod limit = { 0 };
 	for (uint32_t hour = 0; hour < 72; hour++) {
 		uint32_t now = hour * 3600 * 1000;
-		charger_aod_step(&limit, false, true, now, UINT32_MAX);
+		charger_aod_step(&limit, &on_cable, now, UINT32_MAX);
 		CHECK(charger_screen(&limit, true, false) == SCREEN_AMBIENT);
 		CHECK(charger_aod_next_ms(&limit, now, UINT32_MAX) == UINT32_MAX);
 	}
@@ -280,16 +307,16 @@ static void charger_limit_unplug(void)
 		struct nightstand stand = { 0 };
 		struct charger_aod limit = { 0 };
 		nightstand_step(&stand, true, 0, 5000);
-		charger_aod_step(&limit, false, true, 0, 1000);
-		charger_aod_step(&limit, false, true, 1000, 1000);
+		charger_aod_step(&limit, &on_cable, 0, 1000);
+		charger_aod_step(&limit, &on_cable, 1000, 1000);
 		for (uint32_t now = 2000; now < 7000; now += 500) {
 			bool attached = nightstand_step(&stand, false, now, 5000);
-			charger_aod_step(&limit, false, false, now, 1000);
+			charger_aod_step(&limit, &off_cable, now, 1000);
 			CHECK(attached);
 			CHECK(charger_screen(&limit, attached, normal) == SCREEN_OFF);
 		}
 		bool attached = nightstand_step(&stand, false, 7000, 5000);
-		charger_aod_step(&limit, false, false, 7000, 1000);
+		charger_aod_step(&limit, &off_cable, 7000, 1000);
 		CHECK(charger_screen(&limit, attached, normal) ==
 		      (normal ? SCREEN_AMBIENT : SCREEN_OFF));
 	}
@@ -302,29 +329,23 @@ static void light(void)
 	struct power_policy p = { 0 };
 	for (int aod = 0; aod < 2; aod++) {
 		enum screen_state rest = aod ? SCREEN_AMBIENT : SCREEN_OFF;
-		CHECK(power_policy_screen(aod, power_policy_peeking(&p, 0), p.peek_light) == rest);
+		CHECK(peek_screen(&p, aod, 0) == rest);
 		power_policy_peek(&p, 1000, true);
-		CHECK(power_policy_screen(aod, power_policy_peeking(&p, 1000), p.peek_light) ==
-		      SCREEN_LIT);
-		CHECK(power_policy_screen(aod, power_policy_peeking(&p, 1000 + PEEK_MS - 1),
-					  p.peek_light) == SCREEN_LIT);
-		CHECK(power_policy_screen(aod, power_policy_peeking(&p, 1000 + PEEK_MS),
-					  p.peek_light) == rest);
+		CHECK(peek_screen(&p, aod, 1000) == SCREEN_LIT);
+		CHECK(peek_screen(&p, aod, 1000 + PEEK_MS - 1) == SCREEN_LIT);
+		CHECK(peek_screen(&p, aod, 1000 + PEEK_MS) == rest);
 	}
 	/* The newest peek decides what shows, and starts the time over. */
 	power_policy_peek(&p, 20000, true);
 	power_policy_peek(&p, 21000, false);
-	CHECK(power_policy_screen(false, power_policy_peeking(&p, 21000), p.peek_light) ==
-	      SCREEN_AMBIENT);
+	CHECK(peek_screen(&p, false, 21000) == SCREEN_AMBIENT);
 	power_policy_peek(&p, 22000, true);
-	CHECK(power_policy_screen(false, power_policy_peeking(&p, 22000 + PEEK_MS - 1),
-				  p.peek_light) == SCREEN_LIT);
+	CHECK(peek_screen(&p, false, 22000 + PEEK_MS - 1) == SCREEN_LIT);
 	/* Waking ends it. */
 	p.awake = true;
 	power_policy_woke(&p, 23000);
 	p.awake = false;
-	CHECK(power_policy_screen(false, power_policy_peeking(&p, 23001), p.peek_light) ==
-	      SCREEN_OFF);
+	CHECK(peek_screen(&p, false, 23001) == SCREEN_OFF);
 	/* Awake it is ignored. */
 	p.awake = true;
 	power_policy_peek(&p, 24000, true);
@@ -335,21 +356,40 @@ static void touches(void)
 {
 	bool held = false;
 	/* A tap on the sleeping watch wakes it, none of it reaches the UI. */
-	CHECK(power_policy_touch(&held, false, true, true, false) == TOUCH_WAKE && held);
-	CHECK(power_policy_touch(&held, true, true, false, false) == TOUCH_DROP && held);
-	CHECK(power_policy_touch(&held, true, true, false, true) == TOUCH_DROP && !held);
-	CHECK(power_policy_touch(&held, true, true, true, false) == TOUCH_USE);
+	CHECK(power_policy_touch(&held,
+				 &(const struct touch_input){ .tap_wakes = true, .down = true }) ==
+		      TOUCH_WAKE &&
+	      held);
+	CHECK(power_policy_touch(&held,
+				 &(const struct touch_input){ .awake = true, .tap_wakes = true }) ==
+		      TOUCH_DROP &&
+	      held);
+	CHECK(power_policy_touch(&held, &(const struct touch_input){ .awake = true,
+								     .tap_wakes = true,
+								     .up = true }) == TOUCH_DROP &&
+	      !held);
+	CHECK(power_policy_touch(&held, &(const struct touch_input){ .awake = true,
+								     .tap_wakes = true,
+								     .down = true }) == TOUCH_USE);
 	/* Lifted before the wake finished. */
-	CHECK(power_policy_touch(&held, false, true, true, false) == TOUCH_WAKE);
-	CHECK(power_policy_touch(&held, false, true, false, true) == TOUCH_DROP && !held);
+	CHECK(power_policy_touch(&held, &(const struct touch_input){ .tap_wakes = true,
+								     .down = true }) == TOUCH_WAKE);
+	CHECK(power_policy_touch(&held, &(const struct touch_input){ .tap_wakes = true,
+								     .up = true }) == TOUCH_DROP &&
+	      !held);
 	/* With tap to wake off nothing happens. */
-	CHECK(power_policy_touch(&held, false, false, true, false) == TOUCH_DROP && !held);
+	CHECK(power_policy_touch(&held, &(const struct touch_input){ .down = true }) ==
+		      TOUCH_DROP &&
+	      !held);
 }
 
 /* The interrupt comes as the key is read. */
 static enum key_action key_at(struct key_state *state, bool key, bool irq, bool awake, uint32_t now)
 {
-	return power_policy_key(state, key, irq, now, awake, now);
+	return power_policy_key(state,
+				&(const struct key_input){
+					.down = key, .irq = irq, .awake = awake, .edge_ms = now },
+				now);
 }
 
 static void keys(void)
@@ -443,18 +483,27 @@ static void key_edges(void)
 	CHECK(key_at(&state, true, true, true, 1000) == KEY_NONE);
 	CHECK(key_at(&state, false, false, true, 1100) == KEY_PRESS);
 	/* The release's own interrupt, only seen 300 ms later. */
-	CHECK(power_policy_key(&state, false, true, 1105, false, 1400) == KEY_NONE);
-	CHECK(power_policy_key(&state, false, true, 1095, false, 1500) == KEY_NONE);
+	CHECK(power_policy_key(&state, &(const struct key_input){ .irq = true, .edge_ms = 1105 },
+			       1400) == KEY_NONE);
+	CHECK(power_policy_key(&state, &(const struct key_input){ .irq = true, .edge_ms = 1095 },
+			       1500) == KEY_NONE);
 	/* A new press 250 ms after it, seen at once or later. */
-	CHECK(power_policy_key(&state, false, true, 1350, false, 1350) == KEY_PRESS);
-	CHECK(power_policy_key(&state, false, true, 1600, true, 1900) == KEY_PRESS);
+	CHECK(power_policy_key(&state, &(const struct key_input){ .irq = true, .edge_ms = 1350 },
+			       1350) == KEY_PRESS);
+	CHECK(power_policy_key(
+		      &state,
+		      &(const struct key_input){ .irq = true, .awake = true, .edge_ms = 1600 },
+		      1900) == KEY_PRESS);
 
 	/* Across the clock's wrap. */
 	struct key_state wrap = { 0 };
 	CHECK(key_at(&wrap, true, true, true, UINT32_MAX - 200) == KEY_NONE);
 	CHECK(key_at(&wrap, false, false, true, UINT32_MAX - 100) == KEY_PRESS);
-	CHECK(power_policy_key(&wrap, false, true, UINT32_MAX - 90, false, 200) == KEY_NONE);
-	CHECK(power_policy_key(&wrap, false, true, 150, false, 200) == KEY_PRESS);
+	CHECK(power_policy_key(&wrap,
+			       &(const struct key_input){ .irq = true, .edge_ms = UINT32_MAX - 90 },
+			       200) == KEY_NONE);
+	CHECK(power_policy_key(&wrap, &(const struct key_input){ .irq = true, .edge_ms = 150 },
+			       200) == KEY_PRESS);
 
 	/* A tap after 30 days without one. */
 	struct key_state unused = { 0 };
@@ -485,20 +534,25 @@ static void key_slow_pass(void)
 
 		/* Pressed and released before the pass ends. */
 		struct key_state tap = key_slept(up_t);
-		CHECK(power_policy_key(&tap, false, true, up_t + 60, false, up_t + 136) ==
-		      KEY_PRESS);
+		CHECK(power_policy_key(
+			      &tap, &(const struct key_input){ .irq = true, .edge_ms = up_t + 60 },
+			      up_t + 136) == KEY_PRESS);
 
 		/* Still held when it ends. */
 		struct key_state held = key_slept(up_t);
-		CHECK(power_policy_key(&held, true, true, up_t + 60, false, up_t + 136) ==
-		      KEY_PRESS);
+		CHECK(power_policy_key(&held,
+				       &(const struct key_input){
+					       .down = true, .irq = true, .edge_ms = up_t + 60 },
+				       up_t + 136) == KEY_PRESS);
 		CHECK(key_at(&held, false, true, true, up_t + 200) == KEY_NONE);
 
 		/* The first contact of a bouncing press turned the screen off. */
 		struct key_state bounce = { 0 };
 		CHECK(key_at(&bounce, false, true, true, up_t) == KEY_PRESS);
-		CHECK(power_policy_key(&bounce, true, true, up_t + 10, false, up_t + 136) ==
-		      KEY_NONE);
+		CHECK(power_policy_key(&bounce,
+				       &(const struct key_input){
+					       .down = true, .irq = true, .edge_ms = up_t + 10 },
+				       up_t + 136) == KEY_NONE);
 		CHECK(key_at(&bounce, true, false, false, up_t + 186) == KEY_NONE);
 		CHECK(key_at(&bounce, false, true, false, up_t + 300) == KEY_NONE);
 	}
@@ -514,37 +568,61 @@ static void key_late_release(void)
 		/* A tap in the pass that turns the screen off wakes, and a
 		 * press 50 ms after it, in the wake's pass, is a new one. */
 		struct key_state tap = key_slept(up_t);
-		CHECK(power_policy_key(&tap, false, true, up_t + 120, false, up_t + 136) ==
-		      KEY_PRESS);
+		CHECK(power_policy_key(
+			      &tap, &(const struct key_input){ .irq = true, .edge_ms = up_t + 120 },
+			      up_t + 136) == KEY_PRESS);
 		struct key_state short_tap = tap;
-		CHECK(power_policy_key(&tap, true, true, up_t + 170, true, up_t + 214) == KEY_NONE);
+		CHECK(power_policy_key(&tap,
+				       &(const struct key_input){ .down = true,
+								  .irq = true,
+								  .awake = true,
+								  .edge_ms = up_t + 170 },
+				       up_t + 214) == KEY_NONE);
 		CHECK(key_at(&tap, false, true, true, up_t + 260) == KEY_PRESS);
 		/* Over within that pass too, with the time of its press. */
-		CHECK(power_policy_key(&short_tap, false, true, up_t + 170, true, up_t + 214) ==
-		      KEY_PRESS);
+		CHECK(power_policy_key(&short_tap,
+				       &(const struct key_input){
+					       .irq = true, .awake = true, .edge_ms = up_t + 170 },
+				       up_t + 214) == KEY_PRESS);
 		/* A press asleep after a tap does not wait for its release. */
 		struct key_state asleep = key_slept(up_t);
-		CHECK(power_policy_key(&asleep, false, true, up_t + 120, false, up_t + 136) ==
-		      KEY_PRESS);
-		CHECK(power_policy_key(&asleep, true, true, up_t + 170, false, up_t + 171) ==
-		      KEY_PRESS);
+		CHECK(power_policy_key(&asleep,
+				       &(const struct key_input){ .irq = true,
+								  .edge_ms = up_t + 120 },
+				       up_t + 136) == KEY_PRESS);
+		CHECK(power_policy_key(&asleep,
+				       &(const struct key_input){
+					       .down = true, .irq = true, .edge_ms = up_t + 170 },
+				       up_t + 171) == KEY_PRESS);
 
 		/* Let go during the pass that wakes, pressed again 60 ms later. */
 		struct key_state woke = { 0 };
 		CHECK(key_at(&woke, true, true, false, up_t) == KEY_PRESS);
-		CHECK(power_policy_key(&woke, false, true, up_t + 80, true, up_t + 134) ==
-		      KEY_NONE);
-		CHECK(power_policy_key(&woke, true, true, up_t + 140, true, up_t + 141) ==
-		      KEY_NONE);
+		CHECK(power_policy_key(&woke,
+				       &(const struct key_input){
+					       .irq = true, .awake = true, .edge_ms = up_t + 80 },
+				       up_t + 134) == KEY_NONE);
+		CHECK(power_policy_key(&woke,
+				       &(const struct key_input){ .down = true,
+								  .irq = true,
+								  .awake = true,
+								  .edge_ms = up_t + 140 },
+				       up_t + 141) == KEY_NONE);
 		CHECK(key_at(&woke, false, true, true, up_t + 200) == KEY_PRESS);
 
 		/* A bounce of that release is still one. */
 		struct key_state bounce = { 0 };
 		CHECK(key_at(&bounce, true, true, false, up_t) == KEY_PRESS);
-		CHECK(power_policy_key(&bounce, false, true, up_t + 80, true, up_t + 82) ==
-		      KEY_NONE);
-		CHECK(power_policy_key(&bounce, true, true, up_t + 90, true, up_t + 91) ==
-		      KEY_NONE);
+		CHECK(power_policy_key(&bounce,
+				       &(const struct key_input){
+					       .irq = true, .awake = true, .edge_ms = up_t + 80 },
+				       up_t + 82) == KEY_NONE);
+		CHECK(power_policy_key(&bounce,
+				       &(const struct key_input){ .down = true,
+								  .irq = true,
+								  .awake = true,
+								  .edge_ms = up_t + 90 },
+				       up_t + 91) == KEY_NONE);
 		CHECK(key_at(&bounce, false, true, true, up_t + 95) == KEY_NONE);
 
 		/* The interrupt is of the release, the press came while it was
@@ -552,27 +630,41 @@ static void key_late_release(void)
 		const uint32_t stale[] = { up_t - 5, up_t };
 		for (unsigned j = 0; j < ARRAY_SIZE(stale); j++) {
 			struct key_state old = key_slept(up_t);
-			CHECK(power_policy_key(&old, true, true, stale[j], false, up_t + 136) ==
-			      KEY_PRESS);
+			CHECK(power_policy_key(&old,
+					       &(const struct key_input){ .down = true,
+									  .irq = true,
+									  .edge_ms = stale[j] },
+					       up_t + 136) == KEY_PRESS);
 		}
 
 		/* A tap known by the time of its press, let go as the key is
 		 * read: the interrupt of that release does nothing. */
 		struct key_state late = key_slept(up_t);
-		CHECK(power_policy_key(&late, false, true, up_t + 60, false, up_t + 136) ==
-		      KEY_PRESS);
+		CHECK(power_policy_key(
+			      &late, &(const struct key_input){ .irq = true, .edge_ms = up_t + 60 },
+			      up_t + 136) == KEY_PRESS);
 		struct key_state later = late;
-		CHECK(power_policy_key(&late, false, true, up_t + 137, true, up_t + 214) ==
-		      KEY_NONE);
-		CHECK(power_policy_key(&later, false, true, up_t + 136 + KEY_RELEASE_IRQ_MS - 1,
-				       true, up_t + 214) == KEY_NONE);
+		CHECK(power_policy_key(&late,
+				       &(const struct key_input){
+					       .irq = true, .awake = true, .edge_ms = up_t + 137 },
+				       up_t + 214) == KEY_NONE);
+		CHECK(power_policy_key(&later,
+				       &(const struct key_input){
+					       .irq = true,
+					       .awake = true,
+					       .edge_ms = up_t + 136 + KEY_RELEASE_IRQ_MS - 1 },
+				       up_t + 214) == KEY_NONE);
 
 		/* Held, with an interrupt from before the key was read down. */
 		struct key_state held = { 0 };
 		CHECK(key_at(&held, true, true, true, up_t) == KEY_NONE);
-		CHECK(power_policy_key(&held, false, true, up_t - 1, true, up_t + 90) == KEY_PRESS);
-		CHECK(power_policy_key(&held, false, true, up_t + 91, false, up_t + 226) ==
-		      KEY_NONE);
+		CHECK(power_policy_key(&held,
+				       &(const struct key_input){
+					       .irq = true, .awake = true, .edge_ms = up_t - 1 },
+				       up_t + 90) == KEY_PRESS);
+		CHECK(power_policy_key(
+			      &held, &(const struct key_input){ .irq = true, .edge_ms = up_t + 91 },
+			      up_t + 226) == KEY_NONE);
 	}
 }
 
