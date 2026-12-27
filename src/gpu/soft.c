@@ -47,11 +47,6 @@ void soft_suspend(void)
 {
 }
 
-bool soft_ready(void)
-{
-	return false;
-}
-
 void *soft_alloc(uint32_t size, uint32_t align)
 {
 	uint32_t at = (pool_used + align - 1) & ~(align - 1);
@@ -94,19 +89,6 @@ void soft_draw_turn(float c, float s)
 }
 
 void soft_draw_turn_vertices(float *v, unsigned n, unsigned stride)
-{
-}
-
-void soft_draw_submit(void)
-{
-}
-
-bool soft_draw_wait(void)
-{
-	return true;
-}
-
-void soft_draw_invalidate_textures(void)
 {
 }
 

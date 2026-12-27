@@ -45,7 +45,6 @@ enum link_result {
 };
 
 void link_init(void);
-bool link_ready(void);
 void link_poll(void);
 /* The payload of the packet the AP wrote last, if one is waiting:
  * its length, or 0. */

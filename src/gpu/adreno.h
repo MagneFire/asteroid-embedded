@@ -2,7 +2,13 @@
  * of the UI's paint.h, under names of their own: on the Qualcomm watches
  * qcom_compose.c forwards the calls to these while the GPU works and to
  * the CPU's (soft.h) when it does not. The calls are documented in those
- * headers. */
+ * headers, except for the ones that only paint.c uses:
+ * adreno_draw_texture_format can also read 8-bit texels, or the alpha of
+ * RGBA texels, into all four channels, and with GPU_TEX_LINEAR filter
+ * linearly. adreno_draw_submit ends a submission without waiting and
+ * adreno_draw_wait sleeps until the last one is done. Texels written
+ * after a draw of the same submission need
+ * adreno_draw_invalidate_textures before the next. */
 #ifndef GPU_ADRENO_H
 #define GPU_ADRENO_H
 #include "gpu/draw.h"

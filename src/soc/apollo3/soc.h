@@ -232,7 +232,6 @@ void gpio_init(void);
 void gpio_swdck_irq(void (*fn)(unsigned gpio));
 /* The pad's edge latched, whether or not its interrupt is on. */
 bool gpio_irq_latched(unsigned gpio);
-void wdt_irq_init(void);
 /* The console over SWD (swdbox.c): input the application processor
  * left, and output for it to collect. */
 void swdbox_init(void);

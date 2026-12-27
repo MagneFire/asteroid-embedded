@@ -47,25 +47,6 @@ bool gpu_draw_program(struct gpu_shader *vs, struct gpu_shader *fs)
 	return soft_draw_program(vs, fs);
 }
 
-void gpu_draw_consts(int stage, unsigned first_vec4, const float *v, unsigned nvec4)
-{
-}
-
-void gpu_draw_texture(int unit, uint32_t addr, uint32_t width, uint32_t height,
-		      uint32_t pitch_bytes)
-{
-}
-
-void gpu_draw_texture_format(int unit, uint32_t addr, uint32_t width, uint32_t height,
-			     uint32_t pitch_bytes, enum gpu_tex format)
-{
-}
-
-void gpu_draw_invalidate_textures(void)
-{
-	soft_draw_invalidate_textures();
-}
-
 void gpu_draw_blend(bool premultiplied_over)
 {
 	soft_draw_blend(premultiplied_over);
@@ -113,16 +94,6 @@ void gpu_draw_turn_vertices(float *v, unsigned n, unsigned stride)
 void gpu_draw_cpu_sync(void *buf, uint32_t bytes)
 {
 	soft_draw_cpu_sync(buf, bytes);
-}
-
-void gpu_draw_submit(void)
-{
-	soft_draw_submit();
-}
-
-bool gpu_draw_wait(void)
-{
-	return soft_draw_wait();
 }
 
 bool gpu_draw_end(void)

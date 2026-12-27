@@ -465,11 +465,6 @@ void dss_disable(bool ulps)
 	up = false;
 }
 
-bool dss_is_up(void)
-{
-	return up;
-}
-
 /* Everything sent has left, on the way commands go or the way pixels
  * go. */
 static bool channel_idle(void)

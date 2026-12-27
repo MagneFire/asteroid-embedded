@@ -9,7 +9,6 @@
 bool soft_init(void);
 bool soft_selftest(void);
 void soft_suspend(void);
-bool soft_ready(void);
 void *soft_alloc(uint32_t size, uint32_t align);
 /* Where soft_alloc takes its memory from, page aligned. */
 void *soft_pool(uint32_t *size);
@@ -18,9 +17,6 @@ bool soft_draw_program(struct gpu_shader *vs, struct gpu_shader *fs);
 void soft_draw_blend(bool premultiplied_over);
 void soft_draw_turn(float cosine, float sine);
 void soft_draw_turn_vertices(float *vertices, unsigned count, unsigned stride);
-void soft_draw_submit(void);
-bool soft_draw_wait(void);
-void soft_draw_invalidate_textures(void);
 void soft_draw_cpu_sync(void *buf, uint32_t bytes);
 bool soft_draw_end(void);
 void soft_draw_triangles(uint32_t vbo_addr, unsigned stride, unsigned nattrs,

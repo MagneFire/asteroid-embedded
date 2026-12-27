@@ -1,9 +1,8 @@
 /* The calculator's state machine, with its number formatting: calc_key
  * takes a key (enum ui_calc_key), calc_text is the number as typed or
- * computed, calc_previous the one before the pending operator, and
- * calc_shown what to display for them, its digits grouped in threes,
- * with calc_length the length of the text it shows (for the font
- * size). */
+ * computed, and calc_shown what to display: that number, or the one
+ * before the pending operator, its digits grouped in threes, with
+ * calc_length the length of the text it shows (for the font size). */
 #ifndef CALC_H
 #define CALC_H
 #include <stddef.h>
@@ -13,7 +12,6 @@
 void calc_reset(void);
 void calc_key(int key);
 const char *calc_text(void);
-const char *calc_previous(void);
 const char *calc_shown(void);
 unsigned calc_length(void);
 /* x as JavaScript prints a number rounded to 13 significant digits:

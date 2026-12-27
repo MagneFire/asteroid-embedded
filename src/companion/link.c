@@ -286,11 +286,6 @@ void link_init(void)
 	log_printf("link: waiting for the application processor\n");
 }
 
-bool link_ready(void)
-{
-	return ready;
-}
-
 static void report(void)
 {
 	uint32_t flags = irq_save();

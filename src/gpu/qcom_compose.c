@@ -87,34 +87,6 @@ bool gpu_draw_program(struct gpu_shader *vs, struct gpu_shader *fs)
 	return cpu ? soft_draw_program(vs, fs) : adreno_draw_program(vs, fs);
 }
 
-void gpu_draw_consts(int stage, unsigned first_vec4, const float *v, unsigned nvec4)
-{
-	if (!cpu)
-		adreno_draw_consts(stage, first_vec4, v, nvec4);
-}
-
-void gpu_draw_texture(int unit, uint32_t addr, uint32_t width, uint32_t height,
-		      uint32_t pitch_bytes)
-{
-	if (!cpu)
-		adreno_draw_texture(unit, addr, width, height, pitch_bytes);
-}
-
-void gpu_draw_texture_format(int unit, uint32_t addr, uint32_t width, uint32_t height,
-			     uint32_t pitch_bytes, enum gpu_tex format)
-{
-	if (!cpu)
-		adreno_draw_texture_format(unit, addr, width, height, pitch_bytes, format);
-}
-
-void gpu_draw_invalidate_textures(void)
-{
-	if (cpu)
-		soft_draw_invalidate_textures();
-	else
-		adreno_draw_invalidate_textures();
-}
-
 void gpu_draw_blend(bool premultiplied_over)
 {
 	if (cpu)
@@ -190,19 +162,6 @@ void gpu_draw_cpu_sync(void *buf, uint32_t bytes)
 		soft_draw_cpu_sync(buf, bytes);
 	else
 		adreno_draw_cpu_sync(buf, bytes);
-}
-
-void gpu_draw_submit(void)
-{
-	if (cpu)
-		soft_draw_submit();
-	else
-		adreno_draw_submit();
-}
-
-bool gpu_draw_wait(void)
-{
-	return cpu ? soft_draw_wait() : adreno_draw_wait();
 }
 
 bool gpu_draw_end(void)

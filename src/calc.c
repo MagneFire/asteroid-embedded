@@ -320,11 +320,6 @@ const char *calc_text(void)
 	return text;
 }
 
-const char *calc_previous(void)
-{
-	return previous;
-}
-
 const char *calc_shown(void)
 {
 	return shown;
