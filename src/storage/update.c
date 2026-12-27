@@ -83,17 +83,17 @@ static int write_guarded(const struct update_info *u, const uint8_t *data)
 	return ret;
 }
 
-static bool holds(const struct update_info *u, const uint8_t *data)
+static bool holds(uint32_t first, uint32_t blocks, const uint8_t *data)
 {
 	static uint8_t back[64 * EMMC_BLOCK];
-	for (uint32_t i = 0; i < u->blocks;) {
-		uint32_t n = u->blocks - i;
-		if (n > sizeof back / EMMC_BLOCK)
-			n = sizeof back / EMMC_BLOCK;
-		if (emmc_read(u->first + i, n, back) ||
-		    memcmp(back, data + i * EMMC_BLOCK, n * EMMC_BLOCK))
+	for (uint32_t i = 0; i < blocks;) {
+		uint32_t part = blocks - i;
+		if (part > sizeof back / EMMC_BLOCK)
+			part = sizeof back / EMMC_BLOCK;
+		if (emmc_read(first + i, part, back) ||
+		    memcmp(back, data + i * EMMC_BLOCK, part * EMMC_BLOCK))
 			return false;
-		i += n;
+		i += part;
 	}
 	return true;
 }
@@ -123,10 +123,10 @@ enum update_result update_flash(const uint8_t *img, uint32_t len, uint32_t token
 		*why = "the write guard refused";
 		return UPDATE_REFUSED;
 	}
-	if (!ret && holds(&u, img))
+	if (!ret && holds(u.first, u.blocks, img))
 		return UPDATE_DONE;
 	log_printf("update: write %d, putting the old image back\n", ret);
-	if (!write_guarded(&u, old) && holds(&u, old)) {
+	if (!write_guarded(&u, old) && holds(u.first, u.blocks, old)) {
 		*why = "the image did not read back as written";
 		return UPDATE_ROLLED_BACK;
 	}
