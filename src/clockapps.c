@@ -7,6 +7,7 @@
  * timer just stops. */
 #include <string.h>
 #include "asteroid.h"
+#include "app.h"
 #include "storage/storage.h"
 #include "alarm.h"
 #include "ui/ui.h"
@@ -98,10 +99,10 @@ static void restore(void)
 		ui_set_laps(lap_ms, laps);
 }
 
-void clockapps_init(bool ui, bool haptics)
+void clockapps_init(const struct app_caps *caps)
 {
-	have_ui = ui;
-	have_haptics = haptics;
+	have_ui = caps->ui;
+	have_haptics = caps->haptics;
 	ringing = ring_timer = sw_running = false;
 	ring_t = check_t = timer_end = sw_acc = sw_start = 0;
 	timer_set = timer_left = TIMER_DEFAULT_MS;

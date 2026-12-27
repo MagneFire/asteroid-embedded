@@ -216,7 +216,16 @@ void main(uint32_t machtype, const void *fdt)
 		ui_set_hands(true);
 	if (crown_init() && have_ui)
 		ui_set_crown(true);
-	power_init(have_display, have_ui, have_hub);
+	const struct app_caps caps = {
+		.display = have_display,
+		.ui = have_ui,
+		.gpu = have_gpu,
+		.touch = have_touch,
+		.haptics = have_haptics,
+		.hub = have_hub,
+		.heart_rate = have_heart_rate,
+	};
+	power_init(&caps);
 	console_init();
 	static char serialno[24];
 	snprintf(serialno, sizeof serialno, "asteroid-%s", board->name);
@@ -226,13 +235,12 @@ void main(uint32_t machtype, const void *fdt)
 	log_printf("rtc %lu, battery %lu mV, %s\n", rtc_read(), batt_mv(), batt_status());
 
 	uint32_t t0 = time_ms();
-	frame_init(have_ui, have_gpu, t0);
+	frame_init(&caps, t0);
 	stats_init(t0);
-	clockapps_init(have_ui, have_haptics);
+	clockapps_init(&caps);
 	game_init();
-	present_init(have_ui, have_haptics, have_hub);
-	app_init(&(struct app_caps){ have_display, have_ui, have_touch, have_haptics, have_hub,
-				     have_heart_rate });
+	present_init(&caps);
+	app_init(&caps);
 	if (have_display)
 		fbcon_set_overlay(true);
 	uint32_t key_edge_ms = 0;

@@ -2,6 +2,7 @@
  * show renders what changed in it straight to the panel (ui_draw), the
  * overlay instead while it is up. A move between screens is a switch. */
 #include "asteroid.h"
+#include "app.h"
 #include "display/display.h"
 #include "display/flatmesh_mcu.h"
 #include "ui/ui.h"
@@ -13,9 +14,9 @@ static bool have_ui, woke, drawn, have_colors;
 static struct ui_colors app_colors;
 static uint32_t hold_t, frames, draws, draw_us, fast_draws;
 
-void frame_init(bool ui, bool gpu, uint32_t start)
+void frame_init(const struct app_caps *caps, uint32_t start)
 {
-	have_ui = ui;
+	have_ui = caps->ui;
 	flatmesh_mcu_init(board->panel.width, board->panel.height);
 }
 

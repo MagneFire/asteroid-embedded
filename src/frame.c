@@ -2,6 +2,7 @@
  * with the UI's panels over it. */
 #include <string.h>
 #include "asteroid.h"
+#include "app.h"
 #include "display/display.h"
 #include "gpu/a3xx.h"
 #include "gpu/adreno.h"
@@ -375,10 +376,10 @@ static void mesh_colors(float t)
 	}
 }
 
-void frame_init(bool ui, bool gpu, uint32_t start)
+void frame_init(const struct app_caps *caps, uint32_t start)
 {
-	have_ui = ui;
-	have_gpu = gpu;
+	have_ui = caps->ui;
+	have_gpu = caps->gpu;
 	start_ms = start;
 }
 

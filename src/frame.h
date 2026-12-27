@@ -4,9 +4,10 @@
 #include <stdint.h>
 #include <stdbool.h>
 
+struct app_caps;
 struct ui_colors;
 
-void frame_init(bool have_ui, bool have_gpu, uint32_t start_ms);
+void frame_init(const struct app_caps *caps, uint32_t start_ms);
 void frame_busy(uint32_t now);
 /* Awake and drawing at full speed. */
 bool frame_is_busy(void);

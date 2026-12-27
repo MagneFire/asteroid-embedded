@@ -13,13 +13,15 @@
 #include "power_policy.h"
 #include "off_wrist.h"
 
+struct app_caps;
+
 enum power_change {
 	POWER_NONE,
 	POWER_SLEPT,
 	POWER_WOKE
 };
 
-void power_init(bool have_display, bool have_ui, bool have_hub);
+void power_init(const struct app_caps *caps);
 void power_activity(uint32_t now);
 void power_keep_awake(bool on);
 void power_charger_plugged(uint32_t now);

@@ -2,6 +2,7 @@
  * state that changed to the UI. */
 #include <string.h>
 #include "asteroid.h"
+#include "app.h"
 #include "ui/ui.h"
 #include "ui/stack.h"
 #include "ui/note_list.h"
@@ -26,11 +27,11 @@ static bool low_warned;
 static uint32_t agenda_seen, agenda_date, agenda_today, notify_seen, shown_seq, newest_seq,
 	media_seen, weather_seen, weather_day, last_clock;
 
-void present_init(bool ui, bool haptics, bool hub)
+void present_init(const struct app_caps *caps)
 {
-	have_ui = ui;
-	have_haptics = haptics;
-	have_hub = hub;
+	have_ui = caps->ui;
+	have_haptics = caps->haptics;
+	have_hub = caps->hub;
 }
 
 void present_calc(void)

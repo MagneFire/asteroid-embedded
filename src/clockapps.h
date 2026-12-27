@@ -11,9 +11,10 @@
 #include <stdint.h>
 #include <stdbool.h>
 
+struct app_caps;
 struct ui_event;
 
-void clockapps_init(bool have_ui, bool have_haptics);
+void clockapps_init(const struct app_caps *caps);
 bool clockapps_event(const struct ui_event *event, uint32_t now);
 bool clockapps_tick(uint32_t now);
 void clockapps_refresh(uint32_t now);

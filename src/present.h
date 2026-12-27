@@ -3,7 +3,9 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-void present_init(bool have_ui, bool have_haptics, bool have_hub);
+struct app_caps;
+
+void present_init(const struct app_caps *caps);
 void present_calc(void);
 void present_game(void);
 void present_agenda(void);

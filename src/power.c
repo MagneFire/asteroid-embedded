@@ -11,6 +11,7 @@
  * indicator by up to two and four fin widths. */
 #include <string.h>
 #include "asteroid.h"
+#include "app.h"
 #include "console/console.h"
 #include "frame.h"
 #include "display/display.h"
@@ -73,12 +74,12 @@ static bool wake_worn = true;
 static uint32_t probes, probe_timeouts;
 static uint32_t wrist_idle_ms = OFF_WRIST_STILL_MS, wrist_deep_ms = OFF_WRIST_DEEP_MS;
 
-void power_init(bool display, bool ui, bool hub)
+void power_init(const struct app_caps *caps)
 {
-	have_display = display;
-	have_ui = ui;
-	have_hub = hub;
-	brightness_init(display);
+	have_display = caps->display;
+	have_ui = caps->ui;
+	have_hub = caps->hub;
+	brightness_init(have_display);
 	policy.last_activity = time_ms();
 	off_wrist_init(&wrist, policy.last_activity);
 	power_nightstand_step(batt_has_cable(), policy.last_activity);

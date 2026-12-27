@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "asteroid.h"
+#include "app.h"
 #include "storage/storage.h"
 #include "alarm.h"
 #include "ui/ui.h"
@@ -49,6 +50,7 @@ int kv_set(const char *key, const void *val, unsigned len)
 static uint32_t t_ms, t_set, sw_ms, laps_n, laps_first;
 static bool t_running, sw_running, ring_on, ring_is_timer, haptic_on;
 static int ring_calls, haptic_calls;
+static const struct app_caps caps = { .ui = true, .haptics = true };
 
 void ui_set_timer(uint32_t ms, uint32_t set_ms, bool running)
 {
@@ -98,7 +100,7 @@ static void test_timer(void)
 {
 	stub_ms = 1000;
 	stub_rtc = 100000;
-	clockapps_init(true, true);
+	clockapps_init(&caps);
 	clockapps_refresh(stub_ms);
 	CHECK(t_ms == 300000 && t_set == 300000 && !t_running);
 	CHECK(sw_ms == 0 && !sw_running);
@@ -208,7 +210,7 @@ static void test_persistence(void)
 	stub_rtc = rtc0 + 10;
 	stub_ms = 500;
 	laps_n = 99;
-	clockapps_init(true, true);
+	clockapps_init(&caps);
 	clockapps_refresh(stub_ms);
 	CHECK(t_ms == 90000 && t_set == 100000 && t_running);
 	CHECK(sw_ms == 15000 && sw_running);
@@ -218,7 +220,7 @@ static void test_persistence(void)
 	stub_rtc_invalid = true;
 	stub_rtc = 0;
 	stub_ms = 500;
-	clockapps_init(true, true);
+	clockapps_init(&caps);
 	clockapps_refresh(stub_ms);
 	CHECK(!t_running && !sw_running);
 	stub_rtc_invalid = false;
@@ -231,7 +233,7 @@ static void test_persistence(void)
 	/* Reboot after the timer ended: back at its duration. */
 	stub_rtc = rtc0 + 200;
 	stub_ms = 500;
-	clockapps_init(true, true);
+	clockapps_init(&caps);
 	clockapps_refresh(stub_ms);
 	CHECK(t_ms == 100000 && !t_running);
 	CHECK(sw_ms == 205000 && sw_running);
