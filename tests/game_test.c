@@ -103,7 +103,7 @@ int main(void)
 	char b[80];
 	/* A new game: two tiles, nothing saved until asked. */
 	game_init();
-	CHECK(count() == 2 && game_score() == 0 && !game_over());
+	CHECK(count() == 2 && game_score() == 0 && !game_is_over());
 	CHECK(game_tick(0));
 	CHECK(!game_tick(0));
 	CHECK(kv_writes == 0);
@@ -158,18 +158,18 @@ int main(void)
 	/* Game over: the last cell filled, with neighbours no new tile can
 	 * merge with. */
 	load("2,4,2,4/4,2,4,2/8,4,2,16/0,64,32,8", 100, 50);
-	CHECK(!game_over());
+	CHECK(!game_is_over());
 	game_move(UI_GAME_LEFT, 0);
-	CHECK(board_is("2,4,2,4/4,2,4,2/8,4,2,16/64,32,8,0") && !game_over());
+	CHECK(board_is("2,4,2,4/4,2,4,2/8,4,2,16/64,32,8,0") && !game_is_over());
 	game_tick(200);
-	CHECK(count() == 16 && game_over() && game_best() == 100);
+	CHECK(count() == 16 && game_is_over() && game_best() == 100);
 	/* Reset only after a game over, saves the best. */
 	load("2,4,2,4/4,2,4,2/2,4,2,4/4,2,4,2", 300, 50);
-	CHECK(game_over() && game_best() == 300);
+	CHECK(game_is_over() && game_best() == 300);
 	game_move(UI_GAME_LEFT, 0);
 	CHECK(board_is("2,4,2,4/4,2,4,2/2,4,2,4/4,2,4,2"));
 	game_move(UI_GAME_RESET, 0);
-	CHECK(!game_over() && count() == 2 && game_score() == 0 && game_best() == 300);
+	CHECK(!game_is_over() && count() == 2 && game_score() == 0 && game_best() == 300);
 	game_save();
 	CHECK(kv_writes == 1);
 	game_save();

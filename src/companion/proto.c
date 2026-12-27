@@ -241,9 +241,9 @@ bool proto_powered_up(uint32_t st)
 	return st & (RESET_POWER_ON | RESET_BROWN_OUT);
 }
 
-bool proto_pin_reset(uint32_t st)
+bool proto_is_pin_reset(uint32_t reset_status)
 {
-	return st & RESET_PIN;
+	return reset_status & RESET_PIN;
 }
 
 unsigned proto_reboot_reason(uint32_t st, bool faulted)

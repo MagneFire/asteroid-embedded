@@ -98,9 +98,9 @@ static void message_done(int err, void *ctx)
 		cal_t = time_ms();
 		cal_due = true;
 	}
-	if (idle && mxt_reset(&map, msg))
+	if (idle && mxt_is_reset(&map, msg))
 		reidle = true;
-	if (msg[0] != 0xff && mxt_palm(&map, msg)) {
+	if (msg[0] != 0xff && mxt_is_palm(&map, msg)) {
 		struct touch t = { TOUCH_PALM, last_x, last_y, false, time_ms() };
 		was_down = false;
 		push(&t);
@@ -199,8 +199,8 @@ static bool mxt_init(void)
 		/* Before the 21st byte of T9 there is no range and 10 bits. */
 	} else if (map.t9_size > T9_RANGE + 3 &&
 		   !rd((uint16_t)(map.t9_addr + T9_RANGE), range, 4)) {
-		wide_x = mxt_wide(range[1]);
-		wide_y = mxt_wide(range[3]);
+		wide_x = mxt_is_wide(range[1]);
+		wide_y = mxt_is_wide(range[3]);
 		max_x = (unsigned)(range[0] | range[1] << 8);
 		max_y = (unsigned)(range[2] | range[3] << 8);
 	}

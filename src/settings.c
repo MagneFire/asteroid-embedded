@@ -107,7 +107,7 @@ void settings_flush(void)
 
 void settings_save(void)
 {
-	if (dirty && (!failed || time_ms() - failed_t >= RETRY_MS) && store_quiet())
+	if (dirty && (!failed || time_ms() - failed_t >= RETRY_MS) && store_is_quiet())
 		settings_flush();
 }
 

@@ -719,7 +719,7 @@ void bcmpmu_poll_irqs(void)
 		trims_pending = !restore_trims();
 }
 
-bool power_key(void)
+bool power_key_is_down(void)
 {
 	return key_down;
 }

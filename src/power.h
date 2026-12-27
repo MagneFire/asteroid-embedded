@@ -68,9 +68,9 @@ bool power_display_lent(void);
  * time: the hub's display or the hands. */
 bool power_has_tilt_light(void);
 /* Asleep with the always-on face up, which wakes the watch each minute. */
-bool power_ambient(void);
+bool power_is_ambient(void);
 /* Turning it on also puts the watch to sleep. A restart or the charger ends it. */
-bool power_cinema(void);
+bool power_is_cinema_on(void);
 void power_cinema_set(bool on);
 /* Off the wrist or on a shelf: app.c feeds in what shows the watch is
  * worn, a cause for the log with activity, and steps the state once a

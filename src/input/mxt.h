@@ -58,7 +58,7 @@ struct mxt_touch {
  * the entries get sorted by address. */
 bool mxt_parse(uint8_t *table, unsigned count, struct mxt_map *map);
 /* Whether the x (or y) range bytes of T9 ask for 12 bits. */
-bool mxt_wide(uint8_t range_hi);
+bool mxt_is_wide(uint8_t range_hi);
 /* Decodes a message, false if it is not a touch. x and y are in the
  * chip's range: for T9 12 or 10 bits as wide_x and wide_y say, for T100
  * 16 bits. */
@@ -66,9 +66,9 @@ bool mxt_decode(const struct mxt_map *map, const uint8_t *msg, bool wide_x, bool
 		struct mxt_touch *touch);
 /* Whether a message says touch suppression, a palm, has just started,
  * or a T100 finger turned out to be one. */
-bool mxt_palm(const struct mxt_map *map, const uint8_t *msg);
+bool mxt_is_palm(const struct mxt_map *map, const uint8_t *msg);
 /* Whether a message is T6 saying the chip has reset. */
-bool mxt_reset(const struct mxt_map *map, const uint8_t *msg);
+bool mxt_is_reset(const struct mxt_map *map, const uint8_t *msg);
 /* The vendor's settings for asleep and awake: entry i of
  * MXT_POWER_WRITES, as the register and its value; false if that object
  * is not on this chip. They are smelt's, so a T100 chip only gets the

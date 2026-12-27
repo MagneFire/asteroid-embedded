@@ -122,7 +122,7 @@ enum update_result update_flash(const uint8_t *img, uint32_t len, uint32_t token
 		*why = "not the number update check gave for this image";
 		return UPDATE_REFUSED;
 	}
-	if (!batt_cable() && batt_percent() < BATTERY_MIN) {
+	if (!batt_has_cable() && batt_percent() < BATTERY_MIN) {
 		*why = "battery too low without a charger";
 		return UPDATE_REFUSED;
 	}

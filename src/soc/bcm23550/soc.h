@@ -167,7 +167,7 @@ enum modem_state {
 /* Parks or starts the modem u-boot left waiting, as the key store says. */
 enum modem_state modem_boot(void);
 /* Started, and its island still powered: modem space can be read. */
-bool modem_island_on(void);
+bool modem_island_is_on(void);
 /* Parks the running CP where it is, as a boot that parks it would
  * leave it; crashed counts it towards parking from the next boot. */
 void modem_crash_park(void);

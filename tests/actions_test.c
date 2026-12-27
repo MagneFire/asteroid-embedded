@@ -39,7 +39,7 @@ void power_set_brightness(void)
 
 static bool cinema_on;
 
-bool power_cinema(void)
+bool power_is_cinema_on(void)
 {
 	return cinema_on;
 }

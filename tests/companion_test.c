@@ -380,7 +380,7 @@ bool rtc_valid(void)
 
 static bool rtc_ap;
 
-bool rtc_from_ap(void)
+bool rtc_is_from_ap(void)
 {
 	return rtc_ap;
 }
@@ -469,7 +469,7 @@ void power_wake(const char *cause)
 	wakes++;
 }
 
-bool power_key(void)
+bool power_key_is_down(void)
 {
 	return key_down;
 }
@@ -500,7 +500,7 @@ static bool key2_down, key2_watched, key2_edge, awake = true;
 static int hold_ui;
 static unsigned activity;
 
-bool power_key2(void)
+bool power_key2_is_down(void)
 {
 	return key2_down;
 }

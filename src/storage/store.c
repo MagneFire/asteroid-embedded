@@ -64,7 +64,7 @@ static bool store_free(void)
 	return true;
 }
 
-bool store_quiet(void)
+bool store_is_quiet(void)
 {
 	return true;
 }

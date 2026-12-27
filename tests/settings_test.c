@@ -23,7 +23,7 @@ uint32_t time_ms(void)
 	return now;
 }
 
-bool store_quiet(void)
+bool store_is_quiet(void)
 {
 	return true;
 }

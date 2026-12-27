@@ -453,7 +453,7 @@ static bool apc_level_init(void)
 
 bool cpu_idle_init(void)
 {
-	spm = pmic_pm660() ? &spm_660 : chip == &chip_8009 ? &spm_8009 : &spm_8026;
+	spm = pmic_is_pm660() ? &spm_660 : chip == &chip_8009 ? &spm_8009 : &spm_8026;
 	/* The sequence memory moved in versions 2.3 and 3.0, which read
 	 * as 3.0 and 1.0. */
 	uint32_t ver = readl(SAW_CPU0 + SAW_VERSION), major = ver >> 28,

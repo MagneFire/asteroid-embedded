@@ -453,7 +453,7 @@ void dss_off(bool ulps)
 	up = false;
 }
 
-bool dss_up(void)
+bool dss_is_up(void)
 {
 	return up;
 }

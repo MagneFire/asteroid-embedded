@@ -145,7 +145,7 @@ const char *power_key_name(void)
 	return NULL;
 }
 
-bool power_key(void)
+bool power_key_is_down(void)
 {
 	return ready && !(pmic_read(GPIO3) & GPIO_STS);
 }
@@ -264,6 +264,6 @@ bool tps65912_init(void)
 			pmic_read(DCDC1_OP) == op;
 	log_printf("pmic: tps65912 version %02x, dcdc1 %02x/%02x in range %u%s, key %s\n", ver, op,
 		   dcdc1, limit >> 6, supply_scales ? "" : ", left alone",
-		   power_key() ? "down" : "up");
+		   power_key_is_down() ? "down" : "up");
 	return true;
 }

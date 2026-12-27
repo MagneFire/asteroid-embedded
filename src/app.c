@@ -146,9 +146,9 @@ static void agenda_edited(const struct ui_event *e)
 	present_agenda();
 }
 
-static bool tap_wakes(void)
+static bool is_tap_to_wake_enabled(void)
 {
-	return setting_get(SETTING_TAP) && !power_cinema();
+	return setting_get(SETTING_TAP) && !power_is_cinema_on();
 }
 
 static bool console_settings;
@@ -203,7 +203,7 @@ static bool notify_run(uint32_t now)
 /* Only a cable plugged in raises an interrupt. */
 static bool cable_run(uint32_t now)
 {
-	usb_cable(batt_usb(), false);
+	usb_cable(batt_is_on_usb(), false);
 	sched_after(&cable_task, now, 1000);
 	return false;
 }
@@ -331,7 +331,7 @@ static void tasks_init(uint32_t now)
  * the charger would find nothing. */
 static bool hr_background(void)
 {
-	return have_heart_rate && power_off_wrist_state() == OFF_WRIST_ACTIVE && !batt_cable();
+	return have_heart_rate && power_off_wrist_state() == OFF_WRIST_ACTIVE && !batt_has_cable();
 }
 
 static unsigned hr_interval(void)
@@ -345,10 +345,10 @@ static struct off_wrist_probe probe_state(uint32_t now)
 {
 	return (struct off_wrist_probe){
 		.state = power_off_wrist_state(),
-		.allowed = !power_awake() && !power_display_lent() && !batt_cable() &&
+		.allowed = !power_awake() && !power_display_lent() && !batt_has_cable() &&
 			   setting_get(SETTING_OFF_WRIST) && hub_has_accel_asleep() &&
 			   !power_off_wrist_is_hw_off(now) && !power_off_wrist_is_held_by_workout(),
-		.ambient = power_ambient(),
+		.ambient = power_is_ambient(),
 		.timed = bt_running() || hr_interval() > 0,
 		/* A wear sensor apart from the hub is read only on a pass,
 		 * so it notices nothing by itself. */
@@ -436,7 +436,7 @@ void app_sensors(uint32_t now)
 		if (tilted)
 			power_off_wrist_tilt(now);
 		off_wrist_pass(now);
-		if (tilted && !power_awake() && !power_cinema()) {
+		if (tilted && !power_awake() && !power_is_cinema_on()) {
 			int tilt = setting_get(SETTING_TILT);
 			if (tilt == TILT_WAKE)
 				power_wake("tilt");
@@ -509,7 +509,7 @@ void app_flashlight(uint32_t now)
 	 * maximum brightness and puts the setting back when it ends.
 	 * As a page of the strip it keeps it on only while lit. */
 	bool flashlight = have_ui && ui_app_open() == UI_APP_FLASHLIGHT;
-	bool lit = flashlight && ui_flashlight_on();
+	bool lit = flashlight && ui_is_flashlight_on();
 	if (flashlight && (lit || ui_has_panel(UI_PANEL_BOTTOM)) && power_awake())
 		power_activity(now);
 	if (lit != was_lit && power_awake()) {
@@ -543,7 +543,8 @@ void app_touch(uint32_t now)
 		}
 		if (t.event == TOUCH_DOWN)
 			power_off_wrist_activity("touch", now);
-		enum touch_use use = power_policy_touch(&wake_touch, power_awake(), tap_wakes(),
+		enum touch_use use = power_policy_touch(&wake_touch, power_awake(),
+							is_tap_to_wake_enabled(),
 							t.event == TOUCH_DOWN, t.event == TOUCH_UP);
 		if (use == TOUCH_WAKE) {
 			if (palm)
@@ -628,13 +629,13 @@ void app_pass(uint32_t now, uint32_t us, const char *part, uint32_t woke_ms)
 void app_cable(uint32_t now)
 {
 	static bool plugged, attached;
-	bool irq = batt_take_cable_irq(), cable = batt_cable();
+	bool irq = batt_take_cable_irq(), cable = batt_has_cable();
 	power_nightstand_step(cable, now);
 	if (power_policy_attached(&attached, cable || batt_charging()))
 		power_cinema_set(false);
 	if (irq && cable) {
 		log_printf(plugged ? "usb: cable seen again\n" : "usb: cable plugged in\n");
-		usb_cable(batt_usb(), true);
+		usb_cable(batt_is_on_usb(), true);
 	}
 	if (power_policy_cable(&plugged, irq, cable)) {
 		power_off_wrist_activity("cable", now);
@@ -657,7 +658,7 @@ static void key_pressed(uint32_t now)
 void app_key(uint32_t now, bool irq, uint32_t edge_ms)
 {
 	/* The pass can have begun long before the key is read. */
-	bool down = power_key();
+	bool down = power_key_is_down();
 	uint32_t read_ms = time_ms();
 	switch (power_policy_key(&key_state, down, irq, edge_ms, power_awake(), read_ms)) {
 	case KEY_NONE:
@@ -700,7 +701,7 @@ void app_ui_events(uint32_t now)
 				media_command((unsigned)a);
 			break;
 		case UI_EVENT_CROWN_TICK:
-			if (have_haptics && setting_get(SETTING_VIBRATION) && !power_cinema())
+			if (have_haptics && setting_get(SETTING_VIBRATION) && !power_is_cinema_on())
 				haptics_tick();
 			break;
 		case UI_EVENT_DISMISS:
@@ -785,7 +786,7 @@ void app_console_settings(void)
 /* Asleep the brightness waits for the wake, as the panel sleeps too. */
 void app_cinema(void)
 {
-	if (power_cinema() == cinema_shown)
+	if (power_is_cinema_on() == cinema_shown)
 		return;
 	cinema_shown = !cinema_shown;
 	if (!power_awake())
@@ -798,7 +799,7 @@ void app_cinema(void)
 
 static void touch_sleep(void)
 {
-	touch_wakes = tap_wakes();
+	touch_wakes = is_tap_to_wake_enabled();
 	if (have_touch)
 		touch_asleep(true, touch_wakes);
 }
@@ -806,7 +807,8 @@ static void touch_sleep(void)
 /* A controller that was off has to start again before it can wait for a tap. */
 static void touch_follow(void)
 {
-	if (!have_touch || power_awake() || power_display_lent() || tap_wakes() == touch_wakes)
+	if (!have_touch || power_awake() || power_display_lent() ||
+	    is_tap_to_wake_enabled() == touch_wakes)
 		return;
 	touch_asleep(false, true);
 	touch_sleep();
@@ -892,7 +894,7 @@ void app_hands(uint32_t now)
 	struct handpose_view v = {
 		.awake = awake,
 		.calibrate = hands_cal_wanted,
-		.modal = awake && ui_modal(),
+		.modal = awake && ui_is_modal(),
 		.panel = stack_panel(),
 		.app = awake ? ui_app_open() : -1,
 	};
@@ -920,7 +922,7 @@ bool app_probing(void)
 	return probing;
 }
 
-bool app_key_down(void)
+bool app_is_key_down(void)
 {
 	return key_state.down;
 }

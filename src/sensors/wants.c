@@ -6,9 +6,9 @@ void wants_set(struct wants *w, enum sensor s, enum sensor_user u, bool on)
 	w->users[s] = on ? w->users[s] | bit : w->users[s] & (uint8_t)~bit;
 }
 
-bool wants_on(const struct wants *w, enum sensor s)
+bool wants_is_on(const struct wants *w, enum sensor sensor)
 {
-	return w->users[s] != 0;
+	return w->users[sensor] != 0;
 }
 
 bool wants_by(const struct wants *w, enum sensor s, enum sensor_user u)
@@ -19,7 +19,7 @@ bool wants_by(const struct wants *w, enum sensor s, enum sensor_user u)
 static bool as_wanted(const struct wants *w, enum sensor s)
 {
 	uint8_t bit = (uint8_t)(1u << s);
-	return (w->known & bit) && !(w->applied & bit) == !wants_on(w, s);
+	return (w->known & bit) && !(w->applied & bit) == !wants_is_on(w, s);
 }
 
 bool wants_next(const struct wants *w, uint32_t now, enum sensor *s, bool *on)
@@ -28,7 +28,7 @@ bool wants_next(const struct wants *w, uint32_t now, enum sensor *s, bool *on)
 		if (as_wanted(w, i) || now - w->tried_t[i] < SENSORS_RETRY_MS)
 			continue;
 		*s = i;
-		*on = wants_on(w, i);
+		*on = wants_is_on(w, i);
 		return true;
 	}
 	return false;

@@ -251,7 +251,7 @@ static bool max77836_chg_cable(void)
 
 static bool max77836_chg_usb(void)
 {
-	return max77836_usb();
+	return max77836_is_on_usb();
 }
 
 static void max77836_chg_cable_irq_init(void)
@@ -299,7 +299,7 @@ static const char *max77836_chg_status(void)
 	snprintf(
 		text, sizeof text,
 		"cable %u usb %u charging %u eoc %u status3 %02x, %s, %s %lu%% %lu mV, %lu+%lu errors",
-		cable_now, max77836_usb(), max77836_chg_charging(), eoc, status3, temp_text(),
+		cable_now, max77836_is_on_usb(), max77836_chg_charging(), eoc, status3, temp_text(),
 		have ? "gauge" : "no gauge", have ? g.percent : 0, g.voltage_mv, errors,
 		max77836_errors());
 	return text;

@@ -329,7 +329,7 @@ void power_peek(const char *cause, bool light)
 
 static bool cinema_stub;
 
-bool power_cinema(void)
+bool power_is_cinema_on(void)
 {
 	return cinema_stub;
 }
@@ -610,7 +610,7 @@ __attribute__((weak)) void ui_scroll(uint32_t panel, int x, int y, int dy, int s
 {
 }
 
-__attribute__((weak)) bool ui_modal(void)
+__attribute__((weak)) bool ui_is_modal(void)
 {
 	return false;
 }

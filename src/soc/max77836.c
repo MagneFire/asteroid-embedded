@@ -150,7 +150,7 @@ bool vbus_present(void)
 	return !ready || !status_known || (status2_read(500) & MAX77836_STATUS2_VBVOLT);
 }
 
-bool max77836_usb(void)
+bool max77836_is_on_usb(void)
 {
 	if (!ready || !status_known)
 		return true;

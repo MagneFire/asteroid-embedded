@@ -89,9 +89,9 @@ int main(void)
 	mp2661_step(&s, 4250, 300, false, &t);
 	CHECK(t.restart);
 
-	CHECK(mp2661_full(4350, 96));
-	CHECK(!mp2661_full(4349, 100));
-	CHECK(!mp2661_full(4390, 95));
+	CHECK(mp2661_is_full(4350, 96));
+	CHECK(!mp2661_is_full(4349, 100));
+	CHECK(!mp2661_is_full(4390, 95));
 
 	puts(failures ? "mp2661_test: FAILED" : "mp2661_test: ok");
 	return failures != 0;

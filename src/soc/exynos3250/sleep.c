@@ -161,7 +161,7 @@ static uint32_t blocked(bool sleep)
 		.uart_busy = !uart_idle(0),
 	};
 	if (sleep) {
-		state.cable = batt_cable();
+		state.cable = batt_has_cable();
 		state.pmic = s2mps14_present();
 		state.next_ms = timer_left_ms();
 	}

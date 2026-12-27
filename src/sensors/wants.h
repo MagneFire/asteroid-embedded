@@ -37,7 +37,7 @@ struct wants {
 #define WANTS_INIT { .known = WANTS_ALL }
 
 void wants_set(struct wants *wants, enum sensor sensor, enum sensor_user user, bool on);
-bool wants_on(const struct wants *wants, enum sensor sensor);
+bool wants_is_on(const struct wants *wants, enum sensor sensor);
 bool wants_by(const struct wants *wants, enum sensor sensor, enum sensor_user user);
 /* False when nothing is due. */
 bool wants_next(const struct wants *wants, uint32_t now, enum sensor *sensor, bool *on);

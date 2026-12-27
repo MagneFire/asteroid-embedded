@@ -104,7 +104,7 @@ void mp2661_step(struct mp2661_step *s, int mv, int charge_ma, bool done, struct
 	}
 }
 
-bool mp2661_full(uint32_t mv, uint32_t percent)
+bool mp2661_is_full(uint32_t voltage_mv, uint32_t percent)
 {
-	return mv >= MP2661_FULL_CHECK_MV && percent > MP2661_RECHARGE_PERCENT;
+	return voltage_mv >= MP2661_FULL_CHECK_MV && percent > MP2661_RECHARGE_PERCENT;
 }

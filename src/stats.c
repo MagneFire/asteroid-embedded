@@ -35,7 +35,7 @@ static const char *current(bool now_too)
 {
 	static char text[64];
 	char avg[16];
-	if (!batt_ua_aged()) {
+	if (!batt_has_current_age()) {
 		if (now_too)
 			snprintf(text, sizeof text, "battery %ld mA, %s mA average",
 				 batt_ua() / 1000, tenths(batt_avg_ua(), avg));

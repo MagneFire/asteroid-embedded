@@ -53,7 +53,7 @@ uint32_t time_ms(void)
 	return t++;
 }
 
-bool batt_cable(void)
+bool batt_has_cable(void)
 {
 	return cable;
 }

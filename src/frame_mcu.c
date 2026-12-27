@@ -67,10 +67,10 @@ void frame_draw(uint32_t now)
 			power_activity(now);
 		ui_tick();
 		uint32_t t0 = time_us();
-		bool modal = ui_modal();
+		bool modal = ui_is_modal();
 		struct backdrop b = { .screen = stack_screen(),
 				      .modal = modal,
-				      .popup = modal && ui_popup(),
+				      .popup = modal && ui_has_popup(),
 				      .edges = stack_edges(),
 				      .pending = stack_waiting(),
 				      .colors = have_colors && stack_panel() == UI_PANEL_APP ?

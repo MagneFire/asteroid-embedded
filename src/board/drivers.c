@@ -70,14 +70,14 @@ bool batt_charging(void)
 	return BATT(charging) && board->battery_driver->charging();
 }
 
-bool batt_cable(void)
+bool batt_has_cable(void)
 {
 	return BATT(cable) && board->battery_driver->cable();
 }
 
-bool batt_usb(void)
+bool batt_is_on_usb(void)
 {
-	return BATT(usb) ? board->battery_driver->usb() : batt_cable();
+	return BATT(usb) ? board->battery_driver->usb() : batt_has_cable();
 }
 
 void batt_cable_irq_init(void)
@@ -112,7 +112,7 @@ int32_t batt_avg_ua(void)
 	return BATT(avg_ua) ? board->battery_driver->avg_ua() : 0;
 }
 
-bool batt_ua_aged(void)
+bool batt_has_current_age(void)
 {
 	return BATT(ua_age_ms);
 }

@@ -144,22 +144,23 @@ int main(void)
 
 	/* The AP's time is known as such across a warm reset, until any
 	 * other sets the clock; it is gone with the time at a power-on. */
-	CHECK(!rtc_from_ap());
+	CHECK(!rtc_is_from_ap());
 	rtc_write_from_ap(1750000000);
-	CHECK(rtc_from_ap() && rtc_read() == 1750000000 && !strcmp(rtc_origin(), "set by the AP"));
+	CHECK(rtc_is_from_ap() && rtc_read() == 1750000000 &&
+	      !strcmp(rtc_origin(), "set by the AP"));
 	reset(true, BIT(4));
-	CHECK(rtc_valid() && rtc_from_ap());
+	CHECK(rtc_valid() && rtc_is_from_ap());
 	reset(false, BIT(4));
-	CHECK(rtc_valid() && rtc_from_ap());
+	CHECK(rtc_valid() && rtc_is_from_ap());
 	rtc_write(1760000000);
-	CHECK(!rtc_from_ap());
+	CHECK(!rtc_is_from_ap());
 	reset(true, BIT(4));
-	CHECK(rtc_valid() && !rtc_from_ap());
+	CHECK(rtc_valid() && !rtc_is_from_ap());
 	rtc_write_from_ap(1750000000);
 
 	/* Power-on and brown-out start without a time. */
 	reset(true, BIT(1));
-	CHECK(!rtc_valid() && !strcmp(rtc_origin(), "not set") && !rtc_from_ap());
+	CHECK(!rtc_valid() && !strcmp(rtc_origin(), "not set") && !rtc_is_from_ap());
 	reset(true, BIT(4));
 	CHECK(!rtc_valid());
 
@@ -181,11 +182,11 @@ int main(void)
 	count += 90 * HZ;
 	rtc_read();
 	reset(true, BIT(4));
-	CHECK(rtc_valid() && rtc_from_ap() && rtc_read() == 1780000090);
+	CHECK(rtc_valid() && rtc_is_from_ap() && rtc_read() == 1780000090);
 	count = 40 * HZ;
 	rtc_read();
 	reset(false, BIT(4));
-	CHECK(rtc_valid() && rtc_from_ap() && rtc_read() == 1780000130);
+	CHECK(rtc_valid() && rtc_is_from_ap() && rtc_read() == 1780000130);
 
 	if (!failures)
 		printf("apollo3_timer_test: ok\n");

@@ -75,7 +75,7 @@ static const char *const s3_names[8] = { 0, 0, 0, 0, "fault-n", "pbs-wd", "pbs-n
 
 static enum pmic_model model;
 
-bool pmic_pm660(void)
+bool pmic_is_pm660(void)
 {
 	return model == PMIC_PM660;
 }
@@ -240,7 +240,7 @@ void power_off_arm(void)
 #define PON_RESIN      BIT(1)
 #define PON_KEYS       (PON_KPDPWR | (board->resin_key ? PON_RESIN : 0))
 
-bool power_key(void)
+bool power_key_is_down(void)
 {
 	if (pmic_read(PON_INT_RT_STS) & PON_KEYS)
 		return true;

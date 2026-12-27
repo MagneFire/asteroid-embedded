@@ -177,7 +177,7 @@ bool companion_boot(void)
 		zone_min = z;
 	uint32_t st = reset_status();
 	reboot_reason = proto_reboot_reason(st, log_previous_record() != NULL || fault_kept_any());
-	pin_reset = proto_pin_reset(st);
+	pin_reset = proto_is_pin_reset(st);
 	if (pin_reset) {
 		save_mode = mode != PROTO_MODE_NORMAL || off;
 		last_mode = mode;
@@ -232,7 +232,7 @@ static void set_time(const struct proto_time *t)
 		zone_min = t->zone_min;
 		save_zone = true;
 	}
-	if (rtc_valid() && !rtc_from_ap()) {
+	if (rtc_valid() && !rtc_is_from_ap()) {
 		log_printf("companion: time %ld from the AP left alone, zone %ld min\n",
 			   (long)t->time, (long)zone_min);
 		return;
@@ -474,7 +474,7 @@ static void lk_asked(uint32_t now)
 
 static void device_key_poll(uint32_t now)
 {
-	if (off || !ap_has_panel || switching || !power_key())
+	if (off || !ap_has_panel || switching || !power_key_is_down())
 		key_held = false;
 	else if (!key_held) {
 		key_held = true;
@@ -509,7 +509,7 @@ static void hold_poll(uint32_t now, bool ap_off)
 		power_key2_watch(hold_watched = ap_off);
 		hold_end();
 	}
-	bool pressed = power_take_key2_irq(), down = ap_off && power_key2();
+	bool pressed = power_take_key2_irq(), down = ap_off && power_key2_is_down();
 	if (!down || pressed)
 		hold_refused = false;
 	if (down && !holding && !hold_refused && ios_host_up()) {

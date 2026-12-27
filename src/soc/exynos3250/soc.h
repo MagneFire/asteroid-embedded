@@ -158,7 +158,7 @@ int s2mps14_cpu_supply_set(uint8_t sel);
 void unused_init(void);
 void unused_command(const char *args, say_fn say);
 void unused_resume(void);
-bool core1_off(void);
+bool core1_is_off(void);
 void core1_stop(void);
 bool core1_start(void);
 uint32_t domains_on(void);

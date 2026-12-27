@@ -344,7 +344,7 @@ static void key_irq(unsigned n)
 	sched_irq();
 }
 
-bool power_key(void)
+bool power_key_is_down(void)
 {
 	return board->key_gpio[0] && !gpio_get(board->key_gpio[0]);
 }

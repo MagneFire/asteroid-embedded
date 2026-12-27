@@ -266,7 +266,7 @@ unsigned stack_panel(void)
 void stack_scroll(int dy, int steps)
 {
 	unsigned p = stack_panel();
-	if (!ui_modal() && (scrolls[p] || (steps && p == UI_PANEL_TOP)) && !stack_moving() &&
+	if (!ui_is_modal() && (scrolls[p] || (steps && p == UI_PANEL_TOP)) && !stack_moving() &&
 	    gesture == IDLE)
 		ui_scroll(p, screen_w / 2, screen_h / 2, dy, steps);
 }
@@ -477,14 +477,14 @@ void stack_touch(int kind, int x, int y, uint32_t now_ms)
 	int dx = x - down_x, dy = y - down_y;
 	bool far = dx * dx + dy * dy > SWIPE_PX * SWIPE_PX;
 	if (kind == UI_TOUCH_DOWN)
-		modal_down = ui_modal();
-	if (ui_modal() && !modal_down) {
+		modal_down = ui_is_modal();
+	if (ui_is_modal() && !modal_down) {
 		/* A pop-up came up during the touch: the rest of it is ignored. */
 		if (gesture != SWIPE || kind == UI_TOUCH_UP)
 			drop_touch();
 		return;
 	}
-	if (ui_modal()) {
+	if (ui_is_modal()) {
 		if (kind == UI_TOUCH_DOWN) {
 			gesture = PENDING;
 			down_x = x;
@@ -581,7 +581,7 @@ void stack_update(uint32_t now_ms)
 {
 	float step = (float)(now_ms - fade_t) / FADE_MS;
 	fade_t = now_ms;
-	if (ui_modal())
+	if (ui_is_modal())
 		fade = fade + step < 1.0f ? fade + step : 1.0f;
 	else
 		fade = fade - step > 0.0f ? fade - step : 0.0f;
@@ -747,7 +747,7 @@ unsigned stack_damage_known(unsigned panel, uint32_t x, uint32_t y, uint32_t w, 
 
 bool stack_overlay_frozen(void)
 {
-	return !ui_modal() && fade > 0.0f;
+	return !ui_is_modal() && fade > 0.0f;
 }
 
 static void layer(unsigned panel, int x, int y, float alpha)

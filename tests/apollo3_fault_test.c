@@ -165,12 +165,12 @@ uint32_t time_ms(void)
 	return fake_ms;
 }
 
-bool batt_cable(void)
+bool batt_has_cable(void)
 {
 	return false;
 }
 
-bool batt_usb(void)
+bool batt_is_on_usb(void)
 {
 	return false;
 }
@@ -185,7 +185,7 @@ bool log_ring_lost(void)
 	return true;
 }
 
-bool store_quiet(void)
+bool store_is_quiet(void)
 {
 	return true;
 }

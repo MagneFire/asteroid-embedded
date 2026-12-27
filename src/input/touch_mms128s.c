@@ -264,7 +264,7 @@ static void restart_poll(void)
 
 static void ta_poll(void)
 {
-	bool cable = batt_cable();
+	bool cable = batt_has_cable();
 	if (cable == cable_in)
 		return;
 	if (wr(MMS128S_REG_TA, cable ? MMS128S_TA_ON : MMS128S_TA_OFF)) {

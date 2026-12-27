@@ -247,7 +247,7 @@ uint32_t game_best(void)
 	return best;
 }
 
-bool game_over(void)
+bool game_is_over(void)
 {
 	return over;
 }

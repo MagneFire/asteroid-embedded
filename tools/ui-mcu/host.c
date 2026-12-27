@@ -143,8 +143,8 @@ static void run(uint32_t panel, uint32_t ms)
 	for (uint32_t t = 0; t <= ms; t += 16) {
 		now_ms += 16;
 		ui_tick();
-		backdrop.modal = ui_modal();
-		backdrop.popup = ui_popup();
+		backdrop.modal = ui_is_modal();
+		backdrop.popup = ui_has_popup();
 		backdrop.colors = colors_of(panel);
 		flatmesh_mcu_draw(backdrop.modal ? UI_PANEL_OVERLAY : panel, &backdrop, false);
 	}
@@ -219,8 +219,8 @@ static bool framed;
 static struct backdrop stack_backdrop(void)
 {
 	struct backdrop b = { .screen = stack_screen(),
-			      .modal = ui_modal(),
-			      .popup = ui_popup(),
+			      .modal = ui_is_modal(),
+			      .popup = ui_has_popup(),
 			      .edges = stack_edges(),
 			      .pending = true,
 			      .colors = colors_of(stack_panel()) };
@@ -275,7 +275,7 @@ static void swipe(int x0, int y0, int x1, int y1)
 /* What the stack shows must be in the build and drawn. */
 static void check(const char *name)
 {
-	unsigned panel = ui_modal() ? UI_PANEL_OVERLAY : stack_panel();
+	unsigned panel = ui_is_modal() ? UI_PANEL_OVERLAY : stack_panel();
 	if (!ui_has_panel(panel))
 		fail_on("a screen the build left out", name);
 	if (!drawn(panel))
@@ -473,7 +473,7 @@ static void walk(void)
 				pass(16);
 				if (ui_app_open() >= 0 && !ui_has_app(ui_app_open()))
 					fail("walk: an app the build left out is open");
-				if (!drawn(ui_modal() ? UI_PANEL_OVERLAY : stack_panel()))
+				if (!drawn(ui_is_modal() ? UI_PANEL_OVERLAY : stack_panel()))
 					fail_on("blank after a tap", ways[i].name);
 			}
 		/* The remorse timers of reboot and power off run out. */
@@ -494,7 +494,7 @@ static void walk(void)
 	stack_at(UI_TOUCH_UP, W / 2, H / 2);
 	pass(400);
 	swipe(W / 4, H / 2, W * 3 / 4, H / 2);
-	if (ui_modal())
+	if (ui_is_modal())
 		fail("walk: the pop-up stays");
 	check("walk-end");
 }

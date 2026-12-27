@@ -53,7 +53,7 @@ int store_write(uint32_t off, const void *buf, uint32_t len)
 	return pwrite(store_fd, buf, len, off) == (ssize_t)len ? 0 : -5;
 }
 
-bool store_quiet(void)
+bool store_is_quiet(void)
 {
 	return true;
 }

@@ -49,7 +49,7 @@ void ui_set_screen(unsigned panel)
 
 static bool modal;
 
-bool ui_modal(void)
+bool ui_is_modal(void)
 {
 	return modal;
 }

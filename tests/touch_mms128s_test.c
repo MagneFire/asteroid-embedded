@@ -46,7 +46,7 @@ void delay_ms(uint32_t ms)
 	us += ms * 1000;
 }
 
-bool batt_cable(void)
+bool batt_has_cable(void)
 {
 	return false;
 }

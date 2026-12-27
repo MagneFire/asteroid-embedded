@@ -225,7 +225,7 @@ static enum modem_state start(void)
 	return MODEM_RUNNING;
 }
 
-bool modem_island_on(void)
+bool modem_island_is_on(void)
 {
 	return state == MODEM_RUNNING && MODEM_VI(readl(PWRMGR_PI_VOLTAGE_ACTUAL));
 }
@@ -300,7 +300,7 @@ void modem_command(const char *args, say_fn say)
 		return;
 	ipc_status(say);
 	cprpc_status(say);
-	if (modem_island_on())
+	if (modem_island_is_on())
 		say("bmdm policy %08lx activity %08lx pll %08lx cp gate %08lx, dsp policy %08lx\n",
 		    readl(BMDM_POLICY_DBG), readl(BMDM_ACTIVITY_MON1), readl(BMDM_PLLMDM_CTRL),
 		    readl(BMDM_CP_CLKGATE), readl(DSP_POLICY_DBG));

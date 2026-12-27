@@ -274,7 +274,7 @@ void rtc_write_from_ap(uint32_t secs)
 	keep_base();
 }
 
-bool rtc_from_ap(void)
+bool rtc_is_from_ap(void)
 {
 	return from_ap;
 }

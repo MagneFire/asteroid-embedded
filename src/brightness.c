@@ -75,7 +75,7 @@ static void fade_in_end(void)
 	fade_ms = LIGHT_FADE_MS;
 }
 
-static bool brightness_auto(void)
+static bool is_auto_brightness_enabled(void)
 {
 	return board->light && setting_get(SETTING_AUTO_BRIGHTNESS);
 }
@@ -84,9 +84,9 @@ static int brightness_wanted(void)
 {
 	int percent = setting_get(power_is_nightstand() ? SETTING_NIGHTSTAND_BRIGHTNESS :
 							  SETTING_BRIGHTNESS);
-	if (brightness_auto())
+	if (is_auto_brightness_enabled())
 		percent = auto_brightness_percent(&autob, percent);
-	return brightness_awake(percent, power_cinema());
+	return brightness_awake(percent, power_is_cinema_on());
 }
 
 void brightness_apply(void)
@@ -110,10 +110,10 @@ static void light_follow(bool on, uint32_t now)
 
 void brightness_pass(uint32_t now, bool hold)
 {
-	bool on = power_awake() && have_display && !hold && brightness_auto();
-	if (on != light_on)
-		light_follow(on, now);
-	if (on && light_reading && now - light_t >= LIGHT_INTEGRATE_MS) {
+	bool active = power_awake() && have_display && !hold && is_auto_brightness_enabled();
+	if (active != light_on)
+		light_follow(active, now);
+	if (active && light_reading && now - light_t >= LIGHT_INTEGRATE_MS) {
 		light_reading = false;
 		int32_t lux = light_finish();
 		if (lux >= 0) {
@@ -129,7 +129,7 @@ void brightness_pass(uint32_t now, bool hold)
 				fade_to = b;
 			}
 		}
-	} else if (on && !light_reading && now - light_t >= LIGHT_READ_MS) {
+	} else if (active && !light_reading && now - light_t >= LIGHT_READ_MS) {
 		light_start();
 		light_reading = true;
 		light_t = now;
@@ -237,7 +237,7 @@ static void ambient_backlight(void)
 
 static uint8_t aod_level(void)
 {
-	unsigned pct = brightness_auto() ? board->panel.aod_auto_pct : 0;
+	unsigned pct = is_auto_brightness_enabled() ? board->panel.aod_auto_pct : 0;
 	return brightness_aod_level(pct ? brightness_wanted() : 0, pct);
 }
 

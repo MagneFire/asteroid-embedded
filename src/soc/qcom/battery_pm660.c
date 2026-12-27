@@ -690,7 +690,7 @@ static void load_profile(void)
 static void pm660_init(void)
 {
 	cell = board->gauge.pm660_cell;
-	if (!pmic_pm660() || !cell) {
+	if (!pmic_is_pm660() || !cell) {
 		log_printf("battery: no PM660 cell\n");
 		return;
 	}

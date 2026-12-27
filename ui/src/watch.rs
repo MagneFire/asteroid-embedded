@@ -908,7 +908,7 @@ pub unsafe extern "C" fn ui_set_today(events: *const UiAgenda, n: u32) {
 
 /// Whether the Flashlight app has its light on.
 #[unsafe(no_mangle)]
-pub extern "C" fn ui_flashlight_on() -> bool {
+pub extern "C" fn ui_is_flashlight_on() -> bool {
     with_ui(|ui| ui.screen(APP).global::<Face>().get_flashlight_on()).unwrap_or(false)
 }
 
@@ -1494,12 +1494,12 @@ pub unsafe extern "C" fn ui_set_weather(
 /// The notification pop-up is up: the Cortex-M build leaves its black at 80 % to the display.
 #[cfg(feature = "mcu")]
 #[unsafe(no_mangle)]
-pub extern "C" fn ui_popup() -> bool {
+pub extern "C" fn ui_has_popup() -> bool {
     with_ui(|ui| ui.screen(OVERLAY).global::<Face>().get_notification_shown()).unwrap_or(false)
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn ui_modal() -> bool {
+pub extern "C" fn ui_is_modal() -> bool {
     with_ui(|ui| {
         let face = ui.screen(OVERLAY).global::<Face>();
         face.get_notification_shown()

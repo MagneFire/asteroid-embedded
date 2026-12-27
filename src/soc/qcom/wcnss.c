@@ -129,7 +129,7 @@ _Static_assert(ARRAY_SIZE(pm8916_supplies) <= SUPPLIES_MAX &&
 
 static const struct supply *supplies(unsigned *n)
 {
-	if (pmic_pm660()) {
+	if (pmic_is_pm660()) {
 		*n = ARRAY_SIZE(pm660_supplies);
 		return pm660_supplies;
 	}

@@ -75,7 +75,7 @@ bool max77836_present(void)
 	return true;
 }
 
-bool max77836_usb(void)
+bool max77836_is_on_usb(void)
 {
 	return true;
 }

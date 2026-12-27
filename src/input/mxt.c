@@ -187,19 +187,19 @@ static bool t100_finger(const struct mxt_map *m, uint8_t id)
 	return m->t100_ids && id >= m->t100_first_id && id < m->t100_first_id + m->t100_ids;
 }
 
-bool mxt_palm(const struct mxt_map *m, const uint8_t *msg)
+bool mxt_is_palm(const struct mxt_map *map, const uint8_t *msg)
 {
-	if (t100_finger(m, msg[0]))
+	if (t100_finger(map, msg[0]))
 		return (msg[1] & (T100_DETECT | T100_TYPE)) == (T100_DETECT | T100_PALM);
-	return m->t42_id && msg[0] == m->t42_id && msg[1] & 1;
+	return map->t42_id && msg[0] == map->t42_id && msg[1] & 1;
 }
 
-bool mxt_reset(const struct mxt_map *m, const uint8_t *msg)
+bool mxt_is_reset(const struct mxt_map *map, const uint8_t *msg)
 {
-	return m->t6_id && msg[0] == m->t6_id && msg[1] & MXT_T6_RESET;
+	return map->t6_id && msg[0] == map->t6_id && msg[1] & MXT_T6_RESET;
 }
 
-bool mxt_wide(uint8_t range_hi)
+bool mxt_is_wide(uint8_t range_hi)
 {
 	return range_hi >= T9_WIDE_MIN;
 }

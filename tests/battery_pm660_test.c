@@ -126,7 +126,7 @@ uint8_t pmic_read(uint32_t addr)
 	return v;
 }
 
-bool pmic_pm660(void)
+bool pmic_is_pm660(void)
 {
 	return true;
 }

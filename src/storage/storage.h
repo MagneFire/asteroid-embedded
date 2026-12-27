@@ -47,7 +47,7 @@ static inline const uint8_t *store_map(uint32_t off)
 #endif
 /* Whether a write that can mask interrupts for long may go now; the
  * ones that can wait hold off while it is false. */
-bool store_quiet(void);
+bool store_is_quiet(void);
 /* How long until it is at the earliest, 0 when it is now. */
 uint32_t store_quiet_wait_ms(void);
 

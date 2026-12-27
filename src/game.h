@@ -20,5 +20,5 @@ void game_save(void);
 const struct ui_tile *game_tiles(void);
 uint32_t game_score(void);
 uint32_t game_best(void);
-bool game_over(void);
+bool game_is_over(void);
 #endif

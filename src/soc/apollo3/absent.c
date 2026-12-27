@@ -70,7 +70,7 @@ bool usb_busy(void)
 	return companion_next_ms() == 0;
 }
 
-bool store_quiet(void)
+bool store_is_quiet(void)
 {
 	return companion_store_wait_ms() == 0;
 }

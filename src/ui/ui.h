@@ -2,7 +2,7 @@
  * UI_PANELS layers of stride_px * height premultiplied RGBA pixels (bytes
  * R, G, B, A), panel_px pixels apart, which it clears to transparent. Each
  * panel is one screen: the watchface, the screens beside it (see stack.h)
- * and the overlay drawn over all of them while ui_modal says a
+ * and the overlay drawn over all of them while ui_is_modal says a
  * notification or the pairing code is up. Per frame, feed touch events to
  * the panel on screen, call ui_tick once, then ui_update per panel
  * repaints its layer where it changed, on the GPU while it is on, and
@@ -16,7 +16,7 @@
  * says whether a phone is connected and whether one is paired;
  * ui_set_heart_rate gives the Heart Rate app its reading, 0 while it
  * measures, and ui_app_open the app open on the app panel, -1 for none;
- * ui_flashlight_on says whether the Flashlight app's light is on.
+ * ui_is_flashlight_on says whether the Flashlight app's light is on.
  * ui_set_calc gives the calculator its display text and the length of
  * the number it shows, which sets the font size; ui_set_game the
  * UI_TILES tiles of the Diamonds game, its score, best score and whether
@@ -235,7 +235,7 @@ void ui_set_heart_log(const uint16_t *x, const uint8_t *bpm, uint32_t count);
 void ui_set_activity(uint32_t today, uint32_t goal, uint32_t distance_m, uint32_t kcal,
 		     uint32_t floors, const uint32_t *days, uint32_t count);
 int ui_app_open(void);
-bool ui_flashlight_on(void);
+bool ui_is_flashlight_on(void);
 void ui_set_calc(const char *shown, uint32_t shown_len, uint32_t length);
 void ui_set_game(const struct ui_tile *tiles, uint32_t score, uint32_t best, bool over);
 void ui_set_agenda(const struct ui_agenda *events, uint32_t count);
@@ -292,10 +292,10 @@ void ui_set_app(int app);
 int ui_page(unsigned i, bool *sideways);
 void ui_set_weather(const char *city, uint32_t city_len, uint32_t days, const int32_t *ids,
 		    const int32_t *min_c, const int32_t *max_c);
-bool ui_modal(void);
+bool ui_is_modal(void);
 /* The notification pop-up is up: the Cortex-M build draws it without
  * the screen under it, for the display to shade the mesh by 80 %. */
-bool ui_popup(void);
+bool ui_has_popup(void);
 void ui_touch(uint32_t panel, int kind, int x, int y);
 /* A turn of the crown on a panel: steps for the spinner or selector that
  * has the crown there, up if positive, and where there is none a scroll

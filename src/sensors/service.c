@@ -35,8 +35,8 @@ static bool hub_set(enum sensor s, bool on)
 
 static bool apply(enum sensor s, uint32_t now)
 {
-	bool on = wants_on(&wants, s), taken = hub_set(s, on);
-	wants_done(&wants, s, on, taken, now);
+	bool wanted = wants_is_on(&wants, s), taken = hub_set(s, wanted);
+	wants_done(&wants, s, wanted, taken, now);
 	return taken;
 }
 

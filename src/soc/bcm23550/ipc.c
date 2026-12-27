@@ -245,7 +245,7 @@ static bool pool_create(void)
 
 static void c2a_irq(void)
 {
-	if (modem_island_on()) {
+	if (modem_island_is_on()) {
 		writel(C2A_BIT, BINTC_ISWIR1_CLR);
 	} else {
 		irq_mask(IRQ_IPC_C2A);
@@ -276,7 +276,7 @@ static void up(uint32_t now)
 		fail("layout not known");
 		return;
 	}
-	if (!modem_island_on()) {
+	if (!modem_island_is_on()) {
 		fail("island off");
 		return;
 	}
@@ -390,7 +390,7 @@ static bool rx_run(uint32_t now)
 		}
 		return false;
 	}
-	if (irq_masked && modem_island_on()) {
+	if (irq_masked && modem_island_is_on()) {
 		irq_masked = false;
 		writel(C2A_BIT, BINTC_ISWIR1_CLR);
 		irq_unmask(IRQ_IPC_C2A);

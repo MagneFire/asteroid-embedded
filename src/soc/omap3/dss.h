@@ -10,7 +10,7 @@
  * left the lanes there. */
 bool dss_on(uint32_t width, uint32_t height, bool from_ulps);
 void dss_off(bool ulps);
-bool dss_up(void);
+bool dss_is_up(void);
 void dsi_high_speed(bool on);
 /* A DCS write (the command, then its parameters) or a generic one;
  * sync waits for the panel to take the bus and give it back, which it

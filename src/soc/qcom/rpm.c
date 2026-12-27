@@ -355,7 +355,7 @@ static void rail_votes(void)
 					       { RPM_LDOA, 3, CORNER_SUPER_TURBO } },
 			      pm660[2][3] = { { RPM_SMPA, 2, CORNER_NORMAL },
 					      { RPM_SMPA, 3, CORNER_SUPER_TURBO } };
-	const uint32_t (*rails)[3] = pmic_pm660() ? pm660 : pm8916;
+	const uint32_t (*rails)[3] = pmic_is_pm660() ? pm660 : pm8916;
 	for (unsigned i = 0; i < 2; i++) {
 		uint32_t on[3] = { RPM_KEY_CORNER, 4, rails[i][2] - CORNER_NONE },
 			 off[3] = { RPM_KEY_CORNER, 4, 0 };
@@ -386,7 +386,7 @@ void rpm_sleep_votes(void)
 		rail_votes();
 	uint32_t lpm[12] = { RPM_KEY_SWEN, 4, 1,       RPM_KEY_LSMD, 4, 0,
 			     RPM_KEY_UV,   4, 1800000, RPM_KEY_MA,   4, 0 };
-	if (pmic_pm660() && request(RPM_SET_SLEEP, RPM_LDOA, 13, lpm, 4))
+	if (pmic_is_pm660() && request(RPM_SET_SLEEP, RPM_LDOA, 13, lpm, 4))
 		log_printf("rpm: l13 sleep vote not acknowledged\n");
 	for (unsigned i = 0; i < (chip->cnoc ? 4u : 3u); i++) {
 		uint32_t khz[3] = { RPM_KEY_KHZ, 4, bus[i].khz };

@@ -51,7 +51,7 @@ void sim_board_poll(void)
 	}
 }
 
-bool power_key(void)
+bool power_key_is_down(void)
 {
 	return key_down;
 }

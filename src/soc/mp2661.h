@@ -105,5 +105,5 @@ void mp2661_step(struct mp2661_step *step, int voltage_mv, int charge_ma, bool d
 		 struct mp2661_target *target);
 
 /* A charge the chip ended counts as full from this voltage and level. */
-bool mp2661_full(uint32_t voltage_mv, uint32_t percent);
+bool mp2661_is_full(uint32_t voltage_mv, uint32_t percent);
 #endif

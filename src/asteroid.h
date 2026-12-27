@@ -289,14 +289,14 @@ uint8_t pmic_read(uint32_t addr);
 void pmic_write(uint32_t addr, uint8_t val);
 void power_off_arm(void);
 const char *boot_reason(void);
-bool power_key(void);
+bool power_key_is_down(void);
 /* Which key that is on a watch with more than one, else NULL. */
 const char *power_key_name(void);
 void power_key_irq_init(void);
 /* Whether the key raised an interrupt since the last call, and when. */
 bool power_take_key_irq(uint32_t *edge_ms) __attribute__((warn_unused_result));
 /* The second key. Its interrupt is only on while watched. */
-bool power_key2(void);
+bool power_key2_is_down(void);
 void power_key2_watch(bool on);
 bool power_take_key2_irq(void) __attribute__((warn_unused_result));
 uint32_t rtc_read(void);
@@ -313,15 +313,15 @@ void batt_poll(void);
 uint32_t batt_next_ms(void);
 uint32_t batt_percent(void);
 bool batt_charging(void);
-bool batt_cable(void);
-bool batt_usb(void);
+bool batt_has_cable(void);
+bool batt_is_on_usb(void);
 void batt_cable_irq_init(void);
 bool batt_take_cable_irq(void) __attribute__((warn_unused_result));
 void batt_asleep(bool asleep);
 uint32_t batt_mv(void);
 int32_t batt_ua(void);
 int32_t batt_avg_ua(void);
-bool batt_ua_aged(void);
+bool batt_has_current_age(void);
 uint32_t batt_ua_age_ms(void);
 const char *batt_status(void);
 bool gauge_model_load(void);

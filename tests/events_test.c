@@ -39,12 +39,12 @@ int kv_set(const char *key, const void *val, unsigned len)
 	return 0;
 }
 
-bool batt_cable(void)
+bool batt_has_cable(void)
 {
 	return fake_cable;
 }
 
-bool batt_usb(void)
+bool batt_is_on_usb(void)
 {
 	return fake_usb;
 }
@@ -64,7 +64,7 @@ bool log_ring_lost(void)
 	return fake_lost;
 }
 
-bool store_quiet(void)
+bool store_is_quiet(void)
 {
 	return quiet;
 }

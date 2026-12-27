@@ -27,15 +27,15 @@ int main(void)
 
 	wants_set(&w, SENSOR_ACCEL, SENSOR_USER_APP, true);
 	wants_set(&w, SENSOR_ACCEL, SENSOR_USER_STILL, true);
-	CHECK(wants_on(&w, SENSOR_ACCEL) && wants_by(&w, SENSOR_ACCEL, SENSOR_USER_STILL));
+	CHECK(wants_is_on(&w, SENSOR_ACCEL) && wants_by(&w, SENSOR_ACCEL, SENSOR_USER_STILL));
 	wants_set(&w, SENSOR_ACCEL, SENSOR_USER_APP, false);
-	CHECK(wants_on(&w, SENSOR_ACCEL) && !wants_by(&w, SENSOR_ACCEL, SENSOR_USER_APP));
+	CHECK(wants_is_on(&w, SENSOR_ACCEL) && !wants_by(&w, SENSOR_ACCEL, SENSOR_USER_APP));
 	CHECK(!wants_settled(&w));
 	CHECK(wants_next(&w, 5000, &s, &on) && s == SENSOR_ACCEL && on);
 	wants_done(&w, SENSOR_ACCEL, true, true, 5000);
 	CHECK(wants_settled(&w) && !wants_next(&w, 9000, &s, &on));
 	wants_set(&w, SENSOR_ACCEL, SENSOR_USER_STILL, false);
-	CHECK(!wants_on(&w, SENSOR_ACCEL));
+	CHECK(!wants_is_on(&w, SENSOR_ACCEL));
 
 	wants_set(&w, SENSOR_TILT, SENSOR_USER_BACKGROUND, true);
 	wants_done(&w, SENSOR_TILT, true, false, 10000);

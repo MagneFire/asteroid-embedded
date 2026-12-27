@@ -26,12 +26,12 @@ static void key2_irq(unsigned pin)
 	key2_edge = true;
 }
 
-bool power_key(void)
+bool power_key_is_down(void)
 {
 	return KEY && !gpio_get(KEY);
 }
 
-bool power_key2(void)
+bool power_key2_is_down(void)
 {
 	return KEY2 && !gpio_get(KEY2);
 }

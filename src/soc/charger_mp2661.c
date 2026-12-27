@@ -206,7 +206,7 @@ static void charge_check(const struct gauge_reading *g, uint32_t now)
 {
 	bool done = chg_stat == MP2661_DONE;
 	if (done && !was_done) {
-		if (!full && mp2661_full(g->voltage_mv, g->percent)) {
+		if (!full && mp2661_is_full(g->voltage_mv, g->percent)) {
 			full = full_off = true;
 			log_printf("charger: full at %lu%%, %lu mV\n", g->percent, g->voltage_mv);
 		}

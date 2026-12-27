@@ -152,7 +152,7 @@ void action_setting_toggled(int s)
 	} else if (s == UI_OPEN_SETTINGS) {
 		app_open(UI_APP_SETTINGS);
 	} else if (s == UI_CINEMA) {
-		power_cinema_set(!power_cinema());
+		power_cinema_set(!power_is_cinema_on());
 	} else if (s == UI_HANDS_OPEN || s == UI_HANDS_CLOSE) {
 		app_hands_calibrate(s == UI_HANDS_OPEN);
 	} else if (s >= UI_HANDS_MINUTE_CW && s <= UI_HANDS_HOUR_CCW) {

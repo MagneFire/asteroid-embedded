@@ -40,7 +40,7 @@ void present_calc(void)
 
 void present_game(void)
 {
-	ui_set_game(game_tiles(), game_score(), game_best(), game_over());
+	ui_set_game(game_tiles(), game_score(), game_best(), game_is_over());
 }
 
 static unsigned agenda_rows(struct ui_agenda *out, uint32_t date)
@@ -145,7 +145,7 @@ void present_settings(void)
 		.off_wrist = setting_get(SETTING_OFF_WRIST),
 		.quick_hidden = setting_get(SETTING_QUICK_HIDDEN),
 		.quick_anim = setting_get(SETTING_QUICK_ANIM),
-		.cinema = power_cinema(),
+		.cinema = power_is_cinema_on(),
 	};
 	ui_set_settings(&u);
 	present_activity();
@@ -233,7 +233,7 @@ void present_events(uint32_t now)
 		if (have_ui)
 			stack_pending(n > 0);
 		const struct notification *top = n ? notify_get(n - 1) : NULL;
-		bool quiet = power_off_wrist_state() >= OFF_WRIST_IDLE || power_cinema();
+		bool quiet = power_off_wrist_state() >= OFF_WRIST_IDLE || power_is_cinema_on();
 		/* Quiet, nothing buzzes for a notification, so nothing cuts
 		 * short an alarm's or a timer's buzz either. */
 		if ((top ? top->seq : 0) != shown_seq && have_haptics && !quiet)

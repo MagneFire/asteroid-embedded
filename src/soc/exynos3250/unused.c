@@ -98,7 +98,7 @@ static void rmw(uint32_t reg, uint32_t clr, uint32_t set)
 	irq_restore(flags);
 }
 
-bool core1_off(void)
+bool core1_is_off(void)
 {
 	return !(readl(CORE1_STATUS) & CORE1_PWR);
 }
@@ -113,10 +113,10 @@ void core1_stop(void)
 			writel(conf, CORE1_CONFIG);
 	}
 	static bool said;
-	if (!said || !core1_off())
+	if (!said || !core1_is_off())
 		log_printf("power: core 1 config %lx status %lx, %s\n", conf, st,
 			   !(st & CORE1_PWR) ? "was off" :
-			   core1_off()       ? "now off" :
+			   core1_is_off()    ? "now off" :
 					       "stays on");
 	said = true;
 }
@@ -216,6 +216,6 @@ void unused_command(const char *args, say_fn say)
 	else if (!strcmp(args, "off") && !off)
 		all_off();
 	say("unused blocks %s, core 1 %s, domains on %lx, fsys gates %08lx, peril gates %08lx\n",
-	    off ? "off" : "as found", core1_off() ? "off" : "on", domains_on(),
+	    off ? "off" : "as found", core1_is_off() ? "off" : "on", domains_on(),
 	    readl(CMU_GATE_IP_FSYS), readl(CMU_GATE_IP_PERIL));
 }

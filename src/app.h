@@ -30,6 +30,6 @@ uint32_t app_next_ms(const char **why);
 /* Asleep, waiting on the accelerometer for a sample, or the power key
  * is held down and needs its 50 ms release check. */
 bool app_probing(void);
-bool app_key_down(void);
+bool app_is_key_down(void);
 uint32_t app_awake_next_ms(void);
 #endif

@@ -81,7 +81,7 @@ void power_init(bool display, bool ui, bool hub)
 	brightness_init(display);
 	policy.last_activity = time_ms();
 	off_wrist_init(&wrist, policy.last_activity);
-	power_nightstand_step(batt_cable(), policy.last_activity);
+	power_nightstand_step(batt_has_cable(), policy.last_activity);
 }
 
 void power_request(bool sleep)
@@ -107,7 +107,7 @@ void power_wake_cancel(const char *cause)
 	}
 }
 
-bool power_cinema(void)
+bool power_is_cinema_on(void)
 {
 	return cinema;
 }
@@ -286,14 +286,14 @@ static const char *wrist_held(void)
 	return wrist_forced == OFF_WRIST_ACTIVE     ? "forced" :
 	       !setting_get(SETTING_OFF_WRIST)      ? "disabled" :
 	       wrist_awake()                        ? "awake" :
-	       !batt_cable() && !wrist_sensed()     ? "no sensor" :
+	       !batt_has_cable() && !wrist_sensed() ? "no sensor" :
 	       off_wrist_is_held_by_workout(&wrist) ? "workout" :
 						      NULL;
 }
 
 static enum off_wrist_state wrist_step(uint32_t now)
 {
-	bool cable = batt_cable(), unplugged = wrist.charging && !cable;
+	bool cable = batt_has_cable(), unplugged = wrist.charging && !cable;
 	wrist.steps_held = have_hub && hub_holds_steps();
 	wrist.no_sensor = !wrist_sensed();
 	wrist.usb_host = usb_has_host();
@@ -320,7 +320,7 @@ uint32_t power_off_wrist_next_ms(uint32_t now)
 	if (wrist_forced != OFF_WRIST_AUTO)
 		return UINT32_MAX;
 	return off_wrist_next_ms(&wrist, setting_get(SETTING_OFF_WRIST), wrist_awake(),
-				 batt_cable(), now, wrist_idle_ms, wrist_deep_ms);
+				 batt_has_cable(), now, wrist_idle_ms, wrist_deep_ms);
 }
 
 void power_off_wrist_status(say_fn say)
@@ -607,7 +607,7 @@ uint32_t power_next_ms(void)
 		 lux = brightness_next_ms(now);
 	if (lux < next)
 		next = lux;
-	if ((screen == SCREEN_AMBIENT) != (have_ui && aod_wanted(false)) && !batt_cable()) {
+	if ((screen == SCREEN_AMBIENT) != (have_ui && aod_wanted(false)) && !batt_has_cable()) {
 		uint32_t stand_next = nightstand_next_ms(&stand, now, nightstand_delay_ms());
 		if (stand_next < next)
 			next = stand_next;
@@ -695,7 +695,7 @@ enum power_change power_update(uint32_t *now_p)
 	}
 	policy.sleep_request = policy.wake_request = false;
 	wake_cause = NULL;
-	charger_aod_step(&charger_aod, policy.awake, batt_cable(), now, charger_aod_ms());
+	charger_aod_step(&charger_aod, policy.awake, batt_has_cable(), now, charger_aod_ms());
 	/* Asleep on the charger the nightstand setting picked; once off the
 	 * charger the normal one applies, either way. The picture stays off
 	 * until the face is drawn, or the last screen would flash up. */
@@ -922,7 +922,7 @@ bool power_has_tilt_light(void)
 	return hub_has_screen() || board->hands;
 }
 
-bool power_ambient(void)
+bool power_is_ambient(void)
 {
 	return !policy.awake && screen == SCREEN_AMBIENT;
 }
@@ -1008,7 +1008,7 @@ void power_timepiece(void)
 		log_printf("timepiece: the hub did not take it on, staying on\n");
 		return;
 	}
-	if (!batt_cable()) {
+	if (!batt_has_cable()) {
 		power_off_arm();
 		reboot();
 	}
@@ -1019,11 +1019,11 @@ void power_timepiece(void)
 		wdt_feed();
 		batt_poll();
 		hub_poll();
-		if (power_key()) {
+		if (power_key_is_down()) {
 			log_printf("timepiece: power key, restarting\n");
 			reboot();
 		}
-		if (!batt_cable()) {
+		if (!batt_has_cable()) {
 			log_printf("timepiece: charger gone, powering off\n");
 			power_off_arm();
 			reboot();

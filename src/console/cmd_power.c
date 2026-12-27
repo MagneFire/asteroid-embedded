@@ -122,7 +122,7 @@ static void cmd_cinema(const char *args)
 		power_cinema_set(!strcmp(args, "on"));
 	else if (*args)
 		console_say("usage: cinema [on|off]\n");
-	console_say("cinema %s\n", power_cinema() ? "on" : "off");
+	console_say("cinema %s\n", power_is_cinema_on() ? "on" : "off");
 }
 
 /* Whole seconds, in ms, up to what the off-wrist still time can count. */

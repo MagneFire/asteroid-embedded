@@ -336,12 +336,12 @@ static const struct qcom_ldo pm660_vcc = { 19, 2900000 }, pm660_vccq = { 13, 180
 
 static void rails_on(void)
 {
-	const struct qcom_ldo *c = pmic_pm660() ? &pm660_vcc : &chip->emmc_vcc,
-			      *q = pmic_pm660() ? &pm660_vccq : &chip->emmc_vccq;
-	uint32_t vcc[6] = { 0x6e657773, 4, 1, 0x7675, 4, c->voltage_uv };
-	uint32_t vccq[6] = { 0x6e657773, 4, 1, 0x7675, 4, q->voltage_uv };
-	rpm_request(RPM_LDOA, c->ldo, vcc, 2);
-	rpm_request(RPM_LDOA, q->ldo, vccq, 2);
+	const struct qcom_ldo *vcc_ldo = pmic_is_pm660() ? &pm660_vcc : &chip->emmc_vcc,
+			      *vccq_ldo = pmic_is_pm660() ? &pm660_vccq : &chip->emmc_vccq;
+	uint32_t vcc[6] = { 0x6e657773, 4, 1, 0x7675, 4, vcc_ldo->voltage_uv };
+	uint32_t vccq[6] = { 0x6e657773, 4, 1, 0x7675, 4, vccq_ldo->voltage_uv };
+	rpm_request(RPM_LDOA, vcc_ldo->ldo, vcc, 2);
+	rpm_request(RPM_LDOA, vccq_ldo->ldo, vccq, 2);
 }
 
 int emmc_host_init(struct emmc_info *card)

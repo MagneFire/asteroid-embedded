@@ -24,14 +24,14 @@ int main(void)
 
 	/* Touch suppression reports a palm, on its own id only. */
 	CHECK(m.t42_id == 12);
-	CHECK(mxt_palm(&m, (const uint8_t[]){ 12, 1 }));
-	CHECK(!mxt_palm(&m, (const uint8_t[]){ 12, 0 }));
-	CHECK(!mxt_palm(&m, (const uint8_t[]){ 2, 1 }));
+	CHECK(mxt_is_palm(&m, (const uint8_t[]){ 12, 1 }));
+	CHECK(!mxt_is_palm(&m, (const uint8_t[]){ 12, 0 }));
+	CHECK(!mxt_is_palm(&m, (const uint8_t[]){ 2, 1 }));
 
-	CHECK(mxt_reset(&m, (const uint8_t[]){ 1, 0x80 }));
-	CHECK(mxt_reset(&m, (const uint8_t[]){ 1, 0x90 }));
-	CHECK(!mxt_reset(&m, (const uint8_t[]){ 1, 0x10 }));
-	CHECK(!mxt_reset(&m, (const uint8_t[]){ 2, 0x80 }));
+	CHECK(mxt_is_reset(&m, (const uint8_t[]){ 1, 0x80 }));
+	CHECK(mxt_is_reset(&m, (const uint8_t[]){ 1, 0x90 }));
+	CHECK(!mxt_is_reset(&m, (const uint8_t[]){ 1, 0x10 }));
+	CHECK(!mxt_is_reset(&m, (const uint8_t[]){ 2, 0x80 }));
 
 	/* The low power settings, with a missing object left out. */
 	uint16_t addr = 0;
@@ -94,7 +94,7 @@ int main(void)
 	uint8_t past[] = { 12, 0xc0, 0, 0, 0, 0, 0, 0 };
 	CHECK(!mxt_decode(&m, past, true, true, &t));
 
-	CHECK(mxt_wide(0x04) && mxt_wide(0x0f) && !mxt_wide(0x03));
+	CHECK(mxt_is_wide(0x04) && mxt_is_wide(0x0f) && !mxt_is_wide(0x03));
 
 	/* A T100 chip: T6 has id 1, T100's screen status ids 2 and 3, its
 	 * fingers 4 and 5. */
@@ -123,7 +123,7 @@ int main(void)
 	CHECK(!mxt_decode(&m, t100_status, false, false, &t));
 	/* A palm is a T100 touch of its own type. */
 	uint8_t t100_palm[] = { 4, 0xe1, 0, 0, 0, 0, 0, 0 };
-	CHECK(mxt_palm(&m, t100_palm) && !mxt_palm(&m, t100_down));
+	CHECK(mxt_is_palm(&m, t100_palm) && !mxt_is_palm(&m, t100_down));
 	/* Of smelt's settings only the power object's apply. */
 	CHECK(mxt_power_write(&m, 0, true, &addr, &val) && addr == 0x118 && val == 100);
 	CHECK(!mxt_power_write(&m, 5, true, &addr, &val));

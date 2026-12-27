@@ -160,8 +160,8 @@ void events_poll(uint32_t now)
 		if (!load(now))
 			return;
 		loaded = true;
-		cable = batt_cable();
-		usb = batt_usb();
+		cable = batt_has_cable();
+		usb = batt_is_on_usb();
 		char what[300];
 		snprintf(what, sizeof what, "boot cable %d usb %d, %s%s", cable, usb, boot_reason(),
 			 log_ring_lost() ? ", no log from the previous boot" : "");
@@ -172,14 +172,14 @@ void events_poll(uint32_t now)
 	if (now - sample_t < SAMPLE_MS)
 		return;
 	sample_t = now;
-	if (unsaved && store_quiet() && (!failed || now - failed_t >= SAVE_RETRY_MS))
+	if (unsaved && store_is_quiet() && (!failed || now - failed_t >= SAVE_RETRY_MS))
 		save(now);
-	int c = batt_cable(), u = batt_usb();
-	if (c == cable && u == usb)
+	int cable_now = batt_has_cable(), usb_now = batt_is_on_usb();
+	if (cable_now == cable && usb_now == usb)
 		return;
-	cable = c;
-	usb = u;
+	cable = cable_now;
+	usb = usb_now;
 	char what[32];
-	snprintf(what, sizeof what, "cable %d usb %d", c, u);
+	snprintf(what, sizeof what, "cable %d usb %d", cable_now, usb_now);
 	note(what, now);
 }
