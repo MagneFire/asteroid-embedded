@@ -12,6 +12,7 @@
 #define EMMC_IDLE_MS  3000
 #define WRITE_SLOW_MS 100
 #define WRITE_BUSY_MS 10000
+#define FLUSH_BUSY_MS 30000
 #define READ_MS       2000
 #define OFF_MS        50
 #define STATUS_TRIES  4
@@ -299,6 +300,24 @@ static int card_resetup(void)
 const struct emmc_info *emmc_card(void)
 {
 	return &card;
+}
+
+int emmc_flush(void)
+{
+	if (!card.ready || card_asleep || card_off)
+		return -1;
+	if (!(card.ext_csd[EXT_CSD_CACHE_CTRL] & 1))
+		return 0;
+	/* R1, as hosts by default wait a second at most for a busy card. */
+	int ret = cmd(6, SWITCH_WRITE_BYTE << 24 | EXT_CSD_FLUSH_CACHE << 16 | 1 << 8, R1, NULL);
+	uint32_t seen = 0;
+	if (!ret)
+		ret = wait_tran_seen(FLUSH_BUSY_MS, &seen);
+	if (!ret && (seen & STATUS_SWITCH_ERROR)) {
+		log_printf("emmc: card refused to flush its cache\n");
+		ret = -4;
+	}
+	return ret;
 }
 
 /* The card asleep as the vendor's suspend leaves it: cache flushed,

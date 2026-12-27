@@ -396,6 +396,21 @@ static void rinato_store(void)
 	write_polls = polls_left = 0;
 	check(!emmc_write(RAMDISK1 + 64, 8, all), "no write after a busy card");
 
+	unsigned flushes_before = flushes;
+	check(!emmc_flush() && flushes == flushes_before + 1, "the cache was not flushed");
+	refuse_switches = true;
+	check(emmc_flush(), "a refused flush passed as done");
+	check(!emmc_sleep(true) && !emmc_sleep(false), "a refused flush kept the card awake");
+	refuse_switches = false;
+	extra = 0;
+	polls_left = 5000;
+	check(!emmc_flush(), "a flush of a few seconds failed");
+	polls_left = 5000;
+	check(emmc_sleep(true), "sleep waited longer for a busy card");
+	polls_left = 100000;
+	check(emmc_flush(), "a flush that never ends passed as done");
+	polls_left = 0;
+
 	uint8_t one[512];
 	memset(one, 0x5a, sizeof one);
 	memcpy(one, magic, sizeof magic);
@@ -424,6 +439,8 @@ static void rinato_store(void)
 	check(!emmc_sleep(true) && !store_read(0, blk, sizeof blk) && !last_log[0],
 	      "a sleep and wake was logged");
 	check(!emmc_sleep(true), "the card did not go to sleep before power off");
+	flushes_before = flushes;
+	check(emmc_flush() && flushes == flushes_before, "a sleeping card was asked to flush");
 	unsigned flushed = flushes;
 	check(!emmc_power_off() && unpowered && flushed_at_off > flushed && reset_lost,
 	      "the card was powered off without flushing its cache");

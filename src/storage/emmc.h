@@ -21,6 +21,7 @@ struct emmc_part {
 int emmc_init(bool fast);
 const struct emmc_info *emmc_card(void);
 int emmc_read(uint32_t lba, uint32_t count, void *buf);
+int emmc_flush(void);
 int emmc_sleep(bool on);
 int emmc_power_off(void);
 void emmc_idle(void);
