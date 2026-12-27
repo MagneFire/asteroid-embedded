@@ -330,7 +330,11 @@ static uint32_t fast_left(void)
 
 static struct bt_adv adv_pick(void)
 {
-	return bt_adv_pick(awake, low_power, fast_left(), fixed_min, fixed_max);
+	return bt_adv_pick(&(const struct bt_adv_input){ .awake = awake,
+							 .low_power = low_power,
+							 .fast_left_ms = fast_left(),
+							 .fixed_min = fixed_min,
+							 .fixed_max = fixed_max });
 }
 
 static void adv_again(void)

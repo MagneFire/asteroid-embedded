@@ -135,8 +135,13 @@ void bt_host_set_low_power(bool on);
 void bt_host_set_awake(bool awake);
 
 /* A fixed_max other than 0 holds that interval whatever the state. */
-struct bt_adv bt_adv_pick(bool awake, bool idle, uint32_t fast_left_ms, uint16_t fixed_min,
-			  uint16_t fixed_max);
+struct bt_adv_input {
+	bool awake, low_power;
+	uint32_t fast_left_ms;
+	uint16_t fixed_min, fixed_max;
+};
+
+struct bt_adv bt_adv_pick(const struct bt_adv_input *input);
 /* An interval in ms in place of the tiers, or 0 and 0 for the tiers. */
 void bt_host_adv(uint16_t min_ms, uint16_t max_ms);
 bool bt_host_connected(void);
