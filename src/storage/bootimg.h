@@ -11,12 +11,14 @@ struct bootimg_want {
 	uint32_t kernel_max;
 	/* For a bootloader that looks for a tree after the last part. */
 	bool zero_page;
+	/* For a bootloader that takes a kernel alone, which then needs no tree. */
+	bool kernel_only;
 };
 
 /* In bytes; end includes the last part's padding. */
 struct bootimg {
 	uint32_t kernel, kernel_size, ramdisk, ramdisk_size, dt, dt_size, end;
-	/* The first tree behind the kernel, from the image's start. */
+	/* The first tree behind the kernel, from the image's start; 0 for none. */
 	uint32_t tree;
 };
 
@@ -30,4 +32,6 @@ const char *bootimg_check(const uint8_t *img, uint32_t len, const struct bootimg
 			  struct bootimg *boot);
 bool bootimg_has_tree(const uint8_t *img, const struct bootimg *boot, unsigned where,
 		      const char *compatible);
+/* Whether the kernel has compatible as a string, as this firmware has for its own watches. */
+bool bootimg_has_name(const uint8_t *img, const struct bootimg *boot, const char *compatible);
 #endif

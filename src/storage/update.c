@@ -8,7 +8,7 @@
 
 #define BATTERY_MIN 25u
 
-static const struct bootimg_want want = {
+static const struct bootimg_want any_target = {
 	.kernel_addr = BOOT_KERNEL_ADDR,
 	.ramdisk_addr = BOOT_RAMDISK_ADDR,
 	.second_addr = BOOT_SECOND_ADDR,
@@ -20,6 +20,7 @@ static const struct bootimg_want want = {
 /* Only these may be flashed; a blocked one says why. */
 static const struct target {
 	const char *board, *partition;
+	/* 0 for firmware that uses no tree. */
 	unsigned trees;
 	const char *blocked;
 } targets[] = {
@@ -41,6 +42,7 @@ static const struct target *target(void)
 const char *update_check(const uint8_t *img, uint32_t len, struct update_info *u)
 {
 	const struct target *t = target();
+	struct bootimg_want want = any_target;
 	struct bootimg b;
 	const char *why;
 	*u = (struct update_info){ 0 };
@@ -50,9 +52,12 @@ const char *update_check(const uint8_t *img, uint32_t len, struct update_info *u
 		return t->blocked;
 	if (board_assumed)
 		return "the watch was not recognised";
+	want.kernel_only = !t->trees;
 	if ((why = bootimg_check(img, len, &want, &b)))
 		return why;
-	if (!bootimg_has_tree(img, &b, t->trees, board->compatible))
+	if (!t->trees && !bootimg_has_name(img, &b, board->compatible))
+		return "not an image for this watch";
+	if (t->trees && !bootimg_has_tree(img, &b, t->trees, board->compatible))
 		return "no device tree for this watch";
 	if (!emmc_card()->ready && emmc_init(true))
 		return "no eMMC";

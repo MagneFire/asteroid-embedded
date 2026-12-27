@@ -179,7 +179,7 @@ static void reseal(uint8_t *img)
 }
 
 static const struct bootimg_want want = {
-	BOOT_KERNEL_ADDR, BOOT_RAMDISK_ADDR, BOOT_SECOND_ADDR, BOOT_TAGS_ADDR, 0, false
+	BOOT_KERNEL_ADDR, BOOT_RAMDISK_ADDR, BOOT_SECOND_ADDR, BOOT_TAGS_ADDR, 0, false, false
 };
 
 static bool refused(const uint8_t *img, uint32_t len, const struct bootimg_want *w, const char *why)
@@ -255,6 +255,84 @@ static void test_image(uint8_t *img, uint32_t len)
 	CHECK(!bootimg_has_tree(img, &b, BOOTIMG_APPENDED, "huawei,sturgeon"));
 	CHECK(!bootimg_has_tree(img, &b, BOOTIMG_APPENDED | BOOTIMG_TABLE, "bcm,java"));
 	CHECK(!bootimg_has_tree(img, &b, BOOTIMG_APPENDED | BOOTIMG_TABLE, "moto"));
+}
+
+/* An image without trees, named only by a string in its kernel. */
+static uint8_t *plain_image(const char *name, size_t name_len, uint32_t *len)
+{
+	uint32_t kernel_size = 5 * BOOTIMG_PAGE - 100;
+	*len = 6 * BOOTIMG_PAGE;
+	uint8_t *img = calloc(1, *len);
+	memcpy(img, "ANDROID!", 8);
+	put32(img + 8, kernel_size);
+	put32(img + 12, BOOT_KERNEL_ADDR);
+	put32(img + 20, BOOT_RAMDISK_ADDR);
+	put32(img + 28, BOOT_SECOND_ADDR);
+	put32(img + 32, BOOT_TAGS_ADDR);
+	put32(img + 36, BOOTIMG_PAGE);
+	memset(img + BOOTIMG_PAGE, 0x5a, kernel_size);
+	memcpy(img + BOOTIMG_PAGE + kernel_size - name_len, name, name_len);
+	reseal(img);
+	return img;
+}
+
+static bool word_refused(const uint8_t *img, uint32_t len, uint32_t off, uint32_t value,
+			 const struct bootimg_want *wanted, const char *why)
+{
+	uint8_t *copy = malloc(len);
+	memcpy(copy, img, len);
+	put32(copy + off, value);
+	bool is_refused = refused(copy, len, wanted, why);
+	free(copy);
+	return is_refused;
+}
+
+static void test_plain_image(const uint8_t *with_tree, uint32_t with_tree_len)
+{
+	static const char name[] = "samsung,rinato";
+	struct bootimg_want kernel_only = want;
+	struct bootimg parts;
+	uint32_t len;
+	kernel_only.kernel_only = true;
+	uint8_t *img = plain_image(name, sizeof name, &len);
+	CHECK(refused(img, len, &want, "no device tree behind the kernel"));
+	CHECK(!bootimg_check(img, len, &kernel_only, &parts) && !parts.tree);
+	CHECK(!bootimg_has_tree(img, &parts, BOOTIMG_FIRST | BOOTIMG_APPENDED | BOOTIMG_TABLE,
+				name));
+	CHECK(bootimg_has_name(img, &parts, name));
+	CHECK(!bootimg_has_name(img, &parts, "samsung,rinat"));
+	CHECK(!bootimg_has_name(img, &parts, "samsung,other"));
+
+	CHECK(word_refused(img, len, 8, 0, &kernel_only, "no kernel"));
+	CHECK(word_refused(img, len, 16, 1, &kernel_only, "has more than a kernel"));
+	CHECK(word_refused(img, len, 24, 1, &kernel_only, "has a second stage"));
+	CHECK(word_refused(img, len, 40, 1, &kernel_only, "has more than a kernel"));
+	CHECK(word_refused(img, len, 36, 8192, &kernel_only, "page size is not 2048"));
+	kernel_only.kernel_max = parts.kernel_size;
+	CHECK(!bootimg_check(img, len, &kernel_only, &parts));
+	kernel_only.kernel_max--;
+	CHECK(refused(img, len, &kernel_only, "kernel too large for the bootloader"));
+	kernel_only.kernel_max = 0;
+	kernel_only.kernel_addr ^= 0x10000000;
+	CHECK(refused(img, len, &kernel_only, "load addresses are not this watch's"));
+	kernel_only.kernel_addr = want.kernel_addr;
+	img[2 * BOOTIMG_PAGE] ^= 1;
+	CHECK(refused(img, len, &kernel_only, "checksum does not match"));
+	free(img);
+
+	img = plain_image(name, sizeof name - 1, &len);
+	CHECK(!bootimg_check(img, len, &kernel_only, &parts) &&
+	      !bootimg_has_name(img, &parts, name));
+	free(img);
+
+	CHECK(refused(with_tree, with_tree_len, &kernel_only, "has more than a kernel"));
+	img = malloc(with_tree_len);
+	memcpy(img, with_tree, with_tree_len);
+	put32(img + 40, 0);
+	reseal(img);
+	CHECK(!bootimg_check(img, with_tree_len, &kernel_only, &parts) && parts.tree);
+	CHECK(!bootimg_has_name(img, &parts, name));
+	free(img);
 }
 
 static void test_guard(void)
@@ -346,6 +424,11 @@ static void test_update(const uint8_t *img, uint32_t len, const uint8_t *other, 
 	CHECK(why && !strcmp(why, "no device tree for this watch"));
 	CHECK(update_flash(other, other_len, crc32(0, other, other_len), old, &why) ==
 	      UPDATE_REFUSED);
+	uint32_t plain_len;
+	uint8_t *plain = plain_image("moto,smelt", sizeof "moto,smelt", &plain_len);
+	why = update_check(plain, plain_len, &u);
+	CHECK(why && !strcmp(why, "no device tree behind the kernel"));
+	free(plain);
 	uint8_t *bad = malloc(len);
 	memcpy(bad, img, len);
 	bad[len / 2] ^= 0x10;
@@ -406,6 +489,7 @@ int main(int argc, char **argv)
 	entry(1, CACHE_FIRST, 2048);
 	entry(2, 6144, 1024);
 	test_image(img, len);
+	test_plain_image(img, len);
 	test_guard();
 	test_update(img, len, other, other_len);
 	free(img);

@@ -85,6 +85,8 @@ const char *bootimg_check(const uint8_t *img, uint32_t len, const struct bootimg
 		return "page size is not 2048";
 	if (le32(img + HDR_SECOND_SIZE))
 		return "has a second stage";
+	if (want->kernel_only && (le32(img + HDR_RAMDISK_SIZE) || le32(img + HDR_DT_SIZE)))
+		return "has more than a kernel";
 	if (le32(img + HDR_KERNEL_ADDR) != want->kernel_addr ||
 	    le32(img + HDR_RAMDISK_ADDR) != want->ramdisk_addr ||
 	    le32(img + HDR_SECOND_ADDR) != want->second_addr ||
@@ -119,7 +121,7 @@ const char *bootimg_check(const uint8_t *img, uint32_t len, const struct bootimg
 	uint32_t tree = le32(kernel + ZIMAGE_END_AT);
 	if (le32(kernel + ZIMAGE_MAGIC_AT) != ZIMAGE_MAGIC || tree >= b->kernel_size ||
 	    !tree_size(img, b->kernel + tree, b->kernel + b->kernel_size))
-		return "no device tree behind the kernel";
+		return want->kernel_only ? NULL : "no device tree behind the kernel";
 	b->tree = b->kernel + tree;
 	return NULL;
 }
@@ -140,5 +142,15 @@ bool bootimg_has_tree(const uint8_t *img, const struct bootimg *b, unsigned wher
 		for (uint32_t off = b->dt + BOOTIMG_PAGE; off < end; off += BOOTIMG_PAGE)
 			if (tree_size(img, off, end) && tree_is(img, off, compatible))
 				return true;
+	return false;
+}
+
+bool bootimg_has_name(const uint8_t *img, const struct bootimg *boot, const char *compatible)
+{
+	const uint8_t *kernel = img + boot->kernel;
+	uint32_t len = (uint32_t)strlen(compatible) + 1;
+	for (uint32_t i = 0; len <= boot->kernel_size && i <= boot->kernel_size - len; i++)
+		if (kernel[i] == (uint8_t)*compatible && !memcmp(kernel + i, compatible, len))
+			return true;
 	return false;
 }
