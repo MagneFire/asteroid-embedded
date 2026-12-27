@@ -12,6 +12,7 @@
 #define WTGR         (WDT2_BASE + 0x30)
 #define WWPS         (WDT2_BASE + 0x34)
 #define WSPR         (WDT2_BASE + 0x48)
+#define SETTLE_US    10000
 
 static void (*bark_fn)(void);
 static uint32_t bark_ms, fed_at, trigger;
@@ -19,8 +20,7 @@ static bool armed;
 
 static void settle(void)
 {
-	while (readl(WWPS) & 0x3f)
-		;
+	reg_wait(WWPS, 0x3f, 0, SETTLE_US);
 }
 
 static void enable(void)

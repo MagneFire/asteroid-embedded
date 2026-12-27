@@ -23,6 +23,8 @@
 #define W_PEND_TCLR  BIT(0)
 #define W_PEND_TCRR  BIT(1)
 #define W_PEND_TLDR  BIT(2)
+#define WAIT_US      10000
+#define RESET_READS  100000
 
 static uint32_t rate_hz = 26000000;
 static volatile uint32_t ticks;
@@ -122,8 +124,7 @@ void timer_idle_exit(void)
  * to one that has not taken the previous write yet is lost. */
 static void tick_write(uint32_t reg, uint32_t pending, uint32_t v)
 {
-	while (readl(GPT1_BASE + TWPS) & pending)
-		;
+	reg_wait(GPT1_BASE + TWPS, pending, 0, WAIT_US);
 	writel(v, GPT1_BASE + reg);
 }
 
@@ -167,7 +168,8 @@ void timer_init(void)
 	clock_enable(CM_WKUP, WKUP_GPT1);
 
 	writel(BIT(1), GPT2_BASE + TIOCP_CFG);
-	while (!(readl(GPT2_BASE + TISTAT) & 1))
+	/* reg_wait takes its time from this timer. */
+	for (unsigned i = 0; i < RESET_READS && !(readl(GPT2_BASE + TISTAT) & 1); i++)
 		;
 	writel(0x3 << 8 | 0x2 << 3, GPT2_BASE + TIOCP_CFG);
 	/* Its counter is read all the time, which posted mode does not
@@ -180,8 +182,7 @@ void timer_init(void)
 	irq_attach(IRQ_GPT2, wrap_irq);
 
 	writel(BIT(1), GPT1_BASE + TIOCP_CFG);
-	while (!(readl(GPT1_BASE + TISTAT) & 1))
-		;
+	reg_wait(GPT1_BASE + TISTAT, 1, 1, WAIT_US);
 	/* Clocks kept in idle, wake-up on, no idle requests refused. */
 	writel(0x3 << 8 | BIT(2) | 0x2 << 3, GPT1_BASE + TIOCP_CFG);
 	writel(TSICR_POSTED, GPT1_BASE + TSICR);

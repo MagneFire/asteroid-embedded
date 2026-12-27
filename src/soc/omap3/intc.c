@@ -11,6 +11,7 @@
 #define INTC_ILR(m)       (INTC_BASE + 0x100 + 4 * (m))
 #define NEWIRQAGR         BIT(0)
 #define SPURIOUS          0xffffff80u
+#define RESET_READS       100000
 
 static void (*handlers[IRQ_COUNT])(void);
 const uint32_t *irq_frame;
@@ -19,7 +20,8 @@ volatile unsigned irq_last;
 void irq_ctrl_init(void)
 {
 	writel(BIT(1), INTC_SYSCONFIG);
-	while (!(readl(INTC_SYSSTATUS) & 1))
+	/* The timer that reg_wait uses is not running yet. */
+	for (unsigned i = 0; i < RESET_READS && !(readl(INTC_SYSSTATUS) & 1); i++)
 		;
 	for (unsigned i = 0; i < IRQ_COUNT / 32; i++)
 		writel(~0u, INTC_MIR_SET(i));
