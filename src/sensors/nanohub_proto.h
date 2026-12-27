@@ -143,9 +143,6 @@ unsigned nanohub_sensor_config(uint8_t *out, uint8_t type, uint8_t cmd, uint32_t
 unsigned nanohub_time_config(uint8_t *out, uint64_t utc, int32_t gmtoff, bool h24);
 /* Parses the payload of a READ answer; false for one that is bad. */
 bool nanohub_event(const uint8_t *data, unsigned len, struct nanohub_event *event);
-/* The bytes of one sample of a sensor event, its time delta included;
- * 0 for a type whose size is not known. */
-unsigned nanohub_sample_step(uint8_t type);
 
 /* Where nanohub_next_event is in a READ answer, and what it gave up on. */
 struct nanohub_walk {

@@ -160,8 +160,6 @@ void flash_wait(uint32_t wait_states);
 uint32_t flash_wait_now(void);
 /* The core's clock: CORE_HZ, twice that in a burst (burst.c). */
 extern uint32_t cpu_hz;
-/* Spins for at least that many core cycles. */
-void delay_cycles(uint32_t cycles);
 /* Brings the next tick forward to within ms, never later. */
 void timer_wake_within(uint32_t ms);
 

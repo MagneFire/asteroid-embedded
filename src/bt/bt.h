@@ -164,7 +164,6 @@ int bt_addr_save(const uint8_t addr[6]);
 
 struct ble_npl_eventq;
 void bt_npl_set_wait(void (*fn)(void));
-void bt_npl_expire(void);
 unsigned bt_npl_run(struct ble_npl_eventq *evq, unsigned max);
 uint32_t bt_npl_next_ms(void);
 void bt_transport_attach(void);

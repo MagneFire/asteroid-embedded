@@ -894,7 +894,7 @@ static void select_rsense(void)
 		   sel & 7);
 }
 
-void bms_init(void)
+static void bms_init(void)
 {
 	select_rsense();
 	pmic_iadc_trim();
@@ -931,7 +931,7 @@ static int calc_ms(void)
 	return calculated_soc < LOW_SOC ? LOW_SOC_CALC_MS : CALC_MS;
 }
 
-void bms_poll(void)
+static void bms_poll(void)
 {
 	uint32_t now = time_s();
 	if (now == poll_sec)
@@ -955,12 +955,12 @@ void bms_poll(void)
 
 /* The reported state of charge, not let fall by a few per cent while a
  * charger is in, nor in the first seconds after it is pulled. */
-uint32_t bms_soc(void)
+static uint32_t bms_soc(void)
 {
 	return last_soc == NONE ? 50 : (uint32_t)last_soc;
 }
 
-uint32_t bms_percent(void)
+static uint32_t bms_percent(void)
 {
 	int soc = (int)bms_soc();
 	bool usb = vbus_present();

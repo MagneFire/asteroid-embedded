@@ -24,6 +24,5 @@
 
 void gpu_ring_emit(uint32_t value);
 void gpu_ring_reserve(uint32_t count);
-bool gpu_ring_flush(uint32_t timeout_ms);
 void gpu_ring_submit(void);
 #endif

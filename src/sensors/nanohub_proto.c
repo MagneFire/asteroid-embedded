@@ -230,9 +230,11 @@ bool nanohub_event(const uint8_t *p, unsigned n, struct nanohub_event *ev)
 	return true;
 }
 
-/* The raw accelerometer comes as int16 triples under its raw type; the
+/* The bytes of one sample of a sensor event, its time delta included;
+ * 0 for a type whose size is not known.
+ * The raw accelerometer comes as int16 triples under its raw type; the
  * accelerometer's own type then only brings its bias, as floats. */
-unsigned nanohub_sample_step(uint8_t type)
+static unsigned nanohub_sample_step(uint8_t type)
 {
 	switch (type) {
 	case NANOHUB_SENSOR_ACCEL_RAW:

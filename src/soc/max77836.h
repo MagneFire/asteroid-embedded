@@ -30,7 +30,6 @@ bool max77836_init(void);
 bool max77836_present(void);
 bool max77836_is_on_usb(void);
 int max77836_read(uint8_t addr, uint8_t reg, uint8_t *buf, unsigned len);
-int max77836_write(uint8_t addr, uint8_t reg, uint8_t value);
 int max77836_update(uint8_t addr, uint8_t reg, uint8_t mask, uint8_t value);
 /* voltage_uv 0 leaves the voltage as it is. */
 int max77836_ldo(unsigned ldo, bool on, uint32_t voltage_uv);

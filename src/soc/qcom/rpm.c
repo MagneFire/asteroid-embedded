@@ -274,7 +274,7 @@ int rpm_regulator_sleep_enable(uint32_t type, uint32_t regulator)
 	return regulator_vote(RPM_SET_SLEEP, type, regulator, true);
 }
 
-int rpm_regulator_sleep_disable(uint32_t type, uint32_t regulator)
+static int rpm_regulator_sleep_disable(uint32_t type, uint32_t regulator)
 {
 	return regulator_vote(RPM_SET_SLEEP, type, regulator, false);
 }
@@ -288,7 +288,7 @@ int rpm_regulator_sleep_disable(uint32_t type, uint32_t regulator)
 #define RPM_KEY_LSMD 0x646d736cu
 #define RPM_KEY_UV   0x00007675u
 
-int rpm_clock_rate(uint32_t type, uint32_t id, uint32_t khz)
+static int rpm_clock_rate(uint32_t type, uint32_t id, uint32_t khz)
 {
 	uint32_t kvp[6] = { RPM_KEY_SWEN, 4, 1, RPM_KEY_KHZ, 4, khz };
 	return rpm_request(type, id, kvp, 2);

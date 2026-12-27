@@ -92,7 +92,8 @@ int swd_read_block(const struct swd_link *l, uint32_t addr, uint32_t *buf, uint3
 	return 0;
 }
 
-int swd_write_block(const struct swd_link *l, uint32_t addr, const uint32_t *buf, uint32_t words)
+static int swd_write_block(const struct swd_link *l, uint32_t addr, const uint32_t *buf,
+			   uint32_t words)
 {
 	if (l->write_block && !l->write_block(l->ctx, addr, buf, 4 * words))
 		return 0;
@@ -191,7 +192,7 @@ int swd_reg_read(const struct swd_link *l, unsigned reg, uint32_t *val)
 	return swd_read(l, DCRDR, val);
 }
 
-int swd_reg_write(const struct swd_link *l, unsigned reg, uint32_t val)
+static int swd_reg_write(const struct swd_link *l, unsigned reg, uint32_t val)
 {
 	if (swd_write(l, DCRDR, val) || swd_write(l, DCRSR, reg | REGWNR))
 		return -1;

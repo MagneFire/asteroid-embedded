@@ -181,12 +181,6 @@
 #define WDT_MAX_MS  (0x0fffffffu / SLEEP_CLK_HZ * 1000u) /* about 2.3 hours */
 
 #ifndef __ASSEMBLER__
-enum spm_mode {
-	SPM_CLOCK_GATING,
-	SPM_POWER_COLLAPSE
-};
-
-void spm_cpu_mode(enum spm_mode mode);
 void cpu_resume(void);
 uint64_t timer_deadline(void);
 extern uint32_t suspend_handoff_lock;
@@ -242,10 +236,6 @@ void pmic_charger_inhibit(bool on);
 void pmic_charger_limits(uint16_t vdd_mv, uint16_t ibat_ma);
 /* The battery thermistor in tenths of a degree; false if unread. */
 bool pmic_battery_temp(int *decidegrees);
-void bms_init(void);
-void bms_poll(void);
-uint32_t bms_soc(void);
-uint32_t bms_percent(void);
 #define RPM_LDOA 0x616f646cu
 #define RPM_SMPA 0x61706d73u
 #define RPM_VSA  0x00617376u
@@ -257,14 +247,11 @@ int rpm_regulator_enable(uint32_t type, uint32_t regulator);
 int rpm_regulator_disable(uint32_t type, uint32_t regulator);
 int rpm_regulator_voltage(uint32_t type, uint32_t id, uint32_t voltage_uv);
 int rpm_regulator_sleep_enable(uint32_t type, uint32_t regulator);
-int rpm_regulator_sleep_disable(uint32_t type, uint32_t regulator);
 int rpm_regulator_load(uint32_t id, uint32_t current_ma, bool high);
-int rpm_clock_rate(uint32_t type, uint32_t id, uint32_t khz);
 void rpm_sleep_votes(void);
 void rpm_unused_rails_off(void);
 void rpm_bus_votes(void);
 void dload_clear(void);
-int scm_call2(uint32_t svc, uint32_t cmd, uint32_t arg1, uint32_t arg2);
 int scm_wdog_debug_disable(void);
 int scm_restore_sec_cfg(uint32_t device, uint32_t bank);
 int scm_set_boot_addr(uint32_t phys, uint32_t cpus, bool warm);

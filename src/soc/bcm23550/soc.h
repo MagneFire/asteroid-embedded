@@ -179,7 +179,6 @@ void modem_command(const char *args, say_fn say);
 void ipc_start(void);
 /* Stops talking to the CP: its interrupt masked, nothing polled. */
 void ipc_stop(void);
-bool ipc_ready(void);
 void ipc_status(say_fn say);
 /* The IPC endpoints the AP hears: CAPI2 and the CP's log. */
 #define EP_CAPI2_AP 1u

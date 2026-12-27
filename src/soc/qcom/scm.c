@@ -17,7 +17,7 @@
 #define SCM_SVC_IO               0x05
 #define SCM_IO_WRITE             0x02
 
-int scm_call2(uint32_t svc, uint32_t cmd, uint32_t arg1, uint32_t arg2)
+static int scm_call2(uint32_t svc, uint32_t cmd, uint32_t arg1, uint32_t arg2)
 {
 	uint32_t context;
 	register uint32_t r0 __asm__("r0") = SCM_ATOMIC(svc, cmd, 2);

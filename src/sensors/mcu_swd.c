@@ -50,7 +50,7 @@ static struct adb_file *pinned;
 static uint32_t buf_a[CHUNK / 4], buf_b[CHUNK / 4];
 static uint32_t captures;
 
-bool mcu_swd_available(void)
+static bool mcu_swd_available(void)
 {
 	return board->hub == &hub_snshub && PINS.swdclk && PINS.swdio;
 }

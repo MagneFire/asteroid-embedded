@@ -155,6 +155,11 @@ void gpu_ring_emit(uint32_t v)
 	emit(v);
 }
 
+static bool gpu_ring_flush(uint32_t timeout_ms)
+{
+	return ready && flush(timeout_ms);
+}
+
 void gpu_ring_reserve(uint32_t n)
 {
 	uint32_t rptr = gpu_read(REG_CP_RB_RPTR);
@@ -176,11 +181,6 @@ static void gpu_irq(void)
 bool adreno_ready(void)
 {
 	return ready;
-}
-
-bool gpu_ring_flush(uint32_t timeout_ms)
-{
-	return ready && flush(timeout_ms);
 }
 
 static bool branch_on(uint32_t cbcr)

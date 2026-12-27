@@ -272,6 +272,12 @@ static int card_setup(bool fast, bool again)
 	return ret;
 }
 
+static void emmc_clear_guard(void)
+{
+	nguard = 0;
+	guard_first = guard_count = 0;
+}
+
 int emmc_init(bool fast)
 {
 	static uint32_t generation;
@@ -475,12 +481,6 @@ int emmc_write(uint32_t lba, uint32_t n, const void *buf)
 const char *emmc_write_partition(void)
 {
 	return board->store_part.name ? board->store_part.name : "cache";
-}
-
-void emmc_clear_guard(void)
-{
-	nguard = 0;
-	guard_first = guard_count = 0;
 }
 
 int emmc_set_guard(const struct emmc_range *ranges, unsigned count)

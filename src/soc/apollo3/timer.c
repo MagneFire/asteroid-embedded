@@ -80,7 +80,7 @@ uint32_t cpu_hz = CORE_HZ;
 
 /* Cycles from the debug unit's counter, which runs whenever the core
  * does, at its clock. */
-void delay_cycles(uint32_t n)
+static void delay_cycles(uint32_t n)
 {
 	uint32_t start = readl(DWT_CYCCNT);
 	while (readl(DWT_CYCCNT) - start < n)

@@ -67,7 +67,7 @@ void ssp_sensor_params(uint8_t out[SSP_SENSOR_PARAMS], uint32_t delay_ms, uint32
 	out[8] = flags;
 }
 
-unsigned ssp_sample_size(uint8_t sensor)
+static unsigned ssp_sample_size(uint8_t sensor)
 {
 	switch (sensor) {
 	case SSP_ACCEL:

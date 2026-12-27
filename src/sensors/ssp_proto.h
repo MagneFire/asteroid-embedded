@@ -83,7 +83,6 @@ void ssp_head(const uint8_t in[SSP_HEAD], uint16_t *options, uint16_t *length);
 unsigned ssp_instruction(uint8_t *out, uint8_t type, const uint8_t *data, unsigned len);
 void ssp_sensor_params(uint8_t out[SSP_SENSOR_PARAMS], uint32_t delay_ms, uint32_t latency_ms,
 		       uint8_t flags);
-unsigned ssp_sample_size(uint8_t sensor);
 unsigned ssp_parse(const uint8_t *data, unsigned len, ssp_event_fn fn, void *ctx);
 void ssp_accel_mg(const uint8_t *data, int16_t accel[3]);
 

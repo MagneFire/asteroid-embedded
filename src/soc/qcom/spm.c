@@ -179,7 +179,12 @@ static void load_seq(uint32_t saw, const uint8_t *seq, unsigned len)
 	}
 }
 
-void spm_cpu_mode(enum spm_mode mode)
+enum spm_mode {
+	SPM_CLOCK_GATING,
+	SPM_POWER_COLLAPSE
+};
+
+static void spm_cpu_mode(enum spm_mode mode)
 {
 	if (!ready)
 		return;

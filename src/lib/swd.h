@@ -59,8 +59,6 @@ enum swd_error {
 int swd_read(const struct swd_link *link, uint32_t addr, uint32_t *val);
 int swd_write(const struct swd_link *link, uint32_t addr, uint32_t val);
 int swd_read_block(const struct swd_link *link, uint32_t addr, uint32_t *buf, uint32_t words);
-int swd_write_block(const struct swd_link *link, uint32_t addr, const uint32_t *buf,
-		    uint32_t words);
 
 int swd_halt(const struct swd_link *link);
 int swd_run(const struct swd_link *link);
@@ -69,7 +67,6 @@ bool swd_halted(const struct swd_link *link);
 /* Turns debug on without halting the core. */
 int swd_debug_enable(const struct swd_link *link);
 int swd_reg_read(const struct swd_link *link, unsigned reg, uint32_t *val);
-int swd_reg_write(const struct swd_link *link, unsigned reg, uint32_t val);
 
 /* Halts the core for loading or flashing, with the watchdog and the interrupts off. */
 int swd_take(const struct swd_link *link);

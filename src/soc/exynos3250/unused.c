@@ -98,7 +98,7 @@ static void rmw(uint32_t reg, uint32_t clr, uint32_t set)
 	irq_restore(flags);
 }
 
-bool core1_is_off(void)
+static bool core1_is_off(void)
 {
 	return !(readl(CORE1_STATUS) & CORE1_PWR);
 }
@@ -149,7 +149,7 @@ static bool domain_set(const struct domain *d, bool on)
 	return false;
 }
 
-uint32_t domains_read_active(void)
+static uint32_t domains_read_active(void)
 {
 	uint32_t on = 0;
 	for (unsigned i = 0; i < ARRAY_SIZE(domains); i++)

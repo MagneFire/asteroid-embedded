@@ -45,7 +45,7 @@ int max77836_read(uint8_t addr, uint8_t reg, uint8_t *v, unsigned n)
 	return ret;
 }
 
-int max77836_write(uint8_t addr, uint8_t reg, uint8_t v)
+static int max77836_write(uint8_t addr, uint8_t reg, uint8_t v)
 {
 	uint8_t b[2] = { reg, v };
 	int ret = i2c_xfer(BUS, addr, b, 2, NULL, 0);

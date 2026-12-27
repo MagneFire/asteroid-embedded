@@ -218,7 +218,8 @@ bool vc4_ready(void)
 	return ready;
 }
 
-void vc4_flush_caches(void)
+/* Cleans the V3D's L2 and slice caches, which the lists and textures are read through. */
+static void vc4_flush_caches(void)
 {
 	writel(V3D_L2CACTL_CLR, V3D_L2CACTL);
 	writel(V3D_SLCACTL_ALL, V3D_SLCACTL);

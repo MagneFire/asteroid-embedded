@@ -84,7 +84,7 @@ void workout_heart_rate(uint32_t bpm)
 		bpm_max = bpm;
 }
 
-void workout_fix(const struct hub_fix *f)
+static void workout_fix(const struct hub_fix *f)
 {
 	if (!saved.running || !(f->lat >= -90.f && f->lat <= 90.f) ||
 	    !(f->lon >= -180.f && f->lon <= 180.f) || !(f->accuracy >= 0.f && f->accuracy <= 1e6f))

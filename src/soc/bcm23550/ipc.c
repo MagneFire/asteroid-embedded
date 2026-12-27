@@ -428,6 +428,11 @@ void ipc_set_receiver(ipc_receiver fn)
 	receiver = fn;
 }
 
+static bool ipc_ready(void)
+{
+	return phase == IPC_UP && !shared->crash_code;
+}
+
 bool ipc_send(const uint8_t header[4], const void *data, uint32_t len)
 {
 	if (!ipc_ready() || len > POOL_DATA)
@@ -453,11 +458,6 @@ bool ipc_send(const uint8_t header[4], const void *data, uint32_t len)
 	p->bytes_sent += len + 4;
 	fifo_put(&shared->fifos[CP].send, buf);
 	return true;
-}
-
-bool ipc_ready(void)
-{
-	return phase == IPC_UP && !shared->crash_code;
 }
 
 void ipc_crash_print(uint32_t at, say_fn say)

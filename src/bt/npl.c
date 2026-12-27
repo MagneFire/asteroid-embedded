@@ -54,6 +54,8 @@ static struct ble_npl_event *pop(struct ble_npl_eventq *evq)
 	return ev;
 }
 
+static void bt_npl_expire(void);
+
 /* The host waits here with the controller running the transport in
  * wait_fn. The watchdog is fed for WAIT_FEED_MS; a wait longer than that
  * is a hung controller, and the watchdog then records where. */
@@ -274,7 +276,7 @@ void ble_npl_callout_set_arg(struct ble_npl_callout *co, void *arg)
 	co->ev.arg = arg;
 }
 
-void bt_npl_expire(void)
+static void bt_npl_expire(void)
 {
 	uint32_t now = time_ms();
 	struct ble_npl_callout *co = callouts;
