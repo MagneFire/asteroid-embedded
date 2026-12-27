@@ -717,8 +717,8 @@ int main(void)
 	gpu_host_base = (uintptr_t)&mem;
 	fill_inputs();
 	paint_mode(PAINT_MODE_GPU);
-	CHECKF(paint_overlap_on(), "overlap on by default");
-	paint_overlap(false);
+	CHECKF(paint_overlap_is_enabled(), "overlap on by default");
+	paint_overlap_set_enabled(false);
 	/* The small atlases, which the crowded repaints fill. */
 	CHECKF(paint_atlas(480, 480), "the small atlases");
 
@@ -762,7 +762,7 @@ int main(void)
 	/* With overlap, the same pixels; the last scene of a repaint renders
 	 * on past paint_finish, and starting the atlas over takes the other
 	 * one instead of waiting. */
-	paint_overlap(true);
+	paint_overlap_set_enabled(true);
 	CHECKF(frames_of("overlap full", full, false) == 1 && left_rendering,
 	       "a repaint left rendering");
 	CHECKF(frames_of("overlap partial", partial, true) >= 1, "a partial repaint with overlap");
@@ -804,7 +804,7 @@ int main(void)
 	atlases_given = 0;
 	CHECKF(frames_of("overlap after a restart", full, false) == 1,
 	       "the GPU asked for again with overlap");
-	paint_overlap(false);
+	paint_overlap_set_enabled(false);
 	CHECKF(frames_of("overlap off", full, false) == 1 && !left_rendering,
 	       "a repaint waited for without overlap");
 

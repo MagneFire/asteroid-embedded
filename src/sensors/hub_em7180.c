@@ -742,7 +742,7 @@ static uint32_t em7180_steps(void)
 	return steps;
 }
 
-static void em7180_heart_rate_on(bool on)
+static void em7180_heart_rate_set_enabled(bool enabled)
 {
 }
 
@@ -762,19 +762,19 @@ static bool em7180_tilted(void)
 	return t;
 }
 
-static bool em7180_tilt_on(bool on)
+static bool em7180_tilt_set_enabled(bool enabled)
 {
 	if (state != S_READY) {
-		tilt_on = on;
+		tilt_on = enabled;
 		return true;
 	}
 	bool was = tilt_on;
-	tilt_on = on;
+	tilt_on = enabled;
 	if (reapply()) {
 		tilt_on = was;
 		return false;
 	}
-	if (on && !was) {
+	if (enabled && !was) {
 		uint8_t f[8];
 		tilt_prev = rd(REG_FEATURES, f, sizeof f) ? 0 : le16(f + 2 * tilt_idx);
 	}
@@ -790,14 +790,14 @@ static void em7180_off_wrist(int w)
 		log_printf("hub: standby off the wrist not set\n");
 }
 
-static void em7180_accel_on(bool on)
+static void em7180_accel_set_enabled(bool enabled)
 {
-	if (on == accel_on)
+	if (enabled == accel_on)
 		return;
-	accel_on = on;
+	accel_on = enabled;
 	accel_new = false;
 	if (state == S_READY && apply())
-		log_printf("hub: accelerometer not %s\n", on ? "on" : "off");
+		log_printf("hub: accelerometer not %s\n", enabled ? "on" : "off");
 }
 
 /* The newest sample since the last call, in mg: x to the right of the
@@ -815,14 +815,14 @@ static bool em7180_accel(int16_t v[3])
 	return true;
 }
 
-static void em7180_compass_on(bool on)
+static void em7180_compass_set_enabled(bool enabled)
 {
-	if (on == compass_on)
+	if (enabled == compass_on)
 		return;
-	compass_on = on;
+	compass_on = enabled;
 	quat_new = false;
 	if (state == S_READY && apply())
-		log_printf("hub: compass not %s\n", on ? "on" : "off");
+		log_printf("hub: compass not %s\n", enabled ? "on" : "off");
 }
 
 /* The heading of the screen's top from the ENU quaternion: the device's
@@ -922,16 +922,16 @@ const struct hub_driver hub_em7180 = {
 	.send = em7180_send,
 	.set_time = em7180_set_time,
 	.steps = em7180_steps,
-	.heart_rate_on = em7180_heart_rate_on,
+	.heart_rate_set_enabled = em7180_heart_rate_set_enabled,
 	.heart_rate = em7180_heart_rate,
 	.tilted = em7180_tilted,
-	.tilt_on = em7180_tilt_on,
-	.accel_on = em7180_accel_on,
+	.tilt_set_enabled = em7180_tilt_set_enabled,
+	.accel_set_enabled = em7180_accel_set_enabled,
 	.accel = em7180_accel,
 	.can_power_collapse = em7180_can_power_collapse,
 	.device_changed = em7180_device_changed,
 	.status = em7180_status,
 	.option = em7180_option,
-	.compass_on = em7180_compass_on,
+	.compass_set_enabled = em7180_compass_set_enabled,
 	.heading = em7180_heading,
 };

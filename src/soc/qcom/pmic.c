@@ -587,9 +587,9 @@ static void smbb_update_secure(uint32_t addr, uint8_t mask, uint8_t val)
 
 static bool inhibited;
 
-static void charge_enable(bool on)
+static void charge_set_enabled(bool enabled)
 {
-	smbb_update(CHGR_CHG_CTRL, CHG_EN, on && !inhibited ? CHG_EN : 0);
+	smbb_update(CHGR_CHG_CTRL, CHG_EN, enabled && !inhibited ? CHG_EN : 0);
 }
 
 /* Held off, the enable bit is written again each time, so a write that
@@ -599,7 +599,7 @@ void pmic_charger_inhibit(bool on)
 	if (on == inhibited && !on)
 		return;
 	inhibited = on;
-	charge_enable(!chg_done);
+	charge_set_enabled(!chg_done);
 	if (on && (pmic_read(CHGR_CHG_CTRL) & CHG_EN))
 		log_printf("charger: still enabled after holding it off\n");
 }
@@ -784,7 +784,7 @@ void pmic_charger_configure(void)
 
 	smbb_update(MISC_BOOT_DONE, BIT(7), BIT(7));
 
-	charge_enable(true);
+	charge_set_enabled(true);
 	force_run_on_battery(false);
 	vddmax_delta_mv = 0;
 	vddmax_set();
@@ -807,7 +807,7 @@ void pmic_charger_configure(void)
 static void eoc_check(uint8_t chg, uint8_t bat)
 {
 	uint8_t buck = pmic_read(SMBB_BUCK + SMBB_RT_STS);
-	charge_enable(true);
+	charge_set_enabled(true);
 	if (!(bat & BAT_IF_RT_FET_ON) || !(chg & (CHGR_RT_FAST | CHGR_RT_TRICKLE))) {
 		eoc_active = false;
 		return;
@@ -829,7 +829,7 @@ static void eoc_check(uint8_t chg, uint8_t bat)
 		return;
 	log_printf("charger: end of charge at %ld mV, %ld mA\n", mv, ma);
 	chg_done = true;
-	charge_enable(false);
+	charge_set_enabled(false);
 	fast_on = false;
 	vbatdet_bypass(false);
 	done_wait = true;
@@ -864,16 +864,16 @@ void pmic_charger_poll(uint32_t soc)
 
 	if (done_wait && now - done_t >= 2000) {
 		done_wait = false;
-		charge_enable(true);
+		charge_set_enabled(true);
 	}
 
 	if (arb_wait && now - arb_t >= 1000) {
 		arb_wait = false;
 		if (!chg_done)
-			charge_enable(true);
+			charge_set_enabled(true);
 		force_run_on_battery(false);
 	} else if (!arb_wait && usb_present && (usb & USB_RT_CHG_GONE)) {
-		charge_enable(false);
+		charge_set_enabled(false);
 		force_run_on_battery(true);
 		arb_wait = true;
 		arb_t = now;
@@ -922,7 +922,7 @@ void pmic_charger_poll(uint32_t soc)
 		log_printf("charger: resuming at %lu%%\n", soc);
 		resuming = true;
 		vbatdet_set(VDDMAX_MV + RESUME_DELTA_MV);
-		charge_enable(true);
+		charge_set_enabled(true);
 	}
 }
 

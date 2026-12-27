@@ -22,9 +22,9 @@ static float hub_degrees;
 static int hub_accuracy = -1;
 static uint32_t shown_degrees = 999, shown_state = 999;
 
-void hub_compass_on(bool on)
+void hub_compass_set_enabled(bool enabled)
 {
-	hub_on = on;
+	hub_on = enabled;
 }
 
 int hub_heading(float *degrees)

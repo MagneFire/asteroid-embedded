@@ -292,9 +292,9 @@ static void apply(void)
 	log_printf("hr: AFE4900 on, timer %06lx\n", t);
 }
 
-void afe4900_on(bool on)
+void afe4900_set_enabled(bool enabled)
 {
-	own = on;
+	own = enabled;
 	apply();
 }
 

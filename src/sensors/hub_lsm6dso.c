@@ -307,11 +307,11 @@ static bool lsm_tilted(void)
 	return t;
 }
 
-static bool lsm_tilt_on(bool on)
+static bool lsm_tilt_set_enabled(bool enabled)
 {
 	if (!ready)
 		return false;
-	tilt_wanted = on;
+	tilt_wanted = enabled;
 	return apply();
 }
 
@@ -328,9 +328,9 @@ static void lsm_device_changed(struct device_state now, struct device_state was)
 	lsm_tilt_screen(now.lent ? HUB_SCREEN_UNKNOWN : now.awake ? HUB_SCREEN_ON : HUB_SCREEN_OFF);
 }
 
-static void lsm_accel_on(bool on)
+static void lsm_accel_set_enabled(bool enabled)
 {
-	accel_wanted = on;
+	accel_wanted = enabled;
 }
 
 static bool lsm_accel(int16_t v[3])
@@ -415,19 +415,19 @@ const struct hub_driver hub_lsm6dso = {
 	.poll = lsm_poll,
 	.steps = lsm_steps,
 	.tilted = lsm_tilted,
-	.tilt_on = lsm_tilt_on,
+	.tilt_set_enabled = lsm_tilt_set_enabled,
 	.device_changed = lsm_device_changed,
 	.tilt_while_awake = true,
-	.accel_on = lsm_accel_on,
+	.accel_set_enabled = lsm_accel_set_enabled,
 	.accel = lsm_accel,
 	.can_power_collapse = lsm_can_power_collapse,
 	.power_collapse = lsm_power_collapse,
 	.power_down = lsm_power_down,
 	.status = lsm_status,
 	.raw = lsm_raw,
-	.heart_rate_on = afe4900_on,
+	.heart_rate_set_enabled = afe4900_set_enabled,
 	.heart_rate = afe4900_rate,
-	.compass_on = sns_compass,
+	.compass_set_enabled = sns_compass,
 	.heading = sns_heading,
 	.pressure_start = sns_pressure_start,
 	.pressure = sns_pressure,

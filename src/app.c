@@ -404,7 +404,7 @@ static void off_wrist_pass(uint32_t now)
 	if (have_hub) {
 		power_off_wrist_steps(steps_activity().steps, now);
 		bool on = setting_get(SETTING_OFF_WRIST);
-		wear_enable(on);
+		wear_set_enabled(on);
 		if (on)
 			wear_poll();
 		power_off_wrist_hw(wear_on_wrist(), now);

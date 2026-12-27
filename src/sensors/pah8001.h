@@ -7,7 +7,7 @@
 
 /* Powers it down at boot, as it starts out looking for skin with its LED. */
 void pah8001_init(void);
-void pah8001_on(bool on);
+void pah8001_set_enabled(bool enabled);
 uint32_t pah8001_rate(uint8_t *status, unsigned *readings);
 /* Its own skin detection while on: 1 skin, 0 none, -1 off or not read yet. */
 int pah8001_contact(void);

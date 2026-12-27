@@ -1049,10 +1049,10 @@ static bool ssp_tilted(void)
 	return t;
 }
 
-static bool ssp_tilt_on(bool on)
+static bool ssp_tilt_set_enabled(bool enabled)
 {
-	if (on != tilt_wanted) {
-		tilt_wanted = on;
+	if (enabled != tilt_wanted) {
+		tilt_wanted = enabled;
 		tilt = false;
 		raise_init(&raise);
 		wake();
@@ -1060,11 +1060,11 @@ static bool ssp_tilt_on(bool on)
 	return true;
 }
 
-static void ssp_accel_on(bool on)
+static void ssp_accel_set_enabled(bool enabled)
 {
-	if (on == accel_wanted)
+	if (enabled == accel_wanted)
 		return;
-	accel_wanted = on;
+	accel_wanted = enabled;
 	have_accel = false;
 	wake();
 }
@@ -1078,11 +1078,11 @@ static bool ssp_accel(int16_t v[3])
 	return true;
 }
 
-static void ssp_heart_rate_on(bool on)
+static void ssp_heart_rate_set_enabled(bool enabled)
 {
-	if (on == hr_wanted)
+	if (enabled == hr_wanted)
 		return;
-	hr_wanted = on;
+	hr_wanted = enabled;
 	hr_refused = false;
 	heart_bpm = HUB_NONE;
 	heart_readings = 0;
@@ -1225,11 +1225,11 @@ const struct hub_driver hub_ssp = {
 	.flush_steps = ssp_flush_steps,
 	.holds_steps = ssp_holds_steps,
 	.late_steps = ssp_late_steps,
-	.heart_rate_on = ssp_heart_rate_on,
+	.heart_rate_set_enabled = ssp_heart_rate_set_enabled,
 	.heart_rate = ssp_heart_rate,
 	.tilted = ssp_tilted,
-	.tilt_on = ssp_tilt_on,
-	.accel_on = ssp_accel_on,
+	.tilt_set_enabled = ssp_tilt_set_enabled,
+	.accel_set_enabled = ssp_accel_set_enabled,
 	.accel = ssp_accel,
 	.can_power_collapse = ssp_can_power_collapse,
 	.device_changed = ssp_device_changed,

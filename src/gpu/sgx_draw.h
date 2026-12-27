@@ -97,8 +97,8 @@ bool sgx_draw_busy(void);
 const char *sgx_draw_failure(void);
 bool sgx_draw_refused(void);
 /* Every frame's first kick also invalidates the GPU's data caches. */
-void sgx_draw_inval_data(bool on);
-bool sgx_draw_inval_data_on(void);
+void sgx_draw_inval_data_set_enabled(bool enabled);
+bool sgx_draw_inval_data_is_enabled(void);
 /* The format byte of the texture state for textures of rows. */
 void sgx_draw_rows_format(uint8_t format);
 #endif

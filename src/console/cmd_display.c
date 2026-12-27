@@ -106,7 +106,7 @@ static void cmd_compass(const char *args)
 		return;
 	}
 	if (!strncmp(args, "on", 2) || !strncmp(args, "off", 3))
-		hub_compass_on(args[1] == 'n');
+		hub_compass_set_enabled(args[1] == 'n');
 	float deg = 0;
 	int acc = hub_heading(&deg);
 	console_say("compass: heading %d, accuracy %d\n", acc < 0 ? -1 : (int)deg, acc);

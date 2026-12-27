@@ -812,7 +812,7 @@ static uint32_t em7184_steps(void)
 	return steps;
 }
 
-static void em7184_heart_rate_on(bool on)
+static void em7184_heart_rate_set_enabled(bool enabled)
 {
 }
 
@@ -825,20 +825,20 @@ static uint32_t em7184_heart_rate(uint8_t *status, unsigned *readings)
 	return HUB_NONE;
 }
 
-static void em7184_accel_on(bool on)
+static void em7184_accel_set_enabled(bool enabled)
 {
-	if (on == accel_on || state != S_READY)
+	if (enabled == accel_on || state != S_READY)
 		return;
 	claim();
-	int ret = sensor_rate(ID_ACCEL, on ? ACCEL_RATE_HZ : 0);
+	int ret = sensor_rate(ID_ACCEL, enabled ? ACCEL_RATE_HZ : 0);
 	release();
 	if (ret) {
-		log_printf("hub: accelerometer not %s (%d)\n", on ? "on" : "off", ret);
+		log_printf("hub: accelerometer not %s (%d)\n", enabled ? "on" : "off", ret);
 		return;
 	}
-	accel_on = on;
+	accel_on = enabled;
 	accel_new = false;
-	log_printf("hub: accelerometer %s\n", on ? "on" : "off");
+	log_printf("hub: accelerometer %s\n", enabled ? "on" : "off");
 }
 
 /* The newest sample since the last call: x to the right of the screen,
@@ -929,10 +929,10 @@ const struct hub_driver hub_em7184 = {
 	.send = em7184_send,
 	.set_time = em7184_set_time,
 	.steps = em7184_steps,
-	.heart_rate_on = em7184_heart_rate_on,
+	.heart_rate_set_enabled = em7184_heart_rate_set_enabled,
 	.heart_rate = em7184_heart_rate,
 	.tilted = em7184_tilted,
-	.accel_on = em7184_accel_on,
+	.accel_set_enabled = em7184_accel_set_enabled,
 	.accel = em7184_accel,
 	.can_power_collapse = em7184_can_power_collapse,
 	.power_collapse = em7184_power_collapse,

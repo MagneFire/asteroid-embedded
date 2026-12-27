@@ -319,7 +319,7 @@ int main(void)
 
 	/* Tilt off, as with the screen on: wake on motion stays for steps,
 	 * the walk turns it off and the FIFO takes over. */
-	CHECK(hub_icm40604.tilt_on(false));
+	CHECK(hub_icm40604.tilt_set_enabled(false));
 	CHECK(irq_on && regs[0x66] == 7);
 	run(5000);
 	walking = true;
@@ -345,7 +345,7 @@ int main(void)
 	CHECK(hub_icm40604.steps() == steps);
 
 	/* Tilt on, as asleep: the same walk, wake on motion kept on. */
-	CHECK(hub_icm40604.tilt_on(true));
+	CHECK(hub_icm40604.tilt_set_enabled(true));
 	walking = true;
 	run(60000);
 	CHECK(regs[0x5f] == 0x25 && regs[0x66] == 7);
@@ -379,19 +379,19 @@ int main(void)
 	for (unsigned i = 0; i < 200 && irq_on; i++)
 		run(10);
 	CHECK(!irq_on);
-	CHECK(hub_icm40604.tilt_on(false));
+	CHECK(hub_icm40604.tilt_set_enabled(false));
 	CHECK(irq_on);
 	steps = hub_icm40604.steps();
 	run(30000);
 	CHECK(hub_icm40604.steps() - steps >= 50);
-	CHECK(hub_icm40604.tilt_on(true));
+	CHECK(hub_icm40604.tilt_set_enabled(true));
 
 	/* Significant motion with the tilt off: a jolt starts no walk, walking
 	 * does, and plain wake on motion is back once it is off. */
 	walking = false;
 	run(25000);
 	CHECK(regs[0x16] == 0);
-	CHECK(hub_icm40604.tilt_on(false));
+	CHECK(hub_icm40604.tilt_set_enabled(false));
 	CHECK(hub_icm40604.option("smd", 2) == 0);
 	CHECK(regs[0x57] == 6 && regs[0x66] == 8 && irq_on);
 	jolt_next = true;
@@ -409,7 +409,7 @@ int main(void)
 	run(1000);
 	CHECK(regs[0x16] == 0x80);
 	run(25000);
-	CHECK(hub_icm40604.tilt_on(true));
+	CHECK(hub_icm40604.tilt_set_enabled(true));
 
 	/* A motion while the FIFO is read, the walk's last seconds standing
 	 * still: the look for a tilt still starts. */

@@ -1103,12 +1103,12 @@ static void own_frames(void)
 	CHECKF(caches[(kick_no - 2) % 8] == (SGX_CACHE_INVAL_PT | SGX_CACHE_INVAL_PD) &&
 		       !caches[(kick_no - 1) % 8],
 	       "page tables invalidated after a mapping, once");
-	sgx_draw_inval_data(true);
+	sgx_draw_inval_data_set_enabled(true);
 	CHECKF(frame(tri_d, 1, 0) && caches[(kick_no - 2) % 8] == SGX_CACHE_INVAL_DATA &&
 		       !caches[(kick_no - 1) % 8],
 	       "data caches invalidated by the first kick: %x %x", caches[(kick_no - 2) % 8],
 	       caches[(kick_no - 1) % 8]);
-	sgx_draw_inval_data(false);
+	sgx_draw_inval_data_set_enabled(false);
 	CHECKF(frame(tri_d, 1, 0) && !caches[(kick_no - 2) % 8],
 	       "data caches no longer invalidated");
 	pair[1] = bad;

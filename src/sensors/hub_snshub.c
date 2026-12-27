@@ -755,19 +755,19 @@ static bool snshub_tilted(void)
 	return t;
 }
 
-static bool snshub_tilt_on(bool on)
+static bool snshub_tilt_set_enabled(bool enabled)
 {
-	want(S_TILT, on);
-	if (!on)
+	want(S_TILT, enabled);
+	if (!enabled)
 		tilted = false;
 	return true;
 }
 
-static void snshub_accel_on(bool on)
+static void snshub_accel_set_enabled(bool enabled)
 {
-	if (!on)
+	if (!enabled)
 		have_accel = false;
-	want(S_ACCEL, on);
+	want(S_ACCEL, enabled);
 }
 
 static bool snshub_accel(int16_t v[3])
@@ -779,14 +779,14 @@ static bool snshub_accel(int16_t v[3])
 	return true;
 }
 
-static void snshub_heart_rate_on(bool on)
+static void snshub_heart_rate_set_enabled(bool enabled)
 {
-	if (on != subs[S_HR].want) {
+	if (enabled != subs[S_HR].want) {
 		heart_bpm = HUB_NONE;
 		heart_status = 0;
 		heart_readings = 0;
 	}
-	want(S_HR, on);
+	want(S_HR, enabled);
 }
 
 static uint32_t snshub_heart_rate(uint8_t *status, unsigned *readings)
@@ -799,13 +799,13 @@ static uint32_t snshub_heart_rate(uint8_t *status, unsigned *readings)
 	return on ? heart_bpm : HUB_NONE;
 }
 
-static void snshub_compass_on(bool on)
+static void snshub_compass_set_enabled(bool enabled)
 {
-	if (!on) {
+	if (!enabled) {
 		have_heading = false;
 		heading_accuracy = -1;
 	}
-	want(S_ORIENT, on);
+	want(S_ORIENT, enabled);
 }
 
 static int snshub_heading(float *degrees)
@@ -1031,15 +1031,15 @@ const struct hub_driver hub_snshub = {
 	.poll = snshub_poll,
 	.set_time = snshub_set_time,
 	.steps = snshub_steps,
-	.heart_rate_on = snshub_heart_rate_on,
+	.heart_rate_set_enabled = snshub_heart_rate_set_enabled,
 	.heart_rate = snshub_heart_rate,
 	.tilted = snshub_tilted,
-	.tilt_on = snshub_tilt_on,
-	.accel_on = snshub_accel_on,
+	.tilt_set_enabled = snshub_tilt_set_enabled,
+	.accel_set_enabled = snshub_accel_set_enabled,
 	.accel = snshub_accel,
 	.can_power_collapse = snshub_can_power_collapse,
 	.status = snshub_status,
-	.compass_on = snshub_compass_on,
+	.compass_set_enabled = snshub_compass_set_enabled,
 	.heading = snshub_heading,
 	.pressure_start = snshub_pressure_start,
 	.pressure = snshub_pressure,

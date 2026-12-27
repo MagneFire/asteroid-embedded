@@ -449,7 +449,7 @@ bool hub_has_compass(void)
 	return false;
 }
 
-void hub_compass_on(bool on)
+void hub_compass_set_enabled(bool enabled)
 {
 }
 
@@ -930,7 +930,7 @@ int frame_bands_now(void)
 	return 0;
 }
 
-bool paint_overlap_on(void)
+bool paint_overlap_is_enabled(void)
 {
 	return false;
 }

@@ -207,9 +207,9 @@ void cplog_rx(const volatile uint8_t *d, uint32_t len)
 	}
 }
 
-void cplog_set(bool on)
+void cplog_set_enabled(bool enabled)
 {
-	cplog = on;
+	cplog = enabled;
 }
 
 void cprpc_status(say_fn say)

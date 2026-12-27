@@ -11,7 +11,7 @@
  * blending without a second flat program. The calls of a GPU frame are
  * kept, so that when the GPU fails or refuses a frame the CPU draws the
  * frame from them; after a failure the CPU draws every frame until
- * sgx_compose(true). */
+ * sgx_compose_set_enabled(true). */
 #include <string.h>
 #include "asteroid.h"
 #include "gpu/a3xx.h"
@@ -38,7 +38,7 @@ extern uintptr_t gpu_host_base;
 #define MAX_OPS   48
 #define MAX_RECTS 128
 #define LOG_MS    1000
-/* Whether the GPU composites from boot, or only from sgx_compose(true). */
+/* Whether the GPU composites from boot, or only from sgx_compose_set_enabled(true). */
 #define AT_BOOT true
 
 static struct sgx_region regions[3];
@@ -163,13 +163,13 @@ static bool turn_on(void)
 	return false;
 }
 
-bool sgx_compose(bool on)
+bool sgx_compose_set_enabled(bool enabled)
 {
-	by_hand = !on;
-	if (on && lost)
+	by_hand = !enabled;
+	if (enabled && lost)
 		log_printf("sgx: frames are drawn without the compositor since a lost frame\n");
-	wanted = on && !lost && turn_on();
-	if (!on) {
+	wanted = enabled && !lost && turn_on();
+	if (!enabled) {
 		sgx_compose_settle();
 		paint_wait();
 		sgx_stop();
@@ -177,7 +177,7 @@ bool sgx_compose(bool on)
 	return wanted;
 }
 
-bool sgx_compose_on(void)
+bool sgx_compose_is_enabled(void)
 {
 	return wanted && !sgx_failed();
 }
@@ -727,13 +727,13 @@ bool sgx_compose_settle(void)
 	return false;
 }
 
-void sgx_compose_overlap(bool on)
+void sgx_compose_overlap_set_enabled(bool enabled)
 {
 	sgx_compose_settle();
-	overlap = on;
+	overlap = enabled;
 }
 
-bool sgx_compose_overlap_on(void)
+bool sgx_compose_overlap_is_enabled(void)
 {
 	return overlap;
 }

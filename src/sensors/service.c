@@ -13,21 +13,21 @@ static bool hub_set(enum sensor s, bool on)
 		return board->hub->set_sensor(s, on);
 	switch (s) {
 	case SENSOR_TILT:
-		return !HUB(tilt_on) || board->hub->tilt_on(on);
+		return !HUB(tilt_set_enabled) || board->hub->tilt_set_enabled(on);
 	case SENSOR_ACCEL:
-		if (HUB(accel_on))
-			board->hub->accel_on(on);
+		if (HUB(accel_set_enabled))
+			board->hub->accel_set_enabled(on);
 		return true;
 	case SENSOR_HEART:
-		if (HUB(heart_rate_on))
-			board->hub->heart_rate_on(on);
+		if (HUB(heart_rate_set_enabled))
+			board->hub->heart_rate_set_enabled(on);
 		return true;
 	case SENSOR_HEART_PASSIVE:
-		if (HUB(passive_on))
-			board->hub->passive_on(on);
+		if (HUB(passive_set_enabled))
+			board->hub->passive_set_enabled(on);
 		return true;
 	case SENSOR_GPS:
-		return !HUB(gps_on) || board->hub->gps_on(on);
+		return !HUB(gps_set_enabled) || board->hub->gps_set_enabled(on);
 	default:
 		return true;
 	}

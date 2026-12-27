@@ -446,11 +446,11 @@ static void read_passive(uint32_t now)
 	}
 }
 
-static void m4_passive_on(bool on)
+static void m4_passive_set_enabled(bool enabled)
 {
-	if (on == passive_wanted)
+	if (enabled == passive_wanted)
 		return;
-	passive_wanted = on;
+	passive_wanted = enabled;
 	passive_set = tilt_set = false;
 	write_passive(time_ms());
 }
@@ -467,11 +467,11 @@ static unsigned m4_passive(uint32_t *t, uint8_t *bpm, unsigned max)
 	return n;
 }
 
-static void m4_heart_rate_on(bool on)
+static void m4_heart_rate_set_enabled(bool enabled)
 {
-	if (on == heart_wanted)
+	if (enabled == heart_wanted)
 		return;
-	heart_wanted = on;
+	heart_wanted = enabled;
 	heart_set = false;
 	heart_bpm = HUB_NONE;
 	heart_readings = 0;
@@ -575,10 +575,10 @@ static void m4_poll(void)
 	gpio_irq_enable(GPIO_WAKE, true);
 }
 
-static bool m4_tilt_on(bool on)
+static bool m4_tilt_set_enabled(bool enabled)
 {
-	if (on != tilt_wanted) {
-		tilt_wanted = on;
+	if (enabled != tilt_wanted) {
+		tilt_wanted = enabled;
 		tilt_set = false;
 	}
 	return write_tilt(time_ms());
@@ -607,9 +607,9 @@ static void write_accel(uint32_t now)
 	log_printf("hub: accelerometer on\n");
 }
 
-static void m4_accel_on(bool on)
+static void m4_accel_set_enabled(bool enabled)
 {
-	accel_wanted = on;
+	accel_wanted = enabled;
 }
 
 static bool m4_accel(int16_t v[3])
@@ -766,13 +766,13 @@ const struct hub_driver hub_m4 = {
 	.steps = m4_steps,
 	.activity = m4_activity,
 	.profile = m4_profile,
-	.heart_rate_on = m4_heart_rate_on,
+	.heart_rate_set_enabled = m4_heart_rate_set_enabled,
 	.heart_rate = m4_heart_rate,
-	.passive_on = m4_passive_on,
+	.passive_set_enabled = m4_passive_set_enabled,
 	.passive = m4_passive,
 	.tilted = m4_tilted,
-	.tilt_on = m4_tilt_on,
-	.accel_on = m4_accel_on,
+	.tilt_set_enabled = m4_tilt_set_enabled,
+	.accel_set_enabled = m4_accel_set_enabled,
 	.accel = m4_accel,
 	.can_power_collapse = m4_can_power_collapse,
 	.power_collapse = m4_power_collapse,

@@ -483,12 +483,12 @@ static struct {
 	uint32_t border, scaled_alpha, wide, refused[PAINT_REFUSED_KINDS];
 } counts;
 
-void paint_null(bool on)
+void paint_null_set_enabled(bool enabled)
 {
-	null = on;
+	null = enabled;
 }
 
-bool paint_null_on(void)
+bool paint_null_is_enabled(void)
 {
 	return null;
 }

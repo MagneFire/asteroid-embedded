@@ -69,29 +69,29 @@ static unsigned tilt_calls, accel_calls, heart_calls, passive_calls, grown;
 static bool accel_last, heart_last, passive_last;
 static unsigned passive_left;
 
-static bool fake_tilt_on(bool on)
+static bool fake_tilt_set_enabled(bool enabled)
 {
 	tilt_calls++;
-	tilt_last = on;
+	tilt_last = enabled;
 	return tilt_takes;
 }
 
-static void fake_accel_on(bool on)
+static void fake_accel_set_enabled(bool enabled)
 {
 	accel_calls++;
-	accel_last = on;
+	accel_last = enabled;
 }
 
-static void fake_heart_rate_on(bool on)
+static void fake_heart_rate_set_enabled(bool enabled)
 {
 	heart_calls++;
-	heart_last = on;
+	heart_last = enabled;
 }
 
-static void fake_passive_on(bool on)
+static void fake_passive_set_enabled(bool enabled)
 {
 	passive_calls++;
-	passive_last = on;
+	passive_last = enabled;
 }
 
 static unsigned fake_passive(uint32_t *t, uint8_t *bpm, unsigned max)
@@ -116,9 +116,9 @@ static void fake_grew(void)
 }
 
 static const struct hub_driver sensor_hub = {
-	.tilt_on = fake_tilt_on,
-	.accel_on = fake_accel_on,
-	.heart_rate_on = fake_heart_rate_on,
+	.tilt_set_enabled = fake_tilt_set_enabled,
+	.accel_set_enabled = fake_accel_set_enabled,
+	.heart_rate_set_enabled = fake_heart_rate_set_enabled,
 	.heart_rate = fake_heart_rate,
 	.device_changed = fake_device_changed,
 };
@@ -186,8 +186,8 @@ static void passive(void)
 {
 	static const struct hub_driver passive_hub = {
 		.heart_rate = fake_heart_rate,
-		.heart_rate_on = fake_heart_rate_on,
-		.passive_on = fake_passive_on,
+		.heart_rate_set_enabled = fake_heart_rate_set_enabled,
+		.passive_set_enabled = fake_passive_set_enabled,
 		.passive = fake_passive,
 	};
 	test_board.hub = &passive_hub;
@@ -234,7 +234,7 @@ static void one_set(void)
 	static const struct hub_driver set_hub = {
 		.set_sensor = fake_set_sensor,
 		.generation = fake_generation,
-		.tilt_on = fake_tilt_on,
+		.tilt_set_enabled = fake_tilt_set_enabled,
 	};
 	test_board.hub = &set_hub;
 	tilt_calls = 0;
@@ -257,16 +257,16 @@ static void one_set(void)
 static bool gps_takes, gps_last;
 static unsigned gps_calls;
 
-static bool fake_gps_on(bool on)
+static bool fake_gps_set_enabled(bool enabled)
 {
 	gps_calls++;
-	gps_last = on;
+	gps_last = enabled;
 	return gps_takes;
 }
 
 static void gps(void)
 {
-	static const struct hub_driver gps_hub = { .gps_on = fake_gps_on };
+	static const struct hub_driver gps_hub = { .gps_set_enabled = fake_gps_set_enabled };
 	test_board.hub = &gps_hub;
 	sensors_gps_poll(false);
 	CHECK(!gps_calls);

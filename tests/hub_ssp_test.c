@@ -447,15 +447,15 @@ static void counts_steps_asleep(void)
 	hub_ssp.option("steps_wm", STEPS_ASLEEP_MS / ACCEL_ASLEEP_MS * SAMPLE_BYTES);
 
 	hub_ssp.option("smd", 0);
-	hub_ssp.tilt_on(true);
+	hub_ssp.tilt_set_enabled(true);
 	run(100);
 	CHECK(told.accel.delay_ms == ACCEL_MS && told.accel.latency_ms == RAISE_MS);
-	hub_ssp.tilt_on(false);
+	hub_ssp.tilt_set_enabled(false);
 	hub_ssp.option("smd", 1);
-	hub_ssp.accel_on(true);
+	hub_ssp.accel_set_enabled(true);
 	run(100);
 	CHECK(told.accel.delay_ms == ACCEL_MS && !told.accel.latency_ms);
-	hub_ssp.accel_on(false);
+	hub_ssp.accel_set_enabled(false);
 	tell_asleep(false);
 	run(100);
 	CHECK(told.accel.delay_ms == ACCEL_MS && told.accel.latency_ms == STEPS_AWAKE_MS);
@@ -520,12 +520,12 @@ static void refuses_garbage(void)
 
 	uint32_t timeouts = count.timeouts;
 	hub.zero = true;
-	hub_ssp.accel_on(true);
+	hub_ssp.accel_set_enabled(true);
 	run(100);
 	CHECK(count.bad == bad + 3 && told.accel.on && told.accel.latency_ms);
 	run(3000);
 	CHECK(count.timeouts == timeouts + 1 && !told.accel.latency_ms);
-	hub_ssp.accel_on(false);
+	hub_ssp.accel_set_enabled(false);
 	run(100);
 }
 
@@ -549,7 +549,7 @@ static void picks_up(void)
 	static const uint8_t up[] = { SSP_INST_LIBRARY, 4, 0, 1, 1, 8, 0 };
 	static const uint8_t add[] = { 0xb1 }, again[] = { 0xb2, 0xb1 }, off[] = { 0xb2 };
 	hub.log_n = 0;
-	CHECK(hub_ssp.tilt_on(true));
+	CHECK(hub_ssp.tilt_set_enabled(true));
 	run(50);
 	CHECK(told_in_order(add, 1) && !hub_ssp.tilted());
 	hub.log_n = 0;
@@ -565,7 +565,7 @@ static void picks_up(void)
 	run(50);
 	CHECK(told_in_order(again, 2));
 	hub.log_n = 0;
-	hub_ssp.tilt_on(false);
+	hub_ssp.tilt_set_enabled(false);
 	run(50);
 	CHECK(told_in_order(off, 1));
 	send_frame(up, sizeof up);
@@ -602,7 +602,7 @@ static void pickup_refuses(void)
 {
 	static const uint8_t boot[] = { SSP_INST_RESET };
 	hub.refuses = SSP_LIBRARY_ADD;
-	hub_ssp.tilt_on(true);
+	hub_ssp.tilt_set_enabled(true);
 	run(2000);
 	CHECK(!raise_streams());
 	run(4000);
@@ -611,7 +611,7 @@ static void pickup_refuses(void)
 	send_frame(boot, sizeof boot);
 	run(1000);
 	CHECK(told.pickup && !raise_streams());
-	hub_ssp.tilt_on(false);
+	hub_ssp.tilt_set_enabled(false);
 	run(100);
 	hub.adds = hub.removes = 0;
 }
@@ -620,7 +620,7 @@ static void heart_rate(void)
 {
 	uint8_t beat[] = { SSP_INST_BYPASS, SSP_HRM_LIB, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 4 };
 	unsigned readings;
-	hub_ssp.heart_rate_on(true);
+	hub_ssp.heart_rate_set_enabled(true);
 	run(10);
 	CHECK(supply && hub.adds == 0);
 	run(100);
@@ -630,7 +630,7 @@ static void heart_rate(void)
 	beat[2] = 66;
 	send_frame(beat, sizeof beat);
 	CHECK(hub_ssp.heart_rate(NULL, &readings) == 66 && readings == 1);
-	hub_ssp.heart_rate_on(false);
+	hub_ssp.heart_rate_set_enabled(false);
 	run(100);
 	CHECK(!supply && hub.removes == 1);
 	CHECK(hub_ssp.heart_rate(NULL, &readings) == HUB_NONE && readings == 0);
@@ -647,7 +647,7 @@ static void recovers(void)
 	CHECK(hub_ssp.steps() == steps);
 
 	hub.quiet = true;
-	hub_ssp.accel_on(true);
+	hub_ssp.accel_set_enabled(true);
 	run(4000);
 	CHECK(hub.resets == 1);
 	run(6000);
@@ -655,11 +655,11 @@ static void recovers(void)
 	hub.quiet = false;
 	run(10000);
 	CHECK(hub_state == H_READY && hub_ssp.can_power_collapse());
-	hub_ssp.accel_on(false);
+	hub_ssp.accel_set_enabled(false);
 	run(100);
 
 	hub.dead = true;
-	hub_ssp.accel_on(true);
+	hub_ssp.accel_set_enabled(true);
 	run(600000);
 	CHECKF(hub.resets == RESETS_MAX && hub_state == H_GAVE_UP, "%u resets", hub.resets);
 	CHECKF(hub.gap_min >= RESET_GAP_MS, "pulses %u ms apart", hub.gap_min);
@@ -722,14 +722,14 @@ static void library_reports(void)
 
 	/* A pick-up and two reports in a frame. */
 	uint8_t mixed[4 + sizeof short_one + sizeof slots + 4] = { 1, 1, 8, 0 };
-	hub_ssp.tilt_on(true);
+	hub_ssp.tilt_set_enabled(true);
 	run(50);
 	memcpy(mixed + 4, short_one, sizeof short_one);
 	memcpy(mixed + 4 + sizeof short_one, slots, sizeof slots);
 	memcpy(mixed + sizeof mixed - 4, mixed, 4);
 	uint32_t pickups = count.pickups;
 	CHECK(report(mixed, sizeof mixed) == 40 && count.pickups == pickups + 2);
-	hub_ssp.tilt_on(false);
+	hub_ssp.tilt_set_enabled(false);
 	run(50);
 }
 
@@ -796,19 +796,19 @@ static void library_shares_accel(void)
 {
 	uint32_t before = hub_ssp.steps();
 	tell_asleep(true);
-	hub_ssp.accel_on(true);
+	hub_ssp.accel_set_enabled(true);
 	run(50);
 	CHECK(told.accel.on && !told.accel.latency_ms);
 	walk(30);
 	CHECK(hub_ssp.steps() == before);
-	hub_ssp.accel_on(false);
+	hub_ssp.accel_set_enabled(false);
 	run(50);
 	CHECK(!told.accel.on);
 	hub_ssp.option("smd", 0);
-	hub_ssp.tilt_on(true);
+	hub_ssp.tilt_set_enabled(true);
 	run(50);
 	CHECK(told.accel.on && told.accel.latency_ms == RAISE_MS);
-	hub_ssp.tilt_on(false);
+	hub_ssp.tilt_set_enabled(false);
 	hub_ssp.option("smd", 1);
 	run(50);
 	CHECK(!told.accel.on);
@@ -990,21 +990,21 @@ static void library_powers_off(void)
 static void powers_off(void)
 {
 	static const uint8_t want[] = { SSP_SENSOR_ADD, SSP_AP_SHUTDOWN };
-	hub_ssp.heart_rate_on(true);
+	hub_ssp.heart_rate_set_enabled(true);
 	run(10);
 	CHECK(supply);
 	us += HR_POWER_MS * 1000;
 	hub.log_n = 0;
 	hub.quiet = true;
 	step(time_ms());
-	hub_ssp.accel_on(true);
+	hub_ssp.accel_set_enabled(true);
 	hub_ssp.power_off();
 	CHECK(told_in_order(want, sizeof want) && !supply && level[8]);
 	hub.quiet = false;
 	hub_state = H_READY;
 	m_state = M_IDLE;
-	hub_ssp.heart_rate_on(false);
-	hub_ssp.accel_on(false);
+	hub_ssp.heart_rate_set_enabled(false);
+	hub_ssp.accel_set_enabled(false);
 	run(100);
 }
 

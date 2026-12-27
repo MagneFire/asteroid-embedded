@@ -597,14 +597,14 @@ static bool mpu_tilted(void)
 	return t;
 }
 
-static bool mpu_tilt_on(bool on)
+static bool mpu_tilt_set_enabled(bool enabled)
 {
 	if (!ready)
 		return false;
-	if (on && !tilt_wanted)
+	if (enabled && !tilt_wanted)
 		hold_pose();
-	tilt_wanted = on;
-	if (!on)
+	tilt_wanted = enabled;
+	if (!enabled)
 		stream_until = time_ms();
 	if (mode == M_STEPS)
 		sched_after(&drain_task, drain_t, drain_ms());
@@ -612,9 +612,9 @@ static bool mpu_tilt_on(bool on)
 	return mode != M_UNSURE;
 }
 
-static void mpu_accel_on(bool on)
+static void mpu_accel_set_enabled(bool enabled)
 {
-	accel_wanted = on && ready;
+	accel_wanted = enabled && ready;
 	if (ready)
 		apply(time_ms());
 }
@@ -637,12 +637,12 @@ static bool mpu_accel(int16_t v[3])
 	return true;
 }
 
-static void mpu_compass_on(bool on)
+static void mpu_compass_set_enabled(bool enabled)
 {
-	if (!ready || on == compass_wanted)
+	if (!ready || enabled == compass_wanted)
 		return;
-	compass_wanted = on;
-	if (on) {
+	compass_wanted = enabled;
+	if (enabled) {
 		compass_restart(&compass);
 		fusion_init(&fusion);
 		field_accuracy = -1;
@@ -726,16 +726,16 @@ const struct hub_driver hub_mpu6515 = {
 	.poll = mpu_poll,
 	.steps = mpu_steps,
 	.tilted = mpu_tilted,
-	.tilt_on = mpu_tilt_on,
+	.tilt_set_enabled = mpu_tilt_set_enabled,
 	.can_power_collapse = mpu_can_power_collapse,
-	.accel_on = mpu_accel_on,
+	.accel_set_enabled = mpu_accel_set_enabled,
 	.accel = mpu_accel,
-	.compass_on = mpu_compass_on,
+	.compass_set_enabled = mpu_compass_set_enabled,
 	.heading = mpu_heading,
 	.status = mpu_status,
 	.option = mpu_option,
 	.power_down = mpu_power_down,
-	.heart_rate_on = pah8001_on,
+	.heart_rate_set_enabled = pah8001_set_enabled,
 	.heart_rate = pah8001_rate,
 	.heart_contact = pah8001_contact,
 };

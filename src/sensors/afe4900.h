@@ -5,7 +5,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-void afe4900_on(bool on);
+void afe4900_set_enabled(bool enabled);
 /* A second user of the readings, the AP's: on while either wants it. */
 void afe4900_share(bool on);
 uint32_t afe4900_rate(uint8_t *status, unsigned *readings);

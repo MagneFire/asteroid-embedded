@@ -235,17 +235,17 @@ static void sx_poll(void)
 
 /* Off, the phases stop once the bus is the watch's; on, the next pass
  * sets the chip up again. */
-static void sx_enable(bool on)
+static void sx_set_enabled(bool enabled)
 {
 	uint32_t now = time_ms();
-	if (on || !off) {
-		if (on == !off)
+	if (enabled || !off) {
+		if (enabled == !off)
 			return;
-		off = !on;
+		off = !enabled;
 		stopped = tried = false;
 		retry_ms = RETRY_MS;
 		lost();
-		if (on)
+		if (enabled)
 			return;
 	}
 	if (lent_out() || stopped || absent || !retry_due(now))
@@ -315,7 +315,7 @@ static void sx_status(say_fn say)
 const struct wear_driver wear_sx932x = {
 	.init = sx_init,
 	.poll = sx_poll,
-	.enable = sx_enable,
+	.set_enabled = sx_set_enabled,
 	.on_wrist = sx_on_wrist,
 	.next_ms = sx_next_ms,
 	.status = sx_status,

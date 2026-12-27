@@ -217,7 +217,7 @@ void paint_mode(int m)
 {
 	settle();
 	mode = m;
-	paint_null(m == PAINT_MODE_NULL);
+	paint_null_set_enabled(m == PAINT_MODE_NULL);
 	if (m == PAINT_MODE_GPU)
 		dead = told = false;
 }
@@ -1450,13 +1450,13 @@ void paint_wait(void)
 	settle();
 }
 
-void paint_overlap(bool on)
+void paint_overlap_set_enabled(bool enabled)
 {
 	settle();
-	overlap = on;
+	overlap = enabled;
 }
 
-bool paint_overlap_on(void)
+bool paint_overlap_is_enabled(void)
 {
 	return overlap;
 }

@@ -350,13 +350,13 @@ static bool lis3dsh_tilted(void)
 }
 
 /* Off while the screen is on; a tilt latched before that is let go. */
-static bool lis3dsh_tilt_on(bool on)
+static bool lis3dsh_tilt_set_enabled(bool enabled)
 {
 	if (!ready)
 		return false;
-	if (on == tilt_enabled)
+	if (enabled == tilt_enabled)
 		return true;
-	if (!on) {
+	if (!enabled) {
 		gpio_irq_enable(GPIO_IRQ, false);
 		wake_pin(MPM_PIN_IRQ, false, true);
 		if (wr(ADDR, CTRL_REG3, INT_OFF))
@@ -376,9 +376,9 @@ static bool lis3dsh_tilt_on(bool on)
 	return true;
 }
 
-static void lis3dsh_accel_on(bool on)
+static void lis3dsh_accel_set_enabled(bool enabled)
 {
-	accel_wanted = on && ready;
+	accel_wanted = enabled && ready;
 }
 
 static bool lis3dsh_accel(int16_t v[3])
@@ -390,12 +390,12 @@ static bool lis3dsh_accel(int16_t v[3])
 	return sample(v);
 }
 
-static void lis3dsh_compass_on(bool on)
+static void lis3dsh_compass_set_enabled(bool enabled)
 {
-	if (!ak_ready || on == compass_wanted)
+	if (!ak_ready || enabled == compass_wanted)
 		return;
-	compass_wanted = on;
-	if (on) {
+	compass_wanted = enabled;
+	if (enabled) {
 		if (!compass_ready) {
 			compass_init(&compass);
 			compass.uncorrected = true;
@@ -407,8 +407,8 @@ static void lis3dsh_compass_on(bool on)
 		field_accuracy = -1;
 		compass_due = compass_t = field_t = time_ms();
 	}
-	compass_up = compass_power(on) && on;
-	if (on && !compass_up) {
+	compass_up = compass_power(enabled) && enabled;
+	if (enabled && !compass_up) {
 		log_printf("motion: compass not started\n");
 		compass_power(false);
 	}
@@ -443,11 +443,11 @@ const struct hub_driver hub_lis3dsh = {
 	.init = lis3dsh_init,
 	.poll = lis3dsh_poll,
 	.tilted = lis3dsh_tilted,
-	.tilt_on = lis3dsh_tilt_on,
+	.tilt_set_enabled = lis3dsh_tilt_set_enabled,
 	.can_power_collapse = lis3dsh_can_power_collapse,
-	.accel_on = lis3dsh_accel_on,
+	.accel_set_enabled = lis3dsh_accel_set_enabled,
 	.accel = lis3dsh_accel,
 	.status = lis3dsh_status,
-	.compass_on = lis3dsh_compass_on,
+	.compass_set_enabled = lis3dsh_compass_set_enabled,
 	.heading = lis3dsh_heading,
 };

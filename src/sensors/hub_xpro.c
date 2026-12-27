@@ -649,7 +649,7 @@ static void xpro_flush_steps(void)
 		send(XPRO_SVC_SENSOR, XPRO_SNS_FLUSH, p, xpro_sensor_request(p, XPRO_STEP_COUNTER));
 }
 
-static void xpro_heart_rate_on(bool w)
+static void xpro_heart_rate_set_enabled(bool w)
 {
 	if (w != !!(wanted & W_HEART_RATE)) {
 		heart_rate = HUB_NONE;
@@ -676,13 +676,13 @@ static bool xpro_tilted(void)
 }
 
 /* Until the hub is up the wanted state is kept for when it is. */
-static bool xpro_tilt_on(bool w)
+static bool xpro_tilt_set_enabled(bool w)
 {
 	want(W_TILT, w);
 	return state != S_READY || w == !!(enabled & W_TILT);
 }
 
-static void xpro_accel_on(bool w)
+static void xpro_accel_set_enabled(bool w)
 {
 	if (w != accel_wanted)
 		accel_new = false;
@@ -699,7 +699,7 @@ static bool xpro_accel(int16_t v[3])
 	return true;
 }
 
-static void xpro_compass_on(bool w)
+static void xpro_compass_set_enabled(bool w)
 {
 	if (w == compass_wanted)
 		return;
@@ -724,7 +724,7 @@ static int xpro_heading(float *degrees)
 	return mag_status;
 }
 
-static void xpro_wear_on(bool w)
+static void xpro_wear_set_enabled(bool w)
 {
 	if (!w)
 		wear_state = wear_raw = -1;
@@ -736,7 +736,7 @@ static int xpro_on_wrist(void)
 	return enabled & W_WEAR ? wear_state : -1;
 }
 
-static bool xpro_gps_on(bool w)
+static bool xpro_gps_set_enabled(bool w)
 {
 	if (w && !(wanted & W_GPS)) {
 		fix_head = fix_n = 0;
@@ -936,20 +936,20 @@ const struct hub_driver hub_xpro = {
 	.set_time = xpro_set_time,
 	.steps = xpro_steps,
 	.flush_steps = xpro_flush_steps,
-	.heart_rate_on = xpro_heart_rate_on,
+	.heart_rate_set_enabled = xpro_heart_rate_set_enabled,
 	.heart_rate = xpro_heart_rate,
 	.tilted = xpro_tilted,
-	.tilt_on = xpro_tilt_on,
-	.accel_on = xpro_accel_on,
+	.tilt_set_enabled = xpro_tilt_set_enabled,
+	.accel_set_enabled = xpro_accel_set_enabled,
 	.accel = xpro_accel,
 	.no_accel_asleep = true,
-	.compass_on = xpro_compass_on,
+	.compass_set_enabled = xpro_compass_set_enabled,
 	.heading = xpro_heading,
-	.gps_on = xpro_gps_on,
+	.gps_set_enabled = xpro_gps_set_enabled,
 	.fixes = xpro_fixes,
 	.pressure_start = xpro_pressure_start,
 	.pressure = xpro_pressure_read,
-	.wear_on = xpro_wear_on,
+	.wear_set_enabled = xpro_wear_set_enabled,
 	.on_wrist = xpro_on_wrist,
 	.can_power_collapse = xpro_can_power_collapse,
 	.power_collapse = xpro_power_collapse,

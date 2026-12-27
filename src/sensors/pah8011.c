@@ -310,12 +310,12 @@ static void run(void)
 	lines();
 }
 
-void pah8011_on(bool want)
+void pah8011_set_enabled(bool enabled)
 {
-	if (!present || want == wanted)
+	if (!present || enabled == wanted)
 		return;
-	wanted = want;
-	if (want) {
+	wanted = enabled;
+	if (enabled) {
 		hr_begin();
 		pending = true;
 		poll_t = time_ms() - POLL_MS;
@@ -487,11 +487,11 @@ static void skin_poll(void)
 	log_printf("wear: PAH8011 %s\n", w ? "skin" : "no skin");
 }
 
-static void skin_enable(bool want)
+static void skin_set_enabled(bool enabled)
 {
-	if (want == wear_wanted)
+	if (enabled == wear_wanted)
 		return;
-	wear_wanted = want;
+	wear_wanted = enabled;
 	worn = -1;
 	run();
 }
@@ -520,7 +520,7 @@ static void skin_status(say_fn say)
 const struct wear_driver wear_pah8011 = {
 	.init = skin_init,
 	.poll = skin_poll,
-	.enable = skin_enable,
+	.set_enabled = skin_set_enabled,
 	.on_wrist = skin_on_wrist,
 	.next_ms = skin_next_ms,
 	.status = skin_status,

@@ -538,13 +538,13 @@ int main(void)
 	for (unsigned i = 0; i < 24; i++) {
 		run(15000);
 		take();
-		hub_stm32.heart_rate_on(i % 2);
-		hub_stm32.accel_on(i % 2);
+		hub_stm32.heart_rate_set_enabled(i % 2);
+		hub_stm32.accel_set_enabled(i % 2);
 		if (i == 9)
 			hub_stm32.set_time();
 	}
-	hub_stm32.heart_rate_on(false);
-	hub_stm32.accel_on(false);
+	hub_stm32.heart_rate_set_enabled(false);
+	hub_stm32.accel_set_enabled(false);
 	run(1000);
 	CHECK(overlaps == 0);
 	CHECK(floors >= 2);

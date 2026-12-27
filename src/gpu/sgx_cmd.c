@@ -356,8 +356,9 @@ static void cmd_sgx(const char *args)
 			return;
 		}
 		if (*o)
-			sgx_compose_overlap(!strcmp(o, "on"));
-		console_say("compose overlap %s\n", sgx_compose_overlap_on() ? "on" : "off");
+			sgx_compose_overlap_set_enabled(!strcmp(o, "on"));
+		console_say("compose overlap %s\n",
+			    sgx_compose_overlap_is_enabled() ? "on" : "off");
 	} else if (!strncmp(args, "mesh", 4) && (!args[4] || args[4] == ' ')) {
 		const char *o = console_skip_spaces(args + 4);
 		if (*o && strcmp(o, "keep") && strcmp(o, "build")) {
@@ -365,9 +366,9 @@ static void cmd_sgx(const char *args)
 			return;
 		}
 		if (*o)
-			frame_mesh_reuse(!strcmp(o, "keep"));
-		console_say("mesh %s\n",
-			    frame_mesh_reuse_on() ? "kept while it stays" : "built every frame");
+			frame_mesh_reuse_set_enabled(!strcmp(o, "keep"));
+		console_say("mesh %s\n", frame_mesh_reuse_is_enabled() ? "kept while it stays" :
+									 "built every frame");
 	} else if (!strncmp(args, "bins", 4) && (!args[4] || args[4] == ' ')) {
 		char *end;
 		unsigned long bins = strtoul(console_skip_spaces(args + 4), &end, 10),
@@ -407,8 +408,8 @@ static void cmd_sgx(const char *args)
 				return;
 			}
 			if (*o)
-				paint_overlap(!strcmp(o, "on"));
-			console_say("overlap %s\n", paint_overlap_on() ? "on" : "off");
+				paint_overlap_set_enabled(!strcmp(o, "on"));
+			console_say("overlap %s\n", paint_overlap_is_enabled() ? "on" : "off");
 			return;
 		}
 		while (*m && i < ARRAY_SIZE(modes) && strcmp(m, modes[i]))
@@ -420,25 +421,25 @@ static void cmd_sgx(const char *args)
 		if (*m)
 			paint_mode((int)i);
 		console_say("paint %s%s%s\n", modes[paint_mode_now()],
-			    paint_overlap_on() ? ", overlap" : "",
+			    paint_overlap_is_enabled() ? ", overlap" : "",
 			    paint_gpu_lost() ? ", the CPU since a failed scene" : "");
 	} else if (!strcmp(args, "off")) {
-		sgx_compose(false);
+		sgx_compose_set_enabled(false);
 		console_say("off\n");
 	} else if (!strcmp(args, "ui on") || !strcmp(args, "ui off")) {
 		bool on = args[4] == 'n';
-		console_say("%s\n", sgx_compose(on) == on ?
+		console_say("%s\n", sgx_compose_set_enabled(on) == on ?
 					    (on ? "frames on the GPU" : "frames on the CPU") :
 					    "failed, see the log");
 	} else if (!strcmp(args, "ui")) {
-		console_say("frames on the %s\n", sgx_compose_on() ? "GPU" : "CPU");
+		console_say("frames on the %s\n", sgx_compose_is_enabled() ? "GPU" : "CPU");
 	} else if (!strcmp(args, "inval on") || !strcmp(args, "inval off")) {
-		sgx_draw_inval_data(args[7] == 'n');
+		sgx_draw_inval_data_set_enabled(args[7] == 'n');
 		console_say("data caches %sinvalidated every frame\n",
 			    args[7] == 'n' ? "" : "not ");
 	} else if (!strcmp(args, "inval")) {
 		console_say("data caches %sinvalidated every frame\n",
-			    sgx_draw_inval_data_on() ? "" : "not ");
+			    sgx_draw_inval_data_is_enabled() ? "" : "not ");
 	} else if (!strcmp(args, "state")) {
 		sgx_log_state();
 		console_say("in the log\n");

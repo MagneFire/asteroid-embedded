@@ -285,7 +285,7 @@ static void failure(void)
 	unsigned k = kicks;
 	CHECKF(supported() && kicks == k, "a CPU frame after it");
 	CHECKF(gpu_init() && kicks == k && !running, "no retry on wake");
-	CHECKF(sgx_compose(true) && gpu_ready() && generation == 2, "on again by hand");
+	CHECKF(sgx_compose_set_enabled(true) && gpu_ready() && generation == 2, "on again by hand");
 	CHECKF(supported() && kicks == k + 2 && halts == 1, "a GPU frame after the retry: %u kicks",
 	       kicks - k);
 	CHECKF(*P(SGX_SCENE_CCB_CTL) == 2 * CMD_SIZE &&

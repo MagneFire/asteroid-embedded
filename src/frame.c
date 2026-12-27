@@ -10,10 +10,10 @@
 #include "gpu/shaders.h"
 #ifdef SGX_BASE
 #include "gpu/sgx_compose.h"
-#define compose_overlap_on sgx_compose_overlap_on
-#define compose_settle     sgx_compose_settle
+#define compose_overlap_is_enabled sgx_compose_overlap_is_enabled
+#define compose_settle             sgx_compose_settle
 #elif defined(V3D_BASE) || defined(SOC_SOFT_COMPOSE)
-static inline bool compose_overlap_on(void)
+static inline bool compose_overlap_is_enabled(void)
 {
 	return false;
 }
@@ -27,7 +27,7 @@ static inline bool compose_settle(void)
 #define ADRENO_FRAME   1
 #define compose_settle qcom_compose_settle
 
-static inline bool compose_overlap_on(void)
+static inline bool compose_overlap_is_enabled(void)
 {
 	return true;
 }
@@ -124,12 +124,12 @@ static uint32_t mesh_us, layer_us, end_us, flip_us;
 static bool mesh_reuse = true;
 static uint32_t mesh_kept;
 
-void frame_mesh_reuse(bool on)
+void frame_mesh_reuse_set_enabled(bool enabled)
 {
-	mesh_reuse = on;
+	mesh_reuse = enabled;
 }
 
-bool frame_mesh_reuse_on(void)
+bool frame_mesh_reuse_is_enabled(void)
 {
 	return mesh_reuse;
 }
@@ -481,7 +481,7 @@ void frame_draw(uint32_t now)
 		if (repainted)
 			paint_finish();
 		tr_finish = since(tr_start);
-		if (repainted && paint_overlap_on()) {
+		if (repainted && paint_overlap_is_enabled()) {
 			later.any = true;
 			memcpy(later.damaged, damaged, sizeof damaged);
 			memcpy(later.rect, damage, sizeof damage);
@@ -537,7 +537,7 @@ void frame_draw(uint32_t now)
 		if (have_gpu) {
 			gpu_flatmesh(buf, step * MESH_STEP_MS, have_ui);
 			/* The render runs on while the display sends the frame before. */
-			if (compose_overlap_on()) {
+			if (compose_overlap_is_enabled()) {
 				uint32_t d0 = time_us();
 				display_wait_idle();
 				uint32_t d1 = time_us();

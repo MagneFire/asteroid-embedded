@@ -458,8 +458,8 @@ static bool same_as_soft(bool (*frame)(const struct api *, const struct gpu_targ
 
 static void setup(void)
 {
-	CHECKF(sgx_compose_overlap_on(), "overlap on by default");
-	sgx_compose_overlap(false);
+	CHECKF(sgx_compose_overlap_is_enabled(), "overlap on by default");
+	sgx_compose_overlap_set_enabled(false);
 	uint32_t size;
 	void *pool = soft_pool(&size);
 	const struct sgx_region r[] = { { ADDR(mem.frame), sizeof mem.frame },
@@ -620,7 +620,7 @@ static void check_gpu(const char *what)
 /* The GPU is off at boot until it is turned on. */
 static bool boot(void)
 {
-	return gpu_init() && starts == 1 && gpu_ready() && sgx_compose_on();
+	return gpu_init() && starts == 1 && gpu_ready() && sgx_compose_is_enabled();
 }
 
 static void gpu_frame(void)
@@ -678,7 +678,7 @@ static void failing(void)
 	CHECKF(frame_calls == 1 && nlogs == 1 && halts == 1, "%u frames, %u log lines, %u halts",
 	       frame_calls, nlogs, halts);
 	CHECKF(strstr(lastlog, "fake failure"), "log line: %s", lastlog);
-	CHECKF(!gpu_ready() && !sgx_compose_on(), "still on after the failure");
+	CHECKF(!gpu_ready() && !sgx_compose_is_enabled(), "still on after the failure");
 	frame_ok = true;
 	sc = (struct scene){ 0.6f, 0.8f, true, true, 100 };
 	same = same_as_soft(full, &t, &ret);
@@ -691,8 +691,9 @@ static void failing(void)
 	       "gpu_init after sleep started the GPU again");
 	CHECKF(nlogs == 1, "%u log lines", nlogs);
 	/* By hand it is tried again, from scratch. */
-	CHECKF(sgx_compose(true) && gpu_ready() && generation == 2 && nmaps == 3 && aux_given,
-	       "sgx_compose(true) after a failure");
+	CHECKF(sgx_compose_set_enabled(true) && gpu_ready() && generation == 2 && nmaps == 3 &&
+		       aux_given,
+	       "sgx_compose_set_enabled(true) after a failure");
 	CHECKF(full(&gpu_api, &t) && frame_calls == 2, "a GPU frame after the retry");
 	check_gpu("after the retry");
 }
@@ -705,7 +706,7 @@ static void start_failing(void)
 	start_ok = false;
 	CHECKF(gpu_init() && !gpu_ready() && halts == 1, "a start at boot that fails: %u halts",
 	       halts);
-	CHECKF(!sgx_compose(true) && !gpu_ready() && halts == 2,
+	CHECKF(!sgx_compose_set_enabled(true) && !gpu_ready() && halts == 2,
 	       "a start by hand that fails: %u halts", halts);
 	CHECKF(same_as_soft(full, &t, &ret) && ret && !frame_calls, "a frame after it");
 	start_ok = true;
@@ -714,9 +715,11 @@ static void start_failing(void)
 	CHECKF(gpu_init() && starts == s && !gpu_ready(), "wake tried again");
 	/* A map that fails halts the GPU as well. */
 	map_fail = 2;
-	CHECKF(!sgx_compose(true) && halts == 3 && !running, "a map that fails: %u halts", halts);
+	CHECKF(!sgx_compose_set_enabled(true) && halts == 3 && !running,
+	       "a map that fails: %u halts", halts);
 	map_fail = 0;
-	CHECKF(sgx_compose(true) && gpu_ready() && nmaps == 3, "on again: %u maps", nmaps);
+	CHECKF(sgx_compose_set_enabled(true) && gpu_ready() && nmaps == 3, "on again: %u maps",
+	       nmaps);
 	CHECKF(full(&gpu_api, &t) && frame_calls == 1, "a GPU frame");
 	check_gpu("after the start failures");
 	/* A stop that fails at sleep keeps the GPU off after waking. */
@@ -724,7 +727,7 @@ static void start_failing(void)
 	gpu_suspend();
 	stop_ok = true;
 	s = starts;
-	CHECKF(gpu_init() && starts == s && !gpu_ready() && !sgx_compose_on(),
+	CHECKF(gpu_init() && starts == s && !gpu_ready() && !sgx_compose_is_enabled(),
 	       "wake after a failed stop");
 	CHECKF(same_as_soft(full, &t, &ret) && ret && frame_calls == 1, "a frame after it");
 }
@@ -734,11 +737,12 @@ static void switching(void)
 	setup();
 	struct gpu_target t = frame_target();
 	bool ret;
-	CHECKF(boot() && !sgx_compose(false) && !sgx_compose_on() && !gpu_ready() && stops == 1,
+	CHECKF(boot() && !sgx_compose_set_enabled(false) && !sgx_compose_is_enabled() &&
+		       !gpu_ready() && stops == 1,
 	       "off: stops %u", stops);
 	CHECKF(same_as_soft(full, &t, &ret) && ret && !frame_calls,
 	       "a frame with the GPU off: %u on the GPU", frame_calls);
-	CHECKF(sgx_compose(true) && sgx_compose_on() && gpu_ready(), "back on");
+	CHECKF(sgx_compose_set_enabled(true) && sgx_compose_is_enabled() && gpu_ready(), "back on");
 	CHECKF(full(&gpu_api, &t) && frame_calls == 1, "a frame back on the GPU");
 	check_gpu("back on");
 	gpu_suspend();
@@ -747,10 +751,10 @@ static void switching(void)
 	CHECKF(gpu_init() && gpu_ready(), "wake");
 	CHECKF(full(&gpu_api, &t) && frame_calls == 2, "a frame after waking");
 	check_gpu("after waking");
-	CHECKF(!sgx_compose(false), "off again");
+	CHECKF(!sgx_compose_set_enabled(false), "off again");
 	gpu_suspend();
 	unsigned s = starts;
-	CHECKF(gpu_init() && starts == s && !gpu_ready() && !sgx_compose_on(),
+	CHECKF(gpu_init() && starts == s && !gpu_ready() && !sgx_compose_is_enabled(),
 	       "wake with the GPU off by hand started it");
 	CHECKF(same_as_soft(full, &t, &ret) && ret && frame_calls == 2 && !nlogs && !halts,
 	       "frame on the CPU: %u on the GPU", frame_calls);
@@ -827,7 +831,7 @@ static void unkept(void)
 	CHECKF(same_as_soft(full, &t, &ret) && ret && frame_calls == 2, "the next frame");
 	/* frame.c no longer uses the compositor, so it is not turned on. */
 	unsigned s = starts;
-	CHECKF(!sgx_compose(true) && starts == s && gpu_init() && starts == s,
+	CHECKF(!sgx_compose_set_enabled(true) && starts == s && gpu_init() && starts == s,
 	       "on after a lost frame");
 }
 
@@ -844,7 +848,7 @@ static void sync(void)
 	bool ret;
 	CHECKF(same_as_soft(full, &t, &ret) && ret && !gpu_draw_untouched(), "a refused frame");
 	refuse = false;
-	sgx_compose(false);
+	sgx_compose_set_enabled(false);
 	CHECKF(same_as_soft(full, &t, &ret) && ret && !gpu_draw_untouched(),
 	       "a frame with the GPU off");
 }
@@ -856,7 +860,7 @@ static void overlapping(void)
 	setup();
 	CHECKF(boot(), "boot, then on");
 	struct gpu_target t = frame_target();
-	sgx_compose_overlap(true);
+	sgx_compose_overlap_set_enabled(true);
 	CHECKF(full(&gpu_api, &t) && kicks == 1 && !finishes && gpu_draw_untouched(),
 	       "a kicked frame: %u kicks, %u finishes", kicks, finishes);
 	CHECKF(sgx_compose_settle() && finishes == 1 && gpu_draw_untouched() && !cap.bad[0],

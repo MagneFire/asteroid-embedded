@@ -81,7 +81,7 @@ int main(void)
 	CHECK(pah8001_contact() == -1);
 
 	/* On, unknown until the first read. */
-	pah8001_on(true);
+	pah8001_set_enabled(true);
 	CHECK(pah8001_contact() == -1);
 	regs[0][TOUCH] = 0;
 	CHECK(poll() == 0);
@@ -104,16 +104,16 @@ int main(void)
 	CHECK(poll() == 0);
 
 	/* Off: unknown. */
-	pah8001_on(false);
+	pah8001_set_enabled(false);
 	CHECK(pah8001_contact() == -1);
 
 	CHECK(pah8001_can_power_collapse());
-	pah8001_on(true);
+	pah8001_set_enabled(true);
 	CHECK(!pah8001_can_power_collapse() && pah8001_contact() == -1);
-	pah8001_on(false);
+	pah8001_set_enabled(false);
 	CHECK(pah8001_can_power_collapse());
 
-	pah8001_on(true);
+	pah8001_set_enabled(true);
 	regs[1][READY] = 1;
 	regs[0][TOUCH] = 0;
 	adds = 0;
@@ -130,7 +130,7 @@ int main(void)
 	CHECK(poll() == 0 && resets > before && rate == HUB_NONE && frames == seen);
 	CHECK(poll() == 0 && frames == seen && asleep && step == STEP_IDLE);
 	CHECK(regs[0][OP_MODE] == 0xb8 && regs[1][LED_STEP] == (LED_BASE | STEP_IDLE));
-	pah8001_on(false);
+	pah8001_set_enabled(false);
 	CHECK(pah8001_contact() == -1 && pah8001_can_power_collapse());
 
 	printf(failures ? "pah8001_test: %d failures\n" : "pah8001_test: ok\n", failures);

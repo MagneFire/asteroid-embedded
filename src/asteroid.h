@@ -355,7 +355,7 @@ bool wear_init(void);
 void wear_poll(void);
 /* Called on each pass: off, the sensor stops, the hub's too, and
  * wear_poll is not. */
-void wear_enable(bool on);
+void wear_set_enabled(bool enabled);
 bool wear_present(void);
 int wear_on_wrist(void);
 uint32_t wear_next_ms(void);

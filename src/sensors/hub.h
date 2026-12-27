@@ -62,7 +62,7 @@ int hub_heart_contact(void);
  * heading in degrees clockwise from north (0-360) and, as the result,
  * the field's accuracy (0-3), -1 while there is none. */
 bool hub_has_compass(void);
-void hub_compass_on(bool on);
+void hub_compass_set_enabled(bool enabled);
 int hub_heading(float *degrees);
 
 /* Degrees, m/s and m. */

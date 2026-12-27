@@ -93,7 +93,7 @@ unsigned raise_repeats(int32_t elapsed_ms)
 	return 0;
 }
 
-void afe4900_on(bool on)
+void afe4900_set_enabled(bool enabled)
 {
 }
 

@@ -149,7 +149,7 @@ static void cp_log(void)
 	reset();
 	cplog_rx(rec, sizeof rec);
 	CHECK(n_logged == 0);
-	cplog_set(true);
+	cplog_set_enabled(true);
 	cplog_rx(rec, sizeof rec);
 	CHECK(n_logged == 1 && !strcmp(logged[0], "cp 606: (Init GMCR)\n"));
 
@@ -158,10 +158,10 @@ static void cp_log(void)
 	CHECK(n_logged == 0);
 
 	reset();
-	cplog_set(false);
+	cplog_set_enabled(false);
 	cplog_rx(rec, sizeof rec);
 	CHECK(n_logged == 0);
-	cplog_set(true);
+	cplog_set_enabled(true);
 
 	/* The burst runs out, then one line a tenth of a second comes back. */
 	reset();

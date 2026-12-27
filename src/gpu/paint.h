@@ -68,17 +68,18 @@ enum {
 void paint_mode(int mode);
 int paint_mode_now(void);
 bool paint_gpu_lost(void);
-void paint_null(bool on);
-bool paint_null_on(void);
+void paint_null_set_enabled(bool enabled);
+bool paint_null_is_enabled(void);
 void paint_refused(uint32_t kind);
 void paint_log(void);
-/* Unlike the above, paint_log (the last second's counts), paint_overlap_on
- * and paint_wait are on every GPU, paint_overlap only on minnow. With
- * overlap on (minnow's default, the Adreno whenever it paints, never the
- * VC4), a repaint's last scene is not waited for by paint_finish but by
- * paint_wait, or by the next CPU write to its layer. */
-void paint_overlap(bool on);
-bool paint_overlap_on(void);
+/* Unlike the above, paint_log (the last second's counts),
+ * paint_overlap_is_enabled and paint_wait are on every GPU,
+ * paint_overlap_set_enabled only on minnow. With overlap on (minnow's
+ * default, the Adreno whenever it paints, never the VC4), a repaint's
+ * last scene is not waited for by paint_finish but by paint_wait, or by
+ * the next CPU write to its layer. */
+void paint_overlap_set_enabled(bool enabled);
+bool paint_overlap_is_enabled(void);
 void paint_wait(void);
 /* New atlases of w x h from the next repaint on the GPU, false if the
  * GPU does not take that size; now_w x now_h is the size in use (0 x 0

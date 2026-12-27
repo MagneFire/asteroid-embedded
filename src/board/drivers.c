@@ -364,12 +364,12 @@ void wear_poll(void)
 		board->wear->poll();
 }
 
-void wear_enable(bool on)
+void wear_set_enabled(bool enabled)
 {
-	if (wear_started && WEAR(enable))
-		board->wear->enable(on);
-	if (HUB(wear_on))
-		board->hub->wear_on(on);
+	if (wear_started && WEAR(set_enabled))
+		board->wear->set_enabled(enabled);
+	if (HUB(wear_set_enabled))
+		board->hub->wear_set_enabled(enabled);
 }
 
 bool wear_present(void)
@@ -411,10 +411,10 @@ bool hub_has_compass(void)
 	return HUB(heading);
 }
 
-void hub_compass_on(bool on)
+void hub_compass_set_enabled(bool enabled)
 {
-	if (HUB(compass_on))
-		board->hub->compass_on(on);
+	if (HUB(compass_set_enabled))
+		board->hub->compass_set_enabled(enabled);
 }
 
 int hub_heading(float *degrees)

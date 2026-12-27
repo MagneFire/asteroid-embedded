@@ -250,10 +250,10 @@ static bool sh_tilted(void)
 	return t;
 }
 
-static void sh_heart_rate_on(bool on)
+static void sh_heart_rate_set_enabled(bool enabled)
 {
-	hr_on = on;
-	if (!on)
+	hr_on = enabled;
+	if (!enabled)
 		readings = 0;
 }
 
@@ -263,7 +263,7 @@ static bool sh_set_sensor(enum sensor s, bool on)
 {
 	set_on[s] = on;
 	if (s == SENSOR_HEART)
-		sh_heart_rate_on(on);
+		sh_heart_rate_set_enabled(on);
 	return true;
 }
 

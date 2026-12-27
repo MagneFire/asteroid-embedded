@@ -845,21 +845,21 @@ static void nanohub_sync_steps_today(uint32_t v)
 		steps_today = v;
 }
 
-static void nanohub_heart_rate_on(bool on)
+static void nanohub_heart_rate_set_enabled(bool enabled)
 {
-	want_hr = on;
-	if (on == hr_on)
+	want_hr = enabled;
+	if (enabled == hr_on)
 		return;
 	mask_update();
 	heart_rate = HUB_NONE;
 	heart_readings = 0;
 	heart_kept = HUB_NONE;
 	hr_accept_reset(&heart_accept);
-	if (configure(NANOHUB_SENSOR_HEART_RATE, on ? NANOHUB_CMD_ENABLE : NANOHUB_CMD_DISABLE,
+	if (configure(NANOHUB_SENSOR_HEART_RATE, enabled ? NANOHUB_CMD_ENABLE : NANOHUB_CMD_DISABLE,
 		      NANOHUB_RATE_ON_CHANGE, hr_latency_ns()))
-		hr_on = on;
+		hr_on = enabled;
 	else
-		log_printf("hub: heart rate %s not taken\n", on ? "on" : "off");
+		log_printf("hub: heart rate %s not taken\n", enabled ? "on" : "off");
 	mask_update();
 }
 
@@ -881,47 +881,47 @@ static bool nanohub_tilted(void)
 	return t;
 }
 
-static bool nanohub_tilt_on(bool on)
+static bool nanohub_tilt_set_enabled(bool enabled)
 {
-	want_tilt = on;
-	if (on == tilt_on)
+	want_tilt = enabled;
+	if (enabled == tilt_on)
 		return true;
-	if (!configure(NANOHUB_SENSOR_HAND_UP, on ? NANOHUB_CMD_ENABLE : NANOHUB_CMD_DISABLE,
+	if (!configure(NANOHUB_SENSOR_HAND_UP, enabled ? NANOHUB_CMD_ENABLE : NANOHUB_CMD_DISABLE,
 		       NANOHUB_RATE_ON_CHANGE, 0))
 		return false;
-	tilt_on = on;
+	tilt_on = enabled;
 	return true;
 }
 
 /* Asked each pass: a refused change waits ACCEL_RETRY_MS before the
  * next try, as each one blocks on the hub. */
-static void nanohub_accel_on(bool on)
+static void nanohub_accel_set_enabled(bool enabled)
 {
 	static uint32_t refused_t;
 	static bool refused;
-	want_accel = on;
-	if (on == accel_on)
+	want_accel = enabled;
+	if (enabled == accel_on)
 		return;
 	uint32_t now = time_ms();
 	if (refused && now - refused_t < ACCEL_RETRY_MS)
 		return;
 	have_accel = false;
 	mask_update();
-	refused = (on || !compass_on) &&
-		  !configure(NANOHUB_SENSOR_ACCEL, on ? NANOHUB_CMD_ENABLE : NANOHUB_CMD_DISABLE,
-			     NANOHUB_HZ(10), 0);
+	refused = (enabled || !compass_on) &&
+		  !configure(NANOHUB_SENSOR_ACCEL,
+			     enabled ? NANOHUB_CMD_ENABLE : NANOHUB_CMD_DISABLE, NANOHUB_HZ(10), 0);
 	refused_t = now;
 	if (!refused)
-		accel_on = on;
+		accel_on = enabled;
 	mask_update();
 }
 
-static void nanohub_compass_on(bool on)
+static void nanohub_compass_set_enabled(bool enabled)
 {
-	if (on == want_compass && on == compass_on)
+	if (enabled == want_compass && enabled == compass_on)
 		return;
-	want_compass = on;
-	if (on) {
+	want_compass = enabled;
+	if (enabled) {
 		if (!compass_ready) {
 			compass_init(&compass);
 			compass.uncorrected = true;
@@ -937,8 +937,8 @@ static void nanohub_compass_on(bool on)
 	if (!started)
 		return;
 	mask_update();
-	if (compass_sensors(on) || !on)
-		compass_on = on;
+	if (compass_sensors(enabled) || !enabled)
+		compass_on = enabled;
 	else
 		log_printf("hub: compass not enabled\n");
 	mask_update();
@@ -1202,11 +1202,11 @@ const struct hub_driver hub_nanohub = {
 	.steps_today = nanohub_steps_today,
 	.sync_steps_today = nanohub_sync_steps_today,
 	.flush_steps = nanohub_flush_steps,
-	.heart_rate_on = nanohub_heart_rate_on,
+	.heart_rate_set_enabled = nanohub_heart_rate_set_enabled,
 	.heart_rate = nanohub_heart_rate,
 	.tilted = nanohub_tilted,
-	.tilt_on = nanohub_tilt_on,
-	.accel_on = nanohub_accel_on,
+	.tilt_set_enabled = nanohub_tilt_set_enabled,
+	.accel_set_enabled = nanohub_accel_set_enabled,
 	.accel = nanohub_accel,
 	.can_power_collapse = nanohub_can_power_collapse,
 	.power_collapse = nanohub_power_collapse,
@@ -1220,6 +1220,6 @@ const struct hub_driver hub_nanohub = {
 	.workout = nanohub_workout,
 	.heart_log = nanohub_heart_log,
 	.mode = nanohub_mode,
-	.compass_on = nanohub_compass_on,
+	.compass_set_enabled = nanohub_compass_set_enabled,
 	.heading = nanohub_heading,
 };

@@ -142,7 +142,7 @@ int main(void)
 	pah8011_init();
 	CHECK(!pah8011_present());
 	uint32_t probed = xfers;
-	pah8011_on(true);
+	pah8011_set_enabled(true);
 	now += POLL_MS;
 	pah8011_poll();
 	CHECK(xfers == probed && pah8011_contact() == -1 && pah8011_can_power_collapse());
@@ -157,7 +157,7 @@ int main(void)
 	CHECK(pah8011_present() && regs[4][POWER_DOWN] == 1);
 	CHECK(pah8011_contact() == -1);
 
-	pah8011_on(true);
+	pah8011_set_enabled(true);
 	CHECK(on && irq_on && !pah8011_can_power_collapse() && regs[4][POWER_DOWN] == 0);
 	CHECK(regs[0][0x74] == 0x0c && regs[1][0x74] == 0x01 && regs[1][0x0b] == 0x04 &&
 	      regs[1][0x05] == 0x0a && regs[1][0x12] == 0x01);
@@ -222,7 +222,7 @@ int main(void)
 	poll();
 	CHECK(pah8011_contact() == 0);
 
-	pah8011_on(false);
+	pah8011_set_enabled(false);
 	CHECK(!on && !irq_on && regs[4][POWER_DOWN] == 1 && pah8011_contact() == -1);
 	CHECK(pah8011_can_power_collapse() && pah8011_rate(NULL, NULL) == HUB_NONE);
 
@@ -231,7 +231,7 @@ int main(void)
 	CHECK(touch_pull == GPIO_PULL_DOWN && skin_init());
 	CHECK(skin_on_wrist() == -1 && skin_next_ms() == UINT32_MAX);
 	uint32_t idle = xfers;
-	skin_enable(true);
+	skin_set_enabled(true);
 	CHECK(on && !wanted && !irq_on && touch_irq_on && touch_pull == GPIO_PULL_NONE);
 	CHECK((regs[1][INT_MODE] & 3) == TOUCH_INT2 && (regs[1][INT_MASK] & MASK_TOUCH));
 	CHECK(regs[1][TG] == 1 && regs[1][0x12] == 0x01 && !(regs[1][CH_B] & 1));
@@ -254,23 +254,23 @@ int main(void)
 
 	line = 1;
 	skin_poll();
-	pah8011_on(true);
+	pah8011_set_enabled(true);
 	CHECK(on && irq_on && !pah8011_can_power_collapse() && regs[4][POWER_DOWN] == 0);
 	regs[2][TOUCH_DATA] = TOUCHED;
 	poll();
 	CHECK(pah8011_contact() == 1 && ppg && skin_on_wrist() == 1);
-	pah8011_on(false);
+	pah8011_set_enabled(false);
 	CHECK(on && !ppg && !irq_on && touch_irq_on && !(regs[1][CH_B] & 1));
 	CHECK(regs[1][0x12] == 0x01 && pah8011_can_power_collapse() && pah8011_contact() == -1);
 	CHECK(skin_on_wrist() == 1 && mpm_on);
 
-	skin_enable(false);
+	skin_set_enabled(false);
 	CHECK(!on && regs[4][POWER_DOWN] == 1 && !touch_irq_on && !mpm_on);
 	CHECK(touch_pull == GPIO_PULL_DOWN && skin_on_wrist() == -1);
 	CHECK(skin_next_ms() == UINT32_MAX);
 
 	fail = true;
-	skin_enable(true);
+	skin_set_enabled(true);
 	CHECK(!on && skin_on_wrist() == -1 && skin_next_ms() == RETRY_MS);
 	fail = false;
 	now += RETRY_MS;

@@ -195,7 +195,7 @@ void cprpc_rx(const volatile uint8_t *data, uint32_t len);
 /* Asks the CP for airplane mode on both SIMs: false if not sent. */
 bool cprpc_norf(void);
 void cplog_rx(const volatile uint8_t *data, uint32_t len);
-void cplog_set(bool on);
+void cplog_set_enabled(bool enabled);
 void cprpc_status(say_fn say);
 /* The crash summary at that physical address in the CP's RAM. */
 void cp_crash_print(uint32_t addr, say_fn say);

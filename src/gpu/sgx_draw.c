@@ -207,12 +207,12 @@ void sgx_draw_discard(void)
 	verts_used = 0;
 }
 
-void sgx_draw_inval_data(bool on)
+void sgx_draw_inval_data_set_enabled(bool enabled)
 {
-	inval = on;
+	inval = enabled;
 }
 
-bool sgx_draw_inval_data_on(void)
+bool sgx_draw_inval_data_is_enabled(void)
 {
 	return inval;
 }

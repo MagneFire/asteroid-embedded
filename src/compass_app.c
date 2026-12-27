@@ -65,7 +65,7 @@ void compass_app_pass(bool on, uint32_t now)
 {
 	if (on != sensing) {
 		sensing = on;
-		hub_compass_on(on);
+		hub_compass_set_enabled(on);
 		if (on)
 			no_data();
 	}

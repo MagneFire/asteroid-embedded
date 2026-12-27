@@ -290,7 +290,7 @@ void paint_wait(void)
 		adreno_paint_wait();
 }
 
-bool paint_overlap_on(void)
+bool paint_overlap_is_enabled(void)
 {
 	return !cpu;
 }

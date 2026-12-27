@@ -535,7 +535,7 @@ void paint_log(void)
 {
 }
 
-bool paint_overlap_on(void)
+bool paint_overlap_is_enabled(void)
 {
 	return false;
 }

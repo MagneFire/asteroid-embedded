@@ -204,14 +204,14 @@ static bool lsm6ds3_tilted(void)
 }
 
 /* Off while the screen is on; a tilt latched before that is let go. */
-static bool lsm6ds3_tilt_on(bool on)
+static bool lsm6ds3_tilt_set_enabled(bool enabled)
 {
 	if (!ready)
 		return false;
-	if (on == tilt_enabled)
+	if (enabled == tilt_enabled)
 		return true;
 	uint8_t junk;
-	if (!on) {
+	if (!enabled) {
 		gpio_irq_enable(PINS.irq, false);
 		wake_pin(PINS.mpm, false, true);
 		if (wr(MD1_CFG, 0))
@@ -243,9 +243,9 @@ static uint32_t lsm6ds3_steps(void)
 	return steps_total;
 }
 
-static void lsm6ds3_accel_on(bool on)
+static void lsm6ds3_accel_set_enabled(bool enabled)
 {
-	accel_wanted = on && ready;
+	accel_wanted = enabled && ready;
 }
 
 static bool lsm6ds3_accel(int16_t v[3])
@@ -276,12 +276,12 @@ const struct hub_driver hub_lsm6ds3 = {
 	.poll = lsm6ds3_poll,
 	.steps = lsm6ds3_steps,
 	.tilted = lsm6ds3_tilted,
-	.tilt_on = lsm6ds3_tilt_on,
+	.tilt_set_enabled = lsm6ds3_tilt_set_enabled,
 	.can_power_collapse = lsm6ds3_can_power_collapse,
-	.accel_on = lsm6ds3_accel_on,
+	.accel_set_enabled = lsm6ds3_accel_set_enabled,
 	.accel = lsm6ds3_accel,
 	.status = lsm6ds3_status,
-	.heart_rate_on = pah8011_on,
+	.heart_rate_set_enabled = pah8011_set_enabled,
 	.heart_rate = pah8011_rate,
 	.heart_contact = pah8011_contact,
 	.has_heart_rate = pah8011_present,

@@ -104,21 +104,21 @@ struct hub_driver {
 	uint32_t (*late_steps)(void);
 	bool (*activity)(uint32_t counts[2]);
 	void (*profile)(const struct hub_profile *profile);
-	void (*heart_rate_on)(bool on);
+	void (*heart_rate_set_enabled)(bool enabled);
 	bool (*has_heart_rate)(void);
-	void (*passive_on)(bool on);
+	void (*passive_set_enabled)(bool enabled);
 	unsigned (*passive)(uint32_t *times, uint8_t *bpm, unsigned max);
 	uint32_t (*heart_rate)(uint8_t *status, unsigned *readings);
 	bool (*tilted)(void);
-	bool (*tilt_on)(bool on);
-	void (*accel_on)(bool on);
+	bool (*tilt_set_enabled)(bool enabled);
+	void (*accel_set_enabled)(bool enabled);
 	bool (*accel)(int16_t value[3]);
 	/* Replaces the operations above; false if the hub did not take it. */
 	bool (*set_sensor)(enum sensor sensor, bool on);
 	/* Changes when the hub forgot what it was set to. */
 	uint8_t (*generation)(void);
-	/* The hub's own wear sensor, for wear_enable. */
-	void (*wear_on)(bool on);
+	/* The hub's own wear sensor, for wear_set_enabled. */
+	void (*wear_set_enabled)(bool enabled);
 	/* See hub_on_wrist. */
 	int (*on_wrist)(void);
 	/* See hub_heart_contact. */
@@ -156,10 +156,10 @@ struct hub_driver {
 	unsigned (*heart_log)(uint32_t *times, uint8_t *bpm, unsigned max);
 	/* One of the hub's display modes, for the console; < 0 if refused. */
 	int (*mode)(unsigned code);
-	/* A magnetometer for the Compass app: see hub_compass_on. */
-	void (*compass_on)(bool on);
+	/* A magnetometer for the Compass app: see hub_compass_set_enabled. */
+	void (*compass_set_enabled)(bool enabled);
 	int (*heading)(float *degrees);
-	bool (*gps_on)(bool on);
+	bool (*gps_set_enabled)(bool enabled);
 	unsigned (*fixes)(struct hub_fix *fixes, unsigned max);
 	/* A barometer for counting floors: see hub_pressure_start. */
 	bool (*pressure_start)(void);
@@ -201,7 +201,7 @@ struct gauge_driver {
 struct wear_driver {
 	bool (*init)(void);
 	void (*poll)(void);
-	void (*enable)(bool on);
+	void (*set_enabled)(bool enabled);
 	int (*on_wrist)(void);
 	uint32_t (*next_ms)(void);
 	void (*status)(say_fn say);

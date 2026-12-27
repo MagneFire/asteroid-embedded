@@ -409,10 +409,10 @@ static void sensor_tests(void)
 {
 	unsigned from = got_n;
 	struct proto_sns_cmd c;
-	board->hub->accel_on(true);
-	board->hub->tilt_on(true);
-	board->hub->heart_rate_on(true);
-	board->hub->compass_on(true);
+	board->hub->accel_set_enabled(true);
+	board->hub->tilt_set_enabled(true);
+	board->hub->heart_rate_set_enabled(true);
+	board->hub->compass_set_enabled(true);
 	board->light->keep(true);
 	run(50);
 	int b = find_cmd(PROTO_SNS_BATCH, PROTO_SNS_ACCEL, &c, from);
@@ -425,11 +425,11 @@ static void sensor_tests(void)
 	/* Sensors that are on wake the AP with up_int, so only a packet
 	 * on its way keeps it awake. */
 	CHECK(board->hub->can_power_collapse());
-	board->hub->tilt_on(false);
+	board->hub->tilt_set_enabled(false);
 	CHECK(!board->hub->can_power_collapse());
 	run(50);
 	CHECK(board->hub->can_power_collapse());
-	board->hub->tilt_on(true);
+	board->hub->tilt_set_enabled(true);
 	run(50);
 
 	int16_t v[3];
@@ -511,8 +511,8 @@ static void sensor_tests(void)
 
 	/* Turned off: an activate with enable 0 and no batch. */
 	from = got_n;
-	board->hub->accel_on(false);
-	board->hub->heart_rate_on(false);
+	board->hub->accel_set_enabled(false);
+	board->hub->heart_rate_set_enabled(false);
 	run(20);
 	CHECK(find_cmd(PROTO_SNS_ACTIVATE, PROTO_SNS_ACCEL, &c, from) >= 0 && !c.enable);
 	CHECK(find_cmd(PROTO_SNS_ACTIVATE, PROTO_SNS_HEART_RATE, &c, from) >= 0 && !c.enable);
@@ -618,7 +618,7 @@ static void dead_tests(void)
 {
 	alive = false;
 	unsigned before = resets;
-	board->hub->accel_on(true);
+	board->hub->accel_set_enabled(true);
 	run(4000);
 	CHECK(resets == before);
 	run(6000);
@@ -700,7 +700,7 @@ static void timepiece_tests(void)
 	CHECK(got_n == before && !panel_released);
 	stage_reply(PROTO_MODE_NORMAL);
 	run(50);
-	board->hub->heart_rate_on(true);
+	board->hub->heart_rate_set_enabled(true);
 	run(50);
 	unsigned from = got_n;
 	panel_on = panel_shown = false;
@@ -746,7 +746,7 @@ static void hold_tests(void)
 	snshub_hold(true);
 	CHECK(snshub_held() && !board->hub->can_power_collapse() && unwatches == u + 1);
 	alive = false;
-	board->hub->accel_on(false);
+	board->hub->accel_set_enabled(false);
 	struct proto_sns_event e[] = { { PROTO_SNS_STEP_COUNTER, 9, { proto_float_bits(77.0f) } } };
 	stage_events(e, 1);
 	run(20000);

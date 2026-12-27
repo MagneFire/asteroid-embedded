@@ -602,7 +602,7 @@ static void null_paint(void)
 	soft_paint_log();
 	check(!lastlog[0], "an idle second is logged");
 	memset(layer, 0, sizeof(uint32_t) * H * W);
-	paint_null(true);
+	paint_null_set_enabled(true);
 	soft_paint_begin(layer, W, H, W);
 	soft_paint_rect(0, 0, 10, 10, all, 0xffffffffu, true);
 	check(soft_paint_rounded(0, 0, 20, 20, radii, 2, all, 0xffffffffu, 0xffffffffu),
@@ -614,7 +614,7 @@ static void null_paint(void)
 	soft_paint_sync();
 	paint_refused(PAINT_REFUSED_BRUSH);
 	soft_paint_log();
-	paint_null(false);
+	paint_null_set_enabled(false);
 	for (int i = 0; i < W * H; i++)
 		check(!layer[i], "null painting draws");
 	check(strstr(lastlog,

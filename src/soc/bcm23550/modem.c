@@ -271,7 +271,7 @@ void modem_command(const char *args, say_fn say)
 			return;
 		}
 	if (!strcmp(args, "cplog on") || !strcmp(args, "cplog off")) {
-		cplog_set(args[7] == 'n');
+		cplog_set_enabled(args[7] == 'n');
 		say("cp log %s\n", args + 6);
 		return;
 	}

@@ -239,38 +239,38 @@ int main(void)
 	CHECK(poll(1000) == 1);
 
 	/* Turned off: the phases stop, nothing is read, once. */
-	wear_sx932x.enable(false);
+	wear_sx932x.set_enabled(false);
 	CHECK(regs[SX932X_GNRL_CTRL1] == SX932X_CTRL1_OFF && stopped);
 	CHECK(wear_sx932x.on_wrist() == -1);
 	before = transfers;
-	wear_sx932x.enable(false);
+	wear_sx932x.set_enabled(false);
 	CHECK(poll(5000) == -1);
 	CHECK(transfers == before);
 	/* Lent while off, and back: stopped again, as the AP may have
 	 * turned it on. */
 	lent = true;
-	wear_sx932x.enable(false);
+	wear_sx932x.set_enabled(false);
 	CHECK(transfers == before && !stopped);
 	lent = false;
 	regs[SX932X_GNRL_CTRL1] = SX932X_CTRL1_OFF | SX932X_PHASES;
-	wear_sx932x.enable(false);
+	wear_sx932x.set_enabled(false);
 	CHECK(regs[SX932X_GNRL_CTRL1] == SX932X_CTRL1_OFF && stopped);
 	/* A bus that fails: tried again later, then longer each time. */
 	lent = true;
-	wear_sx932x.enable(false);
+	wear_sx932x.set_enabled(false);
 	lent = false;
 	fail = true;
-	wear_sx932x.enable(false);
+	wear_sx932x.set_enabled(false);
 	before = transfers;
 	now += 2 * RETRY_MS - 1;
-	wear_sx932x.enable(false);
+	wear_sx932x.set_enabled(false);
 	CHECK(transfers == before && !stopped);
 	fail = false;
 	now += 1;
-	wear_sx932x.enable(false);
+	wear_sx932x.set_enabled(false);
 	CHECK(stopped);
 	/* On again: set up on the next pass. */
-	wear_sx932x.enable(true);
+	wear_sx932x.set_enabled(true);
 	CHECK(wear_sx932x.next_ms() == UINT32_MAX);
 	CHECK(poll(0) == -1);
 	CHECK(resets == 10 && ready);
@@ -308,7 +308,7 @@ int main(void)
 	CHECK(absent && resets == 11);
 	before = transfers;
 	CHECK(poll(100000) == -1);
-	wear_sx932x.enable(false);
+	wear_sx932x.set_enabled(false);
 	CHECK(transfers == before);
 
 	printf(failures ? "sx932x_test: %d failures\n" : "sx932x_test: ok\n", failures);

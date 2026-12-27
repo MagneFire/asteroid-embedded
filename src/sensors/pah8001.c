@@ -224,11 +224,11 @@ static void start(void)
 	log_printf("hr: PAH8001 %s\n", ok ? "on" : "start failed");
 }
 
-void pah8001_on(bool want)
+void pah8001_set_enabled(bool enabled)
 {
-	if (!present || want == on)
+	if (!present || enabled == on)
 		return;
-	on = want;
+	on = enabled;
 	if (on) {
 		start();
 	} else {

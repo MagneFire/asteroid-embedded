@@ -282,7 +282,7 @@ static void start(void)
 	CHECK(board->hub->init());
 	run(1500);
 	CHECK(in_state("ready"));
-	CHECK(board->hub->tilt_on(false) && !tilt_open);
+	CHECK(board->hub->tilt_set_enabled(false) && !tilt_open);
 }
 
 /* An answer other than OK gives the panel back and leaves the hub as it
@@ -322,9 +322,9 @@ static void gps(void)
 {
 	struct hub_fix f[20];
 	CHECK(!board->hub->fixes(f, 20));
-	CHECK(board->hub->gps_on(true));
+	CHECK(board->hub->gps_set_enabled(true));
 	CHECK(flp_batches == 1 && flp_period == 1000 && flp_activations == 1);
-	board->hub->gps_on(true);
+	board->hub->gps_set_enabled(true);
 	CHECK(flp_activations == 1);
 
 	uint8_t r[8 + 3 * XPRO_FLP_RECORD] = { 1, 1, XPRO_FLP, 2, 1, 0, 3, 3 * XPRO_FLP_RECORD };
@@ -348,7 +348,7 @@ static void gps(void)
 	CHECK(board->hub->fixes(f, 3) == 3 && f[0].lat == 2 && f[2].lat == 4);
 	CHECK(board->hub->fixes(f, 20) == 13 && f[12].lat == 17);
 
-	CHECK(board->hub->gps_on(false));
+	CHECK(board->hub->gps_set_enabled(false));
 	CHECK(flp_deactivations == 1);
 	reply(XPRO_SVC_SENSOR, XPRO_SNS_REPORT, r, sizeof r);
 	run(10);

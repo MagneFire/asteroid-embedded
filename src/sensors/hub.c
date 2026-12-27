@@ -804,18 +804,20 @@ static uint32_t stm32_steps(void)
 /* As the vendor HAL does for each sensor, the delay goes before the
  * activation: 200 ms, sensorfw's for heart rate. Activated without it,
  * the MCU sent no rate a second time. */
-static void stm32_heart_rate_on(bool on)
+static void stm32_heart_rate_set_enabled(bool enabled)
 {
 	static const uint8_t delay[] = {
 		CH_SERVICE, T_REQUEST, TAG_HEART_RATE, CMD_SET_DELAY, HEART_RATE_DELAY_MS, 0, 0, 0
 	};
-	uint8_t m[] = { CH_SERVICE, T_REQUEST, TAG_HEART_RATE, on ? CMD_ACTIVATE : CMD_DEACTIVATE };
-	if (on == heart_on || (on && stm32_send(delay, sizeof delay)) || stm32_send(m, sizeof m))
+	uint8_t msg[] = { CH_SERVICE, T_REQUEST, TAG_HEART_RATE,
+			  enabled ? CMD_ACTIVATE : CMD_DEACTIVATE };
+	if (enabled == heart_on || (enabled && stm32_send(delay, sizeof delay)) ||
+	    stm32_send(msg, sizeof msg))
 		return;
-	heart_on = on;
+	heart_on = enabled;
 	heart_rate = HUB_NONE;
 	heart_readings = 0;
-	log_printf("hub: heart rate %s\n", on ? "on" : "off");
+	log_printf("hub: heart rate %s\n", enabled ? "on" : "off");
 }
 
 static uint32_t stm32_heart_rate(uint8_t *status, unsigned *readings)
@@ -840,9 +842,9 @@ static void accel_apply(void)
 	accel_new = false;
 }
 
-static void stm32_accel_on(bool on)
+static void stm32_accel_set_enabled(bool enabled)
 {
-	accel_want = on;
+	accel_want = enabled;
 	accel_apply();
 }
 
@@ -971,10 +973,10 @@ const struct hub_driver hub_stm32 = {
 	.set_time = stm32_set_time,
 	.steps = stm32_steps,
 	.flush_steps = stm32_flush_steps,
-	.heart_rate_on = stm32_heart_rate_on,
+	.heart_rate_set_enabled = stm32_heart_rate_set_enabled,
 	.heart_rate = stm32_heart_rate,
 	.tilted = stm32_tilted,
-	.accel_on = stm32_accel_on,
+	.accel_set_enabled = stm32_accel_set_enabled,
 	.accel = stm32_accel,
 	.climbs = stm32_climbs,
 	.can_power_collapse = stm32_can_power_collapse,

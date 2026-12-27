@@ -545,12 +545,12 @@ static void icm40604_poll(void)
 	}
 }
 
-static void icm40604_compass_on(bool on)
+static void icm40604_compass_set_enabled(bool enabled)
 {
-	if (on == compass_wanted || !ready)
+	if (enabled == compass_wanted || !ready)
 		return;
-	compass_wanted = on;
-	if (on) {
+	compass_wanted = enabled;
+	if (enabled) {
 		/* The calibration is kept from one use to the next. */
 		if (!compass_ready) {
 			compass_init(&compass);
@@ -591,17 +591,17 @@ static bool icm40604_tilted(void)
 }
 
 /* Off while the screen is on; a motion latched before that is let go. */
-static bool icm40604_tilt_on(bool on)
+static bool icm40604_tilt_set_enabled(bool enabled)
 {
 	if (!ready)
 		return false;
-	if (on == tilt_enabled)
+	if (enabled == tilt_enabled)
 		return true;
 	/* A look cut short leaves the pin masked, also when the FIFO keeps
 	 * it in use. */
-	bool looking = watching && !on;
-	tilt_enabled = on;
-	if (!on)
+	bool looking = watching && !enabled;
+	tilt_enabled = enabled;
+	if (!enabled)
 		watching = false;
 	bool ok = wom_apply();
 	if (looking)
@@ -609,9 +609,9 @@ static bool icm40604_tilt_on(bool on)
 	return ok;
 }
 
-static void icm40604_accel_on(bool on)
+static void icm40604_accel_set_enabled(bool enabled)
 {
-	accel_wanted = on && ready;
+	accel_wanted = enabled && ready;
 }
 
 static bool icm40604_accel(int16_t v[3])
@@ -714,12 +714,12 @@ const struct hub_driver hub_icm40604 = {
 	.init = icm40604_init,
 	.poll = icm40604_poll,
 	.tilted = icm40604_tilted,
-	.tilt_on = icm40604_tilt_on,
+	.tilt_set_enabled = icm40604_tilt_set_enabled,
 	.can_power_collapse = icm40604_can_power_collapse,
-	.accel_on = icm40604_accel_on,
+	.accel_set_enabled = icm40604_accel_set_enabled,
 	.accel = icm40604_accel,
 	.status = icm40604_status,
-	.compass_on = icm40604_compass_on,
+	.compass_set_enabled = icm40604_compass_set_enabled,
 	.heading = icm40604_heading,
 	.steps = icm40604_steps,
 	.walking = icm40604_walking,
