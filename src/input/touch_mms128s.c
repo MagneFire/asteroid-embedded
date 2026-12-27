@@ -26,15 +26,13 @@
 #define RESTART_GAP_MS     1000
 #define RESTART_GAP_MAX_MS 64000
 
-#define QUEUE_LEN 8
-
 static volatile bool attention;
 static bool present, asleep, off, starting, loading, loaded, cable_in, noise;
 static uint32_t start_t, load_t, loaded_t, cut_t;
 static unsigned item, mismatches, start_fails;
 static struct mms128s_follow follow;
-static struct touch queue[QUEUE_LEN];
-static unsigned q_head, q_tail, not_ready;
+static struct touch_queue queue;
+static unsigned not_ready;
 static uint32_t attentions, errors, dropped, restarts;
 static unsigned fails;
 static bool restart_due;
@@ -57,13 +55,9 @@ static void line_on(bool on)
 
 static void push(enum touch_event ev, int x, int y)
 {
-	unsigned next = (q_head + 1) % QUEUE_LEN;
-	if (next == q_tail) {
+	struct touch touch = { ev, x, y, ev == TOUCH_DOWN || ev == TOUCH_MOVE, 0 };
+	if (!touch_queue_push(&queue, &touch))
 		dropped++;
-		return;
-	}
-	queue[q_head] = (struct touch){ ev, x, y, ev == TOUCH_DOWN || ev == TOUCH_MOVE, time_ms() };
-	q_head = next;
 }
 
 static void release(void)
@@ -360,11 +354,7 @@ static bool mms_poll(struct touch *t)
 		if (stroke_next(&fake, time_ms(), &f))
 			push(f.event, f.x, f.y);
 	}
-	if (q_tail == q_head)
-		return false;
-	*t = queue[q_tail];
-	q_tail = (q_tail + 1) % QUEUE_LEN;
-	return true;
+	return touch_queue_pop(&queue, t);
 }
 
 static void mms_asleep(bool on, bool wakes)
@@ -392,7 +382,7 @@ static void mms_asleep(bool on, bool wakes)
 
 static uint32_t mms_next_ms(void)
 {
-	if (q_tail != q_head || fake.active)
+	if (!touch_queue_is_empty(&queue) || fake.active)
 		return 1;
 	if (!present || off)
 		return UINT32_MAX;

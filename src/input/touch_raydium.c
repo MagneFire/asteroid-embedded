@@ -27,9 +27,7 @@ enum mode {
 	SLEEP
 };
 
-#define QUEUE_LEN 16
-static struct touch queue[QUEUE_LEN];
-static volatile unsigned q_head, q_tail;
+static struct touch_queue queue;
 static volatile bool round_busy, was_down, palm_down, holding, wake_tap;
 static volatile uint32_t round_t, report_t;
 static const uint8_t page0[RAYDIUM_PAGE_LEN] = { RAYDIUM_REG_PAGE, RAYDIUM_PAGE_0 };
@@ -59,24 +57,13 @@ static int wr(const uint8_t *buf, unsigned n)
 	return i2c_xfer(BUS, ADDR, buf, n, NULL, 0);
 }
 
-static void push(const struct touch *t)
-{
-	unsigned next = (q_head + 1) % QUEUE_LEN;
-	if (next == q_tail)
-		return;
-	queue[q_head] = *t;
-	queue[q_head].time_ms = time_ms();
-	barrier();
-	q_head = next;
-}
-
 static void tap(int x, int y)
 {
 	struct touch t = { TOUCH_DOWN, x, y, true, 0 };
-	push(&t);
+	touch_queue_push(&queue, &t);
 	t.event = TOUCH_UP;
 	t.down = false;
-	push(&t);
+	touch_queue_push(&queue, &t);
 }
 
 static void rearm(void)
@@ -113,11 +100,11 @@ static void active_report(const struct raydium_report *r)
 	if (r->palm && !palm_down) {
 		if (was_down) {
 			t.event = TOUCH_UP;
-			push(&t);
+			touch_queue_push(&queue, &t);
 			was_down = false;
 		}
 		t.event = TOUCH_PALM;
-		push(&t);
+		touch_queue_push(&queue, &t);
 		palm_down = true;
 	} else if (palm_down) {
 		if (!r->palm && !f)
@@ -129,11 +116,11 @@ static void active_report(const struct raydium_report *r)
 		t.down = true;
 		cur_id = f->id;
 		was_down = true;
-		push(&t);
+		touch_queue_push(&queue, &t);
 	} else if (was_down) {
 		t.event = TOUCH_UP;
 		was_down = false;
-		push(&t);
+		touch_queue_push(&queue, &t);
 	}
 }
 
@@ -242,7 +229,7 @@ static void release(void)
 	uint32_t flags = irq_save();
 	if (was_down) {
 		struct touch t = { TOUCH_UP, last_x, last_y, false, 0 };
-		push(&t);
+		touch_queue_push(&queue, &t);
 		was_down = false;
 	}
 	palm_down = false;
@@ -390,7 +377,7 @@ static void fake_poll(void)
 		return;
 	}
 	uint32_t flags = irq_save();
-	push(&t);
+	touch_queue_push(&queue, &t);
 	irq_restore(flags);
 }
 
@@ -405,13 +392,7 @@ static bool raydium_poll(struct touch *t)
 		release();
 	if (fake.active)
 		fake_poll();
-	if (q_tail == q_head)
-		return false;
-	barrier();
-	*t = queue[q_tail];
-	barrier();
-	q_tail = (q_tail + 1) % QUEUE_LEN;
-	return true;
+	return touch_queue_pop(&queue, t);
 }
 
 static void raydium_stats(uint32_t *att, uint32_t *err)

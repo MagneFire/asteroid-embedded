@@ -2,6 +2,7 @@
 #define TOUCH_H
 #include <stdint.h>
 #include <stdbool.h>
+#include "asteroid.h"
 
 enum touch_event {
 	TOUCH_NONE,
@@ -18,6 +19,44 @@ struct touch {
 	/* When the controller reported it, set as it is queued. */
 	uint32_t time_ms;
 };
+
+#define TOUCH_QUEUE_LEN 16
+
+/* Touches on their way from a driver's interrupt to its poll. A push from
+ * the main loop needs interrupts off, a pop does not. */
+struct touch_queue {
+	struct touch touches[TOUCH_QUEUE_LEN];
+	volatile unsigned head, tail;
+};
+
+static inline bool touch_queue_is_empty(const struct touch_queue *queue)
+{
+	return queue->tail == queue->head;
+}
+
+/* False when the queue is full and the touch is lost. */
+static inline bool touch_queue_push(struct touch_queue *queue, const struct touch *touch)
+{
+	unsigned next = (queue->head + 1) % TOUCH_QUEUE_LEN;
+	if (next == queue->tail)
+		return false;
+	queue->touches[queue->head] = *touch;
+	queue->touches[queue->head].time_ms = time_ms();
+	barrier();
+	queue->head = next;
+	return true;
+}
+
+static inline bool touch_queue_pop(struct touch_queue *queue, struct touch *touch)
+{
+	if (touch_queue_is_empty(queue))
+		return false;
+	barrier();
+	*touch = queue->touches[queue->tail];
+	barrier();
+	queue->tail = (queue->tail + 1) % TOUCH_QUEUE_LEN;
+	return true;
+}
 
 bool touch_init(void);
 bool touch_poll(struct touch *touch);

@@ -146,9 +146,7 @@ static void power_on(void)
  * round stays latched; the status byte is read, then, if a record is
  * waiting, the point record; the decoded event is queued and the pin
  * interrupt unmasked, which fires again at once for a latched edge. */
-#define QUEUE_LEN 16
-static struct touch queue[QUEUE_LEN];
-static volatile unsigned q_head, q_tail;
+static struct touch_queue queue;
 static volatile bool round_busy;
 static volatile uint32_t round_t;
 static const uint8_t query_index = BUF_QUERY, point_index = BUF_POINT;
@@ -159,17 +157,6 @@ static uint32_t mode_wait_t, mode_wait, mode_rounds;
 static unsigned mode_fails;
 static bool present, was_down, palm_down;
 static int last_x, last_y;
-
-static void push(const struct touch *t)
-{
-	unsigned next = (q_head + 1) % QUEUE_LEN;
-	if (next == q_tail)
-		return;
-	queue[q_head] = *t;
-	queue[q_head].time_ms = time_ms();
-	barrier();
-	q_head = next;
-}
 
 static void rearm(void)
 {
@@ -200,10 +187,10 @@ static void point_done(int err, void *ctx)
 	if ((rec[0] & REC_TYPE) == REC_TYPE_WAKE) {
 		/* The idle mode's wake gesture: a tap where the finger last was. */
 		struct touch t = { TOUCH_DOWN, last_x, last_y, true, 0 };
-		push(&t);
+		touch_queue_push(&queue, &t);
 		t.event = TOUCH_UP;
 		t.down = false;
-		push(&t);
+		touch_queue_push(&queue, &t);
 		was_down = false;
 		rearm();
 		return;
@@ -221,11 +208,11 @@ static void point_done(int err, void *ctx)
 	if (palm && !palm_down) {
 		if (was_down) {
 			t.event = TOUCH_UP;
-			push(&t);
+			touch_queue_push(&queue, &t);
 			was_down = false;
 		}
 		t.event = TOUCH_PALM;
-		push(&t);
+		touch_queue_push(&queue, &t);
 		palm_down = true;
 	} else if (palm_down) {
 		if (!palm && !f)
@@ -236,11 +223,11 @@ static void point_done(int err, void *ctx)
 		t.event = was_down ? TOUCH_MOVE : TOUCH_DOWN;
 		t.down = true;
 		was_down = true;
-		push(&t);
+		touch_queue_push(&queue, &t);
 	} else if (was_down && !palm) {
 		t.event = TOUCH_UP;
 		was_down = false;
-		push(&t);
+		touch_queue_push(&queue, &t);
 	}
 	rearm();
 }
@@ -291,7 +278,7 @@ static void fake_poll(void)
 	if (!stroke_next(&fake, time_ms(), &t))
 		return;
 	irq_disable();
-	push(&t);
+	touch_queue_push(&queue, &t);
 	irq_enable();
 }
 
@@ -401,13 +388,7 @@ static bool it7260_poll(struct touch *t)
 	}
 	if (fake.active)
 		fake_poll();
-	if (q_tail == q_head)
-		return false;
-	barrier();
-	*t = queue[q_tail];
-	barrier();
-	q_tail = (q_tail + 1) % QUEUE_LEN;
-	return true;
+	return touch_queue_pop(&queue, t);
 }
 
 static void it7260_stats(uint32_t *att, uint32_t *err)

@@ -84,9 +84,7 @@ static const struct {
 	[SLEEP] = { [ACTIVE] = SEQ(sleep_to_active), [IDLE] = SEQ(sleep_to_idle) },
 };
 
-#define QUEUE_LEN 16
-static struct touch queue[QUEUE_LEN];
-static volatile unsigned q_head, q_tail;
+static struct touch_queue queue;
 static volatile bool round_busy, was_down, palm_down, holding;
 static volatile uint32_t round_t, report_t;
 static const uint8_t events_cmd = CMD_EVENTS;
@@ -106,17 +104,6 @@ static unsigned seq_n, seq_i;
 static enum mode seq_to;
 static uint32_t step_t, step_wait;
 static int cur_id, last_x, last_y;
-
-static void push(const struct touch *t)
-{
-	unsigned next = (q_head + 1) % QUEUE_LEN;
-	if (next == q_tail)
-		return;
-	queue[q_head] = *t;
-	queue[q_head].time_ms = time_ms();
-	barrier();
-	q_head = next;
-}
 
 static void rearm(void)
 {
@@ -176,11 +163,11 @@ static void report_done(int err, void *ctx)
 	if (r.palm && !palm_down) {
 		if (was_down) {
 			t.event = TOUCH_UP;
-			push(&t);
+			touch_queue_push(&queue, &t);
 			was_down = false;
 		}
 		t.event = TOUCH_PALM;
-		push(&t);
+		touch_queue_push(&queue, &t);
 		palm_down = true;
 	} else if (palm_down) {
 		if (!r.palm && !f)
@@ -192,11 +179,11 @@ static void report_done(int err, void *ctx)
 		t.down = true;
 		cur_id = f->id;
 		was_down = true;
-		push(&t);
+		touch_queue_push(&queue, &t);
 	} else if (was_down) {
 		t.event = TOUCH_UP;
 		was_down = false;
-		push(&t);
+		touch_queue_push(&queue, &t);
 	}
 	rearm();
 }
@@ -217,10 +204,10 @@ static void wake_done(int err, void *ctx)
 	} else if (hx852x_is_wake(report)) {
 		good();
 		struct touch t = { TOUCH_DOWN, last_x, last_y, true, 0 };
-		push(&t);
+		touch_queue_push(&queue, &t);
 		t.event = TOUCH_UP;
 		t.down = false;
-		push(&t);
+		touch_queue_push(&queue, &t);
 	} else {
 		good();
 		dropped++;
@@ -272,7 +259,7 @@ static void release(void)
 	uint32_t flags = irq_save();
 	if (was_down) {
 		struct touch t = { TOUCH_UP, last_x, last_y, false, 0 };
-		push(&t);
+		touch_queue_push(&queue, &t);
 		was_down = false;
 	}
 	palm_down = false;
@@ -447,7 +434,7 @@ static void fake_poll(void)
 	if (!stroke_next(&fake, time_ms(), &t))
 		return;
 	uint32_t flags = irq_save();
-	push(&t);
+	touch_queue_push(&queue, &t);
 	irq_restore(flags);
 }
 
@@ -462,13 +449,7 @@ static bool hx852x_poll(struct touch *t)
 		release();
 	if (fake.active)
 		fake_poll();
-	if (q_tail == q_head)
-		return false;
-	barrier();
-	*t = queue[q_tail];
-	barrier();
-	q_tail = (q_tail + 1) % QUEUE_LEN;
-	return true;
+	return touch_queue_pop(&queue, t);
 }
 
 static void hx852x_stats(uint32_t *att, uint32_t *err)

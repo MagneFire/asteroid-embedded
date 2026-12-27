@@ -110,10 +110,8 @@ static void power_on(void)
  * and the pin interrupt unmasked again, so a line still held low starts
  * the next round at once. With an edge interrupt such a line raises none
  * and the poll starts the round. */
-#define QUEUE_LEN          16
 #define WAKE_PALM_BLOCK_MS 200u
-static struct touch queue[QUEUE_LEN];
-static volatile unsigned q_head, q_tail;
+static struct touch_queue queue;
 static uint8_t irq_status[2], report[16], data_reg, data_len;
 static uint32_t attentions, errors;
 static uint8_t status_reg, palm_reg, palm_data, wake_reg, f11_irq_mask;
@@ -132,17 +130,6 @@ static volatile uint32_t recover_gap;
 static uint32_t recover_t, recovers;
 
 static void attention(unsigned pin);
-
-static void push(const struct touch *t)
-{
-	unsigned next = (q_head + 1) % QUEUE_LEN;
-	if (next == q_tail)
-		return;
-	queue[q_head] = *t;
-	queue[q_head].time_ms = time_ms();
-	barrier();
-	q_head = next;
-}
 
 static void rearm(bool retry_edge)
 {
@@ -174,7 +161,7 @@ static void palm_done(int err, void *ctx)
 	bool palm = !err && !blocked && (palm_data & 2);
 	if (palm && !palm_down) {
 		struct touch t = { TOUCH_PALM, last_x, last_y, false, 0 };
-		push(&t);
+		touch_queue_push(&queue, &t);
 	}
 	palm_down = palm;
 	rearm(true);
@@ -195,8 +182,8 @@ static void report_done(int err, void *ctx)
 		if (report[0] && !wake_sent) {
 			struct touch d = { TOUCH_DOWN, last_x, last_y, true, 0 };
 			struct touch u = { TOUCH_UP, last_x, last_y, false, 0 };
-			push(&d);
-			push(&u);
+			touch_queue_push(&queue, &d);
+			touch_queue_push(&queue, &u);
 			wake_sent = true;
 			block_until_lift = true;
 			wake_palm_until = (time_ms() + WAKE_PALM_BLOCK_MS) | 1u;
@@ -231,10 +218,10 @@ static void report_done(int err, void *ctx)
 			if (palm && !palm_down) {
 				if (was_down) {
 					struct touch u = { TOUCH_UP, last_x, last_y, false, 0 };
-					push(&u);
+					touch_queue_push(&queue, &u);
 				}
 				struct touch p = { TOUCH_PALM, last_x, last_y, false, 0 };
-				push(&p);
+				touch_queue_push(&queue, &p);
 				was_down = false;
 			}
 			palm_down = palm || any;
@@ -259,7 +246,7 @@ static void report_done(int err, void *ctx)
 	t.down = down;
 	was_down = down;
 	if (t.event != TOUCH_NONE)
-		push(&t);
+		touch_queue_push(&queue, &t);
 	if (!palm_reg || i2c_start(BUS, ADDR, &palm_reg, 1, &palm_data, 1, palm_done, NULL))
 		rearm(true);
 }
@@ -429,7 +416,7 @@ static void fake_poll(void)
 	if (!stroke_next(&fake, time_ms(), &t))
 		return;
 	irq_disable();
-	push(&t);
+	touch_queue_push(&queue, &t);
 	irq_enable();
 }
 
@@ -483,7 +470,7 @@ static void recover_poll(void)
 	flags = irq_save();
 	if (was_down) {
 		struct touch u = { TOUCH_UP, last_x, last_y, false, 0 };
-		push(&u);
+		touch_queue_push(&queue, &u);
 	}
 	was_down = palm_down = false;
 	fails = 0;
@@ -502,13 +489,7 @@ static bool rmi4_poll(struct touch *t)
 	irq_restore(flags);
 	if (fake.active)
 		fake_poll();
-	if (q_tail == q_head)
-		return false;
-	barrier();
-	*t = queue[q_tail];
-	barrier();
-	q_tail = (q_tail + 1) % QUEUE_LEN;
-	return true;
+	return touch_queue_pop(&queue, t);
 }
 
 static uint32_t rmi4_next_ms(void)

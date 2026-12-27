@@ -33,9 +33,7 @@
 /* L10's load awake, above its 10 mA high power threshold. */
 #define LOAD_MA 15
 
-#define QUEUE_LEN 16
-static struct touch queue[QUEUE_LEN];
-static volatile unsigned q_head, q_tail;
+static struct touch_queue queue;
 static struct mxt_map map;
 static uint8_t msg[MSG_MAX], msg_ptr[2];
 static unsigned max_x = 1023, max_y = 1023;
@@ -54,17 +52,6 @@ static int rd(uint16_t addr, uint8_t *buf, unsigned n)
 {
 	uint8_t a[2] = { (uint8_t)addr, (uint8_t)(addr >> 8) };
 	return i2c_xfer(BUS, ADDR, a, 2, buf, n);
-}
-
-static void push(const struct touch *t)
-{
-	unsigned next = (q_head + 1) % QUEUE_LEN;
-	if (next == q_tail)
-		return;
-	queue[q_head] = *t;
-	queue[q_head].time_ms = time_ms();
-	barrier();
-	q_head = next;
 }
 
 static void rearm(void)
@@ -104,7 +91,7 @@ static void message_done(int err, void *ctx)
 	if (msg[0] != 0xff && mxt_is_palm(&map, msg)) {
 		struct touch t = { TOUCH_PALM, last_x, last_y, false, time_ms() };
 		was_down = false;
-		push(&t);
+		touch_queue_push(&queue, &t);
 	} else if (msg[0] != 0xff && mxt_decode(&map, msg, wide_x, wide_y, &m) && !m.finger) {
 		struct touch t = { m.down ? (was_down ? TOUCH_MOVE : TOUCH_DOWN) : TOUCH_UP, last_x,
 				   last_y, m.down, time_ms() };
@@ -116,10 +103,10 @@ static void message_done(int err, void *ctx)
 			struct touch d = t;
 			d.event = TOUCH_DOWN;
 			d.down = true;
-			push(&d);
-			push(&t);
+			touch_queue_push(&queue, &d);
+			touch_queue_push(&queue, &t);
 		} else if (m.down || was_down)
-			push(&t);
+			touch_queue_push(&queue, &t);
 		was_down = m.down;
 	}
 	rearm();
@@ -307,7 +294,7 @@ static void t100_asleep(bool on, bool wakes)
 				struct touch t = { TOUCH_UP, last_x, last_y, false, time_ms() };
 				was_down = false;
 				uint32_t flags = irq_save();
-				push(&t);
+				touch_queue_push(&queue, &t);
 				irq_restore(flags);
 			}
 		}
@@ -382,7 +369,7 @@ static void fake_poll(void)
 	if (!stroke_next(&fake, time_ms(), &t))
 		return;
 	uint32_t flags = irq_save();
-	push(&t);
+	touch_queue_push(&queue, &t);
 	irq_restore(flags);
 }
 
@@ -414,13 +401,7 @@ static bool mxt_poll(struct touch *t)
 			idle_writes(true);
 		release();
 	}
-	if (q_tail == q_head)
-		return false;
-	barrier();
-	*t = queue[q_tail];
-	barrier();
-	q_tail = (q_tail + 1) % QUEUE_LEN;
-	return true;
+	return touch_queue_pop(&queue, t);
 }
 
 static void mxt_stats(uint32_t *att, uint32_t *err)
