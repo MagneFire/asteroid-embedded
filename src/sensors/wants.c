@@ -34,16 +34,18 @@ bool wants_next(const struct wants *w, uint32_t now, enum sensor *s, bool *on)
 	return false;
 }
 
-void wants_done(struct wants *w, enum sensor s, bool on, bool taken, uint32_t now)
+void wants_done(struct wants *w, enum sensor sensor, bool enabled, uint32_t now)
 {
-	uint8_t bit = (uint8_t)(1u << s);
-	w->tried_t[s] = now;
-	if (!taken) {
-		w->known &= (uint8_t)~bit;
-		return;
-	}
+	uint8_t bit = (uint8_t)(1u << sensor);
+	w->tried_t[sensor] = now;
 	w->known |= bit;
-	w->applied = on ? w->applied | bit : w->applied & (uint8_t)~bit;
+	w->applied = enabled ? w->applied | bit : w->applied & (uint8_t)~bit;
+}
+
+void wants_failed(struct wants *w, enum sensor sensor, uint32_t now)
+{
+	w->tried_t[sensor] = now;
+	w->known &= (uint8_t)~(1u << sensor);
 }
 
 void wants_lost(struct wants *w, uint8_t generation)
@@ -52,9 +54,9 @@ void wants_lost(struct wants *w, uint8_t generation)
 	w->known = 0;
 }
 
-bool sensors_tilt_wanted(struct device_state s, bool tilt_setting, bool while_awake)
+bool sensors_tilt_wanted(struct device_state state, bool while_awake)
 {
-	return (!s.awake || while_awake) && !s.lent && tilt_setting;
+	return (!state.awake || while_awake) && !state.lent;
 }
 
 bool wants_settled(const struct wants *w)

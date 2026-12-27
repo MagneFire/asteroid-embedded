@@ -41,9 +41,10 @@ bool wants_is_on(const struct wants *wants, enum sensor sensor);
 bool wants_by(const struct wants *wants, enum sensor sensor, enum sensor_user user);
 /* False when nothing is due. */
 bool wants_next(const struct wants *wants, uint32_t now, enum sensor *sensor, bool *on);
-void wants_done(struct wants *wants, enum sensor sensor, bool on, bool taken, uint32_t now);
+void wants_done(struct wants *wants, enum sensor sensor, bool enabled, uint32_t now);
+void wants_failed(struct wants *wants, enum sensor sensor, uint32_t now);
 /* After a hub restart. */
 void wants_lost(struct wants *wants, uint8_t generation);
 bool wants_settled(const struct wants *wants);
-bool sensors_tilt_wanted(struct device_state state, bool tilt_setting, bool while_awake);
+bool sensors_tilt_wanted(struct device_state state, bool while_awake);
 #endif

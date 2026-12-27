@@ -36,7 +36,10 @@ static bool hub_set(enum sensor s, bool on)
 static bool apply(enum sensor s, uint32_t now)
 {
 	bool wanted = wants_is_on(&wants, s), taken = hub_set(s, wanted);
-	wants_done(&wants, s, wanted, taken, now);
+	if (taken)
+		wants_done(&wants, s, wanted, now);
+	else
+		wants_failed(&wants, s, now);
 	return taken;
 }
 
@@ -64,8 +67,8 @@ void sensors_retry(uint32_t now)
 void sensors_tilt_poll(uint32_t now)
 {
 	static int tilt_on = -1;
-	bool want = sensors_tilt_wanted(device_state(), setting_get(SETTING_TILT) != TILT_OFF,
-					hub_tilt_while_awake());
+	bool want = setting_get(SETTING_TILT) != TILT_OFF &&
+		    sensors_tilt_wanted(device_state(), hub_tilt_while_awake());
 	if (want != tilt_on) {
 		sensors_want(SENSOR_TILT, SENSOR_USER_BACKGROUND, want);
 		tilt_on = want;
