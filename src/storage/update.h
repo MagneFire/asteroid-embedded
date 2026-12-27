@@ -6,6 +6,7 @@
 struct update_info {
 	/* Passed to update_flash to confirm this image. */
 	uint32_t token;
+	const char *partition;
 	uint32_t first, blocks, part_blocks;
 };
 

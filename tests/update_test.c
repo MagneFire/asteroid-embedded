@@ -324,7 +324,7 @@ static void test_update(const uint8_t *img, uint32_t len, const uint8_t *other, 
 
 	CHECK(!update_check(img, len, &u));
 	CHECK(u.token == crc32(0, img, len) && u.first == BOOT_FIRST && u.blocks == len / 512 &&
-	      u.part_blocks == BOOT_BLOCKS);
+	      !strcmp(u.partition, "boot") && u.part_blocks == BOOT_BLOCKS);
 	uint32_t token = u.token;
 
 	board = &tetra;
@@ -332,8 +332,7 @@ static void test_update(const uint8_t *img, uint32_t len, const uint8_t *other, 
 	CHECK(update_flash(img, len, token, old, &why) == UPDATE_REFUSED && strstr(why, "tetra"));
 	board = &rinato;
 	CHECK(update_check(img, len, &u) && !u.token);
-	CHECK(update_flash(img, len, token, old, &why) == UPDATE_REFUSED &&
-	      !strcmp(why, "boot holds U-Boot"));
+	CHECK(update_flash(img, len, token, old, &why) == UPDATE_REFUSED && strstr(why, "rootfs"));
 	board = &sturgeon;
 	CHECK(update_check(img, len, &u));
 	CHECK(update_flash(img, len, token, old, &why) == UPDATE_REFUSED);
@@ -366,7 +365,7 @@ static void test_update(const uint8_t *img, uint32_t len, const uint8_t *other, 
 	entry(0, BOOT_FIRST, len / 512 - 1);
 	card_up();
 	CHECK(update_flash(img, len, token, old, &why) == UPDATE_REFUSED &&
-	      !strcmp(why, "larger than the boot partition"));
+	      !strcmp(why, "larger than the partition"));
 	entry(0, BOOT_FIRST, BOOT_BLOCKS);
 	card_up();
 	CHECK(!writes && !memcmp(boot, was, len));

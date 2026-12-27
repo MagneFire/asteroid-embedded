@@ -1,4 +1,4 @@
-/* Flashes a pushed image to the boot partition, and puts the old one back on failure. */
+/* Flashes a pushed image, and puts the old one back on failure. */
 #include <string.h>
 #include "asteroid.h"
 #include "bootimg.h"
@@ -7,7 +7,6 @@
 #include "usb/adb.h"
 
 #define BATTERY_MIN 25u
-#define PARTITION   "boot"
 
 static const struct bootimg_want want = {
 	.kernel_addr = BOOT_KERNEL_ADDR,
@@ -20,14 +19,15 @@ static const struct bootimg_want want = {
 
 /* Only these may be flashed; a blocked one says why. */
 static const struct target {
-	const char *board;
+	const char *board, *partition;
 	unsigned trees;
 	const char *blocked;
 } targets[] = {
-	{ "smelt", BOOTIMG_APPENDED, NULL },
+	{ "smelt", "boot", BOOTIMG_APPENDED, NULL },
 	/* A wrong image in tetra's boot partition takes its fastboot away. */
-	{ "tetra", BOOTIMG_FIRST, "tetra has not started from its boot partition yet" },
-	{ "rinato", 0, "boot holds U-Boot" },
+	{ "tetra", "boot", BOOTIMG_FIRST, "tetra has not started from its boot partition yet" },
+	/* rinato's boot partition holds U-Boot. */
+	{ "rinato", "rootfs", 0, "rinato has not started from its rootfs partition yet" },
 };
 
 static const struct target *target(void)
@@ -58,11 +58,12 @@ const char *update_check(const uint8_t *img, uint32_t len, struct update_info *u
 		return "no eMMC";
 	if (!emmc_part_count() && emmc_part_scan())
 		return "no partition table";
-	if (emmc_part_find(PARTITION, &u->first, &u->part_blocks))
-		return "no boot partition";
+	if (emmc_part_find(t->partition, &u->first, &u->part_blocks))
+		return "no partition for the image";
+	u->partition = t->partition;
 	u->blocks = len / EMMC_BLOCK;
 	if (u->blocks > u->part_blocks)
-		return "larger than the boot partition";
+		return "larger than the partition";
 	u->token = crc32(0, img, len);
 	return NULL;
 }
@@ -70,7 +71,7 @@ const char *update_check(const uint8_t *img, uint32_t len, struct update_info *u
 static int write_guarded(const struct update_info *u, const uint8_t *data)
 {
 	uint32_t first;
-	int ret = emmc_update_unlock(PARTITION, u->blocks, &first) || first != u->first ?
+	int ret = emmc_update_unlock(u->partition, u->blocks, &first) || first != u->first ?
 			  EMMC_REFUSED :
 			  emmc_write(u->first, u->blocks, data);
 	emmc_update_lock();
@@ -107,7 +108,7 @@ enum update_result update_flash(const uint8_t *img, uint32_t len, uint32_t token
 		return UPDATE_REFUSED;
 	}
 	if (emmc_read(u.first, u.blocks, old)) {
-		*why = "the boot partition does not read";
+		*why = "the partition does not read";
 		return UPDATE_REFUSED;
 	}
 	if (!memcmp(old, img, len))
@@ -155,8 +156,8 @@ void update_command(const char *args, say_fn say)
 	if (why)
 		say("update: refused: %s\n", why);
 	else if (!flash)
-		say("update: %lu bytes fit boot (%lu of %lu blocks at %lu), for %s: update flash %08lx\n",
-		    f->size, u.blocks, u.part_blocks, u.first, board->name, u.token);
+		say("update: %lu bytes fit %s (%lu of %lu blocks at %lu), for %s: update flash %08lx\n",
+		    f->size, u.partition, u.blocks, u.part_blocks, u.first, board->name, u.token);
 	else
 		switch (update_flash(f->data, f->size, token,
 				     (uint8_t *)STAGE_BASE + STAGE_SIZE / 2, &why)) {
@@ -164,7 +165,7 @@ void update_command(const char *args, say_fn say)
 			say("update: written and read back, reboot to start it\n");
 			break;
 		case UPDATE_SAME:
-			say("update: boot holds this image already\n");
+			say("update: %s holds this image already\n", u.partition);
 			break;
 		case UPDATE_REFUSED:
 			say("update: refused: %s\n", why);
@@ -173,9 +174,9 @@ void update_command(const char *args, say_fn say)
 			say("update: FAILED: %s; the old image is back\n", why);
 			break;
 		case UPDATE_BROKEN:
-			say("update: FAILED: %s. Do not reboot: boot may not start. Flash boot "
-			    "over fastboot\n",
-			    why);
+			say("update: FAILED: %s. Do not reboot: the watch may not start. "
+			    "Flash %s over fastboot\n",
+			    why, u.partition);
 			break;
 		}
 	adb_fs_pin(f, false);

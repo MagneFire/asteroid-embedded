@@ -58,7 +58,7 @@ fuzz target="all" seconds="30":
 run soc="qcom" *flags: (build soc)
     {{python}} tools/run.py --soc {{soc}} {{flags}}
 
-# Push an image to the running firmware and check it for the boot partition
+# Push an image to the running firmware and check whether it can be flashed
 update-check soc="qcom": (build soc)
     {{adb}} push build/{{soc}}/asteroid.img /boot.img
     {{adb}} shell update check
