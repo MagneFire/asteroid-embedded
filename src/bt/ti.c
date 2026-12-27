@@ -12,6 +12,7 @@
  * vendor command of its own after the script. */
 #include <string.h>
 #include "asteroid.h"
+#include "lib/bytes.h"
 #include "bt.h"
 
 #define GPIO_ENABLE (board->bt.reg_on)
@@ -136,16 +137,6 @@ static int set_baud(uint32_t baud)
 	return uart_set_baud(BT_UART, baud);
 }
 
-static uint32_t le16(const uint8_t *p)
-{
-	return (uint32_t)p[0] | (uint32_t)p[1] << 8;
-}
-
-static uint32_t le32(const uint8_t *p)
-{
-	return le16(p) | le16(p + 2) << 16;
-}
-
 /* The script's commands, each sent once the one before is answered. A
  * change of baud rate in a script is skipped: the rate is set already. */
 static int script_run(const uint8_t *s, uint32_t len)
@@ -165,12 +156,12 @@ static int script_run(const uint8_t *s, uint32_t len)
 			continue;
 		if (size < 4 || d[0] != HCI_COMMAND || 4u + d[3] != size)
 			return -3;
-		uint16_t op = (uint16_t)le16(d + 1);
-		if (op == TI_UPDATE_BAUD_RATE)
+		uint16_t opcode = le16(d + 1);
+		if (opcode == TI_UPDATE_BAUD_RATE)
 			continue;
-		int ret = hci_cmd(op, d + 4, d[3], NULL, NULL, 1000);
+		int ret = hci_cmd(opcode, d + 4, d[3], NULL, NULL, 1000);
 		if (ret) {
-			log_printf("bt: script command %u (%04x) failed: %d\n", sent, op, ret);
+			log_printf("bt: script command %u (%04x) failed: %d\n", sent, opcode, ret);
 			return ret;
 		}
 		sent++;

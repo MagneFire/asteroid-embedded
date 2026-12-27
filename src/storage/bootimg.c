@@ -2,6 +2,7 @@
 #include <string.h>
 #include <mbedtls/sha1.h>
 #include "bootimg.h"
+#include "lib/bytes.h"
 #include "lib/fdt.h"
 
 #define HDR_KERNEL_SIZE  8
@@ -18,16 +19,6 @@
 #define ZIMAGE_MAGIC_AT 0x24
 #define ZIMAGE_END_AT   0x2c
 #define ZIMAGE_MAGIC    0x016f2818u
-
-static uint32_t le32(const uint8_t *p)
-{
-	return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
-}
-
-static uint32_t be32(const uint8_t *p)
-{
-	return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3];
-}
 
 /* 0 unless all of it lies below end. */
 static uint32_t tree_size(const uint8_t *img, uint32_t off, uint32_t end)

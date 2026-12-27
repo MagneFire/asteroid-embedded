@@ -1,10 +1,6 @@
 #include <string.h>
 #include "wire.h"
-
-static uint16_t le16(const uint8_t *p)
-{
-	return (uint16_t)(p[0] | p[1] << 8);
-}
+#include "lib/bytes.h"
 
 static void put16(uint8_t *p, unsigned v)
 {

@@ -13,6 +13,7 @@
  * sensor and the wear sensor on request. */
 #include <string.h>
 #include "asteroid.h"
+#include "lib/bytes.h"
 #include "fusion.h"
 #include "hub.h"
 #include "display/display.h"
@@ -140,11 +141,6 @@ static uint8_t satellites[2];
 static bool pressure_new, is_asleep;
 static int32_t pressure;
 static uint32_t pressure_t;
-
-static uint32_t le32(const uint8_t *p)
-{
-	return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
-}
 
 static void enter(enum state s)
 {

@@ -3,6 +3,7 @@
 #include <mbedtls/sha1.h>
 #include "asteroid.h"
 #include "check.h"
+#include "lib/bytes.h"
 #include "lib/crc32.h"
 #include "storage/bootimg.h"
 #include "storage/emmc.h"
@@ -203,11 +204,6 @@ static uint8_t *load(const char *path, uint32_t *len)
 	fclose(f);
 	memset(img + *len, 0, BOOTIMG_PAGE);
 	return img;
-}
-
-static uint32_t le32(const uint8_t *p)
-{
-	return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
 }
 
 /* Makes the id match again after a change. */

@@ -6,6 +6,7 @@
  * emmc_write_partition partition. */
 #include <string.h>
 #include "asteroid.h"
+#include "lib/bytes.h"
 #include "lib/crc32.h"
 #include "emmc.h"
 #include "emmc_host.h"
@@ -544,11 +545,6 @@ static void utf16_name(char *dst, const uint8_t *src)
 		dst[i] = (c >= 0x20 && c < 0x7f) ? (char)c : '?';
 	}
 	dst[i] = 0;
-}
-
-static uint32_t le32(const uint8_t *p)
-{
-	return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
 }
 
 static int gpt_load(uint32_t header_lba)

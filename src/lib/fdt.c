@@ -2,6 +2,7 @@
  * bootloader hands over: walk the structure block for one property. */
 #include <string.h>
 #include "fdt.h"
+#include "bytes.h"
 
 #define FDT_MAGIC      0xd00dfeed
 #define FDT_BEGIN_NODE 1
@@ -10,12 +11,6 @@
 #define FDT_NOP        4
 #define FDT_END        9
 #define FDT_MAX_SIZE   0x100000
-
-static uint32_t be32(const void *p)
-{
-	const uint8_t *b = p;
-	return (uint32_t)b[0] << 24 | (uint32_t)b[1] << 16 | (uint32_t)b[2] << 8 | b[3];
-}
 
 bool fdt_valid(const void *fdt)
 {

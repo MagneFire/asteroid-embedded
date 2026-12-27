@@ -1,4 +1,5 @@
 #include "asteroid.h"
+#include "lib/bytes.h"
 #include "sensors/hr.h"
 #include "sensors/hub.h"
 #include "sensors/pah8011.h"
@@ -142,11 +143,6 @@ static int load(const uint8_t (*t)[2], unsigned n)
 static int update(void)
 {
 	return to_bank(1) || wr(UPDATE, 1);
-}
-
-static uint32_t le32(const uint8_t *b)
-{
-	return (uint32_t)b[0] | (uint32_t)b[1] << 8 | (uint32_t)b[2] << 16 | (uint32_t)b[3] << 24;
 }
 
 static int probe(void)

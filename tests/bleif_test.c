@@ -2,12 +2,8 @@
 #include <stdio.h>
 #include <string.h>
 #include "bt/bleif_proto.h"
+#include "lib/bytes.h"
 #include "check.h"
-
-static uint32_t le32(const uint8_t *p)
-{
-	return p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24;
-}
 
 int main(void)
 {

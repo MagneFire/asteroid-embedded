@@ -16,6 +16,7 @@
  * bus is run from here too. */
 #include <string.h>
 #include "asteroid.h"
+#include "lib/bytes.h"
 #include "sched.h"
 #include "sensors/hub.h"
 #include "sensors/pedometer.h"
@@ -156,11 +157,6 @@ static int wr(uint8_t addr, uint8_t reg, uint8_t v)
 	int ret = i2c_xfer(BUS, addr, b, 2, NULL, 0);
 	errors += ret != 0;
 	return ret;
-}
-
-static int16_t be16(const uint8_t *p)
-{
-	return (int16_t)(p[0] << 8 | p[1]);
 }
 
 /* The watch's axes from the chip's: the vendor's registry map, then its

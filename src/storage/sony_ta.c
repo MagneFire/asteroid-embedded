@@ -7,6 +7,7 @@
 #include <string.h>
 #include "asteroid.h"
 #include "emmc.h"
+#include "lib/bytes.h"
 #include "lib/inflate.h"
 #include "sony_ta.h"
 
@@ -18,11 +19,6 @@
 #define TA_BLOCKS     4u
 #define BLOCK_SECTORS 256u
 #define READ_SECTORS  16u
-
-static uint32_t le32(const uint8_t *p)
-{
-	return p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24;
-}
 
 int sony_ta_find_unit(const uint8_t *block, uint32_t block_len, uint32_t unit_id, uint8_t *out,
 		      uint32_t max_len)

@@ -8,6 +8,7 @@
  * it cannot read (inline data, encryption) at use. */
 #include <string.h>
 #include "asteroid.h"
+#include "lib/bytes.h"
 #include "emmc.h"
 #include "ext4.h"
 
@@ -95,16 +96,6 @@ const char *ext4_strerror(int err)
 	default:
 		return err ? "error" : "ok";
 	}
-}
-
-static uint16_t le16(const uint8_t *p)
-{
-	return (uint16_t)(p[0] | p[1] << 8);
-}
-
-static uint32_t le32(const uint8_t *p)
-{
-	return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
 }
 
 static int walk(struct ext4 *fs, uint64_t off, uint64_t len, bool strict, ext4_seg_fn fn, void *ctx,

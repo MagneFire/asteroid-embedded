@@ -10,6 +10,7 @@
  * it wakes the watch from power collapse. Screen on, the pins are off and
  * the output registers give the accelerometer for the nightstand turn. */
 #include "asteroid.h"
+#include "lib/bytes.h"
 #include "sensors/compass.h"
 #include "sensors/fusion.h"
 
@@ -203,11 +204,6 @@ static bool compass_power(bool on)
 	return !e;
 }
 
-static int16_t be16(const uint8_t *p)
-{
-	return (int16_t)(p[0] << 8 | p[1]);
-}
-
 static void sample_compass(uint32_t now)
 {
 	if ((int32_t)(now - compass_due) < 0)
@@ -218,9 +214,10 @@ static void sample_compass(uint32_t now)
 		compass_errors++;
 		return;
 	}
-	float a[3] = { be16(ag + 2), be16(ag), -(float)be16(ag + 4) };
-	float w[3] = { be16(ag + 10) * GYRO_TO_RADS, be16(ag + 8) * GYRO_TO_RADS,
-		       -be16(ag + 12) * GYRO_TO_RADS };
+	int16_t accel_x = be16(ag), accel_y = be16(ag + 2), accel_z = be16(ag + 4);
+	int16_t gyro_x = be16(ag + 8), gyro_y = be16(ag + 10), gyro_z = be16(ag + 12);
+	float accel[3] = { accel_y, accel_x, -(float)accel_z };
+	float gyro[3] = { gyro_y * GYRO_TO_RADS, gyro_x * GYRO_TO_RADS, -gyro_z * GYRO_TO_RADS };
 	float dt = (float)(now - compass_t) / 1000;
 	compass_t = now;
 	bool fresh = false;
@@ -233,13 +230,13 @@ static void sample_compass(uint32_t now)
 			float raw[3] = { -hx * asa[0] * AK_UT_PER_COUNT,
 					 -hy * asa[1] * AK_UT_PER_COUNT,
 					 hz * asa[2] * AK_UT_PER_COUNT };
-			field_accuracy = compass_feed(&compass, raw, w,
+			field_accuracy = compass_feed(&compass, raw, gyro,
 						      (float)(now - field_t) / 1000, field);
 			field_t = now;
 			fresh = true;
 		}
 	}
-	fusion_update(&fusion, a, w, fresh ? field : NULL, fresh ? field_accuracy : 0, dt);
+	fusion_update(&fusion, accel, gyro, fresh ? field : NULL, fresh ? field_accuracy : 0, dt);
 }
 
 /* Both machines latch their pin until their output is read; SM2's pin

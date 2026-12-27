@@ -11,6 +11,7 @@
  * 111x would see as 22200. */
 #include <string.h>
 #include "tsl258x.h"
+#include "lib/bytes.h"
 
 #define ID_MASK    0xf0
 #define ID_TSL258X 0x90
@@ -61,11 +62,6 @@ static const struct tsl258x_cal cal_default = { { 216, 611, 128, 257 }, 100 };
 bool tsl258x_id_ok(uint8_t id)
 {
 	return (id & ID_MASK) == ID_TSL258X;
-}
-
-static uint32_t le32(const uint8_t *b)
-{
-	return (uint32_t)b[0] | (uint32_t)b[1] << 8 | (uint32_t)b[2] << 16 | (uint32_t)b[3] << 24;
 }
 
 /* The limits are the ones the vendor's WearOS puts on its copy. */

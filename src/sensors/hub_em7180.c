@@ -29,6 +29,7 @@
 #include "hub.h"
 #include "off_wrist.h"
 #include "fmath.h"
+#include "lib/bytes.h"
 #include "lib/inflate.h"
 #include "storage/emmc.h"
 
@@ -184,16 +185,6 @@ static int wr(uint8_t reg, const void *p, unsigned n)
 static int wr8(uint8_t reg, uint8_t v)
 {
 	return wr(reg, &v, 1);
-}
-
-static uint16_t le16(const uint8_t *p)
-{
-	return (uint16_t)(p[0] | p[1] << 8);
-}
-
-static uint32_t le32(const uint8_t *p)
-{
-	return p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24;
 }
 
 /* CRC-32 (MSB first, polynomial 0x04c11db7, no final xor) of the image

@@ -1,15 +1,11 @@
 #include "input/tma525_proto.h"
+#include "lib/bytes.h"
 
 #define REPORT_PIP  0x1f
 #define CMD_SYSINFO 0x02
 #define SYSINFO_LEN 48
 
 const uint8_t tma525_get_sysinfo[7] = { 0x04, 0x00, 0x05, 0x00, 0x2f, 0x00, CMD_SYSINFO };
-
-static uint16_t le16(const uint8_t *p)
-{
-	return (uint16_t)(p[0] | p[1] << 8);
-}
 
 bool tma525_sysinfo_parse(const uint8_t *r, unsigned n, struct tma525_sysinfo *s)
 {

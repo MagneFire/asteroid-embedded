@@ -1,12 +1,8 @@
 #include <string.h>
 #include "raydium.h"
+#include "lib/bytes.h"
 
 #define PALM_ON 1
-
-static uint16_t le16(const uint8_t *b)
-{
-	return (uint16_t)(b[0] | b[1] << 8);
-}
 
 unsigned raydium_points_len(const uint8_t *status)
 {

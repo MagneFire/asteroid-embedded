@@ -27,6 +27,7 @@
  * fatal error or a changed image CRC. There is no heart rate sensor. */
 #include <string.h>
 #include "asteroid.h"
+#include "lib/bytes.h"
 #include "hub.h"
 
 #define BUS         (board->hub_pins.i2c.bus)
@@ -179,16 +180,6 @@ static int set_bits(uint8_t reg, uint8_t bits, bool on)
 		return ret;
 	uint8_t w = on ? v | bits : v & (uint8_t)~bits;
 	return w == v ? 0 : wr8(reg, w);
-}
-
-static uint16_t le16(const uint8_t *p)
-{
-	return (uint16_t)(p[0] | p[1] << 8);
-}
-
-static uint32_t le32(const uint8_t *p)
-{
-	return p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24;
 }
 
 static void enter(enum state s)
