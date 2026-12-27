@@ -9,9 +9,9 @@ static bool ldo_init(void)
 static void ldo_set(bool on)
 {
 	if (on)
-		regulator_on(board->motor_pins.ldo, board->motor_pins.ldo_uv);
+		regulator_enable(board->motor_pins.ldo, board->motor_pins.ldo_uv);
 	else
-		regulator_off(board->motor_pins.ldo);
+		regulator_disable(board->motor_pins.ldo);
 }
 
 const struct motor_driver motor_ldo = { .init = ldo_init, .set = ldo_set };

@@ -49,10 +49,10 @@ void burst_leave(void)
 	leaves++;
 }
 
-void gpio_irq_enable(unsigned n, bool on)
+void gpio_irq_set_enabled(unsigned gpio, bool enabled)
 {
-	if (n == PAD_SWDCK)
-		irq_on = on;
+	if (gpio == PAD_SWDCK)
+		irq_on = enabled;
 }
 
 void gpio_irq_ack(unsigned n)

@@ -139,7 +139,7 @@ static bool sample(int16_t v[3])
 static void pin_irq(unsigned pin)
 {
 	irqs++;
-	gpio_irq_enable(GPIO_IRQ, false);
+	gpio_irq_disable(GPIO_IRQ);
 	pending = true;
 }
 
@@ -169,7 +169,7 @@ static bool ak_probe(void)
 static void mpu_sleep(void)
 {
 	uint8_t id = 0;
-	regulator_on(MPU_LDO, MPU_UV);
+	regulator_enable(MPU_LDO, MPU_UV);
 	if (rd(MPU_ADDR, MPU_WHO_AM_I, &id, 1) || rd(MPU_ADDR, MPU_PWR_MGMT_1, &mpu_was, 1)) {
 		log_printf("motion: mpu9250 not found\n");
 		return;
@@ -254,7 +254,7 @@ static bool clear_latches(void)
 
 static bool lis3dsh_init(void)
 {
-	if (board->hub_pins.ldo && regulator_on(board->hub_pins.ldo, board->hub_pins.ldo_uv))
+	if (board->hub_pins.ldo && regulator_enable(board->hub_pins.ldo, board->hub_pins.ldo_uv))
 		log_printf("motion: l%u on not acknowledged\n", board->hub_pins.ldo);
 	gpio_config(GPIO_IRQ, 0, GPIO_INPUT, GPIO_PULL_DOWN, 2);
 	if (i2c_init(BUS, board->hub_pins.i2c.sda, board->hub_pins.i2c.scl,
@@ -277,7 +277,7 @@ static bool lis3dsh_init(void)
 	clear_latches();
 	gpio_irq_config(GPIO_IRQ, GPIO_IRQ_LEVEL_HIGH, pin_irq);
 	wake_pin(MPM_PIN_IRQ, true, true);
-	gpio_irq_enable(GPIO_IRQ, true);
+	gpio_irq_enable(GPIO_IRQ);
 	tilt_enabled = ready = true;
 	log_printf("motion: lis3dsh wrist tilt on, int1 %u\n", gpio_get(GPIO_IRQ));
 	return true;
@@ -290,7 +290,7 @@ static void rearm(void)
 	if (!tilt_enabled)
 		return;
 	gpio_irq_ack(GPIO_IRQ);
-	gpio_irq_enable(GPIO_IRQ, true);
+	gpio_irq_enable(GPIO_IRQ);
 }
 
 /* A latch that cannot be read stays high, so the pin is left masked and
@@ -357,7 +357,7 @@ static bool lis3dsh_tilt_set_enabled(bool enabled)
 	if (enabled == tilt_enabled)
 		return true;
 	if (!enabled) {
-		gpio_irq_enable(GPIO_IRQ, false);
+		gpio_irq_disable(GPIO_IRQ);
 		wake_pin(MPM_PIN_IRQ, false, true);
 		if (wr(ADDR, CTRL_REG3, INT_OFF))
 			return false;
@@ -372,7 +372,7 @@ static bool lis3dsh_tilt_set_enabled(bool enabled)
 	tilt_enabled = true;
 	gpio_irq_ack(GPIO_IRQ);
 	wake_pin(MPM_PIN_IRQ, true, true);
-	gpio_irq_enable(GPIO_IRQ, true);
+	gpio_irq_enable(GPIO_IRQ);
 	return true;
 }
 

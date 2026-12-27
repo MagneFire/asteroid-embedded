@@ -153,12 +153,13 @@ int swd_run(const struct swd_link *l)
 	return release(l, false);
 }
 
-int swd_debug_on(const struct swd_link *l)
+int swd_debug_enable(const struct swd_link *link)
 {
 	uint32_t v;
-	if (swd_read(l, DHCSR, &v))
+	if (swd_read(link, DHCSR, &v))
 		return -1;
-	if (!(v & C_DEBUGEN) && (swd_write(l, DHCSR, DBGKEY | C_DEBUGEN) || swd_read(l, DHCSR, &v)))
+	if (!(v & C_DEBUGEN) &&
+	    (swd_write(link, DHCSR, DBGKEY | C_DEBUGEN) || swd_read(link, DHCSR, &v)))
 		return -1;
 	return v & C_DEBUGEN ? 0 : -1;
 }

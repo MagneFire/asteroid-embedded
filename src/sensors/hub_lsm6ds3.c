@@ -108,7 +108,7 @@ static bool sample(int16_t v[3])
 static void pin_irq(unsigned pin)
 {
 	irqs++;
-	gpio_irq_enable(PINS.irq, false);
+	gpio_irq_disable(PINS.irq);
 	pending = true;
 }
 
@@ -149,7 +149,7 @@ static bool lsm6ds3_init(void)
 	rd(FUNC_SRC, &junk, 1);
 	gpio_irq_config(PINS.irq, GPIO_IRQ_LEVEL_HIGH, pin_irq);
 	wake_pin(PINS.mpm, true, true);
-	gpio_irq_enable(PINS.irq, true);
+	gpio_irq_enable(PINS.irq);
 	tilt_enabled = ready = true;
 	log_printf("motion: lsm6ds3 steps and tilt on, int1 %u\n", gpio_get(PINS.irq));
 	return true;
@@ -162,7 +162,7 @@ static void rearm(void)
 	if (!tilt_enabled)
 		return;
 	gpio_irq_ack(PINS.irq);
-	gpio_irq_enable(PINS.irq, true);
+	gpio_irq_enable(PINS.irq);
 }
 
 /* A latch that cannot be read stays high, so the pin is left masked and
@@ -212,7 +212,7 @@ static bool lsm6ds3_tilt_set_enabled(bool enabled)
 		return true;
 	uint8_t junk;
 	if (!enabled) {
-		gpio_irq_enable(PINS.irq, false);
+		gpio_irq_disable(PINS.irq);
 		wake_pin(PINS.mpm, false, true);
 		if (wr(MD1_CFG, 0))
 			return false;
@@ -227,7 +227,7 @@ static bool lsm6ds3_tilt_set_enabled(bool enabled)
 	tilt_enabled = true;
 	gpio_irq_ack(PINS.irq);
 	wake_pin(PINS.mpm, true, true);
-	gpio_irq_enable(PINS.irq, true);
+	gpio_irq_enable(PINS.irq);
 	return true;
 }
 

@@ -51,14 +51,14 @@ bool batt_has_cable(void)
 	return false;
 }
 
-int regulator_on(uint32_t id, uint32_t uv)
+int regulator_enable(uint32_t regulator, uint32_t voltage_uv)
 {
-	if (id == 19) {
-		CHECK(!chip.on && uv == 1800000);
+	if (regulator == 19) {
+		CHECK(!chip.on && voltage_uv == 1800000);
 		chip.io = true;
 		return 0;
 	}
-	CHECK(chip.io && id == 15 && uv == 3300000);
+	CHECK(chip.io && regulator == 15 && voltage_uv == 3300000);
 	CHECK(time_ms() - chip.off_t >= POWER_OFF_MS);
 	chip.on = true;
 	chip.on_t = time_ms();
@@ -69,9 +69,9 @@ int regulator_on(uint32_t id, uint32_t uv)
 	return 0;
 }
 
-int regulator_off(uint32_t id)
+int regulator_disable(uint32_t regulator)
 {
-	if (id == 15) {
+	if (regulator == 15) {
 		chip.on = false;
 		chip.off_t = time_ms();
 	} else {
@@ -138,9 +138,9 @@ void gpio_irq_config(unsigned n, unsigned type, void (*fn)(unsigned n))
 	edge_fn = fn;
 }
 
-void gpio_irq_enable(unsigned n, bool on)
+void gpio_irq_set_enabled(unsigned gpio, bool enabled)
 {
-	irq_on = on;
+	irq_on = enabled;
 }
 
 void wake_pin(unsigned pin, bool on, bool high)

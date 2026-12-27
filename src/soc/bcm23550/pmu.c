@@ -488,15 +488,15 @@ static int regulator_mode(uint32_t id, uint8_t pmctrl1, uint8_t pmctrl2)
 	return first_mode == pmctrl1 && second_mode == pmctrl2 ? 0 : -1;
 }
 
-int regulator_on(uint32_t id, uint32_t uv)
+int regulator_enable(uint32_t regulator, uint32_t voltage_uv)
 {
 	/* Low power in PMU states 0-1, on in 2-7. */
-	return regulator_mode(id, id == PMU_REG_CAM2 ? 0x05 : 0, 0);
+	return regulator_mode(regulator, regulator == PMU_REG_CAM2 ? 0x05 : 0, 0);
 }
 
-int regulator_off(uint32_t id)
+int regulator_disable(uint32_t regulator)
 {
-	return regulator_mode(id, 0xaa, 0xaa);
+	return regulator_mode(regulator, 0xaa, 0xaa);
 }
 
 static void log_rails(void)
@@ -647,8 +647,8 @@ bool bcmpmu_init(void)
 				     initdata[i].val);
 	ok &= set_switcher_modes();
 	for (unsigned i = 0; i < ARRAY_SIZE(unused); i++)
-		ok &= !regulator_off(unused[i]);
-	ok &= !regulator_on(PMU_REG_CAM2, 0);
+		ok &= !regulator_disable(unused[i]);
+	ok &= !regulator_enable(PMU_REG_CAM2, 0);
 	log_rails();
 	refresh_key();
 	refresh_vbus();
@@ -672,7 +672,7 @@ static void irq_setup(void)
 	gpio_config(PMU_GPIO_IRQ, 0, GPIO_INPUT, GPIO_PULL_NONE, 2);
 	pad_write(PMUINT_PAD, pad_read(PMUINT_PAD) & ~0x708u);
 	gpio_irq_config(PMU_GPIO_IRQ, GPIO_IRQ_EDGE_FALLING, pmu_edge);
-	gpio_irq_enable(PMU_GPIO_IRQ, true);
+	gpio_irq_enable(PMU_GPIO_IRQ);
 	wake_pin_falling(PMU_GPIO_IRQ, true);
 	irq_configured = true;
 }

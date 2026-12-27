@@ -252,15 +252,15 @@ static void wait_ms(uint32_t ms)
 static int supply_on(const struct supply *s)
 {
 	if (s->type == RPM_LDOA)
-		return regulator_on(s->id, s->voltage_uv);
+		return regulator_enable(s->id, s->voltage_uv);
 	int ret = rpm_regulator_voltage(s->type, s->id, s->voltage_uv);
-	return ret ? ret : rpm_regulator_enable(s->type, s->id, true);
+	return ret ? ret : rpm_regulator_enable(s->type, s->id);
 }
 
 static int supply_off(const struct supply *s)
 {
-	return s->type == RPM_LDOA ? regulator_off(s->id) :
-				     rpm_regulator_enable(s->type, s->id, false);
+	return s->type == RPM_LDOA ? regulator_disable(s->id) :
+				     rpm_regulator_disable(s->type, s->id);
 }
 
 static bool any_supply(void)

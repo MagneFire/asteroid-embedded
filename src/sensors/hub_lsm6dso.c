@@ -189,7 +189,7 @@ static bool lsm_init(void)
 	apply();
 	gpio_config(IRQ, 0, GPIO_INPUT, GPIO_PULL_NONE, 2);
 	gpio_irq_config(IRQ, GPIO_IRQ_EDGE_RISING, line_up);
-	gpio_irq_enable(IRQ, true);
+	gpio_irq_enable(IRQ);
 	ready = true;
 	log_printf("hub: LSM6DSO up\n");
 	return true;

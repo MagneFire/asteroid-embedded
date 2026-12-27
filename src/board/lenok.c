@@ -75,7 +75,7 @@ static void panel_power(bool on)
 		delay_ms(OFF_RESET_MS);
 		gpio_set(PANEL_RESET, 0);
 		delay_ms(OFF_RESET_MS);
-		regulator_off(PANEL_VDD);
+		regulator_disable(PANEL_VDD);
 		vdd_off_t = time_ms();
 		return;
 	}
@@ -83,7 +83,7 @@ static void panel_power(bool on)
 	if (gone < VDD_OFF_MS)
 		delay_ms(VDD_OFF_MS - gone);
 	delay_ms(VDD_ON_MS);
-	regulator_on(PANEL_VDD, PANEL_VDD_UV);
+	regulator_enable(PANEL_VDD, PANEL_VDD_UV);
 	gpio_set(PANEL_ENABLE, 1);
 	gpio_set(PANEL_RESET, 1);
 	delay_ms(RESET_MS);

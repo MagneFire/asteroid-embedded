@@ -120,10 +120,10 @@ void dmb(void)
 {
 }
 
-void gpio_irq_enable(unsigned pin, bool on)
+void gpio_irq_set_enabled(unsigned gpio, bool enabled)
 {
-	if (pin == TE_PIN)
-		te_enabled = on;
+	if (gpio == TE_PIN)
+		te_enabled = enabled;
 }
 
 void gpio_irq_ack(unsigned pin)
@@ -140,12 +140,12 @@ void gpio_set(unsigned pin, unsigned value)
 {
 }
 
-int regulator_on(unsigned id, uint32_t voltage_uv)
+int regulator_enable(unsigned regulator, uint32_t voltage_uv)
 {
 	return 0;
 }
 
-int regulator_off(unsigned id)
+int regulator_disable(unsigned regulator)
 {
 	return 0;
 }

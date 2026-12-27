@@ -18,25 +18,30 @@ uint32_t sys_clk_hz(void)
 	return div == 2 ? hz / 2 : hz;
 }
 
-void clock_enable(uint32_t cm, uint32_t bits, bool on)
+/* The wake-up domain's 32 kHz counter and USB have no functional clock bit. */
+static uint32_t functional_bits(uint32_t module, uint32_t bits)
 {
-	/* The wake-up domain's 32 kHz counter and USB have no functional
-	 * clock bit. */
-	uint32_t fbits =
-		bits & ~((cm == CM_WKUP ? WKUP_32KSYNC : 0) | (cm == CM_CORE ? CORE_HSOTGUSB : 0));
+	return bits &
+	       ~((module == CM_WKUP ? WKUP_32KSYNC : 0) | (module == CM_CORE ? CORE_HSOTGUSB : 0));
+}
+
+void clock_enable(uint32_t module, uint32_t bits)
+{
 	uint32_t flags = irq_save();
-	if (on) {
-		writel(readl(cm + CM_FCLKEN) | fbits, cm + CM_FCLKEN);
-		writel(readl(cm + CM_ICLKEN) | bits, cm + CM_ICLKEN);
-	} else {
-		writel(readl(cm + CM_ICLKEN) & ~bits, cm + CM_ICLKEN);
-		writel(readl(cm + CM_FCLKEN) & ~fbits, cm + CM_FCLKEN);
-	}
+	writel(readl(module + CM_FCLKEN) | functional_bits(module, bits), module + CM_FCLKEN);
+	writel(readl(module + CM_ICLKEN) | bits, module + CM_ICLKEN);
 	irq_restore(flags);
 	/* IDLEST reads 0 for a module that can be reached. */
-	if (on)
-		for (unsigned i = 0; i < 10000 && (readl(cm + CM_IDLEST) & bits); i++)
-			;
+	for (unsigned i = 0; i < 10000 && (readl(module + CM_IDLEST) & bits); i++)
+		;
+}
+
+void clock_disable(uint32_t module, uint32_t bits)
+{
+	uint32_t flags = irq_save();
+	writel(readl(module + CM_ICLKEN) & ~bits, module + CM_ICLKEN);
+	writel(readl(module + CM_FCLKEN) & ~functional_bits(module, bits), module + CM_FCLKEN);
+	irq_restore(flags);
 }
 
 static uint32_t mpu_hz(void)

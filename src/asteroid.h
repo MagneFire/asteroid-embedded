@@ -240,7 +240,18 @@ void uart_stats(unsigned uart, uint32_t *rx, uint32_t *tx, uint32_t *errors);
 #define GPIO_IRQ_EDGE_BOTH    4
 void gpio_irq_init(void);
 void gpio_irq_config(unsigned gpio, unsigned type, void (*fn)(unsigned gpio));
-void gpio_irq_enable(unsigned gpio, bool on);
+void gpio_irq_set_enabled(unsigned gpio, bool enabled);
+
+static inline void gpio_irq_enable(unsigned gpio)
+{
+	gpio_irq_set_enabled(gpio, true);
+}
+
+static inline void gpio_irq_disable(unsigned gpio)
+{
+	gpio_irq_set_enabled(gpio, false);
+}
+
 void gpio_irq_ack(unsigned gpio);
 void irq_enable(void);
 void irq_disable(void);
@@ -375,8 +386,8 @@ int32_t crown_poll(void);
 void crown_asleep(bool asleep);
 void crown_stats(uint32_t *irqs, uint32_t *errors);
 /* A supply by the number the PMIC gives it. */
-int regulator_on(uint32_t id, uint32_t voltage_uv);
-int regulator_off(uint32_t id);
+int regulator_enable(uint32_t regulator, uint32_t voltage_uv);
+int regulator_disable(uint32_t regulator);
 /* What main does for the SoC: soc_init before anything else (clocks,
  * MMU, interrupts, timer, watchdog), soc_board_init once the log runs
  * and the watch is known (PMIC, supplies). */

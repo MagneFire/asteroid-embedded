@@ -41,13 +41,19 @@ int rpm_regulator_voltage(uint32_t type, uint32_t id, uint32_t uv)
 	return 0;
 }
 
-int rpm_regulator_enable(uint32_t type, uint32_t id, bool on)
+int rpm_regulator_enable(uint32_t type, uint32_t regulator)
 {
-	CHECK(type == RPM_LDOA && id == 18);
-	rail = on;
-	rail_on_votes += on;
-	if (!on)
-		memset(regs, 0, sizeof regs);
+	CHECK(type == RPM_LDOA && regulator == 18);
+	rail = true;
+	rail_on_votes++;
+	return 0;
+}
+
+int rpm_regulator_disable(uint32_t type, uint32_t regulator)
+{
+	CHECK(type == RPM_LDOA && regulator == 18);
+	rail = false;
+	memset(regs, 0, sizeof regs);
 	return 0;
 }
 

@@ -163,8 +163,8 @@ void timer_init(void)
 	/* GPTIMER2 from the crystal, GPTIMER1 from the 32 kHz clock. */
 	writel(readl(CM_PER + CM_CLKSEL) | BIT(0), CM_PER + CM_CLKSEL);
 	writel(readl(CM_WKUP + CM_CLKSEL) & ~BIT(0), CM_WKUP + CM_CLKSEL);
-	clock_enable(CM_PER, PER_GPT2, true);
-	clock_enable(CM_WKUP, WKUP_GPT1, true);
+	clock_enable(CM_PER, PER_GPT2);
+	clock_enable(CM_WKUP, WKUP_GPT1);
 
 	writel(BIT(1), GPT2_BASE + TIOCP_CFG);
 	while (!(readl(GPT2_BASE + TISTAT) & 1))

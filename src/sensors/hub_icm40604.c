@@ -201,7 +201,7 @@ static bool sample(int16_t v[3])
 static void pin_irq(unsigned pin)
 {
 	irqs++;
-	gpio_irq_enable(PINS.irq, false);
+	gpio_irq_disable(PINS.irq);
 	pending = true;
 }
 
@@ -253,7 +253,7 @@ static bool icm40604_init(void)
 	rd(INT_STATUS2, &st, 1);
 	gpio_irq_config(PINS.irq, GPIO_IRQ_LEVEL_HIGH, pin_irq);
 	wake_pin(PINS.mpm, true, true);
-	gpio_irq_enable(PINS.irq, true);
+	gpio_irq_enable(PINS.irq);
 	pedometer_init(&pedo);
 	drain_task.name = "motion steps";
 	drain_task.run = drain_run;
@@ -272,7 +272,7 @@ static void rearm(void)
 	if (!pin_on)
 		return;
 	gpio_irq_ack(PINS.irq);
-	gpio_irq_enable(PINS.irq, true);
+	gpio_irq_enable(PINS.irq);
 }
 
 /* INT1 for wake on motion and for the FIFO's watermark during a walk. */
@@ -285,9 +285,9 @@ static void pin_apply(void)
 	if (on) {
 		gpio_irq_ack(PINS.irq);
 		wake_pin(PINS.mpm, true, true);
-		gpio_irq_enable(PINS.irq, true);
+		gpio_irq_enable(PINS.irq);
 	} else {
-		gpio_irq_enable(PINS.irq, false);
+		gpio_irq_disable(PINS.irq);
 		wake_pin(PINS.mpm, false, true);
 		pending = false;
 	}

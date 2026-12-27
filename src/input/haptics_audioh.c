@@ -59,7 +59,7 @@ static void drive_vibrator(bool on)
 
 static bool audioh_init(void)
 {
-	if (regulator_off(PMU_REG_VIB) ||
+	if (regulator_disable(PMU_REG_VIB) ||
 	    !ccu_policy_mask(KHUB_CCU_BASE, HUB_POLICY0_MASK1, CAPH_POLICY, true) ||
 	    !ccu_policy_mask(KHUB_CCU_BASE, HUB_POLICY0_MASK2, AUDIOH_POLICY, true))
 		return false;
@@ -92,8 +92,8 @@ static void audioh_set(bool on)
 	if (on == running)
 		return;
 	if (on) {
-		if (!clocks_on() || regulator_on(PMU_REG_VIB, 0)) {
-			regulator_off(PMU_REG_VIB);
+		if (!clocks_on() || regulator_enable(PMU_REG_VIB, 0)) {
+			regulator_disable(PMU_REG_VIB);
 			clocks_off();
 			log_printf("haptics: AUDIOH could not start\n");
 			return;
@@ -101,7 +101,7 @@ static void audioh_set(bool on)
 		drive_vibrator(true);
 	} else {
 		drive_vibrator(false);
-		if (regulator_off(PMU_REG_VIB))
+		if (regulator_disable(PMU_REG_VIB))
 			log_printf("haptics: VIBLDO did not turn off\n");
 		clocks_off();
 	}

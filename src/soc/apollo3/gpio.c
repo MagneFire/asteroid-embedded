@@ -184,12 +184,13 @@ bool gpio_irq_latched(unsigned n)
 	return n < GPIO_COUNT && readl(INTSTAT(n)) & BIT(n % 32);
 }
 
-void gpio_irq_enable(unsigned n, bool on)
+void gpio_irq_set_enabled(unsigned gpio, bool enabled)
 {
-	if (n >= GPIO_COUNT)
+	if (gpio >= GPIO_COUNT)
 		return;
 	uint32_t flags = irq_save();
-	writel(on ? readl(INTEN(n)) | BIT(n % 32) : readl(INTEN(n)) & ~BIT(n % 32), INTEN(n));
+	writel(enabled ? readl(INTEN(gpio)) | BIT(gpio % 32) : readl(INTEN(gpio)) & ~BIT(gpio % 32),
+	       INTEN(gpio));
 	irq_restore(flags);
 }
 

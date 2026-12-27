@@ -175,7 +175,7 @@ void gpio_irq_config(unsigned n, unsigned type, void (*fn)(unsigned n))
 	irq_fn[n] = fn;
 }
 
-void gpio_irq_enable(unsigned n, bool on)
+void gpio_irq_set_enabled(unsigned gpio, bool enabled)
 {
 }
 

@@ -199,7 +199,7 @@ const char *usb_port_restore(void)
 		return "otg clock";
 	}
 	resting = false;
-	if (!regulator_on(PMU_REG_USB, 0))
+	if (!regulator_enable(PMU_REG_USB, 0))
 		delay_ms(2);
 	rmw(P1CTL, 0, P1_NON_DRIVING);
 	phy_steps(phy_up, ARRAY_SIZE(phy_up));
@@ -304,7 +304,7 @@ bool usb_port_rest(void)
 		return false;
 	if (!otg_clock(false))
 		return false;
-	regulator_off(PMU_REG_USB);
+	regulator_disable(PMU_REG_USB);
 	resting = true;
 	bcmpmu_otg_rest(true);
 	return true;

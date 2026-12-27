@@ -224,7 +224,7 @@ int i2c_init(unsigned n, unsigned sda, unsigned scl, unsigned func, uint32_t bus
 		return 0;
 	if (b->xfer.busy)
 		return -4;
-	clock_enable(CM_CORE, CORE_I2C(n), true);
+	clock_enable(CM_CORE, CORE_I2C(n));
 	b->psc = psc;
 	b->scll = scll;
 	b->sclh = sclh;

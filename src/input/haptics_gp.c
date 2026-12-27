@@ -66,11 +66,11 @@ static void gp_set(bool want)
 		gpio_set(GPIO_ENABLE, 0);
 		writel(0, GP_CBCR);
 		if (board->motor_pins.ldo)
-			regulator_off(board->motor_pins.ldo);
+			regulator_disable(board->motor_pins.ldo);
 		return;
 	}
 	if (board->motor_pins.ldo)
-		regulator_on(board->motor_pins.ldo, board->motor_pins.ldo_uv);
+		regulator_enable(board->motor_pins.ldo, board->motor_pins.ldo_uv);
 	clock_set(100);
 	writel(1, GP_CBCR);
 	gpio_set(GPIO_ENABLE, 1);

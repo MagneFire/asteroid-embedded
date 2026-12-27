@@ -71,9 +71,9 @@ void gpio_irq_config(unsigned n, unsigned type, void (*fn)(unsigned pin))
 	handler = fn;
 }
 
-void gpio_irq_enable(unsigned n, bool on)
+void gpio_irq_set_enabled(unsigned gpio, bool enabled)
 {
-	irq_on = on;
+	irq_on = enabled;
 }
 
 void gpio_irq_ack(unsigned n)

@@ -589,8 +589,8 @@ static bool xpro_init(void)
 	}
 	gpio_irq_config(PINS.mcu_wake, GPIO_IRQ_EDGE_RISING, data_edge);
 	gpio_irq_config(PINS.gesture, GPIO_IRQ_EDGE_RISING, gesture_edge);
-	gpio_irq_enable(PINS.mcu_wake, true);
-	gpio_irq_enable(PINS.gesture, true);
+	gpio_irq_enable(PINS.mcu_wake);
+	gpio_irq_enable(PINS.gesture);
 	start();
 	return true;
 }
@@ -891,8 +891,8 @@ static bool xpro_timepiece(void)
 		want(W_TILT, tilt);
 		return false;
 	}
-	gpio_irq_enable(PINS.mcu_wake, false);
-	gpio_irq_enable(PINS.gesture, false);
+	gpio_irq_disable(PINS.mcu_wake);
+	gpio_irq_disable(PINS.gesture);
 	enter(S_TIMEPIECE);
 	log_printf("hub: timepiece\n");
 	return true;

@@ -136,7 +136,7 @@ static void rearm(void)
 	round_busy = false;
 	round_t = time_ms();
 	if (!holding && mode != SLEEP)
-		gpio_irq_enable(GPIO_IRQ, true);
+		gpio_irq_enable(GPIO_IRQ);
 }
 
 static void fail(const char *why, bool now)
@@ -244,7 +244,7 @@ static void wake_done(int err, void *ctx)
 /* Called with interrupts masked. */
 static void start_round(void)
 {
-	gpio_irq_enable(GPIO_IRQ, false);
+	gpio_irq_disable(GPIO_IRQ);
 	gpio_irq_ack(GPIO_IRQ);
 	round_busy = true;
 	round_t = time_ms();
@@ -306,7 +306,7 @@ static void begin_change(void)
 	step_t = time_ms();
 	uint32_t flags = irq_save();
 	holding = true;
-	gpio_irq_enable(GPIO_IRQ, false);
+	gpio_irq_disable(GPIO_IRQ);
 	irq_restore(flags);
 }
 
@@ -319,7 +319,7 @@ static void end_change(void)
 	wake_pin_touch(mode != SLEEP);
 	if (!holding && mode != SLEEP && !round_busy) {
 		round_t = time_ms();
-		gpio_irq_enable(GPIO_IRQ, true);
+		gpio_irq_enable(GPIO_IRQ);
 	}
 	irq_restore(flags);
 	log_printf("touch: %s\n", mode == ACTIVE ? "active" : mode == IDLE ? "idle" : "asleep");
@@ -360,7 +360,8 @@ static void power_on(void)
 {
 	gpio_set(GPIO_RESET, 0);
 	gpio_config(GPIO_RESET, 0, GPIO_OUTPUT, GPIO_PULL_NONE, 2);
-	if (board->touch_pins.ldo && regulator_on(board->touch_pins.ldo, board->touch_pins.ldo_uv))
+	if (board->touch_pins.ldo &&
+	    regulator_enable(board->touch_pins.ldo, board->touch_pins.ldo_uv))
 		log_printf("touch: ldo %u on not acknowledged\n", board->touch_pins.ldo);
 	pulse_reset();
 }
@@ -394,7 +395,7 @@ static void reset_poll(void)
 		return;
 	}
 	holding = true;
-	gpio_irq_enable(GPIO_IRQ, false);
+	gpio_irq_disable(GPIO_IRQ);
 	irq_restore(flags);
 	log_printf("touch: reset %lu after %s (%u in a row, errors %lu, dropped %lu, 0xed %lu)\n",
 		   resets + 1, fault, fails, errors, dropped, esds);
@@ -515,7 +516,7 @@ static bool hx852x_init(void)
 	round_t = report_t = time_ms();
 	mode = want = ACTIVE;
 	present = true;
-	gpio_irq_enable(GPIO_IRQ, true);
+	gpio_irq_enable(GPIO_IRQ);
 	return true;
 }
 

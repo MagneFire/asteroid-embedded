@@ -62,7 +62,7 @@ static int wr(uint8_t reg, uint8_t val)
 
 static void line_on(bool on)
 {
-	gpio_irq_enable(GPIO_IRQ, on);
+	gpio_irq_set_enabled(GPIO_IRQ, on);
 	wake_pin(GPIO_IRQ, on, false);
 }
 
@@ -96,8 +96,8 @@ static void power(bool on)
 {
 	const struct board *b = board;
 	if (!on) {
-		regulator_off(b->touch_pins.ldo);
-		regulator_off(b->touch_pins.ldo_io);
+		regulator_disable(b->touch_pins.ldo);
+		regulator_disable(b->touch_pins.ldo_io);
 		/* The pads' pull-ups would feed the unpowered controller and spoil its reset. */
 		gpio_config(b->touch_pins.i2c.sda, b->touch_pins.i2c.func, GPIO_INPUT,
 			    GPIO_PULL_NONE, 2);
@@ -105,10 +105,10 @@ static void power(bool on)
 			    GPIO_PULL_NONE, 2);
 		return;
 	}
-	if (regulator_on(b->touch_pins.ldo_io, b->touch_pins.ldo_io_uv))
+	if (regulator_enable(b->touch_pins.ldo_io, b->touch_pins.ldo_io_uv))
 		log_printf("touch: ldo %u on not acknowledged\n", b->touch_pins.ldo_io);
 	wait_ms(IO_TO_ANALOG_MS);
-	if (regulator_on(b->touch_pins.ldo, b->touch_pins.ldo_uv))
+	if (regulator_enable(b->touch_pins.ldo, b->touch_pins.ldo_uv))
 		log_printf("touch: ldo %u on not acknowledged\n", b->touch_pins.ldo);
 }
 

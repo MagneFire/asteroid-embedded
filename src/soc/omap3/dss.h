@@ -6,10 +6,10 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-/* Up for a frame of this size, in low power mode; from_ulps if dss_off
+/* Up for a frame of this size, in low power mode; from_ulps if dss_disable
  * left the lanes there. */
-bool dss_on(uint32_t width, uint32_t height, bool from_ulps);
-void dss_off(bool ulps);
+bool dss_enable(uint32_t width, uint32_t height, bool from_ulps);
+void dss_disable(bool ulps);
 bool dss_is_up(void);
 void dsi_high_speed(bool on);
 /* A DCS write (the command, then its parameters) or a generic one;

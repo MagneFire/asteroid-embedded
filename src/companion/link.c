@@ -231,7 +231,7 @@ static void dn_int_irq(unsigned pin)
 static void hear(bool on)
 {
 	deaf = !on;
-	gpio_irq_enable(DN_INT, on || answer_lk);
+	gpio_irq_set_enabled(DN_INT, on || answer_lk);
 	if (on && gpio_get(DN_INT))
 		dn_rose();
 }
@@ -277,9 +277,9 @@ void link_init(void)
 	task_added = sched_add(&task);
 	ios_init(ios_event);
 	gpio_irq_config(UP_ACK, GPIO_IRQ_EDGE_RISING, up_ack_irq);
-	gpio_irq_enable(UP_ACK, true);
+	gpio_irq_enable(UP_ACK);
 	gpio_irq_config(DN_INT, GPIO_IRQ_EDGE_RISING, dn_int_irq);
-	gpio_irq_enable(DN_INT, true);
+	gpio_irq_enable(DN_INT);
 	ready = true;
 	if (gpio_get(DN_INT))
 		dn_rose();
@@ -460,7 +460,7 @@ void link_answer_lk(bool on)
 	uint32_t flags = irq_save();
 	answer_lk = on;
 	if (deaf)
-		gpio_irq_enable(DN_INT, on);
+		gpio_irq_set_enabled(DN_INT, on);
 	irq_restore(flags);
 }
 

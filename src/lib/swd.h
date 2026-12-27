@@ -67,7 +67,7 @@ int swd_run(const struct swd_link *link);
 int swd_unmask(const struct swd_link *link);
 bool swd_halted(const struct swd_link *link);
 /* Turns debug on without halting the core. */
-int swd_debug_on(const struct swd_link *link);
+int swd_debug_enable(const struct swd_link *link);
 int swd_reg_read(const struct swd_link *link, unsigned reg, uint32_t *val);
 int swd_reg_write(const struct swd_link *link, unsigned reg, uint32_t val);
 

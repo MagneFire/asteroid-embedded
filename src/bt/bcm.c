@@ -52,8 +52,8 @@ static void power(bool on)
 	gpio_set(GPIO_BT_REG_ON, 0);
 	gpio_config(GPIO_BT_REG_ON, 0, GPIO_OUTPUT, GPIO_PULL_DOWN, 2);
 	if (board->bt.ldo) {
-		int ret = on ? regulator_on(board->bt.ldo, board->bt.ldo_uv) :
-			       regulator_off(board->bt.ldo);
+		int ret = on ? regulator_enable(board->bt.ldo, board->bt.ldo_uv) :
+			       regulator_disable(board->bt.ldo);
 		if (ret)
 			log_printf("bt: l%u %s not acknowledged\n", board->bt.ldo,
 				   on ? "on" : "off");
@@ -296,7 +296,7 @@ int bt_start(const uint8_t *bdaddr, struct bt_info *info)
 	if (!host_wake_task_added)
 		host_wake_task_added = sched_add(&host_wake_task);
 	gpio_irq_config(GPIO_BT_HOST_WAKE, GPIO_IRQ_EDGE_BOTH, host_wake_irq);
-	gpio_irq_enable(GPIO_BT_HOST_WAKE, true);
+	gpio_irq_enable(GPIO_BT_HOST_WAKE);
 	wake_pin(MPM_PIN_HOST_WAKE, true, HOST_WAKE_ACTIVE);
 	return 0;
 }
@@ -308,7 +308,7 @@ void bt_stop(void)
 		return;
 	}
 	wake_pin(MPM_PIN_HOST_WAKE, false, HOST_WAKE_ACTIVE);
-	gpio_irq_enable(GPIO_BT_HOST_WAKE, false);
+	gpio_irq_disable(GPIO_BT_HOST_WAKE);
 	uart_stop(BT_UART);
 	power(false);
 	running = false;

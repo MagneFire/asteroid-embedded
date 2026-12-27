@@ -129,34 +129,35 @@ static bool ldo_kept(unsigned n)
 
 static uint8_t on_mode(uint8_t reg);
 
-int regulator_on(uint32_t id, uint32_t uv)
+int regulator_enable(uint32_t regulator, uint32_t voltage_uv)
 {
-	if (id >= REGULATOR_MAX77836_LDO(1))
-		return max77836_ldo(id - REGULATOR_MAX77836_LDO(0), true, uv);
-	if (id == REGULATOR_S2MPS14_BT_32KHZ)
+	if (regulator >= REGULATOR_MAX77836_LDO(1))
+		return max77836_ldo(regulator - REGULATOR_MAX77836_LDO(0), true, voltage_uv);
+	if (regulator == REGULATOR_S2MPS14_BT_32KHZ)
 		return ready ? update(ADDR, REG_RTC_BUF, RTC_BUF_BT, RTC_BUF_BT) : -1;
-	if (!ready || id < 1 || id > LDO_N || (id >= 10 && id <= 12))
+	if (!ready || regulator < 1 || regulator > LDO_N || (regulator >= 10 && regulator <= 12))
 		return -1;
-	uint8_t mask = LDO_EN_MASK, v = on_mode((uint8_t)(REG_L1CTRL + id - 1));
-	if (uv) {
-		uint32_t min, step = ldo_step_uv(id, &min);
-		if (uv < min || (uv - min) % step || (uv - min) / step > LDO_VSEL)
+	uint8_t mask = LDO_EN_MASK, val = on_mode((uint8_t)(REG_L1CTRL + regulator - 1));
+	if (voltage_uv) {
+		uint32_t min, step = ldo_step_uv(regulator, &min);
+		if (voltage_uv < min || (voltage_uv - min) % step ||
+		    (voltage_uv - min) / step > LDO_VSEL)
 			return -1;
 		mask |= LDO_VSEL;
-		v |= (uint8_t)((uv - min) / step);
+		val |= (uint8_t)((voltage_uv - min) / step);
 	}
-	return update(ADDR, (uint8_t)(REG_L1CTRL + id - 1), mask, v);
+	return update(ADDR, (uint8_t)(REG_L1CTRL + regulator - 1), mask, val);
 }
 
-int regulator_off(uint32_t id)
+int regulator_disable(uint32_t regulator)
 {
-	if (id >= REGULATOR_MAX77836_LDO(1))
-		return max77836_ldo(id - REGULATOR_MAX77836_LDO(0), false, 0);
-	if (id == REGULATOR_S2MPS14_BT_32KHZ)
+	if (regulator >= REGULATOR_MAX77836_LDO(1))
+		return max77836_ldo(regulator - REGULATOR_MAX77836_LDO(0), false, 0);
+	if (regulator == REGULATOR_S2MPS14_BT_32KHZ)
 		return ready ? update(ADDR, REG_RTC_BUF, RTC_BUF_BT, 0) : -1;
-	if (!ready || id < 1 || id > LDO_N || ldo_kept(id))
+	if (!ready || regulator < 1 || regulator > LDO_N || ldo_kept(regulator))
 		return -1;
-	return update(ADDR, (uint8_t)(REG_L1CTRL + id - 1), LDO_EN_MASK, 0);
+	return update(ADDR, (uint8_t)(REG_L1CTRL + regulator - 1), LDO_EN_MASK, 0);
 }
 
 bool s2mps14_cpu_supply(uint8_t *sel)
@@ -280,7 +281,7 @@ static bool alarm_line(void)
 			return false;
 		gpio_config(IRQ_PIN, 0, GPIO_INPUT, GPIO_PULL_UP, 2);
 		gpio_irq_config(IRQ_PIN, GPIO_IRQ_EDGE_FALLING, alarm_irq);
-		gpio_irq_enable(IRQ_PIN, true);
+		gpio_irq_enable(IRQ_PIN);
 		wake_pin(IRQ_PIN, true, false);
 		set_up = true;
 	}
@@ -361,7 +362,7 @@ void power_key_irq_init(void)
 		return;
 	gpio_config(pin, 0, GPIO_INPUT, GPIO_PULL_UP, 2);
 	gpio_irq_config(pin, GPIO_IRQ_EDGE_BOTH, key_irq);
-	gpio_irq_enable(pin, true);
+	gpio_irq_enable(pin);
 	wake_pin(pin, true, false);
 }
 

@@ -276,14 +276,14 @@ static void spmi_periph_irq(void)
 	sched_irq();
 	if (key || !usb) {
 		if (pon_apid >= 0)
-			spmi_irq_enable(pon_apid, false);
+			spmi_irq_disable(pon_apid);
 		key_gpio = 0;
 		key_edge_ms = time_ms();
 		key_irq = true;
 	}
 	if (usb || !key) {
 		if (usb_apid >= 0)
-			spmi_irq_enable(usb_apid, false);
+			spmi_irq_disable(usb_apid);
 		usb_irq = usb_apid >= 0;
 	}
 }
@@ -334,7 +334,7 @@ void power_key_irq_init(void)
 			continue;
 		gpio_config(gpio, 0, GPIO_INPUT, GPIO_PULL_UP, 2);
 		gpio_irq_config(gpio, GPIO_IRQ_EDGE_BOTH, key_edge);
-		gpio_irq_enable(gpio, true);
+		gpio_irq_enable(gpio);
 	}
 	key_wake_arm();
 	pon_apid = spmi_apid(0, 0x08);
@@ -349,7 +349,7 @@ void power_key_irq_init(void)
 	pmic_write(PON_INT_LATCHED_CLR, PON_KEYS);
 	pmic_write(PON_INT_EN_SET, PON_KEYS);
 	irq_attach(IRQ_SPMI_PERIPH, spmi_periph_irq);
-	spmi_irq_enable(pon_apid, true);
+	spmi_irq_enable(pon_apid);
 }
 
 bool power_take_key_irq(uint32_t *edge_ms)
@@ -363,7 +363,7 @@ bool power_take_key_irq(uint32_t *edge_ms)
 		return true;
 	spmi_irq_clear(pon_apid, spmi_irq_status(pon_apid));
 	pmic_write(PON_INT_LATCHED_CLR, PON_KEYS);
-	spmi_irq_enable(pon_apid, true);
+	spmi_irq_enable(pon_apid);
 	return true;
 }
 
@@ -729,7 +729,7 @@ void vbus_irq_init(void)
 	spmi_irq_clear(usb_apid, spmi_irq_status(usb_apid));
 	pmic_write(USB_INT_LATCHED_CLR, USB_IN);
 	pmic_write(USB_INT_EN_SET, USB_IN);
-	spmi_irq_enable(usb_apid, true);
+	spmi_irq_enable(usb_apid);
 }
 
 /* Whether the USB interrupt fired since the last call. */
@@ -740,7 +740,7 @@ bool vbus_take_irq(void)
 	usb_irq = false;
 	spmi_irq_clear(usb_apid, spmi_irq_status(usb_apid));
 	pmic_write(USB_INT_LATCHED_CLR, USB_IN);
-	spmi_irq_enable(usb_apid, true);
+	spmi_irq_enable(usb_apid);
 	return true;
 }
 

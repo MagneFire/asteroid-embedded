@@ -142,9 +142,8 @@ static void bank6_irq(void)
 
 void gpio_init(void)
 {
-	clock_enable(CM_WKUP, WKUP_GPIO1, true);
-	clock_enable(CM_PER, PER_GPIO(2) | PER_GPIO(3) | PER_GPIO(4) | PER_GPIO(5) | PER_GPIO(6),
-		     true);
+	clock_enable(CM_WKUP, WKUP_GPIO1);
+	clock_enable(CM_PER, PER_GPIO(2) | PER_GPIO(3) | PER_GPIO(4) | PER_GPIO(5) | PER_GPIO(6));
 	for (unsigned b = 0; b < ARRAY_SIZE(banks); b++) {
 		writel(0, banks[b] + GPIO_IRQENABLE1);
 		writel(~0u, banks[b] + GPIO_CLEARWKUENA);
@@ -198,10 +197,11 @@ void gpio_irq_config(unsigned n, unsigned type, void (*fn)(unsigned n))
 	irq_restore(flags);
 }
 
-void gpio_irq_enable(unsigned n, bool on)
+void gpio_irq_set_enabled(unsigned gpio, bool enabled)
 {
-	if (n < GPIO_COUNT)
-		writel(PIN(n), BANK(n) + (on ? GPIO_SETIRQENABLE1 : GPIO_CLEARIRQENABLE1));
+	if (gpio < GPIO_COUNT)
+		writel(PIN(gpio),
+		       BANK(gpio) + (enabled ? GPIO_SETIRQENABLE1 : GPIO_CLEARIRQENABLE1));
 }
 
 void gpio_irq_ack(unsigned n)

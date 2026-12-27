@@ -58,7 +58,7 @@ static void sleep_off(void)
 	writel(~0u, NVIC_ICER(0));
 	unsigned key = board->key_gpio[0];
 	for (unsigned n = 0; n < GPIO_COUNT; n++)
-		gpio_irq_enable(n, key && n == key);
+		gpio_irq_set_enabled(n, key && n == key);
 	if (key) {
 		gpio_irq_ack(key);
 		writel(BIT(IRQ_GPIO), NVIC_ICPR(0));

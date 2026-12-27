@@ -900,12 +900,12 @@ static bool hr_off_due(void)
 static void hr_side(uint32_t now)
 {
 	if (hr_on_due()) {
-		if (regulator_on(PINS.ldo, PINS.ldo_uv))
+		if (regulator_enable(PINS.ldo, PINS.ldo_uv))
 			log_printf("ssp: heart rate supply not on\n");
 		hr_powered = true;
 		hr_power_t = now;
 	} else if (hr_off_due()) {
-		regulator_off(PINS.ldo);
+		regulator_disable(PINS.ldo);
 		hr_powered = false;
 	}
 }
@@ -983,7 +983,7 @@ static void read_cal(const char *path, int16_t v[3])
 static bool ssp_init(void)
 {
 	/* Still on after a reset during a measurement. */
-	regulator_off(PINS.ldo);
+	regulator_disable(PINS.ldo);
 	gpio_set(PINS.reset, 0);
 	gpio_config(PINS.reset, 0, GPIO_OUTPUT, GPIO_PULL_NONE, 2);
 	gpio_set(PINS.dn_int, 1);
@@ -1005,7 +1005,7 @@ static bool ssp_init(void)
 	told = told_nothing;
 	reset_low(now);
 	gpio_irq_config(PINS.up_int, GPIO_IRQ_EDGE_FALLING, up_int_irq);
-	gpio_irq_enable(PINS.up_int, true);
+	gpio_irq_enable(PINS.up_int);
 	if (PINS.mpm)
 		wake_pin(PINS.mpm, true, false);
 	task.name = "ssp";
@@ -1163,7 +1163,7 @@ static int ssp_option(const char *name, uint32_t v)
 
 static void ssp_power_off(void)
 {
-	regulator_off(PINS.ldo);
+	regulator_disable(PINS.ldo);
 	if (!started || hub_state != H_READY)
 		return;
 	uint32_t t0 = time_ms();

@@ -254,7 +254,7 @@ bool display_init(void)
 			gpio_config(board->panel.enable_gpio[i], 0, GPIO_OUTPUT, GPIO_PULL_NONE, 2);
 		}
 	if (board->panel.io_ldo && main_panel() &&
-	    regulator_on(board->panel.io_ldo, board->panel.io_uv))
+	    regulator_enable(board->panel.io_ldo, board->panel.io_uv))
 		log_printf("display: l%u on not acknowledged\n", board->panel.io_ldo);
 	if (panel_switched()) {
 		gpio_set(board->panel.reset_gpio, 1);
@@ -692,10 +692,10 @@ static void panel_power(bool on)
 		gpio_set(board->panel.bias_gpio, 0);
 		delay_ms(2);
 		if (board->panel.io_ldo)
-			regulator_off(board->panel.io_ldo);
+			regulator_disable(board->panel.io_ldo);
 	} else {
 		if (board->panel.io_ldo)
-			regulator_on(board->panel.io_ldo, board->panel.io_uv);
+			regulator_enable(board->panel.io_ldo, board->panel.io_uv);
 		delay_ms(1);
 		gpio_set(board->panel.bias_gpio, 1);
 		bias(true);

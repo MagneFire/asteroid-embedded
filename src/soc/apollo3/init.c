@@ -209,12 +209,12 @@ void pmic_write(uint32_t addr, uint8_t val)
 {
 }
 
-int regulator_on(uint32_t id, uint32_t uv)
+int regulator_enable(uint32_t regulator, uint32_t voltage_uv)
 {
 	return -1;
 }
 
-int regulator_off(uint32_t id)
+int regulator_disable(uint32_t regulator)
 {
 	return -1;
 }

@@ -94,7 +94,7 @@ static void rearm(void)
 	wake_pin_touch(true);
 	round_busy = false;
 	round_t = time_ms();
-	gpio_irq_enable(GPIO_IRQ, true);
+	gpio_irq_enable(GPIO_IRQ);
 }
 
 static int scale(unsigned v, unsigned size)
@@ -152,7 +152,7 @@ static void report_done(int err, void *ctx)
 /* Called with interrupts masked. */
 static void start_round(void)
 {
-	gpio_irq_enable(GPIO_IRQ, false);
+	gpio_irq_disable(GPIO_IRQ);
 	gpio_irq_ack(GPIO_IRQ);
 	round_busy = true;
 	round_t = time_ms();
@@ -208,7 +208,7 @@ static void fts_asleep(bool on, bool wakes)
 	if (on)
 		release();
 	if (on && !wakes && !round_busy) {
-		gpio_irq_enable(GPIO_IRQ, false);
+		gpio_irq_disable(GPIO_IRQ);
 		mute();
 	} else if (!on && muted) {
 		rearm();
@@ -274,10 +274,11 @@ static void fts_stats(uint32_t *att, uint32_t *err)
  * the chip answers about 200 ms later. */
 static void power_on(void)
 {
-	if (board->touch_pins.ldo && regulator_on(board->touch_pins.ldo, board->touch_pins.ldo_uv))
+	if (board->touch_pins.ldo &&
+	    regulator_enable(board->touch_pins.ldo, board->touch_pins.ldo_uv))
 		log_printf("touch: ldo %u on not acknowledged\n", board->touch_pins.ldo);
 	if (board->touch_pins.ldo_io &&
-	    regulator_on(board->touch_pins.ldo_io, board->touch_pins.ldo_io_uv))
+	    regulator_enable(board->touch_pins.ldo_io, board->touch_pins.ldo_io_uv))
 		log_printf("touch: ldo %u on not acknowledged\n", board->touch_pins.ldo_io);
 	if (GPIO_POWER) {
 		gpio_set(GPIO_POWER, 1);
@@ -329,7 +330,7 @@ static bool fts_init(void)
 	gpio_irq_config(GPIO_IRQ, GPIO_IRQ_EDGE_FALLING, attention);
 	round_t = report_t = time_ms();
 	present = true;
-	gpio_irq_enable(GPIO_IRQ, true);
+	gpio_irq_enable(GPIO_IRQ);
 	return true;
 }
 

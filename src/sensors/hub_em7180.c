@@ -592,13 +592,13 @@ static void configure(void)
 	read_t = time_ms();
 	state = S_READY;
 	pending = true;
-	gpio_irq_enable(GPIO_IRQ, true);
+	gpio_irq_enable(GPIO_IRQ);
 }
 
 static void restart(const char *why, unsigned v)
 {
 	log_printf("hub: %s %02x, restarting\n", why, v);
-	gpio_irq_enable(GPIO_IRQ, false);
+	gpio_irq_disable(GPIO_IRQ);
 	state = S_FAILED;
 	if (++restarts > RESTARTS || !boot()) {
 		log_printf("hub: given up after %u restarts\n", restarts);
@@ -610,7 +610,7 @@ static void restart(const char *why, unsigned v)
 static bool em7180_init(void)
 {
 	if (board->hub_pins.ldo)
-		regulator_on(board->hub_pins.ldo, board->hub_pins.ldo_uv);
+		regulator_enable(board->hub_pins.ldo, board->hub_pins.ldo_uv);
 	gpio_config(GPIO_IRQ, 0, GPIO_INPUT, GPIO_PULL_DOWN, 2);
 	int ret = i2c_init(BUS, board->hub_pins.i2c.sda, board->hub_pins.i2c.scl,
 			   board->hub_pins.i2c.func, BUS_HZ);

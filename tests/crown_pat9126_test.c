@@ -85,10 +85,11 @@ const char *boot_arg(const char *key)
 	return ots;
 }
 
-int regulator_on(uint32_t id, uint32_t uv)
+int regulator_enable(uint32_t regulator, uint32_t voltage_uv)
 {
-	CHECK((id == 14 || id == 16) ? uv == 1800000 : id == 18 && uv == 3300000);
-	ldos_on |= 1u << id;
+	CHECK((regulator == 14 || regulator == 16) ? voltage_uv == 1800000 :
+						     regulator == 18 && voltage_uv == 3300000);
+	ldos_on |= 1u << regulator;
 	return 0;
 }
 
@@ -102,11 +103,11 @@ void gpio_irq_config(unsigned n, unsigned type, void (*fn)(unsigned n))
 	CHECK(n == 27 && type == GPIO_IRQ_LEVEL_LOW && fn == motion);
 }
 
-void gpio_irq_enable(unsigned n, bool on)
+void gpio_irq_set_enabled(unsigned gpio, bool enabled)
 {
-	irq_on = on;
-	if (on && line_low)
-		motion(n);
+	irq_on = enabled;
+	if (enabled && line_low)
+		motion(gpio);
 }
 
 void gpio_irq_ack(unsigned n)
@@ -207,14 +208,14 @@ int main(void)
 	turn(100, 0);
 	turn(-30, 0);
 	turn(7, 0);
-	gpio_irq_enable(PINS.irq, true);
+	gpio_irq_enable(PINS.irq);
 	CHECK(pat9126_poll() == 77);
 	CHECK(regs[0][REG_MOTION] == 0 && !line_low);
 
 	irq_on = false;
 	for (int i = 0; i < 10; i++)
 		turn(1, 0);
-	gpio_irq_enable(PINS.irq, true);
+	gpio_irq_enable(PINS.irq);
 	CHECK(pat9126_poll() == MOTION_READS_MAX);
 	CHECK(pending);
 	CHECK(pat9126_poll() == 2);

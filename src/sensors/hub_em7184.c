@@ -408,7 +408,7 @@ static void chain_end(int err)
 	check_due = true;
 	busy = false;
 	if (!claimed)
-		gpio_irq_enable(GPIO_IRQ, true);
+		gpio_irq_enable(GPIO_IRQ);
 }
 
 static void piece_done(int err, void *ctx);
@@ -479,7 +479,7 @@ static void chain_start(void)
 	static const uint8_t reg = REG_WAKE_SRC;
 	busy = true;
 	chains++;
-	gpio_irq_enable(GPIO_IRQ, false);
+	gpio_irq_disable(GPIO_IRQ);
 	gpio_irq_ack(GPIO_IRQ);
 	if (i2c_start(BUS, ADDR, &reg, 1, &wake_buf, 1, wake_done, NULL))
 		chain_end(-1);
@@ -489,7 +489,7 @@ static void pin_irq(unsigned pin)
 {
 	irqs++;
 	if (busy)
-		gpio_irq_enable(GPIO_IRQ, false);
+		gpio_irq_disable(GPIO_IRQ);
 	else
 		chain_start();
 }
@@ -499,7 +499,7 @@ static void pin_irq(unsigned pin)
 static void claim(void)
 {
 	claimed = true;
-	gpio_irq_enable(GPIO_IRQ, false);
+	gpio_irq_disable(GPIO_IRQ);
 	while (busy) {
 		i2c_poll(BUS);
 		wdt_feed();
@@ -510,7 +510,7 @@ static void release(void)
 {
 	claimed = false;
 	if (state == S_READY)
-		gpio_irq_enable(GPIO_IRQ, true);
+		gpio_irq_enable(GPIO_IRQ);
 }
 
 /* CRC-32 (MSB first, polynomial 0x04c11db7, no final xor) of the image
@@ -647,14 +647,14 @@ static void configure(void)
 	ap_suspended = false;
 	check_due = false;
 	enter(S_READY);
-	gpio_irq_enable(GPIO_IRQ, true);
+	gpio_irq_enable(GPIO_IRQ);
 	kick = true;
 }
 
 static void restart(const char *why, unsigned v)
 {
 	log_printf("hub: %s %02x, restarting\n", why, v);
-	gpio_irq_enable(GPIO_IRQ, false);
+	gpio_irq_disable(GPIO_IRQ);
 	wake_pin(MPM_PIN_IRQ, false, true);
 	enter(S_FAILED);
 	if (++restarts > RESTARTS || !boot()) {

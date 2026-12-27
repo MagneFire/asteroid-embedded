@@ -99,7 +99,7 @@ static bool start_up(void)
 
 static void motion(unsigned pin)
 {
-	gpio_irq_enable(PINS.irq, false);
+	gpio_irq_disable(PINS.irq);
 	irqs++;
 	pending = true;
 }
@@ -109,7 +109,7 @@ static bool paj9124_init(void)
 	gpio_set(PINS.cs, 1);
 	gpio_config(PINS.cs, 0, GPIO_OUTPUT, GPIO_PULL_NONE, 2);
 	gpio_config(PINS.irq, 0, GPIO_INPUT, GPIO_PULL_UP, 2);
-	if (regulator_on(PINS.vdd_ldo, PINS.vdd_uv))
+	if (regulator_enable(PINS.vdd_ldo, PINS.vdd_uv))
 		log_printf("crown: l%u on not acknowledged\n", PINS.vdd_ldo);
 	delay_ms(VDD_MS);
 	const uint8_t pins[3] = { PINS.mosi, PINS.miso, PINS.clk };
@@ -129,11 +129,11 @@ static bool paj9124_init(void)
 		log_printf("crown: paj9124u1 start-up writes failed\n");
 		return false;
 	}
-	if (regulator_on(PINS.vld_ldo, PINS.vld_uv))
+	if (regulator_enable(PINS.vld_ldo, PINS.vld_uv))
 		log_printf("crown: l%u on not acknowledged\n", PINS.vld_ldo);
 	ready = true;
 	gpio_irq_config(PINS.irq, GPIO_IRQ_LEVEL_LOW, motion);
-	gpio_irq_enable(PINS.irq, true);
+	gpio_irq_enable(PINS.irq);
 	log_printf("crown: paj9124u1\n");
 	return true;
 }
@@ -153,7 +153,7 @@ static int32_t paj9124_poll(void)
 	int32_t c = counts;
 	counts = 0;
 	gpio_irq_ack(PINS.irq);
-	gpio_irq_enable(PINS.irq, !asleep);
+	gpio_irq_set_enabled(PINS.irq, !asleep);
 	return asleep ? 0 : c;
 }
 
@@ -170,13 +170,13 @@ static void paj9124_asleep(bool on)
 	if (!ready || on == asleep)
 		return;
 	asleep = on;
-	gpio_irq_enable(PINS.irq, false);
+	gpio_irq_disable(PINS.irq);
 	config_low_power(on);
 	pending = false;
 	counts = 0;
 	if (!on) {
 		gpio_irq_ack(PINS.irq);
-		gpio_irq_enable(PINS.irq, true);
+		gpio_irq_enable(PINS.irq);
 	}
 }
 

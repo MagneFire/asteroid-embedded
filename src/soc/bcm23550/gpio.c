@@ -189,16 +189,16 @@ void gpio_irq_config(unsigned n, unsigned type, void (*fn)(unsigned n))
 	irq_restore(flags);
 }
 
-void gpio_irq_enable(unsigned n, bool on)
+void gpio_irq_set_enabled(unsigned gpio, bool enabled)
 {
-	if (n >= GPIO_COUNT)
+	if (gpio >= GPIO_COUNT)
 		return;
-	if (on) {
-		writel(PIN(n), IMRC(BANK(n)));
+	if (enabled) {
+		writel(PIN(gpio), IMRC(BANK(gpio)));
 		return;
 	}
 	uint32_t flags = irq_save();
-	writel(readl(IMR(BANK(n))) | PIN(n), IMR(BANK(n)));
+	writel(readl(IMR(BANK(gpio))) | PIN(gpio), IMR(BANK(gpio)));
 	irq_restore(flags);
 }
 

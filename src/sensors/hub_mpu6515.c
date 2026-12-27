@@ -176,7 +176,7 @@ static void axes(const uint8_t *raw, int16_t v[3])
 static void pin_irq(unsigned pin)
 {
 	irqs++;
-	gpio_irq_enable(GPIO_IRQ, false);
+	gpio_irq_disable(GPIO_IRQ);
 	pending = true;
 }
 
@@ -190,9 +190,9 @@ static void irq_on(bool on)
 	if (on) {
 		gpio_irq_ack(GPIO_IRQ);
 		wake_pin(MPM_PIN_IRQ, true, true);
-		gpio_irq_enable(GPIO_IRQ, true);
+		gpio_irq_enable(GPIO_IRQ);
 	} else {
-		gpio_irq_enable(GPIO_IRQ, false);
+		gpio_irq_disable(GPIO_IRQ);
 		wake_pin(MPM_PIN_IRQ, false, true);
 	}
 }
@@ -374,7 +374,7 @@ static bool drain_run(uint32_t now)
 
 static bool mpu_init(void)
 {
-	if (board->hub_pins.ldo && regulator_on(board->hub_pins.ldo, board->hub_pins.ldo_uv))
+	if (board->hub_pins.ldo && regulator_enable(board->hub_pins.ldo, board->hub_pins.ldo_uv))
 		log_printf("motion: l%u on not acknowledged\n", board->hub_pins.ldo);
 	gpio_config(GPIO_IRQ, 0, GPIO_INPUT, GPIO_PULL_DOWN, 2);
 	if (i2c_init(BUS, board->hub_pins.i2c.sda, board->hub_pins.i2c.scl,
@@ -573,7 +573,7 @@ static void mpu_poll(void)
 		}
 		if (armed) {
 			gpio_irq_ack(GPIO_IRQ);
-			gpio_irq_enable(GPIO_IRQ, true);
+			gpio_irq_enable(GPIO_IRQ);
 		}
 	}
 	if (mode == M_STREAM)

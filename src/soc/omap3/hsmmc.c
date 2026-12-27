@@ -132,7 +132,7 @@ int emmc_host_clock(uint32_t hz, uint32_t *actual)
 
 int emmc_host_init(struct emmc_info *card)
 {
-	clock_enable(CM_CORE, CORE_MMC2, true);
+	clock_enable(CM_CORE, CORE_MMC2);
 	writel(SYSCONFIG_RESET, MMC_SYSCONFIG);
 	if (!wait_for(MMC_SYSSTATUS, 1, 1, 100000)) {
 		log_printf("emmc: host stays in reset\n");
@@ -258,10 +258,10 @@ int emmc_host_rest(bool on)
 {
 	if (on) {
 		writel(readl(MMC_SYSCTL) & ~SYSCTL_CEN, MMC_SYSCTL);
-		clock_enable(CM_CORE, CORE_MMC2, false);
+		clock_disable(CM_CORE, CORE_MMC2);
 		return 0;
 	}
-	clock_enable(CM_CORE, CORE_MMC2, true);
+	clock_enable(CM_CORE, CORE_MMC2);
 	if (readl(MMC_HCTL) & HCTL_SDBP) {
 		writel(readl(MMC_SYSCTL) | SYSCTL_CEN, MMC_SYSCTL);
 		return 0;

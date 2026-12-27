@@ -143,9 +143,14 @@ int spmi_apid(uint32_t sid, uint32_t periph)
 	return -1;
 }
 
-void spmi_irq_enable(int apid, bool on)
+void spmi_irq_enable(int apid)
 {
-	writel(on, SPMI_ACC_ENABLE(apid));
+	writel(1, SPMI_ACC_ENABLE(apid));
+}
+
+void spmi_irq_disable(int apid)
+{
+	writel(0, SPMI_ACC_ENABLE(apid));
 }
 
 uint32_t spmi_irq_status(int apid)

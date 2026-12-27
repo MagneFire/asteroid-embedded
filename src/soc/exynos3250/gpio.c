@@ -284,13 +284,13 @@ void gpio_irq_config(unsigned n, unsigned type, void (*fn)(unsigned n))
 	irq_restore(flags);
 }
 
-void gpio_irq_enable(unsigned n, bool on)
+void gpio_irq_set_enabled(unsigned gpio, bool enabled)
 {
-	const struct bank *b = bank_of(n);
-	if (!b || b->eint == NO_EINT)
+	const struct bank *bank = bank_of(gpio);
+	if (!bank || bank->eint == NO_EINT)
 		return;
 	uint32_t flags = irq_save();
-	field(EMSK(b), n % 8, 1, on ? 0 : 1);
+	field(EMSK(bank), gpio % 8, 1, enabled ? 0 : 1);
 	irq_restore(flags);
 }
 

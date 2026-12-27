@@ -179,7 +179,7 @@ static int reg_write(uint8_t bank, uint8_t offset, const uint8_t *data, unsigned
 
 static void wake_line(unsigned pin)
 {
-	gpio_irq_enable(GPIO_WAKE, false);
+	gpio_irq_disable(GPIO_WAKE);
 	gpio_irq_ack(GPIO_WAKE);
 	wake_pending = true;
 }
@@ -209,7 +209,7 @@ static bool m4_init(void)
 	/* The hub's firmware crashes when it starts the heart rate sensor
 	 * if this was off when it started. */
 	if (board->hub_pins.ldo)
-		regulator_on(board->hub_pins.ldo, board->hub_pins.ldo_uv);
+		regulator_enable(board->hub_pins.ldo, board->hub_pins.ldo_uv);
 	if (board->hub_pins.hold_low) {
 		gpio_set(board->hub_pins.hold_low, 0);
 		gpio_config(board->hub_pins.hold_low, 0, GPIO_OUTPUT, GPIO_PULL_NONE, 2);
@@ -353,7 +353,7 @@ static void started(void)
 	write_tilt(time_ms());
 	accel_set = light_on = false;
 	gpio_irq_config(GPIO_WAKE, GPIO_IRQ_LEVEL_HIGH, wake_line);
-	gpio_irq_enable(GPIO_WAKE, true);
+	gpio_irq_enable(GPIO_WAKE);
 	log_printf("hub: m4 firmware %04x up\n", version);
 }
 
@@ -502,7 +502,7 @@ static void restart(uint32_t now, const char *why)
 	log_printf("hub: m4 %s, restarting it\n", why);
 	restarts++;
 	restart_t = now;
-	gpio_irq_enable(GPIO_WAKE, false);
+	gpio_irq_disable(GPIO_WAKE);
 	wake_pending = wake_retry = false;
 	passive = (struct m4_passive){ 0 };
 	steps_base = steps;
@@ -541,7 +541,7 @@ static void m4_poll(void)
 	read_passive(now);
 	if (wake_retry && now - wake_retry_t >= RETRY_MS) {
 		wake_retry = false;
-		gpio_irq_enable(GPIO_WAKE, true);
+		gpio_irq_enable(GPIO_WAKE);
 	}
 	if (!wake_pending)
 		return;
@@ -572,7 +572,7 @@ static void m4_poll(void)
 		if (!ret && m4_is_tilt(status, g[0], (int8_t)g[2]))
 			tilt = true;
 	}
-	gpio_irq_enable(GPIO_WAKE, true);
+	gpio_irq_enable(GPIO_WAKE);
 }
 
 static bool m4_tilt_set_enabled(bool enabled)

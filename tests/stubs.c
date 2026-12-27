@@ -220,12 +220,12 @@ void gpio_set(unsigned n, unsigned v)
 {
 }
 
-int regulator_on(uint32_t id, uint32_t uv)
+int regulator_enable(uint32_t regulator, uint32_t voltage_uv)
 {
 	return 0;
 }
 
-int regulator_off(uint32_t id)
+int regulator_disable(uint32_t regulator)
 {
 	return 0;
 }

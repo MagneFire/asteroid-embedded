@@ -279,7 +279,7 @@ static void supplies(bool on)
 		gpio_set(b->panel.mem_gpio, 0);
 		gpio_set(b->panel.vio_gpio, 1);
 		gpio_set(b->panel.bridge_supply, 0);
-		regulator_off(b->panel.io_ldo);
+		regulator_disable(b->panel.io_ldo);
 		return;
 	}
 	gpio_set(b->panel.reset_gpio, 0);
@@ -289,7 +289,7 @@ static void supplies(bool on)
 	gpio_config(b->panel.mem_gpio, 0, GPIO_OUTPUT, GPIO_PULL_NONE, 2);
 	gpio_set(b->panel.bridge_supply, 1);
 	gpio_config(b->panel.bridge_supply, 0, GPIO_OUTPUT, GPIO_PULL_NONE, 2);
-	if (regulator_on(b->panel.io_ldo, b->panel.io_uv))
+	if (regulator_enable(b->panel.io_ldo, b->panel.io_uv))
 		log_printf("display: panel supply not on\n");
 	/* The clock first and a wait: what leaks from it charges the 1.8 V
 	 * side, which otherwise dips when its switch closes and resets
@@ -318,7 +318,7 @@ static void supplies_keep(void)
 		gpio_set(pin, 1);
 		gpio_config(pin, 0, GPIO_OUTPUT, GPIO_PULL_NONE, 2);
 	}
-	regulator_on(b->panel.io_ldo, b->panel.io_uv);
+	regulator_enable(b->panel.io_ldo, b->panel.io_uv);
 	periph_clock(true);
 	gpio_set(b->panel.vio_gpio, 0);
 	gpio_config(b->panel.vio_gpio, 0, GPIO_OUTPUT, GPIO_PULL_NONE, 2);
@@ -360,7 +360,7 @@ static bool start(bool keep)
 	else
 		supplies(true);
 	for (unsigned attempt = 1; attempt <= INIT_TRIES; attempt++) {
-		if (!dss_on(WIDTH, PANEL_HEIGHT, false))
+		if (!dss_enable(WIDTH, PANEL_HEIGHT, false))
 			break;
 		bool ok;
 		if (keep) {
@@ -371,7 +371,7 @@ static bool start(bool keep)
 			} else {
 				log_printf("display: the bootloader's picture is not kept\n");
 				keep = false;
-				dss_off(false);
+				dss_disable(false);
 				supplies(true);
 				continue;
 			}
@@ -402,7 +402,7 @@ static bool start(bool keep)
 			return true;
 		}
 		log_printf("display: start-up failed, attempt %u\n", attempt);
-		dss_off(false);
+		dss_disable(false);
 	}
 	supplies(false);
 	return false;
@@ -449,7 +449,7 @@ static void stop(void)
 	delay_ms(20);
 	dsi_write(true, power_cut, sizeof power_cut, false);
 	delay_ms(5);
-	dss_off(false);
+	dss_disable(false);
 	supplies(false);
 	panel_on = mode_check = false;
 }
@@ -486,7 +486,7 @@ bool display_rest(void)
 		return true;
 	frame_wait();
 	dsi_write(false, (const uint8_t[]){ DCS_TEAR_OFF }, 1, true);
-	dss_off(true);
+	dss_disable(true);
 	resting = true;
 	return true;
 }
@@ -495,7 +495,7 @@ void display_active(void)
 {
 	if (!resting || !panel_on)
 		return;
-	if (!dss_on(WIDTH, PANEL_HEIGHT, true))
+	if (!dss_enable(WIDTH, PANEL_HEIGHT, true))
 		reboot_fatal("display: link stays down");
 	dsi_high_speed(true);
 	dsi_write(false, (const uint8_t[]){ DCS_TEAR_ON, 0 }, 2, true);

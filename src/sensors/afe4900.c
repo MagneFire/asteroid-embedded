@@ -247,14 +247,14 @@ static void power_up(void)
 	delay_ms(10);
 	gpio_config(P.irq, 0, GPIO_INPUT, GPIO_PULL_NONE, 2);
 	gpio_irq_config(P.irq, GPIO_IRQ_EDGE_RISING, line_up);
-	gpio_irq_enable(P.irq, true);
+	gpio_irq_enable(P.irq);
 }
 
 /* No register is written: the chip loses reset, then its supply. The
  * pads are left as at boot. */
 static void power_down(void)
 {
-	gpio_irq_enable(P.irq, false);
+	gpio_irq_disable(P.irq);
 	gpio_set(P.reset, 0);
 	delay_ms(2);
 	gpio_set(P.power, 0);

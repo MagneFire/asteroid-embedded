@@ -150,8 +150,8 @@ static bool phy_rails(bool on)
 	for (unsigned i = 0; i < 2; i++) {
 		if (phy_rail_off[i] == !on)
 			continue;
-		if (regulator_on(rail[i].id, rail[i].voltage_uv) ||
-		    (!on && regulator_off(rail[i].id)))
+		if (regulator_enable(rail[i].id, rail[i].voltage_uv) ||
+		    (!on && regulator_disable(rail[i].id)))
 			ok = false;
 		else
 			phy_rail_off[i] = !on;
@@ -221,7 +221,7 @@ bool usb_port_rest(void)
 		 * on again whatever the RPM took. */
 		if (cut) {
 			l16_off = true;
-			bool l16_acked = !regulator_off(L16);
+			bool l16_acked = !regulator_disable(L16);
 			if (!siddq_set || !l16_acked)
 				log_printf("usb: siddq %s, l16 off %s\n",
 					   siddq_set ? "set" : "not set",
@@ -247,7 +247,7 @@ const char *usb_port_restore(void)
 	if (!phy_rails(true))
 		return "phy supplies";
 	if (l16_off) {
-		if (regulator_on(L16, L16_UV))
+		if (regulator_enable(L16, L16_UV))
 			return "phy 3.3 V supply";
 		l16_off = false;
 		delay_ms(1);

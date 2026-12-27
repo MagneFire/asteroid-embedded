@@ -64,7 +64,7 @@ void vbus_irq_init(void)
 {
 	gpio_config(PHY.vbus, 0, GPIO_INPUT, GPIO_PULL_NONE, 2);
 	gpio_irq_config(PHY.vbus, GPIO_IRQ_EDGE_RISING, vbus_edge);
-	gpio_irq_enable(PHY.vbus, true);
+	gpio_irq_enable(PHY.vbus);
 }
 
 bool vbus_take_irq(void)
@@ -105,7 +105,7 @@ static void core_quiet(void)
 
 const char *usb_port_restore(void)
 {
-	clock_enable(CM_CORE, CORE_HSOTGUSB, true);
+	clock_enable(CM_CORE, CORE_HSOTGUSB);
 	phy_power(true);
 	writel(SYSCONFIG_RESET, OTG_SYSCONFIG);
 	uint32_t t0 = time_ms();
@@ -134,7 +134,7 @@ const char *usb_port_restore(void)
  * it go before the firmware's device comes. */
 bool usb_port_init(void)
 {
-	clock_enable(CM_CORE, CORE_HSOTGUSB, true);
+	clock_enable(CM_CORE, CORE_HSOTGUSB);
 	if (phy_on || gpio_get(PHY.resetn))
 		wb(rb(MUSB_POWER) & (uint8_t)~POWER_SOFTCONN, MUSB_POWER);
 	const char *fail = usb_port_restore();
@@ -163,7 +163,7 @@ bool usb_port_rest(void)
 	core_quiet();
 	phy_power(false);
 	writel(SYSCONFIG_REST, OTG_SYSCONFIG);
-	clock_enable(CM_CORE, CORE_HSOTGUSB, false);
+	clock_disable(CM_CORE, CORE_HSOTGUSB);
 	resting = true;
 	return true;
 }

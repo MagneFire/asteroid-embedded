@@ -256,16 +256,28 @@ static bool cio_power(unsigned state)
 	return true;
 }
 
-static bool if_enable(bool on)
+static bool if_enable(void)
 {
-	set_bits(DSI_CTRL, CTRL_IF_EN, on ? CTRL_IF_EN : 0);
-	return wait_bits(DSI_CTRL, CTRL_IF_EN, on ? CTRL_IF_EN : 0, 100000);
+	set_bits(DSI_CTRL, CTRL_IF_EN, CTRL_IF_EN);
+	return wait_bits(DSI_CTRL, CTRL_IF_EN, CTRL_IF_EN, 100000);
 }
 
-static bool vc_enable(unsigned n, bool on)
+static bool if_disable(void)
 {
-	set_bits(DSI_VC_CTRL(n), VC_EN, on ? VC_EN : 0);
-	return wait_bits(DSI_VC_CTRL(n), VC_EN, on ? VC_EN : 0, 100000);
+	set_bits(DSI_CTRL, CTRL_IF_EN, 0);
+	return wait_bits(DSI_CTRL, CTRL_IF_EN, 0, 100000);
+}
+
+static bool vc_enable(unsigned channel)
+{
+	set_bits(DSI_VC_CTRL(channel), VC_EN, VC_EN);
+	return wait_bits(DSI_VC_CTRL(channel), VC_EN, VC_EN, 100000);
+}
+
+static bool vc_disable(unsigned channel)
+{
+	set_bits(DSI_VC_CTRL(channel), VC_EN, 0);
+	return wait_bits(DSI_VC_CTRL(channel), VC_EN, 0, 100000);
 }
 
 static bool force_stop(void)
@@ -293,8 +305,8 @@ static bool cio_on(bool from_ulps)
 		  step(wait_bits(DSI_CIO_CFG1, CIO_RESET_DONE, CIO_RESET_DONE, 500000),
 		       "lanes stay in reset");
 	if (ok) {
-		if_enable(true);
-		if_enable(false);
+		if_enable();
+		if_disable();
 		set_bits(DSI_CLK_CTRL, CLK_LP_ENABLE, CLK_LP_ENABLE);
 		ok = step(wait_bits(DSI_PHY_CFG5, PHY_ESC_RESET_DONE, PHY_ESC_RESET_DONE, 100000),
 			  "no escape clock on the lanes");
@@ -331,9 +343,9 @@ static bool protocol_on(void)
 		writel(0x20800180, DSI_VC_CTRL(n));
 	high_speed = source_vp = false;
 	for (unsigned n = 0; n < 4; n++)
-		if (!vc_enable(n, true))
+		if (!vc_enable(n))
 			return step(false, "channel not enabled");
-	return step(if_enable(true), "interface not enabled") &&
+	return step(if_enable(), "interface not enabled") &&
 	       step(force_stop(), "lanes not stopped");
 }
 
@@ -380,7 +392,7 @@ void dss_frame_sleep(void)
 	irq_restore(flags);
 }
 
-bool dss_on(uint32_t width, uint32_t height, bool from_ulps)
+bool dss_enable(uint32_t width, uint32_t height, bool from_ulps)
 {
 	static bool attached;
 	if (!attached) {
@@ -416,12 +428,12 @@ bool dss_on(uint32_t width, uint32_t height, bool from_ulps)
 }
 
 /* The lanes to their ultra low power state, where the panel's side
- * stays until dss_on brings them back. */
+ * stays until dss_enable brings them back. */
 static void ulps_enter(void)
 {
 	force_stop();
 	for (unsigned n = 0; n < 4; n++)
-		vc_enable(n, false);
+		vc_disable(n);
 	if (readl(DSI_CIO_CFG2) & (BIT(16) | BIT(17))) {
 		log_printf("dss: lanes busy, not entering ULPS\n");
 		return;
@@ -433,10 +445,10 @@ static void ulps_enter(void)
 		log_printf("dss: lanes did not reach ULPS, cio %08lx\n", readl(DSI_CIO_IRQSTATUS));
 	set_bits(DSI_CIO_CFG2, 0x1fu << 5, 0);
 	cio_power(2);
-	if_enable(false);
+	if_disable();
 }
 
-void dss_off(bool ulps)
+void dss_disable(bool ulps)
 {
 	irq_mask(IRQ_DSS);
 	if (!(readl(CM_DSS_ICLKEN) & 1))
@@ -444,7 +456,7 @@ void dss_off(bool ulps)
 	set_bits(DSS_CONTROL, DISPC_FROM_PLL, 0);
 	if (ulps && up)
 		ulps_enter();
-	if_enable(false);
+	if_disable();
 	set_bits(DSS_CONTROL, DSI_FROM_PLL, 0);
 	cio_power(0);
 	set_bits(DSI_CLK_CTRL, CLK_CIO_GATE, 0);
@@ -471,12 +483,11 @@ static bool source(bool vp)
 {
 	if (vp == source_vp)
 		return true;
-	if (!channel_idle() || !vc_enable(0, false) ||
-	    !wait_bits(DSI_VC_CTRL(0), VC_BUSY, 0, 100000))
+	if (!channel_idle() || !vc_disable(0) || !wait_bits(DSI_VC_CTRL(0), VC_BUSY, 0, 100000))
 		return false;
 	set_bits(DSI_VC_CTRL(0), VC_SOURCE_VP, vp ? VC_SOURCE_VP : 0);
 	source_vp = vp;
-	return vc_enable(0, true);
+	return vc_enable(0);
 }
 
 void dsi_high_speed(bool on)
@@ -484,11 +495,11 @@ void dsi_high_speed(bool on)
 	if (!up || on == high_speed)
 		return;
 	channel_idle();
-	vc_enable(0, false);
-	if_enable(false);
+	vc_disable(0);
+	if_disable();
 	set_bits(DSI_VC_CTRL(0), VC_HIGH_SPEED, on ? VC_HIGH_SPEED : 0);
-	vc_enable(0, true);
-	if_enable(true);
+	vc_enable(0);
+	if_enable();
 	force_stop();
 	high_speed = on;
 }
@@ -656,9 +667,9 @@ void dss_frame_abort(void)
 		   readl(DSI_VC_IRQSTATUS));
 	irq_mask(IRQ_DSS);
 	set_bits(DISPC_CONTROL, DISPC_LCDENABLE, 0);
-	vc_enable(0, false);
+	vc_disable(0);
 	writel(0, DSI_VC_TE);
-	vc_enable(0, true);
+	vc_enable(0);
 	writel(~0u, DISPC_IRQSTATUS);
 	writel(~0u, DSI_IRQSTATUS);
 	writel(DISPC_SYSCONFIG_IDLE, DISPC_SYSCONFIG);

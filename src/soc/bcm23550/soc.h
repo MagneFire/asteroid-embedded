@@ -222,7 +222,7 @@ void secondary_park(void);
 extern volatile uint32_t secondary_parked[16], secondary_ctl[16];
 uint32_t sec_call(uint32_t service, uint32_t *exit_code);
 
-/* The ids regulator_on takes. */
+/* The ids regulator_enable takes. */
 enum bcmpmu_reg_id {
 	PMU_REG_CAM1 = 1,
 	PMU_REG_CAM2,

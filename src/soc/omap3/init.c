@@ -21,7 +21,7 @@ void soc_init(void)
 	/* The 96 and 48 MHz clocks of the buses, which a kernel that ran
 	 * before may have switched off at their source. */
 	writel(readl(CM_CCR + CM_CLKEN_PLL) & ~CM_PWRDN_96M, CM_CCR + CM_CLKEN_PLL);
-	clock_enable(CM_WKUP, WKUP_32KSYNC | WKUP_WDT2, true);
+	clock_enable(CM_WKUP, WKUP_32KSYNC | WKUP_WDT2);
 	timer_init();
 	gpio_init();
 }

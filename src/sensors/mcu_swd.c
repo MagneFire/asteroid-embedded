@@ -151,7 +151,7 @@ static bool take(void)
  * a running core keep working; never a halt. */
 static bool debug_on(void)
 {
-	if (swd_unmask(&link) || swd_debug_on(&link)) {
+	if (swd_unmask(&link) || swd_debug_enable(&link)) {
 		say("mcu: could not turn debug on\n");
 		return false;
 	}

@@ -301,7 +301,7 @@ static void te_wait(bool on)
 {
 	if (on)
 		gpio_irq_ack(TE_PIN);
-	gpio_irq_enable(TE_PIN, on);
+	gpio_irq_set_enabled(TE_PIN, on);
 }
 
 static void te_irq(unsigned n)
@@ -328,7 +328,7 @@ static void esd_watch(bool on)
 		gpio_irq_ack(ESD_PIN);
 		esd = false;
 	}
-	gpio_irq_enable(ESD_PIN, on);
+	gpio_irq_set_enabled(ESD_PIN, on);
 	esd_on = on;
 	if (!on)
 		gpio_config(ESD_PIN, 0, GPIO_INPUT, GPIO_PULL_DOWN, 0);
@@ -547,7 +547,7 @@ static bool lcd0_on(void)
 
 static bool link_up(void)
 {
-	regulator_on(LDO_MIPI, MIPI_UV);
+	regulator_enable(LDO_MIPI, MIPI_UV);
 	if (!lcd0_power(true))
 		return false;
 	clocks(true);
@@ -572,16 +572,16 @@ static void supplies_off(void)
 {
 	gpio_set(RESET_PIN, 0);
 	wait_fed(RESET_LOW_MS + RESET_HIGH_MS);
-	regulator_off(LDO_VCI);
-	regulator_off(LDO_VDD3);
+	regulator_disable(LDO_VCI);
+	regulator_disable(LDO_VDD3);
 }
 
 static void supplies_on(void)
 {
 	gpio_set(RESET_PIN, 0);
 	gpio_config(RESET_PIN, 0, GPIO_OUTPUT, GPIO_PULL_NONE, 0);
-	regulator_on(LDO_VDD3, VDD3_UV);
-	regulator_on(LDO_VCI, VCI_UV);
+	regulator_enable(LDO_VDD3, VDD3_UV);
+	regulator_enable(LDO_VCI, VCI_UV);
 	wait_fed(POWER_ON_MS);
 	for (unsigned i = 0; i < 2; i++) {
 		gpio_set(RESET_PIN, 0);

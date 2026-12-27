@@ -71,7 +71,7 @@ static void rearm(void)
 	if (configuring || stopped || starting)
 		return;
 	gpio_irq_ack(GPIO_IRQ);
-	gpio_irq_enable(GPIO_IRQ, true);
+	gpio_irq_enable(GPIO_IRQ);
 }
 
 static void read_failed(void)
@@ -126,7 +126,7 @@ static void message_done(int err, void *ctx)
 
 static void attention(unsigned pin)
 {
-	gpio_irq_enable(GPIO_IRQ, false);
+	gpio_irq_disable(GPIO_IRQ);
 	attentions++;
 	if (i2c_start(BUS, ADDR, msg_ptr, 2, msg, map.msg_size, message_done, NULL))
 		read_failed();
@@ -135,7 +135,8 @@ static void attention(unsigned pin)
 /* Power, then a reset pulse; the line going low says it is up. */
 static bool power_on(void)
 {
-	if (board->touch_pins.ldo && regulator_on(board->touch_pins.ldo, board->touch_pins.ldo_uv))
+	if (board->touch_pins.ldo &&
+	    regulator_enable(board->touch_pins.ldo, board->touch_pins.ldo_uv))
 		log_printf("touch: ldo %u on not acknowledged\n", board->touch_pins.ldo);
 	gpio_set(GPIO_RESET, 0);
 	gpio_config(GPIO_RESET, 0, GPIO_OUTPUT, GPIO_PULL_NONE, 6);
@@ -222,7 +223,7 @@ static bool mxt_init(void)
 			   awake[1], awake[2], awake[3], awake[4]);
 	}
 	gpio_irq_config(GPIO_IRQ, GPIO_IRQ_LEVEL_LOW, attention);
-	gpio_irq_enable(GPIO_IRQ, true);
+	gpio_irq_enable(GPIO_IRQ);
 	return true;
 }
 
@@ -230,7 +231,7 @@ static bool mxt_init(void)
 static void hold(void)
 {
 	configuring = true;
-	gpio_irq_enable(GPIO_IRQ, false);
+	gpio_irq_disable(GPIO_IRQ);
 	for (uint32_t t0 = time_ms(); i2c_busy(BUS) && time_ms() - t0 < 50;)
 		i2c_poll(BUS);
 }
@@ -295,7 +296,7 @@ static void t100_asleep(bool on, bool wakes)
 			ldo_load(0);
 			idle = true;
 		} else {
-			if (board->touch_pins.ldo && regulator_off(board->touch_pins.ldo))
+			if (board->touch_pins.ldo && regulator_disable(board->touch_pins.ldo))
 				log_printf("touch: ldo %u off not acknowledged\n",
 					   board->touch_pins.ldo);
 			wake_pin_touch(false);
@@ -314,7 +315,7 @@ static void t100_asleep(bool on, bool wakes)
 		gpio_set(GPIO_RESET, 0);
 		delay_ms(5);
 		if (board->touch_pins.ldo &&
-		    regulator_on(board->touch_pins.ldo, board->touch_pins.ldo_uv))
+		    regulator_enable(board->touch_pins.ldo, board->touch_pins.ldo_uv))
 			log_printf("touch: ldo %u on not acknowledged\n", board->touch_pins.ldo);
 		delay_ms(10);
 		gpio_set(GPIO_RESET, 1);

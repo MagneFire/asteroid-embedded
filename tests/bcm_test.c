@@ -46,7 +46,7 @@ void gpio_irq_config(unsigned pin, unsigned type, void (*handler)(unsigned pin))
 	irq_fn = handler;
 }
 
-void gpio_irq_enable(unsigned pin, bool on)
+void gpio_irq_set_enabled(unsigned gpio, bool enabled)
 {
 }
 
@@ -58,12 +58,12 @@ void wake_pin(unsigned pin, bool on, bool high)
 {
 }
 
-int regulator_on(uint32_t id, uint32_t uv)
+int regulator_enable(uint32_t regulator, uint32_t voltage_uv)
 {
 	return 0;
 }
 
-int regulator_off(uint32_t id)
+int regulator_disable(uint32_t regulator)
 {
 	return 0;
 }

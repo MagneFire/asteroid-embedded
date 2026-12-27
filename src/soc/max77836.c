@@ -170,7 +170,7 @@ void vbus_irq_init(void)
 		return;
 	gpio_config(IRQ, 0, GPIO_INPUT, GPIO_PULL_NONE, 2);
 	gpio_irq_config(IRQ, GPIO_IRQ_EDGE_FALLING, muic_irq);
-	gpio_irq_enable(IRQ, true);
+	gpio_irq_enable(IRQ);
 	wake_pin(IRQ, true, false);
 	irq_seen = true;
 }

@@ -358,7 +358,7 @@ static bool mp_cable(void)
 static void mp_cable_irq_init(void)
 {
 	gpio_irq_config(board->charger.irq, GPIO_IRQ_EDGE_FALLING, irq_edge);
-	gpio_irq_enable(board->charger.irq, true);
+	gpio_irq_enable(board->charger.irq);
 	if (board->charger.mpm)
 		wake_pin_falling(board->charger.mpm, true);
 }

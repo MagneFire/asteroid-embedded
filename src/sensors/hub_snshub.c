@@ -708,8 +708,8 @@ static bool snshub_init(void)
 	}
 	gpio_irq_config(PINS.up_int, GPIO_IRQ_EDGE_RISING, up_int_irq);
 	gpio_irq_config(PINS.dn_ack, GPIO_IRQ_EDGE_RISING, dn_ack_irq);
-	gpio_irq_enable(PINS.up_int, true);
-	gpio_irq_enable(PINS.dn_ack, true);
+	gpio_irq_enable(PINS.up_int);
+	gpio_irq_enable(PINS.dn_ack);
 	if (PINS.mpm)
 		wake_pin(PINS.mpm, true, true);
 	task_added = sched_add(&task);

@@ -147,7 +147,7 @@ static int receive(unsigned *from, unsigned *to, uint32_t ms, struct nanohub_pac
 static void end_exchange(void)
 {
 	gpio_irq_ack(PINS.irq);
-	gpio_irq_enable(PINS.irq, true);
+	gpio_irq_enable(PINS.irq);
 }
 
 /* The hub powers itself off when a request for the mode goes unanswered
@@ -186,7 +186,7 @@ static int exchange(uint32_t cmd, const uint8_t *data, unsigned len)
 	if (!n)
 		return -10;
 	memset(tx_buf + n, 0xff, sizeof tx_buf - n);
-	gpio_irq_enable(PINS.irq, false);
+	gpio_irq_disable(PINS.irq);
 	for (int attempt = 0; attempt < RETRIES; attempt++) {
 		wdt_feed();
 		answer_mode(true);
@@ -728,7 +728,7 @@ static bool nanohub_init(void)
 	gpio_config(PINS.mode_irq, 0, GPIO_INPUT, GPIO_PULL_NONE, 2);
 	gpio_irq_config(PINS.irq, GPIO_IRQ_EDGE_FALLING, data_edge);
 	gpio_irq_config(PINS.mode_irq, GPIO_IRQ_EDGE_FALLING, mode_edge);
-	gpio_irq_enable(PINS.mode_irq, true);
+	gpio_irq_enable(PINS.mode_irq);
 	started = true;
 	const uint8_t spi_pins[3] = { PINS.gpio, PINS.gpio + 1, PINS.gpio + 3 };
 	if (spi_init(PINS.spi, spi_pins, PINS.func, 0, SPI_HZ)) {
@@ -746,7 +746,7 @@ static bool nanohub_init(void)
 		wdt_feed();
 	}
 	set_mode(MODE_NORMAL);
-	gpio_irq_enable(PINS.irq, true);
+	gpio_irq_enable(PINS.irq);
 	if (!answers()) {
 		present = false;
 		down_t = time_ms();

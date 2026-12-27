@@ -101,7 +101,7 @@ static void rearm(void)
 	round_busy = false;
 	round_t = time_ms();
 	if (!holding && mode != SLEEP)
-		gpio_irq_enable(GPIO_IRQ, true);
+		gpio_irq_enable(GPIO_IRQ);
 }
 
 static void gesture_report(const struct raydium_report *r)
@@ -217,7 +217,7 @@ static void page_done(int err, void *ctx)
 /* Called with interrupts masked. */
 static void start_round(void)
 {
-	gpio_irq_enable(GPIO_IRQ, false);
+	gpio_irq_disable(GPIO_IRQ);
 	gpio_irq_ack(GPIO_IRQ);
 	round_busy = true;
 	round_t = time_ms();
@@ -274,7 +274,7 @@ static void end_change(enum mode to)
 	wake_pin_touch(mode != SLEEP);
 	if (mode != SLEEP && !round_busy) {
 		round_t = time_ms();
-		gpio_irq_enable(GPIO_IRQ, true);
+		gpio_irq_enable(GPIO_IRQ);
 	}
 	irq_restore(flags);
 	if (left_gesture)
@@ -321,7 +321,7 @@ static void change_poll(void)
 		return;
 	uint32_t flags = irq_save();
 	holding = true;
-	gpio_irq_enable(GPIO_IRQ, false);
+	gpio_irq_disable(GPIO_IRQ);
 	bool busy = round_busy;
 	irq_restore(flags);
 	if (busy)
@@ -437,7 +437,8 @@ static void power_on(void)
 {
 	gpio_set(GPIO_RESET, 1);
 	gpio_config(GPIO_RESET, 0, GPIO_OUTPUT, GPIO_PULL_NONE, 2);
-	if (board->touch_pins.ldo && regulator_on(board->touch_pins.ldo, board->touch_pins.ldo_uv))
+	if (board->touch_pins.ldo &&
+	    regulator_enable(board->touch_pins.ldo, board->touch_pins.ldo_uv))
 		log_printf("touch: ldo %u on not acknowledged\n", board->touch_pins.ldo);
 	delay_ms(1);
 	gpio_set(GPIO_RESET, 0);
@@ -489,7 +490,7 @@ static bool raydium_init(void)
 	round_t = report_t = time_ms();
 	mode = want = ACTIVE;
 	present = true;
-	gpio_irq_enable(GPIO_IRQ, true);
+	gpio_irq_enable(GPIO_IRQ);
 	return true;
 }
 

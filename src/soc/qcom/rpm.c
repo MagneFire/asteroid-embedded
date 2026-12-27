@@ -245,10 +245,20 @@ int rpm_request(uint32_t type, uint32_t id, const uint32_t *kvp, unsigned nkvp)
 	return request(RPM_SET_ACTIVE, type, id, kvp, nkvp);
 }
 
-int rpm_regulator_enable(uint32_t type, uint32_t id, bool on)
+static int regulator_vote(uint32_t set, uint32_t type, uint32_t regulator, bool enabled)
 {
-	uint32_t kvp[3] = { 0x6e657773, 4, on };
-	return rpm_request(type, id, kvp, 1);
+	uint32_t kvp[3] = { 0x6e657773, 4, enabled };
+	return request(set, type, regulator, kvp, 1);
+}
+
+int rpm_regulator_enable(uint32_t type, uint32_t regulator)
+{
+	return regulator_vote(RPM_SET_ACTIVE, type, regulator, true);
+}
+
+int rpm_regulator_disable(uint32_t type, uint32_t regulator)
+{
+	return regulator_vote(RPM_SET_ACTIVE, type, regulator, false);
 }
 
 int rpm_regulator_voltage(uint32_t type, uint32_t id, uint32_t uv)
@@ -259,10 +269,14 @@ int rpm_regulator_voltage(uint32_t type, uint32_t id, uint32_t uv)
 
 /* A vote in the sleep set keeps a regulator on while the apps processor
  * is asleep; without one the RPM applies only the other masters' votes. */
-int rpm_regulator_sleep_enable(uint32_t type, uint32_t id, bool on)
+int rpm_regulator_sleep_enable(uint32_t type, uint32_t regulator)
 {
-	uint32_t kvp[3] = { 0x6e657773, 4, on };
-	return request(RPM_SET_SLEEP, type, id, kvp, 1);
+	return regulator_vote(RPM_SET_SLEEP, type, regulator, true);
+}
+
+int rpm_regulator_sleep_disable(uint32_t type, uint32_t regulator)
+{
+	return regulator_vote(RPM_SET_SLEEP, type, regulator, false);
 }
 
 /* Bus and memory clocks: an RPM vote outlives a warm reset, so set the
@@ -299,25 +313,25 @@ void rpm_bus_votes(void)
 #define RPM_CLK0       0x306b6c63u
 #define RPM_KEY_ENABLE 0x62616e45u
 
-int regulator_off(uint32_t id)
+int regulator_disable(uint32_t regulator)
 {
-	int ret = rpm_regulator_enable(RPM_LDOA, id, false);
-	return ret ? ret : rpm_regulator_sleep_enable(RPM_LDOA, id, false);
+	int ret = rpm_regulator_disable(RPM_LDOA, regulator);
+	return ret ? ret : rpm_regulator_sleep_disable(RPM_LDOA, regulator);
 }
 
 /* On in both sets, in high power mode. The voltage comes first: the RPM
  * would otherwise use its own minimum, below the bootloader's. A rail
  * the bootloader enabled itself looks off to the RPM, so an off vote
  * only works after this one. */
-int regulator_on(uint32_t id, uint32_t uv)
+int regulator_enable(uint32_t regulator, uint32_t voltage_uv)
 {
-	uint32_t kvp[6] = { RPM_KEY_LSMD, 4, 1, RPM_KEY_UV, 4, uv };
-	int ret = request(RPM_SET_ACTIVE, RPM_LDOA, id, kvp, 2);
+	uint32_t kvp[6] = { RPM_KEY_LSMD, 4, 1, RPM_KEY_UV, 4, voltage_uv };
+	int ret = request(RPM_SET_ACTIVE, RPM_LDOA, regulator, kvp, 2);
 	if (!ret)
-		ret = request(RPM_SET_SLEEP, RPM_LDOA, id, kvp, 2);
+		ret = request(RPM_SET_SLEEP, RPM_LDOA, regulator, kvp, 2);
 	if (!ret)
-		ret = rpm_regulator_enable(RPM_LDOA, id, true);
-	return ret ? ret : rpm_regulator_sleep_enable(RPM_LDOA, id, true);
+		ret = rpm_regulator_enable(RPM_LDOA, regulator);
+	return ret ? ret : rpm_regulator_sleep_enable(RPM_LDOA, regulator);
 }
 
 /* A load vote in both sets, with the mode the vendor kernel picks for it
@@ -334,7 +348,7 @@ int rpm_regulator_load(uint32_t id, uint32_t ma, bool high)
 void rpm_unused_rails_off(void)
 {
 	for (unsigned i = 0; i < sizeof board->unused_ldos && board->unused_ldos[i]; i++)
-		if (regulator_off(board->unused_ldos[i]))
+		if (regulator_disable(board->unused_ldos[i]))
 			log_printf("rpm: l%u off not acknowledged\n", board->unused_ldos[i]);
 }
 

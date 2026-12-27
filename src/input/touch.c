@@ -99,16 +99,16 @@ static void pulse_reset(void)
 static void power_on(void)
 {
 	if (board->touch_pins.ldo)
-		regulator_on(board->touch_pins.ldo, board->touch_pins.ldo_uv);
+		regulator_enable(board->touch_pins.ldo, board->touch_pins.ldo_uv);
 #ifdef RPM_LDOA
 	else
-		rpm_regulator_enable(RPM_LDOA, 19, true);
+		rpm_regulator_enable(RPM_LDOA, 19);
 #endif
 	if (board->touch_pins.ldo_io)
-		regulator_on(board->touch_pins.ldo_io, board->touch_pins.ldo_io_uv);
+		regulator_enable(board->touch_pins.ldo_io, board->touch_pins.ldo_io_uv);
 #ifdef RPM_LDOA
 	else
-		rpm_regulator_enable(RPM_VSA, 1, true);
+		rpm_regulator_enable(RPM_VSA, 1);
 #endif
 	wait_ms(board->touch_pins.power_delay_ms);
 	gpio_set(GPIO_RESET, 0);
@@ -173,7 +173,7 @@ static void rearm(bool retry_edge)
 	if (!board->touch_pins.irq_edge)
 		gpio_irq_ack(GPIO_ATTN);
 	if (!muted && !recover_due) {
-		gpio_irq_enable(GPIO_ATTN, true);
+		gpio_irq_enable(GPIO_ATTN);
 		if (retry_edge && board->touch_pins.irq_edge && !gpio_get(GPIO_ATTN))
 			attention(GPIO_ATTN);
 	}
@@ -425,7 +425,7 @@ static void status_done(int err, void *ctx)
 
 static void attention(unsigned pin)
 {
-	gpio_irq_enable(GPIO_ATTN, false);
+	gpio_irq_disable(GPIO_ATTN);
 	if (round_busy)
 		return;
 	round_busy = true;
@@ -483,7 +483,7 @@ static void recover_poll(void)
 		irq_restore(flags);
 		return;
 	}
-	gpio_irq_enable(GPIO_ATTN, false);
+	gpio_irq_disable(GPIO_ATTN);
 	irq_restore(flags);
 	bool reset = recover_reset;
 	log_printf("touch: %s %lu after %s (%u in a row, errors %lu)\n",
@@ -552,7 +552,7 @@ static void rmi4_asleep(bool on, bool wakes)
 	bool next_gesture = on && wakes;
 	uint32_t flags = irq_save();
 	muted = true;
-	gpio_irq_enable(GPIO_ATTN, false);
+	gpio_irq_disable(GPIO_ATTN);
 	irq_restore(flags);
 
 	/* Drain any in-flight continuous-mode round before changing F11 mode. */
@@ -676,7 +676,7 @@ static bool rmi4_init(void)
 	gpio_irq_config(GPIO_ATTN,
 			board->touch_pins.irq_edge ? GPIO_IRQ_EDGE_FALLING : GPIO_IRQ_LEVEL_LOW,
 			attention);
-	gpio_irq_enable(GPIO_ATTN, true);
+	gpio_irq_enable(GPIO_ATTN);
 	present = true;
 	return true;
 }

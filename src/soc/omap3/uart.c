@@ -152,7 +152,7 @@ int uart_init(unsigned n, unsigned first_gpio, unsigned func, uint32_t baud, boo
 		return -1;
 	struct uart *u = &uarts[n - 1];
 	u->base = bases[n - 1];
-	clock_enable(CM_CORE, n == 1 ? CORE_UART1 : CORE_UART2, true);
+	clock_enable(CM_CORE, n == 1 ? CORE_UART1 : CORE_UART2);
 	irq_mask(n == 1 ? IRQ_UART1 : IRQ_UART2);
 	wr(u, SYSC, BIT(1));
 	for (unsigned i = 0; i < 100000 && !(rd(u, SYSS) & 1); i++)
@@ -243,7 +243,7 @@ void uart_stop(unsigned n)
 	wr(u, IER, 0);
 	wr(u, MDR1, MDR1_DISABLE);
 	u->up = false;
-	clock_enable(CM_CORE, n == 1 ? CORE_UART1 : CORE_UART2, false);
+	clock_disable(CM_CORE, n == 1 ? CORE_UART1 : CORE_UART2);
 }
 
 bool uart_idle(unsigned n)

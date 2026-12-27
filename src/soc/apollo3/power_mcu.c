@@ -50,7 +50,7 @@ void power_key_irq_init(void)
 		gpio_config(pin, 0, GPIO_INPUT, GPIO_PULL_UP, 2);
 		gpio_irq_config(pin, GPIO_IRQ_EDGE_FALLING, i ? key2_irq : key_irq);
 		if (i == 0)
-			gpio_irq_enable(pin, true);
+			gpio_irq_enable(pin);
 	}
 }
 
@@ -60,7 +60,7 @@ void power_key2_watch(bool on)
 		return;
 	if (on)
 		gpio_irq_ack(KEY2);
-	gpio_irq_enable(KEY2, on);
+	gpio_irq_set_enabled(KEY2, on);
 	if (!on)
 		key2_edge = false;
 }

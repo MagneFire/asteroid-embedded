@@ -67,7 +67,7 @@ static int rd(uint8_t reg, uint8_t *v, unsigned n)
 
 static int power_up(void)
 {
-	int ret = rpm_regulator_enable(RPM_LDOA, LDO, true);
+	int ret = rpm_regulator_enable(RPM_LDOA, LDO);
 	if (ret)
 		return ret;
 	delay_ms(RAIL_MS);
@@ -80,7 +80,7 @@ static int power_up(void)
 static void power_down(void)
 {
 	wr(REG_CONTROL, 0);
-	rpm_regulator_enable(RPM_LDOA, LDO, false);
+	rpm_regulator_disable(RPM_LDOA, LDO);
 }
 
 static int convert(void)

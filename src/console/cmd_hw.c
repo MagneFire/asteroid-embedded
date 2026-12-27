@@ -82,14 +82,14 @@ static void cmd_ldo(const char *args)
 	}
 	args = console_skip_spaces(args);
 	if (!strncmp(args, "off", 3)) {
-		console_say("ldo %lu off: %d\n", n, regulator_off(n));
+		console_say("ldo %lu off: %d\n", n, regulator_disable(n));
 		return;
 	}
 	if (!console_parse_num(&args, 10, &uv)) {
 		console_say("usage: ldo <n> <uV> | off\n");
 		return;
 	}
-	console_say("ldo %lu %lu uV: %d\n", n, uv, regulator_on(n, uv));
+	console_say("ldo %lu %lu uV: %d\n", n, uv, regulator_enable(n, uv));
 }
 
 /* One pin: its configuration word, as the SoC has it, and level, or

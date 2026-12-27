@@ -95,10 +95,10 @@ void gpio_irq_config(unsigned n, unsigned type, void (*fn)(unsigned n))
 	writel(0, TLMM_INTR_STATUS(n));
 }
 
-void gpio_irq_enable(unsigned n, bool on)
+void gpio_irq_set_enabled(unsigned gpio, bool enabled)
 {
-	uint32_t v = readl(TLMM_INTR_CFG(n));
-	writel(on ? v | INTR_ENABLE : v & ~INTR_ENABLE, TLMM_INTR_CFG(n));
+	uint32_t config = readl(TLMM_INTR_CFG(gpio));
+	writel(enabled ? config | INTR_ENABLE : config & ~INTR_ENABLE, TLMM_INTR_CFG(gpio));
 }
 
 void gpio_irq_ack(unsigned n)

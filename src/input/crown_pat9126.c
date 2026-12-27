@@ -147,13 +147,13 @@ static bool start_up(void)
 
 static void supply(uint8_t ldo, uint32_t uv)
 {
-	if (ldo && regulator_on(ldo, uv))
+	if (ldo && regulator_enable(ldo, uv))
 		log_printf("crown: l%u on not acknowledged\n", ldo);
 }
 
 static void motion(unsigned pin)
 {
-	gpio_irq_enable(PINS.irq, false);
+	gpio_irq_disable(PINS.irq);
 	irqs++;
 	pending = true;
 }
@@ -186,7 +186,7 @@ static bool pat9126_init(void)
 	gpio_irq_config(PINS.irq, GPIO_IRQ_LEVEL_LOW, motion);
 	if (PINS.mpm)
 		wake_pin(PINS.mpm, true, false);
-	gpio_irq_enable(PINS.irq, true);
+	gpio_irq_enable(PINS.irq);
 	log_printf("crown: pat9126, resolution %02x (%s %s)\n", res_x,
 		   cal < 0 ? "default, ots" : "ots", ots ? ots : "none");
 	return true;
@@ -206,7 +206,7 @@ static int32_t pat9126_poll(void)
 		counts += delta12(x, hi >> 4);
 	}
 	gpio_irq_ack(PINS.irq);
-	gpio_irq_enable(PINS.irq, !asleep);
+	gpio_irq_set_enabled(PINS.irq, !asleep);
 	return asleep ? 0 : counts;
 }
 
@@ -215,7 +215,7 @@ static void pat9126_asleep(bool on)
 	if (!ready || on == asleep)
 		return;
 	asleep = on;
-	gpio_irq_enable(PINS.irq, false);
+	gpio_irq_disable(PINS.irq);
 	if (PINS.mpm)
 		wake_pin(PINS.mpm, !on, false);
 	bool ok = wr_check(REG_WRITE_PROT, UNPROTECT) && (on ? motion_off() : motion_on()) &&
@@ -225,7 +225,7 @@ static void pat9126_asleep(bool on)
 	pending = false;
 	if (!on) {
 		gpio_irq_ack(PINS.irq);
-		gpio_irq_enable(PINS.irq, true);
+		gpio_irq_enable(PINS.irq);
 	}
 }
 

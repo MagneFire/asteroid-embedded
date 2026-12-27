@@ -20,7 +20,7 @@ static struct sched_task task = { .name = "swd wake", .run = hold_run };
 static void edge(unsigned n)
 {
 	burst_leave();
-	gpio_irq_enable(PAD_SWDCK, false);
+	gpio_irq_disable(PAD_SWDCK);
 	held = true;
 	sched_post(&task);
 }
@@ -44,7 +44,7 @@ static bool hold_run(uint32_t now)
 		timing = false;
 		held = false;
 		gpio_irq_ack(PAD_SWDCK);
-		gpio_irq_enable(PAD_SWDCK, true);
+		gpio_irq_enable(PAD_SWDCK);
 		return false;
 	}
 	sched_after(&task, now, HOLD_MS);
@@ -56,7 +56,7 @@ void swdwake_init(void)
 	if (!sched_add(&task))
 		return;
 	gpio_swdck_irq(edge);
-	gpio_irq_enable(PAD_SWDCK, true);
+	gpio_irq_enable(PAD_SWDCK);
 }
 
 bool swd_wanted(void)

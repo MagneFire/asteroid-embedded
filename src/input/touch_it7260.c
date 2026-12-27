@@ -115,9 +115,9 @@ static void wait_ms(uint32_t ms)
 
 static void power_on_board(void)
 {
-	regulator_on(board->touch_pins.ldo, board->touch_pins.ldo_uv);
+	regulator_enable(board->touch_pins.ldo, board->touch_pins.ldo_uv);
 	if (board->touch_pins.ldo_io)
-		regulator_on(board->touch_pins.ldo_io, board->touch_pins.ldo_io_uv);
+		regulator_enable(board->touch_pins.ldo_io, board->touch_pins.ldo_io_uv);
 	if (board->touch_pins.power) {
 		gpio_set(board->touch_pins.power, 1);
 		gpio_config(board->touch_pins.power, 0, GPIO_OUTPUT, GPIO_PULL_NONE, 2);
@@ -136,13 +136,13 @@ static void power_on(void)
 		power_on_board();
 		return;
 	}
-	rpm_regulator_enable(RPM_LDOA, 6, true);
+	rpm_regulator_enable(RPM_LDOA, 6);
 	rpm_regulator_voltage(RPM_LDOA, 19, 2850000);
-	rpm_regulator_enable(RPM_LDOA, 19, true);
-	rpm_regulator_enable(RPM_VSA, 1, true);
-	rpm_regulator_sleep_enable(RPM_LDOA, 6, true);
-	rpm_regulator_sleep_enable(RPM_LDOA, 19, true);
-	rpm_regulator_sleep_enable(RPM_VSA, 1, true);
+	rpm_regulator_enable(RPM_LDOA, 19);
+	rpm_regulator_enable(RPM_VSA, 1);
+	rpm_regulator_sleep_enable(RPM_LDOA, 6);
+	rpm_regulator_sleep_enable(RPM_LDOA, 19);
+	rpm_regulator_sleep_enable(RPM_VSA, 1);
 	gpio_set(GPIO_RESET, 0);
 	gpio_config(GPIO_RESET, 0, GPIO_OUTPUT, GPIO_PULL_NONE, 6);
 	for (int i = 0; i < 6; i++) {
@@ -198,7 +198,7 @@ static void rearm(void)
 		mode_wait = 0;
 	round_busy = false;
 	round_t = time_ms();
-	gpio_irq_enable(GPIO_IRQ, true);
+	gpio_irq_enable(GPIO_IRQ);
 }
 
 static int scale(unsigned v, unsigned size)
@@ -281,7 +281,7 @@ static void query_done(int err, void *ctx)
 /* Called with interrupts masked. */
 static void start_round(void)
 {
-	gpio_irq_enable(GPIO_IRQ, false);
+	gpio_irq_disable(GPIO_IRQ);
 	gpio_irq_ack(GPIO_IRQ);
 	round_busy = true;
 	round_t = time_ms();
@@ -370,7 +370,7 @@ static int set_mode(uint8_t mode, uint8_t palm)
 
 static void apply_mode(void)
 {
-	gpio_irq_enable(GPIO_IRQ, false);
+	gpio_irq_disable(GPIO_IRQ);
 	uint32_t t0 = time_ms();
 	while (round_busy && time_ms() - t0 < 50)
 		i2c_poll(BUS);
@@ -386,7 +386,7 @@ static void apply_mode(void)
 	if (!ret || mode_fails == RETRIES)
 		log_printf("touch: %s mode %s (%d, try %u)\n", asleep ? "idle" : "active",
 			   ret ? "not set" : "set", ret, mode_fails);
-	gpio_irq_enable(GPIO_IRQ, true);
+	gpio_irq_enable(GPIO_IRQ);
 }
 
 static void it7260_asleep(bool on, bool wakes)
@@ -480,7 +480,7 @@ static bool it7260_init(void)
 	gpio_irq_config(GPIO_IRQ, GPIO_IRQ_EDGE_FALLING, attention);
 	round_t = time_ms();
 	present = true;
-	gpio_irq_enable(GPIO_IRQ, true);
+	gpio_irq_enable(GPIO_IRQ);
 	return true;
 }
 

@@ -599,11 +599,11 @@ static void charging_edge(unsigned n)
 static void gauge_cable_irq_init(void)
 {
 	gpio_irq_config(GPIO_DOCK, GPIO_IRQ_EDGE_FALLING, dock_edge);
-	gpio_irq_enable(GPIO_DOCK, true);
+	gpio_irq_enable(GPIO_DOCK);
 	/* Put on the pad, the pulsed line only rises. */
 	if (board->gauge.dock_pulses) {
 		gpio_irq_config(board->gauge.charging, GPIO_IRQ_EDGE_RISING, charging_edge);
-		gpio_irq_enable(board->gauge.charging, true);
+		gpio_irq_enable(board->gauge.charging);
 	}
 	vbus_irq_init();
 }

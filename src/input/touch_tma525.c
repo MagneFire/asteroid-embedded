@@ -154,10 +154,11 @@ static int wait_up(uint8_t len[2])
 
 static bool tma_init(void)
 {
-	if (board->touch_pins.ldo && regulator_on(board->touch_pins.ldo, board->touch_pins.ldo_uv))
+	if (board->touch_pins.ldo &&
+	    regulator_enable(board->touch_pins.ldo, board->touch_pins.ldo_uv))
 		log_printf("touch: ldo %u on not acknowledged\n", board->touch_pins.ldo);
 	if (board->touch_pins.ldo_io &&
-	    regulator_on(board->touch_pins.ldo_io, board->touch_pins.ldo_io_uv))
+	    regulator_enable(board->touch_pins.ldo_io, board->touch_pins.ldo_io_uv))
 		log_printf("touch: ldo %u on not acknowledged\n", board->touch_pins.ldo_io);
 	if (board->touch_pins.power_gpio) {
 		gpio_set(board->touch_pins.power_gpio, 1);
@@ -186,7 +187,7 @@ static bool tma_init(void)
 		check_size();
 	}
 	gpio_irq_config(GPIO_IRQ, GPIO_IRQ_EDGE_FALLING, line_low);
-	gpio_irq_enable(GPIO_IRQ, true);
+	gpio_irq_enable(GPIO_IRQ);
 	attention = !gpio_get(GPIO_IRQ);
 	return true;
 }
@@ -244,7 +245,7 @@ static void restart_poll(void)
 		return;
 	log_printf("touch: restart %lu after %s (%u in a row, errors %lu)\n", restarts + 1, fault,
 		   fails, errors);
-	gpio_irq_enable(GPIO_IRQ, false);
+	gpio_irq_disable(GPIO_IRQ);
 	int ret = 0;
 	uint8_t len[2];
 	if (restart_reset) {
@@ -259,7 +260,7 @@ static void restart_poll(void)
 	restart_gap = !restart_gap                         ? RESTART_GAP_MS :
 		      restart_gap * 2 > RESTART_GAP_MAX_MS ? RESTART_GAP_MAX_MS :
 							     restart_gap * 2;
-	gpio_irq_enable(GPIO_IRQ, true);
+	gpio_irq_enable(GPIO_IRQ);
 	attention = !gpio_get(GPIO_IRQ);
 	if (ret) {
 		log_printf("touch: restart failed (%d)\n", ret);
@@ -362,7 +363,7 @@ static void tma_asleep(bool on, bool wakes)
 	if (on && !wakes && !deep) {
 		if (!set_power(false))
 			return;
-		gpio_irq_enable(GPIO_IRQ, false);
+		gpio_irq_disable(GPIO_IRQ);
 		wake_pin_touch(false);
 		deep = true;
 		was_down = have_pending = false;
@@ -370,7 +371,7 @@ static void tma_asleep(bool on, bool wakes)
 		bool woke = set_power(true);
 		wake_pin_touch(true);
 		deep = false;
-		gpio_irq_enable(GPIO_IRQ, true);
+		gpio_irq_enable(GPIO_IRQ);
 		attention = !gpio_get(GPIO_IRQ);
 		if (!woke)
 			fail("a failed wake", true, true);
@@ -391,7 +392,7 @@ static void tma_lend(bool to_ap)
 	}
 	if (up)
 		normal_mode();
-	gpio_irq_enable(GPIO_IRQ, false);
+	gpio_irq_disable(GPIO_IRQ);
 	gpio_config(GPIO_RESET, 0, GPIO_INPUT, GPIO_PULL_NONE, 2);
 	gpio_config(GPIO_IRQ, 0, GPIO_INPUT, GPIO_PULL_NONE, 2);
 	attention = have_pending = was_down = fake.active = false;

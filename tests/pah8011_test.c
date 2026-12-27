@@ -40,12 +40,12 @@ void gpio_irq_config(unsigned n, unsigned type, void (*fn)(unsigned n))
 				(n == 95 && type == GPIO_IRQ_EDGE_BOTH)));
 }
 
-void gpio_irq_enable(unsigned n, bool on)
+void gpio_irq_set_enabled(unsigned gpio, bool enabled)
 {
-	if (n == 95)
-		touch_irq_on = on;
+	if (gpio == 95)
+		touch_irq_on = enabled;
 	else
-		irq_on = on;
+		irq_on = enabled;
 }
 
 void gpio_config(unsigned n, unsigned func, unsigned dir, unsigned pull, unsigned drive_ma)

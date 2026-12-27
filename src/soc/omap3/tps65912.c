@@ -114,28 +114,29 @@ static uint8_t ldo_vsel(uint32_t uv)
 
 /* LDO1 to 4 have three registers each, with the voltage in the one the
  * first names and the enable bit in the second; LDO5 to 10 have one. */
-int regulator_on(uint32_t id, uint32_t uv)
+int regulator_enable(uint32_t regulator, uint32_t voltage_uv)
 {
-	if (!ready || id < 1 || id > 10)
+	if (!ready || regulator < 1 || regulator > 10)
 		return -1;
-	uint8_t sel = ldo_vsel(uv);
-	if (id >= 5) {
-		uint8_t reg = (uint8_t)(LDO5 + id - 5);
+	uint8_t sel = ldo_vsel(voltage_uv);
+	if (regulator >= 5) {
+		uint8_t reg = (uint8_t)(LDO5 + regulator - 5);
 		pmic_write(reg, (pmic_read(reg) & ~(REG_ENABLED | VSEL_MASK)) | REG_ENABLED | sel);
 		return pmic_read(reg) & REG_ENABLED ? 0 : -1;
 	}
-	uint8_t op = (uint8_t)(LDO1_OP + (id - 1) * 3), avs = (uint8_t)(op + 1);
-	uint8_t vreg = pmic_read(op) & OP_SELREG ? avs : op;
+	uint8_t op_reg = (uint8_t)(LDO1_OP + (regulator - 1) * 3), avs = (uint8_t)(op_reg + 1);
+	uint8_t vreg = pmic_read(op_reg) & OP_SELREG ? avs : op_reg;
 	pmic_write(vreg, (pmic_read(vreg) & ~VSEL_MASK) | sel);
 	pmic_write(avs, pmic_read(avs) | REG_ENABLED);
 	return pmic_read(avs) & REG_ENABLED ? 0 : -1;
 }
 
-int regulator_off(uint32_t id)
+int regulator_disable(uint32_t regulator)
 {
-	if (!ready || id < 1 || id > 10)
+	if (!ready || regulator < 1 || regulator > 10)
 		return -1;
-	uint8_t reg = id >= 5 ? (uint8_t)(LDO5 + id - 5) : (uint8_t)(LDO1_OP + (id - 1) * 3 + 1);
+	uint8_t reg = regulator >= 5 ? (uint8_t)(LDO5 + regulator - 5) :
+				       (uint8_t)(LDO1_OP + (regulator - 1) * 3 + 1);
 	pmic_write(reg, pmic_read(reg) & ~REG_ENABLED);
 	return 0;
 }
@@ -152,7 +153,7 @@ bool power_key_is_down(void)
 
 static void pmic_irq(unsigned pin)
 {
-	gpio_irq_enable(GPIO_PMIC_IRQ, false);
+	gpio_irq_disable(GPIO_PMIC_IRQ);
 	key_edge_ms = time_ms();
 	key_irq = true;
 }
@@ -169,7 +170,7 @@ void power_key_irq_init(void)
 	pmic_write(INT_STS2, pmic_read(INT_STS2));
 	gpio_config(GPIO_PMIC_IRQ, 0, GPIO_INPUT, GPIO_PULL_NONE, 2);
 	gpio_irq_config(GPIO_PMIC_IRQ, GPIO_IRQ_LEVEL_HIGH, pmic_irq);
-	gpio_irq_enable(GPIO_PMIC_IRQ, true);
+	gpio_irq_enable(GPIO_PMIC_IRQ);
 }
 
 bool power_take_key_irq(uint32_t *edge_ms)
@@ -180,7 +181,7 @@ bool power_take_key_irq(uint32_t *edge_ms)
 	*edge_ms = key_edge_ms;
 	pmic_write(INT_STS, pmic_read(INT_STS));
 	pmic_write(INT_STS2, pmic_read(INT_STS2));
-	gpio_irq_enable(GPIO_PMIC_IRQ, true);
+	gpio_irq_enable(GPIO_PMIC_IRQ);
 	return true;
 }
 
@@ -238,7 +239,7 @@ void cpu_supply_reset(void)
 
 bool tps65912_init(void)
 {
-	clock_enable(CM_CORE, CORE_MCSPI1, true);
+	clock_enable(CM_CORE, CORE_MCSPI1);
 	writel(BIT(1), SPI_SYSCONFIG);
 	for (unsigned i = 0; i < 100000 && !(readl(SPI_SYSSTATUS) & 1); i++)
 		;

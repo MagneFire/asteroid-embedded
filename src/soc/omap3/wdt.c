@@ -23,11 +23,19 @@ static void settle(void)
 		;
 }
 
-static void enable(bool on)
+static void enable(void)
 {
-	writel(on ? 0xbbbb : 0xaaaa, WSPR);
+	writel(0xbbbb, WSPR);
 	settle();
-	writel(on ? 0x4444 : 0x5555, WSPR);
+	writel(0x4444, WSPR);
+	settle();
+}
+
+static void disable(void)
+{
+	writel(0xaaaa, WSPR);
+	settle();
+	writel(0x5555, WSPR);
 	settle();
 }
 
@@ -51,9 +59,9 @@ void wdt_tick(void)
 
 void wdt_arm(uint32_t bark, uint32_t bite_ms, void (*fn)(void))
 {
-	clock_enable(CM_WKUP, WKUP_WDT2, true);
+	clock_enable(CM_WKUP, WKUP_WDT2);
 	armed = false;
-	enable(false);
+	disable();
 	if (bite_ms > WDT_MAX_MS)
 		bite_ms = WDT_MAX_MS;
 	uint32_t count = (uint32_t)((uint64_t)bite_ms * SLEEP_CLK_HZ / 1000);
@@ -69,12 +77,12 @@ void wdt_arm(uint32_t bark, uint32_t bite_ms, void (*fn)(void))
 	bark_ms = bark;
 	wdt_feed();
 	settle();
-	enable(true);
+	enable();
 	armed = true;
 }
 
 void wdt_stop(void)
 {
 	armed = false;
-	enable(false);
+	disable();
 }

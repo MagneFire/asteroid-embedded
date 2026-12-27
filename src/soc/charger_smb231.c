@@ -407,7 +407,7 @@ static void smb231_cable_irq_init(void)
 		return;
 	}
 	gpio_irq_config(board->charger.irq, GPIO_IRQ_EDGE_FALLING, stat_edge);
-	gpio_irq_enable(board->charger.irq, true);
+	gpio_irq_enable(board->charger.irq);
 	if (board->charger.mpm)
 		wake_pin(board->charger.mpm, true, false);
 }

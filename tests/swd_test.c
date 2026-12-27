@@ -551,9 +551,9 @@ int main(void)
 
 	/* Debug turned on leaves a running core running. */
 	halted = maskints = debugen = false;
-	CHECK(swd_debug_on(&link) == 0 && debugen && !halted);
+	CHECK(swd_debug_enable(&link) == 0 && debugen && !halted);
 	reads_fail = true;
-	CHECK(!swd_halted(&link) && swd_debug_on(&link) == -1);
+	CHECK(!swd_halted(&link) && swd_debug_enable(&link) == -1);
 	reads_fail = false;
 
 	/* The end of a session lets the core run unmasked, without vector

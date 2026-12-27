@@ -279,12 +279,12 @@ static void to_touch(void)
 static void lines(void)
 {
 	gpio_irq_ack(IRQ);
-	gpio_irq_enable(IRQ, on && wanted);
+	gpio_irq_set_enabled(IRQ, on && wanted);
 	if (!TOUCH_PIN)
 		return;
 	gpio_config(TOUCH_PIN, 0, GPIO_INPUT, on ? GPIO_PULL_NONE : GPIO_PULL_DOWN, 2);
 	gpio_irq_ack(TOUCH_PIN);
-	gpio_irq_enable(TOUCH_PIN, on);
+	gpio_irq_set_enabled(TOUCH_PIN, on);
 	wake_pin(TOUCH_MPM, on && wear_wanted, worn != 1);
 }
 
