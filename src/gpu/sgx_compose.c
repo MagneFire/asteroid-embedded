@@ -484,7 +484,8 @@ static void keep_layer(uint8_t what, uint32_t tex, uint32_t width, uint32_t heig
 	o->alpha = alpha;
 	o->rect = (uint16_t)nrects;
 	o->n_vertices = n;
-	memcpy(&rects[nrects], r, n * sizeof *r);
+	if (n)
+		memcpy(&rects[nrects], r, n * sizeof *r);
 	nrects += n;
 }
 
