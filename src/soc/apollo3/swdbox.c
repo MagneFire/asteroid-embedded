@@ -99,7 +99,7 @@ void swdbox_poll(void)
 		if (now)
 			console_attach(out, out_room, NULL, true);
 		else
-			console_detach();
+			console_detach(out, NULL);
 	}
 	uint32_t head = b->in_head % IN_SIZE, tail = b->in_tail % IN_SIZE;
 	barrier();

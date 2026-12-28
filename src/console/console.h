@@ -11,7 +11,8 @@ bool console_exec(const char *line, void (*out)(const char *text, size_t len, vo
 void console_cancel(void *ctx);
 void console_attach(void (*out)(const char *text, size_t len, void *ctx), size_t (*room)(void *ctx),
 		    void *ctx, bool echo);
-void console_detach(void);
+/* Does nothing once another terminal has attached. */
+void console_detach(void (*out)(const char *text, size_t len, void *ctx), void *ctx);
 bool console_is_busy(void);
 void console_poll(void);
 

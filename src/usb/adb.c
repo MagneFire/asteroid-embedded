@@ -154,10 +154,12 @@ static void exec_done(void *ctx)
 	((struct stream *)ctx)->closing = true;
 }
 
+static void stream_out(const char *text, size_t len, void *ctx);
+
 static void stream_free(struct stream *s)
 {
 	if (s->kind == SHELL)
-		console_detach();
+		console_detach(stream_out, s);
 	if (s->kind == EXEC)
 		console_cancel(s);
 	if (s->kind == SYNC && s->sending && s->file) {
@@ -211,14 +213,14 @@ static size_t stream_room(void *ctx)
 	return s->kind == FREE ? 0 : ring_free(s);
 }
 
-static void stream_out(const char *s, size_t n, void *ctx)
+static void stream_out(const char *text, size_t len, void *ctx)
 {
-	struct stream *st = ctx;
-	while (n) {
-		uint32_t k = ring_put(st, s, (uint32_t)n);
-		s += k;
-		n -= k;
-		if (n && !drain(st))
+	struct stream *stream = ctx;
+	while (len) {
+		uint32_t queued = ring_put(stream, text, (uint32_t)len);
+		text += queued;
+		len -= queued;
+		if (len && !drain(stream))
 			return;
 	}
 }
@@ -556,7 +558,7 @@ static void close_at_eof(void)
 	for (unsigned i = 0; i < STREAMS; i++) {
 		struct stream *s = &streams[i];
 		if (s->kind == SHELL && s->eof && !s->closing && !console_is_busy()) {
-			console_detach();
+			console_detach(stream_out, s);
 			s->closing = true;
 		}
 	}

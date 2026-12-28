@@ -467,8 +467,13 @@ void console_attach(out_fn out, room_fn room, void *ctx, bool echo)
 	prompt();
 }
 
-void console_detach(void)
+void console_detach(out_fn out, void *ctx)
 {
+	if (out != term_out || ctx != term_ctx) {
+		if (running && job.terminal && out == cur_out && ctx == cur_ctx)
+			cur_out = NULL;
+		return;
+	}
 	term_out = NULL;
 	term_room = NULL;
 	term_ctx = NULL;

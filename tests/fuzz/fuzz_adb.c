@@ -40,7 +40,7 @@ void console_attach(void (*out)(const char *s, size_t n, void *ctx), size_t (*ro
 {
 }
 
-void console_detach(void)
+void console_detach(void (*out)(const char *text, size_t len, void *ctx), void *ctx)
 {
 }
 

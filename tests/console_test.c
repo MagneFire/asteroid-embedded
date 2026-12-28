@@ -216,7 +216,7 @@ int main(void)
 	out_len = 0;
 	console_poll();
 	CHECK(!strcmp(out, "one\r\n> "));
-	console_detach();
+	console_detach(collect, NULL);
 	out_len = 0;
 	console_input("echo gone\r", 10);
 	console_poll();
@@ -224,12 +224,36 @@ int main(void)
 	/* A line typed on a shell that closes before it ran never runs. */
 	console_attach(collect, NULL, NULL, true);
 	console_input("echo late\r", 10);
-	console_detach();
+	console_detach(collect, NULL);
 	console_attach(collect, NULL, NULL, true);
 	out_len = 0;
 	console_poll();
 	CHECK(out_len == 0);
-	console_detach();
+	console_detach(collect, NULL);
+
+	/* A terminal that another one took over from closes alone. */
+	console_attach(collect, NULL, &room_left, true);
+	console_attach(collect, NULL, NULL, true);
+	console_detach(collect, &room_left);
+	out_len = 0;
+	console_input("echo kept\r", 10);
+	console_poll();
+	CHECK(!strcmp(out, "echo kept\r\nkept\r\n> "));
+	console_detach(collect, NULL);
+
+	/* Nor does a command of the first one write to it any more. */
+	room_left = 6;
+	console_attach(collect, small_room, &room_left, true);
+	console_input("log 3\r", 6);
+	console_poll();
+	CHECK(console_is_busy() && console_is_connected());
+	console_attach(collect, NULL, NULL, true);
+	console_detach(collect, &room_left);
+	CHECK(!console_is_connected());
+	out_len = 0;
+	console_poll();
+	CHECK(!console_is_busy() && !strcmp(out, "> "));
+	console_detach(collect, NULL);
 
 	/* ctrl-C ends a command that is still going, with the prompt after
 	 * it; with nothing running it only clears the line. */
@@ -246,7 +270,7 @@ int main(void)
 	out_len = 0;
 	console_input("ech\x03", 4);
 	CHECK(!strcmp(out, "ech^C\r\n> "));
-	console_detach();
+	console_detach(collect, &out_len);
 	room_left = 5;
 
 	/* A passthrough command gets what is typed, up to ctrl-]. */
@@ -263,7 +287,7 @@ int main(void)
 	console_input("echo back\r", 10);
 	console_poll();
 	CHECK(!strcmp(out, "echo back\r\nback\r\n> "));
-	console_detach();
+	console_detach(collect, NULL);
 
 	console_attach(collect, NULL, NULL, false);
 	out_len = 0;
@@ -275,7 +299,7 @@ int main(void)
 	console_input("echo zó中\x7f\x7f\xc5\x82\n", 16);
 	console_poll();
 	CHECK(!strcmp(out, "z\xc5\x82\n"));
-	console_detach();
+	console_detach(collect, NULL);
 
 	/* An exec job waits for console_poll, is refused while one is
 	 * pending, and can be cancelled before or muted while it runs. */

@@ -335,7 +335,7 @@ void tud_cdc_line_state_cb(uint8_t itf, bool dtr, bool rts)
 	if (dtr)
 		console_attach(cdc_out, cdc_room, NULL, true);
 	else if (cdc_attached)
-		console_detach();
+		console_detach(cdc_out, NULL);
 	cdc_attached = dtr;
 	cdc_in_cb = false;
 	log_printf("usb: console %s\n", dtr ? "opened" : "closed");
@@ -376,7 +376,7 @@ bool usb_is_resting(void)
 static void usb_collapse(const char *why)
 {
 	if (cdc_attached) {
-		console_detach();
+		console_detach(cdc_out, NULL);
 		cdc_attached = false;
 	}
 	tud_disconnect();
