@@ -1,6 +1,7 @@
 #include "asteroid.h"
 #include "board/board.h"
 #include "civil.h"
+#include "idle_block.h"
 #include "sched.h"
 #include "s2mps14_rtc.h"
 #include "soc/max77836.h"
@@ -266,6 +267,21 @@ bool rtc_refresh(uint32_t *secs)
 		return false;
 	*secs = rtc_secs;
 	return true;
+}
+
+void rtc_advance(uint32_t elapsed_ms)
+{
+	rtc_t += elapsed_ms;
+}
+
+void rtc_catch_up(const struct sleep_clock *anchor)
+{
+	uint32_t now;
+	if (!rtc_refresh(&now))
+		return;
+	uint32_t slept_ms = sleep_calc_catch_up(anchor, now, time_ms());
+	timer_advance(slept_ms);
+	rtc_advance(slept_ms);
 }
 
 /* The alarm only has to pull the PMIC's interrupt line down. */

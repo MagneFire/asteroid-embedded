@@ -199,6 +199,9 @@ host_test(rinato SOC exynos3250 SOURCES src/soc/exynos3250/s2mps14_rtc.c src/soc
           src/soc/exynos3250/dsim_pkt.c src/soc/exynos3250/mshc_clk.c src/soc/exynos3250/uart_div.c
           src/soc/exynos3250/spi_div.c src/soc/exynos3250/idle_block.c
           src/soc/exynos3250/batt_therm.c src/display/s6e63j0x03.c src/civil.c)
+# s2mps14.c is included by the test itself.
+host_test(s2mps14 SOC exynos3250 SOURCES src/soc/exynos3250/s2mps14_rtc.c src/soc/exynos3250/idle_block.c
+          src/civil.c)
 host_test(ssp SOC exynos3250 SOURCES src/sensors/ssp_proto.c)
 host_test(hub_ssp SOC exynos3250 BUILTINS SOURCES src/sensors/ssp_proto.c src/sensors/pedometer.c src/sensors/raise.c src/off_wrist.c)
 host_test(max17048 SOURCES src/soc/max17048.c)

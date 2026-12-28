@@ -161,6 +161,10 @@ void unused_resume(void);
 void core1_stop(void);
 bool core1_start(void);
 bool rtc_refresh(uint32_t *secs);
+/* Moves the last PMIC reading along with a timer_advance. */
+void rtc_advance(uint32_t elapsed_ms);
+struct sleep_clock;
+void rtc_catch_up(const struct sleep_clock *anchor);
 bool s2mps14_set_alarm(uint32_t in_s, uint32_t *now);
 uint32_t timer_get_left_ms(void);
 void timer_restart(uint64_t count);

@@ -368,8 +368,8 @@ static bool sleep_enter(void)
 	uint64_t start = timer_count();
 	bool done = sleep_through(start);
 	s2mps14_set_alarm(0, NULL);
-	if (done && rtc_refresh(&now))
-		timer_advance(sleep_calc_catch_up(&rtc_clock, now, time_ms()));
+	if (done)
+		rtc_catch_up(&rtc_clock);
 	unused_resume();
 	cpu_clock_resume();
 	clock_down_set(true);
