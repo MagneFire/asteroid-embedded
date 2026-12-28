@@ -49,7 +49,7 @@ static int wait_ready(struct spi_nor *flash)
 		if (!(status & STATUS_WIP))
 			return 0;
 		if (time_ms() - start_t > BUSY_MS)
-			return -5;
+			return -ETIMEDOUT;
 		delay_us(100);
 	}
 }
@@ -79,9 +79,9 @@ int spi_nor_probe(struct spi_nor *flash)
 		return ret;
 	if ((flash->jedec_id[0] != MFR_GIGA && flash->jedec_id[0] != MFR_WINB) ||
 	    flash->jedec_id[2] < 0x16 || flash->jedec_id[2] > 0x19)
-		return -1;
+		return -ENODEV;
 	if (flash->jedec_id[2] > 0x18)
-		return -2;
+		return -EINVAL;
 	flash->size = 1u << flash->jedec_id[2];
 	return 0;
 }
@@ -89,7 +89,7 @@ int spi_nor_probe(struct spi_nor *flash)
 int spi_nor_read(struct spi_nor *flash, uint32_t off, void *buf, uint32_t len)
 {
 	if (!inside(flash, off, len))
-		return -3;
+		return -EINVAL;
 	int ret = wake(flash);
 	for (uint8_t *dest = buf; !ret && len;) {
 		uint32_t chunk = len < READ_MAX ? len : READ_MAX;
@@ -116,7 +116,7 @@ static int change(struct spi_nor *flash, uint8_t cmd, uint32_t off, const void *
 int spi_nor_erase(struct spi_nor *flash, uint32_t off, uint32_t len)
 {
 	if (!inside(flash, off, len) || (off | len) % SPI_NOR_SECTOR)
-		return -3;
+		return -EINVAL;
 	int ret = wake(flash);
 	for (; !ret && len; off += SPI_NOR_SECTOR, len -= SPI_NOR_SECTOR) {
 		wdt_feed();
@@ -128,7 +128,7 @@ int spi_nor_erase(struct spi_nor *flash, uint32_t off, uint32_t len)
 int spi_nor_write(struct spi_nor *flash, uint32_t off, const void *buf, uint32_t len)
 {
 	if (!inside(flash, off, len))
-		return -3;
+		return -EINVAL;
 	int ret = wake(flash);
 	for (const uint8_t *src = buf; !ret && len;) {
 		uint32_t chunk = SPI_NOR_PAGE - off % SPI_NOR_PAGE;

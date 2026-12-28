@@ -123,22 +123,22 @@ const void *firmware_get(const char *name, uint32_t *size)
 
 int firmware_read(const char *path, uint32_t off, void *buf, uint32_t len)
 {
-	return -1;
+	return -ENODEV;
 }
 
 int uart_init(unsigned uart, unsigned first_gpio, unsigned func, uint32_t baud, bool flow)
 {
-	return -1;
+	return -ENODEV;
 }
 
 int uart_set_baud(unsigned uart, uint32_t baud)
 {
-	return -1;
+	return -ENODEV;
 }
 
 int uart_write(unsigned uart, const uint8_t *p, unsigned n)
 {
-	return -1;
+	return -ENODEV;
 }
 
 unsigned uart_read(unsigned uart, uint8_t *p, unsigned n)

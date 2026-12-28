@@ -13,18 +13,18 @@ static int resolve_partition(void)
 	store.part = emmc_write_partition();
 	if (emmc_part_find(store.part, &first, &count)) {
 		store.why = "no such partition";
-		return -45;
+		return -ENODEV;
 	}
 	if (board->store_part.count &&
 	    (first != board->store_part.first || count != board->store_part.count)) {
 		log_printf("storage: %s at %lu+%lu, not %lu+%lu\n", store.part, first, count,
 			   board->store_part.first, board->store_part.count);
 		store.why = "partition not where the board has it";
-		return -47;
+		return -EINVAL;
 	}
 	if (count * EMMC_BLOCK < STORE_MIN_SIZE) {
 		store.why = "partition too small";
-		return -46;
+		return -EINVAL;
 	}
 	uint32_t max = board->store_part.name ? STORE_MIN_SIZE : STORE_MAX_SIZE;
 	if (count > max / EMMC_BLOCK)
@@ -117,11 +117,11 @@ const struct store_info *store_info(void)
 static int store_io(uint32_t off, void *buf, uint32_t len, bool write)
 {
 	if (!store.open || !emmc_card()->ready || emmc_card()->generation != store_gen)
-		return -1;
+		return -ENODEV;
 	if (write && !store.writable)
-		return -2;
+		return -EINVAL;
 	if ((off | len) & (EMMC_BLOCK - 1) || off > store.size || len > store.size - off)
-		return -3;
+		return -EINVAL;
 	uint8_t *p = buf;
 	for (unsigned i = 0; i < store.nsegs && len; i++) {
 		const struct store_seg *s = &store.segs[i];
@@ -138,7 +138,7 @@ static int store_io(uint32_t off, void *buf, uint32_t len, bool write)
 		off += k;
 		len -= k;
 	}
-	return len ? -4 : 0;
+	return len ? -EIO : 0;
 }
 
 int store_read(uint32_t off, void *buf, uint32_t len)

@@ -5,12 +5,12 @@
 
 int emmc_init(bool fast)
 {
-	return -1;
+	return -ENODEV;
 }
 
 int emmc_read(uint32_t lba, uint32_t n, void *buf)
 {
-	return -1;
+	return -ENODEV;
 }
 
 uint32_t emmc_next_ms(void)
@@ -20,7 +20,7 @@ uint32_t emmc_next_ms(void)
 
 int emmc_part_scan(void)
 {
-	return -1;
+	return -ENODEV;
 }
 
 unsigned emmc_part_count(void)
@@ -35,22 +35,22 @@ const struct emmc_part *emmc_part_get(unsigned i)
 
 int emmc_part_find(const char *name, uint32_t *first, uint32_t *count)
 {
-	return -1;
+	return -ENODEV;
 }
 
 int ext4_lookup(struct ext4 *fs, const char *path, struct ext4_inode *in)
 {
-	return -1;
+	return -ENODEV;
 }
 
 int ext4_read(struct ext4 *fs, const struct ext4_inode *in, uint64_t off, void *buf, uint32_t len)
 {
-	return -1;
+	return -ENODEV;
 }
 
 int ext4_list(struct ext4 *fs, const struct ext4_inode *dir, ext4_dir_fn fn, void *ctx)
 {
-	return -1;
+	return -ENODEV;
 }
 
 const char *ext4_strerror(int err)
@@ -60,7 +60,7 @@ const char *ext4_strerror(int err)
 
 int storage_mount(void)
 {
-	return -1;
+	return -ENODEV;
 }
 
 struct ext4 *storage_userdata(void)
@@ -85,5 +85,5 @@ struct ext4 *storage_resolve(const char *path, const char **rest)
 
 int storage_read_file(const char *part, const char *path, void *buf, uint32_t len)
 {
-	return -1;
+	return -ENODEV;
 }

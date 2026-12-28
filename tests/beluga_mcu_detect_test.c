@@ -7,6 +7,7 @@
 #include <string.h>
 #include "detect.h"
 #include "check.h"
+#include "storage/storage.h"
 
 const struct board board_beluga_mcu = {
 	.name = "beluga",
@@ -21,7 +22,7 @@ static char last[256];
 
 int kv_get(const char *key, void *buf, unsigned size)
 {
-	return -2;
+	return KV_NOT_FOUND;
 }
 
 int kv_set(const char *key, const void *val, unsigned len)

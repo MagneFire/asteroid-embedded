@@ -9,13 +9,13 @@
 #include "stubs.h"
 
 static uint8_t stored[KV_VALUE_MAX];
-static int stored_len = -2;
+static int stored_len = KV_NOT_FOUND;
 static unsigned kv_writes;
 
 int kv_get(const char *key, void *buf, unsigned size)
 {
 	if (strcmp(key, "agenda") || stored_len < 0)
-		return stored_len < 0 ? stored_len : -2;
+		return stored_len < 0 ? stored_len : KV_NOT_FOUND;
 	memcpy(buf, stored, (unsigned)stored_len < size ? (unsigned)stored_len : size);
 	return stored_len;
 }

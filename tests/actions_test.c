@@ -410,14 +410,14 @@ static bool wipe_keeps_key(const char *key)
  * their second copy failed. */
 static void reset_watch(void)
 {
-	static const int results[] = { 0, 1, -4 };
+	static const int results[] = { 0, 1, KV_NO_STORE };
 	reboot_ok = true;
 	for (unsigned i = 0; i < 3; i++) {
 		wipe_result = results[i];
 		wipes = forgets = 0;
 		volatile bool back = false;
 		if (!setjmp(rebooted))
-			CHECK(action_reset_watch() == -4 && i == 2);
+			CHECK(action_reset_watch() == KV_NO_STORE && i == 2);
 		else
 			back = true;
 		CHECK(back == (i < 2) && wipes == 1 && forgets == back);

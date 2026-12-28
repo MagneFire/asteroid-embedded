@@ -37,12 +37,12 @@ void gpio_irq_init(void)
 
 int i2c_init(unsigned bus, unsigned sda, unsigned scl, unsigned func, uint32_t bus_hz)
 {
-	return -1;
+	return -ENODEV;
 }
 
 int i2c_xfer(unsigned bus, uint8_t addr, const uint8_t *w, unsigned wn, uint8_t *r, unsigned rn)
 {
-	return -1;
+	return -ENODEV;
 }
 
 uint8_t pmic_read(uint32_t addr)

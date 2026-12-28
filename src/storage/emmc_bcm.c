@@ -175,7 +175,7 @@ static int clock_set(void)
 	hc_wl(hc_rl(HC_CLK) & ~CLK_MASK, HC_CLK);
 	hc_wl((hc_rl(HC_CLK) & ~CLK_MASK) | clk_reg, HC_CLK);
 	if (!wait_for(HC_CLK, CLK_STABLE, CLK_STABLE, 20000))
-		return -2;
+		return -ETIMEDOUT;
 	hc_wl(hc_rl(HC_CLK) | CLK_SD_EN, HC_CLK);
 	return 0;
 }
@@ -184,7 +184,7 @@ static int clock_set(void)
 int emmc_host_clock(uint32_t hz, uint32_t *actual)
 {
 	if (hc_rl(HC_PRESENT) & (PRESENT_CMD | PRESENT_DAT))
-		return -1;
+		return -EBUSY;
 	uint32_t n = hz >= BASE_HZ ? 0 : (BASE_HZ + 2 * hz - 1) / (2 * hz);
 	if (spec >= 2) {
 		if (n > 1023)
@@ -205,7 +205,7 @@ int emmc_host_init(struct emmc_info *card)
 	if (!kpm_setup()) {
 		log_printf("emmc: sdio2 clocks did not start, gate %08lx\n",
 			   readl(KPM_CCU_BASE + KPM_SDIO2_CLKGATE));
-		return -1;
+		return -EIO;
 	}
 	ctrl_bits = 0;
 	power_bits = 0;
@@ -218,9 +218,9 @@ int emmc_host_init(struct emmc_info *card)
 		   card->mci_version, caps, (unsigned)(power_bits >> 1),
 		   present ? "present" : "missing");
 	if (!present)
-		return -1;
+		return -ENODEV;
 	if (emmc_host_clock(400000, &card->clock_hz))
-		return -2;
+		return -EIO;
 	delay_ms(1);
 	return 0;
 }
@@ -231,20 +231,20 @@ static int fail(const struct emmc_cmd *c, const char *what, uint32_t st)
 		   st, hc_rl(HC_PRESENT));
 	hc_wl(~0u, HC_INT);
 	hc_reset(RESET_CMD_DAT);
-	return -(int)(st >> 16 ? st >> 16 : 0x10000);
+	return st & INT_ERROR ? -EIO : -ETIMEDOUT;
 }
 
 int emmc_host_send(struct emmc_cmd *c)
 {
 	if (c->blocks && (c->blksz & 3 || c->blocks * c->blksz > sizeof emmc_bounce))
-		return -1;
+		return -EINVAL;
 	uint32_t flags = c->flags, mode = 0;
 	uint32_t busy = PRESENT_CMD |
 			(c->blocks || (flags & 3) == CMD_RESP_48_BUSY ? PRESENT_DAT : 0);
 	if (!wait_for(HC_PRESENT, busy, 0, 100000)) {
 		log_printf("emmc: cmd%lu: lines busy %08lx\n", c->index, hc_rl(HC_PRESENT));
 		hc_reset(RESET_CMD_DAT);
-		return -1;
+		return -EBUSY;
 	}
 	hc_wl(~0u, HC_INT);
 	hc_wl((hc_rl(HC_CLK) & ~(0xfu << 16)) | TIMEOUT_MAX, HC_CLK);
@@ -339,8 +339,8 @@ int emmc_host_rest(bool on)
 	}
 	pll1_8phase(PLL1_8PH_EMMC, true);
 	if (!clocks_on(true))
-		return -10;
+		return -ETIMEDOUT;
 	if (!(hc_rl(HC_CTRL) & PWR_ON) && !core_setup())
-		return -10;
-	return clock_set() ? -10 : 0;
+		return -ENODEV;
+	return clock_set();
 }

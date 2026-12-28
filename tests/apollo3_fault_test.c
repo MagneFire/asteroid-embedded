@@ -374,8 +374,8 @@ int main(void)
 		snprintf(key, sizeof key, "key%d", i);
 		full = kv_set(key, val, sizeof val);
 	}
-	CHECK(full == -5 && kv_set("small", val, 300) == 0 && kv_set("small2", val, 300) == -5 &&
-	      tails_erased());
+	CHECK(full == KV_FULL && kv_set("small", val, 300) == 0 &&
+	      kv_set("small2", val, 300) == KV_FULL && tails_erased());
 	for (int i = 0; i < 7; i++) {
 		char key[8];
 		snprintf(key, sizeof key, "key%d", i);

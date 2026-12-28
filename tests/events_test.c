@@ -21,9 +21,9 @@ int kv_get(const char *key, void *buf, unsigned size)
 {
 	reads++;
 	if (store_state < 0)
-		return -1;
+		return -EIO;
 	if (store_state == 0)
-		return -2;
+		return KV_NOT_FOUND;
 	memcpy(buf, stored, stored_len < size ? stored_len : size);
 	return (int)stored_len;
 }
@@ -183,7 +183,7 @@ int main(void)
 	/* A store that does not take the line is tried again a minute
 	 * later, not at every sample. */
 	quiet = true;
-	set_result = -20;
+	set_result = -EIO;
 	events_note("bt connected");
 	events_poll(15000);
 	CHECK(sets == 5 && events_next_ms(15000) == 60000);

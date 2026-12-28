@@ -13,12 +13,12 @@
 
 int flash_erase_page(uint32_t addr)
 {
-	return -1;
+	return -ENODEV;
 }
 
 int flash_program(uint32_t addr, const uint32_t *words, uint32_t n)
 {
-	return -1;
+	return -ENODEV;
 }
 
 static const uint16_t colours[] = { 0xf800, 0x07e0, 0x001f, 0xffff, 0xffe0, 0x07ff, 0xf81f, 0x7bef };

@@ -142,8 +142,8 @@ static int save(void)
 	bool ring = log_previous_end() != 0;
 	if (!log_previous_record() && !(ring && (boot_previous_stage() || boot_previous_ran())))
 		return 1;
-	if (kv_get("crash.0", buf, 0) == -1)
-		return -1;
+	if (kv_get("crash.0", buf, 0) == -EIO)
+		return -EIO;
 	struct head last;
 	unsigned at = newest(&last);
 	uint32_t crc, n = last.valid ? last.number + 1 : 1;
@@ -164,7 +164,7 @@ static int save(void)
 	key(k, !last.valid ? 0 : near ? at : (at + 1) % CRASH_KEEP);
 	int ret = kv_set(k, buf, (unsigned)len);
 	if (ret)
-		return ret < 0 ? ret : -1;
+		return ret < 0 ? ret : -EIO;
 	log_printf("crash: #%lu saved in %s, %u bytes\n", n, k, (unsigned)len);
 	return 0;
 }

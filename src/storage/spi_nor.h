@@ -17,7 +17,8 @@ struct spi_nor {
 	bool awake;
 };
 
-/* -1 for an unknown chip, -2 for one past 16 MiB, which needs 4-byte addresses. */
+/* -ENODEV for an unknown chip, -EINVAL for one past 16 MiB, which needs
+ * 4-byte addresses. */
 int spi_nor_probe(struct spi_nor *flash);
 int spi_nor_read(struct spi_nor *flash, uint32_t off, void *buf, uint32_t len);
 /* Whole sectors only. */

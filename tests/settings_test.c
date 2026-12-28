@@ -39,7 +39,7 @@ int kv_get(const char *key, void *buf, unsigned size)
 			*(uint8_t *)buf = store[i].val;
 			return 1;
 		}
-	return -1;
+	return KV_NOT_FOUND;
 }
 
 int kv_set(const char *key, const void *val, unsigned len)
@@ -89,7 +89,7 @@ static void quick_panel(void)
 	uint8_t v = 0;
 	kv_get("quick.hidden", &v, 1);
 	CHECK(v == 0x15);
-	CHECK(kv_get("quick.anim", &v, 1) == -1);
+	CHECK(kv_get("quick.anim", &v, 1) == KV_NOT_FOUND);
 }
 
 /* A key from an older version is left alone. */
@@ -119,7 +119,7 @@ int main(void)
 
 	written[0] = 0;
 	tries = 0;
-	result = -20;
+	result = -EIO;
 	setting_set(SETTING_VIBRATION, 1);
 	setting_set(SETTING_AOD, 1);
 	poll(2000);

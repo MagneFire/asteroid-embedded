@@ -119,13 +119,13 @@ static int poll_state(struct bus *b, uint32_t want, int mode)
 		    (mode == WAIT_STATE && (s & STATE_MASK) == want))
 			return 0;
 	}
-	return -1;
+	return -ETIMEDOUT;
 }
 
 static int set_state(struct bus *b, uint32_t state)
 {
 	if (poll_state(b, 0, WAIT_VALID))
-		return -1;
+		return -ETIMEDOUT;
 	writel(state, b->base + QUP_STATE);
 	return poll_state(b, state, WAIT_STATE);
 }
@@ -134,7 +134,7 @@ static int reset(struct bus *b)
 {
 	writel(1, b->base + QUP_SW_RESET);
 	if (poll_state(b, STATE_RESET, WAIT_STATE))
-		return -1;
+		return -ETIMEDOUT;
 	writel(0, b->base + QUP_CONFIG);
 	writel(OP_RESET, b->base + QUP_OPERATIONAL);
 	writel(ERROR_FLAGS, b->base + QUP_ERROR_FLAGS_EN);
@@ -186,7 +186,7 @@ static void qup_irq(struct bus *b)
 		if (!(st & I2C_NACK))
 			note(b, "error", state, st, err, op);
 		reset(b);
-		finish(b, st & I2C_NACK ? -2 : -1);
+		finish(b, st & I2C_NACK ? -ENODEV : -EIO);
 		return;
 	}
 	writel(op & (OP_OUT_SVC | OP_IN_SVC), b->base + QUP_OPERATIONAL);
@@ -203,7 +203,7 @@ static void qup_irq(struct bus *b)
 				return;
 			note(b, "short read", state, st, err, op);
 			reset(b);
-			finish(b, -1);
+			finish(b, -EIO);
 			return;
 		}
 	} else if (!(op & OP_OUT_SVC) || (op & OP_OUT_NOT_EMPTY)) {
@@ -251,7 +251,7 @@ static void pins_to_qup(const struct bus *b)
 int i2c_init(unsigned qup, unsigned sda, unsigned scl, unsigned func, uint32_t bus_hz)
 {
 	if (qup < 1 || qup > 6)
-		return -3;
+		return -EINVAL;
 	struct bus *b = &buses[qup - 1];
 	uint32_t clk_ctl = 3u << 8 | ((19200000 / bus_hz) / 2 - 3);
 	/* A second device on a bus that is set up, which a reset would cut
@@ -361,7 +361,7 @@ static int fail(struct bus *b, const char *what, bool clear)
 	}
 	b->xfer.busy = false;
 	irq_unmask(IRQ_QUP(qup_of(b)));
-	return -1;
+	return -EIO;
 }
 
 int i2c_start(unsigned qup, uint8_t addr, const uint8_t *w, unsigned wn, uint8_t *r, unsigned rn,
@@ -387,7 +387,7 @@ int i2c_start(unsigned qup, uint8_t addr, const uint8_t *w, unsigned wn, uint8_t
 	uint32_t flags = irq_save();
 	if (b->xfer.busy) {
 		irq_restore(flags);
-		return -4;
+		return -EBUSY;
 	}
 	b->xfer.read_buf = r;
 	b->xfer.read_len = rn;
@@ -478,7 +478,7 @@ void i2c_poll(unsigned qup)
 		/* Again: an interrupt may have ended it and started another. */
 		if (b->xfer.busy && timed_out(b, time_ms() - b->xfer.started)) {
 			fail(b, "timeout", true);
-			finish(b, -5);
+			finish(b, -ETIMEDOUT);
 		}
 		irq_restore(flags);
 	}
@@ -493,7 +493,7 @@ int i2c_xfer(unsigned qup, uint8_t addr, const uint8_t *w, unsigned wn, uint8_t 
 	volatile int result = 1;
 	uint32_t t0 = time_ms();
 	int ret;
-	while ((ret = i2c_start(qup, addr, w, wn, r, rn, sync_done, (void *)&result)) == -4 &&
+	while ((ret = i2c_start(qup, addr, w, wn, r, rn, sync_done, (void *)&result)) == -EBUSY &&
 	       time_ms() - t0 < BUSY_WAIT_MS)
 		i2c_poll(qup);
 	if (ret)

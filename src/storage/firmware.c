@@ -122,7 +122,7 @@ static int vol_lookup(struct vol *v, const char *path, uint64_t *size)
 		*size = v->inode.fat.size;
 		break;
 	}
-	return reg ? 0 : -1;
+	return reg ? 0 : -EINVAL;
 }
 
 static int vol_read(struct vol *v, const char *path, uint32_t off, void *buf, uint32_t len)

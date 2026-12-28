@@ -234,7 +234,7 @@ int emmc_host_init(struct emmc_info *card)
 			   card->mci_version, card->caps, in_hz, ok ? "ready" : "did not reset");
 	said = true;
 	if (!ok)
-		return -1;
+		return -EIO;
 	delay_ms(1);
 	return 0;
 }
@@ -242,9 +242,9 @@ int emmc_host_init(struct emmc_info *card)
 int emmc_host_clock(uint32_t hz, uint32_t *actual)
 {
 	if (rd(STATUS) & STATUS_BUSY)
-		return -1;
+		return -EBUSY;
 	clkdiv = mshc_clkdiv(in_hz, hz, actual);
-	return clock_apply() ? 0 : -2;
+	return clock_apply() ? 0 : -ETIMEDOUT;
 }
 
 /* A busy card is programming, which a reset of the controller does not stop. */
@@ -289,7 +289,7 @@ static int transfer(struct emmc_cmd *c)
 	for (;;) {
 		st = rd(RINTSTS);
 		if (st & errors)
-			return fail(c, "transfer error", st, true, -4);
+			return fail(c, "transfer error", st, true, -EIO);
 		uint32_t n = STATUS_FIFO(rd(STATUS));
 		n = c->read ? n : FIFO_DEPTH - n;
 		n = n < left ? n : left;
@@ -308,7 +308,7 @@ static int transfer(struct emmc_cmd *c)
 		if (!left && (st & done) == done)
 			break;
 		if (time_us() - t0 > limit)
-			return fail(c, "transfer timeout", st, true, -5);
+			return fail(c, "transfer timeout", st, true, -ETIMEDOUT);
 		wdt_feed();
 	}
 	wr(~0u, RINTSTS);
@@ -318,19 +318,19 @@ static int transfer(struct emmc_cmd *c)
 	uint32_t stop = rd(RESP1) & STATUS_ERRORS & (c->read ? ~STATUS_OUT_OF_RANGE : ~0u);
 	if (stop)
 		log_printf("emmc: cmd%lu arg %08lx: stop status %08lx\n", c->index, c->arg, stop);
-	return stop ? -6 : 0;
+	return stop ? -EIO : 0;
 }
 
 int emmc_host_send(struct emmc_cmd *c)
 {
 	if (c->blocks && (c->blksz & 7 || c->blocks * c->blksz > sizeof emmc_bounce))
-		return -1;
+		return -EINVAL;
 	uint32_t type = c->flags & 3;
 	bool abort = c->index == 0;
 	if (!abort && c->index != 13 && !wait_clear(STATUS, STATUS_BUSY, BUSY_US)) {
 		log_printf("emmc: cmd%lu: card busy, status %08lx\n", c->index, rd(STATUS));
 		recover(false);
-		return -1;
+		return -EBUSY;
 	}
 	wr(~0u, RINTSTS);
 	uint32_t cmd = CMD_START | CMD_USE_HOLD | c->index;
@@ -355,15 +355,15 @@ int emmc_host_send(struct emmc_cmd *c)
 	dsb();
 	wr(cmd, CMD);
 	if (!wait_clear(CMD, CMD_START, CIU_US))
-		return fail(c, "not taken", rd(RINTSTS), false, -1);
+		return fail(c, "not taken", rd(RINTSTS), false, -ETIMEDOUT);
 	uint32_t st, t0 = time_us();
 	while (!((st = rd(RINTSTS)) & (INT_CDONE | INT_HLE)))
 		if (time_us() - t0 > CMD_US)
-			return fail(c, "no response", st, false, -1);
+			return fail(c, "no response", st, false, -ETIMEDOUT);
 	if (st & INT_RTO)
-		return fail(c, "response timeout", st, false, -1);
+		return fail(c, "response timeout", st, false, -ETIMEDOUT);
 	if (st & (INT_RE | INT_HLE) || ((c->flags & CMD_CRC) && (st & INT_RCRC)))
-		return fail(c, "response error", st, false, -2);
+		return fail(c, "response error", st, false, -EIO);
 	wr(INT_CDONE, RINTSTS);
 	if (type == CMD_RESP_136)
 		for (unsigned i = 0; i < 4; i++)
@@ -374,7 +374,7 @@ int emmc_host_send(struct emmc_cmd *c)
 		return transfer(c);
 	if (type == CMD_RESP_48_BUSY &&
 	    !wait_clear(STATUS, STATUS_BUSY, c->timeout_us ? c->timeout_us : BUSY_US))
-		return fail(c, "busy timeout", st, false, -3);
+		return fail(c, "busy timeout", st, false, -ETIMEDOUT);
 	return 0;
 }
 
@@ -407,7 +407,7 @@ int emmc_host_rest(bool on)
 		return 0;
 	}
 	gates(true);
-	return core_setup() && clock_apply() ? 0 : -10;
+	return core_setup() && clock_apply() ? 0 : -EIO;
 }
 
 /* The pins are inputs before the enable drops, so they do not feed the card. */

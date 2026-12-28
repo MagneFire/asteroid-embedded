@@ -297,7 +297,7 @@ static void test_kv(void)
 	CHECK(kv_del("a") == 0 && kv_get("a", v, sizeof v) < 0);
 	nested = true;
 	CHECK(kv_set("b", "2", 1) == 0);
-	CHECK(nested_set == -6 && nested_del == -6 && nested_wipe == -6);
+	CHECK(nested_set == -EBUSY && nested_del == -EBUSY && nested_wipe == -EBUSY);
 	CHECK(kv_get("handler", v, sizeof v) < 0 && kv_get("weather", v, sizeof v) == 5 &&
 	      kv_get("b", v, sizeof v) == 1);
 	CHECK(kv_set("handler", "1", 1) == 0 && kv_del("handler") == 0 && kv_del("b") == 0);
@@ -346,8 +346,8 @@ static void test_kv_no_store(void)
 	info.writable = false;
 	CHECK(kv_set("x", "y", 1) == KV_NO_STORE);
 	card.generation++;
-	open_result = -45;
-	CHECK(kv_set("x", "y", 1) == -1);
+	open_result = -ENODEV;
+	CHECK(kv_set("x", "y", 1) == -EIO);
 	info.why = "no such partition";
 	CHECK(kv_set("x", "y", 1) == KV_NO_STORE);
 	info.why = NULL;

@@ -78,7 +78,7 @@ static int fail(const struct emmc_cmd *c, const char *what, uint32_t stat)
 		   stat, readl(MMC_PSTATE));
 	writel(~0u, MMC_STAT);
 	lines_reset(SYSCTL_SRC | SYSCTL_SRD);
-	return -(int)(stat >> 16 ? stat >> 16 : 0x10000);
+	return stat & STAT_ERRI ? -EIO : -ETIMEDOUT;
 }
 
 static void power_and_clock(void)
@@ -98,7 +98,7 @@ static int clock_set(void)
 	writel(readl(MMC_SYSCTL) & ~SYSCTL_CEN, MMC_SYSCTL);
 	writel(SYSCTL_CLKD(clkd) | SYSCTL_DTO_MAX | SYSCTL_ICE, MMC_SYSCTL);
 	if (!reg_wait(MMC_SYSCTL, SYSCTL_ICS, SYSCTL_ICS, 20000))
-		return -2;
+		return -ETIMEDOUT;
 	writel(readl(MMC_SYSCTL) | SYSCTL_CEN, MMC_SYSCTL);
 	return 0;
 }
@@ -127,7 +127,7 @@ int emmc_host_init(struct emmc_info *card)
 	writel(SYSCONFIG_RESET, MMC_SYSCONFIG);
 	if (!reg_wait(MMC_SYSSTATUS, 1, 1, 100000)) {
 		log_printf("emmc: host stays in reset\n");
-		return -1;
+		return -ETIMEDOUT;
 	}
 	bus_width = 1;
 	open_drain = false;
@@ -137,9 +137,9 @@ int emmc_host_init(struct emmc_info *card)
 	log_printf("emmc: host caps %08lx, bus power %s\n", card->caps,
 		   readl(MMC_HCTL) & HCTL_SDBP ? "on" : "refused");
 	if (!(readl(MMC_HCTL) & HCTL_SDBP))
-		return -1;
+		return -EIO;
 	if (emmc_host_clock(400000, &card->clock_hz))
-		return -2;
+		return -ETIMEDOUT;
 	/* The clocks a card wants before its first command. */
 	writel(readl(MMC_CON) | CON_INIT, MMC_CON);
 	writel(0, MMC_CMD);
@@ -157,7 +157,7 @@ static int issue(struct emmc_cmd *c, uint32_t extra)
 	if (!reg_wait(MMC_PSTATE, busy, 0, 100000)) {
 		log_printf("emmc: cmd%lu: lines busy %08lx\n", c->index, readl(MMC_PSTATE));
 		lines_reset(SYSCTL_SRC | SYSCTL_SRD);
-		return -1;
+		return -EBUSY;
 	}
 	writel(~0u, MMC_STAT);
 	uint32_t flags = c->flags, mode = 0;
@@ -210,7 +210,7 @@ static int issue(struct emmc_cmd *c, uint32_t extra)
 int emmc_host_send(struct emmc_cmd *c)
 {
 	if (c->blocks && (c->blksz & 3))
-		return -1;
+		return -EINVAL;
 	int ret = issue(c, 0);
 	if (c->blocks > 1) {
 		struct emmc_cmd stop = { .index = 12, .flags = c->read ? R1 : R1B };
@@ -259,5 +259,5 @@ int emmc_host_rest(bool on)
 	}
 	power_and_clock();
 	lines_set();
-	return clock_set() ? -10 : 0;
+	return clock_set();
 }

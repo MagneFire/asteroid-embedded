@@ -119,10 +119,10 @@ static int find(const char *key, uint32_t *at, uint32_t *rec)
 int kv_get(const char *key, void *buf, unsigned size)
 {
 	if ((!loaded || loaded_gen != emmc_card()->generation) && kv_load())
-		return -1;
+		return -EIO;
 	uint32_t at, rec;
 	if (find(key, &at, &rec))
-		return -2;
+		return KV_NOT_FOUND;
 	const uint8_t *p = img + KV_HDR + at;
 	unsigned vl = (unsigned)(p[2] | p[3] << 8);
 	memcpy(buf, p + 4 + p[0], vl < size ? vl : size);
@@ -132,7 +132,7 @@ int kv_get(const char *key, void *buf, unsigned size)
 int kv_each(kv_each_fn fn, void *ctx)
 {
 	if ((!loaded || loaded_gen != emmc_card()->generation) && kv_load())
-		return -1;
+		return -EIO;
 	for (uint32_t o = 0; o < len;) {
 		const uint8_t *p = img + KV_HDR + o;
 		char key[KV_KEY_MAX + 1];
@@ -169,7 +169,7 @@ static int commit(void)
 		back = chk;
 	}
 	if (!ret && memcmp(back, img, bytes))
-		ret = -20;
+		ret = -EIO;
 	if (ret) {
 		log_printf("kv: commit to slot %d failed: %d\n", next, ret);
 		return ret;
@@ -201,13 +201,13 @@ int kv_set(const char *key, const void *val, unsigned vlen)
 {
 	size_t kl = strlen(key);
 	if (!kl || kl > KV_KEY_MAX || vlen > KV_VALUE_MAX)
-		return -3;
+		return -EINVAL;
 	if ((!loaded || loaded_gen != emmc_card()->generation) && kv_load())
-		return store_info()->why ? KV_NO_STORE : -1;
+		return store_info()->why ? KV_NO_STORE : -EIO;
 	if (!store_info()->writable)
 		return KV_NO_STORE;
 	if (changing)
-		return -6;
+		return -EBUSY;
 	changing = true;
 	uint32_t at, rec;
 	if (!find(key, &at, &rec)) {
@@ -231,14 +231,14 @@ int kv_set(const char *key, const void *val, unsigned vlen)
 int kv_del(const char *key)
 {
 	if ((!loaded || loaded_gen != emmc_card()->generation) && kv_load())
-		return -1;
+		return -EIO;
 	if (!store_info()->writable)
-		return -4;
+		return KV_NO_STORE;
 	if (changing)
-		return -6;
+		return -EBUSY;
 	uint32_t at, rec;
 	if (find(key, &at, &rec))
-		return -2;
+		return KV_NOT_FOUND;
 	changing = true;
 	memmove(img + KV_HDR + at, img + KV_HDR + at + rec, len - at - rec);
 	len -= rec;
@@ -255,11 +255,11 @@ int kv_del(const char *key)
 int kv_wipe(const char *const *keep, unsigned n)
 {
 	if ((!loaded || loaded_gen != emmc_card()->generation) && kv_load())
-		return -1;
+		return -EIO;
 	if (!store_info()->writable)
-		return -4;
+		return KV_NO_STORE;
 	if (changing)
-		return -6;
+		return -EBUSY;
 	changing = true;
 	for (uint32_t o = 0; o < len;) {
 		uint8_t *p = img + KV_HDR + o;

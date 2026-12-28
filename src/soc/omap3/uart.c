@@ -149,7 +149,7 @@ static void baud_set(const struct uart *u, uint32_t baud)
 int uart_init(unsigned n, unsigned first_gpio, unsigned func, uint32_t baud, bool flow)
 {
 	if (n < 1 || n > 2)
-		return -1;
+		return -EINVAL;
 	struct uart *u = &uarts[n - 1];
 	u->base = bases[n - 1];
 	clock_enable(CM_CORE, n == 1 ? CORE_UART1 : CORE_UART2);
@@ -183,11 +183,11 @@ int uart_set_baud(unsigned n, uint32_t baud)
 {
 	struct uart *u = get(n);
 	if (!u)
-		return -1;
+		return -EINVAL;
 	uint32_t t0 = time_ms();
 	while (!(rd(u, LSR) & LSR_TX_EMPTY))
 		if (time_ms() - t0 > 100)
-			return -1;
+			return -ETIMEDOUT;
 	uint32_t flags = irq_save();
 	baud_set(u, baud);
 	irq_restore(flags);
@@ -198,12 +198,12 @@ int uart_write(unsigned n, const uint8_t *p, unsigned len)
 {
 	struct uart *u = get(n);
 	if (!u)
-		return -1;
+		return -EINVAL;
 	uint32_t t0 = time_ms();
 	for (unsigned i = 0; i < len;) {
 		if (rd(u, SSR) & SSR_TX_FULL) {
 			if (time_ms() - t0 > 1000)
-				return -1;
+				return -ETIMEDOUT;
 			continue;
 		}
 		wr(u, THR, p[i++]);

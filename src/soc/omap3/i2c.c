@@ -164,7 +164,7 @@ static void bus_irq(struct bus *b)
 		wr(b, I2C_STAT, stat);
 		wr(b, I2C_BUF, BUF_CLEAR);
 		b->failed_stat = stat;
-		finish(b, -1);
+		finish(b, stat & ST_NACK ? -ENODEV : -EIO);
 		return;
 	}
 	if (stat & ST_RRDY) {
@@ -208,7 +208,7 @@ int i2c_init(unsigned n, unsigned sda, unsigned scl, unsigned func, uint32_t bus
 {
 	static void (*const fns[3])(void) = { bus1_irq, bus2_irq, bus3_irq };
 	if (n < 1 || n > 3 || !bus_hz)
-		return -3;
+		return -EINVAL;
 	struct bus *b = &buses[n - 1];
 	uint32_t khz = bus_hz / 1000, internal = khz > 100 ? 9600 : 4000;
 	uint16_t psc = (uint16_t)(FCLK_KHZ / internal - 1), scll, sclh;
@@ -223,7 +223,7 @@ int i2c_init(unsigned n, unsigned sda, unsigned scl, unsigned func, uint32_t bus
 	if (b->ready && b->psc == psc && b->scll == scll && b->sclh == sclh)
 		return 0;
 	if (b->xfer.busy)
-		return -4;
+		return -EBUSY;
 	clock_enable(CM_CORE, CORE_I2C(n));
 	b->psc = psc;
 	b->scll = scll;
@@ -243,7 +243,7 @@ int i2c_start(unsigned n, uint8_t addr, const uint8_t *w, unsigned wn, uint8_t *
 	uint32_t flags = irq_save();
 	if (b->xfer.busy) {
 		irq_restore(flags);
-		return -4;
+		return -EBUSY;
 	}
 	memcpy(b->xfer.write_buf, w, wn);
 	b->xfer.write_len = wn;
@@ -344,7 +344,7 @@ void i2c_poll(unsigned n)
 			setup(b);
 			bus_clear(b);
 			report(b, n, "timeout", stat);
-			finish(b, -5);
+			finish(b, -ETIMEDOUT);
 		}
 		irq_restore(flags);
 	}

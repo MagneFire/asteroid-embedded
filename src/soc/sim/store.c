@@ -23,7 +23,7 @@ int store_open(void)
 				O_RDWR | O_CREAT | O_CLOEXEC, 0644);
 	if (store_fd < 0 || ftruncate(store_fd, STORE_SIZE)) {
 		store.why = "no store file";
-		return -1;
+		return -EIO;
 	}
 	store.open = store.writable = true;
 	store.size = STORE_SIZE;
@@ -38,19 +38,19 @@ const struct store_info *store_info(void)
 int store_read(uint32_t off, void *buf, uint32_t len)
 {
 	if (store_fd < 0)
-		return -1;
+		return -ENODEV;
 	if ((off | len) & (EMMC_BLOCK - 1) || off > STORE_SIZE || len > STORE_SIZE - off)
-		return -3;
-	return pread(store_fd, buf, len, off) == (ssize_t)len ? 0 : -5;
+		return -EINVAL;
+	return pread(store_fd, buf, len, off) == (ssize_t)len ? 0 : -EIO;
 }
 
 int store_write(uint32_t off, const void *buf, uint32_t len)
 {
 	if (store_fd < 0)
-		return -1;
+		return -ENODEV;
 	if ((off | len) & (EMMC_BLOCK - 1) || off > STORE_SIZE || len > STORE_SIZE - off)
-		return -3;
-	return pwrite(store_fd, buf, len, off) == (ssize_t)len ? 0 : -5;
+		return -EINVAL;
+	return pwrite(store_fd, buf, len, off) == (ssize_t)len ? 0 : -EIO;
 }
 
 bool store_is_quiet(void)

@@ -61,8 +61,14 @@ uint32_t store_quiet_wait_ms(void);
 #define KV_MAGIC     0x564b4541u
 #define KV_KEY_MAX   32u
 #define KV_VALUE_MAX 1024u
-#define KV_FULL      (-5)
-#define KV_NO_STORE  (-4)
+
+/* Next to the errno codes, so these don't overlap with them. */
+enum {
+	KV_NOT_FOUND = -400,
+	KV_FULL,
+	KV_NO_STORE
+};
+
 int kv_load(void);
 int kv_get(const char *key, void *buf, unsigned size);
 int kv_set(const char *key, const void *val, unsigned len);

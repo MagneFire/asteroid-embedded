@@ -118,7 +118,7 @@ static int wait_idle(unsigned n, uint32_t us)
 	uint32_t t0 = time_us();
 	while (!idle(n))
 		if (time_us() - t0 > us)
-			return -1;
+			return -ETIMEDOUT;
 	return 0;
 }
 
@@ -154,7 +154,7 @@ static int xfer(unsigned n, unsigned cs, uint32_t dev, uint32_t off, unsigned of
 {
 	struct bus *b = &buses[n];
 	if (len > MAX_TSIZE)
-		return -1;
+		return -EINVAL;
 	if (wait_idle(n, b->timeout_us))
 		recover(n);
 	writel(0, IOM(n, DMACFG));
@@ -209,7 +209,7 @@ static int xfer(unsigned n, unsigned cs, uint32_t dev, uint32_t off, unsigned of
 	if (ret || left || (st & INT_ERRORS)) {
 		b->errors++;
 		recover(n);
-		return st & INT_NAK ? -6 : -5;
+		return st & INT_NAK ? -ENODEV : -EIO;
 	}
 	writel(~0u, IOM(n, INTCLR));
 	return 0;
@@ -218,7 +218,7 @@ static int xfer(unsigned n, unsigned cs, uint32_t dev, uint32_t off, unsigned of
 int i2c_init(unsigned n, unsigned sda, unsigned scl, unsigned func, uint32_t bus_hz)
 {
 	if (n >= BUSES)
-		return -1;
+		return -EINVAL;
 	struct bus *b = &buses[n];
 	/* A device left halfway through a read holds SDA low: clock it out. */
 	gpio_config(sda, 0, GPIO_INPUT, GPIO_PULL_UP, 2);
@@ -254,7 +254,7 @@ void i2c_set_timeout(unsigned n, uint32_t stretch_ms)
 int i2c_xfer(unsigned n, uint8_t addr, const uint8_t *w, unsigned wn, uint8_t *r, unsigned rn)
 {
 	if (n >= BUSES || !buses[n].on || buses[n].spi)
-		return -1;
+		return -EINVAL;
 	if (!rn)
 		return xfer(n, 0, addr, 0, 0, false, (uint8_t *)(uintptr_t)w, wn, false);
 	if (wn <= 3) {
@@ -270,8 +270,10 @@ int i2c_xfer(unsigned n, uint8_t addr, const uint8_t *w, unsigned wn, uint8_t *r
 int i2c_start(unsigned n, uint8_t addr, const uint8_t *w, unsigned wn, uint8_t *r, unsigned rn,
 	      i2c_done_fn done, void *ctx)
 {
-	if (n >= BUSES || buses[n].done)
-		return -1;
+	if (n >= BUSES)
+		return -EINVAL;
+	if (buses[n].done)
+		return -EBUSY;
 	buses[n].result = i2c_xfer(n, addr, w, wn, r, rn);
 	buses[n].ctx = ctx;
 	buses[n].done = done;
@@ -322,7 +324,7 @@ static uint32_t spi_clock(uint32_t hz, bool longer_high)
 int iom_spi_init(unsigned n, uint32_t hz, unsigned mode)
 {
 	if (n >= BUSES || !hz)
-		return -1;
+		return -EINVAL;
 	struct bus *b = &buses[n];
 	power_up(n);
 	writel(spi_clock(hz, mode & 2), IOM(n, CLKCFG));
@@ -344,24 +346,29 @@ void iom_spi_set_hz(unsigned n, uint32_t hz, unsigned mode)
 	writel(spi_clock(hz, mode & 2), IOM(n, CLKCFG));
 }
 
+/* For another SPI transfer, once the last one is done. */
+static int spi_ready(unsigned bus)
+{
+	return bus < BUSES && buses[bus].spi ? iom_spi_wait(bus) : -EINVAL;
+}
+
 int iom_spi_write(unsigned n, unsigned cs, const void *p, unsigned len, bool cont)
 {
-	if (n >= BUSES || !buses[n].spi || iom_spi_wait(n))
-		return -1;
-	return xfer(n, cs, 0, 0, 0, false, (uint8_t *)(uintptr_t)p, len, cont);
+	int ret = spi_ready(n);
+	return ret ? ret : xfer(n, cs, 0, 0, 0, false, (uint8_t *)(uintptr_t)p, len, cont);
 }
 
 int iom_spi_read(unsigned n, unsigned cs, void *p, unsigned len, bool cont)
 {
-	if (n >= BUSES || !buses[n].spi || iom_spi_wait(n))
-		return -1;
-	return xfer(n, cs, 0, 0, 0, true, p, len, cont);
+	int ret = spi_ready(n);
+	return ret ? ret : xfer(n, cs, 0, 0, 0, true, p, len, cont);
 }
 
 int iom_spi_write_start(unsigned n, unsigned cs, const void *p, unsigned len, bool cont)
 {
-	if (n >= BUSES || !buses[n].spi || !len || len > MAX_TSIZE || iom_spi_wait(n))
-		return -1;
+	int ret = len && len <= MAX_TSIZE ? spi_ready(n) : -EINVAL;
+	if (ret)
+		return ret;
 	writel(0, IOM(n, DMACFG));
 	writel(~0u, IOM(n, INTCLR));
 	writel(0, IOM(n, OFFSETHI));
@@ -384,7 +391,7 @@ int iom_queue_write(unsigned bus, unsigned chip_select, uint8_t cmd, const void 
 {
 	struct queue *queue = &queues[filling];
 	if (!len || len > MAX_TSIZE || queue->writes == QUEUE_WRITES)
-		return -1;
+		return -EINVAL;
 	if (len <= sizeof queue->params[0])
 		data = memcpy(queue->params[queue->writes], data, len);
 	queue->writes++;
@@ -406,9 +413,10 @@ void iom_queue_drop(void)
 int iom_queue_run(unsigned bus, unsigned dc_select)
 {
 	struct queue *queue = &queues[filling];
-	if (bus >= BUSES || !buses[bus].spi || !queue->count || iom_spi_wait(bus)) {
+	int ret = queue->count ? spi_ready(bus) : -EINVAL;
+	if (ret) {
 		iom_queue_drop();
-		return -1;
+		return ret;
 	}
 	queue_pair(queue, IOM(bus, CQCFG), 0);
 	writel(0, IOM(bus, DMACFG));
@@ -446,14 +454,14 @@ static int queue_wait(unsigned bus)
 	int ret = 0;
 	while (!ret && queue_runs(bus)) {
 		if ((readl(IOM(bus, INTSTAT)) & INT_QUEUE_ERRORS) || time_us() - start_us > 100000)
-			ret = -1;
+			ret = -EIO;
 	}
 	writel(0, IOM(bus, CQCFG));
 	buses[bus].queued = false;
 	if (!ret)
 		ret = wait_idle(bus, 100000);
 	if (readl(IOM(bus, INTSTAT)) & INT_QUEUE_ERRORS)
-		ret = -1;
+		ret = -EIO;
 	writel(0, IOM(bus, DCX));
 	return ret;
 }
@@ -469,7 +477,7 @@ int iom_spi_wait(unsigned n)
 	if (ret || err) {
 		buses[n].errors++;
 		recover(n);
-		return -5;
+		return -EIO;
 	}
 	writel(~0u, IOM(n, INTCLR));
 	return 0;

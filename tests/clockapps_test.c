@@ -25,7 +25,7 @@ int kv_get(const char *key, void *buf, unsigned size)
 			memcpy(buf, kvs[i].val, kvs[i].len < size ? kvs[i].len : size);
 			return (int)kvs[i].len;
 		}
-	return -2;
+	return KV_NOT_FOUND;
 }
 
 int kv_set(const char *key, const void *val, unsigned len)

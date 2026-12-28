@@ -93,13 +93,13 @@ static int poll_state(struct spi *s, uint32_t want, bool any)
 		if ((v & STATE_VALID) && (any || (v & STATE_MASK) == want))
 			return 0;
 	}
-	return -1;
+	return -ETIMEDOUT;
 }
 
 static int set_state(struct spi *s, uint32_t state)
 {
 	if (poll_state(s, 0, true))
-		return -1;
+		return -ETIMEDOUT;
 	writel(state, s->base + QUP_STATE);
 	return poll_state(s, state, false);
 }
@@ -112,7 +112,7 @@ static int reset(struct spi *s, bool hard)
 	if (hard)
 		writel(1, s->base + QUP_SW_RESET);
 	if (hard ? poll_state(s, STATE_RESET, false) : set_state(s, STATE_RESET))
-		return -1;
+		return -ETIMEDOUT;
 	writel(0, s->base + QUP_CONFIG);
 	writel(OP_RESET, s->base + QUP_OPERATIONAL);
 	writel(QUP_ERRORS, s->base + QUP_ERROR_FLAGS_EN);
@@ -148,14 +148,14 @@ static bool set_clock(unsigned qup, uint32_t hz, uint32_t *got)
 int spi_init(unsigned qup, const uint8_t pins[3], unsigned func, unsigned mode, uint32_t hz)
 {
 	if (qup < 1 || qup > 6)
-		return -3;
+		return -EINVAL;
 	struct spi *s = &spis[qup - 1];
 	s->base = chip->qup1 + (qup - 1) * 0x1000;
 	if (!set_clock(qup, hz, &s->speed_hz)) {
 		log_printf("spi: qup%u clock failed (cbcr %08lx rcgr %08lx)\n", qup,
 			   readl(GCC_QUP_SPI_CBCR(qup)), readl(GCC_QUP_SPI_CMD_RCGR(qup)));
 		s->base = 0;
-		return -1;
+		return -ETIMEDOUT;
 	}
 	gpio_config(pins[0], func, GPIO_INPUT, GPIO_PULL_NONE, 12);
 	gpio_config(pins[1], func, GPIO_INPUT, GPIO_PULL_NONE, 12);
@@ -184,7 +184,7 @@ static int fail(struct spi *s, const char *what)
 		   readl(s->base + QUP_STATE), readl(s->base + QUP_OPERATIONAL),
 		   readl(s->base + QUP_ERROR_FLAGS), readl(s->base + SPI_ERROR_FLAGS));
 	reset(s, true);
-	return -1;
+	return -EIO;
 }
 
 static int chunk(struct spi *s, const uint8_t *tx, uint8_t *rx, unsigned n)
@@ -225,7 +225,7 @@ static int chunk(struct spi *s, const uint8_t *tx, uint8_t *rx, unsigned n)
 int spi_xfer(unsigned qup, const uint8_t *tx, uint8_t *rx, unsigned n)
 {
 	if (qup < 1 || qup > 6 || !spis[qup - 1].base)
-		return -3;
+		return -EINVAL;
 	struct spi *s = &spis[qup - 1];
 	for (unsigned done = 0; done < n;) {
 		unsigned c = n - done < s->chunk ? n - done : s->chunk;

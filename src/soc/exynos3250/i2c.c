@@ -132,11 +132,11 @@ static int message(unsigned n, const struct bus *b, uint32_t mode, uint8_t addr_
 	wr(n, IICSTAT, mode | STAT_TXRXEN | STAT_START);
 	resume(n, b->con | CON_ACKEN);
 	if (!wait_pend(n))
-		return -5;
+		return -ETIMEDOUT;
 	uint32_t stat = rd(n, IICSTAT);
 	if (stat & STAT_ARB)
-		return -4;
-	return stat & STAT_NOACK ? -1 : 0;
+		return -EBUSY;
+	return stat & STAT_NOACK ? -ENODEV : 0;
 }
 
 static void hw_stop(unsigned n, uint32_t mode)
@@ -161,7 +161,7 @@ static int hw_xfer(unsigned n, struct bus *b, uint8_t addr, const uint8_t *w, un
 {
 	if (!reg_wait(I2C_BASE(n) + IICSTAT, STAT_START, 0, IDLE_US)) {
 		hw_recover(n, b);
-		return -6;
+		return -ETIMEDOUT;
 	}
 	uint32_t mode = STAT_MTX;
 	int ret = 0;
@@ -172,9 +172,9 @@ static int hw_xfer(unsigned n, struct bus *b, uint8_t addr, const uint8_t *w, un
 			delay_us(1);
 			resume(n, rd(n, IICCON));
 			if (!wait_pend(n))
-				ret = -5;
+				ret = -ETIMEDOUT;
 			else if (rd(n, IICSTAT) & STAT_NOACK)
-				ret = -2;
+				ret = -EIO;
 		}
 	}
 	if (!ret && rn) {
@@ -185,15 +185,15 @@ static int hw_xfer(unsigned n, struct bus *b, uint8_t addr, const uint8_t *w, un
 			con = i + 1 < rn ? con | CON_ACKEN : con & ~CON_ACKEN;
 			resume(n, con);
 			if (!wait_pend(n))
-				ret = -5;
+				ret = -ETIMEDOUT;
 			else
 				r[i] = (uint8_t)rd(n, IICDS);
 		}
 	}
 	hw_stop(n, mode);
-	if (ret == -5)
+	if (ret == -ETIMEDOUT)
 		hw_recover(n, b);
-	else if (ret == -4)
+	else if (ret == -EBUSY)
 		hw_setup(n, b, false);
 	return ret;
 }
@@ -207,9 +207,9 @@ int i2c_xfer(unsigned n, uint8_t addr, const uint8_t *w, unsigned wn, uint8_t *r
 		return i2c_gpio_xfer(&gpio_bus, addr, w, wn, r, rn);
 	for (unsigned i = 1;; i++) {
 		int ret = hw_xfer(n, b, addr, w, wn, r, rn);
-		if (!ret || ret == -2)
+		if (!ret || ret == -EIO)
 			b->worked = true;
-		if (b->worked || ret == -1 || i == FIRST_TRIES)
+		if (b->worked || ret == -ENODEV || i == FIRST_TRIES)
 			return ret;
 	}
 }

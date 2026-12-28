@@ -30,7 +30,7 @@ int storage_mount(void)
 	uint32_t first, count;
 	const char *part = board->userdata_part ? board->userdata_part : "userdata";
 	if (emmc_part_find(part, &first, &count))
-		return -30;
+		return -ENODEV;
 	if ((ret = ext4_open_lba(&userdata, part, first, count))) {
 		log_printf("storage: %s: %s\n", part, ext4_strerror(ret));
 		return ret;

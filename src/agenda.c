@@ -25,7 +25,7 @@ static void load(void)
 		return;
 	int n = kv_get(KV_AGENDA, events, sizeof events);
 	/* Without a store yet, try again next time. */
-	if (n == -1)
+	if (n == -EIO)
 		return;
 	count = n > 0 && n <= (int)sizeof events && n % sizeof events[0] == 0 ?
 			(unsigned)n / sizeof events[0] :

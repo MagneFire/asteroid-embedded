@@ -63,7 +63,7 @@ uint32_t nor_size(void)
 int nor_read(uint32_t off, void *buf, uint32_t len)
 {
 	if (!nor.size)
-		return -1;
+		return -ENODEV;
 	open();
 	return close(spi_nor_read(&nor, off, buf, len));
 }
@@ -71,7 +71,7 @@ int nor_read(uint32_t off, void *buf, uint32_t len)
 int nor_erase(uint32_t off, uint32_t len)
 {
 	if (!nor.size)
-		return -1;
+		return -ENODEV;
 	open();
 	return close(spi_nor_erase(&nor, off, len));
 }
@@ -79,7 +79,7 @@ int nor_erase(uint32_t off, uint32_t len)
 int nor_write(uint32_t off, const void *buf, uint32_t len)
 {
 	if (!nor.size)
-		return -1;
+		return -ENODEV;
 	open();
 	return close(spi_nor_write(&nor, off, buf, len));
 }

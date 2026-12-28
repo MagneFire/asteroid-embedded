@@ -205,6 +205,8 @@ unsigned gpio_get(unsigned gpio);
 void gpio_set(unsigned gpio, unsigned value);
 /* The pin's configuration as the SoC keeps it, for the console. */
 uint32_t gpio_raw_config(unsigned gpio);
+/* -ENODEV when no device answers at the address, -EBUSY while a transfer
+ * is running. */
 int i2c_init(unsigned bus, unsigned sda, unsigned scl, unsigned func, uint32_t bus_hz);
 int i2c_xfer(unsigned bus, uint8_t addr, const uint8_t *write_buf, unsigned write_len,
 	     uint8_t *read_buf, unsigned read_len);
@@ -223,7 +225,7 @@ static inline int i2c_reg_write(unsigned bus, uint8_t addr, uint8_t reg, uint8_t
 typedef void (*i2c_done_fn)(int err, void *ctx);
 /* What i2c_start and i2c_xfer return for a transfer the controller
  * cannot do, such as one longer than it takes, before using the bus. */
-#define I2C_REFUSED (-3)
+#define I2C_REFUSED (-EINVAL)
 int i2c_start(unsigned bus, uint8_t addr, const uint8_t *write_buf, unsigned write_len,
 	      uint8_t *read_buf, unsigned read_len, i2c_done_fn done, void *ctx);
 bool i2c_busy(unsigned bus);

@@ -37,7 +37,7 @@ const struct store_info *store_info(void)
 int store_read(uint32_t off, void *buf, uint32_t len)
 {
 	if (off > STORE_FLASH_SIZE || len > STORE_FLASH_SIZE - off)
-		return -3;
+		return -EINVAL;
 	memcpy(buf, (const void *)(uintptr_t)(STORE_FLASH_BASE + off), len);
 	return 0;
 }
@@ -46,7 +46,7 @@ int store_write(uint32_t off, const void *buf, uint32_t len)
 {
 	if ((off & (FLASH_PAGE - 1)) || (len & 3) || ((uintptr_t)buf & 3) ||
 	    off > STORE_FLASH_SIZE || len > STORE_FLASH_SIZE - off)
-		return -3;
+		return -EINVAL;
 	for (uint32_t done = 0; done < len || done == 0;) {
 		uint32_t k = len - done < FLASH_PAGE ? len - done : FLASH_PAGE;
 		int ret = flash_erase_page(STORE_FLASH_BASE + off + done);

@@ -26,7 +26,7 @@ static int chip(const uint8_t *hdr, unsigned hdr_len, const void *out_buf, void 
 		unsigned len)
 {
 	if (fail)
-		return -5;
+		return -EIO;
 	uint32_t addr = hdr_len == 4 ? (uint32_t)hdr[1] << 16 | (uint32_t)hdr[2] << 8 | hdr[3] : 0;
 	if (asleep) {
 		if (hdr[0] == 0xab && hdr_len == 1 && !len) {
@@ -117,16 +117,16 @@ static void test_probe(void)
 	chip_id[2] = 0x18;
 	CHECK(spi_nor_probe(&nor) == 0 && nor.size == 16u << 20);
 	chip_id[2] = 0x19;
-	CHECK(spi_nor_probe(&nor) == -2 && nor.size == 0);
+	CHECK(spi_nor_probe(&nor) == -EINVAL && nor.size == 0);
 	chip_id[2] = 0x15;
-	CHECK(spi_nor_probe(&nor) == -1 && nor.size == 0);
+	CHECK(spi_nor_probe(&nor) == -ENODEV && nor.size == 0);
 	chip_id[0] = 0xff;
 	chip_id[2] = 0xff;
-	CHECK(spi_nor_probe(&nor) == -1);
+	CHECK(spi_nor_probe(&nor) == -ENODEV);
 	chip_id[0] = 0x20;
 	chip_id[2] = 0x16;
-	CHECK(spi_nor_probe(&nor) == -1);
-	CHECK(spi_nor_read(&nor, 0, mem, 1) == -3);
+	CHECK(spi_nor_probe(&nor) == -ENODEV);
+	CHECK(spi_nor_read(&nor, 0, mem, 1) == -EINVAL);
 
 	chip_id[0] = 0xc8;
 	CHECK(spi_nor_probe(&nor) == 0 && nor.size == CHIP_SIZE);
@@ -154,10 +154,10 @@ static void test_read_write(void)
 
 	CHECK(spi_nor_write(&nor, CHIP_SIZE - 1, src + 1, 1) == 0);
 	CHECK(spi_nor_read(&nor, CHIP_SIZE - 1, back, 1) == 0 && back[0] == src[1]);
-	CHECK(spi_nor_read(&nor, CHIP_SIZE - 1, back, 2) == -3);
-	CHECK(spi_nor_read(&nor, CHIP_SIZE + 1, back, 0) == -3);
-	CHECK(spi_nor_write(&nor, CHIP_SIZE, src, 1) == -3);
-	CHECK(spi_nor_read(&nor, 0xfffffff0u, back, 0x20) == -3);
+	CHECK(spi_nor_read(&nor, CHIP_SIZE - 1, back, 2) == -EINVAL);
+	CHECK(spi_nor_read(&nor, CHIP_SIZE + 1, back, 0) == -EINVAL);
+	CHECK(spi_nor_write(&nor, CHIP_SIZE, src, 1) == -EINVAL);
+	CHECK(spi_nor_read(&nor, 0xfffffff0u, back, 0x20) == -EINVAL);
 	CHECK(spi_nor_read(&nor, 0, back, 0) == 0 && spi_nor_write(&nor, 0, src, 0) == 0);
 	CHECK(bad == 0);
 }
@@ -170,9 +170,9 @@ static void test_erase(void)
 	CHECK(erases == 2);
 	CHECK(mem[SPI_NOR_SECTOR - 1] == 0x00 && mem[SPI_NOR_SECTOR] == 0xff);
 	CHECK(mem[3 * SPI_NOR_SECTOR - 1] == 0xff && mem[3 * SPI_NOR_SECTOR] == 0x00);
-	CHECK(spi_nor_erase(&nor, 100, SPI_NOR_SECTOR) == -3);
-	CHECK(spi_nor_erase(&nor, 0, 100) == -3);
-	CHECK(spi_nor_erase(&nor, CHIP_SIZE, SPI_NOR_SECTOR) == -3);
+	CHECK(spi_nor_erase(&nor, 100, SPI_NOR_SECTOR) == -EINVAL);
+	CHECK(spi_nor_erase(&nor, 0, 100) == -EINVAL);
+	CHECK(spi_nor_erase(&nor, CHIP_SIZE, SPI_NOR_SECTOR) == -EINVAL);
 	CHECK(spi_nor_erase(&nor, CHIP_SIZE - SPI_NOR_SECTOR, SPI_NOR_SECTOR) == 0);
 	CHECK(erases == 3 && bad == 0);
 }
@@ -198,16 +198,16 @@ static void test_errors(void)
 {
 	uint8_t data[4] = { 0 };
 	busy = ~0u;
-	CHECK(spi_nor_erase(&nor, 0, SPI_NOR_SECTOR) == -5);
+	CHECK(spi_nor_erase(&nor, 0, SPI_NOR_SECTOR) == -ETIMEDOUT);
 	busy = 0;
 	wel = false;
 
 	fail = true;
-	CHECK(spi_nor_read(&nor, 0, data, 4) == -5);
-	CHECK(spi_nor_write(&nor, 0, data, 4) == -5);
-	CHECK(spi_nor_erase(&nor, 0, SPI_NOR_SECTOR) == -5);
-	CHECK(spi_nor_power_down(&nor) == -5 && nor.awake);
-	CHECK(spi_nor_probe(&nor) == -5 && nor.size == 0);
+	CHECK(spi_nor_read(&nor, 0, data, 4) == -EIO);
+	CHECK(spi_nor_write(&nor, 0, data, 4) == -EIO);
+	CHECK(spi_nor_erase(&nor, 0, SPI_NOR_SECTOR) == -EIO);
+	CHECK(spi_nor_power_down(&nor) == -EIO && nor.awake);
+	CHECK(spi_nor_probe(&nor) == -EIO && nor.size == 0);
 	fail = false;
 }
 

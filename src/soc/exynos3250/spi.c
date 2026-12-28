@@ -113,7 +113,7 @@ void spi_resume(void)
 int spi_init(unsigned port, const uint8_t pins[3], unsigned func, unsigned mode, uint32_t hz)
 {
 	if (port || mode > 3)
-		return -1;
+		return -EINVAL;
 	gpio_config(pins[0], func, GPIO_OUTPUT, GPIO_PULL_NONE, 8);
 	gpio_config(pins[1], func, GPIO_INPUT, GPIO_PULL_DOWN, 8);
 	gpio_config(pins[2], func, GPIO_OUTPUT, GPIO_PULL_UP, 8);
@@ -121,7 +121,7 @@ int spi_init(unsigned port, const uint8_t pins[3], unsigned func, unsigned mode,
 	uint32_t got = sclk_setup(hz);
 	if (!got) {
 		log_printf("spi0: no divider for %lu Hz\n", hz);
-		return -1;
+		return -EINVAL;
 	}
 	ch_mode = (mode & 1 ? CH_CPHA : 0) | (mode & 2 ? CH_CPOL : 0);
 	setup();
@@ -141,7 +141,7 @@ static int chunk(const uint8_t *tx, uint8_t *rx, unsigned n)
 	while (RX_LEVEL(rd(STATUS)) < n)
 		if (time_us() - t0 > TIMEOUT_US) {
 			log_printf("spi0: timeout, status %08lx\n", rd(STATUS));
-			return -1;
+			return -ETIMEDOUT;
 		}
 	for (unsigned i = 0; i < n; i++) {
 		uint8_t v = *fifo(RX_DATA);
@@ -154,7 +154,7 @@ static int chunk(const uint8_t *tx, uint8_t *rx, unsigned n)
 int spi_xfer(unsigned port, const uint8_t *tx, uint8_t *rx, unsigned n)
 {
 	if (port || !up)
-		return -1;
+		return -EINVAL;
 	int ret = 0;
 	gates(true);
 	wr(SLAVE_SEL, SEL_AUTO);

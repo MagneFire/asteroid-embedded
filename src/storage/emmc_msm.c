@@ -166,7 +166,7 @@ static int pwrctl_handshake(void)
 	uint32_t t0 = time_us(), st;
 	while (!((st = readl(CORE_PWRCTL_STATUS)) & 0xf))
 		if (time_us() - t0 > 100000)
-			return -1;
+			return -ETIMEDOUT;
 	writel(st, CORE_PWRCTL_CLEAR);
 	uint32_t ack = 0;
 	if (st & PWRCTL_BUS)
@@ -204,7 +204,7 @@ int emmc_host_clock(uint32_t hz, uint32_t *actual)
 	while (i < ARRAY_SIZE(rates) - 1 && rates[i].rate_hz != hz)
 		i++;
 	if (hc_rl(HC_PRESENT) & PRESENT_INHIBIT)
-		return -1;
+		return -EBUSY;
 	hc_ww(0, HC_CLK);
 	writel(rates[i].m, GCC_SDCC1_CMD_RCGR + 0x8);
 	writel(rates[i].n ? ~(rates[i].n - rates[i].m) : 0, GCC_SDCC1_CMD_RCGR + 0xc);
@@ -216,7 +216,7 @@ int emmc_host_clock(uint32_t hz, uint32_t *actual)
 	uint32_t t0 = time_us();
 	while (!(hc_rw(HC_CLK) & CLK_STABLE))
 		if (time_us() - t0 > 20000)
-			return -2;
+			return -ETIMEDOUT;
 	hc_ww(CLK_INT_EN | CLK_SD_EN, HC_CLK);
 	*actual = clock_hz = rates[i].rate_hz;
 	return 0;
@@ -230,7 +230,7 @@ static int cmd_fail(struct emmc_cmd *c, const char *what, uint16_t nint)
 	hc_ww(0xffff, HC_NINT);
 	hc_ww(0xffff, HC_EINT);
 	hc_reset(RESET_CMD_DAT);
-	return -(int)(eint ? eint : 0x10000);
+	return nint & NINT_ERROR ? -EIO : -ETIMEDOUT;
 }
 
 static void slow_clear(void)
@@ -246,7 +246,7 @@ int emmc_host_send(struct emmc_cmd *c)
 		if (time_us() - t0 > 100000) {
 			log_printf("emmc: cmd%lu: lines busy %08lx\n", c->index, hc_rl(HC_PRESENT));
 			hc_reset(RESET_CMD_DAT);
-			return -1;
+			return -EBUSY;
 		}
 	}
 	hc_ww(0xffff, HC_NINT);
@@ -360,7 +360,7 @@ int emmc_host_init(struct emmc_info *card)
 	log_printf("emmc: mci %08lx caps %08lx, bus power %u, pwrctl %d\n", card->mci_version, caps,
 		   vol, pw);
 	if (pw < 0)
-		return -1;
+		return -ETIMEDOUT;
 	hc_wb(CTRL1_ADMA32, HC_CTRL1);
 	hc_ww(0, HC_CTRL2);
 	hc_ww(0x000b, HC_NINT_EN);
@@ -369,7 +369,7 @@ int emmc_host_init(struct emmc_info *card)
 	hc_ww(0, HC_EINT_SIG);
 	caps8 = caps & CAPS_8BIT;
 	if (emmc_host_clock(400000, &card->clock_hz))
-		return -2;
+		return -EIO;
 	delay_ms(1);
 	return 0;
 }
@@ -412,7 +412,7 @@ int emmc_host_rest(bool on)
 		return 0;
 	}
 	if (!branch_on(GCC_SDCC1_AHB_CBCR) || !branch_on(GCC_SDCC1_APPS_CBCR))
-		return -10;
+		return -ETIMEDOUT;
 	hc_ww((uint16_t)(hc_rw(HC_CLK) | CLK_SD_EN), HC_CLK);
 	return 0;
 }

@@ -324,7 +324,7 @@ static void advance(struct bus *b)
 	case STEP_DATA:
 	case STEP_ADDR_R:
 		if (b->xfer.nack || (rd(b, BSC_CS) & CS_ACK)) {
-			b->xfer.result = -1;
+			b->xfer.result = -ENODEV;
 			b->failed = INT_NOACK;
 			command(b, STEP_STOP, CMD_STOP);
 			return;
@@ -385,7 +385,7 @@ static void service(struct bus *b)
 	if (st & INT_ERR) {
 		b->failed = INT_ERR;
 		recover(b);
-		finish(b, -5);
+		finish(b, -ETIMEDOUT);
 		return;
 	}
 	/* May come before the session done of the same byte. */
@@ -445,10 +445,10 @@ int i2c_init(unsigned n, unsigned sda, unsigned scl, unsigned func, uint32_t bus
 	if (b->ready && b->tim == tim)
 		return 0;
 	if (b->xfer.busy)
-		return -4;
+		return -EBUSY;
 	if (!clock_on(&controllers[n])) {
 		log_printf("i2c%u: clock stays off\n", n);
-		return -1;
+		return -EIO;
 	}
 	b->tim = tim;
 	setup(b);
@@ -489,7 +489,7 @@ int i2c_start(unsigned n, uint8_t addr, const uint8_t *w, unsigned wn, uint8_t *
 	uint32_t flags = irq_save();
 	if (b->xfer.busy) {
 		irq_restore(flags);
-		return -4;
+		return -EBUSY;
 	}
 	if (wn)
 		memcpy(b->xfer.write_buf, w, wn);
@@ -507,7 +507,7 @@ int i2c_start(unsigned n, uint8_t addr, const uint8_t *w, unsigned wn, uint8_t *
 			log_printf("i2c%u: clock stays off, gate %08lx\n", n,
 				   readl(KPS_CCU_BASE + controllers[n].gate));
 		irq_restore(flags);
-		return -5;
+		return -EIO;
 	}
 	b->xfer.busy = true;
 	autosense(b, true);
@@ -563,7 +563,7 @@ void i2c_poll(unsigned n)
 		} else {
 			report(b, "timeout");
 			recover(b);
-			finish(b, -5);
+			finish(b, -ETIMEDOUT);
 		}
 	}
 	irq_restore(flags);
@@ -587,7 +587,7 @@ int i2c_xfer(unsigned n, uint8_t addr, const uint8_t *w, unsigned wn, uint8_t *r
 	int ret;
 	/* A transfer started from an interrupt, on a bus another device
 	 * shares, is waited for first. */
-	while ((ret = i2c_start(n, addr, w, wn, r, rn, sync_done, (void *)&result)) == -4 &&
+	while ((ret = i2c_start(n, addr, w, wn, r, rn, sync_done, (void *)&result)) == -EBUSY &&
 	       time_ms() - t0 < BUSY_WAIT_MS)
 		pump(n, masked);
 	if (ret)

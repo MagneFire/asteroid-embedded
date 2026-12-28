@@ -69,10 +69,10 @@ static int find_key(const char *key)
 int kv_get(const char *key, void *buf, unsigned size)
 {
 	if (!kv->open)
-		return -1;
+		return -EIO;
 	int i = find_key(key);
 	if (i < 0)
-		return -2;
+		return KV_NOT_FOUND;
 	memcpy(buf, kv->e[i].val, kv->e[i].len < size ? kv->e[i].len : size);
 	return (int)kv->e[i].len;
 }
@@ -83,7 +83,7 @@ int kv_set(const char *key, const void *val, unsigned len)
 	if (kv->fail)
 		return kv->fail;
 	if (len > KV_VALUE_MAX)
-		return -3;
+		return -EINVAL;
 	int i = find_key(key);
 	if (i < 0)
 		i = find_key("");
@@ -98,7 +98,7 @@ int kv_del(const char *key)
 {
 	int i = find_key(key);
 	if (i < 0)
-		return -2;
+		return KV_NOT_FOUND;
 	memset(&kv->e[i], 0, sizeof kv->e[i]);
 	return 0;
 }
@@ -464,7 +464,7 @@ static void test_store_late_and_failing(void)
 	CHECK(value("crash.0") != NULL);
 	boot(prev_hang);
 	kv->rtc += CRASH_GAP_S;
-	kv->fail = -5;
+	kv->fail = -EIO;
 	boot(next);
 	CHECK(kv->sets == 1 + TRIES);
 }

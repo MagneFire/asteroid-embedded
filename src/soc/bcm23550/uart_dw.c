@@ -226,17 +226,17 @@ int uart_init(unsigned n, unsigned first_gpio, unsigned func, uint32_t baud, boo
 {
 	static void (*const irqs[UARTS])(void) = { uartb_irq, uartb2_irq };
 	if (n >= UARTS)
-		return -1;
+		return -EINVAL;
 	const struct port *p = &ports[n];
 	struct uart *u = &uarts[n];
 	uint32_t div = divisor(p, baud);
 	if (!div)
-		return -1;
+		return -EINVAL;
 	irq_mask(p->irq);
 	u->up = false;
 	if (!clock_on(p)) {
 		log_printf("uart%u: clock stays off\n", n);
-		return -1;
+		return -ETIMEDOUT;
 	}
 	u->head = u->tail = 0;
 	u->rx = u->tx = u->overruns = u->dropped = 0;
@@ -247,7 +247,7 @@ int uart_init(unsigned n, unsigned first_gpio, unsigned func, uint32_t baud, boo
 	wr(n, MCR, 0);
 	if (!set_divisor(n, div)) {
 		log_printf("uart%u: stays busy, usr %02lx\n", n, rd(n, USR));
-		return -1;
+		return -ETIMEDOUT;
 	}
 	wr(n, FCR, FCR_ENABLE | FCR_RX_HALF);
 	wr(n, FCR, FCR_ENABLE | FCR_RX_HALF | FCR_EMPTY);
@@ -268,11 +268,11 @@ int uart_set_baud(unsigned n, uint32_t baud)
 	struct uart *u = get(n);
 	uint32_t div = u ? divisor(&ports[n], baud) : 0;
 	if (!div)
-		return -1;
+		return -EINVAL;
 	uint32_t t0 = time_ms();
 	while (!(line_status(n) & LSR_TX_EMPTY))
 		if (time_ms() - t0 > DRAIN_TIMEOUT_MS)
-			return -1;
+			return -ETIMEDOUT;
 	uint32_t flags = irq_save();
 	bool held = u->held;
 	u->held = true;
@@ -282,19 +282,19 @@ int uart_set_baud(unsigned n, uint32_t baud)
 	u->held = held;
 	set_lines(n);
 	irq_restore(flags);
-	return ok ? 0 : -1;
+	return ok ? 0 : -ETIMEDOUT;
 }
 
 int uart_write(unsigned n, const uint8_t *p, unsigned len)
 {
 	struct uart *u = get(n);
 	if (!u)
-		return -1;
+		return -EINVAL;
 	uint32_t t0 = time_ms();
 	for (unsigned i = 0; i < len;) {
 		if (!(rd(n, USR) & USR_TX_ROOM)) {
 			if (time_ms() - t0 > TX_TIMEOUT_MS)
-				return -1;
+				return -ETIMEDOUT;
 			continue;
 		}
 		wr(n, THR, p[i++]);

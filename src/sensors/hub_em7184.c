@@ -407,7 +407,7 @@ static void fifo_next(void)
 			i2c_start(BUS, ADDR, &reg, 1, rx_buf, n, piece_done, (void *)(uintptr_t)n);
 		if (!ret)
 			return;
-		if (ret != -3 || chunk == 1) {
+		if (ret != I2C_REFUSED || chunk == 1) {
 			chain_end(ret);
 			return;
 		}

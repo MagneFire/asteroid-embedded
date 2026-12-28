@@ -196,7 +196,7 @@ void uart_resume(void)
 int uart_init(unsigned n, unsigned first_gpio, unsigned func, uint32_t baud, bool flow)
 {
 	if (n || !func)
-		return -1;
+		return -EINVAL;
 	struct uart *u = &uart;
 	irq_mask(IRQ_UART(0));
 	u->up = false;
@@ -206,7 +206,7 @@ int uart_init(unsigned n, unsigned first_gpio, unsigned func, uint32_t baud, boo
 	if (!uart_baud_div(u->clk_hz, baud, &div, &frac, &got)) {
 		log_printf("uart0: no divider for %lu baud from %lu Hz\n", baud, u->clk_hz);
 		gates(false);
-		return -1;
+		return -EINVAL;
 	}
 	u->head = u->tail = 0;
 	u->rx = u->tx = u->overruns = u->errors = u->dropped = 0;
@@ -230,8 +230,10 @@ int uart_set_baud(unsigned n, uint32_t baud)
 {
 	struct uart *u = get(n);
 	uint32_t div, frac, got;
-	if (!u || !uart_baud_div(u->clk_hz, baud, &div, &frac, &got) || !tx_drained())
-		return -1;
+	if (!u || !uart_baud_div(u->clk_hz, baud, &div, &frac, &got))
+		return -EINVAL;
+	if (!tx_drained())
+		return -ETIMEDOUT;
 	uint32_t flags = irq_save();
 	bool held = u->held;
 	u->held = true;
@@ -251,12 +253,12 @@ int uart_write(unsigned n, const uint8_t *p, unsigned len)
 {
 	struct uart *u = get(n);
 	if (!u)
-		return -1;
+		return -EINVAL;
 	uint32_t t0 = time_ms();
 	for (unsigned i = 0; i < len;) {
 		if (rd(UFSTAT) & UFSTAT_TX_FULL) {
 			if (time_ms() - t0 > TX_TIMEOUT_MS)
-				return -1;
+				return -ETIMEDOUT;
 			continue;
 		}
 		wr(UTXH, p[i++]);

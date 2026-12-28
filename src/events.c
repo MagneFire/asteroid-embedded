@@ -135,7 +135,7 @@ static bool load(uint32_t now)
 	tried = true;
 	retry_t = now;
 	int n = kv_get(KV_EVENTS, history, EVENTS_MAX);
-	if (n == -1)
+	if (n == -EIO)
 		return false; /* no store yet */
 	if (n < 0)
 		n = 0;

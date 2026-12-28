@@ -60,7 +60,7 @@ static int cmd(uint32_t index, uint32_t arg, uint32_t flags, uint32_t *resp)
 		*resp = c.resp[0];
 	if (!ret && (flags & CMD_INDEX) && (c.resp[0] & STATUS_ERRORS)) {
 		log_printf("emmc: cmd%lu arg %08lx: status %08lx\n", index, arg, c.resp[0]);
-		return -2;
+		return -EIO;
 	}
 	return ret;
 }
@@ -79,7 +79,7 @@ static int card_status(uint32_t *st)
 	*st = c.resp[0] & ~missed;
 	if (*st & STATUS_ERRORS) {
 		log_printf("emmc: cmd13: status %08lx\n", *st);
-		return -2;
+		return -EIO;
 	}
 	return 0;
 }
@@ -99,7 +99,7 @@ static int wait_tran_seen(uint32_t timeout_ms, uint32_t *seen)
 		uint32_t gone = time_ms() - t0;
 		if (gone > timeout_ms) {
 			log_printf("emmc: card stuck, status %08lx\n", st);
-			return -3;
+			return -ETIMEDOUT;
 		}
 		wdt_feed();
 		if (gone > 2)
@@ -155,7 +155,7 @@ static int card_ready(uint32_t *ocr, bool again)
 		wdt_feed();
 	} while (time_ms() - t0 < 1500);
 	log_printf("emmc: card never left busy, ocr %08lx\n", *ocr);
-	return -5;
+	return -ETIMEDOUT;
 }
 
 static int card_identify(bool again)
@@ -258,11 +258,11 @@ static int card_setup(bool fast, bool again)
 		if ((e[EXT_CSD_PART_CONFIG] & 7) || (fast && e[EXT_CSD_HS_TIMING] != 1)) {
 			log_printf("emmc: ext_csd disagrees: part %02x hs %02x\n",
 				   e[EXT_CSD_PART_CONFIG], e[EXT_CSD_HS_TIMING]);
-			ret = -6;
+			ret = -EIO;
 		}
 		if (!card.sector_mode) {
 			log_printf("emmc: byte-addressed card not supported\n");
-			ret = -7;
+			ret = -EINVAL;
 		}
 	}
 	card.ready = !ret;
@@ -300,7 +300,7 @@ static int card_resetup(void)
 	if (!err && (memcmp(cid, card.cid, sizeof cid) || card.sectors != sectors)) {
 		log_printf("emmc: another card answered, card disabled\n");
 		card.ready = false;
-		err = -8;
+		err = -ENODEV;
 	}
 	return err;
 }
@@ -313,7 +313,7 @@ const struct emmc_info *emmc_card(void)
 int emmc_flush(void)
 {
 	if (!card.ready || card_asleep || card_off)
-		return -1;
+		return -ENODEV;
 	if (!(card.ext_csd[EXT_CSD_CACHE_CTRL] & 1))
 		return 0;
 	/* R1, as hosts by default wait a second at most for a busy card. */
@@ -323,7 +323,7 @@ int emmc_flush(void)
 		ret = wait_tran_seen(FLUSH_BUSY_MS, &seen);
 	if (!ret && (seen & STATUS_SWITCH_ERROR)) {
 		log_printf("emmc: card refused to flush its cache\n");
-		ret = -4;
+		ret = -EIO;
 	}
 	return ret;
 }
@@ -334,7 +334,7 @@ int emmc_flush(void)
 int emmc_sleep(bool on)
 {
 	if (!card.ready || (!card_off && on == card_asleep))
-		return card.ready ? 0 : -1;
+		return card.ready ? 0 : -ENODEV;
 	if (card_off)
 		return on ? 0 : card_resetup();
 	int ret;
@@ -409,12 +409,12 @@ uint32_t emmc_next_ms(void)
 static int xfer(uint32_t lba, uint32_t n, void *buf, bool read)
 {
 	if (!card.ready)
-		return -1;
+		return -ENODEV;
 	if ((card_asleep || card_off) && emmc_sleep(false))
-		return -1;
+		return -EIO;
 	last_io_ms = time_ms();
 	if (!n || lba >= card.sectors || n > card.sectors - lba)
-		return -2;
+		return -EINVAL;
 	uint8_t *p = buf;
 	while (n) {
 		uint32_t k = n < EMMC_XFER_BLOCKS ? n : EMMC_XFER_BLOCKS;
@@ -431,7 +431,7 @@ static int xfer(uint32_t lba, uint32_t n, void *buf, bool read)
 		int ret = emmc_host_send(&c);
 		if (!ret && (c.resp[0] & STATUS_ERRORS)) {
 			log_printf("emmc: cmd%lu lba %lu: status %08lx\n", c.index, lba, c.resp[0]);
-			ret = -3;
+			ret = -EIO;
 		}
 		if (!ret && !read) {
 			ret = wait_tran(WRITE_BUSY_MS);
@@ -490,14 +490,14 @@ int emmc_set_guard(const struct emmc_range *ranges, unsigned count)
 	emmc_clear_guard();
 	if (!card.ready || count > MAX_GUARD ||
 	    emmc_part_find(emmc_write_partition(), &guard_first, &guard_count))
-		return -1;
+		return -ENODEV;
 	for (unsigned i = 0; i < count; i++) {
 		if (!ranges[i].count || ranges[i].first < guard_first ||
 		    ranges[i].count > guard_count ||
 		    ranges[i].first - guard_first > guard_count - ranges[i].count) {
 			log_printf("emmc: guard range %lu+%lu outside %s\n", ranges[i].first,
 				   ranges[i].count, emmc_write_partition());
-			return -2;
+			return -EINVAL;
 		}
 	}
 	memcpy(guard, ranges, count * sizeof *ranges);
@@ -515,20 +515,20 @@ int emmc_update_unlock(const char *partition, uint32_t count, uint32_t *first)
 	const struct emmc_part *found = NULL;
 	emmc_update_lock();
 	if (!card.ready)
-		return -1;
+		return -ENODEV;
 	for (unsigned i = 0; i < nparts; i++)
 		if (!strcmp(parts[i].name, partition)) {
 			if (found) {
 				log_printf("emmc: two %s partitions\n", partition);
-				return -2;
+				return -EINVAL;
 			}
 			found = &parts[i];
 		}
 	if (!found)
-		return -3;
+		return -ENODEV;
 	if (!count || count > found->count) {
 		log_printf("emmc: %lu blocks do not fit %s\n", count, partition);
-		return -4;
+		return -EINVAL;
 	}
 	update = (struct emmc_range){ found->first, count };
 	*first = found->first;
@@ -679,7 +679,7 @@ int emmc_part_scan(void)
 {
 	nparts = 0;
 	if (!card.ready)
-		return -1;
+		return -ENODEV;
 	int ret = gpt_load(1);
 	if (ret) {
 		log_printf("emmc: primary GPT unusable (%d), trying the backup\n", ret);
@@ -712,5 +712,5 @@ int emmc_part_find(const char *name, uint32_t *first, uint32_t *count)
 			*count = parts[i].count;
 			return 0;
 		}
-	return -1;
+	return -ENODEV;
 }
