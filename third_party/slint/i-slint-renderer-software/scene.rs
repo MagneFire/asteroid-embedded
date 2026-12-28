@@ -335,11 +335,27 @@ fn z_desc_key(item: &SceneItem) -> u32 {
     !item.z as u32
 }
 
-/// Takes the key as a function pointer, so all sorts share one `sort_unstable` instantiation,
-/// which costs several KB of code.
+/// A shell sort, as `sort_unstable` costs several KB of code. Takes the key as a function pointer,
+/// so all sorts share one instantiation.
 #[inline(never)]
 fn sort_items(items: &mut [SceneItem], key: fn(&SceneItem) -> u32) {
-    items.sort_unstable_by_key(key);
+    let mut gap = 1;
+    while gap < items.len() / 3 {
+        gap = gap * 3 + 1;
+    }
+    while gap > 0 {
+        for i in gap..items.len() {
+            let item = items[i];
+            let item_key = key(&item);
+            let mut j = i;
+            while j >= gap && key(&items[j - gap]) > item_key {
+                items[j] = items[j - gap];
+                j -= gap;
+            }
+            items[j] = item;
+        }
+        gap /= 3;
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
