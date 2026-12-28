@@ -1,5 +1,25 @@
+// A piece of an arc: cut at both ends, round at the start, the end or both, or an arrow.
+export enum ArcPiece {
+    segment,
+    start,
+    end,
+    band,
+    arrow,
+}
+
+export struct ArcBox {
+    x: length,
+    y: length,
+    width: length,
+    height: length,
+}
+
 // Icons by name (the file names in ui/icons and the Ionicons set), drawn by the firmware from
 // their outlines at the size they are shown (src/icons.rs) and kept.
 export global Icons {
     pure callback get(name: string, width: length, height: length) -> image;
+    // Where a piece of an arc is, from and to so many degrees clockwise from 3 o'clock, for
+    // Theme.unit, and its image.
+    pure callback arc-box(piece: ArcPiece, from: int, to: int, unit: length) -> ArcBox;
+    pure callback arc(piece: ArcPiece, from: int, to: int, unit: length) -> image;
 }

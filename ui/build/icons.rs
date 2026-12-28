@@ -24,7 +24,7 @@ const PART_FILES: &[(&str, &[&str])] = &[
     ("timer", &["clock.slint"]),
     ("stopwatch", &["clock.slint"]),
     ("weather", &["weather.slint"]),
-    ("heart", &["heart.slint", "heart_arc.slint"]),
+    ("heart", &["heart.slint"]),
     ("flashlight", &["flash.slint"]),
     ("calculator", &["calc.slint"]),
     ("diamonds", &["game.slint", "game_shapes.slint"]),

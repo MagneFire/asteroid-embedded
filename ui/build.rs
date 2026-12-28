@@ -2,7 +2,7 @@
 // lengths are fractions of the screen (Theme.unit), set when the firmware starts. So the icons,
 // the UI's own and the AsteroidOS Ionicons set for notifications, are stored as outlines for the
 // firmware to draw at the size it shows them, and so are the generated shapes: the nightstand
-// battery ring, the heart rate arc and the Diamonds tiles, each a small SVG cut to its bounding
+// battery ring, the Activity ring and the Diamonds tiles, each a small SVG cut to its bounding
 // box, with its position and size. The codes the UI and the firmware exchange (the settings, the
 // actions, the event kinds) are read from the C headers into a Slint global and Rust constants,
 // so neither side keeps its own copy.
@@ -84,7 +84,6 @@ fn icon_files(out: &std::path::Path) -> std::collections::BTreeMap<String, Strin
         (ICON_DIR.to_string(), String::new()),
         ("icons".to_string(), String::new()),
         generated("ring"),
-        generated("heart-arc"),
         generated("activity-arc"),
         generated("game"),
     ];
@@ -220,7 +219,6 @@ fn main() {
     let leave_out = build_parts(&out, mcu);
     apps(&out, &leave_out);
     ring(&out);
-    heart_arc(&out);
     activity_arc(&out);
     game_shapes(&out);
     if !mcu {
@@ -691,91 +689,6 @@ fn codes(out: &std::path::Path) {
     slint.push_str("}\n");
     std::fs::write(out.join("codes.slint"), slint).unwrap();
     std::fs::write(out.join("codes.rs"), rust).unwrap();
-}
-
-/// asteroid-hrm's arc: radius 1/2.9 of the screen, 3.4 % wide, clockwise from 115 degrees (from 3
-/// o'clock, clockwise) round to 65, leaving the bottom for the heart. It is drawn at 40 % opacity
-/// and the renderer has no group opacity, so its pieces must not overlap: 310 segments of one
-/// degree, and for each degree a round start cap (the half disc before it) and end cap (after it),
-/// so any run of segments gets round ends. The arrow by the previous rate, pointing at the
-/// centre, comes for each degree from 140 to 220.
-fn heart_arc(out: &std::path::Path) {
-    let size = UI_PX as f64;
-    let (r, half, c) = (size / 2.9, size * 0.034 / 2.0, size / 2.0);
-    let dir = out.join("heart-arc");
-    std::fs::create_dir_all(&dir).unwrap();
-    let mut slint =
-        String::from("import { Theme } from \"theme.slint\";\nexport global HeartArc {\n");
-    let mut list = |name: &str, polys: Vec<Vec<(f64, f64)>>| {
-        writeln!(slint, "    out property <[{{img: string, x: length, y: length, w: length, h: length}}]> {name}: [").unwrap();
-        for (i, pts) in polys.iter().enumerate() {
-            let path = dir.join(format!("{name}-{i}.svg"));
-            let (x0, y0, w, h) = polygon_svg(&path, pts);
-            writeln!(
-                slint,
-                "        {{ img: \"heart-arc/{name}-{i}\", x: {}, y: {}, w: {}, h: {} }},",
-                units(x0),
-                units(y0),
-                units(w),
-                units(h)
-            )
-            .unwrap();
-        }
-        slint.push_str("    ];\n");
-    };
-    let at = |rr: f64, a: f64| (c + rr * a.cos(), c + rr * a.sin());
-    let segments = (0..310)
-        .map(|i| {
-            let a0 = (115.0 + i as f64).to_radians();
-            let a1 = a0 + 1.0_f64.to_radians();
-            vec![
-                at(r + half, a0),
-                at(r + half, a1),
-                at(r - half, a1),
-                at(r - half, a0),
-            ]
-        })
-        .collect();
-    list("segments", segments);
-    // A half disc on the radial line at the angle, towards smaller (start) or larger (end) angles.
-    let cap = |deg: f64, dir: f64| {
-        let a = deg.to_radians();
-        let (cx, cy) = at(r, a);
-        (0..=16)
-            .map(|k| {
-                let phi = (-90.0 + k as f64 * 11.25_f64).to_radians();
-                let radial = phi.sin() * half;
-                let along = phi.cos() * half * dir;
-                (
-                    cx + radial * a.cos() - along * a.sin(),
-                    cy + radial * a.sin() + along * a.cos(),
-                )
-            })
-            .collect::<Vec<_>>()
-    };
-    list(
-        "starts",
-        (0..=310).map(|k| cap(115.0 + k as f64, -1.0)).collect(),
-    );
-    list(
-        "ends",
-        (0..=310).map(|k| cap(115.0 + k as f64, 1.0)).collect(),
-    );
-    let arrows = (140..=220)
-        .map(|deg| {
-            let a = (deg as f64).to_radians();
-            let (tip, base, w) = (r - 58.0, r - 38.0, 11.0);
-            let (bx, by) = at(base, a);
-            vec![
-                at(tip, a),
-                (bx - w * a.sin(), by + w * a.cos()),
-                (bx + w * a.sin(), by - w * a.cos()),
-            ]
-        })
-        .collect();
-    list("arrows", arrows);
-    slint.push_str("}\n");
-    std::fs::write(out.join("heart_arc.slint"), slint).unwrap();
 }
 
 /// The Activity app's ring, on the heart arc's circle: the whole of it, and for each degree k up

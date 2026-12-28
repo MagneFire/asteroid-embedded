@@ -15,6 +15,8 @@ compile_error!(
 
 #[cfg(feature = "mcu")]
 mod arc;
+#[cfg(not(feature = "mcu"))]
+mod arc_pieces;
 #[cfg(feature = "fallback-fonts")]
 mod fallback;
 #[cfg(feature = "mcu")]

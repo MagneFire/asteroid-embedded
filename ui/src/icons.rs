@@ -9,10 +9,10 @@ use zeno::{Fill, Mask, Vector, Verb};
 
 include!(concat!(env!("OUT_DIR"), "/icons.rs"));
 
-struct Path {
-    points: alloc::vec::Vec<Vector>,
-    verbs: alloc::vec::Vec<Verb>,
-    evenodd: bool,
+pub struct Path {
+    pub points: alloc::vec::Vec<Vector>,
+    pub verbs: alloc::vec::Vec<Verb>,
+    pub evenodd: bool,
 }
 
 /// The outline's paths, scaled to w x h pixels.
@@ -55,28 +55,33 @@ fn paths(data: &[i16], w: f32, h: f32) -> alloc::vec::Vec<Path> {
     out
 }
 
-/// The icon called name drawn at w x h pixels; an empty image if there is no such icon.
-fn draw(name: &str, w: u32, h: u32) -> Image {
-    let Ok(i) = ICONS.binary_search_by(|e| e.0.cmp(name)) else {
-        return Image::default();
-    };
-    let (_, start, len) = ICONS[i];
-    let data = &ICON_DATA[start as usize..(start + len) as usize];
+/// How much of each of w x h pixels a path covers.
+pub fn coverage(path: &Path, w: u32, h: u32) -> alloc::vec::Vec<u8> {
+    let mut mask = alloc::vec![0u8; (w * h) as usize];
+    Mask::new((&path.points[..], &path.verbs[..]))
+        .size(w, h)
+        .style(if path.evenodd {
+            Fill::EvenOdd
+        } else {
+            Fill::NonZero
+        })
+        .render_into(&mut mask, None);
+    mask
+}
+
+/// The paths filled on w x h pixels.
+fn fill(paths: &[Path], w: u32, h: u32) -> Image {
     let mut alpha = alloc::vec![0u8; (w * h) as usize];
-    for path in paths(data, w as f32, h as f32) {
-        let mut mask = alloc::vec![0u8; (w * h) as usize];
-        Mask::new((&path.points[..], &path.verbs[..]))
-            .size(w, h)
-            .style(if path.evenodd {
-                Fill::EvenOdd
-            } else {
-                Fill::NonZero
-            })
-            .render_into(&mut mask, None);
-        for (a, m) in alpha.iter_mut().zip(mask) {
-            *a = (*a).max(m);
+    for path in paths {
+        for (alpha, covered) in alpha.iter_mut().zip(coverage(path, w, h)) {
+            *alpha = (*alpha).max(covered);
         }
     }
+    image(alpha, w, h)
+}
+
+/// An image of w x h white pixels with the coverage as alpha.
+pub fn image(alpha: alloc::vec::Vec<u8>, w: u32, h: u32) -> Image {
     let mut buf = SharedPixelBuffer::<Rgba8Pixel>::new(w, h);
     for (px, a) in buf.make_mut_slice().iter_mut().zip(alpha) {
         *px = Rgba8Pixel {
@@ -91,9 +96,17 @@ fn draw(name: &str, w: u32, h: u32) -> Image {
 
 const CACHE_BYTES: u32 = 4 << 20;
 
-/// The images by (name, width, height), each with when it was last used.
+/// What an image shows: the icon at an index in ICONS, or a piece of an arc from and to some
+/// degrees.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Key {
+    Icon(usize),
+    Arc(i32, i32, i32),
+}
+
+/// The images by (key, width, height), each with when it was last used.
 struct Cache {
-    images: BTreeMap<(&'static str, u32, u32), (Image, u32)>,
+    images: BTreeMap<(Key, u32, u32), (Image, u32)>,
     bytes: u32,
     uses: u32,
 }
@@ -121,7 +134,16 @@ pub fn icon(name: &str, w: f32, h: f32) -> Image {
     if w == 0 || h == 0 {
         return Image::default();
     }
-    let key = (ICONS[i].0, w, h);
+    let (_, start, len) = ICONS[i];
+    let data = &ICON_DATA[start as usize..(start + len) as usize];
+    cached((Key::Icon(i), w, h), &|| {
+        fill(&paths(data, w as f32, h as f32), w, h)
+    })
+}
+
+/// The image of key, drawn if it is not in the cache.
+pub fn cached(key: (Key, u32, u32), draw: &dyn Fn() -> Image) -> Image {
+    let (_, w, h) = key;
     let mut cache = CACHE.0.borrow_mut();
     cache.uses += 1;
     let now = cache.uses;
@@ -136,7 +158,7 @@ pub fn icon(name: &str, w: f32, h: f32) -> Image {
         cache.images.remove(&old);
         cache.bytes -= old.1 * old.2 * 4;
     }
-    let img = draw(name, w, h);
+    let img = draw();
     cache.images.insert(key, (img.clone(), now));
     cache.bytes += w * h * 4;
     img

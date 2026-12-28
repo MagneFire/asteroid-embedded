@@ -429,6 +429,12 @@ pub unsafe extern "C" fn ui_init(
             .on_get(|name, w, h| crate::icons::icon(&name, w, h));
         screen.global::<Theme>().set_width(width as f32);
         screen.global::<Theme>().set_height(height as f32);
+        #[cfg(not(feature = "mcu"))]
+        {
+            let icons = screen.global::<Icons>();
+            icons.on_arc_box(crate::arc_pieces::bounding_box);
+            icons.on_arc(crate::arc_pieces::draw);
+        }
         #[cfg(feature = "mcu")]
         screen.set_overlay(true);
         let face = screen.global::<Face>();

@@ -1,0 +1,48 @@
+// The pieces of the Heart Rate app's arc, drawn by the firmware at the size of the screen
+// (src/arc_pieces.rs). The Cortex-M build paints the arc itself (src/arc.rs).
+import { Icons, ArcPiece, ArcBox } from "icons.slint";
+import { Theme } from "theme.slint";
+
+export component ArcImage inherits Image {
+    in property <ArcPiece> piece;
+    in property <int> from;
+    in property <int> to;
+    property <ArcBox> box: Icons.arc-box(self.piece, self.from, self.to, Theme.unit);
+
+    x: self.box.x;
+    y: self.box.y;
+    width: self.box.width;
+    height: self.box.height;
+    source: Icons.arc(self.piece, self.from, self.to, Theme.unit);
+}
+
+// The round ends of a run from 115 degrees or later, up to the first and the last multiple of 10
+// degrees from there in it, with segments of 10 degrees to go in between. A run without such a
+// multiple is a single piece.
+export component ArcEnds {
+    in property <int> from;
+    in property <int> to;
+    in property <color> color;
+    out property <int> head: 125 + 10 * Math.floor((self.from - 115) / 10);
+    out property <int> tail: 105 + 10 * Math.ceil((self.to - 115) / 10);
+    property <bool> single: self.head > self.tail;
+
+    width: 100%;
+    height: 100%;
+
+    ArcImage {
+        piece: root.single ? ArcPiece.band : ArcPiece.start;
+        from: root.from;
+        to: root.single ? root.to : root.head;
+        colorize: root.color;
+        visible: root.to > root.from;
+    }
+
+    ArcImage {
+        piece: ArcPiece.end;
+        from: root.tail;
+        to: root.to;
+        colorize: root.color;
+        visible: !root.single && root.to > root.from;
+    }
+}
