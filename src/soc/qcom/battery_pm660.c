@@ -877,6 +877,6 @@ const struct battery_driver battery_pm660 = {
 	.set_asleep = pm660_asleep,
 	.voltage_mv = pm660_mv,
 	.current_ua = pm660_ua,
-	.avg_ua = pm660_avg_ua,
+	.take_avg_ua = pm660_avg_ua,
 	.status = pm660_status,
 };

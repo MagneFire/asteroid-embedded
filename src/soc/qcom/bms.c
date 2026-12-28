@@ -1010,6 +1010,6 @@ const struct battery_driver battery_pmic = {
 	.take_cable_irq = vbus_take_irq,
 	.voltage_mv = pmic_battery_mv,
 	.current_ua = pmic_battery_ua,
-	.avg_ua = pmic_battery_avg_ua,
+	.take_avg_ua = pmic_take_battery_avg_ua,
 	.status = pmic_charger_status,
 };

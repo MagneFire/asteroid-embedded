@@ -202,7 +202,7 @@ const struct battery_driver battery_pmic_max17050 = {
 	.take_cable_irq = vbus_take_irq,
 	.voltage_mv = max17050_cell_mv,
 	.current_ua = max17050_cell_ua,
-	.avg_ua = max17050_cell_avg_ua,
+	.take_avg_ua = max17050_cell_avg_ua,
 	.set_asleep = max17050_charge_log,
 	.status = pg_status,
 };

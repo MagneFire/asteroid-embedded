@@ -36,7 +36,7 @@ int dsi_write(enum dsi_type type, const uint8_t *data, unsigned len, enum dsi_wa
 int dsi_sync(void);
 int dsi_read(enum dsi_type type, const uint8_t *req, uint8_t *buf, unsigned len);
 bool dss_frame_start(const uint32_t *buf, bool wait_te);
-bool dss_frame_done(void);
+bool dss_take_frame_done(void) __attribute__((warn_unused_result));
 void dss_frame_abort(void);
 /* Sleeps until the frame-done event, or any other interrupt, unless it
  * came already. */

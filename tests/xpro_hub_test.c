@@ -64,7 +64,7 @@ static uint8_t queue[8][XPRO_FRAME];
 static unsigned q_n;
 
 static bool released;
-static unsigned take_backs;
+static unsigned reclaims;
 static char logged[2048];
 
 uint32_t time_ms(void)
@@ -116,10 +116,10 @@ void display_release(void)
 	released = true;
 }
 
-void display_take_back(void)
+void display_reclaim_from_mcu(void)
 {
 	released = false;
-	take_backs++;
+	reclaims++;
 }
 
 int spi_init(unsigned qup, const uint8_t pins[3], unsigned func, unsigned mode, uint32_t hz)
@@ -290,14 +290,14 @@ static void start(void)
  * off or the hub would not open it. */
 static void timepiece(int mode, bool want, const char *state)
 {
-	unsigned requests = ulpm_requests, backs = take_backs;
+	unsigned requests = ulpm_requests, before = reclaims;
 	ulpm = mode;
 	logged[0] = 0;
 	tilt_at_ulpm = false;
 	tilt_option = 0;
 	CHECK(board->hub->show_timepiece() == want);
 	CHECK(ulpm_requests == requests + !deaf);
-	CHECK(released == want && take_backs == backs + !want);
+	CHECK(released == want && reclaims == before + !want);
 	CHECK(in_state(state));
 	CHECK(irq_on[MCU_WAKE] == !want && irq_on[GESTURE] == !want);
 	bool raise = tilt_setting != TILT_OFF && !refuse_tilt && !deaf;
@@ -320,7 +320,7 @@ static uint8_t *flp_record(uint8_t *p, bool passed, float lat, float lon, float 
 static void gps(void)
 {
 	struct hub_fix f[20];
-	CHECK(!board->hub->fixes(f, 20));
+	CHECK(!board->hub->take_fixes(f, 20));
 	CHECK(board->hub->gps_set_enabled(true));
 	CHECK(flp_batches == 1 && flp_period == 1000 && flp_activations == 1);
 	board->hub->gps_set_enabled(true);
@@ -334,9 +334,9 @@ static void gps(void)
 	flp_record(p, true, 52.5f, 5.25f, 6);
 	reply(XPRO_SVC_SENSOR, XPRO_SNS_REPORT, r, sizeof r);
 	run(10);
-	CHECK(board->hub->fixes(f, 20) == 1 && f[0].lat == 52.5f && f[0].lon == 5.25f &&
+	CHECK(board->hub->take_fixes(f, 20) == 1 && f[0].lat == 52.5f && f[0].lon == 5.25f &&
 	      f[0].accuracy == 6);
-	CHECK(!board->hub->fixes(f, 20));
+	CHECK(!board->hub->take_fixes(f, 20));
 
 	for (int i = 0; i < 18; i++) {
 		uint8_t one[8 + XPRO_FLP_RECORD] = { 1, 1, XPRO_FLP, 2, 1, 0, 3, XPRO_FLP_RECORD };
@@ -344,14 +344,14 @@ static void gps(void)
 		reply(XPRO_SVC_SENSOR, XPRO_SNS_REPORT, one, sizeof one);
 		run(10);
 	}
-	CHECK(board->hub->fixes(f, 3) == 3 && f[0].lat == 2 && f[2].lat == 4);
-	CHECK(board->hub->fixes(f, 20) == 13 && f[12].lat == 17);
+	CHECK(board->hub->take_fixes(f, 3) == 3 && f[0].lat == 2 && f[2].lat == 4);
+	CHECK(board->hub->take_fixes(f, 20) == 13 && f[12].lat == 17);
 
 	CHECK(board->hub->gps_set_enabled(false));
 	CHECK(flp_deactivations == 1);
 	reply(XPRO_SVC_SENSOR, XPRO_SNS_REPORT, r, sizeof r);
 	run(10);
-	CHECK(!board->hub->fixes(f, 20));
+	CHECK(!board->hub->take_fixes(f, 20));
 }
 
 static void pressure_report(uint32_t pa)
@@ -367,13 +367,13 @@ static void pressure(void)
 	start();
 	CHECK(board->hub->pressure_start() && pressure_open && pressure_period == 1000);
 	run(10);
-	CHECK(!board->hub->pressure(&p));
+	CHECK(!board->hub->take_pressure(&p));
 	pressure_report(101325);
 	run(10);
 	CHECK(!pressure_open);
 	pressure_report(100000);
 	run(10);
-	CHECK(board->hub->pressure(&p) && p == 4150272 && !board->hub->pressure(&p));
+	CHECK(board->hub->take_pressure(&p) && p == 4150272 && !board->hub->take_pressure(&p));
 
 	unsigned opens = pressure_opens;
 	CHECK(board->hub->pressure_start() && board->hub->pressure_start());
@@ -382,7 +382,7 @@ static void pressure(void)
 	run(4900);
 	CHECK(pressure_open);
 	run(200);
-	CHECK(!pressure_open && !board->hub->pressure(&p));
+	CHECK(!pressure_open && !board->hub->take_pressure(&p));
 
 	CHECK(board->hub->pressure_start() && pressure_open);
 	const struct device_state awake = { .awake = true }, asleep = { 0 };
@@ -394,7 +394,7 @@ static void pressure(void)
 int main(void)
 {
 	CHECK(!board->hub->show_timepiece());
-	CHECK(!released && !ulpm_requests && !take_backs);
+	CHECK(!released && !ulpm_requests && !reclaims);
 
 	start();
 	gps();

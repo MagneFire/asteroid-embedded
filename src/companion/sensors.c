@@ -411,7 +411,7 @@ bool sns_pressure_start(void)
 	return true;
 }
 
-bool sns_pressure(int32_t *p)
+bool sns_take_pressure(int32_t *p)
 {
 	baro_poll();
 	if (!baro_new)
@@ -569,7 +569,7 @@ static void sample_compass(uint32_t now)
 		field_accuracy = compass_overflow(&compass);
 		field_new = false;
 	}
-	if (orient_on() && hub_accel(v)) {
+	if (orient_on() && hub_take_accel(v)) {
 		float a[3] = { v[0], v[1], v[2] };
 		bool fresh = got == AK09918_OK;
 		fusion_update(&fusion, a, turned ? rate : NULL, fresh ? field : NULL,
@@ -582,7 +582,7 @@ static void sample_compass(uint32_t now)
 static void sample_vectors(uint32_t now)
 {
 	int16_t v[3];
-	if (sample_due(ACCEL, now) && hub_accel(v))
+	if (sample_due(ACCEL, now) && hub_take_accel(v))
 		push_vector(PROTO_SNS_ACCEL, v, MG_TO_MS2, PROTO_SNS_HIGH);
 	if (sample_due(GYRO, now) && lsm6dso_gyro(v))
 		push_vector(PROTO_SNS_GYRO, v, GYRO_TO_RADS, PROTO_SNS_LOW);

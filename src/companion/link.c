@@ -470,7 +470,7 @@ void link_lk_key(enum link_lk_answer answer)
 	irq_restore(flags);
 }
 
-bool link_lk_asked(void)
+bool link_take_lk_request(void)
 {
 	uint32_t flags = irq_save();
 	bool asked = lk_asked;

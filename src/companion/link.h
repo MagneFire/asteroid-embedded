@@ -75,6 +75,6 @@ enum link_lk_answer {
 
 void link_lk_key(enum link_lk_answer answer);
 /* Once for each charger boot ask that the boot loader held to the end. */
-bool link_lk_asked(void);
+bool link_take_lk_request(void) __attribute__((warn_unused_result));
 void link_status(say_fn say);
 #endif

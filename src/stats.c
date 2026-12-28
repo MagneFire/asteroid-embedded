@@ -40,9 +40,10 @@ static const char *current(bool now_too)
 	if (!batt_has_current_age()) {
 		if (now_too)
 			snprintf(text, sizeof text, "battery %ld mA, %s mA average",
-				 batt_ua() / 1000, tenths(batt_avg_ua(), avg));
+				 batt_ua() / 1000, tenths(batt_take_avg_ua(), avg));
 		else
-			snprintf(text, sizeof text, "%s mA average", tenths(batt_avg_ua(), avg));
+			snprintf(text, sizeof text, "%s mA average",
+				 tenths(batt_take_avg_ua(), avg));
 	} else if (batt_ua_age_ms() == UINT32_MAX) {
 		snprintf(text, sizeof text, "no battery current yet");
 	} else {
@@ -75,9 +76,9 @@ static void asleep_line(uint32_t now)
 	cpu_idle_text(deep, sizeof deep);
 #endif
 	log_printf("power: asleep %lu s, %lu wakeups, %lu/%lu/%lu collapses, %s%s%s\n",
-		   (now - last) / 1000, power_wakeups(), pc, pcc, pcb, current(false), root_on(),
-		   deep);
-	log_printf("power: woke for %s\n", power_woke_by());
+		   (now - last) / 1000, power_take_wakeups(), pc, pcc, pcb, current(false),
+		   root_on(), deep);
+	log_printf("power: woke for %s\n", power_take_woke_by());
 	bt_transport_log();
 	last = now;
 }
@@ -96,7 +97,7 @@ void stats_poll(uint32_t now, bool awake)
 	if (awake && now - last >= 1000) {
 		last = now;
 #ifdef SOC_ROOT_ON
-		cpu_idle_take_root_share(); /* the asleep line counts the asleep stretch only */
+		cpu_idle_clear_root_share(); /* the asleep line counts the asleep stretch only */
 #endif
 #ifdef SOC_IDLE_TEXT
 		char deep[128];
@@ -110,13 +111,13 @@ void stats_poll(uint32_t now, bool awake)
 			(now - start_ms) / 1000, display_frames() - frames0, rtc_read(), batt_mv(),
 			batt_status(), rx, tx, att, terr);
 		frames0 = display_frames();
-		uint32_t slept = power_slept_ms(now), idle = power_idle_us() / 10000;
+		uint32_t slept = power_take_slept_ms(now), idle = power_take_idle_us() / 10000;
 		uint32_t pc, pcc, pcb;
 		cpu_idle_stats(&pc, &pcc, &pcb);
 		log_printf(
 			"power: %s, asleep %lu%% of the last second, idle %lu%%, %lu wakeups, %lu/%lu/%lu collapses, %s\n",
 			awake ? "awake" : "asleep", slept > 1000 ? 100 : slept / 10,
-			idle > 100 ? 100 : idle, power_wakeups(), pc, pcc, pcb, current(true));
+			idle > 100 ? 100 : idle, power_take_wakeups(), pc, pcc, pcb, current(true));
 		frame_log();
 #if defined(TEST_HANG)
 		if (now - start_ms >= 2000) {

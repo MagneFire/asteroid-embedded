@@ -192,7 +192,7 @@ static void passive(void)
 		.heart_rate = fake_heart_rate,
 		.heart_rate_set_enabled = fake_heart_rate_set_enabled,
 		.passive_set_enabled = fake_passive_set_enabled,
-		.passive = fake_passive,
+		.take_passive = fake_passive,
 	};
 	test_board.hub = &passive_hub;
 	polls = grown = passive_calls = 0;

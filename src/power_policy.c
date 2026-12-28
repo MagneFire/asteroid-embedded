@@ -62,7 +62,7 @@ bool power_policy_cable(bool *plugged, const struct cable_input *input)
 	return true;
 }
 
-bool power_policy_attached(bool *was_attached, bool attached)
+bool power_policy_take_attached(bool *was_attached, bool attached)
 {
 	bool plugged = attached && !*was_attached;
 	*was_attached = attached;

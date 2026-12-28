@@ -224,7 +224,7 @@ enum {
 
 int pmic_battery_status(void);
 int32_t pmic_battery_ua(void);
-int32_t pmic_battery_avg_ua(void);
+int32_t pmic_take_battery_avg_ua(void) __attribute__((warn_unused_result));
 void pmic_iadc_trim(void);
 void pm660_gauge_command(const char *args, say_fn say);
 void pmic_charger_configure(void);

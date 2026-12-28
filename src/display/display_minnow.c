@@ -418,7 +418,7 @@ static void frame_wait(void)
 		return;
 	uint32_t t0 = time_us();
 	bool done;
-	while (!(done = dss_frame_done())) {
+	while (!(done = dss_take_frame_done())) {
 		if (idle_hook)
 			idle_hook();
 		if (time_us() - t0 > FRAME_TIMEOUT_US)

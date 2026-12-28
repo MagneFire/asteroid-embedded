@@ -553,12 +553,12 @@ void display_active(void)
 	regs_on = true;
 }
 
-uint32_t display_vsync_bits(void)
+uint32_t display_take_vsync_bits(void)
 {
 	if (!regs_on)
 		return 0;
 	if (chip->mdp3)
-		return mdp3_vsync_bits();
+		return mdp3_take_vsync_bits();
 	uint32_t s = readl(MDP_INTR_STATUS) & MDP_INTR_PP0_RD_PTR;
 	if (s)
 		writel(s, MDP_INTR_CLEAR);
@@ -793,7 +793,7 @@ void display_release(void)
 	released = true;
 }
 
-void display_take_back(void)
+void display_reclaim_from_mcu(void)
 {
 	if (!released)
 		return;

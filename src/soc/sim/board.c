@@ -208,7 +208,7 @@ static const struct battery_driver battery_sim = {
 	.take_cable_irq = sb_cable_irq,
 	.voltage_mv = sb_mv,
 	.current_ua = sb_ua,
-	.avg_ua = sb_ua,
+	.take_avg_ua = sb_ua,
 	.status = sb_status,
 };
 
@@ -305,10 +305,10 @@ static void sh_status(say_fn say)
 static const struct hub_driver hub_sim = {
 	.init = sh_init,
 	.steps = sh_steps,
-	.tilted = sh_tilted,
+	.take_tilt = sh_tilted,
 	.set_sensor = sh_set_sensor,
 	.heart_rate = sh_heart_rate,
-	.accel = sh_accel,
+	.take_accel = sh_accel,
 	.on_wrist = sh_on_wrist,
 	.heart_contact = sh_heart_contact,
 	.heading = sh_heading,

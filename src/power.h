@@ -51,10 +51,10 @@ void power_rest(uint32_t next_ms);
 /* Returns only if the hub did not take it on. */
 void power_timepiece(void);
 void power_screen_gone(void);
-uint32_t power_wakeups(void);
+uint32_t power_take_wakeups(void) __attribute__((warn_unused_result));
 /* What ended the sleeps since the last call, most first. */
-const char *power_woke_by(void);
-uint32_t power_slept_ms(uint32_t now);
+const char *power_take_woke_by(void) __attribute__((warn_unused_result));
+uint32_t power_take_slept_ms(uint32_t now) __attribute__((warn_unused_result));
 /* For tuning over the console: the last peek's lux and light, and a
  * light that every peek uses in place of the one for the room. */
 int32_t power_tilt_light_seen(struct tilt_light *light);
@@ -62,7 +62,7 @@ void power_tilt_light_fix(const struct tilt_light *light);
 /* Awake, the time the core waited with nothing to do, since the last
  * call. */
 void power_count_idle(uint32_t us);
-uint32_t power_idle_us(void);
+uint32_t power_take_idle_us(void) __attribute__((warn_unused_result));
 /* While the application processor has the panel the watch stays
  * asleep with the screen off. */
 void power_lend_display(bool lent);

@@ -418,7 +418,7 @@ static void sensor_tests(void)
 	float deg = 0;
 	uint8_t status;
 	unsigned readings;
-	CHECK(!board->hub->accel(v) && board->light->finish() == -1 &&
+	CHECK(!board->hub->take_accel(v) && board->light->finish() == -1 &&
 	      board->hub->heading(&deg) == -1);
 	struct proto_sns_event e[] = {
 		{ PROTO_SNS_ACCEL,
@@ -430,11 +430,11 @@ static void sensor_tests(void)
 	};
 	stage_events(e, 3);
 	run(20);
-	CHECK(board->hub->accel(v) && v[0] == 0 && v[1] >= 999 && v[1] <= 1000 && v[2] >= -500 &&
-	      v[2] <= -499);
-	CHECK(!board->hub->accel(v));
+	CHECK(board->hub->take_accel(v) && v[0] == 0 && v[1] >= 999 && v[1] <= 1000 &&
+	      v[2] >= -500 && v[2] <= -499);
+	CHECK(!board->hub->take_accel(v));
 	CHECK(board->hub->steps() == 1234);
-	CHECK(board->hub->tilted() && !board->hub->tilted());
+	CHECK(board->hub->take_tilt() && !board->hub->take_tilt());
 
 	struct proto_sns_event f[] = {
 		{ PROTO_SNS_HEART_RATE, 4, { proto_float_bits(72.0f), PROTO_SNS_HIGH } },
@@ -512,15 +512,15 @@ static void pressure_tests(void)
 	int b = find_cmd(PROTO_SNS_BATCH, 6, &c, from);
 	CHECK(b >= 0 && c.period_ns == 1000000000);
 	CHECK(find_cmd(PROTO_SNS_ACTIVATE, 6, &c, from) == b + 1 && c.enable);
-	CHECK(!board->hub->pressure(&p));
+	CHECK(!board->hub->take_pressure(&p));
 
 	from = got_n;
 	struct proto_sns_event e[] = { { 6, 20, { proto_float_bits(1013.25f) } },
 				       { 6, 21, { proto_float_bits(1000.0f) } } };
 	stage_events(e, 2);
 	run(20);
-	CHECK(board->hub->pressure(&p) && p == 4150272);
-	CHECK(!board->hub->pressure(&p));
+	CHECK(board->hub->take_pressure(&p) && p == 4150272);
+	CHECK(!board->hub->take_pressure(&p));
 	CHECK(find_cmd(PROTO_SNS_ACTIVATE, 6, &c, from) >= 0 && !c.enable);
 
 	from = got_n;
@@ -529,7 +529,7 @@ static void pressure_tests(void)
 	struct proto_sns_event bad[] = { { 6, 22, { proto_float_bits(0.0f) } } };
 	stage_events(bad, 1);
 	run(20);
-	CHECK(!board->hub->pressure(&p));
+	CHECK(!board->hub->take_pressure(&p));
 	CHECK(find_cmd(PROTO_SNS_ACTIVATE, 6, &c, from) >= 0 && c.enable);
 	run(5000);
 	CHECK(find_cmd(PROTO_SNS_ACTIVATE, 6, &c, from + 2) >= 0 && !c.enable);

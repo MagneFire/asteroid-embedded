@@ -62,7 +62,7 @@ static volatile unsigned trace_te_n;
 #ifdef ADRENO_FRAME
 static void trace_tick(void)
 {
-	uint32_t bits = display_vsync_bits();
+	uint32_t bits = display_take_vsync_bits();
 	unsigned n = trace_te_n;
 	if (bits && n < TRACE_TES) {
 		trace_te[n] = time_us();
@@ -78,10 +78,11 @@ void frame_trace_start(unsigned frames)
 	timer_set_hook(NULL);
 #endif
 	trace_n = 0;
-	trace_te_n = 0;
 	trace_want = frames < TRACE_FRAMES ? frames : TRACE_FRAMES;
 #ifdef ADRENO_FRAME
-	display_vsync_bits();
+	/* A TE from before the trace is not part of it. */
+	trace_tick();
+	trace_te_n = 0;
 	timer_set_hook(trace_tick);
 #endif
 }

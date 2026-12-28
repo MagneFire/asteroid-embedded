@@ -444,7 +444,7 @@ int main(void)
 	}
 
 	/* The coulomb counter's average is what board.h reports, not a sample's age. */
-	CHECK(battery_bcmpmu.avg_ua && !battery_bcmpmu.ua_age_ms);
+	CHECK(battery_bcmpmu.take_avg_ua && !battery_bcmpmu.ua_age_ms);
 
 	/* Unplugged, the calibration's first sample stays out of the current. */
 	setup_env(false);

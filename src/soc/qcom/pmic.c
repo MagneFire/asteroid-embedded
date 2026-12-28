@@ -1046,7 +1046,7 @@ static int64_t cc_raw(void)
 }
 
 /* Average since the previous call, positive while the battery discharges. */
-int32_t pmic_battery_avg_ua(void)
+int32_t pmic_take_battery_avg_ua(void)
 {
 	static int64_t last;
 	static uint32_t last_t;

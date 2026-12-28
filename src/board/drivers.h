@@ -32,7 +32,7 @@ bool batt_take_cable_irq(void) __attribute__((warn_unused_result));
 void batt_set_asleep(bool asleep);
 uint32_t batt_mv(void);
 int32_t batt_ua(void);
-int32_t batt_avg_ua(void);
+int32_t batt_take_avg_ua(void) __attribute__((warn_unused_result));
 bool batt_has_current_age(void);
 uint32_t batt_ua_age_ms(void);
 const char *batt_status(void);

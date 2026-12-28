@@ -244,7 +244,7 @@ int bt_gatt_media_command(const uint8_t *v, unsigned n)
 	return sub_media ? notify_value(h_media, v, n) : BLE_HS_ENOTCONN;
 }
 
-bool bt_gatt_screenshot_requested(void)
+bool bt_gatt_take_screenshot_request(void)
 {
 	bool r = shot_request && sub_screenshot;
 	if (shot_request && !sub_screenshot)

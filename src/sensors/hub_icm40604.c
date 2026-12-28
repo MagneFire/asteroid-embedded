@@ -714,11 +714,11 @@ static void icm40604_status(say_fn say)
 const struct hub_driver hub_icm40604 = {
 	.init = icm40604_init,
 	.poll = icm40604_poll,
-	.tilted = icm40604_tilted,
+	.take_tilt = icm40604_tilted,
 	.tilt_set_enabled = icm40604_tilt_set_enabled,
 	.can_power_collapse = icm40604_can_power_collapse,
 	.accel_set_enabled = icm40604_accel_set_enabled,
-	.accel = icm40604_accel,
+	.take_accel = icm40604_accel,
 	.status = icm40604_status,
 	.compass_set_enabled = icm40604_compass_set_enabled,
 	.heading = icm40604_heading,
@@ -727,5 +727,5 @@ const struct hub_driver hub_icm40604 = {
 	.power_down = icm40604_power_down,
 	.option = icm40604_option,
 	.pressure_start = bmp280_start,
-	.pressure = bmp280_read,
+	.take_pressure = bmp280_read,
 };

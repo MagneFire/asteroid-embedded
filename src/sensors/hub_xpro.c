@@ -869,7 +869,7 @@ static bool xpro_timepiece(void)
 	ulpm_result = ULPM_NONE;
 	display_release();
 	if (send(XPRO_SVC_SENSOR, XPRO_SNS_SET_ULPM, p, n)) {
-		display_take_back();
+		display_reclaim_from_mcu();
 		want(W_TILT, tilt);
 		return false;
 	}
@@ -886,7 +886,7 @@ static bool xpro_timepiece(void)
 			log_printf("hub: watch mode reply without a result\n");
 		else
 			log_printf("hub: watch mode refused (%ld)\n", (long)ulpm_result);
-		display_take_back();
+		display_reclaim_from_mcu();
 		want(W_TILT, tilt);
 		return false;
 	}
@@ -937,17 +937,17 @@ const struct hub_driver hub_xpro = {
 	.flush_steps = xpro_flush_steps,
 	.heart_rate_set_enabled = xpro_heart_rate_set_enabled,
 	.heart_rate = xpro_heart_rate,
-	.tilted = xpro_tilted,
+	.take_tilt = xpro_tilted,
 	.tilt_set_enabled = xpro_tilt_set_enabled,
 	.accel_set_enabled = xpro_accel_set_enabled,
-	.accel = xpro_accel,
+	.take_accel = xpro_accel,
 	.no_accel_asleep = true,
 	.compass_set_enabled = xpro_compass_set_enabled,
 	.heading = xpro_heading,
 	.gps_set_enabled = xpro_gps_set_enabled,
-	.fixes = xpro_fixes,
+	.take_fixes = xpro_fixes,
 	.pressure_start = xpro_pressure_start,
-	.pressure = xpro_pressure_read,
+	.take_pressure = xpro_pressure_read,
 	.wear_set_enabled = xpro_wear_set_enabled,
 	.on_wrist = xpro_on_wrist,
 	.can_power_collapse = xpro_can_power_collapse,

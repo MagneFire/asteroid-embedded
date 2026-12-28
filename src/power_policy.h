@@ -72,7 +72,8 @@ struct aod_input {
 void power_policy_charger(struct power_policy *policy, uint32_t now);
 bool power_policy_cable(bool *plugged, const struct cable_input *input);
 /* True once each time the watch goes on a charger. */
-bool power_policy_attached(bool *was_attached, bool attached);
+bool power_policy_take_attached(bool *was_attached, bool attached)
+	__attribute__((warn_unused_result));
 /* What to do this pass. The caller clears the requests afterwards. */
 enum power_step power_policy_step(struct power_policy *policy, bool have_display, uint32_t now);
 bool power_policy_aod(const struct aod_input *input);

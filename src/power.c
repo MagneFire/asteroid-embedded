@@ -316,7 +316,7 @@ static enum off_wrist_state wrist_step(uint32_t now)
 	wrist.usb_host = usb_has_host();
 	wrist.workout = workout_is_running();
 	off_wrist_step(&wrist, &input, now);
-	if (off_wrist_ask_steps(&wrist))
+	if (off_wrist_take_ask_steps(&wrist))
 		hub_flush_steps();
 	const char *held = wrist_held();
 	wrist_log(unplugged ? "unplugged" : held ? held : "worn");
@@ -793,7 +793,7 @@ static void woke_count(const char *name, unsigned irq)
 	woke[WOKE_KINDS - 1].count++;
 }
 
-const char *power_woke_by(void)
+const char *power_take_woke_by(void)
 {
 	static char text[160];
 	unsigned len = 0;
@@ -995,7 +995,7 @@ void power_rest(uint32_t next)
 	timer_next(1);
 }
 
-uint32_t power_wakeups(void)
+uint32_t power_take_wakeups(void)
 {
 	uint32_t n = wakeups;
 	wakeups = 0;
@@ -1007,7 +1007,7 @@ void power_count_idle(uint32_t us)
 	idle_us += us;
 }
 
-uint32_t power_idle_us(void)
+uint32_t power_take_idle_us(void)
 {
 	uint32_t us = idle_us;
 	idle_us = 0;
@@ -1015,7 +1015,7 @@ uint32_t power_idle_us(void)
 }
 
 /* Time asleep since the last call. */
-uint32_t power_slept_ms(uint32_t now)
+uint32_t power_take_slept_ms(uint32_t now)
 {
 	uint32_t slept = asleep_ms + (policy.awake ? 0 : now - asleep_t);
 	asleep_ms = 0;

@@ -469,7 +469,7 @@ bool hub_pressure_start(void)
 	return false;
 }
 
-bool hub_pressure(int32_t *p)
+bool hub_take_pressure(int32_t *p)
 {
 	return false;
 }

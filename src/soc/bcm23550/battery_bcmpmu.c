@@ -892,6 +892,6 @@ const struct battery_driver battery_bcmpmu = {
 	.set_asleep = battery_asleep,
 	.voltage_mv = battery_voltage,
 	.current_ua = battery_current,
-	.avg_ua = battery_average,
+	.take_avg_ua = battery_average,
 	.status = battery_status,
 };

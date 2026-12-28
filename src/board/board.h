@@ -109,12 +109,12 @@ struct hub_driver {
 	void (*heart_rate_set_enabled)(bool enabled);
 	bool (*has_heart_rate)(void);
 	void (*passive_set_enabled)(bool enabled);
-	unsigned (*passive)(uint32_t *times, uint8_t *bpm, unsigned max);
+	unsigned (*take_passive)(uint32_t *times, uint8_t *bpm, unsigned max);
 	uint32_t (*heart_rate)(uint8_t *status, unsigned *readings);
-	bool (*tilted)(void);
+	bool (*take_tilt)(void);
 	bool (*tilt_set_enabled)(bool enabled);
 	void (*accel_set_enabled)(bool enabled);
-	bool (*accel)(int16_t value[3]);
+	bool (*take_accel)(int16_t value[3]);
 	/* Replaces the operations above; false if the hub did not take it. */
 	bool (*set_sensor)(enum sensor sensor, bool on);
 	/* Changes when the hub forgot what it was set to. */
@@ -155,20 +155,20 @@ struct hub_driver {
 	void (*workout)(bool running, uint32_t seconds, uint32_t distance_m, uint32_t kcal);
 	/* Heart rate readings the hub logged with the watch off, oldest
 	 * first; how many it gave. */
-	unsigned (*heart_log)(uint32_t *times, uint8_t *bpm, unsigned max);
+	unsigned (*take_heart_log)(uint32_t *times, uint8_t *bpm, unsigned max);
 	/* One of the hub's display modes, for the console; < 0 if refused. */
 	int (*mode)(unsigned code);
 	/* A magnetometer for the Compass app: see hub_compass_set_enabled. */
 	void (*compass_set_enabled)(bool enabled);
 	int (*heading)(float *degrees);
 	bool (*gps_set_enabled)(bool enabled);
-	unsigned (*fixes)(struct hub_fix *fixes, unsigned max);
+	unsigned (*take_fixes)(struct hub_fix *fixes, unsigned max);
 	/* A barometer for counting floors: see hub_pressure_start. */
 	bool (*pressure_start)(void);
-	bool (*pressure)(int32_t *pressure);
+	bool (*take_pressure)(int32_t *pressure);
 	/* Or the readings it took on its own since asked last, oldest first:
 	 * at most max of them, the rest at the next call. */
-	unsigned (*climbs)(struct hub_climb *climbs, unsigned max);
+	unsigned (*take_climbs)(struct hub_climb *climbs, unsigned max);
 	/* See hub_is_walking. */
 	bool (*is_walking)(void);
 	bool own_display;
@@ -293,7 +293,7 @@ struct battery_driver {
 	void (*set_asleep)(bool asleep);
 	uint32_t (*voltage_mv)(void);
 	int32_t (*current_ua)(void);
-	int32_t (*avg_ua)(void);
+	int32_t (*take_avg_ua)(void);
 	/* Without avg_ua: how old the current_ua reading is, UINT32_MAX for none. */
 	uint32_t (*ua_age_ms)(void);
 	const char *(*status)(void);

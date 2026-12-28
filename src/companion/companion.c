@@ -662,7 +662,7 @@ void companion_pass(void)
 	uint32_t now = time_ms();
 	link_answer_lk(!ap_has_panel);
 	link_poll();
-	if (link_lk_asked())
+	if (link_take_lk_request())
 		lk_asked(now);
 	uint8_t buf[WIRE_PAYLOAD_MAX];
 	unsigned n;

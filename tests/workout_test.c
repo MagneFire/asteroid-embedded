@@ -53,7 +53,7 @@ bool hub_has_gps(void)
 	return have_gps;
 }
 
-unsigned hub_fixes(struct hub_fix *f, unsigned max)
+unsigned hub_take_fixes(struct hub_fix *f, unsigned max)
 {
 	unsigned n = waiting_n < max ? waiting_n : max;
 	memcpy(f, waiting, n * sizeof *f);

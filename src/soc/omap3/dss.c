@@ -362,7 +362,7 @@ static void dispc_setup(void)
 
 /* The controller's frame-done event wakes the CPU out of a wait for a
  * frame: the line is masked again until the next frame, the status bit
- * left for dss_frame_done. */
+ * left for dss_take_frame_done. */
 static volatile bool frame_irq;
 
 static void dss_irq(void)
@@ -634,7 +634,7 @@ bool dss_frame_start(const uint32_t *buf, bool te)
 
 /* The display controller has passed the whole frame on and the DSI
  * side has sent it. */
-bool dss_frame_done(void)
+bool dss_take_frame_done(void)
 {
 	if (!(readl(DISPC_IRQSTATUS) & DISPC_FRAMEDONE) || (readl(DSI_VC_TE) & (TE_START | TE_EN)))
 		return false;

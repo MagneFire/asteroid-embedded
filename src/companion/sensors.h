@@ -27,7 +27,7 @@ void sns_compass(bool on);
 int sns_heading(float *degrees);
 /* The barometer, for the watch's floors. */
 bool sns_pressure_start(void);
-bool sns_pressure(int32_t *pressure);
+bool sns_take_pressure(int32_t *pressure) __attribute__((warn_unused_result));
 /* Whether the AP has any sensor on. */
 bool sns_is_active(void);
 /* A RequestBody; false if it is malformed. */

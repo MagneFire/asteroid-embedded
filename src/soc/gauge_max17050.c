@@ -662,7 +662,7 @@ const struct battery_driver battery_max17050 = {
 	.take_cable_irq = gauge_cable_irq,
 	.voltage_mv = gauge_mv,
 	.current_ua = gauge_ua,
-	.avg_ua = gauge_avg_ua,
+	.take_avg_ua = gauge_avg_ua,
 	.set_asleep = max17050_charge_log,
 	.status = gauge_status,
 };

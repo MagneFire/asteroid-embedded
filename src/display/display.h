@@ -26,7 +26,7 @@ uint32_t display_waits(void);
 uint32_t display_timeouts(void);
 /* The panel's TE status bits since the last call, 0 while the display
  * rests; safe from an interrupt. */
-uint32_t display_vsync_bits(void);
+uint32_t display_take_vsync_bits(void) __attribute__((warn_unused_result));
 void display_set_brightness(uint8_t level);
 void display_set_backlight_code(uint8_t code);
 /* The brightness last set, as the panel's own code (the RM69090's). */
@@ -57,7 +57,7 @@ bool display_is_showing(void);
  * drives it any more. */
 void display_release(void);
 /* Back from a microcontroller that did not take it. */
-void display_take_back(void);
+void display_reclaim_from_mcu(void);
 bool display_is_released(void);
 #else
 static inline bool display_is_released(void)

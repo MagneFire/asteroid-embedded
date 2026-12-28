@@ -164,7 +164,7 @@ static bool steps_known(const struct off_wrist *wrist, uint32_t now)
 	       (steps_asked(wrist, now) && now - wrist->steps_asked_t >= OFF_WRIST_STEPS_MS);
 }
 
-bool off_wrist_ask_steps(struct off_wrist *wrist)
+bool off_wrist_take_ask_steps(struct off_wrist *wrist)
 {
 	bool ask = wrist->ask_steps;
 	wrist->ask_steps = false;

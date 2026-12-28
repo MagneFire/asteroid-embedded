@@ -393,7 +393,7 @@ static void probe(uint32_t now)
 		sensors_want(SENSOR_ACCEL, SENSOR_USER_STILL, true);
 	}
 	int16_t v[3];
-	bool got = hub_accel(v);
+	bool got = hub_take_accel(v);
 	if (got)
 		power_off_wrist_accel(v, now);
 	bool expired = !got && off_wrist_probe_is_expired(probe_t, now);
@@ -438,7 +438,7 @@ void app_sensors(uint32_t now)
 	if (have_hub) {
 		hub_poll();
 		sensors_tilt_poll(now);
-		bool tilted = hub_tilted();
+		bool tilted = hub_take_tilt();
 		if (tilted)
 			power_off_wrist_tilt(now);
 		off_wrist_pass(now);
@@ -498,7 +498,7 @@ void app_sensors(uint32_t now)
 		turning = turn && power_is_awake();
 		sensors_want(SENSOR_ACCEL, SENSOR_USER_APP, turning);
 		int16_t g[3];
-		if (turning && hub_accel(g))
+		if (turning && hub_take_accel(g))
 			orient_update(&orient, g, now);
 		if (!turn)
 			orient_reset(&orient);
@@ -639,7 +639,7 @@ void app_cable(uint32_t now)
 	static bool plugged, attached;
 	bool irq = batt_take_cable_irq(), cable = batt_has_cable();
 	power_nightstand_step(cable, now);
-	if (power_policy_attached(&attached, cable || batt_is_charging()))
+	if (power_policy_take_attached(&attached, cable || batt_is_charging()))
 		power_set_cinema(false);
 	if (irq && cable) {
 		log_printf(plugged ? "usb: cable seen again\n" : "usb: cable plugged in\n");

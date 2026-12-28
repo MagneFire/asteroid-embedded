@@ -439,11 +439,11 @@ static void lis3dsh_status(say_fn say)
 const struct hub_driver hub_lis3dsh = {
 	.init = lis3dsh_init,
 	.poll = lis3dsh_poll,
-	.tilted = lis3dsh_tilted,
+	.take_tilt = lis3dsh_tilted,
 	.tilt_set_enabled = lis3dsh_tilt_set_enabled,
 	.can_power_collapse = lis3dsh_can_power_collapse,
 	.accel_set_enabled = lis3dsh_accel_set_enabled,
-	.accel = lis3dsh_accel,
+	.take_accel = lis3dsh_accel,
 	.status = lis3dsh_status,
 	.compass_set_enabled = lis3dsh_compass_set_enabled,
 	.heading = lis3dsh_heading,

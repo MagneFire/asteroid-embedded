@@ -127,10 +127,10 @@ bool floors_poll(uint32_t now)
 	int32_t p;
 	unsigned n = 0;
 	struct hub_climb c[8];
-	for (unsigned k; (k = hub_climbs(c, ARRAY_SIZE(c)));)
+	for (unsigned k; (k = hub_take_climbs(c, ARRAY_SIZE(c)));)
 		for (unsigned i = 0; i < k; i++)
 			n += take(c[i].time_ms, c[i].pressure, c[i].steps);
-	if (asked && hub_pressure(&p)) {
+	if (asked && hub_take_pressure(&p)) {
 		asked = false;
 		n += take(asked_t, p, asked_steps);
 	}

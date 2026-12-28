@@ -45,7 +45,7 @@ bool hub_pressure_start(void)
 	return true;
 }
 
-bool hub_pressure(int32_t *p)
+bool hub_take_pressure(int32_t *p)
 {
 	if (!done)
 		return false;
@@ -63,7 +63,7 @@ void steps_floors(uint32_t n)
 static struct hub_climb kept[20];
 static unsigned kept_n, kept_at;
 
-unsigned hub_climbs(struct hub_climb *c, unsigned max)
+unsigned hub_take_climbs(struct hub_climb *c, unsigned max)
 {
 	unsigned k = kept_n - kept_at < max ? kept_n - kept_at : max;
 	memcpy(c, kept + kept_at, k * sizeof *c);

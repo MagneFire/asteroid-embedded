@@ -187,7 +187,7 @@ void bt_gatt_battery_check(void);
 void bt_gatt_subscribe(uint16_t conn, uint16_t attr, bool on);
 void bt_gatt_poll(void);
 int bt_gatt_media_command(const uint8_t *value, unsigned len);
-bool bt_gatt_screenshot_requested(void);
+bool bt_gatt_take_screenshot_request(void) __attribute__((warn_unused_result));
 void bt_gatt_screenshot_send(const uint8_t *data, uint32_t len);
 bool bt_gatt_is_screenshot_busy(void);
 #ifdef H_BLE_UUID_

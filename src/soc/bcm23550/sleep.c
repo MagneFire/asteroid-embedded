@@ -1250,6 +1250,11 @@ void cpu_idle_status(say_fn say)
 	    readl(CDC_STATUS(0)), readl(CDC_STATUS(1)), readl(CDC_STATUS(2)), readl(CDC_STATUS(3)));
 }
 
+void cpu_idle_clear_root_share(void)
+{
+	deep_us = root_counts = 0;
+}
+
 uint32_t cpu_idle_take_root_share(void)
 {
 	if (!deep_us) {
@@ -1257,7 +1262,7 @@ uint32_t cpu_idle_take_root_share(void)
 		return UINT32_MAX;
 	}
 	uint32_t tenths = (uint32_t)(root_counts * 4000u / (deep_us * 13u));
-	deep_us = root_counts = 0;
+	cpu_idle_clear_root_share();
 	return tenths;
 }
 

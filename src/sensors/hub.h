@@ -38,20 +38,22 @@ bool hub_has_screen(void);
 bool hub_show_timepiece(void);
 /* Before a reboot or power off. */
 void hub_power_off(void);
-unsigned hub_heart_log(uint32_t *times, uint8_t *bpm, unsigned max);
+unsigned hub_take_heart_log(uint32_t *times, uint8_t *bpm, unsigned max)
+	__attribute__((warn_unused_result));
 void hub_workout(bool running, uint32_t seconds, uint32_t distance_m, uint32_t kcal);
 int hub_mode(unsigned code);
-unsigned hub_passive(uint32_t *times, uint8_t *bpm, unsigned max);
+unsigned hub_take_passive(uint32_t *times, uint8_t *bpm, unsigned max)
+	__attribute__((warn_unused_result));
 void hub_profile(const struct hub_profile *profile);
 bool hub_has_heart_rate(void);
 uint32_t hub_heart_rate(uint8_t *status, unsigned *readings);
-bool hub_tilted(void);
-/* The tilts hub_tilted has returned so far, for another reader. */
+bool hub_take_tilt(void) __attribute__((warn_unused_result));
+/* The tilts hub_take_tilt has returned so far, for another reader. */
 uint32_t hub_tilts(void);
 bool hub_has_tilt_while_awake(void);
 bool hub_has_accel(void);
 bool hub_has_accel_asleep(void);
-bool hub_accel(int16_t accel[3]);
+bool hub_take_accel(int16_t accel[3]) __attribute__((warn_unused_result));
 /* Whether the hub's own sensor finds the watch worn: 1 on the wrist, 0
  * off it, -1 without such a sensor or a reading yet. */
 int hub_on_wrist(void);
@@ -71,15 +73,16 @@ struct hub_fix {
 };
 
 bool hub_has_gps(void);
-unsigned hub_fixes(struct hub_fix *fixes, unsigned max);
+unsigned hub_take_fixes(struct hub_fix *fixes, unsigned max) __attribute__((warn_unused_result));
 /* A barometer: a conversion started, false while it cannot be, and
  * the one started last in 1/4096 hPa once done; or the readings the
  * hub took on its own. */
 bool hub_has_pressure(void);
 bool hub_has_climbs(void);
 bool hub_pressure_start(void);
-bool hub_pressure(int32_t *pressure);
-unsigned hub_climbs(struct hub_climb *climbs, unsigned max);
+bool hub_take_pressure(int32_t *pressure) __attribute__((warn_unused_result));
+unsigned hub_take_climbs(struct hub_climb *climbs, unsigned max)
+	__attribute__((warn_unused_result));
 /* A walk going on whose steps may not be counted yet. */
 bool hub_is_walking(void);
 bool hub_can_power_collapse(void);

@@ -113,7 +113,7 @@ void workout_poll(void)
 	unsigned n;
 	if (!hub_has_gps())
 		return;
-	while ((n = hub_fixes(f, ARRAY_SIZE(f))))
+	while ((n = hub_take_fixes(f, ARRAY_SIZE(f))))
 		for (unsigned i = 0; i < n; i++)
 			workout_fix(&f[i]);
 }

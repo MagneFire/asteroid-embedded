@@ -530,7 +530,7 @@ void power_activity(uint32_t now)
 
 static int16_t accel_mg[3] = { 0, -1000, 500 };
 
-bool hub_accel(int16_t v[3])
+bool hub_take_accel(int16_t v[3])
 {
 	memcpy(v, accel_mg, sizeof accel_mg);
 	return accel_shared;
@@ -1978,10 +1978,10 @@ static void sensor_scenario(void)
 	int32_t pressure = 0;
 	uint32_t starts = baro_starts;
 	const int32_t hpa_x4096 = 1013 * LPS22HH_PER_HPA + LPS22HH_PER_HPA / 4;
-	CHECK(sns_pressure_start() && sns_pressure(&pressure) && pressure == hpa_x4096);
+	CHECK(sns_pressure_start() && sns_take_pressure(&pressure) && pressure == hpa_x4096);
 	sns_lend(true);
 	pressure = 0;
-	CHECK(sns_pressure_start() && sns_pressure(&pressure) && pressure == hpa_x4096 &&
+	CHECK(sns_pressure_start() && sns_take_pressure(&pressure) && pressure == hpa_x4096 &&
 	      baro_starts == starts + 2);
 	sns_lend(false);
 
@@ -2169,14 +2169,15 @@ static void sensor_scenario(void)
 	baro_slow = true;
 	ap_sensors(600);
 	CHECK(baro_starts == starts + 4 && sns_pressure_start() && baro_starts == starts + 4 &&
-	      !sns_pressure(&pressure));
+	      !sns_take_pressure(&pressure));
 	CHECK(companion_next_ms() <= 20);
 	baro_slow = false;
 	memset(&got, 0, sizeof got);
 	pressure = 0;
 	ap_sensors(30);
-	CHECK(got.events == 1 && got.ev[0].id == PROTO_SNS_PRESSURE && sns_pressure(&pressure) &&
-	      pressure == hpa_x4096 && !sns_pressure(&pressure));
+	CHECK(got.events == 1 && got.ev[0].id == PROTO_SNS_PRESSURE &&
+	      sns_take_pressure(&pressure) && pressure == hpa_x4096 &&
+	      !sns_take_pressure(&pressure));
 
 	/* Off when the AP is done with it or goes away: no conversion
 	 * after that, as the chip stays powered down between them. */

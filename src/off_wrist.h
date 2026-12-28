@@ -116,7 +116,7 @@ enum off_wrist_state off_wrist_step(struct off_wrist *wrist, const struct off_wr
 /* A workout holds it active, off the charger. */
 bool off_wrist_is_held_by_workout(const struct off_wrist *state);
 /* Whether the last step needs the steps the hub holds back, once. */
-bool off_wrist_ask_steps(struct off_wrist *state);
+bool off_wrist_take_ask_steps(struct off_wrist *state) __attribute__((warn_unused_result));
 /* The time until the next state, or until the hub has to be asked for
  * its steps, UINT32_MAX if none comes by itself. */
 uint32_t off_wrist_next_ms(const struct off_wrist *wrist, const struct off_wrist_input *input,

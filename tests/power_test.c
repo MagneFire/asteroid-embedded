@@ -154,12 +154,12 @@ static void cable(void)
 static void attached(void)
 {
 	bool was_attached = false;
-	CHECK(!power_policy_attached(&was_attached, false));
-	CHECK(power_policy_attached(&was_attached, true));
+	CHECK(!power_policy_take_attached(&was_attached, false));
+	CHECK(power_policy_take_attached(&was_attached, true));
 	/* Cinema mode turned on while charging is kept. */
-	CHECK(!power_policy_attached(&was_attached, true));
-	CHECK(!power_policy_attached(&was_attached, false));
-	CHECK(power_policy_attached(&was_attached, true));
+	CHECK(!power_policy_take_attached(&was_attached, true));
+	CHECK(!power_policy_take_attached(&was_attached, false));
+	CHECK(power_policy_take_attached(&was_attached, true));
 }
 
 /* Off the wrist or in cinema mode the normal face is off, the

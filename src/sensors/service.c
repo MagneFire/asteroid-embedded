@@ -107,7 +107,7 @@ void sensors_heart(uint32_t now, struct heart_pass *p)
 		unsigned n;
 		wants_set(&wants, SENSOR_HEART_PASSIVE, SENSOR_USER_BACKGROUND, interval > 0);
 		apply(SENSOR_HEART_PASSIVE, time_ms());
-		while ((n = hub_passive(t, b, ARRAY_SIZE(t)))) {
+		while ((n = hub_take_passive(t, b, ARRAY_SIZE(t)))) {
 			hrlog_add(t, b, n);
 			grew(p);
 		}
@@ -117,7 +117,7 @@ void sensors_heart(uint32_t now, struct heart_pass *p)
 		uint32_t t[8], keep_t[8], gap = setting_get(SETTING_HR_INTERVAL) * 60;
 		uint8_t b[8], keep_b[8];
 		unsigned n;
-		while ((n = hub_heart_log(t, b, ARRAY_SIZE(t)))) {
+		while ((n = hub_take_heart_log(t, b, ARRAY_SIZE(t)))) {
 			unsigned k = 0;
 			for (unsigned i = 0; i < n; i++)
 				if (gap && t[i] >= hrlog_last() + gap &&

@@ -154,7 +154,8 @@ void cpu_idle_status(say_fn say);
 /* The root clock's share of deep idle since the last call, in tenths of
  * a percent, UINT32_MAX if none: a crystal left on shows here. */
 #define SOC_ROOT_ON 1
-uint32_t cpu_idle_take_root_share(void);
+uint32_t cpu_idle_take_root_share(void) __attribute__((warn_unused_result));
+void cpu_idle_clear_root_share(void);
 
 #define SOC_MODEM 1
 

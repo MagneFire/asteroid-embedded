@@ -124,12 +124,12 @@ bool hub_pressure_start(void)
 	return false;
 }
 
-bool hub_pressure(int32_t *p)
+bool hub_take_pressure(int32_t *p)
 {
 	return false;
 }
 
-unsigned hub_climbs(struct hub_climb *c, unsigned max)
+unsigned hub_take_climbs(struct hub_climb *c, unsigned max)
 {
 	return 0;
 }
@@ -402,7 +402,7 @@ static int32_t old_off;
 static void take(void)
 {
 	struct hub_climb c[8];
-	for (unsigned k; (k = hub_stm32.climbs(c, 8));)
+	for (unsigned k; (k = hub_stm32.take_climbs(c, 8));)
 		for (unsigned i = 0; i < k; i++, taken++) {
 			/* At its own time, never the stale one past the ring. */
 			uint32_t t = T0 + (c[i].time_ms - T0 * 1000u) / 1000;

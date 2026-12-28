@@ -417,7 +417,7 @@ static void counts_steps(void)
 	CHECKF(steps >= 28 && steps <= 33, "%u steps", steps);
 	CHECK(count.gaps == 0);
 	int16_t v[3];
-	CHECK(!hub_ssp.accel(v));
+	CHECK(!hub_ssp.take_accel(v));
 }
 
 static void counts_steps_asleep(void)
@@ -552,17 +552,17 @@ static void picks_up(void)
 	hub.log_n = 0;
 	CHECK(hub_ssp.tilt_set_enabled(true));
 	run(50);
-	CHECK(told_in_order(add, 1) && !hub_ssp.tilted());
+	CHECK(told_in_order(add, 1) && !hub_ssp.take_tilt());
 	hub.log_n = 0;
 	send_frame(up, sizeof up);
-	CHECK(hub_ssp.tilted() && !hub_ssp.tilted());
+	CHECK(hub_ssp.take_tilt() && !hub_ssp.take_tilt());
 	run(50);
 	CHECK(told_in_order(again, 2));
 
 	static const uint8_t shared[] = { SSP_INST_LIBRARY, 7, 0, 1, 1, 12, 1, 1, 8, 0 };
 	hub.log_n = 0;
 	send_frame(shared, sizeof shared);
-	CHECK(hub_ssp.tilted());
+	CHECK(hub_ssp.take_tilt());
 	run(50);
 	CHECK(told_in_order(again, 2));
 	hub.log_n = 0;
@@ -570,7 +570,7 @@ static void picks_up(void)
 	run(50);
 	CHECK(told_in_order(off, 1));
 	send_frame(up, sizeof up);
-	CHECK(!hub_ssp.tilted());
+	CHECK(!hub_ssp.take_tilt());
 }
 
 static void picks_up_off_wrist(void)
@@ -589,7 +589,7 @@ static void picks_up_off_wrist(void)
 	run(50);
 	CHECK(told_in_order(add, sizeof add) && hub.got[0] == SSP_LIB_MOTION);
 	send_frame(up, sizeof up);
-	CHECK(hub_ssp.tilted());
+	CHECK(hub_ssp.take_tilt());
 	run(50);
 	hub.log_n = 0;
 	hub_ssp.device_changed(worn, deep);
@@ -831,7 +831,7 @@ static enum off_wrist_state sit(struct off_wrist *wrist, uint32_t ms, unsigned *
 							 .idle_ms = OFF_WRIST_STILL_MS,
 							 .deep_ms = OFF_WRIST_DEEP_MS },
 			now);
-		if (off_wrist_ask_steps(wrist)) {
+		if (off_wrist_take_ask_steps(wrist)) {
 			(*asked)++;
 			hub_ssp.flush_steps();
 		}

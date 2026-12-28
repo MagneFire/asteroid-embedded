@@ -31,7 +31,7 @@ void screenshot_poll(void)
 {
 	bool file = file_requested;
 	file_requested = false;
-	if (file || bt_gatt_screenshot_requested()) {
+	if (file || bt_gatt_take_screenshot_request()) {
 		to_file = file;
 		uint32_t bytes = fb.stride * fb.height * 4;
 		bool busy = encoding || bt_gatt_is_screenshot_busy();

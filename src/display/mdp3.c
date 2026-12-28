@@ -145,7 +145,7 @@ bool mdp3_wait(void (*idle)(void), uint32_t *waited_us)
 	return done;
 }
 
-uint32_t mdp3_vsync_bits(void)
+uint32_t mdp3_take_vsync_bits(void)
 {
 	uint32_t s = readl(INTR_STATUS) & (INTR_SYNC_PRIMARY_LINE | INTR_PRIMARY_RD_PTR);
 	if (s)

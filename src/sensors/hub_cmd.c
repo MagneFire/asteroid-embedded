@@ -15,7 +15,7 @@ static uint32_t pressure_until;
 static bool pressure_more(void)
 {
 	int32_t p = 0;
-	if (hub_pressure(&p)) {
+	if (hub_take_pressure(&p)) {
 		console_say("hub: pressure %ld.%02ld hPa\n", (long)(p / 4096),
 			    (long)(p % 4096 * 100 / 4096));
 		return false;
