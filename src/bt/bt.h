@@ -4,8 +4,9 @@
 #include <stdbool.h>
 
 /* hci_cmd and bt_start return a negative errno code, or the controller's
- * HCI status when positive. bt_host_start, bt_store_clear, bt_gatt_init
- * and bt_gatt_media_command return NimBLE's BLE_HS_* codes. */
+ * HCI status when positive. bt_host_start, bt_store_clear, bt_gatt_init,
+ * bt_console_init and bt_gatt_media_command return NimBLE's BLE_HS_*
+ * codes. */
 
 #define BT_UART (board->bt.uart)
 
@@ -208,6 +209,13 @@ int bt_gatt_media_command(const uint8_t *value, unsigned len);
 bool bt_gatt_take_screenshot_request(void) __attribute__((warn_unused_result));
 void bt_gatt_screenshot_send(const uint8_t *data, uint32_t len);
 bool bt_gatt_is_screenshot_busy(void);
+bool bt_gatt_is_busy(void);
+int bt_console_init(void) __attribute__((warn_unused_result));
+void bt_console_set_subscribed(uint16_t attr, bool enabled);
+void bt_console_disconnected(void);
+void bt_console_poll(void);
+bool bt_console_is_active(void);
+bool bt_console_is_busy(void);
 #ifdef H_BLE_UUID_
 extern const ble_uuid128_t bt_asteroid_adv_uuid;
 #endif

@@ -17,6 +17,9 @@ static uint8_t sent[1024];
 static unsigned sent_len, longest;
 static const uint8_t *flat_data;
 static unsigned flat_len;
+static uint32_t now;
+static bool console_subscribed, console_busy;
+static unsigned console_polls;
 
 int ble_gap_conn_find(uint16_t handle, struct ble_gap_conn_desc *desc)
 {
@@ -125,6 +128,36 @@ void weather_write(uint16_t chr, const uint8_t *data, unsigned len)
 {
 }
 
+uint32_t time_ms(void)
+{
+	return now;
+}
+
+int bt_console_init(void)
+{
+	return 0;
+}
+
+void bt_console_set_subscribed(uint16_t attr, bool enabled)
+{
+	console_subscribed = enabled;
+}
+
+void bt_console_disconnected(void)
+{
+	console_subscribed = false;
+}
+
+void bt_console_poll(void)
+{
+	console_polls++;
+}
+
+bool bt_console_is_busy(void)
+{
+	return console_busy;
+}
+
 static void connect_phone(struct ble_gap_sec_state state)
 {
 	linked = true;
@@ -198,7 +231,7 @@ static void test_screenshot(void)
 		notify_error = BLE_HS_ENOMEM;
 		bt_gatt_poll();
 		notify_error = 0;
-		mbufs_free = SHOT_MSYS_RESERVE;
+		mbufs_free = MSYS_RESERVE;
 		bt_gatt_poll();
 		CHECK(notified == 0 && bt_gatt_is_screenshot_busy());
 		mbufs_free = 32;
@@ -245,6 +278,46 @@ static void test_disconnect(void)
 	bt_gatt_disconnected();
 }
 
+static void test_computer(void)
+{
+	static const uint8_t value[BT_GATT_VALUE_MAX];
+	connect_phone(secure);
+	bt_gatt_subscribe(CONN, 99, true);
+	CHECK(console_subscribed);
+	att_mtu = 256;
+	CHECK(bt_gatt_get_value_max() == BT_GATT_VALUE_MAX);
+	att_mtu = 185;
+	CHECK(bt_gatt_get_value_max() == 182);
+	att_mtu = 0;
+	CHECK(bt_gatt_get_value_max() == 0);
+	att_mtu = 256;
+
+	notified = 0;
+	mbufs_free = MSYS_RESERVE;
+	CHECK(bt_gatt_send(99, value, sizeof value) == BLE_HS_ENOMEM && !notified);
+	mbufs_free = 32;
+	now = 100000;
+	CHECK(!bt_gatt_is_busy());
+	console_busy = true;
+	CHECK(!bt_gatt_is_busy());
+	CHECK(bt_gatt_send(99, value, sizeof value) == 0 && notified == 1);
+	CHECK(notified_handle == 99 && bt_gatt_is_busy());
+	now += STALL_MS;
+	CHECK(!bt_gatt_is_busy());
+	bt_gatt_note_activity();
+	CHECK(bt_gatt_is_busy());
+	console_busy = false;
+	CHECK(!bt_gatt_is_busy());
+
+	security.bonded = 0;
+	CHECK(bt_gatt_send(99, value, 1) == BLE_HS_EAUTHEN && notified == 1);
+	unsigned before = console_polls;
+	bt_gatt_poll();
+	CHECK(console_polls == before + 1);
+	bt_gatt_disconnected();
+	CHECK(!console_subscribed);
+}
+
 int main(void)
 {
 	CHECK(bt_gatt_init() == 0);
@@ -252,6 +325,7 @@ int main(void)
 	test_link();
 	test_screenshot();
 	test_disconnect();
+	test_computer();
 	if (failures)
 		return 1;
 	puts("bt_gatt_test: ok");

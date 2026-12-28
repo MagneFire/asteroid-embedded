@@ -16,7 +16,14 @@
  * the subscription. */
 #define AUTH_NOTIFY (BLE_GATT_CHR_F_NOTIFY | BLE_GATT_CHR_F_READ_ENC | BLE_GATT_CHR_F_READ_AUTHEN)
 
+/* Fills the longest link layer packet, with the ATT and L2CAP headers. */
+#define BT_GATT_VALUE_MAX 244
+
 bool bt_gatt_is_link_secure(uint16_t conn);
+unsigned bt_gatt_get_value_max(void);
 /* Returns a BLE_HS_* code. */
 int bt_gatt_notify(uint16_t handle, const void *data, unsigned len);
+/* Returns BLE_HS_ENOMEM while the link is full. */
+int bt_gatt_send(uint16_t handle, const void *data, unsigned len);
+void bt_gatt_note_activity(void);
 #endif

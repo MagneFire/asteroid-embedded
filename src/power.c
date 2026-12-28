@@ -830,7 +830,7 @@ void power_idle(uint32_t app_next_ms, const char *why, bool precise)
 	 * for the next tick, a second asleep, and adb needs several per
 	 * message: go round again instead, at full speed, as a pass on the
 	 * sleep clock takes over 100 ms. */
-	if (usb_is_busy() || console_is_hurried()) {
+	if (usb_is_busy() || bt_gatt_is_busy() || console_is_hurried()) {
 		if (!policy.awake && cpu_clock_is_slow())
 			cpu_clock_set_mode(CPU_CLOCK_FAST);
 		if (!policy.awake)
@@ -965,7 +965,8 @@ void power_tilt_light_fix(const struct tilt_light *b)
  * which kept it from deep sleep. Within a second, for the watchdog. */
 void power_rest(uint32_t next)
 {
-	if (!policy.awake || usb_is_busy() || sched_has_pending() || console_is_hurried())
+	if (!policy.awake || usb_is_busy() || bt_gatt_is_busy() || sched_has_pending() ||
+	    console_is_hurried())
 		return;
 	uint32_t now = time_ms(), mine = awake_next_ms(now), bt_ms = bt_get_idle_ms(),
 		 lpm_ms = bt_lpm_get_next_ms();

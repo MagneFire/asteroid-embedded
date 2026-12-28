@@ -28,7 +28,7 @@
 #define CHR_NOTIF_FEEDBACK  0x9002
 #define CHR_BATTERY_LEVEL   0x2a19
 
-#define SHOT_MSYS_RESERVE 12
+#define MSYS_RESERVE 12
 /* One takes up to 4 of the 32 mbufs. */
 #define SHOT_PER_POLL 4
 
@@ -43,6 +43,9 @@ static const uint8_t *shot;
 static uint32_t shot_len, shot_off;
 static uint8_t shot_value[MYNEWT_VAL(BLE_ATT_PREFERRED_MTU) - 3];
 static unsigned shot_value_len;
+
+#define STALL_MS 2000
+static uint32_t activity_t;
 
 static uint8_t battery_percent(void)
 {
@@ -203,7 +206,9 @@ static const struct ble_gatt_svc_def services[] = {
 int bt_gatt_init(void)
 {
 	int ret = ble_gatts_count_cfg(services);
-	return ret ? ret : ble_gatts_add_svcs(services);
+	if (!ret)
+		ret = ble_gatts_add_svcs(services);
+	return ret ? ret : bt_console_init();
 }
 
 void bt_gatt_battery_check(void)
@@ -231,6 +236,27 @@ int bt_gatt_notify(uint16_t handle, const void *data, unsigned len)
 	return mbuf ? ble_gatts_notify_custom(sub_conn, handle, mbuf) : BLE_HS_ENOMEM;
 }
 
+unsigned bt_gatt_get_value_max(void)
+{
+	unsigned mtu = ble_att_mtu(sub_conn), len = mtu > 3 ? mtu - 3 : 0;
+	return len < BT_GATT_VALUE_MAX ? len : BT_GATT_VALUE_MAX;
+}
+
+void bt_gatt_note_activity(void)
+{
+	activity_t = time_ms();
+}
+
+int bt_gatt_send(uint16_t handle, const void *data, unsigned len)
+{
+	if (os_msys_num_free() <= MSYS_RESERVE)
+		return BLE_HS_ENOMEM;
+	int ret = bt_gatt_notify(handle, data, len);
+	if (!ret)
+		bt_gatt_note_activity();
+	return ret;
+}
+
 static void shot_abort(void)
 {
 	if (shot)
@@ -248,6 +274,7 @@ void bt_gatt_subscribe(uint16_t conn, uint16_t attr, bool enabled)
 		if (!enabled)
 			shot_abort();
 	}
+	bt_console_set_subscribed(attr, enabled);
 }
 
 void bt_gatt_disconnected(void)
@@ -255,6 +282,7 @@ void bt_gatt_disconnected(void)
 	sub_conn = BLE_HS_CONN_HANDLE_NONE;
 	sub_media = sub_screenshot = shot_request = shot_header = false;
 	shot_abort();
+	bt_console_disconnected();
 }
 
 int bt_gatt_media_command(const uint8_t *v, unsigned n)
@@ -294,8 +322,7 @@ bool bt_gatt_is_screenshot_busy(void)
 
 void bt_gatt_poll(void)
 {
-	for (unsigned i = 0; shot && i < SHOT_PER_POLL && os_msys_num_free() > SHOT_MSYS_RESERVE;
-	     i++) {
+	for (unsigned i = 0; shot && i < SHOT_PER_POLL && os_msys_num_free() > MSYS_RESERVE; i++) {
 		unsigned mtu = ble_att_mtu(sub_conn), left = shot_len - shot_off;
 		unsigned size = mtu > 3 ? mtu - 3 : 0;
 		if (size > sizeof shot_value)
@@ -324,4 +351,10 @@ void bt_gatt_poll(void)
 			shot = NULL;
 		}
 	}
+	bt_console_poll();
+}
+
+bool bt_gatt_is_busy(void)
+{
+	return bt_console_is_busy() && time_ms() - activity_t < STALL_MS;
 }

@@ -149,14 +149,17 @@ host_test(gic SOC exynos3250 MMIO SOURCES src/soc/gic.c)
 host_test(psci MMIO)
 host_test(bleif SOURCES src/bt/bleif_proto.c src/bt/apollo3_ble_patch.c)
 host_test(bt_adv SOURCES src/bt/adv.c)
-# gatt.c is included by the test itself.
+# gatt.c and gatt_console.c are included by the tests themselves.
 host_test(bt_gatt)
+host_test(bt_console LIBS host_common)
 set(NIMBLE third_party/nimble)
-target_include_directories(bt_gatt_test PRIVATE src/bt/port)
-target_include_directories(bt_gatt_test SYSTEM PRIVATE
-  ${NIMBLE}/nimble/include ${NIMBLE}/nimble/host/include ${NIMBLE}/nimble/transport/include
-  ${NIMBLE}/porting/nimble/include third_party/mbedtls/include)
-target_compile_definitions(bt_gatt_test PRIVATE MBEDTLS_CONFIG_FILE="bt_mbedtls_config.h")
+foreach(t bt_gatt bt_console)
+  target_include_directories(${t}_test PRIVATE src/bt/port)
+  target_include_directories(${t}_test SYSTEM PRIVATE
+    ${NIMBLE}/nimble/include ${NIMBLE}/nimble/host/include ${NIMBLE}/nimble/transport/include
+    ${NIMBLE}/porting/nimble/include third_party/mbedtls/include)
+  target_compile_definitions(${t}_test PRIVATE MBEDTLS_CONFIG_FILE="bt_mbedtls_config.h")
+endforeach()
 host_test(bcm SOC exynos3250 SOURCES src/bt/bcm.c src/sched.c OPTIONS -Wno-constant-logical-operand)
 host_test(qca_bt SOURCES src/bt/qca.c src/bt/hci.c)
 host_test(uart_dm MMIO SOURCES src/soc/qcom/uart_dm.c src/soc/qcom/chip.c)
