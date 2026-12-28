@@ -15,7 +15,7 @@
 
 struct crown_steps {
 	int32_t acc;
-	uint32_t last;
+	uint32_t last_t;
 	bool turning;
 };
 
@@ -32,7 +32,7 @@ int crown_steps(struct crown_steps *crown, int32_t counts, uint32_t now);
 
 struct crown_page {
 	int32_t acc;
-	uint32_t last, turned;
+	uint32_t last_t, turned_t;
 	bool locked;
 };
 

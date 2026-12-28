@@ -15,7 +15,7 @@
 #define MEASURE_MS 20
 
 static void (*bark_fn)(void);
-static uint32_t rate_hz, bite_counts, bark_ms, fed_at;
+static uint32_t rate_hz, bite_counts, bark_ms, fed_t;
 static volatile bool armed;
 static bool barked;
 
@@ -39,13 +39,13 @@ static void measure(void)
 void wdt_feed(void)
 {
 	writel(bite_counts, WTCNT);
-	fed_at = time_ms();
+	fed_t = time_ms();
 	barked = false;
 }
 
 void wdt_tick(void)
 {
-	if (!armed || barked || time_ms() - fed_at < bark_ms)
+	if (!armed || barked || time_ms() - fed_t < bark_ms)
 		return;
 	barked = true;
 	if (bark_fn)

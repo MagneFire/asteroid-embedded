@@ -142,7 +142,7 @@ bool frame_mesh_reuse_is_enabled(void)
 static uint32_t waited_us;
 static uint32_t busy_t, idle_passes;
 static uint32_t *const layers = (uint32_t *)(uintptr_t)UI_LAYER_BASE;
-static uint32_t start_ms, shown_step = UINT32_MAX, hold_t;
+static uint32_t start_t, shown_step = UINT32_MAX, hold_t;
 static uint32_t ui_frames, ui_us, ui_repaints, ui_repaint_us;
 
 static uint32_t mesh_t, app_center = 0x888888, app_outer, shown_center = 0x888888, shown_outer;
@@ -382,7 +382,7 @@ void frame_init(const struct app_caps *caps, uint32_t start)
 {
 	have_ui = caps->ui;
 	have_gpu = caps->gpu;
-	start_ms = start;
+	start_t = start;
 }
 
 /* Something is asked of the watch: full speed from now, not from the
@@ -461,7 +461,7 @@ void frame_draw(uint32_t now)
 		hold_t = 0;
 		shown_step = UINT32_MAX;
 	}
-	uint32_t *buf = display_get_backbuffer(), step = (now - start_ms) / MESH_STEP_MS;
+	uint32_t *buf = display_get_backbuffer(), step = (now - start_t) / MESH_STEP_MS;
 	bool frame = !have_ui || woke || step != shown_step;
 	if (have_ui) {
 		uint32_t u0 = time_us();

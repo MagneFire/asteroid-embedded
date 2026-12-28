@@ -34,7 +34,7 @@ struct handpose_view {
 struct handpose_state {
 	struct handpose cur;
 	bool waiting;
-	uint32_t since;
+	uint32_t since_t;
 };
 
 /* Seconds on the minute hand, minutes on the hour hand. */

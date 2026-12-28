@@ -14,12 +14,12 @@ bool hub_timer_fired(unsigned ch);
 #define CHANNEL 1
 
 static void (*bark_fn)(void);
-static uint32_t bark_ms, bite_ms, fed_at, armed_at;
+static uint32_t bark_ms, bite_ms, fed_t, armed_t;
 static bool armed, barked;
 
 void wdt_feed(void)
 {
-	fed_at = time_ms();
+	fed_t = time_ms();
 	barked = false;
 }
 
@@ -28,7 +28,7 @@ static void check(void)
 {
 	if (!armed)
 		return;
-	uint32_t now = time_ms(), gone = now - fed_at;
+	uint32_t now = time_ms(), gone = now - fed_t;
 	if (gone >= bite_ms)
 		reboot_fatal("watchdog");
 	if (gone >= bark_ms && !barked) {
@@ -36,7 +36,7 @@ static void check(void)
 		if (bark_fn)
 			bark_fn();
 	}
-	armed_at = now;
+	armed_t = now;
 	hub_timer_arm(CHANNEL, gone < bark_ms ? bark_ms - gone : bite_ms - gone);
 }
 
@@ -48,7 +48,7 @@ static void bark_irq(void)
 
 void wdt_tick(void)
 {
-	if (armed && time_ms() - armed_at >= bark_ms / 3)
+	if (armed && time_ms() - armed_t >= bark_ms / 3)
 		check();
 }
 
@@ -60,7 +60,7 @@ void wdt_arm(uint32_t bark, uint32_t bite, void (*fn)(void))
 	bark_ms = bark;
 	bite_ms = bite > bark ? bite : bark;
 	wdt_feed();
-	armed_at = fed_at;
+	armed_t = fed_t;
 	armed = true;
 	hub_timer_arm(CHANNEL, bark_ms);
 	irq_attach(IRQ_HUB_TIMER1, bark_irq);

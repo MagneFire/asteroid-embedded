@@ -15,11 +15,11 @@
 
 #define ASLEEP_STATS_MS 60000
 
-static uint32_t start_ms, last, frames0;
+static uint32_t start_t, last_t, frames0;
 
 void stats_init(uint32_t start)
 {
-	start_ms = start;
+	start_t = start;
 	frames0 = display_get_frames();
 }
 
@@ -76,26 +76,26 @@ static void asleep_line(uint32_t now)
 	cpu_idle_text(deep, sizeof deep);
 #endif
 	log_printf("power: asleep %lu s, %lu wakeups, %lu/%lu/%lu collapses, %s%s%s\n",
-		   (now - last) / 1000, power_take_wakeups(), pc, pcc, pcb, current(false),
+		   (now - last_t) / 1000, power_take_wakeups(), pc, pcc, pcb, current(false),
 		   root_on(), deep);
 	log_printf("power: woke for %s\n", power_take_woke_by());
 	bt_transport_log();
-	last = now;
+	last_t = now;
 }
 
 /* The pass that wakes the watch is already awake for stats_poll. */
 void stats_woke(uint32_t now)
 {
-	if (now - last >= 1000)
+	if (now - last_t >= 1000)
 		asleep_line(now);
 }
 
 void stats_poll(uint32_t now, bool awake)
 {
-	if (!awake && now - last >= ASLEEP_STATS_MS)
+	if (!awake && now - last_t >= ASLEEP_STATS_MS)
 		asleep_line(now);
-	if (awake && now - last >= 1000) {
-		last = now;
+	if (awake && now - last_t >= 1000) {
+		last_t = now;
 #ifdef SOC_ROOT_ON
 		cpu_idle_clear_root_share(); /* the asleep line counts the asleep stretch only */
 #endif
@@ -108,7 +108,7 @@ void stats_poll(uint32_t now, bool awake)
 		touch_stats(&att, &terr);
 		log_printf(
 			"tick %lu, %lu fps, rtc %lu, battery %lu mV, %s, usb %lu/%lu, touch %lu/%lu\n",
-			(now - start_ms) / 1000, display_get_frames() - frames0, rtc_read(),
+			(now - start_t) / 1000, display_get_frames() - frames0, rtc_read(),
 			batt_read_mv(), batt_read_status(), rx, tx, att, terr);
 		frames0 = display_get_frames();
 		uint32_t slept = power_take_slept_ms(now), idle = power_take_idle_us() / 10000;
@@ -120,13 +120,13 @@ void stats_poll(uint32_t now, bool awake)
 			idle > 100 ? 100 : idle, power_take_wakeups(), pc, pcc, pcb, current(true));
 		frame_log();
 #if defined(TEST_HANG)
-		if (now - start_ms >= 2000) {
+		if (now - start_t >= 2000) {
 			log_printf("test: hanging the main loop\n");
 			for (;;)
 				;
 		}
 #elif defined(TEST_ABORT)
-		if (now - start_ms >= 2000) {
+		if (now - start_t >= 2000) {
 			log_printf("test: data abort\n");
 			*(volatile uint32_t *)0xe0000000u = 1;
 		}
@@ -136,12 +136,12 @@ void stats_poll(uint32_t now, bool awake)
 
 uint32_t stats_get_awake_next_ms(uint32_t now)
 {
-	return ms_left(last, 1000, now);
+	return ms_left(last_t, 1000, now);
 }
 
 /* The time to the next line asleep. */
 uint32_t stats_get_next_ms(void)
 {
-	uint32_t stats = ASLEEP_STATS_MS - (time_ms() - last);
+	uint32_t stats = ASLEEP_STATS_MS - (time_ms() - last_t);
 	return stats > ASLEEP_STATS_MS ? 1 : stats;
 }

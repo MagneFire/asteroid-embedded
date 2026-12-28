@@ -14,11 +14,11 @@
 #define AP_FRESH_MS (30u * 60 * 1000)
 
 static volatile bool key_edge, key2_edge;
-static volatile uint32_t key_edge_ms;
+static volatile uint32_t key_edge_t;
 
 static void key_irq(unsigned pin)
 {
-	key_edge_ms = time_ms();
+	key_edge_t = time_ms();
 	key_edge = true;
 }
 
@@ -74,12 +74,12 @@ bool power_take_key2_irq(void)
 	return true;
 }
 
-bool power_take_key_irq(uint32_t *edge_ms)
+bool power_take_key_irq(uint32_t *edge_t)
 {
 	if (!key_edge)
 		return false;
 	key_edge = false;
-	*edge_ms = key_edge_ms;
+	*edge_t = key_edge_t;
 	return true;
 }
 
@@ -91,7 +91,7 @@ static const struct {
 	{ 3900, 60 }, { 3980, 70 }, { 4060, 80 }, { 4150, 90 }, { 4300, 100 },
 };
 
-static uint32_t mv_avg, readings[AVERAGE], last_read, ap_percent, ap_t;
+static uint32_t mv_avg, readings[AVERAGE], last_read_t, ap_percent, ap_t;
 static unsigned count;
 
 static uint32_t calc_percent(uint32_t mv)
@@ -110,7 +110,7 @@ static uint32_t calc_percent(uint32_t mv)
 static void read_now(void)
 {
 	uint32_t mv = adc_measure_battery_mv();
-	last_read = time_ms() | 1;
+	last_read_t = time_ms() | 1;
 	if (!mv)
 		return;
 	readings[count++ % AVERAGE] = mv;
@@ -128,13 +128,13 @@ static void adc_init(void)
 
 static void adc_poll(void)
 {
-	if (!last_read || time_ms() - last_read >= READ_MS)
+	if (!last_read_t || time_ms() - last_read_t >= READ_MS)
 		read_now();
 }
 
 static uint32_t adc_next_ms(void)
 {
-	return last_read ? ms_left(last_read, READ_MS, time_ms()) : 1;
+	return last_read_t ? ms_left(last_read_t, READ_MS, time_ms()) : 1;
 }
 
 static bool ap_fresh(void)

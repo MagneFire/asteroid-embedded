@@ -48,8 +48,8 @@ void power_policy_charger(struct power_policy *p, uint32_t now)
 {
 	if (!p->awake)
 		p->charger_wake = true;
-	else if (now - p->last_activity > SLEEP_AFTER_MS - CHARGER_WAKE_MS)
-		p->last_activity = now - (SLEEP_AFTER_MS - CHARGER_WAKE_MS);
+	else if (now - p->last_activity_t > SLEEP_AFTER_MS - CHARGER_WAKE_MS)
+		p->last_activity_t = now - (SLEEP_AFTER_MS - CHARGER_WAKE_MS);
 }
 
 bool power_policy_cable(bool *plugged, const struct cable_input *input)
@@ -77,9 +77,9 @@ enum power_step power_policy_step(struct power_policy *p, bool have_display, uin
 	else
 		p->charger_wake = false;
 	if (p->keep_awake && p->awake && !p->sleep_request)
-		p->last_activity = now;
+		p->last_activity_t = now;
 	if (have_display && p->awake &&
-	    (p->sleep_request || now - p->last_activity >= SLEEP_AFTER_MS))
+	    (p->sleep_request || now - p->last_activity_t >= SLEEP_AFTER_MS))
 		return POWER_STEP_SLEEP;
 	if (have_display && !p->awake && p->wake_request)
 		return POWER_STEP_WAKE;
@@ -160,56 +160,56 @@ uint32_t power_policy_awake_get_next_ms(const struct power_policy *p, bool have_
 {
 	if (!have_display || !p->awake || p->keep_awake)
 		return UINT32_MAX;
-	return ms_left(p->last_activity, SLEEP_AFTER_MS, now);
+	return ms_left(p->last_activity_t, SLEEP_AFTER_MS, now);
 }
 
 void power_policy_woke(struct power_policy *p, uint32_t now)
 {
-	p->last_activity = now;
+	p->last_activity_t = now;
 	p->peeking = false;
 	if (p->charger_wake)
-		p->last_activity -= SLEEP_AFTER_MS - CHARGER_WAKE_MS;
+		p->last_activity_t -= SLEEP_AFTER_MS - CHARGER_WAKE_MS;
 	p->charger_wake = false;
 }
 
-static void key_up(struct key_state *state, uint32_t edge_ms, uint32_t now)
+static void key_up(struct key_state *state, uint32_t edge_t, uint32_t now)
 {
 	state->up_t = now;
-	state->up_edge_t = edge_ms;
+	state->up_edge_t = edge_t;
 	state->has_up = true;
 }
 
-/* `edge_ms` can be that of the release before this press. */
-static bool key_bounced(const struct key_state *state, bool irq, uint32_t edge_ms, uint32_t now)
+/* `edge_t` can be that of the release before this press. */
+static bool key_bounced(const struct key_state *state, bool irq, uint32_t edge_t, uint32_t now)
 {
-	uint32_t press_ms = irq && (int32_t)(edge_ms - state->up_t) > 0 ? edge_ms : now;
-	return state->has_up && (int32_t)(press_ms - state->up_edge_t) < KEY_DEBOUNCE_MS;
+	uint32_t press_t = irq && (int32_t)(edge_t - state->up_t) > 0 ? edge_t : now;
+	return state->has_up && (int32_t)(press_t - state->up_edge_t) < KEY_DEBOUNCE_MS;
 }
 
 /* An interrupt with the key up before and after it. */
-static bool key_tapped(const struct key_state *state, uint32_t edge_ms)
+static bool key_tapped(const struct key_state *state, uint32_t edge_t)
 {
-	return !state->has_up || ((int32_t)(edge_ms - state->up_t) >= KEY_RELEASE_IRQ_MS &&
-				  (int32_t)(edge_ms - state->up_edge_t) >= KEY_DEBOUNCE_MS);
+	return !state->has_up || ((int32_t)(edge_t - state->up_t) >= KEY_RELEASE_IRQ_MS &&
+				  (int32_t)(edge_t - state->up_edge_t) >= KEY_DEBOUNCE_MS);
 }
 
 enum key_action power_policy_key(struct key_state *state, const struct key_input *input,
 				 uint32_t now)
 {
-	uint32_t edge_ms = input->edge_ms;
+	uint32_t edge_t = input->edge_t;
 	/* The signed distances below only reach 2^31 ms. */
 	if (state->has_up && now - state->up_t >= KEY_UP_OLD_MS)
 		state->has_up = false;
 	if (input->down != state->down) {
 		state->down = input->down;
 		if (input->down) {
-			bool bounce = key_bounced(state, input->irq, edge_ms, now);
+			bool bounce = key_bounced(state, input->irq, edge_t, now);
 			state->down_t = now;
 			state->seen_t = now;
 			state->swallow = bounce || !input->awake;
 			return bounce || input->awake ? KEY_NONE : KEY_PRESS;
 		}
-		key_up(state, input->irq && (int32_t)(edge_ms - state->seen_t) > 0 ? edge_ms : now,
+		key_up(state, input->irq && (int32_t)(edge_t - state->seen_t) > 0 ? edge_t : now,
 		       now);
 		bool swallow = state->swallow;
 		state->swallow = false;
@@ -221,8 +221,8 @@ enum key_action power_policy_key(struct key_state *state, const struct key_input
 		state->seen_t = now;
 		return KEY_NONE;
 	}
-	if (input->irq && key_tapped(state, edge_ms)) {
-		key_up(state, edge_ms, now);
+	if (input->irq && key_tapped(state, edge_t)) {
+		key_up(state, edge_t, now);
 		return KEY_PRESS;
 	}
 	return KEY_NONE;

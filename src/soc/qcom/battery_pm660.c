@@ -422,7 +422,7 @@ static bool read_gauge(struct gauge_reading *g)
 	g->decidegrees = pm660_calc_fg_decidegrees(t[0], t[1]);
 	g->voltage_mv = pm660_calc_fg_mv(v[0], v[1]);
 	g->current_ua = pm660_calc_fg_ua(i[0], i[1]);
-	g->t_ms = time_ms();
+	g->read_t = time_ms();
 	return true;
 }
 

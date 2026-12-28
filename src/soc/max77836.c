@@ -37,7 +37,7 @@ static volatile bool irq_seen;
 static bool irq_told;
 static uint8_t status2;
 static bool status_known;
-static uint32_t status_ms, errors;
+static uint32_t status_t, errors;
 
 int max77836_read(uint8_t addr, uint8_t reg, uint8_t *v, unsigned n)
 {
@@ -102,7 +102,7 @@ static uint8_t status2_read(uint32_t max_age_ms)
 {
 	if (!ready)
 		return 0;
-	if (!irq_seen && status_known && time_ms() - status_ms < max_age_ms)
+	if (!irq_seen && status_known && time_ms() - status_t < max_age_ms)
 		return status2;
 	uint32_t flags = irq_save();
 	irq_told |= irq_seen;
@@ -118,7 +118,7 @@ static uint8_t status2_read(uint32_t max_age_ms)
 			log_printf("muic: status2 %02x -> %02x\n", status2, v);
 		status2 = v;
 		status_known = true;
-		status_ms = time_ms();
+		status_t = time_ms();
 		if (came)
 			route_usb();
 	}

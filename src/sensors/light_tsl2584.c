@@ -52,7 +52,7 @@
 
 static bool ready, running, kept;
 static enum tsl2584_mode mode = TSL2584_HIGH_LUX;
-static uint32_t started;
+static uint32_t started_t;
 
 static int wr(uint8_t reg, uint8_t val)
 {
@@ -91,14 +91,14 @@ static int convert(void)
 		ret = wr(REG_ITIME, ITIME_49MS);
 	if (!ret)
 		ret = wr(REG_CONTROL, CONTROL_ADC_EN | CONTROL_POWER);
-	started = time_ms();
+	started_t = time_ms();
 	return ret;
 }
 
 static int measure(int32_t *lux)
 {
 	uint8_t status = 0, b[4];
-	uint32_t gone = time_ms() - started;
+	uint32_t gone = time_ms() - started_t;
 	if (gone < INTEGRATION_MS)
 		delay_ms(INTEGRATION_MS - gone);
 	for (;;) {
@@ -107,7 +107,7 @@ static int measure(int32_t *lux)
 			return ret;
 		if (status & CONTROL_VALID)
 			break;
-		if (time_ms() - started > TIMEOUT_MS)
+		if (time_ms() - started_t > TIMEOUT_MS)
 			return -ETIMEDOUT;
 		delay_ms(1);
 	}

@@ -66,7 +66,7 @@ struct bus {
 		unsigned read_len, read_pos;
 		bool reading;
 		uint8_t addr;
-		uint32_t started;
+		uint32_t started_t;
 		i2c_done_fn done;
 		void *ctx;
 	} xfer;
@@ -255,7 +255,7 @@ int i2c_start(unsigned n, uint8_t addr, const uint8_t *w, unsigned wn, uint8_t *
 	b->xfer.done = done;
 	b->xfer.ctx = ctx;
 	b->xfer.addr = addr;
-	b->xfer.started = time_ms();
+	b->xfer.started_t = time_ms();
 	b->xfer.busy = true;
 	/* The stop of a transfer that was refused may still be going out. */
 	for (unsigned i = 0; i < 2000 && (rd(b, I2C_STAT) & ST_BB); i++)
@@ -336,10 +336,10 @@ void i2c_poll(unsigned n)
 		b->failed_stat = 0;
 		report(b, n, stat & ST_NACK ? "no answer" : "arbitration lost", stat);
 	}
-	if (b->xfer.busy && timed_out(b, time_ms() - b->xfer.started)) {
+	if (b->xfer.busy && timed_out(b, time_ms() - b->xfer.started_t)) {
 		uint32_t flags = irq_save();
 		/* Again: an interrupt may have ended it and started another. */
-		if (b->xfer.busy && timed_out(b, time_ms() - b->xfer.started)) {
+		if (b->xfer.busy && timed_out(b, time_ms() - b->xfer.started_t)) {
 			uint16_t stat = rd(b, I2C_STAT);
 			setup(b);
 			bus_clear(b);

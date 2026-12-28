@@ -59,12 +59,12 @@ enum off_wrist_state {
 
 struct off_wrist {
 	enum off_wrist_state state;
-	uint32_t still_since, steps, hw_since;
+	uint32_t still_t, steps, hw_t;
 	/* What took it off the wrist, NULL while active. */
 	const char *cause;
-	uint32_t idle_since;
+	uint32_t idle_t;
 	bool have_ref, have_steps;
-	/* The heart rate sensor found no skin; cleared by activity. hw_since
+	/* The heart rate sensor found no skin; cleared by activity. hw_t
 	 * is when the wear sensor's off reading counts from: a step starts
 	 * it over. */
 	bool no_contact;
@@ -72,11 +72,11 @@ struct off_wrist {
 	 * still watch from a worn one, a computer is on the cable, a workout
 	 * runs. */
 	bool steps_held, no_sensor, usb_host, workout;
-	uint32_t workout_since;
+	uint32_t workout_t;
 	bool workout_over;
-	/* On the charger, asleep and without a computer since charge_since. */
+	/* On the charger, asleep and without a computer since charge_t. */
 	bool charging;
-	uint32_t charge_since;
+	uint32_t charge_t;
 	bool ask_steps, steps_asked;
 	uint32_t steps_asked_t;
 	/* -1 without a wear sensor, else whether it finds the watch worn. */
@@ -145,7 +145,7 @@ struct off_wrist_probe {
 	/* off_wrist_get_next_ms: until the next state. */
 	uint32_t next_state_ms;
 	/* The minute now and the last sample's minute and time. */
-	uint32_t minute, last_minute, last;
+	uint32_t minute, last_minute, last_t;
 };
 
 bool off_wrist_probe_is_due(const struct off_wrist_probe *probe, uint32_t now);
@@ -153,6 +153,6 @@ bool off_wrist_probe_is_due(const struct off_wrist_probe *probe, uint32_t now);
 uint32_t off_wrist_probe_get_next_ms(const struct off_wrist_probe *probe, uint32_t now);
 /* While a probe started at started waits for its sample: whether it
  * gives up now, and the time until it looks again. */
-bool off_wrist_probe_is_expired(uint32_t started, uint32_t now);
-uint32_t off_wrist_probe_get_wait_ms(uint32_t started, uint32_t now);
+bool off_wrist_probe_is_expired(uint32_t started_t, uint32_t now);
+uint32_t off_wrist_probe_get_wait_ms(uint32_t started_t, uint32_t now);
 #endif

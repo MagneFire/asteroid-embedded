@@ -13,7 +13,7 @@
 #define SAVE_DELAY_MS 3000
 
 static struct weather state;
-static uint32_t serial, save_at;
+static uint32_t serial, save_t;
 static bool dirty;
 
 static unsigned values(uint16_t *out, const uint8_t *p, unsigned n)
@@ -46,7 +46,7 @@ void weather_write(uint16_t chr, const uint8_t *p, unsigned n)
 	}
 	serial++;
 	dirty = true;
-	save_at = time_ms() + SAVE_DELAY_MS;
+	save_t = time_ms() + SAVE_DELAY_MS;
 	log_printf("weather: %s, %u days, day 0 id %u, %u-%u K\n", state.city, state.days,
 		   state.id[0], state.min[0], state.max[0]);
 }
@@ -73,7 +73,7 @@ void weather_load(void)
 
 void weather_poll(void)
 {
-	if (!dirty || (int32_t)(time_ms() - save_at) < 0)
+	if (!dirty || (int32_t)(time_ms() - save_t) < 0)
 		return;
 	dirty = false;
 	int ret = kv_set("weather", &state, sizeof state);

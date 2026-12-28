@@ -214,7 +214,7 @@ static int card_speed_up(void)
 }
 
 static bool card_asleep, card_off, setup_fast;
-static uint32_t last_io_ms, off_ms;
+static uint32_t last_io_t, power_off_t;
 
 __attribute__((weak)) void emmc_host_power(bool on)
 {
@@ -226,7 +226,7 @@ static int card_setup(bool fast, bool again)
 	card.bus_width = 1;
 	card_asleep = false;
 	if (card_off) {
-		uint32_t gone = time_ms() - off_ms;
+		uint32_t gone = time_ms() - power_off_t;
 		if (gone < OFF_MS)
 			delay_ms(OFF_MS - gone);
 		emmc_host_power(true);
@@ -267,7 +267,7 @@ static int card_setup(bool fast, bool again)
 		}
 	}
 	card.ready = !ret;
-	last_io_ms = time_ms();
+	last_io_t = time_ms();
 	if (ret || !again)
 		log_printf("emmc: %s %s in %lu ms: %lu sectors, %u-bit, %lu Hz\n",
 			   again ? "setup again" : "init", ret ? "failed" : "done", time_ms() - t0,
@@ -385,7 +385,7 @@ int emmc_power_off(void)
 		err = ext_csd_switch(SWITCH_WRITE_BYTE, EXT_CSD_FLUSH_CACHE, 1);
 	emmc_host_power(false);
 	card_off = true;
-	off_ms = time_ms();
+	power_off_t = time_ms();
 	if (err)
 		log_printf("emmc: off without flushing its cache (%d)\n", err);
 	return err;
@@ -394,16 +394,16 @@ int emmc_power_off(void)
 /* While the watch sleeps, once nothing has used the card for a while. */
 void emmc_idle(void)
 {
-	if (card.ready && !card_asleep && !card_off && time_ms() - last_io_ms >= EMMC_IDLE_MS &&
+	if (card.ready && !card_asleep && !card_off && time_ms() - last_io_t >= EMMC_IDLE_MS &&
 	    emmc_sleep(true))
-		last_io_ms = time_ms();
+		last_io_t = time_ms();
 }
 
 uint32_t emmc_get_next_ms(void)
 {
 	if (!card.ready || card_asleep || card_off)
 		return UINT32_MAX;
-	uint32_t gone = time_ms() - last_io_ms;
+	uint32_t gone = time_ms() - last_io_t;
 	return gone >= EMMC_IDLE_MS ? 1 : EMMC_IDLE_MS - gone;
 }
 
@@ -413,7 +413,7 @@ static int xfer(uint32_t lba, uint32_t n, void *buf, bool read)
 		return -ENODEV;
 	if ((card_asleep || card_off) && emmc_sleep(false))
 		return -EIO;
-	last_io_ms = time_ms();
+	last_io_t = time_ms();
 	if (!n || lba >= card.sectors || n > card.sectors - lba)
 		return -EINVAL;
 	uint8_t *p = buf;
@@ -456,7 +456,7 @@ static int xfer(uint32_t lba, uint32_t n, void *buf, bool read)
 int emmc_read(uint32_t lba, uint32_t n, void *buf)
 {
 	int ret = xfer(lba, n, buf, true);
-	last_io_ms = time_ms();
+	last_io_t = time_ms();
 	return ret;
 }
 
@@ -477,7 +477,7 @@ int emmc_write(uint32_t lba, uint32_t n, const void *buf)
 		return EMMC_REFUSED;
 	}
 	int ret = xfer(lba, n, (void *)(uintptr_t)buf, false);
-	last_io_ms = time_ms();
+	last_io_t = time_ms();
 	return ret;
 }
 

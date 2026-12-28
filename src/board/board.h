@@ -78,7 +78,7 @@ struct hub_fix;
 struct gauge_reading {
 	uint32_t voltage_mv, percent;
 	int32_t current_ua, decidegrees;
-	uint32_t t_ms; /* time_ms of the reading */
+	uint32_t read_t; /* time_ms of the reading */
 };
 
 /* A barometer reading a hub took on its own, in its own unit, at time_ms

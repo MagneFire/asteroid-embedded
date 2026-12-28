@@ -151,7 +151,7 @@ static void temperature(uint32_t now, bool changed)
 static void decide(uint32_t now, bool have, const struct gauge_reading *g)
 {
 	struct charge_input in = {
-		.now_ms = now,
+		.now = now,
 		.valid = have,
 		.temp = ROOM_TEMP,
 		.percent = have ? g->percent : 0,
@@ -283,7 +283,7 @@ static int32_t max77836_chg_ua(void)
 static uint32_t max77836_chg_ua_age_ms(void)
 {
 	struct gauge_reading g;
-	return gauge(&g) ? time_ms() - g.t_ms : UINT32_MAX;
+	return gauge(&g) ? time_ms() - g.read_t : UINT32_MAX;
 }
 
 static void max77836_chg_asleep(bool asleep)

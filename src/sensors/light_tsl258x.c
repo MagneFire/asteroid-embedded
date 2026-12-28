@@ -70,7 +70,7 @@ static const uint8_t gain_codes[] = { 0x00, 0x03 };
 static bool probed, ready, kept, lingering, settled = true, adc, own, shared, sweeping,
 					    have_reading, cal_factory;
 static enum tsl258x_gain gain = TSL258X_GAIN_111X;
-static uint32_t powered, valid_at, logged_at, misses;
+static uint32_t powered_t, valid_t, logged_t, misses;
 static struct tsl258x_cal cal;
 static struct tsl258x_reading last, last_logged;
 /* The share of the model's screen light taken off, in per cent: for
@@ -140,7 +140,7 @@ static void say_reading(say_fn say, const struct tsl258x_reading *r)
 /* At most every LOG_MS, and only for something new. */
 static void log_reading(uint32_t now)
 {
-	if (now - logged_at < LOG_MS)
+	if (now - logged_t < LOG_MS)
 		return;
 	if (last.ch0 == last_logged.ch0 && last.ch1 == last_logged.ch1 &&
 	    last.gain == last_logged.gain && last.level == last_logged.level &&
@@ -148,7 +148,7 @@ static void log_reading(uint32_t now)
 		return;
 	say_reading(log_printf, &last);
 	last_logged = last;
-	logged_at = now;
+	logged_t = now;
 }
 
 static int32_t take(uint32_t now, uint16_t c0, uint16_t c1)
@@ -168,7 +168,7 @@ static int32_t take(uint32_t now, uint16_t c0, uint16_t c1)
 	r->screen = tsl258x_calc_screen_counts(PROFILE, &cal, r->rgb, r->level) *
 		    (float)screen_percent / 100;
 	r->lux = tsl258x_calc_lux(PROFILE, &cal, gain, c0, c1, r->screen, r->level);
-	r->at_ms = now;
+	r->read_t = now;
 	have_reading = true;
 	log_reading(now);
 	return r->lux;
@@ -185,10 +185,10 @@ static bool adc_on(uint32_t now)
 {
 	if (adc)
 		return true;
-	if (now - powered < POWER_MS || wr(REG_CONTROL, CONTROL_POWER | CONTROL_ADC_EN))
+	if (now - powered_t < POWER_MS || wr(REG_CONTROL, CONTROL_POWER | CONTROL_ADC_EN))
 		return false;
 	adc = true;
-	valid_at = now + INTEGRATION_MS + SLACK_MS;
+	valid_t = now + INTEGRATION_MS + SLACK_MS;
 	return true;
 }
 
@@ -202,7 +202,7 @@ static int32_t tsl258x_finish(void)
 {
 	uint32_t now = time_ms();
 	uint8_t status = 0, b[4];
-	if (!kept || !adc_on(now) || (int32_t)(now - valid_at) < 0)
+	if (!kept || !adc_on(now) || (int32_t)(now - valid_t) < 0)
 		return -1;
 	if (rd(REG_CONTROL, &status, 1) || !(status & CONTROL_VALID) ||
 	    rd(REG_DATA0LOW | CMD_AUTO_INC, b, sizeof b))
@@ -214,7 +214,7 @@ static int32_t tsl258x_finish(void)
 	/* The integration under way mixes both gains. */
 	if (!wr(REG_ANALOG, gain_codes[next])) {
 		gain = next;
-		valid_at = now + 2 * INTEGRATION_MS + SLACK_MS;
+		valid_t = now + 2 * INTEGRATION_MS + SLACK_MS;
 	}
 	return -1;
 }
@@ -232,7 +232,7 @@ static bool power_as_wanted(void)
 		return !on || probed;
 	adc = false;
 	if (on) {
-		powered = time_ms();
+		powered_t = time_ms();
 		kept = !wr(REG_CONTROL, CONTROL_POWER) && !wr(REG_ITIME, ITIME_100MS) &&
 		       !wr(REG_ANALOG, gain_codes[gain]);
 		if (kept) {
@@ -512,7 +512,7 @@ static void tsl258x_command(const char *args, say_fn say)
 		return;
 	}
 	say_reading(say, &last);
-	say("light: %lu ms ago\n", time_ms() - last.at_ms);
+	say("light: %lu ms ago\n", time_ms() - last.read_t);
 }
 
 static void tsl258x_keep(bool on)

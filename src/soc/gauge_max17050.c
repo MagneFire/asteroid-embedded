@@ -406,7 +406,7 @@ static void charge_check(void)
 	int temp = max17050_calc_decidegrees(t);
 	bool current_valid = ready && !rd(MAX17050_AVGCURRENT, &c);
 	struct charge_input in = {
-		.now_ms = time_ms(),
+		.now = time_ms(),
 		.valid = valid && charge_is_temp_plausible(temp),
 		.current_valid = current_valid,
 		.temp = temp,
@@ -808,7 +808,7 @@ static void fuel_poll(bool now)
 		probe_at(FUEL_BUS_HZ);
 		return;
 	}
-	if (now || !have_reading || time_ms() - reading.t_ms >= READ_MIN_MS)
+	if (now || !have_reading || time_ms() - reading.read_t >= READ_MIN_MS)
 		take();
 }
 

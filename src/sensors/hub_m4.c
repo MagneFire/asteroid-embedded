@@ -419,7 +419,7 @@ static void write_passive(uint32_t now)
 		return;
 	}
 	passive_set = true;
-	passive.read_ms = now;
+	passive.read_t = now;
 	log_printf("hub: passive %s\n", on ? "on" : "off");
 }
 

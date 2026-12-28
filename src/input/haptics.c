@@ -95,11 +95,11 @@ void haptics_set_ticks(bool enabled)
 void haptics_play_tick(void)
 {
 	static uint16_t tick[1];
-	static uint32_t last;
+	static uint32_t last_t;
 	uint32_t now = time_ms();
-	if (!ticks || pattern || now - last < TICK_GAP_MS)
+	if (!ticks || pattern || now - last_t < TICK_GAP_MS)
 		return;
-	last = now;
+	last_t = now;
 	tick[0] = board->motor_pins.tick_ms ? board->motor_pins.tick_ms : TICK_MS;
 	start(tick, 1, true);
 }

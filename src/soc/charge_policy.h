@@ -10,12 +10,12 @@
 
 struct charge_policy {
 	bool hot, warm, full, complete, stopped, reduced;
-	uint32_t cycle_ms, full_ms;
+	uint32_t cycle_t, full_t;
 	unsigned low_current;
 };
 
 struct charge_input {
-	uint32_t now_ms;
+	uint32_t now;
 	/* The gauge answered and has a good cell and temperature. */
 	bool valid;
 	bool current_valid;

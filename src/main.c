@@ -249,8 +249,8 @@ void main(uint32_t machtype, const void *fdt)
 	app_init(&caps);
 	if (have_display)
 		fbcon_set_overlay(true);
-	uint32_t key_edge_ms = 0;
-	(void)!power_take_key_irq(&key_edge_ms);
+	uint32_t key_edge_t = 0;
+	(void)!power_take_key_irq(&key_edge_t);
 	for (;;) {
 		sched_begin();
 		lag_mark(LAG_START);
@@ -274,8 +274,8 @@ void main(uint32_t machtype, const void *fdt)
 		app_crown(now);
 		events_poll(now);
 		crashlog_poll(now);
-		bool key_irq = power_take_key_irq(&key_edge_ms);
-		app_key(now, key_irq, key_edge_ms);
+		bool key_irq = power_take_key_irq(&key_edge_t);
+		app_key(now, key_irq, key_edge_t);
 		present_events(now);
 		app_tick(now);
 		app_ui_events(now);

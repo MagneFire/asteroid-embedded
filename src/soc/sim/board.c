@@ -32,12 +32,12 @@ void board_detect(uint32_t machtype, const void *fdt)
 }
 
 static bool key_down, key_edge;
-static uint32_t press_until, key_edge_ms;
+static uint32_t press_end_t, key_edge_t;
 
 void sim_key_power(bool down)
 {
 	if (down != key_down) {
-		key_edge_ms = time_ms();
+		key_edge_t = time_ms();
 		key_edge = true;
 	}
 	key_down = down;
@@ -45,8 +45,8 @@ void sim_key_power(bool down)
 
 void sim_board_poll(void)
 {
-	if (press_until && (int32_t)(time_ms() - press_until) >= 0) {
-		press_until = 0;
+	if (press_end_t && (int32_t)(time_ms() - press_end_t) >= 0) {
+		press_end_t = 0;
 		sim_key_power(false);
 		sim_wake();
 	}
@@ -66,12 +66,12 @@ void power_key_irq_init(void)
 {
 }
 
-bool power_take_key_irq(uint32_t *edge_ms)
+bool power_take_key_irq(uint32_t *edge_t)
 {
 	if (!key_edge)
 		return false;
 	key_edge = false;
-	*edge_ms = key_edge_ms;
+	*edge_t = key_edge_t;
 	return true;
 }
 
@@ -351,7 +351,7 @@ void sim_command(const char *args, say_fn say)
 	} else if (console_parse_word(&p, "key")) {
 		if (console_parse_word(&p, "press")) {
 			sim_key_power(true);
-			press_until = time_ms() + 150;
+			press_end_t = time_ms() + 150;
 		} else {
 			sim_key_power(console_parse_word(&p, "down"));
 		}

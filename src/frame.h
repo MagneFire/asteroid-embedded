@@ -7,7 +7,7 @@
 struct app_caps;
 struct ui_colors;
 
-void frame_init(const struct app_caps *caps, uint32_t start_ms);
+void frame_init(const struct app_caps *caps, uint32_t start_t);
 void frame_busy(uint32_t now);
 /* Awake and drawing at full speed. */
 bool frame_is_busy(void);

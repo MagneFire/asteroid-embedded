@@ -206,7 +206,7 @@ static void walk(uint32_t from, uint32_t to)
 static uint8_t rx[8192];
 static unsigned rx_len, rx_at, writes, overlaps;
 static bool baro_active;
-static uint32_t baro_act, baro_act_ms, baro_period;
+static uint32_t baro_act_rtc_t, baro_act_t, baro_period;
 static uint32_t health_t;
 /* The AP awake on gpio 108 and nothing changed: the MCU sends no record. */
 static bool no_records;
@@ -254,7 +254,7 @@ static unsigned time_with_health;
 
 static void flush_pressure(void)
 {
-	uint32_t ticks = baro_active ? (now_ms - baro_act_ms) / 1000 / baro_period : 0;
+	uint32_t ticks = baro_active ? (now_ms - baro_act_t) / 1000 / baro_period : 0;
 	uint32_t n = ticks < 50 ? ticks : 50;
 	if (ticks > 50)
 		mcu_lost += ticks - 49;
@@ -266,7 +266,7 @@ static void flush_pressure(void)
 	for (uint32_t i = 0; i < n; i++) {
 		/* Past 50 the newest 49 in order, then the oldest kept. */
 		uint32_t k = ticks <= 50 ? i + 1 : i < 49 ? ticks - 48 + i : ticks - 49;
-		uint32_t v = (uint32_t)pressure(baro_act + k * baro_period);
+		uint32_t v = (uint32_t)pressure(baro_act_rtc_t + k * baro_period);
 		memcpy(e + 4 + 4 * i, &v, 4);
 	}
 	answer(e, 4 + 4 * n);
@@ -322,8 +322,8 @@ static void request(const uint8_t *m, unsigned n)
 		status(m, 0);
 	} else if (m[2] == 0x16 && m[3] <= 1) {
 		baro_active = m[3] == 0;
-		baro_act = world();
-		baro_act_ms = now_ms;
+		baro_act_rtc_t = world();
+		baro_act_t = now_ms;
 		status(m, 0);
 	} else if (m[2] == 0x16 && m[3] == 4) {
 		held_until = now_ms + flush_late_ms;

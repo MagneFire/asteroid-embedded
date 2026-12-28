@@ -86,9 +86,9 @@ void power_init(const struct app_caps *caps)
 	have_ui = caps->ui;
 	have_hub = caps->hub;
 	brightness_init(have_display);
-	policy.last_activity = time_ms();
-	off_wrist_init(&wrist, policy.last_activity);
-	power_nightstand_step(batt_has_cable(), policy.last_activity);
+	policy.last_activity_t = time_ms();
+	off_wrist_init(&wrist, policy.last_activity_t);
+	power_nightstand_step(batt_has_cable(), policy.last_activity_t);
 }
 
 void power_request(bool sleep)
@@ -142,7 +142,7 @@ void power_peek(const char *cause, bool light)
 
 void power_activity(uint32_t now)
 {
-	policy.last_activity = now;
+	policy.last_activity_t = now;
 	frame_busy(now);
 }
 
@@ -207,7 +207,7 @@ bool power_off_wrist_is_held_by_workout(void)
 
 uint32_t power_off_wrist_get_idle_ms(uint32_t now)
 {
-	return now - wrist.idle_since;
+	return now - wrist.idle_t;
 }
 
 static const char *wrist_cause(void)
@@ -351,7 +351,7 @@ void power_off_wrist_status(say_fn say)
 	    why ? ", held: " :
 		  "",
 	    why ? why : "", off ? ")" : "",
-	    (int32_t)(now - wrist.still_since) < 0 ? 0 : (now - wrist.still_since) / 1000,
+	    (int32_t)(now - wrist.still_t) < 0 ? 0 : (now - wrist.still_t) / 1000,
 	    wrist_idle_ms / 1000, wrist_deep_ms / 1000);
 	say("off-wrist: wear sensor %d, steps %lu, accel %d %d %d moved %lu/1000\n",
 	    wrist.sensor_worn, wrist.have_steps ? wrist.steps : 0, wrist.last[0], wrist.last[1],

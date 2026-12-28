@@ -99,11 +99,11 @@ bool handpose_step(struct handpose_state *s, struct handpose want, uint32_t now)
 	}
 	if (!s->waiting) {
 		s->waiting = true;
-		s->since = now;
+		s->since_t = now;
 	}
 	bool settle = want.owner == HANDS_POSE ||
 		      (want.owner == HANDS_INSTRUMENT && s->cur.owner != HANDS_INSTRUMENT);
-	if (settle && s->cur.owner != HANDS_CALIBRATE && now - s->since < HANDPOSE_SETTLE_MS)
+	if (settle && s->cur.owner != HANDS_CALIBRATE && now - s->since_t < HANDPOSE_SETTLE_MS)
 		return false;
 	s->cur = want;
 	s->waiting = false;
@@ -114,6 +114,6 @@ uint32_t handpose_get_next_ms(const struct handpose_state *s, uint32_t now)
 {
 	if (!s->waiting)
 		return UINT32_MAX;
-	uint32_t gone = now - s->since;
+	uint32_t gone = now - s->since_t;
 	return gone < HANDPOSE_SETTLE_MS ? HANDPOSE_SETTLE_MS - gone : 0;
 }

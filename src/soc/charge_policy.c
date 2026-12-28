@@ -49,7 +49,7 @@ bool charge_is_temp_plausible(int temp)
 
 bool charge_policy_step(struct charge_policy *p, const struct charge_input *in)
 {
-	uint32_t now = in->now_ms;
+	uint32_t now = in->now;
 	if (!in->valid) {
 		p->stopped = true;
 		p->reduced = true;
@@ -61,14 +61,14 @@ bool charge_policy_step(struct charge_policy *p, const struct charge_input *in)
 		p->hot = false;
 	bool warm = in->temp >= WARM_TEMP || (p->warm && in->temp >= WARM_TEMP - WARM_HYST);
 	if (warm && !p->warm)
-		p->cycle_ms = now;
+		p->cycle_t = now;
 	p->warm = warm;
 	if (in->voltage_mv > REDUCE_MV)
 		p->reduced = true;
 	else if (in->voltage_mv <= RESTORE_MV)
 		p->reduced = false;
 	bool off_cycle = p->warm &&
-			 (now - p->cycle_ms) % (CYCLE_ON_MS + CYCLE_OFF_MS) >= CYCLE_ON_MS;
+			 (now - p->cycle_t) % (CYCLE_ON_MS + CYCLE_OFF_MS) >= CYCLE_ON_MS;
 	bool held = p->hot || off_cycle;
 	if (in->percent <= RESTART_PERCENT)
 		p->complete = false;
@@ -77,14 +77,14 @@ bool charge_policy_step(struct charge_policy *p, const struct charge_input *in)
 		p->low_current = 0;
 	} else if (!p->full) {
 		p->full = true;
-		p->full_ms = now;
+		p->full_t = now;
 	}
 	if (p->full && !p->complete && !held) {
 		if (in->current_valid)
 			p->low_current = in->charge_ma >= 0 && in->charge_ma <= FULL_MA ?
 						 p->low_current + 1 :
 						 0;
-		if (p->low_current >= FULL_READINGS || now - p->full_ms >= FULL_TIMEOUT_MS)
+		if (p->low_current >= FULL_READINGS || now - p->full_t >= FULL_TIMEOUT_MS)
 			p->complete = true;
 	}
 	p->stopped = held || p->complete;

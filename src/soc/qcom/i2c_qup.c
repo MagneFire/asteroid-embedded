@@ -89,7 +89,7 @@ struct bus {
 		volatile bool busy;
 		uint8_t *read_buf;
 		unsigned read_len, read_pos;
-		uint32_t started;
+		uint32_t started_t;
 		i2c_done_fn done;
 		void *ctx;
 	} xfer;
@@ -394,7 +394,7 @@ int i2c_start(unsigned qup, uint8_t addr, const uint8_t *w, unsigned wn, uint8_t
 	b->xfer.read_pos = 0;
 	b->xfer.done = done;
 	b->xfer.ctx = ctx;
-	b->xfer.started = time_ms();
+	b->xfer.started_t = time_ms();
 	irq_mask(IRQ_QUP(qup));
 	dsb();
 	b->xfer.busy = true;
@@ -473,10 +473,10 @@ void i2c_poll(unsigned qup)
 			irq_unmask(IRQ_QUP(qup));
 		}
 	}
-	if (b->xfer.busy && timed_out(b, time_ms() - b->xfer.started)) {
+	if (b->xfer.busy && timed_out(b, time_ms() - b->xfer.started_t)) {
 		uint32_t flags = irq_save();
 		/* Again: an interrupt may have ended it and started another. */
-		if (b->xfer.busy && timed_out(b, time_ms() - b->xfer.started)) {
+		if (b->xfer.busy && timed_out(b, time_ms() - b->xfer.started_t)) {
 			fail(b, "timeout", true);
 			finish(b, -ETIMEDOUT);
 		}

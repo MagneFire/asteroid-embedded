@@ -85,7 +85,7 @@ struct tsl258x_reading {
 	uint32_t c0_111x, c1_111x;
 	float screen;
 	uint8_t rgb[3], level;
-	uint32_t at_ms;
+	uint32_t read_t;
 };
 
 /* The light sensor driver's last reading: false before the first. */

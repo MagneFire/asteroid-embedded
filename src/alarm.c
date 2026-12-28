@@ -14,7 +14,7 @@
 static struct alarm alarms[ALARMS];
 static unsigned count;
 static bool loaded;
-static uint32_t last_minute, snooze_at;
+static uint32_t last_minute, snooze_t;
 
 static void load(void)
 {
@@ -84,8 +84,8 @@ static bool due(const struct alarm *a, uint32_t minute)
 bool alarm_check(uint32_t rtc)
 {
 	uint32_t minute = rtc / 60;
-	if (snooze_at && rtc >= snooze_at) {
-		snooze_at = 0;
+	if (snooze_t && rtc >= snooze_t) {
+		snooze_t = 0;
 		return true;
 	}
 	if (minute == last_minute)
@@ -109,7 +109,7 @@ bool alarm_check(uint32_t rtc)
 
 void alarm_snooze(uint32_t rtc)
 {
-	snooze_at = rtc + SNOOZE_S;
+	snooze_t = rtc + SNOOZE_S;
 }
 
 /* Seconds until the next minute an alarm or a snooze could ring in. */
@@ -117,8 +117,8 @@ uint32_t alarm_get_next_s(uint32_t rtc)
 {
 	load();
 	uint32_t best = UINT32_MAX, now = rtc / 60;
-	if (snooze_at)
-		best = snooze_at > rtc ? snooze_at - rtc : 0;
+	if (snooze_t)
+		best = snooze_t > rtc ? snooze_t - rtc : 0;
 	for (unsigned i = 0; i < count; i++)
 		for (uint32_t d = 0; d < 8 && alarms[i].on; d++) {
 			uint32_t m =

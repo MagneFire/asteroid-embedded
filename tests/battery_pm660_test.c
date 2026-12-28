@@ -440,7 +440,7 @@ static void test_driver(void)
 	spmi_broken = true;
 	step(CABLE_POLL_MS);
 	spmi_broken = false;
-	CHECK(!have || reading.t_ms != now);
+	CHECK(!have || reading.read_t != now);
 }
 
 /* Charging stops at start, even when the bootloader left the pin in

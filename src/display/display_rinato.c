@@ -188,7 +188,7 @@ static bool parked, updating;
 static volatile bool kicked, armed, edge_due, esd, pushed;
 static unsigned misses, te_misses;
 static volatile uint32_t te_edges;
-static uint32_t frames, waits, timeouts, kicked_at, armed_at, park_timeouts;
+static uint32_t frames, waits, timeouts, kicked_t, armed_t, park_timeouts;
 static uint32_t restart_t, restart_gap, shown_t;
 static uint8_t level = 255, rev, white = 0xff;
 static const uint8_t *gamma_sent;
@@ -288,7 +288,7 @@ static void trigger(void)
 	writel(readl(TRIGCON) | TRGMODE_ENABLE | SWTRGCMD, TRIGCON);
 	armed = false;
 	kicked = true;
-	kicked_at = time_us();
+	kicked_t = time_us();
 	frames++;
 }
 
@@ -353,7 +353,7 @@ static void frame_wait(void)
 	while (armed) {
 		if (idle_hook && !in_irq())
 			idle_hook();
-		if (time_us() - armed_at > TE_TIMEOUT_US) {
+		if (time_us() - armed_t > TE_TIMEOUT_US) {
 			uint32_t f = irq_save();
 			if (armed) {
 				te_wait(false);
@@ -370,7 +370,7 @@ static void frame_wait(void)
 			idle_hook();
 		if (!kicked)
 			return;
-		if (time_us() - kicked_at > FRAME_TIMEOUT_US)
+		if (time_us() - kicked_t > FRAME_TIMEOUT_US)
 			break;
 		nap();
 	}
@@ -422,7 +422,7 @@ static void push(const uint32_t *buf)
 	uint32_t f = irq_save();
 	if (te_misses < MISSES_MAX) {
 		armed = true;
-		armed_at = time_us();
+		armed_t = time_us();
 	} else {
 		trigger();
 	}

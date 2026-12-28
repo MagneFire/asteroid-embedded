@@ -51,7 +51,7 @@ uint32_t charger_aod_get_next_ms(const struct charger_aod *limit, uint32_t now, 
 
 struct power_policy {
 	bool awake, sleep_request, wake_request, charger_wake, keep_awake, peeking, peek_light;
-	uint32_t last_activity, peek_t;
+	uint32_t last_activity_t, peek_t;
 };
 
 enum power_step {
@@ -144,10 +144,10 @@ enum key_action {
 	KEY_REBOOT
 };
 
-/* `edge_ms` is when the interrupt came. */
+/* `edge_t` is when the interrupt came. */
 struct key_input {
 	bool down, irq, awake;
-	uint32_t edge_ms;
+	uint32_t edge_t;
 };
 
 /* One sample of the power key: returns KEY_REBOOT on release only if

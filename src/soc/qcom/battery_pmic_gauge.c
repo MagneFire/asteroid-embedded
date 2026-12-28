@@ -74,7 +74,7 @@ static int32_t fg_ua(void)
 
 static uint32_t fg_ua_age_ms(void)
 {
-	return have_reading ? time_ms() - reading.t_ms : UINT32_MAX;
+	return have_reading ? time_ms() - reading.read_t : UINT32_MAX;
 }
 
 static const struct cell_gauge fuel_gauge = { fg_probe, fg_update, fg_soc, fg_mv, NULL };

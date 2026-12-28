@@ -182,7 +182,7 @@ int s2mps14_set_cpu_supply(uint8_t sel)
 	return ret ? ret : got == sel ? 0 : -EIO;
 }
 
-static uint32_t rtc_secs, rtc_ms, rtc_year;
+static uint32_t rtc_secs, rtc_t, rtc_year;
 static bool rtc_have, rtc_chip, rtc_set;
 
 static bool rtc_fetch(void)
@@ -197,7 +197,7 @@ static bool rtc_fetch(void)
 		return false;
 	rtc_secs = secs;
 	rtc_year = year;
-	rtc_ms = time_ms();
+	rtc_t = time_ms();
 	rtc_chip = ctrl & S2MPS14_RTC_CTRL_MODEL24;
 	rtc_have = true;
 	return true;
@@ -205,9 +205,9 @@ static bool rtc_fetch(void)
 
 uint32_t rtc_read(void)
 {
-	if (ready && (!rtc_set || rtc_chip) && (!rtc_have || time_ms() - rtc_ms >= RTC_REREAD_MS))
+	if (ready && (!rtc_set || rtc_chip) && (!rtc_have || time_ms() - rtc_t >= RTC_REREAD_MS))
 		rtc_fetch();
-	return rtc_secs + (time_ms() - rtc_ms) / 1000;
+	return rtc_secs + (time_ms() - rtc_t) / 1000;
 }
 
 /* Never set, the chip starts over in 2013 in 12 hour mode. */
@@ -255,7 +255,7 @@ void rtc_write(uint32_t secs)
 		log_printf("rtc: not stored in the PMIC (%d), counting from the timer\n", ret);
 	rtc_secs = secs;
 	rtc_year = c.year;
-	rtc_ms = time_ms();
+	rtc_t = time_ms();
 	rtc_have = rtc_set = true;
 	rtc_chip = !ret;
 }
@@ -338,11 +338,11 @@ static void supplies_standby(void)
 }
 
 static volatile bool key_edge;
-static volatile uint32_t key_edge_ms;
+static volatile uint32_t key_edge_t;
 
 static void key_irq(unsigned n)
 {
-	key_edge_ms = time_ms();
+	key_edge_t = time_ms();
 	key_edge = true;
 	sched_irq();
 }
@@ -368,12 +368,12 @@ void power_key_irq_init(void)
 	wake_pin_set(pin, WAKE_PIN_LOW);
 }
 
-bool power_take_key_irq(uint32_t *edge_ms)
+bool power_take_key_irq(uint32_t *edge_t)
 {
 	if (!key_edge)
 		return false;
 	key_edge = false;
-	*edge_ms = key_edge_ms;
+	*edge_t = key_edge_t;
 	return true;
 }
 

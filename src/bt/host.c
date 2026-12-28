@@ -65,22 +65,22 @@ static const struct bt_params *asked(void)
 /* A phone can accept the request without ever applying it, and NimBLE
  * reports nothing then. */
 #define PARAMS_PENDING_MS 40000
-static uint32_t params_at;
+static uint32_t params_t;
 static uint32_t params_wait = PARAMS_RETRY_MS;
-static uint32_t params_held_at;
+static uint32_t params_held_t;
 static bool params_held;
 
 static void params_again(void)
 {
 	if (asked()->itvl_max)
-		params_at = (time_ms() + params_wait) | 1;
+		params_t = (time_ms() + params_wait) | 1;
 }
 
 static void params_restart(void)
 {
 	params_wait = PARAMS_RETRY_MS;
 	params_held = false;
-	params_at = 0;
+	params_t = 0;
 }
 
 /* Both ways: back from off the wrist a latency of 15 is too long for
@@ -107,7 +107,7 @@ static void request_params(uint16_t c)
 		params_again();
 	} else {
 		uint32_t wait = params_wait > PARAMS_PENDING_MS ? params_wait : PARAMS_PENDING_MS;
-		params_at = (time_ms() + wait) | 1;
+		params_t = (time_ms() + wait) | 1;
 	}
 }
 
@@ -234,7 +234,7 @@ static int gap_event(struct ble_gap_event *ev, void *arg)
 			events_note(what);
 		}
 		conn = BLE_HS_CONN_HANDLE_NONE;
-		params_at = 0;
+		params_t = 0;
 		fast_for(BT_ADV_FAST_LOST_MS);
 		advertise();
 		break;
@@ -247,14 +247,14 @@ static int gap_event(struct ble_gap_event *ev, void *arg)
 			if (params_match(&d)) {
 				if (!params_held) {
 					params_held = true;
-					params_held_at = time_ms();
+					params_held_t = time_ms();
 				}
-				params_at = 0;
+				params_t = 0;
 			} else {
 				/* Going back after the latency held a while is the
 				 * phone's own update, not a fight over parameters. */
 				bool held = params_held &&
-					    time_ms() - params_held_at >= PARAMS_HELD_MS;
+					    time_ms() - params_held_t >= PARAMS_HELD_MS;
 				params_held = false;
 				if (d.sec_state.encrypted) {
 					if (held)
@@ -312,7 +312,7 @@ static int gap_event(struct ble_gap_event *ev, void *arg)
 	return 0;
 }
 
-static uint32_t adv_at, adv_wait = ADV_RETRY_MS;
+static uint32_t adv_t, adv_wait = ADV_RETRY_MS;
 
 static void fast_for(uint32_t ms)
 {
@@ -341,7 +341,7 @@ static struct bt_adv adv_pick(void)
 
 static void adv_again(void)
 {
-	adv_at = (time_ms() + adv_wait) | 1;
+	adv_t = (time_ms() + adv_wait) | 1;
 	if (adv_wait < ADV_RETRY_MAX_MS)
 		adv_wait *= 2;
 }
@@ -350,7 +350,7 @@ static void adv_again(void)
 static bool adv_due(void)
 {
 	return state != BT_HOST_STARTING && state != BT_HOST_FAILED &&
-	       conn == BLE_HS_CONN_HANDLE_NONE && (int32_t)(time_ms() - adv_at) >= 0;
+	       conn == BLE_HS_CONN_HANDLE_NONE && (int32_t)(time_ms() - adv_t) >= 0;
 }
 
 static void advertise(void)
@@ -390,7 +390,7 @@ static void advertise(void)
 		return;
 	}
 	adv_now = a;
-	adv_at = 0;
+	adv_t = 0;
 	adv_wait = ADV_RETRY_MS;
 	if (state != BT_HOST_ADVERTISING)
 		events_note("bt advertising");
@@ -479,7 +479,7 @@ void bt_host_stop(void)
 	key_missing = BLE_HS_CONN_HANDLE_NONE;
 	passkey = -1;
 	comparing = false;
-	adv_at = 0;
+	adv_t = 0;
 	adv_wait = ADV_RETRY_MS;
 	params_restart();
 	bt_transport_detach();
@@ -504,9 +504,9 @@ void bt_poll(void)
 		state = BT_HOST_FAILED;
 		return;
 	}
-	if (params_at && conn != BLE_HS_CONN_HANDLE_NONE && (int32_t)(time_ms() - params_at) >= 0) {
+	if (params_t && conn != BLE_HS_CONN_HANDLE_NONE && (int32_t)(time_ms() - params_t) >= 0) {
 		struct ble_gap_conn_desc d;
-		params_at = 0;
+		params_t = 0;
 		if (!ble_gap_conn_find(conn, &d) && !params_match(&d)) {
 			if (params_wait < PARAMS_RETRY_MAX_MS)
 				params_wait *= 2;
@@ -525,8 +525,8 @@ void bt_poll(void)
 		}
 		key_missing = BLE_HS_CONN_HANDLE_NONE;
 	}
-	if (adv_at && adv_due()) {
-		adv_at = 0;
+	if (adv_t && adv_due()) {
+		adv_t = 0;
 		ble_gap_adv_stop();
 		advertise();
 	}
@@ -592,15 +592,15 @@ uint32_t bt_get_idle_ms(void)
 	    key_missing != BLE_HS_CONN_HANDLE_NONE)
 		return 0;
 	uint32_t next = bt_npl_get_next_ms();
-	if (params_at && conn != BLE_HS_CONN_HANDLE_NONE) {
-		int32_t left = (int32_t)(params_at - time_ms());
+	if (params_t && conn != BLE_HS_CONN_HANDLE_NONE) {
+		int32_t left = (int32_t)(params_t - time_ms());
 		uint32_t at = left > 0 ? (uint32_t)left : 0;
 		if (at < next)
 			next = at;
 	}
-	if (adv_at && state != BT_HOST_STARTING && state != BT_HOST_FAILED &&
+	if (adv_t && state != BT_HOST_STARTING && state != BT_HOST_FAILED &&
 	    conn == BLE_HS_CONN_HANDLE_NONE) {
-		int32_t left = (int32_t)(adv_at - time_ms());
+		int32_t left = (int32_t)(adv_t - time_ms());
 		uint32_t at = left > 0 ? (uint32_t)left : 0;
 		if (at < next)
 			next = at;

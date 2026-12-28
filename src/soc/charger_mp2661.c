@@ -327,7 +327,7 @@ static uint32_t mp_next_ms(void)
 	if (!device_asleep || cable_now || !configured || empty_polls || !gauge(&g))
 		next = gone >= every ? 1 : every - gone;
 	else
-		next = ms_left(g.t_ms,
+		next = ms_left(g.read_t,
 			       charge_calc_empty_wait_ms(g.percent, g.current_ua,
 							 board->charger.cell_mah),
 			       now);
@@ -387,7 +387,7 @@ static int32_t mp_ua(void)
 static uint32_t mp_ua_age_ms(void)
 {
 	struct gauge_reading g;
-	return gauge(&g) ? time_ms() - g.t_ms : UINT32_MAX;
+	return gauge(&g) ? time_ms() - g.read_t : UINT32_MAX;
 }
 
 static const char *mp_status(void)

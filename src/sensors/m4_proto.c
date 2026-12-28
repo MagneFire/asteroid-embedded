@@ -170,9 +170,9 @@ int m4_passive_read(struct m4_passive *p, uint32_t now, m4_read_fn read, void *c
 {
 	uint8_t times[4 * M4_PASSIVE_SLOTS], heart[2 * M4_PASSIVE_SLOTS],
 		confidence[M4_PASSIVE_SLOTS];
-	if (!p->due && now - p->read_ms < M4_PASSIVE_MS)
+	if (!p->due && now - p->read_t < M4_PASSIVE_MS)
 		return 0;
-	p->read_ms = now;
+	p->read_t = now;
 	p->due = false;
 	if (read(ctx, bank, M4_PASSIVE_TIME, times, sizeof times) ||
 	    read(ctx, bank, M4_PASSIVE_HEART, heart, sizeof heart) ||

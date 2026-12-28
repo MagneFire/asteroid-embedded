@@ -9,7 +9,7 @@ void orient_reset(struct orient *o)
 {
 	o->angle = 0;
 	o->candidate = -1;
-	o->since = 0;
+	o->since_t = 0;
 }
 
 static int side(const int16_t v[3])
@@ -34,8 +34,8 @@ int orient_update(struct orient *o, const int16_t v[3], uint32_t now)
 	}
 	if (s != o->candidate) {
 		o->candidate = s;
-		o->since = now;
-	} else if (now - o->since >= ORIENT_HOLD_MS) {
+		o->since_t = now;
+	} else if (now - o->since_t >= ORIENT_HOLD_MS) {
 		o->angle = s;
 		o->candidate = -1;
 	}

@@ -49,7 +49,7 @@ struct raydium_report {
 };
 
 struct raydium_wake {
-	uint32_t interrupts, taps, last;
+	uint32_t interrupts, taps, last_t;
 };
 
 void raydium_parse(const uint8_t *status, const uint8_t *points, uint8_t palm,

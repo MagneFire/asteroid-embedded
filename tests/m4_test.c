@@ -139,14 +139,14 @@ int main(void)
 	memset(bank, 0, sizeof bank);
 	put_slot(0, 3000, 62, 3);
 	put_slot(1, 3300, 64, 2);
-	struct m4_passive p = { .read_ms = 1000 };
+	struct m4_passive p = { .read_t = 1000 };
 	pieces = 0;
 	CHECK(m4_passive_read(&p, 1000 + M4_PASSIVE_MS - 1, fake_read, NULL, 14, r) == 0 &&
 	      !pieces);
 	p.due = true;
 	CHECK(m4_passive_read(&p, 2000, fake_read, NULL, 14, r) == 2 && r[0].time_s == 3000 &&
 	      r[1].bpm == 64);
-	CHECK(!p.due && p.after == 3300 && p.read_ms == 2000);
+	CHECK(!p.due && p.after == 3300 && p.read_t == 2000);
 	CHECK(m4_passive_read(&p, 2000 + M4_PASSIVE_MS, fake_read, NULL, 14, r) == 0);
 
 	/* A failure in any of its reads gives nothing and waits for the next

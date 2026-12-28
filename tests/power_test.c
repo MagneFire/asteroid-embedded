@@ -387,10 +387,10 @@ static void touches(void)
 /* The interrupt comes as the key is read. */
 static enum key_action key_at(struct key_state *state, bool key, bool irq, bool awake, uint32_t now)
 {
-	return power_policy_key(state,
-				&(const struct key_input){
-					.down = key, .irq = irq, .awake = awake, .edge_ms = now },
-				now);
+	return power_policy_key(
+		state,
+		&(const struct key_input){ .down = key, .irq = irq, .awake = awake, .edge_t = now },
+		now);
 }
 
 static void keys(void)
@@ -484,16 +484,16 @@ static void key_edges(void)
 	CHECK(key_at(&state, true, true, true, 1000) == KEY_NONE);
 	CHECK(key_at(&state, false, false, true, 1100) == KEY_PRESS);
 	/* The release's own interrupt, only seen 300 ms later. */
-	CHECK(power_policy_key(&state, &(const struct key_input){ .irq = true, .edge_ms = 1105 },
+	CHECK(power_policy_key(&state, &(const struct key_input){ .irq = true, .edge_t = 1105 },
 			       1400) == KEY_NONE);
-	CHECK(power_policy_key(&state, &(const struct key_input){ .irq = true, .edge_ms = 1095 },
+	CHECK(power_policy_key(&state, &(const struct key_input){ .irq = true, .edge_t = 1095 },
 			       1500) == KEY_NONE);
 	/* A new press 250 ms after it, seen at once or later. */
-	CHECK(power_policy_key(&state, &(const struct key_input){ .irq = true, .edge_ms = 1350 },
+	CHECK(power_policy_key(&state, &(const struct key_input){ .irq = true, .edge_t = 1350 },
 			       1350) == KEY_PRESS);
 	CHECK(power_policy_key(
 		      &state,
-		      &(const struct key_input){ .irq = true, .awake = true, .edge_ms = 1600 },
+		      &(const struct key_input){ .irq = true, .awake = true, .edge_t = 1600 },
 		      1900) == KEY_PRESS);
 
 	/* Across the clock's wrap. */
@@ -501,9 +501,9 @@ static void key_edges(void)
 	CHECK(key_at(&wrap, true, true, true, UINT32_MAX - 200) == KEY_NONE);
 	CHECK(key_at(&wrap, false, false, true, UINT32_MAX - 100) == KEY_PRESS);
 	CHECK(power_policy_key(&wrap,
-			       &(const struct key_input){ .irq = true, .edge_ms = UINT32_MAX - 90 },
+			       &(const struct key_input){ .irq = true, .edge_t = UINT32_MAX - 90 },
 			       200) == KEY_NONE);
-	CHECK(power_policy_key(&wrap, &(const struct key_input){ .irq = true, .edge_ms = 150 },
+	CHECK(power_policy_key(&wrap, &(const struct key_input){ .irq = true, .edge_t = 150 },
 			       200) == KEY_PRESS);
 
 	/* A tap after 30 days without one. */
@@ -536,14 +536,14 @@ static void key_slow_pass(void)
 		/* Pressed and released before the pass ends. */
 		struct key_state tap = key_slept(up_t);
 		CHECK(power_policy_key(
-			      &tap, &(const struct key_input){ .irq = true, .edge_ms = up_t + 60 },
+			      &tap, &(const struct key_input){ .irq = true, .edge_t = up_t + 60 },
 			      up_t + 136) == KEY_PRESS);
 
 		/* Still held when it ends. */
 		struct key_state held = key_slept(up_t);
 		CHECK(power_policy_key(&held,
 				       &(const struct key_input){
-					       .down = true, .irq = true, .edge_ms = up_t + 60 },
+					       .down = true, .irq = true, .edge_t = up_t + 60 },
 				       up_t + 136) == KEY_PRESS);
 		CHECK(key_at(&held, false, true, true, up_t + 200) == KEY_NONE);
 
@@ -552,7 +552,7 @@ static void key_slow_pass(void)
 		CHECK(key_at(&bounce, false, true, true, up_t) == KEY_PRESS);
 		CHECK(power_policy_key(&bounce,
 				       &(const struct key_input){
-					       .down = true, .irq = true, .edge_ms = up_t + 10 },
+					       .down = true, .irq = true, .edge_t = up_t + 10 },
 				       up_t + 136) == KEY_NONE);
 		CHECK(key_at(&bounce, true, false, false, up_t + 186) == KEY_NONE);
 		CHECK(key_at(&bounce, false, true, false, up_t + 300) == KEY_NONE);
@@ -570,30 +570,30 @@ static void key_late_release(void)
 		 * press 50 ms after it, in the wake's pass, is a new one. */
 		struct key_state tap = key_slept(up_t);
 		CHECK(power_policy_key(
-			      &tap, &(const struct key_input){ .irq = true, .edge_ms = up_t + 120 },
+			      &tap, &(const struct key_input){ .irq = true, .edge_t = up_t + 120 },
 			      up_t + 136) == KEY_PRESS);
 		struct key_state short_tap = tap;
 		CHECK(power_policy_key(&tap,
 				       &(const struct key_input){ .down = true,
 								  .irq = true,
 								  .awake = true,
-								  .edge_ms = up_t + 170 },
+								  .edge_t = up_t + 170 },
 				       up_t + 214) == KEY_NONE);
 		CHECK(key_at(&tap, false, true, true, up_t + 260) == KEY_PRESS);
 		/* Over within that pass too, with the time of its press. */
 		CHECK(power_policy_key(&short_tap,
 				       &(const struct key_input){
-					       .irq = true, .awake = true, .edge_ms = up_t + 170 },
+					       .irq = true, .awake = true, .edge_t = up_t + 170 },
 				       up_t + 214) == KEY_PRESS);
 		/* A press asleep after a tap does not wait for its release. */
 		struct key_state asleep = key_slept(up_t);
 		CHECK(power_policy_key(&asleep,
 				       &(const struct key_input){ .irq = true,
-								  .edge_ms = up_t + 120 },
+								  .edge_t = up_t + 120 },
 				       up_t + 136) == KEY_PRESS);
 		CHECK(power_policy_key(&asleep,
 				       &(const struct key_input){
-					       .down = true, .irq = true, .edge_ms = up_t + 170 },
+					       .down = true, .irq = true, .edge_t = up_t + 170 },
 				       up_t + 171) == KEY_PRESS);
 
 		/* Let go during the pass that wakes, pressed again 60 ms later. */
@@ -601,13 +601,13 @@ static void key_late_release(void)
 		CHECK(key_at(&woke, true, true, false, up_t) == KEY_PRESS);
 		CHECK(power_policy_key(&woke,
 				       &(const struct key_input){
-					       .irq = true, .awake = true, .edge_ms = up_t + 80 },
+					       .irq = true, .awake = true, .edge_t = up_t + 80 },
 				       up_t + 134) == KEY_NONE);
 		CHECK(power_policy_key(&woke,
 				       &(const struct key_input){ .down = true,
 								  .irq = true,
 								  .awake = true,
-								  .edge_ms = up_t + 140 },
+								  .edge_t = up_t + 140 },
 				       up_t + 141) == KEY_NONE);
 		CHECK(key_at(&woke, false, true, true, up_t + 200) == KEY_PRESS);
 
@@ -616,13 +616,13 @@ static void key_late_release(void)
 		CHECK(key_at(&bounce, true, true, false, up_t) == KEY_PRESS);
 		CHECK(power_policy_key(&bounce,
 				       &(const struct key_input){
-					       .irq = true, .awake = true, .edge_ms = up_t + 80 },
+					       .irq = true, .awake = true, .edge_t = up_t + 80 },
 				       up_t + 82) == KEY_NONE);
 		CHECK(power_policy_key(&bounce,
 				       &(const struct key_input){ .down = true,
 								  .irq = true,
 								  .awake = true,
-								  .edge_ms = up_t + 90 },
+								  .edge_t = up_t + 90 },
 				       up_t + 91) == KEY_NONE);
 		CHECK(key_at(&bounce, false, true, true, up_t + 95) == KEY_NONE);
 
@@ -634,7 +634,7 @@ static void key_late_release(void)
 			CHECK(power_policy_key(&old,
 					       &(const struct key_input){ .down = true,
 									  .irq = true,
-									  .edge_ms = stale[j] },
+									  .edge_t = stale[j] },
 					       up_t + 136) == KEY_PRESS);
 		}
 
@@ -642,18 +642,18 @@ static void key_late_release(void)
 		 * read: the interrupt of that release does nothing. */
 		struct key_state late = key_slept(up_t);
 		CHECK(power_policy_key(
-			      &late, &(const struct key_input){ .irq = true, .edge_ms = up_t + 60 },
+			      &late, &(const struct key_input){ .irq = true, .edge_t = up_t + 60 },
 			      up_t + 136) == KEY_PRESS);
 		struct key_state later = late;
 		CHECK(power_policy_key(&late,
 				       &(const struct key_input){
-					       .irq = true, .awake = true, .edge_ms = up_t + 137 },
+					       .irq = true, .awake = true, .edge_t = up_t + 137 },
 				       up_t + 214) == KEY_NONE);
 		CHECK(power_policy_key(&later,
 				       &(const struct key_input){
 					       .irq = true,
 					       .awake = true,
-					       .edge_ms = up_t + 136 + KEY_RELEASE_IRQ_MS - 1 },
+					       .edge_t = up_t + 136 + KEY_RELEASE_IRQ_MS - 1 },
 				       up_t + 214) == KEY_NONE);
 
 		/* Held, with an interrupt from before the key was read down. */
@@ -661,10 +661,10 @@ static void key_late_release(void)
 		CHECK(key_at(&held, true, true, true, up_t) == KEY_NONE);
 		CHECK(power_policy_key(&held,
 				       &(const struct key_input){
-					       .irq = true, .awake = true, .edge_ms = up_t - 1 },
+					       .irq = true, .awake = true, .edge_t = up_t - 1 },
 				       up_t + 90) == KEY_PRESS);
 		CHECK(power_policy_key(
-			      &held, &(const struct key_input){ .irq = true, .edge_ms = up_t + 91 },
+			      &held, &(const struct key_input){ .irq = true, .edge_t = up_t + 91 },
 			      up_t + 226) == KEY_NONE);
 	}
 }

@@ -70,9 +70,9 @@ uint32_t raydium_fw_version(const uint8_t *buf)
 
 bool raydium_wake_irq(struct raydium_wake *w, uint32_t now)
 {
-	bool tap = !w->interrupts || now - w->last >= RAYDIUM_TAP_QUIET_MS;
+	bool tap = !w->interrupts || now - w->last_t >= RAYDIUM_TAP_QUIET_MS;
 	w->interrupts++;
-	w->last = now;
+	w->last_t = now;
 	if (tap)
 		w->taps++;
 	return tap;

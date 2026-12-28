@@ -95,7 +95,7 @@ uint32_t readl(uint32_t addr)
 	if (addr != VIDINTCON1)
 		return 0;
 	spins++;
-	if (frame_ends && kicked && clock_us - kicked_at >= FRAME_US && !done_flag) {
+	if (frame_ends && kicked && clock_us - kicked_t >= FRAME_US && !done_flag) {
 		done_flag = true;
 		sent_at = clock_us;
 	}
@@ -278,7 +278,7 @@ int main(void)
 
 	frame();
 	CHECK(!timeouts && clock_us - sent_at <= 1000);
-	CHECK(kicked_at - edge_at < 10);
+	CHECK(kicked_t - edge_at < 10);
 	CHECK(rests <= 20 && spins < 50 && hooks >= rests);
 	CHECK(rested_us > (TE_US + FRAME_US) * 9 / 10);
 
@@ -305,14 +305,14 @@ int main(void)
 	te_runs = false;
 	frame();
 	CHECK(timeouts == 1 && te_misses == 1);
-	CHECK(kicked_at - armed_at > TE_TIMEOUT_US && kicked_at - armed_at < TE_TIMEOUT_US + 1100);
+	CHECK(kicked_t - armed_t > TE_TIMEOUT_US && kicked_t - armed_t < TE_TIMEOUT_US + 1100);
 	te_runs = true;
 
 	frame_ends = false;
 	frame();
 	CHECK(timeouts == 1 && misses == 1);
-	CHECK(clock_us - kicked_at > FRAME_TIMEOUT_US &&
-	      clock_us - kicked_at < FRAME_TIMEOUT_US + 1100);
+	CHECK(clock_us - kicked_t > FRAME_TIMEOUT_US &&
+	      clock_us - kicked_t < FRAME_TIMEOUT_US + 1100);
 	brightness_cases();
 	return failures != 0;
 }

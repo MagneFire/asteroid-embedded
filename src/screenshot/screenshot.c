@@ -19,7 +19,7 @@
 static struct jpeg enc;
 static bool encoding, to_file, file_requested;
 static int from_layer;
-static uint32_t started;
+static uint32_t started_t;
 
 void screenshot_to_file(int layer)
 {
@@ -57,7 +57,7 @@ void screenshot_poll(void)
 				   (uint8_t *)(uintptr_t)(SCREENSHOT_BASE + bytes),
 				   SCREENSHOT_SIZE - bytes, QUALITY);
 			encoding = true;
-			started = time_ms();
+			started_t = time_ms();
 		}
 	}
 	if (!encoding)
@@ -75,7 +75,7 @@ void screenshot_poll(void)
 		return;
 	encoding = false;
 	log_printf("screenshot: %lux%lu jpeg, %lu bytes in %lu ms\n", fb.width, fb.height, enc.len,
-		   time_ms() - started);
+		   time_ms() - started_t);
 	if (to_file)
 		adb_fs_write("screen.jpg", 0100644, rtc_read(), enc.out, enc.len);
 	else

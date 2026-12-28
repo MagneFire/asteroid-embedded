@@ -8,12 +8,12 @@
 
 void off_wrist_init(struct off_wrist *s, uint32_t now)
 {
-	*s = (struct off_wrist){ .still_since = now, .sensor_worn = -1 };
+	*s = (struct off_wrist){ .still_t = now, .sensor_worn = -1 };
 }
 
 static void activate(struct off_wrist *wrist, uint32_t now)
 {
-	wrist->still_since = now;
+	wrist->still_t = now;
 	wrist->state = OFF_WRIST_ACTIVE;
 	wrist->cause = NULL;
 	wrist->no_contact = false;
@@ -34,7 +34,7 @@ static uint32_t since(uint32_t t, uint32_t now)
 
 bool off_wrist_is_hw_off(const struct off_wrist *wrist, uint32_t now)
 {
-	return wrist->sensor_worn == 0 && since(wrist->hw_since, now) >= OFF_WRIST_HW_MS;
+	return wrist->sensor_worn == 0 && since(wrist->hw_t, now) >= OFF_WRIST_HW_MS;
 }
 
 static uint32_t left(uint32_t t, uint32_t ms, uint32_t now)
@@ -58,7 +58,7 @@ void off_wrist_steps(struct off_wrist *s, uint32_t steps, uint32_t now)
 		return;
 	if (s->have_steps && steps != s->steps) {
 		if (s->sensor_worn == 0)
-			s->hw_since = now;
+			s->hw_t = now;
 		off_wrist_activity(s, now);
 	}
 	s->steps = steps;
@@ -112,7 +112,7 @@ void off_wrist_hw(struct off_wrist *s, int on_wrist, uint32_t now)
 	if (on_wrist == 1 && s->sensor_worn != 1)
 		off_wrist_activity(s, now);
 	if (on_wrist == 0 && s->sensor_worn != 0)
-		s->hw_since = now;
+		s->hw_t = now;
 	s->sensor_worn = on_wrist < 0 ? -1 : on_wrist > 0;
 }
 
@@ -140,13 +140,13 @@ static uint32_t state_next_ms(const struct off_wrist *wrist, uint32_t now, uint3
 	if (wrist->state == OFF_WRIST_DEEP)
 		return UINT32_MAX;
 	if (wrist->sensor_worn == 1)
-		return wrist->state == OFF_WRIST_ACTIVE ? left(wrist->still_since, deep_ms, now) :
+		return wrist->state == OFF_WRIST_ACTIVE ? left(wrist->still_t, deep_ms, now) :
 							  UINT32_MAX;
-	uint32_t next = left(wrist->still_since,
+	uint32_t next = left(wrist->still_t,
 			     wrist->state == OFF_WRIST_IDLE ? deep_ms : idle_after(wrist, idle_ms),
 			     now);
 	if (wrist->state == OFF_WRIST_ACTIVE && wrist->sensor_worn == 0) {
-		uint32_t hw = left(wrist->hw_since, OFF_WRIST_HW_MS, now);
+		uint32_t hw = left(wrist->hw_t, OFF_WRIST_HW_MS, now);
 		if (hw < next)
 			next = hw;
 	}
@@ -182,9 +182,9 @@ static void charger_edge(struct off_wrist *wrist, bool charging, uint32_t now)
 	if (charging == wrist->charging)
 		return;
 	wrist->charging = charging;
-	wrist->charge_since = now;
+	wrist->charge_t = now;
 	/* What the wear sensor read on the charger does not count. */
-	wrist->hw_since = now;
+	wrist->hw_t = now;
 	activate(wrist, now);
 }
 
@@ -193,9 +193,9 @@ static void charger_edge(struct off_wrist *wrist, bool charging, uint32_t now)
 static enum off_wrist_state charger_step(struct off_wrist *wrist, uint32_t now, uint32_t deep_ms)
 {
 	if (wrist->usb_host)
-		wrist->charge_since = now;
+		wrist->charge_t = now;
 	bool deep = !wrist->usb_host && (wrist->state == OFF_WRIST_DEEP ||
-					 since(wrist->charge_since, now) >= charge_deep(deep_ms));
+					 since(wrist->charge_t, now) >= charge_deep(deep_ms));
 	wrist->cause = "charger";
 	return wrist->state = deep ? OFF_WRIST_DEEP : OFF_WRIST_IDLE;
 }
@@ -203,9 +203,9 @@ static enum off_wrist_state charger_step(struct off_wrist *wrist, uint32_t now, 
 static void workout_step(struct off_wrist *wrist, uint32_t now)
 {
 	if (!wrist->workout) {
-		wrist->workout_since = now;
+		wrist->workout_t = now;
 		wrist->workout_over = false;
-	} else if (since(wrist->workout_since, now) >= OFF_WRIST_WORKOUT_MS) {
+	} else if (since(wrist->workout_t, now) >= OFF_WRIST_WORKOUT_MS) {
 		wrist->workout_over = true;
 	}
 }
@@ -226,7 +226,7 @@ enum off_wrist_state off_wrist_step(struct off_wrist *wrist, const struct off_wr
 	workout_step(wrist, now);
 	if (!input->enabled || input->awake || (wrist->no_sensor && !input->charging) ||
 	    off_wrist_is_held_by_workout(wrist)) {
-		wrist->charge_since = now;
+		wrist->charge_t = now;
 		activate(wrist, now);
 		return wrist->state;
 	}
@@ -234,7 +234,7 @@ enum off_wrist_state off_wrist_step(struct off_wrist *wrist, const struct off_wr
 		return charger_step(wrist, now, deep_ms);
 	if (deep_ms < idle_ms)
 		deep_ms = idle_ms;
-	uint32_t still = since(wrist->still_since, now);
+	uint32_t still = since(wrist->still_t, now);
 	enum off_wrist_state want;
 	if (wrist->sensor_worn == 1) {
 		want = still >= deep_ms ? OFF_WRIST_IDLE : OFF_WRIST_ACTIVE;
@@ -248,7 +248,7 @@ enum off_wrist_state off_wrist_step(struct off_wrist *wrist, const struct off_wr
 	if (want > wrist->state && steps_known(wrist, now)) {
 		if (wrist->state == OFF_WRIST_ACTIVE) {
 			wrist->cause = off_cause(wrist, still, idle_ms);
-			wrist->idle_since = now;
+			wrist->idle_t = now;
 		}
 		wrist->state = want;
 	}
@@ -272,11 +272,11 @@ uint32_t off_wrist_get_next_ms(const struct off_wrist *wrist, const struct off_w
 	if (input->charging)
 		return wrist->state == OFF_WRIST_DEEP || wrist->usb_host ?
 			       UINT32_MAX :
-			       left(wrist->charge_since, charge_deep(deep_ms), now);
+			       left(wrist->charge_t, charge_deep(deep_ms), now);
 	if (wrist->no_sensor)
 		return UINT32_MAX;
 	if (off_wrist_is_held_by_workout(wrist))
-		return left(wrist->workout_since, OFF_WRIST_WORKOUT_MS, now);
+		return left(wrist->workout_t, OFF_WRIST_WORKOUT_MS, now);
 	uint32_t next = state_next_ms(wrist, now, idle_ms, deep_ms < idle_ms ? idle_ms : deep_ms);
 	if (!wrist->steps_held || next == UINT32_MAX)
 		return next;
@@ -307,7 +307,7 @@ bool off_wrist_probe_is_due(const struct off_wrist_probe *p, uint32_t now)
 		return false;
 	if (p->state == OFF_WRIST_ACTIVE && p->ambient)
 		return p->minute != p->last_minute;
-	uint32_t gone = now - p->last;
+	uint32_t gone = now - p->last_t;
 	return (p->next_state_ms <= OFF_WRIST_CONFIRM_MS && gone >= OFF_WRIST_RECENT_MS) ||
 	       (periodic(p) && gone >= OFF_WRIST_PROBE_MS);
 }
@@ -322,7 +322,7 @@ uint32_t off_wrist_probe_get_next_ms(const struct off_wrist_probe *p, uint32_t n
 	if (p->next_state_ms != UINT32_MAX && p->next_state_ms > OFF_WRIST_CONFIRM_MS)
 		next = p->next_state_ms - OFF_WRIST_CONFIRM_MS;
 	if (periodic(p)) {
-		uint32_t period = ms_left(p->last, OFF_WRIST_PROBE_MS, now);
+		uint32_t period = ms_left(p->last_t, OFF_WRIST_PROBE_MS, now);
 		if (period < next)
 			next = period;
 	}
@@ -338,18 +338,18 @@ bool off_wrist_is_wake_worn(const struct off_wrist *wrist, const char *cause, ui
 	return strcmp(cause, "tilt") || !(wrist->charging || off_wrist_is_hw_off(wrist, now));
 }
 
-bool off_wrist_probe_is_expired(uint32_t started, uint32_t now)
+bool off_wrist_probe_is_expired(uint32_t started_t, uint32_t now)
 {
-	return now - started >= OFF_WRIST_PROBE_WAIT_MS;
+	return now - started_t >= OFF_WRIST_PROBE_WAIT_MS;
 }
 
-uint32_t off_wrist_probe_get_wait_ms(uint32_t started, uint32_t now)
+uint32_t off_wrist_probe_get_wait_ms(uint32_t started_t, uint32_t now)
 {
-	uint32_t gone = now - started;
+	uint32_t gone = now - started_t;
 	if (gone < OFF_WRIST_PROBE_FIRST_MS)
 		return OFF_WRIST_PROBE_FIRST_MS - gone;
 	uint32_t next = OFF_WRIST_PROBE_RETRY_MS -
 			(gone - OFF_WRIST_PROBE_FIRST_MS) % OFF_WRIST_PROBE_RETRY_MS;
-	uint32_t end = ms_left(started, OFF_WRIST_PROBE_WAIT_MS, now);
+	uint32_t end = ms_left(started_t, OFF_WRIST_PROBE_WAIT_MS, now);
 	return next < end ? next : end;
 }

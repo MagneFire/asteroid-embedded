@@ -74,7 +74,7 @@ static int down_x, down_y, last_x, last_y;
 /* For the gesture line: how the reports and the passes kept up while the
  * finger was down, to tell a stall in the touch reports from one in the
  * main loop. */
-static uint32_t drag_errors, drag_reports, drag_down_ms, drag_last_ms, drag_gap_ms, drag_gap_at,
+static uint32_t drag_errors, drag_reports, drag_down_t, drag_last_t, drag_gap_ms, drag_gap_at,
 	drag_burst, drag_pass_us, drag_woke_ms;
 static const char *drag_pass_part;
 static bool drag_silent;
@@ -364,7 +364,7 @@ static struct off_wrist_probe probe_state(uint32_t now)
 		.next_state_ms = power_off_wrist_get_next_ms(now),
 		.minute = rtc_read() / 60,
 		.last_minute = probe_minute,
-		.last = probe_t,
+		.last_t = probe_t,
 	};
 }
 
@@ -574,7 +574,7 @@ void app_touch(uint32_t now)
 		if (have_ui)
 			rotation_touch(&t.x, &t.y);
 		if (have_ui)
-			ui_set_touch_ms(t.time_ms);
+			ui_set_touch_ms(t.reported_t);
 		if (have_ui)
 			stack_touch(t.event == TOUCH_DOWN ? UI_TOUCH_DOWN :
 				    t.event == TOUCH_UP   ? UI_TOUCH_UP :
@@ -588,14 +588,14 @@ void app_touch(uint32_t now)
 			drag_reports = drag_gap_ms = drag_gap_at = drag_burst = drag_pass_us = 0;
 			uint32_t att;
 			touch_stats(&att, &drag_errors);
-			drag_down_ms = drag_last_ms = t.time_ms;
+			drag_down_t = drag_last_t = t.reported_t;
 			drag_silent = false;
-		} else if (down_seen && t.time_ms - drag_last_ms > drag_gap_ms) {
-			drag_gap_ms = t.time_ms - drag_last_ms;
-			drag_gap_at = drag_last_ms - drag_down_ms;
+		} else if (down_seen && t.reported_t - drag_last_t > drag_gap_ms) {
+			drag_gap_ms = t.reported_t - drag_last_t;
+			drag_gap_at = drag_last_t - drag_down_t;
 		}
 		drag_reports++;
-		drag_last_ms = t.time_ms;
+		drag_last_t = t.reported_t;
 		if (t.event == TOUCH_UP && down_seen) {
 			down_seen = false;
 			int dx = t.x - down_x, dy = t.y - down_y;
@@ -608,7 +608,7 @@ void app_touch(uint32_t now)
 			log_printf(
 				"gesture: %s (%d,%d -> %d,%d in %lu ms), %lu ms after wake, %lu reports, %lu touch errors, "
 				"longest gap %lu ms at %lu ms, up to %lu in a pass, slowest pass %lu us (%s)\n",
-				g, down_x, down_y, t.x, t.y, t.time_ms - drag_down_ms,
+				g, down_x, down_y, t.x, t.y, t.reported_t - drag_down_t,
 				down_t - drag_woke_ms, drag_reports, err - drag_errors, drag_gap_ms,
 				drag_gap_at, drag_burst, drag_pass_us,
 				drag_pass_part ? drag_pass_part : "-");
@@ -628,7 +628,7 @@ void app_pass(uint32_t now, uint32_t us, const char *part, uint32_t woke_ms)
 	}
 	/* Reports are stamped when they come in, which can be after the
 	 * pass began. */
-	if (!drag_silent && (int32_t)(now - drag_last_ms) >= 1000) {
+	if (!drag_silent && (int32_t)(now - drag_last_t) >= 1000) {
 		drag_silent = true;
 		log_printf(
 			"gesture: no touch report for 1 s while down, %lu reports, slowest pass %lu us (%s)\n",
@@ -667,13 +667,12 @@ static void key_pressed(uint32_t now)
 		power_wake("key");
 }
 
-void app_key(uint32_t now, bool irq, uint32_t edge_ms)
+void app_key(uint32_t now, bool irq, uint32_t edge_t)
 {
 	/* The pass can have begun long before the key is read. */
-	const struct key_input input = { .down = power_key_is_down(),
-					 .irq = irq,
-					 .awake = power_is_awake(),
-					 .edge_ms = edge_ms };
+	const struct key_input input = {
+		.down = power_key_is_down(), .irq = irq, .awake = power_is_awake(), .edge_t = edge_t
+	};
 	uint32_t read_ms = time_ms();
 	switch (power_policy_key(&key_state, &input, read_ms)) {
 	case KEY_NONE:

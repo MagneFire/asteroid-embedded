@@ -83,7 +83,7 @@ int main(void)
 
 	/* Too hot stops, and needs a degree to start again. */
 	struct charge_policy p = { 0 };
-	struct charge_input in = { .now_ms = 100000,
+	struct charge_input in = { .now = 100000,
 				   .valid = true,
 				   .current_valid = true,
 				   .temp = 300,
@@ -101,17 +101,17 @@ int main(void)
 	/* Warm: 10 minutes on, 5 off, down to 42 C, across the timer's wrap. */
 	p = (struct charge_policy){ 0 };
 	in.temp = 450;
-	in.now_ms = 0xfffff000u;
+	in.now = 0xfffff000u;
 	CHECK(!charge_policy_step(&p, &in));
-	in.now_ms += 599000;
+	in.now += 599000;
 	CHECK(!charge_policy_step(&p, &in));
-	in.now_ms += 1000;
+	in.now += 1000;
 	CHECK(charge_policy_step(&p, &in));
-	in.now_ms += 299000;
+	in.now += 299000;
 	CHECK(charge_policy_step(&p, &in));
-	in.now_ms += 1000;
+	in.now += 1000;
 	CHECK(!charge_policy_step(&p, &in));
-	in.now_ms += 600000;
+	in.now += 600000;
 	in.temp = 421;
 	CHECK(charge_policy_step(&p, &in));
 	in.temp = 419;
@@ -125,7 +125,7 @@ int main(void)
 
 	/* The rate: reduced over 4.1 V, back at 3.9 V. */
 	p = (struct charge_policy){ 0 };
-	in = (struct charge_input){ .now_ms = 100000,
+	in = (struct charge_input){ .now = 100000,
 				    .valid = true,
 				    .current_valid = true,
 				    .temp = 300,
@@ -146,7 +146,7 @@ int main(void)
 
 	/* Full by low charge current, only that direction, and again from 98 %. */
 	p = (struct charge_policy){ 0 };
-	in = (struct charge_input){ .now_ms = 100000,
+	in = (struct charge_input){ .now = 100000,
 				    .valid = true,
 				    .current_valid = true,
 				    .temp = 300,
@@ -172,7 +172,7 @@ int main(void)
 
 	/* Already full at the first reading, long after the timer started. */
 	p = (struct charge_policy){ 0 };
-	in = (struct charge_input){ .now_ms = 4000000,
+	in = (struct charge_input){ .now = 4000000,
 				    .valid = true,
 				    .current_valid = true,
 				    .temp = 300,
@@ -183,7 +183,7 @@ int main(void)
 
 	/* Full by time, counted from reaching 100 %. */
 	p = (struct charge_policy){ 0 };
-	in = (struct charge_input){ .now_ms = 100000,
+	in = (struct charge_input){ .now = 100000,
 				    .valid = true,
 				    .current_valid = true,
 				    .temp = 300,
@@ -191,12 +191,12 @@ int main(void)
 				    .voltage_mv = 4300,
 				    .charge_ma = 200 };
 	CHECK(!charge_policy_step(&p, &in));
-	in.now_ms += 3000000;
+	in.now += 3000000;
 	in.percent = 99;
 	CHECK(!charge_policy_step(&p, &in));
 	in.percent = 100;
 	CHECK(!charge_policy_step(&p, &in));
-	in.now_ms += 1800000;
+	in.now += 1800000;
 	CHECK(charge_policy_step(&p, &in));
 
 	/* Catfish's cell asleep: at least 12 mA, at least 10 minutes, each

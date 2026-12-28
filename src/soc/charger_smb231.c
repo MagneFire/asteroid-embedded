@@ -345,7 +345,7 @@ static uint32_t smb231_next_ms(void)
 		next = gone >= poll_ms() ? 1 : poll_ms() - gone;
 	} else {
 		uint32_t wait = charge_calc_empty_wait_ms(g.percent, g.current_ua, CELL_MAH),
-			 left = ms_left(g.t_ms, wait, now);
+			 left = ms_left(g.read_t, wait, now);
 		next = gone < POLL_MS && left < POLL_MS - gone ? POLL_MS - gone : left;
 	}
 	/* Asleep the poll comes from the charger task, run at most every
@@ -363,7 +363,7 @@ static bool gauge(struct gauge_reading *g)
 static bool reading_new(void)
 {
 	struct gauge_reading g;
-	return gauge(&g) && (!have_seen || g.t_ms != seen.t_ms);
+	return gauge(&g) && (!have_seen || g.read_t != seen.read_t);
 }
 
 static uint32_t smb231_percent(void)
@@ -438,7 +438,7 @@ static int32_t smb231_ua(void)
 static uint32_t smb231_ua_age_ms(void)
 {
 	struct gauge_reading g;
-	return gauge(&g) ? time_ms() - g.t_ms : UINT32_MAX;
+	return gauge(&g) ? time_ms() - g.read_t : UINT32_MAX;
 }
 
 static const char *smb231_status(void)

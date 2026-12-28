@@ -142,7 +142,7 @@ int m4_read(m4_read_fn read, void *ctx, uint8_t bank, uint8_t offset, uint8_t *d
 
 struct m4_passive {
 	bool due;
-	uint32_t read_ms, after;
+	uint32_t read_t, after;
 };
 
 /* The ring's new readings into out, oldest first; 0 when it is not

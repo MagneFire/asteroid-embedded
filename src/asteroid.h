@@ -259,9 +259,9 @@ void delay_us(uint32_t us);
 
 /* What is left of `ms` from `since`, at least 1: a deadline due now
  * still needs a pass. */
-static inline uint32_t ms_left(uint32_t since, uint32_t ms, uint32_t now)
+static inline uint32_t ms_left(uint32_t since_t, uint32_t ms, uint32_t now)
 {
-	uint32_t gone = now - since;
+	uint32_t gone = now - since_t;
 	return gone >= ms ? 1 : ms - gone;
 }
 
@@ -280,7 +280,7 @@ bool power_key_is_down(void);
 const char *power_read_key_name(void);
 void power_key_irq_init(void);
 /* Whether the key raised an interrupt since the last call, and when. */
-bool power_take_key_irq(uint32_t *edge_ms) __attribute__((warn_unused_result));
+bool power_take_key_irq(uint32_t *edge_t) __attribute__((warn_unused_result));
 /* The second key. Its interrupt is only on while watched. */
 bool power_key2_is_down(void);
 void power_key2_watch(bool on);

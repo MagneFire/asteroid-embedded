@@ -171,7 +171,7 @@ static bool have_current, have_charge, algo_ran;
 static unsigned eoc_cnt;
 static enum zone zone;
 static uint8_t active_current, active_float;
-static uint32_t poll_at, current_at, algo_at, battery_mv, filtered_mv, vfloat_eoc;
+static uint32_t poll_t, current_t, algo_t, battery_mv, filtered_mv, vfloat_eoc;
 static uint16_t vbat[VBAT_WINDOW];
 static unsigned vbat_next;
 static bool vbat_primed;
@@ -282,11 +282,11 @@ static bool gauge_offset(int16_t *offset)
 
 static bool cal_pending, cal_had_offset, cal_settling;
 static int16_t cal_before;
-static uint32_t cal_at, cal_done_at;
+static uint32_t cal_t, cal_done_t;
 
 static bool gauge_start_cal(uint32_t now)
 {
-	if (cal_pending && now - cal_at < FG_CAL_MS)
+	if (cal_pending && now - cal_t < FG_CAL_MS)
 		return true;
 	uint8_t control;
 	if (bcmpmu_read(1, FG_CTRL2, &control))
@@ -299,7 +299,7 @@ static bool gauge_start_cal(uint32_t now)
 	if (bcmpmu_write(1, FG_CTRL2, control | FG_FAST_CAL))
 		return false;
 	cal_pending = true;
-	cal_at = now;
+	cal_t = now;
 	return true;
 }
 
@@ -307,7 +307,7 @@ static void gauge_finish_cal(uint32_t now, say_fn say)
 {
 	cal_pending = false;
 	cal_settling = true;
-	cal_done_at = now;
+	cal_done_t = now;
 	int16_t after;
 	uint8_t control;
 	if (!cal_had_offset || !gauge_offset(&after) || bcmpmu_read(1, FG_CTRL2, &control)) {
@@ -335,7 +335,7 @@ static bool gauge_init(void)
 
 static bool gauge_settling(uint32_t now)
 {
-	if (cal_settling && now - cal_done_at >= FG_SETTLE_MS)
+	if (cal_settling && now - cal_done_t >= FG_SETTLE_MS)
 		cal_settling = false;
 	return cal_pending || cal_settling;
 }
@@ -405,7 +405,7 @@ static bool measure_charge(bool voltage_valid, uint32_t now)
 			int32_t raw = (int16_t)((sample[0] << 8) | sample[1]);
 			battery_ua = (raw + (raw > 0 ? 2 : -2)) / 4 * FG_SCALE;
 			have_current = true;
-			current_at = now;
+			current_t = now;
 			average_ua = battery_ua;
 			sample_valid = true;
 		}
@@ -621,9 +621,9 @@ static const char *charge_policy(uint32_t now, bool valid, bool fault)
 		return "PMU charge fault";
 	if (zone == ZONE_HOT || zone == ZONE_COLD)
 		return "battery outside charge temperature";
-	if (!algo_ran || now - algo_at >= CHARG_ALGO_POLL_TIME_MS) {
+	if (!algo_ran || now - algo_t >= CHARG_ALGO_POLL_TIME_MS) {
 		algo_ran = true;
-		algo_at = now;
+		algo_t = now;
 		const char *stop = sw_maint_charging();
 		if (stop)
 			return stop;
@@ -650,13 +650,13 @@ static void battery_poll(void)
 	if (!pmu_ready)
 		return;
 	uint32_t now = time_ms();
-	if (cal_pending && now - cal_at >= FG_CAL_MS)
+	if (cal_pending && now - cal_t >= FG_CAL_MS)
 		gauge_finish_cal(now, NULL);
-	if (polled && !force_poll && now - poll_at < poll_period())
+	if (polled && !force_poll && now - poll_t < poll_period())
 		return;
 	force_poll = false;
 	polled = true;
-	poll_at = now;
+	poll_t = now;
 	bcmpmu_poll_irqs();
 
 	uint8_t env[ENV_COUNT] = { 0 };
@@ -713,7 +713,7 @@ static void battery_poll(void)
 		reboot();
 	}
 
-	bool recent_current = have_current && now - current_at < 250;
+	bool recent_current = have_current && now - current_t < 250;
 	bool fresh_current = !recent_current && measure_charge(voltage_valid, now);
 	if (temp_valid)
 		zone = temperature_zone(temp, zone);
@@ -829,9 +829,9 @@ static uint32_t battery_next_ms(void)
 		return UINT32_MAX;
 	if (!polled || force_poll)
 		return 1;
-	uint32_t now = time_ms(), left = ms_left(poll_at, poll_period(), now);
+	uint32_t now = time_ms(), left = ms_left(poll_t, poll_period(), now);
 	if (cal_pending) {
-		uint32_t cal_left = ms_left(cal_at, FG_CAL_MS, now);
+		uint32_t cal_left = ms_left(cal_t, FG_CAL_MS, now);
 		if (cal_left < left)
 			left = cal_left;
 	}

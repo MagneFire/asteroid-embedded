@@ -17,7 +17,7 @@ struct touch {
 	int x, y;
 	bool down;
 	/* When the controller reported it, set as it is queued. */
-	uint32_t time_ms;
+	uint32_t reported_t;
 };
 
 #define TOUCH_QUEUE_LEN 16
@@ -41,7 +41,7 @@ static inline bool touch_queue_push(struct touch_queue *queue, const struct touc
 	if (next == queue->tail)
 		return false;
 	queue->touches[queue->head] = *touch;
-	queue->touches[queue->head].time_ms = time_ms();
+	queue->touches[queue->head].reported_t = time_ms();
 	barrier();
 	queue->head = next;
 	return true;

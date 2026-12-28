@@ -15,7 +15,7 @@
 #define SETTLE_US    10000
 
 static void (*bark_fn)(void);
-static uint32_t bark_ms, fed_at, trigger;
+static uint32_t bark_ms, fed_t, trigger;
 static bool armed;
 
 static void settle(void)
@@ -41,7 +41,7 @@ static void disable(void)
 
 void wdt_feed(void)
 {
-	fed_at = time_ms();
+	fed_t = time_ms();
 	/* A feed that is still on its way to the 32 kHz side is enough. */
 	if (!(readl(WWPS) & BIT(3)))
 		writel(++trigger, WTGR);
@@ -50,7 +50,7 @@ void wdt_feed(void)
 /* From the tick interrupt. */
 void wdt_tick(void)
 {
-	if (armed && bark_fn && time_ms() - fed_at >= bark_ms) {
+	if (armed && bark_fn && time_ms() - fed_t >= bark_ms) {
 		void (*fn)(void) = bark_fn;
 		bark_fn = NULL;
 		fn();

@@ -80,9 +80,9 @@ static int screen_w, screen_h, face_x, face_y, from_x, from_y, off, from_off, pe
 static unsigned screen, gesture;
 static bool animating, dragging, horizontal, app_open, app_closing, app_top, peeking, peek_back,
 	opening, modal_down;
-static uint32_t app_t0, slept_t;
+static uint32_t app_open_t, slept_t;
 static int down_x, down_y, prev_x, prev_y, moves, depth;
-static uint32_t anim_t0, fade_t;
+static uint32_t anim_t, fade_t;
 static float fade, speed_x, speed_y;
 
 static struct {
@@ -185,21 +185,21 @@ void stack_home(void)
 	fade = 0.0f;
 }
 
-void stack_on_sleep(uint32_t now_ms)
+void stack_on_sleep(uint32_t now)
 {
 	bool open = app_open;
 	drop_touch();
 	app_open = false;
 	stack_home();
 	app_open = open;
-	slept_t = now_ms;
+	slept_t = now;
 	ui_set_screen(screen);
 	ui_slept();
 }
 
-void stack_wake(uint32_t now_ms)
+void stack_wake(uint32_t now)
 {
-	if (app_open && now_ms - slept_t >= APP_KEEP_MS)
+	if (app_open && now - slept_t >= APP_KEEP_MS)
 		close_app();
 }
 
@@ -219,7 +219,7 @@ static void slide_app(bool close)
 {
 	from_off = peeking ? peek : off;
 	peek_back = close;
-	anim_t0 = time_ms();
+	anim_t = time_ms();
 	animating = true;
 	dragging = false;
 	if (peeking)
@@ -235,7 +235,7 @@ void stack_open_app(void)
 	app_closing = app_top = false;
 	off = screen_w;
 	depth = 0;
-	app_t0 = time_ms();
+	app_open_t = time_ms();
 	for (unsigned i = 0; i < n_pages; i++)
 		if (ui_get_page(i, NULL) == ui_get_open_app())
 			page = i;
@@ -244,7 +244,7 @@ void stack_open_app(void)
 
 static float app_alpha(void)
 {
-	uint32_t t = time_ms() - app_t0;
+	uint32_t t = time_ms() - app_open_t;
 	float a = t >= APP_FADE_MS ? 1.0f : (float)t / APP_FADE_MS,
 	      size = app_top ? screen_h : screen_w;
 	float b = (size - 2.0f * off) / size;
@@ -299,7 +299,7 @@ static void slide_to(unsigned s)
 	screen = s;
 	from_x = face_x;
 	from_y = face_y;
-	anim_t0 = time_ms();
+	anim_t = time_ms();
 	animating = face_x != rest_x(s) || face_y != rest_y(s);
 	dragging = false;
 }
@@ -472,7 +472,7 @@ static void touch_app(int kind, int x, int y, int dx, int dy, bool far)
 	}
 }
 
-void stack_touch(int kind, int x, int y, uint32_t now_ms)
+void stack_touch(int kind, int x, int y, uint32_t now)
 {
 	int dx = x - down_x, dy = y - down_y;
 	bool far = dx * dx + dy * dy > SWIPE_PX * SWIPE_PX;
@@ -577,10 +577,10 @@ void stack_touch(int kind, int x, int y, uint32_t now_ms)
 	}
 }
 
-void stack_update(uint32_t now_ms)
+void stack_update(uint32_t now)
 {
-	float step = (float)(now_ms - fade_t) / FADE_MS;
-	fade_t = now_ms;
+	float step = (float)(now - fade_t) / FADE_MS;
+	fade_t = now;
 	if (ui_is_modal())
 		fade = fade + step < 1.0f ? fade + step : 1.0f;
 	else
@@ -594,15 +594,15 @@ void stack_update(uint32_t now_ms)
 		stack_indicators();
 	}
 	if (opening) {
-		/* The app can open after now_ms was read. */
-		int32_t d = (int32_t)(now_ms - app_t0);
+		/* The app can open after `now` was read. */
+		int32_t d = (int32_t)(now - app_open_t);
 		uint32_t t = d > 0 ? (uint32_t)d : 0;
 		off = t >= APP_FADE_MS ? 0 : screen_w - (int)(screen_w * t / APP_FADE_MS);
 		opening = t < APP_FADE_MS;
 	}
 	if (!animating)
 		return;
-	int32_t d = (int32_t)(now_ms - anim_t0);
+	int32_t d = (int32_t)(now - anim_t);
 	uint32_t t = d > 0 ? (uint32_t)d : 0;
 	if (peeking) {
 		float u = t >= APP_SNAP_MS ? 0.0f : 1.0f - (float)t / APP_SNAP_MS,
@@ -815,20 +815,20 @@ float stack_get_launcher(void)
 #define IND_OUT_MS  300
 #define IND_BACK_MS 400
 
-static uint32_t ind_t0 = 0x80000000u;
+static uint32_t ind_t = 0x80000000u;
 static bool pending;
 
 void stack_indicators(void)
 {
-	ind_t0 = time_ms();
+	ind_t = time_ms();
 }
 
 /* Whether anything the stack draws still changes by itself: a slide, a
  * drag, an app opening, the dimming behind a pop-up or the indicators. */
-bool stack_is_animating(uint32_t now_ms)
+bool stack_is_animating(uint32_t now)
 {
 	return stack_is_moving() || (fade > 0.0f && fade < 1.0f) ||
-	       now_ms - ind_t0 < IND_OUT_MS + IND_BACK_MS;
+	       now - ind_t < IND_OUT_MS + IND_BACK_MS;
 }
 
 void stack_set_pending(bool has_pending)
@@ -845,7 +845,7 @@ static float ind_far(void)
 /* How far into the pop-out animation, 0 at rest and 1 at its peak. */
 static float ind_phase(void)
 {
-	uint32_t t = time_ms() - ind_t0;
+	uint32_t t = time_ms() - ind_t;
 	if (t < IND_OUT_MS)
 		return (float)t / IND_OUT_MS;
 	if (t < IND_OUT_MS + IND_BACK_MS)

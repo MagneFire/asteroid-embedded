@@ -380,7 +380,8 @@ static void requests_run(uint32_t now)
 }
 
 static bool baro_on, baro_cycle, baro_flushed;
-static uint32_t baro_act, baro_act_ms, baro_flush_ms, baro_tried, baro_last, baro_reads, baro_lost;
+static uint32_t baro_act_rtc_t, baro_act_t, baro_flush_t, baro_tried_t, baro_last, baro_reads,
+	baro_lost;
 
 /* fixed: steps taken from the clock before a set time. */
 static struct {
@@ -409,7 +410,7 @@ static void baro_start(void)
 	ask(TAG_PRESSURE, CMD_BATCH, PRESSURE_S * 1000, PRESSURE_BATCH);
 	ask(TAG_PRESSURE, CMD_ACTIVATE, 0, 0);
 	baro_cycle = true;
-	baro_tried = rtc_read();
+	baro_tried_t = rtc_read();
 }
 
 static uint32_t steps_at(uint32_t t);
@@ -479,7 +480,7 @@ static void baro_samples(const uint8_t *d, unsigned n)
 	if (!baro_flushed)
 		return;
 	baro_flushed = false;
-	uint32_t ticks = (baro_flush_ms - baro_act_ms) / 1000 / PRESSURE_S;
+	uint32_t ticks = (baro_flush_t - baro_act_t) / 1000 / PRESSURE_S;
 	if (n >= PRESSURE_FIFO && ticks > PRESSURE_FIFO) {
 		baro_lost += ticks - (PRESSURE_FIFO - 1);
 		n = PRESSURE_FIFO - 1;
@@ -492,7 +493,7 @@ static void baro_samples(const uint8_t *d, unsigned n)
 			kept_tail++;
 			baro_lost++;
 		}
-		kept[kept_head % KEPT].time_s = baro_act + (first + i + 1) * PRESSURE_S;
+		kept[kept_head % KEPT].time_s = baro_act_rtc_t + (first + i + 1) * PRESSURE_S;
 		kept[kept_head % KEPT].fixed = false;
 		kept[kept_head++ % KEPT].pressure = (int32_t)v;
 		baro_last = v;
@@ -505,12 +506,12 @@ static void baro_samples(const uint8_t *d, unsigned n)
 static void baro_reply(const uint8_t *p, unsigned n)
 {
 	if (p[2] == TAG_PRESSURE && p[3] == CMD_FLUSH && n >= 7) {
-		baro_flush_ms = req_t;
+		baro_flush_t = req_t;
 		baro_flushed = p[6] == 0;
 	} else if (p[2] == TAG_PRESSURE && p[3] == CMD_ACTIVATE && n >= 5) {
 		baro_on = !p[4];
-		baro_act = rtc_read();
-		baro_act_ms = req_t;
+		baro_act_rtc_t = rtc_read();
+		baro_act_t = req_t;
 		baro_cycle = false;
 	}
 }
@@ -914,16 +915,16 @@ static void stm32_device_changed(struct device_state now, struct device_state wa
 static unsigned stm32_climbs(struct hub_climb *c, unsigned max)
 {
 	uint32_t now = rtc_read();
-	if (baro_cycle && (int32_t)(now - baro_tried) >= 2 * PRESSURE_ASK_S)
+	if (baro_cycle && (int32_t)(now - baro_tried_t) >= 2 * PRESSURE_ASK_S)
 		baro_cycle = baro_on = false;
 	if (state == S_READY && !baro_cycle) {
-		if (baro_on && (int32_t)(now - baro_act) >=
+		if (baro_on && (int32_t)(now - baro_act_rtc_t) >=
 				       (device_asleep ? PRESSURE_ASLEEP_S : PRESSURE_ASK_S)) {
 			ask(TAG_HEALTH, CMD_FLUSH, 0, 0);
 			ask(TAG_PRESSURE, CMD_FLUSH, 0, 0);
 			ask(TAG_PRESSURE, CMD_DEACTIVATE, 0, 0);
 			baro_start();
-		} else if (!baro_on && (int32_t)(now - baro_tried) >= PRESSURE_ASK_S) {
+		} else if (!baro_on && (int32_t)(now - baro_tried_t) >= PRESSURE_ASK_S) {
 			baro_start();
 		}
 	}

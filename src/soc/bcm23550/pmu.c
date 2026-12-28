@@ -190,8 +190,8 @@ static const uint16_t commands[LAST_END + 1] = {
 static bool bus_ready, pmu_found, fifo_pending;
 static bool irq_configured, key_down, key_pending, vbus_cached, vbus_pending;
 static volatile bool irq_pending;
-static volatile uint32_t irq_ms;
-static uint32_t key_edge_ms;
+static volatile uint32_t irq_t;
+static uint32_t key_edge_t;
 static void (*charger_cb)(uint8_t, uint8_t, uint8_t, uint8_t);
 static uint8_t charger_trims[3];
 static bool trims_saved, trims_pending;
@@ -660,7 +660,7 @@ bool bcmpmu_init(void)
 
 static void pmu_edge(unsigned pin)
 {
-	irq_ms = time_ms();
+	irq_t = time_ms();
 	irq_pending = true;
 }
 
@@ -687,7 +687,7 @@ void bcmpmu_poll_irqs(void)
 		return;
 	uint32_t flags = irq_save();
 	bool pending = irq_waiting();
-	uint32_t edge_ms = irq_pending ? irq_ms : time_ms();
+	uint32_t edge_t = irq_pending ? irq_t : time_ms();
 	irq_pending = false;
 	irq_restore(flags);
 	/* The pin stays low until all pending status has been read. Bound
@@ -699,7 +699,7 @@ void bcmpmu_poll_irqs(void)
 			ok &= !bcmpmu_read(0, PMU_INT_BASE + i, &ints[i]);
 		if (ints[5] & PONKEY_EDGES) {
 			key_pending = true;
-			key_edge_ms = edge_ms;
+			key_edge_t = edge_t;
 			/* The latched edges also cover a press over before this pass. */
 			key_down = !(ints[5] & BIT(1));
 			refresh_key();
@@ -711,7 +711,7 @@ void bcmpmu_poll_irqs(void)
 				   (ints[9] & BIT(7))))
 			charger_cb(ints[0], ints[1], ints[2], ints[3]);
 		pending = ok && !gpio_get(PMU_GPIO_IRQ);
-		edge_ms = time_ms();
+		edge_t = time_ms();
 	}
 	refresh_vbus();
 	if (trims_pending)
@@ -738,14 +738,14 @@ void power_key_irq_init(void)
 	refresh_key();
 }
 
-bool power_take_key_irq(uint32_t *edge_ms)
+bool power_take_key_irq(uint32_t *edge_t)
 {
 	if (irq_waiting())
 		bcmpmu_poll_irqs();
 	bool pending = key_pending;
 	key_pending = false;
 	if (pending)
-		*edge_ms = key_edge_ms;
+		*edge_t = key_edge_t;
 	return pending;
 }
 

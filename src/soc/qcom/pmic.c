@@ -268,7 +268,7 @@ static int pon_apid = -1, usb_apid = -1;
 static volatile bool key_irq, usb_irq;
 /* The gpio of the last key edge, 0 when the PMIC raised it. */
 static volatile unsigned key_gpio;
-static volatile uint32_t key_edge_ms;
+static volatile uint32_t key_edge_t;
 
 /* The power key and the USB path share the PMIC's interrupt line; each
  * is masked until the main loop has handled it. One that comes with
@@ -282,7 +282,7 @@ static void spmi_periph_irq(void)
 		if (pon_apid >= 0)
 			spmi_irq_disable(pon_apid);
 		key_gpio = 0;
-		key_edge_ms = time_ms();
+		key_edge_t = time_ms();
 		key_irq = true;
 	}
 	if (usb || !key) {
@@ -296,7 +296,7 @@ static void key_edge(unsigned n)
 {
 	gpio_irq_ack(n);
 	key_gpio = n;
-	key_edge_ms = time_ms();
+	key_edge_t = time_ms();
 	key_irq = true;
 }
 
@@ -357,12 +357,12 @@ void power_key_irq_init(void)
 	spmi_irq_enable(pon_apid);
 }
 
-bool power_take_key_irq(uint32_t *edge_ms)
+bool power_take_key_irq(uint32_t *edge_t)
 {
 	if (!key_irq)
 		return false;
 	key_irq = false;
-	*edge_ms = key_edge_ms;
+	*edge_t = key_edge_t;
 	key_wake_arm();
 	if (pon_apid < 0)
 		return true;

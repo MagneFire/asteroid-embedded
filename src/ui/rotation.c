@@ -7,7 +7,7 @@
 
 static int width, height, angle;
 static float from, to;
-static uint32_t start;
+static uint32_t start_t;
 static bool turning;
 static int held = -1;
 
@@ -21,7 +21,7 @@ static float shown(uint32_t now)
 {
 	if (!turning)
 		return (float)angle;
-	uint32_t t = now - start;
+	uint32_t t = now - start_t;
 	if (t >= ROTATION_MS) {
 		turning = false;
 		return (float)angle;
@@ -52,7 +52,7 @@ void rotation_set(int degrees, uint32_t now)
 		d += 360.0f;
 	from = a;
 	to = a + d;
-	start = now;
+	start_t = now;
 	turning = true;
 	angle = degrees;
 }
@@ -72,7 +72,7 @@ void rotation_hold(int degrees, uint32_t now)
 
 bool rotation_is_animating(uint32_t now)
 {
-	return turning && now - start < ROTATION_MS;
+	return turning && now - start_t < ROTATION_MS;
 }
 
 /* The angle in whole quarter turns and what is left, at most a quarter

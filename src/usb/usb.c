@@ -574,19 +574,19 @@ static bool adb_waiting(void)
 
 void usb_stall_poll(void)
 {
-	static uint32_t since, last, seen;
+	static uint32_t since_t, last_t, seen;
 	uint32_t now = time_ms();
 	bool adb = adb_waiting();
-	if (!adb || adb_xfers != seen || now - last > STALL_GAP_MS) {
+	if (!adb || adb_xfers != seen || now - last_t > STALL_GAP_MS) {
 		if (stalled && adb_xfers != seen)
 			log_printf("usb: the host takes adb data again\n");
 		if (adb_xfers != seen || !adb)
 			stalled = false;
-		since = now;
+		since_t = now;
 		seen = adb_xfers;
 	}
-	last = now;
-	if (!adb || stalled || !usb_is_connected() || now - since <= STALL_MS)
+	last_t = now;
+	if (!adb || stalled || !usb_is_connected() || now - since_t <= STALL_MS)
 		return;
 	char rx_state[128];
 	adb_get_rx_state(rx_state, sizeof rx_state);

@@ -37,12 +37,12 @@ void stack_set_round(bool round);
 /* The lines at the bottom of the picture the panel does not show. */
 void stack_set_chin(int px);
 void stack_init(uint32_t width, uint32_t height, const uint32_t *layers, uint32_t layer_px);
-void stack_touch(int kind, int x, int y, uint32_t now_ms);
-void stack_update(uint32_t now_ms);
+void stack_touch(int kind, int x, int y, uint32_t now);
+void stack_update(uint32_t now);
 void stack_compose(void (*background)(int x, int y, float alpha));
 void stack_home(void);
-void stack_on_sleep(uint32_t now_ms);
-void stack_wake(uint32_t now_ms);
+void stack_on_sleep(uint32_t now);
+void stack_wake(uint32_t now);
 void stack_open_app(void);
 /* A turn of the crown: scrolls what is on show by dy pixels, as a mouse
  * wheel would, or steps the value it has there, where it scrolls and
@@ -67,7 +67,7 @@ unsigned stack_get_page(unsigned *count, int *next);
 void stack_set_pages(void (*open)(int app));
 bool stack_is_moving(void);
 bool stack_is_app_still(void);
-bool stack_is_animating(uint32_t now_ms);
+bool stack_is_animating(uint32_t now);
 void stack_offset(int *x, int *y);
 float stack_get_dim(void);
 float stack_get_launcher(void);

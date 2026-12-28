@@ -10,7 +10,7 @@
 
 struct orient {
 	int angle, candidate;
-	uint32_t since;
+	uint32_t since_t;
 };
 
 void orient_reset(struct orient *orient);
