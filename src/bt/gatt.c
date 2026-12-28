@@ -4,7 +4,8 @@
  * reads need an authenticated, encrypted link). Media and weather writes
  * go to their modules; a screenshot goes out on 6002 as btsyncd sends it:
  * the size as a little-endian 32-bit notification, then the JPEG file in
- * 20-byte notifications, paced by the free mbufs from bt_poll. */
+ * notifications as large as the MTU allows, paced by the free mbufs from
+ * bt_poll. */
 #include <string.h>
 #include "asteroid.h"
 #include "board/drivers.h"
@@ -36,9 +37,9 @@
 #define CHR_NOTIF_FEEDBACK  0x9002
 #define CHR_BATTERY_LEVEL   0x2a19
 
-#define SHOT_CHUNK        20
 #define SHOT_MSYS_RESERVE 12
-#define SHOT_PER_POLL     16
+/* One takes up to 4 of the 32 mbufs. */
+#define SHOT_PER_POLL 4
 
 const ble_uuid128_t bt_asteroid_adv_uuid = ASTEROID_UUID(0x0000);
 
@@ -49,7 +50,7 @@ static uint16_t sub_conn = BLE_HS_CONN_HANDLE_NONE;
 static bool sub_media, sub_screenshot, shot_request, shot_header;
 static const uint8_t *shot;
 static uint32_t shot_len, shot_off;
-static uint8_t shot_value[SHOT_CHUNK];
+static uint8_t shot_value[MYNEWT_VAL(BLE_ATT_PREFERRED_MTU) - 3];
 static unsigned shot_value_len;
 
 static uint8_t battery_percent(void)
@@ -304,28 +305,30 @@ void bt_gatt_poll(void)
 {
 	for (unsigned i = 0; shot && i < SHOT_PER_POLL && os_msys_num_free() > SHOT_MSYS_RESERVE;
 	     i++) {
-		uint8_t v[SHOT_CHUNK];
-		unsigned k = SHOT_CHUNK;
+		unsigned mtu = ble_att_mtu(sub_conn), left = shot_len - shot_off;
+		unsigned size = mtu > 3 ? mtu - 3 : 0;
+		if (size > sizeof shot_value)
+			size = sizeof shot_value;
+		if (size > left)
+			size = left;
 		if (shot_header) {
-			for (k = 0; k < 4; k++)
-				v[k] = (uint8_t)(shot_len >> (8 * k));
+			for (size = 0; size < 4; size++)
+				shot_value[size] = (uint8_t)(shot_len >> (8 * size));
 		} else {
-			k = shot_len - shot_off < SHOT_CHUNK ? shot_len - shot_off : SHOT_CHUNK;
-			memcpy(v, shot + shot_off, k);
+			memcpy(shot_value, shot + shot_off, size);
 		}
-		int rc = notify_value(h_screenshot, v, k);
-		if (rc == BLE_HS_ENOMEM)
+		shot_value_len = size;
+		int ret = size ? notify_value(h_screenshot, shot_value, size) : BLE_HS_ENOTCONN;
+		if (ret == BLE_HS_ENOMEM)
 			break;
-		if (rc) {
-			log_printf("bt: screenshot notify failed: %d\n", rc);
+		if (ret) {
+			log_printf("bt: screenshot notify failed: %d\n", ret);
 			shot = NULL;
 			break;
 		}
-		memcpy(shot_value, v, k);
-		shot_value_len = k;
 		if (shot_header)
 			shot_header = false;
-		else if ((shot_off += k) == shot_len) {
+		else if ((shot_off += size) == shot_len) {
 			log_printf("bt: screenshot sent, %lu bytes\n", shot_len);
 			shot = NULL;
 		}

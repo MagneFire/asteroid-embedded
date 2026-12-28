@@ -11,6 +11,12 @@ static bool linked;
 static const struct ble_gatt_svc_def *table;
 static unsigned notified;
 static uint16_t notified_conn, notified_handle;
+static uint16_t att_mtu = 256;
+static int notify_error, mbufs_free = 32;
+static uint8_t sent[1024];
+static unsigned sent_len, longest;
+static const uint8_t *flat_data;
+static unsigned flat_len;
 
 int ble_gap_conn_find(uint16_t handle, struct ble_gap_conn_desc *desc)
 {
@@ -23,6 +29,13 @@ int ble_gap_conn_find(uint16_t handle, struct ble_gap_conn_desc *desc)
 
 int ble_gatts_notify_custom(uint16_t handle, uint16_t att_handle, struct os_mbuf *om_chain)
 {
+	if (notify_error)
+		return notify_error;
+	if (sent_len + flat_len <= sizeof sent)
+		memcpy(sent + sent_len, flat_data, flat_len);
+	sent_len += flat_len;
+	if (flat_len > longest)
+		longest = flat_len;
 	notified++;
 	notified_conn = handle;
 	notified_handle = att_handle;
@@ -32,6 +45,8 @@ int ble_gatts_notify_custom(uint16_t handle, uint16_t att_handle, struct os_mbuf
 struct os_mbuf *ble_hs_mbuf_from_flat(const void *buf, uint16_t len)
 {
 	static struct os_mbuf mbuf;
+	flat_data = buf;
+	flat_len = len;
 	return &mbuf;
 }
 
@@ -53,7 +68,12 @@ int ble_gatts_add_svcs(const struct ble_gatt_svc_def *svcs)
 
 int os_msys_num_free(void)
 {
-	return 32;
+	return mbufs_free;
+}
+
+uint16_t ble_att_mtu(uint16_t handle)
+{
+	return att_mtu;
 }
 
 int ble_hs_mbuf_to_flat(const struct os_mbuf *om_chain, void *flat, uint16_t max, uint16_t *len)
@@ -111,6 +131,8 @@ static void connect_phone(struct ble_gap_sec_state state)
 	security = state;
 }
 
+static const struct ble_gap_sec_state secure = { .encrypted = 1, .authenticated = 1, .bonded = 1 };
+
 static void test_flags(void)
 {
 	unsigned count = 0;
@@ -146,15 +168,57 @@ static void test_link(void)
 		notified = 0;
 		bt_gatt_screenshot_send(jpeg, sizeof jpeg);
 		bt_gatt_poll();
-		CHECK(notified == (all ? 6 : 0) && !bt_gatt_is_screenshot_busy());
+		CHECK(notified == (all ? 2 : 0) && !bt_gatt_is_screenshot_busy());
 		bt_gatt_disconnected();
 	}
+}
+
+/* The length is sent alone, as Sync takes a notification of 4 bytes for it. */
+static void test_screenshot(void)
+{
+	static const struct {
+		uint16_t mtu;
+		unsigned size, piece;
+	} cases[] = { { 23, 101, 20 },   { 100, 291, 97 }, { 256, 800, 253 },
+		      { 512, 800, 253 }, { 256, 4, 4 },    { 256, 257, 253 } };
+
+	static uint8_t jpeg[800];
+
+	for (unsigned i = 0; i < sizeof jpeg; i++)
+		jpeg[i] = (uint8_t)(i * 7 + i / 256);
+	connect_phone(secure);
+	bt_gatt_subscribe(CONN, h_screenshot, true);
+	for (unsigned i = 0; i < ARRAY_SIZE(cases); i++) {
+		unsigned size = cases[i].size;
+		unsigned pieces = (size + cases[i].piece - 1) / cases[i].piece;
+		att_mtu = cases[i].mtu;
+		notified = sent_len = longest = 0;
+		bt_gatt_screenshot_send(jpeg, size);
+
+		notify_error = BLE_HS_ENOMEM;
+		bt_gatt_poll();
+		notify_error = 0;
+		mbufs_free = SHOT_MSYS_RESERVE;
+		bt_gatt_poll();
+		CHECK(notified == 0 && bt_gatt_is_screenshot_busy());
+		mbufs_free = 32;
+
+		for (unsigned polls = 0; bt_gatt_is_screenshot_busy() && polls < 10; polls++) {
+			unsigned before = notified;
+			bt_gatt_poll();
+			CHECK(notified - before <= SHOT_PER_POLL);
+		}
+		CHECK(notified_handle == h_screenshot && !memcmp(sent, &size, 4));
+		CHECK(notified == 1 + pieces && sent_len == 4 + size);
+		CHECK(!memcmp(sent + 4, jpeg, size) && longest == cases[i].piece);
+	}
+	att_mtu = 256;
+	bt_gatt_disconnected();
 }
 
 static void test_disconnect(void)
 {
 	static const uint8_t jpeg[4000];
-	const struct ble_gap_sec_state secure = { .encrypted = 1, .authenticated = 1, .bonded = 1 };
 	struct ble_gatt_access_ctxt ctxt = { .op = BLE_GATT_ACCESS_OP_WRITE_CHR };
 	uint8_t command = 0;
 	connect_phone(secure);
@@ -186,6 +250,7 @@ int main(void)
 	CHECK(bt_gatt_init() == 0);
 	test_flags();
 	test_link();
+	test_screenshot();
 	test_disconnect();
 	if (failures)
 		return 1;
