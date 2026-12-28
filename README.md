@@ -129,6 +129,21 @@ adb shell mcu backup           # dump flash and info space into /mcu.*
 adb shell mcu shell            # interactive MCU console, ctrl-] to leave
 ```
 
+### Bluetooth
+
+`tools/ble.py` connects to a watch over Bluetooth LE while no phone is
+connected, and pairs with it the first time:
+
+```sh
+tools/ble.py shell                             # interactive console, ctrl-D to leave
+tools/ble.py --name swift exec status          # run one command on a specific watch
+tools/ble.py log                               # show the log
+tools/ble.py shot screen.jpg                   # save a screenshot
+tools/ble.py push build/apollo3/asteroid.bin /mcu.bin
+tools/ble.py pull /mcu-crash-0.txt
+tools/ble.py update build/qcom/asteroid.img    # send a boot image and flash it
+```
+
 ## Testing & development
 
 ```sh
