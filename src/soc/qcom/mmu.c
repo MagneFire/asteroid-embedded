@@ -14,6 +14,7 @@
  * persistent log's section is Linux's ramoops section instead, and that
  * is left out of the DRAM above it. */
 #include "asteroid.h"
+#include "soc/mmu.h"
 
 static void map_ram(uint32_t from, uint32_t to, uint32_t attr)
 {

@@ -32,6 +32,7 @@
 #include "ci_hs_type.h"
 
 #include "ci_hs_msm.h"
+#include "usb/usb.h"
 #include "config.h"
 
 // A controller wait lasts microseconds. It is bounded by time, not by a loop

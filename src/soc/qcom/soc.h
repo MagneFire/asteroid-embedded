@@ -226,6 +226,7 @@ int pmic_battery_status(void);
 int32_t pmic_battery_ua(void);
 int32_t pmic_battery_avg_ua(void);
 void pmic_iadc_trim(void);
+void pm660_gauge_command(const char *args, say_fn say);
 void pmic_charger_configure(void);
 /* soc is the state of charge the charger resumes by. */
 void pmic_charger_poll(uint32_t soc);

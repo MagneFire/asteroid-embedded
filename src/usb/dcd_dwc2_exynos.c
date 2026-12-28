@@ -3,6 +3,7 @@
 /* The PHY hands VBUS to the core; the B-valid override bits may be reserved here. */
 #define CFG_TUD_CONFIGURE_DWC2_DEFAULT { .bm_double_buffered = 0, .vbus_sensing = true }
 #include "asteroid.h"
+#include "usb/usb.h"
 #include "tusb_option.h"
 
 #undef CFG_TUD_MEM_DCACHE_ENABLE

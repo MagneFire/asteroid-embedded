@@ -8,6 +8,7 @@
 #include "sched.h"
 #include "storage/emmc.h"
 #include "storage/storage.h"
+#include "log.h"
 
 /* VADC channels (the block itself is below). */
 #define CHAN_USBIN      0

@@ -1,5 +1,7 @@
 /* What main does for this SoC. */
 #include "asteroid.h"
+#include "soc/mmu.h"
+#include "log.h"
 
 static int scm;
 

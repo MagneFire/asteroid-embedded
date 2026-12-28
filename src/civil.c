@@ -1,6 +1,7 @@
 /* Calendar date from seconds since the Unix epoch and back (proleptic
  * Gregorian, Howard Hinnant's days-from-civil and its inverse by era). */
 #include "asteroid.h"
+#include "civil.h"
 
 void civil_from_epoch(uint32_t secs, struct civil *c)
 {

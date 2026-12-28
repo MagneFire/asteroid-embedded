@@ -4,6 +4,10 @@
  * global software reset. Power-off is the PMIC's doing: a rising edge
  * on its watchdog input, a pin that is otherwise left unconnected. */
 #include "asteroid.h"
+#include "soc/mmu.h"
+#include "events.h"
+#include "log.h"
+#include "settings.h"
 
 #define BOOT_MODE(cmd) ((uint32_t)'B' << 24 | (uint32_t)'M' << 16 | (cmd))
 #define RST_DPLL3      BIT(2)

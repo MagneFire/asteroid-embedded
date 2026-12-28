@@ -10,6 +10,7 @@
 #include "display/display.h"
 #include "ui/ui.h"
 #include "input/touch.h"
+#include "log.h"
 
 int flash_erase_page(uint32_t addr)
 {

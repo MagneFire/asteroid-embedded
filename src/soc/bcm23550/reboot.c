@@ -4,6 +4,10 @@
  * is always written before one. The reset is the root reset manager's
  * chip reset, power-off the PMU's. */
 #include "asteroid.h"
+#include "soc/mmu.h"
+#include "events.h"
+#include "log.h"
+#include "settings.h"
 
 #define GICD_CTLR           GICD_BASE
 #define CHIP_SOFT_RSTN      (ROOT_RST_BASE + 0x04)

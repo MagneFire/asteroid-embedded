@@ -17,6 +17,7 @@
 #include "asteroid.h"
 #include "fitness.h"
 #include "hub.h"
+#include "settings.h"
 #include "steps.h"
 #include "storage/storage.h"
 

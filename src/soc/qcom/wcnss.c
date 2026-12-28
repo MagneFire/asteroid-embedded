@@ -13,6 +13,8 @@
 #include <stdarg.h>
 #include <string.h>
 #include "asteroid.h"
+#include "soc/mmu.h"
+#include "storage/firmware.h"
 #include "soc/qcom/mdt.h"
 #include "soc/qcom/smd.h"
 #include "soc/qcom/smem_find.h"

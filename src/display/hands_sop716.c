@@ -11,6 +11,7 @@
  * back. A failed write resets the controller, as the vendor does, which
  * keeps its time. */
 #include "asteroid.h"
+#include "civil.h"
 
 #define BUS    (board->hands_pins.i2c.bus)
 #define ADDR   (board->hands_pins.i2c.addr)

@@ -24,6 +24,14 @@ enum power_change {
 void power_init(const struct app_caps *caps);
 void power_activity(uint32_t now);
 void power_keep_awake(bool on);
+void power_request(bool sleep);
+/* A wake request, with the cause logged if it wakes the watch. The first
+ * request of a pass gives the cause. */
+void power_wake(const char *cause);
+/* Takes back a power_wake if this was its cause. */
+void power_wake_cancel(const char *cause);
+/* Asleep with the screen dark, shows the always-on face for a while. */
+void power_peek(const char *cause, bool light);
 void power_charger_plugged(uint32_t now);
 enum power_change power_update(uint32_t *now);
 bool power_awake(void);

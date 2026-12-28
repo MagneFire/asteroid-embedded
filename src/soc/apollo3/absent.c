@@ -4,12 +4,15 @@
  * (swdbox.c), and the USB calls of the main loop serve the link to the
  * application processor. */
 #include "asteroid.h"
+#include "storage/firmware.h"
 #include "storage/storage.h"
 #include "console/console.h"
 #include "screenshot/screenshot.h"
 #include "usb/adb.h"
+#include "usb/usb.h"
 #include "gpu/a3xx.h"
 #include "companion/companion.h"
+#include "soc/gauge_max17050.h"
 
 void usb_init(const char *serialno)
 {

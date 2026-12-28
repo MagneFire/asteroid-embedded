@@ -20,6 +20,7 @@
  * and started from reset again. */
 #include <string.h>
 #include "asteroid.h"
+#include "soc/mmu.h"
 #include "display.h"
 
 #define WIDTH  320

@@ -18,6 +18,8 @@
 #include "hub.h"
 #include "display/display.h"
 #include "storage/storage.h"
+#include "power_policy.h"
+#include "settings.h"
 #include "xpro_proto.h"
 
 #define PINS (board->hub_pins)

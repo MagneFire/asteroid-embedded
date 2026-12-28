@@ -8,6 +8,7 @@
 /* Sense VBUS from the STAT pads instead of writing reserved GOTGCTL[7:6]. */
 #define CFG_TUD_CONFIGURE_DWC2_DEFAULT { .bm_double_buffered = 0, .vbus_sensing = true }
 #include "asteroid.h"
+#include "usb/usb.h"
 #include "tusb_option.h"
 
 /* With it the driver brings the cache functions usb.c already has, and

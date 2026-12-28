@@ -3,6 +3,7 @@
 #include "display/display.h"
 #include "storage/storage.h"
 #include "console.h"
+#include "log.h"
 
 static void cmd_status(const char *args)
 {

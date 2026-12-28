@@ -12,6 +12,7 @@
 #include "asteroid.h"
 #include "soc/max17050.h"
 #include "soc/charge_policy.h"
+#include "soc/gauge_max17050.h"
 
 #define POLL_MS      10000
 #define WARM         450

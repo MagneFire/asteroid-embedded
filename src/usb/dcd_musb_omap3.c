@@ -3,6 +3,7 @@
  * knows, so that header is kept out and its part is given here. The
  * controller's FIFO memory is 16 KiB, shared out as endpoints open. */
 #include "asteroid.h"
+#include "usb/usb.h"
 #include "tusb_option.h"
 
 #define TUSB_MUSB_TI_H_

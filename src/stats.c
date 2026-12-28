@@ -3,6 +3,7 @@
  * build has ASLEEP_STATS. A build-time TEST hangs or faults here on
  * purpose to exercise the crash path. */
 #include "asteroid.h"
+#include "usb/usb.h"
 #include "display/display.h"
 #include "input/touch.h"
 #include "frame.h"

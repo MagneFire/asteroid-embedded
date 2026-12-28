@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "asteroid.h"
+#include "soc/mmu.h"
 #include "board/board.h"
 #include "gpu/adreno.h"
 #include "gpu/paint.c"

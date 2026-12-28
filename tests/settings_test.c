@@ -6,6 +6,7 @@
 #include "asteroid.h"
 #include "check.h"
 #include "storage/storage.h"
+#include "settings.h"
 
 static const struct board plain;
 const struct board *board = &plain;

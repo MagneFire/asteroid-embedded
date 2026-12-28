@@ -21,6 +21,9 @@
 #include "sensors/lsm6dso.h"
 #include "sensors/service.h"
 #include "sensors/tsl258x.h"
+#include "events.h"
+#include "log.h"
+#include "power.h"
 #include "sched.h"
 #include "check.h"
 

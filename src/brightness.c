@@ -4,6 +4,7 @@
 #include "sensors/auto_brightness.h"
 #include "brightness.h"
 #include "power.h"
+#include "settings.h"
 
 /* The read interval, the sensor's integration time and mce's fade time. */
 #define LIGHT_READ_MS      250

@@ -1,5 +1,7 @@
 #include "asteroid.h"
 #include "hrlog.h"
+#include "power_policy.h"
+#include "settings.h"
 #include "sensors/hub.h"
 #include "sensors/service.h"
 

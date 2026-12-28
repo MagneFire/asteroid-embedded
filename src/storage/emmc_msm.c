@@ -8,6 +8,7 @@
  * buffer, one descriptor per command. */
 #include <string.h>
 #include "asteroid.h"
+#include "soc/mmu.h"
 #include "emmc_host.h"
 
 #define GCC_GPLL0_STATUS    GCC(chip->gpll0_status)

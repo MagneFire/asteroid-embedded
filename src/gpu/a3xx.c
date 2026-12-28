@@ -15,6 +15,7 @@
  * wakes the CPU out of WFI while it waits for the GPU. */
 #include <string.h>
 #include "asteroid.h"
+#include "storage/firmware.h"
 #include "adreno.h"
 #include "a3xx_ring.h"
 

@@ -10,6 +10,8 @@
 #include <string.h>
 #include "asteroid.h"
 #include "storage/storage.h"
+#include "events.h"
+#include "log.h"
 
 #define KV_EVENTS  "events"
 #define EVENTS_MAX 800u

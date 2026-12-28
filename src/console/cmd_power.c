@@ -4,6 +4,7 @@
 #include "ui/rotation.h"
 #include "power.h"
 #include "console.h"
+#include "settings.h"
 
 static void cmd_sleep(const char *args)
 {

@@ -5,6 +5,8 @@
 #include <stdio.h>
 #include <string.h>
 #include "storage/storage.h"
+#include "events.h"
+#include "log.h"
 #include "soc/apollo3/faultkeep.c"
 #include "events.c"
 #include "check.h"

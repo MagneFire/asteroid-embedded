@@ -9,6 +9,7 @@
 #include <string.h>
 #include <sys/types.h>
 #include <sys/wait.h>
+#include "soc/mmu.h"
 #include "gpu/a3xx.h"
 #include "gpu/soft.h"
 #include "gpu/sgx.h"

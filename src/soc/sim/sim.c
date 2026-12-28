@@ -5,8 +5,11 @@
 #include <sys/stat.h>
 #include <time.h>
 #include "asteroid.h"
+#include "soc/mmu.h"
 #include "console/console.h"
+#include "log.h"
 #include "sched.h"
+#include "settings.h"
 #include "sim.h"
 
 uint8_t *sim_ramoops;

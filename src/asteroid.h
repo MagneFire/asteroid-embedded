@@ -9,7 +9,6 @@ typedef void (*say_fn)(const char *fmt, ...) __attribute__((format(printf, 1, 2)
 
 #include "soc.h"
 #include "board/board.h"
-#include "ui/codes.h"
 
 #define BIT(n)        (1u << (n))
 #define ARRAY_SIZE(a) (sizeof(a) / sizeof((a)[0]))
@@ -89,14 +88,6 @@ const char *fmt_decidegrees(int decidegrees);
 unsigned long strtoul(const char *text, char **end, int base);
 
 /* soc */
-void mmu_init(void);
-/* Adds a range to the map, in whole megabytes; soc_memory_map lists the
- * SoC's ranges with it. */
-void mmu_map(uint32_t from, uint32_t to, uint32_t attr);
-void mmu_map_to(uint32_t from, uint32_t to, uint32_t phys, uint32_t attr);
-void mmu_unmap(uint32_t from, uint32_t to);
-/* mmu_map_to with the MMU already on. */
-void mmu_map_now(uint32_t from, uint32_t to, uint32_t phys, uint32_t attr);
 /* How far above the firmware's addresses DRAM really is. Whatever hands
  * a buffer to hardware gives it dma_addr. */
 extern uint32_t phys_offset;
@@ -111,11 +102,6 @@ static inline void *dma_ptr(uint32_t addr)
 	return (void *)(uintptr_t)(addr - phys_offset);
 }
 
-void soc_memory_map(void);
-#define MMU_RAM          0x1c0eu /* cached */
-#define MMU_RAM_UNCACHED 0x1c02u
-#define MMU_READONLY     0x8416u /* device: never read ahead, written or run */
-#define MMU_DEVICE       0x0c16u
 void cpu_clock_init(void);
 void cpu_clock_log(void);
 
@@ -130,33 +116,6 @@ void cpu_clock_set_idle(bool enabled);
 bool cpu_clock_is_slow(void);
 void cpu_clock_park(void);
 void cpu_clock_unpark(void);
-void power_request(bool sleep);
-/* A wake request, with the cause logged if it wakes the watch. The first
- * request of a pass gives the cause. */
-void power_wake(const char *cause);
-/* Takes back a power_wake if this was its cause. */
-void power_wake_cancel(const char *cause);
-/* Asleep with the screen dark, shows the always-on face for a while. */
-void power_peek(const char *cause, bool light);
-
-enum tilt_mode {
-	TILT_OFF,
-	TILT_WAKE,
-	TILT_FACE,
-	TILT_LIGHT
-};
-
-/* The daily step goal is set in units of STEP_GOAL_UNIT steps. */
-#define STEP_GOAL_UNIT 500
-#define STEP_GOAL_MAX  40
-int setting_get(enum setting setting);
-void setting_set(enum setting setting, int value);
-void settings_flush(void);        /* write changed settings to the store now */
-void settings_save(void);         /* the same, but a failing store gets a rest */
-void settings_forget(void);       /* drop the changes not written yet */
-void settings_poll(uint32_t now); /* write them once they have been quiet for a while */
-const char *setting_name(enum setting setting);
-void settings_changed(void);
 
 /* The SoC's sleep states: set up, then each idle pass waits for an
  * interrupt in the deepest state the caller allows. A wake pin is a
@@ -185,10 +144,6 @@ void wake_pin_falling(unsigned pin, bool on);
 /* Whether the touch line ends a deep sleep. */
 void wake_pin_touch(bool on);
 void cpu_idle_stats(uint32_t *collapses, uint32_t *cluster_collapses, uint32_t *bailouts);
-void dcache_clean_range(const void *addr, uint32_t size);
-void dcache_invalidate_range(const void *addr, uint32_t size);
-void dcache_clean_invalidate_range(const void *addr, uint32_t size);
-void dcache_clean_invalidate_all(void);
 void irq_ctrl_init(void);
 void irq_attach(unsigned id, void (*fn)(void));
 void irq_set_edge(unsigned id);
@@ -333,7 +288,6 @@ void wdt_feed(void);
 uint8_t pmic_read(uint32_t addr);
 void pmic_write(uint32_t addr, uint8_t val);
 void power_off_arm(void);
-const char *boot_reason(void);
 bool power_key_is_down(void);
 /* Which key that is on a watch with more than one, else NULL. */
 const char *power_key_name(void);
@@ -369,20 +323,6 @@ int32_t batt_avg_ua(void);
 bool batt_has_current_age(void);
 uint32_t batt_ua_age_ms(void);
 const char *batt_status(void);
-bool gauge_model_load(void);
-void pm660_gauge_command(const char *args, say_fn say);
-/* The MAX17050 gauge on its own, for a watch whose PMIC charges the cell:
- * found and its model checked, then looked at again by update. */
-bool max17050_probe(void);
-void max17050_update(void);
-void max17050_host_temp(int decidegrees);
-uint32_t max17050_soc(void);
-uint32_t max17050_cell_mv(void);
-int32_t max17050_cell_ua(void);
-int32_t max17050_cell_avg_ua(void);
-uint16_t max17050_last_status(void);
-unsigned max17050_errors(void);
-void max17050_charge_log(bool asleep);
 /* The watch's light sensor (board->light): light_finish gives the lux
  * since light_start, or -1 without a reading. */
 void light_init(void);
@@ -439,78 +379,11 @@ void reboot_reason_fastboot(void);
  * memory dump mode; < 0 where the SoC has none. A reboot clears it. */
 int soc_dload_mode(bool on);
 
-/* log (persistent RAM, survives a warm reset) */
-void log_init(void);
+/* log (see log.h) */
 void log_printf(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 void log_puts(const char *text);
-void log_record(const char *text);
-void log_export(volatile uint8_t *region, const struct ramoops_layout *layout);
-const char *log_previous_record(void);
-#define BOOT_STAGE(s) \
-	((uint32_t)(s)[0] | (uint32_t)(s)[1] << 8 | (uint32_t)(s)[2] << 16 | (uint32_t)(s)[3] << 24)
-void boot_stage(uint32_t tag);
-const char *boot_previous_stage(void);
-bool boot_previous_ran(void);
-bool log_ring_lost(void);
-uint32_t log_previous_end(void);
-/* Boot and charger history in the kv store (events.c). */
-void events_poll(uint32_t now);
-void events_append(char *buf, unsigned cap, const char *line);
-/* The history as loaded and noted since, empty before the store is read. */
-const char *events_text(void);
-/* A line of it for a fault kept for the next boot: "<time> fault ...". */
-bool events_fault(const char *line);
-void events_note(const char *what);
-/* Before a reset the watch does itself. */
-void events_flush(void);
-uint32_t events_next_ms(uint32_t now);
-void log_set_sink(void (*fn)(const char *text, size_t len));
-void log_grep(const char *pat, unsigned lines, void (*out)(const char *text, size_t len, void *ctx),
-	      void *ctx);
-uint32_t log_end(void);
-uint32_t log_lines_from(unsigned lines);
-size_t log_read(uint32_t *pos, uint32_t end, char *buf, size_t max);
-
-/* display (see display/display.h) */
-void fbcon_puts(const char *text);
-void fbcon_fault(const char *text);
-void fbcon_printf(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
-
-/* usb */
-void usb_init(const char *serialno);
-void usb_cable(bool present);
-void usb_retry_soon(void);
-uint32_t usb_next_ms(void);
-bool dcd_stuck(void);
-void usb_pass(void);
-void usb_poll(void);
-bool usb_connected(void);
-/* A computer is on the cable, not just a charger. */
-bool usb_has_host(void);
-bool usb_resting(void);
-/* Each pass, right before the wait that asks usb_busy. */
-void usb_stall_poll(void);
-bool usb_busy(void);
-void usb_stats(uint32_t *rx, uint32_t *tx);
 
 #define SECS_PER_DAY 86400u
-
-struct civil {
-	uint32_t year, month, day, weekday, hour, minute, second;
-};
-
-void civil_from_epoch(uint32_t secs, struct civil *civil);
-uint32_t epoch_from_civil(const struct civil *civil);
-
-/* vendor firmware from the system partition */
-const void *firmware_get(const char *name, uint32_t *size);
-/* Part of a file of that partition by its path: the bytes read, or
- * negative. */
-int firmware_read(const char *path, uint32_t off, void *buf, uint32_t len)
-	__attribute__((warn_unused_result));
-/* The same from a file on another partition, NULL for the firmware's. */
-int firmware_read_from(const char *part, const char *path, uint32_t off, void *buf, uint32_t len)
-	__attribute__((warn_unused_result));
 
 extern const char build_id[];
 #endif

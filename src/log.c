@@ -7,6 +7,7 @@
 #include <string.h>
 #include "asteroid.h"
 #include "lib/ramoops.h"
+#include "log.h"
 
 #define SIG 0x43474244u /* "DBGC" */
 

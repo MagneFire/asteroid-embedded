@@ -33,6 +33,7 @@
 #include "lib/crc32.h"
 #include "lib/inflate.h"
 #include "storage/emmc.h"
+#include "storage/firmware.h"
 
 #define BUS      (board->hub_pins.i2c.bus)
 #define ADDR     (board->hub_pins.i2c.addr)

@@ -14,6 +14,7 @@
 #include "services/gatt/ble_svc_gatt.h"
 #include "mbedtls/memory_buffer_alloc.h"
 #include "bt.h"
+#include "events.h"
 
 #define BATTERY_CHECK_MS 60000
 /* Advertising that failed to start is tried again, at longer waits. */

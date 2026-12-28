@@ -5,6 +5,7 @@
  * writes alone take a half period. Waits feed the watchdog and run USB
  * at least every 20 ms. */
 #include "asteroid.h"
+#include "usb/usb.h"
 #include "swd_phy.h"
 
 #define CFG_OE     BIT(9)

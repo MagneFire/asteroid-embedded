@@ -1,5 +1,7 @@
 /* What main does for this SoC, and its memory map. */
 #include "asteroid.h"
+#include "soc/mmu.h"
+#include "log.h"
 
 #define GPIO_WLAN_REG_ON 3
 #define PAD_MMC1CK       0x138

@@ -6,12 +6,15 @@
 #include "asteroid.h"
 #include "bt/bt.h"
 #include "stubs.h"
+#include "log.h"
 #include "power.h"
+#include "settings.h"
 #include "storage/storage.h"
 #include "ui/ui.h"
 #include "display/display.h"
 #include "gpu/draw.h"
 #include "console/console.h"
+#include "soc/gauge_max17050.h"
 
 const char build_id[] = "hosttest";
 static const struct board host_board = { .name = "host", .compatible = "host" };

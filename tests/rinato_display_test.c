@@ -1,5 +1,6 @@
 /* rinato's panel: no wakeup or timeout is lost, and the brightness changes between two scans. */
 #include <string.h>
+#include "soc/mmu.h"
 #include "check.h"
 
 static void core_rests(void);

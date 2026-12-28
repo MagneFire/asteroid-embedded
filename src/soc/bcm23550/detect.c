@@ -5,6 +5,7 @@
 #include <string.h>
 #include "asteroid.h"
 #include "lib/fdt.h"
+#include "log.h"
 
 #define ROOT_RSTSTS (ROOT_RST_BASE + 0x18)
 #define COMPATIBLE  "bcm,java"

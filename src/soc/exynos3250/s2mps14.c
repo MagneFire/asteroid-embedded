@@ -1,4 +1,5 @@
 #include "asteroid.h"
+#include "civil.h"
 #include "sched.h"
 #include "s2mps14_rtc.h"
 #include "soc/max77836.h"

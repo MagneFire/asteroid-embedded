@@ -2,6 +2,7 @@
 #include <string.h>
 #include "asteroid.h"
 #include "lib/crc32.h"
+#include "log.h"
 #include "storage.h"
 
 #define CRASH_KEEP  2u

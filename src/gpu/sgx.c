@@ -6,6 +6,7 @@
  * kick. */
 #include <string.h>
 #include "asteroid.h"
+#include "storage/firmware.h"
 #include "lib/crc32.h"
 #include "sgx.h"
 #include "sgx_image.h"

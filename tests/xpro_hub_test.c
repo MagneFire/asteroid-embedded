@@ -8,6 +8,8 @@
 #include "sensors/xpro_proto.h"
 #include "display/display.h"
 #include "storage/storage.h"
+#include "power_policy.h"
+#include "settings.h"
 #include "check.h"
 
 #define WAKE_MCU   49

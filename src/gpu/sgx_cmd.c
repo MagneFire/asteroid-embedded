@@ -1,5 +1,6 @@
 #include <string.h>
 #include "asteroid.h"
+#include "soc/mmu.h"
 #include "frame.h"
 #include "display/display.h"
 #include "gpu/sgx.h"

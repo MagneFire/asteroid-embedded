@@ -5,10 +5,12 @@
  * payload is its own transfer in both directions. */
 #include <string.h>
 #include "asteroid.h"
+#include "soc/mmu.h"
 #include "tusb.h"
 #include "device/dcd.h"
 #include "device/usbd_pvt.h"
 #include "usb/adb.h"
+#include "usb/usb.h"
 #include "usb/usb_port.h"
 #include "console/console.h"
 #include "config.h"

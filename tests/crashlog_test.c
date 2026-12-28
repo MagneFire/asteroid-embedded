@@ -8,6 +8,7 @@
 #include <sys/wait.h>
 #include "asteroid.h"
 #include "storage/storage.h"
+#include "log.h"
 #include "check.h"
 
 static uint8_t *ram;

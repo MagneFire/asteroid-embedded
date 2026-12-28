@@ -1,6 +1,8 @@
 #include "asteroid.h"
 #include "soc/max77836.h"
+#include "soc/mmu.h"
 #include "config.h"
+#include "log.h"
 
 void soc_memory_map(void)
 {

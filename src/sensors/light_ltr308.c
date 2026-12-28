@@ -1,4 +1,5 @@
 #include "asteroid.h"
+#include "storage/firmware.h"
 #include "sensors/ltr308.h"
 
 #define BUS    (board->light_pins.i2c.bus)

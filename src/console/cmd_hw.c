@@ -1,6 +1,7 @@
 #include <string.h>
 #include "asteroid.h"
 #include "console.h"
+#include "soc/gauge_max17050.h"
 
 #ifndef SOC_SIM
 static void cmd_mem(const char *args)

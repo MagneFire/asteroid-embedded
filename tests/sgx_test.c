@@ -12,6 +12,7 @@
 #include <string.h>
 #include <sys/types.h>
 #include <sys/wait.h>
+#include "storage/firmware.h"
 #include "gpu/sgx.h"
 #include "gpu/sgx_image.h"
 #include "check.h"

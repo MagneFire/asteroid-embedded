@@ -3,6 +3,8 @@
  * boot, then the chip is warm-reset. Before that the fault stays on the
  * screen for a while, for a watch whose USB is not up. */
 #include "asteroid.h"
+#include "display/display.h"
+#include "log.h"
 
 #define SHOW_MS 15000
 

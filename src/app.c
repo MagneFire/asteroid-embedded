@@ -3,6 +3,7 @@
  * sleep or wake. */
 #include <string.h>
 #include "asteroid.h"
+#include "usb/usb.h"
 #include "display/display.h"
 #include "input/touch.h"
 #include "ui/ui.h"
@@ -33,7 +34,10 @@
 #include "stats.h"
 #include "actions.h"
 #include "app.h"
+#include "civil.h"
+#include "events.h"
 #include "handpose.h"
+#include "settings.h"
 #include "input/crown_steps.h"
 #include "config.h"
 

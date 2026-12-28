@@ -5,6 +5,8 @@
 #include <string.h>
 #include "asteroid.h"
 #include "storage/storage.h"
+#include "events.h"
+#include "log.h"
 #include "check.h"
 
 static int store_state; /* -1: no store, 0: empty, 1: has value */

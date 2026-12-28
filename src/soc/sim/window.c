@@ -2,6 +2,7 @@
 #include <SDL3/SDL.h>
 #include "asteroid.h"
 #include "input/touch.h"
+#include "settings.h"
 #include "sim.h"
 
 extern bool sim_motor_on;

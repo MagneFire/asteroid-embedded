@@ -4,6 +4,7 @@
 #include <stddef.h>
 #include <string.h>
 #include "asteroid.h"
+#include "soc/mmu.h"
 #include "config.h"
 
 #define SCM_CLASS_REGISTER (0x2 << 8)

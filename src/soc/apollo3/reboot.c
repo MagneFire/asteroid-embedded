@@ -8,6 +8,9 @@
 #include "bt/bt.h"
 #include "companion/companion.h"
 #include "display/display.h"
+#include "events.h"
+#include "log.h"
+#include "settings.h"
 
 #define SWPOI_KEY 0x1bu
 

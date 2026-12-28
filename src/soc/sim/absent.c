@@ -4,6 +4,7 @@
 #include "gpu/draw.h"
 #include "screenshot/screenshot.h"
 #include "sim.h"
+#include "soc/gauge_max17050.h"
 
 const struct battery_driver battery_max17050;
 const struct gauge_driver gauge_max17050;

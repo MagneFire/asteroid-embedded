@@ -29,6 +29,7 @@
  * failure the GPU is halted and the CPU paints until sgx paint gpu. */
 #include <string.h>
 #include "asteroid.h"
+#include "soc/mmu.h"
 #include "gpu/a3xx.h"
 #include "gpu/paint.h"
 #include "gpu/soft.h"

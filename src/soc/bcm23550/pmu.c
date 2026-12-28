@@ -1,6 +1,7 @@
 /* BCM59054 on the power manager's shared PMU I2C sequencer. */
 #include <string.h>
 #include "asteroid.h"
+#include "civil.h"
 
 #define PWR_PC           (PWRMGR_BASE + 0x4028)
 #define PWR_IRQ_STATUS   (PWRMGR_BASE + 0x40a0)

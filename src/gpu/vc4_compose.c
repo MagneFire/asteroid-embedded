@@ -8,6 +8,7 @@
  * the next boot. Textures are read as the CPU left them in memory, cleaned out of its cache. */
 #include <string.h>
 #include "asteroid.h"
+#include "soc/mmu.h"
 #include "gpu/a3xx.h"
 #include "gpu/soft.h"
 #include "gpu/paint.h"

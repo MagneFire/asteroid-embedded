@@ -9,6 +9,7 @@
  * the panel keeps showing the bootloader's splash until then. */
 #include <string.h>
 #include "asteroid.h"
+#include "soc/mmu.h"
 #include "display.h"
 #include "mdp3.h"
 

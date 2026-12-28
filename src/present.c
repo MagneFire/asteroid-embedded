@@ -15,11 +15,13 @@
 #include "calc.h"
 #include "game.h"
 #include "agenda.h"
+#include "civil.h"
 #include "workout.h"
 #include "hrlog.h"
 #include "power.h"
 #include "power_policy.h"
 #include "present.h"
+#include "settings.h"
 
 static bool have_ui, have_haptics, have_hub;
 static int32_t passkey = -1;

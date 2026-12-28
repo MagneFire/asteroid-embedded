@@ -2,6 +2,7 @@
  * only, HOST_WAKE only keeps the host awake. */
 #include <string.h>
 #include "asteroid.h"
+#include "storage/firmware.h"
 #include "bt/bt.h"
 #include "sched.h"
 #include "check.h"

@@ -14,6 +14,7 @@
 #include "nimble/nimble_npl_os_log.h"
 #include "mbedtls/platform.h"
 #include "bt.h"
+#include "log.h"
 
 static struct ble_npl_callout *callouts;
 static void (*wait_fn)(void);

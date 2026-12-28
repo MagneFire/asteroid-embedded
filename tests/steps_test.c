@@ -9,6 +9,7 @@
 #include "sensors/hub.h"
 #include "sensors/steps.h"
 #include "fitness.h"
+#include "settings.h"
 #include "check.h"
 
 static struct {

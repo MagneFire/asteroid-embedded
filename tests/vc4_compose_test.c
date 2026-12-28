@@ -1,6 +1,7 @@
 /* The tetra's drawing calls (vc4_compose.c) over the fake V3D: frames drawn by the V3D against
  * what soft.c draws, the frames the V3D refuses or fails drawn by the CPU from the calls kept,
  * the V3D going off for good after a failure, and sleep. */
+#include "soc/mmu.h"
 #include "vc4_fake.h"
 #include "gpu/vc4_compose.c"
 

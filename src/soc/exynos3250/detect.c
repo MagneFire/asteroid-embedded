@@ -2,6 +2,7 @@
 #include "asteroid.h"
 #include "board_rev.h"
 #include "soc/max77836.h"
+#include "log.h"
 
 const struct board *board = &board_rinato;
 const char *board_detected_by = "nothing, assumed";

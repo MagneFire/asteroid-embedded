@@ -4,6 +4,7 @@
 #include <sys/socket.h>
 #include "asteroid.h"
 #include "usb/adb.h"
+#include "usb/usb.h"
 #include "sim.h"
 
 static int listener = -1, conn = -1;

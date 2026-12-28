@@ -10,6 +10,7 @@
 #include "sensors/hub.h"
 #include "host/ble_hs.h"
 #include "bt.h"
+#include "civil.h"
 #include "notify/notify.h"
 #include "media/media.h"
 #include "weather/weather.h"

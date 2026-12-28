@@ -2,6 +2,7 @@
  * lists its DRAM and its peripherals (soc_memory_map); everything else
  * is unmapped, so a wild pointer aborts instead of corrupting. */
 #include "asteroid.h"
+#include "soc/mmu.h"
 
 extern uint32_t __mmu_l1[];
 

@@ -2,6 +2,7 @@
  * with the UI's panels over it. */
 #include <string.h>
 #include "asteroid.h"
+#include "soc/mmu.h"
 #include "app.h"
 #include "display/display.h"
 #include "gpu/a3xx.h"

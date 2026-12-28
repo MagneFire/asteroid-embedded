@@ -4,6 +4,7 @@
 #include <string.h>
 #include "asteroid.h"
 #include "lib/fdt.h"
+#include "log.h"
 
 const struct board *board = &board_minnow;
 const char *board_detected_by = "nothing, assumed";

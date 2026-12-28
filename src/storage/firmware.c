@@ -7,6 +7,7 @@
  * buffers are large. */
 #include <string.h>
 #include "asteroid.h"
+#include "storage/firmware.h"
 #include "storage.h"
 #include "squashfs.h"
 #include "fat.h"

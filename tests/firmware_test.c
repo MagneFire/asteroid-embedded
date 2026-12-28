@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "storage/firmware.c"
+#include "storage/firmware.h"
 #include "check.h"
 
 enum fake_kind {

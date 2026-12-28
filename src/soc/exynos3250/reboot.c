@@ -1,7 +1,11 @@
 /* With a charger in, S-Boot starts its charging mode unless INFORM2 has its magic. */
 #include "asteroid.h"
+#include "soc/mmu.h"
 #include "sensors/hub.h"
 #include "sensors/steps.h"
+#include "events.h"
+#include "log.h"
+#include "settings.h"
 
 #define GICD_CTLR GICD_BASE
 

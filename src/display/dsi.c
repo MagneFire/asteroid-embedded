@@ -6,6 +6,7 @@
  * one, 0x39 a long write; flag 0x80 marks the last packet. */
 #include <string.h>
 #include "asteroid.h"
+#include "soc/mmu.h"
 #include "display.h"
 
 #define DMA_CTRL_LP BIT(26)

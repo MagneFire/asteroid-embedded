@@ -13,6 +13,13 @@
 #define LOW_BATTERY_PCT 15
 #define LOW_BATTERY_END 20
 
+enum tilt_mode {
+	TILT_OFF,
+	TILT_WAKE,
+	TILT_FACE,
+	TILT_LIGHT
+};
+
 struct nightstand {
 	bool was_usb, lost;
 	uint32_t lost_t;

@@ -1,4 +1,5 @@
 #include "asteroid.h"
+#include "civil.h"
 #include "s2mps14_rtc.h"
 
 #define HOUR_PM BIT(6)

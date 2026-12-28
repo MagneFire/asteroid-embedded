@@ -12,6 +12,7 @@
  * same submission first waits for the GPU to go idle. */
 #include <string.h>
 #include "asteroid.h"
+#include "soc/mmu.h"
 #include "adreno.h"
 #include "a3xx_ring.h"
 #include "draw.h"

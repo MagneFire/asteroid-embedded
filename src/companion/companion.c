@@ -20,6 +20,8 @@
 #include "storage/storage.h"
 #include "power.h"
 #include "actions.h"
+#include "events.h"
+#include "log.h"
 #include "ui/ui.h"
 #include "companion/companion.h"
 #include "companion/link.h"

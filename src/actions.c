@@ -9,6 +9,8 @@
 #include "storage/storage.h"
 #include "sched.h"
 #include "actions.h"
+#include "civil.h"
+#include "settings.h"
 
 /* Starting the radio holds up the main loop for a while, and the face
  * comes first. The integrated core's start goes on for up to half a

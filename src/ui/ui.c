@@ -3,6 +3,7 @@
 #include <string.h>
 #include "asteroid.h"
 #include "ui/ui.h"
+#include "log.h"
 
 __attribute__((weak)) void ui_panic(const char *msg, size_t len)
 {

@@ -1,5 +1,6 @@
 #include <string.h>
 #include "asteroid.h"
+#include "ui/codes.h"
 #include "actions.h"
 #include "audio/speaker.h"
 #include "sensors/hub.h"

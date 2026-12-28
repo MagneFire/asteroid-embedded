@@ -11,6 +11,7 @@
 #include "asteroid.h"
 #include "lib/crc32.h"
 #include "storage/storage.h"
+#include "events.h"
 
 #define REC_MAGIC      0x31544c46u /* "FLT1" */
 #define REC_WORDS      16u

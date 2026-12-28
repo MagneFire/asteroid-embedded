@@ -5,7 +5,11 @@
  * clears. If PS_HOLD does not take the chip down, the watchdog bite is
  * the second attempt. */
 #include "asteroid.h"
+#include "soc/mmu.h"
 #include "sensors/hub.h"
+#include "events.h"
+#include "log.h"
+#include "settings.h"
 
 void dload_clear(void)
 {

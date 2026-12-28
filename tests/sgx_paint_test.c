@@ -13,6 +13,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "soc/mmu.h"
 #include "gpu/a3xx.h"
 #include "gpu/paint.h"
 #include "gpu/soft.h"

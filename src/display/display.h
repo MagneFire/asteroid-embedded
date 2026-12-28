@@ -76,6 +76,9 @@ extern bool display_panel_kept;
 void fbcon_init(void);
 void fbcon_draw(uint32_t *buf);
 void fbcon_set_overlay(bool on);
+void fbcon_puts(const char *text);
+void fbcon_fault(const char *text);
+void fbcon_printf(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 
 void flatmesh_render(uint32_t *buf, uint32_t t_ms);
 /* The mesh, and a frame-filling quad in front of it on a square panel. */

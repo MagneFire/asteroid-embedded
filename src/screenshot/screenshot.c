@@ -5,6 +5,7 @@
  * layer, which sends it on 6002 the way asteroid-btsyncd does. */
 #include <string.h>
 #include "asteroid.h"
+#include "soc/mmu.h"
 #include "display/display.h"
 #include "bt/bt.h"
 #include "jpeg.h"

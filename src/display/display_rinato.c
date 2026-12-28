@@ -1,6 +1,7 @@
 /* rinato's S6E63J0X03 AMOLED in command mode, behind FIMD and the DSI master. */
 #include <string.h>
 #include "asteroid.h"
+#include "soc/mmu.h"
 #include "display.h"
 #include "s6e63j0x03.h"
 #include "soc/exynos3250/dsim.h"

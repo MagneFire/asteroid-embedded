@@ -15,6 +15,8 @@
 #include "storage/storage.h"
 #include "sched.h"
 #include "actions.h"
+#include "civil.h"
+#include "settings.h"
 #include "check.h"
 
 static int values[SETTINGS];

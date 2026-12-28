@@ -11,6 +11,8 @@
  * indicator by up to two and four fin widths. */
 #include <string.h>
 #include "asteroid.h"
+#include "soc/mmu.h"
+#include "usb/usb.h"
 #include "app.h"
 #include "console/console.h"
 #include "frame.h"
@@ -23,10 +25,12 @@
 #include "sensors/hub.h"
 #include "brightness.h"
 #include "screenshot/screenshot.h"
+#include "civil.h"
 #include "clockapps.h"
 #include "workout.h"
 #include "power.h"
 #include "sched.h"
+#include "settings.h"
 
 /* How long the hub's own display takes to show after ambient mode is
  * set, as seen on catfish. */

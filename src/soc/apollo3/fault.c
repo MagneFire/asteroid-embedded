@@ -4,6 +4,7 @@
  * one the boot loader leaves. */
 #include "asteroid.h"
 #include "ui/ui.h"
+#include "log.h"
 
 #define AP_WAIT_MS 2000
 

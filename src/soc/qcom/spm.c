@@ -4,6 +4,7 @@
  * can turn off the crystal and lower the rails. The sequences are the
  * vendor's. */
 #include "asteroid.h"
+#include "soc/mmu.h"
 #include "sched.h"
 
 #define QTMR_CNTP_CVAL_LO (QTMR_FRAME0 + 0x20)

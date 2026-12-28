@@ -3,6 +3,8 @@
 #include <stddef.h>
 #include <string.h>
 #include "asteroid.h"
+#include "soc/mmu.h"
+#include "usb/usb.h"
 #include "display/display.h"
 #include "input/touch.h"
 #include "console/console.h"
@@ -21,6 +23,8 @@
 #include "frame.h"
 #include "stats.h"
 #include "app.h"
+#include "events.h"
+#include "log.h"
 #include "sched.h"
 #include "present.h"
 #include "config.h"

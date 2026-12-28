@@ -19,6 +19,7 @@
 #include "present.h"
 #include "soc/max17050.h"
 #include "soc/charge_policy.h"
+#include "soc/gauge_max17050.h"
 
 #define BUS              (board->gauge.i2c.bus)
 #define ADDR             (board->gauge.i2c.addr)

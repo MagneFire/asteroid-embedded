@@ -17,6 +17,7 @@
 #include "nanohub_proto.h"
 #include "compass.h"
 #include "fusion.h"
+#include "settings.h"
 
 #define PINS           (board->hub_pins)
 #define WRITE_PAD      269
