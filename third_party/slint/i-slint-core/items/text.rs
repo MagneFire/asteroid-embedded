@@ -971,7 +971,7 @@ fn single_line_height(
     self_rc: &ItemRc,
 ) -> Option<Coord> {
     match text.text() {
-        PlainOrStyledText::Plain(s) if !s.contains('\n') => {
+        PlainOrStyledText::Plain(s) if !s.as_bytes().contains(&b'\n') => {
             let font_request = text.font_request(self_rc);
             let line_height =
                 window_adapter.renderer().text_line_height(font_request, text.line_height_factor());
