@@ -215,7 +215,8 @@ struct PartialRendererCache {
     /// [`PartialRenderer::compute_dirty_regions`]. Nested trees have their own entry.
     /// When a tree is destroyed, this is the region that needs to be repainted
     /// (see [`PartialRenderingState::free_graphics_resources`]).
-    tree_screen_rects: alloc::collections::BTreeMap<usize, LogicalRect>,
+    /// Sorted by the key.
+    tree_screen_rects: alloc::vec::Vec<(usize, LogicalRect)>,
 }
 
 impl Default for PartialRendererCache {
@@ -244,6 +245,11 @@ impl PartialRendererCache {
     /// Removes the cached graphics data at the given index.
     pub fn remove(&mut self, index: usize) -> PartialRenderingCachedData {
         self.slab.remove(index)
+    }
+
+    /// The index of the tree's entry in `tree_screen_rects`, or where to insert it.
+    fn find_tree(&self, tree_key: usize) -> Result<usize, usize> {
+        self.tree_screen_rects.binary_search_by_key(&tree_key, |entry| entry.0)
     }
 
     /// Removes all entries from the cache and increases the cache's generation count, so
@@ -539,14 +545,21 @@ impl<'a, T: ItemRenderer + ItemRendererFeatures> PartialRenderer<'a, T> {
                 let tree_key = vtable::VRef::as_ptr(crate::item_tree::ItemTreeRc::borrow(component))
                     .as_ptr() as usize;
                 if index == 0
-                    && let Some(acc) = cache.tree_screen_rects.get_mut(&tree_key)
+                    && let Ok(tree) = cache.find_tree(tree_key)
                 {
                     // Entering the tree: rebuild its screen region from this pass's visits.
-                    *acc = LogicalRect::default();
+                    cache.tree_screen_rects[tree].1 = LogicalRect::default();
                 }
                 if !new_screen_rect.is_empty() {
-                    let acc = cache.tree_screen_rects.entry(tree_key).or_default();
-                    *acc = acc.union(&new_screen_rect);
+                    match cache.find_tree(tree_key) {
+                        Ok(tree) => {
+                            let acc = &mut cache.tree_screen_rects[tree].1;
+                            *acc = acc.union(&new_screen_rect);
+                        }
+                        Err(tree) => {
+                            cache.tree_screen_rects.insert(tree, (tree_key, new_screen_rect));
+                        }
+                    }
                 }
                 if T::SUPPORTS_BACKDROP_BLUR
                     && !new_screen_rect.is_empty()
@@ -1000,7 +1013,8 @@ impl PartialRenderingState {
         let mut cache = self.partial_cache.borrow_mut();
 
         let tree_key = vtable::VRef::as_ptr(component).as_ptr() as usize;
-        if let Some(rect) = cache.tree_screen_rects.remove(&tree_key) {
+        if let Ok(tree) = cache.find_tree(tree_key) {
+            let (_, rect) = cache.tree_screen_rects.remove(tree);
             self.force_dirty.borrow_mut().add_rect(rect);
         }
 
