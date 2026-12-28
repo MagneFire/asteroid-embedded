@@ -31,6 +31,11 @@ struct adb_file *adb_fs_find(const char *name)
 	return NULL;
 }
 
+static bool in_transfer(const struct adb_file *file)
+{
+	return file->writing && !file->partial;
+}
+
 static bool big_name(const char *name)
 {
 	return BIG_FILES && !strncmp(name, ADB_BIG_PREFIX, strlen(ADB_BIG_PREFIX));
@@ -42,7 +47,7 @@ static struct adb_file *create(const char *name, uint32_t mode, bool want_big)
 	if (n >= ADB_NAME_MAX)
 		return NULL;
 	struct adb_file *f = adb_fs_find(name);
-	if (f && (f->pinned || f->writing))
+	if (f && (f->pinned || in_transfer(f)))
 		return NULL;
 	if (STAGE_FILES && !f && !strcmp(name, ADB_STAGE_NAME))
 		f = &files[STAGE_SLOT];
@@ -74,6 +79,7 @@ static struct adb_file *create(const char *name, uint32_t mode, bool want_big)
 	f->mtime = 0;
 	f->size = 0;
 	f->used = true;
+	f->writing = f->partial = false;
 	return f;
 }
 
@@ -114,7 +120,7 @@ const char *adb_fs_rm(const char *name)
 		return "no such file";
 	if (f->pinned)
 		return "in use";
-	if (f->writing)
+	if (in_transfer(f))
 		return "still being pushed";
 	f->used = false;
 	return NULL;

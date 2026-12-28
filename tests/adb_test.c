@@ -599,6 +599,15 @@ static void test_big_files(void)
 	expect(A_OKAY, dev, 50, NULL, 0);
 	CHECK(sync_reply(50, dev, reply, sizeof reply) >= 8 && get32(reply) == ID("OKAY"));
 	CHECK(!adb_fs_rm("/mcu.bin") && !adb_fs_find("/mcu.bin"));
+	/* One left half done is not in use, but may be replaced or removed. */
+	f = adb_fs_create("/mcu.bin", 0100644);
+	f->writing = true;
+	CHECK(!adb_fs_create("/mcu.bin", 0100644));
+	f->partial = true;
+	CHECK(!adb_fs_pin(f, true));
+	CHECK(adb_fs_create("/mcu.bin", 0100644) == f && !f->writing && !f->partial);
+	f->writing = f->partial = true;
+	CHECK(!adb_fs_rm("/mcu.bin") && !adb_fs_find("/mcu.bin"));
 	/* The big buffer is free for the next image. */
 	CHECK(push(50, dev, "/mcu.bin", img, sizeof img) == ID("OKAY") &&
 	      adb_fs_find("/mcu.bin")->cap == ADB_BIG_MAX);

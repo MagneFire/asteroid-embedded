@@ -44,11 +44,14 @@ struct adb_file {
 	char name[ADB_NAME_MAX];
 	uint32_t mode, mtime, size, cap;
 	bool used, pinned, writing;
+	/* Still writing, but what writes it is gone and may come back. */
+	bool partial;
 	uint8_t *data;
 };
 
 struct adb_file *adb_fs_find(const char *name);
-/* Fails for a pinned file of that name, or one a push is writing. */
+/* Fails for a pinned file of that name, or one a push is writing. A
+ * partial one is replaced. */
 struct adb_file *adb_fs_create(const char *name, uint32_t mode);
 struct adb_file *adb_fs_get_entry(unsigned i);
 unsigned adb_fs_get_slot_count(void);
