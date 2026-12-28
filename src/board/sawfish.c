@@ -105,9 +105,9 @@ const struct board board_sawfish = {
 		.refresh_hz = 60, .te_gpio = 24, .round = true, .reset_gpio = 25,
 		.brightness_levels = brightness_levels,
 		.lp_commands = true,
-		.wake = panel_wake, .wake_n = sizeof panel_wake / sizeof panel_wake[0],
-		.idle_on = idle_on, .idle_on_n = sizeof idle_on / sizeof idle_on[0],
-		.idle_off = idle_off, .idle_off_n = sizeof idle_off / sizeof idle_off[0],
+		.wake = panel_wake, .wake_n = ARRAY_SIZE(panel_wake),
+		.idle_on = idle_on, .idle_on_n = ARRAY_SIZE(idle_on),
+		.idle_off = idle_off, .idle_off_n = ARRAY_SIZE(idle_off),
 	},
 	.firmware_dirs = firmware_dirs,
 	/* BCM43430A1 on BLSP1 UART2 (gpio 20, 21 function 3; 111, 112
@@ -146,13 +146,13 @@ const struct board board_sawfish = {
 	 * charger IRQ on gpio 58 (MPM 8); thermistor on PM8916 VADC MPP2. */
 	.battery_driver = &battery_mp2661,
 	.charger = { .i2c = { .bus = 5, .sda = 18, .scl = 19, .func = 2, .addr = 0x09 }, .irq = 58, .mpm = 8,
-		     .setup = charger_setup, .setup_n = sizeof charger_setup / sizeof charger_setup[0],
+		     .setup = charger_setup, .setup_n = ARRAY_SIZE(charger_setup),
 		     .cell_mah = 420, .pmic_charger_off = true },
 	.fuel_gauge = &gauge_max17050,
 	.gauge = { .i2c = { .bus = 5, .sda = 18, .scl = 19, .func = 2, .addr = 0x36 },
 		   .model_17055 = &cell_model, .host_temp = true },
 	.rsense_uohm = 10000,
 	.therm = therm,
-	.therm_n = sizeof therm / sizeof therm[0],
+	.therm_n = ARRAY_SIZE(therm),
 	.therm_adc = { .chan = 0x11, .mpp = 2, .route = 1, .settle = 0xb },
 };

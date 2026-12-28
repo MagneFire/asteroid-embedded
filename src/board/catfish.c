@@ -52,7 +52,7 @@ const struct board board_catfish = {
 	/* SMB231 on BLSP1 QUP1, its STAT line on gpio 95. */
 	.battery_driver = &battery_smb231,
 	.charger = { .i2c = { .bus = 1, .sda = 6, .scl = 7, .func = 3, .addr = 0x12 }, .irq = 95, .mpm = 35, .suspend = 58,
-		     .setup = charger_setup, .setup_n = sizeof charger_setup / sizeof charger_setup[0],
+		     .setup = charger_setup, .setup_n = ARRAY_SIZE(charger_setup),
 		     .irqs_awake = 0xbf, .irqs_asleep = 0x21, .cmd1 = 2, .cell_mah = 415 },
 	/* FT3267 at 0x38, or an IT7259 at 0x46 on some units. */
 	.touch = &touch_fts,

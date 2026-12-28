@@ -98,8 +98,8 @@ const struct board board_narwhal = {
 		/* Switched off with the screen as the vendor does: its enable
 		 * line on gpio 49, the LM36272's bias, then reset. Its I/O
 		 * supply is L4 or L6 by board revision and stays on. */
-		.power_on_steps = panel_on, .on_n = sizeof panel_on / sizeof panel_on[0],
-		.sleep = panel_off, .sleep_n = sizeof panel_off / sizeof panel_off[0],
+		.power_on_steps = panel_on, .on_n = ARRAY_SIZE(panel_on),
+		.sleep = panel_off, .sleep_n = ARRAY_SIZE(panel_off),
 		.reset_gpio = 25, .bias_gpio = 49,
 	},
 	.firmware_dirs = firmware_dirs,
@@ -150,14 +150,14 @@ const struct board board_narwhal = {
 	 * charger is off in the vendor's tree; its USB input is suspended. */
 	.battery_driver = &battery_fan54511,
 	.charger = { .i2c = { .bus = 4, .sda = 14, .scl = 15, .func = 2, .addr = 0x6b }, .irq = 92, .mpm = 33,
-		     .setup = charger_setup, .setup_n = sizeof charger_setup / sizeof charger_setup[0],
+		     .setup = charger_setup, .setup_n = ARRAY_SIZE(charger_setup),
 		     .cell_mah = 240, .hold_low = 84, .pmic_charger_off = true },
 	.fuel_gauge = &gauge_max17050,
 	.gauge = { .i2c = { .bus = 4, .sda = 14, .scl = 15, .func = 2, .addr = 0x36 }, .model = &cell_model,
 		   .soc_full = 95, .soc_empty = 1, .host_temp = true },
 	.rsense_uohm = 10000,
 	.therm = therm,
-	.therm_n = sizeof therm / sizeof therm[0],
+	.therm_n = ARRAY_SIZE(therm),
 	/* The hands show the time. */
 	.aod_off = true,
 };

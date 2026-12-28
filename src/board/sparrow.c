@@ -70,7 +70,7 @@ static const struct board_battery battery = {
 	.cutoff_uv = 3400000,
 	.low_uv = 3420000,
 	.cells = cells,
-	.ncells = sizeof cells / sizeof cells[0],
+	.ncells = ARRAY_SIZE(cells),
 };
 
 /* The GPU microcode under vendor, the Bluetooth patch and the sensor hub
@@ -90,8 +90,8 @@ const struct board board_sparrow = {
 	.panel = {
 		.width = 320, .height = 320,
 		.lines = 326, .refresh_hz = 57, .te_gpio = 24, .flip_ud = false, .round = false,
-		.idle_on = idle_on, .idle_on_n = sizeof idle_on / sizeof idle_on[0],
-		.idle_off = idle_off, .idle_off_n = sizeof idle_off / sizeof idle_off[0],
+		.idle_on = idle_on, .idle_on_n = ARRAY_SIZE(idle_on),
+		.idle_off = idle_off, .idle_off_n = ARRAY_SIZE(idle_off),
 	},
 	.firmware_dirs = firmware_dirs,
 	/* BCM4343A1 on BLSP1 UART1 (gpio 0-3, function 2), REG_ON on gpio 34,

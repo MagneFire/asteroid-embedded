@@ -70,7 +70,7 @@ static const struct board_battery battery = {
 	.cutoff_uv = 3200000,
 	.low_uv = 3350000,
 	.cells = cells,
-	.ncells = sizeof cells / sizeof cells[0],
+	.ncells = ARRAY_SIZE(cells),
 };
 
 static const char *const firmware_dirs[] = { "/vendor/firmware/", NULL };
@@ -87,8 +87,8 @@ const struct board board_sturgeon = {
 	.panel = {
 		.width = 400, .height = 400,
 		.lines = 434, .refresh_hz = 60, .te_gpio = 24, .flip_ud = true, .round = true,
-		.idle_on = idle_on, .idle_on_n = sizeof idle_on / sizeof idle_on[0],
-		.idle_off = idle_off, .idle_off_n = sizeof idle_off / sizeof idle_off[0],
+		.idle_on = idle_on, .idle_on_n = ARRAY_SIZE(idle_on),
+		.idle_off = idle_off, .idle_off_n = ARRAY_SIZE(idle_off),
 	},
 	.firmware_dirs = firmware_dirs,
 	/* BCM43430A0 on BLSP1 UART4 (gpio 12-15, function 2). Both wake lines

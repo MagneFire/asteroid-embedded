@@ -50,7 +50,7 @@ const struct board board_firefish = {
 	.panel = {
 		.width = 454, .height = 454,
 		.refresh_hz = 45, .te_gpio = 24, .round = true, .reset_gpio = 25,
-		.wake = panel_wake, .wake_n = sizeof panel_wake / sizeof panel_wake[0],
+		.wake = panel_wake, .wake_n = ARRAY_SIZE(panel_wake),
 		.idle_on = idle_on, .idle_on_n = 1, .idle_off = idle_off, .idle_off_n = 1,
 		.io_ldo = 6, .io_uv = 1800000,
 		.brightness_levels = fossil_brightness_levels,
@@ -79,7 +79,7 @@ const struct board board_firefish = {
 	.battery_driver = &battery_smb231,
 	.charger = { .i2c = { .bus = 4, .sda = 14, .scl = 15, .func = 2, .addr = 0x12 }, .irq = 49, .mpm = 11,
 		     .setup = fossil_charger_setup,
-		     .setup_n = sizeof fossil_charger_setup / sizeof fossil_charger_setup[0],
+		     .setup_n = ARRAY_SIZE(fossil_charger_setup),
 		     .irqs_awake = 0xbb, .irqs_asleep = 0x21, .cmd1 = 1, .cell_mah = 330,
 		     .pmic_charger_off = true, .cable_from_pmic = true },
 	.fuel_gauge = &gauge_stc3117,

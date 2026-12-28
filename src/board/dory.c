@@ -52,8 +52,8 @@ const struct board board_dory = {
 	.panel = {
 		.width = 280, .height = 280,
 		.lines = 327, .refresh_hz = 60, .te_gpio = 24, .flip_ud = false, .round = false, .lcd = true,
-		.idle_on = idle_on, .idle_on_n = sizeof idle_on / sizeof idle_on[0],
-		.idle_off = idle_off, .idle_off_n = sizeof idle_off / sizeof idle_off[0],
+		.idle_on = idle_on, .idle_on_n = ARRAY_SIZE(idle_on),
+		.idle_off = idle_off, .idle_off_n = ARRAY_SIZE(idle_off),
 	},
 	.firmware_dirs = firmware_dirs,
 	/* BCM20715A1 on BLSP1 UART4 (gpio 12-15, function 2) as on sturgeon,
@@ -75,7 +75,7 @@ const struct board board_dory = {
 	/* MAX17050 on BLSP1 QUP1. */
 	.battery_driver = &battery_pmic_max17050,
 	.therm = therm,
-	.therm_n = sizeof therm / sizeof therm[0],
+	.therm_n = ARRAY_SIZE(therm),
 	.gauge = { .i2c = { .bus = 1, .sda = 2, .scl = 3, .func = 3, .addr = 0x36 }, .model = &cell_model },
 	/* Synaptics RMI4 on BLSP1 QUP5 as on sturgeon, fed by L28. */
 	.touch = &touch_rmi4,

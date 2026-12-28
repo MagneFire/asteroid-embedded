@@ -38,8 +38,6 @@ static const struct board *const boards_8009[] = { &board_catfish, &board_swift,
 static const struct board *const shared_8009[] = { &board_catfish, &board_sawfish, &board_ray,
 						   &board_firefish };
 
-#define N(a) (sizeof(a) / sizeof(a)[0])
-
 const struct board *board;
 const char *board_detected_by;
 bool board_assumed;
@@ -59,7 +57,7 @@ static const struct board *by_compatible(const void *fdt, const struct board *co
 static const struct board *by_subtype(uint32_t subtype)
 {
 	const struct board *found = NULL;
-	for (unsigned i = 0; subtype && i < N(boards_8009); i++)
+	for (unsigned i = 0; subtype && i < ARRAY_SIZE(boards_8009); i++)
 		if (subtype == boards_8009[i]->smem_subtype) {
 			if (found)
 				return NULL;
@@ -138,7 +136,7 @@ static const struct board *by_panel(uint32_t w, uint32_t h)
 {
 	if (!w || !h)
 		return NULL;
-	for (unsigned i = 0; i < N(boards); i++)
+	for (unsigned i = 0; i < ARRAY_SIZE(boards); i++)
 		if (w == boards[i]->panel.width &&
 		    (h == boards[i]->panel.height || h == boards[i]->panel.height_alt))
 			return boards[i];
@@ -171,7 +169,7 @@ static const struct board *by_bootargs_8009(const void *fdt)
 	if (fdt_bootarg(args, len, "androidboot.hardware=", v, sizeof v)) {
 		if (first_is(v, "sawshark"))
 			return &board_sawfish;
-		for (unsigned i = 0; i < N(shared_8009); i++)
+		for (unsigned i = 0; i < ARRAY_SIZE(shared_8009); i++)
 			if (first_is(v, shared_8009[i]->name))
 				return shared_8009[i];
 	}
@@ -186,7 +184,7 @@ static const struct board *by_bootargs_8009(const void *fdt)
 
 static const struct board *by_panel_8009(uint32_t w, uint32_t h)
 {
-	for (unsigned i = 0; w && i < N(shared_8009); i++)
+	for (unsigned i = 0; w && i < ARRAY_SIZE(shared_8009); i++)
 		if (w == shared_8009[i]->panel.width && h == shared_8009[i]->panel.height)
 			return shared_8009[i];
 	return NULL;
@@ -194,7 +192,7 @@ static const struct board *by_panel_8009(uint32_t w, uint32_t h)
 
 static bool shared_tree(const struct board *b)
 {
-	for (unsigned i = 0; i < N(shared_8009); i++)
+	for (unsigned i = 0; i < ARRAY_SIZE(shared_8009); i++)
 		if (b == shared_8009[i])
 			return true;
 	return false;
@@ -246,7 +244,7 @@ const char *boot_args(void)
 
 const char *boot_arg(const char *key)
 {
-	for (unsigned i = 0; i < N(kept_args); i++)
+	for (unsigned i = 0; i < ARRAY_SIZE(kept_args); i++)
 		if (!strcmp(kept_args[i].key, key))
 			return kept_args[i].value[0] ? kept_args[i].value : NULL;
 	return NULL;
@@ -258,16 +256,16 @@ static void read_bootargs(const void *fdt)
 	uint32_t len;
 	const char *args = fdt_valid(fdt) ? fdt_prop(fdt, "/chosen", "bootargs", &len) : NULL;
 	args_line[0] = 0;
-	for (unsigned i = 0; i < N(kept_args); i++)
+	for (unsigned i = 0; i < ARRAY_SIZE(kept_args); i++)
 		kept_args[i].value[0] = 0;
 	if (!args)
 		return;
-	for (unsigned i = 0; i < N(kept_args); i++)
+	for (unsigned i = 0; i < ARRAY_SIZE(kept_args); i++)
 		fdt_bootarg(args, len, kept_args[i].key, kept_args[i].value,
 			    sizeof kept_args[i].value);
 	char v[72];
 	unsigned n = 0;
-	for (unsigned i = 0; i < N(logged_args) && n < sizeof args_line; i++) {
+	for (unsigned i = 0; i < ARRAY_SIZE(logged_args) && n < sizeof args_line; i++) {
 		if (!fdt_bootarg(args, len, logged_args[i].key, v, sizeof v))
 			continue;
 		const char *s = strchr(v, ',');
@@ -299,7 +297,8 @@ void board_detect(uint32_t machtype, const void *fdt)
 	uint32_t platform = smem_hw_platform(), subtype = smem_hw_subtype();
 	if (chip == &chip_8009) {
 		const struct board *b = NULL;
-		if (fdt_valid(fdt) && (board = by_compatible(fdt, boards_8009, N(boards_8009)))) {
+		if (fdt_valid(fdt) &&
+		    (board = by_compatible(fdt, boards_8009, ARRAY_SIZE(boards_8009)))) {
 			board_detected_by = "device tree";
 			if (board == &board_beluga)
 				board = beluga_size(fdt, &w, &h);
@@ -333,7 +332,7 @@ void board_detect(uint32_t machtype, const void *fdt)
 	} else if (!w && smelt_gauge_answers()) {
 		board = &board_smelt;
 		board_detected_by = "fuel gauge";
-	} else if (fdt_valid(fdt) && (board = by_compatible(fdt, boards, N(boards))))
+	} else if (fdt_valid(fdt) && (board = by_compatible(fdt, boards, ARRAY_SIZE(boards))))
 		board_detected_by = "device tree";
 	else if (platform == board_lenok.smem_platform) {
 		board = &board_lenok;
