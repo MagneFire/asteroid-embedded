@@ -97,53 +97,55 @@ int swd_box_put(const struct swd_link *l, uint8_t c)
 {
 	struct swd_box b;
 	if (swd_box_read(l, &b))
-		return -1;
+		return SWD_ERR_LINK;
 	if ((b.in_head + 1) % SWD_BOX_IN_SIZE == b.in_tail)
 		return 1;
 	uint32_t at = SWD_BOX_BASE + BOX_IN + b.in_head, w;
 	if (swd_read(l, at & ~3u, &w))
-		return -1;
+		return SWD_ERR_LINK;
 	w = (w & ~(0xffu << 8 * (at & 3))) | (uint32_t)c << 8 * (at & 3);
 	if (swd_write(l, at & ~3u, w))
-		return -1;
-	return swd_write(l, SWD_BOX_BASE + BOX_IN_HEAD, (b.in_head + 1) % SWD_BOX_IN_SIZE) ? -1 : 0;
+		return SWD_ERR_LINK;
+	return swd_write(l, SWD_BOX_BASE + BOX_IN_HEAD, (b.in_head + 1) % SWD_BOX_IN_SIZE) ?
+		       SWD_ERR_LINK :
+		       0;
 }
 
 int swd_box_drain(const struct swd_link *l, swd_sink sink, void *ctx)
 {
 	struct swd_box b;
 	if (swd_box_read(l, &b))
-		return -1;
+		return SWD_ERR_LINK;
 	uint32_t tail = b.out_tail, word = 0, w = 0;
 	while (tail != b.out_head) {
 		uint32_t at = SWD_BOX_BASE + BOX_OUT + tail;
 		if ((at & ~3u) != word) {
 			word = at & ~3u;
 			if (swd_read(l, word, &w))
-				return -1;
+				return SWD_ERR_LINK;
 		}
 		char c = (char)(w >> 8 * (at & 3) & 0xff);
 		sink(&c, 1, ctx);
 		tail = (tail + 1) % SWD_BOX_OUT_SIZE;
 	}
-	return swd_write(l, SWD_BOX_BASE + BOX_OUT_TAIL, tail) ? -1 : 0;
+	return swd_write(l, SWD_BOX_BASE + BOX_OUT_TAIL, tail) ? SWD_ERR_LINK : 0;
 }
 
 int swd_box_nor_ask(const struct swd_link *link, uint32_t off)
 {
 	if (off % SWD_NOR_CHUNK || off >= SWD_NOR_END)
-		return -3;
-	return swd_write(link, SWD_BOX_BASE + SWD_BOX_NOR, NOR_ASK | off) ? -1 : 0;
+		return SWD_ERR_REFUSED;
+	return swd_write(link, SWD_BOX_BASE + SWD_BOX_NOR, NOR_ASK | off) ? SWD_ERR_LINK : 0;
 }
 
 int swd_box_nor_answer(const struct swd_link *link, uint32_t off, uint32_t *addr)
 {
 	if (swd_read(link, SWD_BOX_BASE + SWD_BOX_NOR, addr))
-		return -1;
+		return SWD_ERR_LINK;
 	if (*addr == (NOR_ASK | off))
 		return 1;
 	if (*addr % 4 || *addr < SWD_SRAM_BASE || *addr > SWD_SRAM_END - SWD_NOR_CHUNK)
-		return -3;
+		return SWD_ERR_REFUSED;
 	return 0;
 }
 

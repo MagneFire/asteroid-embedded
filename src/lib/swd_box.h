@@ -43,11 +43,12 @@ int swd_box_put(const struct swd_link *link, uint8_t byte);
 /* The firmware's output so far to sink. */
 int swd_box_drain(const struct swd_link *link, swd_sink sink, void *ctx);
 /* The firmware is asked to read SWD_NOR_CHUNK bytes of the external NOR
- * flash at off into its SRAM: -1 for no link, -3 for an offset off a
- * chunk or past SWD_NOR_END. */
+ * flash at off into its SRAM: SWD_ERR_LINK for no link, SWD_ERR_REFUSED
+ * for an offset off a chunk or past SWD_NOR_END. */
 int swd_box_nor_ask(const struct swd_link *link, uint32_t off);
 /* 1 while the chunk at off is not read yet, 0 with its address in SRAM
- * in addr, -1 for no link, -3 for a chunk the firmware could not read. */
+ * in addr, SWD_ERR_LINK for no link, SWD_ERR_REFUSED for a chunk the
+ * firmware could not read. */
 int swd_box_nor_answer(const struct swd_link *link, uint32_t off, uint32_t *addr);
 /* Until this the firmware runs its main loop every ms for the next ask. */
 int swd_box_nor_stop(const struct swd_link *link);

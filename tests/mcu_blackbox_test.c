@@ -185,7 +185,7 @@ int main(void)
 	/* A core that will not halt is not read at all. */
 	box_init();
 	halt_fails = true;
-	CHECK(capture(0x1004e000u, 0) == -1 && !running_reads && !stray_reads &&
+	CHECK(capture(0x1004e000u, 0) == SWD_ERR_LINK && !running_reads && !stray_reads &&
 	      strstr(line, "would not halt"));
 	halt_fails = false;
 

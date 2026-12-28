@@ -199,15 +199,15 @@ int main(void)
 	 * 16 MiB is not asked for. */
 	CHECK(swd_box_nor_ask(&link, 0x400000) == 0);
 	nor_answer();
-	CHECK(swd_box_nor_answer(&link, 0x400000, &addr) == -3 && *ask == 0);
-	CHECK(swd_box_nor_ask(&link, 0x200) == -3 && *ask == 0);
-	CHECK(swd_box_nor_ask(&link, SWD_NOR_END) == -3 && *ask == 0);
+	CHECK(swd_box_nor_answer(&link, 0x400000, &addr) == SWD_ERR_REFUSED && *ask == 0);
+	CHECK(swd_box_nor_ask(&link, 0x200) == SWD_ERR_REFUSED && *ask == 0);
+	CHECK(swd_box_nor_ask(&link, SWD_NOR_END) == SWD_ERR_REFUSED && *ask == 0);
 
 	/* An answer outside SRAM is not read from. */
 	bad_at = 0xc000;
 	CHECK(swd_box_nor_ask(&link, 0) == 0);
 	nor_answer();
-	CHECK(swd_box_nor_answer(&link, 0, &addr) == -3);
+	CHECK(swd_box_nor_answer(&link, 0, &addr) == SWD_ERR_REFUSED);
 	bad_at = 0;
 
 	CHECK(swd_box_nor_stop(&link) == 0 && *ask == 0);

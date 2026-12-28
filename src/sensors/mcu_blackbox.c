@@ -238,7 +238,7 @@ int mcu_bb_capture(const struct swd_link *l, const char *why, uint32_t seq, char
 	text[0] = 0;
 	if (got(&o, swd_halt(l))) {
 		snprintf(line, line_cap, "mcu: %s, the core would not halt", why);
-		return -1;
+		return SWD_ERR_LINK;
 	}
 	say(&o, "mcu %s, capture %lu\n", why, seq);
 	bool ok = true;

@@ -785,7 +785,7 @@ static const char *nor_step(void)
 			return time_ms() - nor_dump.asked > NOR_WAIT_MS ?
 				       "no answer: flash a firmware that reads the NOR" :
 				       NULL;
-		if (ret == -3)
+		if (ret == SWD_ERR_REFUSED)
 			return "the MCU could not read it, past its end or no NOR";
 		if (ret || swd_read_block(&link, nor_dump.addr, buf_a, SWD_NOR_CHUNK / 4))
 			return "no link to the MCU";
@@ -970,7 +970,7 @@ static int quick_open(void)
 	if (!ret)
 		ret = swd_read(&link, CPUID, &id);
 	if (!ret && (id & 0xfffffff0u) != CPUID_M4)
-		ret = -5;
+		ret = SWD_DP_LINK;
 	if (ret) {
 		swd_dp_disconnect(&debug_port);
 		swd_phy_close();
@@ -1026,7 +1026,7 @@ void mcu_watch(void)
 	int ret = quick_open();
 	if (!ret) {
 		ret = swd_box_read(&link, &b) ?
-			      -6 :
+			      SWD_ERR_REFUSED :
 			      swd_write(&link, SWD_BOX_BASE + SWD_BOX_AP_WATCH, SWD_BOX_WATCHING);
 		quick_close();
 	}

@@ -88,7 +88,7 @@ int swd_read_block(const struct swd_link *l, uint32_t addr, uint32_t *buf, uint3
 		return 0;
 	for (uint32_t i = 0; i < words; i++)
 		if (swd_read(l, addr + 4 * i, &buf[i]))
-			return -1;
+			return SWD_ERR_LINK;
 	return 0;
 }
 
@@ -99,7 +99,7 @@ static int swd_write_block(const struct swd_link *l, uint32_t addr, const uint32
 		return 0;
 	for (uint32_t i = 0; i < words; i++)
 		if (swd_write(l, addr + 4 * i, buf[i]))
-			return -1;
+			return SWD_ERR_LINK;
 	return 0;
 }
 
@@ -117,11 +117,11 @@ static int wait_dhcsr(const struct swd_link *l, uint32_t bit, uint32_t us, uint3
 	for (;;) {
 		uint32_t v;
 		if (swd_read(l, DHCSR, &v))
-			return -1;
+			return SWD_ERR_LINK;
 		if (v & bit)
 			return 0;
 		if ((l->now_us ? l->now_us(l->ctx) - t0 : slept) >= us)
-			return -1;
+			return SWD_ERR_LINK;
 		l->sleep_us(l->ctx, step);
 		slept += step;
 	}
@@ -135,7 +135,7 @@ static int wait_halt(const struct swd_link *l, uint32_t us)
 int swd_halt(const struct swd_link *l)
 {
 	if (swd_write(l, DHCSR, DBGKEY | C_DEBUGEN | C_HALT))
-		return -1;
+		return SWD_ERR_LINK;
 	return wait_halt(l, 100000);
 }
 
@@ -145,7 +145,7 @@ static int release(const struct swd_link *l, bool mask)
 {
 	uint32_t m = mask ? C_MASKINTS : 0;
 	if (swd_write(l, DHCSR, DBGKEY | C_DEBUGEN | C_HALT | m))
-		return -1;
+		return SWD_ERR_LINK;
 	return swd_write(l, DHCSR, DBGKEY | C_DEBUGEN | m);
 }
 
@@ -158,11 +158,11 @@ int swd_debug_enable(const struct swd_link *link)
 {
 	uint32_t v;
 	if (swd_read(link, DHCSR, &v))
-		return -1;
+		return SWD_ERR_LINK;
 	if (!(v & C_DEBUGEN) &&
 	    (swd_write(link, DHCSR, DBGKEY | C_DEBUGEN) || swd_read(link, DHCSR, &v)))
-		return -1;
-	return v & C_DEBUGEN ? 0 : -1;
+		return SWD_ERR_LINK;
+	return v & C_DEBUGEN ? 0 : SWD_ERR_LINK;
 }
 
 /* The driver's own recovery after a reset can leave the mask on; the
@@ -172,11 +172,11 @@ int swd_unmask(const struct swd_link *l)
 {
 	uint32_t v;
 	if (swd_read(l, DHCSR, &v))
-		return -1;
+		return SWD_ERR_LINK;
 	if (!(v & C_MASKINTS) || (v & S_HALT))
 		return 0;
 	if (swd_write(l, DHCSR, DBGKEY | C_DEBUGEN | C_HALT | C_MASKINTS) || wait_halt(l, 100000))
-		return -1;
+		return SWD_ERR_LINK;
 	return release(l, false);
 }
 
@@ -188,14 +188,14 @@ static int reg_ready(const struct swd_link *l)
 int swd_reg_read(const struct swd_link *l, unsigned reg, uint32_t *val)
 {
 	if (swd_write(l, DCRSR, reg) || reg_ready(l))
-		return -1;
+		return SWD_ERR_LINK;
 	return swd_read(l, DCRDR, val);
 }
 
 static int swd_reg_write(const struct swd_link *l, unsigned reg, uint32_t val)
 {
 	if (swd_write(l, DCRDR, val) || swd_write(l, DCRSR, reg | REGWNR))
-		return -1;
+		return SWD_ERR_LINK;
 	return reg_ready(l);
 }
 
@@ -203,7 +203,7 @@ static int vector_catch(const struct swd_link *l, uint32_t set, uint32_t clear)
 {
 	uint32_t demcr;
 	if (swd_read(l, DEMCR, &demcr))
-		return -1;
+		return SWD_ERR_LINK;
 	return swd_write(l, DEMCR, (demcr & ~clear) | set);
 }
 
@@ -256,8 +256,8 @@ int swd_reset(const struct swd_link *l)
 	 * image would sleep with every interrupt masked until the watchdog. */
 	if (swd_write(l, DHCSR, DBGKEY | C_DEBUGEN | C_HALT) ||
 	    vector_catch(l, 0, VC_CORERESET | VC_FAULTS))
-		return -1;
-	return swd_write(l, AIRCR, AIRCR_RESET) ? -1 : 0;
+		return SWD_ERR_LINK;
+	return swd_write(l, AIRCR, AIRCR_RESET) ? SWD_ERR_LINK : 0;
 }
 
 /* As the vendor's driver does it: with the secure boot loader in use
@@ -267,7 +267,7 @@ int swd_reset_halt(const struct swd_link *l)
 {
 	uint32_t boot, v;
 	if (swd_write(l, DHCSR, DBGKEY | C_DEBUGEN | C_HALT) || swd_read(l, BOOTLDR, &boot))
-		return -1;
+		return SWD_ERR_LINK;
 	bool secure = (boot & BOOTLDR_SECURE) == SECURE_ENABLED;
 	int ret;
 	if (secure)
@@ -275,7 +275,7 @@ int swd_reset_halt(const struct swd_link *l)
 	else
 		ret = vector_catch(l, VC_CORERESET, 0);
 	if (ret || swd_write(l, AIRCR, AIRCR_RESET))
-		return -1;
+		return SWD_ERR_LINK;
 	l->sleep_us(l->ctx, RESET_SETTLE_US);
 	/* The reset can take the debug port down with the chip: the first
 	 * access only finds that out, and the link is set up again for the
@@ -283,8 +283,8 @@ int swd_reset_halt(const struct swd_link *l)
 	swd_read(l, DHCSR, &v);
 	ret = wait_halt(l, 1000000);
 	if (secure && (swd_read(l, SCRATCH0, &v) || swd_write(l, SCRATCH0, v & ~SCRATCH0_HALT)))
-		ret = -1;
-	return vector_catch(l, 0, VC_CORERESET) || ret ? -1 : 0;
+		ret = SWD_ERR_LINK;
+	return vector_catch(l, 0, VC_CORERESET) || ret ? SWD_ERR_LINK : 0;
 }
 
 /* The loop and its table are written before the flash starts, so that
@@ -293,23 +293,23 @@ int swd_reset_halt(const struct swd_link *l)
 static int park_setup(const struct swd_link *l)
 {
 	if (swd_write(l, PARK_ADDR, PARK_WORD))
-		return -1;
+		return SWD_ERR_LINK;
 	if (swd_write(l, PARK_TABLE, CALL_STACK))
-		return -1;
+		return SWD_ERR_LINK;
 	for (uint32_t i = 1; i < PARK_VECTORS; i++)
 		if (swd_write(l, PARK_TABLE + 4 * i, PARK_ADDR | 1))
-			return -1;
+			return SWD_ERR_LINK;
 	return swd_write(l, VTOR, PARK_TABLE);
 }
 
 int swd_park(const struct swd_link *l)
 {
 	if ((!swd_halted(l) && swd_halt(l)) || park_setup(l))
-		return -1;
+		return SWD_ERR_LINK;
 	if (swd_reg_write(l, REG_MSP, CALL_STACK) || swd_reg_write(l, REG_SP, CALL_STACK) ||
 	    swd_reg_write(l, REG_XPSR, XPSR_THUMB) || swd_reg_write(l, REG_PC, PARK_ADDR) ||
 	    swd_reg_write(l, REG_SPECIAL, 1))
-		return -1;
+		return SWD_ERR_LINK;
 	return vector_catch(l, 0, VC_CORERESET | VC_FAULTS);
 }
 
@@ -363,23 +363,23 @@ static int rom_call(const struct swd_link *l, uint32_t fn, const uint32_t args[4
 		    bool *active)
 {
 	if (fn != ROM_PAGE_ERASE && fn != ROM_PROGRAM_MAIN)
-		return -1;
+		return SWD_ERR_REFUSED;
 	if (!swd_halted(l) || swd_write(l, BKPT_ADDR, BKPT_WORD))
-		return -1;
+		return SWD_ERR_LINK;
 	for (unsigned r = 0; r < 4; r++)
 		if (swd_reg_write(l, r, args[r]))
-			return -1;
+			return SWD_ERR_LINK;
 	if (swd_reg_write(l, REG_MSP, CALL_STACK) || swd_reg_write(l, REG_SP, CALL_STACK) ||
 	    swd_reg_write(l, REG_LR, BKPT_ADDR | 1) || swd_reg_write(l, REG_XPSR, XPSR_THUMB) ||
 	    swd_reg_write(l, REG_PC, fn & ~1u))
-		return -1;
+		return SWD_ERR_LINK;
 	*active = true;
 	if (release(l, true) || wait_halt(l, CALL_TIMEOUT_US))
-		return -2;
+		return SWD_ERR_IN_ROM;
 	*active = false;
 	uint32_t pc;
 	if (swd_reg_read(l, REG_PC, &pc) || pc != BKPT_ADDR)
-		return -3;
+		return SWD_ERR_LINK;
 	return swd_reg_read(l, 0, ret);
 }
 
@@ -583,10 +583,10 @@ int swd_end(const struct swd_link *l)
 			ret = swd_unmask(l);
 	}
 	if (vector_catch(l, 0, VC_CORERESET | VC_FAULTS))
-		ret = -1;
+		ret = SWD_ERR_LINK;
 	if (swd_write(l, DHCSR, DBGKEY))
-		ret = -1;
+		ret = SWD_ERR_LINK;
 	if (l->end)
 		l->end(l->ctx);
-	return ret ? -1 : 0;
+	return ret ? SWD_ERR_LINK : 0;
 }

@@ -315,14 +315,14 @@ static void link_sleep(void *ctx, uint32_t us)
 static int link_read_block(void *ctx, uint32_t addr, void *buf, uint32_t n)
 {
 	if ((addr | n) & 3 || ((uintptr_t)buf & 3))
-		return -1;
+		return SWD_DP_ALIGN;
 	return swd_dp_read_block(ctx, addr, buf, n / 4);
 }
 
 static int link_write_block(void *ctx, uint32_t addr, const void *buf, uint32_t n)
 {
 	if ((addr | n) & 3 || ((uintptr_t)buf & 3))
-		return -1;
+		return SWD_DP_ALIGN;
 	return swd_dp_write_block(ctx, addr, buf, n / 4);
 }
 

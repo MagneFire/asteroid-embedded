@@ -19,7 +19,7 @@ uint32_t mcu_bb_stack(uint32_t sp, uint32_t *from);
 /* The file for capture seq, two of them in turn. */
 const char *mcu_bb_name(uint32_t seq);
 /* Halts the core and reads it into text, with a line for the log in
- * line: the text's length, or -1 if the core would not halt. The core
+ * line: the text's length, or < 0 if the core would not halt. The core
  * is left halted. */
 int mcu_bb_capture(const struct swd_link *link, const char *why, uint32_t seq, char *text,
 		   unsigned cap, char *line, unsigned line_cap);
