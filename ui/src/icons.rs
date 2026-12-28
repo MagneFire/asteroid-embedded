@@ -5,52 +5,51 @@
 use alloc::collections::BTreeMap;
 use core::cell::RefCell;
 use slint::{Image, Rgba8Pixel, SharedPixelBuffer};
-use zeno::{Command, Fill, Mask, Vector};
+use zeno::{Fill, Mask, Vector, Verb};
 
 include!(concat!(env!("OUT_DIR"), "/icons.rs"));
 
-/// The outline's paths, scaled to w x h pixels, each with whether it fills even-odd.
-fn paths(data: &[i16], w: f32, h: f32) -> alloc::vec::Vec<(alloc::vec::Vec<Command>, bool)> {
-    let mut out: alloc::vec::Vec<(alloc::vec::Vec<Command>, bool)> = alloc::vec::Vec::new();
+struct Path {
+    points: alloc::vec::Vec<Vector>,
+    verbs: alloc::vec::Vec<Verb>,
+    evenodd: bool,
+}
+
+/// The outline's paths, scaled to w x h pixels.
+fn paths(data: &[i16], w: f32, h: f32) -> alloc::vec::Vec<Path> {
+    let mut out: alloc::vec::Vec<Path> = alloc::vec::Vec::new();
     let unit = ICON_UNIT as f32;
-    let pt = |i: usize| Vector::new(data[i] as f32 * w / unit, data[i + 1] as f32 * h / unit);
     let mut i = 0;
     while i < data.len() {
         let op = data[i];
         i += 1;
-        match op {
-            ICON_NONZERO | ICON_EVENODD => out.push((alloc::vec::Vec::new(), op == ICON_EVENODD)),
-            ICON_MOVE | ICON_LINE => {
-                let p = pt(i);
-                i += 2;
-                if let Some(path) = out.last_mut() {
-                    path.0.push(if op == ICON_MOVE {
-                        Command::MoveTo(p)
-                    } else {
-                        Command::LineTo(p)
-                    });
-                }
+        let (verb, count) = match op {
+            ICON_NONZERO | ICON_EVENODD => {
+                out.push(Path {
+                    points: alloc::vec::Vec::new(),
+                    verbs: alloc::vec::Vec::new(),
+                    evenodd: op == ICON_EVENODD,
+                });
+                continue;
             }
-            ICON_QUAD => {
-                let (a, b) = (pt(i), pt(i + 2));
-                i += 4;
-                if let Some(path) = out.last_mut() {
-                    path.0.push(Command::QuadTo(a, b));
-                }
-            }
-            ICON_CUBIC => {
-                let (a, b, c) = (pt(i), pt(i + 2), pt(i + 4));
-                i += 6;
-                if let Some(path) = out.last_mut() {
-                    path.0.push(Command::CurveTo(a, b, c));
-                }
-            }
-            ICON_CLOSE => {
-                if let Some(path) = out.last_mut() {
-                    path.0.push(Command::Close);
-                }
-            }
+            ICON_MOVE => (Verb::MoveTo, 1),
+            ICON_LINE => (Verb::LineTo, 1),
+            ICON_QUAD => (Verb::QuadTo, 2),
+            ICON_CUBIC => (Verb::CurveTo, 3),
+            ICON_CLOSE => (Verb::Close, 0),
             _ => break,
+        };
+        let coords = &data[i..i + 2 * count];
+        i += 2 * count;
+        if let Some(path) = out.last_mut() {
+            path.verbs.push(verb);
+            path.points.extend(
+                coords
+                    .as_chunks()
+                    .0
+                    .iter()
+                    .map(|&[x, y]| Vector::new(x as f32 * w / unit, y as f32 * h / unit)),
+            );
         }
     }
     out
@@ -64,11 +63,11 @@ fn draw(name: &str, w: u32, h: u32) -> Image {
     let (_, start, len) = ICONS[i];
     let data = &ICON_DATA[start as usize..(start + len) as usize];
     let mut alpha = alloc::vec![0u8; (w * h) as usize];
-    for (cmds, evenodd) in paths(data, w as f32, h as f32) {
+    for path in paths(data, w as f32, h as f32) {
         let mut mask = alloc::vec![0u8; (w * h) as usize];
-        Mask::new(&cmds[..])
+        Mask::new((&path.points[..], &path.verbs[..]))
             .size(w, h)
-            .style(if evenodd {
+            .style(if path.evenodd {
                 Fill::EvenOdd
             } else {
                 Fill::NonZero
