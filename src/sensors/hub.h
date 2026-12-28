@@ -91,7 +91,7 @@ void hub_device_changed(struct device_state now);
 void hub_power_down(bool down);
 void hub_status(say_fn say);
 /* A register access for the console: write_len bytes written after the bank
- * and offset, then read_len bytes read; -1 without such a hub. */
+ * and offset, then read_len bytes read; -ENODEV without such a hub. */
 int hub_raw(uint8_t bank, uint8_t offset, const uint8_t *write_buf, unsigned write_len,
 	    uint8_t *read_buf, unsigned read_len);
 /* The hub's own power management on or off, for the console. */

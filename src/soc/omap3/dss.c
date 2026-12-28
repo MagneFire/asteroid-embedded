@@ -492,10 +492,10 @@ static int send(enum dsi_type type, const uint8_t *data, unsigned len)
 {
 	bool generic = type == DSI_GENERIC;
 	if (!up || !source(false) || (!generic && !len))
-		return -1;
+		return -ENODEV;
 	if (len <= 2) {
 		if (readl(DSI_VC_CTRL(0)) & VC_TX_FULL)
-			return -2;
+			return -EBUSY;
 		uint32_t header = generic ? DT_GENERIC_SHORT0 + 0x10 * len :
 					    DT_DCS_SHORT0 + 0x10 * (len - 1);
 		writel(header | (len ? (uint32_t)data[0] << 8 : 0) |
@@ -504,9 +504,9 @@ static int send(enum dsi_type type, const uint8_t *data, unsigned len)
 		return 0;
 	}
 	if (len + 4 > 128)
-		return -3;
+		return -EINVAL;
 	if (!reg_wait(DSI_VC_CTRL(0), VC_TX_NOT_EMPTY, 0, 20000))
-		return -2;
+		return -EBUSY;
 	writel((generic ? DT_GENERIC_LONG : DT_DCS_LONG) | len << 8, DSI_VC_LONG_HEADER);
 	for (unsigned i = 0; i < len; i += 4) {
 		uint32_t w = 0;
@@ -528,7 +528,7 @@ static void rx_flush(void)
 static int turnaround(void)
 {
 	if (!channel_idle())
-		return -4;
+		return -ETIMEDOUT;
 	writel(~0u, DSI_VC_IRQSTATUS);
 	writel(~0u, DSI_IRQSTATUS);
 	set_bits(DSI_VC_CTRL(0), VC_BTA_EN, VC_BTA_EN);
@@ -536,9 +536,9 @@ static int turnaround(void)
 	uint32_t t0 = time_us();
 	while (!(readl(DSI_VC_IRQSTATUS) & VC_IRQ_BTA)) {
 		if (readl(DSI_IRQSTATUS) & DSI_ERRORS)
-			return -5;
+			return -EIO;
 		if (time_us() - t0 > 50000)
-			return -6;
+			return -ETIMEDOUT;
 	}
 	return 0;
 }
@@ -546,7 +546,7 @@ static int turnaround(void)
 int dsi_sync(void)
 {
 	if (!up || !source(false))
-		return -1;
+		return -ENODEV;
 	if (readl(DSI_VC_CTRL(0)) & VC_RX_NOT_EMPTY)
 		rx_flush();
 	int ret = turnaround();
@@ -554,7 +554,7 @@ int dsi_sync(void)
 		uint32_t hdr = readl(DSI_VC_SHORT_HEADER);
 		rx_flush();
 		if ((hdr & 0x3f) == DT_ACK_ERROR)
-			ret = -7;
+			ret = -EIO;
 	}
 	return ret;
 }
@@ -570,10 +570,10 @@ int dsi_write(enum dsi_type type, const uint8_t *data, unsigned len, enum dsi_wa
 int dsi_read(enum dsi_type type, const uint8_t *req, uint8_t *buf, unsigned len)
 {
 	if (!up || !source(false))
-		return -1;
+		return -ENODEV;
 	rx_flush();
 	if (readl(DSI_VC_CTRL(0)) & VC_TX_FULL)
-		return -2;
+		return -EBUSY;
 	writel(DT_SET_MAX_RETURN | len << 8, DSI_VC_SHORT_HEADER);
 	writel(type == DSI_GENERIC ?
 		       DT_GENERIC_READ2 | (uint32_t)req[0] << 8 | (uint32_t)req[1] << 16 :
@@ -583,7 +583,7 @@ int dsi_read(enum dsi_type type, const uint8_t *req, uint8_t *buf, unsigned len)
 	if (ret)
 		return ret;
 	if (!(readl(DSI_VC_CTRL(0)) & VC_RX_NOT_EMPTY))
-		return -8;
+		return -EIO;
 	uint32_t hdr = readl(DSI_VC_SHORT_HEADER), answer = hdr & 0x3f;
 	unsigned got = 0;
 	if (answer == 0x11 || answer == 0x21 || answer == 0x12 || answer == 0x22) {
@@ -600,7 +600,7 @@ int dsi_read(enum dsi_type type, const uint8_t *req, uint8_t *buf, unsigned len)
 		}
 	} else {
 		rx_flush();
-		return answer == DT_ACK_ERROR ? -7 : -9;
+		return answer == DT_ACK_ERROR ? -EIO : -EIO;
 	}
 	rx_flush();
 	writel(DT_SET_MAX_RETURN | 1u << 8, DSI_VC_SHORT_HEADER);

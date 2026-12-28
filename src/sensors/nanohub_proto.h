@@ -169,7 +169,7 @@ struct nanohub_log_record {
 	uint8_t type, bpm;
 };
 
-/* The records' bytes, or -1 if the event is not a chunk. */
+/* The records' bytes, or -EINVAL if the event is not a chunk. */
 int nanohub_log_chunk(const struct nanohub_event *event, const uint8_t **records, bool *last);
 bool nanohub_log_erased(const struct nanohub_event *event);
 /* False for what is no record: the 16-byte tag the hub writes at each

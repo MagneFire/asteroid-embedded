@@ -78,7 +78,7 @@ static void read_k(void)
 	uint8_t b[LTR308_CAL_LEN];
 	int n = CAL.cal_part ?
 			firmware_read_from(CAL.cal_part, CAL.cal_path, CAL.cal_off, b, sizeof b) :
-			-1;
+			-ENODEV;
 	cal_factor = n == (int)sizeof b ? ltr308_cal_k(b) : 0;
 	if (cal_factor) {
 		log_printf("light: ltr308 K %u from %s%s\n", cal_factor, CAL.cal_part,
@@ -99,7 +99,7 @@ static bool ltr308_init(void)
 	if (!ret)
 		ret = i2c_reg_read(BUS, ADDR, REG_PART_ID, &id, 1);
 	if (!ret && (id & PART_ID_MASK) != (PART_ID & PART_ID_MASK))
-		ret = -1;
+		ret = -ENODEV;
 	if (!ret) {
 		/* The reset bit does not answer the write. */
 		i2c_reg_write(BUS, ADDR, REG_MAIN_CTRL, MAIN_CTRL_SW_RESET);

@@ -57,7 +57,7 @@ static int calibrate(uint8_t *status)
 	uint8_t go = 1;
 	while (go & 1) {
 		if (time_ms() - t0 > 2000)
-			return -10;
+			return -ETIMEDOUT;
 		delay_ms(10);
 		wdt_feed();
 		if ((ret = i2c_reg_read(BUS, ADDR, REG_GO, &go, 1)))

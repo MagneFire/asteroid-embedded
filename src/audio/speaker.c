@@ -23,7 +23,7 @@ int speaker_probe(uint16_t *rev)
 	static bool bus;
 	int ret;
 	if (!ADDR)
-		return -1;
+		return -ENODEV;
 	if (!bus && (ret = i2c_init(BUS, board->speaker.sda, board->speaker.scl,
 				    board->speaker.func, 384000)))
 		return ret;

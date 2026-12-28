@@ -68,14 +68,14 @@ static int wait_ready(unsigned tries, unsigned ms, uint8_t *query)
 	}
 	if (query)
 		*query = q;
-	return q & QUERY_BUSY ? -1 : 0;
+	return q & QUERY_BUSY ? -ETIMEDOUT : 0;
 }
 
 static int command(const uint8_t *c, unsigned n, uint8_t *resp, unsigned rn)
 {
 	uint8_t w[12] = { BUF_COMMAND };
 	if (n > sizeof(w) - 1)
-		return -3;
+		return -EINVAL;
 	memcpy(w + 1, c, n);
 	int ret = wait_ready(100, 1, NULL);
 	if (!ret)
@@ -297,11 +297,11 @@ static int set_mode(uint8_t mode, uint8_t palm)
 	uint8_t resp[2] = { 0xff, 0xff };
 	int ret = it7259 ? 0 : command(palm_cmd, sizeof(palm_cmd), resp, sizeof(resp));
 	if (!ret && (resp[0] || resp[1]))
-		ret = -6;
+		ret = -EIO;
 	if (!ret)
 		ret = command(mode_cmd, sizeof(mode_cmd), resp, sizeof(resp));
 	if (!ret && (resp[0] || resp[1]))
-		ret = -7;
+		ret = -EIO;
 	return ret;
 }
 

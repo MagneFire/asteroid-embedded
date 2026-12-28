@@ -634,7 +634,7 @@ int dsi_dcs_write(uint8_t cmd, const uint8_t *params, unsigned n)
 {
 	uint8_t d[16];
 	if (!panel_on || n + 1 > sizeof d)
-		return -1;
+		return -EINVAL;
 	display_active();
 	frame_wait();
 	d[0] = cmd;

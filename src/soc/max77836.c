@@ -72,12 +72,12 @@ int max77836_probe(uint8_t *id)
 	uint8_t pmic;
 	*id = 0;
 	if (i2c_init(b->bus, b->sda, b->scl, b->func, BUS_HZ))
-		return -1;
+		return -EIO;
 	int ret = max77836_read(MAX77836_MUIC_ADDR, MAX77836_DEVICEID, id, 1);
 	if (!ret)
 		ret = max77836_read(MAX77836_PMIC_ADDR, PMIC_ID, &pmic, 1);
 	if (!ret && (*id & 7) != MAX77836_VENDOR_MAXIM)
-		ret = -6;
+		ret = -ENODEV;
 	return ret;
 }
 
@@ -186,12 +186,12 @@ bool vbus_take_irq(void)
 int max77836_ldo(unsigned n, bool on, uint32_t uv)
 {
 	if (!ready || n < 1 || n > 2)
-		return -1;
+		return -EINVAL;
 	uint8_t mask = LDO_PWRMD, v = on ? LDO_NORMAL : 0;
 	if (on && uv) {
 		if (uv < LDO_MIN_UV || (uv - LDO_MIN_UV) % LDO_STEP_UV ||
 		    (uv - LDO_MIN_UV) / LDO_STEP_UV > LDO_TV)
-			return -1;
+			return -EINVAL;
 		mask |= LDO_TV;
 		v |= (uint8_t)((uv - LDO_MIN_UV) / LDO_STEP_UV);
 	}

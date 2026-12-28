@@ -315,7 +315,7 @@ static int param_load(uint8_t param, uint32_t v)
 		for (unsigned i = 0;
 		     !(ret = i2c_reg_read(BUS, ADDR, REG_PARAM_ACK, &ack, 1)) && ack != want; i++) {
 			if (i == PARAM_TRIES) {
-				ret = -6;
+				ret = -ETIMEDOUT;
 				break;
 			}
 			delay_ms(PARAM_WAIT_MS);
@@ -439,7 +439,7 @@ static int steps_read(void)
 			return 0;
 		}
 	}
-	return -1;
+	return -EIO;
 }
 
 static void pin_irq(unsigned pin)
@@ -698,7 +698,7 @@ static void em7180_poll(void)
 static int em7180_send(const uint8_t *p, unsigned n)
 {
 	if (!bus_ok || !n || n > 5)
-		return -1;
+		return -EINVAL;
 	uint8_t v = 0;
 	int ret = n == 1 ? i2c_reg_read(BUS, ADDR, p[0], &v, 1) : wr(p[0], p + 1, n - 1);
 	return ret ? ret : v;
@@ -855,7 +855,7 @@ static int em7180_option(const char *name, uint32_t v)
 	else if (!strcmp(name, "tilt_rate") && v && v < RATE_REPORT)
 		tilt_rate = (uint8_t)v;
 	else
-		return -1;
+		return -EINVAL;
 	return state == S_READY ? apply() : 0;
 }
 

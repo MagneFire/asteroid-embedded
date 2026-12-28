@@ -23,7 +23,7 @@ int dsi_dcs_write(uint8_t cmd, const uint8_t *params, unsigned n)
 {
 	uint32_t len;
 	if (display_released())
-		return -1;
+		return -EBUSY;
 	if (board->panel.lp_all)
 		dsi_low_power(true);
 	if (n == 0) {
@@ -40,7 +40,7 @@ int dsi_dcs_write(uint8_t cmd, const uint8_t *params, unsigned n)
 		len = 4;
 	} else {
 		if (n + 1 > sizeof packet - 4)
-			return -1;
+			return -EINVAL;
 		packet[0] = (uint8_t)(n + 1);
 		packet[1] = 0;
 		packet[2] = 0x39;
@@ -60,7 +60,7 @@ int dsi_dcs_write(uint8_t cmd, const uint8_t *params, unsigned n)
 		if (time_us() - t0 > 20000) {
 			log_printf("dsi: command %02x timed out, int_ctrl %08lx\n", cmd,
 				   readl(DSI_INT_CTRL));
-			return -2;
+			return -ETIMEDOUT;
 		}
 	}
 	delay_us(80);

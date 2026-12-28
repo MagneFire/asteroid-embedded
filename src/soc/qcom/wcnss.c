@@ -442,7 +442,7 @@ static bool boot(void)
 	int n = firmware_read_from(fw_part(), path, 0, mdt, sizeof mdt);
 	struct mdt_image img;
 	int ret = n > 0 && n < (int)sizeof mdt ? mdt_parse(mdt, (uint32_t)n, REGION_SIZE, &img) :
-						 -10;
+						 -EIO;
 	if (ret) {
 		note("wcnss: %s:%s: %d bytes, not usable (%d)\n", fw_part(), path, n, ret);
 		return false;
@@ -1159,13 +1159,13 @@ static int link_send(uint8_t type, const uint8_t *p, unsigned n)
 {
 	struct smd_chan *c = type == HCI_COMMAND ? &bt_cmd : type == HCI_ACL ? &bt_acl : NULL;
 	if (!c || !remote_open(c))
-		return -1;
+		return -ENODEV;
 	uint32_t t0 = time_ms();
 	int ret = 0;
 	while (smd_packet_write(c, p, n)) {
 		c->send->block_read_intr = 0;
 		if (time_ms() - t0 > SEND_MS) {
-			ret = -1;
+			ret = -ETIMEDOUT;
 			break;
 		}
 		delay_ms(1);
@@ -1401,7 +1401,7 @@ static void start_cancel(void)
 static int bt_up(void)
 {
 	if (!hci())
-		return -1;
+		return -EIO;
 	int ret = bt_host_start();
 	note(ret ? "wcnss: Bluetooth host failed (%d)\n" : "wcnss: Bluetooth host starting\n", ret);
 	return 0;
@@ -1496,7 +1496,7 @@ static bool core_usable(void)
 int wcnss_bt_start(void)
 {
 	if (chip != &chip_8009 || !board->bt.wcnss)
-		return -1;
+		return -ENODEV;
 	bt_wanted = true;
 	if (start_step)
 		return 0;
@@ -1506,14 +1506,14 @@ int wcnss_bt_start(void)
 		if (!bt_up())
 			return 0;
 		bt_close();
-		return -1;
+		return -EIO;
 	}
 	if (core != CORE_OFF && core != CORE_UNKNOWN)
 		note("wcnss: core not usable, restarting it\n");
 	stop();
 	if (core != CORE_OFF || scm_pas_stuck()) {
 		note("wcnss: core state unknown after a failed call, reboot first\n");
-		return -1;
+		return -EIO;
 	}
 	if (!start_task.run) {
 		start_task.name = "wcnss";
@@ -1527,7 +1527,7 @@ int wcnss_bt_start(void)
 	start_t = time_ms();
 	if (!power_on() || !xo_setup() || !boot()) {
 		start_abort("the core start");
-		return -1;
+		return -EIO;
 	}
 	kick_smp2p();
 	start_step = START_READY;

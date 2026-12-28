@@ -161,7 +161,7 @@ static int send(const uint8_t *p, unsigned n)
 {
 	uint8_t buf[2 * 36 + 5];
 	if (n > 36)
-		return -1;
+		return -EINVAL;
 	uint16_t c = crc16(p, n) ^ 0xffff;
 	unsigned k = 0;
 	for (unsigned i = 0; i < n; i++)
@@ -773,7 +773,7 @@ static void stm32_poll(void)
 
 static int stm32_send(const uint8_t *p, unsigned n)
 {
-	return state == S_READY && ask_raw(p, n) ? 0 : -1;
+	return state == S_READY && ask_raw(p, n) ? 0 : -EIO;
 }
 
 /* What the MCU holds is taken first, with the times of the clock it was

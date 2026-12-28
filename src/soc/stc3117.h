@@ -67,7 +67,7 @@ struct stc3117 {
 int stc3117_start(struct stc3117 *gauge, const struct stc3117_cell *cell,
 		  const struct stc3117_io *bus_io);
 /* GasGauge_Task: 1 with every result, 0 with the state of charge and
- * voltage only, -1 on an error or after the chip was reset for an
+ * voltage only, < 0 on an error or after the chip was reset for an
  * undervoltage or a missing battery (then voltage and state of charge
  * are filled in if the chip had them). */
 int stc3117_task(struct stc3117 *gauge, struct stc3117_result *result);

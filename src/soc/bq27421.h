@@ -46,7 +46,7 @@ struct bq27421_reading {
 	int16_t decidegrees;
 };
 
-/* 0 for a bq27421, -2 for another device type. */
+/* 0 for a bq27421, -ENODEV for another device type. */
 int bq27421_probe(const struct bq27421_io *bus_io, uint16_t *type, uint16_t *status);
 int bq27421_read(const struct bq27421_io *bus_io, struct bq27421_reading *reading);
 int bq27421_seal(const struct bq27421_io *bus_io);

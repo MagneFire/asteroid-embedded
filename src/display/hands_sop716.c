@@ -93,9 +93,9 @@ static int write_cmd(uint8_t cmd, const uint8_t *params)
 static int read_cmd(uint8_t cmd, uint8_t *out)
 {
 	if (needs_rev[cmd] > fw_rev)
-		return -1;
+		return -ENODEV;
 	uint8_t b[9];
-	int ret = -1;
+	int ret = -EIO;
 	for (unsigned tries = 0; tries < 2 && ret; tries++) {
 		uint32_t gone = time_ms() - read_t;
 		if (gone < READ_GAP_MS)
@@ -103,7 +103,7 @@ static int read_cmd(uint8_t cmd, uint8_t *out)
 		ret = xfer(&cmd, 1, b, 1u + size[cmd]);
 		read_t = time_ms();
 		if (!ret && b[0] != size[cmd])
-			ret = -2;
+			ret = -EIO;
 	}
 	for (unsigned i = 0; !ret && i < size[cmd]; i++)
 		out[i] = b[1 + i];

@@ -5,6 +5,7 @@
  * table, keeps its state in the chip's RAM with a CRC so it survives a
  * restart of the host, and corrects the state of charge every few
  * seconds. Names follow the vendor's so the two can be compared. */
+#include <errno.h>
 #include <string.h>
 #include "stc3117.h"
 
@@ -76,7 +77,7 @@ static void set_ram16(struct stc3117 *g, unsigned at, int v)
 static int read_byte(struct stc3117 *g, uint8_t reg)
 {
 	uint8_t v;
-	return g->io->read(reg, &v, 1) ? -1 : v;
+	return g->io->read(reg, &v, 1) ? -EIO : v;
 }
 
 static int write_byte(struct stc3117 *g, uint8_t reg, int v)
@@ -88,7 +89,7 @@ static int write_byte(struct stc3117 *g, uint8_t reg, int v)
 static int read_word(struct stc3117 *g, uint8_t reg)
 {
 	uint8_t b[2];
-	return g->io->read(reg, b, 2) ? -1 : b[0] | b[1] << 8;
+	return g->io->read(reg, b, 2) ? -EIO : b[0] | b[1] << 8;
 }
 
 static int write_word(struct stc3117 *g, uint8_t reg, int v)
@@ -137,7 +138,7 @@ static int conv(int value, int factor)
 static int status(struct stc3117 *g)
 {
 	if (read_byte(g, STC3117_REG_ID) != STC3117_ID)
-		return -1;
+		return -ENODEV;
 	return read_word(g, STC3117_REG_MODE);
 }
 
@@ -172,14 +173,14 @@ static void set_param(struct stc3117 *g)
 static int startup(struct stc3117 *g)
 {
 	if (status(g) < 0)
-		return -1;
+		return -ENODEV;
 	int ocv = read_word(g, STC3117_REG_OCV);
 	set_param(g);
 	int curr = read_word(g, STC3117_REG_CURRENT) & 0x3fff;
 	if (curr >= 0x2000)
 		curr -= 0x4000;
 	if (!g->cell->rsense_mohm)
-		return -1;
+		return -EINVAL;
 	ocv = ocv - g->cell->rint_mohm * curr * 588 / g->cell->rsense_mohm / 55000;
 	write_word(g, STC3117_REG_OCV, ocv);
 	return 0;
@@ -188,7 +189,7 @@ static int startup(struct stc3117 *g)
 static int restore(struct stc3117 *g)
 {
 	if (status(g) < 0)
-		return -1;
+		return -ENODEV;
 	read_word(g, STC3117_REG_OCV);
 	set_param(g);
 	if (g->ram[RAM_STATUS] == GG_RUNNING && g->ram[RAM_SOC])
@@ -221,7 +222,7 @@ static int read_battery_data(struct stc3117 *g)
 
 	uint8_t d[REG_TEMPERATURE_N];
 	if (g->io->read(0, d, sizeof d))
-		return -1;
+		return -EIO;
 	g->hrsoc = d[3] << 8 | d[2];
 	g->conv_counter = d[5] << 8 | d[4];
 	int v = (d[7] << 8 | d[6]) & 0x3fff;
@@ -247,12 +248,12 @@ static int read_battery_data(struct stc3117 *g)
 
 	uint8_t adj[4];
 	if (g->io->read(REG_CC_ADJ, adj, sizeof adj))
-		return -1;
+		return -EIO;
 	g->cc_adj = (int16_t)(adj[1] << 8 | adj[0]);
 	g->vm_adj = (int16_t)(adj[3] << 8 | adj[2]);
 	int relax = read_byte(g, REG_CMONIT_COUNT);
 	if (relax < 0)
-		return -1;
+		return -EIO;
 	g->relax_timer = relax;
 	return 0;
 }
@@ -438,13 +439,13 @@ int stc3117_stop(struct stc3117 *g)
 	update_ram_crc(g);
 	write_ram(g);
 	write_byte(g, STC3117_REG_CTRL, 0x01);
-	return write_byte(g, STC3117_REG_MODE, 0x19) ? -1 : 0;
+	return write_byte(g, STC3117_REG_MODE, 0x19) ? -EIO : 0;
 }
 
 int stc3117_task(struct stc3117 *g, struct stc3117_result *r)
 {
 	if (read_battery_data(g))
-		return -1;
+		return -EIO;
 
 	read_ram(g);
 	if (!ram_valid(g)) {
@@ -459,7 +460,7 @@ int stc3117_task(struct stc3117 *g, struct stc3117_result *r)
 			r->soc = (g->hrsoc * 10 + 256) / 512;
 		}
 		reset(g);
-		return -1;
+		return -EIO;
 	}
 	if (!(g->status & M_RUN)) {
 		restore(g);

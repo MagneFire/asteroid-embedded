@@ -77,7 +77,7 @@ static int wr_verify(uint8_t reg, uint16_t v)
 		if (!wr(reg, v) && !rd(reg, &back) && back == v)
 			return 0;
 	}
-	return -1;
+	return -EIO;
 }
 
 /* The vendor driver's start after a power loss: its register overrides,
@@ -113,11 +113,11 @@ static bool model_load(void)
 		ret |= wr((uint8_t)(MAX17050_MODEL + i), m->cell[i]);
 	for (unsigned i = 0; i < MAX17050_MODEL_WORDS; i++)
 		if (rd((uint8_t)(MAX17050_MODEL + i), &v) || v != m->cell[i])
-			ret = -1;
+			ret = -EIO;
 	ret |= wr(MAX17050_MLOCK1, 0) | wr(MAX17050_MLOCK2, 0);
 	for (unsigned i = 0; i < MAX17050_MODEL_WORDS; i++)
 		if (rd((uint8_t)(MAX17050_MODEL + i), &v) || v)
-			ret = -1;
+			ret = -EIO;
 	if (ret) {
 		log_printf("gauge: cell model not taken\n");
 		return false;
@@ -161,7 +161,7 @@ static int wr_volatile(uint8_t reg, uint16_t v)
 		if (!rd(reg, &back) && back == v)
 			return 0;
 	}
-	return -1;
+	return -EIO;
 }
 
 static bool wait_clear(uint8_t reg, uint16_t bits)
@@ -218,11 +218,11 @@ static bool model_load_17055(void)
 		ret |= wr((uint8_t)(MAX17050_MODEL + i), m->cell[i]);
 	for (unsigned i = 0; i < MAX17050_MODEL_WORDS; i++)
 		if (rd((uint8_t)(MAX17050_MODEL + i), &v) || v != m->cell[i])
-			ret = -1;
+			ret = -EIO;
 	ret |= wr(MAX17050_MLOCK1, 0) | wr(MAX17050_MLOCK2, 0);
 	for (unsigned i = 0; i < MAX17050_MODEL_WORDS; i++)
 		if (rd((uint8_t)(MAX17050_MODEL + i), &v) || v)
-			ret = -1;
+			ret = -EIO;
 	if (ret) {
 		log_printf("gauge: cell model not taken\n");
 		return false;
@@ -246,7 +246,7 @@ static bool model_load_17055(void)
 		ret |= wr_verify(MAX17050_LEARNCFG, m->learn_cfg);
 	ret |= update_bits(MAX17055_CONFIG2, MAX17055_CONFIG2_LDMDL, MAX17055_CONFIG2_LDMDL);
 	if (!wait_clear(MAX17055_CONFIG2, MAX17055_CONFIG2_LDMDL))
-		ret = -1;
+		ret = -ETIMEDOUT;
 	if (m->qrtbl[2])
 		ret |= wr(MAX17050_QRTBL20, m->qrtbl[2]);
 	if (m->qrtbl[3])

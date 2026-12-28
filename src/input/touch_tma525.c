@@ -148,7 +148,7 @@ static int wait_up(uint8_t len[2])
 		if (!i2c_xfer(BUS, ADDR, NULL, 0, len, 2) && len[0])
 			return 0;
 	}
-	return -6;
+	return -ETIMEDOUT;
 }
 
 static bool tma_init(void)
@@ -253,7 +253,7 @@ static void restart_poll(void)
 	}
 	struct tma525_sysinfo s;
 	if (!ret && !start_app(&s))
-		ret = -5;
+		ret = -EIO;
 	restarts++;
 	restart_t = time_ms();
 	restart_gap = !restart_gap                         ? RESTART_GAP_MS :

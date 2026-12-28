@@ -1,4 +1,5 @@
 /* The bq27421's commands against a register file standing in for the chip. */
+#include <errno.h>
 #include <stdio.h>
 #include <string.h>
 #include "soc/bq27421.h"
@@ -34,7 +35,7 @@ static void put(uint8_t reg, uint16_t v)
 static int rd(uint8_t reg, uint8_t *buf, unsigned n)
 {
 	if (fail)
-		return -1;
+		return -EIO;
 	if (reg == BQ27421_CONTROL)
 		put(BQ27421_CONTROL, last_sub == BQ27421_DEVICE_TYPE ? type :
 				     last_sub == 0                   ? status :
@@ -50,7 +51,7 @@ static int rd(uint8_t reg, uint8_t *buf, unsigned n)
 static int wr(uint8_t reg, const uint8_t *buf, unsigned n)
 {
 	if (fail)
-		return -1;
+		return -EIO;
 	if (reg == BQ27421_CONTROL && n == 2) {
 		last_sub = (uint16_t)(buf[0] | buf[1] << 8);
 		uint16_t flags = (uint16_t)(regs[BQ27421_FLAGS] | regs[BQ27421_FLAGS + 1] << 8);
@@ -69,7 +70,7 @@ static int wr(uint8_t reg, const uint8_t *buf, unsigned n)
 		block()[reg - BQ27421_BLOCK_DATA] = buf[0];
 	/* The gauge takes the block only with the checksum that fits it. */
 	if (n == 1 && reg == BQ27421_BLOCK_SUM && buf[0] != sum(block()))
-		return -9;
+		return -EIO;
 	if (n == 1)
 		regs[reg] = buf[0];
 	return 0;
@@ -87,10 +88,10 @@ int main(void)
 	uint16_t t = 0, st = 0;
 	CHECK(bq27421_probe(&io, &t, &st) == 0 && t == BQ27421_TYPE && st == 0x2080);
 	type = 0x0426;
-	CHECK(bq27421_probe(&io, &t, &st) == -2 && t == 0x0426);
+	CHECK(bq27421_probe(&io, &t, &st) == -ENODEV && t == 0x0426);
 	type = BQ27421_TYPE;
 	fail = true;
-	CHECK(bq27421_probe(&io, &t, &st) == -1);
+	CHECK(bq27421_probe(&io, &t, &st) == -EIO);
 	fail = false;
 
 	/* 25.0 C, 4123 mV, charging at 150 mA, 87 %. */
@@ -110,7 +111,7 @@ int main(void)
 	put(BQ27421_SOC, 250);
 	CHECK(bq27421_read(&io, &r) == 0 && r.soc == 100);
 	fail = true;
-	CHECK(bq27421_read(&io, &r) == -1);
+	CHECK(bq27421_read(&io, &r) == -EIO);
 	fail = false;
 
 	/* Sealing and the vendor's power off data: OpConfig bits 0 and 2
@@ -131,12 +132,12 @@ int main(void)
 	status |= BQ27421_STATUS_SS;
 	unseal_keys = 3;
 	mem_regs[0] = 0x25;
-	CHECK(bq27421_power_off_data(&io) == -5 && mem_regs[0] == 0x25);
+	CHECK(bq27421_power_off_data(&io) == -EIO && mem_regs[0] == 0x25);
 	/* A gauge that stays in config update mode is given up on. */
 	unseal_keys = 0;
 	cfg_stuck = true;
 	waited = 0;
-	CHECK(bq27421_power_off_data(&io) == -4 && waited >= 100 * 100);
+	CHECK(bq27421_power_off_data(&io) == -ETIMEDOUT && waited >= 100 * 100);
 	cfg_stuck = false;
 
 	if (failures)

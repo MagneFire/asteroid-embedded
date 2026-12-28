@@ -134,15 +134,15 @@ int regulator_enable(uint32_t regulator, uint32_t voltage_uv)
 	if (regulator >= REGULATOR_MAX77836_LDO(1))
 		return max77836_ldo(regulator - REGULATOR_MAX77836_LDO(0), true, voltage_uv);
 	if (regulator == REGULATOR_S2MPS14_BT_32KHZ)
-		return ready ? update(ADDR, REG_RTC_BUF, RTC_BUF_BT, RTC_BUF_BT) : -1;
+		return ready ? update(ADDR, REG_RTC_BUF, RTC_BUF_BT, RTC_BUF_BT) : -ENODEV;
 	if (!ready || regulator < 1 || regulator > LDO_N || (regulator >= 10 && regulator <= 12))
-		return -1;
+		return -EINVAL;
 	uint8_t mask = LDO_EN_MASK, val = on_mode((uint8_t)(REG_L1CTRL + regulator - 1));
 	if (voltage_uv) {
 		uint32_t min, step = ldo_step_uv(regulator, &min);
 		if (voltage_uv < min || (voltage_uv - min) % step ||
 		    (voltage_uv - min) / step > LDO_VSEL)
-			return -1;
+			return -EINVAL;
 		mask |= LDO_VSEL;
 		val |= (uint8_t)((voltage_uv - min) / step);
 	}
@@ -154,9 +154,9 @@ int regulator_disable(uint32_t regulator)
 	if (regulator >= REGULATOR_MAX77836_LDO(1))
 		return max77836_ldo(regulator - REGULATOR_MAX77836_LDO(0), false, 0);
 	if (regulator == REGULATOR_S2MPS14_BT_32KHZ)
-		return ready ? update(ADDR, REG_RTC_BUF, RTC_BUF_BT, 0) : -1;
+		return ready ? update(ADDR, REG_RTC_BUF, RTC_BUF_BT, 0) : -ENODEV;
 	if (!ready || regulator < 1 || regulator > LDO_N || ldo_kept(regulator))
-		return -1;
+		return -EINVAL;
 	return update(ADDR, (uint8_t)(REG_L1CTRL + regulator - 1), LDO_EN_MASK, 0);
 }
 
@@ -173,11 +173,11 @@ int s2mps14_set_cpu_supply(uint8_t sel)
 {
 	uint8_t got;
 	if (!ready)
-		return -1;
+		return -ENODEV;
 	int ret = wr(ADDR, REG_B2CTRL2, &sel, 1);
 	if (!ret)
 		ret = rd(ADDR, REG_B2CTRL2, &got, 1);
-	return ret ? ret : got == sel ? 0 : -7;
+	return ret ? ret : got == sel ? 0 : -EIO;
 }
 
 static uint32_t rtc_secs, rtc_ms, rtc_year;
@@ -224,7 +224,7 @@ static int rtc_commit(uint8_t bits)
 	uint8_t u = RTC_WUDR;
 	while (!e && (u & RTC_WUDR) && time_ms() - t0 < RTC_UPDATE_MS)
 		e = rd(RTC_ADDR, RTC_UPDATE, &u, 1);
-	return e ? e : u & RTC_WUDR ? -5 : 0;
+	return e ? e : u & RTC_WUDR ? -ETIMEDOUT : 0;
 }
 
 static int rtc_store(uint32_t secs)
@@ -248,14 +248,14 @@ void rtc_write(uint32_t secs)
 	struct civil c;
 	civil_from_epoch(secs, &c);
 	bool fits = c.year >= S2MPS14_RTC_BASE_YEAR && c.year < S2MPS14_RTC_BASE_YEAR + 100;
-	int e = ready && fits ? rtc_store(secs) : -1;
-	if (e)
-		log_printf("rtc: not stored in the PMIC (%d), counting from the timer\n", e);
+	int ret = ready && fits ? rtc_store(secs) : -EINVAL;
+	if (ret)
+		log_printf("rtc: not stored in the PMIC (%d), counting from the timer\n", ret);
 	rtc_secs = secs;
 	rtc_year = c.year;
 	rtc_ms = time_ms();
 	rtc_have = rtc_set = true;
-	rtc_chip = !e;
+	rtc_chip = !ret;
 }
 
 bool rtc_refresh(uint32_t *secs)

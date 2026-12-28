@@ -136,7 +136,7 @@ static int load(const uint8_t (*t)[2], unsigned n)
 {
 	for (unsigned i = 0; i < n; i++)
 		if (wr(t[i][0], t[i][1]))
-			return -1;
+			return -EIO;
 	return 0;
 }
 
@@ -150,7 +150,7 @@ static int probe(void)
 	int ret = to_bank(0);
 	if (!ret)
 		ret = rd(ID, chip_id, 2);
-	return ret ? ret : chip_id[0] == 0x11 && chip_id[1] == 0x80 ? 0 : -1;
+	return ret ? ret : chip_id[0] == 0x11 && chip_id[1] == 0x80 ? 0 : -ENODEV;
 }
 
 /* Leaving power-down resets the chip's controller, the bank with it. */
@@ -220,7 +220,7 @@ static int start_tg(void)
 {
 	delay_ms(1);
 	if (set_bits(1, INT_MASK, 0, MASK_FIFO | MASK_OVER | MASK_UNDER) || wr(TG, 1))
-		return -1;
+		return -EIO;
 	delay_ms(1);
 	return to_bank(2) || wr(INT_REQ, 0xff) || set_bits(1, INT_MASK, 0, MASK_ALL);
 }

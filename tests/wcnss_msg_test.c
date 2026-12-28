@@ -1,5 +1,6 @@
 /* WCNSS control messages: swift's NV file in fragments, calibration
  * data back from the core. */
+#include <errno.h>
 #include <stdio.h>
 #include <string.h>
 #include "soc/qcom/wcnss_msg.h"
@@ -68,17 +69,18 @@ int main(void)
 	      c.have == 100 && store[0] == 0xcc);
 	/* Out of order. */
 	CHECK(wcnss_cal_take(&c, msg, upload(5000, 0, 0, 3072, 1)) == 0);
-	CHECK(wcnss_cal_take(&c, msg, upload(5000, 2, WCNSS_FRAG_LAST, 1928, 2)) == -1 && !c.done &&
-	      !c.have);
+	CHECK(wcnss_cal_take(&c, msg, upload(5000, 2, WCNSS_FRAG_LAST, 1928, 2)) == -EINVAL &&
+	      !c.done && !c.have);
 	/* Bigger than we keep, in total or by its fragments. */
-	CHECK(wcnss_cal_take(&c, msg, upload(9000, 0, 0, 3072, 1)) == -1 && !c.have);
+	CHECK(wcnss_cal_take(&c, msg, upload(9000, 0, 0, 3072, 1)) == -ENOMEM && !c.have);
 	CHECK(wcnss_cal_take(&c, msg, upload(8000, 0, 0, 3072, 1)) == 0);
 	CHECK(wcnss_cal_take(&c, msg, upload(8000, 1, 0, 3072, 1)) == 0);
-	CHECK(wcnss_cal_take(&c, msg, upload(8000, 2, WCNSS_FRAG_LAST, 3072, 1)) == -1 && !c.have);
+	CHECK(wcnss_cal_take(&c, msg, upload(8000, 2, WCNSS_FRAG_LAST, 3072, 1)) == -EINVAL &&
+	      !c.have);
 	/* A fragment longer than its message, and a short message. */
 	uint32_t n = upload(100, 0, WCNSS_FRAG_LAST, 100, 1);
-	CHECK(wcnss_cal_take(&c, msg, n - 1) == -1);
-	CHECK(wcnss_cal_take(&c, msg, 19) == -1);
+	CHECK(wcnss_cal_take(&c, msg, n - 1) == -EINVAL);
+	CHECK(wcnss_cal_take(&c, msg, 19) == -EINVAL);
 
 	if (failures)
 		printf("%d failures\n", failures);

@@ -1156,7 +1156,7 @@ static int ssp_option(const char *name, uint32_t v)
 		library.fails = 0;
 		library_request();
 	} else
-		return -1;
+		return -EINVAL;
 	wake();
 	return 0;
 }

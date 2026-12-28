@@ -4,6 +4,7 @@
  * contents in the last 4 KiB; an item of the pair, past the fixed ones,
  * is in their partition when it exists. A partition's uncached items
  * follow its header, each after a header of its own. */
+#include <errno.h>
 #include <stddef.h>
 #include "smem_find.h"
 
@@ -80,11 +81,11 @@ int smem_find(const volatile void *base, uint32_t smem_size, unsigned id, int ho
 		while (at + sizeof(struct part_item) <= end) {
 			const volatile struct part_item *it = (const volatile struct part_item *)at;
 			if (it->canary != CANARY)
-				return -2;
+				return -EINVAL;
 			const volatile uint8_t *data = at + sizeof *it + it->padding_hdr;
 			if (data > end || it->size > (uint32_t)(end - data) ||
 			    it->padding_data > it->size)
-				return -2;
+				return -EINVAL;
 			if (it->type == id) {
 				*loc = (struct smem_loc){ (uint32_t)(data - smem),
 							  (it->size - it->padding_data + 7) & ~7u,
@@ -93,18 +94,18 @@ int smem_find(const volatile void *base, uint32_t smem_size, unsigned id, int ho
 			}
 			at = data + it->size;
 		}
-		return -1;
+		return -ENODEV;
 	}
 	if (ALLOC_TABLE + (id + 1) * sizeof(struct alloc_entry) > smem_size)
-		return -1;
+		return -ENODEV;
 	const volatile struct alloc_entry *e =
 		(const volatile struct alloc_entry *)(smem + ALLOC_TABLE) + id;
 	if (!e->allocated || !e->size)
-		return -1;
+		return -ENODEV;
 	/* The low two bits of the base are not part of the address. */
 	uint32_t base_ext = e->base_ext & ~3u;
 	if (!base_ext && (e->offset >= smem_size || e->size > smem_size - e->offset))
-		return -2;
+		return -EINVAL;
 	*loc = (struct smem_loc){ e->offset, e->size, base_ext, false };
 	return 0;
 }
@@ -114,13 +115,13 @@ int smem_alloc(volatile void *base, uint32_t smem_size, unsigned id, unsigned ho
 {
 	volatile uint8_t *smem = base;
 	int ret = smem_find(base, smem_size, id, (int)host, loc);
-	if (ret != -1)
+	if (ret != -ENODEV)
 		return ret;
 	volatile struct part *p = (volatile struct part *)partition(smem, smem_size, host);
 	uint32_t data = (size + 7) & ~7u;
 	if (!p || id <= FIXED_ITEM_LAST || size > 0xfff0 || p->free_uncached > p->free_cached ||
 	    p->free_cached - p->free_uncached < sizeof(struct part_item) + data)
-		return -1;
+		return -ENOMEM;
 	volatile struct part_item *it =
 		(volatile struct part_item *)((volatile uint8_t *)p + p->free_uncached);
 	it->canary = CANARY;

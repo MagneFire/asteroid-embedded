@@ -357,14 +357,14 @@ static int sequence(unsigned start)
 			if (readl(PWR_IRQ_STATUS) & SEQ_DONE) {
 				writel(SEQ_DONE, PWR_IRQ_STATUS);
 				if ((readl(PWR_PC) & PC3) != pc3)
-					return readl(PWR_APB_READ) & BSC_NOACK ? -1 : 0;
+					return readl(PWR_APB_READ) & BSC_NOACK ? -EBUSY : 0;
 			}
 			delay_us(5);
 		}
 		if (attempt + 1 < SEQ_TRIES)
 			delay_us(90);
 	}
-	return -5;
+	return -ETIMEDOUT;
 }
 
 static uint8_t slave_write(uint8_t map)
@@ -394,28 +394,28 @@ static int fifo_wait(bool writing)
 		return ret;
 	if (fifo & FIFO_EMPTY)
 		fifo_pending = false;
-	return (writing ? !(fifo & FIFO_FULL) : !fifo_pending) ? 0 : -1;
+	return (writing ? !(fifo & FIFO_FULL) : !fifo_pending) ? 0 : -EBUSY;
 }
 
 int bcmpmu_read(uint8_t map, uint8_t reg, uint8_t *val)
 {
 	if (!bus_ready || map > 1 || !val || in_irq())
-		return -1;
+		return -EINVAL;
 	for (unsigned i = 0; i < PMU_IO_TRIES; i++) {
 		int ret = fifo_wait(false);
 		if (!ret)
 			ret = sequence_read(map, reg, val);
-		if (ret != -1)
+		if (ret != -EBUSY)
 			return ret;
 		delay_us(10);
 	}
-	return -1;
+	return -EBUSY;
 }
 
 int bcmpmu_write(uint8_t map, uint8_t reg, uint8_t val)
 {
 	if (!bus_ready || map > 1 || in_irq())
-		return -1;
+		return -EINVAL;
 	for (unsigned i = 0; i < PMU_IO_TRIES; i++) {
 		int ret = fifo_wait(true);
 		if (!ret) {
@@ -426,11 +426,11 @@ int bcmpmu_write(uint8_t map, uint8_t reg, uint8_t val)
 			fifo_pending = true;
 			ret = sequence(WRITE_START);
 		}
-		if (ret != -1)
+		if (ret != -EBUSY)
 			return ret;
 		delay_us(10);
 	}
-	return -1;
+	return -EBUSY;
 }
 
 int bcmpmu_update(uint8_t map, uint8_t reg, uint8_t mask, uint8_t val)
@@ -474,7 +474,7 @@ static const uint16_t rail_modes[] = {
 static int regulator_mode(uint32_t id, uint8_t pmctrl1, uint8_t pmctrl2)
 {
 	if (!pmu_found || id == 0 || id >= ARRAY_SIZE(rail_modes))
-		return -1;
+		return -EINVAL;
 	uint16_t addr = rail_modes[id];
 	int first = bcmpmu_write(addr >> 8, (uint8_t)addr, pmctrl1);
 	int second = bcmpmu_write(addr >> 8, (uint8_t)(addr + 1), pmctrl2);
@@ -482,8 +482,8 @@ static int regulator_mode(uint32_t id, uint8_t pmctrl1, uint8_t pmctrl2)
 	uint8_t first_mode, second_mode;
 	if (first || second || bcmpmu_read(addr >> 8, (uint8_t)addr, &first_mode) ||
 	    bcmpmu_read(addr >> 8, (uint8_t)(addr + 1), &second_mode))
-		return -1;
-	return first_mode == pmctrl1 && second_mode == pmctrl2 ? 0 : -1;
+		return -EIO;
+	return first_mode == pmctrl1 && second_mode == pmctrl2 ? 0 : -EIO;
 }
 
 int regulator_enable(uint32_t regulator, uint32_t voltage_uv)
@@ -796,7 +796,7 @@ static int adc_pair(uint8_t reg, uint16_t *raw)
 {
 	uint8_t msb, lsb;
 	if (bcmpmu_read(1, reg, &msb) || (msb & BIT(2)) || bcmpmu_read(1, reg + 1, &lsb))
-		return -1;
+		return -EIO;
 	*raw = ((msb & 3u) << 8) | lsb;
 	return 0;
 }
@@ -808,7 +808,7 @@ static int adc_ntc(uint16_t *raw)
 	const uint8_t int9 = PMU_INT_BASE + 8;
 	uint8_t status, start_delay = 0;
 	uint32_t start = time_ms();
-	int ret = -1;
+	int ret = -EIO;
 	for (unsigned attempt = 0; attempt < 3; attempt++) {
 		if (bcmpmu_read(0, int9, &status) || bcmpmu_update(1, 0x21, 0x1f, start_delay) ||
 		    bcmpmu_write(1, 0x20, (5u << 4) | 0x07))
@@ -830,7 +830,7 @@ static int adc_ntc(uint16_t *raw)
 			break;
 	}
 finish:
-	return bcmpmu_update(1, 0x20, BIT(2) | BIT(3), BIT(3)) ? -1 : ret;
+	return bcmpmu_update(1, 0x20, BIT(2) | BIT(3), BIT(3)) ? -EIO : ret;
 }
 
 int bcmpmu_adc_read(uint8_t channel, uint16_t *raw)
@@ -842,7 +842,7 @@ int bcmpmu_adc_read(uint8_t channel, uint16_t *raw)
 		[7] = 0x30, [8] = 0x32, [9] = 0x34, [10] = 0x36, [14] = 0x38,
 	};
 	if (!pmu_found || channel >= ARRAY_SIZE(regs) || !regs[channel] || !raw || in_irq())
-		return -1;
+		return -EINVAL;
 	if (channel == 5)
 		return adc_ntc(raw);
 	for (unsigned attempt = 0; attempt < 3; attempt++) {
@@ -850,7 +850,7 @@ int bcmpmu_adc_read(uint8_t channel, uint16_t *raw)
 			return 0;
 		delay_us(250);
 	}
-	return -1;
+	return -EIO;
 }
 
 static bool rtc_snapshot(uint32_t *secs)

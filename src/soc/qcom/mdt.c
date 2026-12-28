@@ -3,6 +3,7 @@
  * 24-26). Every one of them must be relocatable (flags bit 27), as the
  * firmware sits in a region of its own instead of where it was linked;
  * the lowest segment's address is the region's start. */
+#include <errno.h>
 #include <string.h>
 #include "mdt.h"
 
@@ -29,11 +30,11 @@ int mdt_parse(const uint8_t *mdt, uint32_t len, uint32_t region_size, struct mdt
 		   "ELF",
 		   4) ||
 	    mdt[4] != 1 || mdt[5] != 1)
-		return -1;
+		return -EINVAL;
 	uint32_t phoff = rd32(mdt + 28);
 	uint16_t phentsize = rd16(mdt + 42), phnum = rd16(mdt + 44);
 	if (phentsize != PHDR_SIZE || !phnum || phoff > len || phnum > (len - phoff) / PHDR_SIZE)
-		return -2;
+		return -EINVAL;
 	uint32_t lo = UINT32_MAX, hi = 0;
 	for (unsigned i = 0; i < phnum; i++) {
 		const uint8_t *p = mdt + phoff + i * PHDR_SIZE;
@@ -43,7 +44,7 @@ int mdt_parse(const uint8_t *mdt, uint32_t len, uint32_t region_size, struct mdt
 			continue;
 		if (!(flags & (1u << 27)) || filesz > memsz || paddr > UINT32_MAX - memsz ||
 		    img->nsegs == MDT_MAX_SEGS)
-			return -3;
+			return -EINVAL;
 		img->seg[img->nsegs++] = (struct mdt_seg){ (uint8_t)i, paddr, filesz, memsz };
 		if (paddr < lo)
 			lo = paddr;
@@ -51,10 +52,10 @@ int mdt_parse(const uint8_t *mdt, uint32_t len, uint32_t region_size, struct mdt
 			hi = paddr + memsz;
 	}
 	if (!img->nsegs)
-		return -4;
+		return -EINVAL;
 	hi = (hi + 0xfff) & ~0xfffu;
 	if (hi - lo > region_size)
-		return -5;
+		return -ENOMEM;
 	img->base = lo;
 	img->size = hi - lo;
 	img->entry = rd32(mdt + 24);

@@ -131,13 +131,13 @@ static int receive(unsigned *from, unsigned *to, uint32_t ms, struct nanohub_pac
 		if (*to - *from > NANOHUB_PACKET_MAX)
 			(*from)++;
 		if (time_ms() - t0 > ms)
-			return -1;
+			return -ETIMEDOUT;
 		unsigned keep = *to - *from;
 		memmove(rx_buf, rx_buf + *from, keep);
 		*from = 0;
 		*to = keep;
 		if (spi_xfer(PINS.spi, NULL, rx_buf + *to, MORE_BYTES))
-			return -2;
+			return -EIO;
 		*to += MORE_BYTES;
 	}
 }
@@ -181,10 +181,10 @@ static void wake_release(void)
 static int exchange(uint32_t cmd, const uint8_t *data, unsigned len)
 {
 	if (!present)
-		return -11;
+		return -ENODEV;
 	unsigned n = nanohub_encode(tx_buf, ++seq, cmd, data, len);
 	if (!n)
-		return -10;
+		return -EINVAL;
 	memset(tx_buf + n, 0xff, sizeof tx_buf - n);
 	gpio_irq_disable(PINS.irq);
 	for (int attempt = 0; attempt < RETRIES; attempt++) {
@@ -230,7 +230,7 @@ static int exchange(uint32_t cmd, const uint8_t *data, unsigned len)
 		}
 		const char *why = "bad reply";
 		if (ret)
-			why = ret == -2 ? "spi error" : acked ? "no reply" : "no ACK";
+			why = ret == -EIO ? "spi error" : acked ? "no reply" : "no ACK";
 		else if (p.reason == NANOHUB_NAK || p.reason == NANOHUB_BUSY)
 			why = p.reason == NANOHUB_NAK ? "NAK" : "busy";
 		failed_tries++;
@@ -249,7 +249,7 @@ static int exchange(uint32_t cmd, const uint8_t *data, unsigned len)
 		down_t = time_ms();
 		log_printf("hub: not answering, link down\n");
 	}
-	return -1;
+	return -EIO;
 }
 
 /* Whether the hub took the setting: its reply is one byte, 1 if so. */
@@ -1097,7 +1097,7 @@ static void nanohub_workout(bool running, uint32_t seconds, uint32_t distance_m,
 static int nanohub_mode(unsigned code)
 {
 	if (!started || (code != MODE_BAND && code != MODE_AMBIENT && code != MODE_NORMAL))
-		return -1;
+		return -EINVAL;
 	set_mode((uint8_t)code);
 	return 0;
 }
@@ -1136,7 +1136,7 @@ static int nanohub_option(const char *name, uint32_t v)
 		turnaround_us = v;
 		return 0;
 	}
-	return -1;
+	return -EINVAL;
 }
 
 /* The hub's light sensor: on while it is wanted, the last lux it

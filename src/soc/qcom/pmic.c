@@ -458,7 +458,7 @@ int pmic_vadc_raw(uint8_t chan, uint8_t settle)
 {
 	/* The PM660's ADC at 0x3100 is a VADC_HC, with other registers. */
 	if (model != PMIC_PM8226 && model != PMIC_PM8916)
-		return -1;
+		return -ENODEV;
 	pmic_write(VADC_MODE_CTRL, 0);
 	pmic_write(VADC_CHAN_SEL, chan);
 	pmic_write(VADC_DIG_PARAM, 1 << 2);
@@ -476,7 +476,7 @@ int pmic_vadc_raw(uint8_t chan, uint8_t settle)
 		delay_us(100);
 	}
 	pmic_write(VADC_EN_CTL, 0);
-	return -1;
+	return -ETIMEDOUT;
 }
 
 uint32_t pmic_battery_mv(void)
@@ -966,7 +966,7 @@ static int iadc_raw(uint8_t chan)
 		}
 	}
 	pmic_write(IADC_EN_CTL1, 0);
-	return -1;
+	return -ETIMEDOUT;
 }
 
 /* The battery monitor's counters take their zero from the current ADC's

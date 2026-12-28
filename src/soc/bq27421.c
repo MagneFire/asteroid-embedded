@@ -1,3 +1,4 @@
+#include <errno.h>
 #include "bq27421.h"
 
 static int word(const struct bq27421_io *io, uint8_t reg, uint16_t *v)
@@ -24,7 +25,7 @@ int bq27421_probe(const struct bq27421_io *io, uint16_t *type, uint16_t *status)
 		ret = bq27421_control(io, 0x0000, status);
 	if (ret)
 		return ret;
-	return *type == BQ27421_TYPE ? 0 : -2;
+	return *type == BQ27421_TYPE ? 0 : -ENODEV;
 }
 
 int bq27421_read(const struct bq27421_io *io, struct bq27421_reading *r)
@@ -73,7 +74,7 @@ static int cfgupdate(const struct bq27421_io *io, bool on)
 		if (!!(flags & BQ27421_FLAG_CFGUPMODE) == on)
 			return 0;
 		if (i == (on ? ENTER_TRIES : EXIT_TRIES))
-			return -4;
+			return -ETIMEDOUT;
 		if ((ret = sub(io, on ? BQ27421_SET_CFGUPDATE : BQ27421_EXIT_CFGUPDATE)))
 			return ret;
 		io->wait_ms(CFG_WAIT_MS);
@@ -109,7 +110,7 @@ int bq27421_power_off_data(const struct bq27421_io *io)
 	if ((ret = bq27421_control(io, 0x0000, &status)))
 		return ret;
 	if (status & BQ27421_STATUS_SS)
-		return -5;
+		return -EIO;
 	if ((ret = cfgupdate(io, true)) || (ret = byte_wr(io, BQ27421_BLOCK_CTRL, 0)) ||
 	    (ret = mem_byte(io, BQ27421_CLASS_REGISTERS, 0, 0x05, 0)) ||
 	    (ret = mem_byte(io, BQ27421_CLASS_STATE, 2, 0x80, 0)))

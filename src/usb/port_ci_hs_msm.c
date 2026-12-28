@@ -31,7 +31,7 @@ static int ulpi_write(uint8_t reg, uint8_t val)
 	if (reg_wait(USB_ULPI_VIEWPORT, ULPI_RUN, 0, 10000))
 		return 0;
 	log_printf("usb: ulpi write %02x timed out\n", reg);
-	return -1;
+	return -ETIMEDOUT;
 }
 
 /* The PHY selection and the external session-valid wiring survive

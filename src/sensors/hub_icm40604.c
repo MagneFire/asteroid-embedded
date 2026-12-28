@@ -163,7 +163,7 @@ static int rd(uint8_t reg, uint8_t *v, unsigned n)
 {
 	uint8_t tx[8] = { (uint8_t)(reg | READ) }, rx[8];
 	if (n > sizeof rx - 1)
-		return -1;
+		return -EINVAL;
 	int ret = xfer(tx, rx, n + 1);
 	if (!ret)
 		for (unsigned i = 0; i < n; i++)
@@ -662,19 +662,19 @@ static int icm40604_option(const char *name, uint32_t v)
 	/* 0 plain wake on motion, 2 short, 3 long significant motion. */
 	if (!strcmp(name, "smd")) {
 		if (v == 1 || v > 3)
-			return -1;
+			return -EINVAL;
 		smd_mode = (uint8_t)v;
-		return !ready || wom_apply() ? 0 : -2;
+		return !ready || wom_apply() ? 0 : -EIO;
 	}
 	if (!strcmp(name, "steps_wm")) {
 		if (v < 64 || v > STEPS_WM_MAX)
-			return -1;
+			return -EINVAL;
 		if (ready && stepping)
 			walk_end(time_ms(), true);
 		steps_wm = (uint16_t)(v - v % 8);
 		return 0;
 	}
-	return -1;
+	return -EINVAL;
 }
 
 static void icm40604_status(say_fn say)

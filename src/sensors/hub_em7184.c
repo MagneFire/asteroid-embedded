@@ -192,7 +192,7 @@ static int param_ack(uint8_t want)
 		if (ack == want)
 			return 0;
 	}
-	return -6;
+	return -ETIMEDOUT;
 }
 
 static int param_read(uint8_t page, uint8_t param, void *p, unsigned n)
@@ -765,7 +765,7 @@ static void em7184_poll(void)
 static int em7184_send(const uint8_t *p, unsigned n)
 {
 	if (!bus_ok || !n || n > 1 + PARAM_WRITE_MAX)
-		return -1;
+		return -EINVAL;
 	uint8_t v = 0;
 	claim();
 	int ret = n == 1 ? i2c_reg_read(BUS, ADDR, p[0], &v, 1) : wr(p[0], p + 1, n - 1);

@@ -33,9 +33,9 @@ uint32_t smd_read_avail(const struct smd_chan *chan);
 uint32_t smd_write_avail(const struct smd_chan *chan);
 /* Our side's state, with the signals that go with it. */
 void smd_set_state(struct smd_chan *chan, uint32_t state);
-/* 0, or -1 without room for the header and all of it. */
+/* 0, or -ENOMEM without room for the header and all of it. */
 int smd_packet_write(struct smd_chan *chan, const void *data, uint32_t len);
-/* A whole packet's length when one is there, 0 if not yet, -1 for one
+/* A whole packet's length when one is there, 0 if not yet, -EINVAL for one
  * longer than max (dropped), one that could never fit or a FIFO that
  * makes no sense. */
 int smd_packet_read(struct smd_chan *chan, void *buf, uint32_t max);

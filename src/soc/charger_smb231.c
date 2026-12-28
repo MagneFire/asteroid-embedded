@@ -89,7 +89,7 @@ static int check(const struct board_reg *s)
 	int ret = i2c_reg_read(BUS, ADDR, s->reg, &v, 1);
 	if (!ret && (v & (s->mask ? s->mask : 0xff)) != s->value) {
 		log_printf("charger: reg %02x reads %02x, wrote %02x\n", s->reg, v, s->value);
-		ret = -5;
+		ret = -EIO;
 	}
 	return ret;
 }
@@ -123,7 +123,7 @@ static bool configure(void)
 	if (!ret && board->charger.pmic_charger_off) {
 		pmic_write(LBC_USB_SUSP, 1);
 		if (!(pmic_read(LBC_USB_SUSP) & 1))
-			ret = -6;
+			ret = -EIO;
 	}
 	if (!ret)
 		ret = update(CMD0, CMD0_CHARGE, CMD0_CHARGE);

@@ -211,12 +211,12 @@ void pmic_write(uint32_t addr, uint8_t val)
 
 int regulator_enable(uint32_t regulator, uint32_t voltage_uv)
 {
-	return -1;
+	return -ENODEV;
 }
 
 int regulator_disable(uint32_t regulator)
 {
-	return -1;
+	return -ENODEV;
 }
 
 bool vbus_present(void)

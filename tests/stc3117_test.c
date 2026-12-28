@@ -1,4 +1,5 @@
 /* ST's STC3117 algorithm against a register file standing in for the chip. */
+#include <errno.h>
 #include <stdio.h>
 #include <string.h>
 #include "soc/stc3117.h"
@@ -11,7 +12,7 @@ static bool fail;
 static int rd(uint8_t reg, uint8_t *buf, unsigned n)
 {
 	if (fail)
-		return -1;
+		return -EIO;
 	memcpy(buf, regs + reg, n);
 	return 0;
 }
@@ -19,7 +20,7 @@ static int rd(uint8_t reg, uint8_t *buf, unsigned n)
 static int wr(uint8_t reg, const uint8_t *buf, unsigned n)
 {
 	if (fail)
-		return -1;
+		return -EIO;
 	memcpy(regs + reg, buf, n);
 	for (unsigned i = 0; i < n; i++)
 		writes_to[reg + i]++;
@@ -132,7 +133,7 @@ int main(void)
 	regs[0x01] = 0x80;
 	regs[0x00] = 0x18;
 	memset(writes_to, 0, sizeof writes_to);
-	CHECK(stc3117_task(&g, &r) == -1);
+	CHECK(stc3117_task(&g, &r) == -EIO);
 	CHECK(regs[0x01] == 0x11 && word(0x20) == 0 && writes_to[0x01]);
 
 	/* An empty cell reads 0 % whatever the counter says. */
@@ -148,7 +149,7 @@ int main(void)
 
 	/* A bus error is an error. */
 	fail = true;
-	CHECK(stc3117_task(&g, &r) == -1);
+	CHECK(stc3117_task(&g, &r) == -EIO);
 	fail = false;
 
 	if (failures)

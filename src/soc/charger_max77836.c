@@ -27,7 +27,7 @@ static int check(const struct board_reg *s)
 	int ret = max77836_read(ADDR, s->reg, &v, 1);
 	if (!ret && (v & mask) != s->value) {
 		log_printf("charger: reg %02x reads %02x, wrote %02x\n", s->reg, v, s->value);
-		ret = -5;
+		ret = -EIO;
 	}
 	return ret;
 }

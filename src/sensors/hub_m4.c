@@ -679,7 +679,7 @@ static int m4_raw(uint8_t bank, uint8_t offset, const uint8_t *w, unsigned wn, u
 {
 	uint8_t b[6] = { bank, offset };
 	if (state != HUB_READY || wn > 4 || rn > 32)
-		return -1;
+		return -EINVAL;
 	for (unsigned i = 0; i < wn; i++)
 		b[2 + i] = w[i];
 	return xfer(b, 2 + wn, r, rn);

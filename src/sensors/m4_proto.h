@@ -146,7 +146,7 @@ struct m4_passive {
 };
 
 /* The ring's new readings into out, oldest first; 0 when it is not
- * time yet, -1 when the read failed. */
+ * time yet, < 0 when the read failed. */
 int m4_passive_read(struct m4_passive *passive, uint32_t now, m4_read_fn read, void *ctx,
 		    uint8_t bank, struct m4_passive_reading *out);
 /* The answer to the panic probe says the hub has crashed. */

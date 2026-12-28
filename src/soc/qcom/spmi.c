@@ -74,16 +74,16 @@ static int wait_done(uint32_t ch)
 		if (st)
 			return st == STATUS_DONE ? 0 : (int)st;
 	}
-	return -1;
+	return -ETIMEDOUT;
 }
 
 int spmi_write(uint32_t addr, const uint8_t *buf, unsigned n)
 {
 	uint32_t w[2] = { 0, 0 }, ch = channel(addr, false);
 	if (n == 0 || n > 8)
-		return -2;
+		return -EINVAL;
 	if (!ch)
-		return -3;
+		return -ENODEV;
 	for (unsigned i = 0; i < n; i++)
 		w[i / 4] |= (uint32_t)buf[i] << (8 * (i % 4));
 	writel(0, ch + SPMI_CONFIG);
@@ -99,9 +99,9 @@ int spmi_read(uint32_t addr, uint8_t *buf, unsigned n)
 	uint32_t r[3], ch = channel(addr, true);
 	int ret;
 	if (n == 0 || n > 8)
-		return -2;
+		return -EINVAL;
 	if (!ch)
-		return -3;
+		return -ENODEV;
 	writel(0, ch + SPMI_CONFIG);
 	writel(cmd_word(OP_READ_LONG, addr, n), ch + SPMI_CMD);
 	ret = wait_done(ch);
@@ -140,7 +140,7 @@ int spmi_apid(uint32_t sid, uint32_t periph)
 			return (int)result;
 		index = result;
 	}
-	return -1;
+	return -ENODEV;
 }
 
 void spmi_irq_enable(int apid)

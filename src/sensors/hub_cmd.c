@@ -75,9 +75,9 @@ static void cmd_hub(const char *args)
 			console_say("usage: hub smd off|short|long\n");
 		else
 			console_say("hub: significant motion %s: %s\n", args,
-				    ret == -2 ? "not taken by the chip, trying again" :
-				    ret       ? "not on this watch" :
-						"set");
+				    ret == -EIO ? "not taken by the chip, trying again" :
+				    ret         ? "not on this watch" :
+						  "set");
 		return;
 	}
 	if (console_parse_word(&args, "steps")) {

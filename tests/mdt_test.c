@@ -1,4 +1,5 @@
 /* Split image headers, with swift's wcnss.mdt program headers. */
+#include <errno.h>
 #include <stdio.h>
 #include <string.h>
 #include "soc/qcom/mdt.h"
@@ -70,19 +71,19 @@ int main(void)
 	      img.seg[10].filesz == 0xeb8c);
 
 	/* Too big for the region. */
-	CHECK(mdt_parse(mdt, sizeof mdt, 0x400000, &img) == -5);
+	CHECK(mdt_parse(mdt, sizeof mdt, 0x400000, &img) == -ENOMEM);
 	/* Program headers past the end of the file. */
-	CHECK(mdt_parse(mdt, sizeof mdt - 1, 0x500000, &img) == -2);
+	CHECK(mdt_parse(mdt, sizeof mdt - 1, 0x500000, &img) == -EINVAL);
 	/* Not ELF. */
 	mdt[1] = 'F';
-	CHECK(mdt_parse(mdt, sizeof mdt, 0x500000, &img) == -1);
+	CHECK(mdt_parse(mdt, sizeof mdt, 0x500000, &img) == -EINVAL);
 	/* A segment that is not relocatable. */
 	build(13);
 	w32(mdt + 52 + 6 * 32 + 24, 0x00000007);
-	CHECK(mdt_parse(mdt, sizeof mdt, 0x500000, &img) == -3);
+	CHECK(mdt_parse(mdt, sizeof mdt, 0x500000, &img) == -EINVAL);
 	/* Only the headers and the hash table. */
 	build(2);
-	CHECK(mdt_parse(mdt, 52 + 2 * 32, 0x500000, &img) == -4);
+	CHECK(mdt_parse(mdt, 52 + 2 * 32, 0x500000, &img) == -EINVAL);
 
 	if (failures)
 		printf("%d failures\n", failures);

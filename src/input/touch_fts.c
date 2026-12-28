@@ -258,7 +258,7 @@ static int wait_chip(uint8_t *id)
 		if (!ret && *id == CHIP_ID)
 			return 0;
 		if (waited >= ID_WAIT_MS)
-			return ret ? ret : -1;
+			return ret ? ret : -ENODEV;
 		delay_ms_fed(ID_POLL_MS);
 	}
 }

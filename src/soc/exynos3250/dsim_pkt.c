@@ -1,3 +1,4 @@
+#include <errno.h>
 #include "dsim_pkt.h"
 
 uint32_t dsim_header(uint8_t type, uint8_t d0, uint8_t d1)
@@ -9,7 +10,7 @@ int dsim_dcs_packet(const uint8_t *d, unsigned n, uint32_t *header,
 		    uint32_t words[DSIM_PAYLOAD_WORDS])
 {
 	if (!n || n > DSIM_PAYLOAD_MAX)
-		return -1;
+		return -EINVAL;
 	if (n == 1) {
 		*header = dsim_header(DSI_DCS_SHORT, d[0], 0);
 		return 0;
@@ -32,7 +33,7 @@ int dsim_dcs_packet(const uint8_t *d, unsigned n, uint32_t *header,
 int dsim_rx_parse(const uint32_t *fifo, unsigned nwords, uint8_t *buf, unsigned want)
 {
 	if (!nwords)
-		return -1;
+		return -EIO;
 	uint32_t h = fifo[0];
 	switch (h & 0x3fu) {
 	case DSI_RX_DCS_SHORT_2:
@@ -50,12 +51,12 @@ int dsim_rx_parse(const uint32_t *fifo, unsigned nwords, uint8_t *buf, unsigned 
 		if (len > want)
 			len = want;
 		if (len > (nwords - 1) * 4)
-			return -1;
+			return -EIO;
 		for (unsigned i = 0; i < len; i++)
 			buf[i] = (uint8_t)(fifo[1 + i / 4] >> (8 * (i % 4)));
 		return (int)len;
 	}
 	default:
-		return -1;
+		return -EIO;
 	}
 }

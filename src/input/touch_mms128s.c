@@ -415,7 +415,7 @@ static bool mms_init(void)
 	power_off();
 	power_on();
 	uint8_t fw[3] = { 0 }, rev[4] = { 0 };
-	ret = -1;
+	ret = -ENODEV;
 	for (unsigned i = 0; ret && i < PROBE_TRIES; i++) {
 		delay_ms_fed(PROBE_MS);
 		ret = i2c_reg_read(BUS, ADDR, MMS128S_REG_FW, fw, sizeof fw);

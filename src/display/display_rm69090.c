@@ -179,7 +179,7 @@ static void settle(void)
 int dsi_dcs_write(uint8_t cmd, const uint8_t *params, unsigned n)
 {
 	if (!panel_on)
-		return -1;
+		return -ENODEV;
 	settle();
 	return command(cmd, params, n);
 }

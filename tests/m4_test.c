@@ -1,4 +1,5 @@
 /* The M4 hub's protocol helpers. */
+#include <errno.h>
 #include <stdio.h>
 #include <string.h>
 #include "sensors/m4_proto.h"
@@ -157,7 +158,7 @@ int main(void)
 		fail_at = fails_at[i];
 		p.due = true;
 		now += 10;
-		CHECK(m4_passive_read(&p, now, fake_read, NULL, 14, r) == -1);
+		CHECK(m4_passive_read(&p, now, fake_read, NULL, 14, r) == -EIO);
 		CHECK(!p.due && p.after == 3300);
 		fail_at = -1;
 		pieces = 0;

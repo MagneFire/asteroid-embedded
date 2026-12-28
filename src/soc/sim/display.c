@@ -199,7 +199,7 @@ bool display_take_lost(void)
 
 int dsi_dcs_write(uint8_t cmd, const uint8_t *params, unsigned n)
 {
-	return -1;
+	return -ENODEV;
 }
 
 void dsi_low_power(bool on)

@@ -63,7 +63,7 @@ static int rd(uint8_t reg, uint8_t *v, unsigned n)
 {
 	uint8_t tx[8] = { (uint8_t)(reg | READ) }, rx[8];
 	if (n > sizeof rx - 1)
-		return -1;
+		return -EINVAL;
 	int ret = xfer(tx, rx, n + 1);
 	if (!ret)
 		for (unsigned i = 0; i < n; i++)

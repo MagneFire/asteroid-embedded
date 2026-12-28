@@ -95,7 +95,7 @@ void emmc_idle(void)
 
 int soc_dload_mode(bool on)
 {
-	return -1;
+	return -ENODEV;
 }
 
 bool gpu_init(void)

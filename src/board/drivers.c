@@ -242,7 +242,7 @@ void hub_poll(void)
 
 int hub_send(const uint8_t *p, unsigned n)
 {
-	return HUB(send) ? board->hub->send(p, n) : -1;
+	return HUB(send) ? board->hub->send(p, n) : -ENODEV;
 }
 
 void hub_set_time(void)
@@ -472,12 +472,12 @@ bool hub_can_power_collapse(void)
 
 int hub_raw(uint8_t bank, uint8_t offset, const uint8_t *w, unsigned wn, uint8_t *r, unsigned rn)
 {
-	return HUB(raw) ? board->hub->raw(bank, offset, w, wn, r, rn) : -1;
+	return HUB(raw) ? board->hub->raw(bank, offset, w, wn, r, rn) : -ENODEV;
 }
 
 int hub_power_management(bool on)
 {
-	return HUB(power_management) ? board->hub->power_management(on) : -1;
+	return HUB(power_management) ? board->hub->power_management(on) : -ENODEV;
 }
 
 void hub_power_down(bool down)
@@ -508,7 +508,7 @@ void hub_device_changed(struct device_state now)
 
 int hub_option(const char *name, uint32_t v)
 {
-	return HUB(option) ? board->hub->option(name, v) : -1;
+	return HUB(option) ? board->hub->option(name, v) : -ENODEV;
 }
 
 bool hub_has_timepiece(void)
@@ -545,7 +545,7 @@ void hub_power_off(void)
 
 int hub_mode(unsigned code)
 {
-	return HUB(mode) ? board->hub->mode(code) : -1;
+	return HUB(mode) ? board->hub->mode(code) : -ENODEV;
 }
 
 void hub_status(say_fn say)

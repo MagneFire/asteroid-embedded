@@ -47,7 +47,7 @@ static void put(struct smd_chan *c, const uint8_t *p, uint32_t n)
 int smd_packet_write(struct smd_chan *c, const void *data, uint32_t len)
 {
 	if (smd_write_avail(c) < SMD_HEADER + len)
-		return -1;
+		return -ENOMEM;
 	uint32_t hdr[SMD_HEADER / 4] = { len };
 	put(c, (const uint8_t *)hdr, SMD_HEADER);
 	put(c, data, len);
@@ -75,7 +75,7 @@ int smd_packet_read(struct smd_chan *c, void *buf, uint32_t max)
 	get(c, tail, (uint8_t *)hdr, SMD_HEADER);
 	uint32_t len = hdr[0];
 	if (len > c->fifo - SMD_HEADER - FULL_RESERVE)
-		return -1;
+		return -EINVAL;
 	if (avail < SMD_HEADER + len)
 		return 0;
 	get(c, (tail + SMD_HEADER) % c->fifo, len <= max ? buf : NULL, len);
@@ -83,7 +83,7 @@ int smd_packet_read(struct smd_chan *c, void *buf, uint32_t max)
 	c->recv->tail = (tail + SMD_HEADER + len) % c->fifo;
 	dmb();
 	c->send->tail_changed = 1;
-	return len <= max ? (int)len : -1;
+	return len <= max ? (int)len : -EINVAL;
 }
 
 bool smd_read_kick_wanted(const struct smd_chan *c)

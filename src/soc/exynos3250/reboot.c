@@ -77,5 +77,5 @@ void reboot_fatal(const char *what)
 
 int soc_dload_mode(bool on)
 {
-	return -1;
+	return -ENODEV;
 }

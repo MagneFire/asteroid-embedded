@@ -107,7 +107,7 @@ static int measure(int32_t *lux)
 		if (status & CONTROL_VALID)
 			break;
 		if (time_ms() - started > TIMEOUT_MS)
-			return -1;
+			return -ETIMEDOUT;
 		delay_ms(1);
 	}
 	int ret = rd(REG_DATA0LOW | CMD_AUTO_INC, b, sizeof b);

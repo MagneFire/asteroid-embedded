@@ -1,3 +1,4 @@
+#include <errno.h>
 #include <string.h>
 #include "m4_proto.h"
 
@@ -176,7 +177,7 @@ int m4_passive_read(struct m4_passive *p, uint32_t now, m4_read_fn read, void *c
 	if (read(ctx, bank, M4_PASSIVE_TIME, times, sizeof times) ||
 	    read(ctx, bank, M4_PASSIVE_HEART, heart, sizeof heart) ||
 	    read(ctx, bank, M4_PASSIVE_CONFIDENCE, confidence, sizeof confidence))
-		return -1;
+		return -EIO;
 	unsigned n = m4_passive_readings(times, heart, confidence, p->after, out);
 	if (n)
 		p->after = out[n - 1].time_s;

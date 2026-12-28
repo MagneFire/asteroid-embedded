@@ -209,7 +209,7 @@ static int write_frame(void)
 		if (++i > WRITE_STEPS) {
 			gpio_set(PINS.wake_mcu, 0);
 			write_timeouts++;
-			return -1;
+			return -ETIMEDOUT;
 		}
 	} while (!gpio_get(PINS.write_sync));
 	int ret = spi_xfer(PINS.spi, frame, NULL, XPRO_FRAME);
@@ -223,7 +223,7 @@ static int send(uint8_t svc, uint8_t cmd, const uint8_t *payload, unsigned len)
 {
 	receive();
 	if (!xpro_encode(frame, svc, cmd, payload, len))
-		return -1;
+		return -EINVAL;
 	int ret = write_frame();
 	if (ret)
 		log_printf("hub: %02x %02x not sent, write line %u\n", svc, cmd,
@@ -624,7 +624,7 @@ static void xpro_poll(void)
  * payload. */
 static int xpro_send(const uint8_t *p, unsigned n)
 {
-	return state == S_READY && n >= 2 ? send(p[0], p[1], p + 2, n - 2) : -1;
+	return state == S_READY && n >= 2 ? send(p[0], p[1], p + 2, n - 2) : -EINVAL;
 }
 
 static void xpro_set_time(void)

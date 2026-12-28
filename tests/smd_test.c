@@ -1,4 +1,5 @@
 /* SMD packet channel FIFOs, with the other side played by the test. */
+#include <errno.h>
 #include <stdio.h>
 #include <string.h>
 #include "soc/qcom/smd.h"
@@ -52,7 +53,7 @@ int main(void)
 	CHECK(remote_read((uint8_t *)got) == 8 && !memcmp(got, req, 8));
 	/* 28 + 20 + 16 = 64 would fill it: four bytes stay free. */
 	CHECK(smd_write_avail(&c) == FIFO - 4);
-	CHECK(smd_packet_write(&c, buf, 41) == -1);
+	CHECK(smd_packet_write(&c, buf, 41) == -ENOMEM);
 	/* Across the end of the FIFO. */
 	for (unsigned i = 0; i < 30; i++)
 		buf[i] = (uint8_t)(i + 1);
@@ -76,13 +77,13 @@ int main(void)
 	CHECK(smd_packet_read(&c, buf, sizeof buf) == 0);
 	half[1].head = whole;
 	/* Too long for the buffer: dropped. */
-	CHECK(smd_packet_read(&c, buf, 4) == -1 && smd_read_avail(&c) == 0);
+	CHECK(smd_packet_read(&c, buf, 4) == -EINVAL && smd_read_avail(&c) == 0);
 	/* A length that could never fit in the FIFO. */
 	uint32_t big[5] = { FIFO - 20 - 3 };
 	for (unsigned i = 0; i < 20; i++)
 		fifo[FIFO + (half[1].head + i) % FIFO] = ((uint8_t *)big)[i];
 	half[1].head = (half[1].head + 20) % FIFO;
-	CHECK(smd_packet_read(&c, buf, sizeof buf) == -1);
+	CHECK(smd_packet_read(&c, buf, sizeof buf) == -EINVAL);
 	half[1].tail = half[1].head;
 	/* The other side's flags, and whether it wants a read kick. */
 	half[1].head_changed = half[1].tail_changed = half[1].state_changed = 1;

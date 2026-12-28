@@ -688,7 +688,7 @@ static int mpu_option(const char *name, uint32_t v)
 		pedo.threshold_mg = (uint16_t)v;
 		return 0;
 	}
-	return -1;
+	return -EINVAL;
 }
 
 static void mpu_status(say_fn say)

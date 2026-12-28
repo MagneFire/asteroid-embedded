@@ -193,7 +193,7 @@ static uint32_t rx_avail(void)
 static int request(uint32_t set, uint32_t type, uint32_t id, const uint32_t *kvp, unsigned nkvp)
 {
 	if (!ready || ((type == RPM_LDOA || type == RPM_SMPA || type == RPM_VSA) && !pmic_known()))
-		return -1;
+		return -ENODEV;
 	uint32_t pkt[5 + 7 + 3 * 4];
 	unsigned n = 0;
 	uint32_t data_len = nkvp * 12;
@@ -220,7 +220,7 @@ static int request(uint32_t set, uint32_t type, uint32_t id, const uint32_t *kvp
 	while (rx_avail() < 20) {
 		if (time_ms() - t0 > 500) {
 			log_printf("rpm: no answer to msg %lu\n", msg_id);
-			return -2;
+			return -ETIMEDOUT;
 		}
 	}
 	uint32_t hdr[5], resp[8] = { 0 };
@@ -237,7 +237,7 @@ static int request(uint32_t set, uint32_t type, uint32_t id, const uint32_t *kvp
 	if (resp[0] != RPM_REQ || resp[2] != RPM_MSG_ID || resp[4] != msg_id)
 		log_printf("rpm: msg %lu -> %lu bytes: %08lx %08lx %08lx %08lx %08lx\n", msg_id,
 			   hdr[0], resp[0], resp[1], resp[2], resp[3], resp[4]);
-	return resp[0] == RPM_REQ ? 0 : -3;
+	return resp[0] == RPM_REQ ? 0 : -EIO;
 }
 
 int rpm_request(uint32_t type, uint32_t id, const uint32_t *kvp, unsigned nkvp)

@@ -216,7 +216,7 @@ bool dsim_frame_sent(uint32_t timeout_us)
 static int header(uint32_t h)
 {
 	if (!reg_wait(FIFOCTRL, FIFO_HEADER_EMPTY, FIFO_HEADER_EMPTY, HEADER_US))
-		return -1;
+		return -ETIMEDOUT;
 	writel(h, PKTHDR);
 	return 0;
 }
@@ -233,7 +233,7 @@ int dsim_write(const uint8_t *d, unsigned n)
 	uint32_t h, words[DSIM_PAYLOAD_WORDS];
 	int nw = dsim_dcs_packet(d, n, &h, words);
 	if (nw < 0 || !live())
-		return -1;
+		return -EINVAL;
 	lane_idle();
 	writel(INT_SFR_FIFO_EMPTY, INTSRC);
 	for (int i = 0; i < nw; i++)
@@ -241,7 +241,7 @@ int dsim_write(const uint8_t *d, unsigned n)
 	if (header(h) || !sent(nw > 0)) {
 		log_printf("dsim: command %02x not sent, status %08lx fifo %08lx\n", d[0],
 			   readl(STATUS), readl(FIFOCTRL));
-		return -1;
+		return -ETIMEDOUT;
 	}
 	return 0;
 }
@@ -263,13 +263,13 @@ int dsim_read(uint8_t cmd, uint8_t *buf, unsigned n)
 {
 	uint32_t words[1 + DSIM_PAYLOAD_WORDS];
 	if (!n || n > DSIM_PAYLOAD_MAX || !live())
-		return -1;
+		return -EINVAL;
 	bool was_lp = cmd_lp;
 	dsim_cmd_lp(true);
 	rx_drain(words, 0);
 	lane_idle();
 	writel(INT_RX_DONE, INTSRC);
-	int ret = -1;
+	int ret = -EIO;
 	if (!header(dsim_header(DSI_MAX_RETURN, (uint8_t)n, 0)) &&
 	    !header(dsim_header(DSI_DCS_READ, cmd, 0)) &&
 	    reg_wait(INTSRC, INT_RX_DONE, INT_RX_DONE, TRANSFER_US))

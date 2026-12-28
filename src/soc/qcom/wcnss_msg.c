@@ -1,3 +1,4 @@
+#include <errno.h>
 #include <string.h>
 #include "wcnss_msg.h"
 
@@ -66,7 +67,7 @@ static int drop(struct wcnss_cal *c)
 	c->have = 0;
 	c->next = 0;
 	c->done = false;
-	return -1;
+	return -EINVAL;
 }
 
 int wcnss_cal_take(struct wcnss_cal *c, const uint8_t *msg, uint32_t n)
@@ -80,7 +81,7 @@ int wcnss_cal_take(struct wcnss_cal *c, const uint8_t *msg, uint32_t n)
 	if (num == 0) {
 		drop(c);
 		if (total > c->max)
-			return -1;
+			return -ENOMEM;
 	} else if (num != c->next) {
 		return drop(c);
 	}

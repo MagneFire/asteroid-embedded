@@ -372,7 +372,7 @@ static int packet(const uint8_t *d, unsigned n)
 	writel(readl(DSI_DISP1_CTRL) & ~DISP1_EN, DSI_DISP1_CTRL);
 	if (!sent) {
 		log_printf("display: command %02x not sent, status %08lx\n", d[0], stat);
-		return -1;
+		return -ETIMEDOUT;
 	}
 	return 0;
 }
@@ -381,7 +381,7 @@ static int command(uint8_t cmd, const uint8_t *params, unsigned n)
 {
 	uint8_t d[PACKET_MAX];
 	if (n + 1 > sizeof d)
-		return -1;
+		return -EINVAL;
 	d[0] = cmd;
 	if (n)
 		memcpy(d + 1, params, n);
@@ -565,7 +565,7 @@ static int panel_start(void)
 	bool was_idle = idle;
 	if (!RESET) {
 		log_printf("display: no reset line for the panel\n");
-		return -1;
+		return -ENODEV;
 	}
 	gpio_set(RESET, 1);
 	delay_ms(RESET_HIGH_MS);
@@ -875,7 +875,7 @@ void display_wake(void)
 int dsi_dcs_write(uint8_t cmd, const uint8_t *params, unsigned n)
 {
 	if (!started || !ensure_active())
-		return -1;
+		return -ENODEV;
 	frame_wait();
 	return command(cmd, params, n);
 }

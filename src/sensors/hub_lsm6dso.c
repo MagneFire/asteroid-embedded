@@ -398,7 +398,7 @@ static int lsm_raw(uint8_t bank, uint8_t offset, const uint8_t *w, unsigned wn, 
 		   unsigned rn)
 {
 	if (!ready || main_page() || (bank && emb(true)))
-		return -1;
+		return -EIO;
 	int e = 0;
 	for (unsigned i = 0; i < wn && !e; i++)
 		e = wr((uint8_t)(offset + i), w[i]);

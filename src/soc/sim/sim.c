@@ -284,7 +284,7 @@ void reboot(void)
 
 int soc_dload_mode(bool on)
 {
-	return -1;
+	return -ENODEV;
 }
 
 void power_off_arm(void)

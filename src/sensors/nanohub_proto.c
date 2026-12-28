@@ -1,3 +1,4 @@
+#include <errno.h>
 #include <string.h>
 #include "nanohub_proto.h"
 #include "lib/crc32.h"
@@ -296,7 +297,7 @@ int nanohub_log_chunk(const struct nanohub_event *ev, const uint8_t **records, b
 {
 	if (!log_reply(ev) || ev->app.size < 5 || ev->app.size != 5u + ev->app.data[3] ||
 	    ev->app.data[3] % NANOHUB_LOG_RECORD)
-		return -1;
+		return -EINVAL;
 	*records = ev->app.data + 5;
 	*last = ev->app.data[4] != 0;
 	return ev->app.data[3];

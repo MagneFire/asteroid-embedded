@@ -60,7 +60,7 @@ static volatile uint32_t key_edge_ms;
 static int spi_word(uint32_t tx, uint32_t *rx)
 {
 	uint32_t flags = irq_save();
-	int ret = -1;
+	int ret = -ETIMEDOUT;
 	writel(CHCONF | CHCONF_FORCE, SPI_CHCONF);
 	writel(1, SPI_CHCTRL);
 	if (reg_wait(SPI_CHSTAT, CHSTAT_TXS, CHSTAT_TXS, 10000)) {
@@ -108,24 +108,24 @@ static uint8_t ldo_vsel(uint32_t uv)
 int regulator_enable(uint32_t regulator, uint32_t voltage_uv)
 {
 	if (!ready || regulator < 1 || regulator > 10)
-		return -1;
+		return -EINVAL;
 	uint8_t sel = ldo_vsel(voltage_uv);
 	if (regulator >= 5) {
 		uint8_t reg = (uint8_t)(LDO5 + regulator - 5);
 		pmic_write(reg, (pmic_read(reg) & ~(REG_ENABLED | VSEL_MASK)) | REG_ENABLED | sel);
-		return pmic_read(reg) & REG_ENABLED ? 0 : -1;
+		return pmic_read(reg) & REG_ENABLED ? 0 : -EINVAL;
 	}
 	uint8_t op_reg = (uint8_t)(LDO1_OP + (regulator - 1) * 3), avs = (uint8_t)(op_reg + 1);
 	uint8_t vreg = pmic_read(op_reg) & OP_SELREG ? avs : op_reg;
 	pmic_write(vreg, (pmic_read(vreg) & ~VSEL_MASK) | sel);
 	pmic_write(avs, pmic_read(avs) | REG_ENABLED);
-	return pmic_read(avs) & REG_ENABLED ? 0 : -1;
+	return pmic_read(avs) & REG_ENABLED ? 0 : -EIO;
 }
 
 int regulator_disable(uint32_t regulator)
 {
 	if (!ready || regulator < 1 || regulator > 10)
-		return -1;
+		return -EINVAL;
 	uint8_t reg = regulator >= 5 ? (uint8_t)(LDO5 + regulator - 5) :
 				       (uint8_t)(LDO1_OP + (regulator - 1) * 3 + 1);
 	pmic_write(reg, pmic_read(reg) & ~REG_ENABLED);

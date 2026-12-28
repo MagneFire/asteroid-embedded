@@ -227,7 +227,7 @@ static int command(uint8_t cmd, const uint8_t *p, unsigned n)
 {
 	uint8_t d[1 + CMD_MAX];
 	if (n > CMD_MAX)
-		return -1;
+		return -EINVAL;
 	d[0] = cmd;
 	if (n)
 		memcpy(d + 1, p, n);
@@ -959,7 +959,7 @@ void display_wake(void)
 int dsi_dcs_write(uint8_t cmd, const uint8_t *params, unsigned n)
 {
 	if (!powered)
-		return -1;
+		return -ENODEV;
 	display_active();
 	frame_wait();
 	return command(cmd, params, n);

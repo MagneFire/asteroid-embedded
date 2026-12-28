@@ -36,7 +36,7 @@ static int io_write(uint8_t reg, const uint8_t *buf, unsigned n)
 {
 	uint8_t b[1 + STC3117_RAM_SIZE];
 	if (n > sizeof b - 1)
-		return -3;
+		return -EINVAL;
 	b[0] = reg;
 	for (unsigned i = 0; i < n; i++)
 		b[1 + i] = buf[i];

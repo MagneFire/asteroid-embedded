@@ -70,7 +70,7 @@ static int scm_call_in(uint32_t *scm_cmd, uint32_t svc, uint32_t cmd, const uint
 		       unsigned n, uint32_t *resp, uint32_t wait_ms)
 {
 	if (n > SCM_REQ_MAX)
-		return -5;
+		return -EINVAL;
 	unsigned resp_hdr = SCM_CMD_HDR + 4 * n;
 	memset(scm_cmd, 0, sizeof scm_cmd_buf);
 	scm_cmd[0] = resp_hdr + SCM_RESP_HDR + 4;
@@ -87,7 +87,7 @@ static int scm_call_in(uint32_t *scm_cmd, uint32_t svc, uint32_t cmd, const uint
 		r0 = SCM_INTERRUPTED;
 		__asm__ volatile("smc #0" : "+r"(r0) : "r"(r1), "r"(r2) : "r3", "memory");
 		if (r0 == SCM_INTERRUPTED && time_ms() - t0 > wait_ms)
-			return -2;
+			return -ETIMEDOUT;
 		if (wait_ms > SCM_WAIT_MS)
 			wdt_feed();
 	} while (r0 == SCM_INTERRUPTED);
@@ -109,7 +109,7 @@ static int scm_call_in(uint32_t *scm_cmd, uint32_t svc, uint32_t cmd, const uint
 		if (done)
 			break;
 		if (time_ms() - t0 > wait_ms)
-			return -3;
+			return -ETIMEDOUT;
 		if (wait_ms > SCM_WAIT_MS)
 			wdt_feed();
 	}
@@ -117,7 +117,7 @@ static int scm_call_in(uint32_t *scm_cmd, uint32_t svc, uint32_t cmd, const uint
 	 * otherwise. */
 	uint32_t at = resp_hdr + (rh[1] ? rh[1] : SCM_RESP_HDR);
 	if (at % 4 || at + 4 > sizeof scm_cmd_buf)
-		return -4;
+		return -EIO;
 	if (resp)
 		*resp = scm_cmd[at / 4];
 	return 0;
@@ -138,13 +138,13 @@ int scm_restore_sec_cfg(uint32_t device, uint32_t bank)
 	static bool injected;
 	if (!injected && time_ms() > 60000) {
 		injected = true;
-		return -1;
+		return -EIO;
 	}
 #endif
 	const uint32_t req[2] = { device, bank };
 	uint32_t resp = 0;
 	int ret = scm_call_buf(SCM_SVC_MP, SCM_RESTORE_SEC_CFG, req, 2, &resp);
-	return ret ? ret : resp ? -1 : 0;
+	return ret ? ret : resp ? -EIO : 0;
 }
 
 static bool scm_call_available(uint32_t svc, uint32_t cmd)
@@ -206,7 +206,7 @@ static int pas_call(uint32_t cmd, const uint32_t *req, unsigned n)
 		return PAS_STUCK;
 	uint32_t resp = ~0u;
 	int ret = scm_call_in(pas_cmd, SCM_SVC_PIL, cmd, req, n, &resp, PAS_WAIT_MS);
-	if (ret == -2 || ret == -3)
+	if (ret == -ETIMEDOUT)
 		pas_stuck = true;
 	return ret ? ret : (int)resp;
 }
