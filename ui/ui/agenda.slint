@@ -133,7 +133,8 @@ component TimeRow {
         value: Math.mod(root.initial, 60);
     }
 
-    if Face.clock12: Rectangle {
+    Rectangle {
+        visible: Face.clock12;
         x: 2 * root.w - Theme.hairline;
         y: root.height * 0.1;
         width: Theme.hairline;
@@ -628,7 +629,8 @@ export component AgendaApp {
             }
         }
 
-        if root.index >= 0: IconButton {
+        IconButton {
+            visible: root.index >= 0;
             x: 28 * Theme.unit;
             y: 77 * Theme.unit;
             icon: "ios-trash-circle";

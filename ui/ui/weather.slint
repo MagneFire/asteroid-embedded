@@ -137,7 +137,8 @@ export component WeatherScreen {
             wrap: word-wrap;
         }
 
-        if root.pages > 1: PageDot {
+        PageDot {
+            visible: root.pages > 1;
             x: (100 * Theme.unit - self.width) / 2;
             y: 100 * Theme.unit - 3.75 * Theme.unit - 3 * Theme.unit - Face.chin;
             count: root.pages;

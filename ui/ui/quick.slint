@@ -286,7 +286,8 @@ export component QuickSettings {
                 background: #ffffff4d;
             }
 
-            if Face.charging: Image {
+            Image {
+                visible: Face.charging;
                 x: (parent.width - 8 * Theme.unit) / 2;
                 width: 8 * Theme.unit;
                 height: 8 * Theme.unit;

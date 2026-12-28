@@ -101,7 +101,8 @@ export component DigitalFace {
             dy: root.dy;
         }
 
-        if Face.clock12: Label {
+        Label {
+            visible: Face.clock12;
             s: root.s;
             cx: 0.898;
             cy: 0.368;

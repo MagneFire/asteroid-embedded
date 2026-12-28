@@ -137,7 +137,8 @@ export component HeartRateScreen {
         }
     }
 
-    if root.last > 0: Text {
+    Text {
+        visible: root.last > 0;
         x: 50 * Theme.unit + root.r * Math.cos(root.last-deg * 1deg) - 7.5 * Theme.unit;
         y: 50 * Theme.unit + root.r * Math.sin(root.last-deg * 1deg) - 5 * Theme.unit;
         width: 15 * Theme.unit;

@@ -90,7 +90,8 @@ export component MusicScreen {
             background: #ffffff99;
             clip: true;
 
-            if Face.media-volume >= 0: Rectangle {
+            Rectangle {
+                visible: Face.media-volume >= 0;
                 x: 0;
                 width: parent.width * Face.media-volume / 100;
                 height: parent.height;

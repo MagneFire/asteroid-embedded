@@ -248,7 +248,8 @@ component WorkoutPage {
         visible: !root.running;
     }
 
-    if root.running: Text {
+    Text {
+        visible: root.running;
         y: 14 * Theme.unit;
         width: 100 * Theme.unit;
         height: 18 * Theme.unit;
@@ -259,19 +260,22 @@ component WorkoutPage {
         vertical-alignment: center;
     }
 
-    if root.any: Caption {
+    Caption {
+        visible: root.any;
         y: root.running ? 33 * Theme.unit : 54 * Theme.unit;
         text: root.running ? Activity.grouped(Face.workout-steps) + " steps" : "Last: " + Activity.duration(root.seconds) + "  ·  " + Activity.grouped(Face.workout-steps) + " steps";
         font-size: root.running ? 6 * Theme.unit : 4.5 * Theme.unit;
     }
 
-    if root.any: Caption {
+    Caption {
+        visible: root.any;
         y: root.running ? 41 * Theme.unit : 61 * Theme.unit;
         text: Activity.distance(Face.workout-distance) + "  ·  " + Face.workout-kcal + " kcal";
         font-size: 4.5 * Theme.unit;
     }
 
-    if Face.has-heart-rate && root.running: Caption {
+    Caption {
+        visible: Face.has-heart-rate && root.running;
         y: 49 * Theme.unit;
         text: Face.heart-rate > 0 ? Face.heart-rate + " bpm" : "– bpm";
         color: #e23b4e;
@@ -279,7 +283,8 @@ component WorkoutPage {
         font-weight: 700;
     }
 
-    if Face.has-heart-rate && root.any && !root.running && Face.workout-avg-bpm > 0: Caption {
+    Caption {
+        visible: Face.has-heart-rate && root.any && !root.running && Face.workout-avg-bpm > 0;
         y: 68 * Theme.unit;
         text: "Heart rate: " + Face.workout-avg-bpm + " avg, " + Face.workout-max-bpm + " max";
         font-size: 4.5 * Theme.unit;

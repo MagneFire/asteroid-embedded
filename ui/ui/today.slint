@@ -20,7 +20,8 @@ export component TodayScreen {
         give: 0;
         content-height: (35 + 15 * root.count + 25) * Theme.unit;
 
-        if Face.weather-valid: Rectangle {
+        Rectangle {
+            visible: Face.weather-valid;
             Image {
                 x: root.width / 2 - 15 * Theme.unit;
                 y: 17.5 * Theme.unit - 7.5 * Theme.unit;
@@ -45,7 +46,8 @@ export component TodayScreen {
         }
 
         // Qt's small caps: the capital, then the rest as smaller capitals on the same baseline.
-        if root.count > 0: HorizontalLayout {
+        HorizontalLayout {
+            visible: root.count > 0;
             x: 25 * Theme.unit;
             y: 25 * Theme.unit;
             width: 50 * Theme.unit;
