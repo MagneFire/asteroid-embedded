@@ -106,7 +106,7 @@ bool bt_present(void)
 
 int bt_start(const uint8_t *bdaddr, struct bt_info *info)
 {
-	return -1;
+	return -ENODEV;
 }
 
 void bt_stop(void)
@@ -146,7 +146,7 @@ void hci_poll(void)
 
 int hci_send(uint8_t type, const uint8_t *p, unsigned n)
 {
-	return -1;
+	return -ENODEV;
 }
 
 bool hci_link_attached(void)

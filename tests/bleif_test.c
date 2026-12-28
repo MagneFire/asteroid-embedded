@@ -1,4 +1,5 @@
 /* The Apollo3 BLE controller's patches and packets. */
+#include <errno.h>
 #include <stdio.h>
 #include <string.h>
 #include "bt/bleif_proto.h"
@@ -62,8 +63,8 @@ int main(void)
 	CHECK(!bleif_nvds_set(&apollo3_ble_b0_nvds, NVDS_BDADDR, addr, 6, &e3));
 	bleif_patch_read(&apollo3_ble_b0_nvds, &e3, 0, sizeof nv, nv);
 	CHECK(nv[4] == 0x01 && nv[6] == 6 && !memcmp(nv + 7, addr, 6));
-	CHECK(bleif_nvds_set(&apollo3_ble_b0_nvds, NVDS_BDADDR, addr, 5, &e3) == -1);
-	CHECK(bleif_nvds_set(&apollo3_ble_b0_nvds, 0x7f, addr, 1, &e3) == -1);
+	CHECK(bleif_nvds_set(&apollo3_ble_b0_nvds, NVDS_BDADDR, addr, 5, &e3) == -ENODEV);
+	CHECK(bleif_nvds_set(&apollo3_ble_b0_nvds, 0x7f, addr, 1, &e3) == -ENODEV);
 	CHECK(!bleif_nvds_set(&apollo3_ble_a1_nvds, 0x2d, addr, 1, &e3));
 
 	/* Display order from CHIPID1 and the middle of CHIPID0. */

@@ -157,7 +157,7 @@ static int bus_write(const uint32_t *w, unsigned n)
 	writel(readl(BLEDBG) | BLEDBG_IOCLKON, BLEDBG);
 	delay_us(5);
 	wake(true);
-	int ret = -1;
+	int ret = -EBUSY;
 	for (unsigned i = 0; i <= STATUS_POLLS; i++) {
 		if (status_up()) {
 			ret = 0;
@@ -197,14 +197,14 @@ static int bus_write(const uint32_t *w, unsigned n)
 	writel(INT_CMDCMP | INT_THR, INTCLR);
 	last_tx = true;
 	writel(en, INTEN);
-	return left || !done ? -2 : 0;
+	return left || !done ? -ETIMEDOUT : 0;
 }
 
 /* n bytes into max words; any beyond those are read and dropped. */
 static int bus_read(uint32_t *w, unsigned n, unsigned max)
 {
 	if (!(readl(BSTATUS) & BSTATUS_BLEIRQ))
-		return -1;
+		return -EIO;
 	uint32_t en = quiet();
 	uint32_t flags = irq_save();
 	writel(0, OFFSETHI);
@@ -232,7 +232,7 @@ static int bus_read(uint32_t *w, unsigned n, unsigned max)
 	if (patched)
 		last_tx = false;
 	writel(en, INTEN);
-	return got >= n && done ? 0 : -2;
+	return got >= n && done ? 0 : -ETIMEDOUT;
 }
 
 bool bleif_link_pending(void)
@@ -242,7 +242,7 @@ bool bleif_link_pending(void)
 
 int bleif_link_write(const uint32_t *w, unsigned n)
 {
-	return running && patched && !bus_write(w, n) ? 0 : -1;
+	return running && patched && !bus_write(w, n) ? 0 : -EBUSY;
 }
 
 /* IRQ drops a little after the read; reading again before then would
@@ -253,15 +253,15 @@ int bleif_link_read(uint32_t *w, unsigned max)
 	if (!bleif_link_pending())
 		return 0;
 	if (bus_read(&len, 2, 1))
-		return -1;
+		return -EIO;
 	len &= 0xffff;
 	if (len > CMD_TSIZE_MAX)
-		return -1;
+		return -EIO;
 	int ret = len ? bus_read(w, len, max / 4) : 0;
 	for (uint32_t t0 = time_us(); (readl(BSTATUS) & BSTATUS_BLEIRQ) && irq_count == seen;)
 		if (time_us() - t0 > 2000)
 			break;
-	return ret || len > max ? -1 : (int)len;
+	return ret || len > max ? -EIO : (int)len;
 }
 
 static void irq(void)
@@ -281,12 +281,12 @@ static int patch_step(uint8_t type, uint8_t step, const uint8_t *p, unsigned n, 
 	for (uint32_t t0 = time_ms(); (ret = bus_write(w, len)) && time_ms() - t0 < retry_ms;)
 		wdt_feed();
 	if (ret)
-		return -1;
+		return -EBUSY;
 	if (!wait_irq(1000))
-		return -2;
+		return -ETIMEDOUT;
 	if (bus_read(ack, 5, 2))
-		return -3;
-	return bleif_patch_ack((const uint8_t *)ack, type, step) ? 0 : -4;
+		return -EIO;
+	return bleif_patch_ack((const uint8_t *)ack, type, step) ? 0 : -EIO;
 }
 
 /* The first packet after power-up can take a while to be taken. */
@@ -330,20 +330,20 @@ static int patch_complete(void)
 	const uint8_t *b = (const uint8_t *)rsp;
 	unsigned n = bleif_patch_packet((uint8_t *)w, BLEIF_PATCH_END, BLEIF_PATCH_START, zero, 2);
 	if (write_retry(w, n) || !wait_irq(100))
-		return -1;
+		return -ETIMEDOUT;
 	if (bus_read(rsp, 2, 1))
-		return -2;
+		return -EIO;
 	if (b[1] != BLEIF_PATCH_END) {
 		patched = true;
 		return bus_read(rsp, b[0] | b[1] << 8, 3);
 	}
 	if (bus_read(rsp, 3, 1))
-		return -3;
+		return -EIO;
 	memcpy(w, length_mode, sizeof length_mode);
 	if (write_retry(w, sizeof length_mode) || !wait_irq(100))
-		return -4;
+		return -ETIMEDOUT;
 	if (bus_read(rsp, 9, 3))
-		return -5;
+		return -EIO;
 	wake(false);
 	patched = true;
 	/* For the core to take the patches. */
@@ -359,7 +359,7 @@ static int reg_read(uint32_t addr, uint32_t *v)
 	unsigned n = sizeof rsp;
 	int ret = hci_cmd(VS_REG_READ, p, sizeof p, rsp, &n, 500);
 	if (ret || n < sizeof rsp)
-		return ret ? ret : -1;
+		return ret ? ret : -EIO;
 	*v = rsp[1] | rsp[2] << 8 | rsp[3] << 16 | (uint32_t)rsp[4] << 24;
 	return 0;
 }
@@ -385,7 +385,7 @@ static int modex(uint8_t trim)
 	    reg_read(0x45800070, &v70) || reg_write(0x45800070, v70 | 8) ||
 	    reg_write(0x52000014, (uint32_t)trim << 1 | 1) || reg_write(0x52000008, v8 | 8) ||
 	    reg_write(rev->modex_trim, trim) || reg_write(CORE_LOCK, lock))
-		return -1;
+		return -EIO;
 	return 0;
 }
 
@@ -396,7 +396,7 @@ static int tx_power(uint8_t level)
 	    reg_read(rev->power_level, &v) ||
 	    reg_write(CORE_TX_POWER, 0x8 | (uint32_t)(level & 0xf) << 16) ||
 	    reg_write(rev->power_level, (v & ~0xffu) | level) || reg_write(CORE_LOCK, lock))
-		return -1;
+		return -EIO;
 	return 0;
 }
 
@@ -406,7 +406,7 @@ static int check_clock(void)
 {
 	uint32_t c;
 	if (reg_read(rev->clock_32k, &c))
-		return -1;
+		return -EIO;
 	if (c < 0x7b00 || c > 0x8200) {
 		log_printf("bt: 32 kHz clock measured as %08lx\n", c);
 		return CLOCK_BAD;
@@ -442,13 +442,13 @@ static int power_on(void)
 	writel(readl(CLKGEN_BLEBUCKTONADJ) & ~TONADJUSTEN, CLKGEN_BLEBUCKTONADJ);
 	writel(readl(MCUCTRL_FEATUREENABLE) | FEATURE_BLEREQ, MCUCTRL_FEATUREENABLE);
 	if (!feed_and_wait(MCUCTRL_FEATUREENABLE, FEATURE_BLE, FEATURE_BLE, 100000))
-		return -1;
+		return -ETIMEDOUT;
 	writel(readl(PWRCTRL_SUPPLYSRC) | SUPPLYSRC_BLEBUCKEN, PWRCTRL_SUPPLYSRC);
 	/* Lets the buck go to low power while the core sleeps. */
 	writel(readl(PWRCTRL_MISC) | MISC_MEMVRLPBLE, PWRCTRL_MISC);
 	periph_power(PWR_BLE, true);
 	if (!feed_and_wait(PWRCTRL_DEVPWRSTATUS, DEVPWRSTATUS_BLEL, DEVPWRSTATUS_BLEL, 10000))
-		return -2;
+		return -ETIMEDOUT;
 	running = true;
 	writel(CLKCFG_CLK32KEN, CLKCFG);
 	/* Part of the power-up; what this debug bit does is not documented. */
@@ -457,7 +457,7 @@ static int power_on(void)
 	delay_ms(5);
 	writel(readl(BLECFG) | BLECFG_PWRSMEN, BLECFG);
 	if (!feed_and_wait(BSTATUS, BSTATUS_PWRST, BSTATUS_PWRST_ON, 1000000))
-		return -3;
+		return -ETIMEDOUT;
 	writel(MSPICFG_SPOL | MSPICFG_SPHA | MSPICFG_WTFCPOL, MSPICFG);
 	writel(32u << 8 | 32u, FIFOTHR);
 	writel(readl(FIFOCTRL) | FIFOCTRL_POPWR, FIFOCTRL);
@@ -513,7 +513,7 @@ static int fail(struct bt_info *info, const char *what, int r)
 	log_printf("bt: %s failed: %d, status %08lx, interrupts %08lx, hci %lu/%lu\n", what, r,
 		   running ? readl(BSTATUS) : 0, running ? readl(INTSTAT) : 0, pkts, errs);
 	bt_stop();
-	return r ? r : -1;
+	return r ? r : -EIO;
 }
 
 static int read_addr(uint8_t lsb[6])
@@ -522,7 +522,7 @@ static int read_addr(uint8_t lsb[6])
 	unsigned n = sizeof rsp;
 	int ret = hci_cmd(HCI_READ_BD_ADDR, NULL, 0, rsp, &n, 1000);
 	if (ret || n < sizeof rsp)
-		return ret ? ret : -1;
+		return ret ? ret : -EIO;
 	memcpy(lsb, rsp + 1, 6);
 	return 0;
 }
@@ -536,7 +536,7 @@ int bt_start(const uint8_t *bdaddr, struct bt_info *info)
 	rev = bleif_rev(chiprev);
 	if (!rev) {
 		log_printf("bt: chip revision %08lx\n", chiprev);
-		return fail(info, "patch for the chip revision", -1);
+		return fail(info, "patch for the chip revision", -ENODEV);
 	}
 	uint8_t addr[6], lsb[6], got[6];
 	if (bdaddr)

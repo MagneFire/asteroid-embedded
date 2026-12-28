@@ -94,7 +94,7 @@ int agenda_set(unsigned i, const struct agenda_event *e)
 {
 	load();
 	if (!valid(e) || (i >= count && count == AGENDA_EVENTS))
-		return -1;
+		return -EINVAL;
 	struct agenda_event v = *e;
 	char title[AGENDA_TITLE + 1];
 	memcpy(title, e->title, AGENDA_TITLE);

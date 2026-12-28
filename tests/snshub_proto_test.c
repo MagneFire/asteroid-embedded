@@ -1,6 +1,7 @@
 /* The AP's side of beluga's link to its Apollo3: what the AP writes is
  * read back by the MCU's decoders, and what the MCU sends by the AP's,
  * with the sensor HAL's own command bytes as the reference. */
+#include <errno.h>
 #include <stdio.h>
 #include <string.h>
 #include "companion/wire.h"
@@ -127,7 +128,7 @@ static void mode_tests(void)
 	static const uint8_t normal[] = { 0x12, 0x05, 0x08, 0xe8, 0x07, 0x18, 0x78 };
 	int n = proto_work_mode_put(out, sizeof out, PROTO_MODE_NORMAL, &t0);
 	CHECK(n == (int)sizeof normal && !memcmp(out, normal, sizeof normal));
-	CHECK(proto_work_mode_put(out, 4, PROTO_MODE_NORMAL, &t0) == -1);
+	CHECK(proto_work_mode_put(out, 4, PROTO_MODE_NORMAL, &t0) == -ENOMEM);
 	/* With no time the time message is there, empty. */
 	struct proto_time none = { 0, 0 };
 	n = proto_work_mode_put(out, sizeof out, PROTO_MODE_WRISTBAND, &none);
@@ -212,9 +213,9 @@ static void command_tests(void)
 	n = proto_sns_cmd_put(out, sizeof out, &c);
 	CHECK(n == (int)sizeof flush && !memcmp(out, flush, sizeof flush));
 	c.op = 5;
-	CHECK(proto_sns_cmd_put(out, sizeof out, &c) == -1);
+	CHECK(proto_sns_cmd_put(out, sizeof out, &c) == -EINVAL);
 	c.op = PROTO_SNS_FLUSH;
-	CHECK(proto_sns_cmd_put(out, 4, &c) == -1);
+	CHECK(proto_sns_cmd_put(out, 4, &c) == -ENOMEM);
 }
 
 static void report_tests(void)
@@ -243,7 +244,7 @@ static void report_tests(void)
 	CHECK(proto_sns_report_get(out, 2, got, PROTO_SNS_EVENTS) == 0);
 	CHECK(proto_sns_report_get(out, 0, got, PROTO_SNS_EVENTS) == 0);
 	/* Cut short inside an event. */
-	CHECK(proto_sns_report_get(out, n - 3, got, PROTO_SNS_EVENTS) == -1);
+	CHECK(proto_sns_report_get(out, n - 3, got, PROTO_SNS_EVENTS) == -EINVAL);
 
 	/* A scalar in SensorsRawData's field 2, as a firmware may send a
 	 * light reading. */
@@ -253,7 +254,7 @@ static void report_tests(void)
 	      got[0].handle == PROTO_SNS_LIGHT && got[0].word[0] == proto_float_bits(200.0f));
 	/* A field of a wire type protobuf does not have. */
 	static const uint8_t bad[] = { 0x08, 0x01, 0x12, 0x02, 0x0f, 0x00 };
-	CHECK(proto_sns_report_get(bad, sizeof bad, got, 1) == -1);
+	CHECK(proto_sns_report_get(bad, sizeof bad, got, 1) == -EINVAL);
 }
 
 int main(void)

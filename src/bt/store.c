@@ -36,14 +36,14 @@ static int ram_load(const char *key, void *buf, unsigned len)
 			memcpy(buf, ram[i].data, n);
 			return (int)n;
 		}
-	return -1;
+	return KV_NOT_FOUND;
 }
 
 static int ram_save(const char *key, const void *buf, unsigned len)
 {
 	unsigned free_slot = ARRAY_SIZE(ram);
 	if (len > sizeof ram[0].data || strlen(key) >= sizeof ram[0].key)
-		return -1;
+		return -EINVAL;
 	for (unsigned i = 0; i < ARRAY_SIZE(ram); i++) {
 		if (ram[i].len && !strcmp(ram[i].key, key)) {
 			free_slot = i;
@@ -53,7 +53,7 @@ static int ram_save(const char *key, const void *buf, unsigned len)
 			free_slot = i;
 	}
 	if (free_slot == ARRAY_SIZE(ram))
-		return -1;
+		return KV_FULL;
 	memcpy(ram[free_slot].key, key, strlen(key) + 1);
 	memcpy(ram[free_slot].data, buf, len);
 	ram[free_slot].len = len;
@@ -65,12 +65,12 @@ static const struct bt_kv ram_kv = { "ram", ram_load, ram_save };
 static int emmc_load(const char *key, void *buf, unsigned len)
 {
 	int n = kv_get(key, buf, len);
-	return n < 0 ? -1 : (unsigned)n < len ? n : (int)len;
+	return n < 0 || (unsigned)n < len ? n : (int)len;
 }
 
 static int emmc_save(const char *key, const void *buf, unsigned len)
 {
-	return kv_set(key, buf, len) ? -1 : 0;
+	return kv_set(key, buf, len);
 }
 
 static const struct bt_kv emmc_kv = { "emmc", emmc_load, emmc_save };
@@ -92,7 +92,7 @@ const char *bt_kv_name(void)
 
 int bt_addr_load(uint8_t addr[6])
 {
-	return backend()->load(KEY_ADDR, addr, 6) == 6 ? 0 : -1;
+	return backend()->load(KEY_ADDR, addr, 6) == 6 ? 0 : -ENODEV;
 }
 
 /* The text the bootloader put in its tree, kept from the start. */
@@ -129,7 +129,7 @@ int bt_addr_get(uint8_t addr[6])
 	if (!bt_addr_load(addr))
 		return 0;
 	if (factory_r > 0 && !tree_n && !board->bt.addr_part && board->bt.addr_read) {
-		factory_r = board->bt.addr_read(factory) && addr_valid(factory) ? 0 : -1;
+		factory_r = board->bt.addr_read(factory) && addr_valid(factory) ? 0 : -ENODEV;
 		if (factory_r)
 			log_printf("bt: no factory address from the board\n");
 	} else if (factory_r > 0) {
@@ -137,7 +137,7 @@ int bt_addr_get(uint8_t addr[6])
 		int n = tree_n              ? (int)tree_n :
 			board->bt.addr_part ? storage_read_file(board->bt.addr_part,
 								board->bt.addr_path, t, sizeof t) :
-					      -1;
+					      -ENODEV;
 		if (tree_n)
 			memcpy(t, tree_addr, tree_n);
 		unsigned digits = 0;
@@ -158,7 +158,7 @@ int bt_addr_get(uint8_t addr[6])
 				(uint8_t)(digits % 2 ? factory[digits / 2] << 4 | d : d);
 			digits++;
 		}
-		factory_r = digits == 12 && addr_valid(factory) ? 0 : -1;
+		factory_r = digits == 12 && addr_valid(factory) ? 0 : -ENODEV;
 		if (factory_r && board->bt.addr_chosen)
 			log_printf("bt: no factory address in the bootloader's tree\n");
 		else if (factory_r && board->bt.addr_part)

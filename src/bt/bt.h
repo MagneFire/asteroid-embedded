@@ -3,6 +3,10 @@
 #include <stdint.h>
 #include <stdbool.h>
 
+/* hci_cmd and bt_start return a negative errno code, or the controller's
+ * HCI status when positive. bt_host_start, bt_store_clear, bt_gatt_init
+ * and bt_gatt_media_command return NimBLE's BLE_HS_* codes. */
+
 #define BT_UART (board->bt.uart)
 
 #define HCI_COMMAND 1

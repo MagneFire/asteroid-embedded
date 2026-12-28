@@ -1,5 +1,6 @@
 /* The Huawei Watch 2 sensor hub framing: requests built byte for byte,
  * frames from the hub checked and put back together, replies read. */
+#include <errno.h>
 #include <stdio.h>
 #include <string.h>
 #include "sensors/xpro_proto.h"
@@ -123,11 +124,11 @@ static void test_lengths(void)
 		unsigned k = xpro_put_len(b, lens[i]);
 		CHECK(k == (lens[i] < 128 ? 1u : lens[i] < 16384 ? 2u : 3u));
 		CHECK(xpro_get_len(b, k, &got) == (int)k && got == lens[i]);
-		CHECK(xpro_get_len(b, k - 1, &got) == -1);
+		CHECK(xpro_get_len(b, k - 1, &got) == -EINVAL);
 	}
 	const uint8_t four[] = { 0x81, 0x81, 0x81, 0x01 };
 	unsigned got;
-	CHECK(xpro_get_len(four, 4, &got) == -1);
+	CHECK(xpro_get_len(four, 4, &got) == -EINVAL);
 
 	const uint8_t tlvs[] = { 1, 1, 0x44, 3, 0x81, 0x00 };
 	const uint8_t *p = tlvs;
@@ -327,7 +328,7 @@ static void test_flp(void)
 	CHECK(xpro_flp(sats, &f) == XPRO_FLP_SATELLITES);
 	CHECK(xpro_flp_satellites(sats, &system) == 7 && system == 1);
 	const uint8_t other[XPRO_FLP_RECORD] = { 2 };
-	CHECK(xpro_flp(other, &f) == -1);
+	CHECK(xpro_flp(other, &f) == -EINVAL);
 }
 
 static void test_pressure(void)

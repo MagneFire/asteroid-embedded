@@ -124,7 +124,7 @@ static int fail(struct bt_info *info, const char *what, int r)
 	info->status = r;
 	log_printf("bt: %s failed: %d, cts %u, uart %lu/%lu/%lu, hci %lu/%lu\n", what, r,
 		   uart_cts(BT_UART), rx, tx, uerr, pkts, herr);
-	return r ? r : -1;
+	return r ? r : -EIO;
 }
 
 static int set_baud(uint32_t baud)
@@ -142,20 +142,20 @@ static int set_baud(uint32_t baud)
 static int script_run(const uint8_t *s, uint32_t len)
 {
 	if (len < SCRIPT_HEADER || le32(s) != SCRIPT_MAGIC)
-		return -3;
+		return -EINVAL;
 	unsigned sent = 0;
 	for (uint32_t off = SCRIPT_HEADER; off + 4 <= len;) {
 		uint32_t type = le16(s + off), size = le16(s + off + 2);
 		const uint8_t *d = s + off + 4;
 		if (size > len - off - 4)
-			return -3;
+			return -EINVAL;
 		off += 4 + size;
 		if (type == ACTION_DELAY && size >= 4)
 			sleep_ms(le32(d));
 		if (type != ACTION_SEND)
 			continue;
 		if (size < 4 || d[0] != HCI_COMMAND || 4u + d[3] != size)
-			return -3;
+			return -EINVAL;
 		uint16_t opcode = le16(d + 1);
 		if (opcode == TI_UPDATE_BAUD_RATE)
 			continue;
@@ -176,7 +176,7 @@ static int read_bdaddr(uint8_t a[6])
 	unsigned n = sizeof rsp;
 	int ret = hci_cmd(HCI_READ_BD_ADDR, NULL, 0, rsp, &n, 1000);
 	if (ret || n < 7)
-		return ret ? ret : -1;
+		return ret ? ret : -EIO;
 	for (int i = 0; i < 6; i++)
 		a[i] = rsp[6 - i];
 	return 0;
@@ -197,7 +197,7 @@ static int write_bdaddr(const uint8_t *bdaddr)
 		if (!memcmp(got, bdaddr, 6))
 			return 0;
 	}
-	return -4;
+	return -EIO;
 }
 
 bool bt_present(void)
@@ -212,14 +212,14 @@ int bt_start(const uint8_t *bdaddr, struct bt_info *info)
 	memset(info, 0, sizeof *info);
 	uint32_t t0 = time_ms();
 	if (!script)
-		return fail(info, "script file", -1);
+		return fail(info, "script file", -EIO);
 	if (running)
 		bt_stop();
 	hci_reset_parser();
 	hci_set_handler(log_packet);
 	chip = AWAKE;
 	if (uart_init(BT_UART, 0, 0, BAUD_BOOT, true))
-		return fail(info, "uart", -1);
+		return fail(info, "uart", -EIO);
 	power(true);
 	running = true;
 	log_printf("bt: powered, cts %u\n", uart_cts(BT_UART));

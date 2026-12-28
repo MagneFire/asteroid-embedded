@@ -1,3 +1,4 @@
+#include <errno.h>
 #include <string.h>
 #include "bleif_proto.h"
 
@@ -134,7 +135,7 @@ int bleif_nvds_set(const struct bleif_patch *p, uint8_t tag, const uint8_t *v, u
 		}
 		off += 3u + len;
 	}
-	return -1;
+	return -ENODEV;
 }
 
 /* Valid with 0x182406 in the top bytes and the trim within 0x20-0x40. */

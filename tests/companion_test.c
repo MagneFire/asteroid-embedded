@@ -2,6 +2,7 @@
  * as deamonserver does it, its writes and its reads. Then the link and
  * the work modes run against a played AP, with the hardware and the
  * rest of the firmware stubbed out. */
+#include <errno.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <math.h>
@@ -2693,7 +2694,7 @@ int main(void)
 	CHECK(n == 2 && out[0] == 0x18 && out[1] == 0x02);
 	ap_parse(out, n, &a);
 	CHECK(a.mode == 0 && a.last_mode == 2 && a.reboot == 0 && a.time == 0);
-	CHECK(proto_reply_put(out, 1, &r) == -1);
+	CHECK(proto_reply_put(out, 1, &r) == -ENOMEM);
 	/* The backend skips ae_proto. */
 	r.ae_proto = PROTO_AE_VERSION;
 	n = proto_reply_put(out, sizeof out, &r);

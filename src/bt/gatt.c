@@ -239,7 +239,7 @@ void bt_gatt_subscribe(uint16_t conn, uint16_t attr, bool on)
 
 int bt_gatt_media_command(const uint8_t *v, unsigned n)
 {
-	return sub_media ? notify_value(h_media, v, n) : -1;
+	return sub_media ? notify_value(h_media, v, n) : BLE_HS_ENOTCONN;
 }
 
 bool bt_gatt_screenshot_requested(void)

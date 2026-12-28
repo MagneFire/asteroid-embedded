@@ -54,7 +54,8 @@ uint16_t bleif_patch_crc(const struct bleif_patch *patch, const struct bleif_edi
  * never trimmed. */
 void bleif_trims(const struct bleif_patch *patch, uint32_t bandgap, uint32_t retention,
 		 struct bleif_edits *edits);
-/* An NVDS parameter of that length: 0, or -1 if the patch has none. */
+/* An NVDS parameter of that length: 0, or -ENODEV if the patch has
+ * none. */
 int bleif_nvds_set(const struct bleif_patch *patch, uint8_t tag, const uint8_t *value, unsigned len,
 		   struct bleif_edits *edits);
 #define NVDS_BDADDR 0x01

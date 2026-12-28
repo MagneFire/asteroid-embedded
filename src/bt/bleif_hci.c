@@ -188,7 +188,7 @@ void hci_poll(void)
 int hci_send(uint8_t type, const uint8_t *p, unsigned n)
 {
 	if (n + 1 > sizeof txbuf)
-		return -1;
+		return -EINVAL;
 	uint8_t *b = (uint8_t *)txbuf;
 	b[0] = type;
 	memcpy(b + 1, p, n);
@@ -197,7 +197,7 @@ int hci_send(uint8_t type, const uint8_t *p, unsigned n)
 		fetch();
 		if (time_ms() - t0 >= SEND_MS) {
 			errors++;
-			return -1;
+			return -ETIMEDOUT;
 		}
 		wdt_feed();
 	}
@@ -221,7 +221,7 @@ int hci_cmd(uint16_t opcode, const void *param, uint8_t plen, uint8_t *rsp, unsi
 	waiting.status = 0;
 	if (hci_send(HCI_COMMAND, c, 3u + plen)) {
 		waiting.opcode = 0;
-		return -1;
+		return -EIO;
 	}
 	uint32_t t0 = time_ms();
 	while (!waiting.done) {
@@ -229,7 +229,7 @@ int hci_cmd(uint16_t opcode, const void *param, uint8_t plen, uint8_t *rsp, unsi
 		wdt_feed();
 		if (!waiting.done && time_ms() - t0 > timeout_ms) {
 			waiting.opcode = 0;
-			return -2;
+			return -ETIMEDOUT;
 		}
 	}
 	waiting.opcode = 0;

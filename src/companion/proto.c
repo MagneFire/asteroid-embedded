@@ -1,3 +1,4 @@
+#include <errno.h>
 #include <string.h>
 #include "proto.h"
 
@@ -233,7 +234,7 @@ int proto_reply_put(uint8_t *out, unsigned cap, const struct proto_reply *r)
 	unsigned n = (unsigned)strnlen(r->build, sizeof r->build - 1);
 	if (n)
 		put_bytes(&w, 16, (const uint8_t *)r->build, n);
-	return w.full ? -1 : (int)w.len;
+	return w.full ? -ENOMEM : (int)w.len;
 }
 
 bool proto_powered_up(uint32_t st)
@@ -342,7 +343,7 @@ int proto_work_mode_put(uint8_t *out, unsigned cap, unsigned mode, const struct 
 	struct writer w = { out, 0, cap, false };
 	put_int(&w, 1, mode);
 	put_time(&w, 2, 1, t);
-	return w.full ? -1 : (int)w.len;
+	return w.full ? -ENOMEM : (int)w.len;
 }
 
 int proto_battery_put(uint8_t *out, unsigned cap, unsigned percent)
@@ -353,14 +354,14 @@ int proto_battery_put(uint8_t *out, unsigned cap, unsigned percent)
 	put_int(&bw, 2, percent > 100 ? 100 : percent);
 	put_int(&w, 1, BATTERY_CMD);
 	put_bytes(&w, 15, b, bw.len);
-	return w.full ? -1 : (int)w.len;
+	return w.full ? -ENOMEM : (int)w.len;
 }
 
 int proto_oobe_put(uint8_t *out, unsigned cap)
 {
 	struct writer w = { out, 0, cap, false };
 	put_int(&w, 1, OOBE_DONE);
-	return w.full ? -1 : (int)w.len;
+	return w.full ? -ENOMEM : (int)w.len;
 }
 
 int proto_boot_put(uint8_t *out, unsigned cap, const struct proto_time *t)
@@ -371,7 +372,7 @@ int proto_boot_put(uint8_t *out, unsigned cap, const struct proto_time *t)
 	put_int(&w, 1, BOOT_COMPLETED);
 	put_bytes(&w, 2, oobe, (unsigned)n);
 	put_time(&w, 3, 1, t);
-	return w.full ? -1 : (int)w.len;
+	return w.full ? -ENOMEM : (int)w.len;
 }
 
 bool proto_reply_get(const uint8_t *p, unsigned n, struct proto_reply *r)
@@ -417,10 +418,10 @@ int proto_sns_cmd_put(uint8_t *out, unsigned cap, const struct proto_sns_cmd *c)
 	} else if (c->op == PROTO_SNS_FLUSH)
 		field = 3;
 	else
-		return -1;
+		return -EINVAL;
 	put_int(&w, 1, c->op);
 	put_bytes(&w, field, b, bw.len);
-	return w.full ? -1 : (int)w.len;
+	return w.full ? -ENOMEM : (int)w.len;
 }
 
 /* SensorsRawData's vector (four words) or scalar, or SensorsCustData's
@@ -480,10 +481,10 @@ int proto_sns_report_get(const uint8_t *p, unsigned n, struct proto_sns_event *e
 			continue;
 		struct proto_sns_event ev;
 		if (!event_get(f.bytes, f.len, &ev))
-			return -1;
+			return -EINVAL;
 		if (count < max)
 			e[count] = ev;
 		count++;
 	}
-	return r.bad ? -1 : (int)(count < max ? count : max);
+	return r.bad ? -EINVAL : (int)(count < max ? count : max);
 }

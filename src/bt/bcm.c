@@ -87,7 +87,7 @@ static void log_packet(uint8_t type, const uint8_t *p, unsigned n)
 
 static int reset(void)
 {
-	int ret = -1;
+	int ret = -EIO;
 	for (int i = 0; i < 3 && ret; i++)
 		ret = hci_cmd(HCI_RESET, NULL, 0, NULL, NULL, 1000);
 	return ret;
@@ -126,7 +126,7 @@ static int patchram(const uint8_t *hcd, uint32_t len)
 		uint16_t op = (uint16_t)(hcd[off] | hcd[off + 1] << 8);
 		uint8_t plen = hcd[off + 2];
 		if (off + 3 + plen > len)
-			return -3;
+			return -EINVAL;
 		ret = hci_cmd(op, hcd + off + 3, plen, NULL, NULL, 1000);
 		if (ret) {
 			log_printf("bt: patch record %u (%04x at %lu) failed: %d\n", records, op,
@@ -156,7 +156,7 @@ static int fail(struct bt_info *info, const char *what, int r)
 		   herr, bad[0] ? ", stray" : "", bad);
 	if (running)
 		bt_stop();
-	return r ? r : -1;
+	return r ? r : -EIO;
 }
 
 static bool host_wake_run(uint32_t now)
@@ -179,7 +179,7 @@ static void host_wake_irq(unsigned n)
 #define WCNSS (board->bt.wcnss)
 #else
 #define WCNSS            false
-#define wcnss_bt_start() (-1)
+#define wcnss_bt_start() (-ENODEV)
 #define wcnss_bt_stop()
 #define wcnss_bt_running() false
 #define wcnss_bt_busy()    false
@@ -197,17 +197,17 @@ int bt_start(const uint8_t *bdaddr, struct bt_info *info)
 	/* The integrated core: its driver sets the address itself. */
 	if (WCNSS && wcnss_bt_start()) {
 		info->failed = "wcnss start";
-		return info->status = -1;
+		return info->status = -EIO;
 	}
 	info->host_later = WCNSS;
 	if (WCNSS)
 		return 0;
 	if (!PATCH_NAME)
-		return fail(info, "no Broadcom chip", -1);
+		return fail(info, "no Broadcom chip", -ENODEV);
 	const uint8_t *hcd = firmware_get(PATCH_NAME, &hcd_len);
 	uint32_t t0 = time_ms();
 	if (!hcd)
-		return fail(info, "patch file", -1);
+		return fail(info, "patch file", -EIO);
 	if (running)
 		bt_stop();
 	hci_reset_parser();
@@ -220,7 +220,7 @@ int bt_start(const uint8_t *bdaddr, struct bt_info *info)
 		 * asserted it starts in autobaud mode, which takes no baud rate
 		 * change before the patch. */
 		if (uart_init(BT_UART, GPIO_BT_UART, FUNC_BT_UART, rom_baud, true))
-			return fail(info, "uart", -1);
+			return fail(info, "uart", -EIO);
 		uart_hold_rfr(BT_UART, true);
 		power(true);
 		sleep_ms(100);
@@ -230,7 +230,7 @@ int bt_start(const uint8_t *bdaddr, struct bt_info *info)
 		power(true);
 		sleep_ms(100);
 		if (uart_init(BT_UART, GPIO_BT_UART, FUNC_BT_UART, BAUD_BOOT, true))
-			return fail(info, "uart", -1);
+			return fail(info, "uart", -EIO);
 	}
 	log_printf("bt: powered, cts %u, host wake %u\n", uart_cts(BT_UART),
 		   gpio_get(GPIO_BT_HOST_WAKE));

@@ -1,3 +1,4 @@
+#include <errno.h>
 #include <string.h>
 #include "xpro_proto.h"
 
@@ -127,7 +128,7 @@ int xpro_get_len(const uint8_t *p, unsigned n, unsigned *len)
 			return (int)i + 1;
 		}
 	}
-	return -1;
+	return -EINVAL;
 }
 
 bool xpro_tlv_next(const uint8_t **p, const uint8_t *end, struct xpro_tlv *t)
@@ -299,7 +300,7 @@ static float le_float(const uint8_t *p)
 int xpro_flp(const uint8_t rec[XPRO_FLP_RECORD], struct xpro_fix *f)
 {
 	if (rec[0] != XPRO_FLP_FIX)
-		return rec[0] == XPRO_FLP_SATELLITES ? XPRO_FLP_SATELLITES : -1;
+		return rec[0] == XPRO_FLP_SATELLITES ? XPRO_FLP_SATELLITES : -EINVAL;
 	f->passed = rec[1];
 	f->lat = le_float(rec + 4);
 	f->lon = le_float(rec + 8);

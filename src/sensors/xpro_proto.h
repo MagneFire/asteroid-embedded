@@ -98,7 +98,7 @@ struct xpro_rx {
 int xpro_rx_feed(struct xpro_rx *receiver, const uint8_t frame[XPRO_FRAME], const char **why);
 
 unsigned xpro_put_len(uint8_t *out, unsigned len);
-/* The bytes the length took, or -1. */
+/* The bytes the length took, or -EINVAL. */
 int xpro_get_len(const uint8_t *data, unsigned avail, unsigned *len);
 
 struct xpro_tlv {
@@ -153,7 +153,7 @@ struct xpro_fix {
 	uint32_t time;
 };
 
-/* -1 for an unknown record. */
+/* -EINVAL for an unknown record. */
 int xpro_flp(const uint8_t rec[XPRO_FLP_RECORD], struct xpro_fix *fix);
 unsigned xpro_flp_satellites(const uint8_t rec[XPRO_FLP_RECORD], unsigned *system);
 /* In 1/4096 hPa; false outside the LPS22HB's 260-1260 hPa. */
