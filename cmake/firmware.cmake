@@ -50,7 +50,7 @@ elseif(SOC STREQUAL apollo3)
   set(ISA -mthumb)
   set(SOC_SRCS ${SRCS_apollo3})
   # Only beluga has a magnetometer.
-  set(SOC_DEFS HAVE_COMPASS)
+  set(SOC_DEFS HAVE_COMPASS MYNEWT_VAL_BLE_TRANSPORT_ACL_FROM_LL_COUNT=12)
   set(LDS ld/asteroid-m.ld.in)
   set(RUST_TARGET thumbv7em-none-eabihf)
   set(UI_FEATURES mcu)
