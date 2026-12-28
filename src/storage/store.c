@@ -2,6 +2,7 @@
  * guard allows. */
 #include <string.h>
 #include "asteroid.h"
+#include "board/board.h"
 #include "storage.h"
 
 static uint32_t store_gen;

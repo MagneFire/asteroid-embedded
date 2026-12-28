@@ -1,5 +1,6 @@
 /* Sony SmartWatch 3 (tetra), a BCM23550 watch. */
 #include "asteroid.h"
+#include "board/board.h"
 #include "storage/sony_ta.h"
 
 /* The pads of the lines this table names, as the vendor's dt-blob has

@@ -1,5 +1,6 @@
 /* The LM3535's brightness curve and its driver. */
 #include <stdio.h>
+#include "board/board.h"
 #include "display/backlight_lm3535.c"
 #include "check.h"
 

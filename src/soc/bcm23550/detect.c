@@ -4,6 +4,7 @@
  * shows its picture. */
 #include <string.h>
 #include "asteroid.h"
+#include "board/board.h"
 #include "lib/fdt.h"
 #include "log.h"
 

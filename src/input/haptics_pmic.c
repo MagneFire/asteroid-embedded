@@ -3,6 +3,7 @@
  * to 3.1 V) and bit 7 of EN_CTL switches the motor. Its state survives
  * the watch's sleep and a warm reset, so init switches it off first. */
 #include "asteroid.h"
+#include "board/board.h"
 
 #define VIB_TYPE    0x01c004
 #define VIB_SUBTYPE 0x01c005

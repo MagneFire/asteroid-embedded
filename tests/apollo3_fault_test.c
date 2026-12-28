@@ -4,6 +4,7 @@
  * fault, in the SWD box. */
 #include <stdio.h>
 #include <string.h>
+#include "board/board.h"
 #include "board/drivers.h"
 #include "storage/storage.h"
 #include "events.h"

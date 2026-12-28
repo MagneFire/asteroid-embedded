@@ -7,6 +7,7 @@
  * DRIVE_MS, as the vendor's driver does, then runs at the board's level;
  * the wait is short enough to spend in place. */
 #include "asteroid.h"
+#include "board/board.h"
 
 #define GP_CMD_RCGR           (MMSS_CC_BASE + (board->motor_pins.pwm_gp0 ? 0x3420 : 0x3450))
 #define GP_CFG_RCGR           (GP_CMD_RCGR + 0x04)

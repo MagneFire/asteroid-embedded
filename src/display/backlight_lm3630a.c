@@ -7,6 +7,7 @@
  * it is only ever a GPIO here. A chip that does not answer keeps the
  * bootloader's light. */
 #include "asteroid.h"
+#include "board/board.h"
 
 #define BUS         (board->backlight_pins.i2c.bus)
 #define ADDR        (board->backlight_pins.i2c.addr)

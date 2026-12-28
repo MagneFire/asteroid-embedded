@@ -8,6 +8,7 @@
  * command. The light sensor under the panel sees each line too, for the
  * screen's own light. */
 #include "asteroid.h"
+#include "board/board.h"
 #include "display/display.h"
 #include "display/pixel_pack.h"
 #include "display/rm69090_id.h"

@@ -4,6 +4,7 @@
  * turned off. */
 #include <stdio.h>
 #include <string.h>
+#include "board/board.h"
 #include "sensors/sx932x.c"
 #include "check.h"
 

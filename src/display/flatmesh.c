@@ -4,6 +4,7 @@
  * random shifts. The animation state advances 0.02 per 90 ms and the shift
  * pair rotates once per loop, as the QML element does. */
 #include "asteroid.h"
+#include "board/board.h"
 #include "display.h"
 #include "flatmesh_geometry.h"
 

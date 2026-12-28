@@ -1,5 +1,6 @@
 /* S-Boot loads the model and leaves the reset flag set; set again later, the model is lost. */
 #include "asteroid.h"
+#include "board/board.h"
 #include "soc/max17048.h"
 
 #define BUS         (board->gauge.i2c.bus)

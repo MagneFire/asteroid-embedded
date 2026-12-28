@@ -4,6 +4,7 @@
  * is the buffer's address and a start. The tear check waits for the
  * panel's TE line as on the MDP5, and DMA_P_DONE ends a frame. */
 #include "asteroid.h"
+#include "board/board.h"
 #include "display.h"
 #include "mdp3.h"
 

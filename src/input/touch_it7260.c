@@ -16,6 +16,7 @@
  * without the palm command. */
 #include <string.h>
 #include "asteroid.h"
+#include "board/board.h"
 #include "display/display.h"
 #include "touch.h"
 

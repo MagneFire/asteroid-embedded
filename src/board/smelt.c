@@ -3,6 +3,7 @@
  * charges the cell and a separate gauge measures it, so nothing here may
  * point at battery_pmic or give the charger limits. */
 #include "asteroid.h"
+#include "board/board.h"
 #include "display/display.h"
 #include "soc/max17050.h"
 #include "sensors/m4_proto.h"

@@ -1,6 +1,7 @@
 /* rinato's sensor hub, a microcontroller on SPI. */
 #include <string.h>
 #include "asteroid.h"
+#include "board/board.h"
 #include "off_wrist.h"
 #include "sched.h"
 #include "sensors/hub.h"

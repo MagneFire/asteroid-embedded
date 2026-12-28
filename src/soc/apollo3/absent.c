@@ -4,6 +4,7 @@
  * (swdbox.c), and the USB calls of the main loop serve the link to the
  * application processor. */
 #include "asteroid.h"
+#include "board/board.h"
 #include "storage/firmware.h"
 #include "storage/storage.h"
 #include "console/console.h"

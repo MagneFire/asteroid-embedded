@@ -2,6 +2,7 @@
  * key is read through the PMIC's PON block like sturgeon's, so the
  * gpio-keys line (gpio 37) is unused. */
 #include "asteroid.h"
+#include "board/board.h"
 #include "display/display.h"
 
 /* RM69032: the idle sequences the watch's own software uses for its

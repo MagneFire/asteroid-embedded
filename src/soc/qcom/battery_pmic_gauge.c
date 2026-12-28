@@ -10,6 +10,7 @@
  * cell is 200 mV under it again. With no reading of the thermistor,
  * charging is held off. */
 #include "asteroid.h"
+#include "board/board.h"
 #include "soc/max17050.h"
 #include "soc/charge_policy.h"
 #include "soc/gauge_max17050.h"

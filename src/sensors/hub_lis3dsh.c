@@ -10,6 +10,7 @@
  * it wakes the watch from power collapse. Screen on, the pins are off and
  * the output registers give the accelerometer for the nightstand turn. */
 #include "asteroid.h"
+#include "board/board.h"
 #include "lib/bytes.h"
 #include "sensors/compass.h"
 #include "sensors/fusion.h"

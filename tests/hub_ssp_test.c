@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include "board/board.h"
 #include "check.h"
 #include "off_wrist.h"
 #include "sensors/hub_ssp.c"

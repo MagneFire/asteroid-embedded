@@ -1,5 +1,6 @@
 /* The line stays low until INT1 to INT3 are read, so every status read takes them. */
 #include "asteroid.h"
+#include "board/board.h"
 #include "sched.h"
 #include "soc/max77836.h"
 

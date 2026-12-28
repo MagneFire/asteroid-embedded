@@ -1,4 +1,5 @@
 #include "asteroid.h"
+#include "board/board.h"
 
 #define PINS     (board->crown_pins)
 #define BUS      (PINS.i2c.bus)

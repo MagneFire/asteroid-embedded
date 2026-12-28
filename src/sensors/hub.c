@@ -20,6 +20,7 @@
  * status. */
 #include <string.h>
 #include "asteroid.h"
+#include "board/board.h"
 #include "hub.h"
 #include "sensors/floors.h"
 #include "storage/storage.h"

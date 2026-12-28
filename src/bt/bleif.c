@@ -11,6 +11,7 @@
  * down, so the MCU may deep sleep whenever no packet waits: IRQ wakes it. */
 #include <string.h>
 #include "asteroid.h"
+#include "board/board.h"
 #include "sched.h"
 #include "bt.h"
 #include "bleif.h"

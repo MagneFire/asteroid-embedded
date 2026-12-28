@@ -9,6 +9,7 @@
  * moves by at most 1 % per step. The reported value is kept in a PMIC
  * register, so it survives a reset. */
 #include "asteroid.h"
+#include "board/board.h"
 #include "frame.h"
 
 #define BMS_CC_DATA_CTL     0x004042

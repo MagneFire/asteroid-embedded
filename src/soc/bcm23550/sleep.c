@@ -11,6 +11,7 @@
  * island's clock manager and interrupt controller to set up again. It
  * is the default 30 s after boot, under the secure side's watchdog. */
 #include "asteroid.h"
+#include "board/board.h"
 #include "soc/mmu.h"
 #include "sched.h"
 

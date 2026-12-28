@@ -12,6 +12,7 @@
  * its flash: BOOT0 stays low, and the reset line only restarts it. */
 #include <string.h>
 #include "asteroid.h"
+#include "board/board.h"
 #include "hub.h"
 #include "hr_accept.h"
 #include "nanohub_proto.h"

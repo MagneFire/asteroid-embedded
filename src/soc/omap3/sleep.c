@@ -5,6 +5,7 @@
  * The NEON unit's domain follows it. The rest of the chip is kept up,
  * so the clocks time is counted from keep running. */
 #include "asteroid.h"
+#include "board/board.h"
 #include "sched.h"
 
 #define PM_PWSTCTRL_MPU     (PRM_MPU + 0xe0)

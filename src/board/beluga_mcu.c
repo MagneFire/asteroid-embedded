@@ -3,6 +3,7 @@
  * panel and the 41 mm one with a 320x360 panel, otherwise wired the
  * same but for one enable line. Pins are the Apollo3's pad numbers. */
 #include "asteroid.h"
+#include "board/board.h"
 #include "display/display.h"
 #include "sensors/tsl258x.h"
 

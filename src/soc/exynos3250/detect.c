@@ -1,5 +1,6 @@
 /* u-boot names no board, so the chips tell. */
 #include "asteroid.h"
+#include "board/board.h"
 #include "board_rev.h"
 #include "soc/max77836.h"
 #include "log.h"

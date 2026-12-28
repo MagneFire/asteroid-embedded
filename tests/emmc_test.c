@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "asteroid.h"
+#include "board/board.h"
 #include "lib/crc32.h"
 #include "storage/emmc.h"
 #include "storage/emmc_host.h"

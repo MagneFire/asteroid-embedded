@@ -12,6 +12,7 @@
  * vendor command of its own after the script. */
 #include <string.h>
 #include "asteroid.h"
+#include "board/board.h"
 #include "storage/firmware.h"
 #include "lib/bytes.h"
 #include "bt.h"

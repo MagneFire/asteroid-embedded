@@ -1,5 +1,6 @@
 /* Huawei Watch (sturgeon). */
 #include "asteroid.h"
+#include "board/board.h"
 #include "display/display.h"
 
 /* RM69080: entering idle mode selects command page 0 and sends a NOP

@@ -2,6 +2,7 @@
  * that fails reading it, which leaves it unknown, not the last answer. */
 #include <stdio.h>
 #include <string.h>
+#include "board/board.h"
 #include "sensors/pah8001.c"
 #include "check.h"
 

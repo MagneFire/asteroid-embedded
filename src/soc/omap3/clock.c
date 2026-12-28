@@ -4,6 +4,7 @@
  * which needs no relock, with the processor's supply at the voltage
  * that speed needs: asleep, and awake while nothing is drawn. */
 #include "asteroid.h"
+#include "board/board.h"
 
 #define MPU_M2_SLOW 4
 

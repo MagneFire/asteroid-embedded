@@ -12,6 +12,7 @@
  * waiting; the interrupt only marks it, and the read is done from the
  * main loop, where the bus's other users are. */
 #include "asteroid.h"
+#include "board/board.h"
 #include "display/display.h"
 #include "input/touch.h"
 #include "input/tma525_proto.h"

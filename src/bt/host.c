@@ -8,6 +8,7 @@
  * ECDH of a pairing could otherwise outlast the watchdog. */
 #include <string.h>
 #include "asteroid.h"
+#include "board/board.h"
 #include "host/ble_hs.h"
 #include "nimble/nimble_port.h"
 #include "services/gap/ble_svc_gap.h"

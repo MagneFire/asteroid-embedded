@@ -7,6 +7,7 @@
  * overvoltage limit is set to 29 V before the LEDs go on, and the code
  * goes in before the LEDs are switched on. */
 #include "asteroid.h"
+#include "board/board.h"
 
 #define BUS    (board->backlight_pins.i2c.bus)
 #define ADDR   (board->backlight_pins.i2c.addr)

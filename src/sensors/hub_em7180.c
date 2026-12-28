@@ -26,6 +26,7 @@
  * There is no heart rate sensor. */
 #include <string.h>
 #include "asteroid.h"
+#include "board/board.h"
 #include "hub.h"
 #include "off_wrist.h"
 #include "fmath.h"

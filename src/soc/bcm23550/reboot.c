@@ -4,6 +4,7 @@
  * is always written before one. The reset is the root reset manager's
  * chip reset, power-off the PMU's. */
 #include "asteroid.h"
+#include "board/board.h"
 #include "soc/mmu.h"
 #include "events.h"
 #include "log.h"

@@ -1,5 +1,6 @@
 /* A vibration motor that runs while its supply is on. */
 #include "asteroid.h"
+#include "board/board.h"
 
 static bool ldo_init(void)
 {

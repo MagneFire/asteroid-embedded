@@ -9,6 +9,7 @@
 static uint8_t cal_record[20] = { 244, 0, 0,  0, 0xec, 2, 0,    0,    163,  0,
 				  0,   0, 74, 0, 0,    0, 0x95, 0x32, 0x8c, 0x3f };
 #define CAL_RECORD cal_record
+#include "board/board.h"
 #include "sensors/light_tsl258x.c"
 #include "check.h"
 

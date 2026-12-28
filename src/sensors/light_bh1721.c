@@ -5,6 +5,7 @@
  * needs one conversion since the sensor was switched on; kept on between
  * readings it has the latest one at any time. */
 #include "asteroid.h"
+#include "board/board.h"
 
 #define BUS        (board->light_pins.i2c.bus)
 #define ADDR       (board->light_pins.i2c.addr)

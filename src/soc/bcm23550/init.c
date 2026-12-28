@@ -1,5 +1,6 @@
 /* What main does for this SoC, and its memory map. */
 #include "asteroid.h"
+#include "board/board.h"
 #include "soc/mmu.h"
 #include "log.h"
 

@@ -1,4 +1,5 @@
 #include "asteroid.h"
+#include "board/board.h"
 #include "hrlog.h"
 #include "power_policy.h"
 #include "settings.h"

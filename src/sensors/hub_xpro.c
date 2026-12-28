@@ -13,6 +13,7 @@
  * sensor and the wear sensor on request. */
 #include <string.h>
 #include "asteroid.h"
+#include "board/board.h"
 #include "lib/bytes.h"
 #include "fusion.h"
 #include "hub.h"

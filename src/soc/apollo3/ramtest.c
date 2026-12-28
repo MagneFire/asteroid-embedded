@@ -6,6 +6,7 @@
  * the upper key.
  * The application processor must have let go of the panel first. */
 #include "asteroid.h"
+#include "board/board.h"
 #include "gitrev.h"
 #include "display/display.h"
 #include "ui/ui.h"

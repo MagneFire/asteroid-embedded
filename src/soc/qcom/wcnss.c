@@ -13,6 +13,7 @@
 #include <stdarg.h>
 #include <string.h>
 #include "asteroid.h"
+#include "board/board.h"
 #include "soc/mmu.h"
 #include "storage/firmware.h"
 #include "soc/qcom/mdt.h"

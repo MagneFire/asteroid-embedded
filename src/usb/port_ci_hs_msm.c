@@ -3,6 +3,7 @@
  * re-enables the clocks, resets the controller and keeps the PHY on
  * external VBUS sensing (as the bootloader runs it). */
 #include "asteroid.h"
+#include "board/board.h"
 #include "usb/usb_port.h"
 #include "config.h"
 

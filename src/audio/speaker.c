@@ -3,6 +3,7 @@
  * Its registers are 16 bits, big-endian; register 3 holds the
  * revision, 0x12 for the TFA9895. */
 #include "asteroid.h"
+#include "board/board.h"
 #include "speaker.h"
 
 #define BUS     (board->speaker.bus)

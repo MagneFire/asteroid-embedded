@@ -3,6 +3,7 @@
  * byte in ALTPADCFG (the high drive bit); PADREG and CFG take writes only
  * while unlocked by the pad key. All pads share one interrupt line. */
 #include "asteroid.h"
+#include "board/board.h"
 #include "sched.h"
 
 #define PADREG(p)    (GPIO_BASE + 0x000 + ((p) & ~3u))

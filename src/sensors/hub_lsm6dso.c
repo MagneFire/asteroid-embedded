@@ -6,6 +6,7 @@
  * passes. The step counter is 16 bits and is extended here. Readings
  * for turning the screen are the latest sample while the FIFO runs. */
 #include "asteroid.h"
+#include "board/board.h"
 #include "sensors/hub.h"
 #include "sensors/afe4900.h"
 #include "sensors/lsm6dso.h"

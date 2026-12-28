@@ -1,5 +1,6 @@
 /* What main does for this SoC. */
 #include "asteroid.h"
+#include "board/board.h"
 #include "board/drivers.h"
 #include "soc/mmu.h"
 #include "log.h"

@@ -3,6 +3,7 @@
  * main loop skips it. Without a battery driver nothing touches the
  * charger, and the percentage is the gauge's own "not known yet". */
 #include "asteroid.h"
+#include "board/board.h"
 #include "board/drivers.h"
 #include "input/stroke.h"
 #include "input/touch.h"

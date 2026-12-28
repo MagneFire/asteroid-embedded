@@ -5,6 +5,7 @@
  * sleep with the panel and the radio off and only the power key left to
  * wake it, which then resets. */
 #include "asteroid.h"
+#include "board/board.h"
 #include "bt/bt.h"
 #include "companion/companion.h"
 #include "display/display.h"

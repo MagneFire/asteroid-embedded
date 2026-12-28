@@ -6,6 +6,7 @@
  * motion to read; each turn of the crown is X counts, read until the
  * motion bit clears. Bit 3 of CONFIG puts it in low power. */
 #include "asteroid.h"
+#include "board/board.h"
 
 #define PINS        (board->crown_pins)
 #define SPI_HZ      2000000

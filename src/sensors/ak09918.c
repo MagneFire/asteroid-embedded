@@ -6,6 +6,7 @@
  * powers it down: with no measurement for a while, the mode is set
  * again. */
 #include "asteroid.h"
+#include "board/board.h"
 #include "sensors/ak09918.h"
 
 #define MAG  (board->mag_i2c.addr ? &board->mag_i2c : &board->chips_off.i2c)

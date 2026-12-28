@@ -14,6 +14,7 @@
  * taken. */
 #include <string.h>
 #include "asteroid.h"
+#include "board/board.h"
 #include "board/drivers.h"
 #include "display/display.h"
 #include "input/touch.h"

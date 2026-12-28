@@ -6,6 +6,7 @@
  * hr.c. A saturated LED phase starts the calibration over. The
  * interrupt only marks a batch; the main loop reads it. */
 #include "asteroid.h"
+#include "board/board.h"
 #include "sensors/afe4900.h"
 #include "sensors/hr.h"
 #include "sensors/hub.h"

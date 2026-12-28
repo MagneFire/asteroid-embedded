@@ -5,6 +5,7 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
+#include "board/board.h"
 #include "soc/apollo3/detect.c"
 #include "display/display_rm69090.c"
 #include "check.h"

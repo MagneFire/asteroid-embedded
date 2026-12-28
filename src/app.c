@@ -3,6 +3,7 @@
  * sleep or wake. */
 #include <string.h>
 #include "asteroid.h"
+#include "board/board.h"
 #include "board/drivers.h"
 #include "usb/usb.h"
 #include "display/display.h"

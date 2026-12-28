@@ -16,6 +16,7 @@
  * bus is run from here too. */
 #include <string.h>
 #include "asteroid.h"
+#include "board/board.h"
 #include "lib/bytes.h"
 #include "sched.h"
 #include "sensors/hub.h"

@@ -3,6 +3,7 @@
  * now only the display, touch, vibrator, USB, the battery, the buttons,
  * the sensors behind the Apollo3 and Bluetooth are set up. */
 #include "asteroid.h"
+#include "board/board.h"
 #include "display/display.h"
 #include "soc/qcom/pm660_charge.h"
 

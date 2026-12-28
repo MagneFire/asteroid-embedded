@@ -7,6 +7,7 @@
  * can take the UART's place. */
 #include <string.h>
 #include "asteroid.h"
+#include "board/board.h"
 #include "bt.h"
 
 #define MAX_PACKET (4 + 1024)

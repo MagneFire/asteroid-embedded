@@ -4,6 +4,7 @@
  * been quiet for FLUSH_MS (a brightness drag is many changes), or
  * settings_save right away before a sleep, settings_flush a reboot. */
 #include "asteroid.h"
+#include "board/board.h"
 #include "storage/storage.h"
 #include "settings.h"
 

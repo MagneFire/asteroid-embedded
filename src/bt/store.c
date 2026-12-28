@@ -4,6 +4,7 @@
  * values only live in RAM. */
 #include <string.h>
 #include "asteroid.h"
+#include "board/board.h"
 #include "host/ble_hs.h"
 #include "mbedtls/aes.h"
 #include "bt.h"

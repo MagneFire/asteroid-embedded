@@ -8,6 +8,7 @@
  * to the panel. */
 #include <string.h>
 #include "asteroid.h"
+#include "board/board.h"
 #include "display/display.h"
 #include "input/mxt.h"
 #include "input/touch.h"

@@ -6,6 +6,7 @@
  * emmc_write_partition partition. */
 #include <string.h>
 #include "asteroid.h"
+#include "board/board.h"
 #include "lib/bytes.h"
 #include "lib/crc32.h"
 #include "emmc.h"

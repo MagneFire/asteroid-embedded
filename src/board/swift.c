@@ -1,6 +1,7 @@
 /* ASUS ZenWatch 3 (swift): APQ8009W with a PM8916, the production (PR)
  * board. Bluetooth is the SoC's own WCNSS, which nothing here starts. */
 #include "asteroid.h"
+#include "board/board.h"
 #include "display/display.h"
 #include "soc/stc3117.h"
 

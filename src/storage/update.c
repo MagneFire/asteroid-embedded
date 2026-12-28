@@ -1,6 +1,7 @@
 /* Flashes a pushed image, and puts the old one back on failure. */
 #include <string.h>
 #include "asteroid.h"
+#include "board/board.h"
 #include "board/drivers.h"
 #include "console/console.h"
 #include "lib/crc32.h"

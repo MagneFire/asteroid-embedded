@@ -5,6 +5,7 @@
  * causes. */
 #include <string.h>
 #include "asteroid.h"
+#include "board/board.h"
 #include "sched.h"
 #include "storage/emmc.h"
 #include "storage/storage.h"

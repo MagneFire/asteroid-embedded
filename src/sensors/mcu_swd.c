@@ -9,6 +9,7 @@
  * image that is not there. */
 #include <string.h>
 #include "asteroid.h"
+#include "board/board.h"
 #include "console/console.h"
 #include "usb/adb.h"
 #include "lib/crc32.h"

@@ -1,5 +1,6 @@
 /* Skagen Falster 2 (ray): APQ8009W with a PM8916. */
 #include "asteroid.h"
+#include "board/board.h"
 #include "display/display.h"
 #include "sensors/auto_brightness.h"
 #include "soc/stc3117.h"

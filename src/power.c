@@ -11,6 +11,7 @@
  * indicator by up to two and four fin widths. */
 #include <string.h>
 #include "asteroid.h"
+#include "board/board.h"
 #include "board/drivers.h"
 #include "soc/mmu.h"
 #include "usb/usb.h"

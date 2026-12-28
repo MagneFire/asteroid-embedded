@@ -1,6 +1,7 @@
 /* LG G Watch R (lenok), the retail rev-10 board. The PM8226 charges the
  * cell but its battery monitor is unused: a bq27421 measures it. */
 #include "asteroid.h"
+#include "board/board.h"
 #include "display/display.h"
 #include "soc/bq27421.h"
 

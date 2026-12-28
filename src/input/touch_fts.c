@@ -8,6 +8,7 @@
  * is off, so a touch wakes the watch like any other. */
 #include <string.h>
 #include "asteroid.h"
+#include "board/board.h"
 #include "display/display.h"
 #include "input/fts.h"
 #include "input/touch.h"

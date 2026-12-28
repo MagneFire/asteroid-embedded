@@ -2,6 +2,7 @@
  * windows and pixel formats as the datasheet has them. */
 #include <stdio.h>
 #include <string.h>
+#include "board/board.h"
 #include "display/display_rm69090.c"
 #include "check.h"
 

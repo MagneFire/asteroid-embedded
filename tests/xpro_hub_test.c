@@ -4,6 +4,7 @@
  * tilt open when the request arrives. */
 #include <stdarg.h>
 #include <string.h>
+#include "board/board.h"
 #include "sensors/hub.h"
 #include "sensors/xpro_proto.h"
 #include "display/display.h"

@@ -7,6 +7,7 @@
  * failed tasks in a row the last reading is not given out, so the
  * charger falls back on the PMIC's voltage. */
 #include "asteroid.h"
+#include "board/board.h"
 #include "soc/stc3117.h"
 
 #define BUS           (board->gauge.i2c.bus)

@@ -1,6 +1,7 @@
 /* The BMP280 sleeps between forced conversions, pressure oversampled
  * four times and temperature once, at most 13.3 ms each. */
 #include "asteroid.h"
+#include "board/board.h"
 #include "sensors/bmp280.h"
 
 #define I2C  (&board->mag_i2c)

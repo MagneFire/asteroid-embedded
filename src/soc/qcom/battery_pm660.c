@@ -10,6 +10,7 @@
  * JEITA change. */
 #include <string.h>
 #include "asteroid.h"
+#include "board/board.h"
 #include "soc/charge_policy.h"
 #include "soc/qcom/pm660_charge.h"
 

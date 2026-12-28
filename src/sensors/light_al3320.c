@@ -10,6 +10,7 @@
  * the chip kept on between readings the next one is in the new range,
  * otherwise it is read again at once. */
 #include "asteroid.h"
+#include "board/board.h"
 
 #define BUS    (board->light_pins.i2c.bus)
 #define ADDR   (board->light_pins.i2c.addr)

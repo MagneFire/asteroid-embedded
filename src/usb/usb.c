@@ -5,6 +5,7 @@
  * payload is its own transfer in both directions. */
 #include <string.h>
 #include "asteroid.h"
+#include "board/board.h"
 #include "soc/mmu.h"
 #include "tusb.h"
 #include "device/dcd.h"

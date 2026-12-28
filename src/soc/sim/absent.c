@@ -1,4 +1,5 @@
 #include "asteroid.h"
+#include "board/board.h"
 #include "bt/bt.h"
 #include "gpu/a3xx.h"
 #include "gpu/draw.h"

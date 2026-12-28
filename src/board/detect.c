@@ -24,6 +24,7 @@
  * the tree or the vendor bootloader names. */
 #include <string.h>
 #include "asteroid.h"
+#include "board/board.h"
 #include "display/display.h"
 #include "input/tma525_proto.h"
 #include "lib/fdt.h"

@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <string.h>
+#include "board/board.h"
 #include "storage/firmware.h"
 #include "sensors/light_ltr308.c"
 #include "check.h"

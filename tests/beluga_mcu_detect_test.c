@@ -5,6 +5,7 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
+#include "board/board.h"
 #include "detect.h"
 #include "check.h"
 #include "storage/storage.h"

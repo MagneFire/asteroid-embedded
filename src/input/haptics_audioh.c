@@ -1,5 +1,6 @@
 /* Tetra's vibrator uses the AUDIOH DAC with VIBLDO as its supply. */
 #include "asteroid.h"
+#include "board/board.h"
 
 #define HUB_POLICY0_MASK1 0x10
 #define HUB_POLICY0_MASK2 0x48

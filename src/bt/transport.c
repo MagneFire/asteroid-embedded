@@ -5,6 +5,7 @@
  * Packets) is the host's own; this layer only moves packets. */
 #include <string.h>
 #include "asteroid.h"
+#include "board/board.h"
 #include "os/os_mbuf.h"
 #include "nimble/hci_common.h"
 #include "nimble/transport.h"

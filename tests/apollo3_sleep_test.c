@@ -1,6 +1,7 @@
 /* The Apollo3's idle against pad interrupts, one round of the main loop
  * at a time. */
 #include <stdio.h>
+#include "board/board.h"
 #include "sched.h"
 #include "companion/link.h"
 #include "check.h"

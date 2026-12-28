@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include "asteroid.h"
+#include "board/board.h"
 #include "brightness_policy.h"
 #include "check.h"
 

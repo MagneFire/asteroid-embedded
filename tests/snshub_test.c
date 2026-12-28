@@ -4,6 +4,7 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
+#include "board/board.h"
 #include "board/drivers.h"
 #include "companion/wire.h"
 #include "companion/proto.h"

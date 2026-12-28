@@ -5,6 +5,7 @@
  * in the store for a boot where the AP has the panel, as no SRAM comes
  * through the boot loader. */
 #include "asteroid.h"
+#include "board/board.h"
 #include "detect.h"
 #include "storage/storage.h"
 

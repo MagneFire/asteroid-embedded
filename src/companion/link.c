@@ -5,6 +5,7 @@
  * however long the main loop's pass is. */
 #include <string.h>
 #include "asteroid.h"
+#include "board/board.h"
 #include "sched.h"
 #include "companion/link.h"
 #include "companion/wire.h"

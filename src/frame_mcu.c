@@ -2,6 +2,7 @@
  * show renders what changed in it straight to the panel (ui_draw), the
  * overlay instead while it is up. A move between screens is a switch. */
 #include "asteroid.h"
+#include "board/board.h"
 #include "app.h"
 #include "display/display.h"
 #include "display/flatmesh_mcu.h"

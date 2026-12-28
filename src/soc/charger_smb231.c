@@ -6,6 +6,7 @@
  * read. USB is there while the input is neither under- nor over-voltage;
  * with a cable it is looked at every second. */
 #include "asteroid.h"
+#include "board/board.h"
 #include "power.h"
 #include "sensors/hub.h"
 #include "soc/charge_policy.h"

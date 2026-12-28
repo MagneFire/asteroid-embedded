@@ -27,6 +27,7 @@
  * fatal error or a changed image CRC. There is no heart rate sensor. */
 #include <string.h>
 #include "asteroid.h"
+#include "board/board.h"
 #include "storage/firmware.h"
 #include "lib/bytes.h"
 #include "lib/crc32.h"

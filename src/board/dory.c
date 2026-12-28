@@ -3,6 +3,7 @@
  * watch, so nothing here depends on pressing it. The PM8226 charges the
  * cell but its battery monitor is unused: a MAX17050 measures it. */
 #include "asteroid.h"
+#include "board/board.h"
 #include "display/display.h"
 #include "soc/max17050.h"
 

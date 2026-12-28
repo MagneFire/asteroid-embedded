@@ -16,6 +16,7 @@
  * cable too, but the pad does not bring up USB. The line glitches, so it
  * only counts once it has held its level for DOCK_DEBOUNCE_MS. */
 #include "asteroid.h"
+#include "board/board.h"
 #include "present.h"
 #include "soc/max17050.h"
 #include "soc/charge_policy.h"

@@ -7,6 +7,7 @@
  * driver does to make a second connection work. Unplugged, the PHY is
  * off and the controller's clock gated. */
 #include "asteroid.h"
+#include "board/board.h"
 #include "tusb.h"
 #include "usb/usb_port.h"
 

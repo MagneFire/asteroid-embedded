@@ -1,6 +1,7 @@
 /* The AL3320B driver against a fake chip. */
 #include <stdio.h>
 #include <string.h>
+#include "board/board.h"
 #include "sensors/light_al3320.c"
 #include "check.h"
 

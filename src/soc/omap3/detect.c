@@ -3,6 +3,7 @@
  * adds to the tree's chosen node says how the watch came up. */
 #include <string.h>
 #include "asteroid.h"
+#include "board/board.h"
 #include "lib/fdt.h"
 #include "log.h"
 

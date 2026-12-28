@@ -1,5 +1,6 @@
 /* The vendor's setup: IOM4 at 24 MHz in mode 0, chip select 2 on pad 37. */
 #include "asteroid.h"
+#include "board/board.h"
 #include "storage/spi_nor.h"
 
 #define BUS    4

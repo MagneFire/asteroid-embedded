@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <string.h>
+#include "board/board.h"
 #include "soc/charger_smb231.c"
 #include "check.h"
 

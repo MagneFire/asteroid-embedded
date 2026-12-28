@@ -20,6 +20,7 @@
  * there is no value to expect here: a chip that answers is the sensor,
  * and its ID goes to the log. */
 #include "asteroid.h"
+#include "board/board.h"
 #include "display/display.h"
 #include "sensors/tsl2584.h"
 

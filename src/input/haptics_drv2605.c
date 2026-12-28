@@ -5,6 +5,7 @@
  * playback. The motor runs in real-time playback mode and stands by when
  * off. A board without a trigger line gives trigger 0. */
 #include "asteroid.h"
+#include "board/board.h"
 #include "storage/storage.h"
 
 #define BUS            (board->motor_pins.i2c.bus)

@@ -3,6 +3,7 @@
  * are on/off times, so the chip is reset, its ID checked and it is
  * switched between standby and its continuous mode. */
 #include "asteroid.h"
+#include "board/board.h"
 
 #define BUS             (board->motor_pins.i2c.bus)
 #define ADDR            (board->motor_pins.i2c.addr)

@@ -11,6 +11,7 @@
  * at 15 °C, so the barometer's offset does not matter. */
 #include <string.h>
 #include "asteroid.h"
+#include "board/board.h"
 #include "sensors/floors.h"
 #include "sensors/hub.h"
 #include "sensors/steps.h"

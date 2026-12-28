@@ -1,4 +1,5 @@
 #include "asteroid.h"
+#include "board/board.h"
 #include "storage/firmware.h"
 #include "sensors/ltr308.h"
 

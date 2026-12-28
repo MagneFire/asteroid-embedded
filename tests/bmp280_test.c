@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "asteroid.h"
+#include "board/board.h"
 #include "sensors/bmp280.h"
 #include "check.h"
 

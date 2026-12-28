@@ -1,5 +1,6 @@
 /* Huawei Watch 2 (sawfish): APQ8009W with a PM8916. */
 #include "asteroid.h"
+#include "board/board.h"
 #include "display/display.h"
 #include "soc/max17050.h"
 #include "soc/mp2661.h"

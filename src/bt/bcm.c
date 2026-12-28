@@ -10,6 +10,7 @@
  * optional BD_ADDR, the board's sleep mode parameters. */
 #include <string.h>
 #include "asteroid.h"
+#include "board/board.h"
 #include "storage/firmware.h"
 #include "bt.h"
 #include "sched.h"

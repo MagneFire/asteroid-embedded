@@ -4,6 +4,7 @@
  * otherwise userdata itself. It is only ever read. */
 #include <string.h>
 #include "asteroid.h"
+#include "board/board.h"
 #include "storage.h"
 
 static struct ext4 userdata, loopfs;

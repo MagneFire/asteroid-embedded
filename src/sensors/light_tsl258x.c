@@ -24,6 +24,7 @@
  * dark or showing the always-on face, nothing is taken off. */
 #include <string.h>
 #include "asteroid.h"
+#include "board/board.h"
 #include "bt/bt.h"
 #include "companion/sensors.h"
 #include "display/display.h"

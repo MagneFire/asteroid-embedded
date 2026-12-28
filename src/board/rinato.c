@@ -1,5 +1,6 @@
 /* Samsung Gear 2 and Gear 2 Neo (rinato), Exynos 3250 watches. */
 #include "asteroid.h"
+#include "board/board.h"
 #include "soc/max17048.h"
 #include "soc/max77836.h"
 

@@ -17,6 +17,7 @@
  * Nothing here writes the NOR. */
 #include <string.h>
 #include "asteroid.h"
+#include "board/board.h"
 #include "console/console.h"
 #include "companion/companion.h"
 #include "companion/wire.h"

@@ -1,4 +1,5 @@
 #include "asteroid.h"
+#include "board/board.h"
 #include "lib/bytes.h"
 #include "sensors/hr.h"
 #include "sensors/hub.h"

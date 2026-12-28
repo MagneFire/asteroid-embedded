@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "asteroid.h"
+#include "board/board.h"
 #include "display/display.h"
 #include "lib/fdt.h"
 #include "soc/max17050.h"

@@ -10,6 +10,7 @@
  * loop with their waits between them. */
 #include <string.h>
 #include "asteroid.h"
+#include "board/board.h"
 #include "display/display.h"
 #include "input/hx852x.h"
 #include "input/touch.h"

@@ -8,7 +8,6 @@
 typedef void (*say_fn)(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 
 #include "soc.h"
-#include "board/board.h"
 
 #define BIT(n)        (1u << (n))
 #define ARRAY_SIZE(a) (sizeof(a) / sizeof((a)[0]))

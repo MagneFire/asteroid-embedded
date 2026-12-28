@@ -26,6 +26,7 @@
  * only read when wanted. */
 #include <string.h>
 #include "asteroid.h"
+#include "board/board.h"
 #include "sensors/hub.h"
 #include "sensors/m4_proto.h"
 

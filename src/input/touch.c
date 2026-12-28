@@ -13,6 +13,7 @@
  * the screen is off, which counts as a tap where the finger last was. */
 #include <string.h>
 #include "asteroid.h"
+#include "board/board.h"
 #include "display/display.h"
 #include "touch.h"
 

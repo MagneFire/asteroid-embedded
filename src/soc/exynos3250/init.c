@@ -1,4 +1,5 @@
 #include "asteroid.h"
+#include "board/board.h"
 #include "soc/max77836.h"
 #include "soc/mmu.h"
 #include "config.h"

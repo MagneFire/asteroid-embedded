@@ -2,6 +2,7 @@
  * in its low-current mode. The bus and the address are those of the
  * chips put to sleep at boot, which also clears its one-shot. */
 #include "asteroid.h"
+#include "board/board.h"
 #include "sensors/lps22hh.h"
 
 #define BUS  (board->chips_off.i2c.bus)

@@ -1,6 +1,7 @@
 /* Moto 360 2014 (minnow), an OMAP3630 watch. The pins are those of
  * hardware revision 9, the watch as it was sold. */
 #include "asteroid.h"
+#include "board/board.h"
 #include "sensors/m4_proto.h"
 #include "soc/max17050.h"
 

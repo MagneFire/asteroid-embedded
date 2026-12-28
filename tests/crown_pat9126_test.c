@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <string.h>
+#include "board/board.h"
 #include "input/crown_pat9126.c"
 #include "check.h"
 

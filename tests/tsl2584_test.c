@@ -1,6 +1,7 @@
 /* The TSL2584's lux and backlight sums and its driver. */
 #include <stdio.h>
 #include <string.h>
+#include "board/board.h"
 #include "sensors/light_tsl2584.c"
 #include "check.h"
 

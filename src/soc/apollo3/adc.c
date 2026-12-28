@@ -4,6 +4,7 @@
  * average reaches the FIFO after the last of them. The divider in front
  * of it is the board's. */
 #include "asteroid.h"
+#include "board/board.h"
 
 #define ADC_CFG       (ADC_BASE + 0x00)
 #define ADC_STAT      (ADC_BASE + 0x04)

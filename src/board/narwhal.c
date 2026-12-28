@@ -1,6 +1,7 @@
 /* LG Watch W7 (narwhal): APQ8009 with a PM8916, the rev-10, rev-c and
  * rev-a boards. Two mechanical hands sit over the LCD. */
 #include "asteroid.h"
+#include "board/board.h"
 #include "display/display.h"
 #include "soc/max17050.h"
 

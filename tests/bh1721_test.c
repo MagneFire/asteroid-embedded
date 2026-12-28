@@ -1,6 +1,7 @@
 /* The BH1721FVC driver against a fake sensor. */
 #include <stdio.h>
 #include <string.h>
+#include "board/board.h"
 #include "sensors/light_bh1721.c"
 #include "check.h"
 

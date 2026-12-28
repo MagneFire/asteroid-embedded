@@ -8,6 +8,7 @@
  * it gives more than 0 %; the gauge is sealed at start, and set up for
  * being off before the watch goes off. */
 #include "asteroid.h"
+#include "board/board.h"
 #include "soc/bq27421.h"
 
 #define BUS         (board->gauge.i2c.bus)

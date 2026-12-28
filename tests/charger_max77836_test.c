@@ -1,5 +1,6 @@
 #include <stdarg.h>
 #include <string.h>
+#include "board/board.h"
 #include "check.h"
 #include "soc/charger_max77836.c"
 

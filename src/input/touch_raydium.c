@@ -1,6 +1,7 @@
 /* On ray its 1.8 V supply also feeds the crown's I/O, so it stays on. */
 #include <string.h>
 #include "asteroid.h"
+#include "board/board.h"
 #include "display/display.h"
 #include "input/raydium.h"
 #include "input/touch.h"

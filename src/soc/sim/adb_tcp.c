@@ -3,6 +3,7 @@
 #include <netinet/tcp.h>
 #include <sys/socket.h>
 #include "asteroid.h"
+#include "board/board.h"
 #include "usb/adb.h"
 #include "usb/usb.h"
 #include "sim.h"

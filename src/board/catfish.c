@@ -1,5 +1,6 @@
 /* Mobvoi TicWatch Pro (catfish): APQ8009W with a PM8916. */
 #include "asteroid.h"
+#include "board/board.h"
 #include "display/display.h"
 
 static const char *const firmware_dirs[] = { "/firmware/", NULL };

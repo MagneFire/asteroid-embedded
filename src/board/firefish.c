@@ -1,5 +1,6 @@
 /* Fossil Gen 4 (firefish): ray's board with a larger panel and cell. */
 #include "asteroid.h"
+#include "board/board.h"
 #include "display/display.h"
 #include "sensors/auto_brightness.h"
 #include "soc/stc3117.h"

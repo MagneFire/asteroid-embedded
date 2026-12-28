@@ -1,5 +1,6 @@
 #include <string.h>
 #include "asteroid.h"
+#include "board/board.h"
 #include "console.h"
 #include "soc/gauge_max17050.h"
 

@@ -1,6 +1,7 @@
 /* The two tetra cells share the BCM59054 charger, thermistor and gauge. */
 #include <string.h>
 #include "asteroid.h"
+#include "board/board.h"
 #include "display/display.h"
 
 #define CELL_ID_GPIO      22

@@ -9,6 +9,7 @@
  * first one, and starts over when it runs out of range or the LED
  * changes. */
 #include "asteroid.h"
+#include "board/board.h"
 #include "sensors/hub.h"
 #include "sensors/hr.h"
 #include "sensors/pah8001.h"

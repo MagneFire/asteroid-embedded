@@ -5,6 +5,7 @@
  * the last readings, and there is no charging state. A charge from the
  * application processor's gauge is used instead while it is recent. */
 #include "asteroid.h"
+#include "board/board.h"
 
 #define KEY         (board->key_gpio[0])
 #define KEY2        (board->key_gpio[1])

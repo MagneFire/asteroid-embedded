@@ -1,6 +1,7 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
+#include "board/board.h"
 #include "storage/firmware.c"
 #include "storage/firmware.h"
 #include "check.h"

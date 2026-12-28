@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "asteroid.h"
+#include "board/board.h"
 #include "sensors/floors.h"
 #include "sensors/hub.h"
 #include "sensors/steps.h"

@@ -11,6 +11,7 @@
  * since, and nothing until the compensation is done. A reading counts
  * once the next one agrees. */
 #include "asteroid.h"
+#include "board/board.h"
 #include "power.h"
 #include "sensors/sx932x.h"
 

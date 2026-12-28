@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "asteroid.h"
+#include "board/board.h"
 #include "console/console.h"
 #include "input/touch.h"
 #include "sensors/hub.h"

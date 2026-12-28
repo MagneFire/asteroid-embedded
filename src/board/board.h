@@ -6,6 +6,7 @@
 #define BOARD_H
 #include <stdbool.h>
 #include <stdint.h>
+#include "asteroid.h"
 #include "lib/ramoops.h"
 #include "sensors/wants.h"
 #include "device_state.h"

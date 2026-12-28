@@ -8,6 +8,7 @@
  * off and the output registers give the accelerometer for the
  * nightstand turn. */
 #include "asteroid.h"
+#include "board/board.h"
 #include "sensors/hub.h"
 #include "sensors/pah8011.h"
 

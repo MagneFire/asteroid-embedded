@@ -3,6 +3,7 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
+#include "board/board.h"
 #include "soc/bcm23550/battery_bcmpmu.c"
 #include "check.h"
 

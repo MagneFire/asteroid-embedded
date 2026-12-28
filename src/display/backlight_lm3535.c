@@ -4,6 +4,7 @@
  * bank enable, trim on the two early chip revisions, then the code.
  * Off is code 0, the banks off and the line low. */
 #include "asteroid.h"
+#include "board/board.h"
 #include "display/lm3535.h"
 #include "brightness_policy.h"
 

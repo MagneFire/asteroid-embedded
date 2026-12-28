@@ -3,6 +3,7 @@
 #include <setjmp.h>
 #include <stdio.h>
 #include <string.h>
+#include "board/board.h"
 #include "soc/qcom/battery_pm660.c"
 #include "check.h"
 
