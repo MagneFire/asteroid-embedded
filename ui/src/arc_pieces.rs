@@ -2,6 +2,7 @@
 // 3.4 % wide. It is drawn at 40 % opacity and the renderer has no group opacity, so its pieces must
 // not overlap: a run of it is a piece with a round start, segments and a piece with a round end,
 // and each pixel on a cut between two of them is in one only, so that the cuts do not show.
+// Activity's ring on the same circle is a single band.
 use crate::icons::{Key, Path, cached, coverage, image};
 use crate::watch::{ArcBox, ArcPiece};
 use i_slint_core::builtin_functions::{cos, sin};

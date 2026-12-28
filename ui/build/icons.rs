@@ -29,7 +29,7 @@ const PART_FILES: &[(&str, &[&str])] = &[
     ("calculator", &["calc.slint"]),
     ("diamonds", &["game.slint", "game_shapes.slint"]),
     ("agenda", &["agenda.slint"]),
-    ("activity", &["activity.slint", "activity_arc.slint"]),
+    ("activity", &["activity.slint"]),
     ("compass", &["compass.slint"]),
 ];
 

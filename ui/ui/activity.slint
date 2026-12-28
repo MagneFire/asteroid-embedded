@@ -6,8 +6,8 @@
 import { Face, HeartPoint } from "face.slint";
 import { Codes } from "codes.slint";
 import { PageDot, IntSelector, RowLabel, Pill, LabeledSwitch, Scroller } from "controls.slint";
-import { ActivityArc } from "activity_arc.slint";
-import { Icons } from "icons.slint";
+import { ArcImage } from "arc.slint";
+import { Icons, ArcPiece } from "icons.slint";
 import { Theme } from "theme.slint";
 import { Build } from "build.slint";
 
@@ -54,7 +54,7 @@ component TodayPage {
     in property <length> shift;
     property <int> today: Face.activity-today;
     property <int> goal: Math.max(1, Face.activity-goal);
-    // In whole degrees from 3 o'clock, as the filled arc comes: the filled run is 115..end.
+    // In whole degrees from 3 o'clock, as the ring is drawn: the filled run is 115..end.
     property <int> end: 115 + Math.round(Math.min(1, self.today / self.goal) * 310);
 
     function paint() {
@@ -73,15 +73,13 @@ component TodayPage {
     }
 
     if !Build.mcu: Rectangle {
-        for name in ["activity-arc/track", root.end > 115 ? "activity-arc/fill-" + (root.end - 115) : ""]: Image {
-            x: ActivityArc.x;
-            y: ActivityArc.x;
-            width: ActivityArc.size;
-            height: ActivityArc.size;
-            source: Icons.get(name, self.width, self.height);
-            colorize: name == "activity-arc/track" ? white : Activity.accent;
-            opacity: name == "activity-arc/track" ? 0.25 : 1;
-            visible: name != "";
+        for end[i] in [425, root.end]: ArcImage {
+            piece: ArcPiece.band;
+            from: 115;
+            to: end;
+            colorize: i == 0 ? white : Activity.accent;
+            opacity: i == 0 ? 0.25 : 1;
+            visible: end > 115;
         }
     }
 
