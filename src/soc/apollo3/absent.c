@@ -86,9 +86,9 @@ uint32_t store_get_quiet_wait_ms(void)
 	return companion_get_store_wait_ms();
 }
 
-void usb_stats(uint32_t *rx, uint32_t *tx)
+void usb_stats(uint32_t *received, uint32_t *sent)
 {
-	*rx = *tx = 0;
+	*received = *sent = 0;
 }
 
 void screenshot_poll(void)

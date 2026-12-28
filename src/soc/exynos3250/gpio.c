@@ -141,18 +141,20 @@ void gpio_set(unsigned n, unsigned v)
 }
 
 /* Function 3:0, level 4, pull 6:5, drive 8:7, then EINT mask 9, pending 10, type 13:11. */
-uint32_t gpio_read_raw_config(unsigned n)
+uint32_t gpio_read_raw_config(unsigned gpio)
 {
-	const struct bank *b = bank_of(n);
-	if (!b)
+	const struct bank *bank = bank_of(gpio);
+	if (!bank)
 		return 0;
-	unsigned pin = n % 8;
-	uint32_t v = (readl(CON(b)) >> (pin * 4) & 0xf) | (readl(DAT(b)) >> pin & 1) << 4 |
-		     (readl(PUD(b)) >> (pin * 2) & 3) << 5 | (readl(DRV(b)) >> (pin * 2) & 3) << 7;
-	if (b->eint != NO_EINT)
-		v |= (readl(EMSK(b)) >> pin & 1) << 9 | (readl(EPND(b)) >> pin & 1) << 10 |
-		     (readl(ECON(b)) >> (pin * 4) & 7) << 11;
-	return v;
+	unsigned pin = gpio % 8;
+	uint32_t config =
+		(readl(CON(bank)) >> (pin * 4) & 0xf) | (readl(DAT(bank)) >> pin & 1) << 4 |
+		(readl(PUD(bank)) >> (pin * 2) & 3) << 5 | (readl(DRV(bank)) >> (pin * 2) & 3) << 7;
+	if (bank->eint != NO_EINT)
+		config |= (readl(EMSK(bank)) >> pin & 1) << 9 |
+			  (readl(EPND(bank)) >> pin & 1) << 10 |
+			  (readl(ECON(bank)) >> (pin * 4) & 7) << 11;
+	return config;
 }
 
 #define MAX_PIN_IRQS 12

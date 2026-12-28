@@ -91,9 +91,9 @@ static int worn = -1, next = -1;
 static uint8_t chip_id, stat0;
 static uint32_t read_t, retry_t, retry_ms = RETRY_MS, reads, errors, setups, misses;
 
-bool sx932x_is_id_ok(uint8_t v)
+bool sx932x_is_id_ok(uint8_t chip)
 {
-	return v == 0x22 || v == 0x23 || v == 0x24;
+	return chip == 0x22 || chip == 0x23 || chip == 0x24;
 }
 
 int sx932x_worn(uint8_t v)

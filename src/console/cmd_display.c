@@ -25,17 +25,18 @@ static void cmd_dcs(const char *args)
 	unsigned n = 0;
 	uint32_t v;
 	const char *rest = args;
-	bool lp = console_parse_word(&rest, "lp"), keep = !lp && console_parse_word(&rest, "keep");
-	bool on = !strcmp(rest, "on"), off = !strcmp(rest, "off");
-	if (lp && (on || off)) {
+	bool low_power = console_parse_word(&rest, "lp"),
+	     keep = !low_power && console_parse_word(&rest, "keep");
+	bool enable = !strcmp(rest, "on"), off = !strcmp(rest, "off");
+	if (low_power && (enable || off)) {
 		display_active();
-		dsi_low_power(on);
+		dsi_low_power(enable);
 		console_say("dcs: commands in %s\n",
-			    on || board->panel.lp_all ? "low power mode" : "high speed mode");
+			    enable || board->panel.lp_all ? "low power mode" : "high speed mode");
 		return;
 	}
-	if (keep && (on || off)) {
-		display_panel_kept = on;
+	if (keep && (enable || off)) {
+		display_panel_kept = enable;
 		console_say("dcs: panel %s while the screen is off\n",
 			    display_panel_kept ? "kept on" : "switched off");
 		return;
@@ -124,8 +125,8 @@ static void cmd_hands(const char *args)
 {
 	uint32_t minute, hour, steps = 1, opts = 0;
 	if (console_parse_word(&args, "cal")) {
-		bool hr = console_parse_word(&args, "hour");
-		bool known = hr || console_parse_word(&args, "minute");
+		bool is_hour = console_parse_word(&args, "hour");
+		bool known = is_hour || console_parse_word(&args, "minute");
 		bool ccw = console_parse_word(&args, "ccw");
 		if (!known || (!ccw && !console_parse_word(&args, "cw"))) {
 			console_say("usage: hands cal minute|hour cw|ccw [steps]\n");
@@ -135,17 +136,17 @@ static void cmd_hands(const char *args)
 			console_say("hands: 1 to 179 steps\n");
 			return;
 		}
-		hands_calibrate(hr, ccw, (uint8_t)steps);
+		hands_calibrate(is_hour, ccw, (uint8_t)steps);
 	} else if (console_parse_word(&args, "one")) {
-		bool hr = console_parse_word(&args, "hour");
-		bool known = hr || console_parse_word(&args, "minute");
+		bool is_hour = console_parse_word(&args, "hour");
+		bool known = is_hour || console_parse_word(&args, "minute");
 		if (!known || !console_parse_num(&args, 10, &minute) || minute > 179 ||
 		    (*console_skip_spaces(args) && !console_parse_num(&args, 0, &opts)) ||
 		    opts > 0xff) {
 			console_say("usage: hands one minute|hour <pos> [opts]\n");
 			return;
 		}
-		hands_move_one(hr, (uint8_t)minute, (uint8_t)opts);
+		hands_move_one(is_hour, (uint8_t)minute, (uint8_t)opts);
 	} else if (console_parse_word(&args, "aside"))
 		hands_aside(true);
 	else if (console_parse_word(&args, "time"))

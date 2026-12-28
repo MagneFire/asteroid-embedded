@@ -67,7 +67,7 @@ static bool present, on, touch, touch_read, asleep, based;
 static int dir;
 static uint8_t step, bank = 0xff, polls;
 static uint16_t exposure;
-static uint32_t raw, base, poll_t, frames, lost, errors, readings;
+static uint32_t raw, base, poll_t, frames, lost, errors, reading_count;
 static uint32_t rate = HUB_NONE;
 static uint8_t quality;
 /* The last frame's sample and how far the next output sample is past it. */
@@ -193,7 +193,7 @@ static void frame(int32_t x)
 	prev = x;
 	if (fresh) {
 		rate = hr_get_bpm(&quality);
-		readings++;
+		reading_count++;
 	}
 }
 
@@ -219,7 +219,7 @@ static void start(void)
 	touch = touch_read = based = false;
 	rate = HUB_NONE;
 	quality = 0;
-	readings = 0;
+	reading_count = 0;
 	poll_t = time_ms();
 	hr_reset();
 	log_printf("hr: PAH8001 %s\n", ok ? "on" : "start failed");
@@ -285,12 +285,12 @@ bool pah8001_can_power_collapse(void)
 	return !on;
 }
 
-uint32_t pah8001_get_rate(uint8_t *status, unsigned *n)
+uint32_t pah8001_get_rate(uint8_t *status, unsigned *readings)
 {
 	if (status)
 		*status = quality;
-	if (n)
-		*n = on ? readings : 0;
+	if (readings)
+		*readings = on ? reading_count : 0;
 	return rate;
 }
 

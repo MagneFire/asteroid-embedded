@@ -303,9 +303,9 @@ int nanohub_log_chunk(const struct nanohub_event *ev, const uint8_t **records, b
 	return ev->app.data[3];
 }
 
-bool nanohub_is_log_erased(const struct nanohub_event *ev)
+bool nanohub_is_log_erased(const struct nanohub_event *event)
 {
-	return log_reply(ev) && ev->app.size == 4 && ev->app.data[3] == 1;
+	return log_reply(event) && event->app.size == 4 && event->app.data[3] == 1;
 }
 
 bool nanohub_log_record(const uint8_t *p, struct nanohub_log_record *r)

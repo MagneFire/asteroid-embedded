@@ -631,37 +631,37 @@ void bt_host_key_missing(uint16_t handle)
 	key_missing = handle;
 }
 
-void bt_host_get_status(struct bt_status *s)
+void bt_host_get_status(struct bt_status *status)
 {
-	struct ble_gap_conn_desc d;
+	struct ble_gap_conn_desc desc;
 	ble_addr_t peers[MYNEWT_VAL(BLE_STORE_MAX_BONDS)];
-	int n = 0;
-	memset(s, 0, sizeof *s);
-	s->state = state;
-	s->synced = host_on && ble_hs_synced();
-	s->resets = resets;
-	s->next_ms = bt_get_idle_ms();
-	s->adv = state == BT_HOST_ADVERTISING ? adv_now : adv_pick();
-	s->adv_fast_ms = fast_left();
-	s->store = bt_get_kv_name();
-	bt_transport_get_stats(&s->transport);
-	if (host_on && conn != BLE_HS_CONN_HANDLE_NONE && !ble_gap_conn_find(conn, &d)) {
-		s->connected = true;
-		memcpy(s->peer, d.peer_id_addr.val, 6);
-		s->peer_type = d.peer_id_addr.type;
-		s->encrypted = d.sec_state.encrypted;
-		s->authenticated = d.sec_state.authenticated;
-		s->bonded = d.sec_state.bonded;
-		s->interval = d.conn_itvl;
-		s->latency = d.conn_latency;
-		s->timeout = d.supervision_timeout;
-		s->mtu = mtu;
+	int count = 0;
+	memset(status, 0, sizeof *status);
+	status->state = state;
+	status->synced = host_on && ble_hs_synced();
+	status->resets = resets;
+	status->next_ms = bt_get_idle_ms();
+	status->adv = state == BT_HOST_ADVERTISING ? adv_now : adv_pick();
+	status->adv_fast_ms = fast_left();
+	status->store = bt_get_kv_name();
+	bt_transport_get_stats(&status->transport);
+	if (host_on && conn != BLE_HS_CONN_HANDLE_NONE && !ble_gap_conn_find(conn, &desc)) {
+		status->connected = true;
+		memcpy(status->peer, desc.peer_id_addr.val, 6);
+		status->peer_type = desc.peer_id_addr.type;
+		status->encrypted = desc.sec_state.encrypted;
+		status->authenticated = desc.sec_state.authenticated;
+		status->bonded = desc.sec_state.bonded;
+		status->interval = desc.conn_itvl;
+		status->latency = desc.conn_latency;
+		status->timeout = desc.supervision_timeout;
+		status->mtu = mtu;
 	}
-	if (initialised && !ble_store_util_bonded_peers(peers, &n, (int)ARRAY_SIZE(peers))) {
-		s->bonds = (unsigned)n;
-		for (int i = 0; i < n && i < (int)ARRAY_SIZE(s->bond_addr); i++) {
-			memcpy(s->bond_addr[i], peers[i].val, 6);
-			s->bond_type[i] = peers[i].type;
+	if (initialised && !ble_store_util_bonded_peers(peers, &count, (int)ARRAY_SIZE(peers))) {
+		status->bonds = (unsigned)count;
+		for (int i = 0; i < count && i < (int)ARRAY_SIZE(status->bond_addr); i++) {
+			memcpy(status->bond_addr[i], peers[i].val, 6);
+			status->bond_type[i] = peers[i].type;
 		}
 	}
 }

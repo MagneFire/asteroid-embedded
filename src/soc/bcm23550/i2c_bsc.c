@@ -153,9 +153,9 @@ static void wr(const struct bus *b, uint32_t reg, uint32_t v)
 	writel(v, controllers[index_of(b)].base + reg);
 }
 
-static struct bus *bus(unsigned n)
+static struct bus *get_bus(unsigned index)
 {
-	return n < BUSES && buses[n].ready ? &buses[n] : NULL;
+	return index < BUSES && buses[index].ready ? &buses[index] : NULL;
 }
 
 /* CS and DAT cross into the bus clock: the next write waits for the last. */
@@ -483,52 +483,52 @@ static void report(struct bus *b, const char *what)
 int i2c_start(unsigned n, uint8_t addr, const uint8_t *w, unsigned wn, uint8_t *r, unsigned rn,
 	      i2c_done_fn done, void *ctx)
 {
-	struct bus *b = bus(n);
-	if (!b || wn > MAX_WRITE || rn > MAX_READ || (!wn && !rn))
+	struct bus *port = get_bus(n);
+	if (!port || wn > MAX_WRITE || rn > MAX_READ || (!wn && !rn))
 		return I2C_REFUSED;
 	uint32_t flags = irq_save();
-	if (b->xfer.busy) {
+	if (port->xfer.busy) {
 		irq_restore(flags);
 		return -EBUSY;
 	}
 	if (wn)
-		memcpy(b->xfer.write_buf, w, wn);
-	b->xfer.write_len = wn;
-	b->xfer.write_pos = 0;
-	b->xfer.read_buf = r;
-	b->xfer.read_len = rn;
-	b->xfer.read_pos = 0;
-	b->xfer.addr = addr;
-	b->xfer.result = 0;
-	b->xfer.done = done;
-	b->xfer.ctx = ctx;
-	if (!wake(b)) {
-		if (log_due(b))
+		memcpy(port->xfer.write_buf, w, wn);
+	port->xfer.write_len = wn;
+	port->xfer.write_pos = 0;
+	port->xfer.read_buf = r;
+	port->xfer.read_len = rn;
+	port->xfer.read_pos = 0;
+	port->xfer.addr = addr;
+	port->xfer.result = 0;
+	port->xfer.done = done;
+	port->xfer.ctx = ctx;
+	if (!wake(port)) {
+		if (log_due(port))
 			log_printf("i2c%u: clock stays off, gate %08lx\n", n,
 				   readl(KPS_CCU_BASE + controllers[n].gate));
 		irq_restore(flags);
 		return -EIO;
 	}
-	b->xfer.busy = true;
-	autosense(b, true);
-	wr(b, BSC_ISR, INT_ALL);
-	wr(b, BSC_IER, INT_USED);
-	command(b, STEP_START, CMD_START);
+	port->xfer.busy = true;
+	autosense(port, true);
+	wr(port, BSC_ISR, INT_ALL);
+	wr(port, BSC_IER, INT_USED);
+	command(port, STEP_START, CMD_START);
 	irq_restore(flags);
 	return 0;
 }
 
-bool i2c_is_busy(unsigned n)
+bool i2c_is_busy(unsigned bus)
 {
-	struct bus *b = bus(n);
-	return b && b->xfer.busy;
+	struct bus *port = get_bus(bus);
+	return port && port->xfer.busy;
 }
 
 void i2c_set_timeout(unsigned n, uint32_t stretch_ms)
 {
-	struct bus *b = bus(n);
-	if (b)
-		b->stretch_ms = stretch_ms;
+	struct bus *port = get_bus(n);
+	if (port)
+		port->stretch_ms = stretch_ms;
 }
 
 /* The time is per step, so a long transfer is not cut off. The stretch
@@ -543,27 +543,27 @@ static bool timed_out(const struct bus *b)
 
 void i2c_poll(unsigned n)
 {
-	struct bus *b = bus(n);
-	if (!b)
+	struct bus *port = get_bus(n);
+	if (!port)
 		return;
-	uint32_t failed = b->failed;
+	uint32_t failed = port->failed;
 	if (failed) {
-		b->failed = 0;
-		report(b, failed == INT_NOACK ? "no answer" : "bus timeout");
+		port->failed = 0;
+		report(port, failed == INT_NOACK ? "no answer" : "bus timeout");
 	}
-	rest_report(b);
-	if (!b->xfer.busy || !timed_out(b))
+	rest_report(port);
+	if (!port->xfer.busy || !timed_out(port))
 		return;
 	uint32_t flags = irq_save();
 	/* Again: an interrupt may have ended it and started another. */
-	if (b->xfer.busy && timed_out(b)) {
+	if (port->xfer.busy && timed_out(port)) {
 		/* A step that ended while interrupts were masked is not stuck. */
-		if (rd(b, BSC_ISR) & INT_DONE) {
-			service(b);
+		if (rd(port, BSC_ISR) & INT_DONE) {
+			service(port);
 		} else {
-			report(b, "timeout");
-			recover(b);
-			finish(b, -ETIMEDOUT);
+			report(port, "timeout");
+			recover(port);
+			finish(port, -ETIMEDOUT);
 		}
 	}
 	irq_restore(flags);
@@ -572,7 +572,7 @@ void i2c_poll(unsigned n)
 /* With interrupts masked the controller is served from here. */
 static void pump(unsigned n, bool masked)
 {
-	if (masked && bus(n))
+	if (masked && get_bus(n))
 		service(&buses[n]);
 	i2c_poll(n);
 }

@@ -114,13 +114,13 @@ void gpio_set(unsigned n, unsigned v)
 		writel(BIT(n % 32), v ? WTS(n) : WTC(n));
 }
 
-uint32_t gpio_read_raw_config(unsigned n)
+uint32_t gpio_read_raw_config(unsigned gpio)
 {
-	if (n >= GPIO_COUNT)
+	if (gpio >= GPIO_COUNT)
 		return 0;
-	return (readl(PADREG(n)) >> ((n & 3) * 8) & 0xff) |
-	       (readl(CFG(n)) >> ((n & 7) * 4) & 0xf) << 8 |
-	       (readl(ALTPADCFG(n)) >> ((n & 3) * 8) & 0xff) << 16;
+	return (readl(PADREG(gpio)) >> ((gpio & 3) * 8) & 0xff) |
+	       (readl(CFG(gpio)) >> ((gpio & 7) * 4) & 0xf) << 8 |
+	       (readl(ALTPADCFG(gpio)) >> ((gpio & 3) * 8) & 0xff) << 16;
 }
 
 static void gpio_irq(void)
@@ -180,9 +180,9 @@ void gpio_swdck_irq(void (*fn)(unsigned n))
 	set_irq(PAD_SWDCK, false, fn);
 }
 
-bool gpio_is_irq_latched(unsigned n)
+bool gpio_is_irq_latched(unsigned gpio)
 {
-	return n < GPIO_COUNT && readl(INTSTAT(n)) & BIT(n % 32);
+	return gpio < GPIO_COUNT && readl(INTSTAT(gpio)) & BIT(gpio % 32);
 }
 
 void gpio_irq_set_enabled(unsigned gpio, bool enabled)

@@ -46,10 +46,10 @@ int kv_set(const char *key, const void *val, unsigned len)
 static void load_board(char *out)
 {
 	uint16_t c[4][4] = { 0 };
-	const struct ui_tile *t = game_get_tiles();
+	const struct ui_tile *tiles = game_get_tiles();
 	for (int i = 0; i < UI_TILES; i++)
-		if (t[i].x >= 0)
-			c[t[i].x][t[i].y] = t[i].val;
+		if (tiles[i].x >= 0)
+			c[tiles[i].x][tiles[i].y] = tiles[i].val;
 	out[0] = 0;
 	for (int y = 0; y < 4; y++)
 		for (int x = 0; x < 4; x++)

@@ -700,15 +700,15 @@ static bool log_follow(void)
 	}
 	if (h[0] != SWD_LOG_SIG || h[1] >= cap)
 		return true;
-	uint32_t n = (h[1] + cap - log_view.pos) % cap, room = (uint32_t)console_get_room();
-	if (n > room)
-		n = room;
-	if (!log_ring(log_view.pos, n, cap)) {
+	uint32_t len = (h[1] + cap - log_view.pos) % cap, room = (uint32_t)console_get_room();
+	if (len > room)
+		len = room;
+	if (!log_ring(log_view.pos, len, cap)) {
 		say("mcu: read failed\n");
 		session_close();
 		return false;
 	}
-	log_view.pos = (log_view.pos + n) % cap;
+	log_view.pos = (log_view.pos + len) % cap;
 	return true;
 }
 

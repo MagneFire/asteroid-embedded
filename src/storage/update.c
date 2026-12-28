@@ -169,13 +169,13 @@ void update_command(const char *args, say_fn say)
 	const char *number = args;
 	bool flash = console_parse_word(&number, "flash") && *number;
 	uint32_t token = 0;
-	for (const char *p = number; flash && *p; p++) {
-		unsigned d = *p >= '0' && *p <= '9' ? (unsigned)(*p - '0') :
-			     *p >= 'a' && *p <= 'f' ? (unsigned)(*p - 'a' + 10) :
-						      16;
-		if (d == 16 || p - number >= 8)
+	for (const char *digit = number; flash && *digit; digit++) {
+		unsigned value = *digit >= '0' && *digit <= '9' ? (unsigned)(*digit - '0') :
+				 *digit >= 'a' && *digit <= 'f' ? (unsigned)(*digit - 'a' + 10) :
+								  16;
+		if (value == 16 || digit - number >= 8)
 			flash = false;
-		token = token << 4 | d;
+		token = token << 4 | value;
 	}
 	if (strcmp(args, "check") && !flash) {
 		say("usage: update check | flash <number from check>\n");

@@ -100,9 +100,9 @@ void compass_restart(struct compass *c)
 	c->have_last = false;
 }
 
-unsigned compass_count_bins(const struct compass *c)
+unsigned compass_count_bins(const struct compass *compass)
 {
-	return (unsigned)__builtin_popcount(c->filled);
+	return (unsigned)__builtin_popcount(compass->filled);
 }
 
 static int bin_of(const float d[3])

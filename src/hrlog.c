@@ -127,20 +127,20 @@ uint32_t hrlog_get_next_ms(uint32_t now, uint32_t rtc, unsigned interval_min)
 			next = ms_left(bare_t, HRLOG_NO_CONTACT_S * 1000u, now);
 		return next;
 	}
-	uint32_t at = next_t ? next_t : slot_after(rtc, interval_min);
-	if (at <= rtc)
+	uint32_t due_t = next_t ? next_t : slot_after(rtc, interval_min);
+	if (due_t <= rtc)
 		return 0;
-	return at - rtc >= UINT32_MAX / 1000 ? UINT32_MAX : (at - rtc) * 1000;
+	return due_t - rtc >= UINT32_MAX / 1000 ? UINT32_MAX : (due_t - rtc) * 1000;
 }
 
-unsigned hrlog_get(uint32_t since_t, uint32_t *t, uint8_t *bpm, unsigned max)
+unsigned hrlog_get(uint32_t since_t, uint32_t *times, uint8_t *bpm, unsigned max)
 {
 	unsigned n = 0;
 	for (unsigned i = 0; i < saved.count && n < max; i++) {
 		unsigned k = (saved.next + HRLOG_SAMPLES - saved.count + i) % HRLOG_SAMPLES;
 		if (saved.times[k] < since_t)
 			continue;
-		t[n] = saved.times[k];
+		times[n] = saved.times[k];
 		bpm[n++] = saved.bpm[k];
 	}
 	return n;

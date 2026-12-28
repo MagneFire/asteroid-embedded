@@ -58,7 +58,7 @@ int main(void)
 	agenda_delete(0);
 	CHECK(agenda_get_count() == 0 && !agenda_get(0) && stored_len == 0);
 	kv_writes = 0;
-	uint32_t s0 = agenda_get_serial();
+	uint32_t first_serial = agenda_get_serial();
 
 	/* Kept in time order, whatever order they come in. */
 	e = ev(2026, 11, 12, 600, 660, "Standup");
@@ -69,7 +69,7 @@ int main(void)
 	CHECK(agenda_set(AGENDA_EVENTS, &e) == 2);
 	e = ev(2026, 10, 31, 1200, 1260, "Before");
 	CHECK(agenda_set(AGENDA_EVENTS, &e) == 0);
-	CHECK(agenda_get_count() == 4 && kv_writes == 4 && agenda_get_serial() != s0);
+	CHECK(agenda_get_count() == 4 && kv_writes == 4 && agenda_get_serial() != first_serial);
 	CHECK(!strcmp(title(0), "Before") && !strcmp(title(1), "Run") &&
 	      !strcmp(title(2), "Standup") && !strcmp(title(3), "Tomorrow"));
 

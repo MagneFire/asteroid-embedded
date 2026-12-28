@@ -343,10 +343,10 @@ void power_off_wrist_status(say_fn say)
 {
 	static const char *const names[] = { "active", "idle", "deep" };
 	uint32_t now = time_ms();
-	enum off_wrist_state st = power_off_wrist_get_state();
-	bool off = st != OFF_WRIST_ACTIVE;
+	enum off_wrist_state state = power_off_wrist_get_state();
+	bool off = state != OFF_WRIST_ACTIVE;
 	const char *why = off ? wrist_cause() : wrist_held();
-	say("off-wrist: %s%s%s%s, still %lu s (idle after %lu s, deep after %lu s)\n", names[st],
+	say("off-wrist: %s%s%s%s, still %lu s (idle after %lu s, deep after %lu s)\n", names[state],
 	    off ? " (" :
 	    why ? ", held: " :
 		  "",
@@ -860,14 +860,14 @@ void power_idle(uint32_t app_next_ms, const char *why, bool precise)
 	if (usb_is_connected())
 		why = "usb tick";
 	if (!policy.awake && !usb_is_connected()) {
-		uint32_t bt = bt_get_idle_ms(), lpm = bt_lpm_get_next_ms();
+		uint32_t bt_ms = bt_get_idle_ms(), lpm_ms = bt_lpm_get_next_ms();
 		next = app_next_ms;
-		if (bt < next) {
-			next = bt;
+		if (bt_ms < next) {
+			next = bt_ms;
 			why = "bt";
 		}
-		if (lpm < next) {
-			next = lpm;
+		if (lpm_ms < next) {
+			next = lpm_ms;
 			why = "bt sleep";
 		}
 		uint32_t minute = (60 - rtc_read() % 60) * 1000;
@@ -953,9 +953,9 @@ bool power_is_ambient(void)
 	return !policy.awake && screen == SCREEN_AMBIENT;
 }
 
-int32_t power_peek_tilt_light(struct tilt_light *b)
+int32_t power_peek_tilt_light(struct tilt_light *light)
 {
-	return brightness_peek_seen(b);
+	return brightness_peek_seen(light);
 }
 
 void power_tilt_light_fix(const struct tilt_light *b)
@@ -970,14 +970,14 @@ void power_rest(uint32_t next)
 {
 	if (!policy.awake || usb_is_busy() || sched_has_pending() || console_is_hurried())
 		return;
-	uint32_t now = time_ms(), mine = awake_next_ms(now), bt = bt_get_idle_ms(),
-		 lpm = bt_lpm_get_next_ms();
+	uint32_t now = time_ms(), mine = awake_next_ms(now), bt_ms = bt_get_idle_ms(),
+		 lpm_ms = bt_lpm_get_next_ms();
 	if (mine < next)
 		next = mine;
-	if (bt < next)
-		next = bt;
-	if (lpm < next)
-		next = lpm;
+	if (bt_ms < next)
+		next = bt_ms;
+	if (lpm_ms < next)
+		next = lpm_ms;
 	bool hub_quiet = !have_hub || hub_can_power_collapse();
 	if (!hub_quiet && next > 50)
 		next = 50;

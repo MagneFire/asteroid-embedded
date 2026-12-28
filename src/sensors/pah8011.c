@@ -98,7 +98,7 @@ static uint32_t start_t, wear_changes;
 static uint8_t bank = 0xff, chip_id[2];
 static uint8_t fifo[WORDS * 4];
 static uint32_t raw_b, raw_c, base, poll_t, batch_t, batch_ms;
-static uint32_t batches, bad_sums, overflows, errors, irqs, readings;
+static uint32_t batches, bad_sums, overflows, errors, irqs, reading_count;
 static uint32_t rate = HUB_NONE;
 static uint8_t quality;
 static int32_t prev;
@@ -249,7 +249,7 @@ static void hr_begin(void)
 	touch = touch_read = based = false;
 	rate = HUB_NONE;
 	quality = 0;
-	readings = 0;
+	reading_count = 0;
 	hr_reset();
 }
 
@@ -337,7 +337,7 @@ static void frame(int32_t x)
 	prev = x;
 	if (fresh) {
 		rate = hr_get_bpm(&quality);
-		readings++;
+		reading_count++;
 	}
 }
 
@@ -427,12 +427,12 @@ bool pah8011_can_power_collapse(void)
 	return !on || !wanted;
 }
 
-uint32_t pah8011_get_rate(uint8_t *status, unsigned *n)
+uint32_t pah8011_get_rate(uint8_t *status, unsigned *readings)
 {
 	if (status)
 		*status = quality;
-	if (n)
-		*n = on && wanted ? readings : 0;
+	if (readings)
+		*readings = on && wanted ? reading_count : 0;
 	return rate;
 }
 

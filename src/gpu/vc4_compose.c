@@ -518,9 +518,9 @@ void paint_wait(void)
 {
 }
 
-bool paint_get_bounds(const uint32_t *layer, struct paint_bounds *b)
+bool paint_get_bounds(const uint32_t *layer, struct paint_bounds *bounds)
 {
 	(void)layer;
-	(void)b;
+	(void)bounds;
 	return false;
 }

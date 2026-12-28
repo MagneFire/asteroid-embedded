@@ -29,17 +29,17 @@
 #define EMPTY_CLOSE_PERCENT 2
 #define EMPTY_CLOSE_MS      60000u
 
-uint32_t charge_calc_empty_wait_ms(uint32_t percent, int32_t ua, uint32_t cell_mah)
+uint32_t charge_calc_empty_wait_ms(uint32_t percent, int32_t current_ua, uint32_t cell_mah)
 {
-	uint32_t ma = (uint32_t)(ua < 0 ? -(int64_t)ua : ua) / 1000;
-	if (ma < EMPTY_MIN_MA)
-		ma = EMPTY_MIN_MA;
+	uint32_t current_ma = (uint32_t)(current_ua < 0 ? -(int64_t)current_ua : current_ua) / 1000;
+	if (current_ma < EMPTY_MIN_MA)
+		current_ma = EMPTY_MIN_MA;
 	if (percent <= EMPTY_CLOSE_PERCENT)
 		return EMPTY_CLOSE_MS;
-	uint64_t ms = (uint64_t)(percent - 1) * cell_mah * 36000 / ma;
-	return ms < EMPTY_WAIT_MIN_MS ? EMPTY_WAIT_MIN_MS :
-	       ms > UINT32_MAX        ? UINT32_MAX :
-					(uint32_t)ms;
+	uint64_t wait_ms = (uint64_t)(percent - 1) * cell_mah * 36000 / current_ma;
+	return wait_ms < EMPTY_WAIT_MIN_MS ? EMPTY_WAIT_MIN_MS :
+	       wait_ms > UINT32_MAX        ? UINT32_MAX :
+					     (uint32_t)wait_ms;
 }
 
 bool charge_is_temp_plausible(int temp)
@@ -100,14 +100,14 @@ static const struct {
 	{ 3950, 55 }, { 4100, 75 }, { 4250, 90 }, { 4380, 100 },
 };
 
-uint32_t charge_calc_percent_from_mv(uint32_t mv)
+uint32_t charge_calc_percent_from_mv(uint32_t voltage_mv)
 {
-	if (mv <= curve[0].voltage_mv)
+	if (voltage_mv <= curve[0].voltage_mv)
 		return 0;
 	for (unsigned i = 1; i < sizeof curve / sizeof curve[0]; i++)
-		if (mv < curve[i].voltage_mv)
+		if (voltage_mv < curve[i].voltage_mv)
 			return curve[i - 1].percent +
-			       (mv - curve[i - 1].voltage_mv) *
+			       (voltage_mv - curve[i - 1].voltage_mv) *
 				       (uint32_t)(curve[i].percent - curve[i - 1].percent) /
 				       (uint32_t)(curve[i].voltage_mv - curve[i - 1].voltage_mv);
 	return 100;

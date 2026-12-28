@@ -28,7 +28,7 @@ void gpio_set(unsigned n, unsigned v)
 {
 }
 
-uint32_t gpio_read_raw_config(unsigned n)
+uint32_t gpio_read_raw_config(unsigned gpio)
 {
 	return 0;
 }

@@ -80,9 +80,9 @@ bool hr_add(int32_t x)
 	return adds % 10 == 0;
 }
 
-unsigned hr_get_bpm(uint8_t *q)
+unsigned hr_get_bpm(uint8_t *quality)
 {
-	*q = 2;
+	*quality = 2;
 	return 72;
 }
 

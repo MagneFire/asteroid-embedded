@@ -21,7 +21,7 @@ const char *boot_get_previous_stage(void);
 bool boot_has_previous_run(void);
 bool log_is_ring_lost(void);
 uint32_t log_get_previous_end(void);
-void log_set_sink(void (*fn)(const char *text, size_t len));
+void log_set_sink(void (*output)(const char *text, size_t len));
 void log_grep(const char *pat, unsigned lines, void (*out)(const char *text, size_t len, void *ctx),
 	      void *ctx);
 uint32_t log_get_end(void);

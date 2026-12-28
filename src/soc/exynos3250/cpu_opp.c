@@ -45,28 +45,29 @@ uint32_t apll_calc_hz(uint32_t con0, uint32_t in_hz)
 	return p ? (uint32_t)((uint64_t)in_hz * m / ((uint64_t)p << s)) : 0;
 }
 
-bool cpu_opp_has_same_vco(const struct cpu_opp *a, const struct cpu_opp *b)
+bool cpu_opp_has_same_vco(const struct cpu_opp *first, const struct cpu_opp *second)
 {
-	return a->pms >> 8 == b->pms >> 8;
+	return first->pms >> 8 == second->pms >> 8;
 }
 
-uint32_t cpu_opp_calc_uv(const struct cpu_opp *o, const struct cpu_opp *boot, uint32_t boot_uv)
+uint32_t cpu_opp_calc_uv(const struct cpu_opp *opp, const struct cpu_opp *boot, uint32_t boot_uv)
 {
-	uint32_t uv = o->voltage_uv + CPU_MARGIN_UV;
-	return o->mhz >= boot->mhz || uv > boot_uv ? boot_uv : uv;
+	uint32_t opp_uv = opp->voltage_uv + CPU_MARGIN_UV;
+	return opp->mhz >= boot->mhz || opp_uv > boot_uv ? boot_uv : opp_uv;
 }
 
-uint32_t cpu_opp_calc_change_uv(const struct cpu_opp *from, const struct cpu_opp *to,
+uint32_t cpu_opp_calc_change_uv(const struct cpu_opp *from, const struct cpu_opp *target,
 				const struct cpu_opp *boot, uint32_t boot_uv)
 {
-	uint32_t a = cpu_opp_calc_uv(from, boot, boot_uv), b = cpu_opp_calc_uv(to, boot, boot_uv);
-	uint32_t uv = a > b ? a : b;
-	if (!cpu_opp_has_same_vco(from, to)) {
+	uint32_t from_uv = cpu_opp_calc_uv(from, boot, boot_uv),
+		 target_uv = cpu_opp_calc_uv(target, boot, boot_uv);
+	uint32_t highest_uv = from_uv > target_uv ? from_uv : target_uv;
+	if (!cpu_opp_has_same_vco(from, target)) {
 		uint32_t relock =
 			cpu_opp_calc_uv(cpu_opp_by_mhz(CPU_RELOCK_HZ / 1000000), boot, boot_uv);
-		uv = relock > uv ? relock : uv;
+		highest_uv = relock > highest_uv ? relock : highest_uv;
 	}
-	return uv;
+	return highest_uv;
 }
 
 static uint32_t larger(uint32_t a, uint32_t b)
@@ -79,19 +80,19 @@ static uint32_t larger(uint32_t a, uint32_t b)
 	return div;
 }
 
-uint32_t cpu_opp_calc_change_div0(const struct cpu_opp *from, const struct cpu_opp *to)
+uint32_t cpu_opp_calc_change_div0(const struct cpu_opp *from, const struct cpu_opp *target)
 {
-	uint32_t div = larger(from->div0, to->div0);
-	if (!cpu_opp_has_same_vco(from, to))
+	uint32_t div = larger(from->div0, target->div0);
+	if (!cpu_opp_has_same_vco(from, target))
 		div = larger(div, cpu_opp_by_mhz(CPU_RELOCK_HZ / 1000000)->div0);
 	return div;
 }
 
-bool buck_calc_sel(uint32_t uv, uint8_t *sel)
+bool buck_calc_sel(uint32_t voltage_uv, uint8_t *sel)
 {
-	if (uv < BUCK_MIN_UV || uv > CPU_UV_MAX)
+	if (voltage_uv < BUCK_MIN_UV || voltage_uv > CPU_UV_MAX)
 		return false;
-	*sel = (uint8_t)((uv - BUCK_MIN_UV + BUCK_STEP_UV - 1) / BUCK_STEP_UV);
+	*sel = (uint8_t)((voltage_uv - BUCK_MIN_UV + BUCK_STEP_UV - 1) / BUCK_STEP_UV);
 	return true;
 }
 

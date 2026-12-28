@@ -144,11 +144,11 @@ void brightness_pass(uint32_t now, bool hold)
 	/* Without a backlight chip a step waits for the frame being sent, so take fewer. */
 	if (fade_now != fade_to && (board->backlight || now - step_t >= fade_step_ms())) {
 		uint32_t gone = now - fade_t;
-		int b = brightness_calc_fade(fade_from, fade_to, gone, fade_ms);
-		if (b != fade_now) {
-			fade_now = b;
+		int level = brightness_calc_fade(fade_from, fade_to, gone, fade_ms);
+		if (level != fade_now) {
+			fade_now = level;
 			step_t = now;
-			display_set_brightness((uint8_t)(b * 255 / 100));
+			display_set_brightness((uint8_t)(level * 255 / 100));
 		}
 	}
 	if (fade_now == fade_to)

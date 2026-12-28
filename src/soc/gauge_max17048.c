@@ -53,16 +53,16 @@ static void reading(void)
 		fails++;
 		return;
 	}
-	uint32_t mv = max17048_calc_mv(vcell);
-	if (!max17048_is_sane(version, status, mv)) {
+	uint32_t voltage_mv = max17048_calc_mv(vcell);
+	if (!max17048_is_sane(version, status, voltage_mv)) {
 		if (!fails)
-			log_printf("gauge: not believed, status %04x %lu mV\n", status, mv);
+			log_printf("gauge: not believed, status %04x %lu mV\n", status, voltage_mv);
 		fails = FAILS_STALE;
 		return;
 	}
 	fails = 0;
 	uint32_t soc01 = max17048_calc_soc01(soc);
-	last = (struct gauge_reading){ mv, max17048_calc_percent(CELL, soc01, soc_max),
+	last = (struct gauge_reading){ voltage_mv, max17048_calc_percent(CELL, soc01, soc_max),
 				       max17048_calc_crate_ua(crate, board->charger.cell_mah), temp,
 				       read_t };
 	have = true;

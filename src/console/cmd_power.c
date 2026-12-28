@@ -83,12 +83,12 @@ static void cmd_set(const char *args)
 {
 	bool found = false;
 	for (unsigned i = 0; i < SETTINGS; i++) {
-		const char *name = setting_get_name((enum setting)i), *p = args;
+		const char *name = setting_get_name((enum setting)i), *rest = args;
 		uint32_t v;
-		if (*args && !console_parse_word(&p, name))
+		if (*args && !console_parse_word(&rest, name))
 			continue;
-		if (*p) {
-			if (!console_parse_num(&p, 10, &v) || v > 255) {
+		if (*rest) {
+			if (!console_parse_num(&rest, 10, &v) || v > 255) {
 				console_say_usage();
 				return;
 			}
@@ -152,14 +152,14 @@ static void cmd_offwrist(const char *args)
 	bool force = console_parse_word(&args, "force");
 	if (console_parse_word(&args, "timeout")) {
 		uint32_t idle, deep;
-		bool ok = parse_secs(&args, &idle) && idle >= 1000;
+		bool valid = parse_secs(&args, &idle) && idle >= 1000;
 		/* Without a deep time it stays at its default, or the idle time if later. */
-		if (ok && !*console_skip_spaces(args))
+		if (valid && !*console_skip_spaces(args))
 			deep = idle > OFF_WRIST_DEEP_MS ? idle : OFF_WRIST_DEEP_MS;
 		else
-			ok = ok && parse_secs(&args, &deep) && deep >= idle &&
-			     !*console_skip_spaces(args);
-		if (!ok) {
+			valid = valid && parse_secs(&args, &deep) && deep >= idle &&
+				!*console_skip_spaces(args);
+		if (!valid) {
 			console_say(
 				"usage: offwrist timeout <idle s, 1 or more> [deep s, idle s or more]\n");
 			return;

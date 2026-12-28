@@ -38,16 +38,17 @@ static bool log_more(void)
 	char buf[512];
 	if (!console_is_connected() || console_is_cancelled())
 		return false;
-	size_t r = console_get_room();
-	if (!r)
+	size_t room = console_get_room();
+	if (!room)
 		return time_ms() - log_t < STALL_MS;
 	log_t = time_ms();
-	while (r) {
-		size_t n = log_read(&log_pos, log_stop, buf, r < sizeof buf ? r : sizeof buf);
-		if (!n)
+	while (room) {
+		size_t len =
+			log_read(&log_pos, log_stop, buf, room < sizeof buf ? room : sizeof buf);
+		if (!len)
 			return false;
-		console_write(buf, n);
-		r -= n;
+		console_write(buf, len);
+		room -= len;
 	}
 	return log_pos != log_stop;
 }

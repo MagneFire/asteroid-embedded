@@ -46,9 +46,9 @@ void writel(uint32_t v, uint32_t a)
 static bool reading(int *t)
 {
 	starts = 0;
-	bool ok = pmic_measure_battery_temp(t);
+	bool valid = pmic_measure_battery_temp(t);
 	CHECK(!powered && !gated_on && !con2);
-	return ok;
+	return valid;
 }
 
 int main(void)

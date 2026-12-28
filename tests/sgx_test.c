@@ -171,14 +171,14 @@ static unsigned type_of(const volatile uint32_t *c)
 static void microkernel(void)
 {
 	kicks++;
-	struct sgx_mem *m = sgx_get_memory();
-	if (!m) {
+	struct sgx_mem *mem = sgx_get_memory();
+	if (!mem) {
 		printf("FAIL kick without an image\n");
 		failures++;
 		return;
 	}
-	volatile uint32_t *host = sgx_ptr(m, ref.host_ctl), *ccb = sgx_ptr(m, ref.ccb),
-			  *ctl = sgx_ptr(m, ref.ccb_ctl);
+	volatile uint32_t *host = sgx_ptr(mem, ref.host_ctl), *ccb = sgx_ptr(mem, ref.ccb),
+			  *ctl = sgx_ptr(mem, ref.ccb_ctl);
 	if (!(host[0] & INIT_COMPLETE)) {
 		if (!init_hangs)
 			host[0] |= INIT_COMPLETE;
@@ -194,7 +194,7 @@ static void microkernel(void)
 				return;
 			host[1] |= POWER_DONE;
 		} else if (t == SGX_CMD_GETMISCINFO) {
-			*(volatile uint32_t *)sgx_ptr(m, c[arg_word]) |= MISC_READY;
+			*(volatile uint32_t *)sgx_ptr(mem, c[arg_word]) |= MISC_READY;
 		}
 		ctl[1] = (ctl[1] + 1) & 0xff;
 	}
@@ -263,13 +263,13 @@ static void normal(void)
 static void retry(const char *what)
 {
 	unsigned reads = fw_reads;
-	uint32_t g = sgx_get_generation();
+	uint32_t generation = sgx_get_generation();
 	init_hangs = power_hangs = gate_stuck = req_stuck = faults_stick = hide_lib = no_power =
 		false;
 	faults = 2;
 	resets_on = 0;
 	CHECKF(sgx_start() && !sgx_has_failed() && fw_reads > reads &&
-		       sgx_get_generation() == g + 1 && !faults,
+		       sgx_get_generation() == generation + 1 && !faults,
 	       "%s: start after it: %u reads, generation %u, %u faults", what, fw_reads - reads,
 	       sgx_get_generation(), faults);
 	CHECKF(sgx_stop() && off(), "%s: stop after it", what);

@@ -27,11 +27,11 @@ static bool loaded, tried, unsaved, failed;
 static uint32_t sample_t, retry_t, failed_t;
 static int cable = -1, usb = -1;
 
-bool events_is_fault(const char *s)
+bool events_is_fault(const char *line)
 {
-	while (*s && *s != ' ' && *s != '\n')
-		s++;
-	return *s == ' ' && !strncmp(s + 1, "fault ", 6);
+	while (*line && *line != ' ' && *line != '\n')
+		line++;
+	return *line == ' ' && !strncmp(line + 1, "fault ", 6);
 }
 
 static char *next_line(char *s)

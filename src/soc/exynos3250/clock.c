@@ -105,17 +105,17 @@ static bool relock(const struct cpu_opp *to)
 static bool set_rate(const struct cpu_opp *to)
 {
 	uint32_t flags = irq_save();
-	bool ok = dividers(cpu_opp_calc_change_div0(now, to));
-	if (ok && cpu_opp_has_same_vco(now, to))
+	bool done = dividers(cpu_opp_calc_change_div0(now, to));
+	if (done && cpu_opp_has_same_vco(now, to))
 		writel((readl(APLL_CON0) & ~APLL_PMS_MASK) | to->pms, APLL_CON0);
-	else if (ok)
-		ok = relock(to);
-	ok = ok && cpu_opp_by_pms(readl(APLL_CON0)) == to &&
-	     MUX_CORE(readl(MUX_STAT_CPU)) == MUX_CORE_APLL;
-	if (ok)
-		ok = dividers(to->div0);
+	else if (done)
+		done = relock(to);
+	done = done && cpu_opp_by_pms(readl(APLL_CON0)) == to &&
+	       MUX_CORE(readl(MUX_STAT_CPU)) == MUX_CORE_APLL;
+	if (done)
+		done = dividers(to->div0);
 	irq_restore(flags);
-	return ok;
+	return done;
 }
 
 static bool supply(uint32_t uv)
@@ -145,25 +145,25 @@ static void fail(const char *what, const struct cpu_opp *to)
 			   to->mhz, readl(APLL_CON0), readl(MUX_STAT_CPU), readl(DIV_CPU0));
 }
 
-static bool go(const struct cpu_opp *to)
+static bool set_opp(const struct cpu_opp *target)
 {
-	if (to == now)
+	if (target == now)
 		return true;
 	if (stuck)
 		return false;
-	if (!supply(cpu_opp_calc_change_uv(now, to, fast, buck_calc_uv(boot_sel)))) {
-		fail("supply", to);
+	if (!supply(cpu_opp_calc_change_uv(now, target, fast, buck_calc_uv(boot_sel)))) {
+		fail("supply", target);
 		return false;
 	}
-	if (!set_rate(to)) {
+	if (!set_rate(target)) {
 		stuck = true;
-		fail("rate", to);
+		fail("rate", target);
 		return false;
 	}
-	now = to;
+	now = target;
 	changes++;
-	if (!supply(cpu_opp_calc_uv(to, fast, buck_calc_uv(boot_sel))))
-		fail("lower supply", to);
+	if (!supply(cpu_opp_calc_uv(target, fast, buck_calc_uv(boot_sel))))
+		fail("lower supply", target);
 	return true;
 }
 
@@ -175,7 +175,7 @@ static void ema(uint32_t v)
 static void apply(void)
 {
 	if (scaled)
-		go(held ? held : asleep || idle ? slow : fast);
+		set_opp(held ? held : asleep || idle ? slow : fast);
 }
 
 void cpu_clock_init(void)
@@ -243,18 +243,18 @@ static void scale(void)
 		return;
 	tried = true;
 	uint32_t mhz = 0, slow_mhz;
-	bool ok = go(slow) && measures(slow, &mhz);
+	bool works = set_opp(slow) && measures(slow, &mhz);
 	slow_mhz = mhz;
-	ok = go(fast) && ok && measures(fast, &mhz);
+	works = set_opp(fast) && works && measures(fast, &mhz);
 	log_printf("clock: %u MHz (%lu measured) and back at %u MHz (%lu): %s\n", slow->mhz,
-		   slow_mhz, fast->mhz, mhz, ok ? "scaling on" : "scaling off");
-	if (!ok)
+		   slow_mhz, fast->mhz, mhz, works ? "scaling on" : "scaling off");
+	if (!works)
 		stuck = true;
 }
 
 static void unscale(void)
 {
-	if (!scaled || !go(fast) || !cpu_clock_boot_supply())
+	if (!scaled || !set_opp(fast) || !cpu_clock_boot_supply())
 		return;
 	ema(boot_ema);
 	scaled = false;
@@ -301,7 +301,7 @@ bool cpu_clock_boot_supply(void)
 
 bool cpu_clock_suspend(void)
 {
-	return !fast || (go(fast) && cpu_clock_boot_supply());
+	return !fast || (set_opp(fast) && cpu_clock_boot_supply());
 }
 
 void cpu_clock_resume(void)

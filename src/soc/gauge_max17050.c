@@ -640,13 +640,13 @@ static const char *gauge_status(void)
 	uint16_t t = 0;
 	if (!ready)
 		return "no gauge";
-	int ret = rd(MAX17050_TEMP, &t), c = ret ? 0 : max17050_calc_decidegrees(t);
+	int ret = rd(MAX17050_TEMP, &t), decidegrees = ret ? 0 : max17050_calc_decidegrees(t);
 	snprintf(text, sizeof text,
 		 "dock %u usb %u chg_n %u, %lu%%, %s C, status %04x%s, %u errors", docked(),
 		 vbus_is_present(),
 		 board->gauge.dock_pulses ? !gpio_get(board->gauge.charging) :
 					    gpio_get(GPIO_CHARGE_N),
-		 soc, fmt_decidegrees(c), last_status,
+		 soc, fmt_decidegrees(decidegrees), last_status,
 		 max17050_is_battery_missing(last_status) ? " no battery" : "", errors);
 	return text;
 }
@@ -765,11 +765,12 @@ void max17050_charge_log(bool asleep)
 		return;
 	int c = board->gauge.host_temp || rd(MAX17050_TEMP, &t) ? host_decidegrees :
 								  max17050_calc_decidegrees(t);
-	int32_t q = max17050_calc_uah(qh, board->rsense_uohm) / 100;
+	int32_t charge = max17050_calc_uah(qh, board->rsense_uohm) / 100;
 	log_printf(
 		"gauge: %s, counter %s%ld.%ld mAh, %ld of %ld mAh, %lu.%lu%%, %s C, status %04x\n",
-		asleep ? "asleep" : "awake", q < 0 ? "-" : "", (q < 0 ? -q : q) / 10,
-		(q < 0 ? -q : q) % 10, max17050_calc_uah(rep, board->rsense_uohm) / 1000,
+		asleep ? "asleep" : "awake", charge < 0 ? "-" : "",
+		(charge < 0 ? -charge : charge) / 10, (charge < 0 ? -charge : charge) % 10,
+		max17050_calc_uah(rep, board->rsense_uohm) / 1000,
 		max17050_calc_uah(full, board->rsense_uohm) / 1000,
 		(uint32_t)repsoc * 10 / 256 / 10, (uint32_t)repsoc * 10 / 256 % 10,
 		fmt_decidegrees(c), last_status);

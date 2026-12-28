@@ -68,9 +68,9 @@ void m4_bl_address(uint32_t addr, uint8_t out[5])
 	out[4] = out[0] ^ out[1] ^ out[2] ^ out[3];
 }
 
-bool m4_is_barker_ok(const struct m4_variant *v, const uint8_t *b)
+bool m4_is_barker_ok(const struct m4_variant *variant, const uint8_t *barker)
 {
-	return !memcmp(b, v->mark, v->mark_size);
+	return !memcmp(barker, variant->mark, variant->mark_size);
 }
 
 uint32_t m4_u32(const uint8_t *b)

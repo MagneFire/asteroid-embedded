@@ -21,7 +21,7 @@
 #define SX932X_COMPSTAT  0x0f
 #define SX932X_CTRL1_OFF 0x20
 
-bool sx932x_is_id_ok(uint8_t id);
+bool sx932x_is_id_ok(uint8_t chip);
 /* STAT0's proximity bits: 1 worn, 0 not. */
 int sx932x_worn(uint8_t stat0);
 #endif

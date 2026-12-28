@@ -16,8 +16,8 @@ bool haptics_is_busy(void);
 void haptics_play_tick(void);
 void haptics_set_ticks(bool enabled);
 uint32_t haptics_get_next_ms(void);
-/* Silent while on, as while another processor has the motor's bus. */
-void haptics_hold(bool on);
+/* Silent while held, as while another processor has the motor's bus. */
+void haptics_hold(bool hold);
 
 /* The watch's battery driver (board->battery_driver). */
 void batt_init(void);
@@ -42,7 +42,7 @@ const char *batt_read_status(void);
 void light_init(void);
 void light_start(void);
 /* Holds the sensor powered between readings, for reading it often. */
-void light_keep(bool on);
+void light_keep(bool powered);
 int32_t light_finish(void);
 /* The console's light command, by default what went into the last
  * reading. */
@@ -64,7 +64,7 @@ void wear_status(say_fn say);
 /* The watch's hands (board->hands), on a watch that has them. */
 bool hands_init(void);
 void hands_set_time(void);
-void hands_aside(bool on);
+void hands_aside(bool aside);
 void hands_status(say_fn say);
 void hands_move(uint8_t minute, uint8_t hour, uint8_t opts);
 void hands_move_one(uint8_t hand, uint8_t pos, uint8_t opts);

@@ -45,7 +45,7 @@ void board_detect(uint32_t machtype, const void *fdt)
 		else
 			board_assumed = true;
 		const char *args = fdt_prop(fdt, "/chosen", "bootargs", &len);
-		const uint8_t *up = fdt_prop(fdt, "/chosen", "mmi,powerup_reason", NULL);
+		const uint8_t *powerup = fdt_prop(fdt, "/chosen", "mmi,powerup_reason", NULL);
 		char why[20], hwrev[8], panel[24];
 		if (args) {
 			if (fdt_get_bootarg(args, len, "panel_minnow.panel_param=", panel,
@@ -60,8 +60,9 @@ void board_detect(uint32_t machtype, const void *fdt)
 			fdt_get_bootarg(args, len, "androidboot.bootreason=", why, sizeof why);
 			fdt_get_bootarg(args, len, "androidboot.hwrev=", hwrev, sizeof hwrev);
 			snprintf(reason, sizeof reason, "%s, power-up %02x%02x%02x%02x, hwrev %s",
-				 why[0] ? why : "?", up ? up[0] : 0, up ? up[1] : 0, up ? up[2] : 0,
-				 up ? up[3] : 0, hwrev[0] ? hwrev : "?");
+				 why[0] ? why : "?", powerup ? powerup[0] : 0,
+				 powerup ? powerup[1] : 0, powerup ? powerup[2] : 0,
+				 powerup ? powerup[3] : 0, hwrev[0] ? hwrev : "?");
 		}
 	} else
 		board_assumed = true;

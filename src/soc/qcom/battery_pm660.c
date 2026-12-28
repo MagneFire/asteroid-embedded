@@ -438,8 +438,9 @@ static void set_recharge_mv(uint16_t mv)
 {
 	if (!mv || mv == recharge_set_mv)
 		return;
-	uint8_t b = pm660_calc_fg_thr_code(mv), old[4];
-	if ((sram_bytes(SRAM_FLOAT_V, old, 4) && old[1] == b) || sram_write(SRAM_FLOAT_V, 1, &b, 1))
+	uint8_t code = pm660_calc_fg_thr_code(mv), old[4];
+	if ((sram_bytes(SRAM_FLOAT_V, old, 4) && old[1] == code) ||
+	    sram_write(SRAM_FLOAT_V, 1, &code, 1))
 		recharge_set_mv = mv;
 }
 
@@ -545,11 +546,11 @@ static void pm660_poll(void)
 	if (!ready)
 		return;
 	uint32_t now = time_ms();
-	bool c = vbus_is_present();
-	bool changed = c != cable;
-	cable = c;
+	bool cable_in = vbus_is_present();
+	bool changed = cable_in != cable;
+	cable = cable_in;
 	if (changed && polled)
-		gauge_mark(c ? "plug" : "unplug");
+		gauge_mark(cable_in ? "plug" : "unplug");
 	if (polled && !changed && now - poll_t < wait_ms())
 		return;
 	polled = true;

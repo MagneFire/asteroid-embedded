@@ -177,8 +177,8 @@ static void max77836_chg_poll(void)
 	uint32_t now = time_ms();
 	poll_soon = false;
 	poll_t = now;
-	bool c = vbus_is_present(), changed = c != cable_now;
-	cable_now = c;
+	bool cable = vbus_is_present(), changed = cable != cable_now;
+	cable_now = cable;
 	if (changed) {
 		full_told = back_told = false;
 		configured = set_up();

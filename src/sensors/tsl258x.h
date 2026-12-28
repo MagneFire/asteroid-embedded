@@ -48,7 +48,7 @@ struct tsl258x_cal {
 #define TSL258X_CAL_SIZE 20
 
 /* Whether the ID register names a TSL258x. */
-bool tsl258x_is_id_ok(uint8_t id);
+bool tsl258x_is_id_ok(uint8_t chip);
 /* The calibration from the vendor's factory record: false and the
  * vendor's defaults for one that does not look right. */
 bool tsl258x_cal_read(struct tsl258x_cal *cal, const uint8_t rec[TSL258X_CAL_SIZE]);

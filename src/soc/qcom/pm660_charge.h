@@ -44,7 +44,7 @@ uint32_t pm660_calc_fg_percent(uint8_t raw);
 /* The coulomb counter's change (CC_SOC, rising while charging) in nAh. */
 int64_t pm660_calc_cc_nah(int32_t delta, uint16_t mah);
 /* The average current, positive while discharging, over ms. */
-int32_t pm660_calc_cc_ua(int32_t delta, uint16_t mah, uint32_t ms);
+int32_t pm660_calc_cc_ua(int32_t delta, uint16_t mah, uint32_t elapsed_ms);
 
 void pm660_limits(const struct pm660_cell *cell, int decidegrees, struct pm660_limits *limits);
 

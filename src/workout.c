@@ -84,26 +84,27 @@ void workout_heart_rate(uint32_t bpm)
 		bpm_max = bpm;
 }
 
-static void workout_fix(const struct hub_fix *f)
+static void workout_fix(const struct hub_fix *fix)
 {
-	if (!saved.running || !(f->lat >= -90.f && f->lat <= 90.f) ||
-	    !(f->lon >= -180.f && f->lon <= 180.f) || !(f->accuracy >= 0.f && f->accuracy <= 1e6f))
+	if (!saved.running || !(fix->lat >= -90.f && fix->lat <= 90.f) ||
+	    !(fix->lon >= -180.f && fix->lon <= 180.f) ||
+	    !(fix->accuracy >= 0.f && fix->accuracy <= 1e6f))
 		return;
 	uint32_t steps_m = steps_calc_since(&saved.from).distance_m;
 	if (anchor.have) {
-		float mid = (f->lat + anchor.lat) / 2 * (FM_PI / 180);
-		float north = (f->lat - anchor.lat) * M_PER_DEGREE;
-		float east = (f->lon - anchor.lon) * M_PER_DEGREE * fm_cos(mid);
+		float mid = (fix->lat + anchor.lat) / 2 * (FM_PI / 180);
+		float north = (fix->lat - anchor.lat) * M_PER_DEGREE;
+		float east = (fix->lon - anchor.lon) * M_PER_DEGREE * fm_cos(mid);
 		float m = fm_sqrt(north * north + east * east);
-		if (!(m >= FIX_MIN_M && m >= f->accuracy))
+		if (!(m >= FIX_MIN_M && m >= fix->accuracy))
 			return;
 		track_m += m;
 	} else {
 		before_m = steps_m;
 	}
 	anchor.have = true;
-	anchor.lat = f->lat;
-	anchor.lon = f->lon;
+	anchor.lat = fix->lat;
+	anchor.lon = fix->lon;
 	anchor.steps_m = steps_m;
 }
 

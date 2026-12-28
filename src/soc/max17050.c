@@ -37,9 +37,9 @@ uint32_t max17055_calc_percent(uint16_t repsoc)
 	return p > 100 ? 100 : p;
 }
 
-bool max17055_is_devname(uint16_t id)
+bool max17055_is_devname(uint16_t devname)
 {
-	return id == MAX17055_DEVNAME_A || id == MAX17055_DEVNAME_B;
+	return devname == MAX17055_DEVNAME_A || devname == MAX17055_DEVNAME_B;
 }
 
 const uint16_t *max17055_cold_qrtbl(const struct max17055_model *m, int decidegrees)

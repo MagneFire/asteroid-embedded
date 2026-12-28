@@ -63,11 +63,11 @@ static struct uart {
 	uint8_t ring[RING];
 	volatile uint32_t head, tail;
 	uint32_t rx, tx, overruns, errors, dropped;
-} uart;
+} uart0;
 
 static struct uart *get(unsigned n)
 {
-	return !n && uart.up ? &uart : NULL;
+	return !n && uart0.up ? &uart0 : NULL;
 }
 
 static uint32_t rd(uint32_t reg)
@@ -103,7 +103,7 @@ static void drain(void)
 {
 	for (unsigned k = rx_level(); k; k = rx_level())
 		while (k--)
-			put(&uart, (uint8_t)rd(URXH));
+			put(&uart0, (uint8_t)rd(URXH));
 }
 
 static void service(void)
@@ -113,9 +113,9 @@ static void service(void)
 	if (pend & UINT_ERR) {
 		uint32_t err = rd(UERSTAT);
 		if (err & UERSTAT_OVERRUN)
-			uart.overruns++;
+			uart0.overruns++;
 		else if (err)
-			uart.errors++;
+			uart0.errors++;
 	}
 	drain();
 	wr(UINTP, pend);
@@ -123,7 +123,7 @@ static void service(void)
 
 static void set_lines(void)
 {
-	wr(UMCON, uart.held ? 0 : uart.flow ? UMCON_AFC | UMCON_AFC_AT | UMCON_RTS : UMCON_RTS);
+	wr(UMCON, uart0.held ? 0 : uart0.flow ? UMCON_AFC | UMCON_AFC_AT | UMCON_RTS : UMCON_RTS);
 }
 
 static void gates(bool on)
@@ -171,14 +171,14 @@ static void setup(void)
 	wr(UFCON, UFCON_ENABLE | UFCON_RX_TRIG | UFCON_TX_TRIG);
 	delay_us(1);
 	wr(ULCON, ULCON_8N1);
-	wr(UBRDIV, uart.div);
-	wr(UFRACVAL, uart.frac);
+	wr(UBRDIV, uart0.div);
+	wr(UFRACVAL, uart0.frac);
 	set_lines();
 	(void)rd(UERSTAT);
 	wr(UINTP, UINT_ALL);
 }
 
-static void go(void)
+static void enable_uart(void)
 {
 	wr(UCON, UCON_ON);
 	wr(UINTM, UINT_ALL & ~(UINT_RX | UINT_ERR));
@@ -186,9 +186,9 @@ static void go(void)
 
 void uart_resume(void)
 {
-	if (uart.up) {
+	if (uart0.up) {
 		setup();
-		go();
+		enable_uart();
 	}
 }
 
@@ -197,31 +197,31 @@ int uart_init(unsigned n, unsigned first_gpio, unsigned func, uint32_t baud, boo
 {
 	if (n || !func)
 		return -EINVAL;
-	struct uart *u = &uart;
+	struct uart *port = &uart0;
 	irq_mask(IRQ_UART(0));
-	u->up = false;
+	port->up = false;
 	gates(true);
-	u->clk_hz = sclk_setup();
+	port->clk_hz = sclk_setup();
 	uint32_t div, frac, got;
-	if (!uart_calc_baud_div(u->clk_hz, baud, &div, &frac, &got)) {
-		log_printf("uart0: no divider for %lu baud from %lu Hz\n", baud, u->clk_hz);
+	if (!uart_calc_baud_div(port->clk_hz, baud, &div, &frac, &got)) {
+		log_printf("uart0: no divider for %lu baud from %lu Hz\n", baud, port->clk_hz);
 		gates(false);
 		return -EINVAL;
 	}
-	u->head = u->tail = 0;
-	u->rx = u->tx = u->overruns = u->errors = u->dropped = 0;
-	u->flow = flow;
-	u->held = false;
-	u->first_gpio = (uint8_t)first_gpio;
-	u->func = (uint8_t)func;
-	u->div = div;
-	u->frac = frac;
+	port->head = port->tail = 0;
+	port->rx = port->tx = port->overruns = port->errors = port->dropped = 0;
+	port->flow = flow;
+	port->held = false;
+	port->first_gpio = (uint8_t)first_gpio;
+	port->func = (uint8_t)func;
+	port->div = div;
+	port->frac = frac;
 	setup();
-	pins(u, true);
-	u->up = true;
-	go();
+	pins(port, true);
+	port->up = true;
+	enable_uart();
 	irq_attach(IRQ_UART(0), service);
-	log_printf("uart0: %lu baud (%lu) from %lu Hz%s\n", baud, got, u->clk_hz,
+	log_printf("uart0: %lu baud (%lu) from %lu Hz%s\n", baud, got, port->clk_hz,
 		   flow ? ", flow control" : "");
 	return 0;
 }
@@ -302,9 +302,9 @@ void uart_hold_rx(unsigned n, bool on)
 	hold(n, on);
 }
 
-bool uart_is_cts_active(unsigned n)
+bool uart_is_cts_active(unsigned uart)
 {
-	return get(n) && (rd(UMSTAT) & UMSTAT_CTS);
+	return get(uart) && (rd(UMSTAT) & UMSTAT_CTS);
 }
 
 /* Pulled down as inputs, so nothing drives a chip that goes off next. */
@@ -324,15 +324,16 @@ void uart_stop(unsigned n)
 	gates(false);
 }
 
-bool uart_is_idle(unsigned n)
+bool uart_is_idle(unsigned uart)
 {
-	struct uart *u = get(n);
-	return !u || ((rd(UTRSTAT) & UTRSTAT_TX_EMPTY) && !rx_level() && u->head == u->tail);
+	struct uart *port = get(uart);
+	return !port ||
+	       ((rd(UTRSTAT) & UTRSTAT_TX_EMPTY) && !rx_level() && port->head == port->tail);
 }
 
 void uart_stats(unsigned n, uint32_t *rx, uint32_t *tx, uint32_t *errors)
 {
-	*rx = uart.rx;
-	*tx = uart.tx;
-	*errors = uart.dropped + uart.overruns + uart.errors;
+	*rx = uart0.rx;
+	*tx = uart0.tx;
+	*errors = uart0.dropped + uart0.overruns + uart0.errors;
 }

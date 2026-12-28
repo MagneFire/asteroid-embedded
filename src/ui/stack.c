@@ -244,13 +244,13 @@ void stack_open_app(void)
 
 static float app_alpha(void)
 {
-	uint32_t t = time_ms() - app_open_t;
-	float a = t >= APP_FADE_MS ? 1.0f : (float)t / APP_FADE_MS,
+	uint32_t elapsed_ms = time_ms() - app_open_t;
+	float alpha = elapsed_ms >= APP_FADE_MS ? 1.0f : (float)elapsed_ms / APP_FADE_MS,
 	      size = app_top ? screen_h : screen_w;
-	float b = (size - 2.0f * off) / size;
+	float covered = (size - 2.0f * off) / size;
 	if (opening)
-		return a;
-	return b < a ? (b > 0.0f ? b : 0.0f) : a;
+		return alpha;
+	return covered < alpha ? (covered > 0.0f ? covered : 0.0f) : alpha;
 }
 
 unsigned stack_get_screen(void)
@@ -265,10 +265,10 @@ unsigned stack_get_panel(void)
 
 void stack_scroll(int dy, int steps)
 {
-	unsigned p = stack_get_panel();
-	if (!ui_is_modal() && (scrolls[p] || (steps && p == UI_PANEL_TOP)) && !stack_is_moving() &&
-	    gesture == IDLE)
-		ui_scroll(p, screen_w / 2, screen_h / 2, dy, steps);
+	unsigned panel = stack_get_panel();
+	if (!ui_is_modal() && (scrolls[panel] || (steps && panel == UI_PANEL_TOP)) &&
+	    !stack_is_moving() && gesture == IDLE)
+		ui_scroll(panel, screen_w / 2, screen_h / 2, dy, steps);
 }
 
 unsigned stack_get_page(unsigned *count, int *next)
@@ -595,46 +595,53 @@ void stack_update(uint32_t now)
 	}
 	if (opening) {
 		/* The app can open after `now` was read. */
-		int32_t d = (int32_t)(now - app_open_t);
-		uint32_t t = d > 0 ? (uint32_t)d : 0;
-		off = t >= APP_FADE_MS ? 0 : screen_w - (int)(screen_w * t / APP_FADE_MS);
-		opening = t < APP_FADE_MS;
+		int32_t elapsed = (int32_t)(now - app_open_t);
+		uint32_t elapsed_ms = elapsed > 0 ? (uint32_t)elapsed : 0;
+		off = elapsed_ms >= APP_FADE_MS ?
+			      0 :
+			      screen_w - (int)(screen_w * elapsed_ms / APP_FADE_MS);
+		opening = elapsed_ms < APP_FADE_MS;
 	}
 	if (!animating)
 		return;
-	int32_t d = (int32_t)(now - anim_t);
-	uint32_t t = d > 0 ? (uint32_t)d : 0;
+	int32_t elapsed = (int32_t)(now - anim_t);
+	uint32_t elapsed_ms = elapsed > 0 ? (uint32_t)elapsed : 0;
 	if (peeking) {
-		float u = t >= APP_SNAP_MS ? 0.0f : 1.0f - (float)t / APP_SNAP_MS,
-		      p = 1.0f - u * u * u * u * u;
-		ui_app_peek(peek = from_off + (int)(((peek_back ? screen_w : 0) - from_off) * p));
-		if (t >= APP_SNAP_MS) {
+		float remaining = elapsed_ms >= APP_SNAP_MS ?
+					  0.0f :
+					  1.0f - (float)elapsed_ms / APP_SNAP_MS,
+		      progress = 1.0f - remaining * remaining * remaining * remaining * remaining;
+		ui_app_peek(peek = from_off +
+				   (int)(((peek_back ? screen_w : 0) - from_off) * progress));
+		if (elapsed_ms >= APP_SNAP_MS) {
 			animating = peeking = false;
 			ui_app_peek_end(peek_back);
 		}
 		return;
 	}
 	if (app_open) {
-		float u = t >= APP_SNAP_MS ? 0.0f : 1.0f - (float)t / APP_SNAP_MS,
-		      p = 1.0f - u * u * u * u * u;
+		float remaining = elapsed_ms >= APP_SNAP_MS ?
+					  0.0f :
+					  1.0f - (float)elapsed_ms / APP_SNAP_MS,
+		      progress = 1.0f - remaining * remaining * remaining * remaining * remaining;
 		int to = app_closing ? (app_top ? screen_h : screen_w) / 2 : 0;
-		off = from_off + (int)((to - from_off) * p);
-		if (t >= APP_SNAP_MS) {
+		off = from_off + (int)((to - from_off) * progress);
+		if (elapsed_ms >= APP_SNAP_MS) {
 			animating = false;
 			if (app_closing)
 				close_app();
 		}
 		return;
 	}
-	if (t >= SLIDE_MS) {
+	if (elapsed_ms >= SLIDE_MS) {
 		face_x = rest_x(screen);
 		face_y = rest_y(screen);
 		animating = false;
 		return;
 	}
-	float p = (float)t / SLIDE_MS;
-	face_x = from_x + (int)((rest_x(screen) - from_x) * p);
-	face_y = from_y + (int)((rest_y(screen) - from_y) * p);
+	float progress = (float)elapsed_ms / SLIDE_MS;
+	face_x = from_x + (int)((rest_x(screen) - from_x) * progress);
+	face_y = from_y + (int)((rest_y(screen) - from_y) * progress);
 }
 
 /* Each band of BAND rows keeps the columns that may hold content: what
@@ -845,11 +852,11 @@ static float ind_far(void)
 /* How far into the pop-out animation, 0 at rest and 1 at its peak. */
 static float ind_phase(void)
 {
-	uint32_t t = time_ms() - ind_t;
-	if (t < IND_OUT_MS)
-		return (float)t / IND_OUT_MS;
-	if (t < IND_OUT_MS + IND_BACK_MS)
-		return 1.0f - (float)(t - IND_OUT_MS) / IND_BACK_MS;
+	uint32_t elapsed_ms = time_ms() - ind_t;
+	if (elapsed_ms < IND_OUT_MS)
+		return (float)elapsed_ms / IND_OUT_MS;
+	if (elapsed_ms < IND_OUT_MS + IND_BACK_MS)
+		return 1.0f - (float)(elapsed_ms - IND_OUT_MS) / IND_BACK_MS;
 	return 0.0f;
 }
 

@@ -65,7 +65,7 @@
 static bool kicked, dsi_pending, resting;
 static uint32_t intr_enable;
 
-static bool on(void)
+static bool is_splash_on(void)
 {
 	return (readl(MDSS_GDSCR) & BIT(31)) &&
 	       (readl(DMA_P_CONFIG) & DMA_P_OUT_MASK) == DMA_P_OUT_DSI_CMD &&
@@ -75,7 +75,7 @@ static bool on(void)
 void mdp3_splash_size(uint32_t *w, uint32_t *h)
 {
 	*w = *h = 0;
-	if (!on())
+	if (!is_splash_on())
 		return;
 	uint32_t size = readl(DMA_P_SIZE);
 	*w = size & 0xffff;

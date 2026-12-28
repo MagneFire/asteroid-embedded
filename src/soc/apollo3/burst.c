@@ -171,12 +171,12 @@ void burst_command(const char *args, say_fn say)
 void cache_command(const char *args, say_fn say)
 {
 	if (console_parse_word(&args, "wait")) {
-		uint32_t n = (uint32_t)strtoul(args, NULL, 10);
-		if (n < FLASH_WAIT_MIN || n > FLASH_WAIT_MAX) {
+		uint32_t wait_states = (uint32_t)strtoul(args, NULL, 10);
+		if (wait_states < FLASH_WAIT_MIN || wait_states > FLASH_WAIT_MAX) {
 			say("usage: cache wait %u-%u\n", FLASH_WAIT_MIN, FLASH_WAIT_MAX);
 			return;
 		}
-		flash_wait(n);
+		flash_wait(wait_states);
 		say("cache: flash wait %lu\n", flash_read_wait());
 		return;
 	}

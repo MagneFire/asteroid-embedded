@@ -360,13 +360,13 @@ bool lsm6dso_gyro_set_period(uint32_t period_ms)
 	return true;
 }
 
-bool lsm6dso_read_gyro(int16_t v[3])
+bool lsm6dso_read_gyro(int16_t gyro[3])
 {
 	uint8_t raw[6];
 	if (!gyro_odr || time_ms() - gyro_t < G_SETTLE_MS || main_page() || rd(OUTX_L_G, raw, 6))
 		return false;
 	for (int i = 0; i < 3; i++)
-		v[i] = (int16_t)(raw[2 * i] | raw[2 * i + 1] << 8);
+		gyro[i] = (int16_t)(raw[2 * i] | raw[2 * i + 1] << 8);
 	return true;
 }
 

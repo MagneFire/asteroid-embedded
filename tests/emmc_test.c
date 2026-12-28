@@ -349,9 +349,9 @@ static void rinato_store(void)
 	expect("ramdisk1", RAMDISK1, 16384);
 	expect("user", 589824, 5992448);
 	expect("system-data", 327680, 262144);
-	const struct store_info *s = store_get_info();
-	check(s->writable && !strcmp(s->part, "ramdisk1") && s->segs[0].lba == RAMDISK1 &&
-		      s->size == STORE_MIN_SIZE,
+	const struct store_info *store = store_get_info();
+	check(store->writable && !strcmp(store->part, "ramdisk1") &&
+		      store->segs[0].lba == RAMDISK1 && store->size == STORE_MIN_SIZE,
 	      "a blank ramdisk1 is not taken");
 	check(emmc_write(57344, 1, blk) == EMMC_REFUSED, "a write to BOOT went through");
 	check(emmc_write(RAMDISK1 - 1, 2, blk) == EMMC_REFUSED,

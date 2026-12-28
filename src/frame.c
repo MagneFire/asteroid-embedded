@@ -537,7 +537,7 @@ void frame_draw(uint32_t now)
 	if (frame) {
 		shown_step = step;
 		bool untouched = false;
-		uint32_t w0 = display_get_waits();
+		uint32_t waits_before = display_get_waits();
 		if (have_gpu) {
 			gpu_flatmesh(buf, step * MESH_STEP_MS, have_ui);
 			/* The render runs on while the display sends the frame before. */
@@ -581,7 +581,7 @@ void frame_draw(uint32_t now)
 			trace[trace_n].ui = tr_ui;
 			trace[trace_n].compose = tr_compose;
 			trace[trace_n].flip = since(tr_start);
-			uint32_t w = display_get_waits() - w0;
+			uint32_t w = display_get_waits() - waits_before;
 			trace[trace_n].wait = w > 0xffff ? 0xffff : (uint16_t)w;
 			trace[trace_n].pos = have_ui ? ui_get_launcher_position() : 0.0f;
 #ifdef ADRENO_FRAME

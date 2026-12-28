@@ -139,15 +139,15 @@ int main(void)
 	memset(bank, 0, sizeof bank);
 	put_slot(0, 3000, 62, 3);
 	put_slot(1, 3300, 64, 2);
-	struct m4_passive p = { .read_t = 1000 };
+	struct m4_passive passive = { .read_t = 1000 };
 	pieces = 0;
-	CHECK(m4_passive_read(&p, 1000 + M4_PASSIVE_MS - 1, fake_read, NULL, 14, r) == 0 &&
+	CHECK(m4_passive_read(&passive, 1000 + M4_PASSIVE_MS - 1, fake_read, NULL, 14, r) == 0 &&
 	      !pieces);
-	p.due = true;
-	CHECK(m4_passive_read(&p, 2000, fake_read, NULL, 14, r) == 2 && r[0].time_s == 3000 &&
+	passive.due = true;
+	CHECK(m4_passive_read(&passive, 2000, fake_read, NULL, 14, r) == 2 && r[0].time_s == 3000 &&
 	      r[1].bpm == 64);
-	CHECK(!p.due && p.after == 3300 && p.read_t == 2000);
-	CHECK(m4_passive_read(&p, 2000 + M4_PASSIVE_MS, fake_read, NULL, 14, r) == 0);
+	CHECK(!passive.due && passive.after == 3300 && passive.read_t == 2000);
+	CHECK(m4_passive_read(&passive, 2000 + M4_PASSIVE_MS, fake_read, NULL, 14, r) == 0);
 
 	/* A failure in any of its reads gives nothing and waits for the next
 	 * five minutes, even when the hub said it was full. */
@@ -156,23 +156,24 @@ int main(void)
 	uint32_t now = 2000 + M4_PASSIVE_MS;
 	for (unsigned i = 0; i < 3; i++) {
 		fail_at = fails_at[i];
-		p.due = true;
+		passive.due = true;
 		now += 10;
-		CHECK(m4_passive_read(&p, now, fake_read, NULL, 14, r) == -EIO);
-		CHECK(!p.due && p.after == 3300);
+		CHECK(m4_passive_read(&passive, now, fake_read, NULL, 14, r) == -EIO);
+		CHECK(!passive.due && passive.after == 3300);
 		fail_at = -1;
 		pieces = 0;
-		CHECK(m4_passive_read(&p, now + 1000, fake_read, NULL, 14, r) == 0 && !pieces);
+		CHECK(m4_passive_read(&passive, now + 1000, fake_read, NULL, 14, r) == 0 &&
+		      !pieces);
 	}
-	CHECK(m4_passive_read(&p, now + M4_PASSIVE_MS, fake_read, NULL, 14, r) == 1 &&
+	CHECK(m4_passive_read(&passive, now + M4_PASSIVE_MS, fake_read, NULL, 14, r) == 1 &&
 	      r[0].time_s == 3600);
 
 	/* A restarted hub starts a new ring, and its clock may be behind. */
-	p = (struct m4_passive){ 0 };
+	passive = (struct m4_passive){ 0 };
 	memset(bank, 0, sizeof bank);
 	put_slot(0, 2700, 58, 3);
-	p.due = true;
-	CHECK(m4_passive_read(&p, now, fake_read, NULL, 14, r) == 1 && r[0].time_s == 2700);
+	passive.due = true;
+	CHECK(m4_passive_read(&passive, now, fake_read, NULL, 14, r) == 1 && r[0].time_s == 2700);
 
 	puts(failures ? "m4_test: FAILED" : "m4_test: ok");
 	return failures != 0;

@@ -18,15 +18,15 @@ static const struct {
 
 #define NTC_N (sizeof ntc / sizeof ntc[0])
 
-uint32_t batt_therm_calc_mean(const uint16_t v[BATT_THERM_SAMPLES])
+uint32_t batt_therm_calc_mean(const uint16_t samples[BATT_THERM_SAMPLES])
 {
-	uint32_t lo = v[0], hi = v[0], sum = 0;
+	uint32_t lowest = samples[0], highest = samples[0], sum = 0;
 	for (unsigned i = 0; i < BATT_THERM_SAMPLES; i++) {
-		lo = v[i] < lo ? v[i] : lo;
-		hi = v[i] > hi ? v[i] : hi;
-		sum += v[i];
+		lowest = samples[i] < lowest ? samples[i] : lowest;
+		highest = samples[i] > highest ? samples[i] : highest;
+		sum += samples[i];
 	}
-	return (sum - lo - hi) / (BATT_THERM_SAMPLES - 2);
+	return (sum - lowest - highest) / (BATT_THERM_SAMPLES - 2);
 }
 
 int batt_therm_calc_decidegrees(uint32_t adc)

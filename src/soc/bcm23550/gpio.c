@@ -78,14 +78,14 @@ void gpio_set(unsigned n, unsigned v)
 
 /* The pin's control word, with the output latch (bit 16), the level at
  * the pin (17) and its interrupt's mask (18). */
-uint32_t gpio_read_raw_config(unsigned n)
+uint32_t gpio_read_raw_config(unsigned gpio)
 {
-	if (n >= GPIO_COUNT)
+	if (gpio >= GPIO_COUNT)
 		return 0;
-	uint32_t latch = !!(readl(GPOR(BANK(n))) & PIN(n)),
-		 level = !!(readl(GPIR(BANK(n))) & PIN(n)),
-		 masked = !!(readl(IMR(BANK(n))) & PIN(n));
-	return (readl(GPCTR(n)) & 0xffff) | latch << 16 | level << 17 | masked << 18;
+	uint32_t latch = !!(readl(GPOR(BANK(gpio))) & PIN(gpio)),
+		 level = !!(readl(GPIR(BANK(gpio))) & PIN(gpio)),
+		 masked = !!(readl(IMR(BANK(gpio))) & PIN(gpio));
+	return (readl(GPCTR(gpio)) & 0xffff) | latch << 16 | level << 17 | masked << 18;
 }
 
 #define MAX_PIN_IRQS 12

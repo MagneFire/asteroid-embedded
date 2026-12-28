@@ -278,11 +278,11 @@ void modem_command(const char *args, say_fn say)
 	}
 	if (console_parse_word(&args, "crash")) {
 		char *end;
-		uint32_t at = (uint32_t)strtoul(args, &end, 16);
+		uint32_t dump_addr = (uint32_t)strtoul(args, &end, 16);
 		if (*end)
 			say("usage: modem crash [hex address]\n");
 		else
-			ipc_crash_print(at, say);
+			ipc_crash_print(dump_addr, say);
 		return;
 	}
 	if (*args && strcmp(args, "status")) {

@@ -312,7 +312,7 @@ static int therm_mv_read(void)
 	return ratiometric_mv(board->therm_adc.chan, board->therm_adc.settle);
 }
 
-bool pmic_measure_battery_temp(int *t)
+bool pmic_measure_battery_temp(int *decidegrees)
 {
 	int mv = therm_mv_read();
 	unsigned n = board->therm ? board->therm_n : ARRAY_SIZE(therm);
@@ -322,13 +322,13 @@ bool pmic_measure_battery_temp(int *t)
 	while (i < n && therm_mv(i) >= mv)
 		i++;
 	if (i == 0)
-		*t = therm_t(0);
+		*decidegrees = therm_t(0);
 	else if (i == n)
-		*t = therm_t(i - 1);
+		*decidegrees = therm_t(i - 1);
 	else
-		*t = (therm_t(i) - therm_t(i - 1)) * (mv - therm_mv(i - 1)) /
-			     (therm_mv(i) - therm_mv(i - 1)) +
-		     therm_t(i - 1);
+		*decidegrees = (therm_t(i) - therm_t(i - 1)) * (mv - therm_mv(i - 1)) /
+				       (therm_mv(i) - therm_mv(i - 1)) +
+			       therm_t(i - 1);
 	return true;
 }
 
@@ -860,10 +860,10 @@ static int recalculate(bool first)
 
 static void status_check(void)
 {
-	int s = pmic_read_battery_status();
-	if (s == status)
+	int new_status = pmic_read_battery_status();
+	if (new_status == status)
 		return;
-	if (s == BAT_CHARGING) {
+	if (new_status == BAT_CHARGING) {
 		charge_start_sec = 0;
 		catch_up_sec = 0;
 		report_soc();
@@ -873,7 +873,7 @@ static void status_check(void)
 		catch_up_sec = 0;
 		report_soc();
 		soc_at_cv = prev_chg_soc = NONE;
-		if (s == BAT_FULL) {
+		if (new_status == BAT_FULL) {
 			done_charging = true;
 			last_soc_invalid = true;
 		} else if (charging_adjusted_ocv > 0) {
@@ -881,7 +881,7 @@ static void status_check(void)
 		}
 		charging_adjusted_ocv = NONE;
 	}
-	status = s;
+	status = new_status;
 	if (!recalc_pending)
 		pending_sec = time_s();
 	recalc_pending = true;

@@ -224,8 +224,8 @@ bool usb_is_busy(void)
 	return conn >= 0 && (out_len || adb_has_pending());
 }
 
-void usb_stats(uint32_t *rx, uint32_t *tx)
+void usb_stats(uint32_t *received, uint32_t *sent)
 {
-	*rx = rx_bytes;
-	*tx = tx_bytes;
+	*received = rx_bytes;
+	*sent = tx_bytes;
 }

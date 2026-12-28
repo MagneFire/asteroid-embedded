@@ -38,7 +38,7 @@ struct handpose_state {
 };
 
 /* Seconds on the minute hand, minutes on the hour hand. */
-struct handpose handpose_calc_stopwatch(uint32_t ms);
+struct handpose handpose_calc_stopwatch(uint32_t elapsed_ms);
 /* The hour hand shows the part left of a timer set to over an hour. */
 struct handpose handpose_calc_timer(uint32_t left_ms, uint32_t set_ms);
 struct handpose handpose_calc_wanted(const struct handpose_view *view, struct handpose cur);

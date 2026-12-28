@@ -481,11 +481,11 @@ static void second_edge(void)
 
 static void counts_odd_frames(void)
 {
-	uint32_t before = hub_ssp.get_steps(), t = 0, gaps = count.gaps;
+	uint32_t before = hub_ssp.get_steps(), time = 0, gaps = count.gaps;
 	static uint8_t p[500 * 12];
 	unsigned n = 0;
-	for (unsigned i = 0; i < 380; i++, t += 40) {
-		n += put_accel(p + n, 0, 0, t % 480 < 240 ? 1300 : 700, i % 10 * 40);
+	for (unsigned i = 0; i < 380; i++, time += 40) {
+		n += put_accel(p + n, 0, 0, time % 480 < 240 ? 1300 : 700, i % 10 * 40);
 		if (i % 10 == 9) {
 			send_frame(p, n);
 			n = 0;

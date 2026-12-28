@@ -486,10 +486,10 @@ bool sensors_want(enum sensor s, enum sensor_user u, bool on)
 	return true;
 }
 
-bool sensors_is_wanted_by(enum sensor s, enum sensor_user u)
+bool sensors_is_wanted_by(enum sensor sensor, enum sensor_user user)
 {
-	return u == SENSOR_USER_AP &&
-	       (s == SENSOR_ACCEL ? accel_shared : s == SENSOR_TILT && tilt_shared);
+	return user == SENSOR_USER_AP &&
+	       (sensor == SENSOR_ACCEL ? accel_shared : sensor == SENSOR_TILT && tilt_shared);
 }
 
 static bool key2_down, key2_watched, key2_edge, awake = true;
@@ -530,9 +530,9 @@ void power_activity(uint32_t now)
 
 static int16_t accel_mg[3] = { 0, -1000, 500 };
 
-bool hub_take_accel(int16_t v[3])
+bool hub_take_accel(int16_t accel[3])
 {
-	memcpy(v, accel_mg, sizeof accel_mg);
+	memcpy(accel, accel_mg, sizeof accel_mg);
 	return accel_shared;
 }
 
@@ -566,9 +566,9 @@ bool lsm6dso_gyro_set_period(uint32_t period_ms)
 #define GYRO_RADS (LSM6DSO_MDPS_PER_COUNT * 0.001f * 3.14159265f / 180)
 static int16_t gyro_counts[3] = { 1000, -500, 0 };
 
-bool lsm6dso_read_gyro(int16_t v[3])
+bool lsm6dso_read_gyro(int16_t gyro[3])
 {
-	memcpy(v, gyro_counts, sizeof gyro_counts);
+	memcpy(gyro, gyro_counts, sizeof gyro_counts);
 	return gyro_period != 0;
 }
 

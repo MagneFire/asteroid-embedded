@@ -134,20 +134,20 @@ bool floors_poll(uint32_t now)
 		asked = false;
 		n += take(asked_t, p, asked_steps);
 	}
-	uint32_t s = hub_get_steps();
-	if (s == HUB_NONE)
+	uint32_t steps = hub_get_steps();
+	if (steps == HUB_NONE)
 		return n != 0;
 	/* One more on the first pass after the steps stop: the median needs
 	 * it for a flight just walked. A walk counts before its steps do, so
 	 * that the foot of the stairs has a reading. */
-	bool moved = (s != last_steps && last_steps != HUB_NONE) || hub_is_walking();
+	bool moved = (steps != last_steps && last_steps != HUB_NONE) || hub_is_walking();
 	if ((moved || trailing) && hub_pressure_start()) {
 		asked = true;
 		asked_t = now;
-		asked_steps = s;
+		asked_steps = steps;
 	}
 	trailing = moved;
-	last_steps = s;
+	last_steps = steps;
 	return n != 0;
 }
 

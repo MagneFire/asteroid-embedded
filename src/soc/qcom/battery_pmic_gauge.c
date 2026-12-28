@@ -135,10 +135,10 @@ static void pg_init(void)
 	bool found = gauge->probe();
 	temperature();
 	poll_t = time_ms();
-	uint16_t st = gauge == &max17050 ? max17050_get_last_status() : 0;
+	uint16_t status = gauge == &max17050 ? max17050_get_last_status() : 0;
 	if (found && gauge == &max17050)
-		log_printf("battery: max17050, %lu%%, status %04x%s\n", max17050_get_soc(), st,
-			   max17050_has_lost_model(st) ? ", lost its cell model" : "");
+		log_printf("battery: max17050, %lu%%, status %04x%s\n", max17050_get_soc(), status,
+			   max17050_has_lost_model(status) ? ", lost its cell model" : "");
 }
 
 static void fg_init(void)
@@ -152,10 +152,10 @@ static void fg_init(void)
 static void pg_poll(void)
 {
 	uint32_t now = time_ms();
-	bool c = vbus_is_present();
-	if (c && !cable)
+	bool cable_in = vbus_is_present();
+	if (cable_in && !cable)
 		poll_t = now - POLL_MS;
-	cable = c;
+	cable = cable_in;
 	if (now - poll_t >= POLL_MS) {
 		poll_t = now;
 		temperature();
@@ -179,14 +179,15 @@ static const char *pg_status(void)
 	static char text[160];
 	int t = 0;
 	bool read = pmic_measure_battery_temp(&t);
-	uint16_t st = max17050_get_last_status();
+	uint16_t status = max17050_get_last_status();
 	if (!read)
 		snprintf(text, sizeof text,
 			 "%s; gauge %lu%%, no temperature, status %04x, %u errors",
-			 pmic_read_charger_status(), max17050_get_soc(), st, max17050_get_errors());
+			 pmic_read_charger_status(), max17050_get_soc(), status,
+			 max17050_get_errors());
 	else
 		snprintf(text, sizeof text, "%s; gauge %lu%%, %s C, status %04x, %u errors",
-			 pmic_read_charger_status(), max17050_get_soc(), fmt_decidegrees(t), st,
+			 pmic_read_charger_status(), max17050_get_soc(), fmt_decidegrees(t), status,
 			 max17050_get_errors());
 	return text;
 }

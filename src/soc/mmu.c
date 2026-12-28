@@ -9,15 +9,15 @@ extern uint32_t __mmu_l1[];
 /* Set by start.S before it clears the bss. */
 __attribute__((section(".data"))) uint32_t phys_offset;
 
-void mmu_map_to(uint32_t from, uint32_t to, uint32_t phys, uint32_t attr)
+void mmu_map_to(uint32_t start, uint32_t end, uint32_t phys, uint32_t attr)
 {
-	for (uint32_t a = from >> 20; a < (to >> 20); a++, phys += 0x100000)
-		__mmu_l1[a] = (phys & 0xfff00000) | attr;
+	for (uint32_t section = start >> 20; section < (end >> 20); section++, phys += 0x100000)
+		__mmu_l1[section] = (phys & 0xfff00000) | attr;
 }
 
-void mmu_map(uint32_t from, uint32_t to, uint32_t attr)
+void mmu_map(uint32_t start, uint32_t end, uint32_t attr)
 {
-	mmu_map_to(from, to, from, attr);
+	mmu_map_to(start, end, start, attr);
 }
 
 void mmu_init(void)
@@ -44,26 +44,26 @@ void mmu_init(void)
 
 /* With the MMU on: table walks do not look in the cache, and the TLB may
  * hold the old entries. */
-static void mmu_sync(uint32_t from, uint32_t to)
+static void mmu_sync(uint32_t start, uint32_t end)
 {
-	dcache_clean_range(&__mmu_l1[from >> 20], ((to - from) >> 20) * 4);
+	dcache_clean_range(&__mmu_l1[start >> 20], ((end - start) >> 20) * 4);
 	__asm__ volatile("mcr p15, 0, %0, c8, c7, 0" ::"r"(0)); /* TLBIALL */
 	__asm__ volatile("mcr p15, 0, %0, c7, c5, 6" ::"r"(0)); /* BPIALL */
 	dsb();
 	isb();
 }
 
-void mmu_unmap(uint32_t from, uint32_t to)
+void mmu_unmap(uint32_t start, uint32_t end)
 {
-	for (uint32_t a = from >> 20; a < (to >> 20); a++)
-		__mmu_l1[a] = 0;
-	mmu_sync(from, to);
+	for (uint32_t section = start >> 20; section < (end >> 20); section++)
+		__mmu_l1[section] = 0;
+	mmu_sync(start, end);
 }
 
-void mmu_map_now(uint32_t from, uint32_t to, uint32_t phys, uint32_t attr)
+void mmu_map_now(uint32_t start, uint32_t end, uint32_t phys, uint32_t attr)
 {
-	mmu_map_to(from, to, phys, attr);
-	mmu_sync(from, to);
+	mmu_map_to(start, end, phys, attr);
+	mmu_sync(start, end);
 }
 
 #define CACHE_LINE 64u

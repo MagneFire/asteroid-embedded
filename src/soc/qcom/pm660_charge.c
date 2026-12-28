@@ -49,12 +49,12 @@ int64_t pm660_calc_cc_nah(int32_t delta, uint16_t mah)
 	return (int64_t)delta * mah * 1000000 / CC_FULL;
 }
 
-int32_t pm660_calc_cc_ua(int32_t delta, uint16_t mah, uint32_t ms)
+int32_t pm660_calc_cc_ua(int32_t delta, uint16_t mah, uint32_t elapsed_ms)
 {
-	if (!ms)
+	if (!elapsed_ms)
 		return 0;
 	int64_t nah = -pm660_calc_cc_nah(delta, mah);
-	return (int32_t)(nah / ms * 3600 + nah % ms * 3600 / ms);
+	return (int32_t)(nah / elapsed_ms * 3600 + nah % elapsed_ms * 3600 / elapsed_ms);
 }
 
 uint32_t pm660_calc_fg_percent(uint8_t raw)
@@ -81,10 +81,10 @@ void pm660_limits(const struct pm660_cell *cell, int decidegrees, struct pm660_l
 	l->recharge_mv = zone_recharge_mv[z];
 }
 
-uint8_t pm660_calc_fcc_code(uint16_t ma)
+uint8_t pm660_calc_fcc_code(uint16_t current_ma)
 {
-	unsigned c = ma / FCC_STEP_MA;
-	return (uint8_t)(c > FCC_MAX_CODE ? FCC_MAX_CODE : c);
+	unsigned code = current_ma / FCC_STEP_MA;
+	return (uint8_t)(code > FCC_MAX_CODE ? FCC_MAX_CODE : code);
 }
 
 uint16_t pm660_calc_fcc_ma(uint8_t code)
@@ -92,9 +92,9 @@ uint16_t pm660_calc_fcc_ma(uint8_t code)
 	return (uint16_t)(code * FCC_STEP_MA);
 }
 
-uint8_t pm660_calc_fv_code(uint16_t mv)
+uint8_t pm660_calc_fv_code(uint16_t voltage_mv)
 {
-	uint32_t dmv = mv * 10u;
+	uint32_t dmv = voltage_mv * 10u;
 	if (dmv < FV_MIN_DMV)
 		return 0;
 	unsigned c = (dmv - FV_MIN_DMV) / FV_STEP_DMV;
@@ -106,18 +106,18 @@ uint16_t pm660_calc_fv_mv(uint8_t code)
 	return (uint16_t)((FV_MIN_DMV + code * FV_STEP_DMV) / 10);
 }
 
-uint8_t pm660_calc_fg_thr_code(uint16_t mv)
+uint8_t pm660_calc_fg_thr_code(uint16_t voltage_mv)
 {
-	if (mv < FG_THR_MIN_MV)
+	if (voltage_mv < FG_THR_MIN_MV)
 		return 0;
-	unsigned c = (mv - FG_THR_MIN_MV) * 1000u / FG_THR_STEP_UV;
-	return (uint8_t)(c > 0xff ? 0xff : c);
+	unsigned code = (voltage_mv - FG_THR_MIN_MV) * 1000u / FG_THR_STEP_UV;
+	return (uint8_t)(code > 0xff ? 0xff : code);
 }
 
-uint8_t pm660_calc_icl_code(uint16_t ma)
+uint8_t pm660_calc_icl_code(uint16_t current_ma)
 {
-	unsigned c = ma / ICL_STEP_MA;
-	return (uint8_t)(c > ICL_MAX_CODE ? ICL_MAX_CODE : c);
+	unsigned code = current_ma / ICL_STEP_MA;
+	return (uint8_t)(code > ICL_MAX_CODE ? ICL_MAX_CODE : code);
 }
 
 uint16_t pm660_calc_icl_ma(uint8_t code)

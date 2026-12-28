@@ -17,5 +17,5 @@ bool usb_is_resting(void);
 /* Each pass, right before the wait that asks usb_is_busy. */
 void usb_stall_poll(void);
 bool usb_is_busy(void);
-void usb_stats(uint32_t *rx, uint32_t *tx);
+void usb_stats(uint32_t *received, uint32_t *sent);
 #endif

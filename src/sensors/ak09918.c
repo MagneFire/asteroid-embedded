@@ -75,16 +75,16 @@ static bool probe(void)
 
 bool ak09918_set_period(uint32_t period_ms)
 {
-	uint8_t m = ak09918_calc_mode(period_ms);
-	if (!checked && (!m || !probe()))
-		return !m || checked;
+	uint8_t new_mode = ak09918_calc_mode(period_ms);
+	if (!checked && (!new_mode || !probe()))
+		return !new_mode || checked;
 	if (!present)
 		return true;
 	period = period_ms;
-	if (m != mode || unsure) {
-		if (!set_mode(m))
+	if (new_mode != mode || unsure) {
+		if (!set_mode(new_mode))
 			return false;
-		mode = m;
+		mode = new_mode;
 	}
 	return true;
 }

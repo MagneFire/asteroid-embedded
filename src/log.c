@@ -89,9 +89,9 @@ bool log_is_ring_lost(void)
 	return ring_lost;
 }
 
-void log_set_sink(void (*fn)(const char *s, size_t n))
+void log_set_sink(void (*output)(const char *text, size_t len))
 {
-	sink = fn;
+	sink = output;
 }
 
 /* Called from the main loop and from interrupt handlers: the ring

@@ -228,10 +228,10 @@ unsigned uart_read(unsigned n, uint8_t *p, unsigned len)
 }
 
 /* Whether the other side lets this one send. */
-bool uart_is_cts_active(unsigned n)
+bool uart_is_cts_active(unsigned uart)
 {
-	struct uart *u = get(n);
-	return u && (rd(u, MSR) & MSR_CTS);
+	struct uart *port = get(uart);
+	return port && (rd(port, MSR) & MSR_CTS);
 }
 
 void uart_stop(unsigned n)
@@ -246,10 +246,11 @@ void uart_stop(unsigned n)
 	clock_disable(CM_CORE, n == 1 ? CORE_UART1 : CORE_UART2);
 }
 
-bool uart_is_idle(unsigned n)
+bool uart_is_idle(unsigned uart)
 {
-	struct uart *u = get(n);
-	return !u || ((rd(u, LSR) & (LSR_TX_EMPTY | LSR_RX)) == LSR_TX_EMPTY && u->head == u->tail);
+	struct uart *port = get(uart);
+	return !port || ((rd(port, LSR) & (LSR_TX_EMPTY | LSR_RX)) == LSR_TX_EMPTY &&
+			 port->head == port->tail);
 }
 
 void uart_hold_rx(unsigned n, bool hold)

@@ -123,12 +123,14 @@ static void apply(bool have_gauge)
 {
 	int off = !configured || no_temp || hot_or_cold() || full_off || (cable_now && !have_gauge);
 	if ((int)target.float_mv != set_float) {
-		bool ok = !update(MP2661_VREG, MP2661_VREG_MASK, mp2661_calc_vreg(target.float_mv));
-		set_float = ok ? (int)target.float_mv : -1;
+		bool done =
+			!update(MP2661_VREG, MP2661_VREG_MASK, mp2661_calc_vreg(target.float_mv));
+		set_float = done ? (int)target.float_mv : -1;
 	}
 	if (target.ichg_ma && (int)target.ichg_ma != set_ichg) {
-		bool ok = !update(MP2661_ICHG, MP2661_ICHG_MASK, mp2661_calc_ichg(target.ichg_ma));
-		set_ichg = ok ? (int)target.ichg_ma : -1;
+		bool done =
+			!update(MP2661_ICHG, MP2661_ICHG_MASK, mp2661_calc_ichg(target.ichg_ma));
+		set_ichg = done ? (int)target.ichg_ma : -1;
 	}
 	if (set_float < 0 || (target.ichg_ma && set_ichg < 0))
 		off = 1;
@@ -154,14 +156,16 @@ static void temperature(void)
 	if (board->fuel_gauge && board->fuel_gauge->host_temp)
 		board->fuel_gauge->host_temp(t);
 	if (mp2661_is_zone_due(t, last_temp, zone)) {
-		int z = mp2661_calc_zone(t, zone);
+		int next_zone = mp2661_calc_zone(t, zone);
 		last_temp = t;
-		if (z != zone) {
+		if (next_zone != zone) {
 			log_printf("charger: %s C, charging %s\n", fmt_decidegrees(t),
-				   z == MP2661_HOT || z == MP2661_COLD ? "held off" : "allowed");
-			if (mp2661_calc_zone_ma(z))
-				target.ichg_ma = mp2661_calc_zone_ma(z);
-			zone = z;
+				   next_zone == MP2661_HOT || next_zone == MP2661_COLD ?
+					   "held off" :
+					   "allowed");
+			if (mp2661_calc_zone_ma(next_zone))
+				target.ichg_ma = mp2661_calc_zone_ma(next_zone);
+			zone = next_zone;
 		}
 	}
 	if (t >= CHARGE_POWER_OFF_TEMP) {

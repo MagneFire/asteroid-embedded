@@ -259,10 +259,10 @@ void delay_us(uint32_t us);
 
 /* What is left of `ms` from `since`, at least 1: a deadline due now
  * still needs a pass. */
-static inline uint32_t ms_left(uint32_t since_t, uint32_t ms, uint32_t now)
+static inline uint32_t ms_left(uint32_t since_t, uint32_t duration_ms, uint32_t now)
 {
 	uint32_t gone = now - since_t;
-	return gone >= ms ? 1 : ms - gone;
+	return gone >= duration_ms ? 1 : duration_ms - gone;
 }
 
 void delay_ms(uint32_t ms);

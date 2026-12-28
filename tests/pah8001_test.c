@@ -43,7 +43,7 @@ bool hr_add(int32_t x)
 	return false;
 }
 
-unsigned hr_get_bpm(uint8_t *q)
+unsigned hr_get_bpm(uint8_t *quality)
 {
 	return 0;
 }

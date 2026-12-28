@@ -185,13 +185,13 @@ bool bleif_patch_ack(const uint8_t *r, uint8_t type, uint8_t step)
 	return r[0] == 0x04 && r[1] == type && r[2] == step && r[3] == 0x01 && r[4] == 0x00;
 }
 
-bool bleif_is_packet_ok(const uint8_t *p, unsigned n)
+bool bleif_is_packet_ok(const uint8_t *packet, unsigned len)
 {
-	switch (n ? p[0] : 0) {
+	switch (len ? packet[0] : 0) {
 	case 0x04:
-		return n >= 3 && 3u + p[2] == n;
+		return len >= 3 && 3u + packet[2] == len;
 	case 0x02:
-		return n >= 5 && 5u + (p[3] | p[4] << 8) == n;
+		return len >= 5 && 5u + (packet[3] | packet[4] << 8) == len;
 	default:
 		return false;
 	}

@@ -142,10 +142,10 @@ void light_start(void)
 		board->light->start();
 }
 
-void light_keep(bool on)
+void light_keep(bool powered)
 {
 	if (LIGHT(keep))
-		board->light->keep(on);
+		board->light->keep(powered);
 }
 
 int32_t light_finish(void)
@@ -290,9 +290,9 @@ bool hub_has_activity(void)
 	return HUB(get_activity);
 }
 
-bool hub_get_activity(uint32_t v[2])
+bool hub_get_activity(uint32_t activity[2])
 {
-	return HUB(get_activity) && board->hub->get_activity(v);
+	return HUB(get_activity) && board->hub->get_activity(activity);
 }
 
 bool hub_has_passive(void)
@@ -300,9 +300,9 @@ bool hub_has_passive(void)
 	return HUB(take_passive);
 }
 
-unsigned hub_take_passive(uint32_t *t, uint8_t *bpm, unsigned max)
+unsigned hub_take_passive(uint32_t *times, uint8_t *bpm, unsigned max)
 {
-	return HUB(take_passive) ? board->hub->take_passive(t, bpm, max) : 0;
+	return HUB(take_passive) ? board->hub->take_passive(times, bpm, max) : 0;
 }
 
 void hub_profile(const struct hub_profile *p)
@@ -325,9 +325,9 @@ static uint32_t tilts;
 
 bool hub_take_tilt(void)
 {
-	bool t = HUB(take_tilt) && board->hub->take_tilt();
-	tilts += t;
-	return t;
+	bool tilted = HUB(take_tilt) && board->hub->take_tilt();
+	tilts += tilted;
+	return tilted;
 }
 
 uint32_t hub_get_tilts(void)
@@ -350,9 +350,9 @@ bool hub_has_accel_asleep(void)
 	return HUB(take_accel) && !board->hub->no_accel_asleep;
 }
 
-bool hub_take_accel(int16_t v[3])
+bool hub_take_accel(int16_t accel[3])
 {
-	return HUB(take_accel) && board->hub->take_accel(v);
+	return HUB(take_accel) && board->hub->take_accel(accel);
 }
 
 int hub_get_on_wrist(void)
@@ -394,8 +394,8 @@ bool wear_is_present(void)
 
 int wear_get_on_wrist(void)
 {
-	int v = wear_started && WEAR(get_on_wrist) ? board->wear->get_on_wrist() : -1;
-	return v >= 0 ? v : hub_get_on_wrist();
+	int worn = wear_started && WEAR(get_on_wrist) ? board->wear->get_on_wrist() : -1;
+	return worn >= 0 ? worn : hub_get_on_wrist();
 }
 
 uint32_t wear_get_next_ms(void)
@@ -416,9 +416,9 @@ bool hub_has_gps(void)
 	return HUB(take_fixes);
 }
 
-unsigned hub_take_fixes(struct hub_fix *f, unsigned max)
+unsigned hub_take_fixes(struct hub_fix *fixes, unsigned max)
 {
-	return HUB(take_fixes) ? board->hub->take_fixes(f, max) : 0;
+	return HUB(take_fixes) ? board->hub->take_fixes(fixes, max) : 0;
 }
 
 bool hub_has_compass(void)
@@ -452,14 +452,14 @@ bool hub_pressure_start(void)
 	return HUB(pressure_start) && board->hub->pressure_start();
 }
 
-bool hub_take_pressure(int32_t *p)
+bool hub_take_pressure(int32_t *pressure)
 {
-	return HUB(take_pressure) && board->hub->take_pressure(p);
+	return HUB(take_pressure) && board->hub->take_pressure(pressure);
 }
 
-unsigned hub_take_climbs(struct hub_climb *c, unsigned max)
+unsigned hub_take_climbs(struct hub_climb *climbs, unsigned max)
 {
-	return HUB(take_climbs) ? board->hub->take_climbs(c, max) : 0;
+	return HUB(take_climbs) ? board->hub->take_climbs(climbs, max) : 0;
 }
 
 bool hub_is_walking(void)
@@ -523,9 +523,9 @@ bool hub_has_screen(void)
 	return HUB(own_display);
 }
 
-unsigned hub_take_heart_log(uint32_t *t, uint8_t *bpm, unsigned max)
+unsigned hub_take_heart_log(uint32_t *times, uint8_t *bpm, unsigned max)
 {
-	return HUB(take_heart_log) ? board->hub->take_heart_log(t, bpm, max) : 0;
+	return HUB(take_heart_log) ? board->hub->take_heart_log(times, bpm, max) : 0;
 }
 
 void hub_workout(bool running, uint32_t seconds, uint32_t distance_m, uint32_t kcal)
@@ -573,10 +573,10 @@ void hands_set_time(void)
 		board->hands->set_time();
 }
 
-void hands_aside(bool on)
+void hands_aside(bool aside)
 {
 	if (HANDS(aside))
-		board->hands->aside(on);
+		board->hands->aside(aside);
 }
 
 void hands_status(say_fn say)

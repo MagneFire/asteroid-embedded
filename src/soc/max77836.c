@@ -46,9 +46,9 @@ int max77836_read(uint8_t addr, uint8_t reg, uint8_t *v, unsigned n)
 	return ret;
 }
 
-static int max77836_write(uint8_t addr, uint8_t reg, uint8_t v)
+static int max77836_write(uint8_t addr, uint8_t reg, uint8_t value)
 {
-	int ret = i2c_reg_write(BUS, addr, reg, v);
+	int ret = i2c_reg_write(BUS, addr, reg, value);
 	errors += ret != 0;
 	return ret;
 }

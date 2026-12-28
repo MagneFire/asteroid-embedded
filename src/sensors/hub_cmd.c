@@ -68,12 +68,12 @@ static void cmd_hub(const char *args)
 		return;
 	}
 	if (console_parse_word(&args, "smd")) {
-		uint32_t v = !strcmp(args, "off")   ? 0 :
-			     !strcmp(args, "short") ? 2 :
-			     !strcmp(args, "long")  ? 3 :
-						      1;
-		int ret = v == 1 ? 0 : hub_option("smd", v);
-		if (v == 1)
+		uint32_t mode = !strcmp(args, "off")   ? 0 :
+				!strcmp(args, "short") ? 2 :
+				!strcmp(args, "long")  ? 3 :
+							 1;
+		int ret = mode == 1 ? 0 : hub_option("smd", mode);
+		if (mode == 1)
 			console_say("usage: hub smd off|short|long\n");
 		else
 			console_say("hub: significant motion %s: %s\n", args,
@@ -85,9 +85,10 @@ static void cmd_hub(const char *args)
 	if (console_parse_word(&args, "steps")) {
 		uint32_t mg = 0;
 		if (!strcmp(args, "lp") || !strcmp(args, "normal")) {
-			bool lp = !strcmp(args, "lp");
-			console_say("hub: steps in %s mode: %s\n", lp ? "low power" : "normal",
-				    hub_option("steps_lp", lp) ? "not on this watch" : "set");
+			bool low_power = !strcmp(args, "lp");
+			console_say(
+				"hub: steps in %s mode: %s\n", low_power ? "low power" : "normal",
+				hub_option("steps_lp", low_power) ? "not on this watch" : "set");
 			return;
 		}
 		if (!strcmp(args, "hub") || !strcmp(args, "samples")) {
@@ -118,13 +119,13 @@ static void cmd_hub(const char *args)
 		return;
 	}
 	if (console_parse_word(&args, "mask")) {
-		bool on = !strcmp(args, "on");
-		if (!on && strcmp(args, "off")) {
+		bool enable = !strcmp(args, "on");
+		if (!enable && strcmp(args, "off")) {
 			console_say("usage: hub mask on|off\n");
 			return;
 		}
-		console_say("hub: masking %s: %s\n", on ? "on" : "off",
-			    hub_option("mask", on) ? "not on this watch" : "set");
+		console_say("hub: masking %s: %s\n", enable ? "on" : "off",
+			    hub_option("mask", enable) ? "not on this watch" : "set");
 		return;
 	}
 	if (!console_parse_word(&args, "send") || !*args) {
@@ -152,13 +153,14 @@ static void cmd_m4(const char *args)
 			    hub_power_management(v));
 		return;
 	}
-	bool rd = console_parse_word(&args, "rd"), wr = !rd && console_parse_word(&args, "wr");
-	if ((!rd && !wr) || !console_parse_num(&args, 16, &bank) || bank > 255 ||
+	bool is_read = console_parse_word(&args, "rd"),
+	     is_write = !is_read && console_parse_word(&args, "wr");
+	if ((!is_read && !is_write) || !console_parse_num(&args, 16, &bank) || bank > 255 ||
 	    !console_parse_num(&args, 16, &offset) || offset > 255) {
 		console_say_usage();
 		return;
 	}
-	if (rd) {
+	if (is_read) {
 		if (!console_parse_num(&args, 16, &v) || v < 1 || v > sizeof r) {
 			console_say("m4: 1 to %u bytes\n", (unsigned)sizeof r);
 			return;

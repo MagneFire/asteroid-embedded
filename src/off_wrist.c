@@ -146,9 +146,9 @@ static uint32_t state_next_ms(const struct off_wrist *wrist, uint32_t now, uint3
 			     wrist->state == OFF_WRIST_IDLE ? deep_ms : idle_after(wrist, idle_ms),
 			     now);
 	if (wrist->state == OFF_WRIST_ACTIVE && wrist->sensor_worn == 0) {
-		uint32_t hw = left(wrist->hw_t, OFF_WRIST_HW_MS, now);
-		if (hw < next)
-			next = hw;
+		uint32_t hw_ms = left(wrist->hw_t, OFF_WRIST_HW_MS, now);
+		if (hw_ms < next)
+			next = hw_ms;
 	}
 	return next;
 }
@@ -299,30 +299,30 @@ static bool periodic(const struct off_wrist_probe *probe)
 		       probe->sparse || probe->idle_ms < OFF_WRIST_EARLY_MS;
 }
 
-bool off_wrist_probe_is_due(const struct off_wrist_probe *p, uint32_t now)
+bool off_wrist_probe_is_due(const struct off_wrist_probe *probe, uint32_t now)
 {
-	if (!p->allowed)
+	if (!probe->allowed)
 		return false;
-	if (p->state == OFF_WRIST_DEEP)
+	if (probe->state == OFF_WRIST_DEEP)
 		return false;
-	if (p->state == OFF_WRIST_ACTIVE && p->ambient)
-		return p->minute != p->last_minute;
-	uint32_t gone = now - p->last_t;
-	return (p->next_state_ms <= OFF_WRIST_CONFIRM_MS && gone >= OFF_WRIST_RECENT_MS) ||
-	       (periodic(p) && gone >= OFF_WRIST_PROBE_MS);
+	if (probe->state == OFF_WRIST_ACTIVE && probe->ambient)
+		return probe->minute != probe->last_minute;
+	uint32_t gone = now - probe->last_t;
+	return (probe->next_state_ms <= OFF_WRIST_CONFIRM_MS && gone >= OFF_WRIST_RECENT_MS) ||
+	       (periodic(probe) && gone >= OFF_WRIST_PROBE_MS);
 }
 
-uint32_t off_wrist_probe_get_next_ms(const struct off_wrist_probe *p, uint32_t now)
+uint32_t off_wrist_probe_get_next_ms(const struct off_wrist_probe *probe, uint32_t now)
 {
-	if (!p->allowed || off_wrist_probe_is_due(p, now))
-		return p->allowed ? 1 : UINT32_MAX;
-	if (p->state == OFF_WRIST_DEEP || (p->state == OFF_WRIST_ACTIVE && p->ambient))
+	if (!probe->allowed || off_wrist_probe_is_due(probe, now))
+		return probe->allowed ? 1 : UINT32_MAX;
+	if (probe->state == OFF_WRIST_DEEP || (probe->state == OFF_WRIST_ACTIVE && probe->ambient))
 		return UINT32_MAX;
 	uint32_t next = UINT32_MAX;
-	if (p->next_state_ms != UINT32_MAX && p->next_state_ms > OFF_WRIST_CONFIRM_MS)
-		next = p->next_state_ms - OFF_WRIST_CONFIRM_MS;
-	if (periodic(p)) {
-		uint32_t period = ms_left(p->last_t, OFF_WRIST_PROBE_MS, now);
+	if (probe->next_state_ms != UINT32_MAX && probe->next_state_ms > OFF_WRIST_CONFIRM_MS)
+		next = probe->next_state_ms - OFF_WRIST_CONFIRM_MS;
+	if (periodic(probe)) {
+		uint32_t period = ms_left(probe->last_t, OFF_WRIST_PROBE_MS, now);
 		if (period < next)
 			next = period;
 	}

@@ -84,12 +84,12 @@ bool hub_has_activity(void)
 	return measures;
 }
 
-bool hub_get_activity(uint32_t v[2])
+bool hub_get_activity(uint32_t activity[2])
 {
 	if (!measured_now)
 		return false;
-	v[0] = fake_measured[0];
-	v[1] = fake_measured[1];
+	activity[0] = fake_measured[0];
+	activity[1] = fake_measured[1];
 	return true;
 }
 
@@ -203,8 +203,9 @@ int main(void)
 
 	/* Worked out from the steps: 180 cm, 80 kg. */
 	at(today + 1, 3000, count + 1095);
-	struct activity a = steps_get_activity_today();
-	CHECK(a.steps == 1000 && a.distance_m == 747 && a.kcal == 29);
+	struct activity day_activity = steps_get_activity_today();
+	CHECK(day_activity.steps == 1000 && day_activity.distance_m == 747 &&
+	      day_activity.kcal == 29);
 	CHECK(profile.age == 41 && profile.male && profile.height_cm == 180 &&
 	      profile.weight_kg == 80);
 
@@ -217,8 +218,8 @@ int main(void)
 	fake_measured[0] = 300;
 	fake_measured[1] = 20;
 	CHECK(steps_poll());
-	a = steps_calc_since(&from);
-	CHECK(a.distance_m == 300 && a.kcal == 12);
+	day_activity = steps_calc_since(&from);
+	CHECK(day_activity.distance_m == 300 && day_activity.kcal == 12);
 	CHECK(steps_get_activity_today().distance_m == 300);
 	fake_measured[0] = 500;
 	CHECK(steps_poll());
@@ -232,8 +233,8 @@ int main(void)
 	      steps_get_activity_today().kcal == 20);
 	fake_measured[0] = 50;
 	at(today + 2, 10, 5);
-	a = steps_get_activity_today();
-	CHECK(a.steps == 0 && a.distance_m == 0 && a.kcal == 0);
+	day_activity = steps_get_activity_today();
+	CHECK(day_activity.steps == 0 && day_activity.distance_m == 0 && day_activity.kcal == 0);
 	CHECK(steps_calc_since(&from).distance_m == 550);
 
 	/* What the first version saved: the steps alone. */
@@ -366,14 +367,17 @@ int main(void)
 	at(r, 100, 0);
 	for (uint32_t i = 1; i <= 100; i++)
 		at(r, 100 + i, i * 2);
-	a = steps_get_activity_today();
-	CHECK(a.steps == 200 && a.run_m == 0 && a.kcal == fitness_calc_kcal(a.distance_m, 80));
+	day_activity = steps_get_activity_today();
+	CHECK(day_activity.steps == 200 && day_activity.run_m == 0 &&
+	      day_activity.kcal == fitness_calc_kcal(day_activity.distance_m, 80));
 	for (uint32_t i = 1; i <= 100; i++)
 		at(r, 200 + i, 200 + i * 3);
-	a = steps_get_activity_today();
-	CHECK(a.steps == 500 && a.run_m >= 200 && a.run_m <= a.distance_m - 149);
-	CHECK(a.kcal == fitness_calc_kcal(a.distance_m + a.run_m, 80));
-	uint32_t run_so_far = a.run_m;
+	day_activity = steps_get_activity_today();
+	CHECK(day_activity.steps == 500 && day_activity.run_m >= 200 &&
+	      day_activity.run_m <= day_activity.distance_m - 149);
+	CHECK(day_activity.kcal ==
+	      fitness_calc_kcal(day_activity.distance_m + day_activity.run_m, 80));
+	uint32_t run_so_far = day_activity.run_m;
 	steps_save();
 	steps_init();
 	CHECK(steps_get_activity_today().run_m == run_so_far);

@@ -112,7 +112,7 @@ VOID_STUB(adreno_paint_sync, (void))
 VOID_STUB(adreno_paint_end, (void))
 VOID_STUB(adreno_paint_wait, (void))
 VOID_STUB(adreno_paint_log, (void))
-BOOL_STUB(adreno_paint_get_bounds, (const uint32_t *layer, struct paint_bounds *b))
+BOOL_STUB(adreno_paint_get_bounds, (const uint32_t *layer, struct paint_bounds *bounds))
 
 static void check(bool ok, const char *what)
 {

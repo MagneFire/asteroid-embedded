@@ -11,11 +11,11 @@ static int word(const struct bq27421_io *io, uint8_t reg, uint16_t *v)
 }
 
 /* A Control subcommand's answer. */
-static int bq27421_control(const struct bq27421_io *io, uint16_t sub, uint16_t *out)
+static int bq27421_control(const struct bq27421_io *bus_io, uint16_t sub, uint16_t *out)
 {
 	uint8_t b[2] = { (uint8_t)sub, (uint8_t)(sub >> 8) };
-	int ret = io->write(BQ27421_CONTROL, b, 2);
-	return ret ? ret : word(io, BQ27421_CONTROL, out);
+	int ret = bus_io->write(BQ27421_CONTROL, b, 2);
+	return ret ? ret : word(bus_io, BQ27421_CONTROL, out);
 }
 
 int bq27421_probe(const struct bq27421_io *io, uint16_t *type, uint16_t *status)

@@ -262,7 +262,7 @@ void paint_log(void)
 		adreno_paint_log();
 }
 
-bool paint_get_bounds(const uint32_t *layer, struct paint_bounds *b)
+bool paint_get_bounds(const uint32_t *layer, struct paint_bounds *bounds)
 {
-	return !cpu && adreno_paint_get_bounds(layer, b);
+	return !cpu && adreno_paint_get_bounds(layer, bounds);
 }

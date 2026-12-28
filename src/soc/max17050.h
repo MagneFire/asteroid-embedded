@@ -125,7 +125,7 @@ uint16_t max17050_calc_dqacc(uint16_t fullcap);
 uint32_t max17050_calc_percent(uint16_t repsoc);
 /* Rounded from 1 % up, as the MAX17055's vendor shows it. */
 uint32_t max17055_calc_percent(uint16_t repsoc);
-bool max17055_is_devname(uint16_t id);
+bool max17055_is_devname(uint16_t devname);
 /* The QRTable00 and 10 for the cell's temperature, NULL for the model's
  * normal ones. */
 const uint16_t *max17055_cold_qrtbl(const struct max17055_model *model, int decidegrees);

@@ -94,49 +94,52 @@ void auto_brightness_add(struct auto_brightness *a, int32_t lux, uint32_t now)
 	a->have_lux = true;
 }
 
-int auto_brightness_update_percent(struct auto_brightness *a, int setting)
+int auto_brightness_update_percent(struct auto_brightness *state, int setting)
 {
-	if (!a->have_lux)
+	if (!state->have_lux)
 		return setting;
 	int profile = ((setting - 1) * (PROFILES - 1) + 49) / 99;
 	profile = profile < 0 ? 0 : profile >= PROFILES ? PROFILES - 1 : profile;
-	const struct lux_hysteresis *h = a->hysteresis;
-	if (a->have_level && a->profile == profile && !(h && a->fresh && a->n_samples)) {
-		int out = a->lux > a->lux_high ? 1 : a->lux < a->lux_low ? -1 : 0;
+	const struct lux_hysteresis *h = state->hysteresis;
+	if (state->have_level && state->profile == profile &&
+	    !(h && state->fresh && state->n_samples)) {
+		int out = state->lux > state->lux_high ? 1 : state->lux < state->lux_low ? -1 : 0;
 		if (!out) {
-			a->out = 0;
-			return a->level;
+			state->out = 0;
+			return state->level;
 		}
 		if (h) {
-			if (out != a->out) {
-				a->out = out;
-				a->out_t = a->now;
+			if (out != state->out) {
+				state->out = out;
+				state->out_t = state->now;
 			}
-			if (a->now - a->out_t < (out > 0 ? h->brighten_ms : h->darken_ms))
-				return a->level;
+			if (state->now - state->out_t < (out > 0 ? h->brighten_ms : h->darken_ms))
+				return state->level;
 		}
 	}
 	int step = 0;
-	while (step < STEPS && a->lux >= limits[profile][step])
+	while (step < STEPS && state->lux >= limits[profile][step])
 		step++;
 	int32_t below2 = limit(profile, step - 2), below = limit(profile, step - 1),
 		above = limit(profile, step);
-	a->have_level = true;
-	a->profile = profile;
-	const uint8_t (*curve)[STEPS] = a->levels ? a->levels : levels;
-	a->level = step < STEPS ? curve[profile][step] : 100;
+	state->have_level = true;
+	state->profile = profile;
+	const uint8_t (*curve)[STEPS] = state->levels ? state->levels : levels;
+	state->level = step < STEPS ? curve[profile][step] : 100;
 	if (h) {
 		int band = 0;
-		while (band < LUX_HYSTERESIS_BANDS - 1 && a->lux >= h->lux[band])
+		while (band < LUX_HYSTERESIS_BANDS - 1 && state->lux >= h->lux[band])
 			band++;
-		a->lux_low = a->lux - (int32_t)((int64_t)a->lux * h->darken[band] / 1000);
-		a->lux_high = a->lux + (int32_t)((int64_t)a->lux * h->brighten[band] / 1000);
-		a->out = 0;
-		if (a->n_samples)
-			a->fresh = false;
-		return a->level;
+		state->lux_low =
+			state->lux - (int32_t)((int64_t)state->lux * h->darken[band] / 1000);
+		state->lux_high =
+			state->lux + (int32_t)((int64_t)state->lux * h->brighten[band] / 1000);
+		state->out = 0;
+		if (state->n_samples)
+			state->fresh = false;
+		return state->level;
 	}
-	a->lux_low = below - min32(below - below2, above - below) / 10;
-	a->lux_high = above;
-	return a->level;
+	state->lux_low = below - min32(below - below2, above - below) / 10;
+	state->lux_high = above;
+	return state->level;
 }

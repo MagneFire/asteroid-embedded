@@ -130,7 +130,7 @@ int compass_overflow(struct compass *c)
 	return -1;
 }
 
-unsigned compass_count_bins(const struct compass *c)
+unsigned compass_count_bins(const struct compass *compass)
 {
 	return 0;
 }

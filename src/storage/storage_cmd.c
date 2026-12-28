@@ -40,39 +40,42 @@ static uint32_t bits(const uint32_t *r, unsigned start, unsigned len)
 static void cmd_emmc(const char *args)
 {
 	int ret = emmc_init(strcmp(args, "safe") != 0);
-	const struct emmc_info *c = emmc_get_card();
-	console_say("host: mci %08lx caps %08lx, %u-bit, %lu Hz%s\n", c->mci_version, c->caps,
-		    c->bus_width, c->clock_hz, c->high_speed ? ", HS" : "");
+	const struct emmc_info *card = emmc_get_card();
+	console_say("host: mci %08lx caps %08lx, %u-bit, %lu Hz%s\n", card->mci_version, card->caps,
+		    card->bus_width, card->clock_hz, card->high_speed ? ", HS" : "");
 	if (ret) {
 		console_say("init failed: %d (log has details)\n", ret);
 		return;
 	}
 	char pnm[7];
 	for (int i = 0; i < 6; i++)
-		pnm[i] = (char)bits(c->cid, 96 - i * 8, 8);
+		pnm[i] = (char)bits(card->cid, 96 - i * 8, 8);
 	pnm[6] = 0;
-	const uint8_t *e = c->ext_csd;
+	const uint8_t *ext_csd = card->ext_csd;
 	console_say("cid: mid %02lx oid %02lx name %s rev %lu.%lu serial %08lx date %lu/%lu\n",
-		    bits(c->cid, 120, 8), bits(c->cid, 104, 8), pnm, bits(c->cid, 52, 4),
-		    bits(c->cid, 48, 4), bits(c->cid, 16, 32), bits(c->cid, 12, 4),
-		    bits(c->cid, 8, 4));
-	console_say("csd: structure %lu spec %lu tran_speed %02lx\n", bits(c->csd, 126, 2),
-		    bits(c->csd, 122, 4), bits(c->csd, 96, 8));
-	console_say("ocr %08lx, %lu sectors = %lu MiB\n", c->ocr, c->sectors, c->sectors / 2048);
+		    bits(card->cid, 120, 8), bits(card->cid, 104, 8), pnm, bits(card->cid, 52, 4),
+		    bits(card->cid, 48, 4), bits(card->cid, 16, 32), bits(card->cid, 12, 4),
+		    bits(card->cid, 8, 4));
+	console_say("csd: structure %lu spec %lu tran_speed %02lx\n", bits(card->csd, 126, 2),
+		    bits(card->csd, 122, 4), bits(card->csd, 96, 8));
+	console_say("ocr %08lx, %lu sectors = %lu MiB\n", card->ocr, card->sectors,
+		    card->sectors / 2048);
 	console_say("ext_csd: rev %u card_type %02x hs_timing %u bus_width %u part_config %02x\n",
-		    e[192], e[196], e[185], e[183], e[179]);
+		    ext_csd[192], ext_csd[196], ext_csd[185], ext_csd[183], ext_csd[179]);
 	console_say(
 		"ext_csd: boot %u x 128 KiB, rpmb %u x 128 KiB, rst_n %u, wr_rel %02x/%02x, erase_grp_def %u\n",
-		e[226], e[168], e[162], e[166], e[167], e[175]);
-	console_say("ext_csd: pre_eol %u life %u/%u, fw %02x%02x%02x%02x%02x%02x%02x%02x\n", e[267],
-		    e[268], e[269], e[254], e[255], e[256], e[257], e[258], e[259], e[260], e[261]);
+		ext_csd[226], ext_csd[168], ext_csd[162], ext_csd[166], ext_csd[167], ext_csd[175]);
+	console_say("ext_csd: pre_eol %u life %u/%u, fw %02x%02x%02x%02x%02x%02x%02x%02x\n",
+		    ext_csd[267], ext_csd[268], ext_csd[269], ext_csd[254], ext_csd[255],
+		    ext_csd[256], ext_csd[257], ext_csd[258], ext_csd[259], ext_csd[260],
+		    ext_csd[261]);
 }
 
 static bool storage_ready(void)
 {
-	const struct emmc_info *c = emmc_get_card();
+	const struct emmc_info *card = emmc_get_card();
 	int ret = 0;
-	if (!c->ready && (ret = emmc_init(true))) {
+	if (!card->ready && (ret = emmc_init(true))) {
 		console_say("emmc init failed: %d\n", ret);
 		return false;
 	}
@@ -198,18 +201,19 @@ static void cmd_fs(const char *args)
 		console_say("storage not mounted (see log)\n");
 		return;
 	}
-	struct ext4 *v[2] = { storage_get_userdata(), storage_get_rootfs() };
+	struct ext4 *volumes[2] = { storage_get_userdata(), storage_get_rootfs() };
 	for (int i = 0; i < 2; i++) {
-		if (i && v[1] == v[0])
+		if (i && volumes[1] == volumes[0])
 			break;
-		struct ext4 *fs = v[i];
+		struct ext4 *volume = volumes[i];
 		console_say(
 			"%s: label '%s' bs %lu blocks %lu inodes %lu isize %lu desc %lu state %04x\n",
-			fs->name, fs->label, fs->block_size, (uint32_t)fs->blocks, fs->inodes,
-			fs->inode_size, fs->desc_size, fs->state);
+			volume->name, volume->label, volume->block_size, (uint32_t)volume->blocks,
+			volume->inodes, volume->inode_size, volume->desc_size, volume->state);
 		console_say("  compat %08lx incompat %08lx ro_compat %08lx mount_opts %08lx%s\n",
-			    fs->compat, fs->incompat, fs->ro_compat, fs->default_mount_opts,
-			    (fs->incompat & EXT4_INCOMPAT_RECOVER) ? " NEEDS RECOVERY" : "");
+			    volume->compat, volume->incompat, volume->ro_compat,
+			    volume->default_mount_opts,
+			    (volume->incompat & EXT4_INCOMPAT_RECOVER) ? " NEEDS RECOVERY" : "");
 	}
 	console_say("AsteroidOS root: %s\n", storage_get_rootfs_where());
 }
@@ -218,17 +222,17 @@ static void cmd_fs(const char *args)
 static void cmd_store(const char *args)
 {
 	int ret = store_open();
-	const struct store_info *s = store_get_info();
+	const struct store_info *store = store_get_info();
 	if (ret) {
-		console_say("no store (%s): %s\n", s->part ? s->part : "-",
-			    s->why ? s->why : "storage not mounted");
+		console_say("no store (%s): %s\n", store->part ? store->part : "-",
+			    store->why ? store->why : "storage not mounted");
 		return;
 	}
-	console_say("%lu bytes in %s, %s%s\n", s->size, s->part ? s->part : "-",
-		    s->writable ? "writable" : "read-only: ", s->why ? s->why : "");
-	for (unsigned i = 0; i < s->nsegs; i++)
-		console_say("  offset %7lu: lba %8lu + %lu\n", s->segs[i].off, s->segs[i].lba,
-			    s->segs[i].count);
+	console_say("%lu bytes in %s, %s%s\n", store->size, store->part ? store->part : "-",
+		    store->writable ? "writable" : "read-only: ", store->why ? store->why : "");
+	for (unsigned i = 0; i < store->nsegs; i++)
+		console_say("  offset %7lu: lba %8lu + %lu\n", store->segs[i].off,
+			    store->segs[i].lba, store->segs[i].count);
 }
 
 #ifndef SOC_NO_EMMC

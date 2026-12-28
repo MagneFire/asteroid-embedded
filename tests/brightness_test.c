@@ -31,9 +31,9 @@ static void tilt_light(void)
 	CHECK(none.dbv && !none.red);
 	struct tilt_light prev = brightness_calc_tilt_light(0, TILT_LIGHT_WHITE);
 	for (int32_t lux = 1; lux < 2000; lux++) {
-		struct tilt_light b = brightness_calc_tilt_light(lux, TILT_LIGHT_WHITE);
-		CHECK(!b.dbv || b.dbv * b.pixel >= prev.dbv * prev.pixel);
-		prev = b;
+		struct tilt_light light = brightness_calc_tilt_light(lux, TILT_LIGHT_WHITE);
+		CHECK(!light.dbv || light.dbv * light.pixel >= prev.dbv * prev.pixel);
+		prev = light;
 	}
 }
 

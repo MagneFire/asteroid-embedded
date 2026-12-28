@@ -92,21 +92,21 @@ int swd_read_block(const struct swd_link *l, uint32_t addr, uint32_t *buf, uint3
 	return 0;
 }
 
-static int swd_write_block(const struct swd_link *l, uint32_t addr, const uint32_t *buf,
+static int swd_write_block(const struct swd_link *link, uint32_t addr, const uint32_t *buf,
 			   uint32_t words)
 {
-	if (l->write_block && !l->write_block(l->ctx, addr, buf, 4 * words))
+	if (link->write_block && !link->write_block(link->ctx, addr, buf, 4 * words))
 		return 0;
 	for (uint32_t i = 0; i < words; i++)
-		if (swd_write(l, addr + 4 * i, buf[i]))
+		if (swd_write(link, addr + 4 * i, buf[i]))
 			return SWD_ERR_LINK;
 	return 0;
 }
 
-bool swd_is_halted(const struct swd_link *l)
+bool swd_is_halted(const struct swd_link *link)
 {
 	uint32_t v;
-	return !swd_read(l, DHCSR, &v) && (v & S_HALT);
+	return !swd_read(link, DHCSR, &v) && (v & S_HALT);
 }
 
 /* A failed read ends the wait at once: each one may already have
@@ -192,11 +192,11 @@ int swd_reg_read(const struct swd_link *l, unsigned reg, uint32_t *val)
 	return swd_read(l, DCRDR, val);
 }
 
-static int swd_reg_write(const struct swd_link *l, unsigned reg, uint32_t val)
+static int swd_reg_write(const struct swd_link *link, unsigned reg, uint32_t val)
 {
-	if (swd_write(l, DCRDR, val) || swd_write(l, DCRSR, reg | REGWNR))
+	if (swd_write(link, DCRDR, val) || swd_write(link, DCRSR, reg | REGWNR))
 		return SWD_ERR_LINK;
-	return reg_ready(l);
+	return reg_ready(link);
 }
 
 static int vector_catch(const struct swd_link *l, uint32_t set, uint32_t clear)
@@ -525,13 +525,14 @@ int swd_flash_step(struct swd_flash *f)
 	return r ? flash_failed(f, r) : 1;
 }
 
-uint32_t swd_flash_get_done(const struct swd_flash *f)
+uint32_t swd_flash_get_done(const struct swd_flash *flash)
 {
-	if (f->phase == SWD_FLASH_DONE)
-		return f->size;
-	if (f->off < SWD_FLASH_PAGE)
+	if (flash->phase == SWD_FLASH_DONE)
+		return flash->size;
+	if (flash->off < SWD_FLASH_PAGE)
 		return 0;
-	return f->off - SWD_FLASH_PAGE < f->size ? f->off - SWD_FLASH_PAGE : f->size;
+	return flash->off - SWD_FLASH_PAGE < flash->size ? flash->off - SWD_FLASH_PAGE :
+							   flash->size;
 }
 
 int swd_flash_finish(struct swd_flash *f)

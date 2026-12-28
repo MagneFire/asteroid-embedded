@@ -225,20 +225,21 @@ void cpu_idle_stats(uint32_t *collapses, uint32_t *cluster_collapses, uint32_t *
 static void map_ramoops(void)
 {
 	char path[512];
-	int fd = open(sim_get_state_path("ramoops.bin", path, sizeof path),
-		      O_RDWR | O_CREAT | O_CLOEXEC, 0644);
-	if (fd >= 0 && ftruncate(fd, RAMOOPS_SIZE) == 0) {
-		void *p = mmap(NULL, RAMOOPS_SIZE, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
-		if (p != MAP_FAILED)
-			sim_ramoops = p;
+	int state_fd = open(sim_get_state_path("ramoops.bin", path, sizeof path),
+			    O_RDWR | O_CREAT | O_CLOEXEC, 0644);
+	if (state_fd >= 0 && ftruncate(state_fd, RAMOOPS_SIZE) == 0) {
+		void *mapped =
+			mmap(NULL, RAMOOPS_SIZE, PROT_READ | PROT_WRITE, MAP_SHARED, state_fd, 0);
+		if (mapped != MAP_FAILED)
+			sim_ramoops = mapped;
 	}
-	if (fd >= 0)
-		close(fd);
+	if (state_fd >= 0)
+		close(state_fd);
 }
 
-const char *sim_get_state_path(const char *name, char *buf, unsigned n)
+const char *sim_get_state_path(const char *name, char *buf, unsigned size)
 {
-	snprintf(buf, n, "%s/%s", sim.state, name);
+	snprintf(buf, size, "%s/%s", sim.state, name);
 	return buf;
 }
 

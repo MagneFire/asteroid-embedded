@@ -53,9 +53,9 @@ void gpio_irq_ack(unsigned n)
 		latched = false;
 }
 
-bool gpio_is_irq_latched(unsigned n)
+bool gpio_is_irq_latched(unsigned gpio)
 {
-	return n == PAD_SWDCK && latched;
+	return gpio == PAD_SWDCK && latched;
 }
 
 /* A clock edge: latched always, an interrupt only while enabled. */

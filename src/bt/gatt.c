@@ -51,8 +51,8 @@ static unsigned shot_value_len;
 
 static uint8_t battery_percent(void)
 {
-	uint32_t p = batt_get_percent();
-	return (uint8_t)(p > 100 ? 100 : p);
+	uint32_t percent = batt_get_percent();
+	return (uint8_t)(percent > 100 ? 100 : percent);
 }
 
 static void log_payload(const char *what, const uint8_t *p, unsigned n)
@@ -89,9 +89,11 @@ static int access(uint16_t conn, uint16_t attr, struct ble_gatt_access_ctxt *ctx
 	uint16_t id = (uint16_t)(uintptr_t)arg;
 	if (ctxt->op == BLE_GATT_ACCESS_OP_READ_CHR) {
 		if (id == CHR_BATTERY_LEVEL) {
-			uint8_t v = battery_percent();
-			battery_sent = v;
-			return os_mbuf_append(ctxt->om, &v, 1) ? BLE_ATT_ERR_INSUFFICIENT_RES : 0;
+			uint8_t percent = battery_percent();
+			battery_sent = percent;
+			return os_mbuf_append(ctxt->om, &percent, 1) ?
+				       BLE_ATT_ERR_INSUFFICIENT_RES :
+				       0;
 		}
 		if (id == CHR_SCREENSHOT_DATA)
 			return os_mbuf_append(ctxt->om, shot_value, shot_value_len) ?
@@ -211,9 +213,9 @@ int bt_gatt_init(void)
 
 void bt_gatt_battery_check(void)
 {
-	uint8_t v = battery_percent();
-	if (v != battery_sent) {
-		battery_sent = v;
+	uint8_t percent = battery_percent();
+	if (percent != battery_sent) {
+		battery_sent = percent;
 		ble_gatts_chr_updated(h_battery);
 	}
 }

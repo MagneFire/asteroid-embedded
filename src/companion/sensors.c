@@ -411,13 +411,13 @@ bool sns_pressure_start(void)
 	return true;
 }
 
-bool sns_take_pressure(int32_t *p)
+bool sns_take_pressure(int32_t *pressure)
 {
 	baro_poll();
 	if (!baro_new)
 		return false;
 	baro_new = false;
-	*p = baro_p;
+	*pressure = baro_p;
 	return true;
 }
 
@@ -627,22 +627,22 @@ static void sample_steps(uint32_t now)
 	if ((!kept.subs[COUNTER].on && !kept.subs[DETECTOR].on) || (int32_t)(now - steps_t) < 0)
 		return;
 	steps_t = now + STEPS_MS;
-	uint32_t s = hub_get_steps();
-	if (s == HUB_NONE)
+	uint32_t steps = hub_get_steps();
+	if (steps == HUB_NONE)
 		return;
 	bool lost = false;
-	if (last_steps == HUB_NONE || s < last_steps) {
+	if (last_steps == HUB_NONE || steps < last_steps) {
 		if (kept.subs[COUNTER].on)
-			lost = !push_value(PROTO_SNS_STEP_COUNTER, (float)s);
-	} else if (s > last_steps) {
+			lost = !push_value(PROTO_SNS_STEP_COUNTER, (float)steps);
+	} else if (steps > last_steps) {
 		if (kept.subs[COUNTER].on)
-			lost = !push_value(PROTO_SNS_STEP_COUNTER, (float)s);
+			lost = !push_value(PROTO_SNS_STEP_COUNTER, (float)steps);
 		for (uint32_t k = 0;
-		     kept.subs[DETECTOR].on && k < s - last_steps && k < DETECTOR_MAX; k++)
+		     kept.subs[DETECTOR].on && k < steps - last_steps && k < DETECTOR_MAX; k++)
 			push_value(PROTO_SNS_STEP_DETECTOR, 1.0f);
 	}
 	/* A count that did not go out goes again at the next sample. */
-	last_steps = lost ? HUB_NONE : s;
+	last_steps = lost ? HUB_NONE : steps;
 }
 
 /* Each new reading goes out as it comes, with the quality of its
@@ -684,9 +684,9 @@ void sns_pass(void)
 	sample_steps(now);
 	sample_heart(now);
 	/* Raises close together go as one. */
-	uint32_t t = hub_get_tilts();
-	if (t != seen_tilts) {
-		seen_tilts = t;
+	uint32_t tilts = hub_get_tilts();
+	if (tilts != seen_tilts) {
+		seen_tilts = tilts;
 		tilt_owed = kept.subs[TILT].on;
 	}
 	if (tilt_owed && push_value(PROTO_SNS_WRIST_TILT, 1.0f))

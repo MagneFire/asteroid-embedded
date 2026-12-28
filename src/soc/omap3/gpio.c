@@ -64,13 +64,13 @@ void gpio_set(unsigned n, unsigned v)
 
 /* Output enable (bit 0, set for an output), the output latch (1) and
  * the level at the pin (2). */
-uint32_t gpio_read_raw_config(unsigned n)
+uint32_t gpio_read_raw_config(unsigned gpio)
 {
-	if (n >= GPIO_COUNT)
+	if (gpio >= GPIO_COUNT)
 		return 0;
-	uint32_t out = !(readl(BANK(n) + GPIO_OE) & PIN(n)),
-		 latch = !!(readl(BANK(n) + GPIO_DATAOUT) & PIN(n));
-	uint32_t level = !!(readl(BANK(n) + GPIO_DATAIN) & PIN(n));
+	uint32_t out = !(readl(BANK(gpio) + GPIO_OE) & PIN(gpio)),
+		 latch = !!(readl(BANK(gpio) + GPIO_DATAOUT) & PIN(gpio));
+	uint32_t level = !!(readl(BANK(gpio) + GPIO_DATAIN) & PIN(gpio));
 	return out | latch << 1 | level << 2;
 }
 

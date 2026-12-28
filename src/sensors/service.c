@@ -52,9 +52,9 @@ bool sensors_want(enum sensor s, enum sensor_user u, bool on)
 	return apply(s, time_ms());
 }
 
-bool sensors_is_wanted_by(enum sensor s, enum sensor_user u)
+bool sensors_is_wanted_by(enum sensor sensor, enum sensor_user user)
 {
-	return wants_has_user(&wants, s, u);
+	return wants_has_user(&wants, sensor, user);
 }
 
 void sensors_retry(uint32_t now)

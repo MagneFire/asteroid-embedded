@@ -116,12 +116,12 @@ void clockapps_init(const struct app_caps *caps)
 void clockapps_show_alarms(void)
 {
 	struct ui_alarm list[ALARMS];
-	unsigned n = alarm_get_count();
-	for (unsigned i = 0; i < n; i++) {
+	unsigned count = alarm_get_count();
+	for (unsigned i = 0; i < count; i++) {
 		const struct alarm *a = alarm_get(i);
 		list[i] = (struct ui_alarm){ a->hour, a->minute, a->days, a->on };
 	}
-	ui_set_alarms(list, n);
+	ui_set_alarms(list, count);
 }
 
 /* A change from the alarm app: an alarm edited or deleted. */
@@ -270,14 +270,15 @@ void clockapps_refresh(uint32_t now)
 {
 	if (!have_ui)
 		return;
-	uint32_t set, t = clockapps_get_timer_ms(now, &set), sw = clockapps_get_stopwatch_ms(now);
-	if (t / 100 != shown_timer) {
-		shown_timer = t / 100;
-		ui_set_timer(t, timer_set, timer_end);
+	uint32_t set, timer_ms = clockapps_get_timer_ms(now, &set),
+		      stopwatch_ms = clockapps_get_stopwatch_ms(now);
+	if (timer_ms / 100 != shown_timer) {
+		shown_timer = timer_ms / 100;
+		ui_set_timer(timer_ms, timer_set, timer_end);
 	}
-	if (sw / 100 != shown_sw) {
-		shown_sw = sw / 100;
-		ui_set_stopwatch(sw, sw_running);
+	if (stopwatch_ms / 100 != shown_sw) {
+		shown_sw = stopwatch_ms / 100;
+		ui_set_stopwatch(stopwatch_ms, sw_running);
 	}
 }
 

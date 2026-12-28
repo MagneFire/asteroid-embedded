@@ -158,17 +158,17 @@ static void run(uint32_t ms)
 {
 	uint32_t end = time_ms() + ms;
 	while ((int32_t)(end - time_ms()) > 0) {
-		uint32_t t0 = time_ms(), next = touch_mms128s.get_next_ms();
+		uint32_t start_t = time_ms(), next = touch_mms128s.get_next_ms();
 		struct touch t;
 		if (next == UINT32_MAX)
 			return;
 		us += next * 1000;
-		t0 = time_ms();
+		start_t = time_ms();
 		while (touch_mms128s.poll(&t)) {
 			last = t;
 			touches++;
 		}
-		CHECK(time_ms() - t0 < 50);
+		CHECK(time_ms() - start_t < 50);
 	}
 }
 

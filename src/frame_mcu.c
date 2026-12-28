@@ -70,17 +70,18 @@ void frame_draw(uint32_t now)
 		ui_tick();
 		uint32_t t0 = time_us();
 		bool modal = ui_is_modal();
-		struct backdrop b = { .screen = stack_get_screen(),
-				      .modal = modal,
-				      .popup = modal && ui_has_popup(),
-				      .edges = stack_get_edges(),
-				      .pending = stack_is_waiting(),
-				      .colors = have_colors && stack_get_panel() == UI_PANEL_APP ?
-							&app_colors :
-							NULL };
-		b.page = stack_get_page(&b.pages, &b.next);
+		struct backdrop backdrop = { .screen = stack_get_screen(),
+					     .modal = modal,
+					     .popup = modal && ui_has_popup(),
+					     .edges = stack_get_edges(),
+					     .pending = stack_is_waiting(),
+					     .colors = have_colors && stack_get_panel() ==
+									       UI_PANEL_APP ?
+							       &app_colors :
+							       NULL };
+		backdrop.page = stack_get_page(&backdrop.pages, &backdrop.next);
 		bool fast = burst_draw_begin();
-		drawn = flatmesh_mcu_draw(modal ? UI_PANEL_OVERLAY : stack_get_panel(), &b,
+		drawn = flatmesh_mcu_draw(modal ? UI_PANEL_OVERLAY : stack_get_panel(), &backdrop,
 					  display_take_lost());
 		uint32_t us = time_us() - t0;
 		if (drawn) {

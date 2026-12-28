@@ -40,5 +40,5 @@ uint8_t brightness_calc_aod_level(int awake_percent, unsigned percent);
 uint8_t brightness_calc_aod_code(const struct lux_curve *curve, int32_t lux, uint8_t fixed);
 /* lux is -1 without a reading. */
 struct tilt_light brightness_calc_tilt_light(int32_t lux, int color);
-int brightness_calc_fade(int from, int to, uint32_t gone, uint32_t fade_ms);
+int brightness_calc_fade(int from, int target, uint32_t gone, uint32_t fade_ms);
 #endif

@@ -289,10 +289,10 @@ static int rpm_regulator_sleep_disable(uint32_t type, uint32_t regulator)
 #define RPM_KEY_LSMD 0x646d736cu
 #define RPM_KEY_UV   0x00007675u
 
-static int rpm_clock_rate(uint32_t type, uint32_t id, uint32_t khz)
+static int rpm_clock_rate(uint32_t type, uint32_t clock, uint32_t khz)
 {
 	uint32_t kvp[6] = { RPM_KEY_SWEN, 4, 1, RPM_KEY_KHZ, 4, khz };
-	return rpm_request(type, id, kvp, 2);
+	return rpm_request(type, clock, kvp, 2);
 }
 
 void rpm_bus_votes(void)

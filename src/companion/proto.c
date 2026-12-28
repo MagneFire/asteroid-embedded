@@ -237,9 +237,9 @@ int proto_reply_put(uint8_t *out, unsigned cap, const struct proto_reply *r)
 	return w.full ? -ENOMEM : (int)w.len;
 }
 
-bool proto_is_power_up(uint32_t st)
+bool proto_is_power_up(uint32_t reset_status)
 {
-	return st & (RESET_POWER_ON | RESET_BROWN_OUT);
+	return reset_status & (RESET_POWER_ON | RESET_BROWN_OUT);
 }
 
 bool proto_is_pin_reset(uint32_t reset_status)

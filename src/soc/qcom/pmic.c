@@ -818,22 +818,24 @@ static void eoc_check(uint8_t chg, uint8_t bat)
 		eoc_active = false;
 		return;
 	}
-	int32_t ma = pmic_measure_battery_ua() / 1000, mv = (int32_t)pmic_measure_battery_mv();
-	if (!(chg & CHGR_RT_VBAT_DET_LOW) && mv < VDDMAX_MV - RESUME_DELTA_MV - VBATDET_ERR_MV) {
+	int32_t current_ma = pmic_measure_battery_ua() / 1000,
+		voltage_mv = (int32_t)pmic_measure_battery_mv();
+	if (!(chg & CHGR_RT_VBAT_DET_LOW) &&
+	    voltage_mv < VDDMAX_MV - RESUME_DELTA_MV - VBATDET_ERR_MV) {
 		if (++vbat_low_count >= EOC_COUNT)
 			eoc_active = false;
 		return;
 	}
 	vbat_low_count = 0;
 	if (buck & BUCK_RT_VDD_LOOP)
-		vddmax_adjust(mv);
-	if (!(buck & BUCK_RT_VDD_LOOP) || -ma > ITERM_MA || ma > 0) {
+		vddmax_adjust(voltage_mv);
+	if (!(buck & BUCK_RT_VDD_LOOP) || -current_ma > ITERM_MA || current_ma > 0) {
 		eoc_count = 0;
 		return;
 	}
 	if (eoc_count++ < EOC_COUNT)
 		return;
-	log_printf("charger: end of charge at %ld mV, %ld mA\n", mv, ma);
+	log_printf("charger: end of charge at %ld mV, %ld mA\n", voltage_mv, current_ma);
 	chg_done = true;
 	charge_set_enabled(false);
 	fast_on = false;

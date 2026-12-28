@@ -205,10 +205,10 @@ static uint32_t smb231_mv(void);
  * reading counts once. */
 #define EMPTY_MV_POLLS 5
 
-static void check_empty(uint32_t percent, uint32_t mv, bool pmic)
+static void check_empty(uint32_t percent, uint32_t voltage_mv, bool pmic)
 {
 	bool by_mv = board->charger.empty_mv;
-	bool low = by_mv ? mv && mv <= board->charger.empty_mv : percent == 0;
+	bool low = by_mv ? voltage_mv && voltage_mv <= board->charger.empty_mv : percent == 0;
 	if (cable_now || !low || pmic != empty_from_pmic) {
 		empty_polls = 0;
 		empty_from_pmic = pmic;
@@ -217,7 +217,7 @@ static void check_empty(uint32_t percent, uint32_t mv, bool pmic)
 	}
 	if (++empty_polls < (by_mv ? EMPTY_MV_POLLS : EMPTY_POLLS))
 		return;
-	log_printf("charger: battery empty (%lu %%, %lu mV), powering off\n", percent, mv);
+	log_printf("charger: battery empty (%lu %%, %lu mV), powering off\n", percent, voltage_mv);
 	if (hub_has_timepiece())
 		power_timepiece();
 	power_off_arm();
@@ -273,15 +273,15 @@ static bool chip_cable(void)
 /* The chip comes back with its defaults; the vendor waits PLUG_WAIT_MS before setting it up. */
 static bool pmic_cable(uint32_t now)
 {
-	bool c = vbus_is_present(), changed = c != cable_now;
-	cable_now = c;
+	bool cable = vbus_is_present(), changed = cable != cable_now;
+	cable_now = cable;
 	if (changed) {
 		configured = false;
 		plug_t = now;
-		if (!c)
+		if (!cable)
 			trimmed = false;
 	}
-	if (c && !configured && now - plug_t >= PLUG_WAIT_MS) {
+	if (cable && !configured && now - plug_t >= PLUG_WAIT_MS) {
 		irqs_read();
 		if (!nv_known)
 			nv_read();
@@ -322,9 +322,9 @@ static void smb231_poll(void)
 		overvoltage(seen.voltage_mv);
 		check_empty(seen.percent, seen.voltage_mv, false);
 	} else if (due && stale) {
-		uint32_t mv = pmic_measure_battery_mv();
-		if (mv)
-			check_empty(charge_calc_percent_from_mv(mv), mv, true);
+		uint32_t voltage_mv = pmic_measure_battery_mv();
+		if (voltage_mv)
+			check_empty(charge_calc_percent_from_mv(voltage_mv), voltage_mv, true);
 	}
 }
 

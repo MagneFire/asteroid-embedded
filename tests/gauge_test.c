@@ -83,121 +83,121 @@ int main(void)
 
 	/* Too hot stops, and needs a degree to start again. */
 	struct charge_policy p = { 0 };
-	struct charge_input in = { .now = 100000,
-				   .valid = true,
-				   .current_valid = true,
-				   .temp = 300,
-				   .percent = 50,
-				   .voltage_mv = 3800,
-				   .charge_ma = 100 };
-	CHECK(!charge_policy_step(&p, &in));
-	in.temp = 530;
-	CHECK(charge_policy_step(&p, &in));
-	in.temp = 525;
-	CHECK(charge_policy_step(&p, &in));
-	in.temp = 519;
-	CHECK(!charge_policy_step(&p, &in));
+	struct charge_input input = { .now = 100000,
+				      .valid = true,
+				      .current_valid = true,
+				      .temp = 300,
+				      .percent = 50,
+				      .voltage_mv = 3800,
+				      .charge_ma = 100 };
+	CHECK(!charge_policy_step(&p, &input));
+	input.temp = 530;
+	CHECK(charge_policy_step(&p, &input));
+	input.temp = 525;
+	CHECK(charge_policy_step(&p, &input));
+	input.temp = 519;
+	CHECK(!charge_policy_step(&p, &input));
 
 	/* Warm: 10 minutes on, 5 off, down to 42 C, across the timer's wrap. */
 	p = (struct charge_policy){ 0 };
-	in.temp = 450;
-	in.now = 0xfffff000u;
-	CHECK(!charge_policy_step(&p, &in));
-	in.now += 599000;
-	CHECK(!charge_policy_step(&p, &in));
-	in.now += 1000;
-	CHECK(charge_policy_step(&p, &in));
-	in.now += 299000;
-	CHECK(charge_policy_step(&p, &in));
-	in.now += 1000;
-	CHECK(!charge_policy_step(&p, &in));
-	in.now += 600000;
-	in.temp = 421;
-	CHECK(charge_policy_step(&p, &in));
-	in.temp = 419;
-	CHECK(!charge_policy_step(&p, &in));
+	input.temp = 450;
+	input.now = 0xfffff000u;
+	CHECK(!charge_policy_step(&p, &input));
+	input.now += 599000;
+	CHECK(!charge_policy_step(&p, &input));
+	input.now += 1000;
+	CHECK(charge_policy_step(&p, &input));
+	input.now += 299000;
+	CHECK(charge_policy_step(&p, &input));
+	input.now += 1000;
+	CHECK(!charge_policy_step(&p, &input));
+	input.now += 600000;
+	input.temp = 421;
+	CHECK(charge_policy_step(&p, &input));
+	input.temp = 419;
+	CHECK(!charge_policy_step(&p, &input));
 
 	/* Nothing known, no charging. */
-	in.valid = false;
-	CHECK(charge_policy_step(&p, &in));
+	input.valid = false;
+	CHECK(charge_policy_step(&p, &input));
 	CHECK(!charge_is_temp_plausible(-200) && !charge_is_temp_plausible(800) &&
 	      charge_is_temp_plausible(250));
 
 	/* The rate: reduced over 4.1 V, back at 3.9 V. */
 	p = (struct charge_policy){ 0 };
-	in = (struct charge_input){ .now = 100000,
-				    .valid = true,
-				    .current_valid = true,
-				    .temp = 300,
-				    .percent = 50,
-				    .voltage_mv = 4100,
-				    .charge_ma = 100 };
-	charge_policy_step(&p, &in);
+	input = (struct charge_input){ .now = 100000,
+				       .valid = true,
+				       .current_valid = true,
+				       .temp = 300,
+				       .percent = 50,
+				       .voltage_mv = 4100,
+				       .charge_ma = 100 };
+	charge_policy_step(&p, &input);
 	CHECK(!p.reduced);
-	in.voltage_mv = 4101;
-	charge_policy_step(&p, &in);
+	input.voltage_mv = 4101;
+	charge_policy_step(&p, &input);
 	CHECK(p.reduced);
-	in.voltage_mv = 3901;
-	charge_policy_step(&p, &in);
+	input.voltage_mv = 3901;
+	charge_policy_step(&p, &input);
 	CHECK(p.reduced);
-	in.voltage_mv = 3900;
-	charge_policy_step(&p, &in);
+	input.voltage_mv = 3900;
+	charge_policy_step(&p, &input);
 	CHECK(!p.reduced);
 
 	/* Full by low charge current, only that direction, and again from 98 %. */
 	p = (struct charge_policy){ 0 };
-	in = (struct charge_input){ .now = 100000,
-				    .valid = true,
-				    .current_valid = true,
-				    .temp = 300,
-				    .percent = 99,
-				    .voltage_mv = 4300,
-				    .charge_ma = 10 };
-	CHECK(!charge_policy_step(&p, &in));
-	in.percent = 100;
-	in.charge_ma = -10;
+	input = (struct charge_input){ .now = 100000,
+				       .valid = true,
+				       .current_valid = true,
+				       .temp = 300,
+				       .percent = 99,
+				       .voltage_mv = 4300,
+				       .charge_ma = 10 };
+	CHECK(!charge_policy_step(&p, &input));
+	input.percent = 100;
+	input.charge_ma = -10;
 	for (int i = 0; i < 6; i++)
-		CHECK(!charge_policy_step(&p, &in));
-	in.charge_ma = 10;
-	in.current_valid = false;
-	CHECK(!charge_policy_step(&p, &in));
-	in.current_valid = true;
+		CHECK(!charge_policy_step(&p, &input));
+	input.charge_ma = 10;
+	input.current_valid = false;
+	CHECK(!charge_policy_step(&p, &input));
+	input.current_valid = true;
 	for (int i = 0; i < 4; i++)
-		CHECK(!charge_policy_step(&p, &in));
-	CHECK(charge_policy_step(&p, &in));
-	in.percent = 99;
-	CHECK(charge_policy_step(&p, &in));
-	in.percent = 98;
-	CHECK(!charge_policy_step(&p, &in));
+		CHECK(!charge_policy_step(&p, &input));
+	CHECK(charge_policy_step(&p, &input));
+	input.percent = 99;
+	CHECK(charge_policy_step(&p, &input));
+	input.percent = 98;
+	CHECK(!charge_policy_step(&p, &input));
 
 	/* Already full at the first reading, long after the timer started. */
 	p = (struct charge_policy){ 0 };
-	in = (struct charge_input){ .now = 4000000,
-				    .valid = true,
-				    .current_valid = true,
-				    .temp = 300,
-				    .percent = 100,
-				    .voltage_mv = 4300,
-				    .charge_ma = 200 };
-	CHECK(!charge_policy_step(&p, &in));
+	input = (struct charge_input){ .now = 4000000,
+				       .valid = true,
+				       .current_valid = true,
+				       .temp = 300,
+				       .percent = 100,
+				       .voltage_mv = 4300,
+				       .charge_ma = 200 };
+	CHECK(!charge_policy_step(&p, &input));
 
 	/* Full by time, counted from reaching 100 %. */
 	p = (struct charge_policy){ 0 };
-	in = (struct charge_input){ .now = 100000,
-				    .valid = true,
-				    .current_valid = true,
-				    .temp = 300,
-				    .percent = 90,
-				    .voltage_mv = 4300,
-				    .charge_ma = 200 };
-	CHECK(!charge_policy_step(&p, &in));
-	in.now += 3000000;
-	in.percent = 99;
-	CHECK(!charge_policy_step(&p, &in));
-	in.percent = 100;
-	CHECK(!charge_policy_step(&p, &in));
-	in.now += 1800000;
-	CHECK(charge_policy_step(&p, &in));
+	input = (struct charge_input){ .now = 100000,
+				       .valid = true,
+				       .current_valid = true,
+				       .temp = 300,
+				       .percent = 90,
+				       .voltage_mv = 4300,
+				       .charge_ma = 200 };
+	CHECK(!charge_policy_step(&p, &input));
+	input.now += 3000000;
+	input.percent = 99;
+	CHECK(!charge_policy_step(&p, &input));
+	input.percent = 100;
+	CHECK(!charge_policy_step(&p, &input));
+	input.now += 1800000;
+	CHECK(charge_policy_step(&p, &input));
 
 	/* Catfish's cell asleep: at least 12 mA, at least 10 minutes, each
 	 * minute close to empty. */

@@ -150,8 +150,8 @@ static void brightness(void)
 	CHECK(s6e63j0x03_get_gamma(51) == s6e63j0x03_get_gamma(0));
 	CHECK(s6e63j0x03_get_gamma(54) != s6e63j0x03_get_gamma(51));
 	CHECK(s6e63j0x03_get_gamma(204) != s6e63j0x03_get_gamma(207));
-	const uint8_t *g = s6e63j0x03_get_gamma(255);
-	CHECK(g[0] == 0xd4 && g[4] == 0x38 && g[S6E63J0X03_GAMMA_LEN - 1] == 0x57);
+	const uint8_t *gamma = s6e63j0x03_get_gamma(255);
+	CHECK(gamma[0] == 0xd4 && gamma[4] == 0x38 && gamma[S6E63J0X03_GAMMA_LEN - 1] == 0x57);
 	CHECK(s6e63j0x03_get_gamma(0)[4] == 0x7f && s6e63j0x03_get_gamma(100)[4] == 0x65);
 	CHECK(s6e63j0x03_get_white(0, 2) == 0x26);
 	CHECK(s6e63j0x03_get_white(0, 1) == 0xff);
@@ -297,10 +297,12 @@ static void cpu_points(void)
 		CHECK(o->mhz / ((o->div0 >> 16 & 7) + 1) <= 225);
 		for (unsigned j = 0; j < CPU_OPPS; j++) {
 			const struct cpu_opp *to = &cpu_opps[j];
-			uint32_t uv = cpu_opp_calc_change_uv(o, to, &cpu_opps[0], CPU_UV_MAX),
+			uint32_t change_uv =
+					 cpu_opp_calc_change_uv(o, to, &cpu_opps[0], CPU_UV_MAX),
 				 div = cpu_opp_calc_change_div0(o, to);
-			CHECK(uv >= o->voltage_uv && uv >= to->voltage_uv && uv <= CPU_UV_MAX);
-			CHECK(cpu_opp_has_same_vco(o, to) || uv >= 1025000);
+			CHECK(change_uv >= o->voltage_uv && change_uv >= to->voltage_uv &&
+			      change_uv <= CPU_UV_MAX);
+			CHECK(cpu_opp_has_same_vco(o, to) || change_uv >= 1025000);
 			for (unsigned sh = 0; sh < 32; sh += 4)
 				CHECK((div >> sh & 0xf) >= (o->div0 >> sh & 0xf) &&
 				      (div >> sh & 0xf) >= (to->div0 >> sh & 0xf));

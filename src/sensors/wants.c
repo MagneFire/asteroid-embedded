@@ -11,9 +11,9 @@ bool wants_is_on(const struct wants *w, enum sensor sensor)
 	return w->users[sensor] != 0;
 }
 
-bool wants_has_user(const struct wants *w, enum sensor s, enum sensor_user u)
+bool wants_has_user(const struct wants *w, enum sensor sensor, enum sensor_user user)
 {
-	return w->users[s] & 1u << u;
+	return w->users[sensor] & 1u << user;
 }
 
 static bool as_wanted(const struct wants *w, enum sensor s)

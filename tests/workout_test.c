@@ -37,11 +37,12 @@ struct activity steps_get_activity(void)
 
 struct activity steps_calc_since(const struct activity *from)
 {
-	struct activity a = steps_get_activity();
-	a.steps = a.steps > from->steps ? a.steps - from->steps : 0;
-	a.distance_m = a.distance_m > from->distance_m ? a.distance_m - from->distance_m : 0;
-	a.kcal = a.kcal > from->kcal ? a.kcal - from->kcal : 0;
-	return a;
+	struct activity activity = steps_get_activity();
+	activity.steps = activity.steps > from->steps ? activity.steps - from->steps : 0;
+	activity.distance_m =
+		activity.distance_m > from->distance_m ? activity.distance_m - from->distance_m : 0;
+	activity.kcal = activity.kcal > from->kcal ? activity.kcal - from->kcal : 0;
+	return activity;
 }
 
 static bool have_gps;
@@ -53,10 +54,10 @@ bool hub_has_gps(void)
 	return have_gps;
 }
 
-unsigned hub_take_fixes(struct hub_fix *f, unsigned max)
+unsigned hub_take_fixes(struct hub_fix *fixes, unsigned max)
 {
 	unsigned n = waiting_n < max ? waiting_n : max;
-	memcpy(f, waiting, n * sizeof *f);
+	memcpy(fixes, waiting, n * sizeof *fixes);
 	waiting_n -= n;
 	return n;
 }

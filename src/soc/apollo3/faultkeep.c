@@ -219,14 +219,14 @@ void fault_command(const char *args, void (*say)(const char *fmt, ...))
 		say("%u: %s, not in the events yet\n", i, text);
 		n++;
 	}
-	for (const char *s = events_get_text(); *s;) {
-		const char *nl = strchr(s, '\n');
-		int len = nl ? (int)(nl - s) : (int)strlen(s);
-		if (events_is_fault(s)) {
-			say("events: %.*s\n", len, s);
+	for (const char *line = events_get_text(); *line;) {
+		const char *newline = strchr(line, '\n');
+		int len = newline ? (int)(newline - line) : (int)strlen(line);
+		if (events_is_fault(line)) {
+			say("events: %.*s\n", len, line);
 			n++;
 		}
-		s += len + (nl != NULL);
+		line += len + (newline != NULL);
 	}
 	if (!n)
 		say("no fault records\n");

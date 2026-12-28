@@ -212,7 +212,7 @@ unsigned gpio_get(unsigned n)
 	return 0;
 }
 
-uint32_t gpio_read_raw_config(unsigned n)
+uint32_t gpio_read_raw_config(unsigned gpio)
 {
 	return 0;
 }
@@ -369,9 +369,9 @@ void power_set_charger_aod_ms(uint32_t limit_ms)
 	(void)limit_ms;
 }
 
-int32_t power_peek_tilt_light(struct tilt_light *b)
+int32_t power_peek_tilt_light(struct tilt_light *light)
 {
-	*b = (struct tilt_light){ 0 };
+	*light = (struct tilt_light){ 0 };
 	return -1;
 }
 
@@ -388,7 +388,7 @@ void light_start(void)
 {
 }
 
-void light_keep(bool on)
+void light_keep(bool powered)
 {
 }
 
@@ -413,7 +413,7 @@ void setting_set(enum setting s, int v)
 	stub_settings[s] = v;
 }
 
-const char *setting_get_name(enum setting s)
+const char *setting_get_name(enum setting setting)
 {
 	return "x";
 }
@@ -469,7 +469,7 @@ bool hub_pressure_start(void)
 	return false;
 }
 
-bool hub_take_pressure(int32_t *p)
+bool hub_take_pressure(int32_t *pressure)
 {
 	return false;
 }
@@ -491,7 +491,7 @@ void hands_set_time(void)
 {
 }
 
-void hands_aside(bool on)
+void hands_aside(bool aside)
 {
 }
 
@@ -575,11 +575,11 @@ void bt_host_adv(uint16_t min_ms, uint16_t max_ms)
 {
 }
 
-void bt_host_get_status(struct bt_status *s)
+void bt_host_get_status(struct bt_status *status)
 {
-	memset(s, 0, sizeof *s);
-	s->store = "none";
-	s->next_ms = UINT32_MAX;
+	memset(status, 0, sizeof *status);
+	status->store = "none";
+	status->next_ms = UINT32_MAX;
 }
 
 int bt_addr_load(uint8_t addr[6])

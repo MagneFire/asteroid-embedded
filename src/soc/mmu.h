@@ -5,11 +5,11 @@
 void mmu_init(void);
 /* Adds a range to the map, in whole megabytes; soc_memory_map lists the
  * SoC's ranges with it. */
-void mmu_map(uint32_t from, uint32_t to, uint32_t attr);
-void mmu_map_to(uint32_t from, uint32_t to, uint32_t phys, uint32_t attr);
-void mmu_unmap(uint32_t from, uint32_t to);
+void mmu_map(uint32_t start, uint32_t end, uint32_t attr);
+void mmu_map_to(uint32_t start, uint32_t end, uint32_t phys, uint32_t attr);
+void mmu_unmap(uint32_t start, uint32_t end);
 /* mmu_map_to with the MMU already on. */
-void mmu_map_now(uint32_t from, uint32_t to, uint32_t phys, uint32_t attr);
+void mmu_map_now(uint32_t start, uint32_t end, uint32_t phys, uint32_t attr);
 void soc_memory_map(void);
 
 #define MMU_RAM          0x1c0eu /* cached */

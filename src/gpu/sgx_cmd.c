@@ -382,9 +382,9 @@ static void cmd_sgx(const char *args)
 		uint32_t w, h, mw, mh;
 		if (*args) {
 			char *end;
-			unsigned long aw = strtoul(args, &end, 10),
-				      ah = *end == 'x' ? strtoul(end + 1, &end, 10) : 0;
-			if (*end || !paint_atlas(aw, ah)) {
+			unsigned long width = strtoul(args, &end, 10),
+				      height = *end == 'x' ? strtoul(end + 1, &end, 10) : 0;
+			if (*end || !paint_atlas(width, height)) {
 				console_say(
 					"usage: sgx paint atlas [<width>x<height>]: a width of a multiple of 32 below 512, "
 					"neither a power of two\n");

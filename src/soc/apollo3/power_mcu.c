@@ -94,14 +94,14 @@ static const struct {
 static uint32_t mv_avg, readings[AVERAGE], last_read_t, ap_percent, ap_t;
 static unsigned count;
 
-static uint32_t calc_percent(uint32_t mv)
+static uint32_t calc_percent(uint32_t voltage_mv)
 {
-	if (mv <= curve[0].voltage_mv)
+	if (voltage_mv <= curve[0].voltage_mv)
 		return 0;
 	for (unsigned i = 1; i < ARRAY_SIZE(curve); i++)
-		if (mv < curve[i].voltage_mv)
+		if (voltage_mv < curve[i].voltage_mv)
 			return curve[i - 1].percent +
-			       (mv - curve[i - 1].voltage_mv) *
+			       (voltage_mv - curve[i - 1].voltage_mv) *
 				       (curve[i].percent - curve[i - 1].percent) /
 				       (curve[i].voltage_mv - curve[i - 1].voltage_mv);
 	return 100;
@@ -109,11 +109,11 @@ static uint32_t calc_percent(uint32_t mv)
 
 static void read_now(void)
 {
-	uint32_t mv = adc_measure_battery_mv();
+	uint32_t voltage_mv = adc_measure_battery_mv();
 	last_read_t = time_ms() | 1;
-	if (!mv)
+	if (!voltage_mv)
 		return;
-	readings[count++ % AVERAGE] = mv;
+	readings[count++ % AVERAGE] = voltage_mv;
 	unsigned n = count < AVERAGE ? count : AVERAGE;
 	uint32_t sum = 0;
 	for (unsigned i = 0; i < n; i++)
@@ -153,7 +153,7 @@ static uint32_t adc_percent(void)
 	return ap_fresh() ? ap_percent : mv_avg ? calc_percent(mv_avg) : 50;
 }
 
-static bool no(void)
+static bool always_false(void)
 {
 	return false;
 }
@@ -182,11 +182,11 @@ const struct battery_driver battery_adc = {
 	.poll = adc_poll,
 	.get_next_ms = adc_next_ms,
 	.get_percent = adc_percent,
-	.is_charging = no,
-	.has_cable = no,
-	.is_on_usb = no,
+	.is_charging = always_false,
+	.has_cable = always_false,
+	.is_on_usb = always_false,
 	.cable_irq_init = nothing,
-	.take_cable_irq = no,
+	.take_cable_irq = always_false,
 	.read_mv = adc_mv,
 	.read_ua = no_current,
 	.take_avg_ua = no_current,

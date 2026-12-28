@@ -59,9 +59,9 @@ const struct tsl258x_profile tsl258x_41mm = {
 /* The vendor's defaults for a watch without its factory record. */
 static const struct tsl258x_cal cal_default = { { 216, 611, 128, 257 }, 100 };
 
-bool tsl258x_is_id_ok(uint8_t id)
+bool tsl258x_is_id_ok(uint8_t chip)
 {
-	return (id & ID_MASK) == ID_TSL258X;
+	return (chip & ID_MASK) == ID_TSL258X;
 }
 
 /* The limits are the ones the vendor's WearOS puts on its copy. */
@@ -112,17 +112,18 @@ static const uint16_t green_low[60] = {
 };
 
 /* Each colour's part is never below zero; the grey's can be. */
-float tsl258x_calc_screen_counts(const struct tsl258x_profile *p, const struct tsl258x_cal *cal,
-				 const uint8_t rgb[3], uint8_t level)
+float tsl258x_calc_screen_counts(const struct tsl258x_profile *profile,
+				 const struct tsl258x_cal *cal, const uint8_t rgb[3], uint8_t level)
 {
 	float part[3], s = (float)level / 255;
 	for (unsigned i = 0; i < 3; i++) {
-		float v = cubic(p->poly[i], rgb[i]) * cal->rgbw[i] / p->ref[i];
-		part[i] = v > 0 ? v : 0;
+		float counts = cubic(profile->poly[i], rgb[i]) * cal->rgbw[i] / profile->ref[i];
+		part[i] = counts > 0 ? counts : 0;
 	}
-	float grey = p->grey[0] * rgb[0] + p->grey[1] * rgb[1] + p->grey[2] * rgb[2];
-	float white = cubic(p->poly[3], grey) * cal->rgbw[3] / p->ref[3];
-	if (!p->colour_curves)
+	float grey =
+		profile->grey[0] * rgb[0] + profile->grey[1] * rgb[1] + profile->grey[2] * rgb[2];
+	float white = cubic(profile->poly[3], grey) * cal->rgbw[3] / profile->ref[3];
+	if (!profile->colour_curves)
 		return (part[0] + part[1] + part[2] - white) * s;
 	float red, green, blue = (0.497f * level + 8.321f) / 133;
 	if (level < 60) {
@@ -137,20 +138,20 @@ float tsl258x_calc_screen_counts(const struct tsl258x_profile *p, const struct t
 
 /* Dim light near the brightest screen gives a tenth of channel 0, as
  * the vendor's does. */
-int32_t tsl258x_calc_lux(const struct tsl258x_profile *p, const struct tsl258x_cal *cal,
-			 enum tsl258x_gain gain, uint16_t c0, uint16_t c1, float screen,
+int32_t tsl258x_calc_lux(const struct tsl258x_profile *profile, const struct tsl258x_cal *cal,
+			 enum tsl258x_gain gain, uint16_t ch0, uint16_t ch1, float screen,
 			 uint8_t level)
 {
 	int32_t scale = gains[TSL258X_GAIN_111X] / gains[gain];
-	float ch0 = (float)c0 * scale, ch1 = (float)c1 * scale, left = ch0 - screen;
+	float scaled0 = (float)ch0 * scale, scaled1 = (float)ch1 * scale, left = scaled0 - screen;
 	if (left < 0)
 		left = 0;
 	unsigned k = 0;
-	if (c0 <= SATURATED && left > DIM_COUNTS && left < 8 * ch1)
-		k = left >= 4.5f * ch1 ? 1 : left >= 3 * ch1 ? 2 : 3;
-	float lux = left * p->lux_per_count[k] * cal->gain_percent / 100;
-	if (lux < 0.5f && ch0 <= 400 && level >= 199)
-		return (int32_t)ch0 / 10;
+	if (ch0 <= SATURATED && left > DIM_COUNTS && left < 8 * scaled1)
+		k = left >= 4.5f * scaled1 ? 1 : left >= 3 * scaled1 ? 2 : 3;
+	float lux = left * profile->lux_per_count[k] * cal->gain_percent / 100;
+	if (lux < 0.5f && scaled0 <= 400 && level >= 199)
+		return (int32_t)scaled0 / 10;
 	return (int32_t)lux;
 }
 

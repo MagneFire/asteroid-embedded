@@ -21,13 +21,13 @@ static float shown(uint32_t now)
 {
 	if (!turning)
 		return (float)angle;
-	uint32_t t = now - start_t;
-	if (t >= ROTATION_MS) {
+	uint32_t elapsed_ms = now - start_t;
+	if (elapsed_ms >= ROTATION_MS) {
 		turning = false;
 		return (float)angle;
 	}
-	float p = (float)t / ROTATION_MS;
-	return from + (to - from) * (1.0f - (1.0f - p) * (1.0f - p));
+	float progress = (float)elapsed_ms / ROTATION_MS;
+	return from + (to - from) * (1.0f - (1.0f - progress) * (1.0f - progress));
 }
 
 void rotation_set(int degrees, uint32_t now)

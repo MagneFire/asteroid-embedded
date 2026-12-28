@@ -31,7 +31,7 @@ void mmu_init(void)
 {
 }
 
-void mmu_map(uint32_t from, uint32_t to, uint32_t attr)
+void mmu_map(uint32_t start, uint32_t end, uint32_t attr)
 {
 }
 

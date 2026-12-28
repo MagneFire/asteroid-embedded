@@ -14,13 +14,14 @@
 static void cmd_touch(const char *args)
 {
 	uint32_t v[5] = { 0, 0, 0, 0, 0 };
-	const char *p = args;
-	bool swipe = console_parse_word(&p, "swipe"), tap = !swipe && console_parse_word(&p, "tap");
+	const char *rest = args;
+	bool swipe = console_parse_word(&rest, "swipe"),
+	     tap = !swipe && console_parse_word(&rest, "tap");
 	unsigned need = swipe ? 4 : 2, n = 0;
 	while (n < need + (swipe ? 1 : 0)) {
-		while (*p == ' ')
-			p++;
-		if (!*p || !console_parse_num(&p, 10, &v[n]))
+		while (*rest == ' ')
+			rest++;
+		if (!*rest || !console_parse_num(&rest, 10, &v[n]))
 			break;
 		n++;
 	}

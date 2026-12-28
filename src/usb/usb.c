@@ -194,12 +194,12 @@ static void adb_queue_rx(void)
 {
 	if (!adb_open || adb_rx_queued)
 		return;
-	uint32_t n = adb_get_rx_expected();
-	if (n > sizeof adb_rx_buf)
-		n = sizeof adb_rx_buf;
-	if (!n)
-		n = 24;
-	adb_rx_queued = usbd_edpt_xfer(0, EP_ADB_OUT, adb_rx_buf, (uint16_t)n, false) ? n : 0;
+	uint32_t len = adb_get_rx_expected();
+	if (len > sizeof adb_rx_buf)
+		len = sizeof adb_rx_buf;
+	if (!len)
+		len = 24;
+	adb_rx_queued = usbd_edpt_xfer(0, EP_ADB_OUT, adb_rx_buf, (uint16_t)len, false) ? len : 0;
 }
 
 static bool adb_send(const void *buf, uint32_t len)
@@ -552,10 +552,10 @@ void usb_poll(void)
 	adb_queue_rx();
 }
 
-void usb_stats(uint32_t *rx, uint32_t *tx)
+void usb_stats(uint32_t *received, uint32_t *sent)
 {
-	*rx = usb_rx_bytes;
-	*tx = usb_tx_bytes;
+	*received = usb_rx_bytes;
+	*sent = usb_tx_bytes;
 }
 
 /* A host that takes nothing for STALL_MS is not waited for any longer,

@@ -95,9 +95,9 @@ bool vbus_take_irq(void)
 	return false;
 }
 
-bool pmic_measure_battery_temp(int *t)
+bool pmic_measure_battery_temp(int *decidegrees)
 {
-	*t = temp_now;
+	*decidegrees = temp_now;
 	return temp_read;
 }
 

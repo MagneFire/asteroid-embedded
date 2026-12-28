@@ -179,16 +179,16 @@ bool companion_boot(void)
 	int32_t z;
 	if (kv_get(KV_ZONE, &z, sizeof z) == (int)sizeof z)
 		zone_min = z;
-	uint32_t st = reset_get_status();
-	reboot_reason =
-		proto_reboot_reason(st, log_get_previous_record() != NULL || fault_has_kept());
-	pin_reset = proto_is_pin_reset(st);
+	uint32_t reset_status = reset_get_status();
+	reboot_reason = proto_reboot_reason(reset_status,
+					    log_get_previous_record() != NULL || fault_has_kept());
+	pin_reset = proto_is_pin_reset(reset_status);
 	if (pin_reset) {
 		save_mode = mode != PROTO_MODE_NORMAL || off;
 		last_mode = mode;
 		mode = PROTO_MODE_NORMAL;
 		off = false;
-	} else if (!proto_is_power_up(st) && kept.magic == KEPT_MAGIC &&
+	} else if (!proto_is_power_up(reset_status) && kept.magic == KEPT_MAGIC &&
 		   kept.check == kept_check() && kept.mode <= STORED_OFF &&
 		   kept.last <= PROTO_MODE_POWER_OFF) {
 		save_mode = kept.mode != stored_mode();
@@ -196,7 +196,8 @@ bool companion_boot(void)
 		last_mode = kept.last;
 	}
 	keep_mode();
-	boot_lent = off || (mode == PROTO_MODE_NORMAL && (pin_reset || !proto_is_power_up(st)));
+	boot_lent = off ||
+		    (mode == PROTO_MODE_NORMAL && (pin_reset || !proto_is_power_up(reset_status)));
 	if (boot_lent) {
 		chips_on = true;
 		display_start_lent();

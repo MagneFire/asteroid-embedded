@@ -18,16 +18,17 @@ uint8_t brightness_calc_aod_level(int awake_percent, unsigned percent)
 	return (uint8_t)(level < AOD_MIN_LEVEL ? AOD_MIN_LEVEL : level);
 }
 
-uint8_t brightness_calc_aod_code(const struct lux_curve *c, int32_t lux, uint8_t fixed)
+uint8_t brightness_calc_aod_code(const struct lux_curve *curve, int32_t lux, uint8_t fixed)
 {
-	if (lux < 0 || !c)
+	if (lux < 0 || !curve)
 		return fixed;
-	int32_t x = lux > c->max_lux ? c->max_lux : lux;
-	const struct lux_range *r = c->range;
-	while (r < c->range + c->ranges - 1 && x > r->to_lux)
-		r++;
-	int32_t code = (r->coeffs[0] * x * x + r->coeffs[1] * x + r->coeffs[2]) / c->den;
-	return code > c->max_code ? c->max_code : (uint8_t)code;
+	int32_t x = lux > curve->max_lux ? curve->max_lux : lux;
+	const struct lux_range *range = curve->range;
+	while (range < curve->range + curve->ranges - 1 && x > range->to_lux)
+		range++;
+	int32_t code =
+		(range->coeffs[0] * x * x + range->coeffs[1] * x + range->coeffs[2]) / curve->den;
+	return code > curve->max_code ? curve->max_code : (uint8_t)code;
 }
 
 /* Below the panel's lowest level the pixels can dim it further. */
@@ -62,7 +63,7 @@ struct tilt_light brightness_calc_tilt_light(int32_t lux, int color)
 	return b;
 }
 
-int brightness_calc_fade(int from, int to, uint32_t gone, uint32_t fade_ms)
+int brightness_calc_fade(int from, int target, uint32_t gone, uint32_t fade_ms)
 {
-	return gone >= fade_ms ? to : from + (to - from) * (int)gone / (int)fade_ms;
+	return gone >= fade_ms ? target : from + (target - from) * (int)gone / (int)fade_ms;
 }

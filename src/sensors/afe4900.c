@@ -62,7 +62,7 @@ static int8_t off_led, off_rest;
 static bool offset_used, coarse_done;
 static volatile bool irq_seen;
 static uint32_t rate = HUB_NONE, batches, errors, restarts;
-static unsigned readings, logged;
+static unsigned reading_count, logged;
 static uint8_t fifo[SETS * 12];
 
 static int wr(uint8_t reg, uint32_t v)
@@ -275,7 +275,7 @@ static void apply(void)
 	if (!P.pads || on == (state != OFF))
 		return;
 	rate = HUB_NONE;
-	readings = logged = 0;
+	reading_count = logged = 0;
 	quality = 0;
 	if (!on) {
 		power_down();
@@ -336,7 +336,7 @@ void afe4900_poll(void)
 	control(amb / (SETS - 5), lv / (SETS - 5));
 	if (fresh) {
 		rate = hr_get_bpm(&quality);
-		readings++;
+		reading_count++;
 		if (rate != logged)
 			log_printf("hr: %lu bpm q%u\n", rate, quality);
 		logged = rate;
@@ -348,12 +348,12 @@ bool afe4900_can_power_collapse(void)
 	return state == OFF || (!irq_seen && !gpio_get(P.irq));
 }
 
-uint32_t afe4900_get_rate(uint8_t *status, unsigned *n)
+uint32_t afe4900_get_rate(uint8_t *status, unsigned *readings)
 {
 	if (status)
 		*status = quality;
-	if (n)
-		*n = state != OFF ? readings : 0;
+	if (readings)
+		*readings = state != OFF ? reading_count : 0;
 	return rate;
 }
 

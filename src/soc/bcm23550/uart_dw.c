@@ -339,9 +339,9 @@ void uart_hold_rx(unsigned n, bool on)
 }
 
 /* Whether the other side lets this one send. */
-bool uart_is_cts_active(unsigned n)
+bool uart_is_cts_active(unsigned uart)
 {
-	return get(n) && (rd(n, MSR) & MSR_CTS);
+	return get(uart) && (rd(uart, MSR) & MSR_CTS);
 }
 
 void uart_stop(unsigned n)
@@ -357,10 +357,11 @@ void uart_stop(unsigned n)
 	clock_off(&ports[n]);
 }
 
-bool uart_is_idle(unsigned n)
+bool uart_is_idle(unsigned uart)
 {
-	struct uart *u = get(n);
-	return !u || ((line_status(n) & LSR_TX_EMPTY) && !rd(n, RFL) && u->head == u->tail);
+	struct uart *port = get(uart);
+	return !port ||
+	       ((line_status(uart) & LSR_TX_EMPTY) && !rd(uart, RFL) && port->head == port->tail);
 }
 
 void uart_stats(unsigned n, uint32_t *rx, uint32_t *tx, uint32_t *errors)

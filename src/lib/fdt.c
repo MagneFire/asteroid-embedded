@@ -158,8 +158,8 @@ unsigned fdt_get_bootarg(const char *args, uint32_t len, const char *key, char *
 static uint32_t root_cells(const void *fdt, const char *name, uint32_t absent)
 {
 	uint32_t len;
-	const uint8_t *p = fdt_prop(fdt, "/", name, &len);
-	return p && len == 4 ? be32(p) : absent;
+	const uint8_t *prop = fdt_prop(fdt, "/", name, &len);
+	return prop && len == 4 ? be32(prop) : absent;
 }
 
 uint64_t fdt_get_memory_size(const void *fdt)

@@ -49,9 +49,9 @@ static struct handpose sixty(uint32_t s)
 				  (uint8_t)(s / 60 % 60 * 3 + s % 60 / 20) };
 }
 
-struct handpose handpose_calc_stopwatch(uint32_t ms)
+struct handpose handpose_calc_stopwatch(uint32_t elapsed_ms)
 {
-	return sixty(ms / 1000);
+	return sixty(elapsed_ms / 1000);
 }
 
 /* Seconds left rounded up, as the timer's digits count them. */
@@ -65,25 +65,26 @@ struct handpose handpose_calc_timer(uint32_t left_ms, uint32_t set_ms)
 	return p;
 }
 
-struct handpose handpose_calc_wanted(const struct handpose_view *v, struct handpose cur)
+struct handpose handpose_calc_wanted(const struct handpose_view *view, struct handpose cur)
 {
-	if (!v->awake)
+	if (!view->awake)
 		return (struct handpose){ .owner = HANDS_TIME };
-	if (v->calibrate)
+	if (view->calibrate)
 		return (struct handpose){ .owner = HANDS_CALIBRATE };
 	/* A pop-up is gone in seconds: hands already aside stay put. */
-	if (v->modal)
+	if (view->modal)
 		return cur.owner == HANDS_POSE || cur.owner == HANDS_INSTRUMENT ? cur : poses[UP];
-	if (v->panel == UI_PANEL_FACE)
+	if (view->panel == UI_PANEL_FACE)
 		return (struct handpose){ .owner = HANDS_TIME };
-	if (v->panel == UI_PANEL_APP && v->app == UI_APP_STOPWATCH)
-		return handpose_calc_stopwatch(v->stopwatch_ms);
-	if (v->panel == UI_PANEL_APP && v->app == UI_APP_TIMER)
-		return handpose_calc_timer(v->timer_ms, v->timer_set_ms);
-	if (v->panel == UI_PANEL_APP)
-		return poses[v->app >= 0 && (unsigned)v->app < sizeof app_pose ? app_pose[v->app] :
-										 LINE];
-	return poses[v->panel < UI_PANELS ? panel_pose[v->panel] : LINE];
+	if (view->panel == UI_PANEL_APP && view->app == UI_APP_STOPWATCH)
+		return handpose_calc_stopwatch(view->stopwatch_ms);
+	if (view->panel == UI_PANEL_APP && view->app == UI_APP_TIMER)
+		return handpose_calc_timer(view->timer_ms, view->timer_set_ms);
+	if (view->panel == UI_PANEL_APP)
+		return poses[view->app >= 0 && (unsigned)view->app < sizeof app_pose ?
+				     app_pose[view->app] :
+				     LINE];
+	return poses[view->panel < UI_PANELS ? panel_pose[view->panel] : LINE];
 }
 
 static bool same(struct handpose a, struct handpose b)
@@ -110,10 +111,10 @@ bool handpose_step(struct handpose_state *s, struct handpose want, uint32_t now)
 	return true;
 }
 
-uint32_t handpose_get_next_ms(const struct handpose_state *s, uint32_t now)
+uint32_t handpose_get_next_ms(const struct handpose_state *state, uint32_t now)
 {
-	if (!s->waiting)
+	if (!state->waiting)
 		return UINT32_MAX;
-	uint32_t gone = now - s->since_t;
+	uint32_t gone = now - state->since_t;
 	return gone < HANDPOSE_SETTLE_MS ? HANDPOSE_SETTLE_MS - gone : 0;
 }

@@ -92,11 +92,11 @@ static bool adc_read(unsigned channel, uint32_t *adc)
 	return ok;
 }
 
-bool pmic_measure_battery_temp(int *t)
+bool pmic_measure_battery_temp(int *decidegrees)
 {
 	uint32_t adc;
 	if (!adc_read(CHANNEL_BATTERY, &adc))
 		return false;
-	*t = batt_therm_calc_decidegrees(adc);
+	*decidegrees = batt_therm_calc_decidegrees(adc);
 	return true;
 }

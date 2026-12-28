@@ -129,7 +129,7 @@ bool sns_pressure_start(void)
 	return false;
 }
 
-bool sns_take_pressure(int32_t *p)
+bool sns_take_pressure(int32_t *pressure)
 {
 	return false;
 }

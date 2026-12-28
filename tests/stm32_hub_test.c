@@ -124,12 +124,12 @@ bool hub_pressure_start(void)
 	return false;
 }
 
-bool hub_take_pressure(int32_t *p)
+bool hub_take_pressure(int32_t *pressure)
 {
 	return false;
 }
 
-unsigned hub_take_climbs(struct hub_climb *c, unsigned max)
+unsigned hub_take_climbs(struct hub_climb *climbs, unsigned max)
 {
 	return 0;
 }
@@ -266,8 +266,8 @@ static void flush_pressure(void)
 	for (uint32_t i = 0; i < n; i++) {
 		/* Past 50 the newest 49 in order, then the oldest kept. */
 		uint32_t k = ticks <= 50 ? i + 1 : i < 49 ? ticks - 48 + i : ticks - 49;
-		uint32_t v = (uint32_t)pressure(baro_act_rtc_t + k * baro_period);
-		memcpy(e + 4 + 4 * i, &v, 4);
+		uint32_t value = (uint32_t)pressure(baro_act_rtc_t + k * baro_period);
+		memcpy(e + 4 + 4 * i, &value, 4);
 	}
 	answer(e, 4 + 4 * n);
 }

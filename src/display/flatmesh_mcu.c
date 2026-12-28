@@ -306,15 +306,15 @@ static unsigned indicators(const struct backdrop *b, struct ind *out)
 
 bool flatmesh_mcu_draw(unsigned panel, const struct backdrop *b, bool whole)
 {
-	int mx = screen_w * MOVE_PERCENT / 100, my = screen_h * MOVE_PERCENT / 100;
+	int move_x = screen_w * MOVE_PERCENT / 100, move_y = screen_h * MOVE_PERCENT / 100;
 	unsigned s = b->screen;
 	const struct ui_colors *c = b->colors;
 	struct view v = { !b->ambient,
-			  s == UI_PANEL_LEFT  ? mx :
-			  s == UI_PANEL_RIGHT ? -mx :
+			  s == UI_PANEL_LEFT  ? move_x :
+			  s == UI_PANEL_RIGHT ? -move_x :
 						0,
-			  s == UI_PANEL_TOP    ? my :
-			  s == UI_PANEL_BOTTOM ? -my :
+			  s == UI_PANEL_TOP    ? move_y :
+			  s == UI_PANEL_BOTTOM ? -move_y :
 						 0,
 			  s == UI_PANEL_LEFT || s == UI_PANEL_RIGHT || s == UI_PANEL_TOP ? DIMMED :
 											   256,

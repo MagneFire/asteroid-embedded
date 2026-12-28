@@ -49,13 +49,14 @@ void present_game(void)
 
 static unsigned agenda_rows(struct ui_agenda *out, uint32_t date)
 {
-	unsigned first, n = agenda_find_day(2000 + (date >> 9), date >> 5 & 15, date & 31, &first);
-	for (unsigned i = 0; i < n; i++) {
+	unsigned first,
+		count = agenda_find_day(2000 + (date >> 9), date >> 5 & 15, date & 31, &first);
+	for (unsigned i = 0; i < count; i++) {
 		const struct agenda_event *e = agenda_get(first + i);
 		out[i] = (struct ui_agenda){ (int16_t)(first + i), e->start, e->end, "" };
 		memcpy(out[i].title, e->title, UI_AGENDA_TITLE);
 	}
-	return n;
+	return count;
 }
 
 static uint32_t today_date(void)
@@ -242,17 +243,17 @@ void present_events(uint32_t now)
 	}
 	if (notify_get_serial() != notify_seen) {
 		notify_seen = notify_get_serial();
-		unsigned n = notify_get_count();
+		unsigned count = notify_get_count();
 		if (have_ui)
-			stack_set_pending(n > 0);
-		const struct notification *top = n ? notify_get(n - 1) : NULL;
+			stack_set_pending(count > 0);
+		const struct notification *top = count ? notify_get(count - 1) : NULL;
 		bool quiet = power_off_wrist_get_state() >= OFF_WRIST_IDLE || power_is_cinema_on();
 		/* Quiet, nothing buzzes for a notification, so nothing cuts
 		 * short an alarm's or a timer's buzz either. */
 		if ((top ? top->seq : 0) != shown_seq && have_haptics && !quiet)
 			haptics_play(NULL, 0);
 		if (have_ui)
-			present_notes(n);
+			present_notes(count);
 		/* Quiet, a notification waits in the list, unseen,
 		 * with no buzz or wake. */
 		if (top && top->seq > newest_seq && quiet) {

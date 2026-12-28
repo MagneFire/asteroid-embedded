@@ -328,9 +328,9 @@ void sim_command(const char *args, say_fn say)
 	const char *p = args;
 	long v;
 	if (console_parse_word(&p, "charger")) {
-		bool on = console_parse_word(&p, "on");
-		if (on != cable) {
-			cable = on;
+		bool connected = console_parse_word(&p, "on");
+		if (connected != cable) {
+			cable = connected;
 			cable_edge = true;
 		}
 	} else if (console_parse_word(&p, "raise")) {

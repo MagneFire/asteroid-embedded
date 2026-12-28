@@ -90,9 +90,9 @@ static void wr(const struct bus *b, uint32_t reg, uint16_t v)
 	*(volatile uint16_t *)(uintptr_t)(b->base + reg) = v;
 }
 
-static struct bus *bus(unsigned n)
+static struct bus *get_bus(unsigned index)
 {
-	return n >= 1 && n <= 3 && buses[n - 1].ready ? &buses[n - 1] : NULL;
+	return index >= 1 && index <= 3 && buses[index - 1].ready ? &buses[index - 1] : NULL;
 }
 
 static void setup(const struct bus *b)
@@ -237,53 +237,53 @@ int i2c_init(unsigned n, unsigned sda, unsigned scl, unsigned func, uint32_t bus
 int i2c_start(unsigned n, uint8_t addr, const uint8_t *w, unsigned wn, uint8_t *r, unsigned rn,
 	      i2c_done_fn done, void *ctx)
 {
-	struct bus *b = bus(n);
-	if (!b || wn > MAX_WRITE || rn > MAX_READ || (!wn && !rn))
+	struct bus *port = get_bus(n);
+	if (!port || wn > MAX_WRITE || rn > MAX_READ || (!wn && !rn))
 		return I2C_REFUSED;
 	uint32_t flags = irq_save();
-	if (b->xfer.busy) {
+	if (port->xfer.busy) {
 		irq_restore(flags);
 		return -EBUSY;
 	}
-	memcpy(b->xfer.write_buf, w, wn);
-	b->xfer.write_len = wn;
-	b->xfer.write_pos = 0;
-	b->xfer.read_buf = r;
-	b->xfer.read_len = rn;
-	b->xfer.read_pos = 0;
-	b->xfer.reading = false;
-	b->xfer.done = done;
-	b->xfer.ctx = ctx;
-	b->xfer.addr = addr;
-	b->xfer.started_t = time_ms();
-	b->xfer.busy = true;
+	memcpy(port->xfer.write_buf, w, wn);
+	port->xfer.write_len = wn;
+	port->xfer.write_pos = 0;
+	port->xfer.read_buf = r;
+	port->xfer.read_len = rn;
+	port->xfer.read_pos = 0;
+	port->xfer.reading = false;
+	port->xfer.done = done;
+	port->xfer.ctx = ctx;
+	port->xfer.addr = addr;
+	port->xfer.started_t = time_ms();
+	port->xfer.busy = true;
 	/* The stop of a transfer that was refused may still be going out. */
-	for (unsigned i = 0; i < 2000 && (rd(b, I2C_STAT) & ST_BB); i++)
+	for (unsigned i = 0; i < 2000 && (rd(port, I2C_STAT) & ST_BB); i++)
 		;
-	wr(b, I2C_STAT, 0xffff);
-	wr(b, I2C_BUF, BUF_CLEAR);
-	wr(b, I2C_SA, addr);
-	wr(b, I2C_IE, ST_AL | ST_NACK | ST_ARDY | ST_RRDY | ST_XRDY);
+	wr(port, I2C_STAT, 0xffff);
+	wr(port, I2C_BUF, BUF_CLEAR);
+	wr(port, I2C_SA, addr);
+	wr(port, I2C_IE, ST_AL | ST_NACK | ST_ARDY | ST_RRDY | ST_XRDY);
 	if (wn) {
-		wr(b, I2C_CNT, (uint16_t)wn);
-		start(b, CON_EN | CON_MST | CON_TRX | (rn ? 0 : CON_STP));
+		wr(port, I2C_CNT, (uint16_t)wn);
+		start(port, CON_EN | CON_MST | CON_TRX | (rn ? 0 : CON_STP));
 	} else
-		start_read(b);
+		start_read(port);
 	irq_restore(flags);
 	return 0;
 }
 
-bool i2c_is_busy(unsigned n)
+bool i2c_is_busy(unsigned bus)
 {
-	struct bus *b = bus(n);
-	return b && b->xfer.busy;
+	struct bus *port = get_bus(bus);
+	return port && port->xfer.busy;
 }
 
 void i2c_set_timeout(unsigned n, uint32_t stretch_ms)
 {
-	struct bus *b = bus(n);
-	if (b)
-		b->stretch_ms = stretch_ms;
+	struct bus *port = get_bus(n);
+	if (port)
+		port->stretch_ms = stretch_ms;
 }
 
 /* Past the usual time: still within the stretch allowance while the
@@ -328,23 +328,23 @@ static void report(struct bus *b, unsigned n, const char *what, uint16_t stat)
 
 void i2c_poll(unsigned n)
 {
-	struct bus *b = bus(n);
-	if (!b)
+	struct bus *port = get_bus(n);
+	if (!port)
 		return;
-	if (b->failed_stat) {
-		uint16_t stat = b->failed_stat;
-		b->failed_stat = 0;
-		report(b, n, stat & ST_NACK ? "no answer" : "arbitration lost", stat);
+	if (port->failed_stat) {
+		uint16_t stat = port->failed_stat;
+		port->failed_stat = 0;
+		report(port, n, stat & ST_NACK ? "no answer" : "arbitration lost", stat);
 	}
-	if (b->xfer.busy && timed_out(b, time_ms() - b->xfer.started_t)) {
+	if (port->xfer.busy && timed_out(port, time_ms() - port->xfer.started_t)) {
 		uint32_t flags = irq_save();
 		/* Again: an interrupt may have ended it and started another. */
-		if (b->xfer.busy && timed_out(b, time_ms() - b->xfer.started_t)) {
-			uint16_t stat = rd(b, I2C_STAT);
-			setup(b);
-			bus_clear(b);
-			report(b, n, "timeout", stat);
-			finish(b, -ETIMEDOUT);
+		if (port->xfer.busy && timed_out(port, time_ms() - port->xfer.started_t)) {
+			uint16_t stat = rd(port, I2C_STAT);
+			setup(port);
+			bus_clear(port);
+			report(port, n, "timeout", stat);
+			finish(port, -ETIMEDOUT);
 		}
 		irq_restore(flags);
 	}

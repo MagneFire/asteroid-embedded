@@ -262,10 +262,10 @@ static void sync_produce(struct stream *s)
 		size_t plen = strlen(s->path);
 		bool slash = plen && s->path[plen - 1] == '/';
 		for (; s->idx < adb_fs_get_slot_count(); s->idx++) {
-			struct adb_file *f = adb_fs_get_entry(s->idx);
-			if (!f || strncmp(f->name, s->path, plen))
+			struct adb_file *entry = adb_fs_get_entry(s->idx);
+			if (!entry || strncmp(entry->name, s->path, plen))
 				continue;
-			const char *name = f->name + plen;
+			const char *name = entry->name + plen;
 			if (!slash) {
 				if (*name != '/')
 					continue;
@@ -277,9 +277,9 @@ static void sync_produce(struct stream *s)
 			if (ring_free(s) < 20 + n)
 				return;
 			ring_put32(s, ID_DENT);
-			ring_put32(s, f->mode);
-			ring_put32(s, f->size);
-			ring_put32(s, f->mtime);
+			ring_put32(s, entry->mode);
+			ring_put32(s, entry->size);
+			ring_put32(s, entry->mtime);
 			ring_put32(s, n);
 			ring_put(s, name, n);
 		}
@@ -727,13 +727,13 @@ void adb_rx_xfer(const void *buf, uint32_t queued, uint32_t n, bool ok)
 		adb_rx(buf, n);
 }
 
-int adb_get_rx_state(char *buf, size_t n)
+int adb_get_rx_state(char *buf, size_t size)
 {
-	int k = snprintf(buf, n, "rx payload %d len %lu got %lu hdr %lu, streams", rx_payload,
+	int k = snprintf(buf, size, "rx payload %d len %lu got %lu hdr %lu, streams", rx_payload,
 			 rx_len, rx_got, rx_hdr_len);
-	for (unsigned i = 0; i < STREAMS && k >= 0 && (size_t)k < n; i++) {
+	for (unsigned i = 0; i < STREAMS && k >= 0 && (size_t)k < size; i++) {
 		const struct stream *s = &streams[i];
-		k += snprintf(buf + k, n - (size_t)k, " %u/%d/%lu/%d", s->kind, s->waiting,
+		k += snprintf(buf + k, size - (size_t)k, " %u/%d/%lu/%d", s->kind, s->waiting,
 			      s->count, s->closing);
 	}
 	return k;

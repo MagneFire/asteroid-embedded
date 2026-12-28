@@ -267,11 +267,11 @@ static int brightness_apply(void)
 		ret |= command(DCS_CONTROL, (const uint8_t[]){ 0x20 }, 1);
 		white = w;
 	}
-	const uint8_t *g = s6e63j0x03_get_gamma(level);
+	const uint8_t *gamma = s6e63j0x03_get_gamma(level);
 	ret |= mtp_key(true);
-	ret |= dsim_write(g, S6E63J0X03_GAMMA_LEN);
+	ret |= dsim_write(gamma, S6E63J0X03_GAMMA_LEN);
 	ret |= mtp_key(false);
-	gamma_sent = ret ? NULL : g;
+	gamma_sent = ret ? NULL : gamma;
 	return ret;
 }
 

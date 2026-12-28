@@ -22,19 +22,19 @@ bool haptics_init(void)
 	return ready;
 }
 
-void haptics_hold(bool on)
+void haptics_hold(bool hold)
 {
-	if (on && pattern) {
+	if (hold && pattern) {
 		pattern = NULL;
 		board->motor->set(false);
 	}
-	if (on != held && started && board->motor && board->motor->lend) {
-		bool up = board->motor->lend(on);
-		if (!on)
-			ready = up;
+	if (hold != held && started && board->motor && board->motor->lend) {
+		bool answers = board->motor->lend(hold);
+		if (!hold)
+			ready = answers;
 	}
-	held = on;
-	if (!on && !started && board->motor) {
+	held = hold;
+	if (!hold && !started && board->motor) {
 		started = true;
 		ready = board->motor->init();
 	}

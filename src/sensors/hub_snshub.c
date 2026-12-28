@@ -609,10 +609,10 @@ static void subs_side(uint32_t now)
 static bool send_battery(uint32_t now)
 {
 	uint8_t body[16];
-	uint32_t p = batt_get_percent();
-	if (!send_framework(PROTO_BATTERY, body, proto_battery_put(body, sizeof body, p)))
+	uint32_t percent = batt_get_percent();
+	if (!send_framework(PROTO_BATTERY, body, proto_battery_put(body, sizeof body, percent)))
 		return false;
-	battery_sent = (int)p;
+	battery_sent = (int)percent;
 	battery_t = now;
 	return true;
 }
