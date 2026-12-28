@@ -41,7 +41,7 @@ extern const struct tsl258x_profile tsl258x_46mm, tsl258x_41mm;
  * screens give, and the gain in per cent. */
 struct tsl258x_cal {
 	uint16_t rgbw[4];
-	uint16_t gain_pct;
+	uint16_t gain_percent;
 };
 
 /* The size of the calibration record. */

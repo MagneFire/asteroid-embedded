@@ -172,8 +172,8 @@ enum s6e63j0x03_cal s6e63j0x03_load(int (*key)(bool on),
 
 static unsigned step(uint8_t level)
 {
-	unsigned pct = (level * 100u + 127) / 255;
-	return pct <= 20 ? 0 : pct <= 40 ? 1 : pct <= 60 ? 2 : pct <= 80 ? 3 : 4;
+	unsigned percent = (level * 100u + 127) / 255;
+	return percent <= 20 ? 0 : percent <= 40 ? 1 : percent <= 60 ? 2 : percent <= 80 ? 3 : 4;
 }
 
 const uint8_t *s6e63j0x03_gamma(uint8_t level)

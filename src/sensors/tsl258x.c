@@ -84,7 +84,7 @@ bool tsl258x_cal_read(struct tsl258x_cal *cal, const uint8_t rec[TSL258X_CAL_SIZ
 		return false;
 	}
 	/* The vendor passes the gain on in whole per cent. */
-	c.gain_pct = (uint16_t)(gain * 100);
+	c.gain_percent = (uint16_t)(gain * 100);
 	*cal = c;
 	return true;
 }
@@ -147,7 +147,7 @@ int32_t tsl258x_lux(const struct tsl258x_profile *p, const struct tsl258x_cal *c
 	unsigned k = 0;
 	if (c0 <= SATURATED && left > DIM_COUNTS && left < 8 * ch1)
 		k = left >= 4.5f * ch1 ? 1 : left >= 3 * ch1 ? 2 : 3;
-	float lux = left * p->lux_per_count[k] * cal->gain_pct / 100;
+	float lux = left * p->lux_per_count[k] * cal->gain_percent / 100;
 	if (lux < 0.5f && ch0 <= 400 && level >= 199)
 		return (int32_t)ch0 / 10;
 	return (int32_t)lux;

@@ -685,16 +685,16 @@ static void low_battery(void)
 {
 	bool warned = false;
 	CHECK(!power_policy_low_battery(&warned, 50, false));
-	CHECK(!power_policy_low_battery(&warned, LOW_BATTERY_PCT + 1, false));
-	CHECK(power_policy_low_battery(&warned, LOW_BATTERY_PCT, false));
-	CHECK(!power_policy_low_battery(&warned, LOW_BATTERY_PCT - 1, false));
-	CHECK(!power_policy_low_battery(&warned, LOW_BATTERY_PCT, false));
-	CHECK(!power_policy_low_battery(&warned, LOW_BATTERY_PCT + 1, false));
-	CHECK(!power_policy_low_battery(&warned, LOW_BATTERY_PCT, false));
+	CHECK(!power_policy_low_battery(&warned, LOW_BATTERY_PERCENT + 1, false));
+	CHECK(power_policy_low_battery(&warned, LOW_BATTERY_PERCENT, false));
+	CHECK(!power_policy_low_battery(&warned, LOW_BATTERY_PERCENT - 1, false));
+	CHECK(!power_policy_low_battery(&warned, LOW_BATTERY_PERCENT, false));
+	CHECK(!power_policy_low_battery(&warned, LOW_BATTERY_PERCENT + 1, false));
+	CHECK(!power_policy_low_battery(&warned, LOW_BATTERY_PERCENT, false));
 	CHECK(!power_policy_low_battery(&warned, 10, true));
 	CHECK(power_policy_low_battery(&warned, 10, false));
-	CHECK(!power_policy_low_battery(&warned, LOW_BATTERY_END, false));
-	CHECK(power_policy_low_battery(&warned, LOW_BATTERY_PCT, false));
+	CHECK(!power_policy_low_battery(&warned, LOW_BATTERY_END_PERCENT, false));
+	CHECK(power_policy_low_battery(&warned, LOW_BATTERY_PERCENT, false));
 	bool fresh = false;
 	CHECK(!power_policy_low_battery(&fresh, 5, true));
 	CHECK(!fresh);

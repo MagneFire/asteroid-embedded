@@ -209,7 +209,7 @@ static void driver_test(void)
 	/* The calibration from the record, and the bus left alone until
 	 * the sensor is wanted. */
 	CHECK(d->init() && !transfers);
-	CHECK(cal_factory && cal.rgbw[1] == 748 && cal.gain_pct == 109);
+	CHECK(cal_factory && cal.rgbw[1] == 748 && cal.gain_percent == 109);
 
 	/* Nothing at 0x29: no reading, and asked again while wanted. */
 	absent = true;
@@ -412,14 +412,14 @@ static void formula_test(void)
 	/* The record as saved from the watch; its gain in whole per cent. */
 	CHECK(tsl258x_cal_read(&c, cal_record));
 	CHECK(c.rgbw[0] == 244 && c.rgbw[1] == 748 && c.rgbw[2] == 163 && c.rgbw[3] == 74 &&
-	      c.gain_pct == 109);
+	      c.gain_percent == 109);
 
 	/* Erased, out of range or a gain that is no number: the vendor's
 	 * defaults. */
 	memset(rec, 0xff, sizeof rec);
 	CHECK(!tsl258x_cal_read(&def, rec));
 	CHECK(def.rgbw[0] == 216 && def.rgbw[1] == 611 && def.rgbw[2] == 128 &&
-	      def.rgbw[3] == 257 && def.gain_pct == 100);
+	      def.rgbw[3] == 257 && def.gain_percent == 100);
 	memcpy(rec, cal_record, sizeof rec);
 	rec[12] = 1;
 	rec[13] = 0;
@@ -431,13 +431,13 @@ static void formula_test(void)
 	CHECK(tsl258x_cal_read(&def, rec) && def.rgbw[3] == 4999);
 	memcpy(rec, cal_record, sizeof rec);
 	memcpy(rec + 16, (const uint8_t[]){ 0, 0, 0xa0, 0x41 }, 4);
-	CHECK(tsl258x_cal_read(&def, rec) && def.gain_pct == 2000);
+	CHECK(tsl258x_cal_read(&def, rec) && def.gain_percent == 2000);
 	memcpy(rec + 16, (const uint8_t[]){ 0, 0, 0xc8, 0x41 }, 4);
 	CHECK(!tsl258x_cal_read(&def, rec));
 	memcpy(rec + 16, (const uint8_t[]){ 0xcd, 0xcc, 0x4c, 0x3d }, 4);
 	CHECK(!tsl258x_cal_read(&def, rec));
 	memcpy(rec + 16, (const uint8_t[]){ 0, 0, 0xc0, 0x7f }, 4);
-	CHECK(!tsl258x_cal_read(&def, rec) && def.gain_pct == 100);
+	CHECK(!tsl258x_cal_read(&def, rec) && def.gain_percent == 100);
 
 	/* Sol's example: 46 mm, (120, 90, 40) at level 80 is 43.525 counts;
 	 * channel 1 picks the lux per count. */

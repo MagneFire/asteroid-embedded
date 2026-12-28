@@ -14,8 +14,8 @@
 #define OUTER  0x000000u
 /* The view as the stack has it at rest beside the watchface: 5 % of the
  * screen over and 40 % darker, in 1/256. */
-#define MOVE_PCT 5
-#define DIMMED   154
+#define MOVE_PERCENT 5
+#define DIMMED       154
 /* Under the notification pop-up, as its #000000cc leaves it. */
 #define POPUP_SHADE 51
 #define IND_LOW_W   7.2f
@@ -306,7 +306,7 @@ static unsigned indicators(const struct backdrop *b, struct ind *out)
 
 bool flatmesh_mcu_draw(unsigned panel, const struct backdrop *b, bool whole)
 {
-	int mx = screen_w * MOVE_PCT / 100, my = screen_h * MOVE_PCT / 100;
+	int mx = screen_w * MOVE_PERCENT / 100, my = screen_h * MOVE_PERCENT / 100;
 	unsigned s = b->screen;
 	const struct ui_colors *c = b->colors;
 	struct view v = { !b->ambient,

@@ -55,7 +55,7 @@ const struct board board_firefish = {
 		.io_ldo = 6, .io_uv = 1800000,
 		.brightness_levels = fossil_brightness_levels,
 		.brightness_hysteresis = &hysteresis,
-		.aod_auto_pct = 60,
+		.aod_auto_percent = 60,
 	},
 	.brightness_init = 50,
 	.firmware_dirs = firmware_dirs,

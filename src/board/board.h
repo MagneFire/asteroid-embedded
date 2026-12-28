@@ -391,7 +391,7 @@ struct board {
 		 * 21 steps, or NULL for the default ones. */
 		const uint8_t (*brightness_levels)[21];
 		const struct lux_hysteresis *brightness_hysteresis;
-		uint8_t aod_auto_pct;
+		uint8_t aod_auto_percent;
 		/* How far from an edge a drag starts from it, 0 for the default. */
 		uint8_t edge_px;
 		/* For the panel of the first height only. */

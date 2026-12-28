@@ -232,14 +232,14 @@ uint32_t power_policy_key_next_ms(const struct key_state *k)
 	return k->down ? KEY_POLL_MS : UINT32_MAX;
 }
 
-bool power_policy_low_battery(bool *warned, uint32_t pct, bool charging)
+bool power_policy_low_battery(bool *warned, uint32_t percent, bool charging)
 {
-	if (charging || pct >= LOW_BATTERY_END) {
+	if (charging || percent >= LOW_BATTERY_END_PERCENT) {
 		*warned = false;
 		return false;
 	}
 	/* An empty reading is the gauge not being ready: a truly empty cell powers off. */
-	if (*warned || !pct || pct > LOW_BATTERY_PCT)
+	if (*warned || !percent || percent > LOW_BATTERY_PERCENT)
 		return false;
 	*warned = true;
 	return true;

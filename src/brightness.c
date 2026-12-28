@@ -89,7 +89,7 @@ static int brightness_wanted(void)
 							  SETTING_BRIGHTNESS);
 	if (is_auto_brightness_enabled())
 		percent = auto_brightness_percent(&autob, percent);
-	return brightness_clamp_awake_pct(percent, power_is_cinema_on());
+	return brightness_clamp_awake_percent(percent, power_is_cinema_on());
 }
 
 void brightness_apply(void)
@@ -240,8 +240,8 @@ static void ambient_backlight(void)
 
 static uint8_t aod_level(void)
 {
-	unsigned pct = is_auto_brightness_enabled() ? board->panel.aod_auto_pct : 0;
-	return brightness_aod_level(pct ? brightness_wanted() : 0, pct);
+	unsigned percent = is_auto_brightness_enabled() ? board->panel.aod_auto_percent : 0;
+	return brightness_aod_level(percent ? brightness_wanted() : 0, percent);
 }
 
 void brightness_aod_begin(void)

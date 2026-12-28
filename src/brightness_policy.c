@@ -2,17 +2,17 @@
 
 #define AOD_MIN_LEVEL 10
 
-int brightness_clamp_awake_pct(int pct, bool cinema)
+int brightness_clamp_awake_percent(int percent, bool cinema)
 {
-	return cinema && pct > CINEMA_BRIGHTNESS ? CINEMA_BRIGHTNESS : pct;
+	return cinema && percent > CINEMA_BRIGHTNESS ? CINEMA_BRIGHTNESS : percent;
 }
 
-uint8_t brightness_aod_level(int awake_pct, unsigned pct)
+uint8_t brightness_aod_level(int awake_percent, unsigned percent)
 {
 	int max = AOD_BRIGHTNESS * 255 / 100;
-	if (!pct)
+	if (!percent)
 		return (uint8_t)max;
-	int level = awake_pct * 255 * (int)pct / 10000;
+	int level = awake_percent * 255 * (int)percent / 10000;
 	if (level > max)
 		level = max;
 	return (uint8_t)(level < AOD_MIN_LEVEL ? AOD_MIN_LEVEL : level);

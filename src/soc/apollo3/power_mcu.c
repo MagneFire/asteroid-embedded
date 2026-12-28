@@ -85,7 +85,7 @@ bool power_take_key_irq(uint32_t *edge_ms)
 
 static const struct {
 	uint16_t voltage_mv;
-	uint8_t pct;
+	uint8_t percent;
 } curve[] = {
 	{ 3400, 0 },  { 3600, 5 },  { 3700, 15 }, { 3750, 25 }, { 3800, 40 },  { 3850, 50 },
 	{ 3900, 60 }, { 3980, 70 }, { 4060, 80 }, { 4150, 90 }, { 4300, 100 },
@@ -100,8 +100,9 @@ static uint32_t percent_of(uint32_t mv)
 		return 0;
 	for (unsigned i = 1; i < ARRAY_SIZE(curve); i++)
 		if (mv < curve[i].voltage_mv)
-			return curve[i - 1].pct +
-			       (mv - curve[i - 1].voltage_mv) * (curve[i].pct - curve[i - 1].pct) /
+			return curve[i - 1].percent +
+			       (mv - curve[i - 1].voltage_mv) *
+				       (curve[i].percent - curve[i - 1].percent) /
 				       (curve[i].voltage_mv - curve[i - 1].voltage_mv);
 	return 100;
 }

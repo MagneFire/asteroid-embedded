@@ -75,7 +75,7 @@ static struct tsl258x_cal cal;
 static struct tsl258x_reading last, last_logged;
 /* The share of the model's screen light taken off, in per cent: for
  * trying out a correction on the watch. */
-static uint32_t screen_pct = 100;
+static uint32_t screen_percent = 100;
 
 static int wr(uint8_t reg, uint8_t val)
 {
@@ -90,7 +90,7 @@ static int rd(uint8_t reg, uint8_t *v, unsigned n)
 static void say_cal(say_fn say)
 {
 	say("light: calibration %u %u %u %u, gain %u%%%s\n", cal.rgbw[0], cal.rgbw[1], cal.rgbw[2],
-	    cal.rgbw[3], cal.gain_pct, cal_factory ? "" : ", the vendor's defaults");
+	    cal.rgbw[3], cal.gain_percent, cal_factory ? "" : ", the vendor's defaults");
 }
 
 /* The interrupt line is not used: off, and nothing left pending. */
@@ -165,8 +165,8 @@ static int32_t take(uint32_t now, uint16_t c0, uint16_t c1)
 	else
 		memset(r->rgb, 0, sizeof r->rgb);
 	r->level = lit ? display_brightness() : 0;
-	r->screen =
-		tsl258x_screen_counts(PROFILE, &cal, r->rgb, r->level) * (float)screen_pct / 100;
+	r->screen = tsl258x_screen_counts(PROFILE, &cal, r->rgb, r->level) * (float)screen_percent /
+		    100;
 	r->lux = tsl258x_lux(PROFILE, &cal, gain, c0, c1, r->screen, r->level);
 	r->at_ms = now;
 	have_reading = true;
@@ -494,19 +494,19 @@ static void tsl258x_command(const char *args, say_fn say)
 		return;
 	}
 	if (!strncmp(args, "screen ", 7)) {
-		uint32_t pct;
+		uint32_t percent;
 		const char *p = args + 7;
-		if (!number(&p, &pct) || *p || pct > 1000) {
+		if (!number(&p, &percent) || *p || percent > 1000) {
 			say("usage: light screen <0-1000 percent>\n");
 			return;
 		}
-		screen_pct = pct;
+		screen_percent = percent;
 	} else if (*args) {
 		say("usage: light [sweep [black|white|crop|grid [columns rows [x y w h]]] | screen <percent>]\n");
 		return;
 	}
 	say_cal(say);
-	say("light: screen light taken off at %lu%%\n", screen_pct);
+	say("light: screen light taken off at %lu%%\n", screen_percent);
 	if (!have_reading) {
 		say("light: no reading yet\n");
 		return;
