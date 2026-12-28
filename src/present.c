@@ -241,6 +241,8 @@ void present_events(uint32_t now)
 			power_wake("pairing");
 		power_activity(now);
 	}
+	if (passkey >= 0 && power_is_awake())
+		power_activity(now);
 	if (notify_get_serial() != notify_seen) {
 		notify_seen = notify_get_serial();
 		unsigned count = notify_get_count();
