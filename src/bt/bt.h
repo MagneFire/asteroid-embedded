@@ -5,8 +5,8 @@
 
 /* hci_cmd and bt_start return a negative errno code, or the controller's
  * HCI status when positive. bt_host_start, bt_store_clear, bt_gatt_init,
- * bt_console_init and bt_gatt_media_command return NimBLE's BLE_HS_*
- * codes. */
+ * bt_console_init, bt_file_init and bt_gatt_media_command return NimBLE's
+ * BLE_HS_* codes. */
 
 #define BT_UART (board->bt.uart)
 
@@ -221,6 +221,11 @@ void bt_console_disconnected(void);
 void bt_console_poll(void);
 bool bt_console_is_active(void);
 bool bt_console_is_busy(void);
+int bt_file_init(void) __attribute__((warn_unused_result));
+void bt_file_set_subscribed(uint16_t attr, bool enabled);
+void bt_file_disconnected(void);
+void bt_file_poll(void);
+bool bt_file_is_active(void);
 #ifdef H_BLE_UUID_
 extern const ble_uuid128_t bt_asteroid_adv_uuid;
 #endif

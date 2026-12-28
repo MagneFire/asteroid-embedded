@@ -211,7 +211,9 @@ int bt_gatt_init(void)
 	int ret = ble_gatts_count_cfg(services);
 	if (!ret)
 		ret = ble_gatts_add_svcs(services);
-	return ret ? ret : bt_console_init();
+	if (!ret)
+		ret = bt_console_init();
+	return ret ? ret : bt_file_init();
 }
 
 void bt_gatt_battery_check(void)
@@ -279,6 +281,7 @@ void bt_gatt_subscribe(uint16_t conn, uint16_t attr, bool enabled)
 			shot_abort();
 	}
 	bt_console_set_subscribed(attr, enabled);
+	bt_file_set_subscribed(attr, enabled);
 }
 
 void bt_gatt_disconnected(void)
@@ -287,6 +290,7 @@ void bt_gatt_disconnected(void)
 	sub_media = sub_screenshot = shot_request = shot_header = false;
 	shot_abort();
 	bt_console_disconnected();
+	bt_file_disconnected();
 	low_latency = false;
 	bt_host_set_low_latency(false);
 }
@@ -358,6 +362,7 @@ void bt_gatt_poll(void)
 		}
 	}
 	bt_console_poll();
+	bt_file_poll();
 	if (time_ms() - activity_t >= LOW_LATENCY_MS)
 		low_latency = false;
 	bt_host_set_low_latency(low_latency);
@@ -365,7 +370,7 @@ void bt_gatt_poll(void)
 
 bool bt_gatt_is_active(void)
 {
-	return bt_console_is_active();
+	return bt_console_is_active() || bt_file_is_active();
 }
 
 uint32_t bt_gatt_get_next_ms(void)
@@ -375,5 +380,5 @@ uint32_t bt_gatt_get_next_ms(void)
 
 bool bt_gatt_is_busy(void)
 {
-	return bt_console_is_busy() && time_ms() - activity_t < STALL_MS;
+	return (bt_console_is_busy() || bt_file_is_active()) && time_ms() - activity_t < STALL_MS;
 }

@@ -18,7 +18,7 @@ static unsigned sent_len, longest;
 static const uint8_t *flat_data;
 static unsigned flat_len;
 static uint32_t now;
-static bool console_subscribed, console_busy, console_active, fast;
+static bool console_subscribed, console_busy, console_active, file_active, fast;
 static unsigned console_polls;
 
 int ble_gap_conn_find(uint16_t handle, struct ble_gap_conn_desc *desc)
@@ -161,6 +161,28 @@ bool bt_console_is_busy(void)
 bool bt_console_is_active(void)
 {
 	return console_active;
+}
+
+int bt_file_init(void)
+{
+	return 0;
+}
+
+void bt_file_set_subscribed(uint16_t attr, bool enabled)
+{
+}
+
+void bt_file_disconnected(void)
+{
+}
+
+void bt_file_poll(void)
+{
+}
+
+bool bt_file_is_active(void)
+{
+	return file_active;
 }
 
 void bt_host_set_low_latency(bool enabled)
@@ -331,6 +353,12 @@ static void test_computer(void)
 	CHECK(bt_gatt_is_active());
 	console_active = false;
 	CHECK(!bt_gatt_is_active());
+	file_active = true;
+	now += STALL_MS;
+	CHECK(bt_gatt_is_active() && !bt_gatt_is_busy());
+	bt_gatt_note_activity();
+	CHECK(bt_gatt_is_busy());
+	file_active = low_latency = false;
 }
 
 static void test_low_latency(void)

@@ -5,6 +5,7 @@
  * application processor. */
 #include "asteroid.h"
 #include "board/board.h"
+#include "bt/bt.h"
 #include "storage/firmware.h"
 #include "storage/storage.h"
 #include "console/console.h"
@@ -173,6 +174,28 @@ void uart_hold_rx(unsigned uart, bool hold)
 void uart_stats(unsigned uart, uint32_t *rx, uint32_t *tx, uint32_t *errors)
 {
 	*rx = *tx = *errors = 0;
+}
+
+int bt_file_init(void)
+{
+	return 0;
+}
+
+void bt_file_set_subscribed(uint16_t attr, bool enabled)
+{
+}
+
+void bt_file_disconnected(void)
+{
+}
+
+void bt_file_poll(void)
+{
+}
+
+bool bt_file_is_active(void)
+{
+	return false;
 }
 
 const char *adb_fs_rm(const char *name)

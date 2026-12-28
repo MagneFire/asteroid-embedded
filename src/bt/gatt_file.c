@@ -1,0 +1,377 @@
+/* The files of adb push and pull. Numbers are little-endian.
+ *
+ * e001 takes requests and notifies a reply to each: the request's number,
+ * a file_status and two 32-bit values.
+ *
+ *   FILE_OPEN size32 crc32 name                  offset to send from, window
+ *   FILE_FINISH                                  size
+ *   FILE_ABORT
+ *   FILE_READ offset32 name                      size, CRC-32
+ *
+ * e002 carries the file in pieces of a 32-bit offset and the data. Pieces
+ * can get lost: FILE_PROGRESS notifies the offset reached every ACK_SIZE
+ * bytes, and with FILE_E_GAP the offset to send from again. */
+#include <string.h>
+#include "asteroid.h"
+#include "lib/bytes.h"
+#include "lib/crc32.h"
+#include "usb/adb.h"
+#include "bt.h"
+#include "gatt.h"
+
+#define CHR_CONTROL 0xe001
+#define CHR_DATA    0xe002
+
+#define WINDOW_SIZE    8192
+#define ACK_SIZE       2048
+#define SENDS_PER_POLL 8
+#define FILE_MODE      0100644
+
+enum file_op {
+	FILE_OPEN = 1,
+	FILE_FINISH,
+	FILE_ABORT,
+	FILE_READ,
+	FILE_PROGRESS
+};
+
+enum file_status {
+	FILE_OK,
+	FILE_E_REQUEST,
+	FILE_E_NOT_FOUND,
+	FILE_E_BUSY,
+	FILE_E_SIZE,
+	FILE_E_INCOMPLETE,
+	FILE_E_CHECKSUM,
+	FILE_E_GAP
+};
+
+#define OPEN_SIZE  9
+#define READ_SIZE  5
+#define REPLY_SIZE 10
+
+static uint16_t control_handle, data_handle;
+static bool control_subscribed, data_subscribed;
+
+static uint8_t request[OPEN_SIZE + ADB_NAME_MAX];
+static uint16_t request_len;
+static uint8_t reply[REPLY_SIZE];
+static bool reply_due;
+
+static struct {
+	struct adb_file *file;
+	bool open;
+	char name[ADB_NAME_MAX];
+	uint32_t size, crc, received;
+	bool progress_due, gap_due, gap_sent;
+} upload;
+
+static struct {
+	const struct adb_file *file;
+	uint32_t size, offset;
+} download;
+
+static bool upload_can_resume(uint32_t size, uint32_t crc, const char *name)
+{
+	return upload.file && upload.size == size && upload.crc == crc &&
+	       !strcmp(upload.name, name);
+}
+
+static void forget_replaced(void)
+{
+	const struct adb_file *file = upload.file;
+	if (file && !upload.open &&
+	    !(file->used && file->partial && !strcmp(file->name, upload.name)))
+		upload.file = NULL;
+}
+
+static void drop_upload(void)
+{
+	forget_replaced();
+	if (upload.file)
+		adb_fs_remove(upload.file);
+	upload.file = NULL;
+	upload.open = false;
+}
+
+static void receive(const uint8_t *piece, uint32_t len)
+{
+	if (!upload.open || len <= 4)
+		return;
+	uint32_t offset = le32(piece), before = upload.received;
+	len -= 4;
+	if (offset != before) {
+		if (offset > before && !upload.gap_sent)
+			upload.gap_due = upload.gap_sent = true;
+		return;
+	}
+	if (len > upload.size - before)
+		return;
+	memcpy(upload.file->data + before, piece + 4, len);
+	upload.received += len;
+	upload.gap_sent = false;
+	if (upload.received / ACK_SIZE != before / ACK_SIZE || upload.received == upload.size)
+		upload.progress_due = true;
+	bt_gatt_note_activity();
+}
+
+static int access(uint16_t conn, uint16_t attr, struct ble_gatt_access_ctxt *ctxt, void *arg)
+{
+	uint8_t piece[MYNEWT_VAL(BLE_ATT_PREFERRED_MTU)];
+	uint16_t len = 0;
+	if (ctxt->op != BLE_GATT_ACCESS_OP_WRITE_CHR)
+		return BLE_ATT_ERR_READ_NOT_PERMITTED;
+	if (!bt_gatt_is_link_secure(conn))
+		return BLE_ATT_ERR_INSUFFICIENT_AUTHEN;
+	if (!control_subscribed)
+		return BLE_ATT_ERR_CCCD_IMPORER_CONF;
+	if ((uintptr_t)arg == CHR_DATA) {
+		if (ble_hs_mbuf_to_flat(ctxt->om, piece, sizeof piece, &len))
+			return BLE_ATT_ERR_INVALID_ATTR_VALUE_LEN;
+		receive(piece, len);
+		return 0;
+	}
+	if (request_len || reply_due)
+		return BLE_ATT_ERR_PROC_IN_PROGRESS;
+	if (ble_hs_mbuf_to_flat(ctxt->om, request, sizeof request - 1, &len) || !len)
+		return BLE_ATT_ERR_INVALID_ATTR_VALUE_LEN;
+	request[len] = 0;
+	request_len = len;
+	bt_gatt_note_activity();
+	return 0;
+}
+
+static const struct ble_gatt_svc_def services[] = {
+	{
+		.type = BLE_GATT_SVC_TYPE_PRIMARY,
+		.uuid = UUID128(0xe071),
+		.characteristics =
+			(const struct ble_gatt_chr_def[]){
+				{
+					.uuid = UUID128(CHR_CONTROL),
+					.access_cb = access,
+					.arg = (void *)CHR_CONTROL,
+					.flags = AUTH_WRITE | AUTH_NOTIFY,
+					.val_handle = &control_handle,
+				},
+				{
+					.uuid = UUID128(CHR_DATA),
+					.access_cb = access,
+					.arg = (void *)CHR_DATA,
+					.flags = AUTH_WRITE | BLE_GATT_CHR_F_WRITE_NO_RSP |
+						 AUTH_NOTIFY,
+					.val_handle = &data_handle,
+				},
+				{ 0 },
+			},
+	},
+	{ 0 },
+};
+
+int bt_file_init(void)
+{
+	int ret = ble_gatts_count_cfg(services);
+	return ret ? ret : ble_gatts_add_svcs(services);
+}
+
+static void close_session(void)
+{
+	if (upload.open)
+		upload.file->partial = true;
+	upload.open = false;
+	download.file = NULL;
+	request_len = 0;
+	reply_due = false;
+}
+
+void bt_file_set_subscribed(uint16_t attr, bool enabled)
+{
+	if (attr == data_handle)
+		data_subscribed = enabled;
+	if (attr != control_handle)
+		return;
+	control_subscribed = enabled;
+	if (!enabled)
+		close_session();
+}
+
+void bt_file_disconnected(void)
+{
+	control_subscribed = data_subscribed = false;
+	close_session();
+}
+
+static bool notify(uint16_t handle, const void *data, unsigned len)
+{
+	int ret = bt_gatt_send(handle, data, len);
+	if (ret && ret != BLE_HS_ENOMEM) {
+		log_printf("bt: file notify failed: %d\n", ret);
+		close_session();
+	}
+	return !ret;
+}
+
+static void put_reply(uint8_t *out, uint8_t code, enum file_status status, uint32_t value,
+		      uint32_t extra)
+{
+	out[0] = code;
+	out[1] = (uint8_t)status;
+	put_le32(out + 2, value);
+	put_le32(out + 6, extra);
+}
+
+static enum file_status open_upload(uint32_t size, uint32_t crc, const char *name)
+{
+	download.file = NULL;
+	forget_replaced();
+	if (!upload_can_resume(size, crc, name)) {
+		drop_upload();
+		struct adb_file *file = adb_fs_create(name, FILE_MODE);
+		if (!file)
+			return FILE_E_BUSY;
+		if (size > file->cap) {
+			adb_fs_remove(file);
+			return FILE_E_SIZE;
+		}
+		file->writing = true;
+		upload.file = file;
+		upload.size = size;
+		upload.crc = crc;
+		upload.received = 0;
+		memcpy(upload.name, name, strlen(name) + 1);
+	}
+	upload.file->partial = false;
+	upload.open = true;
+	upload.progress_due = upload.gap_due = upload.gap_sent = false;
+	log_printf("bt: receiving %s, %lu of %lu bytes\n", name, upload.received, size);
+	return FILE_OK;
+}
+
+static enum file_status finish_upload(void)
+{
+	struct adb_file *file = upload.file;
+	if (!upload.open)
+		return FILE_E_REQUEST;
+	if (upload.received != upload.size)
+		return FILE_E_INCOMPLETE;
+	wdt_feed();
+	if (crc32(0, file->data, upload.size) != upload.crc) {
+		log_printf("bt: %s has a wrong checksum\n", upload.name);
+		drop_upload();
+		return FILE_E_CHECKSUM;
+	}
+	log_printf("bt: received %s\n", upload.name);
+	file->size = upload.size;
+	file->mtime = rtc_read();
+	file->writing = false;
+	upload.file = NULL;
+	upload.open = false;
+	return FILE_OK;
+}
+
+static enum file_status start_download(uint32_t offset, const char *name)
+{
+	const struct adb_file *file = adb_fs_find(name);
+	download.file = NULL;
+	if (!file)
+		return FILE_E_NOT_FOUND;
+	if (file->writing)
+		return FILE_E_BUSY;
+	if (offset > file->size || !data_subscribed)
+		return FILE_E_REQUEST;
+	download.file = file;
+	download.size = file->size;
+	download.offset = offset;
+	return FILE_OK;
+}
+
+static void handle_request(void)
+{
+	uint8_t code = request[0];
+	unsigned name_at = code == FILE_READ ? READ_SIZE : OPEN_SIZE;
+	const char *name = (const char *)request + name_at;
+	bool named = request_len > name_at && strlen(name) == request_len - name_at;
+	enum file_status status = FILE_E_REQUEST;
+	uint32_t value = 0, extra = 0;
+
+	if (code == FILE_OPEN && named) {
+		status = open_upload(le32(request + 1), le32(request + 5), name);
+		value = status == FILE_OK ? upload.received : 0;
+		extra = WINDOW_SIZE;
+	} else if (code == FILE_FINISH) {
+		value = upload.size;
+		status = finish_upload();
+	} else if (code == FILE_ABORT) {
+		download.file = NULL;
+		drop_upload();
+		status = FILE_OK;
+	} else if (code == FILE_READ && named) {
+		status = start_download(le32(request + 1), name);
+		if (status == FILE_OK) {
+			value = download.size;
+			wdt_feed();
+			extra = crc32(0, download.file->data, download.size);
+		}
+	}
+	put_reply(reply, code, status, value, extra);
+	request_len = 0;
+	reply_due = true;
+}
+
+static void send_progress(void)
+{
+	uint8_t progress[REPLY_SIZE];
+	put_reply(progress, FILE_PROGRESS, upload.gap_due ? FILE_E_GAP : FILE_OK, upload.received,
+		  0);
+	if (notify(control_handle, progress, sizeof progress))
+		upload.progress_due = upload.gap_due = false;
+}
+
+static void send_pieces(void)
+{
+	for (unsigned i = 0; download.file && i < SENDS_PER_POLL; i++) {
+		uint8_t piece[BT_GATT_VALUE_MAX];
+		const struct adb_file *file = download.file;
+		uint32_t left = download.size - download.offset;
+		uint32_t len = bt_gatt_get_value_max();
+		if (!file->used || file->writing || file->size != download.size) {
+			put_reply(reply, FILE_READ, FILE_E_NOT_FOUND, 0, 0);
+			reply_due = true;
+			download.file = NULL;
+			return;
+		}
+		len = len > 4 ? len - 4 : 0;
+		if (len > left)
+			len = left;
+		if (len) {
+			put_le32(piece, download.offset);
+			memcpy(piece + 4, file->data + download.offset, len);
+			if (!notify(data_handle, piece, 4 + len))
+				return;
+			download.offset += len;
+		}
+		if (download.offset == download.size)
+			download.file = NULL;
+	}
+}
+
+void bt_file_poll(void)
+{
+	if (!control_subscribed)
+		return;
+	if (request_len)
+		handle_request();
+	if (reply_due) {
+		if (!notify(control_handle, reply, sizeof reply))
+			return;
+		reply_due = false;
+	}
+	if (upload.open && (upload.progress_due || upload.gap_due))
+		send_progress();
+	send_pieces();
+}
+
+bool bt_file_is_active(void)
+{
+	return request_len || reply_due || upload.open || download.file;
+}

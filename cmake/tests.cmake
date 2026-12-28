@@ -149,10 +149,11 @@ host_test(gic SOC exynos3250 MMIO SOURCES src/soc/gic.c)
 host_test(psci MMIO)
 host_test(bleif SOURCES src/bt/bleif_proto.c src/bt/apollo3_ble_patch.c)
 host_test(bt_adv SOURCES src/bt/adv.c)
-# gatt.c and gatt_console.c are included by the tests themselves.
+# gatt.c, gatt_console.c and gatt_file.c are included by the tests themselves.
 host_test(bt_gatt)
 host_test(bt_console LIBS host_common)
 include(cmake/nimble.cmake)
+host_test(bt_file SOURCES src/usb/ramfs.c src/lib/crc32.c ${NIMBLE}/porting/nimble/src/endian.c)
 # NimBLE aligns its memory pools to 4 bytes, which UBSan refuses on a 64-bit host.
 add_library(host_nimble STATIC ${NIMBLE_SRCS} ${MBEDTLS_SRCS})
 target_compile_options(host_nimble PRIVATE -fno-sanitize=alignment)
@@ -161,7 +162,7 @@ target_include_directories(host_nimble SYSTEM PRIVATE ${NIMBLE_INCLUDES})
 target_compile_definitions(host_nimble PRIVATE MBEDTLS_CONFIG_FILE="bt_mbedtls_config.h")
 host_test(bt_host SOC sim SOURCES src/bt/host.c src/bt/hci.c src/bt/transport.c src/bt/npl.c src/bt/adv.c
   OPTIONS -fno-sanitize=alignment LIBS host_nimble)
-foreach(t bt_gatt bt_console bt_host)
+foreach(t bt_gatt bt_console bt_file bt_host)
   target_include_directories(${t}_test PRIVATE src/bt/port)
   target_include_directories(${t}_test SYSTEM PRIVATE ${NIMBLE_INCLUDES})
   target_compile_definitions(${t}_test PRIVATE MBEDTLS_CONFIG_FILE="bt_mbedtls_config.h")

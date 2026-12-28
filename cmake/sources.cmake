@@ -24,7 +24,7 @@ set(SRCS_ap
   src/sensors/hub_m4.c src/sensors/m4_proto.c src/input/mxt.c src/input/touch_mxt.c
   src/input/haptics_ldo.c
   src/display/backlight_lm3535.c src/display/fbcon.c src/display/flatmesh.c
-  src/bt/hci.c src/lib/inflate.c src/usb/usb.c src/usb/adb.c src/usb/ramfs.c src/screenshot/screenshot.c
+  src/bt/hci.c src/bt/gatt_file.c src/lib/inflate.c src/usb/usb.c src/usb/adb.c src/usb/ramfs.c src/screenshot/screenshot.c
   src/screenshot/jpeg.c
   src/storage/emmc.c src/storage/ext4.c src/storage/rootfs.c src/storage/firmware.c src/storage/squashfs.c
   src/storage/fat.c src/lib/lz4.c src/storage/store.c src/storage/bootimg.c src/storage/update.c
