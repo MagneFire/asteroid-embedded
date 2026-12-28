@@ -38,8 +38,10 @@ const LAUNCHER: usize = 3;
 const OVERLAY: usize = 4;
 const QUICK: usize = 5;
 const APP: usize = 6;
-/// The Heart Rate app, the Steps page and the Compass app, as apps.slint numbers them.
+/// The apps the firmware treats apart, as apps.slint numbers them.
 const HEART_APP: i32 = 6;
+#[cfg(feature = "mcu")]
+const ACTIVITY_APP: i32 = 11;
 #[cfg(feature = "mcu")]
 const STEPS_APP: i32 = 12;
 const COMPASS_APP: i32 = 13;
@@ -577,7 +579,7 @@ pub unsafe extern "C" fn ui_init(
                         gap_end,
                         end,
                         arrow,
-                        steps: false,
+                        ..Default::default()
                     },
                     size.width,
                     size.height,
@@ -586,14 +588,15 @@ pub unsafe extern "C" fn ui_init(
             });
         }
         #[cfg(feature = "mcu")]
-        if BUILD_STEPS && !BUILD_LAUNCHER {
+        if BUILD_ACTIVITY || (BUILD_STEPS && !BUILD_LAUNCHER) {
             let window = panel.window.clone();
-            face.on_steps_ring(move |end| {
+            face.on_steps_ring(move |end, dx| {
                 let size = window.size();
                 let ring = crate::arc::Arc {
                     start: 115,
                     first_end: end,
                     steps: true,
+                    dx: dx * window.window().scale_factor(),
                     ..Default::default()
                 };
                 crate::arc::set(ring, size.width, size.height, |x, y, w, h| {
@@ -1846,7 +1849,7 @@ impl slint::platform::software_renderer::LineBufferProvider for &mut Display<'_>
                 buffer.as_mut_ptr() as *mut u16,
             )
         };
-        if BUILD_HEART || BUILD_STEPS {
+        if BUILD_HEART || BUILD_STEPS || BUILD_ACTIVITY {
             crate::arc::paint(line, start, buffer);
         }
         crate::ring::paint(line, start, buffer);
@@ -1912,10 +1915,12 @@ pub extern "C" fn ui_draw(panel: u32, whole: bool) -> bool {
         crate::ring::show(ui.shown == 0 && digital, |x, y, w, h| {
             mark_dirty(window, x, y, w, h)
         });
-        if BUILD_HEART || BUILD_STEPS {
+        if BUILD_HEART || BUILD_STEPS || BUILD_ACTIVITY {
             let app = ui.screens[0].global::<Face>().get_app();
             let arc = ui.shown == APP
-                && ((BUILD_HEART && app == HEART_APP) || (BUILD_STEPS && app == STEPS_APP));
+                && ((BUILD_HEART && app == HEART_APP)
+                    || (BUILD_STEPS && app == STEPS_APP)
+                    || (BUILD_ACTIVITY && app == ACTIVITY_APP));
             if let Some((x, y, w, h)) = crate::arc::show(arc) {
                 mark_dirty(window, x, y, w, h);
             }

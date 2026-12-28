@@ -1,8 +1,7 @@
 // The Steps page of the Cortex-M build's app strip: Activity's first page, today's steps in the
 // middle of a ring that fills towards the daily goal, the floors climbed next to them where the
 // watch has a barometer, with the steps of the last seven days as small bars under them. The
-// firmware paints the ring (Face.steps-ring): Activity's ring images take more flash than the
-// watch has.
+// firmware paints the ring (Face.steps-ring).
 import { Face } from "face.slint";
 import { Activity } from "activity.slint";
 import { Icons } from "icons.slint";
@@ -21,10 +20,10 @@ export component StepsScreen {
     height: 100%;
 
     init => {
-        Face.steps-ring(self.end);
+        Face.steps-ring(self.end, 0px);
     }
     changed end => {
-        Face.steps-ring(self.end);
+        Face.steps-ring(self.end, 0px);
     }
 
     Image {

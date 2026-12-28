@@ -1,6 +1,7 @@
-// The Cortex-M build's Heart Rate arc and the arrow by the previous rate, and the Steps page's
-// ring on the same circle, painted under the screen's items as each line is drawn. As images, a
-// piece per degree with its round ends, they take more flash and heap than the watch has.
+// The Cortex-M build's Heart Rate arc and the arrow by the previous rate, and the ring of the Steps
+// page and the Activity app on the same circle, painted under the screen's items as each line is
+// drawn. As images, a piece per degree with its round ends, they take more flash and heap than the
+// watch has.
 use core::cell::UnsafeCell;
 use slint::platform::software_renderer::{PremultipliedRgbaColor, Rgb565Pixel, TargetPixel};
 
@@ -14,7 +15,8 @@ const TRACK: (i32, i32) = (115, 425);
 
 /// What heart.slint shows, in whole degrees clockwise from 3 o'clock: the arc from start to
 /// first_end and, where end is past gap_end, from gap_end to end, each with round ends, and the
-/// arrow at arrow, 0 for none. With steps, the Steps page's ring instead.
+/// arrow at arrow, 0 for none. With steps, the ring of today's steps instead. All of it is dx px to
+/// the right, for a page that is swiped.
 #[derive(Clone, Copy, Default, PartialEq)]
 pub struct Arc {
     pub start: i32,
@@ -23,6 +25,7 @@ pub struct Arc {
     pub end: i32,
     pub arrow: i32,
     pub steps: bool,
+    pub dx: f32,
 }
 
 /// A run of the arc: the directions of its ends, and whether it is over half a turn.
@@ -238,7 +241,7 @@ pub fn set(arc: Arc, width: u32, height: u32, mut dirty: impl FnMut(u32, u32, u3
     // In the middle of the square the app is laid out in (apps.slint).
     let mut new = State {
         on: old.is_some_and(|s| s.on),
-        cx: (width - side) as f32 / 2.0 + 50.0 * unit,
+        cx: (width - side) as f32 / 2.0 + 50.0 * unit + arc.dx,
         cy: (height - side) as f32 / 2.0 + 50.0 * unit,
         r: 100.0 * unit / 2.9,
         half: 1.7 * unit,
@@ -251,8 +254,10 @@ pub fn set(arc: Arc, width: u32, height: u32, mut dirty: impl FnMut(u32, u32, u3
     if !new.on || was == arc {
         return;
     }
-    if was.steps != arc.steps {
-        mark(new.band_box(0, 360), &mut dirty);
+    if was.steps != arc.steps || was.dx != arc.dx {
+        for state in old.iter().chain([&new]) {
+            mark(state.band_box(0, 360), &mut dirty);
+        }
         for deg in [was.arrow, arc.arrow] {
             if deg != 0 {
                 mark(triangle_box(&new.arrow(deg)), &mut dirty);
@@ -286,8 +291,8 @@ pub fn set(arc: Arc, width: u32, height: u32, mut dirty: impl FnMut(u32, u32, u3
     }
 }
 
-/// Paints the arc or not, as the Heart Rate app or the Steps page is on screen or not; the box to
-/// draw again if that changed.
+/// Paints the arc or not, as an app with one is on screen or not; the box to draw again if that
+/// changed.
 pub fn show(on: bool) -> Option<(u32, u32, u32, u32)> {
     let s = state().as_mut()?;
     if s.on == on {

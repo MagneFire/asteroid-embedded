@@ -9,6 +9,7 @@ import { PageDot, IntSelector, RowLabel, Pill, LabeledSwitch, Scroller } from "c
 import { ActivityArc } from "activity_arc.slint";
 import { Icons } from "icons.slint";
 import { Theme } from "theme.slint";
+import { Build } from "build.slint";
 
 export global Activity {
     out property <color> accent: #ffc94a;
@@ -49,20 +50,39 @@ component Caption inherits Text {
 }
 
 component TodayPage {
+    // Where the page is as the pages are swiped.
+    in property <length> shift;
     property <int> today: Face.activity-today;
     property <int> goal: Math.max(1, Face.activity-goal);
     // In whole degrees from 3 o'clock, as the filled arc comes: the filled run is 115..end.
     property <int> end: 115 + Math.round(Math.min(1, self.today / self.goal) * 310);
 
-    for name in ["activity-arc/track", root.end > 115 ? "activity-arc/fill-" + (root.end - 115) : ""]: Image {
-        x: ActivityArc.x;
-        y: ActivityArc.x;
-        width: ActivityArc.size;
-        height: ActivityArc.size;
-        source: Icons.get(name, self.width, self.height);
-        colorize: name == "activity-arc/track" ? white : Activity.accent;
-        opacity: name == "activity-arc/track" ? 0.25 : 1;
-        visible: name != "";
+    function paint() {
+        if Build.mcu {
+            Face.steps-ring(self.end, self.shift);
+        }
+    }
+    init => {
+        self.paint();
+    }
+    changed end => {
+        self.paint();
+    }
+    changed shift => {
+        self.paint();
+    }
+
+    if !Build.mcu: Rectangle {
+        for name in ["activity-arc/track", root.end > 115 ? "activity-arc/fill-" + (root.end - 115) : ""]: Image {
+            x: ActivityArc.x;
+            y: ActivityArc.x;
+            width: ActivityArc.size;
+            height: ActivityArc.size;
+            source: Icons.get(name, self.width, self.height);
+            colorize: name == "activity-arc/track" ? white : Activity.accent;
+            opacity: name == "activity-arc/track" ? 0.25 : 1;
+            visible: name != "";
+        }
     }
 
     Image {
@@ -370,6 +390,7 @@ export component ActivityScreen {
             if kind == 0: TodayPage {
                 width: 100%;
                 height: 100%;
+                shift: parent.x - list.scroll;
             }
             if kind == 1: WeekPage {
                 width: 100%;
