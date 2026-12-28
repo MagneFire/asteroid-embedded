@@ -15,7 +15,7 @@ include(cmake/common.cmake)
 set(SIM_SHARED ${SRCS})
 list(REMOVE_ITEM SIM_SHARED src/lib/libc.c)
 set(SRCS_sim ${SIM_SHARED}
-  src/frame_mcu.c src/display/flatmesh_mcu.c src/compass_app.c src/usb/adb.c src/usb/ramfs.c src/bt/gatt_file.c
+  src/frame_mcu.c src/display/flatmesh_mcu.c src/compass_app.c src/usb/adb.c src/usb/ramfs.c src/bt/gatt_file.c src/lib/inflate.c
   src/screenshot/jpeg.c
   src/storage/none.c
   src/soc/sim/sim.c src/soc/sim/board.c src/soc/sim/display.c src/soc/sim/store.c src/soc/sim/absent.c src/soc/sim/console.c

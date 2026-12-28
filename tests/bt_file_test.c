@@ -99,11 +99,13 @@ static struct answer ask_op(uint8_t code)
 	return ask(&code, 1);
 }
 
+static const uint8_t *source = image;
+
 static void send_piece(uint32_t offset, uint32_t len)
 {
 	uint8_t piece[BT_GATT_VALUE_MAX];
 	put_le32(piece, offset);
-	memcpy(piece + 4, image + offset, len);
+	memcpy(piece + 4, source + offset, len);
 	CHECK(host_write(CHR_DATA, piece, 4 + len) == 0);
 }
 
@@ -154,11 +156,12 @@ static void test_requests(void)
 	struct answer answer;
 	CHECK(next_answer(&answer) && answer.code == FILE_ABORT && idle());
 
-	uint8_t longest_name[OPEN_SIZE + ADB_NAME_MAX];
+	uint8_t longest_name[OPEN_GZIP_SIZE + ADB_NAME_MAX];
 	memset(longest_name, 'a', sizeof longest_name);
 	longest_name[0] = FILE_OPEN;
 	CHECK(host_write(CHR_CONTROL, longest_name, sizeof longest_name) ==
 	      BLE_ATT_ERR_INVALID_ATTR_VALUE_LEN);
+	CHECK(ask(longest_name, OPEN_SIZE + ADB_NAME_MAX).status == FILE_E_BUSY);
 	send_piece(0, 10);
 	bt_file_poll();
 	CHECK(idle() && !bt_file_is_active());
@@ -301,6 +304,116 @@ static void test_resume(void)
 	bt_file_disconnected();
 }
 
+static uint8_t packed[300000];
+
+static uint32_t pack(const uint8_t *data, uint32_t len)
+{
+	static const uint8_t header[GZIP_HEADER_SIZE] = { 0x1f, 0x8b, 8 };
+	uint32_t out = sizeof header;
+	memcpy(packed, header, sizeof header);
+	while (len) {
+		uint32_t part = len < 65535 ? len : 65535;
+		packed[out++] = part == len;
+		put_le32(packed + out, part | (part ^ 0xffff) << 16);
+		memcpy(packed + out + 4, data, part);
+		out += 4 + part;
+		data += part;
+		len -= part;
+	}
+	return out + GZIP_TRAILER_SIZE;
+}
+
+static struct answer ask_open_gzip(const char *name, uint32_t size, uint32_t crc, uint32_t length)
+{
+	uint8_t data[OPEN_GZIP_SIZE + ADB_NAME_MAX] = { FILE_OPEN_GZIP };
+	put_le32(data + 1, size);
+	put_le32(data + 5, crc);
+	put_le32(data + 9, length);
+	memcpy(data + OPEN_GZIP_SIZE, name, strlen(name));
+	return ask(data, OPEN_GZIP_SIZE + (unsigned)strlen(name));
+}
+
+static enum file_status send_packed(uint32_t from, uint32_t length)
+{
+	struct answer answer;
+	source = packed;
+	send_range(from, length);
+	source = image;
+	bt_file_poll();
+	while (next_answer(&answer))
+		CHECK(answer.code == FILE_PROGRESS && answer.status == FILE_OK);
+	return ask_op(FILE_FINISH).status;
+}
+
+static void test_gzip(void)
+{
+	uint32_t crc = crc32(0, image, sizeof image), length = pack(image, sizeof image);
+	open_link();
+	CHECK(ask_open_gzip("/mcu.gz", sizeof image, crc, length).status == FILE_OK);
+	source = packed;
+	send_range(0, 1000);
+	source = image;
+	bt_file_disconnected();
+	open_link();
+	struct adb_file *file = adb_fs_find("/mcu.gz");
+	CHECK(ask_open_gzip("/mcu.gz", sizeof image, crc, length).value == 1000);
+	CHECK(send_packed(1000, length) == FILE_OK);
+	CHECK(file->size == sizeof image && !memcmp(file->data, image, sizeof image));
+
+	static const uint8_t letters[] = { 0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00,
+					   0x02, 0x03, 0x4b, 0x4c, 0x1c, 0x05, 0xa3, 0x60,
+					   0x14, 0x0c, 0x77, 0x00, 0x00, 0x03, 0xda, 0x38,
+					   0x9a, 0xe8, 0x03, 0x00, 0x00 };
+	static uint8_t unpacked[1000];
+	memset(unpacked, 'a', sizeof unpacked);
+	memcpy(packed, letters, sizeof letters);
+	CHECK(ask_open_gzip("/letters", 1000, crc32(0, unpacked, 1000), sizeof letters).status ==
+	      FILE_OK);
+	CHECK(send_packed(0, sizeof letters) == FILE_OK);
+	CHECK(!memcmp(adb_fs_find("/letters")->data, unpacked, 1000));
+	adb_fs_rm("/letters");
+	pack(image, sizeof image);
+
+	CHECK(ask_open("/mcu.gz", sizeof image, crc).value == 0);
+	send_range(0, 1000);
+	CHECK(ask_open_gzip("/mcu.gz", sizeof image, crc, length).value == 0);
+
+	static const struct {
+		uint32_t size, crc, cut;
+		int damaged;
+		enum file_status status;
+	} cases[] = {
+		{ 0, 1, 0, -1, FILE_E_CHECKSUM },
+		{ 1, 0, 0, -1, FILE_E_GZIP },
+		{ (uint32_t)-1, 0, 0, -1, FILE_E_GZIP },
+		{ 0, 0, 100, -1, FILE_E_GZIP },
+		{ 0, 0, 0, 0, FILE_E_GZIP },
+		{ 0, 0, 0, 3, FILE_E_GZIP },
+	};
+
+	for (unsigned i = 0; i < ARRAY_SIZE(cases); i++) {
+		uint32_t sent = length - cases[i].cut;
+		if (cases[i].damaged >= 0)
+			packed[cases[i].damaged] ^= 8;
+		CHECK(ask_open_gzip("/mcu.gz", sizeof image + cases[i].size, crc + cases[i].crc,
+				    sent)
+			      .status == FILE_OK);
+		CHECK(send_packed(0, sent) == cases[i].status && !adb_fs_find("/mcu.gz"));
+		if (cases[i].damaged >= 0)
+			packed[cases[i].damaged] ^= 8;
+	}
+	CHECK(ask_open_gzip("/short", 10, 0, 5).status == FILE_OK);
+	CHECK(send_packed(0, 5) == FILE_E_GZIP);
+
+	uint32_t room = ADB_FILE_MAX - 1000;
+	CHECK(ask_open_gzip("/fits", 1000, 0, room).status == FILE_OK);
+	CHECK(ask_open_gzip("/fits", 1000, 0, room + 1).status == FILE_E_SIZE);
+	CHECK(ask_open_gzip("/fits", ADB_FILE_MAX + 1, 0, 1).status == FILE_E_SIZE);
+	CHECK(ask_open_gzip("/fits", 1000, 0, UINT32_MAX).status == FILE_E_SIZE);
+	CHECK(!adb_fs_find("/fits"));
+	bt_file_disconnected();
+}
+
 static void test_replaced(void)
 {
 	static const uint8_t other[100] = { 1, 2, 3 };
@@ -411,6 +524,7 @@ int main(void)
 	test_upload();
 	test_gaps();
 	test_resume();
+	test_gzip();
 	test_replaced();
 	test_download();
 	if (stub_failures)

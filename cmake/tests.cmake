@@ -153,7 +153,7 @@ host_test(bt_adv SOURCES src/bt/adv.c)
 host_test(bt_gatt)
 host_test(bt_console LIBS host_common)
 include(cmake/nimble.cmake)
-host_test(bt_file SOURCES src/usb/ramfs.c src/lib/crc32.c ${NIMBLE}/porting/nimble/src/endian.c)
+host_test(bt_file SOURCES src/usb/ramfs.c src/lib/crc32.c src/lib/inflate.c ${NIMBLE}/porting/nimble/src/endian.c)
 # NimBLE aligns its memory pools to 4 bytes, which UBSan refuses on a 64-bit host.
 add_library(host_nimble STATIC ${NIMBLE_SRCS} ${MBEDTLS_SRCS})
 target_compile_options(host_nimble PRIVATE -fno-sanitize=alignment)
