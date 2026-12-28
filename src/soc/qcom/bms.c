@@ -260,7 +260,7 @@ static void vadc_calibrate(void)
 	int code = pmic_vadc_raw(CHAN_DIE_TEMP, 0);
 	v0625_uv = code_uv(c625);
 	v1250_uv = code_uv(c1250);
-	if (c1250 > c625 && code > 0)
+	if (c625 >= 0 && c1250 > c625 && code > 0)
 		die_mc = (int)(((int64_t)(code - c625) * 625000 / (c1250 - c625) + 625000) / 2 -
 			       273160);
 }
@@ -357,7 +357,7 @@ static int vbat_raw_uv(int raw, bool pon)
 static int vbat_uv_ref(int c625, int c1250)
 {
 	int code = pmic_vadc_raw(CHAN_VBAT_SNS, 0);
-	if (c1250 <= c625 || code < 0)
+	if (c625 < 0 || c1250 <= c625 || code < 0)
 		return 0;
 	return (int)(((int64_t)(code - c625) * 625000 / (c1250 - c625) + 625000) * 3 - 3500);
 }
@@ -714,13 +714,17 @@ out:
 		if (time_s() >= 30) {
 			int c625 = pmic_vadc_raw(CHAN_REF_625MV, 0),
 			    c1250 = pmic_vadc_raw(CHAN_REF_1250MV, 0), sum = 0;
-			for (int i = 0; i < 5; i++)
-				sum += vbat_uv_ref(c625, c1250);
-			if (sum / 5 < PROTECT_UV)
+			bool valid = true;
+			for (int i = 0; i < 5; i++) {
+				int voltage_uv = vbat_uv_ref(c625, c1250);
+				valid = valid && voltage_uv;
+				sum += voltage_uv;
+			}
+			if (valid && sum / 5 < PROTECT_UV)
 				bad_voltage_count = bad_voltage_count + 1 < PROTECT_COUNT ?
 							    bad_voltage_count + 1 :
 							    PROTECT_COUNT;
-			else
+			else if (valid)
 				bad_voltage_count = 0;
 			if (bad_voltage_count >= PROTECT_COUNT)
 				soc = 0;

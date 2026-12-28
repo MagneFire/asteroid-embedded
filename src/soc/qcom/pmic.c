@@ -469,9 +469,9 @@ int pmic_vadc_raw(uint8_t chan, uint8_t settle)
 	for (int i = 0; i < 200; i++) {
 		if ((pmic_read(VADC_STATUS) & 3) == 1) {
 			uint8_t d[2];
-			spmi_read(VADC_DATA, d, 2);
+			int ret = spmi_read(VADC_DATA, d, 2);
 			pmic_write(VADC_EN_CTL, 0);
-			return d[0] | d[1] << 8;
+			return ret ? -EIO : d[0] | d[1] << 8;
 		}
 		delay_us(100);
 	}
@@ -960,9 +960,9 @@ static int iadc_raw(uint8_t chan)
 		delay_us(100);
 		if ((pmic_read(IADC_STATUS1) & 3) == 1) {
 			uint8_t d[2];
-			spmi_read(IADC_DATA, d, 2);
+			int ret = spmi_read(IADC_DATA, d, 2);
 			pmic_write(IADC_EN_CTL1, 0);
-			return d[0] | d[1] << 8;
+			return ret ? -EIO : d[0] | d[1] << 8;
 		}
 	}
 	pmic_write(IADC_EN_CTL1, 0);
