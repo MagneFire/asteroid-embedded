@@ -547,6 +547,12 @@ static void utf16_name(char *dst, const uint8_t *src)
 	dst[i] = 0;
 }
 
+static int table_error(const char *why)
+{
+	log_printf("emmc: %s\n", why);
+	return -EINVAL;
+}
+
 static int gpt_load(uint32_t header_lba)
 {
 	uint8_t hdr[EMMC_BLOCK];
@@ -554,26 +560,26 @@ static int gpt_load(uint32_t header_lba)
 	if (ret)
 		return ret;
 	if (memcmp(hdr, "EFI PART", 8))
-		return -20;
+		return -EINVAL;
 	uint32_t hsize = le32(hdr + 12), hcrc = le32(hdr + 16);
 	if (hsize < 92 || hsize > EMMC_BLOCK)
-		return -21;
+		return table_error("bad GPT header size");
 	uint8_t tmp[EMMC_BLOCK];
 	memcpy(tmp, hdr, hsize);
 	memset(tmp + 16, 0, 4);
 	if (crc32(0, tmp, hsize) != hcrc)
-		return -22;
+		return table_error("GPT header CRC mismatch");
 	if (le32(hdr + 76) || le32(hdr + 24 + 4))
-		return -23;
+		return table_error("GPT past 2 TiB");
 	uint32_t entries_lba = le32(hdr + 72), count = le32(hdr + 80), esize = le32(hdr + 84),
 		 ecrc = le32(hdr + 88);
 	if (esize < 128 || esize > 512 || (esize & 7) || !count || count * esize > sizeof gpt_buf)
-		return -24;
+		return table_error("unsupported GPT entries");
 	uint32_t blocks = (count * esize + EMMC_BLOCK - 1) / EMMC_BLOCK;
 	if ((ret = emmc_read(entries_lba, blocks, gpt_buf)))
 		return ret;
 	if (crc32(0, gpt_buf, count * esize) != ecrc)
-		return -25;
+		return table_error("GPT entries CRC mismatch");
 	nparts = 0;
 	for (uint32_t i = 0; i < count && nparts < MAX_PARTS; i++) {
 		const uint8_t *e = gpt_buf + i * esize;
@@ -582,7 +588,7 @@ static int gpt_load(uint32_t header_lba)
 			continue;
 		uint32_t first = le32(e + 32), last = le32(e + 40);
 		if (le32(e + 36) || le32(e + 44) || last < first || last >= card.sectors)
-			return -26;
+			return table_error("bad GPT entry");
 		struct emmc_part *p = &parts[nparts++];
 		utf16_name(p->name, e + 56);
 		p->first = first;
@@ -631,39 +637,39 @@ static int mbr_load(void)
 	if (ret)
 		return ret;
 	if (sec[MBR_SIGNATURE] != 0x55 || sec[MBR_SIGNATURE + 1] != 0xaa)
-		return -30;
+		return table_error("no MBR");
 	uint32_t ext = 0, ext_count = 0;
 	nparts = 0;
 	for (unsigned i = 0; i < 4; i++) {
 		const uint8_t *e = sec + MBR_ENTRIES + 16 * i;
 		if (e[4] == MBR_PROTECTIVE)
-			return -31;
+			return table_error("protective MBR");
 		if (!e[4])
 			continue;
 		if (mbr_extended(e[4])) {
 			ext = le32(e + 8);
 			ext_count = le32(e + 12);
 			if (!ext || ext >= card.sectors || ext_count > card.sectors - ext)
-				return -32;
+				return table_error("bad MBR entry");
 		} else if (!mbr_add(i + 1, le32(e + 8), le32(e + 12)))
-			return -32;
+			return table_error("bad MBR entry");
 	}
 	uint32_t cur = ext;
 	for (unsigned number = 5; ext && number <= MAX_PARTS; number++) {
 		if ((ret = emmc_read(cur, 1, sec)))
 			return ret;
 		if (sec[MBR_SIGNATURE] != 0x55 || sec[MBR_SIGNATURE + 1] != 0xaa)
-			return -33;
+			return table_error("no signature in the MBR chain");
 		const uint8_t *e = sec + MBR_ENTRIES, *next = e + 16;
 		uint32_t room = ext + ext_count - cur, start = le32(e + 8);
 		if (e[4] && (start >= room || le32(e + 12) > room - start ||
 			     !mbr_add(number, cur + start, le32(e + 12))))
-			return -34;
+			return table_error("bad entry in the MBR chain");
 		uint32_t rel = le32(next + 8);
 		if (!next[4] || !rel)
 			break;
 		if (rel >= ext_count || ext + rel <= cur)
-			return -35;
+			return table_error("bad link in the MBR chain");
 		cur = ext + rel;
 	}
 	return 0;

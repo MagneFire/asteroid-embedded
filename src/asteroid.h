@@ -1,5 +1,6 @@
 #ifndef ASTEROID_H
 #define ASTEROID_H
+#include <errno.h>
 #include <stdarg.h>
 #include <stddef.h>
 #include <stdint.h>
