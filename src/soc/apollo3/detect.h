@@ -1,7 +1,6 @@
 #ifndef APOLLO3_DETECT_H
 #define APOLLO3_DETECT_H
 #include "display/rm69090_id.h"
-#include "input/tma525_proto.h"
 
 struct board;
 /* For a boot where the AP has the panel: the size the last boot that
@@ -14,6 +13,4 @@ const struct board *board_by_panel_id(const uint8_t raw[3][2], enum rm69090_fram
 /* Takes that size, or the 46 mm watch's for neither or for raw NULL (the
  * panel not read), logs the choice and gives the framing. */
 enum rm69090_framing board_detect_panel(const uint8_t raw[3][2]);
-/* The size whose panel the touch controller's resolution fits, or NULL. */
-const struct board *board_by_touch(const struct tma525_sysinfo *info);
 #endif

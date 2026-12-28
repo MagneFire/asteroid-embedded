@@ -26,7 +26,6 @@
 #include "asteroid.h"
 #include "board/board.h"
 #include "display/display.h"
-#include "input/tma525_proto.h"
 #include "lib/fdt.h"
 #include "soc/max17050.h"
 
@@ -111,25 +110,10 @@ static const struct board *beluga_size(const void *fdt, uint32_t *w, uint32_t *h
 	return &beluga_unsure;
 }
 
-void board_check_touch(const struct tma525_sysinfo *s)
+const struct board *const *board_get_sizes(void)
 {
-	const struct board *small = &board_beluga_41, *big = &board_beluga, *b = NULL;
-	if (board != small && board != big)
-		return;
-	if (tma525_fits_panel(s, small->panel.width, small->panel.height))
-		b = small;
-	else if (tma525_fits_panel(s, big->panel.width, big->panel.height))
-		b = big;
-	if (b && b->panel.width == board->panel.width && b->panel.height == board->panel.height)
-		log_printf("board: touch %ux%u agrees with %s\n", s->res_x, s->res_y, board->name);
-	else if (b)
-		log_printf(
-			"board: warning: touch %ux%u fits the %ux%u panel, keeping %ux%u by %s\n",
-			s->res_x, s->res_y, b->panel.width, b->panel.height, board->panel.width,
-			board->panel.height, board_detected_by);
-	else
-		log_printf("board: touch %ux%u fits neither size, keeping %s\n", s->res_x, s->res_y,
-			   board->name);
+	static const struct board *const sizes[BOARD_SIZES] = { &board_beluga_41, &board_beluga };
+	return board == sizes[0] || board == sizes[1] ? sizes : NULL;
 }
 
 static const struct board *by_panel(uint32_t w, uint32_t h)

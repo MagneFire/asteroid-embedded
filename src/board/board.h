@@ -845,6 +845,9 @@ void board_detect(uint32_t machtype, const void *fdt);
 const char *boot_args(void);
 /* The value of a kept key, given with its '='; NULL without one. */
 const char *boot_arg(const char *key);
+#define BOARD_SIZES 2
+/* The sizes that a watch with a TMA525 is made in, NULL for only one. */
+const struct board *const *board_get_sizes(void);
 /* Logs whether the TMA525's resolution agrees with the board picked; the
  * board stays. */
 void board_check_touch(const struct tma525_sysinfo *info);

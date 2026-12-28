@@ -170,7 +170,7 @@ host_test(swdwake SOC apollo3 MMIO SOURCES src/soc/apollo3/swdwake.c src/sched.c
 host_test(tma525 SOURCES src/input/tma525_proto.c)
 host_test(stroke SOURCES src/input/stroke.c)
 host_test(beluga_mcu_detect SOC apollo3
-  SOURCES src/soc/apollo3/detect.c src/display/rm69090_id.c src/input/tma525_proto.c)
+  SOURCES src/soc/apollo3/detect.c src/board/touch_size.c src/display/rm69090_id.c src/input/tma525_proto.c)
 # detect.c and display_rm69090.c are included by the test itself.
 host_test(beluga_mcu_display SOC apollo3
   SOURCES src/display/rm69090_id.c src/display/pixel_pack.c src/input/tma525_proto.c

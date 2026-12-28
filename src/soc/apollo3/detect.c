@@ -11,7 +11,7 @@
 
 #define KV_SIZE "panel.size"
 
-static const struct board *const sizes[] = { &board_beluga_mcu, &board_beluga_mcu_41 };
+static const struct board *const sizes[BOARD_SIZES] = { &board_beluga_mcu, &board_beluga_mcu_41 };
 
 const struct board *board = &board_beluga_mcu;
 const char *board_detected_by = "nothing yet";
@@ -69,25 +69,7 @@ enum rm69090_framing board_detect_panel(const uint8_t raw[3][2])
 	return f;
 }
 
-const struct board *board_by_touch(const struct tma525_sysinfo *s)
+const struct board *const *board_get_sizes(void)
 {
-	for (unsigned i = 0; i < ARRAY_SIZE(sizes); i++)
-		if (tma525_fits_panel(s, sizes[i]->panel.width, sizes[i]->panel.height))
-			return sizes[i];
-	return NULL;
-}
-
-void board_check_touch(const struct tma525_sysinfo *s)
-{
-	const struct board *b = board_by_touch(s);
-	if (b == board)
-		log_printf("board: touch %ux%u agrees with %s\n", s->res_x, s->res_y, board->name);
-	else if (b)
-		log_printf(
-			"board: warning: touch %ux%u fits the %ux%u panel, keeping %ux%u by %s\n",
-			s->res_x, s->res_y, b->panel.width, b->panel.height, board->panel.width,
-			board->panel.height, board_detected_by);
-	else
-		log_printf("board: touch %ux%u fits neither size, keeping %s\n", s->res_x, s->res_y,
-			   board->name);
+	return sizes;
 }

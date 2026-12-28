@@ -7,6 +7,7 @@
 #include <string.h>
 #include "board/board.h"
 #include "detect.h"
+#include "input/tma525_proto.h"
 #include "check.h"
 #include "storage/storage.h"
 
@@ -170,8 +171,6 @@ int main(void)
 	struct tma525_sysinfo s46 = { .res_x = 476, .res_y = 402 },
 			      s41 = { .res_x = 320, .res_y = 360 },
 			      other = { .res_x = 368, .res_y = 448 };
-	CHECK(board_by_touch(&s46) == &board_beluga_mcu &&
-	      board_by_touch(&s41) == &board_beluga_mcu_41 && !board_by_touch(&other));
 	reply(raw, 0x04, 0x00, 0xc0, 0x00, 0x00, 0x00);
 	board_detect_panel(raw);
 	board_check_touch(&s46);

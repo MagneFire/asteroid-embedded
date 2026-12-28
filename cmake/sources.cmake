@@ -44,7 +44,7 @@ set(SRCS_qcom ${SRCS_ap}
   src/soc/qcom/i2c_qup.c src/soc/qcom/spi_qup.c src/soc/qcom/uart_dm.c src/soc/qcom/rpm.c
   src/soc/qcom/smem_find.c src/soc/qcom/mdt.c src/soc/qcom/smd.c src/soc/qcom/wcnss.c src/soc/qcom/wcnss_msg.c
   src/soc/qcom/swd_phy.c src/sensors/mcu_swd.c src/sensors/mcu_blackbox.c src/lib/swd.c src/lib/swd_box.c src/lib/swd_dp.c
-  src/board/detect.c ${QCOM_BOARD_SRCS} src/soc/qcom/console.c
+  src/board/detect.c src/board/touch_size.c ${QCOM_BOARD_SRCS} src/soc/qcom/console.c
   src/sensors/hub_stm32.c src/sensors/hub_em7184.c src/sensors/hub_lis3dsh.c src/sensors/hub_lsm6ds3.c
   src/sensors/hub_icm40604.c src/sensors/hub_mpu6515.c src/sensors/pedometer.c src/sensors/pah8001.c
   src/sensors/pah8011.c
@@ -113,7 +113,7 @@ set(SRCS_apollo3
   src/soc/apollo3/start.S src/soc/apollo3/nvic.c src/soc/apollo3/fault.c src/soc/apollo3/init.c
   src/soc/apollo3/timer.c src/soc/apollo3/wdt.c src/soc/apollo3/gpio.c src/soc/apollo3/iom.c
   src/soc/apollo3/sleep.c src/soc/apollo3/reboot.c src/soc/apollo3/flash.c src/soc/apollo3/faultkeep.c src/soc/apollo3/adc.c
-  src/soc/apollo3/detect.c src/soc/apollo3/swdbox.c src/soc/apollo3/swdwake.c src/soc/apollo3/burst.c
+  src/soc/apollo3/detect.c src/board/touch_size.c src/soc/apollo3/swdbox.c src/soc/apollo3/swdwake.c src/soc/apollo3/burst.c
   src/soc/apollo3/power_mcu.c src/soc/apollo3/absent.c src/soc/apollo3/ios.c src/soc/apollo3/console.c
   src/soc/apollo3/nor.c
   src/frame_mcu.c src/display/flatmesh_mcu.c src/board/beluga_mcu.c src/display/display_rm69090.c
