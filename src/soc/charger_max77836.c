@@ -139,7 +139,7 @@ static void temperature(uint32_t now, bool changed)
 	struct batt_limit was = limit;
 	if (changed)
 		limit.hot = limit.cold = false;
-	bool read = pmic_battery_temp(&temp);
+	bool read = pmic_measure_battery_temp(&temp);
 	temp_stop = batt_limit_step(&limit, read, temp);
 	if (limit.hot != was.hot || limit.cold != was.cold || !limit.unread != !was.unread)
 		log_printf("charger: %s, charging %s\n", temp_text(),
@@ -227,7 +227,7 @@ static uint32_t max77836_chg_next_ms(void)
 	struct gauge_reading g;
 	if (device_asleep && !cable_now && configured && !empty_polls && gauge(&g)) {
 		uint32_t empty =
-			charge_empty_wait_ms(g.percent, g.current_ua, board->charger.cell_mah);
+			charge_calc_empty_wait_ms(g.percent, g.current_ua, board->charger.cell_mah);
 		wait = empty > wait ? empty : wait;
 	}
 	return gone >= wait ? 1 : wait - gone;
@@ -301,23 +301,23 @@ static const char *max77836_chg_status(void)
 		"cable %u usb %u charging %u eoc %u status3 %02x, %s, %s %lu%% %lu mV, %lu+%lu errors",
 		cable_now, max77836_is_on_usb(), max77836_chg_charging(), eoc, status3, temp_text(),
 		have ? "gauge" : "no gauge", have ? g.percent : 0, g.voltage_mv, errors,
-		max77836_errors());
+		max77836_get_errors());
 	return text;
 }
 
 const struct battery_driver battery_max77836 = {
 	.init = max77836_chg_init,
 	.poll = max77836_chg_poll,
-	.next_ms = max77836_chg_next_ms,
-	.percent = max77836_chg_percent,
+	.get_next_ms = max77836_chg_next_ms,
+	.get_percent = max77836_chg_percent,
 	.is_charging = max77836_chg_charging,
 	.has_cable = max77836_chg_cable,
 	.is_on_usb = max77836_chg_usb,
 	.cable_irq_init = max77836_chg_cable_irq_init,
 	.take_cable_irq = max77836_chg_cable_irq,
-	.voltage_mv = max77836_chg_mv,
-	.current_ua = max77836_chg_ua,
-	.ua_age_ms = max77836_chg_ua_age_ms,
+	.read_mv = max77836_chg_mv,
+	.read_ua = max77836_chg_ua,
+	.get_ua_age_ms = max77836_chg_ua_age_ms,
 	.set_asleep = max77836_chg_asleep,
-	.status = max77836_chg_status,
+	.read_status = max77836_chg_status,
 };

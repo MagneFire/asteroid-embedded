@@ -36,7 +36,7 @@ void display_set_idle_hook(void (*fn)(void))
 	idle_hook = fn;
 }
 
-uint32_t display_timeouts(void)
+uint32_t display_get_timeouts(void)
 {
 	return timeouts;
 }
@@ -269,7 +269,7 @@ bool display_init(void)
 	return true;
 }
 
-uint32_t *display_backbuffer(void)
+uint32_t *display_get_backbuffer(void)
 {
 	return fb.buf[fb.back];
 }
@@ -602,12 +602,12 @@ void display_wait_idle(void)
 	pp_wait();
 }
 
-uint32_t display_frames(void)
+uint32_t display_get_frames(void)
 {
 	return frames;
 }
 
-uint32_t display_waits(void)
+uint32_t display_get_waits(void)
 {
 	return waits;
 }

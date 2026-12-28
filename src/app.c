@@ -99,7 +99,7 @@ void app_open(int app)
 	if (!ui_has_app(app))
 		return;
 	struct ui_colors c;
-	frame_app_colors(ui_app_colors(app, &c) ? &c : NULL);
+	frame_app_colors(ui_get_app_colors(app, &c) ? &c : NULL);
 	/* The calculator starts over each time, as the app does. */
 	if (app == UI_APP_CALCULATOR) {
 		calc_reset();
@@ -234,7 +234,7 @@ static bool steps_run(uint32_t now)
 {
 	if (have_hub && steps_poll() && have_ui)
 		present_activity();
-	sched_after(&steps_task, now, steps_next_ms());
+	sched_after(&steps_task, now, steps_get_next_ms());
 	return false;
 }
 
@@ -246,7 +246,7 @@ static bool steps_asleep_run(uint32_t now)
 	if (!power_is_awake()) {
 		if (have_hub && steps_poll() && have_ui)
 			present_activity();
-		sched_after(&steps_task, now, steps_next_ms());
+		sched_after(&steps_task, now, steps_get_next_ms());
 	}
 	sched_after(&steps_asleep_task, now, 1000);
 	return false;
@@ -313,7 +313,7 @@ static void tasks_init(uint32_t now)
 	steps_task.name = "steps";
 	steps_task.run = steps_run;
 	sched_add(&steps_task);
-	sched_after(&steps_task, now, steps_next_ms());
+	sched_after(&steps_task, now, steps_get_next_ms());
 	steps_flush_task.name = "steps flush";
 	steps_flush_task.run = steps_flush_run;
 	sched_add(&steps_flush_task);
@@ -337,7 +337,8 @@ static void tasks_init(uint32_t now)
  * the charger would find nothing. */
 static bool hr_background(void)
 {
-	return have_heart_rate && power_off_wrist_state() == OFF_WRIST_ACTIVE && !batt_has_cable();
+	return have_heart_rate && power_off_wrist_get_state() == OFF_WRIST_ACTIVE &&
+	       !batt_has_cable();
 }
 
 static unsigned hr_interval(void)
@@ -350,7 +351,7 @@ static unsigned hr_interval(void)
 static struct off_wrist_probe probe_state(uint32_t now)
 {
 	return (struct off_wrist_probe){
-		.state = power_off_wrist_state(),
+		.state = power_off_wrist_get_state(),
 		.allowed = !power_is_awake() && !power_is_display_lent() && !batt_has_cable() &&
 			   setting_get(SETTING_OFF_WRIST) && hub_has_accel_asleep() &&
 			   !power_off_wrist_is_hw_off(now) && !power_off_wrist_is_held_by_workout(),
@@ -358,9 +359,9 @@ static struct off_wrist_probe probe_state(uint32_t now)
 		.timed = bt_is_running() || hr_interval() > 0,
 		/* A wear sensor apart from the hub is read only on a pass,
 		 * so it notices nothing by itself. */
-		.sparse = setting_get(SETTING_TILT) == TILT_OFF && hub_on_wrist() < 0,
+		.sparse = setting_get(SETTING_TILT) == TILT_OFF && hub_get_on_wrist() < 0,
 		.idle_ms = power_off_wrist_get_idle_ms(now),
-		.next_state_ms = power_off_wrist_next_ms(now),
+		.next_state_ms = power_off_wrist_get_next_ms(now),
 		.minute = rtc_read() / 60,
 		.last_minute = probe_minute,
 		.last = probe_t,
@@ -408,16 +409,16 @@ static void probe(uint32_t now)
 static void off_wrist_pass(uint32_t now)
 {
 	if (have_hub) {
-		power_off_wrist_steps(steps_activity().steps, now);
+		power_off_wrist_steps(steps_get_activity().steps, now);
 		bool on = setting_get(SETTING_OFF_WRIST);
 		wear_set_enabled(on);
 		if (on)
 			wear_poll();
-		power_off_wrist_hw(wear_on_wrist(), now);
+		power_off_wrist_hw(wear_get_on_wrist(), now);
 		probe(now);
 	}
 	/* It only goes idle once a sample that was started has come in. */
-	enum off_wrist_state wrist = power_off_wrist_state();
+	enum off_wrist_state wrist = power_off_wrist_get_state();
 	if (!probing || wrist != OFF_WRIST_ACTIVE)
 		wrist = power_off_wrist_step(now);
 	if ((wrist >= OFF_WRIST_IDLE) != bt_low) {
@@ -427,7 +428,7 @@ static void off_wrist_pass(uint32_t now)
 	/* Not in the middle of pairing, or the code on the screen would
 	 * lead nowhere. */
 	if ((wrist == OFF_WRIST_DEEP) != bt_deep &&
-	    !(wrist == OFF_WRIST_DEEP && bt_passkey() >= 0)) {
+	    !(wrist == OFF_WRIST_DEEP && bt_get_passkey() >= 0)) {
 		bt_deep = !bt_deep;
 		action_bluetooth_off_wrist(bt_deep, now);
 	}
@@ -456,7 +457,8 @@ void app_sensors(uint32_t now)
 		 * screen; until its second reading the screen stays on, as
 		 * asteroid-hrm keeps the display from blanking until it has
 		 * a previous rate. */
-		bool measure = have_ui && power_is_awake() && ui_app_open() == UI_APP_HEART_RATE;
+		bool measure = have_ui && power_is_awake() &&
+			       ui_get_open_app() == UI_APP_HEART_RATE;
 		struct heart_pass hp = {
 			.present = have_heart_rate,
 			.measure = measure,
@@ -487,7 +489,7 @@ void app_sensors(uint32_t now)
 			power_activity(now);
 #ifdef HAVE_COMPASS
 		compass_app_pass(have_ui && power_is_awake() && !power_is_display_lent() &&
-					 ui_app_open() == UI_APP_COMPASS,
+					 ui_get_open_app() == UI_APP_COMPASS,
 				 now);
 #endif
 		/* In nightstand mode the screen turns with the watch, as
@@ -514,7 +516,7 @@ void app_flashlight(uint32_t now)
 	 * is on, at full brightness, as asteroid-flashlight sets the
 	 * maximum brightness and puts the setting back when it ends.
 	 * As a page of the strip it keeps it on only while lit. */
-	bool flashlight = have_ui && ui_app_open() == UI_APP_FLASHLIGHT;
+	bool flashlight = have_ui && ui_get_open_app() == UI_APP_FLASHLIGHT;
 	bool lit = flashlight && ui_is_flashlight_on();
 	if (flashlight && (lit || ui_has_panel(UI_PANEL_BOTTOM)) && power_is_awake())
 		power_activity(now);
@@ -655,7 +657,7 @@ void app_cable(uint32_t now)
 
 static void key_pressed(uint32_t now)
 {
-	const char *name = power_key_name();
+	const char *name = power_read_key_name();
 	if (name)
 		log_printf("key: %s\n", name);
 	power_off_wrist_activity("key", now);
@@ -779,7 +781,7 @@ void app_after_events(uint32_t now)
 		present_game();
 	/* The game's board is saved when its app closes or the watch
 	 * sleeps, not on every move. */
-	bool diamonds = have_ui && ui_app_open() == UI_APP_DIAMONDS;
+	bool diamonds = have_ui && ui_get_open_app() == UI_APP_DIAMONDS;
 	if (was_diamonds && !diamonds)
 		game_save();
 	was_diamonds = diamonds;
@@ -880,8 +882,9 @@ void app_crown(uint32_t now)
 		return;
 	power_activity(now);
 	int steps;
-	if (stack_panel() == UI_PANEL_LEFT) {
-		unsigned at_end = ui_notes_edges() & (counts < 0 ? UI_NOTES_BOTTOM : UI_NOTES_TOP);
+	if (stack_get_panel() == UI_PANEL_LEFT) {
+		unsigned at_end = ui_get_notes_edges() &
+				  (counts < 0 ? UI_NOTES_BOTTOM : UI_NOTES_TOP);
 		steps = -crown_page(&crown_notes, counts, at_end, now);
 		if (crown_page_is_locked(&crown_notes, now) && !steps)
 			return;
@@ -908,12 +911,12 @@ void app_hands(uint32_t now)
 		.awake = awake,
 		.calibrate = hands_cal_wanted,
 		.modal = awake && ui_is_modal(),
-		.panel = stack_panel(),
-		.app = awake ? ui_app_open() : -1,
+		.panel = stack_get_panel(),
+		.app = awake ? ui_get_open_app() : -1,
 	};
-	v.stopwatch_ms = clockapps_stopwatch_ms(now);
-	v.timer_ms = clockapps_timer_ms(now, &v.timer_set_ms);
-	if (!handpose_step(&hands, handpose_want(&v, hands.cur), now))
+	v.stopwatch_ms = clockapps_get_stopwatch_ms(now);
+	v.timer_ms = clockapps_get_timer_ms(now, &v.timer_set_ms);
+	if (!handpose_step(&hands, handpose_calc_wanted(&v, hands.cur), now))
 		return;
 	if (hands.cur.owner == HANDS_TIME)
 		hands_aside(false);
@@ -926,7 +929,7 @@ void app_hands(uint32_t now)
  * wake the watch again and again with nothing polling it. */
 static uint32_t batt_wake_ms(uint32_t now)
 {
-	uint32_t next = batt_next_ms(), task = sched_left_ms(&charger_task, now);
+	uint32_t next = batt_get_next_ms(), task = sched_get_left_ms(&charger_task, now);
 	return next < task ? task : next;
 }
 
@@ -943,36 +946,36 @@ bool app_is_key_down(void)
 static uint32_t probe_next_ms(uint32_t now)
 {
 	if (probing)
-		return off_wrist_probe_wait_ms(probe_t, now);
+		return off_wrist_probe_get_wait_ms(probe_t, now);
 	if (!have_hub)
 		return UINT32_MAX;
 	struct off_wrist_probe p = probe_state(now);
-	return off_wrist_probe_next_ms(&p, now);
+	return off_wrist_probe_get_next_ms(&p, now);
 }
 
 /* The time asleep until something here has work to do. The battery
  * driver's deadline is for safety: the charge limits on the dock, an
  * empty battery off it. */
-uint32_t app_next_ms(const char **why)
+uint32_t app_get_next_ms(const char **why)
 {
 	uint32_t now = time_ms();
 	uint32_t next[] = {
 #ifdef ASLEEP_STATS
-		stats_next_ms(),
+		stats_get_next_ms(),
 #endif
-		clockapps_next_ms(now),
-		have_touch ? touch_next_ms() : UINT32_MAX,
-		usb_next_ms(),
-		emmc_next_ms(),
+		clockapps_get_next_ms(now),
+		have_touch ? touch_get_next_ms() : UINT32_MAX,
+		usb_get_next_ms(),
+		emmc_get_next_ms(),
 		batt_wake_ms(now),
-		power_next_ms(),
-		sched_next_ms(now),
-		events_next_ms(now),
-		have_heart_rate && !hub_has_passive() ? hrlog_next_ms(now, rtc_read(), hr_interval()) : UINT32_MAX,
-		probing ? UINT32_MAX : power_off_wrist_next_ms(now),
+		power_get_next_ms(),
+		sched_get_next_ms(now),
+		events_get_next_ms(now),
+		have_heart_rate && !hub_has_passive() ? hrlog_get_next_ms(now, rtc_read(), hr_interval()) : UINT32_MAX,
+		probing ? UINT32_MAX : power_off_wrist_get_next_ms(now),
 		probe_next_ms(now),
-		setting_get(SETTING_OFF_WRIST) ? wear_next_ms() : UINT32_MAX,
-		power_policy_key_next_ms(&key_state),
+		setting_get(SETTING_OFF_WRIST) ? wear_get_next_ms() : UINT32_MAX,
+		power_policy_key_get_next_ms(&key_state),
 	}, min = UINT32_MAX;
 	static const char *const names[] = {
 #ifdef ASLEEP_STATS
@@ -986,27 +989,27 @@ uint32_t app_next_ms(const char **why)
 	for (unsigned i = 0; i < ARRAY_SIZE(next); i++)
 		if (next[i] < min) {
 			min = next[i];
-			*why = names[i] ? names[i] : sched_next_name();
+			*why = names[i] ? names[i] : sched_get_next_name();
 		}
 	return min;
 }
 
 /* Awake, the time until something here has work to do that no
  * interrupt brings. */
-uint32_t app_awake_next_ms(void)
+uint32_t app_get_awake_next_ms(void)
 {
 	uint32_t now = time_ms();
 	const char *why;
 	uint32_t next[] = {
-		app_next_ms(&why),
-		stats_awake_next_ms(now),
-		present_clock_next_ms(now),
-		clockapps_awake_next_ms(now),
-		have_haptics ? haptics_next_ms() : UINT32_MAX,
-		media_next_ms(now),
-		game_next_ms(now),
+		app_get_next_ms(&why),
+		stats_get_awake_next_ms(now),
+		present_clock_get_next_ms(now),
+		clockapps_get_awake_next_ms(now),
+		have_haptics ? haptics_get_next_ms() : UINT32_MAX,
+		media_get_next_ms(now),
+		game_get_next_ms(now),
 		turning ? ACCEL_POLL_MS : UINT32_MAX,
-		handpose_next_ms(&hands, now),
+		handpose_get_next_ms(&hands, now),
 	}, min = UINT32_MAX;
 	for (unsigned i = 0; i < ARRAY_SIZE(next); i++)
 		if (next[i] < min)

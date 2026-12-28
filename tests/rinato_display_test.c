@@ -40,7 +40,7 @@ uint32_t time_ms(void)
 	return clock_us / 1000;
 }
 
-uint32_t timer_left_ms(void)
+uint32_t timer_get_left_ms(void)
 {
 	return tick_ms > 1 ? tick_ms : 0;
 }
@@ -147,7 +147,7 @@ void dcache_clean_range(const void *addr, uint32_t size)
 {
 }
 
-uint32_t cmu_mpll_hz(void)
+uint32_t cmu_read_mpll_hz(void)
 {
 	return 800000000;
 }
@@ -208,8 +208,8 @@ static void frame(void)
 static uint32_t brightness(uint8_t from, uint8_t to)
 {
 	level = from;
-	gamma_sent = s6e63j0x03_gamma(from);
-	white = s6e63j0x03_white(from, rev);
+	gamma_sent = s6e63j0x03_get_gamma(from);
+	white = s6e63j0x03_get_white(from, rev);
 	clock_us = 1000000;
 	edge_at = clock_us - FRAME_US;
 	te_at = edge_at + SCAN_US;
@@ -238,7 +238,7 @@ static void brightness_cases(void)
 	/* With a frame still waiting for its own edge: the edge after that. */
 	static const uint32_t picture[1];
 	level = 100;
-	gamma_sent = s6e63j0x03_gamma(level);
+	gamma_sent = s6e63j0x03_get_gamma(level);
 	writes = 0;
 	push(picture);
 	uint32_t frame_edge = te_at;

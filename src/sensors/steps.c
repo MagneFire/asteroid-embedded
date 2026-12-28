@@ -64,12 +64,12 @@ static bool hub_today_read;
 
 static void take_hub_today(uint32_t day)
 {
-	uint32_t t = hub_steps_today();
+	uint32_t t = hub_get_steps_today();
 	if (hub_today_read || t == HUB_NONE)
 		return;
 	hub_today_read = true;
-	if (day == boot_day && day == now_state.day && t > steps_today()) {
-		now_state.total += t - steps_today();
+	if (day == boot_day && day == now_state.day && t > steps_get_today()) {
+		now_state.total += t - steps_get_today();
 		changed = true;
 	}
 }
@@ -93,7 +93,7 @@ void steps_init(void)
 	boot_day = day == saved.day ? day : HUB_NONE;
 	if (day != saved.day)
 		end_day(day);
-	log_printf("steps: %lu today, %lu in total\n", steps_today(), now_state.total);
+	log_printf("steps: %lu today, %lu in total\n", steps_get_today(), now_state.total);
 }
 
 static void end_day(uint32_t day)
@@ -129,7 +129,8 @@ static void time_run(uint32_t add, bool counting)
 		window_steps += add;
 		uint32_t dt = t - window_start;
 		if (dt >= RUN_WINDOW_S) {
-			uint32_t m = fitness_distance_m(window_steps, setting_get(SETTING_HEIGHT));
+			uint32_t m =
+				fitness_calc_distance_m(window_steps, setting_get(SETTING_HEIGHT));
 			if ((uint64_t)window_steps * 2 <= (uint64_t)dt * 9 &&
 			    m * 1000 / dt >= RUN_MM_PER_S) {
 				now_state.run_m += m;
@@ -145,12 +146,13 @@ bool steps_poll(void)
 {
 	if (!ready)
 		return false;
-	uint32_t count = hub_steps(), day = rtc_read() / SECS_PER_DAY, today = steps_today(), m[2];
-	struct activity before = steps_activity_today();
+	uint32_t count = hub_get_steps(), day = rtc_read() / SECS_PER_DAY,
+		 today = steps_get_today(), m[2];
+	struct activity before = steps_get_activity_today();
 	hub_profile(&(struct hub_profile){
 		(uint8_t)setting_get(SETTING_AGE), (uint8_t)setting_get(SETTING_HEIGHT),
 		(uint8_t)setting_get(SETTING_WEIGHT), setting_get(SETTING_MALE) });
-	if (hub_activity(m)) {
+	if (hub_get_activity(m)) {
 		if (!measured_based) {
 			for (unsigned i = 0; i < 2; i++)
 				measured_base[i] = saved.measured[i];
@@ -165,7 +167,7 @@ bool steps_poll(void)
 	if (count != HUB_NONE) {
 		bool counting = last != HUB_NONE && count >= last;
 		uint32_t add = counting ? count - last : count;
-		uint32_t late = hub_late_steps();
+		uint32_t late = hub_get_late_steps();
 		last = count;
 		time_run(counting ? add - (late - last_late) : 0, counting);
 		last_late = late;
@@ -178,12 +180,12 @@ bool steps_poll(void)
 	bool new_day = day != now_state.day;
 	if (new_day)
 		end_day(day);
-	if (hub_today_read && hub_steps_today() != steps_today())
-		hub_sync_steps_today(steps_today());
+	if (hub_today_read && hub_get_steps_today() != steps_get_today())
+		hub_sync_steps_today(steps_get_today());
 	if (new_day)
 		return true;
-	struct activity after = steps_activity_today();
-	return steps_today() != today || after.distance_m != before.distance_m ||
+	struct activity after = steps_get_activity_today();
+	return steps_get_today() != today || after.distance_m != before.distance_m ||
 	       after.kcal != before.kcal;
 }
 
@@ -205,47 +207,48 @@ void steps_floors(uint32_t n)
 	changed = true;
 }
 
-uint32_t steps_floors_today(void)
+uint32_t steps_get_floors_today(void)
 {
 	return now_state.floors - now_state.floors_start;
 }
 
-uint32_t steps_today(void)
+uint32_t steps_get_today(void)
 {
 	return now_state.total - now_state.day_start;
 }
 
-struct activity steps_activity(void)
+struct activity steps_get_activity(void)
 {
 	return (struct activity){ now_state.total, now_state.measured[0], now_state.measured[1],
 				  now_state.run_m };
 }
 
-struct activity steps_since(const struct activity *from)
+struct activity steps_calc_since(const struct activity *from)
 {
-	struct activity a = steps_activity();
+	struct activity a = steps_get_activity();
 	a.steps = a.steps > from->steps ? a.steps - from->steps : 0;
 	if (hub_has_activity())
 		a.distance_m = a.distance_m > from->distance_m ? a.distance_m - from->distance_m :
 								 0;
 	else
-		a.distance_m = fitness_distance_m(a.steps, setting_get(SETTING_HEIGHT));
+		a.distance_m = fitness_calc_distance_m(a.steps, setting_get(SETTING_HEIGHT));
 	uint32_t run = a.run_m > from->run_m ? a.run_m - from->run_m : 0;
 	a.run_m = run < a.distance_m ? run : a.distance_m;
-	a.kcal = fitness_kcal(a.distance_m + a.run_m, setting_get(SETTING_WEIGHT));
+	a.kcal = fitness_calc_kcal(a.distance_m + a.run_m, setting_get(SETTING_WEIGHT));
 	return a;
 }
 
-struct activity steps_activity_today(void)
+struct activity steps_get_activity_today(void)
 {
-	return steps_since(&(struct activity){ now_state.day_start, now_state.measured_start[0],
-					       now_state.measured_start[1], now_state.run_start });
+	return steps_calc_since(
+		&(struct activity){ now_state.day_start, now_state.measured_start[0],
+				    now_state.measured_start[1], now_state.run_start });
 }
 
-uint32_t steps_day(unsigned ago)
+uint32_t steps_get_day(unsigned ago)
 {
 	if (!ago)
-		return steps_today();
+		return steps_get_today();
 	if (ago > now_state.day)
 		return 0;
 	uint32_t d = now_state.day - ago;
@@ -255,7 +258,7 @@ uint32_t steps_day(unsigned ago)
 }
 
 /* A few seconds late, as the timer and the clock drift apart. */
-uint32_t steps_next_ms(void)
+uint32_t steps_get_next_ms(void)
 {
 	return (SECS_PER_DAY - rtc_read() % SECS_PER_DAY + 5) * 1000;
 }

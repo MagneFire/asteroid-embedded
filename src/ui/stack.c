@@ -15,7 +15,7 @@
  * wake returns to it.
  *
  * A build without a launcher has a strip of app pages there instead
- * (ui_page): swiped up, the watchface opens the page last shown, and a
+ * (ui_get_page): swiped up, the watchface opens the page last shown, and a
  * sideways drag on a page's first level opens the next or previous one
  * on release, wrapping round, if it went past 15 % of the screen or was
  * a flick. Drawing a page takes too long for it to follow the finger.
@@ -142,15 +142,15 @@ void stack_init(uint32_t width, uint32_t height, const uint32_t *layer_base, uin
 void stack_set_pages(void (*open)(int app))
 {
 	open_page = open;
-	for (n_pages = 0; ui_page(n_pages, NULL) >= 0;)
+	for (n_pages = 0; ui_get_page(n_pages, NULL) >= 0;)
 		n_pages++;
 }
 
 /* Whether the open app is the strip's page, on its first level. */
 static bool on_page(bool *sideways)
 {
-	return n_pages > 1 && app_open && !ui_app_depth() &&
-	       ui_app_open() == ui_page(page, sideways);
+	return n_pages > 1 && app_open && !ui_get_app_depth() &&
+	       ui_get_open_app() == ui_get_page(page, sideways);
 }
 
 static void close_app(void)
@@ -237,7 +237,7 @@ void stack_open_app(void)
 	depth = 0;
 	app_t0 = time_ms();
 	for (unsigned i = 0; i < n_pages; i++)
-		if (ui_page(i, NULL) == ui_app_open())
+		if (ui_get_page(i, NULL) == ui_get_open_app())
 			page = i;
 	stack_indicators();
 }
@@ -253,25 +253,25 @@ static float app_alpha(void)
 	return b < a ? (b > 0.0f ? b : 0.0f) : a;
 }
 
-unsigned stack_screen(void)
+unsigned stack_get_screen(void)
 {
 	return screen;
 }
 
-unsigned stack_panel(void)
+unsigned stack_get_panel(void)
 {
 	return app_open ? UI_PANEL_APP : screen;
 }
 
 void stack_scroll(int dy, int steps)
 {
-	unsigned p = stack_panel();
+	unsigned p = stack_get_panel();
 	if (!ui_is_modal() && (scrolls[p] || (steps && p == UI_PANEL_TOP)) && !stack_is_moving() &&
 	    gesture == IDLE)
 		ui_scroll(p, screen_w / 2, screen_h / 2, dy, steps);
 }
 
-unsigned stack_page(unsigned *count, int *next)
+unsigned stack_get_page(unsigned *count, int *next)
 {
 	*count = on_page(NULL) ? n_pages : 0;
 	*next = gesture == PAGE ? target : -1;
@@ -309,7 +309,7 @@ static void swipe(int dir)
 	unsigned s = screen;
 	if (screen == UI_PANEL_FACE && dir == UP && n_pages) {
 		slide_to(screen);
-		open_page(ui_page(page, NULL));
+		open_page(ui_get_page(page, NULL));
 		return;
 	}
 	if (screen == UI_PANEL_FACE)
@@ -375,7 +375,7 @@ static bool launcher_scroll(int dx, int dy)
 	if (launcher == 0 || launcher == 2)
 		return absi(dx) > absi(dy);
 	if (launcher == 6) {
-		if (ui_launcher_edges() & 32)
+		if (ui_get_launcher_edges() & 32)
 			return false;
 		int x = down_x - screen_w / 2, y = down_y - screen_h / 2, r2 = x * x + y * y,
 		    lo = screen_w * 24 / 100, hi = screen_w * 47 / 100;
@@ -383,7 +383,7 @@ static bool launcher_scroll(int dx, int dy)
 	}
 	if (absi(dx) > absi(dy))
 		return false;
-	return !(dy > 0 && ((launcher == 1 && down_y < edge_px) || ui_launcher_edges() & 16));
+	return !(dy > 0 && ((launcher == 1 && down_y < edge_px) || ui_get_launcher_edges() & 16));
 }
 
 static void release(void)
@@ -436,7 +436,7 @@ static void touch_app(int kind, int x, int y, int dx, int dy, bool far)
 			target = past && kind == UI_TOUCH_MOVE ? (int)next : -1;
 			if (past && kind == UI_TOUCH_UP) {
 				page = next;
-				open_page(ui_page(page, NULL));
+				open_page(ui_get_page(page, NULL));
 			}
 			break;
 		}
@@ -450,7 +450,7 @@ static void touch_app(int kind, int x, int y, int dx, int dy, bool far)
 				cancel_press();
 				if (peeking)
 					ui_app_peek_end(false);
-				peeking = !down && ui_app_depth();
+				peeking = !down && ui_get_app_depth();
 				if (!peeking)
 					app_under();
 			}
@@ -507,7 +507,7 @@ void stack_touch(int kind, int x, int y, uint32_t now_ms)
 	if (screen == UI_PANEL_BOTTOM)
 		scroll = launcher_scroll(dx, dy);
 	else if (screen == UI_PANEL_LEFT && absi(dx) > absi(dy))
-		scroll = !(dx < 0 && ui_notes_edges() & 16);
+		scroll = !(dx < 0 && ui_get_notes_edges() & 16);
 	if (kind == UI_TOUCH_DOWN) {
 		moves = 0;
 		speed_x = speed_y = 0.0f;
@@ -589,8 +589,8 @@ void stack_update(uint32_t now_ms)
 	if (screen != shown)
 		ui_set_screen(shown = screen);
 	/* The app's indicators pop out again as it goes a page in or out. */
-	if (app_open && ui_app_depth() != depth) {
-		depth = ui_app_depth();
+	if (app_open && ui_get_app_depth() != depth) {
+		depth = ui_get_app_depth();
 		stack_indicators();
 	}
 	if (opening) {
@@ -778,9 +778,9 @@ static void layer(unsigned panel, int x, int y, float alpha)
 }
 
 /* Towards the launcher the mesh takes the launcher's colours instead of
- * darkening (stack_launcher), except for the turbo list and the three by
+ * darkening (stack_get_launcher), except for the turbo list and the three by
  * three grid, which keep the watchface's. */
-float stack_dim(void)
+float stack_get_dim(void)
 {
 	bool dark = launcher == 4 || launcher == 5;
 	float dx = (float)absi(face_x) / screen_w,
@@ -791,7 +791,7 @@ float stack_dim(void)
 	return d * DIM;
 }
 
-float stack_launcher(void)
+float stack_get_launcher(void)
 {
 	return face_y < 0 ? (float)-face_y / screen_h : 0.0f;
 }
@@ -878,18 +878,18 @@ static unsigned ind_edges(void)
 	case UI_PANEL_FACE:
 		return 0xf;
 	case UI_PANEL_LEFT:
-		return ui_notes_edges() & 0xf;
+		return ui_get_notes_edges() & 0xf;
 	case UI_PANEL_RIGHT:
 		return 1;
 	case UI_PANEL_BOTTOM:
-		return ui_launcher_edges() & 0xf;
+		return ui_get_launcher_edges() & 0xf;
 	case UI_PANEL_TOP:
 		return 8;
 	}
 	return 0;
 }
 
-unsigned stack_edges(void)
+unsigned stack_get_edges(void)
 {
 	return ind_edges();
 }

@@ -63,9 +63,9 @@ const char *update_check(const uint8_t *img, uint32_t len, struct update_info *u
 		return "not an image for this watch";
 	if (t->trees && !bootimg_has_tree(img, &b, t->trees, board->compatible))
 		return "no device tree for this watch";
-	if (!emmc_card()->ready && emmc_init(true))
+	if (!emmc_get_card()->ready && emmc_init(true))
 		return "no eMMC";
-	if (!emmc_part_count() && emmc_part_scan())
+	if (!emmc_part_get_count() && emmc_part_scan())
 		return "no partition table";
 	if (emmc_part_find(t->partition, &u->first, &u->part_blocks))
 		return "no partition for the image";
@@ -126,7 +126,7 @@ enum update_result update_flash(const uint8_t *img, uint32_t len, uint32_t token
 		*why = "not the number update check gave for this image";
 		return UPDATE_REFUSED;
 	}
-	if (!batt_has_cable() && batt_percent() < BATTERY_MIN) {
+	if (!batt_has_cable() && batt_get_percent() < BATTERY_MIN) {
 		*why = "battery too low without a charger";
 		return UPDATE_REFUSED;
 	}

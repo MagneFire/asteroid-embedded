@@ -43,7 +43,7 @@ bool hr_add(int32_t x)
 	return false;
 }
 
-unsigned hr_bpm(uint8_t *q)
+unsigned hr_get_bpm(uint8_t *q)
 {
 	return 0;
 }
@@ -71,7 +71,7 @@ static int poll(void)
 {
 	now += POLL_MS;
 	pah8001_poll();
-	return pah8001_contact();
+	return pah8001_get_contact();
 }
 
 int main(void)
@@ -79,11 +79,11 @@ int main(void)
 	regs[0][ID] = PRODUCT_ID;
 	pah8001_init();
 	CHECK(present);
-	CHECK(pah8001_contact() == -1);
+	CHECK(pah8001_get_contact() == -1);
 
 	/* On, unknown until the first read. */
 	pah8001_set_enabled(true);
-	CHECK(pah8001_contact() == -1);
+	CHECK(pah8001_get_contact() == -1);
 	regs[0][TOUCH] = 0;
 	CHECK(poll() == 0);
 	regs[0][TOUCH] = TOUCHED;
@@ -106,11 +106,11 @@ int main(void)
 
 	/* Off: unknown. */
 	pah8001_set_enabled(false);
-	CHECK(pah8001_contact() == -1);
+	CHECK(pah8001_get_contact() == -1);
 
 	CHECK(pah8001_can_power_collapse());
 	pah8001_set_enabled(true);
-	CHECK(!pah8001_can_power_collapse() && pah8001_contact() == -1);
+	CHECK(!pah8001_can_power_collapse() && pah8001_get_contact() == -1);
 	pah8001_set_enabled(false);
 	CHECK(pah8001_can_power_collapse());
 
@@ -132,7 +132,7 @@ int main(void)
 	CHECK(poll() == 0 && frames == seen && asleep && step == STEP_IDLE);
 	CHECK(regs[0][OP_MODE] == 0xb8 && regs[1][LED_STEP] == (LED_BASE | STEP_IDLE));
 	pah8001_set_enabled(false);
-	CHECK(pah8001_contact() == -1 && pah8001_can_power_collapse());
+	CHECK(pah8001_get_contact() == -1 && pah8001_can_power_collapse());
 
 	printf(failures ? "pah8001_test: %d failures\n" : "pah8001_test: ok\n", failures);
 	return failures != 0;

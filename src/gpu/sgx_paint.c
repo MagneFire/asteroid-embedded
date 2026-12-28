@@ -153,7 +153,7 @@ static struct atlas {
 
 static uint32_t atlas_epoch, atlas_w = 480, atlas_h = 928;
 
-/* What each layer's repaints drew since paint_bounds last asked, by
+/* What each layer's repaints drew since paint_get_bounds last asked, by
  * band of PAINT_BAND rows: the columns that may hold content now, the
  * columns a background replaced in all of the band's rows, and the
  * bands with rows the UI wrote itself, which only a scan knows. */
@@ -223,7 +223,7 @@ void paint_mode(int m)
 		dead = told = false;
 }
 
-int paint_mode_now(void)
+int paint_get_mode(void)
 {
 	return mode;
 }
@@ -349,7 +349,7 @@ static void bounds_begin(const uint32_t *layer)
 	}
 }
 
-bool paint_bounds(const uint32_t *layer, struct paint_bounds *out)
+bool paint_get_bounds(const uint32_t *layer, struct paint_bounds *out)
 {
 	for (struct bounds *b = bounds; b < bounds + BOUNDS; b++) {
 		if (b->layer != layer)
@@ -425,7 +425,7 @@ static bool switch_atlas(void)
 	if (scene->open && scene->atlas_used)
 		flush_scene(FLUSH_ATLAS);
 	struct atlas *other = &atlases[atlas == &atlases[0]];
-	if (!overlap || !other->texels || other->gen != sgx_generation() ||
+	if (!overlap || !other->texels || other->gen != sgx_get_generation() ||
 	    (in_flight.busy && in_flight.atlas == other))
 		return false;
 	atlas = other;
@@ -890,7 +890,7 @@ static bool settle(void)
 		return true;
 	}
 	stats.cpu[CPU_FAILED]++;
-	log_printf("paint: %s; the CPU paints until sgx paint gpu\n", sgx_draw_failure());
+	log_printf("paint: %s; the CPU paints until sgx paint gpu\n", sgx_draw_get_failure());
 	sgx_log_state();
 	sgx_halt();
 	dead = true;
@@ -957,11 +957,12 @@ static void submit(void)
 		stats.cpu[CPU_REFUSED]++;
 		if (!told)
 			log_printf("paint: a scene the GPU does not take, painted by the CPU: %s\n",
-				   sgx_draw_failure());
+				   sgx_draw_get_failure());
 		told = true;
 	} else {
 		stats.cpu[CPU_FAILED]++;
-		log_printf("paint: %s; the CPU paints until sgx paint gpu\n", sgx_draw_failure());
+		log_printf("paint: %s; the CPU paints until sgx paint gpu\n",
+			   sgx_draw_get_failure());
 		sgx_log_state();
 		sgx_halt();
 		dead = true;
@@ -1055,11 +1056,11 @@ static bool setup(uint32_t *layer)
 {
 	if (!sgx_draw_setup())
 		return false;
-	if (!atlas->texels || atlas->gen != sgx_generation())
+	if (!atlas->texels || atlas->gen != sgx_get_generation())
 		atlas = &atlases[0];
 	for (unsigned i = 0; i < 1u + overlap; i++) {
 		struct atlas *a = &atlases[i];
-		if (a->texels && a->gen == sgx_generation())
+		if (a->texels && a->gen == sgx_get_generation())
 			continue;
 		void *cpu;
 		a->texels = NULL;
@@ -1075,7 +1076,7 @@ static bool setup(uint32_t *layer)
 			}
 		}
 		a->texels = cpu;
-		a->gen = sgx_generation();
+		a->gen = sgx_get_generation();
 		struct atlas *was = atlas;
 		atlas = a;
 		reset_atlas();

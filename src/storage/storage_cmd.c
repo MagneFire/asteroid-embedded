@@ -40,7 +40,7 @@ static uint32_t bits(const uint32_t *r, unsigned start, unsigned len)
 static void cmd_emmc(const char *args)
 {
 	int ret = emmc_init(strcmp(args, "safe") != 0);
-	const struct emmc_info *c = emmc_card();
+	const struct emmc_info *c = emmc_get_card();
 	console_say("host: mci %08lx caps %08lx, %u-bit, %lu Hz%s\n", c->mci_version, c->caps,
 		    c->bus_width, c->clock_hz, c->high_speed ? ", HS" : "");
 	if (ret) {
@@ -70,13 +70,13 @@ static void cmd_emmc(const char *args)
 
 static bool storage_ready(void)
 {
-	const struct emmc_info *c = emmc_card();
+	const struct emmc_info *c = emmc_get_card();
 	int ret = 0;
 	if (!c->ready && (ret = emmc_init(true))) {
 		console_say("emmc init failed: %d\n", ret);
 		return false;
 	}
-	if (!emmc_part_count() && (ret = emmc_part_scan())) {
+	if (!emmc_part_get_count() && (ret = emmc_part_scan())) {
 		console_say("no usable GPT: %d\n", ret);
 		return false;
 	}
@@ -87,7 +87,7 @@ static void cmd_part(const char *args)
 {
 	if (!storage_ready())
 		return;
-	for (unsigned i = 0; i < emmc_part_count(); i++) {
+	for (unsigned i = 0; i < emmc_part_get_count(); i++) {
 		const struct emmc_part *p = emmc_part_get(i);
 		console_say("%2u %-12s %8lu %8lu %7lu KiB\n", i + 1, p->name, p->first, p->count,
 			    p->count / 2);
@@ -198,7 +198,7 @@ static void cmd_fs(const char *args)
 		console_say("storage not mounted (see log)\n");
 		return;
 	}
-	struct ext4 *v[2] = { storage_userdata(), storage_rootfs() };
+	struct ext4 *v[2] = { storage_get_userdata(), storage_get_rootfs() };
 	for (int i = 0; i < 2; i++) {
 		if (i && v[1] == v[0])
 			break;
@@ -211,14 +211,14 @@ static void cmd_fs(const char *args)
 			    fs->compat, fs->incompat, fs->ro_compat, fs->default_mount_opts,
 			    (fs->incompat & EXT4_INCOMPAT_RECOVER) ? " NEEDS RECOVERY" : "");
 	}
-	console_say("AsteroidOS root: %s\n", storage_rootfs_where());
+	console_say("AsteroidOS root: %s\n", storage_get_rootfs_where());
 }
 #endif
 
 static void cmd_store(const char *args)
 {
 	int ret = store_open();
-	const struct store_info *s = store_info();
+	const struct store_info *s = store_get_info();
 	if (ret) {
 		console_say("no store (%s): %s\n", s->part ? s->part : "-",
 			    s->why ? s->why : "storage not mounted");
@@ -234,12 +234,12 @@ static void cmd_store(const char *args)
 #ifndef SOC_NO_EMMC
 static void cmd_emmctest(const char *args)
 {
-	if (store_open() || !store_info()->writable) {
+	if (store_open() || !store_get_info()->writable) {
 		console_say("store not writable\n");
 		return;
 	}
 	static uint8_t save[4096], pat[4096], back[4096];
-	uint32_t off = store_info()->size - sizeof save;
+	uint32_t off = store_get_info()->size - sizeof save;
 	int ret = store_read(off, save, sizeof save);
 	for (uint32_t i = 0; i < sizeof pat; i++)
 		pat[i] = (uint8_t)(i * 7 + time_us());
@@ -290,7 +290,7 @@ static void cmd_kv(const char *args)
 	if (!*op) {
 		ret = kv_each(kv_fn, NULL);
 		if (!ret)
-			console_say("seq %lu\n", kv_seq());
+			console_say("seq %lu\n", kv_get_seq());
 	} else if (!strcmp(op, "set") && *key) {
 		ret = kv_set(key, args, (unsigned)strlen(args));
 	} else if (!strcmp(op, "del") && *key) {

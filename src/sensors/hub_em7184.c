@@ -734,7 +734,7 @@ static void em7184_poll(void)
 		}
 		return;
 	}
-	if (ap_suspended && device_state().awake) {
+	if (ap_suspended && device_get_state().awake) {
 		claim();
 		int ret = set_bits(REG_HOST_CONTROL, HOST_AP_SUSPENDED, false);
 		release();
@@ -901,9 +901,9 @@ const struct hub_driver hub_em7184 = {
 	.poll = em7184_poll,
 	.send = em7184_send,
 	.set_time = em7184_set_time,
-	.steps = em7184_steps,
+	.get_steps = em7184_steps,
 	.heart_rate_set_enabled = em7184_heart_rate_set_enabled,
-	.heart_rate = em7184_heart_rate,
+	.get_heart_rate = em7184_heart_rate,
 	.take_tilt = em7184_tilted,
 	.accel_set_enabled = em7184_accel_set_enabled,
 	.take_accel = em7184_accel,

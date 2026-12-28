@@ -6,7 +6,7 @@
 void usb_init(const char *serialno);
 void usb_cable(bool present);
 void usb_retry_soon(void);
-uint32_t usb_next_ms(void);
+uint32_t usb_get_next_ms(void);
 bool dcd_is_stuck(void);
 void usb_pass(void);
 void usb_poll(void);

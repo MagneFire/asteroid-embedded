@@ -171,7 +171,7 @@ static unsigned type_of(const volatile uint32_t *c)
 static void microkernel(void)
 {
 	kicks++;
-	struct sgx_mem *m = sgx_memory();
+	struct sgx_mem *m = sgx_get_memory();
 	if (!m) {
 		printf("FAIL kick without an image\n");
 		failures++;
@@ -241,7 +241,7 @@ static void check_halted(const char *what, uint32_t t0, uint32_t limit_us)
 static void normal(void)
 {
 	faults = 5;
-	CHECKF(sgx_start() && sgx_is_running() && !sgx_has_failed() && sgx_generation() == 1 &&
+	CHECKF(sgx_start() && sgx_is_running() && !sgx_has_failed() && sgx_get_generation() == 1 &&
 		       irq_on,
 	       "start");
 	CHECKF(!faults && drains == 6 && sgx_regs[(BIF_DIR_LIST - SGX_BASE) / 4] == SGX_MEM_BASE,
@@ -251,7 +251,7 @@ static void normal(void)
 	unsigned reads = fw_reads, d = drains;
 	CHECKF(sgx_stop() && !sgx_is_running() && !sgx_has_failed() && off() && irq_masked, "stop");
 	CHECKF(cmd_type[(ncmds - 1) % 64] == SGX_CMD_POWER, "the last command a power-off");
-	CHECKF(sgx_start() && fw_reads == reads && sgx_generation() == 1 && drains == d + 1,
+	CHECKF(sgx_start() && fw_reads == reads && sgx_get_generation() == 1 && drains == d + 1,
 	       "start again: %u reads, %u drains", fw_reads - reads, drains - d);
 	CHECKF(sgx_stop() && sgx_stop(), "stop twice");
 	CHECKF(!resets_off && !off_access && gap() < 300000,
@@ -263,15 +263,15 @@ static void normal(void)
 static void retry(const char *what)
 {
 	unsigned reads = fw_reads;
-	uint32_t g = sgx_generation();
+	uint32_t g = sgx_get_generation();
 	init_hangs = power_hangs = gate_stuck = req_stuck = faults_stick = hide_lib = no_power =
 		false;
 	faults = 2;
 	resets_on = 0;
-	CHECKF(sgx_start() && !sgx_has_failed() && fw_reads > reads && sgx_generation() == g + 1 &&
-		       !faults,
+	CHECKF(sgx_start() && !sgx_has_failed() && fw_reads > reads &&
+		       sgx_get_generation() == g + 1 && !faults,
 	       "%s: start after it: %u reads, generation %u, %u faults", what, fw_reads - reads,
-	       sgx_generation(), faults);
+	       sgx_get_generation(), faults);
 	CHECKF(sgx_stop() && off(), "%s: stop after it", what);
 }
 
@@ -355,7 +355,7 @@ static void no_library(void)
 {
 	hide_lib = true;
 	uint32_t t0 = now;
-	CHECKF(!sgx_start() && !sgx_memory(), "start");
+	CHECKF(!sgx_start() && !sgx_get_memory(), "start");
 	check_halted("no library", t0, 300000);
 	CHECKF(!kicks, "kicked without an image");
 	if (lib)

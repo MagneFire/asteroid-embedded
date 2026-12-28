@@ -90,7 +90,7 @@ void ios_stage(const uint8_t *direct, unsigned dn, const uint8_t *fifo, unsigned
 	writel(fn, FIFOCTR);
 }
 
-uint32_t ios_interrupts(void)
+uint32_t ios_get_interrupts(void)
 {
 	return interrupts;
 }

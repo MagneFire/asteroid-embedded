@@ -9,13 +9,13 @@ static void nightstand(void)
 	struct nightstand n = { 0 };
 	CHECK(!nightstand_step(&n, false, 0, 5000));
 	CHECK(nightstand_step(&n, true, 100, 5000));
-	CHECK(nightstand_next_ms(&n, 100, 5000) == UINT32_MAX);
+	CHECK(nightstand_get_next_ms(&n, 100, 5000) == UINT32_MAX);
 	/* Off the charger it counts for the delay. */
 	CHECK(nightstand_step(&n, false, 1000, 5000));
-	CHECK(nightstand_next_ms(&n, 2000, 5000) == 4000);
+	CHECK(nightstand_get_next_ms(&n, 2000, 5000) == 4000);
 	CHECK(nightstand_step(&n, false, 5999, 5000));
 	CHECK(!nightstand_step(&n, false, 6000, 5000));
-	CHECK(nightstand_next_ms(&n, 6000, 5000) == UINT32_MAX);
+	CHECK(nightstand_get_next_ms(&n, 6000, 5000) == UINT32_MAX);
 	/* It stays expired when the clock wraps. */
 	CHECK(!nightstand_step(&n, false, 1000 + 100, 5000));
 	/* A zero delay ends it at once. */
@@ -43,16 +43,16 @@ static void timeout(void)
 {
 	struct power_policy p = { .awake = true };
 	/* Waiting awake ends in time for the timeout. */
-	CHECK(power_policy_awake_next_ms(&p, true, 0) == SLEEP_AFTER_MS);
-	CHECK(power_policy_awake_next_ms(&p, true, SLEEP_AFTER_MS - 1) == 1);
-	CHECK(power_policy_awake_next_ms(&p, true, SLEEP_AFTER_MS + 5) == 1);
-	CHECK(power_policy_awake_next_ms(&p, false, 0) == UINT32_MAX);
+	CHECK(power_policy_awake_get_next_ms(&p, true, 0) == SLEEP_AFTER_MS);
+	CHECK(power_policy_awake_get_next_ms(&p, true, SLEEP_AFTER_MS - 1) == 1);
+	CHECK(power_policy_awake_get_next_ms(&p, true, SLEEP_AFTER_MS + 5) == 1);
+	CHECK(power_policy_awake_get_next_ms(&p, false, 0) == UINT32_MAX);
 	CHECK(power_policy_step(&p, true, SLEEP_AFTER_MS - 1) == POWER_STEP_NONE);
 	CHECK(power_policy_step(&p, true, SLEEP_AFTER_MS) == POWER_STEP_SLEEP);
 	CHECK(power_policy_step(&p, false, SLEEP_AFTER_MS) == POWER_STEP_NONE);
 	/* Held awake it never times out, a request still works. */
 	p.keep_awake = true;
-	CHECK(power_policy_awake_next_ms(&p, true, 5 * SLEEP_AFTER_MS) == UINT32_MAX);
+	CHECK(power_policy_awake_get_next_ms(&p, true, 5 * SLEEP_AFTER_MS) == UINT32_MAX);
 	CHECK(power_policy_step(&p, true, 5 * SLEEP_AFTER_MS) == POWER_STEP_NONE);
 	CHECK(power_policy_step(&p, true, 7 * SLEEP_AFTER_MS) == POWER_STEP_NONE);
 	p.sleep_request = true;
@@ -66,18 +66,18 @@ static void peek(void)
 	struct power_policy p = { .awake = true };
 	power_policy_peek(&p, 100, false);
 	CHECK(!power_policy_is_peeking(&p, 100));
-	CHECK(power_policy_peek_next_ms(&p, 100) == UINT32_MAX);
+	CHECK(power_policy_peek_get_next_ms(&p, 100) == UINT32_MAX);
 	p.awake = false;
 	CHECK(!power_policy_is_peeking(&p, 100));
 	power_policy_peek(&p, 1000, false);
 	CHECK(power_policy_is_peeking(&p, 1000));
-	CHECK(power_policy_peek_next_ms(&p, 1000) == PEEK_MS);
+	CHECK(power_policy_peek_get_next_ms(&p, 1000) == PEEK_MS);
 	CHECK(power_policy_is_peeking(&p, 1000 + PEEK_MS - 1));
-	CHECK(power_policy_peek_next_ms(&p, 1000 + PEEK_MS - 1) == 1);
+	CHECK(power_policy_peek_get_next_ms(&p, 1000 + PEEK_MS - 1) == 1);
 	power_policy_peek(&p, 1000 + PEEK_MS - 1, false);
 	CHECK(power_policy_is_peeking(&p, 1000 + PEEK_MS));
 	CHECK(!power_policy_is_peeking(&p, 1000 + 2 * PEEK_MS - 1));
-	CHECK(power_policy_peek_next_ms(&p, 1000 + 2 * PEEK_MS) == UINT32_MAX);
+	CHECK(power_policy_peek_get_next_ms(&p, 1000 + 2 * PEEK_MS) == UINT32_MAX);
 	/* Waking ends it, and it does not come back when the watch sleeps. */
 	power_policy_peek(&p, 20000, false);
 	p.awake = true;
@@ -88,11 +88,11 @@ static void peek(void)
 	/* Stamped a little after the time the pass works with. */
 	power_policy_peek(&p, 30000, false);
 	CHECK(power_policy_is_peeking(&p, 29990));
-	CHECK(power_policy_peek_next_ms(&p, 29990) == PEEK_MS + 10);
+	CHECK(power_policy_peek_get_next_ms(&p, 29990) == PEEK_MS + 10);
 	/* Across the wrap of the clock. */
 	power_policy_peek(&p, UINT32_MAX - 10, false);
 	CHECK(power_policy_is_peeking(&p, PEEK_MS - 20));
-	CHECK(power_policy_peek_next_ms(&p, PEEK_MS - 20) == 9);
+	CHECK(power_policy_peek_get_next_ms(&p, PEEK_MS - 20) == 9);
 	CHECK(!power_policy_is_peeking(&p, PEEK_MS - 11));
 }
 
@@ -206,7 +206,7 @@ static void unplug(void)
 		CHECK(asleep_screen(&(const struct aod_input){ .nightstand = attached,
 							       .nightstand_aod = ns_aod,
 							       .aod = normal }) == ambient);
-		CHECK(nightstand_next_ms(&n, 1000, 5000) == 5000);
+		CHECK(nightstand_get_next_ms(&n, 1000, 5000) == 5000);
 		attached = nightstand_step(&n, false, 6000, 5000);
 		CHECK(!attached);
 		CHECK(asleep_screen(&(const struct aod_input){
@@ -230,16 +230,17 @@ static void charger_limit(void)
 {
 	struct charger_aod limit = { 0 };
 	charger_aod_step(&limit, &awake_on_cable, 0, CHARGER_AOD_MS);
-	CHECK(charger_aod_next_ms(&limit, 0, CHARGER_AOD_MS) == UINT32_MAX);
+	CHECK(charger_aod_get_next_ms(&limit, 0, CHARGER_AOD_MS) == UINT32_MAX);
 	/* The time awake on the cable does not count. */
 	charger_aod_step(&limit, &on_cable, 60000, CHARGER_AOD_MS);
-	CHECK(charger_aod_next_ms(&limit, 60000, CHARGER_AOD_MS) == CHARGER_AOD_MS);
+	CHECK(charger_aod_get_next_ms(&limit, 60000, CHARGER_AOD_MS) == CHARGER_AOD_MS);
 	charger_aod_step(&limit, &on_cable, 60000 + CHARGER_AOD_MS - 1, CHARGER_AOD_MS);
 	CHECK(charger_screen(&limit, true, false) == SCREEN_AMBIENT);
-	CHECK(charger_aod_next_ms(&limit, 60000 + CHARGER_AOD_MS - 1, CHARGER_AOD_MS) == 1);
+	CHECK(charger_aod_get_next_ms(&limit, 60000 + CHARGER_AOD_MS - 1, CHARGER_AOD_MS) == 1);
 	charger_aod_step(&limit, &on_cable, 60000 + CHARGER_AOD_MS, CHARGER_AOD_MS);
 	CHECK(charger_screen(&limit, true, false) == SCREEN_OFF);
-	CHECK(charger_aod_next_ms(&limit, 60000 + CHARGER_AOD_MS, CHARGER_AOD_MS) == UINT32_MAX);
+	CHECK(charger_aod_get_next_ms(&limit, 60000 + CHARGER_AOD_MS, CHARGER_AOD_MS) ==
+	      UINT32_MAX);
 	/* It stays expired when the clock wraps. */
 	charger_aod_step(&limit, &on_cable, 60000, CHARGER_AOD_MS);
 	charger_aod_step(&limit, &on_cable, 60001, CHARGER_AOD_MS);
@@ -248,12 +249,12 @@ static void charger_limit(void)
 	charger_aod_step(&limit, &awake_on_cable, 70000, CHARGER_AOD_MS);
 	CHECK(!limit.expired);
 	charger_aod_step(&limit, &on_cable, 80000, CHARGER_AOD_MS);
-	CHECK(charger_aod_next_ms(&limit, 80000, CHARGER_AOD_MS) == CHARGER_AOD_MS);
+	CHECK(charger_aod_get_next_ms(&limit, 80000, CHARGER_AOD_MS) == CHARGER_AOD_MS);
 	/* So does a wake in the middle of it. */
 	charger_aod_step(&limit, &awake_on_cable, 90000, CHARGER_AOD_MS);
-	CHECK(charger_aod_next_ms(&limit, 90000, CHARGER_AOD_MS) == UINT32_MAX);
+	CHECK(charger_aod_get_next_ms(&limit, 90000, CHARGER_AOD_MS) == UINT32_MAX);
 	charger_aod_step(&limit, &on_cable, 100000, CHARGER_AOD_MS);
-	CHECK(charger_aod_next_ms(&limit, 100000, CHARGER_AOD_MS) == CHARGER_AOD_MS);
+	CHECK(charger_aod_get_next_ms(&limit, 100000, CHARGER_AOD_MS) == CHARGER_AOD_MS);
 }
 
 /* A cable that appears while asleep starts the limit. */
@@ -262,27 +263,27 @@ static void charger_limit_plugged(void)
 	struct charger_aod limit = { 0 };
 	charger_aod_step(&limit, &off_cable, 0, 1000);
 	charger_aod_step(&limit, &off_cable, 5000, 1000);
-	CHECK(!limit.expired && charger_aod_next_ms(&limit, 5000, 1000) == UINT32_MAX);
+	CHECK(!limit.expired && charger_aod_get_next_ms(&limit, 5000, 1000) == UINT32_MAX);
 	charger_aod_step(&limit, &on_cable, 6000, 1000);
-	CHECK(charger_aod_next_ms(&limit, 6000, 1000) == 1000);
+	CHECK(charger_aod_get_next_ms(&limit, 6000, 1000) == 1000);
 	/* Removed before the end it stops, and the next one gets all of it. */
 	charger_aod_step(&limit, &off_cable, 6500, 1000);
-	CHECK(charger_aod_next_ms(&limit, 6500, 1000) == UINT32_MAX);
+	CHECK(charger_aod_get_next_ms(&limit, 6500, 1000) == UINT32_MAX);
 	charger_aod_step(&limit, &off_cable, 9000, 1000);
 	CHECK(!limit.expired);
 	charger_aod_step(&limit, &on_cable, 10000, 1000);
-	CHECK(charger_aod_next_ms(&limit, 10000, 1000) == 1000);
+	CHECK(charger_aod_get_next_ms(&limit, 10000, 1000) == 1000);
 	charger_aod_step(&limit, &on_cable, 11000, 1000);
 	CHECK(limit.expired);
 	charger_aod_step(&limit, &off_cable, 12000, 1000);
 	CHECK(limit.expired);
 	charger_aod_step(&limit, &on_cable, 13000, 1000);
-	CHECK(!limit.expired && charger_aod_next_ms(&limit, 13000, 1000) == 1000);
+	CHECK(!limit.expired && charger_aod_get_next_ms(&limit, 13000, 1000) == 1000);
 	/* Across the wrap of the clock. */
 	struct charger_aod wrapped = { 0 };
 	charger_aod_step(&wrapped, &on_cable, UINT32_MAX - 99, 1000);
 	charger_aod_step(&wrapped, &on_cable, 899, 1000);
-	CHECK(!wrapped.expired && charger_aod_next_ms(&wrapped, 899, 1000) == 1);
+	CHECK(!wrapped.expired && charger_aod_get_next_ms(&wrapped, 899, 1000) == 1);
 	charger_aod_step(&wrapped, &on_cable, 900, 1000);
 	CHECK(wrapped.expired);
 }
@@ -295,7 +296,7 @@ static void charger_no_limit(void)
 		uint32_t now = hour * 3600 * 1000;
 		charger_aod_step(&limit, &on_cable, now, UINT32_MAX);
 		CHECK(charger_screen(&limit, true, false) == SCREEN_AMBIENT);
-		CHECK(charger_aod_next_ms(&limit, now, UINT32_MAX) == UINT32_MAX);
+		CHECK(charger_aod_get_next_ms(&limit, now, UINT32_MAX) == UINT32_MAX);
 	}
 }
 
@@ -395,12 +396,12 @@ static enum key_action key_at(struct key_state *state, bool key, bool irq, bool 
 static void keys(void)
 {
 	struct key_state k = { 0 };
-	CHECK(power_policy_key_next_ms(&k) == UINT32_MAX);
+	CHECK(power_policy_key_get_next_ms(&k) == UINT32_MAX);
 	/* A press followed by a 60 s gap before release is not a long hold. */
 	CHECK(key_at(&k, true, true, true, 1000) == KEY_NONE);
-	CHECK(power_policy_key_next_ms(&k) == KEY_POLL_MS);
+	CHECK(power_policy_key_get_next_ms(&k) == KEY_POLL_MS);
 	CHECK(key_at(&k, false, false, true, 61000) == KEY_PRESS);
-	CHECK(power_policy_key_next_ms(&k) == UINT32_MAX);
+	CHECK(power_policy_key_get_next_ms(&k) == UINT32_MAX);
 	/* A release interrupt just after the release does not double-fire. */
 	CHECK(key_at(&k, false, true, false, 61000 + KEY_DEBOUNCE_MS - 1) == KEY_NONE);
 	/* An interrupt-only tap (too brief to sample down) still presses. */
@@ -410,7 +411,7 @@ static void keys(void)
 	CHECK(key_at(&k, true, false, true, 70000 + KEY_REBOOT_MS - 1) == KEY_NONE);
 	CHECK(key_at(&k, true, false, true, 70000 + KEY_REBOOT_MS) == KEY_NONE);
 	CHECK(key_at(&k, false, true, true, 70000 + KEY_REBOOT_MS + 50) == KEY_REBOOT);
-	CHECK(power_policy_key_next_ms(&k) == UINT32_MAX);
+	CHECK(power_policy_key_get_next_ms(&k) == UINT32_MAX);
 	/* Held almost 3 s, then released after a long gap: still a short press. */
 	CHECK(key_at(&k, true, true, true, 80000) == KEY_NONE);
 	CHECK(key_at(&k, true, false, true, 80000 + KEY_REBOOT_MS - 1) == KEY_NONE);

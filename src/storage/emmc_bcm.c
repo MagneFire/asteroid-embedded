@@ -315,7 +315,7 @@ void emmc_host_high_speed(void)
 	hc_wl(hc_rl(HC_CTRL) | CTRL_HISPD, HC_CTRL);
 }
 
-unsigned emmc_host_max_width(void)
+unsigned emmc_host_get_max_width(void)
 {
 	return 8;
 }

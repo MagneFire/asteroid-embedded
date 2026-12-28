@@ -26,7 +26,7 @@
 #define INT_SCNCMP    BIT(1)
 #define FIFO_COUNT(v) ((v) >> 20 & 0xff)
 
-uint32_t adc_battery_mv(void)
+uint32_t adc_measure_battery_mv(void)
 {
 	unsigned pad = board->battery_adc.pad, ch = board->battery_adc.channel;
 	if (!board->battery_adc.mv_full)

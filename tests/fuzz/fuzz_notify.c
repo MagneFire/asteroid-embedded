@@ -18,7 +18,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 		cut = size;
 	notify_feed(data + 1, (unsigned)(cut - 1));
 	notify_feed(data + cut, (unsigned)(size - cut));
-	for (unsigned i = 0; i < notify_count(); i++)
+	for (unsigned i = 0; i < notify_get_count(); i++)
 		(void)notify_get(i);
 	notify_snooze(1, 5000);
 	notify_tick(10000);

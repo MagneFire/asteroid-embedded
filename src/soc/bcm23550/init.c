@@ -153,5 +153,5 @@ void soc_board_init(void)
 	debug_uart_off();
 	unused_clocks_off();
 	bcmpmu_init();
-	log_printf("boot: %s\n", boot_reason());
+	log_printf("boot: %s\n", boot_get_reason());
 }

@@ -53,7 +53,7 @@ bool sns_is_active(void)
 	return ap_sensors;
 }
 
-uint8_t display_brightness(void)
+uint8_t display_get_brightness(void)
 {
 	return brightness;
 }
@@ -84,7 +84,7 @@ static uint16_t spot_counts(void)
 	return (uint16_t)((30 + n / 8) * spot_k);
 }
 
-struct device_state device_state(void)
+struct device_state device_get_state(void)
 {
 	return (struct device_state){ .awake = awake, .screen = DEVICE_SCREEN_ON };
 }
@@ -400,8 +400,8 @@ static bool near(float a, float b)
 static int32_t lux_at(const struct tsl258x_profile *p, const struct tsl258x_cal *c, uint16_t c0,
 		      uint16_t c1, const uint8_t rgb[3], uint8_t level)
 {
-	return tsl258x_lux(p, c, TSL258X_GAIN_111X, c0, c1, tsl258x_screen_counts(p, c, rgb, level),
-			   level);
+	return tsl258x_calc_lux(p, c, TSL258X_GAIN_111X, c0, c1,
+				tsl258x_calc_screen_counts(p, c, rgb, level), level);
 }
 
 static void formula_test(void)
@@ -441,7 +441,8 @@ static void formula_test(void)
 
 	/* Sol's example: 46 mm, (120, 90, 40) at level 80 is 43.525 counts;
 	 * channel 1 picks the lux per count. */
-	CHECK(near(tsl258x_screen_counts(p46, &c, (const uint8_t[]){ 120, 90, 40 }, 80), 43.525f));
+	CHECK(near(tsl258x_calc_screen_counts(p46, &c, (const uint8_t[]){ 120, 90, 40 }, 80),
+		   43.525f));
 	CHECK(lux_at(p46, &c, 6000, 700, (const uint8_t[]){ 120, 90, 40 }, 80) == 1998);
 	CHECK(lux_at(p46, &c, 6000, 1500, (const uint8_t[]){ 120, 90, 40 }, 80) == 1068);
 	/* The same with the vendor's default calibration. */
@@ -449,8 +450,8 @@ static void formula_test(void)
 
 	/* A black screen adds nothing at any level; up to 1000 counts the
 	 * first lux per count, 0.3355 and 0.2559. */
-	CHECK(tsl258x_screen_counts(p46, &c, black, 255) == 0 &&
-	      tsl258x_screen_counts(p41, &c, black, 255) == 0);
+	CHECK(tsl258x_calc_screen_counts(p46, &c, black, 255) == 0 &&
+	      tsl258x_calc_screen_counts(p41, &c, black, 255) == 0);
 	CHECK(lux_at(p46, &c, 0, 0, black, 0) == 0);
 	CHECK(lux_at(p46, &c, 90, 9, black, 0) == 30);
 	CHECK(lux_at(p46, &c, 1000, 0, black, 0) == 335);
@@ -471,34 +472,34 @@ static void formula_test(void)
 
 	/* White at full brightness on the 46 mm watch: 1047 counts, and
 	 * what is left of 2000 is dim light. */
-	CHECK(near(tsl258x_screen_counts(p46, &c, white_rgb, 255), 1047.010f));
-	CHECK(near(tsl258x_screen_counts(p46, &c, white_rgb, 80), 328.474f));
+	CHECK(near(tsl258x_calc_screen_counts(p46, &c, white_rgb, 255), 1047.010f));
+	CHECK(near(tsl258x_calc_screen_counts(p46, &c, white_rgb, 80), 328.474f));
 	CHECK(lux_at(p46, &c, 2000, 100, white_rgb, 255) == 319);
 	CHECK(lux_at(p46, &c, 3000, 1000, white_rgb, 255) == 246);
-	CHECK(near(tsl258x_screen_counts(p46, &c, red, 255), 248.888f));
-	CHECK(near(tsl258x_screen_counts(p46, &c, green, 30), 85.152f));
-	CHECK(near(tsl258x_screen_counts(p46, &c, blue, 80), 52.047f));
+	CHECK(near(tsl258x_calc_screen_counts(p46, &c, red, 255), 248.888f));
+	CHECK(near(tsl258x_calc_screen_counts(p46, &c, green, 30), 85.152f));
+	CHECK(near(tsl258x_calc_screen_counts(p46, &c, blue, 80), 52.047f));
 	CHECK(lux_at(p46, &c, 800, 80, green, 128) == 146);
 
 	/* The 41 mm watch's own curves for red and green, either side of
 	 * level 60, and blue lit even at level 0. */
-	CHECK(near(tsl258x_screen_counts(p41, &c, red, 80), 126.251f));
-	CHECK(near(tsl258x_screen_counts(p41, &c, red, 30), 72.629f));
-	CHECK(near(tsl258x_screen_counts(p41, &c, red, 59), 102.736f));
-	CHECK(near(tsl258x_screen_counts(p41, &c, red, 60), 107.539f));
-	CHECK(near(tsl258x_screen_counts(p41, &c, white_rgb, 255), 1063.783f));
-	CHECK(near(tsl258x_screen_counts(p41, &c, green, 0), 0));
-	CHECK(near(tsl258x_screen_counts(p41, &c, blue, 0), 9.813f));
+	CHECK(near(tsl258x_calc_screen_counts(p41, &c, red, 80), 126.251f));
+	CHECK(near(tsl258x_calc_screen_counts(p41, &c, red, 30), 72.629f));
+	CHECK(near(tsl258x_calc_screen_counts(p41, &c, red, 59), 102.736f));
+	CHECK(near(tsl258x_calc_screen_counts(p41, &c, red, 60), 107.539f));
+	CHECK(near(tsl258x_calc_screen_counts(p41, &c, white_rgb, 255), 1063.783f));
+	CHECK(near(tsl258x_calc_screen_counts(p41, &c, green, 0), 0));
+	CHECK(near(tsl258x_calc_screen_counts(p41, &c, blue, 0), 9.813f));
 	CHECK(lux_at(p41, &c, 3000, 200, red, 80) == 735);
 	CHECK(lux_at(p41, &c, 3000, 200, red, 30) == 748);
 	CHECK(lux_at(p41, &c, 800, 80, (const uint8_t[]){ 40, 200, 90 }, 128) == 118);
 
 	/* At 1x the counts are 111 times as many; only a count full at its
 	 * own gain skips the ratio. */
-	CHECK(tsl258x_lux(p46, &c, TSL258X_GAIN_1X, 300, 30, 0, 0) == 11172);
-	CHECK(tsl258x_lux(p41, &c, TSL258X_GAIN_1X, 300, 30, 0, 0) == 8519);
-	CHECK(tsl258x_lux(p46, &c, TSL258X_GAIN_1X, 30000, 15000, 0, 0) == 420642);
-	CHECK(tsl258x_lux(p46, &c, TSL258X_GAIN_1X, 40000, 20000, 0, 0) == 1489730);
+	CHECK(tsl258x_calc_lux(p46, &c, TSL258X_GAIN_1X, 300, 30, 0, 0) == 11172);
+	CHECK(tsl258x_calc_lux(p41, &c, TSL258X_GAIN_1X, 300, 30, 0, 0) == 8519);
+	CHECK(tsl258x_calc_lux(p46, &c, TSL258X_GAIN_1X, 30000, 15000, 0, 0) == 420642);
+	CHECK(tsl258x_calc_lux(p46, &c, TSL258X_GAIN_1X, 40000, 20000, 0, 0) == 1489730);
 	CHECK(lux_at(p46, &c, 37886, 20000, black, 0) == 12711);
 	CHECK(lux_at(p46, &c, 37885, 20000, black, 0) == 4785);
 

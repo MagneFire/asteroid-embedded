@@ -12,7 +12,7 @@
 #define CLOCK_SLACK_MS 2000
 #define CATCH_UP_MAX   (25 * 3600 * 1000)
 
-uint32_t idle_blocked(const struct idle_state *state, bool sleep)
+uint32_t idle_calc_blocked(const struct idle_state *state, bool sleep)
 {
 	uint32_t mask = 0;
 	mask |= state->core1 & CORE_ON ? BIT_(BLOCK_CORE1) : 0;
@@ -56,7 +56,7 @@ void idle_block_names(uint32_t blocked, char *buf, size_t size)
 }
 
 /* The chip's second may be about to turn, so one is kept in hand. */
-uint32_t sleep_secs(uint32_t next_ms)
+uint32_t sleep_calc_secs(uint32_t next_ms)
 {
 	uint32_t secs = next_ms / 1000;
 	return secs > 2 ? secs - 1 : 1;
@@ -74,7 +74,7 @@ void sleep_anchor(struct sleep_clock *anchor, uint32_t now_secs, uint32_t now_ms
 		*anchor = (struct sleep_clock){ true, now_secs, now_ms };
 }
 
-uint32_t sleep_catch_up(const struct sleep_clock *anchor, uint32_t now_secs, uint32_t now_ms)
+uint32_t sleep_calc_catch_up(const struct sleep_clock *anchor, uint32_t now_secs, uint32_t now_ms)
 {
 	int32_t lag = behind(anchor, now_secs, now_ms);
 	return anchor->set && lag > 0 && lag <= CATCH_UP_MAX ? (uint32_t)lag : 0;

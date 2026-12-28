@@ -54,7 +54,7 @@ bool swd_is_wanted(void)
 	return debugger;
 }
 
-uint32_t link_next_ms(void)
+uint32_t link_get_next_ms(void)
 {
 	return UINT32_MAX;
 }

@@ -157,7 +157,7 @@ void pad_set(const struct board_mcu_pad *pad);
 void periph_power(uint32_t bits, bool on);
 /* The flash's read wait states (init.c). */
 void flash_wait(uint32_t wait_states);
-uint32_t flash_wait_now(void);
+uint32_t flash_read_wait(void);
 /* The core's clock: CORE_HZ, twice that in a burst (burst.c). */
 extern uint32_t cpu_hz;
 /* Brings the next tick forward to within ms, never later. */
@@ -198,7 +198,7 @@ void iom_stop(unsigned bus);
 void ios_init(void (*fn)(uint32_t status));
 void ios_read(unsigned off, uint8_t *buf, unsigned len);
 void ios_stage(const uint8_t *direct, unsigned direct_len, const uint8_t *fifo, unsigned fifo_len);
-uint32_t ios_interrupts(void);
+uint32_t ios_get_interrupts(void);
 bool ios_is_host_up(void);
 
 /* Internal flash through the boot ROM's helpers, inside the store's
@@ -208,19 +208,19 @@ int flash_program(uint32_t addr, const uint32_t *words, uint32_t count);
 
 /* The size is 0 for an unknown chip. */
 void nor_init(void);
-uint32_t nor_size(void);
+uint32_t nor_get_size(void);
 int nor_read(uint32_t off, void *buf, uint32_t len) __attribute__((warn_unused_result));
 int nor_erase(uint32_t off, uint32_t len) __attribute__((warn_unused_result));
 int nor_write(uint32_t off, const void *buf, uint32_t len) __attribute__((warn_unused_result));
 
 /* The battery's voltage from the ADC, in mV, or 0 without a reading. */
-uint32_t adc_battery_mv(void);
+uint32_t adc_measure_battery_mv(void);
 /* The charge the application processor's gauge reports. */
 void battery_from_ap(unsigned percent);
 /* RSTGEN's status bits at the start. */
-uint32_t reset_status(void);
+uint32_t reset_get_status(void);
 /* Where the wall clock came from: kept across a reset, set, or not set. */
-const char *rtc_origin(void);
+const char *rtc_get_origin(void);
 /* The application processor's time, which gives way to any other. */
 void rtc_write_from_ap(uint32_t secs);
 /* Whether the AP set the clock last, also before a warm reset. */

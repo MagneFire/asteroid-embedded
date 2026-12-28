@@ -29,10 +29,11 @@ void usb_retry_soon(void)
 }
 
 /* Keys typed into the console over SWD wait for the next pass. */
-uint32_t usb_next_ms(void)
+uint32_t usb_get_next_ms(void)
 {
-	return swd_is_wanted() && (device_state().awake || swdbox_is_busy()) ? 1 :
-									       companion_next_ms();
+	return swd_is_wanted() && (device_get_state().awake || swdbox_is_busy()) ?
+		       1 :
+		       companion_get_next_ms();
 }
 
 bool dcd_is_stuck(void)
@@ -72,17 +73,17 @@ void usb_stall_poll(void)
 
 bool usb_is_busy(void)
 {
-	return companion_next_ms() == 0;
+	return companion_get_next_ms() == 0;
 }
 
 bool store_is_quiet(void)
 {
-	return companion_store_wait_ms() == 0;
+	return companion_get_store_wait_ms() == 0;
 }
 
-uint32_t store_quiet_wait_ms(void)
+uint32_t store_get_quiet_wait_ms(void)
 {
-	return companion_store_wait_ms();
+	return companion_get_store_wait_ms();
 }
 
 void usb_stats(uint32_t *rx, uint32_t *tx)

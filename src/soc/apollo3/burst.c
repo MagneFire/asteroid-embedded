@@ -147,7 +147,7 @@ void burst_draw_end(bool fast, uint32_t draw_us)
 	log_printf(
 		"cache: draw %lu us at %u MHz, flash wait %lu, cache %08lx: instructions %lu %lu %lu %lu, "
 		"data %lu %lu %lu %lu\n",
-		draw_us, fast ? 96 : 48, flash_wait_now(), readl(CACHECTRL_CACHECFG), i[0], i[1],
+		draw_us, fast ? 96 : 48, flash_read_wait(), readl(CACHECTRL_CACHECFG), i[0], i[1],
 		i[2], i[3], d[0], d[1], d[2], d[3]);
 }
 
@@ -177,7 +177,7 @@ void cache_command(const char *args, say_fn say)
 			return;
 		}
 		flash_wait(n);
-		say("cache: flash wait %lu\n", flash_wait_now());
+		say("cache: flash wait %lu\n", flash_read_wait());
 		return;
 	}
 	if (*args) {
@@ -187,5 +187,5 @@ void cache_command(const char *args, say_fn say)
 	watch = true;
 	ui_mark_dirty(0, 0, board->panel.width, board->panel.height);
 	say("cache: flash wait %lu, cache %08lx; counting the next draw, see the log\n",
-	    flash_wait_now(), readl(CACHECTRL_CACHECFG));
+	    flash_read_wait(), readl(CACHECTRL_CACHECFG));
 }

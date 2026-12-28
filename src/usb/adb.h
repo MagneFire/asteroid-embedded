@@ -27,14 +27,14 @@ struct adb_transport {
 
 void adb_init(const struct adb_transport *transport, const char *banner_props);
 void adb_rx(const void *buf, uint32_t len);
-uint32_t adb_rx_expected(void);
+uint32_t adb_get_rx_expected(void);
 /* Drops a partly received message, keeping the streams. */
 void adb_rx_resync(void);
 /* A finished bulk-OUT transfer of queued bytes: len arrived, ok unless
  * it failed. Anything but the size asked for means the framing is lost;
  * a full header in it is still taken. */
 void adb_rx_xfer(const void *buf, uint32_t queued, uint32_t len, bool ok);
-int adb_rx_state(char *buf, size_t size);
+int adb_get_rx_state(char *buf, size_t size);
 void adb_poll(void);
 bool adb_is_online(void);
 bool adb_has_pending(void);
@@ -50,8 +50,8 @@ struct adb_file {
 struct adb_file *adb_fs_find(const char *name);
 /* Fails for a pinned file of that name, or one a push is writing. */
 struct adb_file *adb_fs_create(const char *name, uint32_t mode);
-struct adb_file *adb_fs_entry(unsigned i);
-unsigned adb_fs_slots(void);
+struct adb_file *adb_fs_get_entry(unsigned i);
+unsigned adb_fs_get_slot_count(void);
 /* Does nothing to a pinned file. */
 void adb_fs_remove(struct adb_file *file);
 /* By name, with or without its leading slash, for the console: NULL

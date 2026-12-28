@@ -14,7 +14,7 @@ struct sgx_info {
 /* Powers the GPU and starts its microkernel, which is read from the
  * watch's system partition the first time. A failure leaves the GPU off,
  * and the start after it builds everything again: the image here, and
- * the scene of sgx_draw.c, which sgx_generation tells. A stop keeps
+ * the scene of sgx_draw.c, which sgx_get_generation tells. A stop keeps
  * both; when it fails the GPU is halted as after any failure. */
 bool sgx_start(void);
 bool sgx_stop(void);
@@ -24,7 +24,7 @@ void sgx_halt(void);
 bool sgx_is_running(void);
 /* Since the last failure, until a start works again. */
 bool sgx_has_failed(void);
-uint32_t sgx_generation(void);
+uint32_t sgx_get_generation(void);
 bool sgx_query(struct sgx_info *info);
 /* The microkernel's trace of its last steps, for the log. */
 void sgx_log_state(void);
@@ -33,7 +33,7 @@ void sgx_log_state(void);
  * command for a render context, with the cache-control bits of
  * SGX_CACHE_INVAL_* it needs. */
 struct sgx_mem;
-struct sgx_mem *sgx_memory(void);
+struct sgx_mem *sgx_get_memory(void);
 bool sgx_submit_ta(uint32_t context, uint32_t cache);
 /* Sleeps until the GPU's next interrupt, or any other, unless one came
  * since the last call. */

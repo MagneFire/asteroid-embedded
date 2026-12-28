@@ -199,22 +199,22 @@ void display_set_idle_hook(void (*fn)(void))
 	idle_hook = fn;
 }
 
-uint32_t display_timeouts(void)
+uint32_t display_get_timeouts(void)
 {
 	return timeouts;
 }
 
-uint32_t display_frames(void)
+uint32_t display_get_frames(void)
 {
 	return frames;
 }
 
-uint32_t display_waits(void)
+uint32_t display_get_waits(void)
 {
 	return waits;
 }
 
-uint32_t *display_backbuffer(void)
+uint32_t *display_get_backbuffer(void)
 {
 	return fb.buf[fb.back];
 }
@@ -254,19 +254,20 @@ static int mtp_key(bool on)
 
 static bool brightness_sent(void)
 {
-	return s6e63j0x03_gamma(level) == gamma_sent && s6e63j0x03_white(level, rev) == white;
+	return s6e63j0x03_get_gamma(level) == gamma_sent &&
+	       s6e63j0x03_get_white(level, rev) == white;
 }
 
 static int brightness_apply(void)
 {
 	int ret = 0;
-	uint8_t w = s6e63j0x03_white(level, rev);
+	uint8_t w = s6e63j0x03_get_white(level, rev);
 	if (w != white) {
 		ret |= command(DCS_BRIGHTNESS, &w, 1);
 		ret |= command(DCS_CONTROL, (const uint8_t[]){ 0x20 }, 1);
 		white = w;
 	}
-	const uint8_t *g = s6e63j0x03_gamma(level);
+	const uint8_t *g = s6e63j0x03_get_gamma(level);
 	ret |= mtp_key(true);
 	ret |= dsim_write(g, S6E63J0X03_GAMMA_LEN);
 	ret |= mtp_key(false);
@@ -339,7 +340,7 @@ static void te_missed(void)
 static void nap(void)
 {
 	uint32_t flags = irq_save();
-	if (!in_irq() && timer_left_ms() <= 1 && (armed || edge_due || (kicked && !done())))
+	if (!in_irq() && timer_get_left_ms() <= 1 && (armed || edge_due || (kicked && !done())))
 		wfi();
 	irq_restore(flags);
 }
@@ -509,7 +510,7 @@ static void clocks(bool on)
 		return;
 	}
 	uint32_t src = SRC_FIMD0_LCD_BLK | SRC_MIPI0_XUSBXTI, d = 1;
-	sclk_hz = cmu_mpll_hz() / MPLL_LCD_BLK_DIV;
+	sclk_hz = cmu_read_mpll_hz() / MPLL_LCD_BLK_DIV;
 	if (sclk_hz < VCLK_HZ) {
 		src = SRC_FIMD0_XUSBXTI | SRC_MIPI0_XUSBXTI;
 		sclk_hz = XUSBXTI_HZ;
@@ -603,7 +604,7 @@ static void gamma_calibrate(void)
 		return;
 	switch (s6e63j0x03_load(mtp_key, dsim_read, mtp)) {
 	case S6E63J0X03_CAL_OK:
-		hex_points(s6e63j0x03_gamma(255) + 1, hex);
+		hex_points(s6e63j0x03_get_gamma(255) + 1, hex);
 		log_printf("display: gamma from calibration, 300 cd %s\n", hex);
 		break;
 	case S6E63J0X03_CAL_BAD:
@@ -879,7 +880,7 @@ bool display_is_showing(void)
 	return powered && !panel_asleep;
 }
 
-uint8_t display_brightness(void)
+uint8_t display_get_brightness(void)
 {
 	return level;
 }

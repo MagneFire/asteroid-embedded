@@ -3,8 +3,8 @@
  * and says when the watch should wake for one; clockapps_event takes
  * the UI events they own; clockapps_refresh pushes their state to the
  * UI while the watch is awake; clockapps_on_sleep snoozes an alarm the
- * watch sleeps through; clockapps_next_ms says how long the watch may
- * sleep before one is due, clockapps_awake_next_ms how long the watch
+ * watch sleeps through; clockapps_get_next_ms says how long the watch may
+ * sleep before one is due, clockapps_get_awake_next_ms how long the watch
  * may wait awake before one shows a change. */
 #ifndef CLOCKAPPS_H
 #define CLOCKAPPS_H
@@ -19,10 +19,10 @@ bool clockapps_event(const struct ui_event *event, uint32_t now);
 bool clockapps_tick(uint32_t now);
 void clockapps_refresh(uint32_t now);
 void clockapps_on_sleep(void);
-uint32_t clockapps_next_ms(uint32_t now);
-uint32_t clockapps_awake_next_ms(uint32_t now);
+uint32_t clockapps_get_next_ms(uint32_t now);
+uint32_t clockapps_get_awake_next_ms(uint32_t now);
 bool clockapps_is_ringing(void);
-uint32_t clockapps_stopwatch_ms(uint32_t now);
-uint32_t clockapps_timer_ms(uint32_t now, uint32_t *set_ms);
+uint32_t clockapps_get_stopwatch_ms(uint32_t now);
+uint32_t clockapps_get_timer_ms(uint32_t now, uint32_t *set_ms);
 void clockapps_show_alarms(void);
 #endif

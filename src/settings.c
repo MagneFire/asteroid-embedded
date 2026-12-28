@@ -49,7 +49,7 @@ static bool loaded, failed;
 static uint32_t dirty, last_set, failed_t;
 _Static_assert(SETTINGS <= 32, "dirty mask too small");
 
-const char *setting_name(enum setting s)
+const char *setting_get_name(enum setting s)
 {
 	return table[s].key;
 }

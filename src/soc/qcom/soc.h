@@ -182,18 +182,18 @@
 
 #ifndef __ASSEMBLER__
 void cpu_resume(void);
-uint64_t timer_deadline(void);
+uint64_t timer_read_deadline(void);
 extern uint32_t suspend_handoff_lock;
 uint32_t gic_cpu_save(void);
 void gic_cpu_restore(uint32_t ppis);
 void spmi_init(void);
-uint32_t spmi_version(void);
+uint32_t spmi_get_version(void);
 int spmi_read(uint32_t addr, uint8_t *buf, unsigned len);
 int spmi_write(uint32_t addr, const uint8_t *buf, unsigned len);
-int spmi_apid(uint32_t sid, uint32_t periph);
+int spmi_find_apid(uint32_t sid, uint32_t periph);
 void spmi_irq_enable(int apid);
 void spmi_irq_disable(int apid);
-uint32_t spmi_irq_status(int apid);
+uint32_t spmi_read_irq_status(int apid);
 void spmi_irq_clear(int apid, uint32_t bits);
 void pmic_init(void);
 
@@ -210,10 +210,10 @@ bool pmic_is_pm660(void);
 bool pmic_is_known(void);
 /* Adds what the bootloader says to the PMIC's boot reason. */
 void boot_reason_add(const char *text);
-uint32_t pmic_battery_mv(void);
-int pmic_vadc_raw(uint8_t chan, uint8_t settle);
-int pmic_iadc_gain(void);
-const char *pmic_charger_status(void);
+uint32_t pmic_measure_battery_mv(void);
+int pmic_measure_vadc_raw(uint8_t chan, uint8_t settle);
+int pmic_measure_iadc_gain(void);
+const char *pmic_read_charger_status(void);
 bool pmic_is_charging(void);
 
 enum {
@@ -222,8 +222,8 @@ enum {
 	BAT_FULL
 };
 
-int pmic_battery_status(void);
-int32_t pmic_battery_ua(void);
+int pmic_read_battery_status(void);
+int32_t pmic_measure_battery_ua(void);
 int32_t pmic_take_battery_avg_ua(void) __attribute__((warn_unused_result));
 void pmic_iadc_trim(void);
 void pm660_gauge_command(const char *args, say_fn say);
@@ -236,13 +236,13 @@ void pmic_charger_inhibit(bool on);
 /* The charge voltage and current in place of the board's, 0 for its own. */
 void pmic_charger_limits(uint16_t vdd_mv, uint16_t ibat_ma);
 /* The battery thermistor in tenths of a degree; false if unread. */
-bool pmic_battery_temp(int *decidegrees);
+bool pmic_measure_battery_temp(int *decidegrees);
 #define RPM_LDOA 0x616f646cu
 #define RPM_SMPA 0x61706d73u
 #define RPM_VSA  0x00617376u
 bool rpm_init(void);
-uint32_t smem_hw_platform(void);
-uint32_t smem_hw_subtype(void);
+uint32_t smem_read_hw_platform(void);
+uint32_t smem_read_hw_subtype(void);
 int rpm_request(uint32_t type, uint32_t id, const uint32_t *kvp, unsigned nkvp);
 int rpm_regulator_enable(uint32_t type, uint32_t regulator);
 int rpm_regulator_disable(uint32_t type, uint32_t regulator);

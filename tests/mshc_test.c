@@ -23,7 +23,7 @@ uint32_t time_us(void)
 	return now += 10;
 }
 
-uint32_t cmu_mpll_pre_hz(void)
+uint32_t cmu_read_mpll_pre_hz(void)
 {
 	return 400000000u;
 }

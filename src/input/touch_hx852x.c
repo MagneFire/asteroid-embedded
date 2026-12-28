@@ -482,5 +482,5 @@ const struct touch_driver touch_hx852x = {
 	.stats = hx852x_stats,
 	.suspend = hx852x_suspend,
 	.resume = hx852x_resume,
-	.next_ms = hx852x_next_ms,
+	.get_next_ms = hx852x_next_ms,
 };

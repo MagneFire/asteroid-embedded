@@ -5,7 +5,7 @@ uint32_t ltr308_count(const uint8_t b[3])
 	return (uint32_t)(b[0] | b[1] << 8 | (b[2] & 0x0f) << 16);
 }
 
-int32_t ltr308_lux(uint32_t count, uint16_t k)
+int32_t ltr308_calc_lux(uint32_t count, uint16_t k)
 {
 	if (!k)
 		return -1;

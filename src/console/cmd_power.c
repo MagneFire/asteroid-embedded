@@ -76,14 +76,14 @@ static void cmd_rotate(const char *args)
 		}
 		rotation_hold(any ? -1 : (int)a, time_ms());
 	}
-	console_say("rotation %d\n", rotation_angle());
+	console_say("rotation %d\n", rotation_get_angle());
 }
 
 static void cmd_set(const char *args)
 {
 	bool found = false;
 	for (unsigned i = 0; i < SETTINGS; i++) {
-		const char *name = setting_name((enum setting)i), *p = args;
+		const char *name = setting_get_name((enum setting)i), *p = args;
 		uint32_t v;
 		if (*args && !console_parse_word(&p, name))
 			continue;

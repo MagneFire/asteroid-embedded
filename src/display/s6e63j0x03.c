@@ -176,12 +176,12 @@ static unsigned step(uint8_t level)
 	return percent <= 20 ? 0 : percent <= 40 ? 1 : percent <= 60 ? 2 : percent <= 80 ? 3 : 4;
 }
 
-const uint8_t *s6e63j0x03_gamma(uint8_t level)
+const uint8_t *s6e63j0x03_get_gamma(uint8_t level)
 {
 	return calibrated ? cal[step(level)] : gamma[step(level)];
 }
 
-uint8_t s6e63j0x03_white(uint8_t level, uint8_t rev)
+uint8_t s6e63j0x03_get_white(uint8_t level, uint8_t rev)
 {
 	return rev >= S6E63J0X03_REV_DIMMED && step(level) == 0 ? 0x26 : 0xff;
 }

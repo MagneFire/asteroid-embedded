@@ -14,7 +14,7 @@ static uint32_t fake_ta_sectors = 1024;
 static bool fake_ta_present = true;
 static unsigned tail_reads;
 
-const struct emmc_info *emmc_card(void)
+const struct emmc_info *emmc_get_card(void)
 {
 	return &fake_card;
 }
@@ -26,7 +26,7 @@ int emmc_init(bool fast)
 	return 0;
 }
 
-unsigned emmc_part_count(void)
+unsigned emmc_part_get_count(void)
 {
 	return fake_ta_present ? 1u : 0u;
 }

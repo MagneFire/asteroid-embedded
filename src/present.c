@@ -39,17 +39,17 @@ void present_init(const struct app_caps *caps)
 
 void present_calc(void)
 {
-	ui_set_calc(calc_shown(), strlen(calc_shown()), calc_length());
+	ui_set_calc(calc_get_shown(), strlen(calc_get_shown()), calc_get_length());
 }
 
 void present_game(void)
 {
-	ui_set_game(game_tiles(), game_score(), game_best(), game_is_over());
+	ui_set_game(game_get_tiles(), game_get_score(), game_get_best(), game_is_over());
 }
 
 static unsigned agenda_rows(struct ui_agenda *out, uint32_t date)
 {
-	unsigned first, n = agenda_day(2000 + (date >> 9), date >> 5 & 15, date & 31, &first);
+	unsigned first, n = agenda_find_day(2000 + (date >> 9), date >> 5 & 15, date & 31, &first);
 	for (unsigned i = 0; i < n; i++) {
 		const struct agenda_event *e = agenda_get(first + i);
 		out[i] = (struct ui_agenda){ (int16_t)(first + i), e->start, e->end, "" };
@@ -70,7 +70,7 @@ void present_agenda(void)
 {
 	_Static_assert(AGENDA_TITLE == UI_AGENDA_TITLE, "agenda title");
 	struct ui_agenda rows[AGENDA_EVENTS];
-	agenda_seen = agenda_serial();
+	agenda_seen = agenda_get_serial();
 	if (!have_ui)
 		return;
 	ui_set_agenda(rows, agenda_rows(rows, agenda_date));
@@ -89,10 +89,11 @@ void present_activity(void)
 {
 	uint32_t days[7];
 	for (unsigned i = 0; i < ARRAY_SIZE(days); i++)
-		days[i] = have_hub ? steps_day(ARRAY_SIZE(days) - 1 - i) : 0;
-	struct activity today = have_hub ? steps_activity_today() : (struct activity){ 0 };
+		days[i] = have_hub ? steps_get_day(ARRAY_SIZE(days) - 1 - i) : 0;
+	struct activity today = have_hub ? steps_get_activity_today() : (struct activity){ 0 };
 	ui_set_activity(days[6], setting_get(SETTING_STEP_GOAL) * STEP_GOAL_UNIT, today.distance_m,
-			today.kcal, have_hub ? steps_floors_today() : 0, days, ARRAY_SIZE(days));
+			today.kcal, have_hub ? steps_get_floors_today() : 0, days,
+			ARRAY_SIZE(days));
 }
 
 void present_workout(void)
@@ -100,8 +101,10 @@ void present_workout(void)
 	struct workout none = { 0 }, now;
 	bool running = workout_is_running();
 	if (running)
-		now = workout_now(rtc_read());
-	const struct workout *w = running ? &now : workout_past(0) ? workout_past(0) : &none;
+		now = workout_get_now(rtc_read());
+	const struct workout *w = running             ? &now :
+				  workout_get_past(0) ? workout_get_past(0) :
+							&none;
 	ui_set_workout(running, w->start, w->seconds, w->steps, w->distance_m, w->kcal, w->avg_bpm,
 		       w->max_bpm);
 	hub_workout(running, w->seconds, w->distance_m, w->kcal);
@@ -229,21 +232,21 @@ void present_media(void)
 /* A pairing code, a new notification or new media details. */
 void present_events(uint32_t now)
 {
-	if (bt_passkey() != passkey) {
-		passkey = bt_passkey();
+	if (bt_get_passkey() != passkey) {
+		passkey = bt_get_passkey();
 		if (have_ui)
 			ui_set_passkey(passkey);
 		if (passkey >= 0 && !power_is_awake())
 			power_wake("pairing");
 		power_activity(now);
 	}
-	if (notify_serial() != notify_seen) {
-		notify_seen = notify_serial();
-		unsigned n = notify_count();
+	if (notify_get_serial() != notify_seen) {
+		notify_seen = notify_get_serial();
+		unsigned n = notify_get_count();
 		if (have_ui)
 			stack_set_pending(n > 0);
 		const struct notification *top = n ? notify_get(n - 1) : NULL;
-		bool quiet = power_off_wrist_state() >= OFF_WRIST_IDLE || power_is_cinema_on();
+		bool quiet = power_off_wrist_get_state() >= OFF_WRIST_IDLE || power_is_cinema_on();
 		/* Quiet, nothing buzzes for a notification, so nothing cuts
 		 * short an alarm's or a timer's buzz either. */
 		if ((top ? top->seq : 0) != shown_seq && have_haptics && !quiet)
@@ -266,15 +269,15 @@ void present_events(uint32_t now)
 		}
 		shown_seq = top ? top->seq : 0;
 	}
-	if (agenda_serial() != agenda_seen)
+	if (agenda_get_serial() != agenda_seen)
 		present_agenda();
 	present_media();
 }
 
 void present_weather(void)
 {
-	if (have_ui && weather_serial() != weather_seen) {
-		weather_seen = weather_serial();
+	if (have_ui && weather_get_serial() != weather_seen) {
+		weather_seen = weather_get_serial();
 		show_weather();
 	}
 }
@@ -297,8 +300,8 @@ void present_clock(uint32_t now)
 		if (agenda_today && ((c.year - 2000) << 9 | c.month << 5 | c.day) != agenda_today)
 			present_agenda();
 		bool charging = batt_is_charging();
-		ui_set_battery(batt_percent(), charging);
-		if (power_policy_low_battery(&low_warned, batt_percent(), charging))
+		ui_set_battery(batt_get_percent(), charging);
+		if (power_policy_low_battery(&low_warned, batt_get_percent(), charging))
 			ui_show_low_battery();
 		else if (charging)
 			ui_hide_low_battery();
@@ -325,7 +328,7 @@ void present_clock_soon(void)
 	last_clock = 0;
 }
 
-uint32_t present_clock_next_ms(uint32_t now)
+uint32_t present_clock_get_next_ms(uint32_t now)
 {
 	if (!have_ui)
 		return UINT32_MAX;

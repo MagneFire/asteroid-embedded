@@ -609,7 +609,7 @@ static void subs_side(uint32_t now)
 static bool send_battery(uint32_t now)
 {
 	uint8_t body[16];
-	uint32_t p = batt_percent();
+	uint32_t p = batt_get_percent();
 	if (!send_framework(PROTO_BATTERY, body, proto_battery_put(body, sizeof body, p)))
 		return false;
 	battery_sent = (int)p;
@@ -623,7 +623,7 @@ static void battery_side(uint32_t now)
 {
 	if (hello != H_READY || q_n == QUEUE)
 		return;
-	if (battery_sent != (int)batt_percent() || now - battery_t >= BATTERY_MS)
+	if (battery_sent != (int)batt_get_percent() || now - battery_t >= BATTERY_MS)
 		send_battery(now);
 }
 
@@ -1032,9 +1032,9 @@ const struct hub_driver hub_snshub = {
 	.init = snshub_init,
 	.poll = snshub_poll,
 	.set_time = snshub_set_time,
-	.steps = snshub_steps,
+	.get_steps = snshub_steps,
 	.heart_rate_set_enabled = snshub_heart_rate_set_enabled,
-	.heart_rate = snshub_heart_rate,
+	.get_heart_rate = snshub_heart_rate,
 	.take_tilt = snshub_tilted,
 	.tilt_set_enabled = snshub_tilt_set_enabled,
 	.accel_set_enabled = snshub_accel_set_enabled,
@@ -1042,7 +1042,7 @@ const struct hub_driver hub_snshub = {
 	.can_power_collapse = snshub_can_power_collapse,
 	.status = snshub_status,
 	.compass_set_enabled = snshub_compass_set_enabled,
-	.heading = snshub_heading,
+	.get_heading = snshub_heading,
 	.pressure_start = snshub_pressure_start,
 	.take_pressure = snshub_pressure,
 	.device_changed = snshub_device_changed,

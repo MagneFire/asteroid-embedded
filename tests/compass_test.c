@@ -219,7 +219,8 @@ static void report(const char *name, const struct run *r)
 {
 	if (verbose)
 		printf("%-28s accuracy %d, first at 1: %d ms, 2: %d ms, 3: %d ms, %u directions\n",
-		       name, r->status, r->first[1], r->first[2], r->first[3], compass_bins(&c));
+		       name, r->status, r->first[1], r->first[2], r->first[3],
+		       compass_count_bins(&c));
 }
 
 static struct run go(const char *name, path_fn path, const double offset[3], double seconds)

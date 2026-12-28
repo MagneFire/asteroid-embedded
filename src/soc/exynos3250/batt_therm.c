@@ -18,7 +18,7 @@ static const struct {
 
 #define NTC_N (sizeof ntc / sizeof ntc[0])
 
-uint32_t batt_therm_mean(const uint16_t v[BATT_THERM_SAMPLES])
+uint32_t batt_therm_calc_mean(const uint16_t v[BATT_THERM_SAMPLES])
 {
 	uint32_t lo = v[0], hi = v[0], sum = 0;
 	for (unsigned i = 0; i < BATT_THERM_SAMPLES; i++) {
@@ -29,7 +29,7 @@ uint32_t batt_therm_mean(const uint16_t v[BATT_THERM_SAMPLES])
 	return (sum - lo - hi) / (BATT_THERM_SAMPLES - 2);
 }
 
-int batt_therm_decidegrees(uint32_t adc)
+int batt_therm_calc_decidegrees(uint32_t adc)
 {
 	if (adc <= ntc[0].adc)
 		return ntc[0].temp;

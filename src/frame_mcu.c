@@ -70,17 +70,17 @@ void frame_draw(uint32_t now)
 		ui_tick();
 		uint32_t t0 = time_us();
 		bool modal = ui_is_modal();
-		struct backdrop b = { .screen = stack_screen(),
+		struct backdrop b = { .screen = stack_get_screen(),
 				      .modal = modal,
 				      .popup = modal && ui_has_popup(),
-				      .edges = stack_edges(),
+				      .edges = stack_get_edges(),
 				      .pending = stack_is_waiting(),
-				      .colors = have_colors && stack_panel() == UI_PANEL_APP ?
+				      .colors = have_colors && stack_get_panel() == UI_PANEL_APP ?
 							&app_colors :
 							NULL };
-		b.page = stack_page(&b.pages, &b.next);
+		b.page = stack_get_page(&b.pages, &b.next);
 		bool fast = burst_draw_begin();
-		drawn = flatmesh_mcu_draw(modal ? UI_PANEL_OVERLAY : stack_panel(), &b,
+		drawn = flatmesh_mcu_draw(modal ? UI_PANEL_OVERLAY : stack_get_panel(), &b,
 					  display_take_lost());
 		uint32_t us = time_us() - t0;
 		if (drawn) {
@@ -97,7 +97,7 @@ void frame_draw(uint32_t now)
 }
 
 /* A moving screen or a running animation goes on at the 1 ms tick. */
-uint32_t frame_rest_ms(void)
+uint32_t frame_get_rest_ms(void)
 {
 	if (drawn)
 		return 0;
@@ -108,7 +108,7 @@ uint32_t frame_rest_ms(void)
 		return UINT32_MAX;
 	if (stack_is_animating(now))
 		return 1;
-	uint32_t next = ui_next_ms();
+	uint32_t next = ui_get_next_ms();
 	return next ? next : 1;
 }
 
@@ -130,7 +130,7 @@ void frame_log(void)
 	frames = draws = draw_us = fast_draws = 0;
 }
 
-uint32_t frame_waited_us(void)
+uint32_t frame_get_waited_us(void)
 {
 	return 0;
 }

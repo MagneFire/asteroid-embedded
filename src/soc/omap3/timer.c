@@ -160,7 +160,7 @@ void timer_resume(void)
 
 void timer_init(void)
 {
-	rate_hz = sys_clk_hz();
+	rate_hz = sys_clk_read_hz();
 	/* GPTIMER2 from the crystal, GPTIMER1 from the 32 kHz clock. */
 	writel(readl(CM_PER + CM_CLKSEL) | BIT(0), CM_PER + CM_CLKSEL);
 	writel(readl(CM_WKUP + CM_CLKSEL) & ~BIT(0), CM_WKUP + CM_CLKSEL);

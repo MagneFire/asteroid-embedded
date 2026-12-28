@@ -237,7 +237,7 @@ static void cmd_status(void)
 		return;
 	}
 	say("mcu: SWD on gpio %u (clock) and %u (data) at %lu kHz\n", PINS.swdclk, PINS.swdio,
-	    swd_phy_khz());
+	    swd_phy_get_khz());
 	say("mcu: last link DPIDR %08lx, %lu waits, %lu faults, %lu errors\n", debug_port.dpidr,
 	    debug_port.waits, debug_port.faults, debug_port.errors);
 	say("mcu: hub driver %s\n", snshub_is_held() ? "held" : "running");
@@ -260,7 +260,7 @@ static void cmd_khz(const char *args)
 		say("usage: mcu khz [%u-%u]\n", SWD_PHY_KHZ_MIN, SWD_PHY_KHZ_MAX);
 		return;
 	}
-	say("mcu: SWD clock %lu kHz\n", swd_phy_khz());
+	say("mcu: SWD clock %lu kHz\n", swd_phy_get_khz());
 }
 
 /* Anything below the image area is the boot loader's, and reading it
@@ -529,7 +529,7 @@ static bool flash_more(void)
 	}
 	int ret = swd_flash_step(&flashing.flash);
 	if (ret > 0) {
-		uint32_t done = swd_flash_done(&flashing.flash);
+		uint32_t done = swd_flash_get_done(&flashing.flash);
 		if (done - flashing.shown >= SHOW_EVERY) {
 			flashing.shown = done;
 			say("mcu: %lu / %lu\n", done, flashing.flash.size);
@@ -689,7 +689,7 @@ static bool log_follow(void)
 		return false;
 	}
 	uint32_t now = time_ms();
-	if ((int32_t)(now - log_view.next) < 0 || console_room() < 256)
+	if ((int32_t)(now - log_view.next) < 0 || console_get_room() < 256)
 		return true;
 	log_view.next = now + FOLLOW_MS;
 	uint32_t h[3], cap = log_view.box.log_console - 12;
@@ -700,7 +700,7 @@ static bool log_follow(void)
 	}
 	if (h[0] != SWD_LOG_SIG || h[1] >= cap)
 		return true;
-	uint32_t n = (h[1] + cap - log_view.pos) % cap, room = (uint32_t)console_room();
+	uint32_t n = (h[1] + cap - log_view.pos) % cap, room = (uint32_t)console_get_room();
 	if (n > room)
 		n = room;
 	if (!log_ring(log_view.pos, n, cap)) {

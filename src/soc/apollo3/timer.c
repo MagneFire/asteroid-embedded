@@ -191,7 +191,7 @@ static uint32_t kept_wall(void)
 	origin = "not set";
 	from_ap = false;
 	uint32_t kept = readl(NV_BASE), tag = readl(NV_SUM) ^ nv_sum(kept);
-	if ((tag && tag != AP_TAG) || (reset_status() & RESET_COLD))
+	if ((tag && tag != AP_TAG) || (reset_get_status() & RESET_COLD))
 		return 0;
 	uint32_t wall = readl(NV_WALL);
 	from_ap = tag == AP_TAG;
@@ -238,7 +238,7 @@ void timer_init(void)
 	timer_next(1);
 }
 
-const char *rtc_origin(void)
+const char *rtc_get_origin(void)
 {
 	return origin;
 }

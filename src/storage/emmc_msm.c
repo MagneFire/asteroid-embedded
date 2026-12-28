@@ -384,7 +384,7 @@ void emmc_host_high_speed(void)
 	hc_ww((uint16_t)((hc_rw(HC_CTRL2) & ~CTRL2_UHS_MASK) | CTRL2_SDR25), HC_CTRL2);
 }
 
-unsigned emmc_host_max_width(void)
+unsigned emmc_host_get_max_width(void)
 {
 	return caps8 ? 8 : 4;
 }

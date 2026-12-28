@@ -24,7 +24,7 @@ void workout_stop(uint32_t rtc);
 void workout_heart_rate(uint32_t bpm);
 void workout_poll(void);
 /* The one running so far, start and seconds included. */
-struct workout workout_now(uint32_t rtc);
+struct workout workout_get_now(uint32_t rtc);
 /* The i-th last one that ended, or NULL. */
-const struct workout *workout_past(unsigned i);
+const struct workout *workout_get_past(unsigned i);
 #endif

@@ -158,7 +158,7 @@ static void cmd_agenda(const char *args)
 		return;
 	}
 	if (console_parse_word(&args, "del")) {
-		if (!console_parse_num(&args, 10, &n) || !n || n > agenda_count()) {
+		if (!console_parse_num(&args, 10, &n) || !n || n > agenda_get_count()) {
 			console_say_usage();
 			return;
 		}
@@ -170,13 +170,13 @@ static void cmd_agenda(const char *args)
 		console_say_usage();
 		return;
 	}
-	for (unsigned i = 0; i < agenda_count(); i++) {
+	for (unsigned i = 0; i < agenda_get_count(); i++) {
 		const struct agenda_event *a = agenda_get(i);
 		console_say("%u %04u-%02u-%02u %02u:%02u-%02u:%02u %s\n", i + 1, a->year, a->month,
 			    a->day, a->start / 60, a->start % 60, a->end / 60, a->end % 60,
 			    a->title);
 	}
-	if (!agenda_count())
+	if (!agenda_get_count())
 		console_say("no events\n");
 }
 
@@ -214,7 +214,7 @@ static void cmd_bands(const char *args)
 	}
 	if (*o)
 		frame_bands((int)i);
-	console_say("bands %s\n", kinds[frame_bands_now()]);
+	console_say("bands %s\n", kinds[frame_get_bands()]);
 }
 #endif
 

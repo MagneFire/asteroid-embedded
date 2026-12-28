@@ -415,5 +415,5 @@ const struct touch_driver touch_tma525 = {
 	.resume = tma_resume,
 	.stats = tma_stats,
 	.lend = tma_lend,
-	.next_ms = tma_next_ms,
+	.get_next_ms = tma_next_ms,
 };

@@ -28,7 +28,7 @@ void gpio_set(unsigned n, unsigned v)
 {
 }
 
-uint32_t gpio_raw_config(unsigned n)
+uint32_t gpio_read_raw_config(unsigned n)
 {
 	return 0;
 }
@@ -124,7 +124,7 @@ void bt_lpm_poll(void)
 {
 }
 
-uint32_t bt_lpm_next_ms(void)
+uint32_t bt_lpm_get_next_ms(void)
 {
 	return UINT32_MAX;
 }

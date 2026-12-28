@@ -36,8 +36,8 @@ struct cell_gauge {
 	void (*host_temp)(int decidegrees);
 };
 
-static const struct cell_gauge max17050 = { max17050_probe, max17050_update, max17050_soc,
-					    max17050_cell_mv, max17050_host_temp };
+static const struct cell_gauge max17050 = { max17050_probe, max17050_update, max17050_get_soc,
+					    max17050_read_cell_mv, max17050_host_temp };
 
 static struct gauge_reading reading;
 static bool have_reading;
@@ -64,7 +64,7 @@ static uint32_t fg_soc(void)
 
 static uint32_t fg_mv(void)
 {
-	return have_reading ? reading.voltage_mv : pmic_battery_mv();
+	return have_reading ? reading.voltage_mv : pmic_measure_battery_mv();
 }
 
 static int32_t fg_ua(void)
@@ -98,7 +98,7 @@ static void limits(void)
 static void temperature(void)
 {
 	int t;
-	if (!pmic_battery_temp(&t)) {
+	if (!pmic_measure_battery_temp(&t)) {
 		if (!unread)
 			log_printf("battery: no temperature, charging held off\n");
 		unread = true;
@@ -135,9 +135,9 @@ static void pg_init(void)
 	bool found = gauge->probe();
 	temperature();
 	poll_t = time_ms();
-	uint16_t st = gauge == &max17050 ? max17050_last_status() : 0;
+	uint16_t st = gauge == &max17050 ? max17050_get_last_status() : 0;
 	if (found && gauge == &max17050)
-		log_printf("battery: max17050, %lu%%, status %04x%s\n", max17050_soc(), st,
+		log_printf("battery: max17050, %lu%%, status %04x%s\n", max17050_get_soc(), st,
 			   max17050_has_lost_model(st) ? ", lost its cell model" : "");
 }
 
@@ -178,47 +178,48 @@ static const char *pg_status(void)
 {
 	static char text[160];
 	int t = 0;
-	bool read = pmic_battery_temp(&t);
-	uint16_t st = max17050_last_status();
+	bool read = pmic_measure_battery_temp(&t);
+	uint16_t st = max17050_get_last_status();
 	if (!read)
 		snprintf(text, sizeof text,
 			 "%s; gauge %lu%%, no temperature, status %04x, %u errors",
-			 pmic_charger_status(), max17050_soc(), st, max17050_errors());
+			 pmic_read_charger_status(), max17050_get_soc(), st, max17050_get_errors());
 	else
 		snprintf(text, sizeof text, "%s; gauge %lu%%, %s C, status %04x, %u errors",
-			 pmic_charger_status(), max17050_soc(), fmt_decidegrees(t), st,
-			 max17050_errors());
+			 pmic_read_charger_status(), max17050_get_soc(), fmt_decidegrees(t), st,
+			 max17050_get_errors());
 	return text;
 }
 
 const struct battery_driver battery_pmic_max17050 = {
 	.init = pg_init,
 	.poll = pg_poll,
-	.next_ms = pg_next_ms,
-	.percent = max17050_soc,
+	.get_next_ms = pg_next_ms,
+	.get_percent = max17050_get_soc,
 	.is_charging = pmic_is_charging,
 	.has_cable = vbus_is_present,
 	.cable_irq_init = vbus_irq_init,
 	.take_cable_irq = vbus_take_irq,
-	.voltage_mv = max17050_cell_mv,
-	.current_ua = max17050_cell_ua,
-	.take_avg_ua = max17050_cell_avg_ua,
+	.read_mv = max17050_read_cell_mv,
+	.read_ua = max17050_read_cell_ua,
+	.take_avg_ua = max17050_read_cell_avg_ua,
 	.set_asleep = max17050_charge_log,
-	.status = pg_status,
+	.read_status = pg_status,
 };
 
 static const char *fg_status(void)
 {
 	static char text[160];
 	int t = 0;
-	bool read = pmic_battery_temp(&t);
+	bool read = pmic_measure_battery_temp(&t);
 	char g[40] = "no gauge reading";
 	if (have_reading)
 		snprintf(g, sizeof g, "gauge %lu%% %lu mV", reading.percent, reading.voltage_mv);
 	if (!read)
-		snprintf(text, sizeof text, "%s; %s, no temperature", pmic_charger_status(), g);
+		snprintf(text, sizeof text, "%s; %s, no temperature", pmic_read_charger_status(),
+			 g);
 	else
-		snprintf(text, sizeof text, "%s; %s, %s C", pmic_charger_status(), g,
+		snprintf(text, sizeof text, "%s; %s, %s C", pmic_read_charger_status(), g,
 			 fmt_decidegrees(t));
 	return text;
 }
@@ -226,14 +227,14 @@ static const char *fg_status(void)
 const struct battery_driver battery_pmic_gauge = {
 	.init = fg_init,
 	.poll = pg_poll,
-	.next_ms = pg_next_ms,
-	.percent = fg_soc,
+	.get_next_ms = pg_next_ms,
+	.get_percent = fg_soc,
 	.is_charging = pmic_is_charging,
 	.has_cable = vbus_is_present,
 	.cable_irq_init = vbus_irq_init,
 	.take_cable_irq = vbus_take_irq,
-	.voltage_mv = fg_mv,
-	.current_ua = fg_ua,
-	.ua_age_ms = fg_ua_age_ms,
-	.status = fg_status,
+	.read_mv = fg_mv,
+	.read_ua = fg_ua,
+	.get_ua_age_ms = fg_ua_age_ms,
+	.read_status = fg_status,
 };

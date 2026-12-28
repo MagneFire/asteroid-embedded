@@ -315,17 +315,17 @@ void calc_key(int key)
 	update_shown();
 }
 
-const char *calc_text(void)
+const char *calc_get_text(void)
 {
 	return text;
 }
 
-const char *calc_shown(void)
+const char *calc_get_shown(void)
 {
 	return shown;
 }
 
-unsigned calc_length(void)
+unsigned calc_get_length(void)
 {
 	return (unsigned)strlen(text[0] ? text : previous);
 }

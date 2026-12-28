@@ -37,6 +37,6 @@ void burst_leave(void);
 void sim_command(const char *args, say_fn say);
 
 void sim_wake(void);
-const char *sim_state_path(const char *name, char *buf, unsigned size);
+const char *sim_get_state_path(const char *name, char *buf, unsigned size);
 #endif
 #endif

@@ -15,24 +15,24 @@
 static const int zone_from[] = { 0, 100, 150, 200, 450 };
 static const uint16_t zone_ma[] = { 0, 42, 127, 161, 450, 0 };
 
-uint8_t mp2661_vreg(unsigned mv)
+uint8_t mp2661_calc_vreg(unsigned mv)
 {
 	mv = mv < VREG_MIN_MV ? VREG_MIN_MV : mv > VREG_MAX_MV ? VREG_MAX_MV : mv;
 	return (uint8_t)((mv - VREG_MIN_MV) / VREG_STEP_MV << 2);
 }
 
-uint8_t mp2661_ichg(unsigned ma)
+uint8_t mp2661_calc_ichg(unsigned ma)
 {
 	ma = ma < ICHG_MIN_MA ? ICHG_MIN_MA : ma > ICHG_MAX_MA ? ICHG_MAX_MA : ma;
 	return (uint8_t)((ma - ICHG_MIN_MA) / ICHG_STEP_MA);
 }
 
-unsigned mp2661_ichg_ma(uint8_t code)
+unsigned mp2661_calc_ichg_ma(uint8_t code)
 {
 	return ICHG_MIN_MA + (code & MP2661_ICHG_MASK) * ICHG_STEP_MA;
 }
 
-int mp2661_zone(int t, int zone)
+int mp2661_calc_zone(int t, int zone)
 {
 	int hot = zone_from[4] - (zone == MP2661_HOT ? HYSTERESIS : 0);
 	int cold = zone_from[0] + (zone == MP2661_COLD ? HYSTERESIS : 0);
@@ -59,7 +59,7 @@ bool mp2661_is_zone_due(int t, int last, int zone)
 	       (zone == MP2661_COLD && t >= zone_from[0] + HYSTERESIS);
 }
 
-unsigned mp2661_zone_ma(int zone)
+unsigned mp2661_calc_zone_ma(int zone)
 {
 	return zone >= 0 && zone < (int)(sizeof zone_ma / sizeof zone_ma[0]) ? zone_ma[zone] : 0;
 }

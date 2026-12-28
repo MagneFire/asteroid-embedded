@@ -10,7 +10,7 @@ static struct store_info store;
 static const struct emmc_info card = { .ready = true };
 static int store_fd = -1;
 
-const struct emmc_info *emmc_card(void)
+const struct emmc_info *emmc_get_card(void)
 {
 	return &card;
 }
@@ -19,7 +19,7 @@ int store_open(void)
 {
 	char path[512];
 	if (store_fd < 0)
-		store_fd = open(sim_state_path("store.bin", path, sizeof path),
+		store_fd = open(sim_get_state_path("store.bin", path, sizeof path),
 				O_RDWR | O_CREAT | O_CLOEXEC, 0644);
 	if (store_fd < 0 || ftruncate(store_fd, STORE_SIZE)) {
 		store.why = "no store file";
@@ -30,7 +30,7 @@ int store_open(void)
 	return 0;
 }
 
-const struct store_info *store_info(void)
+const struct store_info *store_get_info(void)
 {
 	return &store;
 }
@@ -58,7 +58,7 @@ bool store_is_quiet(void)
 	return true;
 }
 
-uint32_t store_quiet_wait_ms(void)
+uint32_t store_get_quiet_wait_ms(void)
 {
 	return 0;
 }

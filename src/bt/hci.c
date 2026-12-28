@@ -227,7 +227,7 @@ void hci_stats(uint32_t *p, uint32_t *e)
 	*e = errors;
 }
 
-unsigned hci_bad_bytes(char *out, unsigned size)
+unsigned hci_get_bad_bytes(char *out, unsigned size)
 {
 	unsigned n = bad_n < sizeof bad ? bad_n : sizeof bad, len = 0;
 	out[0] = 0;

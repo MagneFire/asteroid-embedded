@@ -75,7 +75,7 @@ static bool probe(void)
 
 bool ak09918_set_period(uint32_t period_ms)
 {
-	uint8_t m = ak09918_mode(period_ms);
+	uint8_t m = ak09918_calc_mode(period_ms);
 	if (!checked && (!m || !probe()))
 		return !m || checked;
 	if (!present)

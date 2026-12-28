@@ -19,20 +19,20 @@ struct emmc_part {
 };
 
 int emmc_init(bool fast) __attribute__((warn_unused_result));
-const struct emmc_info *emmc_card(void);
+const struct emmc_info *emmc_get_card(void);
 int emmc_read(uint32_t lba, uint32_t count, void *buf) __attribute__((warn_unused_result));
 int emmc_flush(void) __attribute__((warn_unused_result));
 int emmc_sleep(bool asleep) __attribute__((warn_unused_result));
 int emmc_power_off(void);
 void emmc_idle(void);
-uint32_t emmc_next_ms(void);
+uint32_t emmc_get_next_ms(void);
 #define EMMC_REFUSED (-10)
 int emmc_write(uint32_t lba, uint32_t count, const void *buf) __attribute__((warn_unused_result));
 
-const char *emmc_write_partition(void);
+const char *emmc_get_write_partition(void);
 
 int emmc_part_scan(void) __attribute__((warn_unused_result));
-unsigned emmc_part_count(void);
+unsigned emmc_part_get_count(void);
 const struct emmc_part *emmc_part_get(unsigned i);
 int emmc_part_find(const char *name, uint32_t *first, uint32_t *count)
 	__attribute__((warn_unused_result));

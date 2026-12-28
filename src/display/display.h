@@ -14,23 +14,23 @@ extern struct fb fb;
 
 void display_splash_size(uint32_t *w, uint32_t *h);
 bool display_init(void);
-uint32_t *display_backbuffer(void);
+uint32_t *display_get_backbuffer(void);
 void display_flip(void);
 /* As display_flip, for a back buffer of which the CPU holds no cache
  * lines. */
 void display_flip_untouched(void);
 void display_wait_idle(void);
 void display_set_idle_hook(void (*fn)(void));
-uint32_t display_frames(void);
-uint32_t display_waits(void);
-uint32_t display_timeouts(void);
+uint32_t display_get_frames(void);
+uint32_t display_get_waits(void);
+uint32_t display_get_timeouts(void);
 /* The panel's TE status bits since the last call, 0 while the display
  * rests; safe from an interrupt. */
 uint32_t display_take_vsync_bits(void) __attribute__((warn_unused_result));
 void display_set_brightness(uint8_t level);
 void display_set_backlight_code(uint8_t code);
 /* The brightness last set, as the panel's own code (the RM69090's). */
-uint8_t display_brightness(void);
+uint8_t display_get_brightness(void);
 void display_sleep(void);
 void display_wake(void);
 void display_wake_hidden(void);
@@ -89,7 +89,7 @@ unsigned flatmesh_vertices_gpu(float *out, uint32_t t_ms);
 void flatmesh_view(float scale, float dx, float dy, float shade);
 void flatmesh_colors(uint32_t center, uint32_t outer);
 /* Changes whenever the view or the colours do. */
-uint32_t flatmesh_look(void);
+uint32_t flatmesh_get_look(void);
 unsigned flatmesh_vertices_gpu_look(float *out, uint32_t t_ms, uint32_t center, uint32_t outer,
 				    float dx, float dy, float alpha);
 /* The round window's outline around its centre, for a window 1 across. */

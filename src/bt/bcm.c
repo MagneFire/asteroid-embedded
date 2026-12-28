@@ -152,7 +152,7 @@ static int fail(struct bt_info *info, const char *what, int r)
 	info->failed = what;
 	info->status = r;
 	char bad[32];
-	hci_bad_bytes(bad, sizeof bad);
+	hci_get_bad_bytes(bad, sizeof bad);
 	log_printf("bt: %s failed: %d, cts %u, host wake %u, uart %lu/%lu/%lu, hci %lu/%lu%s%s\n",
 		   what, r, uart_is_cts_active(BT_UART), gpio_get(GPIO_BT_HOST_WAKE), rx, tx, uerr,
 		   pkts, herr, bad[0] ? ", stray" : "", bad);
@@ -349,7 +349,7 @@ void bt_lpm_poll(void)
 	}
 }
 
-uint32_t bt_lpm_next_ms(void)
+uint32_t bt_lpm_get_next_ms(void)
 {
 	if (!running || !dev_awake)
 		return UINT32_MAX;

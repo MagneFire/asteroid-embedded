@@ -30,14 +30,14 @@ int kv_set(const char *key, const void *val, unsigned len)
 /* The totals so far: the distance a metre a step and a kcal every 20. */
 static uint32_t total;
 
-struct activity steps_activity(void)
+struct activity steps_get_activity(void)
 {
 	return (struct activity){ total, total, total / 20, 0 };
 }
 
-struct activity steps_since(const struct activity *from)
+struct activity steps_calc_since(const struct activity *from)
 {
-	struct activity a = steps_activity();
+	struct activity a = steps_get_activity();
 	a.steps = a.steps > from->steps ? a.steps - from->steps : 0;
 	a.distance_m = a.distance_m > from->distance_m ? a.distance_m - from->distance_m : 0;
 	a.kcal = a.kcal > from->kcal ? a.kcal - from->kcal : 0;
@@ -84,15 +84,15 @@ static void stop(uint32_t rtc, uint32_t steps)
 static struct workout now(uint32_t rtc, uint32_t steps)
 {
 	total = steps;
-	return workout_now(rtc);
+	return workout_get_now(rtc);
 }
 
 int main(void)
 {
 	workout_init();
-	CHECK(!workout_is_running() && !workout_past(0));
+	CHECK(!workout_is_running() && !workout_get_past(0));
 	stop(100, 0);
-	CHECK(writes == 0 && !workout_past(0));
+	CHECK(writes == 0 && !workout_get_past(0));
 
 	start(1000, 500);
 	CHECK(workout_is_running() && writes == 1);
@@ -107,8 +107,9 @@ int main(void)
 	CHECK(w.distance_m == 1200 && w.kcal == 60);
 	stop(1900, 2000);
 	CHECK(!workout_is_running() && writes == 2);
-	CHECK(workout_past(0) && workout_past(0)->seconds == 900 && workout_past(0)->steps == 1500);
-	CHECK(workout_past(0)->avg_bpm == 111 && !workout_past(1));
+	CHECK(workout_get_past(0) && workout_get_past(0)->seconds == 900 &&
+	      workout_get_past(0)->steps == 1500);
+	CHECK(workout_get_past(0)->avg_bpm == 111 && !workout_get_past(1));
 
 	/* A reboot while one runs: it goes on, without the readings before. */
 	start(5000, 10);
@@ -116,8 +117,8 @@ int main(void)
 	workout_init();
 	CHECK(workout_is_running());
 	stop(5060, 70);
-	CHECK(workout_past(0)->steps == 60 && workout_past(0)->max_bpm == 0 &&
-	      workout_past(1)->start == 1000);
+	CHECK(workout_get_past(0)->steps == 60 && workout_get_past(0)->max_bpm == 0 &&
+	      workout_get_past(1)->start == 1000);
 
 	/* The hub count starting over below the start: no steps, not a wrap. */
 	start(6000, 900);
@@ -144,7 +145,7 @@ int main(void)
 	fix(300, 600, 5, 2100);
 	CHECK(now(8500, 2100).distance_m >= 1199 && now(8500, 2100).distance_m <= 1201);
 	stop(8600, 2100);
-	CHECK(workout_past(0)->distance_m >= 1199 && workout_past(0)->distance_m <= 1201);
+	CHECK(workout_get_past(0)->distance_m >= 1199 && workout_get_past(0)->distance_m <= 1201);
 	fix(900, 600, 5, 2100);
 	start(9000, 0);
 	CHECK(now(9010, 30).distance_m == 30);
@@ -155,9 +156,9 @@ int main(void)
 		start(10000 + i * 100, 0);
 		stop(10000 + i * 100 + 10 + i, 0);
 	}
-	CHECK(workout_past(0)->seconds == 10 + WORKOUTS + 1);
-	CHECK(workout_past(WORKOUTS - 1) && workout_past(WORKOUTS - 1)->seconds == 12);
-	CHECK(!workout_past(WORKOUTS));
+	CHECK(workout_get_past(0)->seconds == 10 + WORKOUTS + 1);
+	CHECK(workout_get_past(WORKOUTS - 1) && workout_get_past(WORKOUTS - 1)->seconds == 12);
+	CHECK(!workout_get_past(WORKOUTS));
 
 	printf(failures ? "workout_test: %d failures\n" : "workout_test: ok\n", failures);
 	return failures != 0;

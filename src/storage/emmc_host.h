@@ -48,7 +48,7 @@ void emmc_host_open_drain(bool on);
 /* High speed timing, before the clock goes up. */
 void emmc_host_high_speed(void);
 /* The widest bus the host has wired, and the width to use. */
-unsigned emmc_host_max_width(void);
+unsigned emmc_host_get_max_width(void);
 void emmc_host_set_width(unsigned bits);
 /* The card's clock and the controller's own off while the card sleeps,
  * and back; nonzero if they did not come back. */

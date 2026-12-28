@@ -68,7 +68,7 @@ void delay_ms(uint32_t ms)
 
 static const char *ots;
 
-const char *boot_arg(const char *key)
+const char *boot_get_arg(const char *key)
 {
 	CHECK(!strcmp(key, "androidboot.ots="));
 	return ots;

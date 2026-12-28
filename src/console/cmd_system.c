@@ -13,12 +13,12 @@ static void cmd_status(const char *args)
 	console_say("uptime %lu.%03lu s\n", ms / 1000, ms % 1000);
 	console_say("build %s\n", build_id);
 	console_say("board %s (by %s)\n", board->name, board_detected_by);
-	if (boot_args())
-		console_say("bootargs%s\n", boot_args());
+	if (boot_get_args())
+		console_say("bootargs%s\n", boot_get_args());
 	console_say("timer ticks %lu\n", timer_ticks());
-	console_say("display frames %lu\n", display_frames());
-	console_say("battery %lu mV\n", batt_mv());
-	console_say("charger %s\n", batt_status());
+	console_say("display frames %lu\n", display_get_frames());
+	console_say("battery %lu mV\n", batt_read_mv());
+	console_say("charger %s\n", batt_read_status());
 	console_say("rtc %lu\n", rtc_read());
 }
 
@@ -38,7 +38,7 @@ static bool log_more(void)
 	char buf[512];
 	if (!console_is_connected() || console_is_cancelled())
 		return false;
-	size_t r = console_room();
+	size_t r = console_get_room();
 	if (!r)
 		return time_ms() - log_t < STALL_MS;
 	log_t = time_ms();
@@ -66,7 +66,7 @@ static void cmd_log(const char *args)
 		return;
 	}
 	log_pos = log_lines_from(n);
-	log_stop = log_end();
+	log_stop = log_get_end();
 	log_t = time_ms();
 	console_continue(log_more);
 }

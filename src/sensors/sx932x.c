@@ -165,7 +165,7 @@ static bool retry_due(uint32_t now)
  * with nothing to wait for. */
 static bool lent_out(void)
 {
-	if (!device_state().lent)
+	if (!device_get_state().lent)
 		return false;
 	lost();
 	tried = stopped = false;
@@ -266,13 +266,13 @@ static int sx_on_wrist(void)
  * or POLL_MS while compensating or confirming a changed reading. */
 static uint32_t sx_next_ms(void)
 {
-	if (device_state().lent || absent || off)
+	if (device_get_state().lent || absent || off)
 		return UINT32_MAX;
 	if (!ready)
 		return tried ? ms_left(retry_t, retry_ms, time_ms()) : UINT32_MAX;
-	uint32_t period = !settled || worn != next                  ? POLL_MS :
-			  power_off_wrist_state() == OFF_WRIST_DEEP ? DEEP_MS :
-								      ASLEEP_MS;
+	uint32_t period = !settled || worn != next                      ? POLL_MS :
+			  power_off_wrist_get_state() == OFF_WRIST_DEEP ? DEEP_MS :
+									  ASLEEP_MS;
 	return ms_left(read_t, period, time_ms());
 }
 
@@ -280,14 +280,14 @@ static uint32_t sx_next_ms(void)
 static void sx_status(say_fn say)
 {
 	say("wear: sx932x %02x %s, stat0 %02x worn %d, %lu set-ups %lu reads %lu errors\n", chip_id,
-	    absent              ? "left alone" :
-	    device_state().lent ? "lent" :
-	    off                 ? (stopped ? "stopped" : "off") :
-	    ready && !settled   ? "compensating" :
-	    ready               ? "running" :
-				  "not set up",
+	    absent                  ? "left alone" :
+	    device_get_state().lent ? "lent" :
+	    off                     ? (stopped ? "stopped" : "off") :
+	    ready && !settled       ? "compensating" :
+	    ready                   ? "running" :
+				      "not set up",
 	    stat0, sx_on_wrist(), setups, reads, errors);
-	if (!ready || device_state().lent)
+	if (!ready || device_get_state().lent)
 		return;
 	for (uint8_t ph = 0; ph < 4; ph++) {
 		uint8_t b[4];
@@ -308,7 +308,7 @@ const struct wear_driver wear_sx932x = {
 	.init = sx_init,
 	.poll = sx_poll,
 	.set_enabled = sx_set_enabled,
-	.on_wrist = sx_on_wrist,
-	.next_ms = sx_next_ms,
+	.get_on_wrist = sx_on_wrist,
+	.get_next_ms = sx_next_ms,
 	.status = sx_status,
 };

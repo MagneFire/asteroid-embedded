@@ -132,7 +132,7 @@ int regulator_disable(uint32_t regulator)
 	return 0;
 }
 
-const char *power_key_name(void)
+const char *power_read_key_name(void)
 {
 	return NULL;
 }

@@ -84,12 +84,12 @@ struct adb_file *adb_fs_create(const char *name, uint32_t mode)
 	return create(name, mode, big_name(name));
 }
 
-struct adb_file *adb_fs_entry(unsigned i)
+struct adb_file *adb_fs_get_entry(unsigned i)
 {
 	return i < SLOTS && files[i].used ? &files[i] : NULL;
 }
 
-unsigned adb_fs_slots(void)
+unsigned adb_fs_get_slot_count(void)
 {
 	return SLOTS;
 }

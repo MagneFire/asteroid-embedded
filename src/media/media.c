@@ -58,7 +58,7 @@ const struct media *media_get(void)
 	return &state;
 }
 
-uint32_t media_serial(void)
+uint32_t media_get_serial(void)
 {
 	return serial;
 }
@@ -120,7 +120,7 @@ void media_poll(uint32_t now)
 	volume_send(volume);
 }
 
-uint32_t media_next_ms(uint32_t now)
+uint32_t media_get_next_ms(uint32_t now)
 {
 	if (volume_held < 0)
 		return UINT32_MAX;

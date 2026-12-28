@@ -635,7 +635,7 @@ void bt_lpm_poll(void)
 {
 }
 
-uint32_t bt_lpm_next_ms(void)
+uint32_t bt_lpm_get_next_ms(void)
 {
 	return UINT32_MAX;
 }

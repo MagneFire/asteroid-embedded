@@ -78,7 +78,7 @@ void gpio_set(unsigned n, unsigned v)
 
 /* The pin's control word, with the output latch (bit 16), the level at
  * the pin (17) and its interrupt's mask (18). */
-uint32_t gpio_raw_config(unsigned n)
+uint32_t gpio_read_raw_config(unsigned n)
 {
 	if (n >= GPIO_COUNT)
 		return 0;

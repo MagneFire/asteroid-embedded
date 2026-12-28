@@ -165,7 +165,7 @@ void log_export(volatile uint8_t *region, const struct ramoops_layout *l)
 		ramoops_zone_fill(region, l->record_size, &p[2], 1);
 }
 
-uint32_t log_end(void)
+uint32_t log_get_end(void)
 {
 	return written;
 }
@@ -276,7 +276,7 @@ void boot_stage(uint32_t tag)
 	dsb();
 }
 
-const char *boot_previous_stage(void)
+const char *boot_get_previous_stage(void)
 {
 	return previous_stage;
 }
@@ -288,12 +288,12 @@ bool boot_has_previous_run(void)
 }
 
 /* 0 without them. */
-uint32_t log_previous_end(void)
+uint32_t log_get_previous_end(void)
 {
 	return previous_end;
 }
 
-const char *log_previous_record(void)
+const char *log_get_previous_record(void)
 {
 	return have_previous ? previous : NULL;
 }

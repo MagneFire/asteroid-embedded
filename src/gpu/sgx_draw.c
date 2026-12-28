@@ -115,7 +115,7 @@ static void put_tables(void)
 /* Ready for frames, and on the GPU memory as it is now. */
 static bool current(void)
 {
-	return ready && gen == sgx_generation();
+	return ready && gen == sgx_get_generation();
 }
 
 static void forget(void)
@@ -125,16 +125,16 @@ static void forget(void)
 		last_scene = 0;
 	nmaps = 0;
 	failure[0] = 0;
-	gen = sgx_generation();
+	gen = sgx_get_generation();
 }
 
 bool sgx_draw_setup(void)
 {
 	if (current())
 		return true;
-	if (!sgx_is_running() || !(mem = sgx_memory()))
+	if (!sgx_is_running() || !(mem = sgx_get_memory()))
 		return false;
-	if (gen != sgx_generation())
+	if (gen != sgx_get_generation())
 		forget();
 	if (stuck)
 		return false;
@@ -243,7 +243,7 @@ uint32_t sgx_draw_get_target(void)
 	return target;
 }
 
-const char *sgx_draw_failure(void)
+const char *sgx_draw_get_failure(void)
 {
 	return failure;
 }

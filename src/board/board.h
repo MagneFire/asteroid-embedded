@@ -65,7 +65,7 @@ struct touch_driver {
 	/* See touch_suspend. */
 	void (*suspend)(bool wakes);
 	void (*resume)(void);
-	uint32_t (*next_ms)(void);
+	uint32_t (*get_next_ms)(void);
 	/* Lets go of the controller for the application processor, or
 	 * takes it back. */
 	void (*lend)(bool to_ap);
@@ -93,24 +93,24 @@ struct hub_driver {
 	void (*poll)(void);
 	int (*send)(const uint8_t *data, unsigned len);
 	void (*set_time)(void);
-	uint32_t (*steps)(void);
+	uint32_t (*get_steps)(void);
 	/* Steps since local midnight, kept by a hub that counts while the
 	 * watch is off; HUB_NONE until it has said. */
-	uint32_t (*steps_today)(void);
+	uint32_t (*get_steps_today)(void);
 	void (*sync_steps_today)(uint32_t steps);
 	/* Sends the steps it holds back now. */
 	void (*flush_steps)(void);
 	/* See hub_is_holding_steps. */
 	bool (*is_holding_steps)(void);
-	/* See hub_late_steps. */
-	uint32_t (*late_steps)(void);
-	bool (*activity)(uint32_t counts[2]);
+	/* See hub_get_late_steps. */
+	uint32_t (*get_late_steps)(void);
+	bool (*get_activity)(uint32_t counts[2]);
 	void (*profile)(const struct hub_profile *profile);
 	void (*heart_rate_set_enabled)(bool enabled);
 	bool (*has_heart_rate)(void);
 	void (*passive_set_enabled)(bool enabled);
 	unsigned (*take_passive)(uint32_t *times, uint8_t *bpm, unsigned max);
-	uint32_t (*heart_rate)(uint8_t *status, unsigned *readings);
+	uint32_t (*get_heart_rate)(uint8_t *status, unsigned *readings);
 	bool (*take_tilt)(void);
 	bool (*tilt_set_enabled)(bool enabled);
 	void (*accel_set_enabled)(bool enabled);
@@ -121,10 +121,10 @@ struct hub_driver {
 	uint8_t (*generation)(void);
 	/* The hub's own wear sensor, for wear_set_enabled. */
 	void (*wear_set_enabled)(bool enabled);
-	/* See hub_on_wrist. */
-	int (*on_wrist)(void);
-	/* See hub_heart_contact. */
-	int (*heart_contact)(void);
+	/* See hub_get_on_wrist. */
+	int (*get_on_wrist)(void);
+	/* See hub_get_heart_contact. */
+	int (*get_heart_contact)(void);
 	bool (*can_power_collapse)(void);
 	/* Around each cluster power-down, when the hub cannot reach the AP. */
 	void (*power_collapse)(bool down);
@@ -160,7 +160,7 @@ struct hub_driver {
 	int (*mode)(unsigned code);
 	/* A magnetometer for the Compass app: see hub_compass_set_enabled. */
 	void (*compass_set_enabled)(bool enabled);
-	int (*heading)(float *degrees);
+	int (*get_heading)(float *degrees);
 	bool (*gps_set_enabled)(bool enabled);
 	unsigned (*take_fixes)(struct hub_fix *fixes, unsigned max);
 	/* A barometer for counting floors: see hub_pressure_start. */
@@ -204,8 +204,8 @@ struct wear_driver {
 	bool (*init)(void);
 	void (*poll)(void);
 	void (*set_enabled)(bool enabled);
-	int (*on_wrist)(void);
-	uint32_t (*next_ms)(void);
+	int (*get_on_wrist)(void);
+	uint32_t (*get_next_ms)(void);
 	void (*status)(say_fn say);
 };
 
@@ -283,20 +283,20 @@ struct light_driver {
 struct battery_driver {
 	void (*init)(void);
 	void (*poll)(void);
-	uint32_t (*next_ms)(void);
-	uint32_t (*percent)(void);
+	uint32_t (*get_next_ms)(void);
+	uint32_t (*get_percent)(void);
 	bool (*is_charging)(void);
 	bool (*has_cable)(void);
 	bool (*is_on_usb)(void);
 	void (*cable_irq_init)(void);
 	bool (*take_cable_irq)(void);
 	void (*set_asleep)(bool asleep);
-	uint32_t (*voltage_mv)(void);
-	int32_t (*current_ua)(void);
+	uint32_t (*read_mv)(void);
+	int32_t (*read_ua)(void);
 	int32_t (*take_avg_ua)(void);
 	/* Without avg_ua: how old the current_ua reading is, UINT32_MAX for none. */
-	uint32_t (*ua_age_ms)(void);
-	const char *(*status)(void);
+	uint32_t (*get_ua_age_ms)(void);
+	const char *(*read_status)(void);
 };
 
 extern const struct battery_driver battery_pmic, battery_pmic_gauge, battery_max17050,
@@ -842,9 +842,9 @@ extern bool board_assumed;
 /* Picks the watch from what the bootloader passed in r1 and r2. */
 void board_detect(uint32_t machtype, const void *fdt);
 /* What the bootloader's command line said, as logged; NULL without one. */
-const char *boot_args(void);
+const char *boot_get_args(void);
 /* The value of a kept key, given with its '='; NULL without one. */
-const char *boot_arg(const char *key);
+const char *boot_get_arg(const char *key);
 #define BOARD_SIZES 2
 /* The sizes that a watch with a TMA525 is made in, NULL for only one. */
 const struct board *const *board_get_sizes(void);

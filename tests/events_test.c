@@ -57,7 +57,7 @@ uint32_t rtc_read(void)
 	return fake_rtc;
 }
 
-const char *boot_reason(void)
+const char *boot_get_reason(void)
 {
 	return "pon 02 smpl";
 }
@@ -72,7 +72,7 @@ bool store_is_quiet(void)
 	return quiet;
 }
 
-uint32_t store_quiet_wait_ms(void)
+uint32_t store_get_quiet_wait_ms(void)
 {
 	return quiet ? 0 : quiet_wait;
 }
@@ -124,7 +124,7 @@ int main(void)
 	CHECK(reads == 1);
 	events_poll(1000);
 	events_note("too early");
-	CHECK(sets == 0 && reads == 1 && events_next_ms(1000) == UINT32_MAX);
+	CHECK(sets == 0 && reads == 1 && events_get_next_ms(1000) == UINT32_MAX);
 	/* The store answers: the earlier lines are logged, the boot noted. */
 	store_state = 1;
 	strcpy(stored, "900 cable 1 usb 1\n");
@@ -151,7 +151,7 @@ int main(void)
 	events_poll(9000);
 	CHECK(sets == 2);
 	CHECK(strstr(stored, "\n1200 cable 0 usb 1\n"));
-	CHECK(!strstr(stored, "too early") && events_next_ms(9000) == UINT32_MAX);
+	CHECK(!strstr(stored, "too early") && events_get_next_ms(9000) == UINT32_MAX);
 
 	/* A noted line waits for the store to be quiet, and says when to
 	 * come back for it. */
@@ -159,17 +159,17 @@ int main(void)
 	quiet_wait = 3000;
 	fake_rtc = 1300;
 	events_note("wristband mode");
-	CHECK(events_next_ms(9100) == 3000);
+	CHECK(events_get_next_ms(9100) == 3000);
 	events_poll(10000);
 	events_poll(11000);
 	CHECK(sets == 2);
 	quiet_wait = 200;
-	CHECK(events_next_ms(11100) == 900);
+	CHECK(events_get_next_ms(11100) == 900);
 	quiet = true;
-	CHECK(events_next_ms(11100) == 900 && events_next_ms(12000) == 1);
+	CHECK(events_get_next_ms(11100) == 900 && events_get_next_ms(12000) == 1);
 	events_poll(12000);
 	CHECK(sets == 3 && strstr(stored, "\n1300 wristband mode\n") &&
-	      events_next_ms(12000) == UINT32_MAX);
+	      events_get_next_ms(12000) == UINT32_MAX);
 
 	/* Before a reset it is written whether the store is quiet or not,
 	 * and only if something waits. */
@@ -181,7 +181,7 @@ int main(void)
 	CHECK(sets == 4 && strstr(stored, "\n1300 power off mode\n"));
 	events_flush();
 	events_poll(14000);
-	CHECK(sets == 4 && events_next_ms(14000) == UINT32_MAX);
+	CHECK(sets == 4 && events_get_next_ms(14000) == UINT32_MAX);
 
 	/* A store that does not take the line is tried again a minute
 	 * later, not at every sample. */
@@ -189,14 +189,14 @@ int main(void)
 	set_result = -EIO;
 	events_note("bt connected");
 	events_poll(15000);
-	CHECK(sets == 5 && events_next_ms(15000) == 60000);
+	CHECK(sets == 5 && events_get_next_ms(15000) == 60000);
 	events_poll(16000);
 	events_poll(74000);
-	CHECK(sets == 5 && events_next_ms(74000) == 1000);
+	CHECK(sets == 5 && events_get_next_ms(74000) == 1000);
 	set_result = 0;
 	events_poll(75000);
 	CHECK(sets == 6 && strstr(stored, "\n1300 bt connected\n") &&
-	      events_next_ms(75000) == UINT32_MAX);
+	      events_get_next_ms(75000) == UINT32_MAX);
 
 	printf(failures ? "events_test: %d failures\n" : "events_test: ok\n", failures);
 	return failures != 0;

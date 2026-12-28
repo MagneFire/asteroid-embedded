@@ -19,7 +19,7 @@
 
 void rotation_init(int width, int height);
 void rotation_set(int degrees, uint32_t now_ms);
-int rotation_angle(void);
+int rotation_get_angle(void);
 void rotation_hold(int degrees, uint32_t now_ms);
 bool rotation_is_animating(uint32_t now_ms);
 void rotation_turn(uint32_t now_ms, float *cosine, float *sine);

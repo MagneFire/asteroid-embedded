@@ -38,10 +38,10 @@ static bool text_is(const char *typed, const char *text, const char *shown)
 {
 	calc_reset();
 	keys(typed);
-	bool ok = !strcmp(calc_text(), text) && !strcmp(calc_shown(), shown);
+	bool ok = !strcmp(calc_get_text(), text) && !strcmp(calc_get_shown(), shown);
 	if (!ok)
 		fprintf(stderr, "%s: got \"%s\" shown \"%s\", want \"%s\" shown \"%s\"\n", typed,
-			calc_text(), calc_shown(), text, shown);
+			calc_get_text(), calc_get_shown(), text, shown);
 	return ok;
 }
 

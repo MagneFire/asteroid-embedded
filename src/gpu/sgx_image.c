@@ -22,7 +22,7 @@ static const uint32_t heap_bases[SGX_HEAPS] = {
 	[SGX_HEAP_3D_PARAMETERS] = 0x0b800000,
 };
 
-uint32_t sgx_heap_base(unsigned heap)
+uint32_t sgx_get_heap_base(unsigned heap)
 {
 	return heap_bases[heap];
 }

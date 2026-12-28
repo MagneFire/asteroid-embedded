@@ -347,7 +347,7 @@ static bool lsm_accel(int16_t v[3])
 /* As for the embedded page, a failed write may still have landed. */
 bool lsm6dso_gyro_set_period(uint32_t period_ms)
 {
-	uint8_t odr = lsm6dso_gyro_odr(period_ms);
+	uint8_t odr = lsm6dso_calc_gyro_odr(period_ms);
 	if (!ready || (odr == gyro_odr && !gyro_unsure))
 		return true;
 	gyro_unsure = true;
@@ -360,7 +360,7 @@ bool lsm6dso_gyro_set_period(uint32_t period_ms)
 	return true;
 }
 
-bool lsm6dso_gyro(int16_t v[3])
+bool lsm6dso_read_gyro(int16_t v[3])
 {
 	uint8_t raw[6];
 	if (!gyro_odr || time_ms() - gyro_t < G_SETTLE_MS || main_page() || rd(OUTX_L_G, raw, 6))
@@ -413,7 +413,7 @@ static int lsm_raw(uint8_t bank, uint8_t offset, const uint8_t *w, unsigned wn, 
 const struct hub_driver hub_lsm6dso = {
 	.init = lsm_init,
 	.poll = lsm_poll,
-	.steps = lsm_steps,
+	.get_steps = lsm_steps,
 	.take_tilt = lsm_tilted,
 	.tilt_set_enabled = lsm_tilt_set_enabled,
 	.device_changed = lsm_device_changed,
@@ -426,9 +426,9 @@ const struct hub_driver hub_lsm6dso = {
 	.status = lsm_status,
 	.raw = lsm_raw,
 	.heart_rate_set_enabled = afe4900_set_enabled,
-	.heart_rate = afe4900_rate,
+	.get_heart_rate = afe4900_get_rate,
 	.compass_set_enabled = sns_compass,
-	.heading = sns_heading,
+	.get_heading = sns_get_heading,
 	.pressure_start = sns_pressure_start,
 	.take_pressure = sns_take_pressure,
 };

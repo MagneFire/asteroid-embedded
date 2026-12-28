@@ -72,7 +72,7 @@ void compass_app_pass(bool on, uint32_t now)
 	if (!on)
 		return;
 	float heading = 0;
-	int accuracy = hub_heading(&heading);
+	int accuracy = hub_get_heading(&heading);
 	if (compass_view_update(&view, heading, accuracy, now))
 		show();
 }

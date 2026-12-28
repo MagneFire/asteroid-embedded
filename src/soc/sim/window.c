@@ -77,7 +77,7 @@ static void present(void)
 	unsigned level;
 	sim_panel(&on, &idle, &level);
 	if (on) {
-		SDL_UpdateTexture(texture, NULL, sim_frame(), (int)sim.width * 2);
+		SDL_UpdateTexture(texture, NULL, sim_get_frame(), (int)sim.width * 2);
 		uint8_t m = (uint8_t)(idle ? 140 : 90 + level * 165 / 255);
 		SDL_SetTextureColorMod(texture, m, m, m);
 		SDL_RenderTexture(renderer, texture, NULL, &dst);

@@ -213,7 +213,7 @@ bool game_tick(uint32_t now)
 	return r;
 }
 
-uint32_t game_next_ms(uint32_t now)
+uint32_t game_get_next_ms(uint32_t now)
 {
 	if (!settling)
 		return UINT32_MAX;
@@ -232,17 +232,17 @@ void game_save(void)
 		dirty = false;
 }
 
-const struct ui_tile *game_tiles(void)
+const struct ui_tile *game_get_tiles(void)
 {
 	return tiles;
 }
 
-uint32_t game_score(void)
+uint32_t game_get_score(void)
 {
 	return score;
 }
 
-uint32_t game_best(void)
+uint32_t game_get_best(void)
 {
 	return best;
 }

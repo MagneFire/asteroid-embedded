@@ -23,7 +23,7 @@ enum {
 	SGX_HEAPS
 };
 
-uint32_t sgx_heap_base(unsigned heap);
+uint32_t sgx_get_heap_base(unsigned heap);
 
 #define SGX_MEM_READ             (1u << 0)
 #define SGX_MEM_WRITE            (1u << 1)

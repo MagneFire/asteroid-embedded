@@ -88,7 +88,7 @@ static int brightness_wanted(void)
 	int percent = setting_get(power_is_nightstand() ? SETTING_NIGHTSTAND_BRIGHTNESS :
 							  SETTING_BRIGHTNESS);
 	if (is_auto_brightness_enabled())
-		percent = auto_brightness_percent(&autob, percent);
+		percent = auto_brightness_update_percent(&autob, percent);
 	return brightness_clamp_awake_percent(percent, power_is_cinema_on());
 }
 
@@ -144,7 +144,7 @@ void brightness_pass(uint32_t now, bool hold)
 	/* Without a backlight chip a step waits for the frame being sent, so take fewer. */
 	if (fade_now != fade_to && (board->backlight || now - step_t >= fade_step_ms())) {
 		uint32_t gone = now - fade_t;
-		int b = brightness_fade(fade_from, fade_to, gone, fade_ms);
+		int b = brightness_calc_fade(fade_from, fade_to, gone, fade_ms);
 		if (b != fade_now) {
 			fade_now = b;
 			step_t = now;
@@ -164,7 +164,7 @@ static uint32_t lux_next_ms(uint32_t now)
 	return gone >= LUX_WAIT_MS ? 1 : LUX_WAIT_MS - gone;
 }
 
-uint32_t brightness_next_ms(uint32_t now)
+uint32_t brightness_get_next_ms(uint32_t now)
 {
 	if (!power_is_awake())
 		return lux_next_ms(now);
@@ -231,7 +231,7 @@ static void ambient_backlight(void)
 {
 	static uint8_t shown;
 	int32_t lux = light_finish();
-	uint8_t code = brightness_aod_code(board->aod_curve, lux, board->backlight_aod_code);
+	uint8_t code = brightness_calc_aod_code(board->aod_curve, lux, board->backlight_aod_code);
 	if (code != shown)
 		log_printf("light: %ld lux, code %u\n", lux, code);
 	shown = code;
@@ -241,7 +241,7 @@ static void ambient_backlight(void)
 static uint8_t aod_level(void)
 {
 	unsigned percent = is_auto_brightness_enabled() ? board->panel.aod_auto_percent : 0;
-	return brightness_aod_level(percent ? brightness_wanted() : 0, percent);
+	return brightness_calc_aod_level(percent ? brightness_wanted() : 0, percent);
 }
 
 void brightness_aod_begin(void)
@@ -264,7 +264,7 @@ static void tilt_light_pick(int32_t lux, uint32_t now)
 {
 	lux_seen = lux;
 	lit = lit_is_fixed ? lit_fixed :
-			     brightness_tilt_light(lux, setting_get(SETTING_TILT_LIGHT_COLOR));
+			     brightness_calc_tilt_light(lux, setting_get(SETTING_TILT_LIGHT_COLOR));
 	log_printf("backlight: %ld lux after %lu ms, %u/%u %s\n", (long)lux,
 		   (unsigned long)(now - lux_t), lit.dbv, lit.pixel, lit.red ? "red" : "white");
 }

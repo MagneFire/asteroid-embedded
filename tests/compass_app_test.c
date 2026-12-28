@@ -27,7 +27,7 @@ void hub_compass_set_enabled(bool enabled)
 	hub_on = enabled;
 }
 
-int hub_heading(float *degrees)
+int hub_get_heading(float *degrees)
 {
 	*degrees = hub_degrees;
 	return hub_on ? hub_accuracy : -1;

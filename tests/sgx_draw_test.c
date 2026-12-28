@@ -63,12 +63,12 @@ bool sgx_is_running(void)
 	return running;
 }
 
-uint32_t sgx_generation(void)
+uint32_t sgx_get_generation(void)
 {
 	return generation;
 }
 
-struct sgx_mem *sgx_memory(void)
+struct sgx_mem *sgx_get_memory(void)
 {
 	return &mem;
 }
@@ -478,7 +478,7 @@ static void scene(const char *name, const struct tdraw *td, unsigned n, uint32_t
 		struct sgx_times t;
 		if (between)
 			between(i);
-		CHECKF(sgx_draw_frame(&f, &t), "%s: frame %u: %s", name, i, sgx_draw_failure());
+		CHECKF(sgx_draw_frame(&f, &t), "%s: frame %u: %s", name, i, sgx_draw_get_failure());
 	}
 	CHECKF(kick_no >= r.nk, "%s: %u kicks recorded, %u made", name, r.nk, kick_no);
 }

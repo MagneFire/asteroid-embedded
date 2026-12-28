@@ -471,10 +471,10 @@ int main(void)
 	struct swd_flash f;
 	nops = 0;
 	CHECK(swd_flash_begin(&f, &link, SWD_FLASH_FIRST, img, sizeof img) == 0);
-	CHECK(swd_flash_done(&f) == 0 && ops_are("Ec000"));
-	CHECK(swd_flash_step(&f) == 1 && swd_flash_done(&f) == 0x2000);
-	CHECK(swd_flash_step(&f) == 1 && swd_flash_done(&f) == 0x4000);
-	CHECK(swd_flash_step(&f) == 0 && swd_flash_done(&f) == sizeof img);
+	CHECK(swd_flash_get_done(&f) == 0 && ops_are("Ec000"));
+	CHECK(swd_flash_step(&f) == 1 && swd_flash_get_done(&f) == 0x2000);
+	CHECK(swd_flash_step(&f) == 1 && swd_flash_get_done(&f) == 0x4000);
+	CHECK(swd_flash_step(&f) == 0 && swd_flash_get_done(&f) == sizeof img);
 	CHECK(swd_flash_step(&f) == 0 && ops_are("Ec000 Ee000 Pe000 E10000 P10000 Pc000"));
 	CHECK(swd_flash_abort(&f) == 0 && halted && regs[15] != PARK);
 

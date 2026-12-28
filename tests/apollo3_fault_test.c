@@ -36,7 +36,7 @@ int flash_program(uint32_t addr, const uint32_t *words, uint32_t n)
 static struct store_info info = { .open = true, .writable = true, .size = STORE_FLASH_SIZE };
 static const struct emmc_info card = { .ready = true };
 
-const struct emmc_info *emmc_card(void)
+const struct emmc_info *emmc_get_card(void)
 {
 	return &card;
 }
@@ -46,7 +46,7 @@ int store_open(void)
 	return 0;
 }
 
-const struct store_info *store_info(void)
+const struct store_info *store_get_info(void)
 {
 	return &info;
 }
@@ -179,7 +179,7 @@ bool batt_is_on_usb(void)
 	return false;
 }
 
-const char *boot_reason(void)
+const char *boot_get_reason(void)
 {
 	return "software POI";
 }
@@ -194,7 +194,7 @@ bool store_is_quiet(void)
 	return true;
 }
 
-uint32_t store_quiet_wait_ms(void)
+uint32_t store_get_quiet_wait_ms(void)
 {
 	return 0;
 }

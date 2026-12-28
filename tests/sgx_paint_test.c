@@ -116,7 +116,7 @@ bool sgx_has_failed(void)
 	return failed;
 }
 
-uint32_t sgx_generation(void)
+uint32_t sgx_get_generation(void)
 {
 	return generation;
 }
@@ -179,7 +179,7 @@ void sgx_draw_rows_format(uint8_t format)
 	rows_format = format;
 }
 
-const char *sgx_draw_failure(void)
+const char *sgx_draw_get_failure(void)
 {
 	return refused ? "fake refusal" : "fake failure";
 }
@@ -679,8 +679,8 @@ static void same(const char *name, void (*paint)(const struct api *, uint32_t *)
 	/* What was painted holds every pixel with content, but in the bands
 	 * the UI wrote itself. */
 	struct paint_bounds k;
-	CHECKF(paint_bounds(mem.layer, &k), "%s: no bounds", name);
-	CHECKF(!paint_bounds(mem.layer, &k), "%s: the bounds were not taken", name);
+	CHECKF(paint_get_bounds(mem.layer, &k), "%s: no bounds", name);
+	CHECKF(!paint_get_bounds(mem.layer, &k), "%s: the bounds were not taken", name);
 	for (int y = 0; y < SIZE && !noise; y++) {
 		int b = y / PAINT_BAND;
 		if (k.scan >> b & 1)

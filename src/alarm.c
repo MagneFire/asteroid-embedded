@@ -37,7 +37,7 @@ static void save(void)
 	kv_set(KV_ALARMS, buf, 1 + count * sizeof(struct alarm));
 }
 
-unsigned alarm_count(void)
+unsigned alarm_get_count(void)
 {
 	load();
 	return count;
@@ -113,7 +113,7 @@ void alarm_snooze(uint32_t rtc)
 }
 
 /* Seconds until the next minute an alarm or a snooze could ring in. */
-uint32_t alarm_next_s(uint32_t rtc)
+uint32_t alarm_get_next_s(uint32_t rtc)
 {
 	load();
 	uint32_t best = UINT32_MAX, now = rtc / 60;

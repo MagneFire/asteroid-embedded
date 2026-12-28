@@ -710,7 +710,8 @@ static void mpu_status(say_fn say)
 	    pedo_samples, pedo.steps, pedo.rejected, pedo.threshold_mg);
 	if (ak_ready)
 		say("motion: compass accuracy %d, %u bins, %lu jumps, %lu turn resets\n",
-		    field_accuracy, compass_bins(&compass), compass.jumps, compass.turn_resets);
+		    field_accuracy, compass_count_bins(&compass), compass.jumps,
+		    compass.turn_resets);
 	if (have_latest)
 		say("motion: accel %d %d %d mg, int %u\n", latest[0], latest[1], latest[2],
 		    gpio_get(GPIO_IRQ));
@@ -720,18 +721,18 @@ static void mpu_status(say_fn say)
 const struct hub_driver hub_mpu6515 = {
 	.init = mpu_init,
 	.poll = mpu_poll,
-	.steps = mpu_steps,
+	.get_steps = mpu_steps,
 	.take_tilt = mpu_tilted,
 	.tilt_set_enabled = mpu_tilt_set_enabled,
 	.can_power_collapse = mpu_can_power_collapse,
 	.accel_set_enabled = mpu_accel_set_enabled,
 	.take_accel = mpu_accel,
 	.compass_set_enabled = mpu_compass_set_enabled,
-	.heading = mpu_heading,
+	.get_heading = mpu_heading,
 	.status = mpu_status,
 	.option = mpu_option,
 	.power_down = mpu_power_down,
 	.heart_rate_set_enabled = pah8001_set_enabled,
-	.heart_rate = pah8001_rate,
-	.heart_contact = pah8001_contact,
+	.get_heart_rate = pah8001_get_rate,
+	.get_heart_contact = pah8001_get_contact,
 };

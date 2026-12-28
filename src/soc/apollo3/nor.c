@@ -56,7 +56,7 @@ void nor_init(void)
 		   nor.jedec_id[2], (unsigned)(nor.size >> 20), ret ? ", not usable" : "");
 }
 
-uint32_t nor_size(void)
+uint32_t nor_get_size(void)
 {
 	return nor.size;
 }

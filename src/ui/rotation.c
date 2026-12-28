@@ -57,7 +57,7 @@ void rotation_set(int degrees, uint32_t now)
 	angle = degrees;
 }
 
-int rotation_angle(void)
+int rotation_get_angle(void)
 {
 	return angle;
 }

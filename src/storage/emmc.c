@@ -3,7 +3,7 @@
  * deselected and asleep. Data moves through an aligned bounce buffer.
  * Writes are refused unless the whole range lies inside one range of
  * the write guard; the guard only accepts ranges inside the
- * emmc_write_partition partition. */
+ * emmc_get_write_partition partition. */
 #include <string.h>
 #include "asteroid.h"
 #include "board/board.h"
@@ -203,7 +203,7 @@ static int card_speed_up(void)
 	card.high_speed = true;
 	if ((ret = wait_tran(1000)))
 		return ret;
-	unsigned width = emmc_host_max_width();
+	unsigned width = emmc_host_get_max_width();
 	if ((ret = ext_csd_switch(SWITCH_WRITE_BYTE, EXT_CSD_BUS_WIDTH, width == 8 ? 2 : 1))) {
 		log_printf("emmc: BUS_WIDTH switch failed %d\n", ret);
 		return ret;
@@ -306,7 +306,7 @@ static int card_resetup(void)
 	return err;
 }
 
-const struct emmc_info *emmc_card(void)
+const struct emmc_info *emmc_get_card(void)
 {
 	return &card;
 }
@@ -399,7 +399,7 @@ void emmc_idle(void)
 		last_io_ms = time_ms();
 }
 
-uint32_t emmc_next_ms(void)
+uint32_t emmc_get_next_ms(void)
 {
 	if (!card.ready || card_asleep || card_off)
 		return UINT32_MAX;
@@ -481,7 +481,7 @@ int emmc_write(uint32_t lba, uint32_t n, const void *buf)
 	return ret;
 }
 
-const char *emmc_write_partition(void)
+const char *emmc_get_write_partition(void)
 {
 	return board->store_part.name ? board->store_part.name : "cache";
 }
@@ -490,14 +490,14 @@ int emmc_set_guard(const struct emmc_range *ranges, unsigned count)
 {
 	emmc_clear_guard();
 	if (!card.ready || count > MAX_GUARD ||
-	    emmc_part_find(emmc_write_partition(), &guard_first, &guard_count))
+	    emmc_part_find(emmc_get_write_partition(), &guard_first, &guard_count))
 		return -ENODEV;
 	for (unsigned i = 0; i < count; i++) {
 		if (!ranges[i].count || ranges[i].first < guard_first ||
 		    ranges[i].count > guard_count ||
 		    ranges[i].first - guard_first > guard_count - ranges[i].count) {
 			log_printf("emmc: guard range %lu+%lu outside %s\n", ranges[i].first,
-				   ranges[i].count, emmc_write_partition());
+				   ranges[i].count, emmc_get_write_partition());
 			return -EINVAL;
 		}
 	}
@@ -695,7 +695,7 @@ int emmc_part_scan(void)
 	return ret;
 }
 
-unsigned emmc_part_count(void)
+unsigned emmc_part_get_count(void)
 {
 	return nparts;
 }

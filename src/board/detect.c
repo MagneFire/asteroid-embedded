@@ -100,7 +100,7 @@ static const struct board *beluga_size(const void *fdt, uint32_t *w, uint32_t *h
 		return big;
 	const char *args = fdt_prop(fdt, "/chosen", "bootargs", &len);
 	char v[72];
-	if (args && fdt_bootarg(args, len, "mdss_mdp3.panel=", v, sizeof v))
+	if (args && fdt_get_bootarg(args, len, "mdss_mdp3.panel=", v, sizeof v))
 		for (const char *p = v; *p; p++)
 			if (!strncmp(p, "320x360", 7))
 				return small;
@@ -127,7 +127,7 @@ static const struct board *by_panel(uint32_t w, uint32_t h)
 	return NULL;
 }
 
-/* fdt_bootarg joins a repeated key's values with a slash. */
+/* fdt_get_bootarg joins a repeated key's values with a slash. */
 static bool first_is(const char *v, const char *name)
 {
 	size_t n = strlen(name);
@@ -150,14 +150,14 @@ static const struct board *by_bootargs_8009(const void *fdt)
 	char v[72];
 	if (!args)
 		return NULL;
-	if (fdt_bootarg(args, len, "androidboot.hardware=", v, sizeof v)) {
+	if (fdt_get_bootarg(args, len, "androidboot.hardware=", v, sizeof v)) {
 		if (first_is(v, "sawshark"))
 			return &board_sawfish;
 		for (unsigned i = 0; i < ARRAY_SIZE(shared_8009); i++)
 			if (first_is(v, shared_8009[i]->name))
 				return shared_8009[i];
 	}
-	if (fdt_bootarg(args, len, "mdss_mdp3.panel=", v, sizeof v)) {
+	if (fdt_get_bootarg(args, len, "mdss_mdp3.panel=", v, sizeof v)) {
 		if (has(v, "auo_x120"))
 			return &board_ray;
 		if (has(v, "auo_h139"))
@@ -221,12 +221,12 @@ static struct {
 	{ "androidboot.ots=", "" },
 };
 
-const char *boot_args(void)
+const char *boot_get_args(void)
 {
 	return args_line[0] ? args_line : NULL;
 }
 
-const char *boot_arg(const char *key)
+const char *boot_get_arg(const char *key)
 {
 	for (unsigned i = 0; i < ARRAY_SIZE(kept_args); i++)
 		if (!strcmp(kept_args[i].key, key))
@@ -245,12 +245,12 @@ static void read_bootargs(const void *fdt)
 	if (!args)
 		return;
 	for (unsigned i = 0; i < ARRAY_SIZE(kept_args); i++)
-		fdt_bootarg(args, len, kept_args[i].key, kept_args[i].value,
-			    sizeof kept_args[i].value);
+		fdt_get_bootarg(args, len, kept_args[i].key, kept_args[i].value,
+				sizeof kept_args[i].value);
 	char v[72];
 	unsigned n = 0;
 	for (unsigned i = 0; i < ARRAY_SIZE(logged_args) && n < sizeof args_line; i++) {
-		if (!fdt_bootarg(args, len, logged_args[i].key, v, sizeof v))
+		if (!fdt_get_bootarg(args, len, logged_args[i].key, v, sizeof v))
 			continue;
 		const char *s = strchr(v, ',');
 		s = s && !strncmp(s + 1, "mdss_dsi_", 9) ? s + 10 : v;
@@ -265,9 +265,9 @@ static void read_bootargs(const void *fdt)
 	log_printf("bootargs:%s\n", args_line);
 
 	char why[24], warm[4], line[40];
-	if (fdt_bootarg(args, len, "androidboot.bootreason=", why, sizeof why)) {
+	if (fdt_get_bootarg(args, len, "androidboot.bootreason=", why, sizeof why)) {
 		snprintf(line, sizeof line, ", bootloader says %s%s", why,
-			 fdt_bootarg(args, len, "qpnp-power-on.warm_boot=", warm, sizeof warm) ?
+			 fdt_get_bootarg(args, len, "qpnp-power-on.warm_boot=", warm, sizeof warm) ?
 				 " warm" :
 				 "");
 		boot_reason_add(line);
@@ -278,7 +278,7 @@ void board_detect(uint32_t machtype, const void *fdt)
 {
 	uint32_t w = 0, h = 0;
 	const char *model = fdt_is_valid(fdt) ? fdt_prop(fdt, "/", "model", NULL) : NULL;
-	uint32_t platform = smem_hw_platform(), subtype = smem_hw_subtype();
+	uint32_t platform = smem_read_hw_platform(), subtype = smem_read_hw_subtype();
 	if (chip == &chip_8009) {
 		const struct board *b = NULL;
 		if (fdt_is_valid(fdt) &&

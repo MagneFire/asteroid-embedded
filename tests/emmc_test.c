@@ -218,7 +218,7 @@ void emmc_host_high_speed(void)
 {
 }
 
-unsigned emmc_host_max_width(void)
+unsigned emmc_host_get_max_width(void)
 {
 	return 8;
 }
@@ -344,12 +344,12 @@ static void rinato_store(void)
 	uint8_t blk[512] = { 0 };
 	rinato_disk();
 	board = &rinato;
-	check(!strcmp(emmc_write_partition(), "ramdisk1"), "the store is not in ramdisk1");
+	check(!strcmp(emmc_get_write_partition(), "ramdisk1"), "the store is not in ramdisk1");
 	check(store_reopen(), "no store in ramdisk1");
 	expect("ramdisk1", RAMDISK1, 16384);
 	expect("user", 589824, 5992448);
 	expect("system-data", 327680, 262144);
-	const struct store_info *s = store_info();
+	const struct store_info *s = store_get_info();
 	check(s->writable && !strcmp(s->part, "ramdisk1") && s->segs[0].lba == RAMDISK1 &&
 		      s->size == STORE_MIN_SIZE,
 	      "a blank ramdisk1 is not taken");
@@ -417,27 +417,27 @@ static void rinato_store(void)
 	uint8_t one[512];
 	memset(one, 0x5a, sizeof one);
 	memcpy(one, magic, sizeof magic);
-	uint32_t gen = emmc_card()->generation;
+	uint32_t gen = emmc_get_card()->generation;
 	check(!emmc_sleep(true), "the card did not go to sleep");
 	reset_lost = true;
 	check(!store_write(0, one, sizeof one) && !memcmp(sector(RAMDISK1, false), one, 512),
 	      "a write was lost to a card that lost power");
-	check(emmc_card()->ready && emmc_card()->generation == gen && !reset_lost &&
-		      emmc_card()->bus_width == 8,
+	check(emmc_get_card()->ready && emmc_get_card()->generation == gen && !reset_lost &&
+		      emmc_get_card()->bus_width == 8,
 	      "the card was not set up again in place");
 	check(!emmc_write(RAMDISK1 + 1, 1, all) && emmc_write(57344, 1, blk) == EMMC_REFUSED,
 	      "the guard changed over the setup");
 	check(!emmc_sleep(true), "the card did not go to sleep again");
 	reset_lost = true;
 	cid0 = 0x1234;
-	check(store_read(0, blk, sizeof blk) && !emmc_card()->ready &&
+	check(store_read(0, blk, sizeof blk) && !emmc_get_card()->ready &&
 		      strstr(last_log, "another card"),
 	      "another card was taken for the same");
 	cid0 = 0;
 	memset(sector(RAMDISK1, false), 0, 512);
 
 	check(store_reopen(), "the card did not open again");
-	gen = emmc_card()->generation;
+	gen = emmc_get_card()->generation;
 	last_log[0] = 0;
 	check(!emmc_sleep(true) && !store_read(0, blk, sizeof blk) && !last_log[0],
 	      "a sleep and wake was logged");
@@ -449,11 +449,11 @@ static void rinato_store(void)
 	      "the card was powered off without flushing its cache");
 	check(!emmc_power_off() && power_offs == 1, "the card was powered off twice");
 	emmc_idle();
-	check(!emmc_sleep(true) && emmc_next_ms() == UINT32_MAX && !sent_unpowered,
+	check(!emmc_sleep(true) && emmc_get_next_ms() == UINT32_MAX && !sent_unpowered,
 	      "an unpowered card was sent a command");
 	check(!store_read(0, blk, sizeof blk) && !unpowered && !reset_lost && off_for >= 50,
 	      "the card was not powered on for a read, 50 ms after power off");
-	check(emmc_card()->ready && emmc_card()->generation == gen,
+	check(emmc_get_card()->ready && emmc_get_card()->generation == gen,
 	      "the card was not set up in place after power off");
 	check(!last_log[0], "a power off and on was logged");
 	flushed = flushes;
@@ -473,28 +473,29 @@ static void rinato_store(void)
 	refuse_switches = false;
 	for (unsigned i = 0; i < 2000; i++)
 		time_ms();
-	check(!emmc_init(true) && emmc_next_ms() > 2900, "the card sleeps right after init");
+	check(!emmc_init(true) && emmc_get_next_ms() > 2900, "the card sleeps right after init");
 	check(store_reopen(), "no store after init");
 
 	memset(sector(RAMDISK1 + 5, true), 0x12, 512);
-	check(store_reopen() && !store_info()->writable,
+	check(store_reopen() && !store_get_info()->writable,
 	      "ramdisk1 with other data in it was taken");
 	memset(sector(RAMDISK1 + 5, false), 0, 512);
 	memset(sector(RAMDISK1 + 71, true), 0x12, 512);
-	check(store_reopen() && !store_info()->writable,
+	check(store_reopen() && !store_get_info()->writable,
 	      "other data at the store's end was missed");
 	memset(sector(RAMDISK1 + 71, false), 0, 512);
 	memset(sector(RAMDISK1 + 32, true), 0xff, 512);
-	check(store_reopen() && !store_info()->writable, "a store of mixed blanks was taken");
+	check(store_reopen() && !store_get_info()->writable, "a store of mixed blanks was taken");
 	memcpy(sector(RAMDISK1 + 32, false), magic, 4);
 	memset(sector(RAMDISK1, true), 0x12, 512);
-	check(store_reopen() && store_info()->writable,
+	check(store_reopen() && store_get_info()->writable,
 	      "the store was refused after a write to one slot was cut short");
 
 	board = &moved;
-	check(!store_reopen() && !store_info()->open, "ramdisk1 elsewhere than expected was used");
+	check(!store_reopen() && !store_get_info()->open,
+	      "ramdisk1 elsewhere than expected was used");
 	board = &stock;
-	check(!strcmp(emmc_write_partition(), "cache"), "the store left cache");
+	check(!strcmp(emmc_get_write_partition(), "cache"), "the store left cache");
 	check(!store_reopen(), "a store without a cache partition");
 	board = &disk_board;
 }
@@ -506,13 +507,13 @@ int main(int argc, char **argv)
 	else
 		minnow_disk();
 	check(!emmc_init(true), "init failed");
-	const struct emmc_info *card = emmc_card();
+	const struct emmc_info *card = emmc_get_card();
 	check(card->ready && card->sectors == SECTORS && card->bus_width == 8 && width == 8 &&
 		      card->clock_hz == 50000000,
 	      "the card is not as set up");
 	check(open_drain_calls == 2, "open drain not switched on and off");
 	check(!emmc_part_scan(), "no partition table");
-	check(emmc_part_count() == 16, "not 16 partitions");
+	check(emmc_part_get_count() == 16, "not 16 partitions");
 	expect("p1", 256, 256);
 	expect("mbm", 1024, 1024);
 	expect("boot", 18432, 32768);
@@ -524,13 +525,14 @@ int main(int argc, char **argv)
 	if (!image) {
 		/* A link that points back, and one past the end, end the scan. */
 		entry(sector(3072 + 5, false), 1, 0x05, 2, 1);
-		check(emmc_part_scan() && !emmc_part_count(), "a loop in the chain was followed");
+		check(emmc_part_scan() && !emmc_part_get_count(),
+		      "a loop in the chain was followed");
 		entry(sector(3072 + 5, false), 1, 0x05, 7730176, 1);
-		check(emmc_part_scan() && !emmc_part_count(),
+		check(emmc_part_scan() && !emmc_part_get_count(),
 		      "a link outside the extended partition was followed");
 		entry(sector(3072 + 5, false), 1, 0, 0, 0);
 		entry(sector(3072 + 5, false), 0, 0x83, 0xfffff800u, 1024);
-		check(emmc_part_scan() && !emmc_part_count(),
+		check(emmc_part_scan() && !emmc_part_get_count(),
 		      "a partition outside the extended partition was taken");
 		rinato_store();
 	}

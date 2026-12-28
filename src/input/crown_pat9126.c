@@ -170,7 +170,7 @@ static bool pat9126_init(void)
 		log_printf("crown: no i2c\n");
 		return false;
 	}
-	const char *ots = boot_arg("androidboot.ots=");
+	const char *ots = boot_get_arg("androidboot.ots=");
 	int cal = ots_res_x(ots);
 	res_x = cal < 0 ? RES_X_DEFAULT : (uint8_t)cal;
 	uint8_t pid = 0;

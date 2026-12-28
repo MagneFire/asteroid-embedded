@@ -58,5 +58,5 @@ int compass_feed(struct compass *compass, const float raw[3], const float gyro[3
 /* A sample out of the magnetometer's range: a magnet, as for a jump.
  * The result is the accuracy. */
 int compass_overflow(struct compass *compass);
-unsigned compass_bins(const struct compass *compass);
+unsigned compass_count_bins(const struct compass *compass);
 #endif

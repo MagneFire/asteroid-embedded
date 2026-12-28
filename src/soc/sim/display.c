@@ -35,7 +35,7 @@ void sim_panel(bool *on, bool *dim, unsigned *brightness)
 	*brightness = level;
 }
 
-const uint16_t *sim_frame(void)
+const uint16_t *sim_get_frame(void)
 {
 	return frame;
 }
@@ -122,7 +122,7 @@ void ui_draw_end(void)
 	sim_window_dirty();
 }
 
-uint32_t *display_backbuffer(void)
+uint32_t *display_get_backbuffer(void)
 {
 	return NULL;
 }
@@ -135,7 +135,7 @@ void display_set_idle_hook(void (*fn)(void))
 {
 }
 
-uint32_t display_frames(void)
+uint32_t display_get_frames(void)
 {
 	return frames;
 }
@@ -233,7 +233,7 @@ void screenshot_to_file(int layer)
 		;
 	adb_fs_write("screen.jpg", 0100644, rtc_read(), out, j.len);
 	char path[512];
-	sim_state_path("screen.png", path, sizeof path);
+	sim_get_state_path("screen.png", path, sizeof path);
 	sim_png(path);
 	log_printf("screenshot: %lux%lu jpeg, %lu bytes, and %s\n", w, h, j.len, path);
 	free(xrgb);

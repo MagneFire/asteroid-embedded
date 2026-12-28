@@ -130,7 +130,7 @@ static bool holds(const char *out, unsigned n, const char *v, size_t vlen)
 	return false;
 }
 
-unsigned fdt_bootarg(const char *args, uint32_t len, const char *key, char *out, unsigned cap)
+unsigned fdt_get_bootarg(const char *args, uint32_t len, const char *key, char *out, unsigned cap)
 {
 	size_t klen = strlen(key);
 	unsigned n = 0;
@@ -162,7 +162,7 @@ static uint32_t root_cells(const void *fdt, const char *name, uint32_t absent)
 	return p && len == 4 ? be32(p) : absent;
 }
 
-uint64_t fdt_memory_size(const void *fdt)
+uint64_t fdt_get_memory_size(const void *fdt)
 {
 	uint32_t a = root_cells(fdt, "#address-cells", 2), s = root_cells(fdt, "#size-cells", 1);
 	uint32_t len;

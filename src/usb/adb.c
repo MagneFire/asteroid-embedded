@@ -261,8 +261,8 @@ static void sync_produce(struct stream *s)
 	} else if (s->reply == RP_LIST) {
 		size_t plen = strlen(s->path);
 		bool slash = plen && s->path[plen - 1] == '/';
-		for (; s->idx < adb_fs_slots(); s->idx++) {
-			struct adb_file *f = adb_fs_entry(s->idx);
+		for (; s->idx < adb_fs_get_slot_count(); s->idx++) {
+			struct adb_file *f = adb_fs_get_entry(s->idx);
 			if (!f || strncmp(f->name, s->path, plen))
 				continue;
 			const char *name = f->name + plen;
@@ -646,7 +646,7 @@ bool adb_is_online(void)
 	return online;
 }
 
-uint32_t adb_rx_expected(void)
+uint32_t adb_get_rx_expected(void)
 {
 	return rx_payload ? rx_len - rx_got : HDR - rx_hdr_len;
 }
@@ -727,7 +727,7 @@ void adb_rx_xfer(const void *buf, uint32_t queued, uint32_t n, bool ok)
 		adb_rx(buf, n);
 }
 
-int adb_rx_state(char *buf, size_t n)
+int adb_get_rx_state(char *buf, size_t n)
 {
 	int k = snprintf(buf, n, "rx payload %d len %lu got %lu hdr %lu, streams", rx_payload,
 			 rx_len, rx_got, rx_hdr_len);

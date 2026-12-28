@@ -445,5 +445,5 @@ const struct touch_driver touch_mms128s = {
 	.stats = mms_stats,
 	.suspend = mms_suspend,
 	.resume = mms_resume,
-	.next_ms = mms_next_ms,
+	.get_next_ms = mms_next_ms,
 };

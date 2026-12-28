@@ -149,7 +149,7 @@ void timer_resume(void)
 {
 }
 
-uint32_t timer_left_ms(void)
+uint32_t timer_get_left_ms(void)
 {
 	uint64_t now = cnt_now();
 	return due > now ? count_to(due - now, 1000) : 0;

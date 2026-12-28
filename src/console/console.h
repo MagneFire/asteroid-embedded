@@ -52,6 +52,6 @@ bool console_is_cancelled(void);
  * still there. */
 bool console_is_connected(void);
 /* What the output takes now without waiting. */
-size_t console_room(void);
+size_t console_get_room(void);
 void console_write(const char *text, size_t len);
 #endif

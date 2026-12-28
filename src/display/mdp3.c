@@ -370,7 +370,7 @@ static bool gdsc_set(bool on)
 
 static void gdsc_collapse(void)
 {
-	if (!pmic_is_pm660() || collapsed || device_state().awake ||
+	if (!pmic_is_pm660() || collapsed || device_get_state().awake ||
 	    (readl(MDSS_GDSCR) & GDSC_HW_CTL))
 		return;
 	core_clocks(true);

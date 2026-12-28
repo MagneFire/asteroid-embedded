@@ -33,9 +33,9 @@ struct idle_state {
 /* The clock chip wakes it on whole seconds. */
 #define SLEEP_MIN_MS 3000u
 
-uint32_t idle_blocked(const struct idle_state *state, bool sleep);
+uint32_t idle_calc_blocked(const struct idle_state *state, bool sleep);
 void idle_block_names(uint32_t blocked, char *buf, size_t size);
-uint32_t sleep_secs(uint32_t next_ms);
+uint32_t sleep_calc_secs(uint32_t next_ms);
 
 /* The same moment on both, so whole seconds do not add up to an error. */
 struct sleep_clock {
@@ -44,5 +44,5 @@ struct sleep_clock {
 };
 
 void sleep_anchor(struct sleep_clock *anchor, uint32_t now_secs, uint32_t now_ms);
-uint32_t sleep_catch_up(const struct sleep_clock *anchor, uint32_t now_secs, uint32_t now_ms);
+uint32_t sleep_calc_catch_up(const struct sleep_clock *anchor, uint32_t now_secs, uint32_t now_ms);
 #endif

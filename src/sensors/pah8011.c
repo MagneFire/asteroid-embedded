@@ -336,7 +336,7 @@ static void frame(int32_t x)
 	out_at -= FRAME_MS;
 	prev = x;
 	if (fresh) {
-		rate = hr_bpm(&quality);
+		rate = hr_get_bpm(&quality);
 		readings++;
 	}
 }
@@ -427,7 +427,7 @@ bool pah8011_can_power_collapse(void)
 	return !on || !wanted;
 }
 
-uint32_t pah8011_rate(uint8_t *status, unsigned *n)
+uint32_t pah8011_get_rate(uint8_t *status, unsigned *n)
 {
 	if (status)
 		*status = quality;
@@ -436,7 +436,7 @@ uint32_t pah8011_rate(uint8_t *status, unsigned *n)
 	return rate;
 }
 
-int pah8011_contact(void)
+int pah8011_get_contact(void)
 {
 	return on && wanted && touch_read ? touch : -1;
 }
@@ -520,7 +520,7 @@ const struct wear_driver wear_pah8011 = {
 	.init = skin_init,
 	.poll = skin_poll,
 	.set_enabled = skin_set_enabled,
-	.on_wrist = skin_on_wrist,
-	.next_ms = skin_next_ms,
+	.get_on_wrist = skin_on_wrist,
+	.get_next_ms = skin_next_ms,
 	.status = skin_status,
 };

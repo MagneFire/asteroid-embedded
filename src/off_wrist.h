@@ -119,8 +119,8 @@ bool off_wrist_is_held_by_workout(const struct off_wrist *state);
 bool off_wrist_take_ask_steps(struct off_wrist *state) __attribute__((warn_unused_result));
 /* The time until the next state, or until the hub has to be asked for
  * its steps, UINT32_MAX if none comes by itself. */
-uint32_t off_wrist_next_ms(const struct off_wrist *wrist, const struct off_wrist_input *input,
-			   uint32_t now);
+uint32_t off_wrist_get_next_ms(const struct off_wrist *wrist, const struct off_wrist_input *input,
+			       uint32_t now);
 
 /* Whether a wake for this cause means the watch is worn: not one for a
  * notification, an alarm or pairing, which come to a watch on a desk
@@ -142,7 +142,7 @@ struct off_wrist_probe {
 	/* Idle with neither tilt nor a wear sensor to notice a pick-up. */
 	bool sparse;
 	uint32_t idle_ms;
-	/* off_wrist_next_ms: until the next state. */
+	/* off_wrist_get_next_ms: until the next state. */
 	uint32_t next_state_ms;
 	/* The minute now and the last sample's minute and time. */
 	uint32_t minute, last_minute, last;
@@ -150,9 +150,9 @@ struct off_wrist_probe {
 
 bool off_wrist_probe_is_due(const struct off_wrist_probe *probe, uint32_t now);
 /* The time until one is due, UINT32_MAX if none or on the minute wake. */
-uint32_t off_wrist_probe_next_ms(const struct off_wrist_probe *probe, uint32_t now);
+uint32_t off_wrist_probe_get_next_ms(const struct off_wrist_probe *probe, uint32_t now);
 /* While a probe started at started waits for its sample: whether it
  * gives up now, and the time until it looks again. */
 bool off_wrist_probe_is_expired(uint32_t started, uint32_t now);
-uint32_t off_wrist_probe_wait_ms(uint32_t started, uint32_t now);
+uint32_t off_wrist_probe_get_wait_ms(uint32_t started, uint32_t now);
 #endif

@@ -393,7 +393,7 @@ bool link_send(const uint8_t *p, unsigned n)
 	return true;
 }
 
-enum link_result link_sent(void)
+enum link_result link_get_result(void)
 {
 	return tx_result;
 }
@@ -403,7 +403,7 @@ bool link_is_busy(void)
 	return ready && state != IDLE;
 }
 
-uint32_t link_quiet_ms(void)
+uint32_t link_get_quiet_ms(void)
 {
 	if (!ready)
 		return UINT32_MAX;
@@ -436,7 +436,7 @@ static uint32_t state_next_ms(uint32_t now)
 	}
 }
 
-uint32_t link_next_ms(void)
+uint32_t link_get_next_ms(void)
 {
 	if (!ready)
 		return UINT32_MAX;
@@ -495,7 +495,7 @@ void link_status(say_fn say)
 	    count.rx_errors[WIRE_BAD_SUM], count.rx_errors[WIRE_BAD_SEQ], count.rx_timeouts);
 	say("link: sent %lu, reported bad %lu, not read %lu, up_ack stuck %lu; %lu writes, %lu reads, %lu interrupts\n",
 	    count.tx, count.tx_check, count.tx_timeouts, count.tx_stuck, count.writes, count.reads,
-	    ios_interrupts());
+	    ios_get_interrupts());
 	say("link: dn_int ignored %lu times%s, %lu requests dropped before %u ms\n", count.deaf,
 	    deaf ? ", now" : "", count.strobes, LINK_DN_SETTLE_MS);
 	say("link: boot loader answered %lu times%s, %lu let go early, %lu times for the key (now %u)\n",

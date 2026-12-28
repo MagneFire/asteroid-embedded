@@ -74,5 +74,5 @@ void touch_lend(bool to_ap);
  * leaves it alone until touch_lend(false). */
 void touch_start_lent(void);
 /* How long until the driver has its own work to do, if it has any. */
-uint32_t touch_next_ms(void);
+uint32_t touch_get_next_ms(void);
 #endif

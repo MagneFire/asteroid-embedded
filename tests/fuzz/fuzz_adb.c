@@ -64,7 +64,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 		return 0;
 	size_t at = 0;
 	while (at < size) {
-		uint32_t want = adb_rx_expected();
+		uint32_t want = adb_get_rx_expected();
 		size_t n = size - at;
 		if (n > want)
 			n = want;

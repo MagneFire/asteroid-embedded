@@ -9,7 +9,7 @@
 #define LM3535_DIM 0x26
 #define LM3535_MAX 0x7f
 
-static inline uint8_t lm3535_code(uint8_t level)
+static inline uint8_t lm3535_calc_code(uint8_t level)
 {
 	if (level < 5)
 		return 0;

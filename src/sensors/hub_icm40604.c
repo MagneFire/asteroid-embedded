@@ -705,7 +705,7 @@ static void icm40604_status(say_fn say)
 	if (compass_wanted) {
 		fusion_angles(&fusion, a);
 		say("compass: heading %d, pitch %d, roll %d, accuracy %d, %u bins, chip %d %d %d, field %d %d %d uT\n",
-		    (int)a[0], (int)a[1], (int)a[2], field_accuracy, compass_bins(&compass),
+		    (int)a[0], (int)a[1], (int)a[2], field_accuracy, compass_count_bins(&compass),
 		    mag_raw[0], mag_raw[1], mag_raw[2], (int)field[0], (int)field[1],
 		    (int)field[2]);
 	}
@@ -721,8 +721,8 @@ const struct hub_driver hub_icm40604 = {
 	.take_accel = icm40604_accel,
 	.status = icm40604_status,
 	.compass_set_enabled = icm40604_compass_set_enabled,
-	.heading = icm40604_heading,
-	.steps = icm40604_steps,
+	.get_heading = icm40604_heading,
+	.get_steps = icm40604_steps,
 	.is_walking = icm40604_walking,
 	.power_down = icm40604_power_down,
 	.option = icm40604_option,

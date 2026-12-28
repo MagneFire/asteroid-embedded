@@ -53,12 +53,12 @@ unsigned link_recv(uint8_t *buf, unsigned cap);
  * it is over LINK_SEND_MAX. */
 bool link_send(const uint8_t *data, unsigned len);
 /* What became of the last payload queued. */
-enum link_result link_sent(void);
+enum link_result link_get_result(void);
 /* A transfer is under way. */
 bool link_is_busy(void);
 /* How long nothing has happened on the link, 0 while something is. */
-uint32_t link_quiet_ms(void);
-uint32_t link_next_ms(void);
+uint32_t link_get_quiet_ms(void);
+uint32_t link_get_next_ms(void);
 /* Whether the boot loader's ask is answered: while the watch has the
  * panel, with the AP off. */
 void link_answer_lk(bool on);

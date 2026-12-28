@@ -88,7 +88,7 @@ static void events(void)
 	sched_post(&a);
 	sched_post(&a);
 	CHECK(sched_has_pending());
-	CHECK(sched_next_ms(0) == 0);
+	CHECK(sched_get_next_ms(0) == 0);
 	CHECK(sched_run(0) == 2);
 	/* Posts coalesce, and tasks run in the order they were added. */
 	CHECK(runs[0] == 1 && runs[1] == 1 && order[0] == 0 && order[1] == 1);
@@ -101,12 +101,12 @@ static void irq_latch(void)
 	sched_begin();
 	CHECK(!sched_has_pending());
 	sched_irq();
-	CHECK(sched_has_pending() && sched_next_ms(0) == 0);
+	CHECK(sched_has_pending() && sched_get_next_ms(0) == 0);
 	/* A pass runs nothing for it, and does not clear it either. */
 	CHECK(sched_run(0) == 0 && sched_has_pending());
 	CHECK(!sched_is_stalled(1000, 50));
 	sched_begin();
-	CHECK(!sched_has_pending() && sched_next_ms(0) == UINT32_MAX);
+	CHECK(!sched_has_pending() && sched_get_next_ms(0) == UINT32_MAX);
 	/* A new round keeps the events. */
 	sched_post(&a);
 	sched_irq();
@@ -123,7 +123,7 @@ static void post_during_run(void)
 	sched_post(&c);
 	sched_run(0);
 	CHECK(runs[2] == 1 && runs[0] == 0);
-	CHECK(sched_has_pending() && sched_next_ms(0) == 0);
+	CHECK(sched_has_pending() && sched_get_next_ms(0) == 0);
 	post_other = NULL;
 	sched_run(0);
 	CHECK(runs[0] == 1 && !sched_has_pending());
@@ -195,29 +195,29 @@ static void unpost(void)
 static void deadlines(void)
 {
 	setup();
-	CHECK(sched_next_ms(0) == UINT32_MAX);
+	CHECK(sched_get_next_ms(0) == UINT32_MAX);
 	sched_after(&a, 0, 100);
 	sched_after(&b, 0, 40);
-	CHECK(sched_next_ms(0) == 40);
-	CHECK(sched_next_ms(39) == 1);
+	CHECK(sched_get_next_ms(0) == 40);
+	CHECK(sched_get_next_ms(39) == 1);
 	CHECK(sched_run(39) == 0);
 	CHECK(sched_run(40) == 1 && runs[1] == 1);
-	CHECK(sched_next_ms(40) == 60);
+	CHECK(sched_get_next_ms(40) == 60);
 	/* It fires once. */
 	CHECK(sched_run(41) == 0);
 	sched_cancel(&a);
-	CHECK(sched_run(100) == 0 && sched_next_ms(100) == UINT32_MAX);
+	CHECK(sched_run(100) == 0 && sched_get_next_ms(100) == UINT32_MAX);
 	/* A task can ask for its next deadline as it runs. */
 	rearm = &c;
 	sched_at(&c, 200);
 	sched_run(200);
-	CHECK(sched_next_ms(200) == 100);
+	CHECK(sched_get_next_ms(200) == 100);
 	/* An event does not use up a deadline. */
 	setup();
 	sched_after(&a, 0, 100);
 	sched_post(&a);
 	sched_run(0);
-	CHECK(runs[0] == 1 && sched_next_ms(0) == 100);
+	CHECK(runs[0] == 1 && sched_get_next_ms(0) == 100);
 }
 
 static void wrap(void)
@@ -225,12 +225,12 @@ static void wrap(void)
 	setup();
 	uint32_t now = UINT32_MAX - 10;
 	sched_after(&a, now, 20);
-	CHECK(sched_next_ms(now) == 20);
+	CHECK(sched_get_next_ms(now) == 20);
 	CHECK(sched_run(now + 19) == 0);
 	CHECK(sched_run(now + 20) == 1);
 	/* A far deadline stays in the future. */
 	sched_after(&b, 0, UINT32_MAX);
-	CHECK(sched_run(1) == 0 && sched_next_ms(0) == 0x7fffffffu);
+	CHECK(sched_run(1) == 0 && sched_get_next_ms(0) == 0x7fffffffu);
 }
 
 static void starvation(void)
@@ -290,10 +290,10 @@ static void late(void)
 {
 	setup();
 	sched_at(&b, 100);
-	CHECK(!sched_late(100, 50) && !sched_late(150, 50));
-	CHECK(sched_late(151, 50) == &b);
+	CHECK(!sched_find_late(100, 50) && !sched_find_late(150, 50));
+	CHECK(sched_find_late(151, 50) == &b);
 	sched_run(151);
-	CHECK(!sched_late(1000, 50));
+	CHECK(!sched_find_late(1000, 50));
 }
 
 static void lazy(void)
@@ -303,8 +303,8 @@ static void lazy(void)
 	setup();
 	a.lazy = true;
 	sched_after(&a, 0, 10);
-	CHECK(sched_next_ms(0) == UINT32_MAX);
-	CHECK(sched_next_ms(100) == UINT32_MAX && !sched_late(1000, 50));
+	CHECK(sched_get_next_ms(0) == UINT32_MAX);
+	CHECK(sched_get_next_ms(100) == UINT32_MAX && !sched_find_late(1000, 50));
 	CHECK(sched_run(1000) == 1 && runs[0] == 1);
 	a.lazy = false;
 }

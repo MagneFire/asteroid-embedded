@@ -92,7 +92,7 @@ static void lm3535_set_code(uint8_t code)
 
 static void lm3535_set(uint8_t level)
 {
-	lm3535_set_code(lm3535_code(level));
+	lm3535_set_code(lm3535_calc_code(level));
 }
 
 const struct backlight_driver backlight_lm3535 = { .init = lm3535_init,

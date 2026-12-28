@@ -135,7 +135,7 @@ void hci_stats(uint32_t *packets, uint32_t *errors)
 	*packets = *errors = 0;
 }
 
-unsigned hci_bad_bytes(char *out, unsigned size)
+unsigned hci_get_bad_bytes(char *out, unsigned size)
 {
 	out[0] = 0;
 	return 0;
@@ -185,11 +185,11 @@ static void handshake(bool dev_active, bool host_active)
 	now += 999;
 	bt_lpm_poll();
 	CHECK(pins[DEV_WAKE] == dev_active);
-	CHECK(bt_lpm_next_ms() == 1);
+	CHECK(bt_lpm_get_next_ms() == 1);
 	now++;
 	bt_lpm_poll();
 	CHECK(pins[DEV_WAKE] != dev_active);
-	CHECK(bt_lpm_next_ms() == UINT32_MAX);
+	CHECK(bt_lpm_get_next_ms() == UINT32_MAX);
 	CHECK(!bt_can_power_collapse());
 	now += 5000;
 	bt_lpm_poll();
@@ -200,7 +200,7 @@ static void handshake(bool dev_active, bool host_active)
 	host_wake(false, host_active);
 	bt_lpm_poll();
 	CHECK(bt_can_power_collapse());
-	CHECK(bt_lpm_next_ms() == UINT32_MAX);
+	CHECK(bt_lpm_get_next_ms() == UINT32_MAX);
 
 	/* A new edge alone does not raise BT_WAKE. */
 	host_wake(true, host_active);
@@ -212,12 +212,12 @@ static void handshake(bool dev_active, bool host_active)
 	bt_tx_activity();
 	CHECK(pins[DEV_WAKE] == dev_active);
 	CHECK(!bt_can_power_collapse());
-	CHECK(bt_lpm_next_ms() == 1000);
+	CHECK(bt_lpm_get_next_ms() == 1000);
 	uart_quiet = false;
 	now += 1500;
 	bt_lpm_poll();
 	CHECK(pins[DEV_WAKE] == dev_active);
-	CHECK(bt_lpm_next_ms() == 1);
+	CHECK(bt_lpm_get_next_ms() == 1);
 	CHECK(!bt_can_power_collapse());
 	uart_quiet = true;
 	bt_lpm_poll();
@@ -226,7 +226,7 @@ static void handshake(bool dev_active, bool host_active)
 
 	bt_stop();
 	CHECK(bt_can_power_collapse());
-	CHECK(bt_lpm_next_ms() == UINT32_MAX);
+	CHECK(bt_lpm_get_next_ms() == UINT32_MAX);
 }
 
 int main(void)

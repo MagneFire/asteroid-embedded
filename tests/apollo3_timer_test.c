@@ -62,7 +62,7 @@ void prof_sample(void)
 {
 }
 
-uint32_t reset_status(void)
+uint32_t reset_get_status(void)
 {
 	return rst;
 }
@@ -83,18 +83,18 @@ int main(void)
 {
 	/* Nothing kept on the first start. */
 	timer_init();
-	CHECK(!rtc_is_valid() && !strcmp(rtc_origin(), "not set"));
+	CHECK(!rtc_is_valid() && !strcmp(rtc_get_origin(), "not set"));
 
 	count = 7 * HZ + 100;
 	rtc_write(1700000000);
-	CHECK(rtc_is_valid() && rtc_read() == 1700000000 && !strcmp(rtc_origin(), "set"));
+	CHECK(rtc_is_valid() && rtc_read() == 1700000000 && !strcmp(rtc_get_origin(), "set"));
 	count += 10 * HZ;
 	CHECK(rtc_read() == 1700000010);
 
 	/* The counter ran on through the reset. */
 	count += 5 * HZ;
 	reset(true, BIT(4));
-	CHECK(rtc_is_valid() && !strcmp(rtc_origin(), "kept, counter"));
+	CHECK(rtc_is_valid() && !strcmp(rtc_get_origin(), "kept, counter"));
 	CHECK(rtc_read() == 1700000015);
 
 	/* An overflow counted before the reset, and one pending at it. */
@@ -108,14 +108,15 @@ int main(void)
 	count = 3 * HZ;
 	intstat = BIT(8);
 	reset(true, BIT(4));
-	CHECK(!strcmp(rtc_origin(), "kept, counter") && rtc_read() == 1700000015 + 2 * wrap_s + 3);
+	CHECK(!strcmp(rtc_get_origin(), "kept, counter") &&
+	      rtc_read() == 1700000015 + 2 * wrap_s + 3);
 
 	/* The reset cleared the counter: on from the last time read. */
 	count = 30 * HZ;
 	uint32_t last = rtc_read();
 	count += 20 * HZ;
 	reset(false, BIT(4));
-	CHECK(rtc_is_valid() && !strcmp(rtc_origin(), "kept, last read") && rtc_read() == last);
+	CHECK(rtc_is_valid() && !strcmp(rtc_get_origin(), "kept, last read") && rtc_read() == last);
 
 	/* A counter that went back is not the one from before. */
 	count = 100 * HZ;
@@ -130,7 +131,7 @@ int main(void)
 	CHECK(!rtc_is_from_ap());
 	rtc_write_from_ap(1750000000);
 	CHECK(rtc_is_from_ap() && rtc_read() == 1750000000 &&
-	      !strcmp(rtc_origin(), "set by the AP"));
+	      !strcmp(rtc_get_origin(), "set by the AP"));
 	reset(true, BIT(4));
 	CHECK(rtc_is_valid() && rtc_is_from_ap());
 	reset(false, BIT(4));
@@ -143,7 +144,7 @@ int main(void)
 
 	/* Power-on and brown-out start without a time. */
 	reset(true, BIT(1));
-	CHECK(!rtc_is_valid() && !strcmp(rtc_origin(), "not set") && !rtc_is_from_ap());
+	CHECK(!rtc_is_valid() && !strcmp(rtc_get_origin(), "not set") && !rtc_is_from_ap());
 	reset(true, BIT(4));
 	CHECK(!rtc_is_valid());
 

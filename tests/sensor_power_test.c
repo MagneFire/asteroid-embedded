@@ -97,7 +97,7 @@ void afe4900_set_enabled(bool enabled)
 {
 }
 
-uint32_t afe4900_rate(uint8_t *status, unsigned *readings)
+uint32_t afe4900_get_rate(uint8_t *status, unsigned *readings)
 {
 	return 0;
 }
@@ -119,7 +119,7 @@ void sns_compass(bool on)
 {
 }
 
-int sns_heading(float *degrees)
+int sns_get_heading(float *degrees)
 {
 	return -1;
 }

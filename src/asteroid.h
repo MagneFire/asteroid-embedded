@@ -158,7 +158,7 @@ void gpio_config(unsigned gpio, unsigned func, unsigned dir, unsigned pull, unsi
 unsigned gpio_get(unsigned gpio);
 void gpio_set(unsigned gpio, unsigned value);
 /* The pin's configuration as the SoC keeps it, for the console. */
-uint32_t gpio_raw_config(unsigned gpio);
+uint32_t gpio_read_raw_config(unsigned gpio);
 /* -ENODEV when no device answers at the address, -EBUSY while a transfer
  * is running. */
 int i2c_init(unsigned bus, unsigned sda, unsigned scl, unsigned func, uint32_t bus_hz)
@@ -277,7 +277,7 @@ void pmic_write(uint32_t addr, uint8_t val);
 void power_off_arm(void);
 bool power_key_is_down(void);
 /* Which key that is on a watch with more than one, else NULL. */
-const char *power_key_name(void);
+const char *power_read_key_name(void);
 void power_key_irq_init(void);
 /* Whether the key raised an interrupt since the last call, and when. */
 bool power_take_key_irq(uint32_t *edge_ms) __attribute__((warn_unused_result));

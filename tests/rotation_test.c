@@ -83,21 +83,21 @@ static void rectangle(int w, int h)
 	rotation_init(w, h);
 	rotation_set(0, 0);
 	turns_and_touches(w, h, 180);
-	CHECK(rotation_angle() == 180 && !rotation_is_animating(0));
+	CHECK(rotation_get_angle() == 180 && !rotation_is_animating(0));
 	rotation_turn(0, &c, &s);
 	CHECK(c == -1.0f && s == 0.0f);
 	rotation_set(90, 100);
-	CHECK(rotation_angle() == 180);
+	CHECK(rotation_get_angle() == 180);
 	rotation_set(270, 200);
-	CHECK(rotation_angle() == 180);
+	CHECK(rotation_get_angle() == 180);
 	turns_and_touches(w, h, 0);
-	CHECK(rotation_angle() == 0);
+	CHECK(rotation_get_angle() == 0);
 	int x = 0, y = 0;
 	rotation_set(180, 300);
 	rotation_touch(&x, &y);
 	CHECK(x == w - 1 && y == h - 1);
 	rotation_hold(90, 400);
-	CHECK(rotation_angle() == 180);
+	CHECK(rotation_get_angle() == 180);
 	rotation_hold(-1, 500);
 	rotation_set(0, 600);
 }

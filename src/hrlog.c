@@ -46,7 +46,7 @@ static void record(uint32_t rtc, uint32_t bpm)
 	kv_set(KV_HRLOG, &saved, sizeof saved);
 }
 
-uint32_t hrlog_last(void)
+uint32_t hrlog_get_last(void)
 {
 	return saved.count ? saved.times[(saved.next + HRLOG_SAMPLES - 1) % HRLOG_SAMPLES] : 0;
 }
@@ -117,7 +117,7 @@ bool hrlog_poll(uint32_t now_ms, uint32_t rtc, unsigned interval_min, uint32_t s
 	return measuring;
 }
 
-uint32_t hrlog_next_ms(uint32_t now_ms, uint32_t rtc, unsigned interval_min)
+uint32_t hrlog_get_next_ms(uint32_t now_ms, uint32_t rtc, unsigned interval_min)
 {
 	if (!interval_min)
 		return UINT32_MAX;

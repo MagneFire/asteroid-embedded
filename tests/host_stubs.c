@@ -4,7 +4,7 @@
 #include <stdint.h>
 #include "device_state.h"
 
-__attribute__((weak)) struct device_state device_state(void)
+__attribute__((weak)) struct device_state device_get_state(void)
 {
 	return (struct device_state){ .awake = true, .screen = DEVICE_SCREEN_ON };
 }

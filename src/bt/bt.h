@@ -44,7 +44,7 @@ bool hci_link_is_attached(void);
 bool hci_link_is_idle(void);
 void hci_link_wakes(uint32_t *irqs, uint32_t *empty);
 void hci_rx_packet(uint8_t type, const uint8_t *data, unsigned len);
-unsigned hci_bad_bytes(char *out, unsigned size);
+unsigned hci_get_bad_bytes(char *out, unsigned size);
 
 struct bt_info {
 	uint8_t hci_version, lmp_version;
@@ -68,7 +68,7 @@ void bt_tx_activity(void);
  * as a sleep handshake, and not the start of a packet. */
 bool bt_link_byte(uint8_t byte);
 void bt_lpm_poll(void);
-uint32_t bt_lpm_next_ms(void);
+uint32_t bt_lpm_get_next_ms(void);
 bool bt_can_power_collapse(void);
 void bt_power_collapse(bool down);
 
@@ -122,7 +122,7 @@ struct bt_status {
 int bt_host_start(void) __attribute__((warn_unused_result));
 void bt_host_stop(void);
 bool bt_host_is_running(void);
-void bt_host_status(struct bt_status *status);
+void bt_host_get_status(struct bt_status *status);
 void bt_transport_log(void);
 
 /* The connection parameters asked of the phone, in 1.25 ms and 10 ms
@@ -153,9 +153,9 @@ void bt_host_disconnect(void);
 /* The host had no key for the encryption the peer asked of this link. */
 void bt_host_key_missing(uint16_t handle);
 void bt_poll(void);
-int32_t bt_passkey(void);
+int32_t bt_get_passkey(void);
 void bt_pairing_reply(bool accept);
-uint32_t bt_idle_ms(void);
+uint32_t bt_get_idle_ms(void);
 
 struct bt_kv {
 	const char *name;
@@ -163,7 +163,7 @@ struct bt_kv {
 	int (*save)(const char *key, const void *buf, unsigned len);
 };
 
-const char *bt_kv_name(void);
+const char *bt_get_kv_name(void);
 int bt_addr_load(uint8_t addr[6]) __attribute__((warn_unused_result));
 int bt_addr_get(uint8_t addr[6]) __attribute__((warn_unused_result));
 /* The factory address as text from the bootloader's tree, for a board
@@ -174,7 +174,7 @@ int bt_addr_save(const uint8_t addr[6]) __attribute__((warn_unused_result));
 struct ble_npl_eventq;
 void bt_npl_set_wait(void (*fn)(void));
 unsigned bt_npl_run(struct ble_npl_eventq *evq, unsigned max);
-uint32_t bt_npl_next_ms(void);
+uint32_t bt_npl_get_next_ms(void);
 void bt_transport_attach(void);
 void bt_transport_detach(void);
 void bt_transport_get_stats(struct bt_transport_stats *stats);

@@ -119,12 +119,12 @@ struct max17055_model {
 
 /* The capacity left for a fresh model from the voltage-only state of
  * charge, and the charge accumulator seed, as the vendor's driver sets them. */
-uint16_t max17050_remcap(uint16_t vfsoc, uint16_t fullcapnom);
-uint16_t max17050_dqacc(uint16_t fullcap);
+uint16_t max17050_calc_remcap(uint16_t vfsoc, uint16_t fullcapnom);
+uint16_t max17050_calc_dqacc(uint16_t fullcap);
 
-uint32_t max17050_percent(uint16_t repsoc);
+uint32_t max17050_calc_percent(uint16_t repsoc);
 /* Rounded from 1 % up, as the MAX17055's vendor shows it. */
-uint32_t max17055_percent(uint16_t repsoc);
+uint32_t max17055_calc_percent(uint16_t repsoc);
 bool max17055_is_devname(uint16_t id);
 /* The QRTable00 and 10 for the cell's temperature, NULL for the model's
  * normal ones. */
@@ -132,14 +132,14 @@ const uint16_t *max17055_cold_qrtbl(const struct max17055_model *model, int deci
 /* The percentage stretched so that empty reads 0 and full 100, as a
  * vendor that never shows the ends of the gauge's range does; with full
  * not above empty, the gauge's own. */
-uint32_t max17050_scaled(uint16_t repsoc, uint8_t full, uint8_t empty);
-uint32_t max17050_mv(uint16_t vcell);
+uint32_t max17050_calc_scaled_percent(uint16_t repsoc, uint8_t full, uint8_t empty);
+uint32_t max17050_calc_mv(uint16_t vcell);
 /* Positive while discharging, as the battery driver table has it. */
-int32_t max17050_ua(uint16_t current, uint32_t rsense_uohm);
+int32_t max17050_calc_ua(uint16_t current, uint32_t rsense_uohm);
 /* A capacity or the charge counter in uAh, signed. */
-int32_t max17050_uah(uint16_t cap, uint32_t rsense_uohm);
+int32_t max17050_calc_uah(uint16_t cap, uint32_t rsense_uohm);
 /* The cell's temperature in tenths of a degree. */
-int max17050_decidegrees(uint16_t temp);
+int max17050_calc_decidegrees(uint16_t temp);
 /* The status register says the gauge lost power and its cell model, or
  * the battery is gone. */
 bool max17050_has_lost_model(uint16_t status);

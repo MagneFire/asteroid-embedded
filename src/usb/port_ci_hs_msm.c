@@ -226,7 +226,7 @@ bool usb_port_is_resting(void)
 	return usb_clocks_off;
 }
 
-const char *usb_port_rest_note(void)
+const char *usb_port_get_rest_note(void)
 {
 	return misc_a_left ? ", misc_a not cleared" : "";
 }

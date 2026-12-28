@@ -115,7 +115,8 @@ static int measure(int32_t *lux)
 	if (ret)
 		return ret;
 	const uint16_t *coeff = board->light_pins.coeff[fb.panel_height == board->panel.height_alt];
-	*lux = tsl2584_lux(mode, (uint16_t)(b[0] | b[1] << 8), (uint16_t)(b[2] | b[3] << 8), coeff);
+	*lux = tsl2584_calc_lux(mode, (uint16_t)(b[0] | b[1] << 8), (uint16_t)(b[2] | b[3] << 8),
+				coeff);
 	return 0;
 }
 

@@ -37,7 +37,7 @@ bool power_key2_is_down(void)
 	return KEY2 && !gpio_get(KEY2);
 }
 
-const char *power_key_name(void)
+const char *power_read_key_name(void)
 {
 	return NULL;
 }
@@ -94,7 +94,7 @@ static const struct {
 static uint32_t mv_avg, readings[AVERAGE], last_read, ap_percent, ap_t;
 static unsigned count;
 
-static uint32_t percent_of(uint32_t mv)
+static uint32_t calc_percent(uint32_t mv)
 {
 	if (mv <= curve[0].voltage_mv)
 		return 0;
@@ -109,7 +109,7 @@ static uint32_t percent_of(uint32_t mv)
 
 static void read_now(void)
 {
-	uint32_t mv = adc_battery_mv();
+	uint32_t mv = adc_measure_battery_mv();
 	last_read = time_ms() | 1;
 	if (!mv)
 		return;
@@ -150,7 +150,7 @@ void battery_from_ap(unsigned percent)
 
 static uint32_t adc_percent(void)
 {
-	return ap_fresh() ? ap_percent : mv_avg ? percent_of(mv_avg) : 50;
+	return ap_fresh() ? ap_percent : mv_avg ? calc_percent(mv_avg) : 50;
 }
 
 static bool no(void)
@@ -180,15 +180,15 @@ static const char *adc_status(void)
 const struct battery_driver battery_adc = {
 	.init = adc_init,
 	.poll = adc_poll,
-	.next_ms = adc_next_ms,
-	.percent = adc_percent,
+	.get_next_ms = adc_next_ms,
+	.get_percent = adc_percent,
 	.is_charging = no,
 	.has_cable = no,
 	.is_on_usb = no,
 	.cable_irq_init = nothing,
 	.take_cable_irq = no,
-	.voltage_mv = adc_mv,
-	.current_ua = no_current,
+	.read_mv = adc_mv,
+	.read_ua = no_current,
 	.take_avg_ua = no_current,
-	.status = adc_status,
+	.read_status = adc_status,
 };

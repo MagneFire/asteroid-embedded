@@ -54,13 +54,14 @@ bool tsl258x_is_id_ok(uint8_t id);
 bool tsl258x_cal_read(struct tsl258x_cal *cal, const uint8_t rec[TSL258X_CAL_SIZE]);
 /* The counts at 111x the screen adds to channel 0: rgb is what crop
  * shows, level the panel's brightness code. */
-float tsl258x_screen_counts(const struct tsl258x_profile *profile, const struct tsl258x_cal *cal,
-			    const uint8_t rgb[3], uint8_t level);
+float tsl258x_calc_screen_counts(const struct tsl258x_profile *profile,
+				 const struct tsl258x_cal *cal, const uint8_t rgb[3],
+				 uint8_t level);
 /* The lux for counts ch0 and ch1 at gain with screen counts at 111x
  * taken off channel 0. */
-int32_t tsl258x_lux(const struct tsl258x_profile *profile, const struct tsl258x_cal *cal,
-		    enum tsl258x_gain gain, uint16_t ch0, uint16_t ch1, float screen,
-		    uint8_t level);
+int32_t tsl258x_calc_lux(const struct tsl258x_profile *profile, const struct tsl258x_cal *cal,
+			 enum tsl258x_gain gain, uint16_t ch0, uint16_t ch1, float screen,
+			 uint8_t level);
 /* The straight line through count points by least squares, its value at 0
  * and its slope: false without two different x. */
 bool tsl258x_fit(const float *x, const float *y, unsigned count, float *at0, float *per);

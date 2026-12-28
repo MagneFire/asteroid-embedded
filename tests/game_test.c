@@ -46,7 +46,7 @@ int kv_set(const char *key, const void *val, unsigned len)
 static void load_board(char *out)
 {
 	uint16_t c[4][4] = { 0 };
-	const struct ui_tile *t = game_tiles();
+	const struct ui_tile *t = game_get_tiles();
 	for (int i = 0; i < UI_TILES; i++)
 		if (t[i].x >= 0)
 			c[t[i].x][t[i].y] = t[i].val;
@@ -85,7 +85,7 @@ static unsigned count(void)
 {
 	unsigned n = 0;
 	for (int i = 0; i < UI_TILES; i++)
-		n += game_tiles()[i].x >= 0;
+		n += game_get_tiles()[i].x >= 0;
 	return n;
 }
 
@@ -103,7 +103,7 @@ int main(void)
 	char b[80];
 	/* A new game: two tiles, nothing saved until asked. */
 	game_init();
-	CHECK(count() == 2 && game_score() == 0 && !game_is_over());
+	CHECK(count() == 2 && game_get_score() == 0 && !game_is_over());
 	CHECK(game_tick(0));
 	CHECK(!game_tick(0));
 	CHECK(kv_writes == 0);
@@ -114,29 +114,29 @@ int main(void)
 	load("2,2,4,0/0,0,0,0/0,0,0,0/0,0,0,0", 0, 0);
 	game_move(UI_GAME_LEFT, 1000);
 	CHECK(board_is("4,4,0,0/0,0,0,0/0,0,0,0/0,0,0,0"));
-	CHECK(game_score() == 4);
+	CHECK(game_get_score() == 4);
 	/* Both slots sit on the merged cell with pop until the settle. */
 	unsigned pops = 0;
 	for (int i = 0; i < UI_TILES; i++)
-		pops += game_tiles()[i].pop;
+		pops += game_get_tiles()[i].pop;
 	CHECK(pops == 2 && count() == 3);
 	CHECK(game_tick(1000));
 	game_move(UI_GAME_RIGHT, 1100); /* ignored while settling */
 	CHECK(board_is("4,4,0,0/0,0,0,0/0,0,0,0/0,0,0,0"));
-	CHECK(game_next_ms(1100) == 100);
+	CHECK(game_get_next_ms(1100) == 100);
 	CHECK(!game_tick(1199));
 	CHECK(game_tick(1200));
-	CHECK(game_next_ms(1200) == UINT32_MAX);
+	CHECK(game_get_next_ms(1200) == UINT32_MAX);
 	CHECK(count() == 3); /* the duplicate dropped, a new tile placed */
 	load_board(b);
 	CHECK(b[0] == '4' && b[2] == '4');
 
 	load("2,2,2,2/0,0,0,0/0,0,0,0/0,0,0,0", 0, 0);
 	game_move(UI_GAME_LEFT, 0);
-	CHECK(board_is("4,4,0,0/0,0,0,0/0,0,0,0/0,0,0,0") && game_score() == 8);
+	CHECK(board_is("4,4,0,0/0,0,0,0/0,0,0,0/0,0,0,0") && game_get_score() == 8);
 	load("4,4,8,8/0,0,0,0/0,0,0,0/0,0,0,0", 0, 0);
 	game_move(UI_GAME_LEFT, 0);
-	CHECK(board_is("8,16,0,0/0,0,0,0/0,0,0,0/0,0,0,0") && game_score() == 24);
+	CHECK(board_is("8,16,0,0/0,0,0,0/0,0,0,0/0,0,0,0") && game_get_score() == 24);
 	load("0,2,2,4/0,0,0,0/0,0,0,0/0,0,0,0", 0, 0);
 	game_move(UI_GAME_LEFT, 0);
 	CHECK(board_is("4,4,0,0/0,0,0,0/0,0,0,0/0,0,0,0"));
@@ -162,14 +162,14 @@ int main(void)
 	game_move(UI_GAME_LEFT, 0);
 	CHECK(board_is("2,4,2,4/4,2,4,2/8,4,2,16/64,32,8,0") && !game_is_over());
 	game_tick(200);
-	CHECK(count() == 16 && game_is_over() && game_best() == 100);
+	CHECK(count() == 16 && game_is_over() && game_get_best() == 100);
 	/* Reset only after a game over, saves the best. */
 	load("2,4,2,4/4,2,4,2/2,4,2,4/4,2,4,2", 300, 50);
-	CHECK(game_is_over() && game_best() == 300);
+	CHECK(game_is_over() && game_get_best() == 300);
 	game_move(UI_GAME_LEFT, 0);
 	CHECK(board_is("2,4,2,4/4,2,4,2/2,4,2,4/4,2,4,2"));
 	game_move(UI_GAME_RESET, 0);
-	CHECK(!game_is_over() && count() == 2 && game_score() == 0 && game_best() == 300);
+	CHECK(!game_is_over() && count() == 2 && game_get_score() == 0 && game_get_best() == 300);
 	game_save();
 	CHECK(kv_writes == 1);
 	game_save();
@@ -177,7 +177,7 @@ int main(void)
 	/* The saved board comes back. */
 	load_board(b);
 	game_init();
-	CHECK(board_is(b) && game_best() == 300);
+	CHECK(board_is(b) && game_get_best() == 300);
 	if (stub_failures)
 		fprintf(stderr, "game_test: %d failures\n", stub_failures);
 	else

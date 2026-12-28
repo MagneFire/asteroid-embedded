@@ -37,7 +37,7 @@ static void bt_status_say(void)
 	static const char *const states[] = { "off", "starting", "advertising", "connected",
 					      "failed to sync" };
 	struct bt_status s;
-	bt_host_status(&s);
+	bt_host_get_status(&s);
 	console_say("bt: chip %s, host %s%s, %lu resets\n", bt_is_running() ? "up" : "off",
 		    states[s.state], s.synced ? " (synced)" : "", s.resets);
 	if (s.connected) {
@@ -118,7 +118,7 @@ static void cmd_bt(const char *args)
 			}
 			bt_host_adv((uint16_t)lo, (uint16_t)hi);
 		}
-		bt_host_status(&s);
+		bt_host_get_status(&s);
 		bt_adv_say(&s);
 		return;
 	}

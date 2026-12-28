@@ -158,7 +158,7 @@ static void run(uint32_t ms)
 {
 	uint32_t end = time_ms() + ms;
 	while ((int32_t)(end - time_ms()) > 0) {
-		uint32_t t0 = time_ms(), next = touch_mms128s.next_ms();
+		uint32_t t0 = time_ms(), next = touch_mms128s.get_next_ms();
 		struct touch t;
 		if (next == UINT32_MAX)
 			return;
@@ -204,7 +204,7 @@ static void starts(void)
 	CHECK(!irq_on);
 	run(300);
 	CHECK(configured() && irq_on && chip.power_ons == 1);
-	CHECK(touch_mms128s.next_ms() == UINT32_MAX);
+	CHECK(touch_mms128s.get_next_ms() == UINT32_MAX);
 	finger(true, 10);
 	CHECK(touches == 1 && last.event == TOUCH_DOWN && last.x == 10);
 	finger(false, 10);
@@ -215,7 +215,7 @@ static void sleeps(void)
 {
 	touch_mms128s.suspend(false);
 	CHECK(!chip.on && !chip.io && !irq_on && !wakes_soc);
-	CHECK(touch_mms128s.next_ms() == UINT32_MAX);
+	CHECK(touch_mms128s.get_next_ms() == UINT32_MAX);
 	touch_mms128s.resume();
 	CHECK(chip.on && !irq_on);
 	run(300);
@@ -226,7 +226,7 @@ static void sleeps(void)
 	run(60);
 	CHECK(chip.loading && !irq_on);
 	touch_mms128s.suspend(false);
-	CHECK(!chip.on && touch_mms128s.next_ms() == UINT32_MAX);
+	CHECK(!chip.on && touch_mms128s.get_next_ms() == UINT32_MAX);
 
 	unsigned ons = chip.power_ons;
 	touch_mms128s.resume();
@@ -265,7 +265,7 @@ static void fails_to_start(void)
 {
 	restart_with(100, false);
 	CHECKF(chip.power_ons == STARTS_MAX, "%u starts", chip.power_ons);
-	CHECK(!chip.on && !irq_on && touch_mms128s.next_ms() == UINT32_MAX);
+	CHECK(!chip.on && !irq_on && touch_mms128s.get_next_ms() == UINT32_MAX);
 	touch_mms128s.suspend(true);
 	CHECK(!chip.on);
 	chip.writes_max = 0;

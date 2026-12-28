@@ -219,7 +219,7 @@ void fault_command(const char *args, void (*say)(const char *fmt, ...))
 		say("%u: %s, not in the events yet\n", i, text);
 		n++;
 	}
-	for (const char *s = events_text(); *s;) {
+	for (const char *s = events_get_text(); *s;) {
 		const char *nl = strchr(s, '\n');
 		int len = nl ? (int)(nl - s) : (int)strlen(s);
 		if (events_is_fault(s)) {

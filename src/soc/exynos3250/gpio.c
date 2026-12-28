@@ -141,7 +141,7 @@ void gpio_set(unsigned n, unsigned v)
 }
 
 /* Function 3:0, level 4, pull 6:5, drive 8:7, then EINT mask 9, pending 10, type 13:11. */
-uint32_t gpio_raw_config(unsigned n)
+uint32_t gpio_read_raw_config(unsigned n)
 {
 	const struct bank *b = bank_of(n);
 	if (!b)
@@ -303,7 +303,7 @@ void gpio_irq_ack(unsigned n)
 
 static uint32_t wake_masked = ~0u;
 
-uint32_t gpio_wake_mask(void)
+uint32_t gpio_get_wake_mask(void)
 {
 	return wake_masked;
 }

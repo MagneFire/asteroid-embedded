@@ -361,8 +361,8 @@ static bool apply(const struct pm660_limits *l)
 		return true;
 	}
 	if (!put(CHGR_CFG2, CHG_EN_BY_PIN, 0) ||
-	    !put(CHGR_FCC, 0xff, pm660_fcc_code(l->charge_ma)) ||
-	    !put(CHGR_FV, 0xff, pm660_fv_code(l->float_mv))) {
+	    !put(CHGR_FCC, 0xff, pm660_calc_fcc_code(l->charge_ma)) ||
+	    !put(CHGR_FV, 0xff, pm660_calc_fv_code(l->float_mv))) {
 		charge_off();
 		errors++;
 		return false;
@@ -383,7 +383,7 @@ static void set_input(void)
 {
 	uint8_t apsd, cmd;
 	if (spmi_read(USBIN_APSD, &apsd, 1) ||
-	    !put(USBIN_ICL, 0xff, pm660_icl_code(pm660_usb_icl_ma(cell, apsd))) ||
+	    !put(USBIN_ICL, 0xff, pm660_calc_icl_code(pm660_calc_usb_icl_ma(cell, apsd))) ||
 	    !put(USBIN_LOAD_CFG, ICL_OVERRIDE, ICL_OVERRIDE) ||
 	    !put(USBIN_ICL_OPTS, USBIN_HC_MODE, USBIN_HC_MODE) || spmi_read(CMD_APSD, &cmd, 1)) {
 		errors++;
@@ -418,10 +418,10 @@ static bool read_gauge(struct gauge_reading *g)
 	if (!read_soc(&soc) || spmi_read(FG_BATT_TEMP, t, 2) || spmi_read(FG_VBATT, v, 2) ||
 	    spmi_read(FG_IBATT, i, 2))
 		return false;
-	g->percent = pm660_fg_percent(soc);
-	g->decidegrees = pm660_fg_decidegrees(t[0], t[1]);
-	g->voltage_mv = pm660_fg_mv(v[0], v[1]);
-	g->current_ua = pm660_fg_ua(i[0], i[1]);
+	g->percent = pm660_calc_fg_percent(soc);
+	g->decidegrees = pm660_calc_fg_decidegrees(t[0], t[1]);
+	g->voltage_mv = pm660_calc_fg_mv(v[0], v[1]);
+	g->current_ua = pm660_calc_fg_ua(i[0], i[1]);
 	g->t_ms = time_ms();
 	return true;
 }
@@ -430,7 +430,7 @@ static uint32_t wait_ms(void)
 {
 	if (cable || !asleep || !have || empty_readings || empty_doubted)
 		return cable ? CABLE_POLL_MS : POLL_MS;
-	return charge_empty_wait_ms(reading.percent, reading.current_ua, cell->mah);
+	return charge_calc_empty_wait_ms(reading.percent, reading.current_ua, cell->mah);
 }
 
 /* fg_set_recharge_voltage, with OPPO's voltage for the zone. */
@@ -438,7 +438,7 @@ static void set_recharge_mv(uint16_t mv)
 {
 	if (!mv || mv == recharge_set_mv)
 		return;
-	uint8_t b = pm660_fg_thr_code(mv), old[4];
+	uint8_t b = pm660_calc_fg_thr_code(mv), old[4];
 	if ((sram_bytes(SRAM_FLOAT_V, old, 4) && old[1] == b) || sram_write(SRAM_FLOAT_V, 1, &b, 1))
 		recharge_set_mv = mv;
 }
@@ -773,7 +773,7 @@ static int32_t pm660_avg_ua(void)
 		return ua;
 	}
 	if (avg_have && now != avg_t)
-		ua = pm660_cc_ua(cc - avg_cc, cc_mah(), now - avg_t);
+		ua = pm660_calc_cc_ua(cc - avg_cc, cc_mah(), now - avg_t);
 	avg_cc = cc;
 	avg_t = now;
 	avg_have = true;
@@ -837,9 +837,9 @@ void pm660_gauge_command(const char *args, say_fn say)
 	uint32_t now = time_ms(), ms = now - gauge_t;
 	if (c && gauge_have) {
 		int32_t d = (int32_t)cc - gauge_cc;
-		int64_t nah = -pm660_cc_nah(d, cc_mah());
+		int64_t nah = -pm660_calc_cc_nah(d, cc_mah());
 		say("gauge: since %s %lu s ago, %ld uAh used, %s mA average\n", gauge_since,
-		    ms / 1000, (int32_t)(nah / 1000), milliamps(pm660_cc_ua(d, cc_mah(), ms)));
+		    ms / 1000, (int32_t)(nah / 1000), milliamps(pm660_calc_cc_ua(d, cc_mah(), ms)));
 	} else {
 		say("gauge: no counter since %s\n", gauge_since);
 	}
@@ -857,8 +857,8 @@ static const char *pm660_status(void)
 	snprintf(text, sizeof text,
 		 "usb %u, %s (%02x %02x), %u mA to %u mV, input %u mA; gauge %lu%% %lu mV %ld uA "
 		 "%s C%s, %lu errors, %lu sram errors",
-		 cable, pm660_chg_state(status1), status1, status2, pm660_fcc_ma(fcc),
-		 pm660_fv_mv(fv), pm660_icl_ma(icl), reading.percent, reading.voltage_mv,
+		 cable, pm660_chg_state(status1), status1, status2, pm660_calc_fcc_ma(fcc),
+		 pm660_calc_fv_mv(fv), pm660_calc_icl_ma(icl), reading.percent, reading.voltage_mv,
 		 reading.current_ua, fmt_decidegrees(t), have ? "" : " (no reading)", errors,
 		 sram_errors);
 	return text;
@@ -867,16 +867,16 @@ static const char *pm660_status(void)
 const struct battery_driver battery_pm660 = {
 	.init = pm660_init,
 	.poll = pm660_poll,
-	.next_ms = pm660_next_ms,
-	.percent = pm660_percent,
+	.get_next_ms = pm660_next_ms,
+	.get_percent = pm660_percent,
 	.is_charging = pm660_charging,
 	.has_cable = pm660_cable,
 	.is_on_usb = pm660_cable,
 	.cable_irq_init = vbus_irq_init,
 	.take_cable_irq = pm660_cable_irq,
 	.set_asleep = pm660_asleep,
-	.voltage_mv = pm660_mv,
-	.current_ua = pm660_ua,
+	.read_mv = pm660_mv,
+	.read_ua = pm660_ua,
 	.take_avg_ua = pm660_avg_ua,
-	.status = pm660_status,
+	.read_status = pm660_status,
 };

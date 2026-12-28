@@ -442,5 +442,5 @@ const struct touch_driver touch_it7260 = {
 	.stats = it7260_stats,
 	.suspend = it7260_suspend,
 	.resume = it7260_resume,
-	.next_ms = it7260_next_ms,
+	.get_next_ms = it7260_next_ms,
 };

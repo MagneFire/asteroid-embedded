@@ -94,7 +94,7 @@ int kv_load(void)
 		len = n[cur];
 	}
 	loaded = true;
-	loaded_gen = emmc_card()->generation;
+	loaded_gen = emmc_get_card()->generation;
 	log_printf("kv: slots %s/%s, using %d, seq %lu, %lu bytes\n", ok[0] ? "valid" : "empty",
 		   ok[1] ? "valid" : "empty", cur, seq, len);
 	return 0;
@@ -118,7 +118,7 @@ static int find(const char *key, uint32_t *at, uint32_t *rec)
 
 int kv_get(const char *key, void *buf, unsigned size)
 {
-	if ((!loaded || loaded_gen != emmc_card()->generation) && kv_load())
+	if ((!loaded || loaded_gen != emmc_get_card()->generation) && kv_load())
 		return -EIO;
 	uint32_t at, rec;
 	if (find(key, &at, &rec))
@@ -131,7 +131,7 @@ int kv_get(const char *key, void *buf, unsigned size)
 
 int kv_each(kv_each_fn fn, void *ctx)
 {
-	if ((!loaded || loaded_gen != emmc_card()->generation) && kv_load())
+	if ((!loaded || loaded_gen != emmc_get_card()->generation) && kv_load())
 		return -EIO;
 	for (uint32_t o = 0; o < len;) {
 		const uint8_t *p = img + KV_HDR + o;
@@ -145,7 +145,7 @@ int kv_each(kv_each_fn fn, void *ctx)
 	return 0;
 }
 
-uint32_t kv_seq(void)
+uint32_t kv_get_seq(void)
 {
 	return seq;
 }
@@ -202,9 +202,9 @@ int kv_set(const char *key, const void *val, unsigned vlen)
 	size_t kl = strlen(key);
 	if (!kl || kl > KV_KEY_MAX || vlen > KV_VALUE_MAX)
 		return -EINVAL;
-	if ((!loaded || loaded_gen != emmc_card()->generation) && kv_load())
-		return store_info()->why ? KV_NO_STORE : -EIO;
-	if (!store_info()->writable)
+	if ((!loaded || loaded_gen != emmc_get_card()->generation) && kv_load())
+		return store_get_info()->why ? KV_NO_STORE : -EIO;
+	if (!store_get_info()->writable)
 		return KV_NO_STORE;
 	if (changing)
 		return -EBUSY;
@@ -230,9 +230,9 @@ int kv_set(const char *key, const void *val, unsigned vlen)
 
 int kv_del(const char *key)
 {
-	if ((!loaded || loaded_gen != emmc_card()->generation) && kv_load())
+	if ((!loaded || loaded_gen != emmc_get_card()->generation) && kv_load())
 		return -EIO;
-	if (!store_info()->writable)
+	if (!store_get_info()->writable)
 		return KV_NO_STORE;
 	if (changing)
 		return -EBUSY;
@@ -254,9 +254,9 @@ int kv_del(const char *key)
  * use then. */
 int kv_wipe(const char *const *keep, unsigned n)
 {
-	if ((!loaded || loaded_gen != emmc_card()->generation) && kv_load())
+	if ((!loaded || loaded_gen != emmc_get_card()->generation) && kv_load())
 		return -EIO;
-	if (!store_info()->writable)
+	if (!store_get_info()->writable)
 		return KV_NO_STORE;
 	if (changing)
 		return -EBUSY;

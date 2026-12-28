@@ -94,7 +94,7 @@ bool sgx_draw_is_busy(void);
 /* After a frame that failed: why, as a line for the log, and whether it
  * was refused before anything reached the GPU. Otherwise the GPU must be
  * halted before its target is touched. */
-const char *sgx_draw_failure(void);
+const char *sgx_draw_get_failure(void);
 bool sgx_draw_is_refused(void);
 /* Every frame's first kick also invalidates the GPU's data caches. */
 void sgx_draw_inval_data_set_enabled(bool enabled);

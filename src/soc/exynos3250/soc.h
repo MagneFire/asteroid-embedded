@@ -146,7 +146,7 @@ void reboot_init(void);
 void reboot_last_reset(char *buf, size_t size);
 void reset_reason_format(char *buf, size_t size, uint32_t rst_stat);
 void wdt_tick(void);
-uint32_t wdt_hz(void);
+uint32_t wdt_get_hz(void);
 void __attribute__((noreturn)) watchdog_test(void);
 void usb_port_detach(void);
 uint32_t gic_cpu_save(void);
@@ -162,18 +162,18 @@ void core1_stop(void);
 bool core1_start(void);
 bool rtc_refresh(uint32_t *secs);
 bool s2mps14_set_alarm(uint32_t in_s, uint32_t *now);
-uint32_t timer_left_ms(void);
+uint32_t timer_get_left_ms(void);
 void timer_restart(uint64_t count);
 void timer_advance(uint32_t elapsed_ms);
 bool wdt_is_armed(void);
 void wdt_guard(void);
-uint32_t wdt_guard_ms(void);
+uint32_t wdt_get_guard_ms(void);
 /* Its reset stays masked until resume.S or wdt_unguard. */
 void wdt_sleep(void);
 void wdt_unguard(bool was_armed);
 void gpio_sleep_save(void);
 void gpio_sleep_restore(void);
-uint32_t gpio_wake_mask(void);
+uint32_t gpio_get_wake_mask(void);
 void gpio_wake_clear(void);
 void i2c_resume(void);
 void spi_resume(void);
@@ -189,9 +189,9 @@ bool cpu_clock_boot_supply(void);
 bool cpu_clock_suspend(void);
 void cpu_clock_resume(void);
 void cpu_clock_command(const char *args, say_fn say);
-uint32_t cmu_mpll_hz(void);
-uint32_t cmu_mpll_pre_hz(void);
+uint32_t cmu_read_mpll_hz(void);
+uint32_t cmu_read_mpll_pre_hz(void);
 /* In tenths of a degree. */
-bool pmic_battery_temp(int *decidegrees);
+bool pmic_measure_battery_temp(int *decidegrees);
 #endif
 #endif

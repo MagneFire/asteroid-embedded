@@ -9,7 +9,7 @@
 
 /* The continuous mode for a sample every period_ms, 0 for power-down:
  * 10, 20, 50 or 100 Hz, as the vendor's driver picks them. */
-static inline uint8_t ak09918_mode(uint32_t period_ms)
+static inline uint8_t ak09918_calc_mode(uint32_t period_ms)
 {
 	return !period_ms       ? 0 :
 	       period_ms >= 100 ? 0x02 :

@@ -112,8 +112,8 @@ static const uint16_t green_low[60] = {
 };
 
 /* Each colour's part is never below zero; the grey's can be. */
-float tsl258x_screen_counts(const struct tsl258x_profile *p, const struct tsl258x_cal *cal,
-			    const uint8_t rgb[3], uint8_t level)
+float tsl258x_calc_screen_counts(const struct tsl258x_profile *p, const struct tsl258x_cal *cal,
+				 const uint8_t rgb[3], uint8_t level)
 {
 	float part[3], s = (float)level / 255;
 	for (unsigned i = 0; i < 3; i++) {
@@ -137,8 +137,9 @@ float tsl258x_screen_counts(const struct tsl258x_profile *p, const struct tsl258
 
 /* Dim light near the brightest screen gives a tenth of channel 0, as
  * the vendor's does. */
-int32_t tsl258x_lux(const struct tsl258x_profile *p, const struct tsl258x_cal *cal,
-		    enum tsl258x_gain gain, uint16_t c0, uint16_t c1, float screen, uint8_t level)
+int32_t tsl258x_calc_lux(const struct tsl258x_profile *p, const struct tsl258x_cal *cal,
+			 enum tsl258x_gain gain, uint16_t c0, uint16_t c1, float screen,
+			 uint8_t level)
 {
 	int32_t scale = gains[TSL258X_GAIN_111X] / gains[gain];
 	float ch0 = (float)c0 * scale, ch1 = (float)c1 * scale, left = ch0 - screen;

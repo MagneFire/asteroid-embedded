@@ -73,7 +73,7 @@ void flash_wait(uint32_t n)
 	irq_restore(flags);
 }
 
-uint32_t flash_wait_now(void)
+uint32_t flash_read_wait(void)
 {
 	return readl(FLASHCFG) & FLASHCFG_RD_WAIT;
 }
@@ -87,7 +87,7 @@ void cpu_clock_init(void)
 	writel(CACHE_CLKGATE | CACHE_DATA_CLKGATE | CACHE_2WAY_512 | CACHE_ICACHE | CACHE_DCACHE,
 	       CACHECFG);
 	writel(readl(CACHECFG) | CACHE_ENABLE, CACHECFG);
-	boot_wait = flash_wait_now();
+	boot_wait = flash_read_wait();
 	flash_wait(FLASH_WAIT);
 	writel(readl(FPU_FPCCR) | FPCCR_ASPEN_LSPEN, FPU_FPCCR);
 }
@@ -133,8 +133,8 @@ void cpu_clock_log(void)
 	log_printf(
 		"clock: core %u Hz, flash wait %lu (%lu at boot), chip %08lx rev %08lx, supply %08lx, power %08lx, "
 		"boot loader %08lx\n",
-		CORE_HZ, flash_wait_now(), boot_wait, readl(MCUCTRL_CHIPPN), readl(MCUCTRL_CHIPREV),
-		readl(PWRCTRL_SUPPLYSTATUS), readl(PWRCTRL_DEVPWRSTATUS),
+		CORE_HZ, flash_read_wait(), boot_wait, readl(MCUCTRL_CHIPPN),
+		readl(MCUCTRL_CHIPREV), readl(PWRCTRL_SUPPLYSTATUS), readl(PWRCTRL_DEVPWRSTATUS),
 		readl(MCUCTRL_BOOTLOADER));
 	burst_log();
 }
@@ -198,8 +198,8 @@ void soc_board_init(void)
 	nor_init();
 	if (!lent && board_power_off_chips())
 		iom_stop(board->chips_off.i2c.bus);
-	log_printf("boot: %s\n", boot_reason());
-	log_printf("rtc: %s\n", rtc_origin());
+	log_printf("boot: %s\n", boot_get_reason());
+	log_printf("rtc: %s\n", rtc_get_origin());
 }
 
 /* No PMIC of its own: the application processor's has the charger and

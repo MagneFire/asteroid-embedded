@@ -46,7 +46,7 @@ int store_open(void)
 	return open_result;
 }
 
-const struct store_info *store_info(void)
+const struct store_info *store_get_info(void)
 {
 	return &info;
 }
@@ -90,7 +90,7 @@ int store_write(uint32_t off, const void *buf, uint32_t len)
 	return 0;
 }
 
-const struct emmc_info *emmc_card(void)
+const struct emmc_info *emmc_get_card(void)
 {
 	return &card;
 }
@@ -114,15 +114,15 @@ static void feed(const char *s)
 static void test_notify(void)
 {
 	feed("<insert><id>7</id><an>Mail</an><su>Hi &amp; bye</su><bo>Body</bo></insert>");
-	CHECK(notify_count() == 1);
+	CHECK(notify_get_count() == 1);
 	CHECK(!strcmp(notify_get(0)->summary, "Hi & bye"));
 	feed("<insert><id>7</id><an>Ma");
 	feed("il</an><su>Again</su></insert>");
-	CHECK(notify_count() == 1 && !strcmp(notify_get(0)->summary, "Again"));
+	CHECK(notify_get_count() == 1 && !strcmp(notify_get(0)->summary, "Again"));
 	feed("<removed><id>7</id></removed>");
-	CHECK(notify_count() == 0);
+	CHECK(notify_get_count() == 0);
 	feed("<insert><id>5</id><pn>com.example</pn></insert>");
-	CHECK(notify_count() == 0);
+	CHECK(notify_get_count() == 0);
 
 	char big[600];
 	memset(big, 'x', sizeof big);
@@ -131,7 +131,8 @@ static void test_notify(void)
 	char msg[800];
 	snprintf(msg, sizeof msg, "<insert><id>-3</id><bo>%s</bo></insert>", big);
 	feed(msg);
-	CHECK(notify_count() == 1 && strlen(notify_get(0)->body) == sizeof notify_get(0)->body - 1);
+	CHECK(notify_get_count() == 1 &&
+	      strlen(notify_get(0)->body) == sizeof notify_get(0)->body - 1);
 	CHECK(notify_get(0)->id == -3);
 	notify_dismiss(-3);
 
@@ -161,7 +162,7 @@ static void test_notify(void)
 	for (size_t i = 0, l = strlen(huge); i < l; i += 20)
 		notify_feed((const uint8_t *)huge + i, (unsigned)(l - i < 20 ? l - i : 20));
 	const struct notification *nb = notify_get(0);
-	CHECK(notify_count() == 1 && nb->id == 12 && !strcmp(nb->app, "Chat"));
+	CHECK(notify_get_count() == 1 && nb->id == 12 && !strcmp(nb->app, "Chat"));
 	CHECK(!strcmp(nb->summary, "Long one") && !strcmp(nb->package, "org.chat"));
 	CHECK(!strcmp(nb->vibrate, "strong") && strlen(nb->body) > 300);
 	CHECK(utf8_cut(nb->body, (unsigned)strlen(nb->body)) == strlen(nb->body));
@@ -171,41 +172,41 @@ static void test_notify(void)
 	strcpy(w + 3000, "</su><id>13</id><an>Big</an><bo>After</bo></insert>");
 	feed(huge);
 	nb = notify_get(1);
-	CHECK(notify_count() == 2 && nb->id == 13 && !strcmp(nb->app, "Big"));
+	CHECK(notify_get_count() == 2 && nb->id == 13 && !strcmp(nb->app, "Big"));
 	CHECK(!strcmp(nb->body, "After") && strlen(nb->summary) == sizeof nb->summary - 1);
 	feed("<removed><id>12</id></removed><removed><id>13</id></removed>");
-	CHECK(notify_count() == 0);
+	CHECK(notify_get_count() == 0);
 
 	feed("<insert><id>8</id><su>Later</su></insert>");
 	feed("<insert><id>9</id><su>Gone</su></insert>");
 	uint32_t seq = notify_get(1)->seq;
 	notify_snooze(8, 1600);
 	notify_snooze(9, 1600);
-	CHECK(notify_count() == 0);
+	CHECK(notify_get_count() == 0);
 	feed("<removed><id>9</id></removed>");
 	notify_tick(1599);
-	CHECK(notify_count() == 0);
+	CHECK(notify_get_count() == 0);
 	notify_tick(1600);
-	CHECK(notify_count() == 1 && notify_get(0)->id == 8 && notify_get(0)->time == 1600);
+	CHECK(notify_get_count() == 1 && notify_get(0)->id == 8 && notify_get(0)->time == 1600);
 	CHECK(notify_get(0)->seq > seq && !strcmp(notify_get(0)->summary, "Later"));
 	notify_dismiss_all();
-	CHECK(notify_count() == 0);
+	CHECK(notify_get_count() == 0);
 
 	for (int i = 0; i <= SNOOZE_MAX; i++) {
 		snprintf(msg, sizeof msg, "<insert><id>%d</id><su>n</su></insert>", i);
 		feed(msg);
 		notify_snooze(i, 1600);
 	}
-	CHECK(notify_count() == 1 && notify_get(0)->id == 0);
+	CHECK(notify_get_count() == 1 && notify_get(0)->id == 0);
 	notify_tick(1600);
-	CHECK(notify_count() == SNOOZE_MAX + 1 && notify_get(1)->id == 1);
+	CHECK(notify_get_count() == SNOOZE_MAX + 1 && notify_get(1)->id == 1);
 	notify_dismiss_all();
 
 	for (int i = 0; i < 25; i++) {
 		snprintf(msg, sizeof msg, "<insert><id>%d</id><su>n</su></insert>", i);
 		feed(msg);
 	}
-	CHECK(notify_count() == NOTIFY_MAX);
+	CHECK(notify_get_count() == NOTIFY_MAX);
 
 	static const char *const parts[] = { "<insert>", "</insert>", "<removed>", "</removed>",
 					     "<id>",     "</id>",     "<su>",      "</su>",
@@ -229,7 +230,7 @@ static void test_notify(void)
 		}
 		notify_feed(p, n);
 	}
-	for (unsigned i = 0; i < notify_count(); i++) {
+	for (unsigned i = 0; i < notify_get_count(); i++) {
 		const struct notification *n = notify_get(i);
 		CHECK(memchr(n->summary, 0, sizeof n->summary) &&
 		      memchr(n->body, 0, sizeof n->body));
@@ -247,19 +248,19 @@ static void test_weather_media(void)
 	media_write(0x7001, (const uint8_t *)"Title", 5);
 	media_write(0x7006, (const uint8_t *)"\xff", 1);
 	CHECK(!strcmp(media_get()->title, "Title") && media_get()->volume == 100);
-	uint32_t serial = media_serial();
+	uint32_t serial = media_get_serial();
 	media_write(0x7001, (const uint8_t *)"Title", 5);
 	media_write(0x7006, (const uint8_t *)"\x64", 1);
-	CHECK(media_serial() == serial);
+	CHECK(media_get_serial() == serial);
 	media_write(0x7001, (const uint8_t *)"Titl", 4);
-	CHECK(media_serial() != serial && !strcmp(media_get()->title, "Titl"));
+	CHECK(media_get_serial() != serial && !strcmp(media_get()->title, "Titl"));
 
 	uint32_t seen = 0;
 	CHECK(!media_take(&seen, false));
 	media_write(0x7001, (const uint8_t *)"One", 3);
 	media_write(0x7001, (const uint8_t *)"Two", 3);
 	media_write(0x7004, (const uint8_t *)"\x01", 1);
-	CHECK(!media_take(&seen, false) && seen != media_serial());
+	CHECK(!media_take(&seen, false) && seen != media_get_serial());
 	CHECK(media_take(&seen, true) && !strcmp(media_get()->title, "Two"));
 	CHECK(!media_take(&seen, true) && !media_take(&seen, false));
 	media_write(0x7006, (const uint8_t *)"\x10", 1);

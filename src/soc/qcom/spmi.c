@@ -37,7 +37,7 @@ void spmi_init(void)
 	}
 }
 
-uint32_t spmi_version(void)
+uint32_t spmi_get_version(void)
 {
 	return version;
 }
@@ -126,7 +126,7 @@ int spmi_read(uint32_t addr, uint8_t *buf, unsigned n)
 #define SPMI_IRQ_STATUS(apid) (SPMI_INTR + (v2() ? 0x1000 * (apid) + 4 : 0x600 + 4 * (apid)))
 #define SPMI_IRQ_CLEAR(apid)  (SPMI_INTR + (v2() ? 0x1000 * (apid) + 8 : 0xa00 + 4 * (apid)))
 
-int spmi_apid(uint32_t sid, uint32_t periph)
+int spmi_find_apid(uint32_t sid, uint32_t periph)
 {
 	uint32_t ppid = (sid & 0xf) << 8 | (periph & 0xff), index = 0;
 	if (v2())
@@ -153,7 +153,7 @@ void spmi_irq_disable(int apid)
 	writel(0, SPMI_ACC_ENABLE(apid));
 }
 
-uint32_t spmi_irq_status(int apid)
+uint32_t spmi_read_irq_status(int apid)
 {
 	return readl(SPMI_IRQ_STATUS(apid));
 }

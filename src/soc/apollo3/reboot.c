@@ -25,7 +25,7 @@ void power_off_arm(void)
 	power_off = true;
 }
 
-const char *boot_reason(void)
+const char *boot_get_reason(void)
 {
 	static bool read;
 	if (!read) {
@@ -73,9 +73,9 @@ static void sleep_off(void)
 		wfi();
 }
 
-uint32_t reset_status(void)
+uint32_t reset_get_status(void)
 {
-	boot_reason();
+	boot_get_reason();
 	return status;
 }
 

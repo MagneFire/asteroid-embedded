@@ -11,7 +11,7 @@ static struct store_info store;
 static int resolve_partition(void)
 {
 	uint32_t first, count;
-	store.part = emmc_write_partition();
+	store.part = emmc_get_write_partition();
 	if (emmc_part_find(store.part, &first, &count)) {
 		store.why = "no such partition";
 		return -ENODEV;
@@ -70,20 +70,20 @@ bool store_is_quiet(void)
 	return true;
 }
 
-uint32_t store_quiet_wait_ms(void)
+uint32_t store_get_quiet_wait_ms(void)
 {
 	return 0;
 }
 
 int store_open(void)
 {
-	if (store.open && emmc_card()->ready && emmc_card()->generation == store_gen)
+	if (store.open && emmc_get_card()->ready && emmc_get_card()->generation == store_gen)
 		return 0;
 	memset(&store, 0, sizeof store);
 	int ret;
-	if (!emmc_card()->ready && (ret = emmc_init(true)))
+	if (!emmc_get_card()->ready && (ret = emmc_init(true)))
 		return ret;
-	if (!emmc_part_count() && (ret = emmc_part_scan()))
+	if (!emmc_part_get_count() && (ret = emmc_part_scan()))
 		return ret;
 	ret = resolve_partition();
 	if (ret) {
@@ -93,7 +93,7 @@ int store_open(void)
 		return ret;
 	}
 	store.open = true;
-	store_gen = emmc_card()->generation;
+	store_gen = emmc_get_card()->generation;
 	if (board->store_part.name && !store_free())
 		store.why = "holds data that is not the store's";
 	if (!store.why) {
@@ -110,14 +110,14 @@ int store_open(void)
 	return 0;
 }
 
-const struct store_info *store_info(void)
+const struct store_info *store_get_info(void)
 {
 	return &store;
 }
 
 static int store_io(uint32_t off, void *buf, uint32_t len, bool write)
 {
-	if (!store.open || !emmc_card()->ready || emmc_card()->generation != store_gen)
+	if (!store.open || !emmc_get_card()->ready || emmc_get_card()->generation != store_gen)
 		return -ENODEV;
 	if (write && !store.writable)
 		return -EINVAL;

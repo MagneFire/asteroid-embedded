@@ -140,12 +140,12 @@ void main(uint32_t machtype, const void *fdt)
 	boot_stage(BOOT_STAGE("log "));
 	log_init();
 	boot_stage(BOOT_STAGE("up  "));
-	if (boot_previous_stage())
-		log_printf("previous boot stopped at stage %s\n", boot_previous_stage());
+	if (boot_get_previous_stage())
+		log_printf("previous boot stopped at stage %s\n", boot_get_previous_stage());
 	log_printf("asteroid-embedded %s up, timer %lu Hz\n", build_id, timer_hz());
 	cpu_clock_log();
 	board_detect(machtype, fdt);
-	uint64_t ram = fdt_memory_size(fdt);
+	uint64_t ram = fdt_get_memory_size(fdt);
 	uint32_t ram_kib = (uint32_t)((ram > RAM_SIZE ? ram : RAM_SIZE) >> 10);
 	log_printf("memory: %lu KiB\n", ram_kib);
 	if (board->bt.addr_chosen) {
@@ -160,7 +160,7 @@ void main(uint32_t machtype, const void *fdt)
 	bool have_display = display_init();
 	if (have_display)
 		fbcon_init();
-	const char *prev = log_previous_record();
+	const char *prev = log_get_previous_record();
 	if (prev) {
 		log_puts("previous boot ended with:\n");
 		log_puts(prev);
@@ -238,7 +238,7 @@ void main(uint32_t machtype, const void *fdt)
 	usb_init(serialno);
 	if (have_display)
 		display_set_idle_hook(usb_poll);
-	log_printf("rtc %lu, battery %lu mV, %s\n", rtc_read(), batt_mv(), batt_status());
+	log_printf("rtc %lu, battery %lu mV, %s\n", rtc_read(), batt_read_mv(), batt_read_status());
 
 	uint32_t t0 = time_ms();
 	frame_init(&caps, t0);
@@ -293,7 +293,7 @@ void main(uint32_t machtype, const void *fdt)
 		lag_waited = 0;
 		if (have_display && power_is_awake()) {
 			frame_draw(now);
-			lag_waited = frame_waited_us();
+			lag_waited = frame_get_waited_us();
 		}
 		lag_mark(LAG_FRAME);
 		lag_pass(now, change == POWER_WOKE);
@@ -307,14 +307,14 @@ void main(uint32_t machtype, const void *fdt)
 #endif
 		if (!awake)
 			emmc_idle();
-		uint32_t rest = awake && have_display ? frame_rest_ms() : 0;
+		uint32_t rest = awake && have_display ? frame_get_rest_ms() : 0;
 		usb_stall_poll();
 		if (rest) {
-			uint32_t next = app_awake_next_ms();
+			uint32_t next = app_get_awake_next_ms();
 			power_rest(rest < next ? rest : next);
 		} else {
 			const char *why = "awake";
-			power_idle(awake ? 1000 : app_next_ms(&why), why,
+			power_idle(awake ? 1000 : app_get_next_ms(&why), why,
 				   !awake && (app_is_probing() || app_is_key_down()));
 		}
 	}

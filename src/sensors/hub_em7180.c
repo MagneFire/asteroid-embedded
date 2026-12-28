@@ -194,8 +194,8 @@ static uint32_t image_check(const uint8_t *p, uint32_t n)
 static int part_open(const char *name, uint32_t *first, uint32_t *count)
 {
 	int ret;
-	if ((!emmc_card()->ready && (ret = emmc_init(true))) ||
-	    (!emmc_part_count() && (ret = emmc_part_scan())))
+	if ((!emmc_get_card()->ready && (ret = emmc_init(true))) ||
+	    (!emmc_part_get_count() && (ret = emmc_part_scan())))
 		return ret;
 	return emmc_part_find(name, first, count);
 }
@@ -897,9 +897,9 @@ const struct hub_driver hub_em7180 = {
 	.poll = em7180_poll,
 	.send = em7180_send,
 	.set_time = em7180_set_time,
-	.steps = em7180_steps,
+	.get_steps = em7180_steps,
 	.heart_rate_set_enabled = em7180_heart_rate_set_enabled,
-	.heart_rate = em7180_heart_rate,
+	.get_heart_rate = em7180_heart_rate,
 	.take_tilt = em7180_tilted,
 	.tilt_set_enabled = em7180_tilt_set_enabled,
 	.accel_set_enabled = em7180_accel_set_enabled,
@@ -909,5 +909,5 @@ const struct hub_driver hub_em7180 = {
 	.status = em7180_status,
 	.option = em7180_option,
 	.compass_set_enabled = em7180_compass_set_enabled,
-	.heading = em7180_heading,
+	.get_heading = em7180_heading,
 };

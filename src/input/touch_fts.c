@@ -297,5 +297,5 @@ const struct touch_driver touch_fts = {
 	.stats = fts_stats,
 	.suspend = fts_suspend,
 	.resume = fts_resume,
-	.next_ms = fts_next_ms,
+	.get_next_ms = fts_next_ms,
 };

@@ -180,55 +180,58 @@ static bool charge_enabled(void)
 
 static void test_decoding(void)
 {
-	CHECK(pm660_fg_mv(0x00, 0x80) == 3999);
-	CHECK(pm660_fg_mv(0xcd, 0x8c) == 4400);
-	CHECK(pm660_fg_mv(0, 0) == 0);
+	CHECK(pm660_calc_fg_mv(0x00, 0x80) == 3999);
+	CHECK(pm660_calc_fg_mv(0xcd, 0x8c) == 4400);
+	CHECK(pm660_calc_fg_mv(0, 0) == 0);
 	/* Positive while discharging, as board.h has it. */
-	CHECK(pm660_fg_ua(0xcd, 0x00) == 100097);
-	CHECK(pm660_fg_ua(0x00, 0xfc) == -499999);
-	CHECK(pm660_fg_ua(0xff, 0xff) == -488);
+	CHECK(pm660_calc_fg_ua(0xcd, 0x00) == 100097);
+	CHECK(pm660_calc_fg_ua(0x00, 0xfc) == -499999);
+	CHECK(pm660_calc_fg_ua(0xff, 0xff) == -488);
 	/* Quarter kelvins, eleven bits. */
-	CHECK(pm660_fg_decidegrees(0xa9, 0x04) == 251);
-	CHECK(pm660_fg_decidegrees(0xa9, 0xfc) == 251);
-	CHECK(pm660_fg_decidegrees(0x44, 0x04) == -1);
-	CHECK(pm660_fg_decidegrees(0x00, 0x00) == -2731);
+	CHECK(pm660_calc_fg_decidegrees(0xa9, 0x04) == 251);
+	CHECK(pm660_calc_fg_decidegrees(0xa9, 0xfc) == 251);
+	CHECK(pm660_calc_fg_decidegrees(0x44, 0x04) == -1);
+	CHECK(pm660_calc_fg_decidegrees(0x00, 0x00) == -2731);
 	/* OPPO's full at 248, the rest scaled to 1-99. */
-	CHECK(pm660_fg_percent(0) == 0);
-	CHECK(pm660_fg_percent(1) == 1);
-	CHECK(pm660_fg_percent(124) == 50);
-	CHECK(pm660_fg_percent(247) == 99);
-	CHECK(pm660_fg_percent(248) == 100);
-	CHECK(pm660_fg_percent(255) == 100);
+	CHECK(pm660_calc_fg_percent(0) == 0);
+	CHECK(pm660_calc_fg_percent(1) == 1);
+	CHECK(pm660_calc_fg_percent(124) == 50);
+	CHECK(pm660_calc_fg_percent(247) == 99);
+	CHECK(pm660_calc_fg_percent(248) == 100);
+	CHECK(pm660_calc_fg_percent(255) == 100);
 	for (unsigned raw = 1; raw < 255; raw++)
-		CHECK(pm660_fg_percent((uint8_t)raw) >= pm660_fg_percent((uint8_t)(raw - 1)));
+		CHECK(pm660_calc_fg_percent((uint8_t)raw) >=
+		      pm660_calc_fg_percent((uint8_t)(raw - 1)));
 }
 
 static void test_codes(void)
 {
-	CHECK(pm660_fcc_code(875) == 35 && pm660_fcc_ma(35) == 875);
-	CHECK(pm660_fcc_code(425) == 17 && pm660_fcc_code(100) == 4);
-	CHECK(pm660_fcc_code(874) == 34);
-	CHECK(pm660_fcc_code(9000) == 180);
+	CHECK(pm660_calc_fcc_code(875) == 35 && pm660_calc_fcc_ma(35) == 875);
+	CHECK(pm660_calc_fcc_code(425) == 17 && pm660_calc_fcc_code(100) == 4);
+	CHECK(pm660_calc_fcc_code(874) == 34);
+	CHECK(pm660_calc_fcc_code(9000) == 180);
 	/* 4435 mV is between steps: 4432.5 mV, never above. */
-	CHECK(pm660_fv_code(4435) == 126 && pm660_fv_mv(126) == 4432);
-	CHECK(pm660_fv_code(4135) == 86 && pm660_fv_mv(86) == 4132);
-	CHECK(pm660_fv_code(3000) == 0 && pm660_fv_code(6000) == 191);
+	CHECK(pm660_calc_fv_code(4435) == 126 && pm660_calc_fv_mv(126) == 4432);
+	CHECK(pm660_calc_fv_code(4135) == 86 && pm660_calc_fv_mv(86) == 4132);
+	CHECK(pm660_calc_fv_code(3000) == 0 && pm660_calc_fv_code(6000) == 191);
 	for (unsigned mv = 3500; mv <= 4900; mv++)
-		CHECK(pm660_fv_mv(pm660_fv_code((uint16_t)mv)) <= mv &&
-		      pm660_fv_mv(pm660_fv_code((uint16_t)mv)) + 8 > mv);
+		CHECK(pm660_calc_fv_mv(pm660_calc_fv_code((uint16_t)mv)) <= mv &&
+		      pm660_calc_fv_mv(pm660_calc_fv_code((uint16_t)mv)) + 8 > mv);
 	/* qcom,fg-recharge-voltage and OPPO's, truncated as the vendor's. */
-	CHECK(pm660_fg_thr_code(4250) == 144 && pm660_fg_thr_code(4335) == 149);
-	CHECK(pm660_fg_thr_code(4035) == 130 && pm660_fg_thr_code(4435) == 155);
-	CHECK(pm660_fg_thr_code(1000) == 0 && pm660_fg_thr_code(9000) == 0xff);
-	CHECK(pm660_icl_code(1500) == 60 && pm660_icl_ma(60) == 1500);
-	CHECK(pm660_icl_code(9999) == 192);
+	CHECK(pm660_calc_fg_thr_code(4250) == 144 && pm660_calc_fg_thr_code(4335) == 149);
+	CHECK(pm660_calc_fg_thr_code(4035) == 130 && pm660_calc_fg_thr_code(4435) == 155);
+	CHECK(pm660_calc_fg_thr_code(1000) == 0 && pm660_calc_fg_thr_code(9000) == 0xff);
+	CHECK(pm660_calc_icl_code(1500) == 60 && pm660_calc_icl_ma(60) == 1500);
+	CHECK(pm660_calc_icl_code(9999) == 192);
 	/* A computer, nothing found yet, a wall charger, a CDP, a QC charger
 	 * and a float, as OPPO's smb-lib votes them. */
-	CHECK(pm660_usb_icl_ma(&cell_46, 0x01) == 500 && pm660_usb_icl_ma(&cell_46, 0) == 500);
-	CHECK(pm660_usb_icl_ma(&cell_46, 0x08) == 1500 && pm660_usb_icl_ma(&cell_46, 0x04) == 1500);
-	CHECK(pm660_usb_icl_ma(&cell_46, 0x20) == 1500);
-	CHECK(pm660_usb_icl_ma(&cell_46, 0x10) == 1000);
-	CHECK(pm660_usb_icl_ma(&cell_46, 0x80 | 0x01) == 500);
+	CHECK(pm660_calc_usb_icl_ma(&cell_46, 0x01) == 500 &&
+	      pm660_calc_usb_icl_ma(&cell_46, 0) == 500);
+	CHECK(pm660_calc_usb_icl_ma(&cell_46, 0x08) == 1500 &&
+	      pm660_calc_usb_icl_ma(&cell_46, 0x04) == 1500);
+	CHECK(pm660_calc_usb_icl_ma(&cell_46, 0x20) == 1500);
+	CHECK(pm660_calc_usb_icl_ma(&cell_46, 0x10) == 1000);
+	CHECK(pm660_calc_usb_icl_ma(&cell_46, 0x80 | 0x01) == 500);
 
 	CHECK(pm660_chg_is_charging(0) && pm660_chg_is_charging(2) && pm660_chg_is_charging(4));
 	CHECK(!pm660_chg_is_charging(5) && !pm660_chg_is_charging(6) && !pm660_chg_is_charging(7));
@@ -399,7 +402,7 @@ static void test_driver(void)
 	CHECK(!pm660_cable() && pm660_ua() == 100097);
 	CHECK(pm660_next_ms() == POLL_MS);
 	pm660_asleep(true);
-	CHECK(pm660_next_ms() == charge_empty_wait_ms(80, 100097, 435));
+	CHECK(pm660_next_ms() == charge_calc_empty_wait_ms(80, 100097, 435));
 
 	/* 0% on a full cell is a latched MSOC_EMPTY, not an empty cell. */
 	set_soc(0);
@@ -486,13 +489,14 @@ static void test_coulomb_counter(void)
 {
 	uint32_t ua_ms;
 	/* 2^30 - 1 is the whole 435 mAh. */
-	CHECK(pm660_cc_nah(0x3fffffff, 435) == 435000000);
-	CHECK(pm660_cc_nah(-0x3fffffff, 435) == -435000000);
+	CHECK(pm660_calc_cc_nah(0x3fffffff, 435) == 435000000);
+	CHECK(pm660_calc_cc_nah(-0x3fffffff, 435) == -435000000);
 	/* 1 mAh used in an hour is 1 mA, positive while discharging. */
 	int32_t mah1 = 0x3fffffff / 435;
-	CHECK(pm660_cc_ua(-mah1, 435, 3600000) >= 999 && pm660_cc_ua(-mah1, 435, 3600000) <= 1000);
-	CHECK(pm660_cc_ua(mah1, 435, 3600000) <= -999);
-	CHECK(pm660_cc_ua(-mah1, 435, 0) == 0);
+	CHECK(pm660_calc_cc_ua(-mah1, 435, 3600000) >= 999 &&
+	      pm660_calc_cc_ua(-mah1, 435, 3600000) <= 1000);
+	CHECK(pm660_calc_cc_ua(mah1, 435, 3600000) <= -999);
+	CHECK(pm660_calc_cc_ua(-mah1, 435, 0) == 0);
 
 	regs[FG_IMA_OPR_STS] = IACS_RDY;
 	regs[FG_IMA_EXP_STS] = 0;
@@ -553,7 +557,7 @@ static void test_coulomb_counter(void)
 	pm660_gauge_command("restart", say_count);
 	CHECK(said == 1 && !(regs[FG_SOC_RESTART] & RESTART_GO));
 	CHECK(regs[FG_SOC_INT_RT] & SOC_READY);
-	CHECK(pm660_percent() == pm660_fg_percent(200) && !empty_doubted);
+	CHECK(pm660_percent() == pm660_calc_fg_percent(200) && !empty_doubted);
 	CHECK(!strcmp(gauge_since, "restart") && gauge_t == now);
 	CHECK(gauge_have && gauge_cc == 5000 && !avg_have);
 	/* SOC_READY never comes back: RESTART_GO is still cleared. */
@@ -585,7 +589,7 @@ static void test_nominal_capacity(void)
 	int32_t ua = pm660_avg_ua();
 	CHECK(ua <= -59990 && ua >= -60000);
 	/* The same counter scaled by the cell's 435 mAh read 7.9 times low. */
-	CHECK(pm660_cc_ua(mah1, 435, 60000) > -7600);
+	CHECK(pm660_calc_cc_ua(mah1, 435, 60000) > -7600);
 
 	/* No profile in SRAM: the cell's capacity. */
 	sram[SRAM_NOM_CAP] = 0;
@@ -727,7 +731,7 @@ static void test_profile_load(void)
 	CHECK((sram[SRAM_INTEGRITY] & 0xffffff) == 0);
 	CHECK(sram[75] == 0 && restarts == 1);
 	CHECK(!(regs[FG_SOC_RESTART] & RESTART_GO));
-	CHECK(!strcmp(profile_state, "loaded") && pm660_percent() == pm660_fg_percent(200));
+	CHECK(!strcmp(profile_state, "loaded") && pm660_percent() == pm660_calc_fg_percent(200));
 	CHECK(sram[SRAM_CUTOFF] == 0x36b8);
 	CHECK(sram[SRAM_CUTOFF_I] == 0x000199 && sram[SRAM_SYS_TERM] == 0xfffeb9);
 	CHECK(sram[SRAM_EMPTY_V] == 0x5800064c && sram[SRAM_SYNC_SLP] == 0x00070000);
@@ -801,7 +805,7 @@ static void test_false_empty(void)
 	pm660_avg_ua();
 	CHECK(avg_have);
 	step(POLL_MS);
-	CHECK(restarts == 1 && pm660_percent() == pm660_fg_percent(200) && !empty_doubted);
+	CHECK(restarts == 1 && pm660_percent() == pm660_calc_fg_percent(200) && !empty_doubted);
 	CHECK(!strcmp(gauge_since, "restart") && !avg_have);
 	/* Back at 0% at once: not again until RECOVER_MS has passed. */
 	set_soc(0);

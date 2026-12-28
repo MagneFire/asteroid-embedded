@@ -163,7 +163,7 @@ static void apply(void)
 static void temperature(void)
 {
 	int t;
-	if (!pmic_battery_temp(&t)) {
+	if (!pmic_measure_battery_temp(&t)) {
 		if (!no_temp)
 			log_printf("charger: no temperature, charging held off\n");
 		no_temp = true;
@@ -338,8 +338,8 @@ static uint32_t fan_next_ms(void)
 		next = gone >= every ? 1 : every - gone;
 	else
 		next = ms_left(g.t_ms,
-			       charge_empty_wait_ms(g.percent, g.current_ua,
-						    board->charger.cell_mah),
+			       charge_calc_empty_wait_ms(g.percent, g.current_ua,
+							 board->charger.cell_mah),
 			       now);
 	return device_asleep && next < CHARGER_TASK_MS ? CHARGER_TASK_MS : next;
 }
@@ -349,7 +349,7 @@ static uint32_t fan_percent(void)
 	struct gauge_reading g;
 	if (full && cable_now)
 		return 100;
-	return gauge(&g) ? g.percent : charge_percent_from_mv(pmic_battery_mv());
+	return gauge(&g) ? g.percent : charge_calc_percent_from_mv(pmic_measure_battery_mv());
 }
 
 static bool fan_charging(void)
@@ -384,7 +384,7 @@ static bool fan_cable_irq(void)
 static uint32_t fan_mv(void)
 {
 	struct gauge_reading g;
-	return gauge(&g) ? g.voltage_mv : pmic_battery_mv();
+	return gauge(&g) ? g.voltage_mv : pmic_measure_battery_mv();
 }
 
 static int32_t fan_ua(void)
@@ -425,16 +425,16 @@ static void fan_asleep(bool asleep)
 const struct battery_driver battery_fan54511 = {
 	.init = fan_init,
 	.poll = fan_poll,
-	.next_ms = fan_next_ms,
-	.percent = fan_percent,
+	.get_next_ms = fan_next_ms,
+	.get_percent = fan_percent,
 	.is_charging = fan_charging,
 	.has_cable = fan_cable,
 	.is_on_usb = fan_cable,
 	.cable_irq_init = fan_cable_irq_init,
 	.take_cable_irq = fan_cable_irq,
-	.voltage_mv = fan_mv,
-	.current_ua = fan_ua,
-	.ua_age_ms = fan_ua_age_ms,
+	.read_mv = fan_mv,
+	.read_ua = fan_ua,
+	.get_ua_age_ms = fan_ua_age_ms,
 	.set_asleep = fan_asleep,
-	.status = fan_status,
+	.read_status = fan_status,
 };

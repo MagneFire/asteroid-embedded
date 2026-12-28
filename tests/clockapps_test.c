@@ -104,7 +104,7 @@ static void test_timer(void)
 	clockapps_refresh(stub_ms);
 	CHECK(t_ms == 300000 && t_set == 300000 && !t_running);
 	CHECK(sw_ms == 0 && !sw_running);
-	CHECK(clockapps_next_ms(stub_ms) == UINT32_MAX);
+	CHECK(clockapps_get_next_ms(stub_ms) == UINT32_MAX);
 
 	event(UI_EVENT_TIMER_SET, 10);
 	clockapps_refresh(stub_ms);
@@ -114,10 +114,10 @@ static void test_timer(void)
 	stub_ms = 6000;
 	clockapps_refresh(stub_ms);
 	CHECK(t_ms == 6000 && t_running);
-	CHECK(clockapps_next_ms(stub_ms) == 6000);
+	CHECK(clockapps_get_next_ms(stub_ms) == 6000);
 	/* Awake, the next tenth of a second shown. */
-	CHECK(clockapps_awake_next_ms(stub_ms) == 1);
-	CHECK(clockapps_awake_next_ms(6050) == 51);
+	CHECK(clockapps_get_awake_next_ms(stub_ms) == 1);
+	CHECK(clockapps_get_awake_next_ms(6050) == 51);
 	/* A second set while running is ignored. */
 	event(UI_EVENT_TIMER_SET, 20);
 	clockapps_refresh(stub_ms);
@@ -130,7 +130,7 @@ static void test_timer(void)
 	CHECK(ring == UI_RINGING_TIMER && haptic_calls == 1 && haptic_on);
 	clockapps_refresh(stub_ms);
 	CHECK(t_ms == 10000 && !t_running);
-	CHECK(clockapps_next_ms(stub_ms) == UINT32_MAX);
+	CHECK(clockapps_get_next_ms(stub_ms) == UINT32_MAX);
 	event(UI_EVENT_ALARM_RING, UI_ALARM_DISMISS);
 	CHECK(!clockapps_is_ringing());
 	stub_ms = 12100;
@@ -141,7 +141,7 @@ static void test_timer(void)
 	event(UI_EVENT_CLOCK, UI_TIMER_START);
 	stub_ms = 23000;
 	CHECK(clockapps_tick(stub_ms) && clockapps_is_ringing());
-	CHECK(clockapps_awake_next_ms(stub_ms) == 30000);
+	CHECK(clockapps_get_awake_next_ms(stub_ms) == 30000);
 	stub_ms = 23000 + 29999;
 	CHECK(!clockapps_tick(stub_ms) && clockapps_is_ringing());
 	stub_ms = 23000 + 30000;
@@ -182,8 +182,8 @@ static void test_stopwatch(void)
 	stub_ms = 53000;
 	clockapps_refresh(stub_ms);
 	CHECK(sw_ms == 3000 && sw_running);
-	CHECK(clockapps_awake_next_ms(stub_ms) == 100);
-	CHECK(clockapps_awake_next_ms(53030) == 70);
+	CHECK(clockapps_get_awake_next_ms(stub_ms) == 100);
+	CHECK(clockapps_get_awake_next_ms(53030) == 70);
 	stub_ms = 55000;
 	event(UI_EVENT_CLOCK, UI_STOPWATCH_START);
 	stub_ms = 56000;
@@ -215,7 +215,7 @@ static void test_persistence(void)
 	CHECK(t_ms == 90000 && t_set == 100000 && t_running);
 	CHECK(sw_ms == 15000 && sw_running);
 	CHECK(laps_n == 1 && laps_first == 2500);
-	CHECK(clockapps_next_ms(stub_ms) == 90000);
+	CHECK(clockapps_get_next_ms(stub_ms) == 90000);
 	/* The same reboot on a watch whose clock is only set 3 s in. */
 	stub_rtc_invalid = true;
 	stub_rtc = 0;
@@ -250,8 +250,8 @@ static void test_alarm(void)
 	stub_ms = 1000;
 	ring_calls = 0;
 	alarm_event(UI_EVENT_ALARM_EDIT, -1, 7, 6, 0);
-	CHECK(alarm_count() == 1);
-	CHECK(clockapps_next_ms(stub_ms) == 60000);
+	CHECK(alarm_get_count() == 1);
+	CHECK(clockapps_get_next_ms(stub_ms) == 60000);
 	stub_rtc += 30;
 	stub_ms += 30000;
 	CHECK(!clockapps_tick(stub_ms));
@@ -263,21 +263,21 @@ static void test_alarm(void)
 	/* Snoozed: rings again 10 minutes later. */
 	event(UI_EVENT_ALARM_RING, UI_ALARM_SNOOZE);
 	CHECK(!clockapps_is_ringing());
-	CHECK(clockapps_next_ms(stub_ms) == 600000);
+	CHECK(clockapps_get_next_ms(stub_ms) == 600000);
 	stub_rtc += 600;
 	stub_ms += 600000;
 	CHECK(clockapps_tick(stub_ms) && clockapps_is_ringing());
 	/* Sleeping through it snoozes it too. */
 	clockapps_on_sleep();
 	CHECK(!clockapps_is_ringing());
-	CHECK(clockapps_next_ms(stub_ms) == 600000);
+	CHECK(clockapps_get_next_ms(stub_ms) == 600000);
 	stub_rtc += 600;
 	stub_ms += 600000;
 	CHECK(clockapps_tick(stub_ms));
 	event(UI_EVENT_ALARM_RING, UI_ALARM_DISMISS);
-	CHECK(clockapps_next_ms(stub_ms) == UINT32_MAX);
+	CHECK(clockapps_get_next_ms(stub_ms) == UINT32_MAX);
 	alarm_event(UI_EVENT_ALARM_DELETE, 0, 0, 0, 0);
-	CHECK(alarm_count() == 0);
+	CHECK(alarm_get_count() == 0);
 }
 
 static void test_alarm_repeat(void)
@@ -286,23 +286,23 @@ static void test_alarm_repeat(void)
 	uint32_t sunday = 86400 * 3, h7 = 3600 * 7;
 	struct alarm a = { 7, 0, 0x3e, true };
 	CHECK(alarm_set(ALARMS, &a));
-	CHECK(alarm_next_s(sunday + h7 + 3600) == 86400 - 3600);
+	CHECK(alarm_get_next_s(sunday + h7 + 3600) == 86400 - 3600);
 	CHECK(!alarm_check(sunday + h7));
 	for (uint32_t d = 1; d <= 5; d++)
 		CHECK(alarm_check(sunday + d * 86400 + h7));
 	CHECK(!alarm_check(sunday + 6 * 86400 + h7));
 	CHECK(alarm_get(0)->on);
 	/* From Friday after it rang, the next is Monday. */
-	CHECK(alarm_next_s(sunday + 5 * 86400 + h7 + 60) == 3 * 86400 - 60);
+	CHECK(alarm_get_next_s(sunday + 5 * 86400 + h7 + 60) == 3 * 86400 - 60);
 	/* Turned off, it never rings. */
 	a.on = false;
 	CHECK(alarm_set(0, &a));
-	CHECK(alarm_next_s(sunday) == UINT32_MAX);
+	CHECK(alarm_get_next_s(sunday) == UINT32_MAX);
 	/* The table holds ALARMS. */
 	for (unsigned i = 1; i < ALARMS; i++)
 		CHECK(alarm_set(ALARMS, &a));
-	CHECK(!alarm_set(ALARMS, &a) && alarm_count() == ALARMS);
-	while (alarm_count())
+	CHECK(!alarm_set(ALARMS, &a) && alarm_get_count() == ALARMS);
+	while (alarm_get_count())
 		alarm_delete(0);
 }
 

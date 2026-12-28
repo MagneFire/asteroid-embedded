@@ -15,27 +15,27 @@ bool haptics_is_busy(void);
 /* A short pulse for a crown step. */
 void haptics_play_tick(void);
 void haptics_set_ticks(bool enabled);
-uint32_t haptics_next_ms(void);
+uint32_t haptics_get_next_ms(void);
 /* Silent while on, as while another processor has the motor's bus. */
 void haptics_hold(bool on);
 
 /* The watch's battery driver (board->battery_driver). */
 void batt_init(void);
 void batt_poll(void);
-uint32_t batt_next_ms(void);
-uint32_t batt_percent(void);
+uint32_t batt_get_next_ms(void);
+uint32_t batt_get_percent(void);
 bool batt_is_charging(void);
 bool batt_has_cable(void);
 bool batt_is_on_usb(void);
 void batt_cable_irq_init(void);
 bool batt_take_cable_irq(void) __attribute__((warn_unused_result));
 void batt_set_asleep(bool asleep);
-uint32_t batt_mv(void);
-int32_t batt_ua(void);
+uint32_t batt_read_mv(void);
+int32_t batt_read_ua(void);
 int32_t batt_take_avg_ua(void) __attribute__((warn_unused_result));
 bool batt_has_current_age(void);
-uint32_t batt_ua_age_ms(void);
-const char *batt_status(void);
+uint32_t batt_get_ua_age_ms(void);
+const char *batt_read_status(void);
 
 /* The watch's light sensor (board->light): light_finish gives the lux
  * since light_start, or -1 without a reading. */
@@ -49,16 +49,16 @@ int32_t light_finish(void);
 void light_command(const char *args, say_fn say);
 
 /* The watch's wear sensor (board->wear), apart from the hub. Without
- * one, or before its first reading, wear_on_wrist is the hub's
- * hub_on_wrist: 1 on the wrist, 0 off it, -1 unknown. */
+ * one, or before its first reading, wear_get_on_wrist is the hub's
+ * hub_get_on_wrist: 1 on the wrist, 0 off it, -1 unknown. */
 bool wear_init(void);
 void wear_poll(void);
 /* Called on each pass: off, the sensor stops, the hub's too, and
  * wear_poll is not. */
 void wear_set_enabled(bool enabled);
 bool wear_is_present(void);
-int wear_on_wrist(void);
-uint32_t wear_next_ms(void);
+int wear_get_on_wrist(void);
+uint32_t wear_get_next_ms(void);
 void wear_status(say_fn say);
 
 /* The watch's hands (board->hands), on a watch that has them. */

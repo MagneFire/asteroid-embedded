@@ -19,7 +19,7 @@ bool usb_port_rest(void);
 bool usb_port_is_resting(void);
 /* What the last rest got wrong on the way, for its log line; "" or
  * ", what". */
-const char *usb_port_rest_note(void);
+const char *usb_port_get_rest_note(void);
 /* From rest back to where the stack can start; 0 or what failed, with
  * the block at rest again where it could not be reached. */
 const char *usb_port_restore(void);

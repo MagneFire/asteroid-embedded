@@ -13,7 +13,7 @@ bool nightstand_step(struct nightstand *n, bool usb, uint32_t now, uint32_t dela
 	return usb || n->lost;
 }
 
-uint32_t nightstand_next_ms(const struct nightstand *n, uint32_t now, uint32_t delay_ms)
+uint32_t nightstand_get_next_ms(const struct nightstand *n, uint32_t now, uint32_t delay_ms)
 {
 	return n->lost ? ms_left(n->lost_t, delay_ms, now) : UINT32_MAX;
 }
@@ -39,7 +39,7 @@ void charger_aod_step(struct charger_aod *limit, const struct charger_aod_input 
 	}
 }
 
-uint32_t charger_aod_next_ms(const struct charger_aod *limit, uint32_t now, uint32_t limit_ms)
+uint32_t charger_aod_get_next_ms(const struct charger_aod *limit, uint32_t now, uint32_t limit_ms)
 {
 	return limit->running ? ms_left(limit->start_t, limit_ms, now) : UINT32_MAX;
 }
@@ -113,7 +113,7 @@ bool power_policy_is_peeking(struct power_policy *p, uint32_t now)
 	return p->peeking;
 }
 
-uint32_t power_policy_peek_next_ms(const struct power_policy *p, uint32_t now)
+uint32_t power_policy_peek_get_next_ms(const struct power_policy *p, uint32_t now)
 {
 	if (!p->peeking || p->awake)
 		return UINT32_MAX;
@@ -155,7 +155,8 @@ enum touch_use power_policy_touch(bool *wake_touch, const struct touch_input *in
 	return TOUCH_USE;
 }
 
-uint32_t power_policy_awake_next_ms(const struct power_policy *p, bool have_display, uint32_t now)
+uint32_t power_policy_awake_get_next_ms(const struct power_policy *p, bool have_display,
+					uint32_t now)
 {
 	if (!have_display || !p->awake || p->keep_awake)
 		return UINT32_MAX;
@@ -227,7 +228,7 @@ enum key_action power_policy_key(struct key_state *state, const struct key_input
 	return KEY_NONE;
 }
 
-uint32_t power_policy_key_next_ms(const struct key_state *k)
+uint32_t power_policy_key_get_next_ms(const struct key_state *k)
 {
 	return k->down ? KEY_POLL_MS : UINT32_MAX;
 }

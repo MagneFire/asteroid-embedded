@@ -25,13 +25,13 @@ extern const uint32_t cpu_opp_div1;
 
 const struct cpu_opp *cpu_opp_by_mhz(uint32_t mhz);
 const struct cpu_opp *cpu_opp_by_pms(uint32_t con0);
-uint32_t apll_hz(uint32_t con0, uint32_t in_hz);
+uint32_t apll_calc_hz(uint32_t con0, uint32_t in_hz);
 bool cpu_opp_has_same_vco(const struct cpu_opp *first, const struct cpu_opp *second);
-uint32_t cpu_opp_uv(const struct cpu_opp *opp, const struct cpu_opp *boot, uint32_t boot_uv);
-uint32_t cpu_opp_change_uv(const struct cpu_opp *from, const struct cpu_opp *to,
-			   const struct cpu_opp *boot, uint32_t boot_uv);
-uint32_t cpu_opp_change_div0(const struct cpu_opp *from, const struct cpu_opp *to);
+uint32_t cpu_opp_calc_uv(const struct cpu_opp *opp, const struct cpu_opp *boot, uint32_t boot_uv);
+uint32_t cpu_opp_calc_change_uv(const struct cpu_opp *from, const struct cpu_opp *to,
+				const struct cpu_opp *boot, uint32_t boot_uv);
+uint32_t cpu_opp_calc_change_div0(const struct cpu_opp *from, const struct cpu_opp *to);
 
-bool buck_sel(uint32_t voltage_uv, uint8_t *sel);
-uint32_t buck_uv(uint8_t sel);
+bool buck_calc_sel(uint32_t voltage_uv, uint8_t *sel);
+uint32_t buck_calc_uv(uint8_t sel);
 #endif

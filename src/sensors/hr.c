@@ -130,7 +130,7 @@ bool hr_add(int32_t x)
 	return fresh;
 }
 
-unsigned hr_bpm(uint8_t *quality)
+unsigned hr_get_bpm(uint8_t *quality)
 {
 	if (quality)
 		*quality = detector.bpm ? detector.quality : 0;

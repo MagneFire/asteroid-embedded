@@ -75,10 +75,10 @@ static unsigned newest(struct head *h)
 
 static const char *why(char *s, size_t n)
 {
-	if (log_previous_record())
+	if (log_get_previous_record())
 		return "fault";
-	if (boot_previous_stage()) {
-		snprintf(s, n, "stopped at %s", boot_previous_stage());
+	if (boot_get_previous_stage()) {
+		snprintf(s, n, "stopped at %s", boot_get_previous_stage());
 		return s;
 	}
 	return "reset while running";
@@ -102,7 +102,7 @@ static size_t head(char *to, uint32_t n, uint32_t rtc, uint32_t crc)
 {
 	char w[24];
 	int hl = snprintf(to, HEAD_MAX, "#%lu %lu crc %08lx %s, %s, %s\n", n, rtc, crc,
-			  why(w, sizeof w), boot_reason(), build_id);
+			  why(w, sizeof w), boot_get_reason(), build_id);
 	if (hl < 0)
 		return 0;
 	if (hl > (int)HEAD_MAX - 1) {
@@ -116,8 +116,8 @@ static size_t head(char *to, uint32_t n, uint32_t rtc, uint32_t crc)
 static size_t build(uint32_t n, uint32_t *crc)
 {
 	char h[HEAD_MAX];
-	const char *rec = log_previous_record();
-	uint32_t end = log_previous_end(), rtc = rtc_is_valid() ? rtc_read() : 0;
+	const char *rec = log_get_previous_record();
+	uint32_t end = log_get_previous_end(), rtc = rtc_is_valid() ? rtc_read() : 0;
 	size_t hl = head(h, n, rtc, 0), at = hl;
 	if (rec) {
 		size_t room = CRASH_MAX - hl - 4, rl = strlen(rec), cap = end ? room / 2 : room;
@@ -140,8 +140,9 @@ static size_t build(uint32_t n, uint32_t *crc)
 /* 1 when there is nothing to write, 0 once written, < 0 to try again. */
 static int save(void)
 {
-	bool ring = log_previous_end() != 0;
-	if (!log_previous_record() && !(ring && (boot_previous_stage() || boot_has_previous_run())))
+	bool ring = log_get_previous_end() != 0;
+	if (!log_get_previous_record() &&
+	    !(ring && (boot_get_previous_stage() || boot_has_previous_run())))
 		return 1;
 	if (kv_get("crash.0", buf, 0) == -EIO)
 		return -EIO;

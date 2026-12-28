@@ -78,7 +78,7 @@ static void set_title(char *out, const char *s)
 	memset(out + n, 0, AGENDA_TITLE - n);
 }
 
-unsigned agenda_count(void)
+unsigned agenda_get_count(void)
 {
 	load();
 	return count;
@@ -122,7 +122,7 @@ void agenda_delete(unsigned i)
 	save();
 }
 
-unsigned agenda_day(uint32_t year, uint32_t month, uint32_t day, unsigned *first)
+unsigned agenda_find_day(uint32_t year, uint32_t month, uint32_t day, unsigned *first)
 {
 	load();
 	unsigned i = 0, n = 0;
@@ -180,7 +180,7 @@ bool agenda_parse(const char *s, struct agenda_event *e)
 	return valid(e);
 }
 
-uint32_t agenda_serial(void)
+uint32_t agenda_get_serial(void)
 {
 	return serial;
 }

@@ -37,7 +37,7 @@ static int wr16(uint8_t reg, uint16_t v)
 static void rcomp_set(bool say)
 {
 	uint16_t cfg;
-	uint8_t rcomp = max17048_rcomp(CELL, charging_now, temp / 10);
+	uint8_t rcomp = max17048_calc_rcomp(CELL, charging_now, temp / 10);
 	if (rd16(MAX17048_CONFIG, &cfg) || cfg >> 8 == rcomp)
 		return;
 	if (!wr16(MAX17048_CONFIG, (uint16_t)(rcomp << 8 | (cfg & 0xff))) && say)
@@ -53,7 +53,7 @@ static void reading(void)
 		fails++;
 		return;
 	}
-	uint32_t mv = max17048_mv(vcell);
+	uint32_t mv = max17048_calc_mv(vcell);
 	if (!max17048_is_sane(version, status, mv)) {
 		if (!fails)
 			log_printf("gauge: not believed, status %04x %lu mV\n", status, mv);
@@ -61,9 +61,9 @@ static void reading(void)
 		return;
 	}
 	fails = 0;
-	uint32_t soc01 = max17048_soc01(soc);
-	last = (struct gauge_reading){ mv, max17048_percent(CELL, soc01, soc_max),
-				       max17048_crate_ua(crate, board->charger.cell_mah), temp,
+	uint32_t soc01 = max17048_calc_soc01(soc);
+	last = (struct gauge_reading){ mv, max17048_calc_percent(CELL, soc01, soc_max),
+				       max17048_calc_crate_ua(crate, board->charger.cell_mah), temp,
 				       read_t };
 	have = true;
 }
@@ -81,17 +81,18 @@ static bool max17048_init(void)
 		return false;
 	}
 	if ((status & MAX17048_STATUS_RI) &&
-	    max17048_is_sane(version, status & ~MAX17048_STATUS_RI, max17048_mv(vcell))) {
+	    max17048_is_sane(version, status & ~MAX17048_STATUS_RI, max17048_calc_mv(vcell))) {
 		uint16_t was = status;
 		if (!wr16(MAX17048_STATUS, status & ~MAX17048_STATUS_RI))
 			rd16(MAX17048_STATUS, &status);
 		log_printf("gauge: reset flag cleared, status %04x -> %04x\n", was, status);
 	}
-	uint32_t soc01 = max17048_soc01(soc);
-	soc_max = soc01 > CELL->soc_max ? max17048_full_max(CELL, soc01) : CELL->soc_max;
+	uint32_t soc01 = max17048_calc_soc01(soc);
+	soc_max = soc01 > CELL->soc_max ? max17048_calc_full_max(CELL, soc01) : CELL->soc_max;
 	log_printf("gauge: MAX17048 version %04x status %04x config %04x mode %04x, %lu mV, "
 		   "%lu.%lu %%, full at %lu\n",
-		   version, status, cfg, mode, max17048_mv(vcell), soc01 / 10, soc01 % 10, soc_max);
+		   version, status, cfg, mode, max17048_calc_mv(vcell), soc01 / 10, soc01 % 10,
+		   soc_max);
 	ready = true;
 	rcomp_set(true);
 	reading();
@@ -117,7 +118,7 @@ static void max17048_set_full(void)
 	uint16_t soc;
 	if (!ready || rd16(MAX17048_SOC, &soc))
 		return;
-	soc_max = max17048_full_max(CELL, max17048_soc01(soc));
+	soc_max = max17048_calc_full_max(CELL, max17048_calc_soc01(soc));
 	log_printf("gauge: full at %lu\n", soc_max);
 	reading();
 }

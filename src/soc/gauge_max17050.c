@@ -140,9 +140,9 @@ static bool model_load(void)
 	ret |= wr(MAX17050_VFSOC0_ENABLE, MAX17050_VFSOC0_UNLOCK) |
 	       wr_verify(MAX17050_VFSOC0, vfsoc) | wr(MAX17050_VFSOC0_ENABLE, 0);
 	ret |= wr_verify(MAX17050_CYCLES, MAX17050_INIT_CYCLES);
-	uint16_t remcap = max17050_remcap(vfsoc, m->fullcapnom);
+	uint16_t remcap = max17050_calc_remcap(vfsoc, m->fullcapnom);
 	ret |= wr_verify(MAX17050_REMCAP, remcap) | wr_verify(MAX17050_REPCAP, remcap) |
-	       wr_verify(MAX17050_DQACC, max17050_dqacc(m->fullcap)) |
+	       wr_verify(MAX17050_DQACC, max17050_calc_dqacc(m->fullcap)) |
 	       wr_verify(MAX17050_DPACC, MAX17050_DPACC_200) |
 	       wr_verify(MAX17050_FULLCAP, m->fullcap) | wr(MAX17050_DESIGNCAP, m->design_cap) |
 	       wr_verify(MAX17050_FULLCAPNOM, m->fullcapnom) | wr(MAX17050_REPSOC, vfsoc);
@@ -230,7 +230,7 @@ static bool model_load_17055(void)
 		return false;
 	}
 	ret = wr_verify(MAX17050_DESIGNCAP, m->design_cap) |
-	      wr_verify(MAX17050_DQACC, max17050_dqacc(m->design_cap)) |
+	      wr_verify(MAX17050_DQACC, max17050_calc_dqacc(m->design_cap)) |
 	      wr_verify(MAX17050_DPACC, MAX17050_DPACC_200) |
 	      wr_verify(MAX17050_ICHGTERM, m->ichgt_term) | wr_verify(MAX17050_VEMPTY, m->v_empty) |
 	      wr_verify(MAX17050_RCOMP0, m->rcomp0) | wr_verify(MAX17050_TEMPCO, m->tempco) |
@@ -364,8 +364,9 @@ static bool docked(void)
 static uint32_t percent(uint16_t repsoc)
 {
 	if (board->gauge.soc_full > board->gauge.soc_empty)
-		return max17050_scaled(repsoc, board->gauge.soc_full, board->gauge.soc_empty);
-	return is_17055 ? max17055_percent(repsoc) : max17050_percent(repsoc);
+		return max17050_calc_scaled_percent(repsoc, board->gauge.soc_full,
+						    board->gauge.soc_empty);
+	return is_17055 ? max17055_calc_percent(repsoc) : max17050_calc_percent(repsoc);
 }
 
 static void refresh(void)
@@ -374,7 +375,7 @@ static void refresh(void)
 	if (!ready)
 		return;
 	if (!rd(MAX17050_REPSOC, &v))
-		soc = is_17055 ? percent(v) : max17050_percent(v);
+		soc = is_17055 ? percent(v) : max17050_calc_percent(v);
 	if (!rd(MAX17050_STATUS, &v))
 		last_status = v;
 }
@@ -402,16 +403,16 @@ static void charge_check(void)
 	bool valid = ready && !rd(MAX17050_TEMP, &t) && !rd(MAX17050_REPSOC, &level) &&
 		     !rd(MAX17050_STATUS, &status) && !rd(MAX17050_VCELL, &v) &&
 		     !max17050_is_battery_missing(status) && !max17050_has_lost_model(status);
-	int temp = max17050_decidegrees(t);
+	int temp = max17050_calc_decidegrees(t);
 	bool current_valid = ready && !rd(MAX17050_AVGCURRENT, &c);
 	struct charge_input in = {
 		.now_ms = time_ms(),
 		.valid = valid && charge_is_temp_plausible(temp),
 		.current_valid = current_valid,
 		.temp = temp,
-		.percent = max17050_percent(level),
-		.voltage_mv = max17050_mv(v),
-		.charge_ma = current_valid ? -max17050_ua(c, board->rsense_uohm) / 1000 : 0,
+		.percent = max17050_calc_percent(level),
+		.voltage_mv = max17050_calc_mv(v),
+		.charge_ma = current_valid ? -max17050_calc_ua(c, board->rsense_uohm) / 1000 : 0,
 	};
 	bool was = policy.stopped, rate = policy.reduced, stop = charge_policy_step(&policy, &in);
 	charge_lines(stop, policy.reduced);
@@ -613,13 +614,13 @@ static bool gauge_cable_irq(void)
 static uint32_t gauge_mv(void)
 {
 	uint16_t v;
-	return ready && !rd(MAX17050_VCELL, &v) ? max17050_mv(v) : 0;
+	return ready && !rd(MAX17050_VCELL, &v) ? max17050_calc_mv(v) : 0;
 }
 
 static int32_t current(uint8_t reg)
 {
 	uint16_t v;
-	return ready && !rd(reg, &v) ? max17050_ua(v, board->rsense_uohm) : 0;
+	return ready && !rd(reg, &v) ? max17050_calc_ua(v, board->rsense_uohm) : 0;
 }
 
 static int32_t gauge_ua(void)
@@ -639,7 +640,7 @@ static const char *gauge_status(void)
 	uint16_t t = 0;
 	if (!ready)
 		return "no gauge";
-	int ret = rd(MAX17050_TEMP, &t), c = ret ? 0 : max17050_decidegrees(t);
+	int ret = rd(MAX17050_TEMP, &t), c = ret ? 0 : max17050_calc_decidegrees(t);
 	snprintf(text, sizeof text,
 		 "dock %u usb %u chg_n %u, %lu%%, %s C, status %04x%s, %u errors", docked(),
 		 vbus_is_present(),
@@ -653,18 +654,18 @@ static const char *gauge_status(void)
 const struct battery_driver battery_max17050 = {
 	.init = gauge_init,
 	.poll = gauge_poll,
-	.next_ms = gauge_next_ms,
-	.percent = gauge_percent,
+	.get_next_ms = gauge_next_ms,
+	.get_percent = gauge_percent,
 	.is_charging = gauge_charging,
 	.has_cable = gauge_cable,
 	.is_on_usb = gauge_usb,
 	.cable_irq_init = gauge_cable_irq_init,
 	.take_cable_irq = gauge_cable_irq,
-	.voltage_mv = gauge_mv,
-	.current_ua = gauge_ua,
+	.read_mv = gauge_mv,
+	.read_ua = gauge_ua,
 	.take_avg_ua = gauge_avg_ua,
 	.set_asleep = max17050_charge_log,
-	.status = gauge_status,
+	.read_status = gauge_status,
 };
 
 /* For a watch whose PMIC charges the cell and this gauge only measures it. */
@@ -713,32 +714,32 @@ void max17050_host_temp(int decidegrees)
 	cold_qrtbl(decidegrees);
 }
 
-uint32_t max17050_soc(void)
+uint32_t max17050_get_soc(void)
 {
 	return soc;
 }
 
-uint32_t max17050_cell_mv(void)
+uint32_t max17050_read_cell_mv(void)
 {
 	return gauge_mv();
 }
 
-int32_t max17050_cell_ua(void)
+int32_t max17050_read_cell_ua(void)
 {
 	return gauge_ua();
 }
 
-int32_t max17050_cell_avg_ua(void)
+int32_t max17050_read_cell_avg_ua(void)
 {
 	return gauge_avg_ua();
 }
 
-uint16_t max17050_last_status(void)
+uint16_t max17050_get_last_status(void)
 {
 	return last_status;
 }
 
-unsigned max17050_errors(void)
+unsigned max17050_get_errors(void)
 {
 	return errors;
 }
@@ -763,14 +764,15 @@ void max17050_charge_log(bool asleep)
 	    rd(MAX17050_FULLCAP, &full) || rd(MAX17050_REPSOC, &repsoc))
 		return;
 	int c = board->gauge.host_temp || rd(MAX17050_TEMP, &t) ? host_decidegrees :
-								  max17050_decidegrees(t);
-	int32_t q = max17050_uah(qh, board->rsense_uohm) / 100;
+								  max17050_calc_decidegrees(t);
+	int32_t q = max17050_calc_uah(qh, board->rsense_uohm) / 100;
 	log_printf(
 		"gauge: %s, counter %s%ld.%ld mAh, %ld of %ld mAh, %lu.%lu%%, %s C, status %04x\n",
 		asleep ? "asleep" : "awake", q < 0 ? "-" : "", (q < 0 ? -q : q) / 10,
-		(q < 0 ? -q : q) % 10, max17050_uah(rep, board->rsense_uohm) / 1000,
-		max17050_uah(full, board->rsense_uohm) / 1000, (uint32_t)repsoc * 10 / 256 / 10,
-		(uint32_t)repsoc * 10 / 256 % 10, fmt_decidegrees(c), last_status);
+		(q < 0 ? -q : q) % 10, max17050_calc_uah(rep, board->rsense_uohm) / 1000,
+		max17050_calc_uah(full, board->rsense_uohm) / 1000,
+		(uint32_t)repsoc * 10 / 256 / 10, (uint32_t)repsoc * 10 / 256 % 10,
+		fmt_decidegrees(c), last_status);
 }
 
 static void take(void)
@@ -782,9 +784,10 @@ static void take(void)
 		return;
 	uint16_t t = 0;
 	int temp = board->gauge.host_temp || rd(MAX17050_TEMP, &t) ? host_decidegrees :
-								     max17050_decidegrees(t);
-	reading = (struct gauge_reading){ max17050_mv(v), percent(rep),
-					  max17050_ua(c, board->rsense_uohm), temp, time_ms() };
+								     max17050_calc_decidegrees(t);
+	reading = (struct gauge_reading){ max17050_calc_mv(v), percent(rep),
+					  max17050_calc_ua(c, board->rsense_uohm), temp,
+					  time_ms() };
 	have_reading = true;
 }
 

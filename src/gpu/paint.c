@@ -92,7 +92,7 @@ static struct {
 static unsigned npending;
 static uint32_t waits, wait_us;
 
-/* What each layer's repaints drew since paint_bounds last asked, as
+/* What each layer's repaints drew since paint_get_bounds last asked, as
  * sgx_paint.c keeps it. A layer the GPU could not paint is left out, as
  * the CPU then draws all of it unseen. */
 #define BOUNDS 8
@@ -201,7 +201,7 @@ static void bounds_drop(const uint32_t *buf)
 	bnd = NULL;
 }
 
-bool adreno_paint_bounds(const uint32_t *buf, struct paint_bounds *out)
+bool adreno_paint_get_bounds(const uint32_t *buf, struct paint_bounds *out)
 {
 	struct bounds *b = bounds_of(buf);
 	if (!b || !buf)

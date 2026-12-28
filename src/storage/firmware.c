@@ -66,8 +66,8 @@ static int vol_open(struct vol *v, const char *part, bool squash_ok)
 	v->last[0] = 0;
 	uint32_t first, count;
 	int ret, f = 0, s = 0;
-	if ((!emmc_card()->ready && (ret = emmc_init(true))) ||
-	    (!emmc_part_count() && (ret = emmc_part_scan())) ||
+	if ((!emmc_get_card()->ready && (ret = emmc_init(true))) ||
+	    (!emmc_part_get_count() && (ret = emmc_part_scan())) ||
 	    (ret = emmc_part_find(part, &first, &count)))
 		return ret;
 	if (!(ret = ext4_open_lba(&v->fs.ext4, part, first, count)))

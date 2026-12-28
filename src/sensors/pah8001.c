@@ -192,7 +192,7 @@ static void frame(int32_t x)
 	out_at -= FRAME_MS;
 	prev = x;
 	if (fresh) {
-		rate = hr_bpm(&quality);
+		rate = hr_get_bpm(&quality);
 		readings++;
 	}
 }
@@ -285,7 +285,7 @@ bool pah8001_can_power_collapse(void)
 	return !on;
 }
 
-uint32_t pah8001_rate(uint8_t *status, unsigned *n)
+uint32_t pah8001_get_rate(uint8_t *status, unsigned *n)
 {
 	if (status)
 		*status = quality;
@@ -294,7 +294,7 @@ uint32_t pah8001_rate(uint8_t *status, unsigned *n)
 	return rate;
 }
 
-int pah8001_contact(void)
+int pah8001_get_contact(void)
 {
 	return on && touch_read ? touch : -1;
 }

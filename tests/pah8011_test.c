@@ -80,7 +80,7 @@ bool hr_add(int32_t x)
 	return adds % 10 == 0;
 }
 
-unsigned hr_bpm(uint8_t *q)
+unsigned hr_get_bpm(uint8_t *q)
 {
 	*q = 2;
 	return 72;
@@ -142,8 +142,8 @@ int main(void)
 	pah8011_set_enabled(true);
 	now += POLL_MS;
 	pah8011_poll();
-	CHECK(xfers == probed && pah8011_contact() == -1 && pah8011_can_power_collapse());
-	CHECK(pah8011_rate(NULL, NULL) == HUB_NONE);
+	CHECK(xfers == probed && pah8011_get_contact() == -1 && pah8011_can_power_collapse());
+	CHECK(pah8011_get_rate(NULL, NULL) == HUB_NONE);
 
 	absent = false;
 	regs[0][ID] = 0x11;
@@ -152,7 +152,7 @@ int main(void)
 	regs[1][INT_MASK] = 0x1f;
 	pah8011_init();
 	CHECK(pah8011_is_present() && regs[4][POWER_DOWN] == 1);
-	CHECK(pah8011_contact() == -1);
+	CHECK(pah8011_get_contact() == -1);
 
 	pah8011_set_enabled(true);
 	CHECK(on && irq_on && !pah8011_can_power_collapse() && regs[4][POWER_DOWN] == 0);
@@ -161,23 +161,23 @@ int main(void)
 	CHECK(!(regs[1][CH_B] & 1) && !(regs[1][CH_C] & 1) && !(regs[1][CH_A] & 1));
 	CHECK(regs[1][RPT_LO] == WORDS + 1 && regs[1][RPT_HI] == 0 && regs[1][TG] == 1);
 	CHECK((regs[1][INT_MODE] & 3) == TOUCH_INT1 && regs[1][INT_MASK] == 0 && fifo_touch);
-	CHECK(pah8011_contact() == -1);
+	CHECK(pah8011_get_contact() == -1);
 	poll();
-	CHECK(pah8011_contact() == 0 && !ppg);
+	CHECK(pah8011_get_contact() == 0 && !ppg);
 
 	regs[2][TOUCH_DATA] = TOUCHED;
 	line_up(110);
 	poll();
-	CHECK(pah8011_contact() == 1 && ppg && (regs[1][CH_B] & 1) && (regs[1][CH_C] & 1) &&
+	CHECK(pah8011_get_contact() == 1 && ppg && (regs[1][CH_B] & 1) && (regs[1][CH_C] & 1) &&
 	      regs[1][0x12] == 0x14);
 
 	/* 1.5 s of frames make 37 or 38 samples at 25 Hz. */
 	push(1000000, 2000000, true, true);
 	poll();
 	CHECK(batches == 1 && adds >= 37 && adds <= 38 && first_add == 0);
-	CHECK(regs[2][INT_REQ] == 0 && pah8011_contact() == 1);
+	CHECK(regs[2][INT_REQ] == 0 && pah8011_get_contact() == 1);
 	unsigned n;
-	CHECK(pah8011_rate(NULL, &n) == 72 && n >= 3);
+	CHECK(pah8011_get_rate(NULL, &n) == 72 && n >= 3);
 
 	uint32_t before = adds;
 	push(1000000, 2000000, true, false);
@@ -206,22 +206,22 @@ int main(void)
 
 	push(1000000, 2000000, false, true);
 	poll();
-	CHECK(pah8011_contact() == 0 && !ppg && !(regs[1][CH_B] & 1) && regs[1][0x12] == 0x01);
-	CHECK(pah8011_rate(NULL, NULL) == HUB_NONE);
+	CHECK(pah8011_get_contact() == 0 && !ppg && !(regs[1][CH_B] & 1) && regs[1][0x12] == 0x01);
+	CHECK(pah8011_get_rate(NULL, NULL) == HUB_NONE);
 
 	fail = true;
 	line_up(110);
 	poll();
-	CHECK(pah8011_contact() == -1);
+	CHECK(pah8011_get_contact() == -1);
 	fail = false;
 	regs[2][TOUCH_DATA] = 0;
 	line_up(110);
 	poll();
-	CHECK(pah8011_contact() == 0);
+	CHECK(pah8011_get_contact() == 0);
 
 	pah8011_set_enabled(false);
-	CHECK(!on && !irq_on && regs[4][POWER_DOWN] == 1 && pah8011_contact() == -1);
-	CHECK(pah8011_can_power_collapse() && pah8011_rate(NULL, NULL) == HUB_NONE);
+	CHECK(!on && !irq_on && regs[4][POWER_DOWN] == 1 && pah8011_get_contact() == -1);
+	CHECK(pah8011_can_power_collapse() && pah8011_get_rate(NULL, NULL) == HUB_NONE);
 
 	board = &touch_board;
 	pah8011_init();
@@ -255,10 +255,10 @@ int main(void)
 	CHECK(on && irq_on && !pah8011_can_power_collapse() && regs[4][POWER_DOWN] == 0);
 	regs[2][TOUCH_DATA] = TOUCHED;
 	poll();
-	CHECK(pah8011_contact() == 1 && ppg && skin_on_wrist() == 1);
+	CHECK(pah8011_get_contact() == 1 && ppg && skin_on_wrist() == 1);
 	pah8011_set_enabled(false);
 	CHECK(on && !ppg && !irq_on && touch_irq_on && !(regs[1][CH_B] & 1));
-	CHECK(regs[1][0x12] == 0x01 && pah8011_can_power_collapse() && pah8011_contact() == -1);
+	CHECK(regs[1][0x12] == 0x01 && pah8011_can_power_collapse() && pah8011_get_contact() == -1);
 	CHECK(skin_on_wrist() == 1 && mpm_on);
 
 	skin_set_enabled(false);

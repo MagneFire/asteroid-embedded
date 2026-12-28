@@ -315,7 +315,7 @@ bool usb_port_is_resting(void)
 	return resting;
 }
 
-const char *usb_port_rest_note(void)
+const char *usb_port_get_rest_note(void)
 {
 	return "";
 }

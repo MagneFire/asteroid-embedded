@@ -114,7 +114,7 @@ void gpio_set(unsigned n, unsigned v)
 		writel(BIT(n % 32), v ? WTS(n) : WTC(n));
 }
 
-uint32_t gpio_raw_config(unsigned n)
+uint32_t gpio_read_raw_config(unsigned n)
 {
 	if (n >= GPIO_COUNT)
 		return 0;

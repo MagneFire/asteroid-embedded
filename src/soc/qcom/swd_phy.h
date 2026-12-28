@@ -14,5 +14,5 @@ const struct swd_pins *swd_phy_open(unsigned swclk, unsigned swdio);
 void swd_phy_close(void);
 /* The clock, clamped; the rate actually set. */
 uint32_t swd_phy_set_khz(uint32_t khz);
-uint32_t swd_phy_khz(void);
+uint32_t swd_phy_get_khz(void);
 #endif

@@ -66,7 +66,7 @@ static void packets(void)
 	      h == 0x00000339 && w[0] == 0x00000030);
 	CHECK(dsim_dcs_packet((const uint8_t[]){ 0x2a, 0x00, 0x14, 0x01, 0x53 }, 5, &h, w) == 2 &&
 	      h == 0x00000539 && w[0] == 0x0114002a && w[1] == 0x53);
-	CHECK(dsim_dcs_packet(s6e63j0x03_gamma(255), S6E63J0X03_GAMMA_LEN, &h, w) == 7 &&
+	CHECK(dsim_dcs_packet(s6e63j0x03_get_gamma(255), S6E63J0X03_GAMMA_LEN, &h, w) == 7 &&
 	      h == 0x00001c39 && (w[0] & 0xff) == 0xd4 && w[6] == 0x57013f01u);
 	uint8_t big[DSIM_PAYLOAD_MAX + 1] = { 0 };
 	CHECK(dsim_dcs_packet(big, sizeof big, &h, w) < 0);
@@ -94,66 +94,68 @@ static void replies(void)
 static void emmc_clocks(void)
 {
 	uint32_t got;
-	CHECK(mshc_pre_ratio(400000000, 100000000, &got) == 3 && got == 100000000);
-	CHECK(mshc_pre_ratio(450000000, 100000000, &got) == 4 && got == 90000000);
-	CHECK(mshc_pre_ratio(12000000, 100000000, &got) == 0 && got == 12000000);
-	CHECK(mshc_pre_ratio(400000000, 1000000, &got) == 255 && got == 1562500);
-	CHECK(mshc_clkdiv(50000000, 400000, &got) == 63 && got == 396825);
-	CHECK(mshc_clkdiv(50000000, 50000000, &got) == 0 && got == 50000000);
-	CHECK(mshc_clkdiv(50000000, 52000000, &got) == 0 && got == 50000000);
-	CHECK(mshc_clkdiv(50000000, 26000000, &got) == 1 && got == 25000000);
-	CHECK(mshc_clkdiv(45000000, 400000, &got) == 57 && got == 394736);
-	CHECK(mshc_clkdiv(200000000, 100000, &got) == 255 && got == 392156);
+	CHECK(mshc_calc_pre_ratio(400000000, 100000000, &got) == 3 && got == 100000000);
+	CHECK(mshc_calc_pre_ratio(450000000, 100000000, &got) == 4 && got == 90000000);
+	CHECK(mshc_calc_pre_ratio(12000000, 100000000, &got) == 0 && got == 12000000);
+	CHECK(mshc_calc_pre_ratio(400000000, 1000000, &got) == 255 && got == 1562500);
+	CHECK(mshc_calc_clkdiv(50000000, 400000, &got) == 63 && got == 396825);
+	CHECK(mshc_calc_clkdiv(50000000, 50000000, &got) == 0 && got == 50000000);
+	CHECK(mshc_calc_clkdiv(50000000, 52000000, &got) == 0 && got == 50000000);
+	CHECK(mshc_calc_clkdiv(50000000, 26000000, &got) == 1 && got == 25000000);
+	CHECK(mshc_calc_clkdiv(45000000, 400000, &got) == 57 && got == 394736);
+	CHECK(mshc_calc_clkdiv(200000000, 100000, &got) == 255 && got == 392156);
 }
 
 static void uart_clocks(void)
 {
 	uint32_t got, div, frac;
-	CHECK(uart_sclk_ratio(400000000, 100000000, &got) == 3 && got == 100000000);
-	CHECK(uart_sclk_ratio(24000000, 100000000, &got) == 0 && got == 24000000);
-	CHECK(uart_sclk_ratio(1600000000, 100000000, &got) == 15 && got == 100000000);
-	CHECK(uart_sclk_ratio(2000000000, 100000000, &got) == 15 && got == 125000000);
-	CHECK(uart_baud_div(100000000, 3000000, &div, &frac, &got) && div == 1 && frac == 1 &&
+	CHECK(uart_calc_sclk_ratio(400000000, 100000000, &got) == 3 && got == 100000000);
+	CHECK(uart_calc_sclk_ratio(24000000, 100000000, &got) == 0 && got == 24000000);
+	CHECK(uart_calc_sclk_ratio(1600000000, 100000000, &got) == 15 && got == 100000000);
+	CHECK(uart_calc_sclk_ratio(2000000000, 100000000, &got) == 15 && got == 125000000);
+	CHECK(uart_calc_baud_div(100000000, 3000000, &div, &frac, &got) && div == 1 && frac == 1 &&
 	      got == 3030303);
-	CHECK(uart_baud_div(100000000, 115200, &div, &frac, &got) && div == 53 && frac == 4 &&
+	CHECK(uart_calc_baud_div(100000000, 115200, &div, &frac, &got) && div == 53 && frac == 4 &&
 	      got == 115207);
-	CHECK(uart_baud_div(100000000, 921600, &div, &frac, &got) && div == 5 && frac == 13 &&
+	CHECK(uart_calc_baud_div(100000000, 921600, &div, &frac, &got) && div == 5 && frac == 13 &&
 	      got == 917431);
-	CHECK(uart_baud_div(100000000, 3125000, &div, &frac, &got) && div == 1 && frac == 0);
-	CHECK(!uart_baud_div(100000000, 4000000, &div, &frac, &got));
-	CHECK(!uart_baud_div(24000000, 3000000, &div, &frac, &got));
-	CHECK(uart_baud_div(24000000, 115200, &div, &frac, &got) && div == 12 && frac == 0 &&
+	CHECK(uart_calc_baud_div(100000000, 3125000, &div, &frac, &got) && div == 1 && frac == 0);
+	CHECK(!uart_calc_baud_div(100000000, 4000000, &div, &frac, &got));
+	CHECK(!uart_calc_baud_div(24000000, 3000000, &div, &frac, &got));
+	CHECK(uart_calc_baud_div(24000000, 115200, &div, &frac, &got) && div == 12 && frac == 0 &&
 	      got == 115384);
-	CHECK(!uart_baud_div(100000000, 0, &div, &frac, &got));
-	CHECK(!uart_baud_div(100000000, 1, &div, &frac, &got));
+	CHECK(!uart_calc_baud_div(100000000, 0, &div, &frac, &got));
+	CHECK(!uart_calc_baud_div(100000000, 1, &div, &frac, &got));
 }
 
 static void spi_clocks(void)
 {
 	uint32_t ratio, pre, got;
-	CHECK(spi_clk_div(400000000, 5000000, &ratio, &pre, &got) && ratio == 3 && pre == 9 &&
+	CHECK(spi_calc_clk_div(400000000, 5000000, &ratio, &pre, &got) && ratio == 3 && pre == 9 &&
 	      got == 5000000);
-	CHECK(spi_clk_div(400000000, 50000000, &ratio, &pre, &got) && pre == 0 && got == 50000000);
-	CHECK(spi_clk_div(400000000, 7000000, &ratio, &pre, &got) && pre == 7 && got == 6250000);
-	CHECK(spi_clk_div(24000000, 5000000, &ratio, &pre, &got) && ratio == 0 && pre == 2 &&
+	CHECK(spi_calc_clk_div(400000000, 50000000, &ratio, &pre, &got) && pre == 0 &&
+	      got == 50000000);
+	CHECK(spi_calc_clk_div(400000000, 7000000, &ratio, &pre, &got) && pre == 7 &&
+	      got == 6250000);
+	CHECK(spi_calc_clk_div(24000000, 5000000, &ratio, &pre, &got) && ratio == 0 && pre == 2 &&
 	      got == 4000000);
-	CHECK(spi_clk_div(4000000000u, 5000000, &ratio, &pre, &got) == false);
-	CHECK(!spi_clk_div(400000000, 100000, &ratio, &pre, &got));
-	CHECK(!spi_clk_div(400000000, 0, &ratio, &pre, &got));
-	CHECK(!spi_clk_div(0, 5000000, &ratio, &pre, &got));
+	CHECK(spi_calc_clk_div(4000000000u, 5000000, &ratio, &pre, &got) == false);
+	CHECK(!spi_calc_clk_div(400000000, 100000, &ratio, &pre, &got));
+	CHECK(!spi_calc_clk_div(400000000, 0, &ratio, &pre, &got));
+	CHECK(!spi_calc_clk_div(0, 5000000, &ratio, &pre, &got));
 }
 
 static void brightness(void)
 {
-	CHECK(s6e63j0x03_gamma(51) == s6e63j0x03_gamma(0));
-	CHECK(s6e63j0x03_gamma(54) != s6e63j0x03_gamma(51));
-	CHECK(s6e63j0x03_gamma(204) != s6e63j0x03_gamma(207));
-	const uint8_t *g = s6e63j0x03_gamma(255);
+	CHECK(s6e63j0x03_get_gamma(51) == s6e63j0x03_get_gamma(0));
+	CHECK(s6e63j0x03_get_gamma(54) != s6e63j0x03_get_gamma(51));
+	CHECK(s6e63j0x03_get_gamma(204) != s6e63j0x03_get_gamma(207));
+	const uint8_t *g = s6e63j0x03_get_gamma(255);
 	CHECK(g[0] == 0xd4 && g[4] == 0x38 && g[S6E63J0X03_GAMMA_LEN - 1] == 0x57);
-	CHECK(s6e63j0x03_gamma(0)[4] == 0x7f && s6e63j0x03_gamma(100)[4] == 0x65);
-	CHECK(s6e63j0x03_white(0, 2) == 0x26);
-	CHECK(s6e63j0x03_white(0, 1) == 0xff);
-	CHECK(s6e63j0x03_white(255, 2) == 0xff);
+	CHECK(s6e63j0x03_get_gamma(0)[4] == 0x7f && s6e63j0x03_get_gamma(100)[4] == 0x65);
+	CHECK(s6e63j0x03_get_white(0, 2) == 0x26);
+	CHECK(s6e63j0x03_get_white(0, 1) == 0xff);
+	CHECK(s6e63j0x03_get_white(255, 2) == 0xff);
 }
 
 /* Rows from a model of the vendor's calculator, fed the same calibration. */
@@ -200,22 +202,22 @@ static void calibrated_rows(const uint8_t *mtp, const uint8_t rows[5][S6E63J0X03
 	static const uint8_t levels[5] = { 0, 100, 150, 200, 255 };
 	CHECK(s6e63j0x03_calibrate(mtp));
 	for (unsigned i = 0; i < 5; i++)
-		CHECK(!memcmp(s6e63j0x03_gamma(levels[i]), rows[i], S6E63J0X03_GAMMA_LEN));
+		CHECK(!memcmp(s6e63j0x03_get_gamma(levels[i]), rows[i], S6E63J0X03_GAMMA_LEN));
 }
 
 static void calibration(void)
 {
-	const uint8_t *fixed = s6e63j0x03_gamma(255), *fixed_dim = s6e63j0x03_gamma(0);
+	const uint8_t *fixed = s6e63j0x03_get_gamma(255), *fixed_dim = s6e63j0x03_get_gamma(0);
 	calibrated_rows(other_mtp, other_rows);
 	calibrated_rows(own_mtp, own_rows);
-	CHECK(s6e63j0x03_gamma(255) != fixed);
+	CHECK(s6e63j0x03_get_gamma(255) != fixed);
 
 	uint8_t bad[S6E63J0X03_MTP_LEN];
 	memset(bad, 0xff, sizeof bad);
-	CHECK(!s6e63j0x03_calibrate(bad) && s6e63j0x03_gamma(255) == fixed);
+	CHECK(!s6e63j0x03_calibrate(bad) && s6e63j0x03_get_gamma(255) == fixed);
 	CHECK(s6e63j0x03_calibrate(own_mtp));
 	memset(bad, 0, sizeof bad);
-	CHECK(!s6e63j0x03_calibrate(bad) && s6e63j0x03_gamma(255) == fixed);
+	CHECK(!s6e63j0x03_calibrate(bad) && s6e63j0x03_get_gamma(255) == fixed);
 	memcpy(bad, own_mtp, sizeof bad);
 	bad[3] = 0x80;
 	CHECK(!s6e63j0x03_calibrate(bad));
@@ -228,7 +230,7 @@ static void calibration(void)
 	CHECK(!s6e63j0x03_calibrate(bad));
 	memcpy(bad, own_mtp, sizeof bad);
 	bad[0] = 0x08;
-	CHECK(!s6e63j0x03_calibrate(bad) && s6e63j0x03_gamma(0) == fixed_dim);
+	CHECK(!s6e63j0x03_calibrate(bad) && s6e63j0x03_get_gamma(0) == fixed_dim);
 }
 
 static int key_fails, key_ons, key_offs, reads, read_short, flip_read;
@@ -266,18 +268,18 @@ static void calibration_load(void)
 	uint8_t bad[S6E63J0X03_MTP_LEN];
 	memset(bad, 0, sizeof bad);
 	CHECK(!s6e63j0x03_calibrate(bad));
-	const uint8_t *fixed = s6e63j0x03_gamma(255);
+	const uint8_t *fixed = s6e63j0x03_get_gamma(255);
 
 	CHECK(load(1, 0, 0) == S6E63J0X03_CAL_NO_KEY && !reads && key_offs == 1);
 	CHECK(load(0, 2, 0) == S6E63J0X03_CAL_NO_READ && reads == 2 && key_offs == 1);
 	CHECK(load(0, 1, 0) == S6E63J0X03_CAL_NO_READ && reads == 1);
 	CHECK(load(0, 0, 2) == S6E63J0X03_CAL_UNSTABLE && reads == 2);
-	CHECK(s6e63j0x03_gamma(255) == fixed);
+	CHECK(s6e63j0x03_get_gamma(255) == fixed);
 
 	CHECK(load(0, 0, 0) == S6E63J0X03_CAL_OK && key_ons == 1 && key_offs == 1);
-	CHECK(!memcmp(s6e63j0x03_gamma(255), own_rows[4], S6E63J0X03_GAMMA_LEN));
+	CHECK(!memcmp(s6e63j0x03_get_gamma(255), own_rows[4], S6E63J0X03_GAMMA_LEN));
 	CHECK(load(1, 0, 0) == S6E63J0X03_CAL_NO_KEY);
-	CHECK(!memcmp(s6e63j0x03_gamma(255), own_rows[4], S6E63J0X03_GAMMA_LEN));
+	CHECK(!memcmp(s6e63j0x03_get_gamma(255), own_rows[4], S6E63J0X03_GAMMA_LEN));
 }
 
 static void cpu_points(void)
@@ -285,18 +287,18 @@ static void cpu_points(void)
 	for (unsigned i = 0; i < CPU_OPPS; i++) {
 		const struct cpu_opp *o = &cpu_opps[i];
 		uint8_t sel;
-		CHECK(apll_hz(o->pms, 24000000) == o->mhz * 1000000u);
+		CHECK(apll_calc_hz(o->pms, 24000000) == o->mhz * 1000000u);
 		CHECK(!(o->pms & ~APLL_PMS_MASK) && !(o->div0 & ~DIV_CPU0_MASK));
 		CHECK(!(o->div0 & DIV_CPU0_CORES));
 		CHECK(cpu_opp_by_mhz(o->mhz) == o && cpu_opp_by_pms(o->pms | 0xa0000000u) == o);
-		CHECK(o->voltage_uv <= CPU_UV_MAX && buck_sel(o->voltage_uv, &sel) &&
-		      buck_uv(sel) == o->voltage_uv);
+		CHECK(o->voltage_uv <= CPU_UV_MAX && buck_calc_sel(o->voltage_uv, &sel) &&
+		      buck_calc_uv(sel) == o->voltage_uv);
 		CHECK(!i || (o[-1].mhz > o->mhz && o[-1].voltage_uv >= o->voltage_uv));
 		CHECK(o->mhz / ((o->div0 >> 16 & 7) + 1) <= 225);
 		for (unsigned j = 0; j < CPU_OPPS; j++) {
 			const struct cpu_opp *to = &cpu_opps[j];
-			uint32_t uv = cpu_opp_change_uv(o, to, &cpu_opps[0], CPU_UV_MAX),
-				 div = cpu_opp_change_div0(o, to);
+			uint32_t uv = cpu_opp_calc_change_uv(o, to, &cpu_opps[0], CPU_UV_MAX),
+				 div = cpu_opp_calc_change_div0(o, to);
 			CHECK(uv >= o->voltage_uv && uv >= to->voltage_uv && uv <= CPU_UV_MAX);
 			CHECK(cpu_opp_has_same_vco(o, to) || uv >= 1025000);
 			for (unsigned sh = 0; sh < 32; sh += 4)
@@ -307,18 +309,19 @@ static void cpu_points(void)
 	const struct cpu_opp *a = cpu_opp_by_mhz(800), *b = cpu_opp_by_mhz(200),
 			     *c = cpu_opp_by_mhz(300);
 	CHECK(a->voltage_uv == 1075000 && b->voltage_uv == 850000 && a->div0 == 0x01730010);
-	CHECK(cpu_opp_has_same_vco(a, b) && cpu_opp_change_uv(a, b, a, 1100000) == 1100000);
-	CHECK(!cpu_opp_has_same_vco(b, c) && cpu_opp_change_uv(b, c, a, 1100000) == 1025000);
-	CHECK(cpu_opp_uv(b, a, 1100000) == 950000 && cpu_opp_uv(b, a, 925000) == 925000);
-	CHECK(cpu_opp_uv(a, a, 1000000) == 1000000 && cpu_opp_uv(a, a, 1125000) == 1125000);
-	CHECK(cpu_opp_change_div0(b, c) == 0x01730010);
+	CHECK(cpu_opp_has_same_vco(a, b) && cpu_opp_calc_change_uv(a, b, a, 1100000) == 1100000);
+	CHECK(!cpu_opp_has_same_vco(b, c) && cpu_opp_calc_change_uv(b, c, a, 1100000) == 1025000);
+	CHECK(cpu_opp_calc_uv(b, a, 1100000) == 950000 && cpu_opp_calc_uv(b, a, 925000) == 925000);
+	CHECK(cpu_opp_calc_uv(a, a, 1000000) == 1000000 &&
+	      cpu_opp_calc_uv(a, a, 1125000) == 1125000);
+	CHECK(cpu_opp_calc_change_div0(b, c) == 0x01730010);
 	CHECK(!cpu_opp_by_mhz(1100) && !cpu_opp_by_pms(201u << 16 | 3 << 8 | 1));
-	CHECK(!apll_hz(0, 24000000));
+	CHECK(!apll_calc_hz(0, 24000000));
 	uint8_t sel;
-	CHECK(buck_sel(850000, &sel) && sel == 0x48);
-	CHECK(buck_sel(1150000, &sel) && sel == 0x78);
-	CHECK(buck_sel(850001, &sel) && sel == 0x49);
-	CHECK(!buck_sel(1150001, &sel) && !buck_sel(399999, &sel));
+	CHECK(buck_calc_sel(850000, &sel) && sel == 0x48);
+	CHECK(buck_calc_sel(1150000, &sel) && sel == 0x78);
+	CHECK(buck_calc_sel(850001, &sel) && sel == 0x49);
+	CHECK(!buck_calc_sel(1150001, &sel) && !buck_calc_sel(399999, &sel));
 }
 
 static void alarms(void)
@@ -337,12 +340,12 @@ static void idle_blocks(void)
 {
 	char names[128];
 	const struct idle_state idle = { .pmic = true, .next_ms = 60000 };
-	CHECK(!idle_blocked(&idle, false) && !idle_blocked(&idle, true));
+	CHECK(!idle_calc_blocked(&idle, false) && !idle_calc_blocked(&idle, true));
 	/* What stays on at all times does not count. */
 	struct idle_state test_state = idle;
 	test_state.gate_fsys = ~(1u << 13 | 1u << 5 | 3u);
 	test_state.gate_peril = ~(3u << 16);
-	CHECK(!idle_blocked(&test_state, true));
+	CHECK(!idle_calc_blocked(&test_state, true));
 
 	const struct {
 		struct idle_state state;
@@ -362,17 +365,17 @@ static void idle_blocks(void)
 	};
 
 	for (unsigned i = 0; i < sizeof one / sizeof *one; i++) {
-		CHECK(idle_blocked(&one[i].state, false) == 1u << one[i].block);
+		CHECK(idle_calc_blocked(&one[i].state, false) == 1u << one[i].block);
 		test_state = one[i].state;
 		test_state.pmic = true;
 		test_state.next_ms = SLEEP_MIN_MS;
-		CHECK(idle_blocked(&test_state, true) == 1u << one[i].block);
+		CHECK(idle_calc_blocked(&test_state, true) == 1u << one[i].block);
 	}
 	test_state = (struct idle_state){ .cable = true, .next_ms = SLEEP_MIN_MS - 1 };
-	CHECK(!idle_blocked(&test_state, false));
-	CHECK(idle_blocked(&test_state, true) ==
+	CHECK(!idle_calc_blocked(&test_state, false));
+	CHECK(idle_calc_blocked(&test_state, true) ==
 	      (1u << BLOCK_SHORT | 1u << BLOCK_CABLE | 1u << BLOCK_PMIC));
-	idle_block_names(idle_blocked(&test_state, true), names, sizeof names);
+	idle_block_names(idle_calc_blocked(&test_state, true), names, sizeof names);
 	CHECK(!strcmp(names, "short cable no-pmic"));
 	idle_block_names(0, names, sizeof names);
 	CHECK(!strcmp(names, "nothing"));
@@ -383,46 +386,47 @@ static void idle_blocks(void)
 
 static void sleep_time(void)
 {
-	CHECK(sleep_secs(SLEEP_MIN_MS) == 2 && sleep_secs(60000) == 59 && sleep_secs(0) == 1);
+	CHECK(sleep_calc_secs(SLEEP_MIN_MS) == 2 && sleep_calc_secs(60000) == 59 &&
+	      sleep_calc_secs(0) == 1);
 	struct sleep_clock anchor = { 0 };
-	CHECK(!sleep_catch_up(&anchor, 1000, 5));
+	CHECK(!sleep_calc_catch_up(&anchor, 1000, 5));
 	sleep_anchor(&anchor, 1000, 500);
-	CHECK(sleep_catch_up(&anchor, 1060, 600) == 59900);
-	CHECK(!sleep_catch_up(&anchor, 1000, 1400) && !sleep_catch_up(&anchor, 900, 600));
+	CHECK(sleep_calc_catch_up(&anchor, 1060, 600) == 59900);
+	CHECK(!sleep_calc_catch_up(&anchor, 1000, 1400) && !sleep_calc_catch_up(&anchor, 900, 600));
 	uint32_t clock_ms = 500, real = 500;
 	for (unsigned i = 0; i < 1000; i++) {
 		sleep_anchor(&anchor, 1000 + real / 1000, clock_ms);
 		real += 59617;
-		clock_ms += sleep_catch_up(&anchor, 1000 + real / 1000, clock_ms);
+		clock_ms += sleep_calc_catch_up(&anchor, 1000 + real / 1000, clock_ms);
 		CHECK(real - clock_ms < 1000 || clock_ms - real < 1000);
 	}
 	sleep_anchor(&anchor, 900000000, clock_ms);
-	CHECK(sleep_catch_up(&anchor, 900000060, clock_ms) == 60000);
+	CHECK(sleep_calc_catch_up(&anchor, 900000060, clock_ms) == 60000);
 	sleep_anchor(&anchor, 5000, 0xffffff00u);
-	CHECK(sleep_catch_up(&anchor, 5010, 0x00000100u) == 10000 - 0x200);
-	CHECK(!sleep_catch_up(&anchor, 5000 + 30 * 3600, 0xffffff00u));
+	CHECK(sleep_calc_catch_up(&anchor, 5010, 0x00000100u) == 10000 - 0x200);
+	CHECK(!sleep_calc_catch_up(&anchor, 5000 + 30 * 3600, 0xffffff00u));
 }
 
 static void thermistor(void)
 {
-	CHECK(batt_therm_decidegrees(0) == 800);
-	CHECK(batt_therm_decidegrees(196) == 800);
-	CHECK(batt_therm_decidegrees(221) == 750);
-	CHECK(batt_therm_decidegrees(961) == 250);
-	CHECK(batt_therm_decidegrees(1541) == 0);
-	CHECK(batt_therm_decidegrees(1594) == -30);
-	CHECK(batt_therm_decidegrees(1834) == -199);
-	CHECK(batt_therm_decidegrees(1835) == -200);
-	CHECK(batt_therm_decidegrees(4095) == -200);
+	CHECK(batt_therm_calc_decidegrees(0) == 800);
+	CHECK(batt_therm_calc_decidegrees(196) == 800);
+	CHECK(batt_therm_calc_decidegrees(221) == 750);
+	CHECK(batt_therm_calc_decidegrees(961) == 250);
+	CHECK(batt_therm_calc_decidegrees(1541) == 0);
+	CHECK(batt_therm_calc_decidegrees(1594) == -30);
+	CHECK(batt_therm_calc_decidegrees(1834) == -199);
+	CHECK(batt_therm_calc_decidegrees(1835) == -200);
+	CHECK(batt_therm_calc_decidegrees(4095) == -200);
 	/* Around the step back at 60 C. */
-	CHECK(batt_therm_decidegrees(346) == 614);
-	CHECK(batt_therm_decidegrees(350) == 610);
-	CHECK(batt_therm_decidegrees(351) == 597);
+	CHECK(batt_therm_calc_decidegrees(346) == 614);
+	CHECK(batt_therm_calc_decidegrees(350) == 610);
+	CHECK(batt_therm_calc_decidegrees(351) == 597);
 	for (uint32_t adc = 1; adc < 4096; adc++)
-		CHECK(batt_therm_decidegrees(adc) <= batt_therm_decidegrees(adc - 1));
+		CHECK(batt_therm_calc_decidegrees(adc) <= batt_therm_calc_decidegrees(adc - 1));
 
-	CHECK(batt_therm_mean((const uint16_t[]){ 900, 902, 904, 906, 4095, 0 }) == 903);
-	CHECK(batt_therm_mean((const uint16_t[]){ 7, 7, 7, 7, 7, 7 }) == 7);
+	CHECK(batt_therm_calc_mean((const uint16_t[]){ 900, 902, 904, 906, 4095, 0 }) == 903);
+	CHECK(batt_therm_calc_mean((const uint16_t[]){ 7, 7, 7, 7, 7, 7 }) == 7);
 }
 
 static void charge_limits(void)
@@ -444,8 +448,8 @@ static void charge_limits(void)
 	CHECK(batt_limit_step(&l, true, 500) && l.unread);
 	CHECK(batt_limit_step(&l, false, 250) && batt_limit_step(&l, true, 500));
 	CHECK(!batt_limit_step(&l, true, 500));
-	CHECK(batt_limit_step(&l, true, batt_therm_decidegrees(0)) && l.hot);
-	CHECK(batt_limit_step(&l, true, batt_therm_decidegrees(4095)) && l.cold && !l.hot);
+	CHECK(batt_limit_step(&l, true, batt_therm_calc_decidegrees(0)) && l.hot);
+	CHECK(batt_limit_step(&l, true, batt_therm_calc_decidegrees(4095)) && l.cold && !l.hot);
 }
 
 int main(void)

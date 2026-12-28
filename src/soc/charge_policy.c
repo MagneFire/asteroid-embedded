@@ -29,7 +29,7 @@
 #define EMPTY_CLOSE_PERCENT 2
 #define EMPTY_CLOSE_MS      60000u
 
-uint32_t charge_empty_wait_ms(uint32_t percent, int32_t ua, uint32_t cell_mah)
+uint32_t charge_calc_empty_wait_ms(uint32_t percent, int32_t ua, uint32_t cell_mah)
 {
 	uint32_t ma = (uint32_t)(ua < 0 ? -(int64_t)ua : ua) / 1000;
 	if (ma < EMPTY_MIN_MA)
@@ -100,7 +100,7 @@ static const struct {
 	{ 3950, 55 }, { 4100, 75 }, { 4250, 90 }, { 4380, 100 },
 };
 
-uint32_t charge_percent_from_mv(uint32_t mv)
+uint32_t charge_calc_percent_from_mv(uint32_t mv)
 {
 	if (mv <= curve[0].voltage_mv)
 		return 0;

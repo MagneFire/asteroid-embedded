@@ -35,8 +35,8 @@ void watchdog_test(void)
 
 void soc_board_init(void)
 {
-	log_printf("boot: %s\n", boot_reason());
-	log_printf("wdt: counts at %lu Hz\n", wdt_hz());
+	log_printf("boot: %s\n", boot_get_reason());
+	log_printf("wdt: counts at %lu Hz\n", wdt_get_hz());
 	/* Before what can hang, for the watchdog's reset. */
 	if (board->crash_to_fastboot)
 		reboot_reason_fastboot();

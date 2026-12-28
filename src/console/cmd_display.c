@@ -94,7 +94,7 @@ static void cmd_backlight(const char *args)
 					 .red = !strcmp(args, " red") };
 		power_tilt_light_fix(&b);
 	}
-	int32_t lux = power_tilt_light_seen(&b);
+	int32_t lux = power_peek_tilt_light(&b);
 	console_say("last %ld lux: %u/%u %s\n", (long)lux, b.dbv, b.pixel, b.red ? "red" : "white");
 }
 
@@ -115,7 +115,7 @@ static void cmd_compass(const char *args)
 	else if (console_parse_word(&args, "off"))
 		hub_compass_set_enabled(false);
 	float deg = 0;
-	int acc = hub_heading(&deg);
+	int acc = hub_get_heading(&deg);
 	console_say("compass: heading %d, accuracy %d\n", acc < 0 ? -1 : (int)deg, acc);
 	hub_status(console_say);
 }

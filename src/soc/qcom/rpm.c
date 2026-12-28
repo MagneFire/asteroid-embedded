@@ -76,12 +76,12 @@ static uint32_t socinfo(unsigned word)
 	return info && size > word * 4 ? info[word] : 0;
 }
 
-uint32_t smem_hw_platform(void)
+uint32_t smem_read_hw_platform(void)
 {
 	return socinfo(SOCINFO_HW_PLATFORM);
 }
 
-uint32_t smem_hw_subtype(void)
+uint32_t smem_read_hw_subtype(void)
 {
 	return socinfo(SOCINFO_HW_SUBTYPE);
 }

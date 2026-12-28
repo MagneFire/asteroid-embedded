@@ -201,10 +201,12 @@ void pmic_init(void)
 	 * and USB in, divided by twenty: on smelt the sense pin follows the
 	 * rail, which USB holds near 5 V, and the cell only takes over once
 	 * the rail is below it. */
-	int c625 = pmic_vadc_raw(CHAN_REF_625MV, 0), c1250 = pmic_vadc_raw(CHAN_REF_1250MV, 0);
+	int c625 = pmic_measure_vadc_raw(CHAN_REF_625MV, 0),
+	    c1250 = pmic_measure_vadc_raw(CHAN_REF_1250MV, 0);
 	if (c625 >= 0 && c1250 > c625) {
-		int32_t vph = pmic_vadc_raw(CHAN_VPH_PWR, 2),
-			vbat = pmic_vadc_raw(CHAN_VBAT_SNS, 2), usb = pmic_vadc_raw(CHAN_USBIN, 2);
+		int32_t vph = pmic_measure_vadc_raw(CHAN_VPH_PWR, 2),
+			vbat = pmic_measure_vadc_raw(CHAN_VBAT_SNS, 2),
+			usb = pmic_measure_vadc_raw(CHAN_USBIN, 2);
 #define MV(raw, div) (((625 + (int32_t)((raw) - c625) * 625 / (c1250 - c625))) * (div))
 		if (vph >= 0 && vbat >= 0 && usb >= 0)
 			snprintf(reason + strlen(reason), sizeof reason - strlen(reason),
@@ -214,7 +216,7 @@ void pmic_init(void)
 	}
 }
 
-const char *boot_reason(void)
+const char *boot_get_reason(void)
 {
 	return reason;
 }
@@ -273,8 +275,8 @@ static volatile uint32_t key_edge_ms;
  * neither status bit set masks both. */
 static void spmi_periph_irq(void)
 {
-	bool key = pon_apid >= 0 && spmi_irq_status(pon_apid),
-	     usb = usb_apid >= 0 && spmi_irq_status(usb_apid);
+	bool key = pon_apid >= 0 && spmi_read_irq_status(pon_apid),
+	     usb = usb_apid >= 0 && spmi_read_irq_status(usb_apid);
 	sched_irq();
 	if (key || !usb) {
 		if (pon_apid >= 0)
@@ -300,7 +302,7 @@ static void key_edge(unsigned n)
 
 /* A short press can be over before this runs, so without a key held the
  * last interrupt tells. */
-const char *power_key_name(void)
+const char *power_read_key_name(void)
 {
 	static char name[12];
 	if (!board->keys[0].gpio && !board->resin_key)
@@ -340,7 +342,7 @@ void power_key_irq_init(void)
 		gpio_irq_enable(gpio);
 	}
 	key_wake_arm();
-	pon_apid = spmi_apid(0, 0x08);
+	pon_apid = spmi_find_apid(0, 0x08);
 	if (pon_apid < 0) {
 		log_printf("pmic: no interrupt mapping for the power key\n");
 		return;
@@ -348,7 +350,7 @@ void power_key_irq_init(void)
 	pmic_write(PON_INT_SET_TYPE, pmic_read(PON_INT_SET_TYPE) | PON_KEYS);
 	pmic_write(PON_INT_POLARITY_HIGH, pmic_read(PON_INT_POLARITY_HIGH) | PON_KEYS);
 	pmic_write(PON_INT_POLARITY_LOW, pmic_read(PON_INT_POLARITY_LOW) | PON_KEYS);
-	spmi_irq_clear(pon_apid, spmi_irq_status(pon_apid));
+	spmi_irq_clear(pon_apid, spmi_read_irq_status(pon_apid));
 	pmic_write(PON_INT_LATCHED_CLR, PON_KEYS);
 	pmic_write(PON_INT_EN_SET, PON_KEYS);
 	irq_attach(IRQ_SPMI_PERIPH, spmi_periph_irq);
@@ -364,7 +366,7 @@ bool power_take_key_irq(uint32_t *edge_ms)
 	key_wake_arm();
 	if (pon_apid < 0)
 		return true;
-	spmi_irq_clear(pon_apid, spmi_irq_status(pon_apid));
+	spmi_irq_clear(pon_apid, spmi_read_irq_status(pon_apid));
 	pmic_write(PON_INT_LATCHED_CLR, PON_KEYS);
 	spmi_irq_enable(pon_apid);
 	return true;
@@ -389,7 +391,7 @@ static bool rtc_offset_read;
 
 static void rtc_offset_load(void)
 {
-	if (rtc_offset_read || !chip->rtc_read_only || !emmc_card()->ready)
+	if (rtc_offset_read || !chip->rtc_read_only || !emmc_get_card()->ready)
 		return;
 	rtc_offset_read = true;
 	int32_t v;
@@ -456,7 +458,7 @@ void rtc_write(uint32_t secs)
 #define CHAN_REF_625MV    9
 #define CHAN_REF_1250MV   10
 
-int pmic_vadc_raw(uint8_t chan, uint8_t settle)
+int pmic_measure_vadc_raw(uint8_t chan, uint8_t settle)
 {
 	/* The PM660's ADC at 0x3100 is a VADC_HC, with other registers. */
 	if (model != PMIC_PM8226 && model != PMIC_PM8916)
@@ -481,10 +483,11 @@ int pmic_vadc_raw(uint8_t chan, uint8_t settle)
 	return -ETIMEDOUT;
 }
 
-uint32_t pmic_battery_mv(void)
+uint32_t pmic_measure_battery_mv(void)
 {
-	int raw_vbat = pmic_vadc_raw(CHAN_VBAT_SNS, 0), c625 = pmic_vadc_raw(CHAN_REF_625MV, 0);
-	int c1250 = pmic_vadc_raw(CHAN_REF_1250MV, 0);
+	int raw_vbat = pmic_measure_vadc_raw(CHAN_VBAT_SNS, 0),
+	    c625 = pmic_measure_vadc_raw(CHAN_REF_625MV, 0);
+	int c1250 = pmic_measure_vadc_raw(CHAN_REF_1250MV, 0);
 	if (raw_vbat < 0 || c625 < 0 || c1250 <= c625)
 		return 0;
 	int32_t mv = 625 + (int32_t)(raw_vbat - c625) * 625 / (c1250 - c625);
@@ -675,7 +678,7 @@ static bool charging_now(uint8_t chg, uint8_t bat)
 	       ((chg & CHGR_RT_FAST) && (bat & BAT_IF_RT_FET_ON));
 }
 
-const char *pmic_charger_status(void)
+const char *pmic_read_charger_status(void)
 {
 	static char text[96];
 	uint8_t chg = pmic_read(SMBB_CHGR + SMBB_RT_STS),
@@ -721,7 +724,7 @@ bool vbus_is_present(void)
 
 void vbus_irq_init(void)
 {
-	usb_apid = spmi_apid(0, SMBB_USB >> 8);
+	usb_apid = spmi_find_apid(0, SMBB_USB >> 8);
 	if (usb_apid < 0) {
 		log_printf("pmic: no interrupt mapping for USB\n");
 		return;
@@ -729,7 +732,7 @@ void vbus_irq_init(void)
 	pmic_write(USB_INT_SET_TYPE, pmic_read(USB_INT_SET_TYPE) | USB_IN);
 	pmic_write(USB_INT_POLARITY_HIGH, pmic_read(USB_INT_POLARITY_HIGH) | USB_IN);
 	pmic_write(USB_INT_POLARITY_LOW, pmic_read(USB_INT_POLARITY_LOW) & ~USB_IN);
-	spmi_irq_clear(usb_apid, spmi_irq_status(usb_apid));
+	spmi_irq_clear(usb_apid, spmi_read_irq_status(usb_apid));
 	pmic_write(USB_INT_LATCHED_CLR, USB_IN);
 	pmic_write(USB_INT_EN_SET, USB_IN);
 	spmi_irq_enable(usb_apid);
@@ -741,13 +744,13 @@ bool vbus_take_irq(void)
 	if (!usb_irq)
 		return false;
 	usb_irq = false;
-	spmi_irq_clear(usb_apid, spmi_irq_status(usb_apid));
+	spmi_irq_clear(usb_apid, spmi_read_irq_status(usb_apid));
 	pmic_write(USB_INT_LATCHED_CLR, USB_IN);
 	spmi_irq_enable(usb_apid);
 	return true;
 }
 
-int pmic_battery_status(void)
+int pmic_read_battery_status(void)
 {
 	if (pmic_is_charging())
 		return BAT_CHARGING;
@@ -815,7 +818,7 @@ static void eoc_check(uint8_t chg, uint8_t bat)
 		eoc_active = false;
 		return;
 	}
-	int32_t ma = pmic_battery_ua() / 1000, mv = (int32_t)pmic_battery_mv();
+	int32_t ma = pmic_measure_battery_ua() / 1000, mv = (int32_t)pmic_measure_battery_mv();
 	if (!(chg & CHGR_RT_VBAT_DET_LOW) && mv < VDDMAX_MV - RESUME_DELTA_MV - VBATDET_ERR_MV) {
 		if (++vbat_low_count >= EOC_COUNT)
 			eoc_active = false;
@@ -1006,14 +1009,14 @@ void pmic_iadc_trim(void)
 }
 
 /* Gain conversion minus offset conversion, or 0. */
-int pmic_iadc_gain(void)
+int pmic_measure_iadc_gain(void)
 {
 	int gain = iadc_raw(IADC_CH_GAIN), off = iadc_raw(IADC_CH_EXT_OFFSET);
 	return gain < 0 || off < 0 || gain <= off ? 0 : gain - off;
 }
 
 /* Positive while the battery discharges. */
-int32_t pmic_battery_ua(void)
+int32_t pmic_measure_battery_ua(void)
 {
 	int gain = iadc_raw(IADC_CH_GAIN), off = iadc_raw(IADC_CH_EXT_OFFSET),
 	    raw = iadc_raw(IADC_CH_EXT_RSENSE);

@@ -130,7 +130,7 @@ int compass_overflow(struct compass *c)
 	return -1;
 }
 
-unsigned compass_bins(const struct compass *c)
+unsigned compass_count_bins(const struct compass *c)
 {
 	return 0;
 }
@@ -296,7 +296,7 @@ static void run(uint32_t ms)
 int main(void)
 {
 	CHECK(hub_icm40604.init());
-	CHECK(hub_icm40604.steps() == 0 && irq_on && wake_on);
+	CHECK(hub_icm40604.get_steps() == 0 && irq_on && wake_on);
 
 	/* Tilt off, as with the screen on: wake on motion stays for steps,
 	 * the walk turns it off and the FIFO takes over. */
@@ -310,7 +310,7 @@ int main(void)
 	CHECK(regs[0x66] == 0 && irq_on);
 	count_reads = 0;
 	run(59000);
-	CHECK(hub_icm40604.steps() >= 100);
+	CHECK(hub_icm40604.get_steps() >= 100);
 	/* A drain every 4.8 s. */
 	CHECK(count_reads >= 11 && count_reads <= 13);
 
@@ -319,26 +319,26 @@ int main(void)
 	 * counting. */
 	walking = false;
 	run(25000);
-	uint32_t steps = hub_icm40604.steps();
+	uint32_t steps = hub_icm40604.get_steps();
 	CHECK(steps >= 110 && steps <= 125);
 	CHECK(regs[0x16] == 0 && regs[0x5f] == 0 && regs[0x65] == 0 && regs[0x66] == 7 && irq_on);
 	run(30000);
-	CHECK(hub_icm40604.steps() == steps);
+	CHECK(hub_icm40604.get_steps() == steps);
 
 	/* Tilt on, as asleep: the same walk, wake on motion kept on. */
 	CHECK(hub_icm40604.tilt_set_enabled(true));
 	walking = true;
 	run(60000);
 	CHECK(regs[0x5f] == 0x25 && regs[0x66] == 7);
-	CHECK(hub_icm40604.steps() - steps >= 100 && hub_icm40604.steps() - steps <= 125);
+	CHECK(hub_icm40604.get_steps() - steps >= 100 && hub_icm40604.get_steps() - steps <= 125);
 
 	/* A packet with the gyroscope in it: the FIFO is emptied, counting
 	 * goes on. */
-	steps = hub_icm40604.steps();
+	steps = hub_icm40604.get_steps();
 	bad_next = true;
 	run(30000);
 	CHECK(flushes == 1);
-	CHECK(hub_icm40604.steps() - steps >= 45);
+	CHECK(hub_icm40604.get_steps() - steps >= 45);
 
 	/* No watermark interrupt: the timer drains, the FIFO having stopped
 	 * full in between, and a larger watermark is taken at the next walk. */
@@ -346,10 +346,10 @@ int main(void)
 	      hub_icm40604.option("steps_wm", 2000) < 0);
 	CHECK(regs[0x5f] == 0);
 	no_watermark = true;
-	steps = hub_icm40604.steps();
+	steps = hub_icm40604.get_steps();
 	run(65000);
 	CHECK(regs[0x60] == 0xe8 && regs[0x61] == 3);
-	CHECK(hub_icm40604.steps() - steps >= 30);
+	CHECK(hub_icm40604.get_steps() - steps >= 30);
 	no_watermark = false;
 
 	/* The screen on during the look after a motion, mid-walk: the pin
@@ -362,9 +362,9 @@ int main(void)
 	CHECK(!irq_on);
 	CHECK(hub_icm40604.tilt_set_enabled(false));
 	CHECK(irq_on);
-	steps = hub_icm40604.steps();
+	steps = hub_icm40604.get_steps();
 	run(30000);
-	CHECK(hub_icm40604.steps() - steps >= 50);
+	CHECK(hub_icm40604.get_steps() - steps >= 50);
 	CHECK(hub_icm40604.tilt_set_enabled(true));
 
 	/* Significant motion with the tilt off: a jolt starts no walk, walking
@@ -421,10 +421,10 @@ int main(void)
 
 	/* Powered down: no walk, no counting. */
 	hub_icm40604.power_down(true);
-	steps = hub_icm40604.steps();
+	steps = hub_icm40604.get_steps();
 	CHECK(regs[0x5f] == 0);
 	run(10000);
-	CHECK(hub_icm40604.steps() == steps);
+	CHECK(hub_icm40604.get_steps() == steps);
 
 	printf(failures ? "icm40604_test: %d failures\n" : "icm40604_test: ok\n", failures);
 	return failures != 0;

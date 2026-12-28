@@ -352,7 +352,7 @@ bool power_key_is_down(void)
 	return board->key_gpio[0] && !gpio_get(board->key_gpio[0]);
 }
 
-const char *power_key_name(void)
+const char *power_read_key_name(void)
 {
 	return NULL;
 }

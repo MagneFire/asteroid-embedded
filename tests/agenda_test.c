@@ -52,13 +52,13 @@ int main(void)
 	v[1] = ev(2026, 1, 2, 0, 0, "");
 	memset(v[1].title, 'x', AGENDA_TITLE);
 	stored_len = (int)(2 * sizeof e);
-	CHECK(agenda_count() == 2 && !strcmp(title(0), "Stored") &&
+	CHECK(agenda_get_count() == 2 && !strcmp(title(0), "Stored") &&
 	      strlen(title(1)) == AGENDA_TITLE - 1);
 	agenda_delete(1);
 	agenda_delete(0);
-	CHECK(agenda_count() == 0 && !agenda_get(0) && stored_len == 0);
+	CHECK(agenda_get_count() == 0 && !agenda_get(0) && stored_len == 0);
 	kv_writes = 0;
-	uint32_t s0 = agenda_serial();
+	uint32_t s0 = agenda_get_serial();
 
 	/* Kept in time order, whatever order they come in. */
 	e = ev(2026, 11, 12, 600, 660, "Standup");
@@ -69,22 +69,22 @@ int main(void)
 	CHECK(agenda_set(AGENDA_EVENTS, &e) == 2);
 	e = ev(2026, 10, 31, 1200, 1260, "Before");
 	CHECK(agenda_set(AGENDA_EVENTS, &e) == 0);
-	CHECK(agenda_count() == 4 && kv_writes == 4 && agenda_serial() != s0);
+	CHECK(agenda_get_count() == 4 && kv_writes == 4 && agenda_get_serial() != s0);
 	CHECK(!strcmp(title(0), "Before") && !strcmp(title(1), "Run") &&
 	      !strcmp(title(2), "Standup") && !strcmp(title(3), "Tomorrow"));
 
 	/* A day's events and the first of them. */
 	unsigned first = 99;
-	CHECK(agenda_day(2026, 11, 12, &first) == 2 && first == 1);
-	CHECK(agenda_day(2026, 11, 13, &first) == 1 && first == 3);
-	CHECK(agenda_day(2026, 11, 14, &first) == 0 && first == 4);
+	CHECK(agenda_find_day(2026, 11, 12, &first) == 2 && first == 1);
+	CHECK(agenda_find_day(2026, 11, 13, &first) == 1 && first == 3);
+	CHECK(agenda_find_day(2026, 11, 14, &first) == 0 && first == 4);
 
 	/* An edit takes the event out and puts it back in its place. */
 	e = ev(2026, 11, 13, 720, 780, "Run");
 	CHECK(agenda_set(1, &e) == 3);
 	CHECK(!strcmp(title(1), "Standup") && !strcmp(title(2), "Tomorrow") &&
 	      !strcmp(title(3), "Run"));
-	CHECK(agenda_count() == 4);
+	CHECK(agenda_get_count() == 4);
 	/* The same start goes by its end, then after the ones alike. */
 	e = ev(2026, 11, 13, 0, 10, "Short");
 	CHECK(agenda_set(AGENDA_EVENTS, &e) == 2);
@@ -92,7 +92,7 @@ int main(void)
 	CHECK(agenda_set(AGENDA_EVENTS, &e) == 3);
 	agenda_delete(3);
 	agenda_delete(40);
-	CHECK(agenda_count() == 5 && !strcmp(title(3), "Tomorrow"));
+	CHECK(agenda_get_count() == 5 && !strcmp(title(3), "Tomorrow"));
 
 	/* What is not a date or a time of day is refused and stores nothing. */
 	unsigned w = kv_writes;
@@ -104,7 +104,7 @@ int main(void)
 	};
 	for (unsigned i = 0; i < ARRAY_SIZE(bad); i++)
 		CHECK(agenda_set(AGENDA_EVENTS, &bad[i]) < 0);
-	CHECK(kv_writes == w && agenda_count() == 5);
+	CHECK(kv_writes == w && agenda_get_count() == 5);
 	e = ev(2028, 2, 29, 0, 0, "Leap day");
 	CHECK(agenda_set(AGENDA_EVENTS, &e) == 5);
 	e = ev(2000, 2, 29, 23 * 60 + 30, 30, "Past midnight");
@@ -122,13 +122,13 @@ int main(void)
 	CHECK(agenda_set(AGENDA_EVENTS, &e) == 9 && !strcmp(title(9), "abcdefghijklmnopqrstuv"));
 
 	/* Full: no more added, but an edit still goes. */
-	while (agenda_count() < AGENDA_EVENTS) {
-		e = ev(2031, 1, 1, agenda_count(), agenda_count(), "Filler");
+	while (agenda_get_count() < AGENDA_EVENTS) {
+		e = ev(2031, 1, 1, agenda_get_count(), agenda_get_count(), "Filler");
 		CHECK(agenda_set(AGENDA_EVENTS, &e) >= 0);
 	}
 	CHECK(stored_len == (int)(AGENDA_EVENTS * sizeof e));
 	e = ev(2032, 1, 1, 0, 0, "One more");
-	CHECK(agenda_set(AGENDA_EVENTS, &e) < 0 && agenda_count() == AGENDA_EVENTS);
+	CHECK(agenda_set(AGENDA_EVENTS, &e) < 0 && agenda_get_count() == AGENDA_EVENTS);
 	CHECK(agenda_set(0, &e) == AGENDA_EVENTS - 1 &&
 	      !strcmp(title(AGENDA_EVENTS - 1), "One more"));
 

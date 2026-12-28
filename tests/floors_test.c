@@ -28,7 +28,7 @@ bool hub_has_climbs(void)
 	return climbs_hub;
 }
 
-uint32_t hub_steps(void)
+uint32_t hub_get_steps(void)
 {
 	return fake_steps;
 }

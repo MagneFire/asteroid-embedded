@@ -22,7 +22,7 @@ static unsigned transfers, writes, resets, fail_write;
 static uint8_t comp;
 static uint32_t now;
 
-enum off_wrist_state power_off_wrist_state(void)
+enum off_wrist_state power_off_wrist_get_state(void)
 {
 	return wrist_state;
 }
@@ -37,7 +37,7 @@ void delay_ms(uint32_t ms)
 	now += ms;
 }
 
-struct device_state device_state(void)
+struct device_state device_get_state(void)
 {
 	return (struct device_state){ .awake = true, .screen = DEVICE_SCREEN_ON, .lent = lent };
 }
@@ -83,7 +83,7 @@ static int poll(uint32_t ms)
 {
 	now += ms;
 	wear_sx932x.poll();
-	return wear_sx932x.on_wrist();
+	return wear_sx932x.get_on_wrist();
 }
 
 static void say(const char *fmt, ...)
@@ -101,7 +101,7 @@ int main(void)
 	regs[SX932X_WHOAMI] = 0x23;
 	CHECK(wear_sx932x.init());
 	CHECK(transfers == 0);
-	CHECK(wear_sx932x.on_wrist() == -1);
+	CHECK(wear_sx932x.get_on_wrist() == -1);
 
 	/* While the AP has the bus, nothing. */
 	lent = true;
@@ -242,7 +242,7 @@ int main(void)
 	/* Turned off: the phases stop, nothing is read, once. */
 	wear_sx932x.set_enabled(false);
 	CHECK(regs[SX932X_GNRL_CTRL1] == SX932X_CTRL1_OFF && stopped);
-	CHECK(wear_sx932x.on_wrist() == -1);
+	CHECK(wear_sx932x.get_on_wrist() == -1);
 	before = transfers;
 	wear_sx932x.set_enabled(false);
 	CHECK(poll(5000) == -1);
@@ -272,31 +272,31 @@ int main(void)
 	CHECK(stopped);
 	/* On again: set up on the next pass. */
 	wear_sx932x.set_enabled(true);
-	CHECK(wear_sx932x.next_ms() == UINT32_MAX);
+	CHECK(wear_sx932x.get_next_ms() == UINT32_MAX);
 	CHECK(poll(0) == -1);
 	CHECK(resets == 10 && ready);
 	/* Unconfirmed first reading: wake within POLL_MS to confirm. */
-	CHECK(wear_sx932x.next_ms() <= POLL_MS);
+	CHECK(wear_sx932x.get_next_ms() <= POLL_MS);
 	CHECK(poll(1000) == 1);
 	/* Settled and confirmed: ASLEEP_MS, or DEEP_MS on a shelf. */
-	CHECK(wear_sx932x.next_ms() == ASLEEP_MS);
+	CHECK(wear_sx932x.get_next_ms() == ASLEEP_MS);
 	wrist_state = OFF_WRIST_DEEP;
-	CHECK(wear_sx932x.next_ms() == DEEP_MS);
+	CHECK(wear_sx932x.get_next_ms() == DEEP_MS);
 	wrist_state = OFF_WRIST_ACTIVE;
 	/* Changed reading: POLL_MS until the second reading agrees. */
 	regs[SX932X_STAT0] = 0x00;
 	CHECK(poll(1000) == 1);
-	CHECK(wear_sx932x.next_ms() == POLL_MS);
+	CHECK(wear_sx932x.get_next_ms() == POLL_MS);
 	CHECK(poll(1000) == 0);
-	CHECK(wear_sx932x.next_ms() == ASLEEP_MS);
+	CHECK(wear_sx932x.get_next_ms() == ASLEEP_MS);
 	/* Lent or off: no wake deadline. */
 	lent = true;
-	CHECK(wear_sx932x.next_ms() == UINT32_MAX);
+	CHECK(wear_sx932x.get_next_ms() == UINT32_MAX);
 	lent = false;
 	/* Failed read: schedules the retry backoff. */
 	fail = true;
 	CHECK(poll(1000) == -1);
-	CHECK(!ready && wear_sx932x.next_ms() == RETRY_MS);
+	CHECK(!ready && wear_sx932x.get_next_ms() == RETRY_MS);
 	fail = false;
 	CHECK(poll(RETRY_MS) == -1);
 	CHECK(resets == 11 && ready);

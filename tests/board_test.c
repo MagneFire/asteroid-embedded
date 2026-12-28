@@ -39,12 +39,12 @@ const struct qcom_chip *chip = &chip_8026;
 
 static uint32_t splash_w, splash_h, platform = 8, subtype;
 
-uint32_t smem_hw_platform(void)
+uint32_t smem_read_hw_platform(void)
 {
 	return platform;
 }
 
-uint32_t smem_hw_subtype(void)
+uint32_t smem_read_hw_subtype(void)
 {
 	return subtype;
 }
@@ -278,14 +278,14 @@ int main(int argc, char **argv)
 			     make_fdt(fdt_buf, "qcom,apq8009w", "androidboot.hardware=firefish")) ==
 			      &board_firefish &&
 		      !strcmp(board_detected_by, "bootargs"));
-		CHECK(!boot_arg("androidboot.ots="));
+		CHECK(!boot_get_arg("androidboot.ots="));
 		detect(0, 0,
 		       make_fdt(fdt_buf, "mobvoi,catfish",
 				"androidboot.hardware=ray androidboot.ots=1x74"));
 		memset(fdt_buf, 0, sizeof fdt_buf);
-		CHECK(boot_arg("androidboot.ots=") &&
-		      !strcmp(boot_arg("androidboot.ots="), "1x74"));
-		CHECK(!boot_arg("androidboot.hardware="));
+		CHECK(boot_get_arg("androidboot.ots=") &&
+		      !strcmp(boot_get_arg("androidboot.ots="), "1x74"));
+		CHECK(!boot_get_arg("androidboot.hardware="));
 	}
 	CHECK(detect(390, 390, swift) == &board_swift &&
 	      detect(454, 454, narwhal) == &board_narwhal);
@@ -353,20 +353,20 @@ int main(int argc, char **argv)
 		logged,
 		"bootargs: bootloader=swift1003307/swift-7.2.331.9 reason=reboot "
 		"rebootmode=0x77665501/0x77665500 hw=SWIFT_PR panel=h139bln01_400_cmd:1:none\n"));
-	CHECK(boot_args() && !strcmp(reason_added, ", bootloader says reboot"));
+	CHECK(boot_get_args() && !strcmp(reason_added, ", bootloader says reboot"));
 	logged[0] = 0;
 	reason_added[0] = 0;
 	detect(400, 400, swift);
-	CHECK(!strstr(logged, "bootargs:") && !boot_args() && !reason_added[0]);
+	CHECK(!strstr(logged, "bootargs:") && !boot_get_args() && !reason_added[0]);
 	chip = &chip_8026;
 	{
 		char v[16];
 		static const char line[] = "xa=1 a=2 b= a=2 a= a=33333333333333333333";
-		CHECK(fdt_bootarg(line, sizeof line, "a=", v, sizeof v) == 15 &&
+		CHECK(fdt_get_bootarg(line, sizeof line, "a=", v, sizeof v) == 15 &&
 		      !strcmp(v, "2/3333333333333"));
-		CHECK(fdt_bootarg(line, sizeof line, "b=", v, sizeof v) == 0 && !v[0]);
-		CHECK(fdt_bootarg(line, sizeof line, "c=", v, sizeof v) == 0 && !v[0]);
-		CHECK(fdt_bootarg(line, 3, "xa=", v, sizeof v) == 0);
+		CHECK(fdt_get_bootarg(line, sizeof line, "b=", v, sizeof v) == 0 && !v[0]);
+		CHECK(fdt_get_bootarg(line, sizeof line, "c=", v, sizeof v) == 0 && !v[0]);
+		CHECK(fdt_get_bootarg(line, 3, "xa=", v, sizeof v) == 0);
 		static const char list[] = { 'a', 0, 'b', 'c', 0, 'd', 'e' };
 		CHECK(fdt_strlist_has(list, sizeof list, "a") &&
 		      fdt_strlist_has(list, sizeof list, "bc"));
@@ -376,9 +376,9 @@ int main(int argc, char **argv)
 
 	/* The banks the bootloader put in /memory add up; the placeholder's
 	 * zero sizes and a missing tree give nothing. */
-	CHECK(fdt_memory_size(memory) == 0x40000000);
-	CHECK(fdt_memory_size(memory_32) == 0x20000000);
-	CHECK(fdt_memory_size(swift) == 0 && fdt_memory_size(NULL) == 0);
+	CHECK(fdt_get_memory_size(memory) == 0x40000000);
+	CHECK(fdt_get_memory_size(memory_32) == 0x20000000);
+	CHECK(fdt_get_memory_size(swift) == 0 && fdt_get_memory_size(NULL) == 0);
 
 	/* The PMIC charger stays off on smelt. */
 	CHECK(board_smelt.battery_driver == &battery_max17050);

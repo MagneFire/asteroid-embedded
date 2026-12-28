@@ -102,13 +102,13 @@ static void test_sum(void)
 	static const uint8_t full[3] = { 0xff, 0xff, 0xff };
 	CHECK(ltr308_count(full) == 0xfffff);
 
-	CHECK(ltr308_lux(0, 495) == 0);
-	CHECK(ltr308_lux(33, 495) == 100);
-	CHECK(ltr308_lux(1000, 100) == 15000);
-	CHECK(ltr308_lux(10808, 495) == 32751);
-	CHECK(ltr308_lux(10809, 495) == LTR308_LUX_MAX);
-	CHECK(ltr308_lux(0xfffff, 1) == LTR308_LUX_MAX);
-	CHECK(ltr308_lux(1000, 0) == -1);
+	CHECK(ltr308_calc_lux(0, 495) == 0);
+	CHECK(ltr308_calc_lux(33, 495) == 100);
+	CHECK(ltr308_calc_lux(1000, 100) == 15000);
+	CHECK(ltr308_calc_lux(10808, 495) == 32751);
+	CHECK(ltr308_calc_lux(10809, 495) == LTR308_LUX_MAX);
+	CHECK(ltr308_calc_lux(0xfffff, 1) == LTR308_LUX_MAX);
+	CHECK(ltr308_calc_lux(1000, 0) == -1);
 
 	static const uint8_t ray[LTR308_CAL_LEN] = { 0x19, 0x3c, 0x0a, 0x00, 0x2c, 0x01, 0xc8,
 						     0x00, 0x64, 0x00, 0xef, 0x01, 0x01, 0x06 };

@@ -154,7 +154,7 @@ bool sgx_has_failed(void)
 	return failed;
 }
 
-uint32_t sgx_generation(void)
+uint32_t sgx_get_generation(void)
 {
 	return generation;
 }
@@ -207,7 +207,7 @@ void sgx_draw_target(uint32_t gpu_addr)
 	target_gpu = gpu_addr;
 }
 
-const char *sgx_draw_failure(void)
+const char *sgx_draw_get_failure(void)
 {
 	return refused ? "fake refusal" : "fake failure";
 }

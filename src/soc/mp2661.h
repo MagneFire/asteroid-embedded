@@ -76,17 +76,17 @@ enum {
 
 /* The register codes for a float voltage and a charge current, clamped
  * to the chip's range. */
-uint8_t mp2661_vreg(unsigned voltage_mv);
-uint8_t mp2661_ichg(unsigned current_ma);
-unsigned mp2661_ichg_ma(uint8_t code);
+uint8_t mp2661_calc_vreg(unsigned voltage_mv);
+uint8_t mp2661_calc_ichg(unsigned current_ma);
+unsigned mp2661_calc_ichg_ma(uint8_t code);
 
 /* The band for a temperature, with 3 C to leave hot or cold. */
-int mp2661_zone(int decidegrees, int zone);
+int mp2661_calc_zone(int decidegrees, int zone);
 /* Whether the band is looked at again: on a change of 1 C since the last
  * look, or once hot or cold can be left. */
 bool mp2661_is_zone_due(int decidegrees, int last, int zone);
 /* The band's charge current, 0 for no charging. */
-unsigned mp2661_zone_ma(int zone);
+unsigned mp2661_calc_zone_ma(int zone);
 
 /* The step charging between 20 C and 45 C with a cable in, once a look:
  * from the cell's voltage and the current going in, what to set and

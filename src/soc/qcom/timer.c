@@ -78,7 +78,7 @@ static void arm_in(uint32_t ms)
 			 "r"((uint32_t)(cval >> 32)));
 }
 
-uint64_t timer_deadline(void)
+uint64_t timer_read_deadline(void)
 {
 	uint32_t lo, hi;
 	__asm__ volatile("mrrc p15, 2, %0, %1, c14" : "=r"(lo), "=r"(hi));

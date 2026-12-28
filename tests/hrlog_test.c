@@ -38,7 +38,7 @@ static bool poll(uint32_t rtc, unsigned interval_min, uint32_t bpm, int contact,
 
 static uint32_t next(uint32_t rtc, unsigned interval_min)
 {
-	return hrlog_next_ms(rtc * 1000u + skew, rtc, interval_min);
+	return hrlog_get_next_ms(rtc * 1000u + skew, rtc, interval_min);
 }
 
 static void set_rtc(uint32_t from, uint32_t to)
@@ -153,7 +153,7 @@ int main(void)
 	CHECK(poll(now - 3600, 10, 0, 0, &bare) && !bare);
 	CHECK(next(now - 3600, 10) == (HRLOG_NO_CONTACT_S - 5) * 1000);
 	CHECK(!poll(now - 3599, 10, 70, 1, &bare) && !bare);
-	CHECK(hrlog_last() == now - 3599);
+	CHECK(hrlog_get_last() == now - 3599);
 
 	/* Set back with no skin: given up after the same no-skin time. */
 	now = 22000 * 600;

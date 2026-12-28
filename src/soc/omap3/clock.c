@@ -11,7 +11,7 @@
 static uint32_t m2_fast = 1;
 static bool slow, asleep, idle;
 
-uint32_t sys_clk_hz(void)
+uint32_t sys_clk_read_hz(void)
 {
 	static const uint32_t osc[] = { 12000000, 13000000, 19200000, 26000000, 38400000, 16800000 };
 	uint32_t sel = readl(PRM_CLKSEL) & 7, div = readl(PRM_CLKSRC_CTRL) >> 6 & 3;
@@ -51,7 +51,7 @@ static uint32_t mpu_hz(void)
 	uint32_t m2 = readl(CM_MPU + CM_CLKSEL2_PLL) & 0x1f;
 	if ((readl(CM_MPU + CM_CLKEN_PLL_MPU) & 7) != 7)
 		return 0; /* bypassed */
-	return (uint32_t)((uint64_t)sys_clk_hz() * m / (n + 1) / (m2 ? m2 : 1));
+	return (uint32_t)((uint64_t)sys_clk_read_hz() * m / (n + 1) / (m2 ? m2 : 1));
 }
 
 void cpu_clock_init(void)
@@ -67,7 +67,7 @@ void cpu_clock_log(void)
 	__asm__ volatile("mrc p15, 0, %0, c1, c0, 1" : "=r"(actlr));
 	log_printf(
 		"clock: crystal %lu Hz, cpu %lu Hz, core pll %08lx, actlr %08lx, reset status %08lx\n",
-		sys_clk_hz(), mpu_hz(), core, actlr, readl(PRM_RSTST));
+		sys_clk_read_hz(), mpu_hz(), core, actlr, readl(PRM_RSTST));
 }
 
 /* The voltage only goes down once the clock is slow, and is back up

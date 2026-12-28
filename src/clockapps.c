@@ -116,7 +116,7 @@ void clockapps_init(const struct app_caps *caps)
 void clockapps_show_alarms(void)
 {
 	struct ui_alarm list[ALARMS];
-	unsigned n = alarm_count();
+	unsigned n = alarm_get_count();
 	for (unsigned i = 0; i < n; i++) {
 		const struct alarm *a = alarm_get(i);
 		list[i] = (struct ui_alarm){ a->hour, a->minute, a->days, a->on };
@@ -253,12 +253,12 @@ bool clockapps_tick(uint32_t now)
 	return wake;
 }
 
-uint32_t clockapps_stopwatch_ms(uint32_t now)
+uint32_t clockapps_get_stopwatch_ms(uint32_t now)
 {
 	return sw_acc + (sw_running ? now - sw_start : 0);
 }
 
-uint32_t clockapps_timer_ms(uint32_t now, uint32_t *set_ms)
+uint32_t clockapps_get_timer_ms(uint32_t now, uint32_t *set_ms)
 {
 	*set_ms = timer_set;
 	if (!timer_end)
@@ -270,7 +270,7 @@ void clockapps_refresh(uint32_t now)
 {
 	if (!have_ui)
 		return;
-	uint32_t set, t = clockapps_timer_ms(now, &set), sw = clockapps_stopwatch_ms(now);
+	uint32_t set, t = clockapps_get_timer_ms(now, &set), sw = clockapps_get_stopwatch_ms(now);
 	if (t / 100 != shown_timer) {
 		shown_timer = t / 100;
 		ui_set_timer(t, timer_set, timer_end);
@@ -292,9 +292,9 @@ void clockapps_on_sleep(void)
 }
 
 /* The timer and the stopwatch show tenths of a second. */
-uint32_t clockapps_awake_next_ms(uint32_t now)
+uint32_t clockapps_get_awake_next_ms(uint32_t now)
 {
-	uint32_t next = clockapps_next_ms(now);
+	uint32_t next = clockapps_get_next_ms(now);
 	if (!have_ui)
 		return next;
 	if (timer_end && (int32_t)(timer_end - now) > 0 && (timer_end - now) % 100 + 1 < next)
@@ -311,9 +311,9 @@ bool clockapps_is_ringing(void)
 	return ringing;
 }
 
-uint32_t clockapps_next_ms(uint32_t now)
+uint32_t clockapps_get_next_ms(uint32_t now)
 {
-	uint32_t next = UINT32_MAX, alarm = alarm_next_s(rtc_read());
+	uint32_t next = UINT32_MAX, alarm = alarm_get_next_s(rtc_read());
 	if (alarm != UINT32_MAX)
 		next = !alarm ? 1 : alarm > UINT32_MAX / 1000 ? UINT32_MAX : alarm * 1000;
 	if (timer_end) {

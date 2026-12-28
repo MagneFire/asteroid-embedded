@@ -69,7 +69,7 @@ static void gates(bool on)
 static uint32_t sclk_setup(uint32_t hz)
 {
 	uint32_t ratio, pre, got;
-	if (!spi_clk_div(cmu_mpll_pre_hz(), hz, &ratio, &pre, &got))
+	if (!spi_calc_clk_div(cmu_read_mpll_pre_hz(), hz, &ratio, &pre, &got))
 		return 0;
 	uint32_t flags = irq_save();
 	writel((readl(CMU_SRC_PERIL1) & ~(0xfu << 16)) | SEL_MPLL_PRE << 16, CMU_SRC_PERIL1);

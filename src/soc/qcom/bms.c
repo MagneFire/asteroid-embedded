@@ -257,8 +257,9 @@ static int code_uv(int code)
 
 static void vadc_calibrate(void)
 {
-	int c625 = pmic_vadc_raw(CHAN_REF_625MV, 0), c1250 = pmic_vadc_raw(CHAN_REF_1250MV, 0);
-	int code = pmic_vadc_raw(CHAN_DIE_TEMP, 0);
+	int c625 = pmic_measure_vadc_raw(CHAN_REF_625MV, 0),
+	    c1250 = pmic_measure_vadc_raw(CHAN_REF_1250MV, 0);
+	int code = pmic_measure_vadc_raw(CHAN_DIE_TEMP, 0);
 	v0625_uv = code_uv(c625);
 	v1250_uv = code_uv(c1250);
 	if (c625 >= 0 && c1250 > c625 && code > 0)
@@ -268,8 +269,9 @@ static void vadc_calibrate(void)
 
 static int ratiometric_mv(uint8_t chan, uint8_t settle)
 {
-	int gnd = pmic_vadc_raw(CHAN_GND_REF, 0), vdd = pmic_vadc_raw(CHAN_VDD_VADC, 0);
-	int code = pmic_vadc_raw(chan, settle);
+	int gnd = pmic_measure_vadc_raw(CHAN_GND_REF, 0),
+	    vdd = pmic_measure_vadc_raw(CHAN_VDD_VADC, 0);
+	int code = pmic_measure_vadc_raw(chan, settle);
 	if (gnd < 0 || vdd <= gnd || code < 0)
 		return -1;
 	return (code - gnd) * 1800 / (vdd - gnd);
@@ -310,7 +312,7 @@ static int therm_mv_read(void)
 	return ratiometric_mv(board->therm_adc.chan, board->therm_adc.settle);
 }
 
-bool pmic_battery_temp(int *t)
+bool pmic_measure_battery_temp(int *t)
 {
 	int mv = therm_mv_read();
 	unsigned n = board->therm ? board->therm_n : ARRAY_SIZE(therm);
@@ -333,7 +335,7 @@ bool pmic_battery_temp(int *t)
 static int battery_temp(void)
 {
 	int t;
-	return pmic_battery_temp(&t) ? t : 250;
+	return pmic_measure_battery_temp(&t) ? t : 250;
 }
 
 /* Battery voltage register reading to uV, corrected for the PMIC's
@@ -357,7 +359,7 @@ static int vbat_raw_uv(int raw, bool pon)
 
 static int vbat_uv_ref(int c625, int c1250)
 {
-	int code = pmic_vadc_raw(CHAN_VBAT_SNS, 0);
+	int code = pmic_measure_vadc_raw(CHAN_VBAT_SNS, 0);
 	if (c625 < 0 || c1250 <= c625 || code < 0)
 		return 0;
 	return (int)(((int64_t)(code - c625) * 625000 / (c1250 - c625) + 625000) * 3 - 3500);
@@ -365,7 +367,8 @@ static int vbat_uv_ref(int c625, int c1250)
 
 static int vbat_uv(void)
 {
-	int c625 = pmic_vadc_raw(CHAN_REF_625MV, 0), c1250 = pmic_vadc_raw(CHAN_REF_1250MV, 0);
+	int c625 = pmic_measure_vadc_raw(CHAN_REF_625MV, 0),
+	    c1250 = pmic_measure_vadc_raw(CHAN_REF_1250MV, 0);
 	return vbat_uv_ref(c625, c1250);
 }
 
@@ -380,7 +383,7 @@ static int64_t iadc_comp(int64_t ua)
 
 static int64_t sense_uv(int64_t reading)
 {
-	int gain = pmic_iadc_gain();
+	int gain = pmic_measure_iadc_gain();
 	int64_t uv = reading * 542535 / 100000;
 	return gain > 0 ? uv * 3291 / gain : uv;
 }
@@ -463,7 +466,8 @@ static void read_soc_params(int *ocv_raw, int64_t *cc)
 		sw_cc_uah = 0;
 		bool warm = pmic_read(0x00080a) || pmic_read(0x00080b);
 		if (last_ocv_uv < 2000000 || warm) {
-			last_ocv_uv = vbat_uv() + pmic_battery_ua() * get_rbatt(50, temp) / 1000;
+			last_ocv_uv =
+				vbat_uv() + pmic_measure_battery_ua() * get_rbatt(50, temp) / 1000;
 			reset_cc();
 		}
 	} else if (done_charging) {
@@ -633,7 +637,7 @@ static int charging_adjustments(const struct params *p, int soc, int vbat, int i
  * only reported once that voltage is near the cutoff. */
 static int adjust_soc(struct params *p, int soc)
 {
-	int vbat = vbat_uv(), ibat = pmic_battery_ua();
+	int vbat = vbat_uv(), ibat = pmic_measure_battery_ua();
 	low_voltage = vbat <= LOW_VOLTAGE_UV;
 	int ocv_est = vbat + ibat * p->rbatt_mohm / 1000;
 	int pc_est = calculate_pc(ocv_est, temp);
@@ -713,8 +717,8 @@ check_cutoff:;
 out:
 	if (vbus_is_present()) {
 		if (time_s() >= 30) {
-			int c625 = pmic_vadc_raw(CHAN_REF_625MV, 0),
-			    c1250 = pmic_vadc_raw(CHAN_REF_1250MV, 0), sum = 0;
+			int c625 = pmic_measure_vadc_raw(CHAN_REF_625MV, 0),
+			    c1250 = pmic_measure_vadc_raw(CHAN_REF_1250MV, 0), sum = 0;
 			bool valid = true;
 			for (int i = 0; i < 5; i++) {
 				int voltage_uv = vbat_uv_ref(c625, c1250);
@@ -856,7 +860,7 @@ static int recalculate(bool first)
 
 static void status_check(void)
 {
-	int s = pmic_battery_status();
+	int s = pmic_read_battery_status();
 	if (s == status)
 		return;
 	if (s == BAT_CHARGING) {
@@ -913,7 +917,7 @@ static void bms_init(void)
 			cell = &b->cells[i];
 	uint8_t stored = pmic_read(BMS_SOC_STORAGE), iavg = pmic_read(BMS_IAVG_STORAGE);
 	int stored_soc = (stored >> 1) ? (stored >> 1) - 1 : NONE;
-	status = pmic_battery_status();
+	status = pmic_read_battery_status();
 	usb_was = vbus_is_present();
 	shutdown_iavg_ma = MIN_IAVG_MA;
 	int raw = recalculate(true);
@@ -1003,13 +1007,13 @@ static void pmic_battery_poll(void)
 const struct battery_driver battery_pmic = {
 	.init = pmic_battery_init,
 	.poll = pmic_battery_poll,
-	.percent = bms_percent,
+	.get_percent = bms_percent,
 	.is_charging = pmic_is_charging,
 	.has_cable = vbus_is_present,
 	.cable_irq_init = vbus_irq_init,
 	.take_cable_irq = vbus_take_irq,
-	.voltage_mv = pmic_battery_mv,
-	.current_ua = pmic_battery_ua,
+	.read_mv = pmic_measure_battery_mv,
+	.read_ua = pmic_measure_battery_ua,
 	.take_avg_ua = pmic_take_battery_avg_ua,
-	.status = pmic_charger_status,
+	.read_status = pmic_read_charger_status,
 };

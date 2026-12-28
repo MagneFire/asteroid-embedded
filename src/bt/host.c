@@ -147,7 +147,7 @@ static int32_t passkey = -1;
 static bool comparing;
 static uint16_t pairing_conn;
 
-int32_t bt_passkey(void)
+int32_t bt_get_passkey(void)
 {
 	return passkey;
 }
@@ -491,7 +491,7 @@ void bt_poll(void)
 		return;
 	hci_poll();
 	bt_lpm_poll();
-	bool boost = cpu_clock_is_slow() && bt_idle_ms() == 0;
+	bool boost = cpu_clock_is_slow() && bt_get_idle_ms() == 0;
 	if (boost)
 		cpu_clock_set_mode(CPU_CLOCK_FAST);
 	bt_npl_run(nimble_port_get_dflt_eventq(), 32);
@@ -584,14 +584,14 @@ void bt_host_adv(uint16_t min_ms, uint16_t max_ms)
 	adv_repick();
 }
 
-uint32_t bt_idle_ms(void)
+uint32_t bt_get_idle_ms(void)
 {
 	if (!host_on)
 		return UINT32_MAX;
 	if (!ble_npl_eventq_is_empty(nimble_port_get_dflt_eventq()) ||
 	    key_missing != BLE_HS_CONN_HANDLE_NONE)
 		return 0;
-	uint32_t next = bt_npl_next_ms();
+	uint32_t next = bt_npl_get_next_ms();
 	if (params_at && conn != BLE_HS_CONN_HANDLE_NONE) {
 		int32_t left = (int32_t)(params_at - time_ms());
 		uint32_t at = left > 0 ? (uint32_t)left : 0;
@@ -631,7 +631,7 @@ void bt_host_key_missing(uint16_t handle)
 	key_missing = handle;
 }
 
-void bt_host_status(struct bt_status *s)
+void bt_host_get_status(struct bt_status *s)
 {
 	struct ble_gap_conn_desc d;
 	ble_addr_t peers[MYNEWT_VAL(BLE_STORE_MAX_BONDS)];
@@ -640,10 +640,10 @@ void bt_host_status(struct bt_status *s)
 	s->state = state;
 	s->synced = host_on && ble_hs_synced();
 	s->resets = resets;
-	s->next_ms = bt_idle_ms();
+	s->next_ms = bt_get_idle_ms();
 	s->adv = state == BT_HOST_ADVERTISING ? adv_now : adv_pick();
 	s->adv_fast_ms = fast_left();
-	s->store = bt_kv_name();
+	s->store = bt_get_kv_name();
 	bt_transport_get_stats(&s->transport);
 	if (host_on && conn != BLE_HS_CONN_HANDLE_NONE && !ble_gap_conn_find(conn, &d)) {
 		s->connected = true;

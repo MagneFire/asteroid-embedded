@@ -271,22 +271,22 @@ void display_set_idle_hook(void (*fn)(void))
 	idle_hook = fn;
 }
 
-uint32_t display_timeouts(void)
+uint32_t display_get_timeouts(void)
 {
 	return timeouts;
 }
 
-uint32_t display_frames(void)
+uint32_t display_get_frames(void)
 {
 	return frames;
 }
 
-uint32_t display_waits(void)
+uint32_t display_get_waits(void)
 {
 	return waits;
 }
 
-uint32_t *display_backbuffer(void)
+uint32_t *display_get_backbuffer(void)
 {
 	return fb.buf[fb.back];
 }
@@ -760,7 +760,7 @@ bool display_is_showing(void)
 	return started && !panel_asleep;
 }
 
-uint8_t display_brightness(void)
+uint8_t display_get_brightness(void)
 {
 	return backlight_level;
 }

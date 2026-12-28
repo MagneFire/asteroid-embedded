@@ -135,7 +135,7 @@ void cpu_supply_reset(void);
 #ifndef __ASSEMBLER__
 /* Clocks: the crystal, and the functional and interface clock of a
  * module on or off (module is CM_CORE, CM_WKUP or CM_PER). */
-uint32_t sys_clk_hz(void);
+uint32_t sys_clk_read_hz(void);
 void clock_enable(uint32_t module, uint32_t bits);
 void clock_disable(uint32_t module, uint32_t bits);
 

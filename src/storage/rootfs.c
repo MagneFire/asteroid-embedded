@@ -20,13 +20,13 @@ static bool exists(struct ext4 *fs, const char *path, uint16_t type, struct ext4
 
 int storage_mount(void)
 {
-	if (mounted && emmc_card()->ready && emmc_card()->generation == mounted_gen)
+	if (mounted && emmc_get_card()->ready && emmc_get_card()->generation == mounted_gen)
 		return 0;
 	mounted = false;
 	int ret = 0;
-	if (!emmc_card()->ready && (ret = emmc_init(true)))
+	if (!emmc_get_card()->ready && (ret = emmc_init(true)))
 		return ret;
-	if (!emmc_part_count() && (ret = emmc_part_scan()))
+	if (!emmc_part_get_count() && (ret = emmc_part_scan()))
 		return ret;
 	uint32_t first, count;
 	const char *part = board->userdata_part ? board->userdata_part : "userdata";
@@ -57,22 +57,22 @@ int storage_mount(void)
 		snprintf(where, sizeof where, "%s", part);
 	}
 	mounted = true;
-	mounted_gen = emmc_card()->generation;
+	mounted_gen = emmc_get_card()->generation;
 	log_printf("storage: AsteroidOS root filesystem on %s\n", where);
 	return 0;
 }
 
-struct ext4 *storage_userdata(void)
+struct ext4 *storage_get_userdata(void)
 {
 	return mounted ? &userdata : NULL;
 }
 
-struct ext4 *storage_rootfs(void)
+struct ext4 *storage_get_rootfs(void)
 {
 	return mounted ? root : NULL;
 }
 
-const char *storage_rootfs_where(void)
+const char *storage_get_rootfs_where(void)
 {
 	return mounted ? where : "not mounted";
 }

@@ -66,7 +66,7 @@ enum {
 };
 
 void paint_mode(int mode);
-int paint_mode_now(void);
+int paint_get_mode(void);
 bool paint_is_gpu_lost(void);
 void paint_null_set_enabled(bool enabled);
 bool paint_null_is_enabled(void);
@@ -99,5 +99,5 @@ struct paint_bounds {
 	uint32_t scan;
 };
 
-bool paint_bounds(const uint32_t *layer, struct paint_bounds *bounds);
+bool paint_get_bounds(const uint32_t *layer, struct paint_bounds *bounds);
 #endif

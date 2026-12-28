@@ -16,7 +16,7 @@
  * says whether a phone is connected and ui_set_bonded whether one is
  * paired;
  * ui_set_heart_rate gives the Heart Rate app its reading, 0 while it
- * measures, and ui_app_open the app open on the app panel, -1 for none;
+ * measures, and ui_get_open_app the app open on the app panel, -1 for none;
  * ui_is_flashlight_on says whether the Flashlight app's light is on.
  * ui_set_calc gives the calculator its display text and the length of
  * the number it shows, which sets the font size; ui_set_game the
@@ -33,10 +33,10 @@
  * with ui_set_app, none for -1. ui_set_settings shows the settings,
  * ui_set_face selects the watchface and whether nightstand mode is on
  * and in effect, ui_set_launcher the launcher layout.
- * ui_launcher_edges says which edges of the launcher lead somewhere
+ * ui_get_launcher_edges says which edges of the launcher lead somewhere
  * (left, right, top, bottom as bits 0-3), in bit 4 whether it is at its
- * start and in bit 5 whether the press is on the speed dial's name; ui_notes_edges does the same for the notifications, bit 4
- * meaning the newest is on screen; ui_launcher_colors gives its mesh
+ * start and in bit 5 whether the press is on the speed dial's name; ui_get_notes_edges does the same for the notifications, bit 4
+ * meaning the newest is on screen; ui_get_launcher_colors gives its mesh
  * colours, or false to keep the mesh grey. ui_set_screen says which
  * panel the stack has on screen, under any app. ui_set_ringing shows a
  * ringing alarm or timer, ui_set_timer and ui_set_stopwatch their
@@ -242,7 +242,7 @@ void ui_set_workout(bool running, uint32_t start, uint32_t seconds, uint32_t ste
 void ui_set_heart_log(const uint16_t *x, const uint8_t *bpm, uint32_t count);
 void ui_set_activity(uint32_t today, uint32_t goal, uint32_t distance_m, uint32_t kcal,
 		     uint32_t floors, const uint32_t *days, uint32_t count);
-int ui_app_open(void);
+int ui_get_open_app(void);
 bool ui_is_flashlight_on(void);
 void ui_set_calc(const char *shown, uint32_t shown_len, uint32_t length);
 void ui_set_game(const struct ui_tile *tiles, uint32_t score, uint32_t best, bool over);
@@ -265,7 +265,7 @@ void ui_set_media(const char *title, uint32_t title_len, const char *artist, uin
 		  const char *album, uint32_t album_len, bool playing, int32_t volume);
 void ui_app_peek(int px);
 void ui_app_peek_end(bool back);
-int ui_app_depth(void);
+int ui_get_app_depth(void);
 void ui_set_screen(unsigned panel);
 /* Whether the build has the panel's screen, the app, the watchface and
  * the launcher layout: the Cortex-M build leaves some out. */
@@ -273,16 +273,16 @@ bool ui_has_panel(unsigned panel);
 bool ui_has_app(int app);
 bool ui_has_face(int watchface);
 bool ui_has_layout(int layout);
-bool ui_launcher_colors(struct ui_colors *out);
+bool ui_get_launcher_colors(struct ui_colors *out);
 void ui_set_launcher(int layout);
-unsigned ui_launcher_edges(void);
-float ui_launcher_position(void);
-unsigned ui_notes_edges(void);
-/* In ui_notes_edges: the notification on screen is at its top, where a
+unsigned ui_get_launcher_edges(void);
+float ui_get_launcher_position(void);
+unsigned ui_get_notes_edges(void);
+/* In ui_get_notes_edges: the notification on screen is at its top, where a
  * pull down brings its actions, and, in bit 5, at its bottom. */
 #define UI_NOTES_TOP    4
 #define UI_NOTES_BOTTOM 32
-bool ui_app_colors(int app, struct ui_colors *out);
+bool ui_get_app_colors(int app, struct ui_colors *out);
 void ui_set_settings(const struct ui_settings *settings);
 void ui_set_build(const char *build);
 void ui_set_info(const char *bt_address, uint32_t uptime_s);
@@ -298,7 +298,7 @@ void ui_set_laps(const uint32_t *ms, uint32_t count);
 void ui_set_app(int app);
 /* The app on page i of the strip a build without a launcher has below
  * the watchface, -1 past its end, and whether it takes sideways drags. */
-int ui_page(unsigned i, bool *sideways);
+int ui_get_page(unsigned i, bool *sideways);
 void ui_set_weather(const char *city, uint32_t city_len, uint32_t days, const int32_t *ids,
 		    const int32_t *min_c, const int32_t *max_c);
 bool ui_is_modal(void);
@@ -316,7 +316,7 @@ void ui_set_crown(bool on);
 void ui_set_touch_ms(uint32_t ms);
 void ui_tick(void);
 /* How long until ui_tick has a timer to run, 0 while an animation runs. */
-uint32_t ui_next_ms(void);
+uint32_t ui_get_next_ms(void);
 bool ui_update(uint32_t panel, uint32_t *x, uint32_t *y, uint32_t *w, uint32_t *h);
 void ui_render(uint32_t *buf, uint32_t stride_px, int dx, int dy);
 /* Without layers (ui_init given none): ui_draw renders what changed on
@@ -326,7 +326,7 @@ void ui_render(uint32_t *buf, uint32_t stride_px, int dx, int dy);
  * if nothing changed. Each run starts as ui_line_under fills it, and
  * ui_line_over draws over it once the UI has (flatmesh_mcu.c provides
  * both); ui_mark_dirty has the next ui_draw draw that box again too.
- * ui_set_shift moves the always-on face by (dx, dy). ui_heap_peak is the
+ * ui_set_shift moves the always-on face by (dx, dy). ui_get_heap_peak is the
  * most of the heap the UI has used. */
 bool ui_draw(uint32_t panel, bool whole);
 void ui_draw_begin(uint32_t x, uint32_t y, uint32_t w, uint32_t h);
@@ -336,7 +336,7 @@ void ui_line_under(uint32_t y, uint32_t x, uint32_t w, uint16_t *rgb565);
 void ui_line_over(uint32_t y, uint32_t x, uint32_t w, uint16_t *rgb565);
 void ui_mark_dirty(uint32_t x, uint32_t y, uint32_t w, uint32_t h);
 void ui_set_shift(int dx, int dy);
-uint32_t ui_heap_peak(void);
+uint32_t ui_get_heap_peak(void);
 void ui_repaint(uint32_t panel, bool gpu);
 void ui_panic(const char *msg, size_t len) __attribute__((noreturn));
 #endif

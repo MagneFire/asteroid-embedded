@@ -72,8 +72,8 @@ static void quick_panel(void)
 {
 	for (int a = 0; a < SETTINGS; a++)
 		for (int b = a + 1; b < SETTINGS; b++)
-			CHECKF(strcmp(setting_name(a), setting_name(b)), "%s twice",
-			       setting_name(a));
+			CHECKF(strcmp(setting_get_name(a), setting_get_name(b)), "%s twice",
+			       setting_get_name(a));
 
 	/* Nothing hidden and the charging animation on. */
 	CHECK(setting_get(SETTING_QUICK_HIDDEN) == 0);
@@ -102,7 +102,7 @@ static void old_key(void)
 	store[0].used = true;
 	CHECK(setting_get(SETTING_AOD) == 1);
 	for (int i = 0; i < SETTINGS; i++)
-		CHECK(strcmp(setting_name(i), "cinema.aod"));
+		CHECK(strcmp(setting_get_name(i), "cinema.aod"));
 }
 
 int main(void)

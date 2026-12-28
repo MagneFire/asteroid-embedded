@@ -54,7 +54,7 @@ bool rtc_is_valid(void)
 	return kv->rtc != 0;
 }
 
-const char *boot_reason(void)
+const char *boot_get_reason(void)
 {
 	return "software POI";
 }

@@ -157,7 +157,7 @@ static bool clock_apply(void)
 static uint32_t sclk_setup(void)
 {
 	static bool said;
-	uint32_t src = cmu_mpll_pre_hz(), got;
+	uint32_t src = cmu_read_mpll_pre_hz(), got;
 	if (src < SRC_MIN_HZ || src > SRC_MAX_HZ) {
 		if (!said)
 			log_printf("emmc: div_mpll_pre reads %lu Hz, divided as %lu Hz\n", src,
@@ -165,7 +165,7 @@ static uint32_t sclk_setup(void)
 		said = true;
 		src = SRC_MAX_HZ;
 	}
-	uint32_t pre = mshc_pre_ratio(src, SCLK_MAX_HZ, &got);
+	uint32_t pre = mshc_calc_pre_ratio(src, SCLK_MAX_HZ, &got);
 	uint32_t flags = irq_save();
 	writel((readl(CMU_SRC_FSYS) & ~MMC0_SEL_MASK) | MMC0_SEL_MPLL_PRE, CMU_SRC_FSYS);
 	writel((readl(CMU_DIV_FSYS1) & ~MMC0_DIV_MASK) | pre << 8, CMU_DIV_FSYS1);
@@ -226,7 +226,7 @@ int emmc_host_init(struct emmc_info *card)
 	ctype = 0;
 	pads_setup();
 	bool ok = core_setup();
-	clkdiv = mshc_clkdiv(in_hz, 400000, &card->clock_hz);
+	clkdiv = mshc_calc_clkdiv(in_hz, 400000, &card->clock_hz);
 	ok = ok && clock_apply();
 	static bool said;
 	if (!said || !ok)
@@ -243,7 +243,7 @@ int emmc_host_clock(uint32_t hz, uint32_t *actual)
 {
 	if (rd(STATUS) & STATUS_BUSY)
 		return -EBUSY;
-	clkdiv = mshc_clkdiv(in_hz, hz, actual);
+	clkdiv = mshc_calc_clkdiv(in_hz, hz, actual);
 	return clock_apply() ? 0 : -ETIMEDOUT;
 }
 
@@ -386,7 +386,7 @@ void emmc_host_high_speed(void)
 {
 }
 
-unsigned emmc_host_max_width(void)
+unsigned emmc_host_get_max_width(void)
 {
 	return 8;
 }

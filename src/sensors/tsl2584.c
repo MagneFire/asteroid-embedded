@@ -9,7 +9,7 @@
 #define MIN_LUX         2
 #define RECOVER_C0      200
 
-int32_t tsl2584_lux(enum tsl2584_mode mode, uint16_t c0, uint16_t c1, const uint16_t coeff[4])
+int32_t tsl2584_calc_lux(enum tsl2584_mode mode, uint16_t c0, uint16_t c1, const uint16_t coeff[4])
 {
 	int32_t den = mode == TSL2584_LOW_LUX ? LOW_LUX_DEN : HIGH_LUX_DEN;
 	int32_t lux1 = (coeff[0] * (int32_t)c0 - coeff[1] * (int32_t)c1) / den;

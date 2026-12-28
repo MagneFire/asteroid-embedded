@@ -262,7 +262,7 @@ void display_release(void)
 
 static uint32_t battery = 57;
 
-uint32_t batt_percent(void)
+uint32_t batt_get_percent(void)
 {
 	return battery;
 }
@@ -419,7 +419,7 @@ static void sensor_tests(void)
 	uint8_t status;
 	unsigned readings;
 	CHECK(!board->hub->take_accel(v) && board->light->finish() == -1 &&
-	      board->hub->heading(&deg) == -1);
+	      board->hub->get_heading(&deg) == -1);
 	struct proto_sns_event e[] = {
 		{ PROTO_SNS_ACCEL,
 		  1,
@@ -433,7 +433,7 @@ static void sensor_tests(void)
 	CHECK(board->hub->take_accel(v) && v[0] == 0 && v[1] >= 999 && v[1] <= 1000 &&
 	      v[2] >= -500 && v[2] <= -499);
 	CHECK(!board->hub->take_accel(v));
-	CHECK(board->hub->steps() == 1234);
+	CHECK(board->hub->get_steps() == 1234);
 	CHECK(board->hub->take_tilt() && !board->hub->take_tilt());
 
 	struct proto_sns_event f[] = {
@@ -442,7 +442,7 @@ static void sensor_tests(void)
 	};
 	stage_events(f, 2);
 	run(20);
-	CHECK(board->hub->heart_rate(&status, &readings) == 72 && status == PROTO_SNS_HIGH &&
+	CHECK(board->hub->get_heart_rate(&status, &readings) == 72 && status == PROTO_SNS_HIGH &&
 	      readings == 1);
 	CHECK(board->light->finish() == 200);
 
@@ -452,7 +452,7 @@ static void sensor_tests(void)
 	stage_events(f, 2);
 	run(20);
 	CHECK(acks == before + 1);
-	board->hub->heart_rate(&status, &readings);
+	board->hub->get_heart_rate(&status, &readings);
 	CHECK(readings == 1);
 
 	/* The accuracy is the status byte alone, whatever is above it. */
@@ -463,8 +463,8 @@ static void sensor_tests(void)
 	};
 	stage_events(g, 3);
 	run(20);
-	CHECK(board->hub->heading(&deg) == 2 && deg == 90.5f);
-	CHECK(board->hub->heart_rate(&status, NULL) == HUB_NONE);
+	CHECK(board->hub->get_heading(&deg) == 2 && deg == 90.5f);
+	CHECK(board->hub->get_heart_rate(&status, NULL) == HUB_NONE);
 
 	/* A bad sum is answered with a long pulse; the packet sent again
 	 * is taken. */
@@ -475,11 +475,11 @@ static void sensor_tests(void)
 	stage_events(h, 1);
 	staged[WIRE_HEADER + 6] ^= 0x40;
 	run(60);
-	CHECK(naks == nak_before + 1 && board->hub->steps() == 1234 &&
+	CHECK(naks == nak_before + 1 && board->hub->get_steps() == 1234 &&
 	      fault_checks == checks_before);
 	stage_events(h, 1);
 	run(20);
-	CHECK(board->hub->steps() == 1300);
+	CHECK(board->hub->get_steps() == 1300);
 
 	/* A report over the direct bytes, with the FIFO's. */
 	struct proto_sns_event many[PROTO_SNS_EVENTS];
@@ -489,7 +489,7 @@ static void sensor_tests(void)
 						    { proto_float_bits(1400.0f + (float)i) } };
 	stage_events(many, PROTO_SNS_EVENTS);
 	run(20);
-	CHECK(read_part == 2 && board->hub->steps() == 1400 + PROTO_SNS_EVENTS - 1);
+	CHECK(read_part == 2 && board->hub->get_steps() == 1400 + PROTO_SNS_EVENTS - 1);
 
 	/* Turned off: an activate with enable 0 and no batch. */
 	from = got_n;
@@ -499,7 +499,7 @@ static void sensor_tests(void)
 	CHECK(find_cmd(PROTO_SNS_ACTIVATE, PROTO_SNS_ACCEL, &c, from) >= 0 && !c.enable);
 	CHECK(find_cmd(PROTO_SNS_ACTIVATE, PROTO_SNS_HEART_RATE, &c, from) >= 0 && !c.enable);
 	CHECK(find_cmd(PROTO_SNS_BATCH, PROTO_SNS_ACCEL, &c, from) < 0);
-	CHECK(board->hub->heart_rate(NULL, NULL) == HUB_NONE);
+	CHECK(board->hub->get_heart_rate(NULL, NULL) == HUB_NONE);
 }
 
 static void pressure_tests(void)
@@ -733,7 +733,7 @@ static void hold_tests(void)
 	stage_events(e, 1);
 	run(20000);
 	CHECK(got_n == from && resets == r && levels[DN_INT] == 0 && levels[UP_INT]);
-	CHECK(board->hub->steps() != 77);
+	CHECK(board->hub->get_steps() != 77);
 	hub_power_off();
 	CHECK(got_n == from);
 	alive = true;

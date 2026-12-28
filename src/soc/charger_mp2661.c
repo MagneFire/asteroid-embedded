@@ -123,11 +123,11 @@ static void apply(bool have_gauge)
 {
 	int off = !configured || no_temp || hot_or_cold() || full_off || (cable_now && !have_gauge);
 	if ((int)target.float_mv != set_float) {
-		bool ok = !update(MP2661_VREG, MP2661_VREG_MASK, mp2661_vreg(target.float_mv));
+		bool ok = !update(MP2661_VREG, MP2661_VREG_MASK, mp2661_calc_vreg(target.float_mv));
 		set_float = ok ? (int)target.float_mv : -1;
 	}
 	if (target.ichg_ma && (int)target.ichg_ma != set_ichg) {
-		bool ok = !update(MP2661_ICHG, MP2661_ICHG_MASK, mp2661_ichg(target.ichg_ma));
+		bool ok = !update(MP2661_ICHG, MP2661_ICHG_MASK, mp2661_calc_ichg(target.ichg_ma));
 		set_ichg = ok ? (int)target.ichg_ma : -1;
 	}
 	if (set_float < 0 || (target.ichg_ma && set_ichg < 0))
@@ -144,7 +144,7 @@ static void apply(bool have_gauge)
 static void temperature(void)
 {
 	int t;
-	if (!pmic_battery_temp(&t)) {
+	if (!pmic_measure_battery_temp(&t)) {
 		if (!no_temp)
 			log_printf("charger: no temperature, charging held off\n");
 		no_temp = true;
@@ -154,13 +154,13 @@ static void temperature(void)
 	if (board->fuel_gauge && board->fuel_gauge->host_temp)
 		board->fuel_gauge->host_temp(t);
 	if (mp2661_is_zone_due(t, last_temp, zone)) {
-		int z = mp2661_zone(t, zone);
+		int z = mp2661_calc_zone(t, zone);
 		last_temp = t;
 		if (z != zone) {
 			log_printf("charger: %s C, charging %s\n", fmt_decidegrees(t),
 				   z == MP2661_HOT || z == MP2661_COLD ? "held off" : "allowed");
-			if (mp2661_zone_ma(z))
-				target.ichg_ma = mp2661_zone_ma(z);
+			if (mp2661_calc_zone_ma(z))
+				target.ichg_ma = mp2661_calc_zone_ma(z);
 			zone = z;
 		}
 	}
@@ -328,8 +328,8 @@ static uint32_t mp_next_ms(void)
 		next = gone >= every ? 1 : every - gone;
 	else
 		next = ms_left(g.t_ms,
-			       charge_empty_wait_ms(g.percent, g.current_ua,
-						    board->charger.cell_mah),
+			       charge_calc_empty_wait_ms(g.percent, g.current_ua,
+							 board->charger.cell_mah),
 			       now);
 	return device_asleep && next < CHARGER_TASK_MS ? CHARGER_TASK_MS : next;
 }
@@ -339,7 +339,7 @@ static uint32_t mp_percent(void)
 	struct gauge_reading g;
 	if (full && cable_now)
 		return 100;
-	return gauge(&g) ? g.percent : charge_percent_from_mv(pmic_battery_mv());
+	return gauge(&g) ? g.percent : charge_calc_percent_from_mv(pmic_measure_battery_mv());
 }
 
 static bool mp_charging(void)
@@ -375,7 +375,7 @@ static bool mp_cable_irq(void)
 static uint32_t mp_mv(void)
 {
 	struct gauge_reading g;
-	return gauge(&g) ? g.voltage_mv : pmic_battery_mv();
+	return gauge(&g) ? g.voltage_mv : pmic_measure_battery_mv();
 }
 
 static int32_t mp_ua(void)
@@ -420,16 +420,16 @@ static void mp_asleep(bool asleep)
 const struct battery_driver battery_mp2661 = {
 	.init = mp_init,
 	.poll = mp_poll,
-	.next_ms = mp_next_ms,
-	.percent = mp_percent,
+	.get_next_ms = mp_next_ms,
+	.get_percent = mp_percent,
 	.is_charging = mp_charging,
 	.has_cable = mp_cable,
 	.is_on_usb = mp_cable,
 	.cable_irq_init = mp_cable_irq_init,
 	.take_cable_irq = mp_cable_irq,
-	.voltage_mv = mp_mv,
-	.current_ua = mp_ua,
-	.ua_age_ms = mp_ua_age_ms,
+	.read_mv = mp_mv,
+	.read_ua = mp_ua,
+	.get_ua_age_ms = mp_ua_age_ms,
 	.set_asleep = mp_asleep,
-	.status = mp_status,
+	.read_status = mp_status,
 };

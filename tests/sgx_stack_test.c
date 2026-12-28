@@ -133,12 +133,12 @@ bool sgx_has_failed(void)
 	return failed;
 }
 
-uint32_t sgx_generation(void)
+uint32_t sgx_get_generation(void)
 {
 	return generation;
 }
 
-struct sgx_mem *sgx_memory(void)
+struct sgx_mem *sgx_get_memory(void)
 {
 	return generation ? &gmem : NULL;
 }

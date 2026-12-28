@@ -36,7 +36,7 @@ static void sgx_tri(const char *arg)
 		}
 	}
 	struct sgx_times t;
-	uint32_t *buf = display_backbuffer(), fb_gpu, vgpu;
+	uint32_t *buf = display_get_backbuffer(), fb_gpu, vgpu;
 	float *v;
 	bool was = sgx_is_running();
 	if (!sgx_start()) {
@@ -59,7 +59,7 @@ static void sgx_tri(const char *arg)
 	sgx_draw_target(gpu);
 	bool ok = sgx_draw_frame(&f, &t);
 	if (!ok) {
-		log_printf("sgx: %s\n", sgx_draw_failure());
+		log_printf("sgx: %s\n", sgx_draw_get_failure());
 		if (sgx_draw_is_refused()) {
 			if (!was)
 				sgx_stop();
@@ -106,7 +106,7 @@ static void sgx_tex(const char *arg)
 		return;
 	}
 	struct sgx_times t;
-	uint32_t *buf = display_backbuffer(), fb_gpu, vgpu;
+	uint32_t *buf = display_get_backbuffer(), fb_gpu, vgpu;
 	float *v;
 	bool was = sgx_is_running();
 	if (!sgx_start()) {
@@ -114,13 +114,13 @@ static void sgx_tex(const char *arg)
 		return;
 	}
 	bool set = sgx_draw_setup();
-	if (tex_gen != sgx_generation())
+	if (tex_gen != sgx_get_generation())
 		tex_gpu = 0;
 	if (set && !tex_gpu) {
 		void *cpu;
 		if ((tex_gpu = sgx_draw_alloc(bytes, &cpu))) {
 			tex = cpu;
-			tex_gen = sgx_generation();
+			tex_gen = sgx_get_generation();
 		}
 	}
 	if (!set || !tex_gpu || !(fb_gpu = sgx_draw_map(FB_BASE, FB_SIZE)) ||
@@ -169,7 +169,7 @@ static void sgx_tex(const char *arg)
 	bool ok = sgx_draw_frame(&f, &t);
 	sgx_draw_rows_format(0x0d);
 	if (!ok) {
-		log_printf("sgx: %s\n", sgx_draw_failure());
+		log_printf("sgx: %s\n", sgx_draw_get_failure());
 		if (sgx_draw_is_refused()) {
 			if (!was)
 				sgx_stop();
@@ -240,13 +240,13 @@ static void sgx_copy(const char *arg)
 		return;
 	}
 	bool set = sgx_draw_setup();
-	if (buf_gen != sgx_generation())
+	if (buf_gen != sgx_get_generation())
 		buf_gpu = 0;
 	if (set && !buf_gpu) {
 		void *cpu;
 		if ((buf_gpu = sgx_draw_alloc(bytes, &cpu))) {
 			buf = cpu;
-			buf_gen = sgx_generation();
+			buf_gen = sgx_get_generation();
 		}
 	}
 	if (!set || !buf_gpu || !(v = sgx_draw_vertices(3 * 24 + 24 * 16 + 6 * 24, &vgpu))) {
@@ -298,7 +298,7 @@ static void sgx_copy(const char *arg)
 	bool ok = sgx_draw_frame(&f, &t);
 	sgx_draw_rows_format(0x0d);
 	if (!ok) {
-		log_printf("sgx: %s\n", sgx_draw_failure());
+		log_printf("sgx: %s\n", sgx_draw_get_failure());
 		if (sgx_draw_is_refused()) {
 			if (!was)
 				sgx_stop();
@@ -416,7 +416,7 @@ static void cmd_sgx(const char *args)
 		}
 		if (*args)
 			paint_mode((int)i);
-		console_say("paint %s%s%s\n", modes[paint_mode_now()],
+		console_say("paint %s%s%s\n", modes[paint_get_mode()],
 			    paint_overlap_is_enabled() ? ", overlap" : "",
 			    paint_is_gpu_lost() ? ", the CPU since a failed scene" : "");
 	} else if (!strcmp(args, "off")) {

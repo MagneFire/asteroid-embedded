@@ -105,7 +105,7 @@ static bool relock(const struct cpu_opp *to)
 static bool set_rate(const struct cpu_opp *to)
 {
 	uint32_t flags = irq_save();
-	bool ok = dividers(cpu_opp_change_div0(now, to));
+	bool ok = dividers(cpu_opp_calc_change_div0(now, to));
 	if (ok && cpu_opp_has_same_vco(now, to))
 		writel((readl(APLL_CON0) & ~APLL_PMS_MASK) | to->pms, APLL_CON0);
 	else if (ok)
@@ -121,11 +121,11 @@ static bool set_rate(const struct cpu_opp *to)
 static bool supply(uint32_t uv)
 {
 	uint8_t sel;
-	if (!buck_sel(uv, &sel))
+	if (!buck_calc_sel(uv, &sel))
 		return false;
 	if (sel == sel_now)
 		return true;
-	uint32_t old = buck_uv(sel_now);
+	uint32_t old = buck_calc_uv(sel_now);
 	int ret = s2mps14_set_cpu_supply(sel);
 	if (ret) {
 		/* Either voltage, so the next change writes it again. */
@@ -151,7 +151,7 @@ static bool go(const struct cpu_opp *to)
 		return true;
 	if (stuck)
 		return false;
-	if (!supply(cpu_opp_change_uv(now, to, fast, buck_uv(boot_sel)))) {
+	if (!supply(cpu_opp_calc_change_uv(now, to, fast, buck_calc_uv(boot_sel)))) {
 		fail("supply", to);
 		return false;
 	}
@@ -162,7 +162,7 @@ static bool go(const struct cpu_opp *to)
 	}
 	now = to;
 	changes++;
-	if (!supply(cpu_opp_uv(to, fast, buck_uv(boot_sel))))
+	if (!supply(cpu_opp_calc_uv(to, fast, buck_calc_uv(boot_sel))))
 		fail("lower supply", to);
 	return true;
 }
@@ -187,8 +187,8 @@ void cpu_clock_log(void)
 {
 	uint32_t con = readl(APLL_CON0);
 	log_printf("clock: apll %08lx = %lu Hz, mux %08lx, div %08lx %08lx, core at %lu MHz\n", con,
-		   apll_hz(con, XUSBXTI_HZ), readl(MUX_STAT_CPU), readl(DIV_CPU0), readl(DIV_CPU1),
-		   measure_mhz());
+		   apll_calc_hz(con, XUSBXTI_HZ), readl(MUX_STAT_CPU), readl(DIV_CPU0),
+		   readl(DIV_CPU1), measure_mhz());
 }
 
 static void chip_id_log(void)
@@ -209,7 +209,7 @@ void cpu_clock_scale_init(void)
 	chip_id_log();
 	if (!s2mps14_read_cpu_supply(&boot_sel))
 		why = "no supply reading";
-	else if (buck_uv(boot_sel) > CPU_UV_MAX)
+	else if (buck_calc_uv(boot_sel) > CPU_UV_MAX)
 		why = "supply above the table's";
 	else if (!boot || !(readl(APLL_CON0) & APLL_LOCKED))
 		why = "unknown pll setting";
@@ -218,12 +218,12 @@ void cpu_clock_scale_init(void)
 		why = "core not straight from the pll";
 	else if (!measures(boot, &mhz))
 		why = "other rate measured";
-	else if (!(readl(SRC_CPU) & SRC_MPLL_PRE) || cmu_mpll_pre_hz() != CPU_RELOCK_HZ)
+	else if (!(readl(SRC_CPU) & SRC_MPLL_PRE) || cmu_read_mpll_pre_hz() != CPU_RELOCK_HZ)
 		why = "mpll not at 400 MHz";
 	else if (boot->mhz < CPU_RELOCK_HZ / 1000000)
 		why = "slow already";
 	log_printf("clock: cpu %u MHz (%lu measured) at %lu uV%s%s\n", boot ? boot->mhz : 0, mhz,
-		   buck_uv(boot_sel), why ? ", cannot scale: " : "", why ? why : "");
+		   buck_calc_uv(boot_sel), why ? ", cannot scale: " : "", why ? why : "");
 	if (why)
 		return;
 	sel_now = boot_sel;
@@ -292,7 +292,7 @@ bool cpu_clock_boot_supply(void)
 	if (!fast || sel_now == boot_sel)
 		return true;
 	for (unsigned i = 0; i < 3; i++)
-		if (supply(buck_uv(boot_sel))) {
+		if (supply(buck_calc_uv(boot_sel))) {
 			delay_us(SETTLE_US);
 			return true;
 		}
@@ -351,6 +351,6 @@ void cpu_clock_command(const char *args, say_fn say)
 	    !scaled ? "as the bootloader left it" :
 	    held    ? "held" :
 		      "scaled",
-	    measure_mhz(), apll_hz(readl(APLL_CON0), XUSBXTI_HZ), buck_uv(sel), changes, failures,
-	    stuck ? ", stuck" : "");
+	    measure_mhz(), apll_calc_hz(readl(APLL_CON0), XUSBXTI_HZ), buck_calc_uv(sel), changes,
+	    failures, stuck ? ", stuck" : "");
 }

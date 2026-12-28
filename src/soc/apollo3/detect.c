@@ -17,7 +17,7 @@ const struct board *board = &board_beluga_mcu;
 const char *board_detected_by = "nothing yet";
 bool board_assumed;
 
-const char *boot_args(void)
+const char *boot_get_args(void)
 {
 	return NULL;
 }

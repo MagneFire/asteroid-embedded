@@ -1,6 +1,6 @@
 #include "uart_div.h"
 
-uint32_t uart_sclk_ratio(uint32_t src_hz, uint32_t max_hz, uint32_t *got)
+uint32_t uart_calc_sclk_ratio(uint32_t src_hz, uint32_t max_hz, uint32_t *got)
 {
 	uint32_t d = max_hz ? (uint32_t)(((uint64_t)src_hz + max_hz - 1) / max_hz) : 16;
 	d = d < 1 ? 1 : d > 16 ? 16 : d;
@@ -8,7 +8,8 @@ uint32_t uart_sclk_ratio(uint32_t src_hz, uint32_t max_hz, uint32_t *got)
 	return d - 1;
 }
 
-bool uart_baud_div(uint32_t clk_hz, uint32_t baud, uint32_t *ubrdiv, uint32_t *frac, uint32_t *got)
+bool uart_calc_baud_div(uint32_t clk_hz, uint32_t baud, uint32_t *ubrdiv, uint32_t *frac,
+			uint32_t *got)
 {
 	if (!baud)
 		return false;

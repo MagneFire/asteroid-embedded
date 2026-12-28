@@ -82,11 +82,11 @@ _Static_assert(sizeof(struct bonds) <= KV_VALUE_MAX, "bonds do not fit in one ke
 static const struct bt_kv *backend(void)
 {
 	if (!kv_backend)
-		kv_backend = !kv_load() && store_info()->writable ? &emmc_kv : &ram_kv;
+		kv_backend = !kv_load() && store_get_info()->writable ? &emmc_kv : &ram_kv;
 	return kv_backend;
 }
 
-const char *bt_kv_name(void)
+const char *bt_get_kv_name(void)
 {
 	return backend()->name;
 }

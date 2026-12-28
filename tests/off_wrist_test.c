@@ -46,7 +46,7 @@ static enum off_wrist_state asleep(struct off_wrist *s, uint32_t now)
 
 static uint32_t next(const struct off_wrist *s, uint32_t now)
 {
-	return off_wrist_next_ms(s, &asleep_input, now);
+	return off_wrist_get_next_ms(s, &asleep_input, now);
 }
 
 /* Still, idle after the first timeout and deep after the second; only
@@ -98,13 +98,13 @@ static void held(void)
 	off_wrist_init(&s, 0);
 	CHECK(asleep(&s, IDLE) == OFF_WRIST_IDLE);
 	CHECK(off_wrist_step(&s, &awake_input, IDLE + 10) == OFF_WRIST_ACTIVE);
-	CHECK(off_wrist_next_ms(&s, &awake_input, IDLE + 10) == UINT32_MAX);
+	CHECK(off_wrist_get_next_ms(&s, &awake_input, IDLE + 10) == UINT32_MAX);
 	CHECK(asleep(&s, 2 * IDLE) == OFF_WRIST_ACTIVE);
 	CHECK(asleep(&s, 2 * IDLE + 10) == OFF_WRIST_IDLE);
 
 	off_wrist_init(&s, 0);
 	CHECK(off_wrist_step(&s, &disabled_input, DEEP) == OFF_WRIST_ACTIVE);
-	CHECK(off_wrist_next_ms(&s, &disabled_input, DEEP) == UINT32_MAX);
+	CHECK(off_wrist_get_next_ms(&s, &disabled_input, DEEP) == UINT32_MAX);
 	/* Turned on, it starts from when it was last off. */
 	CHECK(asleep(&s, DEEP + 1) == OFF_WRIST_ACTIVE);
 	CHECK(next(&s, DEEP + 1) == IDLE - 1);
@@ -112,7 +112,7 @@ static void held(void)
 	/* Shorter timeouts, as the console sets them. */
 	off_wrist_init(&s, 0);
 	CHECK(off_wrist_step(&s, &short_input, 1000) == OFF_WRIST_IDLE);
-	CHECK(off_wrist_next_ms(&s, &short_input, 1000) == 2000);
+	CHECK(off_wrist_get_next_ms(&s, &short_input, 1000) == 2000);
 	CHECK(off_wrist_step(&s, &short_input, 3000) == OFF_WRIST_DEEP);
 }
 
@@ -123,7 +123,7 @@ static enum off_wrist_state charging(struct off_wrist *wrist, uint32_t now)
 
 static uint32_t charging_next(const struct off_wrist *wrist, uint32_t now)
 {
-	return off_wrist_next_ms(wrist, &charging_input, now);
+	return off_wrist_get_next_ms(wrist, &charging_input, now);
 }
 
 /* Asleep on the charger it is idle at once and deep a while later. */
@@ -158,7 +158,7 @@ static void charger(void)
 
 	/* In use it is active, and the time to deep starts over after. */
 	CHECK(off_wrist_step(&wrist, &awake_charging_input, 2000) == OFF_WRIST_ACTIVE);
-	CHECK(off_wrist_next_ms(&wrist, &awake_charging_input, 2000) == UINT32_MAX);
+	CHECK(off_wrist_get_next_ms(&wrist, &awake_charging_input, 2000) == UINT32_MAX);
 	CHECK(charging_next(&wrist, 2001) == 1);
 	CHECK(charging(&wrist, 2010) == OFF_WRIST_IDLE);
 	CHECK(charging_next(&wrist, 2010) == OFF_WRIST_CHARGE_MS - 10);
@@ -169,7 +169,7 @@ static void charger(void)
 	/* A deep time shorter than that is used. */
 	off_wrist_init(&wrist, 0);
 	CHECK(off_wrist_step(&wrist, &short_charging_input, 0) == OFF_WRIST_IDLE);
-	CHECK(off_wrist_next_ms(&wrist, &short_charging_input, 0) == 2000);
+	CHECK(off_wrist_get_next_ms(&wrist, &short_charging_input, 0) == 2000);
 	CHECK(off_wrist_step(&wrist, &short_charging_input, 2000) == OFF_WRIST_DEEP);
 }
 
@@ -368,7 +368,7 @@ static void wear(void)
 	off_wrist_init(&s, 0);
 	off_wrist_hw(&s, 0, 0);
 	CHECK(off_wrist_step(&s, &disabled_input, OFF_WRIST_HW_MS) == OFF_WRIST_ACTIVE);
-	CHECK(off_wrist_next_ms(&s, &disabled_input, OFF_WRIST_HW_MS) == UINT32_MAX);
+	CHECK(off_wrist_get_next_ms(&s, &disabled_input, OFF_WRIST_HW_MS) == UINT32_MAX);
 }
 
 /* A cause fed in with a clock a little ahead of the pass's is no
@@ -520,17 +520,17 @@ static void inverted(void)
 {
 	struct off_wrist s;
 	off_wrist_init(&s, 0);
-	CHECK(off_wrist_next_ms(&s, &late_idle_input, 0) == 600000);
+	CHECK(off_wrist_get_next_ms(&s, &late_idle_input, 0) == 600000);
 	CHECK(off_wrist_step(&s, &late_idle_input, 60000) == OFF_WRIST_ACTIVE);
 	CHECK(off_wrist_step(&s, &late_idle_input, 600000) == OFF_WRIST_DEEP);
-	CHECK(off_wrist_next_ms(&s, &late_idle_input, 600000) == UINT32_MAX);
+	CHECK(off_wrist_get_next_ms(&s, &late_idle_input, 600000) == UINT32_MAX);
 	/* Idle already, deep comes at once. */
 	off_wrist_init(&s, 0);
 	CHECK(off_wrist_step(&s, &short_input, 1000) == OFF_WRIST_IDLE);
-	CHECK(off_wrist_next_ms(&s,
-				&(const struct off_wrist_input){
-					.enabled = true, .idle_ms = 2000, .deep_ms = 500 },
-				1000) == 1000);
+	CHECK(off_wrist_get_next_ms(&s,
+				    &(const struct off_wrist_input){
+					    .enabled = true, .idle_ms = 2000, .deep_ms = 500 },
+				    1000) == 1000);
 }
 
 /* A workout can be still for a long time, but not for good. */
@@ -611,13 +611,13 @@ static void probe(void)
 	};
 	/* Nothing to keep up: only one a minute before idle. */
 	CHECK(!off_wrist_probe_is_due(&p, OFF_WRIST_PROBE_MS));
-	CHECK(off_wrist_probe_next_ms(&p, 0) == IDLE - OFF_WRIST_CONFIRM_MS);
+	CHECK(off_wrist_probe_get_next_ms(&p, 0) == IDLE - OFF_WRIST_CONFIRM_MS);
 	p.next_state_ms = OFF_WRIST_CONFIRM_MS;
 	CHECK(off_wrist_probe_is_due(&p, IDLE - OFF_WRIST_CONFIRM_MS));
 	p.last = IDLE - OFF_WRIST_CONFIRM_MS;
 	p.next_state_ms = OFF_WRIST_CONFIRM_MS - 300;
 	CHECK(!off_wrist_probe_is_due(&p, p.last + 300));
-	CHECK(off_wrist_probe_next_ms(&p, p.last + 300) == UINT32_MAX);
+	CHECK(off_wrist_probe_get_next_ms(&p, p.last + 300) == UINT32_MAX);
 	/* Not again once it goes idle, also when it has to wait for steps. */
 	p.next_state_ms = 1;
 	CHECK(!off_wrist_probe_is_due(&p, p.last + OFF_WRIST_CONFIRM_MS));
@@ -626,25 +626,25 @@ static void probe(void)
 	CHECK(off_wrist_probe_is_due(&p, p.last + OFF_WRIST_RECENT_MS));
 	p.next_state_ms = UINT32_MAX;
 	CHECK(!off_wrist_probe_is_due(&p, p.last + IDLE));
-	CHECK(off_wrist_probe_next_ms(&p, p.last + IDLE) == UINT32_MAX);
+	CHECK(off_wrist_probe_get_next_ms(&p, p.last + IDLE) == UINT32_MAX);
 	p.last = 0;
 	p.next_state_ms = IDLE;
 	/* The radio on: one every OFF_WRIST_PROBE_MS. */
 	p.timed = true;
 	CHECK(!off_wrist_probe_is_due(&p, OFF_WRIST_PROBE_MS - 1));
-	CHECK(off_wrist_probe_next_ms(&p, 1000) == OFF_WRIST_PROBE_MS - 1000);
+	CHECK(off_wrist_probe_get_next_ms(&p, 1000) == OFF_WRIST_PROBE_MS - 1000);
 	CHECK(off_wrist_probe_is_due(&p, OFF_WRIST_PROBE_MS));
-	CHECK(off_wrist_probe_next_ms(&p, OFF_WRIST_PROBE_MS) == 1);
+	CHECK(off_wrist_probe_get_next_ms(&p, OFF_WRIST_PROBE_MS) == 1);
 	/* Awake, charging or lent: none. */
 	p.allowed = false;
 	CHECK(!off_wrist_probe_is_due(&p, OFF_WRIST_PROBE_MS));
-	CHECK(off_wrist_probe_next_ms(&p, OFF_WRIST_PROBE_MS) == UINT32_MAX);
+	CHECK(off_wrist_probe_get_next_ms(&p, OFF_WRIST_PROBE_MS) == UINT32_MAX);
 	p.allowed = true;
 	/* The always-on face: once a minute, on its own wake. */
 	p.ambient = true;
 	p.minute = p.last_minute = 7;
 	CHECK(!off_wrist_probe_is_due(&p, OFF_WRIST_PROBE_MS));
-	CHECK(off_wrist_probe_next_ms(&p, OFF_WRIST_PROBE_MS) == UINT32_MAX);
+	CHECK(off_wrist_probe_get_next_ms(&p, OFF_WRIST_PROBE_MS) == UINT32_MAX);
 	p.minute = 8;
 	CHECK(off_wrist_probe_is_due(&p, 10));
 	p.ambient = false;
@@ -655,30 +655,30 @@ static void probe(void)
 	p.last = 0;
 	p.next_state_ms = 2 * OFF_WRIST_CONFIRM_MS;
 	CHECK(!off_wrist_probe_is_due(&p, IDLE));
-	CHECK(off_wrist_probe_next_ms(&p, IDLE) == OFF_WRIST_CONFIRM_MS);
+	CHECK(off_wrist_probe_get_next_ms(&p, IDLE) == OFF_WRIST_CONFIRM_MS);
 	p.next_state_ms = OFF_WRIST_CONFIRM_MS;
 	CHECK(off_wrist_probe_is_due(&p, IDLE));
 	p.last = IDLE;
 	p.next_state_ms = OFF_WRIST_CONFIRM_MS - 300;
 	CHECK(!off_wrist_probe_is_due(&p, IDLE + 300));
-	CHECK(off_wrist_probe_next_ms(&p, IDLE + 300) == UINT32_MAX);
+	CHECK(off_wrist_probe_get_next_ms(&p, IDLE + 300) == UINT32_MAX);
 	/* Idle with nothing else to notice a pick-up: every few minutes. */
 	p.next_state_ms = DEEP;
 	p.sparse = true;
 	CHECK(!off_wrist_probe_is_due(&p, IDLE + 1000));
-	CHECK(off_wrist_probe_next_ms(&p, IDLE + 1000) == OFF_WRIST_PROBE_MS - 1000);
+	CHECK(off_wrist_probe_get_next_ms(&p, IDLE + 1000) == OFF_WRIST_PROBE_MS - 1000);
 	CHECK(off_wrist_probe_is_due(&p, IDLE + OFF_WRIST_PROBE_MS));
 	/* The first hour the same with a tilt to notice it. */
 	p.sparse = false;
 	CHECK(!off_wrist_probe_is_due(&p, IDLE + OFF_WRIST_PROBE_MS));
-	CHECK(off_wrist_probe_next_ms(&p, IDLE + 1000) == DEEP - OFF_WRIST_CONFIRM_MS);
+	CHECK(off_wrist_probe_get_next_ms(&p, IDLE + 1000) == DEEP - OFF_WRIST_CONFIRM_MS);
 	p.idle_ms = OFF_WRIST_EARLY_MS - 1;
-	CHECK(off_wrist_probe_next_ms(&p, IDLE + 1000) == OFF_WRIST_PROBE_MS - 1000);
+	CHECK(off_wrist_probe_get_next_ms(&p, IDLE + 1000) == OFF_WRIST_PROBE_MS - 1000);
 	CHECK(off_wrist_probe_is_due(&p, IDLE + OFF_WRIST_PROBE_MS));
 	/* Deep: none. */
 	p.state = OFF_WRIST_DEEP;
 	CHECK(!off_wrist_probe_is_due(&p, IDLE + OFF_WRIST_PROBE_MS));
-	CHECK(off_wrist_probe_next_ms(&p, IDLE + OFF_WRIST_PROBE_MS) == UINT32_MAX);
+	CHECK(off_wrist_probe_get_next_ms(&p, IDLE + OFF_WRIST_PROBE_MS) == UINT32_MAX);
 }
 
 /* The first sample is the reference, not a movement from zero. */
@@ -736,14 +736,14 @@ static void probe_wait(void)
 {
 	uint32_t t = 0xfffffff0u, wakes = 0;
 	for (uint32_t now = t; !off_wrist_probe_is_expired(t, now); wakes++)
-		now += off_wrist_probe_wait_ms(t, now);
+		now += off_wrist_probe_get_wait_ms(t, now);
 	CHECK(wakes == 3);
-	CHECK(off_wrist_probe_wait_ms(t, t) == OFF_WRIST_PROBE_FIRST_MS);
-	CHECK(off_wrist_probe_wait_ms(t, t + 50) == 150);
-	CHECK(off_wrist_probe_wait_ms(t, t + 200) == 100);
-	CHECK(off_wrist_probe_wait_ms(t, t + 350) == 50);
+	CHECK(off_wrist_probe_get_wait_ms(t, t) == OFF_WRIST_PROBE_FIRST_MS);
+	CHECK(off_wrist_probe_get_wait_ms(t, t + 50) == 150);
+	CHECK(off_wrist_probe_get_wait_ms(t, t + 200) == 100);
+	CHECK(off_wrist_probe_get_wait_ms(t, t + 350) == 50);
 	CHECK(!off_wrist_probe_is_expired(t, t + OFF_WRIST_PROBE_WAIT_MS - 1));
-	CHECK(off_wrist_probe_wait_ms(t, t + OFF_WRIST_PROBE_WAIT_MS) == 1);
+	CHECK(off_wrist_probe_get_wait_ms(t, t + OFF_WRIST_PROBE_WAIT_MS) == 1);
 }
 
 static void steps_held(void)

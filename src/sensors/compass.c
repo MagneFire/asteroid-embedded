@@ -100,7 +100,7 @@ void compass_restart(struct compass *c)
 	c->have_last = false;
 }
 
-unsigned compass_bins(const struct compass *c)
+unsigned compass_count_bins(const struct compass *c)
 {
 	return (unsigned)__builtin_popcount(c->filled);
 }
@@ -380,7 +380,7 @@ static void qualify(struct compass *c)
 		known = min3(geometry_level(coverage(c, c->cal.offset), part, known_bins), turns,
 			     c->cal.level);
 		float g[3];
-		wrong = (compass_bins(c) >= MIN_BINS && part >= fit_part[LOW]) ||
+		wrong = (compass_count_bins(c) >= MIN_BINS && part >= fit_part[LOW]) ||
 			(!turns && turns_offset(c, g) && turns_level(c, g, new_angle) >= MEDIUM);
 	}
 	struct compass_cal f, best = { .level = UNRELIABLE };

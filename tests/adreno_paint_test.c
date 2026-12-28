@@ -133,8 +133,8 @@ void adreno_draw_triangles(uint32_t vbo_addr, unsigned stride, unsigned nattrs,
 static void check_bounds(const char *what, bool want_scan, uint32_t scan)
 {
 	struct paint_bounds k;
-	CHECKF(adreno_paint_bounds(pixels, &k), "%s: no bounds", what);
-	CHECKF(!adreno_paint_bounds(pixels, &k), "%s: the bounds were not taken", what);
+	CHECKF(adreno_paint_get_bounds(pixels, &k), "%s: no bounds", what);
+	CHECKF(!adreno_paint_get_bounds(pixels, &k), "%s: the bounds were not taken", what);
 	CHECKF(!want_scan || k.scan == scan, "%s: scan %08x, not %08x", what, k.scan, scan);
 	for (int y = 0; y < LH; y++) {
 		int b = y / PAINT_BAND;
@@ -233,7 +233,7 @@ int main(void)
 	CHECKF(!adreno_paint_begin(pixels, LW, LH, LW), "paint_begin without the GPU");
 	ready_on = true;
 	struct paint_bounds k;
-	CHECKF(!adreno_paint_bounds(pixels, &k), "bounds of a layer the CPU painted");
+	CHECKF(!adreno_paint_get_bounds(pixels, &k), "bounds of a layer the CPU painted");
 	memset(content, 0, sizeof content);
 	memset(copied, 0, sizeof copied);
 

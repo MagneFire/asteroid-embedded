@@ -322,9 +322,9 @@ static void smb231_poll(void)
 		overvoltage(seen.voltage_mv);
 		check_empty(seen.percent, seen.voltage_mv, false);
 	} else if (due && stale) {
-		uint32_t mv = pmic_battery_mv();
+		uint32_t mv = pmic_measure_battery_mv();
 		if (mv)
-			check_empty(charge_percent_from_mv(mv), mv, true);
+			check_empty(charge_calc_percent_from_mv(mv), mv, true);
 	}
 }
 
@@ -344,7 +344,7 @@ static uint32_t smb231_next_ms(void)
 	    !gauge(&g)) {
 		next = gone >= poll_ms() ? 1 : poll_ms() - gone;
 	} else {
-		uint32_t wait = charge_empty_wait_ms(g.percent, g.current_ua, CELL_MAH),
+		uint32_t wait = charge_calc_empty_wait_ms(g.percent, g.current_ua, CELL_MAH),
 			 left = ms_left(g.t_ms, wait, now);
 		next = gone < POLL_MS && left < POLL_MS - gone ? POLL_MS - gone : left;
 	}
@@ -369,7 +369,7 @@ static bool reading_new(void)
 static uint32_t smb231_percent(void)
 {
 	struct gauge_reading g;
-	return gauge(&g) ? g.percent : charge_percent_from_mv(pmic_battery_mv());
+	return gauge(&g) ? g.percent : charge_calc_percent_from_mv(pmic_measure_battery_mv());
 }
 
 static bool charge_done(void)
@@ -426,7 +426,7 @@ static void smb231_asleep(bool a)
 static uint32_t smb231_mv(void)
 {
 	struct gauge_reading g;
-	return gauge(&g) ? g.voltage_mv : pmic_battery_mv();
+	return gauge(&g) ? g.voltage_mv : pmic_measure_battery_mv();
 }
 
 static int32_t smb231_ua(void)
@@ -456,16 +456,16 @@ static const char *smb231_status(void)
 const struct battery_driver battery_smb231 = {
 	.init = smb231_init,
 	.poll = smb231_poll,
-	.next_ms = smb231_next_ms,
-	.percent = smb231_percent,
+	.get_next_ms = smb231_next_ms,
+	.get_percent = smb231_percent,
 	.is_charging = smb231_charging,
 	.has_cable = smb231_cable,
 	.is_on_usb = smb231_cable,
 	.cable_irq_init = smb231_cable_irq_init,
 	.take_cable_irq = smb231_cable_irq,
 	.set_asleep = smb231_asleep,
-	.voltage_mv = smb231_mv,
-	.current_ua = smb231_ua,
-	.ua_age_ms = smb231_ua_age_ms,
-	.status = smb231_status,
+	.read_mv = smb231_mv,
+	.read_ua = smb231_ua,
+	.get_ua_age_ms = smb231_ua_age_ms,
+	.read_status = smb231_status,
 };

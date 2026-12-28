@@ -51,5 +51,5 @@ void soc_board_init(void)
 		gpio_config(board->usb_phy.csn, 0, GPIO_OUTPUT, GPIO_PULL_NONE, 2);
 	}
 	tps65912_init();
-	log_printf("boot: %s\n", boot_reason());
+	log_printf("boot: %s\n", boot_get_reason());
 }

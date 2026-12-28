@@ -15,5 +15,5 @@ void hr_reset(void);
 bool hr_add(int32_t x);
 /* The last reading in bpm, 0 for none; quality 2 when every interval
  * agreed, 1 when most did. */
-unsigned hr_bpm(uint8_t *quality);
+unsigned hr_get_bpm(uint8_t *quality);
 #endif

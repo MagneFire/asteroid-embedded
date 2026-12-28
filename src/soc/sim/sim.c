@@ -225,7 +225,7 @@ void cpu_idle_stats(uint32_t *collapses, uint32_t *cluster_collapses, uint32_t *
 static void map_ramoops(void)
 {
 	char path[512];
-	int fd = open(sim_state_path("ramoops.bin", path, sizeof path),
+	int fd = open(sim_get_state_path("ramoops.bin", path, sizeof path),
 		      O_RDWR | O_CREAT | O_CLOEXEC, 0644);
 	if (fd >= 0 && ftruncate(fd, RAMOOPS_SIZE) == 0) {
 		void *p = mmap(NULL, RAMOOPS_SIZE, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
@@ -236,7 +236,7 @@ static void map_ramoops(void)
 		close(fd);
 }
 
-const char *sim_state_path(const char *name, char *buf, unsigned n)
+const char *sim_get_state_path(const char *name, char *buf, unsigned n)
 {
 	snprintf(buf, n, "%s/%s", sim.state, name);
 	return buf;
@@ -260,7 +260,7 @@ void sim_console_start(void)
 	console_attach(term_out, term_room, NULL, false);
 }
 
-const char *boot_reason(void)
+const char *boot_get_reason(void)
 {
 	const char *r = getenv("ASTEROID_SIM_BOOT");
 	return r ? r : "power on";

@@ -20,11 +20,11 @@ void sns_lend(bool to_ap);
 void sns_chips_off(void);
 /* The watch's own compass, kept apart from the AP's subscriptions:
  * on, the magnetometer, the gyroscope and the accelerometer run as for
- * the AP's orientation, with the same calibration. sns_heading gives
+ * the AP's orientation, with the same calibration. sns_get_heading gives
  * the heading in degrees clockwise from north (0-360) and returns the
  * field's accuracy (0-3), -1 while off or with none yet. */
 void sns_compass(bool on);
-int sns_heading(float *degrees);
+int sns_get_heading(float *degrees);
 /* The barometer, for the watch's floors. */
 bool sns_pressure_start(void);
 bool sns_take_pressure(int32_t *pressure) __attribute__((warn_unused_result));
@@ -45,6 +45,6 @@ void sns_sent(void);
 void sns_unsent(void);
 /* The time to the next sample or report; link_free says whether a
  * report that is due can go out. */
-uint32_t sns_next_ms(bool link_free);
+uint32_t sns_get_next_ms(bool link_free);
 void sns_status(say_fn say);
 #endif

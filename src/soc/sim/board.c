@@ -21,7 +21,7 @@ const struct board *board = &sim_board;
 const char *board_detected_by = "the command line";
 bool board_assumed;
 
-const char *boot_args(void)
+const char *boot_get_args(void)
 {
 	return NULL;
 }
@@ -57,7 +57,7 @@ bool power_key_is_down(void)
 	return key_down;
 }
 
-const char *power_key_name(void)
+const char *power_read_key_name(void)
 {
 	return NULL;
 }
@@ -121,7 +121,7 @@ static uint32_t st_next_ms(void)
 static const struct touch_driver touch_sim = {
 	.init = st_init,
 	.poll = st_poll,
-	.next_ms = st_next_ms,
+	.get_next_ms = st_next_ms,
 };
 
 static int32_t crown_counts;
@@ -201,15 +201,15 @@ static const char *sb_status(void)
 }
 
 static const struct battery_driver battery_sim = {
-	.percent = sb_percent,
+	.get_percent = sb_percent,
 	.is_charging = sb_charging,
 	.has_cable = sb_cable,
 	.is_on_usb = sb_cable,
 	.take_cable_irq = sb_cable_irq,
-	.voltage_mv = sb_mv,
-	.current_ua = sb_ua,
+	.read_mv = sb_mv,
+	.read_ua = sb_ua,
 	.take_avg_ua = sb_ua,
-	.status = sb_status,
+	.read_status = sb_status,
 };
 
 static uint32_t steps, bpm = HUB_NONE, readings;
@@ -304,14 +304,14 @@ static void sh_status(say_fn say)
 
 static const struct hub_driver hub_sim = {
 	.init = sh_init,
-	.steps = sh_steps,
+	.get_steps = sh_steps,
 	.take_tilt = sh_tilted,
 	.set_sensor = sh_set_sensor,
-	.heart_rate = sh_heart_rate,
+	.get_heart_rate = sh_heart_rate,
 	.take_accel = sh_accel,
-	.on_wrist = sh_on_wrist,
-	.heart_contact = sh_heart_contact,
-	.heading = sh_heading,
+	.get_on_wrist = sh_on_wrist,
+	.get_heart_contact = sh_heart_contact,
+	.get_heading = sh_heading,
 	.status = sh_status,
 	.device_changed = sh_device_changed,
 };

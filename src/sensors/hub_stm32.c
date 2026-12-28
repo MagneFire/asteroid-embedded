@@ -187,7 +187,8 @@ static void load_calibration(void)
 	uint32_t first, count;
 	char text[16] = { 0 };
 	int16_t acc[3] = { 0, 0, 0 };
-	if ((!emmc_part_count() && emmc_part_scan()) || emmc_part_find("nvdata", &first, &count) ||
+	if ((!emmc_part_get_count() && emmc_part_scan()) ||
+	    emmc_part_find("nvdata", &first, &count) ||
 	    ext4_open_lba(&fs, "nvdata", first, count)) {
 		log_printf("hub: no nvdata, sensors uncalibrated\n");
 		return;
@@ -972,10 +973,10 @@ const struct hub_driver hub_stm32 = {
 	.poll = stm32_poll,
 	.send = stm32_send,
 	.set_time = stm32_set_time,
-	.steps = stm32_steps,
+	.get_steps = stm32_steps,
 	.flush_steps = stm32_flush_steps,
 	.heart_rate_set_enabled = stm32_heart_rate_set_enabled,
-	.heart_rate = stm32_heart_rate,
+	.get_heart_rate = stm32_heart_rate,
 	.take_tilt = stm32_tilted,
 	.accel_set_enabled = stm32_accel_set_enabled,
 	.take_accel = stm32_accel,

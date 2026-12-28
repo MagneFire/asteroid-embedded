@@ -1120,7 +1120,7 @@ static void nanohub_status(say_fn say)
 	    mask_on ? "" : " (masking off)", mask_errors, failed_tries, turnaround_us);
 	if (compass_ready)
 		say("hub: compass %s, %lu fields, accuracy %d, %u bins, %lu jumps\n",
-		    compass_on ? "on" : "off", fields, field_accuracy, compass_bins(&compass),
+		    compass_on ? "on" : "off", fields, field_accuracy, compass_count_bins(&compass),
 		    compass.jumps);
 }
 
@@ -1200,12 +1200,12 @@ const struct hub_driver hub_nanohub = {
 	.init = nanohub_init,
 	.poll = nanohub_poll,
 	.set_time = set_time,
-	.steps = nanohub_steps,
-	.steps_today = nanohub_steps_today,
+	.get_steps = nanohub_steps,
+	.get_steps_today = nanohub_steps_today,
 	.sync_steps_today = nanohub_sync_steps_today,
 	.flush_steps = nanohub_flush_steps,
 	.heart_rate_set_enabled = nanohub_heart_rate_set_enabled,
-	.heart_rate = nanohub_heart_rate,
+	.get_heart_rate = nanohub_heart_rate,
 	.take_tilt = nanohub_tilted,
 	.tilt_set_enabled = nanohub_tilt_set_enabled,
 	.accel_set_enabled = nanohub_accel_set_enabled,
@@ -1223,5 +1223,5 @@ const struct hub_driver hub_nanohub = {
 	.take_heart_log = nanohub_heart_log,
 	.mode = nanohub_mode,
 	.compass_set_enabled = nanohub_compass_set_enabled,
-	.heading = nanohub_heading,
+	.get_heading = nanohub_heading,
 };

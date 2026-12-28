@@ -272,7 +272,7 @@ void notify_feed(const uint8_t *p, unsigned n)
 	}
 }
 
-unsigned notify_count(void)
+unsigned notify_get_count(void)
 {
 	return count;
 }
@@ -331,7 +331,7 @@ void notify_tick(uint32_t now)
 	}
 }
 
-uint32_t notify_serial(void)
+uint32_t notify_get_serial(void)
 {
 	return serial;
 }

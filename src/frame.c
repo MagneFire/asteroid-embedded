@@ -187,7 +187,7 @@ static void app_background(int x, int y, float alpha)
 	gpu_draw_blend(false);
 }
 
-/* With paint_bounds bands only the bands the UI wrote itself are scanned. */
+/* With paint_get_bounds bands only the bands the UI wrote itself are scanned. */
 static int bands_mode = FRAME_BANDS_PAINTED;
 static uint32_t bands_checked, bands_outside, bands_waits;
 
@@ -196,7 +196,7 @@ void frame_bands(int mode)
 	bands_mode = mode;
 }
 
-int frame_bands_now(void)
+int frame_get_bands(void)
 {
 	return bands_mode;
 }
@@ -228,7 +228,7 @@ static void damage_panel(unsigned p, const uint32_t *r, const struct known *k)
 
 static void known_of(unsigned p, struct known *k)
 {
-	k->ok = paint_bounds(layers + p * (UI_LAYER_STRIDE / 4), &k->bounds);
+	k->ok = paint_get_bounds(layers + p * (UI_LAYER_STRIDE / 4), &k->bounds);
 }
 
 /* With paint overlap the GPU may still be painting after the repaint, so
@@ -303,13 +303,13 @@ static void gpu_flatmesh(uint32_t *buf, uint32_t t_ms, bool with_layer)
 	bool straight = c == 1.0f && s == 0.0f;
 	unsigned n;
 	if (mesh_reuse && kept.valid && straight && kept.mesh_ms == t_ms &&
-	    kept.look == flatmesh_look()) {
+	    kept.look == flatmesh_get_look()) {
 		n = kept.n_vertices;
 		mesh_kept++;
 	} else {
 		n = flatmesh_vertices_gpu(vbo, t_ms);
 		kept.mesh_ms = t_ms;
-		kept.look = flatmesh_look();
+		kept.look = flatmesh_get_look();
 		kept.n_vertices = n;
 	}
 	kept.valid = straight;
@@ -363,7 +363,7 @@ static void mesh_colors(float t)
 {
 	uint32_t lc = 0x888888, lo = 0, c = 0, o = 0;
 	struct ui_colors lcs;
-	if (t > 0.0f && ui_launcher_colors(&lcs)) {
+	if (t > 0.0f && ui_get_launcher_colors(&lcs)) {
 		lc = rgb(lcs.center);
 		lo = rgb(lcs.outer);
 	}
@@ -461,7 +461,7 @@ void frame_draw(uint32_t now)
 		hold_t = 0;
 		shown_step = UINT32_MAX;
 	}
-	uint32_t *buf = display_backbuffer(), step = (now - start_ms) / MESH_STEP_MS;
+	uint32_t *buf = display_get_backbuffer(), step = (now - start_ms) / MESH_STEP_MS;
 	bool frame = !have_ui || woke || step != shown_step;
 	if (have_ui) {
 		uint32_t u0 = time_us();
@@ -498,7 +498,7 @@ void frame_draw(uint32_t now)
 			}
 		}
 		static int drawn_angle;
-		int angle = rotation_angle();
+		int angle = rotation_get_angle();
 		bool turned = angle != drawn_angle;
 		if (turned)
 			drawn_angle = angle;
@@ -523,8 +523,8 @@ void frame_draw(uint32_t now)
 		/* Set once, so the look only changes when the picture does. */
 		if (!have_gpu || !stack_is_app_still()) {
 			flatmesh_view(1.1f, (float)sx / fb.width * 0.05f,
-				      (float)sy / fb.height * 0.05f, 1.0f - stack_dim());
-			mesh_colors(stack_launcher());
+				      (float)sy / fb.height * 0.05f, 1.0f - stack_get_dim());
+			mesh_colors(stack_get_launcher());
 		}
 
 		one_mesh = have_gpu && stack_is_app_still();
@@ -537,7 +537,7 @@ void frame_draw(uint32_t now)
 	if (frame) {
 		shown_step = step;
 		bool untouched = false;
-		uint32_t w0 = display_waits();
+		uint32_t w0 = display_get_waits();
 		if (have_gpu) {
 			gpu_flatmesh(buf, step * MESH_STEP_MS, have_ui);
 			/* The render runs on while the display sends the frame before. */
@@ -581,9 +581,9 @@ void frame_draw(uint32_t now)
 			trace[trace_n].ui = tr_ui;
 			trace[trace_n].compose = tr_compose;
 			trace[trace_n].flip = since(tr_start);
-			uint32_t w = display_waits() - w0;
+			uint32_t w = display_get_waits() - w0;
 			trace[trace_n].wait = w > 0xffff ? 0xffff : (uint16_t)w;
-			trace[trace_n].pos = have_ui ? ui_launcher_position() : 0.0f;
+			trace[trace_n].pos = have_ui ? ui_get_launcher_position() : 0.0f;
 #ifdef ADRENO_FRAME
 			adreno_paint_counts(trace[trace_n].paint);
 			for (unsigned i = 0; i < 4; i++)
@@ -611,12 +611,12 @@ void frame_draw(uint32_t now)
 	paint_wait();
 }
 
-uint32_t frame_waited_us(void)
+uint32_t frame_get_waited_us(void)
 {
 	return waited_us;
 }
 
-uint32_t frame_rest_ms(void)
+uint32_t frame_get_rest_ms(void)
 {
 	return 0;
 }

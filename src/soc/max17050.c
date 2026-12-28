@@ -25,13 +25,13 @@ static const int16_t temp_real[] = {
 /* clang-format on */
 #define TEMP_N ((int)(sizeof temp_real / sizeof temp_real[0]))
 
-uint32_t max17050_percent(uint16_t repsoc)
+uint32_t max17050_calc_percent(uint16_t repsoc)
 {
 	uint32_t p = repsoc >> 8;
 	return p > 100 ? 100 : p;
 }
 
-uint32_t max17055_percent(uint16_t repsoc)
+uint32_t max17055_calc_percent(uint16_t repsoc)
 {
 	uint32_t p = repsoc >> 8 ? (repsoc + 127u) >> 8 : 0;
 	return p > 100 ? 100 : p;
@@ -51,30 +51,30 @@ const uint16_t *max17055_cold_qrtbl(const struct max17055_model *m, int decidegr
 	return m->qrtbl_n20[0] || m->qrtbl_n20[1] ? m->qrtbl_n20 : NULL;
 }
 
-uint32_t max17050_scaled(uint16_t repsoc, uint8_t full, uint8_t empty)
+uint32_t max17050_calc_scaled_percent(uint16_t repsoc, uint8_t full, uint8_t empty)
 {
 	if (full <= empty)
-		return max17050_percent(repsoc);
+		return max17050_calc_percent(repsoc);
 	int p = ((int)(repsoc >> 5) - empty * 8) * 100 / ((full - empty) * 8);
 	return p < 0 ? 0 : p > 100 ? 100 : (uint32_t)p;
 }
 
-uint32_t max17050_mv(uint16_t vcell)
+uint32_t max17050_calc_mv(uint16_t vcell)
 {
 	return (uint32_t)vcell * 625 / 8 / 1000;
 }
 
-int32_t max17050_ua(uint16_t current, uint32_t rsense_uohm)
+int32_t max17050_calc_ua(uint16_t current, uint32_t rsense_uohm)
 {
 	return (int32_t)(-(int64_t)(int16_t)current * 1562500 / (int64_t)rsense_uohm);
 }
 
-int32_t max17050_uah(uint16_t cap, uint32_t rsense_uohm)
+int32_t max17050_calc_uah(uint16_t cap, uint32_t rsense_uohm)
 {
 	return (int32_t)((int64_t)(int16_t)cap * 5000000 / (int64_t)rsense_uohm);
 }
 
-int max17050_decidegrees(uint16_t temp)
+int max17050_calc_decidegrees(uint16_t temp)
 {
 	int t = (int16_t)temp * 10 / 256;
 	int i = t / 10 - TEMP_START - (t < 0);
@@ -85,12 +85,12 @@ int max17050_decidegrees(uint16_t temp)
 	return temp_real[i] + (temp_real[i + 1] - temp_real[i]) * (t - (TEMP_START + i) * 10) / 10;
 }
 
-uint16_t max17050_remcap(uint16_t vfsoc, uint16_t fullcapnom)
+uint16_t max17050_calc_remcap(uint16_t vfsoc, uint16_t fullcapnom)
 {
 	return (uint16_t)((uint32_t)(vfsoc >> 8) * fullcapnom / 100);
 }
 
-uint16_t max17050_dqacc(uint16_t fullcap)
+uint16_t max17050_calc_dqacc(uint16_t fullcap)
 {
 	return fullcap / 16;
 }

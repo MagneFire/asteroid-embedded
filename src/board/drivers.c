@@ -58,14 +58,14 @@ void batt_poll(void)
 		board->battery_driver->poll();
 }
 
-uint32_t batt_next_ms(void)
+uint32_t batt_get_next_ms(void)
 {
-	return BATT(next_ms) ? board->battery_driver->next_ms() : UINT32_MAX;
+	return BATT(get_next_ms) ? board->battery_driver->get_next_ms() : UINT32_MAX;
 }
 
-uint32_t batt_percent(void)
+uint32_t batt_get_percent(void)
 {
-	return BATT(percent) ? board->battery_driver->percent() : 50;
+	return BATT(get_percent) ? board->battery_driver->get_percent() : 50;
 }
 
 bool batt_is_charging(void)
@@ -100,14 +100,14 @@ bool batt_take_cable_irq(void)
 	return BATT(take_cable_irq) && board->battery_driver->take_cable_irq();
 }
 
-uint32_t batt_mv(void)
+uint32_t batt_read_mv(void)
 {
-	return BATT(voltage_mv) ? board->battery_driver->voltage_mv() : 0;
+	return BATT(read_mv) ? board->battery_driver->read_mv() : 0;
 }
 
-int32_t batt_ua(void)
+int32_t batt_read_ua(void)
 {
-	return BATT(current_ua) ? board->battery_driver->current_ua() : 0;
+	return BATT(read_ua) ? board->battery_driver->read_ua() : 0;
 }
 
 int32_t batt_take_avg_ua(void)
@@ -117,17 +117,17 @@ int32_t batt_take_avg_ua(void)
 
 bool batt_has_current_age(void)
 {
-	return BATT(ua_age_ms);
+	return BATT(get_ua_age_ms);
 }
 
-uint32_t batt_ua_age_ms(void)
+uint32_t batt_get_ua_age_ms(void)
 {
-	return BATT(ua_age_ms) ? board->battery_driver->ua_age_ms() : 0;
+	return BATT(get_ua_age_ms) ? board->battery_driver->get_ua_age_ms() : 0;
 }
 
-const char *batt_status(void)
+const char *batt_read_status(void)
 {
-	return BATT(status) ? board->battery_driver->status() : "no battery driver";
+	return BATT(read_status) ? board->battery_driver->read_status() : "no battery driver";
 }
 
 void light_init(void)
@@ -215,11 +215,11 @@ void touch_lend(bool to_ap)
 	stroke.active = false;
 }
 
-uint32_t touch_next_ms(void)
+uint32_t touch_get_next_ms(void)
 {
 	if (stroke.active)
 		return 1;
-	return TOUCH(next_ms) ? touch->next_ms() : UINT32_MAX;
+	return TOUCH(get_next_ms) ? touch->get_next_ms() : UINT32_MAX;
 }
 
 void touch_stats(uint32_t *attentions, uint32_t *errors)
@@ -253,14 +253,14 @@ void hub_set_time(void)
 		board->hub->set_time();
 }
 
-uint32_t hub_steps(void)
+uint32_t hub_get_steps(void)
 {
-	return HUB(steps) ? board->hub->steps() : HUB_NONE;
+	return HUB(get_steps) ? board->hub->get_steps() : HUB_NONE;
 }
 
-uint32_t hub_steps_today(void)
+uint32_t hub_get_steps_today(void)
 {
-	return HUB(steps_today) ? board->hub->steps_today() : HUB_NONE;
+	return HUB(get_steps_today) ? board->hub->get_steps_today() : HUB_NONE;
 }
 
 void hub_flush_steps(void)
@@ -274,9 +274,9 @@ bool hub_is_holding_steps(void)
 	return HUB(is_holding_steps) && board->hub->is_holding_steps();
 }
 
-uint32_t hub_late_steps(void)
+uint32_t hub_get_late_steps(void)
 {
-	return HUB(late_steps) ? board->hub->late_steps() : 0;
+	return HUB(get_late_steps) ? board->hub->get_late_steps() : 0;
 }
 
 void hub_sync_steps_today(uint32_t steps)
@@ -287,12 +287,12 @@ void hub_sync_steps_today(uint32_t steps)
 
 bool hub_has_activity(void)
 {
-	return HUB(activity);
+	return HUB(get_activity);
 }
 
-bool hub_activity(uint32_t v[2])
+bool hub_get_activity(uint32_t v[2])
 {
-	return HUB(activity) && board->hub->activity(v);
+	return HUB(get_activity) && board->hub->get_activity(v);
 }
 
 bool hub_has_passive(void)
@@ -316,9 +316,9 @@ bool hub_has_heart_rate(void)
 	return board->heart_rate && (!HUB(has_heart_rate) || board->hub->has_heart_rate());
 }
 
-uint32_t hub_heart_rate(uint8_t *status, unsigned *readings)
+uint32_t hub_get_heart_rate(uint8_t *status, unsigned *readings)
 {
-	return HUB(heart_rate) ? board->hub->heart_rate(status, readings) : HUB_NONE;
+	return HUB(get_heart_rate) ? board->hub->get_heart_rate(status, readings) : HUB_NONE;
 }
 
 static uint32_t tilts;
@@ -330,7 +330,7 @@ bool hub_take_tilt(void)
 	return t;
 }
 
-uint32_t hub_tilts(void)
+uint32_t hub_get_tilts(void)
 {
 	return tilts;
 }
@@ -355,14 +355,14 @@ bool hub_take_accel(int16_t v[3])
 	return HUB(take_accel) && board->hub->take_accel(v);
 }
 
-int hub_on_wrist(void)
+int hub_get_on_wrist(void)
 {
-	return HUB(on_wrist) ? board->hub->on_wrist() : -1;
+	return HUB(get_on_wrist) ? board->hub->get_on_wrist() : -1;
 }
 
-int hub_heart_contact(void)
+int hub_get_heart_contact(void)
 {
-	return HUB(heart_contact) ? board->hub->heart_contact() : -1;
+	return HUB(get_heart_contact) ? board->hub->get_heart_contact() : -1;
 }
 
 static bool wear_started;
@@ -392,15 +392,15 @@ bool wear_is_present(void)
 	return wear_started;
 }
 
-int wear_on_wrist(void)
+int wear_get_on_wrist(void)
 {
-	int v = wear_started && WEAR(on_wrist) ? board->wear->on_wrist() : -1;
-	return v >= 0 ? v : hub_on_wrist();
+	int v = wear_started && WEAR(get_on_wrist) ? board->wear->get_on_wrist() : -1;
+	return v >= 0 ? v : hub_get_on_wrist();
 }
 
-uint32_t wear_next_ms(void)
+uint32_t wear_get_next_ms(void)
 {
-	return wear_started && WEAR(next_ms) ? board->wear->next_ms() : UINT32_MAX;
+	return wear_started && WEAR(get_next_ms) ? board->wear->get_next_ms() : UINT32_MAX;
 }
 
 void wear_status(say_fn say)
@@ -408,7 +408,7 @@ void wear_status(say_fn say)
 	if (wear_started && WEAR(status))
 		board->wear->status(say);
 	else
-		say("wear: no sensor, hub says %d\n", hub_on_wrist());
+		say("wear: no sensor, hub says %d\n", hub_get_on_wrist());
 }
 
 bool hub_has_gps(void)
@@ -423,7 +423,7 @@ unsigned hub_take_fixes(struct hub_fix *f, unsigned max)
 
 bool hub_has_compass(void)
 {
-	return HUB(heading);
+	return HUB(get_heading);
 }
 
 void hub_compass_set_enabled(bool enabled)
@@ -432,9 +432,9 @@ void hub_compass_set_enabled(bool enabled)
 		board->hub->compass_set_enabled(enabled);
 }
 
-int hub_heading(float *degrees)
+int hub_get_heading(float *degrees)
 {
-	return HUB(heading) ? board->hub->heading(degrees) : -1;
+	return HUB(get_heading) ? board->hub->get_heading(degrees) : -1;
 }
 
 bool hub_has_pressure(void)

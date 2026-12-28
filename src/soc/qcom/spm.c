@@ -286,7 +286,7 @@ void cpu_idle(bool cluster)
 		__asm__ volatile("cpsie i" ::: "memory");
 		return;
 	}
-	uint64_t deadline = timer_deadline();
+	uint64_t deadline = timer_read_deadline();
 	int64_t left = (int64_t)(deadline - timer_count());
 	if (left <= 0 || sched_has_pending()) {
 		__asm__ volatile("cpsie i" ::: "memory");

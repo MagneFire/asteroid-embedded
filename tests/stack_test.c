@@ -67,14 +67,14 @@ bool ui_has_panel(unsigned panel)
 }
 
 /* Both lists at their start: a swipe back is a swipe, not a scroll. */
-unsigned ui_notes_edges(void)
+unsigned ui_get_notes_edges(void)
 {
 	return 16 | 0xf;
 }
 
 static unsigned launcher_edges = 16 | 0xf;
 
-unsigned ui_launcher_edges(void)
+unsigned ui_get_launcher_edges(void)
 {
 	return launcher_edges;
 }
@@ -121,7 +121,7 @@ void gpu_draw_layer_at(uint32_t tex_addr, uint32_t width, uint32_t height, uint3
 static const int page_apps[] = { 3, 0, 4 };
 static unsigned page_count;
 
-int ui_page(unsigned i, bool *sideways)
+int ui_get_page(unsigned i, bool *sideways)
 {
 	if (i >= page_count)
 		return -1;
@@ -130,7 +130,7 @@ int ui_page(unsigned i, bool *sideways)
 	return page_apps[i];
 }
 
-int ui_app_open(void)
+int ui_get_open_app(void)
 {
 	return app_set;
 }
@@ -143,7 +143,7 @@ static void open_page(int app)
 
 static int depth, peek_px = -1, peek_ended = -1;
 
-int ui_app_depth(void)
+int ui_get_app_depth(void)
 {
 	return depth;
 }
@@ -199,81 +199,81 @@ static void test_swipes(void)
 	fb.stride = W;
 	stack_init(W, H, layers[0], W * H);
 	stack_update(stub_ms);
-	CHECK(stack_screen() == UI_PANEL_FACE && screen_set == UI_PANEL_FACE);
+	CHECK(stack_get_screen() == UI_PANEL_FACE && screen_set == UI_PANEL_FACE);
 
 	/* Right: the notifications. The press is cancelled on the face. */
 	touches[UI_PANEL_FACE] = 0;
 	drag(50, 200, 250, 200, 4);
-	CHECK(stack_screen() == UI_PANEL_LEFT && stack_is_moving());
+	CHECK(stack_get_screen() == UI_PANEL_LEFT && stack_is_moving());
 	CHECK(last_panel == UI_PANEL_FACE && last_kind == UI_TOUCH_UP);
 	settle();
 	int x, y;
 	stack_offset(&x, &y);
 	CHECK(!stack_is_moving() && x == W && y == 0 && screen_set == UI_PANEL_LEFT);
-	CHECK(stack_dim() > 0.0f && stack_launcher() == 0.0f);
+	CHECK(stack_get_dim() > 0.0f && stack_get_launcher() == 0.0f);
 	/* Back with the opposite swipe. */
 	drag(350, 200, 150, 200, 4);
 	settle();
-	CHECK(stack_screen() == UI_PANEL_FACE);
+	CHECK(stack_get_screen() == UI_PANEL_FACE);
 	/* A vertical drag on the notifications scrolls them. */
 	drag(50, 200, 250, 200, 4);
 	settle();
 	touches[UI_PANEL_LEFT] = 0;
 	drag(200, 100, 200, 300, 4);
-	CHECK(stack_screen() == UI_PANEL_LEFT && touches[UI_PANEL_LEFT] == 6 &&
+	CHECK(stack_get_screen() == UI_PANEL_LEFT && touches[UI_PANEL_LEFT] == 6 &&
 	      last_kind == UI_TOUCH_UP);
 	settle();
 	drag(350, 200, 150, 200, 4);
 	settle();
-	CHECK(stack_screen() == UI_PANEL_FACE);
+	CHECK(stack_get_screen() == UI_PANEL_FACE);
 
 	/* Up: the launcher; a drag down on the horizontal layout goes back. */
 	stack_set_launcher(0);
 	drag(200, 350, 200, 150, 4);
 	settle();
 	stack_offset(&x, &y);
-	CHECK(stack_screen() == UI_PANEL_BOTTOM && x == 0 && y == -H);
+	CHECK(stack_get_screen() == UI_PANEL_BOTTOM && x == 0 && y == -H);
 	/* Towards the launcher the mesh takes its colours instead of dimming. */
-	CHECK(stack_launcher() == 1.0f && stack_dim() == 0.0f);
+	CHECK(stack_get_launcher() == 1.0f && stack_get_dim() == 0.0f);
 	drag(200, 100, 200, 300, 4);
 	settle();
-	CHECK(stack_screen() == UI_PANEL_FACE && stack_dim() == 0.0f);
+	CHECK(stack_get_screen() == UI_PANEL_FACE && stack_get_dim() == 0.0f);
 	/* The speed dial keeps a drag on its wheel, one on its name goes back. */
 	stack_set_launcher(6);
 	drag(200, 350, 200, 150, 4);
 	settle();
-	CHECK(stack_screen() == UI_PANEL_BOTTOM);
+	CHECK(stack_get_screen() == UI_PANEL_BOTTOM);
 	drag(80, 150, 80, 350, 4);
 	settle();
-	CHECK(stack_screen() == UI_PANEL_BOTTOM);
+	CHECK(stack_get_screen() == UI_PANEL_BOTTOM);
 	launcher_edges = 4 | 32;
 	drag(80, 150, 80, 350, 4);
 	settle();
 	launcher_edges = 16 | 0xf;
-	CHECK(stack_screen() == UI_PANEL_FACE);
+	CHECK(stack_get_screen() == UI_PANEL_FACE);
 	stack_set_launcher(0);
 	/* A short slow drag stays. */
 	drag(200, 200, 215, 200, 8);
 	settle();
-	CHECK(stack_screen() == UI_PANEL_FACE);
+	CHECK(stack_get_screen() == UI_PANEL_FACE);
 	/* Down and left. */
 	drag(200, 50, 200, 250, 4);
 	settle();
-	CHECK(stack_screen() == UI_PANEL_TOP);
+	CHECK(stack_get_screen() == UI_PANEL_TOP);
 	drag(200, 350, 200, 150, 4);
 	settle();
 	drag(350, 200, 150, 200, 4);
 	settle();
-	CHECK(stack_screen() == UI_PANEL_RIGHT);
+	CHECK(stack_get_screen() == UI_PANEL_RIGHT);
 	/* A vertical drag on Today scrolls its events. */
 	touches[UI_PANEL_RIGHT] = 0;
 	drag(200, 300, 200, 100, 4);
-	CHECK(stack_screen() == UI_PANEL_RIGHT && touches[UI_PANEL_RIGHT] == 6 &&
+	CHECK(stack_get_screen() == UI_PANEL_RIGHT && touches[UI_PANEL_RIGHT] == 6 &&
 	      last_kind == UI_TOUCH_UP);
 	settle();
 	drag(50, 200, 250, 200, 4);
 	settle();
-	CHECK(stack_screen() == UI_PANEL_FACE);
+	CHECK(stack_get_screen() == UI_PANEL_FACE);
 }
 
 static void test_app(void)
@@ -301,7 +301,7 @@ static void test_app(void)
 	drag(10, 200, 300, 200, 4);
 	settle();
 	CHECK(app_set == -1);
-	CHECK(stack_screen() == UI_PANEL_BOTTOM);
+	CHECK(stack_get_screen() == UI_PANEL_BOTTOM);
 	/* One from the top edge closes it onto the watchface. */
 	stack_open_app();
 	settle();
@@ -309,7 +309,7 @@ static void test_app(void)
 	drag(200, 10, 200, 300, 4);
 	settle();
 	CHECK(app_set == -1);
-	CHECK(stack_screen() == UI_PANEL_FACE);
+	CHECK(stack_get_screen() == UI_PANEL_FACE);
 	/* A short one snaps back. */
 	stack_open_app();
 	settle();
@@ -370,7 +370,7 @@ static void test_app(void)
 	stack_wake(stub_ms);
 	CHECK(app_set == -1);
 	stack_home();
-	CHECK(stack_screen() == UI_PANEL_FACE);
+	CHECK(stack_get_screen() == UI_PANEL_FACE);
 }
 
 /* A build without the launcher (the Cortex-M one): a swipe up stays on
@@ -392,19 +392,19 @@ static void test_no_launcher(void)
 	stub_ms += 10;
 	touch(UI_TOUCH_UP, 200, 150);
 	settle();
-	CHECK(stack_screen() == UI_PANEL_FACE && screen_set == UI_PANEL_FACE);
+	CHECK(stack_get_screen() == UI_PANEL_FACE && screen_set == UI_PANEL_FACE);
 	drag(200, 50, 200, 250, 4);
 	settle();
-	CHECK(stack_screen() == UI_PANEL_TOP);
+	CHECK(stack_get_screen() == UI_PANEL_TOP);
 	drag(200, 350, 200, 150, 4);
 	settle();
-	CHECK(stack_screen() == UI_PANEL_FACE);
+	CHECK(stack_get_screen() == UI_PANEL_FACE);
 	stack_open_app();
 	settle();
 	app_set = 1;
 	drag(10, 200, 300, 200, 4);
 	settle();
-	CHECK(app_set == -1 && stack_screen() == UI_PANEL_FACE);
+	CHECK(app_set == -1 && stack_get_screen() == UI_PANEL_FACE);
 	no_launcher = false;
 	stack_init(W, H, layers[0], W * H);
 }
@@ -425,18 +425,18 @@ static void test_pages(void)
 	app_set = -1;
 	drag(200, 350, 200, 150, 4);
 	settle();
-	CHECK(app_set == 3 && stack_panel() == UI_PANEL_APP);
-	CHECK(stack_page(&n, &next) == 0 && n == 3 && next == -1 && stack_edges() == 4);
+	CHECK(app_set == 3 && stack_get_panel() == UI_PANEL_APP);
+	CHECK(stack_get_page(&n, &next) == 0 && n == 3 && next == -1 && stack_get_edges() == 4);
 	touch(UI_TOUCH_DOWN, 300, 200);
 	for (int i = 1; i <= 4; i++) {
 		stub_ms += 10;
 		touch(UI_TOUCH_MOVE, 300 - 40 * i, 200);
 	}
-	CHECK(app_set == 3 && stack_page(&n, &next) == 0 && next == 1);
+	CHECK(app_set == 3 && stack_get_page(&n, &next) == 0 && next == 1);
 	CHECK(last_panel == UI_PANEL_APP && last_kind == UI_TOUCH_UP);
 	stub_ms += 10;
 	touch(UI_TOUCH_UP, 140, 200);
-	CHECK(app_set == 0 && stack_page(&n, &next) == 1 && next == -1);
+	CHECK(app_set == 0 && stack_get_page(&n, &next) == 1 && next == -1);
 	settle();
 	/* A pop-up that comes and goes during a turn ends it. */
 	touch(UI_TOUCH_DOWN, 300, 200);
@@ -447,14 +447,14 @@ static void test_pages(void)
 	modal = true;
 	touch(UI_TOUCH_MOVE, 130, 200);
 	modal = false;
-	CHECK(stack_page(&n, &next) == 1 && next == -1);
+	CHECK(stack_get_page(&n, &next) == 1 && next == -1);
 	touch(UI_TOUCH_MOVE, 120, 200);
 	touch(UI_TOUCH_UP, 120, 200);
-	CHECK(app_set == 0 && stack_page(&n, &next) == 1);
+	CHECK(app_set == 0 && stack_get_page(&n, &next) == 1);
 	drag(10, 200, 250, 200, 4);
 	CHECK(app_set == 3);
 	drag(100, 200, 300, 200, 4);
-	CHECK(app_set == 4 && stack_page(&n, &next) == 2);
+	CHECK(app_set == 4 && stack_get_page(&n, &next) == 2);
 	settle();
 	touches[UI_PANEL_APP] = 0;
 	drag(300, 200, 100, 200, 4);
@@ -476,7 +476,7 @@ static void test_pages(void)
 	settle();
 	drag(200, 10, 200, 300, 4);
 	settle();
-	CHECK(app_set == -1 && stack_panel() == UI_PANEL_FACE && stack_edges() == 0xf);
+	CHECK(app_set == -1 && stack_get_panel() == UI_PANEL_FACE && stack_get_edges() == 0xf);
 	drag(200, 350, 200, 150, 4);
 	settle();
 	CHECK(app_set == 0);
@@ -484,7 +484,7 @@ static void test_pages(void)
 	drag(200, 10, 200, 300, 4);
 	drag(300, 200, 100, 200, 4);
 	settle();
-	CHECK(app_set == -1 && stack_panel() == UI_PANEL_FACE);
+	CHECK(app_set == -1 && stack_get_panel() == UI_PANEL_FACE);
 	stack_home();
 	page_count = 0;
 	no_launcher = false;

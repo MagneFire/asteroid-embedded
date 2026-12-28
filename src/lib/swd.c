@@ -525,7 +525,7 @@ int swd_flash_step(struct swd_flash *f)
 	return r ? flash_failed(f, r) : 1;
 }
 
-uint32_t swd_flash_done(const struct swd_flash *f)
+uint32_t swd_flash_get_done(const struct swd_flash *f)
 {
 	if (f->phase == SWD_FLASH_DONE)
 		return f->size;
@@ -558,7 +558,7 @@ int swd_flash(const struct swd_link *l, uint32_t addr, const uint8_t *img, uint3
 	struct swd_flash f;
 	int ret = swd_flash_begin(&f, l, addr, img, size);
 	while (!ret && (ret = swd_flash_step(&f)) > 0) {
-		if (progress && !progress(swd_flash_done(&f), size)) {
+		if (progress && !progress(swd_flash_get_done(&f), size)) {
 			swd_flash_abort(&f);
 			return SWD_ERR_STOPPED;
 		}

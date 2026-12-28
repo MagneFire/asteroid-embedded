@@ -111,7 +111,7 @@ bool vbus_take_irq(void)
 	return r;
 }
 
-uint32_t pmic_battery_mv(void)
+uint32_t pmic_measure_battery_mv(void)
 {
 	return 3900;
 }

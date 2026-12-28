@@ -6,18 +6,19 @@
 int main(void)
 {
 	/* 15 mV steps from 3.6 V in bits 7:2; 4.395 V lands on one. */
-	CHECK(mp2661_vreg(3600) == 0);
-	CHECK(mp2661_vreg(4395) == 53 << 2);
-	CHECK(mp2661_vreg(4200) == 40 << 2);
-	CHECK(mp2661_vreg(3000) == 0);
-	CHECK(mp2661_vreg(5000) == 63 << 2);
+	CHECK(mp2661_calc_vreg(3600) == 0);
+	CHECK(mp2661_calc_vreg(4395) == 53 << 2);
+	CHECK(mp2661_calc_vreg(4200) == 40 << 2);
+	CHECK(mp2661_calc_vreg(3000) == 0);
+	CHECK(mp2661_calc_vreg(5000) == 63 << 2);
 	/* 17 mA steps from 8 mA; the vendor's band currents land on them. */
-	CHECK(mp2661_ichg(450) == 26 && mp2661_ichg_ma(26) == 450);
-	CHECK(mp2661_ichg_ma(mp2661_ichg(42)) == 42);
-	CHECK(mp2661_ichg_ma(mp2661_ichg(127)) == 127);
-	CHECK(mp2661_ichg_ma(mp2661_ichg(161)) == 161);
-	CHECK(mp2661_ichg_ma(mp2661_ichg(280)) == 280 && mp2661_ichg_ma(mp2661_ichg(270)) == 263);
-	CHECK(mp2661_ichg(1000) == 31 && mp2661_ichg(0) == 0);
+	CHECK(mp2661_calc_ichg(450) == 26 && mp2661_calc_ichg_ma(26) == 450);
+	CHECK(mp2661_calc_ichg_ma(mp2661_calc_ichg(42)) == 42);
+	CHECK(mp2661_calc_ichg_ma(mp2661_calc_ichg(127)) == 127);
+	CHECK(mp2661_calc_ichg_ma(mp2661_calc_ichg(161)) == 161);
+	CHECK(mp2661_calc_ichg_ma(mp2661_calc_ichg(280)) == 280 &&
+	      mp2661_calc_ichg_ma(mp2661_calc_ichg(270)) == 263);
+	CHECK(mp2661_calc_ichg(1000) == 31 && mp2661_calc_ichg(0) == 0);
 
 	/* The fixed fields as the vendor's tree has them. */
 	CHECK(MP2661_IN_VIN(4600) == 9 << 3);
@@ -30,21 +31,22 @@ int main(void)
 	CHECK(MP2661_STATUS_CHG(0x18) == MP2661_DONE && MP2661_STATUS_CHG(0x10) == MP2661_FAST);
 
 	/* The bands, and 3 C to leave hot or cold. */
-	CHECK(mp2661_zone(-10, MP2661_ZONE_NONE) == MP2661_COLD);
-	CHECK(mp2661_zone(0, MP2661_ZONE_NONE) == MP2661_ZONE1);
-	CHECK(mp2661_zone(20, MP2661_COLD) == MP2661_COLD);
-	CHECK(mp2661_zone(30, MP2661_COLD) == MP2661_ZONE1);
-	CHECK(mp2661_zone(100, MP2661_ZONE1) == MP2661_ZONE2);
-	CHECK(mp2661_zone(150, MP2661_ZONE2) == MP2661_ZONE3);
-	CHECK(mp2661_zone(199, MP2661_ZONE3) == MP2661_ZONE3);
-	CHECK(mp2661_zone(200, MP2661_ZONE3) == MP2661_ZONE4);
-	CHECK(mp2661_zone(449, MP2661_ZONE4) == MP2661_ZONE4);
-	CHECK(mp2661_zone(450, MP2661_ZONE4) == MP2661_HOT);
-	CHECK(mp2661_zone(425, MP2661_HOT) == MP2661_HOT);
-	CHECK(mp2661_zone(419, MP2661_HOT) == MP2661_ZONE4);
-	CHECK(mp2661_zone_ma(MP2661_COLD) == 0 && mp2661_zone_ma(MP2661_ZONE1) == 42 &&
-	      mp2661_zone_ma(MP2661_ZONE2) == 127 && mp2661_zone_ma(MP2661_ZONE3) == 161 &&
-	      mp2661_zone_ma(MP2661_ZONE4) == 450 && mp2661_zone_ma(MP2661_HOT) == 0);
+	CHECK(mp2661_calc_zone(-10, MP2661_ZONE_NONE) == MP2661_COLD);
+	CHECK(mp2661_calc_zone(0, MP2661_ZONE_NONE) == MP2661_ZONE1);
+	CHECK(mp2661_calc_zone(20, MP2661_COLD) == MP2661_COLD);
+	CHECK(mp2661_calc_zone(30, MP2661_COLD) == MP2661_ZONE1);
+	CHECK(mp2661_calc_zone(100, MP2661_ZONE1) == MP2661_ZONE2);
+	CHECK(mp2661_calc_zone(150, MP2661_ZONE2) == MP2661_ZONE3);
+	CHECK(mp2661_calc_zone(199, MP2661_ZONE3) == MP2661_ZONE3);
+	CHECK(mp2661_calc_zone(200, MP2661_ZONE3) == MP2661_ZONE4);
+	CHECK(mp2661_calc_zone(449, MP2661_ZONE4) == MP2661_ZONE4);
+	CHECK(mp2661_calc_zone(450, MP2661_ZONE4) == MP2661_HOT);
+	CHECK(mp2661_calc_zone(425, MP2661_HOT) == MP2661_HOT);
+	CHECK(mp2661_calc_zone(419, MP2661_HOT) == MP2661_ZONE4);
+	CHECK(mp2661_calc_zone_ma(MP2661_COLD) == 0 && mp2661_calc_zone_ma(MP2661_ZONE1) == 42 &&
+	      mp2661_calc_zone_ma(MP2661_ZONE2) == 127 &&
+	      mp2661_calc_zone_ma(MP2661_ZONE3) == 161 &&
+	      mp2661_calc_zone_ma(MP2661_ZONE4) == 450 && mp2661_calc_zone_ma(MP2661_HOT) == 0);
 
 	/* Looked at again on 1 C, or once hot or cold can be left. */
 	CHECK(mp2661_is_zone_due(250, 0, MP2661_ZONE_NONE));

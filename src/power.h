@@ -38,7 +38,7 @@ bool power_is_awake(void);
 /* Each pass, also asleep: keeps the time the cable left. */
 void power_nightstand_step(bool cable, uint32_t now);
 bool power_is_nightstand(void);
-uint32_t power_next_ms(void);
+uint32_t power_get_next_ms(void);
 void power_set_brightness(void);
 /* Each pass: awake, the brightness follows the light sensor, unless
  * something else is holding the brightness. */
@@ -57,7 +57,7 @@ const char *power_take_woke_by(void) __attribute__((warn_unused_result));
 uint32_t power_take_slept_ms(uint32_t now) __attribute__((warn_unused_result));
 /* For tuning over the console: the last peek's lux and light, and a
  * light that every peek uses in place of the one for the room. */
-int32_t power_tilt_light_seen(struct tilt_light *light);
+int32_t power_peek_tilt_light(struct tilt_light *light);
 void power_tilt_light_fix(const struct tilt_light *light);
 /* Awake, the time the core waited with nothing to do, since the last
  * call. */
@@ -86,7 +86,7 @@ void power_set_cinema(bool enabled);
  * worn, a cause for the log with activity, and steps the state once a
  * pass. Asleep off the wrist the always-on face is off, but on the
  * charger the nightstand's follows its own setting. */
-enum off_wrist_state power_off_wrist_state(void);
+enum off_wrist_state power_off_wrist_get_state(void);
 /* The wear sensor is sure that it is off. */
 bool power_off_wrist_is_hw_off(uint32_t now);
 bool power_off_wrist_is_held_by_workout(void);
@@ -101,7 +101,7 @@ void power_off_wrist_hw(int on_wrist, uint32_t now);
 /* The heart rate sensor found no skin: idle until the next activity. */
 void power_off_wrist_no_contact(uint32_t now);
 enum off_wrist_state power_off_wrist_step(uint32_t now);
-uint32_t power_off_wrist_next_ms(uint32_t now);
+uint32_t power_off_wrist_get_next_ms(uint32_t now);
 /* For testing over the console. */
 void power_off_wrist_status(say_fn say);
 void power_off_wrist_force(enum off_wrist_state state);

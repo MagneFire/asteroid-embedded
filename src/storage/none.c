@@ -13,7 +13,7 @@ int emmc_read(uint32_t lba, uint32_t n, void *buf)
 	return -ENODEV;
 }
 
-uint32_t emmc_next_ms(void)
+uint32_t emmc_get_next_ms(void)
 {
 	return UINT32_MAX;
 }
@@ -23,7 +23,7 @@ int emmc_part_scan(void)
 	return -ENODEV;
 }
 
-unsigned emmc_part_count(void)
+unsigned emmc_part_get_count(void)
 {
 	return 0;
 }
@@ -63,17 +63,17 @@ int storage_mount(void)
 	return -ENODEV;
 }
 
-struct ext4 *storage_userdata(void)
+struct ext4 *storage_get_userdata(void)
 {
 	return NULL;
 }
 
-struct ext4 *storage_rootfs(void)
+struct ext4 *storage_get_rootfs(void)
 {
 	return NULL;
 }
 
-const char *storage_rootfs_where(void)
+const char *storage_get_rootfs_where(void)
 {
 	return "nowhere";
 }

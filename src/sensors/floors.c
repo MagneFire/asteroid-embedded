@@ -134,7 +134,7 @@ bool floors_poll(uint32_t now)
 		asked = false;
 		n += take(asked_t, p, asked_steps);
 	}
-	uint32_t s = hub_steps();
+	uint32_t s = hub_get_steps();
 	if (s == HUB_NONE)
 		return n != 0;
 	/* One more on the first pass after the steps stop: the median needs

@@ -838,7 +838,7 @@ pub unsafe extern "C" fn ui_set_heart_log(x: *const u16, bpm: *const u8, n: u32)
 
 /// The app on the app panel, -1 for none.
 #[unsafe(no_mangle)]
-pub extern "C" fn ui_app_open() -> i32 {
+pub extern "C" fn ui_get_open_app() -> i32 {
     with_ui(|ui| ui.screen(APP).global::<Face>().get_app()).unwrap_or(-1)
 }
 
@@ -1075,18 +1075,18 @@ pub extern "C" fn ui_set_launcher(layout: i32) {
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn ui_notes_edges() -> u32 {
+pub extern "C" fn ui_get_notes_edges() -> u32 {
     with_ui(|ui| ui.screen(NOTES).global::<Face>().get_notes_edges() as u32).unwrap_or(2 | 16)
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn ui_launcher_edges() -> u32 {
+pub extern "C" fn ui_get_launcher_edges() -> u32 {
     with_ui(|ui| ui.screen(LAUNCHER).global::<Face>().get_launcher_edges() as u32).unwrap_or(4)
 }
 
 /// Where the launcher is, in apps.
 #[unsafe(no_mangle)]
-pub extern "C" fn ui_launcher_position() -> f32 {
+pub extern "C" fn ui_get_launcher_position() -> f32 {
     with_ui(|ui| ui.screen(LAUNCHER).global::<Face>().get_launcher_position()).unwrap_or(0.0)
 }
 
@@ -1183,7 +1183,7 @@ fn show(ui: &mut Ui, panel: usize) {
 /// The mesh colours of the launcher page on screen, blended between the two pages it is between;
 /// false for the layouts that keep the mesh grey.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn ui_launcher_colors(out: *mut UiColors) -> bool {
+pub unsafe extern "C" fn ui_get_launcher_colors(out: *mut UiColors) -> bool {
     with_ui(|ui| {
         let screen = &ui.screen(LAUNCHER);
         let apps = screen.global::<Apps>().get_list();
@@ -1228,7 +1228,7 @@ pub unsafe extern "C" fn ui_launcher_colors(out: *mut UiColors) -> bool {
 
 /// The background colours of an app; false for an unknown app.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn ui_app_colors(app: i32, out: *mut UiColors) -> bool {
+pub unsafe extern "C" fn ui_get_app_colors(app: i32, out: *mut UiColors) -> bool {
     with_ui(|ui| {
         let apps = ui.screen(LAUNCHER).global::<Apps>().get_list();
         let Some(a) = apps.iter().find(|a| a.id == app) else {
@@ -1426,7 +1426,7 @@ pub extern "C" fn ui_set_app(app: i32) {
 /// of its own. Only a build without a launcher has the strip, and only a watch with the sensor
 /// has the Heart Rate or the Compass page.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn ui_page(i: u32, sideways: *mut bool) -> i32 {
+pub unsafe extern "C" fn ui_get_page(i: u32, sideways: *mut bool) -> i32 {
     let (heart, compass) = with_ui(|ui| {
         let face = ui.screen(APP).global::<Face>();
         (face.get_has_heart_rate(), face.get_has_compass())
@@ -1446,7 +1446,7 @@ pub unsafe extern "C" fn ui_page(i: u32, sideways: *mut bool) -> i32 {
 
 /// How many pages deep the open app is.
 #[unsafe(no_mangle)]
-pub extern "C" fn ui_app_depth() -> i32 {
+pub extern "C" fn ui_get_app_depth() -> i32 {
     with_ui(|ui| ui.screen(APP).global::<Face>().get_app_depth()).unwrap_or(0)
 }
 
@@ -1654,7 +1654,7 @@ pub extern "C" fn ui_tick() {
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn ui_next_ms() -> u32 {
+pub extern "C" fn ui_get_next_ms() -> u32 {
     let Some(animating) = with_ui(|ui| {
         ui.panels
             .iter()

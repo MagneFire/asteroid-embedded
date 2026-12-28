@@ -40,8 +40,9 @@ static struct ui_colors app_colors;
 /* The open app's mesh colours, as frame_mcu.c takes them. */
 static const struct ui_colors *colors_of(uint32_t panel)
 {
-	return panel == UI_PANEL_APP && ui_app_colors(ui_app_open(), &app_colors) ? &app_colors :
-										    NULL;
+	return panel == UI_PANEL_APP && ui_get_app_colors(ui_get_open_app(), &app_colors) ?
+		       &app_colors :
+		       NULL;
 }
 
 volatile uint32_t heap_size;
@@ -191,7 +192,7 @@ static bool drawn(uint32_t panel)
 
 static void save(const char *name)
 {
-	emu_shot(name, &frame[0][0], ui_heap_peak());
+	emu_shot(name, &frame[0][0], ui_get_heap_peak());
 }
 
 static void shot(uint32_t panel, const char *name)
@@ -201,10 +202,10 @@ static void shot(uint32_t panel, const char *name)
 	/* The edges stack.c gives each screen. */
 	backdrop.screen = panel;
 	backdrop.edges = panel == UI_PANEL_FACE   ? 0xf :
-			 panel == UI_PANEL_LEFT   ? ui_notes_edges() & 0xf :
+			 panel == UI_PANEL_LEFT   ? ui_get_notes_edges() & 0xf :
 			 panel == UI_PANEL_RIGHT  ? 1 :
 			 panel == UI_PANEL_TOP    ? 8 :
-			 panel == UI_PANEL_BOTTOM ? ui_launcher_edges() & 0xf :
+			 panel == UI_PANEL_BOTTOM ? ui_get_launcher_edges() & 0xf :
 						    1 | 4;
 	run(panel, 1500);
 	if (!drawn(panel))
@@ -218,13 +219,13 @@ static bool framed;
 
 static struct backdrop stack_backdrop(void)
 {
-	struct backdrop b = { .screen = stack_screen(),
+	struct backdrop b = { .screen = stack_get_screen(),
 			      .modal = ui_is_modal(),
 			      .popup = ui_has_popup(),
-			      .edges = stack_edges(),
+			      .edges = stack_get_edges(),
 			      .pending = true,
-			      .colors = colors_of(stack_panel()) };
-	b.page = stack_page(&b.pages, &b.next);
+			      .colors = colors_of(stack_get_panel()) };
+	b.page = stack_get_page(&b.pages, &b.next);
 	return b;
 }
 
@@ -232,9 +233,9 @@ static void draw_stack(bool whole)
 {
 	struct backdrop b = stack_backdrop();
 	if (framed)
-		flatmesh_mcu_draw(b.modal ? UI_PANEL_OVERLAY : stack_panel(), &b, whole);
+		flatmesh_mcu_draw(b.modal ? UI_PANEL_OVERLAY : stack_get_panel(), &b, whole);
 	else
-		ui_draw(b.modal ? UI_PANEL_OVERLAY : stack_panel(), whole);
+		ui_draw(b.modal ? UI_PANEL_OVERLAY : stack_get_panel(), whole);
 }
 
 /* The firmware's pass (frame_mcu.c), with the events the UI sent: none
@@ -275,7 +276,7 @@ static void swipe(int x0, int y0, int x1, int y1)
 /* What the stack shows must be in the build and drawn. */
 static void check(const char *name)
 {
-	unsigned panel = ui_is_modal() ? UI_PANEL_OVERLAY : stack_panel();
+	unsigned panel = ui_is_modal() ? UI_PANEL_OVERLAY : stack_get_panel();
 	if (!ui_has_panel(panel))
 		fail_on("a screen the build left out", name);
 	if (!drawn(panel))
@@ -340,7 +341,7 @@ static void strip_name(char *name, const char *what, unsigned n)
 
 static void on_page(unsigned page, const char *why)
 {
-	if (stack_panel() != UI_PANEL_APP || ui_app_open() != ui_page(page, NULL))
+	if (stack_get_panel() != UI_PANEL_APP || ui_get_open_app() != ui_get_page(page, NULL))
 		fail(why);
 }
 
@@ -353,7 +354,7 @@ static void strip(void)
 {
 	unsigned n, page = 0;
 	int next;
-	stack_page(&n, &next);
+	stack_get_page(&n, &next);
 	char name[32];
 	framed = true;
 	draw_stack(true);
@@ -362,7 +363,7 @@ static void strip(void)
 	for (int back = 0; back < 2 && n > 1; back++)
 		for (unsigned i = 0; i <= n; i++) {
 			bool sideways;
-			ui_page(page, &sideways);
+			ui_get_page(page, &sideways);
 			if (!back) {
 				for (int y = 1; y < 5; y++)
 					for (int x = 1; x < 5; x++) {
@@ -372,7 +373,7 @@ static void strip(void)
 						pass(300);
 					}
 				/* A tap that went a level in: back from the left edge. */
-				for (int k = 0; k < 4 && ui_app_depth(); k++)
+				for (int k = 0; k < 4 && ui_get_app_depth(); k++)
 					swipe(8, H / 2, W * 3 / 4, H / 2);
 				swipe(W / 2, H * 3 / 4, W / 2, H / 4);
 				swipe(W / 2, H / 4, W / 2, H * 3 / 4);
@@ -415,14 +416,14 @@ static void strip(void)
 	now_ms += 6000;
 	stack_wake(now_ms);
 	pass(100);
-	if (stack_panel() != UI_PANEL_FACE)
+	if (stack_get_panel() != UI_PANEL_FACE)
 		fail("strip: a long sleep keeps the page");
 	strip_check("strip-face");
 	swipe(W / 2, H * 4 / 5, W / 2, H / 5);
 	on_page(page, "strip: the watchface swiped up does not open the last page");
 	strip_check("strip-again");
 	swipe(W / 2, 8, W / 2, H * 3 / 4);
-	if (stack_panel() != UI_PANEL_FACE)
+	if (stack_get_panel() != UI_PANEL_FACE)
 		fail("strip: a drag down from the top does not close the page");
 	strip_check("strip-closed");
 	framed = false;
@@ -457,11 +458,11 @@ static void walk(void)
 		    ay = H * 3 / 10 * ways[i].dy;
 		swipe(cx - ax, cy - ay, cx + ax, cy + ay);
 		check(ways[i].name);
-		if (stack_panel() == UI_PANEL_APP) {
+		if (stack_get_panel() == UI_PANEL_APP) {
 			strip();
 			continue;
 		}
-		if (stack_screen() == UI_PANEL_FACE)
+		if (stack_get_screen() == UI_PANEL_FACE)
 			continue;
 		for (int y = 1; y < 5; y++)
 			for (int x = 1; x < 5; x++) {
@@ -471,15 +472,15 @@ static void walk(void)
 				pass(300);
 				ui_hide_notification();
 				pass(16);
-				if (ui_app_open() >= 0 && !ui_has_app(ui_app_open()))
+				if (ui_get_open_app() >= 0 && !ui_has_app(ui_get_open_app()))
 					fail("walk: an app the build left out is open");
-				if (!drawn(ui_is_modal() ? UI_PANEL_OVERLAY : stack_panel()))
+				if (!drawn(ui_is_modal() ? UI_PANEL_OVERLAY : stack_get_panel()))
 					fail_on("blank after a tap", ways[i].name);
 			}
 		/* The remorse timers of reboot and power off run out. */
 		pass(4000);
 		swipe(cx + ax, cy + ay, cx - ax, cy - ay);
-		if (stack_screen() != UI_PANEL_FACE)
+		if (stack_get_screen() != UI_PANEL_FACE)
 			fail("walk: no way back to the watchface");
 		check("walk-back");
 	}
@@ -798,7 +799,7 @@ int main(int argc, char **argv)
 	if (!ui_init(heap, heap_size, NULL, 0, 0, W, H))
 		fail("ui_init failed");
 	flatmesh_mcu_init(W, H);
-	emu_shot("init", NULL, ui_heap_peak());
+	emu_shot("init", NULL, ui_get_heap_peak());
 	static const char board[] = "beluga";
 	ui_set_board(
 		board, sizeof(board) - 1,

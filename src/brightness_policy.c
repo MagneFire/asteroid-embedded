@@ -7,7 +7,7 @@ int brightness_clamp_awake_percent(int percent, bool cinema)
 	return cinema && percent > CINEMA_BRIGHTNESS ? CINEMA_BRIGHTNESS : percent;
 }
 
-uint8_t brightness_aod_level(int awake_percent, unsigned percent)
+uint8_t brightness_calc_aod_level(int awake_percent, unsigned percent)
 {
 	int max = AOD_BRIGHTNESS * 255 / 100;
 	if (!percent)
@@ -18,7 +18,7 @@ uint8_t brightness_aod_level(int awake_percent, unsigned percent)
 	return (uint8_t)(level < AOD_MIN_LEVEL ? AOD_MIN_LEVEL : level);
 }
 
-uint8_t brightness_aod_code(const struct lux_curve *c, int32_t lux, uint8_t fixed)
+uint8_t brightness_calc_aod_code(const struct lux_curve *c, int32_t lux, uint8_t fixed)
 {
 	if (lux < 0 || !c)
 		return fixed;
@@ -41,7 +41,7 @@ static const struct {
 	{ 400, 140, 255 },
 };
 
-struct tilt_light brightness_tilt_light(int32_t lux, int color)
+struct tilt_light brightness_calc_tilt_light(int32_t lux, int color)
 {
 	struct tilt_light b = { 0 };
 	/* Without a reading, take the room to be dim: too little light still shows the time. */
@@ -62,7 +62,7 @@ struct tilt_light brightness_tilt_light(int32_t lux, int color)
 	return b;
 }
 
-int brightness_fade(int from, int to, uint32_t gone, uint32_t fade_ms)
+int brightness_calc_fade(int from, int to, uint32_t gone, uint32_t fade_ms)
 {
 	return gone >= fade_ms ? to : from + (to - from) * (int)gone / (int)fade_ms;
 }

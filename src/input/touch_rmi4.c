@@ -645,5 +645,5 @@ const struct touch_driver touch_rmi4 = {
 	.stats = rmi4_stats,
 	.suspend = rmi4_suspend,
 	.resume = rmi4_resume,
-	.next_ms = rmi4_next_ms,
+	.get_next_ms = rmi4_next_ms,
 };

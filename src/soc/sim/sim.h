@@ -23,7 +23,7 @@ void sim_window_dirty(void);
 bool sim_window_pump(void);
 void sim_window_close(void);
 
-const uint16_t *sim_frame(void);
+const uint16_t *sim_get_frame(void);
 void sim_panel(bool *on, bool *dim, unsigned *brightness);
 bool sim_png(const char *path);
 

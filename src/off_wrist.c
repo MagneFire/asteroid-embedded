@@ -260,8 +260,8 @@ enum off_wrist_state off_wrist_step(struct off_wrist *wrist, const struct off_wr
 	return wrist->state;
 }
 
-uint32_t off_wrist_next_ms(const struct off_wrist *wrist, const struct off_wrist_input *input,
-			   uint32_t now)
+uint32_t off_wrist_get_next_ms(const struct off_wrist *wrist, const struct off_wrist_input *input,
+			       uint32_t now)
 {
 	uint32_t idle_ms = input->idle_ms, deep_ms = input->deep_ms;
 	if (!input->enabled || input->awake)
@@ -312,7 +312,7 @@ bool off_wrist_probe_is_due(const struct off_wrist_probe *p, uint32_t now)
 	       (periodic(p) && gone >= OFF_WRIST_PROBE_MS);
 }
 
-uint32_t off_wrist_probe_next_ms(const struct off_wrist_probe *p, uint32_t now)
+uint32_t off_wrist_probe_get_next_ms(const struct off_wrist_probe *p, uint32_t now)
 {
 	if (!p->allowed || off_wrist_probe_is_due(p, now))
 		return p->allowed ? 1 : UINT32_MAX;
@@ -343,7 +343,7 @@ bool off_wrist_probe_is_expired(uint32_t started, uint32_t now)
 	return now - started >= OFF_WRIST_PROBE_WAIT_MS;
 }
 
-uint32_t off_wrist_probe_wait_ms(uint32_t started, uint32_t now)
+uint32_t off_wrist_probe_get_wait_ms(uint32_t started, uint32_t now)
 {
 	uint32_t gone = now - started;
 	if (gone < OFF_WRIST_PROBE_FIRST_MS)

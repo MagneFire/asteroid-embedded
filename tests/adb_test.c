@@ -95,18 +95,18 @@ static void host_send_split(uint32_t cmd, uint32_t a0, uint32_t a1, const void *
 {
 	uint8_t h[24];
 	header(h, cmd, a0, a1, len);
-	CHECK(adb_rx_expected() == 24);
+	CHECK(adb_get_rx_expected() == 24);
 	adb_rx(h, 24);
 	const uint8_t *p = data;
 	while (len) {
 		uint32_t k = len < split ? len : split;
 		if (len <= ADB_RX_MAX)
-			CHECK(adb_rx_expected() == len);
+			CHECK(adb_get_rx_expected() == len);
 		adb_rx(p, k);
 		p += k;
 		len -= k;
 	}
-	CHECK(adb_rx_expected() == 24);
+	CHECK(adb_get_rx_expected() == 24);
 }
 
 static void host_send(uint32_t cmd, uint32_t a0, uint32_t a1, const void *data, uint32_t len)
@@ -190,7 +190,7 @@ static void test_handshake(void)
 	memset(junk, 0x55, sizeof junk);
 	adb_rx(junk, sizeof junk);
 	expect_none();
-	CHECK(adb_rx_expected() == 24);
+	CHECK(adb_get_rx_expected() == 24);
 
 	host_send(A_OPEN, 7, 0, "nope:", 6);
 	expect(A_CLSE, 0, 7, NULL, 0);
@@ -676,7 +676,7 @@ static void test_lost_framing(void)
 	CHECK(adb_has_pending());
 	adb_rx_resync();
 	CHECK(!adb_has_pending());
-	CHECK(adb_rx_expected() == 24);
+	CHECK(adb_get_rx_expected() == 24);
 	host_send(A_OPEN, 20, 0, svc, sizeof svc);
 	finish_echo(20, "a\n");
 
@@ -692,13 +692,13 @@ static void test_lost_framing(void)
 	unsigned logs = stub_logs;
 	adb_rx_xfer(svc, sizeof svc, 5, true);
 	CHECK(stub_logs == logs + 1);
-	CHECK(!adb_has_pending() && adb_rx_expected() == 24);
+	CHECK(!adb_has_pending() && adb_get_rx_expected() == 24);
 	adb_rx_xfer(h, 24, 24, false);
-	CHECK(!adb_has_pending() && adb_rx_expected() == 24);
+	CHECK(!adb_has_pending() && adb_get_rx_expected() == 24);
 	adb_rx_xfer(h, 24, 23, true);
 	adb_rx_xfer(h, 24, 0, false);
 	expect_none();
-	CHECK(!adb_has_pending() && adb_rx_expected() == 24);
+	CHECK(!adb_has_pending() && adb_get_rx_expected() == 24);
 
 	/* A header that turns up where payload was due starts over. */
 	adb_rx_xfer(h, 24, 24, true);
@@ -707,7 +707,7 @@ static void test_lost_framing(void)
 	adb_rx_xfer(h, 24, 24, true);
 	header(h, A_WRTE, 99, 99, 4);
 	adb_rx_xfer(h, sizeof svc, 24, true);
-	CHECK(adb_rx_expected() == 4);
+	CHECK(adb_get_rx_expected() == 4);
 	adb_rx_xfer("junk", 4, 4, true);
 	expect_none();
 	header(h, A_OPEN, 21, 0, sizeof svc);
@@ -719,11 +719,11 @@ static void test_lost_framing(void)
 	logs = stub_logs;
 	adb_rx_xfer(h, 24, 0, true);
 	CHECK(stub_logs == logs);
-	CHECK(!adb_has_pending() && adb_rx_expected() == 24);
+	CHECK(!adb_has_pending() && adb_get_rx_expected() == 24);
 	adb_rx_xfer(h, 24, 24, true);
 	adb_rx_xfer(svc, sizeof svc, 0, true);
 	CHECK(stub_logs == logs + 1);
-	CHECK(!adb_has_pending() && adb_rx_expected() == 24);
+	CHECK(!adb_has_pending() && adb_get_rx_expected() == 24);
 	host_send(A_OPEN, 22, 0, svc, sizeof svc);
 	finish_echo(22, "a\n");
 }

@@ -1,6 +1,6 @@
 #include "asteroid.h"
 
-uint32_t cmu_mpll_hz(void)
+uint32_t cmu_read_mpll_hz(void)
 {
 	uint32_t con = readl(CMU_MPLL_CON0);
 	uint32_t m = con >> 16 & 0x3ff, p = con >> 8 & 0x3f, s = con & 7;
@@ -9,7 +9,7 @@ uint32_t cmu_mpll_hz(void)
 		       XUSBXTI_HZ;
 }
 
-uint32_t cmu_mpll_pre_hz(void)
+uint32_t cmu_read_mpll_pre_hz(void)
 {
-	return cmu_mpll_hz() / 2 / ((readl(CMU_DIV_TOP) >> 28 & 3) + 1);
+	return cmu_read_mpll_hz() / 2 / ((readl(CMU_DIV_TOP) >> 28 & 3) + 1);
 }

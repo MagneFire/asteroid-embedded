@@ -433,7 +433,7 @@ static void lis3dsh_status(say_fn say)
 		    gpio_get(GPIO_IRQ));
 	say("motion: ak8963 %s, compass %s, accuracy %d, %u bins, %lu jumps, %lu errors\n",
 	    ak_ready ? "ready" : "absent", compass_up ? "on" : "off", field_accuracy,
-	    compass_ready ? compass_bins(&compass) : 0, compass.jumps, compass_errors);
+	    compass_ready ? compass_count_bins(&compass) : 0, compass.jumps, compass_errors);
 }
 
 const struct hub_driver hub_lis3dsh = {
@@ -446,5 +446,5 @@ const struct hub_driver hub_lis3dsh = {
 	.take_accel = lis3dsh_accel,
 	.status = lis3dsh_status,
 	.compass_set_enabled = lis3dsh_compass_set_enabled,
-	.heading = lis3dsh_heading,
+	.get_heading = lis3dsh_heading,
 };

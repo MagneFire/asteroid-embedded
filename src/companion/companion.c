@@ -179,8 +179,9 @@ bool companion_boot(void)
 	int32_t z;
 	if (kv_get(KV_ZONE, &z, sizeof z) == (int)sizeof z)
 		zone_min = z;
-	uint32_t st = reset_status();
-	reboot_reason = proto_reboot_reason(st, log_previous_record() != NULL || fault_has_kept());
+	uint32_t st = reset_get_status();
+	reboot_reason =
+		proto_reboot_reason(st, log_get_previous_record() != NULL || fault_has_kept());
 	pin_reset = proto_is_pin_reset(st);
 	if (pin_reset) {
 		save_mode = mode != PROTO_MODE_NORMAL || off;
@@ -435,7 +436,7 @@ static void switch_panel(uint32_t now)
 		face_wait = true;
 		asked_t = take_t;
 		taken_t = now;
-		face_frames = display_frames();
+		face_frames = display_get_frames();
 	}
 	log_printf(off ? "companion: powered off, nobody has the panel\n" :
 			 "companion: the %s has the panel\n",
@@ -554,7 +555,7 @@ static void hold_poll(uint32_t now, bool ap_off)
 
 static bool link_idle(void)
 {
-	return !reply_len && !replying && !reporting && link_sent() != LINK_PENDING;
+	return !reply_len && !replying && !reporting && link_get_result() != LINK_PENDING;
 }
 
 /* up_int stays low while the AP may be off, or the boot loader stops
@@ -566,7 +567,7 @@ static bool report_ok(void)
 
 static uint32_t store_wait_ms(uint32_t now)
 {
-	uint32_t wait = 0, quiet = link_quiet_ms();
+	uint32_t wait = 0, quiet = link_get_quiet_ms();
 	if (burst && now - burst_t < BURST_MS)
 		wait = ms_left(burst_t, BURST_MS, now);
 	if (quiet < STORE_QUIET_MS && STORE_QUIET_MS - quiet > wait)
@@ -587,7 +588,7 @@ void companion_flush(void)
 	}
 }
 
-uint32_t companion_store_wait_ms(void)
+uint32_t companion_get_store_wait_ms(void)
 {
 	return ready ? store_wait_ms(time_ms()) : 0;
 }
@@ -607,19 +608,19 @@ void companion_poll(void)
  * queued. */
 static void replied(uint32_t now)
 {
-	if (reporting && link_sent() != LINK_PENDING) {
+	if (reporting && link_get_result() != LINK_PENDING) {
 		reporting = false;
-		if (link_sent() == LINK_SENT)
+		if (link_get_result() == LINK_SENT)
 			sns_sent();
 		else
 			sns_unsent();
 	}
-	if (!replying || link_sent() == LINK_PENDING)
+	if (!replying || link_get_result() == LINK_PENDING)
 		return;
 	replying = false;
 	if (sending_to < 0)
 		return;
-	if (link_sent() == LINK_SENT)
+	if (link_get_result() == LINK_SENT)
 		enter((unsigned)sending_to, now);
 	else {
 		count.replies_failed++;
@@ -635,7 +636,7 @@ static void settle(uint32_t now)
 		switch_panel(now);
 	if (face_wait && ap_has_panel)
 		face_wait = false;
-	if (face_wait && display_frames() != face_frames) {
+	if (face_wait && display_get_frames() != face_frames) {
 		face_wait = false;
 		power_fade_shown(now);
 		char what[64];
@@ -697,12 +698,12 @@ static uint32_t sooner(uint32_t a, uint32_t b)
 	return a < b ? a : b;
 }
 
-uint32_t companion_next_ms(void)
+uint32_t companion_get_next_ms(void)
 {
 	if (!ready)
 		return UINT32_MAX;
-	uint32_t now = time_ms(), next = link_next_ms();
-	if ((replying || reporting || reply_len) && link_sent() != LINK_PENDING)
+	uint32_t now = time_ms(), next = link_get_next_ms();
+	if ((replying || reporting || reply_len) && link_get_result() != LINK_PENDING)
 		return 0;
 	if (switching && want_ap)
 		return 0;
@@ -720,7 +721,7 @@ uint32_t companion_next_ms(void)
 		next = sooner(next,
 			      ms_left(hold_t, hold_shown ? HOLD_TELL_MS : HOLD_AFTER_MS, now));
 	}
-	return sooner(next, sns_next_ms(report_ok()));
+	return sooner(next, sns_get_next_ms(report_ok()));
 }
 
 bool companion_is_ap_normal(void)

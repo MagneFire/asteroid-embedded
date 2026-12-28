@@ -723,7 +723,7 @@ bool power_key_is_down(void)
 	return key_down;
 }
 
-const char *power_key_name(void)
+const char *power_read_key_name(void)
 {
 	return NULL;
 }

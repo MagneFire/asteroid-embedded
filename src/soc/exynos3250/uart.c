@@ -137,7 +137,7 @@ static void gates(bool on)
 
 static uint32_t sclk_setup(void)
 {
-	uint32_t got, ratio = uart_sclk_ratio(cmu_mpll_pre_hz(), SCLK_MAX_HZ, &got);
+	uint32_t got, ratio = uart_calc_sclk_ratio(cmu_read_mpll_pre_hz(), SCLK_MAX_HZ, &got);
 	uint32_t flags = irq_save();
 	writel((readl(CMU_SRC_PERIL0) & ~0xfu) | SEL_MPLL_PRE, CMU_SRC_PERIL0);
 	writel(readl(CMU_SRC_MASK_PERIL0) | BIT(0), CMU_SRC_MASK_PERIL0);
@@ -203,7 +203,7 @@ int uart_init(unsigned n, unsigned first_gpio, unsigned func, uint32_t baud, boo
 	gates(true);
 	u->clk_hz = sclk_setup();
 	uint32_t div, frac, got;
-	if (!uart_baud_div(u->clk_hz, baud, &div, &frac, &got)) {
+	if (!uart_calc_baud_div(u->clk_hz, baud, &div, &frac, &got)) {
 		log_printf("uart0: no divider for %lu baud from %lu Hz\n", baud, u->clk_hz);
 		gates(false);
 		return -EINVAL;
@@ -230,7 +230,7 @@ int uart_set_baud(unsigned n, uint32_t baud)
 {
 	struct uart *u = get(n);
 	uint32_t div, frac, got;
-	if (!u || !uart_baud_div(u->clk_hz, baud, &div, &frac, &got))
+	if (!u || !uart_calc_baud_div(u->clk_hz, baud, &div, &frac, &got))
 		return -EINVAL;
 	if (!tx_drained())
 		return -ETIMEDOUT;

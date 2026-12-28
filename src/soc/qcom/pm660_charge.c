@@ -27,37 +27,37 @@ static const int16_t zone_top[PM660_ZONES] = { 0, 70, 120, 170, 413, 425, 430, 5
 static const uint16_t zone_recharge_mv[PM660_ZONES] = { 4335, 4235, 4235, 4235,
 							4335, 4335, 4335, 4035 };
 
-uint32_t pm660_fg_mv(uint8_t lsb, uint8_t msb)
+uint32_t pm660_calc_fg_mv(uint8_t lsb, uint8_t msb)
 {
 	return (uint32_t)(((uint64_t)(msb << 8 | lsb) * 122070) / 1000000);
 }
 
-int32_t pm660_fg_ua(uint8_t lsb, uint8_t msb)
+int32_t pm660_calc_fg_ua(uint8_t lsb, uint8_t msb)
 {
 	int16_t raw = (int16_t)(msb << 8 | lsb);
 	return (int32_t)((int64_t)raw * 488281 / 1000);
 }
 
-int pm660_fg_decidegrees(uint8_t lsb, uint8_t msb)
+int pm660_calc_fg_decidegrees(uint8_t lsb, uint8_t msb)
 {
 	int raw = (msb & 7) << 8 | lsb;
 	return (raw * 250 - 273150) / 100;
 }
 
-int64_t pm660_cc_nah(int32_t delta, uint16_t mah)
+int64_t pm660_calc_cc_nah(int32_t delta, uint16_t mah)
 {
 	return (int64_t)delta * mah * 1000000 / CC_FULL;
 }
 
-int32_t pm660_cc_ua(int32_t delta, uint16_t mah, uint32_t ms)
+int32_t pm660_calc_cc_ua(int32_t delta, uint16_t mah, uint32_t ms)
 {
 	if (!ms)
 		return 0;
-	int64_t nah = -pm660_cc_nah(delta, mah);
+	int64_t nah = -pm660_calc_cc_nah(delta, mah);
 	return (int32_t)(nah / ms * 3600 + nah % ms * 3600 / ms);
 }
 
-uint32_t pm660_fg_percent(uint8_t raw)
+uint32_t pm660_calc_fg_percent(uint8_t raw)
 {
 	if (raw >= FULL_RAW)
 		return 100;
@@ -81,18 +81,18 @@ void pm660_limits(const struct pm660_cell *cell, int decidegrees, struct pm660_l
 	l->recharge_mv = zone_recharge_mv[z];
 }
 
-uint8_t pm660_fcc_code(uint16_t ma)
+uint8_t pm660_calc_fcc_code(uint16_t ma)
 {
 	unsigned c = ma / FCC_STEP_MA;
 	return (uint8_t)(c > FCC_MAX_CODE ? FCC_MAX_CODE : c);
 }
 
-uint16_t pm660_fcc_ma(uint8_t code)
+uint16_t pm660_calc_fcc_ma(uint8_t code)
 {
 	return (uint16_t)(code * FCC_STEP_MA);
 }
 
-uint8_t pm660_fv_code(uint16_t mv)
+uint8_t pm660_calc_fv_code(uint16_t mv)
 {
 	uint32_t dmv = mv * 10u;
 	if (dmv < FV_MIN_DMV)
@@ -101,12 +101,12 @@ uint8_t pm660_fv_code(uint16_t mv)
 	return (uint8_t)(c > FV_MAX_CODE ? FV_MAX_CODE : c);
 }
 
-uint16_t pm660_fv_mv(uint8_t code)
+uint16_t pm660_calc_fv_mv(uint8_t code)
 {
 	return (uint16_t)((FV_MIN_DMV + code * FV_STEP_DMV) / 10);
 }
 
-uint8_t pm660_fg_thr_code(uint16_t mv)
+uint8_t pm660_calc_fg_thr_code(uint16_t mv)
 {
 	if (mv < FG_THR_MIN_MV)
 		return 0;
@@ -114,13 +114,13 @@ uint8_t pm660_fg_thr_code(uint16_t mv)
 	return (uint8_t)(c > 0xff ? 0xff : c);
 }
 
-uint8_t pm660_icl_code(uint16_t ma)
+uint8_t pm660_calc_icl_code(uint16_t ma)
 {
 	unsigned c = ma / ICL_STEP_MA;
 	return (uint8_t)(c > ICL_MAX_CODE ? ICL_MAX_CODE : c);
 }
 
-uint16_t pm660_icl_ma(uint8_t code)
+uint16_t pm660_calc_icl_ma(uint8_t code)
 {
 	return (uint16_t)(code * ICL_STEP_MA);
 }
@@ -130,7 +130,7 @@ uint16_t pm660_icl_ma(uint8_t code)
 #define SDP_MA           500
 #define FLOAT_MA         1000
 
-uint16_t pm660_usb_icl_ma(const struct pm660_cell *cell, uint8_t apsd)
+uint16_t pm660_calc_usb_icl_ma(const struct pm660_cell *cell, uint8_t apsd)
 {
 	if (apsd & APSD_DCP_CDP_OCP)
 		return cell->icl_ma;

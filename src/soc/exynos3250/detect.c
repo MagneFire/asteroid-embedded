@@ -12,12 +12,12 @@ bool board_assumed;
 static char reason[112] = "no boot reason";
 static const uint8_t straps[BOARD_REV_STRAPS] = { GPE1(7), GPE2(0), GPE2(1), GPE2(2) };
 
-const char *boot_reason(void)
+const char *boot_get_reason(void)
 {
 	return reason;
 }
 
-const char *boot_args(void)
+const char *boot_get_args(void)
 {
 	return NULL;
 }

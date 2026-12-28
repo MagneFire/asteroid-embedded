@@ -12,7 +12,7 @@ void brightness_pass(uint32_t now, bool hold);
 /* Once a second while awake. */
 void brightness_tick(void);
 /* UINT32_MAX for nothing to wait for. */
-uint32_t brightness_next_ms(uint32_t now);
+uint32_t brightness_get_next_ms(uint32_t now);
 /* Before the always-on face reads the sensor. */
 void brightness_slept(uint32_t now);
 void brightness_wake_dark(void);

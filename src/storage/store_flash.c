@@ -16,7 +16,7 @@ static const struct emmc_info card = { .ready = true };
 
 /* The kv store follows the eMMC's generation to notice a new card; this
  * one never changes. */
-const struct emmc_info *emmc_card(void)
+const struct emmc_info *emmc_get_card(void)
 {
 	return &card;
 }
@@ -29,7 +29,7 @@ int store_open(void)
 	return 0;
 }
 
-const struct store_info *store_info(void)
+const struct store_info *store_get_info(void)
 {
 	return &store;
 }

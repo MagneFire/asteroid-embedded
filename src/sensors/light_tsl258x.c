@@ -159,15 +159,15 @@ static int32_t take(uint32_t now, uint16_t c0, uint16_t c1)
 	r->gain = gain;
 	r->c0_111x = gain == TSL258X_GAIN_1X ? (uint32_t)c0 * 111 : c0;
 	r->c1_111x = gain == TSL258X_GAIN_1X ? (uint32_t)c1 * 111 : c1;
-	bool lit = display_is_showing() && device_state().awake;
+	bool lit = display_is_showing() && device_get_state().awake;
 	if (lit)
 		tsl258x_crop_rgb(r->rgb);
 	else
 		memset(r->rgb, 0, sizeof r->rgb);
-	r->level = lit ? display_brightness() : 0;
-	r->screen = tsl258x_screen_counts(PROFILE, &cal, r->rgb, r->level) * (float)screen_percent /
-		    100;
-	r->lux = tsl258x_lux(PROFILE, &cal, gain, c0, c1, r->screen, r->level);
+	r->level = lit ? display_get_brightness() : 0;
+	r->screen = tsl258x_calc_screen_counts(PROFILE, &cal, r->rgb, r->level) *
+		    (float)screen_percent / 100;
+	r->lux = tsl258x_calc_lux(PROFILE, &cal, gain, c0, c1, r->screen, r->level);
 	r->at_ms = now;
 	have_reading = true;
 	log_reading(now);
@@ -301,7 +301,7 @@ static bool sweep_read(uint16_t *c0, uint16_t *c1)
  * on: false if it can not. */
 static bool sweep_begin(say_fn say)
 {
-	if (!device_state().awake) {
+	if (!device_get_state().awake) {
 		say("light: the screen has to be on\n");
 		return false;
 	}
@@ -341,7 +341,7 @@ static void sweep(const char *what, say_fn say)
 		say("usage: light sweep [black|white|crop|grid [columns rows]]\n");
 		return;
 	}
-	uint8_t was = display_brightness();
+	uint8_t was = display_get_brightness();
 	if (!sweep_begin(say))
 		return;
 	if (black || white || crop)
@@ -360,7 +360,7 @@ static void sweep(const char *what, say_fn say)
 		tsl258x_crop_rgb(rgb);
 		say("light: level %u c0 %lu c1 %lu, rgb %u %u %u, model screen %ld\n", l,
 		    (unsigned long)c0 * scale, (unsigned long)c1 * scale, rgb[0], rgb[1], rgb[2],
-		    (long)tsl258x_screen_counts(PROFILE, &cal, rgb, l));
+		    (long)tsl258x_calc_screen_counts(PROFILE, &cal, rgb, l));
 		level[n] = l;
 		counts[n++] = (float)c0 * scale;
 	}
@@ -368,11 +368,11 @@ static void sweep(const char *what, say_fn say)
 	if (tsl258x_fit(level, counts, n, &at0, &per))
 		say("light: c0 = %ld + %ld per 100 levels, %ld at 255, %ld lux at level 0\n",
 		    (long)at0, (long)(per * 100), (long)(per * 255),
-		    (long)tsl258x_lux(PROFILE, &cal, TSL258X_GAIN_111X,
-				      at0 <= 0     ? 0 :
-				      at0 >= 65535 ? 65535 :
-						     (uint16_t)at0,
-				      0, 0, 0));
+		    (long)tsl258x_calc_lux(PROFILE, &cal, TSL258X_GAIN_111X,
+					   at0 <= 0     ? 0 :
+					   at0 >= 65535 ? 65535 :
+							  (uint16_t)at0,
+					   0, 0, 0));
 	sweep_end(was, black || white || crop);
 }
 
@@ -433,7 +433,7 @@ static void sweep_grid(const char *args, say_fn say)
 		    GRID_MAX, GRID_TILES);
 		return;
 	}
-	uint8_t was = display_brightness();
+	uint8_t was = display_get_brightness();
 	if (!sweep_begin(say))
 		return;
 	int32_t scale = gain == TSL258X_GAIN_1X ? 111 : 1;

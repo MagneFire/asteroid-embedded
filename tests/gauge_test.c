@@ -6,59 +6,59 @@
 
 int main(void)
 {
-	CHECK(max17050_uah(1, 10000) == 500);
-	CHECK(max17050_uah(0x01d3, 10000) == 233500);
-	CHECK(max17050_uah(0xffff, 10000) == -500);
-	CHECK(max17050_uah(1, 20000) == 250);
-	CHECK(max17050_percent(0x0000) == 0);
-	CHECK(max17050_percent(0x32ff) == 50);
-	CHECK(max17050_percent(0x6400) == 100);
+	CHECK(max17050_calc_uah(1, 10000) == 500);
+	CHECK(max17050_calc_uah(0x01d3, 10000) == 233500);
+	CHECK(max17050_calc_uah(0xffff, 10000) == -500);
+	CHECK(max17050_calc_uah(1, 20000) == 250);
+	CHECK(max17050_calc_percent(0x0000) == 0);
+	CHECK(max17050_calc_percent(0x32ff) == 50);
+	CHECK(max17050_calc_percent(0x6400) == 100);
 	/* A gauge that overshoots stays at 100. */
-	CHECK(max17050_percent(0x6600) == 100);
+	CHECK(max17050_calc_percent(0x6600) == 100);
 	/* narwhal's vendor: 1 % shows as empty and 95 % as full. */
-	CHECK(max17050_scaled(0x0100, 95, 1) == 0);
-	CHECK(max17050_scaled(0x0000, 95, 1) == 0);
-	CHECK(max17050_scaled(0x5f00, 95, 1) == 100);
-	CHECK(max17050_scaled(0x6400, 95, 1) == 100);
-	CHECK(max17050_scaled(0x3000, 95, 1) == 50);
-	CHECK(max17050_scaled(0x32ff, 0, 0) == 50);
+	CHECK(max17050_calc_scaled_percent(0x0100, 95, 1) == 0);
+	CHECK(max17050_calc_scaled_percent(0x0000, 95, 1) == 0);
+	CHECK(max17050_calc_scaled_percent(0x5f00, 95, 1) == 100);
+	CHECK(max17050_calc_scaled_percent(0x6400, 95, 1) == 100);
+	CHECK(max17050_calc_scaled_percent(0x3000, 95, 1) == 50);
+	CHECK(max17050_calc_scaled_percent(0x32ff, 0, 0) == 50);
 
-	CHECK(max17050_mv(0) == 0);
-	CHECK(max17050_mv(51200) == 4000);
-	CHECK(max17050_mv(0xffff) == 5119);
+	CHECK(max17050_calc_mv(0) == 0);
+	CHECK(max17050_calc_mv(51200) == 4000);
+	CHECK(max17050_calc_mv(0xffff) == 5119);
 
 	/* 10 mOhm: 156.25 uA a count, the gauge counts charging as positive. */
-	CHECK(max17050_ua(0, 10000) == 0);
-	CHECK(max17050_ua(1000, 10000) == -156250);
-	CHECK(max17050_ua((uint16_t)-1000, 10000) == 156250);
-	CHECK(max17050_ua(0x7fff, 10000) == -5119843);
-	CHECK(max17050_ua(0x8000, 10000) == 5120000);
+	CHECK(max17050_calc_ua(0, 10000) == 0);
+	CHECK(max17050_calc_ua(1000, 10000) == -156250);
+	CHECK(max17050_calc_ua((uint16_t)-1000, 10000) == 156250);
+	CHECK(max17050_calc_ua(0x7fff, 10000) == -5119843);
+	CHECK(max17050_calc_ua(0x8000, 10000) == 5120000);
 
 	/* Whole gauge degrees land on the vendor's table. */
-	CHECK(max17050_decidegrees(25 * 256) == 256);
-	CHECK(max17050_decidegrees(0) == 22);
-	CHECK(max17050_decidegrees((uint16_t)(-10 * 256)) == -101);
+	CHECK(max17050_calc_decidegrees(25 * 256) == 256);
+	CHECK(max17050_calc_decidegrees(0) == 22);
+	CHECK(max17050_calc_decidegrees((uint16_t)(-10 * 256)) == -101);
 	/* In between it interpolates. */
-	CHECK(max17050_decidegrees(25 * 256 + 128) == 261);
+	CHECK(max17050_calc_decidegrees(25 * 256 + 128) == 261);
 	/* Past either end it holds the end. */
-	CHECK(max17050_decidegrees((uint16_t)(-40 * 256)) == -302);
-	CHECK(max17050_decidegrees(100 * 256) == 800);
+	CHECK(max17050_calc_decidegrees((uint16_t)(-40 * 256)) == -302);
+	CHECK(max17050_calc_decidegrees(100 * 256) == 800);
 
 	/* A fresh model: 39 % of 776 is 302; the accumulator is a sixteenth. */
-	CHECK(max17050_remcap(0x2706, 776) == 302);
-	CHECK(max17050_remcap(0x6400, 776) == 776);
-	CHECK(max17050_dqacc(776) == 48);
+	CHECK(max17050_calc_remcap(0x2706, 776) == 302);
+	CHECK(max17050_calc_remcap(0x6400, 776) == 776);
+	CHECK(max17050_calc_dqacc(776) == 48);
 
 	/* The MAX17055 by its name, its level rounded from 1 % up, a half
 	 * down as its vendor does. */
 	CHECK(max17055_is_devname(0x4000) && max17055_is_devname(0x4010));
 	CHECK(!max17055_is_devname(MAX17050_DEVNAME_ID));
-	CHECK(max17055_percent(0x0000) == 0);
-	CHECK(max17055_percent(0x00ff) == 0);
-	CHECK(max17055_percent(0x0181) == 2);
-	CHECK(max17055_percent(0x0180) == 1);
-	CHECK(max17055_percent(0x6380) == 99 && max17055_percent(0x6381) == 100);
-	CHECK(max17055_percent(0x64ff) == 100);
+	CHECK(max17055_calc_percent(0x0000) == 0);
+	CHECK(max17055_calc_percent(0x00ff) == 0);
+	CHECK(max17055_calc_percent(0x0181) == 2);
+	CHECK(max17055_calc_percent(0x0180) == 1);
+	CHECK(max17055_calc_percent(0x6380) == 99 && max17055_calc_percent(0x6381) == 100);
+	CHECK(max17055_calc_percent(0x64ff) == 100);
 
 	/* Its cold QRTables: normal above -5 C, the -10 C pair to -15 C,
 	 * the -20 C pair below, each only where the model has it. */
@@ -73,8 +73,8 @@ int main(void)
 	m.qrtbl_n20[0] = 0;
 	CHECK(max17055_cold_qrtbl(&m, -200) == NULL);
 	/* The same units: 10 mOhm, 5 uVh and 78.125 uV a count. */
-	CHECK(max17050_uah(0x034e, 10000) == 423000);
-	CHECK(max17050_mv(0xd780) == 4310);
+	CHECK(max17050_calc_uah(0x034e, 10000) == 423000);
+	CHECK(max17050_calc_mv(0xd780) == 4310);
 
 	CHECK(max17050_has_lost_model(0x0002));
 	CHECK(!max17050_has_lost_model(0x0008));
@@ -201,16 +201,16 @@ int main(void)
 
 	/* Catfish's cell asleep: at least 12 mA, at least 10 minutes, each
 	 * minute close to empty. */
-	CHECK(charge_empty_wait_ms(50, -5000, 415) == 61005000);
-	CHECK(charge_empty_wait_ms(50, -30000, 415) == 24402000);
-	CHECK(charge_empty_wait_ms(50, 30000, 415) == 24402000);
-	CHECK(charge_empty_wait_ms(4, 0, 415) == 3735000);
-	CHECK(charge_empty_wait_ms(3, -200000, 415) == 600000);
-	CHECK(charge_empty_wait_ms(2, 0, 415) == 60000);
-	CHECK(charge_empty_wait_ms(0, -100000, 415) == 60000);
-	CHECK(charge_percent_from_mv(3300) == 0);
-	CHECK(charge_percent_from_mv(3650) == 8);
-	CHECK(charge_percent_from_mv(4400) == 100);
+	CHECK(charge_calc_empty_wait_ms(50, -5000, 415) == 61005000);
+	CHECK(charge_calc_empty_wait_ms(50, -30000, 415) == 24402000);
+	CHECK(charge_calc_empty_wait_ms(50, 30000, 415) == 24402000);
+	CHECK(charge_calc_empty_wait_ms(4, 0, 415) == 3735000);
+	CHECK(charge_calc_empty_wait_ms(3, -200000, 415) == 600000);
+	CHECK(charge_calc_empty_wait_ms(2, 0, 415) == 60000);
+	CHECK(charge_calc_empty_wait_ms(0, -100000, 415) == 60000);
+	CHECK(charge_calc_percent_from_mv(3300) == 0);
+	CHECK(charge_calc_percent_from_mv(3650) == 8);
+	CHECK(charge_calc_percent_from_mv(4400) == 100);
 
 	puts(failures ? "gauge_test: FAILED" : "gauge_test: ok");
 	return failures != 0;

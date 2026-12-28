@@ -45,7 +45,7 @@ uint32_t swd_phy_set_khz(uint32_t want)
 	return khz;
 }
 
-uint32_t swd_phy_khz(void)
+uint32_t swd_phy_get_khz(void)
 {
 	return khz;
 }
@@ -116,7 +116,7 @@ const struct swd_pins *swd_phy_open(unsigned swclk, unsigned swdio)
 	gpio_config(clk, 0, 1, GPIO_PULL_NONE, DRIVE_MA);
 	writel(BIT(1), dio_io);
 	gpio_config(dio, 0, 1, GPIO_PULL_UP, DRIVE_MA);
-	dio_out = gpio_raw_config(dio);
+	dio_out = gpio_read_raw_config(dio);
 	dio_in = dio_out & ~CFG_OE;
 	loops_per_ms = 0;
 	swd_phy_set_khz(khz);

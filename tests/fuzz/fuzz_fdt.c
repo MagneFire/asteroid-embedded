@@ -20,7 +20,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 			const char *args = fdt_prop(fdt, "/chosen", "bootargs", &len);
 			char v[64];
 			if (args)
-				fdt_bootarg(args, len, "androidboot.hardware=", v, sizeof v);
+				fdt_get_bootarg(args, len, "androidboot.hardware=", v, sizeof v);
 			fdt_prop(fdt, "/", "compatible", &len);
 			fdt_prop(fdt, "/soc/i2c", "reg", &len);
 		}
@@ -34,7 +34,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 	memcpy(key, data, k);
 	key[k] = 0;
 	char out[32];
-	fdt_bootarg((const char *)data, (uint32_t)size, key, out, sizeof out);
+	fdt_get_bootarg((const char *)data, (uint32_t)size, key, out, sizeof out);
 	fdt_strlist_has((const char *)data, (uint32_t)size, key);
 	return 0;
 }

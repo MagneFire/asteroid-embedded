@@ -74,7 +74,7 @@ int emmc_part_scan(void)
 	return -1;
 }
 
-unsigned emmc_part_count(void)
+unsigned emmc_part_get_count(void)
 {
 	return 0;
 }
@@ -109,7 +109,7 @@ void uart_stats(unsigned uart, uint32_t *rx, uint32_t *tx, uint32_t *errors)
 	*rx = *tx = *errors = 0;
 }
 
-uint32_t hub_steps(void)
+uint32_t hub_get_steps(void)
 {
 	return HUB_NONE;
 }

@@ -19,7 +19,7 @@ static uint32_t rate_hz, bite_counts, bark_ms, fed_at;
 static volatile bool armed;
 static bool barked;
 
-uint32_t wdt_hz(void)
+uint32_t wdt_get_hz(void)
 {
 	return rate_hz;
 }
@@ -95,7 +95,7 @@ void wdt_guard(void)
 	count_from(COUNT_MAX);
 }
 
-uint32_t wdt_guard_ms(void)
+uint32_t wdt_get_guard_ms(void)
 {
 	return COUNT_MAX * 1000u / rate_hz;
 }

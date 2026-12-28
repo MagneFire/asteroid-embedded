@@ -28,7 +28,8 @@ struct nightstand {
 /* Whether the cable counts as attached, feeding in its state now. */
 bool nightstand_step(struct nightstand *nightstand, bool usb, uint32_t now, uint32_t delay_ms);
 /* The time until a removed cable stops counting. */
-uint32_t nightstand_next_ms(const struct nightstand *nightstand, uint32_t now, uint32_t delay_ms);
+uint32_t nightstand_get_next_ms(const struct nightstand *nightstand, uint32_t now,
+				uint32_t delay_ms);
 
 #define CHARGER_AOD_MS (5 * 60 * 1000)
 
@@ -46,7 +47,7 @@ struct charger_aod_input {
  * until the watch wakes or a cable is plugged in. UINT32_MAX is no limit. */
 void charger_aod_step(struct charger_aod *limit, const struct charger_aod_input *input,
 		      uint32_t now, uint32_t limit_ms);
-uint32_t charger_aod_next_ms(const struct charger_aod *limit, uint32_t now, uint32_t limit_ms);
+uint32_t charger_aod_get_next_ms(const struct charger_aod *limit, uint32_t now, uint32_t limit_ms);
 
 struct power_policy {
 	bool awake, sleep_request, wake_request, charger_wake, keep_awake, peeking, peek_light;
@@ -81,7 +82,7 @@ bool power_policy_aod(const struct aod_input *input);
  * hub's own display, for PEEK_MS; another peek starts it over. */
 void power_policy_peek(struct power_policy *policy, uint32_t now, bool light);
 bool power_policy_is_peeking(struct power_policy *policy, uint32_t now);
-uint32_t power_policy_peek_next_ms(const struct power_policy *policy, uint32_t now);
+uint32_t power_policy_peek_get_next_ms(const struct power_policy *policy, uint32_t now);
 
 bool power_policy_low_battery(bool *warned, uint32_t percent, bool charging);
 
@@ -113,8 +114,8 @@ struct touch_input {
  * then kept from the UI until it lifts. */
 enum touch_use power_policy_touch(bool *wake_touch, const struct touch_input *input);
 /* Awake, the time until the screen goes off with no more activity. */
-uint32_t power_policy_awake_next_ms(const struct power_policy *policy, bool have_display,
-				    uint32_t now);
+uint32_t power_policy_awake_get_next_ms(const struct power_policy *policy, bool have_display,
+					uint32_t now);
 /* After waking: when the screen goes off again counts from `now`. */
 void power_policy_woke(struct power_policy *policy, uint32_t now);
 
@@ -157,5 +158,5 @@ struct key_input {
 enum key_action power_policy_key(struct key_state *state, const struct key_input *input,
 				 uint32_t now);
 /* Time until the next sample while the key is tracked down. */
-uint32_t power_policy_key_next_ms(const struct key_state *state);
+uint32_t power_policy_key_get_next_ms(const struct key_state *state);
 #endif

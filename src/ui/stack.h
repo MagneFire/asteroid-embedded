@@ -11,9 +11,9 @@
  * threshold drags the screens along (the press is cancelled so no
  * click fires), except vertical drags on a screen that scrolls (the
  * notifications, Today and the apps), and
- * letting go slides to the nearest screen over 100 ms. stack_dim is
+ * letting go slides to the nearest screen over 100 ms. stack_get_dim is
  * how much to darken the background, in proportion to how far the
- * watchface is off centre, and stack_launcher how far the launcher is
+ * watchface is off centre, and stack_get_launcher how far the launcher is
  * in, for the mesh to take on its colours. stack_touch routes
  * everything else to the panel on screen, or to the overlay while it
  * is up (a swipe there closes the notification); stack_update
@@ -54,14 +54,14 @@ void stack_set_pending(bool has_pending);
 void stack_indicators_cpu(uint32_t *buf, uint32_t stride, int dx, int dy);
 /* The edges with an indicator on screen (left, right, top, bottom as
  * bits 0-3) and whether notifications are waiting. */
-unsigned stack_edges(void);
+unsigned stack_get_edges(void);
 bool stack_is_waiting(void);
-unsigned stack_screen(void);
+unsigned stack_get_screen(void);
 /* What is on show: the open app, or else the screen. */
-unsigned stack_panel(void);
+unsigned stack_get_panel(void);
 /* The strip's page on show, and with count how many there are, 0 while
  * no page is up, and the one a drag would turn to, -1 for none. */
-unsigned stack_page(unsigned *count, int *next);
+unsigned stack_get_page(unsigned *count, int *next);
 /* The strip of app pages, where the build has one, opening them with
  * open. */
 void stack_set_pages(void (*open)(int app));
@@ -69,8 +69,8 @@ bool stack_is_moving(void);
 bool stack_is_app_still(void);
 bool stack_is_animating(uint32_t now_ms);
 void stack_offset(int *x, int *y);
-float stack_dim(void);
-float stack_launcher(void);
+float stack_get_dim(void);
+float stack_get_launcher(void);
 bool stack_is_overlay_frozen(void);
 void stack_damage(unsigned panel, uint32_t x, uint32_t y, uint32_t w, uint32_t h);
 struct paint_bounds;

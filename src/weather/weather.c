@@ -56,7 +56,7 @@ const struct weather *weather_get(void)
 	return &state;
 }
 
-uint32_t weather_serial(void)
+uint32_t weather_get_serial(void)
 {
 	return serial;
 }

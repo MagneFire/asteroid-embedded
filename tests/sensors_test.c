@@ -27,7 +27,7 @@ static uint32_t now;
 static int tilt_setting;
 static struct device_state ws = { .awake = true, .screen = DEVICE_SCREEN_ON };
 
-struct device_state device_state(void)
+struct device_state device_get_state(void)
 {
 	return ws;
 }
@@ -55,7 +55,7 @@ void hrlog_add(const uint32_t *t, const uint8_t *bpm, unsigned n)
 	log_added += n;
 }
 
-uint32_t hrlog_last(void)
+uint32_t hrlog_get_last(void)
 {
 	return 0;
 }
@@ -123,7 +123,7 @@ static const struct hub_driver sensor_hub = {
 	.tilt_set_enabled = fake_tilt_set_enabled,
 	.accel_set_enabled = fake_accel_set_enabled,
 	.heart_rate_set_enabled = fake_heart_rate_set_enabled,
-	.heart_rate = fake_heart_rate,
+	.get_heart_rate = fake_heart_rate,
 	.device_changed = fake_device_changed,
 };
 
@@ -189,7 +189,7 @@ static void service(void)
 static void passive(void)
 {
 	static const struct hub_driver passive_hub = {
-		.heart_rate = fake_heart_rate,
+		.get_heart_rate = fake_heart_rate,
 		.heart_rate_set_enabled = fake_heart_rate_set_enabled,
 		.passive_set_enabled = fake_passive_set_enabled,
 		.take_passive = fake_passive,
@@ -328,23 +328,23 @@ static void swipe(void)
 						    .lend = fake_touch_lend };
 	struct touch event;
 	test_board.touch = &driver;
-	CHECK(touch_init() && !touch_poll(&event) && touch_next_ms() == UINT32_MAX);
+	CHECK(touch_init() && !touch_poll(&event) && touch_get_next_ms() == UINT32_MAX);
 
 	touch_waiting = true;
 	touch_inject(10, 20, 30, 40, 100);
-	CHECK(touch_next_ms() == 1);
+	CHECK(touch_get_next_ms() == 1);
 	CHECK(touch_poll(&event) && event.event == TOUCH_PALM);
 	CHECK(touch_poll(&event) && event.event == TOUCH_DOWN && event.x == 10 && event.y == 20);
 	CHECK(!touch_poll(&event));
 	now += 100;
 	CHECK(touch_poll(&event) && event.event == TOUCH_UP && event.x == 30 && event.y == 40);
-	CHECK(!touch_poll(&event) && touch_next_ms() == UINT32_MAX);
+	CHECK(!touch_poll(&event) && touch_get_next_ms() == UINT32_MAX);
 
 	touch_inject(10, 20, 30, 40, 100);
 	touch_lend(true);
 	CHECK(touch_lent && !touch_poll(&event));
 	touch_inject(10, 20, 30, 40, 100);
-	CHECK(!touch_poll(&event) && touch_next_ms() == UINT32_MAX);
+	CHECK(!touch_poll(&event) && touch_get_next_ms() == UINT32_MAX);
 	touch_lend(false);
 	touch_inject(10, 20, 30, 40, 100);
 	CHECK(!touch_lent && touch_poll(&event) && event.event == TOUCH_DOWN);

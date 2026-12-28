@@ -20,9 +20,9 @@ void companion_init(void);
 void companion_pass(void);
 /* The link alone, also from the display's waits. */
 void companion_poll(void);
-uint32_t companion_next_ms(void);
+uint32_t companion_get_next_ms(void);
 /* How long until a long flash write may go, 0 when it may now. */
-uint32_t companion_store_wait_ms(void);
+uint32_t companion_get_store_wait_ms(void);
 /* No transfer under way, so the core may sleep deeply. */
 bool companion_is_resting(void);
 /* Before a reset: the mode and the zone go to the store without the

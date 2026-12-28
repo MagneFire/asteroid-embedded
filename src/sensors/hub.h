@@ -12,7 +12,7 @@ void hub_poll(void);
 int hub_send(const uint8_t *data, unsigned len);
 #define HUB_NONE 0xffffffffu
 void hub_set_time(void);
-uint32_t hub_steps(void);
+uint32_t hub_get_steps(void);
 
 /* What the hub makes of the steps, where it measures that itself from
  * the wearer's profile: distance in m and kcal since boot. */
@@ -22,17 +22,17 @@ struct hub_profile {
 };
 
 bool hub_has_activity(void);
-bool hub_activity(uint32_t counts[2]);
+bool hub_get_activity(uint32_t counts[2]);
 /* The heart rate the hub logs by itself, where it does: on or off, and
  * the readings it took since the last call, oldest first. */
 bool hub_has_passive(void);
-uint32_t hub_steps_today(void);
+uint32_t hub_get_steps_today(void);
 void hub_sync_steps_today(uint32_t steps);
 void hub_flush_steps(void);
 /* Whether steps can be missing until hub_flush_steps is answered. */
 bool hub_is_holding_steps(void);
-/* How many of hub_steps were held back, their time is not known. */
-uint32_t hub_late_steps(void);
+/* How many of hub_get_steps were held back, their time is not known. */
+uint32_t hub_get_late_steps(void);
 bool hub_has_timepiece(void);
 bool hub_has_screen(void);
 bool hub_show_timepiece(void);
@@ -46,26 +46,26 @@ unsigned hub_take_passive(uint32_t *times, uint8_t *bpm, unsigned max)
 	__attribute__((warn_unused_result));
 void hub_profile(const struct hub_profile *profile);
 bool hub_has_heart_rate(void);
-uint32_t hub_heart_rate(uint8_t *status, unsigned *readings);
+uint32_t hub_get_heart_rate(uint8_t *status, unsigned *readings);
 bool hub_take_tilt(void) __attribute__((warn_unused_result));
 /* The tilts hub_take_tilt has returned so far, for another reader. */
-uint32_t hub_tilts(void);
+uint32_t hub_get_tilts(void);
 bool hub_has_tilt_while_awake(void);
 bool hub_has_accel(void);
 bool hub_has_accel_asleep(void);
 bool hub_take_accel(int16_t accel[3]) __attribute__((warn_unused_result));
 /* Whether the hub's own sensor finds the watch worn: 1 on the wrist, 0
  * off it, -1 without such a sensor or a reading yet. */
-int hub_on_wrist(void);
+int hub_get_on_wrist(void);
 /* Whether the heart rate sensor, while on, finds skin under it: 1 it
  * does, 0 it does not, -1 when it cannot tell. */
-int hub_heart_contact(void);
+int hub_get_heart_contact(void);
 /* The Compass app's sensors, on a hub with a magnetometer: on, the
  * heading in degrees clockwise from north (0-360) and, as the result,
  * the field's accuracy (0-3), -1 while there is none. */
 bool hub_has_compass(void);
 void hub_compass_set_enabled(bool enabled);
-int hub_heading(float *degrees);
+int hub_get_heading(float *degrees);
 
 /* Degrees, m/s and m. */
 struct hub_fix {

@@ -49,13 +49,13 @@ static struct handpose sixty(uint32_t s)
 				  (uint8_t)(s / 60 % 60 * 3 + s % 60 / 20) };
 }
 
-struct handpose handpose_stopwatch(uint32_t ms)
+struct handpose handpose_calc_stopwatch(uint32_t ms)
 {
 	return sixty(ms / 1000);
 }
 
 /* Seconds left rounded up, as the timer's digits count them. */
-struct handpose handpose_timer(uint32_t left_ms, uint32_t set_ms)
+struct handpose handpose_calc_timer(uint32_t left_ms, uint32_t set_ms)
 {
 	uint32_t s = left_ms / 1000 + (left_ms % 1000 != 0);
 	struct handpose p = sixty(s);
@@ -65,7 +65,7 @@ struct handpose handpose_timer(uint32_t left_ms, uint32_t set_ms)
 	return p;
 }
 
-struct handpose handpose_want(const struct handpose_view *v, struct handpose cur)
+struct handpose handpose_calc_wanted(const struct handpose_view *v, struct handpose cur)
 {
 	if (!v->awake)
 		return (struct handpose){ .owner = HANDS_TIME };
@@ -77,9 +77,9 @@ struct handpose handpose_want(const struct handpose_view *v, struct handpose cur
 	if (v->panel == UI_PANEL_FACE)
 		return (struct handpose){ .owner = HANDS_TIME };
 	if (v->panel == UI_PANEL_APP && v->app == UI_APP_STOPWATCH)
-		return handpose_stopwatch(v->stopwatch_ms);
+		return handpose_calc_stopwatch(v->stopwatch_ms);
 	if (v->panel == UI_PANEL_APP && v->app == UI_APP_TIMER)
-		return handpose_timer(v->timer_ms, v->timer_set_ms);
+		return handpose_calc_timer(v->timer_ms, v->timer_set_ms);
 	if (v->panel == UI_PANEL_APP)
 		return poses[v->app >= 0 && (unsigned)v->app < sizeof app_pose ? app_pose[v->app] :
 										 LINE];
@@ -110,7 +110,7 @@ bool handpose_step(struct handpose_state *s, struct handpose want, uint32_t now)
 	return true;
 }
 
-uint32_t handpose_next_ms(const struct handpose_state *s, uint32_t now)
+uint32_t handpose_get_next_ms(const struct handpose_state *s, uint32_t now)
 {
 	if (!s->waiting)
 		return UINT32_MAX;

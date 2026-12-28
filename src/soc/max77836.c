@@ -62,7 +62,7 @@ int max77836_update(uint8_t addr, uint8_t reg, uint8_t mask, uint8_t v)
 	return ret;
 }
 
-uint32_t max77836_errors(void)
+uint32_t max77836_get_errors(void)
 {
 	return errors;
 }

@@ -275,7 +275,7 @@ static void lsm6ds3_status(say_fn say)
 const struct hub_driver hub_lsm6ds3 = {
 	.init = lsm6ds3_init,
 	.poll = lsm6ds3_poll,
-	.steps = lsm6ds3_steps,
+	.get_steps = lsm6ds3_steps,
 	.take_tilt = lsm6ds3_tilted,
 	.tilt_set_enabled = lsm6ds3_tilt_set_enabled,
 	.can_power_collapse = lsm6ds3_can_power_collapse,
@@ -283,7 +283,7 @@ const struct hub_driver hub_lsm6ds3 = {
 	.take_accel = lsm6ds3_accel,
 	.status = lsm6ds3_status,
 	.heart_rate_set_enabled = pah8011_set_enabled,
-	.heart_rate = pah8011_rate,
-	.heart_contact = pah8011_contact,
+	.get_heart_rate = pah8011_get_rate,
+	.get_heart_contact = pah8011_get_contact,
 	.has_heart_rate = pah8011_is_present,
 };

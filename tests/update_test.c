@@ -62,7 +62,7 @@ bool batt_has_cable(void)
 	return cable;
 }
 
-uint32_t batt_percent(void)
+uint32_t batt_get_percent(void)
 {
 	return percent;
 }
@@ -161,7 +161,7 @@ void emmc_host_high_speed(void)
 {
 }
 
-unsigned emmc_host_max_width(void)
+unsigned emmc_host_get_max_width(void)
 {
 	return 8;
 }

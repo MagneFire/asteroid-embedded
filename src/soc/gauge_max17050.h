@@ -8,12 +8,12 @@
 bool max17050_probe(void);
 void max17050_update(void);
 void max17050_host_temp(int decidegrees);
-uint32_t max17050_soc(void);
-uint32_t max17050_cell_mv(void);
-int32_t max17050_cell_ua(void);
-int32_t max17050_cell_avg_ua(void);
-uint16_t max17050_last_status(void);
-unsigned max17050_errors(void);
+uint32_t max17050_get_soc(void);
+uint32_t max17050_read_cell_mv(void);
+int32_t max17050_read_cell_ua(void);
+int32_t max17050_read_cell_avg_ua(void);
+uint16_t max17050_get_last_status(void);
+unsigned max17050_get_errors(void);
 void max17050_charge_log(bool asleep);
 bool gauge_model_load(void);
 #endif

@@ -64,7 +64,7 @@ void gpio_set(unsigned n, unsigned v)
 
 /* Output enable (bit 0, set for an output), the output latch (1) and
  * the level at the pin (2). */
-uint32_t gpio_raw_config(unsigned n)
+uint32_t gpio_read_raw_config(unsigned n)
 {
 	if (n >= GPIO_COUNT)
 		return 0;

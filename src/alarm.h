@@ -10,11 +10,11 @@ struct alarm {
 	bool on;
 };
 
-unsigned alarm_count(void);
+unsigned alarm_get_count(void);
 const struct alarm *alarm_get(unsigned i);
 bool alarm_set(unsigned i, const struct alarm *alarm);
 void alarm_delete(unsigned i);
 bool alarm_check(uint32_t rtc);
 void alarm_snooze(uint32_t rtc);
-uint32_t alarm_next_s(uint32_t rtc);
+uint32_t alarm_get_next_s(uint32_t rtc);
 #endif

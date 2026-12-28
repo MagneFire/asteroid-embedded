@@ -56,7 +56,7 @@ void sched_after(struct sched_task *t, uint32_t now, uint32_t ms)
 	sched_at(t, now + (ms > MAX_AHEAD_MS ? MAX_AHEAD_MS : ms));
 }
 
-uint32_t sched_left_ms(const struct sched_task *t, uint32_t now)
+uint32_t sched_get_left_ms(const struct sched_task *t, uint32_t now)
 {
 	int32_t left = (int32_t)(t->due_ms - now);
 	return t->armed && left > 0 ? (uint32_t)left : 0;
@@ -103,7 +103,7 @@ unsigned sched_run(uint32_t now)
 
 static const char *next_name;
 
-uint32_t sched_next_ms(uint32_t now)
+uint32_t sched_get_next_ms(uint32_t now)
 {
 	next_name = "events";
 	if (sched_has_pending())
@@ -124,7 +124,7 @@ uint32_t sched_next_ms(uint32_t now)
 	return next;
 }
 
-const char *sched_next_name(void)
+const char *sched_get_next_name(void)
 {
 	return next_name;
 }
@@ -139,7 +139,7 @@ bool sched_has_pending(void)
 	return events_pending() || __atomic_load_n(&irq_work, __ATOMIC_SEQ_CST);
 }
 
-const struct sched_task *sched_late(uint32_t now, uint32_t limit_ms)
+const struct sched_task *sched_find_late(uint32_t now, uint32_t limit_ms)
 {
 	for (unsigned i = 0; i < count; i++) {
 		const struct sched_task *t = tasks[i];

@@ -111,7 +111,7 @@ void events_note(const char *what)
 	failed = false;
 }
 
-const char *events_text(void)
+const char *events_get_text(void)
 {
 	return loaded ? history : "";
 }
@@ -122,12 +122,12 @@ void events_flush(void)
 		unsaved = !store();
 }
 
-uint32_t events_next_ms(uint32_t now)
+uint32_t events_get_next_ms(uint32_t now)
 {
 	if (!loaded || !unsaved)
 		return UINT32_MAX;
 	uint32_t sample = ms_left(sample_t, SAMPLE_MS, now);
-	uint32_t wait = failed ? ms_left(failed_t, SAVE_RETRY_MS, now) : store_quiet_wait_ms();
+	uint32_t wait = failed ? ms_left(failed_t, SAVE_RETRY_MS, now) : store_get_quiet_wait_ms();
 	return sample > wait ? sample : wait;
 }
 
@@ -166,7 +166,8 @@ void events_poll(uint32_t now)
 		cable = batt_has_cable();
 		usb = batt_is_on_usb();
 		char what[300];
-		snprintf(what, sizeof what, "boot cable %d usb %d, %s%s", cable, usb, boot_reason(),
+		snprintf(what, sizeof what, "boot cable %d usb %d, %s%s", cable, usb,
+			 boot_get_reason(),
 			 log_is_ring_lost() ? ", no log from the previous boot" : "");
 		note(what, now);
 		sample_t = now;

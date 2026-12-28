@@ -13,7 +13,7 @@ struct weather {
 
 void weather_write(uint16_t chr, const uint8_t *data, unsigned len);
 const struct weather *weather_get(void);
-uint32_t weather_serial(void);
+uint32_t weather_get_serial(void);
 void weather_load(void);
 void weather_poll(void);
 #endif

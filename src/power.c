@@ -67,7 +67,7 @@ static void state_set(struct device_state s)
 		batt_set_asleep(!s.awake);
 }
 
-struct device_state device_state(void)
+struct device_state device_get_state(void)
 {
 	return device;
 }
@@ -190,7 +190,7 @@ bool power_is_nightstand(void)
 	return setting_get(SETTING_NIGHTSTAND) && stand_attached;
 }
 
-enum off_wrist_state power_off_wrist_state(void)
+enum off_wrist_state power_off_wrist_get_state(void)
 {
 	return wrist_forced != OFF_WRIST_AUTO ? wrist_forced : wrist.state;
 }
@@ -217,7 +217,7 @@ static const char *wrist_cause(void)
 
 static void wrist_log(const char *cause)
 {
-	enum off_wrist_state now = power_off_wrist_state();
+	enum off_wrist_state now = power_off_wrist_get_state();
 	if (now == wrist_logged)
 		return;
 	if (now == OFF_WRIST_ACTIVE)
@@ -320,7 +320,7 @@ static enum off_wrist_state wrist_step(uint32_t now)
 		hub_flush_steps();
 	const char *held = wrist_held();
 	wrist_log(unplugged ? "unplugged" : held ? held : "worn");
-	return power_off_wrist_state();
+	return power_off_wrist_get_state();
 }
 
 enum off_wrist_state power_off_wrist_step(uint32_t now)
@@ -331,19 +331,19 @@ enum off_wrist_state power_off_wrist_step(uint32_t now)
 	return s.wrist;
 }
 
-uint32_t power_off_wrist_next_ms(uint32_t now)
+uint32_t power_off_wrist_get_next_ms(uint32_t now)
 {
 	if (wrist_forced != OFF_WRIST_AUTO)
 		return UINT32_MAX;
 	const struct off_wrist_input input = wrist_input();
-	return off_wrist_next_ms(&wrist, &input, now);
+	return off_wrist_get_next_ms(&wrist, &input, now);
 }
 
 void power_off_wrist_status(say_fn say)
 {
 	static const char *const names[] = { "active", "idle", "deep" };
 	uint32_t now = time_ms();
-	enum off_wrist_state st = power_off_wrist_state();
+	enum off_wrist_state st = power_off_wrist_get_state();
 	bool off = st != OFF_WRIST_ACTIVE;
 	const char *why = off ? wrist_cause() : wrist_held();
 	say("off-wrist: %s%s%s%s, still %lu s (idle after %lu s, deep after %lu s)\n", names[st],
@@ -390,7 +390,7 @@ static bool aod_wanted(bool nightstand)
 		.nightstand = nightstand,
 		.nightstand_aod = setting_get(SETTING_NIGHTSTAND_AOD) && !charger_aod.expired,
 		.aod = setting_get(SETTING_AOD),
-		.suppressed = power_off_wrist_state() >= OFF_WRIST_IDLE || cinema,
+		.suppressed = power_off_wrist_get_state() >= OFF_WRIST_IDLE || cinema,
 	});
 }
 
@@ -434,8 +434,8 @@ void power_light(uint32_t now, bool hold)
  * read or the fade's next step. */
 static uint32_t awake_next_ms(uint32_t now)
 {
-	uint32_t next = power_policy_awake_next_ms(&policy, have_display, now),
-		 light = brightness_next_ms(now);
+	uint32_t next = power_policy_awake_get_next_ms(&policy, have_display, now),
+		 light = brightness_get_next_ms(now);
 	return light < next ? light : next;
 }
 
@@ -469,7 +469,7 @@ static void ambient_draw(void)
 	civil_from_epoch(rtc, &c);
 	ambient_minute = rtc / 60;
 	ui_set_clock(c.hour, c.minute, c.second, c.weekday, c.day, c.month, c.year, rtc);
-	ui_set_battery(batt_percent(), batt_is_charging());
+	ui_set_battery(batt_get_percent(), batt_is_charging());
 	bool nightstand = power_is_nightstand();
 	ui_set_face(&(const struct ui_face){ .watchface = setting_get(SETTING_WATCHFACE),
 					     .nightstand_setting = setting_get(SETTING_NIGHTSTAND),
@@ -487,7 +487,7 @@ static void ambient_draw(void)
 	int ix = m ? burn_in_shift(&seed, FIN_PX) + FIN_PX : 0,
 	    iy = m ? burn_in_shift(&seed, 2 * FIN_PX) : 0;
 #if UI_LAYER_SIZE
-	uint32_t x, y, w, h, *buf = display_backbuffer();
+	uint32_t x, y, w, h, *buf = display_get_backbuffer();
 	static const unsigned panels[] = { UI_PANEL_FACE, UI_PANEL_OVERLAY };
 	for (unsigned i = 0; i < ARRAY_SIZE(panels); i++) {
 		unsigned p = panels[i];
@@ -551,7 +551,7 @@ static void light_fill(void)
 {
 	struct tilt_light lit = brightness_peek_tilt_light();
 	uint32_t px = lit.red ? (uint32_t)lit.pixel << 16 : lit.pixel * 0x010101u,
-		 *buf = display_backbuffer();
+		 *buf = display_get_backbuffer();
 	for (uint32_t i = 0, n = fb.stride * fb.height; i < n; i++)
 		buf[i] = px;
 	display_flip();
@@ -561,7 +561,7 @@ static void light_fill(void)
  * the next wake would show at the normal brightness. */
 static void lit_clear(void)
 {
-	memset(display_backbuffer(), 0, fb.stride * fb.height * 4);
+	memset(display_get_backbuffer(), 0, fb.stride * fb.height * 4);
 	display_flip();
 	power_set_brightness();
 	lit_shown = false;
@@ -622,21 +622,21 @@ static void screen_set(enum screen_state to)
  * on the charger for an OLED panel, and off the charger the end
  * of the nightstand delay is one if the normal setting differs from
  * what is on screen. */
-uint32_t power_next_ms(void)
+uint32_t power_get_next_ms(void)
 {
 	if (policy.awake)
 		return UINT32_MAX;
-	uint32_t now = time_ms(), next = power_policy_peek_next_ms(&policy, now),
-		 lux = brightness_next_ms(now);
+	uint32_t now = time_ms(), next = power_policy_peek_get_next_ms(&policy, now),
+		 lux = brightness_get_next_ms(now);
 	if (lux < next)
 		next = lux;
 	if ((screen == SCREEN_AMBIENT) != (have_ui && aod_wanted(false)) && !batt_has_cable()) {
-		uint32_t stand_next = nightstand_next_ms(&stand, now, nightstand_delay_ms());
+		uint32_t stand_next = nightstand_get_next_ms(&stand, now, nightstand_delay_ms());
 		if (stand_next < next)
 			next = stand_next;
 	}
 	if (screen == SCREEN_AMBIENT) {
-		uint32_t limit_next = charger_aod_next_ms(&charger_aod, now, charger_aod_ms());
+		uint32_t limit_next = charger_aod_get_next_ms(&charger_aod, now, charger_aod_ms());
 		if (limit_next < next)
 			next = limit_next;
 	}
@@ -762,7 +762,7 @@ enum power_change power_update(uint32_t *now_p)
 }
 
 /* Asleep (or without a display), wait for the next thing to do: the
- * next tick while anything is pending, else as long as app_next_ms and
+ * next tick while anything is pending, else as long as app_get_next_ms and
  * the Bluetooth and sensor hub links allow, with the cluster parked
  * when they can sleep too. */
 /* Asleep, what ended each wait: the deadline that was due, or the
@@ -860,7 +860,7 @@ void power_idle(uint32_t app_next_ms, const char *why, bool precise)
 	if (usb_is_connected())
 		why = "usb tick";
 	if (!policy.awake && !usb_is_connected()) {
-		uint32_t bt = bt_idle_ms(), lpm = bt_lpm_next_ms();
+		uint32_t bt = bt_get_idle_ms(), lpm = bt_lpm_get_next_ms();
 		next = app_next_ms;
 		if (bt < next) {
 			next = bt;
@@ -884,7 +884,7 @@ void power_idle(uint32_t app_next_ms, const char *why, bool precise)
 		next = 50;
 		why = "hub busy";
 	}
-	uint32_t lux = policy.awake ? UINT32_MAX : brightness_next_ms(time_ms()),
+	uint32_t lux = policy.awake ? UINT32_MAX : brightness_get_next_ms(time_ms()),
 		 hub = hub_screen_next_ms(time_ms());
 	if (lux < next) {
 		next = lux;
@@ -953,7 +953,7 @@ bool power_is_ambient(void)
 	return !policy.awake && screen == SCREEN_AMBIENT;
 }
 
-int32_t power_tilt_light_seen(struct tilt_light *b)
+int32_t power_peek_tilt_light(struct tilt_light *b)
 {
 	return brightness_peek_seen(b);
 }
@@ -970,8 +970,8 @@ void power_rest(uint32_t next)
 {
 	if (!policy.awake || usb_is_busy() || sched_has_pending() || console_is_hurried())
 		return;
-	uint32_t now = time_ms(), mine = awake_next_ms(now), bt = bt_idle_ms(),
-		 lpm = bt_lpm_next_ms();
+	uint32_t now = time_ms(), mine = awake_next_ms(now), bt = bt_get_idle_ms(),
+		 lpm = bt_lpm_get_next_ms();
 	if (mine < next)
 		next = mine;
 	if (bt < next)

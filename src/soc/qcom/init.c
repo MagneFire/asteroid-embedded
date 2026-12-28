@@ -36,7 +36,7 @@ void soc_board_init(void)
 		rpm_sleep_votes();
 		rpm_unused_rails_off();
 	}
-	log_printf("spmi arbiter %08lx, %s, scm %d\n", spmi_version(), boot_reason(), scm);
+	log_printf("spmi arbiter %08lx, %s, scm %d\n", spmi_get_version(), boot_get_reason(), scm);
 	if (board->crash_to_fastboot)
 		reboot_reason_fastboot();
 	for (unsigned i = 0; i < sizeof board->gpios_low && board->gpios_low[i]; i++) {

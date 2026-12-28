@@ -23,7 +23,7 @@ static const struct board host_board = { .name = "host", .compatible = "host" };
 const struct board *board = &host_board;
 const char *board_detected_by = "test";
 
-const char *boot_args(void)
+const char *boot_get_args(void)
 {
 	return NULL;
 }
@@ -56,7 +56,7 @@ uint32_t timer_ticks(void)
 	return 42;
 }
 
-uint32_t display_frames(void)
+uint32_t display_get_frames(void)
 {
 	return 7;
 }
@@ -91,12 +91,12 @@ void display_wake(void)
 	stub_asleep = false;
 }
 
-uint32_t batt_mv(void)
+uint32_t batt_read_mv(void)
 {
 	return 3900;
 }
 
-const char *batt_status(void)
+const char *batt_read_status(void)
 {
 	return "discharging";
 }
@@ -150,7 +150,7 @@ void pmic_write(uint32_t addr, uint8_t val)
 {
 }
 
-int pmic_vadc_raw(uint8_t chan, uint8_t settle)
+int pmic_measure_vadc_raw(uint8_t chan, uint8_t settle)
 {
 	return 0;
 }
@@ -212,7 +212,7 @@ unsigned gpio_get(unsigned n)
 	return 0;
 }
 
-uint32_t gpio_raw_config(unsigned n)
+uint32_t gpio_read_raw_config(unsigned n)
 {
 	return 0;
 }
@@ -369,7 +369,7 @@ void power_set_charger_aod_ms(uint32_t limit_ms)
 	(void)limit_ms;
 }
 
-int32_t power_tilt_light_seen(struct tilt_light *b)
+int32_t power_peek_tilt_light(struct tilt_light *b)
 {
 	*b = (struct tilt_light){ 0 };
 	return -1;
@@ -413,7 +413,7 @@ void setting_set(enum setting s, int v)
 	stub_settings[s] = v;
 }
 
-const char *setting_name(enum setting s)
+const char *setting_get_name(enum setting s)
 {
 	return "x";
 }
@@ -454,7 +454,7 @@ void hub_compass_set_enabled(bool enabled)
 {
 }
 
-int hub_heading(float *degrees)
+int hub_get_heading(float *degrees)
 {
 	return -1;
 }
@@ -575,7 +575,7 @@ void bt_host_adv(uint16_t min_ms, uint16_t max_ms)
 {
 }
 
-void bt_host_status(struct bt_status *s)
+void bt_host_get_status(struct bt_status *s)
 {
 	memset(s, 0, sizeof *s);
 	s->store = "none";
@@ -624,7 +624,7 @@ __attribute__((weak)) void ui_app_peek_end(bool back)
 {
 }
 
-__attribute__((weak)) int ui_app_depth(void)
+__attribute__((weak)) int ui_get_app_depth(void)
 {
 	return 0;
 }
@@ -638,12 +638,12 @@ __attribute__((weak)) bool ui_has_panel(unsigned panel)
 	return true;
 }
 
-__attribute__((weak)) unsigned ui_launcher_edges(void)
+__attribute__((weak)) unsigned ui_get_launcher_edges(void)
 {
 	return 0;
 }
 
-__attribute__((weak)) unsigned ui_notes_edges(void)
+__attribute__((weak)) unsigned ui_get_notes_edges(void)
 {
 	return 0;
 }
@@ -652,12 +652,12 @@ __attribute__((weak)) void ui_set_app(int app)
 {
 }
 
-__attribute__((weak)) int ui_app_open(void)
+__attribute__((weak)) int ui_get_open_app(void)
 {
 	return -1;
 }
 
-__attribute__((weak)) int ui_page(unsigned i, bool *sideways)
+__attribute__((weak)) int ui_get_page(unsigned i, bool *sideways)
 {
 	return -1;
 }
@@ -739,7 +739,7 @@ void log_grep(const char *pat, unsigned lines, void (*out)(const char *s, size_t
 
 static const char stub_log[] = "line one\nline two\nline three\n";
 
-uint32_t log_end(void)
+uint32_t log_get_end(void)
 {
 	return sizeof stub_log - 1;
 }
@@ -769,7 +769,7 @@ int emmc_init(bool fast)
 	return -1;
 }
 
-const struct emmc_info *emmc_card(void)
+const struct emmc_info *emmc_get_card(void)
 {
 	return &stub_emmc;
 }
@@ -784,7 +784,7 @@ int emmc_part_scan(void)
 	return -1;
 }
 
-unsigned emmc_part_count(void)
+unsigned emmc_part_get_count(void)
 {
 	return 0;
 }
@@ -804,17 +804,17 @@ int storage_mount(void)
 	return -1;
 }
 
-struct ext4 *storage_userdata(void)
+struct ext4 *storage_get_userdata(void)
 {
 	return NULL;
 }
 
-struct ext4 *storage_rootfs(void)
+struct ext4 *storage_get_rootfs(void)
 {
 	return NULL;
 }
 
-const char *storage_rootfs_where(void)
+const char *storage_get_rootfs_where(void)
 {
 	return "not mounted";
 }
@@ -849,7 +849,7 @@ int store_open(void)
 	return -1;
 }
 
-const struct store_info *store_info(void)
+const struct store_info *store_get_info(void)
 {
 	return &stub_store;
 }
@@ -884,7 +884,7 @@ int kv_each(kv_each_fn fn, void *ctx)
 	return -1;
 }
 
-uint32_t kv_seq(void)
+uint32_t kv_get_seq(void)
 {
 	return 0;
 }
@@ -922,7 +922,7 @@ void frame_bands(int mode)
 {
 }
 
-int frame_bands_now(void)
+int frame_get_bands(void)
 {
 	return 0;
 }

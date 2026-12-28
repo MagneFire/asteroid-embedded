@@ -20,12 +20,12 @@ static char reason[72] = "no boot reason";
 static char args_line[120];
 static bool panel_lit;
 
-const char *boot_reason(void)
+const char *boot_get_reason(void)
 {
 	return reason;
 }
 
-const char *boot_args(void)
+const char *boot_get_args(void)
 {
 	return args_line[0] ? args_line : NULL;
 }
@@ -47,16 +47,16 @@ static void read_bootargs(const char *args, uint32_t len)
 	char v[24], why[20], startup[12], warm[12];
 	unsigned n = 0;
 	for (unsigned i = 0; i < ARRAY_SIZE(logged_args) && n < sizeof args_line; i++)
-		if (fdt_bootarg(args, len, logged_args[i].key, v, sizeof v))
+		if (fdt_get_bootarg(args, len, logged_args[i].key, v, sizeof v))
 			n += (unsigned)snprintf(args_line + n, sizeof args_line - n, " %s=%s",
 						logged_args[i].label, v);
 	if (!n)
 		snprintf(args_line, sizeof args_line, " none known");
-	fdt_bootarg(args, len, "lcd_panel=", v, sizeof v);
+	fdt_get_bootarg(args, len, "lcd_panel=", v, sizeof v);
 	panel_lit = !strcmp(v, PANEL);
-	fdt_bootarg(args, len, "bootreason=", why, sizeof why);
-	fdt_bootarg(args, len, "startup=", startup, sizeof startup);
-	fdt_bootarg(args, len, "warmboot=", warm, sizeof warm);
+	fdt_get_bootarg(args, len, "bootreason=", why, sizeof why);
+	fdt_get_bootarg(args, len, "startup=", startup, sizeof startup);
+	fdt_get_bootarg(args, len, "warmboot=", warm, sizeof warm);
 	snprintf(reason, sizeof reason, "%s, startup %s, warmboot %s", why[0] ? why : "?",
 		 startup[0] ? startup : "?", warm[0] ? warm : "?");
 }

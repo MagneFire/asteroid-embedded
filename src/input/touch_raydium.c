@@ -432,5 +432,5 @@ const struct touch_driver touch_raydium = {
 	.stats = raydium_stats,
 	.suspend = raydium_suspend,
 	.resume = raydium_resume,
-	.next_ms = raydium_next_ms,
+	.get_next_ms = raydium_next_ms,
 };

@@ -72,8 +72,8 @@ bool sony_ta_read_bt_addr(uint8_t addr[6])
 {
 	uint32_t first, count;
 	int ret;
-	if ((!emmc_card()->ready && (ret = emmc_init(true))) ||
-	    (!emmc_part_count() && (ret = emmc_part_scan())) ||
+	if ((!emmc_get_card()->ready && (ret = emmc_init(true))) ||
+	    (!emmc_part_get_count() && (ret = emmc_part_scan())) ||
 	    (ret = emmc_part_find("ta", &first, &count))) {
 		log_printf("ta: no partition (%d)\n", ret);
 		return false;

@@ -45,7 +45,7 @@ static void rate(unsigned bpm)
 		if (!hr_add(clip(v)))
 			continue;
 		uint8_t q;
-		unsigned got = hr_bpm(&q);
+		unsigned got = hr_get_bpm(&q);
 		unsigned err = got > bpm ? got - bpm : bpm - got;
 		if (err > worst)
 			worst = err;
@@ -68,7 +68,7 @@ static unsigned feed(double (*f)(unsigned n))
 	unsigned readings = 0;
 	for (unsigned n = 0; n < 60 * HR_HZ; n++)
 		readings += hr_add(clip(f(n)));
-	return readings + hr_bpm(NULL);
+	return readings + hr_get_bpm(NULL);
 }
 
 static double flat(unsigned n)

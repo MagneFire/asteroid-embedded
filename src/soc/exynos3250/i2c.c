@@ -47,7 +47,7 @@ static void wr(unsigned n, uint32_t reg, uint32_t v)
 
 static uint32_t aclk100_hz(void)
 {
-	uint32_t hz = cmu_mpll_pre_hz() / ((readl(CMU_DIV_TOP) >> 4 & 0xf) + 1);
+	uint32_t hz = cmu_read_mpll_pre_hz() / ((readl(CMU_DIV_TOP) >> 4 & 0xf) + 1);
 	return hz < 10000000 || hz > 200000000 ? ACLK100_DEF : hz;
 }
 

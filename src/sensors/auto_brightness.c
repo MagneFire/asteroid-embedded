@@ -94,7 +94,7 @@ void auto_brightness_add(struct auto_brightness *a, int32_t lux, uint32_t now)
 	a->have_lux = true;
 }
 
-int auto_brightness_percent(struct auto_brightness *a, int setting)
+int auto_brightness_update_percent(struct auto_brightness *a, int setting)
 {
 	if (!a->have_lux)
 		return setting;

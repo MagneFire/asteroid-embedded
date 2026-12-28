@@ -295,7 +295,7 @@ static void bt_npl_expire(void)
 	}
 }
 
-uint32_t bt_npl_next_ms(void)
+uint32_t bt_npl_get_next_ms(void)
 {
 	uint32_t now = time_ms(), best = UINT32_MAX;
 	for (struct ble_npl_callout *co = callouts; co; co = co->next) {

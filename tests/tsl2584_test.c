@@ -223,20 +223,20 @@ static void driver_test(void)
 int main(void)
 {
 	/* The larger mix, over 128 at 1x and 1024 at 8x. */
-	CHECK(tsl2584_lux(TSL2584_HIGH_LUX, 1000, 300, large) == 6886);
-	CHECK(tsl2584_lux(TSL2584_LOW_LUX, 1000, 300, large) == 860);
-	CHECK(tsl2584_lux(TSL2584_HIGH_LUX, 1000, 300, small) == 7935);
+	CHECK(tsl2584_calc_lux(TSL2584_HIGH_LUX, 1000, 300, large) == 6886);
+	CHECK(tsl2584_calc_lux(TSL2584_LOW_LUX, 1000, 300, large) == 860);
+	CHECK(tsl2584_calc_lux(TSL2584_HIGH_LUX, 1000, 300, small) == 7935);
 	/* With more of channel 1 the second mix wins. */
-	CHECK(tsl2584_lux(TSL2584_HIGH_LUX, 1000, 600, large) == 1410);
+	CHECK(tsl2584_calc_lux(TSL2584_HIGH_LUX, 1000, 600, large) == 1410);
 	/* Never under 2. */
-	CHECK(tsl2584_lux(TSL2584_LOW_LUX, 0, 0, large) == 2);
-	CHECK(tsl2584_lux(TSL2584_HIGH_LUX, 0, 0, large) == 2);
+	CHECK(tsl2584_calc_lux(TSL2584_LOW_LUX, 0, 0, large) == 2);
+	CHECK(tsl2584_calc_lux(TSL2584_HIGH_LUX, 0, 0, large) == 2);
 	/* Below zero: only 8x with a real count is out of range. */
-	CHECK(tsl2584_lux(TSL2584_LOW_LUX, 201, 201, large) == TSL2584_OVERRANGE);
-	CHECK(tsl2584_lux(TSL2584_LOW_LUX, 200, 200, large) == 2);
-	CHECK(tsl2584_lux(TSL2584_HIGH_LUX, 18432, 18432, large) == 2);
+	CHECK(tsl2584_calc_lux(TSL2584_LOW_LUX, 201, 201, large) == TSL2584_OVERRANGE);
+	CHECK(tsl2584_calc_lux(TSL2584_LOW_LUX, 200, 200, large) == 2);
+	CHECK(tsl2584_calc_lux(TSL2584_HIGH_LUX, 18432, 18432, large) == 2);
 	/* The largest counts fit. */
-	CHECK(tsl2584_lux(TSL2584_HIGH_LUX, 0xffff, 0, small) == 989168);
+	CHECK(tsl2584_calc_lux(TSL2584_HIGH_LUX, 0xffff, 0, small) == 989168);
 
 	/* The modes change at 200 lux going up and 100 going down. */
 	CHECK(tsl2584_next_mode(TSL2584_LOW_LUX, 199) == TSL2584_LOW_LUX);

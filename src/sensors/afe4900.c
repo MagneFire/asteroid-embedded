@@ -335,7 +335,7 @@ void afe4900_poll(void)
 	}
 	control(amb / (SETS - 5), lv / (SETS - 5));
 	if (fresh) {
-		rate = hr_bpm(&quality);
+		rate = hr_get_bpm(&quality);
 		readings++;
 		if (rate != logged)
 			log_printf("hr: %lu bpm q%u\n", rate, quality);
@@ -348,7 +348,7 @@ bool afe4900_can_power_collapse(void)
 	return state == OFF || (!irq_seen && !gpio_get(P.irq));
 }
 
-uint32_t afe4900_rate(uint8_t *status, unsigned *n)
+uint32_t afe4900_get_rate(uint8_t *status, unsigned *n)
 {
 	if (status)
 		*status = quality;

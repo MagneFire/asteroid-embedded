@@ -23,9 +23,9 @@ void frame_draw(uint32_t now);
 void frame_ambient(int dx, int dy);
 /* Awake, after frame_draw: how long the core may wait before the next
  * one, 0 when frame_draw did its own waiting or has more to draw. */
-uint32_t frame_rest_ms(void);
+uint32_t frame_get_rest_ms(void);
 /* How long the last frame_draw slept with nothing to draw. */
-uint32_t frame_waited_us(void);
+uint32_t frame_get_waited_us(void);
 void frame_log(void);
 /* Traces the next frames, for frame_trace_report. */
 void frame_trace_start(unsigned frames);
@@ -40,7 +40,7 @@ enum {
 };
 
 void frame_bands(int mode);
-int frame_bands_now(void);
+int frame_get_bands(void);
 /* Keeps the FlatMesh's vertices while the picture stays. */
 void frame_mesh_reuse_set_enabled(bool enabled);
 bool frame_mesh_reuse_is_enabled(void);

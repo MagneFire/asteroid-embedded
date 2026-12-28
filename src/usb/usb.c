@@ -194,7 +194,7 @@ static void adb_queue_rx(void)
 {
 	if (!adb_open || adb_rx_queued)
 		return;
-	uint32_t n = adb_rx_expected();
+	uint32_t n = adb_get_rx_expected();
 	if (n > sizeof adb_rx_buf)
 		n = sizeof adb_rx_buf;
 	if (!n)
@@ -390,7 +390,7 @@ static void usb_collapse(const char *why)
 	log_printf("usb: %s, %s%s\n", why,
 		   rest_gave_up ? "phy did not enter low power mode, clocks left on" :
 				  "phy in low power mode",
-		   usb_port_rest_note());
+		   usb_port_get_rest_note());
 }
 
 /* The stack starts the controller as it initialises; the session wiring
@@ -493,7 +493,7 @@ void usb_retry_soon(void)
 /* When usb_cable wants to be called again: the end of the debounce or
  * the retry, and while USB is up a cable check every 2 s, as only a
  * cable plugged in raises an interrupt. Resting, nothing until then. */
-uint32_t usb_next_ms(void)
+uint32_t usb_get_next_ms(void)
 {
 	uint32_t now = time_ms(), next = UINT32_MAX;
 	if (gone_t)
@@ -589,7 +589,7 @@ void usb_stall_poll(void)
 	if (!adb || stalled || !usb_is_connected() || now - since <= STALL_MS)
 		return;
 	char rx_state[128];
-	adb_rx_state(rx_state, sizeof rx_state);
+	adb_get_rx_state(rx_state, sizeof rx_state);
 	log_printf("usb: the host takes no adb data (tx %d, pending %d, out %lu, %s), "
 		   "not waiting for it\n",
 		   adb_tx_busy, adb_has_pending(), adb_rx_queued, rx_state);

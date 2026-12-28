@@ -313,7 +313,7 @@ bool sns_is_active(void)
 
 static void heart_start(uint32_t now)
 {
-	afe4900_rate(NULL, &seen_readings);
+	afe4900_get_rate(NULL, &seen_readings);
 	heart_t = now;
 	no_contact = false;
 }
@@ -346,7 +346,7 @@ static void activate(int i, bool on)
 		if (on)
 			last_steps = HUB_NONE;
 	} else if (i == TILT) {
-		seen_tilts = hub_tilts();
+		seen_tilts = hub_get_tilts();
 		tilt_owed = false;
 	} else if (i == ORIENT && !device_compass_on())
 		fusion_init(&fusion);
@@ -365,7 +365,7 @@ void sns_compass(bool on)
 	device_compass_started(was);
 }
 
-int sns_heading(float *degrees)
+int sns_get_heading(float *degrees)
 {
 	float out[3];
 	if (!device_compass_on() || field_accuracy < 0 || time_ms() - field_t > FIELD_STALE_MS ||
@@ -501,7 +501,7 @@ void sns_start(bool lent_boot)
 	for (int i = 0; i < SUBS; i++)
 		due[i] = now;
 	steps_t = now;
-	seen_tilts = hub_tilts();
+	seen_tilts = hub_get_tilts();
 	share();
 	heart_start(now);
 	log_printf("sensors: the AP's subscriptions kept from before the reset\n");
@@ -547,7 +547,7 @@ static void sample_compass(uint32_t now)
 		compass_due = now + COMPASS_MS;
 	int16_t c[3], g[3], v[3];
 	int got = ak09918_read(c);
-	bool turned = lsm6dso_gyro(g);
+	bool turned = lsm6dso_read_gyro(g);
 	float raw[3], rate[3], dt = (float)(now - compass_t) / 1000;
 	compass_t = now;
 	for (int i = 0; i < 3; i++) {
@@ -584,7 +584,7 @@ static void sample_vectors(uint32_t now)
 	int16_t v[3];
 	if (sample_due(ACCEL, now) && hub_take_accel(v))
 		push_vector(PROTO_SNS_ACCEL, v, MG_TO_MS2, PROTO_SNS_HIGH);
-	if (sample_due(GYRO, now) && lsm6dso_gyro(v))
+	if (sample_due(GYRO, now) && lsm6dso_read_gyro(v))
 		push_vector(PROTO_SNS_GYRO, v, GYRO_TO_RADS, PROTO_SNS_LOW);
 	if (sample_due(MAG, now) && field_new) {
 		push_floats(PROTO_SNS_MAG, field, field_accuracy);
@@ -627,7 +627,7 @@ static void sample_steps(uint32_t now)
 	if ((!kept.subs[COUNTER].on && !kept.subs[DETECTOR].on) || (int32_t)(now - steps_t) < 0)
 		return;
 	steps_t = now + STEPS_MS;
-	uint32_t s = hub_steps();
+	uint32_t s = hub_get_steps();
 	if (s == HUB_NONE)
 		return;
 	bool lost = false;
@@ -654,7 +654,7 @@ static void sample_heart(uint32_t now)
 		return;
 	uint8_t quality;
 	unsigned readings;
-	uint32_t bpm = afe4900_rate(&quality, &readings);
+	uint32_t bpm = afe4900_get_rate(&quality, &readings);
 	uint32_t w[4] = { 0 };
 	bool fresh = readings != seen_readings && bpm && bpm != HUB_NONE;
 	seen_readings = readings;
@@ -684,7 +684,7 @@ void sns_pass(void)
 	sample_steps(now);
 	sample_heart(now);
 	/* Raises close together go as one. */
-	uint32_t t = hub_tilts();
+	uint32_t t = hub_get_tilts();
 	if (t != seen_tilts) {
 		seen_tilts = t;
 		tilt_owed = kept.subs[TILT].on;
@@ -792,7 +792,7 @@ static uint32_t until(uint32_t t, uint32_t now)
 	return d > 0 ? (uint32_t)d : 1;
 }
 
-uint32_t sns_next_ms(bool link_free)
+uint32_t sns_get_next_ms(bool link_free)
 {
 	uint32_t now = time_ms(), ms = UINT32_MAX;
 	for (int i = 0; i < SUBS; i++)
@@ -807,7 +807,7 @@ uint32_t sns_next_ms(bool link_free)
 		ms = s;
 	if (kept.subs[HEART].on) {
 		unsigned readings;
-		afe4900_rate(NULL, &readings);
+		afe4900_get_rate(NULL, &readings);
 		uint32_t h = readings != seen_readings ? 1 :
 			     no_contact                ? UINT32_MAX :
 							 until(heart_t + NO_CONTACT_MS, now);
@@ -846,7 +846,7 @@ void sns_status(say_fn say)
 	if (compass_ready)
 		say("compass: accuracy %d, %u of %u directions, offset %ld %ld %ld uT at level %ld, radius %ld uT, "
 		    "%lu jumps, %lu samples, turns %ld mrad since %lu resets\n",
-		    compass.status, compass_bins(&compass), COMPASS_BINS,
+		    compass.status, compass_count_bins(&compass), COMPASS_BINS,
 		    (long)compass.cal.offset[0], (long)compass.cal.offset[1],
 		    (long)compass.cal.offset[2], (long)compass.cal.level, (long)compass.cal.radius,
 		    compass.jumps, compass.fed, (long)(compass.turns.angle * 1000),

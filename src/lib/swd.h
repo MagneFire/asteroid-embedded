@@ -123,7 +123,7 @@ int swd_flash_begin(struct swd_flash *flash, const struct swd_link *link, uint32
 int swd_flash_step(struct swd_flash *flash) __attribute__((warn_unused_result));
 int swd_flash_finish(struct swd_flash *flash) __attribute__((warn_unused_result));
 int swd_flash_abort(struct swd_flash *flash);
-uint32_t swd_flash_done(const struct swd_flash *flash);
+uint32_t swd_flash_get_done(const struct swd_flash *flash);
 
 /* Ends the debug session with the core running. */
 int swd_end(const struct swd_link *link);

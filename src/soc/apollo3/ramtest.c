@@ -77,7 +77,7 @@ int main(int argc, char **argv)
 		bars(0);
 		display_show();
 		log_printf("ramtest: bars drawn, frames %lu, te waits %lu, te timeouts %lu\n",
-			   display_frames(), display_waits(), display_timeouts());
+			   display_get_frames(), display_get_waits(), display_get_timeouts());
 	}
 	unsigned keys = ~0u, shift = 0;
 	uint32_t next = time_ms() + 2000, buzz_end = 0;
@@ -127,8 +127,8 @@ int main(int argc, char **argv)
 			if (shift % 5 == 0)
 				log_printf(
 					"ramtest: %lu ms, frame in %lu ms, frames %lu, te timeouts %lu\n",
-					time_ms(), time_ms() - t0, display_frames(),
-					display_timeouts());
+					time_ms(), time_ms() - t0, display_get_frames(),
+					display_get_timeouts());
 			next += 2000;
 		}
 	}

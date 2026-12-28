@@ -71,7 +71,7 @@ static int32_t measure(void)
 		return -1;
 	have_sample = true;
 	last_raw = ltr308_count(b);
-	last_lux = ltr308_lux(last_raw, cal_factor);
+	last_lux = ltr308_calc_lux(last_raw, cal_factor);
 	return last_lux;
 }
 

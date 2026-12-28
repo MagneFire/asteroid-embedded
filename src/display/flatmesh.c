@@ -19,7 +19,7 @@ static float view_scale = 1.0f, view_x, view_y, view_shade = 1.0f;
 
 static uint32_t look_gen;
 
-uint32_t flatmesh_look(void)
+uint32_t flatmesh_get_look(void)
 {
 	return look_gen;
 }

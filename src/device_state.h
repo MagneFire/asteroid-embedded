@@ -18,5 +18,5 @@ struct device_state {
 	bool lent;      /* the AP has the panel */
 };
 
-struct device_state device_state(void);
+struct device_state device_get_state(void);
 #endif

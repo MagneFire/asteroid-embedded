@@ -270,7 +270,7 @@ bool console_is_connected(void)
 	return cur_out != NULL;
 }
 
-size_t console_room(void)
+size_t console_get_room(void)
 {
 	return cur_out ? sink_room() : 0;
 }

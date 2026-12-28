@@ -69,7 +69,7 @@ void workout_start(uint32_t rtc)
 		return;
 	saved.running = true;
 	saved.start = rtc;
-	saved.from = steps_activity();
+	saved.from = steps_get_activity();
 	reset();
 	kv_set(KV_WORKOUTS, &saved, sizeof saved);
 }
@@ -89,7 +89,7 @@ static void workout_fix(const struct hub_fix *f)
 	if (!saved.running || !(f->lat >= -90.f && f->lat <= 90.f) ||
 	    !(f->lon >= -180.f && f->lon <= 180.f) || !(f->accuracy >= 0.f && f->accuracy <= 1e6f))
 		return;
-	uint32_t steps_m = steps_since(&saved.from).distance_m;
+	uint32_t steps_m = steps_calc_since(&saved.from).distance_m;
 	if (anchor.have) {
 		float mid = (f->lat + anchor.lat) / 2 * (FM_PI / 180);
 		float north = (f->lat - anchor.lat) * M_PER_DEGREE;
@@ -118,9 +118,9 @@ void workout_poll(void)
 			workout_fix(&f[i]);
 }
 
-struct workout workout_now(uint32_t rtc)
+struct workout workout_get_now(uint32_t rtc)
 {
-	struct activity done = steps_since(&saved.from);
+	struct activity done = steps_calc_since(&saved.from);
 	if (anchor.have) {
 		uint32_t since =
 			done.distance_m > anchor.steps_m ? done.distance_m - anchor.steps_m : 0;
@@ -145,14 +145,14 @@ void workout_stop(uint32_t rtc)
 	if (!saved.running)
 		return;
 	memmove(&saved.past[1], &saved.past[0], sizeof saved.past[0] * (WORKOUTS - 1));
-	saved.past[0] = workout_now(rtc);
+	saved.past[0] = workout_get_now(rtc);
 	if (saved.count < WORKOUTS)
 		saved.count++;
 	saved.running = false;
 	kv_set(KV_WORKOUTS, &saved, sizeof saved);
 }
 
-const struct workout *workout_past(unsigned i)
+const struct workout *workout_get_past(unsigned i)
 {
 	return i < saved.count ? &saved.past[i] : NULL;
 }

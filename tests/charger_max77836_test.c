@@ -66,7 +66,7 @@ int max77836_update(uint8_t addr, uint8_t reg, uint8_t mask, uint8_t v)
 	return 0;
 }
 
-uint32_t max77836_errors(void)
+uint32_t max77836_get_errors(void)
 {
 	return 0;
 }
@@ -95,7 +95,7 @@ bool vbus_take_irq(void)
 	return false;
 }
 
-bool pmic_battery_temp(int *t)
+bool pmic_measure_battery_temp(int *t)
 {
 	*t = temp_now;
 	return temp_read;
@@ -132,12 +132,12 @@ int main(void)
 	lose_writes = 1;
 	battery_max77836.set_asleep(true);
 	battery_max77836.init();
-	CHECK(charging() && battery_max77836.is_charging() && battery_max77836.next_ms() == 1);
+	CHECK(charging() && battery_max77836.is_charging() && battery_max77836.get_next_ms() == 1);
 	lose_writes = 4;
 	logged = 0;
 	poll(1000);
 	poll(1000);
-	CHECK(charging() && battery_max77836.next_ms() == 1000);
+	CHECK(charging() && battery_max77836.get_next_ms() == 1000);
 	poll(1000);
 	CHECK(!charging() && regs[MAX77836_CHGCTRL4] == 0x12 && !setups_on);
 	CHECK(logged == 1);

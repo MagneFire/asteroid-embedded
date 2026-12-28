@@ -42,5 +42,5 @@ void auto_brightness_reset(struct auto_brightness *state);
 void auto_brightness_add(struct auto_brightness *state, int32_t lux, uint32_t now);
 /* The brightness in per cent for a setting of 1 to 100 per cent: the
  * setting itself without a reading. */
-int auto_brightness_percent(struct auto_brightness *state, int setting);
+int auto_brightness_update_percent(struct auto_brightness *state, int setting);
 #endif

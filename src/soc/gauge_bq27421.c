@@ -66,7 +66,7 @@ static void take(void)
 	last_flags = r.flags;
 	if (!checked) {
 		checked = true;
-		uint32_t pmic_mv = pmic_battery_mv();
+		uint32_t pmic_mv = pmic_measure_battery_mv();
 		faulty = !r.soc && pmic_mv > FAULT_MV;
 		if (faulty)
 			log_printf("gauge: 0 %% at %lu mV, taken as a fault\n", pmic_mv);

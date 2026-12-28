@@ -104,7 +104,7 @@ pub(crate) unsafe fn heap_init(start: *mut u8, size: usize) {
 /// own overhead.
 #[cfg(feature = "mcu")]
 #[unsafe(no_mangle)]
-pub extern "C" fn ui_heap_peak() -> u32 {
+pub extern "C" fn ui_get_heap_peak() -> u32 {
     HEAP.peak.get() as u32
 }
 

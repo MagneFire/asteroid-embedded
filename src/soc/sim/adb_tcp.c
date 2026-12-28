@@ -131,7 +131,7 @@ static void receive(void)
 {
 	uint8_t buf[ADB_RX_MAX];
 	for (;;) {
-		uint32_t want = adb_rx_expected();
+		uint32_t want = adb_get_rx_expected();
 		if (!want || want > sizeof buf)
 			want = sizeof buf;
 		ssize_t n = recv(conn, buf, want, 0);
@@ -195,7 +195,7 @@ void usb_retry_soon(void)
 {
 }
 
-uint32_t usb_next_ms(void)
+uint32_t usb_get_next_ms(void)
 {
 	return conn >= 0 && (out_len || adb_has_pending()) ? 1 : UINT32_MAX;
 }

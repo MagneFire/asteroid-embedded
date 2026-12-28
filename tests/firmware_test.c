@@ -44,7 +44,7 @@ void log_printf(const char *fmt, ...)
 	va_end(ap);
 }
 
-const struct emmc_info *emmc_card(void)
+const struct emmc_info *emmc_get_card(void)
 {
 	return &card;
 }
@@ -54,7 +54,7 @@ int emmc_init(bool fast)
 	return 0;
 }
 
-unsigned emmc_part_count(void)
+unsigned emmc_part_get_count(void)
 {
 	return 7;
 }

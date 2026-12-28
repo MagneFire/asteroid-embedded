@@ -13,11 +13,11 @@ struct notification {
 };
 
 void notify_feed(const uint8_t *data, unsigned len);
-unsigned notify_count(void);
+unsigned notify_get_count(void);
 const struct notification *notify_get(unsigned i);
 void notify_dismiss(int32_t id);
 void notify_dismiss_all(void);
 void notify_snooze(int32_t id, uint32_t until);
 void notify_tick(uint32_t now);
-uint32_t notify_serial(void);
+uint32_t notify_get_serial(void);
 #endif

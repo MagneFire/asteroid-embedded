@@ -260,7 +260,7 @@ void ios_init(void (*fn)(uint32_t status))
 	ios_fn = fn;
 }
 
-uint32_t ios_interrupts(void)
+uint32_t ios_get_interrupts(void)
 {
 	return 0;
 }
@@ -287,7 +287,7 @@ void ios_stage(const uint8_t *direct, unsigned dn, const uint8_t *fifo, unsigned
 static const char *kv_take, *kv_fade;
 static uint32_t frames_shown, fade_asked;
 
-uint32_t display_frames(void)
+uint32_t display_get_frames(void)
 {
 	return frames_shown;
 }
@@ -342,7 +342,7 @@ void log_printf(const char *fmt, ...)
 	va_end(ap);
 }
 
-const char *log_previous_record(void)
+const char *log_get_previous_record(void)
 {
 	return NULL;
 }
@@ -352,7 +352,7 @@ bool fault_has_kept(void)
 	return false;
 }
 
-uint32_t reset_status(void)
+uint32_t reset_get_status(void)
 {
 	return reset_bits;
 }
@@ -543,7 +543,7 @@ void afe4900_share(bool on)
 	hr_shared = on;
 }
 
-uint32_t afe4900_rate(uint8_t *status, unsigned *readings)
+uint32_t afe4900_get_rate(uint8_t *status, unsigned *readings)
 {
 	if (status)
 		*status = hr_quality;
@@ -566,7 +566,7 @@ bool lsm6dso_gyro_set_period(uint32_t period_ms)
 #define GYRO_RADS (LSM6DSO_MDPS_PER_COUNT * 0.001f * 3.14159265f / 180)
 static int16_t gyro_counts[3] = { 1000, -500, 0 };
 
-bool lsm6dso_gyro(int16_t v[3])
+bool lsm6dso_read_gyro(int16_t v[3])
 {
 	memcpy(v, gyro_counts, sizeof gyro_counts);
 	return gyro_period != 0;
@@ -677,12 +677,12 @@ int32_t light_finish(void)
 	return light_shared ? lux : -1;
 }
 
-uint32_t hub_steps(void)
+uint32_t hub_get_steps(void)
 {
 	return steps;
 }
 
-uint32_t hub_tilts(void)
+uint32_t hub_get_tilts(void)
 {
 	return tilts;
 }
@@ -834,7 +834,7 @@ static void ap_request(void)
 	fire(DN_INT);
 	CHECK(levels[DN_ACK] == 0);
 	if (!ms_per_read) {
-		CHECK(levels[UP_INT] || companion_next_ms() <= LINK_DN_SETTLE_MS);
+		CHECK(levels[UP_INT] || companion_get_next_ms() <= LINK_DN_SETTLE_MS);
 		now_ms += LINK_DN_SETTLE_MS - 1;
 		link_poll();
 		CHECK(levels[DN_ACK] == 0);
@@ -1002,7 +1002,7 @@ static void lk_answered(void)
 {
 	lk_ask();
 	CHECK(levels[DN_ACK] && !levels[UP_INT] && !display_lent);
-	CHECK(companion_next_ms() <= LINK_LK_ANSWER_MS);
+	CHECK(companion_get_next_ms() <= LINK_LK_ANSWER_MS);
 	wait_ms(LINK_LK_ANSWER_MS - 1);
 	CHECK(levels[DN_ACK] && !display_lent);
 	wait_ms(1);
@@ -1029,7 +1029,7 @@ static void lk_scenario(void)
 	/* No reset after it: the AP keeps the panel and the mode is normal
 	 * a second later. */
 	lk_answered();
-	CHECK(status_has("wristband mode") && companion_next_ms() <= 1000);
+	CHECK(status_has("wristband mode") && companion_get_next_ms() <= 1000);
 	wait_ms(999);
 	CHECK(status_has("wristband mode"));
 	wait_ms(1);
@@ -1174,7 +1174,7 @@ static void companion_scenario(void)
 	ms_per_read = 0;
 	CHECK(!levels[UP_INT] && rtc_writes == 1 && ap_gone == 1 && !companion_is_ap_normal());
 	CHECK(display_lent && power_lent);
-	uint32_t left = companion_next_ms();
+	uint32_t left = companion_get_next_ms();
 	CHECK(left > 200 && left <= 300);
 	wait_ms(left - 1);
 	CHECK(display_lent && !ap_off_ui);
@@ -1288,7 +1288,7 @@ static void companion_scenario(void)
 	unsigned sets = kv_sets;
 	key_down = true;
 	wait_ms(10);
-	CHECK(companion_next_ms() <= 5000);
+	CHECK(companion_get_next_ms() <= 5000);
 	wait_ms(4999);
 	CHECK(display_lent);
 	wait_ms(1);
@@ -1381,7 +1381,7 @@ static void companion_scenario(void)
 		kv_fade = stored[i].fade;
 		ap_write(1, 375, m375, sizeof m375);
 		companion_pass();
-		CHECK(companion_next_ms() <= stored[i].wait);
+		CHECK(companion_get_next_ms() <= stored[i].wait);
 		run_ms(stored[i].wait - 1);
 		CHECK(display_lent);
 		run_ms(1);
@@ -1408,7 +1408,7 @@ static void companion_scenario(void)
 		ap_request();
 		CHECK(levels[DN_ACK] == 1);
 		/* The deadline a light sleep wakes for. */
-		CHECK(link_next_ms() == LINK_RX_MS);
+		CHECK(link_get_next_ms() == LINK_RX_MS);
 		levels[DN_INT] = 0;
 		wait_ms(LINK_RX_MS);
 		CHECK(levels[DN_ACK] == 0);
@@ -1426,7 +1426,7 @@ static void companion_scenario(void)
 	 * wait is over. */
 	levels[DN_INT] = 1;
 	fire(DN_INT);
-	CHECK(companion_next_ms() <= LINK_DEAF_MS);
+	CHECK(companion_get_next_ms() <= LINK_DEAF_MS);
 	wait_ms(LINK_DEAF_MS - 1);
 	CHECK(!irq_on[DN_INT] && !levels[DN_ACK]);
 	wait_ms(1);
@@ -1669,7 +1669,7 @@ static void sensor_scenario(void)
 			CHECK(bits_float(got.ev[i].w[0]) == 100.0f);
 		}
 	CHECK(counted == 1 && got.events >= 1000 / 39 && got.reports >= got.events - 1);
-	CHECK(companion_next_ms() > 1 && companion_next_ms() <= 39);
+	CHECK(companion_get_next_ms() > 1 && companion_get_next_ms() <= 39);
 
 	/* A count the AP does not take is sent again. */
 	steps = 120;
@@ -1710,9 +1710,9 @@ static void sensor_scenario(void)
 	ap_sensors(5);
 	CHECK(got.events == 1 && got.ev[0].id == PROTO_SNS_HEART_RATE && got.ev[0].heart &&
 	      got.ev[0].bpm == 64.0f && got.ev[0].status == PROTO_SNS_HIGH);
-	CHECK(companion_next_ms() > 1000);
+	CHECK(companion_get_next_ms() > 1000);
 	hr_bpm = 66, hr_quality = 1, hr_readings = 2;
-	CHECK(companion_next_ms() == 1);
+	CHECK(companion_get_next_ms() == 1);
 	ap_sensors(5);
 	CHECK(got.events == 2 && got.ev[1].bpm == 66.0f && got.ev[1].status == PROTO_SNS_MEDIUM);
 	ap_sensors(14900);
@@ -1735,9 +1735,10 @@ static void sensor_scenario(void)
 
 	/* The gyroscope runs at the rate asked for, at most 52 Hz, in
 	 * rad/s with low accuracy, and is off once the AP is done. */
-	CHECK(lsm6dso_gyro_odr(0) == 0 && lsm6dso_gyro_odr(200) == 1 && lsm6dso_gyro_odr(80) == 1 &&
-	      lsm6dso_gyro_odr(79) == 2 && lsm6dso_gyro_odr(39) == 2 && lsm6dso_gyro_odr(38) == 3 &&
-	      lsm6dso_gyro_odr(20) == 3);
+	CHECK(lsm6dso_calc_gyro_odr(0) == 0 && lsm6dso_calc_gyro_odr(200) == 1 &&
+	      lsm6dso_calc_gyro_odr(80) == 1 && lsm6dso_calc_gyro_odr(79) == 2 &&
+	      lsm6dso_calc_gyro_odr(39) == 2 && lsm6dso_calc_gyro_odr(38) == 3 &&
+	      lsm6dso_calc_gyro_odr(20) == 3);
 	ap_batch(PROTO_SNS_GYRO, 10000000, 0);
 	CHECK(gyro_period == 0);
 	ap_activate(PROTO_SNS_GYRO, true, 0);
@@ -1768,7 +1769,7 @@ static void sensor_scenario(void)
 	gyro_fails = 2;
 	gyro_tries = 0;
 	ap_activate(PROTO_SNS_GYRO, true, 0);
-	CHECK(gyro_period == 0 && gyro_tries == 1 && companion_next_ms() <= 1000);
+	CHECK(gyro_period == 0 && gyro_tries == 1 && companion_get_next_ms() <= 1000);
 	ap_sensors(1100);
 	CHECK(gyro_period == 0 && gyro_tries == 2);
 	ap_sensors(1700);
@@ -1788,9 +1789,11 @@ static void sensor_scenario(void)
 	 * calibrated. While it is on, the chip runs at 100 Hz and the
 	 * gyroscope at 52 Hz, whatever rate the AP asks for. An overflow is
 	 * left out. */
-	CHECK(ak09918_mode(0) == 0 && ak09918_mode(1000) == 0x02 && ak09918_mode(100) == 0x02 &&
-	      ak09918_mode(99) == 0x04 && ak09918_mode(50) == 0x04 && ak09918_mode(49) == 0x06 &&
-	      ak09918_mode(21) == 0x06 && ak09918_mode(20) == 0x08 && ak09918_mode(10) == 0x08);
+	CHECK(ak09918_calc_mode(0) == 0 && ak09918_calc_mode(1000) == 0x02 &&
+	      ak09918_calc_mode(100) == 0x02 && ak09918_calc_mode(99) == 0x04 &&
+	      ak09918_calc_mode(50) == 0x04 && ak09918_calc_mode(49) == 0x06 &&
+	      ak09918_calc_mode(21) == 0x06 && ak09918_calc_mode(20) == 0x08 &&
+	      ak09918_calc_mode(10) == 0x08);
 	mag_fails = 1;
 	ap_activate(PROTO_SNS_MAG, true, 0);
 	CHECK(mag_period == 0);
@@ -1897,14 +1900,14 @@ static void sensor_scenario(void)
 	 * AP's orientation coming and going and the AP going down: turned
 	 * from the north to the east, the heading follows. */
 	float heading = -1;
-	CHECK(sns_heading(&heading) == -1);
+	CHECK(sns_get_heading(&heading) == -1);
 	set_field(north, iron);
 	sns_compass(true);
 	CHECK(accel_shared && mag_period == 20 && gyro_period == 20);
 	memset(&got, 0, sizeof got);
 	ap_sensors(500);
 	CHECK(got.events == 0);
-	CHECK(sns_heading(&heading) == 3 && (heading < 2 || heading > 358));
+	CHECK(sns_get_heading(&heading) == 3 && (heading < 2 || heading > 358));
 	ap_activate(PROTO_SNS_ORIENTATION, true, 0);
 	ap_activate(PROTO_SNS_ORIENTATION, false, 0);
 	sns_reset();
@@ -1918,7 +1921,7 @@ static void sensor_scenario(void)
 	}
 	gyro_counts[2] = 0;
 	ap_sensors(500);
-	CHECK(sns_heading(&heading) == 3 && fabsf(heading - 90) < 2);
+	CHECK(sns_get_heading(&heading) == 3 && fabsf(heading - 90) < 2);
 
 	/* The panel handed to the AP stops the chips the watch asked for,
 	 * those of the AP's orientation going on, and they start again
@@ -1931,7 +1934,7 @@ static void sensor_scenario(void)
 	ap_activate(PROTO_SNS_ORIENTATION, true, 0);
 	mode_message(373, NULL, 0, &a);
 	CHECK(power_lent && accel_shared && mag_period == 20 && gyro_period == 20 &&
-	      sns_heading(&heading) == -1);
+	      sns_get_heading(&heading) == -1);
 	ap_activate(PROTO_SNS_ORIENTATION, false, 0);
 	CHECK(!accel_shared && mag_period == 0 && gyro_period == 0);
 	ap_write(1, 375, m375, sizeof m375);
@@ -1939,13 +1942,14 @@ static void sensor_scenario(void)
 	run_ms(3000);
 	CHECK(!power_lent && accel_shared && mag_period == 20 && gyro_period == 20);
 	ap_sensors(500);
-	CHECK(sns_heading(&heading) == 3);
+	CHECK(sns_get_heading(&heading) == 3);
 	/* A 374 stops them before a sample reads the bus, and a stop the
 	 * magnetometer does not take is asked again. */
 	mag_fails = 1;
 	mode_message(374, NULL, 0, &a);
 	CHECK(a.mode == PROTO_MODE_POWER_OFF && power_lent && hub_down);
-	CHECK(!accel_shared && gyro_period == 0 && mag_period == 20 && sns_heading(&heading) == -1);
+	CHECK(!accel_shared && gyro_period == 0 && mag_period == 20 &&
+	      sns_get_heading(&heading) == -1);
 	ap_sensors(1100);
 	CHECK(mag_period == 0);
 	ap_write(1, 375, m375, sizeof m375);
@@ -1953,25 +1957,26 @@ static void sensor_scenario(void)
 	run_ms(3000);
 	CHECK(!power_lent && !hub_down && mag_period == 20 && gyro_period == 20);
 	ap_sensors(500);
-	CHECK(sns_heading(&heading) >= 0);
+	CHECK(sns_get_heading(&heading) >= 0);
 	/* Without a field for a while the heading is not given. */
 	mag_result = AK09918_NONE;
 	ap_sensors(400);
-	CHECK(sns_heading(&heading) >= 0);
+	CHECK(sns_get_heading(&heading) >= 0);
 	ap_sensors(200);
-	CHECK(sns_heading(&heading) == -1);
+	CHECK(sns_get_heading(&heading) == -1);
 	mag_result = AK09918_OK;
 	ap_sensors(100);
-	CHECK(sns_heading(&heading) >= 0);
+	CHECK(sns_get_heading(&heading) >= 0);
 	/* Nor at any accuracy while the field is out of range. */
 	mag_result = AK09918_OVERFLOW;
 	ap_sensors(40);
-	CHECK(sns_heading(&heading) == 0);
+	CHECK(sns_get_heading(&heading) == 0);
 	ap_sensors(10000);
-	CHECK(sns_heading(&heading) <= 0);
+	CHECK(sns_get_heading(&heading) <= 0);
 	mag_result = AK09918_OK;
 	sns_compass(false);
-	CHECK(!accel_shared && mag_period == 0 && gyro_period == 0 && sns_heading(&heading) == -1);
+	CHECK(!accel_shared && mag_period == 0 && gyro_period == 0 &&
+	      sns_get_heading(&heading) == -1);
 
 	/* The barometer is read while the AP has the panel too, like the
 	 * magnetometer. */
@@ -2021,7 +2026,7 @@ static void sensor_scenario(void)
 	ap_sensors(1000);
 	CHECK(got.events == 1);
 	lux = 328;
-	CHECK(companion_next_ms() <= 100);
+	CHECK(companion_get_next_ms() <= 100);
 	ap_sensors(150);
 	CHECK(got.events == 2 && bits_float(got.ev[1].w[0]) == 328.0f);
 	ap_activate(PROTO_SNS_LIGHT, false, 0);
@@ -2170,7 +2175,7 @@ static void sensor_scenario(void)
 	ap_sensors(600);
 	CHECK(baro_starts == starts + 4 && sns_pressure_start() && baro_starts == starts + 4 &&
 	      !sns_take_pressure(&pressure));
-	CHECK(companion_next_ms() <= 20);
+	CHECK(companion_get_next_ms() <= 20);
 	baro_slow = false;
 	memset(&got, 0, sizeof got);
 	pressure = 0;
@@ -2421,7 +2426,7 @@ static void hold_scenario(void)
 	unsigned woken = wakes;
 	awake = false;
 	key2_press();
-	CHECK(wakes == woken + 1 && !hold_ui && companion_next_ms() <= HOLD_POLL_TEST_MS);
+	CHECK(wakes == woken + 1 && !hold_ui && companion_get_next_ms() <= HOLD_POLL_TEST_MS);
 	awake = true;
 	activity = 0;
 	run_ms(1999);
@@ -2446,7 +2451,7 @@ static void hold_scenario(void)
 	key2_release();
 	CHECK(!hold_ui && key_ask() == 2);
 	run_ms(5000);
-	CHECK(key_ask() == 0 && companion_next_ms() > HOLD_POLL_TEST_MS);
+	CHECK(key_ask() == 0 && companion_get_next_ms() > HOLD_POLL_TEST_MS);
 
 	/* A release cancels: the hint again for 3 s, and a boot loader
 	 * that was told to wait is told once to power the AP down. */

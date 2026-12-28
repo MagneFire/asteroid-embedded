@@ -126,10 +126,10 @@ static bool start(void)
 #endif
 	if (!sgx_start() || !sgx_draw_setup())
 		return false;
-	if (gen != sgx_generation()) {
+	if (gen != sgx_get_generation()) {
 		aux = NULL;
 		nmaps = 0;
-		gen = sgx_generation();
+		gen = sgx_get_generation();
 	}
 	if (!aux) {
 		void *cpu;
@@ -434,10 +434,10 @@ static bool end(void)
 		ok = sgx_draw_frame(&f, &t);
 	if (!ok) {
 		if (sgx_draw_is_refused()) {
-			tell(sgx_draw_failure());
+			tell(sgx_draw_get_failure());
 			return false;
 		}
-		log_printf("sgx: %s; the CPU draws until sgx ui on\n", sgx_draw_failure());
+		log_printf("sgx: %s; the CPU draws until sgx ui on\n", sgx_draw_get_failure());
 		wanted = false;
 		sgx_halt();
 		return false;
@@ -689,7 +689,7 @@ bool sgx_compose_settle(void)
 	stat_3d += t.render_us;
 	if (ok)
 		return true;
-	log_printf("sgx: %s; the CPU draws until sgx ui on\n", sgx_draw_failure());
+	log_printf("sgx: %s; the CPU draws until sgx ui on\n", sgx_draw_get_failure());
 	wanted = false;
 	sgx_halt();
 	untouched = false;

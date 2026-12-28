@@ -31,7 +31,7 @@ static void driver_test(void)
 	d->set_code(36);
 	CHECK(regs[REG_BRIGHT_A] == 36);
 	d->set(100);
-	CHECK(regs[REG_BRIGHT_A] == lm3535_code(100));
+	CHECK(regs[REG_BRIGHT_A] == lm3535_calc_code(100));
 	/* A code comes back from dark with the banks on. */
 	d->set(0);
 	CHECK(regs[REG_BRIGHT_A] == 0 && regs[REG_ENABLE] == 0 && !enable_line);
@@ -42,16 +42,16 @@ static void driver_test(void)
 int main(void)
 {
 	driver_test();
-	CHECK(lm3535_code(0) == 0);
-	CHECK(lm3535_code(4) == 0);
-	CHECK(lm3535_code(5) == LM3535_DIM);
-	CHECK(lm3535_code(9) == LM3535_DIM);
-	CHECK(lm3535_code(10) == 67);
-	CHECK(lm3535_code(255) == 108);
+	CHECK(lm3535_calc_code(0) == 0);
+	CHECK(lm3535_calc_code(4) == 0);
+	CHECK(lm3535_calc_code(5) == LM3535_DIM);
+	CHECK(lm3535_calc_code(9) == LM3535_DIM);
+	CHECK(lm3535_calc_code(10) == 67);
+	CHECK(lm3535_calc_code(255) == 108);
 	/* It only goes up and stays in range. */
 	for (int l = 11; l < 256; l++) {
-		CHECK(lm3535_code((uint8_t)l) >= lm3535_code((uint8_t)(l - 1)));
-		CHECK(lm3535_code((uint8_t)l) <= LM3535_MAX);
+		CHECK(lm3535_calc_code((uint8_t)l) >= lm3535_calc_code((uint8_t)(l - 1)));
+		CHECK(lm3535_calc_code((uint8_t)l) <= LM3535_MAX);
 	}
 	puts(failures ? "backlight_test: FAILED" : "backlight_test: ok");
 	return failures != 0;

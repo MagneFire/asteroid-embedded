@@ -165,9 +165,9 @@ static uint32_t blocked(bool sleep)
 	if (sleep) {
 		state.cable = batt_has_cable();
 		state.pmic = s2mps14_is_present();
-		state.next_ms = timer_left_ms();
+		state.next_ms = timer_get_left_ms();
 	}
-	return idle_blocked(&state, sleep);
+	return idle_calc_blocked(&state, sleep);
 }
 
 static void clock_down_set(bool on)
@@ -214,8 +214,8 @@ static bool aftr_enter(void)
 {
 	if (irq_waiting())
 		return false;
-	uint32_t most = wdt_guard_ms() / 4 * 3;
-	if (timer_left_ms() > most)
+	uint32_t most = wdt_get_guard_ms() / 4 * 3;
+	if (timer_get_left_ms() > most)
 		timer_next(most);
 	bool armed = wdt_is_armed();
 	uint64_t start = timer_count();
@@ -316,7 +316,7 @@ static bool sleep_through(uint64_t start)
 	boot_stage(BOOT_STAGE("slep"));
 	wdt_guard();
 	writel(SLEEP_WAKEUP_MASK, WAKEUP_MASK);
-	writel(gpio_wake_mask(), PMU_EINT_WAKEUP_MASK);
+	writel(gpio_get_wake_mask(), PMU_EINT_WAKEUP_MASK);
 	writel(0, WAKEUP_STAT);
 	pmu_setup(true);
 	writel((uint32_t)(uintptr_t)resume_entry, SYSRAM(SYSRAM_SLEEP_PC));
@@ -352,12 +352,12 @@ static bool sleep_through(uint64_t start)
 
 static bool sleep_enter(void)
 {
-	uint32_t next = timer_left_ms(), now;
+	uint32_t next = timer_get_left_ms(), now;
 	emmc_power_off();
 	if (irq_waiting())
 		return false;
 	bool armed = wdt_is_armed();
-	if (!cpu_clock_suspend() || !s2mps14_set_alarm(sleep_secs(next), &now)) {
+	if (!cpu_clock_suspend() || !s2mps14_set_alarm(sleep_calc_secs(next), &now)) {
 		s2mps14_set_alarm(0, NULL);
 		cpu_clock_resume();
 		if (!asleep.failed++)
@@ -369,7 +369,7 @@ static bool sleep_enter(void)
 	bool done = sleep_through(start);
 	s2mps14_set_alarm(0, NULL);
 	if (done && rtc_refresh(&now))
-		timer_advance(sleep_catch_up(&rtc_clock, now, time_ms()));
+		timer_advance(sleep_calc_catch_up(&rtc_clock, now, time_ms()));
 	unused_resume();
 	cpu_clock_resume();
 	clock_down_set(true);

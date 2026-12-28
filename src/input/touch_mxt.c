@@ -410,4 +410,4 @@ const struct touch_driver touch_mxt = { .init = mxt_init,
 					.resume = mxt_resume,
 					.poll = mxt_poll,
 					.stats = mxt_stats,
-					.next_ms = mxt_next_ms };
+					.get_next_ms = mxt_next_ms };

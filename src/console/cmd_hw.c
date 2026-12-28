@@ -113,7 +113,7 @@ static void cmd_gpio(const char *args)
 		gpio_config(n, 0, GPIO_OUTPUT, GPIO_PULL_NONE, 2);
 		gpio_set(n, v);
 	}
-	console_say("gpio %lu: cfg %08lx level %u\n", n, gpio_raw_config(n), gpio_get(n));
+	console_say("gpio %lu: cfg %08lx level %u\n", n, gpio_read_raw_config(n), gpio_get(n));
 }
 
 #ifdef PMIC_VADC
@@ -127,8 +127,8 @@ static void cmd_vadc(const char *args)
 		console_say_usage();
 		return;
 	}
-	int c625 = pmic_vadc_raw(9, 0), c1250 = pmic_vadc_raw(10, 0),
-	    raw = pmic_vadc_raw((uint8_t)chan, 2);
+	int c625 = pmic_measure_vadc_raw(9, 0), c1250 = pmic_measure_vadc_raw(10, 0),
+	    raw = pmic_measure_vadc_raw((uint8_t)chan, 2);
 	if (c625 < 0 || c1250 <= c625 || raw < 0) {
 		console_say("vadc: no reading (%d %d %d)\n", c625, c1250, raw);
 		return;

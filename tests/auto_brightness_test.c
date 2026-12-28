@@ -7,14 +7,14 @@ static int at(int setting, int32_t lux)
 {
 	struct auto_brightness a = { 0 };
 	auto_brightness_add(&a, lux, 0);
-	return auto_brightness_percent(&a, setting);
+	return auto_brightness_update_percent(&a, setting);
 }
 
 int main(void)
 {
 	struct auto_brightness a = { 0 };
 	/* The setting itself until there is a reading. */
-	CHECK(auto_brightness_percent(&a, 40) == 40);
+	CHECK(auto_brightness_update_percent(&a, 40) == 40);
 
 	/* The ends of the curves the settings pick: 1 %, 10 %, 50 %, 100 %. */
 	CHECK(at(1, 0) == 1);
@@ -31,7 +31,7 @@ int main(void)
 	own[6][0] = 8;
 	struct auto_brightness o = { .levels = own };
 	auto_brightness_add(&o, 0, 0);
-	CHECK(auto_brightness_percent(&o, 30) == 8);
+	CHECK(auto_brightness_update_percent(&o, 30) == 8);
 	CHECK(at(1, 2000) == 100);
 	CHECK(at(100, 1000) == 100);
 	CHECK(at(100, 900) == 98);
@@ -79,19 +79,19 @@ int main(void)
 		auto_brightness_add(&h, (l), 0); \
 	} while (0)
 	FEED(150);
-	CHECK(auto_brightness_percent(&h, 100) == 75);
+	CHECK(auto_brightness_update_percent(&h, 100) == 75);
 	FEED(105);
-	CHECK(auto_brightness_percent(&h, 100) == 75);
+	CHECK(auto_brightness_update_percent(&h, 100) == 75);
 	FEED(104);
-	CHECK(auto_brightness_percent(&h, 100) == 69);
+	CHECK(auto_brightness_update_percent(&h, 100) == 69);
 	FEED(150);
-	CHECK(auto_brightness_percent(&h, 100) == 75);
+	CHECK(auto_brightness_update_percent(&h, 100) == 75);
 	FEED(195);
-	CHECK(auto_brightness_percent(&h, 100) == 75);
+	CHECK(auto_brightness_update_percent(&h, 100) == 75);
 	FEED(196);
-	CHECK(auto_brightness_percent(&h, 100) == 80);
+	CHECK(auto_brightness_update_percent(&h, 100) == 80);
 	/* A new setting takes its own curve straight away. */
-	CHECK(auto_brightness_percent(&h, 10) == 26);
+	CHECK(auto_brightness_update_percent(&h, 10) == 26);
 
 	/* At 50 %, from 10 lux the light has to pass 46 lux for 1.5 s, or fall under 3 for 10 s. */
 	static const struct lux_hysteresis fossil = {
@@ -104,32 +104,32 @@ int main(void)
 	struct auto_brightness f = { .hysteresis = &fossil };
 	auto_brightness_reset(&f);
 	auto_brightness_add(&f, 10, 0);
-	int dim = auto_brightness_percent(&f, 50);
+	int dim = auto_brightness_update_percent(&f, 50);
 	CHECK(f.lux_low == 3 && f.lux_high == 46);
 	auto_brightness_reset(&f);
 	auto_brightness_add(&f, 40, 1000);
-	CHECK(auto_brightness_percent(&f, 50) != dim);
+	CHECK(auto_brightness_update_percent(&f, 50) != dim);
 	struct auto_brightness g = { .hysteresis = &fossil };
 	auto_brightness_add(&g, 10, 0);
-	CHECK(auto_brightness_percent(&g, 50) == dim);
+	CHECK(auto_brightness_update_percent(&g, 50) == dim);
 	for (uint32_t t = 0; t <= 1000; t += 250) {
 		auto_brightness_add(&g, 40, t);
-		CHECK(auto_brightness_percent(&g, 50) == dim);
+		CHECK(auto_brightness_update_percent(&g, 50) == dim);
 	}
 	/* The median passes 46 lux at the third reading of 400. */
 	for (uint32_t t = 2000; t < 4000; t += 250) {
 		auto_brightness_add(&g, 400, t);
-		CHECK(auto_brightness_percent(&g, 50) == dim);
+		CHECK(auto_brightness_update_percent(&g, 50) == dim);
 	}
 	auto_brightness_add(&g, 400, 4000);
-	CHECK(auto_brightness_percent(&g, 50) > dim);
+	CHECK(auto_brightness_update_percent(&g, 50) > dim);
 	int bright = g.level;
 	for (uint32_t t = 4250; t < 14750; t += 250) {
 		auto_brightness_add(&g, 1, t);
-		CHECK(auto_brightness_percent(&g, 50) == bright);
+		CHECK(auto_brightness_update_percent(&g, 50) == bright);
 	}
 	auto_brightness_add(&g, 1, 14750);
-	CHECK(auto_brightness_percent(&g, 50) < bright);
+	CHECK(auto_brightness_update_percent(&g, 50) < bright);
 
 	puts(failures ? "auto_brightness_test: FAILED" : "auto_brightness_test: ok");
 	return failures != 0;
