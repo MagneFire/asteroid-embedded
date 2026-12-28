@@ -154,6 +154,7 @@ void bt_host_get_params(struct bt_params *params);
 /* Off the wrist: advertising and the link at long intervals, and no
  * battery checks. */
 void bt_host_set_low_power(bool on);
+void bt_host_set_low_latency(bool enabled);
 void bt_host_set_awake(bool awake);
 
 /* A fixed_max other than 0 holds that interval whatever the state. */
@@ -210,6 +211,8 @@ bool bt_gatt_take_screenshot_request(void) __attribute__((warn_unused_result));
 void bt_gatt_screenshot_send(const uint8_t *data, uint32_t len);
 bool bt_gatt_is_screenshot_busy(void);
 bool bt_gatt_is_busy(void);
+bool bt_gatt_is_active(void);
+uint32_t bt_gatt_get_next_ms(void);
 int bt_console_init(void) __attribute__((warn_unused_result));
 void bt_console_set_subscribed(uint16_t attr, bool enabled);
 void bt_console_disconnected(void);

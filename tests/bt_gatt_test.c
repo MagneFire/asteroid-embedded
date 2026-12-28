@@ -18,7 +18,7 @@ static unsigned sent_len, longest;
 static const uint8_t *flat_data;
 static unsigned flat_len;
 static uint32_t now;
-static bool console_subscribed, console_busy;
+static bool console_subscribed, console_busy, console_active, fast;
 static unsigned console_polls;
 
 int ble_gap_conn_find(uint16_t handle, struct ble_gap_conn_desc *desc)
@@ -156,6 +156,16 @@ void bt_console_poll(void)
 bool bt_console_is_busy(void)
 {
 	return console_busy;
+}
+
+bool bt_console_is_active(void)
+{
+	return console_active;
+}
+
+void bt_host_set_low_latency(bool enabled)
+{
+	fast = enabled;
 }
 
 static void connect_phone(struct ble_gap_sec_state state)
@@ -316,6 +326,40 @@ static void test_computer(void)
 	CHECK(console_polls == before + 1);
 	bt_gatt_disconnected();
 	CHECK(!console_subscribed);
+
+	console_active = true;
+	CHECK(bt_gatt_is_active());
+	console_active = false;
+	CHECK(!bt_gatt_is_active());
+}
+
+static void test_low_latency(void)
+{
+	connect_phone(secure);
+	bt_gatt_subscribe(CONN, 99, true);
+	bt_gatt_poll();
+	CHECK(!fast && bt_gatt_get_next_ms() == UINT32_MAX);
+	bt_gatt_note_activity();
+	CHECK(!fast);
+	bt_gatt_poll();
+	CHECK(fast && bt_gatt_get_next_ms() == LOW_LATENCY_MS);
+	now += LOW_LATENCY_MS - 1;
+	bt_gatt_poll();
+	CHECK(fast && bt_gatt_get_next_ms() == 1);
+	bt_gatt_note_activity();
+	now += 1;
+	bt_gatt_poll();
+	CHECK(fast);
+	now += LOW_LATENCY_MS;
+	CHECK(bt_gatt_get_next_ms() <= 1);
+	bt_gatt_poll();
+	CHECK(!fast && bt_gatt_get_next_ms() == UINT32_MAX);
+
+	bt_gatt_note_activity();
+	bt_gatt_poll();
+	CHECK(fast);
+	bt_gatt_disconnected();
+	CHECK(!fast && bt_gatt_get_next_ms() == UINT32_MAX);
 }
 
 int main(void)
@@ -326,6 +370,7 @@ int main(void)
 	test_screenshot();
 	test_disconnect();
 	test_computer();
+	test_low_latency();
 	if (failures)
 		return 1;
 	puts("bt_gatt_test: ok");

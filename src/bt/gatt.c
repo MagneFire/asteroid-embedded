@@ -45,7 +45,10 @@ static uint8_t shot_value[MYNEWT_VAL(BLE_ATT_PREFERRED_MTU) - 3];
 static unsigned shot_value_len;
 
 #define STALL_MS 2000
+/* Changing the interval takes several connection events. */
+#define LOW_LATENCY_MS 5000
 static uint32_t activity_t;
+static bool low_latency;
 
 static uint8_t battery_percent(void)
 {
@@ -245,6 +248,7 @@ unsigned bt_gatt_get_value_max(void)
 void bt_gatt_note_activity(void)
 {
 	activity_t = time_ms();
+	low_latency = true;
 }
 
 int bt_gatt_send(uint16_t handle, const void *data, unsigned len)
@@ -283,6 +287,8 @@ void bt_gatt_disconnected(void)
 	sub_media = sub_screenshot = shot_request = shot_header = false;
 	shot_abort();
 	bt_console_disconnected();
+	low_latency = false;
+	bt_host_set_low_latency(false);
 }
 
 int bt_gatt_media_command(const uint8_t *v, unsigned n)
@@ -352,6 +358,19 @@ void bt_gatt_poll(void)
 		}
 	}
 	bt_console_poll();
+	if (time_ms() - activity_t >= LOW_LATENCY_MS)
+		low_latency = false;
+	bt_host_set_low_latency(low_latency);
+}
+
+bool bt_gatt_is_active(void)
+{
+	return bt_console_is_active();
+}
+
+uint32_t bt_gatt_get_next_ms(void)
+{
+	return low_latency ? ms_left(activity_t, LOW_LATENCY_MS, time_ms()) : UINT32_MAX;
 }
 
 bool bt_gatt_is_busy(void)

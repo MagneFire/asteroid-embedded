@@ -56,12 +56,16 @@ static struct bt_params params = { 24, 40, 4, 500 };
 /* Off the wrist: up to 1.4 s between the events the watch listens to,
  * at the 15 ms steps Apple's guidelines ask for. */
 static const struct bt_params low_params = { 48, 72, 15, 600 };
-static bool low_power, awake = true;
+/* 15-30 ms, which Apple's guidelines allow too. */
+static const struct bt_params low_latency_params = { 12, 24, 0, 500 };
+static bool low_power, low_latency, awake = true;
 
 /* What is asked of the phone now. */
 static const struct bt_params *asked(void)
 {
-	return low_power && params.itvl_max ? &low_params : &params;
+	if (!params.itvl_max)
+		return &params;
+	return low_latency ? &low_latency_params : low_power ? &low_params : &params;
 }
 
 /* Asking again costs a wakeup, staying at latency 0 costs radio listens
@@ -76,6 +80,8 @@ static uint32_t params_t;
 static uint32_t params_wait = PARAMS_RETRY_MS;
 static uint32_t params_held_t;
 static bool params_held;
+/* Something else was wanted while a request was still open. */
+static bool params_late;
 #define PARAMS_REFUSED     BLE_HS_HCI_ERR(BLE_ERR_INV_LMP_LL_PARM)
 #define PARAMS_REFUSED_MAX 3
 #define PARAMS_DROP_MS     3600000
@@ -92,7 +98,7 @@ static void params_again(void)
 static void params_restart(void)
 {
 	params_wait = PARAMS_RETRY_MS;
-	params_held = false;
+	params_held = params_late = false;
 	params_t = 0;
 }
 
@@ -115,6 +121,7 @@ static void request_params(uint16_t c)
 					.latency = a->latency,
 					.supervision_timeout = a->timeout };
 	int rc = ble_gap_update_params(c, &p);
+	params_late = rc == BLE_HS_EALREADY;
 	if (rc) {
 		log_printf("bt: connection update not asked: %d\n", rc);
 		params_again();
@@ -150,7 +157,7 @@ static bool params_refused_again(uint16_t handle, const struct ble_gap_conn_desc
 	if (++params_refused == 1)
 		request_l2cap(handle);
 	if (params_refused < PARAMS_REFUSED_MAX || awake || bt_gatt_is_screenshot_busy() ||
-	    desc->conn_latency || desc->conn_itvl >= params.itvl_min ||
+	    bt_gatt_is_active() || desc->conn_latency || desc->conn_itvl >= params.itvl_min ||
 	    (params_dropped && time_ms() - params_dropped_t < PARAMS_DROP_MS) ||
 	    ble_gap_terminate(handle, BLE_ERR_REM_USER_CONN_TERM))
 		return false;
@@ -319,6 +326,9 @@ static int gap_event(struct ble_gap_event *ev, void *arg)
 					params_held_t = time_ms();
 				}
 				params_t = 0;
+			} else if (params_late) {
+				params_late = false;
+				params_t = time_ms() | 1;
 			} else {
 				/* Going back after the latency held a while is the
 				 * phone's own update, not a fight over parameters. */
@@ -623,20 +633,31 @@ static void adv_repick(void)
 
 /* A link asks for the matching parameters once it is encrypted, as it
  * does after pairing. */
+static void params_changed(void)
+{
+	struct ble_gap_conn_desc desc;
+	if (!host_on || conn == BLE_HS_CONN_HANDLE_NONE || ble_gap_conn_find(conn, &desc) ||
+	    !desc.sec_state.encrypted)
+		return;
+	params_restart();
+	request_params(conn);
+}
+
 void bt_host_set_low_power(bool on)
 {
-	struct ble_gap_conn_desc d;
 	if (on == low_power)
 		return;
 	low_power = on;
-	if (!host_on)
+	adv_repick();
+	params_changed();
+}
+
+void bt_host_set_low_latency(bool enabled)
+{
+	if (enabled == low_latency)
 		return;
-	if (conn == BLE_HS_CONN_HANDLE_NONE) {
-		adv_repick();
-	} else if (!ble_gap_conn_find(conn, &d) && d.sec_state.encrypted) {
-		params_restart();
-		request_params(conn);
-	}
+	low_latency = enabled;
+	params_changed();
 }
 
 void bt_host_set_awake(bool on)
@@ -661,7 +682,9 @@ uint32_t bt_get_idle_ms(void)
 	if (!ble_npl_eventq_is_empty(nimble_port_get_dflt_eventq()) ||
 	    key_missing != BLE_HS_CONN_HANDLE_NONE)
 		return 0;
-	uint32_t next = bt_npl_get_next_ms();
+	uint32_t next = bt_npl_get_next_ms(), gatt_ms = bt_gatt_get_next_ms();
+	if (gatt_ms < next)
+		next = gatt_ms;
 	if (params_t && conn != BLE_HS_CONN_HANDLE_NONE) {
 		int32_t left = (int32_t)(params_t - time_ms());
 		uint32_t at = left > 0 ? (uint32_t)left : 0;
