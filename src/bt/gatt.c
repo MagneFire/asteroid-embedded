@@ -12,22 +12,13 @@
 #include "sensors/hub.h"
 #include "host/ble_hs.h"
 #include "bt.h"
+#include "gatt.h"
 #include "civil.h"
 #include "notify/notify.h"
 #include "media/media.h"
 #include "weather/weather.h"
 
-#define ASTEROID_UUID(n)                                                                          \
-	BLE_UUID128_INIT(0x05, 0x1d, 0x40, 0x7e, 0xa5, 0, 0, 0, 0, 0, 0, 0, (n) & 0xff, (n) >> 8, \
-			 0, 0)
-#define UUID128(n) (&((const ble_uuid128_t)ASTEROID_UUID(n)).u)
-#define UUID16(n)  (&((const ble_uuid16_t)BLE_UUID16_INIT(n)).u)
-
-#define AUTH_WRITE (BLE_GATT_CHR_F_WRITE | BLE_GATT_CHR_F_WRITE_ENC | BLE_GATT_CHR_F_WRITE_AUTHEN)
-#define AUTH_READ  (BLE_GATT_CHR_F_READ | BLE_GATT_CHR_F_READ_ENC | BLE_GATT_CHR_F_READ_AUTHEN)
-/* Not readable: the read flags only have NimBLE ask the same security of
- * the subscription. */
-#define AUTH_NOTIFY (BLE_GATT_CHR_F_NOTIFY | BLE_GATT_CHR_F_READ_ENC | BLE_GATT_CHR_F_READ_AUTHEN)
+#define UUID16(n) (&((const ble_uuid16_t)BLE_UUID16_INIT(n)).u)
 
 #define CHR_TIME_SET        0x5001
 #define CHR_SCREENSHOT_REQ  0x6001
@@ -224,20 +215,20 @@ void bt_gatt_battery_check(void)
 	}
 }
 
-static bool link_is_secure(uint16_t handle)
+bool bt_gatt_is_link_secure(uint16_t conn)
 {
 	struct ble_gap_conn_desc desc;
-	return !ble_gap_conn_find(handle, &desc) && desc.sec_state.encrypted &&
+	return !ble_gap_conn_find(conn, &desc) && desc.sec_state.encrypted &&
 	       desc.sec_state.authenticated && desc.sec_state.bonded;
 }
 
 /* NimBLE checks neither the link nor the subscription for these. */
-static int notify_value(uint16_t handle, const void *p, unsigned n)
+int bt_gatt_notify(uint16_t handle, const void *data, unsigned len)
 {
-	if (!link_is_secure(sub_conn))
+	if (!bt_gatt_is_link_secure(sub_conn))
 		return BLE_HS_EAUTHEN;
-	struct os_mbuf *om = ble_hs_mbuf_from_flat(p, (uint16_t)n);
-	return om ? ble_gatts_notify_custom(sub_conn, handle, om) : BLE_HS_ENOMEM;
+	struct os_mbuf *mbuf = ble_hs_mbuf_from_flat(data, (uint16_t)len);
+	return mbuf ? ble_gatts_notify_custom(sub_conn, handle, mbuf) : BLE_HS_ENOMEM;
 }
 
 static void shot_abort(void)
@@ -268,7 +259,7 @@ void bt_gatt_disconnected(void)
 
 int bt_gatt_media_command(const uint8_t *v, unsigned n)
 {
-	return sub_media ? notify_value(h_media, v, n) : BLE_HS_ENOTCONN;
+	return sub_media ? bt_gatt_notify(h_media, v, n) : BLE_HS_ENOTCONN;
 }
 
 bool bt_gatt_take_screenshot_request(void)
@@ -287,7 +278,7 @@ void bt_gatt_screenshot_send(const uint8_t *p, uint32_t n)
 	if (!p || !n) {
 		shot_value[0] = '0';
 		shot_value_len = 1;
-		notify_value(h_screenshot, shot_value, 1);
+		bt_gatt_notify(h_screenshot, shot_value, 1);
 		return;
 	}
 	shot = p;
@@ -318,7 +309,7 @@ void bt_gatt_poll(void)
 			memcpy(shot_value, shot + shot_off, size);
 		}
 		shot_value_len = size;
-		int ret = size ? notify_value(h_screenshot, shot_value, size) : BLE_HS_ENOTCONN;
+		int ret = size ? bt_gatt_notify(h_screenshot, shot_value, size) : BLE_HS_ENOTCONN;
 		if (ret == BLE_HS_ENOMEM)
 			break;
 		if (ret) {
