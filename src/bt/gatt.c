@@ -24,6 +24,9 @@
 
 #define AUTH_WRITE (BLE_GATT_CHR_F_WRITE | BLE_GATT_CHR_F_WRITE_ENC | BLE_GATT_CHR_F_WRITE_AUTHEN)
 #define AUTH_READ  (BLE_GATT_CHR_F_READ | BLE_GATT_CHR_F_READ_ENC | BLE_GATT_CHR_F_READ_AUTHEN)
+/* Not readable: the read flags only have NimBLE ask the same security of
+ * the subscription. */
+#define AUTH_NOTIFY (BLE_GATT_CHR_F_NOTIFY | BLE_GATT_CHR_F_READ_ENC | BLE_GATT_CHR_F_READ_AUTHEN)
 
 #define CHR_TIME_SET        0x5001
 #define CHR_SCREENSHOT_REQ  0x6001
@@ -160,7 +163,7 @@ static const struct ble_gatt_svc_def services[] = {
 				CHR(0x7002, AUTH_WRITE, NULL),
 				CHR(0x7003, AUTH_WRITE, NULL),
 				CHR(0x7004, AUTH_WRITE, NULL),
-				CHR(CHR_MEDIA_COMMANDS, BLE_GATT_CHR_F_NOTIFY, &h_media),
+				CHR(CHR_MEDIA_COMMANDS, AUTH_NOTIFY, &h_media),
 				CHR(0x7006, AUTH_WRITE, NULL),
 				{ 0 },
 			},
@@ -183,7 +186,7 @@ static const struct ble_gatt_svc_def services[] = {
 		.characteristics =
 			(const struct ble_gatt_chr_def[]){
 				CHR(CHR_NOTIF_UPDATE, AUTH_WRITE, NULL),
-				CHR(CHR_NOTIF_FEEDBACK, BLE_GATT_CHR_F_NOTIFY, &h_notif_feedback),
+				CHR(CHR_NOTIF_FEEDBACK, AUTH_NOTIFY, &h_notif_feedback),
 				{ 0 },
 			},
 	},
@@ -220,8 +223,18 @@ void bt_gatt_battery_check(void)
 	}
 }
 
+static bool link_is_secure(uint16_t handle)
+{
+	struct ble_gap_conn_desc desc;
+	return !ble_gap_conn_find(handle, &desc) && desc.sec_state.encrypted &&
+	       desc.sec_state.authenticated && desc.sec_state.bonded;
+}
+
+/* NimBLE checks neither the link nor the subscription for these. */
 static int notify_value(uint16_t handle, const void *p, unsigned n)
 {
+	if (!link_is_secure(sub_conn))
+		return BLE_HS_EAUTHEN;
 	struct os_mbuf *om = ble_hs_mbuf_from_flat(p, (uint16_t)n);
 	return om ? ble_gatts_notify_custom(sub_conn, handle, om) : BLE_HS_ENOMEM;
 }
