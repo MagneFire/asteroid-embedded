@@ -76,6 +76,12 @@ static uint32_t params_t;
 static uint32_t params_wait = PARAMS_RETRY_MS;
 static uint32_t params_held_t;
 static bool params_held;
+#define PARAMS_REFUSED     BLE_HS_HCI_ERR(BLE_ERR_INV_LMP_LL_PARM)
+#define PARAMS_REFUSED_MAX 3
+#define PARAMS_DROP_MS     3600000
+static unsigned params_refused;
+static uint32_t params_dropped_t;
+static bool params_dropped;
 
 static void params_again(void)
 {
@@ -116,6 +122,43 @@ static void request_params(uint16_t c)
 		uint32_t wait = params_wait > PARAMS_PENDING_MS ? params_wait : PARAMS_PENDING_MS;
 		params_t = (time_ms() + wait) | 1;
 	}
+}
+
+static void l2cap_done(uint16_t handle, int status, void *arg)
+{
+	(void)handle;
+	(void)arg;
+	log_printf("bt: l2cap connection update %d\n", status);
+}
+
+static void request_l2cap(uint16_t handle)
+{
+	const struct bt_params *wanted = asked();
+	struct ble_l2cap_sig_update_params update = { .itvl_min = wanted->itvl_min,
+						      .itvl_max = wanted->itvl_max,
+						      .slave_latency = wanted->latency,
+						      .timeout_multiplier = wanted->timeout };
+	if (!wanted->itvl_max)
+		return;
+	int ret = ble_l2cap_sig_update(handle, &update, l2cap_done, NULL);
+	if (ret)
+		log_printf("bt: l2cap connection update not asked: %d\n", ret);
+}
+
+static bool params_refused_again(uint16_t handle, const struct ble_gap_conn_desc *desc)
+{
+	if (++params_refused == 1)
+		request_l2cap(handle);
+	if (params_refused < PARAMS_REFUSED_MAX || awake || bt_gatt_is_screenshot_busy() ||
+	    desc->conn_latency || desc->conn_itvl >= params.itvl_min ||
+	    (params_dropped && time_ms() - params_dropped_t < PARAMS_DROP_MS) ||
+	    ble_gap_terminate(handle, BLE_ERR_REM_USER_CONN_TERM))
+		return false;
+	log_printf("bt: connection updates refused, reconnecting\n");
+	params_dropped = true;
+	params_dropped_t = time_ms();
+	params_refused = 0;
+	return true;
 }
 
 static void request_data_len(uint16_t handle)
@@ -226,6 +269,7 @@ static int gap_event(struct ble_gap_event *ev, void *arg)
 		}
 		conn = ev->connect.conn_handle;
 		mtu = BLE_ATT_MTU_DFLT;
+		params_refused = 0;
 		events_note("bt connected");
 		state = BT_HOST_CONNECTED;
 		if (!ble_gap_conn_find(conn, &d)) {
@@ -264,6 +308,11 @@ static int gap_event(struct ble_gap_event *ev, void *arg)
 				"bt: connection update %d, interval %u, latency %u, timeout %u\n",
 				ev->conn_update.status, d.conn_itvl, d.conn_latency,
 				d.supervision_timeout);
+			if (ev->conn_update.status == PARAMS_REFUSED &&
+			    params_refused_again(ev->conn_update.conn_handle, &d))
+				break;
+			if (!ev->conn_update.status)
+				params_refused = 0;
 			if (params_match(&d)) {
 				if (!params_held) {
 					params_held = true;
