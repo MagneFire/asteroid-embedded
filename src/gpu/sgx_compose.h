@@ -1,5 +1,5 @@
 /* The frame put together on the SGX530 (sgx_compose.c): the drawing
- * calls of draw.h and a3xx.h on minnow, each frame on the GPU while it
+ * calls of draw.h and gpu.h on minnow, each frame on the GPU while it
  * is on and works, otherwise on the CPU (soft.c). */
 #ifndef SGX_COMPOSE_H
 #define SGX_COMPOSE_H

@@ -45,7 +45,7 @@ set(SRCS_qcom ${SRCS_ap}
   src/soc/qcom/smem_find.c src/soc/qcom/mdt.c src/soc/qcom/smd.c src/soc/qcom/wcnss.c src/soc/qcom/wcnss_msg.c
   src/soc/qcom/swd_phy.c src/sensors/mcu_swd.c src/sensors/mcu_blackbox.c src/lib/swd.c src/lib/swd_box.c src/lib/swd_dp.c
   src/board/detect.c ${QCOM_BOARD_SRCS} src/soc/qcom/console.c
-  src/sensors/hub.c src/sensors/hub_em7184.c src/sensors/hub_lis3dsh.c src/sensors/hub_lsm6ds3.c
+  src/sensors/hub_stm32.c src/sensors/hub_em7184.c src/sensors/hub_lis3dsh.c src/sensors/hub_lsm6ds3.c
   src/sensors/hub_icm40604.c src/sensors/hub_mpu6515.c src/sensors/pedometer.c src/sensors/pah8001.c
   src/sensors/pah8011.c
   src/sensors/hr.c src/sensors/raise.c src/sensors/ak09918.c src/sensors/bmp280.c src/sensors/compass.c src/sensors/fusion.c
@@ -53,7 +53,7 @@ set(SRCS_qcom ${SRCS_ap}
   src/sensors/hub_xpro.c src/sensors/xpro_proto.c
   src/sensors/hub_snshub.c src/companion/wire.c src/companion/proto.c
   src/sensors/light_tsl2584.c src/sensors/tsl2584.c src/sensors/light_al3320.c src/sensors/light_ltr308.c src/sensors/ltr308.c
-  src/input/touch.c src/input/touch_it7260.c src/input/fts.c src/input/touch_fts.c src/input/hx852x.c
+  src/input/touch_rmi4.c src/input/touch_it7260.c src/input/fts.c src/input/touch_fts.c src/input/hx852x.c
   src/input/touch_hx852x.c src/input/touch_tma525.c src/input/tma525_proto.c
   src/input/raydium.c src/input/touch_raydium.c
   src/input/haptics_drv2605.c src/input/haptics_pmic.c src/input/haptics_gp.c src/input/haptics_aw8624.c
@@ -82,7 +82,7 @@ set(SRCS_bcm23550 ${SRCS_ap}
   src/soc/bcm23550/pmu.c src/soc/bcm23550/battery_bcmpmu.c src/soc/bcm23550/console.c
   src/board/tetra.c src/gpu/soft.c src/gpu/vc4.c src/gpu/vc4_draw.c src/gpu/vc4_compose.c
   src/display/display_tetra.c src/display/backlight_lm3630a.c
-  src/input/touch.c src/input/haptics_audioh.c
+  src/input/touch_rmi4.c src/input/haptics_audioh.c
   src/sensors/hub_em7180.c src/sensors/light_bh1721.c src/compass_app.c
   src/storage/emmc_bcm.c src/storage/sony_ta.c
   src/bt/bcm.c src/usb/dcd_dwc2_kona.c src/usb/port_dwc2_bcm.c)

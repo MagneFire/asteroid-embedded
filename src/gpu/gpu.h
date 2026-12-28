@@ -1,5 +1,5 @@
-#ifndef A3XX_H
-#define A3XX_H
+#ifndef GPU_H
+#define GPU_H
 #include <stdint.h>
 #include <stdbool.h>
 

@@ -14,7 +14,7 @@
  * sgx_compose_set_enabled(true). */
 #include <string.h>
 #include "asteroid.h"
-#include "gpu/a3xx.h"
+#include "gpu/gpu.h"
 #include "gpu/soft.h"
 #include "gpu/paint.h"
 #include "gpu/sgx.h"
@@ -512,7 +512,7 @@ static bool replay(void)
 	return soft_draw_end();
 }
 
-/* --- draw.h and a3xx.h */
+/* --- draw.h and gpu.h */
 
 /* At start and after sleep: on the GPU if it was turned on and has not
  * failed since. */

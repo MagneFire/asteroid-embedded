@@ -1,4 +1,4 @@
-/* The drawing calls of draw.h, a3xx.h and paint.h on tetra: each frame goes to the V3D
+/* The drawing calls of draw.h, gpu.h and paint.h on tetra: each frame goes to the V3D
  * (vc4_draw.c) while it came up and passed its selftest, otherwise to the CPU (soft.c). On the
  * V3D a frame is a list of draws, in the order they are called: the mesh's triangles, then every
  * layer and indicator as textured rectangles blended over it. The V3D turns the layers and, in
@@ -9,7 +9,7 @@
 #include <string.h>
 #include "asteroid.h"
 #include "soc/mmu.h"
-#include "gpu/a3xx.h"
+#include "gpu/gpu.h"
 #include "gpu/soft.h"
 #include "gpu/paint.h"
 #include "gpu/vc4.h"
@@ -252,7 +252,7 @@ static bool replay(void)
 	return soft_draw_end();
 }
 
-/* --- draw.h and a3xx.h */
+/* --- draw.h and gpu.h */
 
 /* At start and after sleep: on the V3D unless it has failed, or does not come up. */
 bool gpu_init(void)

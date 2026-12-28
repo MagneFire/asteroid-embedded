@@ -5,7 +5,7 @@
 #include "soc/mmu.h"
 #include "app.h"
 #include "display/display.h"
-#include "gpu/a3xx.h"
+#include "gpu/gpu.h"
 #include "gpu/adreno.h"
 #include "gpu/draw.h"
 #include "gpu/paint.h"

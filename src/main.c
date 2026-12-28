@@ -10,7 +10,7 @@
 #include "display/display.h"
 #include "input/touch.h"
 #include "console/console.h"
-#include "gpu/a3xx.h"
+#include "gpu/gpu.h"
 #include "ui/ui.h"
 #include "ui/stack.h"
 #include "ui/rotation.h"

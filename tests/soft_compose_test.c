@@ -2,7 +2,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include "asteroid.h"
-#include "gpu/a3xx.h"
+#include "gpu/gpu.h"
 #include "gpu/soft.h"
 
 #define W 16

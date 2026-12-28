@@ -1,5 +1,5 @@
-/* draw.h, a3xx.h and paint.h for a SoC without a GPU driver, all on the CPU. */
-#include "gpu/a3xx.h"
+/* draw.h, gpu.h and paint.h for a SoC without a GPU driver, all on the CPU. */
+#include "gpu/gpu.h"
 #include "gpu/soft.h"
 
 bool gpu_init(void)

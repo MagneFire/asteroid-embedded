@@ -11,7 +11,7 @@
 #include "screenshot/screenshot.h"
 #include "usb/adb.h"
 #include "usb/usb.h"
-#include "gpu/a3xx.h"
+#include "gpu/gpu.h"
 #include "companion/companion.h"
 #include "soc/gauge_max17050.h"
 

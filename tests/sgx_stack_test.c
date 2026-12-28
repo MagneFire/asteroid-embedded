@@ -10,7 +10,7 @@
 #include <sys/types.h>
 #include <sys/wait.h>
 #include "soc/mmu.h"
-#include "gpu/a3xx.h"
+#include "gpu/gpu.h"
 #include "gpu/soft.h"
 #include "gpu/sgx.h"
 #include "gpu/sgx_image.h"

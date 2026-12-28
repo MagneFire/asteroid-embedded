@@ -7,7 +7,7 @@
 #include <string.h>
 #include "asteroid.h"
 #include "gpu/adreno.h"
-#include "gpu/a3xx.h"
+#include "gpu/gpu.h"
 #include "gpu/soft.h"
 #include "gpu/qcom_compose.c"
 

@@ -1,11 +1,11 @@
-/* The drawing calls of draw.h, a3xx.h and paint.h on the Qualcomm
+/* The drawing calls of draw.h, gpu.h and paint.h on the Qualcomm
  * watches: the Adreno (a3xx.c, draw.c, paint.c) while it comes up and
  * passes its selftest, otherwise the CPU (soft.c). The choice is made
  * at start and for good: a GPU that fails to come back after sleep is
  * not tried again, and memory handed out for one is usable by the other,
  * as both are plain memory to the CPU. */
 #include "asteroid.h"
-#include "gpu/a3xx.h"
+#include "gpu/gpu.h"
 #include "gpu/adreno.h"
 #include "gpu/soft.h"
 #include "gpu/qcom_compose.h"

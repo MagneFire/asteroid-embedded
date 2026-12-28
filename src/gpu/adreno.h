@@ -1,4 +1,4 @@
-/* The Adreno 305B's side of the drawing calls of draw.h and a3xx.h, and
+/* The Adreno 305B's side of the drawing calls of draw.h and gpu.h, and
  * of the UI's paint.h, under names of their own: on the Qualcomm watches
  * qcom_compose.c forwards the calls to these while the GPU works and to
  * the CPU's (soft.h) when it does not. The calls are documented in those

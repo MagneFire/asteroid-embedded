@@ -30,7 +30,7 @@
 #include <string.h>
 #include "asteroid.h"
 #include "soc/mmu.h"
-#include "gpu/a3xx.h"
+#include "gpu/gpu.h"
 #include "gpu/paint.h"
 #include "gpu/soft.h"
 #include "gpu/sgx.h"
