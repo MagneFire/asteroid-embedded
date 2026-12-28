@@ -40,6 +40,13 @@ static uint16_t fixed_min, fixed_max;
 static void advertise(void);
 static void fast_for(uint32_t ms);
 
+/* Not in NimBLE's public headers. */
+uint32_t ble_hs_hci_get_le_supported_feat(void);
+#define LE_FEAT_DATA_LEN_EXT 0x20
+/* The longest packet, and its time on air at 1 Mbit/s. */
+#define DATA_LEN_MAX 251
+#define DATA_LEN_US  2120
+
 /* Asked for once the link is encrypted. The phone picks a 30-50 ms
  * interval and no latency, so the controller listens every interval even
  * when nothing is sent; with latency 4 it may skip four of every five
@@ -109,6 +116,17 @@ static void request_params(uint16_t c)
 		uint32_t wait = params_wait > PARAMS_PENDING_MS ? params_wait : PARAMS_PENDING_MS;
 		params_t = (time_ms() + wait) | 1;
 	}
+}
+
+static void request_data_len(uint16_t handle)
+{
+	if (!(ble_hs_hci_get_le_supported_feat() & LE_FEAT_DATA_LEN_EXT)) {
+		log_printf("bt: no data length extension\n");
+		return;
+	}
+	int ret = ble_gap_set_data_len(handle, DATA_LEN_MAX, DATA_LEN_US);
+	if (ret)
+		log_printf("bt: data length not asked: %d\n", ret);
 }
 
 static int mtu_done(uint16_t c, const struct ble_gatt_error *error, uint16_t m, void *arg)
@@ -223,6 +241,7 @@ static int gap_event(struct ble_gap_event *ev, void *arg)
 		 * splits every longer write and notification into many packets. */
 		if (ble_gattc_exchange_mtu(conn, mtu_done, NULL))
 			log_printf("bt: mtu exchange not started\n");
+		request_data_len(conn);
 		break;
 	case BLE_GAP_EVENT_DISCONNECT:
 		passkey = -1;
