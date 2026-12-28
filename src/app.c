@@ -405,7 +405,7 @@ static void probe(uint32_t now)
 }
 
 /* Off the wrist the radio advertises and keeps the link slowly, and on
- * a shelf it is off. */
+ * a shelf it is off, unless a computer uses the watch over it. */
 static void off_wrist_pass(uint32_t now)
 {
 	if (have_hub) {
@@ -421,6 +421,8 @@ static void off_wrist_pass(uint32_t now)
 	enum off_wrist_state wrist = power_off_wrist_get_state();
 	if (!probing || wrist != OFF_WRIST_ACTIVE)
 		wrist = power_off_wrist_step(now);
+	if (bt_gatt_is_active())
+		wrist = OFF_WRIST_ACTIVE;
 	if ((wrist >= OFF_WRIST_IDLE) != bt_low) {
 		bt_low = !bt_low;
 		bt_host_set_low_power(bt_low);
