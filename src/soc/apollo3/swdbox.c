@@ -121,12 +121,12 @@ void swdbox_poll(void)
 				 (uint32_t)(uintptr_t)nor_chunk;
 }
 
-bool swdbox_busy(void)
+bool swdbox_is_busy(void)
 {
 	return BOX->nor != 0;
 }
 
-bool swdbox_ap_watching(void)
+bool swdbox_is_ap_watching(void)
 {
 	volatile struct box *b = BOX;
 	return b->magic == MAGIC && b->ap_watch == AP_WATCH;
@@ -142,7 +142,7 @@ bool swdbox_fault_wait(uint32_t ms)
 {
 	static const uint8_t none[WIRE_HEADER];
 	volatile struct box *b = BOX;
-	if (!swdbox_ap_watching() || !companion_ap_normal())
+	if (!swdbox_is_ap_watching() || !companion_is_ap_normal())
 		return false;
 	burst_leave();
 	ios_stage(none, sizeof none, NULL, 0);

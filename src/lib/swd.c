@@ -103,7 +103,7 @@ static int swd_write_block(const struct swd_link *l, uint32_t addr, const uint32
 	return 0;
 }
 
-bool swd_halted(const struct swd_link *l)
+bool swd_is_halted(const struct swd_link *l)
 {
 	uint32_t v;
 	return !swd_read(l, DHCSR, &v) && (v & S_HALT);
@@ -304,7 +304,7 @@ static int park_setup(const struct swd_link *l)
 
 int swd_park(const struct swd_link *l)
 {
-	if ((!swd_halted(l) && swd_halt(l)) || park_setup(l))
+	if ((!swd_is_halted(l) && swd_halt(l)) || park_setup(l))
 		return SWD_ERR_LINK;
 	if (swd_reg_write(l, REG_MSP, CALL_STACK) || swd_reg_write(l, REG_SP, CALL_STACK) ||
 	    swd_reg_write(l, REG_XPSR, XPSR_THUMB) || swd_reg_write(l, REG_PC, PARK_ADDR) ||
@@ -364,7 +364,7 @@ static int rom_call(const struct swd_link *l, uint32_t fn, const uint32_t args[4
 {
 	if (fn != ROM_PAGE_ERASE && fn != ROM_PROGRAM_MAIN)
 		return SWD_ERR_REFUSED;
-	if (!swd_halted(l) || swd_write(l, BKPT_ADDR, BKPT_WORD))
+	if (!swd_is_halted(l) || swd_write(l, BKPT_ADDR, BKPT_WORD))
 		return SWD_ERR_LINK;
 	for (unsigned r = 0; r < 4; r++)
 		if (swd_reg_write(l, r, args[r]))

@@ -31,10 +31,11 @@ void usb_retry_soon(void)
 /* Keys typed into the console over SWD wait for the next pass. */
 uint32_t usb_next_ms(void)
 {
-	return swd_wanted() && (device_state().awake || swdbox_busy()) ? 1 : companion_next_ms();
+	return swd_is_wanted() && (device_state().awake || swdbox_is_busy()) ? 1 :
+									       companion_next_ms();
 }
 
-bool dcd_stuck(void)
+bool dcd_is_stuck(void)
 {
 	return false;
 }
@@ -50,7 +51,7 @@ void usb_poll(void)
 	companion_poll();
 }
 
-bool usb_connected(void)
+bool usb_is_connected(void)
 {
 	return false;
 }
@@ -60,16 +61,16 @@ bool usb_has_host(void)
 	return false;
 }
 
-bool usb_resting(void)
+bool usb_is_resting(void)
 {
-	return companion_resting();
+	return companion_is_resting();
 }
 
 void usb_stall_poll(void)
 {
 }
 
-bool usb_busy(void)
+bool usb_is_busy(void)
 {
 	return companion_next_ms() == 0;
 }
@@ -150,7 +151,7 @@ unsigned uart_read(unsigned uart, uint8_t *p, unsigned n)
 	return 0;
 }
 
-bool uart_cts(unsigned uart)
+bool uart_is_cts_active(unsigned uart)
 {
 	return false;
 }
@@ -159,7 +160,7 @@ void uart_stop(unsigned uart)
 {
 }
 
-bool uart_idle(unsigned uart)
+bool uart_is_idle(unsigned uart)
 {
 	return true;
 }
@@ -183,7 +184,7 @@ void screenshot_to_file(int layer)
 	log_printf("shot: no frame buffer to take it from\n");
 }
 
-bool screenshot_busy(void)
+bool screenshot_is_busy(void)
 {
 	return false;
 }

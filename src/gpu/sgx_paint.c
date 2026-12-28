@@ -228,7 +228,7 @@ int paint_mode_now(void)
 	return mode;
 }
 
-bool paint_gpu_lost(void)
+bool paint_is_gpu_lost(void)
 {
 	return dead;
 }
@@ -953,7 +953,7 @@ static void submit(void)
 			settle();
 		return;
 	}
-	if (sgx_draw_refused()) {
+	if (sgx_draw_is_refused()) {
 		stats.cpu[CPU_REFUSED]++;
 		if (!told)
 			log_printf("paint: a scene the GPU does not take, painted by the CPU: %s\n",
@@ -1100,7 +1100,7 @@ bool paint_begin(uint32_t *layer, uint32_t width, uint32_t height, uint32_t stri
 	if (mode != PAINT_MODE_GPU)
 		return true;
 	stats.repaints++;
-	rep.gpu = !dead && width == SIZE && height == SIZE && stride_px == SIZE && gpu_ready() &&
+	rep.gpu = !dead && width == SIZE && height == SIZE && stride_px == SIZE && gpu_is_ready() &&
 		  setup(layer);
 	stats.off += !rep.gpu;
 	return true;

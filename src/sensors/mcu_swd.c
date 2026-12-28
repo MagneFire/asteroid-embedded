@@ -240,7 +240,7 @@ static void cmd_status(void)
 	    swd_phy_khz());
 	say("mcu: last link DPIDR %08lx, %lu waits, %lu faults, %lu errors\n", debug_port.dpidr,
 	    debug_port.waits, debug_port.faults, debug_port.errors);
-	say("mcu: hub driver %s\n", snshub_held() ? "held" : "running");
+	say("mcu: hub driver %s\n", snshub_is_held() ? "held" : "running");
 	if (parked)
 		say("mcu: the core is parked in SRAM: flash or restore before any reset\n");
 	if (ram_running)
@@ -315,7 +315,7 @@ static void cmd_regs(void)
 
 	if (!session_open())
 		return;
-	bool was_halted = swd_halted(&link);
+	bool was_halted = swd_is_halted(&link);
 	if (!was_halted && swd_halt(&link)) {
 		say("mcu: could not halt the core\n");
 		session_close();
@@ -419,7 +419,7 @@ static bool backup_save(void)
 	for (uint32_t off = 0; off < SWD_INFO0_SIZE; off += CHUNK)
 		if (!read_twice(SWD_INFO0_BASE + off, CHUNK, info0 + off))
 			return false;
-	if (!swd_halted(&link)) {
+	if (!swd_is_halted(&link)) {
 		say("mcu: refused: the core ran during the reads\n");
 		return false;
 	}
@@ -449,7 +449,7 @@ static bool backup_save(void)
 
 static bool backup_more(void)
 {
-	if (console_cancelled()) {
+	if (console_is_cancelled()) {
 		say("mcu: backup stopped\n");
 		backup_end(false);
 		return false;
@@ -523,7 +523,7 @@ static void flash_failed(int r)
 
 static bool flash_more(void)
 {
-	if (console_cancelled()) {
+	if (console_is_cancelled()) {
 		flash_failed(SWD_ERR_STOPPED);
 		return false;
 	}
@@ -684,7 +684,7 @@ static bool log_ring(uint32_t from, uint32_t n, uint32_t cap)
 
 static bool log_follow(void)
 {
-	if (console_cancelled() || !console_connected()) {
+	if (console_is_cancelled() || !console_is_connected()) {
 		session_close();
 		return false;
 	}
@@ -806,7 +806,7 @@ static const char *nor_step(void)
 
 static bool nor_more(void)
 {
-	if (console_cancelled()) {
+	if (console_is_cancelled()) {
 		say("mcu: stopped\n");
 		nor_end(false);
 		return false;
@@ -903,12 +903,12 @@ static void shell_end(const char *why)
 
 static bool shell_more(void)
 {
-	if (!console_connected()) {
+	if (!console_is_connected()) {
 		shell_end(NULL);
 		return false;
 	}
 	uint32_t now = time_ms();
-	if (console_cancelled() && !shell.leaving) {
+	if (console_is_cancelled() && !shell.leaving) {
 		shell.leaving = true;
 		shell.leave_t = now;
 		shell.next = now - SHELL_MS;
@@ -959,7 +959,7 @@ static void cmd_shell(void)
  * does not answer delays it by little. */
 static bool swd_free(void)
 {
-	return mcu_swd_available() && !open && !held && !snshub_held();
+	return mcu_swd_available() && !open && !held && !snshub_is_held();
 }
 
 static int quick_open(void)

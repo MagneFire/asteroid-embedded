@@ -84,7 +84,7 @@ unsigned mp2661_ichg_ma(uint8_t code);
 int mp2661_zone(int decidegrees, int zone);
 /* Whether the band is looked at again: on a change of 1 C since the last
  * look, or once hot or cold can be left. */
-bool mp2661_zone_due(int decidegrees, int last, int zone);
+bool mp2661_is_zone_due(int decidegrees, int last, int zone);
 /* The band's charge current, 0 for no charging. */
 unsigned mp2661_zone_ma(int zone);
 

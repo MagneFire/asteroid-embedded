@@ -112,7 +112,7 @@ bool usb_port_rest(void)
 	return true;
 }
 
-bool usb_port_resting(void)
+bool usb_port_is_resting(void)
 {
 	return resting;
 }
@@ -122,7 +122,7 @@ const char *usb_port_rest_note(void)
 	return "";
 }
 
-bool usb_port_connected(void)
+bool usb_port_is_connected(void)
 {
 	return !resting && tud_connected() && !tud_suspended();
 }

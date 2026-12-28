@@ -41,10 +41,10 @@
 
 // After a wait times out the controller may still own its descriptors, so
 // they stay as they are and nothing is primed until dcd_init has reset it:
-// usb_cable sees dcd_stuck from the main loop and brings USB up from scratch.
+// usb_cable sees dcd_is_stuck from the main loop and brings USB up from scratch.
 static bool ci_stuck;
 
-bool dcd_stuck(void) { return ci_stuck; }
+bool dcd_is_stuck(void) { return ci_stuck; }
 
 static bool ci_wait_clear(volatile uint32_t *reg, uint32_t mask) {
 #if defined(TEST_USB_STUCK)

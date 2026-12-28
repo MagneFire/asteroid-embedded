@@ -46,7 +46,7 @@ void gpu_ring_submit(void)
 {
 }
 
-bool adreno_ready(void)
+bool adreno_is_ready(void)
 {
 	return ready_on;
 }

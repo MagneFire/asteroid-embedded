@@ -42,7 +42,7 @@ uint32_t charge_empty_wait_ms(uint32_t percent, int32_t ua, uint32_t cell_mah)
 					(uint32_t)ms;
 }
 
-bool charge_temp_plausible(int temp)
+bool charge_is_temp_plausible(int temp)
 {
 	return temp > TEMP_MIN && temp < TEMP_MAX;
 }

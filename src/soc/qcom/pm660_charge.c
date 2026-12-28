@@ -150,12 +150,12 @@ enum {
 	DISABLE,
 };
 
-bool pm660_chg_charging(uint8_t status1)
+bool pm660_chg_is_charging(uint8_t status1)
 {
 	return (status1 & 7) <= TAPER;
 }
 
-bool pm660_chg_done(uint8_t status1)
+bool pm660_chg_is_done(uint8_t status1)
 {
 	return (status1 & 7) == TERMINATE;
 }

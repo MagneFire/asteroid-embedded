@@ -238,7 +238,7 @@ const char *boot_arg(const char *key)
 static void read_bootargs(const void *fdt)
 {
 	uint32_t len;
-	const char *args = fdt_valid(fdt) ? fdt_prop(fdt, "/chosen", "bootargs", &len) : NULL;
+	const char *args = fdt_is_valid(fdt) ? fdt_prop(fdt, "/chosen", "bootargs", &len) : NULL;
 	args_line[0] = 0;
 	for (unsigned i = 0; i < ARRAY_SIZE(kept_args); i++)
 		kept_args[i].value[0] = 0;
@@ -277,11 +277,11 @@ static void read_bootargs(const void *fdt)
 void board_detect(uint32_t machtype, const void *fdt)
 {
 	uint32_t w = 0, h = 0;
-	const char *model = fdt_valid(fdt) ? fdt_prop(fdt, "/", "model", NULL) : NULL;
+	const char *model = fdt_is_valid(fdt) ? fdt_prop(fdt, "/", "model", NULL) : NULL;
 	uint32_t platform = smem_hw_platform(), subtype = smem_hw_subtype();
 	if (chip == &chip_8009) {
 		const struct board *b = NULL;
-		if (fdt_valid(fdt) &&
+		if (fdt_is_valid(fdt) &&
 		    (board = by_compatible(fdt, boards_8009, ARRAY_SIZE(boards_8009)))) {
 			board_detected_by = "device tree";
 			if (board == &board_beluga)
@@ -294,7 +294,7 @@ void board_detect(uint32_t machtype, const void *fdt)
 				if (b)
 					board = b;
 			}
-		} else if (fdt_valid(fdt) && (board = by_bootargs_8009(fdt)))
+		} else if (fdt_is_valid(fdt) && (board = by_bootargs_8009(fdt)))
 			board_detected_by = "bootargs";
 		else if (display_splash_size(&w, &h),
 			 (b = by_panel_8009(w, h)) && b != &board_catfish) {
@@ -316,7 +316,7 @@ void board_detect(uint32_t machtype, const void *fdt)
 	} else if (!w && smelt_gauge_answers()) {
 		board = &board_smelt;
 		board_detected_by = "fuel gauge";
-	} else if (fdt_valid(fdt) && (board = by_compatible(fdt, boards, ARRAY_SIZE(boards))))
+	} else if (fdt_is_valid(fdt) && (board = by_compatible(fdt, boards, ARRAY_SIZE(boards))))
 		board_detected_by = "device tree";
 	else if (platform == board_lenok.smem_platform) {
 		board = &board_lenok;

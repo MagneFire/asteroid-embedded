@@ -49,7 +49,7 @@ uint32_t rtc_read(void)
 	return kv->rtc;
 }
 
-bool rtc_valid(void)
+bool rtc_is_valid(void)
 {
 	return kv->rtc != 0;
 }

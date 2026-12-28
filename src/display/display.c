@@ -777,7 +777,7 @@ void display_wake(void)
 	display_show();
 }
 
-bool display_showing(void)
+bool display_is_showing(void)
 {
 	return !panel_asleep;
 }
@@ -802,7 +802,7 @@ void display_take_back(void)
 	released = false;
 }
 
-bool display_released(void)
+bool display_is_released(void)
 {
 	return released;
 }

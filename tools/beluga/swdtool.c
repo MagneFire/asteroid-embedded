@@ -466,7 +466,7 @@ static int cmd_backup(const char *dir)
 		if (read_all(parts[i].addr + parts[i].skip, parts[i].data + skip, words) ||
 		    read_all(parts[i].addr + parts[i].skip, b + skip, words))
 			return fail("read failed");
-		if (!swd_halted(&swd))
+		if (!swd_is_halted(&swd))
 			return refuse("the core ran during the reads, nothing saved");
 		if (memcmp(parts[i].data, b, parts[i].size))
 			return refuse("two reads differ: the link is not reliable, nothing saved");

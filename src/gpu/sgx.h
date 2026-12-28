@@ -21,9 +21,9 @@ bool sgx_stop(void);
 /* Off at once, without asking the microkernel: after it stopped working.
  * Safe in any state. */
 void sgx_halt(void);
-bool sgx_running(void);
+bool sgx_is_running(void);
 /* Since the last failure, until a start works again. */
-bool sgx_failed(void);
+bool sgx_has_failed(void);
 uint32_t sgx_generation(void);
 bool sgx_query(struct sgx_info *info);
 /* The microkernel's trace of its last steps, for the log. */

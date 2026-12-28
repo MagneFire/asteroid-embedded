@@ -120,7 +120,7 @@ bool pmic_is_pm660(void)
 	return true;
 }
 
-bool vbus_present(void)
+bool vbus_is_present(void)
 {
 	return vbus_on;
 }
@@ -230,10 +230,10 @@ static void test_codes(void)
 	CHECK(pm660_usb_icl_ma(&cell_46, 0x10) == 1000);
 	CHECK(pm660_usb_icl_ma(&cell_46, 0x80 | 0x01) == 500);
 
-	CHECK(pm660_chg_charging(0) && pm660_chg_charging(2) && pm660_chg_charging(4));
-	CHECK(!pm660_chg_charging(5) && !pm660_chg_charging(6) && !pm660_chg_charging(7));
-	CHECK(pm660_chg_charging(0x82) && !strcmp(pm660_chg_state(0x82), "fast"));
-	CHECK(pm660_chg_done(5) && pm660_chg_done(0x45) && !pm660_chg_done(4));
+	CHECK(pm660_chg_is_charging(0) && pm660_chg_is_charging(2) && pm660_chg_is_charging(4));
+	CHECK(!pm660_chg_is_charging(5) && !pm660_chg_is_charging(6) && !pm660_chg_is_charging(7));
+	CHECK(pm660_chg_is_charging(0x82) && !strcmp(pm660_chg_state(0x82), "fast"));
+	CHECK(pm660_chg_is_done(5) && pm660_chg_is_done(0x45) && !pm660_chg_is_done(4));
 	CHECK(!strcmp(pm660_chg_state(7), "disabled"));
 }
 

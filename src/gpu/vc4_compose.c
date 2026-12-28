@@ -282,14 +282,14 @@ void gpu_suspend(void)
 		vc4_suspend();
 }
 
-bool gpu_reads_layers(void)
+bool gpu_can_read_layers(void)
 {
 	return true;
 }
 
-bool gpu_ready(void)
+bool gpu_is_ready(void)
 {
-	return !cpu && vc4_ready();
+	return !cpu && vc4_is_ready();
 }
 
 /* Every texture is one the V3D can read, which takes its address on a 4 KiB boundary. */
@@ -301,7 +301,7 @@ void *gpu_alloc(uint32_t size, uint32_t align)
 void gpu_draw_begin(const struct gpu_target *t)
 {
 	untouched = false;
-	on_gpu = !cpu && vc4_ready();
+	on_gpu = !cpu && vc4_is_ready();
 	if (on_gpu)
 		begin(t);
 	else
@@ -425,7 +425,7 @@ void gpu_draw_cpu_sync(void *buf, uint32_t bytes)
 		dcache_clean_invalidate_range(buf, bytes);
 }
 
-bool gpu_draw_untouched(void)
+bool gpu_draw_is_untouched(void)
 {
 	return untouched;
 }
@@ -439,7 +439,7 @@ bool gpu_draw_end(void)
 	if (!on_gpu)
 		return soft_draw_end();
 	on_gpu = false;
-	if (refusal || vc4_draw_refused()) {
+	if (refusal || vc4_draw_is_refused()) {
 		tell(refusal ? refusal : "a frame beyond the V3D's lists");
 	} else if (vc4_draw_end()) {
 		untouched = true;

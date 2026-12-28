@@ -351,7 +351,7 @@ void adreno_paint_log(void)
 
 bool adreno_paint_begin(uint32_t *buf, uint32_t width, uint32_t height, uint32_t stride_px)
 {
-	if (!adreno_ready() || !setup()) {
+	if (!adreno_is_ready() || !setup()) {
 		bounds_drop(buf);
 		return false;
 	}

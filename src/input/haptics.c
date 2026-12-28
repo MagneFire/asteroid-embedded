@@ -77,7 +77,7 @@ void haptics_poll(void)
 	board->motor->set(!(step & 1));
 }
 
-bool haptics_busy(void)
+bool haptics_is_busy(void)
 {
 	return pattern != NULL;
 }

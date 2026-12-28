@@ -42,7 +42,7 @@ int smd_packet_write(struct smd_chan *chan, const void *data, uint32_t len)
 int smd_packet_read(struct smd_chan *chan, void *buf, uint32_t max)
 	__attribute__((warn_unused_result));
 /* Whether the other side wants to be told about a read: it can ask not to. */
-bool smd_read_kick_wanted(const struct smd_chan *chan);
+bool smd_is_read_kick_wanted(const struct smd_chan *chan);
 /* Clears the other side's changed flags once they have been looked at. */
 void smd_flags_seen(struct smd_chan *chan);
 #endif

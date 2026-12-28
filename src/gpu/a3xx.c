@@ -179,7 +179,7 @@ static void gpu_irq(void)
 	gpu_write(REG_RBBM_INT_CLEAR_CMD, gpu_read(REG_RBBM_INT_0_STATUS));
 }
 
-bool adreno_ready(void)
+bool adreno_is_ready(void)
 {
 	return ready;
 }

@@ -89,9 +89,9 @@ int main(void)
 	half[1].head_changed = half[1].tail_changed = half[1].state_changed = 1;
 	smd_flags_seen(&c);
 	CHECK(!half[1].head_changed && !half[1].tail_changed && !half[1].state_changed);
-	CHECK(smd_read_kick_wanted(&c));
+	CHECK(smd_is_read_kick_wanted(&c));
 	half[1].block_read_intr = 1;
-	CHECK(!smd_read_kick_wanted(&c));
+	CHECK(!smd_is_read_kick_wanted(&c));
 	/* Indexes past the FIFO. */
 	half[1].head = FIFO;
 	CHECK(smd_read_avail(&c) == 0);

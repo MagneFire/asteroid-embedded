@@ -55,7 +55,7 @@ bool link_send(const uint8_t *data, unsigned len);
 /* What became of the last payload queued. */
 enum link_result link_sent(void);
 /* A transfer is under way. */
-bool link_busy(void);
+bool link_is_busy(void);
 /* How long nothing has happened on the link, 0 while something is. */
 uint32_t link_quiet_ms(void);
 uint32_t link_next_ms(void);

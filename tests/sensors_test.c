@@ -133,14 +133,14 @@ static void service(void)
 	now = 10000;
 	CHECK(!sensors_want(SENSOR_TILT, SENSOR_USER_BACKGROUND, true) && tilt_calls == 1 &&
 	      tilt_last);
-	CHECK(!sensors_settled());
+	CHECK(!sensors_is_settled());
 	now += SENSORS_RETRY_MS - 1;
 	hub_poll();
 	CHECK(tilt_calls == 1);
 	now++;
 	tilt_takes = true;
 	hub_poll();
-	CHECK(tilt_calls == 2 && tilt_last && sensors_settled());
+	CHECK(tilt_calls == 2 && tilt_last && sensors_is_settled());
 	hub_poll();
 	CHECK(tilt_calls == 2);
 	sensors_want(SENSOR_TILT, SENSOR_USER_AP, true);
@@ -275,7 +275,7 @@ static void gps(void)
 	sensors_gps_poll(false);
 	CHECK(!gps_calls);
 	sensors_gps_poll(true);
-	CHECK(gps_calls == 1 && gps_last && !sensors_settled());
+	CHECK(gps_calls == 1 && gps_last && !sensors_is_settled());
 	sensors_gps_poll(true);
 	now += SENSORS_RETRY_MS - 1;
 	hub_poll();
@@ -283,7 +283,7 @@ static void gps(void)
 	now++;
 	gps_takes = true;
 	hub_poll();
-	CHECK(gps_calls == 2 && gps_last && sensors_settled());
+	CHECK(gps_calls == 2 && gps_last && sensors_is_settled());
 	sensors_gps_poll(true);
 	now += SENSORS_RETRY_MS;
 	hub_poll();
@@ -291,13 +291,13 @@ static void gps(void)
 
 	gps_takes = false;
 	sensors_gps_poll(false);
-	CHECK(gps_calls == 3 && !gps_last && !sensors_settled());
+	CHECK(gps_calls == 3 && !gps_last && !sensors_is_settled());
 	sensors_gps_poll(false);
 	CHECK(gps_calls == 3);
 	now += SENSORS_RETRY_MS;
 	gps_takes = true;
 	hub_poll();
-	CHECK(gps_calls == 4 && !gps_last && sensors_settled());
+	CHECK(gps_calls == 4 && !gps_last && sensors_is_settled());
 }
 
 static bool touch_waiting, touch_lent;

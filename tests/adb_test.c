@@ -174,16 +174,16 @@ static void connect(uint32_t maxdata)
 	const char *banner = "device::" PROPS ";features=";
 	host_send(A_CNXN, 0x01000001, maxdata, host, sizeof host - 1);
 	expect(A_CNXN, 0x01000000, 4096, banner, (uint32_t)strlen(banner));
-	CHECK(adb_online());
+	CHECK(adb_is_online());
 }
 
 static void test_handshake(void)
 {
 	static const uint8_t token[20] = { 1, 2, 3 };
-	CHECK(!adb_online());
+	CHECK(!adb_is_online());
 	host_send(A_AUTH, 1, 0, token, sizeof token);
 	expect_none();
-	CHECK(!adb_online());
+	CHECK(!adb_is_online());
 	connect(256 * 1024);
 
 	uint8_t junk[24];
@@ -410,13 +410,13 @@ static void test_sync(void)
 		 * the main loop waits for it awake. */
 		if (off + k < slen) {
 			expect_none();
-			CHECK(adb_pending());
+			CHECK(adb_has_pending());
 		}
 	}
 	expect(A_WRTE, dev, 20, "OKAY\0\0\0\0", 8);
 	host_send(A_OKAY, 20, dev, NULL, 0);
 	expect_none();
-	CHECK(!adb_pending());
+	CHECK(!adb_has_pending());
 	/* A push the host gives up on halfway is not waited for. */
 	const char *gone = "/tmp/gone,33188";
 	slen = 0;
@@ -424,15 +424,15 @@ static void test_sync(void)
 	sync_put("DATA", 100, file, 100);
 	host_send(A_WRTE, 20, dev, sbuf, slen);
 	expect(A_OKAY, dev, 20, NULL, 0);
-	CHECK(adb_pending());
+	CHECK(adb_has_pending());
 	stub_ms += 1999;
-	CHECK(adb_pending());
+	CHECK(adb_has_pending());
 	stub_ms += 1;
-	CHECK(!adb_pending());
+	CHECK(!adb_has_pending());
 	/* Also for the rest of a message. */
 	static const uint8_t part[10];
 	adb_rx(part, sizeof part);
-	CHECK(adb_pending());
+	CHECK(adb_has_pending());
 	adb_reset();
 	connect(4096);
 	dev = open_stream(20, "sync:");
@@ -644,7 +644,7 @@ static void test_reboot(void)
 	stub_reboot_jmp = NULL;
 	CHECK(rebooted);
 	adb_reset();
-	CHECK(!adb_online());
+	CHECK(!adb_is_online());
 	struct msg m;
 	CHECK(pop(&m) && m.cmd == A_OKAY && m.arg1 == 40);
 	uint32_t dev = m.arg0;
@@ -673,18 +673,18 @@ static void test_lost_framing(void)
 
 	header(h, A_OPEN, 20, 0, sizeof svc);
 	adb_rx(h, 10);
-	CHECK(adb_pending());
+	CHECK(adb_has_pending());
 	adb_rx_resync();
-	CHECK(!adb_pending());
+	CHECK(!adb_has_pending());
 	CHECK(adb_rx_expected() == 24);
 	host_send(A_OPEN, 20, 0, svc, sizeof svc);
 	finish_echo(20, "a\n");
 
 	adb_rx(h, 24);
 	adb_rx(svc, 5);
-	CHECK(adb_pending());
+	CHECK(adb_has_pending());
 	adb_rx_resync();
-	CHECK(!adb_pending());
+	CHECK(!adb_has_pending());
 	connect(4096);
 
 	/* Short, failed and oversized transfers drop what they carried. */
@@ -692,13 +692,13 @@ static void test_lost_framing(void)
 	unsigned logs = stub_logs;
 	adb_rx_xfer(svc, sizeof svc, 5, true);
 	CHECK(stub_logs == logs + 1);
-	CHECK(!adb_pending() && adb_rx_expected() == 24);
+	CHECK(!adb_has_pending() && adb_rx_expected() == 24);
 	adb_rx_xfer(h, 24, 24, false);
-	CHECK(!adb_pending() && adb_rx_expected() == 24);
+	CHECK(!adb_has_pending() && adb_rx_expected() == 24);
 	adb_rx_xfer(h, 24, 23, true);
 	adb_rx_xfer(h, 24, 0, false);
 	expect_none();
-	CHECK(!adb_pending() && adb_rx_expected() == 24);
+	CHECK(!adb_has_pending() && adb_rx_expected() == 24);
 
 	/* A header that turns up where payload was due starts over. */
 	adb_rx_xfer(h, 24, 24, true);
@@ -719,11 +719,11 @@ static void test_lost_framing(void)
 	logs = stub_logs;
 	adb_rx_xfer(h, 24, 0, true);
 	CHECK(stub_logs == logs);
-	CHECK(!adb_pending() && adb_rx_expected() == 24);
+	CHECK(!adb_has_pending() && adb_rx_expected() == 24);
 	adb_rx_xfer(h, 24, 24, true);
 	adb_rx_xfer(svc, sizeof svc, 0, true);
 	CHECK(stub_logs == logs + 1);
-	CHECK(!adb_pending() && adb_rx_expected() == 24);
+	CHECK(!adb_has_pending() && adb_rx_expected() == 24);
 	host_send(A_OPEN, 22, 0, svc, sizeof svc);
 	finish_echo(22, "a\n");
 }

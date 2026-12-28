@@ -240,7 +240,7 @@ void screenshot_to_file(int layer)
 	free(out);
 }
 
-bool screenshot_busy(void)
+bool screenshot_is_busy(void)
 {
 	return false;
 }

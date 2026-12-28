@@ -114,7 +114,7 @@ uint32_t hub_steps(void)
 	return HUB_NONE;
 }
 
-bool hub_walking(void)
+bool hub_is_walking(void)
 {
 	return false;
 }

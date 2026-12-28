@@ -27,7 +27,7 @@ static bool loaded, tried, unsaved, failed;
 static uint32_t sample_t, retry_t, failed_t;
 static int cable = -1, usb = -1;
 
-bool events_fault(const char *s)
+bool events_is_fault(const char *s)
 {
 	while (*s && *s != ' ' && *s != '\n')
 		s++;
@@ -52,10 +52,10 @@ void events_append(char *buf, unsigned cap, const char *line)
 	while (strlen(buf) + n + 1 > cap) {
 		unsigned faults = 0;
 		for (char *p = buf; p && *p; p = next_line(p))
-			faults += events_fault(p);
+			faults += events_is_fault(p);
 		char *drop = buf;
 		for (char *p = buf; p && *p; p = next_line(p))
-			if (!events_fault(p) || faults-- > KEEP_FAULTS) {
+			if (!events_is_fault(p) || faults-- > KEEP_FAULTS) {
 				drop = p;
 				break;
 			}
@@ -167,7 +167,7 @@ void events_poll(uint32_t now)
 		usb = batt_is_on_usb();
 		char what[300];
 		snprintf(what, sizeof what, "boot cable %d usb %d, %s%s", cable, usb, boot_reason(),
-			 log_ring_lost() ? ", no log from the previous boot" : "");
+			 log_is_ring_lost() ? ", no log from the previous boot" : "");
 		note(what, now);
 		sample_t = now;
 		return;

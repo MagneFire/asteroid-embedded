@@ -45,7 +45,7 @@ void console_detach(void)
 {
 }
 
-bool console_busy(void)
+bool console_is_busy(void)
 {
 	return false;
 }

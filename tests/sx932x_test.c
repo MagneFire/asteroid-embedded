@@ -92,8 +92,8 @@ static void say(const char *fmt, ...)
 
 int main(void)
 {
-	CHECK(sx932x_id_ok(0x22) && sx932x_id_ok(0x23) && sx932x_id_ok(0x24));
-	CHECK(!sx932x_id_ok(0x00) && !sx932x_id_ok(0xff));
+	CHECK(sx932x_is_id_ok(0x22) && sx932x_is_id_ok(0x23) && sx932x_is_id_ok(0x24));
+	CHECK(!sx932x_is_id_ok(0x00) && !sx932x_is_id_ok(0xff));
 	CHECK(sx932x_worn(0x02) == 1 && sx932x_worn(0x04) == 1 && sx932x_worn(0x06) == 1);
 	CHECK(sx932x_worn(0x00) == 0 && sx932x_worn(0x01) == 0 && sx932x_worn(0xf8) == 0);
 

@@ -99,7 +99,7 @@ static inline void dwc2_phy_deinit(dwc2_regs_t *dwc2, uint8_t hs_phy_type)
 #include "portable/synopsys/dwc2/dwc2_common.c"
 #include "portable/synopsys/dwc2/dcd_dwc2.c"
 
-bool dcd_stuck(void)
+bool dcd_is_stuck(void)
 {
 	return false;
 }

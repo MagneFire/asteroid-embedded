@@ -49,7 +49,7 @@ void irq_enable(void)
 	pad_waiting = false;
 }
 
-bool swd_wanted(void)
+bool swd_is_wanted(void)
 {
 	return debugger;
 }

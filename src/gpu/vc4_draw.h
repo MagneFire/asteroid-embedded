@@ -25,7 +25,7 @@ bool vc4_draw_quads(uint32_t tex_pa, uint32_t tex_w, uint32_t tex_h, int dst_x, 
 		    float alpha, bool blend, const struct gpu_rect *parts, unsigned nparts,
 		    float turn_c, float turn_s);
 /* Whether the frame was refused, by a call that could not be drawn or by its target. */
-bool vc4_draw_refused(void);
+bool vc4_draw_is_refused(void);
 /* Runs the frame and waits for it. False if it was refused or the V3D failed. */
 bool vc4_draw_end(void);
 /* Draws an opaque and a blended triangle and a faded texture into scratch and reads them

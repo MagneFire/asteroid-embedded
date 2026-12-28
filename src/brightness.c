@@ -113,7 +113,7 @@ static void light_follow(bool on, uint32_t now)
 
 void brightness_pass(uint32_t now, bool hold)
 {
-	bool active = power_awake() && have_display && !hold && is_auto_brightness_enabled();
+	bool active = power_is_awake() && have_display && !hold && is_auto_brightness_enabled();
 	if (active != light_on)
 		light_follow(active, now);
 	if (active && light_reading && now - light_t >= LIGHT_INTEGRATE_MS) {
@@ -137,7 +137,7 @@ void brightness_pass(uint32_t now, bool hold)
 		light_reading = true;
 		light_t = now;
 	}
-	if (!power_awake() || !have_display || hold)
+	if (!power_is_awake() || !have_display || hold)
 		return;
 	if (fade_held && !fade_release(now))
 		return;
@@ -166,7 +166,7 @@ static uint32_t lux_next_ms(uint32_t now)
 
 uint32_t brightness_next_ms(uint32_t now)
 {
-	if (!power_awake())
+	if (!power_is_awake())
 		return lux_next_ms(now);
 	uint32_t next = UINT32_MAX;
 	if (light_on) {

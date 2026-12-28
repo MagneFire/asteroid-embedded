@@ -211,7 +211,7 @@ uint32_t rtc_read(void)
 }
 
 /* Never set, the chip starts over in 2013 in 12 hour mode. */
-bool rtc_valid(void)
+bool rtc_is_valid(void)
 {
 	if (rtc_set)
 		return true;
@@ -400,7 +400,7 @@ bool s2mps14_init(unsigned rev)
 	return true;
 }
 
-bool s2mps14_present(void)
+bool s2mps14_is_present(void)
 {
 	return ready;
 }

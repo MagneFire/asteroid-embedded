@@ -21,7 +21,7 @@ struct hub_profile {
 	bool male;
 };
 
-bool hub_measures_activity(void);
+bool hub_has_activity(void);
 bool hub_activity(uint32_t counts[2]);
 /* The heart rate the hub logs by itself, where it does: on or off, and
  * the readings it took since the last call, oldest first. */
@@ -30,7 +30,7 @@ uint32_t hub_steps_today(void);
 void hub_sync_steps_today(uint32_t steps);
 void hub_flush_steps(void);
 /* Whether steps can be missing until hub_flush_steps is answered. */
-bool hub_holds_steps(void);
+bool hub_is_holding_steps(void);
 /* How many of hub_steps were held back, their time is not known. */
 uint32_t hub_late_steps(void);
 bool hub_has_timepiece(void);
@@ -48,7 +48,7 @@ uint32_t hub_heart_rate(uint8_t *status, unsigned *readings);
 bool hub_tilted(void);
 /* The tilts hub_tilted has returned so far, for another reader. */
 uint32_t hub_tilts(void);
-bool hub_tilt_while_awake(void);
+bool hub_has_tilt_while_awake(void);
 bool hub_has_accel(void);
 bool hub_has_accel_asleep(void);
 bool hub_accel(int16_t accel[3]);
@@ -81,11 +81,11 @@ bool hub_pressure_start(void);
 bool hub_pressure(int32_t *pressure);
 unsigned hub_climbs(struct hub_climb *climbs, unsigned max);
 /* A walk going on whose steps may not be counted yet. */
-bool hub_walking(void);
+bool hub_is_walking(void);
 bool hub_can_power_collapse(void);
 /* beluga's MCU left alone while SWD has it. */
 void snshub_hold(bool on);
-bool snshub_held(void);
+bool snshub_is_held(void);
 void hub_power_collapse(bool down);
 void hub_device_changed(struct device_state now);
 void hub_power_down(bool down);

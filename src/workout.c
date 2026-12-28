@@ -58,7 +58,7 @@ void workout_init(void)
 	reset();
 }
 
-bool workout_running(void)
+bool workout_is_running(void)
 {
 	return saved.running;
 }

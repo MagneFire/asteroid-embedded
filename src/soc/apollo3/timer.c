@@ -243,7 +243,7 @@ const char *rtc_origin(void)
 	return origin;
 }
 
-bool rtc_valid(void)
+bool rtc_is_valid(void)
 {
 	return set;
 }

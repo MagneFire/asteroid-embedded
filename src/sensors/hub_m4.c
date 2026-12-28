@@ -224,7 +224,7 @@ static bool m4_init(void)
 			gpio_get(GPIO_BOOT0));
 		return false;
 	}
-	if (!m4_barker_ok(V, barker)) {
+	if (!m4_is_barker_ok(V, barker)) {
 		log_printf("hub: no firmware mark in the m4's flash, not starting it\n");
 		return false;
 	}
@@ -512,7 +512,7 @@ static void restart(uint32_t now, const char *why)
 static bool crashed(void)
 {
 	uint8_t p[4];
-	if (reg_read(M4_BANK_PANIC, M4_PANIC_PROBE, p, 4) || !m4_panicked(p))
+	if (reg_read(M4_BANK_PANIC, M4_PANIC_PROBE, p, 4) || !m4_has_panicked(p))
 		return false;
 	crashes++;
 	return true;
@@ -665,7 +665,7 @@ static bool m4_tilted(void)
  * still to be dealt with: the hub wipes the ring at its next boundary. */
 static bool m4_can_power_collapse(void)
 {
-	return state != HUB_BOOTING && !wake_pending && !wake_retry && !i2c_busy(BUS) &&
+	return state != HUB_BOOTING && !wake_pending && !wake_retry && !i2c_is_busy(BUS) &&
 	       !(state == HUB_READY && !tilt_set) && !(passive.due && passive_readable());
 }
 

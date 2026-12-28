@@ -52,9 +52,9 @@ bool sensors_want(enum sensor s, enum sensor_user u, bool on)
 	return apply(s, time_ms());
 }
 
-bool sensors_wanted_by(enum sensor s, enum sensor_user u)
+bool sensors_is_wanted_by(enum sensor s, enum sensor_user u)
 {
-	return wants_by(&wants, s, u);
+	return wants_has_user(&wants, s, u);
 }
 
 void sensors_retry(uint32_t now)
@@ -71,7 +71,7 @@ void sensors_tilt_poll(uint32_t now)
 {
 	static int tilt_on = -1;
 	bool want = setting_get(SETTING_TILT) != TILT_OFF &&
-		    sensors_tilt_wanted(device_state(), hub_tilt_while_awake());
+		    sensors_is_tilt_wanted(device_state(), hub_has_tilt_while_awake());
 	if (want != tilt_on) {
 		sensors_want(SENSOR_TILT, SENSOR_USER_BACKGROUND, want);
 		tilt_on = want;
@@ -80,7 +80,7 @@ void sensors_tilt_poll(uint32_t now)
 
 void sensors_gps_poll(bool workout)
 {
-	if (workout != sensors_wanted_by(SENSOR_GPS, SENSOR_USER_WORKOUT))
+	if (workout != sensors_is_wanted_by(SENSOR_GPS, SENSOR_USER_WORKOUT))
 		sensors_want(SENSOR_GPS, SENSOR_USER_WORKOUT, workout);
 }
 
@@ -147,7 +147,7 @@ void sensors_heart_apply(struct heart_pass *p)
 	apply(SENSOR_HEART, time_ms());
 }
 
-bool sensors_settled(void)
+bool sensors_is_settled(void)
 {
-	return wants_settled(&wants);
+	return wants_is_settled(&wants);
 }

@@ -458,7 +458,7 @@ static bool boot(void)
 	ret = scm_pas_init_image(PAS_WCNSS, dma_addr(mdt));
 	note("wcnss: init image %d in %lu ms\n", ret, time_ms() - t0);
 	if (ret) {
-		if (scm_pas_stuck())
+		if (scm_is_pas_stuck())
 			core = CORE_UNKNOWN;
 		return false;
 	}
@@ -950,7 +950,7 @@ static bool ctrl_poll(void)
 	}
 	for (;;) {
 		int n = smd_packet_read(&ctrl, rx_buf, sizeof rx_buf - 1);
-		if (n && smd_read_kick_wanted(&ctrl))
+		if (n && smd_is_read_kick_wanted(&ctrl))
 			kick();
 		if (n < 0) {
 			note("wcnss: bad packet on the channel\n");
@@ -1129,7 +1129,7 @@ static void bt_read(struct smd_chan *c, uint8_t type)
 	for (unsigned i = 0; i < 16; i++) {
 		uint32_t avail = smd_read_avail(c);
 		int n = smd_packet_read(c, bt_rx, sizeof bt_rx);
-		if (n && smd_read_kick_wanted(c))
+		if (n && smd_is_read_kick_wanted(c))
 			kick();
 		if (n < 0)
 			bt_dropped++;
@@ -1217,8 +1217,8 @@ static bool bt_open(void)
 static void bt_close(void)
 {
 	irq_detach(IRQ_SMD_WCNSS);
-	if (hci_link_attached()) {
-		if (bt_host_running())
+	if (hci_link_is_attached()) {
+		if (bt_host_is_running())
 			bt_host_stop();
 		hci_set_link(NULL);
 	}
@@ -1229,7 +1229,7 @@ static void bt_close(void)
 /* Reset, then what the vendor's stack reads first. */
 static bool hci(void)
 {
-	if (bt_host_running()) {
+	if (bt_host_is_running()) {
 		note("wcnss: Bluetooth host running, wcnss stop first\n");
 		return false;
 	}
@@ -1286,7 +1286,7 @@ static void host(void)
 
 static bool probe(bool keep)
 {
-	if (core == CORE_UNKNOWN || scm_pas_stuck()) {
+	if (core == CORE_UNKNOWN || scm_is_pas_stuck()) {
 		note("wcnss: core state unknown after a failed call, reboot first\n");
 		return false;
 	}
@@ -1322,7 +1322,7 @@ static void stop(void)
 	start_cancel();
 	bt_close();
 	close_ctrl();
-	if (core != CORE_OFF && !scm_pas_stuck())
+	if (core != CORE_OFF && !scm_is_pas_stuck())
 		shutdown();
 	power_off();
 }
@@ -1504,7 +1504,7 @@ int wcnss_bt_start(void)
 	if (start_step)
 		return 0;
 	if (bt_cmd.send)
-		return bt_host_running() ? 0 : bt_host_start();
+		return bt_host_is_running() ? 0 : bt_host_start();
 	if (core_usable()) {
 		if (!bt_up())
 			return 0;
@@ -1514,7 +1514,7 @@ int wcnss_bt_start(void)
 	if (core != CORE_OFF && core != CORE_UNKNOWN)
 		note("wcnss: core not usable, restarting it\n");
 	stop();
-	if (core != CORE_OFF || scm_pas_stuck()) {
+	if (core != CORE_OFF || scm_is_pas_stuck()) {
 		note("wcnss: core state unknown after a failed call, reboot first\n");
 		return -EIO;
 	}
@@ -1544,9 +1544,9 @@ void wcnss_bt_stop(void)
 	bt_wanted = false;
 	if (start_step || !bt_cmd.send)
 		return;
-	if (bt_host_running())
+	if (bt_host_is_running())
 		bt_host_stop();
-	if (remote_open(&bt_cmd) && hci_link_attached()) {
+	if (remote_open(&bt_cmd) && hci_link_is_attached()) {
 		uint32_t t0 = time_ms();
 		int ret = hci_cmd(HCI_RESET, NULL, 0, NULL, NULL, RESET_OFF_MS);
 		note("wcnss: HCI reset %d after %lu ms, closing the Bluetooth channels\n", ret,
@@ -1555,12 +1555,12 @@ void wcnss_bt_stop(void)
 	bt_close();
 }
 
-bool wcnss_bt_running(void)
+bool wcnss_bt_is_running(void)
 {
 	return (start_step != START_OFF && bt_wanted) || bt_cmd.send != NULL;
 }
 
-bool wcnss_bt_busy(void)
+bool wcnss_bt_is_busy(void)
 {
 	return start_step != START_OFF || bt_cmd.send != NULL;
 }

@@ -47,13 +47,13 @@ int main(void)
 	      mp2661_zone_ma(MP2661_ZONE4) == 450 && mp2661_zone_ma(MP2661_HOT) == 0);
 
 	/* Looked at again on 1 C, or once hot or cold can be left. */
-	CHECK(mp2661_zone_due(250, 0, MP2661_ZONE_NONE));
-	CHECK(!mp2661_zone_due(259, 250, MP2661_ZONE4));
-	CHECK(mp2661_zone_due(260, 250, MP2661_ZONE4));
-	CHECK(mp2661_zone_due(240, 250, MP2661_ZONE4));
-	CHECK(mp2661_zone_due(419, 425, MP2661_HOT));
-	CHECK(!mp2661_zone_due(421, 425, MP2661_HOT));
-	CHECK(mp2661_zone_due(30, 25, MP2661_COLD));
+	CHECK(mp2661_is_zone_due(250, 0, MP2661_ZONE_NONE));
+	CHECK(!mp2661_is_zone_due(259, 250, MP2661_ZONE4));
+	CHECK(mp2661_is_zone_due(260, 250, MP2661_ZONE4));
+	CHECK(mp2661_is_zone_due(240, 250, MP2661_ZONE4));
+	CHECK(mp2661_is_zone_due(419, 425, MP2661_HOT));
+	CHECK(!mp2661_is_zone_due(421, 425, MP2661_HOT));
+	CHECK(mp2661_is_zone_due(30, 25, MP2661_COLD));
 
 	/* Under 4.0 V: 4.2 V at 450 mA. */
 	struct mp2661_step s = { 0 };

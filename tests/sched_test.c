@@ -82,36 +82,36 @@ static void setup(void)
 static void events(void)
 {
 	setup();
-	CHECK(!sched_pending());
+	CHECK(!sched_has_pending());
 	CHECK(sched_run(0) == 0);
 	sched_post(&b);
 	sched_post(&a);
 	sched_post(&a);
-	CHECK(sched_pending());
+	CHECK(sched_has_pending());
 	CHECK(sched_next_ms(0) == 0);
 	CHECK(sched_run(0) == 2);
 	/* Posts coalesce, and tasks run in the order they were added. */
 	CHECK(runs[0] == 1 && runs[1] == 1 && order[0] == 0 && order[1] == 1);
-	CHECK(!sched_pending());
+	CHECK(!sched_has_pending());
 }
 
 static void irq_latch(void)
 {
 	setup();
 	sched_begin();
-	CHECK(!sched_pending());
+	CHECK(!sched_has_pending());
 	sched_irq();
-	CHECK(sched_pending() && sched_next_ms(0) == 0);
+	CHECK(sched_has_pending() && sched_next_ms(0) == 0);
 	/* A pass runs nothing for it, and does not clear it either. */
-	CHECK(sched_run(0) == 0 && sched_pending());
-	CHECK(!sched_stalled(1000, 50));
+	CHECK(sched_run(0) == 0 && sched_has_pending());
+	CHECK(!sched_is_stalled(1000, 50));
 	sched_begin();
-	CHECK(!sched_pending() && sched_next_ms(0) == UINT32_MAX);
+	CHECK(!sched_has_pending() && sched_next_ms(0) == UINT32_MAX);
 	/* A new round keeps the events. */
 	sched_post(&a);
 	sched_irq();
 	sched_begin();
-	CHECK(sched_pending() && sched_run(0) == 1 && !sched_pending());
+	CHECK(sched_has_pending() && sched_run(0) == 1 && !sched_has_pending());
 }
 
 static void post_during_run(void)
@@ -123,10 +123,10 @@ static void post_during_run(void)
 	sched_post(&c);
 	sched_run(0);
 	CHECK(runs[2] == 1 && runs[0] == 0);
-	CHECK(sched_pending() && sched_next_ms(0) == 0);
+	CHECK(sched_has_pending() && sched_next_ms(0) == 0);
 	post_other = NULL;
 	sched_run(0);
-	CHECK(runs[0] == 1 && !sched_pending());
+	CHECK(runs[0] == 1 && !sched_has_pending());
 }
 
 static struct sched_task edge;
@@ -167,29 +167,29 @@ static void unpost(void)
 	edge_irq();
 	sched_post(&b);
 	CHECK(sched_run(0) == 2);
-	CHECK(served == 2 && !sched_pending());
+	CHECK(served == 2 && !sched_has_pending());
 	edges_after = 1;
 	edge_irq();
 	sched_run(1);
-	CHECK(served == 3 && edges == 4 && sched_pending());
+	CHECK(served == 3 && edges == 4 && sched_has_pending());
 	sched_run(2);
-	CHECK(served == edges && !sched_pending());
+	CHECK(served == edges && !sched_has_pending());
 	/* Only its own post goes. */
 	post_other = &a;
 	sched_post(&c);
 	edge_irq();
 	sched_run(3);
-	CHECK(served == edges && sched_pending() && runs[0] == 0);
+	CHECK(served == edges && sched_has_pending() && runs[0] == 0);
 	post_other = NULL;
 	sched_run(4);
-	CHECK(runs[0] == 1 && !sched_pending());
+	CHECK(runs[0] == 1 && !sched_has_pending());
 	/* An interrupt that only set a flag still gets its round. */
 	sched_begin();
 	edge_irq();
 	sched_irq();
-	CHECK(sched_run(5) == 1 && served == edges && sched_pending());
+	CHECK(sched_run(5) == 1 && served == edges && sched_has_pending());
 	sched_begin();
-	CHECK(!sched_pending());
+	CHECK(!sched_has_pending());
 }
 
 static void deadlines(void)
@@ -241,7 +241,7 @@ static void starvation(void)
 	sched_post(&busy);
 	for (uint32_t i = 0; i < 5; i++) {
 		sched_post(&a);
-		CHECK(sched_pending());
+		CHECK(sched_has_pending());
 		sched_run(i);
 		CHECK(runs[3] == (int)i + 1 && runs[0] == (int)i + 1);
 	}
@@ -251,7 +251,7 @@ static void starvation(void)
 	/* Finished, it stops asking. */
 	drain = false;
 	sched_run(6);
-	CHECK(!sched_pending());
+	CHECK(!sched_has_pending());
 }
 
 static void saturation(void)
@@ -317,7 +317,7 @@ static void reentry(void)
 	sched_post(&busy);
 	CHECK(sched_run(0) == 1 && nested_ran == 0);
 	nested = false;
-	CHECK(runs[0] == 0 && sched_pending());
+	CHECK(runs[0] == 0 && sched_has_pending());
 	sched_run(1);
 	CHECK(runs[0] == 1);
 }
@@ -326,11 +326,11 @@ static void stalled(void)
 {
 	setup();
 	sched_run(100);
-	CHECK(!sched_stalled(1000, 50));
+	CHECK(!sched_is_stalled(1000, 50));
 	sched_post(&a);
-	CHECK(!sched_stalled(150, 50) && sched_stalled(151, 50));
+	CHECK(!sched_is_stalled(150, 50) && sched_is_stalled(151, 50));
 	sched_run(151);
-	CHECK(!sched_stalled(1000, 50));
+	CHECK(!sched_is_stalled(1000, 50));
 	/* How late a task ran is kept after it has. */
 	sched_at(&b, 200);
 	sched_run(230);

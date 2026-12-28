@@ -101,7 +101,7 @@ void gpu_draw_layer_parts(uint32_t tex_addr, uint32_t width, uint32_t height, ui
 {
 }
 
-bool bt_present(void)
+bool bt_is_present(void)
 {
 	return false;
 }
@@ -115,7 +115,7 @@ void bt_stop(void)
 {
 }
 
-bool bt_running(void)
+bool bt_is_running(void)
 {
 	return false;
 }
@@ -151,7 +151,7 @@ int hci_send(uint8_t type, const uint8_t *p, unsigned n)
 	return -ENODEV;
 }
 
-bool hci_link_attached(void)
+bool hci_link_is_attached(void)
 {
 	return false;
 }

@@ -50,7 +50,7 @@ static inline void ww(uint16_t v, uint32_t a)
 	*(volatile uint16_t *)(uintptr_t)a = v;
 }
 
-bool vbus_present(void)
+bool vbus_is_present(void)
 {
 	return gpio_get(PHY.vbus);
 }
@@ -121,7 +121,7 @@ const char *usb_port_restore(void)
 	delay_ms(PHY_SETTLE_MS);
 	phy_power(true);
 	uint32_t t1 = time_ms();
-	while (vbus_present() && (rb(MUSB_DEVCTL) & DEVCTL_VBUS_VALID) != DEVCTL_VBUS_VALID &&
+	while (vbus_is_present() && (rb(MUSB_DEVCTL) & DEVCTL_VBUS_VALID) != DEVCTL_VBUS_VALID &&
 	       time_ms() - t1 < 100)
 		;
 	log_printf("usb: devctl %02x after %lu ms\n", rb(MUSB_DEVCTL), time_ms() - t1);
@@ -138,8 +138,8 @@ bool usb_port_init(void)
 		wb(rb(MUSB_POWER) & (uint8_t)~POWER_SOFTCONN, MUSB_POWER);
 	const char *fail = usb_port_restore();
 	log_printf("usb: controller version %04x, vbus %u%s%s\n",
-		   *(volatile uint16_t *)(uintptr_t)MUSB_HWVERS, vbus_present(), fail ? ", " : "",
-		   fail ? fail : "");
+		   *(volatile uint16_t *)(uintptr_t)MUSB_HWVERS, vbus_is_present(),
+		   fail ? ", " : "", fail ? fail : "");
 	return !fail;
 }
 
@@ -167,7 +167,7 @@ bool usb_port_rest(void)
 	return true;
 }
 
-bool usb_port_resting(void)
+bool usb_port_is_resting(void)
 {
 	return resting;
 }
@@ -179,7 +179,7 @@ const char *usb_port_rest_note(void)
 
 /* The controller has no bit for it: a host that has spoken to the
  * device and not suspended the bus since. */
-bool usb_port_connected(void)
+bool usb_port_is_connected(void)
 {
-	return vbus_present() && tud_connected() && !tud_suspended();
+	return vbus_is_present() && tud_connected() && !tud_suspended();
 }

@@ -36,8 +36,8 @@ void adb_rx_resync(void);
 void adb_rx_xfer(const void *buf, uint32_t queued, uint32_t len, bool ok);
 int adb_rx_state(char *buf, size_t size);
 void adb_poll(void);
-bool adb_online(void);
-bool adb_pending(void);
+bool adb_is_online(void);
+bool adb_has_pending(void);
 void adb_reset(void);
 
 struct adb_file {

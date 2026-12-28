@@ -180,7 +180,7 @@ void gpio_swdck_irq(void (*fn)(unsigned n))
 	set_irq(PAD_SWDCK, false, fn);
 }
 
-bool gpio_irq_latched(unsigned n)
+bool gpio_is_irq_latched(unsigned n)
 {
 	return n < GPIO_COUNT && readl(INTSTAT(n)) & BIT(n % 32);
 }

@@ -50,7 +50,7 @@ void adreno_suspend(void)
 	suspends++;
 }
 
-bool adreno_ready(void)
+bool adreno_is_ready(void)
 {
 	return init_ok && selftest_ok;
 }
@@ -153,11 +153,11 @@ static void draw(void)
 static void on_adreno(void)
 {
 	reset(true, true);
-	check(gpu_init() && gpu_selftest() && gpu_ready(), "a GPU that works");
+	check(gpu_init() && gpu_selftest() && gpu_is_ready(), "a GPU that works");
 	check(!nlogs && !suspends, "a GPU that works is not told about");
 	draw();
 	check(calls == 10 && !layer[0], "the calls of a GPU that works go to it");
-	check(gpu_draw_untouched(), "a frame of the GPU leaves the CPU no lines to clean");
+	check(gpu_draw_is_untouched(), "a frame of the GPU leaves the CPU no lines to clean");
 	unsigned c = calls;
 	check(qcom_compose_settle() && calls == c + 1, "the frame of the GPU is waited for");
 	check(qcom_compose_settle() && calls == c + 1, "and only once");
@@ -170,11 +170,11 @@ static void on_adreno(void)
 static void on_cpu(const char *why)
 {
 	check(nlogs == 1 && !strcmp(lastlog, "gpu: composing on the CPU\n"), why);
-	check(!gpu_ready(), "not ready on the CPU");
+	check(!gpu_is_ready(), "not ready on the CPU");
 	unsigned c = calls;
 	draw();
 	check(calls == c, "the calls of a failed GPU go to the CPU");
-	check(!gpu_draw_untouched(), "a frame of the CPU has its lines cleaned");
+	check(!gpu_draw_is_untouched(), "a frame of the CPU has its lines cleaned");
 	check(layer[0] == 0xff0000ffu && !layer[W * 4], "the CPU paints the layer");
 	uint32_t size;
 	uint8_t *pool = soft_pool(&size), *p = gpu_alloc(16, 16);
@@ -204,7 +204,7 @@ int main(void)
 
 	/* A GPU that does not come back after sleep. */
 	reset(true, true);
-	check(gpu_init() && gpu_selftest() && gpu_ready(), "up first");
+	check(gpu_init() && gpu_selftest() && gpu_is_ready(), "up first");
 	gpu_suspend();
 	init_ok = false;
 	check(gpu_init(), "wake");

@@ -116,7 +116,7 @@ uint32_t rtc_read(void)
 	return 1764763200;
 }
 
-bool rtc_valid(void)
+bool rtc_is_valid(void)
 {
 	return true;
 }
@@ -240,7 +240,7 @@ bool mcu_fault_check(void)
 /* The panel, as the Timepiece hands it over. */
 static bool panel_on = true, panel_shown = true, panel_released;
 
-bool display_showing(void)
+bool display_is_showing(void)
 {
 	return panel_on;
 }
@@ -726,7 +726,7 @@ static void hold_tests(void)
 {
 	unsigned from = got_n, r = resets, u = unwatches;
 	snshub_hold(true);
-	CHECK(snshub_held() && !board->hub->can_power_collapse() && unwatches == u + 1);
+	CHECK(snshub_is_held() && !board->hub->can_power_collapse() && unwatches == u + 1);
 	alive = false;
 	board->hub->accel_set_enabled(false);
 	struct proto_sns_event e[] = { { PROTO_SNS_STEP_COUNTER, 9, { proto_float_bits(77.0f) } } };
@@ -748,7 +748,7 @@ static void hold_tests(void)
 	struct proto_sns_cmd c;
 	CHECK(find(WIRE_CHAN_DATA, PROTO_BOOT, from) > n &&
 	      find_cmd(PROTO_SNS_ACTIVATE, PROTO_SNS_ACCEL, &c, from) > n && !c.enable);
-	CHECK(!snshub_held() && resets == r);
+	CHECK(!snshub_is_held() && resets == r);
 }
 
 /* Let go at the end of a long command, the task runs with the time the

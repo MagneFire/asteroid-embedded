@@ -138,7 +138,7 @@ static void pg_init(void)
 	uint16_t st = gauge == &max17050 ? max17050_last_status() : 0;
 	if (found && gauge == &max17050)
 		log_printf("battery: max17050, %lu%%, status %04x%s\n", max17050_soc(), st,
-			   max17050_lost_model(st) ? ", lost its cell model" : "");
+			   max17050_has_lost_model(st) ? ", lost its cell model" : "");
 }
 
 static void fg_init(void)
@@ -152,7 +152,7 @@ static void fg_init(void)
 static void pg_poll(void)
 {
 	uint32_t now = time_ms();
-	bool c = vbus_present();
+	bool c = vbus_is_present();
 	if (c && !cable)
 		poll_t = now - POLL_MS;
 	cable = c;
@@ -196,8 +196,8 @@ const struct battery_driver battery_pmic_max17050 = {
 	.poll = pg_poll,
 	.next_ms = pg_next_ms,
 	.percent = max17050_soc,
-	.charging = pmic_charging,
-	.has_cable = vbus_present,
+	.is_charging = pmic_is_charging,
+	.has_cable = vbus_is_present,
 	.cable_irq_init = vbus_irq_init,
 	.take_cable_irq = vbus_take_irq,
 	.voltage_mv = max17050_cell_mv,
@@ -228,8 +228,8 @@ const struct battery_driver battery_pmic_gauge = {
 	.poll = pg_poll,
 	.next_ms = pg_next_ms,
 	.percent = fg_soc,
-	.charging = pmic_charging,
-	.has_cable = vbus_present,
+	.is_charging = pmic_is_charging,
+	.has_cable = vbus_is_present,
 	.cable_irq_init = vbus_irq_init,
 	.take_cable_irq = vbus_take_irq,
 	.voltage_mv = fg_mv,

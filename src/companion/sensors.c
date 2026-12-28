@@ -245,7 +245,7 @@ static void share(void)
 {
 	bool bus = BUS_WHILE_LENT || !lent;
 	sensors_want(SENSOR_ACCEL, SENSOR_USER_AP, kept.subs[ACCEL].on || orient_on());
-	if (kept.subs[TILT].on != sensors_wanted_by(SENSOR_TILT, SENSOR_USER_AP))
+	if (kept.subs[TILT].on != sensors_is_wanted_by(SENSOR_TILT, SENSOR_USER_AP))
 		sensors_want(SENSOR_TILT, SENSOR_USER_AP, kept.subs[TILT].on);
 	afe4900_share(kept.subs[HEART].on);
 	settled = lsm6dso_gyro_set_period(gyro_period());
@@ -258,7 +258,7 @@ static void share(void)
  * time. */
 static bool unsettled(void)
 {
-	return !settled || !tsl258x_settled();
+	return !settled || !tsl258x_is_settled();
 }
 
 static void settle(uint32_t now)
@@ -303,7 +303,7 @@ void sns_chips_off(void)
 	baro_busy = false;
 }
 
-bool sns_active(void)
+bool sns_is_active(void)
 {
 	for (int i = 0; i < SUBS; i++)
 		if (kept.subs[i].on)
@@ -719,7 +719,7 @@ static uint32_t report_in(uint32_t now)
 	return ms - gone;
 }
 
-bool sns_due(void)
+bool sns_is_due(void)
 {
 	return report_in(time_ms()) == 0;
 }

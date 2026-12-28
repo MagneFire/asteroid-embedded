@@ -51,7 +51,7 @@ void cpu_idle(bool deep)
 	/* Any wfi stops the bus clock, and the debugger's memory accesses
 	 * then wait until the next wake: while it is there the core only
 	 * spins, on what would have ended the wfi. */
-	bool spin = swd_wanted();
+	bool spin = swd_is_wanted();
 	if (spin) {
 		deep = false;
 		kept_light++;
@@ -60,7 +60,7 @@ void cpu_idle(bool deep)
 	/* The main loop's tick can be a second away, past the link's
 	 * deadlines. */
 	timer_wake_within(link_next_ms());
-	bool stay = sched_pending();
+	bool stay = sched_has_pending();
 	if (spin) {
 		while (!stay && !(readl(NVIC_ISPR(0)) & readl(NVIC_ISER(0))))
 			;

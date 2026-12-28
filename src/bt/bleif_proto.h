@@ -80,7 +80,7 @@ unsigned bleif_patch_packet(uint8_t *out, uint8_t type, uint8_t step, const uint
 bool bleif_patch_ack(const uint8_t *reply, uint8_t type, uint8_t step);
 
 /* A whole H4 packet as read, type byte first, consistent with itself. */
-bool bleif_packet_ok(const uint8_t *data, unsigned len);
+bool bleif_is_packet_ok(const uint8_t *data, unsigned len);
 /* An event, from its code on, made right before the host sees it. */
 void bleif_fix_event(uint8_t *event, unsigned len);
 #endif

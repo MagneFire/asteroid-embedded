@@ -267,7 +267,7 @@ uint32_t ios_interrupts(void)
 
 static bool host_up;
 
-bool ios_host_up(void)
+bool ios_is_host_up(void)
 {
 	return host_up;
 }
@@ -347,7 +347,7 @@ const char *log_previous_record(void)
 	return NULL;
 }
 
-bool fault_kept_any(void)
+bool fault_has_kept(void)
 {
 	return false;
 }
@@ -369,7 +369,7 @@ void events_note(const char *what)
 	snprintf(noted, sizeof noted, "%s", what);
 }
 
-bool rtc_valid(void)
+bool rtc_is_valid(void)
 {
 	return rtc_writes != 0;
 }
@@ -486,7 +486,7 @@ bool sensors_want(enum sensor s, enum sensor_user u, bool on)
 	return true;
 }
 
-bool sensors_wanted_by(enum sensor s, enum sensor_user u)
+bool sensors_is_wanted_by(enum sensor s, enum sensor_user u)
 {
 	return u == SENSOR_USER_AP &&
 	       (s == SENSOR_ACCEL ? accel_shared : s == SENSOR_TILT && tilt_shared);
@@ -518,7 +518,7 @@ void ui_set_restart_hold(int stage)
 	hold_ui = stage;
 }
 
-bool power_awake(void)
+bool power_is_awake(void)
 {
 	return awake;
 }
@@ -662,7 +662,7 @@ void tsl258x_share(bool on)
 	light_shared = on;
 }
 
-bool tsl258x_settled(void)
+bool tsl258x_is_settled(void)
 {
 	return !light_fails;
 }
@@ -1163,7 +1163,7 @@ static void companion_scenario(void)
 	      m.len == 5 + strlen(build_id) && m.body[0] == 0x78 && m.body[1] == PROTO_AE_VERSION &&
 	      proto_reply_get(m.body, m.len, &got) && !strcmp(got.build, build_id));
 	companion_pass();
-	CHECK(display_lent && !kv_sets && !ap_gone && companion_ap_normal());
+	CHECK(display_lent && !kv_sets && !ap_gone && companion_is_ap_normal());
 
 	/* 375: no 377, as the AP lets go of the panel without waiting for
 	 * one; the panel comes back 300 ms later, the store waits for the
@@ -1172,7 +1172,7 @@ static void companion_scenario(void)
 	ap_write(1, 375, m375, sizeof m375);
 	companion_pass();
 	ms_per_read = 0;
-	CHECK(!levels[UP_INT] && rtc_writes == 1 && ap_gone == 1 && !companion_ap_normal());
+	CHECK(!levels[UP_INT] && rtc_writes == 1 && ap_gone == 1 && !companion_is_ap_normal());
 	CHECK(display_lent && power_lent);
 	uint32_t left = companion_next_ms();
 	CHECK(left > 200 && left <= 300);
@@ -2193,7 +2193,7 @@ static void sensor_scenario(void)
 	baro_slow = false;
 	memset(&got, 0, sizeof got);
 	ap_sensors(3000);
-	CHECK(got.events == 0 && baro_starts == starts + 1 && !sns_active());
+	CHECK(got.events == 0 && baro_starts == starts + 1 && !sns_is_active());
 }
 
 static char status[4096];
@@ -2740,9 +2740,9 @@ int main(void)
 	CHECK(proto_reboot_reason(1u << 0, false) == PROTO_REBOOT_PIN);
 	CHECK(proto_reboot_reason(1u << 0 | 1u << 1, false) == PROTO_REBOOT_PIN);
 	CHECK(proto_reboot_reason(1u << 4, false) == PROTO_REBOOT_OTHER);
-	CHECK(proto_powered_up(1u << 1) && proto_powered_up(1u << 2 | 1u << 0));
-	CHECK(!proto_powered_up(1u << 0) && !proto_powered_up(1u << 3) &&
-	      !proto_powered_up(1u << 5 | 1u << 6));
+	CHECK(proto_is_power_up(1u << 1) && proto_is_power_up(1u << 2 | 1u << 0));
+	CHECK(!proto_is_power_up(1u << 0) && !proto_is_power_up(1u << 3) &&
+	      !proto_is_power_up(1u << 5 | 1u << 6));
 
 	companion_scenario();
 	sensor_scenario();

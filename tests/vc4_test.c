@@ -260,9 +260,9 @@ static void rcl(void)
 static void init_and_clear(void)
 {
 	fake_reset();
-	CHECK(!vc4_ready());
+	CHECK(!vc4_is_ready());
 	CHECK(vc4_init());
-	CHECK(vc4_ready());
+	CHECK(vc4_is_ready());
 	CHECK(unlocks == 0);
 	CHECK(kproc_gate == (GATE_SW | GATE_EN));
 	CHECK(v3d_policy && v3d_clock && (v3d_gate & GATE_SW) && (v3d_gate & GATE_EN));
@@ -289,7 +289,7 @@ static void init_and_clear(void)
 	CHECK(regs[(V3D_INTCTL - V3D_BASE) / 4] == 0);
 
 	vc4_suspend();
-	CHECK(!vc4_ready() && !v3d_clock && !v3d_policy && !(mm_mask & V3D_POLICY));
+	CHECK(!vc4_is_ready() && !v3d_clock && !v3d_policy && !(mm_mask & V3D_POLICY));
 	CHECK(wrote(V3D_INTDIS, 0xf) == 1);
 	CHECK(unlocks == 0);
 	uint32_t n = log_n;
@@ -310,14 +310,15 @@ static void bad_hardware(void)
 	fake_reset();
 	ident0 = 0x12345678u;
 	CHECK(!vc4_init());
-	CHECK(!vc4_ready() && !v3d_clock && !v3d_policy && !mm_v3d_held && kproc_gate == 0);
+	CHECK(!vc4_is_ready() && !v3d_clock && !v3d_policy && !mm_v3d_held && kproc_gate == 0);
 	CHECK(resets_pulsed == 1 && log_n == 0);
 
 	fake_reset();
 	mm_switch_running = false;
 	mm_switch_obeys = false;
 	CHECK(!vc4_init());
-	CHECK(!vc4_ready() && !v3d_policy && !mm_v3d_held && kproc_gate == 0 && resets_pulsed == 0);
+	CHECK(!vc4_is_ready() && !v3d_policy && !mm_v3d_held && kproc_gate == 0 &&
+	      resets_pulsed == 0);
 	CHECK(mm_mask & MM_SWITCH_POLICY);
 
 	fake_reset();
@@ -336,7 +337,7 @@ static void failures_reset_the_v3d(void)
 	uint32_t n = log_n;
 	CHECK(!vc4_clear_selftest());
 	CHECK(log_n > n && wrote(V3D_CT1CS, 0x20) == 1);
-	CHECK(vc4_ready());
+	CHECK(vc4_is_ready());
 	hang = false;
 	CHECK(vc4_clear_selftest());
 

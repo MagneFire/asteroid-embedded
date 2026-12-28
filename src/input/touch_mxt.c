@@ -220,7 +220,7 @@ static void hold(void)
 {
 	configuring = true;
 	gpio_irq_disable(GPIO_IRQ);
-	for (uint32_t t0 = time_ms(); i2c_busy(BUS) && time_ms() - t0 < 50;)
+	for (uint32_t t0 = time_ms(); i2c_is_busy(BUS) && time_ms() - t0 < 50;)
 		i2c_poll(BUS);
 }
 

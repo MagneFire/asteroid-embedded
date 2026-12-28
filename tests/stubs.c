@@ -119,7 +119,7 @@ static void mcu_in(const char *buf, size_t n)
 
 static bool mcu_more(void)
 {
-	return !console_cancelled() && console_connected();
+	return !console_is_cancelled() && console_is_connected();
 }
 
 void mcu_command(const char *args, say_fn say)
@@ -197,7 +197,7 @@ void rtc_write(uint32_t secs)
 
 bool stub_rtc_invalid;
 
-bool rtc_valid(void)
+bool rtc_is_valid(void)
 {
 	return !stub_rtc_invalid;
 }
@@ -242,7 +242,7 @@ void bt_stop(void)
 {
 }
 
-bool bt_running(void)
+bool bt_is_running(void)
 {
 	return false;
 }
@@ -265,7 +265,7 @@ __attribute__((weak)) void haptics_play(const uint16_t *on_off_ms, unsigned n)
 {
 }
 
-__attribute__((weak)) bool haptics_busy(void)
+__attribute__((weak)) bool haptics_is_busy(void)
 {
 	return false;
 }
@@ -459,7 +459,7 @@ int hub_heading(float *degrees)
 	return -1;
 }
 
-bool hub_walking(void)
+bool hub_is_walking(void)
 {
 	return false;
 }

@@ -53,7 +53,7 @@ void gpio_irq_ack(unsigned n)
 		latched = false;
 }
 
-bool gpio_irq_latched(unsigned n)
+bool gpio_is_irq_latched(unsigned n)
 {
 	return n == PAD_SWDCK && latched;
 }
@@ -80,18 +80,18 @@ int main(void)
 {
 	swdwake_init();
 	CHECK(irq_pad == PAD_SWDCK && irq_on);
-	CHECK(!swd_wanted());
+	CHECK(!swd_is_wanted());
 
 	/* One edge ends a burst and holds light sleep for the hold, then
 	 * deep sleep again. */
 	clock_edge();
-	CHECK(!irq_on && swd_wanted() && leaves == 1);
+	CHECK(!irq_on && swd_is_wanted() && leaves == 1);
 	sched_run(now_ms);
 	CHECK(logs == 1);
 	run_to(499);
-	CHECK(swd_wanted() && !irq_on);
+	CHECK(swd_is_wanted() && !irq_on);
 	run_to(500);
-	CHECK(!swd_wanted() && irq_on);
+	CHECK(!swd_is_wanted() && irq_on);
 
 	/* Traffic during a hold extends it, without interrupts. */
 	clock_edge();
@@ -104,14 +104,14 @@ int main(void)
 	}
 	/* The last edge came at 1500, right after a check: one more hold. */
 	run_to(start + 2499);
-	CHECK(swd_wanted());
+	CHECK(swd_is_wanted());
 	run_to(start + 2500);
-	CHECK(!swd_wanted() && irq_on);
+	CHECK(!swd_is_wanted() && irq_on);
 	CHECK(logs == 2);
 
 	/* Debug left on by a killed tool does not keep it awake. */
 	dhcsr = 1;
-	CHECK(!swd_wanted());
+	CHECK(!swd_is_wanted());
 	dhcsr = 0;
 
 	/* Log lines for wakes 1, 2, 4, 8 only. */

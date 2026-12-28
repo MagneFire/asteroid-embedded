@@ -84,7 +84,7 @@ void burst_log(void)
 static bool enter(void)
 {
 	uint32_t flags = irq_save();
-	if (swd_wanted()) {
+	if (swd_is_wanted()) {
 		irq_restore(flags);
 		for_swd++;
 		return false;

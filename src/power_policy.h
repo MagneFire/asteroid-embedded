@@ -79,7 +79,7 @@ bool power_policy_aod(const struct aod_input *input);
 /* Asleep, the always-on face, or with `light` a white screen behind the
  * hub's own display, for PEEK_MS; another peek starts it over. */
 void power_policy_peek(struct power_policy *policy, uint32_t now, bool light);
-bool power_policy_peeking(struct power_policy *policy, uint32_t now);
+bool power_policy_is_peeking(struct power_policy *policy, uint32_t now);
 uint32_t power_policy_peek_next_ms(const struct power_policy *policy, uint32_t now);
 
 bool power_policy_low_battery(bool *warned, uint32_t percent, bool charging);

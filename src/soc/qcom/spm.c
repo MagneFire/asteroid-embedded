@@ -281,14 +281,14 @@ void cpu_idle(bool cluster)
 	uint32_t ppis;
 	__asm__ volatile("cpsid i" ::: "memory");
 	if (!can_collapse || idle_limit == IDLE_WFI) {
-		if (!sched_pending())
+		if (!sched_has_pending())
 			wfi();
 		__asm__ volatile("cpsie i" ::: "memory");
 		return;
 	}
 	uint64_t deadline = timer_deadline();
 	int64_t left = (int64_t)(deadline - timer_count());
-	if (left <= 0 || sched_pending()) {
+	if (left <= 0 || sched_has_pending()) {
 		__asm__ volatile("cpsie i" ::: "memory");
 		return;
 	}
@@ -487,8 +487,8 @@ bool cpu_idle_init(void)
 			writel(spm->l2_pmic_data[i], SAW_L2 + SAW_PMIC_DATA(i));
 	/* An unknown PMIC's APC rail is not known at all: the L2 SAW is not
 	 * given it, and the cluster does not collapse. */
-	bool apc = pmic_known() && apc_level_init();
-	if (!pmic_known())
+	bool apc = pmic_is_known() && apc_level_init();
+	if (!pmic_is_known())
 		log_printf("spm: no APC rail level for this PMIC, no cluster collapse\n");
 	ready = true;
 	spm_cpu_mode(SPM_CLOCK_GATING);

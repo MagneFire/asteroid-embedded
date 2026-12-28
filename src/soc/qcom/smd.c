@@ -86,7 +86,7 @@ int smd_packet_read(struct smd_chan *c, void *buf, uint32_t max)
 	return len <= max ? (int)len : -EINVAL;
 }
 
-bool smd_read_kick_wanted(const struct smd_chan *c)
+bool smd_is_read_kick_wanted(const struct smd_chan *c)
 {
 	return !c->recv->block_read_intr;
 }

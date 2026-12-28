@@ -339,7 +339,7 @@ void uart_hold_rx(unsigned n, bool on)
 }
 
 /* Whether the other side lets this one send. */
-bool uart_cts(unsigned n)
+bool uart_is_cts_active(unsigned n)
 {
 	return get(n) && (rd(n, MSR) & MSR_CTS);
 }
@@ -357,7 +357,7 @@ void uart_stop(unsigned n)
 	clock_off(&ports[n]);
 }
 
-bool uart_idle(unsigned n)
+bool uart_is_idle(unsigned n)
 {
 	struct uart *u = get(n);
 	return !u || ((line_status(n) & LSR_TX_EMPTY) && !rd(n, RFL) && u->head == u->tail);

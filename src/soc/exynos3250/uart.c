@@ -302,7 +302,7 @@ void uart_hold_rx(unsigned n, bool on)
 	hold(n, on);
 }
 
-bool uart_cts(unsigned n)
+bool uart_is_cts_active(unsigned n)
 {
 	return get(n) && (rd(UMSTAT) & UMSTAT_CTS);
 }
@@ -324,7 +324,7 @@ void uart_stop(unsigned n)
 	gates(false);
 }
 
-bool uart_idle(unsigned n)
+bool uart_is_idle(unsigned n)
 {
 	struct uart *u = get(n);
 	return !u || ((rd(UTRSTAT) & UTRSTAT_TX_EMPTY) && !rx_level() && u->head == u->tail);

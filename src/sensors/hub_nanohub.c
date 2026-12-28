@@ -473,7 +473,7 @@ static void log_event(const struct nanohub_event *ev)
 	const uint8_t *p;
 	bool last;
 	int n = nanohub_log_chunk(ev, &p, &last);
-	if (nanohub_log_erased(ev))
+	if (nanohub_is_log_erased(ev))
 		erased = true;
 	if (n < 0 || log_state != LOG_WAIT)
 		return;

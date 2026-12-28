@@ -70,7 +70,7 @@ void rotation_hold(int degrees, uint32_t now)
 	held = degrees < 0 ? -1 : angle;
 }
 
-bool rotation_animating(uint32_t now)
+bool rotation_is_animating(uint32_t now)
 {
 	return turning && now - start < ROTATION_MS;
 }

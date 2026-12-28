@@ -41,17 +41,17 @@ void gpu_suspend(void)
 		adreno_suspend();
 }
 
-bool gpu_reads_layers(void)
+bool gpu_can_read_layers(void)
 {
 	return true;
 }
 
-bool gpu_ready(void)
+bool gpu_is_ready(void)
 {
-	return !cpu && adreno_ready();
+	return !cpu && adreno_is_ready();
 }
 
-bool gpu_draw_untouched(void)
+bool gpu_draw_is_untouched(void)
 {
 	return untouched;
 }

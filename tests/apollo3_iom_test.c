@@ -123,13 +123,13 @@ int main(void)
 	for (unsigned i = 0; i < sizeof large; i++)
 		large[i] = (uint8_t)(i * 7);
 	CHECK(!iom_spi_init(BUS, 48000000, 3));
-	CHECK(iom_queue_run(BUS, 0) < 0 && !iom_spi_busy(BUS));
+	CHECK(iom_queue_run(BUS, 0) < 0 && !iom_spi_is_busy(BUS));
 
 	add_window(8);
-	CHECK(!wired && !iom_queue_run(BUS, 0) && iom_spi_busy(BUS));
+	CHECK(!wired && !iom_queue_run(BUS, 0) && iom_spi_is_busy(BUS));
 	/* The next one is made while this one runs. */
 	add_window(16);
-	CHECK(!iom_spi_wait(BUS) && !iom_spi_busy(BUS) && !early && !*reg(REG(0x21c)));
+	CHECK(!iom_spi_wait(BUS) && !iom_spi_is_busy(BUS) && !early && !*reg(REG(0x21c)));
 	const uint16_t start[] = { 0x2b, 0x100, 0x108, 0x101, 0x3db, 0x2c, 0x100, 0x107 };
 	CHECK(wired == 5 + 1 + sizeof large && !memcmp(wire, start, sizeof start));
 	/* One select from the command to the end of its data. */
@@ -152,7 +152,7 @@ int main(void)
 	add_window(8);
 	fail_at = fetched + 7;
 	CHECK(!iom_queue_run(BUS, 0) && iom_spi_wait(BUS) < 0);
-	CHECK(!*reg(REG(0x294)) && !*reg(REG(0x21c)) && !iom_spi_busy(BUS));
+	CHECK(!*reg(REG(0x294)) && !*reg(REG(0x21c)) && !iom_spi_is_busy(BUS));
 	/* So does one that never ends. */
 	add_window(8);
 	CHECK(!iom_queue_run(BUS, 0));

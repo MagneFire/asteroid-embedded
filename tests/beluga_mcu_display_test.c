@@ -125,7 +125,7 @@ void iom_queue_drop(void)
 {
 }
 
-bool iom_spi_busy(unsigned bus)
+bool iom_spi_is_busy(unsigned bus)
 {
 	return false;
 }

@@ -153,7 +153,7 @@ static void temperature(void)
 	no_temp = false;
 	if (board->fuel_gauge && board->fuel_gauge->host_temp)
 		board->fuel_gauge->host_temp(t);
-	if (mp2661_zone_due(t, last_temp, zone)) {
+	if (mp2661_is_zone_due(t, last_temp, zone)) {
 		int z = mp2661_zone(t, zone);
 		last_temp = t;
 		if (z != zone) {
@@ -422,7 +422,7 @@ const struct battery_driver battery_mp2661 = {
 	.poll = mp_poll,
 	.next_ms = mp_next_ms,
 	.percent = mp_percent,
-	.charging = mp_charging,
+	.is_charging = mp_charging,
 	.has_cable = mp_cable,
 	.is_on_usb = mp_cable,
 	.cable_irq_init = mp_cable_irq_init,

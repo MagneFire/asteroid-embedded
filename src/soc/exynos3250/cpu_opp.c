@@ -45,7 +45,7 @@ uint32_t apll_hz(uint32_t con0, uint32_t in_hz)
 	return p ? (uint32_t)((uint64_t)in_hz * m / ((uint64_t)p << s)) : 0;
 }
 
-bool cpu_opp_same_vco(const struct cpu_opp *a, const struct cpu_opp *b)
+bool cpu_opp_has_same_vco(const struct cpu_opp *a, const struct cpu_opp *b)
 {
 	return a->pms >> 8 == b->pms >> 8;
 }
@@ -61,7 +61,7 @@ uint32_t cpu_opp_change_uv(const struct cpu_opp *from, const struct cpu_opp *to,
 {
 	uint32_t a = cpu_opp_uv(from, boot, boot_uv), b = cpu_opp_uv(to, boot, boot_uv);
 	uint32_t uv = a > b ? a : b;
-	if (!cpu_opp_same_vco(from, to)) {
+	if (!cpu_opp_has_same_vco(from, to)) {
 		uint32_t relock =
 			cpu_opp_uv(cpu_opp_by_mhz(CPU_RELOCK_HZ / 1000000), boot, boot_uv);
 		uv = relock > uv ? relock : uv;
@@ -82,7 +82,7 @@ static uint32_t larger(uint32_t a, uint32_t b)
 uint32_t cpu_opp_change_div0(const struct cpu_opp *from, const struct cpu_opp *to)
 {
 	uint32_t div = larger(from->div0, to->div0);
-	if (!cpu_opp_same_vco(from, to))
+	if (!cpu_opp_has_same_vco(from, to))
 		div = larger(div, cpu_opp_by_mhz(CPU_RELOCK_HZ / 1000000)->div0);
 	return div;
 }

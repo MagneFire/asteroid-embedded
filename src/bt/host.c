@@ -608,19 +608,19 @@ uint32_t bt_idle_ms(void)
 	return next;
 }
 
-bool bt_host_running(void)
+bool bt_host_is_running(void)
 {
 	return host_on;
 }
 
-bool bt_host_connected(void)
+bool bt_host_is_connected(void)
 {
 	return host_on && conn != BLE_HS_CONN_HANDLE_NONE;
 }
 
 void bt_host_disconnect(void)
 {
-	if (bt_host_connected())
+	if (bt_host_is_connected())
 		ble_gap_terminate(conn, BLE_ERR_REM_USER_CONN_TERM);
 }
 

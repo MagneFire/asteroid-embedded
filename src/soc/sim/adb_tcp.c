@@ -197,10 +197,10 @@ void usb_retry_soon(void)
 
 uint32_t usb_next_ms(void)
 {
-	return conn >= 0 && (out_len || adb_pending()) ? 1 : UINT32_MAX;
+	return conn >= 0 && (out_len || adb_has_pending()) ? 1 : UINT32_MAX;
 }
 
-bool usb_connected(void)
+bool usb_is_connected(void)
 {
 	return conn >= 0;
 }
@@ -210,7 +210,7 @@ bool usb_has_host(void)
 	return conn >= 0;
 }
 
-bool usb_resting(void)
+bool usb_is_resting(void)
 {
 	return conn < 0;
 }
@@ -219,9 +219,9 @@ void usb_stall_poll(void)
 {
 }
 
-bool usb_busy(void)
+bool usb_is_busy(void)
 {
-	return conn >= 0 && (out_len || adb_pending());
+	return conn >= 0 && (out_len || adb_has_pending());
 }
 
 void usb_stats(uint32_t *rx, uint32_t *tx)

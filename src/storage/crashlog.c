@@ -117,7 +117,7 @@ static size_t build(uint32_t n, uint32_t *crc)
 {
 	char h[HEAD_MAX];
 	const char *rec = log_previous_record();
-	uint32_t end = log_previous_end(), rtc = rtc_valid() ? rtc_read() : 0;
+	uint32_t end = log_previous_end(), rtc = rtc_is_valid() ? rtc_read() : 0;
 	size_t hl = head(h, n, rtc, 0), at = hl;
 	if (rec) {
 		size_t room = CRASH_MAX - hl - 4, rl = strlen(rec), cap = end ? room / 2 : room;
@@ -141,7 +141,7 @@ static size_t build(uint32_t n, uint32_t *crc)
 static int save(void)
 {
 	bool ring = log_previous_end() != 0;
-	if (!log_previous_record() && !(ring && (boot_previous_stage() || boot_previous_ran())))
+	if (!log_previous_record() && !(ring && (boot_previous_stage() || boot_has_previous_run())))
 		return 1;
 	if (kv_get("crash.0", buf, 0) == -EIO)
 		return -EIO;
@@ -154,7 +154,7 @@ static int save(void)
 		return 1;
 	}
 	char k[12], w[24];
-	uint32_t now = rtc_valid() ? rtc_read() : 0;
+	uint32_t now = rtc_is_valid() ? rtc_read() : 0;
 	bool near = last.valid &&
 		    (now && last.rtc ? now >= last.rtc && now - last.rtc < CRASH_GAP_S :
 				       !now && !last.rtc);

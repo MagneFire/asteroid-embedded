@@ -79,7 +79,7 @@ void hub_sync_steps_today(uint32_t steps)
 	syncs++;
 }
 
-bool hub_measures_activity(void)
+bool hub_has_activity(void)
 {
 	return measures;
 }

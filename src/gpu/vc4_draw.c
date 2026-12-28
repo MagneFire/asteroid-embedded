@@ -333,7 +333,7 @@ bool vc4_draw_quads(uint32_t tex_pa, uint32_t tex_w, uint32_t tex_h, int dst_x, 
 			 TEX_UNIFORMS, uniforms, vertices, rects * 6);
 }
 
-bool vc4_draw_refused(void)
+bool vc4_draw_is_refused(void)
 {
 	return frame.refused;
 }

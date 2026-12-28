@@ -14,7 +14,7 @@
 #define CONTROL_PADCONF_WKUP(off) (0x48002a00u + (off))
 /* The bootloader left the panel showing its picture, set up as the
  * display driver would. */
-bool boot_panel_lit(void);
+bool boot_is_panel_lit(void);
 void cpu_supply_set_low(bool low);
 void cpu_supply_reset(void);
 #define CONTROL_PBIAS_LITE (CONTROL_BASE + 0x520)

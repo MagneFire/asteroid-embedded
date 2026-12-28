@@ -224,8 +224,8 @@ static bool off(void)
 /* After every failure: halted, with its clocks while held in reset. */
 static void check_halted(const char *what, uint32_t t0, uint32_t limit_us)
 {
-	CHECKF(!sgx_running() && sgx_failed(), "%s: running %d, failed %d", what, sgx_running(),
-	       sgx_failed());
+	CHECKF(!sgx_is_running() && sgx_has_failed(), "%s: running %d, failed %d", what,
+	       sgx_is_running(), sgx_has_failed());
 	CHECKF(off() && irq_masked && sgx_regs[(OCP_IRQ_CLR - SGX_BASE) / 4] == 1,
 	       "%s: not off: fclk %x iclk %x pwst %x irq %d", what, cm[CM_FCLKEN / 4],
 	       cm[CM_ICLKEN / 4], prm[PM_PWSTCTRL / 4], irq_masked);
@@ -241,14 +241,15 @@ static void check_halted(const char *what, uint32_t t0, uint32_t limit_us)
 static void normal(void)
 {
 	faults = 5;
-	CHECKF(sgx_start() && sgx_running() && !sgx_failed() && sgx_generation() == 1 && irq_on,
+	CHECKF(sgx_start() && sgx_is_running() && !sgx_has_failed() && sgx_generation() == 1 &&
+		       irq_on,
 	       "start");
 	CHECKF(!faults && drains == 6 && sgx_regs[(BIF_DIR_LIST - SGX_BASE) / 4] == SGX_MEM_BASE,
 	       "first reset: %u faults, %u drains", faults, drains);
 	struct sgx_info i;
 	CHECKF(sgx_query(&i), "query");
 	unsigned reads = fw_reads, d = drains;
-	CHECKF(sgx_stop() && !sgx_running() && !sgx_failed() && off() && irq_masked, "stop");
+	CHECKF(sgx_stop() && !sgx_is_running() && !sgx_has_failed() && off() && irq_masked, "stop");
 	CHECKF(cmd_type[(ncmds - 1) % 64] == SGX_CMD_POWER, "the last command a power-off");
 	CHECKF(sgx_start() && fw_reads == reads && sgx_generation() == 1 && drains == d + 1,
 	       "start again: %u reads, %u drains", fw_reads - reads, drains - d);
@@ -267,7 +268,7 @@ static void retry(const char *what)
 		false;
 	faults = 2;
 	resets_on = 0;
-	CHECKF(sgx_start() && !sgx_failed() && fw_reads > reads && sgx_generation() == g + 1 &&
+	CHECKF(sgx_start() && !sgx_has_failed() && fw_reads > reads && sgx_generation() == g + 1 &&
 		       !faults,
 	       "%s: start after it: %u reads, generation %u, %u faults", what, fw_reads - reads,
 	       sgx_generation(), faults);
@@ -366,7 +367,8 @@ static void no_domain(void)
 	no_power = true;
 	uint32_t t0 = now;
 	CHECKF(!sgx_start(), "start");
-	CHECKF(!sgx_running() && sgx_failed() && !cm[CM_FCLKEN / 4] && !(prm[PM_PWSTCTRL / 4] & 3),
+	CHECKF(!sgx_is_running() && sgx_has_failed() && !cm[CM_FCLKEN / 4] &&
+		       !(prm[PM_PWSTCTRL / 4] & 3),
 	       "off");
 	CHECKF(!off_access && !resets_on && !resets_off && now - t0 < 200000,
 	       "%u accesses, %u resets, %u us", off_access, resets_on + resets_off, now - t0);

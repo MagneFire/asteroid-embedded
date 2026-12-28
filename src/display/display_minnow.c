@@ -471,7 +471,7 @@ bool display_init(void)
 	if (board->backlight && !board->backlight->init())
 		log_printf("display: no backlight\n");
 	uint32_t t0 = time_ms();
-	if (!start(boot_panel_lit())) {
+	if (!start(boot_is_panel_lit())) {
 		log_printf("display: not started\n");
 		return false;
 	}

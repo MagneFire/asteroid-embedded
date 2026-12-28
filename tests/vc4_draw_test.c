@@ -423,11 +423,11 @@ static void refusals_fall_back(void)
 	/* Non-4-pixel-aligned widths are refused (hardware rounds linear/raster rows to 4 px). */
 	struct gpu_target odd_w = { vc4_pa(VC4_FRAME), 17, 16, 17 * 4, false };
 	vc4_draw_begin(&odd_w);
-	CHECK(vc4_draw_refused() && !vc4_draw_end());
+	CHECK(vc4_draw_is_refused() && !vc4_draw_end());
 	struct gpu_rect odd_part = { 0, 0, 17, 16 };
 	vc4_draw_begin(&t);
 	CHECK(!vc4_draw_quads(vc4_pa(TEXTURE), 17, 16, 0, 0, 1.0f, true, &odd_part, 1, 1.0f, 0.0f));
-	CHECK(vc4_draw_refused() && !vc4_draw_end());
+	CHECK(vc4_draw_is_refused() && !vc4_draw_end());
 
 	/* Lists full: the frame is refused when the records run out. */
 	vc4_draw_begin(&t);

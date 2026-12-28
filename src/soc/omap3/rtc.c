@@ -9,7 +9,7 @@
 static uint32_t base, last, rounds;
 static bool set;
 
-bool rtc_valid(void)
+bool rtc_is_valid(void)
 {
 	return set;
 }

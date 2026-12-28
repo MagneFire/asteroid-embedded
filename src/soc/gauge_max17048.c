@@ -54,7 +54,7 @@ static void reading(void)
 		return;
 	}
 	uint32_t mv = max17048_mv(vcell);
-	if (!max17048_sane(version, status, mv)) {
+	if (!max17048_is_sane(version, status, mv)) {
 		if (!fails)
 			log_printf("gauge: not believed, status %04x %lu mV\n", status, mv);
 		fails = FAILS_STALE;
@@ -81,7 +81,7 @@ static bool max17048_init(void)
 		return false;
 	}
 	if ((status & MAX17048_STATUS_RI) &&
-	    max17048_sane(version, status & ~MAX17048_STATUS_RI, max17048_mv(vcell))) {
+	    max17048_is_sane(version, status & ~MAX17048_STATUS_RI, max17048_mv(vcell))) {
 		uint16_t was = status;
 		if (!wr16(MAX17048_STATUS, status & ~MAX17048_STATUS_RI))
 			rd16(MAX17048_STATUS, &status);

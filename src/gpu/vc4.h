@@ -166,7 +166,7 @@ bool vc4_init(void);
 /* Waits for the V3D to idle, stops it, and gates its clock. A no-op when not ready. Call it
  * before the multimedia island may power down. */
 void vc4_suspend(void);
-bool vc4_ready(void);
+bool vc4_is_ready(void);
 /* Runs a bin list on CT0 and a render list on CT1, either empty when its start equals its end
  * (physical addresses), and waits for the last of them. False on a timeout or an error: the V3D
  * is dumped, aborted and reset, and the caller draws the frame some other way. */

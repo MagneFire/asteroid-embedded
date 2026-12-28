@@ -68,9 +68,9 @@ uint32_t batt_percent(void)
 	return BATT(percent) ? board->battery_driver->percent() : 50;
 }
 
-bool batt_charging(void)
+bool batt_is_charging(void)
 {
-	return BATT(charging) && board->battery_driver->charging();
+	return BATT(is_charging) && board->battery_driver->is_charging();
 }
 
 bool batt_has_cable(void)
@@ -269,9 +269,9 @@ void hub_flush_steps(void)
 		board->hub->flush_steps();
 }
 
-bool hub_holds_steps(void)
+bool hub_is_holding_steps(void)
 {
-	return HUB(holds_steps) && board->hub->holds_steps();
+	return HUB(is_holding_steps) && board->hub->is_holding_steps();
 }
 
 uint32_t hub_late_steps(void)
@@ -285,7 +285,7 @@ void hub_sync_steps_today(uint32_t steps)
 		board->hub->sync_steps_today(steps);
 }
 
-bool hub_measures_activity(void)
+bool hub_has_activity(void)
 {
 	return HUB(activity);
 }
@@ -335,7 +335,7 @@ uint32_t hub_tilts(void)
 	return tilts;
 }
 
-bool hub_tilt_while_awake(void)
+bool hub_has_tilt_while_awake(void)
 {
 	return HUB(tilt_while_awake);
 }
@@ -387,7 +387,7 @@ void wear_set_enabled(bool enabled)
 		board->hub->wear_set_enabled(enabled);
 }
 
-bool wear_present(void)
+bool wear_is_present(void)
 {
 	return wear_started;
 }
@@ -462,9 +462,9 @@ unsigned hub_climbs(struct hub_climb *c, unsigned max)
 	return HUB(climbs) ? board->hub->climbs(c, max) : 0;
 }
 
-bool hub_walking(void)
+bool hub_is_walking(void)
 {
-	return HUB(walking) && board->hub->walking();
+	return HUB(is_walking) && board->hub->is_walking();
 }
 
 bool hub_can_power_collapse(void)

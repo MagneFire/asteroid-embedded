@@ -46,7 +46,7 @@ static void restart(void)
 	rotate_quarter = false;
 	cpu = false;
 	CHECK(gpu_init());
-	CHECK(gpu_ready());
+	CHECK(gpu_is_ready());
 	clear_frames();
 }
 
@@ -117,9 +117,9 @@ static void alloc_is_4k_aligned(void)
 static void lifecycle(void)
 {
 	vc4_suspend();
-	CHECK(!gpu_ready());
-	CHECK(gpu_init() && gpu_ready());
-	CHECK(gpu_selftest() && gpu_ready());
+	CHECK(!gpu_is_ready());
+	CHECK(gpu_init() && gpu_is_ready());
+	CHECK(gpu_selftest() && gpu_is_ready());
 	CHECK(strstr(lastlog, "draw self-test ok"));
 	CHECK(!cpu);
 }
@@ -133,7 +133,7 @@ static void frame_on_gpu(void)
 	unsigned c0 = cleans, s0 = sync_cleans;
 
 	CHECK(scene_gpu(1.0f, 0.0f));
-	CHECK(gpu_draw_untouched());
+	CHECK(gpu_draw_is_untouched());
 	CHECK(binned_lists == lists + 1 && rendered_lists == renders + 1);
 	/* The picture's lines were dropped before the V3D drew it, the texture's cleaned. */
 	CHECK(sync_cleans == s0 + 1 && last_sync == frame_px(VC4_FRAME) &&
@@ -149,9 +149,9 @@ static void frame_on_gpu(void)
 	/* A new frame is not untouched until it is drawn. */
 	struct gpu_target t = target_at(VC4_FRAME, SIZE);
 	gpu_draw_begin(&t);
-	CHECK(!gpu_draw_untouched());
+	CHECK(!gpu_draw_is_untouched());
 	CHECK(gpu_draw_end());
-	CHECK(gpu_draw_untouched());
+	CHECK(gpu_draw_is_untouched());
 }
 
 /* Only the vertices the frame says are turned are, and the caller's stay as they are. */
@@ -181,7 +181,7 @@ static void turned_vertices(void)
 	gpu_draw_turn_vertices(vbo + 3 * 8, 3, 8);
 	gpu_draw_triangles(vc4_pa(VBO), 32, 2, ncomp, 6);
 	CHECK(gpu_draw_end());
-	CHECK(gpu_draw_untouched());
+	CHECK(gpu_draw_is_untouched());
 	const uint32_t *px = frame_px(VC4_FRAME);
 	CHECK((px[124 * SIZE + 4] & 0xffffff) == 0xff0000);
 	CHECK((px[4 * SIZE + 124] & 0xffffff) == 0x00ff00);
@@ -194,7 +194,7 @@ static void turned_vertices(void)
 		gpu_draw_turn_vertices(vbo, 3, 8);
 	gpu_draw_triangles(vc4_pa(VBO), 32, 2, ncomp, 6);
 	CHECK(gpu_draw_end());
-	CHECK(!gpu_draw_untouched() && gpu_ready());
+	CHECK(!gpu_draw_is_untouched() && gpu_is_ready());
 }
 
 /* A quarter turn drawn by the V3D against soft.c turning the finished frame. */
@@ -203,7 +203,7 @@ static void quarter_turn_like_soft(void)
 	restart();
 	make_scene();
 	CHECK(scene_gpu(0.0f, 1.0f));
-	CHECK(gpu_draw_untouched());
+	CHECK(gpu_draw_is_untouched());
 	rotate_quarter = true;
 	scene_soft(0.0f, 1.0f);
 	rotate_quarter = false;
@@ -242,7 +242,7 @@ static void refused_frames(void)
 	gpu_draw_triangles(vc4_pa(VBO), 32, 2, ncomp, nopaque);
 	gpu_draw_layer_parts(vc4_pa(TEXTURE), TEX, TEX, TEX * 4 + 64, 10, 10, 1.0f, &whole, 1);
 	CHECK(gpu_draw_end());
-	CHECK(!gpu_draw_untouched() && gpu_ready() && !cpu);
+	CHECK(!gpu_draw_is_untouched() && gpu_is_ready() && !cpu);
 	CHECK(binned_lists + rendered_lists == lists);
 	CHECK(strstr(lastlog, "rows are not its width"));
 	soft_draw_begin(&ts);
@@ -258,7 +258,7 @@ static void refused_frames(void)
 	gpu_draw_triangles(vc4_pa(VBO) + nopaque * 32, 32, 2, ncomp, ntranslucent);
 	gpu_draw_layer_at(vc4_pa(TEXTURE) + 64, 32, 32, 128, 20, 20, 0.7f);
 	CHECK(gpu_draw_end());
-	CHECK(!gpu_draw_untouched() && gpu_ready() && !cpu);
+	CHECK(!gpu_draw_is_untouched() && gpu_is_ready() && !cpu);
 	CHECK(binned_lists + rendered_lists == lists);
 	CHECK(strstr(lastlog, "texture the V3D cannot take"));
 	soft_draw_begin(&ts);
@@ -275,7 +275,7 @@ static void refused_frames(void)
 	gpu_draw_triangles(vc4_pa(VBO), 32, 2, ncomp, nopaque);
 	gpu_draw_layer_round(vc4_pa(TEXTURE), TEX, TEX, TEX * 4, 30, 30, 1.0f);
 	CHECK(gpu_draw_end());
-	CHECK(!gpu_draw_untouched() && gpu_ready());
+	CHECK(!gpu_draw_is_untouched() && gpu_is_ready());
 	CHECK(strstr(lastlog, "round layer"));
 	soft_draw_begin(&ts);
 	soft_draw_turn(1.0f, 0.0f);
@@ -289,21 +289,21 @@ static void refused_frames(void)
 	gpu_draw_begin(&t);
 	gpu_draw_triangles(vc4_pa(VBO), 32, 1, ncomp, nopaque);
 	CHECK(gpu_draw_end());
-	CHECK(strstr(lastlog, "another vertex layout") && gpu_ready());
+	CHECK(strstr(lastlog, "another vertex layout") && gpu_is_ready());
 
 	/* A target the V3D does not draw into, refused by its driver. */
 	t.pitch_bytes += 64;
 	clear_frames();
 	gpu_draw_begin(&t);
 	gpu_draw_end();
-	CHECK(gpu_ready() && !cpu);
+	CHECK(gpu_is_ready() && !cpu);
 	t = target_at(VC4_FRAME, SIZE);
 
 	/* After all of them the next frame is the V3D's. */
 	clear_frames();
 	lists = binned_lists;
 	CHECK(scene_gpu(1.0f, 0.0f));
-	CHECK(gpu_draw_untouched() && binned_lists == lists + 1);
+	CHECK(gpu_draw_is_untouched() && binned_lists == lists + 1);
 }
 
 /* More calls than are kept: drawn by the V3D all the same, but lost if it refuses. */
@@ -320,7 +320,7 @@ static void too_many_calls(void)
 	gpu_draw_blend(false);
 	gpu_draw_triangles(vc4_pa(VBO), 32, 2, ncomp, nopaque);
 	CHECK(gpu_draw_end());
-	CHECK(gpu_draw_untouched() && binned_lists == lists + 1);
+	CHECK(gpu_draw_is_untouched() && binned_lists == lists + 1);
 
 	gpu_draw_begin(&t);
 	for (unsigned i = 0; i < MAX_OPS + 10; i++)
@@ -328,7 +328,7 @@ static void too_many_calls(void)
 	gpu_draw_layer_round(vc4_pa(TEXTURE), TEX, TEX, TEX * 4, 30, 30, 1.0f);
 	CHECK(!gpu_draw_end());
 	CHECK(strstr(lastlog, "a frame lost"));
-	CHECK(!gpu_ready() && !cpu);
+	CHECK(!gpu_is_ready() && !cpu);
 
 	/* Too many rectangles for the CPU's copy of them are no reason to refuse. */
 	restart();
@@ -338,7 +338,7 @@ static void too_many_calls(void)
 	gpu_draw_begin(&t);
 	gpu_draw_layer_parts(vc4_pa(TEXTURE), TEX, TEX, TEX * 4, 0, 0, 1.0f, many,
 			     ARRAY_SIZE(many));
-	CHECK(gpu_draw_end() && gpu_draw_untouched());
+	CHECK(gpu_draw_end() && gpu_draw_is_untouched());
 }
 
 /* A frame the V3D fails leaves it off for good and is drawn by the CPU. */
@@ -357,7 +357,7 @@ static void failed_frame(void)
 	uint32_t *code = at(shader_pa[FS_COLOR]);
 	code[1] = 0xf0000000u;
 	CHECK(gpu_draw_end());
-	CHECK(cpu && !gpu_ready() && !gpu_draw_untouched());
+	CHECK(cpu && !gpu_is_ready() && !gpu_draw_is_untouched());
 	CHECK(binned_lists == lists + 1);
 	CHECK(strstr(lastlog, "composing on the CPU"));
 	soft_draw_begin(&ts);
@@ -373,13 +373,13 @@ static void failed_frame(void)
 	clear_frames();
 	make_scene();
 	CHECK(scene_gpu(1.0f, 0.0f));
-	CHECK(!gpu_draw_untouched() && binned_lists == lists);
+	CHECK(!gpu_draw_is_untouched() && binned_lists == lists);
 	scene_soft(1.0f, 0.0f);
 	expect_replayed("after a failure");
 	CHECK(cleans == c0 && sync_cleans == s0);
-	CHECK(!gpu_ready());
+	CHECK(!gpu_is_ready());
 	gpu_suspend();
-	CHECK(gpu_init() && !gpu_ready() && gpu_selftest() && !gpu_ready());
+	CHECK(gpu_init() && !gpu_is_ready() && gpu_selftest() && !gpu_is_ready());
 	CHECK(binned_lists == lists);
 }
 
@@ -390,19 +390,19 @@ static void does_not_come_up(void)
 	gpu_suspend();
 	fake_ident = 0;
 	CHECK(gpu_init());
-	CHECK(cpu && !gpu_ready());
+	CHECK(cpu && !gpu_is_ready());
 	CHECK(strstr(lastlog, "composing on the CPU"));
 	fake_ident = 0x02443356u;
-	CHECK(gpu_init() && !gpu_ready());
+	CHECK(gpu_init() && !gpu_is_ready());
 	gpu_suspend();
-	CHECK(gpu_init() && !gpu_ready());
+	CHECK(gpu_init() && !gpu_is_ready());
 
 	/* One that is off when its selftest is asked for. */
 	restart();
 	vc4_suspend();
 	lastlog[0] = 0;
 	CHECK(gpu_selftest());
-	CHECK(cpu && !gpu_ready());
+	CHECK(cpu && !gpu_is_ready());
 	CHECK(strstr(lastlog, "composing on the CPU"));
 	CHECK(gpu_selftest());
 }
@@ -413,28 +413,28 @@ static void sleep_and_wake(void)
 	restart();
 	make_scene();
 	CHECK(scene_gpu(1.0f, 0.0f));
-	CHECK(gpu_draw_untouched());
+	CHECK(gpu_draw_is_untouched());
 
 	gpu_suspend();
-	CHECK(!gpu_ready() && !cpu && !gpu_draw_untouched());
+	CHECK(!gpu_is_ready() && !cpu && !gpu_draw_is_untouched());
 	/* A frame while it is off is the CPU's. */
 	uint32_t lists = binned_lists;
 	clear_frames();
 	CHECK(scene_gpu(1.0f, 0.0f));
-	CHECK(!gpu_draw_untouched() && binned_lists == lists);
+	CHECK(!gpu_draw_is_untouched() && binned_lists == lists);
 	scene_soft(1.0f, 0.0f);
 	expect_replayed("while asleep");
 
 	CHECK(gpu_init());
-	CHECK(gpu_ready() && !cpu);
+	CHECK(gpu_is_ready() && !cpu);
 	clear_frames();
 	CHECK(scene_gpu(1.0f, 0.0f));
-	CHECK(gpu_draw_untouched() && binned_lists == lists + 1);
+	CHECK(gpu_draw_is_untouched() && binned_lists == lists + 1);
 	scene_soft(1.0f, 0.0f);
 	CHECK(differing(3) * 50 < SIZE * SIZE);
 	/* Again, for a second night. */
 	gpu_suspend();
-	CHECK(gpu_init() && gpu_ready());
+	CHECK(gpu_init() && gpu_is_ready());
 }
 
 /* Painting is the CPU's in every case. */

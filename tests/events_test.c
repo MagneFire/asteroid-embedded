@@ -62,7 +62,7 @@ const char *boot_reason(void)
 	return "pon 02 smpl";
 }
 
-bool log_ring_lost(void)
+bool log_is_ring_lost(void)
 {
 	return fake_lost;
 }
@@ -114,8 +114,8 @@ int main(void)
 	events_append(g, sizeof g, "4 boot");
 	events_append(g, sizeof g, "5 boot");
 	CHECK(!strcmp(g, "2 fault b\n3 fault c\n4 boot\n5 boot\n"));
-	CHECK(events_fault("7 fault c") && !events_fault("7 faulty") && !events_fault("fault x") &&
-	      !events_fault("1 boot\n2 fault a"));
+	CHECK(events_is_fault("7 fault c") && !events_is_fault("7 faulty") &&
+	      !events_is_fault("fault x") && !events_is_fault("1 boot\n2 fault a"));
 
 	/* No store yet: asked at the first pass, nothing written, retried
 	 * later. A line before the store answers is dropped. */

@@ -17,17 +17,17 @@ void gpu_suspend(void)
 	soft_suspend();
 }
 
-bool gpu_reads_layers(void)
+bool gpu_can_read_layers(void)
 {
 	return false;
 }
 
-bool gpu_ready(void)
+bool gpu_is_ready(void)
 {
 	return false;
 }
 
-bool gpu_draw_untouched(void)
+bool gpu_draw_is_untouched(void)
 {
 	return false;
 }

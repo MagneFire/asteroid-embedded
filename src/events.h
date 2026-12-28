@@ -9,7 +9,7 @@ void events_append(char *buf, unsigned cap, const char *line);
 /* The history as loaded and noted since, empty before the store is read. */
 const char *events_text(void);
 /* A line of it for a fault kept for the next boot: "<time> fault ...". */
-bool events_fault(const char *line);
+bool events_is_fault(const char *line);
 void events_note(const char *what);
 /* Before a reset the watch does itself. */
 void events_flush(void);

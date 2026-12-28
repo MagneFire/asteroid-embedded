@@ -266,7 +266,7 @@ unsigned stack_panel(void)
 void stack_scroll(int dy, int steps)
 {
 	unsigned p = stack_panel();
-	if (!ui_is_modal() && (scrolls[p] || (steps && p == UI_PANEL_TOP)) && !stack_moving() &&
+	if (!ui_is_modal() && (scrolls[p] || (steps && p == UI_PANEL_TOP)) && !stack_is_moving() &&
 	    gesture == IDLE)
 		ui_scroll(p, screen_w / 2, screen_h / 2, dy, steps);
 }
@@ -278,14 +278,14 @@ unsigned stack_page(unsigned *count, int *next)
 	return page;
 }
 
-bool stack_moving(void)
+bool stack_is_moving(void)
 {
 	return animating || dragging || opening;
 }
 
-bool stack_app_still(void)
+bool stack_is_app_still(void)
 {
-	return app_open && !app_closing && !stack_moving() && off == 0 && app_alpha() >= 1.0f;
+	return app_open && !app_closing && !stack_is_moving() && off == 0 && app_alpha() >= 1.0f;
 }
 
 void stack_offset(int *x, int *y)
@@ -745,7 +745,7 @@ unsigned stack_damage_known(unsigned panel, uint32_t x, uint32_t y, uint32_t w, 
 	return outside;
 }
 
-bool stack_overlay_frozen(void)
+bool stack_is_overlay_frozen(void)
 {
 	return !ui_is_modal() && fade > 0.0f;
 }
@@ -825,9 +825,9 @@ void stack_indicators(void)
 
 /* Whether anything the stack draws still changes by itself: a slide, a
  * drag, an app opening, the dimming behind a pop-up or the indicators. */
-bool stack_animating(uint32_t now_ms)
+bool stack_is_animating(uint32_t now_ms)
 {
-	return stack_moving() || (fade > 0.0f && fade < 1.0f) ||
+	return stack_is_moving() || (fade > 0.0f && fade < 1.0f) ||
 	       now_ms - ind_t0 < IND_OUT_MS + IND_BACK_MS;
 }
 
@@ -894,7 +894,7 @@ unsigned stack_edges(void)
 	return ind_edges();
 }
 
-bool stack_waiting(void)
+bool stack_is_waiting(void)
 {
 	return pending;
 }

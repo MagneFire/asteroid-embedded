@@ -184,7 +184,7 @@ typedef void (*i2c_done_fn)(int err, void *ctx);
 int i2c_start(unsigned bus, uint8_t addr, const uint8_t *write_buf, unsigned write_len,
 	      uint8_t *read_buf, unsigned read_len, i2c_done_fn done, void *ctx)
 	__attribute__((warn_unused_result));
-bool i2c_busy(unsigned bus);
+bool i2c_is_busy(unsigned bus);
 /* How long a slave may hold the clock on a transfer this master has on
  * the bus before it is given up, beyond the usual 20 ms; 0 for none. */
 void i2c_set_timeout(unsigned bus, uint32_t stretch_ms);
@@ -202,9 +202,9 @@ int uart_set_baud(unsigned uart, uint32_t baud);
 int uart_write(unsigned uart, const uint8_t *data, unsigned len);
 unsigned uart_read(unsigned uart, uint8_t *buf, unsigned len);
 void uart_hold_rfr(unsigned uart, bool hold);
-bool uart_cts(unsigned uart);
+bool uart_is_cts_active(unsigned uart);
 void uart_stop(unsigned uart);
-bool uart_idle(unsigned uart);
+bool uart_is_idle(unsigned uart);
 void uart_hold_rx(unsigned uart, bool hold);
 void uart_stats(unsigned uart, uint32_t *rx, uint32_t *tx, uint32_t *errors);
 #define GPIO_IRQ_LEVEL_LOW    0
@@ -289,8 +289,8 @@ uint32_t rtc_read(void);
 void rtc_write(uint32_t secs);
 /* False while a clock that does not keep the time itself has not been
  * set since the start. */
-bool rtc_valid(void);
-bool vbus_present(void);
+bool rtc_is_valid(void);
+bool vbus_is_present(void);
 void vbus_irq_init(void);
 bool vbus_take_irq(void) __attribute__((warn_unused_result));
 /* A supply by the number the PMIC gives it. */

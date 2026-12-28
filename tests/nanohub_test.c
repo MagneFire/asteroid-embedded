@@ -386,14 +386,14 @@ int main(void)
 	const uint8_t *rec;
 	bool last = false;
 	CHECK(nanohub_event(chunk, sizeof chunk, &lev) && lev.kind == NANOHUB_EV_APP);
-	CHECK(nanohub_log_chunk(&lev, &rec, &last) == 24 && last && !nanohub_log_erased(&lev));
+	CHECK(nanohub_log_chunk(&lev, &rec, &last) == 24 && last && !nanohub_is_log_erased(&lev));
 	struct nanohub_log_record r;
 	CHECK(nanohub_log_record(rec, &r) && r.time == 0x76543210 && r.steps == 42 && r.type == 3 &&
 	      r.bpm == 72);
 	CHECK(!nanohub_log_record(rec + 8, &r) && !nanohub_log_record(rec + 16, &r));
 	static const uint8_t erased[] = { 0x01, 0x04, 0x00, 0x00, 0x19, 0x00, 0x00, 0x6f, 0x76,
 					  0x62, 0x6f, 0x4d, 4,    0xfe, 0x59, 0x00, 0x01 };
-	CHECK(nanohub_event(erased, sizeof erased, &lev) && nanohub_log_erased(&lev) &&
+	CHECK(nanohub_event(erased, sizeof erased, &lev) && nanohub_is_log_erased(&lev) &&
 	      nanohub_log_chunk(&lev, &rec, &last) < 0);
 
 	puts(failures ? "nanohub_test: FAILED" : "nanohub_test: ok");

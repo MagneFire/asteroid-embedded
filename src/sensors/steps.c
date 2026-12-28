@@ -225,7 +225,7 @@ struct activity steps_since(const struct activity *from)
 {
 	struct activity a = steps_activity();
 	a.steps = a.steps > from->steps ? a.steps - from->steps : 0;
-	if (hub_measures_activity())
+	if (hub_has_activity())
 		a.distance_m = a.distance_m > from->distance_m ? a.distance_m - from->distance_m :
 								 0;
 	else

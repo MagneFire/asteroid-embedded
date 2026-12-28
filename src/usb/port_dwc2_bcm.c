@@ -211,7 +211,7 @@ const char *usb_port_restore(void)
 	delay_ms(200);
 	/* If the STAT2 pad is not reporting VBUS high while the PMU sees a cable,
 	 * drive B-valid through HSOTGCTRL like the vendor Linux driver does. */
-	if (!(readl(OTGCTL) & CTL_OTGSTAT2) && vbus_present())
+	if (!(readl(OTGCTL) & CTL_OTGSTAT2) && vbus_is_present())
 		rmw(OTGCTL, 0, CTL_OTGSTAT_CTRL | CTL_REG_OTGSTAT);
 	if (core_reset())
 		return NULL;
@@ -276,7 +276,7 @@ static void bc_release(void)
 const char *usb_port_attach(void)
 {
 	irq_mask(USB_IRQ);
-	if (!vbus_present() && !(readl(OTGCTL) & CTL_OTGSTAT2))
+	if (!vbus_is_present() && !(readl(OTGCTL) & CTL_OTGSTAT2))
 		return "no vbus";
 	bc_release();
 	rmw(P1CTL, P1_NON_DRIVING, 0);
@@ -310,7 +310,7 @@ bool usb_port_rest(void)
 	return true;
 }
 
-bool usb_port_resting(void)
+bool usb_port_is_resting(void)
 {
 	return resting;
 }
@@ -320,8 +320,8 @@ const char *usb_port_rest_note(void)
 	return "";
 }
 
-bool usb_port_connected(void)
+bool usb_port_is_connected(void)
 {
-	bool vbus = vbus_present() || (!resting && (readl(OTGCTL) & CTL_OTGSTAT2));
+	bool vbus = vbus_is_present() || (!resting && (readl(OTGCTL) & CTL_OTGSTAT2));
 	return vbus && tud_connected() && !tud_suspended();
 }

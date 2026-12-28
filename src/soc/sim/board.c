@@ -202,7 +202,7 @@ static const char *sb_status(void)
 
 static const struct battery_driver battery_sim = {
 	.percent = sb_percent,
-	.charging = sb_charging,
+	.is_charging = sb_charging,
 	.has_cable = sb_cable,
 	.is_on_usb = sb_cable,
 	.take_cable_irq = sb_cable_irq,

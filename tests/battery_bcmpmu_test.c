@@ -86,7 +86,7 @@ void bcmpmu_poll_irqs(void)
 {
 }
 
-bool bcmpmu_vbus_present(void)
+bool bcmpmu_is_vbus_present(void)
 {
 	return vbus_on;
 }
@@ -100,7 +100,7 @@ bool bcmpmu_take_vbus_irq(void)
 	return false;
 }
 
-bool display_showing(void)
+bool display_is_showing(void)
 {
 	return showing;
 }

@@ -94,7 +94,7 @@ void pmic_write(uint32_t addr, uint8_t val)
 	usb_susp = val;
 }
 
-bool vbus_present(void)
+bool vbus_is_present(void)
 {
 	return usb;
 }

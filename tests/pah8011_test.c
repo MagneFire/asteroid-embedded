@@ -137,7 +137,7 @@ int main(void)
 {
 	absent = true;
 	pah8011_init();
-	CHECK(!pah8011_present());
+	CHECK(!pah8011_is_present());
 	uint32_t probed = xfers;
 	pah8011_set_enabled(true);
 	now += POLL_MS;
@@ -151,7 +151,7 @@ int main(void)
 	regs[1][FIFO_MODE] = 0x03;
 	regs[1][INT_MASK] = 0x1f;
 	pah8011_init();
-	CHECK(pah8011_present() && regs[4][POWER_DOWN] == 1);
+	CHECK(pah8011_is_present() && regs[4][POWER_DOWN] == 1);
 	CHECK(pah8011_contact() == -1);
 
 	pah8011_set_enabled(true);

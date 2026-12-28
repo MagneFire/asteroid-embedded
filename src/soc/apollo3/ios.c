@@ -95,7 +95,7 @@ uint32_t ios_interrupts(void)
 	return interrupts;
 }
 
-bool ios_host_up(void)
+bool ios_is_host_up(void)
 {
 	return gpio_get(PAD_CE);
 }

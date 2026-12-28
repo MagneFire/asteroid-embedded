@@ -149,7 +149,7 @@ int ble_transport_to_ll_cmd_impl(void *buf)
 	uint16_t op = (uint16_t)(p[0] | p[1] << 8);
 	/* Only WCNSS stops completing ACL packets after this reply. */
 	if (op == BLE_HCI_OP(BLE_HCI_OGF_LE, BLE_HCI_OCF_LE_LT_KEY_REQ_NEG_REPLY) && p[2] >= 2 &&
-	    hci_link_attached())
+	    hci_link_is_attached())
 		bt_host_key_missing((uint16_t)(p[3] | p[4] << 8));
 	int ret = attached ? hci_send(HCI_COMMAND, p, 3u + p[2]) : -ENODEV;
 	ble_transport_free(buf);

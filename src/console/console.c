@@ -250,7 +250,7 @@ void console_hurry(void)
 	hurry = true;
 }
 
-bool console_hurried(void)
+bool console_is_hurried(void)
 {
 	return running && more && hurry;
 }
@@ -260,12 +260,12 @@ void console_passthrough(void (*fn)(const char *buf, size_t n))
 	pass = fn;
 }
 
-bool console_cancelled(void)
+bool console_is_cancelled(void)
 {
 	return cancelled;
 }
 
-bool console_connected(void)
+bool console_is_connected(void)
 {
 	return cur_out != NULL;
 }
@@ -311,7 +311,7 @@ static bool busy(void)
 }
 
 /* A command is queued or running. */
-bool console_busy(void)
+bool console_is_busy(void)
 {
 	return busy();
 }

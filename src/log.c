@@ -84,7 +84,7 @@ void log_init(void)
 
 /* Whether the console ring did not survive to this boot: a cold power-on,
  * or another OS ran in between. */
-bool log_ring_lost(void)
+bool log_is_ring_lost(void)
 {
 	return ring_lost;
 }
@@ -282,7 +282,7 @@ const char *boot_previous_stage(void)
 }
 
 /* reboot() leaves the stage "end ". */
-bool boot_previous_ran(void)
+bool boot_has_previous_run(void)
 {
 	return previous_ran;
 }

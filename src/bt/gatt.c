@@ -269,7 +269,7 @@ void bt_gatt_screenshot_send(const uint8_t *p, uint32_t n)
 	shot_header = true;
 }
 
-bool bt_gatt_screenshot_busy(void)
+bool bt_gatt_is_screenshot_busy(void)
 {
 	return shot != NULL;
 }

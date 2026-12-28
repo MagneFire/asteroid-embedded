@@ -106,7 +106,7 @@ static void probe(void)
 			log_printf("light: tsl258x not found (%d)\n", ret);
 		return;
 	}
-	if (!tsl258x_id_ok(id)) {
+	if (!tsl258x_is_id_ok(id)) {
 		probed = true;
 		log_printf("light: id %02x is no tsl258x, left alone\n", id);
 		return;
@@ -159,7 +159,7 @@ static int32_t take(uint32_t now, uint16_t c0, uint16_t c1)
 	r->gain = gain;
 	r->c0_111x = gain == TSL258X_GAIN_1X ? (uint32_t)c0 * 111 : c0;
 	r->c1_111x = gain == TSL258X_GAIN_1X ? (uint32_t)c1 * 111 : c1;
-	bool lit = display_showing() && device_state().awake;
+	bool lit = display_is_showing() && device_state().awake;
 	if (lit)
 		tsl258x_crop_rgb(r->rgb);
 	else
@@ -250,7 +250,7 @@ static void apply(void)
 	settled = power_as_wanted();
 }
 
-bool tsl258x_settled(void)
+bool tsl258x_is_settled(void)
 {
 	return settled;
 }
@@ -306,7 +306,7 @@ static bool sweep_begin(say_fn say)
 		return false;
 	}
 	/* A sweep holds up the main loop for seconds. */
-	if (bt_host_connected() || sns_active()) {
+	if (bt_host_is_connected() || sns_is_active()) {
 		say("light: not while a phone is connected or the AP has sensors on\n");
 		return false;
 	}

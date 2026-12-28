@@ -98,7 +98,7 @@ void present_activity(void)
 void present_workout(void)
 {
 	struct workout none = { 0 }, now;
-	bool running = workout_running();
+	bool running = workout_is_running();
 	if (running)
 		now = workout_now(rtc_read());
 	const struct workout *w = running ? &now : workout_past(0) ? workout_past(0) : &none;
@@ -219,7 +219,7 @@ static void present_notes(unsigned n)
 
 void present_media(void)
 {
-	if (have_ui && media_take(&media_seen, power_awake())) {
+	if (have_ui && media_take(&media_seen, power_is_awake())) {
 		const struct media *m = media_get();
 		ui_set_media(m->title, strlen(m->title), m->artist, strlen(m->artist), m->album,
 			     strlen(m->album), m->playing, m->volume);
@@ -233,7 +233,7 @@ void present_events(uint32_t now)
 		passkey = bt_passkey();
 		if (have_ui)
 			ui_set_passkey(passkey);
-		if (passkey >= 0 && !power_awake())
+		if (passkey >= 0 && !power_is_awake())
 			power_wake("pairing");
 		power_activity(now);
 	}
@@ -260,7 +260,7 @@ void present_events(uint32_t now)
 				ui_show_notification(top->id);
 			if (have_haptics && setting_get(SETTING_VIBRATION))
 				vibrate(top->vibrate);
-			if (!power_awake())
+			if (!power_is_awake())
 				power_wake("notification");
 			power_activity(now);
 		}
@@ -282,7 +282,7 @@ void present_weather(void)
 /* Once a second on screen, or at once after present_clock_soon. */
 void present_clock(uint32_t now)
 {
-	if (have_ui && power_awake() && (!last_clock || now - last_clock >= 1000)) {
+	if (have_ui && power_is_awake() && (!last_clock || now - last_clock >= 1000)) {
 		last_clock = now;
 		struct civil c;
 		uint32_t rtc = rtc_read();
@@ -296,14 +296,14 @@ void present_clock(uint32_t now)
 		 * store. */
 		if (agenda_today && ((c.year - 2000) << 9 | c.month << 5 | c.day) != agenda_today)
 			present_agenda();
-		bool charging = batt_charging();
+		bool charging = batt_is_charging();
 		ui_set_battery(batt_percent(), charging);
 		if (power_policy_low_battery(&low_warned, batt_percent(), charging))
 			ui_show_low_battery();
 		else if (charging)
 			ui_hide_low_battery();
-		ui_set_connected(bt_host_connected());
-		ui_set_bonded(bt_store_bonded());
+		ui_set_connected(bt_host_is_connected());
+		ui_set_bonded(bt_store_has_bond());
 		static char addr_text[18];
 		uint8_t addr[6];
 		if (!addr_text[0] && !bt_addr_get(addr))
@@ -312,7 +312,7 @@ void present_clock(uint32_t now)
 		ui_set_info(addr_text, time_s());
 		if (have_hub && steps_poll()) {
 			present_activity();
-			if (workout_running())
+			if (workout_is_running())
 				present_workout();
 		}
 		power_tick();

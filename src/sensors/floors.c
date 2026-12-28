@@ -140,7 +140,7 @@ bool floors_poll(uint32_t now)
 	/* One more on the first pass after the steps stop: the median needs
 	 * it for a flight just walked. A walk counts before its steps do, so
 	 * that the foot of the stairs has a reading. */
-	bool moved = (s != last_steps && last_steps != HUB_NONE) || hub_walking();
+	bool moved = (s != last_steps && last_steps != HUB_NONE) || hub_is_walking();
 	if ((moved || trailing) && hub_pressure_start()) {
 		asked = true;
 		asked_t = now;

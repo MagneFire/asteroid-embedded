@@ -220,7 +220,7 @@ static void damage_panel(unsigned p, const uint32_t *r, const struct known *k)
 	if (k->ok)
 		return;
 #endif
-	if (have_gpu && gpu_reads_layers())
+	if (have_gpu && gpu_can_read_layers())
 		for (uint32_t y = r[1]; y < r[1] + r[3]; y++)
 			dcache_clean_range(layer + y * fb.stride + r[0], r[2] * 4);
 }
@@ -394,7 +394,7 @@ void frame_busy(uint32_t now)
 
 bool frame_is_busy(void)
 {
-	return busy_t && power_awake();
+	return busy_t && power_is_awake();
 }
 
 void frame_touch_dot(int x, int y)
@@ -467,7 +467,7 @@ void frame_draw(uint32_t now)
 		bool repainted = false;
 		int sx, sy;
 		stack_update(now);
-		if (stack_moving())
+		if (stack_is_moving())
 			power_activity(now);
 		tr_anim = time_ms();
 		ui_tick();
@@ -475,7 +475,7 @@ void frame_draw(uint32_t now)
 		uint32_t damage[UI_PANELS][4];
 		bool damaged[UI_PANELS] = { false };
 		for (unsigned p = 0; p < UI_PANELS; p++)
-			if ((p != UI_PANEL_OVERLAY || !stack_overlay_frozen()) &&
+			if ((p != UI_PANEL_OVERLAY || !stack_is_overlay_frozen()) &&
 			    ui_update(p, &damage[p][0], &damage[p][1], &damage[p][2],
 				      &damage[p][3]))
 				damaged[p] = repainted = true;
@@ -501,9 +501,10 @@ void frame_draw(uint32_t now)
 		bool turned = angle != drawn_angle;
 		if (turned)
 			drawn_angle = angle;
-		bool moving = repainted || stack_animating(now) || rotation_animating(now) ||
-			      turned || stack_moving();
-		frame |= repainted || stack_animating(now) || rotation_animating(now) || turned;
+		bool moving = repainted || stack_is_animating(now) || rotation_is_animating(now) ||
+			      turned || stack_is_moving();
+		frame |= repainted || stack_is_animating(now) || rotation_is_animating(now) ||
+			 turned;
 		if (moving || woke)
 			busy_t = now | 1;
 		else if (busy_t && now - busy_t >= BUSY_MS)
@@ -519,13 +520,13 @@ void frame_draw(uint32_t now)
 		tr_ui = since(tr_start);
 		stack_offset(&sx, &sy);
 		/* Set once, so the look only changes when the picture does. */
-		if (!have_gpu || !stack_app_still()) {
+		if (!have_gpu || !stack_is_app_still()) {
 			flatmesh_view(1.1f, (float)sx / fb.width * 0.05f,
 				      (float)sy / fb.height * 0.05f, 1.0f - stack_dim());
 			mesh_colors(stack_launcher());
 		}
 
-		one_mesh = have_gpu && stack_app_still();
+		one_mesh = have_gpu && stack_is_app_still();
 		if (one_mesh) {
 			flatmesh_view(1.1f, 0.0f, 0.0f, 1.0f);
 			flatmesh_colors(app_center, app_outer);
@@ -548,7 +549,7 @@ void frame_draw(uint32_t now)
 				flip_us += d1 - d0;
 				end_us += time_us() - d1;
 			}
-			untouched = gpu_draw_untouched();
+			untouched = gpu_draw_is_untouched();
 		} else {
 			flatmesh_render(buf, step * MESH_STEP_MS);
 			if (have_ui) {
@@ -598,7 +599,7 @@ void frame_draw(uint32_t now)
 		/* Masked, so an event posted just before cannot wait a tick. */
 		uint32_t w0 = time_us();
 		uint32_t flags = irq_save();
-		if (!sched_pending())
+		if (!sched_has_pending())
 			wfi();
 		irq_restore(flags);
 		waited_us = time_us() - w0;

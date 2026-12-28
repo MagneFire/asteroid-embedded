@@ -91,7 +91,7 @@ static bool gauge(struct gauge_reading *g)
 
 static void max77836_chg_init(void)
 {
-	if (!max77836_present() || !board->charger.setup_n) {
+	if (!max77836_is_present() || !board->charger.setup_n) {
 		log_printf("charger: no MAX77836\n");
 		return;
 	}
@@ -99,7 +99,7 @@ static void max77836_chg_init(void)
 	configured = set_up();
 	if (board->fuel_gauge && !board->fuel_gauge->init())
 		log_printf("charger: no fuel gauge\n");
-	cable_now = cable_told = vbus_present();
+	cable_now = cable_told = vbus_is_present();
 	log_printf("charger: MAX77836 %s, cable %u\n", configured ? "set up" : "not set up",
 		   cable_now);
 	poll_soon = true;
@@ -177,7 +177,7 @@ static void max77836_chg_poll(void)
 	uint32_t now = time_ms();
 	poll_soon = false;
 	poll_t = now;
-	bool c = vbus_present(), changed = c != cable_now;
+	bool c = vbus_is_present(), changed = c != cable_now;
 	cable_now = c;
 	if (changed) {
 		full_told = back_told = false;
@@ -246,7 +246,7 @@ static bool max77836_chg_charging(void)
 
 static bool max77836_chg_cable(void)
 {
-	return max77836_present() && vbus_present();
+	return max77836_is_present() && vbus_is_present();
 }
 
 static bool max77836_chg_usb(void)
@@ -310,7 +310,7 @@ const struct battery_driver battery_max77836 = {
 	.poll = max77836_chg_poll,
 	.next_ms = max77836_chg_next_ms,
 	.percent = max77836_chg_percent,
-	.charging = max77836_chg_charging,
+	.is_charging = max77836_chg_charging,
 	.has_cable = max77836_chg_cable,
 	.is_on_usb = max77836_chg_usb,
 	.cable_irq_init = max77836_chg_cable_irq_init,

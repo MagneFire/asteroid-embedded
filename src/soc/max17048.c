@@ -42,7 +42,7 @@ uint8_t max17048_rcomp(const struct max17048_cell *c, bool charging, int degrees
 	return (uint8_t)(rcomp < 0 ? 0 : rcomp > 255 ? 255 : rcomp);
 }
 
-bool max17048_sane(uint16_t version, uint16_t status, uint32_t mv)
+bool max17048_is_sane(uint16_t version, uint16_t status, uint32_t mv)
 {
 	return (version & 0xfff0) == 0x0010 && !(status & MAX17048_STATUS_RI) && mv > 2500 &&
 	       mv < 4500;

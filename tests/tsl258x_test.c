@@ -38,17 +38,17 @@ uint32_t time_ms(void)
 
 static bool showing = true, phone, ap_sensors;
 
-bool display_showing(void)
+bool display_is_showing(void)
 {
 	return showing;
 }
 
-bool bt_host_connected(void)
+bool bt_host_is_connected(void)
 {
 	return phone;
 }
 
-bool sns_active(void)
+bool sns_is_active(void)
 {
 	return ap_sensors;
 }
@@ -214,18 +214,18 @@ static void driver_test(void)
 	/* Nothing at 0x29: no reading, and asked again while wanted. */
 	absent = true;
 	d->keep(true);
-	CHECK(!kept && !tsl258x_settled() && d->finish() == -1 && transfers == 1);
+	CHECK(!kept && !tsl258x_is_settled() && d->finish() == -1 && transfers == 1);
 	tsl258x_share(false);
 	CHECK(transfers == 2);
 	d->keep(false);
-	CHECK(tsl258x_settled() && transfers == 2);
+	CHECK(tsl258x_is_settled() && transfers == 2);
 	absent = false;
 
 	/* Something else at 0x29 is only asked for its ID, once. */
 	id = 0x24;
 	transfers = 0;
 	d->keep(true);
-	CHECK(transfers == 1 && !cleared && !kept && tsl258x_settled());
+	CHECK(transfers == 1 && !cleared && !kept && tsl258x_is_settled());
 	d->keep(false);
 	d->keep(true);
 	CHECK(transfers == 1);
@@ -357,20 +357,20 @@ static void driver_test(void)
 	d->keep(false);
 	fail_after = 0;
 	d->keep(true);
-	CHECK(!kept && !regs[REG_CONTROL] && !tsl258x_settled());
+	CHECK(!kept && !regs[REG_CONTROL] && !tsl258x_is_settled());
 	fail_after = -1;
 	CHECK(reading() == -1);
 	tsl258x_share(false);
-	CHECK(kept && tsl258x_settled() && regs[REG_CONTROL] == CONTROL_POWER);
+	CHECK(kept && tsl258x_is_settled() && regs[REG_CONTROL] == CONTROL_POWER);
 	CHECK(reading() == -1 && reading() == 7381);
 
 	/* Powering it down too. */
 	fail_after = 0;
 	d->keep(false);
-	CHECK(!kept && !tsl258x_settled() && regs[REG_CONTROL]);
+	CHECK(!kept && !tsl258x_is_settled() && regs[REG_CONTROL]);
 	fail_after = -1;
 	tsl258x_share(false);
-	CHECK(tsl258x_settled() && !regs[REG_CONTROL]);
+	CHECK(tsl258x_is_settled() && !regs[REG_CONTROL]);
 
 	/* Put to sleep behind the driver while the AP has it: asked for its
 	 * ID and powered again at the next call. */
@@ -379,9 +379,9 @@ static void driver_test(void)
 	regs[REG_CONTROL] = 0;
 	cleared = false;
 	tsl258x_lost();
-	CHECK(!tsl258x_settled());
+	CHECK(!tsl258x_is_settled());
 	tsl258x_share(true);
-	CHECK(kept && cleared && tsl258x_settled() && regs[REG_CONTROL] == CONTROL_POWER);
+	CHECK(kept && cleared && tsl258x_is_settled() && regs[REG_CONTROL] == CONTROL_POWER);
 	CHECK(reading() == -1 && reading() == 7381);
 	tsl258x_share(false);
 	CHECK(!regs[REG_CONTROL]);
@@ -709,9 +709,9 @@ static void command_test(void)
 int main(void)
 {
 	/* A TSL258x is 0x9n. */
-	CHECK(tsl258x_id_ok(0x90) && tsl258x_id_ok(0x94) && tsl258x_id_ok(0x9f));
-	CHECK(!tsl258x_id_ok(0x80) && !tsl258x_id_ok(0xa0) && !tsl258x_id_ok(0x00) &&
-	      !tsl258x_id_ok(0xff));
+	CHECK(tsl258x_is_id_ok(0x90) && tsl258x_is_id_ok(0x94) && tsl258x_is_id_ok(0x9f));
+	CHECK(!tsl258x_is_id_ok(0x80) && !tsl258x_is_id_ok(0xa0) && !tsl258x_is_id_ok(0x00) &&
+	      !tsl258x_is_id_ok(0xff));
 
 	formula_test();
 	crop_test();

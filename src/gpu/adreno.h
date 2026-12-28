@@ -17,7 +17,7 @@
 bool adreno_init(void);
 bool adreno_selftest(void);
 void adreno_suspend(void);
-bool adreno_ready(void);
+bool adreno_is_ready(void);
 void *adreno_alloc(uint32_t size, uint32_t align);
 void adreno_draw_begin(const struct gpu_target *target);
 bool adreno_draw_program(struct gpu_shader *vs, struct gpu_shader *fs);

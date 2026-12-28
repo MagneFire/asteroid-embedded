@@ -359,16 +359,16 @@ bool usb_has_host(void)
 	return host_seen;
 }
 
-bool usb_connected(void)
+bool usb_is_connected(void)
 {
-	return !usb_down && usb_port_connected();
+	return !usb_down && usb_port_is_connected();
 }
 
 /* Stopped and in low power mode. Anything less still needs the crystal,
  * as on a wall charger or a bus the host suspended. */
-bool usb_resting(void)
+bool usb_is_resting(void)
 {
-	return usb_down && usb_port_resting();
+	return usb_down && usb_port_is_resting();
 }
 
 /* Unplugged, or a controller that got stuck: the stack stops, then the
@@ -419,10 +419,10 @@ static void usb_start_failed(const char *fail, uint32_t t0)
 	tud_deinit(0);
 	irq_mask(USB_IRQ);
 	usb_down = true;
-	if (!usb_port_resting())
+	if (!usb_port_is_resting())
 		usb_port_rest();
 	log_printf("usb: bringing up failed at %s after %lu ms, clocks %s\n", fail, time_ms() - t0,
-		   usb_port_resting() ? "off" : "on");
+		   usb_port_is_resting() ? "off" : "on");
 }
 
 /* Brings USB up from scratch. On any failure the stack is stopped
@@ -464,11 +464,11 @@ static uint32_t gone_t, retry_t;
 void usb_cable(bool present)
 {
 	uint32_t now = time_ms();
-	if (!usb_down && dcd_stuck())
+	if (!usb_down && dcd_is_stuck())
 		usb_collapse("controller stuck");
 	if (!present) {
 		retry_t = 0;
-		if (usb_down && (usb_port_resting() || rest_gave_up)) {
+		if (usb_down && (usb_port_is_resting() || rest_gave_up)) {
 			gone_t = 0;
 			return;
 		}
@@ -569,7 +569,7 @@ static bool stalled;
 
 static bool adb_waiting(void)
 {
-	return adb_tx_busy || adb_pending();
+	return adb_tx_busy || adb_has_pending();
 }
 
 void usb_stall_poll(void)
@@ -586,13 +586,13 @@ void usb_stall_poll(void)
 		seen = adb_xfers;
 	}
 	last = now;
-	if (!adb || stalled || !usb_connected() || now - since <= STALL_MS)
+	if (!adb || stalled || !usb_is_connected() || now - since <= STALL_MS)
 		return;
 	char rx_state[128];
 	adb_rx_state(rx_state, sizeof rx_state);
 	log_printf("usb: the host takes no adb data (tx %d, pending %d, out %lu, %s), "
 		   "not waiting for it\n",
-		   adb_tx_busy, adb_pending(), adb_rx_queued, rx_state);
+		   adb_tx_busy, adb_has_pending(), adb_rx_queued, rx_state);
 	stalled = true;
 }
 
@@ -600,7 +600,7 @@ void usb_stall_poll(void)
  * adb has more to send: the main loop should go round again before it
  * sleeps, as a completion that lands after its poll would otherwise
  * wait for the next tick. */
-bool usb_busy(void)
+bool usb_is_busy(void)
 {
-	return usb_connected() && (tud_task_event_ready() || (adb_waiting() && !stalled));
+	return usb_is_connected() && (tud_task_event_ready() || (adb_waiting() && !stalled));
 }

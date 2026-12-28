@@ -303,7 +303,7 @@ static bool soft_reset(void)
 /* USB taken out, for long enough to be meant. */
 static void usb_check(uint32_t now)
 {
-	bool usb = vbus_present();
+	bool usb = vbus_is_present();
 	if (usb)
 		usb_gone_t = 0;
 	else if (usb_was)
@@ -335,7 +335,7 @@ static void model_check(void)
 	if (!ready || !has_model() || rd(MAX17050_STATUS, &status) ||
 	    (is_17055 && rd(MAX17055_USERMEM1, &version)))
 		return;
-	if (max17050_lost_model(status))
+	if (max17050_has_lost_model(status))
 		log_printf("gauge: lost its cell model, loading it\n");
 	else if (version != MAX17055_VERSION)
 		log_printf("gauge: model version %04x, loading the cell model\n", version);
@@ -401,12 +401,12 @@ static void charge_check(void)
 	uint16_t t = 0, c = 0, level = 0, status = 0, v = 0;
 	bool valid = ready && !rd(MAX17050_TEMP, &t) && !rd(MAX17050_REPSOC, &level) &&
 		     !rd(MAX17050_STATUS, &status) && !rd(MAX17050_VCELL, &v) &&
-		     !max17050_no_battery(status) && !max17050_lost_model(status);
+		     !max17050_is_battery_missing(status) && !max17050_has_lost_model(status);
 	int temp = max17050_decidegrees(t);
 	bool current_valid = ready && !rd(MAX17050_AVGCURRENT, &c);
 	struct charge_input in = {
 		.now_ms = time_ms(),
-		.valid = valid && charge_temp_plausible(temp),
+		.valid = valid && charge_is_temp_plausible(temp),
 		.current_valid = current_valid,
 		.temp = temp,
 		.percent = max17050_percent(level),
@@ -434,7 +434,7 @@ static bool probe_at(uint32_t hz)
 			   hz);
 	if (!ret)
 		ret = rd(MAX17050_DEVNAME, &id);
-	if (ret || (id != MAX17050_DEVNAME_ID && !max17055_devname(id))) {
+	if (ret || (id != MAX17050_DEVNAME_ID && !max17055_is_devname(id))) {
 		log_printf("gauge: not found (%d, id %04x)\n", ret, id);
 		return false;
 	}
@@ -476,7 +476,7 @@ static void gauge_init(void)
 		return;
 	}
 	log_printf("gauge: max17050, %lu%%, status %04x%s, dock %u\n", soc, last_status,
-		   max17050_lost_model(last_status) ? ", lost its cell model" : "", docked());
+		   max17050_has_lost_model(last_status) ? ", lost its cell model" : "", docked());
 	charge_check();
 }
 
@@ -503,7 +503,7 @@ static void dock_update(uint32_t now)
 	dock_settling = false;
 	dock_state = line;
 	dock_plugged = line;
-	log_printf("gauge: dock %u, usb %u\n", line, vbus_present());
+	log_printf("gauge: dock %u, usb %u\n", line, vbus_is_present());
 	present_clock_soon();
 }
 
@@ -541,12 +541,12 @@ static bool gauge_charging(void)
 
 static bool gauge_cable(void)
 {
-	return docked() || vbus_present();
+	return docked() || vbus_is_present();
 }
 
 static bool gauge_usb(void)
 {
-	return vbus_present();
+	return vbus_is_present();
 }
 
 /* On the pad the charge limits need a look on time, asleep too, and so
@@ -642,11 +642,11 @@ static const char *gauge_status(void)
 	int ret = rd(MAX17050_TEMP, &t), c = ret ? 0 : max17050_decidegrees(t);
 	snprintf(text, sizeof text,
 		 "dock %u usb %u chg_n %u, %lu%%, %s C, status %04x%s, %u errors", docked(),
-		 vbus_present(),
+		 vbus_is_present(),
 		 board->gauge.dock_pulses ? !gpio_get(board->gauge.charging) :
 					    gpio_get(GPIO_CHARGE_N),
 		 soc, fmt_decidegrees(c), last_status,
-		 max17050_no_battery(last_status) ? " no battery" : "", errors);
+		 max17050_is_battery_missing(last_status) ? " no battery" : "", errors);
 	return text;
 }
 
@@ -655,7 +655,7 @@ const struct battery_driver battery_max17050 = {
 	.poll = gauge_poll,
 	.next_ms = gauge_next_ms,
 	.percent = gauge_percent,
-	.charging = gauge_charging,
+	.is_charging = gauge_charging,
 	.has_cable = gauge_cable,
 	.is_on_usb = gauge_usb,
 	.cable_irq_init = gauge_cable_irq_init,
@@ -795,7 +795,7 @@ static bool fuel_init(void)
 	take();
 	log_printf("gauge: %s, %lu%%, status %04x%s\n", is_17055 ? "max17055" : "max17050",
 		   reading.percent, last_status,
-		   max17050_lost_model(last_status) ? ", lost its cell model" : "");
+		   max17050_has_lost_model(last_status) ? ", lost its cell model" : "");
 	return true;
 }
 

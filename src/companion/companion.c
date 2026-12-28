@@ -180,14 +180,14 @@ bool companion_boot(void)
 	if (kv_get(KV_ZONE, &z, sizeof z) == (int)sizeof z)
 		zone_min = z;
 	uint32_t st = reset_status();
-	reboot_reason = proto_reboot_reason(st, log_previous_record() != NULL || fault_kept_any());
+	reboot_reason = proto_reboot_reason(st, log_previous_record() != NULL || fault_has_kept());
 	pin_reset = proto_is_pin_reset(st);
 	if (pin_reset) {
 		save_mode = mode != PROTO_MODE_NORMAL || off;
 		last_mode = mode;
 		mode = PROTO_MODE_NORMAL;
 		off = false;
-	} else if (!proto_powered_up(st) && kept.magic == KEPT_MAGIC &&
+	} else if (!proto_is_power_up(st) && kept.magic == KEPT_MAGIC &&
 		   kept.check == kept_check() && kept.mode <= STORED_OFF &&
 		   kept.last <= PROTO_MODE_POWER_OFF) {
 		save_mode = kept.mode != stored_mode();
@@ -195,7 +195,7 @@ bool companion_boot(void)
 		last_mode = kept.last;
 	}
 	keep_mode();
-	boot_lent = off || (mode == PROTO_MODE_NORMAL && (pin_reset || !proto_powered_up(st)));
+	boot_lent = off || (mode == PROTO_MODE_NORMAL && (pin_reset || !proto_is_power_up(st)));
 	if (boot_lent) {
 		chips_on = true;
 		display_start_lent();
@@ -236,7 +236,7 @@ static void set_time(const struct proto_time *t)
 		zone_min = t->zone_min;
 		save_zone = true;
 	}
-	if (rtc_valid() && !rtc_is_from_ap()) {
+	if (rtc_is_valid() && !rtc_is_from_ap()) {
 		log_printf("companion: time %ld from the AP left alone, zone %ld min\n",
 			   (long)t->time, (long)zone_min);
 		return;
@@ -256,7 +256,7 @@ static bool reply(uint16_t chan, unsigned now_mode, unsigned before)
 				 .time = { 0, zone_min },
 				 .ae_proto = PROTO_AE_VERSION };
 	memcpy(r.build, build_id, strnlen(build_id, sizeof r.build - 1));
-	if (rtc_valid())
+	if (rtc_is_valid())
 		r.time.time = (int32_t)(rtc_read() - (uint32_t)(zone_min * 60));
 	uint8_t body[REPLY_MAX - 8];
 	int n = proto_reply_put(body, sizeof body, &r);
@@ -516,7 +516,7 @@ static void hold_poll(uint32_t now, bool ap_off)
 	bool pressed = power_take_key2_irq(), down = ap_off && power_key2_is_down();
 	if (!down || pressed)
 		hold_refused = false;
-	if (down && !holding && !hold_refused && ios_host_up()) {
+	if (down && !holding && !hold_refused && ios_is_host_up()) {
 		hold_end();
 		hold_refused = true;
 		log_printf("companion: lower key ignored, the AP is on\n");
@@ -542,7 +542,7 @@ static void hold_poll(uint32_t now, bool ap_off)
 	if (hold_after && now - hold_t >= HOLD_AFTER_MS)
 		hold_end();
 	if (ap_off && ((holding && !hold_boot) || pressed)) {
-		if (power_awake())
+		if (power_is_awake())
 			power_activity(now);
 		else
 			power_wake("lower key");
@@ -592,9 +592,9 @@ uint32_t companion_store_wait_ms(void)
 	return ready ? store_wait_ms(time_ms()) : 0;
 }
 
-bool companion_resting(void)
+bool companion_is_resting(void)
 {
-	return !link_busy();
+	return !link_is_busy();
 }
 
 void companion_poll(void)
@@ -685,7 +685,7 @@ void companion_pass(void)
 		ui_set_ap_off(ap_off_shown = ap_off);
 	hold_poll(now, ap_off);
 	sns_pass();
-	if (report_ok() && sns_due() && (n = sns_report(report_buf, sizeof report_buf)) &&
+	if (report_ok() && sns_is_due() && (n = sns_report(report_buf, sizeof report_buf)) &&
 	    link_send(report_buf, n)) {
 		reporting = true;
 		link_poll();
@@ -723,7 +723,7 @@ uint32_t companion_next_ms(void)
 	return sooner(next, sns_next_ms(report_ok()));
 }
 
-bool companion_ap_normal(void)
+bool companion_is_ap_normal(void)
 {
 	return mode == PROTO_MODE_NORMAL && !off;
 }

@@ -68,7 +68,7 @@ void m4_bl_address(uint32_t addr, uint8_t out[5])
 	out[4] = out[0] ^ out[1] ^ out[2] ^ out[3];
 }
 
-bool m4_barker_ok(const struct m4_variant *v, const uint8_t *b)
+bool m4_is_barker_ok(const struct m4_variant *v, const uint8_t *b)
 {
 	return !memcmp(b, v->mark, v->mark_size);
 }
@@ -128,7 +128,7 @@ uint32_t m4_block_distance(const uint8_t *block)
 	return m4_u32(block + (M4_PEDOMETER_DISTANCE - M4_PEDOMETER_BLOCK));
 }
 
-bool m4_panicked(const uint8_t *reply)
+bool m4_has_panicked(const uint8_t *reply)
 {
 	return m4_u32(reply) == M4_PANIC_MAGIC;
 }

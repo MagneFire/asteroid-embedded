@@ -496,7 +496,7 @@ static void hand_over(uint16_t rows)
 	send_waiting();
 	waiting = filling;
 	waiting.rows = rows;
-	if (!iom_spi_busy(BUS))
+	if (!iom_spi_is_busy(BUS))
 		send_waiting();
 	fill = (fill + 1) % BANDS;
 	filling.out = buffers[fill];
@@ -555,7 +555,7 @@ void ui_draw_line(uint32_t y, uint32_t x, uint32_t w, const uint16_t *px)
 		};
 	}
 	tsl258x_crop_line(y, x, w, px);
-	if (waiting.rows && !iom_spi_busy(BUS))
+	if (waiting.rows && !iom_spi_is_busy(BUS))
 		send_waiting();
 	uint32_t before = filling.rows * w;
 	if (filling.grey && !pack_grey(filling.out + before, px, w)) {
@@ -605,7 +605,7 @@ uint8_t display_brightness(void)
 	return level;
 }
 
-bool display_showing(void)
+bool display_is_showing(void)
 {
 	return panel_on && !panel_asleep && !lent;
 }

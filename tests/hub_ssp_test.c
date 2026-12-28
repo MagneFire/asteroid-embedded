@@ -686,7 +686,7 @@ static void library_starts(void)
 	CHECK(!memcmp(hub.start, start, sizeof start));
 	CHECK(!memcmp(hub.read_now, read_now, sizeof read_now));
 	CHECK(library.counts && !told.accel.on && hub_ssp.steps() == before);
-	CHECK(!hub_ssp.holds_steps() && hub_ssp.can_power_collapse() && !sched_armed);
+	CHECK(!hub_ssp.is_holding_steps() && hub_ssp.can_power_collapse() && !sched_armed);
 }
 
 static uint32_t report(const uint8_t *data, unsigned len)
@@ -761,7 +761,7 @@ static void library_asked(void)
 	hub.log_n = 0;
 	tell_asleep(true);
 	run(20000);
-	CHECK(told_in_order(down, sizeof down) && hub_ssp.holds_steps());
+	CHECK(told_in_order(down, sizeof down) && hub_ssp.is_holding_steps());
 	CHECK(hub_ssp.can_power_collapse() && !sched_armed && !told.accel.on);
 
 	uint32_t before = hub_ssp.steps();
@@ -779,7 +779,7 @@ static void library_asked(void)
 	tell_asleep(false);
 	run(50);
 	CHECK(told_in_order(up, sizeof up) && hub_ssp.steps() == before + 70);
-	CHECK(!hub_ssp.holds_steps() && hub_ssp.late_steps() == late + 70);
+	CHECK(!hub_ssp.is_holding_steps() && hub_ssp.late_steps() == late + 70);
 
 	/* An answer that got lost is asked for again. */
 	run(20000);
@@ -824,7 +824,7 @@ static enum off_wrist_state sit(struct off_wrist *wrist, uint32_t ms, unsigned *
 	for (uint32_t end = time_ms() + ms; (int32_t)(end - time_ms()) > 0;) {
 		uint32_t now = time_ms();
 		off_wrist_steps(wrist, hub_ssp.steps(), now);
-		wrist->steps_held = hub_ssp.holds_steps();
+		wrist->steps_held = hub_ssp.is_holding_steps();
 		state = off_wrist_step(
 			wrist,
 			&(const struct off_wrist_input){ .enabled = true,

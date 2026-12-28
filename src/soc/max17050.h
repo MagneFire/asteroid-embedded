@@ -125,7 +125,7 @@ uint16_t max17050_dqacc(uint16_t fullcap);
 uint32_t max17050_percent(uint16_t repsoc);
 /* Rounded from 1 % up, as the MAX17055's vendor shows it. */
 uint32_t max17055_percent(uint16_t repsoc);
-bool max17055_devname(uint16_t id);
+bool max17055_is_devname(uint16_t id);
 /* The QRTable00 and 10 for the cell's temperature, NULL for the model's
  * normal ones. */
 const uint16_t *max17055_cold_qrtbl(const struct max17055_model *model, int decidegrees);
@@ -142,6 +142,6 @@ int32_t max17050_uah(uint16_t cap, uint32_t rsense_uohm);
 int max17050_decidegrees(uint16_t temp);
 /* The status register says the gauge lost power and its cell model, or
  * the battery is gone. */
-bool max17050_lost_model(uint16_t status);
-bool max17050_no_battery(uint16_t status);
+bool max17050_has_lost_model(uint16_t status);
+bool max17050_is_battery_missing(uint16_t status);
 #endif

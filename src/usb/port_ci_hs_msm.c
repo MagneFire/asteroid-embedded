@@ -83,7 +83,7 @@ const char *usb_port_attach(void)
  * interrupts while the crystal runs: after an unplug the bus goes idle
  * and the port suspends, a newly attached host resets the port out of
  * suspend. */
-bool usb_port_connected(void)
+bool usb_port_is_connected(void)
 {
 	return (readl(USB_PORTSC) & (PORTSC_CCS | PORTSC_SUSP)) == PORTSC_CCS;
 }
@@ -221,7 +221,7 @@ bool usb_port_rest(void)
 	return phcd;
 }
 
-bool usb_port_resting(void)
+bool usb_port_is_resting(void)
 {
 	return usb_clocks_off;
 }

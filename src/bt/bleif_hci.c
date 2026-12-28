@@ -43,7 +43,7 @@ static struct {
 
 static void fetch(void)
 {
-	for (unsigned i = 0; i < 2 * SLOTS && tail - head < SLOTS && bleif_link_pending(); i++) {
+	for (unsigned i = 0; i < 2 * SLOTS && tail - head < SLOTS && bleif_link_is_pending(); i++) {
 		uint8_t *p = (uint8_t *)slot[tail % SLOTS];
 		int n = bleif_link_read(slot[tail % SLOTS], sizeof slot[0]);
 		if (n <= 0) {
@@ -51,7 +51,7 @@ static void fetch(void)
 				errors++;
 			return;
 		}
-		if (!bleif_packet_ok(p, (unsigned)n)) {
+		if (!bleif_is_packet_ok(p, (unsigned)n)) {
 			errors++;
 			continue;
 		}
@@ -153,7 +153,7 @@ bool bleif_hci_service(void)
 	return any;
 }
 
-bool hci_link_attached(void)
+bool hci_link_is_attached(void)
 {
 	return false;
 }
@@ -163,7 +163,7 @@ void hci_link_wakes(uint32_t *irqs, uint32_t *empty)
 	*irqs = *empty = 0;
 }
 
-bool bleif_hci_idle(void)
+bool bleif_hci_is_idle(void)
 {
 	return head == tail && !held.on;
 }

@@ -83,7 +83,7 @@ static void rectangle(int w, int h)
 	rotation_init(w, h);
 	rotation_set(0, 0);
 	turns_and_touches(w, h, 180);
-	CHECK(rotation_angle() == 180 && !rotation_animating(0));
+	CHECK(rotation_angle() == 180 && !rotation_is_animating(0));
 	rotation_turn(0, &c, &s);
 	CHECK(c == -1.0f && s == 0.0f);
 	rotation_set(90, 100);
@@ -125,7 +125,7 @@ int main(void)
 	rotation_set(90, 2000);
 	rotation_turn(2000 + ROTATION_MS, &c, &s);
 	CHECK(c == 0.0f && s == 1.0f);
-	CHECK(!rotation_animating(2000 + ROTATION_MS));
+	CHECK(!rotation_is_animating(2000 + ROTATION_MS));
 	rotation_set(180, 3000);
 	rotation_turn(3000 + ROTATION_MS, &c, &s);
 	CHECK(c == -1.0f && s == 0.0f);
@@ -133,7 +133,7 @@ int main(void)
 	/* Halfway in time is three quarters of the way, eased out. */
 	rotation_set(0, 4000);
 	rotation_set(90, 5000);
-	CHECK(rotation_animating(5000 + ROTATION_MS / 2));
+	CHECK(rotation_is_animating(5000 + ROTATION_MS / 2));
 	rotation_turn(5000 + ROTATION_MS / 2, &c, &s);
 	float a = 67.5f * 3.14159265f / 180.0f;
 	CHECK(fabsf(c - cosf(a)) < 1e-3f && fabsf(s - sinf(a)) < 1e-3f);

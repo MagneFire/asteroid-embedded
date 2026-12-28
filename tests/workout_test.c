@@ -90,12 +90,12 @@ static struct workout now(uint32_t rtc, uint32_t steps)
 int main(void)
 {
 	workout_init();
-	CHECK(!workout_running() && !workout_past(0));
+	CHECK(!workout_is_running() && !workout_past(0));
 	stop(100, 0);
 	CHECK(writes == 0 && !workout_past(0));
 
 	start(1000, 500);
-	CHECK(workout_running() && writes == 1);
+	CHECK(workout_is_running() && writes == 1);
 	start(1010, 600);
 	CHECK(now(1000, 500).start == 1000);
 	workout_heart_rate(100);
@@ -106,7 +106,7 @@ int main(void)
 	CHECK(w.seconds == 600 && w.steps == 1200 && w.avg_bpm == 111 && w.max_bpm == 121);
 	CHECK(w.distance_m == 1200 && w.kcal == 60);
 	stop(1900, 2000);
-	CHECK(!workout_running() && writes == 2);
+	CHECK(!workout_is_running() && writes == 2);
 	CHECK(workout_past(0) && workout_past(0)->seconds == 900 && workout_past(0)->steps == 1500);
 	CHECK(workout_past(0)->avg_bpm == 111 && !workout_past(1));
 
@@ -114,7 +114,7 @@ int main(void)
 	start(5000, 10);
 	workout_heart_rate(150);
 	workout_init();
-	CHECK(workout_running());
+	CHECK(workout_is_running());
 	stop(5060, 70);
 	CHECK(workout_past(0)->steps == 60 && workout_past(0)->max_bpm == 0 &&
 	      workout_past(1)->start == 1000);

@@ -106,7 +106,7 @@ static int32_t peek_gone(const struct power_policy *p, uint32_t now)
 	return (int32_t)(now - p->peek_t);
 }
 
-bool power_policy_peeking(struct power_policy *p, uint32_t now)
+bool power_policy_is_peeking(struct power_policy *p, uint32_t now)
 {
 	if (p->peeking && (p->awake || peek_gone(p, now) >= (int32_t)PEEK_MS))
 		p->peeking = false;

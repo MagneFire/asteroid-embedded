@@ -18,8 +18,8 @@ const char *log_previous_record(void);
 void boot_stage(uint32_t tag);
 const char *boot_reason(void);
 const char *boot_previous_stage(void);
-bool boot_previous_ran(void);
-bool log_ring_lost(void);
+bool boot_has_previous_run(void);
+bool log_is_ring_lost(void);
 uint32_t log_previous_end(void);
 void log_set_sink(void (*fn)(const char *text, size_t len));
 void log_grep(const char *pat, unsigned lines, void (*out)(const char *text, size_t len, void *ctx),

@@ -640,7 +640,7 @@ static const char *charge_policy(uint32_t now, bool valid, bool fault)
 
 static uint32_t poll_period(void)
 {
-	if (bcmpmu_vbus_present() || present || must_stop || emergency)
+	if (bcmpmu_is_vbus_present() || present || must_stop || emergency)
 		return CABLE_POLL_MS;
 	return filtered_mv && filtered_mv < LOW_POLL_BELOW_MV ? LOW_POLL_MS : BATTERY_POLL_MS;
 }
@@ -771,7 +771,7 @@ static void battery_asleep(bool on)
 	if (on) {
 		if (pmu_ready && gauge_ready)
 			gauge_latch();
-		sleep_ua = sleep_ua_next = display_showing() ? SLEEP_UA_LIT : SLEEP_UA_BLANK;
+		sleep_ua = sleep_ua_next = display_is_showing() ? SLEEP_UA_LIT : SLEEP_UA_BLANK;
 	} else {
 		sleep_ua_next = SLEEP_UA_LIT;
 	}
@@ -884,9 +884,9 @@ const struct battery_driver battery_bcmpmu = {
 	.poll = battery_poll,
 	.next_ms = battery_next_ms,
 	.percent = battery_percent,
-	.charging = battery_charging,
-	.has_cable = bcmpmu_vbus_present,
-	.is_on_usb = bcmpmu_vbus_present,
+	.is_charging = battery_charging,
+	.has_cable = bcmpmu_is_vbus_present,
+	.is_on_usb = bcmpmu_is_vbus_present,
 	.cable_irq_init = cable_irq_init,
 	.take_cable_irq = bcmpmu_take_vbus_irq,
 	.set_asleep = battery_asleep,

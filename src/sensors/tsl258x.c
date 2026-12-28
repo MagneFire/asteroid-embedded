@@ -59,7 +59,7 @@ const struct tsl258x_profile tsl258x_41mm = {
 /* The vendor's defaults for a watch without its factory record. */
 static const struct tsl258x_cal cal_default = { { 216, 611, 128, 257 }, 100 };
 
-bool tsl258x_id_ok(uint8_t id)
+bool tsl258x_is_id_ok(uint8_t id)
 {
 	return (id & ID_MASK) == ID_TSL258X;
 }

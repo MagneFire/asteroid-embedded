@@ -299,7 +299,7 @@ static bool periodic(const struct off_wrist_probe *probe)
 		       probe->sparse || probe->idle_ms < OFF_WRIST_EARLY_MS;
 }
 
-bool off_wrist_probe_due(const struct off_wrist_probe *p, uint32_t now)
+bool off_wrist_probe_is_due(const struct off_wrist_probe *p, uint32_t now)
 {
 	if (!p->allowed)
 		return false;
@@ -314,7 +314,7 @@ bool off_wrist_probe_due(const struct off_wrist_probe *p, uint32_t now)
 
 uint32_t off_wrist_probe_next_ms(const struct off_wrist_probe *p, uint32_t now)
 {
-	if (!p->allowed || off_wrist_probe_due(p, now))
+	if (!p->allowed || off_wrist_probe_is_due(p, now))
 		return p->allowed ? 1 : UINT32_MAX;
 	if (p->state == OFF_WRIST_DEEP || (p->state == OFF_WRIST_ACTIVE && p->ambient))
 		return UINT32_MAX;
@@ -329,7 +329,7 @@ uint32_t off_wrist_probe_next_ms(const struct off_wrist_probe *p, uint32_t now)
 	return next;
 }
 
-bool off_wrist_wake_worn(const struct off_wrist *wrist, const char *cause, uint32_t now)
+bool off_wrist_is_wake_worn(const struct off_wrist *wrist, const char *cause, uint32_t now)
 {
 	static const char *const unworn[] = { "notification", "alarm", "pairing" };
 	for (unsigned i = 0; i < sizeof unworn / sizeof *unworn; i++)
@@ -338,7 +338,7 @@ bool off_wrist_wake_worn(const struct off_wrist *wrist, const char *cause, uint3
 	return strcmp(cause, "tilt") || !(wrist->charging || off_wrist_is_hw_off(wrist, now));
 }
 
-bool off_wrist_probe_expired(uint32_t started, uint32_t now)
+bool off_wrist_probe_is_expired(uint32_t started, uint32_t now)
 {
 	return now - started >= OFF_WRIST_PROBE_WAIT_MS;
 }

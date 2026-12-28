@@ -1,7 +1,7 @@
 /* A run-to-completion scheduler on the one stack: interrupts post events,
  * tasks ask for a deadline, and sched_run runs each task that has either,
  * once, to its end. Nothing here sleeps; the caller idles for
- * sched_next_ms, and has to check sched_pending with interrupts masked
+ * sched_next_ms, and has to check sched_has_pending with interrupts masked
  * right before it does, or an event posted in between waits for the next
  * wake.
  *
@@ -60,11 +60,11 @@ uint32_t sched_next_ms(uint32_t now);
 uint32_t sched_left_ms(const struct sched_task *task, uint32_t now);
 /* The task behind the last sched_next_ms. */
 const char *sched_next_name(void);
-bool sched_pending(void);
+bool sched_has_pending(void);
 /* A task other than a lazy one more than `limit_ms` past its deadline, or
  * NULL. */
 const struct sched_task *sched_late(uint32_t now, uint32_t limit_ms);
 /* Events have been waiting for a pass for more than `limit_ms`. */
-bool sched_stalled(uint32_t now, uint32_t limit_ms);
+bool sched_is_stalled(uint32_t now, uint32_t limit_ms);
 void sched_clear(void);
 #endif

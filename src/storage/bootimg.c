@@ -23,7 +23,7 @@
 /* 0 unless all of it lies below end. */
 static uint32_t tree_size(const uint8_t *img, uint32_t off, uint32_t end)
 {
-	if ((off & 3) || off > end || end - off < 40 || !fdt_valid(img + off))
+	if ((off & 3) || off > end || end - off < 40 || !fdt_is_valid(img + off))
 		return 0;
 	uint32_t size = be32(img + off + 4);
 	return size <= end - off ? size : 0;

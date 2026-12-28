@@ -37,7 +37,7 @@ uint32_t max17055_percent(uint16_t repsoc)
 	return p > 100 ? 100 : p;
 }
 
-bool max17055_devname(uint16_t id)
+bool max17055_is_devname(uint16_t id)
 {
 	return id == MAX17055_DEVNAME_A || id == MAX17055_DEVNAME_B;
 }
@@ -95,12 +95,12 @@ uint16_t max17050_dqacc(uint16_t fullcap)
 	return fullcap / 16;
 }
 
-bool max17050_lost_model(uint16_t status)
+bool max17050_has_lost_model(uint16_t status)
 {
 	return status & STATUS_POR;
 }
 
-bool max17050_no_battery(uint16_t status)
+bool max17050_is_battery_missing(uint16_t status)
 {
 	return status & STATUS_BST;
 }

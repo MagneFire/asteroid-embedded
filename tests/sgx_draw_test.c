@@ -58,7 +58,7 @@ void sgx_log_state(void)
 	printf("  log: microkernel state\n");
 }
 
-bool sgx_running(void)
+bool sgx_is_running(void)
 {
 	return running;
 }
@@ -1024,7 +1024,7 @@ static void own_frames(void)
 	const struct tdraw many[] = { FLAT(vgpu, SGX_DRAW_MAX_VERTS + 3) };
 	CHECKF(!frame(first_tex, 1, 0) && !frame(flat_flat, 2, 0) && !frame(two_blends, 3, 0) &&
 		       !frame(odd, 1, 0) && !frame(many, 1, 0) && !frame(tri_d, 0, 0) &&
-		       sgx_draw_refused() && !kick_no,
+		       sgx_draw_is_refused() && !kick_no,
 	       "refusals");
 	struct sgx_draw bad = { .verts = vgpu,
 				.count = 6,
@@ -1135,12 +1135,12 @@ static void in_flight(void)
 	sgx_draw_target(gpu);
 	hold = true;
 	uint32_t ticket = sgx_draw_kick(&fr, &t);
-	CHECKF(ticket && sgx_draw_busy(), "a frame left rendering");
+	CHECKF(ticket && sgx_draw_is_busy(), "a frame left rendering");
 	sgx_draw_target(gpu + 409600);
 	CHECKF(immediate(P(SGX_SCENE_TILE_STORE0)) == gpu && *P(SGX_SCENE_BG_TEXTURE) == gpu,
 	       "its target kept while it renders");
 	complete();
-	CHECKF(sgx_draw_finish(ticket, &t) && !sgx_draw_busy(), "its render waited for");
+	CHECKF(sgx_draw_finish(ticket, &t) && !sgx_draw_is_busy(), "its render waited for");
 	CHECKF(sgx_draw_finish(ticket, &t), "and again");
 	uint32_t next = sgx_draw_kick(&fr, &t);
 	CHECKF(next && immediate(P(SGX_SCENE_TILE_STORE0)) == gpu + 409600,
@@ -1152,7 +1152,8 @@ static void in_flight(void)
 	CHECKF(!sgx_draw_finish(third, &t), "a render that never ends");
 	hold = false;
 	unsigned k = kick_no;
-	CHECKF(!sgx_draw_kick(&fr, &t) && sgx_draw_refused() && kick_no == k, "a frame after it");
+	CHECKF(!sgx_draw_kick(&fr, &t) && sgx_draw_is_refused() && kick_no == k,
+	       "a frame after it");
 	if (!fresh())
 		CHECKF(0, "image");
 	generation++;
@@ -1171,10 +1172,10 @@ static void rebuilt(void)
 	CHECKF(gpu && frame(tri, 1, 0) && frame(tri, 1, 0), "two frames");
 	hang = true;
 	printf("  (a timeout is expected here)\n");
-	CHECKF(!frame(tri, 1, 0) && !sgx_draw_refused(), "a frame that does not complete");
+	CHECKF(!frame(tri, 1, 0) && !sgx_draw_is_refused(), "a frame that does not complete");
 	hang = false;
 	unsigned k = kick_no;
-	CHECKF(!frame(tri, 1, 0) && sgx_draw_refused() && kick_no == k, "a frame after it");
+	CHECKF(!frame(tri, 1, 0) && sgx_draw_is_refused() && kick_no == k, "a frame after it");
 	CHECKF(!sgx_draw_setup() || !frame(tri, 1, 0), "setup again before the rebuild");
 	if (!fresh())
 		CHECKF(0, "image");

@@ -189,7 +189,7 @@ static bool send_sensor(const struct proto_sns_cmd *c)
 /* The firmware keeps local time, so the MCU gets it with no zone. */
 static struct proto_time now_time(void)
 {
-	return (struct proto_time){ rtc_valid() ? (int32_t)rtc_read() : 0, 0 };
+	return (struct proto_time){ rtc_is_valid() ? (int32_t)rtc_read() : 0, 0 };
 }
 
 static void forget_subs(void)
@@ -925,7 +925,7 @@ static bool snshub_timepiece(void)
 		log_printf("snshub: sensors not all turned off\n");
 	hello = H_OFF;
 	mcu_unwatch();
-	if (!display_showing()) {
+	if (!display_is_showing()) {
 		display_wake_hidden();
 		display_show();
 	}
@@ -972,7 +972,7 @@ void snshub_hold(bool on)
 	step(now);
 }
 
-bool snshub_held(void)
+bool snshub_is_held(void)
 {
 	return held;
 }

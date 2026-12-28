@@ -129,12 +129,12 @@ void hci_set_link(const struct hci_link *l)
 	hci_reset_parser();
 }
 
-bool hci_link_attached(void)
+bool hci_link_is_attached(void)
 {
 	return link != NULL;
 }
 
-bool hci_link_idle(void)
+bool hci_link_is_idle(void)
 {
 	return link && link->idle && link->idle();
 }

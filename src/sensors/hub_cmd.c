@@ -20,7 +20,7 @@ static bool pressure_more(void)
 			    (long)(p % 4096 * 100 / 4096));
 		return false;
 	}
-	if (console_cancelled() || (int32_t)(time_ms() - pressure_until) >= 0) {
+	if (console_is_cancelled() || (int32_t)(time_ms() - pressure_until) >= 0) {
 		console_say("hub: no pressure reading\n");
 		return false;
 	}

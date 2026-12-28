@@ -106,7 +106,7 @@ static bool set_rate(const struct cpu_opp *to)
 {
 	uint32_t flags = irq_save();
 	bool ok = dividers(cpu_opp_change_div0(now, to));
-	if (ok && cpu_opp_same_vco(now, to))
+	if (ok && cpu_opp_has_same_vco(now, to))
 		writel((readl(APLL_CON0) & ~APLL_PMS_MASK) | to->pms, APLL_CON0);
 	else if (ok)
 		ok = relock(to);

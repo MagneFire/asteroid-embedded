@@ -24,7 +24,7 @@ void dsi_low_power(bool on)
 int dsi_dcs_write(uint8_t cmd, const uint8_t *params, unsigned n)
 {
 	uint32_t len;
-	if (display_released())
+	if (display_is_released())
 		return -EBUSY;
 	if (board->panel.lp_all)
 		dsi_low_power(true);

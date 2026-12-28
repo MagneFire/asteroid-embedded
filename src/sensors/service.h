@@ -7,10 +7,10 @@
 
 /* False if the hub refused; sensors_retry asks again. */
 bool sensors_want(enum sensor sensor, enum sensor_user user, bool on);
-bool sensors_wanted_by(enum sensor sensor, enum sensor_user user);
+bool sensors_is_wanted_by(enum sensor sensor, enum sensor_user user);
 /* Called from the hub's poll. */
 void sensors_retry(uint32_t now);
-bool sensors_settled(void);
+bool sensors_is_settled(void);
 void sensors_tilt_poll(uint32_t now);
 void sensors_gps_poll(bool workout);
 

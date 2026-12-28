@@ -27,7 +27,7 @@ struct charge_input {
 /* Whether charging should stop now; policy->reduced says the rate. */
 bool charge_policy_step(struct charge_policy *policy, const struct charge_input *input);
 /* Whether a gauge temperature can be real. */
-bool charge_temp_plausible(int temp);
+bool charge_is_temp_plausible(int temp);
 /* Asleep without a cable, how long until the cell could be empty, for
  * the next look at it: from the charge left at the current drawn or a
  * higher one, never under 10 minutes, and each minute at 2 % or less. */

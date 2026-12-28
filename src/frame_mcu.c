@@ -65,7 +65,7 @@ void frame_draw(uint32_t now)
 	}
 	if (have_ui) {
 		stack_update(now);
-		if (stack_moving())
+		if (stack_is_moving())
 			power_activity(now);
 		ui_tick();
 		uint32_t t0 = time_us();
@@ -74,7 +74,7 @@ void frame_draw(uint32_t now)
 				      .modal = modal,
 				      .popup = modal && ui_has_popup(),
 				      .edges = stack_edges(),
-				      .pending = stack_waiting(),
+				      .pending = stack_is_waiting(),
 				      .colors = have_colors && stack_panel() == UI_PANEL_APP ?
 							&app_colors :
 							NULL };
@@ -106,7 +106,7 @@ uint32_t frame_rest_ms(void)
 		return (int32_t)(hold_t - now) > 0 ? hold_t - now : 1;
 	if (!have_ui)
 		return UINT32_MAX;
-	if (stack_animating(now))
+	if (stack_is_animating(now))
 		return 1;
 	uint32_t next = ui_next_ms();
 	return next ? next : 1;
@@ -116,7 +116,7 @@ void frame_ambient(int dx, int dy)
 {
 	struct backdrop b = { .screen = UI_PANEL_FACE,
 			      .ambient = true,
-			      .pending = stack_waiting(),
+			      .pending = stack_is_waiting(),
 			      .dx = dx,
 			      .dy = dy };
 	flatmesh_mcu_draw(UI_PANEL_FACE, &b, display_take_lost());

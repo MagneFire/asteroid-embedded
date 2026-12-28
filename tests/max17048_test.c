@@ -30,12 +30,12 @@ int main(void)
 	CHECK(max17048_rcomp(&cell, false, 10) == 163);
 	CHECK(max17048_rcomp(&cell, true, -5) == 255);
 
-	CHECK(max17048_sane(0x0012, 0x00ff, 3855));
-	CHECK(max17048_sane(0x0011, 0x0000, 3600));
-	CHECK(!max17048_sane(0x0012, 0x01ff, 3855));
-	CHECK(!max17048_sane(0x0020, 0x00ff, 3855));
-	CHECK(!max17048_sane(0x0012, 0x00ff, 2400));
-	CHECK(!max17048_sane(0x0012, 0x00ff, 4600));
+	CHECK(max17048_is_sane(0x0012, 0x00ff, 3855));
+	CHECK(max17048_is_sane(0x0011, 0x0000, 3600));
+	CHECK(!max17048_is_sane(0x0012, 0x01ff, 3855));
+	CHECK(!max17048_is_sane(0x0020, 0x00ff, 3855));
+	CHECK(!max17048_is_sane(0x0012, 0x00ff, 2400));
+	CHECK(!max17048_is_sane(0x0012, 0x00ff, 4600));
 
 	if (failures)
 		printf("max17048_test: %d failures\n", failures);

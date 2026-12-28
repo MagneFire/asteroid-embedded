@@ -98,7 +98,7 @@ void console_detach(void)
 {
 }
 
-bool companion_ap_normal(void)
+bool companion_is_ap_normal(void)
 {
 	return ap_normal;
 }
@@ -184,7 +184,7 @@ const char *boot_reason(void)
 	return "software POI";
 }
 
-bool log_ring_lost(void)
+bool log_is_ring_lost(void)
 {
 	return true;
 }
@@ -322,7 +322,7 @@ static void fault_wait_tests(void)
 	CHECK(!swdbox_fault_wait(2000) && !up_int && !feeds && burst_on);
 	wait_reset(true, true, 1);
 	swdbox_ap_gone();
-	CHECK(!swdbox_ap_watching() && !swdbox_fault_wait(2000) && !up_int && !feeds);
+	CHECK(!swdbox_is_ap_watching() && !swdbox_fault_wait(2000) && !up_int && !feeds);
 
 	/* The box as swdtool reads it: the ap fields in its reserved words. */
 	swdbox_init();
@@ -338,17 +338,17 @@ static void nor_tests(void)
 {
 	swdbox_init();
 	swdbox_poll();
-	CHECK(!nor_reads && !swdbox_busy());
+	CHECK(!nor_reads && !swdbox_is_busy());
 	BOX->nor = NOR_ASK | 0x1400;
-	CHECK(swdbox_busy());
+	CHECK(swdbox_is_busy());
 	swdbox_poll();
-	CHECK(nor_reads == 1 && swdbox_busy() && BOX->nor == (uint32_t)(uintptr_t)nor_chunk &&
+	CHECK(nor_reads == 1 && swdbox_is_busy() && BOX->nor == (uint32_t)(uintptr_t)nor_chunk &&
 	      ((uint8_t *)nor_chunk)[3] == 3 && ((uint8_t *)nor_chunk)[0x100] == 0);
 	swdbox_poll();
 	CHECK(nor_reads == 1);
 	BOX->nor = NOR_ASK | 0x400000;
 	swdbox_poll();
-	CHECK(nor_reads == 2 && BOX->nor == 0 && !swdbox_busy());
+	CHECK(nor_reads == 2 && BOX->nor == 0 && !swdbox_is_busy());
 }
 
 int main(void)
@@ -387,7 +387,7 @@ int main(void)
 	}
 	CHECK(kv_set("events", "1 boot\n", 7) == 0 && tails_erased());
 	reset();
-	CHECK(!fault_kept_any());
+	CHECK(!fault_has_kept());
 	fault_command("", say);
 	CHECK(!strcmp(said, "no fault records\n"));
 
@@ -413,7 +413,7 @@ int main(void)
 	/* The next boot: the line is in the history ahead of the boot's
 	 * own, logged, and the record is marked. */
 	reset();
-	CHECK(fault_kept_any());
+	CHECK(fault_has_kept());
 	events_poll(0);
 	CHECK(strstr(stored_events(),
 		     "1 boot\n" LINE "\n1795502736 boot cable 0 usb 0, software POI"));
@@ -426,7 +426,7 @@ int main(void)
 	CHECK(!strcmp(said, "events: " LINE "\n"));
 	/* The boot after: nothing more. */
 	reset();
-	CHECK(!fault_kept_any());
+	CHECK(!fault_has_kept());
 	events_poll(0);
 	CHECK(count(stored_events(), " fault ") == 1 && count(stored_events(), " boot ") == 2);
 
@@ -452,7 +452,7 @@ int main(void)
 		      count(said, "fault watchdog") == 1u + odd);
 		stayed += marked_slots();
 		reset();
-		CHECK(!fault_kept_any());
+		CHECK(!fault_has_kept());
 		events_poll(0);
 		CHECK(count(stored_events(), " fault watchdog ") == 1u + odd);
 	}
@@ -477,7 +477,7 @@ int main(void)
 	CHECK(unsaved && !count(stored_events(), "memmanage"));
 	write_fails = false;
 	reset();
-	CHECK(fault_kept_any());
+	CHECK(fault_has_kept());
 	events_poll(0);
 	CHECK(count(stored_events(), " fault memmanage pc=00004000 ") == 1);
 	/* Saved late in the same boot, it is marked then. */
@@ -491,7 +491,7 @@ int main(void)
 	events_flush();
 	CHECK(!unsaved && count(stored_events(), " fault svc pc=00005000 ") == 1);
 	reset();
-	CHECK(!fault_kept_any());
+	CHECK(!fault_has_kept());
 
 	/* Boots that fault before the events are read: the first sixteen
 	 * records are kept, four go into the events a boot, and the store

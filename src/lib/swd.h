@@ -64,7 +64,7 @@ int swd_read_block(const struct swd_link *link, uint32_t addr, uint32_t *buf, ui
 int swd_halt(const struct swd_link *link);
 int swd_run(const struct swd_link *link);
 int swd_unmask(const struct swd_link *link);
-bool swd_halted(const struct swd_link *link);
+bool swd_is_halted(const struct swd_link *link);
 /* Turns debug on without halting the core. */
 int swd_debug_enable(const struct swd_link *link) __attribute__((warn_unused_result));
 int swd_reg_read(const struct swd_link *link, unsigned reg, uint32_t *val)

@@ -801,7 +801,7 @@ void adreno_draw_submit(void)
  * wakes it. */
 bool adreno_draw_wait(void)
 {
-	if (!fence_ptr || !adreno_ready())
+	if (!fence_ptr || !adreno_is_ready())
 		return false;
 	uint32_t t0 = time_ms();
 	for (;;) {

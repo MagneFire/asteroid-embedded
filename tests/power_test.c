@@ -65,18 +65,18 @@ static void peek(void)
 	 * starts it over. */
 	struct power_policy p = { .awake = true };
 	power_policy_peek(&p, 100, false);
-	CHECK(!power_policy_peeking(&p, 100));
+	CHECK(!power_policy_is_peeking(&p, 100));
 	CHECK(power_policy_peek_next_ms(&p, 100) == UINT32_MAX);
 	p.awake = false;
-	CHECK(!power_policy_peeking(&p, 100));
+	CHECK(!power_policy_is_peeking(&p, 100));
 	power_policy_peek(&p, 1000, false);
-	CHECK(power_policy_peeking(&p, 1000));
+	CHECK(power_policy_is_peeking(&p, 1000));
 	CHECK(power_policy_peek_next_ms(&p, 1000) == PEEK_MS);
-	CHECK(power_policy_peeking(&p, 1000 + PEEK_MS - 1));
+	CHECK(power_policy_is_peeking(&p, 1000 + PEEK_MS - 1));
 	CHECK(power_policy_peek_next_ms(&p, 1000 + PEEK_MS - 1) == 1);
 	power_policy_peek(&p, 1000 + PEEK_MS - 1, false);
-	CHECK(power_policy_peeking(&p, 1000 + PEEK_MS));
-	CHECK(!power_policy_peeking(&p, 1000 + 2 * PEEK_MS - 1));
+	CHECK(power_policy_is_peeking(&p, 1000 + PEEK_MS));
+	CHECK(!power_policy_is_peeking(&p, 1000 + 2 * PEEK_MS - 1));
 	CHECK(power_policy_peek_next_ms(&p, 1000 + 2 * PEEK_MS) == UINT32_MAX);
 	/* Waking ends it, and it does not come back when the watch sleeps. */
 	power_policy_peek(&p, 20000, false);
@@ -84,16 +84,16 @@ static void peek(void)
 	power_policy_woke(&p, 20100);
 	CHECK(!p.peeking);
 	p.awake = false;
-	CHECK(!power_policy_peeking(&p, 20200));
+	CHECK(!power_policy_is_peeking(&p, 20200));
 	/* Stamped a little after the time the pass works with. */
 	power_policy_peek(&p, 30000, false);
-	CHECK(power_policy_peeking(&p, 29990));
+	CHECK(power_policy_is_peeking(&p, 29990));
 	CHECK(power_policy_peek_next_ms(&p, 29990) == PEEK_MS + 10);
 	/* Across the wrap of the clock. */
 	power_policy_peek(&p, UINT32_MAX - 10, false);
-	CHECK(power_policy_peeking(&p, PEEK_MS - 20));
+	CHECK(power_policy_is_peeking(&p, PEEK_MS - 20));
 	CHECK(power_policy_peek_next_ms(&p, PEEK_MS - 20) == 9);
-	CHECK(!power_policy_peeking(&p, PEEK_MS - 11));
+	CHECK(!power_policy_is_peeking(&p, PEEK_MS - 11));
 }
 
 static void requests(void)
@@ -185,7 +185,7 @@ static enum screen_state asleep_screen(const struct aod_input *input)
 static enum screen_state peek_screen(struct power_policy *policy, bool aod, uint32_t now)
 {
 	struct screen_input screen = { .aod = aod,
-				       .peeking = power_policy_peeking(policy, now),
+				       .peeking = power_policy_is_peeking(policy, now),
 				       .peek_light = policy->peek_light };
 	return power_policy_screen(&screen);
 }
@@ -349,7 +349,7 @@ static void light(void)
 	/* Awake it is ignored. */
 	p.awake = true;
 	power_policy_peek(&p, 24000, true);
-	CHECK(!power_policy_peeking(&p, 24000));
+	CHECK(!power_policy_is_peeking(&p, 24000));
 }
 
 static void touches(void)

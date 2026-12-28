@@ -243,7 +243,7 @@ static bool steps_run(uint32_t now)
  * Midnight is worked out again each time, for a clock set either way. */
 static bool steps_asleep_run(uint32_t now)
 {
-	if (!power_awake()) {
+	if (!power_is_awake()) {
 		if (have_hub && steps_poll() && have_ui)
 			present_activity();
 		sched_after(&steps_task, now, steps_next_ms());
@@ -278,7 +278,7 @@ static uint32_t steps_flush_next_ms(void)
 
 static bool steps_flush_run(uint32_t now)
 {
-	if (have_hub && !power_awake())
+	if (have_hub && !power_is_awake())
 		hub_flush_steps();
 	sched_after(&steps_flush_task, now, steps_flush_next_ms());
 	return false;
@@ -351,11 +351,11 @@ static struct off_wrist_probe probe_state(uint32_t now)
 {
 	return (struct off_wrist_probe){
 		.state = power_off_wrist_state(),
-		.allowed = !power_awake() && !power_display_lent() && !batt_has_cable() &&
+		.allowed = !power_is_awake() && !power_is_display_lent() && !batt_has_cable() &&
 			   setting_get(SETTING_OFF_WRIST) && hub_has_accel_asleep() &&
 			   !power_off_wrist_is_hw_off(now) && !power_off_wrist_is_held_by_workout(),
 		.ambient = power_is_ambient(),
-		.timed = bt_running() || hr_interval() > 0,
+		.timed = bt_is_running() || hr_interval() > 0,
 		/* A wear sensor apart from the hub is read only on a pass,
 		 * so it notices nothing by itself. */
 		.sparse = setting_get(SETTING_TILT) == TILT_OFF && hub_on_wrist() < 0,
@@ -374,9 +374,9 @@ static void probe_end(void)
 }
 
 /* Asleep, one accelerometer sample tells a watch that was put down from
- * one that moved (see off_wrist_probe_due). A hub that answers at once
+ * one that moved (see off_wrist_probe_is_due). A hub that answers at once
  * gives it in the same pass; a slower one is polled until
- * off_wrist_probe_expired. */
+ * off_wrist_probe_is_expired. */
 static void probe(uint32_t now)
 {
 	struct off_wrist_probe p = probe_state(now);
@@ -385,7 +385,7 @@ static void probe(uint32_t now)
 		return;
 	}
 	if (!probing) {
-		if (!off_wrist_probe_due(&p, now))
+		if (!off_wrist_probe_is_due(&p, now))
 			return;
 		probing = true;
 		probe_t = now;
@@ -396,7 +396,7 @@ static void probe(uint32_t now)
 	bool got = hub_accel(v);
 	if (got)
 		power_off_wrist_accel(v, now);
-	bool expired = !got && off_wrist_probe_expired(probe_t, now);
+	bool expired = !got && off_wrist_probe_is_expired(probe_t, now);
 	if (expired)
 		power_off_wrist_no_accel();
 	if (got || expired)
@@ -442,25 +442,25 @@ void app_sensors(uint32_t now)
 		if (tilted)
 			power_off_wrist_tilt(now);
 		off_wrist_pass(now);
-		if (tilted && !power_awake() && !power_is_cinema_on()) {
+		if (tilted && !power_is_awake() && !power_is_cinema_on()) {
 			int tilt = setting_get(SETTING_TILT);
 			if (tilt == TILT_WAKE)
 				power_wake("tilt");
 			else if (tilt == TILT_FACE || tilt == TILT_LIGHT)
 				power_peek("tilt", tilt == TILT_LIGHT);
 		}
-		if (steps_awake && !power_awake())
+		if (steps_awake && !power_is_awake())
 			steps_save();
-		steps_awake = power_awake();
+		steps_awake = power_is_awake();
 		/* The heart rate sensor runs while the Heart Rate app is on
 		 * screen; until its second reading the screen stays on, as
 		 * asteroid-hrm keeps the display from blanking until it has
 		 * a previous rate. */
-		bool measure = have_ui && power_awake() && ui_app_open() == UI_APP_HEART_RATE;
+		bool measure = have_ui && power_is_awake() && ui_app_open() == UI_APP_HEART_RATE;
 		struct heart_pass hp = {
 			.present = have_heart_rate,
 			.measure = measure,
-			.workout = have_heart_rate && workout_running(),
+			.workout = have_heart_rate && workout_is_running(),
 			.interval_min = hr_interval(),
 			.grew = have_ui ? present_heart_log : NULL,
 		};
@@ -470,14 +470,14 @@ void app_sensors(uint32_t now)
 		sensors_heart_apply(&hp);
 		uint32_t bpm = hp.bpm;
 		unsigned readings = hp.readings;
-		sensors_gps_poll(workout_running());
+		sensors_gps_poll(workout_is_running());
 		workout_poll();
 		if (readings > seen_readings && bpm)
 			workout_heart_rate(bpm);
 		seen_readings = readings;
 		if (bpm != shown_bpm) {
 			ui_set_heart_rate(shown_bpm = bpm);
-			if (workout_running())
+			if (workout_is_running())
 				present_workout();
 		}
 		if (measure && !was_measuring)
@@ -486,7 +486,7 @@ void app_sensors(uint32_t now)
 		if (measure && readings < 2 && now - measure_t < HR_HOLD_MS)
 			power_activity(now);
 #ifdef HAVE_COMPASS
-		compass_app_pass(have_ui && power_awake() && !power_display_lent() &&
+		compass_app_pass(have_ui && power_is_awake() && !power_is_display_lent() &&
 					 ui_app_open() == UI_APP_COMPASS,
 				 now);
 #endif
@@ -495,7 +495,7 @@ void app_sensors(uint32_t now)
 		 * while the screen is; the always-on face keeps the turn. */
 		bool turn = have_ui && setting_get(SETTING_NIGHTSTAND_ROTATE) &&
 			    power_is_nightstand();
-		turning = turn && power_awake();
+		turning = turn && power_is_awake();
 		sensors_want(SENSOR_ACCEL, SENSOR_USER_APP, turning);
 		int16_t g[3];
 		if (turning && hub_accel(g))
@@ -516,9 +516,9 @@ void app_flashlight(uint32_t now)
 	 * As a page of the strip it keeps it on only while lit. */
 	bool flashlight = have_ui && ui_app_open() == UI_APP_FLASHLIGHT;
 	bool lit = flashlight && ui_is_flashlight_on();
-	if (flashlight && (lit || ui_has_panel(UI_PANEL_BOTTOM)) && power_awake())
+	if (flashlight && (lit || ui_has_panel(UI_PANEL_BOTTOM)) && power_is_awake())
 		power_activity(now);
-	if (lit != was_lit && power_awake()) {
+	if (lit != was_lit && power_is_awake()) {
 		was_lit = lit;
 		if (lit)
 			display_set_brightness(255);
@@ -538,7 +538,7 @@ void app_touch(uint32_t now)
 			drag_burst = drained;
 		if (t.event == TOUCH_PALM) {
 			log_printf("touch: palm\n");
-			if (power_awake()) {
+			if (power_is_awake()) {
 				power_request(true);
 			} else {
 				palm = true;
@@ -549,7 +549,7 @@ void app_touch(uint32_t now)
 		}
 		if (t.event == TOUCH_DOWN)
 			power_off_wrist_activity("touch", now);
-		const struct touch_input input = { .awake = power_awake(),
+		const struct touch_input input = { .awake = power_is_awake(),
 						   .tap_wakes = is_tap_to_wake_enabled(),
 						   .down = t.event == TOUCH_DOWN,
 						   .up = t.event == TOUCH_UP };
@@ -639,7 +639,7 @@ void app_cable(uint32_t now)
 	static bool plugged, attached;
 	bool irq = batt_take_cable_irq(), cable = batt_has_cable();
 	power_nightstand_step(cable, now);
-	if (power_policy_attached(&attached, cable || batt_charging()))
+	if (power_policy_attached(&attached, cable || batt_is_charging()))
 		power_set_cinema(false);
 	if (irq && cable) {
 		log_printf(plugged ? "usb: cable seen again\n" : "usb: cable plugged in\n");
@@ -659,7 +659,7 @@ static void key_pressed(uint32_t now)
 	if (name)
 		log_printf("key: %s\n", name);
 	power_off_wrist_activity("key", now);
-	if (power_awake())
+	if (power_is_awake())
 		power_request(true);
 	else
 		power_wake("key");
@@ -668,9 +668,10 @@ static void key_pressed(uint32_t now)
 void app_key(uint32_t now, bool irq, uint32_t edge_ms)
 {
 	/* The pass can have begun long before the key is read. */
-	const struct key_input input = {
-		.down = power_key_is_down(), .irq = irq, .awake = power_awake(), .edge_ms = edge_ms
-	};
+	const struct key_input input = { .down = power_key_is_down(),
+					 .irq = irq,
+					 .awake = power_is_awake(),
+					 .edge_ms = edge_ms };
 	uint32_t read_ms = time_ms();
 	switch (power_policy_key(&key_state, &input, read_ms)) {
 	case KEY_NONE:
@@ -688,9 +689,9 @@ void app_key(uint32_t now, bool irq, uint32_t edge_ms)
 void app_tick(uint32_t now)
 {
 	media_poll(now);
-	if (clockapps_tick(now) && !power_awake())
+	if (clockapps_tick(now) && !power_is_awake())
 		power_wake("alarm");
-	if (clockapps_ringing())
+	if (clockapps_is_ringing())
 		power_activity(now);
 }
 
@@ -772,7 +773,7 @@ void app_ui_events(uint32_t now)
 
 void app_after_events(uint32_t now)
 {
-	if (power_awake())
+	if (power_is_awake())
 		clockapps_refresh(now);
 	if (game_tick(now) && have_ui)
 		present_game();
@@ -801,7 +802,7 @@ void app_cinema(void)
 	if (power_is_cinema_on() == cinema_shown)
 		return;
 	cinema_shown = !cinema_shown;
-	if (!power_awake())
+	if (!power_is_awake())
 		brightness_due = true;
 	else if (!was_lit && have_display)
 		power_set_brightness();
@@ -819,7 +820,7 @@ static void touch_sleep(void)
 /* A controller that was off has to start again before it can wait for a tap. */
 static void touch_follow(void)
 {
-	if (!have_touch || power_awake() || power_display_lent() ||
+	if (!have_touch || power_is_awake() || power_is_display_lent() ||
 	    is_tap_to_wake_enabled() == touch_wakes)
 		return;
 	touch_resume();
@@ -875,7 +876,7 @@ void app_crown(uint32_t now)
 	int32_t counts = crown_poll();
 	if (counts)
 		power_off_wrist_activity("crown", now);
-	if (!counts || !have_ui || !power_awake())
+	if (!counts || !have_ui || !power_is_awake())
 		return;
 	power_activity(now);
 	int steps;
@@ -902,7 +903,7 @@ void app_hands(uint32_t now)
 {
 	if (!board->hands)
 		return;
-	bool awake = have_ui && power_awake();
+	bool awake = have_ui && power_is_awake();
 	struct handpose_view v = {
 		.awake = awake,
 		.calibrate = hands_cal_wanted,
@@ -929,7 +930,7 @@ static uint32_t batt_wake_ms(uint32_t now)
 	return next < task ? task : next;
 }
 
-bool app_probing(void)
+bool app_is_probing(void)
 {
 	return probing;
 }

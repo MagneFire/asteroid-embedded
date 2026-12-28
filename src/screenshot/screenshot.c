@@ -34,7 +34,7 @@ void screenshot_poll(void)
 	if (file || bt_gatt_screenshot_requested()) {
 		to_file = file;
 		uint32_t bytes = fb.stride * fb.height * 4;
-		bool busy = encoding || bt_gatt_screenshot_busy();
+		bool busy = encoding || bt_gatt_is_screenshot_busy();
 		if (busy || !fb.width || bytes > SCREENSHOT_SIZE / 2) {
 			log_printf("screenshot: %s\n", busy ? "busy" : "no display");
 			if (!busy && !file)
@@ -82,7 +82,7 @@ void screenshot_poll(void)
 		bt_gatt_screenshot_send(enc.len ? enc.out : NULL, enc.len);
 }
 
-bool screenshot_busy(void)
+bool screenshot_is_busy(void)
 {
 	return encoding;
 }

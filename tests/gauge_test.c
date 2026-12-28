@@ -51,8 +51,8 @@ int main(void)
 
 	/* The MAX17055 by its name, its level rounded from 1 % up, a half
 	 * down as its vendor does. */
-	CHECK(max17055_devname(0x4000) && max17055_devname(0x4010));
-	CHECK(!max17055_devname(MAX17050_DEVNAME_ID));
+	CHECK(max17055_is_devname(0x4000) && max17055_is_devname(0x4010));
+	CHECK(!max17055_is_devname(MAX17050_DEVNAME_ID));
 	CHECK(max17055_percent(0x0000) == 0);
 	CHECK(max17055_percent(0x00ff) == 0);
 	CHECK(max17055_percent(0x0181) == 2);
@@ -76,10 +76,10 @@ int main(void)
 	CHECK(max17050_uah(0x034e, 10000) == 423000);
 	CHECK(max17050_mv(0xd780) == 4310);
 
-	CHECK(max17050_lost_model(0x0002));
-	CHECK(!max17050_lost_model(0x0008));
-	CHECK(max17050_no_battery(0x0008));
-	CHECK(!max17050_no_battery(0x0002));
+	CHECK(max17050_has_lost_model(0x0002));
+	CHECK(!max17050_has_lost_model(0x0008));
+	CHECK(max17050_is_battery_missing(0x0008));
+	CHECK(!max17050_is_battery_missing(0x0002));
 
 	/* Too hot stops, and needs a degree to start again. */
 	struct charge_policy p = { 0 };
@@ -120,8 +120,8 @@ int main(void)
 	/* Nothing known, no charging. */
 	in.valid = false;
 	CHECK(charge_policy_step(&p, &in));
-	CHECK(!charge_temp_plausible(-200) && !charge_temp_plausible(800) &&
-	      charge_temp_plausible(250));
+	CHECK(!charge_is_temp_plausible(-200) && !charge_is_temp_plausible(800) &&
+	      charge_is_temp_plausible(250));
 
 	/* The rate: reduced over 4.1 V, back at 3.9 V. */
 	p = (struct charge_policy){ 0 };

@@ -29,14 +29,14 @@ int sns_heading(float *degrees);
 bool sns_pressure_start(void);
 bool sns_pressure(int32_t *pressure);
 /* Whether the AP has any sensor on. */
-bool sns_active(void);
+bool sns_is_active(void);
 /* A RequestBody; false if it is malformed. */
 bool sns_command(const uint8_t *data, unsigned len);
 /* Drops the subscriptions, for an AP that went down. */
 void sns_reset(void);
 /* Takes the samples that are due. */
 void sns_pass(void);
-bool sns_due(void);
+bool sns_is_due(void);
 /* The next report in its channel 4 envelope, as many of the oldest
  * events as fit in link_send: its length, 0 if none. They stay queued
  * until sns_sent, or sns_unsent if the AP did not take it. */

@@ -91,7 +91,7 @@ static int worn = -1, next = -1;
 static uint8_t chip_id, stat0;
 static uint32_t read_t, retry_t, retry_ms = RETRY_MS, reads, errors, setups, misses;
 
-bool sx932x_id_ok(uint8_t v)
+bool sx932x_is_id_ok(uint8_t v)
 {
 	return v == 0x22 || v == 0x23 || v == 0x24;
 }
@@ -117,7 +117,7 @@ static bool start(void)
 			log_printf("wear: sx932x not found (%d)\n", ret);
 		return false;
 	}
-	if (!sx932x_id_ok(chip_id)) {
+	if (!sx932x_is_id_ok(chip_id)) {
 		absent = true;
 		log_printf("wear: id %02x is no sx932x, left alone\n", chip_id);
 		return false;
@@ -241,7 +241,7 @@ static void sx_set_enabled(bool enabled)
 	if (lent_out() || stopped || absent || !retry_due(now))
 		return;
 	int ret = find();
-	if (!ret && !sx932x_id_ok(chip_id)) {
+	if (!ret && !sx932x_is_id_ok(chip_id)) {
 		absent = true;
 		log_printf("wear: id %02x is no sx932x, left alone\n", chip_id);
 		return;

@@ -154,8 +154,8 @@ static int fail(struct bt_info *info, const char *what, int r)
 	char bad[32];
 	hci_bad_bytes(bad, sizeof bad);
 	log_printf("bt: %s failed: %d, cts %u, host wake %u, uart %lu/%lu/%lu, hci %lu/%lu%s%s\n",
-		   what, r, uart_cts(BT_UART), gpio_get(GPIO_BT_HOST_WAKE), rx, tx, uerr, pkts,
-		   herr, bad[0] ? ", stray" : "", bad);
+		   what, r, uart_is_cts_active(BT_UART), gpio_get(GPIO_BT_HOST_WAKE), rx, tx, uerr,
+		   pkts, herr, bad[0] ? ", stray" : "", bad);
 	if (running)
 		bt_stop();
 	return r ? r : -EIO;
@@ -183,11 +183,11 @@ static void host_wake_irq(unsigned n)
 #define WCNSS            false
 #define wcnss_bt_start() (-ENODEV)
 #define wcnss_bt_stop()
-#define wcnss_bt_running() false
-#define wcnss_bt_busy()    false
+#define wcnss_bt_is_running() false
+#define wcnss_bt_is_busy()    false
 #endif
 
-bool bt_present(void)
+bool bt_is_present(void)
 {
 	return PATCH_NAME != NULL || WCNSS;
 }
@@ -234,7 +234,7 @@ int bt_start(const uint8_t *bdaddr, struct bt_info *info)
 		if (uart_init(BT_UART, GPIO_BT_UART, FUNC_BT_UART, BAUD_BOOT, true))
 			return fail(info, "uart", -EIO);
 	}
-	log_printf("bt: powered, cts %u, host wake %u\n", uart_cts(BT_UART),
+	log_printf("bt: powered, cts %u, host wake %u\n", uart_is_cts_active(BT_UART),
 		   gpio_get(GPIO_BT_HOST_WAKE));
 	int ret;
 	if ((ret = reset()))
@@ -317,9 +317,9 @@ void bt_stop(void)
 	dev_awake = true;
 }
 
-bool bt_running(void)
+bool bt_is_running(void)
 {
-	return WCNSS ? wcnss_bt_running() : running;
+	return WCNSS ? wcnss_bt_is_running() : running;
 }
 
 static bool host_wake_asserted(void)
@@ -343,7 +343,7 @@ void bt_tx_activity(void)
 
 void bt_lpm_poll(void)
 {
-	if (running && dev_awake && time_ms() - tx_t >= DEV_WAKE_IDLE_MS && uart_idle(BT_UART)) {
+	if (running && dev_awake && time_ms() - tx_t >= DEV_WAKE_IDLE_MS && uart_is_idle(BT_UART)) {
 		gpio_set(GPIO_BT_DEV_WAKE, !DEV_WAKE_ACTIVE);
 		dev_awake = false;
 	}
@@ -359,11 +359,11 @@ uint32_t bt_lpm_next_ms(void)
 
 bool bt_can_power_collapse(void)
 {
-	if (hci_link_attached())
-		return hci_link_idle();
+	if (hci_link_is_attached())
+		return hci_link_is_idle();
 	if (WCNSS)
-		return !wcnss_bt_busy();
-	return !running || (!dev_awake && !host_wake_asserted() && uart_idle(BT_UART));
+		return !wcnss_bt_is_busy();
+	return !running || (!dev_awake && !host_wake_asserted() && uart_is_idle(BT_UART));
 }
 
 void bt_power_collapse(bool down)

@@ -38,7 +38,7 @@ static bool hold_run(uint32_t now)
 		/* Sparse, for a clock line left floating. */
 		if (!(wakes & (wakes - 1)))
 			log_printf("swd: woken by the debug clock, %lu times\n", wakes);
-	} else if (gpio_irq_latched(PAD_SWDCK)) {
+	} else if (gpio_is_irq_latched(PAD_SWDCK)) {
 		gpio_irq_ack(PAD_SWDCK);
 	} else {
 		timing = false;
@@ -59,7 +59,7 @@ void swdwake_init(void)
 	gpio_irq_enable(PAD_SWDCK);
 }
 
-bool swd_wanted(void)
+bool swd_is_wanted(void)
 {
 	return held;
 }

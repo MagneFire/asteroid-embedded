@@ -181,7 +181,7 @@ static void finger(bool down, int x)
 	if (irq_on) {
 		sched_begin();
 		edge_fn(IRQ);
-		CHECK(sched_pending());
+		CHECK(sched_has_pending());
 	}
 	run(5);
 }

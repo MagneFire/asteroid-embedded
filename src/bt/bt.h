@@ -40,8 +40,8 @@ struct hci_link {
 };
 
 void hci_set_link(const struct hci_link *link);
-bool hci_link_attached(void);
-bool hci_link_idle(void);
+bool hci_link_is_attached(void);
+bool hci_link_is_idle(void);
 void hci_link_wakes(uint32_t *irqs, uint32_t *empty);
 void hci_rx_packet(uint8_t type, const uint8_t *data, unsigned len);
 unsigned hci_bad_bytes(char *out, unsigned size);
@@ -59,10 +59,10 @@ struct bt_info {
 };
 
 /* Whether the watch has a chip of this driver to start. */
-bool bt_present(void);
+bool bt_is_present(void);
 int bt_start(const uint8_t *bdaddr, struct bt_info *info) __attribute__((warn_unused_result));
 void bt_stop(void);
-bool bt_running(void);
+bool bt_is_running(void);
 void bt_tx_activity(void);
 /* A byte between packets that is the controller's own business, such
  * as a sleep handshake, and not the start of a packet. */
@@ -121,7 +121,7 @@ struct bt_status {
 
 int bt_host_start(void) __attribute__((warn_unused_result));
 void bt_host_stop(void);
-bool bt_host_running(void);
+bool bt_host_is_running(void);
 void bt_host_status(struct bt_status *status);
 void bt_transport_log(void);
 
@@ -148,7 +148,7 @@ struct bt_adv_input {
 struct bt_adv bt_adv_pick(const struct bt_adv_input *input);
 /* An interval in ms in place of the tiers, or 0 and 0 for the tiers. */
 void bt_host_adv(uint16_t min_ms, uint16_t max_ms);
-bool bt_host_connected(void);
+bool bt_host_is_connected(void);
 void bt_host_disconnect(void);
 /* The host had no key for the encryption the peer asked of this link. */
 void bt_host_key_missing(uint16_t handle);
@@ -180,7 +180,7 @@ void bt_transport_detach(void);
 void bt_transport_get_stats(struct bt_transport_stats *stats);
 void bt_store_init(void);
 int bt_store_clear(void) __attribute__((warn_unused_result));
-bool bt_store_bonded(void);
+bool bt_store_has_bond(void);
 bool bt_store_resolve(const uint8_t rpa[6], uint8_t *type, uint8_t addr[6]);
 int bt_gatt_init(void) __attribute__((warn_unused_result));
 void bt_gatt_battery_check(void);
@@ -189,7 +189,7 @@ void bt_gatt_poll(void);
 int bt_gatt_media_command(const uint8_t *value, unsigned len);
 bool bt_gatt_screenshot_requested(void);
 void bt_gatt_screenshot_send(const uint8_t *data, uint32_t len);
-bool bt_gatt_screenshot_busy(void);
+bool bt_gatt_is_screenshot_busy(void);
 #ifdef H_BLE_UUID_
 extern const ble_uuid128_t bt_asteroid_adv_uuid;
 #endif

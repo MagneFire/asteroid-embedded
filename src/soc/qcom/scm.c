@@ -212,7 +212,7 @@ static int pas_call(uint32_t cmd, const uint32_t *req, unsigned n)
 	return ret ? ret : (int)resp;
 }
 
-bool scm_pas_stuck(void)
+bool scm_is_pas_stuck(void)
 {
 	return pas_stuck;
 }

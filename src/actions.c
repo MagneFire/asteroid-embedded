@@ -45,11 +45,11 @@ static bool bt_run(uint32_t now)
 	if (!setting_get(SETTING_BLUETOOTH) || bt_lent || bt_off_wrist)
 		return false;
 	if (!bt_checking) {
-		if (!bt_running())
+		if (!bt_is_running())
 			action_bluetooth_start();
 		return false;
 	}
-	if (bt_running()) {
+	if (bt_is_running()) {
 		bt_retry_ms = 0;
 		return false;
 	}
@@ -67,7 +67,7 @@ void action_bluetooth_start(void)
 		return;
 	uint8_t addr[6];
 	struct bt_info info;
-	if (!bt_present())
+	if (!bt_is_present())
 		return;
 	bool have_addr = !bt_addr_get(addr);
 	bt_after(time_ms(), BT_CHECK_MS, true);
@@ -87,14 +87,14 @@ static void bt_hold(bool down, const char *why, uint32_t now)
 {
 	if (down) {
 		sched_cancel(&bt_task);
-		if (bt_running()) {
+		if (bt_is_running()) {
 			bt_host_stop();
 			bt_stop();
 			log_printf("bt: off while %s\n", why);
 		}
 		return;
 	}
-	if (bt_lent || bt_off_wrist || !setting_get(SETTING_BLUETOOTH) || bt_running())
+	if (bt_lent || bt_off_wrist || !setting_get(SETTING_BLUETOOTH) || bt_is_running())
 		return;
 	bt_after(now, BT_TAKE_MS, false);
 }
@@ -176,8 +176,8 @@ void action_setting_toggled(int s)
 		log_printf("bt: %s\n",
 			   bt_store_clear() ? "could not forget the phone" : "phone forgotten");
 		bt_host_disconnect();
-		ui_set_connected(bt_host_connected());
-		ui_set_bonded(bt_store_bonded());
+		ui_set_connected(bt_host_is_connected());
+		ui_set_bonded(bt_store_has_bond());
 #ifdef SOC_RESET_WATCH
 	} else if (s == UI_RESET_WATCH) {
 		action_reset_watch();

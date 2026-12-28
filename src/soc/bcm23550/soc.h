@@ -255,7 +255,7 @@ void bcmpmu_power_off(void);
 /* Reads and clears the interrupt status, passing the charger's to the
  * callback. */
 void bcmpmu_poll_irqs(void);
-bool bcmpmu_vbus_present(void);
+bool bcmpmu_is_vbus_present(void);
 #define SOC_PMU_GAUGE 1
 /* `gauge [keep on|off | cal]`: whether the gauge counts in PMU state 0,
  * or a fast offset calibration. */
@@ -271,7 +271,7 @@ void bcmpmu_set_charger_cb(void (*fn)(uint8_t int1, uint8_t int2, uint8_t int3, 
 
 /* u-boot left the panel showing its picture, set up as the display
  * driver would. */
-bool bcm_boot_panel_lit(void);
+bool bcm_boot_is_panel_lit(void);
 /* What u-boot does after the next reset, an S1_REASON. */
 void reboot_set_reason(uint32_t reason);
 #endif

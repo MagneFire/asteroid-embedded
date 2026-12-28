@@ -15,7 +15,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 		if (total > size)
 			for (int i = 0; i < 4; i++)
 				fdt[4 + i] = (uint8_t)(size >> (24 - 8 * i));
-		if (fdt_valid(fdt)) {
+		if (fdt_is_valid(fdt)) {
 			uint32_t len;
 			const char *args = fdt_prop(fdt, "/chosen", "bootargs", &len);
 			char v[64];

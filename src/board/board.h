@@ -100,8 +100,8 @@ struct hub_driver {
 	void (*sync_steps_today)(uint32_t steps);
 	/* Sends the steps it holds back now. */
 	void (*flush_steps)(void);
-	/* See hub_holds_steps. */
-	bool (*holds_steps)(void);
+	/* See hub_is_holding_steps. */
+	bool (*is_holding_steps)(void);
 	/* See hub_late_steps. */
 	uint32_t (*late_steps)(void);
 	bool (*activity)(uint32_t counts[2]);
@@ -169,8 +169,8 @@ struct hub_driver {
 	/* Or the readings it took on its own since asked last, oldest first:
 	 * at most max of them, the rest at the next call. */
 	unsigned (*climbs)(struct hub_climb *climbs, unsigned max);
-	/* See hub_walking. */
-	bool (*walking)(void);
+	/* See hub_is_walking. */
+	bool (*is_walking)(void);
 	bool own_display;
 	/* Tilt has to stay on while awake, to tell lowers from raises. */
 	bool tilt_while_awake;
@@ -285,7 +285,7 @@ struct battery_driver {
 	void (*poll)(void);
 	uint32_t (*next_ms)(void);
 	uint32_t (*percent)(void);
-	bool (*charging)(void);
+	bool (*is_charging)(void);
 	bool (*has_cable)(void);
 	bool (*is_on_usb)(void);
 	void (*cable_irq_init)(void);

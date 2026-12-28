@@ -207,14 +207,14 @@ enum pmic_model {
 /* The PMIC is a PM660 rather than a PM8226 or PM8916, once pmic_init ran. */
 bool pmic_is_pm660(void);
 /* Its ID was read and is one of those: rail votes need it. */
-bool pmic_known(void);
+bool pmic_is_known(void);
 /* Adds what the bootloader says to the PMIC's boot reason. */
 void boot_reason_add(const char *text);
 uint32_t pmic_battery_mv(void);
 int pmic_vadc_raw(uint8_t chan, uint8_t settle);
 int pmic_iadc_gain(void);
 const char *pmic_charger_status(void);
-bool pmic_charging(void);
+bool pmic_is_charging(void);
 
 enum {
 	BAT_DISCHARGING,
@@ -262,15 +262,15 @@ int scm_pas_mem_setup(uint32_t pas_id, uint32_t start_phys, uint32_t size)
 int scm_pas_auth_and_reset(uint32_t pas_id) __attribute__((warn_unused_result));
 int scm_pas_shutdown(uint32_t pas_id) __attribute__((warn_unused_result));
 /* A loader call timed out: no more of them until a reboot. */
-bool scm_pas_stuck(void);
+bool scm_is_pas_stuck(void);
 /* The WCNSS bring-up, one console command at a time. */
 #define SOC_WCNSS 1
 void wcnss_command(const char *args, say_fn say);
 int wcnss_bt_start(void) __attribute__((warn_unused_result));
 void wcnss_bt_stop(void);
-bool wcnss_bt_running(void);
+bool wcnss_bt_is_running(void);
 /* Running, or a start without Bluetooth still finishing. */
-bool wcnss_bt_busy(void);
+bool wcnss_bt_is_busy(void);
 #endif
 
 #endif

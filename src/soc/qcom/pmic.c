@@ -82,7 +82,7 @@ bool pmic_is_pm660(void)
 	return model == PMIC_PM660;
 }
 
-bool pmic_known(void)
+bool pmic_is_known(void)
 {
 	return model != PMIC_UNKNOWN;
 }
@@ -417,7 +417,7 @@ uint32_t rtc_read(void)
 	return rtc_counter() + (uint32_t)rtc_offset;
 }
 
-bool rtc_valid(void)
+bool rtc_is_valid(void)
 {
 	return true;
 }
@@ -697,7 +697,7 @@ const char *pmic_charger_status(void)
 	return text;
 }
 
-bool pmic_charging(void)
+bool pmic_is_charging(void)
 {
 	return charging_now(pmic_read(SMBB_CHGR + SMBB_RT_STS),
 			    pmic_read(SMBB_BAT_IF + SMBB_RT_STS));
@@ -706,7 +706,7 @@ bool pmic_charging(void)
 /* The PM660's USB input reports a cable in with its plug-in bit. */
 #define USB_IN (model == PMIC_PM660 ? BIT(4) : USB_RT_VALID)
 
-bool vbus_present(void)
+bool vbus_is_present(void)
 {
 	return pmic_read(SMBB_USB + SMBB_RT_STS) & USB_IN;
 }
@@ -749,9 +749,9 @@ bool vbus_take_irq(void)
 
 int pmic_battery_status(void)
 {
-	if (pmic_charging())
+	if (pmic_is_charging())
 		return BAT_CHARGING;
-	return vbus_present() && chg_done ? BAT_FULL : BAT_DISCHARGING;
+	return vbus_is_present() && chg_done ? BAT_FULL : BAT_DISCHARGING;
 }
 
 void pmic_charger_configure(void)

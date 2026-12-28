@@ -91,7 +91,7 @@ void uart_hold_rfr(unsigned uart, bool hold)
 {
 }
 
-bool uart_cts(unsigned uart)
+bool uart_is_cts_active(unsigned uart)
 {
 	return true;
 }
@@ -100,7 +100,7 @@ void uart_stop(unsigned uart)
 {
 }
 
-bool uart_idle(unsigned uart)
+bool uart_is_idle(unsigned uart)
 {
 	return uart_quiet;
 }
@@ -141,12 +141,12 @@ unsigned hci_bad_bytes(char *out, unsigned size)
 	return 0;
 }
 
-bool hci_link_attached(void)
+bool hci_link_is_attached(void)
 {
 	return false;
 }
 
-bool hci_link_idle(void)
+bool hci_link_is_idle(void)
 {
 	return true;
 }
@@ -155,11 +155,11 @@ bool hci_link_idle(void)
 static void host_wake(bool asserted, bool active)
 {
 	pins[HOST_WAKE] = asserted == active;
-	CHECK(!sched_pending());
+	CHECK(!sched_has_pending());
 	irq_fn(HOST_WAKE);
-	CHECK(sched_pending());
+	CHECK(sched_has_pending());
 	sched_run(now);
-	CHECK(!sched_pending());
+	CHECK(!sched_has_pending());
 }
 
 static void handshake(bool dev_active, bool host_active)

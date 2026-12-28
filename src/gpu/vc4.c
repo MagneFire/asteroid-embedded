@@ -203,7 +203,7 @@ void vc4_suspend(void)
 	ready = false;
 }
 
-bool vc4_ready(void)
+bool vc4_is_ready(void)
 {
 	return ready;
 }

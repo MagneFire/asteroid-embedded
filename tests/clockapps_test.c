@@ -124,15 +124,15 @@ static void test_timer(void)
 	CHECK(t_set == 10000);
 
 	stub_ms = 11999;
-	CHECK(!clockapps_tick(stub_ms) && !clockapps_ringing());
+	CHECK(!clockapps_tick(stub_ms) && !clockapps_is_ringing());
 	stub_ms = 12000;
-	CHECK(clockapps_tick(stub_ms) && clockapps_ringing());
+	CHECK(clockapps_tick(stub_ms) && clockapps_is_ringing());
 	CHECK(ring == UI_RINGING_TIMER && haptic_calls == 1 && haptic_on);
 	clockapps_refresh(stub_ms);
 	CHECK(t_ms == 10000 && !t_running);
 	CHECK(clockapps_next_ms(stub_ms) == UINT32_MAX);
 	event(UI_EVENT_ALARM_RING, UI_ALARM_DISMISS);
-	CHECK(!clockapps_ringing());
+	CHECK(!clockapps_is_ringing());
 	stub_ms = 12100;
 	CHECK(!clockapps_tick(stub_ms) && ring == UI_RINGING_NONE && !haptic_on);
 
@@ -140,12 +140,12 @@ static void test_timer(void)
 	stub_ms = 13000;
 	event(UI_EVENT_CLOCK, UI_TIMER_START);
 	stub_ms = 23000;
-	CHECK(clockapps_tick(stub_ms) && clockapps_ringing());
+	CHECK(clockapps_tick(stub_ms) && clockapps_is_ringing());
 	CHECK(clockapps_awake_next_ms(stub_ms) == 30000);
 	stub_ms = 23000 + 29999;
-	CHECK(!clockapps_tick(stub_ms) && clockapps_ringing());
+	CHECK(!clockapps_tick(stub_ms) && clockapps_is_ringing());
 	stub_ms = 23000 + 30000;
-	CHECK(!clockapps_tick(stub_ms) && !clockapps_ringing());
+	CHECK(!clockapps_tick(stub_ms) && !clockapps_is_ringing());
 
 	/* Pause, resume, reset, and the +/- buttons. */
 	stub_ms = 60000;
@@ -257,19 +257,19 @@ static void test_alarm(void)
 	CHECK(!clockapps_tick(stub_ms));
 	stub_rtc += 30;
 	stub_ms += 30000;
-	CHECK(clockapps_tick(stub_ms) && clockapps_ringing());
+	CHECK(clockapps_tick(stub_ms) && clockapps_is_ringing());
 	CHECK(ring == UI_RINGING_ALARM);
 	CHECK(!alarm_get(0)->on);
 	/* Snoozed: rings again 10 minutes later. */
 	event(UI_EVENT_ALARM_RING, UI_ALARM_SNOOZE);
-	CHECK(!clockapps_ringing());
+	CHECK(!clockapps_is_ringing());
 	CHECK(clockapps_next_ms(stub_ms) == 600000);
 	stub_rtc += 600;
 	stub_ms += 600000;
-	CHECK(clockapps_tick(stub_ms) && clockapps_ringing());
+	CHECK(clockapps_tick(stub_ms) && clockapps_is_ringing());
 	/* Sleeping through it snoozes it too. */
 	clockapps_on_sleep();
-	CHECK(!clockapps_ringing());
+	CHECK(!clockapps_is_ringing());
 	CHECK(clockapps_next_ms(stub_ms) == 600000);
 	stub_rtc += 600;
 	stub_ms += 600000;

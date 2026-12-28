@@ -126,7 +126,7 @@ uint32_t off_wrist_next_ms(const struct off_wrist *wrist, const struct off_wrist
  * notification, an alarm or pairing, which come to a watch on a desk
  * too, nor for a tilt on the charger or while the wear sensor finds it
  * off. */
-bool off_wrist_wake_worn(const struct off_wrist *state, const char *cause, uint32_t now);
+bool off_wrist_is_wake_worn(const struct off_wrist *state, const char *cause, uint32_t now);
 
 /* When to take an accelerometer sample asleep, apart from the state. */
 struct off_wrist_probe {
@@ -148,11 +148,11 @@ struct off_wrist_probe {
 	uint32_t minute, last_minute, last;
 };
 
-bool off_wrist_probe_due(const struct off_wrist_probe *probe, uint32_t now);
+bool off_wrist_probe_is_due(const struct off_wrist_probe *probe, uint32_t now);
 /* The time until one is due, UINT32_MAX if none or on the minute wake. */
 uint32_t off_wrist_probe_next_ms(const struct off_wrist_probe *probe, uint32_t now);
 /* While a probe started at started waits for its sample: whether it
  * gives up now, and the time until it looks again. */
-bool off_wrist_probe_expired(uint32_t started, uint32_t now);
+bool off_wrist_probe_is_expired(uint32_t started, uint32_t now);
 uint32_t off_wrist_probe_wait_ms(uint32_t started, uint32_t now);
 #endif

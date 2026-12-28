@@ -106,7 +106,7 @@ static const char *next_name;
 uint32_t sched_next_ms(uint32_t now)
 {
 	next_name = "events";
-	if (sched_pending())
+	if (sched_has_pending())
 		return 0;
 	uint32_t next = UINT32_MAX;
 	for (unsigned i = 0; i < count; i++) {
@@ -134,7 +134,7 @@ static bool events_pending(void)
 	return __atomic_load_n(&pending, __ATOMIC_SEQ_CST) != 0;
 }
 
-bool sched_pending(void)
+bool sched_has_pending(void)
 {
 	return events_pending() || __atomic_load_n(&irq_work, __ATOMIC_SEQ_CST);
 }
@@ -149,7 +149,7 @@ const struct sched_task *sched_late(uint32_t now, uint32_t limit_ms)
 	return NULL;
 }
 
-bool sched_stalled(uint32_t now, uint32_t limit_ms)
+bool sched_is_stalled(uint32_t now, uint32_t limit_ms)
 {
 	return events_pending() && now - last_pass > limit_ms;
 }

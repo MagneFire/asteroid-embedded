@@ -28,7 +28,7 @@ const char *boot_args(void)
 #define PANEL_SETTINGS 0x081214u
 static bool panel_lit;
 
-bool boot_panel_lit(void)
+bool boot_is_panel_lit(void)
 {
 	return panel_lit;
 }
@@ -36,7 +36,7 @@ bool boot_panel_lit(void)
 void board_detect(uint32_t machtype, const void *fdt)
 {
 	const char *model = NULL;
-	if (fdt_valid(fdt)) {
+	if (fdt_is_valid(fdt)) {
 		uint32_t len;
 		const char *compat = fdt_prop(fdt, "/", "compatible", &len);
 		model = fdt_prop(fdt, "/", "model", NULL);

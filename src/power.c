@@ -154,7 +154,7 @@ void power_lend_display(bool on)
 	state_set(s);
 }
 
-bool power_display_lent(void)
+bool power_is_display_lent(void)
 {
 	return lent;
 }
@@ -170,7 +170,7 @@ void power_charger_plugged(uint32_t now)
 	power_policy_charger(&policy, now);
 }
 
-bool power_awake(void)
+bool power_is_awake(void)
 {
 	return policy.awake;
 }
@@ -232,7 +232,7 @@ static void wrist_log(const char *cause)
  * watch from one that is worn. */
 static bool wrist_sensed(void)
 {
-	return have_hub && (hub_has_accel() || wear_present() || wrist.sensor_worn >= 0);
+	return have_hub && (hub_has_accel() || wear_is_present() || wrist.sensor_worn >= 0);
 }
 
 void power_off_wrist_activity(const char *cause, uint32_t now)
@@ -245,7 +245,7 @@ void power_off_wrist_activity(const char *cause, uint32_t now)
 
 void power_off_wrist_tilt(uint32_t now)
 {
-	if (policy.awake && off_wrist_wake_worn(&wrist, "tilt", now))
+	if (policy.awake && off_wrist_is_wake_worn(&wrist, "tilt", now))
 		wake_worn = true;
 	off_wrist_motion(&wrist, now);
 	wrist_log("tilt");
@@ -311,10 +311,10 @@ static enum off_wrist_state wrist_step(uint32_t now)
 {
 	const struct off_wrist_input input = wrist_input();
 	bool unplugged = wrist.charging && !input.charging;
-	wrist.steps_held = have_hub && hub_holds_steps();
+	wrist.steps_held = have_hub && hub_is_holding_steps();
 	wrist.no_sensor = !wrist_sensed();
 	wrist.usb_host = usb_has_host();
-	wrist.workout = workout_running();
+	wrist.workout = workout_is_running();
 	off_wrist_step(&wrist, &input, now);
 	if (off_wrist_ask_steps(&wrist))
 		hub_flush_steps();
@@ -400,7 +400,7 @@ static enum screen_state screen_wanted(uint32_t now)
 		return SCREEN_OFF;
 	return power_policy_screen(&(const struct screen_input){
 		.aod = aod_wanted(power_is_nightstand()),
-		.peeking = power_policy_peeking(&policy, now),
+		.peeking = power_policy_is_peeking(&policy, now),
 		.peek_light = policy.peek_light,
 	});
 }
@@ -469,7 +469,7 @@ static void ambient_draw(void)
 	civil_from_epoch(rtc, &c);
 	ambient_minute = rtc / 60;
 	ui_set_clock(c.hour, c.minute, c.second, c.weekday, c.day, c.month, c.year, rtc);
-	ui_set_battery(batt_percent(), batt_charging());
+	ui_set_battery(batt_percent(), batt_is_charging());
 	bool nightstand = power_is_nightstand();
 	ui_set_face(&(const struct ui_face){ .watchface = setting_get(SETTING_WATCHFACE),
 					     .nightstand_setting = setting_get(SETTING_NIGHTSTAND),
@@ -709,7 +709,7 @@ enum power_change power_update(uint32_t *now_p)
 		const char *cause = policy.charger_wake ? "charger" :
 				    wake_cause          ? wake_cause :
 							  "other";
-		wake_worn = off_wrist_wake_worn(&wrist, cause, now);
+		wake_worn = off_wrist_is_wake_worn(&wrist, cause, now);
 		power_policy_woke(&policy, now);
 		if (have_ui)
 			stack_wake(now);
@@ -833,21 +833,21 @@ void power_idle(uint32_t app_next_ms, const char *why, bool precise)
 	 * for the next tick, a second asleep, and adb needs several per
 	 * message: go round again instead, at full speed, as a pass on the
 	 * sleep clock takes over 100 ms. */
-	if (usb_busy() || console_hurried()) {
+	if (usb_is_busy() || console_is_hurried()) {
 		if (!policy.awake && cpu_clock_is_slow())
 			cpu_clock_set_mode(CPU_CLOCK_FAST);
 		if (!policy.awake)
 			woke_count("busy", 0);
 		return;
 	}
-	if ((have_display && policy.awake) || haptics_busy() || screenshot_busy() ||
-	    !timer_ticks() || sched_pending()) {
+	if ((have_display && policy.awake) || haptics_is_busy() || screenshot_is_busy() ||
+	    !timer_ticks() || sched_has_pending()) {
 		if (!policy.awake)
 			woke_count("busy", 0);
 		return;
 	}
 	bool quiet = !have_display || policy.awake || display_rest();
-	bool cluster = quiet && !policy.awake && usb_resting() && bt_can_power_collapse() &&
+	bool cluster = quiet && !policy.awake && usb_is_resting() && bt_can_power_collapse() &&
 		       (!have_hub || hub_can_power_collapse());
 	if (!policy.awake)
 		cpu_clock_set_mode(CPU_CLOCK_SLOW);
@@ -857,9 +857,9 @@ void power_idle(uint32_t app_next_ms, const char *why, bool precise)
 		cpu_clock_park();
 	}
 	uint32_t next = 1000;
-	if (usb_connected())
+	if (usb_is_connected())
 		why = "usb tick";
-	if (!policy.awake && !usb_connected()) {
+	if (!policy.awake && !usb_is_connected()) {
 		uint32_t bt = bt_idle_ms(), lpm = bt_lpm_next_ms();
 		next = app_next_ms;
 		if (bt < next) {
@@ -968,7 +968,7 @@ void power_tilt_light_fix(const struct tilt_light *b)
  * which kept it from deep sleep. Within a second, for the watchdog. */
 void power_rest(uint32_t next)
 {
-	if (!policy.awake || usb_busy() || sched_pending() || console_hurried())
+	if (!policy.awake || usb_is_busy() || sched_has_pending() || console_is_hurried())
 		return;
 	uint32_t now = time_ms(), mine = awake_next_ms(now), bt = bt_idle_ms(),
 		 lpm = bt_lpm_next_ms();
@@ -985,7 +985,7 @@ void power_rest(uint32_t next)
 		next = 1000;
 	if (!next)
 		return;
-	bool deep = hub_quiet && usb_resting() && bt_can_power_collapse() && display_rest();
+	bool deep = hub_quiet && usb_is_resting() && bt_can_power_collapse() && display_rest();
 	timer_set_period(next);
 	timer_next(next);
 	uint32_t i0 = time_us();
@@ -1038,7 +1038,7 @@ void power_timepiece(void)
 		power_off_arm();
 		reboot();
 	}
-	if (have_display && !display_released())
+	if (have_display && !display_is_released())
 		display_sleep();
 	log_printf("timepiece: on the charger, waiting for the power key\n");
 	for (;;) {

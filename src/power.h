@@ -34,7 +34,7 @@ void power_wake_cancel(const char *cause);
 void power_peek(const char *cause, bool light);
 void power_charger_plugged(uint32_t now);
 enum power_change power_update(uint32_t *now);
-bool power_awake(void);
+bool power_is_awake(void);
 /* Each pass, also asleep: keeps the time the cable left. */
 void power_nightstand_step(bool cable, uint32_t now);
 bool power_is_nightstand(void);
@@ -73,7 +73,7 @@ void power_fade_in(uint32_t ms);
 void power_ambient_redraw(void);
 /* The picture to fade in is on the panel. */
 void power_fade_shown(uint32_t now);
-bool power_display_lent(void);
+bool power_is_display_lent(void);
 /* A tilt can light the screen behind something else that shows the
  * time: the hub's display or the hands. */
 bool power_has_tilt_light(void);

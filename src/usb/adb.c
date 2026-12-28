@@ -555,7 +555,7 @@ static void close_at_eof(void)
 {
 	for (unsigned i = 0; i < STREAMS; i++) {
 		struct stream *s = &streams[i];
-		if (s->kind == SHELL && s->eof && !s->closing && !console_busy()) {
+		if (s->kind == SHELL && s->eof && !s->closing && !console_is_busy()) {
 			console_detach();
 			s->closing = true;
 		}
@@ -641,7 +641,7 @@ void adb_reset(void)
 	rx_payload = false;
 }
 
-bool adb_online(void)
+bool adb_is_online(void)
 {
 	return online;
 }
@@ -746,7 +746,7 @@ int adb_rx_state(char *buf, size_t n)
  * push the host has stopped sending for PUSH_WAIT_MS no longer counts. */
 #define PUSH_WAIT_MS 2000
 
-bool adb_pending(void)
+bool adb_has_pending(void)
 {
 	if (tx_off != tx_len || cnxn_pending || ctrl_count || rx_payload || rx_hdr_len)
 		return true;

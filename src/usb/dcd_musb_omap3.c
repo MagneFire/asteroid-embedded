@@ -80,7 +80,7 @@ static inline void musb_dcd_int_handler_enter(uint8_t rhport)
 
 #include "portable/mentor/musb/dcd_musb.c"
 
-bool dcd_stuck(void)
+bool dcd_is_stuck(void)
 {
 	return false;
 }

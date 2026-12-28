@@ -303,7 +303,7 @@ static bool dsi_link_live(void)
 
 void display_splash_size(uint32_t *w, uint32_t *h)
 {
-	*w = *h = (started || bcm_boot_panel_lit() || dsi_link_live()) ? WIDTH : 0;
+	*w = *h = (started || bcm_boot_is_panel_lit() || dsi_link_live()) ? WIDTH : 0;
 }
 
 static void snapshot(bool mm_live)
@@ -755,7 +755,7 @@ void display_start_lent(void)
 {
 }
 
-bool display_showing(void)
+bool display_is_showing(void)
 {
 	return started && !panel_asleep;
 }

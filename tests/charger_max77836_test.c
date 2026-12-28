@@ -71,7 +71,7 @@ uint32_t max77836_errors(void)
 	return 0;
 }
 
-bool max77836_present(void)
+bool max77836_is_present(void)
 {
 	return true;
 }
@@ -81,7 +81,7 @@ bool max77836_is_on_usb(void)
 	return true;
 }
 
-bool vbus_present(void)
+bool vbus_is_present(void)
 {
 	return cable;
 }
@@ -132,7 +132,7 @@ int main(void)
 	lose_writes = 1;
 	battery_max77836.set_asleep(true);
 	battery_max77836.init();
-	CHECK(charging() && battery_max77836.charging() && battery_max77836.next_ms() == 1);
+	CHECK(charging() && battery_max77836.is_charging() && battery_max77836.next_ms() == 1);
 	lose_writes = 4;
 	logged = 0;
 	poll(1000);
@@ -150,7 +150,7 @@ int main(void)
 	CHECK(!charging());
 	cable = true;
 	poll(1000);
-	CHECK(charging() && battery_max77836.charging());
+	CHECK(charging() && battery_max77836.is_charging());
 
 	temp_now = 250;
 	poll(30000);
@@ -172,7 +172,7 @@ int main(void)
 		poll(1000);
 		regs[MAX77836_CHGCTRL2] |= MAX77836_CHGCTRL2_ON;
 		poll(1000);
-		CHECK(!charging() && !battery_max77836.charging());
+		CHECK(!charging() && !battery_max77836.is_charging());
 	}
 	CHECK(off_writes == 3 && logged == 1 && strstr(said, "by itself"));
 	if (failures)

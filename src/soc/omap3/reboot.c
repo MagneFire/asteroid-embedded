@@ -32,7 +32,7 @@ static void __attribute__((noreturn)) reset_now(void)
 		gpio_config(GPIO_WDI, 0, GPIO_OUTPUT, GPIO_PULL_NONE, 2);
 		pad_config(PAD_WDI, PAD_MODE_GPIO);
 		/* With a cable in the chip comes straight back up otherwise. */
-		if (vbus_present())
+		if (vbus_is_present())
 			delay_ms(500);
 		gpio_set(GPIO_WDI, 1);
 		delay_ms(1000);

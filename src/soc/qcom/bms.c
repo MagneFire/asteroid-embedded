@@ -711,7 +711,7 @@ check_cutoff:;
 	if (fake_low && soc == 0 && status != BAT_CHARGING)
 		soc = 1;
 out:
-	if (vbus_present()) {
+	if (vbus_is_present()) {
 		if (time_s() >= 30) {
 			int c625 = pmic_vadc_raw(CHAN_REF_625MV, 0),
 			    c1250 = pmic_vadc_raw(CHAN_REF_1250MV, 0), sum = 0;
@@ -914,7 +914,7 @@ static void bms_init(void)
 	uint8_t stored = pmic_read(BMS_SOC_STORAGE), iavg = pmic_read(BMS_IAVG_STORAGE);
 	int stored_soc = (stored >> 1) ? (stored >> 1) - 1 : NONE;
 	status = pmic_battery_status();
-	usb_was = vbus_present();
+	usb_was = vbus_is_present();
 	shutdown_iavg_ma = MIN_IAVG_MA;
 	int raw = recalculate(true);
 	log_printf("bms: cell %s (id %d kOhm), stored %d%%, raw %d%%\n", cell->name, kohm,
@@ -946,7 +946,7 @@ static void bms_poll(void)
 		trim_sec = now;
 		pmic_iadc_trim();
 	}
-	bool usb = vbus_present();
+	bool usb = vbus_is_present();
 	if (usb != usb_was) {
 		usb_was = usb;
 		charger_gone_hold = !usb;
@@ -968,7 +968,7 @@ static uint32_t bms_soc(void)
 static uint32_t bms_percent(void)
 {
 	int soc = (int)bms_soc();
-	bool usb = vbus_present();
+	bool usb = vbus_is_present();
 	if (held_soc == NONE || soc < 50) {
 		held_soc = soc;
 	} else if (usb && held_soc > soc && held_soc - soc < HOLD_DROP) {
@@ -1004,8 +1004,8 @@ const struct battery_driver battery_pmic = {
 	.init = pmic_battery_init,
 	.poll = pmic_battery_poll,
 	.percent = bms_percent,
-	.charging = pmic_charging,
-	.has_cable = vbus_present,
+	.is_charging = pmic_is_charging,
+	.has_cable = vbus_is_present,
 	.cable_irq_init = vbus_irq_init,
 	.take_cable_irq = vbus_take_irq,
 	.voltage_mv = pmic_battery_mv,

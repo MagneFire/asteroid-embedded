@@ -38,7 +38,7 @@ static void sgx_tri(const char *arg)
 	struct sgx_times t;
 	uint32_t *buf = display_backbuffer(), fb_gpu, vgpu;
 	float *v;
-	bool was = sgx_running();
+	bool was = sgx_is_running();
 	if (!sgx_start()) {
 		console_say("failed, see the log\n");
 		return;
@@ -60,7 +60,7 @@ static void sgx_tri(const char *arg)
 	bool ok = sgx_draw_frame(&f, &t);
 	if (!ok) {
 		log_printf("sgx: %s\n", sgx_draw_failure());
-		if (sgx_draw_refused()) {
+		if (sgx_draw_is_refused()) {
 			if (!was)
 				sgx_stop();
 		} else {
@@ -108,7 +108,7 @@ static void sgx_tex(const char *arg)
 	struct sgx_times t;
 	uint32_t *buf = display_backbuffer(), fb_gpu, vgpu;
 	float *v;
-	bool was = sgx_running();
+	bool was = sgx_is_running();
 	if (!sgx_start()) {
 		console_say("failed, see the log\n");
 		return;
@@ -170,7 +170,7 @@ static void sgx_tex(const char *arg)
 	sgx_draw_rows_format(0x0d);
 	if (!ok) {
 		log_printf("sgx: %s\n", sgx_draw_failure());
-		if (sgx_draw_refused()) {
+		if (sgx_draw_is_refused()) {
 			if (!was)
 				sgx_stop();
 		} else {
@@ -234,7 +234,7 @@ static void sgx_copy(const char *arg)
 	struct sgx_times t;
 	uint32_t vgpu;
 	float *v;
-	bool was = sgx_running();
+	bool was = sgx_is_running();
 	if (!sgx_start()) {
 		console_say("failed, see the log\n");
 		return;
@@ -299,7 +299,7 @@ static void sgx_copy(const char *arg)
 	sgx_draw_rows_format(0x0d);
 	if (!ok) {
 		log_printf("sgx: %s\n", sgx_draw_failure());
-		if (sgx_draw_refused()) {
+		if (sgx_draw_is_refused()) {
 			if (!was)
 				sgx_stop();
 		} else {
@@ -418,7 +418,7 @@ static void cmd_sgx(const char *args)
 			paint_mode((int)i);
 		console_say("paint %s%s%s\n", modes[paint_mode_now()],
 			    paint_overlap_is_enabled() ? ", overlap" : "",
-			    paint_gpu_lost() ? ", the CPU since a failed scene" : "");
+			    paint_is_gpu_lost() ? ", the CPU since a failed scene" : "");
 	} else if (!strcmp(args, "off")) {
 		sgx_compose_set_enabled(false);
 		console_say("off\n");

@@ -125,7 +125,7 @@ static int fail(struct bt_info *info, const char *what, int r)
 	info->failed = what;
 	info->status = r;
 	log_printf("bt: %s failed: %d, cts %u, uart %lu/%lu/%lu, hci %lu/%lu\n", what, r,
-		   uart_cts(BT_UART), rx, tx, uerr, pkts, herr);
+		   uart_is_cts_active(BT_UART), rx, tx, uerr, pkts, herr);
 	return r ? r : -EIO;
 }
 
@@ -202,7 +202,7 @@ static int write_bdaddr(const uint8_t *bdaddr)
 	return -EIO;
 }
 
-bool bt_present(void)
+bool bt_is_present(void)
 {
 	return true;
 }
@@ -224,7 +224,7 @@ int bt_start(const uint8_t *bdaddr, struct bt_info *info)
 		return fail(info, "uart", -EIO);
 	power(true);
 	running = true;
-	log_printf("bt: powered, cts %u\n", uart_cts(BT_UART));
+	log_printf("bt: powered, cts %u\n", uart_is_cts_active(BT_UART));
 	int ret;
 	uint8_t rsp[249];
 	unsigned n = 9;
@@ -280,7 +280,7 @@ void bt_stop(void)
 	chip = AWAKE;
 }
 
-bool bt_running(void)
+bool bt_is_running(void)
 {
 	return running;
 }
@@ -297,7 +297,7 @@ uint32_t bt_lpm_next_ms(void)
 
 bool bt_can_power_collapse(void)
 {
-	return !running || (chip == ASLEEP && uart_idle(BT_UART));
+	return !running || (chip == ASLEEP && uart_is_idle(BT_UART));
 }
 
 /* The UART keeps its clock while the watch sleeps, so a byte from the

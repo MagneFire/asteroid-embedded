@@ -79,7 +79,7 @@ static bool unpowered(void)
 
 static void failed(void)
 {
-	if (!FROM_PMIC || vbus_present())
+	if (!FROM_PMIC || vbus_is_present())
 		errors++;
 }
 
@@ -185,7 +185,7 @@ static void smb231_init(void)
 	if (answers)
 		nv_read();
 	if (FROM_PMIC) {
-		cable_now = cable_told = vbus_present();
+		cable_now = cable_told = vbus_is_present();
 		configured = cable_now && configure();
 	} else {
 		configured = configure();
@@ -273,7 +273,7 @@ static bool chip_cable(void)
 /* The chip comes back with its defaults; the vendor waits PLUG_WAIT_MS before setting it up. */
 static bool pmic_cable(uint32_t now)
 {
-	bool c = vbus_present(), changed = c != cable_now;
+	bool c = vbus_is_present(), changed = c != cable_now;
 	cable_now = c;
 	if (changed) {
 		configured = false;
@@ -386,7 +386,7 @@ static bool smb231_charging(void)
 
 static bool smb231_cable(void)
 {
-	return FROM_PMIC ? vbus_present() : cable_now;
+	return FROM_PMIC ? vbus_is_present() : cable_now;
 }
 
 /* Unpowered, the STAT line floats. */
@@ -458,7 +458,7 @@ const struct battery_driver battery_smb231 = {
 	.poll = smb231_poll,
 	.next_ms = smb231_next_ms,
 	.percent = smb231_percent,
-	.charging = smb231_charging,
+	.is_charging = smb231_charging,
 	.has_cable = smb231_cable,
 	.is_on_usb = smb231_cable,
 	.cable_irq_init = smb231_cable_irq_init,

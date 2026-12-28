@@ -4,7 +4,7 @@
 #include <stdint.h>
 
 /* Whether p points at a flattened device tree. */
-bool fdt_valid(const void *fdt);
+bool fdt_is_valid(const void *fdt);
 /* The property name of the node at path ("/" or "/chosen", one level
  * of nodes at most per component), its length in *len; NULL if absent. */
 const void *fdt_prop(const void *fdt, const char *path, const char *name, uint32_t *len);

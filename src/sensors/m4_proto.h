@@ -98,7 +98,7 @@ extern const struct m4_variant m4_smelt, m4_minnow;
 #define M4_STILL_TIMEOUT_S 600
 
 void m4_bl_address(uint32_t addr, uint8_t out[5]);
-bool m4_barker_ok(const struct m4_variant *variant, const uint8_t *data);
+bool m4_is_barker_ok(const struct m4_variant *variant, const uint8_t *data);
 uint32_t m4_u32(const uint8_t *data);
 void m4_put_u16(uint16_t value, uint8_t *out);
 void m4_put_u32(uint32_t value, uint8_t *out);
@@ -150,5 +150,5 @@ struct m4_passive {
 int m4_passive_read(struct m4_passive *passive, uint32_t now, m4_read_fn read, void *ctx,
 		    uint8_t bank, struct m4_passive_reading *out);
 /* The answer to the panic probe says the hub has crashed. */
-bool m4_panicked(const uint8_t *reply);
+bool m4_has_panicked(const uint8_t *reply);
 #endif

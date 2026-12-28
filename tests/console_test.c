@@ -236,11 +236,11 @@ int main(void)
 	out_len = 0;
 	console_input("log 3\r", 6);
 	console_poll();
-	CHECK(console_busy() && !strcmp(out, "log 3\r\nlin"));
+	CHECK(console_is_busy() && !strcmp(out, "log 3\r\nlin"));
 	console_input("\x03", 1);
-	CHECK(console_busy() && !strcmp(out, "log 3\r\nlin^C\r\n"));
+	CHECK(console_is_busy() && !strcmp(out, "log 3\r\nlin^C\r\n"));
 	console_poll();
-	CHECK(!console_busy() && !strcmp(out, "log 3\r\nlin^C\r\n> "));
+	CHECK(!console_is_busy() && !strcmp(out, "log 3\r\nlin^C\r\n> "));
 	out_len = 0;
 	console_input("ech\x03", 4);
 	CHECK(!strcmp(out, "ech^C\r\n> "));
@@ -253,10 +253,10 @@ int main(void)
 	console_poll();
 	console_input("ls\r", 3);
 	console_poll();
-	CHECK(console_busy() && !strcmp(stub_mcu_in, "ls\r"));
+	CHECK(console_is_busy() && !strcmp(stub_mcu_in, "ls\r"));
 	console_input("x\x1dy", 3);
 	console_poll();
-	CHECK(!console_busy() && !strcmp(stub_mcu_in, "ls\rx"));
+	CHECK(!console_is_busy() && !strcmp(stub_mcu_in, "ls\rx"));
 	out_len = 0;
 	console_input("echo back\r", 10);
 	console_poll();

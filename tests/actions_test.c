@@ -81,12 +81,12 @@ void bt_host_disconnect(void)
 {
 }
 
-bool bt_host_connected(void)
+bool bt_host_is_connected(void)
 {
 	return false;
 }
 
-bool bt_store_bonded(void)
+bool bt_store_has_bond(void)
 {
 	return false;
 }
@@ -111,7 +111,7 @@ int bt_addr_get(uint8_t *a)
 
 static bool bt_chip = true;
 
-bool bt_present(void)
+bool bt_is_present(void)
 {
 	return bt_chip;
 }
@@ -138,7 +138,7 @@ void bt_stop(void)
 	bt_on = false;
 }
 
-bool bt_running(void)
+bool bt_is_running(void)
 {
 	return bt_on;
 }

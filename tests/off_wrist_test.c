@@ -153,8 +153,8 @@ static void charger(void)
 	off_wrist_hw(&wrist, 0, 1200);
 	off_wrist_hw(&wrist, 1, 1300);
 	CHECK(wrist.state == OFF_WRIST_DEEP && charging(&wrist, 1400) == OFF_WRIST_DEEP);
-	CHECK(!off_wrist_wake_worn(&wrist, "tilt", 1400));
-	CHECK(off_wrist_wake_worn(&wrist, "key", 1400));
+	CHECK(!off_wrist_is_wake_worn(&wrist, "tilt", 1400));
+	CHECK(off_wrist_is_wake_worn(&wrist, "key", 1400));
 
 	/* In use it is active, and the time to deep starts over after. */
 	CHECK(off_wrist_step(&wrist, &awake_charging_input, 2000) == OFF_WRIST_ACTIVE);
@@ -610,43 +610,43 @@ static void probe(void)
 		.state = OFF_WRIST_ACTIVE, .allowed = true, .next_state_ms = IDLE, .last = 0
 	};
 	/* Nothing to keep up: only one a minute before idle. */
-	CHECK(!off_wrist_probe_due(&p, OFF_WRIST_PROBE_MS));
+	CHECK(!off_wrist_probe_is_due(&p, OFF_WRIST_PROBE_MS));
 	CHECK(off_wrist_probe_next_ms(&p, 0) == IDLE - OFF_WRIST_CONFIRM_MS);
 	p.next_state_ms = OFF_WRIST_CONFIRM_MS;
-	CHECK(off_wrist_probe_due(&p, IDLE - OFF_WRIST_CONFIRM_MS));
+	CHECK(off_wrist_probe_is_due(&p, IDLE - OFF_WRIST_CONFIRM_MS));
 	p.last = IDLE - OFF_WRIST_CONFIRM_MS;
 	p.next_state_ms = OFF_WRIST_CONFIRM_MS - 300;
-	CHECK(!off_wrist_probe_due(&p, p.last + 300));
+	CHECK(!off_wrist_probe_is_due(&p, p.last + 300));
 	CHECK(off_wrist_probe_next_ms(&p, p.last + 300) == UINT32_MAX);
 	/* Not again once it goes idle, also when it has to wait for steps. */
 	p.next_state_ms = 1;
-	CHECK(!off_wrist_probe_due(&p, p.last + OFF_WRIST_CONFIRM_MS));
-	CHECK(!off_wrist_probe_due(&p, p.last + OFF_WRIST_CONFIRM_MS + 2 * OFF_WRIST_STEPS_MS));
+	CHECK(!off_wrist_probe_is_due(&p, p.last + OFF_WRIST_CONFIRM_MS));
+	CHECK(!off_wrist_probe_is_due(&p, p.last + OFF_WRIST_CONFIRM_MS + 2 * OFF_WRIST_STEPS_MS));
 	/* No skin contact after a long still time: one before it goes idle. */
-	CHECK(off_wrist_probe_due(&p, p.last + OFF_WRIST_RECENT_MS));
+	CHECK(off_wrist_probe_is_due(&p, p.last + OFF_WRIST_RECENT_MS));
 	p.next_state_ms = UINT32_MAX;
-	CHECK(!off_wrist_probe_due(&p, p.last + IDLE));
+	CHECK(!off_wrist_probe_is_due(&p, p.last + IDLE));
 	CHECK(off_wrist_probe_next_ms(&p, p.last + IDLE) == UINT32_MAX);
 	p.last = 0;
 	p.next_state_ms = IDLE;
 	/* The radio on: one every OFF_WRIST_PROBE_MS. */
 	p.timed = true;
-	CHECK(!off_wrist_probe_due(&p, OFF_WRIST_PROBE_MS - 1));
+	CHECK(!off_wrist_probe_is_due(&p, OFF_WRIST_PROBE_MS - 1));
 	CHECK(off_wrist_probe_next_ms(&p, 1000) == OFF_WRIST_PROBE_MS - 1000);
-	CHECK(off_wrist_probe_due(&p, OFF_WRIST_PROBE_MS));
+	CHECK(off_wrist_probe_is_due(&p, OFF_WRIST_PROBE_MS));
 	CHECK(off_wrist_probe_next_ms(&p, OFF_WRIST_PROBE_MS) == 1);
 	/* Awake, charging or lent: none. */
 	p.allowed = false;
-	CHECK(!off_wrist_probe_due(&p, OFF_WRIST_PROBE_MS));
+	CHECK(!off_wrist_probe_is_due(&p, OFF_WRIST_PROBE_MS));
 	CHECK(off_wrist_probe_next_ms(&p, OFF_WRIST_PROBE_MS) == UINT32_MAX);
 	p.allowed = true;
 	/* The always-on face: once a minute, on its own wake. */
 	p.ambient = true;
 	p.minute = p.last_minute = 7;
-	CHECK(!off_wrist_probe_due(&p, OFF_WRIST_PROBE_MS));
+	CHECK(!off_wrist_probe_is_due(&p, OFF_WRIST_PROBE_MS));
 	CHECK(off_wrist_probe_next_ms(&p, OFF_WRIST_PROBE_MS) == UINT32_MAX);
 	p.minute = 8;
-	CHECK(off_wrist_probe_due(&p, 10));
+	CHECK(off_wrist_probe_is_due(&p, 10));
 	p.ambient = false;
 	/* Idle for a while: one sample a minute before deep, and only one. */
 	p.idle_ms = OFF_WRIST_EARLY_MS;
@@ -654,30 +654,30 @@ static void probe(void)
 	p.timed = false;
 	p.last = 0;
 	p.next_state_ms = 2 * OFF_WRIST_CONFIRM_MS;
-	CHECK(!off_wrist_probe_due(&p, IDLE));
+	CHECK(!off_wrist_probe_is_due(&p, IDLE));
 	CHECK(off_wrist_probe_next_ms(&p, IDLE) == OFF_WRIST_CONFIRM_MS);
 	p.next_state_ms = OFF_WRIST_CONFIRM_MS;
-	CHECK(off_wrist_probe_due(&p, IDLE));
+	CHECK(off_wrist_probe_is_due(&p, IDLE));
 	p.last = IDLE;
 	p.next_state_ms = OFF_WRIST_CONFIRM_MS - 300;
-	CHECK(!off_wrist_probe_due(&p, IDLE + 300));
+	CHECK(!off_wrist_probe_is_due(&p, IDLE + 300));
 	CHECK(off_wrist_probe_next_ms(&p, IDLE + 300) == UINT32_MAX);
 	/* Idle with nothing else to notice a pick-up: every few minutes. */
 	p.next_state_ms = DEEP;
 	p.sparse = true;
-	CHECK(!off_wrist_probe_due(&p, IDLE + 1000));
+	CHECK(!off_wrist_probe_is_due(&p, IDLE + 1000));
 	CHECK(off_wrist_probe_next_ms(&p, IDLE + 1000) == OFF_WRIST_PROBE_MS - 1000);
-	CHECK(off_wrist_probe_due(&p, IDLE + OFF_WRIST_PROBE_MS));
+	CHECK(off_wrist_probe_is_due(&p, IDLE + OFF_WRIST_PROBE_MS));
 	/* The first hour the same with a tilt to notice it. */
 	p.sparse = false;
-	CHECK(!off_wrist_probe_due(&p, IDLE + OFF_WRIST_PROBE_MS));
+	CHECK(!off_wrist_probe_is_due(&p, IDLE + OFF_WRIST_PROBE_MS));
 	CHECK(off_wrist_probe_next_ms(&p, IDLE + 1000) == DEEP - OFF_WRIST_CONFIRM_MS);
 	p.idle_ms = OFF_WRIST_EARLY_MS - 1;
 	CHECK(off_wrist_probe_next_ms(&p, IDLE + 1000) == OFF_WRIST_PROBE_MS - 1000);
-	CHECK(off_wrist_probe_due(&p, IDLE + OFF_WRIST_PROBE_MS));
+	CHECK(off_wrist_probe_is_due(&p, IDLE + OFF_WRIST_PROBE_MS));
 	/* Deep: none. */
 	p.state = OFF_WRIST_DEEP;
-	CHECK(!off_wrist_probe_due(&p, IDLE + OFF_WRIST_PROBE_MS));
+	CHECK(!off_wrist_probe_is_due(&p, IDLE + OFF_WRIST_PROBE_MS));
 	CHECK(off_wrist_probe_next_ms(&p, IDLE + OFF_WRIST_PROBE_MS) == UINT32_MAX);
 }
 
@@ -695,14 +695,14 @@ static void wake_worn(void)
 {
 	struct off_wrist wrist;
 	off_wrist_init(&wrist, 0);
-	CHECK(off_wrist_wake_worn(&wrist, "touch", 0));
-	CHECK(off_wrist_wake_worn(&wrist, "tilt", 0));
-	CHECK(off_wrist_wake_worn(&wrist, "key", 0));
-	CHECK(off_wrist_wake_worn(&wrist, "other", 0));
-	CHECK(!off_wrist_wake_worn(&wrist, "notification", 0));
-	CHECK(!off_wrist_wake_worn(&wrist, "alarm", 0));
-	CHECK(!off_wrist_wake_worn(&wrist, "pairing", 0));
-	CHECK(off_wrist_wake_worn(&wrist, "companion", 0));
+	CHECK(off_wrist_is_wake_worn(&wrist, "touch", 0));
+	CHECK(off_wrist_is_wake_worn(&wrist, "tilt", 0));
+	CHECK(off_wrist_is_wake_worn(&wrist, "key", 0));
+	CHECK(off_wrist_is_wake_worn(&wrist, "other", 0));
+	CHECK(!off_wrist_is_wake_worn(&wrist, "notification", 0));
+	CHECK(!off_wrist_is_wake_worn(&wrist, "alarm", 0));
+	CHECK(!off_wrist_is_wake_worn(&wrist, "pairing", 0));
+	CHECK(off_wrist_is_wake_worn(&wrist, "companion", 0));
 }
 
 /* A tilt is a movement: found off by the wear sensor it does not count,
@@ -718,31 +718,31 @@ static void tilt(void)
 	off_wrist_init(&wrist, 0);
 	off_wrist_hw(&wrist, 0, 1000);
 	CHECK(!off_wrist_is_hw_off(&wrist, OFF_WRIST_HW_MS + 999));
-	CHECK(off_wrist_wake_worn(&wrist, "tilt", OFF_WRIST_HW_MS + 999));
+	CHECK(off_wrist_is_wake_worn(&wrist, "tilt", OFF_WRIST_HW_MS + 999));
 	uint32_t off = 1000 + OFF_WRIST_HW_MS;
 	CHECK(asleep(&wrist, off) == OFF_WRIST_IDLE && off_wrist_is_hw_off(&wrist, off));
 	off_wrist_motion(&wrist, off + 10);
 	CHECK(wrist.state == OFF_WRIST_IDLE && wrist.still_since == 0);
-	CHECK(!off_wrist_wake_worn(&wrist, "tilt", off + 10));
-	CHECK(off_wrist_wake_worn(&wrist, "touch", off + 10));
-	CHECK(off_wrist_wake_worn(&wrist, "key", off + 10));
+	CHECK(!off_wrist_is_wake_worn(&wrist, "tilt", off + 10));
+	CHECK(off_wrist_is_wake_worn(&wrist, "touch", off + 10));
+	CHECK(off_wrist_is_wake_worn(&wrist, "key", off + 10));
 	/* Put on again, it counts. */
 	off_wrist_hw(&wrist, 1, off + 20);
-	CHECK(off_wrist_wake_worn(&wrist, "tilt", off + 30));
+	CHECK(off_wrist_is_wake_worn(&wrist, "tilt", off + 30));
 }
 
 /* Waiting for a probe's sample: one look at 200 ms, then each 100 ms to 400. */
 static void probe_wait(void)
 {
 	uint32_t t = 0xfffffff0u, wakes = 0;
-	for (uint32_t now = t; !off_wrist_probe_expired(t, now); wakes++)
+	for (uint32_t now = t; !off_wrist_probe_is_expired(t, now); wakes++)
 		now += off_wrist_probe_wait_ms(t, now);
 	CHECK(wakes == 3);
 	CHECK(off_wrist_probe_wait_ms(t, t) == OFF_WRIST_PROBE_FIRST_MS);
 	CHECK(off_wrist_probe_wait_ms(t, t + 50) == 150);
 	CHECK(off_wrist_probe_wait_ms(t, t + 200) == 100);
 	CHECK(off_wrist_probe_wait_ms(t, t + 350) == 50);
-	CHECK(!off_wrist_probe_expired(t, t + OFF_WRIST_PROBE_WAIT_MS - 1));
+	CHECK(!off_wrist_probe_is_expired(t, t + OFF_WRIST_PROBE_WAIT_MS - 1));
 	CHECK(off_wrist_probe_wait_ms(t, t + OFF_WRIST_PROBE_WAIT_MS) == 1);
 }
 

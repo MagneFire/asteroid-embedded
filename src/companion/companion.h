@@ -24,13 +24,13 @@ uint32_t companion_next_ms(void);
 /* How long until a long flash write may go, 0 when it may now. */
 uint32_t companion_store_wait_ms(void);
 /* No transfer under way, so the core may sleep deeply. */
-bool companion_resting(void);
+bool companion_is_resting(void);
 /* Before a reset: the mode and the zone go to the store without the
  * wait for a quiet link. */
 void companion_flush(void);
 void companion_status(say_fn say);
 /* The AP runs the watch: the normal mode. */
-bool companion_ap_normal(void);
+bool companion_is_ap_normal(void);
 /* The AP's normal or wristband mode entered from the console, for an AP
  * that cannot send it (on USB it cannot let the watch go to wristband). */
 bool companion_set_mode(const char *name);

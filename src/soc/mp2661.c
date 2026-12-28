@@ -49,7 +49,7 @@ int mp2661_zone(int t, int zone)
 	return MP2661_COLD;
 }
 
-bool mp2661_zone_due(int t, int last, int zone)
+bool mp2661_is_zone_due(int t, int last, int zone)
 {
 	int d = t - last;
 	return zone == MP2661_ZONE_NONE || d >= DUE_DELTA || d <= -DUE_DELTA ||

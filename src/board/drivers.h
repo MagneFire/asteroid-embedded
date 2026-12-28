@@ -11,7 +11,7 @@ bool board_power_off_chips(void);
 bool haptics_init(void);
 void haptics_play(const uint16_t *on_off_ms, unsigned count);
 void haptics_poll(void);
-bool haptics_busy(void);
+bool haptics_is_busy(void);
 /* A short pulse for a crown step. */
 void haptics_play_tick(void);
 void haptics_set_ticks(bool enabled);
@@ -24,7 +24,7 @@ void batt_init(void);
 void batt_poll(void);
 uint32_t batt_next_ms(void);
 uint32_t batt_percent(void);
-bool batt_charging(void);
+bool batt_is_charging(void);
 bool batt_has_cable(void);
 bool batt_is_on_usb(void);
 void batt_cable_irq_init(void);
@@ -56,7 +56,7 @@ void wear_poll(void);
 /* Called on each pass: off, the sensor stops, the hub's too, and
  * wear_poll is not. */
 void wear_set_enabled(bool enabled);
-bool wear_present(void);
+bool wear_is_present(void);
 int wear_on_wrist(void);
 uint32_t wear_next_ms(void);
 void wear_status(say_fn say);

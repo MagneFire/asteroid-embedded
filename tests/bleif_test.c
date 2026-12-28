@@ -91,12 +91,12 @@ int main(void)
 	CHECK(!bleif_patch_ack((const uint8_t *)"\x04\xdd\xf2\x01\x01", 0xdd, BLEIF_PATCH_DATA));
 	CHECK(!bleif_patch_ack((const uint8_t *)"\x04\xcc\xf2\x01\x00", 0xdd, BLEIF_PATCH_DATA));
 
-	CHECK(bleif_packet_ok((const uint8_t *)"\x04\x0e\x04\x01\x03\x0c\x00", 7));
-	CHECK(!bleif_packet_ok((const uint8_t *)"\x04\x0e\x04\x01\x03\x0c", 6));
-	CHECK(bleif_packet_ok((const uint8_t *)"\x02\x01\x20\x02\x00\xaa\xbb", 7));
-	CHECK(!bleif_packet_ok((const uint8_t *)"\x02\x01\x20\x03\x00\xaa\xbb", 7));
-	CHECK(!bleif_packet_ok((const uint8_t *)"\x01\x03\x0c\x00", 4) &&
-	      !bleif_packet_ok(NULL, 0));
+	CHECK(bleif_is_packet_ok((const uint8_t *)"\x04\x0e\x04\x01\x03\x0c\x00", 7));
+	CHECK(!bleif_is_packet_ok((const uint8_t *)"\x04\x0e\x04\x01\x03\x0c", 6));
+	CHECK(bleif_is_packet_ok((const uint8_t *)"\x02\x01\x20\x02\x00\xaa\xbb", 7));
+	CHECK(!bleif_is_packet_ok((const uint8_t *)"\x02\x01\x20\x03\x00\xaa\xbb", 7));
+	CHECK(!bleif_is_packet_ok((const uint8_t *)"\x01\x03\x0c\x00", 4) &&
+	      !bleif_is_packet_ok(NULL, 0));
 
 	/* Read Local Supported Features gets LE and no BR/EDR; nothing else
 	 * changes. */

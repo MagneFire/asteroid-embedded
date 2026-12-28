@@ -90,7 +90,7 @@ static void load_stopwatch(void)
 
 static void restore(void)
 {
-	if (restored || !rtc_valid())
+	if (restored || !rtc_is_valid())
 		return;
 	restored = true;
 	load_timer();
@@ -215,7 +215,7 @@ bool clockapps_tick(uint32_t now)
 	if (now - check_t >= 1000) {
 		check_t = now;
 		restore();
-		if (rtc_valid() && alarm_check(rtc_read()) && have_ui) {
+		if (rtc_is_valid() && alarm_check(rtc_read()) && have_ui) {
 			log_printf("alarm: ringing\n");
 			ringing = true;
 			ring_timer = false;
@@ -242,7 +242,7 @@ bool clockapps_tick(uint32_t now)
 	}
 	if (ringing) {
 		static const uint16_t ring[] = { 500, 500 };
-		if (have_haptics && !haptics_busy())
+		if (have_haptics && !haptics_is_busy())
 			haptics_play(ring, ARRAY_SIZE(ring));
 	} else if (have_ui && ring_t) {
 		ring_t = 0;
@@ -306,7 +306,7 @@ uint32_t clockapps_awake_next_ms(uint32_t now)
 	return next;
 }
 
-bool clockapps_ringing(void)
+bool clockapps_is_ringing(void)
 {
 	return ringing;
 }

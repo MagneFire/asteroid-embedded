@@ -38,7 +38,7 @@ static void bt_status_say(void)
 					      "failed to sync" };
 	struct bt_status s;
 	bt_host_status(&s);
-	console_say("bt: chip %s, host %s%s, %lu resets\n", bt_running() ? "up" : "off",
+	console_say("bt: chip %s, host %s%s, %lu resets\n", bt_is_running() ? "up" : "off",
 		    states[s.state], s.synced ? " (synced)" : "", s.resets);
 	if (s.connected) {
 		say_addr("peer ", s.peer, s.peer_type);

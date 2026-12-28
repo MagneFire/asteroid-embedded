@@ -33,7 +33,7 @@ uint32_t hub_steps(void)
 	return fake_steps;
 }
 
-bool hub_walking(void)
+bool hub_is_walking(void)
 {
 	return walking;
 }

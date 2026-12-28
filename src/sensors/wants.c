@@ -11,7 +11,7 @@ bool wants_is_on(const struct wants *w, enum sensor sensor)
 	return w->users[sensor] != 0;
 }
 
-bool wants_by(const struct wants *w, enum sensor s, enum sensor_user u)
+bool wants_has_user(const struct wants *w, enum sensor s, enum sensor_user u)
 {
 	return w->users[s] & 1u << u;
 }
@@ -54,12 +54,12 @@ void wants_lost(struct wants *w, uint8_t generation)
 	w->known = 0;
 }
 
-bool sensors_tilt_wanted(struct device_state state, bool while_awake)
+bool sensors_is_tilt_wanted(struct device_state state, bool while_awake)
 {
 	return (!state.awake || while_awake) && !state.lent;
 }
 
-bool wants_settled(const struct wants *w)
+bool wants_is_settled(const struct wants *w)
 {
 	for (unsigned i = 0; i < SENSOR_N; i++)
 		if (!as_wanted(w, i))

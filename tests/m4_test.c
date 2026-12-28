@@ -49,13 +49,13 @@ int main(void)
 
 	uint8_t good[8] = { 0xde, 0xc0, 0xce, 0x0a, 0, 0, 0, 0 },
 		bad[8] = { 0xde, 0xc0, 0xce, 0x0b, 0, 0, 0, 0 };
-	CHECK(m4_barker_ok(&m4_smelt, good));
-	CHECK(!m4_barker_ok(&m4_smelt, bad));
+	CHECK(m4_is_barker_ok(&m4_smelt, good));
+	CHECK(!m4_is_barker_ok(&m4_smelt, bad));
 	/* The older hub: firmware from the middle of the flash, a mark of
 	 * four bytes at its very end, so what is before them does not count. */
 	uint8_t tail[4] = { 0xde, 0xc0, 0xce, 0x0a };
 	CHECK(m4_minnow.start == 0x08040000 && m4_minnow.mark_addr == 0x0807fffc);
-	CHECK(m4_barker_ok(&m4_minnow, tail) && !m4_barker_ok(&m4_minnow, bad));
+	CHECK(m4_is_barker_ok(&m4_minnow, tail) && !m4_is_barker_ok(&m4_minnow, bad));
 	/* Its interrupts: gesture is bit 7 of the first byte, still and
 	 * motion bits 0 and 1 of the second. */
 	CHECK(m4_irq_enable(&m4_minnow, M4_WAKE_GESTURE) == 0x0380 &&
@@ -115,9 +115,9 @@ int main(void)
 
 	uint8_t magic[4] = { 0xef, 0xbe, 0xad, 0xde }, healthy[4] = { 0xff, 0xff, 0xff, 0xff },
 		zeros[4] = { 0 };
-	CHECK(m4_panicked(magic));
-	CHECK(!m4_panicked(healthy));
-	CHECK(!m4_panicked(zeros));
+	CHECK(m4_has_panicked(magic));
+	CHECK(!m4_has_panicked(healthy));
+	CHECK(!m4_has_panicked(zeros));
 
 	/* A read longer than the controller takes goes in pieces, each from
 	 * where the last ended; the pedometer block still goes in one. */

@@ -17,7 +17,7 @@ struct workout {
 };
 
 void workout_init(void);
-bool workout_running(void);
+bool workout_is_running(void);
 void workout_start(uint32_t rtc);
 void workout_stop(uint32_t rtc);
 /* A new heart rate reading while it runs. */

@@ -407,7 +407,7 @@ static void attention(unsigned pin)
 static bool stalled(void)
 {
 	return board->touch_pins.irq_edge && present && !muted && !recover_due && !round_busy &&
-	       !i2c_busy(BUS) && !gpio_get(GPIO_ATTN);
+	       !i2c_is_busy(BUS) && !gpio_get(GPIO_ATTN);
 }
 
 /* What a reset of the controller undoes. */

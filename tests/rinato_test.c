@@ -298,7 +298,7 @@ static void cpu_points(void)
 			uint32_t uv = cpu_opp_change_uv(o, to, &cpu_opps[0], CPU_UV_MAX),
 				 div = cpu_opp_change_div0(o, to);
 			CHECK(uv >= o->voltage_uv && uv >= to->voltage_uv && uv <= CPU_UV_MAX);
-			CHECK(cpu_opp_same_vco(o, to) || uv >= 1025000);
+			CHECK(cpu_opp_has_same_vco(o, to) || uv >= 1025000);
 			for (unsigned sh = 0; sh < 32; sh += 4)
 				CHECK((div >> sh & 0xf) >= (o->div0 >> sh & 0xf) &&
 				      (div >> sh & 0xf) >= (to->div0 >> sh & 0xf));
@@ -307,8 +307,8 @@ static void cpu_points(void)
 	const struct cpu_opp *a = cpu_opp_by_mhz(800), *b = cpu_opp_by_mhz(200),
 			     *c = cpu_opp_by_mhz(300);
 	CHECK(a->voltage_uv == 1075000 && b->voltage_uv == 850000 && a->div0 == 0x01730010);
-	CHECK(cpu_opp_same_vco(a, b) && cpu_opp_change_uv(a, b, a, 1100000) == 1100000);
-	CHECK(!cpu_opp_same_vco(b, c) && cpu_opp_change_uv(b, c, a, 1100000) == 1025000);
+	CHECK(cpu_opp_has_same_vco(a, b) && cpu_opp_change_uv(a, b, a, 1100000) == 1100000);
+	CHECK(!cpu_opp_has_same_vco(b, c) && cpu_opp_change_uv(b, c, a, 1100000) == 1025000);
 	CHECK(cpu_opp_uv(b, a, 1100000) == 950000 && cpu_opp_uv(b, a, 925000) == 925000);
 	CHECK(cpu_opp_uv(a, a, 1000000) == 1000000 && cpu_opp_uv(a, a, 1125000) == 1125000);
 	CHECK(cpu_opp_change_div0(b, c) == 0x01730010);

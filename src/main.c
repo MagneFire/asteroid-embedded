@@ -106,7 +106,7 @@ static void lag_pass(uint32_t now, bool woke)
 	lag_slow += pass[0] >= LAG_SLOW_US;
 	if (pass[0] > lag_worst[0])
 		memcpy(lag_worst, pass, sizeof pass);
-	if (now - lag_woke < LAG_WINDOW_MS && power_awake())
+	if (now - lag_woke < LAG_WINDOW_MS && power_is_awake())
 		return;
 	lag_open = false;
 	lag_say("wake pass", lag_wake);
@@ -150,7 +150,7 @@ void main(uint32_t machtype, const void *fdt)
 	log_printf("memory: %lu KiB\n", ram_kib);
 	if (board->bt.addr_chosen) {
 		uint32_t n = 0;
-		const char *a = fdt_valid(fdt) ?
+		const char *a = fdt_is_valid(fdt) ?
 					fdt_prop(fdt, "/chosen", "linux,bt-dev-address", &n) :
 					NULL;
 		bt_addr_from_tree(a, n);
@@ -167,7 +167,7 @@ void main(uint32_t machtype, const void *fdt)
 		log_puts("\n");
 	} else
 		log_printf("no fault record from the previous boot\n");
-	if (log_ring_lost())
+	if (log_is_ring_lost())
 		log_printf("no log from the previous boot: cold power-on, or another OS ran\n");
 
 	batt_init();
@@ -214,7 +214,7 @@ void main(uint32_t machtype, const void *fdt)
 				     .round = board->panel.round,
 				     .light_sensor = board->light,
 				     .burn_in = !board->panel.lcd,
-				     .profile = hub_measures_activity(),
+				     .profile = hub_has_activity(),
 				     .passive = have_heart_rate && hub_has_passive(),
 			     });
 	wear_init();
@@ -291,13 +291,13 @@ void main(uint32_t machtype, const void *fdt)
 		present_clock(now);
 		lag_mark(LAG_CLOCK);
 		lag_waited = 0;
-		if (have_display && power_awake()) {
+		if (have_display && power_is_awake()) {
 			frame_draw(now);
 			lag_waited = frame_waited_us();
 		}
 		lag_mark(LAG_FRAME);
 		lag_pass(now, change == POWER_WOKE);
-		bool awake = power_awake();
+		bool awake = power_is_awake();
 		stats_poll(now, awake);
 #if REBOOT_AFTER_MS > 0
 		if (now - t0 >= REBOOT_AFTER_MS) {
@@ -315,7 +315,7 @@ void main(uint32_t machtype, const void *fdt)
 		} else {
 			const char *why = "awake";
 			power_idle(awake ? 1000 : app_next_ms(&why), why,
-				   !awake && (app_probing() || app_is_key_down()));
+				   !awake && (app_is_probing() || app_is_key_down()));
 		}
 	}
 }

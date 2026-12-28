@@ -285,5 +285,5 @@ const struct hub_driver hub_lsm6ds3 = {
 	.heart_rate_set_enabled = pah8011_set_enabled,
 	.heart_rate = pah8011_rate,
 	.heart_contact = pah8011_contact,
-	.has_heart_rate = pah8011_present,
+	.has_heart_rate = pah8011_is_present,
 };

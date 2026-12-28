@@ -21,7 +21,7 @@ void clockapps_refresh(uint32_t now);
 void clockapps_on_sleep(void);
 uint32_t clockapps_next_ms(uint32_t now);
 uint32_t clockapps_awake_next_ms(uint32_t now);
-bool clockapps_ringing(void);
+bool clockapps_is_ringing(void);
 uint32_t clockapps_stopwatch_ms(uint32_t now);
 uint32_t clockapps_timer_ms(uint32_t now, uint32_t *set_ms);
 void clockapps_show_alarms(void);

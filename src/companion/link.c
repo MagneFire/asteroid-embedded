@@ -398,7 +398,7 @@ enum link_result link_sent(void)
 	return tx_result;
 }
 
-bool link_busy(void)
+bool link_is_busy(void)
 {
 	return ready && state != IDLE;
 }

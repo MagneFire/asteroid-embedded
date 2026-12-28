@@ -12,7 +12,7 @@
 #define FDT_END        9
 #define FDT_MAX_SIZE   0x100000
 
-bool fdt_valid(const void *fdt)
+bool fdt_is_valid(const void *fdt)
 {
 	if (!fdt || ((uintptr_t)fdt & 3))
 		return false;
@@ -31,7 +31,7 @@ static bool name_is(const char *name, const char *comp, size_t n)
 
 const void *fdt_prop(const void *fdt, const char *path, const char *name, uint32_t *len)
 {
-	if (!fdt_valid(fdt) || path[0] != '/')
+	if (!fdt_is_valid(fdt) || path[0] != '/')
 		return NULL;
 	const uint8_t *base = fdt;
 	uint32_t size = be32(base + 4);

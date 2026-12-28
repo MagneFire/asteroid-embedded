@@ -171,7 +171,7 @@ struct nanohub_log_record {
 
 /* The records' bytes, or -EINVAL if the event is not a chunk. */
 int nanohub_log_chunk(const struct nanohub_event *event, const uint8_t **records, bool *last);
-bool nanohub_log_erased(const struct nanohub_event *event);
+bool nanohub_is_log_erased(const struct nanohub_event *event);
 /* False for what is no record: the 16-byte tag the hub writes at each
  * start of band mode, or a record without a time. */
 bool nanohub_log_record(const uint8_t *data, struct nanohub_log_record *record);

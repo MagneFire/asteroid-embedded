@@ -132,7 +132,7 @@ bool sgx_draw_setup(void)
 {
 	if (current())
 		return true;
-	if (!sgx_running() || !(mem = sgx_memory()))
+	if (!sgx_is_running() || !(mem = sgx_memory()))
 		return false;
 	if (gen != sgx_generation())
 		forget();
@@ -248,7 +248,7 @@ const char *sgx_draw_failure(void)
 	return failure;
 }
 
-bool sgx_draw_refused(void)
+bool sgx_draw_is_refused(void)
 {
 	return refused;
 }
@@ -684,7 +684,7 @@ static uint32_t kick_frame(const struct sgx_frame *f, struct sgx_times *t)
 	if (!settle())
 		return 0;
 	refused = true;
-	if (!current() || stuck || !sgx_running()) {
+	if (!current() || stuck || !sgx_is_running()) {
 		snprintf(failure, sizeof failure, "no scene, or the GPU is off");
 		return 0;
 	}
@@ -732,7 +732,7 @@ bool sgx_draw_finish(uint32_t ticket, struct sgx_times *t)
 	return ticket == last_scene ? last_ok : ticket && (int32_t)(last_scene - ticket) > 0;
 }
 
-bool sgx_draw_busy(void)
+bool sgx_draw_is_busy(void)
 {
 	return busy;
 }

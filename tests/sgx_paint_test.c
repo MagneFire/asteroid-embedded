@@ -99,7 +99,7 @@ static uint8_t rows_format = 0x0d;
 static unsigned frames, halts, max_draws;
 static unsigned atlases_given;
 
-bool gpu_ready(void)
+bool gpu_is_ready(void)
 {
 	return running;
 }
@@ -111,7 +111,7 @@ void sgx_halt(void)
 	failed = true;
 }
 
-bool sgx_failed(void)
+bool sgx_has_failed(void)
 {
 	return failed;
 }
@@ -184,7 +184,7 @@ const char *sgx_draw_failure(void)
 	return refused ? "fake refusal" : "fake failure";
 }
 
-bool sgx_draw_refused(void)
+bool sgx_draw_is_refused(void)
 {
 	return refused;
 }
@@ -417,7 +417,7 @@ bool sgx_draw_finish(uint32_t ticket, struct sgx_times *t)
 	return true;
 }
 
-bool sgx_draw_busy(void)
+bool sgx_draw_is_busy(void)
 {
 	return kicked.busy;
 }
@@ -664,9 +664,9 @@ static void same(const char *name, void (*paint)(const struct api *, uint32_t *)
 	nreturned = 0;
 	paint(&gpu_api, mem.layer);
 	paint_finish();
-	left_rendering = sgx_draw_busy();
+	left_rendering = sgx_draw_is_busy();
 	paint_wait();
-	CHECKF(!sgx_draw_busy(), "%s: a scene still rendering after paint_wait", name);
+	CHECKF(!sgx_draw_is_busy(), "%s: a scene still rendering after paint_wait", name);
 	CHECKF(n == nreturned && !memcmp(soft_ret, returned, n),
 	       "%s: answers differ from the CPU's", name);
 	CHECKF(rows_format == 0x0d, "%s: rows format left at %02x", name, rows_format);
@@ -752,12 +752,12 @@ int main(void)
 	       logs);
 	running = true;
 	frame_ok = true;
-	CHECKF(frames_of("after a failure", full, false) == 0 && paint_gpu_lost(),
+	CHECKF(frames_of("after a failure", full, false) == 0 && paint_is_gpu_lost(),
 	       "the GPU after a failure");
 	reset_gpu();
 	generation++;
 	atlases_given = 0;
-	CHECKF(frames_of("after a restart", full, false) == 1 && !paint_gpu_lost(),
+	CHECKF(frames_of("after a restart", full, false) == 1 && !paint_is_gpu_lost(),
 	       "the GPU asked for again");
 
 	/* With overlap, the same pixels; the last scene of a repaint renders
@@ -797,7 +797,7 @@ int main(void)
 	logs[0] = 0;
 	unsigned h0 = halts;
 	same("failed at the wait", full, false);
-	CHECKF(halts == h0 + 1 && strstr(logs, "the CPU paints until") && paint_gpu_lost(),
+	CHECKF(halts == h0 + 1 && strstr(logs, "the CPU paints until") && paint_is_gpu_lost(),
 	       "a failure at the wait: %s", logs);
 	finish_ok = true;
 	reset_gpu();

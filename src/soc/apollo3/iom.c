@@ -280,7 +280,7 @@ int i2c_start(unsigned n, uint8_t addr, const uint8_t *w, unsigned wn, uint8_t *
 	return 0;
 }
 
-bool i2c_busy(unsigned n)
+bool i2c_is_busy(unsigned n)
 {
 	return n < BUSES && buses[n].done;
 }
@@ -433,7 +433,7 @@ int iom_queue_run(unsigned bus, unsigned dc_select)
 	return 0;
 }
 
-bool iom_spi_busy(unsigned n)
+bool iom_spi_is_busy(unsigned n)
 {
 	return n < BUSES && buses[n].dma && (queue_runs(n) || !idle(n));
 }

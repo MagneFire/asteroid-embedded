@@ -384,7 +384,7 @@ void uart_hold_rfr(unsigned uart, bool hold)
 	}
 }
 
-bool uart_cts(unsigned uart)
+bool uart_is_cts_active(unsigned uart)
 {
 	struct uart *u = get(uart);
 	return u && (readl(u->base + UART_DM_ISR) & BIT(6));
@@ -412,7 +412,7 @@ void uart_stats(unsigned uart, uint32_t *rx, uint32_t *tx, uint32_t *errors)
 	*errors = u->dropped + u->overruns;
 }
 
-bool uart_idle(unsigned uart)
+bool uart_is_idle(unsigned uart)
 {
 	struct uart *u = get(uart);
 	return !u || ((readl(u->base + UART_DM_SR) & (SR_TXEMT | SR_RXRDY)) == SR_TXEMT &&

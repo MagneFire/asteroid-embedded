@@ -382,12 +382,12 @@ void sgx_log_state(void)
 	}
 }
 
-bool sgx_running(void)
+bool sgx_is_running(void)
 {
 	return running;
 }
 
-bool sgx_failed(void)
+bool sgx_has_failed(void)
 {
 	return failed;
 }

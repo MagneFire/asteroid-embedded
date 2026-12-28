@@ -179,7 +179,7 @@ bool sgx_compose_set_enabled(bool enabled)
 
 bool sgx_compose_is_enabled(void)
 {
-	return wanted && !sgx_failed();
+	return wanted && !sgx_has_failed();
 }
 
 /* --- the frame on the GPU */
@@ -433,7 +433,7 @@ static bool end(void)
 	} else
 		ok = sgx_draw_frame(&f, &t);
 	if (!ok) {
-		if (sgx_draw_refused()) {
+		if (sgx_draw_is_refused()) {
 			tell(sgx_draw_failure());
 			return false;
 		}
@@ -518,7 +518,7 @@ static bool replay(void)
  * failed since. */
 bool gpu_init(void)
 {
-	wanted = !by_hand && !lost && !sgx_failed() && turn_on();
+	wanted = !by_hand && !lost && !sgx_has_failed() && turn_on();
 	return soft_init();
 }
 
@@ -535,14 +535,14 @@ void gpu_suspend(void)
 	soft_suspend();
 }
 
-bool gpu_reads_layers(void)
+bool gpu_can_read_layers(void)
 {
 	return true;
 }
 
-bool gpu_ready(void)
+bool gpu_is_ready(void)
 {
-	return wanted && sgx_running();
+	return wanted && sgx_is_running();
 }
 
 void *gpu_alloc(uint32_t size, uint32_t align)
@@ -553,7 +553,7 @@ void *gpu_alloc(uint32_t size, uint32_t align)
 void gpu_draw_begin(const struct gpu_target *t)
 {
 	sgx_compose_settle();
-	on_gpu = wanted && sgx_running();
+	on_gpu = wanted && sgx_is_running();
 	if (on_gpu) {
 		begin(t);
 	} else {
@@ -669,7 +669,7 @@ void gpu_draw_cpu_sync(void *buf, uint32_t bytes)
 {
 }
 
-bool gpu_draw_untouched(void)
+bool gpu_draw_is_untouched(void)
 {
 	return untouched;
 }

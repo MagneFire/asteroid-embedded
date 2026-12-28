@@ -48,7 +48,7 @@ struct tsl258x_cal {
 #define TSL258X_CAL_SIZE 20
 
 /* Whether the ID register names a TSL258x. */
-bool tsl258x_id_ok(uint8_t id);
+bool tsl258x_is_id_ok(uint8_t id);
 /* The calibration from the vendor's factory record: false and the
  * vendor's defaults for one that does not look right. */
 bool tsl258x_cal_read(struct tsl258x_cal *cal, const uint8_t rec[TSL258X_CAL_SIZE]);
@@ -95,7 +95,7 @@ bool light_tsl258x_reading(struct tsl258x_reading *reading);
 void tsl258x_share(bool on);
 /* Whether the chip took the last power change; if not, the next
  * tsl258x_share tries again. */
-bool tsl258x_settled(void);
+bool tsl258x_is_settled(void);
 /* The chip was put to sleep behind the driver: it starts over. */
 void tsl258x_lost(void);
 #endif

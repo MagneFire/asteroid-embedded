@@ -125,7 +125,7 @@ static uint8_t status2_read(uint32_t max_age_ms)
 	return status2;
 }
 
-bool max77836_present(void)
+bool max77836_is_present(void)
 {
 	return ready;
 }
@@ -145,7 +145,7 @@ bool max77836_init(void)
 	return true;
 }
 
-bool vbus_present(void)
+bool vbus_is_present(void)
 {
 	return !ready || !status_known || (status2_read(500) & MAX77836_STATUS2_VBVOLT);
 }

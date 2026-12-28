@@ -28,5 +28,5 @@ uint32_t max17048_full_max(const struct max17048_cell *cell, uint32_t soc01);
 /* Positive while discharging. */
 int32_t max17048_crate_ua(uint16_t crate, uint16_t mah);
 uint8_t max17048_rcomp(const struct max17048_cell *cell, bool charging, int degrees);
-bool max17048_sane(uint16_t version, uint16_t status, uint32_t voltage_mv);
+bool max17048_is_sane(uint16_t version, uint16_t status, uint32_t voltage_mv);
 #endif

@@ -107,7 +107,7 @@ void rtc_write(uint32_t secs)
 	setenv("ASTEROID_SIM_RTC", v, 1);
 }
 
-bool rtc_valid(void)
+bool rtc_is_valid(void)
 {
 	return true;
 }
@@ -135,7 +135,7 @@ static size_t typed_len;
 
 static void feed_console(void)
 {
-	while (typed_len && !console_busy()) {
+	while (typed_len && !console_is_busy()) {
 		char *nl = memchr(typed, '\n', typed_len);
 		if (!nl)
 			return;
@@ -190,7 +190,7 @@ static void pump(int ms)
 /* SDL has nothing to poll on, so the window is looked at every 8 ms. */
 void cpu_idle(bool deep)
 {
-	while (!woken && !sched_pending()) {
+	while (!woken && !sched_has_pending()) {
 		int64_t left = (int64_t)(deadline_us - now_us());
 		if (left <= 0)
 			break;

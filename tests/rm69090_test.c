@@ -249,7 +249,7 @@ static void finish(void)
 	}
 }
 
-bool iom_spi_busy(unsigned bus)
+bool iom_spi_is_busy(unsigned bus)
 {
 	if (started_count && polls_left && !--polls_left)
 		finish();

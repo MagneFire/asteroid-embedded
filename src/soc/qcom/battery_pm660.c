@@ -468,7 +468,7 @@ static void check_temp(bool valid)
 
 static void recharge(void)
 {
-	if (!set || !pm660_chg_done(status1) || reading.voltage_mv >= limits.recharge_mv)
+	if (!set || !pm660_chg_is_done(status1) || reading.voltage_mv >= limits.recharge_mv)
 		return;
 	log_printf("battery: %lu mV, charging again\n", reading.voltage_mv);
 	if (!put(CHGR_ENABLE_CMD, CHARGE_ENABLE, 0) ||
@@ -545,7 +545,7 @@ static void pm660_poll(void)
 	if (!ready)
 		return;
 	uint32_t now = time_ms();
-	bool c = vbus_present();
+	bool c = vbus_is_present();
 	bool changed = c != cable;
 	cable = c;
 	if (changed && polled)
@@ -566,7 +566,7 @@ static void pm660_poll(void)
 	status2 = pmic_read(CHGR_STATUS_2);
 	if (pmic_read(FG_MEM_INT_RT) & MEM_XCP)
 		mem_xcp_clear();
-	check_temp(fresh && charge_temp_plausible(g.decidegrees));
+	check_temp(fresh && charge_is_temp_plausible(g.decidegrees));
 	if (cable)
 		set_input();
 	apply(&limits);
@@ -700,7 +700,7 @@ static void pm660_init(void)
 	polled = false;
 	recovered = false;
 	recharge_set_mv = 0;
-	cable = cable_told = vbus_present();
+	cable = cable_told = vbus_is_present();
 	pm660_poll();
 	read_nom_cap();
 	gauge_mark("boot");
@@ -736,12 +736,12 @@ static uint32_t pm660_percent(void)
 
 static bool pm660_charging(void)
 {
-	return ready && pm660_chg_charging(pmic_read(CHGR_STATUS_1));
+	return ready && pm660_chg_is_charging(pmic_read(CHGR_STATUS_1));
 }
 
 static bool pm660_cable(void)
 {
-	return ready ? cable : vbus_present();
+	return ready ? cable : vbus_is_present();
 }
 
 static bool pm660_cable_irq(void)
@@ -869,7 +869,7 @@ const struct battery_driver battery_pm660 = {
 	.poll = pm660_poll,
 	.next_ms = pm660_next_ms,
 	.percent = pm660_percent,
-	.charging = pm660_charging,
+	.is_charging = pm660_charging,
 	.has_cable = pm660_cable,
 	.is_on_usb = pm660_cable,
 	.cable_irq_init = vbus_irq_init,

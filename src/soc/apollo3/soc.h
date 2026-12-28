@@ -167,7 +167,7 @@ void timer_wake_within(uint32_t ms);
  * transfers to a chip select of it, the bytes of each call one burst
  * with the select held through it; cont holds it after the call for
  * the next one. iom_spi_write_start hands a long write to DMA and returns:
- * iom_spi_busy says when it is done, and the buffer must stay until then. */
+ * iom_spi_is_busy says when it is done, and the buffer must stay until then. */
 int iom_spi_init(unsigned bus, uint32_t rate_hz, unsigned mode);
 int iom_spi_write(unsigned bus, unsigned chip_select, const void *data, unsigned len, bool cont);
 int iom_spi_read(unsigned bus, unsigned chip_select, void *buf, unsigned len, bool cont);
@@ -175,7 +175,7 @@ int iom_spi_read(unsigned bus, unsigned chip_select, void *buf, unsigned len, bo
 void iom_spi_set_hz(unsigned bus, uint32_t rate_hz, unsigned mode);
 int iom_spi_write_start(unsigned bus, unsigned chip_select, const void *data, unsigned len,
 			bool cont);
-bool iom_spi_busy(unsigned bus);
+bool iom_spi_is_busy(unsigned bus);
 int iom_spi_wait(unsigned bus);
 /* Writes that the IOM runs on its own: a command byte with the D/C line
  * low, then its data with it high. The D/C line is the select dc_select.
@@ -199,7 +199,7 @@ void ios_init(void (*fn)(uint32_t status));
 void ios_read(unsigned off, uint8_t *buf, unsigned len);
 void ios_stage(const uint8_t *direct, unsigned direct_len, const uint8_t *fifo, unsigned fifo_len);
 uint32_t ios_interrupts(void);
-bool ios_host_up(void);
+bool ios_is_host_up(void);
 
 /* Internal flash through the boot ROM's helpers, inside the store's
  * pages only. */
@@ -229,24 +229,24 @@ bool rtc_is_from_ap(void);
 void gpio_init(void);
 void gpio_swdck_irq(void (*fn)(unsigned gpio));
 /* The pad's edge latched, whether or not its interrupt is on. */
-bool gpio_irq_latched(unsigned gpio);
+bool gpio_is_irq_latched(unsigned gpio);
 /* The console over SWD (swdbox.c): input the application processor
  * left, and output for it to collect. */
 void swdbox_init(void);
 void swdbox_poll(void);
 /* The AP is reading the NOR. */
-bool swdbox_busy(void);
+bool swdbox_is_busy(void);
 /* The AP watches for faults until it powers off or lets the MCU run the
  * watch; after a fault, up to ms for the AP to read the core, true if
  * it did. */
-bool swdbox_ap_watching(void);
+bool swdbox_is_ap_watching(void);
 void swdbox_ap_gone(void);
 bool swdbox_fault_wait(uint32_t ms);
 /* The SWD clock wakes the core (swdwake.c), which then stays out of
  * deep sleep while the application processor talks and while debug is
  * on. */
 void swdwake_init(void);
-bool swd_wanted(void);
+bool swd_is_wanted(void);
 /* TurboSPOT (burst.c): the core at 96 MHz from burst_draw_begin, which
  * says whether it got it, to burst_draw_end, or to burst_leave without
  * a draw; the cache's counters around a draw when the console asks. */
@@ -262,7 +262,7 @@ void cache_command(const char *args, say_fn say);
 void fault_keep(const char *kind, uint32_t pc, uint32_t lr, uint32_t sp);
 void fault_keep_again(void);
 void fault_kept_load(void);
-bool fault_kept_any(void);
+bool fault_has_kept(void);
 bool fault_kept_line(char *buf, size_t size);
 void fault_kept_done(void);
 void fault_command(const char *args, void (*say)(const char *fmt, ...));

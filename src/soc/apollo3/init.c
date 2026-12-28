@@ -223,7 +223,7 @@ int regulator_disable(uint32_t regulator)
 	return -ENODEV;
 }
 
-bool vbus_present(void)
+bool vbus_is_present(void)
 {
 	return false;
 }

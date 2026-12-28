@@ -236,7 +236,7 @@ static int bus_read(uint32_t *w, unsigned n, unsigned max)
 	return got >= n && done ? 0 : -ETIMEDOUT;
 }
 
-bool bleif_link_pending(void)
+bool bleif_link_is_pending(void)
 {
 	return running && patched && (readl(BSTATUS) & BSTATUS_BLEIRQ);
 }
@@ -251,7 +251,7 @@ int bleif_link_write(const uint32_t *w, unsigned n)
 int bleif_link_read(uint32_t *w, unsigned max)
 {
 	uint32_t len = 0, seen = irq_count;
-	if (!bleif_link_pending())
+	if (!bleif_link_is_pending())
 		return 0;
 	if (bus_read(&len, 2, 1))
 		return -EIO;
@@ -612,12 +612,12 @@ void bt_stop(void)
 	hci_reset_parser();
 }
 
-bool bt_present(void)
+bool bt_is_present(void)
 {
 	return true;
 }
 
-bool bt_running(void)
+bool bt_is_running(void)
 {
 	return running;
 }
@@ -647,7 +647,7 @@ static bool is_packet_waiting(void)
 
 bool bt_can_power_collapse(void)
 {
-	return !running || (bleif_hci_idle() && !is_packet_waiting());
+	return !running || (bleif_hci_is_idle() && !is_packet_waiting());
 }
 
 /* The core sleeps on its own, and its IRQ wakes the MCU from deep sleep. */

@@ -1149,19 +1149,19 @@ void cpu_idle(bool deep)
 {
 	irq_mask_all();
 	if (!deep || !pwrmgr_ready || idle_limit < IDLE_CLUSTER) {
-		if (!sched_pending())
+		if (!sched_has_pending())
 			enter_wfi();
 		irq_unmask_all();
 		return;
 	}
-	if (sched_pending() || gic_spi_pending()) {
+	if (sched_has_pending() || gic_spi_pending()) {
 		irq_unmask_all();
 		return;
 	}
 	map_wake_interrupts();
 	clear_hw_events(false, false);
 	dsb();
-	if (sched_pending() || gic_spi_pending()) {
+	if (sched_has_pending() || gic_spi_pending()) {
 		irq_unmask_all();
 		return;
 	}

@@ -749,7 +749,7 @@ bool power_take_key_irq(uint32_t *edge_ms)
 	return pending;
 }
 
-bool bcmpmu_vbus_present(void)
+bool bcmpmu_is_vbus_present(void)
 {
 	return vbus_cached;
 }
@@ -773,9 +773,9 @@ bool bcmpmu_take_vbus_irq(void)
 	return pending;
 }
 
-bool vbus_present(void)
+bool vbus_is_present(void)
 {
-	return bcmpmu_vbus_present();
+	return bcmpmu_is_vbus_present();
 }
 
 void vbus_irq_init(void)
@@ -903,7 +903,7 @@ uint32_t rtc_read(void)
 	return rtc_sample(&secs) ? secs : 0;
 }
 
-bool rtc_valid(void)
+bool rtc_is_valid(void)
 {
 	uint32_t secs;
 	return rtc_sample(&secs);

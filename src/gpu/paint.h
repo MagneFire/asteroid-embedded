@@ -46,7 +46,7 @@ void paint_finish(void);
 
 /* On minnow only. paint_mode picks who paints (sgx_paint.c): the GPU,
  * the CPU (soft.c), or nobody, every call drawing nothing so that a
- * repaint costs only the UI's walk of its items; paint_gpu_lost says the
+ * repaint costs only the UI's walk of its items; paint_is_gpu_lost says the
  * GPU failed a scene and the CPU paints until paint_mode(PAINT_MODE_GPU).
  * paint_refused counts an item the UI kept for itself before asking, of
  * a PAINT_REFUSED_* kind. */
@@ -67,7 +67,7 @@ enum {
 
 void paint_mode(int mode);
 int paint_mode_now(void);
-bool paint_gpu_lost(void);
+bool paint_is_gpu_lost(void);
 void paint_null_set_enabled(bool enabled);
 bool paint_null_is_enabled(void);
 void paint_refused(uint32_t kind);

@@ -21,7 +21,7 @@
  * app over its own background (drawn by background at the app's
  * offset and alpha) and the overlay, which fades in and out over 300
  * ms, between gpu_draw_begin and gpu_draw_end; while the overlay
- * fades out, stack_overlay_frozen says to leave its layer as it is;
+ * fades out, stack_is_overlay_frozen says to leave its layer as it is;
  * stack_home snaps back to the watchface, closing any app;
  * stack_on_sleep does so keeping the app, which stack_wake closes once the
  * watch has slept APP_KEEP_MS. */
@@ -55,7 +55,7 @@ void stack_indicators_cpu(uint32_t *buf, uint32_t stride, int dx, int dy);
 /* The edges with an indicator on screen (left, right, top, bottom as
  * bits 0-3) and whether notifications are waiting. */
 unsigned stack_edges(void);
-bool stack_waiting(void);
+bool stack_is_waiting(void);
 unsigned stack_screen(void);
 /* What is on show: the open app, or else the screen. */
 unsigned stack_panel(void);
@@ -65,13 +65,13 @@ unsigned stack_page(unsigned *count, int *next);
 /* The strip of app pages, where the build has one, opening them with
  * open. */
 void stack_set_pages(void (*open)(int app));
-bool stack_moving(void);
-bool stack_app_still(void);
-bool stack_animating(uint32_t now_ms);
+bool stack_is_moving(void);
+bool stack_is_app_still(void);
+bool stack_is_animating(uint32_t now_ms);
 void stack_offset(int *x, int *y);
 float stack_dim(void);
 float stack_launcher(void);
-bool stack_overlay_frozen(void);
+bool stack_is_overlay_frozen(void);
 void stack_damage(unsigned panel, uint32_t x, uint32_t y, uint32_t w, uint32_t h);
 struct paint_bounds;
 unsigned stack_damage_known(unsigned panel, uint32_t x, uint32_t y, uint32_t w, uint32_t h,

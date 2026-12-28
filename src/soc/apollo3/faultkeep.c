@@ -169,7 +169,7 @@ void fault_kept_load(void)
 }
 
 /* Whether a boot before this one left a record not yet in the events. */
-bool fault_kept_any(void)
+bool fault_has_kept(void)
 {
 	return nkept != 0;
 }
@@ -222,7 +222,7 @@ void fault_command(const char *args, void (*say)(const char *fmt, ...))
 	for (const char *s = events_text(); *s;) {
 		const char *nl = strchr(s, '\n');
 		int len = nl ? (int)(nl - s) : (int)strlen(s);
-		if (events_fault(s)) {
+		if (events_is_fault(s)) {
 			say("events: %.*s\n", len, s);
 			n++;
 		}

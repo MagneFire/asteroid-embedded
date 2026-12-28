@@ -874,7 +874,7 @@ void display_start_lent(void)
 {
 }
 
-bool display_showing(void)
+bool display_is_showing(void)
 {
 	return powered && !panel_asleep;
 }

@@ -83,18 +83,18 @@ int main(void)
 {
 	/* Nothing kept on the first start. */
 	timer_init();
-	CHECK(!rtc_valid() && !strcmp(rtc_origin(), "not set"));
+	CHECK(!rtc_is_valid() && !strcmp(rtc_origin(), "not set"));
 
 	count = 7 * HZ + 100;
 	rtc_write(1700000000);
-	CHECK(rtc_valid() && rtc_read() == 1700000000 && !strcmp(rtc_origin(), "set"));
+	CHECK(rtc_is_valid() && rtc_read() == 1700000000 && !strcmp(rtc_origin(), "set"));
 	count += 10 * HZ;
 	CHECK(rtc_read() == 1700000010);
 
 	/* The counter ran on through the reset. */
 	count += 5 * HZ;
 	reset(true, BIT(4));
-	CHECK(rtc_valid() && !strcmp(rtc_origin(), "kept, counter"));
+	CHECK(rtc_is_valid() && !strcmp(rtc_origin(), "kept, counter"));
 	CHECK(rtc_read() == 1700000015);
 
 	/* An overflow counted before the reset, and one pending at it. */
@@ -115,7 +115,7 @@ int main(void)
 	uint32_t last = rtc_read();
 	count += 20 * HZ;
 	reset(false, BIT(4));
-	CHECK(rtc_valid() && !strcmp(rtc_origin(), "kept, last read") && rtc_read() == last);
+	CHECK(rtc_is_valid() && !strcmp(rtc_origin(), "kept, last read") && rtc_read() == last);
 
 	/* A counter that went back is not the one from before. */
 	count = 100 * HZ;
@@ -123,7 +123,7 @@ int main(void)
 	stcfg = 3;
 	count = 50 * HZ;
 	reset(true, BIT(5));
-	CHECK(rtc_valid() && rtc_read() == last);
+	CHECK(rtc_is_valid() && rtc_read() == last);
 
 	/* The AP's time is known as such across a warm reset, until any
 	 * other sets the clock; it is gone with the time at a power-on. */
@@ -132,20 +132,20 @@ int main(void)
 	CHECK(rtc_is_from_ap() && rtc_read() == 1750000000 &&
 	      !strcmp(rtc_origin(), "set by the AP"));
 	reset(true, BIT(4));
-	CHECK(rtc_valid() && rtc_is_from_ap());
+	CHECK(rtc_is_valid() && rtc_is_from_ap());
 	reset(false, BIT(4));
-	CHECK(rtc_valid() && rtc_is_from_ap());
+	CHECK(rtc_is_valid() && rtc_is_from_ap());
 	rtc_write(1760000000);
 	CHECK(!rtc_is_from_ap());
 	reset(true, BIT(4));
-	CHECK(rtc_valid() && !rtc_is_from_ap());
+	CHECK(rtc_is_valid() && !rtc_is_from_ap());
 	rtc_write_from_ap(1750000000);
 
 	/* Power-on and brown-out start without a time. */
 	reset(true, BIT(1));
-	CHECK(!rtc_valid() && !strcmp(rtc_origin(), "not set") && !rtc_is_from_ap());
+	CHECK(!rtc_is_valid() && !strcmp(rtc_origin(), "not set") && !rtc_is_from_ap());
 	reset(true, BIT(4));
-	CHECK(!rtc_valid());
+	CHECK(!rtc_is_valid());
 
 	/* The registers as a power-on leaves them are no time either,
 	 * whatever the status says, and neither is a base without its
@@ -153,11 +153,11 @@ int main(void)
 	rtc_write(1770000000);
 	memset(snvr, 0, sizeof snvr);
 	reset(true, BIT(4));
-	CHECK(!rtc_valid() && !rtc_read());
+	CHECK(!rtc_is_valid() && !rtc_read());
 	rtc_write(1770000000);
 	snvr[0] ^= 1;
 	reset(true, BIT(4));
-	CHECK(!rtc_valid());
+	CHECK(!rtc_is_valid());
 
 	/* What Reset watch and Reboot do: a read, then the software POI,
 	 * with the counter kept or not. */
@@ -165,11 +165,11 @@ int main(void)
 	count += 90 * HZ;
 	rtc_read();
 	reset(true, BIT(4));
-	CHECK(rtc_valid() && rtc_is_from_ap() && rtc_read() == 1780000090);
+	CHECK(rtc_is_valid() && rtc_is_from_ap() && rtc_read() == 1780000090);
 	count = 40 * HZ;
 	rtc_read();
 	reset(false, BIT(4));
-	CHECK(rtc_valid() && rtc_is_from_ap() && rtc_read() == 1780000130);
+	CHECK(rtc_is_valid() && rtc_is_from_ap() && rtc_read() == 1780000130);
 
 	if (!failures)
 		printf("apollo3_timer_test: ok\n");

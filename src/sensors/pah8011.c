@@ -205,7 +205,7 @@ void pah8011_init(void)
 	log_printf("hr: PAH8011, powered down\n");
 }
 
-bool pah8011_present(void)
+bool pah8011_is_present(void)
 {
 	return present;
 }

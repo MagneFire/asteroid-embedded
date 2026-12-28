@@ -349,7 +349,7 @@ int bt_store_clear(void)
 	return persist();
 }
 
-bool bt_store_bonded(void)
+bool bt_store_has_bond(void)
 {
 	return bonds.n_peer > 0;
 }

@@ -12,7 +12,7 @@ void console_cancel(void *ctx);
 void console_attach(void (*out)(const char *text, size_t len, void *ctx), size_t (*room)(void *ctx),
 		    void *ctx, bool echo);
 void console_detach(void);
-bool console_busy(void);
+bool console_is_busy(void);
 void console_poll(void);
 
 struct console_command {
@@ -41,16 +41,16 @@ void console_continue(bool (*fn)(void));
 /* From the command or fn: it has more to do at once, so the main loop
  * goes round again instead of sleeping until its next tick. */
 void console_hurry(void);
-bool console_hurried(void);
+bool console_is_hurried(void);
 /* What the terminal types goes to fn as it arrives instead of to the
  * line editor, until the command ends or ctrl-] cancels it. fn runs
  * where input arrives, in the USB stack: it may only store it. */
 void console_passthrough(void (*fn)(const char *buf, size_t len));
 /* ctrl-C or ctrl-] since the command started. */
-bool console_cancelled(void);
+bool console_is_cancelled(void);
 /* The command's output still goes somewhere: its shell or caller is
  * still there. */
-bool console_connected(void);
+bool console_is_connected(void);
 /* What the output takes now without waiting. */
 size_t console_room(void);
 void console_write(const char *text, size_t len);

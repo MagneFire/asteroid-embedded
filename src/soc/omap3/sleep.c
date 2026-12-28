@@ -45,7 +45,7 @@ bool cpu_idle_init(void)
 void cpu_idle(bool deep)
 {
 	__asm__ volatile("cpsid i" ::: "memory");
-	if (!sched_pending()) {
+	if (!sched_has_pending()) {
 		timer_idle_enter();
 		if (deep) {
 			writel(0, PM_PREPWSTST_MPU);

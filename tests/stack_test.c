@@ -204,12 +204,12 @@ static void test_swipes(void)
 	/* Right: the notifications. The press is cancelled on the face. */
 	touches[UI_PANEL_FACE] = 0;
 	drag(50, 200, 250, 200, 4);
-	CHECK(stack_screen() == UI_PANEL_LEFT && stack_moving());
+	CHECK(stack_screen() == UI_PANEL_LEFT && stack_is_moving());
 	CHECK(last_panel == UI_PANEL_FACE && last_kind == UI_TOUCH_UP);
 	settle();
 	int x, y;
 	stack_offset(&x, &y);
-	CHECK(!stack_moving() && x == W && y == 0 && screen_set == UI_PANEL_LEFT);
+	CHECK(!stack_is_moving() && x == W && y == 0 && screen_set == UI_PANEL_LEFT);
 	CHECK(stack_dim() > 0.0f && stack_launcher() == 0.0f);
 	/* Back with the opposite swipe. */
 	drag(350, 200, 150, 200, 4);
@@ -289,9 +289,9 @@ static void test_app(void)
 	stack_update(stub_ms);
 	stack_compose(background);
 	CHECK(app_x > 0 && app_x < W);
-	CHECK(stack_moving());
+	CHECK(stack_is_moving());
 	settle();
-	CHECK(!stack_moving());
+	CHECK(!stack_is_moving());
 	/* A drag off the edge is the app's. */
 	touches[UI_PANEL_APP] = 0;
 	drag(200, 200, 300, 200, 4);

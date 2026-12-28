@@ -152,7 +152,7 @@ void usb_port_detach(void);
 uint32_t gic_cpu_save(void);
 void gic_cpu_restore(uint32_t ppis);
 bool s2mps14_init(unsigned rev);
-bool s2mps14_present(void);
+bool s2mps14_is_present(void);
 bool s2mps14_read_cpu_supply(uint8_t *sel);
 int s2mps14_set_cpu_supply(uint8_t sel) __attribute__((warn_unused_result));
 void unused_init(void);
@@ -165,7 +165,7 @@ bool s2mps14_set_alarm(uint32_t in_s, uint32_t *now);
 uint32_t timer_left_ms(void);
 void timer_restart(uint64_t count);
 void timer_advance(uint32_t elapsed_ms);
-bool wdt_armed(void);
+bool wdt_is_armed(void);
 void wdt_guard(void);
 uint32_t wdt_guard_ms(void);
 /* Its reset stays masked until resume.S or wdt_unguard. */

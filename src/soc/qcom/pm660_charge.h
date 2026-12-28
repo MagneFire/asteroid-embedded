@@ -63,7 +63,7 @@ uint8_t pm660_fg_thr_code(uint16_t voltage_mv);
 uint16_t pm660_usb_icl_ma(const struct pm660_cell *cell, uint8_t apsd);
 
 /* BATTERY_CHARGER_STATUS_1. */
-bool pm660_chg_charging(uint8_t status1);
-bool pm660_chg_done(uint8_t status1);
+bool pm660_chg_is_charging(uint8_t status1);
+bool pm660_chg_is_done(uint8_t status1);
 const char *pm660_chg_state(uint8_t status1);
 #endif

@@ -160,11 +160,11 @@ static uint32_t blocked(bool sleep)
 		.isp = readl(PD_STATUS(0x3ca0u)),
 		.gate_fsys = readl(CMU_GATE_IP_FSYS),
 		.gate_peril = readl(CMU_GATE_IP_PERIL),
-		.uart_busy = !uart_idle(0),
+		.uart_busy = !uart_is_idle(0),
 	};
 	if (sleep) {
 		state.cable = batt_has_cable();
-		state.pmic = s2mps14_present();
+		state.pmic = s2mps14_is_present();
 		state.next_ms = timer_left_ms();
 	}
 	return idle_blocked(&state, sleep);
@@ -217,7 +217,7 @@ static bool aftr_enter(void)
 	uint32_t most = wdt_guard_ms() / 4 * 3;
 	if (timer_left_ms() > most)
 		timer_next(most);
-	bool armed = wdt_armed();
+	bool armed = wdt_is_armed();
 	uint64_t start = timer_count();
 	boot_stage(BOOT_STAGE("aftr"));
 	wdt_guard();
@@ -356,7 +356,7 @@ static bool sleep_enter(void)
 	emmc_power_off();
 	if (irq_waiting())
 		return false;
-	bool armed = wdt_armed();
+	bool armed = wdt_is_armed();
 	if (!cpu_clock_suspend() || !s2mps14_set_alarm(sleep_secs(next), &now)) {
 		s2mps14_set_alarm(0, NULL);
 		cpu_clock_resume();
@@ -390,7 +390,7 @@ static bool sleep_enter(void)
 void cpu_idle(bool deep)
 {
 	__asm__ volatile("cpsid i" ::: "memory");
-	if (!sched_pending()) {
+	if (!sched_has_pending()) {
 		bool done = false;
 		if (deep && limit >= IDLE_CLUSTER && !(blocked_by = blocked(true)))
 			done = sleep_enter();

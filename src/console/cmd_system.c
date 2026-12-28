@@ -36,7 +36,7 @@ static uint32_t log_pos, log_stop, log_t;
 static bool log_more(void)
 {
 	char buf[512];
-	if (!console_connected() || console_cancelled())
+	if (!console_is_connected() || console_is_cancelled())
 		return false;
 	size_t r = console_room();
 	if (!r)

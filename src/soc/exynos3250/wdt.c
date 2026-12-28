@@ -85,7 +85,7 @@ static void count_from(uint32_t counts)
 	writel(WTCON_COUNT | WTCON_RESET, WTCON);
 }
 
-bool wdt_armed(void)
+bool wdt_is_armed(void)
 {
 	return armed;
 }

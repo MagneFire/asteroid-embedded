@@ -518,7 +518,7 @@ int i2c_start(unsigned n, uint8_t addr, const uint8_t *w, unsigned wn, uint8_t *
 	return 0;
 }
 
-bool i2c_busy(unsigned n)
+bool i2c_is_busy(unsigned n)
 {
 	struct bus *b = bus(n);
 	return b && b->xfer.busy;
