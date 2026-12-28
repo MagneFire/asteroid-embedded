@@ -239,19 +239,30 @@ static int notify_value(uint16_t handle, const void *p, unsigned n)
 	return om ? ble_gatts_notify_custom(sub_conn, handle, om) : BLE_HS_ENOMEM;
 }
 
-void bt_gatt_subscribe(uint16_t conn, uint16_t attr, bool on)
+static void shot_abort(void)
+{
+	if (shot)
+		log_printf("bt: screenshot aborted at %lu of %lu bytes\n", shot_off, shot_len);
+	shot = NULL;
+}
+
+void bt_gatt_subscribe(uint16_t conn, uint16_t attr, bool enabled)
 {
 	sub_conn = conn;
 	if (attr == h_media)
-		sub_media = on;
+		sub_media = enabled;
 	if (attr == h_screenshot) {
-		sub_screenshot = on;
-		if (!on && shot) {
-			log_printf("bt: screenshot aborted at %lu of %lu bytes\n", shot_off,
-				   shot_len);
-			shot = NULL;
-		}
+		sub_screenshot = enabled;
+		if (!enabled)
+			shot_abort();
 	}
+}
+
+void bt_gatt_disconnected(void)
+{
+	sub_conn = BLE_HS_CONN_HANDLE_NONE;
+	sub_media = sub_screenshot = shot_request = shot_header = false;
+	shot_abort();
 }
 
 int bt_gatt_media_command(const uint8_t *v, unsigned n)

@@ -147,7 +147,38 @@ static void test_link(void)
 		bt_gatt_screenshot_send(jpeg, sizeof jpeg);
 		bt_gatt_poll();
 		CHECK(notified == (all ? 6 : 0) && !bt_gatt_is_screenshot_busy());
+		bt_gatt_disconnected();
 	}
+}
+
+static void test_disconnect(void)
+{
+	static const uint8_t jpeg[4000];
+	const struct ble_gap_sec_state secure = { .encrypted = 1, .authenticated = 1, .bonded = 1 };
+	struct ble_gatt_access_ctxt ctxt = { .op = BLE_GATT_ACCESS_OP_WRITE_CHR };
+	uint8_t command = 0;
+	connect_phone(secure);
+	bt_gatt_subscribe(CONN, h_media, true);
+	bt_gatt_subscribe(CONN, h_screenshot, true);
+	CHECK(access(CONN, 0, &ctxt, (void *)CHR_SCREENSHOT_REQ) == 0);
+	bt_gatt_screenshot_send(jpeg, sizeof jpeg);
+	bt_gatt_poll();
+	CHECK(bt_gatt_is_screenshot_busy());
+
+	linked = false;
+	bt_gatt_disconnected();
+	CHECK(!bt_gatt_is_screenshot_busy());
+
+	connect_phone(secure);
+	notified = 0;
+	CHECK(bt_gatt_media_command(&command, 1) != 0);
+	bt_gatt_screenshot_send(jpeg, sizeof jpeg);
+	CHECK(!bt_gatt_is_screenshot_busy());
+	bt_gatt_poll();
+	CHECK(notified == 0);
+	bt_gatt_subscribe(CONN, h_screenshot, true);
+	CHECK(!bt_gatt_take_screenshot_request());
+	bt_gatt_disconnected();
 }
 
 int main(void)
@@ -155,6 +186,7 @@ int main(void)
 	CHECK(bt_gatt_init() == 0);
 	test_flags();
 	test_link();
+	test_disconnect();
 	if (failures)
 		return 1;
 	puts("bt_gatt_test: ok");

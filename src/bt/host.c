@@ -253,6 +253,7 @@ static int gap_event(struct ble_gap_event *ev, void *arg)
 			events_note(what);
 		}
 		conn = BLE_HS_CONN_HANDLE_NONE;
+		bt_gatt_disconnected();
 		params_t = 0;
 		fast_for(BT_ADV_FAST_LOST_MS);
 		advertise();
@@ -501,6 +502,7 @@ void bt_host_stop(void)
 	adv_t = 0;
 	adv_wait = ADV_RETRY_MS;
 	params_restart();
+	bt_gatt_disconnected();
 	bt_transport_detach();
 }
 
