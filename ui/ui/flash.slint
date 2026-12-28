@@ -22,6 +22,11 @@ export component FlashlightScreen {
         duration: Build.mcu ? 0ms : 100ms;
         easing: ease-in;
     }
+    property <float> lit: self.on ? 1 : 0;
+    animate lit {
+        duration: Build.mcu ? 0ms : 150ms;
+        easing: ease-in;
+    }
     // Only a screen that is not round animates the corners: given its own easing on a round
     // screen, the radius falls behind the size and the disc turns into a rounded square.
     property <length> corner: self.on ? 0 : self.size / 2;
@@ -43,11 +48,7 @@ export component FlashlightScreen {
         width: root.size + root.stretch * Theme.extra-width;
         height: root.size + root.stretch * Theme.extra-height;
         border-radius: Face.round-screen ? root.size / 2 : root.corner;
-        background: root.on ? #ffffff : #44444466;
-        animate background {
-            duration: Build.mcu ? 0ms : 150ms;
-            easing: ease-in;
-        }
+        background: #ffffff.mix(#44444466, root.lit);
 
         Image {
             width: root.size * 0.7;
