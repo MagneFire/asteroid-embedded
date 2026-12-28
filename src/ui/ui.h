@@ -327,7 +327,7 @@ void ui_render(uint32_t *buf, uint32_t stride_px, int dx, int dy);
  * ui_line_over draws over it once the UI has (flatmesh_mcu.c provides
  * both); ui_mark_dirty has the next ui_draw draw that box again too.
  * ui_set_shift moves the always-on face by (dx, dy). ui_get_heap_peak is the
- * most of the heap the UI has used. */
+ * most of its ui_get_heap_size bytes of heap the UI has used. */
 bool ui_draw(uint32_t panel, bool whole);
 void ui_draw_begin(uint32_t x, uint32_t y, uint32_t w, uint32_t h);
 void ui_draw_line(uint32_t y, uint32_t x, uint32_t w, const uint16_t *rgb565);
@@ -337,6 +337,7 @@ void ui_line_over(uint32_t y, uint32_t x, uint32_t w, uint16_t *rgb565);
 void ui_mark_dirty(uint32_t x, uint32_t y, uint32_t w, uint32_t h);
 void ui_set_shift(int dx, int dy);
 uint32_t ui_get_heap_peak(void);
+uint32_t ui_get_heap_size(void);
 void ui_repaint(uint32_t panel, bool gpu);
 void ui_panic(const char *msg, size_t len) __attribute__((noreturn));
 #endif

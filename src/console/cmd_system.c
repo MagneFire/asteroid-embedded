@@ -4,6 +4,7 @@
 #include "board/drivers.h"
 #include "display/display.h"
 #include "storage/storage.h"
+#include "ui/ui.h"
 #include "console.h"
 #include "log.h"
 
@@ -20,6 +21,7 @@ static void cmd_status(const char *args)
 	console_say("battery %lu mV\n", batt_read_mv());
 	console_say("charger %s\n", batt_read_status());
 	console_say("rtc %lu\n", rtc_read());
+	console_say("ui heap %lu of %lu B\n", ui_get_heap_peak(), ui_get_heap_size());
 }
 
 static void log_out(const char *s, size_t n, void *ctx)

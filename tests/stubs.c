@@ -935,3 +935,13 @@ bool paint_overlap_is_enabled(void)
 __attribute__((weak)) void paint_wait(void)
 {
 }
+
+uint32_t ui_get_heap_peak(void)
+{
+	return 1000;
+}
+
+uint32_t ui_get_heap_size(void)
+{
+	return 4096;
+}

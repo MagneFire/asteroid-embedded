@@ -33,28 +33,17 @@ use core::fmt::Write;
 use core::panic::PanicInfo;
 use embedded_alloc::TlsfHeap;
 
-#[cfg(not(feature = "mcu"))]
-#[cfg_attr(not(test), global_allocator)]
-static HEAP: TlsfHeap = TlsfHeap::empty();
-
-#[cfg(not(feature = "mcu"))]
-pub(crate) unsafe fn heap_init(start: *mut u8, size: usize) {
-    unsafe { HEAP.init(start as usize, size) }
-}
-
 /// The heap, counting the bytes allocated from it and their peak.
-#[cfg(feature = "mcu")]
 struct Counted {
     heap: TlsfHeap,
+    size: core::cell::Cell<usize>,
     used: core::cell::Cell<usize>,
     peak: core::cell::Cell<usize>,
 }
 
 // The UI runs on one thread.
-#[cfg(feature = "mcu")]
 unsafe impl Sync for Counted {}
 
-#[cfg(feature = "mcu")]
 impl Counted {
     fn add(&self, n: usize) {
         self.used.set(self.used.get() + n);
@@ -62,7 +51,6 @@ impl Counted {
     }
 }
 
-#[cfg(feature = "mcu")]
 unsafe impl core::alloc::GlobalAlloc for Counted {
     unsafe fn alloc(&self, layout: core::alloc::Layout) -> *mut u8 {
         let p = unsafe { self.heap.alloc(layout) };
@@ -87,25 +75,29 @@ unsafe impl core::alloc::GlobalAlloc for Counted {
     }
 }
 
-#[cfg(feature = "mcu")]
 #[cfg_attr(not(test), global_allocator)]
 static HEAP: Counted = Counted {
     heap: TlsfHeap::empty(),
+    size: core::cell::Cell::new(0),
     used: core::cell::Cell::new(0),
     peak: core::cell::Cell::new(0),
 };
 
-#[cfg(feature = "mcu")]
 pub(crate) unsafe fn heap_init(start: *mut u8, size: usize) {
+    HEAP.size.set(size);
     unsafe { HEAP.heap.init(start as usize, size) }
 }
 
 /// The most bytes the UI has had allocated from its heap at once, not counting the allocator's
 /// own overhead.
-#[cfg(feature = "mcu")]
 #[unsafe(no_mangle)]
 pub extern "C" fn ui_get_heap_peak() -> u32 {
     HEAP.peak.get() as u32
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn ui_get_heap_size() -> u32 {
+    HEAP.size.get() as u32
 }
 
 struct IrqMask;
