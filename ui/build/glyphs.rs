@@ -136,6 +136,10 @@ pub fn write(out: &std::path::Path, faces: &[Face]) -> std::collections::BTreeSe
         rust.push_str("];\n");
         writeln!(rust, "static SIZES_{n}: [BitmapGlyphs; 1] = [BitmapGlyphs {{ pixel_size: {}, glyph_data: Slice::from_slice(&GLYPHS_{n}) }}];", face.px as i16).unwrap();
         // Sorted, as the list is: a code point's position is its glyph's.
+        let codes: Vec<u16> = chars
+            .iter()
+            .map(|&char| u16::try_from(char).unwrap())
+            .collect();
         let map = maps
             .iter()
             .position(|map| *map == chars)
@@ -143,8 +147,8 @@ pub fn write(out: &std::path::Path, faces: &[Face]) -> std::collections::BTreeSe
                 let map = maps.len();
                 writeln!(
                     rust,
-                    "static MAP_{map}: [char; {}] = {chars:?};",
-                    chars.len()
+                    "static MAP_{map}: [u16; {}] = {codes:?};",
+                    codes.len()
                 )
                 .unwrap();
                 maps.push(chars.clone());
@@ -153,7 +157,7 @@ pub fn write(out: &std::path::Path, faces: &[Face]) -> std::collections::BTreeSe
         if let Chars::Text = face.chars {
             match &text_chars {
                 None => {
-                    writeln!(rust, "pub static TEXT_CHARS: &[char] = &MAP_{map};").unwrap();
+                    writeln!(rust, "pub static TEXT_CHARS: &[u16] = &MAP_{map};").unwrap();
                     text_chars = Some(chars.clone());
                 }
                 Some(first) => assert_eq!(first, &chars, "{} lacks text characters", face.file),

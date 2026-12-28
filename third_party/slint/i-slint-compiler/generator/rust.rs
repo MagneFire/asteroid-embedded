@@ -6233,7 +6233,7 @@ fn generate_resources(doc: &Document) -> Vec<TokenStream> {
                             family_name: sp::Slice::from_slice(#family_name),
                             character_map: sp::Slice::from_slice({
                                 #link_section
-                                static CM : [char; #character_map_size] = [#(#character_map),*];
+                                static CM : [u16; #character_map_size] = [#(#character_map),*];
                                 &CM
                             }),
                             units_per_em: #units_per_em,

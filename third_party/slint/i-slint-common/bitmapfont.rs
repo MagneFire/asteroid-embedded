@@ -69,7 +69,7 @@ pub struct BitmapFont<S: Storage> {
     pub family_name: S::Slice<u8>,
     /// The code points that have a glyph, sorted.
     /// A code point's position in this slice is its index in the `glyph_data` of [`BitmapGlyphs`].
-    pub character_map: S::Slice<char>,
+    pub character_map: S::Slice<u16>,
     /// The font supplied size of the em square.
     pub units_per_em: f32,
     /// The font ascent in design metrics (typically positive)

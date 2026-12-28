@@ -389,6 +389,7 @@ fn embed_font(
     let coords_i16: Vec<i16> = normalized_coords.iter().map(|c| c.to_bits()).collect();
 
     let character_map: Vec<char> = character_coverage
+        .filter(|code_point| u16::try_from(*code_point).is_ok())
         .filter(|code_point| {
             core::iter::once(&font)
                 .chain(fallback_fonts.iter())
@@ -415,7 +416,7 @@ fn embed_font(
 
     BitmapFont {
         family_name: family_name.into_bytes(),
-        character_map,
+        character_map: character_map.iter().map(|code_point| *code_point as u16).collect(),
         units_per_em: metrics.units_per_em as f32,
         ascent: metrics.ascent,
         descent: metrics.descent,

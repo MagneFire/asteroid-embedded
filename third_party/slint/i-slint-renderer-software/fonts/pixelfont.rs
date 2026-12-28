@@ -68,7 +68,7 @@ impl<S: FontStorage> PixelFont<S> {
     }
 
     fn glyph_index(&self, ch: char) -> Option<usize> {
-        self.font.character_map.binary_search(&ch).ok()
+        self.font.character_map.binary_search(&u16::try_from(ch).ok()?).ok()
     }
 
     fn x_advance(&self, glyph_index: usize) -> TextLength {
