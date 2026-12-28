@@ -6,6 +6,7 @@
         .syntax unified
         .arm
 #include "start.inc"
+#include "soc/stacks.h"
 
         .section .vectors, "ax"
         .global _start
@@ -71,6 +72,12 @@ reset:
         ldr     r0, =__bss_start
         ldr     r1, =__bss_end
         mov     r2, #0
+1:      cmp     r0, r1
+        strlo   r2, [r0], #4
+        blo     1b
+        ldr     r0, =__stack_fiq_bottom
+        ldr     r1, =__stack_svc_top
+        ldr     r2, =STACK_FILL
 1:      cmp     r0, r1
         strlo   r2, [r0], #4
         blo     1b

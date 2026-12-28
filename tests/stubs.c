@@ -14,6 +14,7 @@
 #include "storage/storage.h"
 #include "ui/ui.h"
 #include "display/display.h"
+#include "soc/stacks.h"
 #include "gpu/draw.h"
 #include "console/console.h"
 #include "soc/gauge_max17050.h"
@@ -934,6 +935,15 @@ bool paint_overlap_is_enabled(void)
 
 __attribute__((weak)) void paint_wait(void)
 {
+}
+
+static uint32_t stub_stack[64];
+const struct stack_area stack_areas[] = { { "main", stub_stack, stub_stack + 64 } };
+const unsigned stack_area_count = 1;
+
+uint32_t stack_area_get_peak(const struct stack_area *area)
+{
+	return 64;
 }
 
 uint32_t ui_get_heap_peak(void)

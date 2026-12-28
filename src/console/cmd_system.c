@@ -4,6 +4,7 @@
 #include "board/drivers.h"
 #include "display/display.h"
 #include "storage/storage.h"
+#include "soc/stacks.h"
 #include "ui/ui.h"
 #include "console.h"
 #include "log.h"
@@ -21,6 +22,11 @@ static void cmd_status(const char *args)
 	console_say("battery %lu mV\n", batt_read_mv());
 	console_say("charger %s\n", batt_read_status());
 	console_say("rtc %lu\n", rtc_read());
+	for (unsigned i = 0; i < stack_area_count; i++) {
+		const struct stack_area *area = &stack_areas[i];
+		console_say("stack %s %lu of %lu B\n", area->name, stack_area_get_peak(area),
+			    (uint32_t)((uintptr_t)area->top - (uintptr_t)area->bottom));
+	}
 	console_say("ui heap %lu of %lu B\n", ui_get_heap_peak(), ui_get_heap_size());
 }
 

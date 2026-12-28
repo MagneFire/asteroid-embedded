@@ -7,6 +7,7 @@
         .thumb
         .cpu    cortex-m4
         .fpu    fpv4-sp-d16
+#include "soc/stacks.h"
 
         .section .vectors, "a"
         .global _start
@@ -56,6 +57,14 @@ reset:
         ldr     r0, =__bss_start
         ldr     r1, =__bss_end
         movs    r2, #0
+2:      cmp     r0, r1
+        itt     lo
+        strlo   r2, [r0], #4
+        blo     2b
+
+        ldr     r0, =__stack_bottom
+        ldr     r1, =__stack_top
+        ldr     r2, =STACK_FILL
 2:      cmp     r0, r1
         itt     lo
         strlo   r2, [r0], #4

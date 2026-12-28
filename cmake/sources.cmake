@@ -19,7 +19,7 @@ set(SRCS
 
 # The application processors: MMU, eMMC, USB, a frame buffer, and HCI over a UART.
 set(SRCS_ap
-  src/start.S src/soc/cache.S src/frame.c src/soc/mmu.c src/soc/exceptions.c
+  src/start.S src/soc/cache.S src/soc/stacks.c src/frame.c src/soc/mmu.c src/soc/exceptions.c
   src/soc/max17050.c src/soc/gauge_max17050.c
   src/sensors/hub_m4.c src/sensors/m4_proto.c src/input/mxt.c src/input/touch_mxt.c
   src/input/haptics_ldo.c
@@ -110,7 +110,7 @@ set(SRCS_exynos3250 ${SRCS_ap}
 # The OPPO Watch's Apollo3 Blue microcontroller: no USB, eMMC or frame buffer; the store is in its
 # flash and the console goes over SWD.
 set(SRCS_apollo3
-  src/soc/apollo3/start.S src/soc/apollo3/nvic.c src/soc/apollo3/fault.c src/soc/apollo3/init.c
+  src/soc/apollo3/start.S src/soc/stacks.c src/soc/apollo3/nvic.c src/soc/apollo3/fault.c src/soc/apollo3/init.c
   src/soc/apollo3/timer.c src/soc/apollo3/wdt.c src/soc/apollo3/gpio.c src/soc/apollo3/iom.c
   src/soc/apollo3/sleep.c src/soc/apollo3/reboot.c src/soc/apollo3/flash.c src/soc/apollo3/faultkeep.c src/soc/apollo3/adc.c
   src/soc/apollo3/detect.c src/board/touch_size.c src/soc/apollo3/swdbox.c src/soc/apollo3/swdwake.c src/soc/apollo3/burst.c

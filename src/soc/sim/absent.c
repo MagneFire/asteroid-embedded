@@ -6,6 +6,7 @@
 #include "screenshot/screenshot.h"
 #include "sim.h"
 #include "soc/gauge_max17050.h"
+#include "soc/stacks.h"
 
 const struct battery_driver battery_max17050;
 const struct gauge_driver gauge_max17050;
@@ -159,4 +160,13 @@ bool hci_link_is_attached(void)
 void hci_link_wakes(uint32_t *irqs, uint32_t *empty)
 {
 	*irqs = *empty = 0;
+}
+
+/* The simulator runs on the host's own stacks. */
+const struct stack_area stack_areas[1];
+const unsigned stack_area_count = 0;
+
+uint32_t stack_area_get_peak(const struct stack_area *area)
+{
+	return 0;
 }

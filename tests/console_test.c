@@ -128,6 +128,7 @@ int main(void)
 	CHECK(strstr(out, "build hosttest\n"));
 	CHECK(strstr(out, "battery 3900 mV\n"));
 	CHECK(strstr(out, "charger discharging\n"));
+	CHECK(strstr(out, "stack main 64 of 256 B\n"));
 	CHECK(strstr(out, "ui heap 1000 of 4096 B\n"));
 
 	CHECK(!strcmp(run("log 2"), "line two\nline three\n"));
