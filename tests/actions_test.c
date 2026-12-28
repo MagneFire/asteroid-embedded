@@ -7,6 +7,7 @@
 #include <stdarg.h>
 #include <time.h>
 #include "asteroid.h"
+#include "board/drivers.h"
 #include "ui/ui.h"
 #include "bt/bt.h"
 #include "power.h"

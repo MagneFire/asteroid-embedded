@@ -7,6 +7,7 @@
  * 20-byte notifications, paced by the free mbufs from bt_poll. */
 #include <string.h>
 #include "asteroid.h"
+#include "board/drivers.h"
 #include "sensors/hub.h"
 #include "host/ble_hs.h"
 #include "bt.h"

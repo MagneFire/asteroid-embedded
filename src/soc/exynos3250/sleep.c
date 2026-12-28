@@ -1,5 +1,6 @@
 /* Idle, and the deeper `idle core` (AFTR) and `idle cluster` (system sleep). */
 #include "asteroid.h"
+#include "board/drivers.h"
 #include "idle_block.h"
 #include "log.h"
 #include "sched.h"

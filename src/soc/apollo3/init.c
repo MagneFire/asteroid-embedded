@@ -2,6 +2,7 @@
  * on, interrupts, time and the pads. Without an MMU or a data cache in
  * front of SRAM there is no memory map to set up and no cache to keep. */
 #include "asteroid.h"
+#include "board/drivers.h"
 #include "soc/mmu.h"
 #include "companion/companion.h"
 #include "log.h"

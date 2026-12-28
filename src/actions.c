@@ -1,5 +1,6 @@
 /* What a UI action does to the settings, the clock and Bluetooth. */
 #include "asteroid.h"
+#include "board/drivers.h"
 #include "ui/ui.h"
 #include "bt/bt.h"
 #include "sensors/hub.h"

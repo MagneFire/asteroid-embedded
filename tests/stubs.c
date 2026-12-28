@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "asteroid.h"
+#include "board/drivers.h"
 #include "bt/bt.h"
 #include "stubs.h"
 #include "log.h"

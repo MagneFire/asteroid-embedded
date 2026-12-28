@@ -1,5 +1,6 @@
 /* The panel's level awake, for the always-on face and behind a peek. */
 #include "asteroid.h"
+#include "board/drivers.h"
 #include "display/display.h"
 #include "sensors/auto_brightness.h"
 #include "brightness.h"

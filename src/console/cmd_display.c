@@ -1,5 +1,6 @@
 #include <string.h>
 #include "asteroid.h"
+#include "board/drivers.h"
 #include "display/display.h"
 #include "sensors/hub.h"
 #include "power.h"

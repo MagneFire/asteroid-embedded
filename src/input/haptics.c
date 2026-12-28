@@ -1,6 +1,7 @@
 /* Vibration patterns: a pattern is a list of on/off durations, played
  * from the main loop on the watch's motor driver (board->motor). */
 #include "asteroid.h"
+#include "board/drivers.h"
 
 #define TICK_MS     20
 #define TICK_GAP_MS 60

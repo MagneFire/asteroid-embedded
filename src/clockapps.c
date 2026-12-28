@@ -7,6 +7,7 @@
  * timer just stops. */
 #include <string.h>
 #include "asteroid.h"
+#include "board/drivers.h"
 #include "app.h"
 #include "storage/storage.h"
 #include "alarm.h"

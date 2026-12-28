@@ -13,6 +13,7 @@
  * off's 374. */
 #include <string.h>
 #include "asteroid.h"
+#include "board/drivers.h"
 #include "hub.h"
 #include "mcu_swd.h"
 #include "display/display.h"

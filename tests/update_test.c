@@ -2,6 +2,7 @@
 #include <string.h>
 #include <mbedtls/sha1.h>
 #include "asteroid.h"
+#include "board/drivers.h"
 #include "check.h"
 #include "lib/bytes.h"
 #include "lib/crc32.h"

@@ -9,6 +9,7 @@
  * early by the time the reset took. */
 #include <string.h>
 #include "asteroid.h"
+#include "board/drivers.h"
 #include "sensors/afe4900.h"
 #include "sensors/ak09918.h"
 #include "sensors/compass.h"

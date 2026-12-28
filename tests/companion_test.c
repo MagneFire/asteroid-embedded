@@ -14,6 +14,7 @@
 #include "companion/companion.h"
 #include "companion/sensors.h"
 #include "board/board.h"
+#include "board/drivers.h"
 #include "sensors/ak09918.h"
 #include "sensors/lps22hh.h"
 #include "sensors/compass.h"

@@ -2,6 +2,7 @@
  * state that changed to the UI. */
 #include <string.h>
 #include "asteroid.h"
+#include "board/drivers.h"
 #include "app.h"
 #include "ui/ui.h"
 #include "ui/stack.h"

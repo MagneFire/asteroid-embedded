@@ -1,5 +1,6 @@
 #include <string.h>
 #include "asteroid.h"
+#include "board/drivers.h"
 #include "sched.h"
 #include "display/display.h"
 #include "input/mms128s.h"

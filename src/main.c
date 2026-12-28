@@ -3,6 +3,7 @@
 #include <stddef.h>
 #include <string.h>
 #include "asteroid.h"
+#include "board/drivers.h"
 #include "soc/mmu.h"
 #include "usb/usb.h"
 #include "display/display.h"
