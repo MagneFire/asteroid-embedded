@@ -70,6 +70,7 @@ pub fn write(out: &std::path::Path, faces: &[Face]) -> std::collections::BTreeSe
     );
     let mut fonts = Vec::new();
     let mut text_chars: Option<Vec<char>> = None;
+    let mut maps: Vec<Vec<char>> = Vec::new();
     for (n, face) in faces.iter().enumerate() {
         let data = std::fs::read(format!("fonts/{}", face.file)).unwrap();
         let font = FontRef::new(&data).unwrap();
@@ -135,11 +136,24 @@ pub fn write(out: &std::path::Path, faces: &[Face]) -> std::collections::BTreeSe
         rust.push_str("];\n");
         writeln!(rust, "static SIZES_{n}: [BitmapGlyphs; 1] = [BitmapGlyphs {{ pixel_size: {}, glyph_data: Slice::from_slice(&GLYPHS_{n}) }}];", face.px as i16).unwrap();
         // Sorted, as the list is: a code point's position is its glyph's.
-        writeln!(rust, "static MAP_{n}: [char; {}] = {chars:?};", chars.len()).unwrap();
+        let map = maps
+            .iter()
+            .position(|map| *map == chars)
+            .unwrap_or_else(|| {
+                let map = maps.len();
+                writeln!(
+                    rust,
+                    "static MAP_{map}: [char; {}] = {chars:?};",
+                    chars.len()
+                )
+                .unwrap();
+                maps.push(chars.clone());
+                map
+            });
         if let Chars::Text = face.chars {
             match &text_chars {
                 None => {
-                    writeln!(rust, "pub static TEXT_CHARS: &[char] = &MAP_{n};").unwrap();
+                    writeln!(rust, "pub static TEXT_CHARS: &[char] = &MAP_{map};").unwrap();
                     text_chars = Some(chars.clone());
                 }
                 Some(first) => assert_eq!(first, &chars, "{} lacks text characters", face.file),
@@ -148,7 +162,7 @@ pub fn write(out: &std::path::Path, faces: &[Face]) -> std::collections::BTreeSe
         let m = font.metrics(Size::unscaled(), &location);
         for family in std::iter::once(&face.family).chain(face.also) {
             fonts.push(format!(
-                "    BitmapFont {{ family_name: Slice::from_slice({family:?}.as_bytes()), character_map: Slice::from_slice(&MAP_{n}), \
+                "    BitmapFont {{ family_name: Slice::from_slice({family:?}.as_bytes()), character_map: Slice::from_slice(&MAP_{map}), \
                  units_per_em: {:?}, ascent: {:?}, descent: {:?}, x_height: {:?}, cap_height: {:?}, glyphs: Slice::from_slice(&SIZES_{n}), \
                  weight: {}, italic: false, sdf: true }},",
                 m.units_per_em as f32,
