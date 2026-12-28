@@ -109,7 +109,23 @@ if(UI_FEATURES)
 endif()
 corrosion_import_crate(MANIFEST_PATH ui/Cargo.toml CRATE_TYPES staticlib NO_STD LOCKED PROFILE ${UI_PROFILE}
                        ${features} ${UI_CARGO_FLAGS})
-set(UI_RUSTFLAGS -C target-cpu=${CPU} ${UI_CFG} ${UI_RUSTFLAGS})
+# Panics name their file: relative to the repository, the crate registry or Rust's own sources.
+if(DEFINED ENV{CARGO_HOME})
+  set(cargo_home $ENV{CARGO_HOME})
+else()
+  set(cargo_home $ENV{HOME}/.cargo)
+endif()
+cmake_path(GET Rust_CARGO_CACHED PARENT_PATH rust_bin)
+cmake_path(GET rust_bin PARENT_PATH rust_root)
+# The hash in a registry's directory name depends on the version of Cargo, and the directory only exists
+# after the first build. Rust uses the last prefix that matches.
+file(GLOB registries ${cargo_home}/registry/src/*)
+list(TRANSFORM registries REPLACE "(.+)" "--remap-path-prefix=\\1/=")
+set(UI_REMAP --remap-path-prefix=${CMAKE_SOURCE_DIR}/=
+             --remap-path-prefix=${cargo_home}/registry/src/=
+             ${registries}
+             --remap-path-prefix=${rust_root}/lib/rustlib/src/rust/=)
+set(UI_RUSTFLAGS -C target-cpu=${CPU} ${UI_CFG} ${UI_RUSTFLAGS} ${UI_REMAP})
 corrosion_add_target_rustflags(asteroid_ui ${UI_RUSTFLAGS})
 list(JOIN UI_RUSTFLAGS " " ui_rustflags)
 if(UI_ENV)
