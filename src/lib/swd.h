@@ -58,18 +58,20 @@ enum swd_error {
 
 int swd_read(const struct swd_link *link, uint32_t addr, uint32_t *val);
 int swd_write(const struct swd_link *link, uint32_t addr, uint32_t val);
-int swd_read_block(const struct swd_link *link, uint32_t addr, uint32_t *buf, uint32_t words);
+int swd_read_block(const struct swd_link *link, uint32_t addr, uint32_t *buf, uint32_t words)
+	__attribute__((warn_unused_result));
 
 int swd_halt(const struct swd_link *link);
 int swd_run(const struct swd_link *link);
 int swd_unmask(const struct swd_link *link);
 bool swd_halted(const struct swd_link *link);
 /* Turns debug on without halting the core. */
-int swd_debug_enable(const struct swd_link *link);
-int swd_reg_read(const struct swd_link *link, unsigned reg, uint32_t *val);
+int swd_debug_enable(const struct swd_link *link) __attribute__((warn_unused_result));
+int swd_reg_read(const struct swd_link *link, unsigned reg, uint32_t *val)
+	__attribute__((warn_unused_result));
 
 /* Halts the core for loading or flashing, with the watchdog and the interrupts off. */
-int swd_take(const struct swd_link *link);
+int swd_take(const struct swd_link *link) __attribute__((warn_unused_result));
 /* Leaves the core in a loop in SRAM with the interrupts off, for when it
  * must not run from flash and the debug session ends. */
 int swd_park(const struct swd_link *link);
@@ -89,10 +91,11 @@ const char *swd_ram_check(uint32_t base, uint32_t size);
 const char *swd_flash_check(uint32_t addr, uint32_t size);
 
 /* Loads an image linked at an SRAM address and starts it there. */
-int swd_ram_run(const struct swd_link *link, const uint8_t *img, uint32_t size, uint32_t base);
+int swd_ram_run(const struct swd_link *link, const uint8_t *img, uint32_t size, uint32_t base)
+	__attribute__((warn_unused_result));
 /* Erases, programs and reads back whole pages; progress returning false stops it. */
 int swd_flash(const struct swd_link *link, uint32_t addr, const uint8_t *img, uint32_t size,
-	      bool (*progress)(uint32_t done, uint32_t total));
+	      bool (*progress)(uint32_t done, uint32_t total)) __attribute__((warn_unused_result));
 
 enum swd_flash_phase {
 	SWD_FLASH_UNTOUCHED,
@@ -116,9 +119,9 @@ struct swd_flash {
 };
 
 int swd_flash_begin(struct swd_flash *flash, const struct swd_link *link, uint32_t addr,
-		    const uint8_t *img, uint32_t size);
-int swd_flash_step(struct swd_flash *flash);
-int swd_flash_finish(struct swd_flash *flash);
+		    const uint8_t *img, uint32_t size) __attribute__((warn_unused_result));
+int swd_flash_step(struct swd_flash *flash) __attribute__((warn_unused_result));
+int swd_flash_finish(struct swd_flash *flash) __attribute__((warn_unused_result));
 int swd_flash_abort(struct swd_flash *flash);
 uint32_t swd_flash_done(const struct swd_flash *flash);
 

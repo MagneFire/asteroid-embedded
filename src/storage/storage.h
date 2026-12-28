@@ -21,17 +21,18 @@ struct store_info {
 	struct store_seg segs[16];
 };
 
-int storage_mount(void);
-int storage_read_file(const char *part, const char *path, void *buf, uint32_t len);
+int storage_mount(void) __attribute__((warn_unused_result));
+int storage_read_file(const char *part, const char *path, void *buf, uint32_t len)
+	__attribute__((warn_unused_result));
 struct ext4 *storage_userdata(void);
 struct ext4 *storage_rootfs(void);
 const char *storage_rootfs_where(void);
 struct ext4 *storage_resolve(const char *path, const char **rest);
 
-int store_open(void);
+int store_open(void) __attribute__((warn_unused_result));
 const struct store_info *store_info(void);
-int store_read(uint32_t off, void *buf, uint32_t len);
-int store_write(uint32_t off, const void *buf, uint32_t len);
+int store_read(uint32_t off, void *buf, uint32_t len) __attribute__((warn_unused_result));
+int store_write(uint32_t off, const void *buf, uint32_t len) __attribute__((warn_unused_result));
 #ifndef STORE_FLASH_BASE
 static inline const uint8_t *store_map(uint32_t off)
 {

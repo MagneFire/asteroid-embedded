@@ -154,7 +154,7 @@ void gic_cpu_restore(uint32_t ppis);
 bool s2mps14_init(unsigned rev);
 bool s2mps14_present(void);
 bool s2mps14_read_cpu_supply(uint8_t *sel);
-int s2mps14_set_cpu_supply(uint8_t sel);
+int s2mps14_set_cpu_supply(uint8_t sel) __attribute__((warn_unused_result));
 void unused_init(void);
 void unused_command(const char *args, say_fn say);
 void unused_resume(void);

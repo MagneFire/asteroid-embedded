@@ -19,11 +19,14 @@ struct spi_nor {
 
 /* -ENODEV for an unknown chip, -EINVAL for one past 16 MiB, which needs
  * 4-byte addresses. */
-int spi_nor_probe(struct spi_nor *flash);
-int spi_nor_read(struct spi_nor *flash, uint32_t off, void *buf, uint32_t len);
+int spi_nor_probe(struct spi_nor *flash) __attribute__((warn_unused_result));
+int spi_nor_read(struct spi_nor *flash, uint32_t off, void *buf, uint32_t len)
+	__attribute__((warn_unused_result));
 /* Whole sectors only. */
-int spi_nor_erase(struct spi_nor *flash, uint32_t off, uint32_t len);
+int spi_nor_erase(struct spi_nor *flash, uint32_t off, uint32_t len)
+	__attribute__((warn_unused_result));
 /* Only into erased bytes. */
-int spi_nor_write(struct spi_nor *flash, uint32_t off, const void *buf, uint32_t len);
+int spi_nor_write(struct spi_nor *flash, uint32_t off, const void *buf, uint32_t len)
+	__attribute__((warn_unused_result));
 int spi_nor_power_down(struct spi_nor *flash);
 #endif

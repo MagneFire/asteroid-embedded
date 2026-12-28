@@ -23,9 +23,9 @@ void hci_reset_parser(void);
 void hci_set_handler(hci_packet_fn fn);
 void hci_poll(void);
 void hci_rx_byte(uint8_t byte);
-int hci_send(uint8_t type, const uint8_t *data, unsigned len);
+int hci_send(uint8_t type, const uint8_t *data, unsigned len) __attribute__((warn_unused_result));
 int hci_cmd(uint16_t opcode, const void *param, uint8_t plen, uint8_t *rsp, unsigned *rsp_len,
-	    uint32_t timeout_ms);
+	    uint32_t timeout_ms) __attribute__((warn_unused_result));
 void hci_stats(uint32_t *packets, uint32_t *errors);
 
 /* Packets without the H4 type byte, each whole: the link's poll hands
@@ -60,7 +60,7 @@ struct bt_info {
 
 /* Whether the watch has a chip of this driver to start. */
 bool bt_present(void);
-int bt_start(const uint8_t *bdaddr, struct bt_info *info);
+int bt_start(const uint8_t *bdaddr, struct bt_info *info) __attribute__((warn_unused_result));
 void bt_stop(void);
 bool bt_running(void);
 void bt_tx_activity(void);
@@ -119,7 +119,7 @@ struct bt_status {
 	struct bt_transport_stats transport;
 };
 
-int bt_host_start(void);
+int bt_host_start(void) __attribute__((warn_unused_result));
 void bt_host_stop(void);
 bool bt_host_running(void);
 void bt_host_status(struct bt_status *status);
@@ -164,12 +164,12 @@ struct bt_kv {
 };
 
 const char *bt_kv_name(void);
-int bt_addr_load(uint8_t addr[6]);
-int bt_addr_get(uint8_t addr[6]);
+int bt_addr_load(uint8_t addr[6]) __attribute__((warn_unused_result));
+int bt_addr_get(uint8_t addr[6]) __attribute__((warn_unused_result));
 /* The factory address as text from the bootloader's tree, for a board
  * with bt.addr_chosen; NULL for none. */
 void bt_addr_from_tree(const char *text, unsigned len);
-int bt_addr_save(const uint8_t addr[6]);
+int bt_addr_save(const uint8_t addr[6]) __attribute__((warn_unused_result));
 
 struct ble_npl_eventq;
 void bt_npl_set_wait(void (*fn)(void));
@@ -179,10 +179,10 @@ void bt_transport_attach(void);
 void bt_transport_detach(void);
 void bt_transport_get_stats(struct bt_transport_stats *stats);
 void bt_store_init(void);
-int bt_store_clear(void);
+int bt_store_clear(void) __attribute__((warn_unused_result));
 bool bt_store_bonded(void);
 bool bt_store_resolve(const uint8_t rpa[6], uint8_t *type, uint8_t addr[6]);
-int bt_gatt_init(void);
+int bt_gatt_init(void) __attribute__((warn_unused_result));
 void bt_gatt_battery_check(void);
 void bt_gatt_subscribe(uint16_t conn, uint16_t attr, bool on);
 void bt_gatt_poll(void);

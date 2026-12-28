@@ -16,8 +16,8 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 					     "/LONGFILENAME.TXT" };
 	for (unsigned i = 0; i < sizeof paths / sizeof *paths; i++)
 		if (!fat_lookup(&fs, paths[i], &f)) {
-			fat_read(&fs, &f, 0, buf, sizeof buf);
-			fat_read(&fs, &f, f.size / 2, buf, sizeof buf);
+			(void)fat_read(&fs, &f, 0, buf, sizeof buf);
+			(void)fat_read(&fs, &f, f.size / 2, buf, sizeof buf);
 		}
 	return 0;
 }

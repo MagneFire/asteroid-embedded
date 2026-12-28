@@ -40,15 +40,19 @@ struct squashfs {
 typedef void (*squashfs_dir_fn)(const char *name, unsigned len, uint32_t ino, unsigned type,
 				void *ctx);
 
-int squashfs_open_lba(struct squashfs *fs, const char *name, uint32_t first_lba, uint32_t sectors);
-int squashfs_lookup(struct squashfs *fs, const char *path, struct squashfs_inode *inode);
-int squashfs_lookup_nofollow(struct squashfs *fs, const char *path, struct squashfs_inode *inode);
-int squashfs_read(struct squashfs *fs, const struct squashfs_inode *inode, uint64_t off, void *buf,
-		  uint32_t len);
-int squashfs_read_file(struct squashfs *fs, const char *path, void *buf, uint32_t cap);
-int squashfs_readlink(struct squashfs *fs, const struct squashfs_inode *inode, char *buf,
-		      uint32_t cap);
-int squashfs_list(struct squashfs *fs, const struct squashfs_inode *dir, squashfs_dir_fn fn,
-		  void *ctx);
+int squashfs_open_lba(struct squashfs *volume, const char *name, uint32_t first_lba,
+		      uint32_t sectors) __attribute__((warn_unused_result));
+int squashfs_lookup(struct squashfs *volume, const char *path, struct squashfs_inode *inode)
+	__attribute__((warn_unused_result));
+int squashfs_lookup_nofollow(struct squashfs *volume, const char *path,
+			     struct squashfs_inode *inode);
+int squashfs_read(struct squashfs *volume, const struct squashfs_inode *inode, uint64_t off,
+		  void *buf, uint32_t len) __attribute__((warn_unused_result));
+int squashfs_read_file(struct squashfs *volume, const char *path, void *buf, uint32_t cap)
+	__attribute__((warn_unused_result));
+int squashfs_readlink(struct squashfs *volume, const struct squashfs_inode *inode, char *buf,
+		      uint32_t cap) __attribute__((warn_unused_result));
+int squashfs_list(struct squashfs *volume, const struct squashfs_inode *dir,
+		  squashfs_dir_fn callback, void *ctx);
 const char *squashfs_strerror(int err);
 #endif

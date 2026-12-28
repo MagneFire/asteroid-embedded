@@ -207,7 +207,8 @@ void gpio_set(unsigned gpio, unsigned value);
 uint32_t gpio_raw_config(unsigned gpio);
 /* -ENODEV when no device answers at the address, -EBUSY while a transfer
  * is running. */
-int i2c_init(unsigned bus, unsigned sda, unsigned scl, unsigned func, uint32_t bus_hz);
+int i2c_init(unsigned bus, unsigned sda, unsigned scl, unsigned func, uint32_t bus_hz)
+	__attribute__((warn_unused_result));
 int i2c_xfer(unsigned bus, uint8_t addr, const uint8_t *write_buf, unsigned write_len,
 	     uint8_t *read_buf, unsigned read_len);
 
@@ -227,7 +228,8 @@ typedef void (*i2c_done_fn)(int err, void *ctx);
  * cannot do, such as one longer than it takes, before using the bus. */
 #define I2C_REFUSED (-EINVAL)
 int i2c_start(unsigned bus, uint8_t addr, const uint8_t *write_buf, unsigned write_len,
-	      uint8_t *read_buf, unsigned read_len, i2c_done_fn done, void *ctx);
+	      uint8_t *read_buf, unsigned read_len, i2c_done_fn done, void *ctx)
+	__attribute__((warn_unused_result));
 bool i2c_busy(unsigned bus);
 /* How long a slave may hold the clock on a transfer this master has on
  * the bus before it is given up, beyond the usual 20 ms; 0 for none. */
@@ -249,9 +251,11 @@ void i2c_poll(unsigned bus);
  * nearest rate not above rate_hz; pins are mosi, miso, clk. Chip select is the
  * caller's pin. spi_xfer clocks len bytes full duplex: tx_buf NULL sends 0xff,
  * rx_buf NULL drops the input. */
-int spi_init(unsigned qup, const uint8_t pins[3], unsigned func, unsigned mode, uint32_t rate_hz);
+int spi_init(unsigned qup, const uint8_t pins[3], unsigned func, unsigned mode, uint32_t rate_hz)
+	__attribute__((warn_unused_result));
 int spi_xfer(unsigned qup, const uint8_t *tx_buf, uint8_t *rx_buf, unsigned len);
-int uart_init(unsigned uart, unsigned first_gpio, unsigned func, uint32_t baud, bool flow);
+int uart_init(unsigned uart, unsigned first_gpio, unsigned func, uint32_t baud, bool flow)
+	__attribute__((warn_unused_result));
 int uart_set_baud(unsigned uart, uint32_t baud);
 int uart_write(unsigned uart, const uint8_t *data, unsigned len);
 unsigned uart_read(unsigned uart, uint8_t *buf, unsigned len);
@@ -502,9 +506,11 @@ uint32_t epoch_from_civil(const struct civil *civil);
 const void *firmware_get(const char *name, uint32_t *size);
 /* Part of a file of that partition by its path: the bytes read, or
  * negative. */
-int firmware_read(const char *path, uint32_t off, void *buf, uint32_t len);
+int firmware_read(const char *path, uint32_t off, void *buf, uint32_t len)
+	__attribute__((warn_unused_result));
 /* The same from a file on another partition, NULL for the firmware's. */
-int firmware_read_from(const char *part, const char *path, uint32_t off, void *buf, uint32_t len);
+int firmware_read_from(const char *part, const char *path, uint32_t off, void *buf, uint32_t len)
+	__attribute__((warn_unused_result));
 
 extern const char build_id[];
 #endif

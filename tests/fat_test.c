@@ -499,7 +499,7 @@ static void test_boot(void)
 		struct fat_file f;
 		uint8_t buf[600];
 		if (!open_vol(&m) && !fat_lookup(&fs, "/a/b", &f))
-			fat_read(&fs, &f, rnd() % 1000, buf, sizeof buf);
+			CHECK(fat_read(&fs, &f, rnd() % 1000, buf, sizeof buf) <= (int)sizeof buf);
 	}
 	free(keep);
 }
@@ -530,7 +530,8 @@ static void test_fuzz(void)
 				snprintf(p, sizeof p, "%sFILE%d.BIN",
 					 i & 1 ? "/sub directory/" : "/", i);
 				if (!fat_lookup(&fs, p, &f))
-					fat_read(&fs, &f, 0, buf, sizeof buf);
+					CHECK(fat_read(&fs, &f, 0, buf, sizeof buf) <=
+					      (int)sizeof buf);
 			}
 		free(data);
 	}

@@ -203,15 +203,15 @@ bool ios_host_up(void);
 
 /* Internal flash through the boot ROM's helpers, inside the store's
  * pages only. */
-int flash_erase_page(uint32_t addr);
+int flash_erase_page(uint32_t addr) __attribute__((warn_unused_result));
 int flash_program(uint32_t addr, const uint32_t *words, uint32_t count);
 
 /* The size is 0 for an unknown chip. */
 void nor_init(void);
 uint32_t nor_size(void);
-int nor_read(uint32_t off, void *buf, uint32_t len);
-int nor_erase(uint32_t off, uint32_t len);
-int nor_write(uint32_t off, const void *buf, uint32_t len);
+int nor_read(uint32_t off, void *buf, uint32_t len) __attribute__((warn_unused_result));
+int nor_erase(uint32_t off, uint32_t len) __attribute__((warn_unused_result));
+int nor_write(uint32_t off, const void *buf, uint32_t len) __attribute__((warn_unused_result));
 
 /* The battery's voltage from the ADC, in mV, or 0 without a reading. */
 uint32_t adc_battery_mv(void);

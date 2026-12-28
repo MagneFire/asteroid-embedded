@@ -23,5 +23,6 @@ struct mdt_image {
 
 /* 0, or < 0 for headers that are not a relocatable image of 32-bit ELF
  * that fits in region_size. */
-int mdt_parse(const uint8_t *mdt, uint32_t len, uint32_t region_size, struct mdt_image *img);
+int mdt_parse(const uint8_t *mdt, uint32_t len, uint32_t region_size, struct mdt_image *img)
+	__attribute__((warn_unused_result));
 #endif

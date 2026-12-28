@@ -14,10 +14,10 @@ static void entry(const char *name, unsigned len, uint32_t ino, unsigned type, v
 static void visit(const struct squashfs_inode *in, unsigned depth)
 {
 	if ((in->mode & SQUASHFS_S_IFMT) == SQUASHFS_S_IFREG) {
-		squashfs_read(&fs, in, 0, buf, sizeof buf);
-		squashfs_read(&fs, in, in->size / 2, buf, sizeof buf);
+		(void)squashfs_read(&fs, in, 0, buf, sizeof buf);
+		(void)squashfs_read(&fs, in, in->size / 2, buf, sizeof buf);
 	} else if ((in->mode & SQUASHFS_S_IFMT) == SQUASHFS_S_IFLNK) {
-		squashfs_readlink(&fs, in, (char *)buf, sizeof buf);
+		(void)squashfs_readlink(&fs, in, (char *)buf, sizeof buf);
 	} else if ((in->mode & SQUASHFS_S_IFMT) == SQUASHFS_S_IFDIR && depth < 3) {
 		squashfs_list(&fs, in, entry, NULL);
 	}
@@ -36,6 +36,6 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 		if (!squashfs_lookup_nofollow(&fs, paths[i], &in))
 			visit(&in, 0);
 	}
-	squashfs_read_file(&fs, "/etc/os-release", buf, sizeof buf);
+	(void)squashfs_read_file(&fs, "/etc/os-release", buf, sizeof buf);
 	return 0;
 }

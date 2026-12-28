@@ -37,11 +37,11 @@ extern uint8_t emmc_bounce[EMMC_XFER_BLOCKS * EMMC_BLOCK];
 
 /* Powered and clocked at 400 kHz, ready for CMD0; what it finds out
  * about itself goes into card. */
-int emmc_host_init(struct emmc_info *card);
-int emmc_host_send(struct emmc_cmd *cmd);
+int emmc_host_init(struct emmc_info *card) __attribute__((warn_unused_result));
+int emmc_host_send(struct emmc_cmd *cmd) __attribute__((warn_unused_result));
 /* The card clock, as near below rate_hz as the host gets; what it is goes
  * into *actual. */
-int emmc_host_clock(uint32_t rate_hz, uint32_t *actual);
+int emmc_host_clock(uint32_t rate_hz, uint32_t *actual) __attribute__((warn_unused_result));
 /* The command line open drain, as cards want it until they have an
  * address. */
 void emmc_host_open_drain(bool on);

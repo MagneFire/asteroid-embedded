@@ -34,11 +34,13 @@ uint32_t smd_write_avail(const struct smd_chan *chan);
 /* Our side's state, with the signals that go with it. */
 void smd_set_state(struct smd_chan *chan, uint32_t state);
 /* 0, or -ENOMEM without room for the header and all of it. */
-int smd_packet_write(struct smd_chan *chan, const void *data, uint32_t len);
+int smd_packet_write(struct smd_chan *chan, const void *data, uint32_t len)
+	__attribute__((warn_unused_result));
 /* A whole packet's length when one is there, 0 if not yet, -EINVAL for one
  * longer than max (dropped), one that could never fit or a FIFO that
  * makes no sense. */
-int smd_packet_read(struct smd_chan *chan, void *buf, uint32_t max);
+int smd_packet_read(struct smd_chan *chan, void *buf, uint32_t max)
+	__attribute__((warn_unused_result));
 /* Whether the other side wants to be told about a read: it can ask not to. */
 bool smd_read_kick_wanted(const struct smd_chan *chan);
 /* Clears the other side's changed flags once they have been looked at. */

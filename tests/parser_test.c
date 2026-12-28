@@ -426,7 +426,7 @@ static void walk_fs(bool expect)
 		r = ext4_read(&fs, &in, 0, buf, n);
 		if (expect)
 			CHECK(r == (int)n && n > 20000);
-		ext4_read(&fs, &in, in.size / 2 + 1, buf, 1000);
+		CHECK(ext4_read(&fs, &in, in.size / 2 + 1, buf, 1000) <= 1000);
 	} else if (expect) {
 		CHECK(!"big.txt");
 	}
@@ -439,14 +439,14 @@ static void walk_fs(bool expect)
 	}
 	if (expect)
 		CHECK(entries >= 60);
-	ext4_lookup(&fs, "/dir/file-with-a-longer-name-42", &in);
-	ext4_lookup(&fs, "/nope/../etc//asteroid/./machine.conf", &in);
+	CHECK(ext4_lookup(&fs, "/dir/file-with-a-longer-name-42", &in) <= 0);
+	CHECK(ext4_lookup(&fs, "/nope/../etc//asteroid/./machine.conf", &in) <= 0);
 	for (uint32_t ino = 1; ino < 40; ino++)
 		if (!ext4_read_inode(&fs, ino, &in)) {
 			uint64_t pblk, count;
 			uint32_t flags;
-			ext4_map(&fs, &in, 0, &pblk, &count, &flags);
-			ext4_read(&fs, &in, 0, buf, 4096);
+			CHECK(ext4_map(&fs, &in, 0, &pblk, &count, &flags) <= 0);
+			CHECK(ext4_read(&fs, &in, 0, buf, 4096) <= 4096);
 		}
 }
 

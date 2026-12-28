@@ -28,8 +28,11 @@ struct fat {
 	uint8_t buf[FAT_BUF] __attribute__((aligned(64)));
 };
 
-int fat_open_lba(struct fat *fs, const char *name, uint32_t first_lba, uint32_t sectors);
-int fat_lookup(struct fat *fs, const char *path, struct fat_file *file);
-int fat_read(struct fat *fs, const struct fat_file *file, uint64_t off, void *buf, uint32_t len);
+int fat_open_lba(struct fat *volume, const char *name, uint32_t first_lba, uint32_t sectors)
+	__attribute__((warn_unused_result));
+int fat_lookup(struct fat *volume, const char *path, struct fat_file *file)
+	__attribute__((warn_unused_result));
+int fat_read(struct fat *volume, const struct fat_file *file, uint64_t off, void *buf, uint32_t len)
+	__attribute__((warn_unused_result));
 const char *fat_strerror(int err);
 #endif

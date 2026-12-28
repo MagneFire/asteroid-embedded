@@ -253,18 +253,19 @@ void rpm_unused_rails_off(void);
 void rpm_bus_votes(void);
 void dload_clear(void);
 int scm_wdog_debug_disable(void);
-int scm_restore_sec_cfg(uint32_t device, uint32_t bank);
-int scm_set_boot_addr(uint32_t phys, uint32_t cpus, bool warm);
-int scm_pas_init_image(uint32_t pas_id, uint32_t metadata_phys);
-int scm_pas_mem_setup(uint32_t pas_id, uint32_t start_phys, uint32_t size);
-int scm_pas_auth_and_reset(uint32_t pas_id);
-int scm_pas_shutdown(uint32_t pas_id);
+int scm_restore_sec_cfg(uint32_t device, uint32_t bank) __attribute__((warn_unused_result));
+int scm_set_boot_addr(uint32_t phys, uint32_t cpus, bool warm) __attribute__((warn_unused_result));
+int scm_pas_init_image(uint32_t pas_id, uint32_t metadata_phys) __attribute__((warn_unused_result));
+int scm_pas_mem_setup(uint32_t pas_id, uint32_t start_phys, uint32_t size)
+	__attribute__((warn_unused_result));
+int scm_pas_auth_and_reset(uint32_t pas_id) __attribute__((warn_unused_result));
+int scm_pas_shutdown(uint32_t pas_id) __attribute__((warn_unused_result));
 /* A loader call timed out: no more of them until a reboot. */
 bool scm_pas_stuck(void);
 /* The WCNSS bring-up, one console command at a time. */
 #define SOC_WCNSS 1
 void wcnss_command(const char *args, say_fn say);
-int wcnss_bt_start(void);
+int wcnss_bt_start(void) __attribute__((warn_unused_result));
 void wcnss_bt_stop(void);
 bool wcnss_bt_running(void);
 /* Running, or a start without Bluetooth still finishing. */

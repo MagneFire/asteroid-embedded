@@ -24,15 +24,15 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 	static const char *const paths[] = { "/", "/etc/os-release", "/usr/lib/../lib", "/a/b/c" };
 	for (unsigned i = 0; i < sizeof paths / sizeof *paths; i++)
 		if (!ext4_lookup(&fs, paths[i], &in)) {
-			ext4_read(&fs, &in, 0, buf, sizeof buf);
+			(void)ext4_read(&fs, &in, 0, buf, sizeof buf);
 			ext4_list(&fs, &in, entry, NULL);
 		}
 	for (uint32_t ino = 1; ino < 24; ino++)
 		if (!ext4_read_inode(&fs, ino, &in)) {
 			uint64_t pblk, count;
 			uint32_t flags;
-			ext4_map(&fs, &in, 0, &pblk, &count, &flags);
-			ext4_read(&fs, &in, in.size / 2, buf, sizeof buf);
+			(void)ext4_map(&fs, &in, 0, &pblk, &count, &flags);
+			(void)ext4_read(&fs, &in, in.size / 2, buf, sizeof buf);
 			ext4_list(&fs, &in, entry, NULL);
 		}
 	ext4_walk(&fs, 0, 1 << 20, true, segment, NULL);
