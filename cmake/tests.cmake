@@ -262,6 +262,7 @@ foreach(image update update-other)
     VERBATIM)
 endforeach()
 
+add_test(NAME ble COMMAND ${PYTHON} tests/ble_test.py WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 add_test(NAME boot COMMAND ${PYTHON} tests/boot_test.py ${B}/qcdt.img WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 
 # mke2fs from the same e2fsprogs as debugfs: Android's platform-tools have a mke2fs of their own.
