@@ -131,7 +131,7 @@ struct bt_params {
 	uint16_t itvl_min, itvl_max, latency, timeout;
 };
 
-void bt_host_params(const struct bt_params *params);
+void bt_host_set_params(const struct bt_params *params);
 void bt_host_get_params(struct bt_params *params);
 /* Off the wrist: advertising and the link at long intervals, and no
  * battery checks. */
@@ -147,7 +147,7 @@ struct bt_adv_input {
 
 struct bt_adv bt_adv_pick(const struct bt_adv_input *input);
 /* An interval in ms in place of the tiers, or 0 and 0 for the tiers. */
-void bt_host_adv(uint16_t min_ms, uint16_t max_ms);
+void bt_host_set_adv_interval(uint16_t min_ms, uint16_t max_ms);
 bool bt_host_is_connected(void);
 void bt_host_disconnect(void);
 /* The host had no key for the encryption the peer asked of this link. */

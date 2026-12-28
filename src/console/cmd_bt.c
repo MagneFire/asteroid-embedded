@@ -75,7 +75,7 @@ static void cmd_bt(const char *args)
 		uint32_t v[4];
 		if (!strcmp(args, "off")) {
 			memset(&p, 0, sizeof p);
-			bt_host_params(&p);
+			bt_host_set_params(&p);
 		} else if (*args) {
 			bool ok = true;
 			for (unsigned i = 0; i < 4 && ok; i++)
@@ -92,7 +92,7 @@ static void cmd_bt(const char *args)
 			}
 			p = (struct bt_params){ (uint16_t)v[0], (uint16_t)v[1], (uint16_t)v[2],
 						(uint16_t)v[3] };
-			bt_host_params(&p);
+			bt_host_set_params(&p);
 		}
 		bt_host_get_params(&p);
 		if (p.itvl_max)
@@ -107,7 +107,7 @@ static void cmd_bt(const char *args)
 		uint32_t lo, hi;
 		struct bt_status s;
 		if (!strcmp(args, "auto")) {
-			bt_host_adv(0, 0);
+			bt_host_set_adv_interval(0, 0);
 		} else if (*args) {
 			if (!console_parse_num(&args, 10, &lo) ||
 			    !console_parse_num(&args, 10, &hi) || *console_skip_spaces(args) ||
@@ -116,7 +116,7 @@ static void cmd_bt(const char *args)
 					"usage: bt adv [auto | <min_ms> <max_ms>], 20-10240 ms\n");
 				return;
 			}
-			bt_host_adv((uint16_t)lo, (uint16_t)hi);
+			bt_host_set_adv_interval((uint16_t)lo, (uint16_t)hi);
 		}
 		bt_host_get_status(&s);
 		bt_adv_say(&s);

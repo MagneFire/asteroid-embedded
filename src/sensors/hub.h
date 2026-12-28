@@ -41,10 +41,10 @@ void hub_power_off(void);
 unsigned hub_take_heart_log(uint32_t *times, uint8_t *bpm, unsigned max)
 	__attribute__((warn_unused_result));
 void hub_workout(bool running, uint32_t seconds, uint32_t distance_m, uint32_t kcal);
-int hub_mode(unsigned code);
+int hub_set_mode(unsigned code);
 unsigned hub_take_passive(uint32_t *times, uint8_t *bpm, unsigned max)
 	__attribute__((warn_unused_result));
-void hub_profile(const struct hub_profile *profile);
+void hub_set_profile(const struct hub_profile *profile);
 bool hub_has_heart_rate(void);
 uint32_t hub_get_heart_rate(uint8_t *status, unsigned *readings);
 bool hub_take_tilt(void) __attribute__((warn_unused_result));

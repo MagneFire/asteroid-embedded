@@ -1096,7 +1096,7 @@ static void nanohub_workout(bool running, uint32_t seconds, uint32_t distance_m,
 	workout_t = now;
 }
 
-static int nanohub_mode(unsigned code)
+static int nanohub_set_mode(unsigned code)
 {
 	if (!started || (code != MODE_BAND && code != MODE_AMBIENT && code != MODE_NORMAL))
 		return -EINVAL;
@@ -1221,7 +1221,7 @@ const struct hub_driver hub_nanohub = {
 	.show_timepiece = nanohub_timepiece,
 	.workout = nanohub_workout,
 	.take_heart_log = nanohub_heart_log,
-	.mode = nanohub_mode,
+	.set_mode = nanohub_set_mode,
 	.compass_set_enabled = nanohub_compass_set_enabled,
 	.get_heading = nanohub_heading,
 };

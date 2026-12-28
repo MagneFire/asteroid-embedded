@@ -105,7 +105,7 @@ struct hub_driver {
 	/* See hub_get_late_steps. */
 	uint32_t (*get_late_steps)(void);
 	bool (*get_activity)(uint32_t counts[2]);
-	void (*profile)(const struct hub_profile *profile);
+	void (*set_profile)(const struct hub_profile *profile);
 	void (*heart_rate_set_enabled)(bool enabled);
 	bool (*has_heart_rate)(void);
 	void (*passive_set_enabled)(bool enabled);
@@ -157,7 +157,7 @@ struct hub_driver {
 	 * first; how many it gave. */
 	unsigned (*take_heart_log)(uint32_t *times, uint8_t *bpm, unsigned max);
 	/* One of the hub's display modes, for the console; < 0 if refused. */
-	int (*mode)(unsigned code);
+	int (*set_mode)(unsigned code);
 	/* A magnetometer for the Compass app: see hub_compass_set_enabled. */
 	void (*compass_set_enabled)(bool enabled);
 	int (*get_heading)(float *degrees);

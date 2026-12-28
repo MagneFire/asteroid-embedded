@@ -93,9 +93,9 @@ bool hub_get_activity(uint32_t activity[2])
 	return true;
 }
 
-void hub_profile(const struct hub_profile *p)
+void hub_set_profile(const struct hub_profile *new_profile)
 {
-	profile = *p;
+	profile = *new_profile;
 }
 
 int setting_get(enum setting s)

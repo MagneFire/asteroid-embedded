@@ -482,11 +482,11 @@ static uint32_t m4_heart_rate(uint8_t *status, unsigned *readings)
 	return heart_wanted ? heart_bpm : HUB_NONE;
 }
 
-static void m4_profile(const struct hub_profile *p)
+static void m4_set_profile(const struct hub_profile *wanted)
 {
-	if (p->age != profile.age || p->male != profile.male || p->height_cm != profile.height_cm ||
-	    p->weight_kg != profile.weight_kg) {
-		profile = *p;
+	if (wanted->age != profile.age || wanted->male != profile.male ||
+	    wanted->height_cm != profile.height_cm || wanted->weight_kg != profile.weight_kg) {
+		profile = *wanted;
 		profile_set = false;
 	}
 	write_profile(time_ms());
@@ -760,7 +760,7 @@ const struct hub_driver hub_m4 = {
 	.set_time = set_time,
 	.get_steps = m4_steps,
 	.get_activity = m4_activity,
-	.profile = m4_profile,
+	.set_profile = m4_set_profile,
 	.heart_rate_set_enabled = m4_heart_rate_set_enabled,
 	.get_heart_rate = m4_heart_rate,
 	.passive_set_enabled = m4_passive_set_enabled,

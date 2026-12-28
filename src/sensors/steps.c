@@ -149,7 +149,7 @@ bool steps_poll(void)
 	uint32_t count = hub_get_steps(), day = rtc_read() / SECS_PER_DAY,
 		 today = steps_get_today(), measured[2];
 	struct activity before = steps_get_activity_today();
-	hub_profile(&(struct hub_profile){
+	hub_set_profile(&(struct hub_profile){
 		(uint8_t)setting_get(SETTING_AGE), (uint8_t)setting_get(SETTING_HEIGHT),
 		(uint8_t)setting_get(SETTING_WEIGHT), setting_get(SETTING_MALE) });
 	if (hub_get_activity(measured)) {

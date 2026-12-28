@@ -305,10 +305,10 @@ unsigned hub_take_passive(uint32_t *times, uint8_t *bpm, unsigned max)
 	return HUB(take_passive) ? board->hub->take_passive(times, bpm, max) : 0;
 }
 
-void hub_profile(const struct hub_profile *p)
+void hub_set_profile(const struct hub_profile *profile)
 {
-	if (HUB(profile))
-		board->hub->profile(p);
+	if (HUB(set_profile))
+		board->hub->set_profile(profile);
 }
 
 bool hub_has_heart_rate(void)
@@ -545,9 +545,9 @@ void hub_power_off(void)
 		board->hub->power_off();
 }
 
-int hub_mode(unsigned code)
+int hub_set_mode(unsigned code)
 {
-	return HUB(mode) ? board->hub->mode(code) : -ENODEV;
+	return HUB(set_mode) ? board->hub->set_mode(code) : -ENODEV;
 }
 
 void hub_status(say_fn say)

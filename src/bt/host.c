@@ -121,9 +121,9 @@ static int mtu_done(uint16_t c, const struct ble_gatt_error *error, uint16_t m, 
 	return 0;
 }
 
-void bt_host_params(const struct bt_params *p)
+void bt_host_set_params(const struct bt_params *new_params)
 {
-	params = *p;
+	params = *new_params;
 	params_restart();
 	if (host_on && conn != BLE_HS_CONN_HANDLE_NONE)
 		request_params(conn);
@@ -577,7 +577,7 @@ void bt_host_set_awake(bool on)
 	adv_repick();
 }
 
-void bt_host_adv(uint16_t min_ms, uint16_t max_ms)
+void bt_host_set_adv_interval(uint16_t min_ms, uint16_t max_ms)
 {
 	fixed_min = BT_ADV_MS(min_ms);
 	fixed_max = BT_ADV_MS(max_ms);

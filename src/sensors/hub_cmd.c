@@ -54,7 +54,7 @@ static void cmd_hub(const char *args)
 		uint32_t code = 0;
 		console_parse_num(&args, 10, &code);
 		console_say("hub: mode %lu: %s\n", code,
-			    hub_mode(code) ? "refused (1 band, 2 ambient, 3 normal)" : "sent");
+			    hub_set_mode(code) ? "refused (1 band, 2 ambient, 3 normal)" : "sent");
 		return;
 	}
 	if (console_parse_word(&args, "turnaround")) {

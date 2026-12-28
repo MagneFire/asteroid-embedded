@@ -430,7 +430,7 @@ void hub_status(say_fn say)
 {
 }
 
-int hub_mode(unsigned code)
+int hub_set_mode(unsigned code)
 {
 	return -1;
 }
@@ -561,9 +561,9 @@ void media_write(uint16_t chr, const uint8_t *p, unsigned n)
 {
 }
 
-void bt_host_params(const struct bt_params *p)
+void bt_host_set_params(const struct bt_params *params)
 {
-	(void)p;
+	(void)params;
 }
 
 void bt_host_get_params(struct bt_params *p)
@@ -571,7 +571,7 @@ void bt_host_get_params(struct bt_params *p)
 	memset(p, 0, sizeof *p);
 }
 
-void bt_host_adv(uint16_t min_ms, uint16_t max_ms)
+void bt_host_set_adv_interval(uint16_t min_ms, uint16_t max_ms)
 {
 }
 
