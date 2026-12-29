@@ -7,8 +7,10 @@
 #include "log.h"
 #include "soc/stacks.h"
 
-#define SHOW_MS   15000
-#define TYPE_DABT 4
+#define SHOW_MS    15000
+#define TYPE_UNDEF 1
+#define TYPE_DABT  4
+#define PSR_THUMB  BIT(5)
 
 static volatile bool faulting;
 
@@ -79,6 +81,8 @@ void exception_handler(uint32_t type, uint32_t *frame)
 	if (type > 5)
 		type = 0;
 	__asm__ volatile("mrs %0, spsr\n mrs %1, cpsr" : "=r"(spsr), "=r"(cpsr));
+	if (type == TYPE_UNDEF && spsr & PSR_THUMB)
+		pc += 2;
 	if ((spsr & 0x1f) == 0x13)
 		__asm__ volatile("cps #0x13\n mov %0, lr\n mov %1, sp\n msr cpsr_c, %2"
 				 : "=&r"(lr_x), "=&r"(sp_x)
