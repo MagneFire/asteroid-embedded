@@ -107,6 +107,10 @@ static void rx(uint8_t type, const uint8_t *p, unsigned n)
 		uint8_t *buf = n <= MYNEWT_VAL(BLE_TRANSPORT_EVT_SIZE) ?
 				       ble_transport_alloc_evt(discardable) :
 				       NULL;
+		if (p[0] == BLE_HCI_EVCODE_DISCONN_CMP && n >= 6)
+			log_printf(
+				"bt: disconnection complete, status %02x, handle %u, reason %02x\n",
+				p[2], p[3] | p[4] << 8, p[5]);
 		if (!buf) {
 			stats.dropped++;
 			return;

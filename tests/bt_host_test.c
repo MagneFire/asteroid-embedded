@@ -22,6 +22,7 @@ const ble_uuid128_t bt_asteroid_adv_uuid = BLE_UUID128_INIT(0);
 
 static uint32_t now = 1000;
 static uint8_t incoming[65536];
+static char disconnection[256];
 static unsigned incoming_len, incoming_pos;
 static bool controller_answers = true;
 static unsigned restarts, disconnects, acl_sent;
@@ -50,6 +51,17 @@ void reboot(void)
 void log_record(const char *text)
 {
 	printf("%s\n", text);
+}
+
+void log_printf(const char *fmt, ...)
+{
+	va_list args;
+	char line[256];
+	va_start(args, fmt);
+	vsnprintf(line, sizeof line, fmt, args);
+	va_end(args);
+	if (strstr(line, "disconnection complete"))
+		strcpy(disconnection, line);
 }
 
 void events_note(const char *what)
@@ -296,6 +308,8 @@ static void failed_disconnect(void)
 	bt_host_disconnect();
 	disconnected(0x1f);
 	CHECK(disconnects == 1 && restarts == 1);
+	CHECK(!strcmp(disconnection,
+		      "bt: disconnection complete, status 1f, handle 64, reason 16\n"));
 	bt_host_stop();
 }
 
