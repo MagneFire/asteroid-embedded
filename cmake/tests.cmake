@@ -143,6 +143,7 @@ list(TRANSFORM BOARD_TREES REPLACE "(.+)" "${B}/\\1.dtb")
 host_test(board SOURCES src/board/detect.c ${QCOM_BOARD_SRCS} src/sensors/m4_proto.c src/lib/fdt.c
   src/input/tma525_proto.c
   ARGS ${BOARD_TREES})
+host_test(gic SOC exynos3250 MMIO SOURCES src/soc/gic.c)
 host_test(bleif SOURCES src/bt/bleif_proto.c src/bt/apollo3_ble_patch.c)
 host_test(bt_adv SOURCES src/bt/adv.c)
 host_test(bcm SOC exynos3250 SOURCES src/bt/bcm.c src/sched.c OPTIONS -Wno-constant-logical-operand)

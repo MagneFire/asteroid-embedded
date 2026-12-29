@@ -26,8 +26,20 @@ static unsigned nirq;
 const uint32_t *irq_frame;
 volatile unsigned irq_last;
 
+/* The private interrupts' targets read as the reading core's own bit, or as
+ * 0 with a single core. The bootloader need not start core 0. */
+static uint32_t read_own_target(void)
+{
+	for (unsigned i = 0; i < 8; i++)
+		for (uint32_t targets = readl(GICD_ITARGETSR(i)); targets; targets >>= 8)
+			if (targets & 0xff)
+				return targets & 0xff;
+	return 0x01;
+}
+
 void irq_ctrl_init(void)
 {
+	uint32_t target = read_own_target();
 	writel(0, GICD_CTLR);
 	nirq = ((readl(GICD_TYPER) & 0x1f) + 1) * 32;
 	if (nirq > GIC_MAX_IRQ)
@@ -41,7 +53,7 @@ void irq_ctrl_init(void)
 	for (unsigned i = 0; i < nirq / 4; i++) {
 		writel(0xa0a0a0a0u, GICD_IPRIORITYR(i));
 		if (i >= 8)
-			writel(0x01010101u, GICD_ITARGETSR(i));
+			writel(target * 0x01010101u, GICD_ITARGETSR(i));
 	}
 	writel(1, GICD_CTLR);
 	writel(0xff, GICC_PMR);
