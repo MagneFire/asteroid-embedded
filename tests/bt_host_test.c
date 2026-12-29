@@ -1,0 +1,322 @@
+/* NimBLE on the UART transport against a controller faked at the UART. */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "asteroid.h"
+#include "board/board.h"
+#include "host/ble_hs.h"
+#include "bt/bt.h"
+#include "events.h"
+#include "log.h"
+#include "check.h"
+
+#define HANDLE     0x40
+#define LE_META    0x3e
+#define DISCONNECT 0x0406
+
+static const struct board test_board = { .name = "test" };
+const struct board *board = &test_board;
+
+const ble_uuid128_t bt_asteroid_adv_uuid = BLE_UUID128_INIT(0);
+
+static uint32_t now = 1000;
+static uint8_t incoming[65536];
+static unsigned incoming_len, incoming_pos;
+static unsigned disconnects, acl_sent;
+
+uint32_t time_ms(void)
+{
+	return now;
+}
+
+void wdt_feed(void)
+{
+	now++;
+}
+
+void reboot(void)
+{
+	printf("reboot\n");
+	exit(1);
+}
+
+void log_record(const char *text)
+{
+	printf("%s\n", text);
+}
+
+void events_note(const char *what)
+{
+}
+
+bool cpu_clock_is_slow(void)
+{
+	return false;
+}
+
+void cpu_clock_set_mode(enum cpu_clock_mode mode)
+{
+}
+
+void bt_lpm_poll(void)
+{
+}
+
+void bt_tx_activity(void)
+{
+}
+
+bool bt_link_byte(uint8_t byte)
+{
+	return false;
+}
+
+static int access(uint16_t conn, uint16_t attr, struct ble_gatt_access_ctxt *ctxt, void *arg)
+{
+	return 0;
+}
+
+/* NimBLE's list of free client configurations needs room for a 64-bit
+ * pointer in each, which takes two characteristics that notify. */
+int bt_gatt_init(void)
+{
+	static const ble_uuid16_t service = BLE_UUID16_INIT(0xff00);
+	static const ble_uuid16_t first = BLE_UUID16_INIT(0xff01), second = BLE_UUID16_INIT(0xff02);
+	static const struct ble_gatt_chr_def characteristics[] = {
+		{ .uuid = &first.u, .access_cb = access, .flags = BLE_GATT_CHR_F_NOTIFY },
+		{ .uuid = &second.u, .access_cb = access, .flags = BLE_GATT_CHR_F_NOTIFY },
+		{ 0 },
+	};
+	static const struct ble_gatt_svc_def services[] = {
+		{ .type = BLE_GATT_SVC_TYPE_PRIMARY,
+		  .uuid = &service.u,
+		  .characteristics = characteristics },
+		{ 0 },
+	};
+	int ret = ble_gatts_count_cfg(services);
+	return ret ? ret : ble_gatts_add_svcs(services);
+}
+
+void bt_gatt_battery_check(void)
+{
+}
+
+void bt_gatt_subscribe(uint16_t conn, uint16_t attr, bool enabled)
+{
+}
+
+void bt_gatt_disconnected(void)
+{
+}
+
+void bt_gatt_poll(void)
+{
+}
+
+bool bt_gatt_is_screenshot_busy(void)
+{
+	return false;
+}
+
+bool bt_gatt_is_active(void)
+{
+	return false;
+}
+
+uint32_t bt_gatt_get_next_ms(void)
+{
+	return UINT32_MAX;
+}
+
+void bt_store_init(void)
+{
+}
+
+bool bt_store_resolve(const uint8_t rpa[6], uint8_t *type, uint8_t addr[6])
+{
+	return false;
+}
+
+const char *bt_get_kv_name(void)
+{
+	return "none";
+}
+
+void uart_stats(unsigned uart, uint32_t *rx_total, uint32_t *tx_total, uint32_t *errors)
+{
+	*rx_total = *tx_total = *errors = 0;
+}
+
+unsigned uart_read(unsigned uart, uint8_t *buf, unsigned len)
+{
+	unsigned left = incoming_len - incoming_pos;
+	if (len > left)
+		len = left;
+	memcpy(buf, incoming + incoming_pos, len);
+	incoming_pos += len;
+	if (incoming_pos == incoming_len)
+		incoming_pos = incoming_len = 0;
+	return len;
+}
+
+static void receive(uint8_t type, const void *packet, unsigned len)
+{
+	CHECK(incoming_len + 1 + len <= sizeof incoming);
+	incoming[incoming_len++] = type;
+	memcpy(incoming + incoming_len, packet, len);
+	incoming_len += len;
+}
+
+static unsigned reply_len(uint16_t opcode)
+{
+	switch (opcode) {
+	case 0x1001: /* local version */
+	case 0x1003: /* features */
+	case 0x2003: /* LE features */
+	case 0x2018: /* random number */
+		return 8;
+	case 0x1002: /* supported commands */
+		return 64;
+	case 0x1009: /* address */
+		return 6;
+	case 0x2002: /* LE buffer size */
+		return 3;
+	case 0x2007: /* advertising power */
+		return 1;
+	default:
+		return 0;
+	}
+}
+
+static void answer(uint16_t opcode)
+{
+	uint8_t event[6 + 64] = { HCI_EV_COMMAND_COMPLETE, 0, 1, (uint8_t)opcode, opcode >> 8, 0 };
+	unsigned len = reply_len(opcode);
+	/* Disconnect and the reading of the peer's features end in an event. */
+	if (opcode == DISCONNECT || opcode == 0x2016) {
+		const uint8_t status[] = { HCI_EV_COMMAND_STATUS, 4,          0, 1,
+					   (uint8_t)opcode,       opcode >> 8 };
+		receive(HCI_EVENT, status, sizeof status);
+		return;
+	}
+	event[1] = (uint8_t)(4 + len);
+	if (opcode == 0x1001)
+		event[6] = 8;
+	if (opcode == 0x1003)
+		event[6 + 4] = 0x60;
+	if (opcode == 0x1009)
+		event[6] = 1;
+	if (opcode == 0x2002) {
+		event[6] = 251;
+		event[8] = 8;
+	}
+	receive(HCI_EVENT, event, 6 + len);
+}
+
+int uart_write(unsigned uart, const uint8_t *data, unsigned len)
+{
+	acl_sent += data[0] == HCI_ACL;
+	if (data[0] != HCI_COMMAND)
+		return 0;
+	uint16_t opcode = (uint16_t)(data[1] | data[2] << 8);
+	disconnects += opcode == DISCONNECT;
+	answer(opcode);
+	return 0;
+}
+
+static void run(uint32_t duration_ms)
+{
+	for (uint32_t start_t = now; now - start_t < duration_ms; now += 10)
+		bt_poll();
+}
+
+static enum bt_host_state get_state(void)
+{
+	struct bt_status status;
+	bt_host_get_status(&status);
+	return status.state;
+}
+
+static void start(void)
+{
+	incoming_len = incoming_pos = 0;
+	disconnects = acl_sent = 0;
+	CHECK(!bt_host_start());
+	run(100);
+	CHECK(get_state() == BT_HOST_ADVERTISING);
+}
+
+static void connect_peer(void)
+{
+	/* As a peripheral, at 30 ms with a timeout of 5 s. */
+	const uint8_t event[] = { LE_META, 19, 1, 0,  HANDLE, 0, 1, 0,    1, 2, 3,
+				  4,       5,  6, 24, 0,      0, 0, 0xf4, 1, 0 };
+	start();
+	receive(HCI_EVENT, event, sizeof event);
+	run(100);
+	CHECK(get_state() == BT_HOST_CONNECTED);
+}
+
+static void disconnected(uint8_t status)
+{
+	const uint8_t event[] = { 5, 4, status, HANDLE, 0, 0x16 };
+	receive(HCI_EVENT, event, sizeof event);
+	run(100);
+}
+
+static void completed(uint8_t packets)
+{
+	const uint8_t event[] = { 0x13, 5, 1, HANDLE, 0, packets, 0 };
+	receive(HCI_EVENT, event, sizeof event);
+}
+
+static struct bt_transport_stats get_stats(void)
+{
+	struct bt_transport_stats stats;
+	bt_transport_get_stats(&stats);
+	return stats;
+}
+
+/* A write command to an attribute that is not there, which is ignored. */
+static void write_command(void)
+{
+	const uint8_t packet[] = { HANDLE, 0x20, 8, 0, 4, 0, 4, 0, 0x52, 0xff, 0xff, 0 };
+	receive(HCI_ACL, packet, sizeof packet);
+}
+
+static void burst(void)
+{
+	connect_peer();
+	completed((uint8_t)acl_sent);
+	run(10);
+	struct bt_transport_stats before = get_stats();
+	for (unsigned i = 0; i < 200; i++)
+		write_command();
+	bt_poll();
+	struct bt_transport_stats after = get_stats();
+	CHECK(!incoming_len);
+	CHECK(after.acl_in - before.acl_in == 200 && after.dropped == before.dropped);
+
+	for (unsigned i = 0; i < 100; i++)
+		completed(0);
+	bt_poll();
+	after = get_stats();
+	CHECK(after.events - before.events == 100 && after.dropped == before.dropped);
+
+	for (unsigned i = 0; i < 40; i++)
+		write_command();
+	uint32_t start_t = now;
+	bt_host_disconnect();
+	CHECK(disconnects == 1 && now - start_t < 100 && !incoming_len);
+	disconnected(0);
+	CHECK(get_state() == BT_HOST_ADVERTISING && get_stats().dropped == before.dropped);
+	bt_host_stop();
+}
+
+int main(void)
+{
+	burst();
+	if (failures)
+		printf("%d failures\n", failures);
+	return failures != 0;
+}

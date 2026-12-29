@@ -172,17 +172,29 @@ void hci_rx_packet(uint8_t t, const uint8_t *p, unsigned n)
 	type = 0;
 }
 
-void hci_poll(void)
+/* Stops at the end of a packet, the rest stays in the UART's ring. */
+bool hci_poll_batch(unsigned max_packets)
 {
 	uint8_t buf[64];
-	unsigned n;
+	uint32_t first = packets;
 	if (link) {
 		link->poll();
-		return;
+		return false;
 	}
-	while ((n = uart_read(BT_UART, buf, sizeof buf)))
-		for (unsigned i = 0; i < n; i++)
+	while (packets - first < max_packets) {
+		unsigned want = type ? need - have : 1;
+		unsigned len = uart_read(BT_UART, buf, want < sizeof buf ? want : sizeof buf);
+		if (!len)
+			return false;
+		for (unsigned i = 0; i < len; i++)
 			feed(buf[i]);
+	}
+	return true;
+}
+
+void hci_poll(void)
+{
+	hci_poll_batch(UINT32_MAX);
 }
 
 int hci_send(uint8_t t, const uint8_t *p, unsigned n)

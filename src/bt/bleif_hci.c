@@ -185,6 +185,12 @@ void hci_poll(void)
 	bleif_hci_service();
 }
 
+bool hci_poll_batch(unsigned max_packets)
+{
+	bleif_hci_service();
+	return false;
+}
+
 int hci_send(uint8_t type, const uint8_t *p, unsigned n)
 {
 	if (n + 1 > sizeof txbuf)

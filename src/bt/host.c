@@ -22,6 +22,8 @@
 #define ADV_RETRY_MS     1000
 #define ADV_RETRY_MAX_MS 60000
 #define SYNC_TIMEOUT_MS  10000
+/* Fewer than NimBLE's 20 event buffers and 96 ACL buffers. */
+#define RX_BATCH 16
 
 static bool initialised, host_on;
 static enum bt_host_state state;
@@ -569,12 +571,16 @@ void bt_poll(void)
 {
 	if (!host_on)
 		return;
-	hci_poll();
-	bt_lpm_poll();
-	bool boost = cpu_clock_is_slow() && bt_get_idle_ms() == 0;
-	if (boost)
-		cpu_clock_set_mode(CPU_CLOCK_FAST);
-	bt_npl_run(nimble_port_get_dflt_eventq(), 32);
+	bool boost = false, more;
+	do {
+		more = hci_poll_batch(RX_BATCH);
+		bt_lpm_poll();
+		if (!boost && cpu_clock_is_slow() && bt_get_idle_ms() == 0) {
+			boost = true;
+			cpu_clock_set_mode(CPU_CLOCK_FAST);
+		}
+		bt_npl_run(nimble_port_get_dflt_eventq(), 32);
+	} while (more);
 	bt_gatt_poll();
 	if (boost)
 		cpu_clock_set_mode(CPU_CLOCK_SLOW);

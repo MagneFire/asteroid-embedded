@@ -24,6 +24,8 @@ typedef void (*hci_packet_fn)(uint8_t type, const uint8_t *data, unsigned len);
 void hci_reset_parser(void);
 void hci_set_handler(hci_packet_fn fn);
 void hci_poll(void);
+/* True if there may be more packets. */
+bool hci_poll_batch(unsigned max_packets);
 void hci_rx_byte(uint8_t byte);
 int hci_send(uint8_t type, const uint8_t *data, unsigned len) __attribute__((warn_unused_result));
 int hci_cmd(uint16_t opcode, const void *param, uint8_t plen, uint8_t *rsp, unsigned *rsp_len,

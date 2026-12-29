@@ -147,6 +147,11 @@ void hci_poll(void)
 {
 }
 
+bool hci_poll_batch(unsigned max_packets)
+{
+	return false;
+}
+
 int hci_send(uint8_t type, const uint8_t *p, unsigned n)
 {
 	return -ENODEV;
