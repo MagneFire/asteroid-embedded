@@ -73,6 +73,8 @@ SYMBOLS = ARROWS | MATH | TECHNICAL | ENCLOSED | BOXES | GEOMETRIC | MISC_SYMBOL
 
 SETS = {
     "text": TEXT,
+    # The day, the month, and AM or PM on the digital watchface.
+    "date": set(map(ord, "0123456789 JanFebMrApyulgSeOctNovDAMP")),
     "latin-1": CONTROLS | span(0x20, 0x7E) | span(0xA0, 0xFF),
     # The hanzi of GB 2312 level 1 and the kanji of JIS X 0208 level 1, with the kana.
     "cjk": codec("gb2312", 0xB0, 0xD7) | codec("euc_jp", 0xB0, 0xCF) | KANA | CJK_PUNCTUATION,

@@ -580,8 +580,8 @@ const MCU_FACES: &[glyphs::Face] = {
             also: &[],
         },
         Face {
-            file: "Raleway-Light.ttf",
-            family: "Raleway",
+            file: "AsteroidDate-Light.ttf",
+            family: "Asteroid Date",
             weight: 300,
             px: 30.0,
             chars: Only("0123456789 JanFebMrApyulgSeOctNovDAMP"),

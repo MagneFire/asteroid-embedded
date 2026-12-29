@@ -1,6 +1,7 @@
 # The fonts tools/notofont.py makes in this directory: the upstream file each is cut from, the
 # instance of a variable font, the family a font is renamed to and the character sets it keeps
-# (SETS in the tool; "all" keeps every character). Raleway-Light.ttf is upstream's file as it is.
+# (SETS in the tool; "all" keeps every character). AsteroidDate-Light.ttf is cut from Raleway, whose
+# license reserves that name for the unchanged font.
 
 [source.noto-sans]
 url = "https://github.com/notofonts/latin-greek-cyrillic/releases/download/NotoSans-v2.015/NotoSans-v2.015.zip"
@@ -13,6 +14,10 @@ sha256 = "028f843b1990ba46e2a1c4ef1b82729c4da9a946b0d9d8dbf59e623d1095e454"
 [source.roboto-medium]
 url = "https://github.com/googlefonts/roboto-2/raw/38062f4b4a0be4346d07a928408da21602545e9e/src/hinted/Roboto-Medium.ttf"
 sha256 = "2879a5ecb7fbfa13a7fc3e2cdd7fecbf73aa45e91b541dfdfa2c442eed0aac21"
+
+[source.raleway-light]
+url = "https://github.com/AsteroidOS/asteroid-fonts/raw/2436c92d90385e33eccf77df22c2e5bad1b6e050/raleway-light.ttf"
+sha256 = "3cd7f2f355aab8e932802e652518e21ec04d0a21c14a20ae33e103db841434f8"
 
 [source.noto-sans-sc]
 url = "https://github.com/notofonts/noto-cjk/raw/f8d157532fbfaeda587e826d4cd5b21a49186f7c/Sans/SubsetOTF/SC/NotoSansSC-Regular.otf"
@@ -117,6 +122,12 @@ chars = ["latin-1"]
 file = "Roboto-Medium.ttf"
 source = "roboto-medium"
 chars = ["latin-1"]
+
+[[font]]
+file = "AsteroidDate-Light.ttf"
+source = "raleway-light"
+family = "Asteroid Date"
+chars = ["date"]
 
 [[font]]
 file = "NotoSansSC-Regular.otf"

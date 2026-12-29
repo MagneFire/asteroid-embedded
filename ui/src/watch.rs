@@ -63,7 +63,7 @@ pub(crate) static FONTS: [&[u8]; 11] = [
     include_bytes!("../fonts/NotoSans-ExtraCondensedExtraLight.ttf"),
     include_bytes!("../fonts/Roboto-Medium.ttf"),
     include_bytes!("../fonts/Roboto-Light.ttf"),
-    include_bytes!("../fonts/Raleway-Light.ttf"),
+    include_bytes!("../fonts/AsteroidDate-Light.ttf"),
 ];
 
 struct Firmware {

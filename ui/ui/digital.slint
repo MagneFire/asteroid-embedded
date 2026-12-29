@@ -1,8 +1,8 @@
 // The AsteroidOS default digital watchface: the hour large in Roboto Medium with the minutes in
-// Roboto Light and the date in Raleway Light to its right, white with a dark halo, and on the
-// charger (nightstand) a ring of 50 battery segments, shown up to the charge, red below a third,
-// yellow below two thirds, green above, with the face at 86 %. size is the screen it is drawn
-// for, so the selector can show it small.
+// Roboto Light and the date in Asteroid Date (Raleway Light) to its right, white with a dark halo,
+// and on the charger (nightstand) a ring of 50 battery segments, shown up to the charge, red below
+// a third, yellow below two thirds, green above, with the face at 86 %. size is the screen it is
+// drawn for, so the selector can show it small.
 import { Face } from "face.slint";
 import { Ring } from "ring.slint";
 import { Theme } from "theme.slint";
@@ -107,7 +107,7 @@ export component DigitalFace {
             cy: 0.368;
             text: Face.hour < 12 ? "AM" : "PM";
             font-size: Math.round(root.s * 0.065 / (0.25 * Theme.unit)) * (0.25 * Theme.unit);
-            family: "Raleway";
+            family: "Asteroid Date";
             weight: 300;
             dx: root.dx;
             dy: root.dy;
@@ -119,7 +119,7 @@ export component DigitalFace {
             cy: 0.587;
             text: Face.day + " " + root.months[Face.month - 1];
             font-size: Math.round(root.s * 0.076 / (0.25 * Theme.unit)) * (0.25 * Theme.unit);
-            family: "Raleway";
+            family: "Asteroid Date";
             weight: 300;
             dx: root.dx;
             dy: root.dy;
