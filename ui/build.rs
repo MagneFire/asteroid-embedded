@@ -94,6 +94,46 @@ fn icon_files(out: &std::path::Path) -> std::collections::BTreeMap<String, Strin
     files
 }
 
+/// A fill rule or the type of a segment, and its points in 1/ICON_UNIT of the icon's box.
+type Op = (u8, Vec<[i32; 2]>);
+
+/// Merges lines that together are within a unit of a single line, as some icons have curves made
+/// of hundreds of short lines.
+fn merge_lines(ops: Vec<Op>) -> Vec<Op> {
+    let mut merged: Vec<Op> = Vec::new();
+    let mut from = [0; 2];
+    let mut between: Vec<[i32; 2]> = Vec::new();
+    for op in ops {
+        if op.0 == ICON_LINE && merged.last().is_some_and(|last| last.0 == ICON_LINE) {
+            between.push(merged.last().unwrap().1[0]);
+            if between.iter().all(|&at| distance(at, from, op.1[0]) <= 1.0) {
+                merged.pop();
+            } else {
+                from = between.pop().unwrap();
+                between.clear();
+            }
+        } else {
+            from = merged
+                .last()
+                .and_then(|last| last.1.last().copied())
+                .unwrap_or(from);
+            between.clear();
+        }
+        merged.push(op);
+    }
+    merged
+}
+
+/// How far a point is from the line between two others.
+fn distance(point: [i32; 2], from: [i32; 2], to: [i32; 2]) -> f32 {
+    let from_start = |at: [i32; 2]| [(at[0] - from[0]) as f32, (at[1] - from[1]) as f32];
+    let (line, point) = (from_start(to), from_start(point));
+    let length = line[0] * line[0] + line[1] * line[1];
+    let along = (point[0] * line[0] + point[1] * line[1]) / length.max(1.0);
+    let along = along.clamp(0.0, 1.0);
+    (point[0] - along * line[0]).hypot(point[1] - along * line[1])
+}
+
 /// icons.rs: every icon's outline, for the firmware to draw at whatever size the screen shows it.
 /// The UI's own icons and the Ionicons set (notification icons) go into one table sorted by name,
 /// the UI's copy winning where both have one. usvg resolves transforms, shapes and strokes into
@@ -112,32 +152,36 @@ fn icon_outlines(out: &std::path::Path) {
             .unwrap_or_else(|e| panic!("{path}: {e}"));
         let (w, h) = (tree.size().width(), tree.size().height());
         let start = data.len();
+        let at = |point: Point| {
+            [point.x / w, point.y / h].map(|part| (part * ICON_UNIT as f32).round() as i32)
+        };
         let mut last = [0; 2];
         let mut paths = Vec::new();
         collect_paths(tree.root(), &mut paths);
         for (p, evenodd) in paths {
-            let mut ops: Vec<(u8, Vec<Point>)> = vec![(
+            let mut ops: Vec<Op> = vec![(
                 if evenodd { ICON_EVENODD } else { ICON_NONZERO },
                 Vec::new(),
             )];
             ops.extend(p.segments().map(|seg| match seg {
-                PathSegment::MoveTo(to) => (ICON_MOVE, vec![to]),
-                PathSegment::LineTo(to) => (ICON_LINE, vec![to]),
-                PathSegment::QuadTo(control, to) => (ICON_QUAD, vec![control, to]),
-                PathSegment::CubicTo(first, second, to) => (ICON_CUBIC, vec![first, second, to]),
+                PathSegment::MoveTo(to) => (ICON_MOVE, vec![at(to)]),
+                PathSegment::LineTo(to) => (ICON_LINE, vec![at(to)]),
+                PathSegment::QuadTo(control, to) => (ICON_QUAD, vec![at(control), at(to)]),
+                PathSegment::CubicTo(first, second, to) => {
+                    (ICON_CUBIC, vec![at(first), at(second), at(to)])
+                }
                 PathSegment::Close => (ICON_CLOSE, vec![]),
             }));
+            let ops = merge_lines(ops);
             for run in ops
                 .chunk_by(|left, right| left.0 == right.0)
                 .flat_map(|run| run.chunks(ICON_MAX_RUN))
             {
                 data.push(run[0].0 | (run.len() as u8) << 3);
                 for point in run.iter().flat_map(|op| &op.1) {
-                    let at =
-                        [point.x / w, point.y / h].map(|part| (part * ICON_UNIT as f32).round());
-                    for (at, last) in at.into_iter().zip(&mut last) {
-                        let delta = at as i32 - *last;
-                        *last = at as i32;
+                    for (at, last) in point.iter().zip(&mut last) {
+                        let delta = at - *last;
+                        *last = *at;
                         let mut rest = (delta << 1 ^ delta >> 31) as u32;
                         while rest >= 0x80 {
                             data.push(rest as u8 | 0x80);
