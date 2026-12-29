@@ -40,7 +40,7 @@ use euclid::Length;
 use fixed::Fixed;
 #[cfg(feature = "std")]
 use i_slint_core::api::PlatformError;
-#[cfg(feature = "owned-pre-rendered-resources")]
+#[cfg(feature = "owned-textures")]
 use i_slint_core::graphics::OwnedStorage;
 #[cfg(feature = "std")]
 use i_slint_core::graphics::Rgba8Pixel;
@@ -2682,7 +2682,7 @@ impl<'a, T: ProcessScene> SceneBuilder<'a, T> {
 
         enum Pixels {
             Static(&'static [u8]),
-            #[cfg(feature = "owned-pre-rendered-resources")]
+            #[cfg(feature = "owned-textures")]
             Owned(Rc<StaticTextures<OwnedStorage>>),
         }
         let mut draw_textures = |pixels: Pixels,
@@ -2774,7 +2774,7 @@ impl<'a, T: ProcessScene> SceneBuilder<'a, T> {
                                 src_rect.size().cast(),
                             ),
                         ),
-                        #[cfg(feature = "owned-pre-rendered-resources")]
+                        #[cfg(feature = "owned-textures")]
                         Pixels::Owned(textures) => {
                             target_pixel_buffer::TextureDataContainer::Shared {
                                 buffer: SharedBufferData::Texture {
@@ -2808,7 +2808,7 @@ impl<'a, T: ProcessScene> SceneBuilder<'a, T> {
             ImageInner::StaticTextures(StaticTextures { data, textures, size, original_size }) => {
                 draw_textures(Pixels::Static(data), textures, *size, *original_size)
             }
-            #[cfg(feature = "owned-pre-rendered-resources")]
+            #[cfg(feature = "owned-textures")]
             ImageInner::OwnedTextures(owned) => {
                 let StaticTextures { textures, size, original_size, .. } = &**owned;
                 draw_textures(Pixels::Owned(owned.clone()), textures, *size, *original_size)

@@ -45,6 +45,7 @@ rustdoc-args = ["--generate-link-to-definition"]
 features = ["experimental"]
 
 [features]
+bitmap-fonts = []
 box-shadow = []
 default = ["std"]
 experimental = []
@@ -58,13 +59,18 @@ libm = [
     "i-slint-core/libm",
     "swash?/libm",
 ]
-owned-pre-rendered-resources = ["i-slint-core/owned-pre-rendered-resources"]
+owned-pre-rendered-resources = [
+    "bitmap-fonts",
+    "owned-textures",
+]
+owned-textures = ["i-slint-core/owned-pre-rendered-resources"]
 path = [
     "dep:zeno",
     "dep:lyon_path",
     "i-slint-core/path",
 ]
 std = [
+    "bitmap-fonts",
     "box-shadow",
     "skrifa?/std",
     "zeno?/std",

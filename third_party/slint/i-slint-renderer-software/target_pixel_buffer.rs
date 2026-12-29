@@ -141,7 +141,7 @@ impl DrawTextureArgs {
                         stride,
                         size,
                     ),
-                    #[cfg(feature = "owned-pre-rendered-resources")]
+                    #[cfg(feature = "owned-textures")]
                     SharedBufferData::Texture { textures, texture } => TextureData::new(
                         crate::scene::texture_pixels(&textures.data, texture, start..end),
                         texture.format,

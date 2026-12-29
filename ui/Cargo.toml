@@ -31,7 +31,7 @@ outlines = ["i-slint-renderer-software/systemfonts", "dep:zeno"]
 fallback-fonts = ["outlines", "dep:i-slint-common"]
 # The Cortex-M build: one window drawn line by line, text and icons from distance fields made at
 # build time.
-mcu = []
+mcu = ["i-slint-renderer-software/bitmap-fonts"]
 
 [build-dependencies]
 slint-build = { version = "1.19.0", default-features = false, features = ["compat-1-18", "renderer-software"] }

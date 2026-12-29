@@ -14,6 +14,7 @@ use i_slint_core::graphics::{BitmapFont, FontRequest, Storage};
 use i_slint_core::graphics::{Rgba8Pixel, SharedPixelBuffer};
 use i_slint_core::lengths::ScaleFactor;
 use i_slint_core::textlayout::TextLayout;
+#[cfg(feature = "bitmap-fonts")]
 use pixelfont::PixelFont;
 
 i_slint_core::thread_local! {
@@ -64,6 +65,12 @@ impl RegisteredFont {
         }
     }
 
+    #[cfg(not(feature = "bitmap-fonts"))]
+    fn at_pixel_size(&self, _pixel_size: PhysicalLength) -> Option<Font> {
+        None
+    }
+
+    #[cfg(feature = "bitmap-fonts")]
     fn at_pixel_size(&self, pixel_size: PhysicalLength) -> Option<Font> {
         Some(match self {
             Self::Static(font) => Font::Pixel(PixelFont::new(*font, pixel_size)),
@@ -169,6 +176,7 @@ pub trait GlyphRenderer {
 
 pub(super) use i_slint_core::textlayout::DEFAULT_FONT_SIZE;
 
+#[cfg(feature = "bitmap-fonts")]
 mod pixelfont;
 #[cfg(feature = "systemfonts")]
 pub mod vectorfont;
@@ -178,6 +186,7 @@ pub mod systemfonts;
 
 #[derive(derive_more::From)]
 pub enum Font {
+    #[cfg(feature = "bitmap-fonts")]
     Pixel(PixelFont),
     #[cfg(feature = "owned-pre-rendered-resources")]
     SharedPixel(PixelFont<OwnedStorage>),
@@ -199,6 +208,7 @@ pub enum Font {
 macro_rules! with_font {
     ($font:expr, |$bound:ident| $body:block) => {
         match $font {
+            #[cfg(feature = "bitmap-fonts")]
             $crate::fonts::Font::Pixel($bound) => $body,
             #[cfg(feature = "owned-pre-rendered-resources")]
             $crate::fonts::Font::SharedPixel($bound) => $body,
