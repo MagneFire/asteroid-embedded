@@ -253,9 +253,6 @@ static void textures(void)
 			      "a texture at its own size is refused");
 			check(!memcmp(layer, want, sizeof want),
 			      "a texture is not drawn as a pixel at a time would");
-			check(f != 0 || !soft_paint_texture(tex, TW, TW, TH, PAINT_ALPHA, dx, dy,
-							    TW * 2, TH, clip, tint, false),
-			      "scaled coverage is taken");
 		}
 	/* Rectangles: copied, opaque and blended, inside the clip only. */
 	for (unsigned round = 0; round < 3; round++) {
@@ -365,8 +362,6 @@ static void texture_matrix(void)
 							    dw = shapes[sh][2], dh = shapes[sh][3];
 							bool colorize = col;
 							unsigned bytes = sizes[f];
-							if (f == 0 && (dw != tw || dh != th))
-								continue;
 							texels_fill(tex, (unsigned)(tw * th), bytes,
 								    formats[f], mode);
 							int dx = cl == 1 ? -3 :
@@ -608,7 +603,7 @@ static void null_paint(void)
 	check(soft_paint_rounded(0, 0, 20, 20, radii, 2, all, 0xffffffffu, 0xffffffffu),
 	      "a border is refused");
 	check(soft_paint_texture(tex, 16, 4, 4, PAINT_ALPHA, 0, 0, 8, 8, all, 0xffffffffu, false),
-	      "a scaled glyph is refused");
+	      "a scaled alpha map is refused");
 	check(soft_paint_texture(tex, 16, 4, 4, PAINT_RGBA, 2, 2, 4, 4, all, 0xffffffffu, false),
 	      "a texture is refused");
 	soft_paint_sync();
@@ -618,9 +613,8 @@ static void null_paint(void)
 	for (int i = 0; i < W * H; i++)
 		check(!layer[i], "null painting draws");
 	check(strstr(lastlog,
-		     "null 1 repaints, rect 1 (px 100), rounded 1, texture 2 (px 16, scaled 1, alpha 1), "
-		     "clip 0, sync 1, refused 3 (border 1, scaled alpha 1, wide 0, gradient 1,") !=
-		      NULL,
+		     "null 1 repaints, rect 1 (px 100), rounded 1, texture 2 (px 80, scaled 1, alpha 1), "
+		     "clip 0, sync 1, refused 2 (border 1, size 0, gradient 1,") != NULL,
 	      "null painting is counted wrong");
 }
 

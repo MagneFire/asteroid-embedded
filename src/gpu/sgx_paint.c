@@ -86,7 +86,6 @@ enum {
 
 enum {
 	CPU_CLIP,
-	CPU_SCALED_ALPHA,
 	CPU_BORDER,
 	CPU_BIG,
 	CPU_FORMAT,
@@ -1273,11 +1272,9 @@ bool paint_texture(const uint8_t *data, uint32_t stride, uint32_t width, uint32_
 		return soft_paint_texture(data, stride, width, height, format, dx, dy, dw, dh, clip,
 					  tint, colorize);
 	}
-	bool scaled = dw != (int)width || dh != (int)height;
 	int why = format < PAINT_RGB || format > PAINT_ALPHA || !width || !height || dw <= 0 ||
 				  dh <= 0 ?
 			  CPU_FORMAT :
-		  scaled && format == PAINT_ALPHA       ? CPU_SCALED_ALPHA :
 		  width > atlas->w || height > atlas->h ? CPU_BIG :
 							  -1;
 	if (why < 0) {
@@ -1498,12 +1495,12 @@ void paint_log(void)
 		stats.rounded, stats.quads, stats.uploads, stats.upload_px, stats.restarts,
 		stats.switches, stats.ta_us / n, stats.render_us / n);
 	log_printf(
-		"paint gpu: wait %lu us%s; flush sync %lu room %lu copy %lu atlas %lu cpu %lu; cpu clip %lu scaled alpha "
-		"%lu border %lu big %lu format %lu copy clip %lu refused %lu failed %lu\n",
+		"paint gpu: wait %lu us%s; flush sync %lu room %lu copy %lu atlas %lu cpu %lu; cpu clip %lu "
+		"border %lu big %lu format %lu copy clip %lu refused %lu failed %lu\n",
 		stats.wait_us / n, overlap ? " (overlap)" : "", stats.flush[FLUSH_SYNC],
 		stats.flush[FLUSH_ROOM], stats.flush[FLUSH_COPY], stats.flush[FLUSH_ATLAS],
-		stats.flush[FLUSH_CPU], stats.cpu[CPU_CLIP], stats.cpu[CPU_SCALED_ALPHA],
-		stats.cpu[CPU_BORDER], stats.cpu[CPU_BIG], stats.cpu[CPU_FORMAT],
-		stats.cpu[CPU_COPY_CLIP], stats.cpu[CPU_REFUSED], stats.cpu[CPU_FAILED]);
+		stats.flush[FLUSH_CPU], stats.cpu[CPU_CLIP], stats.cpu[CPU_BORDER],
+		stats.cpu[CPU_BIG], stats.cpu[CPU_FORMAT], stats.cpu[CPU_COPY_CLIP],
+		stats.cpu[CPU_REFUSED], stats.cpu[CPU_FAILED]);
 	memset(&stats, 0, sizeof stats);
 }

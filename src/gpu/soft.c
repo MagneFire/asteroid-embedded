@@ -444,9 +444,8 @@ void soft_draw_layer_round(uint32_t tex_addr, uint32_t width, uint32_t height, u
 
 /* The UI's own drawing into a layer, premultiplied pixels of bytes R, G,
  * B, A: rectangles, flat or with rounded corners, and textures, which
- * is the glyphs and the pictures. Rounded rectangles with a border and
- * glyphs at another size the UI is left to draw itself, a pixel at a
- * time. */
+ * is the glyphs and the pictures. Rounded rectangles with a border the
+ * UI is left to draw itself, a pixel at a time. */
 static struct {
 	uint8_t *pixels;
 	int width, height;
@@ -462,7 +461,7 @@ static bool null;
 static struct {
 	uint32_t repaints, rects, rect_px, rounded, textures, texture_px, scaled, alpha, clips,
 		syncs;
-	uint32_t border, scaled_alpha, wide, refused[PAINT_REFUSED_KINDS];
+	uint32_t border, size, refused[PAINT_REFUSED_KINDS];
 } counts;
 
 void paint_null_set_enabled(bool enabled)
@@ -485,16 +484,16 @@ void soft_paint_log(void)
 {
 	if (!counts.repaints)
 		return;
-	uint32_t c = counts.border + counts.scaled_alpha + counts.wide, ui = 0;
+	uint32_t refused = counts.border + counts.size;
 	for (unsigned i = 0; i < PAINT_REFUSED_KINDS; i++)
-		ui += counts.refused[i];
+		refused += counts.refused[i];
 	log_printf(
 		"paint: %s %lu repaints, rect %lu (px %lu), rounded %lu, texture %lu (px %lu, scaled %lu, alpha %lu), "
-		"clip %lu, sync %lu, refused %lu (border %lu, scaled alpha %lu, wide %lu, gradient %lu, rotated %lu, "
+		"clip %lu, sync %lu, refused %lu (border %lu, size %lu, gradient %lu, rotated %lu, "
 		"tiled %lu, alpha map %lu, format %lu)\n",
 		null ? "null" : "soft", counts.repaints, counts.rects, counts.rect_px,
 		counts.rounded, counts.textures, counts.texture_px, counts.scaled, counts.alpha,
-		counts.clips, counts.syncs, c + ui, counts.border, counts.scaled_alpha, counts.wide,
+		counts.clips, counts.syncs, refused, counts.border, counts.size,
 		counts.refused[PAINT_REFUSED_BRUSH], counts.refused[PAINT_REFUSED_ROTATED],
 		counts.refused[PAINT_REFUSED_TILED], counts.refused[PAINT_REFUSED_ALPHA_MAP],
 		counts.refused[PAINT_REFUSED_FORMAT]);
@@ -916,8 +915,7 @@ static void texture_span(int y, int x0, int x1, const uint8_t *src, const struct
 #define ROW_MAX 512
 
 /* A texture at another size takes the nearest texel for each pixel, as
- * the UI does itself; a glyph's coverage would want better, and is left
- * to the UI. */
+ * the UI does itself. */
 bool soft_paint_texture(const uint8_t *data, uint32_t stride, uint32_t width, uint32_t height,
 			int format, int dx, int dy, int dw, int dh, const int32_t clip[4],
 			uint32_t tint, bool colorize)
@@ -926,16 +924,16 @@ bool soft_paint_texture(const uint8_t *data, uint32_t stride, uint32_t width, ui
 	counts.textures++;
 	counts.scaled += scaled;
 	counts.alpha += format == PAINT_ALPHA;
-	if (scaled && (format == PAINT_ALPHA || dw <= 0 || dh <= 0 || !width || !height ||
-		       width > 32767 || height > 32767)) {
-		counts.scaled_alpha++;
+	if (scaled &&
+	    (dw <= 0 || dh <= 0 || !width || !height || width > 32767 || height > 32767)) {
+		counts.size++;
 		return null;
 	}
 	int x0 = dx, y0 = dy, x1 = dx + dw, y1 = dy + dh;
 	if (!paint_clip(&x0, &y0, &x1, &y1, clip))
 		return true;
 	if (scaled && x1 - x0 > ROW_MAX) {
-		counts.wide++;
+		counts.size++;
 		return null;
 	}
 	counts.texture_px += (uint32_t)((x1 - x0) * (y1 - y0));

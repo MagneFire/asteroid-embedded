@@ -571,7 +571,7 @@ static void rounded_clip(const struct api *a, uint32_t *buf)
 	a->end();
 }
 
-/* What the CPU leaves to the UI: a glyph scaled, a border. */
+/* A glyph scaled, and what the CPU leaves to the UI: a border. */
 static void left_out(const struct api *a, uint32_t *buf)
 {
 	const float r8[4] = { 8, 8, 8, 8 };
@@ -727,8 +727,8 @@ int main(void)
 	CHECKF(frames_of("partial", partial, true) >= 1, "a partial repaint on the GPU");
 	CHECKF(frames_of("rounded clip", rounded_clip, true) >= 3,
 	       "the corners of a rounded clip on the CPU");
-	CHECKF(frames_of("left out", left_out, false) == 3,
-	       "a frame on either side of each call left to the UI");
+	CHECKF(frames_of("left out", left_out, false) == 2,
+	       "a frame on either side of the call left to the UI");
 	unsigned f = frames_of("many", many, true);
 	CHECKF(f >= 2 && max_draws <= SGX_DRAW_MAX_DRAWS, "many quads in %u frames", f);
 	CHECKF(frames_of("crowded", crowded, false) >= 3, "the atlas started over");
@@ -769,8 +769,8 @@ int main(void)
 	CHECKF(frames_of("overlap partial", partial, true) >= 1, "a partial repaint with overlap");
 	CHECKF(frames_of("overlap rounded clip", rounded_clip, true) >= 3,
 	       "a rounded clip with overlap");
-	CHECKF(frames_of("overlap left out", left_out, false) == 3,
-	       "calls left to the UI with overlap");
+	CHECKF(frames_of("overlap left out", left_out, false) == 2,
+	       "a call left to the UI with overlap");
 	f = frames_of("overlap many", many, true);
 	CHECKF(f >= 2, "many quads with overlap in %u frames", f);
 	CHECKF(frames_of("overlap crowded", crowded, false) >= 3 && atlases_given == 2,
