@@ -8,6 +8,9 @@ use std::fmt::Write as _;
 /// The size of the longer side of an icon's field, in pixels.
 const ICON_PX: f32 = 28.0;
 
+/// Shapes with straight edges, which look the same from a field of half the size.
+const HALF_SIZE: &[&str] = &["game/tile", "game/box-left", "game/box-right"];
+
 /// The .slint files only a part uses (generated ones in OUT_DIR included), whose icons go when
 /// every part using them is left out.
 const PART_FILES: &[(&str, &[&str])] = &[
@@ -83,7 +86,9 @@ pub fn write(
         let (w, h) = (tree.size().width(), tree.size().height());
         // The generated shapes are drawn at the size a 400 px screen shows them, the others at
         // ICON_PX.
-        let s = if name.contains('/') {
+        let s = if HALF_SIZE.contains(&name.as_str()) {
+            (w / 2.0).round() / w
+        } else if name.contains('/') {
             1.0
         } else {
             ICON_PX / w.max(h)
@@ -114,7 +119,16 @@ pub fn write(
                 evenodd,
             });
         }
-        let full = sdf::field(&shapes, tw, th, |c, r| (c as f32 + 0.5, r as f32 + 0.5));
+        // The renderer shows the top left pixel of the field at the top left one on the screen,
+        // however large the field is.
+        let first = if HALF_SIZE.contains(&name.as_str()) {
+            s / 2.0
+        } else {
+            0.5
+        };
+        let full = sdf::field(&shapes, tw, th, |column, row| {
+            (column as f32 + first, row as f32 + first)
+        });
         // Keep the rows and columns within 3 px of the shape: the texture's rect in the image.
         let near = |c: usize, r: usize| full[r * tw + c] as i8 > -127;
         let cols: Vec<usize> = (0..tw).filter(|&c| (0..th).any(|r| near(c, r))).collect();

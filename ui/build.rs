@@ -771,7 +771,7 @@ fn glyph_paths(
 /// asteroid-diamonds' board is turned 45 degrees, which the renderer cannot do, so its shapes
 /// come as images: a tile (a rounded square 5 px smaller than a cell of the board, whose
 /// diagonal is the screen) and the score boxes (0.3 by 0.12 of the screen), each turned 45
-/// degrees one way or the other, cut to their bounding boxes. Text cannot be turned either, so
+/// degrees one way or the other, cut to 2 px around them. Text cannot be turned either, so
 /// the boxes' captions and the digits of their numbers are glyph outlines turned the same way.
 fn game_shapes(out: &std::path::Path) {
     let size = UI_PX as f64;
@@ -791,7 +791,7 @@ fn game_shapes(out: &std::path::Path) {
     let mut slint =
         String::from("import { Theme } from \"theme.slint\";\nexport global GameShapes {\n");
     let mut shape = |name: &str, w: f64, h: f64, angle: f64| {
-        let bbox = ((w + h) / 2.0_f64.sqrt()).ceil();
+        let bbox = ((w + h) / 2.0_f64.sqrt()).ceil() + 4.0;
         let (x, y, c) = ((bbox - w) / 2.0, (bbox - h) / 2.0, bbox / 2.0);
         let svg = format!(
             "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{bbox}\" height=\"{bbox}\" viewBox=\"0 0 {bbox} {bbox}\"><rect x=\"{x:.2}\" y=\"{y:.2}\" width=\"{w:.2}\" height=\"{h:.2}\" rx=\"3\" fill=\"white\" transform=\"rotate({angle} {c} {c})\"/></svg>"
@@ -812,7 +812,7 @@ fn game_shapes(out: &std::path::Path) {
     // The caption sits in the lower part of its box (0.6 of the height down, 12 px), the number
     // in the upper (0.1 down, 20 px), both centred along it.
     let (w, h) = (size * 0.3, size * 0.12);
-    let bbox = ((w + h) / 2.0_f64.sqrt()).ceil();
+    let bbox = ((w + h) / 2.0_f64.sqrt()).ceil() + 4.0;
     for (name, text, angle) in [
         ("caption-left", "BEST", 45.0),
         ("caption-right", "SCORE", -45.0),
