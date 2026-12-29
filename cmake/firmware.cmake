@@ -10,6 +10,9 @@ if(UI_FAST)
 else()
   set(UI_PROFILE release)
 endif()
+# Rust's own libraries are built for size, which needs unstable flags.
+set(UI_CARGO_FLAGS FLAGS -Zbuild-std=core,alloc -Zbuild-std-features=optimize_for_size)
+set(UI_ENV RUSTC_BOOTSTRAP=1)
 # Only the minnow build sets glyph_bins.
 set(UI_CFG --check-cfg cfg\(glyph_bins\))
 
@@ -54,8 +57,6 @@ elseif(SOC STREQUAL apollo3)
   set(UI_PROFILE mcu)
   set(UI_CFG --check-cfg cfg\(glyph_bins\) --cfg slint_small_heap --cfg optimize_attribute)
   set(UI_RUSTFLAGS -Zlocation-detail=none -Zfmt-debug=none)
-  set(UI_CARGO_FLAGS FLAGS -Zbuild-std=core,alloc)
-  set(UI_ENV RUSTC_BOOTSTRAP=1)
 else()
   message(FATAL_ERROR "SOC=${SOC}: qcom, omap3, bcm23550, exynos3250, apollo3, host or sim")
 endif()
