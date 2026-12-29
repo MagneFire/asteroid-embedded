@@ -298,7 +298,7 @@ static struct sched_task settle_task = { .name = "idle settle", .run = settle_ru
 /* Padded like the vendor's, which does not say what for. */
 #define PAD ".rept 32\n mov r0, r0\n .endr\n"
 
-static void __attribute__((noinline)) enter_wfi(void)
+static void __attribute__((noinline, target("arm"))) enter_wfi(void)
 {
 	__asm__ volatile(PAD "dmb\n wfi\n dmb\n" PAD ::: "memory");
 }
