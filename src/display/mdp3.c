@@ -45,7 +45,6 @@
 #define GCC_MDSS_MDP_CBCR      GCC(0x4d088)
 #define CBCR_RETAIN            (BIT(14) | BIT(13))
 #define DSI(off)               (chip->dsi + (off))
-#define DSI_CTRL               DSI(0x004)
 #define DSI_INT_CTRL8          DSI(0x110)
 #define DSI_INT_MASKS          0xaaaaaaaau
 #define DSI_MDP_DONE           BIT(8)

@@ -174,6 +174,45 @@ void display_fb_clear(void)
 		   time_us() - t_clear - t_half);
 }
 
+static void dsi_reset(void)
+{
+	uint32_t ctrl = readl(DSI_CTRL);
+	writel(ctrl & ~BIT(0), DSI_CTRL);
+	dsb();
+	/* The controller only resets with its clocks running. */
+	writel(0x23f, DSI_CLK_CTRL);
+	dsb();
+	writel(1, DSI_SOFT_RESET);
+	dsb();
+	delay_us(1);
+	writel(0, DSI_SOFT_RESET);
+	dsb();
+	writel(ctrl, DSI_CTRL);
+	dsb();
+}
+
+/* A frame that autorefresh starts while its setup changes leaves the DSI
+ * controller busy for good, and no command goes out after that. It is
+ * switched off right after a frame, with the most time before the next. */
+static void autorefresh_stop(void)
+{
+	uint32_t sync = readl(MDP_PP0 + PP_SYNC_CONFIG_VSYNC);
+	writel(sync & ~PP_VSYNC_IN_EN, MDP_PP0 + PP_SYNC_CONFIG_VSYNC);
+	writel(MDP_INTR_PP0_DONE, MDP_INTR_CLEAR);
+	dsb();
+	bool done = reg_wait(MDP_INTR_STATUS, MDP_INTR_PP0_DONE, MDP_INTR_PP0_DONE, 100000);
+	writel(0, MDP_PP0 + PP_AUTOREFRESH_CONFIG);
+	dsb();
+	bool idle = reg_wait(DSI_STATUS, DSI_STATUS_MDP_BUSY, 0, 50000);
+	uint32_t status = readl(DSI_STATUS), fifo = readl(DSI_FIFO_STATUS);
+	dsi_reset();
+	writel(MDP_INTR_PP0_DONE, MDP_INTR_CLEAR);
+	writel((readl(DSI_INT_CTRL) & 0x02020202) | DSI_MDP_DONE, DSI_INT_CTRL);
+	if (!done || !idle)
+		log_printf("display: autorefresh off, frame %s, dsi %s, status %08lx fifo %08lx\n",
+			   done ? "done" : "timed out", idle ? "idle" : "busy", status, fifo);
+}
+
 static bool mdp5_init(void)
 {
 	if (!(readl(MDP_GDSCR) & BIT(31))) {
@@ -201,6 +240,8 @@ static bool mdp5_init(void)
 		readl(MDP_PP0 + PP_SYNC_CONFIG_HEIGHT), readl(MDP_PP0 + PP_VSYNC_INIT_VAL),
 		readl(MDP_PP0 + PP_SYNC_THRESH), readl(MDP_PP0 + PP_START_POS),
 		readl(MDP_PP0 + PP_RD_PTR_IRQ), readl(TLMM_GPIO_CFG(board->panel.te_gpio)));
+	if (ar & PP_AUTOREFRESH_EN)
+		autorefresh_stop();
 	/* Tear check: the TE gpio carries the panel's TE line into the MDP
 	 * (function 1, input, pull-down). The vsync counter runs at 19.2 MHz
 	 * over the panel's lines (height + porches) at its refresh rate and

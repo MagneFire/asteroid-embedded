@@ -60,8 +60,10 @@ int dsi_dcs_write(uint8_t cmd, const uint8_t *params, unsigned n)
 	uint32_t t0 = time_us();
 	while (!(readl(DSI_INT_CTRL) & 1)) {
 		if (time_us() - t0 > 20000) {
-			log_printf("dsi: command %02x timed out, int_ctrl %08lx\n", cmd,
-				   readl(DSI_INT_CTRL));
+			log_printf(
+				"dsi: command %02x timed out, int_ctrl %08lx status %08lx fifo %08lx\n",
+				cmd, readl(DSI_INT_CTRL), readl(DSI_STATUS),
+				readl(DSI_FIFO_STATUS));
 			return -ETIMEDOUT;
 		}
 	}

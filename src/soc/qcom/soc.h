@@ -109,6 +109,7 @@
 #define PP_START_POS          0x1c
 #define PP_RD_PTR_IRQ         0x20
 #define PP_AUTOREFRESH_CONFIG 0x30
+#define PP_AUTOREFRESH_EN     BIT(31)
 #define PP_VSYNC_COUNTER_EN   BIT(19)
 #define PP_VSYNC_IN_EN        BIT(20)
 
@@ -119,11 +120,17 @@
 #define MMSS_DSI_CLAMP              (MMSS_MISC_BASE + 0x014)
 #define MMSS_DSI_PHY_RESET          (MMSS_MISC_BASE + 0x108)
 #define DSI0_BASE                   (chip->dsi)
+#define DSI_CTRL                    (DSI0_BASE + 0x004)
+#define DSI_STATUS                  (DSI0_BASE + 0x008)
+#define DSI_STATUS_MDP_BUSY         BIT(2)
+#define DSI_FIFO_STATUS             (DSI0_BASE + 0x00c)
 #define DSI_DMA_CMD_OFFSET          (DSI0_BASE + 0x048)
 #define DSI_DMA_CMD_LENGTH          (DSI0_BASE + 0x04c)
 #define DSI_CMD_MODE_DMA_CTRL       (DSI0_BASE + 0x03c)
 #define DSI_CMD_MODE_DMA_SW_TRIGGER (DSI0_BASE + 0x090)
 #define DSI_INT_CTRL                (DSI0_BASE + 0x110)
+#define DSI_SOFT_RESET              (DSI0_BASE + 0x118)
+#define DSI_CLK_CTRL                (DSI0_BASE + 0x11c)
 #define DSI_LANE_STATUS             (DSI0_BASE + 0x0a8)
 #define DSI_LANE_CTRL               (DSI0_BASE + 0x0ac)
 #define DSI_LANE_SWAP               (DSI0_BASE + 0x0b0)
