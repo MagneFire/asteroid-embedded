@@ -46,7 +46,7 @@ struct CachedParagraphs {
 type InnerTextLayoutCache = crate::item_rendering::ItemCache<CachedParagraphs>;
 
 /// Entry count above which [`TextLayoutCache::sweep`] runs (~4.7KB per entry).
-const ENTRY_LIMIT: usize = 1024;
+const ENTRY_LIMIT: usize = 256;
 
 /// How many ellipsis glyphs [`TextLayoutCache::ellipsis`] keeps: one per font, size and stroke
 /// that elides.
