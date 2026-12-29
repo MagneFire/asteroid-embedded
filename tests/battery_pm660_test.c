@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "board/board.h"
+#include "bt/bt.h"
 #include "soc/qcom/battery_pm660.c"
 #include "check.h"
 
@@ -11,6 +12,7 @@ const struct touch_driver touch_tma525, touch_raydium;
 const struct motor_driver motor_aw8624, motor_pm660_erm;
 const struct hub_driver hub_snshub;
 const struct light_driver light_snshub;
+const struct bt_driver bt_qca;
 
 static const struct pm660_policy oppo = {
 	.zone_count = 8,

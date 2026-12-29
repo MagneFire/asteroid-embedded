@@ -93,6 +93,11 @@ const struct board board_hoki = {
 	.keys = { { .gpio = 35, .mpm = 11 } },
 	.resin_key = true,
 	.usb_phy_init = { 0x73, 0x3f, 0x7f },
+	/* WCN3988 on BLSP2 UART2 (gpio 20-23), woken by its RX line. */
+	.bt = { .driver = &bt_qca, .uart = 6, .gpio = 20, .func = 2, .reg_on = 47, .core_on = 57,
+		.mpm = 13, .smps = 5, .smps_uv = 1352000, .fw_part = "bluetooth",
+		.patch = "image/apbtfw11.tlv", .nvm = "image/apnv11.bin",
+		.addr_part = "persist", .addr_path = "btmac.ini" },
 	.touch = &touch_raydium,
 	.touch_pins = { .i2c = { .bus = 4, .sda = 14, .scl = 15, .func = 3, .addr = 0x39 }, .range = 416,
 			.irq = 65, .reset = 64, .mpm = 27 },

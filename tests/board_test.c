@@ -11,6 +11,7 @@
 #include <string.h>
 #include "asteroid.h"
 #include "board/board.h"
+#include "bt/bt.h"
 #include "display/display.h"
 #include "lib/fdt.h"
 #include "soc/max17050.h"
@@ -26,6 +27,7 @@ const struct hub_driver hub_stm32, hub_em7184, hub_m4, hub_nanohub, hub_lis3dsh,
 const struct motor_driver motor_drv2605, motor_pm8226, motor_gp_pwm, motor_aw8624, motor_pm660_erm;
 const struct backlight_driver backlight_lm3535, backlight_lm3530, backlight_lm36272;
 const struct lux_curve lm3535_aod_curve;
+const struct bt_driver bt_qca;
 const struct battery_driver battery_pmic, battery_pmic_gauge, battery_max17050,
 	battery_pmic_max17050, battery_smb231, battery_fan54511, battery_mp2661, battery_pm660;
 const struct gauge_driver gauge_stc3117, gauge_bq27421, gauge_max17050;
@@ -694,7 +696,17 @@ int main(int argc, char **argv)
 	      !board_hoki.keys[1].gpio && board_hoki.resin_key && board_hoki.pmic_mpm == 62);
 	CHECK(!memcmp(board_hoki.usb_phy_init, (const uint8_t[4]){ 0x73, 0x3f, 0x7f }, 4));
 	CHECK(board_hoki.motor == &motor_pm660_erm && board_hoki.motor_pins.vib_mv == 3200);
-	CHECK(!board_hoki.hub && !board_hoki.light && !board_hoki.bt.patch && !board_hoki.bt.wcnss);
+	CHECK(!board_hoki.hub && !board_hoki.light);
+	CHECK(board_hoki.bt.driver == &bt_qca && !board_hoki.bt.wcnss && board_hoki.bt.uart == 6 &&
+	      board_hoki.bt.gpio == 20 && board_hoki.bt.func == 2 && board_hoki.bt.reg_on == 47 &&
+	      board_hoki.bt.core_on == 57 && board_hoki.bt.mpm == 13);
+	CHECK(board_hoki.bt.smps == 5 && board_hoki.bt.smps_uv == 1352000 && !board_hoki.bt.ldo);
+	CHECK(!strcmp(board_hoki.bt.fw_part, "bluetooth") &&
+	      !strcmp(board_hoki.bt.patch, "image/apbtfw11.tlv") &&
+	      !strcmp(board_hoki.bt.nvm, "image/apnv11.bin") &&
+	      !strcmp(board_hoki.bt.addr_part, "persist") &&
+	      !strcmp(board_hoki.bt.addr_path, "btmac.ini"));
+	CHECK(!board_sturgeon.bt.driver && !board_beluga.bt.driver);
 	/* NOM_CAP is 299 mAh, and the gauge's last used word is there. */
 	const struct pm660_cell *hoki_cell = board_hoki.gauge.pm660_cell;
 	CHECK(board_hoki.battery_driver == &battery_pm660 && hoki_cell &&
