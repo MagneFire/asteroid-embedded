@@ -121,6 +121,43 @@ pub struct FontRequest {
     pub italic: bool,
 }
 
+/// The families that are a width and weight of the variable Noto Sans, as text has no width of its
+/// own: the family, its width in percent and its weight.
+#[cfg(feature = "shared-fontique")]
+const NOTO_SANS_INSTANCES: [(&str, f32, f32); 6] = [
+    ("Noto Sans SemiCondensed Light", 87.5, 300.),
+    ("Noto Sans SemiCondensed ExtraLight", 87.5, 200.),
+    ("Noto Sans SemiCondensed SemiBold", 87.5, 600.),
+    ("Noto Sans SemiCondensed Bold", 87.5, 700.),
+    ("Noto Sans Condensed Medium", 75., 500.),
+    ("Noto Sans ExtraCondensed ExtraLight", 62.5, 200.),
+];
+
+/// The family, width and weight of the font for text of `family` and `weight`. `Noto Sans`, also
+/// the family of text without one, is Light up to a weight of 500 and Bold above it.
+#[cfg(feature = "shared-fontique")]
+pub fn font_instance(
+    family: Option<&str>,
+    weight: Option<i32>,
+) -> (Option<&str>, fontique::FontWidth, Option<fontique::FontWeight>) {
+    const NOTO_SANS: &str = "Noto Sans";
+    if let Some(&(_, width, weight)) =
+        NOTO_SANS_INSTANCES.iter().find(|(name, ..)| family == Some(name))
+    {
+        return (
+            Some(NOTO_SANS),
+            fontique::FontWidth::from_percentage(width),
+            Some(fontique::FontWeight::new(weight)),
+        );
+    }
+    let weight = if family.is_none_or(|family| family == NOTO_SANS) {
+        Some(if weight.unwrap_or(400) > 500 { 700. } else { 300. })
+    } else {
+        weight.map(|weight| weight as f32)
+    };
+    (family, fontique::FontWidth::NORMAL, weight.map(fontique::FontWeight::new))
+}
+
 #[cfg(feature = "shared-fontique")]
 impl FontRequest {
     /// Attempts to query the fontique font collection for a matching font.
@@ -129,11 +166,11 @@ impl FontRequest {
         collection: &mut fontique::Collection,
         source_cache: &mut fontique::SourceCache,
     ) -> Option<fontique::QueryFont> {
+        let (family, width, weight) = font_instance(self.family.as_deref(), self.weight);
         let mut query = collection.query(source_cache);
         query.set_families(
-            self.family
-                .as_ref()
-                .map(|family| fontique::QueryFamily::from(family.as_str()))
+            family
+                .map(fontique::QueryFamily::from)
                 .into_iter()
                 .chain(
                     sharedfontique::FALLBACK_FAMILIES
@@ -143,17 +180,13 @@ impl FontRequest {
         );
 
         query.set_attributes(fontique::Attributes {
-            weight: self
-                .weight
-                .as_ref()
-                .map(|&weight| fontique::FontWeight::new(weight as f32))
-                .unwrap_or_default(),
+            width,
+            weight: weight.unwrap_or_default(),
             style: if self.italic {
                 fontique::FontStyle::Italic
             } else {
                 fontique::FontStyle::Normal
             },
-            ..Default::default()
         });
 
         let mut font = None;

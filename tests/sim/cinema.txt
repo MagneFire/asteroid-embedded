@@ -8,7 +8,7 @@ touch swipe 201 30 201 420 300
 wait 1000
 touch swipe 330 238 60 238 200
 wait 1000
-shot cinema-off 34833cbd4dbd0a3b
+shot cinema-off 320432e49e8c77a4
 touch tap 74 238
 wait 1000
 cinema
@@ -74,12 +74,12 @@ touch swipe 201 30 201 420 300
 wait 1000
 touch swipe 330 238 60 238 200
 wait 1000
-shot cinema-on 997332ac5d097c0e
+shot cinema-on 7e9eb8dd726834f8
 touch tap 201 238
 wait 1000
 cinema
 expect cinema off
-shot cinema-left b5f0a842809376e5
+shot cinema-left 7854f3c51dcf189f
 sim state
 expect awake 1 screen 3
 expect brightness 153

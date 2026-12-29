@@ -6,9 +6,8 @@
 """Make the fonts in ui/fonts from the upstream files ui/fonts/sources.toml names, checked by
 their sha256 and kept in build/fonts. Each font is cut down to the characters of its sets
 without hinting, which the renderer does not use. A variable font is first pinned to one
-instance. A font given a family is renamed to it: Slint picks fonts by family and weight but not
-by width, so each Noto Sans width style gets a family of its own, and an instance is named
-after its family alone rather than the default instance of its axes.
+instance, or its axes are limited to a range. A font given a family is renamed to it: an instance
+is named after its family alone rather than the default instance of its axes.
 
   tools/notofont.py [NotoSansThai-Regular.ttf...]
 """
@@ -149,7 +148,17 @@ def ligature_chars(font):
 def make(entry, sources, earlier):
     font = fetch(sources[entry["source"]], entry.get("member"))
     if "fvar" in font:
-        font = instancer.instantiateVariableFont(font, entry["axes"])
+        axes = {
+            tag: tuple(limit) if isinstance(limit, list) else limit
+            for tag, limit in entry["axes"].items()
+        }
+        font = instancer.instantiateVariableFont(font, axes)
+    if "fvar" in font:
+        font["fvar"].instances = []
+        # The subsetter needs an entry for glyphs that do not vary, which only a saved font has.
+        saved = io.BytesIO()
+        font.save(saved)
+        font = TTFont(saved, recalcTimestamp=False)
     opts = subset.Options()
     opts.name_IDs = NAMES
     opts.name_languages = ["*"]
@@ -183,7 +192,7 @@ def make(entry, sources, earlier):
 with open(os.path.join(FONTS, "sources.toml"), "rb") as f:
     manifest = tomllib.load(f)
 only = set(sys.argv[1:])
-earlier = ["NotoSans-Light.ttf"]
+earlier = ["NotoSans[wdth,wght].ttf"]
 for entry in manifest["font"]:
     fallback = entry.get("fallback", False)
     if not only or entry["file"] in only:

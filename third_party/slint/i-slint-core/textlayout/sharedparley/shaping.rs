@@ -91,16 +91,17 @@ impl LayoutWithoutLineBreaksBuilder {
         }
 
         if let Some(ref font_request) = self.font_request {
+            let (family, width, weight) = crate::graphics::font_instance(
+                font_request.family.as_deref(),
+                font_request.weight,
+            );
             let mut fallback_family_iter = sharedfontique::FALLBACK_FAMILIES
                 .into_iter()
                 .map(parley::style::FontFamilyName::Generic);
 
-            let font_families: &[parley::style::FontFamilyName] = if let Some(family) =
-                &font_request.family
-            {
-                let mut iter =
-                    core::iter::once(parley::style::FontFamilyName::named(family.as_str()))
-                        .chain(fallback_family_iter);
+            let font_families: &[parley::style::FontFamilyName] = if let Some(family) = family {
+                let mut iter = core::iter::once(parley::style::FontFamilyName::named(family))
+                    .chain(fallback_family_iter);
                 &core::array::from_fn::<
                     _,
                     { sharedfontique::FALLBACK_FAMILIES.as_slice().len() + 1 },
@@ -116,10 +117,9 @@ impl LayoutWithoutLineBreaksBuilder {
                 font_families,
             )));
 
-            if let Some(weight) = font_request.weight {
-                builder.push_default(parley::StyleProperty::FontWeight(
-                    parley::style::FontWeight::new(weight as f32),
-                ));
+            builder.push_default(parley::StyleProperty::FontWidth(width));
+            if let Some(weight) = weight {
+                builder.push_default(parley::StyleProperty::FontWeight(weight));
             }
             if let Some(letter_spacing) = font_request.letter_spacing {
                 builder.push_default(parley::StyleProperty::LetterSpacing(letter_spacing.get()));

@@ -1,8 +1,9 @@
 # The fonts tools/notofont.py makes in this directory: the upstream file each is cut from, the
-# instance of a variable font, the family a font is renamed to and the character sets it keeps
-# (SETS in the tool; "all" keeps every character). AsteroidDate-Light.ttf is cut from Raleway, whose
-# license reserves that name for the unchanged font. The fallback fonts are in the order text uses
-# them, after Noto Sans: each leaves out the characters an earlier one has.
+# instance of a variable font or the lowest, default and highest value of its axes, the family a
+# font is renamed to and the character sets it keeps (SETS in the tool; "all" keeps every
+# character). AsteroidDate-Light.ttf is cut from Raleway, whose license reserves that name for the
+# unchanged font. The fallback fonts are in the order text uses them, after Noto Sans: each leaves
+# out the characters an earlier one has.
 
 [source.noto-sans]
 url = "https://github.com/notofonts/latin-greek-cyrillic/releases/download/NotoSans-v2.015/NotoSans-v2.015.zip"
@@ -61,57 +62,10 @@ url = "https://github.com/google/fonts/raw/1179807583d55291a13604e30b6affd988d08
 sha256 = "de6c18832938afc99caf132b39d6a30a19bac7f2e812e28db2535b4608d27551"
 
 [[font]]
-file = "NotoSans-Light.ttf"
+file = "NotoSans[wdth,wght].ttf"
 source = "noto-sans"
-member = "NotoSans/hinted/ttf/NotoSans-Light.ttf"
-chars = ["text"]
-
-[[font]]
-file = "NotoSans-Bold.ttf"
-source = "noto-sans"
-member = "NotoSans/hinted/ttf/NotoSans-Bold.ttf"
-chars = ["text"]
-
-[[font]]
-file = "NotoSans-SemiCondensedLight.ttf"
-source = "noto-sans"
-member = "NotoSans/hinted/ttf/NotoSans-SemiCondensedLight.ttf"
-family = "Noto Sans SemiCondensed Light"
-chars = ["text"]
-
-[[font]]
-file = "NotoSans-SemiCondensedExtraLight.ttf"
-source = "noto-sans"
-member = "NotoSans/hinted/ttf/NotoSans-SemiCondensedExtraLight.ttf"
-family = "Noto Sans SemiCondensed ExtraLight"
-chars = ["text"]
-
-[[font]]
-file = "NotoSans-SemiCondensedSemiBold.ttf"
-source = "noto-sans"
-member = "NotoSans/hinted/ttf/NotoSans-SemiCondensedSemiBold.ttf"
-family = "Noto Sans SemiCondensed SemiBold"
-chars = ["text"]
-
-[[font]]
-file = "NotoSans-SemiCondensedBold.ttf"
-source = "noto-sans"
-member = "NotoSans/hinted/ttf/NotoSans-SemiCondensedBold.ttf"
-family = "Noto Sans SemiCondensed Bold"
-chars = ["text"]
-
-[[font]]
-file = "NotoSans-CondensedMedium.ttf"
-source = "noto-sans"
-member = "NotoSans/hinted/ttf/NotoSans-CondensedMedium.ttf"
-family = "Noto Sans Condensed Medium"
-chars = ["text"]
-
-[[font]]
-file = "NotoSans-ExtraCondensedExtraLight.ttf"
-source = "noto-sans"
-member = "NotoSans/hinted/ttf/NotoSans-ExtraCondensedExtraLight.ttf"
-family = "Noto Sans ExtraCondensed ExtraLight"
+member = "NotoSans/unhinted/variable-ttf/NotoSans[wdth,wght].ttf"
+axes = { wght = [200, 400, 700], wdth = [62.5, 100, 100] }
 chars = ["text"]
 
 [[font]]

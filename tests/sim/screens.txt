@@ -6,15 +6,15 @@ wait 1500
 shot face c9dd398243fde5f3
 touch swipe 201 30 201 420 300
 wait 1000
-shot quick 269d658f3e4b7010
+shot quick c9be00c0aafec931
 touch swipe 201 420 201 30 300
 wait 1000
 touch swipe 201 420 201 30 300
 wait 1000
-shot launcher 08a55210a75f1417
+shot launcher e2686518ccc9b773
 touch tap 201 238
 wait 1500
-shot activity 276316e2b73ed6de
+shot activity 0014d00307917f6d
 touch swipe 5 240 380 240 300
 wait 1500
 touch swipe 201 30 201 420 300
@@ -22,17 +22,17 @@ wait 1500
 shot face-again c9dd398243fde5f3
 notify Hello from the simulator
 wait 1000
-shot popup 16e9c071eb63adf0
+shot popup 8eb6724f09a4aade
 wait 6000
 touch swipe 20 240 380 240 300
 wait 1000
-shot notes 629b95620169a0cb
+shot notes 3e103f5a46ae121a
 touch swipe 380 240 20 240 300
 wait 1000
 agenda add 2026-12-31 12:00 13:00 Lunch
 touch swipe 380 240 20 240 300
 wait 1000
-shot today efa0ea9aa91937cd
+shot today 4a301bf5f4086006
 # The burn-in shift moves the always-on face at random.
 set burnin 0
 sleep
@@ -50,15 +50,15 @@ set quick.hidden 12
 wait 500
 touch swipe 201 30 201 420 300
 wait 1500
-shot quick-hidden c3d7f7c518df4b20
+shot quick-hidden 4929c15f37d880a1
 touch tap 265 80
 wait 1500
 touch tap 200 272
 wait 1500
-shot quick-page 2d590e1c5d694d63
+shot quick-page 9e77fa0af1684145
 sim battery 14
 wait 1500
-shot low-battery c14f5f4a990b2b42
+shot low-battery 942466259b59848d
 touch tap 201 238
 wait 1000
-shot low-battery-dismissed 2d590e1c5d694d63
+shot low-battery-dismissed 9e77fa0af1684145

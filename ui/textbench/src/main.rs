@@ -19,12 +19,7 @@ use slint::{ComponentHandle, PlatformError};
 
 slint::include_modules!();
 
-static FONTS: [&[u8]; 4] = [
-    include_bytes!("../../fonts/NotoSans-SemiCondensedLight.ttf"),
-    include_bytes!("../../fonts/NotoSans-SemiCondensedSemiBold.ttf"),
-    include_bytes!("../../fonts/NotoSans-SemiCondensedBold.ttf"),
-    include_bytes!("../../fonts/NotoSans-CondensedMedium.ttf"),
-];
+static FONTS: [&[u8]; 1] = [include_bytes!("../../fonts/NotoSans[wdth,wght].ttf")];
 
 const SIZE: usize = 320;
 

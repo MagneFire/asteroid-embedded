@@ -73,6 +73,7 @@ mod tests {
     use alloc::vec::Vec;
     use i_slint_common::sharedfontique::fontique::{Blob, CollectionOptions, FamilyId};
     use i_slint_common::sharedfontique::skrifa::{FontRef, MetadataProvider, string::StringId};
+    use i_slint_core::graphics::font_instance;
 
     /// The UI's fonts and the fallback fonts registered and chained as the firmware does it,
     /// with each family's fonts.
@@ -185,6 +186,44 @@ mod tests {
             let missing: Vec<_> = want.chars().filter(|&c| !has(font, c)).collect();
             assert!(missing.is_empty(), "{family} lacks {missing:?}");
         }
-        assert_eq!(checked, (8, 2));
+        assert_eq!(checked, (1, 2));
+    }
+
+    /// Slint knows the width and weight of each Noto Sans family the UI names, and the font has
+    /// them.
+    #[test]
+    fn noto_sans_has_the_families_of_the_ui() {
+        let font = FontRef::new(crate::watch::FONTS[0]).unwrap();
+        let has = |tag: &str, value: f32| {
+            let axis = font.axes().iter().find(|axis| axis.tag() == tag).unwrap();
+            (axis.min_value()..=axis.max_value()).contains(&value)
+        };
+        let mut checked = 0;
+        for file in std::fs::read_dir("ui").unwrap() {
+            let source = std::fs::read_to_string(file.unwrap().path()).unwrap();
+            for family in source
+                .split('"')
+                .filter(|text| text.starts_with("Noto Sans "))
+            {
+                let (instance, width, weight) = font_instance(Some(family), None);
+                assert_eq!(instance, Some(FIRST), "{family}");
+                assert!(has("wdth", width.percentage()), "{family}");
+                assert!(has("wght", weight.unwrap().value()), "{family}");
+                checked += 1;
+            }
+        }
+        assert!(checked > 0);
+    }
+
+    #[test]
+    fn noto_sans_is_light_or_bold() {
+        for (weight, want) in [(None, 300.), (Some(500), 300.), (Some(600), 700.)] {
+            for family in [None, Some(FIRST)] {
+                let instance = font_instance(family, weight);
+                assert_eq!((instance.0, instance.2.unwrap().value()), (family, want));
+            }
+        }
+        let (family, _, weight) = font_instance(Some("Roboto"), Some(500));
+        assert_eq!((family, weight.unwrap().value()), (Some("Roboto"), 500.));
     }
 }

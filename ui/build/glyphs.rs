@@ -1,7 +1,7 @@
 // The Cortex-M build's text: each face's glyphs as distance fields at one size, which the
 // renderer scales to whatever size the text asks for, written as Slint bitmap fonts (fonts.rs).
 use crate::sdf::{self, Flatten, Outline};
-use skrifa::instance::{LocationRef, Size};
+use skrifa::instance::Size;
 use skrifa::outline::{DrawSettings, OutlinePen};
 use skrifa::{FontRef, MetadataProvider};
 use std::fmt::Write as _;
@@ -14,11 +14,12 @@ pub enum Chars {
     Only(&'static str),
 }
 
-/// A face: its file in fonts/, the family and weight the UI asks for, the size in pixels its
-/// fields are made at, its characters, and the other families the UI asks for that are drawn with
-/// its glyphs.
+/// A face: its file in fonts/, the instance where that is a variable font, the family and weight
+/// the UI asks for, the size in pixels its fields are made at, its characters, and the other
+/// families the UI asks for that are drawn with its glyphs.
 pub struct Face {
     pub file: &'static str,
+    pub axes: &'static [(&'static str, f32)],
     pub family: &'static str,
     pub weight: u16,
     pub px: f32,
@@ -73,8 +74,9 @@ pub fn write(out: &std::path::Path, faces: &[Face]) -> std::collections::BTreeSe
         let data = std::fs::read(format!("fonts/{}", face.file)).unwrap();
         let font = FontRef::new(&data).unwrap();
         let size = Size::new(face.px);
+        let location = font.axes().location(face.axes.iter().copied());
         let charmap = font.charmap();
-        let advances = font.glyph_metrics(size, LocationRef::default());
+        let advances = font.glyph_metrics(size, &location);
         let outlines = font.outline_glyphs();
         let chars: Vec<char> = face
             .chars
@@ -95,10 +97,7 @@ pub fn write(out: &std::path::Path, faces: &[Face]) -> std::collections::BTreeSe
             outlines
                 .get(gid)
                 .unwrap()
-                .draw(
-                    DrawSettings::unhinted(size, LocationRef::default()),
-                    &mut pen,
-                )
+                .draw(DrawSettings::unhinted(size, &location), &mut pen)
                 .unwrap();
             pen.close();
             if pen.segs.is_empty() {
@@ -146,7 +145,7 @@ pub fn write(out: &std::path::Path, faces: &[Face]) -> std::collections::BTreeSe
                 Some(first) => assert_eq!(first, &chars, "{} lacks text characters", face.file),
             }
         }
-        let m = font.metrics(Size::unscaled(), LocationRef::default());
+        let m = font.metrics(Size::unscaled(), &location);
         for family in std::iter::once(&face.family).chain(face.also) {
             fonts.push(format!(
                 "    BitmapFont {{ family_name: Slice::from_slice({family:?}.as_bytes()), character_map: Slice::from_slice(&MAP_{n}), \

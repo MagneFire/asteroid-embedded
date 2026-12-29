@@ -531,6 +531,8 @@ fn apps(out: &std::path::Path, leave_out: &[String]) {
     std::fs::write(out.join("apps_built.slint"), slint).unwrap();
 }
 
+const NOTO_SANS: &str = "NotoSans[wdth,wght].ttf";
+
 /// The faces the Cortex-M build draws text with. The UI's other families are drawn with the
 /// nearest of these (`also`); a family not listed falls back to the face of the nearest weight.
 /// A light face's field is made at about the size its labels are drawn: from 16 px its stems are
@@ -540,7 +542,8 @@ const MCU_FACES: &[glyphs::Face] = {
     const DIGITS: &str = "0123456789:";
     &[
         Face {
-            file: "NotoSans-Light.ttf",
+            file: NOTO_SANS,
+            axes: &[("wght", 300.0)],
             family: "Noto Sans",
             weight: 300,
             px: 24.0,
@@ -552,7 +555,8 @@ const MCU_FACES: &[glyphs::Face] = {
             ],
         },
         Face {
-            file: "NotoSans-Bold.ttf",
+            file: NOTO_SANS,
+            axes: &[("wght", 700.0)],
             family: "Noto Sans",
             weight: 700,
             px: 16.0,
@@ -565,6 +569,7 @@ const MCU_FACES: &[glyphs::Face] = {
         },
         Face {
             file: "Roboto-Medium.ttf",
+            axes: &[],
             family: "Roboto",
             weight: 500,
             px: 32.0,
@@ -573,6 +578,7 @@ const MCU_FACES: &[glyphs::Face] = {
         },
         Face {
             file: "Roboto-Light.ttf",
+            axes: &[],
             family: "Roboto",
             weight: 300,
             px: 32.0,
@@ -581,6 +587,7 @@ const MCU_FACES: &[glyphs::Face] = {
         },
         Face {
             file: "AsteroidDate-Light.ttf",
+            axes: &[],
             family: "Asteroid Date",
             weight: 300,
             px: 30.0,
@@ -795,12 +802,18 @@ fn activity_arc(out: &std::path::Path) {
     std::fs::write(out.join("activity_arc.slint"), slint).unwrap();
 }
 
-/// The glyphs of text in the font at px as SVG paths from the baseline's start, filled with
-/// fill, and the text's width.
-fn glyph_paths(font: &FontRef, text: &str, px: f32, fill: &str) -> (String, f32) {
+/// The glyphs of text in the font's location at px as SVG paths from the baseline's start, filled
+/// with fill, and the text's width.
+fn glyph_paths(
+    font: &FontRef,
+    location: LocationRef,
+    text: &str,
+    px: f32,
+    fill: &str,
+) -> (String, f32) {
     let size = Size::new(px);
     let charmap = font.charmap();
-    let metrics = font.glyph_metrics(size, LocationRef::default());
+    let metrics = font.glyph_metrics(size, location);
     let outlines = font.outline_glyphs();
     let mut out = String::new();
     let mut x = 0.0f32;
@@ -812,10 +825,7 @@ fn glyph_paths(font: &FontRef, text: &str, px: f32, fill: &str) -> (String, f32)
         outlines
             .get(gid)
             .unwrap()
-            .draw(
-                DrawSettings::unhinted(size, LocationRef::default()),
-                &mut pen,
-            )
+            .draw(DrawSettings::unhinted(size, location), &mut pen)
             .unwrap();
         write!(
             out,
@@ -839,10 +849,12 @@ fn game_shapes(out: &std::path::Path) {
     std::fs::create_dir_all(&dir).unwrap();
     let field = (size * size / 2.0).sqrt().floor();
     let tile = field / 4.0 - 5.0;
-    let font_data = std::fs::read("fonts/NotoSans-Bold.ttf").unwrap();
+    let font_data = std::fs::read(format!("fonts/{NOTO_SANS}")).unwrap();
     let font = FontRef::new(&font_data).unwrap();
+    let location = font.axes().location([("wght", 700.0)]);
+    let bold = LocationRef::from(&location);
     let cap = |px: f32| {
-        font.metrics(Size::new(px), LocationRef::default())
+        font.metrics(Size::new(px), bold)
             .cap_height
             .unwrap_or(px * 0.7)
     };
@@ -875,7 +887,7 @@ fn game_shapes(out: &std::path::Path) {
         ("caption-left", "BEST", 45.0),
         ("caption-right", "SCORE", -45.0),
     ] {
-        let (paths, width) = glyph_paths(&font, text, 12.0, "#eee4da");
+        let (paths, width) = glyph_paths(&font, bold, text, 12.0, "#eee4da");
         let svg = format!(
             "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{bbox}\" height=\"{bbox}\" viewBox=\"0 0 {bbox} {bbox}\"><g transform=\"translate({c} {c}) rotate({angle}) translate({x:.2} {y:.2})\">{paths}</g></svg>",
             c = bbox / 2.0,
@@ -887,13 +899,13 @@ fn game_shapes(out: &std::path::Path) {
     }
     let digit_px = 28.0;
     let advance = font
-        .glyph_metrics(Size::new(20.0), LocationRef::default())
+        .glyph_metrics(Size::new(20.0), bold)
         .advance_width(font.charmap().map('0').unwrap())
         .unwrap();
     for (name, angle) in [("digits-left", 45.0), ("digits-right", -45.0)] {
         writeln!(slint, "    out property <[string]> {name}: [").unwrap();
         for d in 0..10 {
-            let (paths, width) = glyph_paths(&font, &d.to_string(), 20.0, "white");
+            let (paths, width) = glyph_paths(&font, bold, &d.to_string(), 20.0, "white");
             let svg = format!(
                 "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{digit_px}\" height=\"{digit_px}\" viewBox=\"0 0 {digit_px} {digit_px}\"><g transform=\"translate({c} {c}) rotate({angle}) translate({x:.2} {y:.2})\">{paths}</g></svg>",
                 c = digit_px / 2.0,
