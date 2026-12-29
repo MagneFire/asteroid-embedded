@@ -201,6 +201,8 @@ host_test(dsi_phy_12nm MMIO SOURCES src/display/mdss_rest.c src/display/dsi_phy_
   src/soc/qcom/chip.c)
 host_test(mshc SOC exynos3250 MMIO SOURCES src/soc/exynos3250/mshc_clk.c)
 host_test(exynos_adc SOC exynos3250 MMIO SOURCES src/soc/exynos3250/batt_therm.c)
+# uart.c is included by the test itself.
+host_test(exynos_uart SOC exynos3250 MMIO SOURCES src/soc/exynos3250/uart_div.c)
 host_test(charger_max77836 SOC exynos3250 SOURCES src/soc/exynos3250/batt_therm.c src/soc/charge_policy.c
           src/lib/fmt.c)
 host_test(i2c_gpio SOC exynos3250 SOURCES src/soc/i2c_gpio.c)

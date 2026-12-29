@@ -57,12 +57,12 @@
 #define FIFO_SIZE        256u
 
 static struct uart {
-	bool up, flow, held;
+	bool up, flow, held, rx_masked;
 	uint32_t clk_hz, div, frac;
 	uint8_t first_gpio, func;
 	uint8_t ring[RING];
 	volatile uint32_t head, tail;
-	uint32_t rx, tx, overruns, errors, dropped;
+	uint32_t rx, tx, overruns, errors;
 } uart0;
 
 static struct uart *get(unsigned n)
@@ -80,16 +80,16 @@ static void wr(uint32_t reg, uint32_t v)
 	writel(v, UART_BASE(0) + reg);
 }
 
+static bool ring_is_full(const struct uart *port)
+{
+	return (port->head + 1) % RING == port->tail;
+}
+
 static void put(struct uart *u, uint8_t c)
 {
-	uint32_t next = (u->head + 1) % RING;
-	if (next == u->tail) {
-		u->dropped++;
-		return;
-	}
 	u->ring[u->head] = c;
 	barrier();
-	u->head = next;
+	u->head = (u->head + 1) % RING;
 	u->rx++;
 }
 
@@ -101,9 +101,15 @@ static unsigned rx_level(void)
 
 static void drain(void)
 {
-	for (unsigned k = rx_level(); k; k = rx_level())
-		while (k--)
+	bool full = ring_is_full(&uart0);
+	for (unsigned level = rx_level(); level && !full; level = rx_level())
+		for (; level && !full; level--) {
 			put(&uart0, (uint8_t)rd(URXH));
+			full = ring_is_full(&uart0);
+		}
+	uart0.rx_masked = full;
+	/* The interrupt does not clear while the FIFO holds data. */
+	wr(UINTM, UINT_ALL & ~(full ? UINT_ERR : UINT_RX | UINT_ERR));
 }
 
 static void service(void)
@@ -209,9 +215,9 @@ int uart_init(unsigned n, unsigned first_gpio, unsigned func, uint32_t baud, boo
 		return -EINVAL;
 	}
 	port->head = port->tail = 0;
-	port->rx = port->tx = port->overruns = port->errors = port->dropped = 0;
+	port->rx = port->tx = port->overruns = port->errors = 0;
 	port->flow = flow;
-	port->held = false;
+	port->held = port->rx_masked = false;
 	port->first_gpio = (uint8_t)first_gpio;
 	port->func = (uint8_t)func;
 	port->div = div;
@@ -280,6 +286,11 @@ unsigned uart_read(unsigned n, uint8_t *p, unsigned len)
 		barrier();
 		u->tail = (u->tail + 1) % RING;
 	}
+	if (k && u->rx_masked) {
+		uint32_t flags = irq_save();
+		drain();
+		irq_restore(flags);
+	}
 	return k;
 }
 
@@ -335,5 +346,5 @@ void uart_stats(unsigned n, uint32_t *rx, uint32_t *tx, uint32_t *errors)
 {
 	*rx = uart0.rx;
 	*tx = uart0.tx;
-	*errors = uart0.dropped + uart0.overruns + uart0.errors;
+	*errors = uart0.overruns + uart0.errors;
 }
