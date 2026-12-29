@@ -12,6 +12,7 @@ endif()
 # Rust's own libraries are built for size, which needs unstable flags.
 set(UI_CARGO_FLAGS FLAGS -Zbuild-std=core,alloc -Zbuild-std-features=optimize_for_size)
 set(UI_ENV RUSTC_BOOTSTRAP=1)
+set(UI_RUSTFLAGS -C target-feature=+thumb-mode)
 # Only the minnow build sets glyph_bins.
 set(UI_CFG --check-cfg cfg\(glyph_bins\))
 
