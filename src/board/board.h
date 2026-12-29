@@ -308,6 +308,7 @@ extern const struct hub_driver hub_stm32, hub_em7184, hub_m4, hub_nanohub, hub_l
 	hub_lsm6dso, hub_mpu6515, hub_icm40604, hub_em7180, hub_xpro, hub_snshub, hub_ssp;
 extern const struct motor_driver motor_drv2605, motor_pm8226, motor_ldo, motor_gp_pwm, motor_aw8624,
 	motor_audioh, motor_pm660_erm;
+extern const struct bt_driver bt_qca;
 extern const struct backlight_driver backlight_lm3535, backlight_lm3530, backlight_lm36272,
 	backlight_lm3630a;
 extern const struct lux_curve lm3535_aod_curve;
@@ -481,7 +482,14 @@ struct board {
 		 * significant byte first; false if it is not there. */
 		bool (*addr_read)(uint8_t addr[6]);
 		const char *patch;
-		uint8_t sleep_mode[12]; /* the 0xfc27 parameters */
+		/* For a chip bcm.c does not drive itself. Of the fields above
+		 * it uses the UART, REG_ON, the MPM pin and the address. */
+		const struct bt_driver *driver;
+		uint8_t core_on; /* a second enable line, raised after REG_ON */
+		uint8_t smps;    /* the PMIC buck that feeds it, 0 for none */
+		uint32_t smps_uv;
+		const char *fw_part, *nvm; /* where patch and this are paths */
+		uint8_t sleep_mode[12];    /* the 0xfc27 parameters */
 		bool uart_clk_48m;
 		/* The SoC's own WCNSS core instead of a chip. */
 		bool wcnss;

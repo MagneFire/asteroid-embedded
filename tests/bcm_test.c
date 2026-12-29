@@ -229,11 +229,68 @@ static void handshake(bool dev_active, bool host_active)
 	CHECK(bt_lpm_get_next_ms() == UINT32_MAX);
 }
 
+static unsigned driver_calls;
+
+static int driver_start(const uint8_t *bdaddr, struct bt_info *info)
+{
+	driver_calls++;
+	return 0;
+}
+
+static void driver_action(void)
+{
+	driver_calls++;
+}
+
+static bool driver_predicate(void)
+{
+	driver_calls++;
+	return true;
+}
+
+static bool driver_link_byte(uint8_t byte)
+{
+	return byte == 0xfd;
+}
+
+static uint32_t driver_next_ms(void)
+{
+	return 7;
+}
+
+/* A chip with its own driver: none of it touches this one's lines. */
+static void own_driver(void)
+{
+	static const struct bt_driver driver = {
+		.start = driver_start,
+		.stop = driver_action,
+		.is_running = driver_predicate,
+		.tx_activity = driver_action,
+		.link_byte = driver_link_byte,
+		.lpm_poll = driver_action,
+		.lpm_get_next_ms = driver_next_ms,
+		.can_power_collapse = driver_predicate,
+	};
+	test_board.bt.driver = &driver;
+	unsigned dev_wake = pins[DEV_WAKE];
+	struct bt_info info;
+	CHECK(bt_is_present() && !bt_start(NULL, &info) && bt_is_running());
+	bt_tx_activity();
+	bt_lpm_poll();
+	CHECK(bt_can_power_collapse() && bt_lpm_get_next_ms() == 7);
+	CHECK(bt_link_byte(0xfd) && !bt_link_byte(0x04));
+	bt_stop();
+	CHECK(driver_calls == 6 && pins[DEV_WAKE] == dev_wake);
+	test_board.bt.driver = NULL;
+	CHECK(!bt_is_running() && !bt_link_byte(0xfd));
+}
+
 int main(void)
 {
 	handshake(true, true);
 	handshake(false, false);
 	handshake(true, false);
+	own_driver();
 	if (failures)
 		printf("%d failures\n", failures);
 	return failures != 0;

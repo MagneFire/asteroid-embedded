@@ -64,7 +64,7 @@ set(SRCS_qcom ${SRCS_ap}
   src/soc/charger_mp2661.c src/soc/mp2661.c
   src/soc/stc3117.c src/soc/gauge_stc3117.c src/soc/bq27421.c src/soc/gauge_bq27421.c src/gpu/a3xx.c
   src/gpu/draw.c src/gpu/paint.c src/gpu/soft.c src/gpu/qcom_compose.c
-  src/bt/bcm.c src/usb/dcd_ci_hs_msm.c src/usb/port_ci_hs_msm.c src/storage/emmc_msm.c)
+  src/bt/bcm.c src/bt/qca.c src/usb/dcd_ci_hs_msm.c src/usb/port_ci_hs_msm.c src/storage/emmc_msm.c)
 
 set(SRCS_omap3 ${SRCS_ap}
   src/soc/omap3/init.c src/soc/omap3/intc.c src/soc/omap3/timer.c src/soc/omap3/wdt.c src/soc/omap3/clock.c

@@ -26,6 +26,7 @@ static struct {
 	uint8_t *rsp;
 	unsigned max, len;
 	int status;
+	bool for_vendor_event;
 } waiting;
 
 static unsigned header_len(uint8_t t)
@@ -40,25 +41,34 @@ static unsigned payload_len(void)
 				   pkt[2];
 }
 
+static void finish_wait(int status, const uint8_t *data, unsigned len)
+{
+	waiting.status = status;
+	waiting.len = len < waiting.max ? len : waiting.max;
+	if (waiting.rsp && waiting.len)
+		memcpy(waiting.rsp, data, waiting.len);
+	waiting.done = true;
+}
+
 static void deliver(void)
 {
 	packets++;
 	if (type == HCI_EVENT && waiting.opcode && !waiting.done) {
+		if (waiting.for_vendor_event && pkt[0] == HCI_EV_VENDOR) {
+			finish_wait(0, pkt + 2, pkt[1]);
+			return;
+		}
 		if (pkt[0] == HCI_EV_COMMAND_COMPLETE && pkt[1] >= 3 &&
 		    (pkt[3] | pkt[4] << 8) == waiting.opcode) {
-			unsigned n = pkt[1] - 3u;
-			waiting.status = n ? pkt[5] : 0;
-			waiting.len = n < waiting.max ? n : waiting.max;
-			if (waiting.rsp)
-				memcpy(waiting.rsp, pkt + 5, waiting.len);
-			waiting.done = true;
+			int status = pkt[1] > 3 ? pkt[5] : 0;
+			if (status || !waiting.for_vendor_event)
+				finish_wait(status, pkt + 5, pkt[1] - 3u);
 			return;
 		}
 		if (pkt[0] == HCI_EV_COMMAND_STATUS && pkt[1] >= 4 &&
 		    (pkt[4] | pkt[5] << 8) == waiting.opcode) {
-			waiting.status = pkt[2];
-			waiting.len = 0;
-			waiting.done = true;
+			if (pkt[2] || !waiting.for_vendor_event)
+				finish_wait(pkt[2], NULL, 0);
 			return;
 		}
 	}
@@ -187,8 +197,8 @@ int hci_send(uint8_t t, const uint8_t *p, unsigned n)
 	return uart_write(BT_UART, txbuf, n + 1);
 }
 
-int hci_cmd(uint16_t opcode, const void *param, uint8_t plen, uint8_t *rsp, unsigned *rsp_len,
-	    uint32_t timeout_ms)
+static int run_command(uint16_t opcode, const void *param, uint8_t plen, uint8_t *rsp,
+		       unsigned *rsp_len, uint32_t timeout_ms)
 {
 	uint8_t c[3 + 255];
 	c[0] = (uint8_t)opcode;
@@ -219,6 +229,20 @@ int hci_cmd(uint16_t opcode, const void *param, uint8_t plen, uint8_t *rsp, unsi
 	if (rsp_len)
 		*rsp_len = waiting.len;
 	return waiting.status;
+}
+
+int hci_cmd(uint16_t opcode, const void *param, uint8_t plen, uint8_t *rsp, unsigned *rsp_len,
+	    uint32_t timeout_ms)
+{
+	waiting.for_vendor_event = false;
+	return run_command(opcode, param, plen, rsp, rsp_len, timeout_ms);
+}
+
+int hci_vendor_cmd(uint16_t opcode, const void *param, uint8_t plen, uint8_t *rsp,
+		   unsigned *rsp_len, uint32_t timeout_ms)
+{
+	waiting.for_vendor_event = true;
+	return run_command(opcode, param, plen, rsp, rsp_len, timeout_ms);
 }
 
 void hci_stats(uint32_t *p, uint32_t *e)

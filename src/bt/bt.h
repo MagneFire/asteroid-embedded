@@ -16,6 +16,7 @@
 
 #define HCI_EV_COMMAND_COMPLETE 0x0e
 #define HCI_EV_COMMAND_STATUS   0x0f
+#define HCI_EV_VENDOR           0xff
 
 typedef void (*hci_packet_fn)(uint8_t type, const uint8_t *data, unsigned len);
 
@@ -26,6 +27,9 @@ void hci_rx_byte(uint8_t byte);
 int hci_send(uint8_t type, const uint8_t *data, unsigned len) __attribute__((warn_unused_result));
 int hci_cmd(uint16_t opcode, const void *param, uint8_t plen, uint8_t *rsp, unsigned *rsp_len,
 	    uint32_t timeout_ms) __attribute__((warn_unused_result));
+/* Answered by a vendor event instead, whose parameters go into rsp. */
+int hci_vendor_cmd(uint16_t opcode, const void *param, uint8_t plen, uint8_t *rsp,
+		   unsigned *rsp_len, uint32_t timeout_ms) __attribute__((warn_unused_result));
 void hci_stats(uint32_t *packets, uint32_t *errors);
 
 /* Packets without the H4 type byte, each whole: the link's poll hands
@@ -71,6 +75,19 @@ void bt_lpm_poll(void);
 uint32_t bt_lpm_get_next_ms(void);
 bool bt_can_power_collapse(void);
 void bt_power_collapse(bool down);
+
+/* A chip whose driver is built next to bcm.c, which passes the calls
+ * above on to it when the board names one. */
+struct bt_driver {
+	int (*start)(const uint8_t *bdaddr, struct bt_info *info);
+	void (*stop)(void);
+	bool (*is_running)(void);
+	void (*tx_activity)(void);
+	bool (*link_byte)(uint8_t byte);
+	void (*lpm_poll)(void);
+	uint32_t (*lpm_get_next_ms)(void);
+	bool (*can_power_collapse)(void);
+};
 
 enum bt_host_state {
 	BT_HOST_OFF,

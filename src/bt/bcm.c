@@ -27,6 +27,7 @@
 #define BAUD_BOOT         115200
 #define BAUD_FAST         3000000
 #define PATCH_NAME        (board->bt.patch)
+#define DRIVER            (board->bt.driver)
 
 #define HCI_RESET               0x0c03
 #define HCI_READ_LOCAL_NAME     0x0c14
@@ -194,6 +195,8 @@ bool bt_is_present(void)
 
 int bt_start(const uint8_t *bdaddr, struct bt_info *info)
 {
+	if (DRIVER)
+		return DRIVER->start(bdaddr, info);
 	uint32_t hcd_len;
 	memset(info, 0, sizeof *info);
 	/* The integrated core: its driver sets the address itself. */
@@ -305,6 +308,10 @@ int bt_start(const uint8_t *bdaddr, struct bt_info *info)
 
 void bt_stop(void)
 {
+	if (DRIVER) {
+		DRIVER->stop();
+		return;
+	}
 	if (WCNSS) {
 		wcnss_bt_stop();
 		return;
@@ -319,6 +326,8 @@ void bt_stop(void)
 
 bool bt_is_running(void)
 {
+	if (DRIVER)
+		return DRIVER->is_running();
 	return WCNSS ? wcnss_bt_is_running() : running;
 }
 
@@ -329,11 +338,15 @@ static bool host_wake_asserted(void)
 
 bool bt_link_byte(uint8_t c)
 {
-	return false;
+	return DRIVER && DRIVER->link_byte(c);
 }
 
 void bt_tx_activity(void)
 {
+	if (DRIVER) {
+		DRIVER->tx_activity();
+		return;
+	}
 	tx_t = time_ms();
 	if (!dev_awake) {
 		gpio_set(GPIO_BT_DEV_WAKE, DEV_WAKE_ACTIVE);
@@ -343,6 +356,10 @@ void bt_tx_activity(void)
 
 void bt_lpm_poll(void)
 {
+	if (DRIVER) {
+		DRIVER->lpm_poll();
+		return;
+	}
 	if (running && dev_awake && time_ms() - tx_t >= DEV_WAKE_IDLE_MS && uart_is_idle(BT_UART)) {
 		gpio_set(GPIO_BT_DEV_WAKE, !DEV_WAKE_ACTIVE);
 		dev_awake = false;
@@ -351,6 +368,8 @@ void bt_lpm_poll(void)
 
 uint32_t bt_lpm_get_next_ms(void)
 {
+	if (DRIVER)
+		return DRIVER->lpm_get_next_ms();
 	if (!running || !dev_awake)
 		return UINT32_MAX;
 	uint32_t idle = time_ms() - tx_t;
@@ -359,6 +378,8 @@ uint32_t bt_lpm_get_next_ms(void)
 
 bool bt_can_power_collapse(void)
 {
+	if (DRIVER)
+		return DRIVER->can_power_collapse();
 	if (hci_link_is_attached())
 		return hci_link_is_idle();
 	if (WCNSS)
