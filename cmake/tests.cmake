@@ -152,12 +152,10 @@ host_test(bt_adv SOURCES src/bt/adv.c)
 # gatt.c and gatt_console.c are included by the tests themselves.
 host_test(bt_gatt)
 host_test(bt_console LIBS host_common)
-set(NIMBLE third_party/nimble)
+include(cmake/nimble.cmake)
 foreach(t bt_gatt bt_console)
   target_include_directories(${t}_test PRIVATE src/bt/port)
-  target_include_directories(${t}_test SYSTEM PRIVATE
-    ${NIMBLE}/nimble/include ${NIMBLE}/nimble/host/include ${NIMBLE}/nimble/transport/include
-    ${NIMBLE}/porting/nimble/include third_party/mbedtls/include)
+  target_include_directories(${t}_test SYSTEM PRIVATE ${NIMBLE_INCLUDES})
   target_compile_definitions(${t}_test PRIVATE MBEDTLS_CONFIG_FILE="bt_mbedtls_config.h")
 endforeach()
 host_test(bcm SOC exynos3250 SOURCES src/bt/bcm.c src/sched.c OPTIONS -Wno-constant-logical-operand)
