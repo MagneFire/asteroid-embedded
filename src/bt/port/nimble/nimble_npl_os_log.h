@@ -4,8 +4,10 @@
 
 void bt_npl_vlog(const char *fmt, va_list ap);
 
+#ifndef BT_NPL_LOG_INFO
+#define BT_NPL_LOG_INFO 1
+#endif
 #define BT_NPL_LOG_DEBUG    0
-#define BT_NPL_LOG_INFO     1
 #define BT_NPL_LOG_WARN     1
 #define BT_NPL_LOG_ERROR    1
 #define BT_NPL_LOG_CRITICAL 1

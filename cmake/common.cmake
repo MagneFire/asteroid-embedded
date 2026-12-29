@@ -21,6 +21,7 @@ foreach(f aes bignum bignum_core cipher cipher_wrap cmac constant_time ecdh ecp 
   list(APPEND MBEDTLS_SRCS ${MBEDTLS}/library/${f}.c)
 endforeach()
 set_source_files_properties(${NIMBLE_SRCS} ${MBEDTLS_SRCS} PROPERTIES COMPILE_OPTIONS -w)
+set_source_files_properties(${NIMBLE}/nimble/host/src/ble_gattc.c PROPERTIES COMPILE_DEFINITIONS BT_NPL_LOG_INFO=0)
 
 add_custom_target(gitrev
   COMMAND ${CMAKE_COMMAND} -DOUT=${CMAKE_BINARY_DIR}/gitrev.h -P ${CMAKE_SOURCE_DIR}/cmake/gitrev.cmake
