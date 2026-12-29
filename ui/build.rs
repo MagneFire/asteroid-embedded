@@ -202,7 +202,14 @@ fn icon_outlines(out: &std::path::Path) {
          pub const ICON_CUBIC: u8 = {ICON_CUBIC};\npub const ICON_CLOSE: u8 = {ICON_CLOSE};\n"
     );
     rust.push_str(&table);
-    writeln!(rust, "static ICON_DATA: [u8; {}] = {:?};", data.len(), data).unwrap();
+    writeln!(
+        rust,
+        "static OUTLINES: Packed = Packed {{ stream: include_bytes!(\"icons.z\"), size: {} }};",
+        data.len()
+    )
+    .unwrap();
+    pack(out, "icons", &data);
+    std::fs::write(out.join("icons"), data).unwrap();
     std::fs::write(out.join("icons.rs"), rust).unwrap();
 }
 

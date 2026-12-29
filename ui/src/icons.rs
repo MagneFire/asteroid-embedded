@@ -2,6 +2,7 @@
 // drawing a path every frame costs about a millisecond per icon here, a cached image almost
 // nothing. The images are white with the coverage as alpha, for Slint's colorize. The cache keeps
 // the most recently used up to CACHE_BYTES; an image still shown stays alive until it is not.
+use crate::packed::Packed;
 use alloc::collections::BTreeMap;
 use core::cell::RefCell;
 use slint::{Image, Rgba8Pixel, SharedPixelBuffer};
@@ -115,8 +116,9 @@ pub enum Key {
     Arc(i32, i32, i32),
 }
 
-/// The images by (key, width, height), each with when it was last used.
+/// The icons' outlines, and the images by (key, width, height), each with when it was last used.
 struct Cache {
+    outlines: &'static [u8],
     images: BTreeMap<(Key, u32, u32), (Image, u32)>,
     bytes: u32,
     uses: u32,
@@ -126,10 +128,16 @@ struct Shared(RefCell<Cache>);
 // The UI runs on one thread.
 unsafe impl Sync for Shared {}
 static CACHE: Shared = Shared(RefCell::new(Cache {
+    outlines: &[],
     images: BTreeMap::new(),
     bytes: 0,
     uses: 0,
 }));
+
+/// Inflates the outlines, for icon to draw from.
+pub fn init() {
+    CACHE.0.borrow_mut().outlines = OUTLINES.inflate();
+}
 
 /// Whether there is an icon called name.
 pub fn exists(name: &str) -> bool {
@@ -146,7 +154,8 @@ pub fn icon(name: &str, w: f32, h: f32) -> Image {
         return Image::default();
     }
     let (_, start, len) = ICONS[i];
-    let data = &ICON_DATA[start as usize..(start + len) as usize];
+    let outlines = CACHE.0.borrow().outlines;
+    let data = &outlines[start as usize..(start + len) as usize];
     cached((Key::Icon(i), w, h), &|| {
         fill(&paths(data, w as f32, h as f32), w, h)
     })
@@ -173,4 +182,12 @@ pub fn cached(key: (Key, u32, u32), draw: &dyn Fn() -> Image) -> Image {
     cache.images.insert(key, (img.clone(), now));
     cache.bytes += w * h * 4;
     img
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn outlines_inflate_to_what_was_packed() {
+        assert!(super::OUTLINES.inflate() == include_bytes!(concat!(env!("OUT_DIR"), "/icons")));
+    }
 }

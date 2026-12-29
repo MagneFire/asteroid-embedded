@@ -405,6 +405,7 @@ pub unsafe extern "C" fn ui_init(
         if fonts.is_err() {
             return false;
         }
+        crate::icons::init();
     }
     #[cfg_attr(feature = "mcu", allow(unused_variables))]
     let (stride, width, height) = (stride_px as usize, width as usize, height as usize);
