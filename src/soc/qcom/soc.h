@@ -24,10 +24,12 @@
 #define SAW_L2           (APCS_BASE + 0x12000)
 #define A7_PLL_BASE      (APCS_BASE + 0x16000)
 #define APCS_WDT_BASE    (APCS_BASE + 0x17000)
-#define QTMR_FRAME0      (APCS_BASE + 0x21000)
+#define QTMR_CTL         (chip->qtmr)
+#define QTMR_FRAME0      (chip->qtmr + 0x1000)
 #define APCS_ACC(cpu)    (APCS_BASE + 0x88000 + (cpu) * 0x10000)
 #define SAW_CPU0         (APCS_BASE + 0x89000)
 #define SLEEP_CLK_HZ     32768u
+#define PSCI_CPU_SUSPEND 0x84000001
 
 #define GCC(off) (chip->gcc + (off))
 
@@ -277,6 +279,10 @@ int scm_wdog_debug_disable(void);
 /* PSCI, on the SDA429W only: these return if the secure world refuses. */
 void scm_psci_reset(void);
 void scm_psci_power_off(void);
+/* The version, major in the upper half, and a function's feature bits, or
+ * PSCI's negative error. */
+int scm_psci_version(void);
+int scm_psci_features(uint32_t function);
 int scm_restore_sec_cfg(uint32_t device, uint32_t bank) __attribute__((warn_unused_result));
 int scm_set_boot_addr(uint32_t phys, uint32_t cpus, bool warm) __attribute__((warn_unused_result));
 int scm_pas_init_image(uint32_t pas_id, uint32_t metadata_phys) __attribute__((warn_unused_result));

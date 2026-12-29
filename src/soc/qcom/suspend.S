@@ -26,9 +26,7 @@
         sub     \cpu, \cpu, #HANDOFF_TID
         .endm
 
-        .text
-        .global cpu_suspend
-cpu_suspend:
+        .macro  save_context
         push    {r4-r11, lr}
         vpush   {d8-d15}
         vmrs    r1, fpscr
@@ -45,6 +43,12 @@ cpu_suspend:
         mrc     p15, 0, r10, c10, c2, 1         /* NMRR */
         mov     r11, sp
         stmia   r1, {r2-r11}
+        .endm
+
+        .text
+        .global cpu_suspend
+cpu_suspend:
+        save_context
         mrc     p15, 0, r3, c0, c0, 5           /* MPIDR */
         and     r3, r3, #3
         ldr     r12, =suspend_handoff_lock
@@ -56,6 +60,25 @@ cpu_suspend:
         ldr     r1, =scm_ctx
         smc     #0
         mov     r0, #1                          /* bailout */
+        b       suspend_return
+
+/* The same through PSCI: cpu_suspend_psci(power_state). It returns 0
+ * after a collapse, 1 if the call came back without one and PSCI's
+ * negative error if it was refused. */
+        .global cpu_suspend_psci
+cpu_suspend_psci:
+        save_context
+        bl      dcache_clean_invalidate_all
+        ldr     r1, [sp]                        /* power_state */
+        ldr     r2, =cpu_resume
+        ldr     r3, =phys_offset
+        ldr     r3, [r3]
+        add     r2, r2, r3
+        mov     r3, #0
+        ldr     r0, =PSCI_CPU_SUSPEND
+        smc     #0
+        cmp     r0, #0
+        moveq   r0, #1
         b       suspend_return
 
         .global cpu_resume

@@ -6,17 +6,15 @@
 #include "asteroid.h"
 #include "board/board.h"
 #include "soc/mmu.h"
+#include "soc/qcom/psci.h"
 #include "sched.h"
 
-#define QTMR_CNTP_CVAL_LO (QTMR_FRAME0 + 0x20)
-#define QTMR_CNTP_CVAL_HI (QTMR_FRAME0 + 0x24)
-#define QTMR_CNTP_CTL     (QTMR_FRAME0 + 0x2c)
-#define IRQ_QTMR_FRAME0   (32 + 8)
-#define IRQ_MPM_WAKE      (32 + 171)
-#define APCS_IPC_MPM      BIT(1)
-#define VMPM              (chip->rpm_msg_ram + 0x1d0)
-#define MPM_PIN_TOUCH     (board->touch_pins.mpm)
-#define MPM_PIN_PMIC      (board->pmic_mpm)
+#define IRQ_QTMR_FRAME0 (32 + 8)
+#define IRQ_MPM_WAKE    (32 + 171)
+#define APCS_IPC_MPM    BIT(1)
+#define VMPM            (chip->rpm_msg_ram + 0x1d0)
+#define MPM_PIN_TOUCH   (board->touch_pins.mpm)
+#define MPM_PIN_PMIC    (board->pmic_mpm)
 
 #define SAW_ID           0x04
 #define SAW_CFG          0x08
@@ -292,6 +290,17 @@ void cpu_idle(bool cluster)
 		__asm__ volatile("cpsie i" ::: "memory");
 		return;
 	}
+	if (chip_is_429()) {
+		int slept = psci_idle(deadline, &idle_limit);
+		if (slept < 0)
+			bailouts++;
+		else if (slept >= IDLE_GDHS)
+			cluster_collapses++;
+		else if (slept == IDLE_CORE)
+			collapses++;
+		__asm__ volatile("cpsie i" ::: "memory");
+		return;
+	}
 	cluster = cluster && cluster_parked && idle_limit >= IDLE_GDHS && left >= timer_hz() / 50;
 	bool gdhs = cluster && idle_limit == IDLE_GDHS;
 	if (gdhs && !spm->ctl_l2_gdhs)
@@ -462,10 +471,16 @@ static bool apc_level_init(void)
 bool cpu_idle_init(void)
 {
 	/* Its SAWs are elsewhere, its PM660 feeds the cores from another rail
-	 * and its secure world only takes PSCI. */
+	 * and its secure world only takes PSCI. Nothing deeper than WFI until
+	 * the idle command asks for it. */
 	if (chip_is_429()) {
-		log_printf("spm: no power collapse on this chip yet\n");
-		return false;
+		idle_limit = IDLE_WFI;
+		can_collapse = psci_idle_init();
+		if (can_collapse) {
+			writel(0, QTMR_CNTP_CTL);
+			irq_attach(IRQ_QTMR_FRAME0, qtmr_irq);
+		}
+		return can_collapse;
 	}
 	spm = chip != &chip_8009 ? &spm_8026 : pmic_is_pm660() ? &spm_660 : &spm_8009;
 	/* The sequence memory moved in versions 2.3 and 3.0, which read

@@ -25,7 +25,8 @@ struct qcom_mdss_clocks {
 struct qcom_chip {
 	const char *name;
 	uint32_t io_offset; /* add to a physical peripheral address */
-	uint32_t apcs;      /* GIC, timers, watchdog, CPU clock, SAWs */
+	uint32_t apcs;      /* GIC, watchdog, CPU clock, SAWs */
+	uint32_t qtmr;      /* the memory-mapped timer */
 	uint32_t imem, ps_hold, smem, rpm_msg_ram, handoff_lock;
 	uint32_t spmi_core, spmi_cnfg, spmi_intr, spmi_chnls, spmi_obsrvr;
 	uint32_t tlmm_pins, tlmm_stride, sdc1_pads;

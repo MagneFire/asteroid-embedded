@@ -26,8 +26,10 @@
 #define SMCCC_SIP(svc, cmd) (0x02000000u | (svc) << 8 | (cmd))
 #define SMCCC_TWO_VALUES    2
 #define SMCCC_WAIT_MS       100
+#define PSCI_VERSION        0x84000000u
 #define PSCI_SYSTEM_OFF     0x84000008u
 #define PSCI_SYSTEM_RESET   0x84000009u
+#define PSCI_FEATURES       0x8400000au
 #define SCM_INTERRUPTED     1
 
 static void smccc_smc(uint32_t regs[7])
@@ -80,6 +82,20 @@ void scm_psci_power_off(void)
 {
 	uint32_t regs[7] = { PSCI_SYSTEM_OFF };
 	smccc_smc(regs);
+}
+
+int scm_psci_version(void)
+{
+	uint32_t regs[7] = { PSCI_VERSION };
+	smccc_smc(regs);
+	return (int)regs[0];
+}
+
+int scm_psci_features(uint32_t function)
+{
+	uint32_t regs[7] = { PSCI_FEATURES, function };
+	smccc_smc(regs);
+	return (int)regs[0];
 }
 
 static int scm_call2(uint32_t svc, uint32_t cmd, uint32_t arg1, uint32_t arg2)
