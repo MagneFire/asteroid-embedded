@@ -6194,7 +6194,7 @@ fn generate_resources(doc: &Document) -> Vec<TokenStream> {
 
                     let glyphs_size = glyphs.len();
 
-                    let glyphs = glyphs.iter().map(|crate::embedded_resources::BitmapGlyphs{pixel_size, glyph_data}| {
+                    let glyphs = glyphs.iter().map(|crate::embedded_resources::BitmapGlyphs{pixel_size, glyph_data, ..}| {
                         let glyph_data_size = glyph_data.len();
                         let glyph_data = glyph_data.iter().map(|crate::embedded_resources::BitmapGlyph{x, y, width, height, x_advance, data}|{
                             let data_size = data.len();
@@ -6218,6 +6218,7 @@ fn generate_resources(doc: &Document) -> Vec<TokenStream> {
                         quote!(
                             sp::BitmapGlyphs {
                                 pixel_size: #pixel_size,
+                                composed: sp::Slice::from_slice(&[]),
                                 glyph_data: sp::Slice::from_slice({
                                     #link_section
                                     static GDATA : [sp::BitmapGlyph; #glyph_data_size] = [#(#glyph_data),*];

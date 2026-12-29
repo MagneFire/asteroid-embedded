@@ -48,6 +48,26 @@ pub struct BitmapGlyph<S: Storage> {
     pub data: S::Slice<u8>,
 }
 
+/// A character that is drawn as two glyphs, such as a letter with an accent.
+#[repr(C)]
+#[derive(Debug, Clone, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct ComposedGlyph {
+    /// The code point of the character
+    pub character: u16,
+    /// The horizontal distance to the next glyph
+    /// This is a fixed point number that is shifted by 6 bits
+    pub x_advance: i16,
+    /// Where the mark is drawn, relative to the base glyph
+    /// These are fixed point numbers that are shifted by 6 bits
+    pub mark_x: i16,
+    pub mark_y: i16,
+    /// The index of the base glyph in the `glyph_data` of [`BitmapGlyphs`]
+    pub base: u8,
+    /// The index of the mark in the `glyph_data` of [`BitmapGlyphs`]
+    pub mark: u8,
+}
+
 /// A set of pre-rendered glyphs at a given pixel size
 #[repr(C)]
 #[derive(Debug, Clone)]
@@ -58,6 +78,8 @@ pub struct BitmapGlyphs<S: Storage> {
     pub pixel_size: i16,
     /// The data of the pre-rendered glyphs
     pub glyph_data: S::Slice<BitmapGlyph<S>>,
+    /// The characters made of two of these glyphs, sorted by code point
+    pub composed: S::Slice<ComposedGlyph>,
 }
 
 /// A subset of an entire font that is pre-rendered at selected sizes.
@@ -80,8 +102,8 @@ pub struct BitmapFont<S: Storage> {
     pub x_height: f32,
     /// The font's cap-height.
     pub cap_height: f32,
-    /// A vector of pre-rendered glyph sets. Each glyph set must have the same number of glyphs
-    /// as the character map.
+    /// A vector of pre-rendered glyph sets. Each glyph set must have a glyph for each
+    /// code point of the character map, and can have more that only composed characters use.
     pub glyphs: S::Slice<BitmapGlyphs<S>>,
     /// The weight of the font in CSS units (400 is normal).
     pub weight: u16,
@@ -89,4 +111,17 @@ pub struct BitmapFont<S: Storage> {
     pub italic: bool,
     /// Whether the format of the font is a signed distance field
     pub sdf: bool,
+}
+
+impl<S: Storage> BitmapFont<S> {
+    /// The index of the glyph of `ch` in the `glyph_data` of the glyph set. The composed
+    /// characters follow after the last one of these.
+    pub fn glyph_index(&self, glyph_set: usize, ch: char) -> Option<usize> {
+        let ch = u16::try_from(ch).ok()?;
+        self.character_map.binary_search(&ch).ok().or_else(|| {
+            let glyphs = &self.glyphs[glyph_set];
+            let index = glyphs.composed.binary_search_by_key(&ch, |glyph| glyph.character).ok()?;
+            Some(glyphs.glyph_data.len() + index)
+        })
+    }
 }

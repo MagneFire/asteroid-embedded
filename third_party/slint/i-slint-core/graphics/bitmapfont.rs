@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only OR LicenseRef-Slint-Royalty-free-2.0 OR LicenseRef-Slint-Software-3.0
 
 use crate::slice::Slice;
-pub use i_slint_common::bitmapfont::{OwnedStorage, Storage};
+pub use i_slint_common::bitmapfont::{ComposedGlyph, OwnedStorage, Storage};
 
 /// The data in statics, as generated code embeds a font.
 #[derive(Clone, Copy, Debug, Default)]

@@ -159,6 +159,10 @@ pub trait GlyphRenderer {
         glyph_id: core::num::NonZeroU16,
         slint_context: &i_slint_core::SlintContext,
     ) -> Option<RenderableGlyph>;
+    /// The mark that is drawn with the same color as the glyph, if it has one.
+    fn render_mark(&self, _glyph_id: core::num::NonZeroU16) -> Option<RenderableGlyph> {
+        None
+    }
     /// The amount of pixel in the original image that correspond to one pixel in the rendered image
     fn scale_delta(&self) -> Fixed<u16, 8>;
 }
@@ -401,6 +405,7 @@ mod tests {
             glyphs: alloc::vec![i_slint_core::graphics::BitmapGlyphs::<OwnedStorage> {
                 pixel_size: 12,
                 glyph_data: Vec::new(),
+                composed: Vec::new(),
             }],
             weight: 400,
             italic: false,

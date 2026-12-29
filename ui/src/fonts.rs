@@ -12,7 +12,7 @@ pub fn register(window: &MinimalSoftwareWindow) {
 }
 
 fn drawable(c: char) -> bool {
-    c < ' ' || u16::try_from(c).is_ok_and(|code| TEXT_CHARS.binary_search(&code).is_ok())
+    c < ' ' || TEXT_FONT.glyph_index(0, c).is_some()
 }
 
 /// s with the characters the text faces lack folded to ones they have (build/fold.rs), or

@@ -2918,12 +2918,16 @@ impl<'a, T: ProcessScene> SceneBuilder<'a, T> {
                     }
                 }
                 let scale_delta = paragraph.layout.font.scale_delta();
-                for positioned_glyph in glyphs {
-                    let Some(glyph) = paragraph
-                        .layout
-                        .font
-                        .render_glyph(positioned_glyph.glyph_id, slint_context)
-                    else {
+                let font = &paragraph.layout.font;
+                let parts = glyphs.flat_map(|glyph| {
+                    [false, true].map(|mark| (glyph.x, glyph.text_byte_offset, glyph.glyph_id, mark))
+                });
+                for (glyph_x, text_byte_offset, glyph_id, mark) in parts {
+                    let Some(glyph) = (if mark {
+                        font.render_mark(glyph_id)
+                    } else {
+                        font.render_glyph(glyph_id, slint_context)
+                    }) else {
                         continue;
                     };
 
@@ -2931,7 +2935,7 @@ impl<'a, T: ProcessScene> SceneBuilder<'a, T> {
                     let gl_y = TextLength::new(glyph.y.truncate());
                     let target_rect = TextRect::new(
                         TextPoint::from_lengths(
-                            line_x + positioned_glyph.x - gl_x,
+                            line_x + glyph_x - gl_x,
                             baseline_y - gl_y - glyph.height.cast(),
                         ),
                         glyph.size().cast(),
@@ -2939,7 +2943,7 @@ impl<'a, T: ProcessScene> SceneBuilder<'a, T> {
                     .cast();
 
                     let color = match &selection {
-                        Some(s) if s.selection.contains(&positioned_glyph.text_byte_offset) => {
+                        Some(s) if s.selection.contains(&text_byte_offset) => {
                             s.selection_color
                         }
                         _ => color,

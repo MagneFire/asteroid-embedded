@@ -507,7 +507,7 @@ fn embed_alpha_map_glyphs(
                 })
                 .collect();
 
-            BitmapGlyphs { pixel_size: *pixel_size, glyph_data }
+            BitmapGlyphs { pixel_size: *pixel_size, glyph_data, composed: Vec::new() }
         })
         .collect()
 }
@@ -553,7 +553,7 @@ fn embed_sdf_glyphs(
         })
         .collect::<Vec<_>>();
 
-    vec![BitmapGlyphs { pixel_size: target_pixel_size, glyph_data }]
+    vec![BitmapGlyphs { pixel_size: target_pixel_size, glyph_data, composed: Vec::new() }]
 }
 
 #[cfg(all(not(target_arch = "wasm32"), feature = "sdf-fonts"))]

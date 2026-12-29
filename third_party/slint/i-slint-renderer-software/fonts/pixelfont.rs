@@ -4,7 +4,7 @@
 use crate::fixed::Fixed;
 use crate::{PhysicalLength, TextLength};
 use core::ops::Deref;
-use i_slint_core::graphics::{BitmapFont, BitmapGlyphs, StaticStorage, Storage};
+use i_slint_core::graphics::{BitmapFont, BitmapGlyphs, ComposedGlyph, StaticStorage, Storage};
 use i_slint_core::textlayout::{FontMetrics, Glyph, TextShaper};
 
 use super::{GlyphAlphaMap, GlyphRenderer, RenderableGlyph};
@@ -68,12 +68,20 @@ impl<S: FontStorage> PixelFont<S> {
     }
 
     fn glyph_index(&self, ch: char) -> Option<usize> {
-        self.font.character_map.binary_search(&u16::try_from(ch).ok()?).ok()
+        self.font.glyph_index(self.glyph_set_index, ch)
+    }
+
+    /// The [`ComposedGlyph`], if the glyph is one.
+    fn composed(&self, glyph_index: usize) -> Option<&ComposedGlyph> {
+        let glyphs = self.glyph_set();
+        glyphs.composed.get(glyph_index.checked_sub(glyphs.glyph_data.len())?)
     }
 
     fn x_advance(&self, glyph_index: usize) -> TextLength {
         let glyphs = self.glyph_set();
-        let x_advance = glyphs.glyph_data[glyph_index].x_advance;
+        let x_advance = self
+            .composed(glyph_index)
+            .map_or_else(|| glyphs.glyph_data[glyph_index].x_advance, |glyph| glyph.x_advance);
         (self.pixel_size.cast() * x_advance as i32 / glyphs.pixel_size as i32
             + euclid::Length::new(32))
             / 64
@@ -83,15 +91,9 @@ impl<S: FontStorage> PixelFont<S> {
     fn scaled(&self, metric: f32) -> TextLength {
         (self.pixel_size.cast() * metric / self.font.units_per_em).cast()
     }
-}
 
-impl<S: FontStorage> GlyphRenderer for PixelFont<S> {
-    fn render_glyph(
-        &self,
-        glyph_id: core::num::NonZeroU16,
-        _slint_context: &i_slint_core::SlintContext,
-    ) -> Option<RenderableGlyph> {
-        let glyph_index = Self::glyph_id_to_glyph_index(glyph_id);
+    /// The glyph of `glyph_data`, moved by `x` and `y` in its fixed point numbers.
+    fn render(&self, glyph_index: usize, x: i16, y: i16) -> Option<RenderableGlyph> {
         let glyph = &self.glyph_set().glyph_data[glyph_index];
         if glyph.data.is_empty() {
             // For example, ' ' has no glyph data
@@ -104,8 +106,8 @@ impl<S: FontStorage> GlyphRenderer for PixelFont<S> {
         // We also want that Δ(hₜ-1)+offset ≤ hₛ-1
         // Similar for x but that's easier since x is not subtracted from the width
         let delta = Fixed::<i32, 8>::from_fixed(self.scale_delta());
-        let src_x = Fixed::<i32, 8>::from_fixed(Fixed::<_, 6>(glyph.x));
-        let src_y = Fixed::<i32, 8>::from_fixed(Fixed::<_, 6>(glyph.y));
+        let src_x = Fixed::<i32, 8>::from_fixed(Fixed::<_, 6>(glyph.x + x));
+        let src_y = Fixed::<i32, 8>::from_fixed(Fixed::<_, 6>(glyph.y + y));
         let h_plus_y = Fixed::<i32, 8>::from_integer(glyph.height as i32) + src_y;
         let h_plus_y = Fixed::<i32, 8>::from_fraction(h_plus_y.0, delta.0);
         let off_y = Fixed::<i32, 8>(h_plus_y.0 & 0xff);
@@ -122,6 +124,22 @@ impl<S: FontStorage> GlyphRenderer for PixelFont<S> {
             pixel_stride: glyph.width as u16,
             sdf: self.font.sdf,
         })
+    }
+}
+
+impl<S: FontStorage> GlyphRenderer for PixelFont<S> {
+    fn render_glyph(
+        &self,
+        glyph_id: core::num::NonZeroU16,
+        _slint_context: &i_slint_core::SlintContext,
+    ) -> Option<RenderableGlyph> {
+        let glyph_index = Self::glyph_id_to_glyph_index(glyph_id);
+        let glyph_index = self.composed(glyph_index).map_or(glyph_index, |glyph| glyph.base.into());
+        self.render(glyph_index, 0, 0)
+    }
+    fn render_mark(&self, glyph_id: core::num::NonZeroU16) -> Option<RenderableGlyph> {
+        let glyph = self.composed(Self::glyph_id_to_glyph_index(glyph_id))?;
+        self.render(glyph.mark.into(), glyph.mark_x, glyph.mark_y)
     }
     fn scale_delta(&self) -> Fixed<u16, 8> {
         Fixed::try_from_fixed(Fixed::<u32, 8>::from_fraction(
