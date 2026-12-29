@@ -1,11 +1,15 @@
 // Icons drawn from their outlines (build.rs's icons.rs) at the size the screen shows them, once:
 // drawing a path every frame costs about a millisecond per icon here, a cached image almost
-// nothing. The images are white with the coverage as alpha, for Slint's colorize. The cache keeps
+// nothing. The images are a byte of coverage per pixel, for Slint's colorize. The cache keeps
 // the most recently used up to CACHE_BYTES; an image still shown stays alive until it is not.
 use crate::packed::Packed;
 use alloc::collections::BTreeMap;
+use alloc::rc::Rc;
 use core::cell::RefCell;
-use slint::{Image, Rgba8Pixel, SharedPixelBuffer};
+use i_slint_core::graphics::{
+    ImageInner, IntRect, OwnedStorage, StaticTexture, StaticTextures, TexturePixelFormat,
+};
+use slint::Image;
 use zeno::{Fill, Mask, Vector, Verb};
 
 include!(concat!(env!("OUT_DIR"), "/icons.rs"));
@@ -83,7 +87,11 @@ pub fn coverage(path: &Path, w: u32, h: u32) -> alloc::vec::Vec<u8> {
 
 /// The paths filled on w x h pixels.
 fn fill(paths: &[Path], w: u32, h: u32) -> Image {
-    let mut alpha = alloc::vec![0u8; (w * h) as usize];
+    let mut paths = paths.iter();
+    let Some(first) = paths.next() else {
+        return Image::default();
+    };
+    let mut alpha = coverage(first, w, h);
     for path in paths {
         for (alpha, covered) in alpha.iter_mut().zip(coverage(path, w, h)) {
             *alpha = (*alpha).max(covered);
@@ -92,21 +100,25 @@ fn fill(paths: &[Path], w: u32, h: u32) -> Image {
     image(alpha, w, h)
 }
 
-/// An image of w x h white pixels with the coverage as alpha.
+/// An image of w x h pixels of coverage.
 pub fn image(alpha: alloc::vec::Vec<u8>, w: u32, h: u32) -> Image {
-    let mut buf = SharedPixelBuffer::<Rgba8Pixel>::new(w, h);
-    for (px, a) in buf.make_mut_slice().iter_mut().zip(alpha) {
-        *px = Rgba8Pixel {
-            r: a,
-            g: a,
-            b: a,
-            a,
-        };
-    }
-    Image::from_rgba8_premultiplied(buf)
+    let size = [w, h].into();
+    Image::from(ImageInner::OwnedTextures(Rc::new(StaticTextures::<
+        OwnedStorage,
+    > {
+        size,
+        original_size: size,
+        data: alpha,
+        textures: alloc::vec![StaticTexture {
+            rect: IntRect::from_size(size.cast()),
+            format: TexturePixelFormat::AlphaMap,
+            color: 0xffffffff,
+            index: 0,
+        }],
+    })))
 }
 
-const CACHE_BYTES: u32 = 4 << 20;
+const CACHE_BYTES: u32 = 1 << 20;
 
 /// What an image shows: the icon at an index in ICONS, or a piece of an arc from and to some
 /// degrees.
@@ -171,16 +183,16 @@ pub fn cached(key: (Key, u32, u32), draw: &dyn Fn() -> Image) -> Image {
         *used = now;
         return img.clone();
     }
-    while cache.bytes + w * h * 4 > CACHE_BYTES {
+    while cache.bytes + w * h > CACHE_BYTES {
         let Some(old) = cache.images.iter().min_by_key(|e| e.1.1).map(|e| *e.0) else {
             break;
         };
         cache.images.remove(&old);
-        cache.bytes -= old.1 * old.2 * 4;
+        cache.bytes -= old.1 * old.2;
     }
     let img = draw();
     cache.images.insert(key, (img.clone(), now));
-    cache.bytes += w * h * 4;
+    cache.bytes += w * h;
     img
 }
 

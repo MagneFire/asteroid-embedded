@@ -25,7 +25,11 @@ unexpected_cfgs = { level = "warn", check-cfg = ["cfg(paint_counts)", "cfg(optim
 [features]
 default = ["outlines", "fallback-fonts"]
 # Text and icons drawn from their outlines at run time: the Cortex-A build.
-outlines = ["i-slint-renderer-software/systemfonts", "dep:zeno"]
+outlines = [
+    "i-slint-renderer-software/systemfonts",
+    "i-slint-renderer-software/owned-textures",
+    "dep:zeno",
+]
 # Characters the UI's fonts lack drawn from fonts for CJK, Hangul, Arabic, Hebrew, Thai,
 # Devanagari, symbols and emoji.
 fallback-fonts = ["outlines", "dep:i-slint-common"]
