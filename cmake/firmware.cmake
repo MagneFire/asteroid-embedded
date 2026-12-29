@@ -84,6 +84,7 @@ if(NOT SOC STREQUAL apollo3)
                       src/lib/libc.c src/ui/stack.c
                APPEND PROPERTY COMPILE_OPTIONS -O2)
   set_property(SOURCE src/lib/libc.c APPEND PROPERTY COMPILE_OPTIONS -fno-tree-loop-distribute-patterns)
+  set_property(SOURCE src/soc/qcom/scm.c APPEND PROPERTY COMPILE_OPTIONS -marm)
 endif()
 
 set(LTO_SRCS ${SRCS} ${NIMBLE_SRCS} ${MBEDTLS_SRCS})
