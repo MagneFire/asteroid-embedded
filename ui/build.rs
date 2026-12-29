@@ -31,13 +31,15 @@ mod sdf;
 const UI_PX: u32 = 400;
 const ICON_DIR: &str = "../third_party/asteroid-icons-ion/src";
 const ICON_UNIT: i32 = 8192;
-const ICON_NONZERO: i16 = -1;
-const ICON_EVENODD: i16 = -2;
-const ICON_MOVE: i16 = -3;
-const ICON_LINE: i16 = -4;
-const ICON_QUAD: i16 = -5;
-const ICON_CUBIC: i16 = -6;
-const ICON_CLOSE: i16 = -7;
+/// The most segments of a type that one byte can give.
+const ICON_MAX_RUN: usize = 31;
+const ICON_NONZERO: u8 = 0;
+const ICON_EVENODD: u8 = 1;
+const ICON_MOVE: u8 = 2;
+const ICON_LINE: u8 = 3;
+const ICON_QUAD: u8 = 4;
+const ICON_CUBIC: u8 = 5;
+const ICON_CLOSE: u8 = 6;
 
 /// A length laid out in px of a UI_PX screen, as the UI writes it: in units of Theme.unit, a
 /// hundredth of the screen.
@@ -70,11 +72,6 @@ fn polygon_svg(path: &std::path::Path, pts: &[(f64, f64)]) -> (f64, f64, f64, f6
     (x0, y0, x1 - x0, y1 - y0)
 }
 
-/// icons.rs: every icon's outline, for the firmware to draw at whatever size the screen shows it.
-/// The UI's own icons and the Ionicons set (notification icons) go into one table sorted by name,
-/// the UI's copy winning where both have one. usvg resolves transforms, shapes and strokes into
-/// filled paths; their points are stored as i16 in 1/ICON_UNIT of the icon's box, each path
-/// starting with its fill rule (ICON_NONZERO, ICON_EVENODD) and its segments after it.
 /// The icons by name: the UI's own and the Ionicons set, the UI's copy winning where both have one,
 /// and the generated shapes under their directory's name.
 fn icon_files(out: &std::path::Path) -> std::collections::BTreeMap<String, String> {
@@ -97,10 +94,17 @@ fn icon_files(out: &std::path::Path) -> std::collections::BTreeMap<String, Strin
     files
 }
 
+/// icons.rs: every icon's outline, for the firmware to draw at whatever size the screen shows it.
+/// The UI's own icons and the Ionicons set (notification icons) go into one table sorted by name,
+/// the UI's copy winning where both have one. usvg resolves transforms, shapes and strokes into
+/// filled paths, stored one after the other: a byte with the fill rule or the type of a segment
+/// (ICON_NONZERO, ...) in its low three bits and how many of these follow in the others, and then
+/// their points in 1/ICON_UNIT of the icon's box. Each coordinate is the difference to that of the
+/// point before, as a LEB128 number with the sign in its lowest bit.
 fn icon_outlines(out: &std::path::Path) {
-    use usvg::tiny_skia_path::PathSegment;
+    use usvg::tiny_skia_path::{PathSegment, Point};
     let files = icon_files(out);
-    let mut data: Vec<i16> = Vec::new();
+    let mut data: Vec<u8> = Vec::new();
     let mut table = String::from("static ICONS: &[(&str, u32, u32)] = &[\n");
     for (name, path) in &files {
         let svg = std::fs::read_to_string(path).unwrap();
@@ -108,38 +112,39 @@ fn icon_outlines(out: &std::path::Path) {
             .unwrap_or_else(|e| panic!("{path}: {e}"));
         let (w, h) = (tree.size().width(), tree.size().height());
         let start = data.len();
+        let mut last = [0; 2];
         let mut paths = Vec::new();
         collect_paths(tree.root(), &mut paths);
         for (p, evenodd) in paths {
-            data.push(if evenodd { ICON_EVENODD } else { ICON_NONZERO });
-            let pt = |x: f32, y: f32| {
-                [
-                    (x / w * ICON_UNIT as f32).round() as i16,
-                    (y / h * ICON_UNIT as f32).round() as i16,
-                ]
-            };
-            for seg in p.segments() {
-                match seg {
-                    PathSegment::MoveTo(a) => {
-                        data.push(ICON_MOVE);
-                        data.extend(pt(a.x, a.y));
+            let mut ops: Vec<(u8, Vec<Point>)> = vec![(
+                if evenodd { ICON_EVENODD } else { ICON_NONZERO },
+                Vec::new(),
+            )];
+            ops.extend(p.segments().map(|seg| match seg {
+                PathSegment::MoveTo(to) => (ICON_MOVE, vec![to]),
+                PathSegment::LineTo(to) => (ICON_LINE, vec![to]),
+                PathSegment::QuadTo(control, to) => (ICON_QUAD, vec![control, to]),
+                PathSegment::CubicTo(first, second, to) => (ICON_CUBIC, vec![first, second, to]),
+                PathSegment::Close => (ICON_CLOSE, vec![]),
+            }));
+            for run in ops
+                .chunk_by(|left, right| left.0 == right.0)
+                .flat_map(|run| run.chunks(ICON_MAX_RUN))
+            {
+                data.push(run[0].0 | (run.len() as u8) << 3);
+                for point in run.iter().flat_map(|op| &op.1) {
+                    let at =
+                        [point.x / w, point.y / h].map(|part| (part * ICON_UNIT as f32).round());
+                    for (at, last) in at.into_iter().zip(&mut last) {
+                        let delta = at as i32 - *last;
+                        *last = at as i32;
+                        let mut rest = (delta << 1 ^ delta >> 31) as u32;
+                        while rest >= 0x80 {
+                            data.push(rest as u8 | 0x80);
+                            rest >>= 7;
+                        }
+                        data.push(rest as u8);
                     }
-                    PathSegment::LineTo(a) => {
-                        data.push(ICON_LINE);
-                        data.extend(pt(a.x, a.y));
-                    }
-                    PathSegment::QuadTo(a, b) => {
-                        data.push(ICON_QUAD);
-                        data.extend(pt(a.x, a.y));
-                        data.extend(pt(b.x, b.y));
-                    }
-                    PathSegment::CubicTo(a, b, c) => {
-                        data.push(ICON_CUBIC);
-                        data.extend(pt(a.x, a.y));
-                        data.extend(pt(b.x, b.y));
-                        data.extend(pt(c.x, c.y));
-                    }
-                    PathSegment::Close => data.push(ICON_CLOSE),
                 }
             }
         }
@@ -147,19 +152,13 @@ fn icon_outlines(out: &std::path::Path) {
     }
     table.push_str("];\n");
     let mut rust = format!(
-        "pub const ICON_UNIT: i32 = {ICON_UNIT};\npub const ICON_NONZERO: i16 = {ICON_NONZERO};\n\
-         pub const ICON_EVENODD: i16 = {ICON_EVENODD};\npub const ICON_MOVE: i16 = {ICON_MOVE};\n\
-         pub const ICON_LINE: i16 = {ICON_LINE};\npub const ICON_QUAD: i16 = {ICON_QUAD};\n\
-         pub const ICON_CUBIC: i16 = {ICON_CUBIC};\npub const ICON_CLOSE: i16 = {ICON_CLOSE};\n"
+        "pub const ICON_UNIT: i32 = {ICON_UNIT};\npub const ICON_NONZERO: u8 = {ICON_NONZERO};\n\
+         pub const ICON_EVENODD: u8 = {ICON_EVENODD};\npub const ICON_MOVE: u8 = {ICON_MOVE};\n\
+         pub const ICON_LINE: u8 = {ICON_LINE};\npub const ICON_QUAD: u8 = {ICON_QUAD};\n\
+         pub const ICON_CUBIC: u8 = {ICON_CUBIC};\npub const ICON_CLOSE: u8 = {ICON_CLOSE};\n"
     );
     rust.push_str(&table);
-    writeln!(
-        rust,
-        "static ICON_DATA: [i16; {}] = {:?};",
-        data.len(),
-        data
-    )
-    .unwrap();
+    writeln!(rust, "static ICON_DATA: [u8; {}] = {:?};", data.len(), data).unwrap();
     std::fs::write(out.join("icons.rs"), rust).unwrap();
 }
 

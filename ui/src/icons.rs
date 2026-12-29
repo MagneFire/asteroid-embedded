@@ -15,41 +15,52 @@ pub struct Path {
     pub evenodd: bool,
 }
 
+/// The next number of the outline, and data after it.
+fn number(data: &mut &[u8]) -> i32 {
+    let mut value = 0;
+    let mut shift = 0;
+    while let Some((&byte, rest)) = data.split_first() {
+        *data = rest;
+        value |= ((byte & 0x7f) as i32) << shift;
+        shift += 7;
+        if byte < 0x80 {
+            break;
+        }
+    }
+    value >> 1 ^ -(value & 1)
+}
+
 /// The outline's paths, scaled to w x h pixels.
-fn paths(data: &[i16], w: f32, h: f32) -> alloc::vec::Vec<Path> {
+fn paths(mut data: &[u8], w: f32, h: f32) -> alloc::vec::Vec<Path> {
     let mut out: alloc::vec::Vec<Path> = alloc::vec::Vec::new();
     let unit = ICON_UNIT as f32;
-    let mut i = 0;
-    while i < data.len() {
-        let op = data[i];
-        i += 1;
-        let (verb, count) = match op {
-            ICON_NONZERO | ICON_EVENODD => {
-                out.push(Path {
-                    points: alloc::vec::Vec::new(),
-                    verbs: alloc::vec::Vec::new(),
-                    evenodd: op == ICON_EVENODD,
-                });
-                continue;
-            }
+    let (mut x, mut y) = (0, 0);
+    while let Some((&op, rest)) = data.split_first() {
+        data = rest;
+        let (verb, count) = match op & 7 {
             ICON_MOVE => (Verb::MoveTo, 1),
             ICON_LINE => (Verb::LineTo, 1),
             ICON_QUAD => (Verb::QuadTo, 2),
             ICON_CUBIC => (Verb::CurveTo, 3),
             ICON_CLOSE => (Verb::Close, 0),
+            rule @ (ICON_NONZERO | ICON_EVENODD) => {
+                out.push(Path {
+                    points: alloc::vec::Vec::new(),
+                    verbs: alloc::vec::Vec::new(),
+                    evenodd: rule == ICON_EVENODD,
+                });
+                continue;
+            }
             _ => break,
         };
-        let coords = &data[i..i + 2 * count];
-        i += 2 * count;
+        let run = (op >> 3) as usize;
         if let Some(path) = out.last_mut() {
-            path.verbs.push(verb);
-            path.points.extend(
-                coords
-                    .as_chunks()
-                    .0
-                    .iter()
-                    .map(|&[x, y]| Vector::new(x as f32 * w / unit, y as f32 * h / unit)),
-            );
+            path.verbs.extend(core::iter::repeat_n(verb, run));
+            path.points.extend((0..run * count).map(|_| {
+                x += number(&mut data);
+                y += number(&mut data);
+                Vector::new(x as f32 * w / unit, y as f32 * h / unit)
+            }));
         }
     }
     out
