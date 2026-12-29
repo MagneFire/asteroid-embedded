@@ -30,37 +30,37 @@ void irq_ctrl_init(void)
 	writel(NEWIRQAGR, INTC_CONTROL);
 }
 
-void irq_attach(unsigned id, void (*fn)(void))
+void irq_attach(unsigned irq, void (*handler)(void))
 {
-	if (id >= IRQ_COUNT)
+	if (irq >= IRQ_COUNT)
 		return;
-	handlers[id] = fn;
-	writel(BIT(id % 32), INTC_MIR_CLEAR(id / 32));
+	handlers[irq] = handler;
+	writel(BIT(irq % 32), INTC_MIR_CLEAR(irq / 32));
 }
 
 /* Every line is level-sensitive here. */
-void irq_set_edge(unsigned id)
+void irq_set_edge(unsigned irq)
 {
 }
 
-void irq_mask(unsigned id)
+void irq_mask(unsigned irq)
 {
-	if (id < IRQ_COUNT)
-		writel(BIT(id % 32), INTC_MIR_SET(id / 32));
+	if (irq < IRQ_COUNT)
+		writel(BIT(irq % 32), INTC_MIR_SET(irq / 32));
 }
 
-void irq_unmask(unsigned id)
+void irq_unmask(unsigned irq)
 {
-	if (id < IRQ_COUNT)
-		writel(BIT(id % 32), INTC_MIR_CLEAR(id / 32));
+	if (irq < IRQ_COUNT)
+		writel(BIT(irq % 32), INTC_MIR_CLEAR(irq / 32));
 }
 
-void irq_detach(unsigned id)
+void irq_detach(unsigned irq)
 {
-	if (id >= IRQ_COUNT)
+	if (irq >= IRQ_COUNT)
 		return;
-	writel(BIT(id % 32), INTC_MIR_SET(id / 32));
-	handlers[id] = 0;
+	writel(BIT(irq % 32), INTC_MIR_SET(irq / 32));
+	handlers[irq] = 0;
 }
 
 static volatile unsigned depth;

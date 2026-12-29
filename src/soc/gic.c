@@ -118,38 +118,38 @@ void gic_restore(void)
 }
 #endif
 
-void irq_attach(unsigned id, void (*fn)(void))
+void irq_attach(unsigned irq, void (*handler)(void))
 {
-	if (id >= nirq)
+	if (irq >= nirq)
 		return;
-	handlers[id] = fn;
-	writel(BIT(id % 32), GICD_ISENABLER(id / 32));
+	handlers[irq] = handler;
+	writel(BIT(irq % 32), GICD_ISENABLER(irq / 32));
 }
 
-void irq_set_edge(unsigned id)
+void irq_set_edge(unsigned irq)
 {
-	if (id < nirq)
-		writel(readl(GICD_ICFGR(id / 16)) | BIT(id % 16 * 2 + 1), GICD_ICFGR(id / 16));
+	if (irq < nirq)
+		writel(readl(GICD_ICFGR(irq / 16)) | BIT(irq % 16 * 2 + 1), GICD_ICFGR(irq / 16));
 }
 
-void irq_mask(unsigned id)
+void irq_mask(unsigned irq)
 {
-	if (id < nirq)
-		writel(BIT(id % 32), GICD_ICENABLER(id / 32));
+	if (irq < nirq)
+		writel(BIT(irq % 32), GICD_ICENABLER(irq / 32));
 }
 
-void irq_unmask(unsigned id)
+void irq_unmask(unsigned irq)
 {
-	if (id < nirq)
-		writel(BIT(id % 32), GICD_ISENABLER(id / 32));
+	if (irq < nirq)
+		writel(BIT(irq % 32), GICD_ISENABLER(irq / 32));
 }
 
-void irq_detach(unsigned id)
+void irq_detach(unsigned irq)
 {
-	if (id >= nirq)
+	if (irq >= nirq)
 		return;
-	writel(BIT(id % 32), GICD_ICENABLER(id / 32));
-	handlers[id] = 0;
+	writel(BIT(irq % 32), GICD_ICENABLER(irq / 32));
+	handlers[irq] = 0;
 }
 
 /* frame: {r0-r3, r12, pc} of the interrupted code, for handlers that

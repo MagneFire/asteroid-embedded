@@ -57,20 +57,20 @@ bool ccu_policy_mask(uint32_t ccu, uint32_t mask_off, uint32_t bit, bool on)
 	return true;
 }
 
-void irq_attach(unsigned id, void (*fn)(void))
+void irq_attach(unsigned irq, void (*handler)(void))
 {
-	(void)id;
-	(void)fn;
+	(void)irq;
+	(void)handler;
 }
 
-void irq_unmask(unsigned id)
+void irq_unmask(unsigned irq)
 {
-	(void)id;
+	(void)irq;
 }
 
-void irq_mask(unsigned id)
+void irq_mask(unsigned irq)
 {
-	(void)id;
+	(void)irq;
 }
 
 bool pwrmgr_set_mm_v3d(bool active)

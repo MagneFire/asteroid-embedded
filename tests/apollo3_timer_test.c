@@ -52,10 +52,10 @@ void writel(uint32_t v, uint32_t a)
 		snvr[(a - SNVR0) / 4] = v;
 }
 
-void irq_attach(unsigned id, void (*fn)(void))
+void irq_attach(unsigned irq, void (*handler)(void))
 {
-	if (id == IRQ_STIMER)
-		overflow_irq = fn;
+	if (irq == IRQ_STIMER)
+		overflow_irq = handler;
 }
 
 void prof_sample(void)

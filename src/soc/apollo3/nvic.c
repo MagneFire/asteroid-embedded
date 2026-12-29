@@ -14,38 +14,38 @@ void irq_ctrl_init(void)
 		*(volatile uint8_t *)(uintptr_t)NVIC_IPR(i) = 0x80;
 }
 
-void irq_attach(unsigned id, void (*fn)(void))
+void irq_attach(unsigned irq, void (*handler)(void))
 {
-	if (id >= IRQ_COUNT)
+	if (irq >= IRQ_COUNT)
 		return;
-	handlers[id] = fn;
-	writel(BIT(id), NVIC_ICPR(0));
-	writel(BIT(id), NVIC_ISER(0));
+	handlers[irq] = handler;
+	writel(BIT(irq), NVIC_ICPR(0));
+	writel(BIT(irq), NVIC_ISER(0));
 }
 
 /* The peripherals latch their own events; the NVIC needs nothing. */
-void irq_set_edge(unsigned id)
+void irq_set_edge(unsigned irq)
 {
 }
 
-void irq_mask(unsigned id)
+void irq_mask(unsigned irq)
 {
-	if (id < IRQ_COUNT)
-		writel(BIT(id), NVIC_ICER(0));
+	if (irq < IRQ_COUNT)
+		writel(BIT(irq), NVIC_ICER(0));
 }
 
-void irq_unmask(unsigned id)
+void irq_unmask(unsigned irq)
 {
-	if (id < IRQ_COUNT)
-		writel(BIT(id), NVIC_ISER(0));
+	if (irq < IRQ_COUNT)
+		writel(BIT(irq), NVIC_ISER(0));
 }
 
-void irq_detach(unsigned id)
+void irq_detach(unsigned irq)
 {
-	if (id >= IRQ_COUNT)
+	if (irq >= IRQ_COUNT)
 		return;
-	writel(BIT(id), NVIC_ICER(0));
-	handlers[id] = 0;
+	writel(BIT(irq), NVIC_ICER(0));
+	handlers[irq] = 0;
 }
 
 bool in_irq(void)

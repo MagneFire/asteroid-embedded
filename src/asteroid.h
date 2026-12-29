@@ -150,11 +150,11 @@ void wake_pin_falling(unsigned pin, bool on);
 void wake_pin_touch(bool on);
 void cpu_idle_stats(uint32_t *collapses, uint32_t *cluster_collapses, uint32_t *bailouts);
 void irq_ctrl_init(void);
-void irq_attach(unsigned id, void (*fn)(void));
-void irq_set_edge(unsigned id);
-void irq_detach(unsigned id);
-void irq_mask(unsigned id);
-void irq_unmask(unsigned id);
+void irq_attach(unsigned irq, void (*handler)(void));
+void irq_set_edge(unsigned irq);
+void irq_detach(unsigned irq);
+void irq_mask(unsigned irq);
+void irq_unmask(unsigned irq);
 #define GPIO_INPUT     0
 #define GPIO_OUTPUT    1
 #define GPIO_PULL_NONE 0

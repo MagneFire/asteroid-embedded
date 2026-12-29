@@ -78,13 +78,13 @@ static uint32_t gap(void)
 static bool hide_lib, irq_masked, irq_on;
 static unsigned fw_reads, nlogs;
 
-void irq_attach(unsigned id, void (*fn)(void))
+void irq_attach(unsigned irq, void (*handler)(void))
 {
 	irq_on = true;
 	irq_masked = false;
 }
 
-void irq_mask(unsigned id)
+void irq_mask(unsigned irq)
 {
 	irq_masked = true;
 }

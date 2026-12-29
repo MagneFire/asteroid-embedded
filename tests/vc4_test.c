@@ -76,21 +76,21 @@ bool ccu_policy_mask(uint32_t ccu, uint32_t mask_off, uint32_t bit, bool on)
 static void (*irq_fn)(void);
 static bool irq_enabled;
 
-void irq_attach(unsigned id, void (*fn)(void))
+void irq_attach(unsigned irq, void (*handler)(void))
 {
-	CHECK(id == IRQ_V3D);
-	irq_fn = fn;
+	CHECK(irq == IRQ_V3D);
+	irq_fn = handler;
 }
 
-void irq_unmask(unsigned id)
+void irq_unmask(unsigned irq)
 {
-	CHECK(id == IRQ_V3D);
+	CHECK(irq == IRQ_V3D);
 	irq_enabled = true;
 }
 
-void irq_mask(unsigned id)
+void irq_mask(unsigned irq)
 {
-	CHECK(id == IRQ_V3D);
+	CHECK(irq == IRQ_V3D);
 	irq_enabled = false;
 }
 

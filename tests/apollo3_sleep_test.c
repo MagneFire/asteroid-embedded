@@ -12,9 +12,9 @@ static unsigned barriers;
 static bool pad_late, pad_waiting, debugger;
 static void (*pad_irq)(void);
 
-void irq_attach(unsigned id, void (*fn)(void))
+void irq_attach(unsigned irq, void (*handler)(void))
 {
-	pad_irq = fn;
+	pad_irq = handler;
 }
 
 uint32_t readl(uint32_t a)
