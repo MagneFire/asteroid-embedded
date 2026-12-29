@@ -1,8 +1,8 @@
 // A layer as Slint's render target with the drawing handed to the GPU (src/gpu/paint.h): plain and
-// rounded rectangles, glyphs and images go to the GPU, anything else (gradients, rotations) is left
-// to the software renderer, which then draws into the layer itself, as it does everything while the
-// GPU is off. Before the CPU touches a row the GPU's work is finished, and rows the CPU wrote are
-// flushed before the GPU draws again.
+// rounded rectangles, vertical gradients, glyphs and images go to the GPU, anything else (other
+// gradients, rotations) is left to the software renderer, which then draws into the layer itself,
+// as it does everything while the GPU is off. Before the CPU touches a row the GPU's work is
+// finished, and rows the CPU wrote are flushed before the GPU draws again.
 use slint::platform::software_renderer::{
     DrawRectangleArgs, DrawTextureArgs, PhysicalRegion, PremultipliedRgbaColor, RenderingRotation,
     TargetPixelBuffer, TexturePixelFormat,
@@ -113,6 +113,25 @@ impl<'a> GpuLayer<'a> {
         self.gpu_busy = true;
     }
 
+    fn fill_vertical_gradient(
+        &mut self,
+        args: &DrawRectangleArgs,
+        region: &PhysicalRegion,
+    ) -> bool {
+        let (x0, x1) = (round(args.x), round(args.x + args.width));
+        args.fill_gradient_lines(|y0, y1, color| {
+            self.gpu();
+            let color = u32::from_le_bytes([color.red, color.green, color.blue, color.alpha]);
+            for clip in Self::clips(region) {
+                if color != 0 && y0 < clip[3] && y1 > clip[1] {
+                    unsafe {
+                        paint_rect(x0, y0 as f32, x1, y1 as f32, clip.as_ptr(), color, false)
+                    };
+                }
+            }
+        })
+    }
+
     fn clips(region: &PhysicalRegion) -> impl Iterator<Item = [i32; 4]> + '_ {
         region
             .iter()
@@ -211,9 +230,11 @@ impl TargetPixelBuffer for GpuLayer<'_> {
         if args.rotation != RenderingRotation::NoRotation {
             return refused(REFUSED_ROTATED);
         }
+        let rounded = radii.iter().any(|&r| r > 0.0);
         let (Some(background), Some(border)) = (solid(&args.background), solid(&args.border))
         else {
-            return refused(REFUSED_BRUSH);
+            let plain = !rounded && args.border_width == 0.0;
+            return (plain && self.fill_vertical_gradient(args, clip)) || refused(REFUSED_BRUSH);
         };
         let color = premultiplied(background, args.alpha);
         let mut border_color = premultiplied(border, args.alpha);
@@ -234,7 +255,6 @@ impl TargetPixelBuffer for GpuLayer<'_> {
         self.gpu();
         let (x0, y0) = (round(args.x), round(args.y));
         let (x1, y1) = (round(args.x + args.width), round(args.y + args.height));
-        let rounded = radii.iter().any(|&r| r > 0.0);
         for clip in Self::clips(clip) {
             let c = clip.as_ptr();
             if rounded {
