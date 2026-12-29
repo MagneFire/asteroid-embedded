@@ -22,6 +22,8 @@ mod fonts;
 #[cfg_attr(feature = "mcu", path = "icon_fields.rs")]
 mod icons;
 #[cfg(not(feature = "mcu"))]
+mod packed;
+#[cfg(not(feature = "mcu"))]
 mod paint;
 #[cfg(feature = "mcu")]
 mod ring;

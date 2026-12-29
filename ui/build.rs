@@ -14,6 +14,7 @@ use skrifa::outline::DrawSettings;
 use skrifa::outline::pen::SvgPen;
 use skrifa::{FontRef, MetadataProvider};
 use std::fmt::Write as _;
+use std::io::Write as _;
 use std::path::PathBuf;
 
 #[path = "build/fold.rs"]
@@ -189,6 +190,27 @@ fn collect_paths(group: &usvg::Group, out: &mut Vec<(usvg::tiny_skia_path::Path,
     }
 }
 
+/// Writes data to `name`.z as a zlib stream, for src/packed.rs to inflate.
+fn pack(out: &std::path::Path, name: &str, data: &[u8]) {
+    let mut encoder = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::best());
+    encoder.write_all(data).unwrap();
+    std::fs::write(out.join(format!("{name}.z")), encoder.finish().unwrap()).unwrap();
+}
+
+/// The fonts as zlib streams.
+fn fonts(out: &std::path::Path) {
+    for file in std::fs::read_dir("fonts").unwrap() {
+        let path = file.unwrap().path();
+        if path
+            .extension()
+            .is_some_and(|ext| ext == "ttf" || ext == "otf")
+        {
+            let name = path.file_name().unwrap().to_str().unwrap();
+            pack(out, name, &std::fs::read(&path).unwrap());
+        }
+    }
+}
+
 fn main() {
     let out = PathBuf::from(std::env::var("OUT_DIR").unwrap());
 
@@ -201,6 +223,14 @@ fn main() {
     game_shapes(&out);
     if !mcu {
         icon_outlines(&out);
+        fonts(&out);
+        // The firmware links its own copy, the host tests have none.
+        if std::env::var("CARGO_CFG_TARGET_OS").unwrap() != "none" {
+            println!("cargo:rerun-if-changed=../src/lib/inflate.c");
+            cc::Build::new()
+                .file("../src/lib/inflate.c")
+                .compile("inflate");
+        }
     }
     codes(&out);
 

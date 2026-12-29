@@ -5,6 +5,8 @@
 // window, showing the screen on the display with the overlay over it, drawn line by line straight
 // to the panel where it changed; switching screens rebuilds it.
 #[cfg(not(feature = "mcu"))]
+use crate::packed::{Packed, packed_font};
+#[cfg(not(feature = "mcu"))]
 use crate::paint::{self, GpuLayer};
 use alloc::boxed::Box;
 use alloc::collections::VecDeque;
@@ -52,11 +54,11 @@ static UI: Static<Option<Ui>> = Static(UnsafeCell::new(None));
 /// The fonts text is drawn with, scaled to whatever size it asks for, registered in the font
 /// context all windows share before any text is laid out.
 #[cfg(not(feature = "mcu"))]
-pub(crate) static FONTS: [&[u8]; 4] = [
-    include_bytes!("../fonts/NotoSans[wdth,wght].ttf"),
-    include_bytes!("../fonts/Roboto-Medium.ttf"),
-    include_bytes!("../fonts/Roboto-Light.ttf"),
-    include_bytes!("../fonts/AsteroidDate-Light.ttf"),
+pub(crate) static FONTS: [Packed; 4] = [
+    packed_font!("NotoSans[wdth,wght].ttf"),
+    packed_font!("Roboto-Medium.ttf"),
+    packed_font!("Roboto-Light.ttf"),
+    packed_font!("AsteroidDate-Light.ttf"),
 ];
 
 struct Firmware {
@@ -390,12 +392,12 @@ pub unsafe extern "C" fn ui_init(
                 let mut fonts = ctx.font_context().borrow_mut();
                 FONTS
                     .iter()
-                    .for_each(|font| fonts.register_static_font(font));
+                    .for_each(|font| fonts.register_static_font(font.inflate()));
                 #[cfg(feature = "fallback-fonts")]
                 {
                     crate::fallback::FONTS
                         .iter()
-                        .for_each(|(_, font)| fonts.register_static_font(font));
+                        .for_each(|(_, font)| fonts.register_static_font(font.inflate()));
                     crate::fallback::chain(&mut fonts.collection);
                 }
             },

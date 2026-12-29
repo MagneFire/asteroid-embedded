@@ -1,4 +1,5 @@
 // The fonts text falls back to for characters the UI's own fonts lack.
+use crate::packed::{Packed, packed_font};
 use i_slint_common::sharedfontique::fontique::{Collection, GenericFamily};
 
 /// The family text falls back to first, for the characters of the languages written in Latin,
@@ -6,47 +7,32 @@ use i_slint_common::sharedfontique::fontique::{Collection, GenericFamily};
 const FIRST: &str = "Noto Sans";
 
 /// Each family and its font, in the order text falls back to them.
-pub(crate) static FONTS: [(&str, &[u8]); 10] = [
-    (
-        "Noto Sans SC",
-        include_bytes!("../fonts/NotoSansSC-Regular.otf"),
-    ),
-    (
-        "Noto Sans KR",
-        include_bytes!("../fonts/NotoSansKR-Regular.otf"),
-    ),
+pub(crate) static FONTS: [(&str, Packed); 10] = [
+    ("Noto Sans SC", packed_font!("NotoSansSC-Regular.otf")),
+    ("Noto Sans KR", packed_font!("NotoSansKR-Regular.otf")),
     (
         "Noto Sans Arabic",
-        include_bytes!("../fonts/NotoSansArabic-Regular.ttf"),
+        packed_font!("NotoSansArabic-Regular.ttf"),
     ),
     (
         "Noto Sans Hebrew",
-        include_bytes!("../fonts/NotoSansHebrew-Regular.ttf"),
+        packed_font!("NotoSansHebrew-Regular.ttf"),
     ),
-    (
-        "Noto Sans Thai",
-        include_bytes!("../fonts/NotoSansThai-Regular.ttf"),
-    ),
+    ("Noto Sans Thai", packed_font!("NotoSansThai-Regular.ttf")),
     (
         "Noto Sans Devanagari",
-        include_bytes!("../fonts/NotoSansDevanagari-Regular.ttf"),
+        packed_font!("NotoSansDevanagari-Regular.ttf"),
     ),
     (
         "Noto Sans Symbols 2",
-        include_bytes!("../fonts/NotoSansSymbols2-Regular.ttf"),
+        packed_font!("NotoSansSymbols2-Regular.ttf"),
     ),
     (
         "Noto Sans Symbols",
-        include_bytes!("../fonts/NotoSansSymbols-Regular.ttf"),
+        packed_font!("NotoSansSymbols-Regular.ttf"),
     ),
-    (
-        "Noto Sans Math",
-        include_bytes!("../fonts/NotoSansMath-Regular.ttf"),
-    ),
-    (
-        "Noto Emoji",
-        include_bytes!("../fonts/NotoEmoji-Regular.ttf"),
-    ),
+    ("Noto Sans Math", packed_font!("NotoSansMath-Regular.ttf")),
+    ("Noto Emoji", packed_font!("NotoEmoji-Regular.ttf")),
 ];
 
 /// Points the generic families, which Slint appends to every text's own family, at the fonts
@@ -85,8 +71,8 @@ mod tests {
         let mut faces = Vec::new();
         let all = crate::watch::FONTS
             .iter()
-            .copied()
-            .chain(FONTS.iter().map(|(_, font)| *font));
+            .chain(FONTS.iter().map(|(_, font)| font))
+            .map(Packed::inflate);
         for font in all {
             for (family, _) in collection.register_fonts(Blob::new(Arc::new(font)), None) {
                 faces.push((family, font));
@@ -94,6 +80,27 @@ mod tests {
         }
         chain(&mut collection);
         (collection, faces)
+    }
+
+    #[test]
+    fn fonts_inflate_to_their_files() {
+        let mut files: Vec<_> = std::fs::read_dir("fonts")
+            .unwrap()
+            .map(|file| file.unwrap().path())
+            .filter(|path| {
+                path.extension()
+                    .is_some_and(|ext| ext == "ttf" || ext == "otf")
+            })
+            .map(|path| std::fs::read(path).unwrap())
+            .collect();
+        let own = crate::watch::FONTS.iter();
+        let mut fonts: Vec<_> = own
+            .chain(FONTS.iter().map(|(_, font)| font))
+            .map(|font| font.inflate().to_vec())
+            .collect();
+        files.sort();
+        fonts.sort();
+        assert!(fonts == files);
     }
 
     #[test]
@@ -166,7 +173,7 @@ mod tests {
         let roboto = "0123456789: hms AMP\r";
         let has = |font: &[u8], c: char| FontRef::new(font).unwrap().charmap().map(c).is_some();
         let mut checked = (0, 0);
-        for font in crate::watch::FONTS {
+        for font in crate::watch::FONTS.iter().map(Packed::inflate) {
             let family: std::string::String = FontRef::new(font)
                 .unwrap()
                 .localized_strings(StringId::FAMILY_NAME)
@@ -193,7 +200,7 @@ mod tests {
     /// them.
     #[test]
     fn noto_sans_has_the_families_of_the_ui() {
-        let font = FontRef::new(crate::watch::FONTS[0]).unwrap();
+        let font = FontRef::new(crate::watch::FONTS[0].inflate()).unwrap();
         let has = |tag: &str, value: f32| {
             let axis = font.axes().iter().find(|axis| axis.tag() == tag).unwrap();
             (axis.min_value()..=axis.max_value()).contains(&value)

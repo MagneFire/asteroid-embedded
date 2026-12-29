@@ -38,6 +38,8 @@ slint-build = { version = "1.19.0", default-features = false, features = ["compa
 skrifa = "0.44.0"
 usvg = { version = "0.48.1", default-features = false }
 unicode-normalization = "0.1.26"
+cc = "1.10.0"
+flate2 = "1.1.10"
 
 [profile.release]
 opt-level = "s"

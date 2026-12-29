@@ -116,8 +116,10 @@ dependencies = [
 name = "asteroid-ui"
 version = "0.1.0"
 dependencies = [
+ "cc",
  "critical-section",
  "embedded-alloc",
+ "flate2",
  "i-slint-common",
  "i-slint-core",
  "i-slint-renderer-software",
