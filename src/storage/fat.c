@@ -153,7 +153,8 @@ int fat_open_lba(struct fat *fs, const char *name, uint32_t first_lba, uint32_t 
 	uint32_t root_secs = (root_ent * DIRENT + ss - 1) / ss;
 	uint64_t data_start = root_start + root_secs;
 	uint32_t k = ss / EMMC_BLOCK;
-	if (data_start >= tot || (uint64_t)tot * k > sectors)
+	/* A volume may claim to be larger than its partition. */
+	if (data_start >= tot || data_start * k >= sectors)
 		return FE_GEOMETRY;
 	fs->clusters = (uint32_t)((tot - data_start) / spc);
 	if (fs->bits == 16 && fs->clusters < 4085)
@@ -162,6 +163,9 @@ int fat_open_lba(struct fat *fs, const char *name, uint32_t first_lba, uint32_t 
 		return FE_GEOMETRY;
 	if ((uint64_t)fatsz * ss < ((uint64_t)fs->clusters + 2) * (fs->bits / 8u))
 		return FE_GEOMETRY;
+	uint64_t held = (sectors / k - data_start) / spc;
+	if (fs->clusters > held)
+		fs->clusters = (uint32_t)held;
 	if (fs->bits == 32 && !valid(fs, fs->root_cluster))
 		return FE_GEOMETRY;
 	fs->sector_size = ss;

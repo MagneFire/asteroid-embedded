@@ -461,7 +461,9 @@ static void test_boot(void)
 	mk_init(&m, 16, 512, 1, 2000);
 	CHECK(open_vol(&m) < 0);
 	mk_init(&m, 16, 512, 1, 4400);
-	CHECK(fat_open_lba(&fs, "test", PART_LBA, 4399) < 0);
+	/* A volume larger than its partition: only what is outside is lost. */
+	CHECK(fat_open_lba(&fs, "test", PART_LBA, 4399) == 0 && fs.clusters == m.clusters - 1);
+	CHECK(fat_open_lba(&fs, "test", PART_LBA, m.data_start) < 0);
 	CHECK(fat_open_lba(&fs, "test", PART_LBA, 4400) == 0);
 	mk_init(&m, 32, 512, 1, 2000);
 	put16(m.v + 17, 16);
@@ -502,6 +504,40 @@ static void test_boot(void)
 			CHECK(fat_read(&fs, &f, rnd() % 1000, buf, sizeof buf) <= (int)sizeof buf);
 	}
 	free(keep);
+}
+
+/* A 64 MiB volume of 4096-byte sectors in a partition of 1 MiB. */
+static void test_oversized(void)
+{
+	struct mk volume;
+	mk_init(&volume, 16, 4096, 4, 16384);
+	struct dir root = { 0, 0 };
+	struct dir image = mkdir_in(&volume, &root, NULL, "IMAGE", 1);
+	uint32_t patch_size = 219956, nvm_size = 4913;
+	uint8_t *patch = pattern(patch_size, 11), *nvm = pattern(nvm_size, 12);
+	add(&volume, &image, NULL, "PATCH.TLV", 0x20, write_file(&volume, patch, patch_size, 1),
+	    patch_size);
+	add(&volume, &image, NULL, "NVM.BIN", 0x20, write_file(&volume, nvm, nvm_size, 1),
+	    nvm_size);
+	uint32_t partition = 2048, inside = (256 - volume.data_start) / 4;
+	volume.next = 2 + inside - 1;
+	uint32_t crossing = write_file(&volume, nvm, nvm_size, 1);
+	add(&volume, &image, NULL, "EDGE.BIN", 0x20, crossing, nvm_size);
+	uint32_t outside = write_file(&volume, nvm, nvm_size, 1);
+	add(&volume, &image, NULL, "OUTSIDE.BIN", 0x20, outside, nvm_size);
+	CHECK(crossing == 1 + inside && outside == 2 + inside);
+
+	CHECK(!fat_open_lba(&fs, "test", PART_LBA, partition));
+	CHECK(fs.bits == 16 && fs.sector_size == 4096 && fs.clusters == inside);
+	check_file("image/patch.tlv", patch, patch_size);
+	check_file("image/nvm.bin", nvm, nvm_size);
+	check_file("image/edge.bin", nvm, nvm_size);
+	struct fat_file file;
+	uint8_t buf[16];
+	CHECK(!fat_lookup(&fs, "image/outside.bin", &file));
+	CHECK(fat_read(&fs, &file, 0, buf, sizeof buf) < 0);
+	free(patch);
+	free(nvm);
 }
 
 static void test_fuzz(void)
@@ -589,6 +625,7 @@ int main(int argc, char **argv)
 	test_volume(16, 512, 1, 4400);
 	test_volume(16, 512, 32, 131072);
 	test_volume(16, 2048, 4, 20000);
+	test_volume(16, 4096, 1, 4400);
 	test_volume(32, 512, 1, 4000);
 	test_volume(32, 4096, 2, 3000);
 	/* Clusters past 65535 take the entries' high word. */
@@ -596,6 +633,7 @@ int main(int argc, char **argv)
 	test_chains(16);
 	test_chains(32);
 	test_boot();
+	test_oversized();
 	test_fuzz();
 	if (argc > 3)
 		test_real(argv[1], argv[2], argv[3]);
