@@ -1,7 +1,8 @@
 # The fonts tools/notofont.py makes in this directory: the upstream file each is cut from, the
 # instance of a variable font, the family a font is renamed to and the character sets it keeps
 # (SETS in the tool; "all" keeps every character). AsteroidDate-Light.ttf is cut from Raleway, whose
-# license reserves that name for the unchanged font.
+# license reserves that name for the unchanged font. The fallback fonts are in the order text uses
+# them, after Noto Sans: each leaves out the characters an earlier one has.
 
 [source.noto-sans]
 url = "https://github.com/notofonts/latin-greek-cyrillic/releases/download/NotoSans-v2.015/NotoSans-v2.015.zip"
@@ -133,11 +134,13 @@ chars = ["date"]
 file = "NotoSansSC-Regular.otf"
 source = "noto-sans-sc"
 chars = ["cjk"]
+fallback = true
 
 [[font]]
 file = "NotoSansKR-Regular.otf"
 source = "noto-sans-kr"
 chars = ["hangul"]
+fallback = true
 
 [[font]]
 file = "NotoSansArabic-Regular.ttf"
@@ -145,6 +148,7 @@ source = "noto-sans-arabic"
 axes = { wght = 400, wdth = 100 }
 family = "Noto Sans Arabic"
 chars = ["arabic"]
+fallback = true
 
 [[font]]
 file = "NotoSansHebrew-Regular.ttf"
@@ -152,6 +156,7 @@ source = "noto-sans-hebrew"
 axes = { wght = 400, wdth = 100 }
 family = "Noto Sans Hebrew"
 chars = ["hebrew"]
+fallback = true
 
 [[font]]
 file = "NotoSansThai-Regular.ttf"
@@ -159,6 +164,7 @@ source = "noto-sans-thai"
 axes = { wght = 400, wdth = 100 }
 family = "Noto Sans Thai"
 chars = ["thai"]
+fallback = true
 
 [[font]]
 file = "NotoSansDevanagari-Regular.ttf"
@@ -166,11 +172,13 @@ source = "noto-sans-devanagari"
 axes = { wght = 400, wdth = 100 }
 family = "Noto Sans Devanagari"
 chars = ["devanagari"]
+fallback = true
 
 [[font]]
 file = "NotoSansSymbols2-Regular.ttf"
 source = "noto-sans-symbols2"
 chars = ["symbols"]
+fallback = true
 
 [[font]]
 file = "NotoSansSymbols-Regular.ttf"
@@ -178,11 +186,13 @@ source = "noto-sans-symbols"
 axes = { wght = 400 }
 family = "Noto Sans Symbols"
 chars = ["symbols"]
+fallback = true
 
 [[font]]
 file = "NotoSansMath-Regular.ttf"
 source = "noto-sans-math"
 chars = ["math"]
+fallback = true
 
 [[font]]
 file = "NotoEmoji-Regular.ttf"
@@ -190,3 +200,4 @@ source = "noto-emoji"
 axes = { wght = 400 }
 family = "Noto Emoji"
 chars = ["all"]
+fallback = true

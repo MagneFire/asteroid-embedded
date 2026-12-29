@@ -133,7 +133,19 @@ def rename(font, family):
             rec.string = ps
 
 
-def make(entry, sources):
+def ligature_chars(font):
+    """The characters of the font's sequences, such as those of emoji."""
+    glyphs = set()
+    for lookup in font["GSUB"].table.LookupList.Lookup:
+        for table in lookup.SubTable:
+            table = getattr(table, "ExtSubTable", table)
+            for first, ligatures in getattr(table, "ligatures", {}).items():
+                glyphs.add(first)
+                glyphs.update(*(ligature.Component for ligature in ligatures))
+    return {char for char, glyph in font.getBestCmap().items() if glyph in glyphs}
+
+
+def make(entry, sources, earlier):
     font = fetch(sources[entry["source"]], entry.get("member"))
     if "fvar" in font:
         font = instancer.instantiateVariableFont(font, entry["axes"])
@@ -148,6 +160,10 @@ def make(entry, sources):
     wanted = set()
     for name in entry["chars"]:
         wanted |= set(font.getBestCmap()) if name == "all" else SETS[name]
+    for file in earlier:
+        wanted -= (
+            set(TTFont(os.path.join(FONTS, file)).getBestCmap()) - JOINERS - ligature_chars(font)
+        )
     sub.populate(unicodes=wanted)
     sub.subset(font)
     if "family" in entry:
@@ -166,6 +182,10 @@ def make(entry, sources):
 with open(os.path.join(FONTS, "sources.toml"), "rb") as f:
     manifest = tomllib.load(f)
 only = set(sys.argv[1:])
+earlier = ["NotoSans-Light.ttf"]
 for entry in manifest["font"]:
+    fallback = entry.get("fallback", False)
     if not only or entry["file"] in only:
-        make(entry, manifest["source"])
+        make(entry, manifest["source"], earlier if fallback else [])
+    if fallback:
+        earlier.append(entry["file"])
