@@ -92,6 +92,9 @@ SETS = {
 # The copyright, the family, style, full and PostScript names, the license and its address, and the
 # family and style again for a family of more than four fonts.
 NAMES = [0, 1, 2, 4, 6, 13, 14, 16, 17]
+# What only vertical text, formulas and font menus use.
+UNUSED_TABLES = ["vhea", "vmtx", "VORG", "BASE", "MATH", "STAT", "gasp"]
+UNUSED_FEATURES = {"vert", "vrt2", "vkrn", "vpal", "vhal", "valt", "vkna"}
 
 
 def fetch(source, member):
@@ -137,6 +140,8 @@ def make(entry, sources):
     opts.name_IDs = NAMES
     opts.name_languages = ["*"]
     opts.hinting = False
+    opts.drop_tables += UNUSED_TABLES
+    opts.layout_features = [tag for tag in opts.layout_features if tag not in UNUSED_FEATURES]
     opts.notdef_outline = True
     sub = subset.Subsetter(opts)
     wanted = set()
