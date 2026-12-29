@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run --script
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["fonttools==4.68.0"]
+# dependencies = ["fonttools==4.68.0", "cffsubr==0.4.0"]
 # ///
 """Make the fonts in ui/fonts from the upstream files ui/fonts/sources.toml names, checked by
 their sha256 and kept in build/fonts. Each font is cut down to the characters of its sets
@@ -14,6 +14,7 @@ after its family alone rather than the default instance of its axes.
 """
 
 import hashlib, io, os, sys, tomllib, urllib.request, zipfile
+import cffsubr
 from fontTools import subset
 from fontTools.ttLib import TTFont
 from fontTools.varLib import instancer
@@ -151,6 +152,8 @@ def make(entry, sources):
     sub.subset(font)
     if "family" in entry:
         rename(font, entry["family"])
+    if "CFF " in font:
+        cffsubr.subroutinize(font)
     out = os.path.join(FONTS, entry["file"])
     font.save(out)
     names = font["name"]
