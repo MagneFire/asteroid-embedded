@@ -1167,6 +1167,20 @@ impl super::LinearGradientCommand {
     pub(super) fn covers_line(&self) -> bool {
         self.stops.iter().all(|s| s.color.alpha == 255)
     }
+
+    pub(super) fn color_at(&self, position: LinearGradientPosition) -> PremultipliedRgbaColor {
+        let stops = self.stops.as_slice();
+        let segment = stops
+            .windows(2)
+            .find(|w| position >= w[0].position && position < w[1].position)
+            .map(|w| &w[0]);
+        match (segment, stops) {
+            (Some(stop), _) => color_from_q15(linear_gradient_channels(stop, position)),
+            (None, [first, ..]) if position < first.position => first.color,
+            (None, [.., last]) => last.color,
+            (None, []) => PremultipliedRgbaColor::default(),
+        }
+    }
 }
 
 /// The Q15 channels at `position`, which is between `stop` and the next stop.
@@ -1259,7 +1273,9 @@ fn draw_linear_gradient(
     extra_left_clip: i16,
 ) {
     let stops = g.stops.as_slice();
-    let (Some(first), Some(last)) = (stops.first(), stops.last()) else { return };
+    if stops.is_empty() {
+        return;
+    }
     let noise = GradientNoise::new(rect.min_x() as i32 + extra_left_clip as i32, line.get() as i32);
     // Everything below is relative to the rect's left edge rather than the buffer, so drawing a
     // line in pieces gives the same pixels as drawing it whole.
@@ -1269,16 +1285,7 @@ fn draw_linear_gradient(
     let visible = offset..offset + buffer.len();
 
     if g.dx.0 == 0 {
-        let segment = stops
-            .windows(2)
-            .find(|w| position >= w[0].position && position < w[1].position)
-            .map(|w| &w[0]);
-        let color = match segment {
-            Some(stop) => color_from_q15(linear_gradient_channels(stop, position)),
-            None if position < first.position => first.color,
-            None => last.color,
-        };
-        draw_linear_fill(buffer, color, noise);
+        draw_linear_fill(buffer, g.color_at(position), noise);
         return;
     }
 
@@ -1574,7 +1581,7 @@ fn blend_gradient_slice(
 /// the [`From`] trait. This conversion will pre-multiply the color
 /// components
 #[allow(missing_docs)]
-#[derive(Clone, Copy, Debug, Default, bytemuck::Pod, bytemuck::Zeroable)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
 #[repr(C)]
 pub struct PremultipliedRgbaColor {
     pub red: u8,

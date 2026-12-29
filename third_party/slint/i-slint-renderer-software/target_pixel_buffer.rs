@@ -223,6 +223,42 @@ impl DrawRectangleArgs {
     pub(super) fn geometry(&self) -> euclid::Rect<f32, PhysicalPx> {
         euclid::rect(self.x, self.y, self.width, self.height)
     }
+
+    /// Calls `fill` with the first line, the line after the last and the color of each run of
+    /// lines of the same color. Returns false if the background is not a linear gradient with a
+    /// single color on each line.
+    pub fn fill_gradient_lines(
+        &self,
+        mut fill: impl FnMut(i32, i32, PremultipliedRgbaColor),
+    ) -> bool {
+        let mut filled = false;
+        let geometry = self.geometry();
+        gradient_commands(
+            &self.background,
+            self.alpha,
+            self.rotation,
+            geometry,
+            geometry,
+            ScaleFactor::new(1.),
+            &mut |rect, gradient| {
+                let AnyGradientCommand::Linear(gradient) = gradient else { return };
+                if gradient.dx.0 != 0 {
+                    return;
+                }
+                filled = true;
+                let color = |line: i32| gradient.color_at(gradient.position + gradient.dy * line);
+                let (top, height) = (rect.min_y() as i32, rect.height() as i32);
+                let mut first = 0;
+                for line in 1..=height {
+                    if line == height || color(line) != color(first) {
+                        fill(top + first, top + line, color(first));
+                        first = line;
+                    }
+                }
+            },
+        );
+        filled
+    }
 }
 
 /// This trait represents access to a buffer of pixels the software renderer can render into, as well
