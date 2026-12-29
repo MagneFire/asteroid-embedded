@@ -7,8 +7,23 @@
 #include "soc/qcom/battery_pm660.c"
 #include "check.h"
 
+const struct touch_driver touch_tma525;
+const struct motor_driver motor_aw8624;
+const struct hub_driver hub_snshub;
+const struct light_driver light_snshub;
+
+static const struct pm660_policy oppo = {
+	.zone_count = 8,
+	.zone_top = { 0, 70, 120, 170, 413, 425, 430, 530 },
+	.float_mv = { 4435, 4435, 4435, 4435, 4435, 4435, 4435, 4135 },
+	.recharge_mv = { 4335, 4235, 4235, 4235, 4335, 4335, 4335, 4035 },
+	.computer_ma = 500,
+	.float_charger_ma = 1000,
+	.unknown_ma = 500,
+};
 static const struct pm660_cell cell_46 = {
 	.name = "46",
+	.policy = &oppo,
 	.mah = 435,
 	.fcc_max_ma = 875,
 	.icl_ma = 1500,
@@ -17,6 +32,7 @@ static const struct pm660_cell cell_46 = {
 };
 static const struct pm660_cell cell_41 = {
 	.name = "41",
+	.policy = &oppo,
 	.mah = 300,
 	.fcc_max_ma = 425,
 	.icl_ma = 1500,
@@ -277,9 +293,10 @@ static void test_zones(void)
 	LIMITS(&cell_41, 500, true, 75, 4135, 4035);
 
 	/* Never past the cell's limits, whatever the table says. */
-	static const struct pm660_cell greedy = {
-		.fcc_max_ma = 300, .zone_ma = { 900, 900, 900, 900, 900, 900, 900, 900 }
-	};
+	static const struct pm660_cell greedy = { .policy = &oppo,
+						  .fcc_max_ma = 300,
+						  .zone_ma = { 900, 900, 900, 900, 900, 900, 900,
+							       900 } };
 	LIMITS(&greedy, 250, true, 300, 4435, 4335);
 	LIMITS(&greedy, -50, false, 0, 0, 0);
 	const struct pm660_cell *cells[] = { &cell_46, &cell_41, &greedy };
@@ -290,6 +307,42 @@ static void test_zones(void)
 			CHECK(l.charge_ma <= cells[i]->fcc_max_ma && l.float_mv <= 4435);
 			CHECK(!l.charge || (t > 0 && t <= 530 && l.charge_ma));
 		}
+}
+
+/* Every temperature and every APSD result for the OPPO Watch's own cells,
+ * against its limits written out. */
+static void test_beluga_limits(void)
+{
+	static const uint16_t zone_46[] = { 0, 175, 250, 375, 875, 425, 425, 100 },
+			      zone_41[] = { 0, 75, 125, 275, 400, 75, 75, 75 };
+	const struct pm660_cell *cells[] = { board_beluga.gauge.pm660_cell,
+					     board_beluga_41.gauge.pm660_cell };
+	for (unsigned i = 0; i < 2; i++) {
+		const uint16_t *zone_ma = i ? zone_41 : zone_46;
+		for (int temp = -400; temp <= 900; temp++) {
+			unsigned zone = temp <= 0   ? 0 :
+					temp <= 70  ? 1 :
+					temp <= 120 ? 2 :
+					temp <= 170 ? 3 :
+					temp <= 413 ? 4 :
+					temp <= 425 ? 5 :
+					temp <= 430 ? 6 :
+					temp <= 530 ? 7 :
+						      0;
+			struct pm660_limits got;
+			pm660_limits(cells[i], temp, &got);
+			CHECK(got.charge == (zone != 0) && got.charge_ma == zone_ma[zone]);
+			CHECK(got.float_mv == (zone == 7 ? 4135 : 4435));
+			CHECK(got.recharge_mv == (zone == 7         ? 4035 :
+						  zone && zone <= 3 ? 4235 :
+								      4335));
+		}
+		for (unsigned apsd = 0; apsd <= 0xff; apsd++)
+			CHECK(pm660_calc_usb_icl_ma(cells[i], (uint8_t)apsd) ==
+			      (apsd & 0x6e ? 1500 :
+			       apsd & 0x10 ? 1000 :
+					     500));
+	}
 }
 
 static void test_driver(void)
@@ -848,6 +901,7 @@ int main(void)
 	test_decoding();
 	test_codes();
 	test_zones();
+	test_beluga_limits();
 	test_driver();
 	test_temp_text();
 	test_coulomb_counter();

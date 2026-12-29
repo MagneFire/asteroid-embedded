@@ -3,29 +3,23 @@
  * tenths of a degree. OPPO's driver also takes a monotonic SoC of 248 of
  * 255 as full. The charger's steps are qpnp-smb2's: 25 mA for the charge
  * current and the USB input limit, 7.5 mV from 3487.5 mV for the float
- * voltage. The temperature zones, with no hysteresis, are OPPO's for both
- * beluga cells. CC_SOC counts the nominal capacity in 2^30 - 1 steps. */
+ * voltage. The temperature zones have no hysteresis, as OPPO's. CC_SOC
+ * counts the nominal capacity in 2^30 - 1 steps. */
 #include "pm660_charge.h"
 
 #define FULL_RAW 248
 #define CC_FULL  0x3fffffff
 
-#define FCC_STEP_MA   25
-#define FCC_MAX_CODE  180
-#define FV_MIN_DMV    34875
-#define FV_STEP_DMV   75
-#define FV_MAX_CODE   191
-#define ICL_STEP_MA   25
-#define ICL_MAX_CODE  192
-#define FLOAT_MV      4435
-#define WARM_FLOAT_MV 4135
+#define FCC_STEP_MA  25
+#define FCC_MAX_CODE 180
+#define FV_MIN_DMV   34875
+#define FV_STEP_DMV  75
+#define FV_MAX_CODE  191
+#define ICL_STEP_MA  25
+#define ICL_MAX_CODE 192
 
 #define FG_THR_MIN_MV  2000
 #define FG_THR_STEP_UV 15625
-
-static const int16_t zone_top[PM660_ZONES] = { 0, 70, 120, 170, 413, 425, 430, 530 };
-static const uint16_t zone_recharge_mv[PM660_ZONES] = { 4335, 4235, 4235, 4235,
-							4335, 4335, 4335, 4035 };
 
 uint32_t pm660_calc_fg_mv(uint8_t lsb, uint8_t msb)
 {
@@ -68,17 +62,19 @@ uint32_t pm660_calc_fg_percent(uint8_t raw)
 
 void pm660_limits(const struct pm660_cell *cell, int decidegrees, struct pm660_limits *l)
 {
-	unsigned z = 1;
-	while (z < PM660_ZONES && decidegrees > zone_top[z])
-		z++;
-	l->charge = decidegrees > zone_top[0] && z < PM660_ZONES;
+	const struct pm660_policy *policy = cell->policy;
+	unsigned zone = 1;
+	while (zone < policy->zone_count && decidegrees > policy->zone_top[zone])
+		zone++;
+	l->charge = decidegrees > policy->zone_top[0] && zone < policy->zone_count;
 	if (!l->charge)
-		z = 0;
-	l->charge_ma = cell->zone_ma[z] < cell->fcc_max_ma ? cell->zone_ma[z] : cell->fcc_max_ma;
+		zone = 0;
+	l->charge_ma = cell->zone_ma[zone] < cell->fcc_max_ma ? cell->zone_ma[zone] :
+								cell->fcc_max_ma;
 	if (!l->charge_ma)
 		l->charge = false;
-	l->float_mv = z == PM660_ZONES - 1 ? WARM_FLOAT_MV : FLOAT_MV;
-	l->recharge_mv = zone_recharge_mv[z];
+	l->float_mv = policy->float_mv[zone];
+	l->recharge_mv = policy->recharge_mv[zone];
 }
 
 uint8_t pm660_calc_fcc_code(uint16_t current_ma)
@@ -125,18 +121,17 @@ uint16_t pm660_calc_icl_ma(uint8_t code)
 	return (uint16_t)(code * ICL_STEP_MA);
 }
 
-#define APSD_DCP_CDP_OCP 0x6e /* and QC 2.0/3.0, which OPPO keeps at 5 V */
+#define APSD_DCP_CDP_OCP 0x6e /* and QC 2.0/3.0 */
 #define APSD_FLOAT       0x10
-#define SDP_MA           500
-#define FLOAT_MA         1000
+#define APSD_SDP         0x01
 
 uint16_t pm660_calc_usb_icl_ma(const struct pm660_cell *cell, uint8_t apsd)
 {
 	if (apsd & APSD_DCP_CDP_OCP)
 		return cell->icl_ma;
 	if (apsd & APSD_FLOAT)
-		return cell->icl_ma < FLOAT_MA ? cell->icl_ma : FLOAT_MA;
-	return SDP_MA;
+		return cell->policy->float_charger_ma;
+	return apsd & APSD_SDP ? cell->policy->computer_ma : cell->policy->unknown_ma;
 }
 
 enum {

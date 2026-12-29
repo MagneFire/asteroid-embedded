@@ -2,12 +2,12 @@
  * 0x4000-0x4400), on SPMI slave 0. The bootloader leaves the gauge's
  * SRAM to us: the cell's profile and thresholds are loaded at start as
  * qpnp-fg-gen3 loads them, when the gauge holds another. The charger is
- * set the way OPPO's driver sets it from the battery temperature, with
- * its hardware JEITA limits left as they are. The charger learns from
- * the gauge that the battery fell below the zone's recharge voltage,
- * which ends a charge inhibited at plug-in; a finished charge also
- * restarts there by toggling the charge enable, as smb-lib does after a
- * JEITA change. */
+ * set the way OPPO's driver sets it, to the limits of the cell's policy
+ * for the battery temperature, with its hardware JEITA limits left as
+ * they are. The charger learns from the gauge that the battery fell
+ * below the zone's recharge voltage, which ends a charge inhibited at
+ * plug-in; a finished charge also restarts there by toggling the charge
+ * enable, as smb-lib does after a JEITA change. */
 #include <string.h>
 #include "asteroid.h"
 #include "board/board.h"
@@ -433,7 +433,7 @@ static uint32_t wait_ms(void)
 	return charge_calc_empty_wait_ms(reading.percent, reading.current_ua, cell->mah);
 }
 
-/* fg_set_recharge_voltage, with OPPO's voltage for the zone. */
+/* fg_set_recharge_voltage, with the policy's voltage for the zone. */
 static void set_recharge_mv(uint16_t mv)
 {
 	if (!mv || mv == recharge_set_mv)

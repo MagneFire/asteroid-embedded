@@ -37,10 +37,22 @@ static const uint8_t profile_41[PM660_PROFILE_LEN] = {
 	0x00, 0x33, 0x01, 0x33, 0x47, 0x45, 0x00, 0x40, 0x00, 0xd8, 0x03, 0x0a, 0xfa, 0xff,
 };
 
+/* OPPO's, for both cells. */
+static const struct pm660_policy policy = {
+	.zone_count = 8,
+	.zone_top = { 0, 70, 120, 170, 413, 425, 430, 530 },
+	.float_mv = { 4435, 4435, 4435, 4435, 4435, 4435, 4435, 4135 },
+	.recharge_mv = { 4335, 4235, 4235, 4235, 4335, 4335, 4335, 4035 },
+	.computer_ma = 500,
+	.float_charger_ma = 1000,
+	.unknown_ma = 500,
+};
+
 /* The vendor's cells: OPPO's charge current by temperature, and the
  * gauge's thermistor coefficients, profile and thresholds for each. */
 static const struct pm660_cell cell_46 = {
 	.name = "ATL 435 mAh",
+	.policy = &policy,
 	.mah = 435,
 	.fcc_max_ma = 875,
 	.icl_ma = 1500,
@@ -58,6 +70,7 @@ static const struct pm660_cell cell_46 = {
 };
 static const struct pm660_cell cell_41 = {
 	.name = "Desay 300 mAh",
+	.policy = &policy,
 	.mah = 300,
 	.fcc_max_ma = 425,
 	.icl_ma = 1500,
