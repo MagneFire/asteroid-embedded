@@ -15,7 +15,6 @@
 
 #define SWPOI_KEY 0x1bu
 
-bool reboot_to_bootloader;
 static bool power_off;
 static char reason[64] = "unknown";
 static uint32_t status;

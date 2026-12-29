@@ -479,7 +479,7 @@ static void handle_open(void)
 			s->closing = true;
 		}
 	} else if (kind == REBOOT) {
-		reboot_to_bootloader = !strcmp(svc + 7, "bootloader");
+		reboot_set_target(svc + 7);
 		s->closing = true;
 	}
 }

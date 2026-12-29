@@ -10,7 +10,6 @@
 
 static uint32_t now;
 static jmp_buf rebooted;
-bool reboot_to_bootloader;
 
 void reboot(void)
 {

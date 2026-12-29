@@ -18,7 +18,6 @@
 #define SDIO2_CTRL1         (SDIO2_BASE + 0x2c)
 #define SDIO2_CTRL1_SDCLKEN BIT(2)
 
-bool reboot_to_bootloader;
 static bool power_off;
 
 /* Hynix eMMC parts can lock up across a reset if SDCLK is cut abruptly.
@@ -57,7 +56,8 @@ void power_off_arm(void)
 static void __attribute__((noreturn)) reset_now(void)
 {
 	irq_disable();
-	bool fastboot = reboot_to_bootloader || (reboot_for_fault && board->crash_to_fastboot);
+	bool fastboot = reboot_target == REBOOT_BOOTLOADER ||
+			(reboot_for_fault && board->crash_to_fastboot);
 	reboot_set_reason(fastboot ? S1_REASON_FASTBOOT : S1_REASON_NORMAL);
 	cpu_idle_reset();
 	dcache_clean_invalidate_all();

@@ -87,7 +87,7 @@ static void cmd_crash(const char *args)
 
 static void cmd_reboot(const char *args)
 {
-	reboot_to_bootloader = !strcmp(args, "bootloader");
+	reboot_set_target(args);
 	console_say("rebooting\n");
 	reboot();
 }
@@ -109,6 +109,6 @@ static void cmd_dload(const char *args)
 
 const struct console_command system_commands[] = {
 	{ "status", "", cmd_status },       { "log", "[lines] [pattern]", cmd_log },
-	{ "crash", "[clear]", cmd_crash },  { "reboot", "[bootloader]", cmd_reboot },
+	{ "crash", "[clear]", cmd_crash },  { "reboot", "[bootloader|recovery]", cmd_reboot },
 	{ "dload", "on | off", cmd_dload }, { 0 },
 };

@@ -262,7 +262,7 @@ void timer_init(void)
 	rate_hz = SLEEP_CLK_HZ;
 	ccu_lock(KHUBAON_CCU_BASE);
 	if (!running) {
-		reboot_to_bootloader = true;
+		reboot_target = REBOOT_BOOTLOADER;
 		reboot_fatal("hub timer stopped");
 	}
 	/* The vendor's driver keeps 6 counts ahead at 32 kHz. */

@@ -97,7 +97,8 @@ the fastboot serial and the firmware `asteroid-<board>` adb serial differ.
 
 When running, the firmware provides an `adb` interface: `adb shell` for the
 command console (`help` to list commands), `adb push`/`adb pull` for a RAM
-file table, and `adb reboot bootloader` to return to fastboot.
+file table, and `adb reboot bootloader` to return to fastboot (`adb reboot
+recovery` on the `qcom` targets starts the recovery partition).
 Logs and fault records are stored in DRAM across a warm reset.
 After a crash, `tools/run.py` can fetch them using `fastboot oem ramoops raw`
 (supported by `lk2nd`) and symbolize addresses with `addr2line`.

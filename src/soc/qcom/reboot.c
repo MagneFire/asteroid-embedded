@@ -29,13 +29,14 @@ void dload_clear(void)
 }
 
 /* The restart reason in IMEM tells the bootloader what to do after the
- * reset: this value makes it stay in fastboot. The APQ8009W's bootloader
- * also reads the PMIC's spare PON bits 7:2, so both are written. */
+ * reset: stay in fastboot or start the recovery partition. The APQ8009W's
+ * bootloader also reads the PMIC's spare PON bits 7:2, so both are written,
+ * and the SDA429W's reads only those. */
 #define RESTART_FASTBOOT     0x77665500u
+#define RESTART_RECOVERY     0x77665502u
 #define PON_SOFT_RB_SPARE    0x088f
 #define PON_RESTART_FASTBOOT (2u << 2)
-
-bool reboot_to_bootloader;
+#define PON_RESTART_RECOVERY (1u << 2)
 
 /* The bootloader reads the word and clears it on every boot, so a hang
  * or watchdog bite from here on stops in fastboot. reset_now clears it
@@ -50,14 +51,18 @@ static void __attribute__((noreturn)) reset_now(void)
 {
 	irq_disable();
 	if (reboot_for_fault && board->crash_to_fastboot)
-		reboot_to_bootloader = true;
+		reboot_target = REBOOT_BOOTLOADER;
 	dload_clear();
-	if (reboot_to_bootloader)
+	uint8_t pon_reason = 0;
+	if (reboot_target == REBOOT_BOOTLOADER) {
 		writel(RESTART_FASTBOOT, IMEM_RESTART_REASON);
+		pon_reason = PON_RESTART_FASTBOOT;
+	} else if (reboot_target == REBOOT_RECOVERY) {
+		writel(RESTART_RECOVERY, IMEM_RESTART_REASON);
+		pon_reason = PON_RESTART_RECOVERY;
+	}
 	if (chip->pon_restart_reason)
-		pmic_write(PON_SOFT_RB_SPARE,
-			   (pmic_read(PON_SOFT_RB_SPARE) & 3) |
-				   (reboot_to_bootloader ? PON_RESTART_FASTBOOT : 0));
+		pmic_write(PON_SOFT_RB_SPARE, (pmic_read(PON_SOFT_RB_SPARE) & 3) | pon_reason);
 	scm_wdog_debug_disable();
 	/* Only where the firmware keeps nothing: above its own log on the
 	 * APQ8026, between the hole and its log on the APQ8009W, above the

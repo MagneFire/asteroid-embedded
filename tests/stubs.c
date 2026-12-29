@@ -700,8 +700,6 @@ __attribute__((weak)) void gpu_draw_layer_parts(uint32_t tex_addr, uint32_t widt
 {
 }
 
-bool reboot_to_bootloader;
-
 int soc_dload_mode(bool on)
 {
 	return -1;

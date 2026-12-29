@@ -44,7 +44,7 @@ endfunction()
 add_library(host_common OBJECT
   tests/stubs.c src/console/console.c src/console/cmd_system.c src/console/cmd_display.c
   src/console/cmd_power.c src/console/cmd_hw.c src/console/cmd_bt.c src/console/cmd_app.c
-  src/storage/storage_cmd.c src/sensors/hub_cmd.c src/soc/qcom/console.c src/usb/adb.c src/usb/ramfs.c src/lib/fmt.c src/clockapps.c src/alarm.c
+  src/storage/storage_cmd.c src/sensors/hub_cmd.c src/soc/qcom/console.c src/usb/adb.c src/usb/ramfs.c src/lib/fmt.c src/clockapps.c src/alarm.c src/reboot_target.c
   src/ui/stack.c src/calc.c src/game.c src/agenda.c src/sensors/orient.c src/ui/rotation.c src/handpose.c
   src/input/crown_steps.c src/lib/utf8.c)
 target_include_directories(host_common PRIVATE src src/soc/qcom tests)
@@ -79,6 +79,7 @@ host_test(gauge SOURCES src/soc/max17050.c src/soc/charge_policy.c)
 host_test(mp2661 SOURCES src/soc/mp2661.c)
 host_test(smb231 SOURCES src/soc/charge_policy.c src/lib/fmt.c)
 host_test(backlight)
+host_test(qcom_reboot MMIO SOURCES src/reboot_target.c)
 host_test(mxt BUILTINS SOURCES src/input/mxt.c)
 host_test(fts BUILTINS SOURCES src/input/fts.c)
 host_test(stc3117 SOURCES src/soc/stc3117.c)

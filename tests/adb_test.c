@@ -629,7 +629,7 @@ static void test_big_files(void)
 	expect(A_CLSE, dev, 50, NULL, 0);
 }
 
-static void test_reboot(void)
+static void test_reboot(const char *service, enum reboot_target target)
 {
 	jmp_buf jb;
 	volatile bool rebooted = false;
@@ -638,11 +638,11 @@ static void test_reboot(void)
 		rebooted = true;
 	else {
 		stub_reboot_jmp = &jb;
-		host_send(A_OPEN, 40, 0, "reboot:bootloader", 18);
+		host_send(A_OPEN, 40, 0, service, (uint32_t)strlen(service) + 1);
 		pump();
 	}
 	stub_reboot_jmp = NULL;
-	CHECK(rebooted);
+	CHECK(rebooted && reboot_target == target);
 	adb_reset();
 	CHECK(!adb_is_online());
 	struct msg m;
@@ -739,7 +739,9 @@ int main(void)
 	test_sync();
 	test_big_files();
 	test_lost_framing();
-	test_reboot();
+	test_reboot("reboot:bootloader", REBOOT_BOOTLOADER);
+	test_reboot("reboot:recovery", REBOOT_RECOVERY);
+	test_reboot("reboot:", REBOOT_SYSTEM);
 	printf("adb_test: %s\n", stub_failures ? "FAILED" : "ok");
 	return stub_failures != 0;
 }

@@ -16,7 +16,6 @@ uint8_t *sim_ramoops;
 uint8_t sim_ui_heap[UI_HEAP_SIZE] __attribute__((aligned(16)));
 volatile unsigned irq_last;
 const uint32_t *irq_frame;
-bool reboot_to_bootloader;
 
 struct sim_options sim;
 
@@ -283,7 +282,7 @@ void reboot(void)
 {
 	settings_flush();
 	boot_stage(BOOT_STAGE("end "));
-	restart(reboot_to_bootloader ? "bootloader" : "reboot");
+	restart(reboot_target == REBOOT_BOOTLOADER ? "bootloader" : "reboot");
 }
 
 int soc_dload_mode(bool on)

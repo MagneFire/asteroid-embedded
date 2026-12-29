@@ -14,7 +14,6 @@
 #define PAD_WDI        0x142
 #define GPIO_WDI       143
 
-bool reboot_to_bootloader;
 static bool power_off;
 
 void power_off_arm(void)
@@ -37,7 +36,7 @@ static void __attribute__((noreturn)) reset_now(void)
 		gpio_set(GPIO_WDI, 1);
 		delay_ms(1000);
 	}
-	writel(BOOT_MODE(reboot_to_bootloader ? 'b' : 0), CONTROL_SCRATCHPAD_BOOT);
+	writel(BOOT_MODE(reboot_target == REBOOT_BOOTLOADER ? 'b' : 0), CONTROL_SCRATCHPAD_BOOT);
 	writel(readl(PRM_RSTCTRL) | RST_DPLL3, PRM_RSTCTRL);
 	delay_ms(1000);
 	wdt_arm(0, 100, NULL);

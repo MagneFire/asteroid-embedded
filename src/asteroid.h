@@ -310,7 +310,17 @@ void soc_board_init(void);
 void reboot(void) __attribute__((noreturn));
 void reboot_fatal(const char *what) __attribute__((noreturn));
 void fault_record(const char *kind, uint32_t pc, uint32_t lr, uint32_t sp, const uint32_t *regs);
-extern bool reboot_to_bootloader;
+
+/* What the reset starts. Only the APQ8026, APQ8009W and SDA429W start a
+ * recovery, the others take it for the system. */
+enum reboot_target {
+	REBOOT_SYSTEM,
+	REBOOT_BOOTLOADER,
+	REBOOT_RECOVERY,
+};
+extern enum reboot_target reboot_target;
+/* From the name adb gives it; any other is the system. */
+void reboot_set_target(const char *name);
 /* The reset comes after a fault, which a board may want to stop in
  * fastboot. */
 extern bool reboot_for_fault;
