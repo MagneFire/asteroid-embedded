@@ -312,6 +312,10 @@ static int gap_event(struct ble_gap_event *ev, void *arg)
 		fast_for(BT_ADV_FAST_LOST_MS);
 		advertise();
 		break;
+	case BLE_GAP_EVENT_TERM_FAILURE:
+		log_printf("bt: disconnecting failed: %04x\n", ev->term_failure.status);
+		action_bluetooth_restart();
+		break;
 	case BLE_GAP_EVENT_CONN_UPDATE:
 		if (!ble_gap_conn_find(ev->conn_update.conn_handle, &d)) {
 			log_printf(

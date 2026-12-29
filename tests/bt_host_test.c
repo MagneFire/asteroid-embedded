@@ -284,6 +284,21 @@ static void disconnected(uint8_t status)
 	run(100);
 }
 
+static void failed_disconnect(void)
+{
+	connect_peer();
+	bt_host_disconnect();
+	disconnected(0);
+	CHECK(disconnects == 1 && !restarts && get_state() == BT_HOST_ADVERTISING);
+	bt_host_stop();
+
+	connect_peer();
+	bt_host_disconnect();
+	disconnected(0x1f);
+	CHECK(disconnects == 1 && restarts == 1);
+	bt_host_stop();
+}
+
 static void completed(uint8_t packets)
 {
 	const uint8_t event[] = { 0x13, 5, 1, HANDLE, 0, packets, 0 };
@@ -339,6 +354,7 @@ int main(void)
 	start();
 	bt_host_stop();
 	silent_controller();
+	failed_disconnect();
 	burst();
 	if (failures)
 		printf("%d failures\n", failures);
