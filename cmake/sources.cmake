@@ -56,7 +56,7 @@ set(SRCS_qcom ${SRCS_ap}
   src/input/touch_rmi4.c src/input/touch_it7260.c src/input/fts.c src/input/touch_fts.c src/input/hx852x.c
   src/input/touch_hx852x.c src/input/touch_tma525.c src/input/tma525_proto.c
   src/input/raydium.c src/input/touch_raydium.c
-  src/input/haptics_drv2605.c src/input/haptics_pmic.c src/input/haptics_gp.c src/input/haptics_aw8624.c
+  src/input/haptics_drv2605.c src/input/haptics_pmic.c src/input/haptics_pm660.c src/input/haptics_gp.c src/input/haptics_aw8624.c
   src/display/backlight_lm3530.c src/display/backlight_lm36272.c src/display/hands_sop716.c
   src/input/crown_paj9124.c src/input/crown_pat9126.c src/soc/qcom/battery_pmic_gauge.c
   src/soc/qcom/battery_pm660.c src/soc/qcom/pm660_charge.c
