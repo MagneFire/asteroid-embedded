@@ -6,6 +6,7 @@
 
         .macro  setway name, crm
         .global \name
+        .type   \name, %function
 \name:
         push    {r4-r11, lr}
         dmb

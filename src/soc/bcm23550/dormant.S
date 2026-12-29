@@ -91,6 +91,7 @@
 
         .text
         .global dormant_suspend
+        .type   dormant_suspend, %function
 dormant_suspend:
         push    {r3-r11, lr}
         vpush   {d8-d15}
@@ -159,6 +160,7 @@ dormant_suspend:
 
         /* Where the ROM sends every core after a power-down. */
         .global dormant_entry
+        .type   dormant_entry, %function
 dormant_entry:
         cpsid   aif, #0x13
         mrc     p15, 0, r0, c0, c0, 5           /* MPIDR */
@@ -218,6 +220,7 @@ dormant_return:
         /* A service of the secure side that returns: r0 = which, r1 =
          * where its exit code goes. It may ask to be entered again. */
         .global sec_call
+        .type   sec_call, %function
 sec_call:
         push    {r4-r10, lr}
         mov     r4, r0
@@ -236,6 +239,7 @@ sec_call:
         .ltorg
 
         .global secondary_park
+        .type   secondary_park, %function
 secondary_park:
         cpsid   aif, #0x13
         mrc     p15, 0, r4, c0, c0, 5

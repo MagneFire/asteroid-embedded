@@ -120,19 +120,23 @@ irq_entry:
         ldmfd   sp!, {r0-r3, r12, pc}^
 
         .global irq_enable
+        .type   irq_enable, %function
 irq_enable:
         cpsie   i
         bx      lr
         .global irq_disable
+        .type   irq_disable, %function
 irq_disable:
         cpsid   i
         bx      lr
         .global irq_save
+        .type   irq_save, %function
 irq_save:
         mrs     r0, cpsr
         cpsid   i
         bx      lr
         .global irq_restore
+        .type   irq_restore, %function
 irq_restore:
         msr     cpsr_c, r0
         bx      lr

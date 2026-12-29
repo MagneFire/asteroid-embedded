@@ -15,6 +15,7 @@
         .text
 
         .global secure_call
+        .type   secure_call, %function
 secure_call:
         push    {r4-r11, lr}
         dsb
@@ -23,6 +24,7 @@ secure_call:
 
         /* r0 = 0 for AFTR, 1 for the sleep. Returns 1 if there was no power down. */
         .global core_power_down
+        .type   core_power_down, %function
 core_power_down:
         push    {r3-r11, lr}
         vpush   {d8-d15}
@@ -82,6 +84,7 @@ core_power_down:
         .align  2
         .word   0x2bedf00d
         .global resume_entry
+        .type   resume_entry, %function
 resume_entry:
         cpsid   aif, #0x13
         /* First the watchdog, for a hang from here on, then no resume for its reset. */

@@ -47,6 +47,7 @@
 
         .text
         .global cpu_suspend
+        .type   cpu_suspend, %function
 cpu_suspend:
         save_context
         mrc     p15, 0, r3, c0, c0, 5           /* MPIDR */
@@ -66,6 +67,7 @@ cpu_suspend:
  * after a collapse, 1 if the call came back without one and PSCI's
  * negative error if it was refused. */
         .global cpu_suspend_psci
+        .type   cpu_suspend_psci, %function
 cpu_suspend_psci:
         save_context
         bl      dcache_clean_invalidate_all
@@ -82,6 +84,7 @@ cpu_suspend_psci:
         b       suspend_return
 
         .global cpu_resume
+        .type   cpu_resume, %function
 cpu_resume:
         cpsid   if, #0x13
         mov     r0, #0
@@ -158,6 +161,7 @@ scm_ctx:
 
         .text
         .global secondary_park
+        .type   secondary_park, %function
 secondary_park:
         cpsid   if
         adr     r8, secondary_park
@@ -190,6 +194,7 @@ secondary_park:
  * keep a single boot address for them: CPU0 resumes, the others park. */
         .text
         .global cpu_entry
+        .type   cpu_entry, %function
 cpu_entry:
         mrc     p15, 0, r0, c0, c0, 5           /* MPIDR */
         ands    r0, r0, #3
