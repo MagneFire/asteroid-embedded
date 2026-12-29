@@ -3,7 +3,8 @@
  * narwhal's and sawfish's compiled trees, a tree with swift's bootloader
  * command line, ray's and firefish's trees, catfish's tree with ray's
  * panel on the command line, then beluga's tree, one naming its 41 mm
- * panel on the command line and one with lk2nd's panel node naming it. */
+ * panel on the command line, one with lk2nd's panel node naming it, two
+ * with memory banks and hoki's tree. */
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -120,7 +121,7 @@ static void *load(const char *path)
 		printf("%s: not found\n", path);
 		exit(1);
 	}
-	static char bufs[17][4096];
+	static char bufs[18][4096];
 	static int n;
 	char *b = bufs[n++];
 	fread(b, 1, sizeof bufs[0], f);
@@ -188,6 +189,7 @@ int main(int argc, char **argv)
 	void *beluga = load(argv[13]), *beluga_args = load(argv[14]);
 	void *beluga_panel = load(argv[15]);
 	void *memory = load(argv[16]), *memory_32 = load(argv[17]);
+	void *hoki = load(argv[18]);
 	/* The tree names the watch. */
 	CHECK(detect(400, 400, sturgeon) == &board_sturgeon);
 	CHECK(detect(0, 0, sturgeon) == &board_sturgeon);
@@ -311,7 +313,7 @@ int main(int argc, char **argv)
 					      &board_dory,      &board_lenok,    &board_catfish,
 					      &board_swift,     &board_narwhal,  &board_sawfish,
 					      &board_ray,       &board_firefish, &board_beluga,
-					      &board_beluga_41, unsure };
+					      &board_beluga_41, &board_hoki,     unsure };
 	for (unsigned i = 0; i < sizeof named / sizeof named[0]; i++)
 		CHECK(strlen(named[i]->name) <= 8);
 	CHECK(detect(0, 0, beluga_args) == &board_beluga_41 && !board_assumed);
@@ -347,10 +349,15 @@ int main(int argc, char **argv)
 	      !bare_429->battery_driver && !bare_429->fuel_gauge && !bare_429->bt.patch &&
 	      !bare_429->bt.wcnss);
 	CHECK(detect(416, 416, NULL) == bare_429 && board_assumed);
+	splash_reads = 0;
+	CHECK(detect(0, 0, hoki) == &board_hoki && !board_assumed && splash_reads == 0 &&
+	      !strcmp(board_detected_by, "device tree"));
 	{
 		uint32_t fdt_buf[128];
 		CHECK(detect(416, 416, make_fdt(fdt_buf, "qcom,sdm429w", "")) == bare_429);
 	}
+	chip = &chip_8009;
+	CHECK(detect(416, 416, hoki) != &board_hoki && board_assumed);
 	chip = &chip_8026;
 	/* An APQ8026 is never taken for either. */
 	CHECK(detect(400, 400, swift) == &board_sturgeon && !board_assumed);
@@ -659,6 +666,35 @@ int main(int argc, char **argv)
 	CHECK(board_firefish.panel.width == 454 && board_firefish.charger.cell_mah == 330 &&
 	      board_firefish.panel.wake[5].data[1] == 10);
 	CHECK(!board_swift.hub_pins.axes[0] && !board_narwhal.hub_pins.axes[0]);
+
+	/* hoki's UI heap is above its carve-outs, and its panel fits the frame
+	 * buffer below them. */
+	CHECK(board_hoki.hole_end == 0x0a300000 && board_hoki.hole_end > UI_HEAP_BASE);
+	CHECK(board_hoki.panel.width == 416 && board_hoki.panel.height == 416 &&
+	      board_hoki.panel.round && board_hoki.panel.lines == 420 &&
+	      board_hoki.panel.refresh_hz == 45 && 2 * 416 * 416 * 4 <= FB_429_SIZE);
+	CHECK(board_hoki.panel.te_gpio == 24 && board_hoki.panel.reset_gpio == 60 &&
+	      board_hoki.panel.enable_gpio[0] == 69 && !board_hoki.panel.enable_gpio[1] &&
+	      board_hoki.panel.io_ldo == 11 && board_hoki.panel.io_uv == 1800000 &&
+	      board_hoki.panel.lp_commands && !board_hoki.panel.on_n);
+	/* A brightness in the wake commands would undo the level set before. */
+	for (unsigned i = 0; i < board_hoki.panel.wake_n; i++)
+		CHECK(board_hoki.panel.wake[i].cmd != 0x51);
+	CHECK(board_hoki.panel.idle_on_n == 2 && board_hoki.panel.idle_on[1].cmd == 0x39 &&
+	      board_hoki.panel.idle_off_n == 2 && board_hoki.panel.idle_off[1].cmd == 0x38);
+	CHECK(board_hoki.touch == &touch_raydium && board_hoki.touch_pins.i2c.bus == 4 &&
+	      board_hoki.touch_pins.i2c.sda == 14 && board_hoki.touch_pins.i2c.scl == 15 &&
+	      board_hoki.touch_pins.i2c.func == 3 && board_hoki.touch_pins.i2c.addr == 0x39 &&
+	      board_hoki.touch_pins.irq == 65 && board_hoki.touch_pins.reset == 64 &&
+	      board_hoki.touch_pins.mpm == 27 && board_hoki.touch_pins.range == 416);
+	/* Nothing names L13, which the DSI PHY and the eMMC need too. */
+	CHECK(!board_hoki.touch_pins.ldo && !board_hoki.touch_pins.ldo_io &&
+	      !board_hoki.usb_rails_off && !board_hoki.unused_ldos[0]);
+	CHECK(board_hoki.keys[0].gpio == 35 && board_hoki.keys[0].mpm == 11 &&
+	      !board_hoki.keys[1].gpio && board_hoki.resin_key && board_hoki.pmic_mpm == 62);
+	CHECK(!memcmp(board_hoki.usb_phy_init, (const uint8_t[4]){ 0x73, 0x3f, 0x7f }, 4));
+	CHECK(!board_hoki.motor && !board_hoki.hub && !board_hoki.light && !board_hoki.bt.patch &&
+	      !board_hoki.bt.wcnss);
 
 	/* Only smelt's always-on face has its own backlight code. */
 	CHECK(board_smelt.backlight_aod_code == 36 && board_smelt.aod_curve == &lm3535_aod_curve);

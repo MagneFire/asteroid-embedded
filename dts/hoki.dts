@@ -1,0 +1,23 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+/dts-v1/;
+
+/ {
+	#address-cells = <2>;
+	#size-cells = <2>;
+	model = "Fossil Gen 6";
+	compatible = "fossil,hoki", "qcom,sdm429w";
+	qcom,msm-id = <0x1b5 0>;
+	qcom,board-id = <0x10b 0x0a>;
+	qcom,pmic-id = <0x2001b 0 0 0>;
+
+	chosen { };
+	aliases { };
+
+	memory {
+		device_type = "memory";
+		reg = <0 0 0 0>;
+	};
+
+	/* The bootloader's overlay does not apply to a tree without one. */
+	__symbols__ { };
+};

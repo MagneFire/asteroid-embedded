@@ -5,7 +5,7 @@
 # ///
 """The boot image's device trees: sparrow's and sturgeon's QCDT entries, at the
 offsets they have always had, with smelt's, catfish's, swift's, narwhal's,
-sawfish's and beluga's after them, dory's and lenok's in LG's own layout last,
+sawfish's, beluga's and hoki's after them, dory's and lenok's in LG's own layout last,
 and the tree behind the kernel where a bootloader looks for it."""
 
 import os, struct, subprocess, sys, tempfile
@@ -36,6 +36,7 @@ def compatible(blob):
         b"lge,narwhal" in blob,
         b"huawei,sawfish" in blob,
         b"oppo,beluga" in blob,
+        b"fossil,hoki" in blob,
     )
 
 
@@ -78,10 +79,12 @@ def main():
         False,
         False,
         False,
+        False,
     )
     assert compatible(img[e[0][4] : e[0][4] + e[0][5]]) == (
         False,
         True,
+        False,
         False,
         False,
         False,
@@ -95,6 +98,7 @@ def main():
         False,
         False,
         True,
+        False,
         False,
         False,
         False,
@@ -122,6 +126,7 @@ def main():
         False,
         False,
         False,
+        False,
     )
     swift = e[22:24]
     assert [x[:4] for x in swift] == [(265, 8, 0x133, 0), (301, 8, 0x133, 0)], swift
@@ -133,6 +138,7 @@ def main():
         False,
         False,
         True,
+        False,
         False,
         False,
         False,
@@ -149,6 +155,7 @@ def main():
         True,
         False,
         False,
+        False,
     )
     sawfish = e[27:29]
     assert [x[:4] for x in sawfish] == [(300, 8, 5, 0), (301, 8, 5, 0)], sawfish
@@ -156,22 +163,30 @@ def main():
     assert compatible(img[sawfish[0][4] : sawfish[0][4] + sawfish[0][5]]) == (False,) * 8 + (
         True,
         False,
+        False,
     )
     beluga = e[29:39]
     assert [x[:4] for x in beluga] == [
         (msm, 8, sub, 0) for msm in (245, 258, 275, 300, 301) for sub in (0x0F, 0x17)
     ], beluga
     assert len({x[4] for x in beluga}) == 1 and beluga[0][4] >= sawfish[0][4] + sawfish[0][5]
-    assert compatible(img[beluga[0][4] : beluga[0][4] + beluga[0][5]]) == (False,) * 9 + (True,)
+    assert compatible(img[beluga[0][4] : beluga[0][4] + beluga[0][5]]) == (False,) * 9 + (
+        True,
+        False,
+    )
+    hoki = e[39:40]
+    assert [x[:4] for x in hoki] == [(0x1B5, 0x10B, 0x0A, 0)], hoki
+    assert hoki[0][4] >= beluga[0][4] + beluga[0][5]
+    assert compatible(img[hoki[0][4] : hoki[0][4] + hoki[0][5]]) == (False,) * 10 + (True,)
     # LG's layout: platform, board, soc rev, offset, size, board revision.
-    dory = e[39:51]
+    dory = e[40:52]
     assert len(dory) == 12 and all(x[1] == 131 and x[5] in (10, 11) for x in dory), dory
     assert dory[:2] == [dory[0][:5] + (10,), dory[0][:5] + (11,)] and dory[0][:3] == (
         199,
         131,
         0x20000,
     ), dory
-    assert len({x[3:5] for x in dory}) == 1 and dory[0][3] >= beluga[0][4] + beluga[0][5]
+    assert len({x[3:5] for x in dory}) == 1 and dory[0][3] >= hoki[0][4] + hoki[0][5]
     assert compatible(img[dory[0][3] : dory[0][3] + dory[0][4]]) == (
         False,
         False,
@@ -183,8 +198,9 @@ def main():
         False,
         False,
         False,
+        False,
     )
-    lenok = e[51:]
+    lenok = e[52:]
     assert lenok == [(199, 132, 0x20000) + lenok[0][3:5] + (10,)], lenok
     assert lenok[0][3] >= dory[0][3] + dory[0][4]
     assert compatible(img[lenok[0][3] : lenok[0][3] + lenok[0][4]]) == (
@@ -195,6 +211,7 @@ def main():
         False,
         False,
         True,
+        False,
         False,
         False,
         False,

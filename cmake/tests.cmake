@@ -138,7 +138,7 @@ host_test(sgx_stack
 host_test(sgx_paint SOURCES src/gpu/sgx_paint.c src/gpu/soft.c)
 # In the order that board_test.c takes them.
 set(BOARD_TREES smelt sturgeon dory catfish swift lenok narwhal sawfish bootargs ray firefish bootargs_ray beluga
-  bootargs-beluga panel-beluga memory memory-32)
+  bootargs-beluga panel-beluga memory memory-32 hoki)
 list(TRANSFORM BOARD_TREES REPLACE "(.+)" "${B}/\\1.dtb")
 host_test(board SOURCES src/board/detect.c ${QCOM_BOARD_SRCS} src/sensors/m4_proto.c src/lib/fdt.c
   src/input/tma525_proto.c

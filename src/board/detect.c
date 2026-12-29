@@ -23,8 +23,8 @@
  * the bootloader lit tells them apart, or else the one lk2nd writes into
  * the tree or the vendor bootloader names.
  *
- * On the SDA429W no watch is known yet, so it gets no pins or buses, not
- * even a panel. */
+ * On the SDA429W only the tree names hoki. Without one the watch gets none
+ * of its pins or buses, not even a panel. */
 #include <string.h>
 #include "asteroid.h"
 #include "board/board.h"
@@ -37,6 +37,7 @@ static const struct board *const boards[] = { &board_sturgeon, &board_sparrow, &
 static const struct board *const boards_8009[] = { &board_catfish, &board_swift, &board_narwhal,
 						   &board_sawfish, &board_ray,   &board_firefish,
 						   &board_beluga };
+static const struct board *const boards_429[] = { &board_hoki };
 static const struct board *const shared_8009[] = { &board_catfish, &board_sawfish, &board_ray,
 						   &board_firefish };
 
@@ -293,9 +294,14 @@ void board_detect(uint32_t machtype, const void *fdt)
 	const char *model = fdt_is_valid(fdt) ? fdt_prop(fdt, "/", "model", NULL) : NULL;
 	uint32_t platform = smem_read_hw_platform(), subtype = smem_read_hw_subtype();
 	if (chip_is_429()) {
-		board = bare_429();
-		board_detected_by = "nothing, assumed";
-		board_assumed = true;
+		if (fdt_is_valid(fdt) &&
+		    (board = by_compatible(fdt, boards_429, ARRAY_SIZE(boards_429)))) {
+			board_detected_by = "device tree";
+		} else {
+			board = bare_429();
+			board_detected_by = "nothing, assumed";
+			board_assumed = true;
+		}
 	} else if (chip == &chip_8009) {
 		const struct board *b = NULL;
 		if (fdt_is_valid(fdt) &&
