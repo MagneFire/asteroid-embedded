@@ -89,6 +89,11 @@ SETS = {
 }
 
 
+# The copyright, the family, style, full and PostScript names, the license and its address, and the
+# family and style again for a family of more than four fonts.
+NAMES = [0, 1, 2, 4, 6, 13, 14, 16, 17]
+
+
 def fetch(source, member):
     os.makedirs(CACHE, exist_ok=True)
     path = os.path.join(CACHE, source["sha256"])
@@ -113,7 +118,7 @@ def fetch(source, member):
 def rename(font, family):
     names = font["name"]
     ps = family.replace(" ", "") + "-Regular"
-    for nid in (16, 17, 21, 22, 25):
+    for nid in (16, 17):
         names.removeNames(nameID=nid)
     for rec in names.names:
         if rec.nameID in (1, 4):
@@ -122,8 +127,6 @@ def rename(font, family):
             rec.string = "Regular"
         elif rec.nameID == 6:
             rec.string = ps
-        elif rec.nameID == 3:
-            rec.string = f"{rec.toUnicode().split(';')[0]};{ps}"
 
 
 def make(entry, sources):
@@ -131,7 +134,7 @@ def make(entry, sources):
     if "fvar" in font:
         font = instancer.instantiateVariableFont(font, entry["axes"])
     opts = subset.Options()
-    opts.name_IDs = ["*"]
+    opts.name_IDs = NAMES
     opts.name_languages = ["*"]
     opts.hinting = False
     opts.notdef_outline = True
