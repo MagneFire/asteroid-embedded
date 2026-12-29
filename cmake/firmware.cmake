@@ -2,7 +2,6 @@ enable_language(ASM)
 
 set(TUSB third_party/tinyusb/src)
 
-set(ISA -marm)
 set(LDS ld/asteroid.ld.in)
 set(RUST_TARGET armv7a-none-eabihf)
 if(UI_FAST)
@@ -47,7 +46,6 @@ elseif(SOC STREQUAL exynos3250)
 elseif(SOC STREQUAL apollo3)
   set(CPU cortex-m4)
   set(FPU fpv4-sp-d16)
-  set(ISA -mthumb)
   set(SOC_SRCS ${SRCS_apollo3})
   # Only beluga has a magnetometer.
   set(SOC_DEFS HAVE_COMPASS MYNEWT_VAL_BLE_TRANSPORT_ACL_FROM_LL_COUNT=12)
@@ -61,7 +59,7 @@ else()
   message(FATAL_ERROR "SOC=${SOC}: qcom, omap3, bcm23550, exynos3250, apollo3, host or sim")
 endif()
 
-set(ARCH_FLAGS -mcpu=${CPU} ${ISA} -mfloat-abi=hard -mfpu=${FPU})
+set(ARCH_FLAGS -mcpu=${CPU} -mthumb -mfloat-abi=hard -mfpu=${FPU})
 add_compile_options(${ARCH_FLAGS} -ffreestanding -nostdlib -Os -g -Wall -Wextra -Wno-unused-parameter
                     -ffunction-sections -fdata-sections -fno-common -ffile-prefix-map=${CMAKE_SOURCE_DIR}/=
                     "$<$<COMPILE_LANGUAGE:ASM>:-Wundef;-Werror;-Wa,--fatal-warnings>")
