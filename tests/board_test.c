@@ -23,7 +23,7 @@ const struct touch_driver touch_rmi4, touch_it7260, touch_mxt, touch_fts, touch_
 	touch_tma525, touch_raydium;
 const struct hub_driver hub_stm32, hub_em7184, hub_m4, hub_nanohub, hub_lis3dsh, hub_lsm6ds3,
 	hub_mpu6515, hub_icm40604, hub_xpro, hub_snshub;
-const struct motor_driver motor_drv2605, motor_pm8226, motor_gp_pwm, motor_aw8624;
+const struct motor_driver motor_drv2605, motor_pm8226, motor_gp_pwm, motor_aw8624, motor_pm660_erm;
 const struct backlight_driver backlight_lm3535, backlight_lm3530, backlight_lm36272;
 const struct lux_curve lm3535_aod_curve;
 const struct battery_driver battery_pmic, battery_pmic_gauge, battery_max17050,
@@ -693,8 +693,8 @@ int main(int argc, char **argv)
 	CHECK(board_hoki.keys[0].gpio == 35 && board_hoki.keys[0].mpm == 11 &&
 	      !board_hoki.keys[1].gpio && board_hoki.resin_key && board_hoki.pmic_mpm == 62);
 	CHECK(!memcmp(board_hoki.usb_phy_init, (const uint8_t[4]){ 0x73, 0x3f, 0x7f }, 4));
-	CHECK(!board_hoki.motor && !board_hoki.hub && !board_hoki.light && !board_hoki.bt.patch &&
-	      !board_hoki.bt.wcnss);
+	CHECK(board_hoki.motor == &motor_pm660_erm && board_hoki.motor_pins.vib_mv == 3200);
+	CHECK(!board_hoki.hub && !board_hoki.light && !board_hoki.bt.patch && !board_hoki.bt.wcnss);
 
 	/* Only smelt's always-on face has its own backlight code. */
 	CHECK(board_smelt.backlight_aod_code == 36 && board_smelt.aod_curve == &lm3535_aod_curve);

@@ -45,4 +45,6 @@ const struct board board_hoki = {
 	.touch = &touch_raydium,
 	.touch_pins = { .i2c = { .bus = 4, .sda = 14, .scl = 15, .func = 3, .addr = 0x39 }, .range = 416,
 			.irq = 65, .reset = 64, .mpm = 27 },
+	.motor = &motor_pm660_erm,
+	.motor_pins = { .vib_mv = 3200 },
 };
