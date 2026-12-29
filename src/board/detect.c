@@ -21,7 +21,10 @@
  * bus. beluga's two sizes share a tree, as its bootloader picks one by
  * hardware revision and another bootloader by board-id alone: the panel
  * the bootloader lit tells them apart, or else the one lk2nd writes into
- * the tree or the vendor bootloader names. */
+ * the tree or the vendor bootloader names.
+ *
+ * On the SDA429W no watch is known yet, so it gets no pins or buses, not
+ * even a panel. */
 #include <string.h>
 #include "asteroid.h"
 #include "board/board.h"
@@ -79,6 +82,16 @@ static const struct board *bare_8009(void)
 	memcpy(unknown_8009.usb_phy_init, board_catfish.usb_phy_init,
 	       sizeof unknown_8009.usb_phy_init);
 	return &unknown_8009;
+}
+
+static const struct board *bare_429(void)
+{
+	static struct board unknown_429;
+	unknown_429 = (struct board){
+		.name = "sda429w",
+		.hole_end = HOLE_429_END,
+	};
+	return &unknown_429;
 }
 
 /* Neither size confirmed: the 41 mm cell's charging is safe for both. */
@@ -279,7 +292,11 @@ void board_detect(uint32_t machtype, const void *fdt)
 	uint32_t w = 0, h = 0;
 	const char *model = fdt_is_valid(fdt) ? fdt_prop(fdt, "/", "model", NULL) : NULL;
 	uint32_t platform = smem_read_hw_platform(), subtype = smem_read_hw_subtype();
-	if (chip == &chip_8009) {
+	if (chip_is_429()) {
+		board = bare_429();
+		board_detected_by = "nothing, assumed";
+		board_assumed = true;
+	} else if (chip == &chip_8009) {
 		const struct board *b = NULL;
 		if (fdt_is_valid(fdt) &&
 		    (board = by_compatible(fdt, boards_8009, ARRAY_SIZE(boards_8009)))) {

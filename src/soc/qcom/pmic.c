@@ -227,14 +227,22 @@ void boot_reason_add(const char *s)
 	snprintf(reason + n, sizeof reason - n, "%s", s);
 }
 
+static bool power_off_armed;
+
 /* Makes the next PS_HOLD drop power the watch off instead of resetting
  * it; the power key, or a charger, turns it back on. */
 void power_off_arm(void)
 {
+	power_off_armed = true;
 	pmic_write(PON_PS_HOLD_RESET_CTL2, 0);
 	delay_us(PS_HOLD_WAIT_US);
 	pmic_write(PON_PS_HOLD_RESET_CTL, RESET_TYPE_SHUTDOWN);
 	pmic_write(PON_PS_HOLD_RESET_CTL2, S2_RESET_EN);
+}
+
+bool pmic_is_power_off_armed(void)
+{
+	return power_off_armed;
 }
 
 /* Power key: the PON block's real-time status, bit 0 = KPDPWR_N low,

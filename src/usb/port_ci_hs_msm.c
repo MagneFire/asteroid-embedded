@@ -161,7 +161,7 @@ static bool siddq_set, l16_off;
 
 static bool femto_cut(void)
 {
-	return chip->usb_phy_csr && chip->usb_phy_cfg_cbcr && pmic_is_pm660();
+	return chip == &chip_8009 && pmic_is_pm660();
 }
 
 static bool siddq(bool on)

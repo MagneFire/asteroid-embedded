@@ -147,7 +147,7 @@ static bool set_clock(unsigned qup, uint32_t hz, uint32_t *got)
 
 int spi_init(unsigned qup, const uint8_t pins[3], unsigned func, unsigned mode, uint32_t hz)
 {
-	if (qup < 1 || qup > 6)
+	if (qup < 1 || qup > 6 || !chip->qup_spi_cbcr[qup - 1])
 		return -EINVAL;
 	struct spi *s = &spis[qup - 1];
 	s->base = chip->qup1 + (qup - 1) * 0x1000;

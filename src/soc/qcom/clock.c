@@ -48,12 +48,12 @@ static void cpu_clock_select(uint32_t cfg)
 		;
 }
 
-/* The A7 PLL undivided on the APQ8026. The APQ8009W stays on GPLL0 / 2,
+/* The A7 PLL undivided on the APQ8026. The others stay on GPLL0 / 2,
  * 400 MHz, which works at the lowest CPU voltage, until the firmware sets
  * the voltage itself. */
 static uint32_t fast_cfg(void)
 {
-	return chip == &chip_8009 ? SRC_GPLL0 | DIV_2 : SRC_A7_PLL | DIV_1;
+	return chip == &chip_8026 ? SRC_A7_PLL | DIV_1 : SRC_GPLL0 | DIV_2;
 }
 
 /* What the previous owner left, for the log once it is up. */
@@ -94,7 +94,7 @@ bool cpu_clock_is_slow(void)
 }
 
 /* The vendor kernel takes the cluster down on GPLL0 / 2, never on the
- * crystal; the APQ8009W leaves its A7 PLL off. */
+ * crystal; only the APQ8026 runs its A7 PLL. */
 void cpu_clock_park(void)
 {
 	cpu_clock_select(SRC_GPLL0 | DIV_2);

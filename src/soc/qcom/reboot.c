@@ -3,7 +3,7 @@
  * after any reset instead of running the bootloader. The APQ8009W keeps
  * that flag in the secure world only, which scm_wdog_debug_disable
  * clears. If PS_HOLD does not take the chip down, the watchdog bite is
- * the second attempt. */
+ * the second attempt, after PSCI on the SDA429W. */
 #include "asteroid.h"
 #include "board/board.h"
 #include "soc/mmu.h"
@@ -60,15 +60,25 @@ static void __attribute__((noreturn)) reset_now(void)
 				   (reboot_to_bootloader ? PON_RESTART_FASTBOOT : 0));
 	scm_wdog_debug_disable();
 	/* Only where the firmware keeps nothing: above its own log on the
-	 * APQ8026, between the hole and its log on the APQ8009W. */
+	 * APQ8026, between the hole and its log on the APQ8009W, above the
+	 * hole on the SDA429W. */
 	const struct ramoops_layout *aos = &board->aos_ramoops;
 	uint32_t lo = phys_offset ? phys_offset + HOLE_8009_END : RAMOOPS_BASE + RAMOOPS_SIZE;
 	uint32_t hi = phys_offset ? RAMOOPS_8009_PHYS : DRAM_END;
+	if (chip_is_429()) {
+		lo = phys_offset + HOLE_429_END;
+		hi = phys_offset + DRAM_END;
+	}
 	if (aos->size && aos->phys >= lo && aos->phys + aos->size <= hi)
 		log_export((volatile uint8_t *)(uintptr_t)(aos->phys - phys_offset), aos);
 	dcache_clean_invalidate_all();
 	writel(0, MPM2_PS_HOLD);
 	delay_ms(1000);
+	if (chip_is_429()) {
+		if (pmic_is_power_off_armed())
+			scm_psci_power_off();
+		scm_psci_reset();
+	}
 	wdt_arm(50, 100, NULL);
 	for (;;)
 		wfi();

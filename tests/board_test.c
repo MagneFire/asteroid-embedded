@@ -34,7 +34,7 @@ const struct light_driver light_tsl2584, light_nanohub, light_al3320, light_xpro
 	light_snshub;
 const struct wear_driver wear_pah8011;
 
-const struct qcom_chip chip_8026, chip_8009;
+const struct qcom_chip chip_8026, chip_8009, chip_429;
 const struct qcom_chip *chip = &chip_8026;
 
 static uint32_t splash_w, splash_h, platform = 8, subtype;
@@ -335,6 +335,22 @@ int main(int argc, char **argv)
 	      !bare->battery_driver && !bare->bt.patch && !bare->keys[0].gpio && !bare->fuel_gauge);
 	subtype = 0;
 	CHECK(detect(0, 0, NULL) == bare && board_assumed);
+	chip = &chip_8026;
+	/* An SDA429W that no tree names gets nobody's pins, buses or charger. */
+	chip = &chip_429;
+	splash_reads = gauge_reads = 0;
+	const struct board *bare_429 = detect(400, 400, sturgeon);
+	CHECK(board_assumed && splash_reads == 0 && gauge_reads == 0);
+	CHECK(detect(400, 400, swift) == bare_429 && detect(0, 0, NULL) == bare_429);
+	CHECK(!strcmp(bare_429->name, "sda429w") && bare_429->hole_end == HOLE_429_END &&
+	      !bare_429->panel.lines && !bare_429->touch && !bare_429->hub &&
+	      !bare_429->battery_driver && !bare_429->fuel_gauge && !bare_429->bt.patch &&
+	      !bare_429->bt.wcnss);
+	CHECK(detect(416, 416, NULL) == bare_429 && board_assumed);
+	{
+		uint32_t fdt_buf[128];
+		CHECK(detect(416, 416, make_fdt(fdt_buf, "qcom,sdm429w", "")) == bare_429);
+	}
 	chip = &chip_8026;
 	/* An APQ8026 is never taken for either. */
 	CHECK(detect(400, 400, swift) == &board_sturgeon && !board_assumed);

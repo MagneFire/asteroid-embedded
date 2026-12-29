@@ -12,7 +12,9 @@
  * APQ8009W, DRAM moved down by phys_offset: the same, with the carve-outs
  * left out but SMEM, and the peripherals moved up to IO_8009_BASE. The
  * persistent log's section is Linux's ramoops section instead, and that
- * is left out of the DRAM above it. */
+ * is left out of the DRAM above it.
+ * SDA429W: as the APQ8009W, with a larger hole and the persistent log at
+ * its start. */
 #include "asteroid.h"
 #include "soc/mmu.h"
 
@@ -23,7 +25,13 @@ static void map_ram(uint32_t from, uint32_t to, uint32_t attr)
 
 void soc_memory_map(void)
 {
-	if (phys_offset) {
+	uint32_t log_phys = chip_is_429() ? RAMOOPS_429_PHYS : RAMOOPS_8009_PHYS;
+	if (chip_is_429()) {
+		map_ram(DRAM0_BASE, HOLE_429_BASE, MMU_RAM);
+		map_ram(SMEM_429_BASE, SMEM_429_END, MMU_RAM_UNCACHED);
+		map_ram(HOLE_429_END, DRAM_END, MMU_RAM);
+		mmu_map_to(IO_8009_BASE, IO_8009_BASE + IO_8009_SIZE, 0, MMU_DEVICE);
+	} else if (phys_offset) {
 		map_ram(DRAM0_BASE, HOLE_8009_BASE, MMU_RAM);
 		map_ram(SMEM_8009_BASE, SMEM_8009_END, MMU_RAM_UNCACHED);
 		map_ram(HOLE_8009_END, RAMOOPS_8009_PHYS - PHYS_OFFSET_8009, MMU_RAM);
@@ -46,5 +54,5 @@ void soc_memory_map(void)
 	}
 	map_ram(GPU_MEM_BASE, GPU_MEM_BASE + GPU_MEM_SIZE, MMU_RAM_UNCACHED);
 	uint32_t log = RAMOOPS_BASE & ~0xfffffu;
-	mmu_map_to(log, log + 0x100000, phys_offset ? RAMOOPS_8009_PHYS : log, MMU_RAM_UNCACHED);
+	mmu_map_to(log, log + 0x100000, phys_offset ? log_phys : log, MMU_RAM_UNCACHED);
 }

@@ -1,5 +1,6 @@
-/* The chip is known from where the bootloader loaded the image (start.S):
- * the APQ8009W's DRAM is not at address 0. */
+/* The SDA429W is known by its Cortex-A53. The other two are told apart by
+ * where the bootloader loaded the image (start.S): the APQ8009W's DRAM is
+ * not at address 0. */
 #include "asteroid.h"
 
 const struct qcom_chip chip_8026 = {
@@ -47,7 +48,32 @@ const struct qcom_chip chip_8026 = {
 	.usb_ahb_cbcr = 0x0488,
 	.usb_system_rcgr = 0x0490,
 	.dsi = 0xfd922800,
+	.mdp5 = 0xfd900000,
+	.mdp5_blocks = {
+		.top = 0x00100,
+		.ctl0 = 0x00600,
+		.vig0 = 0x01200,
+		.rgb0 = 0x01e00,
+		.dma0 = 0x02a00,
+		.lm0 = 0x03200,
+		.intf1 = 0x21300,
+		.pp0 = 0x21b00,
+	},
+	.mdss_clocks = {
+		.gdscr = MMSS_CC_BASE + 0x2304,
+		.ahb = MMSS_CC_BASE + 0x2308,
+		.axi = MMSS_CC_BASE + 0x2310,
+		.mdp = MMSS_CC_BASE + 0x231c,
+		.lut = MMSS_CC_BASE + 0x2320,
+		.vsync = MMSS_CC_BASE + 0x2328,
+		.pclk0 = MMSS_CC_BASE + 0x2314,
+		.byte0 = MMSS_CC_BASE + 0x233c,
+		.esc0 = MMSS_CC_BASE + 0x2344,
+		.misc_ahb = MMSS_CC_BASE + 0x502c,
+	},
+	.mmss_misc = 0xfd828000,
 	.gpu = 0xfdb00000,
+	.fb_size = FB_SIZE,
 	.ui_layers = UI_LAYER_LOW_BASE,
 	.screenshot = SCREENSHOT_LOW_BASE,
 	.cnoc = true,
@@ -111,8 +137,91 @@ const struct qcom_chip chip_8009 = {
 	.dsi = IO(0x01ac8000),
 	.mdp3 = IO(0x01a00000),
 	.gpu = IO(0x01c00000),
+	.fb_size = FB_SIZE,
 	.ui_layers = UI_LAYER_LOW_BASE,
 	.screenshot = SCREENSHOT_LOW_BASE,
+	.pon_restart_reason = true,
+	.tcsr_boot_misc = 0x0193d100,
+	.rtc_read_only = true,
+};
+
+/* Its QUPs 5 and up are on a second BLSP elsewhere, so there are only four
+ * here, and the secure world has no handoff lock. */
+const struct qcom_chip chip_429 = {
+	.name = "sda429w",
+	.io_offset = IO_8009_BASE,
+	.apcs = IO(0x0b000000),
+	.imem = IO(0x08600000),
+	.ps_hold = IO(0x004ab000),
+	.smem = SMEM_429_BASE,
+	.rpm_msg_ram = IO(0x00060000),
+	.spmi_core = IO(0x0200f000),
+	.spmi_cnfg = IO(0x0200a000),
+	.spmi_intr = IO(0x03800000),
+	.spmi_chnls = IO(0x02400000),
+	.spmi_obsrvr = IO(0x02c00000),
+	.tlmm_pins = IO(0x01000000),
+	.tlmm_stride = 0x1000,
+	.sdc1_pads = IO(0x0110a000),
+	.gpios = 134,
+	.gcc = IO(0x01800000),
+	.gpll0_vote = 0x45000,
+	.gpll0_status = 0x21000,
+	.gpll0_ready = BIT(30),
+	.blsp_vote = 0x45004,
+	.blsp_vote_bit = BIT(10),
+	.gpll0_khz = 800000,
+	.qup1 = IO(0x078b5000),
+	.qup_i2c_rcgr = { 0x0200c, 0x03000, 0x04000, 0x05000 },
+	.qup_i2c_cbcr = { 0x02008, 0x03010, 0x04020, 0x05020 },
+	.qup_spi_rcgr = { 0x02024, 0x03014, 0x04024, 0x05024 },
+	.qup_spi_cbcr = { 0x02004, 0x0300c, 0x0401c, 0x0501c },
+	.qup_bcr = { 0x02000, 0x03008, 0x04018, 0x05018 },
+	.uart1 = IO(0x078af000),
+	.uarts = 2,
+	.uart_cbcr = { 0x0203c, 0x0302c },
+	.uart_rcgr = { 0x02044, 0x03034 },
+	.sdcc1 = IO(0x07824000),
+	.sdcc1_apps_cbcr = 0x42018,
+	.sdcc1_ahb_cbcr = 0x4201c,
+	.sdcc1_rcgr = 0x42004,
+	.emmc_vcc = { 19, 2900000 },
+	.emmc_vccq = { 13, 1800000 },
+	.usb = IO(0x078db000),
+	.usb_bcr = 0x41000,
+	.usb_system_cbcr = 0x41004,
+	.usb_ahb_cbcr = 0x41008,
+	.usb_system_rcgr = 0x41010,
+	.usb_phy_bcr = 0x41034,
+	.usb_bridge_bcr = 0x4103c,
+	.usb_phy_csr = IO(0x0006c000),
+	.usb_phy_cfg_cbcr = 0x41030,
+	.dsi = IO(0x01a94000),
+	.mdp5 = IO(0x01a00000),
+	.mdp5_blocks = {
+		.top = 0x01000,
+		.ctl0 = 0x02000,
+		.vig0 = 0x05000,
+		.rgb0 = 0x15000,
+		.dma0 = 0x25000,
+		.lm0 = 0x45000,
+		.intf1 = 0x6b800,
+		.pp0 = 0x71000,
+	},
+	.mdss_clocks = {
+		.gdscr = IO(0x0184d078),
+		.ahb = IO(0x0184d07c),
+		.axi = IO(0x0184d080),
+		.mdp = IO(0x0184d088),
+		.vsync = IO(0x0184d090),
+		.pclk0 = IO(0x0184d084),
+		.byte0 = IO(0x0184d094),
+		.esc0 = IO(0x0184d098),
+	},
+	.mmss_misc = IO(0x0193e000),
+	.fb_size = FB_429_SIZE,
+	.ui_layers = UI_LAYER_429_BASE,
+	.screenshot = SCREENSHOT_429_BASE,
 	.pon_restart_reason = true,
 	.tcsr_boot_misc = 0x0193d100,
 	.rtc_read_only = true,
@@ -123,7 +232,11 @@ uint32_t suspend_handoff_lock = 0xfd484380;
 
 void chip_init(void)
 {
-	if (phys_offset)
+	uint32_t midr;
+	__asm__ volatile("mrc p15, 0, %0, c0, c0, 0" : "=r"(midr));
+	if (((midr >> 4) & 0xfff) == MIDR_PART_A53)
+		chip = &chip_429;
+	else if (phys_offset)
 		chip = &chip_8009;
 	suspend_handoff_lock = chip->handoff_lock;
 }

@@ -250,7 +250,7 @@ static void pins_to_qup(const struct bus *b)
 
 int i2c_init(unsigned qup, unsigned sda, unsigned scl, unsigned func, uint32_t bus_hz)
 {
-	if (qup < 1 || qup > 6)
+	if (qup < 1 || qup > 6 || !chip->qup_i2c_cbcr[qup - 1])
 		return -EINVAL;
 	struct bus *b = &buses[qup - 1];
 	uint32_t clk_ctl = 3u << 8 | ((19200000 / bus_hz) / 2 - 3);

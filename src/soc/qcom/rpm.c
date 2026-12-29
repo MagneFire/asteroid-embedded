@@ -190,10 +190,17 @@ static uint32_t rx_avail(void)
 	return w >= r ? w - r : fifo_size - r + w;
 }
 
+/* The SDA429W's PM660 rails are not the APQ8009W's (S1 is the logic, S2 the
+ * memory and S3 the cores), so none is voted on yet. */
+static bool can_vote_rails(void)
+{
+	return pmic_is_known() && !chip_is_429();
+}
+
 static int request(uint32_t set, uint32_t type, uint32_t id, const uint32_t *kvp, unsigned nkvp)
 {
 	if (!ready ||
-	    ((type == RPM_LDOA || type == RPM_SMPA || type == RPM_VSA) && !pmic_is_known()))
+	    ((type == RPM_LDOA || type == RPM_SMPA || type == RPM_VSA) && !can_vote_rails()))
 		return -ENODEV;
 	uint32_t pkt[5 + 7 + 3 * 4];
 	unsigned n = 0;
@@ -401,7 +408,7 @@ void rpm_sleep_votes(void)
 		rail_votes();
 	uint32_t lpm[12] = { RPM_KEY_SWEN, 4, 1,       RPM_KEY_LSMD, 4, 0,
 			     RPM_KEY_UV,   4, 1800000, RPM_KEY_MA,   4, 0 };
-	if (pmic_is_pm660() && request(RPM_SET_SLEEP, RPM_LDOA, 13, lpm, 4))
+	if (chip == &chip_8009 && pmic_is_pm660() && request(RPM_SET_SLEEP, RPM_LDOA, 13, lpm, 4))
 		log_printf("rpm: l13 sleep vote not acknowledged\n");
 	for (unsigned i = 0; i < (chip->cnoc ? 4u : 3u); i++) {
 		uint32_t khz[3] = { RPM_KEY_KHZ, 4, bus[i].khz };

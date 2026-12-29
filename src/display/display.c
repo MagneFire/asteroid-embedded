@@ -6,7 +6,9 @@
  * kicking CTL_START; the ping-pong block waits for the panel's tearing
  * effect line, so kicks are paced by waiting for the previous frame's
  * PP_DONE before the next one. Nothing is kicked until the first frame, so
- * the panel keeps showing the bootloader's splash until then. */
+ * the panel keeps showing the bootloader's splash until then. The
+ * SDA429W's bootloader may use another pipe, so there the one it left on
+ * the mixer is kept. */
 #include <string.h>
 #include "asteroid.h"
 #include "board/board.h"
@@ -44,7 +46,17 @@ uint32_t display_get_timeouts(void)
 #define SRC_FORMAT_XRGB8888 \
 	(0x3 << 9 | 0x3 << 6 | 0x3 << 4 | 0x3 << 2 | 0x3 << 0 | 0x1 << 17 | 0x3 << 12)
 #define UNPACK_XRGB (0x3 << 24 | 0x2 << 16 | 0x0 << 8 | 0x1 << 0)
-#define PIPE        MDP_PIPE_RGB0
+#define PIPE        (pipe.base)
+#define CBCR_OFF    BIT(31)
+#define GDSC_PWR_ON BIT(31)
+
+struct mdp5_pipe {
+	const char *name;
+	uint32_t base, flush;
+	unsigned stage_shift;
+};
+
+static struct mdp5_pipe pipe;
 
 /* Clamps for the clock lane with its ULPS bit, and the bit that applies
  * them. Data lane 0's pair depends on the wire it is on. */
@@ -92,10 +104,44 @@ static void kick(void)
 	dsb();
 	writel((readl(DSI_INT_CTRL) & 0x02020202) | DSI_MDP_DONE, DSI_INT_CTRL);
 	dsi_pending = true;
-	writel(CTL_FLUSH_RGB0, MDP_CTL0 + CTL_FLUSH);
+	writel(pipe.flush, MDP_CTL0 + CTL_FLUSH);
 	writel(1, MDP_CTL0 + CTL_START);
 	kicked = true;
 	frames++;
+}
+
+/* The SDA429W's registers can hang the bus with their clock off. */
+static bool mdp5_is_powered(void)
+{
+	return (readl(MDP_GDSCR) & GDSC_PWR_ON) &&
+	       !(chip_is_429() && (readl(MDSS_AHB_CBCR) & CBCR_OFF));
+}
+
+/* The pipe the bootloader's picture is on: one on the mixer first, then
+ * one that at least has a buffer. */
+static void mdp5_find_pipe(void)
+{
+	if (pipe.base)
+		return;
+	const struct mdp5_pipe pipes[] = {
+		{ "RGB_0", MDP_PIPE_RGB0, CTL_FLUSH_RGB0, CTL_LAYER_RGB0_SHIFT },
+		{ "VIG_0", MDP_PIPE_VIG0, CTL_FLUSH_VIG0, CTL_LAYER_VIG0_SHIFT },
+		{ "DMA_0", MDP_PIPE_DMA0, CTL_FLUSH_DMA0, CTL_LAYER_DMA0_SHIFT },
+	};
+	pipe = pipes[0];
+	if (!chip_is_429())
+		return;
+	uint32_t layer = readl(MDP_CTL0 + CTL_LAYER0);
+	unsigned best = 0;
+	for (unsigned i = 0; i < ARRAY_SIZE(pipes); i++) {
+		uint32_t source = readl(pipes[i].base + PIPE_SRC0_ADDR);
+		unsigned stage = layer >> pipes[i].stage_shift & CTL_LAYER_STAGE_MASK;
+		unsigned rank = !source ? 0 : stage ? 2 : 1;
+		if (rank > best) {
+			best = rank;
+			pipe = pipes[i];
+		}
+	}
 }
 
 /* The size of the picture the bootloader left on the panel, 0 x 0 if
@@ -107,7 +153,10 @@ void display_splash_size(uint32_t *w, uint32_t *h)
 		return;
 	}
 	*w = *h = 0;
-	if (!(readl(MDP_GDSCR) & BIT(31)) || !readl(PIPE + PIPE_SRC0_ADDR))
+	if (!mdp5_is_powered())
+		return;
+	mdp5_find_pipe();
+	if (!readl(PIPE + PIPE_SRC0_ADDR))
 		return;
 	uint32_t img = readl(PIPE + PIPE_SRC_IMG_SIZE);
 	*w = img & 0xffff;
@@ -130,8 +179,8 @@ static void pipeline_setup(void)
 		writel(LM_BLEND_OP_FG_CONST, MDP_LM0 + LM_BLEND(stage));
 		writel(0xff, MDP_LM0 + LM_BLEND(stage) + LM_BLEND_FG_ALPHA);
 	}
-	writel(CTL_LAYER_RGB0_STAGE1, MDP_CTL0 + CTL_LAYER0);
-	writel(CTL_FLUSH_RGB0 | CTL_FLUSH_LM0 | CTL_FLUSH_CTL, MDP_CTL0 + CTL_FLUSH);
+	writel(CTL_LAYER_STAGE1 << pipe.stage_shift, MDP_CTL0 + CTL_LAYER0);
+	writel(pipe.flush | CTL_FLUSH_LM0 | CTL_FLUSH_CTL, MDP_CTL0 + CTL_FLUSH);
 }
 
 /* The board's panel commands and power lines are for its first height. */
@@ -215,13 +264,18 @@ static void autorefresh_stop(void)
 
 static bool mdp5_init(void)
 {
-	if (!(readl(MDP_GDSCR) & BIT(31))) {
+	if (!board->panel.lines) {
+		log_printf("display: no panel known for this board\n");
+		return false;
+	}
+	if (!mdp5_is_powered()) {
 		log_printf("display: MDP power domain is off\n");
 		return false;
 	}
+	mdp5_find_pipe();
 	uint32_t base = readl(PIPE + PIPE_SRC0_ADDR);
 	if (!base) {
-		log_printf("display: pipe RGB_0 has no source buffer\n");
+		log_printf("display: pipe %s has no source buffer\n", pipe.name);
 		return false;
 	}
 	uint32_t img = readl(PIPE + PIPE_SRC_IMG_SIZE);
@@ -229,11 +283,15 @@ static bool mdp5_init(void)
 	uint32_t top = readl(MDP_CTL0 + CTL_TOP);
 	uint32_t ar = readl(MDP_PP0 + PP_AUTOREFRESH_CONFIG);
 	display_fb_setup(img & 0xffff, img >> 16);
+	if ((uint64_t)fb.stride * fb.height * 8 > chip->fb_size) {
+		log_printf("display: no room for two frames of %lux%lu\n", fb.width, fb.height);
+		return false;
+	}
 	cmd_mode = top & BIT(17);
 	log_printf(
-		"display: mdp rev %08lx fb %08lx %lux%lu format %08lx %s autorefresh %lu op_mode %08lx\n",
-		readl(MDP_HW_REV), base, fb.width, fb.height, format, cmd_mode ? "cmd" : "video",
-		(ar >> 31) & 1, readl(PIPE + PIPE_SRC_OP_MODE));
+		"display: mdp rev %08lx pipe %s fb %08lx %lux%lu format %08lx %s autorefresh %lu op_mode %08lx\n",
+		readl(MDP_HW_REV), pipe.name, base, fb.width, fb.height, format,
+		cmd_mode ? "cmd" : "video", (ar >> 31) & 1, readl(PIPE + PIPE_SRC_OP_MODE));
 	log_printf(
 		"display: pp tear %lu sync %08lx height %lu init %lu thresh %08lx start %lu rdptr %lu, te gpio cfg %08lx\n",
 		readl(MDP_PP0 + PP_TEAR_CHECK_EN), readl(MDP_PP0 + PP_SYNC_CONFIG_VSYNC),
@@ -335,13 +393,8 @@ uint32_t *display_get_backbuffer(void)
  * ULPS, the display stays clocked and the cluster may still go. */
 #define ULPS_LANES       (BIT(4) | BIT(0))
 #define CBCR_HW_CTL      BIT(1)
-#define CBCR_OFF         BIT(31)
 #define GDSC_SW_COLLAPSE BIT(0)
-#define GDSC_PWR_ON      BIT(31)
 
-static const uint32_t mdp_clocks[] = { MDSS_AXI_CBCR, MDSS_MDP_CBCR, MDSS_MDP_LUT_CBCR,
-				       MDSS_VSYNC_CBCR };
-static const uint32_t dsi_clocks[] = { MDSS_ESC0_CBCR, MDSS_BYTE0_CBCR, MDSS_PCLK0_CBCR };
 static bool resting, panel_asleep;
 static uint8_t backlight_level = 255, backlight_code, panel_level = 255;
 
@@ -351,7 +404,8 @@ static uint8_t backlight_level = 255, backlight_code, panel_level = 255;
  * with its tear check enabled last, the DSI PLL's configuration, the DSI
  * PHY with its regulator first and its lanes enabled last, and the DSI
  * controller, enabled last. Status, interrupt and trigger registers are
- * left out. */
+ * left out. The addresses are the APQ8026's, the only chip with an MDP5
+ * that rests. */
 static const uint32_t kept_regs[] = {
 	0xfd924004, 0xfd9240d8, 0xfd900104, 0xfd900180, 0xfd900230, 0xfd9002e0, 0xfd9003ac,
 	0xfd9003b4, 0xfd9004a8, 0xfd9004b0, 0xfd900600, 0xfd900614, 0xfd901e00, 0xfd901e04,
@@ -388,6 +442,27 @@ void display_set_clock(uint32_t cbcr, bool enabled)
 	if (!reg_wait(cbcr, CBCR_OFF, enabled ? 0 : CBCR_OFF, 1000))
 		log_printf("display: clock %08lx stuck %s, %08lx\n", cbcr, enabled ? "off" : "on",
 			   readl(cbcr));
+}
+
+/* Those the chip has. */
+static void set_clocks(const uint32_t *cbcrs, unsigned count, bool enabled)
+{
+	for (unsigned i = 0; i < count; i++)
+		if (cbcrs[i])
+			display_set_clock(cbcrs[i], enabled);
+}
+
+static void set_mdp_clocks(bool enabled)
+{
+	const uint32_t cbcrs[] = { MDSS_AXI_CBCR, MDSS_MDP_CBCR, MDSS_MDP_LUT_CBCR,
+				   MDSS_VSYNC_CBCR };
+	set_clocks(cbcrs, ARRAY_SIZE(cbcrs), enabled);
+}
+
+static void set_dsi_clocks(bool enabled)
+{
+	const uint32_t cbcrs[] = { MDSS_ESC0_CBCR, MDSS_BYTE0_CBCR, MDSS_PCLK0_CBCR };
+	set_clocks(cbcrs, ARRAY_SIZE(cbcrs), enabled);
 }
 
 /* The MDSS power domain on or collapsed, false if it did not get there. */
@@ -504,6 +579,10 @@ static void pll_power_up(void)
 
 bool display_rest(void)
 {
+	/* The sequences here are for the APQ8026's 28 nm PHY, not the
+	 * SDA429W's 12 nm one. */
+	if (chip_is_429())
+		return false;
 	regs_on = false;
 	dsb();
 	if (chip->mdp3) {
@@ -533,10 +612,8 @@ bool display_rest(void)
 		kept[i] = readl(kept_regs[i]);
 	if (!panel_asleep)
 		dsi_clamp(true);
-	for (unsigned i = 0; i < ARRAY_SIZE(dsi_clocks); i++)
-		display_set_clock(dsi_clocks[i], false);
-	for (unsigned i = 0; i < ARRAY_SIZE(mdp_clocks); i++)
-		display_set_clock(mdp_clocks[i], false);
+	set_dsi_clocks(false);
+	set_mdp_clocks(false);
 	writel(0, DSI_PLL_GLB_CFG);
 	dsb();
 	display_set_clock(MDSS_AHB_CBCR, false);
@@ -558,8 +635,7 @@ static void active(void)
 		reboot_fatal("display: power domain stays off");
 	delay_us(1);
 	display_set_clock(MDSS_AHB_CBCR, true);
-	for (unsigned i = 0; i < ARRAY_SIZE(mdp_clocks); i++)
-		display_set_clock(mdp_clocks[i], true);
+	set_mdp_clocks(true);
 	int ret = scm_restore_sec_cfg(1, 0);
 	if (ret) {
 		log_printf("display: secure config not restored (%d)\n", ret);
@@ -575,8 +651,7 @@ static void active(void)
 		dsi_clamp(false);
 	}
 	pll_power_up();
-	for (unsigned i = 0; i < ARRAY_SIZE(dsi_clocks); i++)
-		display_set_clock(dsi_clocks[i], true);
+	set_dsi_clocks(true);
 	uint32_t err = readl(DSI_DLN0_PHY_ERR);
 	if (err & 0x011111)
 		writel(err, DSI_DLN0_PHY_ERR);

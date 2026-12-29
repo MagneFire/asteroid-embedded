@@ -461,7 +461,13 @@ static bool apc_level_init(void)
 
 bool cpu_idle_init(void)
 {
-	spm = pmic_is_pm660() ? &spm_660 : chip == &chip_8009 ? &spm_8009 : &spm_8026;
+	/* Its SAWs are elsewhere, its PM660 feeds the cores from another rail
+	 * and its secure world only takes PSCI. */
+	if (chip_is_429()) {
+		log_printf("spm: no power collapse on this chip yet\n");
+		return false;
+	}
+	spm = chip != &chip_8009 ? &spm_8026 : pmic_is_pm660() ? &spm_660 : &spm_8009;
 	/* The sequence memory moved in versions 2.3 and 3.0, which read
 	 * as 3.0 and 1.0. */
 	uint32_t ver = readl(SAW_CPU0 + SAW_VERSION), major = ver >> 28,

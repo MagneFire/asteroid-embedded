@@ -252,6 +252,8 @@ static bool smmu_retry(void);
 
 bool adreno_init(void)
 {
+	if (!chip->gpu)
+		return false;
 	uint32_t pm4_len, pfp_len;
 	const uint32_t *pm4 = firmware_get(a304() ? "a300_pm4.fw" : "a330_pm4.fw", &pm4_len);
 	const uint32_t *pfp = firmware_get(a304() ? "a300_pfp.fw" : "a330_pfp.fw", &pfp_len);

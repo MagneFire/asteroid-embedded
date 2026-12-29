@@ -1,8 +1,10 @@
 /* The memory map as the firmware sees it: every fixed DRAM region it
  * uses, in one place, checked against each other. The APQ8026 has DRAM
- * at address 0 and runs with it as it is. The APQ8009W's DRAM starts at
- * PHYS_OFFSET_8009, and start.S maps it down to the same addresses, so
- * one layout serves both chips and keeps clear of what either reserves.
+ * at address 0 and runs with it as it is. The APQ8009W's and the SDA429W's
+ * DRAM starts at PHYS_OFFSET_8009, and start.S maps it down to the same
+ * addresses, so one layout serves all of them and keeps clear of what any
+ * reserves, apart from the layers and the screenshot, which the SDA429W
+ * has higher up.
  * The bootloader loads the image at IMG_BASE and passes a device tree,
  * which board_detect reads before anything else is written. The MMU
  * table (mmu.c) and the linker script (ld/asteroid.ld.in, preprocessed)
@@ -60,6 +62,20 @@
 #define WCNSS_BELUGA_BASE 0x0d200000
 #define WCNSS_BELUGA_END  0x0d800000
 
+/* The SDA429W: the log is in the section below the carve-outs of its
+ * secure world, modem and other processors. They fill the hole from there
+ * on, which only gets SMEM mapped, uncached: a cached mapping lets the
+ * processor read ahead into them, which the secure world may answer with a
+ * reset. The layers sit above the splash screen, at 0x90000000. */
+#define HOLE_429_BASE       0x05800000
+#define RAMOOPS_429_PHYS    0x85800000
+#define SMEM_429_BASE       0x06300000
+#define SMEM_429_END        0x06400000
+#define HOLE_429_END        0x0a300000
+#define FB_429_SIZE         0x00800000
+#define UI_LAYER_429_BASE   0x12000000
+#define SCREENSHOT_429_BASE 0x12800000
+
 #define STAGE_BASE   0x18000000 /* a pushed boot image and the one it replaces */
 #define STAGE_SIZE   0x02000000
 #define GPU_MEM_BASE 0x1e000000 /* ring buffer, command and vertex memory */
@@ -92,6 +108,14 @@ _Static_assert(HOLE_BELUGA_END <= UI_HEAP_HIGH_BASE &&
 		       0x93200000 - PHYS_OFFSET_8009 <= UI_HEAP_HIGH_BASE,
 	       "high UI heap overlaps beluga's hole or stock ramoops");
 _Static_assert(UI_HEAP_HIGH_BASE + UI_HEAP_SIZE <= STAGE_BASE, "high UI heap overlaps the staging");
+_Static_assert(FB_BASE + FB_429_SIZE <= HOLE_429_BASE, "framebuffer overlaps the SDA429W's hole");
+_Static_assert(RAMOOPS_429_PHYS - PHYS_OFFSET_8009 == HOLE_429_BASE &&
+		       HOLE_429_BASE + 0x100000 <= SMEM_429_BASE && SMEM_429_END <= HOLE_429_END,
+	       "SDA429W log or SMEM outside its hole");
+_Static_assert(HOLE_429_END <= UI_LAYER_429_BASE &&
+		       UI_LAYER_429_BASE + UI_LAYER_SIZE <= SCREENSHOT_429_BASE &&
+		       SCREENSHOT_429_BASE + SCREENSHOT_SIZE <= UI_HEAP_HIGH_BASE,
+	       "SDA429W layers or screenshot overlap");
 _Static_assert(STAGE_BASE + STAGE_SIZE <= GPU_MEM_BASE, "staging overlaps GPU memory");
 _Static_assert(GPU_MEM_BASE + GPU_MEM_SIZE <= RAMOOPS_BASE, "GPU memory overlaps ramoops");
 _Static_assert(RAMOOPS_BASE + RAMOOPS_SIZE <= DRAM_END, "ramoops outside DRAM");

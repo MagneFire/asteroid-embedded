@@ -1,7 +1,7 @@
 /* What differs between the Qualcomm chips the image runs on: where each
  * block is and a few of its settings. The registers inside a block are
- * the same on both. Addresses are as the firmware sees them: on the
- * APQ8009W, IO_8009_BASE above the physical one. */
+ * the same on all of them. Addresses are as the firmware sees them: on
+ * the APQ8009W and the SDA429W, IO_8009_BASE above the physical one. */
 #ifndef CHIP_H
 #define CHIP_H
 #include <stdbool.h>
@@ -10,6 +10,16 @@
 struct qcom_ldo {
 	uint8_t ldo;
 	uint32_t voltage_uv;
+};
+
+/* Offsets from the MDSS base. */
+struct qcom_mdp5_blocks {
+	uint32_t top, ctl0, vig0, rgb0, dma0, lm0, intf1, pp0;
+};
+
+/* Addresses, 0 for a clock the chip does not have. */
+struct qcom_mdss_clocks {
+	uint32_t gdscr, ahb, axi, mdp, lut, vsync, pclk0, byte0, esc0, misc_ahb;
 };
 
 struct qcom_chip {
@@ -38,8 +48,12 @@ struct qcom_chip {
 	uint32_t usb_phy_csr, usb_phy_cfg_cbcr; /* the Femto PHY's own registers, or 0 */
 	uint32_t dsi;
 	uint32_t mdp3; /* 0 with the MDP5 */
-	uint32_t gpu;
-	uint32_t ui_layers, screenshot;
+	uint32_t mdp5; /* the MDSS, 0 with the MDP3 */
+	struct qcom_mdp5_blocks mdp5_blocks;
+	struct qcom_mdss_clocks mdss_clocks;
+	uint32_t mmss_misc;
+	uint32_t gpu; /* 0 if the firmware does not drive it */
+	uint32_t fb_size, ui_layers, screenshot;
 	bool cnoc;               /* has the RPM's CNOC bus clock */
 	bool imem_dload;         /* download-mode cookies in IMEM */
 	bool pon_restart_reason; /* the bootloader reads it from the PMIC */
@@ -47,8 +61,13 @@ struct qcom_chip {
 	uint32_t tcsr_boot_misc; /* download-mode flag for a TZ without the call, physical */
 };
 
-extern const struct qcom_chip chip_8026, chip_8009;
+extern const struct qcom_chip chip_8026, chip_8009, chip_429;
 extern const struct qcom_chip *chip;
 void chip_init(void);
+
+static inline bool chip_is_429(void)
+{
+	return chip == &chip_429;
+}
 
 #endif

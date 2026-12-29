@@ -1,6 +1,10 @@
 /* Calls into the secure world (TrustZone) in the legacy register
  * convention: r0 carries service, command and argument count, r1 points
- * at a context word, r2/r3 are the arguments, r0 returns the result. */
+ * at a context word, r2/r3 are the arguments, r0 returns the result.
+ * The SDA429W's takes the SMC calling convention instead: r0 the function
+ * (service and command, owned by the SoC's vendor), r1 the argument count
+ * and types, r2 to r5 the arguments, r0 returns the error and r1 to r3 the
+ * results. */
 #include <stddef.h>
 #include <string.h>
 #include "asteroid.h"
@@ -18,8 +22,70 @@
 #define SCM_SVC_IO               0x05
 #define SCM_IO_WRITE             0x02
 
+#define SMCCC_FAST          BIT(31) /* runs to its end with interrupts masked */
+#define SMCCC_SIP(svc, cmd) (0x02000000u | (svc) << 8 | (cmd))
+#define SMCCC_TWO_VALUES    2
+#define SMCCC_WAIT_MS       100
+#define PSCI_SYSTEM_OFF     0x84000008u
+#define PSCI_SYSTEM_RESET   0x84000009u
+#define SCM_INTERRUPTED     1
+
+static void smccc_smc(uint32_t regs[7])
+{
+	register uint32_t reg0 __asm__("r0") = regs[0];
+	register uint32_t reg1 __asm__("r1") = regs[1];
+	register uint32_t reg2 __asm__("r2") = regs[2];
+	register uint32_t reg3 __asm__("r3") = regs[3];
+	register uint32_t reg4 __asm__("r4") = regs[4];
+	register uint32_t reg5 __asm__("r5") = regs[5];
+	register uint32_t reg6 __asm__("r6") = regs[6];
+	__asm__ volatile("smc #0"
+			 : "+r"(reg0), "+r"(reg1), "+r"(reg2), "+r"(reg3), "+r"(reg4), "+r"(reg5),
+			   "+r"(reg6)
+			 :
+			 : "r12", "cc", "memory");
+	regs[0] = reg0;
+	regs[1] = reg1;
+	regs[2] = reg2;
+	regs[3] = reg3;
+	regs[4] = reg4;
+	regs[5] = reg5;
+	regs[6] = reg6;
+}
+
+/* An interrupted call goes on when it is repeated with the registers as
+ * they came back, the interrupted status in r0 included. */
+static int smccc_call2(uint32_t function, uint32_t arg1, uint32_t arg2, uint32_t *result)
+{
+	uint32_t regs[7] = { function, SMCCC_TWO_VALUES, arg1, arg2 };
+	uint32_t start_t = time_ms();
+	smccc_smc(regs);
+	while (regs[0] == SCM_INTERRUPTED) {
+		if (time_ms() - start_t > SMCCC_WAIT_MS)
+			return -ETIMEDOUT;
+		smccc_smc(regs);
+	}
+	if (result)
+		*result = regs[1];
+	return (int)regs[0];
+}
+
+void scm_psci_reset(void)
+{
+	uint32_t regs[7] = { PSCI_SYSTEM_RESET };
+	smccc_smc(regs);
+}
+
+void scm_psci_power_off(void)
+{
+	uint32_t regs[7] = { PSCI_SYSTEM_OFF };
+	smccc_smc(regs);
+}
+
 static int scm_call2(uint32_t svc, uint32_t cmd, uint32_t arg1, uint32_t arg2)
 {
+	if (chip_is_429())
+		return smccc_call2(SMCCC_FAST | SMCCC_SIP(svc, cmd), arg1, arg2, NULL);
 	uint32_t context;
 	register uint32_t r0 __asm__("r0") = SCM_ATOMIC(svc, cmd, 2);
 	register uint32_t r1 __asm__("r1") = (uint32_t)(uintptr_t)&context;
@@ -59,7 +125,6 @@ int scm_wdog_debug_disable(void)
 #define SCM_RESTORE_SEC_CFG 0x02
 #define SCM_BOOT_ADDR       0x01
 #define SCM_BOOT_ADDR_MC    0x11
-#define SCM_INTERRUPTED     1
 #define SCM_WAIT_MS         100
 #define SCM_CMD_HDR         16
 #define SCM_RESP_HDR        12
@@ -70,6 +135,8 @@ static uint32_t scm_cmd_buf[16] __attribute__((aligned(64)));
 static int scm_call_in(uint32_t *scm_cmd, uint32_t svc, uint32_t cmd, const uint32_t *req,
 		       unsigned n, uint32_t *resp, uint32_t wait_ms)
 {
+	if (chip_is_429())
+		return -ENODEV;
 	if (n > SCM_REQ_MAX)
 		return -EINVAL;
 	unsigned resp_hdr = SCM_CMD_HDR + 4 * n;
@@ -144,7 +211,9 @@ int scm_restore_sec_cfg(uint32_t device, uint32_t bank)
 #endif
 	const uint32_t req[2] = { device, bank };
 	uint32_t resp = 0;
-	int ret = scm_call_buf(SCM_SVC_MP, SCM_RESTORE_SEC_CFG, req, 2, &resp);
+	int ret = chip_is_429() ? smccc_call2(SMCCC_SIP(SCM_SVC_MP, SCM_RESTORE_SEC_CFG), device,
+					      bank, &resp) :
+				  scm_call_buf(SCM_SVC_MP, SCM_RESTORE_SEC_CFG, req, 2, &resp);
 	return ret ? ret : resp ? -EIO : 0;
 }
 
@@ -160,6 +229,8 @@ static bool scm_call_available(uint32_t svc, uint32_t cmd)
  * multi-cluster one where it exists. */
 int scm_set_boot_addr(uint32_t phys, uint32_t cpus, bool warm)
 {
+	if (chip_is_429())
+		return -ENODEV;
 	static const uint8_t cold_flag[4] = { 0, 0x01, 0x08, 0x20 },
 			     warm_flag[4] = { 0x04, 0x02, 0x10, 0x40 };
 	uint32_t flags = 0;

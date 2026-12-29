@@ -1,6 +1,6 @@
 /* The Qualcomm register map used by the firmware. Blocks that move
- * between the APQ8026 and the APQ8009W are in the chip table; the
- * display's MDP5, MMSS and DSI PLL registers are the APQ8026's only. */
+ * between the chips are in the chip table; the MMSS clock controller and
+ * the DSI PLL and PHY registers are the APQ8026's only. */
 #ifndef SOC_H
 #define SOC_H
 #include "memmap.h"
@@ -10,6 +10,7 @@
 #define SOC_ADB_BIG_FILES 2
 #define SOC_MCU_SWD       1
 #define SOC_PM660         1
+#define MIDR_PART_A53     0xd03
 #ifndef __ASSEMBLER__
 #include "chip.h"
 #endif
@@ -52,31 +53,31 @@
 #define SPMI_RDATA2      0x20
 
 #define MMSS_CC_BASE          0xfd8c0000u
-#define MDP_GDSCR             (MMSS_CC_BASE + 0x2304)
-#define MDSS_AHB_CBCR         (MMSS_CC_BASE + 0x2308)
-#define MMSS_MISC_AHB_CBCR    (MMSS_CC_BASE + 0x502c)
-#define MDSS_AXI_CBCR         (MMSS_CC_BASE + 0x2310)
-#define MDSS_PCLK0_CBCR       (MMSS_CC_BASE + 0x2314)
-#define MDSS_MDP_CBCR         (MMSS_CC_BASE + 0x231c)
-#define MDSS_MDP_LUT_CBCR     (MMSS_CC_BASE + 0x2320)
-#define MDSS_VSYNC_CBCR       (MMSS_CC_BASE + 0x2328)
-#define MDSS_BYTE0_CBCR       (MMSS_CC_BASE + 0x233c)
-#define MDSS_ESC0_CBCR        (MMSS_CC_BASE + 0x2344)
-#define MDSS_BASE             0xfd900000u
-#define MDP_HW_REV            (MDSS_BASE + 0x0100)
-#define MDP_INTR_EN           (MDSS_BASE + 0x0110)
-#define MDP_INTR_STATUS       (MDSS_BASE + 0x0114)
-#define MDP_INTR_CLEAR        (MDSS_BASE + 0x0118)
+#define MDP_GDSCR             (chip->mdss_clocks.gdscr)
+#define MDSS_AHB_CBCR         (chip->mdss_clocks.ahb)
+#define MMSS_MISC_AHB_CBCR    (chip->mdss_clocks.misc_ahb)
+#define MDSS_AXI_CBCR         (chip->mdss_clocks.axi)
+#define MDSS_PCLK0_CBCR       (chip->mdss_clocks.pclk0)
+#define MDSS_MDP_CBCR         (chip->mdss_clocks.mdp)
+#define MDSS_MDP_LUT_CBCR     (chip->mdss_clocks.lut)
+#define MDSS_VSYNC_CBCR       (chip->mdss_clocks.vsync)
+#define MDSS_BYTE0_CBCR       (chip->mdss_clocks.byte0)
+#define MDSS_ESC0_CBCR        (chip->mdss_clocks.esc0)
+#define MDP5_BLOCK(block)     (chip->mdp5 + chip->mdp5_blocks.block)
+#define MDP_HW_REV            (MDP5_BLOCK(top) + 0x00)
+#define MDP_INTR_EN           (MDP5_BLOCK(top) + 0x10)
+#define MDP_INTR_STATUS       (MDP5_BLOCK(top) + 0x14)
+#define MDP_INTR_CLEAR        (MDP5_BLOCK(top) + 0x18)
 #define MDP_INTR_PP0_DONE     BIT(8)
 #define MDP_INTR_PP0_RD_PTR   BIT(12)
-#define MDP_CTL0              (MDSS_BASE + 0x0600)
+#define MDP_CTL0              MDP5_BLOCK(ctl0)
 #define CTL_LAYER0            0x00
 #define CTL_TOP               0x14
 #define CTL_FLUSH             0x18
 #define CTL_START             0x1c
-#define MDP_PIPE_VIG0         (MDSS_BASE + 0x1200)
-#define MDP_PIPE_RGB0         (MDSS_BASE + 0x1e00)
-#define MDP_PIPE_DMA0         (MDSS_BASE + 0x2a00)
+#define MDP_PIPE_VIG0         MDP5_BLOCK(vig0)
+#define MDP_PIPE_RGB0         MDP5_BLOCK(rgb0)
+#define MDP_PIPE_DMA0         MDP5_BLOCK(dma0)
 #define PIPE_SRC_SIZE         0x00
 #define PIPE_SRC_IMG_SIZE     0x04
 #define PIPE_SRC_XY           0x08
@@ -89,18 +90,25 @@
 #define PIPE_SRC_OP_MODE      0x38
 #define PIPE_FLIP_LR          BIT(13)
 #define PIPE_FLIP_UD          BIT(14)
+#define CTL_FLUSH_VIG0        BIT(0)
 #define CTL_FLUSH_RGB0        BIT(3)
 #define CTL_FLUSH_LM0         BIT(6)
+#define CTL_FLUSH_DMA0        BIT(11)
 #define CTL_FLUSH_CTL         BIT(17)
-#define CTL_LAYER_RGB0_STAGE1 (1 << 9)
-#define MDP_INTF_SEL          (MDSS_BASE + 0x0104)
+#define CTL_LAYER_VIG0_SHIFT  0
+#define CTL_LAYER_RGB0_SHIFT  9
+#define CTL_LAYER_DMA0_SHIFT  18
+#define CTL_LAYER_STAGE_MASK  7u
+#define CTL_LAYER_STAGE1      1u
+#define MDP_INTF1             MDP5_BLOCK(intf1)
+#define MDP_INTF_SEL          (MDP5_BLOCK(top) + 0x04)
 #define MDP_INTF_SEL_DSI      (1 << 8)
-#define MDP_LM0               (MDSS_BASE + 0x3200)
+#define MDP_LM0               MDP5_BLOCK(lm0)
 #define LM_OUT_SIZE           0x04
 #define LM_BLEND(stage)       (0x20 + (stage) * 0x30)
 #define LM_BLEND_OP_FG_CONST  0x100
 #define LM_BLEND_FG_ALPHA     0x04
-#define MDP_PP0               (MDSS_BASE + 0x21b00)
+#define MDP_PP0               MDP5_BLOCK(pp0)
 #define PP_TEAR_CHECK_EN      0x00
 #define PP_SYNC_CONFIG_VSYNC  0x04
 #define PP_SYNC_CONFIG_HEIGHT 0x08
@@ -116,7 +124,7 @@
 #define TLMM_GPIO_CFG(n) (chip->tlmm_pins + (n) * chip->tlmm_stride)
 #define TLMM_GPIO_IO(n)  (TLMM_GPIO_CFG(n) + 4)
 
-#define MMSS_MISC_BASE              0xfd828000u
+#define MMSS_MISC_BASE              (chip->mmss_misc)
 #define MMSS_DSI_CLAMP              (MMSS_MISC_BASE + 0x014)
 #define MMSS_DSI_PHY_RESET          (MMSS_MISC_BASE + 0x108)
 #define DSI0_BASE                   (chip->dsi)
@@ -160,6 +168,7 @@
 
 #define IRQ_PPI_TIMER_S 18
 #define IRQ_PPI_TIMER   19
+#define IRQ_PPI_VTIMER  20
 #define IRQ_WDT_BARK    (32 + 3)
 
 /* The log region as what reads it after a reset expects it, fault
@@ -217,6 +226,8 @@ enum pmic_model {
 bool pmic_is_pm660(void);
 /* Its ID was read and is one of those: rail votes need it. */
 bool pmic_is_known(void);
+/* The next PS_HOLD drop powers off instead of resetting. */
+bool pmic_is_power_off_armed(void);
 /* Adds what the bootloader says to the PMIC's boot reason. */
 void boot_reason_add(const char *text);
 uint32_t pmic_measure_battery_mv(void);
@@ -263,6 +274,9 @@ void rpm_unused_rails_off(void);
 void rpm_bus_votes(void);
 void dload_clear(void);
 int scm_wdog_debug_disable(void);
+/* PSCI, on the SDA429W only: these return if the secure world refuses. */
+void scm_psci_reset(void);
+void scm_psci_power_off(void);
 int scm_restore_sec_cfg(uint32_t device, uint32_t bank) __attribute__((warn_unused_result));
 int scm_set_boot_addr(uint32_t phys, uint32_t cpus, bool warm) __attribute__((warn_unused_result));
 int scm_pas_init_image(uint32_t pas_id, uint32_t metadata_phys) __attribute__((warn_unused_result));

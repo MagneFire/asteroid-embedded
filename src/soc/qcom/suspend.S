@@ -7,6 +7,8 @@
  * a real collapse the secure world restarts the core at cpu_resume with
  * the MMU off; that path restores the state and returns 0 from
  * cpu_suspend. */
+#include "soc.h"
+
         .syntax unified
         .arm
         .fpu    neon
@@ -65,9 +67,13 @@ cpu_resume:
         mcr     p15, 0, r0, c8, c7, 0           /* TLBIALL */
         dsb
         isb
-        mrc     p15, 0, r0, c1, c0, 1
-        orr     r0, r0, #(1 << 6)               /* ACTLR.SMP */
-        mcr     p15, 0, r0, c1, c0, 1
+        mrc     p15, 0, r0, c0, c0, 0           /* MIDR */
+        ubfx    r0, r0, #4, #12
+        movw    r1, #MIDR_PART_A53
+        cmp     r0, r1
+        mrcne   p15, 0, r0, c1, c0, 1
+        orrne   r0, r0, #(1 << 6)               /* ACTLR.SMP */
+        mcrne   p15, 0, r0, c1, c0, 1
         /* The APQ8009W comes back at the physical address, which is
          * mapped to itself as well as at the link address. */
         adr     r0, cpu_resume

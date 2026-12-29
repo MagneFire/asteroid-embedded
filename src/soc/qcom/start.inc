@@ -4,13 +4,24 @@
  * with DRAM mapped down to the link address and the peripherals at
  * IO_8009_BASE, and goes on from there. The table it uses is outside
  * the bss, which start.S clears with the table live; mmu_init replaces
- * it. The device tree pointer moves with DRAM. */
-#include "memmap.h"
+ * it. The device tree pointer moves with DRAM. The SDA429W is loaded like
+ * the APQ8009W, but none of its hole may be mapped, not even for these few
+ * instructions. */
+#include "soc.h"
 
+        .macro  is_a53 result, tmp      /* leaves the flags at eq if so */
+        mrc     p15, 0, \result, c0, c0, 0      /* MIDR */
+        ubfx    \result, \result, #4, #12
+        movw    \tmp, #MIDR_PART_A53
+        cmp     \result, \tmp
+        .endm
+
+        /* The Cortex-A53 has no SMP bit in ACTLR. */
         .macro  soc_cpu
-        mrc     p15, 0, r0, c1, c0, 1
-        orr     r0, r0, #(1 << 6)                          /* ACTLR.SMP */
-        mcr     p15, 0, r0, c1, c0, 1
+        is_a53  r0, r1
+        mrcne   p15, 0, r0, c1, c0, 1
+        orrne   r0, r0, #(1 << 6)                          /* ACTLR.SMP */
+        mcrne   p15, 0, r0, c1, c0, 1
         isb
         .endm
 
@@ -46,10 +57,19 @@
         ldr     r3, =0x1c0e                     /* MMU_RAM */
         orr     r3, r3, r9
         add     r4, r0, r9, lsr #18
+        is_a53  r5, r10
+        moveq   r5, #1
+        movne   r5, #0
         mov     r1, #0
-92:     str     r3, [r0, r1, lsl #2]
+92:     cmp     r5, #0
+        beq     95f
+        cmp     r1, #(HOLE_429_BASE >> 20)
+        blo     95f
+        cmp     r1, #(HOLE_429_END >> 20)
+        blo     96f
+95:     str     r3, [r0, r1, lsl #2]
         str     r3, [r4, r1, lsl #2]
-        add     r3, r3, #0x100000
+96:     add     r3, r3, #0x100000
         add     r1, r1, #1
         cmp     r1, #(DRAM_END >> 20)
         blo     92b
@@ -61,6 +81,8 @@
         cmp     r1, #((IO_8009_BASE + IO_8009_SIZE) >> 20)
         blo     93b
         ldr     r3, =(RAMOOPS_8009_PHYS | 0x1c0e)  /* the log, as mmu_init maps it */
+        cmp     r5, #0
+        ldrne   r3, =(RAMOOPS_429_PHYS | 0x1c02)
         str     r3, [r0, #((RAMOOPS_BASE >> 20) << 2)]
 
         mov     r1, #0

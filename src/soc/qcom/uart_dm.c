@@ -86,7 +86,7 @@ struct baud {
 	uint8_t csr;
 };
 
-/* From GPLL0 at 600 MHz on the APQ8026 and 800 MHz on the APQ8009W. */
+/* From GPLL0 at 600 MHz on the APQ8026 and 800 MHz on the others. */
 static const struct baud bauds_8009[] = {
 	{ 80128, RCG_SRC_GPLL0 | 1, 1, 156, 0xcc },
 	{ 115200, RCG_SRC_GPLL0 | 1, 144, 15625, 0xcc },
@@ -221,11 +221,11 @@ static unsigned pin_func(const struct uart *u, unsigned i)
 
 static const struct baud *find_baud(uint32_t baud)
 {
-	const struct baud *t = chip == &chip_8009 ? bauds_8009 : bauds;
-	unsigned n = chip == &chip_8009 ? ARRAY_SIZE(bauds_8009) : ARRAY_SIZE(bauds);
-	for (unsigned i = 0; i < n; i++)
-		if (t[i].baud == baud)
-			return &t[i];
+	const struct baud *table = chip == &chip_8026 ? bauds : bauds_8009;
+	unsigned count = chip == &chip_8026 ? ARRAY_SIZE(bauds) : ARRAY_SIZE(bauds_8009);
+	for (unsigned i = 0; i < count; i++)
+		if (table[i].baud == baud)
+			return &table[i];
 	return NULL;
 }
 
