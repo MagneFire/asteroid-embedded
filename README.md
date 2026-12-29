@@ -26,6 +26,7 @@ Syncs over Bluetooth LE with AsteroidOSSync and Gadgetbridge.
 | Fossil Gen 4 | `firefish` | APQ8009W | `qcom` |
 | OPPO Watch 41 mm & 46 mm | `beluga` | APQ8009W | `qcom` |
 | OPPO Watch 41 mm & 46 mm | `beluga-mcu` | Ambiq Apollo3 Blue | `apollo3` |
+| Fossil Gen 6 | `hoki` | SDA429W | `qcom` |
 | Moto 360 2014 | `minnow` | TI OMAP3630 | `omap3` |
 | Sony SmartWatch 3 | `tetra` | Broadcom BCM23550 | `bcm23550` |
 | Samsung Gear 2 | `rinato` | Samsung Exynos 3250 | `exynos3250` |
