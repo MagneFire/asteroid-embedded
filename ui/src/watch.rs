@@ -395,10 +395,8 @@ pub unsafe extern "C" fn ui_init(
                     .for_each(|font| fonts.register_static_font(font.inflate()));
                 #[cfg(feature = "fallback-fonts")]
                 {
-                    crate::fallback::FONTS
-                        .iter()
-                        .for_each(|(_, font)| fonts.register_static_font(font.inflate()));
                     crate::fallback::chain(&mut fonts.collection);
+                    fonts.load_fonts = Some(crate::fallback::load);
                 }
             },
         );

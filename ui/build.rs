@@ -17,6 +17,8 @@ use std::fmt::Write as _;
 use std::io::Write as _;
 use std::path::PathBuf;
 
+#[path = "build/fallback.rs"]
+mod fallback;
 #[path = "build/fold.rs"]
 mod fold;
 #[path = "build/glyphs.rs"]
@@ -224,6 +226,7 @@ fn main() {
     if !mcu {
         icon_outlines(&out);
         fonts(&out);
+        fallback::write(&out, NOTO_SANS);
         // The firmware links its own copy, the host tests have none.
         if std::env::var("CARGO_CFG_TARGET_OS").unwrap() != "none" {
             println!("cargo:rerun-if-changed=../src/lib/inflate.c");
