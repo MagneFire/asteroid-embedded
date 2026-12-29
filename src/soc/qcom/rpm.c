@@ -190,17 +190,10 @@ static uint32_t rx_avail(void)
 	return w >= r ? w - r : fifo_size - r + w;
 }
 
-/* The SDA429W's PM660 rails are not the APQ8009W's (S1 is the logic, S2 the
- * memory and S3 the cores), so none is voted on yet. */
-static bool can_vote_rails(void)
-{
-	return pmic_is_known() && !chip_is_429();
-}
-
 static int request(uint32_t set, uint32_t type, uint32_t id, const uint32_t *kvp, unsigned nkvp)
 {
-	if (!ready ||
-	    ((type == RPM_LDOA || type == RPM_SMPA || type == RPM_VSA) && !can_vote_rails()))
+	bool rail = type == RPM_LDOA || type == RPM_SMPA || type == RPM_VSA;
+	if (!ready || (rail && !(pmic_is_known() && chip_can_vote_rail(type, id))))
 		return -ENODEV;
 	uint32_t pkt[5 + 7 + 3 * 4];
 	unsigned n = 0;
@@ -351,6 +344,20 @@ int rpm_regulator_load(uint32_t id, uint32_t ma, bool high)
 	uint32_t kvp[6] = { RPM_KEY_LSMD, 4, high, RPM_KEY_MA, 4, ma };
 	int ret = request(RPM_SET_ACTIVE, RPM_LDOA, id, kvp, 2);
 	return ret ? ret : request(RPM_SET_SLEEP, RPM_LDOA, id, kvp, 2);
+}
+
+int rpm_smps_enable(uint32_t smps, uint32_t voltage_uv, uint32_t load_ma)
+{
+	uint32_t kvp[9] = { RPM_KEY_SWEN, 4, 1, RPM_KEY_UV, 4, voltage_uv, RPM_KEY_MA, 4, load_ma };
+	int ret = request(RPM_SET_ACTIVE, RPM_SMPA, smps, kvp, 3);
+	return ret ? ret : request(RPM_SET_SLEEP, RPM_SMPA, smps, kvp, 3);
+}
+
+int rpm_smps_disable(uint32_t smps)
+{
+	uint32_t kvp[6] = { RPM_KEY_SWEN, 4, 0, RPM_KEY_MA, 4, 0 };
+	int ret = request(RPM_SET_ACTIVE, RPM_SMPA, smps, kvp, 2);
+	return ret ? ret : request(RPM_SET_SLEEP, RPM_SMPA, smps, kvp, 2);
 }
 
 void rpm_unused_rails_off(void)

@@ -1,5 +1,5 @@
 /* The BLSP UARTs' tables: the registers, the interrupt and the pins each
- * port takes. */
+ * port takes, and which rails a chip may vote on. */
 #include <string.h>
 #include "asteroid.h"
 #include "sched.h"
@@ -143,10 +143,24 @@ static void test_first_blsp(void)
 		      chip_8009.uarts[i].ahb_vote == chip_8009.blsp_vote_bit);
 }
 
+static void test_rails(void)
+{
+	chip = &chip_429;
+	for (unsigned rail = 0; rail < 32; rail++) {
+		CHECK(chip_can_vote_rail(RPM_SMPA, rail) == (rail == 5));
+		CHECK(!chip_can_vote_rail(RPM_LDOA, rail) && !chip_can_vote_rail(RPM_VSA, rail));
+	}
+	chip = &chip_8009;
+	CHECK(chip_can_vote_rail(RPM_SMPA, 2) && chip_can_vote_rail(RPM_LDOA, 5));
+	chip = &chip_8026;
+	CHECK(chip_can_vote_rail(RPM_LDOA, 5) && chip_can_vote_rail(RPM_VSA, 1));
+}
+
 int main(void)
 {
 	test_second_blsp();
 	test_first_blsp();
+	test_rails();
 	puts(failures ? "uart_dm_test: FAILED" : "uart_dm_test: ok");
 	return failures != 0;
 }

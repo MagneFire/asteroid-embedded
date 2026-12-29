@@ -262,6 +262,12 @@ bool pmic_measure_battery_temp(int *decidegrees);
 #define RPM_LDOA 0x616f646cu
 #define RPM_SMPA 0x61706d73u
 #define RPM_VSA  0x00617376u
+
+static inline bool chip_can_vote_rail(uint32_t type, uint32_t rail)
+{
+	return !chip->only_smps || (type == RPM_SMPA && rail == chip->only_smps);
+}
+
 bool rpm_init(void);
 uint32_t smem_read_hw_platform(void);
 uint32_t smem_read_hw_subtype(void);
@@ -271,6 +277,10 @@ int rpm_regulator_disable(uint32_t type, uint32_t regulator);
 int rpm_regulator_voltage(uint32_t type, uint32_t id, uint32_t voltage_uv);
 int rpm_regulator_sleep_enable(uint32_t type, uint32_t regulator);
 int rpm_regulator_load(uint32_t id, uint32_t current_ma, bool high);
+/* In both the active and the sleep set. */
+int rpm_smps_enable(uint32_t smps, uint32_t voltage_uv, uint32_t load_ma)
+	__attribute__((warn_unused_result));
+int rpm_smps_disable(uint32_t smps) __attribute__((warn_unused_result));
 void rpm_sleep_votes(void);
 void rpm_unused_rails_off(void);
 void rpm_bus_votes(void);

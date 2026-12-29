@@ -152,7 +152,9 @@ const struct qcom_chip chip_8009 = {
 };
 
 /* Its QUPs 5 and up are on a second BLSP elsewhere, so there are only four
- * here, and the secure world has no handoff lock. */
+ * here, and the secure world has no handoff lock. The PM660's S1 is the
+ * logic, S2 the memory and S3 the cores, unlike the APQ8009W's; the
+ * vendor's tree gives S5 to the Bluetooth chip alone. */
 const struct qcom_chip chip_429 = {
 	.name = "sda429w",
 	.io_offset = IO_8009_BASE,
@@ -233,6 +235,7 @@ const struct qcom_chip chip_429 = {
 	.pon_restart_reason = true,
 	.tcsr_boot_misc = 0x0193d100,
 	.rtc_read_only = true,
+	.only_smps = 5,
 };
 
 const struct qcom_chip *chip = &chip_8026;
