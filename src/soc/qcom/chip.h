@@ -22,6 +22,13 @@ struct qcom_mdss_clocks {
 	uint32_t gdscr, ahb, axi, mdp, lut, vsync, pclk0, byte0, esc0, misc_ahb;
 };
 
+/* base is 0 for a port that is not used. ahb_vote is a bit of blsp_vote. */
+struct qcom_uart {
+	uint32_t base, ahb_vote;
+	uint16_t irq, cbcr, rcgr;
+	uint8_t drive_ma;
+};
+
 struct qcom_chip {
 	const char *name;
 	uint32_t io_offset; /* add to a physical peripheral address */
@@ -35,9 +42,7 @@ struct qcom_chip {
 	uint32_t gpll0_khz;
 	uint32_t qup1;
 	uint16_t qup_i2c_rcgr[6], qup_i2c_cbcr[6], qup_spi_rcgr[6], qup_spi_cbcr[6], qup_bcr[6];
-	uint32_t uart1;
-	unsigned uarts;
-	uint16_t uart_cbcr[6], uart_rcgr[6];
+	struct qcom_uart uarts[6]; /* by port from 1, the second BLSP's after the first's */
 	uint8_t uart2_pins[4], uart2_funcs[4]; /* TX, RX, CTS, RFR when not in a row */
 	uint32_t sdcc1;
 	uint32_t sdcc1_apps_cbcr, sdcc1_ahb_cbcr, sdcc1_rcgr;

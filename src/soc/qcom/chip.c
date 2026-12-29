@@ -33,10 +33,14 @@ const struct qcom_chip chip_8026 = {
 	.qup_spi_rcgr = { 0x064c, 0x06cc, 0x074c, 0x07cc, 0x084c, 0x08cc },
 	.qup_spi_cbcr = { 0x0644, 0x06c4, 0x0744, 0x07c4, 0x0844, 0x08c4 },
 	.qup_bcr = { 0x0640, 0x06c0, 0x0740, 0x07c0, 0x0840, 0x08c0 },
-	.uart1 = 0xf991d000,
-	.uarts = 6,
-	.uart_cbcr = { 0x0684, 0x0704, 0x0784, 0x0804, 0x0884, 0x0904 },
-	.uart_rcgr = { 0x068c, 0x070c, 0x078c, 0x080c, 0x088c, 0x090c },
+	.uarts = {
+		{ 0xf991d000, BIT(17), 139, 0x0684, 0x068c, 8 },
+		{ 0xf991e000, BIT(17), 140, 0x0704, 0x070c, 8 },
+		{ 0xf991f000, BIT(17), 141, 0x0784, 0x078c, 8 },
+		{ 0xf9920000, BIT(17), 142, 0x0804, 0x080c, 8 },
+		{ 0xf9921000, BIT(17), 143, 0x0884, 0x088c, 8 },
+		{ 0xf9922000, BIT(17), 144, 0x0904, 0x090c, 8 },
+	},
 	.sdcc1 = 0xf9824000,
 	.sdcc1_apps_cbcr = 0x04c4,
 	.sdcc1_ahb_cbcr = 0x04c8,
@@ -115,10 +119,10 @@ const struct qcom_chip chip_8009 = {
 	.qup_spi_rcgr = { 0x02024, 0x03014, 0x04024, 0x05024, 0x06024, 0x07024 },
 	.qup_spi_cbcr = { 0x02004, 0x0300c, 0x0401c, 0x0501c, 0x0601c, 0x0701c },
 	.qup_bcr = { 0x02000, 0x03008, 0x04018, 0x05018, 0x06018, 0x07018 },
-	.uart1 = IO(0x078af000),
-	.uarts = 2,
-	.uart_cbcr = { 0x0203c, 0x0302c },
-	.uart_rcgr = { 0x02044, 0x03034 },
+	.uarts = {
+		{ IO(0x078af000), BIT(10), 139, 0x0203c, 0x02044, 8 },
+		{ IO(0x078b0000), BIT(10), 140, 0x0302c, 0x03034, 8 },
+	},
 	.uart2_pins = { 20, 21, 111, 112 },
 	.uart2_funcs = { 3, 3, 2, 2 },
 	.sdcc1 = IO(0x07824000),
@@ -180,10 +184,11 @@ const struct qcom_chip chip_429 = {
 	.qup_spi_rcgr = { 0x02024, 0x03014, 0x04024, 0x05024 },
 	.qup_spi_cbcr = { 0x02004, 0x0300c, 0x0401c, 0x0501c },
 	.qup_bcr = { 0x02000, 0x03008, 0x04018, 0x05018 },
-	.uart1 = IO(0x078af000),
-	.uarts = 2,
-	.uart_cbcr = { 0x0203c, 0x0302c },
-	.uart_rcgr = { 0x02044, 0x03034 },
+	.uarts = {
+		{ IO(0x078af000), BIT(10), 139, 0x0203c, 0x02044, 8 },
+		{ IO(0x078b0000), BIT(10), 140, 0x0302c, 0x03034, 8 },
+		[5] = { IO(0x07af0000), BIT(20), 339, 0x0d02c, 0x0d034, 2 },
+	},
 	.sdcc1 = IO(0x07824000),
 	.sdcc1_apps_cbcr = 0x42018,
 	.sdcc1_ahb_cbcr = 0x4201c,
@@ -233,6 +238,7 @@ const struct qcom_chip chip_429 = {
 const struct qcom_chip *chip = &chip_8026;
 uint32_t suspend_handoff_lock = 0xfd484380;
 
+#ifndef HOST_TEST
 void chip_init(void)
 {
 	uint32_t midr;
@@ -243,3 +249,4 @@ void chip_init(void)
 		chip = &chip_8009;
 	suspend_handoff_lock = chip->handoff_lock;
 }
+#endif

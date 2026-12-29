@@ -12,9 +12,9 @@
 
 #define GCC_GPLL0_STATUS          GCC(chip->gpll0_status)
 #define GCC_APCS_GPLL_ENA_VOTE    GCC(chip->gpll0_vote)
-#define GCC_BLSP1_AHB_VOTE        GCC(chip->blsp_vote)
-#define GCC_UART_APPS_CBCR(n)     GCC(chip->uart_cbcr[(n) - 1])
-#define GCC_UART_APPS_CMD_RCGR(n) GCC(chip->uart_rcgr[(n) - 1])
+#define GCC_BLSP_AHB_VOTE         GCC(chip->blsp_vote)
+#define GCC_UART_APPS_CBCR(n)     GCC(chip->uarts[(n) - 1].cbcr)
+#define GCC_UART_APPS_CMD_RCGR(n) GCC(chip->uarts[(n) - 1].rcgr)
 #define RCG_CFG                   0x04
 #define RCG_M                     0x08
 #define RCG_N                     0x0c
@@ -283,17 +283,17 @@ static int wait_tx_ready(struct uart *u)
 int uart_init(unsigned uart, unsigned first_gpio, unsigned func, uint32_t baud, bool flow)
 {
 	const struct baud *b = find_baud(baud);
-	if (!b || uart < 1 || uart > chip->uarts)
+	if (!b || uart < 1 || uart > ARRAY_SIZE(chip->uarts) || !chip->uarts[uart - 1].base)
 		return -EINVAL;
 	struct uart *u = &uarts[uart - 1];
 	u->port = uart;
 	u->pins = first_gpio;
 	u->func = func;
 	u->flow = flow;
-	u->irq = 32 + 107 + uart - 1;
+	u->irq = chip->uarts[uart - 1].irq;
 	writel(readl(GCC_APCS_GPLL_ENA_VOTE) | BIT(0), GCC_APCS_GPLL_ENA_VOTE);
 	reg_wait(GCC_GPLL0_STATUS, chip->gpll0_ready, chip->gpll0_ready, 1000);
-	writel(readl(GCC_BLSP1_AHB_VOTE) | chip->blsp_vote_bit, GCC_BLSP1_AHB_VOTE);
+	writel(readl(GCC_BLSP_AHB_VOTE) | chip->uarts[uart - 1].ahb_vote, GCC_BLSP_AHB_VOTE);
 	if (!set_clock(u, b)) {
 		log_printf("uart%u: baud clock rcg stuck (%08lx)\n", uart,
 			   readl(GCC_UART_APPS_CMD_RCGR(uart)));
@@ -306,10 +306,11 @@ int uart_init(unsigned uart, unsigned first_gpio, unsigned func, uint32_t baud, 
 		return -ETIMEDOUT;
 	}
 	for (unsigned i = 0; i < 4; i++)
-		gpio_config(pin(u, i), pin_func(u, i), GPIO_INPUT, GPIO_PULL_NONE, 8);
+		gpio_config(pin(u, i), pin_func(u, i), GPIO_INPUT, GPIO_PULL_NONE,
+			    chip->uarts[uart - 1].drive_ma);
 	u->ring_head = u->ring_tail = 0;
 	u->rx_bytes = u->tx_bytes = u->dropped = u->overruns = 0;
-	u->base = chip->uart1 + (uart - 1) * 0x1000;
+	u->base = chip->uarts[uart - 1].base;
 	start(u, b);
 	irq_attach(u->irq, irqs[uart - 1]);
 	log_printf("uart%u: %lu baud, sr %08lx isr %08lx badr %lu\n", uart, baud,
@@ -380,7 +381,8 @@ void uart_hold_rfr(unsigned uart, bool hold)
 		gpio_set(pin(u, 3), 1);
 		gpio_config(pin(u, 3), 0, GPIO_OUTPUT, GPIO_PULL_NONE, 2);
 	} else {
-		gpio_config(pin(u, 3), pin_func(u, 3), GPIO_INPUT, GPIO_PULL_NONE, 8);
+		gpio_config(pin(u, 3), pin_func(u, 3), GPIO_INPUT, GPIO_PULL_NONE,
+			    chip->uarts[uart - 1].drive_ma);
 	}
 }
 
