@@ -176,6 +176,10 @@ impl LayoutWithoutLineBreaksBuilder {
     ) -> parley::Layout<Brush> {
         use i_slint_common::styled_text::Style;
 
+        if let Some(load_fonts) = font_context.load_fonts {
+            load_fonts(font_context, text);
+        }
+
         LAYOUT_CONTEXT.with(|layout_ctx| {
             let layout_ctx = &mut *layout_ctx.borrow_mut();
             let mut builder = self.ranged_builder(layout_ctx, font_context, text);

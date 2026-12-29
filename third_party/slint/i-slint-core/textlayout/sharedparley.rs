@@ -39,6 +39,8 @@ pub struct FontContext {
     registered_static_fonts: HashSet<(usize, usize)>,
     /// See [`Self::query_font`].
     resolved_fonts: HashMap<FontQueryKey, Option<ResolvedFont>>,
+    /// Called with each text before it is shaped, to register the fonts it needs.
+    pub load_fonts: Option<fn(&mut FontContext, &str)>,
 }
 
 /// The fields of a [`FontRequest`] that [`FontRequest::query_fontique`] matches on.
@@ -76,6 +78,7 @@ impl FontContext {
             inner,
             registered_static_fonts: HashSet::default(),
             resolved_fonts: HashMap::default(),
+            load_fonts: None,
         }
     }
 
