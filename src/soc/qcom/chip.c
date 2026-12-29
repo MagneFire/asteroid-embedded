@@ -48,6 +48,8 @@ const struct qcom_chip chip_8026 = {
 	.usb_system_rcgr = 0x0490,
 	.dsi = 0xfd922800,
 	.gpu = 0xfdb00000,
+	.ui_layers = UI_LAYER_LOW_BASE,
+	.screenshot = SCREENSHOT_LOW_BASE,
 	.cnoc = true,
 	.imem_dload = true,
 };
@@ -109,6 +111,8 @@ const struct qcom_chip chip_8009 = {
 	.dsi = IO(0x01ac8000),
 	.mdp3 = IO(0x01a00000),
 	.gpu = IO(0x01c00000),
+	.ui_layers = UI_LAYER_LOW_BASE,
+	.screenshot = SCREENSHOT_LOW_BASE,
 	.pon_restart_reason = true,
 	.tcsr_boot_misc = 0x0193d100,
 	.rtc_read_only = true,

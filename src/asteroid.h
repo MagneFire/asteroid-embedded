@@ -101,6 +101,12 @@ static inline void *dma_ptr(uint32_t addr)
 	return (void *)(uintptr_t)(addr - phys_offset);
 }
 
+/* The layer the UI draws a panel into, on a SoC that has them. */
+static inline uint32_t *ui_get_layer(unsigned panel)
+{
+	return (uint32_t *)(uintptr_t)(UI_LAYER_BASE + panel * UI_LAYER_STRIDE);
+}
+
 void cpu_clock_init(void);
 void cpu_clock_log(void);
 

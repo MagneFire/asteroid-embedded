@@ -115,8 +115,6 @@ static void lag_pass(uint32_t now, bool woke)
 		   LAG_SLOW_US / 1000, timer_ticks() - lag_ticks, now - lag_woke);
 }
 
-static uint32_t *const layers = (uint32_t *)(uintptr_t)UI_LAYER_BASE;
-
 static void sink_fbcon(const char *s, size_t n)
 {
 	char buf[257];
@@ -175,7 +173,7 @@ void main(uint32_t machtype, const void *fdt)
 	cpu_idle_init();
 	bool have_gpu = gpu_init() && gpu_selftest();
 	bool have_ui = have_display &&
-		       ui_init((void *)UI_HEAP_START, UI_HEAP_END - UI_HEAP_START, layers,
+		       ui_init((void *)UI_HEAP_START, UI_HEAP_END - UI_HEAP_START, ui_get_layer(0),
 			       UI_LAYER_STRIDE / 4, fb.stride, fb.width, fb.height);
 	if (have_ui) {
 		ui_set_timepiece(hub_has_timepiece());
@@ -184,7 +182,7 @@ void main(uint32_t machtype, const void *fdt)
 #ifdef HAVE_COMPASS
 		ui_set_magnetometer(hub_has_compass());
 #endif
-		stack_init(fb.width, fb.height, layers, UI_LAYER_STRIDE / 4);
+		stack_init(fb.width, fb.height, ui_get_layer(0), UI_LAYER_STRIDE / 4);
 		stack_set_pages(app_open);
 		if (board->panel.edge_px)
 			stack_set_edge(board->panel.edge_px);
@@ -194,8 +192,7 @@ void main(uint32_t machtype, const void *fdt)
 		ui_set_chin(fb.height - fb.panel_height);
 		ui_set_memory(ram_kib);
 		for (unsigned p = 0; p < UI_PANELS; p++)
-			dcache_clean_range(layers + p * (UI_LAYER_STRIDE / 4),
-					   fb.stride * fb.height * 4);
+			dcache_clean_range(ui_get_layer(p), fb.stride * fb.height * 4);
 	}
 	log_printf("ui: %s\n", have_ui ? "ready" : "not started");
 	if (have_display && !have_ui)

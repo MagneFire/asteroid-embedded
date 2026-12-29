@@ -20,15 +20,15 @@
 #define DRAM_END   0x20000000 /* 512 MiB */
 #define RAM_SIZE   0x20000000 /* the least any of its watches has */
 
-#define FB_BASE         0x05000000 /* two inherited frame buffers */
-#define FB_SIZE         0x01000000
-#define UI_LAYER_BASE   0x06000000 /* one RGBA layer per panel */
-#define UI_LAYER_STRIDE 0x00100000
-#define UI_LAYER_SIZE   0x00700000
-#define SCREENSHOT_BASE 0x06800000 /* layer copy plus JPEG */
-#define SCREENSHOT_SIZE 0x00200000
-#define UI_HEAP_BASE    0x0a000000 /* the Slint heap */
-#define UI_HEAP_SIZE    0x04000000
+#define FB_BASE             0x05000000 /* two inherited frame buffers */
+#define FB_SIZE             0x01000000
+#define UI_LAYER_LOW_BASE   0x06000000 /* one RGBA layer per panel */
+#define UI_LAYER_STRIDE     0x00100000
+#define UI_LAYER_SIZE       0x00700000
+#define SCREENSHOT_LOW_BASE 0x06800000 /* layer copy plus JPEG */
+#define SCREENSHOT_SIZE     0x00200000
+#define UI_HEAP_BASE        0x0a000000 /* the Slint heap */
+#define UI_HEAP_SIZE        0x04000000
 
 /* The APQ8009W: DRAM is mapped from here, the splash screen the
  * bootloader draws sits in the APQ8026's SMEM gap, and its secure
@@ -72,9 +72,10 @@ _Static_assert(IMG_BASE < IMG_END && IMG_END <= DRAM0_END, "image outside bank 0
 _Static_assert(DRAM0_END <= SMEM_BASE && SMEM_BASE < SMEM_END && SMEM_END <= DRAM1_BASE,
 	       "SMEM outside the gap");
 _Static_assert(DRAM1_BASE <= FB_BASE, "framebuffer outside bank 1");
-_Static_assert(FB_BASE + FB_SIZE <= UI_LAYER_BASE, "framebuffer overlaps the layers");
-_Static_assert(UI_LAYER_BASE + UI_LAYER_SIZE <= SCREENSHOT_BASE, "layers overlap the screenshot");
-_Static_assert(SCREENSHOT_BASE + SCREENSHOT_SIZE <= HOLE_8009_BASE,
+_Static_assert(FB_BASE + FB_SIZE <= UI_LAYER_LOW_BASE, "framebuffer overlaps the layers");
+_Static_assert(UI_LAYER_LOW_BASE + UI_LAYER_SIZE <= SCREENSHOT_LOW_BASE,
+	       "layers overlap the screenshot");
+_Static_assert(SCREENSHOT_LOW_BASE + SCREENSHOT_SIZE <= HOLE_8009_BASE,
 	       "screenshot overlaps the APQ8009W's hole");
 _Static_assert(HOLE_8009_END <= UI_HEAP_BASE, "UI heap overlaps the APQ8009W's hole");
 _Static_assert(HOLE_8009_BASE <= SMEM_8009_BASE && SMEM_8009_END <= HOLE_8009_END,

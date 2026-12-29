@@ -42,9 +42,8 @@ void screenshot_poll(void)
 		} else {
 			uint32_t *copy = (uint32_t *)(uintptr_t)SCREENSHOT_BASE;
 			const uint32_t *layer =
-				(const uint32_t *)(uintptr_t)(UI_LAYER_BASE +
-							      from_layer * UI_LAYER_STRIDE);
-			if (file && from_layer >= 0)
+				from_layer >= 0 ? ui_get_layer((unsigned)from_layer) : NULL;
+			if (file && layer)
 				for (uint32_t i = 0; i < bytes / 4; i++)
 					copy[i] = (layer[i] & 0xff) << 16 | (layer[i] & 0xff00) |
 						  (layer[i] >> 16 & 0xff);

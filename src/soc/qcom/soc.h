@@ -178,10 +178,12 @@
 /* The last record holds the boot stage, so Linux shows it too. */
 #define RAMOOPS_STAGE_BASE (RAMOOPS_CONSOLE_BASE - RAMOOPS_RECORD_SIZE)
 
-#define GPIO_COUNT    (chip->gpios)
-#define PMIC_ADDR_MAX 0xfffffu
-#define PMIC_VADC     1
-#define UI_HEAP_HIGH  (board->hole_end > UI_HEAP_BASE)
+#define GPIO_COUNT      (chip->gpios)
+#define PMIC_ADDR_MAX   0xfffffu
+#define PMIC_VADC       1
+#define UI_LAYER_BASE   (chip->ui_layers)
+#define SCREENSHOT_BASE (chip->screenshot)
+#define UI_HEAP_HIGH    (board->hole_end > UI_HEAP_BASE)
 #define UI_HEAP_START \
 	(UI_HEAP_HIGH ? UI_HEAP_HIGH_BASE : board->bt.wcnss ? WCNSS_8009_END : UI_HEAP_BASE)
 #define UI_HEAP_END ((UI_HEAP_HIGH ? UI_HEAP_HIGH_BASE : UI_HEAP_BASE) + UI_HEAP_SIZE)

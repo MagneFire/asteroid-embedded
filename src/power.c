@@ -49,9 +49,6 @@ static uint32_t charger_aod_limit_ms = CHARGER_AOD_MS;
 static bool stand_attached;
 static enum screen_state screen;
 static uint32_t ambient_minute, asleep_t, asleep_ms, wakeups, hub_ambient_t, idle_us;
-#if UI_LAYER_SIZE
-static uint32_t *const layers = (uint32_t *)(uintptr_t)UI_LAYER_BASE;
-#endif
 static const char *wake_cause;
 static bool lit_pending, lent, lit_shown, cinema;
 
@@ -492,7 +489,7 @@ static void ambient_draw(void)
 	for (unsigned i = 0; i < ARRAY_SIZE(panels); i++) {
 		unsigned p = panels[i];
 		if (ui_update(p, &x, &y, &w, &h)) {
-			uint32_t *layer = layers + p * (UI_LAYER_STRIDE / 4);
+			uint32_t *layer = ui_get_layer(p);
 			/* The GPU may have painted it: wait for that before the
 			 * layer is scanned and copied, as frame_draw does. */
 			paint_finish();

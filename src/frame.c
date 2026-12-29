@@ -141,7 +141,6 @@ bool frame_mesh_reuse_is_enabled(void)
 #define BUSY_MS 300
 static uint32_t waited_us;
 static uint32_t busy_t, idle_passes;
-static uint32_t *const layers = (uint32_t *)(uintptr_t)UI_LAYER_BASE;
 static uint32_t start_t, shown_step = UINT32_MAX, hold_t;
 static uint32_t ui_frames, ui_us, ui_repaints, ui_repaint_us;
 
@@ -208,7 +207,7 @@ struct known {
 
 static void damage_panel(unsigned p, const uint32_t *r, const struct known *k)
 {
-	uint32_t *layer = layers + p * (UI_LAYER_STRIDE / 4);
+	uint32_t *layer = ui_get_layer(p);
 	if (bands_mode && k->ok) {
 		unsigned checked = 0;
 		bands_outside += stack_damage_known(p, r[0], r[1], r[2], r[3], &k->bounds,
@@ -228,7 +227,7 @@ static void damage_panel(unsigned p, const uint32_t *r, const struct known *k)
 
 static void known_of(unsigned p, struct known *k)
 {
-	k->ok = paint_get_bounds(layers + p * (UI_LAYER_STRIDE / 4), &k->bounds);
+	k->ok = paint_get_bounds(ui_get_layer(p), &k->bounds);
 }
 
 /* With paint overlap the GPU may still be painting after the repaint, so
