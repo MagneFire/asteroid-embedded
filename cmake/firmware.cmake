@@ -85,12 +85,10 @@ if(NOT SOC STREQUAL apollo3)
   set_property(SOURCE src/lib/libc.c APPEND PROPERTY COMPILE_OPTIONS -fno-tree-loop-distribute-patterns)
 endif()
 
-if(SOC STREQUAL apollo3)
-  set(LTO_SRCS ${SRCS} ${NIMBLE_SRCS} ${MBEDTLS_SRCS})
-  list(REMOVE_ITEM LTO_SRCS src/lib/libc.c)
-  set_property(SOURCE ${LTO_SRCS} APPEND PROPERTY COMPILE_OPTIONS -flto=auto -ffat-lto-objects)
-  add_link_options(-flto=auto -Os -ffunction-sections -fdata-sections)
-endif()
+set(LTO_SRCS ${SRCS} ${NIMBLE_SRCS} ${MBEDTLS_SRCS})
+list(REMOVE_ITEM LTO_SRCS src/lib/libc.c)
+set_property(SOURCE ${LTO_SRCS} APPEND PROPERTY COMPILE_OPTIONS -flto=auto -ffat-lto-objects)
+add_link_options(-flto=auto -Os -ffunction-sections -fdata-sections)
 
 add_library(firmware OBJECT ${FIRMWARE_SRCS} ${NIMBLE_SRCS} ${MBEDTLS_SRCS})
 
