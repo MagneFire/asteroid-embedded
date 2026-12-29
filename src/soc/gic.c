@@ -19,7 +19,7 @@
 #define GICC_EOIR          (GICC_BASE + 0x010)
 
 #ifndef GIC_MAX_IRQ
-#define GIC_MAX_IRQ 288
+#define GIC_MAX_IRQ 384
 #endif
 static void (*handlers[GIC_MAX_IRQ])(void);
 static unsigned nirq;
