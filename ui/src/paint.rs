@@ -86,19 +86,25 @@ impl<'a> GpuLayer<'a> {
         width: usize,
         height: usize,
     ) -> Self {
-        let on = unsafe {
+        let mut target = Self::software(layer, stride, height);
+        target.on = unsafe {
             paint_begin(
-                layer.as_mut_ptr() as *mut u32,
+                target.layer.as_mut_ptr() as *mut u32,
                 width as u32,
                 height as u32,
                 stride as u32,
             )
         };
+        target
+    }
+
+    /// A layer everything is drawn into by the software renderer.
+    pub fn software(layer: &'a mut [PremultipliedRgbaColor], stride: usize, height: usize) -> Self {
         Self {
             layer,
             stride,
             height,
-            on,
+            on: false,
             gpu_busy: false,
             cpu_rows: (height, 0),
         }

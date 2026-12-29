@@ -1775,7 +1775,7 @@ pub extern "C" fn ui_repaint(panel: u32, gpu: bool) {
                 renderer.render_into_buffer(&mut GpuLayer::new(layer, stride, width, height));
                 paint::finish();
             } else {
-                renderer.render(layer, stride);
+                renderer.render_into_buffer(&mut GpuLayer::software(layer, stride, height));
             }
             renderer.set_repaint_buffer_type(RepaintBufferType::ReusedBuffer);
         });
