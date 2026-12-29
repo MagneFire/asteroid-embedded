@@ -134,6 +134,7 @@ struct Cache {
     images: BTreeMap<(Key, u32, u32), (Image, u32)>,
     bytes: u32,
     uses: u32,
+    drawn: u32,
 }
 
 struct Shared(RefCell<Cache>);
@@ -144,6 +145,7 @@ static CACHE: Shared = Shared(RefCell::new(Cache {
     images: BTreeMap::new(),
     bytes: 0,
     uses: 0,
+    drawn: 0,
 }));
 
 /// Inflates the outlines, for icon to draw from.
@@ -173,6 +175,11 @@ pub fn icon(name: &str, w: f32, h: f32) -> Image {
     })
 }
 
+/// How many images were drawn so far.
+pub fn drawn() -> u32 {
+    CACHE.0.borrow().drawn
+}
+
 /// The image of key, drawn if it is not in the cache.
 pub fn cached(key: (Key, u32, u32), draw: &dyn Fn() -> Image) -> Image {
     let (_, w, h) = key;
@@ -193,6 +200,7 @@ pub fn cached(key: (Key, u32, u32), draw: &dyn Fn() -> Image) -> Image {
     let img = draw();
     cache.images.insert(key, (img.clone(), now));
     cache.bytes += w * h;
+    cache.drawn = cache.drawn.wrapping_add(1);
     img
 }
 

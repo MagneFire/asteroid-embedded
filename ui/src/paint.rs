@@ -3,6 +3,8 @@
 // gradients, rotations) is left to the software renderer, which then draws into the layer itself,
 // as it does everything while the GPU is off. Before the CPU touches a row the GPU's work is
 // finished, and rows the CPU wrote are flushed before the GPU draws again.
+use core::sync::atomic::{AtomicU32, Ordering};
+use i_slint_renderer_software::rendered_glyphs;
 use slint::platform::software_renderer::{
     DrawRectangleArgs, DrawTextureArgs, PhysicalRegion, PremultipliedRgbaColor, RenderingRotation,
     TargetPixelBuffer, TexturePixelFormat,
@@ -37,6 +39,7 @@ unsafe extern "C" {
         fill: u32,
         edge: u32,
     ) -> bool;
+    fn paint_recheck_alpha();
     fn paint_cpu(y0: u32, y1: u32);
     fn paint_rounded_clip(clip: *const f32);
     fn paint_sync();
@@ -54,6 +57,9 @@ const PAINT_ALPHA: i32 = 3;
 unsafe extern "C" {
     fn paint_refused(kind: u32);
 }
+
+/// How many glyphs and icons were made when paint_recheck_alpha was last called.
+static ALPHA_MAPS: AtomicU32 = AtomicU32::new(0);
 
 const REFUSED_BRUSH: u32 = 0;
 const REFUSED_ROTATED: u32 = 1;
@@ -308,6 +314,12 @@ impl TargetPixelBuffer for GpuLayer<'_> {
             None if format == PAINT_ALPHA => return refused(REFUSED_ALPHA_MAP),
             None => (args.alpha as u32) * 0x01010101,
         };
+        if format == PAINT_ALPHA {
+            let made = rendered_glyphs().wrapping_add(crate::icons::drawn());
+            if ALPHA_MAPS.swap(made, Ordering::Relaxed) != made {
+                unsafe { paint_recheck_alpha() };
+            }
+        }
         self.gpu();
         let mut ok = true;
         for clip in Self::clips(clip) {

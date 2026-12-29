@@ -106,13 +106,13 @@ enum {
 struct src {
 	uint8_t kind, format;
 	const uint8_t *data;
-	uint32_t stride, w, h, tint, sum;
+	uint32_t stride, w, h, tint;
 	float radius;
 };
 
 struct slot {
 	const void *key;
-	uint32_t sum, tint;
+	uint32_t sum, checked, tint;
 	uint16_t x, y, w, h;
 	uint8_t kind, format;
 	bool used;
@@ -149,6 +149,10 @@ static struct atlas {
 	struct slot slots[SLOTS];
 	unsigned nslots;
 } atlases[2], *atlas = &atlases[0];
+
+/* An alpha map's address is only used again for one made since, so
+ * checked ones are good until then. */
+static uint32_t alpha_checks = 1;
 
 static uint32_t atlas_epoch, atlas_w = 480, atlas_h = 928;
 
@@ -556,21 +560,57 @@ static const void *key_of(const struct src *s)
 	return (const void *)(uintptr_t)bits;
 }
 
-static struct slot *find(const struct src *s, const void *key, bool *hit)
+/* Texels in the UI heap, such as glyphs rasterised at run time, can be
+ * freed and their address reused for others, so those are told apart by
+ * a checksum of their contents as well. Of a texture over 4 KiB only
+ * every eighth row counts: hashing every texel of the images a repaint
+ * draws took longer than painting them. */
+static uint32_t checksum(const struct src *src)
 {
-	uint32_t h = (uint32_t)(uintptr_t)key * 2654435761u ^ s->tint * 40503u ^ s->w << 16 ^ s->h ^
-		     (uint32_t)s->kind << 28;
+	const uint8_t *data = src->data;
+	uint32_t height = src->h;
+	uint32_t bytes = src->w * (src->format == PAINT_ALPHA ? 1 :
+				   src->format == PAINT_RGB   ? 3 :
+								4);
+	uint32_t sum = 2166136261u;
+	if ((uintptr_t)data < UI_HEAP_BASE || (uintptr_t)data >= UI_HEAP_BASE + UI_HEAP_SIZE)
+		return 0;
+	uint32_t step = bytes * height > 4096 ? 8 : 1;
+	for (uint32_t i = 0; i * step < height + step - 1; i++) {
+		/* The last row too. */
+		uint32_t row = i * step < height ? i * step : height - 1;
+		const uint8_t *texels = data + row * src->stride;
+		uint32_t offset = 0;
+		for (; offset + 4 <= bytes; offset += 4) {
+			uint32_t word;
+			__builtin_memcpy(&word, texels + offset, 4);
+			sum = (sum ^ word) * 16777619u;
+		}
+		for (; offset < bytes; offset++)
+			sum = (sum ^ texels[offset]) * 16777619u;
+	}
+	return sum;
+}
+
+/* The slot of src with the checksum sum, or with NULL the one that needs
+ * no comparing, or else a free one. */
+static struct slot *find(const struct src *src, const void *key, const uint32_t *sum, bool *hit)
+{
+	uint32_t h = (uint32_t)(uintptr_t)key * 2654435761u ^ src->tint * 40503u ^ src->w << 16 ^
+		     src->h ^ (uint32_t)src->kind << 28;
 	unsigned i = h % SLOTS;
 	for (unsigned n = 0; n < SLOTS; n++, i = (i + 1) % SLOTS) {
-		struct slot *t = &atlas->slots[i];
-		if (!t->used) {
+		struct slot *slot = &atlas->slots[i];
+		if (!slot->used) {
 			*hit = false;
-			return t;
+			return slot;
 		}
-		if (t->key == key && t->sum == s->sum && t->tint == s->tint && t->w == s->w &&
-		    t->h == s->h && t->kind == s->kind && t->format == s->format) {
+		bool good = sum ? slot->sum == *sum :
+				  src->format == PAINT_ALPHA && slot->checked == alpha_checks;
+		if (slot->key == key && good && slot->tint == src->tint && slot->w == src->w &&
+		    slot->h == src->h && slot->kind == src->kind && slot->format == src->format) {
 			*hit = true;
-			return t;
+			return slot;
 		}
 	}
 	return NULL;
@@ -581,27 +621,33 @@ static struct slot *find(const struct src *s, const void *key, bool *hit)
 static const struct slot *lookup(const struct src *s)
 {
 	const void *key = key_of(s);
-	bool switched = false;
+	bool switched = false, hit = false;
+	const struct slot *good = find(s, key, NULL, &hit);
+	if (hit)
+		return good;
+	uint32_t sum = checksum(s);
 	for (int tries = 0; tries < 3; tries++) {
-		bool hit;
 		uint32_t x, y;
-		struct slot *t = atlas->nslots < SLOTS * 3 / 4 ? find(s, key, &hit) : NULL;
-		if (t && hit)
-			return t;
-		if (t && place(s->w, s->h, &x, &y)) {
-			*t = (struct slot){ key,
-					    s->sum,
-					    s->tint,
-					    (uint16_t)x,
-					    (uint16_t)y,
-					    (uint16_t)s->w,
-					    (uint16_t)s->h,
-					    s->kind,
-					    s->format,
-					    true };
+		struct slot *slot = atlas->nslots < SLOTS * 3 / 4 ? find(s, key, &sum, &hit) : NULL;
+		if (slot && hit) {
+			slot->checked = alpha_checks;
+			return slot;
+		}
+		if (slot && place(s->w, s->h, &x, &y)) {
+			*slot = (struct slot){ key,
+					       sum,
+					       alpha_checks,
+					       s->tint,
+					       (uint16_t)x,
+					       (uint16_t)y,
+					       (uint16_t)s->w,
+					       (uint16_t)s->h,
+					       s->kind,
+					       s->format,
+					       true };
 			atlas->nslots++;
 			upload(s, x, y);
-			return t;
+			return slot;
 		}
 		if (tries == 2)
 			break;
@@ -613,33 +659,6 @@ static const struct slot *lookup(const struct src *s)
 		}
 	}
 	return NULL;
-}
-
-/* Texels in the UI heap, such as glyphs rasterised at run time, can be
- * freed and their address reused for others, so those are told apart by
- * a checksum of their contents as well. Of a texture over 4 KiB only
- * every eighth row counts: hashing every texel of the images a repaint
- * draws took longer than painting them. */
-static uint32_t checksum(const uint8_t *data, uint32_t stride, uint32_t bytes, uint32_t height)
-{
-	uint32_t sum = 2166136261u;
-	if ((uintptr_t)data < UI_HEAP_BASE || (uintptr_t)data >= UI_HEAP_BASE + UI_HEAP_SIZE)
-		return 0;
-	uint32_t step = bytes * height > 4096 ? 8 : 1;
-	for (uint32_t i = 0; i * step < height + step - 1; i++) {
-		/* The last row too. */
-		uint32_t r = i * step < height ? i * step : height - 1;
-		const uint8_t *p = data + r * stride;
-		uint32_t c = 0;
-		for (; c + 4 <= bytes; c += 4) {
-			uint32_t w;
-			__builtin_memcpy(&w, p + c, 4);
-			sum = (sum ^ w) * 16777619u;
-		}
-		for (; c < bytes; c++)
-			sum = (sum ^ p[c]) * 16777619u;
-	}
-	return sum;
 }
 
 /* --- the scene */
@@ -1230,11 +1249,6 @@ static int gpu_texture(const uint8_t *data, uint32_t stride, uint32_t width, uin
 			 .kind = format == PAINT_ALPHA || colorize ? K_ALPHA : K_IMAGE };
 	if (!tint)
 		return -1;
-	s.sum = checksum(data, stride,
-			 width * (format == PAINT_ALPHA ? 1 :
-				  format == PAINT_RGB   ? 3 :
-							  4),
-			 height);
 	struct quad q = { dx, dy, dx + dw, dy + dh, 0.0f, 0.0f, (float)width, (float)height, 0 };
 	clip_quad(&q, r);
 	struct op o = { .kind = OP_TEXTURE,
@@ -1402,6 +1416,11 @@ bool paint_rounded(float fx0, float fy0, float fx1, float fy1, const float radii
 	}
 	stats.rounded++;
 	return true;
+}
+
+void paint_recheck_alpha(void)
+{
+	alpha_checks++;
 }
 
 void paint_cpu(uint32_t y0, uint32_t y1)

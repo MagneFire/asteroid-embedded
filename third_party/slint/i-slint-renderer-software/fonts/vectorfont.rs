@@ -83,11 +83,13 @@ struct GlyphCache {
     weight: usize,
     limit: usize,
     tick: u64,
+    /// How many glyphs were rendered because they were not in the cache.
+    rendered: u32,
 }
 
 impl GlyphCache {
     fn new(limit: usize) -> Self {
-        Self { map: Default::default(), weight: 0, limit, tick: 0 }
+        Self { map: Default::default(), weight: 0, limit, tick: 0, rendered: 0 }
     }
 
     fn get(&mut self, key: &GlyphCacheKey) -> Option<&RenderableVectorGlyph> {
@@ -129,6 +131,12 @@ impl GlyphCache {
 i_slint_core::thread_local!(static GLYPH_CACHE: core::cell::RefCell<GlyphCache>  =
     core::cell::RefCell::new(GlyphCache::new(1024 * 1024))
 );
+
+/// How many glyphs were rendered so far. As long as it stays the same, the pixels of a glyph at an
+/// address are the same too.
+pub fn rendered_glyphs() -> u32 {
+    GLYPH_CACHE.with(|cache| cache.borrow().rendered)
+}
 
 pub struct VectorFont {
     font_index: u32,
@@ -347,7 +355,7 @@ impl<'a> GlyphSource<'a> {
                 return Some(entry.clone());
             }
 
-
+            cache.rendered = cache.rendered.wrapping_add(1);
             let subpixel_offset_x = subpixel_bin as f32 / SUBPIXEL_BIN_COUNT as f32;
 
             let glyph = {

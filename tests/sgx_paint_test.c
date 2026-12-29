@@ -441,6 +441,7 @@ static uint32_t rnd(void)
 #define GW 13
 #define GH 17
 static uint8_t glyph[4][GH * GW];
+uint8_t ui_heap[GH * GW];
 static uint8_t img_pm[30 * 40 * 4], img_st[24 * 32 * 4], img_rgb[20 * 63];
 static uint8_t big[100 * 160 * 4];
 
@@ -611,6 +612,16 @@ static void crowded(const struct api *a, uint32_t *buf)
 	a->end();
 }
 
+/* A glyph rendered at run time. */
+static void heap_glyph(const struct api *api, uint32_t *layer)
+{
+	api->begin(layer, SIZE, SIZE, SIZE);
+	api->rect(0, 0, SIZE, SIZE, all, 0xff000000u, true);
+	note(api->texture(ui_heap, GW, GW, GH, PAINT_ALPHA, 100, 100, GW, GH, all, 0xffffffffu,
+			  false));
+	api->end();
+}
+
 /* A clock's tick: too little to take to the GPU. */
 static void small(const struct api *a, uint32_t *buf)
 {
@@ -705,6 +716,40 @@ static unsigned frames_of(const char *name, void (*paint)(const struct api *, ui
 	return frames - f0;
 }
 
+/* The first byte of the pixel that the GPU paints for the heap's glyph. */
+static uint8_t heap_pixel(void)
+{
+	unsigned before = frames;
+	heap_glyph(&gpu_api, mem.layer);
+	paint_finish();
+	paint_wait();
+	CHECKF(frames == before + 1, "a heap glyph is not painted by the GPU");
+	memcpy(dram, mem.layer, sizeof dram);
+	return (uint8_t)mem.layer[100 * SIZE + 100];
+}
+
+/* A glyph is compared once, and again when another can be at its
+ * address. */
+static void check_rechecks(void)
+{
+	memset(ui_heap, 10, sizeof ui_heap);
+	paint_recheck_alpha();
+	CHECKF(heap_pixel() == 10, "a glyph in the heap");
+	memset(ui_heap, 20, sizeof ui_heap);
+	CHECKF(heap_pixel() == 10, "a glyph is compared on each repaint");
+	paint_recheck_alpha();
+	CHECKF(heap_pixel() == 20, "another glyph at the address of a freed one");
+	memset(ui_heap, 10, sizeof ui_heap);
+	paint_recheck_alpha();
+	CHECKF(heap_pixel() == 10, "the first glyph at its address again");
+	memcpy(ui_heap, glyph[0], sizeof ui_heap);
+	paint_recheck_alpha();
+	same("a glyph in the heap", heap_glyph, false);
+	memcpy(ui_heap, glyph[1], sizeof ui_heap);
+	paint_recheck_alpha();
+	same("another glyph at its address", heap_glyph, false);
+}
+
 static void reset_gpu(void)
 {
 	running = true;
@@ -734,6 +779,8 @@ int main(void)
 	CHECKF(frames_of("crowded", crowded, false) >= 3, "the atlas started over");
 	CHECKF(frames_of("small", small, true) == 0, "a small repaint on the GPU");
 	CHECKF(frames_of("cpu rows", cpu_rows, false) == 2, "a sync between two frames");
+
+	check_rechecks();
 
 	/* A frame the GPU refuses is painted by the CPU; the GPU stays on. */
 	refuse = true;

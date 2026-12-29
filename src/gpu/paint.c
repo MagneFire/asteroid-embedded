@@ -71,9 +71,11 @@ static bool rounded, rounded_prog, have_prog;
 static float rounded_clip[5];
 static int dirty_y0, dirty_y1;
 /* Counts paint_begin calls. An image drawn in a pass stays held by its
- * item for the rest of it, so its texels are only checked once a pass;
- * a glyph can be freed and its address reused within one. */
+ * item for the rest of it, so its texels are only checked once a pass. */
 static uint32_t pass;
+/* An alpha map can be freed and its address reused within a pass, but
+ * only for one made since, so checked ones are good until then. */
+static uint32_t alpha_checks = 1;
 /* For the frame trace: textures looked up, bytes checksummed, bytes
  * copied in, atlas resets. */
 static uint32_t counts[4];
@@ -546,6 +548,11 @@ static uint32_t checksum(const uint8_t *data, uint32_t stride, uint32_t bytes, u
 	return sum[0] ^ (sum[1] * 3) ^ (sum[2] * 5) ^ (sum[3] * 7);
 }
 
+void adreno_paint_recheck_alpha(void)
+{
+	alpha_checks++;
+}
+
 /* The atlas slot holding the texels for key, copied in from data (or
  * made by make) on first use; the atlases start over, once the GPU is
  * done with them, when there is no room. */
@@ -556,8 +563,9 @@ static struct slot *lookup(const uint8_t *key, const uint8_t *data, uint32_t str
 	struct atlas *a = &atlases[n];
 	bool found = false;
 	struct slot *s = find(key, width, height, n, &found);
+	uint32_t check = format == PAINT_ALPHA ? alpha_checks : pass;
 	counts[0]++;
-	if (found && n && s->checked == pass)
+	if (found && s->checked == check)
 		return s;
 	uint32_t sum = make ? 0 :
 			      checksum(data, stride,
@@ -568,7 +576,7 @@ static struct slot *lookup(const uint8_t *key, const uint8_t *data, uint32_t str
 	if (!make)
 		counts[1] += width * height * (n ? 4 : 1);
 	if (found && s->sum == sum) {
-		s->checked = pass;
+		s->checked = check;
 		return s;
 	}
 	uint32_t x, y;
@@ -589,7 +597,7 @@ static struct slot *lookup(const uint8_t *key, const uint8_t *data, uint32_t str
 	copy_in(a, x, y, data, stride, width, height, format);
 	counts[2] += width * height * a->bpp;
 	*s = (struct slot){
-		key,       sum, pass, (uint16_t)x, (uint16_t)y, (uint16_t)width, (uint16_t)height,
+		key,       sum, check, (uint16_t)x, (uint16_t)y, (uint16_t)width, (uint16_t)height,
 		(uint8_t)n
 	};
 	return s;

@@ -213,6 +213,11 @@ bool paint_rounded(float x0, float y0, float x1, float y1, const float radii[4],
 		     adreno_paint_rounded(x0, y0, x1, y1, radii, border, clip, fill, edge);
 }
 
+void paint_recheck_alpha(void)
+{
+	adreno_paint_recheck_alpha();
+}
+
 void paint_cpu(uint32_t y0, uint32_t y1)
 {
 	if (cpu)

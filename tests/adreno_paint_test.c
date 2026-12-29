@@ -6,6 +6,11 @@
 #include "soc/mmu.h"
 #include "board/board.h"
 #include "gpu/adreno.h"
+#undef UI_HEAP_START
+#undef UI_HEAP_END
+#define UI_HEAP_START ((uintptr_t)ui_heap)
+#define UI_HEAP_END   (UI_HEAP_START + sizeof ui_heap)
+static uint8_t ui_heap[24 * 30];
 #include "gpu/paint.c"
 #include "check.h"
 
@@ -168,6 +173,39 @@ static void end(void)
 	adreno_paint_wait();
 }
 
+/* What the atlas has for the glyph at ui_heap, drawn once more. */
+static uint8_t drawn_texel(void)
+{
+	begin();
+	adreno_paint_texture(ui_heap, 24, 24, 30, PAINT_ALPHA, 0, 0, 24, 30, whole, 0xffffffffu,
+			     true);
+	bool found;
+	const struct slot *slot = find(ui_heap, 24, 30, 0, &found);
+	CHECKF(found, "a glyph drawn is not in the atlas");
+	uint8_t texel = atlases[0].texels[slot->y * ALPHA_W + slot->x];
+	end();
+	return texel;
+}
+
+/* An alpha map is compared once, and again when another can be at its
+ * address. */
+static void check_rechecks(void)
+{
+	memset(ui_heap, 10, sizeof ui_heap);
+	adreno_paint_recheck_alpha();
+	CHECKF(drawn_texel() == 10, "a glyph");
+	uint32_t hashed = counts[1];
+	drawn_texel();
+	CHECKF(counts[1] == hashed, "a glyph is compared on each repaint");
+	memset(ui_heap, 20, sizeof ui_heap);
+	adreno_paint_recheck_alpha();
+	CHECKF(drawn_texel() == 20, "another glyph at the address of a freed one");
+	hashed = counts[1];
+	adreno_paint_recheck_alpha();
+	drawn_texel();
+	CHECKF(counts[1] > hashed && drawn_texel() == 20, "a glyph compared again");
+}
+
 static uint8_t glyph[24 * 30], image[40 * 40 * 4];
 
 int main(void)
@@ -229,6 +267,8 @@ int main(void)
 	begin();
 	adreno_paint_rect(10, 10, 20, 20, whole, 0xff00ff00u, false);
 	end();
+	check_rechecks();
+
 	ready_on = false;
 	CHECKF(!adreno_paint_begin(pixels, LW, LH, LW), "paint_begin without the GPU");
 	ready_on = true;

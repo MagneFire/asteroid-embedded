@@ -4228,3 +4228,6 @@ fn path_partial_render_stays_in_dirty_region() {
 
 #[cfg(glyph_bins)]
 pub use fonts::vectorfont::set_subpixel_bins;
+
+#[cfg(feature = "systemfonts")]
+pub use fonts::vectorfont::rendered_glyphs;

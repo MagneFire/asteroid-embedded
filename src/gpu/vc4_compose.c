@@ -485,6 +485,10 @@ bool paint_rounded(float x0, float y0, float x1, float y1, const float radii[4],
 	return soft_paint_rounded(x0, y0, x1, y1, radii, border, clip, fill, edge);
 }
 
+void paint_recheck_alpha(void)
+{
+}
+
 void paint_cpu(uint32_t y0, uint32_t y1)
 {
 	soft_paint_cpu(y0, y1);

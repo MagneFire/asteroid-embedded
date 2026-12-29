@@ -137,7 +137,7 @@ host_test(sgx SOC omap3 MMIO SOURCES src/gpu/sgx.c src/gpu/sgx_image.c src/lib/c
 host_test(sgx_stack
   SOURCES src/gpu/sgx_compose.c src/gpu/soft.c src/gpu/sgx_draw.c src/gpu/sgx_scene_data.c src/gpu/sgx_image.c
           src/lib/crc32.c)
-host_test(sgx_paint SOURCES src/gpu/sgx_paint.c src/gpu/soft.c)
+host_test(sgx_paint SOURCES tests/sgx_paint_heap.c src/gpu/soft.c)
 # In the order that board_test.c takes them.
 set(BOARD_TREES smelt sturgeon dory catfish swift lenok narwhal sawfish bootargs ray firefish bootargs_ray beluga
   bootargs-beluga panel-beluga memory memory-32 hoki)

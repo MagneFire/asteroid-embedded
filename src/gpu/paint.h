@@ -11,13 +11,15 @@
  * stride bytes per row) scaled to the destination; tint multiplies every
  * texel, or with colorize only the texel's alpha is used. Texels are
  * copied into atlases on first use and found again by their address, so
- * they must not change. paint_cpu says the CPU has written rows y0 to y1
- * of the layer since the last call; paint_sync finishes the GPU's work
- * so the CPU can read and write the layer. paint_end ends the layer
- * without waiting for the GPU; paint_finish waits for all layers ended
- * so far, after which the CPU may read them. paint_rounded_clip limits
- * what follows to a rounded rectangle, clip being x0, y0, x1, y1 and the
- * radius, or lifts that with NULL. */
+ * they must not change; paint_recheck_alpha says that PAINT_ALPHA data
+ * was made since the last call, maybe at the address of freed data, so
+ * that it has to be compared again. paint_cpu says the CPU has written
+ * rows y0 to y1 of the layer since the last call; paint_sync finishes
+ * the GPU's work so the CPU can read and write the layer. paint_end
+ * ends the layer without waiting for the GPU; paint_finish waits for
+ * all layers ended so far, after which the CPU may read them.
+ * paint_rounded_clip limits what follows to a rounded rectangle, clip
+ * being x0, y0, x1, y1 and the radius, or lifts that with NULL. */
 #ifndef GPU_PAINT_H
 #define GPU_PAINT_H
 #include <stdint.h>
@@ -39,6 +41,7 @@ bool paint_texture(const uint8_t *data, uint32_t stride, uint32_t width, uint32_
 		   bool colorize);
 bool paint_rounded(float x0, float y0, float x1, float y1, const float radii[4], float border,
 		   const int32_t clip[4], uint32_t fill, uint32_t edge);
+void paint_recheck_alpha(void);
 void paint_cpu(uint32_t y0, uint32_t y1);
 void paint_sync(void);
 void paint_end(void);
