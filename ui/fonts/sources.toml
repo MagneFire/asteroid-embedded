@@ -117,12 +117,12 @@ chars = ["text"]
 [[font]]
 file = "Roboto-Light.ttf"
 source = "roboto-light"
-chars = ["latin-1"]
+chars = ["time"]
 
 [[font]]
 file = "Roboto-Medium.ttf"
 source = "roboto-medium"
-chars = ["latin-1"]
+chars = ["time"]
 
 [[font]]
 file = "AsteroidDate-Light.ttf"
