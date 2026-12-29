@@ -1504,6 +1504,7 @@ pub unsafe extern "C" fn ui_set_weather(
     each(|face| {
         face.set_weather_valid(n > 0);
         face.set_weather_city(city.clone());
+        face.set_weather_city_len(city.chars().count() as i32);
         face.set_weather_today(today.clone());
     });
     with_ui(|ui| ui.forecast.set_vec((1..n).map(day).collect::<Vec<_>>()));
