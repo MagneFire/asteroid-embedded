@@ -85,6 +85,8 @@ host_test(mxt BUILTINS SOURCES src/input/mxt.c)
 host_test(fts BUILTINS SOURCES src/input/fts.c)
 host_test(stc3117 SOURCES src/soc/stc3117.c)
 host_test(bq27421 SOURCES src/soc/bq27421.c)
+# uart_dm.c is included by the test itself.
+host_test(qcom_uart MMIO)
 host_test(smem BUILTINS SOURCES src/soc/qcom/smem_find.c)
 host_test(mdt BUILTINS SOURCES src/soc/qcom/mdt.c)
 host_test(smd BUILTINS SOURCES src/soc/qcom/smd.c)

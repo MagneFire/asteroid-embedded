@@ -80,6 +80,8 @@
 #define STALE_CHARS        31
 #define TX_TIMEOUT_US      100000
 #define RING_SIZE          4096
+/* What a single interrupt can read. */
+#define RX_FIFO_SIZE (4 * FIFO_SPLIT_WORDS)
 
 struct baud {
 	uint32_t baud, clk_cfg, m, n;
@@ -114,7 +116,7 @@ static const struct baud bauds[] = {
 struct uart {
 	uint32_t base;
 	unsigned port, irq, pins, func;
-	bool flow;
+	bool flow, rx_masked;
 	uint8_t ring[RING_SIZE];
 	volatile uint32_t ring_head, ring_tail;
 	uint32_t rx_taken, rx_bytes, tx_bytes, dropped, overruns;
@@ -149,9 +151,22 @@ static void rx_restart(struct uart *u)
 	writel(CR_STALE_ENABLE, u->base + UART_DM_CR);
 }
 
+static bool has_room(const struct uart *port)
+{
+	return RING_SIZE - (port->ring_head - port->ring_tail) >= RX_FIFO_SIZE;
+}
+
+/* Without room for the whole FIFO nothing is read from it, and the UART
+ * drops RFR once it fills. The interrupt would not clear then, so it is
+ * off until uart_read() has made room. */
 static void uart_irq(struct uart *u)
 {
 	sched_irq();
+	if (!has_room(u)) {
+		u->rx_masked = true;
+		writel(0, u->base + UART_DM_IMR);
+		return;
+	}
 	uint32_t misr = readl(u->base + UART_DM_MISR);
 	if (readl(u->base + UART_DM_SR) & SR_OVERRUN) {
 		u->overruns++;
@@ -309,6 +324,7 @@ int uart_init(unsigned uart, unsigned first_gpio, unsigned func, uint32_t baud, 
 		gpio_config(pin(u, i), pin_func(u, i), GPIO_INPUT, GPIO_PULL_NONE,
 			    chip->uarts[uart - 1].drive_ma);
 	u->ring_head = u->ring_tail = 0;
+	u->rx_masked = false;
 	u->rx_bytes = u->tx_bytes = u->dropped = u->overruns = 0;
 	u->base = chip->uarts[uart - 1].base;
 	start(u, b);
@@ -367,6 +383,10 @@ unsigned uart_read(unsigned uart, uint8_t *p, unsigned n)
 		p[k++] = u->ring[u->ring_tail % RING_SIZE];
 		barrier();
 		u->ring_tail++;
+	}
+	if (u->rx_masked && has_room(u)) {
+		u->rx_masked = false;
+		writel(ISR_RXLEV | ISR_RXSTALE, u->base + UART_DM_IMR);
 	}
 	return k;
 }
