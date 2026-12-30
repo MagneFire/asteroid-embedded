@@ -69,7 +69,7 @@ static uint32_t go_t, steps_t, steps, steps_base, restart_t, wake_retry_t;
 static uint32_t activity[2], activity_base[2];
 static bool activity_read, profile_set;
 static struct hub_profile profile = { 30, 170, 70, false };
-static bool heart_wanted, heart_set;
+static bool heart_wanted, heart_set, heart_unpowered;
 static uint32_t heart_bpm = HUB_NONE, heart_t;
 static unsigned heart_readings;
 static uint8_t heart_confidence;
@@ -201,8 +201,10 @@ static bool m4_init(void)
 	gpio_config(GPIO_WAKE, 0, GPIO_INPUT, GPIO_PULL_NONE, 2);
 	/* The hub's firmware crashes when it starts the heart rate sensor
 	 * if this was off when it started. */
-	if (board->hub_pins.ldo)
-		regulator_enable(board->hub_pins.ldo, board->hub_pins.ldo_uv);
+	heart_unpowered = board->hub_pins.ldo &&
+			  regulator_enable(board->hub_pins.ldo, board->hub_pins.ldo_uv);
+	if (heart_unpowered)
+		log_printf("hub: heart rate supply not on, no heart rate\n");
 	if (board->hub_pins.hold_low) {
 		gpio_set(board->hub_pins.hold_low, 0);
 		gpio_config(board->hub_pins.hold_low, 0, GPIO_OUTPUT, GPIO_PULL_NONE, 2);
@@ -379,7 +381,8 @@ static void write_heart(uint32_t now)
 {
 	static uint32_t tried_t;
 	uint8_t b[4];
-	if (state != HUB_READY || !V->heart || heart_set || now - tried_t < RETRY_MS)
+	if (state != HUB_READY || !V->heart || heart_unpowered || heart_set ||
+	    now - tried_t < RETRY_MS)
 		return;
 	m4_put_u32(heart_wanted ? HEART_MS : 0xffffffffu, b);
 	if (reg_write(V->heart, M4_HEART_RATE_MS, b, 4)) {
@@ -412,7 +415,8 @@ static void write_passive(uint32_t now)
 {
 	static uint32_t tried_t;
 	uint8_t on = passive_wanted;
-	if (state != HUB_READY || !V->passive || passive_set || now - tried_t < RETRY_MS)
+	if (state != HUB_READY || !V->passive || heart_unpowered || passive_set ||
+	    now - tried_t < RETRY_MS)
 		return;
 	if (reg_write(V->passive, M4_PASSIVE_ENABLE, &on, 1)) {
 		tried_t = now;
