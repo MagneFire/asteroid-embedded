@@ -56,6 +56,7 @@
 
 #define MMSS_CC_BASE          0xfd8c0000u
 #define MDP_GDSCR             (chip->mdss_clocks.gdscr)
+#define MDP_GDSCR_PWR_ON      BIT(31)
 #define MDSS_AHB_CBCR         (chip->mdss_clocks.ahb)
 #define MMSS_MISC_AHB_CBCR    (chip->mdss_clocks.misc_ahb)
 #define MDSS_AXI_CBCR         (chip->mdss_clocks.axi)

@@ -355,7 +355,9 @@ static void test_collapse(void)
 	start_display();
 	remember();
 	unsigned count = reg_count;
-	CHECK(!display_rest() && resting);
+	CHECK(display_rest() && resting);
+	unsigned writes = trace_count;
+	CHECK(display_rest() && trace_count == writes);
 	CHECK((*reg_at(CLOCKS.gdscr) & 1) && !(*reg_at(CLOCKS.ahb) & 1));
 	CHECK(*reg_at(CLAMP) == (BIT(15) | BIT(9) | BIT(7)) && *reg_at(RESET) == 1);
 	int halted = find_write(VBIF + 0x208, 1), clamped = find_write(CLAMP, BIT(9) | BIT(7)),
@@ -411,7 +413,7 @@ static void test_refusals(void)
 	/* A memory port that does not halt keeps the power domain on. */
 	start_display();
 	bus_halts = false;
-	display_rest();
+	CHECK(!display_rest() && !display_rest());
 	CHECK(resting && is_untouched(CLOCKS.gdscr) && is_untouched(CLAMP));
 	CHECK(!*reg_at(VBIF + 0x208) && !*reg_at(VBIF + 0x004));
 	display_active();
@@ -420,8 +422,7 @@ static void test_refusals(void)
 	/* A domain that stays on comes back with its memory port running. */
 	start_display();
 	domain_sticks = true;
-	display_rest();
-	CHECK(resting);
+	CHECK(!display_rest() && resting && !display_rest());
 	display_active();
 	CHECK(!resting && !*reg_at(VBIF + 0x208) && !*reg_at(CLAMP));
 }
@@ -431,7 +432,7 @@ static void test_unreadable_phy(void)
 {
 	start_display();
 	*reg_at(PHY + 0x3fc) = 0;
-	display_rest();
+	CHECK(!display_rest());
 	CHECK(resting && is_untouched(CLOCKS.gdscr));
 	CHECK(mdss_rest_get_stage() == MDSS_REST_CLOCKS);
 	display_active();

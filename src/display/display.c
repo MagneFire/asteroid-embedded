@@ -391,7 +391,9 @@ uint32_t *display_get_backbuffer(void)
  * lane 0's PHY errors, then the lanes are forced to the stop state.
  * display_rest says whether the cluster may power down: not while a
  * frame is still on its way to the panel; if only the lanes refuse
- * ULPS, the display stays clocked and the cluster may still go. */
+ * ULPS, the display stays clocked and the cluster may still go. On the
+ * SDA429W it says whether the power domain is off, as the system only
+ * powers down without it. */
 #define ULPS_LANES       (BIT(4) | BIT(0))
 #define CBCR_HW_CTL      BIT(1)
 #define GDSC_SW_COLLAPSE BIT(0)
@@ -589,7 +591,7 @@ bool display_rest(void)
 		return mdp3_rest();
 	}
 	if (resting)
-		return !chip_is_429();
+		return !chip_is_429() || mdss_rest_is_collapsed();
 	pp_wait();
 	uint32_t t0 = time_us();
 	while (dsi_pending && !(readl(DSI_INT_CTRL) & DSI_MDP_DONE)) {
@@ -599,11 +601,9 @@ bool display_rest(void)
 		}
 	}
 	dsi_pending = false;
-	/* PSCI powers the cores down without the display's rest, so the steps
-	 * before a cluster collapse through the RPM are not for this chip. */
 	if (chip_is_429()) {
 		resting = mdss_rest_enter(pipe.base, pipe.flush);
-		return false;
+		return mdss_rest_is_collapsed();
 	}
 	writel(ULPS_LANES, DSI_LANE_CTRL);
 	delay_us(100);

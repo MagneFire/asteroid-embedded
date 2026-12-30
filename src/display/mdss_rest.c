@@ -215,6 +215,11 @@ bool mdss_rest_enter(uint32_t pipe_base, uint32_t pipe_flush)
 	return true;
 }
 
+bool mdss_rest_is_collapsed(void)
+{
+	return rested == MDSS_REST_GDSC && !(readl(MDP_GDSCR) & MDP_GDSCR_PWR_ON);
+}
+
 static void start_pll(void)
 {
 	for (unsigned i = 0; i < PLL_TRIES; i++)
