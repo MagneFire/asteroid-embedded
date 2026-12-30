@@ -70,8 +70,8 @@ bool bootimg_is_image(const uint8_t *img)
 	return !memcmp(img, "ANDROID!", 8);
 }
 
-const char *bootimg_check(const uint8_t *img, uint32_t len, const struct bootimg_want *want,
-			  struct bootimg *b)
+const char *bootimg_check_header(const uint8_t *img, uint32_t len, const struct bootimg_want *want,
+				 struct bootimg *boot)
 {
 	if (len < BOOTIMG_PAGE || !bootimg_is_image(img))
 		return "not an Android boot image";
@@ -99,26 +99,35 @@ const char *bootimg_check(const uint8_t *img, uint32_t len, const struct bootimg
 		if (at > len)
 			return "parts reach past the end";
 	}
-	*b = (struct bootimg){ off[0], size[0], off[1], size[1], off[2], size[2], at, 0 };
-	if (b->kernel_size < ZIMAGE_END_AT + 4)
+	*boot = (struct bootimg){ off[0], size[0], off[1], size[1], off[2], size[2], at, 0 };
+	if (boot->kernel_size < ZIMAGE_END_AT + 4)
 		return "no kernel";
-	if (want->kernel_max && b->kernel_size > want->kernel_max)
+	if (want->kernel_max && boot->kernel_size > want->kernel_max)
 		return "kernel too large for the bootloader";
+	return NULL;
+}
+
+const char *bootimg_check(const uint8_t *img, uint32_t len, const struct bootimg_want *want,
+			  struct bootimg *boot)
+{
+	const char *why = bootimg_check_header(img, len, want, boot);
+	if (why)
+		return why;
 	if (want->zero_page) {
-		if (len - at < BOOTIMG_PAGE)
+		if (len - boot->end < BOOTIMG_PAGE)
 			return "no page of zeros at the end";
 		for (uint32_t i = 0; i < BOOTIMG_PAGE; i++)
-			if (img[at + i])
+			if (img[boot->end + i])
 				return "no page of zeros at the end";
 	}
-	if (!id_matches(img, b))
+	if (!id_matches(img, boot))
 		return "checksum does not match";
-	const uint8_t *kernel = img + b->kernel;
+	const uint8_t *kernel = img + boot->kernel;
 	uint32_t tree = le32(kernel + ZIMAGE_END_AT);
-	if (le32(kernel + ZIMAGE_MAGIC_AT) != ZIMAGE_MAGIC || tree >= b->kernel_size ||
-	    !tree_size(img, b->kernel + tree, b->kernel + b->kernel_size))
+	if (le32(kernel + ZIMAGE_MAGIC_AT) != ZIMAGE_MAGIC || tree >= boot->kernel_size ||
+	    !tree_size(img, boot->kernel + tree, boot->kernel + boot->kernel_size))
 		return want->kernel_only ? NULL : "no device tree behind the kernel";
-	b->tree = b->kernel + tree;
+	boot->tree = boot->kernel + tree;
 	return NULL;
 }
 

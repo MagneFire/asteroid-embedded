@@ -30,6 +30,9 @@ struct bootimg {
 #define BOOTIMG_APPENDED 2u
 #define BOOTIMG_TABLE    4u
 
+/* As bootimg_check, but only reads the first page of img, so it finds no tree. */
+const char *bootimg_check_header(const uint8_t *img, uint32_t len, const struct bootimg_want *want,
+				 struct bootimg *boot);
 /* NULL if it is one of this build's images; img must be 4-byte aligned. */
 const char *bootimg_check(const uint8_t *img, uint32_t len, const struct bootimg_want *want,
 			  struct bootimg *boot);
