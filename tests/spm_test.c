@@ -24,8 +24,8 @@ uint32_t park_info[16];
 
 static uint32_t mpm[12], clock_us;
 static int stuck_word;
-static unsigned interrupts, logs, sleeps;
-static bool has_psci;
+static unsigned interrupts, system_votes, logs, sleeps;
+static bool has_psci, sleep_cluster;
 static enum idle_level sleep_limit;
 static void (*mpm_handler)(void);
 static bool timer_attached, mpm_is_edge;
@@ -119,11 +119,17 @@ bool psci_idle_init(void)
 	return has_psci;
 }
 
-int psci_idle(uint64_t deadline, enum idle_level *limit)
+int psci_idle(uint64_t deadline, bool cluster, enum idle_level *limit)
 {
 	sleeps++;
+	sleep_cluster = cluster;
 	sleep_limit = *limit;
 	return IDLE_GDHS;
+}
+
+void rpm_system_sleep_votes(void)
+{
+	system_votes++;
 }
 
 int cpu_suspend(uint32_t flag)
@@ -190,6 +196,8 @@ static void test_no_psci(void)
 	CHECK(!cpu_idle_init() && !timer_attached && !mpm_handler);
 	cpu_idle(true);
 	CHECK(!sleeps);
+	cpu_idle_limit(IDLE_SYSTEM);
+	CHECK(!system_votes);
 }
 
 static void test_limit(void)
@@ -197,10 +205,14 @@ static void test_limit(void)
 	has_psci = true;
 	CHECK(cpu_idle_init() && timer_attached && mpm_handler && mpm_is_edge);
 	cpu_idle(true);
-	CHECK(sleeps == 1 && sleep_limit == IDLE_GDHS);
+	CHECK(sleeps == 1 && sleep_cluster && sleep_limit == IDLE_GDHS);
+	cpu_idle(false);
+	CHECK(sleeps == 2 && !sleep_cluster);
 	cpu_idle_limit(IDLE_CLUSTER);
+	CHECK(!system_votes);
+	cpu_idle_limit(IDLE_SYSTEM);
 	cpu_idle(true);
-	CHECK(sleeps == 2 && sleep_limit == IDLE_CLUSTER);
+	CHECK(system_votes == 1 && sleep_limit == IDLE_SYSTEM);
 }
 
 static void test_arm(void)

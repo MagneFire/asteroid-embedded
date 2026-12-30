@@ -1,8 +1,9 @@
 /* Idle through PSCI, the only way the SDA429W's secure world powers a
  * core down. The states, with the shortest sleep each is worth, are the
- * vendor's. All of them leave the GIC and the memory-mapped timer on, so
- * unlike a collapse through the RPM they do not need the display or the
- * other blocks at rest. */
+ * vendor's, but for the system's, which is the RPM collapse's on the other
+ * chips. All but that one leave the memory-mapped timer on, so they do not
+ * need the display or the other blocks at rest. The system's goes through
+ * the RPM, which may stop the crystal: the MPM ends it. */
 #include "asteroid.h"
 #include "soc/qcom/psci.h"
 
@@ -20,6 +21,7 @@ static const struct {
 	[IDLE_CORE] = { 0x40000003, 900 },
 	[IDLE_GDHS] = { 0x41000043, 966 },
 	[IDLE_CLUSTER] = { 0x41000053, 3116 },
+	[IDLE_SYSTEM] = { 0x42000353, 20000 },
 };
 
 static bool core_collapsed;
@@ -55,6 +57,12 @@ static uint64_t read_physical_count(void)
 	return (uint64_t)high << 32 | low;
 }
 
+static bool can_collapse_system(bool cluster)
+{
+	return cluster && core_collapsed && !(readl(MDP_GDSCR) & MDP_GDSCR_PWR_ON) &&
+	       rpm_can_collapse_system();
+}
+
 static enum idle_level select_level(enum idle_level limit, int64_t left)
 {
 	enum idle_level level = limit;
@@ -64,10 +72,12 @@ static enum idle_level select_level(enum idle_level limit, int64_t left)
 	return level;
 }
 
-int psci_idle(uint64_t deadline, enum idle_level *limit)
+int psci_idle(uint64_t deadline, bool cluster, enum idle_level *limit)
 {
 	int64_t left = (int64_t)(deadline - timer_count());
 	enum idle_level level = select_level(*limit, left);
+	if (level == IDLE_SYSTEM && !can_collapse_system(cluster))
+		level = IDLE_CLUSTER;
 	if (level == IDLE_WFI) {
 		if (left > 0)
 			wfi();
@@ -83,6 +93,8 @@ int psci_idle(uint64_t deadline, enum idle_level *limit)
 	writel((uint32_t)(wake_t >> 32), QTMR_CNTP_CVAL_HI);
 	writel(1, QTMR_CNTP_CTL);
 	dsb();
+	if (level == IDLE_SYSTEM && !mpm_arm(wake_t))
+		level = IDLE_CLUSTER;
 	uint32_t ppis = gic_cpu_save();
 	int result = cpu_suspend_psci(states[level].power_state);
 	if (!result) {

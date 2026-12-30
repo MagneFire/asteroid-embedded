@@ -1203,7 +1203,7 @@ static void idle_set(enum idle_level level)
 void cpu_idle_limit(enum idle_level level)
 {
 	idle_chosen = true;
-	idle_set(level);
+	idle_set(level > IDLE_CLUSTER ? IDLE_CLUSTER : level);
 }
 
 /* Unlike `idle cluster`, this stays at a plain wait when the watchdog

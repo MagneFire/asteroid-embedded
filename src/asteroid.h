@@ -143,7 +143,8 @@ enum idle_level {
 	IDLE_WFI,
 	IDLE_CORE,
 	IDLE_GDHS,
-	IDLE_CLUSTER
+	IDLE_CLUSTER,
+	IDLE_SYSTEM
 };
 
 void cpu_idle_limit(enum idle_level level);

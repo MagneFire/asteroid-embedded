@@ -254,7 +254,7 @@ static bool mpm_write(unsigned word, uint32_t value)
 	return !chip_is_429() || reg_wait(reg, ~0u, value, MPM_WRITE_US);
 }
 
-static bool mpm_arm(uint64_t wake_t)
+bool mpm_arm(uint64_t wake_t)
 {
 	static bool logged_failure;
 	bool taken = true;
@@ -308,7 +308,7 @@ void cpu_idle(bool cluster)
 		return;
 	}
 	if (chip_is_429()) {
-		int slept = psci_idle(deadline, &idle_limit);
+		int slept = psci_idle(deadline, cluster, &idle_limit);
 		if (slept < 0)
 			bailouts++;
 		else if (slept >= IDLE_GDHS)
@@ -352,6 +352,8 @@ void cpu_idle(bool cluster)
 
 void cpu_idle_limit(enum idle_level level)
 {
+	if (level == IDLE_SYSTEM && chip_is_429() && can_collapse)
+		rpm_system_sleep_votes();
 	idle_limit = level;
 }
 

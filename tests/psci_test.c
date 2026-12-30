@@ -1,5 +1,6 @@
 /* PSCI idle on a faked secure world and wake-up timer: which state a
- * sleep gets, when the timer ends it, and what follows a refusal. */
+ * sleep gets, when the timer and the MPM end it, and what follows a
+ * refusal. */
 #include <stdio.h>
 #include <string.h>
 
@@ -19,7 +20,8 @@ static void count_wait(void)
 #define HZ          19200000u
 #define US(us)      ((int64_t)(us) * HZ / 1000000)
 
-static const struct qcom_chip fake_chip = { .qtmr = 0x0b120000 };
+static const struct qcom_chip fake_chip = { .qtmr = 0x0b120000,
+					    .mdss_clocks = { .gdscr = 0x0184d078 } };
 const struct qcom_chip *chip = &fake_chip;
 
 static uint64_t physical_now;
@@ -32,6 +34,11 @@ static int suspend_result;
 static unsigned suspends, restores, resumes, logs;
 static uint64_t suspend_wake;
 static enum idle_level limit;
+static bool cluster, mpm_takes;
+static uint32_t gdscr;
+static bool rpm_ready;
+static unsigned arms;
+static uint64_t mpm_wake;
 
 uint32_t readl(uint32_t addr)
 {
@@ -46,6 +53,8 @@ uint32_t readl(uint32_t addr)
 	}
 	if (addr == 0x0b121000)
 		return (uint32_t)physical_now;
+	if (addr == 0x0184d078)
+		return gdscr;
 	CHECK(addr == 0x0b120040);
 	return access_bits;
 }
@@ -109,9 +118,25 @@ void timer_resume(void)
 	resumes++;
 }
 
+bool rpm_can_collapse_system(void)
+{
+	return rpm_ready;
+}
+
+/* After the timer, which ends the sleep if the MPM does not take it. */
+bool mpm_arm(uint64_t wake_t)
+{
+	CHECK(timer_ctl == 1 && !suspends);
+	CHECK(wake_t == ((uint64_t)timer_high << 32 | timer_low));
+	arms++;
+	mpm_wake = wake_t;
+	return mpm_takes;
+}
+
 int cpu_suspend_psci(uint32_t power_state)
 {
 	CHECK(timer_ctl == 1);
+	CHECK(power_state != 0x42000353 || (arms == 1 && mpm_takes));
 	suspends++;
 	suspend_state = power_state;
 	suspend_wake = (uint64_t)timer_high << 32 | timer_low;
@@ -126,7 +151,7 @@ void log_printf(const char *fmt, ...)
 
 static void reset_counts(void)
 {
-	suspends = restores = resumes = waits = logs = 0;
+	suspends = restores = resumes = waits = logs = arms = 0;
 	suspend_state = 0;
 }
 
@@ -164,7 +189,7 @@ static int idle_for(int64_t left, enum idle_level allowed)
 {
 	reset_counts();
 	limit = allowed;
-	return psci_idle(VIRTUAL_NOW + (uint64_t)left, &limit);
+	return psci_idle(VIRTUAL_NOW + (uint64_t)left, cluster, &limit);
 }
 
 static void slept_at(int64_t left, enum idle_level allowed, enum idle_level level,
@@ -181,15 +206,25 @@ static void slept_at(int64_t left, enum idle_level allowed, enum idle_level leve
 
 #define SLEPT(...) slept_at(__VA_ARGS__, __LINE__)
 
+static void allow_system(void)
+{
+	cluster = mpm_takes = rpm_ready = true;
+	/* Off, with the bit that asks for it. */
+	gdscr = 1;
+}
+
 /* Runs before any other sleep: a collapse stays done until the next boot. */
 static void test_first_collapse(void)
 {
+	allow_system();
 	/* One that an interrupt kept from happening does not count. */
 	suspend_result = 1;
 	CHECK(idle_for(HZ, IDLE_GDHS) == -EBUSY && suspend_state == 0x40000003);
 	suspend_result = 0;
 	SLEPT(US(900) - 1, IDLE_GDHS, IDLE_WFI, 0);
-	SLEPT(HZ, IDLE_GDHS, IDLE_CORE, 0x40000003);
+	SLEPT(HZ, IDLE_SYSTEM, IDLE_CORE, 0x40000003);
+	CHECK(!arms);
+	SLEPT(HZ, IDLE_SYSTEM, IDLE_SYSTEM, 0x42000353);
 	SLEPT(HZ, IDLE_GDHS, IDLE_GDHS, 0x41000043);
 }
 
@@ -213,6 +248,50 @@ static void test_states(void)
 	SLEPT(second * 86400, IDLE_CLUSTER, IDLE_CLUSTER, 0x41000053);
 	/* Past already: not even a wait. */
 	CHECK(idle_for(-1, IDLE_CLUSTER) == IDLE_WFI && !waits && !suspends);
+}
+
+static void test_system(void)
+{
+	suspend_result = 0;
+	allow_system();
+	SLEPT(HZ, IDLE_SYSTEM, IDLE_SYSTEM, 0x42000353);
+	SLEPT(US(20000), IDLE_SYSTEM, IDLE_SYSTEM, 0x42000353);
+	SLEPT(US(20000) - 1, IDLE_SYSTEM, IDLE_CLUSTER, 0x41000053);
+	CHECK(!arms);
+	/* Only when asked for. */
+	SLEPT(HZ, IDLE_CLUSTER, IDLE_CLUSTER, 0x41000053);
+	SLEPT(HZ, IDLE_GDHS, IDLE_GDHS, 0x41000043);
+	CHECK(!arms);
+
+	cluster = false;
+	SLEPT(HZ, IDLE_SYSTEM, IDLE_CLUSTER, 0x41000053);
+	SLEPT(US(3116) - 1, IDLE_SYSTEM, IDLE_GDHS, 0x41000043);
+	SLEPT(HZ, IDLE_GDHS, IDLE_GDHS, 0x41000043);
+	CHECK(!arms);
+	allow_system();
+	/* A power domain that stays on although it was asked to go off. */
+	gdscr = BIT(31) | 1;
+	SLEPT(HZ, IDLE_SYSTEM, IDLE_CLUSTER, 0x41000053);
+	CHECK(!arms);
+	allow_system();
+	rpm_ready = false;
+	SLEPT(HZ, IDLE_SYSTEM, IDLE_CLUSTER, 0x41000053);
+	CHECK(!arms);
+	allow_system();
+	mpm_takes = false;
+	SLEPT(HZ, IDLE_SYSTEM, IDLE_CLUSTER, 0x41000053);
+	CHECK(arms == 1);
+
+	allow_system();
+	physical_now = VIRTUAL_NOW + 0x500000000ull;
+	SLEPT(HZ, IDLE_SYSTEM, IDLE_SYSTEM, 0x42000353);
+	CHECK(mpm_wake == physical_now + HZ && suspend_wake == mpm_wake);
+
+	suspend_result = 1;
+	CHECK(idle_for(HZ, IDLE_SYSTEM) == -EBUSY && limit == IDLE_SYSTEM && !timer_ctl);
+	suspend_result = -2;
+	CHECK(idle_for(HZ, IDLE_SYSTEM) == -EIO && limit == IDLE_WFI && !timer_ctl);
+	suspend_result = 0;
 }
 
 /* The sleep is as long in the timer's counts as in the virtual ones. */
@@ -248,7 +327,7 @@ static void test_not_slept(void)
 		CHECK(idle_for(HZ, IDLE_CLUSTER) == -EIO);
 		CHECK(limit == IDLE_WFI && waits == 1 && logs == 1 && !timer_ctl);
 		CHECK(!restores && !resumes);
-		CHECK(psci_idle(VIRTUAL_NOW + HZ, &limit) == IDLE_WFI);
+		CHECK(psci_idle(VIRTUAL_NOW + HZ, cluster, &limit) == IDLE_WFI);
 		CHECK(suspends == 1 && waits == 2 && logs == 1);
 	}
 }
@@ -258,6 +337,7 @@ int main(void)
 	test_init();
 	test_first_collapse();
 	test_states();
+	test_system();
 	test_wake();
 	test_not_slept();
 	printf("psci_test: %s\n", failures ? "FAILED" : "ok");

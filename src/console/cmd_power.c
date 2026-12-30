@@ -42,12 +42,13 @@ static void cmd_ticks(const char *args)
 	console_say("crown ticks %s\n", on ? "on" : "off");
 }
 
-/* idle wfi|core|gdhs|cluster: the deepest idle state, for comparing them;
- * gdhs keeps the cluster from going through the RPM. With no level, the
+/* idle wfi|core|gdhs|cluster|system: the deepest idle state, for comparing
+ * them; gdhs keeps the cluster from going through the RPM, and only the
+ * SDA429W has a system state apart from the cluster's. With no level, the
  * SoC's idle status where it has one. */
 static void cmd_idle(const char *args)
 {
-	static const char *const names[] = { "wfi", "core", "gdhs", "cluster" };
+	static const char *const names[] = { "wfi", "core", "gdhs", "cluster", "system" };
 #ifdef SOC_IDLE_STATUS
 	if (!*args) {
 		cpu_idle_status(console_say);
@@ -212,7 +213,7 @@ const struct console_command power_commands[] = {
 	{ "wake", "", cmd_wake },
 	{ "awake", "on|off", cmd_awake },
 	{ "ticks", "on|off", cmd_ticks },
-	{ "idle", "wfi|core|gdhs|cluster", cmd_idle },
+	{ "idle", "wfi|core|gdhs|cluster|system", cmd_idle },
 	{ "rotate", "[0|90|180|270|auto]", cmd_rotate },
 	{ "aod", "[on|off|draw]", cmd_aod },
 	{ "cinema", "[on|off]", cmd_cinema },

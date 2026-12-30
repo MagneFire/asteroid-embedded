@@ -406,7 +406,7 @@ void cpu_idle(bool deep)
 
 void cpu_idle_limit(enum idle_level level)
 {
-	limit = level;
+	limit = level > IDLE_CLUSTER ? IDLE_CLUSTER : level;
 }
 
 void cpu_idle_stats(uint32_t *collapses, uint32_t *cluster_collapses, uint32_t *bailouts)
