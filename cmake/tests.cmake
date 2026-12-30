@@ -150,6 +150,7 @@ host_test(board SOURCES src/board/detect.c ${QCOM_BOARD_SRCS} src/sensors/m4_pro
   ARGS ${BOARD_TREES})
 host_test(gic SOC exynos3250 MMIO SOURCES src/soc/gic.c)
 host_test(psci MMIO)
+host_test(bg_proto SOURCES src/sensors/bg_proto.c)
 host_test(bleif SOURCES src/bt/bleif_proto.c src/bt/apollo3_ble_patch.c)
 host_test(bt_adv SOURCES src/bt/adv.c)
 # gatt.c, gatt_console.c and gatt_file.c are included by the tests themselves.
