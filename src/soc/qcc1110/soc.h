@@ -54,4 +54,7 @@ void timer_sleep(uint32_t duration_ms, bool (*is_busy)(void));
 void fault_handler(void);
 void soc_fail(const uint32_t *frame) __attribute__((noreturn));
 
+int spi_write_read(const uint8_t *write_buf, unsigned write_len, uint8_t *read_buf,
+		   unsigned read_len) __attribute__((warn_unused_result));
+
 #endif
