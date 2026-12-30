@@ -57,9 +57,15 @@ static uint64_t read_physical_count(void)
 	return (uint64_t)high << 32 | low;
 }
 
+static bool domain_is_on(uint32_t gdscr)
+{
+	return readl(gdscr) & MDP_GDSCR_PWR_ON;
+}
+
 static bool can_collapse_system(bool cluster)
 {
-	return cluster && core_collapsed && !(readl(MDP_GDSCR) & MDP_GDSCR_PWR_ON) &&
+	return cluster && core_collapsed && !domain_is_on(MDP_GDSCR) &&
+	       !domain_is_on(GCC_OXILI_CX) && !domain_is_on(GCC_OXILI_GX) &&
 	       rpm_can_collapse_system();
 }
 

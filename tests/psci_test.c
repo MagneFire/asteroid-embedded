@@ -20,7 +20,8 @@ static void count_wait(void)
 #define HZ          19200000u
 #define US(us)      ((int64_t)(us) * HZ / 1000000)
 
-static const struct qcom_chip fake_chip = { .qtmr = 0x0b120000,
+static const struct qcom_chip fake_chip = { .gcc = 0x01800000,
+					    .qtmr = 0x0b120000,
 					    .mdss_clocks = { .gdscr = 0x0184d078 } };
 const struct qcom_chip *chip = &fake_chip;
 
@@ -35,7 +36,7 @@ static unsigned suspends, restores, resumes, logs;
 static uint64_t suspend_wake;
 static enum idle_level limit;
 static bool cluster, mpm_takes;
-static uint32_t gdscr;
+static uint32_t gdscr, gpu_cx, gpu_gx;
 static bool rpm_ready;
 static unsigned arms;
 static uint64_t mpm_wake;
@@ -55,6 +56,10 @@ uint32_t readl(uint32_t addr)
 		return (uint32_t)physical_now;
 	if (addr == 0x0184d078)
 		return gdscr;
+	if (addr == 0x01859044)
+		return gpu_cx;
+	if (addr == 0x0185901c)
+		return gpu_gx;
 	CHECK(addr == 0x0b120040);
 	return access_bits;
 }
@@ -210,7 +215,7 @@ static void allow_system(void)
 {
 	cluster = mpm_takes = rpm_ready = true;
 	/* Off, with the bit that asks for it. */
-	gdscr = 1;
+	gdscr = gpu_cx = gpu_gx = 1;
 }
 
 /* Runs before any other sleep: a collapse stays done until the next boot. */
@@ -271,6 +276,14 @@ static void test_system(void)
 	allow_system();
 	/* A power domain that stays on although it was asked to go off. */
 	gdscr = BIT(31) | 1;
+	SLEPT(HZ, IDLE_SYSTEM, IDLE_CLUSTER, 0x41000053);
+	CHECK(!arms);
+	allow_system();
+	gpu_cx = BIT(31);
+	SLEPT(HZ, IDLE_SYSTEM, IDLE_CLUSTER, 0x41000053);
+	CHECK(!arms);
+	allow_system();
+	gpu_gx = BIT(31);
 	SLEPT(HZ, IDLE_SYSTEM, IDLE_CLUSTER, 0x41000053);
 	CHECK(!arms);
 	allow_system();

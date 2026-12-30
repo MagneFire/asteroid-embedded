@@ -32,6 +32,9 @@
 #define PSCI_CPU_SUSPEND 0x84000001
 
 #define GCC(off) (chip->gcc + (off))
+/* The power domains of the Adreno 504. */
+#define GCC_OXILI_GX GCC(0x5901c)
+#define GCC_OXILI_CX GCC(0x59044)
 
 #define IMEM_BASE           (chip->imem)
 #define IMEM_DLOAD_MAGIC    (IMEM_BASE + 0x000)
