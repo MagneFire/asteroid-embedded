@@ -144,6 +144,9 @@ tools/ble.py pull /mcu-crash-0.txt
 tools/ble.py update build/qcom/asteroid.img    # send a boot image and flash it
 ```
 
+`update` only sends the differences to the installed image when this computer
+flashed it before, or when it is given with `--base`.
+
 ## Testing & development
 
 ```sh
