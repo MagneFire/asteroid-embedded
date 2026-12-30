@@ -53,7 +53,7 @@ static void *__attribute__((noinline)) copy_long(void *d, const void *s, size_t 
 		n -= words * 4;
 	} else {
 		for (; n >= 32; n -= 32) {
-#ifdef __arm__
+#if __ARM_ARCH_ISA_THUMB == 2
 			__asm__ volatile("ldmia %1!, {r3, r4, r5, r6, r8, r9, r10, r12}\n\t"
 					 "stmia %0!, {r3, r4, r5, r6, r8, r9, r10, r12}"
 					 : "+r"(dp), "+r"(sp)
@@ -109,7 +109,7 @@ void *memset(void *d, int c, size_t n)
 			*dp++ = (uint8_t)c;
 		uint32_t v = (uint8_t)c * 0x01010101u, *w = (uint32_t *)dp;
 		for (; n >= 32; n -= 32) {
-#ifdef __arm__
+#if __ARM_ARCH_ISA_THUMB == 2
 			__asm__ volatile(
 				"mov r3, %1\n\tmov r4, %1\n\tmov r5, %1\n\tmov r6, %1\n\t"
 				"stmia %0!, {r3, r4, r5, r6}\n\tstmia %0!, {r3, r4, r5, r6}"
