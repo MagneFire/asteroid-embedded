@@ -10,8 +10,9 @@
 
 const struct touch_driver touch_tma525, touch_raydium;
 const struct motor_driver motor_aw8624, motor_pm660_erm;
-const struct hub_driver hub_snshub;
-const struct light_driver light_snshub;
+const struct hub_driver hub_snshub, hub_bg;
+const struct light_driver light_snshub, light_bg;
+const struct crown_driver crown_bg;
 const struct bt_driver bt_qca;
 
 static const struct pm660_policy oppo = {

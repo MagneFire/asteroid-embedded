@@ -23,7 +23,7 @@
 const struct touch_driver touch_rmi4, touch_it7260, touch_mxt, touch_fts, touch_hx852x,
 	touch_tma525, touch_raydium;
 const struct hub_driver hub_stm32, hub_em7184, hub_m4, hub_nanohub, hub_lis3dsh, hub_lsm6ds3,
-	hub_mpu6515, hub_icm40604, hub_xpro, hub_snshub;
+	hub_mpu6515, hub_icm40604, hub_xpro, hub_snshub, hub_bg;
 const struct motor_driver motor_drv2605, motor_pm8226, motor_gp_pwm, motor_aw8624, motor_pm660_erm;
 const struct backlight_driver backlight_lm3535, backlight_lm3530, backlight_lm36272;
 const struct lux_curve lm3535_aod_curve;
@@ -32,9 +32,9 @@ const struct battery_driver battery_pmic, battery_pmic_gauge, battery_max17050,
 	battery_pmic_max17050, battery_smb231, battery_fan54511, battery_mp2661, battery_pm660;
 const struct gauge_driver gauge_stc3117, gauge_bq27421, gauge_max17050;
 const struct hands_driver hands_sop716;
-const struct crown_driver crown_paj9124, crown_pat9126;
+const struct crown_driver crown_paj9124, crown_pat9126, crown_bg;
 const struct light_driver light_tsl2584, light_nanohub, light_al3320, light_xpro, light_ltr308,
-	light_snshub;
+	light_snshub, light_bg;
 const struct wear_driver wear_pah8011;
 
 const struct qcom_chip chip_8026, chip_8009, chip_429;
@@ -696,7 +696,9 @@ int main(int argc, char **argv)
 	      !board_hoki.keys[1].gpio && board_hoki.resin_key && board_hoki.pmic_mpm == 62);
 	CHECK(!memcmp(board_hoki.usb_phy_init, (const uint8_t[4]){ 0x73, 0x3f, 0x7f }, 4));
 	CHECK(board_hoki.motor == &motor_pm660_erm && board_hoki.motor_pins.vib_mv == 3200);
-	CHECK(!board_hoki.hub && !board_hoki.light);
+	CHECK(board_hoki.hub == &hub_bg && board_hoki.light == &light_bg &&
+	      board_hoki.crown == &crown_bg && board_hoki.hub_pins.irq == 43 &&
+	      board_hoki.hub_pins.mpm == 22 && !board_hoki.heart_rate);
 	CHECK(board_hoki.bt.driver == &bt_qca && !board_hoki.bt.wcnss && board_hoki.bt.uart == 6 &&
 	      board_hoki.bt.gpio == 20 && board_hoki.bt.func == 2 && board_hoki.bt.reg_on == 47 &&
 	      board_hoki.bt.core_on == 57 && board_hoki.bt.mpm == 13);

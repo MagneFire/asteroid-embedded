@@ -105,4 +105,8 @@ const struct board board_hoki = {
 	.motor_pins = { .vib_mv = 3200 },
 	.battery_driver = &battery_pm660,
 	.gauge = { .pm660_cell = &cell },
+	.hub = &hub_bg,
+	.hub_pins = { .irq = 43, .mpm = 22 },
+	.light = &light_bg,
+	.crown = &crown_bg,
 };
