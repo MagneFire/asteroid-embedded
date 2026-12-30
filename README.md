@@ -69,7 +69,7 @@ The UI in `ui/` is a `no_std` Slint crate built as a static library using
 Corrosion and linked into the firmware.
 Layout sizes are relative to the screen dimensions so the same build works on
 different display sizes.
-`qcom` uses the Adreno A3xx driver, `omap3` (`minnow`) uses the PowerVR SGX
+`qcom` uses the Adreno A3xx/A5xx driver, `omap3` (`minnow`) uses the PowerVR SGX
 driver, and `bcm23550` (`tetra`), `exynos3250` (`rinato`), and `apollo3`
 (`beluga-mcu`) use CPU rendering.
 
