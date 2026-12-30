@@ -7,7 +7,7 @@ Checks: >
 WarningsAsErrors: '*'
 HeaderFilterRegex: '/(src|tests)/.*\.h$'
 ExcludeHeaderFilterRegex: '/third_party/'
-RemovedArgs: [-Werror]
+RemovedArgs: [-Werror, -fno-tree-loop-distribute-patterns]
 CheckOptions:
   # Numeric types are ignored, so this only checks bool, enums, pointers and structs.
   bugprone-easily-swappable-parameters.IgnoredParameterTypeSuffixes: "char;short;int;unsigned;long;int8_t;int16_t;int32_t;int64_t;size_t;uintptr_t;float;double;uint32_t *;device_state"
