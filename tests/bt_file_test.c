@@ -56,6 +56,16 @@ const char *update_read_base(uint8_t *base, uint32_t size, uint32_t crc)
 	return crc32(0, base, size) == crc ? NULL : "the partition holds another image";
 }
 
+static const char *no_installed;
+
+const char *update_read_installed(uint32_t max, uint32_t *size, uint32_t *crc)
+{
+	CHECK(max == STAGE_SIZE / 2);
+	*size = no_installed ? 0 : sizeof installed;
+	*crc = no_installed ? 0 : crc32(0, installed, sizeof installed);
+	return no_installed;
+}
+
 uint32_t rtc_read(void)
 {
 	return 1234;
@@ -563,6 +573,28 @@ static void test_delta(void)
 	bt_file_disconnected();
 }
 
+static void test_base(void)
+{
+	open_link();
+	CHECK(ask_open("/f", 1000, crc32(0, image, 1000)).status == FILE_OK);
+	send_range(0, 500);
+	struct answer answer = ask_op(FILE_BASE);
+	CHECK(answer.status == FILE_OK && answer.value == sizeof installed &&
+	      answer.extra == crc32(0, installed, sizeof installed));
+	no_installed = "not an Android boot image";
+	answer = ask_op(FILE_BASE);
+	CHECK(answer.status == FILE_E_BASE && !answer.value && !answer.extra);
+	no_installed = NULL;
+
+	send_range(500, 1000);
+	bt_file_poll();
+	while (next_answer(&answer))
+		CHECK(answer.code == FILE_PROGRESS && answer.status == FILE_OK);
+	CHECK(ask_op(FILE_FINISH).status == FILE_OK);
+	adb_fs_rm("/f");
+	bt_file_disconnected();
+}
+
 static void test_replaced(void)
 {
 	static const uint8_t other[100] = { 1, 2, 3 };
@@ -675,6 +707,7 @@ int main(void)
 	test_resume();
 	test_gzip();
 	test_delta();
+	test_base();
 	test_replaced();
 	test_download();
 	if (stub_failures)

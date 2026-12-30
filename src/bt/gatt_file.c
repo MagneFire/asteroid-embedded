@@ -10,6 +10,7 @@
  *   FILE_FINISH                                  size
  *   FILE_ABORT
  *   FILE_READ offset32 name                      size, CRC-32
+ *   FILE_BASE                                    size, CRC-32
  *
  * e002 carries the file in pieces of a 32-bit offset and the data. Pieces
  * can get lost: FILE_PROGRESS notifies the offset reached every ACK_SIZE
@@ -20,7 +21,7 @@
  * both have to fit.
  *
  * The delta is raw deflate data, see lib/delta.h. Its base is the start of
- * the partition that updates go to. */
+ * the partition that updates go to, FILE_BASE tells which image is there. */
 #include <string.h>
 #include "asteroid.h"
 #include "lib/bytes.h"
@@ -47,7 +48,8 @@ enum file_op {
 	FILE_READ,
 	FILE_PROGRESS,
 	FILE_OPEN_GZIP,
-	FILE_OPEN_DELTA
+	FILE_OPEN_DELTA,
+	FILE_BASE
 };
 
 enum file_status {
@@ -273,6 +275,14 @@ static enum file_status read_base(const struct open_request *wanted)
 	return FILE_OK;
 }
 
+static enum file_status find_base(uint32_t *size, uint32_t *crc)
+{
+	const char *why = update_read_installed(BASE_ROOM, size, crc);
+	if (why)
+		log_printf("bt: no installed image: %s\n", why);
+	return why ? FILE_E_BASE : FILE_OK;
+}
+
 static bool apply_delta(void)
 {
 	const struct open_request *opened = &upload.request;
@@ -291,6 +301,11 @@ static bool apply_delta(void)
 }
 #else
 static enum file_status read_base(const struct open_request *wanted)
+{
+	return FILE_E_BASE;
+}
+
+static enum file_status find_base(uint32_t *size, uint32_t *crc)
 {
 	return FILE_E_BASE;
 }
@@ -439,6 +454,8 @@ static void handle_request(void)
 			wdt_feed();
 			extra = crc32(0, download.file->data, download.size);
 		}
+	} else if (code == FILE_BASE) {
+		status = find_base(&value, &extra);
 	}
 	put_reply(reply, code, status, value, extra);
 	request_len = 0;
