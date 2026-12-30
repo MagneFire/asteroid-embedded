@@ -251,7 +251,7 @@ add_custom_command(OUTPUT update-kernel.bin
   VERBATIM)
 foreach(image update update-other)
   if(image STREQUAL update)
-    set(trees catfish.dtb smelt.dtb)
+    set(trees catfish.dtb smelt.dtb minnow.dtb)
   else()
     set(trees catfish.dtb)
   endif()

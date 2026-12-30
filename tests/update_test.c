@@ -175,14 +175,19 @@ int emmc_host_rest(bool on)
 	return 0;
 }
 
+static void entry_in(uint32_t sector, unsigned i, uint8_t type, uint32_t first, uint32_t count)
+{
+	uint8_t *table = disk + sector * 512, *fields = table + 446 + 16 * i;
+	fields[4] = type;
+	put32(fields + 8, first);
+	put32(fields + 12, count);
+	table[510] = 0x55;
+	table[511] = 0xaa;
+}
+
 static void entry(unsigned i, uint32_t first, uint32_t count)
 {
-	uint8_t *e = disk + 446 + 16 * i;
-	e[4] = 0x83;
-	put32(e + 8, first);
-	put32(e + 12, count);
-	disk[510] = 0x55;
-	disk[511] = 0xaa;
+	entry_in(0, i, 0x83, first, count);
 }
 
 static void card_up(void)
@@ -685,10 +690,70 @@ static void test_rinato(const uint8_t *with_tree, uint32_t with_tree_len)
 	free(was);
 }
 
+/* minnow's boot is the fifth partition inside the extended one. */
+static void test_minnow(const uint8_t *img, uint32_t len, const uint8_t *other, uint32_t other_len)
+{
+	static const char *const minnow_names[] = { "",    "mbm",   "",     "ebr",  "cdt",
+						    "pds", "utags", "logo", "boot", "recovery" };
+	static const struct board minnow = { .name = "minnow",
+					     .compatible = "mot,omap3-minnow",
+					     .part_names = minnow_names,
+					     .part_count = ARRAY_SIZE(minnow_names) };
+	static const uint32_t part[][2] = {
+		{ 4096, 256 }, { 4352, 256 },         { 4608, 256 },
+		{ 4864, 256 }, { 5120, BOOT_BLOCKS }, { 6144, 1024 },
+	};
+	const uint32_t extended = 3072, boot_first = part[4][0];
+	struct update_info info;
+	const char *why;
+	uint8_t *old = malloc(len), *was = malloc(sizeof disk);
+	for (uint32_t i = 0; i < sizeof disk; i++)
+		disk[i] = (uint8_t)(i * 11 + (i >> 9));
+	memset(disk, 0, 512);
+	entry(0, 256, 256);
+	entry(1, 1024, 1024);
+	entry(2, 2048, 1024);
+	entry_in(0, 3, 0x05, extended, SECTORS - extended);
+	for (unsigned i = 0; i < ARRAY_SIZE(part); i++) {
+		uint32_t link = extended + i;
+		memset(disk + link * 512, 0, 512);
+		entry_in(link, 0, 0x83, part[i][0] - link, part[i][1]);
+		if (i + 1 < ARRAY_SIZE(part))
+			entry_in(link, 1, 0x05, i + 1, 1);
+	}
+	memcpy(was, disk, sizeof disk);
+	board = &minnow;
+	target_first = boot_first;
+	writes = stray_writes = 0;
+	card_up();
+
+	why = update_check(other, other_len, &info);
+	CHECK(why && !strcmp(why, "no device tree for this watch"));
+	CHECK(!update_check(img, len, &info));
+	CHECK(!strcmp(info.partition, "boot") && info.first == boot_first &&
+	      info.part_blocks == BOOT_BLOCKS && info.blocks == len / 512);
+
+	/* A chain that ends before boot. */
+	uint8_t *signature = disk + (extended + 4) * 512 + 510;
+	*signature = 0;
+	CHECK(!emmc_init(true));
+	CHECK(update_flash(img, len, info.token, old, &why) == UPDATE_REFUSED &&
+	      !strcmp(why, "no partition table"));
+	*signature = 0x55;
+	card_up();
+	CHECK(!writes);
+
+	CHECK(update_flash(img, len, crc32(0, img, len), old, &why) == UPDATE_DONE);
+	memcpy(was + boot_first * 512, img, len);
+	CHECK(writes && !stray_writes && !memcmp(disk, was, sizeof disk));
+	free(old);
+	free(was);
+}
+
 int main(int argc, char **argv)
 {
 	if (argc < 3) {
-		printf("usage: update_test <image> <image without smelt's tree>\n");
+		printf("usage: update_test <image> <image without smelt's and minnow's trees>\n");
 		return 1;
 	}
 	uint32_t len, other_len;
@@ -702,6 +767,7 @@ int main(int argc, char **argv)
 	test_update(img, len, other, other_len);
 	test_cut_off(img, len, other, other_len);
 	test_rinato(img, len);
+	test_minnow(img, len, other, other_len);
 	free(img);
 	free(other);
 	if (failures)

@@ -29,6 +29,7 @@ static const struct target {
 	const char *blocked;
 } targets[] = {
 	{ "smelt", "boot", BOOTIMG_APPENDED, NULL },
+	{ "minnow", "boot", BOOTIMG_APPENDED, NULL },
 	/* A wrong image in tetra's boot partition takes its fastboot away. */
 	{ "tetra", "boot", BOOTIMG_FIRST, "tetra has not started from its boot partition yet" },
 	/* rinato's boot partition holds U-Boot. */
