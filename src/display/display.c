@@ -399,6 +399,8 @@ uint32_t *display_get_backbuffer(void)
 #define GDSC_SW_COLLAPSE BIT(0)
 
 static bool resting, panel_asleep;
+/* Its supply did not come on: the panel is left alone until a flip has started it again. */
+static bool panel_unpowered;
 static uint8_t backlight_level = 255, backlight_code, panel_level = 255;
 
 /* The registers the MDSS power domain loses when it collapses, in the
@@ -700,8 +702,10 @@ static void flip(bool clean)
 	if (clean)
 		dcache_clean_range(buf, fb.stride * fb.height * 4);
 	pp_wait();
-	if (te_misses >= TE_MISSES_MAX)
+	if (te_misses >= TE_MISSES_MAX || panel_unpowered)
 		restart_panel();
+	if (panel_unpowered)
+		return;
 	if (chip->mdp3) {
 		mdp3_kick(buf);
 		kicked = true;
@@ -745,12 +749,12 @@ void display_set_brightness(uint8_t level)
 	if (board->backlight) {
 		backlight_level = level;
 		backlight_code = 0;
-		if (!panel_asleep)
+		if (display_is_showing())
 			board->backlight->set(level);
 		return;
 	}
 	panel_level = level;
-	if (panel_asleep && board->panel.power)
+	if ((panel_asleep && board->panel.power) || panel_unpowered)
 		return;
 	display_active();
 	pp_wait();
@@ -766,7 +770,7 @@ void display_set_backlight_code(uint8_t code)
 	if (!board->backlight || !board->backlight->set_code)
 		return;
 	backlight_code = code;
-	if (!panel_asleep)
+	if (display_is_showing())
 		board->backlight->set_code(code);
 }
 
@@ -797,11 +801,11 @@ static void bias(bool on)
 		board->backlight->bias(on);
 }
 
-static void panel_power(bool on)
+static bool panel_lines(bool enabled)
 {
-	if (board->panel.power) {
-		board->panel.power(on);
-	} else if (!on) {
+	if (board->panel.power)
+		return board->panel.power(enabled);
+	if (!enabled) {
 		delay_ms(PANEL_SLEEP_MS);
 		bias(false);
 		gpio_set(board->panel.reset_gpio, 0);
@@ -810,8 +814,13 @@ static void panel_power(bool on)
 		if (board->panel.io_ldo)
 			regulator_disable(board->panel.io_ldo);
 	} else {
-		if (board->panel.io_ldo)
-			regulator_enable(board->panel.io_ldo, board->panel.io_uv);
+		if (board->panel.io_ldo &&
+		    regulator_enable(board->panel.io_ldo, board->panel.io_uv)) {
+			log_printf("display: l%u on not acknowledged\n", board->panel.io_ldo);
+			/* With neither vote answered it may well be on. */
+			if (!regulator_disable(board->panel.io_ldo))
+				return false;
+		}
 		delay_ms(1);
 		gpio_set(board->panel.bias_gpio, 1);
 		bias(true);
@@ -823,7 +832,13 @@ static void panel_power(bool on)
 		gpio_set(board->panel.reset_gpio, 1);
 		delay_ms(PANEL_RESET_MS);
 	}
-	if (!on)
+	return true;
+}
+
+static void panel_power(bool enabled)
+{
+	panel_unpowered = !panel_lines(enabled);
+	if (!enabled || panel_unpowered)
 		return;
 	dsi_low_power(true);
 	dcs_sequence(board->panel.power_on_steps, board->panel.on_n);
@@ -858,7 +873,8 @@ void display_sleep(void)
 	backlight_code = 0;
 	display_active();
 	pp_wait();
-	sleep_in();
+	if (!panel_unpowered)
+		sleep_in();
 	if (panel_switched())
 		panel_power(false);
 	panel_asleep = true;
@@ -886,6 +902,8 @@ void display_wake_hidden(void)
 
 void display_show(void)
 {
+	if (panel_unpowered)
+		return;
 	display_active();
 	pp_wait();
 	lp_commands(true);
@@ -905,7 +923,7 @@ void display_wake(void)
 
 bool display_is_showing(void)
 {
-	return !panel_asleep;
+	return !panel_asleep && !panel_unpowered;
 }
 
 void display_release(void)
@@ -935,10 +953,11 @@ bool display_is_released(void)
 
 static void restart_panel(void)
 {
-	if (!board->panel.te_check || !main_panel() || panel_asleep ||
+	if (!(board->panel.te_check || panel_unpowered) || !main_panel() || panel_asleep ||
 	    time_ms() - restart_t < restart_gap)
 		return;
-	log_printf("display: no TE for %u frames, restarting the panel\n", te_misses);
+	if (!panel_unpowered)
+		log_printf("display: no TE for %u frames, restarting the panel\n", te_misses);
 	te_misses = 0;
 	restart_t = time_ms();
 	restart_gap = !restart_gap                         ? RESTART_GAP_MS :
@@ -946,9 +965,13 @@ static void restart_panel(void)
 							     restart_gap * 2;
 	if (board->backlight)
 		board->backlight->set(0);
-	sleep_in();
-	panel_power(false);
+	if (!panel_unpowered) {
+		sleep_in();
+		panel_power(false);
+	}
 	panel_power(true);
+	if (panel_unpowered)
+		return;
 	if (idle_on) {
 		lp_commands(true);
 		dcs_sequence(board->panel.idle_on, board->panel.idle_on_n);
@@ -964,6 +987,9 @@ void display_set_idle(bool enabled)
 {
 	if (!main_panel())
 		return;
+	idle_on = enabled;
+	if (panel_unpowered)
+		return;
 	display_active();
 	pp_wait();
 	lp_commands(true);
@@ -972,5 +998,4 @@ void display_set_idle(bool enabled)
 	else
 		dcs_sequence(board->panel.idle_off, board->panel.idle_off_n);
 	lp_commands(false);
-	idle_on = enabled;
 }

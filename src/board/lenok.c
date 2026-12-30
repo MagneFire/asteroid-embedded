@@ -68,9 +68,9 @@ static uint32_t vdd_off_t;
 
 /* As the vendor's panel driver: gpio 108 switches the panel's own
  * supply. The VDD discharge wait is taken before the next power on. */
-static void panel_power(bool on)
+static bool panel_power(bool enabled)
 {
-	if (!on) {
+	if (!enabled) {
 		delay_ms(SLEEP_IN_MS);
 		gpio_set(PANEL_ENABLE, 0);
 		delay_ms(OFF_RESET_MS);
@@ -78,16 +78,24 @@ static void panel_power(bool on)
 		delay_ms(OFF_RESET_MS);
 		regulator_disable(PANEL_VDD);
 		vdd_off_t = time_ms();
-		return;
+		return true;
 	}
 	uint32_t gone = time_ms() - vdd_off_t;
 	if (gone < VDD_OFF_MS)
 		delay_ms(VDD_OFF_MS - gone);
 	delay_ms(VDD_ON_MS);
-	regulator_enable(PANEL_VDD, PANEL_VDD_UV);
+	if (regulator_enable(PANEL_VDD, PANEL_VDD_UV)) {
+		log_printf("display: l%u on not acknowledged\n", PANEL_VDD);
+		/* With neither vote answered it may well be on. */
+		if (!regulator_disable(PANEL_VDD)) {
+			vdd_off_t = time_ms();
+			return false;
+		}
+	}
 	gpio_set(PANEL_ENABLE, 1);
 	gpio_set(PANEL_RESET, 1);
 	delay_ms(RESET_MS);
+	return true;
 }
 
 /* On BLSP1 QUP2, where the ADSP ran them: the MPU-6515 comes out of
