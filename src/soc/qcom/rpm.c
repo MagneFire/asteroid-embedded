@@ -43,8 +43,8 @@ struct port {
 
 static volatile struct port *port;
 static volatile uint32_t *tx_fifo, *rx_fifo;
-static uint32_t fifo_size, msg_id;
-static bool ready, rejected;
+static uint32_t fifo_size, msg_id, answered_id;
+static bool ready, rejected, system_votes_held;
 
 /* An entry's base_ext names an auxiliary region (the RPM's message RAM
  * for the RPM edge), by its physical address; otherwise the offset is
@@ -191,10 +191,10 @@ static uint32_t rx_avail(void)
 	return w >= r ? w - r : fifo_size - r + w;
 }
 
-static int request(uint32_t set, uint32_t type, uint32_t id, const uint32_t *kvp, unsigned nkvp)
+static int send_request(uint32_t set, uint32_t type, uint32_t resource, const uint32_t *kvp,
+			unsigned nkvp)
 {
-	bool rail = type == RPM_LDOA || type == RPM_SMPA || type == RPM_VSA;
-	if (!ready || (rail && !(pmic_is_known() && chip_can_vote_rail(type, id))))
+	if (!ready)
 		return -ENODEV;
 	uint32_t pkt[5 + 7 + 3 * 4];
 	unsigned n = 0;
@@ -209,7 +209,7 @@ static int request(uint32_t set, uint32_t type, uint32_t id, const uint32_t *kvp
 	pkt[n++] = ++msg_id;
 	pkt[n++] = set;
 	pkt[n++] = type;
-	pkt[n++] = id;
+	pkt[n++] = resource;
 	pkt[n++] = data_len;
 	for (unsigned i = 0; i < nkvp * 3; i++)
 		pkt[n++] = kvp[i];
@@ -243,7 +243,19 @@ static int request(uint32_t set, uint32_t type, uint32_t id, const uint32_t *kvp
 	if (resp[0] != RPM_REQ || resp[2] != RPM_MSG_ID || resp[4] != msg_id)
 		log_printf("rpm: msg %lu -> %lu bytes: %08lx %08lx %08lx %08lx %08lx\n", msg_id,
 			   hdr[0], resp[0], resp[1], resp[2], resp[3], resp[4]);
-	return resp[0] == RPM_REQ ? 0 : -EIO;
+	if (resp[0] != RPM_REQ)
+		return -EIO;
+	answered_id = resp[4];
+	return 0;
+}
+
+static int request(uint32_t set, uint32_t type, uint32_t resource, const uint32_t *kvp,
+		   unsigned nkvp)
+{
+	bool rail = type == RPM_LDOA || type == RPM_SMPA || type == RPM_VSA;
+	if (rail && !(pmic_is_known() && chip_can_vote_rail(type, resource)))
+		return -ENODEV;
+	return send_request(set, type, resource, kvp, nkvp);
 }
 
 static int require_accepted(int ret)
@@ -402,6 +414,46 @@ static void rail_votes(void)
 		    request(RPM_SET_SLEEP, rails[i][0], rails[i][1], off, 1))
 			log_printf("rpm: rail corner vote %u not acknowledged\n", i);
 	}
+}
+
+/* The SDA429W's logic (CX) and memory (MX) rails take a level. This is the
+ * only way past chip_can_vote_rail, as the rail after them feeds the cores. */
+#define RPM_KEY_LEVEL 0x6c766c76u
+#define SMPS_CX       1
+#define SMPS_MX       2
+
+enum rail_level {
+	LEVEL_RETENTION = 16,
+	LEVEL_TURBO = 384
+};
+
+static int level_vote(uint32_t set, uint32_t smps, enum rail_level level)
+{
+	if (!chip_is_429() || !pmic_is_pm660() || (smps != SMPS_CX && smps != SMPS_MX))
+		return -ENODEV;
+	uint32_t kvp[3] = { RPM_KEY_LEVEL, 4, level };
+	return require_accepted(send_request(set, RPM_SMPA, smps, kvp, 1));
+}
+
+void rpm_system_sleep_votes(void)
+{
+	if (system_votes_held)
+		return;
+	/* Without the active votes the rails would stay at retention after a
+	 * wake. The memory may never be below the logic. */
+	if (level_vote(RPM_SET_ACTIVE, SMPS_MX, LEVEL_TURBO) ||
+	    level_vote(RPM_SET_ACTIVE, SMPS_CX, LEVEL_TURBO) ||
+	    level_vote(RPM_SET_SLEEP, SMPS_CX, LEVEL_RETENTION) ||
+	    level_vote(RPM_SET_SLEEP, SMPS_MX, LEVEL_RETENTION)) {
+		log_printf("rpm: rail level votes not acknowledged, no system collapse\n");
+		return;
+	}
+	system_votes_held = true;
+}
+
+bool rpm_can_collapse_system(void)
+{
+	return system_votes_held && answered_id == msg_id;
 }
 
 void rpm_sleep_votes(void)

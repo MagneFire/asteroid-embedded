@@ -1,5 +1,5 @@
 /* The votes sent to a faked RPM: what each chip asks for, in which set and
- * order, and what a refusal leaves behind. */
+ * order, and that no request gets to the rail that feeds the cores. */
 #include <stdio.h>
 #include <string.h>
 #include "soc/qcom/rpm.c"
@@ -21,7 +21,7 @@ static uint32_t taken_index;
 static struct vote votes[64];
 static unsigned vote_count;
 static uint32_t clock_ms;
-static bool known_pmic, is_pm660;
+static bool known_pmic, is_pm660, silent;
 /* The vote that gets an error, counted from 1. */
 static unsigned refused_vote;
 static unsigned logs;
@@ -79,7 +79,8 @@ void writel(uint32_t value, uint32_t addr)
 	/* The last key is the one that tells the requests apart. */
 	votes[vote_count++] = (struct vote){ packet[8], packet[9], packet[10], packet[words - 3],
 					     packet[words - 1] };
-	answer(packet[7], vote_count != refused_vote);
+	if (!silent)
+		answer(packet[7], vote_count != refused_vote);
 }
 
 uint32_t readl(uint32_t addr)
@@ -119,9 +120,10 @@ static void start(const struct qcom_chip *new_chip, bool pm660)
 	chip = new_chip;
 	is_pm660 = pm660;
 	known_pmic = ready = true;
+	silent = system_votes_held = false;
 	refused_vote = 0;
 	vote_count = logs = 0;
-	msg_id = 0;
+	msg_id = answered_id = 0;
 	memset(&fake_port, 0, sizeof fake_port);
 	taken_index = 0;
 	port = &fake_port;
@@ -186,6 +188,7 @@ static void test_sleep_votes(void)
 	start(&chip_429, true);
 	rpm_sleep_votes();
 	VOTED(sda429w);
+	CHECK(!rpm_can_collapse_system());
 }
 
 /* A refused vote is logged, and the ones after it are still sent. */
@@ -203,22 +206,84 @@ static void test_refused_sleep_votes(void)
 	}
 }
 
-/* The next answer is read from its start, past the error's text. */
-static void test_rejection(void)
+static void test_system_votes(void)
 {
+	static const struct vote expected[] = {
+		{ RPM_SET_ACTIVE, RPM_SMPA, 2, 0x6c766c76, 384 },
+		{ RPM_SET_ACTIVE, RPM_SMPA, 1, 0x6c766c76, 384 },
+		{ RPM_SET_SLEEP, RPM_SMPA, 1, 0x6c766c76, 16 },
+		{ RPM_SET_SLEEP, RPM_SMPA, 2, 0x6c766c76, 16 },
+	};
+	start(&chip_429, true);
+	rpm_system_sleep_votes();
+	VOTED(expected);
+	CHECK(rpm_can_collapse_system());
+	rpm_system_sleep_votes();
+	CHECK(vote_count == ARRAY_SIZE(expected));
+
+	/* No retention without both active votes, and another try later. */
+	for (unsigned refused = 1; refused <= ARRAY_SIZE(expected); refused++) {
+		start(&chip_429, true);
+		refused_vote = refused;
+		rpm_system_sleep_votes();
+		check_votes(expected, refused, __LINE__);
+		CHECK(!rpm_can_collapse_system());
+		refused_vote = 0;
+		rpm_system_sleep_votes();
+		CHECK(vote_count == refused + ARRAY_SIZE(expected) && rpm_can_collapse_system());
+	}
+}
+
+static void test_other_rails(void)
+{
+	start(&chip_429, true);
+	for (uint32_t rail = 0; rail < 32; rail++) {
+		bool accepted = rail == 1 || rail == 2;
+		vote_count = 0;
+		CHECK(level_vote(RPM_SET_ACTIVE, rail, LEVEL_TURBO) == (accepted ? 0 : -ENODEV));
+		CHECK(level_vote(RPM_SET_SLEEP, rail, LEVEL_RETENTION) == (accepted ? 0 : -ENODEV));
+		CHECK(vote_count == (accepted ? 2 : 0));
+	}
+	/* The other ways to a rail stay closed to the three. */
+	vote_count = 0;
+	for (uint32_t rail = 1; rail <= 3; rail++) {
+		uint32_t level[3] = { RPM_KEY_LEVEL, 4, LEVEL_TURBO };
+		CHECK(rpm_request(RPM_SMPA, rail, level, 1) == -ENODEV);
+		CHECK(rpm_regulator_voltage(RPM_SMPA, rail, 800000) == -ENODEV);
+		CHECK(rpm_smps_enable(rail, 800000, 10) == -ENODEV);
+		CHECK(rpm_smps_disable(rail) == -ENODEV);
+	}
+	CHECK(!vote_count);
+
+	/* On the APQ8009W's PM660, S1 feeds the cores. */
+	start(&chip_8009, true);
+	rpm_system_sleep_votes();
+	CHECK(!vote_count && !rpm_can_collapse_system());
 	start(&chip_8026, false);
-	refused_vote = 1;
-	uint32_t khz[3] = { RPM_KEY_KHZ, 4, 100 };
-	CHECK(!request(RPM_SET_SLEEP, CLK1, 0, khz, 1) && rejected);
-	CHECK(!rx_avail());
-	CHECK(!request(RPM_SET_SLEEP, CLK1, 0, khz, 1) && !rejected);
+	rpm_system_sleep_votes();
+	CHECK(!vote_count && !rpm_can_collapse_system());
+	start(&chip_429, false);
+	rpm_system_sleep_votes();
+	CHECK(!vote_count && !rpm_can_collapse_system());
+}
+
+/* A request the RPM has not answered yet. */
+static void test_pending(void)
+{
+	start(&chip_429, true);
+	rpm_system_sleep_votes();
+	silent = true;
+	CHECK(rpm_smps_disable(5) == -ETIMEDOUT);
+	CHECK(!rpm_can_collapse_system());
 }
 
 int main(void)
 {
 	test_sleep_votes();
 	test_refused_sleep_votes();
-	test_rejection();
+	test_system_votes();
+	test_other_rails();
+	test_pending();
 	printf("rpm_test: %s\n", failures ? "FAILED" : "ok");
 	return failures != 0;
 }

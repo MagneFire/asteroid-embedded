@@ -289,6 +289,11 @@ int rpm_smps_enable(uint32_t smps, uint32_t voltage_uv, uint32_t load_ma)
 	__attribute__((warn_unused_result));
 int rpm_smps_disable(uint32_t smps) __attribute__((warn_unused_result));
 void rpm_sleep_votes(void);
+/* The SDA429W's rails at retention while the whole system sleeps, and at
+ * their turbo level from now on while it is awake. */
+void rpm_system_sleep_votes(void);
+/* Those votes are in force, and no request is without its answer. */
+bool rpm_can_collapse_system(void);
 void rpm_unused_rails_off(void);
 void rpm_bus_votes(void);
 void dload_clear(void);
