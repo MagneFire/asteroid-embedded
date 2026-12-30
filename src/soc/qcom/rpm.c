@@ -19,6 +19,7 @@
 #define SS_OPENED              2
 #define RPM_REQ                0x00716572u
 #define RPM_MSG_ID             0x2367736du
+#define RPM_ACK_LEN            12 /* the message id alone, no error text after it */
 #define RPM_SET_ACTIVE         0
 #define RPM_SET_SLEEP          1
 
@@ -43,7 +44,7 @@ struct port {
 static volatile struct port *port;
 static volatile uint32_t *tx_fifo, *rx_fifo;
 static uint32_t fifo_size, msg_id;
-static bool ready;
+static bool ready, rejected;
 
 /* An entry's base_ext names an auxiliary region (the RPM's message RAM
  * for the RPM edge), by its physical address; otherwise the offset is
@@ -232,6 +233,10 @@ static int request(uint32_t set, uint32_t type, uint32_t id, const uint32_t *kvp
 	if (words > 8)
 		words = 8;
 	fifo_read(resp, words);
+	/* An error's text can be longer, and the next answer comes after it. */
+	for (uint32_t skipped; words < hdr[0] / 4 && rx_avail(); words++)
+		fifo_read(&skipped, 1);
+	rejected = resp[1] != RPM_ACK_LEN;
 	port->remote.data_written = 0;
 	port->local.data_read = 1;
 	notify();
@@ -239,6 +244,11 @@ static int request(uint32_t set, uint32_t type, uint32_t id, const uint32_t *kvp
 		log_printf("rpm: msg %lu -> %lu bytes: %08lx %08lx %08lx %08lx %08lx\n", msg_id,
 			   hdr[0], resp[0], resp[1], resp[2], resp[3], resp[4]);
 	return resp[0] == RPM_REQ ? 0 : -EIO;
+}
+
+static int require_accepted(int ret)
+{
+	return ret ? ret : rejected ? -EIO : 0;
 }
 
 int rpm_request(uint32_t type, uint32_t id, const uint32_t *kvp, unsigned nkvp)
@@ -408,9 +418,10 @@ void rpm_sleep_votes(void)
 	};
 
 	uint32_t on[3] = { RPM_KEY_ENABLE, 4, 1 }, off[3] = { RPM_KEY_ENABLE, 4, 0 };
-	if (request(RPM_SET_ACTIVE, RPM_CLK0, 0, on, 1))
-		log_printf("rpm: crystal vote not acknowledged\n");
-	request(RPM_SET_SLEEP, RPM_CLK0, 0, off, 1);
+	if (require_accepted(request(RPM_SET_ACTIVE, RPM_CLK0, 0, on, 1)))
+		log_printf("rpm: crystal vote not accepted\n");
+	if (require_accepted(request(RPM_SET_SLEEP, RPM_CLK0, 0, off, 1)))
+		log_printf("rpm: crystal sleep vote not accepted\n");
 	if (chip == &chip_8009)
 		rail_votes();
 	uint32_t lpm[12] = { RPM_KEY_SWEN, 4, 1,       RPM_KEY_LSMD, 4, 0,
@@ -419,8 +430,8 @@ void rpm_sleep_votes(void)
 		log_printf("rpm: l13 sleep vote not acknowledged\n");
 	for (unsigned i = 0; i < (chip->cnoc ? 4u : 3u); i++) {
 		uint32_t khz[3] = { RPM_KEY_KHZ, 4, bus[i].khz };
-		if (request(RPM_SET_SLEEP, bus[i].type, bus[i].id, khz, 1))
-			log_printf("rpm: sleep vote for bus %u not acknowledged\n", i);
+		if (require_accepted(request(RPM_SET_SLEEP, bus[i].type, bus[i].id, khz, 1)))
+			log_printf("rpm: sleep vote for bus %u not accepted\n", i);
 	}
 	if (chip->sleep_vote)
 		writel(0, APCS_CLOCK_SLEEP_ENA_VOTE);
