@@ -178,6 +178,16 @@ int spi_init(unsigned qup, const uint8_t pins[3], unsigned func, unsigned mode, 
 	return ret;
 }
 
+void spi_release(unsigned qup)
+{
+	if (qup < 1 || qup > 6 || !spis[qup - 1].base)
+		return;
+	if (set_state(&spis[qup - 1], STATE_RESET))
+		log_printf("spi: qup%u did not stop\n", qup);
+	writel(readl(GCC_QUP_SPI_CBCR(qup)) & ~CBCR_ENABLE, GCC_QUP_SPI_CBCR(qup));
+	spis[qup - 1].base = 0;
+}
+
 static int fail(struct spi *s, const char *what)
 {
 	log_printf("spi: %s: state %08lx op %08lx err %08lx spi_err %08lx\n", what,

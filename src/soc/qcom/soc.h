@@ -218,6 +218,9 @@ void spmi_irq_enable(int apid);
 void spmi_irq_disable(int apid);
 uint32_t spmi_read_irq_status(int apid);
 void spmi_irq_clear(int apid, uint32_t bits);
+/* Stops the block and its clock, for a bus the secure world uses too.
+ * spi_init takes it back. */
+void spi_release(unsigned qup);
 void pmic_init(void);
 
 enum pmic_model {
