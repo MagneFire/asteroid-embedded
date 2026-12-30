@@ -27,6 +27,7 @@ Syncs over Bluetooth LE with AsteroidOSSync and Gadgetbridge.
 | OPPO Watch 41 mm & 46 mm | `beluga` | APQ8009W | `qcom` |
 | OPPO Watch 41 mm & 46 mm | `beluga-mcu` | Ambiq Apollo3 Blue | `apollo3` |
 | Fossil Gen 6 | `hoki` | SDA429W | `qcom` |
+| Fossil Gen 6 | `hoki-mcu` | Qualcomm QCC1110 | `qcc1110`, part of `qcom` |
 | Moto 360 2014 | `minnow` | TI OMAP3630 | `omap3` |
 | Sony SmartWatch 3 | `tetra` | Broadcom BCM23550 | `bcm23550` |
 | Samsung Gear 2 | `rinato` | Samsung Exynos 3250 | `exynos3250` |
@@ -37,8 +38,9 @@ Clone with submodules (`git submodule update --init --recursive`) to fetch
 `third_party/`.
 
 Prerequisites: CMake 4.3 or later, Ninja, `just`, `arm-none-eabi-gcc`, `dtc`,
-Python 3 (or `uv`, used automatically when available), and Rust (with
-`rustup component add rust-src`, `rustup target add armv7a-none-eabihf`, and
+OpenSSL (for `qcom` and `just test`), Python 3 (or `uv`, used automatically when
+available), and Rust (with `rustup component add rust-src`,
+`rustup target add armv7a-none-eabihf`, and
 `rustup target add thumbv7em-none-eabihf` for `apollo3`).
 
 Each SoC has a CMake preset and separate build directory.
@@ -64,6 +66,10 @@ panel size decides.
 SoC-specific code is located in `src/soc/<soc>`, and per-device configuration
 (pins, buses, panel timing, battery curve, Bluetooth patch, and drivers) is
 defined in `src/board/<watch>.c`.
+
+`hoki`'s sensors and crown are on a coprocessor.
+The `qcom` build also builds its firmware (`src/soc/qcc1110`) and includes it,
+and `hoki` loads it at boot.
 
 The UI in `ui/` is a `no_std` Slint crate built as a static library using
 Corrosion and linked into the firmware.
