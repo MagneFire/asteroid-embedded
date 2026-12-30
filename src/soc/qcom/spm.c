@@ -471,11 +471,10 @@ static bool apc_level_init(void)
 bool cpu_idle_init(void)
 {
 	/* Its SAWs are elsewhere, its PM660 feeds the cores from another rail
-	 * and its secure world only takes PSCI. Nothing deeper than WFI until
-	 * the idle command asks for it. */
+	 * and its secure world only takes PSCI. */
 	if (chip_is_429()) {
-		idle_limit = IDLE_WFI;
 		can_collapse = psci_idle_init();
+		idle_limit = can_collapse ? IDLE_GDHS : IDLE_WFI;
 		if (can_collapse) {
 			writel(0, QTMR_CNTP_CTL);
 			irq_attach(IRQ_QTMR_FRAME0, qtmr_irq);

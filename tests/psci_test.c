@@ -181,6 +181,18 @@ static void slept_at(int64_t left, enum idle_level allowed, enum idle_level leve
 
 #define SLEPT(...) slept_at(__VA_ARGS__, __LINE__)
 
+/* Runs before any other sleep: a collapse stays done until the next boot. */
+static void test_first_collapse(void)
+{
+	/* One that an interrupt kept from happening does not count. */
+	suspend_result = 1;
+	CHECK(idle_for(HZ, IDLE_GDHS) == -EBUSY && suspend_state == 0x40000003);
+	suspend_result = 0;
+	SLEPT(US(900) - 1, IDLE_GDHS, IDLE_WFI, 0);
+	SLEPT(HZ, IDLE_GDHS, IDLE_CORE, 0x40000003);
+	SLEPT(HZ, IDLE_GDHS, IDLE_GDHS, 0x41000043);
+}
+
 static void test_states(void)
 {
 	static const int64_t second = HZ;
@@ -244,6 +256,7 @@ static void test_not_slept(void)
 int main(void)
 {
 	test_init();
+	test_first_collapse();
 	test_states();
 	test_wake();
 	test_not_slept();

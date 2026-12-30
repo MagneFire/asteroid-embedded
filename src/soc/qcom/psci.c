@@ -22,6 +22,8 @@ static const struct {
 	[IDLE_CLUSTER] = { 0x41000053, 3116 },
 };
 
+static bool core_collapsed;
+
 bool psci_idle_init(void)
 {
 	int version = scm_psci_version();
@@ -71,6 +73,8 @@ int psci_idle(uint64_t deadline, enum idle_level *limit)
 			wfi();
 		return IDLE_WFI;
 	}
+	if (!core_collapsed)
+		level = IDLE_CORE;
 	/* The deadline is in virtual counts, and the two counters can be
 	 * apart. */
 	uint64_t wake_t = read_physical_count() + (uint64_t)left;
@@ -82,6 +86,7 @@ int psci_idle(uint64_t deadline, enum idle_level *limit)
 	uint32_t ppis = gic_cpu_save();
 	int result = cpu_suspend_psci(states[level].power_state);
 	if (!result) {
+		core_collapsed = true;
 		gic_cpu_restore(ppis);
 		timer_resume();
 		return level;

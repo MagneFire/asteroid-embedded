@@ -13,9 +13,10 @@
 /* False if the secure world has no states to offer. */
 bool psci_idle_init(void);
 /* Waits for an interrupt or the deadline, with interrupts masked, in the
- * deepest state within *limit that the time left is worth. Returns the
- * level the core slept at, IDLE_WFI if it kept its power, -EBUSY if an
- * interrupt came first, or -EIO if the secure world refused, which also
- * lowers *limit to IDLE_WFI. */
+ * deepest state within *limit that the time left is worth, but no deeper
+ * than IDLE_CORE until the core has collapsed once. Returns the level the
+ * core slept at, IDLE_WFI if it kept its power, -EBUSY if an interrupt
+ * came first, or -EIO if the secure world refused, which also lowers
+ * *limit to IDLE_WFI. */
 int psci_idle(uint64_t deadline, enum idle_level *limit);
 #endif
