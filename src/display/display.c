@@ -15,6 +15,7 @@
 #include "soc/mmu.h"
 #include "display.h"
 #include "mdp3.h"
+#include "mdss_rest.h"
 
 #define DSI_MDP_DONE BIT(8)
 
@@ -404,8 +405,8 @@ static uint8_t backlight_level = 255, backlight_code, panel_level = 255;
  * with its tear check enabled last, the DSI PLL's configuration, the DSI
  * PHY with its regulator first and its lanes enabled last, and the DSI
  * controller, enabled last. Status, interrupt and trigger registers are
- * left out. The addresses are the APQ8026's, the only chip with an MDP5
- * that rests. */
+ * left out. The addresses are the APQ8026's; the SDA429W's rest is
+ * mdss_rest_enter. */
 static const uint32_t kept_regs[] = {
 	0xfd924004, 0xfd9240d8, 0xfd900104, 0xfd900180, 0xfd900230, 0xfd9002e0, 0xfd9003ac,
 	0xfd9003b4, 0xfd9004a8, 0xfd9004b0, 0xfd900600, 0xfd900614, 0xfd901e00, 0xfd901e04,
@@ -465,12 +466,11 @@ static void set_dsi_clocks(bool enabled)
 	set_clocks(cbcrs, ARRAY_SIZE(cbcrs), enabled);
 }
 
-/* The MDSS power domain on or collapsed, false if it did not get there. */
-static bool gdsc_set(bool on)
+bool display_set_powered(bool powered)
 {
 	uint32_t v = readl(MDP_GDSCR);
-	writel(on ? v & ~GDSC_SW_COLLAPSE : v | GDSC_SW_COLLAPSE, MDP_GDSCR);
-	return reg_wait(MDP_GDSCR, GDSC_PWR_ON, on ? GDSC_PWR_ON : 0, 1000);
+	writel(powered ? v & ~GDSC_SW_COLLAPSE : v | GDSC_SW_COLLAPSE, MDP_GDSCR);
+	return reg_wait(MDP_GDSCR, GDSC_PWR_ON, powered ? GDSC_PWR_ON : 0, 1000);
 }
 
 /* The DSI PHY's clamps, which hold the lanes while the domain is off. */
@@ -579,9 +579,8 @@ static void pll_power_up(void)
 
 bool display_rest(void)
 {
-	/* The sequences here are for the APQ8026's 28 nm PHY, not the
-	 * SDA429W's 12 nm one. */
-	if (chip_is_429())
+	/* On an MDP5 the bootloader left off the pipe registers have no address. */
+	if (chip_is_429() && (!pipe.base || mdss_rest_get_stage() == MDSS_REST_OFF))
 		return false;
 	regs_on = false;
 	dsb();
@@ -590,7 +589,7 @@ bool display_rest(void)
 		return mdp3_rest();
 	}
 	if (resting)
-		return true;
+		return !chip_is_429();
 	pp_wait();
 	uint32_t t0 = time_us();
 	while (dsi_pending && !(readl(DSI_INT_CTRL) & DSI_MDP_DONE)) {
@@ -600,6 +599,12 @@ bool display_rest(void)
 		}
 	}
 	dsi_pending = false;
+	/* PSCI powers the cores down without the display's rest, so the steps
+	 * before a cluster collapse through the RPM are not for this chip. */
+	if (chip_is_429()) {
+		resting = mdss_rest_enter(pipe.base, pipe.flush);
+		return false;
+	}
 	writel(ULPS_LANES, DSI_LANE_CTRL);
 	delay_us(100);
 	if (readl(DSI_LANE_STATUS) & ULPS_LANES << 8) {
@@ -617,7 +622,7 @@ bool display_rest(void)
 	writel(0, DSI_PLL_GLB_CFG);
 	dsb();
 	display_set_clock(MDSS_AHB_CBCR, false);
-	if (!gdsc_set(false))
+	if (!display_set_powered(false))
 		log_printf("display: power domain stays on, %08lx\n", readl(MDP_GDSCR));
 	resting = true;
 	return true;
@@ -631,7 +636,12 @@ static void active(void)
 	}
 	if (!resting)
 		return;
-	if (!gdsc_set(true))
+	if (chip_is_429()) {
+		mdss_rest_leave();
+		resting = false;
+		return;
+	}
+	if (!display_set_powered(true))
 		reboot_fatal("display: power domain stays off");
 	delay_us(1);
 	display_set_clock(MDSS_AHB_CBCR, true);

@@ -15,6 +15,8 @@ bool mdp3_rest(void);
 void mdp3_active(void);
 /* A display clock's branch on or off, waiting until it is. */
 void display_set_clock(uint32_t cbcr, bool enabled);
+/* The MDSS power domain on or collapsed, false if it did not get there. */
+bool display_set_powered(bool powered) __attribute__((warn_unused_result));
 /* Sets fb's sizes and buffers from the panel's size. */
 void display_fb_setup(uint32_t width, uint32_t panel_height);
 void display_fb_clear(void);

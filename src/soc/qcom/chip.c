@@ -63,6 +63,7 @@ const struct qcom_chip chip_8026 = {
 		.lm0 = 0x03200,
 		.intf1 = 0x21300,
 		.pp0 = 0x21b00,
+		.vbif = 0x24000,
 	},
 	.mdss_clocks = {
 		.gdscr = MMSS_CC_BASE + 0x2304,
@@ -77,6 +78,8 @@ const struct qcom_chip chip_8026 = {
 		.misc_ahb = MMSS_CC_BASE + 0x502c,
 	},
 	.mmss_misc = 0xfd828000,
+	.dsi_clamp = 0x014,
+	.dsi_phy_reset = 0x108,
 	.gpu = 0xfdb00000,
 	.fb_size = FB_SIZE,
 	.ui_layers = UI_LAYER_LOW_BASE,
@@ -217,6 +220,7 @@ const struct qcom_chip chip_429 = {
 		.lm0 = 0x45000,
 		.intf1 = 0x6b800,
 		.pp0 = 0x71000,
+		.vbif = 0xb0000,
 	},
 	.mdss_clocks = {
 		.gdscr = IO(0x0184d078),
@@ -229,6 +233,8 @@ const struct qcom_chip chip_429 = {
 		.esc0 = IO(0x0184d098),
 	},
 	.mmss_misc = IO(0x0193e000),
+	.dsi_clamp = 0x020,
+	.dsi_phy_reset = 0x024,
 	.fb_size = FB_429_SIZE,
 	.ui_layers = UI_LAYER_429_BASE,
 	.screenshot = SCREENSHOT_429_BASE,

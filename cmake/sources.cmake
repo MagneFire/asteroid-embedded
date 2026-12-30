@@ -60,7 +60,7 @@ set(SRCS_qcom ${SRCS_ap}
   src/display/backlight_lm3530.c src/display/backlight_lm36272.c src/display/hands_sop716.c
   src/input/crown_paj9124.c src/input/crown_pat9126.c src/soc/qcom/battery_pmic_gauge.c
   src/soc/qcom/battery_pm660.c src/soc/qcom/pm660_charge.c
-  src/display/display.c src/display/mdp3.c src/display/dsi.c src/soc/charger_smb231.c src/soc/charger_fan54511.c
+  src/display/display.c src/display/mdp3.c src/display/mdss_rest.c src/display/dsi_phy_12nm.c src/display/dsi.c src/soc/charger_smb231.c src/soc/charger_fan54511.c
   src/soc/charger_mp2661.c src/soc/mp2661.c
   src/soc/stc3117.c src/soc/gauge_stc3117.c src/soc/bq27421.c src/soc/gauge_bq27421.c src/gpu/a3xx.c
   src/gpu/draw.c src/gpu/paint.c src/gpu/soft.c src/gpu/qcom_compose.c

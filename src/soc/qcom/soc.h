@@ -1,6 +1,6 @@
 /* The Qualcomm register map used by the firmware. Blocks that move
  * between the chips are in the chip table; the MMSS clock controller and
- * the DSI PLL and PHY registers are the APQ8026's only. */
+ * these DSI PLL and PHY registers are the APQ8026's only. */
 #ifndef SOC_H
 #define SOC_H
 #include "memmap.h"
@@ -127,9 +127,10 @@
 #define TLMM_GPIO_IO(n)  (TLMM_GPIO_CFG(n) + 4)
 
 #define MMSS_MISC_BASE              (chip->mmss_misc)
-#define MMSS_DSI_CLAMP              (MMSS_MISC_BASE + 0x014)
-#define MMSS_DSI_PHY_RESET          (MMSS_MISC_BASE + 0x108)
+#define MMSS_DSI_CLAMP              (MMSS_MISC_BASE + chip->dsi_clamp)
+#define MMSS_DSI_PHY_RESET          (MMSS_MISC_BASE + chip->dsi_phy_reset)
 #define DSI0_BASE                   (chip->dsi)
+#define DSI_HW_REV                  (DSI0_BASE + 0x000)
 #define DSI_CTRL                    (DSI0_BASE + 0x004)
 #define DSI_STATUS                  (DSI0_BASE + 0x008)
 #define DSI_STATUS_MDP_BUSY         BIT(2)
@@ -141,6 +142,8 @@
 #define DSI_INT_CTRL                (DSI0_BASE + 0x110)
 #define DSI_SOFT_RESET              (DSI0_BASE + 0x118)
 #define DSI_CLK_CTRL                (DSI0_BASE + 0x11c)
+#define DSI_CLK_STATUS              (DSI0_BASE + 0x120)
+#define DSI_CLK_STATUS_PLL_UNLOCKED BIT(16)
 #define DSI_LANE_STATUS             (DSI0_BASE + 0x0a8)
 #define DSI_LANE_CTRL               (DSI0_BASE + 0x0ac)
 #define DSI_LANE_SWAP               (DSI0_BASE + 0x0b0)

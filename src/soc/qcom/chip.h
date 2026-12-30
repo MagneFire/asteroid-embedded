@@ -14,7 +14,7 @@ struct qcom_ldo {
 
 /* Offsets from the MDSS base. */
 struct qcom_mdp5_blocks {
-	uint32_t top, ctl0, vig0, rgb0, dma0, lm0, intf1, pp0;
+	uint32_t top, ctl0, vig0, rgb0, dma0, lm0, intf1, pp0, vbif;
 };
 
 /* Addresses, 0 for a clock the chip does not have. */
@@ -58,7 +58,8 @@ struct qcom_chip {
 	struct qcom_mdp5_blocks mdp5_blocks;
 	struct qcom_mdss_clocks mdss_clocks;
 	uint32_t mmss_misc;
-	uint32_t gpu; /* 0 if the firmware does not drive it */
+	uint16_t dsi_clamp, dsi_phy_reset; /* offsets from mmss_misc */
+	uint32_t gpu;                      /* 0 if the firmware does not drive it */
 	uint32_t fb_size, ui_layers, screenshot;
 	bool cnoc;               /* has the RPM's CNOC bus clock */
 	bool imem_dload;         /* download-mode cookies in IMEM */
