@@ -38,6 +38,8 @@ const char *bootimg_check(const uint8_t *img, uint32_t len, const struct bootimg
 			  struct bootimg *boot);
 bool bootimg_has_tree(const uint8_t *img, const struct bootimg *boot, unsigned where,
 		      const char *compatible);
+/* With the padding that mkbootimg.py adds, from what bootimg_check_header found. */
+uint32_t bootimg_get_size(const struct bootimg *boot, const struct bootimg_want *want);
 /* Whether the kernel has compatible as a string, as this firmware has for its own watches. */
 bool bootimg_has_name(const uint8_t *img, const struct bootimg *boot, const char *compatible);
 #endif

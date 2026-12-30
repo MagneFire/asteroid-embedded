@@ -25,5 +25,8 @@ enum update_result update_flash(const uint8_t *img, uint32_t len, uint32_t token
 				const char **why);
 /* Returns NULL, or why the partition does not hold this image. */
 const char *update_read_base(uint8_t *base, uint32_t size, uint32_t crc);
+/* The size and CRC-32 of the installed image, which may have up to max bytes.
+ * Returns NULL, or why there is none. */
+const char *update_read_installed(uint32_t max, uint32_t *size, uint32_t *crc);
 void update_command(const char *args, say_fn say);
 #endif

@@ -16,6 +16,9 @@
 #define HDR_DT_SIZE      40
 #define HDR_ID           576
 
+/* Of the images that mkbootimg.py makes. */
+#define FILE_ALIGN 4096u
+
 #define ZIMAGE_MAGIC_AT 0x24
 #define ZIMAGE_END_AT   0x2c
 #define ZIMAGE_MAGIC    0x016f2818u
@@ -129,6 +132,12 @@ const char *bootimg_check(const uint8_t *img, uint32_t len, const struct bootimg
 		return want->kernel_only ? NULL : "no device tree behind the kernel";
 	boot->tree = boot->kernel + tree;
 	return NULL;
+}
+
+uint32_t bootimg_get_size(const struct bootimg *boot, const struct bootimg_want *want)
+{
+	uint32_t size = boot->end + (want->zero_page ? BOOTIMG_PAGE : 0);
+	return (size + FILE_ALIGN - 1) & ~(FILE_ALIGN - 1);
 }
 
 bool bootimg_has_tree(const uint8_t *img, const struct bootimg *b, unsigned where,

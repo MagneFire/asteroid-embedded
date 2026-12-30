@@ -92,9 +92,10 @@ const char *update_check(const uint8_t *img, uint32_t len, struct update_info *u
 	return NULL;
 }
 
+static uint8_t back[64 * EMMC_BLOCK];
+
 static bool holds(uint32_t first, uint32_t blocks, const uint8_t *data)
 {
-	static uint8_t back[64 * EMMC_BLOCK];
 	for (uint32_t i = 0; i < blocks;) {
 		uint32_t part = blocks - i;
 		if (part > sizeof back / EMMC_BLOCK)
@@ -194,6 +195,42 @@ const char *update_read_base(uint8_t *base, uint32_t size, uint32_t crc)
 	wdt_feed();
 	if (crc32(0, base, size) != crc)
 		return "the partition holds another image";
+	return NULL;
+}
+
+const char *update_read_installed(uint32_t max, uint32_t *size, uint32_t *crc)
+{
+	const struct target *allowed = target();
+	struct bootimg_want want = any_target;
+	struct update_info info;
+	struct bootimg boot;
+	const char *why = check_target(allowed);
+	*size = *crc = 0;
+	if (!why)
+		why = find_partition(allowed, &info);
+	if (why)
+		return why;
+	if (max / EMMC_BLOCK > info.part_blocks)
+		max = info.part_blocks * EMMC_BLOCK;
+	if (emmc_read(info.first, BOOTIMG_PAGE / EMMC_BLOCK, back))
+		return "the partition does not read";
+	want.kernel_only = !allowed->trees;
+	if ((why = bootimg_check_header(back, max, &want, &boot)))
+		return why;
+	uint32_t len = bootimg_get_size(&boot, &want), sum = 0;
+	if (len > max)
+		return "larger than the partition";
+	for (uint32_t offset = 0; offset < len;) {
+		uint32_t part = len - offset;
+		if (part > sizeof back)
+			part = sizeof back;
+		if (emmc_read(info.first + offset / EMMC_BLOCK, part / EMMC_BLOCK, back))
+			return "the partition does not read";
+		sum = crc32(sum, back, part);
+		offset += part;
+	}
+	*size = len;
+	*crc = sum;
 	return NULL;
 }
 

@@ -296,6 +296,10 @@ static void test_image(uint8_t *img, uint32_t len)
 	uint32_t end = b.end;
 	CHECK(refused(img, end, &w, "no page of zeros at the end"));
 	CHECK(!bootimg_check(img, end + BOOTIMG_PAGE, &w, &b));
+	b.end = 3 * 4096 - BOOTIMG_PAGE;
+	CHECK(bootimg_get_size(&b, &w) == 3 * 4096 && bootimg_get_size(&b, &want) == 3 * 4096);
+	b.end = 3 * 4096;
+	CHECK(bootimg_get_size(&b, &w) == 4 * 4096 && bootimg_get_size(&b, &want) == 3 * 4096);
 	img[end + 5] = 1;
 	CHECK(refused(img, end + BOOTIMG_PAGE, &w, "no page of zeros at the end"));
 	img[end + 5] = 0;
@@ -577,6 +581,80 @@ static void test_base(void)
 	CHECK(!writes);
 }
 
+static bool installed_is(const uint8_t *img, uint32_t len)
+{
+	uint32_t size, crc;
+	const char *why = update_read_installed(BOOT_BLOCKS * 512, &size, &crc);
+	if (!why && size == len && crc == crc32(0, img, len))
+		return true;
+	printf("update_test: got %lu bytes, %s\n", (unsigned long)size, why ? why : "no refusal");
+	return false;
+}
+
+static bool installed_refused(uint32_t max, const char *why)
+{
+	uint32_t size = 1, crc = 1;
+	const char *got = update_read_installed(max, &size, &crc);
+	if (got && !strcmp(got, why) && !size && !crc)
+		return true;
+	printf("update_test: got %s, not %s\n", got ? got : "no refusal", why);
+	return false;
+}
+
+static void test_installed(const uint8_t *img, uint32_t len)
+{
+	static const struct board tetra = { .name = "tetra" }, sturgeon = { .name = "sturgeon" };
+	const uint32_t whole = BOOT_BLOCKS * 512;
+	uint8_t *boot = disk + BOOT_FIRST * 512, *was = malloc(whole);
+	memcpy(was, boot, whole);
+	memset(boot, 0xa5, whole);
+	memcpy(boot, img, len);
+	writes = 0;
+	card_up();
+	CHECK(installed_is(img, len));
+	boot[len] ^= 1;
+	CHECK(installed_is(img, len));
+	CHECK(installed_refused(len - 512, "parts reach past the end"));
+	CHECK(installed_refused(0, "not an Android boot image"));
+
+	/* Its last part ends a page earlier, which only leaves more padding. */
+	put32(boot + 40, le32(img + 40) - BOOTIMG_PAGE);
+	CHECK(installed_is(boot, len));
+	CHECK(installed_refused(len - BOOTIMG_PAGE, "larger than the partition"));
+	memcpy(boot, img, len);
+
+	put32(boot + 8, 0xfffff000);
+	CHECK(installed_refused(UINT32_MAX, "parts reach past the end"));
+	put32(boot + 8, whole);
+	CHECK(installed_refused(whole, "parts reach past the end"));
+	memcpy(boot, img, len);
+	boot[0] ^= 1;
+	CHECK(installed_refused(whole, "not an Android boot image"));
+	boot[0] ^= 1;
+	put32(boot + 12, 0x82008000);
+	CHECK(installed_refused(whole, "load addresses are not this watch's"));
+	memcpy(boot, img, len);
+
+	entry(0, SECTORS - 8, BOOT_BLOCKS);
+	memcpy(disk + (SECTORS - 8) * 512, img, 8 * 512);
+	card_up();
+	CHECK(installed_refused(whole, "the partition does not read"));
+	entry(0, BOOT_FIRST, BOOT_BLOCKS);
+	card_up();
+
+	board = &sturgeon;
+	CHECK(installed_refused(whole, "this watch has not started from its boot partition yet"));
+	board = &tetra;
+	CHECK(installed_refused(whole, "tetra has not started from its boot partition yet"));
+	board = &smelt;
+	board_assumed = true;
+	CHECK(installed_refused(whole, "the watch was not recognised"));
+	board_assumed = false;
+	CHECK(!writes);
+	memcpy(boot, was, whole);
+	free(was);
+}
+
 /* An image that starts is the old one or the new one, whatever the card kept of its cache. */
 static bool safe(const uint8_t *partition, const uint8_t *was, const uint8_t *now)
 {
@@ -735,6 +813,7 @@ static void test_rinato(const uint8_t *with_tree, uint32_t with_tree_len)
 	CHECK(update_flash(img, len, token, old, &why) == UPDATE_ROLLED_BACK);
 	CHECK(strstr(why, "none before") && writes && !memcmp(disk, was, sizeof disk));
 	CHECK(update_flash(img, len, token, old, &why) == UPDATE_DONE);
+	CHECK(installed_is(img, len));
 	memcpy(was + ROOTFS_FIRST * 512, img, len);
 	CHECK(!stray_writes && !memcmp(disk, was, sizeof disk));
 	free(img);
@@ -797,6 +876,7 @@ static void test_minnow(const uint8_t *img, uint32_t len, const uint8_t *other, 
 	CHECK(!writes);
 
 	CHECK(update_flash(img, len, crc32(0, img, len), old, &why) == UPDATE_DONE);
+	CHECK(installed_is(img, len));
 	memcpy(was + boot_first * 512, img, len);
 	CHECK(writes && !stray_writes && !memcmp(disk, was, sizeof disk));
 	free(old);
@@ -819,6 +899,7 @@ int main(int argc, char **argv)
 	test_guard();
 	test_update(img, len, other, other_len);
 	test_base();
+	test_installed(img, len);
 	test_cut_off(img, len, other, other_len);
 	test_rinato(img, len);
 	test_minnow(img, len, other, other_len);
