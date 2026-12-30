@@ -152,6 +152,7 @@ host_test(gic SOC exynos3250 MMIO SOURCES src/soc/gic.c)
 host_test(psci MMIO)
 host_test(bg_proto SOURCES src/sensors/bg_proto.c)
 host_test(bg_spis SOC qcc1110 MMIO)
+host_test(bg_main SOC qcc1110 BUILTINS SOURCES src/sensors/bg_proto.c)
 host_test(bg_motion SOC qcc1110 BUILTINS
   SOURCES src/sensors/pedometer.c src/sensors/raise.c src/soc/qcc1110/bmi26x.c)
 host_test(bleif SOURCES src/bt/bleif_proto.c src/bt/apollo3_ble_patch.c)

@@ -52,6 +52,8 @@ uint32_t irq_get_count(void);
  * Interrupts are masked while it is asked. */
 void timer_sleep(uint32_t duration_ms, bool (*is_busy)(void));
 void fault_handler(void);
+/* Tells the AP which exception it was and where, from the registers that
+ * the core stacked for it. */
 void soc_fail(const uint32_t *frame) __attribute__((noreturn));
 
 int spi_write_read(const uint8_t *write_buf, unsigned write_len, uint8_t *read_buf,
