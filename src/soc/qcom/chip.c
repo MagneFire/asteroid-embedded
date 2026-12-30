@@ -243,6 +243,7 @@ const struct qcom_chip chip_429 = {
 	.tcsr_boot_misc = 0x0193d100,
 	.rtc_read_only = true,
 	.only_smps = 5,
+	.sysmmnoc = true,
 };
 
 const struct qcom_chip *chip = &chip_8026;

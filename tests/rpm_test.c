@@ -170,6 +170,10 @@ static void test_sleep_votes(void)
 					     { RPM_SET_SLEEP, RPM_SMPA, 3, RPM_KEY_CORNER, 0 },
 					     { RPM_SET_SLEEP, RPM_LDOA, 13, RPM_KEY_MA, 0 },
 					     BUS_VOTES };
+	/* SYSMMNOC last, and the rails untouched. */
+	static const struct vote sda429w[] = { XO_VOTES,
+					       BUS_VOTES,
+					       { RPM_SET_SLEEP, CLK1, 2, RPM_KEY_KHZ, 0 } };
 	start(&chip_8026, false);
 	rpm_sleep_votes();
 	VOTED(apq8026);
@@ -179,6 +183,9 @@ static void test_sleep_votes(void)
 	start(&chip_8009, true);
 	rpm_sleep_votes();
 	VOTED(pm660);
+	start(&chip_429, true);
+	rpm_sleep_votes();
+	VOTED(sda429w);
 }
 
 /* A refused vote is logged, and the ones after it are still sent. */

@@ -407,7 +407,7 @@ static void rail_votes(void)
 void rpm_sleep_votes(void)
 {
 	/* The bus clocks in sleep as Linux leaves them: BIMC, SNOC and
-	 * PNOC at 100 kHz, CNOC without a vote. */
+	 * PNOC at 100 kHz, CNOC or SYSMMNOC without a vote. */
 	static const struct {
 		uint32_t type, id, khz;
 	} bus[] = {
@@ -428,7 +428,7 @@ void rpm_sleep_votes(void)
 			     RPM_KEY_UV,   4, 1800000, RPM_KEY_MA,   4, 0 };
 	if (chip == &chip_8009 && pmic_is_pm660() && request(RPM_SET_SLEEP, RPM_LDOA, 13, lpm, 4))
 		log_printf("rpm: l13 sleep vote not acknowledged\n");
-	for (unsigned i = 0; i < (chip->cnoc ? 4u : 3u); i++) {
+	for (unsigned i = 0; i < (chip->cnoc || chip->sysmmnoc ? 4u : 3u); i++) {
 		uint32_t khz[3] = { RPM_KEY_KHZ, 4, bus[i].khz };
 		if (require_accepted(request(RPM_SET_SLEEP, bus[i].type, bus[i].id, khz, 1)))
 			log_printf("rpm: sleep vote for bus %u not accepted\n", i);

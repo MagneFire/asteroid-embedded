@@ -62,6 +62,7 @@ struct qcom_chip {
 	uint32_t gpu;                      /* 0 if the firmware does not drive it */
 	uint32_t fb_size, ui_layers, screenshot;
 	bool cnoc;               /* has the RPM's CNOC bus clock */
+	bool sysmmnoc;           /* has a multimedia bus clock in the CNOC's place */
 	bool imem_dload;         /* download-mode cookies in IMEM */
 	bool pon_restart_reason; /* the bootloader reads it from the PMIC */
 	bool rtc_read_only;      /* the PMIC RTC is not ours to write */
