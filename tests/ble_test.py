@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run --script
 # /// script
 # requires-python = ">=3.11"
-# dependencies = []
+# dependencies = ["bsdiff4==1.4.4"]
 # ///
 """tools/ble.py with a fake watch in place of bleak's client."""
 
@@ -17,6 +17,24 @@ WINDOW = 8192
 
 class LinkError(Exception):
     pass
+
+
+def apply_delta(base, packed):
+    delta, data, offset, position = zlib.decompress(packed, -15), b"", 0, 0
+    while offset < len(delta):
+        add_len, copy_len, seek = struct.unpack_from("<IIi", delta, offset)
+        offset += 12
+        old = base[position : position + add_len]
+        assert len(old) == add_len
+        added = delta[offset : offset + add_len]
+        data += bytes((first + second) & 255 for first, second in zip(old, added, strict=True))
+        offset += add_len
+        data += delta[offset : offset + copy_len]
+        offset += copy_len
+        position += add_len + seek
+        assert 0 <= position <= len(base)
+    assert offset == len(delta)
+    return data
 
 
 class Peripheral:
@@ -53,6 +71,9 @@ class FakeWatch:
         self.files, self.upload = {}, None
         self.commands = {}
         self.missing = set()
+        self.installed = b""
+        self.refuse = {}
+        self.requests = []
         # The numbers of the pieces that get lost, and of those that end the connection.
         self.lose, self.drop = set(), set()
         self.lose_reply = set()
@@ -136,25 +157,34 @@ class FakeWatch:
         self.handle(code, data, self.reply)
 
     def handle(self, code, data, reply):
-        if code in (ble.OPEN, ble.OPEN_GZIP):
-            size, crc = struct.unpack_from("<II", data)
-            gzip = code == ble.OPEN_GZIP
-            length = struct.unpack_from("<I", data, 8)[0] if gzip else size
-            name = data[12 if gzip else 8 :].decode()
-            if size + (length if gzip else 0) > self.room:
+        self.requests.append(code)
+        if code in self.refuse:
+            self.upload = None
+            reply(code, self.refuse[code])
+        elif code in (ble.OPEN, ble.OPEN_GZIP, ble.OPEN_DELTA):
+            count = {ble.OPEN: 2, ble.OPEN_GZIP: 3, ble.OPEN_DELTA: 5}[code]
+            size, crc, *values = struct.unpack_from("<%dI" % count, data)
+            length, *base = values or [size]
+            name = data[4 * count :].decode()
+            if size + (length if values else 0) > self.room:
                 reply(code, ble.E_SIZE)
                 return
-            key = (name, size, crc, length, gzip)
+            if base and base != [len(self.installed), zlib.crc32(self.installed)]:
+                reply(code, ble.E_BASE)
+                return
+            key = (name, size, crc, length, code)
             if not self.upload or self.upload[0] != key:
                 self.upload = (key, bytearray())
                 self.files.pop(name, None)
             self.gap_sent = False
             reply(code, 0, len(self.upload[1]), WINDOW)
         elif code == ble.FINISH:
-            (name, size, crc, length, gzip), body = self.upload
+            (name, size, crc, length, opened), body = self.upload
             assert len(body) == length
             self.upload = None
-            if gzip:
+            if opened == ble.OPEN_DELTA:
+                body = apply_delta(self.installed, bytes(body))
+            elif opened == ble.OPEN_GZIP:
                 assert body[:4] == b"\x1f\x8b\x08\x00"
                 body = zlib.decompress(body, 31)
             assert len(body) == size
@@ -368,6 +398,72 @@ def test_gzip():
     assert "too large" in refused(ble.push(FakeWatch(room=100).connect, "/f", data, gzip=True))
 
 
+def rebuilt(base):
+    data = bytearray(base)
+    for offset in range(100, len(data), 997):
+        data[offset] = (data[offset] + 4) & 255
+    return bytes(data[40000:50000] + data[:20000] + noise(300) + data[21000:40000] + data[50000:])
+
+
+def test_make_delta():
+    base = noise(100000)
+    data = rebuilt(base)
+    delta = ble.make_delta(base, data)
+    assert apply_delta(base, delta) == data and len(delta) < 2500
+    for old, new in ((b"", data), (base, b""), (base, base), (b"", b""), (base, noise(500))):
+        assert apply_delta(old, ble.make_delta(old, new)) == new
+
+
+def test_delta():
+    base = noise(100000)
+    data = rebuilt(base)
+    watch = FakeWatch()
+    watch.installed = base
+    watch.drop = {3}
+    asyncio.run(ble.push(watch.connect, "/f", data, gzip=True, base=base))
+    assert watch.files["/f"] == data and watch.bytes < 2500 and watch.connections == 2
+    assert ble.OPEN_GZIP not in watch.requests
+
+    watch = FakeWatch()
+    watch.installed = base
+    asyncio.run(ble.push(watch.connect, "/f", noise(5000), gzip=True, base=base))
+    assert watch.files["/f"] == noise(5000) and ble.OPEN_DELTA not in watch.requests
+
+
+def test_delta_refused():
+    base = noise(1000) * 100
+    data = rebuilt(base)
+    packed = len(ble.deflate(data, 31))
+    for status in (ble.E_REQUEST, ble.E_SIZE, ble.E_BASE):
+        watch = FakeWatch()
+        watch.refuse = {ble.OPEN_DELTA: status}
+        asyncio.run(ble.push(watch.connect, "/f", data, gzip=True, base=base))
+        assert watch.files["/f"] == data and watch.bytes == packed and watch.connections == 1
+        assert watch.requests.count(ble.OPEN_DELTA) == watch.requests.count(ble.OPEN_GZIP) == 1
+
+    for room, opened in ((1 << 24, ble.OPEN_GZIP), (len(data), ble.OPEN)):
+        watch = FakeWatch(room=room)
+        watch.installed = data
+        asyncio.run(ble.push(watch.connect, "/f", data, gzip=True, base=base))
+        assert watch.files["/f"] == data and watch.requests[-2:] == [opened, ble.FINISH]
+
+    for status in (ble.E_DELTA, ble.E_CHECKSUM):
+        watch = FakeWatch()
+        watch.installed = base
+        handle = watch.handle
+
+        def refuse_first(code, content, reply, watch=watch, handle=handle, status=status):
+            watch.refuse = {}
+            if code == ble.FINISH and watch.upload[0][4] == ble.OPEN_DELTA:
+                watch.refuse = {code: status}
+            handle(code, content, reply)
+
+        watch.handle = refuse_first
+        asyncio.run(ble.push(watch.connect, "/f", data, gzip=True, base=base))
+        assert watch.files["/f"] == data and watch.requests.count(ble.FINISH) == 2
+        assert watch.connections == 1
+
+
 def test_pull():
     data = noise(100000)
     ble.STALL_S = 0.05
@@ -483,6 +579,8 @@ def test_arguments():
     args = ble.parse(["--name", "swift", "exec", "log", "3"])
     assert args.name == "swift" and args.command == ["log", "3"]
     assert ble.parse(["push", "--gzip", "a", "/b"]).gzip
+    assert ble.parse(["push", "--base", "old", "a", "/b"]).base == "old"
+    assert ble.parse(["update", "a"]).base is None
     args = ble.parse(["log"])
     assert args.lines == 300 and args.timeout == ble.SCAN_S
     assert ble.parse(["--timeout", "60", "log"]).timeout == 60
@@ -498,6 +596,9 @@ def main():
         test_push_stuck()
         test_push_resume()
         test_gzip()
+        test_make_delta()
+        test_delta()
+        test_delta_refused()
         test_pull()
         test_update()
         test_connect()

@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run --script
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["bleak==3.0.2"]
+# dependencies = ["bleak==3.0.2", "bsdiff4==1.4.4"]
 # ///
 """The console, log, screenshots, files and updates of a watch over Bluetooth."""
 
@@ -25,8 +25,9 @@ EXEC_DONE = 0
 LINE_MAX = 127
 # src/bt/gatt_file.c
 FILE_SERVICE, FILE_CONTROL, FILE_DATA = uuid(0xE071), uuid(0xE001), uuid(0xE002)
-OPEN, FINISH, ABORT, READ, PROGRESS, OPEN_GZIP = range(1, 7)
-OK, E_REQUEST, E_NOT_FOUND, E_BUSY, E_SIZE, E_INCOMPLETE, E_CHECKSUM, E_GAP, E_GZIP = range(9)
+OPEN, FINISH, ABORT, READ, PROGRESS, OPEN_GZIP, OPEN_DELTA = range(1, 8)
+OK, E_REQUEST, E_NOT_FOUND, E_BUSY, E_SIZE, E_INCOMPLETE = range(6)
+E_CHECKSUM, E_GAP, E_GZIP, E_DELTA, E_BASE = range(6, 11)
 ERRORS = {
     E_REQUEST: "the watch does not understand the request",
     E_NOT_FOUND: "no such file",
@@ -35,19 +36,22 @@ ERRORS = {
     E_INCOMPLETE: "the file is incomplete",
     E_CHECKSUM: "wrong checksum",
     E_GZIP: "the file does not unpack",
+    E_DELTA: "the delta does not make the file",
+    E_BASE: "the watch has another image installed",
 }
 ACK_SIZE = 2048
 VALUE_MAX = 244
 
 SCAN_S = 30
 REPLY_S = 10
-# Unpacking and checking a whole image.
-FINISH_S = 30
+# Reading, unpacking or checking a whole image.
+IMAGE_S = 30
 STALL_S = 3
 WRITE_READY_S = 0.1
 SHOT_S = 20
 TRIES = 5
 BOOT_IMAGE = "/boot.img"
+BASE_HELP = "only send the differences to this installed image"
 
 
 class LinkLost(Exception):
@@ -305,18 +309,56 @@ class Tries:
             raise error
 
 
+def deflate(data, wbits):
+    packer = zlib.compressobj(9, zlib.DEFLATED, wbits)
+    return packer.compress(data) + packer.flush()
+
+
+def make_delta(base, data):
+    """The deflated format of src/lib/delta.h."""
+    from bsdiff4 import core, format
+
+    control, added, copied = core.diff(base, data)
+    parts, add_at, copy_at = [], 0, 0
+    for add_len, copy_len, seek in format.unpack_control_block(control):
+        parts.append(struct.pack("<IIi", add_len, copy_len, seek))
+        parts.append(added[add_at : add_at + add_len])
+        parts.append(copied[copy_at : copy_at + copy_len])
+        add_at += add_len
+        copy_at += copy_len
+    return deflate(b"".join(parts), -zlib.MAX_WBITS)
+
+
 class Upload:
     def __init__(self, name, data, gzip=False):
         self.name, self.data = name, data
         self.crc = zlib.crc32(data)
-        self.body, self.gzip = data, False
-        if gzip:
-            packer = zlib.compressobj(9, zlib.DEFLATED, 16 + zlib.MAX_WBITS)
-            packed = packer.compress(data) + packer.flush()
-            if len(packed) < len(data):
-                self.body, self.gzip = packed, True
+        # Request code, extra values and body, with the preferred one last.
+        self.ways = [(OPEN, b"", data)]
+        self.meter = Meter(name, len(data))
         self.reached = 0
-        self.meter = Meter(name, len(self.body))
+        if gzip:
+            self.add_way(OPEN_GZIP, deflate(data, 16 + zlib.MAX_WBITS))
+
+    def add_way(self, code, body, *values):
+        if len(body) < len(self.body):
+            values = struct.pack("<%dI" % (1 + len(values)), len(body), *values)
+            self.ways.append((code, values, body))
+            self.meter = Meter(self.name, len(body))
+
+    def add_base(self, base):
+        self.add_way(OPEN_DELTA, make_delta(base, self.data), len(base), zlib.crc32(base))
+
+    def next_way(self, status):
+        code = self.ways.pop()[0]
+        if code == OPEN_DELTA:
+            print("no delta: %s" % ERRORS.get(status, "error %d" % status), file=sys.stderr)
+        self.meter = Meter(self.name, len(self.body))
+        self.reached = 0
+
+    @property
+    def body(self):
+        return self.ways[-1][2]
 
     async def is_there(self, watch):
         """Reading a file from its end sends nothing."""
@@ -324,23 +366,23 @@ class Upload:
         return await request(watch, READ, data) == (OK, len(self.data), self.crc)
 
     async def open(self, watch):
-        data = struct.pack("<II", len(self.data), self.crc)
-        if self.gzip:
-            data += struct.pack("<I", len(self.body))
-        code = OPEN_GZIP if self.gzip else OPEN
-        status, offset, window = await request(watch, code, data + self.name.encode())
-        if status == E_SIZE and self.gzip:
+        file = struct.pack("<II", len(self.data), self.crc)
+        while True:
+            code, values, _ = self.ways[-1]
+            data = file + values + self.name.encode()
+            status, offset, window = await request(watch, code, data, IMAGE_S)
             # The watch needs room for both.
-            self.body, self.gzip = self.data, False
-            self.meter = Meter(self.name, len(self.body))
-            return await self.open(watch)
-        check(status, self.name)
-        return offset, window
+            if not status or not (code == OPEN_DELTA or code == OPEN_GZIP and status == E_SIZE):
+                check(status, self.name)
+                return offset, window
+            self.next_way(status)
 
     async def send(self, watch):
         await watch.subscribe(FILE_CONTROL, FILE_DATA)
-        if await self.is_there(watch):
-            return
+        if not await self.is_there(watch):
+            await self.send_body(watch)
+
+    async def send_body(self, watch):
         piece = watch.value_size(FILE_DATA) - 4
         tries = Tries()
         acknowledged, window = await self.open(watch)
@@ -373,8 +415,12 @@ class Upload:
                 window = max(window // 2, ACK_SIZE + piece)
         self.reached = len(self.body)
         self.meter.show(self.reached)
-        status, _, _ = await request(watch, FINISH, timeout=FINISH_S)
-        check(status, self.name)
+        status, _, _ = await request(watch, FINISH, timeout=IMAGE_S)
+        if status and self.ways[-1][0] == OPEN_DELTA:
+            self.next_way(status)
+            await self.send_body(watch)
+        else:
+            check(status, self.name)
 
 
 class Download:
@@ -442,8 +488,10 @@ async def transfer(connector, moving, step):
             print("\n%s, trying again" % reason, file=sys.stderr)
 
 
-async def push(connector, name, data, gzip=False):
+async def push(connector, name, data, gzip=False, base=None):
     upload = Upload(name, data, gzip)
+    if base is not None:
+        upload.add_base(base)
     await transfer(connector, upload, upload.send)
 
 
@@ -453,8 +501,8 @@ async def pull(connector, name):
     return bytes(download.data)
 
 
-async def update(connector, data):
-    await push(connector, BOOT_IMAGE, data, gzip=True)
+async def update(connector, data, base=None):
+    await push(connector, BOOT_IMAGE, data, gzip=True, base=base)
     async with connector() as watch:
         text = await execute(watch, "update check", write_out)
         number = re.search(r"update flash ([0-9a-f]{8})", text)
@@ -487,12 +535,14 @@ def parse(args=None):
     command.add_argument("local", nargs="?", default="screen.jpg")
     command = commands.add_parser("push", help="send a file")
     command.add_argument("--gzip", action="store_true", help="compress it on the way")
+    command.add_argument("--base", metavar="IMAGE", help=BASE_HELP)
     command.add_argument("local")
     command.add_argument("remote")
     command = commands.add_parser("pull", help="receive a file")
     command.add_argument("remote")
     command.add_argument("local", nargs="?", help="the same name in this directory if left out")
     command = commands.add_parser("update", help="send a boot image and flash it")
+    command.add_argument("--base", metavar="IMAGE", help=BASE_HELP)
     command.add_argument("image")
     return parser.parse_args(args)
 
@@ -511,12 +561,13 @@ def save(path, data):
 async def perform(args, connector):
     run.ELF = os.path.join(run.ROOT, args.soc, "asteroid.elf")
     if args.action == "push":
-        await push(connector, args.remote, read(args.local), args.gzip)
+        base = read(args.base) if args.base else None
+        await push(connector, args.remote, read(args.local), args.gzip or bool(base), base)
     elif args.action == "pull":
         data = await pull(connector, args.remote)
         save(args.local or os.path.basename(args.remote), data)
     elif args.action == "update":
-        await update(connector, read(args.image))
+        await update(connector, read(args.image), read(args.base) if args.base else None)
     else:
         async with connector() as watch:
             if args.action == "shell":
