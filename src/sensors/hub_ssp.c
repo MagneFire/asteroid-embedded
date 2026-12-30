@@ -932,7 +932,8 @@ static uint32_t next_ms(uint32_t now)
 	DUE(hub_state == H_RESET, left(hub_t, RESET_LOW_MS, now));
 	DUE(hub_state == H_BOOT, left(hub_t, BOOT_MS, now));
 	DUE(m_state == M_IDLE && hub_state == H_INIT, tries ? 5 : 0);
-	DUE(m_state == M_IDLE && hub_state == H_READY && fails, left(fail_t, RETRY_MS, now));
+	DUE(m_state == M_IDLE && hub_state == H_READY && fails && left(fail_t, RETRY_MS, now),
+	    left(fail_t, RETRY_MS, now));
 	DUE(m_state == M_IDLE && choose(now) != OP_NONE, 0);
 	DUE(hr_on_due() || hr_off_due(), 0);
 	DUE(hr_wanted && hr_powered && !told.heart_rate.on && left(hr_power_t, HR_POWER_MS, now),

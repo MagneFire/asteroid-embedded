@@ -637,6 +637,18 @@ static void heart_rate(void)
 	CHECK(hub_ssp.get_heart_rate(NULL, &readings) == HUB_NONE && readings == 0);
 }
 
+/* A refused command with nothing else to send leaves the task idle. */
+static void refused_then_idle(void)
+{
+	hub.refuses = SSP_SENSOR_ADD;
+	hub_ssp.heart_rate_set_enabled(true);
+	run(5000);
+	CHECK(hr_refused && !sched_armed);
+	hub.refuses = 0;
+	hub_ssp.heart_rate_set_enabled(false);
+	run(100);
+}
+
 static void recovers(void)
 {
 	static const uint8_t boot[] = { SSP_INST_RESET };
@@ -1028,6 +1040,7 @@ int main(void)
 	picks_up_off_wrist();
 	pickup_refuses();
 	heart_rate();
+	refused_then_idle();
 	library_starts();
 	library_reports();
 	library_garbage();
