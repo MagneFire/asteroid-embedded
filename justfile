@@ -31,7 +31,7 @@ beluga_mcu_resume := "echo 1 > /sys/devices/virtual/graphics/fb0/mdss_fb_disp_en
 [parallel]
 default: (build "qcom") (build "omap3") (build "bcm23550") (build "exynos3250")
 
-# One SoC's image (qcom, omap3, bcm23550, exynos3250, apollo3 or qcc1110); other -D flags, such as -DUI_LEAVE_OUT=, stay set
+# One SoC's image (qcom, omap3, bcm23550, exynos3250, apollo3 or qcc1110, which qcom has in it); other -D flags, such as -DUI_LEAVE_OUT=, stay set
 build soc *flags:
     cmake --preset {{soc}} {{settings}} {{flags}}
     cmake --build --preset {{soc}}

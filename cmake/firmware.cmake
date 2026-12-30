@@ -91,6 +91,22 @@ list(REMOVE_ITEM LTO_SRCS src/lib/libc.c)
 set_property(SOURCE ${LTO_SRCS} APPEND PROPERTY COMPILE_OPTIONS -flto=auto -ffat-lto-objects)
 add_link_options(-flto=auto -Os -ffunction-sections -fdata-sections)
 
+if(SOC STREQUAL qcom)
+  include(ExternalProject)
+  set(BG_BUILD_DIR ${CMAKE_BINARY_DIR}/qcc1110)
+  ExternalProject_Add(hoki-mcu
+    SOURCE_DIR ${CMAKE_SOURCE_DIR}
+    BINARY_DIR ${BG_BUILD_DIR}
+    PREFIX ${CMAKE_BINARY_DIR}/hoki-mcu
+    CMAKE_ARGS -DSOC=qcc1110 -DCMAKE_TOOLCHAIN_FILE=${CMAKE_TOOLCHAIN_FILE}
+    BUILD_ALWAYS ON
+    BUILD_BYPRODUCTS ${BG_BUILD_DIR}/hoki-mcu.mdt.z ${BG_BUILD_DIR}/hoki-mcu.b02.z
+    INSTALL_COMMAND "")
+  set_source_files_properties(src/soc/qcom/bg_image.S PROPERTIES
+    COMPILE_DEFINITIONS "BG_IMAGE_HEADERS=\"${BG_BUILD_DIR}/hoki-mcu.mdt.z\";BG_IMAGE_CODE=\"${BG_BUILD_DIR}/hoki-mcu.b02.z\""
+    OBJECT_DEPENDS "${BG_BUILD_DIR}/hoki-mcu.mdt.z;${BG_BUILD_DIR}/hoki-mcu.b02.z")
+endif()
+
 add_library(firmware OBJECT ${FIRMWARE_SRCS} ${NIMBLE_SRCS} ${MBEDTLS_SRCS})
 
 set(config "")
