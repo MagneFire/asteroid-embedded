@@ -44,6 +44,29 @@ static const struct target *target(void)
 	return NULL;
 }
 
+static const char *check_target(const struct target *allowed)
+{
+	if (!allowed)
+		return "this watch has not started from its boot partition yet";
+	if (allowed->blocked)
+		return allowed->blocked;
+	if (board_assumed)
+		return "the watch was not recognised";
+	return NULL;
+}
+
+static const char *find_partition(const struct target *allowed, struct update_info *info)
+{
+	if (!emmc_get_card()->ready && emmc_init(true))
+		return "no eMMC";
+	if (!emmc_part_get_count() && emmc_part_scan())
+		return "no partition table";
+	if (emmc_part_find(allowed->partition, &info->first, &info->part_blocks))
+		return "no partition for the image";
+	info->partition = allowed->partition;
+	return NULL;
+}
+
 const char *update_check(const uint8_t *img, uint32_t len, struct update_info *u)
 {
 	const struct target *t = target();
@@ -51,12 +74,8 @@ const char *update_check(const uint8_t *img, uint32_t len, struct update_info *u
 	struct bootimg b;
 	const char *why;
 	*u = (struct update_info){ 0 };
-	if (!t)
-		return "this watch has not started from its boot partition yet";
-	if (t->blocked)
-		return t->blocked;
-	if (board_assumed)
-		return "the watch was not recognised";
+	if ((why = check_target(t)))
+		return why;
 	want.kernel_only = !t->trees;
 	if ((why = bootimg_check(img, len, &want, &b)))
 		return why;
@@ -64,13 +83,8 @@ const char *update_check(const uint8_t *img, uint32_t len, struct update_info *u
 		return "not an image for this watch";
 	if (t->trees && !bootimg_has_tree(img, &b, t->trees, board->compatible))
 		return "no device tree for this watch";
-	if (!emmc_get_card()->ready && emmc_init(true))
-		return "no eMMC";
-	if (!emmc_part_get_count() && emmc_part_scan())
-		return "no partition table";
-	if (emmc_part_find(t->partition, &u->first, &u->part_blocks))
-		return "no partition for the image";
-	u->partition = t->partition;
+	if ((why = find_partition(t, u)))
+		return why;
 	u->blocks = len / EMMC_BLOCK;
 	if (u->blocks > u->part_blocks)
 		return "larger than the partition";
