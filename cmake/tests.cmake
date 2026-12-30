@@ -153,6 +153,7 @@ host_test(psci MMIO)
 host_test(qseecom MMIO SOURCES src/soc/qcom/smccc.c src/soc/qcom/qseecom.c src/soc/qcom/mdt.c)
 host_test(bgcom)
 host_test(bg_proto SOURCES src/sensors/bg_proto.c)
+host_test(hub_bg BUILTINS SOURCES src/sensors/bg_proto.c src/sensors/compass.c src/sensors/fusion.c)
 host_test(bg_spis SOC qcc1110 MMIO)
 host_test(bg_main SOC qcc1110 BUILTINS SOURCES src/sensors/bg_proto.c)
 host_test(bg_motion SOC qcc1110 BUILTINS

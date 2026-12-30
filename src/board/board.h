@@ -305,7 +305,7 @@ extern const struct battery_driver battery_pmic, battery_pmic_gauge, battery_max
 extern const struct touch_driver touch_rmi4, touch_it7260, touch_mxt, touch_fts, touch_hx852x,
 	touch_tma525, touch_raydium, touch_mms128s;
 extern const struct hub_driver hub_stm32, hub_em7184, hub_m4, hub_nanohub, hub_lis3dsh, hub_lsm6ds3,
-	hub_lsm6dso, hub_mpu6515, hub_icm40604, hub_em7180, hub_xpro, hub_snshub, hub_ssp;
+	hub_lsm6dso, hub_mpu6515, hub_icm40604, hub_em7180, hub_xpro, hub_snshub, hub_ssp, hub_bg;
 extern const struct motor_driver motor_drv2605, motor_pm8226, motor_ldo, motor_gp_pwm, motor_aw8624,
 	motor_audioh, motor_pm660_erm;
 extern const struct bt_driver bt_qca;
@@ -313,11 +313,11 @@ extern const struct backlight_driver backlight_lm3535, backlight_lm3530, backlig
 	backlight_lm3630a;
 extern const struct lux_curve lm3535_aod_curve;
 extern const struct light_driver light_tsl2584, light_tsl258x, light_m4, light_nanohub,
-	light_al3320, light_bh1721, light_xpro, light_ltr308, light_snshub;
+	light_al3320, light_bh1721, light_xpro, light_ltr308, light_snshub, light_bg;
 extern const struct wear_driver wear_sx932x, wear_pah8011;
 extern const struct gauge_driver gauge_stc3117, gauge_bq27421, gauge_max17050, gauge_max17048;
 extern const struct hands_driver hands_sop716;
-extern const struct crown_driver crown_paj9124, crown_pat9126;
+extern const struct crown_driver crown_paj9124, crown_pat9126, crown_bg;
 extern const uint8_t fossil_brightness_levels[21][21];
 
 /* A register write: the bits of mask set to value, or with a mask of 0
