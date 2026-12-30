@@ -57,4 +57,15 @@ void soc_fail(const uint32_t *frame) __attribute__((noreturn));
 int spi_write_read(const uint8_t *write_buf, unsigned write_len, uint8_t *read_buf,
 		   unsigned read_len) __attribute__((warn_unused_result));
 
+/* The FIFOs towards the AP. spis_init starts them and then tells the
+ * secure world's app and the AP that this firmware runs. */
+void spis_init(void);
+/* -EBUSY when they do not fit now. */
+int spis_send(const uint32_t *words, unsigned count) __attribute__((warn_unused_result));
+unsigned spis_receive(uint32_t *words, unsigned count_max) __attribute__((warn_unused_result));
+bool spis_is_drained(void);
+/* Lets go of the AP's interrupt line once that is so. */
+void spis_poll(void);
+/* In the status that the AP reads, laid out as in bg_proto.h. */
+void spis_report_crash(unsigned exception, uint32_t address);
 #endif
