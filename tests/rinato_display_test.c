@@ -3,6 +3,10 @@
 #include "soc/mmu.h"
 #include "check.h"
 
+static uint32_t pixels[2 * 320 * 320];
+#undef FB_BASE
+#define FB_BASE ((uintptr_t)pixels)
+
 static void core_rests(void);
 #define wfi core_rests
 #include "display/display_rinato.c"
@@ -17,6 +21,7 @@ static bool te_runs, frame_ends, masked, irq_context, ends_before_mask, done_fla
 static bool edge_before_mask, te_enabled, te_pending;
 static uint32_t edge_at, writes, written_at;
 static unsigned failing_ldo;
+static bool writes_fail;
 static uint32_t ldos_on, lcd0;
 
 static void interrupts(void)
@@ -193,7 +198,7 @@ int dsim_write(const uint8_t *data, unsigned len)
 	CHECK(!armed && !kicked && !te_enabled);
 	if (!writes++)
 		written_at = clock_us;
-	return 0;
+	return writes_fail ? -EIO : 0;
 }
 
 int dsim_read(uint8_t cmd, uint8_t *buf, unsigned len)
@@ -296,6 +301,66 @@ static void supply_cases(void)
 	CHECK(ldos_on == (BIT(LDO_MIPI) | BIT(LDO_VDD3) | BIT(LDO_VCI)));
 }
 
+static void fails_and_starts_again(void)
+{
+	CHECK(!powered && !display_is_showing());
+	display_flip();
+	CHECK(!powered);
+	failing_ldo = 0;
+	uint32_t frames_before = frames;
+	display_flip();
+	CHECK(!powered && frames == frames_before);
+	clock_us += RESTART_GAP_MS * 1000;
+	display_flip();
+	frame_wait();
+	CHECK(powered && display_is_showing() && frames > frames_before && esd_on);
+}
+
+static void retry_cases(void)
+{
+	stop();
+	started = false;
+	panel_asleep = true;
+	restart_gap = 0;
+	failing_ldo = LDO_VDD3;
+	CHECK(display_init());
+	fails_and_starts_again();
+
+	display_sleep();
+	CHECK(!powered);
+	restart_gap = 0;
+	failing_ldo = LDO_VCI;
+	display_wake();
+	fails_and_starts_again();
+	CHECK(!idle);
+
+	/* The always-on face while it is off: it comes back in idle mode. */
+	display_sleep();
+	restart_gap = 0;
+	failing_ldo = LDO_MIPI;
+	display_wake_hidden();
+	display_set_idle(true);
+	fails_and_starts_again();
+	CHECK(idle);
+	restart_gap = 0;
+	esd = writes_fail = true;
+	display_flip();
+	CHECK(!powered);
+	writes_fail = false;
+	fails_and_starts_again();
+	CHECK(idle);
+
+	/* Asleep and awake again it starts at once. */
+	display_sleep();
+	failing_ldo = LDO_MIPI;
+	display_wake();
+	display_set_idle(true);
+	display_sleep();
+	failing_ldo = 0;
+	display_wake();
+	CHECK(display_is_showing() && !idle);
+}
+
 int main(void)
 {
 	display_set_idle_hook(hook);
@@ -341,5 +406,6 @@ int main(void)
 	      clock_us - kicked_t < FRAME_TIMEOUT_US + 1100);
 	brightness_cases();
 	supply_cases();
+	retry_cases();
 	return failures != 0;
 }

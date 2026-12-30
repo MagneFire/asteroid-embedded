@@ -769,8 +769,10 @@ static void recover(void)
 	}
 	bool was_idle = idle;
 	esd = false;
-	if (!start())
+	if (!start()) {
+		idle = was_idle;
 		return;
+	}
 	if (was_idle) {
 		run(idle_on, ARRAY_SIZE(idle_on));
 		idle = true;
@@ -801,14 +803,13 @@ bool display_init(void)
 	started = true;
 	memset(fb.buf[0], 0, FRAME_BYTES * 2);
 	dcache_clean_range(fb.buf[0], FRAME_BYTES * 2);
-	if (!start()) {
-		started = false;
-		return false;
-	}
+	panel_asleep = false;
+	/* The first frame tries again. */
+	if (!start())
+		return true;
 	push(fb.buf[fb.back]);
 	frame_wait();
 	show();
-	panel_asleep = false;
 	log_printf("display: %ux%u, started from off, FIMD %lu kHz, VCLK %lu kHz\n", WIDTH, HEIGHT,
 		   sclk_hz / 1000, vclk_hz / 1000);
 	return true;
@@ -911,8 +912,12 @@ void display_set_backlight_code(uint8_t code)
 
 void display_set_idle(bool enabled)
 {
-	if (!powered || panel_asleep || enabled == idle)
+	if (panel_asleep || enabled == idle)
 		return;
+	if (!powered) {
+		idle = enabled;
+		return;
+	}
 	display_active();
 	frame_wait();
 	if (enabled) {
@@ -933,8 +938,10 @@ void display_sleep(void)
 	if (!started || panel_asleep)
 		return;
 	panel_asleep = true;
-	if (!powered)
+	if (!powered) {
+		idle = false;
 		return;
+	}
 	display_active();
 	frame_wait();
 	if (idle)
@@ -947,7 +954,8 @@ void display_wake_hidden(void)
 {
 	if (!started || !panel_asleep)
 		return;
-	panel_asleep = !start();
+	panel_asleep = false;
+	start();
 }
 
 void display_show(void)
