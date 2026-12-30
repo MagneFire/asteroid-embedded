@@ -5,6 +5,8 @@
  *
  *   FILE_OPEN size32 crc32 name                  offset to send from, window
  *   FILE_OPEN_GZIP size32 crc32 length32 name    the same
+ *   FILE_OPEN_DELTA size32 crc32 length32 base_size32 base_crc32 name
+ *                                                the same
  *   FILE_FINISH                                  size
  *   FILE_ABORT
  *   FILE_READ offset32 name                      size, CRC-32
@@ -15,12 +17,17 @@
  *
  * The gzip file has no optional fields, size32 and crc32 are those of the
  * unpacked file. It is unpacked from the end of the buffer to its start, so
- * both have to fit. */
+ * both have to fit.
+ *
+ * The delta is raw deflate data, see lib/delta.h. Its base is the start of
+ * the partition that updates go to. */
 #include <string.h>
 #include "asteroid.h"
 #include "lib/bytes.h"
 #include "lib/crc32.h"
+#include "lib/delta.h"
 #include "lib/inflate.h"
+#include "storage/update.h"
 #include "usb/adb.h"
 #include "bt.h"
 #include "gatt.h"
@@ -39,7 +46,8 @@ enum file_op {
 	FILE_ABORT,
 	FILE_READ,
 	FILE_PROGRESS,
-	FILE_OPEN_GZIP
+	FILE_OPEN_GZIP,
+	FILE_OPEN_DELTA
 };
 
 enum file_status {
@@ -51,13 +59,16 @@ enum file_status {
 	FILE_E_INCOMPLETE,
 	FILE_E_CHECKSUM,
 	FILE_E_GAP,
-	FILE_E_GZIP
+	FILE_E_GZIP,
+	FILE_E_DELTA,
+	FILE_E_BASE
 };
 
-#define OPEN_SIZE      9
-#define OPEN_GZIP_SIZE 13
-#define READ_SIZE      5
-#define REPLY_SIZE     10
+#define OPEN_SIZE       9
+#define OPEN_GZIP_SIZE  13
+#define OPEN_DELTA_SIZE 21
+#define READ_SIZE       5
+#define REPLY_SIZE      10
 
 #define GZIP_HEADER_SIZE  10
 #define GZIP_TRAILER_SIZE 8
@@ -65,7 +76,7 @@ enum file_status {
 static uint16_t control_handle, data_handle;
 static bool control_subscribed, data_subscribed;
 
-static uint8_t request[OPEN_GZIP_SIZE + ADB_NAME_MAX];
+static uint8_t request[OPEN_DELTA_SIZE + ADB_NAME_MAX];
 static uint16_t request_len;
 static uint8_t reply[REPLY_SIZE];
 static bool reply_due;
@@ -73,6 +84,7 @@ static bool reply_due;
 struct open_request {
 	enum file_op code;
 	uint32_t size, crc, length;
+	uint32_t base_size, base_crc;
 };
 
 static struct {
@@ -95,6 +107,7 @@ static bool upload_can_resume(const struct open_request *wanted, const char *nam
 	const struct open_request *opened = &upload.request;
 	return upload.file && opened->code == wanted->code && opened->size == wanted->size &&
 	       opened->crc == wanted->crc && opened->length == wanted->length &&
+	       opened->base_size == wanted->base_size && opened->base_crc == wanted->base_crc &&
 	       !strcmp(upload.name, name);
 }
 
@@ -242,6 +255,52 @@ static void put_reply(uint8_t *out, uint8_t code, enum file_status status, uint3
 	put_le32(out + 6, extra);
 }
 
+#ifdef STAGE_BASE
+/* Shared with update_flash(). The unpacked delta goes behind the base. */
+#define BASE      ((uint8_t *)STAGE_BASE + STAGE_SIZE / 2)
+#define BASE_ROOM (STAGE_SIZE / 2)
+
+static enum file_status read_base(const struct open_request *wanted)
+{
+	/* An unpacked delta is larger than the file it makes. */
+	if (wanted->base_size > BASE_ROOM || wanted->size > BASE_ROOM - wanted->base_size)
+		return FILE_E_SIZE;
+	const char *why = update_read_base(BASE, wanted->base_size, wanted->base_crc);
+	if (why) {
+		log_printf("bt: no delta: %s\n", why);
+		return FILE_E_BASE;
+	}
+	return FILE_OK;
+}
+
+static bool apply_delta(void)
+{
+	const struct open_request *opened = &upload.request;
+	const struct delta_bytes base = { BASE, opened->base_size };
+	uint8_t *unpacked = BASE + base.len;
+	size_t size, used;
+	int ret = deflate_decode(upload.data, opened->length, unpacked, BASE_ROOM - base.len, &size,
+				 &used);
+	if (ret) {
+		log_printf("bt: %s does not unpack: %s\n", upload.name, inflate_strerror(ret));
+		return false;
+	}
+	wdt_feed();
+	const struct delta_bytes delta = { unpacked, size };
+	return delta_apply(&base, &delta, upload.file->data, opened->size);
+}
+#else
+static enum file_status read_base(const struct open_request *wanted)
+{
+	return FILE_E_BASE;
+}
+
+static bool apply_delta(void)
+{
+	return false;
+}
+#endif
+
 static enum file_status open_upload(const struct open_request *wanted, const char *name)
 {
 	download.file = NULL;
@@ -256,6 +315,13 @@ static enum file_status open_upload(const struct open_request *wanted, const cha
 		    (unpacks && wanted->length > file->cap - wanted->size)) {
 			adb_fs_remove(file);
 			return FILE_E_SIZE;
+		}
+		if (wanted->code == FILE_OPEN_DELTA) {
+			enum file_status status = read_base(wanted);
+			if (status != FILE_OK) {
+				adb_fs_remove(file);
+				return status;
+			}
 		}
 		file->writing = true;
 		upload.file = file;
@@ -298,6 +364,10 @@ static enum file_status finish_upload(void)
 		drop_upload();
 		return FILE_E_GZIP;
 	}
+	if (upload.request.code == FILE_OPEN_DELTA && !apply_delta()) {
+		drop_upload();
+		return FILE_E_DELTA;
+	}
 	wdt_feed();
 	if (crc32(0, file->data, upload.request.size) != upload.request.crc) {
 		log_printf("bt: %s has a wrong checksum\n", upload.name);
@@ -332,21 +402,26 @@ static enum file_status start_download(uint32_t offset, const char *name)
 static void handle_request(void)
 {
 	uint8_t code = request[0];
-	unsigned name_at = code == FILE_READ      ? READ_SIZE :
-			   code == FILE_OPEN_GZIP ? OPEN_GZIP_SIZE :
-						    OPEN_SIZE;
+	unsigned name_at = code == FILE_READ       ? READ_SIZE :
+			   code == FILE_OPEN_GZIP  ? OPEN_GZIP_SIZE :
+			   code == FILE_OPEN_DELTA ? OPEN_DELTA_SIZE :
+						     OPEN_SIZE;
 	const char *name = (const char *)request + name_at;
 	bool named = request_len > name_at && strlen(name) == request_len - name_at;
 	enum file_status status = FILE_E_REQUEST;
 	uint32_t value = 0, extra = 0;
 
-	if ((code == FILE_OPEN || code == FILE_OPEN_GZIP) && named) {
+	if ((code == FILE_OPEN || code == FILE_OPEN_GZIP || code == FILE_OPEN_DELTA) && named) {
 		struct open_request wanted = {
 			.code = code,
 			.size = le32(request + 1),
 			.crc = le32(request + 5),
 			.length = le32(request + (code == FILE_OPEN ? 1 : 9)),
 		};
+		if (code == FILE_OPEN_DELTA) {
+			wanted.base_size = le32(request + 13);
+			wanted.base_crc = le32(request + 17);
+		}
 		status = open_upload(&wanted, name);
 		value = status == FILE_OK ? upload.received : 0;
 		extra = WINDOW_SIZE;

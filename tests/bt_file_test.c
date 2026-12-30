@@ -2,6 +2,13 @@
 #include <stdio.h>
 #include <string.h>
 #include "asteroid.h"
+
+#undef STAGE_BASE
+#undef STAGE_SIZE
+#define STAGE_SIZE 0x40000
+#define STAGE_BASE stage
+static uint8_t stage[STAGE_SIZE];
+
 #include "../src/bt/gatt_file.c"
 #include "bt_gatt_fake.h"
 
@@ -34,6 +41,19 @@ static void notified(uint16_t handle, const uint8_t *data, unsigned len)
 	memcpy(got + offset, data + 4, len - 4);
 	got_len = offset + len - 4;
 	pieces++;
+}
+
+static uint8_t installed[70000];
+static unsigned base_reads;
+
+const char *update_read_base(uint8_t *base, uint32_t size, uint32_t crc)
+{
+	CHECK(base == stage + STAGE_SIZE / 2 && size <= STAGE_SIZE / 2);
+	base_reads++;
+	if (size > sizeof installed)
+		return "larger than the partition";
+	memcpy(base, installed, size);
+	return crc32(0, base, size) == crc ? NULL : "the partition holds another image";
 }
 
 uint32_t rtc_read(void)
@@ -156,7 +176,7 @@ static void test_requests(void)
 	struct answer answer;
 	CHECK(next_answer(&answer) && answer.code == FILE_ABORT && idle());
 
-	uint8_t longest_name[OPEN_GZIP_SIZE + ADB_NAME_MAX];
+	uint8_t longest_name[sizeof request];
 	memset(longest_name, 'a', sizeof longest_name);
 	longest_name[0] = FILE_OPEN;
 	CHECK(host_write(CHR_CONTROL, longest_name, sizeof longest_name) ==
@@ -306,11 +326,8 @@ static void test_resume(void)
 
 static uint8_t packed[300000];
 
-static uint32_t pack(const uint8_t *data, uint32_t len)
+static uint32_t store_blocks(uint32_t out, const uint8_t *data, uint32_t len)
 {
-	static const uint8_t header[GZIP_HEADER_SIZE] = { 0x1f, 0x8b, 8 };
-	uint32_t out = sizeof header;
-	memcpy(packed, header, sizeof header);
 	while (len) {
 		uint32_t part = len < 65535 ? len : 65535;
 		packed[out++] = part == len;
@@ -320,7 +337,14 @@ static uint32_t pack(const uint8_t *data, uint32_t len)
 		data += part;
 		len -= part;
 	}
-	return out + GZIP_TRAILER_SIZE;
+	return out;
+}
+
+static uint32_t pack(const uint8_t *data, uint32_t len)
+{
+	static const uint8_t header[GZIP_HEADER_SIZE] = { 0x1f, 0x8b, 8 };
+	memcpy(packed, header, sizeof header);
+	return store_blocks(sizeof header, data, len) + GZIP_TRAILER_SIZE;
 }
 
 static struct answer ask_open_gzip(const char *name, uint32_t size, uint32_t crc, uint32_t length)
@@ -411,6 +435,131 @@ static void test_gzip(void)
 	CHECK(ask_open_gzip("/fits", ADB_FILE_MAX + 1, 0, 1).status == FILE_E_SIZE);
 	CHECK(ask_open_gzip("/fits", 1000, 0, UINT32_MAX).status == FILE_E_SIZE);
 	CHECK(!adb_fs_find("/fits"));
+	bt_file_disconnected();
+}
+
+#define BASE_SIZE 60000
+#define NEW_SIZE  50000
+
+/* Makes the first half from the base and stores the second half. */
+static uint32_t pack_delta(const uint8_t *data)
+{
+	static uint8_t delta[2 * DELTA_RECORD_SIZE + NEW_SIZE];
+	const uint32_t half = NEW_SIZE / 2;
+	uint8_t *add = delta + 2 * DELTA_RECORD_SIZE;
+	memset(delta, 0, sizeof delta);
+	put_le32(delta + 8, BASE_SIZE / 2);
+	put_le32(delta + 12, half);
+	put_le32(delta + 16, half);
+	for (uint32_t i = 0; i < half; i++)
+		add[i] = (uint8_t)(data[i] - installed[BASE_SIZE / 2 + i]);
+	memcpy(add + half, data + half, half);
+	return store_blocks(0, delta, sizeof delta);
+}
+
+static struct answer ask_open_delta(const char *name, const struct open_request *wanted)
+{
+	uint8_t data[OPEN_DELTA_SIZE + ADB_NAME_MAX] = { FILE_OPEN_DELTA };
+	put_le32(data + 1, wanted->size);
+	put_le32(data + 5, wanted->crc);
+	put_le32(data + 9, wanted->length);
+	put_le32(data + 13, wanted->base_size);
+	put_le32(data + 17, wanted->base_crc);
+	memcpy(data + OPEN_DELTA_SIZE, name, strlen(name));
+	return ask(data, OPEN_DELTA_SIZE + (unsigned)strlen(name));
+}
+
+static void test_delta(void)
+{
+	for (unsigned i = 0; i < sizeof installed; i++)
+		installed[i] = (uint8_t)(i * 3 + i / 253);
+	const struct open_request fine = {
+		.size = NEW_SIZE,
+		.crc = crc32(0, image, NEW_SIZE),
+		.length = pack_delta(image),
+		.base_size = BASE_SIZE,
+		.base_crc = crc32(0, installed, BASE_SIZE),
+	};
+	struct open_request wanted = fine;
+	open_link();
+
+	CHECK(ask_open_delta("/mcu.new", &fine).status == FILE_OK && base_reads == 1);
+	source = packed;
+	send_range(0, 1000);
+	source = image;
+	bt_file_disconnected();
+	open_link();
+	struct answer answer = ask_open_delta("/mcu.new", &fine);
+	CHECK(answer.status == FILE_OK && answer.value == 1000 && answer.extra == WINDOW_SIZE);
+	CHECK(base_reads == 1);
+	CHECK(send_packed(1000, fine.length) == FILE_OK);
+	const struct adb_file *file = adb_fs_find("/mcu.new");
+	CHECK(file && file->size == NEW_SIZE && !memcmp(file->data, image, NEW_SIZE));
+
+	CHECK(ask_open_delta("/mcu.new", &fine).status == FILE_OK);
+	source = packed;
+	send_range(0, 1000);
+	source = image;
+	wanted.base_size = 512;
+	wanted.base_crc = crc32(0, installed, 512);
+	base_reads = 0;
+	answer = ask_open_delta("/mcu.new", &wanted);
+	CHECK(answer.status == FILE_OK && !answer.value && base_reads == 1);
+	CHECK(send_packed(0, fine.length) == FILE_E_DELTA && !adb_fs_find("/mcu.new"));
+
+	wanted = fine;
+	wanted.base_crc ^= 1;
+	CHECK(ask_open_delta("/mcu.new", &wanted).status == FILE_E_BASE);
+	CHECK(!adb_fs_find("/mcu.new") && !bt_file_is_active());
+	wanted = fine;
+	wanted.base_size = sizeof installed + 1;
+	CHECK(ask_open_delta("/mcu.new", &wanted).status == FILE_E_BASE);
+
+	wanted = fine;
+	wanted.crc ^= 1;
+	CHECK(ask_open_delta("/mcu.new", &wanted).status == FILE_OK);
+	CHECK(send_packed(0, fine.length) == FILE_E_CHECKSUM && !adb_fs_find("/mcu.new"));
+
+	for (int i = -1; i <= 1; i += 2) {
+		wanted = fine;
+		wanted.size += (uint32_t)i;
+		CHECK(ask_open_delta("/mcu.new", &wanted).status == FILE_OK);
+		CHECK(send_packed(0, fine.length) == FILE_E_DELTA && !adb_fs_find("/mcu.new"));
+	}
+	wanted = fine;
+	wanted.length -= 100;
+	CHECK(ask_open_delta("/mcu.new", &wanted).status == FILE_OK);
+	CHECK(send_packed(0, wanted.length) == FILE_E_DELTA && !adb_fs_find("/mcu.new"));
+
+	/* The base and the unpacked delta share one half, the file and the delta the other. */
+	static const struct {
+		uint32_t size, length, base_size;
+	} large[] = {
+		{ STAGE_SIZE / 2 - BASE_SIZE + 1, 1000, BASE_SIZE },
+		{ NEW_SIZE, 1000, STAGE_SIZE / 2 + 1 },
+		{ NEW_SIZE, 1000, UINT32_MAX },
+		{ UINT32_MAX, 1000, BASE_SIZE },
+		{ NEW_SIZE, UINT32_MAX, BASE_SIZE },
+		{ NEW_SIZE, ADB_BIG_MAX - NEW_SIZE + 1, BASE_SIZE },
+	};
+
+	base_reads = 0;
+	for (unsigned i = 0; i < ARRAY_SIZE(large); i++) {
+		wanted = fine;
+		wanted.size = large[i].size;
+		wanted.length = large[i].length;
+		wanted.base_size = large[i].base_size;
+		CHECK(ask_open_delta("/mcu.new", &wanted).status == FILE_E_SIZE);
+		CHECK(!adb_fs_find("/mcu.new") && !base_reads);
+	}
+
+	wanted = fine;
+	wanted.size = STAGE_SIZE / 2 - BASE_SIZE;
+	static uint8_t zeros[STAGE_SIZE / 2 - BASE_SIZE + DELTA_RECORD_SIZE];
+	put_le32(zeros + 4, wanted.size);
+	wanted.length = store_blocks(0, zeros, sizeof zeros);
+	CHECK(ask_open_delta("/mcu.new", &wanted).status == FILE_OK);
+	CHECK(send_packed(0, wanted.length) == FILE_E_DELTA);
 	bt_file_disconnected();
 }
 
@@ -525,6 +674,7 @@ int main(void)
 	test_gaps();
 	test_resume();
 	test_gzip();
+	test_delta();
 	test_replaced();
 	test_download();
 	if (stub_failures)
