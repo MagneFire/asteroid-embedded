@@ -1,0 +1,41 @@
+/* The BG coprocessor's image: the code from 0 and the initialized data,
+ * which the loader writes to the chip's memory, and the rest of the RAM. The
+ * checksum and the version sit where the loader looks for them, so the code
+ * has to end before them. The build runs this through the C preprocessor. */
+#include "memmap.h"
+ENTRY(reset_handler)
+PHDRS
+{
+    code PT_LOAD FLAGS(5);
+    ram PT_LOAD FLAGS(6);
+    data PT_LOAD FLAGS(6);
+}
+SECTIONS
+{
+    . = TCM_BASE;
+    .vector : {
+        KEEP(*(.vector))
+        *(.text.reset)
+        *(.text .text.*)
+        *(.rodata .rodata.*)
+        . = ALIGN(4);
+    } :code
+    ASSERT(. <= IMAGE_INFO_BASE, "the image runs into its checksum")
+    .image_info_place_holder IMAGE_INFO_BASE : { KEEP(*(.image_info_place_holder)) } :code
+    ASSERT(. <= RAM_BASE, "the image runs into the RAM")
+    .ram RAM_BASE (NOLOAD) : {
+        . += STACK_SIZE;
+        _stack_top = .;
+        _bss_start = .;
+        *(.bss .bss.*) *(COMMON)
+        . = ALIGN(4);
+        _bss_end = .;
+    } :ram
+    ASSERT(_bss_end <= DATA_BASE, "the RAM runs into the data")
+    .data DATA_BASE : {
+        *(.data .data.*)
+        . = ALIGN(4);
+    } :data
+    ASSERT(. <= TCM_END, "the data does not fit")
+    /DISCARD/ : { *(.ARM.exidx*) *(.ARM.extab*) *(.comment) *(.note*) }
+}

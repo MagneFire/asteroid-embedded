@@ -127,3 +127,9 @@ set(SRCS_apollo3
   src/companion/wire.c src/companion/link.c src/companion/proto.c src/companion/companion.c
   src/companion/sensors.c
   src/compass_app.c)
+
+# hoki's QCC1110: only its sensors and the crown, with the AP's drivers for them.
+set(SRCS_qcc1110
+  src/soc/qcc1110/start.S src/soc/qcc1110/image_info.c src/soc/qcc1110/main.c src/soc/qcc1110/clk.c
+  src/soc/qcc1110/irq.c src/soc/qcc1110/timer.c src/soc/qcc1110/gpio.c src/soc/qcc1110/log.c src/lib/libc.c
+  src/lib/fmt.c)

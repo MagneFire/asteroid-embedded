@@ -57,7 +57,7 @@ elseif(SOC STREQUAL apollo3)
   set(UI_CFG --check-cfg cfg\(glyph_bins\) --cfg slint_small_heap --cfg optimize_attribute)
   set(UI_RUSTFLAGS -Zlocation-detail=none -Zfmt-debug=none)
 else()
-  message(FATAL_ERROR "SOC=${SOC}: qcom, omap3, bcm23550, exynos3250, apollo3, host or sim")
+  message(FATAL_ERROR "SOC=${SOC}: qcom, omap3, bcm23550, exynos3250, apollo3, qcc1110, host or sim")
 endif()
 
 set(ARCH_FLAGS -mcpu=${CPU} -mthumb -mfloat-abi=hard -mfpu=${FPU})

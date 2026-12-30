@@ -7,7 +7,7 @@ clang_tidy_diff := if uv != "" { "uvx --from clang-tidy==23.1.8 clang-tidy-diff.
 # Homebrew's rustup is keg-only, and slint-viewer is a cargo install.
 export PATH := env("PATH") + ":/opt/homebrew/opt/rustup/bin:" + home_directory() + "/.cargo/bin"
 
-tidy_presets := "host sim qcom omap3 bcm23550 exynos3250 apollo3"
+tidy_presets := "host sim qcom omap3 bcm23550 exynos3250 apollo3 qcc1110"
 fuzz_cc := if path_exists("/opt/homebrew/opt/llvm/bin/clang") == "true" { "/opt/homebrew/opt/llvm/bin/clang" } else { "clang" }
 fuzz_targets := "notify weather fdt inflate delta adb ext4 squashfs fat sony_ta"
 # Per call, as `just TEST=hang run`: hang stalls the main loop, abort takes a data abort, overflow
@@ -31,7 +31,7 @@ beluga_mcu_resume := "echo 1 > /sys/devices/virtual/graphics/fb0/mdss_fb_disp_en
 [parallel]
 default: (build "qcom") (build "omap3") (build "bcm23550") (build "exynos3250")
 
-# One SoC's image (qcom, omap3, bcm23550, exynos3250 or apollo3); other -D flags, such as -DUI_LEAVE_OUT=, stay set
+# One SoC's image (qcom, omap3, bcm23550, exynos3250, apollo3 or qcc1110); other -D flags, such as -DUI_LEAVE_OUT=, stay set
 build soc *flags:
     cmake --preset {{soc}} {{settings}} {{flags}}
     cmake --build --preset {{soc}}

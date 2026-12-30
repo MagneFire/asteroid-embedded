@@ -21,6 +21,7 @@
     { "name": "bcm23550", "inherits": "cross", "displayName": "BCM23550 (tetra)" },
     { "name": "exynos3250", "inherits": "cross", "displayName": "Exynos 3250 (rinato)" },
     { "name": "apollo3", "inherits": "cross", "displayName": "Apollo3 Blue (beluga's MCU)" },
+    { "name": "qcc1110", "inherits": "cross", "displayName": "QCC1110 (hoki's MCU)" },
     { "name": "host", "inherits": "base", "displayName": "Host unit tests" },
     { "name": "sim", "inherits": "base", "displayName": "Simulator" },
     {
@@ -36,6 +37,7 @@
     { "name": "bcm23550", "configurePreset": "bcm23550" },
     { "name": "exynos3250", "configurePreset": "exynos3250" },
     { "name": "apollo3", "configurePreset": "apollo3" },
+    { "name": "qcc1110", "configurePreset": "qcc1110" },
     { "name": "host", "configurePreset": "host" },
     { "name": "sim", "configurePreset": "sim" },
     { "name": "fuzz", "configurePreset": "fuzz", "targets": ["fuzz"] }
