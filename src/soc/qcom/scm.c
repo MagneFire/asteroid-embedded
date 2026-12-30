@@ -10,6 +10,7 @@
 #include "asteroid.h"
 #include "soc/mmu.h"
 #include "config.h"
+#include "soc/qcom/smccc.h"
 
 #define SCM_CLASS_REGISTER (0x2 << 8)
 #define SCM_MASK_IRQS      BIT(5)
@@ -32,7 +33,7 @@
 #define PSCI_FEATURES       0x8400000au
 #define SCM_INTERRUPTED     1
 
-static void smccc_smc(uint32_t regs[7])
+void smccc_smc(uint32_t regs[7])
 {
 	register uint32_t reg0 __asm__("r0") = regs[0];
 	register uint32_t reg1 __asm__("r1") = regs[1];
