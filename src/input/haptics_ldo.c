@@ -9,10 +9,12 @@ static bool ldo_init(void)
 
 static void ldo_set(bool on)
 {
-	if (on)
-		regulator_enable(board->motor_pins.ldo, board->motor_pins.ldo_uv);
-	else
-		regulator_disable(board->motor_pins.ldo);
+	if (on) {
+		if (!regulator_enable(board->motor_pins.ldo, board->motor_pins.ldo_uv))
+			return;
+		log_printf("haptics: ldo %u on not acknowledged\n", board->motor_pins.ldo);
+	}
+	regulator_disable(board->motor_pins.ldo);
 }
 
 const struct motor_driver motor_ldo = { .init = ldo_init, .set = ldo_set };

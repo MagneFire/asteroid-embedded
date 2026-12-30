@@ -62,16 +62,21 @@ static void gp_set(bool want)
 {
 	if (want == on)
 		return;
-	on = want;
 	if (!want) {
+		on = false;
 		gpio_set(GPIO_ENABLE, 0);
 		writel(0, GP_CBCR);
 		if (board->motor_pins.ldo)
 			regulator_disable(board->motor_pins.ldo);
 		return;
 	}
-	if (board->motor_pins.ldo)
-		regulator_enable(board->motor_pins.ldo, board->motor_pins.ldo_uv);
+	if (board->motor_pins.ldo &&
+	    regulator_enable(board->motor_pins.ldo, board->motor_pins.ldo_uv)) {
+		log_printf("haptics: l%u on not acknowledged\n", board->motor_pins.ldo);
+		regulator_disable(board->motor_pins.ldo);
+		return;
+	}
+	on = true;
 	clock_set(100);
 	writel(1, GP_CBCR);
 	gpio_set(GPIO_ENABLE, 1);
