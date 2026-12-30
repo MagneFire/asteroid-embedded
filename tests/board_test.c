@@ -695,6 +695,17 @@ int main(int argc, char **argv)
 	CHECK(!memcmp(board_hoki.usb_phy_init, (const uint8_t[4]){ 0x73, 0x3f, 0x7f }, 4));
 	CHECK(board_hoki.motor == &motor_pm660_erm && board_hoki.motor_pins.vib_mv == 3200);
 	CHECK(!board_hoki.hub && !board_hoki.light && !board_hoki.bt.patch && !board_hoki.bt.wcnss);
+	/* NOM_CAP is 299 mAh, and the gauge's last used word is there. */
+	const struct pm660_cell *hoki_cell = board_hoki.gauge.pm660_cell;
+	CHECK(board_hoki.battery_driver == &battery_pm660 && hoki_cell &&
+	      hoki_cell->icl_ma == 800 && hoki_cell->policy);
+	CHECK(hoki_cell && hoki_cell->mah == 300 && hoki_cell->fcc_max_ma == 300 &&
+	      hoki_cell->float_mv == 4450 && hoki_cell->chg_term_ma == 25 &&
+	      hoki_cell->cutoff_mv == 3200 && hoki_cell->empty_mv == 2850 &&
+	      hoki_cell->sys_term_ma == -125 && hoki_cell->therm_coeffs[0] == 0xd2);
+	CHECK(hoki_cell && hoki_cell->profile && hoki_cell->profile[0] == 0xa2 &&
+	      hoki_cell->profile[136] == 0x2b && hoki_cell->profile[137] == 0x01 &&
+	      hoki_cell->profile[148] == 0xff && !hoki_cell->profile[PM660_PROFILE_LEN - 1]);
 
 	/* Only smelt's always-on face has its own backlight code. */
 	CHECK(board_smelt.backlight_aod_code == 36 && board_smelt.aod_curve == &lm3535_aod_curve);

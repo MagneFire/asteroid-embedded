@@ -7,8 +7,8 @@
 #include "soc/qcom/battery_pm660.c"
 #include "check.h"
 
-const struct touch_driver touch_tma525;
-const struct motor_driver motor_aw8624;
+const struct touch_driver touch_tma525, touch_raydium;
+const struct motor_driver motor_aw8624, motor_pm660_erm;
 const struct hub_driver hub_snshub;
 const struct light_driver light_snshub;
 
@@ -343,6 +343,32 @@ static void test_beluga_limits(void)
 			       apsd & 0x10 ? 1000 :
 					     500));
 	}
+}
+
+static void test_hoki_limits(void)
+{
+	const struct pm660_cell *cell_hoki = board_hoki.gauge.pm660_cell;
+	LIMITS(cell_hoki, -100, false, 0, 0, 0);
+	LIMITS(cell_hoki, 19, false, 0, 0, 0);
+	LIMITS(cell_hoki, 20, false, 0, 0, 0);
+	LIMITS(cell_hoki, 21, true, 150, 4450, 4350);
+	LIMITS(cell_hoki, 160, true, 150, 4450, 4350);
+	LIMITS(cell_hoki, 161, true, 300, 4450, 4350);
+	LIMITS(cell_hoki, 250, true, 300, 4450, 4350);
+	LIMITS(cell_hoki, 460, true, 300, 4450, 4350);
+	LIMITS(cell_hoki, 461, true, 300, 4200, 4100);
+	LIMITS(cell_hoki, 580, true, 300, 4200, 4100);
+	LIMITS(cell_hoki, 581, false, 0, 0, 0);
+	LIMITS(cell_hoki, 900, false, 0, 0, 0);
+	/* A computer, a float charger, nothing found, then OCP, CDP, DCP and
+	 * both QC versions. */
+	CHECK(pm660_calc_usb_icl_ma(cell_hoki, 0x01) == 350 &&
+	      pm660_calc_usb_icl_ma(cell_hoki, 0x81) == 350);
+	CHECK(pm660_calc_usb_icl_ma(cell_hoki, 0x10) == 500 &&
+	      pm660_calc_usb_icl_ma(cell_hoki, 0) == 500);
+	static const uint8_t chargers[] = { 0x02, 0x04, 0x08, 0x28, 0x48 };
+	for (unsigned i = 0; i < ARRAY_SIZE(chargers); i++)
+		CHECK(pm660_calc_usb_icl_ma(cell_hoki, chargers[i]) == 800);
 }
 
 static void test_driver(void)
@@ -896,12 +922,58 @@ static void test_no_cell(void)
 	CHECK(regs[CHGR_FCC] == 16 && regs[CHGR_FV] == 126);
 }
 
+/* What reaches the charger with the Gen 6's own cell. */
+static void test_hoki_charge(void)
+{
+	memset(regs, 0, sizeof regs);
+	memset(sram, 0, sizeof sram);
+	ima_idle();
+	sram_words = true;
+	regs[CHGR_CFG2] = 0xc0;
+	regs[USBIN_APSD] = 0x01;
+	set_soc(124);
+	set_mv(4000);
+	set_temp(250);
+	vbus_on = true;
+	ready = false;
+	soc_ready_in = 3;
+	test_board.gauge.pm660_cell = board_hoki.gauge.pm660_cell;
+	pm660_init();
+	CHECK(ready && charge_enabled() && !regs[CHGR_CFG2]);
+	CHECK(regs[USBIN_ICL] == 14 && regs[CHGR_FCC] == 12);
+	CHECK(regs[CHGR_FV] == 128 && pm660_calc_fv_mv(128) == 4447);
+	CHECK(sram_byte(SRAM_FLOAT_V, 1) == pm660_calc_fg_thr_code(4350));
+	regs[USBIN_APSD] = 0x10;
+	set_temp(100);
+	step(CABLE_POLL_MS);
+	CHECK(regs[USBIN_ICL] == 20 && regs[CHGR_FCC] == 6 && regs[CHGR_FV] == 128);
+	regs[USBIN_APSD] = 0x08;
+	set_temp(500);
+	step(CABLE_POLL_MS);
+	CHECK(regs[USBIN_ICL] == 32 && regs[CHGR_FCC] == 12 && regs[CHGR_FV] == 95);
+	CHECK(pm660_calc_fv_mv(95) == 4200 && charge_enabled());
+	set_temp(585);
+	step(CABLE_POLL_MS);
+	CHECK(!charge_enabled());
+	set_temp(250);
+	step(CABLE_POLL_MS);
+	CHECK(charge_enabled() && regs[CHGR_FV] == 128);
+	set_temp(10);
+	step(CABLE_POLL_MS);
+	CHECK(!charge_enabled());
+	sram_words = false;
+	regs[USBIN_APSD] = 0;
+	set_temp(250);
+	test_board.gauge.pm660_cell = &cell_46;
+}
+
 int main(void)
 {
 	test_decoding();
 	test_codes();
 	test_zones();
 	test_beluga_limits();
+	test_hoki_limits();
 	test_driver();
 	test_temp_text();
 	test_coulomb_counter();
@@ -912,6 +984,7 @@ int main(void)
 	test_false_empty();
 	test_off_at_start();
 	test_no_cell();
+	test_hoki_charge();
 	if (failures)
 		printf("%d failures\n", failures);
 	return failures != 0;
