@@ -122,6 +122,7 @@ static const uint32_t shader_f_fs_code[] = {
 };
 
 static struct gpu_shader shader_a_vs __attribute__((unused)) = {
+	.shader_id = GPU_SHADER_A_VS,
 	.code = shader_a_vs_code, .ndwords = ARRAY_SIZE(shader_a_vs_code),
 	.instrlen = 1, .constlen = 0, .max_reg = 0, .max_half_reg = -1,
 	.total_in = 4, .sysval_in = 0, .varying_in = 0,
@@ -131,6 +132,7 @@ static struct gpu_shader shader_a_vs __attribute__((unused)) = {
 };
 
 static struct gpu_shader shader_b_fs __attribute__((unused)) = {
+	.shader_id = GPU_SHADER_B_FS,
 	.code = shader_b_fs_code, .ndwords = ARRAY_SIZE(shader_b_fs_code),
 	.instrlen = 2, .constlen = 1, .max_reg = 0, .max_half_reg = -1,
 	.total_in = 0, .sysval_in = 2, .varying_in = 0,
@@ -139,6 +141,7 @@ static struct gpu_shader shader_b_fs __attribute__((unused)) = {
 };
 
 static struct gpu_shader shader_c_vs __attribute__((unused)) = {
+	.shader_id = GPU_SHADER_C_VS,
 	.code = shader_c_vs_code, .ndwords = ARRAY_SIZE(shader_c_vs_code),
 	.instrlen = 1, .constlen = 0, .max_reg = 1, .max_half_reg = -1,
 	.total_in = 8, .sysval_in = 0, .varying_in = 0,
@@ -149,6 +152,7 @@ static struct gpu_shader shader_c_vs __attribute__((unused)) = {
 };
 
 static struct gpu_shader shader_c_fs __attribute__((unused)) = {
+	.shader_id = GPU_SHADER_C_FS,
 	.code = shader_c_fs_code, .ndwords = ARRAY_SIZE(shader_c_fs_code),
 	.instrlen = 2, .constlen = 0, .max_reg = 1, .max_half_reg = -1,
 	.total_in = 4, .sysval_in = 2, .varying_in = 1,
@@ -158,6 +162,7 @@ static struct gpu_shader shader_c_fs __attribute__((unused)) = {
 };
 
 static struct gpu_shader shader_d_vs __attribute__((unused)) = {
+	.shader_id = GPU_SHADER_D_VS,
 	.code = shader_d_vs_code, .ndwords = ARRAY_SIZE(shader_d_vs_code),
 	.instrlen = 1, .constlen = 0, .max_reg = 1, .max_half_reg = -1,
 	.total_in = 6, .sysval_in = 0, .varying_in = 0,
@@ -168,6 +173,7 @@ static struct gpu_shader shader_d_vs __attribute__((unused)) = {
 };
 
 static struct gpu_shader shader_d_fs __attribute__((unused)) = {
+	.shader_id = GPU_SHADER_D_FS,
 	.code = shader_d_fs_code, .ndwords = ARRAY_SIZE(shader_d_fs_code),
 	.instrlen = 2, .constlen = 0, .max_reg = 1, .max_half_reg = -1,
 	.total_in = 2, .sysval_in = 2, .varying_in = 1,
@@ -178,6 +184,7 @@ static struct gpu_shader shader_d_fs __attribute__((unused)) = {
 };
 
 static struct gpu_shader shader_e_fs __attribute__((unused)) = {
+	.shader_id = GPU_SHADER_E_FS,
 	.code = shader_e_fs_code, .ndwords = ARRAY_SIZE(shader_e_fs_code),
 	.instrlen = 2, .constlen = 1, .max_reg = 2, .max_half_reg = -1,
 	.total_in = 2, .sysval_in = 2, .varying_in = 1,
@@ -188,6 +195,7 @@ static struct gpu_shader shader_e_fs __attribute__((unused)) = {
 };
 
 static struct gpu_shader shader_f_vs __attribute__((unused)) = {
+	.shader_id = GPU_SHADER_F_VS,
 	.code = shader_f_vs_code, .ndwords = ARRAY_SIZE(shader_f_vs_code),
 	.instrlen = 1, .constlen = 0, .max_reg = 2, .max_half_reg = -1,
 	.total_in = 10, .sysval_in = 0, .varying_in = 0,
@@ -198,6 +206,7 @@ static struct gpu_shader shader_f_vs __attribute__((unused)) = {
 };
 
 static struct gpu_shader shader_f_fs __attribute__((unused)) = {
+	.shader_id = GPU_SHADER_F_FS,
 	.code = shader_f_fs_code, .ndwords = ARRAY_SIZE(shader_f_fs_code),
 	.instrlen = 3, .constlen = 0, .max_reg = 3, .max_half_reg = -1,
 	.total_in = 6, .sysval_in = 2, .varying_in = 2,
@@ -253,6 +262,7 @@ static const uint32_t shader_g_fs_code[] = {
 };
 
 static struct gpu_shader shader_g_vs __attribute__((unused)) = {
+	.shader_id = GPU_SHADER_G_VS,
 	.code = shader_g_vs_code, .ndwords = ARRAY_SIZE(shader_g_vs_code),
 	.instrlen = 2, .constlen = 2, .max_reg = 3, .max_half_reg = -1,
 	.total_in = 10, .sysval_in = 0, .varying_in = 0,
@@ -263,6 +273,7 @@ static struct gpu_shader shader_g_vs __attribute__((unused)) = {
 };
 
 static struct gpu_shader shader_g_fs __attribute__((unused)) = {
+	.shader_id = GPU_SHADER_G_FS,
 	.code = shader_g_fs_code, .ndwords = ARRAY_SIZE(shader_g_fs_code),
 	.instrlen = 7, .constlen = 2, .max_reg = 4, .max_half_reg = -1,
 	.total_in = 8, .sysval_in = 2, .varying_in = 2,

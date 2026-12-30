@@ -44,7 +44,23 @@
 #define GPU_STAGE_VS     0
 #define GPU_STAGE_FS     1
 
+enum gpu_shader_id {
+	GPU_SHADER_A_VS,
+	GPU_SHADER_B_FS,
+	GPU_SHADER_C_VS,
+	GPU_SHADER_C_FS,
+	GPU_SHADER_D_VS,
+	GPU_SHADER_D_FS,
+	GPU_SHADER_E_FS,
+	GPU_SHADER_F_VS,
+	GPU_SHADER_F_FS,
+	GPU_SHADER_G_VS,
+	GPU_SHADER_G_FS,
+	GPU_SHADERS
+};
+
 struct gpu_shader {
+	enum gpu_shader_id shader_id;
 	const uint32_t *code;
 	uint32_t ndwords;
 	uint8_t instrlen, constlen;
