@@ -132,4 +132,4 @@ set(SRCS_apollo3
 set(SRCS_qcc1110
   src/soc/qcc1110/start.S src/soc/qcc1110/image_info.c src/soc/qcc1110/main.c src/soc/qcc1110/clk.c
   src/soc/qcc1110/irq.c src/soc/qcc1110/timer.c src/soc/qcc1110/gpio.c src/soc/qcc1110/i2c.c src/soc/qcc1110/spi.c
-  src/soc/qcc1110/log.c src/lib/libc.c src/lib/fmt.c src/lib/reg.c)
+  src/soc/qcc1110/log.c src/soc/qcc1110/bmi26x.c src/lib/libc.c src/lib/fmt.c src/lib/reg.c)
