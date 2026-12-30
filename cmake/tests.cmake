@@ -122,6 +122,7 @@ host_test(update BUILTINS
           -DBOOT_KERNEL_MAX=0 -DBOOT_ZERO_PAGE=0
   LIBS host_sha1
   ARGS ${B}/update.img ${B}/update-other.img)
+host_test(delta BUILTINS SOURCES src/lib/delta.c OPTIONS -D_GNU_SOURCE)
 host_test(squashfs BUILTINS SOURCES src/storage/squashfs.c src/lib/inflate.c src/lib/lz4.c OPTIONS -D_GNU_SOURCE)
 host_test(fat BUILTINS SOURCES src/storage/fat.c)
 host_test(firmware)
