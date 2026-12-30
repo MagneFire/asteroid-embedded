@@ -112,7 +112,7 @@ void dsi_phy_12nm_stop_pll(void)
 		       PLL_POWERUP_CTRL, 1);
 }
 
-int dsi_phy_12nm_start_pll(void)
+bool dsi_phy_12nm_start_pll(void)
 {
 	/* Set by the stop, and an error once the PLL runs. */
 	if (readl(DSI_CLK_STATUS) & DSI_CLK_STATUS_PLL_UNLOCKED)
@@ -122,10 +122,10 @@ int dsi_phy_12nm_start_pll(void)
 	write_and_wait(0x49, SYS_CTRL, 5);
 	write_and_wait(0xc9, SYS_CTRL, 50);
 	if (!reg_wait(PHY(STAT0), STAT0_LOCKED, STAT0_LOCKED, LOCK_TIMEOUT_US))
-		return -ETIMEDOUT;
+		return false;
 	delay_us(1);
 	write_and_wait(readl(PHY(PLL_CTRL)) | 1, PLL_CTRL, 1);
 	writel(readl(PHY(SSC0)) | SSC0_GP_CLK_EN, PHY(SSC0));
 	dsb();
-	return 0;
+	return true;
 }

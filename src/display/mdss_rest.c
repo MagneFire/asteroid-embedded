@@ -220,7 +220,7 @@ bool mdss_rest_enter(uint32_t pipe_base, uint32_t pipe_flush)
 static void start_pll(void)
 {
 	for (unsigned i = 0; i < PLL_TRIES; i++)
-		if (!dsi_phy_12nm_start_pll())
+		if (dsi_phy_12nm_start_pll())
 			return;
 	log_printf("display: DSI PLL not locked, not resting any more\n");
 	stage = MDSS_REST_OFF;

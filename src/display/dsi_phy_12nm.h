@@ -12,7 +12,7 @@ void dsi_phy_12nm_restore(void);
 void dsi_phy_12nm_disable_drivers(void);
 void dsi_phy_12nm_enable_drivers(void);
 void dsi_phy_12nm_stop_pll(void);
-/* 0 or -ETIMEDOUT without a lock. */
-int dsi_phy_12nm_start_pll(void) __attribute__((warn_unused_result));
+/* False without a lock. */
+bool dsi_phy_12nm_start_pll(void) __attribute__((warn_unused_result));
 
 #endif
