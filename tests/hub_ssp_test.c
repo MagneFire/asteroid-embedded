@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <string.h>
 #include "board/board.h"
 #include "check.h"
 #include "off_wrist.h"
@@ -18,7 +19,8 @@ const struct board *board = &fake;
 static uint64_t us;
 static unsigned level[16];
 static void (*edge_fn)(unsigned n);
-static bool sched_armed, posted, supply = true;
+static bool sched_armed, posted, supply = true, supply_fails;
+static unsigned supply_tries, supply_logs;
 static uint32_t sched_t;
 
 static struct {
@@ -219,10 +221,16 @@ void wake_pin_set(unsigned pin, enum wake_pin_level level)
 {
 }
 
+void log_printf(const char *fmt, ...)
+{
+	supply_logs += !!strstr(fmt, "supply not on");
+}
+
 int regulator_enable(uint32_t regulator, uint32_t voltage_uv)
 {
+	supply_tries++;
 	supply = true;
-	return 0;
+	return supply_fails ? -EIO : 0;
 }
 
 int regulator_disable(uint32_t regulator)
@@ -637,16 +645,59 @@ static void heart_rate(void)
 	CHECK(hub_ssp.get_heart_rate(NULL, &readings) == HUB_NONE && readings == 0);
 }
 
-/* A refused command with nothing else to send leaves the task idle. */
-static void refused_then_idle(void)
+static void heart_rate_unpowered(void)
 {
+	hub.adds = supply_tries = 0;
+	supply_fails = true;
+	hub_ssp.heart_rate_set_enabled(true);
+	run(HR_RETRY_MS - 100);
+	CHECK(supply_tries == 1 && !supply && !hr_powered && hub.adds == 0 && sched_armed);
+	run(4 * HR_RETRY_MS);
+	CHECKF(supply_tries == 5 && !supply && !hr_powered, "%u tries", supply_tries);
+	CHECK(supply_logs == 1);
+	supply_fails = false;
+	run(HR_RETRY_MS + 100);
+	CHECK(supply_tries == 6 && supply && hub.adds == 1 && told.heart_rate.on);
+	hub_ssp.heart_rate_set_enabled(false);
+	run(100);
+	CHECK(!supply && !sched_armed);
+
+	supply_fails = true;
+	hub_ssp.heart_rate_set_enabled(true);
+	run(100);
+	hub_ssp.heart_rate_set_enabled(false);
+	run(2 * HR_RETRY_MS);
+	CHECK(supply_tries == 7 && !sched_armed);
+	supply_fails = false;
+}
+
+/* The hub does not answer when told to start the sensor. */
+static void heart_rate_refused(void)
+{
+	unsigned resets = hub.resets;
+	hub.adds = supply_tries = 0;
 	hub.refuses = SSP_SENSOR_ADD;
 	hub_ssp.heart_rate_set_enabled(true);
-	run(5000);
-	CHECK(hr_refused && !sched_armed);
+	run(HR_RETRY_MS);
+	CHECK(hub.adds == 1 && hr_refused && !supply && supply_tries == 1);
+	hub.refuses = 0;
+	run(HR_RETRY_MS);
+	CHECK(hub.adds == 2 && told.heart_rate.on && !hr_refused && !hr_fails);
+	CHECK(supply && supply_tries == 2);
+	hub_ssp.heart_rate_set_enabled(false);
+	run(100);
+
+	hub.adds = supply_tries = 0;
+	hub.refuses = SSP_SENSOR_ADD;
+	hub_ssp.heart_rate_set_enabled(true);
+	run(10 * HR_RETRY_MS);
+	CHECKF(hub.adds == HR_FAILS && !sched_armed, "%u adds", hub.adds);
+	CHECK(!supply && supply_tries == HR_FAILS);
+	CHECK(hub.resets == resets && hub_state == H_READY);
 	hub.refuses = 0;
 	hub_ssp.heart_rate_set_enabled(false);
 	run(100);
+	CHECK(!supply && !told.heart_rate.on);
 }
 
 static void recovers(void)
@@ -670,6 +721,26 @@ static void recovers(void)
 	CHECK(hub_state == H_READY && hub_ssp.can_power_collapse());
 	hub_ssp.accel_set_enabled(false);
 	run(100);
+
+	/* Refused heart rate starts reset it at the fourth measurement, not at the fourth try. */
+	unsigned resets = hub.resets;
+	hub.refuses = SSP_SENSOR_ADD;
+	for (unsigned i = 0; i < FAILS_MAX - 1; i++) {
+		hub.adds = 0;
+		hub_ssp.heart_rate_set_enabled(true);
+		run(4 * HR_RETRY_MS);
+		CHECKF(hub.adds == HR_FAILS && hub.resets == resets, "%u adds, %u resets", hub.adds,
+		       hub.resets);
+		hub_ssp.heart_rate_set_enabled(false);
+		run(100);
+	}
+	hub_ssp.heart_rate_set_enabled(true);
+	run(3000);
+	CHECKF(hub.resets == resets + 1, "%u resets", hub.resets);
+	hub.refuses = 0;
+	hub_ssp.heart_rate_set_enabled(false);
+	run(10000);
+	CHECK(hub_state == H_READY);
 
 	hub.dead = true;
 	hub_ssp.accel_set_enabled(true);
@@ -1040,7 +1111,8 @@ int main(void)
 	picks_up_off_wrist();
 	pickup_refuses();
 	heart_rate();
-	refused_then_idle();
+	heart_rate_unpowered();
+	heart_rate_refused();
 	library_starts();
 	library_reports();
 	library_garbage();

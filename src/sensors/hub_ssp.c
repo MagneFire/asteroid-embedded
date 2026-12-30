@@ -25,9 +25,11 @@
 #define RETRY_MS        500
 #define FAILS_MAX       4
 #define PICKUP_FAILS    3
+#define HR_FAILS        3
 #define STUCK_MS        100
 #define REARM_MS        10
 #define HR_POWER_MS     20
+#define HR_RETRY_MS     10000
 #define PIECE           1024
 #define FRAME_MAX       16384
 #define DRAIN_MAX       3072
@@ -126,8 +128,9 @@ static unsigned tries, fails, debug_lines;
 static uint8_t frame[PIECE];
 
 static bool asleep, off_wrist, steps_off, accel_wanted, tilt_wanted, hr_wanted, hr_refused,
-	hr_powered;
-static uint32_t hr_power_t, pickup_t;
+	hr_powered, hr_supply_failed;
+static uint32_t hr_power_t, hr_refused_t, pickup_t;
+static unsigned hr_fails;
 static bool pickup_fired, pickup_refused;
 static unsigned pickup_fails;
 static bool raise_here, suspend_too;
@@ -340,6 +343,17 @@ static struct stream hr_stream(uint32_t now)
 				.delay_ms = HR_MS };
 }
 
+static void hr_refuse(uint32_t now)
+{
+	hr_refused = true;
+	hr_refused_t = now;
+}
+
+static bool hr_retries(void)
+{
+	return hr_wanted && hr_refused && hr_fails < HR_FAILS;
+}
+
 static bool same(const struct stream *a, const struct stream *b)
 {
 	return a->on == b->on &&
@@ -534,7 +548,8 @@ static void finish(bool ok, uint32_t now)
 		fails = 0;
 	} else {
 		count.timeouts++;
-		fails++;
+		if (!(cur.op == OP_HR && telling.heart_rate.on && hr_fails))
+			fails++;
 		fail_t = now;
 		log_printf("ssp: command %02x timed out, dn_ack %u up_int %u\n", cur.cmd,
 			   gpio_get(PINS.dn_ack), gpio_get(PINS.up_int));
@@ -552,7 +567,8 @@ static void finish(bool ok, uint32_t now)
 				pickup_refused = true;
 			}
 		} else if (cur.op == OP_HR && telling.heart_rate.on) {
-			hr_refused = true;
+			hr_fails++;
+			hr_refuse(now);
 		} else if (cur.op == OP_LIBRARY && telling.library) {
 			library_failed("not taken");
 		} else if (cur.op == OP_REPORT && library.waiting) {
@@ -564,6 +580,8 @@ static void finish(bool ok, uint32_t now)
 			recover(now, "no answers");
 		return;
 	}
+	if (cur.op == OP_HR)
+		hr_fails = 0;
 	if (cur.op == OP_PICKUP) {
 		pickup_t = now;
 		pickup_fired = false;
@@ -889,20 +907,29 @@ static void hub_side(uint32_t now)
 
 static bool hr_on_due(void)
 {
-	return hr_wanted && !hr_powered && hub_state == H_READY;
+	return hr_wanted && !hr_refused && !hr_powered && hub_state == H_READY;
 }
 
 static bool hr_off_due(void)
 {
-	return !hr_wanted && hr_powered && !told.heart_rate.on &&
+	return (!hr_wanted || hr_refused) && hr_powered && !told.heart_rate.on &&
 	       !(m_state != M_IDLE && cur.op == OP_HR);
 }
 
 static void hr_side(uint32_t now)
 {
+	if (hr_retries() && now - hr_refused_t >= HR_RETRY_MS)
+		hr_refused = false;
 	if (hr_on_due()) {
-		if (regulator_enable(PINS.ldo, PINS.ldo_uv))
-			log_printf("ssp: heart rate supply not on\n");
+		if (regulator_enable(PINS.ldo, PINS.ldo_uv)) {
+			if (!hr_supply_failed)
+				log_printf("ssp: heart rate supply not on\n");
+			hr_supply_failed = true;
+			regulator_disable(PINS.ldo);
+			hr_refuse(now);
+			return;
+		}
+		hr_supply_failed = false;
 		hr_powered = true;
 		hr_power_t = now;
 	} else if (hr_off_due()) {
@@ -936,6 +963,7 @@ static uint32_t next_ms(uint32_t now)
 	    left(fail_t, RETRY_MS, now));
 	DUE(m_state == M_IDLE && choose(now) != OP_NONE, 0);
 	DUE(hr_on_due() || hr_off_due(), 0);
+	DUE(hr_retries(), left(hr_refused_t, HR_RETRY_MS, now));
 	DUE(hr_wanted && hr_powered && !told.heart_rate.on && left(hr_power_t, HR_POWER_MS, now),
 	    left(hr_power_t, HR_POWER_MS, now));
 	DUE(hub_state == H_READY && pickup_wanted() && !told.pickup &&
@@ -1086,6 +1114,7 @@ static void ssp_heart_rate_set_enabled(bool enabled)
 		return;
 	hr_wanted = enabled;
 	hr_refused = false;
+	hr_fails = 0;
 	heart_bpm = HUB_NONE;
 	heart_readings = 0;
 	wake();
