@@ -582,8 +582,12 @@ static void restart(const char *why, unsigned v)
 
 static bool em7180_init(void)
 {
-	if (board->hub_pins.ldo)
-		regulator_enable(board->hub_pins.ldo, board->hub_pins.ldo_uv);
+	if (board->hub_pins.ldo && regulator_enable(board->hub_pins.ldo, board->hub_pins.ldo_uv)) {
+		log_printf("hub: supply not on\n");
+		regulator_disable(board->hub_pins.ldo);
+		state = S_FAILED;
+		return false;
+	}
 	gpio_config(GPIO_IRQ, 0, GPIO_INPUT, GPIO_PULL_DOWN, 2);
 	int ret = i2c_init(BUS, board->hub_pins.i2c.sda, board->hub_pins.i2c.scl,
 			   board->hub_pins.i2c.func, BUS_HZ);
