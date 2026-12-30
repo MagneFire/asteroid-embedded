@@ -1,6 +1,7 @@
 /* The Adreno 504 of the SDA429W: its power, its SMMU and its command ring. */
 #include "asteroid.h"
 #include "gpu/a5xx.h"
+#include "gpu/a5xx_draw.h"
 #include "gpu/a5xx_ring.h"
 #include "storage/firmware.h"
 
@@ -732,6 +733,7 @@ bool a5xx_resume(void)
 		power_off();
 		return false;
 	}
+	a5xx_draw_start();
 	gpu_write(RBBM_INT_CLEAR_CMD, 0xffffffff);
 	gpu_write(RBBM_INT_0_MASK, RBBM_INT_CACHE_FLUSH);
 	irq_attach(IRQ_GPU, gpu_irq);

@@ -15,6 +15,8 @@
 #include "soc/mmu.h"
 #include "adreno.h"
 #include "a3xx_ring.h"
+#include "a5xx_draw.h"
+#include "a5xx_ring.h"
 #include "draw.h"
 #include "shaders.h"
 #include "display/display.h"
@@ -264,7 +266,9 @@ void adreno_draw_cpu_sync(void *buf, uint32_t bytes)
 
 void *adreno_alloc(uint32_t size, uint32_t align)
 {
-	static uint32_t top = GPU_HEAP_BASE;
+	static uint32_t top;
+	if (!top)
+		top = chip_is_429() ? GPU_MEM_BASE + A5XX_MEMORY_SIZE : GPU_HEAP_BASE;
 	uint32_t a = (top + align - 1) & ~(align - 1);
 	if (a + size > GPU_MEM_BASE + GPU_MEM_SIZE || a + size < a) {
 		log_printf("gpu: out of memory for %lu bytes\n", size);
@@ -353,17 +357,21 @@ static void restore(void)
 
 void adreno_draw_begin(const struct gpu_target *t)
 {
-	if (!pvt_mem) {
-		pvt_mem = dma_addr(adreno_alloc(0x4000, 4096));
-		fence_ptr = adreno_alloc(32, 32);
-		fence = dma_addr(fence_ptr);
-	}
 	uint32_t w = t->width, h = t->height, pitch_px = t->pitch_bytes / 4;
 	target_w = w;
 	target_h = h;
 	quad_i = 0;
 	turn_c = 1.0f;
 	turn_s = 0.0f;
+	if (chip_is_429()) {
+		a5xx_draw_begin(t);
+		return;
+	}
+	if (!pvt_mem) {
+		pvt_mem = dma_addr(adreno_alloc(0x4000, 4096));
+		fence_ptr = adreno_alloc(32, 32);
+		fence = dma_addr(fence_ptr);
+	}
 	if ((t->base & 31) || (pitch_px & 31))
 		log_printf("gpu: target %08lx pitch %lu not 32-byte / 32-pixel aligned\n", t->base,
 			   t->pitch_bytes);
@@ -411,6 +419,8 @@ void adreno_draw_begin(const struct gpu_target *t)
 
 bool adreno_draw_program(struct gpu_shader *vs, struct gpu_shader *fs)
 {
+	if (chip_is_429())
+		return a5xx_draw_program(vs->shader_id, fs->shader_id);
 	if (!upload(vs) || !upload(fs))
 		return false;
 	sync_state();
@@ -522,6 +532,10 @@ bool adreno_draw_program(struct gpu_shader *vs, struct gpu_shader *fs)
 
 void adreno_draw_consts(int stage, unsigned first_vec4, const float *v, unsigned nvec4)
 {
+	if (chip_is_429()) {
+		a5xx_draw_consts(stage, v, nvec4);
+		return;
+	}
 	sync_state();
 	gpu_ring_reserve(4);
 	event(EV_HLSQ_FLUSH);
@@ -532,6 +546,10 @@ void adreno_draw_consts(int stage, unsigned first_vec4, const float *v, unsigned
 void adreno_draw_triangles(uint32_t vbo_addr, unsigned stride, unsigned nattrs,
 			   const uint8_t *attr_ncomp, unsigned nverts)
 {
+	if (chip_is_429()) {
+		a5xx_draw_triangles(vbo_addr, stride, nattrs, attr_ncomp, nverts);
+		return;
+	}
 	const struct gpu_shader *vs = cur_vs;
 	if (!vs) {
 		log_printf("gpu: draw without a program\n");
@@ -593,6 +611,10 @@ void adreno_draw_texture(int unit, uint32_t addr, uint32_t width, uint32_t heigh
 void adreno_draw_texture_format(int unit, uint32_t addr, uint32_t width, uint32_t height,
 				uint32_t pitch_bytes, enum gpu_tex format)
 {
+	if (chip_is_429()) {
+		a5xx_draw_texture(addr, width, height, pitch_bytes, format);
+		return;
+	}
 	if (unit < 0 || unit >= FRAG_TEX_UNITS) {
 		log_printf("gpu: no texture unit %d\n", unit);
 		return;
@@ -630,6 +652,10 @@ void adreno_draw_texture_format(int unit, uint32_t addr, uint32_t width, uint32_
 
 void adreno_draw_invalidate_textures(void)
 {
+	if (chip_is_429()) {
+		a5xx_draw_invalidate_textures();
+		return;
+	}
 	sync_state();
 	gpu_ring_reserve(8);
 	cp_wfi();
@@ -638,6 +664,10 @@ void adreno_draw_invalidate_textures(void)
 
 void adreno_draw_blend(bool premultiplied_over)
 {
+	if (chip_is_429()) {
+		a5xx_draw_blend(premultiplied_over);
+		return;
+	}
 	sync_state();
 	gpu_ring_reserve(4);
 	reg(REG_RB_MRT_CONTROL(0), 1,
@@ -781,6 +811,10 @@ void adreno_draw_layer(uint32_t tex_addr, uint32_t width, uint32_t height, uint3
 
 void adreno_draw_submit(void)
 {
+	if (chip_is_429()) {
+		a5xx_draw_submit();
+		return;
+	}
 	if (!fence_ptr)
 		return;
 	gpu_ring_reserve(16);
@@ -801,6 +835,8 @@ void adreno_draw_submit(void)
  * wakes it. */
 bool adreno_draw_wait(void)
 {
+	if (chip_is_429())
+		return a5xx_draw_wait();
 	if (!fence_ptr || !adreno_is_ready())
 		return false;
 	uint32_t t0 = time_ms();

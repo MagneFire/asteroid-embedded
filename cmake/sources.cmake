@@ -63,7 +63,7 @@ set(SRCS_qcom ${SRCS_ap}
   src/display/display.c src/display/mdp3.c src/display/mdss_rest.c src/display/dsi_phy_12nm.c src/display/dsi.c src/soc/charger_smb231.c src/soc/charger_fan54511.c
   src/soc/charger_mp2661.c src/soc/mp2661.c
   src/soc/stc3117.c src/soc/gauge_stc3117.c src/soc/bq27421.c src/soc/gauge_bq27421.c src/gpu/a3xx.c
-  src/gpu/a5xx.c src/gpu/draw.c src/gpu/paint.c src/gpu/soft.c src/gpu/qcom_compose.c
+  src/gpu/a5xx.c src/gpu/a5xx_draw.c src/gpu/draw.c src/gpu/paint.c src/gpu/soft.c src/gpu/qcom_compose.c
   src/bt/bcm.c src/bt/qca.c src/usb/dcd_ci_hs_msm.c src/usb/port_ci_hs_msm.c src/storage/emmc_msm.c)
 
 set(SRCS_omap3 ${SRCS_ap}

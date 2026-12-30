@@ -1,4 +1,3 @@
-/* The Adreno 504's command ring and the memory it shares with the drawing. */
 #ifndef A5XX_RING_H
 #define A5XX_RING_H
 #include "asteroid.h"
