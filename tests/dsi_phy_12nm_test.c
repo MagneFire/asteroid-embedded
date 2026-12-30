@@ -3,6 +3,7 @@
  * make that hang the bus. */
 #include <setjmp.h>
 #include <stdlib.h>
+#include <string.h>
 #include "check.h"
 #include "display/display.c"
 #include "display/dsi_phy_12nm.h"
@@ -30,6 +31,8 @@ static unsigned reg_count, trace_count, bad_accesses;
 static uint32_t clock_us, delayed_us;
 static bool secured, pll_locks, bus_halts, domain_sticks;
 static int secure_result;
+static unsigned failing_locks, lock_tries;
+static const char *fatal_reason;
 static jmp_buf fatal;
 
 static uint32_t *reg_at(uint32_t address)
@@ -51,7 +54,8 @@ static bool in_mdss(uint32_t address)
 
 static bool pll_is_running(void)
 {
-	return pll_locks && *reg_at(PHY + 0x3f0) == 0xc9 && !(*reg_at(PHY + 0x034) & 3);
+	return pll_locks && !failing_locks && *reg_at(PHY + 0x3f0) == 0xc9 &&
+	       !(*reg_at(PHY + 0x034) & 3);
 }
 
 static bool is_clock(uint32_t address)
@@ -100,6 +104,9 @@ void writel(uint32_t value, uint32_t address)
 		*reg_at(address) &= ~value;
 		return;
 	}
+	/* Counts down as the next try starts, so the earlier ones time out. */
+	if (address == PHY + 0x3f0 && value == 0x49 && failing_locks && lock_tries++)
+		failing_locks--;
 	*reg_at(address) = is_clock(address) || address == CLOCKS.gdscr ? value & ~BIT(31) : value;
 	if (address == CLOCKS.gdscr && (value & 1) && !domain_sticks) {
 		secured = false;
@@ -139,6 +146,7 @@ int scm_restore_sec_cfg(uint32_t device, uint32_t bank)
 
 void reboot_fatal(const char *what)
 {
+	fatal_reason = what;
 	longjmp(fatal, 1);
 }
 
@@ -202,6 +210,14 @@ static int find_write(uint32_t address, uint32_t value)
 	return -1;
 }
 
+static unsigned count_writes(uint32_t address, uint32_t value)
+{
+	unsigned count = 0;
+	for (unsigned i = 0; i < trace_count; i++)
+		count += trace[i].address == address && trace[i].value == value;
+	return count;
+}
+
 static bool is_untouched(uint32_t address)
 {
 	for (unsigned i = 0; i < trace_count; i++)
@@ -242,6 +258,7 @@ static void start_display(void)
 	reg_count = 0;
 	resting = dsi_pending = kicked = false;
 	secured = pll_locks = bus_halts = true;
+	failing_locks = lock_tries = 0;
 	domain_sticks = false;
 	secure_result = 0;
 	pipe = (struct mdp5_pipe){ "VIG_0", PIPE0, CTL_FLUSH_VIG0, CTL_LAYER_VIG0_SHIFT };
@@ -435,16 +452,34 @@ static void test_no_lock(void)
 	CHECK(!resting && mdss_rest_get_stage() == MDSS_REST_CLOCKS);
 }
 
-static void test_gives_up(void)
+static void test_lock_retry(void)
+{
+	start_display();
+	display_rest();
+	failing_locks = 2;
+	display_active();
+	CHECK(!resting && count_writes(PHY + 0x3f0, 0xc9) == 3);
+}
+
+/* Three failed locks reset the watch with the link clocks still off. */
+static void test_never_locks(void)
 {
 	start_display();
 	display_rest();
 	CHECK(resting);
-	pll_locks = false;
-	display_active();
-	CHECK(!resting && mdss_rest_get_stage() == MDSS_REST_OFF);
 	clear_trace();
-	CHECK(!display_rest() && !resting && !trace_count);
+	pll_locks = false;
+	fatal_reason = NULL;
+	bool stopped = setjmp(fatal);
+	if (!stopped)
+		display_active();
+	CHECK(stopped && fatal_reason && !strcmp(fatal_reason, "display: DSI PLL not locked"));
+	CHECK(count_writes(PHY + 0x3f0, 0xc9) == 3);
+	CHECK(is_untouched(CLOCKS.byte0) && is_untouched(CLOCKS.pclk0));
+	CHECK(is_untouched(PHY + 0x0c0));
+	pll_locks = true;
+	display_active();
+	CHECK(!resting);
 }
 
 static void test_no_secure_config(void)
@@ -488,11 +523,14 @@ int main(void)
 	test_no_pipe();
 	test_other_chip();
 	CHECK(mdss_rest_get_stage() == MDSS_REST_GDSC);
-	/* From here on the display rests less and less. */
+	test_lock_retry();
+	test_never_locks();
+	/* From here on the display only rests its clocks. */
 	test_unreadable_phy();
 	test_clocks();
 	test_no_lock();
-	test_gives_up();
+	test_lock_retry();
+	test_never_locks();
 	CHECK(!bad_accesses);
 	printf("dsi_phy_12nm_test: %s\n", failures ? "FAILED" : "ok");
 	return failures != 0;

@@ -185,8 +185,6 @@ enum mdss_rest_stage mdss_rest_get_stage(void)
 
 bool mdss_rest_enter(uint32_t pipe_base, uint32_t pipe_flush)
 {
-	if (stage == MDSS_REST_OFF)
-		return false;
 	if (!reg_wait(DSI_STATUS, DSI_STATUS_MDP_BUSY, 0, 1000) ||
 	    !reg_wait(DSI_LANE_STATUS, LANES_STOPPED, LANES_STOPPED, 1000)) {
 		if (!logged_refusal)
@@ -222,8 +220,7 @@ static void start_pll(void)
 	for (unsigned i = 0; i < PLL_TRIES; i++)
 		if (dsi_phy_12nm_start_pll())
 			return;
-	log_printf("display: DSI PLL not locked, not resting any more\n");
-	stage = MDSS_REST_OFF;
+	reboot_fatal("display: DSI PLL not locked");
 }
 
 void mdss_rest_leave(void)

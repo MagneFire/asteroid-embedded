@@ -580,7 +580,7 @@ static void pll_power_up(void)
 bool display_rest(void)
 {
 	/* On an MDP5 the bootloader left off the pipe registers have no address. */
-	if (chip_is_429() && (!pipe.base || mdss_rest_get_stage() == MDSS_REST_OFF))
+	if (chip_is_429() && !pipe.base)
 		return false;
 	regs_on = false;
 	dsb();

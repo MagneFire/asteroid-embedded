@@ -9,7 +9,8 @@ enum mdss_rest_stage {
 	MDSS_REST_GDSC,   /* and the MDSS clocks and power domain */
 };
 
-/* How far mdss_rest_enter goes: all the way, until something fails. */
+/* How far mdss_rest_enter goes: all the way, or only to the clocks once the
+ * PHY has not read back. */
 enum mdss_rest_stage mdss_rest_get_stage(void);
 /* Rests with the last frame sent, on the pipe at pipe_base with its flush
  * bit; false if the hardware stays on. */
