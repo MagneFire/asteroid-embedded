@@ -63,6 +63,7 @@ class Watch:
         self.client = client
         self.errors = errors
         self.values = asyncio.Queue()
+        self.subscribed = set()
         self.lost = False
 
     def disconnected(self, _=None):
@@ -88,12 +89,15 @@ class Watch:
 
     async def subscribe(self, *chars):
         for char in chars:
+            if char in self.subscribed:
+                continue
             found = self.find(char)
             with self.translated():
                 await self.client.start_notify(
                     found,
                     lambda _, data, char=char: self.values.put_nowait((char, bytes(data))),
                 )
+            self.subscribed.add(char)
 
     async def next(self, timeout=None):
         value = await asyncio.wait_for(self.values.get(), timeout)

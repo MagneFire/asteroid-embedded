@@ -85,6 +85,8 @@ class FakeWatch:
             return Char(uuid, self.value_size, self.peripheral)
 
     async def start_notify(self, char, callback):
+        if char.uuid in self.callbacks:
+            raise ValueError("Characteristic notifications already started")
         self.callbacks[char.uuid] = callback
 
     def notify(self, uuid, data):
