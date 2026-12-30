@@ -176,6 +176,27 @@ enum update_result update_flash(const uint8_t *img, uint32_t len, uint32_t token
 	return result;
 }
 
+const char *update_read_base(uint8_t *base, uint32_t size, uint32_t crc)
+{
+	const struct target *allowed = target();
+	struct update_info info;
+	const char *why = check_target(allowed);
+	if (!why)
+		why = find_partition(allowed, &info);
+	if (why)
+		return why;
+	if (!size || size % EMMC_BLOCK)
+		return "not a whole number of blocks";
+	if (size / EMMC_BLOCK > info.part_blocks)
+		return "larger than the partition";
+	if (emmc_read(info.first, size / EMMC_BLOCK, base))
+		return "the partition does not read";
+	wdt_feed();
+	if (crc32(0, base, size) != crc)
+		return "the partition holds another image";
+	return NULL;
+}
+
 #ifndef HOST_TEST
 void update_command(const char *args, say_fn say)
 {

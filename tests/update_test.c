@@ -524,6 +524,59 @@ static void test_update(const uint8_t *img, uint32_t len, const uint8_t *other, 
 	free(was);
 }
 
+static bool base_refused(uint32_t size, uint32_t crc, const char *why)
+{
+	uint8_t *base = malloc(size + 1);
+	const char *got = update_read_base(base, size, crc);
+	free(base);
+	if (got && !strcmp(got, why))
+		return true;
+	printf("update_test: got %s, not %s\n", got ? got : "no refusal", why);
+	return false;
+}
+
+static void test_base(void)
+{
+	static const struct board tetra = { .name = "tetra" }, sturgeon = { .name = "sturgeon" };
+	static const char *const without_boot[] = { "BOOT", "cache", "recovery" };
+	const uint8_t *boot = disk + BOOT_FIRST * 512;
+	const uint32_t whole = BOOT_BLOCKS * 512, sizes[] = { 512, 100 * 512, whole };
+	uint32_t crc = crc32(0, boot, 512);
+	writes = 0;
+	card_up();
+	for (unsigned i = 0; i < ARRAY_SIZE(sizes); i++) {
+		uint8_t *base = malloc(sizes[i]);
+		CHECK(!update_read_base(base, sizes[i], crc32(0, boot, sizes[i])));
+		CHECK(!memcmp(base, boot, sizes[i]));
+		free(base);
+	}
+	CHECK(base_refused(512, crc ^ 1, "the partition holds another image"));
+	CHECK(base_refused(1024, crc, "the partition holds another image"));
+	CHECK(base_refused(0, 0, "not a whole number of blocks"));
+	CHECK(base_refused(511, crc, "not a whole number of blocks"));
+	CHECK(base_refused(whole + 512, crc, "larger than the partition"));
+
+	entry(0, SECTORS - 1, BOOT_BLOCKS);
+	card_up();
+	CHECK(base_refused(1024, crc, "the partition does not read"));
+	entry(0, BOOT_FIRST, BOOT_BLOCKS);
+	smelt.part_names = without_boot;
+	card_up();
+	CHECK(base_refused(512, crc, "no partition for the image"));
+	smelt.part_names = names;
+	card_up();
+
+	board = &sturgeon;
+	CHECK(base_refused(512, crc, "this watch has not started from its boot partition yet"));
+	board = &tetra;
+	CHECK(base_refused(512, crc, "tetra has not started from its boot partition yet"));
+	board = &smelt;
+	board_assumed = true;
+	CHECK(base_refused(512, crc, "the watch was not recognised"));
+	board_assumed = false;
+	CHECK(!writes);
+}
+
 /* An image that starts is the old one or the new one, whatever the card kept of its cache. */
 static bool safe(const uint8_t *partition, const uint8_t *was, const uint8_t *now)
 {
@@ -765,6 +818,7 @@ int main(int argc, char **argv)
 	test_plain_image(img, len);
 	test_guard();
 	test_update(img, len, other, other_len);
+	test_base();
 	test_cut_off(img, len, other, other_len);
 	test_rinato(img, len);
 	test_minnow(img, len, other, other_len);
