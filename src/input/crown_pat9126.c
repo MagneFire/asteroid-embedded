@@ -135,8 +135,9 @@ static bool motion_off(void)
 
 static bool start_up(void)
 {
-	if (wr(REG_BANK, 0) || wr(REG_CONFIG, RESET))
+	if (wr(REG_BANK, 0))
 		return false;
+	(void)!i2c_reg_write(BUS, ADDR, REG_CONFIG, RESET);
 	delay_ms(RESET_MS);
 	return wr_check(REG_WRITE_PROT, UNPROTECT) && wr_check(REG_RES_X, res_x) &&
 	       wr_check(REG_RES_Y, 0) && wr_check(REG_ORIENTATION, DATA_12BIT) &&
