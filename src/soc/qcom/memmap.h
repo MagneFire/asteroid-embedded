@@ -82,6 +82,10 @@
 #define GPU_MEM_SIZE 0x00f00000
 #define RAMOOPS_BASE 0x1ef80000 /* log and fault records across a warm reset */
 #define RAMOOPS_SIZE 0x00080000
+/* Shared with the secure world of the SDA429W, for its apps: uncached from
+ * the first use on, and plain DRAM until then. */
+#define QSEE_MEM_BASE 0x1f000000
+#define QSEE_MEM_SIZE 0x00200000
 
 #if !defined(LINKER_SCRIPT) && !defined(__ASSEMBLER__)
 _Static_assert(IMG_BASE < IMG_END && IMG_END <= DRAM0_END, "image outside bank 0");
@@ -123,6 +127,10 @@ _Static_assert((RAMOOPS_BASE & ~0xfffff) == ((RAMOOPS_BASE + RAMOOPS_SIZE - 1) &
 	       "ramoops not in one section");
 _Static_assert(RAMOOPS_8009_PHYS - PHYS_OFFSET_8009 + 0x100000 == DRAM_END,
 	       "APQ8009W ramoops not at the top of DRAM");
+_Static_assert(RAMOOPS_BASE + RAMOOPS_SIZE <= QSEE_MEM_BASE &&
+		       QSEE_MEM_BASE + QSEE_MEM_SIZE <= DRAM_END &&
+		       (QSEE_MEM_BASE & 0xfffff) == 0 && (QSEE_MEM_SIZE & 0xfffff) == 0,
+	       "secure world's memory not sections above ramoops");
 _Static_assert((GPU_MEM_BASE & 0xfffff) == 0 && (GPU_MEM_SIZE & 0xfffff) == 0,
 	       "GPU memory not section aligned");
 #endif
