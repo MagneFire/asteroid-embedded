@@ -52,10 +52,10 @@
 
 struct uart {
 	uint32_t base;
-	bool up, flow, held;
+	bool up, flow, held, rx_masked;
 	uint8_t ring[RING];
 	volatile uint32_t head, tail;
-	uint32_t rx, tx, overruns, dropped;
+	uint32_t rx, tx, overruns;
 };
 
 static const uint32_t bases[2] = { UART1_BASE, UART2_BASE };
@@ -66,34 +66,43 @@ static struct uart *get(unsigned n)
 	return n >= 1 && n <= 2 && uarts[n - 1].up ? &uarts[n - 1] : NULL;
 }
 
-static uint32_t rd(const struct uart *u, uint32_t reg)
+static uint32_t rd(const struct uart *port, uint32_t reg)
 {
-	return *(volatile uint16_t *)(uintptr_t)(u->base + reg);
+	return readw(port->base + reg);
 }
 
-static void wr(const struct uart *u, uint32_t reg, uint32_t v)
+static void wr(const struct uart *port, uint32_t reg, uint32_t value)
 {
-	*(volatile uint16_t *)(uintptr_t)(u->base + reg) = (uint16_t)v;
+	writew((uint16_t)value, port->base + reg);
 }
 
-static void rx_irq(struct uart *u)
+static bool ring_is_full(const struct uart *port)
+{
+	return (port->head + 1) % RING == port->tail;
+}
+
+static void drain(struct uart *port)
+{
+	bool full;
+	uint32_t status;
+	while (!(full = ring_is_full(port)) && (status = rd(port, LSR)) & LSR_RX) {
+		if (status & LSR_OVERRUN)
+			port->overruns++;
+		port->ring[port->head] = (uint8_t)rd(port, RHR);
+		barrier();
+		port->head = (port->head + 1) % RING;
+		port->rx++;
+	}
+	/* The interrupt does not clear while the FIFO holds data. */
+	if (port->rx_masked != full)
+		wr(port, IER, full ? 0 : IER_RX);
+	port->rx_masked = full;
+}
+
+static void rx_irq(struct uart *port)
 {
 	sched_irq();
-	uint32_t lsr;
-	while ((lsr = rd(u, LSR)) & LSR_RX) {
-		uint8_t c = (uint8_t)rd(u, RHR);
-		uint32_t next = (u->head + 1) % RING;
-		if (lsr & LSR_OVERRUN)
-			u->overruns++;
-		if (next == u->tail) {
-			u->dropped++;
-			continue;
-		}
-		u->ring[u->head] = c;
-		barrier();
-		u->head = next;
-		u->rx++;
-	}
+	drain(port);
 }
 
 static void uart1_irq(void)
@@ -127,21 +136,22 @@ static void mode_set(const struct uart *u, uint32_t mode)
 		delay_us(1);
 }
 
-static void baud_set(const struct uart *u, uint32_t baud)
+static void baud_set(struct uart *port, uint32_t baud)
 {
 	uint32_t div = (FCLK_HZ / 16 + baud / 2) / baud;
-	mode_set(u, MDR1_DISABLE);
-	wr(u, LCR, LCR_CONFIG_B);
-	wr(u, EFR, EFR_ENHANCED);
-	wr(u, LCR, 0);
-	wr(u, IER, 0);
-	wr(u, LCR, LCR_CONFIG_B);
-	wr(u, DLL, div & 0xff);
-	wr(u, DLH, div >> 8);
-	wr(u, LCR, 0);
-	wr(u, IER, IER_RX);
-	lines(u);
-	mode_set(u, MDR1_16X);
+	mode_set(port, MDR1_DISABLE);
+	wr(port, LCR, LCR_CONFIG_B);
+	wr(port, EFR, EFR_ENHANCED);
+	wr(port, LCR, 0);
+	wr(port, IER, 0);
+	wr(port, LCR, LCR_CONFIG_B);
+	wr(port, DLL, div & 0xff);
+	wr(port, DLH, div >> 8);
+	wr(port, LCR, 0);
+	port->rx_masked = false;
+	wr(port, IER, IER_RX);
+	lines(port);
+	mode_set(port, MDR1_16X);
 }
 
 /* The pins are the board table's work: first_gpio and func are not
@@ -160,7 +170,7 @@ int uart_init(unsigned n, unsigned first_gpio, unsigned func, uint32_t baud, boo
 	/* No idle: its clocks are gated by hand. */
 	wr(u, SYSC, 1u << 3);
 	u->head = u->tail = 0;
-	u->rx = u->tx = u->overruns = u->dropped = 0;
+	u->rx = u->tx = u->overruns = 0;
 	u->flow = flow;
 	u->held = false;
 	mode_set(u, MDR1_DISABLE);
@@ -224,6 +234,11 @@ unsigned uart_read(unsigned n, uint8_t *p, unsigned len)
 		barrier();
 		u->tail = (u->tail + 1) % RING;
 	}
+	if (k && u->rx_masked) {
+		uint32_t flags = irq_save();
+		drain(u);
+		irq_restore(flags);
+	}
 	return k;
 }
 
@@ -267,5 +282,5 @@ void uart_stats(unsigned n, uint32_t *rx, uint32_t *tx, uint32_t *errors)
 	struct uart *u = get(n);
 	*rx = u ? u->rx : 0;
 	*tx = u ? u->tx : 0;
-	*errors = u ? u->dropped + u->overruns : 0;
+	*errors = u ? u->overruns : 0;
 }
