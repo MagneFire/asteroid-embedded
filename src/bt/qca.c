@@ -229,7 +229,7 @@ static void qca_stop(void)
 {
 	if (!running)
 		return;
-	wake_pin_set(board->bt.mpm, WAKE_PIN_OFF);
+	wake_pin_falling(board->bt.mpm, false);
 	uart_stop(BT_UART);
 	power_down();
 	running = ibs_enabled = false;
@@ -440,7 +440,9 @@ static int qca_start(const uint8_t *bdaddr, struct bt_info *info)
 	info->total_ms = time_ms() - start_t;
 	log_printf("bt: up in %lu ms (patch %lu ms), lmp subversion %04x\n", info->total_ms,
 		   info->patch_ms, info->lmp_subversion);
-	wake_pin_set(board->bt.mpm, WAKE_PIN_LOW);
+	/* A bit at the fast rate lasts a third of a microsecond, too short for
+	 * a level. */
+	wake_pin_falling(board->bt.mpm, true);
 	return 0;
 }
 

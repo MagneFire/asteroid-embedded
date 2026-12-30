@@ -59,7 +59,7 @@ static uint8_t queue[1024];
 static unsigned queue_head, queue_tail;
 static uint32_t host_baud;
 static bool uart_on, rfr_held;
-static enum wake_pin_level wake_level;
+static bool wakes_on_rx;
 static unsigned rail_votes;
 
 static void reply(const uint8_t *data, unsigned len)
@@ -192,10 +192,10 @@ void gpio_set(unsigned gpio, unsigned value)
 	*(gpio == REG_ON ? &fake.reg_on : &fake.core_on) = value;
 }
 
-void wake_pin_set(unsigned pin, enum wake_pin_level level)
+void wake_pin_falling(unsigned pin, bool is_on)
 {
 	CHECK(pin == 13);
-	wake_level = level;
+	wakes_on_rx = is_on;
 }
 
 int rpm_smps_enable(uint32_t smps, uint32_t voltage_uv, uint32_t load_ma)
@@ -420,13 +420,13 @@ static void reset_fake(void)
 	memset(&fake, 0, sizeof fake);
 	fake.received = received;
 	queue_head = queue_tail = 0;
-	wake_level = WAKE_PIN_OFF;
+	wakes_on_rx = false;
 }
 
 static void check_off(void)
 {
 	CHECK(!bt_qca.is_running() && !uart_on && !rfr_held && !fake.rail && !fake.reg_on &&
-	      !fake.core_on && wake_level == WAKE_PIN_OFF && bt_qca.can_power_collapse() &&
+	      !fake.core_on && !wakes_on_rx && bt_qca.can_power_collapse() &&
 	      bt_qca.lpm_get_next_ms() == UINT32_MAX);
 }
 
@@ -436,7 +436,7 @@ static void test_start(uint8_t mode)
 	reset_fake();
 	patch_file[14] = mode;
 	CHECK(!bt_qca.start(address, &info));
-	CHECK(bt_qca.is_running() && wake_level == WAKE_PIN_LOW && host_baud == 3000000);
+	CHECK(bt_qca.is_running() && wakes_on_rx && host_baud == 3000000);
 	CHECK(!memcmp(info.bdaddr, address, 6) && info.lmp_subversion == 0x0403 && !info.failed);
 	CHECK(fake.resets == 1 && !memcmp(fake.received, patch_file, patch_size));
 	uint8_t *want = malloc(nvm_size);
