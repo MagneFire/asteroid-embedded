@@ -5,7 +5,7 @@
 # ///
 """tools/ble.py with a fake watch in place of bleak's client."""
 
-import asyncio, contextlib, io, os, random, struct, sys, types, zlib
+import asyncio, contextlib, io, os, random, struct, sys, tempfile, types, zlib
 from unittest import mock
 
 sys.dont_write_bytecode = True
@@ -178,6 +178,11 @@ class FakeWatch:
                 self.files.pop(name, None)
             self.gap_sent = False
             reply(code, 0, len(self.upload[1]), WINDOW)
+        elif code == ble.BASE:
+            if self.installed:
+                reply(code, 0, len(self.installed), zlib.crc32(self.installed))
+            else:
+                reply(code, ble.E_BASE)
         elif code == ble.FINISH:
             (name, size, crc, length, opened), body = self.upload
             assert len(body) == length
@@ -518,6 +523,116 @@ def test_update():
         assert watch.files["/boot.img"] == data and watch.bytes < len(data)
 
 
+def test_update_delta():
+    first = noise(50000)
+    second, third = rebuilt(first * 2), first * 2
+
+    def flash(watch, data, base=None):
+        done = b"update: written and read back, reboot to start it\n" if works else b"FAILED\n"
+        command = "update flash %08x" % zlib.crc32(data)
+        watch.commands = {"update check": (command.encode(), 0), command: (done, 0)}
+        watch.files, watch.bytes, watch.requests = {}, 0, []
+        if not works:
+            refused(ble.update(watch.connect, data, base))
+            return None
+        asyncio.run(ble.update(watch.connect, data, base))
+        assert watch.files["/boot.img"] == data
+        watch.installed = data
+        assert ble.read(ble.cached_path(zlib.crc32(data))) == data
+        assert (ble.BASE in watch.requests) == (base is None)
+        return ble.OPEN_DELTA in watch.requests, watch.bytes < 5000
+
+    with tempfile.TemporaryDirectory() as cache:
+        with mock.patch.dict(os.environ, XDG_CACHE_HOME=cache):
+            assert ble.cached_path(0xABC) == os.path.join(cache, "asteroid-embedded/00000abc.img")
+            works, watch = True, FakeWatch()
+            assert flash(watch, third) == (False, False)
+            assert flash(watch, second) == (True, True)
+            assert flash(watch, third) == (True, True)
+            works = False
+            flash(watch, second)
+            works = True
+            assert flash(watch, third + b"more") == (True, True)
+
+            other = FakeWatch()
+            other.installed = second
+            assert flash(other, third) == (True, True)
+            other.lose_reply = {ble.BASE}
+            assert flash(other, second) == (True, True)
+
+            watch.installed = first
+            assert flash(watch, third) == (False, False)
+            watch.installed = first
+            assert flash(watch, first + b"new", first) == (True, True)
+            for status in (ble.E_REQUEST, ble.E_BASE):
+                watch.refuse = {ble.BASE: status}
+                assert flash(watch, third) == (False, False)
+            watch.refuse = {}
+            for damaged in (third[:-1], b"x" + third[1:]):
+                watch.installed = third
+                with open(ble.cached_path(zlib.crc32(third)), "wb") as file:
+                    file.write(damaged)
+                assert flash(watch, second) == (False, False)
+
+
+def test_cache_errors():
+    base = noise(50000)
+    data = rebuilt(base)
+    command = "update flash %08x" % zlib.crc32(data)
+    done = b"update: written and read back, reboot to start it\n"
+
+    def flash():
+        watch = FakeWatch()
+        watch.installed = base
+        watch.commands = {"update check": (command.encode(), 0), command: (done, 0)}
+        errors = io.StringIO()
+        with contextlib.redirect_stderr(errors):
+            asyncio.run(ble.update(watch.connect, data))
+        assert watch.files["/boot.img"] == data and watch.connections == 2
+        return ble.OPEN_DELTA in watch.requests, errors.getvalue()
+
+    with tempfile.TemporaryDirectory() as directory:
+        blocked = os.path.join(directory, "file")
+        open(blocked, "wb").close()
+        with mock.patch.dict(os.environ, XDG_CACHE_HOME=blocked):
+            delta, errors = flash()
+            assert not delta and "could not cache the image" in errors
+
+        with mock.patch.dict(os.environ, XDG_CACHE_HOME=directory):
+            ble.save_flashed(base)
+            with mock.patch.object(ble, "read", side_effect=PermissionError):
+                delta, errors = flash()
+                assert not delta and "not in the cache" in errors
+            for name in ("getmtime", "getsize"):
+                with mock.patch.object(os.path, name, side_effect=FileNotFoundError):
+                    delta, errors = flash()
+                    assert delta and "could not cache the image" in errors
+
+
+def test_cache_limits():
+    def names():
+        return set(os.listdir(os.path.join(cache, "asteroid-embedded")))
+
+    def save(number, size=100):
+        data = bytes([number]) * size
+        ble.save_flashed(data)
+        path = ble.cached_path(zlib.crc32(data))
+        os.utime(path, (number, number))
+        return os.path.basename(path)
+
+    with tempfile.TemporaryDirectory() as cache:
+        with mock.patch.dict(os.environ, XDG_CACHE_HOME=cache):
+            saved = [save(number) for number in range(ble.CACHE_COUNT + 3)]
+            assert names() == set(saved[3:])
+            save(4)
+            assert names() == set(saved[3:])
+            with mock.patch.object(ble, "CACHE_SIZE", 1000):
+                large = save(100, 750)
+                assert names() == {large, *saved[-2:]}
+                largest = save(101, 1000)
+                assert names() == {largest}
+
+
 def test_connect():
     found = [("swift", [ble.ADVERTISED]), ("other", []), ("minnow", [ble.ADVERTISED])]
     clients, timeouts = [], []
@@ -528,7 +643,7 @@ def test_connect():
             for name, uuids in found:
                 advert = types.SimpleNamespace(local_name=name, service_uuids=uuids)
                 if matches(types.SimpleNamespace(name=None), advert):
-                    return name
+                    return types.SimpleNamespace(name=name)
 
     class Client:
         def __init__(self, device, disconnected_callback, services):
@@ -538,7 +653,7 @@ def test_connect():
             clients.append(self)
 
         async def connect(self):
-            if self.device == "minnow":
+            if self.device.name == "minnow":
                 raise LinkError("out of range")
             self.is_connected = True
 
@@ -561,7 +676,7 @@ def test_connect():
     try:
         for name in (None, "swift"):
             refused(use(name), ble.LinkLost)
-            assert clients[-1].device == "swift" and not clients[-1].is_connected
+            assert clients[-1].device.name == "swift" and not clients[-1].is_connected
         assert "out of range" in refused(use("minnow"), ble.LinkLost)
         assert timeouts == [ble.SCAN_S] * 3
         error = refused(use("ray", 5), ble.LinkLost)
@@ -587,7 +702,9 @@ def test_arguments():
 
 
 def main():
-    with contextlib.redirect_stderr(io.StringIO()):
+    cache = tempfile.TemporaryDirectory()
+    environment = mock.patch.dict(os.environ, XDG_CACHE_HOME=cache.name)
+    with cache, environment, contextlib.redirect_stderr(io.StringIO()):
         test_console()
         test_symbols()
         test_shot()
@@ -601,6 +718,9 @@ def main():
         test_delta_refused()
         test_pull()
         test_update()
+        test_update_delta()
+        test_cache_errors()
+        test_cache_limits()
         test_connect()
         test_arguments()
     print("ble_test: ok")

@@ -5,7 +5,7 @@
 # ///
 """The console, log, screenshots, files and updates of a watch over Bluetooth."""
 
-import argparse, asyncio, contextlib, os, re, struct, sys, time, zlib
+import argparse, asyncio, contextlib, glob, os, re, struct, sys, time, zlib
 
 sys.dont_write_bytecode = True
 import run  # noqa: E402
@@ -25,7 +25,7 @@ EXEC_DONE = 0
 LINE_MAX = 127
 # src/bt/gatt_file.c
 FILE_SERVICE, FILE_CONTROL, FILE_DATA = uuid(0xE071), uuid(0xE001), uuid(0xE002)
-OPEN, FINISH, ABORT, READ, PROGRESS, OPEN_GZIP, OPEN_DELTA = range(1, 8)
+OPEN, FINISH, ABORT, READ, PROGRESS, OPEN_GZIP, OPEN_DELTA, BASE = range(1, 9)
 OK, E_REQUEST, E_NOT_FOUND, E_BUSY, E_SIZE, E_INCOMPLETE = range(6)
 E_CHECKSUM, E_GAP, E_GZIP, E_DELTA, E_BASE = range(6, 11)
 ERRORS = {
@@ -51,6 +51,8 @@ WRITE_READY_S = 0.1
 SHOT_S = 20
 TRIES = 5
 BOOT_IMAGE = "/boot.img"
+CACHE_COUNT = 10
+CACHE_SIZE = 100_000_000
 BASE_HELP = "only send the differences to this installed image"
 
 
@@ -501,8 +503,59 @@ async def pull(connector, name):
     return bytes(download.data)
 
 
+def cached_path(crc):
+    cache = os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache")
+    return os.path.join(cache, "asteroid-embedded", "%08x.img" % crc)
+
+
+def save_flashed(data):
+    path = cached_path(zlib.crc32(data))
+    directory = os.path.dirname(path)
+    try:
+        os.makedirs(directory, exist_ok=True)
+        with open(path, "wb") as file:
+            file.write(data)
+        images = glob.glob(os.path.join(glob.escape(directory), "*.img"))
+        total = 0
+        for i, image in enumerate(sorted(images, key=os.path.getmtime, reverse=True)):
+            total += os.path.getsize(image)
+            if i >= CACHE_COUNT or total > CACHE_SIZE:
+                os.remove(image)
+    except OSError as error:
+        print("could not cache the image: %s" % error, file=sys.stderr)
+
+
+async def find_base(watch):
+    """The image installed on the watch, empty if it is not in the cache."""
+    await watch.subscribe(FILE_CONTROL)
+    status, size, crc = await request(watch, BASE, timeout=IMAGE_S)
+    if status:
+        print("no delta: the watch does not tell which image it has", file=sys.stderr)
+        return b""
+    try:
+        base = read(cached_path(crc))
+    except OSError:
+        base = b""
+    if len(base) != size or zlib.crc32(base) != crc:
+        print("no delta: the image on the watch is not in the cache", file=sys.stderr)
+        return b""
+    return base
+
+
 async def update(connector, data, base=None):
-    await push(connector, BOOT_IMAGE, data, gzip=True, base=base)
+    upload = Upload(BOOT_IMAGE, data, gzip=True)
+    if base is not None:
+        upload.add_base(base)
+
+    async def send(watch):
+        nonlocal base
+        if base is None:
+            base = await find_base(watch)
+            if base:
+                upload.add_base(base)
+        await upload.send(watch)
+
+    await transfer(connector, upload, send)
     async with connector() as watch:
         text = await execute(watch, "update check", write_out)
         number = re.search(r"update flash ([0-9a-f]{8})", text)
@@ -511,6 +564,7 @@ async def update(connector, data, base=None):
         text = await execute(watch, "update flash %s" % number[1], write_out)
     if "written and read back" not in text and "holds this image already" not in text:
         raise Refused("the update failed")
+    save_flashed(data)
 
 
 def parse(args=None):
@@ -542,7 +596,7 @@ def parse(args=None):
     command.add_argument("remote")
     command.add_argument("local", nargs="?", help="the same name in this directory if left out")
     command = commands.add_parser("update", help="send a boot image and flash it")
-    command.add_argument("--base", metavar="IMAGE", help=BASE_HELP)
+    command.add_argument("--base", metavar="IMAGE", help=BASE_HELP + ", asks the watch if left out")
     command.add_argument("image")
     return parser.parse_args(args)
 
