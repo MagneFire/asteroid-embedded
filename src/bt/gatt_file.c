@@ -70,12 +70,17 @@ static uint16_t request_len;
 static uint8_t reply[REPLY_SIZE];
 static bool reply_due;
 
+struct open_request {
+	enum file_op code;
+	uint32_t size, crc, length;
+};
+
 static struct {
 	struct adb_file *file;
-	bool open, gzip;
+	bool open;
 	char name[ADB_NAME_MAX];
-	uint32_t size, crc;
-	uint32_t length, received;
+	struct open_request request;
+	uint32_t received;
 	uint8_t *data;
 	bool progress_due, gap_due, gap_sent;
 } upload;
@@ -85,11 +90,12 @@ static struct {
 	uint32_t size, offset;
 } download;
 
-static bool upload_can_resume(uint32_t size, uint32_t crc, uint32_t length, bool gzip,
-			      const char *name)
+static bool upload_can_resume(const struct open_request *wanted, const char *name)
 {
-	return upload.file && upload.size == size && upload.crc == crc && upload.length == length &&
-	       upload.gzip == gzip && !strcmp(upload.name, name);
+	const struct open_request *opened = &upload.request;
+	return upload.file && opened->code == wanted->code && opened->size == wanted->size &&
+	       opened->crc == wanted->crc && opened->length == wanted->length &&
+	       !strcmp(upload.name, name);
 }
 
 static void forget_replaced(void)
@@ -120,12 +126,13 @@ static void receive(const uint8_t *piece, uint32_t len)
 			upload.gap_due = upload.gap_sent = true;
 		return;
 	}
-	if (len > upload.length - before)
+	if (len > upload.request.length - before)
 		return;
 	memcpy(upload.data + before, piece + 4, len);
 	upload.received += len;
 	upload.gap_sent = false;
-	if (upload.received / ACK_SIZE != before / ACK_SIZE || upload.received == upload.length)
+	if (upload.received / ACK_SIZE != before / ACK_SIZE ||
+	    upload.received == upload.request.length)
 		upload.progress_due = true;
 	bt_gatt_note_activity();
 }
@@ -235,34 +242,32 @@ static void put_reply(uint8_t *out, uint8_t code, enum file_status status, uint3
 	put_le32(out + 6, extra);
 }
 
-static enum file_status open_upload(uint32_t size, uint32_t crc, uint32_t length, bool gzip,
-				    const char *name)
+static enum file_status open_upload(const struct open_request *wanted, const char *name)
 {
 	download.file = NULL;
 	forget_replaced();
-	if (!upload_can_resume(size, crc, length, gzip, name)) {
+	if (!upload_can_resume(wanted, name)) {
+		bool unpacks = wanted->code != FILE_OPEN;
 		drop_upload();
 		struct adb_file *file = adb_fs_create(name, FILE_MODE);
 		if (!file)
 			return FILE_E_BUSY;
-		if (size > file->cap || (gzip && length > file->cap - size)) {
+		if (wanted->size > file->cap ||
+		    (unpacks && wanted->length > file->cap - wanted->size)) {
 			adb_fs_remove(file);
 			return FILE_E_SIZE;
 		}
 		file->writing = true;
 		upload.file = file;
-		upload.size = size;
-		upload.crc = crc;
-		upload.gzip = gzip;
-		upload.length = length;
+		upload.request = *wanted;
 		upload.received = 0;
-		upload.data = file->data + (gzip ? file->cap - length : 0);
+		upload.data = file->data + (unpacks ? file->cap - wanted->length : 0);
 		memcpy(upload.name, name, strlen(name) + 1);
 	}
 	upload.file->partial = false;
 	upload.open = true;
 	upload.progress_due = upload.gap_due = upload.gap_sent = false;
-	log_printf("bt: receiving %s, %lu of %lu bytes\n", name, upload.received, length);
+	log_printf("bt: receiving %s, %lu of %lu bytes\n", name, upload.received, wanted->length);
 	return FILE_OK;
 }
 
@@ -270,15 +275,15 @@ static bool unpack(void)
 {
 	static const uint8_t header[4] = { 0x1f, 0x8b, 8, 0 };
 	size_t size, used;
-	if (upload.length < GZIP_HEADER_SIZE + GZIP_TRAILER_SIZE ||
+	if (upload.request.length < GZIP_HEADER_SIZE + GZIP_TRAILER_SIZE ||
 	    memcmp(upload.data, header, sizeof header))
 		return false;
 	int ret = deflate_decode(upload.data + GZIP_HEADER_SIZE,
-				 upload.length - GZIP_HEADER_SIZE - GZIP_TRAILER_SIZE,
-				 upload.file->data, upload.size, &size, &used);
+				 upload.request.length - GZIP_HEADER_SIZE - GZIP_TRAILER_SIZE,
+				 upload.file->data, upload.request.size, &size, &used);
 	if (ret)
 		log_printf("bt: %s does not unpack: %s\n", upload.name, inflate_strerror(ret));
-	return !ret && size == upload.size;
+	return !ret && size == upload.request.size;
 }
 
 static enum file_status finish_upload(void)
@@ -286,21 +291,21 @@ static enum file_status finish_upload(void)
 	struct adb_file *file = upload.file;
 	if (!upload.open)
 		return FILE_E_REQUEST;
-	if (upload.received != upload.length)
+	if (upload.received != upload.request.length)
 		return FILE_E_INCOMPLETE;
 	wdt_feed();
-	if (upload.gzip && !unpack()) {
+	if (upload.request.code == FILE_OPEN_GZIP && !unpack()) {
 		drop_upload();
 		return FILE_E_GZIP;
 	}
 	wdt_feed();
-	if (crc32(0, file->data, upload.size) != upload.crc) {
+	if (crc32(0, file->data, upload.request.size) != upload.request.crc) {
 		log_printf("bt: %s has a wrong checksum\n", upload.name);
 		drop_upload();
 		return FILE_E_CHECKSUM;
 	}
 	log_printf("bt: received %s\n", upload.name);
-	file->size = upload.size;
+	file->size = upload.request.size;
 	file->mtime = rtc_read();
 	file->writing = false;
 	upload.file = NULL;
@@ -336,14 +341,17 @@ static void handle_request(void)
 	uint32_t value = 0, extra = 0;
 
 	if ((code == FILE_OPEN || code == FILE_OPEN_GZIP) && named) {
-		uint32_t size = le32(request + 1);
-		bool gzip = code == FILE_OPEN_GZIP;
-		status = open_upload(size, le32(request + 5), gzip ? le32(request + 9) : size, gzip,
-				     name);
+		struct open_request wanted = {
+			.code = code,
+			.size = le32(request + 1),
+			.crc = le32(request + 5),
+			.length = le32(request + (code == FILE_OPEN ? 1 : 9)),
+		};
+		status = open_upload(&wanted, name);
 		value = status == FILE_OK ? upload.received : 0;
 		extra = WINDOW_SIZE;
 	} else if (code == FILE_FINISH) {
-		value = upload.size;
+		value = upload.request.size;
 		status = finish_upload();
 	} else if (code == FILE_ABORT) {
 		download.file = NULL;
