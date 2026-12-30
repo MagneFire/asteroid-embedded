@@ -221,6 +221,8 @@ host_test(swd_dp BUILTINS NO_HOST_H SOURCES src/lib/swd_dp.c src/lib/swd.c)
 host_test(mcu_blackbox BUILTINS SOURCES src/sensors/mcu_blackbox.c src/lib/swd_box.c src/lib/swd.c)
 host_test(libc)
 host_test(adreno_paint)
+# a5xx.c is included by the test itself.
+host_test(a5xx MMIO SOURCES src/soc/qcom/chip.c)
 
 add_custom_command(OUTPUT update-kernel.bin
   COMMAND dd if=/dev/zero of=update-kernel.bin bs=65536 count=1 status=none
