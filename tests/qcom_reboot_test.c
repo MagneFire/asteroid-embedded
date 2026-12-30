@@ -15,7 +15,9 @@ static struct board test_board;
 const struct board *board = &test_board;
 static struct qcom_chip test_chip = { .imem = 0x08600000, .ps_hold = 0x004ab000 };
 const struct qcom_chip *chip = &test_chip;
-const struct qcom_chip chip_429;
+const struct qcom_chip chip_429 = { .imem = 0x08600000,
+				    .ps_hold = 0x004ab000,
+				    .pon_restart_reason = true };
 uint32_t phys_offset;
 bool reboot_for_fault;
 
@@ -100,12 +102,17 @@ void boot_stage(uint32_t tag)
 {
 }
 
-static void reboot_to(const char *name)
+static void fill_reasons(void)
 {
-	reboot_set_target(name);
 	imem_reason = 0x12345678;
 	pon_spare = 0xff;
 	pon_writes = 0;
+}
+
+static void reboot_to(const char *name)
+{
+	reboot_set_target(name);
+	fill_reasons();
 	if (!setjmp(reset))
 		reboot();
 }
@@ -114,6 +121,9 @@ int main(void)
 {
 	reboot_to("recovery");
 	CHECK(imem_reason == 0x77665502 && !pon_writes);
+	fill_reasons();
+	reboot_reason_fastboot();
+	CHECK(imem_reason == 0x77665500 && !pon_writes);
 
 	test_chip.pon_restart_reason = true;
 	reboot_to("recovery");
@@ -130,6 +140,19 @@ int main(void)
 	reboot_for_fault = true;
 	reboot_to("");
 	CHECK(imem_reason == 0x77665500 && pon_spare == 0x0b);
+	reboot_for_fault = false;
+
+	/* The APQ8009W only sets the PMIC's reason for a reboot, the SDA429W
+	 * at startup too. */
+	fill_reasons();
+	reboot_reason_fastboot();
+	CHECK(imem_reason == 0x77665500 && pon_spare == 0xff && !pon_writes);
+	chip = &chip_429;
+	fill_reasons();
+	reboot_reason_fastboot();
+	CHECK(imem_reason == 0x77665500 && pon_spare == 0x0b && pon_writes == 1);
+	reboot_to("");
+	CHECK(imem_reason == 0 && pon_spare == 0x03);
 	printf("qcom_reboot_test: %s\n", failures ? "FAILED" : "ok");
 	return failures != 0;
 }

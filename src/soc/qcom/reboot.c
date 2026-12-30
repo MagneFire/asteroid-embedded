@@ -38,12 +38,20 @@ void dload_clear(void)
 #define PON_RESTART_FASTBOOT (2u << 2)
 #define PON_RESTART_RECOVERY (1u << 2)
 
-/* The bootloader reads the word and clears it on every boot, so a hang
+static void set_pon_reason(uint8_t pon_reason)
+{
+	if (chip->pon_restart_reason)
+		pmic_write(PON_SOFT_RB_SPARE, (pmic_read(PON_SOFT_RB_SPARE) & 3) | pon_reason);
+}
+
+/* The bootloader reads the reason and clears it on every boot, so a hang
  * or watchdog bite from here on stops in fastboot. reset_now clears it
  * again for a deliberate reboot. */
 void reboot_reason_fastboot(void)
 {
 	writel(RESTART_FASTBOOT, IMEM_RESTART_REASON);
+	if (chip_is_429())
+		set_pon_reason(PON_RESTART_FASTBOOT);
 	dsb();
 }
 
@@ -61,8 +69,7 @@ static void __attribute__((noreturn)) reset_now(void)
 		writel(RESTART_RECOVERY, IMEM_RESTART_REASON);
 		pon_reason = PON_RESTART_RECOVERY;
 	}
-	if (chip->pon_restart_reason)
-		pmic_write(PON_SOFT_RB_SPARE, (pmic_read(PON_SOFT_RB_SPARE) & 3) | pon_reason);
+	set_pon_reason(pon_reason);
 	scm_wdog_debug_disable();
 	/* Only where the firmware keeps nothing: above its own log on the
 	 * APQ8026, between the hole and its log on the APQ8009W, above the
