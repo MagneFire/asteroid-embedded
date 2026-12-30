@@ -919,10 +919,10 @@ static uint32_t left(uint32_t t, uint32_t ms, uint32_t now)
 static uint32_t next_ms(uint32_t now)
 {
 	uint32_t next = UINT32_MAX;
-#define DUE(cond, ms)                         \
-	if (cond) {                           \
-		uint32_t in = ms;             \
-		next = in < next ? in : next; \
+#define DUE(cond, ms)                                 \
+	if (cond) {                                   \
+		uint32_t due_ms = ms;                 \
+		next = due_ms < next ? due_ms : next; \
 	}
 	DUE(served != edges, 0);
 	DUE(low && !low_served, left(low_t, STUCK_MS, now));
