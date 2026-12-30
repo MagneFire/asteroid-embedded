@@ -12,6 +12,7 @@
 #define IRQ_QTMR_FRAME0 (32 + 8)
 #define IRQ_MPM_WAKE    (32 + 171)
 #define APCS_IPC_MPM    BIT(1)
+#define MPM_WRITE_US    100
 #define VMPM            (chip->rpm_msg_ram + 0x1d0)
 #define MPM_PIN_TOUCH   (board->touch_pins.mpm)
 #define MPM_PIN_PMIC    (board->pmic_mpm)
@@ -206,9 +207,8 @@ static uint32_t extra_pins[2], extra_high[2], extra_falling[2], armed[2];
 
 static void mpm_wake_irq(void)
 {
-	volatile uint32_t *v = (volatile uint32_t *)(uintptr_t)VMPM;
 	for (unsigned i = 0; i < 2; i++) {
-		uint32_t pending = v[10 + i] & armed[i];
+		uint32_t pending = readl(VMPM + 4 * (10 + i)) & armed[i];
 		if (pending) {
 			irq_last = IRQ_LAST_MPM + 32 * i + (unsigned)__builtin_ctz(pending);
 			return;
@@ -246,24 +246,41 @@ void wake_pin_falling(unsigned pin, bool on)
 		extra_falling[pin / 32] &= ~BIT(pin % 32);
 }
 
-static void mpm_arm(uint64_t wake)
+/* The SDA429W's vendor kernel waits for each write to read back. */
+static bool mpm_write(unsigned word, uint32_t value)
 {
-	volatile uint32_t *v = (volatile uint32_t *)(uintptr_t)VMPM;
+	uint32_t reg = VMPM + 4 * word;
+	writel(value, reg);
+	return !chip_is_429() || reg_wait(reg, ~0u, value, MPM_WRITE_US);
+}
+
+static bool mpm_arm(uint64_t wake_t)
+{
+	static bool logged_failure;
+	bool taken = true;
 	uint32_t enable[2] = { extra_pins[0], BIT(MPM_PIN_PMIC - 32) | extra_pins[1] };
 	if (touch_wakes)
 		enable[MPM_PIN_TOUCH / 32] |= BIT(MPM_PIN_TOUCH % 32);
 	uint32_t polarity[2] = { extra_high[0], BIT(MPM_PIN_PMIC - 32) | extra_high[1] };
 	for (unsigned i = 0; i < 2; i++) {
 		armed[i] = enable[i];
-		v[0 + i] = (uint32_t)(wake >> (32 * i));
-		v[2 + i] = enable[i];
-		v[4 + i] = extra_falling[i];
-		v[6 + i] = 0;
-		v[8 + i] = polarity[i];
-		v[10 + i] = 0;
+		writel((uint32_t)(wake_t >> (32 * i)), VMPM + 4 * i);
+		taken &= mpm_write(2 + i, enable[i]);
+		taken &= mpm_write(4 + i, extra_falling[i]);
+		taken &= mpm_write(6 + i, 0);
+		taken &= mpm_write(8 + i, polarity[i]);
+		taken &= mpm_write(10 + i, 0);
 	}
 	dsb();
+	if (!taken) {
+		if (!logged_failure)
+			log_printf("spm: the MPM does not take the wake-up sources\n");
+		logged_failure = true;
+		return false;
+	}
 	writel(APCS_IPC_MPM, APCS_IPC);
+	dsb();
+	return true;
 }
 
 /* Idle with the core, or the whole cluster, powered down until the next
@@ -306,11 +323,10 @@ void cpu_idle(bool cluster)
 	if (gdhs && !spm->ctl_l2_gdhs)
 		cluster = gdhs = false;
 	/* Only a full collapse goes through the RPM, as the vendor's does. */
-	if (cluster) {
-		if (!gdhs)
-			mpm_arm(deadline);
+	if (cluster && !gdhs && !mpm_arm(deadline))
+		cluster = false;
+	if (cluster)
 		writel(gdhs ? spm->ctl_l2_gdhs : spm->ctl_l2_pc, SAW_L2 + SAW_SPM_CTL);
-	}
 	/* Off while the halves change, or one half-written may be past. */
 	writel(0, QTMR_CNTP_CTL);
 	writel((uint32_t)deadline, QTMR_CNTP_CVAL_LO);
@@ -468,6 +484,14 @@ static bool apc_level_init(void)
 	return true;
 }
 
+static void attach_wake_irqs(void)
+{
+	writel(0, QTMR_CNTP_CTL);
+	irq_attach(IRQ_QTMR_FRAME0, qtmr_irq);
+	irq_set_edge(IRQ_MPM_WAKE);
+	irq_attach(IRQ_MPM_WAKE, mpm_wake_irq);
+}
+
 bool cpu_idle_init(void)
 {
 	/* Its SAWs are elsewhere, its PM660 feeds the cores from another rail
@@ -475,10 +499,8 @@ bool cpu_idle_init(void)
 	if (chip_is_429()) {
 		can_collapse = psci_idle_init();
 		idle_limit = can_collapse ? IDLE_GDHS : IDLE_WFI;
-		if (can_collapse) {
-			writel(0, QTMR_CNTP_CTL);
-			irq_attach(IRQ_QTMR_FRAME0, qtmr_irq);
-		}
+		if (can_collapse)
+			attach_wake_irqs();
 		return can_collapse;
 	}
 	spm = chip != &chip_8009 ? &spm_8026 : pmic_is_pm660() ? &spm_660 : &spm_8009;
@@ -517,9 +539,6 @@ bool cpu_idle_init(void)
 		log_printf("spm: warm boot address not accepted (%d)\n", ret);
 	can_collapse = !ret;
 	cluster_parked = can_collapse && park_secondaries() && apc;
-	writel(0, QTMR_CNTP_CTL);
-	irq_attach(IRQ_QTMR_FRAME0, qtmr_irq);
-	irq_set_edge(IRQ_MPM_WAKE);
-	irq_attach(IRQ_MPM_WAKE, mpm_wake_irq);
+	attach_wake_irqs();
 	return true;
 }
