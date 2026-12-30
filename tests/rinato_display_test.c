@@ -16,6 +16,8 @@ static uint32_t clock_us, tick_ms, te_at, sent_at, rests, spins, hooks, rested_u
 static bool te_runs, frame_ends, masked, irq_context, ends_before_mask, done_flag;
 static bool edge_before_mask, te_enabled, te_pending;
 static uint32_t edge_at, writes, written_at;
+static unsigned failing_ldo;
+static uint32_t ldos_on, lcd0;
 
 static void interrupts(void)
 {
@@ -92,6 +94,8 @@ static void core_rests(void)
 
 uint32_t readl(uint32_t addr)
 {
+	if (addr == PMU_LCD0_STATUS)
+		return lcd0;
 	if (addr != VIDINTCON1)
 		return 0;
 	spins++;
@@ -106,6 +110,8 @@ void writel(uint32_t value, uint32_t addr)
 {
 	if (addr == VIDINTCON1 && value & INT_I80_PENDING)
 		done_flag = false;
+	if (addr == PMU_LCD0_CONFIG)
+		lcd0 = value;
 }
 
 static void hook(void)
@@ -135,11 +141,15 @@ void gpio_set(unsigned pin, unsigned value)
 
 int regulator_enable(unsigned regulator, uint32_t voltage_uv)
 {
+	if (regulator == failing_ldo)
+		return -EIO;
+	ldos_on |= BIT(regulator);
 	return 0;
 }
 
 int regulator_disable(unsigned regulator)
 {
+	ldos_on &= ~BIT(regulator);
 	return 0;
 }
 
@@ -270,6 +280,22 @@ static void brightness_cases(void)
 	CHECK(brightness(100, 255) < 10 && !writes);
 }
 
+/* A supply that does not come on: no command goes out and the others are off again. */
+static void supply_cases(void)
+{
+	static const unsigned ldos[] = { LDO_MIPI, LDO_VDD3, LDO_VCI };
+	armed = kicked = te_enabled = false;
+	for (unsigned i = 0; i < ARRAY_SIZE(ldos); i++) {
+		failing_ldo = ldos[i];
+		writes = 0;
+		CHECK(!start() && !writes && !powered && !link && !lcd0);
+		CHECK(!(ldos_on & (BIT(LDO_VDD3) | BIT(LDO_VCI))));
+	}
+	failing_ldo = 0;
+	CHECK(start() && writes && powered && lcd0);
+	CHECK(ldos_on == (BIT(LDO_MIPI) | BIT(LDO_VDD3) | BIT(LDO_VCI)));
+}
+
 int main(void)
 {
 	display_set_idle_hook(hook);
@@ -314,5 +340,6 @@ int main(void)
 	CHECK(clock_us - kicked_t > FRAME_TIMEOUT_US &&
 	      clock_us - kicked_t < FRAME_TIMEOUT_US + 1100);
 	brightness_cases();
+	supply_cases();
 	return failures != 0;
 }

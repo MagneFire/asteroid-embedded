@@ -183,7 +183,7 @@ static uint32_t vclk_bits, sclk_hz, vclk_hz;
 
 struct fb fb;
 bool display_panel_kept;
-static bool started, powered, panel_asleep = true, idle, resting, link, esd_on, fresh;
+static bool started, powered, panel_asleep = true, idle, resting, link, supplied, esd_on, fresh;
 static bool parked, updating;
 static volatile bool kicked, armed, edge_due, esd, pushed;
 static unsigned misses, te_misses;
@@ -538,7 +538,10 @@ static bool lcd0_on(void)
 
 static bool link_up(void)
 {
-	regulator_enable(LDO_MIPI, MIPI_UV);
+	if (regulator_enable(LDO_MIPI, MIPI_UV)) {
+		log_printf("display: ldo %u not on\n", LDO_MIPI);
+		return false;
+	}
 	if (!lcd0_power(true))
 		return false;
 	clocks(true);
@@ -565,14 +568,18 @@ static void supplies_off(void)
 	delay_ms_fed(RESET_LOW_MS + RESET_HIGH_MS);
 	regulator_disable(LDO_VCI);
 	regulator_disable(LDO_VDD3);
+	supplied = false;
 }
 
-static void supplies_on(void)
+static bool supplies_on(void)
 {
 	gpio_set(RESET_PIN, 0);
 	gpio_config(RESET_PIN, 0, GPIO_OUTPUT, GPIO_PULL_NONE, 0);
-	regulator_enable(LDO_VDD3, VDD3_UV);
-	regulator_enable(LDO_VCI, VCI_UV);
+	supplied = !regulator_enable(LDO_VDD3, VDD3_UV) && !regulator_enable(LDO_VCI, VCI_UV);
+	if (!supplied) {
+		log_printf("display: panel supplies not on\n");
+		return false;
+	}
 	delay_ms_fed(POWER_ON_MS);
 	for (unsigned i = 0; i < 2; i++) {
 		gpio_set(RESET_PIN, 0);
@@ -580,6 +587,7 @@ static void supplies_on(void)
 		gpio_set(RESET_PIN, 1);
 		delay_ms_fed(RESET_HIGH_MS);
 	}
+	return true;
 }
 
 /* Grouped per gamma point, three colours each, V255 two bytes a colour. */
@@ -645,7 +653,8 @@ static void panel_id(void)
 
 static bool panel_start(void)
 {
-	supplies_on();
+	if (!supplies_on())
+		return false;
 	white = 0xff;
 	gamma_sent = NULL;
 	idle = false;
@@ -661,7 +670,7 @@ static bool panel_start(void)
 
 static void panel_off(void)
 {
-	if (link) {
+	if (link && supplied) {
 		run(sleep_in, ARRAY_SIZE(sleep_in));
 		delay_ms_fed(POWER_OFF_MS);
 	}
