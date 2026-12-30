@@ -209,6 +209,7 @@ const struct qcom_chip chip_429 = {
 	.usb_bridge_bcr = 0x4103c,
 	.usb_phy_csr = IO(0x0006c000),
 	.usb_phy_cfg_cbcr = 0x41030,
+	.gpu = IO(0x01c00000),
 	.dsi = IO(0x01a94000),
 	.mdp5 = IO(0x01a00000),
 	.mdp5_blocks = {

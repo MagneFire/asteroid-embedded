@@ -7,7 +7,7 @@
 
 #define IRQ_GPU (32 + 33)
 
-#define GPU_REGS  (chip->io_offset + 0x01c00000)
+#define GPU_REGS  (chip->gpu)
 #define SMMU_REGS (chip->io_offset + 0x01c40000)
 
 #define GCC_GPLL_ENA_VOTE GCC(chip->gpll0_vote)

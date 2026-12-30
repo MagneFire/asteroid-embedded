@@ -18,6 +18,7 @@
 #include "storage/firmware.h"
 #include "adreno.h"
 #include "a3xx_ring.h"
+#include "a5xx.h"
 
 #define GPU_BASE              (chip->gpu)
 #define IRQ_GPU               (32 + 33)
@@ -181,7 +182,7 @@ static void gpu_irq(void)
 
 bool adreno_is_ready(void)
 {
-	return ready;
+	return ready || a5xx_is_ready();
 }
 
 static bool branch_on(uint32_t cbcr)
@@ -252,6 +253,8 @@ static bool smmu_retry(void);
 
 bool adreno_init(void)
 {
+	if (chip_is_429())
+		return a5xx_resume();
 	if (!chip->gpu)
 		return false;
 	uint32_t pm4_len, pfp_len;
@@ -349,6 +352,8 @@ static bool selftest(void);
 
 bool adreno_selftest(void)
 {
+	if (chip_is_429())
+		return a5xx_is_ready();
 	return selftest() || (smmu_retry() && selftest());
 }
 
@@ -380,6 +385,7 @@ static bool selftest(void)
  * adreno_init() brings it back. */
 void adreno_suspend(void)
 {
+	a5xx_suspend();
 	if (!powered)
 		return;
 	if (clocked) {
