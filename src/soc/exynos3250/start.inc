@@ -1,4 +1,4 @@
-/* The image is loaded entirely below where it is linked. */
+/* The image is never loaded over where it is linked, so it is copied in one direction. */
 #include "soc.h"
 
         .macro  soc_entry
