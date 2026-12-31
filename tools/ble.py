@@ -601,7 +601,12 @@ def parse(args=None):
     command.add_argument("remote")
     command.add_argument("local", nargs="?", help="the same name in this directory if left out")
     command = commands.add_parser("update", help="send a boot image and flash it")
-    command.add_argument("--base", metavar="IMAGE", help=BASE_HELP + ", asks the watch if left out")
+    command.add_argument(
+        "--base",
+        metavar="IMAGE",
+        help=BASE_HELP
+        + "; if left out, the image on the watch is looked up in this computer's cache",
+    )
     command.add_argument("--ram", action="store_true", help="start it from RAM without flashing it")
     command.add_argument("image")
     return parser.parse_args(args)
