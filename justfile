@@ -7,6 +7,8 @@ clang_tidy_diff := if uv != "" { "uvx --from clang-tidy==23.1.8 clang-tidy-diff.
 # Homebrew's rustup is keg-only, and slint-viewer is a cargo install.
 export PATH := env("PATH") + ":/opt/homebrew/opt/rustup/bin:" + home_directory() + "/.cargo/bin"
 export CCACHE_BASEDIR := env("CCACHE_BASEDIR", justfile_directory())
+export SCCACHE_BASEDIRS := env("SCCACHE_BASEDIRS", justfile_directory())
+export RUSTC_WRAPPER := env("RUSTC_WRAPPER", `command -v sccache || true`)
 
 tidy_presets := "host sim qcom omap3 bcm23550 exynos3250 apollo3 qcc1110"
 fuzz_cc := if path_exists("/opt/homebrew/opt/llvm/bin/clang") == "true" { "/opt/homebrew/opt/llvm/bin/clang" } else { "clang" }
