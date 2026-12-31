@@ -67,28 +67,28 @@ static const char *find_partition(const struct target *allowed, struct update_in
 	return NULL;
 }
 
-const char *update_check(const uint8_t *img, uint32_t len, struct update_info *u)
+const char *update_check(const uint8_t *img, uint32_t len, struct update_info *info)
 {
-	const struct target *t = target();
+	const struct target *allowed = target();
 	struct bootimg_want want = any_target;
-	struct bootimg b;
+	struct bootimg boot;
 	const char *why;
-	*u = (struct update_info){ 0 };
-	if ((why = check_target(t)))
+	*info = (struct update_info){ 0 };
+	if ((why = check_target(allowed)))
 		return why;
-	want.kernel_only = !t->trees;
-	if ((why = bootimg_check(img, len, &want, &b)))
+	want.kernel_only = !allowed->trees;
+	if ((why = bootimg_check(img, len, &want, &boot)))
 		return why;
-	if (!t->trees && !bootimg_has_name(img, &b, board->compatible))
+	if (!allowed->trees && !bootimg_has_name(img, &boot, board->compatible))
 		return "not an image for this watch";
-	if (t->trees && !bootimg_has_tree(img, &b, t->trees, board->compatible))
+	if (allowed->trees && !bootimg_has_tree(img, &boot, allowed->trees, board->compatible))
 		return "no device tree for this watch";
-	if ((why = find_partition(t, u)))
+	if ((why = find_partition(allowed, info)))
 		return why;
-	u->blocks = len / EMMC_BLOCK;
-	if (u->blocks > u->part_blocks)
+	info->blocks = len / EMMC_BLOCK;
+	if (info->blocks > info->part_blocks)
 		return "larger than the partition";
-	u->token = crc32(0, img, len);
+	info->token = crc32(0, img, len);
 	return NULL;
 }
 
