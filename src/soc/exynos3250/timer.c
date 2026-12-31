@@ -145,6 +145,14 @@ static void tick_irq(void)
 		fn();
 }
 
+/* The counter keeps running for delays. */
+void timer_stop(void)
+{
+	mct_write(readl(G_TCON) & ~TCON_COMP0_EN, G_TCON, WSTAT_TCON);
+	writel(0, G_INT_ENB);
+	writel(INT_COMP0, G_INT_CSTAT);
+}
+
 void timer_resume(void)
 {
 }

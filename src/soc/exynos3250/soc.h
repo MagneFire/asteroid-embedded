@@ -169,6 +169,7 @@ bool s2mps14_set_alarm(uint32_t in_s, uint32_t *now);
 uint32_t timer_get_left_ms(void);
 void timer_restart(uint64_t count);
 void timer_advance(uint32_t elapsed_ms);
+void timer_stop(void);
 bool wdt_is_armed(void);
 void wdt_guard(void);
 uint32_t wdt_get_guard_ms(void);
