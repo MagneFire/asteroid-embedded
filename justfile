@@ -18,6 +18,9 @@ UI_FAST := "OFF"
 # Count what wakes the watch while it is asleep.
 ASLEEP_STATS := "OFF"
 settings := "-DTEST=" + TEST + " -DUI_FAST=" + UI_FAST + " -DASLEEP_STATS=" + ASLEEP_STATS
+check_lock := env("XDG_CACHE_HOME", home_directory() / ".cache") / "asteroid-embedded/check.lock"
+try_lock := if os() == "macos" { "lockf -k -s -t 0" } else { "flock -o -n" }
+wait_lock := if os() == "macos" { "lockf -k" } else { "flock -o" }
 # The adb serial of the watch.
 SERIAL := ""
 adb := if SERIAL == "" { "adb" } else { "adb -s " + SERIAL }
@@ -116,8 +119,13 @@ beluga-mcu-flash image="build/apollo3/asteroid.bin":
     {{adb}} push {{image}} /mcu.bin
     {{adb}} shell mcu flash
 
-# Everything to run before a merge
-check: lint test test-ui default (build "apollo3") ramtest sim-check
+# Everything to run before a merge, one worktree at a time
+check:
+    @mkdir -p "$(dirname "{{check_lock}}")"
+    @{{try_lock}} "{{check_lock}}" true || echo "Waiting for the just check of another worktree to finish"
+    @{{wait_lock}} "{{check_lock}}" "{{just_executable()}}" TEST={{quote(TEST)}} UI_FAST={{UI_FAST}} ASLEEP_STATS={{ASLEEP_STATS}} _check
+
+_check: lint test test-ui default (build "apollo3") ramtest sim-check
 
 # Check Python, format strings, C formatting and the Rust UI
 lint: lint-src lint-tidy (lint-ui "qcom") (lint-ui "omap3") (lint-ui "bcm23550") (lint-ui "exynos3250") (lint-ui "apollo3") lint-textbench
