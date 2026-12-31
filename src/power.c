@@ -662,6 +662,7 @@ enum power_change power_update(uint32_t *now_p)
 		if (have_ui) {
 			stack_on_sleep(now);
 			ui_hide_notification();
+			ui_hide_low_battery();
 		}
 		if (screen == SCREEN_AMBIENT)
 			ambient_enter();

@@ -62,3 +62,14 @@ shot low-battery 942466259b59848d
 touch tap 201 238
 wait 1000
 shot low-battery-dismissed 9e77fa0af1684145
+sim battery 50
+wait 1500
+rtc 1798711740
+sim battery 14
+wait 1500
+sleep
+wait 1000
+shot low-battery-aod 3dc57a0cfbca0042
+wake
+wait 1000
+shot low-battery-woken 163f897047dd18ea
