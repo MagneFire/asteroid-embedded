@@ -25,11 +25,6 @@ void reboot_last_reset(char *buf, size_t n)
 	reset_reason_format(buf, n, last_rst_stat);
 }
 
-void reboot_reason_fastboot(void)
-{
-	writel(SBOOT_MODE_FOTA, PMU_INFORM(3));
-}
-
 void power_off_arm(void)
 {
 	power_off = true;
