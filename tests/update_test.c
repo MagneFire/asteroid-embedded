@@ -19,15 +19,16 @@
 #define BOOT_BLOCKS 1024u
 #define CACHE_FIRST 4096u
 /* Reaches past what the disk has of it. */
-#define ROOTFS_FIRST  7168u
-#define ROOTFS_BLOCKS 1048576u
-#define CARD_SECTORS  (ROOTFS_FIRST + ROOTFS_BLOCKS)
+#define RINATO_FIRST  7168u
+#define RINATO_BLOCKS 16384u
+#define CARD_SECTORS  (RINATO_FIRST + RINATO_BLOCKS)
 /* In the header's command line, so a garbled header still looks like an image. */
 #define GARBLED_BYTE 100u
+#define PLAIN_KERNEL (5 * BOOTIMG_PAGE - 100)
 
 static const char *const names[] = { "boot", "cache", "recovery" };
-static const char *const rinato_names[] = { "boot", "cache", "recovery", "rootfs" };
-static const char *const without_rootfs[] = { "boot", "cache", "recovery", "ROOTFS" };
+static const char *const rinato_names[] = { "csa", "param", "recovery", "boot" };
+static const char *const without_boot[] = { "csa", "param", "recovery", "BOOT" };
 static const char *const twice[] = { "boot", "cache", "boot" };
 static struct board smelt = { .name = "smelt",
 			      .compatible = "moto,smelt",
@@ -349,10 +350,9 @@ static void test_image(uint8_t *img, uint32_t len)
 }
 
 /* An image without trees, named only by a string in its kernel. */
-static uint8_t *plain_image(const char *name, size_t name_len, uint32_t *len)
+static uint8_t *plain_image(const char *name, size_t name_len, uint32_t kernel_size, uint32_t *len)
 {
-	uint32_t kernel_size = 5 * BOOTIMG_PAGE - 100;
-	*len = 6 * BOOTIMG_PAGE;
+	*len = BOOTIMG_PAGE + ((kernel_size + BOOTIMG_PAGE - 1) & ~(BOOTIMG_PAGE - 1));
 	uint8_t *img = calloc(1, *len);
 	memcpy(img, "ANDROID!", 8);
 	put32(img + 8, kernel_size);
@@ -385,7 +385,7 @@ static void test_plain_image(const uint8_t *with_tree, uint32_t with_tree_len)
 	struct bootimg parts;
 	uint32_t len;
 	kernel_only.kernel_only = true;
-	uint8_t *img = plain_image(name, sizeof name, &len);
+	uint8_t *img = plain_image(name, sizeof name, PLAIN_KERNEL, &len);
 	CHECK(refused(img, len, &want, "no device tree behind the kernel"));
 	CHECK(!bootimg_check(img, len, &kernel_only, &parts) && !parts.tree);
 	CHECK(!bootimg_has_tree(img, &parts, BOOTIMG_FIRST | BOOTIMG_APPENDED | BOOTIMG_TABLE,
@@ -411,7 +411,7 @@ static void test_plain_image(const uint8_t *with_tree, uint32_t with_tree_len)
 	CHECK(refused(img, len, &kernel_only, "checksum does not match"));
 	free(img);
 
-	img = plain_image(name, sizeof name - 1, &len);
+	img = plain_image(name, sizeof name - 1, PLAIN_KERNEL, &len);
 	CHECK(!bootimg_check(img, len, &kernel_only, &parts) &&
 	      !bootimg_has_name(img, &parts, name));
 	free(img);
@@ -509,7 +509,7 @@ static void test_update(const uint8_t *img, uint32_t len, const uint8_t *other, 
 	CHECK(update_flash(other, other_len, crc32(0, other, other_len), old, &why) ==
 	      UPDATE_REFUSED);
 	uint32_t plain_len;
-	uint8_t *plain = plain_image("moto,smelt", sizeof "moto,smelt", &plain_len);
+	uint8_t *plain = plain_image("moto,smelt", sizeof "moto,smelt", PLAIN_KERNEL, &plain_len);
 	why = update_check(plain, plain_len, &u);
 	CHECK(why && !strcmp(why, "no device tree behind the kernel"));
 	free(plain);
@@ -806,16 +806,17 @@ static void test_rinato(const uint8_t *with_tree, uint32_t with_tree_len)
 	struct update_info info;
 	uint32_t len;
 	const char *why;
-	uint8_t *img = plain_image("samsung,rinato", sizeof "samsung,rinato", &len);
-	uint8_t *other = plain_image("samsung,other", sizeof "samsung,other", &len);
+	static const char name[] = "samsung,rinato", other_name[] = "samsung,other";
+	uint8_t *img = plain_image(name, sizeof name, PLAIN_KERNEL, &len);
+	uint8_t *other = plain_image(other_name, sizeof other_name, PLAIN_KERNEL, &len);
 	uint8_t *old = malloc(len), *was = malloc(sizeof disk);
-	uint8_t *rootfs = disk + ROOTFS_FIRST * 512;
-	for (uint32_t i = 0; i < (SECTORS - ROOTFS_FIRST) * 512; i++)
-		rootfs[i] = (uint8_t)(i * 7 + (i >> 9));
-	entry(3, ROOTFS_FIRST, ROOTFS_BLOCKS);
+	uint8_t *boot = disk + RINATO_FIRST * 512;
+	for (uint32_t i = 0; i < (SECTORS - RINATO_FIRST) * 512; i++)
+		boot[i] = (uint8_t)(i * 7 + (i >> 9));
+	entry(3, RINATO_FIRST, RINATO_BLOCKS);
 	memcpy(was, disk, sizeof disk);
 	board = &rinato;
-	target_first = ROOTFS_FIRST;
+	target_first = RINATO_FIRST;
 	writes = stray_writes = 0;
 	card_up();
 
@@ -825,21 +826,25 @@ static void test_rinato(const uint8_t *with_tree, uint32_t with_tree_len)
 	CHECK(why && !strcmp(why, "has more than a kernel"));
 
 	CHECK(!update_check(img, len, &info));
-	CHECK(!strcmp(info.partition, "rootfs") && info.first == ROOTFS_FIRST &&
-	      info.part_blocks == ROOTFS_BLOCKS && info.blocks == len / 512);
+	CHECK(!strcmp(info.partition, "boot") && info.first == RINATO_FIRST &&
+	      info.part_blocks == RINATO_BLOCKS && info.blocks == len / 512);
 	uint32_t token = info.token;
 
-	/* No rootfs, or one with another case, is no reason to use boot. */
-	rinato.part_names = without_rootfs;
+	uint32_t big_len, fits = RINATO_BLOCKS * 512 - BOOTIMG_PAGE;
+	uint8_t *big = plain_image(name, sizeof name, fits, &big_len);
+	CHECK(big_len == RINATO_BLOCKS * 512 && !update_check(big, big_len, &info));
+	free(big);
+	big = plain_image(name, sizeof name, fits + 1, &big_len);
+	why = update_check(big, big_len, &info);
+	CHECK(why && !strcmp(why, "larger than the partition"));
+	CHECK(update_flash(big, big_len, crc32(0, big, big_len), old, &why) == UPDATE_REFUSED);
+	free(big);
+
+	rinato.part_names = without_boot;
 	card_up();
 	CHECK(update_flash(img, len, token, old, &why) == UPDATE_REFUSED &&
 	      !strcmp(why, "no partition for the image"));
-	rinato.part_names = names;
-	rinato.part_count = ARRAY_SIZE(names);
-	card_up();
-	CHECK(update_flash(img, len, token, old, &why) == UPDATE_REFUSED);
 	rinato.part_names = rinato_names;
-	rinato.part_count = ARRAY_SIZE(rinato_names);
 	card_up();
 	CHECK(!writes);
 
@@ -848,7 +853,7 @@ static void test_rinato(const uint8_t *with_tree, uint32_t with_tree_len)
 	CHECK(strstr(why, "none before") && writes && !memcmp(disk, was, sizeof disk));
 	CHECK(update_flash(img, len, token, old, &why) == UPDATE_DONE);
 	CHECK(installed_is(img, len));
-	memcpy(was + ROOTFS_FIRST * 512, img, len);
+	memcpy(was + RINATO_FIRST * 512, img, len);
 	CHECK(!stray_writes && !memcmp(disk, was, sizeof disk));
 	free(img);
 	free(other);
