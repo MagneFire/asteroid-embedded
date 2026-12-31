@@ -137,14 +137,8 @@ See `tools/ble.py --help` for the other commands.
 just check      # everything to run before a merge
 just test       # host unit tests (drivers, parsers, GPU, adb, console)
 just lint       # ruff, fmtcheck, clang-format, clang-tidy, cargo fmt, clippy
-just format     # format C, Python, and Rust in place
-just preview    # live-reload UI preview in slint-viewer
 just sim        # the firmware in a window on this computer
 just sim-check  # compare the simulator's screens with tests/sim
-just fuzz       # libFuzzer on the parsers of untrusted input (needs Homebrew's llvm on macOS)
-just TEST=hang build qcom      # hang the main loop (watchdog test)
-just TEST=abort build qcom     # trigger a data abort (fault-record test)
-just TEST=overflow build qcom  # overflow the stack (stack guard test)
 ```
 
 The host tests build their ext2 and ext4 images with e2fsprogs.
