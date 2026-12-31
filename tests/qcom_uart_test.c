@@ -126,7 +126,7 @@ static unsigned receive(unsigned max)
 
 int main(void)
 {
-	uint32_t rx, tx, errors;
+	struct uart_stats stats;
 	CHECK(!uart_init(UART, 0, 2, 3000000, true) && service_irq);
 	CHECK(send(1002) == 1002 && receive(5000) == 1002);
 
@@ -150,8 +150,8 @@ int main(void)
 	CHECK(received == total);
 	CHECK(uart_is_idle(UART) && interrupt_mask);
 
-	uart_stats(UART, &rx, &tx, &errors);
-	CHECK(rx == 1002 + sent + total && !errors);
+	uart_get_stats(UART, &stats);
+	CHECK(stats.rx_bytes == 1002 + sent + total && !uart_sum_errors(&stats));
 	if (failures)
 		printf("qcom_uart_test: %d failures\n", failures);
 	return failures != 0;

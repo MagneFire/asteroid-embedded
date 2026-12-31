@@ -3,6 +3,7 @@
  * MAX17050 gauge, and no UART in use. The console goes over SWD instead
  * (swdbox.c), and the USB calls of the main loop serve the link to the
  * application processor. */
+#include <string.h>
 #include "asteroid.h"
 #include "board/board.h"
 #include "bt/bt.h"
@@ -171,9 +172,9 @@ void uart_hold_rx(unsigned uart, bool hold)
 {
 }
 
-void uart_stats(unsigned uart, uint32_t *rx, uint32_t *tx, uint32_t *errors)
+void uart_get_stats(unsigned uart, struct uart_stats *stats)
 {
-	*rx = *tx = *errors = 0;
+	memset(stats, 0, sizeof *stats);
 }
 
 int bt_file_init(void)

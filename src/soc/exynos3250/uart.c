@@ -342,9 +342,10 @@ bool uart_is_idle(unsigned uart)
 	       ((rd(UTRSTAT) & UTRSTAT_TX_EMPTY) && !rx_level() && port->head == port->tail);
 }
 
-void uart_stats(unsigned n, uint32_t *rx, uint32_t *tx, uint32_t *errors)
+void uart_get_stats(unsigned uart, struct uart_stats *stats)
 {
-	*rx = uart0.rx;
-	*tx = uart0.tx;
-	*errors = uart0.overruns + uart0.errors;
+	*stats = (struct uart_stats){ .rx_bytes = uart0.rx,
+				      .tx_bytes = uart0.tx,
+				      .overruns = uart0.overruns,
+				      .errors = uart0.errors };
 }

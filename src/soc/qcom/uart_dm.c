@@ -426,12 +426,13 @@ void uart_stop(unsigned uart)
 	u->base = 0;
 }
 
-void uart_stats(unsigned uart, uint32_t *rx, uint32_t *tx, uint32_t *errors)
+void uart_get_stats(unsigned uart, struct uart_stats *stats)
 {
-	struct uart *u = &uarts[uart - 1];
-	*rx = u->rx_bytes;
-	*tx = u->tx_bytes;
-	*errors = u->dropped + u->overruns;
+	const struct uart *port = &uarts[uart - 1];
+	*stats = (struct uart_stats){ .rx_bytes = port->rx_bytes,
+				      .tx_bytes = port->tx_bytes,
+				      .overruns = port->overruns,
+				      .dropped = port->dropped };
 }
 
 bool uart_is_idle(unsigned uart)

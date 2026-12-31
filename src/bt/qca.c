@@ -247,16 +247,17 @@ static void log_packet(uint8_t type, const uint8_t *data, unsigned len)
 
 static int fail(struct bt_info *info, const char *what, int status)
 {
-	uint32_t rx_bytes, tx_bytes, uart_errors, packets, hci_errors;
-	uart_stats(BT_UART, &rx_bytes, &tx_bytes, &uart_errors);
+	uint32_t packets, hci_errors;
+	struct uart_stats uart;
+	uart_get_stats(BT_UART, &uart);
 	hci_stats(&packets, &hci_errors);
 	info->failed = what;
 	info->status = status;
 	char bad[32];
 	hci_get_bad_bytes(bad, sizeof bad);
 	log_printf("bt: %s failed: %d, cts %u, uart %lu/%lu/%lu, hci %lu/%lu%s%s\n", what, status,
-		   uart_is_cts_active(BT_UART), rx_bytes, tx_bytes, uart_errors, packets,
-		   hci_errors, bad[0] ? ", stray" : "", bad);
+		   uart_is_cts_active(BT_UART), uart.rx_bytes, uart.tx_bytes,
+		   uart_sum_errors(&uart), packets, hci_errors, bad[0] ? ", stray" : "", bad);
 	qca_stop();
 	return status ? status : -EIO;
 }

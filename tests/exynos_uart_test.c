@@ -102,7 +102,7 @@ static unsigned receive(unsigned max)
 
 int main(void)
 {
-	uint32_t rx_total, tx_total, errors;
+	struct uart_stats stats;
 	CHECK(!uart_init(0, 0, 2, 3000000, true) && afc && service_irq);
 	CHECK(send(1000) == 1000 && receive(5000) == 1000);
 
@@ -116,8 +116,8 @@ int main(void)
 	CHECK(!(interrupt_mask & UINT_RX) && uart_is_idle(0));
 
 	CHECK(send(1000) == 1000 && receive(5000) == 1000);
-	uart_stats(0, &rx_total, &tx_total, &errors);
-	CHECK(rx_total == sent + 2001 && !errors);
+	uart_get_stats(0, &stats);
+	CHECK(stats.rx_bytes == sent + 2001 && !uart_sum_errors(&stats));
 	if (failures)
 		printf("exynos_uart_test: %d failures\n", failures);
 	return failures != 0;

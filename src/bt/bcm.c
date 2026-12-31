@@ -147,16 +147,17 @@ static int patchram(const uint8_t *hcd, uint32_t len)
 
 static int fail(struct bt_info *info, const char *what, int r)
 {
-	uint32_t rx, tx, uerr, pkts, herr;
-	uart_stats(BT_UART, &rx, &tx, &uerr);
+	uint32_t pkts, herr;
+	struct uart_stats uart;
+	uart_get_stats(BT_UART, &uart);
 	hci_stats(&pkts, &herr);
 	info->failed = what;
 	info->status = r;
 	char bad[32];
 	hci_get_bad_bytes(bad, sizeof bad);
 	log_printf("bt: %s failed: %d, cts %u, host wake %u, uart %lu/%lu/%lu, hci %lu/%lu%s%s\n",
-		   what, r, uart_is_cts_active(BT_UART), gpio_get(GPIO_BT_HOST_WAKE), rx, tx, uerr,
-		   pkts, herr, bad[0] ? ", stray" : "", bad);
+		   what, r, uart_is_cts_active(BT_UART), gpio_get(GPIO_BT_HOST_WAKE), uart.rx_bytes,
+		   uart.tx_bytes, uart_sum_errors(&uart), pkts, herr, bad[0] ? ", stray" : "", bad);
 	if (running)
 		bt_stop();
 	return r ? r : -EIO;
@@ -289,13 +290,14 @@ int bt_start(const uint8_t *bdaddr, struct bt_info *info)
 		info->name[k] = 0;
 	}
 	info->total_ms = time_ms() - t0;
-	uint32_t rx, tx, uerr, pkts, herr;
-	uart_stats(BT_UART, &rx, &tx, &uerr);
+	uint32_t pkts, herr;
+	struct uart_stats uart;
+	uart_get_stats(BT_UART, &uart);
 	hci_stats(&pkts, &herr);
 	log_printf(
 		"bt: up in %lu ms (patch %lu ms), lmp subversion %04x, host wake %u, uart %lu/%lu/%lu, hci %lu/%lu\n",
 		info->total_ms, info->patch_ms, info->lmp_subversion, gpio_get(GPIO_BT_HOST_WAKE),
-		rx, tx, uerr, pkts, herr);
+		uart.rx_bytes, uart.tx_bytes, uart_sum_errors(&uart), pkts, herr);
 	dev_awake = true;
 	tx_t = time_ms();
 	if (!host_wake_task_added)

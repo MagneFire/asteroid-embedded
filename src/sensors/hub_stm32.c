@@ -953,11 +953,12 @@ static void stm32_status(say_fn say)
 					     "handshake",  "parameter", "wrist tilt",
 					     "tilt batch", "time",      "step counter",
 					     "ready",      "failed" };
-	uint32_t rxb, txb, err;
-	uart_stats(UART, &rxb, &txb, &err);
+	struct uart_stats uart;
+	uart_get_stats(UART, &uart);
 	say("hub: %s, version %s, %lu tilts, %lu mcu wakes, %lu frames, %lu bad, uart %lu/%lu/%lu, mcu status %u wake %u\n",
-	    names[state], version[0] ? version : "?", tilts, mcu_wakes, frames, bad_frames, rxb,
-	    txb, err, gpio_get(GPIO_MCU_STATUS), gpio_get(GPIO_MCU_WAKE));
+	    names[state], version[0] ? version : "?", tilts, mcu_wakes, frames, bad_frames,
+	    uart.rx_bytes, uart.tx_bytes, uart_sum_errors(&uart), gpio_get(GPIO_MCU_STATUS),
+	    gpio_get(GPIO_MCU_WAKE));
 	say("hub: steps %ld, heart rate %s %ld status %u\n", steps == HUB_NONE ? -1L : (long)steps,
 	    heart_on ? "on" : "off", heart_rate == HUB_NONE ? -1L : (long)heart_rate, heart_status);
 	say("hub: accelerometer %s %d %d %d\n", accel_on ? "on" : "off", accel[0], accel[1],

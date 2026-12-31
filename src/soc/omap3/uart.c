@@ -277,10 +277,12 @@ void uart_hold_rx(unsigned n, bool hold)
 	lines(u);
 }
 
-void uart_stats(unsigned n, uint32_t *rx, uint32_t *tx, uint32_t *errors)
+void uart_get_stats(unsigned uart, struct uart_stats *stats)
 {
-	struct uart *u = get(n);
-	*rx = u ? u->rx : 0;
-	*tx = u ? u->tx : 0;
-	*errors = u ? u->overruns : 0;
+	const struct uart *port = get(uart);
+	*stats = (struct uart_stats){ 0 };
+	if (port)
+		*stats = (struct uart_stats){ .rx_bytes = port->rx,
+					      .tx_bytes = port->tx,
+					      .overruns = port->overruns };
 }

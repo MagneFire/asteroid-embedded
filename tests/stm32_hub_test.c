@@ -104,9 +104,9 @@ int uart_init(unsigned uart, unsigned first_gpio, unsigned func, uint32_t baud, 
 	return 0;
 }
 
-void uart_stats(unsigned uart, uint32_t *rx, uint32_t *tx, uint32_t *errors)
+void uart_get_stats(unsigned uart, struct uart_stats *stats)
 {
-	*rx = *tx = *errors = 0;
+	memset(stats, 0, sizeof *stats);
 }
 
 uint32_t hub_get_steps(void)

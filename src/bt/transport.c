@@ -52,8 +52,8 @@ static void count(uint8_t kind, uint8_t code, uint16_t handle)
 /* Only after a stretch with many packets, so a quiet sleep logs nothing. */
 void bt_transport_log(void)
 {
-	uint32_t rx, tx, err;
-	uart_stats(BT_UART, &rx, &tx, &err);
+	struct uart_stats uart;
+	uart_get_stats(BT_UART, &uart);
 	uint32_t irqs, empty;
 	hci_link_wakes(&irqs, &empty);
 	if (irqs >= irqs0 && empty >= empty0) {
@@ -71,11 +71,11 @@ void bt_transport_log(void)
 						kinds[i].kind, kinds[i].code, kinds[i].handle,
 						kinds[i].count);
 		log_printf("bt: %lu packets in, %lu uart bytes%s, %lu other\n", kinds_total,
-			   rx - rx_bytes0, o ? s : "", kinds_other);
+			   uart.rx_bytes - rx_bytes0, o ? s : "", kinds_other);
 	}
 	memset(kinds, 0, sizeof kinds);
 	kinds_other = kinds_total = 0;
-	rx_bytes0 = rx;
+	rx_bytes0 = uart.rx_bytes;
 }
 
 static void track_completed(const uint8_t *event, unsigned len)

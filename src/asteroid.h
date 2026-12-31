@@ -222,7 +222,20 @@ bool uart_is_cts_active(unsigned uart);
 void uart_stop(unsigned uart);
 bool uart_is_idle(unsigned uart);
 void uart_hold_rx(unsigned uart, bool hold);
-void uart_stats(unsigned uart, uint32_t *rx, uint32_t *tx, uint32_t *errors);
+
+struct uart_stats {
+	uint32_t rx_bytes, tx_bytes;
+	/* Lost in the FIFO, received wrong, and lost with the ring full. */
+	uint32_t overruns, errors, dropped;
+};
+
+void uart_get_stats(unsigned uart, struct uart_stats *stats);
+
+static inline uint32_t uart_sum_errors(const struct uart_stats *stats)
+{
+	return stats->overruns + stats->errors + stats->dropped;
+}
+
 #define GPIO_IRQ_LEVEL_LOW    0
 #define GPIO_IRQ_LEVEL_HIGH   1
 #define GPIO_IRQ_EDGE_FALLING 2

@@ -119,13 +119,15 @@ static void log_packet(uint8_t type, const uint8_t *p, unsigned n)
 
 static int fail(struct bt_info *info, const char *what, int r)
 {
-	uint32_t rx, tx, uerr, pkts, herr;
-	uart_stats(BT_UART, &rx, &tx, &uerr);
+	uint32_t pkts, herr;
+	struct uart_stats uart;
+	uart_get_stats(BT_UART, &uart);
 	hci_stats(&pkts, &herr);
 	info->failed = what;
 	info->status = r;
 	log_printf("bt: %s failed: %d, cts %u, uart %lu/%lu/%lu, hci %lu/%lu\n", what, r,
-		   uart_is_cts_active(BT_UART), rx, tx, uerr, pkts, herr);
+		   uart_is_cts_active(BT_UART), uart.rx_bytes, uart.tx_bytes,
+		   uart_sum_errors(&uart), pkts, herr);
 	return r ? r : -EIO;
 }
 
@@ -261,12 +263,14 @@ int bt_start(const uint8_t *bdaddr, struct bt_info *info)
 		info->name[k] = 0;
 	}
 	info->total_ms = time_ms() - t0;
-	uint32_t rx, tx, uerr, pkts, herr;
-	uart_stats(BT_UART, &rx, &tx, &uerr);
+	uint32_t pkts, herr;
+	struct uart_stats uart;
+	uart_get_stats(BT_UART, &uart);
 	hci_stats(&pkts, &herr);
 	log_printf(
 		"bt: up in %lu ms (script %lu ms), lmp subversion %04x, uart %lu/%lu/%lu, hci %lu/%lu\n",
-		info->total_ms, info->patch_ms, info->lmp_subversion, rx, tx, uerr, pkts, herr);
+		info->total_ms, info->patch_ms, info->lmp_subversion, uart.rx_bytes, uart.tx_bytes,
+		uart_sum_errors(&uart), pkts, herr);
 	wake_pin_set(WAKE_PAD, WAKE_PIN_LOW);
 	return 0;
 }

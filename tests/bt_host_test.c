@@ -149,9 +149,9 @@ const char *bt_get_kv_name(void)
 	return "none";
 }
 
-void uart_stats(unsigned uart, uint32_t *rx_total, uint32_t *tx_total, uint32_t *errors)
+void uart_get_stats(unsigned uart, struct uart_stats *stats)
 {
-	*rx_total = *tx_total = *errors = 0;
+	memset(stats, 0, sizeof *stats);
 }
 
 unsigned uart_read(unsigned uart, uint8_t *buf, unsigned len)

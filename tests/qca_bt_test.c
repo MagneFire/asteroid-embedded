@@ -283,9 +283,9 @@ bool uart_is_idle(unsigned uart)
 	return queue_head == queue_tail;
 }
 
-void uart_stats(unsigned uart, uint32_t *rx_bytes, uint32_t *tx_bytes, uint32_t *errors)
+void uart_get_stats(unsigned uart, struct uart_stats *stats)
 {
-	*rx_bytes = *tx_bytes = *errors = 0;
+	memset(stats, 0, sizeof *stats);
 }
 
 void bt_tx_activity(void)

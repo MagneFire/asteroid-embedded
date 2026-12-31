@@ -124,7 +124,7 @@ static unsigned receive(unsigned max)
 
 int main(void)
 {
-	uint32_t rx_total, tx_total, errors;
+	struct uart_stats stats;
 	CHECK(!uart_init(UART, 0, 0, 3000000, true) && service_irq && divisor == 1);
 	CHECK(flow_control == (EFR_AUTO_RTS | EFR_AUTO_CTS) && interrupts == IER_RX);
 	CHECK(send(1000) == 1000 && receive(5000) == 1000);
@@ -138,8 +138,8 @@ int main(void)
 	CHECK(interrupts == IER_RX && uart_is_idle(UART));
 	CHECK(send(1000) == 1000 && receive(5000) == 1000);
 
-	uart_stats(UART, &rx_total, &tx_total, &errors);
-	CHECK(rx_total == sent + 2000 && !errors);
+	uart_get_stats(UART, &stats);
+	CHECK(stats.rx_bytes == sent + 2000 && !uart_sum_errors(&stats));
 
 	send(10000);
 	CHECK(!interrupts && !uart_set_baud(UART, 115200) && interrupts == IER_RX);

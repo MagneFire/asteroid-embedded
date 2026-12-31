@@ -109,9 +109,9 @@ void uart_hold_rx(unsigned uart, bool hold)
 {
 }
 
-void uart_stats(unsigned uart, uint32_t *rx, uint32_t *tx, uint32_t *errors)
+void uart_get_stats(unsigned uart, struct uart_stats *stats)
 {
-	*rx = *tx = *errors = 0;
+	memset(stats, 0, sizeof *stats);
 }
 
 void hci_reset_parser(void)

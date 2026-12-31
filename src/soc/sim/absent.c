@@ -1,3 +1,4 @@
+#include <string.h>
 #include "asteroid.h"
 #include "board/board.h"
 #include "bt/bt.h"
@@ -67,9 +68,9 @@ int regulator_disable(uint32_t regulator)
 	return -ENODEV;
 }
 
-void uart_stats(unsigned uart, uint32_t *rx, uint32_t *tx, uint32_t *errors)
+void uart_get_stats(unsigned uart, struct uart_stats *stats)
 {
-	*rx = *tx = *errors = 0;
+	memset(stats, 0, sizeof *stats);
 }
 
 bool gpu_init(void)
