@@ -135,7 +135,7 @@ See `tools/ble.py --help` for the other commands.
 
 ```sh
 just check      # everything to run before a merge
-just test       # host unit tests (drivers, parsers, GPU, adb, console, apps)
+just test       # host unit tests (drivers, parsers, GPU, adb, console)
 just lint       # ruff, fmtcheck, clang-format, clang-tidy, cargo fmt, clippy
 just format     # format C, Python, and Rust in place
 just preview    # live-reload UI preview in slint-viewer
