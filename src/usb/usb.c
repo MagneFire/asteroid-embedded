@@ -393,6 +393,12 @@ static void usb_collapse(const char *why)
 		   usb_port_get_rest_note());
 }
 
+void usb_stop(void)
+{
+	if (!usb_down)
+		usb_collapse("stopped");
+}
+
 /* The stack starts the controller as it initialises; the session wiring
  * has to follow its reset, then the device attaches. Returns what failed,
  * or NULL. */
