@@ -5,6 +5,7 @@ set(SOC qcom CACHE STRING "The SoC to build for: qcom (APQ8026), omap3 (OMAP3630
 set_property(CACHE SOC PROPERTY STRINGS qcom omap3 bcm23550 exynos3250 apollo3 qcc1110 host sim)
 option(UI_FAST "A UI built in half the time (thin LTO), larger and slower: not for measuring speed or power")
 set(TEST "" CACHE STRING "A fault test build: hang (stalls the main loop), abort (takes a data abort) or overflow (overflows the stack)")
+option(C_LTO "Link-time optimisation of the C code; off, the image is larger but links sooner" ON)
 option(ASLEEP_STATS "Count what wakes the watch while it is asleep")
 
 # The tools carry their Python version and packages for uv (PEP 723).
