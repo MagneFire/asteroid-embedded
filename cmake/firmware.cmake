@@ -296,7 +296,7 @@ elseif(SOC STREQUAL bcm23550)
   boot_image(tetra --kernel-addr 0x82008000 --ramdisk-addr 0x83000000 --second-addr 0x85f00000
              --tags-addr 0x82000100 --empty-page)
 elseif(SOC STREQUAL exynos3250)
-  # u-boot refuses to copy a kernel from 8 MiB up; with this load address it runs in place.
+  # With this load address, u-boot runs the kernel in place.
   add_custom_command(OUTPUT asteroid.img
     COMMAND ${PYTHON} ${CMAKE_SOURCE_DIR}/tools/mkbootimg.py --kernel asteroid.bin --kernel-addr 0x10008000
             --cmdline asteroid --max-size 8388608 -o asteroid.img

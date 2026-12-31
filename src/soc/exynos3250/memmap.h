@@ -1,7 +1,6 @@
 /* S-Boot's log and u-boot's console are at 0x46000000, u-boot's splash at
  * 0x46200000, S-Boot's frame buffer at 0x48000000 and u-boot's fastboot
- * buffer, where the image first runs, ends at FASTBOOT_END. u-boot hides
- * the top 1 MiB and keeps RAMOOPS_BASE across a reset. */
+ * buffer ends at FASTBOOT_END. u-boot hides the top 1 MiB. */
 #ifndef MEMMAP_H
 #define MEMMAP_H
 

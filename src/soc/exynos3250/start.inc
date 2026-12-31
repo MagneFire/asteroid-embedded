@@ -1,4 +1,4 @@
-/* u-boot runs the image in its download buffer, all below where it is linked. */
+/* The image is loaded entirely below where it is linked. */
 #include "soc.h"
 
         .macro  soc_entry
