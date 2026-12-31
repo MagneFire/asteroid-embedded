@@ -389,7 +389,12 @@ static void usage(const char *me)
 		"  --scale N       window pixels per screen pixel (default 1)\n"
 		"  --state DIR     where the store and the log are kept (default build/sim/state)\n"
 		"  --adb PORT      adb over TCP on 127.0.0.1:PORT, 0 for none (default 5555)\n"
-		"  --headless      no window\n",
+		"  --headless      no window\n"
+		"\n"
+		"in the window:\n"
+		"  left button     touch\n"
+		"  right button    power button\n"
+		"  wheel           crown\n",
 		me);
 	exit(2);
 }
