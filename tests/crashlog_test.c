@@ -172,7 +172,9 @@ static void prev_fault(void)
 			  "r0=00000000 r1=00000001 r2=00000002 r3=00000003\n";
 	log_puts("\n!!! ");
 	log_puts(rec);
+	CHECK(!log_has_record());
 	log_record(rec);
+	CHECK(log_has_record());
 	boot_stage(BOOT_STAGE("end "));
 }
 

@@ -1,4 +1,4 @@
-/* Warm reset through PS_HOLD. The IMEM download-mode cookies are cleared
+/* Reset through PS_HOLD. The IMEM download-mode cookies are cleared
  * first: a stale cookie makes the boot ROM stop in Qualcomm download mode
  * after any reset instead of running the bootloader. The APQ8009W keeps
  * that flag in the secure world only, which scm_wdog_debug_disable
@@ -70,6 +70,10 @@ static void __attribute__((noreturn)) reset_now(void)
 		pon_reason = PON_RESTART_RECOVERY;
 	}
 	set_pon_reason(pon_reason);
+	/* A UI panic or a failed assert only leaves a record. */
+	bool crashed = reboot_for_fault || log_has_record();
+	if (chip_is_429() && !crashed && !pmic_is_power_off_armed())
+		pmic_arm_hard_reset();
 	scm_wdog_debug_disable();
 	/* Only where the firmware keeps nothing: above its own log on the
 	 * APQ8026, between the hole and its log on the APQ8009W, above the

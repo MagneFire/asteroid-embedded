@@ -2,7 +2,7 @@
  * 0x08) records why the chip powered on and decides what a PS_HOLD drop
  * does: configured here as a warm reset so DRAM, and with it the
  * persistent log, survives every reboot the firmware or the watchdog
- * causes. */
+ * causes, except a deliberate one on the SDA429W. */
 #include <string.h>
 #include "asteroid.h"
 #include "board/board.h"
@@ -240,6 +240,11 @@ void power_off_arm(void)
 {
 	power_off_armed = true;
 	set_ps_hold_reset(RESET_TYPE_SHUTDOWN);
+}
+
+void pmic_arm_hard_reset(void)
+{
+	set_ps_hold_reset(RESET_TYPE_HARD);
 }
 
 bool pmic_is_power_off_armed(void)

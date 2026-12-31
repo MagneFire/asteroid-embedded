@@ -24,7 +24,8 @@ bool reboot_for_fault;
 static jmp_buf reset;
 static uint32_t imem_reason;
 static uint8_t pon_spare;
-static unsigned pon_writes;
+static unsigned pon_writes, hard_resets;
+static bool power_off_armed, has_record;
 
 uint32_t readl(uint32_t address)
 {
@@ -54,7 +55,17 @@ void pmic_write(uint32_t addr, uint8_t value)
 
 bool pmic_is_power_off_armed(void)
 {
-	return false;
+	return power_off_armed;
+}
+
+void pmic_arm_hard_reset(void)
+{
+	hard_resets++;
+}
+
+bool log_has_record(void)
+{
+	return has_record;
 }
 
 void irq_disable(void)
@@ -107,6 +118,7 @@ static void fill_reasons(void)
 	imem_reason = 0x12345678;
 	pon_spare = 0xff;
 	pon_writes = 0;
+	hard_resets = 0;
 }
 
 static void reboot_to(const char *name)
@@ -147,12 +159,30 @@ int main(void)
 	fill_reasons();
 	reboot_reason_fastboot();
 	CHECK(imem_reason == 0x77665500 && pon_spare == 0xff && !pon_writes);
+	reboot_to("");
+	CHECK(!hard_resets);
 	chip = &chip_429;
 	fill_reasons();
 	reboot_reason_fastboot();
 	CHECK(imem_reason == 0x77665500 && pon_spare == 0x0b && pon_writes == 1);
 	reboot_to("");
-	CHECK(imem_reason == 0 && pon_spare == 0x03);
+	CHECK(imem_reason == 0 && pon_spare == 0x03 && hard_resets == 1);
+	reboot_to("recovery");
+	CHECK(pon_spare == 0x07 && hard_resets == 1);
+
+	/* A crash has to keep its record, and a power off is no reset. */
+	has_record = true;
+	reboot_to("");
+	CHECK(!hard_resets);
+	has_record = false;
+	power_off_armed = true;
+	reboot_to("");
+	CHECK(!hard_resets);
+	power_off_armed = false;
+	fill_reasons();
+	if (!setjmp(reset))
+		reboot_fatal("test");
+	CHECK(pon_spare == 0x0b && !hard_resets);
 	printf("qcom_reboot_test: %s\n", failures ? "FAILED" : "ok");
 	return failures != 0;
 }

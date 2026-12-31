@@ -9,6 +9,8 @@ struct ramoops_layout;
 
 void log_init(void);
 void log_record(const char *text);
+/* log_record was called since the boot. */
+bool log_has_record(void);
 void log_export(volatile uint8_t *region, const struct ramoops_layout *layout);
 const char *log_get_previous_record(void);
 

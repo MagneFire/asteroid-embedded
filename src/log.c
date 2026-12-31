@@ -145,6 +145,11 @@ void log_record(const char *text)
 	dsb();
 }
 
+bool log_has_record(void)
+{
+	return RECORD->sig == SIG;
+}
+
 /* The end of the console ring into the region's console zone, and the
  * fault record, if there is one, into its first dump zone, or after the
  * console where there are none. */
