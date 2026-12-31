@@ -25,8 +25,17 @@
 #define SYNC_TIMEOUT_MS  10000
 /* Fewer than NimBLE's 20 event buffers and 96 ACL buffers. */
 #define RX_BATCH 16
+/* On top of the supervision timeout, after which the chip should have
+ * ended a dead connection. */
+#define STALL_MARGIN_MS 2000
+/* A busy main loop also delays the reports, so they get a few polls to
+ * come in. Checks are counted, as the main loop can be busy again. */
+#define STALL_CHECKS   5
+#define STALL_CHECK_MS 100
 
-static bool initialised, host_on;
+static bool initialised, host_on, stalled;
+static unsigned stall_checks;
+static uint32_t stall_check_t;
 static enum bt_host_state state;
 static uint16_t conn = BLE_HS_CONN_HANDLE_NONE;
 static uint16_t mtu;
@@ -551,6 +560,8 @@ int bt_host_start(void)
 		ble_hs_sched_reset(BLE_HS_ECONTROLLER);
 	}
 	host_on = true;
+	stalled = false;
+	stall_checks = 0;
 	state = BT_HOST_STARTING;
 	conn = BLE_HS_CONN_HANDLE_NONE;
 	battery_t = start_t = time_ms();
@@ -570,6 +581,40 @@ void bt_host_stop(void)
 	params_restart();
 	bt_gatt_disconnected();
 	bt_transport_detach();
+}
+
+static uint32_t stall_limit_left_ms(void)
+{
+	struct ble_gap_conn_desc desc;
+	if (stalled || conn == BLE_HS_CONN_HANDLE_NONE ||
+	    bt_transport_get_stall_left_ms(0) == UINT32_MAX || ble_gap_conn_find(conn, &desc))
+		return UINT32_MAX;
+	return bt_transport_get_stall_left_ms(desc.supervision_timeout * 10u + STALL_MARGIN_MS);
+}
+
+static uint32_t stall_get_next_ms(void)
+{
+	uint32_t left_ms = stall_limit_left_ms();
+	if (left_ms || !stall_checks)
+		return left_ms;
+	uint32_t since_ms = time_ms() - stall_check_t;
+	return since_ms < STALL_CHECK_MS ? STALL_CHECK_MS - since_ms : 0;
+}
+
+static void stall_poll(void)
+{
+	if (stall_limit_left_ms()) {
+		stall_checks = 0;
+		return;
+	}
+	if (stall_get_next_ms())
+		return;
+	stall_check_t = time_ms();
+	if (stall_checks++ < STALL_CHECKS)
+		return;
+	stalled = true;
+	log_printf("bt: the chip stopped sending\n");
+	action_bluetooth_restart();
 }
 
 void bt_poll(void)
@@ -596,6 +641,7 @@ void bt_poll(void)
 		action_bluetooth_restart();
 		return;
 	}
+	stall_poll();
 	if (params_t && conn != BLE_HS_CONN_HANDLE_NONE && (int32_t)(time_ms() - params_t) >= 0) {
 		struct ble_gap_conn_desc d;
 		params_t = 0;
@@ -697,6 +743,9 @@ uint32_t bt_get_idle_ms(void)
 	uint32_t next = bt_npl_get_next_ms(), gatt_ms = bt_gatt_get_next_ms();
 	if (gatt_ms < next)
 		next = gatt_ms;
+	uint32_t stall_ms = stall_get_next_ms();
+	if (stall_ms < next)
+		next = stall_ms;
 	if (params_t && conn != BLE_HS_CONN_HANDLE_NONE) {
 		int32_t left = (int32_t)(params_t - time_ms());
 		uint32_t at = left > 0 ? (uint32_t)left : 0;

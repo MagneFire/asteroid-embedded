@@ -198,6 +198,9 @@ unsigned bt_npl_run(struct ble_npl_eventq *evq, unsigned max);
 uint32_t bt_npl_get_next_ms(void);
 void bt_transport_attach(void);
 void bt_transport_detach(void);
+/* Until ACL packets went for limit_ms without any of them completing: 0
+ * once they did, UINT32_MAX while none are waiting. */
+uint32_t bt_transport_get_stall_left_ms(uint32_t limit_ms);
 void bt_transport_get_stats(struct bt_transport_stats *stats);
 void bt_store_init(void);
 int bt_store_clear(void) __attribute__((warn_unused_result));

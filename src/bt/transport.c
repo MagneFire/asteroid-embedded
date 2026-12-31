@@ -15,6 +15,11 @@ static bool attached;
 static uint8_t acl_buf[4 + 1024];
 static struct bt_transport_stats stats;
 
+/* ACL packets the chip did not report as completed yet, and the last
+ * time it completed one, or took the first. */
+static unsigned pending;
+static uint32_t progress_t;
+
 /* What came in since the last asleep line: e for an event code and LE
  * subevent, a for an ATT opcode and handle, l for another L2CAP channel,
  * f for a continuation fragment. */
@@ -73,6 +78,25 @@ void bt_transport_log(void)
 	rx_bytes0 = rx;
 }
 
+static void track_completed(const uint8_t *event, unsigned len)
+{
+	unsigned completed = 0;
+	for (unsigned i = 3; i + 4 <= len; i += 4)
+		completed += event[i + 2] | (unsigned)event[i + 3] << 8;
+	if (!completed)
+		return;
+	pending = completed < pending ? pending - completed : 0;
+	progress_t = time_ms();
+}
+
+uint32_t bt_transport_get_stall_left_ms(uint32_t limit_ms)
+{
+	if (!pending)
+		return UINT32_MAX;
+	uint32_t waited_ms = time_ms() - progress_t;
+	return waited_ms < limit_ms ? limit_ms - waited_ms : 0;
+}
+
 static void rx(uint8_t type, const uint8_t *p, unsigned n)
 {
 	if (!attached)
@@ -92,6 +116,10 @@ static void rx(uint8_t type, const uint8_t *p, unsigned n)
 		bool conn = n >= 14 && p[0] == BLE_HCI_EVCODE_LE_META &&
 			    (p[2] == BLE_HCI_LE_SUBEV_CONN_COMPLETE ||
 			     p[2] == BLE_HCI_LE_SUBEV_ENH_CONN_COMPLETE);
+		if (conn || p[0] == BLE_HCI_EVCODE_DISCONN_CMP)
+			pending = 0;
+		else if (p[0] == BLE_HCI_EVCODE_NUM_COMP_PKTS)
+			track_completed(p, n);
 		if (conn && p[7] == BLE_ADDR_RANDOM) {
 			uint8_t *b = buf;
 			if (bt_store_resolve(p + 8, &b[7], b + 8))
@@ -124,6 +152,7 @@ void bt_transport_attach(void)
 {
 	hci_set_handler(rx);
 	bt_npl_set_wait(hci_poll);
+	pending = 0;
 	attached = true;
 }
 
@@ -168,6 +197,8 @@ int ble_transport_to_ll_acl_impl(struct os_mbuf *om)
 	if (attached && n <= sizeof acl_buf && !os_mbuf_copydata(om, 0, (int)n, acl_buf))
 		ret = hci_send(HCI_ACL, acl_buf, n);
 	os_mbuf_free_chain(om);
+	if (!ret && !pending++)
+		progress_t = time_ms();
 	if (ret) {
 		stats.tx_errors++;
 		return BLE_ERR_HW_FAIL;

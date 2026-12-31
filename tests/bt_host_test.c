@@ -305,6 +305,76 @@ static void completed(uint8_t packets)
 	receive(HCI_EVENT, event, sizeof event);
 }
 
+static void connect_and_send(void)
+{
+	connect_peer();
+	for (unsigned i = 0; i < 2; i++)
+		CHECK(!ble_gatts_notify_custom(HANDLE, 1, ble_hs_mbuf_from_flat("test", 4)));
+	CHECK(acl_sent > 1);
+}
+
+/* The supervision timeout is 5 s, so 7 s without progress is too long,
+ * and the polls after that take 500 ms. */
+static void stalled_link(void)
+{
+	connect_and_send();
+	run(6000);
+	CHECK(!restarts && bt_get_idle_ms() <= 1000);
+	completed(1);
+	run(6500);
+	CHECK(!restarts);
+	run(700);
+	CHECK(!restarts && bt_get_idle_ms() <= 100);
+	run(500);
+	CHECK(restarts == 1);
+	run(20000);
+	CHECK(restarts == 1);
+	bt_host_stop();
+
+	connect_peer();
+	completed((uint8_t)acl_sent);
+	run(20000);
+	CHECK(!restarts);
+	disconnected(0);
+	run(20000);
+	CHECK(!restarts);
+	bt_host_stop();
+}
+
+/* The main loop is blocked for longer than the limit, and the chip only
+ * gets to report its packets after the first poll. */
+static void blocked_main_loop(void)
+{
+	connect_and_send();
+	now += 20000;
+	bt_poll();
+	CHECK(!restarts);
+	completed((uint8_t)acl_sent);
+	run(20000);
+	CHECK(!restarts);
+	bt_host_stop();
+
+	connect_and_send();
+	now += 20000;
+	bt_poll();
+	/* Blocked again before the chip gets to it. */
+	now += 20000;
+	bt_poll();
+	CHECK(!restarts);
+	completed(1);
+	run(6000);
+	CHECK(!restarts);
+	bt_host_stop();
+
+	connect_and_send();
+	now += 20000;
+	run(400);
+	CHECK(!restarts);
+	run(200);
+	CHECK(restarts == 1);
+	bt_host_stop();
+}
+
 static struct bt_transport_stats get_stats(void)
 {
 	struct bt_transport_stats stats;
@@ -355,6 +425,8 @@ int main(void)
 	bt_host_stop();
 	silent_controller();
 	failed_disconnect();
+	stalled_link();
+	blocked_main_loop();
 	burst();
 	if (failures)
 		printf("%d failures\n", failures);
