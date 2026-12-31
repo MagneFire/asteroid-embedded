@@ -542,7 +542,7 @@ async def find_base(watch):
     return base
 
 
-async def update(connector, data, base=None):
+async def update(connector, data, base=None, ram=False):
     upload = Upload(BOOT_IMAGE, data, gzip=True)
     if base is not None:
         upload.add_base(base)
@@ -560,7 +560,12 @@ async def update(connector, data, base=None):
         text = await execute(watch, "update check", write_out)
         number = re.search(r"update flash ([0-9a-f]{8})", text)
         if not number or int(number[1], 16) != zlib.crc32(data):
-            raise Refused("the image was not flashed")
+            raise Refused("the image was not %s" % ("started" if ram else "flashed"))
+        if ram:
+            text = await execute(watch, "update ramboot %s" % number[1], write_out)
+            if "starting the image" not in text:
+                raise Refused("the image was not started")
+            return
         text = await execute(watch, "update flash %s" % number[1], write_out)
     if "written and read back" not in text and "holds this image already" not in text:
         raise Refused("the update failed")
@@ -597,6 +602,7 @@ def parse(args=None):
     command.add_argument("local", nargs="?", help="the same name in this directory if left out")
     command = commands.add_parser("update", help="send a boot image and flash it")
     command.add_argument("--base", metavar="IMAGE", help=BASE_HELP + ", asks the watch if left out")
+    command.add_argument("--ram", action="store_true", help="start it from RAM without flashing it")
     command.add_argument("image")
     return parser.parse_args(args)
 
@@ -621,7 +627,8 @@ async def perform(args, connector):
         data = await pull(connector, args.remote)
         save(args.local or os.path.basename(args.remote), data)
     elif args.action == "update":
-        await update(connector, read(args.image), read(args.base) if args.base else None)
+        base = read(args.base) if args.base else None
+        await update(connector, read(args.image), base, args.ram)
     else:
         async with connector() as watch:
             if args.action == "shell":

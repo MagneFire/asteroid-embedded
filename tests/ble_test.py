@@ -575,6 +575,41 @@ def test_update_delta():
                 assert flash(watch, second) == (False, False)
 
 
+def test_update_ram():
+    installed = noise(50000)
+    data = rebuilt(installed)
+    number = "%08x" % zlib.crc32(data)
+    fits = b"update: 50000 bytes fit boot, for minnow: update flash %s\n" % number.encode()
+    unsupported = b"update: refused: this SoC cannot start an image from RAM\n"
+
+    with tempfile.TemporaryDirectory() as cache:
+        with mock.patch.dict(os.environ, XDG_CACHE_HOME=cache):
+            for cached, checked, started, fine in (
+                (False, fits, b"update: starting the image from RAM\n", True),
+                (True, fits, b"update: starting the image from RAM\n", True),
+                (True, fits, unsupported, False),
+                (True, b"update: refused: checksum does not match\n", None, False),
+                (True, fits.replace(number.encode(), b"00000000"), None, False),
+            ):
+                if cached:
+                    ble.save_flashed(installed)
+                watch = FakeWatch()
+                watch.installed = installed
+                watch.commands = {"update check": (checked, 0)}
+                if started:
+                    watch.commands["update ramboot " + number] = (started, 0)
+                if fine:
+                    asyncio.run(ble.update(watch.connect, data, ram=True))
+                else:
+                    error = refused(ble.update(watch.connect, data, ram=True))
+                    assert "not started" in error
+                assert watch.files["/boot.img"] == data
+                assert (ble.OPEN_DELTA in watch.requests) == cached
+                assert not os.path.exists(ble.cached_path(zlib.crc32(data)))
+                if cached:
+                    assert ble.read(ble.cached_path(zlib.crc32(installed))) == installed
+
+
 def test_cache_errors():
     base = noise(50000)
     data = rebuilt(base)
@@ -695,7 +730,9 @@ def test_arguments():
     assert args.name == "swift" and args.command == ["log", "3"]
     assert ble.parse(["push", "--gzip", "a", "/b"]).gzip
     assert ble.parse(["push", "--base", "old", "a", "/b"]).base == "old"
-    assert ble.parse(["update", "a"]).base is None
+    args = ble.parse(["update", "a"])
+    assert args.base is None and not args.ram
+    assert ble.parse(["update", "--ram", "a"]).ram
     args = ble.parse(["log"])
     assert args.lines == 300 and args.timeout == ble.SCAN_S
     assert ble.parse(["--timeout", "60", "log"]).timeout == 60
@@ -719,6 +756,7 @@ def main():
         test_pull()
         test_update()
         test_update_delta()
+        test_update_ram()
         test_cache_errors()
         test_cache_limits()
         test_connect()
