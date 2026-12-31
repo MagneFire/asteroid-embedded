@@ -58,10 +58,29 @@ wait 1500
 shot quick-page 9e77fa0af1684145
 sim battery 14
 wait 1500
-shot low-battery 942466259b59848d
+shot low-battery 409867e9e3dedf3c
 touch tap 201 238
 wait 1000
 shot low-battery-dismissed 9e77fa0af1684145
+sim battery 50
+wait 1500
+sim battery 14
+wait 1500
+shot low-battery-again 409867e9e3dedf3c
+wait 5000
+shot low-battery-timeout 9e77fa0af1684145
+sim battery 50
+wait 1500
+notify Hello from the simulator
+sim battery 14
+wait 1500
+shot low-battery-waiting 593bd4c9513b1bbb
+touch swipe 20 240 380 240 300
+wait 1000
+shot low-battery-next 67a981a4971d5026
+touch swipe 20 240 380 240 300
+wait 1000
+shot low-battery-swiped 163f897047dd18ea
 sim battery 50
 wait 1500
 rtc 1798711740

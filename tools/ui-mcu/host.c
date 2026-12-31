@@ -867,6 +867,9 @@ int main(int argc, char **argv)
 	ui_show_notification(1);
 	shot(UI_PANEL_FACE, "popup");
 	ui_hide_notification();
+	ui_show_low_battery();
+	shot(UI_PANEL_FACE, "low-battery");
+	ui_hide_low_battery();
 	if (ui_has_panel(UI_PANEL_LEFT))
 		shot(UI_PANEL_LEFT, "notes");
 	if (ui_has_panel(UI_PANEL_RIGHT))

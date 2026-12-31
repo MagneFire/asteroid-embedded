@@ -687,6 +687,10 @@ __attribute__((weak)) void ui_hide_low_battery(void)
 {
 }
 
+__attribute__((weak)) void ui_dismiss_popup(void)
+{
+}
+
 __attribute__((weak)) void ui_slept(void)
 {
 }

@@ -1,5 +1,4 @@
-// Drawn over every screen: a notification that was opened or just came in, the
-// Bluetooth pairing code, or a ringing alarm or timer with dismiss and snooze buttons.
+// Drawn over every screen: pop-ups, the Bluetooth pairing code, or a ringing alarm or timer.
 import { Face } from "face.slint";
 import { Codes } from "codes.slint";
 import { IconButton, StatusPage } from "controls.slint";
@@ -7,121 +6,99 @@ import { Icons } from "icons.slint";
 import { Theme, Square } from "theme.slint";
 import { Build } from "build.slint";
 
-export component Overlay {
-    width: 100%;
-    height: 100%;
+// The Cortex-M build leaves the black to the display (see Screen): it costs a full screen draw.
+component Popup inherits Rectangle {
+    in property <string> icon;
+    in property <string> summary;
+    in property <string> body;
+    callback dismissed();
 
-    // NotificationPreview: black at 80 % over the screen with the icon, summary and body as a
-    // centred block; hides itself after 5 s or on a tap, leaving the notification in the list.
-    // The Cortex-M build leaves the black to the display (see Screen) and does not darken it on a
-    // press: each is a draw of the whole screen.
-    if Face.notification-shown: Rectangle {
-        background: Build.mcu ? transparent : preview-touch.pressed ? #000000d9 : #000000cc;
+    background: Build.mcu ? transparent : touch.pressed ? #000000d9 : #000000cc;
 
-        VerticalLayout {
-            x: 0;
-            y: 0;
-            width: root.width;
-            height: root.height;
+    VerticalLayout {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+        alignment: center;
+        spacing: 3 * Theme.unit;
+
+        HorizontalLayout {
             alignment: center;
-            spacing: 3 * Theme.unit;
+            padding-top: 3 * Theme.unit;
 
-            HorizontalLayout {
-                alignment: center;
-                padding-top: 3 * Theme.unit;
-
-                Image {
-                    width: 20 * Theme.unit;
-                    height: 20 * Theme.unit;
-                    source: Icons.get(Face.notification-icon != "" ? Face.notification-icon : "ios-mail-outline", self.width, self.height);
-                    colorize: white;
-                }
-            }
-
-            if Face.notification-summary != "": HorizontalLayout {
-                alignment: center;
-
-                Text {
-                    width: 90 * Theme.unit;
-                    text: Face.notification-summary;
-                    color: white;
-                    font-size: 6 * Theme.unit;
-                    font-weight: 700;
-                    horizontal-alignment: center;
-                    overflow: elide;
-                }
-            }
-
-            HorizontalLayout {
-                alignment: center;
-
-                Text {
-                    width: 80 * Theme.unit;
-                    max-lines: 4;
-                    text: Face.notification-body;
-                    color: white;
-                    font-size: 6 * Theme.unit;
-                    font-weight: Face.notification-summary == "" ? 700 : 300;
-                    horizontal-alignment: center;
-                    wrap: word-wrap;
-                    overflow: elide;
-                }
+            Image {
+                width: 20 * Theme.unit;
+                height: 20 * Theme.unit;
+                source: Icons.get(root.icon, self.width, self.height);
+                colorize: white;
             }
         }
 
-        Timer {
-            interval: 5s;
-            running: Face.notification-shown;
-            triggered => {
-                Face.notification-shown = false;
+        if root.summary != "": HorizontalLayout {
+            alignment: center;
+
+            Text {
+                width: 90 * Theme.unit;
+                text: root.summary;
+                color: white;
+                font-size: 6 * Theme.unit;
+                font-weight: 700;
+                horizontal-alignment: center;
+                overflow: elide;
             }
         }
 
-        preview-touch := TouchArea {
-            clicked => {
-                Face.notification-shown = false;
+        HorizontalLayout {
+            alignment: center;
+
+            Text {
+                width: 80 * Theme.unit;
+                max-lines: 4;
+                text: root.body;
+                color: white;
+                font-size: 6 * Theme.unit;
+                font-weight: root.summary == "" ? 700 : 300;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+                overflow: elide;
             }
         }
     }
 
-    if Face.low-battery: Rectangle {
-        background: Build.mcu ? #1a1a1a : @radial-gradient(circle, #333333 0%, #000000 100%);
-
-        Square {
-            StatusPage {
-                icon: "ios-battery-dead";
-            }
-
-            Text {
-                x: 19 * Theme.unit;
-                y: 56 * Theme.unit;
-                width: 62 * Theme.unit;
-                height: 20 * Theme.unit;
-                text: "Low battery";
-                color: white;
-                font-size: 7 * Theme.unit;
-                font-weight: 700;
-                horizontal-alignment: center;
-                vertical-alignment: center;
-            }
-
-            Text {
-                x: 19 * Theme.unit;
-                y: 74 * Theme.unit;
-                width: 62 * Theme.unit;
-                height: 12 * Theme.unit;
-                text: Face.battery-percent + "%";
-                color: white;
-                font-size: 6 * Theme.unit;
-                horizontal-alignment: center;
-                vertical-alignment: center;
-            }
+    Timer {
+        interval: 5s;
+        triggered => {
+            root.dismissed();
         }
+    }
 
-        TouchArea {
-            clicked => {
-                Face.low-battery = false;
-            }
+    touch := TouchArea {
+        clicked => {
+            root.dismissed();
+        }
+    }
+}
+
+export component Overlay {
+    width: 100%;
+    height: 100%;
+
+    if Face.notification-shown: Popup {
+        icon: Face.notification-icon != "" ? Face.notification-icon : "ios-mail-outline";
+        summary: Face.notification-summary;
+        body: Face.notification-body;
+        dismissed => {
+            Face.notification-shown = false;
+        }
+    }
+
+    if Face.low-battery && !Face.notification-shown: Popup {
+        icon: "ios-battery-dead";
+        summary: "Low battery";
+        body: Face.battery-percent + "%";
+        dismissed => {
+            Face.low-battery = false;
         }
     }
 
