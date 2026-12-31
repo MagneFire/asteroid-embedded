@@ -27,7 +27,7 @@ void reboot_last_reset(char *buf, size_t n)
 
 void reboot_reason_fastboot(void)
 {
-	writel(SBOOT_MODE_RECOVERY, PMU_INFORM(3));
+	writel(SBOOT_MODE_FOTA, PMU_INFORM(3));
 }
 
 void power_off_arm(void)
@@ -47,7 +47,7 @@ static void __attribute__((noreturn)) reset_now(void)
 	bool fastboot = reboot_target == REBOOT_BOOTLOADER ||
 			(reboot_for_fault && board->crash_to_fastboot);
 	writel(power_off ? 0 : SBOOT_REBOOT_MAGIC, PMU_INFORM(2));
-	writel(fastboot && !power_off ? SBOOT_MODE_RECOVERY : SBOOT_MODE_NORMAL, PMU_INFORM(3));
+	writel(fastboot && !power_off ? SBOOT_MODE_FOTA : SBOOT_MODE_NORMAL, PMU_INFORM(3));
 	if (power_off) {
 		writel(readl(PMU_PS_HOLD_CONTROL) & ~PS_HOLD_HIGH, PMU_PS_HOLD_CONTROL);
 		delay_ms(1000);

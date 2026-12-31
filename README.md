@@ -83,8 +83,8 @@ each board table).
 
 ### Application-processor targets (`qcom`, `omap3`, `bcm23550`, `exynos3250`)
 
-Boot into fastboot (on `rinato`, via U-Boot in the boot partition), or let
-`tools/run.py` reboot a running firmware using `adb`:
+Boot into fastboot, or let `tools/run.py` reboot a running firmware using
+`adb`:
 
 ```sh
 just run                                                # build qcom, fastboot boot, show log

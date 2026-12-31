@@ -56,7 +56,7 @@
 #define PS_HOLD_HIGH          BIT(8)
 #define SBOOT_REBOOT_MAGIC    0x12345678u
 #define SBOOT_MODE_NORMAL     0x12345670u
-#define SBOOT_MODE_RECOVERY   0x12345674u /* u-boot runs fastboot whatever USER holds */
+#define SBOOT_MODE_FOTA       0x12345675u
 
 #define IRQ_MCT_G0  250u
 #define IRQ_WDT     256u
