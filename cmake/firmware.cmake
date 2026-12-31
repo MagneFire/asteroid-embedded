@@ -181,7 +181,7 @@ add_custom_command(OUTPUT asteroid.bin
   DEPENDS asteroid
   VERBATIM)
 
-# The SRAM test image for `swdtool ramrun`.
+# The SRAM test image for `mcu ramrun`.
 if(SOC STREQUAL apollo3)
   add_custom_command(OUTPUT ramtest.ld
     COMMAND ${CMAKE_C_COMPILER} -E -P -x c -DLINKER_SCRIPT -I${CMAKE_SOURCE_DIR}/src/soc/${SOC}

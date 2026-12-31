@@ -324,7 +324,7 @@ static void fault_wait_tests(void)
 	swdbox_ap_gone();
 	CHECK(!swdbox_is_ap_watching() && !swdbox_fault_wait(2000) && !up_int && !feeds);
 
-	/* The box as swdtool reads it: the ap fields in its reserved words. */
+	/* The box as the AP reads it: the ap fields in its reserved words. */
 	swdbox_init();
 	CHECK(test_box[0] == MAGIC && test_box[1] == 1 && test_box[8] == IN_SIZE &&
 	      offsetof(struct box, ap_watch) == 48 && offsetof(struct box, fault_seq) == 52 &&

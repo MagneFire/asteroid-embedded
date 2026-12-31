@@ -2239,7 +2239,7 @@ static void boot_decisions(void)
 		{ 1u << 2, false, true },	/* brown-out */
 		{ 1u << 3, false, false },	/* software POR */
 		{ 1u << 4, false, false },	/* software POI */
-		{ 1u << 5, false, false },	/* debugger, as swdtool flash */
+		{ 1u << 5, false, false },	/* debugger, as mcu flash */
 		{ 1u << 6, false, false },	/* watchdog */
 	};
 	/* clang-format on */

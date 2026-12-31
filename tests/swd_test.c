@@ -1,4 +1,4 @@
-/* swdtool's SWD logic against a made-up Apollo3: flash, SRAM, the core's
+/* The SWD logic against a made-up Apollo3: flash, SRAM, the core's
  * debug registers and the boot ROM's two flash helpers, which fail the
  * test if they are ever asked to touch the boot loader, and log the
  * pages they touch in order. */

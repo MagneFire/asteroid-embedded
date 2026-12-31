@@ -18,14 +18,9 @@ UI_FAST := "OFF"
 # Count what wakes the watch while it is asleep.
 ASLEEP_STATS := "OFF"
 settings := "-DTEST=" + TEST + " -DUI_FAST=" + UI_FAST + " -DASLEEP_STATS=" + ASLEEP_STATS
-# The adb serial of the watch for the beluga-mcu recipes.
+# The adb serial of the watch.
 SERIAL := ""
 adb := if SERIAL == "" { "adb" } else { "adb -s " + SERIAL }
-# What has to leave the MCU and the panel alone while swdtool writes, with the panel handed over
-# the way WearOS does for its power saver mode. All of it is started again afterwards, as
-# asteroid-coprocd only reaches the MCU through deamonserver.
-beluga_mcu_quiet := "setprop ctl.stop deamonserver; systemctl stop asteroid-seconddisplayd; su ceres -c \"export XDG_RUNTIME_DIR=/run/user/1000; systemctl --user stop asteroid-launcher\"; echo 0 > /sys/devices/virtual/graphics/fb0/mdss_fb_disp_en_gpio"
-beluga_mcu_resume := "echo 1 > /sys/devices/virtual/graphics/fb0/mdss_fb_disp_en_gpio; setprop ctl.start deamonserver; systemctl start asteroid-seconddisplayd 2>/dev/null; su ceres -c \"export XDG_RUNTIME_DIR=/run/user/1000; systemctl --user start asteroid-launcher\""
 
 # The images for the application-processor watches, side by side
 [parallel]
@@ -66,7 +61,7 @@ update-check soc="qcom": (build soc)
     {{adb}} push build/{{soc}}/asteroid.img /boot.img
     {{adb}} shell update check
 
-# The SRAM test image for `swdtool ramrun`
+# The SRAM test image for `mcu ramrun`
 ramtest:
     cmake --preset apollo3 {{settings}}
     cmake --build --preset apollo3 --target ramtest-bin
@@ -108,47 +103,10 @@ bench-soft *flags:
     cmake --preset host {{flags}}
     cmake --build --preset host --target bench-soft
 
-# The tool for the OPPO Watch's coprocessor, with a compiler for the watch's Linux (a beluga sysroot's)
-swdtool cc="arm-linux-gnueabihf-gcc":
-    mkdir -p build
-    {{cc}} -static -O2 -Wall -Wextra -Wno-unused-parameter -Isrc/lib tools/beluga/swdtool.c src/lib/swd.c src/lib/swd_box.c src/lib/crc32.c -o build/swdtool
-
-# Check that swdtool reaches the coprocessor, through AsteroidOS on the OPPO Watch over adb
-beluga-mcu-probe: _beluga-mcu-swdtool
-    {{adb}} shell /tmp/swdtool probe
-
-# Save the coprocessor's flash and info space into a new directory on the PC
-beluga-mcu-backup dir: _beluga-mcu-swdtool
-    mkdir {{dir}}
-    {{adb}} shell 'rm -rf /tmp/mcu-backup && /tmp/swdtool backup /tmp/mcu-backup'
-    {{adb}} pull /tmp/mcu-backup/mcu.flash /tmp/mcu-backup/mcu.info0 /tmp/mcu-backup/manifest {{dir}}
-
-# Flash the coprocessor
-beluga-mcu-flash image="build/apollo3/asteroid.bin": (_beluga-mcu-write "flash" image)
-
-# Write a backup's mcu.flash back to the coprocessor
-beluga-mcu-restore image: (_beluga-mcu-write "restore" image)
-
-# The coprocessor's log
-beluga-mcu-log: _beluga-mcu-swdtool
-    {{adb}} shell /tmp/swdtool log
-
-# The coprocessor's console
-beluga-mcu-shell: _beluga-mcu-swdtool
-    {{adb}} shell -t /tmp/swdtool shell
-
 # Flash the coprocessor from the firmware on the application processor (beluga)
 beluga-mcu-flash-adb image="build/apollo3/asteroid.bin":
     {{adb}} push {{image}} /mcu.bin
     {{adb}} shell mcu flash
-
-_beluga-mcu-swdtool:
-    {{adb}} push build/swdtool /tmp/swdtool
-    {{adb}} shell chmod 755 /tmp/swdtool
-
-_beluga-mcu-write cmd image: _beluga-mcu-swdtool
-    {{adb}} push {{image}} /tmp/mcu-image
-    {{adb}} shell '{{beluga_mcu_quiet}}; /tmp/swdtool {{cmd}} /tmp/mcu-image; status=$?; {{beluga_mcu_resume}}; exit $status'
 
 # Everything to run before a merge
 check: lint test test-ui default (build "apollo3") ramtest sim-check

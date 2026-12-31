@@ -1,4 +1,4 @@
-/* The first image to run on the watch, loaded into SRAM by `swdtool
+/* The first image to run on the watch, loaded into SRAM by `mcu
  * ramrun`. It has no way to write flash. It logs the clock and the
  * timer, starts the panel with the board's pads and fills it with
  * colour bars that change every 2 s, and logs the keys and touches as

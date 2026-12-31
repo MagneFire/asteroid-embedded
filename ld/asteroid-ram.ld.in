@@ -1,5 +1,5 @@
-/* The test image `swdtool ramrun` loads: all of it in SRAM above the
- * tool's own scratch, nothing in flash. */
+/* The test image `mcu ramrun` loads: all of it in SRAM above the
+ * scratch of the loader, nothing in flash. */
 #include "memmap.h"
 MEMORY
 {

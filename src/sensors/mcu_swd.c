@@ -1,12 +1,11 @@
-/* beluga's Apollo3 over SWD on two of our GPIOs, from the console:
- * swdtool's commands without Linux, the files going through adb's RAM
- * files. Every SWD access runs from console_poll, in a command or its
- * continuation, never where USB input arrives: the shell's input is
- * only stored there. While the MCU is halted, reset or written the hub
- * driver leaves it alone. A flash stopped halfway leaves the core in a
- * loop in SRAM with its vector page erased, and the hub driver is kept
- * off it until a flash or restore completes, as a reset would start an
- * image that is not there. */
+/* beluga's Apollo3 over SWD on two of our GPIOs, from the console, the
+ * files going through adb's RAM files. Every SWD access runs from
+ * console_poll, in a command or its continuation, never where USB input
+ * arrives: the shell's input is only stored there. While the MCU is
+ * halted, reset or written the hub driver leaves it alone. A flash
+ * stopped halfway leaves the core in a loop in SRAM with its vector page
+ * erased, and the hub driver is kept off it until a flash or restore
+ * completes, as a reset would start an image that is not there. */
 #include <string.h>
 #include "asteroid.h"
 #include "board/board.h"
