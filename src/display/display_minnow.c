@@ -376,6 +376,7 @@ static bool start(bool keep)
 				keep = false;
 				dss_disable(DSS_LANES_OFF);
 				supplies(true);
+				periph_clock(false);
 				continue;
 			}
 		} else {
