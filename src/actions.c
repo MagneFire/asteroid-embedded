@@ -21,30 +21,62 @@
 #define BT_RETRY_MS     10000
 #define BT_RETRY_MAX_MS 640000
 
-static bool bt_lent, bt_off_wrist, bt_checking;
+enum bt_step {
+	BT_STEP_NONE,
+	BT_STEP_START,
+	BT_STEP_CHECK,
+	BT_STEP_RESTART
+};
+
+static bool bt_lent, bt_off_wrist;
+static enum bt_step bt_step;
 static uint32_t bt_retry_ms;
 static struct sched_task bt_task;
 
 static bool bt_run(uint32_t now);
 
-static void bt_after(uint32_t now, uint32_t ms, bool check)
+static void bt_after(uint32_t now, uint32_t wait_ms, enum bt_step step)
 {
 	if (!bt_task.run) {
 		bt_task.name = "bt";
 		bt_task.run = bt_run;
 		sched_add(&bt_task);
 	}
-	bt_checking = check;
-	sched_after(&bt_task, now, ms);
+	bt_step = step;
+	sched_after(&bt_task, now, wait_ms);
+}
+
+static void bt_cancel(void)
+{
+	bt_step = BT_STEP_NONE;
+	sched_cancel(&bt_task);
+}
+
+static void bt_retry_longer(void)
+{
+	bt_retry_ms = !bt_retry_ms                      ? BT_RETRY_MS :
+		      bt_retry_ms * 2 > BT_RETRY_MAX_MS ? BT_RETRY_MAX_MS :
+							  bt_retry_ms * 2;
 }
 
 /* The setting may have turned it off, or something taken it, since the
  * restart was put off. */
 static bool bt_run(uint32_t now)
 {
+	enum bt_step step = bt_step;
+	bt_step = BT_STEP_NONE;
 	if (!setting_get(SETTING_BLUETOOTH) || bt_lent || bt_off_wrist)
 		return false;
-	if (!bt_checking) {
+	if (step == BT_STEP_RESTART) {
+		if (!bt_is_running())
+			return false;
+		log_printf("bt: restarting\n");
+		bt_host_stop();
+		bt_stop();
+		action_bluetooth_start();
+		return false;
+	}
+	if (step == BT_STEP_START) {
 		if (!bt_is_running())
 			action_bluetooth_start();
 		return false;
@@ -53,11 +85,9 @@ static bool bt_run(uint32_t now)
 		bt_retry_ms = 0;
 		return false;
 	}
-	bt_retry_ms = !bt_retry_ms                      ? BT_RETRY_MS :
-		      bt_retry_ms * 2 > BT_RETRY_MAX_MS ? BT_RETRY_MAX_MS :
-							  bt_retry_ms * 2;
+	bt_retry_longer();
 	log_printf("bt: not running, trying again in %lu s\n", bt_retry_ms / 1000);
-	bt_after(now, bt_retry_ms, false);
+	bt_after(now, bt_retry_ms, BT_STEP_START);
 	return false;
 }
 
@@ -70,7 +100,7 @@ void action_bluetooth_start(void)
 	if (!bt_is_present())
 		return;
 	bool have_addr = !bt_addr_get(addr);
-	bt_after(time_ms(), BT_CHECK_MS, true);
+	bt_after(time_ms(), BT_CHECK_MS, BT_STEP_CHECK);
 	if (bt_start(have_addr ? addr : NULL, &info)) {
 		log_printf("bt: %s failed (%d)\n", info.failed, info.status);
 		return;
@@ -82,11 +112,25 @@ void action_bluetooth_start(void)
 		log_printf("bt: host failed (%d)\n", ret);
 }
 
+void action_bluetooth_restart(void)
+{
+	if (bt_step == BT_STEP_RESTART)
+		return;
+	bt_after(time_ms(), bt_retry_ms, BT_STEP_RESTART);
+	bt_retry_longer();
+}
+
+void action_bluetooth_cancel_restart(void)
+{
+	bt_cancel();
+	bt_retry_ms = 0;
+}
+
 /* The radio off for one reason, or on again once no reason is left. */
 static void bt_hold(bool down, const char *why, uint32_t now)
 {
 	if (down) {
-		sched_cancel(&bt_task);
+		bt_cancel();
 		if (bt_is_running()) {
 			bt_host_stop();
 			bt_stop();
@@ -96,7 +140,7 @@ static void bt_hold(bool down, const char *why, uint32_t now)
 	}
 	if (bt_lent || bt_off_wrist || !setting_get(SETTING_BLUETOOTH) || bt_is_running())
 		return;
-	bt_after(now, BT_TAKE_MS, false);
+	bt_after(now, BT_TAKE_MS, BT_STEP_START);
 }
 
 void action_bluetooth_lend(bool to_ap, uint32_t now)
@@ -185,8 +229,7 @@ void action_setting_toggled(int s)
 	} else if (s == SETTING_BLUETOOTH) {
 		bool on = !setting_get(SETTING_BLUETOOTH);
 		setting_set(SETTING_BLUETOOTH, on);
-		sched_cancel(&bt_task);
-		bt_retry_ms = 0;
+		action_bluetooth_cancel_restart();
 		if (on) {
 			action_bluetooth_start();
 		} else {

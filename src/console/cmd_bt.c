@@ -1,5 +1,6 @@
 #include <string.h>
 #include "asteroid.h"
+#include "actions.h"
 #include "bt/bt.h"
 #include "console.h"
 
@@ -128,6 +129,7 @@ static void cmd_bt(const char *args)
 		return;
 	}
 	if (!strcmp(args, "off")) {
+		action_bluetooth_cancel_restart();
 		bt_host_stop();
 		bt_stop();
 		console_say("bt off\n");
@@ -144,6 +146,7 @@ static void cmd_bt(const char *args)
 	} else {
 		have_addr = !bt_addr_get(addr);
 	}
+	action_bluetooth_cancel_restart();
 	bt_host_stop();
 	if (bt_start(have_addr ? addr : NULL, &info)) {
 		console_say("bt: %s failed (%d)\n", info.failed, info.status);

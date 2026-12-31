@@ -56,6 +56,13 @@ int main(void)
 	CHECK(!strcmp(run("cinema bogus"), "usage: cinema [on|off]\ncinema on\n"));
 	CHECK(!strcmp(run("cinema off"), "cinema off\n"));
 
+	run("bt status");
+	run("bt bogus");
+	CHECK(!stub_restart_cancels);
+	CHECK(!strcmp(run("bt off"), "bt off\n") && stub_restart_cancels == 1);
+	run("bt");
+	CHECK(stub_restart_cancels == 2);
+
 	CHECK(!strcmp(run("offwrist deep"), "off-wrist: forced 2 idle 0 deep 0\n"));
 	CHECK(!strcmp(run("offwrist force auto"), "off-wrist: forced -1 idle 0 deep 0\n"));
 	CHECK(!strcmp(run("offwrist timeout 60"),

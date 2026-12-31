@@ -117,6 +117,7 @@ bool bt_is_present(void)
 }
 
 static bool bt_on, bt_fails;
+static unsigned host_stopped;
 static uint32_t now_ms;
 
 uint32_t time_ms(void)
@@ -169,6 +170,7 @@ int bt_host_start(void)
 
 void bt_host_stop(void)
 {
+	host_stopped++;
 }
 
 void power_off_arm(void)
@@ -567,6 +569,61 @@ static void retry(void)
 	bt_fails = false;
 }
 
+/* A restart stops both the host and the chip from the task, and waits
+ * longer each time until the radio has kept running for a while. */
+static void restart(void)
+{
+	values[SETTING_BLUETOOTH] = 1;
+	now_ms = 300000;
+	bt_on = true;
+	task->run(now_ms);
+	action_bluetooth_start();
+	task->run(now_ms);
+	bt_started = bt_stopped = 0;
+	host_stopped = 0;
+	action_bluetooth_restart();
+	CHECK(task_at == 300000 && !bt_stopped && !host_stopped);
+	task->run(300000);
+	CHECK(bt_on && bt_started == 1 && bt_stopped == 1 && host_stopped == 1);
+	CHECK(task_at == 340000);
+	/* Again before the check: a second request does not move it. */
+	now_ms = 310000;
+	action_bluetooth_restart();
+	CHECK(task_at == 320000);
+	now_ms = 315000;
+	action_bluetooth_restart();
+	CHECK(task_at == 320000 && bt_stopped == 1);
+	now_ms = 320000;
+	task->run(320000);
+	CHECK(bt_started == 2 && bt_stopped == 2 && task_at == 360000);
+	task->run(360000);
+	now_ms = 400000;
+	action_bluetooth_restart();
+	CHECK(task_at == 400000);
+	/* Turned off before it runs, and on again: a new restart is taken. */
+	action_setting_toggled(SETTING_BLUETOOTH);
+	CHECK(!task_at && !bt_on && bt_stopped == 3);
+	task->run(400000);
+	CHECK(bt_started == 2 && bt_stopped == 3);
+	action_setting_toggled(SETTING_BLUETOOTH);
+	action_bluetooth_restart();
+	CHECK(bt_started == 3 && task_at == 400000);
+	task->run(400000);
+	CHECK(bt_started == 4 && bt_stopped == 4);
+	/* Started or stopped by hand: the restart is dropped. */
+	action_bluetooth_restart();
+	action_bluetooth_cancel_restart();
+	CHECK(!task_at);
+	task->run(400000);
+	CHECK(bt_started == 4 && bt_stopped == 4);
+	action_bluetooth_restart();
+	CHECK(task_at == 400000);
+	/* The chip went off in the meantime. */
+	bt_on = false;
+	task->run(400000);
+	CHECK(bt_started == 4 && bt_stopped == 4);
+}
+
 /* Each arrow turns its own hand one step its own way. */
 static void hands_calibration(void)
 {
@@ -604,6 +661,7 @@ int main(void)
 	off_wrist();
 	off_while_pending();
 	retry();
+	restart();
 	hands_calibration();
 	if (failures)
 		return 1;

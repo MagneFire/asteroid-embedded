@@ -475,6 +475,13 @@ bool hub_take_pressure(int32_t *pressure)
 	return false;
 }
 
+unsigned stub_restart_cancels;
+
+void action_bluetooth_cancel_restart(void)
+{
+	stub_restart_cancels++;
+}
+
 void action_setting_toggled(int s)
 {
 }

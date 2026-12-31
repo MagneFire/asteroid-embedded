@@ -5,6 +5,7 @@
 #include "asteroid.h"
 #include "board/board.h"
 #include "host/ble_hs.h"
+#include "actions.h"
 #include "bt/bt.h"
 #include "events.h"
 #include "log.h"
@@ -22,7 +23,8 @@ const ble_uuid128_t bt_asteroid_adv_uuid = BLE_UUID128_INIT(0);
 static uint32_t now = 1000;
 static uint8_t incoming[65536];
 static unsigned incoming_len, incoming_pos;
-static unsigned disconnects, acl_sent;
+static bool controller_answers = true;
+static unsigned restarts, disconnects, acl_sent;
 
 uint32_t time_ms(void)
 {
@@ -32,6 +34,11 @@ uint32_t time_ms(void)
 void wdt_feed(void)
 {
 	now++;
+}
+
+void action_bluetooth_restart(void)
+{
+	restarts++;
 }
 
 void reboot(void)
@@ -220,7 +227,8 @@ int uart_write(unsigned uart, const uint8_t *data, unsigned len)
 		return 0;
 	uint16_t opcode = (uint16_t)(data[1] | data[2] << 8);
 	disconnects += opcode == DISCONNECT;
-	answer(opcode);
+	if (controller_answers)
+		answer(opcode);
 	return 0;
 }
 
@@ -240,10 +248,22 @@ static enum bt_host_state get_state(void)
 static void start(void)
 {
 	incoming_len = incoming_pos = 0;
-	disconnects = acl_sent = 0;
+	controller_answers = true;
+	restarts = disconnects = acl_sent = 0;
 	CHECK(!bt_host_start());
 	run(100);
 	CHECK(get_state() == BT_HOST_ADVERTISING);
+}
+
+/* A controller that says nothing: the host never syncs. */
+static void silent_controller(void)
+{
+	incoming_len = incoming_pos = 0;
+	controller_answers = false;
+	restarts = 0;
+	CHECK(!bt_host_start());
+	run(12000);
+	CHECK(restarts == 1 && get_state() == BT_HOST_FAILED && !bt_host_is_running());
 }
 
 static void connect_peer(void)
@@ -310,11 +330,15 @@ static void burst(void)
 	CHECK(disconnects == 1 && now - start_t < 100 && !incoming_len);
 	disconnected(0);
 	CHECK(get_state() == BT_HOST_ADVERTISING && get_stats().dropped == before.dropped);
+	CHECK(!restarts);
 	bt_host_stop();
 }
 
 int main(void)
 {
+	start();
+	bt_host_stop();
+	silent_controller();
 	burst();
 	if (failures)
 		printf("%d failures\n", failures);

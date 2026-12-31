@@ -5,6 +5,11 @@
 
 /* Does nothing while the AP has the panel. */
 void action_bluetooth_start(void);
+/* From the main loop later, as NimBLE cannot be stopped from its own
+ * callbacks. Waits longer each time until the radio keeps running. */
+void action_bluetooth_restart(void);
+/* For when Bluetooth is started or stopped by hand. */
+void action_bluetooth_cancel_restart(void);
 /* The MCU's radio is off while the AP has the panel, as its own
  * Bluetooth serves the phone then; taken back, it starts again if the
  * setting has it on. */

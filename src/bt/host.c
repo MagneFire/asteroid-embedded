@@ -14,6 +14,7 @@
 #include "services/gap/ble_svc_gap.h"
 #include "services/gatt/ble_svc_gatt.h"
 #include "mbedtls/memory_buffer_alloc.h"
+#include "actions.h"
 #include "bt.h"
 #include "events.h"
 
@@ -588,6 +589,7 @@ void bt_poll(void)
 		log_printf("bt: host did not sync in %u ms, stopping it\n", SYNC_TIMEOUT_MS);
 		bt_host_stop();
 		state = BT_HOST_FAILED;
+		action_bluetooth_restart();
 		return;
 	}
 	if (params_t && conn != BLE_HS_CONN_HANDLE_NONE && (int32_t)(time_ms() - params_t) >= 0) {
