@@ -316,7 +316,7 @@ def lk2nd():
 
 
 def main():
-    p = argparse.ArgumentParser()
+    p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--no-boot", action="store_true", help="only fetch the log region from fastboot")
     p.add_argument("--no-wait", action="store_true", help="boot and return")
     p.add_argument(
