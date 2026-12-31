@@ -93,9 +93,6 @@ const char *swd_flash_check(uint32_t addr, uint32_t size);
 /* Loads an image linked at an SRAM address and starts it there. */
 int swd_ram_run(const struct swd_link *link, const uint8_t *img, uint32_t size, uint32_t base)
 	__attribute__((warn_unused_result));
-/* Erases, programs and reads back whole pages; progress returning false stops it. */
-int swd_flash(const struct swd_link *link, uint32_t addr, const uint8_t *img, uint32_t size,
-	      bool (*progress)(uint32_t done, uint32_t total)) __attribute__((warn_unused_result));
 
 enum swd_flash_phase {
 	SWD_FLASH_UNTOUCHED,
@@ -104,11 +101,11 @@ enum swd_flash_phase {
 	SWD_FLASH_FAILED
 };
 
-/* The same a page per step, for a caller that has other work between
- * pages. begin takes the core and erases the first page; step returns 1
- * while pages are left and 0 once all are written; finish does the rest
- * at once; abort parks the core in SRAM unless the flash is done or
- * never got to an erase. */
+/* Erases, programs and reads back whole pages, one per step, for a
+ * caller that has other work between pages. begin takes the core and
+ * erases the first page; step returns 1 while pages are left and 0 once
+ * all are written; abort parks the core in SRAM unless the flash is done
+ * or never got to an erase. */
 struct swd_flash {
 	const struct swd_link *link;
 	const uint8_t *img;
@@ -121,7 +118,6 @@ struct swd_flash {
 int swd_flash_begin(struct swd_flash *flash, const struct swd_link *link, uint32_t addr,
 		    const uint8_t *img, uint32_t size) __attribute__((warn_unused_result));
 int swd_flash_step(struct swd_flash *flash) __attribute__((warn_unused_result));
-int swd_flash_finish(struct swd_flash *flash) __attribute__((warn_unused_result));
 int swd_flash_abort(struct swd_flash *flash);
 uint32_t swd_flash_get_done(const struct swd_flash *flash);
 

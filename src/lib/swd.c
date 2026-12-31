@@ -535,14 +535,6 @@ uint32_t swd_flash_get_done(const struct swd_flash *flash)
 							   flash->size;
 }
 
-int swd_flash_finish(struct swd_flash *f)
-{
-	int ret;
-	while ((ret = swd_flash_step(f)) > 0)
-		;
-	return ret;
-}
-
 int swd_flash_abort(struct swd_flash *f)
 {
 	settle(f);
@@ -551,23 +543,6 @@ int swd_flash_abort(struct swd_flash *f)
 	if (f->phase == SWD_FLASH_WRITING)
 		flash_failed(f, SWD_ERR_STOPPED);
 	return swd_park(f->link);
-}
-
-int swd_flash(const struct swd_link *l, uint32_t addr, const uint8_t *img, uint32_t size,
-	      bool (*progress)(uint32_t done, uint32_t total))
-{
-	struct swd_flash f;
-	int ret = swd_flash_begin(&f, l, addr, img, size);
-	while (!ret && (ret = swd_flash_step(&f)) > 0) {
-		if (progress && !progress(swd_flash_get_done(&f), size)) {
-			swd_flash_abort(&f);
-			return SWD_ERR_STOPPED;
-		}
-		ret = 0;
-	}
-	if (!ret && progress)
-		progress(size, size);
-	return ret;
 }
 
 /* The core runs on unmasked and without vector catches, debug is turned
