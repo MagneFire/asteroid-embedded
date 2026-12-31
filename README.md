@@ -124,18 +124,12 @@ See `adb shell mcu` for the other subcommands of the `mcu` console command.
 connected, and pairs with it the first time:
 
 ```sh
-tools/ble.py shell                             # interactive console, ctrl-D to leave
-tools/ble.py --name swift exec status          # run one command on a specific watch
-tools/ble.py log                               # show the log
-tools/ble.py shot screen.jpg                   # save a screenshot
-tools/ble.py push build/apollo3/asteroid.bin /mcu.bin
-tools/ble.py pull /mcu-crash-0.txt
-tools/ble.py update build/qcom/asteroid.img    # send a boot image and flash it
+tools/ble.py shell                                  # interactive console, ctrl-D to leave
+tools/ble.py update build/qcom/asteroid.img         # send a boot image and flash it
 tools/ble.py update --ram build/omap3/asteroid.img  # start it from RAM without flashing
 ```
 
-`update` only sends the differences to the installed image when this computer
-flashed it before, or when it is given with `--base`.
+See `tools/ble.py --help` for the other commands.
 
 ## Testing & development
 
