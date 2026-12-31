@@ -154,6 +154,14 @@ static void reasons_gen2(void)
 	names(reason, sizeof reason, s3, s3_names);
 }
 
+static void set_ps_hold_reset(uint8_t type)
+{
+	pmic_write(PON_PS_HOLD_RESET_CTL2, 0);
+	delay_us(PS_HOLD_WAIT_US);
+	pmic_write(PON_PS_HOLD_RESET_CTL, type);
+	pmic_write(PON_PS_HOLD_RESET_CTL2, S2_RESET_EN);
+}
+
 void pmic_init(void)
 {
 	uint8_t type = 0, sub = 0;
@@ -177,10 +185,7 @@ void pmic_init(void)
 	else
 		reasons_gen1();
 
-	pmic_write(PON_PS_HOLD_RESET_CTL2, 0);
-	delay_us(PS_HOLD_WAIT_US);
-	pmic_write(PON_PS_HOLD_RESET_CTL, RESET_TYPE_WARM);
-	pmic_write(PON_PS_HOLD_RESET_CTL2, S2_RESET_EN);
+	set_ps_hold_reset(RESET_TYPE_WARM);
 	snprintf(reason + strlen(reason), sizeof reason - strlen(reason), " ps_hold %02x/%02x",
 		 pmic_read(PON_PS_HOLD_RESET_CTL), pmic_read(PON_PS_HOLD_RESET_CTL2));
 
@@ -234,10 +239,7 @@ static bool power_off_armed;
 void power_off_arm(void)
 {
 	power_off_armed = true;
-	pmic_write(PON_PS_HOLD_RESET_CTL2, 0);
-	delay_us(PS_HOLD_WAIT_US);
-	pmic_write(PON_PS_HOLD_RESET_CTL, RESET_TYPE_SHUTDOWN);
-	pmic_write(PON_PS_HOLD_RESET_CTL2, S2_RESET_EN);
+	set_ps_hold_reset(RESET_TYPE_SHUTDOWN);
 }
 
 bool pmic_is_power_off_armed(void)
