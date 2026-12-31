@@ -31,6 +31,14 @@ build soc *flags:
     cmake --preset {{soc}} {{settings}} {{flags}}
     cmake --build --preset {{soc}}
 
+# A quick check while working on a change: source lint, host tests and one SoC's image in build/quick, larger and slower than the real one
+[parallel]
+quick soc="qcom": lint-src test (_quick-build soc)
+
+_quick-build soc:
+    cmake --preset {{soc}} -B build/quick/{{soc}} {{settings}} -DUI_FAST=ON -DC_LTO=OFF
+    cmake --build build/quick/{{soc}}
+
 # Host unit tests of the console, adb, the parsers and the drivers
 test:
     cmake --workflow test
