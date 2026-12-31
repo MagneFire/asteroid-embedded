@@ -44,7 +44,7 @@ static void __attribute__((noreturn)) reset_now(void)
 	/* S-Boot runs at its own speed, on whatever the supply is at. */
 	cpu_clock_boot_supply();
 	dcache_clean_invalidate_all();
-	bool fastboot = reboot_target == REBOOT_BOOTLOADER ||
+	bool fastboot = reboot_target == REBOOT_BOOTLOADER || reboot_target == REBOOT_RECOVERY ||
 			(reboot_for_fault && board->crash_to_fastboot);
 	writel(power_off ? 0 : SBOOT_REBOOT_MAGIC, PMU_INFORM(2));
 	writel(fastboot && !power_off ? SBOOT_MODE_FOTA : SBOOT_MODE_NORMAL, PMU_INFORM(3));

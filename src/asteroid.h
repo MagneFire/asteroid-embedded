@@ -337,8 +337,7 @@ void reboot(void) __attribute__((noreturn));
 void reboot_fatal(const char *what) __attribute__((noreturn));
 void fault_record(const char *kind, uint32_t pc, uint32_t lr, uint32_t sp, const uint32_t *regs);
 
-/* What the reset starts. Only the APQ8026, APQ8009W and SDA429W start a
- * recovery, the others take it for the system. */
+/* SoCs that can't start a recovery take it for the system. */
 enum reboot_target {
 	REBOOT_SYSTEM,
 	REBOOT_BOOTLOADER,
