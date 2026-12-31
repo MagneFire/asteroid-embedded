@@ -55,34 +55,16 @@ just build omap3    # build a single SoC
 
 ## Architecture
 
-A single image is used for all devices sharing a SoC family.
-The `qcom` image includes a device tree for each model (in a QCDT table and
-appended to the kernel).
-The bootloader passes the matching device tree and the firmware detects the
-board from the `compatible` property.
-Where watches share a device tree, the bootloader's command line or the
-panel size decides.
-SoC-specific code is located in `src/soc/<soc>`, and per-device configuration
-(pins, buses, panel timing, battery curve, Bluetooth patch, and drivers) is
-defined in `src/board/<watch>.c`.
-
-`hoki`'s sensors and crown are on a coprocessor.
-The `qcom` build also builds its firmware (`src/soc/qcc1110`) and includes it,
-and `hoki` loads it at boot.
-
-The UI in `ui/` is a `no_std` Slint crate built as a static library using
-Corrosion and linked into the firmware.
-Layout sizes are relative to the screen dimensions so the same build works on
-different display sizes.
-`qcom` uses the Adreno A3xx/A5xx driver, `omap3` (`minnow`) uses the PowerVR SGX
-driver, and `bcm23550` (`tetra`), `exynos3250` (`rinato`), and `apollo3`
-(`beluga-mcu`) use CPU rendering.
+A single image is used for all devices sharing a SoC family, and the firmware
+detects the board from the device tree.
+SoC-specific code is located in `src/soc/`, and per-device configuration in
+`src/board/`.
+The UI in `ui/` is a `no_std` Slint crate, rendered by the GPU on `qcom` and
+`omap3` and by the CPU on the other SoCs.
 
 No vendor firmware is included in the images.
-On application-processor targets, GPU microcode, Bluetooth patches or
-WCNSS firmware (and NV data), and sensor-hub firmware are loaded at boot
-from the device partitions (ext4, squashfs, or FAT, using the paths in
-each board table).
+On application-processor targets, firmware for the GPU, Bluetooth, and sensor
+hub is loaded from the device partitions at boot.
 
 ## Run
 
