@@ -4,6 +4,7 @@
 #include <string.h>
 #include "asteroid.h"
 #include "board/board.h"
+#include "lib/bytes.h"
 #include "lib/fdt.h"
 #include "log.h"
 
@@ -25,17 +26,43 @@ const char *boot_get_args(void)
 
 /* The bootloader names the panel it found and the version of the
  * settings it gave it, which are the ones the display driver has. */
+#define PANEL_PARAM    "panel_minnow.panel_param="
 #define PANEL_SETTINGS 0x081214u
 static bool panel_lit;
+static uint32_t boot_machtype;
+static const void *boot_tree;
 
 bool boot_is_panel_lit(void)
 {
 	return panel_lit;
 }
 
+uint32_t boot_get_machtype(void)
+{
+	return boot_machtype;
+}
+
+bool boot_copy_tree(void *copy)
+{
+	if (!fdt_is_valid(boot_tree))
+		return false;
+	memcpy(copy, boot_tree, be32((const uint8_t *)boot_tree + 4));
+	uint32_t len = 0;
+	char *args = (char *)(uintptr_t)fdt_prop(copy, "/chosen", "bootargs", &len);
+	const uint32_t key_len = sizeof PANEL_PARAM - 1;
+	for (uint32_t i = 0; i + key_len < len; i++) {
+		char *state = args + i + key_len;
+		if (!memcmp(args + i, PANEL_PARAM, key_len) && *state >= '0' && *state <= '9')
+			*state = '0';
+	}
+	return true;
+}
+
 void board_detect(uint32_t machtype, const void *fdt)
 {
 	const char *model = NULL;
+	boot_machtype = machtype;
+	boot_tree = fdt;
 	if (fdt_is_valid(fdt)) {
 		uint32_t len;
 		const char *compat = fdt_prop(fdt, "/", "compatible", &len);
@@ -48,8 +75,7 @@ void board_detect(uint32_t machtype, const void *fdt)
 		const uint8_t *powerup = fdt_prop(fdt, "/chosen", "mmi,powerup_reason", NULL);
 		char why[20], hwrev[8], panel[24];
 		if (args) {
-			if (fdt_get_bootarg(args, len, "panel_minnow.panel_param=", panel,
-					    sizeof panel)) {
+			if (fdt_get_bootarg(args, len, PANEL_PARAM, panel, sizeof panel)) {
 				uint32_t version = 0;
 				const char *v = strchr(panel, '#');
 				for (v = v ? v + 1 : ""; *v >= '0' && *v <= '9'; v++)

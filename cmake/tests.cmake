@@ -226,6 +226,7 @@ host_test(exynos_adc SOC exynos3250 MMIO SOURCES src/soc/exynos3250/batt_therm.c
 host_test(exynos_uart SOC exynos3250 MMIO SOURCES src/soc/exynos3250/uart_div.c)
 # uart.c is included by the test itself.
 host_test(omap3_uart SOC omap3 MMIO)
+host_test(omap3_detect SOC omap3 BUILTINS SOURCES src/soc/omap3/detect.c src/lib/fdt.c src/lib/fmt.c)
 host_test(charger_max77836 SOC exynos3250 SOURCES src/soc/exynos3250/batt_therm.c src/soc/charge_policy.c
           src/lib/fmt.c)
 host_test(i2c_gpio SOC exynos3250 SOURCES src/soc/i2c_gpio.c)

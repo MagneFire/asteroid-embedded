@@ -15,6 +15,8 @@
 /* The bootloader left the panel showing its picture, set up as the
  * display driver would. */
 bool boot_is_panel_lit(void);
+uint32_t boot_get_machtype(void);
+bool boot_copy_tree(void *copy);
 void cpu_supply_set_low(bool low);
 void cpu_supply_reset(void);
 #define CONTROL_PBIAS_LITE (CONTROL_BASE + 0x520)
