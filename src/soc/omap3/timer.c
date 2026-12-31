@@ -154,6 +154,17 @@ static void tick_irq(void)
 	wdt_tick();
 }
 
+void timer_stop(void)
+{
+	tick_write(TCLR, W_PEND_TCLR, 0);
+	reg_wait(GPT1_BASE + TWPS, W_PEND_TCLR, 0, WAIT_US);
+	writel(0, GPT1_BASE + TIER);
+	writel(OVF, GPT1_BASE + TISR);
+	writel(0, GPT2_BASE + TCLR);
+	writel(0, GPT2_BASE + TIER);
+	writel(OVF, GPT2_BASE + TISR);
+}
+
 void timer_resume(void)
 {
 }

@@ -32,6 +32,8 @@
 #define SGX_MEM_SIZE    0x01000000
 #define STAGE_BASE      0x90000000 /* a pushed boot image and the one it replaces */
 #define STAGE_SIZE      0x02000000
+#define NEXT_TREE_SIZE  0x00100000
+#define NEXT_TREE_BASE  (STAGE_BASE + STAGE_SIZE - NEXT_TREE_SIZE)
 
 #if !defined(LINKER_SCRIPT) && !defined(__ASSEMBLER__)
 _Static_assert(RAMOOPS_BASE + RAMOOPS_SIZE <= IMG_BASE, "ramoops overlaps the image");
@@ -42,5 +44,6 @@ _Static_assert(SCREENSHOT_BASE + SCREENSHOT_SIZE <= UI_HEAP_BASE,
 _Static_assert(UI_HEAP_BASE + UI_HEAP_SIZE <= SGX_MEM_BASE, "UI heap overlaps the GPU's memory");
 _Static_assert(SGX_MEM_BASE + SGX_MEM_SIZE <= STAGE_BASE, "GPU memory overlaps the staging");
 _Static_assert(STAGE_BASE + STAGE_SIZE <= DRAM_END, "staging outside DRAM");
+_Static_assert(NEXT_TREE_BASE >= STAGE_BASE + STAGE_SIZE / 2, "tree overlaps the pushed image");
 #endif
 #endif

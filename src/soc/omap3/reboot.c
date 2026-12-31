@@ -4,15 +4,26 @@
  * global software reset. Power-off is the PMIC's doing: a rising edge
  * on its watchdog input, a pin that is otherwise left unconnected. */
 #include "asteroid.h"
+#include "board/drivers.h"
+#include "bt/bt.h"
+#include "display/display.h"
+#include "gpu/gpu.h"
 #include "soc/mmu.h"
+#include "storage/emmc.h"
+#include "usb/usb.h"
 #include "events.h"
 #include "log.h"
+#include "sched.h"
 #include "settings.h"
 
 #define BOOT_MODE(cmd) ((uint32_t)'B' << 24 | (uint32_t)'M' << 16 | (cmd))
 #define RST_DPLL3      BIT(2)
 #define PAD_WDI        0x142
 #define GPIO_WDI       143
+
+#define RAM_BOOT_DELAY_MS 2000
+#define RAM_BOOT_BITE_MS  15000
+#define I2C_WAIT_MS       500
 
 static bool power_off;
 
@@ -66,7 +77,67 @@ int soc_dload_mode(bool on)
 	return -ENODEV;
 }
 
+void ram_boot_jump(const uint8_t *kernel, uint32_t machtype, const void *tree)
+	__attribute__((noreturn));
+
+/* A transfer that is cut off leaves its slave holding the bus. */
+static void finish_i2c(void)
+{
+	uint32_t start_t = time_ms();
+	for (;;) {
+		irq_disable();
+		if (!i2c_is_busy(1) && !i2c_is_busy(2) && !i2c_is_busy(3))
+			return;
+		if (time_ms() - start_t > I2C_WAIT_MS)
+			return;
+		irq_enable();
+		for (unsigned bus = 1; bus <= 3; bus++)
+			i2c_poll(bus);
+	}
+}
+
+static const uint8_t *next_kernel;
+
+static bool ram_boot(uint32_t now)
+{
+	log_printf("reboot: starting the image at %08lx\n", (uint32_t)(uintptr_t)next_kernel);
+	settings_flush();
+	events_flush();
+	wdt_feed();
+	haptics_hold(true);
+	if (bt_is_running()) {
+		bt_host_stop();
+		bt_stop();
+	}
+	wdt_feed();
+	usb_stop();
+	gpu_suspend();
+	display_sleep();
+	wdt_feed();
+	int ret = emmc_flush();
+	if (ret && ret != -ENODEV)
+		log_printf("reboot: the eMMC did not flush (%d)\n", ret);
+	finish_i2c();
+	cpu_clock_set_idle(false);
+	cpu_clock_set_mode(CPU_CLOCK_FAST);
+	cpu_supply_reset();
+	wdt_arm(RAM_BOOT_BITE_MS, RAM_BOOT_BITE_MS, NULL);
+	writel(BOOT_MODE(0), CONTROL_SCRATCHPAD_BOOT);
+	void *tree = (void *)NEXT_TREE_BASE;
+	if (!boot_copy_tree(tree))
+		tree = NULL;
+	boot_stage(BOOT_STAGE("end "));
+	irq_ctrl_init();
+	timer_stop();
+	ram_boot_jump(next_kernel, boot_get_machtype(), tree);
+}
+
 int soc_ram_boot(const uint8_t *kernel)
 {
-	return -ENODEV;
+	static struct sched_task task = { .name = "ram boot", .run = ram_boot };
+	if (!next_kernel && !sched_add(&task))
+		return -EBUSY;
+	next_kernel = kernel;
+	sched_after(&task, time_ms(), RAM_BOOT_DELAY_MS);
+	return 0;
 }

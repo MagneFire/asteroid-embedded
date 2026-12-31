@@ -68,7 +68,7 @@ set(SRCS_qcom ${SRCS_ap}
 
 set(SRCS_omap3 ${SRCS_ap}
   src/soc/omap3/init.c src/soc/omap3/intc.c src/soc/omap3/timer.c src/soc/omap3/wdt.c src/soc/omap3/clock.c
-  src/soc/omap3/gpio.c src/soc/omap3/i2c.c src/soc/omap3/tps65912.c src/soc/omap3/reboot.c src/soc/omap3/sleep.c
+  src/soc/omap3/gpio.c src/soc/omap3/i2c.c src/soc/omap3/tps65912.c src/soc/omap3/reboot.c src/soc/omap3/jump.S src/soc/omap3/sleep.c
   src/soc/omap3/detect.c src/soc/omap3/rtc.c src/soc/omap3/hsmmc.c src/soc/omap3/dss.c src/soc/omap3/uart.c
   src/board/minnow.c src/gpu/soft.c src/gpu/sgx.c src/gpu/sgx_image.c src/gpu/sgx_draw.c src/gpu/sgx_scene_data.c
   src/gpu/sgx_compose.c src/gpu/sgx_paint.c src/gpu/sgx_cmd.c src/soc/omap3/console.c src/display/display_minnow.c src/usb/dcd_musb_omap3.c

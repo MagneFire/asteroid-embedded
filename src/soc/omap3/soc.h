@@ -162,5 +162,6 @@ bool tps65912_init(void);
 /* Around an idle, with interrupts masked. */
 void timer_idle_enter(void);
 void timer_idle_exit(void);
+void timer_stop(void);
 #endif
 #endif
