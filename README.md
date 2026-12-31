@@ -49,9 +49,8 @@ The image is available at `build/<preset>/asteroid.img`, or
 Run `just --list` to see all available recipes.
 
 ```sh
-just                           # build qcom, omap3, bcm23550, and exynos3250 in parallel
-just build omap3               # build a single SoC (qcom, omap3, bcm23550, exynos3250, or apollo3)
-just UI_FAST=ON build qcom     # faster UI build (thin LTO, larger binary)
+just                # build qcom, omap3, bcm23550, and exynos3250 in parallel
+just build omap3    # build a single SoC
 ```
 
 ## Architecture
