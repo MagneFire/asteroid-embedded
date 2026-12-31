@@ -77,9 +77,6 @@ int soc_dload_mode(bool on)
 	return -ENODEV;
 }
 
-void ram_boot_jump(const uint8_t *kernel, uint32_t machtype, const void *tree)
-	__attribute__((noreturn));
-
 /* A transfer that is cut off leaves its slave holding the bus. */
 static void finish_i2c(void)
 {
