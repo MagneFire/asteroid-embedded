@@ -144,13 +144,8 @@ just sim-check  # compare the simulator's screens with tests/sim
 `just check` also needs `jq`, e2fsprogs, and the `thumbv7em-none-eabihf` Rust
 target.
 
-`just sim` runs the firmware on the host in an SDL3 window, or headless
-without SDL3.
-Use the left mouse button for touch, the right for power and the wheel for the
-crown.
-The terminal is used as console, where `sim` can set sensor values and charger
-state, and `adb` is available at `127.0.0.1:5555`.
-See `just sim --help` for options and `help` in the console for commands.
+`just sim` opens an SDL3 window, or runs headless without SDL3, with the
+console in the terminal and `adb` at `127.0.0.1:5555` (see `just sim --help`).
 
 ## License
 
