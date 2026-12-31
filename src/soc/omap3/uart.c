@@ -55,7 +55,7 @@ struct uart {
 	bool up, flow, held, rx_masked;
 	uint8_t ring[RING];
 	volatile uint32_t head, tail;
-	uint32_t rx, tx, overruns;
+	uint32_t rx, tx, overruns, holds;
 };
 
 static const uint32_t bases[2] = { UART1_BASE, UART2_BASE };
@@ -96,6 +96,7 @@ static void drain(struct uart *port)
 	/* The interrupt does not clear while the FIFO holds data. */
 	if (port->rx_masked != full)
 		wr(port, IER, full ? 0 : IER_RX);
+	port->holds += full && !port->rx_masked;
 	port->rx_masked = full;
 }
 
@@ -170,7 +171,7 @@ int uart_init(unsigned n, unsigned first_gpio, unsigned func, uint32_t baud, boo
 	/* No idle: its clocks are gated by hand. */
 	wr(u, SYSC, 1u << 3);
 	u->head = u->tail = 0;
-	u->rx = u->tx = u->overruns = 0;
+	u->rx = u->tx = u->overruns = u->holds = 0;
 	u->flow = flow;
 	u->held = false;
 	mode_set(u, MDR1_DISABLE);
@@ -284,5 +285,6 @@ void uart_get_stats(unsigned uart, struct uart_stats *stats)
 	if (port)
 		*stats = (struct uart_stats){ .rx_bytes = port->rx,
 					      .tx_bytes = port->tx,
-					      .overruns = port->overruns };
+					      .overruns = port->overruns,
+					      .holds = port->holds };
 }

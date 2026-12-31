@@ -1,6 +1,7 @@
 #include <string.h>
 #include "asteroid.h"
 #include "actions.h"
+#include "board/board.h"
 #include "bt/bt.h"
 #include "console.h"
 
@@ -56,6 +57,13 @@ static void bt_status_say(void)
 		"hci %lu commands, %lu events, acl %lu out, %lu in, %lu dropped, %lu tx errors\n",
 		s.transport.commands, s.transport.events, s.transport.acl_out, s.transport.acl_in,
 		s.transport.dropped, s.transport.tx_errors);
+	struct uart_stats uart;
+	uart_get_stats(BT_UART, &uart);
+	if (uart.rx_bytes || uart.tx_bytes)
+		console_say(
+			"uart %lu bytes in, %lu out, %lu overruns, %lu errors, %lu dropped, %lu holds\n",
+			uart.rx_bytes, uart.tx_bytes, uart.overruns, uart.errors, uart.dropped,
+			uart.holds);
 	if (s.next_ms != UINT32_MAX)
 		console_say("next host timer in %lu ms\n", s.next_ms);
 	if (!s.connected)

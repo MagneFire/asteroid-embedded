@@ -117,7 +117,7 @@ int main(void)
 
 	CHECK(send(1000) == 1000 && receive(5000) == 1000);
 	uart_get_stats(0, &stats);
-	CHECK(stats.rx_bytes == sent + 2001 && !uart_sum_errors(&stats));
+	CHECK(stats.rx_bytes == sent + 2001 && !uart_sum_errors(&stats) && stats.holds);
 	if (failures)
 		printf("exynos_uart_test: %d failures\n", failures);
 	return failures != 0;

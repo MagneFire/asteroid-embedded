@@ -583,6 +583,11 @@ void bt_host_set_adv_interval(uint16_t min_ms, uint16_t max_ms)
 {
 }
 
+void uart_get_stats(unsigned uart, struct uart_stats *stats)
+{
+	memset(stats, 0, sizeof *stats);
+}
+
 void bt_host_get_status(struct bt_status *status)
 {
 	memset(status, 0, sizeof *status);

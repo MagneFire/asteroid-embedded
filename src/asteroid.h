@@ -227,8 +227,11 @@ struct uart_stats {
 	uint32_t rx_bytes, tx_bytes;
 	/* Lost in the FIFO, received wrong, and lost with the ring full. */
 	uint32_t overruns, errors, dropped;
+	/* Times the ring was full and the FIFO held the rest. */
+	uint32_t holds;
 };
 
+/* All 0 for a UART that is not there. */
 void uart_get_stats(unsigned uart, struct uart_stats *stats);
 
 static inline uint32_t uart_sum_errors(const struct uart_stats *stats)

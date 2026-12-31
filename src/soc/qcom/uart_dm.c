@@ -119,7 +119,7 @@ struct uart {
 	bool flow, rx_masked;
 	uint8_t ring[RING_SIZE];
 	volatile uint32_t ring_head, ring_tail;
-	uint32_t rx_taken, rx_bytes, tx_bytes, dropped, overruns;
+	uint32_t rx_taken, rx_bytes, tx_bytes, dropped, overruns, holds;
 };
 
 static struct uart uarts[6];
@@ -164,6 +164,7 @@ static void uart_irq(struct uart *u)
 	sched_irq();
 	if (!has_room(u)) {
 		u->rx_masked = true;
+		u->holds++;
 		writel(0, u->base + UART_DM_IMR);
 		return;
 	}
@@ -325,7 +326,7 @@ int uart_init(unsigned uart, unsigned first_gpio, unsigned func, uint32_t baud, 
 			    chip->uarts[uart - 1].drive_ma);
 	u->ring_head = u->ring_tail = 0;
 	u->rx_masked = false;
-	u->rx_bytes = u->tx_bytes = u->dropped = u->overruns = 0;
+	u->rx_bytes = u->tx_bytes = u->dropped = u->overruns = u->holds = 0;
 	u->base = chip->uarts[uart - 1].base;
 	start(u, b);
 	irq_attach(u->irq, irqs[uart - 1]);
@@ -428,11 +429,15 @@ void uart_stop(unsigned uart)
 
 void uart_get_stats(unsigned uart, struct uart_stats *stats)
 {
+	*stats = (struct uart_stats){ 0 };
+	if (uart < 1 || uart > ARRAY_SIZE(uarts))
+		return;
 	const struct uart *port = &uarts[uart - 1];
 	*stats = (struct uart_stats){ .rx_bytes = port->rx_bytes,
 				      .tx_bytes = port->tx_bytes,
 				      .overruns = port->overruns,
-				      .dropped = port->dropped };
+				      .dropped = port->dropped,
+				      .holds = port->holds };
 }
 
 bool uart_is_idle(unsigned uart)

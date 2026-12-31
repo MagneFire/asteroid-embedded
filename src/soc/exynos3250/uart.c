@@ -62,7 +62,7 @@ static struct uart {
 	uint8_t first_gpio, func;
 	uint8_t ring[RING];
 	volatile uint32_t head, tail;
-	uint32_t rx, tx, overruns, errors;
+	uint32_t rx, tx, overruns, errors, holds;
 } uart0;
 
 static struct uart *get(unsigned n)
@@ -107,6 +107,7 @@ static void drain(void)
 			put(&uart0, (uint8_t)rd(URXH));
 			full = ring_is_full(&uart0);
 		}
+	uart0.holds += full && !uart0.rx_masked;
 	uart0.rx_masked = full;
 	/* The interrupt does not clear while the FIFO holds data. */
 	wr(UINTM, UINT_ALL & ~(full ? UINT_ERR : UINT_RX | UINT_ERR));
@@ -215,7 +216,7 @@ int uart_init(unsigned n, unsigned first_gpio, unsigned func, uint32_t baud, boo
 		return -EINVAL;
 	}
 	port->head = port->tail = 0;
-	port->rx = port->tx = port->overruns = port->errors = 0;
+	port->rx = port->tx = port->overruns = port->errors = port->holds = 0;
 	port->flow = flow;
 	port->held = port->rx_masked = false;
 	port->first_gpio = (uint8_t)first_gpio;
@@ -347,5 +348,6 @@ void uart_get_stats(unsigned uart, struct uart_stats *stats)
 	*stats = (struct uart_stats){ .rx_bytes = uart0.rx,
 				      .tx_bytes = uart0.tx,
 				      .overruns = uart0.overruns,
-				      .errors = uart0.errors };
+				      .errors = uart0.errors,
+				      .holds = uart0.holds };
 }

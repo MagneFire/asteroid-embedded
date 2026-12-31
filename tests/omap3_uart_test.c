@@ -139,7 +139,7 @@ int main(void)
 	CHECK(send(1000) == 1000 && receive(5000) == 1000);
 
 	uart_get_stats(UART, &stats);
-	CHECK(stats.rx_bytes == sent + 2000 && !uart_sum_errors(&stats));
+	CHECK(stats.rx_bytes == sent + 2000 && !uart_sum_errors(&stats) && stats.holds == 1);
 
 	send(10000);
 	CHECK(!interrupts && !uart_set_baud(UART, 115200) && interrupts == IER_RX);

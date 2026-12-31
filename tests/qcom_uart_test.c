@@ -151,7 +151,7 @@ int main(void)
 	CHECK(uart_is_idle(UART) && interrupt_mask);
 
 	uart_get_stats(UART, &stats);
-	CHECK(stats.rx_bytes == 1002 + sent + total && !uart_sum_errors(&stats));
+	CHECK(stats.rx_bytes == 1002 + sent + total && !uart_sum_errors(&stats) && stats.holds);
 	if (failures)
 		printf("qcom_uart_test: %d failures\n", failures);
 	return failures != 0;
