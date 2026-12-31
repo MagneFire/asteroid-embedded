@@ -2,7 +2,7 @@ enable_language(ASM)
 
 set(ARCH_FLAGS -mcpu=cortex-m0 -mthumb -mfloat-abi=soft)
 add_compile_options(${ARCH_FLAGS} -ffreestanding -nostdlib -Os -g -Wall -Wextra -Wno-unused-parameter
-                    -ffunction-sections -fdata-sections -fno-common -ffile-prefix-map=${CMAKE_SOURCE_DIR}/=
+                    -ffunction-sections -fdata-sections -fno-common ${PREFIX_MAP}
                     "$<$<COMPILE_LANGUAGE:ASM>:-Wundef;-Werror;-Wa,--fatal-warnings>")
 include_directories(src src/soc/${SOC})
 

@@ -62,7 +62,7 @@ endif()
 
 set(ARCH_FLAGS -mcpu=${CPU} -mthumb -mfloat-abi=hard -mfpu=${FPU})
 add_compile_options(${ARCH_FLAGS} -ffreestanding -nostdlib -Os -g -Wall -Wextra -Wno-unused-parameter
-                    -ffunction-sections -fdata-sections -fno-common -ffile-prefix-map=${CMAKE_SOURCE_DIR}/=
+                    -ffunction-sections -fdata-sections -fno-common ${PREFIX_MAP}
                     "$<$<COMPILE_LANGUAGE:ASM>:-Wundef;-Werror;-Wa,--fatal-warnings>")
 add_link_options(${ARCH_FLAGS})
 include_directories(src src/soc/${SOC} ${CMAKE_BINARY_DIR} src/usb ${TUSB} ${TUSB}/portable/${TUSB_PORT} src/bt/port)

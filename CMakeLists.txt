@@ -17,6 +17,13 @@ else()
   set(PYTHON ${PYTHON3})
 endif()
 
+find_program(CCACHE ccache)
+if(CCACHE AND NOT DEFINED CMAKE_C_COMPILER_LAUNCHER)
+  set(CMAKE_C_COMPILER_LAUNCHER ${CCACHE})
+endif()
+file(RELATIVE_PATH source_prefix ${CMAKE_BINARY_DIR} ${CMAKE_SOURCE_DIR})
+set(PREFIX_MAP -ffile-prefix-map=${CMAKE_SOURCE_DIR}/= -ffile-prefix-map=${source_prefix}=)
+
 include(cmake/sources.cmake)
 
 # For the tests and the simulator. The firmware prints its 32-bit longs with %lu, which its own
