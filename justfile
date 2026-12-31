@@ -104,7 +104,7 @@ bench-soft *flags:
     cmake --build --preset host --target bench-soft
 
 # Flash the coprocessor from the firmware on the application processor (beluga)
-beluga-mcu-flash-adb image="build/apollo3/asteroid.bin":
+beluga-mcu-flash image="build/apollo3/asteroid.bin":
     {{adb}} push {{image}} /mcu.bin
     {{adb}} shell mcu flash
 
