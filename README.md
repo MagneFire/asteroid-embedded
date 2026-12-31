@@ -134,13 +134,12 @@ hub is loaded from the device partitions at boot.
 GPL-3.0-or-later (see [LICENSE](LICENSE)).
 Third-party code and assets keep their respective licenses:
 
-- **TinyUSB** (`third_party/tinyusb`, ChipIdea, Mentor MUSB, and Synopsys DWC2 ports): MIT
+- **TinyUSB** (`third_party/tinyusb`): MIT
 - **Apache Mynewt NimBLE** (`third_party/nimble`): Apache-2.0
 - **Mbed TLS** (`third_party/mbedtls`): Apache-2.0 OR GPL-2.0-or-later
 - **Slint** (`third_party/slint`): GPL-3.0-only
 - **5x12 console font** (`src/display/font5x12.h`, from AOSP): BSD
 - **FlatMesh geometry** (`src/display/flatmesh_geometry.h`, from `qml-asteroid`): BSD-3-Clause
-- **Fonts** (`ui/fonts/`): Noto Sans, Noto Sans SC/KR/Arabic/Hebrew/Thai/Devanagari/Symbols/Symbols 2/Math
-  and Noto Emoji (OFL-1.1), Raleway as Asteroid Date (OFL-1.1), Roboto (Apache-2.0); all cut
-  down by `tools/notofont.py` from the upstream files `ui/fonts/sources.toml` names
+- **Fonts** (`ui/fonts/`, see `ui/fonts/sources.toml`): Noto Sans and Noto Emoji (OFL-1.1),
+  Raleway (OFL-1.1), Roboto (Apache-2.0)
 - **Icons** (`third_party/asteroid-icons-ion`, and `ui/icons/`, partly based on it): MIT
