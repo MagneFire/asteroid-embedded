@@ -67,22 +67,31 @@ static const char *find_partition(const struct target *allowed, struct update_in
 	return NULL;
 }
 
+static const char *check_image(const struct target *allowed, const uint8_t *img, uint32_t len,
+			       struct bootimg *boot)
+{
+	struct bootimg_want want = any_target;
+	const char *why = check_target(allowed);
+	if (why)
+		return why;
+	want.kernel_only = !allowed->trees;
+	if ((why = bootimg_check(img, len, &want, boot)))
+		return why;
+	if (!allowed->trees && !bootimg_has_name(img, boot, board->compatible))
+		return "not an image for this watch";
+	if (allowed->trees && !bootimg_has_tree(img, boot, allowed->trees, board->compatible))
+		return "no device tree for this watch";
+	return NULL;
+}
+
 const char *update_check(const uint8_t *img, uint32_t len, struct update_info *info)
 {
 	const struct target *allowed = target();
-	struct bootimg_want want = any_target;
 	struct bootimg boot;
 	const char *why;
 	*info = (struct update_info){ 0 };
-	if ((why = check_target(allowed)))
+	if ((why = check_image(allowed, img, len, &boot)))
 		return why;
-	want.kernel_only = !allowed->trees;
-	if ((why = bootimg_check(img, len, &want, &boot)))
-		return why;
-	if (!allowed->trees && !bootimg_has_name(img, &boot, board->compatible))
-		return "not an image for this watch";
-	if (allowed->trees && !bootimg_has_tree(img, &boot, allowed->trees, board->compatible))
-		return "no device tree for this watch";
 	if ((why = find_partition(allowed, info)))
 		return why;
 	info->blocks = len / EMMC_BLOCK;
