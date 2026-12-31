@@ -95,7 +95,6 @@ Boot into fastboot, or let `tools/run.py` reboot a running firmware using
 just run                                                # build qcom, fastboot boot, show log
 just run omap3 --adb-serial asteroid-minnow             # build and run minnow
 tools/run.py --attach --adb-serial asteroid-smelt       # attach to an already running device
-tools/run.py --pstore --soc omap3                       # read minnow log from Linux pstore
 ```
 
 Use `--serial` and `--adb-serial` when multiple devices are connected, since
@@ -103,13 +102,9 @@ the fastboot serial and the firmware `asteroid-<board>` adb serial differ.
 
 When running, the firmware provides an `adb` interface: `adb shell` for the
 command console (`help` to list commands), `adb push`/`adb pull` for a RAM
-file table, and `adb reboot bootloader` to return to fastboot (`adb reboot
-recovery` on the `qcom` targets starts the recovery partition).
-Logs and fault records are stored in DRAM across a warm reset.
-After a crash, `tools/run.py` can fetch them using `fastboot oem ramoops raw`
-(supported by `lk2nd`) and symbolize addresses with `addr2line`.
-On targets without that fastboot command (such as `minnow`), `--pstore` can be
-used to read the same region from `/sys/fs/pstore` in Linux after a reset.
+file table, and `adb reboot bootloader` to return to fastboot.
+Logs survive a warm reset, and `tools/run.py` fetches them after a crash (see
+`tools/run.py --help`).
 
 ### OPPO Watch coprocessor (`apollo3` / `beluga-mcu`)
 
