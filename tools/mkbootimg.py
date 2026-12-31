@@ -29,6 +29,7 @@ def main():
     p.add_argument("--tags-addr", type=lambda s: int(s, 0), default=0x01E00000)
     p.add_argument("--cmdline", default="")
     p.add_argument("--empty-page", action="store_true")
+    p.add_argument("--max-size", type=lambda s: int(s, 0))
     a = p.parse_args()
     kernel = open(a.kernel, "rb").read()
     dt = open(a.dt, "rb").read() if a.dt else b""
@@ -59,6 +60,8 @@ def main():
     # last part of a fastboot download on. The bootloader stops at the sizes
     # in the header.
     img += b"\0" * (-len(img) % 4096)
+    if a.max_size and len(img) > a.max_size:
+        p.error(f"the image has {len(img)} bytes, {a.max_size} fit the partition")
     with open(a.output, "wb") as f:
         f.write(img)
 

@@ -299,7 +299,7 @@ elseif(SOC STREQUAL exynos3250)
   # u-boot refuses to copy a kernel from 8 MiB up; with this load address it runs in place.
   add_custom_command(OUTPUT asteroid.img
     COMMAND ${PYTHON} ${CMAKE_SOURCE_DIR}/tools/mkbootimg.py --kernel asteroid.bin --kernel-addr 0x10008000
-            --cmdline asteroid -o asteroid.img
+            --cmdline asteroid --max-size 8388608 -o asteroid.img
     DEPENDS ${B}/asteroid.bin tools/mkbootimg.py
     VERBATIM)
   add_custom_target(image ALL DEPENDS ${B}/asteroid.img)
