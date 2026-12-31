@@ -53,19 +53,6 @@ just                # build qcom, omap3, bcm23550, and exynos3250 in parallel
 just build omap3    # build a single SoC
 ```
 
-## Architecture
-
-A single image is used for all devices sharing a SoC family, and the firmware
-detects the board from the device tree.
-SoC-specific code is located in `src/soc/`, and per-device configuration in
-`src/board/`.
-The UI in `ui/` is a `no_std` Slint crate, rendered by the GPU on `qcom` and
-`omap3` and by the CPU on the other SoCs.
-
-No vendor firmware is included in the images.
-On application-processor targets, firmware for the GPU, Bluetooth, and sensor
-hub is loaded from the device partitions at boot.
-
 ## Run
 
 ### Application-processor targets (`qcom`, `omap3`, `bcm23550`, `exynos3250`)
@@ -128,6 +115,19 @@ target.
 
 `just sim` opens an SDL3 window, or runs headless without SDL3, with the
 console in the terminal and `adb` at `127.0.0.1:5555` (see `just sim --help`).
+
+## Architecture
+
+A single image is used for all devices sharing a SoC family, and the firmware
+detects the board from the device tree.
+SoC-specific code is located in `src/soc/`, and per-device configuration in
+`src/board/`.
+The UI in `ui/` is a `no_std` Slint crate, rendered by the GPU on `qcom` and
+`omap3` and by the CPU on the other SoCs.
+
+No vendor firmware is included in the images.
+On application-processor targets, firmware for the GPU, Bluetooth, and sensor
+hub is loaded from the device partitions at boot.
 
 ## License
 
