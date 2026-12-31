@@ -108,26 +108,15 @@ Logs survive a warm reset, and `tools/run.py` fetches them after a crash (see
 
 ### OPPO Watch coprocessor (`apollo3` / `beluga-mcu`)
 
-`beluga-mcu` has no USB or eMMC.
-Flashing and console access use SWD from Linux on the application processor
-via `swdtool`:
+`beluga-mcu` has no USB or eMMC and is flashed over SWD from this firmware
+running on the application processor (`beluga`):
 
 ```sh
 just build apollo3
-just swdtool                   # cross-compile tools/beluga/swdtool for Linux on beluga
-just beluga-mcu-flash          # push swdtool and flash build/apollo3/asteroid.bin
-just beluga-mcu-shell          # interactive console via SWD
+just beluga-mcu-flash          # push build/apollo3/asteroid.bin and flash it
 ```
 
-With this firmware on the application processor (`beluga`), the `mcu`
-console command drives SWD directly (`adb shell mcu` lists subcommands;
-MCU crash dumps go to `/mcu-crash-{0,1}.txt`):
-
-```sh
-just beluga-mcu-flash-adb      # push build/apollo3/asteroid.bin and flash it
-adb shell mcu backup           # dump flash and info space into /mcu.*
-adb shell mcu shell            # interactive MCU console, ctrl-] to leave
-```
+See `adb shell mcu` for the other subcommands of the `mcu` console command.
 
 ### Bluetooth
 
