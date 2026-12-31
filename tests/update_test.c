@@ -995,6 +995,13 @@ static void test_ram_boot(uint8_t *img, uint32_t len, uint8_t *other, uint32_t o
 	CHECK(answers(command, "starting the image from RAM"));
 	CHECK(started == img + BOOTIMG_PAGE && stage.pinned);
 	CHECK(answers("check", "refused: an image is starting") && stage.pinned);
+
+	update_cancel_ram_boot();
+	CHECK(!stage.pinned);
+	CHECK(answers("check", command + strlen("ramboot ")) && !stage.pinned);
+	started = NULL;
+	CHECK(answers(command, "starting the image from RAM"));
+	CHECK(started == img + BOOTIMG_PAGE && stage.pinned);
 	CHECK(!writes);
 }
 

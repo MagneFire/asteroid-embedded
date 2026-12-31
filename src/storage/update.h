@@ -24,6 +24,8 @@ const char *update_check(const uint8_t *img, uint32_t len, struct update_info *i
 enum update_result update_flash(const uint8_t *img, uint32_t len, uint32_t token, uint8_t *old,
 				const char **why);
 const char *update_ram_boot(const uint8_t *img, uint32_t len, uint32_t token);
+/* For soc_ram_boot, when the image does not start after all. */
+void update_cancel_ram_boot(void);
 /* Returns NULL, or why the partition does not hold this image. */
 const char *update_read_base(uint8_t *base, uint32_t size, uint32_t crc);
 /* The size and CRC-32 of the installed image, which may have up to max bytes.

@@ -273,9 +273,17 @@ static bool parse_token(const char *number, uint32_t *token)
 	return digit != number;
 }
 
+static struct adb_file *starting;
+
+void update_cancel_ram_boot(void)
+{
+	if (starting)
+		adb_fs_pin(starting, false);
+	starting = NULL;
+}
+
 void update_command(const char *args, say_fn say)
 {
-	static bool starting;
 	struct adb_file *f = adb_fs_find(ADB_STAGE_NAME);
 	struct update_info u;
 	const char *number = args;
@@ -299,7 +307,7 @@ void update_command(const char *args, say_fn say)
 		why = update_ram_boot(f->data, f->size, token);
 		if (!why) {
 			say("update: starting the image from RAM\n");
-			starting = true;
+			starting = f;
 			return;
 		}
 	} else
