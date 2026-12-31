@@ -143,4 +143,4 @@ Third-party code and assets keep their respective licenses:
 - **Fonts** (`ui/fonts/`): Noto Sans, Noto Sans SC/KR/Arabic/Hebrew/Thai/Devanagari/Symbols/Symbols 2/Math
   and Noto Emoji (OFL-1.1), Raleway as Asteroid Date (OFL-1.1), Roboto (Apache-2.0); all cut
   down by `tools/notofont.py` from the upstream files `ui/fonts/sources.toml` names
-- **Icons** (`ui/icons/`, from `asteroid-icons-ion`): MIT
+- **Icons** (`third_party/asteroid-icons-ion`, and `ui/icons/`, partly based on it): MIT
