@@ -11,6 +11,8 @@ const ICON_PX: f32 = 28.0;
 /// Shapes with straight edges, which look the same from a field of half the size.
 const HALF_SIZE: &[&str] = &["game/tile", "game/box-left", "game/box-right"];
 
+const SIZE_32: &[&str] = &["ios-battery-dead"];
+
 /// The .slint files only a part uses (generated ones in OUT_DIR included), whose icons go when
 /// every part using them is left out.
 const PART_FILES: &[(&str, &[&str])] = &[
@@ -84,12 +86,13 @@ pub fn write(
         let tree = usvg::Tree::from_str(&svg, &usvg::Options::default())
             .unwrap_or_else(|e| panic!("{path}: {e}"));
         let (w, h) = (tree.size().width(), tree.size().height());
-        // The generated shapes are drawn at the size a 400 px screen shows them, the others at
-        // ICON_PX.
+        // The generated shapes are drawn at the size a 400 px screen shows them.
         let s = if HALF_SIZE.contains(&name.as_str()) {
             (w / 2.0).round() / w
         } else if name.contains('/') {
             1.0
+        } else if SIZE_32.contains(&name.as_str()) {
+            32.0 / w.max(h)
         } else {
             ICON_PX / w.max(h)
         };
