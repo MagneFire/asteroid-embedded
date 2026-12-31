@@ -1,3 +1,4 @@
+#include <stdarg.h>
 #include <stdlib.h>
 #include <string.h>
 #include <mbedtls/sha1.h>
@@ -11,6 +12,7 @@
 #include "storage/emmc.h"
 #include "storage/emmc_host.h"
 #include "storage/update.h"
+#include "usb/adb.h"
 
 #define SECTORS     8192u
 #define BOOT_FIRST  2048u
@@ -65,6 +67,38 @@ bool batt_has_cable(void)
 uint32_t batt_get_percent(void)
 {
 	return percent;
+}
+
+static struct adb_file stage = { .name = ADB_STAGE_NAME };
+static bool have_stage;
+static const uint8_t *started;
+static int start_result;
+static char said[256];
+
+struct adb_file *adb_fs_find(const char *name)
+{
+	return have_stage && !strcmp(name, stage.name) ? &stage : NULL;
+}
+
+bool adb_fs_pin(struct adb_file *file, bool pinned)
+{
+	file->pinned = pinned;
+	return true;
+}
+
+bool console_parse_word(const char **pos, const char *word)
+{
+	size_t len = strlen(word);
+	if (strncmp(*pos, word, len) || ((*pos)[len] && (*pos)[len] != ' '))
+		return false;
+	*pos += len + strspn(*pos + len, " ");
+	return true;
+}
+
+int soc_ram_boot(const uint8_t *kernel)
+{
+	started = kernel;
+	return start_result;
 }
 
 static void put32(uint8_t *p, uint32_t v)
@@ -883,6 +917,82 @@ static void test_minnow(const uint8_t *img, uint32_t len, const uint8_t *other, 
 	free(was);
 }
 
+static void say(const char *fmt, ...)
+{
+	va_list args;
+	va_start(args, fmt);
+	vsnprintf(said, sizeof said, fmt, args);
+	va_end(args);
+}
+
+static bool answers(const char *command, const char *want_said)
+{
+	said[0] = 0;
+	update_command(command, say);
+	if (strstr(said, want_said))
+		return true;
+	printf("update_test: %s: got %s, not %s\n", command, said, want_said);
+	return false;
+}
+
+static void test_ram_boot(uint8_t *img, uint32_t len, uint8_t *other, uint32_t other_len)
+{
+	static const struct board sturgeon = { .name = "sturgeon" };
+	static const char *const usage[] = { "",
+					     "ramboot",
+					     "ramboot ",
+					     "ramboot 123456789",
+					     "ramboot 12g",
+					     "ramboot 1 2",
+					     "rambooted 1",
+					     "flash",
+					     "check 1" };
+	char command[32], wrong[32], other_command[32];
+	uint32_t token = crc32(0, img, len);
+	snprintf(command, sizeof command, "ramboot %08x", (unsigned)token);
+	snprintf(wrong, sizeof wrong, "ramboot %08x", (unsigned)token ^ 1);
+	snprintf(other_command, sizeof other_command, "ramboot %08x",
+		 (unsigned)crc32(0, other, other_len));
+	card_up();
+	writes = 0;
+	for (unsigned i = 0; i < ARRAY_SIZE(usage); i++)
+		CHECK(answers(usage[i], "usage: "));
+	CHECK(answers(command, "push the image to /boot.img first"));
+
+	have_stage = true;
+	stage.data = other;
+	stage.size = other_len;
+	CHECK(answers(other_command, "refused: no device tree for this watch"));
+	stage.data = img;
+	stage.size = len;
+	CHECK(answers(wrong, "refused: not the number update check gave"));
+	CHECK(answers("flash 1", "refused: not the number update check gave"));
+	img[len / 2] ^= 1;
+	CHECK(answers(command, "refused: checksum does not match"));
+	img[len / 2] ^= 1;
+	board = &sturgeon;
+	CHECK(answers(command, "refused: this watch has not started"));
+	board = &smelt;
+	board_assumed = true;
+	CHECK(answers(command, "refused: the watch was not recognised"));
+	board_assumed = false;
+	CHECK(!started && !stage.pinned);
+
+	start_result = -ENODEV;
+	CHECK(answers(command, "refused: this SoC cannot start an image from RAM"));
+	start_result = -EBUSY;
+	CHECK(answers(command, "refused: the image could not be started"));
+	CHECK(!stage.pinned);
+
+	start_result = 0;
+	started = NULL;
+	CHECK(answers("check", command + strlen("ramboot ")) && !stage.pinned && !started);
+	CHECK(answers(command, "starting the image from RAM"));
+	CHECK(started == img + BOOTIMG_PAGE && stage.pinned);
+	CHECK(answers("check", "refused: an image is starting") && stage.pinned);
+	CHECK(!writes);
+}
+
 int main(int argc, char **argv)
 {
 	if (argc < 3) {
@@ -903,6 +1013,7 @@ int main(int argc, char **argv)
 	test_cut_off(img, len, other, other_len);
 	test_rinato(img, len);
 	test_minnow(img, len, other, other_len);
+	test_ram_boot(img, len, other, other_len);
 	free(img);
 	free(other);
 	if (failures)

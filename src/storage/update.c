@@ -44,6 +44,8 @@ static const struct target *target(void)
 	return NULL;
 }
 
+static const char wrong_token[] = "not the number update check gave for this image";
+
 static const char *check_target(const struct target *allowed)
 {
 	if (!allowed)
@@ -148,7 +150,7 @@ enum update_result update_flash(const uint8_t *img, uint32_t len, uint32_t token
 	if ((*why = update_check(img, len, &u)))
 		return UPDATE_REFUSED;
 	if (token != u.token) {
-		*why = "not the number update check gave for this image";
+		*why = wrong_token;
 		return UPDATE_REFUSED;
 	}
 	if (!batt_has_cable() && batt_get_percent() < BATTERY_MIN) {
@@ -184,6 +186,20 @@ enum update_result update_flash(const uint8_t *img, uint32_t len, uint32_t token
 	}
 	emmc_update_lock();
 	return result;
+}
+
+const char *update_ram_boot(const uint8_t *img, uint32_t len, uint32_t token)
+{
+	struct bootimg boot;
+	const char *why = check_image(target(), img, len, &boot);
+	if (why)
+		return why;
+	if (token != crc32(0, img, len))
+		return wrong_token;
+	int ret = soc_ram_boot(img + boot.kernel);
+	if (ret == -ENODEV)
+		return "this SoC cannot start an image from RAM";
+	return ret ? "the image could not be started" : NULL;
 }
 
 const char *update_read_base(uint8_t *base, uint32_t size, uint32_t crc)
@@ -243,31 +259,52 @@ const char *update_read_installed(uint32_t max, uint32_t *size, uint32_t *crc)
 	return NULL;
 }
 
-#ifndef HOST_TEST
-void update_command(const char *args, say_fn say)
+static bool parse_token(const char *number, uint32_t *token)
 {
-	struct adb_file *f = adb_fs_find(ADB_STAGE_NAME);
-	struct update_info u;
-	const char *number = args;
-	bool flash = console_parse_word(&number, "flash") && *number;
-	uint32_t token = 0;
-	for (const char *digit = number; flash && *digit; digit++) {
+	const char *digit = number;
+	*token = 0;
+	for (; *digit; digit++) {
 		unsigned value = *digit >= '0' && *digit <= '9' ? (unsigned)(*digit - '0') :
 				 *digit >= 'a' && *digit <= 'f' ? (unsigned)(*digit - 'a' + 10) :
 								  16;
 		if (value == 16 || digit - number >= 8)
-			flash = false;
-		token = token << 4 | value;
+			return false;
+		*token = *token << 4 | value;
 	}
-	if (strcmp(args, "check") && !flash) {
-		say("usage: update check | flash <number from check>\n");
+	return digit != number;
+}
+
+void update_command(const char *args, say_fn say)
+{
+	static bool starting;
+	struct adb_file *f = adb_fs_find(ADB_STAGE_NAME);
+	struct update_info u;
+	const char *number = args;
+	uint32_t token = 0;
+	bool ram_boot = console_parse_word(&number, "ramboot");
+	bool flash = !ram_boot && console_parse_word(&number, "flash");
+	if ((ram_boot || flash) ? !parse_token(number, &token) : strcmp(args, "check") != 0) {
+		say("usage: update check | flash <number from check> | ramboot <number from check>\n");
+		return;
+	}
+	if (starting) {
+		say("update: refused: an image is starting\n");
 		return;
 	}
 	if (!f || !adb_fs_pin(f, true)) {
 		say("update: push the image to %s first\n", ADB_STAGE_NAME);
 		return;
 	}
-	const char *why = update_check(f->data, f->size, &u);
+	const char *why;
+	if (ram_boot) {
+		why = update_ram_boot(f->data, f->size, token);
+		if (!why) {
+			say("update: starting the image from RAM\n");
+			starting = true;
+			return;
+		}
+	} else
+		why = update_check(f->data, f->size, &u);
 	if (why)
 		say("update: refused: %s\n", why);
 	else if (!flash)
@@ -296,4 +333,3 @@ void update_command(const char *args, say_fn say)
 		}
 	adb_fs_pin(f, false);
 }
-#endif

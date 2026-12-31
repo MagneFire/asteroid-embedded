@@ -420,7 +420,7 @@ const struct console_command storage_commands[] = {
 	{ "rm", "<file>", cmd_rm },
 #ifndef SOC_NO_EMMC
 	{ "emmctest", "", cmd_emmctest },
-	{ "update", "check | flash <number from check>", cmd_update },
+	{ "update", "check | flash <number from check> | ramboot <number from check>", cmd_update },
 #endif
 	{ "kv", "[set <key> <text> | del <key>]", cmd_kv },
 	{ "btinfo", "", cmd_btinfo },
