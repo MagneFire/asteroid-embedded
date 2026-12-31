@@ -354,6 +354,7 @@ void reboot_reason_fastboot(void);
 /* Whether a reset the firmware did not do itself stops in the boot chain's
  * memory dump mode; < 0 where the SoC has none. A reboot clears it. */
 int soc_dload_mode(bool on);
+int soc_ram_boot(const uint8_t *kernel);
 
 /* log (see log.h) */
 void log_printf(const char *fmt, ...) __attribute__((format(printf, 1, 2)));

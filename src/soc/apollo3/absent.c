@@ -106,6 +106,11 @@ int soc_dload_mode(bool on)
 	return -ENODEV;
 }
 
+int soc_ram_boot(const uint8_t *kernel)
+{
+	return -ENODEV;
+}
+
 bool gpu_init(void)
 {
 	return false;
