@@ -37,6 +37,10 @@ void soc_board_init(void)
 		       PBIAS_ON_0 | PBIAS_3V_0,
 	       CONTROL_PBIAS_LITE);
 	writel(readl(CONTROL_WKUP_CTRL) | WKUP_SIM_IO_ON, CONTROL_WKUP_CTRL);
+	if (board->periph_clock_gpio) {
+		gpio_set(board->periph_clock_gpio, 1);
+		gpio_config(board->periph_clock_gpio, 0, GPIO_OUTPUT, GPIO_PULL_NONE, 2);
+	}
 	for (const struct board_pad *p = board->pads; p && p->off; p++)
 		pad_config(p->off, p->value);
 	/* The bootloader's fastboot is still attached: its PHY goes off
