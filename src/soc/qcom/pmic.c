@@ -627,6 +627,7 @@ static uint32_t poll_t, eoc_t, arb_t, done_t;
 static bool arb_wait, done_wait;
 static int32_t vbatdet_mv;
 static bool vbatdet_pending, bypass_pending, release_pending;
+static bool therm_bias_missing;
 
 static int smbb_merge(uint32_t addr, uint8_t mask, uint8_t *val)
 {
@@ -908,16 +909,23 @@ static void charger_set_paths(void)
 		{ BUCK_VBAT_REG_MODE, BIT(0), BIT(0), false },
 		{ BUCK_VCHG_OV, 0xff, 0, true },
 		{ BAT_IF_BPD_CTRL, 0x03, BIT(1), false },
-		{ BAT_IF_VREF_THM_CTRL, 0xc0, 0xc0, false },
 		{ USB_OVP_CTL, 0x03, 0x03, false },
 		{ USB_ENUM_T_STOP, BIT(0), BIT(0), false },
 		{ USB_CHG_GONE_REV_BST, 0xff, 0x80, true },
 		{ USB_OCP_THR, 0x03, 0, false },
 		{ MISC_BOOT_DONE, BIT(7), BIT(7), false },
 	};
-	paths_set = !smbb_apply(settings, ARRAY_SIZE(settings));
+	int bias_ret = smbb_update(BAT_IF_VREF_THM_CTRL, 0xc0, 0xc0);
+	if (!bias_ret)
+		therm_bias_missing = false;
+	paths_set = !smbb_apply(settings, ARRAY_SIZE(settings)) && !bias_ret;
 	if (board->chg.no_thermistor && smbb_update(BAT_IF_BTC_CTRL, BTC_ENABLED, 0))
 		paths_set = false;
+}
+
+bool pmic_has_therm_bias(void)
+{
+	return !therm_bias_missing;
 }
 
 /* What did not get through is tried again at each poll. */
@@ -947,6 +955,7 @@ void pmic_charger_configure(void)
 	if (!limits_set)
 		log_printf("charger: limits not set, charging kept off\n");
 	have_trim_center = false;
+	therm_bias_missing = true;
 	charger_set_paths();
 
 	charge_set_enabled(true);

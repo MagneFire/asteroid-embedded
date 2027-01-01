@@ -261,7 +261,7 @@ static void reset_charger(void)
 	inhibited = limits_set = paths_set = usb_set = charge_set = charge_wanted = false;
 	usb_present = fast_on = chg_done = chg_failed = resuming = eoc_active = false;
 	arb_wait = done_wait = have_trim_center = false;
-	vbatdet_pending = bypass_pending = release_pending = false;
+	vbatdet_pending = bypass_pending = release_pending = therm_bias_missing = false;
 	vddmax_mv = ibatmax_ma = 0;
 	eoc_count = vbat_low_count = unlimited_charging = 0;
 	set_battery_mv(4350);
@@ -483,6 +483,27 @@ static void test_vbatdet_retry(void)
 	CHECK(regs[CHGR_VBAT_DET] == (4200 - RESUME_DELTA_MV - 3240) / 20);
 }
 
+static void test_therm_bias_retry(void)
+{
+	reset_charger();
+	CHECK(pmic_has_therm_bias());
+	for (int i = 0; i < 2; i++) {
+		reset_charger();
+		*(i ? &fail_write_addr : &fail_addr) = BAT_IF_VREF_THM_CTRL;
+		pmic_charger_configure();
+		charger_poll_after(1000);
+		CHECK(!pmic_has_therm_bias() && !regs[BAT_IF_VREF_THM_CTRL]);
+		fail_addr = fail_write_addr = 0;
+		charger_poll_after(1000);
+		CHECK(pmic_has_therm_bias() && regs[BAT_IF_VREF_THM_CTRL] == 0xc0);
+	}
+	/* Once on, a later failure does not turn it off. */
+	paths_set = false;
+	fail_addr = BAT_IF_VREF_THM_CTRL;
+	charger_poll_after(1000);
+	CHECK(!paths_set && pmic_has_therm_bias());
+}
+
 static void test_no_resume_without_limits(void)
 {
 	reset_charger();
@@ -630,6 +651,7 @@ int main(void)
 	test_full_mask_update();
 	test_bypass_retry();
 	test_vbatdet_retry();
+	test_therm_bias_retry();
 	test_no_resume_without_limits();
 	test_limits_retry();
 	test_safety_timer_retry();

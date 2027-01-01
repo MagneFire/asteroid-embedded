@@ -314,6 +314,8 @@ static int therm_mv_read(void)
 
 bool pmic_measure_battery_temp(int *decidegrees)
 {
+	if (!pmic_has_therm_bias())
+		return false;
 	int mv = therm_mv_read();
 	unsigned n = board->therm ? board->therm_n : ARRAY_SIZE(therm);
 	if (mv < 0)

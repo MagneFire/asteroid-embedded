@@ -269,6 +269,9 @@ void pmic_charger_poll(uint32_t soc);
 void pmic_charger_inhibit(bool on);
 /* The charge voltage and current in place of the board's, 0 for its own. */
 void pmic_charger_limits(uint16_t vdd_mv, uint16_t ibat_ma);
+/* False while the charger's setup could not turn the thermistor's bias on:
+ * it reads as far too hot without. */
+bool pmic_has_therm_bias(void);
 /* The battery thermistor in tenths of a degree; false if unread. */
 bool pmic_measure_battery_temp(int *decidegrees);
 #define RPM_LDOA 0x616f646cu
