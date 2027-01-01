@@ -38,6 +38,7 @@
 #define PAD_I2C_SCL    31
 #define PAD_AP_IRQ     52 /* the AP's GPIO43 */
 #define PAD_LOADER_IRQ 54 /* the secure world's app */
+#define PAD_AP_CS      57
 #define PAD_READY      61 /* the AP's GPIO44 */
 #define PAD_CRASHED    62 /* the AP's GPIO72 */
 #define PAD_FUNC_BUS   1
@@ -66,6 +67,10 @@ void spis_init(void);
 int spis_send(const uint32_t *words, unsigned count) __attribute__((warn_unused_result));
 unsigned spis_receive(uint32_t *words, unsigned count_max) __attribute__((warn_unused_result));
 bool spis_is_drained(void);
+/* Suspends the slave once the AP is quiet, until its next access or spis_send. */
+void spis_step_suspend(uint32_t now);
+bool spis_is_suspended(void);
+void spis_wake(void);
 /* Lets go of the AP's interrupt line once that is so. */
 void spis_poll(void);
 /* In the status that the AP reads, laid out as in bg_proto.h. */

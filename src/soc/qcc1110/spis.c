@@ -36,10 +36,23 @@
 /* Awake, running, and both FIFOs and the memory ready. */
 #define SLAVE_READY  0xf8000000u
 #define IDLE_WAIT_US 2000
+/* The AP may still write the FIFO after it has read the status. */
+#define CLOSING_MS     5
+#define LINGER_MS      100
+#define SELECT_WAIT_US 1000
+
+enum spis_state {
+	SPIS_AWAKE,
+	SPIS_CLOSING,
+	SPIS_SUSPENDED
+};
 
 static uint32_t tx_ring[BG_FIFO_WORDS], rx_ring[BG_FIFO_WORDS];
 static unsigned tx_at, rx_at;
 static bool line_high;
+static enum spis_state spis_state;
+static volatile bool used, selected;
+static uint32_t used_t, closing_t;
 
 static void set_output(unsigned pad, unsigned value)
 {
@@ -50,6 +63,7 @@ static void set_output(unsigned pad, unsigned value)
 static void spis_irq(void)
 {
 	writel(readl(SPIS_STATUS) & IRQ_ALL, SPIS_IRQ_CLR);
+	used = true;
 }
 
 static void start_fifos(void)
@@ -63,11 +77,8 @@ static void start_fifos(void)
 	tx_at = rx_at = 0;
 }
 
-void spis_init(void)
+static void set_registers(void)
 {
-	set_output(PAD_AP_IRQ, 0);
-	set_output(PAD_CRASHED, 0);
-	set_output(PAD_LOADER_IRQ, 0);
 	writel(MODE_AP, SPIS_MODE);
 	start_fifos();
 	writel(IRQ_ALL, SPIS_IRQ_CLR);
@@ -77,11 +88,29 @@ void spis_init(void)
 	writel(LOADER_RUNNING, SPIS_LOADER_STATE);
 	writel(0, SPIS_AUTO_CLEAR);
 	writel(LOADER_FLAGS, SPIS_LOADER_FLAGS);
-	writel(readl(SPIS_CTRL) | CTRL_ENABLE | CTRL_TX_FIFO | CTRL_RX_FIFO, SPIS_CTRL);
+}
+
+static void set_ready(void)
+{
 	/* The status must not change under a transfer. */
 	(void)reg_wait(SPIS_STATUS, ST_IDLE, ST_IDLE, IDLE_WAIT_US);
 	writel(SLAVE_READY, SPIS_SLAVE_STATUS);
+}
+
+static void start(void)
+{
+	writel(readl(SPIS_CTRL) | CTRL_ENABLE | CTRL_TX_FIFO | CTRL_RX_FIFO, SPIS_CTRL);
+	set_ready();
 	irq_attach(IRQ_SPIS, spis_irq);
+}
+
+void spis_init(void)
+{
+	set_output(PAD_AP_IRQ, 0);
+	set_output(PAD_CRASHED, 0);
+	set_output(PAD_LOADER_IRQ, 0);
+	set_registers();
+	start();
 	gpio_set(PAD_LOADER_IRQ, 1);
 	set_output(PAD_READY, 1);
 }
@@ -97,8 +126,94 @@ static unsigned read_rx_waiting(void)
 	return readl(SPIS_RX_FILL) >> 16;
 }
 
+static void select_irq(unsigned pad)
+{
+	gpio_irq_disable(pad);
+	gpio_irq_ack(pad);
+	selected = true;
+}
+
+static void resume(void)
+{
+	uint32_t state = irq_save();
+	gpio_irq_disable(PAD_AP_CS);
+	writel(readl(CLK_GATES) | GATE_SLAVES, CLK_GATES);
+	/* The slave misses what is written before its clock runs. */
+	delay_us(1);
+	set_registers();
+	/* Not in the middle of a transfer, whose start it has missed. */
+	uint32_t start_t = time_us();
+	while (!gpio_get(PAD_AP_CS) && time_us() - start_t < SELECT_WAIT_US)
+		;
+	gpio_config(PAD_AP_CS, PAD_FUNC_BUS, GPIO_INPUT, GPIO_PULL_NONE, 2);
+	start();
+	spis_state = SPIS_AWAKE;
+	selected = false;
+	used = true;
+	irq_restore(state);
+}
+
+static void suspend(void)
+{
+	gpio_config(PAD_AP_CS, 0, GPIO_INPUT, GPIO_PULL_NONE, 2);
+	gpio_irq_config(PAD_AP_CS, GPIO_IRQ_EDGE_BOTH, select_irq);
+	gpio_irq_enable(PAD_AP_CS);
+	writel(0, SPIS_CTRL);
+	irq_mask(IRQ_SPIS);
+	writel(0, SPIS_IRQ_EN);
+	writel(IRQ_ALL, SPIS_IRQ_CLR);
+	writel(readl(CLK_GATES) & ~GATE_SLAVES, CLK_GATES);
+	spis_state = SPIS_SUSPENDED;
+	/* Its edge may have come before the pad could see it. */
+	if (!gpio_get(PAD_AP_CS))
+		resume();
+}
+
+void spis_wake(void)
+{
+	if (spis_state == SPIS_SUSPENDED) {
+		resume();
+	} else if (spis_state == SPIS_CLOSING) {
+		set_ready();
+		spis_state = SPIS_AWAKE;
+	}
+}
+
+static bool is_quiet(void)
+{
+	return !used && !line_high && !read_tx_unread() && !read_rx_waiting() &&
+	       (readl(SPIS_STATUS) & ST_IDLE);
+}
+
+void spis_step_suspend(uint32_t now)
+{
+	if (spis_state == SPIS_SUSPENDED)
+		return;
+	uint32_t state = irq_save();
+	if (!is_quiet()) {
+		used = false;
+		used_t = now;
+		spis_wake();
+	} else if (spis_state == SPIS_CLOSING) {
+		if (now - closing_t >= CLOSING_MS)
+			suspend();
+	} else if (now - used_t >= LINGER_MS) {
+		writel(0, SPIS_SLAVE_STATUS);
+		spis_state = SPIS_CLOSING;
+		closing_t = now;
+	}
+	irq_restore(state);
+}
+
+bool spis_is_suspended(void)
+{
+	return spis_state == SPIS_SUSPENDED;
+}
+
 int spis_send(const uint32_t *words, unsigned count)
 {
+	spis_wake();
+	used = true;
 	unsigned unread = read_tx_unread();
 	if (unread >= BG_FIFO_WORDS || count > BG_FIFO_WORDS - unread)
 		return -EBUSY;
@@ -121,6 +236,10 @@ int spis_send(const uint32_t *words, unsigned count)
 
 unsigned spis_receive(uint32_t *words, unsigned count_max)
 {
+	if (selected)
+		spis_wake();
+	if (spis_is_suspended())
+		return 0;
 	unsigned count = read_rx_waiting();
 	if (count > BG_FIFO_WORDS)
 		return 0;
@@ -138,11 +257,12 @@ unsigned spis_receive(uint32_t *words, unsigned count_max)
 
 bool spis_is_drained(void)
 {
-	return !read_tx_unread();
+	return spis_is_suspended() || !read_tx_unread();
 }
 
 void spis_report_crash(unsigned exception, uint32_t address)
 {
+	spis_wake();
 	(void)reg_wait(SPIS_STATUS, ST_IDLE, ST_IDLE, IDLE_WAIT_US);
 	writel(SLAVE_READY | BG_CRASH_STATUS(exception, address), SPIS_SLAVE_STATUS);
 }
