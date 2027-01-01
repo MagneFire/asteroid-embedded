@@ -542,8 +542,8 @@ uint32_t pmic_measure_battery_mv(void)
 
 /* Charger (SMBB on PM8226): the charger, buck, battery interface, USB
  * path and misc peripherals at 0x1000, 0x1100, 0x1200, 0x1300 and 0x1600.
- * Set up in the order the vendor driver probes them, with the board's
- * limits for its cell and charging resumed 100 mV below full. Writes to the 0xd0-0xff test registers need SEC_ACCESS first.
+ * Set up with the board's limits for its cell and charging resumed 100 mV
+ * below full. Writes to the 0xd0-0xff test registers need SEC_ACCESS first.
  * The hardware end-of-charge logic is overridden, so the poll ends the
  * charge itself, trims the regulation voltage and restarts charging. */
 #define SMBB_CHGR            0x001000
@@ -652,15 +652,37 @@ static int smbb_update_secure(uint32_t addr, uint8_t mask, uint8_t val)
 	return ret ? ret : spmi_write(addr, &val, 1);
 }
 
-static bool inhibited;
+struct smbb_setting {
+	uint32_t addr;
+	uint8_t mask, val;
+	bool secure;
+};
+
+/* Goes on after a failure, and returns the first one. */
+static int smbb_apply(const struct smbb_setting *settings, unsigned count)
+{
+	int first_error = 0;
+	for (unsigned i = 0; i < count; i++) {
+		const struct smbb_setting *setting = &settings[i];
+		int ret = (setting->secure ? smbb_update_secure : smbb_update)(
+			setting->addr, setting->mask, setting->val);
+		if (!first_error)
+			first_error = ret;
+	}
+	return first_error;
+}
+
+static bool inhibited, limits_set, charge_wanted, charge_set;
 
 static void charge_set_enabled(bool enabled)
 {
-	uint8_t ctrl = enabled && !inhibited ? CHG_EN : 0;
+	uint8_t ctrl = enabled && !inhibited && limits_set ? CHG_EN : 0;
+	charge_wanted = enabled;
 	int ret = smbb_merge(CHGR_CHG_CTRL, CHG_EN, &ctrl);
 	/* Charging still has to stop with the register unread. */
 	if (!ret || !ctrl)
-		spmi_write(CHGR_CHG_CTRL, &ctrl, 1);
+		ret = spmi_write(CHGR_CHG_CTRL, &ctrl, 1);
+	charge_set = !ret;
 }
 
 /* Held off, the enable bit is written again each time, so a write that
@@ -686,13 +708,14 @@ static void vbatdet_set(int32_t mv)
 	pmic_write(CHGR_VBAT_DET, (uint8_t)((mv - 3240) / 20));
 }
 
-static void vddmax_set(int32_t delta_mv)
+/* Fails only without the voltage itself set; the trim can wait. */
+static int vddmax_set(int32_t delta_mv)
 {
-	pmic_write(CHGR_VDD_MAX, (VDDMAX_MV - 3240) / 10);
+	int ret = smbb_update(CHGR_VDD_MAX, 0xff, (uint8_t)((VDDMAX_MV - 3240) / 10));
 	if (!have_trim_center) {
 		uint8_t trim_reg;
 		if (spmi_read(BUCK_CTRL_TRIM1, &trim_reg, 1))
-			return;
+			return ret;
 		trim_center = trim_reg >> 4;
 		have_trim_center = true;
 	}
@@ -703,6 +726,7 @@ static void vddmax_set(int32_t delta_mv)
 						       trim)
 					  << 4)))
 		vddmax_delta_mv = delta_mv;
+	return ret;
 }
 
 static void vddmax_adjust(int32_t vbat_mv)
@@ -838,21 +862,44 @@ int pmic_read_battery_status(void)
 	return vbus_is_present() && chg_done ? BAT_FULL : BAT_DISCHARGING;
 }
 
+/* Charging stays off until all of these are in. */
+static void charger_set_limits(void)
+{
+	const struct smbb_setting settings[] = {
+		{ CHGR_VIN_MIN, 0x3f, (uint8_t)(0x0c + (VINMIN_MV - 4000) / 50), false },
+		{ CHGR_VDD_SAFE, 0xff, (uint8_t)((VDDSAFE_MV - 3240) / 10), false },
+		{ CHGR_VDD_MAX, 0xff, (uint8_t)((VDDMAX_MV - 3240) / 10), false },
+		{ CHGR_IBAT_MAX, 0x3f, (uint8_t)(IBATMAX_MA / 50), false },
+		{ CHGR_IBAT_SAFE, 0x3f, (uint8_t)(IBATSAFE_MA / 50), false },
+		{ CHGR_TCHG_MAX_EN, BIT(7), 0, false },
+		{ CHGR_TCHG_MAX, 0x7f, TCHG_MINS / 4 - 1, false },
+		{ CHGR_TCHG_MAX_EN, BIT(7), BIT(7), false },
+		{ CHGR_WDOG_TIME, 0xff, 0xa0, false },
+		{ CHGR_IBAT_TERM, 0xff, 0x08, false },
+		{ CHGR_CHG_OVR0, 0xff, 0, true },
+		{ CHGR_TRICKLE_CLAMP, 0xff, 0, true },
+	};
+	limits_set = !smbb_apply(settings, ARRAY_SIZE(settings));
+}
+
+/* What did not get through is tried again at each poll. */
+static void charger_retry(void)
+{
+	if (!limits_set) {
+		charger_set_limits();
+		if (limits_set)
+			charge_set = false;
+	}
+	if (!charge_set)
+		charge_set_enabled(charge_wanted);
+}
+
 void pmic_charger_configure(void)
 {
-	smbb_update(CHGR_VIN_MIN, 0x3f, (uint8_t)(0x0c + (VINMIN_MV - 4000) / 50));
-	pmic_write(CHGR_VDD_SAFE, (VDDSAFE_MV - 3240) / 10);
 	vbatdet_set(VDDMAX_MV - RESUME_DELTA_MV);
-	smbb_update(CHGR_IBAT_MAX, 0x3f, IBATMAX_MA / 50);
-	smbb_update(CHGR_IBAT_TERM, 0x03, (ITERM_MA < 100 ? 0 : (ITERM_MA - 100) / 50));
-	smbb_update(CHGR_IBAT_SAFE, 0x3f, IBATSAFE_MA / 50);
-	smbb_update(CHGR_TCHG_MAX_EN, BIT(7), 0);
-	smbb_update(CHGR_TCHG_MAX, 0x7f, TCHG_MINS / 4 - 1);
-	smbb_update(CHGR_TCHG_MAX_EN, BIT(7), BIT(7));
-	pmic_write(CHGR_WDOG_TIME, 0xa0);
-	pmic_write(CHGR_IBAT_TERM, 0x08);
-	smbb_update_secure(CHGR_CHG_OVR0, 0xff, 0);
-	smbb_update_secure(CHGR_TRICKLE_CLAMP, 0xff, 0);
+	charger_set_limits();
+	if (!limits_set)
+		log_printf("charger: limits not set, charging kept off\n");
 
 	smbb_update_secure(BUCK_COMP_OVRIDE1, 0xc0, 0x80);
 	smbb_update(BUCK_VBAT_REG_MODE, BIT(0), BIT(0));
@@ -934,9 +981,13 @@ void pmic_charger_limits(uint16_t vdd_mv, uint16_t ibat_ma)
 		return;
 	vddmax_mv = vdd_mv;
 	ibatmax_ma = ibat_ma;
-	vddmax_set(vddmax_delta_mv);
+	int vdd_ret = vddmax_set(vddmax_delta_mv);
 	vbatdet_set(VDDMAX_MV + (resuming ? RESUME_DELTA_MV : -RESUME_DELTA_MV));
-	smbb_update(CHGR_IBAT_MAX, 0x3f, (uint8_t)(IBATMAX_MA / 50));
+	if (smbb_update(CHGR_IBAT_MAX, 0x3f, (uint8_t)(IBATMAX_MA / 50)) || vdd_ret) {
+		limits_set = false;
+		charge_set_enabled(charge_wanted);
+		log_printf("charger: limits not set, charging kept off\n");
+	}
 	log_printf("charger: %u mV, %u mA\n", VDDMAX_MV, IBATMAX_MA);
 }
 
@@ -946,6 +997,7 @@ void pmic_charger_poll(uint32_t soc)
 	if (now - poll_t < 1000)
 		return;
 	poll_t = now;
+	charger_retry();
 	uint8_t chg, bat, usb;
 	if (spmi_read(SMBB_CHGR + SMBB_RT_STS, &chg, 1) ||
 	    spmi_read(SMBB_BAT_IF + SMBB_RT_STS, &bat, 1) ||
@@ -1008,8 +1060,8 @@ void pmic_charger_poll(uint32_t soc)
 	}
 	if (resuming && !(chg & (CHGR_RT_FAST | CHGR_RT_TRICKLE)))
 		resuming = false;
-	if (inhibited || charging_now(chg, bat) || resuming || done_wait || arb_wait ||
-	    !(bat & BAT_IF_RT_PRESENT))
+	if (inhibited || !limits_set || charging_now(chg, bat) || resuming || done_wait ||
+	    arb_wait || !(bat & BAT_IF_RT_PRESENT))
 		return;
 	if (soc <= RESUME_PERCENT) {
 		log_printf("charger: resuming at %lu%%\n", soc);

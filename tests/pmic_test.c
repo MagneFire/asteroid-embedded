@@ -26,7 +26,7 @@ const struct qcom_chip chip_8026;
 
 static uint8_t regs[0x20000];
 static uint32_t now_ms = 1000, fail_addr, fail_write_addr, tick_ms;
-static unsigned fail_after;
+static unsigned fail_after, unlimited_charging;
 static int fail_vadc_channel = -1, kv_sets;
 static int vadc_codes[16], iadc_codes[8];
 static struct emmc_info card = { .ready = true };
@@ -73,6 +73,8 @@ int spmi_write(uint32_t addr, const uint8_t *buf, unsigned len)
 	if (addr == fail_write_addr)
 		return -EIO;
 	memcpy(regs + addr, buf, len);
+	if (addr == CHGR_CHG_CTRL && (buf[0] & CHG_EN) && !(regs[CHGR_TCHG_MAX_EN] & BIT(7)))
+		unlimited_charging++;
 	if (addr == VADC_CONV_REQ) {
 		regs[VADC_STATUS] = 1;
 		set16(VADC_DATA, vadc_codes[regs[VADC_CHAN_SEL] & 15]);
@@ -256,11 +258,11 @@ static void reset_charger(void)
 	memset(regs, 0, sizeof regs);
 	fail_addr = fail_write_addr = fail_after = 0;
 	fail_vadc_channel = -1;
-	inhibited = false;
+	inhibited = limits_set = charge_set = charge_wanted = false;
 	usb_present = fast_on = chg_done = chg_failed = resuming = eoc_active = false;
 	arb_wait = done_wait = have_trim_center = false;
 	vddmax_mv = ibatmax_ma = 0;
-	eoc_count = vbat_low_count = 0;
+	eoc_count = vbat_low_count = unlimited_charging = 0;
 	set_battery_mv(4350);
 	iadc_codes[IADC_CH_GAIN] = 30000;
 	iadc_codes[IADC_CH_EXT_OFFSET] = 25000;
@@ -362,6 +364,16 @@ static void test_charge_enable(void)
 	CHECK(!(regs[CHGR_CHG_CTRL] & CHG_EN));
 	pmic_charger_inhibit(false);
 	CHECK(!(regs[CHGR_CHG_CTRL] & CHG_EN));
+	fail_addr = 0;
+	charger_poll_after(1000);
+	CHECK(regs[CHGR_CHG_CTRL] & CHG_EN);
+
+	fail_write_addr = CHGR_CHG_CTRL;
+	pmic_charger_inhibit(true);
+	CHECK(regs[CHGR_CHG_CTRL] & CHG_EN);
+	fail_write_addr = 0;
+	charger_poll_after(1000);
+	CHECK(!(regs[CHGR_CHG_CTRL] & CHG_EN));
 }
 
 static void test_register_update(void)
@@ -391,6 +403,88 @@ static void test_full_mask_update(void)
 	CHECK(!regs[CHGR_COMP_OVR1]);
 }
 
+static void test_no_resume_without_limits(void)
+{
+	reset_charger();
+	regs[SMBB_CHGR + SMBB_RT_STS] = 0;
+	fail_addr = CHGR_IBAT_SAFE;
+	pmic_charger_configure();
+	charger_poll_times(5);
+	CHECK(!resuming);
+	fail_addr = 0;
+	charger_poll_times(1);
+	CHECK(resuming && (regs[CHGR_CHG_CTRL] & CHG_EN));
+}
+
+static void check_limits(void)
+{
+	CHECK(regs[CHGR_IBAT_SAFE] == 6 && regs[CHGR_IBAT_MAX] == 6 && regs[CHGR_VIN_MIN] == 0x12);
+	CHECK(regs[CHGR_VDD_SAFE] == 113 && regs[CHGR_VDD_MAX] == 111);
+	CHECK(regs[CHGR_TCHG_MAX] == TCHG_MINS / 4 - 1 && regs[CHGR_TCHG_MAX_EN] == BIT(7));
+	CHECK((regs[CHGR_CHG_CTRL] & CHG_EN) && !unlimited_charging);
+}
+
+static void test_limits_retry(void)
+{
+	static const uint32_t limits[] = { CHGR_VIN_MIN,  CHGR_IBAT_MAX,    CHGR_IBAT_SAFE,
+					   CHGR_TCHG_MAX, CHGR_TCHG_MAX_EN, CHGR_VDD_SAFE,
+					   CHGR_VDD_MAX };
+	for (unsigned i = 0; i < 2 * ARRAY_SIZE(limits); i++) {
+		uint32_t addr = limits[i / 2];
+		bool write_fails = i % 2;
+		if (!write_fails && (addr == CHGR_VDD_SAFE || addr == CHGR_VDD_MAX))
+			continue;
+		reset_charger();
+		regs[CHGR_CHG_CTRL] = CHG_EN;
+		*(write_fails ? &fail_write_addr : &fail_addr) = addr;
+		pmic_charger_configure();
+		CHECKF(!(regs[CHGR_CHG_CTRL] & CHG_EN), "charging without %04x", addr);
+		charger_poll_times(5);
+		CHECKF(!(regs[CHGR_CHG_CTRL] & CHG_EN), "charging without %04x", addr);
+		fail_addr = fail_write_addr = 0;
+		charger_poll_after(1000);
+		check_limits();
+	}
+}
+
+/* The safety timer's second write is the one that fails. */
+static void test_safety_timer_retry(void)
+{
+	reset_charger();
+	fail_addr = CHGR_TCHG_MAX_EN;
+	fail_after = 1;
+	pmic_charger_configure();
+	CHECK(!(regs[CHGR_TCHG_MAX_EN] & BIT(7)) && !(regs[CHGR_CHG_CTRL] & CHG_EN));
+	fail_addr = 0;
+	charger_poll_after(1000);
+	check_limits();
+}
+
+static void test_limits_retry_inhibited(void)
+{
+	reset_charger();
+	fail_addr = CHGR_IBAT_SAFE;
+	pmic_charger_inhibit(true);
+	pmic_charger_configure();
+	fail_addr = 0;
+	charger_poll_after(1000);
+	CHECK(limits_set && !(regs[CHGR_CHG_CTRL] & CHG_EN));
+	pmic_charger_inhibit(false);
+	check_limits();
+}
+
+static void test_changed_limits_retry(void)
+{
+	start_charging();
+	fail_addr = CHGR_IBAT_MAX;
+	pmic_charger_limits(4200, 100);
+	CHECK(regs[CHGR_IBAT_MAX] == 6 && !(regs[CHGR_CHG_CTRL] & CHG_EN));
+	fail_addr = 0;
+	charger_poll_after(1000);
+	CHECK(regs[CHGR_IBAT_MAX] == 2 && regs[CHGR_VDD_MAX] == 96);
+	CHECK(regs[CHGR_CHG_CTRL] & CHG_EN);
+}
+
 int main(void)
 {
 	test_rtc();
@@ -403,6 +497,11 @@ int main(void)
 	test_charge_enable();
 	test_register_update();
 	test_full_mask_update();
+	test_no_resume_without_limits();
+	test_limits_retry();
+	test_safety_timer_retry();
+	test_limits_retry_inhibited();
+	test_changed_limits_retry();
 	if (!failures)
 		printf("pmic: ok\n");
 	return failures ? 1 : 0;
