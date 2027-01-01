@@ -63,6 +63,7 @@ int main(void)
 {
 	timer_sleep(500, SLEEP_DEEP, is_busy);
 	CHECK(deep_sleeps == 1 && !light_sleeps && !is_armed && counter == 1000 + 16382);
+	CHECK(timer_get_deep_ms() == 500 || timer_get_deep_ms() == 499);
 	timer_sleep(50, SLEEP_LIGHT, is_busy);
 	CHECK(deep_sleeps == 1 && light_sleeps == 1);
 	/* An interrupt since the last pass. */

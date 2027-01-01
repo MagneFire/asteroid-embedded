@@ -157,9 +157,10 @@ static void test_deep(void)
 		{ 0xa0010038, 8 },      { 0xa0020008, 0x101f }, { 0xa002000c, 0x47 },
 		{ 0xa0020008, 0x1003 }, { 0xa002000c, 0x40 },   { 0xa0020034, 0x124 },
 	};
+	uint32_t sleeps = power_get_deep_sleeps();
 	prepare();
 	power_sleep_deep();
-	CHECK(waits == 1 && waited_at == 6);
+	CHECK(waits == 1 && waited_at == 6 && power_get_deep_sleeps() == sleeps + 1);
 	CHECK(spi_suspends == 1 && i2c_suspends == 1);
 	/* The AP does not wait for the fast oscillator to start again. */
 	CHECK(at_wait[0] == 3);

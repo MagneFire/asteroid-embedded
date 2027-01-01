@@ -58,9 +58,11 @@ enum sleep_depth {
 /* Waits for an interrupt or the time, unless is_busy says there is work.
  * Interrupts are masked while it is asked. */
 void timer_sleep(uint32_t duration_ms, enum sleep_depth depth, bool (*is_busy)(void));
+uint32_t timer_get_deep_ms(void);
 
 void power_init(void);
 bool power_can_sleep_deep(void);
+uint32_t power_get_deep_sleeps(void);
 /* Called with interrupts masked, until one is pending. */
 void power_sleep_light(void);
 void power_sleep_deep(void);

@@ -183,6 +183,9 @@ static void set_asleep(const struct bg_frame *frame)
 {
 	struct bg_sleep_hint request;
 	bg_frame_read(frame, &request, sizeof request);
+	if (wants.asleep && !request.asleep)
+		log_printf("power: %u deep sleeps, %u ms\n", (unsigned)power_get_deep_sleeps(),
+			   (unsigned)timer_get_deep_ms());
 	wants.asleep = request.asleep;
 	motion_update();
 }

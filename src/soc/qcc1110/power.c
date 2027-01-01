@@ -54,6 +54,7 @@ static const struct power_domain unused_domains[] = {
 	{ 0xa0010030u, 8 },
 };
 static bool ready, failed;
+static uint32_t deep_sleeps;
 
 static unsigned read_domain(const struct power_domain *domain)
 {
@@ -142,6 +143,11 @@ bool power_can_sleep_deep(void)
 	return ready && !failed;
 }
 
+uint32_t power_get_deep_sleeps(void)
+{
+	return deep_sleeps;
+}
+
 void power_sleep_light(void)
 {
 	writel(readl(SCB_SCR) & ~SLEEPDEEP, SCB_SCR);
@@ -193,4 +199,5 @@ void power_sleep_deep(void)
 	if (!start_domain(&main_domain))
 		failed = true;
 	writel(gates, CLK_GATES);
+	deep_sleeps++;
 }

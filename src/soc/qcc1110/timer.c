@@ -18,6 +18,7 @@
 #define DEEP_TICKS_MIN  33
 
 static uint32_t last_low, high;
+static uint64_t deep_ticks;
 
 /* It reads as 0 while it is being taken over from the slow clock, and any
  * read may catch it changing. */
@@ -111,7 +112,14 @@ static void sleep_core(enum sleep_depth depth, uint32_t ticks_left)
 		power_sleep_light();
 		return;
 	}
+	uint32_t start = read_counter();
 	power_sleep_deep();
+	deep_ticks += read_counter() - start;
+}
+
+uint32_t timer_get_deep_ms(void)
+{
+	return (uint32_t)(deep_ticks * 1000 / TIMER_RATE_HZ);
 }
 
 void timer_sleep(uint32_t duration_ms, enum sleep_depth depth, bool (*is_busy)(void))

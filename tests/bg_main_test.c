@@ -77,6 +77,16 @@ bool power_can_sleep_deep(void)
 	return !no_deep_sleep;
 }
 
+uint32_t power_get_deep_sleeps(void)
+{
+	return 0;
+}
+
+uint32_t timer_get_deep_ms(void)
+{
+	return 0;
+}
+
 void spis_init(void)
 {
 }
