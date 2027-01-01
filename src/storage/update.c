@@ -33,6 +33,7 @@ static const struct target {
 	/* A wrong image in tetra's boot partition takes its fastboot away. */
 	{ "tetra", "boot", BOOTIMG_FIRST, "tetra has not started from its boot partition yet" },
 	{ "rinato", "boot", 0, NULL },
+	{ "beluga", "boot", BOOTIMG_APPENDED, NULL },
 };
 
 static const struct target *target(void)
