@@ -682,10 +682,6 @@ void app_key(uint32_t now, bool irq, uint32_t edge_t)
 	case KEY_PRESS:
 		key_pressed(now);
 		break;
-	case KEY_REBOOT:
-		log_printf("rebooting on power key\n");
-		reboot();
-		break;
 	}
 }
 

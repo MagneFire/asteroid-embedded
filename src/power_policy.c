@@ -205,7 +205,6 @@ enum key_action power_policy_key(struct key_state *state, const struct key_input
 		state->down = input->down;
 		if (input->down) {
 			bool bounce = key_bounced(state, input->irq, edge_t, now);
-			state->down_t = now;
 			state->seen_t = now;
 			state->swallow = bounce || !input->awake;
 			return bounce || input->awake ? KEY_NONE : KEY_PRESS;
@@ -214,8 +213,6 @@ enum key_action power_policy_key(struct key_state *state, const struct key_input
 		       now);
 		bool swallow = state->swallow;
 		state->swallow = false;
-		if (state->seen_t - state->down_t >= KEY_REBOOT_MS)
-			return KEY_REBOOT;
 		return swallow ? KEY_NONE : KEY_PRESS;
 	}
 	if (input->down) {

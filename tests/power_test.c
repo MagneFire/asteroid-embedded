@@ -397,7 +397,7 @@ static void keys(void)
 {
 	struct key_state k = { 0 };
 	CHECK(power_policy_key_get_next_ms(&k) == UINT32_MAX);
-	/* A press followed by a 60 s gap before release is not a long hold. */
+	/* A press with a 60 s gap before its release. */
 	CHECK(key_at(&k, true, true, true, 1000) == KEY_NONE);
 	CHECK(power_policy_key_get_next_ms(&k) == KEY_POLL_MS);
 	CHECK(key_at(&k, false, false, true, 61000) == KEY_PRESS);
@@ -406,20 +406,15 @@ static void keys(void)
 	CHECK(key_at(&k, false, true, false, 61000 + KEY_DEBOUNCE_MS - 1) == KEY_NONE);
 	/* An interrupt-only tap (too brief to sample down) still presses. */
 	CHECK(key_at(&k, false, true, false, 61000 + KEY_DEBOUNCE_MS) == KEY_PRESS);
-	/* A genuine 3 s hold seen down past KEY_REBOOT_MS reboots on release. */
+	/* A long hold is a press as well. */
 	CHECK(key_at(&k, true, true, true, 70000) == KEY_NONE);
-	CHECK(key_at(&k, true, false, true, 70000 + KEY_REBOOT_MS - 1) == KEY_NONE);
-	CHECK(key_at(&k, true, false, true, 70000 + KEY_REBOOT_MS) == KEY_NONE);
-	CHECK(key_at(&k, false, true, true, 70000 + KEY_REBOOT_MS + 50) == KEY_REBOOT);
+	CHECK(key_at(&k, true, false, true, 80000) == KEY_NONE);
+	CHECK(key_at(&k, false, true, true, 80050) == KEY_PRESS);
 	CHECK(power_policy_key_get_next_ms(&k) == UINT32_MAX);
-	/* Held almost 3 s, then released after a long gap: still a short press. */
-	CHECK(key_at(&k, true, true, true, 80000) == KEY_NONE);
-	CHECK(key_at(&k, true, false, true, 80000 + KEY_REBOOT_MS - 1) == KEY_NONE);
-	CHECK(key_at(&k, false, false, true, 140000) == KEY_PRESS);
-	/* Asleep, the 3 s hold wakes on press and still reboots on release. */
+	/* Asleep it only wakes. */
 	CHECK(key_at(&k, true, true, false, 150000) == KEY_PRESS);
-	CHECK(key_at(&k, true, false, true, 150000 + KEY_REBOOT_MS) == KEY_NONE);
-	CHECK(key_at(&k, false, true, true, 150000 + KEY_REBOOT_MS + 50) == KEY_REBOOT);
+	CHECK(key_at(&k, true, false, true, 160000) == KEY_NONE);
+	CHECK(key_at(&k, false, true, true, 160050) == KEY_NONE);
 }
 
 static void key_bounce(void)
@@ -464,12 +459,6 @@ static void key_bounce(void)
 	/* An intentional press after that wakes normally. */
 	CHECK(key_at(&k, true, true, false, 20500 + KEY_DEBOUNCE_MS) == KEY_PRESS);
 	CHECK(key_at(&k, false, true, true, 20800) == KEY_NONE);
-
-	/* A 3 s hold that started with a press bounce still reboots. */
-	CHECK(key_at(&k, false, true, false, 30000) == KEY_PRESS);
-	CHECK(key_at(&k, true, true, true, 30010) == KEY_NONE);
-	CHECK(key_at(&k, true, false, true, 30010 + KEY_REBOOT_MS) == KEY_NONE);
-	CHECK(key_at(&k, false, true, true, 30010 + KEY_REBOOT_MS + 50) == KEY_REBOOT);
 
 	/* A brief tap right after boot is not taken for a bounce. */
 	struct key_state boot = { 0 };
