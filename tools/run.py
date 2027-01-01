@@ -370,7 +370,9 @@ def main():
             sys.exit("no oem ramoops here: boot again and read the previous boot's record")
         return
     if adb_online():
-        subprocess.run(adb_cmd("reboot", "bootloader"), capture_output=True, timeout=20)
+        # S-Boot has no fastboot, so that can only be in the recovery.
+        target = "recovery" if exynos else "bootloader"
+        subprocess.run(adb_cmd("reboot", target), capture_output=True, timeout=20)
         wait_for(True, 40 if exynos else 20, "come back to fastboot")
     else:
         wait_for(True, 10, "appear in fastboot")

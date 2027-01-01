@@ -56,7 +56,8 @@
 #define PS_HOLD_HIGH          BIT(8)
 #define SBOOT_REBOOT_MAGIC    0x12345678u
 #define SBOOT_MODE_NORMAL     0x12345670u
-#define SBOOT_MODE_FOTA       0x12345675u
+#define SBOOT_MODE_DOWNLOAD   0x12345671u
+#define SBOOT_MODE_FOTA       0x12345675u /* starts the recovery partition */
 
 #define IRQ_MCT_G0  250u
 #define IRQ_WDT     256u

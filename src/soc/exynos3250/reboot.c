@@ -49,10 +49,13 @@ static void __attribute__((noreturn)) reset_now(void)
 	/* S-Boot runs at its own speed, on whatever the supply is at. */
 	cpu_clock_boot_supply();
 	dcache_clean_invalidate_all();
-	bool fastboot = reboot_target == REBOOT_BOOTLOADER || reboot_target == REBOOT_RECOVERY ||
-			(reboot_for_fault && board->crash_to_fastboot);
+	uint32_t mode = SBOOT_MODE_NORMAL;
+	if (reboot_target == REBOOT_BOOTLOADER || (reboot_for_fault && board->crash_to_fastboot))
+		mode = SBOOT_MODE_DOWNLOAD;
+	else if (reboot_target == REBOOT_RECOVERY)
+		mode = SBOOT_MODE_FOTA;
 	writel(power_off ? 0 : SBOOT_REBOOT_MAGIC, PMU_INFORM(2));
-	writel(fastboot && !power_off ? SBOOT_MODE_FOTA : SBOOT_MODE_NORMAL, PMU_INFORM(3));
+	writel(power_off ? SBOOT_MODE_NORMAL : mode, PMU_INFORM(3));
 	if (power_off) {
 		writel(readl(PMU_PS_HOLD_CONTROL) & ~PS_HOLD_HIGH, PMU_PS_HOLD_CONTROL);
 		delay_ms(1000);
