@@ -532,10 +532,10 @@ int main(int argc, char **argv)
 	CHECK(!board_swift.bt.patch && board_swift.key_reset_ms == 6720 &&
 	      board_swift.motor == &motor_pm8226);
 	CHECK(!board_catfish.key_reset_ms);
-	/* Only swift and beluga, still being brought up, stop in fastboot
-	 * after a crash. */
-	CHECK(board_swift.crash_to_fastboot && board_beluga.crash_to_fastboot &&
-	      board_beluga_41.crash_to_fastboot && !board_catfish.crash_to_fastboot &&
+	/* Only a watch that does not start this firmware by itself stops in
+	 * fastboot after a crash. */
+	CHECK(board_swift.crash_to_fastboot && !board_beluga.crash_to_fastboot &&
+	      !board_beluga_41.crash_to_fastboot && !board_catfish.crash_to_fastboot &&
 	      !board_dory.crash_to_fastboot && !board_smelt.crash_to_fastboot &&
 	      !board_sturgeon.crash_to_fastboot && !board_sparrow.crash_to_fastboot);
 	/* beluga's Apollo3, on BLSP1 QUP4 as the vendor's snshub. */

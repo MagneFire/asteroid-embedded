@@ -138,7 +138,6 @@ static const struct dcs_step idle_off_41[] = {
  * gpio 90 and the lower one the PMIC's power key. The bootloader's
  * `oem ramoops raw` reads the end of its download buffer in the
  * APQ8026's layout, so each reset copies the log there.
- * Still being brought up, so it stops in fastboot after a crash.
  * The TMA525 is on BLSP1 QUP3 (gpio 29 and 30), its interrupt gpio 98
  * (MPM 38) and reset gpio 31; gpio 94 switches its I/O supply from the
  * 1.8 V one and L11 feeds the bus pull-ups. The 46 mm watch's controller
@@ -152,7 +151,7 @@ static const struct dcs_step idle_off_41[] = {
  * NV file and address on persist. */
 #define BELUGA_COMMON                                                                            \
 	.compatible = "oppo,beluga", .firmware_dirs = firmware_dirs, .firmware_part = "vendor",  \
-	.pmic_mpm = 62, .crash_to_fastboot = true, .hole_end = HOLE_BELUGA_END,                  \
+	.pmic_mpm = 62, .hole_end = HOLE_BELUGA_END,                                             \
 	.aos_ramoops = { .phys = 0x9fa80000,                                                     \
 			 .size = 0x80000,                                                        \
 			 .record_size = 0x2000,                                                  \
