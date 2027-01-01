@@ -25,7 +25,38 @@
         isb
         .endm
 
+        /* Started from RAM, the image is above where it is linked, and the
+         * MMU and the caches are off. */
+        .macro  soc_relocate
+        adr     r0, 88f
+        ldr     r1, =88f
+        sub     r0, r0, r1
+        and     r1, r0, #PHYS_OFFSET_8009
+        cmp     r0, r1
+        beq     88f
+        ldr     r2, =_start
+        ldr     r3, =__image_end
+        add     r0, r0, r2
+        add     r2, r2, r1
+        add     r3, r3, r1
+87:     ldmia   r0!, {r4, r5, r9, r10}
+        stmia   r2!, {r4, r5, r9, r10}
+        cmp     r2, r3
+        blo     87b
+        dsb
+        mov     r0, #0
+        mcr     p15, 0, r0, c7, c5, 0           /* ICIALLU */
+        mcr     p15, 0, r0, c7, c5, 6           /* BPIALL */
+        dsb
+        isb
+        ldr     r0, =88f
+        add     r0, r0, r1
+        bx      r0
+88:
+        .endm
+
         .macro  soc_entry
+        soc_relocate
         adr     r0, 90f
         ldr     r1, =90f
         subs    r9, r0, r1
