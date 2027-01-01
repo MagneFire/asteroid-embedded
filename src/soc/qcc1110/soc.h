@@ -54,8 +54,10 @@ uint32_t irq_get_count(void);
 void timer_sleep(uint32_t duration_ms, bool (*is_busy)(void));
 
 void power_init(void);
+bool power_can_sleep_deep(void);
 /* Called with interrupts masked, until one is pending. */
 void power_sleep_light(void);
+void power_sleep_deep(void);
 void fault_handler(void);
 /* Tells the AP which exception it was and where, from the registers that
  * the core stacked for it. */

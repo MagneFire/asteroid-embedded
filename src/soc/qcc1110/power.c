@@ -5,6 +5,7 @@
 #define CLK_HOLD      0xa002000cu
 #define CLK_SETUP     0xa0020018u
 #define REG_SETUP     0xa0040018u
+#define DOMAIN_SLEEP  0xa0010038u
 #define DOMAIN_STATUS 0xa001003cu
 #define FUSE_GATE     0xa0020028u
 #define FUSE_CLK      0xa00200e8u
@@ -20,32 +21,39 @@
 #define REG_B_CFG0    0xa004045cu
 #define REG_B_CFG1    0xa0040464u
 
-#define OSC_SLOW        BIT(1)
-#define SOURCE_SWITCH   BIT(12)
-#define HOLD_CLEAR      0x38u
-#define REQUEST_OFF     2u
-#define REQUEST_START   4u
-#define REQUEST_RESUME  8u
-#define DOMAIN_OFF      1u
-#define DOMAIN_ACTIVE   9u
-#define DOMAIN_RETAINED 10u
-#define FUSE_POWER_DOWN BIT(20)
-#define FUSE_WAIT_US    150
-#define REG_ACTIVE      90
-#define REG_SLEEP       0x34
-#define REG_SLEEP_LOW   0x2c
-#define SPINS_MAX       100000
+#define OSC_SLOW         BIT(1)
+#define SOURCE_MASK      0x300u
+#define SOURCE_SLEEP     0x101fu
+#define SOURCE_SWITCH    BIT(12)
+#define HOLD_SLEEP       7u
+#define HOLD_CLEAR       0x38u
+#define DOMAIN_SLEEP_ALL 8u
+#define REQUEST_OFF      2u
+#define REQUEST_START    4u
+#define REQUEST_RESUME   8u
+#define DOMAIN_OFF       1u
+#define DOMAIN_ACTIVE    9u
+#define DOMAIN_RETAINED  10u
+#define FUSE_POWER_DOWN  BIT(20)
+#define FUSE_WAIT_US     150
+#define REG_ACTIVE       90
+#define REG_SLEEP        0x34
+#define REG_SLEEP_LOW    0x2c
+#define SPINS_MAX        100000
+#define PERIPHERALS      (GATE_MASTERS | GATE_SLAVES | GATE_TIMERS)
 
 struct power_domain {
 	uint32_t request;
 	unsigned shift;
 };
 
+static const struct power_domain main_domain = { 0xa0010028u, 0 };
 static const struct power_domain unused_domains[] = {
 	{ 0xa0010034u, 12 },
 	{ 0xa001002cu, 4 },
 	{ 0xa0010030u, 8 },
 };
+static bool ready, failed;
 
 static unsigned read_domain(const struct power_domain *domain)
 {
@@ -71,6 +79,14 @@ static void stop_domain(const struct power_domain *domain)
 		(void)start_domain(domain);
 	if (read_domain(domain) == DOMAIN_ACTIVE)
 		writel(REQUEST_OFF, domain->request);
+}
+
+static bool are_unused_off(void)
+{
+	for (unsigned i = 0; i < ARRAY_SIZE(unused_domains); i++)
+		if (read_domain(&unused_domains[i]) != DOMAIN_OFF)
+			return false;
+	return true;
 }
 
 static int decode_trim(uint32_t fuse)
@@ -118,6 +134,12 @@ void power_init(void)
 	set_regulators();
 	for (unsigned i = 0; i < ARRAY_SIZE(unused_domains); i++)
 		stop_domain(&unused_domains[i]);
+	ready = true;
+}
+
+bool power_can_sleep_deep(void)
+{
+	return ready && !failed;
 }
 
 void power_sleep_light(void)
@@ -126,4 +148,49 @@ void power_sleep_light(void)
 	dsb();
 	wfi();
 	isb();
+}
+
+static void wait_deep(void)
+{
+	dsb();
+	wfi();
+#ifdef __arm__
+	/* Wait a few cycles before the clock can change. */
+	__asm__ volatile("nop\n\tnop\n\tnop\n\tnop\n\tnop\n\tnop\n\tnop\n\tnop");
+#endif
+	isb();
+}
+
+static void wait_deep_on_sleep_clock(void)
+{
+	uint32_t source = readl(CLK_SOURCE), hold = readl(CLK_HOLD);
+	if (source & SOURCE_MASK) {
+		wait_deep();
+		return;
+	}
+	writel(SOURCE_SLEEP, CLK_SOURCE);
+	writel(hold | HOLD_SLEEP, CLK_HOLD);
+	wait_deep();
+	writel(source, CLK_SOURCE);
+	writel(hold, CLK_HOLD);
+}
+
+void power_sleep_deep(void)
+{
+	spi_suspend();
+	i2c_suspend();
+	uint32_t gates = readl(CLK_GATES);
+	writel(gates & ~PERIPHERALS, CLK_GATES);
+	stop_domain(&main_domain);
+	writel(readl(SCB_SCR) | SLEEPDEEP, SCB_SCR);
+	if (are_unused_off()) {
+		writel(DOMAIN_SLEEP_ALL, DOMAIN_SLEEP);
+		wait_deep_on_sleep_clock();
+	} else {
+		wait_deep();
+	}
+	/* An access to the peripherals faults until their domain is back. */
+	if (!start_domain(&main_domain))
+		failed = true;
+	writel(gates, CLK_GATES);
 }
