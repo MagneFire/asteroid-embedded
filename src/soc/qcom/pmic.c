@@ -986,10 +986,11 @@ static void eoc_check(uint8_t chg, uint8_t bat)
 		eoc_active = false;
 		return;
 	}
-	int32_t current_ma = pmic_measure_battery_ua() / 1000,
-		voltage_mv = (int32_t)pmic_measure_battery_mv();
-	if (!voltage_mv || spmi_read(SMBB_BUCK + SMBB_RT_STS, &buck, 1))
+	int32_t battery_ua, voltage_mv = (int32_t)pmic_measure_battery_mv();
+	if (!voltage_mv || pmic_measure_battery_ua(&battery_ua) ||
+	    spmi_read(SMBB_BUCK + SMBB_RT_STS, &buck, 1))
 		return;
+	int32_t current_ma = battery_ua / 1000;
 	if (!(chg & CHGR_RT_VBAT_DET_LOW) &&
 	    voltage_mv < VDDMAX_MV - RESUME_DELTA_MV - VBATDET_ERR_MV) {
 		if (++vbat_low_count >= EOC_COUNT)
@@ -1196,15 +1197,15 @@ int pmic_measure_iadc_gain(void)
 	return gain < 0 || off < 0 || gain <= off ? 0 : gain - off;
 }
 
-/* Positive while the battery discharges. */
-int32_t pmic_measure_battery_ua(void)
+int pmic_measure_battery_ua(int32_t *battery_ua)
 {
 	int gain = iadc_raw(IADC_CH_GAIN), off = iadc_raw(IADC_CH_EXT_OFFSET),
 	    raw = iadc_raw(IADC_CH_EXT_RSENSE);
 	if (gain < 0 || off < 0 || raw < 0 || gain == off)
-		return 0;
+		return -EIO;
 	int64_t uv = (int64_t)(int16_t)(raw - off) * IADC_GAIN_UV / (int16_t)(gain - off);
-	return -(int32_t)(uv * 1000000 / RSENSE_UOHM);
+	*battery_ua = -(int32_t)(uv * 1000000 / RSENSE_UOHM);
+	return 0;
 }
 
 /* Shadow coulomb counter of the battery monitor: a 36-bit signed sum of
@@ -1217,28 +1218,37 @@ int32_t pmic_measure_battery_ua(void)
 #define BMS_SW_CC_DATA0    0x0040a8
 #define BMS_HOLD_OREG_DATA BIT(0)
 
-static int64_t cc_raw(void)
+static int cc_raw(int64_t *cc_count)
 {
-	uint8_t d[5];
+	uint8_t data[5];
 	pmic_write(BMS_CC_DATA_CTL, BMS_HOLD_OREG_DATA);
 	delay_us(100);
-	spmi_read(BMS_SW_CC_DATA0, d, 5);
+	int ret = spmi_read(BMS_SW_CC_DATA0, data, 5);
 	pmic_write(BMS_CC_DATA_CTL, 0);
-	uint64_t v = d[0] | (uint64_t)d[1] << 8 | (uint64_t)d[2] << 16 | (uint64_t)d[3] << 24 |
-		     (uint64_t)(d[4] & 0xf) << 32;
-	return (int64_t)(v << 28) >> 28;
+	if (ret)
+		return ret;
+	uint64_t count = data[0] | (uint64_t)data[1] << 8 | (uint64_t)data[2] << 16 |
+			 (uint64_t)data[3] << 24 | (uint64_t)(data[4] & 0xf) << 32;
+	*cc_count = (int64_t)(count << 28) >> 28;
+	return 0;
 }
 
-/* Average since the previous call, positive while the battery discharges. */
+/* Average since the previous call, positive while the battery discharges.
+ * With the counter unread the previous average again, and the next one
+ * covers the time since. */
 int32_t pmic_take_battery_avg_ua(void)
 {
 	static int64_t last;
 	static uint32_t last_t;
-	int64_t cc = cc_raw();
+	static int32_t avg_ua;
+	int64_t cc_count;
+	if (cc_raw(&cc_count))
+		return avg_ua;
 	uint32_t now = time_ms(), ms = now - last_t;
-	int64_t uas = (cc - last) * 542535 * 56 / 32764 * 10 / RSENSE_UOHM;
+	int64_t uas = (cc_count - last) * 542535 * 56 / 32764 * 10 / RSENSE_UOHM;
 	bool first = !last_t;
-	last = cc;
+	last = cc_count;
 	last_t = now;
-	return first || !ms ? 0 : (int32_t)(uas * 1000 / ms);
+	avg_ua = first || !ms ? 0 : (int32_t)(uas * 1000 / ms);
+	return avg_ua;
 }

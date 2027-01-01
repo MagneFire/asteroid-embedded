@@ -257,7 +257,8 @@ enum {
 };
 
 int pmic_read_battery_status(void);
-int32_t pmic_measure_battery_ua(void);
+/* Positive while the battery discharges; 0 or a negative errno. */
+int pmic_measure_battery_ua(int32_t *battery_ua) __attribute__((warn_unused_result));
 int32_t pmic_take_battery_avg_ua(void) __attribute__((warn_unused_result));
 void pmic_iadc_trim(void);
 void pm660_gauge_command(const char *args, say_fn say);

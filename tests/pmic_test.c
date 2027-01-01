@@ -27,7 +27,7 @@ const struct qcom_chip chip_8026;
 static uint8_t regs[0x20000];
 static uint32_t now_ms = 1000, fail_addr, fail_write_addr, tick_ms;
 static unsigned fail_after, unlimited_charging;
-static int fail_vadc_channel = -1, kv_sets;
+static int fail_vadc_channel = -1, fail_iadc_channel = -1, kv_sets;
 static int vadc_codes[16], iadc_codes[8];
 static struct emmc_info card = { .ready = true };
 
@@ -57,6 +57,7 @@ int spmi_read(uint32_t addr, uint8_t *buf, unsigned len)
 {
 	bool failed = addr == fail_addr && !(fail_after && fail_after--);
 	failed |= addr == VADC_DATA && regs[VADC_CHAN_SEL] == fail_vadc_channel;
+	failed |= addr == IADC_DATA && regs[IADC_CH_SEL] == fail_iadc_channel;
 	for (unsigned i = 0; i < len; i++)
 		buf[i] = failed ? 0x5b : regs[addr + i];
 	return failed ? -EIO : 0;
@@ -227,6 +228,48 @@ static void test_rtc_second_boundary(void)
 	tick_ms = 0;
 }
 
+static void test_current(void)
+{
+	int32_t battery_ua = 1234;
+	iadc_codes[IADC_CH_GAIN] = 30000;
+	iadc_codes[IADC_CH_EXT_OFFSET] = 25000;
+	iadc_codes[IADC_CH_EXT_RSENSE] = 24900;
+	CHECK(!pmic_measure_battery_ua(&battery_ua) && battery_ua == 35700);
+	static const int channels[] = { IADC_CH_GAIN, IADC_CH_EXT_OFFSET, IADC_CH_EXT_RSENSE };
+	for (unsigned i = 0; i < ARRAY_SIZE(channels); i++) {
+		fail_iadc_channel = channels[i];
+		battery_ua = 1234;
+		CHECK(pmic_measure_battery_ua(&battery_ua) == -EIO && battery_ua == 1234);
+	}
+	fail_iadc_channel = -1;
+}
+
+static void test_average(void)
+{
+	int64_t counted = 1234;
+	fail_addr = BMS_SW_CC_DATA0;
+	CHECK(cc_raw(&counted) == -EIO && counted == 1234 && !regs[BMS_CC_DATA_CTL]);
+	CHECK(pmic_take_battery_avg_ua() == 0);
+	fail_addr = 0;
+	CHECK(pmic_take_battery_avg_ua() == 0);
+
+	now_ms += 10000;
+	regs[BMS_SW_CC_DATA0 + 1] = 0x40;
+	int32_t average = pmic_take_battery_avg_ua();
+	CHECK(average > 0);
+	now_ms += 10000;
+	regs[BMS_SW_CC_DATA0 + 1] = 0x80;
+	fail_addr = BMS_SW_CC_DATA0;
+	CHECK(pmic_take_battery_avg_ua() == average);
+	now_ms += 10000;
+	regs[BMS_SW_CC_DATA0 + 1] = 0xc0;
+	fail_addr = 0;
+	int32_t after = pmic_take_battery_avg_ua();
+	CHECK(after >= average - 1 && after <= average + 1);
+	memset(regs + BMS_SW_CC_DATA0, 0xff, 5);
+	CHECK(!cc_raw(&counted) && counted == -1);
+}
+
 static void set_battery_mv(int voltage_mv)
 {
 	model = PMIC_PM8226;
@@ -257,7 +300,7 @@ static void reset_charger(void)
 {
 	memset(regs, 0, sizeof regs);
 	fail_addr = fail_write_addr = fail_after = 0;
-	fail_vadc_channel = -1;
+	fail_vadc_channel = fail_iadc_channel = -1;
 	inhibited = limits_set = paths_set = usb_set = charge_set = charge_wanted = false;
 	usb_present = fast_on = chg_done = chg_failed = resuming = eoc_active = false;
 	arb_wait = done_wait = have_trim_center = false;
@@ -348,6 +391,10 @@ static void test_end_of_charge(void)
 	charger_poll_times(2 * EOC_COUNT);
 	CHECK(vddmax_delta_mv == delta_before && eoc_active && !eoc_count && !chg_done);
 	fail_vadc_channel = -1;
+	fail_iadc_channel = IADC_CH_GAIN;
+	charger_poll_times(2 * EOC_COUNT);
+	CHECK(eoc_active && !eoc_count && !chg_done);
+	fail_iadc_channel = -1;
 	fail_addr = SMBB_BUCK + SMBB_RT_STS;
 	charger_poll_times(2 * EOC_COUNT);
 	CHECK(eoc_active && !eoc_count && !chg_done);
@@ -656,6 +703,8 @@ int main(void)
 {
 	test_rtc();
 	test_rtc_second_boundary();
+	test_current();
+	test_average();
 	test_charger_trim();
 	test_trim_after_failures();
 	test_cable_status();

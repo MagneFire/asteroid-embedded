@@ -470,10 +470,13 @@ static int read_raw(int *ocv_raw, int64_t *cc_count)
 static int estimate_ocv_uv(int *ocv_uv)
 {
 	int voltage_uv = vbat_uv();
+	int32_t current_ua;
 	if (voltage_uv < 0)
 		return voltage_uv;
-	*ocv_uv = voltage_uv + pmic_measure_battery_ua() * get_rbatt(50, temp) / 1000;
-	return 0;
+	int ret = pmic_measure_battery_ua(&current_ua);
+	if (!ret)
+		*ocv_uv = voltage_uv + current_ua * get_rbatt(50, temp) / 1000;
+	return ret;
 }
 
 /* Picks up a new open circuit voltage from the monitor, or makes one up:
@@ -676,12 +679,15 @@ static int charging_adjustments(const struct params *p, int soc, int vbat, int i
  * only reported once that voltage is near the cutoff. */
 static int adjust_soc(struct params *p, int soc)
 {
-	int vbat = vbat_uv(), ibat = pmic_measure_battery_ua();
+	int vbat = vbat_uv();
+	int32_t ibat;
 	if (vbat < 0) {
 		if (status == BAT_CHARGING && soc_at_cv != NONE)
 			soc = prev_chg_soc;
 		goto out;
 	}
+	if (pmic_measure_battery_ua(&ibat))
+		ibat = p->iavg_ua;
 	low_voltage = vbat <= LOW_VOLTAGE_UV;
 	int ocv_est = vbat + ibat * p->rbatt_mohm / 1000;
 	int pc_est = calculate_pc(ocv_est, temp);
@@ -1121,6 +1127,15 @@ static void pmic_battery_poll(void)
 	bms_poll();
 }
 
+static int32_t pmic_battery_ua(void)
+{
+	static int32_t current_ua;
+	int32_t measured_ua;
+	if (!pmic_measure_battery_ua(&measured_ua))
+		current_ua = measured_ua;
+	return current_ua;
+}
+
 const struct battery_driver battery_pmic = {
 	.init = pmic_battery_init,
 	.poll = pmic_battery_poll,
@@ -1130,7 +1145,7 @@ const struct battery_driver battery_pmic = {
 	.cable_irq_init = vbus_irq_init,
 	.take_cable_irq = vbus_take_irq,
 	.read_mv = pmic_measure_battery_mv,
-	.read_ua = pmic_measure_battery_ua,
+	.read_ua = pmic_battery_ua,
 	.take_avg_ua = pmic_take_battery_avg_ua,
 	.read_status = pmic_read_charger_status,
 };

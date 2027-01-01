@@ -33,7 +33,7 @@ const struct board *board = &test_board;
 
 static uint8_t regs[0x10000];
 static uint32_t now_sec, fail_addr, charger_soc;
-static bool animating, fail_vadc, cable, charging, bias_missing;
+static bool animating, fail_vadc, cable, charging, current_fails, bias_missing;
 static int battery_uv, temp_code, fail_channel;
 static int32_t current_ua;
 static unsigned fail_after, counter_reads;
@@ -117,9 +117,12 @@ int pmic_measure_iadc_gain(void)
 	return 3291;
 }
 
-int32_t pmic_measure_battery_ua(void)
+int pmic_measure_battery_ua(int32_t *battery_ua)
 {
-	return current_ua;
+	if (current_fails)
+		return -EIO;
+	*battery_ua = current_ua;
+	return 0;
 }
 
 uint32_t pmic_measure_battery_mv(void)
@@ -218,7 +221,7 @@ static void reads_working(void)
 {
 	fail_addr = fail_after = 0;
 	fail_channel = -1;
-	fail_vadc = bias_missing = false;
+	fail_vadc = current_fails = bias_missing = false;
 }
 
 /* The gauge as it was before its init, with a stored value of soc. */
@@ -342,6 +345,18 @@ static void test_failed_voltage_while_charging(void)
 	CHECK(adjust_soc(&params, 90) == 95);
 }
 
+static void test_failed_current(void)
+{
+	reset_gauge(50, 3800000);
+	battery_pmic.init();
+	current_ua = 30000;
+	CHECK(battery_pmic.read_ua() == 30000);
+	current_fails = true;
+	CHECK(battery_pmic.read_ua() == 30000);
+	poll_for(60);
+	CHECK(last_soc >= 49 && last_soc <= 50);
+}
+
 static void test_failed_monitor_reads(void)
 {
 	reset_gauge(50, 3800000);
@@ -429,6 +444,10 @@ static void test_failed_warm_start(void)
 	regs[PON_WARM_RESET1] = 1;
 	fail_channel = CHAN_VBAT_SNS;
 	battery_pmic.init();
+	CHECK(!started && prev_ocv_raw < 0);
+	reads_working();
+	current_fails = true;
+	poll_for(1);
 	CHECK(!started && prev_ocv_raw < 0);
 	reads_working();
 	poll_for(1);
@@ -552,6 +571,7 @@ int main(void)
 	test_failures_between_low_voltages();
 	test_failed_voltage_on_cable();
 	test_failed_voltage_while_charging();
+	test_failed_current();
 	test_failed_monitor_reads();
 	test_retry_during_animation();
 	test_failed_start();
