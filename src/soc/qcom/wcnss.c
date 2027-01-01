@@ -1555,6 +1555,14 @@ void wcnss_bt_stop(void)
 	bt_close();
 }
 
+bool wcnss_stop(void)
+{
+	bt_wanted = false;
+	if (core != CORE_OFF)
+		stop();
+	return core == CORE_OFF && !scm_is_pas_stuck();
+}
+
 bool wcnss_bt_is_running(void)
 {
 	return (start_step != START_OFF && bt_wanted) || bt_cmd.send != NULL;

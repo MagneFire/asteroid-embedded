@@ -329,6 +329,9 @@ bool scm_is_pas_stuck(void);
 void wcnss_command(const char *args, say_fn say);
 int wcnss_bt_start(void) __attribute__((warn_unused_result));
 void wcnss_bt_stop(void);
+/* The core too, which wcnss_bt_stop keeps running for the next start.
+ * False if it may still be running. */
+bool wcnss_stop(void) __attribute__((warn_unused_result));
 bool wcnss_bt_is_running(void);
 /* Running, or a start without Bluetooth still finishing. */
 bool wcnss_bt_is_busy(void);
