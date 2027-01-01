@@ -252,6 +252,7 @@ host_test(s2mps14 SOC exynos3250 SOURCES src/soc/exynos3250/s2mps14_rtc.c src/so
 host_test(ssp SOC exynos3250 SOURCES src/sensors/ssp_proto.c)
 host_test(hub_ssp SOC exynos3250 BUILTINS SOURCES src/sensors/ssp_proto.c src/sensors/pedometer.c src/sensors/raise.c src/off_wrist.c)
 host_test(max17048 SOURCES src/soc/max17048.c)
+host_test(pmic BUILTINS)
 host_test(battery_pm660 BUILTINS SOURCES src/board/beluga.c src/board/hoki.c src/soc/qcom/pm660_charge.c src/soc/charge_policy.c src/lib/fmt.c)
 host_test(swd BUILTINS NO_HOST_H SOURCES src/lib/swd.c src/lib/crc32.c)
 host_test(swd_box BUILTINS NO_HOST_H SOURCES src/lib/swd_box.c src/lib/swd.c)

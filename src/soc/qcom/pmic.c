@@ -414,46 +414,77 @@ static void rtc_offset_load(void)
 		rtc_offset = v;
 }
 
-static uint32_t rtc_counter(void)
+/* The last counter value and when it was read, to go on from while the
+ * counter cannot be read. */
+static uint32_t counter_last, counter_read_sec;
+static bool counter_known;
+
+static void counter_keep(uint32_t counter)
 {
-	uint8_t b[4];
-	spmi_read(RTC_READ, b, 4);
-	uint32_t s = b[0] | b[1] << 8 | b[2] << 16 | (uint32_t)b[3] << 24;
-	if (b[0] == 0) {
-		uint8_t c[4];
-		spmi_read(RTC_READ, c, 4);
-		if (c[0] != 0)
-			s = c[0] | c[1] << 8 | c[2] << 16 | (uint32_t)c[3] << 24;
+	counter_last = counter;
+	counter_read_sec = time_s();
+	counter_known = true;
+}
+
+static int rtc_counter(uint32_t *counter)
+{
+	uint8_t data[4];
+	int ret = spmi_read(RTC_READ, data, sizeof data);
+	/* The low byte may have wrapped between the bytes. */
+	if (!ret && data[0] == 0)
+		ret = spmi_read(RTC_READ, data, sizeof data);
+	if (!ret) {
+		*counter = data[0] | data[1] << 8 | data[2] << 16 | (uint32_t)data[3] << 24;
+		counter_keep(*counter);
+		return 0;
 	}
-	return s;
+	if (!counter_known)
+		return ret;
+	*counter = counter_last + (time_s() - counter_read_sec);
+	return 0;
 }
 
 uint32_t rtc_read(void)
 {
+	uint32_t counter;
 	rtc_offset_load();
-	return rtc_counter() + (uint32_t)rtc_offset;
+	return rtc_counter(&counter) ? 0 : counter + (uint32_t)rtc_offset;
 }
 
 bool rtc_is_valid(void)
 {
-	return true;
+	uint32_t counter;
+	return counter_known || !rtc_counter(&counter);
 }
 
 void rtc_write(uint32_t secs)
 {
 	if (chip->rtc_read_only) {
+		uint32_t counter;
+		int ret = rtc_counter(&counter);
+		if (ret) {
+			log_printf("rtc: not set (%d)\n", ret);
+			return;
+		}
 		rtc_offset_load();
-		rtc_offset = (int32_t)(secs - rtc_counter());
+		rtc_offset = (int32_t)(secs - counter);
 		if (kv_set(KEY_RTC_OFFSET, &rtc_offset, sizeof rtc_offset))
 			log_printf("rtc: offset %ld not stored\n", rtc_offset);
 		return;
 	}
-	uint8_t ctrl = pmic_read(RTC_CTRL);
+	uint8_t ctrl;
 	uint8_t b[4] = { (uint8_t)secs, (uint8_t)(secs >> 8), (uint8_t)(secs >> 16),
 			 (uint8_t)(secs >> 24) };
-	pmic_write(RTC_CTRL, ctrl & ~RTC_ENABLE);
-	spmi_write(RTC_WRITE, b, 4);
-	pmic_write(RTC_CTRL, ctrl | RTC_ENABLE);
+	int ret = spmi_read(RTC_CTRL, &ctrl, 1);
+	if (!ret) {
+		pmic_write(RTC_CTRL, ctrl & ~RTC_ENABLE);
+		ret = spmi_write(RTC_WRITE, b, 4);
+		pmic_write(RTC_CTRL, ctrl | RTC_ENABLE);
+	}
+	if (ret)
+		log_printf("rtc: not set (%d)\n", ret);
+	else
+		counter_keep(secs);
 }
 
 /* Voltage ADC: VBAT_SNS is the pack voltage divided by three; the
