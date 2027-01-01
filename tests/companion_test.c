@@ -156,8 +156,7 @@ static void ap_parse(const uint8_t *p, unsigned n, struct ap_reply *r)
 	}
 }
 
-#define STORE_WAIT_MS  13000
-#define ESCAPE_TEST_MS 6000
+#define STORE_WAIT_MS 13000
 
 enum {
 	UP_INT = 29,
@@ -178,7 +177,7 @@ const struct board *board = &test_board;
 
 static uint32_t now_ms, extra_us, reset_bits, rtc_writes, rtc_last, kv_sets, wakes, chips_offs;
 static unsigned levels[PINS];
-static bool irq_on[PINS], outputs[PINS], display_lent, touch_lent, power_lent, key_down, hub_down;
+static bool irq_on[PINS], outputs[PINS], display_lent, touch_lent, power_lent, hub_down;
 static unsigned i2c_fails;
 static void (*irq_fn[PINS])(unsigned);
 static void (*ios_fn)(uint32_t);
@@ -463,11 +462,6 @@ void iom_stop(unsigned bus)
 void power_wake(const char *cause)
 {
 	wakes++;
-}
-
-bool power_key_is_down(void)
-{
-	return key_down;
 }
 
 static bool ap_off_ui;
@@ -961,7 +955,7 @@ static void lk_ask(void);
 static void lk_done(void);
 
 /* After a 374: nothing taken back, no wake, no Bluetooth and the
- * sensors off, also with the power key held. */
+ * sensors off. */
 static void powered_off(unsigned lends, unsigned woken)
 {
 	run_ms(3000);
@@ -973,10 +967,6 @@ static void powered_off(unsigned lends, unsigned woken)
 	lk_done();
 	run_ms(LINK_DN_SETTLE_MS);
 	CHECK(!levels[DN_ACK] && !levels[UP_INT] && status_has("boot loader answered 0 times"));
-	key_down = true;
-	run_ms(ESCAPE_TEST_MS);
-	key_down = false;
-	wait_ms(1);
 	CHECK(display_lent && wakes == woken && status_has("power off mode") &&
 	      status_has("nobody has the panel"));
 }
@@ -1281,23 +1271,6 @@ static void companion_scenario(void)
 	run_ms(STORE_WAIT_MS);
 	CHECK(kv_mode == PROTO_MODE_NORMAL);
 
-	/* The power key held for 5 s takes the panel back from an AP that
-	 * does not answer, and power off is stored at once. */
-	mode_message(373, NULL, 0, &a);
-	CHECK(display_lent);
-	unsigned sets = kv_sets;
-	key_down = true;
-	wait_ms(10);
-	CHECK(companion_get_next_ms() <= 5000);
-	wait_ms(4999);
-	CHECK(display_lent);
-	wait_ms(1);
-	CHECK(!display_lent && wakes == 2 && kv_sets == sets + 1 &&
-	      kv_mode == PROTO_MODE_POWER_OFF && !bt_lent);
-	/* On its own the watch keeps its Reboot. */
-	CHECK(!ap_off_ui);
-	key_down = false;
-
 	/* A 374 whose 377 the AP never reads, as it is on its way down:
 	 * power off all the same. */
 	mode_message(373, NULL, 0, &a);
@@ -1306,7 +1279,7 @@ static void companion_scenario(void)
 	ap_write(1, 374, m374, sizeof m374);
 	companion_pass();
 	CHECK(levels[UP_INT] && display_lent);
-	powered_off(lends, 2);
+	powered_off(lends, 1);
 	run_ms(2 * LINK_TX_MS + 150);
 	CHECK(!levels[UP_INT]);
 	run_ms(STORE_WAIT_MS);

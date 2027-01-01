@@ -50,9 +50,6 @@
 #define STORE_QUIET_MS 3000
 /* From a 373 until the AP's 384 at the latest. */
 #define BURST_MS 10000
-/* The power key held this long while the AP has the panel takes it
- * back, for an AP that is not there to give it back. */
-#define ESCAPE_MS 5000
 /* The boot loader resets the MCU about 0.2 s after its ask. */
 #define LK_RESET_MS 1000
 /* The vendor's times for holding the lower key with the AP off. */
@@ -74,13 +71,13 @@ static bool ready, boot_lent, pin_reset, chips_on, ap_has_panel, want_ap, switch
 /* Powered off by the AP: nobody has the panel and the watch stays dark
  * until the AP comes back. */
 static bool off;
-static bool replying, reporting, burst, key_held, lk_wait, ap_off_shown;
+static bool replying, reporting, burst, lk_wait, ap_off_shown;
 static unsigned mode = PROTO_MODE_POWER_OFF, last_mode = PROTO_MODE_POWER_OFF, reboot_reason;
 /* The mode a 377 queued or under way makes take effect once the AP has
  * it, or -1. */
 static int reply_to = -1, sending_to = -1;
 static int32_t zone_min;
-static uint32_t take_t, burst_t, key_held_t, lk_t;
+static uint32_t take_t, burst_t, lk_t;
 /* hold_t is the press while the key is held, the release after that. */
 static bool hold_watched, holding, hold_boot, hold_told, hold_after, hold_refused;
 static uint32_t hold_t;
@@ -132,7 +129,7 @@ static void keep_mode(void)
 
 static struct {
 	uint32_t messages, work_modes, battery, boot, other, sensors, batch, unknown, bad,
-		replies_lost, replies_failed, escapes, lk_lends;
+		replies_lost, replies_failed, lk_lends;
 } count;
 
 static const char *const mode_names[] = { "normal", "wristband", "power off" };
@@ -444,29 +441,6 @@ static void switch_panel(uint32_t now)
 		   want_ap ? "AP" : "watch");
 }
 
-/* Power off is what a watch that never heard from the AP starts in, so
- * the next reset starts on its own too. Written at once: the release
- * of a key held this long reboots. */
-static void escape(uint32_t now)
-{
-	count.escapes++;
-	key_held = false;
-	log_printf("companion: power key held, the watch takes the panel back\n");
-	if (mode != PROTO_MODE_POWER_OFF) {
-		last_mode = mode;
-		mode = PROTO_MODE_POWER_OFF;
-		keep_mode();
-		uint8_t m = (uint8_t)mode;
-		kv_set(KV_MODE, &m, 1);
-		save_mode = false;
-	}
-	sns_reset();
-	want_ap = false;
-	switching = true;
-	take_t = now;
-	take_ms = 0;
-}
-
 /* The AP is booting: the panel goes now, the mode once it is clear that
  * no reset follows. */
 static void lk_asked(uint32_t now)
@@ -476,17 +450,6 @@ static void lk_asked(uint32_t now)
 	switching = !ap_has_panel;
 	lk_wait = true;
 	lk_t = now;
-}
-
-static void device_key_poll(uint32_t now)
-{
-	if (off || !ap_has_panel || switching || !power_key_is_down())
-		key_held = false;
-	else if (!key_held) {
-		key_held = true;
-		key_held_t = now;
-	} else if (now - key_held_t >= ESCAPE_MS)
-		escape(now);
 }
 
 static int hold_stage(uint32_t now)
@@ -678,7 +641,6 @@ void companion_pass(void)
 		reply_to = -1;
 		link_poll();
 	}
-	device_key_poll(now);
 	/* A report is queued after these, so that reports do not keep
 	 * them waiting. */
 	settle(now);
@@ -712,8 +674,6 @@ uint32_t companion_get_next_ms(void)
 		next = sooner(next, ms_left(take_t, take_ms, now));
 	if (save_mode || save_zone)
 		next = sooner(next, store_wait_ms(now));
-	if (key_held)
-		next = sooner(next, ms_left(key_held_t, ESCAPE_MS, now));
 	if (lk_wait)
 		next = sooner(next, ms_left(lk_t, LK_RESET_MS, now));
 	if (holding)
@@ -758,11 +718,11 @@ void companion_status(say_fn say)
 			   "the watch",
 	    boot_lent ? " (kept at the start)" : "", (long)zone_min, reboot_reason);
 	say("companion: %lu messages: %lu work mode, %lu battery (%d %%), %lu boot, %lu other, %lu sensor, %lu batch, "
-	    "%lu unknown, %lu bad; %lu replies replaced, %lu not taken; %lu taken back with the key; %lu lent after "
+	    "%lu unknown, %lu bad; %lu replies replaced, %lu not taken; %lu lent after "
 	    "the boot loader without a reset\n",
 	    count.messages, count.work_modes, count.battery, battery, count.boot, count.other,
 	    count.sensors, count.batch, count.unknown, count.bad, count.replies_lost,
-	    count.replies_failed, count.escapes, count.lk_lends);
+	    count.replies_failed, count.lk_lends);
 	sns_status(say);
 	link_status(say);
 }
