@@ -199,7 +199,8 @@ component SettingRows inherits VerticalLayout {
 
 export component SettingsApp {
     // 0 the list, then 1 Display, 2 Nightstand, 3 Watchface, 4 Launcher, 5 Units, 6 Bluetooth,
-    // 7 About, 8 Time, 9 Date, 10 Power, 11 Profile, 12 Hands, 13 Quick Panel.
+    // 7 About, 8 Time, 9 Date, 10 Power, 11 Profile, 12 Hands, 13 Quick Panel,
+    // 14 Reboot.
     in-out property <int> page;
     property <int> back: Face.back-count;
     property <bool> hands-page: self.page == 12;
@@ -559,7 +560,7 @@ export component SettingsApp {
     }
 
     // PowerPage: Power Off and Reboot rows, each after a 3 s countdown that a tap cancels
-    // (RemorseTimer).
+    // (RemorseTimer). Reboot held opens the Reboot page.
     if root.page == 10: Page {
         VerticalLayout {
             y: 20 * Theme.unit;
@@ -576,8 +577,12 @@ export component SettingsApp {
             ListItem {
                 icon: "ios-sync";
                 title: "Reboot";
+                holdable: true;
                 clicked => {
                     remorse.start(self.title, Codes.ui-reboot);
+                }
+                held => {
+                    root.page = 14;
                 }
             }
 
@@ -596,6 +601,38 @@ export component SettingsApp {
         }
 
         remorse := Remorse {
+            y: -Theme.extra-height / 2;
+            height: 100 * Theme.unit + Theme.extra-height;
+        }
+    }
+
+    if root.page == 14: Page {
+        VerticalLayout {
+            y: 20 * Theme.unit;
+            height: self.preferred-height;
+
+            ListItem {
+                icon: "ios-construct-outline";
+                title: "Bootloader";
+                clicked => {
+                    target-remorse.start(self.title, Codes.ui-bootloader);
+                }
+            }
+
+            ListItem {
+                icon: "ios-medkit-outline";
+                title: "Recovery";
+                clicked => {
+                    target-remorse.start(self.title, Codes.ui-recovery);
+                }
+            }
+        }
+
+        PageHeader {
+            text: "Reboot";
+        }
+
+        target-remorse := Remorse {
             y: -Theme.extra-height / 2;
             height: 100 * Theme.unit + Theme.extra-height;
         }

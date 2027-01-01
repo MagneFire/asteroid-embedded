@@ -214,6 +214,10 @@ void action_setting_toggled(int s)
 			power_off_arm();
 		}
 		reboot();
+	} else if (s == UI_BOOTLOADER || s == UI_RECOVERY) {
+		log_printf("rebooting to %s\n", s == UI_BOOTLOADER ? "bootloader" : "recovery");
+		reboot_target = s == UI_BOOTLOADER ? REBOOT_BOOTLOADER : REBOOT_RECOVERY;
+		reboot();
 	} else if (s == UI_PAIR_REJECT || s == UI_PAIR_ACCEPT) {
 		bt_pairing_reply(s == UI_PAIR_ACCEPT);
 	} else if (s == UI_FORGET_PHONE) {

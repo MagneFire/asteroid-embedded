@@ -563,7 +563,10 @@ export component Marquee inherits Rectangle {
 export component ListItem {
     in property <string> icon;
     in property <string> title;
+    in property <bool> holdable;
     callback clicked();
+    callback held();
+    property <bool> was-held;
 
     width: 100 * Theme.unit;
     height: 21 * Theme.unit;
@@ -601,7 +604,23 @@ export component ListItem {
 
     touch := TouchArea {
         clicked => {
-            root.clicked();
+            if !root.was-held {
+                root.clicked();
+            }
+        }
+        pointer-event(e) => {
+            if e.kind == PointerEventKind.down {
+                root.was-held = false;
+            }
+        }
+    }
+
+    Timer {
+        interval: 800ms;
+        running: root.holdable && touch.pressed && !root.was-held;
+        triggered => {
+            root.was-held = true;
+            root.held();
         }
     }
 }

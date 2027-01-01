@@ -77,6 +77,7 @@ enum ui_action {
 	UI_PAIR_ACCEPT,
 	UI_TIMEPIECE,
 	UI_RESET_WATCH,
+	UI_BOOTLOADER,
 	UI_LAUNCHER_FIRST = 48,
 	/* Settings' hands page shown and left, and a hand turned a step. */
 	UI_HANDS_OPEN = 60,
@@ -85,6 +86,7 @@ enum ui_action {
 	UI_HANDS_MINUTE_CCW,
 	UI_HANDS_HOUR_CW,
 	UI_HANDS_HOUR_CCW,
+	UI_RECOVERY,
 	/* The quick panel's toggles (UI_QUICK_TOGGLES of them), each shown or hidden. */
 	UI_QUICK_FIRST = 70,
 };

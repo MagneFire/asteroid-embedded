@@ -438,6 +438,19 @@ static void reset_watch(void)
 	      !wipe_keeps_key("settings"));
 }
 
+static void reboot_to(int action, enum reboot_target target)
+{
+	reboot_ok = true;
+	volatile bool back = false;
+	if (!setjmp(rebooted))
+		action_setting_toggled(action);
+	else
+		back = true;
+	CHECK(back && reboot_target == target);
+	reboot_target = REBOOT_SYSTEM;
+	reboot_ok = false;
+}
+
 /* The radio is off while the AP has the panel and back a while after
  * the watch takes it, if the setting has it on. */
 static void lend(void)
@@ -651,6 +664,8 @@ static void hands_calibration(void)
 int main(void)
 {
 	reset_watch();
+	reboot_to(UI_BOOTLOADER, REBOOT_BOOTLOADER);
+	reboot_to(UI_RECOVERY, REBOOT_RECOVERY);
 	brightness();
 	cinema();
 	others();

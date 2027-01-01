@@ -57,7 +57,7 @@ host_test(parser BUILTINS
   SOURCES src/notify/notify.c src/weather/weather.c src/media/media.c src/lib/utf8.c src/storage/kv.c
           src/storage/ext4.c src/lib/crc32.c
   ARGS ${B}/small.ext4 ${B}/small.ext2)
-host_test(actions SOURCES src/actions.c src/civil.c OPTIONS -DSOC_RESET_WATCH)
+host_test(actions SOURCES src/actions.c src/civil.c src/reboot_target.c OPTIONS -DSOC_RESET_WATCH)
 host_test(settings SOURCES src/settings.c)
 host_test(power SOURCES src/power_policy.c)
 host_test(sensors SOURCES src/board/drivers.c src/input/stroke.c src/sensors/wants.c src/sensors/service.c)
