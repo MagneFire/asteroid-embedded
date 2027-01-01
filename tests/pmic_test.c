@@ -25,7 +25,7 @@ const struct qcom_chip *chip = &test_chip;
 const struct qcom_chip chip_8026;
 
 static uint8_t regs[0x20000];
-static uint32_t now_ms = 1000, fail_addr, tick_ms;
+static uint32_t now_ms = 1000, fail_addr, fail_write_addr, tick_ms;
 static unsigned fail_after;
 static int fail_vadc_channel = -1, kv_sets;
 static int vadc_codes[16], iadc_codes[8];
@@ -70,6 +70,8 @@ static void set16(uint32_t addr, int value)
 
 int spmi_write(uint32_t addr, const uint8_t *buf, unsigned len)
 {
+	if (addr == fail_write_addr)
+		return -EIO;
 	memcpy(regs + addr, buf, len);
 	if (addr == VADC_CONV_REQ) {
 		regs[VADC_STATUS] = 1;
@@ -252,7 +254,7 @@ static void set_cable(bool present)
 static void reset_charger(void)
 {
 	memset(regs, 0, sizeof regs);
-	fail_addr = fail_after = 0;
+	fail_addr = fail_write_addr = fail_after = 0;
 	fail_vadc_channel = -1;
 	inhibited = false;
 	usb_present = fast_on = chg_done = chg_failed = resuming = eoc_active = false;
@@ -326,6 +328,43 @@ static void test_end_of_charge(void)
 	CHECK(chg_done && !(regs[CHGR_CHG_CTRL] & CHG_EN));
 }
 
+static void test_charge_enable(void)
+{
+	start_charging();
+	fail_addr = CHGR_CHG_CTRL;
+	pmic_charger_inhibit(true);
+	CHECK(!(regs[CHGR_CHG_CTRL] & CHG_EN));
+	pmic_charger_inhibit(false);
+	CHECK(!(regs[CHGR_CHG_CTRL] & CHG_EN));
+}
+
+static void test_register_update(void)
+{
+	reset_charger();
+	regs[USB_OVP_CTL] = 0xa4;
+	fail_addr = USB_OVP_CTL;
+	CHECK(smbb_update(USB_OVP_CTL, 0x03, 0x03) == -EIO);
+	CHECK(smbb_update_secure(USB_OVP_CTL, 0x03, 0x03) == -EIO);
+	CHECK(regs[USB_OVP_CTL] == 0xa4);
+	fail_addr = 0;
+	fail_write_addr = SMBB_USB + SMBB_SEC_ACCESS;
+	CHECK(smbb_update_secure(USB_OVP_CTL, 0x03, 0x03) == -EIO && regs[USB_OVP_CTL] == 0xa4);
+	fail_write_addr = USB_OVP_CTL;
+	CHECK(smbb_update(USB_OVP_CTL, 0x03, 0x03) == -EIO && regs[USB_OVP_CTL] == 0xa4);
+	fail_write_addr = 0;
+	CHECK(!smbb_update(USB_OVP_CTL, 0x03, 0x03) && regs[USB_OVP_CTL] == 0xa7);
+}
+
+static void test_full_mask_update(void)
+{
+	reset_charger();
+	fail_addr = CHGR_COMP_OVR1;
+	vbatdet_bypass(true);
+	CHECK(regs[CHGR_COMP_OVR1] == 1);
+	vbatdet_bypass(false);
+	CHECK(!regs[CHGR_COMP_OVR1]);
+}
+
 int main(void)
 {
 	test_rtc();
@@ -333,6 +372,9 @@ int main(void)
 	test_cable_status();
 	test_charger_status();
 	test_end_of_charge();
+	test_charge_enable();
+	test_register_update();
+	test_full_mask_update();
 	if (!failures)
 		printf("pmic: ok\n");
 	return failures ? 1 : 0;

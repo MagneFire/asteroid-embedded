@@ -625,23 +625,41 @@ static unsigned eoc_count, vbat_low_count;
 static uint32_t poll_t, eoc_t, arb_t, done_t;
 static bool arb_wait, done_wait;
 
-static void smbb_update(uint32_t addr, uint8_t mask, uint8_t val)
+static int smbb_merge(uint32_t addr, uint8_t mask, uint8_t *val)
 {
-	pmic_write(addr, (uint8_t)((pmic_read(addr) & ~mask) | (val & mask)));
+	uint8_t old;
+	if (mask == 0xff)
+		return 0;
+	int ret = spmi_read(addr, &old, 1);
+	if (!ret)
+		*val = (uint8_t)((old & ~mask) | (*val & mask));
+	return ret;
 }
 
-static void smbb_update_secure(uint32_t addr, uint8_t mask, uint8_t val)
+static int smbb_update(uint32_t addr, uint8_t mask, uint8_t val)
 {
-	uint8_t v = (uint8_t)((pmic_read(addr) & ~mask) | (val & mask));
-	pmic_write((addr & ~0xffu) + SMBB_SEC_ACCESS, SMBB_SEC_UNLOCK);
-	pmic_write(addr, v);
+	int ret = smbb_merge(addr, mask, &val);
+	return ret ? ret : spmi_write(addr, &val, 1);
+}
+
+static int smbb_update_secure(uint32_t addr, uint8_t mask, uint8_t val)
+{
+	static const uint8_t unlock = SMBB_SEC_UNLOCK;
+	int ret = smbb_merge(addr, mask, &val);
+	if (!ret)
+		ret = spmi_write((addr & ~0xffu) + SMBB_SEC_ACCESS, &unlock, 1);
+	return ret ? ret : spmi_write(addr, &val, 1);
 }
 
 static bool inhibited;
 
 static void charge_set_enabled(bool enabled)
 {
-	smbb_update(CHGR_CHG_CTRL, CHG_EN, enabled && !inhibited ? CHG_EN : 0);
+	uint8_t ctrl = enabled && !inhibited ? CHG_EN : 0;
+	int ret = smbb_merge(CHGR_CHG_CTRL, CHG_EN, &ctrl);
+	/* Charging still has to stop with the register unread. */
+	if (!ret || !ctrl)
+		spmi_write(CHGR_CHG_CTRL, &ctrl, 1);
 }
 
 /* Held off, the enable bit is written again each time, so a write that
