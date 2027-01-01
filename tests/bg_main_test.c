@@ -13,7 +13,7 @@ static uint32_t now, from_ap[512], from_ap_count, from_ap_at;
 static struct bg_decoder ap_decoder;
 static struct bg_frame events[32];
 static unsigned event_count;
-static bool undrained, no_room, bmi_ready;
+static bool undrained, no_room, bmi_ready, suspended, no_deep_sleep;
 static int32_t turned;
 static unsigned crown_inits, light_starts, updates, config_calls;
 static bool crown_asleep, light_on;
@@ -55,8 +55,26 @@ bool spis_is_drained(void)
 	return !undrained;
 }
 
+bool spis_is_suspended(void)
+{
+	return suspended;
+}
+
+void spis_step_suspend(uint32_t now_t)
+{
+}
+
+void spis_wake(void)
+{
+}
+
 void power_init(void)
 {
+}
+
+bool power_can_sleep_deep(void)
+{
+	return !no_deep_sleep;
 }
 
 void spis_init(void)
@@ -347,18 +365,44 @@ static void test_sleep(void)
 	CHECK(choose_sleep_ms() == SLEEP_AWAKE_MS);
 	updates = 0;
 	command(BG_SLEEP_HINT, 0, &(struct bg_sleep_hint){ .asleep = 1 }, 4);
-	CHECK(wants.asleep && updates == 1 && choose_sleep_ms() == SLEEP_ASLEEP_MS);
+	CHECK(wants.asleep && updates == 1);
+	/* Soon again to suspend the slave, and deep only after that. */
+	CHECK(choose_sleep_ms() == SLEEP_CLOSING_MS && choose_sleep_depth() == SLEEP_LIGHT);
+	suspended = true;
+	CHECK(choose_sleep_ms() == SLEEP_ASLEEP_MS && choose_sleep_depth() == SLEEP_DEEP);
 	strcpy(kept_log, "asleep\n");
 	send_log();
 	CHECK(!event_count && kept_log[0]);
 	command(BG_SET_SENSOR, 0, &(struct bg_set_sensor){ BG_SENSOR_STEPS, 1, 0 }, 4);
-	CHECK(choose_sleep_ms() == SLEEP_SAMPLES_MS);
+	CHECK(choose_sleep_ms() == SLEEP_SAMPLES_MS && choose_sleep_depth() == SLEEP_DEEP);
 	/* Soon again to let go of the line, unless the AP does not come. */
 	undrained = true;
 	sent_t = now;
 	CHECK(choose_sleep_ms() == SLEEP_LINE_MS);
 	now += LINE_FAST_MS;
 	CHECK(choose_sleep_ms() == SLEEP_SAMPLES_MS);
+	undrained = false;
+}
+
+static void test_sleep_depth(void)
+{
+	static const enum bg_sensor busy[] = { BG_SENSOR_MAG, BG_SENSOR_ACCEL, BG_SENSOR_LIGHT };
+
+	for (unsigned i = 0; i < ARRAY_SIZE(busy); i++) {
+		wants.enabled[busy[i]] = true;
+		CHECK(choose_sleep_depth() == SLEEP_LIGHT);
+		wants.enabled[busy[i]] = false;
+	}
+	CHECK(choose_sleep_depth() == SLEEP_DEEP);
+	light_measuring = true;
+	CHECK(choose_sleep_depth() == SLEEP_LIGHT);
+	light_measuring = false;
+	no_deep_sleep = true;
+	CHECK(choose_sleep_depth() == SLEEP_LIGHT);
+	no_deep_sleep = false;
+	suspended = false;
+	wants.asleep = false;
+	CHECK(choose_sleep_depth() == SLEEP_LIGHT && choose_sleep_ms() == SLEEP_AWAKE_MS);
 }
 
 int main(void)
@@ -371,6 +415,7 @@ int main(void)
 	test_raw();
 	test_config();
 	test_sleep();
+	test_sleep_depth();
 	printf("bg_main_test: %s\n", failures ? "FAILED" : "ok");
 	return failures != 0;
 }

@@ -15,6 +15,7 @@
 #define SLEEP_COMPASS_MS    10
 #define SLEEP_ASLEEP_MS     500
 #define SLEEP_LINE_MS       5
+#define SLEEP_CLOSING_MS    10
 #define SLEEP_LINE_LONG_MS  100
 /* The AP takes this long at most to answer the line unless it is stuck. */
 #define LINE_FAST_MS  500
@@ -276,6 +277,19 @@ static bool has_work(void)
 	return irq_get_count() != pass_irqs;
 }
 
+/* These all need the AP or the buses again soon. */
+static bool can_sleep_deep(void)
+{
+	return power_can_sleep_deep() && wants.asleep && !light_measuring &&
+	       !wants.enabled[BG_SENSOR_LIGHT] && !wants.enabled[BG_SENSOR_MAG] &&
+	       !wants.enabled[BG_SENSOR_ACCEL];
+}
+
+static enum sleep_depth choose_sleep_depth(void)
+{
+	return can_sleep_deep() && spis_is_suspended() ? SLEEP_DEEP : SLEEP_LIGHT;
+}
+
 static uint32_t choose_sleep_ms(void)
 {
 	uint32_t sleep_ms = wants.asleep ? SLEEP_ASLEEP_MS : SLEEP_AWAKE_MS;
@@ -284,7 +298,7 @@ static uint32_t choose_sleep_ms(void)
 	else if (wants.asleep && (wants.enabled[BG_SENSOR_STEPS] || wants.enabled[BG_SENSOR_TILT]))
 		sleep_ms = SLEEP_SAMPLES_MS;
 	if (spis_is_drained())
-		return sleep_ms;
+		return can_sleep_deep() && !spis_is_suspended() ? SLEEP_CLOSING_MS : sleep_ms;
 	uint32_t line_ms = time_ms() - sent_t < LINE_FAST_MS ? SLEEP_LINE_MS : SLEEP_LINE_LONG_MS;
 	return line_ms < sleep_ms ? line_ms : sleep_ms;
 }
@@ -312,6 +326,10 @@ int main(void)
 		motion_poll(now);
 		send_log();
 		spis_poll();
-		timer_sleep(choose_sleep_ms(), SLEEP_LIGHT, has_work);
+		if (can_sleep_deep())
+			spis_step_suspend(now);
+		else
+			spis_wake();
+		timer_sleep(choose_sleep_ms(), choose_sleep_depth(), has_work);
 	}
 }
