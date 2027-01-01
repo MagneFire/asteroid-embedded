@@ -12,6 +12,12 @@
 
 static struct board test_board = {
 	.rsense_uohm = 10000,
+	.chg = { .vdd_max_mv = 4350,
+		 .vdd_safe_mv = 4370,
+		 .vin_min_mv = 4300,
+		 .ibat_max_ma = 300,
+		 .ibat_safe_ma = 300,
+		 .iterm_ma = 50 },
 };
 const struct board *board = &test_board;
 static struct qcom_chip test_chip;
@@ -21,7 +27,8 @@ const struct qcom_chip chip_8026;
 static uint8_t regs[0x20000];
 static uint32_t now_ms = 1000, fail_addr, tick_ms;
 static unsigned fail_after;
-static int kv_sets;
+static int fail_vadc_channel = -1, kv_sets;
+static int vadc_codes[16], iadc_codes[8];
 static struct emmc_info card = { .ready = true };
 
 uint32_t time_ms(void)
@@ -49,14 +56,29 @@ void delay_us(uint32_t duration_us)
 int spmi_read(uint32_t addr, uint8_t *buf, unsigned len)
 {
 	bool failed = addr == fail_addr && !(fail_after && fail_after--);
+	failed |= addr == VADC_DATA && regs[VADC_CHAN_SEL] == fail_vadc_channel;
 	for (unsigned i = 0; i < len; i++)
 		buf[i] = failed ? 0x5b : regs[addr + i];
 	return failed ? -EIO : 0;
 }
 
+static void set16(uint32_t addr, int value)
+{
+	regs[addr] = (uint8_t)value;
+	regs[addr + 1] = (uint8_t)(value >> 8);
+}
+
 int spmi_write(uint32_t addr, const uint8_t *buf, unsigned len)
 {
 	memcpy(regs + addr, buf, len);
+	if (addr == VADC_CONV_REQ) {
+		regs[VADC_STATUS] = 1;
+		set16(VADC_DATA, vadc_codes[regs[VADC_CHAN_SEL] & 15]);
+	}
+	if (addr == IADC_CONV_REQ) {
+		regs[IADC_STATUS1] = 1;
+		set16(IADC_DATA, iadc_codes[regs[IADC_CH_SEL] & 7]);
+	}
 	return 0;
 }
 
@@ -201,10 +223,116 @@ static void test_rtc_second_boundary(void)
 	tick_ms = 0;
 }
 
+static void set_battery_mv(int voltage_mv)
+{
+	model = PMIC_PM8226;
+	vadc_codes[CHAN_REF_625MV] = 31000;
+	vadc_codes[CHAN_REF_1250MV] = 37250;
+	vadc_codes[CHAN_VBAT_SNS] = 31000 + (voltage_mv / 3 - 625) * 10;
+}
+
+static void charger_poll_after(uint32_t wait_ms)
+{
+	now_ms += wait_ms;
+	pmic_charger_poll(50);
+}
+
+static void charger_poll_times(unsigned count)
+{
+	while (count--)
+		charger_poll_after(EOC_PERIOD_MS);
+}
+
+static void set_cable(bool present)
+{
+	regs[SMBB_USB + SMBB_RT_STS] = present ? USB_RT_VALID : 0;
+}
+
+/* The charger before its setup, with a cable in and a full cell. */
+static void reset_charger(void)
+{
+	memset(regs, 0, sizeof regs);
+	fail_addr = fail_after = 0;
+	fail_vadc_channel = -1;
+	inhibited = false;
+	usb_present = fast_on = chg_done = chg_failed = resuming = eoc_active = false;
+	arb_wait = done_wait = false;
+	vddmax_mv = ibatmax_ma = 0;
+	eoc_count = vbat_low_count = 0;
+	set_battery_mv(4350);
+	iadc_codes[IADC_CH_GAIN] = 30000;
+	iadc_codes[IADC_CH_EXT_OFFSET] = 25000;
+	iadc_codes[IADC_CH_EXT_RSENSE] = 25010;
+	regs[SMBB_CHGR + SMBB_RT_STS] = CHGR_RT_FAST;
+	regs[SMBB_BAT_IF + SMBB_RT_STS] = BAT_IF_RT_FET_ON | BAT_IF_RT_TEMP_OK | BAT_IF_RT_PRESENT;
+	regs[SMBB_BUCK + SMBB_RT_STS] = BUCK_RT_VDD_LOOP;
+	regs[BUCK_CTRL_TRIM1] = 0x75;
+	set_cable(true);
+}
+
+static void start_charging(void)
+{
+	reset_charger();
+	pmic_charger_configure();
+	charger_poll_times(1);
+	CHECK(usb_present && fast_on && eoc_active && (regs[CHGR_CHG_CTRL] & CHG_EN));
+}
+
+static void test_cable_status(void)
+{
+	reset_charger();
+	set_cable(false);
+	CHECK(!vbus_is_present());
+	fail_addr = SMBB_USB + SMBB_RT_STS;
+	CHECK(!vbus_is_present());
+	fail_addr = 0;
+	set_cable(true);
+	CHECK(vbus_is_present());
+	fail_addr = SMBB_USB + SMBB_RT_STS;
+	CHECK(vbus_is_present());
+}
+
+static void test_charger_status(void)
+{
+	static const uint32_t states[] = { SMBB_CHGR + SMBB_RT_STS, SMBB_BAT_IF + SMBB_RT_STS,
+					   SMBB_USB + SMBB_RT_STS };
+	start_charging();
+	CHECK(vbus_is_present() && pmic_is_charging());
+	for (unsigned i = 0; i < ARRAY_SIZE(states); i++) {
+		fail_addr = states[i];
+		charger_poll_times(1);
+		CHECK(usb_present && fast_on && eoc_active && regs[USB_IMAX] == USB_WALL_MA / 100);
+		CHECK(vbus_is_present() && pmic_is_charging() &&
+		      pmic_read_battery_status() == BAT_CHARGING);
+	}
+}
+
+/* Neither ends the charge nor raises its voltage on a failed reading. */
+static void test_end_of_charge(void)
+{
+	start_charging();
+	eoc_count = 0;
+	int32_t delta_before = vddmax_delta_mv;
+	fail_vadc_channel = CHAN_VBAT_SNS;
+	charger_poll_times(2 * EOC_COUNT);
+	CHECK(vddmax_delta_mv == delta_before && eoc_active && !eoc_count && !chg_done);
+	fail_vadc_channel = -1;
+	fail_addr = SMBB_BUCK + SMBB_RT_STS;
+	charger_poll_times(2 * EOC_COUNT);
+	CHECK(eoc_active && !eoc_count && !chg_done);
+	fail_addr = 0;
+	for (int i = 0; i < 2 * EOC_COUNT && !chg_done; i++)
+		charger_poll_times(1);
+	CHECK(chg_done && !(regs[CHGR_CHG_CTRL] & CHG_EN));
+}
+
 int main(void)
 {
 	test_rtc();
 	test_rtc_second_boundary();
+	test_cable_status();
+	test_charger_status();
+	test_end_of_charge();
 	if (!failures)
 		printf("pmic: ok\n");
 	return failures ? 1 : 0;

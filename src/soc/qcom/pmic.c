@@ -748,8 +748,12 @@ const char *pmic_read_charger_status(void)
 
 bool pmic_is_charging(void)
 {
-	return charging_now(pmic_read(SMBB_CHGR + SMBB_RT_STS),
-			    pmic_read(SMBB_BAT_IF + SMBB_RT_STS));
+	static bool charging;
+	uint8_t chg, bat;
+	if (!spmi_read(SMBB_CHGR + SMBB_RT_STS, &chg, 1) &&
+	    !spmi_read(SMBB_BAT_IF + SMBB_RT_STS, &bat, 1))
+		charging = charging_now(chg, bat);
+	return charging;
 }
 
 /* The PM660's USB input reports a cable in with its plug-in bit. */
@@ -757,7 +761,11 @@ bool pmic_is_charging(void)
 
 bool vbus_is_present(void)
 {
-	return pmic_read(SMBB_USB + SMBB_RT_STS) & USB_IN;
+	static bool present;
+	uint8_t usb;
+	if (!spmi_read(SMBB_USB + SMBB_RT_STS, &usb, 1))
+		present = usb & USB_IN;
+	return present;
 }
 
 /* The USB path's valid interrupt on its rising edge only, so a cable
@@ -858,7 +866,7 @@ void pmic_charger_configure(void)
  * charge drops below 99 %. */
 static void eoc_check(uint8_t chg, uint8_t bat)
 {
-	uint8_t buck = pmic_read(SMBB_BUCK + SMBB_RT_STS);
+	uint8_t buck;
 	charge_set_enabled(true);
 	if (!(bat & BAT_IF_RT_FET_ON) || !(chg & (CHGR_RT_FAST | CHGR_RT_TRICKLE))) {
 		eoc_active = false;
@@ -866,6 +874,8 @@ static void eoc_check(uint8_t chg, uint8_t bat)
 	}
 	int32_t current_ma = pmic_measure_battery_ua() / 1000,
 		voltage_mv = (int32_t)pmic_measure_battery_mv();
+	if (!voltage_mv || spmi_read(SMBB_BUCK + SMBB_RT_STS, &buck, 1))
+		return;
 	if (!(chg & CHGR_RT_VBAT_DET_LOW) &&
 	    voltage_mv < VDDMAX_MV - RESUME_DELTA_MV - VBATDET_ERR_MV) {
 		if (++vbat_low_count >= EOC_COUNT)
@@ -909,9 +919,11 @@ void pmic_charger_poll(uint32_t soc)
 	if (now - poll_t < 1000)
 		return;
 	poll_t = now;
-	uint8_t chg = pmic_read(SMBB_CHGR + SMBB_RT_STS),
-		bat = pmic_read(SMBB_BAT_IF + SMBB_RT_STS);
-	uint8_t usb = pmic_read(SMBB_USB + SMBB_RT_STS);
+	uint8_t chg, bat, usb;
+	if (spmi_read(SMBB_CHGR + SMBB_RT_STS, &chg, 1) ||
+	    spmi_read(SMBB_BAT_IF + SMBB_RT_STS, &bat, 1) ||
+	    spmi_read(SMBB_USB + SMBB_RT_STS, &usb, 1))
+		return;
 
 	if (!!(usb & USB_RT_VALID) != usb_present)
 		usb_changed(usb & USB_RT_VALID);
