@@ -68,8 +68,9 @@ static struct bt_params params = { 24, 40, 4, 500 };
 /* Off the wrist: up to 1.4 s between the events the watch listens to,
  * at the 15 ms steps Apple's guidelines ask for. */
 static const struct bt_params low_params = { 48, 72, 15, 600 };
-/* 15-30 ms, which Apple's guidelines allow too. */
-static const struct bt_params low_latency_params = { 12, 24, 0, 500 };
+/* 15 ms, which Apple's guidelines allow too. macOS goes back to a latency
+ * of 15 after a request for a range. */
+static const struct bt_params low_latency_params = { 12, 12, 0, 500 };
 static bool low_power, low_latency, awake = true;
 
 /* What is asked of the phone now. */
