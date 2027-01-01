@@ -77,6 +77,7 @@ class FakeWatch:
         # The numbers of the pieces that get lost, and of those that end the connection.
         self.lose, self.drop = set(), set()
         self.lose_reply = set()
+        self.lose_command = set()
         self.lose_progress = False
         self.pieces = self.bytes = self.connections = 0
         self.typed = b""
@@ -128,6 +129,9 @@ class FakeWatch:
             self.control(data[0], data[1:])
         elif char.uuid == ble.CONSOLE_EXEC:
             output, result = self.commands[data.decode()]
+            if data.decode() in self.lose_command:
+                self.lose_command.remove(data.decode())
+                self.disconnect()
             for start in range(0, len(output), 20):
                 self.notify(ble.CONSOLE_OUTPUT, output[start : start + 20])
             self.notify(ble.CONSOLE_EXEC, [result])
@@ -610,6 +614,30 @@ def test_update_ram():
                     assert ble.read(ble.cached_path(zlib.crc32(installed))) == installed
 
 
+def test_update_lost():
+    data = noise(20000)
+    number = "%08x" % zlib.crc32(data)
+    for ram, command, done in (
+        (False, "update flash ", b"update: boot holds this image already\n"),
+        (True, "update ramboot ", b"update: starting the image from RAM\n"),
+    ):
+        watch = FakeWatch()
+        watch.commands = {
+            "update check": (b"update flash " + number.encode(), 0),
+            command + number: (done, 0),
+        }
+        watch.lose_command = {command + number}
+        with tempfile.TemporaryDirectory() as cache:
+            with mock.patch.dict(os.environ, XDG_CACHE_HOME=cache):
+                update = ble.update(watch.connect, data, ram=ram)
+                if ram:
+                    assert "connection lost" in refused(update)
+                else:
+                    asyncio.run(update)
+        assert watch.connections == (1 if ram else 2)
+        assert watch.requests.count(ble.FINISH) == 1
+
+
 def test_cache_errors():
     base = noise(50000)
     data = rebuilt(base)
@@ -623,7 +651,7 @@ def test_cache_errors():
         errors = io.StringIO()
         with contextlib.redirect_stderr(errors):
             asyncio.run(ble.update(watch.connect, data))
-        assert watch.files["/boot.img"] == data and watch.connections == 2
+        assert watch.files["/boot.img"] == data and watch.connections == 1
         return ble.OPEN_DELTA in watch.requests, errors.getvalue()
 
     with tempfile.TemporaryDirectory() as directory:
@@ -757,6 +785,7 @@ def main():
         test_update()
         test_update_delta()
         test_update_ram()
+        test_update_lost()
         test_cache_errors()
         test_cache_limits()
         test_connect()

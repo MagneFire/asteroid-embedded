@@ -554,19 +554,23 @@ async def update(connector, data, base=None, ram=False):
             if base:
                 upload.add_base(base)
         await upload.send(watch)
-
-    await transfer(connector, upload, send)
-    async with connector() as watch:
         text = await execute(watch, "update check", write_out)
         number = re.search(r"update flash ([0-9a-f]{8})", text)
         if not number or int(number[1], 16) != zlib.crc32(data):
             raise Refused("the image was not %s" % ("started" if ram else "flashed"))
-        if ram:
-            text = await execute(watch, "update ramboot %s" % number[1], write_out)
-            if "starting the image" not in text:
-                raise Refused("the image was not started")
-            return
-        text = await execute(watch, "update flash %s" % number[1], write_out)
+        if not ram:
+            return await execute(watch, "update flash %s" % number[1], write_out)
+        try:
+            return await execute(watch, "update ramboot %s" % number[1], write_out)
+        except LinkLost as error:
+            # It may have started, trying again would send it once more.
+            raise Refused("connection lost while starting the image") from error
+
+    text = await transfer(connector, upload, send)
+    if ram:
+        if "starting the image" not in text:
+            raise Refused("the image was not started")
+        return
     if "written and read back" not in text and "holds this image already" not in text:
         raise Refused("the update failed")
     save_flashed(data)
