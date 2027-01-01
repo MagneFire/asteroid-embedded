@@ -43,6 +43,19 @@ static void init_master(void)
 	ready = true;
 }
 
+/* A low select would keep the sensor listening. */
+void spi_suspend(void)
+{
+	if (!ready)
+		return;
+	gpio_set(PAD_IMU_CS, 1);
+	gpio_config(PAD_IMU_CS, 0, GPIO_OUTPUT, GPIO_PULL_NONE, 2);
+	gpio_config(PAD_SPI_CLK, 0, GPIO_INPUT, GPIO_PULL_DOWN, 2);
+	gpio_config(PAD_SPI_MOSI, 0, GPIO_INPUT, GPIO_PULL_DOWN, 2);
+	gpio_config(PAD_SPI_MISO, 0, GPIO_INPUT, GPIO_PULL_DOWN, 2);
+	ready = false;
+}
+
 static uint32_t pack_word(const uint8_t *buf, unsigned len)
 {
 	uint32_t word = 0;
