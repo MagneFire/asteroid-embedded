@@ -259,16 +259,21 @@ static int code_uv(int code)
 	return code <= 0x6000 ? 0 : (code - 0x6000) * 97656 / 1000;
 }
 
-static void vadc_calibrate(void)
+/* A failed calibration keeps the last one, and is an error only while
+ * there has not been any. */
+static int vadc_calibrate(void)
 {
 	int c625 = pmic_measure_vadc_raw(CHAN_REF_625MV, 0),
 	    c1250 = pmic_measure_vadc_raw(CHAN_REF_1250MV, 0);
 	int code = pmic_measure_vadc_raw(CHAN_DIE_TEMP, 0);
+	if (c625 < 0 || c1250 <= c625)
+		return v1250_uv ? 0 : -EIO;
 	v0625_uv = code_uv(c625);
 	v1250_uv = code_uv(c1250);
-	if (c625 >= 0 && c1250 > c625 && code > 0)
+	if (code > 0)
 		die_mc = (int)(((int64_t)(code - c625) * 625000 / (c1250 - c625) + 625000) / 2 -
 			       273160);
+	return 0;
 }
 
 static int ratiometric_mv(uint8_t chan, uint8_t settle)
@@ -846,8 +851,9 @@ static int measure_params(struct params *params)
 	int64_t cc_count;
 	if (pmic_measure_battery_temp(&measured_temp))
 		temp = measured_temp;
-	vadc_calibrate();
-	int ret = read_soc_params(&ocv_raw, &cc_count);
+	int ret = vadc_calibrate();
+	if (!ret)
+		ret = read_soc_params(&ocv_raw, &cc_count);
 	if (!ret)
 		ret = soc_params(cc_count, params);
 	read_failed = recalc_pending = ret != 0;

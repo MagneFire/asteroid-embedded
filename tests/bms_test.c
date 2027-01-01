@@ -487,6 +487,36 @@ static void test_failed_battery_id(void)
 	CHECK(started && cell == &test_cells[0] && last_soc == 60);
 }
 
+static void test_start_without_calibration(void)
+{
+	static const int channels[] = { CHAN_REF_625MV, CHAN_REF_1250MV };
+	for (unsigned i = 0; i < ARRAY_SIZE(channels); i++) {
+		reset_gauge(60, 3800000);
+		fail_channel = channels[i];
+		CHECK(vadc_calibrate() == -EIO);
+		battery_pmic.init();
+		poll_for(30);
+		CHECK(!started && prev_ocv_raw < 0 && last_soc == NONE);
+		reads_working();
+		poll_for(1);
+		CHECK(started && last_soc == 60 && v1250_uv > v0625_uv);
+	}
+}
+
+static void test_failed_calibration(void)
+{
+	reset_gauge(50, 3800000);
+	battery_pmic.init();
+	int ref_625 = v0625_uv, ref_1250 = v1250_uv, die = die_mc;
+	CHECK(ref_625 && ref_1250 > ref_625 && die > 20000 && die < 30000);
+	static const int channels[] = { CHAN_REF_625MV, CHAN_REF_1250MV, CHAN_DIE_TEMP };
+	for (unsigned i = 0; i < ARRAY_SIZE(channels); i++) {
+		fail_channel = channels[i];
+		CHECK(!vadc_calibrate());
+		CHECK(v0625_uv == ref_625 && v1250_uv == ref_1250 && die_mc == die);
+	}
+}
+
 static void test_failed_temperature(void)
 {
 	reset_gauge(50, 3800000);
@@ -529,6 +559,8 @@ int main(void)
 	test_failed_second_read();
 	test_status_change_without_soc();
 	test_failed_battery_id();
+	test_start_without_calibration();
+	test_failed_calibration();
 	test_failed_temperature();
 	test_thermistor_without_bias();
 	if (!failures)
