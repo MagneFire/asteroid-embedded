@@ -17,6 +17,11 @@ uint32_t time_ms(void)
 	return now;
 }
 
+/* NOLINTNEXTLINE(readability-identifier-length) */
+void delay_us(uint32_t us)
+{
+}
+
 int regulator_enable(uint32_t regulator, uint32_t voltage_uv)
 {
 	CHECK(regulator == 19 && voltage_uv == 2850000);
@@ -24,6 +29,11 @@ int regulator_enable(uint32_t regulator, uint32_t voltage_uv)
 }
 
 void gpio_set(unsigned gpio, unsigned value)
+{
+}
+
+/* NOLINTNEXTLINE(readability-identifier-length) */
+void gpio_irq_config(unsigned gpio, unsigned type, void (*fn)(unsigned gpio))
 {
 }
 
@@ -61,6 +71,10 @@ int i2c_xfer(unsigned bus, uint8_t addr, const uint8_t *write_buf, unsigned writ
 uint32_t rtc_read(void)
 {
 	return 0;
+}
+
+void rtc_write(uint32_t secs)
+{
 }
 
 static unsigned writes_with(bool fails)

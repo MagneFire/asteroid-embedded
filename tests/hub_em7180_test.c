@@ -28,6 +28,19 @@ unsigned gpio_get(unsigned gpio)
 	return 0;
 }
 
+/* NOLINTNEXTLINE(readability-identifier-length) */
+void gpio_irq_config(unsigned gpio, unsigned type, void (*fn)(unsigned gpio))
+{
+}
+
+void gpio_irq_set_enabled(unsigned gpio, bool enabled)
+{
+}
+
+void wake_pin_set(unsigned pin, enum wake_pin_level level)
+{
+}
+
 int i2c_init(unsigned bus, unsigned sda, unsigned scl, unsigned func, uint32_t bus_hz)
 {
 	bus_inits++;
