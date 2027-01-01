@@ -9,7 +9,14 @@ ram_boot_jump:
         mov     r5, r1
         mov     r6, r2
         bl      dcache_clean_invalidate_all
-        mrc     p15, 0, r0, c1, c0, 0
+        /* Without the MMU only physical addresses work. */
+        ldr     r0, =phys_offset
+        ldr     r0, [r0]
+        add     sp, sp, r0
+        adr     r1, 1f
+        add     r1, r1, r0
+        bx      r1
+1:      mrc     p15, 0, r0, c1, c0, 0
         bic     r0, r0, #(1 << 0) | (1 << 2)    /* M, C */
         bic     r0, r0, #(1 << 11) | (1 << 12)  /* Z, I */
         mcr     p15, 0, r0, c1, c0, 0

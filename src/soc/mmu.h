@@ -21,6 +21,7 @@ void dcache_clean_range(const void *addr, uint32_t size);
 void dcache_invalidate_range(const void *addr, uint32_t size);
 void dcache_clean_invalidate_range(const void *addr, uint32_t size);
 void dcache_clean_invalidate_all(void);
+/* Takes physical addresses; the code has to be mapped at its own as well. */
 void ram_boot_jump(const uint8_t *kernel, uint32_t machtype, const void *tree)
 	__attribute__((noreturn));
 #endif
