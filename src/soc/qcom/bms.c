@@ -801,33 +801,39 @@ static void report_soc(void)
 	backup_soc(last_soc);
 }
 
-/* With first set only the raw value is worked out and returned, to
- * check the stored one against. */
-static int recalculate(bool first)
+static void measure_params(struct params *params)
 {
-	struct params params;
-	int ocv_raw, soc;
+	int ocv_raw;
 	int64_t cc_count;
 	recalc_pending = false;
 	temp = battery_temp();
 	vadc_calibrate();
 	read_soc_params(&ocv_raw, &cc_count);
-	soc_params(cc_count, &params);
-	if (params.fcc_uah - params.uuc_uah <= 0) {
-		soc = 0;
-	} else {
-		soc = raw_soc(&params);
-		if (first)
-			return soc;
+	soc_params(cc_count, params);
+}
+
+/* The state of charge without any correction, to check the stored one
+ * against. */
+static int measure_raw_soc(void)
+{
+	struct params params;
+	measure_params(&params);
+	return params.fcc_uah > params.uuc_uah ? raw_soc(&params) : 0;
+}
+
+static void update_gauge(struct params *params)
+{
+	int soc = 0, usable = params->fcc_uah - params->uuc_uah;
+	if (usable > 0) {
+		soc = raw_soc(params);
 		if (first_soc && soc != shutdown_soc && !shutdown_soc_invalid) {
-			last_ocv_uv = find_ocv_for_pc(temp, find_pc_for_soc(&params, shutdown_soc));
-			params.ocv_charge_uah = find_ocv_charge_for_soc(&params, shutdown_soc);
-			int ruc = params.ocv_charge_uah - params.cc_uah - params.uuc_uah,
-			    usable = params.fcc_uah - params.uuc_uah;
+			last_ocv_uv = find_ocv_for_pc(temp, find_pc_for_soc(params, shutdown_soc));
+			params->ocv_charge_uah = find_ocv_charge_for_soc(params, shutdown_soc);
+			int ruc = params->ocv_charge_uah - params->cc_uah - params->uuc_uah;
 			soc = (ruc * 100 + (ruc < 0 ? -usable : usable) / 2) / usable;
 		}
 		if (!(first_soc && !shutdown_soc_invalid))
-			soc = adjust_soc(&params, soc);
+			soc = adjust_soc(params, soc);
 		if (status != BAT_CHARGING && soc <= 0 && vbat_uv() > V_CUTOFF_UV)
 			soc = 1;
 		soc = bound_soc(soc);
@@ -837,7 +843,7 @@ static int recalculate(bool first)
 		last_soc_invalid = false;
 		last_soc = NONE;
 	}
-	if (params.delta_s * 1000 > CALC_MS * 15 && !first_soc) {
+	if (params->delta_s * 1000 > CALC_MS * 15 && !first_soc) {
 		last_soc_unbound = true;
 		last_change_sec = last_recalc_sec;
 	}
@@ -852,14 +858,20 @@ static int recalculate(bool first)
 		logged_sec = time_s();
 		log_printf(
 			"bms: %d%% (calculated %d%%), ocv %d uV, cc %d uAh, fcc %d uAh, uuc %d uAh, iavg %d mA, rbatt %d mOhm, %s C\n",
-			last_soc, calculated_soc, last_ocv_uv, params.cc_uah, params.fcc_uah,
-			params.uuc_uah, params.iavg_ua / 1000, params.rbatt_mohm,
+			last_soc, calculated_soc, last_ocv_uv, params->cc_uah, params->fcc_uah,
+			params->uuc_uah, params->iavg_ua / 1000, params->rbatt_mohm,
 			fmt_decidegrees(temp));
 	}
 	last_recalc_sec = time_s();
 	first_soc = first_uuc = false;
 	was_charging = status == BAT_CHARGING;
-	return soc;
+}
+
+static void recalculate(void)
+{
+	struct params params;
+	measure_params(&params);
+	update_gauge(&params);
 }
 
 static void status_check(void)
@@ -924,7 +936,7 @@ static void bms_init(void)
 	status = pmic_read_battery_status();
 	usb_was = vbus_is_present();
 	shutdown_iavg_ma = MIN_IAVG_MA;
-	int raw = recalculate(true);
+	int raw = measure_raw_soc();
 	log_printf("bms: cell %s (id %d kOhm), stored %d%%, raw %d%%\n", cell->name, id_kohm,
 		   stored_soc, raw);
 	shutdown_soc = stored_soc;
@@ -933,7 +945,7 @@ static void bms_init(void)
 	if (!shutdown_soc_invalid)
 		shutdown_iavg_ma = iavg == 0 || iavg == 0xff ? MIN_IAVG_MA :
 							       MIN_IAVG_MA + IAVG_STEP_MA * iavg;
-	recalculate(false);
+	recalculate();
 	poll_sec = time_s();
 }
 
@@ -963,7 +975,7 @@ static void bms_poll(void)
 	status_check();
 	if ((recalc_pending && (!frame_is_busy() || now - pending_sec >= STATUS_DEFER_S)) ||
 	    (now - last_recalc_sec) * 1000 >= (uint32_t)calc_ms())
-		recalculate(false);
+		recalculate();
 }
 
 /* The reported state of charge, not let fall by a few per cent while a
