@@ -61,6 +61,7 @@
 #define HOLD_DROP             6
 #define CHARGER_GONE_HOLD_S   10
 #define STATUS_DEFER_S        5
+#define BATT_ID_ATTEMPTS      5
 #define NONE                  (-1000)
 
 /* The cell's tables, from the board. */
@@ -101,6 +102,8 @@ static int charging_adjusted_ocv = NONE, catch_up_sec;
 static bool done_charging, last_soc_invalid, last_soc_unbound, was_charging, low_voltage;
 static int cutoff_count, bad_voltage_count;
 static bool at_cutoff, fake_low, charger_gone_hold, usb_was, recalc_pending;
+static bool started;
+static unsigned batt_id_failures;
 static uint32_t pending_sec;
 static int status = BAT_DISCHARGING;
 
@@ -753,6 +756,8 @@ static void backup_soc(int soc)
  * 5 s, unless a long sleep came in between. */
 static void report_soc(void)
 {
+	if (calculated_soc == NONE)
+		return;
 	int soc = calculated_soc, charge_time = 0;
 	uint32_t change = last_change_sec;
 	int since = delta_time(&change);
@@ -901,32 +906,55 @@ static void status_check(void)
 /* The counters measure across the sense resistor the monitor's own ADC
  * is set to, and a bootloader may leave it on the internal one; the
  * counts taken that way are of no use. */
-static void select_rsense(void)
+static int select_rsense(void)
 {
-	uint8_t sel = pmic_read(BMS_IADC_CH_SEL);
-	if ((sel & 7) == BMS_IADC_EXT_RSENSE)
-		return;
+	uint8_t sel;
+	int ret = spmi_read(BMS_IADC_CH_SEL, &sel, 1);
+	if (ret || (sel & 7) == BMS_IADC_EXT_RSENSE)
+		return ret;
 	pmic_write(BMS_IADC_CH_SEL, (sel & ~7) | BMS_IADC_EXT_RSENSE);
 	pmic_write(BMS_CC_CLEAR_CTL, CLEAR_CC | CLEAR_SW_CC);
 	delay_us(100);
 	pmic_write(BMS_CC_CLEAR_CTL, 0);
 	log_printf("bms: counters moved to the external sense resistor (was channel %u)\n",
 		   sel & 7);
+	return 0;
 }
 
-static void bms_init(void)
+/* The cell whose ID resistor is nearest, or the first one when the ID
+ * still cannot be read after a few tries. */
+static int select_cell(int *id_kohm)
 {
-	select_rsense();
-	pmic_iadc_trim();
-	trim_sec = time_s();
-	int id_mv = ratiometric_mv(CHAN_BATT_ID, 2),
-	    id_kohm = id_mv > 0 && id_mv < 1800 ? 68 * id_mv / (1800 - id_mv) : 0;
 	const struct board_battery *battery = board->battery;
+	int id_mv = ratiometric_mv(CHAN_BATT_ID, 2);
+	*id_kohm = id_mv > 0 && id_mv < 1800 ? 68 * id_mv / (1800 - id_mv) : 0;
 	cell = &battery->cells[0];
+	if (battery->ncells == 1)
+		return 0;
+	if (id_mv < 0)
+		return ++batt_id_failures < BATT_ID_ATTEMPTS ? -EIO : 0;
+	batt_id_failures = 0;
 	for (unsigned i = 1; i < battery->ncells; i++)
-		if (iabs(battery->cells[i].id_kohm - id_kohm) < iabs(cell->id_kohm - id_kohm))
+		if (iabs(battery->cells[i].id_kohm - *id_kohm) < iabs(cell->id_kohm - *id_kohm))
 			cell = &battery->cells[i];
-	uint8_t stored = pmic_read(BMS_SOC_STORAGE), iavg = pmic_read(BMS_IAVG_STORAGE);
+	return 0;
+}
+
+static int bms_start(void)
+{
+	int ret = select_rsense();
+	if (ret)
+		return ret;
+	int id_kohm;
+	ret = select_cell(&id_kohm);
+	if (ret)
+		return ret;
+	uint8_t stored, iavg;
+	ret = spmi_read(BMS_SOC_STORAGE, &stored, 1);
+	if (!ret)
+		ret = spmi_read(BMS_IAVG_STORAGE, &iavg, 1);
+	if (ret)
+		return ret;
 	int stored_soc = (stored >> 1) ? (stored >> 1) - 1 : NONE;
 	status = pmic_read_battery_status();
 	usb_was = vbus_is_present();
@@ -941,6 +969,17 @@ static void bms_init(void)
 		shutdown_iavg_ma = iavg == 0 || iavg == 0xff ? MIN_IAVG_MA :
 							       MIN_IAVG_MA + IAVG_STEP_MA * iavg;
 	recalculate();
+	started = true;
+	return 0;
+}
+
+static void bms_init(void)
+{
+	pmic_iadc_trim();
+	trim_sec = time_s();
+	int ret = bms_start();
+	if (ret)
+		log_printf("bms: not started (%d), trying again\n", ret);
 	poll_sec = time_s();
 }
 
@@ -960,6 +999,10 @@ static void bms_poll(void)
 	if (now - trim_sec >= TRIM_SEC) {
 		trim_sec = now;
 		pmic_iadc_trim();
+	}
+	if (!started) {
+		bms_start();
+		return;
 	}
 	bool usb = vbus_is_present();
 	if (usb != usb_was) {
@@ -1011,7 +1054,8 @@ static void pmic_battery_init(void)
 
 static void pmic_battery_poll(void)
 {
-	pmic_charger_poll(bms_soc());
+	/* Until the level is known only the voltage restarts a charge. */
+	pmic_charger_poll(started ? bms_soc() : 100);
 	bms_poll();
 }
 

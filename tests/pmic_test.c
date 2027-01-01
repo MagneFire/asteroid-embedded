@@ -402,6 +402,23 @@ static void test_end_of_charge_without_bypass(void)
 	check_charge_ends();
 }
 
+static void test_resume_by_voltage(void)
+{
+	start_charging();
+	check_charge_ends();
+	regs[SMBB_CHGR + SMBB_RT_STS] = 0;
+	for (int i = 0; i < 5; i++) {
+		now_ms += EOC_PERIOD_MS;
+		pmic_charger_poll(100);
+	}
+	CHECK(!resuming && chg_done && (regs[CHGR_CHG_CTRL] & CHG_EN));
+	CHECK(regs[CHGR_VBAT_DET] == (4350 - RESUME_DELTA_MV - 3240) / 20);
+	regs[SMBB_CHGR + SMBB_RT_STS] = CHGR_RT_FAST;
+	now_ms += 1000;
+	pmic_charger_poll(100);
+	CHECK(fast_on && eoc_active && !chg_done);
+}
+
 static void test_charge_enable(void)
 {
 	start_charging();
@@ -646,6 +663,7 @@ int main(void)
 	test_end_of_charge();
 	test_end_of_charge_without_presence();
 	test_end_of_charge_without_bypass();
+	test_resume_by_voltage();
 	test_charge_enable();
 	test_register_update();
 	test_full_mask_update();

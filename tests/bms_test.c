@@ -32,7 +32,7 @@ static struct board test_board = { .rsense_uohm = 10000, .battery = &test_batter
 const struct board *board = &test_board;
 
 static uint8_t regs[0x10000];
-static uint32_t now_sec, fail_addr;
+static uint32_t now_sec, fail_addr, charger_soc;
 static bool cable, charging, bias_missing;
 static int battery_uv, temp_code, fail_channel;
 static int32_t current_ua;
@@ -160,7 +160,7 @@ bool pmic_has_therm_bias(void)
 
 void pmic_charger_poll(uint32_t soc)
 {
-	(void)soc;
+	charger_soc = soc;
 }
 
 bool vbus_is_present(void)
@@ -243,15 +243,66 @@ static void reset_gauge(int soc, int ocv_uv)
 	memset(iavg_samples, 0, sizeof iavg_samples);
 	iavg_index = iavg_num = prev_uuc_iavg_ma = 0;
 	shutdown_iavg_ma = MIN_IAVG_MA;
-	charge_start_sec = 0;
+	charge_start_sec = batt_id_failures = 0;
 	catch_up_sec = 0;
-	at_cutoff = fake_low = recalc_pending = false;
+	at_cutoff = fake_low = recalc_pending = started = false;
 	regs[BMS_IADC_CH_SEL] = BMS_IADC_EXT_RSENSE;
 	regs[BMS_SOC_STORAGE] = (uint8_t)((soc + 1) << 1);
 	current_ua = 10000;
 	set_vsense_ua(10000);
 	set_ocv(ocv_uv);
 	battery_uv = ocv_uv - 2000;
+}
+
+static void test_failed_start(void)
+{
+	static const uint32_t at_start[] = { BMS_IADC_CH_SEL, BMS_SOC_STORAGE, BMS_IAVG_STORAGE };
+	for (unsigned i = 0; i < ARRAY_SIZE(at_start); i++) {
+		reset_gauge(60, 3800000);
+		uint8_t stored = regs[BMS_SOC_STORAGE];
+		fail_addr = at_start[i];
+		battery_pmic.init();
+		poll_for(30);
+		CHECK(!started && last_soc == NONE && battery_pmic.get_percent() == 50);
+		CHECK(charger_soc == 100);
+		CHECK(regs[BMS_SOC_STORAGE] == stored &&
+		      regs[BMS_IADC_CH_SEL] == BMS_IADC_EXT_RSENSE);
+		reads_working();
+		poll_for(1);
+		CHECKF(started && last_soc == 60, "register %04x: %d", at_start[i], last_soc);
+		poll_for(1);
+		CHECK(charger_soc == 60);
+	}
+}
+
+static void test_status_change_without_soc(void)
+{
+	reset_gauge(60, 3800000);
+	uint8_t stored = regs[BMS_SOC_STORAGE];
+	charging = true;
+	status_check();
+	charging = false;
+	status_check();
+	CHECK(last_soc == NONE && regs[BMS_SOC_STORAGE] == stored);
+}
+
+static void test_failed_battery_id(void)
+{
+	reset_gauge(60, 3800000);
+	fail_channel = CHAN_BATT_ID;
+	battery_pmic.init();
+	CHECK(!started);
+	reads_working();
+	poll_for(1);
+	CHECK(started && cell == &test_cells[1]);
+
+	reset_gauge(60, 3800000);
+	fail_channel = CHAN_BATT_ID;
+	battery_pmic.init();
+	poll_for(BATT_ID_ATTEMPTS - 2);
+	CHECK(!started);
+	poll_for(1);
+	CHECK(started && cell == &test_cells[0] && last_soc == 60);
 }
 
 static void test_failed_temperature(void)
@@ -276,7 +327,7 @@ static void test_thermistor_without_bias(void)
 	CHECK(!pmic_measure_battery_temp(&measured) && measured == 1234);
 	battery_pmic.init();
 	poll_for(30);
-	CHECK(temp == 250);
+	CHECK(started && temp == 250);
 	bias_missing = false;
 	temp_code = CODE_0V + 1249 * 18432 / 1800;
 	CHECK(pmic_measure_battery_temp(&measured) && measured > -10 && measured < 10);
@@ -285,6 +336,9 @@ static void test_thermistor_without_bias(void)
 int main(void)
 {
 	fill_tables();
+	test_failed_start();
+	test_status_change_without_soc();
+	test_failed_battery_id();
 	test_failed_temperature();
 	test_thermistor_without_bias();
 	if (!failures)
