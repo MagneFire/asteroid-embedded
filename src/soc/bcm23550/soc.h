@@ -72,6 +72,7 @@
 #define S1_RESTART_MAGIC   0xdeadbeefu
 #define S1_REASON_FASTBOOT 0x77665500u
 #define S1_REASON_NORMAL   0x77665501u
+#define S1_REASON_RECOVERY 0x6f656d46u
 
 #define IRQ_HUB_TIMER0   39u
 #define IRQ_HUB_TIMER1   38u
