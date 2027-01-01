@@ -80,7 +80,6 @@ _Static_assert(sizeof(RINATO_NAME) - 1 <= 8, "name does not fit in the advertisi
 			.addr_path = "/bluetooth/.bd_addr",                                    \
 			.sleep_mode = { 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0 },                  \
 			.uart_clk_48m = true },                                                \
-		.crash_to_fastboot = true,                                                     \
 		.firmware_dirs = firmware_dirs,                                                \
 		.firmware_part = "user",                                                       \
 		.userdata_part = "user",                                                       \
