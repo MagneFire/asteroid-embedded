@@ -59,6 +59,8 @@ void soc_fail(const uint32_t *frame) __attribute__((noreturn));
 
 int spi_write_read(const uint8_t *write_buf, unsigned write_len, uint8_t *read_buf,
 		   unsigned read_len) __attribute__((warn_unused_result));
+/* Until the next transfer. */
+void i2c_suspend(void);
 
 /* The FIFOs towards the AP. spis_init starts them and then tells the
  * secure world's app and the AP that this firmware runs. */

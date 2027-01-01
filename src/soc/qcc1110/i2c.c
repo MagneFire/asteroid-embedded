@@ -25,7 +25,7 @@
 #define BYTE_US      30
 #define RECOVER_CLKS 10
 
-static bool ready;
+static bool ready, suspended;
 
 static void set_pads(void)
 {
@@ -49,20 +49,41 @@ static void recover(void)
 	set_pads();
 }
 
-int i2c_init(unsigned bus, unsigned sda, unsigned scl, unsigned func, uint32_t bus_hz)
+static void start_master(void)
 {
-	if (ready)
-		return 0;
-	set_pads();
 	/* The status shows only what is enabled here. The interrupt itself
 	 * stays masked. */
 	writel(ST_ALL, I2C_IRQ_EN);
 	writel(ST_ALL, I2C_IRQ_CLR);
 	writel(CLK_400KHZ, I2C_CLK);
+}
+
+int i2c_init(unsigned bus, unsigned sda, unsigned scl, unsigned func, uint32_t bus_hz)
+{
+	if (ready)
+		return 0;
+	set_pads();
+	start_master();
 	if (!gpio_get(PAD_I2C_SDA))
 		recover();
 	ready = true;
 	return 0;
+}
+
+void i2c_suspend(void)
+{
+	if (!ready || suspended)
+		return;
+	gpio_config(PAD_I2C_SCL, 0, GPIO_INPUT, GPIO_PULL_NONE, 2);
+	gpio_config(PAD_I2C_SDA, 0, GPIO_INPUT, GPIO_PULL_NONE, 2);
+	suspended = true;
+}
+
+static void resume(void)
+{
+	start_master();
+	set_pads();
+	suspended = false;
 }
 
 static uint32_t pack_word(const uint8_t *buf, unsigned len)
@@ -142,6 +163,8 @@ int i2c_xfer(unsigned bus, uint8_t addr, const uint8_t *write_buf, unsigned writ
 {
 	if (!ready || write_len > LENGTH_MAX || read_len > LENGTH_MAX || (!write_len && !read_len))
 		return -EINVAL;
+	if (suspended)
+		resume();
 	int ret = 0;
 	if (write_len)
 		ret = send_bytes(addr | (read_len ? 0 : XFER_STOP), write_buf, write_len);
