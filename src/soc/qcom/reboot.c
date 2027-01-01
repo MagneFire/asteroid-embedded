@@ -62,6 +62,8 @@ static void __attribute__((noreturn)) reset_now(void)
 		reboot_target = REBOOT_BOOTLOADER;
 	dload_clear();
 	uint8_t pon_reason = 0;
+	if (!pmic_is_power_off_armed())
+		pon_reason = (uint8_t)(board->pon_reboot_reason << 2);
 	if (reboot_target == REBOOT_BOOTLOADER) {
 		writel(RESTART_FASTBOOT, IMEM_RESTART_REASON);
 		pon_reason = PON_RESTART_FASTBOOT;

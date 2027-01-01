@@ -505,6 +505,10 @@ struct board {
 	/* Holding the power key this long resets the watch, as the vendor
 	 * sets it; 0 leaves what the bootloader set. */
 	uint16_t key_reset_ms;
+	/* What the vendor gives the PMIC as the reason of a normal reboot,
+	 * if its bootloader needs one: OPPO's does a hard reset without,
+	 * and the log is lost. */
+	uint8_t pon_reboot_reason;
 	/* Any reset but a deliberate one stops in fastboot, so the log in
 	 * RAM is still there for the next boot of this firmware instead of
 	 * being overwritten by the watch's own system; for a watch still

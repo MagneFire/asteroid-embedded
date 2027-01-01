@@ -148,6 +148,17 @@ int main(void)
 	reboot_to("recovery-please");
 	CHECK(imem_reason == 0 && pon_spare == 0x03);
 
+	test_board.pon_reboot_reason = 0x3f;
+	reboot_to("");
+	CHECK(imem_reason == 0 && pon_spare == 0xff);
+	reboot_to("recovery");
+	CHECK(imem_reason == 0x77665502 && pon_spare == 0x07);
+	power_off_armed = true;
+	reboot_to("");
+	CHECK(imem_reason == 0 && pon_spare == 0x03);
+	power_off_armed = false;
+	test_board.pon_reboot_reason = 0;
+
 	test_board.crash_to_fastboot = true;
 	reboot_for_fault = true;
 	reboot_to("");

@@ -151,7 +151,7 @@ static const struct dcs_step idle_off_41[] = {
  * NV file and address on persist. */
 #define BELUGA_COMMON                                                                            \
 	.compatible = "oppo,beluga", .firmware_dirs = firmware_dirs, .firmware_part = "vendor",  \
-	.pmic_mpm = 62, .hole_end = HOLE_BELUGA_END,                                             \
+	.pmic_mpm = 62, .pon_reboot_reason = 0x3f, .hole_end = HOLE_BELUGA_END,                  \
 	.aos_ramoops = { .phys = 0x9fa80000,                                                     \
 			 .size = 0x80000,                                                        \
 			 .record_size = 0x2000,                                                  \
