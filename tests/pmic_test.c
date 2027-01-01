@@ -699,6 +699,100 @@ static void test_run_on_battery_retry(void)
 	CHECK(regs[CHGR_CHG_CTRL] == CHG_EN && !release_pending);
 }
 
+static void drop_input(void)
+{
+	regs[SMBB_USB + SMBB_RT_STS] |= USB_RT_CHG_GONE;
+	regs[SMBB_CHGR + SMBB_RT_STS] = 0;
+	charger_poll_after(1000);
+	CHECK(!(regs[CHGR_CHG_CTRL] & CHG_EN));
+	set_cable(true);
+	regs[SMBB_CHGR + SMBB_RT_STS] = CHGR_RT_FAST;
+	charger_poll_after(1000);
+	CHECK(regs[CHGR_CHG_CTRL] & CHG_EN);
+}
+
+static void replug_cable(void)
+{
+	set_cable(false);
+	charger_poll_after(1000);
+	CHECK(!regs[USB_IMAX]);
+	set_cable(true);
+	charger_poll_after(1000);
+	CHECK(regs[USB_IMAX] == 5);
+}
+
+static void test_input_limit(void)
+{
+	static const uint8_t lower[] = { 4, 3, 2, 1, 1 };
+	start_charging();
+	CHECK(regs[USB_IMAX] == 5);
+	for (unsigned i = 0; i < ARRAY_SIZE(lower); i++) {
+		drop_input();
+		CHECKF(regs[USB_IMAX] == lower[i], "limit %u after drop %u", regs[USB_IMAX], i);
+	}
+	charger_poll_times(5);
+	CHECK(regs[USB_IMAX] == 1);
+	replug_cable();
+	drop_input();
+	CHECK(regs[USB_IMAX] == 4);
+	pmic_charger_configure();
+	CHECK(regs[USB_IMAX] == 5);
+}
+
+static void test_input_limit_held(void)
+{
+	static const uint8_t held[] = { 4, 4, 3, 3, 2, 2, 1, 1, 1, 1 };
+	start_charging();
+	regs[SMBB_USB + SMBB_RT_STS] |= USB_RT_CHG_GONE;
+	for (unsigned i = 0; i < ARRAY_SIZE(held); i++) {
+		charger_poll_after(1000);
+		CHECKF(regs[USB_IMAX] == held[i], "limit %u after poll %u", regs[USB_IMAX], i);
+	}
+}
+
+static void test_end_of_charge_after_drops(void)
+{
+	start_charging();
+	for (int i = 0; i < 2 * EOC_COUNT; i++) {
+		drop_input();
+		charger_poll_times(1);
+		CHECK(!chg_done);
+	}
+	check_charge_ends();
+	CHECK(regs[USB_IMAX] == 1);
+}
+
+static void test_input_limit_unplug(void)
+{
+	start_charging();
+	/* Going out, the cable can read as valid for one more poll. */
+	regs[SMBB_USB + SMBB_RT_STS] |= USB_RT_CHG_GONE;
+	charger_poll_after(1000);
+	replug_cable();
+
+	regs[SMBB_USB + SMBB_RT_STS] = USB_RT_CHG_GONE;
+	charger_poll_after(1000);
+	CHECK(!usb_present && !regs[USB_IMAX]);
+	regs[SMBB_USB + SMBB_RT_STS] |= USB_RT_VALID;
+	charger_poll_after(1000);
+	CHECK(regs[USB_IMAX] == 5);
+	charger_poll_after(1000);
+	CHECK(regs[USB_IMAX] == 5);
+	charger_poll_after(1000);
+	CHECK(regs[USB_IMAX] == 4);
+}
+
+static void test_input_limit_retry(void)
+{
+	start_charging();
+	fail_write_addr = USB_IMAX;
+	drop_input();
+	CHECK(regs[USB_IMAX] == 5 && !usb_set);
+	fail_write_addr = 0;
+	charger_poll_after(1000);
+	CHECK(regs[USB_IMAX] == 4 && usb_set);
+}
+
 int main(void)
 {
 	test_rtc();
@@ -727,6 +821,11 @@ int main(void)
 	test_paths_retry();
 	test_cable_change_retry();
 	test_run_on_battery_retry();
+	test_input_limit();
+	test_input_limit_held();
+	test_end_of_charge_after_drops();
+	test_input_limit_unplug();
+	test_input_limit_retry();
 	if (!failures)
 		printf("pmic: ok\n");
 	return failures ? 1 : 0;

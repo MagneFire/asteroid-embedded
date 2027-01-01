@@ -662,6 +662,9 @@ static int32_t vbatdet_mv;
 static bool vbatdet_pending, bypass_pending, release_pending;
 static bool therm_bias_missing;
 
+/* In steps of 100 mA, but 1 is 150 mA. Sturgeon does not charge at 0 (100 mA). */
+static uint8_t input_limit;
+
 static int smbb_merge(uint32_t addr, uint8_t mask, uint8_t *val)
 {
 	uint8_t old;
@@ -795,9 +798,9 @@ static void vbatdet_set_bypass(bool enabled)
 
 static void usb_path_set(void)
 {
-	static const struct smbb_setting attached[] = {
+	const struct smbb_setting attached[] = {
 		{ USB_ENUM_T_STOP, BIT(0), BIT(0), false },
-		{ USB_IMAX, 0xff, USB_WALL_MA / 100, false },
+		{ USB_IMAX, 0xff, input_limit, false },
 		{ BAT_IF_BATFET_CTRL4, 0xc0, 0, false },
 	};
 	static const struct smbb_setting detached[] = {
@@ -809,9 +812,20 @@ static void usb_path_set(void)
 				  smbb_apply(detached, ARRAY_SIZE(detached)));
 }
 
+static void input_limit_lower(void)
+{
+	if (input_limit <= 1)
+		return;
+	input_limit--;
+	usb_path_set();
+	log_printf("charger: input dropped, limit %u mA\n",
+		   input_limit == 1 ? 150 : input_limit * 100);
+}
+
 static void usb_changed(bool present)
 {
 	usb_present = present;
+	input_limit = USB_WALL_MA / 100;
 	chg_done = false;
 	chg_failed = false;
 	usb_path_set();
@@ -1078,7 +1092,8 @@ void pmic_charger_poll(uint32_t soc)
 	    spmi_read(SMBB_USB + SMBB_RT_STS, &usb, 1))
 		return;
 
-	if (!!(usb & USB_RT_VALID) != usb_present)
+	bool changed = !!(usb & USB_RT_VALID) != usb_present;
+	if (changed)
 		usb_changed(usb & USB_RT_VALID);
 	else if (!usb_set)
 		usb_path_set();
@@ -1096,6 +1111,9 @@ void pmic_charger_poll(uint32_t soc)
 	} else if (!arb_wait && usb_present && (usb & USB_RT_CHG_GONE)) {
 		charge_set_enabled(false);
 		force_run_on_battery(true);
+		/* With the cable out it is gone too, which can still show here. */
+		if (!changed)
+			input_limit_lower();
 		arb_wait = true;
 		arb_t = now;
 	}
