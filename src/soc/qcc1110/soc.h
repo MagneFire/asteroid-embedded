@@ -52,6 +52,8 @@ uint32_t irq_get_count(void);
 /* Waits for an interrupt or the time, unless is_busy says there is work.
  * Interrupts are masked while it is asked. */
 void timer_sleep(uint32_t duration_ms, bool (*is_busy)(void));
+
+void power_init(void);
 void fault_handler(void);
 /* Tells the AP which exception it was and where, from the registers that
  * the core stacked for it. */

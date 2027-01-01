@@ -55,6 +55,10 @@ bool spis_is_drained(void)
 	return !undrained;
 }
 
+void power_init(void)
+{
+}
+
 void spis_init(void)
 {
 }

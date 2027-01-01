@@ -293,6 +293,7 @@ int main(void)
 {
 	clk_init();
 	timer_init();
+	power_init();
 	irq_enable();
 	spis_init();
 	wdt_arm(WDT_BARK_MS, WDT_BITE_MS, NULL);

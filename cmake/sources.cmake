@@ -131,6 +131,7 @@ set(SRCS_apollo3
 # hoki's QCC1110: only its sensors and the crown, with the AP's drivers for them.
 set(SRCS_qcc1110
   src/soc/qcc1110/start.S src/soc/qcc1110/image_info.c src/soc/qcc1110/main.c src/soc/qcc1110/clk.c src/soc/qcc1110/irq.c
+  src/soc/qcc1110/power.c
   src/soc/qcc1110/timer.c src/soc/qcc1110/gpio.c src/soc/qcc1110/i2c.c src/soc/qcc1110/spi.c
   src/soc/qcc1110/spis.c src/soc/qcc1110/log.c src/soc/qcc1110/absent.c src/soc/qcc1110/motion.c
   src/soc/qcc1110/bmi26x.c src/sensors/bg_proto.c src/sensors/ak09918.c src/sensors/pedometer.c
