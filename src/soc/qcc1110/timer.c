@@ -104,15 +104,6 @@ void delay_ms(uint32_t duration_ms)
 	}
 }
 
-static void wait_for_irq(void)
-{
-	/* Clocks gated only: the slave has to answer the AP meanwhile. */
-	writel(readl(SCB_SCR) & ~SLEEPDEEP, SCB_SCR);
-	dsb();
-	wfi();
-	isb();
-}
-
 void timer_sleep(uint32_t duration_ms, bool (*is_busy)(void))
 {
 	uint32_t ticks = duration_ms * TIMER_RATE_HZ / 1000;
@@ -126,7 +117,7 @@ void timer_sleep(uint32_t duration_ms, bool (*is_busy)(void))
 		writel(WAKE_ARM, WAKE_CTRL);
 	}
 	if (armed && !is_busy() && read_counter() - start < ticks - 2)
-		wait_for_irq();
+		power_sleep_light();
 	irq_restore(state);
 	/* Another interrupt may have ended the sleep. */
 	writel(WAKE_ACK, WAKE_CTRL);

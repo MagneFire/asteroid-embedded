@@ -1,4 +1,4 @@
-/* The BG's power setup on faked clocks and power domains. */
+/* The BG's power setup and sleeps on faked clocks and power domains. */
 #include <stdio.h>
 #include <string.h>
 #include "soc/qcc1110/power.c"
@@ -10,6 +10,8 @@ struct reg {
 
 static struct reg regs[64];
 static unsigned reg_count;
+static unsigned write_count, waits;
+static uint32_t scr_at_wait;
 
 static uint32_t *find(uint32_t addr)
 {
@@ -46,10 +48,22 @@ uint32_t readl(uint32_t addr)
 
 void writel(uint32_t value, uint32_t addr)
 {
+	write_count++;
 	*find(addr) = value;
 	for (unsigned i = 0; i < ARRAY_SIZE(unused_domains); i++)
 		if (addr == unused_domains[i].request)
 			request_domain(unused_domains[i].shift, value);
+}
+
+/* Right before the core waits. */
+void dsb(void)
+{
+	waits++;
+	scr_at_wait = readl(SCB_SCR);
+}
+
+void dmb(void)
+{
 }
 
 void delay_us(uint32_t duration_us)
@@ -65,7 +79,7 @@ uint32_t time_us(void)
 static void reset(void)
 {
 	memset(regs, 0, sizeof regs);
-	reg_count = 0;
+	reg_count = write_count = waits = 0;
 	*find(CLK_OSC) = 1;
 	*find(CLK_SOURCE) = 0x1003;
 	*find(CLK_HOLD) = 0x40;
@@ -92,9 +106,25 @@ static void test_init(void)
 	CHECK(*find(DOMAIN_STATUS) == 0x1119);
 }
 
+static void prepare(void)
+{
+	reset();
+	*find(CLK_OSC) = 3;
+	*find(DOMAIN_STATUS) = 0x1119;
+}
+
+static void test_light(void)
+{
+	prepare();
+	*find(SCB_SCR) = SLEEPDEEP | 0x10;
+	power_sleep_light();
+	CHECK(waits == 1 && scr_at_wait == 0x10 && write_count == 1);
+}
+
 int main(void)
 {
 	test_init();
+	test_light();
 	printf("bg_power_test: %s\n", failures ? "FAILED" : "ok");
 	return failures != 0;
 }

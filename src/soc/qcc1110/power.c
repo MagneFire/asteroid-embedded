@@ -119,3 +119,11 @@ void power_init(void)
 	for (unsigned i = 0; i < ARRAY_SIZE(unused_domains); i++)
 		stop_domain(&unused_domains[i]);
 }
+
+void power_sleep_light(void)
+{
+	writel(readl(SCB_SCR) & ~SLEEPDEEP, SCB_SCR);
+	dsb();
+	wfi();
+	isb();
+}
