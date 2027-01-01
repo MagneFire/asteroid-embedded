@@ -37,6 +37,7 @@
 #define FG_BATT_TEMP     0x4150
 #define FG_THERM_C1      0x415c
 #define FG_ESR_PULL_DN   0x4169
+#define FG_IBATT_SENSING 0x4173
 #define FG_VBATT         0x41a0
 #define FG_IBATT         0x41a2
 #define CHGR_STATUS_1    0x1006
@@ -78,6 +79,8 @@
 #define MSOC_EMPTY       BIT(5)
 #define RESTART_GO       BIT(0)
 #define ESR_PULL_DN_IVAL (BIT(3) | BIT(2))
+#define IBATT_SOURCE     (BIT(1) | BIT(0))
+#define IBATT_EXT_RSENSE BIT(0)
 
 #define SRAM_ESR_PULSE 2
 #define SRAM_CUTOFF_I  4
@@ -690,6 +693,7 @@ static void pm660_init(void)
 	}
 	/* As qpnp-fg-gen3 and qpnp-smb2 set them at probe. */
 	if (spmi_write(FG_THERM_C1, cell->therm_coeffs, sizeof cell->therm_coeffs) ||
+	    !put(FG_IBATT_SENSING, IBATT_SOURCE, IBATT_EXT_RSENSE) ||
 	    !put(MISC_WD_CFG2, BITE_STOPS_CHG, 0) || !put(FG_ESR_PULL_DN, ESR_PULL_DN_IVAL, 0) ||
 	    !put(USBIN_AICL_OPTS, AICL_OPTS_MASK, AICL_HDC_EN | AICL_RERUN_EN))
 		errors++;

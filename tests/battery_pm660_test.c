@@ -380,6 +380,7 @@ static void test_driver(void)
 	regs[MISC_WD_CFG2] = 0x83;
 	regs[USBIN_AICL_OPTS] = 0xaf;
 	regs[FG_ESR_PULL_DN] = 0x06;
+	regs[FG_IBATT_SENSING] = 0xfe;
 	regs[CHGR_STATUS_1] = 2;
 	set_soc(124);
 	set_temp(250);
@@ -397,6 +398,8 @@ static void test_driver(void)
 	CHECK(regs[USBIN_AICL_OPTS] == 0x57);
 	/* 60 mA ESR pulses, the pull-down mode kept. */
 	CHECK(regs[FG_ESR_PULL_DN] == 0x02);
+	/* The external sense resistor, the other bits kept. */
+	CHECK(FG_IBATT_SENSING == 0x4173 && regs[FG_IBATT_SENSING] == 0xfd);
 	/* A computer's port, in high-current mode over APSD's 100 mA. */
 	CHECK(regs[USBIN_ICL] == 20 && regs[USBIN_LOAD_CFG] == ICL_OVERRIDE &&
 	      regs[USBIN_ICL_OPTS] == USBIN_HC_MODE && regs[CMD_APSD] == ICL_OVERRIDE_CMD);
