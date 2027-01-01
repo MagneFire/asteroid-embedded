@@ -385,6 +385,14 @@ static void release_secondary(unsigned cpu)
 	dsb();
 }
 
+/* Parked by the image that started this one from RAM. Writing the sequence
+ * memory of a collapsed core aborts. */
+static bool is_parked(unsigned cpu)
+{
+	return readl(SAW_CPU0 + cpu * 0x10000 + SAW_SPM_CTL) == spm->ctl_pc &&
+	       (readl(APCS_ACC(cpu) + ACC_PWR_STATUS) & ACC_COLLAPSED);
+}
+
 static bool park_secondaries(void)
 {
 	uint32_t park = entry_pa(secondary_park);
@@ -394,7 +402,11 @@ static bool park_secondaries(void)
 		log_printf("spm: secondary boot address not accepted (%d %d)\n", c, w);
 		return false;
 	}
+	bool parked[4] = { false };
 	for (unsigned cpu = 1; cpu < 4; cpu++) {
+		parked[cpu] = is_parked(cpu);
+		if (parked[cpu])
+			continue;
 		uint32_t saw = SAW_CPU0 + cpu * 0x10000;
 		load_seq(saw, cpu_seq, sizeof cpu_seq);
 		writel(spm->cpu_cfg, saw + SAW_CFG);
@@ -408,6 +420,10 @@ static bool park_secondaries(void)
 	dcache_clean_invalidate_range((const void *)park_count, sizeof park_count);
 	bool ok = true;
 	for (unsigned cpu = 1; cpu < 4; cpu++) {
+		if (parked[cpu]) {
+			log_printf("spm: cpu%u parked already\n", cpu);
+			continue;
+		}
 		release_secondary(cpu);
 		uint32_t t0 = time_us(), st;
 		do {
