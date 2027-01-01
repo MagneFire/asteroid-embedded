@@ -618,6 +618,7 @@ uint32_t pmic_measure_battery_mv(void)
  * checks each table. */
 
 static uint8_t trim_center;
+static bool have_trim_center;
 static uint16_t vddmax_mv, ibatmax_ma;
 static int32_t vddmax_delta_mv;
 static bool usb_present, fast_on, chg_done, chg_failed, resuming, eoc_active;
@@ -685,15 +686,23 @@ static void vbatdet_set(int32_t mv)
 	pmic_write(CHGR_VBAT_DET, (uint8_t)((mv - 3240) / 20));
 }
 
-static void vddmax_set(void)
+static void vddmax_set(int32_t delta_mv)
 {
-	int32_t trim = trim_center + vddmax_delta_mv / 10;
 	pmic_write(CHGR_VDD_MAX, (VDDMAX_MV - 3240) / 10);
-	smbb_update_secure(BUCK_CTRL_TRIM1, 0xf0,
-			   (uint8_t)((trim < 0  ? 0 :
-				      trim > 15 ? 15 :
-						  trim)
-				     << 4));
+	if (!have_trim_center) {
+		uint8_t trim_reg;
+		if (spmi_read(BUCK_CTRL_TRIM1, &trim_reg, 1))
+			return;
+		trim_center = trim_reg >> 4;
+		have_trim_center = true;
+	}
+	int32_t trim = trim_center + delta_mv / 10;
+	if (!smbb_update_secure(BUCK_CTRL_TRIM1, 0xf0,
+				(uint8_t)((trim < 0  ? 0 :
+					   trim > 15 ? 15 :
+						       trim)
+					  << 4)))
+		vddmax_delta_mv = delta_mv;
 }
 
 static void vddmax_adjust(int32_t vbat_mv)
@@ -702,12 +711,12 @@ static void vddmax_adjust(int32_t vbat_mv)
 	if (delta > 0 && delta < 8)
 		return;
 	int32_t closest = (delta + (delta > 0 ? 5 : -5)) / 10 * 10;
-	vddmax_delta_mv += closest;
-	if (vddmax_delta_mv > TRIM_MAX_DELTA_MV)
-		vddmax_delta_mv = TRIM_MAX_DELTA_MV;
-	if (vddmax_delta_mv < -TRIM_MAX_DELTA_MV)
-		vddmax_delta_mv = -TRIM_MAX_DELTA_MV;
-	vddmax_set();
+	int32_t new_delta_mv = vddmax_delta_mv + closest;
+	if (new_delta_mv > TRIM_MAX_DELTA_MV)
+		new_delta_mv = TRIM_MAX_DELTA_MV;
+	if (new_delta_mv < -TRIM_MAX_DELTA_MV)
+		new_delta_mv = -TRIM_MAX_DELTA_MV;
+	vddmax_set(new_delta_mv);
 }
 
 static void vbatdet_bypass(bool on)
@@ -847,7 +856,7 @@ void pmic_charger_configure(void)
 
 	smbb_update_secure(BUCK_COMP_OVRIDE1, 0xc0, 0x80);
 	smbb_update(BUCK_VBAT_REG_MODE, BIT(0), BIT(0));
-	trim_center = pmic_read(BUCK_CTRL_TRIM1) >> 4;
+	have_trim_center = false;
 	smbb_update_secure(BUCK_VCHG_OV, 0xff, 0);
 
 	smbb_update(BAT_IF_BPD_CTRL, 0x03, BIT(1));
@@ -865,7 +874,7 @@ void pmic_charger_configure(void)
 	charge_set_enabled(true);
 	force_run_on_battery(false);
 	vddmax_delta_mv = 0;
-	vddmax_set();
+	vddmax_set(vddmax_delta_mv);
 	usb_changed(pmic_read(SMBB_USB + SMBB_RT_STS) & USB_RT_VALID);
 	poll_t = time_ms();
 
@@ -925,7 +934,7 @@ void pmic_charger_limits(uint16_t vdd_mv, uint16_t ibat_ma)
 		return;
 	vddmax_mv = vdd_mv;
 	ibatmax_ma = ibat_ma;
-	vddmax_set();
+	vddmax_set(vddmax_delta_mv);
 	vbatdet_set(VDDMAX_MV + (resuming ? RESUME_DELTA_MV : -RESUME_DELTA_MV));
 	smbb_update(CHGR_IBAT_MAX, 0x3f, (uint8_t)(IBATMAX_MA / 50));
 	log_printf("charger: %u mV, %u mA\n", VDDMAX_MV, IBATMAX_MA);

@@ -258,7 +258,7 @@ static void reset_charger(void)
 	fail_vadc_channel = -1;
 	inhibited = false;
 	usb_present = fast_on = chg_done = chg_failed = resuming = eoc_active = false;
-	arb_wait = done_wait = false;
+	arb_wait = done_wait = have_trim_center = false;
 	vddmax_mv = ibatmax_ma = 0;
 	eoc_count = vbat_low_count = 0;
 	set_battery_mv(4350);
@@ -278,6 +278,32 @@ static void start_charging(void)
 	pmic_charger_configure();
 	charger_poll_times(1);
 	CHECK(usb_present && fast_on && eoc_active && (regs[CHGR_CHG_CTRL] & CHG_EN));
+}
+
+static void test_charger_trim(void)
+{
+	reset_charger();
+	fail_addr = BUCK_CTRL_TRIM1;
+	pmic_charger_configure();
+	CHECK(regs[BUCK_CTRL_TRIM1] == 0x75 && regs[CHGR_VDD_MAX] == (4350 - 3240) / 10);
+	fail_addr = 0;
+	vddmax_set(0);
+	CHECK(regs[BUCK_CTRL_TRIM1] == 0x75 && trim_center == 7);
+}
+
+static void test_trim_after_failures(void)
+{
+	for (int i = 0; i < 3; i++) {
+		start_charging();
+		set_battery_mv(4330);
+		have_trim_center = i > 0;
+		*(i == 2 ? &fail_write_addr : &fail_addr) = BUCK_CTRL_TRIM1;
+		charger_poll_times(5);
+		CHECK(regs[BUCK_CTRL_TRIM1] == 0x75);
+		fail_addr = fail_write_addr = 0;
+		charger_poll_times(1);
+		CHECKF(regs[BUCK_CTRL_TRIM1] == 0x95, "trim %02x", regs[BUCK_CTRL_TRIM1]);
+	}
 }
 
 static void test_cable_status(void)
@@ -369,6 +395,8 @@ int main(void)
 {
 	test_rtc();
 	test_rtc_second_boundary();
+	test_charger_trim();
+	test_trim_after_failures();
 	test_cable_status();
 	test_charger_status();
 	test_end_of_charge();
