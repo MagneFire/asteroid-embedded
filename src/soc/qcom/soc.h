@@ -242,6 +242,7 @@ bool pmic_is_known(void);
 bool pmic_is_power_off_armed(void);
 /* The next PS_HOLD drop also resets the PMIC, and DRAM is lost. */
 void pmic_arm_hard_reset(void);
+int pmic_arm_watchdog(uint8_t seconds) __attribute__((warn_unused_result));
 /* Adds what the bootloader says to the PMIC's boot reason. */
 void boot_reason_add(const char *text);
 uint32_t pmic_measure_battery_mv(void);

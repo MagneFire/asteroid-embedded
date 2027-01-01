@@ -2,7 +2,8 @@
  * 0x08) records why the chip powered on and decides what a PS_HOLD drop
  * does: configured here as a warm reset so DRAM, and with it the
  * persistent log, survives every reboot the firmware or the watchdog
- * causes, except a deliberate one on the SDA429W. */
+ * causes, except a deliberate one on the SDA429W and the PMIC's own
+ * watchdog. */
 #include <string.h>
 #include "asteroid.h"
 #include "board/board.h"
@@ -39,6 +40,11 @@
 #define PON_KPDPWR_S2_TIMER    0x000841
 #define PON_KPDPWR_S2_CNTL     0x000842
 #define PON_KPDPWR_S2_CNTL2    0x000843
+#define PON_WD_S1_TIMER        0x000854 /* seconds */
+#define PON_WD_S2_TIMER        0x000855
+#define PON_WD_S2_CNTL         0x000856
+#define PON_WD_S2_CNTL2        0x000857
+#define PON_WD_PET             0x000858
 #define RESET_TYPE_HARD        0x7
 #define RESET_TYPE_WARM        0x1
 #define RESET_TYPE_SHUTDOWN    0x4
@@ -114,6 +120,29 @@ static void key_reset(uint16_t ms)
 		 s1_ms[i]);
 }
 
+/* Stopped by pmic_init. Unlike a bite of the SoC's own watchdog, its reset
+ * does not need the secure world. */
+int pmic_arm_watchdog(uint8_t seconds)
+{
+	const struct {
+		uint32_t reg;
+		uint8_t value;
+	} writes[] = {
+		{ PON_WD_S2_CNTL2, 0 },           { PON_WD_S1_TIMER, seconds },
+		{ PON_WD_S2_TIMER, 1 },           { PON_WD_S2_CNTL, RESET_TYPE_HARD },
+		{ PON_WD_S2_CNTL2, S2_RESET_EN }, { PON_WD_PET, 1 },
+	};
+
+	for (unsigned i = 0; i < ARRAY_SIZE(writes); i++) {
+		int ret = spmi_write(writes[i].reg, &writes[i].value, 1);
+		if (ret)
+			return ret;
+		if (!i)
+			delay_us(PS_HOLD_WAIT_US);
+	}
+	return 0;
+}
+
 static void reasons_gen1(void)
 {
 	uint8_t pon = pmic_read(PON_REASON1);
@@ -185,6 +214,10 @@ void pmic_init(void)
 	else
 		reasons_gen1();
 
+	uint8_t off = 0;
+	int ret = spmi_write(PON_WD_S2_CNTL2, &off, 1);
+	if (ret)
+		log_printf("pmic: watchdog not stopped (%d)\n", ret);
 	set_ps_hold_reset(RESET_TYPE_WARM);
 	snprintf(reason + strlen(reason), sizeof reason - strlen(reason), " ps_hold %02x/%02x",
 		 pmic_read(PON_PS_HOLD_RESET_CTL), pmic_read(PON_PS_HOLD_RESET_CTL2));
