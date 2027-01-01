@@ -1,8 +1,9 @@
 /* Reset and power-off. The bootloader reads a word in the scratchpad
  * after a reset: 'B', 'M' and a command, 'b' to stay in its fastboot,
- * nothing to start the installed system. The reset is the PRCM's
- * global software reset. Power-off is the PMIC's doing: a rising edge
- * on its watchdog input, a pin that is otherwise left unconnected. */
+ * 'r' to start the recovery, nothing to start the installed system. The
+ * reset is the PRCM's global software reset. Power-off is the PMIC's
+ * doing: a rising edge on its watchdog input, a pin that is otherwise
+ * left unconnected. */
 #include "asteroid.h"
 #include "board/drivers.h"
 #include "bt/bt.h"
@@ -47,7 +48,10 @@ static void __attribute__((noreturn)) reset_now(void)
 		gpio_set(GPIO_WDI, 1);
 		delay_ms(1000);
 	}
-	writel(BOOT_MODE(reboot_target == REBOOT_BOOTLOADER ? 'b' : 0), CONTROL_SCRATCHPAD_BOOT);
+	writel(BOOT_MODE(reboot_target == REBOOT_BOOTLOADER ? 'b' :
+			 reboot_target == REBOOT_RECOVERY   ? 'r' :
+							      0),
+	       CONTROL_SCRATCHPAD_BOOT);
 	writel(readl(PRM_RSTCTRL) | RST_DPLL3, PRM_RSTCTRL);
 	delay_ms(1000);
 	wdt_arm(0, 100, NULL);
