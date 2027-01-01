@@ -49,9 +49,15 @@ void clk_init(void);
 unsigned irq_read_exception(void);
 unsigned irq_read_active(void);
 uint32_t irq_get_count(void);
+
+enum sleep_depth {
+	SLEEP_LIGHT,
+	SLEEP_DEEP, /* only with the SPI slave suspended */
+};
+
 /* Waits for an interrupt or the time, unless is_busy says there is work.
  * Interrupts are masked while it is asked. */
-void timer_sleep(uint32_t duration_ms, bool (*is_busy)(void));
+void timer_sleep(uint32_t duration_ms, enum sleep_depth depth, bool (*is_busy)(void));
 
 void power_init(void);
 bool power_can_sleep_deep(void);

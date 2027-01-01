@@ -100,7 +100,7 @@ void wdt_arm(uint32_t bark_ms, uint32_t bite_ms, void (*bark)(void))
 {
 }
 
-void timer_sleep(uint32_t duration_ms, bool (*is_busy)(void))
+void timer_sleep(uint32_t duration_ms, enum sleep_depth depth, bool (*is_busy)(void))
 {
 }
 

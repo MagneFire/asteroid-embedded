@@ -312,6 +312,6 @@ int main(void)
 		motion_poll(now);
 		send_log();
 		spis_poll();
-		timer_sleep(choose_sleep_ms(), has_work);
+		timer_sleep(choose_sleep_ms(), SLEEP_LIGHT, has_work);
 	}
 }

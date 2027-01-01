@@ -15,6 +15,7 @@
 #define SPINS_MAX     100000
 /* A match this close may pass before it is armed. */
 #define SLEEP_TICKS_MIN 8
+#define DEEP_TICKS_MIN  33
 
 static uint32_t last_low, high;
 
@@ -104,7 +105,16 @@ void delay_ms(uint32_t duration_ms)
 	}
 }
 
-void timer_sleep(uint32_t duration_ms, bool (*is_busy)(void))
+static void sleep_core(enum sleep_depth depth, uint32_t ticks_left)
+{
+	if (depth == SLEEP_LIGHT || ticks_left < DEEP_TICKS_MIN) {
+		power_sleep_light();
+		return;
+	}
+	power_sleep_deep();
+}
+
+void timer_sleep(uint32_t duration_ms, enum sleep_depth depth, bool (*is_busy)(void))
 {
 	uint32_t ticks = duration_ms * TIMER_RATE_HZ / 1000;
 	if (ticks < SLEEP_TICKS_MIN)
@@ -116,8 +126,11 @@ void timer_sleep(uint32_t duration_ms, bool (*is_busy)(void))
 		writel(start + ticks, WAKE_MATCH);
 		writel(WAKE_ARM, WAKE_CTRL);
 	}
-	if (armed && !is_busy() && read_counter() - start < ticks - 2)
-		power_sleep_light();
+	if (armed && !is_busy()) {
+		uint32_t passed = read_counter() - start;
+		if (passed < ticks - 2)
+			sleep_core(depth, ticks - passed);
+	}
 	irq_restore(state);
 	/* Another interrupt may have ended the sleep. */
 	writel(WAKE_ACK, WAKE_CTRL);
