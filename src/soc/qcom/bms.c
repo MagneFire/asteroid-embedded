@@ -82,7 +82,7 @@ static const struct {
 };
 
 static const struct battery_cell *cell;
-static int temp, die_mc, v0625_uv, v1250_uv;
+static int temp = 250, die_mc, v0625_uv, v1250_uv;
 static int last_ocv_uv, last_ocv_temp, ocv_reading_at_100 = -1, prev_ocv_raw = -1;
 static int64_t sw_cc_uah;
 static int last_cc_uah;
@@ -332,12 +332,6 @@ bool pmic_measure_battery_temp(int *decidegrees)
 				       (therm_mv(i) - therm_mv(i - 1)) +
 			       therm_t(i - 1);
 	return true;
-}
-
-static int battery_temp(void)
-{
-	int t;
-	return pmic_measure_battery_temp(&t) ? t : 250;
 }
 
 /* Battery voltage register reading to uV, corrected for the PMIC's
@@ -803,10 +797,11 @@ static void report_soc(void)
 
 static void measure_params(struct params *params)
 {
-	int ocv_raw;
+	int ocv_raw, measured_temp;
 	int64_t cc_count;
 	recalc_pending = false;
-	temp = battery_temp();
+	if (pmic_measure_battery_temp(&measured_temp))
+		temp = measured_temp;
 	vadc_calibrate();
 	read_soc_params(&ocv_raw, &cc_count);
 	soc_params(cc_count, params);
