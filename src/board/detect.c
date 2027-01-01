@@ -288,8 +288,23 @@ static void read_bootargs(const void *fdt)
 	}
 }
 
+static uint32_t boot_machtype;
+static const void *boot_tree;
+
+uint32_t boot_get_machtype(void)
+{
+	return boot_machtype;
+}
+
+const void *boot_get_tree(void)
+{
+	return boot_tree;
+}
+
 void board_detect(uint32_t machtype, const void *fdt)
 {
+	boot_machtype = machtype;
+	boot_tree = fdt;
 	uint32_t w = 0, h = 0;
 	const char *model = fdt_is_valid(fdt) ? fdt_prop(fdt, "/", "model", NULL) : NULL;
 	uint32_t platform = smem_read_hw_platform(), subtype = smem_read_hw_subtype();

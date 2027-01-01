@@ -123,11 +123,6 @@ int soc_dload_mode(bool on)
 	return ret;
 }
 
-int soc_ram_boot(const uint8_t *kernel)
-{
-	return -ENODEV;
-}
-
 /* Without this a watchdog bite stops in the secure debug image instead
  * of resetting the chip, and a PS_HOLD drop may be ignored. Download mode
  * is cleared as well. */

@@ -126,6 +126,14 @@ static void enable_in(uint32_t tval)
 	}
 }
 
+void timer_stop(void)
+{
+	if (chip_is_429())
+		__asm__ volatile("mcr p15, 0, %0, c14, c3, 1" ::"r"(0)); /* CNTV_CTL */
+	else
+		__asm__ volatile("mcr p15, 0, %0, c14, c2, 1" ::"r"(0)); /* CNTP_CTL */
+}
+
 /* After a power collapse: the core's timer starts out disabled. */
 void timer_resume(void)
 {

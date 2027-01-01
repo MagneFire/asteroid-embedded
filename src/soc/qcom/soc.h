@@ -307,6 +307,10 @@ bool rpm_can_collapse_system(void);
 void rpm_unused_rails_off(void);
 void rpm_bus_votes(void);
 void dload_clear(void);
+void timer_stop(void);
+/* What the bootloader passed on. */
+uint32_t boot_get_machtype(void);
+const void *boot_get_tree(void);
 int scm_wdog_debug_disable(void);
 /* PSCI, on the SDA429W only: these return if the secure world refuses. */
 void scm_psci_reset(void);
