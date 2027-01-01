@@ -1,7 +1,7 @@
 /* The APQ8026's USB block: the ChipIdea high-speed controller behind
- * the ULPI PHY the bootloader already brought up. The firmware
- * re-enables the clocks, resets the controller and keeps the PHY on
- * external VBUS sensing (as the bootloader runs it). */
+ * the ULPI PHY. The firmware sets the core clock, which the bootloader
+ * only does for fastboot, enables the clocks, resets the controller and
+ * keeps the PHY on external VBUS sensing (as the bootloader runs it). */
 #include "asteroid.h"
 #include "board/board.h"
 #include "usb/usb_port.h"
@@ -22,6 +22,9 @@
 #define PORTSC_CCS                BIT(0)
 #define PORTSC_SUSP               BIT(7)
 #define PORTSC_PHCD               BIT(23)
+#define RCG_UPDATE                BIT(0)
+#define RCG_SRC_GPLL0             (1u << 8)
+#define CORE_CLOCK_MAX_KHZ        80000u
 
 /* Both controller clocks are off, so no USB register may be touched. */
 static bool usb_clocks_off;
@@ -69,8 +72,21 @@ static bool controller_init(bool select)
 	return ok;
 }
 
+/* 80 MHz, or 75 MHz on the APQ8026: the crystal is too slow for high speed. */
+static void core_clock_set_rate(void)
+{
+	const uint32_t divider = (chip->gpll0_khz + CORE_CLOCK_MAX_KHZ - 1) / CORE_CLOCK_MAX_KHZ;
+	writel(readl(GCC(chip->gpll0_vote)) | BIT(0), GCC(chip->gpll0_vote));
+	reg_wait(GCC(chip->gpll0_status), chip->gpll0_ready, chip->gpll0_ready, 1000);
+	writel(RCG_SRC_GPLL0 | (2 * divider - 1), GCC_USB_HS_SYSTEM_CMD_RCGR + 4);
+	writel(readl(GCC_USB_HS_SYSTEM_CMD_RCGR) | RCG_UPDATE, GCC_USB_HS_SYSTEM_CMD_RCGR);
+	if (!reg_wait(GCC_USB_HS_SYSTEM_CMD_RCGR, RCG_UPDATE, 0, 1000))
+		log_printf("usb: core clock rate not set\n");
+}
+
 bool usb_port_init(void)
 {
+	core_clock_set_rate();
 	return controller_init(true);
 }
 
