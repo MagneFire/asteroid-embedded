@@ -258,9 +258,10 @@ static void reset_charger(void)
 	memset(regs, 0, sizeof regs);
 	fail_addr = fail_write_addr = fail_after = 0;
 	fail_vadc_channel = -1;
-	inhibited = limits_set = charge_set = charge_wanted = false;
+	inhibited = limits_set = paths_set = usb_set = charge_set = charge_wanted = false;
 	usb_present = fast_on = chg_done = chg_failed = resuming = eoc_active = false;
 	arb_wait = done_wait = have_trim_center = false;
+	vbatdet_pending = bypass_pending = release_pending = false;
 	vddmax_mv = ibatmax_ma = 0;
 	eoc_count = vbat_low_count = unlimited_charging = 0;
 	set_battery_mv(4350);
@@ -356,6 +357,51 @@ static void test_end_of_charge(void)
 	CHECK(chg_done && !(regs[CHGR_CHG_CTRL] & CHG_EN));
 }
 
+static void check_charge_ends(void)
+{
+	eoc_count = 0;
+	for (int i = 0; i < 2 * EOC_COUNT && !chg_done; i++)
+		charger_poll_times(1);
+	CHECK(chg_done && !(regs[CHGR_CHG_CTRL] & CHG_EN));
+}
+
+static void test_end_of_charge_without_presence(void)
+{
+	reset_charger();
+	fail_addr = BAT_IF_PRES_STATUS;
+	pmic_charger_configure();
+	check_charge_ends();
+
+	start_charging();
+	fail_addr = BAT_IF_PRES_STATUS;
+	regs[SMBB_USB + SMBB_RT_STS] |= USB_RT_CHG_GONE;
+	charger_poll_after(1000);
+	CHECK(arb_wait && !(regs[CHGR_CHG_CTRL] & CHG_EN));
+	set_cable(true);
+	check_charge_ends();
+	CHECK(release_pending);
+}
+
+static void test_end_of_charge_without_bypass(void)
+{
+	const uint8_t resume_code = (4350 - RESUME_DELTA_MV - 3240) / 20,
+		      raised_code = (4350 + RESUME_DELTA_MV - 3240) / 20;
+	reset_charger();
+	fail_write_addr = CHGR_COMP_OVR1;
+	pmic_charger_configure();
+	check_charge_ends();
+	CHECK(!fast_on && regs[CHGR_VBAT_DET] == resume_code);
+
+	regs[SMBB_CHGR + SMBB_RT_STS] = 0;
+	charger_poll_times(2);
+	CHECK(resuming && regs[CHGR_VBAT_DET] == raised_code && (regs[CHGR_CHG_CTRL] & CHG_EN));
+	regs[SMBB_CHGR + SMBB_RT_STS] = CHGR_RT_FAST;
+	charger_poll_after(1000);
+	CHECK(!resuming && fast_on && eoc_active && !chg_done);
+	CHECK(regs[CHGR_VBAT_DET] == resume_code);
+	check_charge_ends();
+}
+
 static void test_charge_enable(void)
 {
 	start_charging();
@@ -397,10 +443,44 @@ static void test_full_mask_update(void)
 {
 	reset_charger();
 	fail_addr = CHGR_COMP_OVR1;
-	vbatdet_bypass(true);
+	vbatdet_set_bypass(true);
+	CHECK(!bypass_pending && regs[CHGR_COMP_OVR1] == 1);
+	vbatdet_set_bypass(false);
+	CHECK(!bypass_pending && !regs[CHGR_COMP_OVR1]);
+}
+
+static void test_bypass_retry(void)
+{
+	start_charging();
 	CHECK(regs[CHGR_COMP_OVR1] == 1);
-	vbatdet_bypass(false);
-	CHECK(!regs[CHGR_COMP_OVR1]);
+	fail_write_addr = CHGR_COMP_OVR1;
+	regs[SMBB_CHGR + SMBB_RT_STS] = 0;
+	charger_poll_after(1000);
+	CHECK(regs[CHGR_COMP_OVR1] == 1);
+	fail_write_addr = 0;
+	charger_poll_after(1000);
+	CHECK(!regs[CHGR_COMP_OVR1] && !fast_on);
+}
+
+static void test_vbatdet_retry(void)
+{
+	reset_charger();
+	fail_write_addr = CHGR_VBAT_DET;
+	pmic_charger_configure();
+	CHECK(!regs[CHGR_VBAT_DET]);
+	charger_poll_after(1000);
+	charger_poll_after(1000);
+	CHECK(!regs[CHGR_VBAT_DET]);
+	fail_write_addr = 0;
+	charger_poll_after(1000);
+	CHECK(regs[CHGR_VBAT_DET] == (4350 - RESUME_DELTA_MV - 3240) / 20);
+
+	fail_write_addr = CHGR_VBAT_DET;
+	pmic_charger_limits(4200, 100);
+	CHECK(regs[CHGR_VBAT_DET] == (4350 - RESUME_DELTA_MV - 3240) / 20);
+	fail_write_addr = 0;
+	charger_poll_after(1000);
+	CHECK(regs[CHGR_VBAT_DET] == (4200 - RESUME_DELTA_MV - 3240) / 20);
 }
 
 static void test_no_resume_without_limits(void)
@@ -485,6 +565,55 @@ static void test_changed_limits_retry(void)
 	CHECK(regs[CHGR_CHG_CTRL] & CHG_EN);
 }
 
+static void test_paths_retry(void)
+{
+	reset_charger();
+	fail_addr = USB_OVP_CTL;
+	pmic_charger_configure();
+	CHECK(!regs[USB_OVP_CTL] && (regs[CHGR_CHG_CTRL] & CHG_EN));
+	fail_addr = 0;
+	charger_poll_after(1000);
+	CHECK(regs[USB_OVP_CTL] == 0x03 && paths_set);
+}
+
+static void test_cable_change_retry(void)
+{
+	start_charging();
+	CHECK(!(regs[BAT_IF_BATFET_CTRL4] & 0xc0));
+	fail_addr = BAT_IF_BATFET_CTRL4;
+	set_cable(false);
+	charger_poll_after(1000);
+	CHECK(!usb_present && !regs[USB_IMAX] && !(regs[BAT_IF_BATFET_CTRL4] & 0xc0));
+	fail_addr = 0;
+	charger_poll_after(1000);
+	CHECK((regs[BAT_IF_BATFET_CTRL4] & 0xc0) == 0x40);
+
+	fail_write_addr = BAT_IF_BATFET_CTRL4;
+	set_cable(true);
+	charger_poll_after(1000);
+	CHECK(usb_present && (regs[BAT_IF_BATFET_CTRL4] & 0xc0) == 0x40);
+	uint32_t eoc_before = eoc_t;
+	fail_write_addr = 0;
+	charger_poll_after(1000);
+	CHECK(!(regs[BAT_IF_BATFET_CTRL4] & 0xc0) && eoc_t == eoc_before);
+}
+
+static void test_run_on_battery_retry(void)
+{
+	start_charging();
+	regs[BAT_IF_PRES_STATUS] = BIT(7);
+	regs[SMBB_USB + SMBB_RT_STS] |= USB_RT_CHG_GONE;
+	charger_poll_after(1000);
+	CHECK(regs[CHGR_CHG_CTRL] == CHG_ON_BAT_FORCE);
+	set_cable(true);
+	fail_addr = BAT_IF_PRES_STATUS;
+	charger_poll_after(1000);
+	CHECK((regs[CHGR_CHG_CTRL] & CHG_ON_BAT_FORCE) && release_pending && !arb_wait);
+	fail_addr = 0;
+	charger_poll_after(1000);
+	CHECK(regs[CHGR_CHG_CTRL] == CHG_EN && !release_pending);
+}
+
 int main(void)
 {
 	test_rtc();
@@ -494,14 +623,21 @@ int main(void)
 	test_cable_status();
 	test_charger_status();
 	test_end_of_charge();
+	test_end_of_charge_without_presence();
+	test_end_of_charge_without_bypass();
 	test_charge_enable();
 	test_register_update();
 	test_full_mask_update();
+	test_bypass_retry();
+	test_vbatdet_retry();
 	test_no_resume_without_limits();
 	test_limits_retry();
 	test_safety_timer_retry();
 	test_limits_retry_inhibited();
 	test_changed_limits_retry();
+	test_paths_retry();
+	test_cable_change_retry();
+	test_run_on_battery_retry();
 	if (!failures)
 		printf("pmic: ok\n");
 	return failures ? 1 : 0;

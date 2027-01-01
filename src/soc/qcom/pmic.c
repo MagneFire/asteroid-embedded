@@ -625,6 +625,8 @@ static bool usb_present, fast_on, chg_done, chg_failed, resuming, eoc_active;
 static unsigned eoc_count, vbat_low_count;
 static uint32_t poll_t, eoc_t, arb_t, done_t;
 static bool arb_wait, done_wait;
+static int32_t vbatdet_mv;
+static bool vbatdet_pending, bypass_pending, release_pending;
 
 static int smbb_merge(uint32_t addr, uint8_t mask, uint8_t *val)
 {
@@ -672,7 +674,7 @@ static int smbb_apply(const struct smbb_setting *settings, unsigned count)
 	return first_error;
 }
 
-static bool inhibited, limits_set, charge_wanted, charge_set;
+static bool inhibited, limits_set, paths_set, usb_set, charge_wanted, charge_set;
 
 static void charge_set_enabled(bool enabled)
 {
@@ -697,15 +699,24 @@ void pmic_charger_inhibit(bool on)
 		log_printf("charger: still enabled after holding it off\n");
 }
 
-static void force_run_on_battery(bool on)
+static int force_run_on_battery(bool forced)
 {
-	if (pmic_read(BAT_IF_PRES_STATUS) & BIT(7))
-		smbb_update(CHGR_CHG_CTRL, CHG_ON_BAT_FORCE, on ? CHG_ON_BAT_FORCE : 0);
+	uint8_t present;
+	int ret = spmi_read(BAT_IF_PRES_STATUS, &present, 1);
+	if (ret || !(present & BIT(7)))
+		return ret;
+	return smbb_update(CHGR_CHG_CTRL, CHG_ON_BAT_FORCE, forced ? CHG_ON_BAT_FORCE : 0);
+}
+
+static void run_on_battery_release(void)
+{
+	release_pending = force_run_on_battery(false) != 0;
 }
 
 static void vbatdet_set(int32_t mv)
 {
-	pmic_write(CHGR_VBAT_DET, (uint8_t)((mv - 3240) / 20));
+	vbatdet_mv = mv;
+	vbatdet_pending = smbb_update(CHGR_VBAT_DET, 0xff, (uint8_t)((mv - 3240) / 20)) != 0;
 }
 
 /* Fails only without the voltage itself set; the trim can wait. */
@@ -743,9 +754,25 @@ static void vddmax_adjust(int32_t vbat_mv)
 	vddmax_set(new_delta_mv);
 }
 
-static void vbatdet_bypass(bool on)
+static void vbatdet_set_bypass(bool enabled)
 {
-	smbb_update_secure(CHGR_COMP_OVR1, 0xff, on ? 0x01 : 0);
+	bypass_pending = smbb_update_secure(CHGR_COMP_OVR1, 0xff, enabled ? 0x01 : 0) != 0;
+}
+
+static void usb_path_set(void)
+{
+	static const struct smbb_setting attached[] = {
+		{ USB_ENUM_T_STOP, BIT(0), BIT(0), false },
+		{ USB_IMAX, 0xff, USB_WALL_MA / 100, false },
+		{ BAT_IF_BATFET_CTRL4, 0xc0, 0, false },
+	};
+	static const struct smbb_setting detached[] = {
+		{ USB_SUSP, BIT(0), 0, false },
+		{ USB_IMAX, 0xff, 0, false },
+		{ BAT_IF_BATFET_CTRL4, 0xc0, 0x40, false },
+	};
+	usb_set = !(usb_present ? smbb_apply(attached, ARRAY_SIZE(attached)) :
+				  smbb_apply(detached, ARRAY_SIZE(detached)));
 }
 
 static void usb_changed(bool present)
@@ -753,18 +780,10 @@ static void usb_changed(bool present)
 	usb_present = present;
 	chg_done = false;
 	chg_failed = false;
-	if (present) {
-		smbb_update(USB_ENUM_T_STOP, BIT(0), BIT(0));
-		pmic_write(USB_IMAX, USB_WALL_MA / 100);
-		smbb_update(BAT_IF_BATFET_CTRL4, 0xc0, 0);
-		eoc_active = true;
+	usb_path_set();
+	eoc_active = present;
+	if (present)
 		eoc_t = time_ms();
-	} else {
-		smbb_update(USB_SUSP, BIT(0), 0);
-		pmic_write(USB_IMAX, 0);
-		smbb_update(BAT_IF_BATFET_CTRL4, 0xc0, 0x40);
-		eoc_active = false;
-	}
 }
 
 static bool charging_now(uint8_t chg, uint8_t bat)
@@ -882,6 +901,25 @@ static void charger_set_limits(void)
 	limits_set = !smbb_apply(settings, ARRAY_SIZE(settings));
 }
 
+static void charger_set_paths(void)
+{
+	static const struct smbb_setting settings[] = {
+		{ BUCK_COMP_OVRIDE1, 0xc0, 0x80, true },
+		{ BUCK_VBAT_REG_MODE, BIT(0), BIT(0), false },
+		{ BUCK_VCHG_OV, 0xff, 0, true },
+		{ BAT_IF_BPD_CTRL, 0x03, BIT(1), false },
+		{ BAT_IF_VREF_THM_CTRL, 0xc0, 0xc0, false },
+		{ USB_OVP_CTL, 0x03, 0x03, false },
+		{ USB_ENUM_T_STOP, BIT(0), BIT(0), false },
+		{ USB_CHG_GONE_REV_BST, 0xff, 0x80, true },
+		{ USB_OCP_THR, 0x03, 0, false },
+		{ MISC_BOOT_DONE, BIT(7), BIT(7), false },
+	};
+	paths_set = !smbb_apply(settings, ARRAY_SIZE(settings));
+	if (board->chg.no_thermistor && smbb_update(BAT_IF_BTC_CTRL, BTC_ENABLED, 0))
+		paths_set = false;
+}
+
 /* What did not get through is tried again at each poll. */
 static void charger_retry(void)
 {
@@ -890,8 +928,16 @@ static void charger_retry(void)
 		if (limits_set)
 			charge_set = false;
 	}
+	if (!paths_set)
+		charger_set_paths();
 	if (!charge_set)
 		charge_set_enabled(charge_wanted);
+	if (vbatdet_pending)
+		vbatdet_set(vbatdet_mv);
+	if (bypass_pending)
+		vbatdet_set_bypass(fast_on);
+	if (release_pending)
+		run_on_battery_release();
 }
 
 void pmic_charger_configure(void)
@@ -900,26 +946,11 @@ void pmic_charger_configure(void)
 	charger_set_limits();
 	if (!limits_set)
 		log_printf("charger: limits not set, charging kept off\n");
-
-	smbb_update_secure(BUCK_COMP_OVRIDE1, 0xc0, 0x80);
-	smbb_update(BUCK_VBAT_REG_MODE, BIT(0), BIT(0));
 	have_trim_center = false;
-	smbb_update_secure(BUCK_VCHG_OV, 0xff, 0);
-
-	smbb_update(BAT_IF_BPD_CTRL, 0x03, BIT(1));
-	smbb_update(BAT_IF_VREF_THM_CTRL, 0xc0, 0xc0);
-	if (board->chg.no_thermistor)
-		smbb_update(BAT_IF_BTC_CTRL, BTC_ENABLED, 0);
-
-	smbb_update(USB_OVP_CTL, 0x03, 0x03);
-	smbb_update(USB_ENUM_T_STOP, BIT(0), BIT(0));
-	smbb_update_secure(USB_CHG_GONE_REV_BST, 0xff, 0x80);
-	smbb_update(USB_OCP_THR, 0x03, 0);
-
-	smbb_update(MISC_BOOT_DONE, BIT(7), BIT(7));
+	charger_set_paths();
 
 	charge_set_enabled(true);
-	force_run_on_battery(false);
+	run_on_battery_release();
 	vddmax_delta_mv = 0;
 	vddmax_set(vddmax_delta_mv);
 	usb_changed(pmic_read(SMBB_USB + SMBB_RT_STS) & USB_RT_VALID);
@@ -969,7 +1000,7 @@ static void eoc_check(uint8_t chg, uint8_t bat)
 	chg_done = true;
 	charge_set_enabled(false);
 	fast_on = false;
-	vbatdet_bypass(false);
+	vbatdet_set_bypass(false);
 	done_wait = true;
 	done_t = time_ms();
 	eoc_active = false;
@@ -1006,6 +1037,8 @@ void pmic_charger_poll(uint32_t soc)
 
 	if (!!(usb & USB_RT_VALID) != usb_present)
 		usb_changed(usb & USB_RT_VALID);
+	else if (!usb_set)
+		usb_path_set();
 
 	if (done_wait && now - done_t >= 2000) {
 		done_wait = false;
@@ -1016,7 +1049,7 @@ void pmic_charger_poll(uint32_t soc)
 		arb_wait = false;
 		if (!chg_done)
 			charge_set_enabled(true);
-		force_run_on_battery(false);
+		run_on_battery_release();
 	} else if (!arb_wait && usb_present && (usb & USB_RT_CHG_GONE)) {
 		charge_set_enabled(false);
 		force_run_on_battery(true);
@@ -1033,7 +1066,7 @@ void pmic_charger_poll(uint32_t soc)
 	bool fast = chg & CHGR_RT_FAST;
 	if (fast != fast_on) {
 		fast_on = fast;
-		vbatdet_bypass(fast);
+		vbatdet_set_bypass(fast);
 		if (fast) {
 			chg_done = false;
 			chg_failed = false;
