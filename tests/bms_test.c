@@ -33,9 +33,10 @@ const struct board *board = &test_board;
 
 static uint8_t regs[0x10000];
 static uint32_t now_sec, fail_addr, charger_soc;
-static bool cable, charging, bias_missing;
+static bool animating, fail_vadc, cable, charging, bias_missing;
 static int battery_uv, temp_code, fail_channel;
 static int32_t current_ua;
+static unsigned fail_after, counter_reads;
 
 uint64_t timer_count(void)
 {
@@ -60,12 +61,13 @@ const char *fmt_decidegrees(int decidegrees)
 
 bool frame_is_busy(void)
 {
-	return false;
+	return animating;
 }
 
 int spmi_read(uint32_t addr, uint8_t *buf, unsigned len)
 {
-	bool failed = addr == fail_addr;
+	bool failed = addr == fail_addr && !(fail_after && fail_after--);
+	counter_reads += addr == BMS_CC_DATA0;
 	for (unsigned i = 0; i < len; i++)
 		buf[i] = failed ? 0x5b : regs[addr + i];
 	return failed ? -EIO : 0;
@@ -86,7 +88,7 @@ void pmic_write(uint32_t addr, uint8_t val)
 int pmic_measure_vadc_raw(uint8_t chan, uint8_t settle)
 {
 	(void)settle;
-	if (chan == fail_channel)
+	if (fail_vadc || chan == fail_channel)
 		return -ETIMEDOUT;
 	switch (chan) {
 	case CHAN_REF_625MV:
@@ -214,9 +216,9 @@ static void poll_for(unsigned secs)
 
 static void reads_working(void)
 {
-	fail_addr = 0;
+	fail_addr = fail_after = 0;
 	fail_channel = -1;
-	bias_missing = false;
+	fail_vadc = bias_missing = false;
 }
 
 /* The gauge as it was before its init, with a stored value of soc. */
@@ -224,7 +226,7 @@ static void reset_gauge(int soc, int ocv_uv)
 {
 	memset(regs, 0, sizeof regs);
 	reads_working();
-	cable = charging = false;
+	animating = cable = charging = false;
 	now_sec += 1000;
 	temp = 250;
 	temp_code = CODE_0V + 9359;
@@ -245,7 +247,7 @@ static void reset_gauge(int soc, int ocv_uv)
 	shutdown_iavg_ma = MIN_IAVG_MA;
 	charge_start_sec = batt_id_failures = 0;
 	catch_up_sec = 0;
-	at_cutoff = fake_low = recalc_pending = started = false;
+	at_cutoff = fake_low = recalc_pending = started = read_failed = false;
 	regs[BMS_IADC_CH_SEL] = BMS_IADC_EXT_RSENSE;
 	regs[BMS_SOC_STORAGE] = (uint8_t)((soc + 1) << 1);
 	current_ua = 10000;
@@ -254,9 +256,155 @@ static void reset_gauge(int soc, int ocv_uv)
 	battery_uv = ocv_uv - 2000;
 }
 
+static void test_failed_voltage(void)
+{
+	reset_gauge(10, 3410000);
+	battery_uv = 3480000;
+	battery_pmic.init();
+	poll_for(30);
+	int before = last_soc;
+	bool low_before = low_voltage;
+	CHECK(before > 0 && before < 15);
+
+	CHECK(vbat_uv() > 3470000 && vbat_uv() < 3490000);
+	fail_channel = CHAN_VBAT_SNS;
+	CHECK(vbat_uv() < 0);
+	fail_channel = CHAN_REF_625MV;
+	CHECK(vbat_uv() < 0);
+	fail_channel = CHAN_REF_1250MV;
+	CHECK(vbat_uv() < 0);
+
+	fail_channel = -1;
+	fail_vadc = true;
+	poll_for(300);
+	CHECK(last_soc == before && !at_cutoff && !cutoff_count && low_voltage == low_before);
+	CHECK(battery_pmic.get_percent() == (uint32_t)before);
+
+	/* The charge ran out by the counter, with no voltage to confirm it. */
+	last_ocv_uv = 3300000;
+	poll_for(300);
+	CHECK(last_soc == 1);
+
+	reads_working();
+	battery_uv = 3350000;
+	poll_for(300);
+	CHECK(last_soc == 0);
+	fail_vadc = true;
+	poll_for(60);
+	CHECK(last_soc == 0);
+}
+
+static void test_failures_between_low_voltages(void)
+{
+	reset_gauge(10, 3410000);
+	battery_pmic.init();
+	struct params params = { .fcc_uah = 400000, .rbatt_mohm = 200, .uuc_uah = 20000 };
+	battery_uv = 3410000;
+	for (int i = 0; i < CUTOFF_CONFIRM; i++)
+		CHECK(adjust_soc(&params, 5) > 0);
+	int count = cutoff_count;
+	CHECK(count == CUTOFF_CONFIRM);
+	fail_vadc = true;
+	for (int i = 0; i < 10; i++)
+		CHECK(adjust_soc(&params, 5) == 5);
+	CHECK(cutoff_count == count);
+	fail_vadc = false;
+	CHECK(adjust_soc(&params, 5) == 0 && at_cutoff);
+}
+
+static void test_failed_voltage_on_cable(void)
+{
+	reset_gauge(50, 3800000);
+	cable = true;
+	battery_pmic.init();
+	fail_vadc = true;
+	poll_for(400);
+	CHECK(!bad_voltage_count && last_soc > 45);
+
+	reads_working();
+	battery_uv = 3000000;
+	poll_for(400);
+	CHECK(bad_voltage_count == PROTECT_COUNT);
+	fail_vadc = true;
+	poll_for(60);
+	CHECK(bad_voltage_count == PROTECT_COUNT);
+}
+
+static void test_failed_voltage_while_charging(void)
+{
+	reset_gauge(50, 3800000);
+	battery_pmic.init();
+	struct params params = { .fcc_uah = 400000, .rbatt_mohm = 200, .uuc_uah = 20000 };
+	status = BAT_CHARGING;
+	soc_at_cv = 80;
+	prev_chg_soc = 95;
+	fail_vadc = true;
+	CHECK(adjust_soc(&params, 90) == 95);
+}
+
+static void test_failed_monitor_reads(void)
+{
+	reset_gauge(50, 3800000);
+	battery_pmic.init();
+	poll_for(60);
+	int soc_before = last_soc, ocv_before = last_ocv_uv, raw = 1234, load_ua = 1234;
+	int64_t cc_before = sw_cc_uah, counted = 1234;
+	CHECK(soc_before == 50);
+
+	static const uint32_t counters[] = { BMS_OCV_FOR_SOC, BMS_CC_DATA0 };
+	for (unsigned i = 0; i < ARRAY_SIZE(counters); i++) {
+		fail_addr = counters[i];
+		CHECK(read_raw(&raw, &counted) == -EIO && raw == 1234 && counted == 1234);
+		CHECK(!regs[BMS_CC_DATA_CTL]);
+		poll_for(120);
+		CHECK(last_soc == soc_before && last_ocv_uv == ocv_before &&
+		      sw_cc_uah == cc_before && read_failed);
+	}
+	fail_addr = BMS_VSENSE_AVG;
+	CHECK(battery_ua(&load_ua) == -EIO && load_ua == 1234 && !regs[BMS_CC_DATA_CTL]);
+	have_last_cc = false;
+	uint32_t tm_before = tm_sec;
+	recalculate();
+	CHECK(last_soc == soc_before && sw_cc_uah == cc_before && tm_sec == tm_before);
+
+	/* What was counted meanwhile is still there: 1 % of the cell. */
+	reads_working();
+	regs[BMS_CC_DATA0 + 2] = 0x28;
+	poll_for(1);
+	CHECK(!read_failed && sw_cc_uah > cc_before && last_ocv_uv == ocv_before);
+
+	fail_addr = BMS_SOC_STORAGE;
+	uint8_t stored = regs[BMS_SOC_STORAGE];
+	poll_for(60);
+	CHECK(regs[BMS_SOC_STORAGE] == stored);
+}
+
+static void test_retry_during_animation(void)
+{
+	reset_gauge(50, 3800000);
+	battery_pmic.init();
+	animating = true;
+	fail_addr = BMS_CC_DATA0;
+	for (unsigned i = 0; i < CALC_MS / 1000 && !read_failed; i++)
+		poll_for(1);
+	CHECK(read_failed);
+	for (int i = 0; i < 2; i++) {
+		unsigned reads_before = counter_reads;
+		poll_for(STATUS_DEFER_S - 1);
+		CHECK(counter_reads == reads_before);
+		poll_for(1);
+		CHECK(counter_reads == reads_before + 1);
+	}
+	reads_working();
+	poll_for(STATUS_DEFER_S);
+	CHECK(!read_failed);
+}
+
 static void test_failed_start(void)
 {
-	static const uint32_t at_start[] = { BMS_IADC_CH_SEL, BMS_SOC_STORAGE, BMS_IAVG_STORAGE };
+	static const uint32_t at_start[] = { BMS_IADC_CH_SEL, BMS_SOC_STORAGE, BMS_IAVG_STORAGE,
+					     BMS_OCV_FOR_SOC, BMS_CC_DATA0,    PON_WARM_RESET1,
+					     BMS_VSENSE_AVG };
 	for (unsigned i = 0; i < ARRAY_SIZE(at_start); i++) {
 		reset_gauge(60, 3800000);
 		uint8_t stored = regs[BMS_SOC_STORAGE];
@@ -272,6 +420,40 @@ static void test_failed_start(void)
 		CHECKF(started && last_soc == 60, "register %04x: %d", at_start[i], last_soc);
 		poll_for(1);
 		CHECK(charger_soc == 60);
+	}
+}
+
+static void test_failed_warm_start(void)
+{
+	reset_gauge(60, 3800000);
+	regs[PON_WARM_RESET1] = 1;
+	fail_channel = CHAN_VBAT_SNS;
+	battery_pmic.init();
+	CHECK(!started && prev_ocv_raw < 0);
+	reads_working();
+	poll_for(1);
+	CHECK(started && last_soc == 60);
+}
+
+static void test_failed_second_read(void)
+{
+	static const uint32_t addrs[] = { BMS_OCV_FOR_SOC, BMS_CC_DATA0, BMS_VSENSE_AVG };
+	for (unsigned i = 0; i < ARRAY_SIZE(addrs); i++) {
+		reset_gauge(60, 3800000);
+		uint8_t stored = regs[BMS_SOC_STORAGE];
+		fail_addr = addrs[i];
+		fail_after = 1;
+		battery_pmic.init();
+		CHECK(prev_ocv_raw >= 0 && read_failed && calculated_soc == NONE);
+		charging = cable = true;
+		poll_for(5);
+		charging = false;
+		poll_for(5);
+		CHECK(last_soc == NONE && regs[BMS_SOC_STORAGE] == stored);
+		CHECK(battery_pmic.get_percent() == 50);
+		reads_working();
+		poll_for(1);
+		CHECKF(started && last_soc == 60, "register %04x: %d", addrs[i], last_soc);
 	}
 }
 
@@ -336,7 +518,15 @@ static void test_thermistor_without_bias(void)
 int main(void)
 {
 	fill_tables();
+	test_failed_voltage();
+	test_failures_between_low_voltages();
+	test_failed_voltage_on_cable();
+	test_failed_voltage_while_charging();
+	test_failed_monitor_reads();
+	test_retry_during_animation();
 	test_failed_start();
+	test_failed_warm_start();
+	test_failed_second_read();
 	test_status_change_without_soc();
 	test_failed_battery_id();
 	test_failed_temperature();

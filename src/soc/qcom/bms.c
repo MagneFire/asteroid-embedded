@@ -19,6 +19,7 @@
 #define BMS_VSENSE_AVG      0x004098
 #define BMS_SOC_STORAGE     0x0040b0
 #define BMS_IAVG_STORAGE    0x0040b1
+#define PON_WARM_RESET1     0x00080a
 #define HOLD_OREG_DATA      BIT(0)
 #define CLEAR_CC            BIT(7)
 #define CLEAR_SW_CC         BIT(6)
@@ -102,7 +103,7 @@ static int charging_adjusted_ocv = NONE, catch_up_sec;
 static bool done_charging, last_soc_invalid, last_soc_unbound, was_charging, low_voltage;
 static int cutoff_count, bad_voltage_count;
 static bool at_cutoff, fake_low, charger_gone_hold, usb_was, recalc_pending;
-static bool started;
+static bool started, read_failed;
 static unsigned batt_id_failures;
 static uint32_t pending_sec;
 static int status = BAT_DISCHARGING;
@@ -356,12 +357,15 @@ static int vbat_raw_uv(int raw, bool pon)
 	return (int)(uv * (1000000 + (int64_t)(die_mc - 25000) * 8060 / 100000) / 1000000);
 }
 
+/* The battery voltage, or a negative errno. */
 static int vbat_uv_ref(int c625, int c1250)
 {
 	int code = pmic_measure_vadc_raw(CHAN_VBAT_SNS, 0);
 	if (c625 < 0 || c1250 <= c625 || code < 0)
-		return 0;
-	return (int)(((int64_t)(code - c625) * 625000 / (c1250 - c625) + 625000) * 3 - 3500);
+		return -EIO;
+	int voltage_uv =
+		(int)(((int64_t)(code - c625) * 625000 / (c1250 - c625) + 625000) * 3 - 3500);
+	return voltage_uv < 0 ? 0 : voltage_uv;
 }
 
 static int vbat_uv(void)
@@ -387,13 +391,17 @@ static int64_t sense_uv(int64_t reading)
 	return gain > 0 ? uv * 3291 / gain : uv;
 }
 
-static int battery_ua(void)
+static int battery_ua(int *current_ua)
 {
 	uint8_t data[2];
 	pmic_write(BMS_CC_DATA_CTL, HOLD_OREG_DATA);
-	spmi_read(BMS_VSENSE_AVG, data, 2);
+	int ret = spmi_read(BMS_VSENSE_AVG, data, 2);
 	pmic_write(BMS_CC_DATA_CTL, 0);
-	return (int)iadc_comp(sense_uv((int16_t)(data[0] | data[1] << 8)) * 1000000 / RSENSE_UOHM);
+	if (ret)
+		return ret;
+	*current_ua =
+		(int)iadc_comp(sense_uv((int16_t)(data[0] | data[1] << 8)) * 1000000 / RSENSE_UOHM);
+	return 0;
 }
 
 static void reset_cc(void)
@@ -436,39 +444,59 @@ static int find_ocv_charge_for_soc(const struct params *p, int soc)
 	return (int)((int64_t)soc * (p->fcc_uah - p->uuc_uah) / 100) + p->cc_uah + p->uuc_uah;
 }
 
-static void read_raw(int *ocv_raw, int64_t *cc_count)
+static int read_raw(int *ocv_raw, int64_t *cc_count)
 {
 	uint8_t ocv_data[2], cc_data[5];
 	pmic_write(BMS_CC_DATA_CTL, HOLD_OREG_DATA);
 	delay_us(100);
-	spmi_read(BMS_OCV_FOR_SOC, ocv_data, 2);
-	spmi_read(BMS_CC_DATA0, cc_data, 5);
+	int ret = spmi_read(BMS_OCV_FOR_SOC, ocv_data, 2);
+	if (!ret)
+		ret = spmi_read(BMS_CC_DATA0, cc_data, 5);
 	pmic_write(BMS_CC_DATA_CTL, 0);
+	if (ret)
+		return ret;
 	*ocv_raw = ocv_data[0] | ocv_data[1] << 8;
 	uint64_t count = cc_data[0] | (uint64_t)cc_data[1] << 8 | (uint64_t)cc_data[2] << 16 |
 			 (uint64_t)cc_data[3] << 24 | (uint64_t)(cc_data[4] & 0xf) << 32;
 	*cc_count = (int64_t)(count << 28) >> 28;
+	return 0;
+}
+
+static int estimate_ocv_uv(int *ocv_uv)
+{
+	int voltage_uv = vbat_uv();
+	if (voltage_uv < 0)
+		return voltage_uv;
+	*ocv_uv = voltage_uv + pmic_measure_battery_ua() * get_rbatt(50, temp) / 1000;
+	return 0;
 }
 
 /* Picks up a new open circuit voltage from the monitor, or makes one up:
  * at the first reading after a reset (the monitor's own is stale then)
  * from the voltage under load, and at the end of a charge the 100 %
  * voltage. */
-static void read_soc_params(int *ocv_raw, int64_t *cc_count)
+static int read_soc_params(int *ocv_raw, int64_t *cc_count)
 {
-	read_raw(ocv_raw, cc_count);
+	int ret = read_raw(ocv_raw, cc_count);
+	if (ret)
+		return ret;
 	if (prev_ocv_raw < 0) {
+		uint8_t warm[2];
+		ret = spmi_read(PON_WARM_RESET1, warm, 2);
+		if (ret)
+			return ret;
 		vadc_calibrate();
-		prev_ocv_raw = *ocv_raw;
-		last_ocv_uv = vbat_raw_uv(*ocv_raw, true);
-		last_ocv_temp = temp;
-		sw_cc_uah = 0;
-		bool warm = pmic_read(0x00080a) || pmic_read(0x00080b);
-		if (last_ocv_uv < 2000000 || warm) {
-			last_ocv_uv =
-				vbat_uv() + pmic_measure_battery_ua() * get_rbatt(50, temp) / 1000;
+		int ocv_uv = vbat_raw_uv(*ocv_raw, true);
+		if (ocv_uv < 2000000 || warm[0] || warm[1]) {
+			ret = estimate_ocv_uv(&ocv_uv);
+			if (ret)
+				return ret;
 			reset_cc();
 		}
+		prev_ocv_raw = *ocv_raw;
+		last_ocv_uv = ocv_uv;
+		last_ocv_temp = temp;
+		sw_cc_uah = 0;
 	} else if (done_charging) {
 		done_charging = false;
 		ocv_reading_at_100 = *ocv_raw;
@@ -489,6 +517,7 @@ static void read_soc_params(int *ocv_raw, int64_t *cc_count)
 	}
 	if (ocv_reading_at_100 != *ocv_raw)
 		ocv_reading_at_100 = -1;
+	return 0;
 }
 
 /* Charge counted since the open circuit voltage, in uAh; the counter
@@ -555,22 +584,27 @@ static int unusable_charge(struct params *p)
 	return p->fcc_uah * prev_pc_unusable / 100;
 }
 
-static void soc_params(int64_t cc_count, struct params *params)
+static int soc_params(int64_t cc_count, struct params *params)
 {
+	bool use_vsense = time_s() - tm_sec < 2 || !have_last_cc;
+	if (use_vsense) {
+		int ret = battery_ua(&params->iavg_ua);
+		if (ret)
+			return ret;
+	}
 	params->delta_s = delta_time(&tm_sec);
 	params->fcc_uah = calculate_fcc(temp);
 	params->ocv_charge_uah = params->fcc_uah * calculate_pc(last_ocv_uv, last_ocv_temp) / 100;
 	params->cc_uah = calculate_cc(cc_count);
 	int soc_rbatt = (params->ocv_charge_uah - params->cc_uah) * 100 / params->fcc_uah;
 	params->rbatt_mohm = get_rbatt(soc_rbatt < 0 ? 0 : soc_rbatt, temp);
-	if (params->delta_s < 2 || !have_last_cc)
-		params->iavg_ua = battery_ua();
-	else
+	if (!use_vsense)
 		params->iavg_ua =
 			(int)((int64_t)(params->cc_uah - last_cc_uah) * 3600 / params->delta_s);
 	last_cc_uah = params->cc_uah;
 	have_last_cc = true;
 	params->uuc_uah = unusable_charge(params);
+	return 0;
 }
 
 static int raw_soc(struct params *p)
@@ -638,6 +672,11 @@ static int charging_adjustments(const struct params *p, int soc, int vbat, int i
 static int adjust_soc(struct params *p, int soc)
 {
 	int vbat = vbat_uv(), ibat = pmic_measure_battery_ua();
+	if (vbat < 0) {
+		if (status == BAT_CHARGING && soc_at_cv != NONE)
+			soc = prev_chg_soc;
+		goto out;
+	}
 	low_voltage = vbat <= LOW_VOLTAGE_UV;
 	int ocv_est = vbat + ibat * p->rbatt_mohm / 1000;
 	int pc_est = calculate_pc(ocv_est, temp);
@@ -722,7 +761,7 @@ out:
 			bool valid = true;
 			for (int i = 0; i < 5; i++) {
 				int voltage_uv = vbat_uv_ref(c625, c1250);
-				valid = valid && voltage_uv;
+				valid = valid && voltage_uv >= 0;
 				sum += voltage_uv;
 			}
 			if (valid && sum / 5 < PROTECT_UV)
@@ -747,8 +786,9 @@ static void backup_soc(int soc)
 	int ma = prev_uuc_iavg_ma;
 	pmic_write(BMS_IAVG_STORAGE,
 		   ma > MIN_IAVG_MA ? (uint8_t)((ma - MIN_IAVG_MA) / IAVG_STEP_MA) : 0);
-	uint8_t new_value = temp > 50 ? (uint8_t)((soc + 1) << 1) : 0xfe;
-	pmic_write(BMS_SOC_STORAGE, (pmic_read(BMS_SOC_STORAGE) & 1) | new_value);
+	uint8_t new_value = temp > 50 ? (uint8_t)((soc + 1) << 1) : 0xfe, stored;
+	if (!spmi_read(BMS_SOC_STORAGE, &stored, 1))
+		pmic_write(BMS_SOC_STORAGE, (stored & 1) | new_value);
 }
 
 /* The reported value: rises only while charging, catching up with the
@@ -800,25 +840,30 @@ static void report_soc(void)
 	backup_soc(last_soc);
 }
 
-static void measure_params(struct params *params)
+static int measure_params(struct params *params)
 {
 	int ocv_raw, measured_temp;
 	int64_t cc_count;
-	recalc_pending = false;
 	if (pmic_measure_battery_temp(&measured_temp))
 		temp = measured_temp;
 	vadc_calibrate();
-	read_soc_params(&ocv_raw, &cc_count);
-	soc_params(cc_count, params);
+	int ret = read_soc_params(&ocv_raw, &cc_count);
+	if (!ret)
+		ret = soc_params(cc_count, params);
+	read_failed = recalc_pending = ret != 0;
+	pending_sec = time_s();
+	return ret;
 }
 
 /* The state of charge without any correction, to check the stored one
  * against. */
-static int measure_raw_soc(void)
+static int measure_raw_soc(int *soc)
 {
 	struct params params;
-	measure_params(&params);
-	return params.fcc_uah > params.uuc_uah ? raw_soc(&params) : 0;
+	int ret = measure_params(&params);
+	if (!ret)
+		*soc = params.fcc_uah > params.uuc_uah ? raw_soc(&params) : 0;
+	return ret;
 }
 
 static void update_gauge(struct params *params)
@@ -834,8 +879,12 @@ static void update_gauge(struct params *params)
 		}
 		if (!(first_soc && !shutdown_soc_invalid))
 			soc = adjust_soc(params, soc);
-		if (status != BAT_CHARGING && soc <= 0 && vbat_uv() > V_CUTOFF_UV)
-			soc = 1;
+		if (status != BAT_CHARGING && soc <= 0) {
+			int voltage_uv = vbat_uv();
+			/* Empty only once a voltage has confirmed it. */
+			if (voltage_uv > V_CUTOFF_UV || (voltage_uv < 0 && calculated_soc != 0))
+				soc = 1;
+		}
 		soc = bound_soc(soc);
 	}
 	calculated_soc = soc;
@@ -870,8 +919,8 @@ static void update_gauge(struct params *params)
 static void recalculate(void)
 {
 	struct params params;
-	measure_params(&params);
-	update_gauge(&params);
+	if (!measure_params(&params))
+		update_gauge(&params);
 }
 
 static void status_check(void)
@@ -959,16 +1008,23 @@ static int bms_start(void)
 	status = pmic_read_battery_status();
 	usb_was = vbus_is_present();
 	shutdown_iavg_ma = MIN_IAVG_MA;
-	int raw = measure_raw_soc();
-	log_printf("bms: cell %s (id %d kOhm), stored %d%%, raw %d%%\n", cell->name, id_kohm,
-		   stored_soc, raw);
+	int raw;
+	ret = measure_raw_soc(&raw);
+	if (ret)
+		return ret;
 	shutdown_soc = stored_soc;
 	shutdown_soc_invalid = stored_soc == NONE || stored_soc > 100 ||
 			       iabs(stored_soc - raw) > SHUTDOWN_SOC_LIMIT;
 	if (!shutdown_soc_invalid)
 		shutdown_iavg_ma = iavg == 0 || iavg == 0xff ? MIN_IAVG_MA :
 							       MIN_IAVG_MA + IAVG_STEP_MA * iavg;
-	recalculate();
+	struct params params;
+	ret = measure_params(&params);
+	if (ret)
+		return ret;
+	log_printf("bms: cell %s (id %d kOhm), stored %d%%, raw %d%%\n", cell->name, id_kohm,
+		   stored_soc, raw);
+	update_gauge(&params);
 	started = true;
 	return 0;
 }
@@ -1012,7 +1068,7 @@ static void bms_poll(void)
 	}
 	status_check();
 	if ((recalc_pending && (!frame_is_busy() || now - pending_sec >= STATUS_DEFER_S)) ||
-	    (now - last_recalc_sec) * 1000 >= (uint32_t)calc_ms())
+	    (!read_failed && (now - last_recalc_sec) * 1000 >= (uint32_t)calc_ms()))
 		recalculate();
 }
 
